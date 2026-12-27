@@ -324,7 +324,8 @@ def engine_fixture():
 
 
 def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False, extent=False,
-               window=False, rsp=False):
+               window=False, rsp=False, look=False, late=False):
+    rsp = rsp or look
     window = window or rsp
     extent = extent or window
     consumer = consumer or volume or join
@@ -340,6 +341,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
         rows.append(sd.WINDOW)
     if rsp:
         rows.append(sd.RSP_PLAN)
+    if look:
+        rows.append(sd.LOOK_PLAN)
     rows.append("SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1")
     plans = [(0, 65536), (2097152, 65536)]
     if cadence:
@@ -367,7 +370,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
             rows.append(f"SDOV,VOLUME,bg={bg},burst={stride}")
         elif not join and (cadence or consumer):
             rows.append(f"SDOV,CADENCE,burst={stride}")
-        for name in (sd.JOIN_CASES if join else sd.CONSUMER_CASES if consumer else sd.CASES):
+        for name in (sd.LOOK_CASES if look else sd.JOIN_CASES if join else
+                     sd.CONSUMER_CASES if consumer else sd.CASES):
             key = f"case={name},bg={bg}"
             if extent:
                 rows.append(f"SDOV,PREFILL,case={name},source_lba=65537,sectors=2448,"
@@ -398,7 +402,13 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                     covered = 512 * sum(([102] + [256]*8 + [230, 68])[:done])
                 elif jobs == 10:
                     covered = 512 * (144 + 256*(done-1)) if done else 0
-                if band < 28 and (done == jobs or (consumer or name.startswith("band")) and limit <= covered):
+                if look and pos == limit and band < 28:
+                    band += 1
+                    part = 0
+                    if band < 28:
+                        limit += sizes[band]
+                elif band < 28 and (done == jobs or (look or consumer or name.startswith("band"))
+                                    and limit <= covered):
                     size = min(limit-pos, 131072-pos%131072)
                     rows.append(f"SDOV,PI,{key},kind=expert,index={band},part={part},"
                                 f"offset={0x2000000+pos:#010x},bytes={size},start={t%2**32},end={(t+5)%2**32}")
@@ -419,8 +429,10 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                 if consumer and len(rows) > first_event:
                     rows[-1] += f",lo={(t-7)%2**32},hi={t%2**32},status=8,ok=1"
                     t += 1
-                if done < jobs:
-                    n = min(7 if jobs == 153 else 1, jobs-done)
+                if done < jobs and not (late and previous != band and previous == 0):
+                    n = jobs-done if look else min(7 if jobs == 153 else 1, jobs-done)
+                    if late and done == 0:
+                        n = 1
                     if consumer and empties < empty:
                         n = 0
                         empties += 1
@@ -434,10 +446,26 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                     done += n
                 if rsp and previous != band:
                     role = "gate" if previous < 8 else "up" if previous < 16 else "down"
+                    async_pi = look and name.startswith("look") and band < 28 and done == jobs
+                    if async_pi:
+                        launch = t
+                        t += 3
                     rows.append(f"SDOV,RSP,{key},band={previous},role={role},offset={pos-sizes[previous]},"
                                 f"bytes={sizes[previous]},calls={24 if previous < 16 else 16},"
                                 f"lo={t%2**32},hi={(t+17)%2**32},winner={previous+1},bad=0")
                     t += 17
+                    if async_pi:
+                        size = min(limit-pos, 131072-pos%131072)
+                        addr = 0x2000000+pos
+                        rows.append(f"SDOV,PI,{key},kind=expert,index={band},part=0,offset={addr:#x},"
+                                    f"bytes={size},start={(launch+1)%2**32},end={(t+3)%2**32}")
+                        rows.append(f"SDOV,RSP_LOOK,case={name},from={previous},to={band},offset={addr:#x},"
+                                    f"bytes={size},launch_lo={launch%2**32},len={(launch+1)%2**32},"
+                                    f"launch_hi={(launch+2)%2**32},join_lo={(t+1)%2**32},"
+                                    f"join_hi={(t+3)%2**32},status=8,ok=1")
+                        t += 3
+                        pos += size
+                        part = 1
                 if consumer and (join or name.startswith("on")) and previous != band:
                     paired = join and used < bg
                     if paired:
@@ -460,7 +488,7 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                                     f"hi={(t+2)%2**32},head={done%64},sent={sent},status={raw:#x},ok=1")
                         t += 3
                         empties += 1
-            polls = (22 if jobs == 153 else jobs) + empties
+            polls = (1+int(late) if look else 22 if jobs == 153 else jobs) + empties
             rows.append(f"SDOV,CASE_END,{key},end={t%2**32},issue={3*pubs},observe={2*polls},"
                         f"total={t%2**32+10},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0")
             if rsp:
@@ -628,6 +656,7 @@ class Capture(unittest.TestCase):
                        "extent": b"T64STATUS1T64WORK1extent",
                        "window": b"T64STATUS1T64WORK1window",
                        "sd-rsp": b"T64STATUS1T64WORK1sd-rsp",
+                       "sd-look": b"T64STATUS1T64WORK1sd-look",
                        "pipe": b"T64STATUS1T64WORK1pipe",
                        "tuned": b"T64STATUS1T64WORK1tuned",
                        "dense": b"T64STATUS1T64WORK1dense",
@@ -1068,6 +1097,35 @@ class Capture(unittest.TestCase):
         raw = "\n".join([sd.BOOT, runner.logs.q8_sd_engine.PLAN,
                          "SDOV,UNSUPPORTED,reason=sc64_signature", sd.FALLBACK, ""])
         self.assertFalse(runner.logs.verify("engine", raw.encode())["timing_usable"])
+
+    def test_sd_prefetch_uses_only_the_first_released_piece(self):
+        raw = sd_fixture(look=True)
+        result = self.invoke("sd-look", output=raw)["result"]
+        for c in result["cases"]:
+            look = c["case"].startswith("look")
+            self.assertEqual(len(c["transfers"]), 37)
+            self.assertEqual(c["look_count"], 27 if look else 0)
+            self.assertEqual(c["nested_count"], 27*17 if look else 0)
+            self.assertEqual(c["look_exposed_count"], 27*6 if look else 0)
+            self.assertEqual(c["consumer_count"]+c["look_setup_count"]+c["unmarked_count"],
+                             c["other_count"])
+        self.invoke("idle", output=IDLE, start="sd-look", after=self.out / "capture.json")
+        deferred = runner.logs.verify("sd-look", sd_fixture(look=True, late=True))
+        self.assertEqual(deferred["summary"]["hybrid"]["look"]["look_count"], 26)
+        self.assertNotIn("nested_band", deferred["cases"][1]["transfers"][1])
+        for old, new in ((b"from=0,to=1", b"from=0,to=2"), (b",status=8,ok=1", b",status=1,ok=1"),
+                         (b"chunk=file_first", b"chunk=both"), (b"from=0,to=1", b"from=1,to=1")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("sd-look", raw.replace(old, new, 1))
+        rows = raw.splitlines(keepends=True)
+        i = next(i for i, line in enumerate(rows) if line.startswith(b"SDOV,RSP_LOOK,"))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-look", b"".join(rows[:i]+rows[i+1:]))
+        join = rows[i].split(b"join_lo=")[1].split(b",")[0]
+        rows[i] = rows[i].replace(b"join_lo="+join, b"join_lo="+str(int(join)-3).encode())
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-look", b"".join(rows))
 
     def test_sd_rsp_real_consumer_boundaries(self):
         raw = sd_fixture(rsp=True)
