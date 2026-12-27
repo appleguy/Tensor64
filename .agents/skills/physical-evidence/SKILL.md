@@ -21,13 +21,31 @@ Console owns integration. Sim supplies a prediction before results, and the
 kernel writer supplies the exact linked workload and numerical oracle.
 Only the designated hardware operator handles the reservation, device,
 capture and agreed restoration. Use the existing queue and session lock.
-Keep holds on cards, saves, power, boot selection, releases and other work.
+Check the actual scope for cards, saves, power, boot selection and releases.
+An old handoff pause does not establish a current restriction.
 An emulator pass, an empty queue and a submitted ROM confer no permission.
 
 Give the operator the source revision, exact ROM and hash, frozen input,
 mode, instructions for the interval being timed, expected output and stop
 marker, and the agreed end state. For an interrupted or failed run, preserve
 the partial trace and observed state. Record who owns recovery.
+
+## Match the clocks and the workload
+
+- On the tested VR4300, immediate use of a CP0 Count result disagreed with
+  a later copy in 256/256 pairs. Two delay slots gave 0/256. Use the
+  [delayed copy](../../../benchmarks/n64/rsp_weight_format_bench/q8_block_test.c),
+  check the linked instructions and share each timestamp across adjacent
+  intervals. Keep nonclosing splits out of calibration even when Ares passes.
+- For PI, log VI_CURRENT on both sides and the actual V_VIDEO window.
+  The same 104,448 bytes cost about 6.8% more in active scanout than in
+  blanking on one status screen. Compare like phases before inferring
+  profiler overhead. Check [recorder completeness](../../../codesign/event_sim/sc64_trace.py)
+  against printed events as well as overflow flags.
+- For SD, distinguish publication, observed head, PI delivery and consumer
+  readiness. A batch shares the observation time. [Fixed replay](../../../scripts/q8_sd_replay.py)
+  can reproduce final wall time yet miss a burst at first release. Use
+  [feedback](../../../codesign/event_sim/image_c_sd_feedback.py) when moving polls.
 
 ## Check the actual entry point
 
@@ -36,6 +54,11 @@ the partial trace and observed state. Record who owns recovery.
   can change the board even when the requested test uses only RAM.
   An AUX boot also depends on the currently running guest. Account for
   autonomous guest crash recovery separately from host cleanup.
+- The [Q8 operator entry point](../../../scripts/run_q8_mac.py) streams
+  replay code to the Mac and keeps the reservation identity. With the
+  tested serial path, 496 data bytes plus the reply header fit one packet.
+  After a timeout between upload and boot, the operator can verify staged
+  bytes against the original receipt before resuming. No blind restaging.
 - For a USB-only fixture check the actual success line and all preceding
   records with its own parser. The [Q8 reducer](../../../benchmarks/n64/tinybrain/verify_q8_band.py)
   ends with `Q8,END,pass=1,errors=0`. Other benchmarks have different
