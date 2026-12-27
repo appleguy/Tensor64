@@ -360,6 +360,37 @@ def dense_head_period(receipt):
                 prep_count=receipt["vector_prep"]["total"], split_residues=receipt["splits"])
 
 
+def dense_head_full(receipt):
+    """Read matched 32k dense-head wall, measured merge, and one vector prep."""
+    receipt = receipt.get("result", receipt)
+    order = ("serial", "retimed", "retimed", "serial")
+    cases = receipt["cases"]
+    if (receipt.get("mode") != "image_c" or receipt.get("timing_usable") is not True
+            or receipt.get("rows") != 32_000 or receipt.get("timing_scope") != "band"
+            or receipt["board"]["bytes"] != q8_head_overlap.BAND_BYTES
+            or tuple(case["mode"] for case in cases) != order
+            or any(len(case["bands"]) != q8_head_padded.BANDS or case.get("ok") != 1
+                   for case in cases)):
+        raise ValueError("expected the verified tuned 250-band serial/retimed comparison")
+    prep = receipt["vector_prep"]["total"]
+    winners = set()
+    totals = {mode: [] for mode in dict.fromkeys(order)}
+    for case in cases:
+        merge = case["global"]
+        if (case["total"] != case["end"] - case["start"] or merge["lo"] < case["end"]
+                or merge["hi"] < merge["lo"] or merge["total"] != merge["hi"] - merge["lo"]
+                or merge["gap"] != merge["lo"] - case["end"] or prep < 0):
+            raise ValueError("invalid measured head or merge boundary")
+        winners.add((merge["winner"], merge["value_bits"], merge["ties"]))
+        totals[case["mode"]].append(merge["hi"] - case["start"] + prep)
+    if len(winners) != 1:
+        raise ValueError("expected matching global winner and tie count")
+    for mode, counts in totals.items():
+        if mean(counts) != receipt[mode]["with_prep_and_merge"]:
+            raise ValueError("reported full-head means must match case boundaries")
+    return dict(with_prep_and_merge_count=totals, prep_count=prep)
+
+
 def dense_embedding_pi(token_id, head_start):
     """Read one eight-row code slab group and its contiguous scale run."""
     if not 0 <= token_id < 32_000:
@@ -378,31 +409,41 @@ def dense_embedding_pi(token_id, head_start):
     return wall
 
 
-def compare_dense_image_c_history(control, receipts, capture, *, global_merge_count,
+def compare_dense_image_c_history(control, receipts, capture, *, global_merge_count=None,
                                   consumer_service=None, prefetch=False):
-    if type(global_merge_count) is not int or global_merge_count < 0:
-        raise ValueError("expected explicit nonnegative whole-head merge Count")
-    head = dense_head_period(capture)
+    full = global_merge_count is None
+    if full:
+        head = dense_head_full(capture)
+        head_totals = {mode: mean(counts) for mode, counts in head["with_prep_and_merge_count"].items()}
+    else:
+        if type(global_merge_count) is not int or global_merge_count < 0:
+            raise ValueError("expected explicit nonnegative whole-head merge Count")
+        head = dense_head_period(capture)
+        head_totals = {mode: mean(walls) + head["prep_count"] + global_merge_count
+                       for mode, walls in head["projected_wall_count"].items()}
     placements = {}
     for kind, bounded in (("full_usb_reservation", False), ("bounded_usb_only", True)):
         placement = dense_cart_placement(bounded_usb=bounded)
         embedding = mean(dense_embedding_pi(p.input_id, placement["head"][0])
                          for seq in control.values() for p in seq[1:])
         scenarios = {}
-        for mode, walls in head["projected_wall_count"].items():
+        for mode, head_count in head_totals.items():
             fixed_ticks = {context: fixed_body(context, "image_c", W8_MMAC_S)
-                           + ceil(160 * TICK_HZ / 1e6) + embedding + mean(walls)
-                           + head["prep_count"] + global_merge_count for context in (128, 384)}
+                           + ceil(160 * TICK_HZ / 1e6) + embedding + head_count
+                           for context in (128, 384)}
             scenarios[mode] = compare_image_c_history(
                 control, receipts, slots=placement["hot_slots"], fixed_ticks=fixed_ticks,
                 consumer_service=consumer_service, prefetch=prefetch)
         placements[kind] = dict(placement=placement, embedding_mean_pi_count=embedding, modes=scenarios)
-    return dict(evidence="SIM-WITH-MEASURED-HEAD-PERIOD-AND-OBSERVED-EXPERT-HEAD",
+    evidence = ("SIM-WITH-MEASURED-FULL-HEAD-AND-OBSERVED-EXPERT-HEAD" if full
+                else "SIM-WITH-MEASURED-HEAD-PERIOD-AND-OBSERVED-EXPERT-HEAD")
+    return dict(evidence=evidence,
                 head=head, global_merge_count=global_merge_count, placements=placements,
                 unpriced=["CPU embedding lane gather and layout integration",
                           "RDRAM placement of integrated guest and scratch",
                           "Unimplemented expert and attention service differences",
-                          "Shared-card feedback and 250-band timing/VI/cache drift"])
+                          ("Integrated head/experts contention and repeated AB fixture transferability"
+                           if full else "Shared-card feedback and 250-band timing/VI/cache drift")])
 
 
 def compare_rsp_consumer_history(control, prior, head_capture, *, global_merge_count, observed=None):
@@ -548,6 +589,8 @@ def main():
                                help="compare verified same-linked BREAK control and polling-only")
     physical_head.add_argument("--q8-dense-head-period", type=argparse.FileType("r"), metavar="JSON",
                                help="combine verified dense head period with --image-c-observations")
+    physical_head.add_argument("--q8-dense-head-full", type=argparse.FileType("r"), metavar="JSON",
+                               help="use a verified full 250-band head with measured prep and merge")
     rsp_consumer = parser.add_mutually_exclusive_group()
     rsp_consumer.add_argument("--image-c-rsp-prior", action="store_true",
                               help="run .95 consumer shape and bounded prefetch forecasts on .89 HEAD")
@@ -563,18 +606,20 @@ def main():
     args = parser.parse_args()
     if args.q8_head_cpu_issue_floor and args.q8_head_band is None:
         parser.error("--q8-head-cpu-issue-floor requires --q8-head-band")
-    head_capture = args.q8_padded_head or args.q8_break_head or args.q8_dense_head_period
+    dense_head = args.q8_dense_head_period or args.q8_dense_head_full
+    head_capture = args.q8_padded_head or args.q8_break_head or dense_head
     if args.q8_global_merge_count is not None and head_capture is None:
         parser.error("--q8-global-merge-count requires a physical head replay")
-    if (args.image_c_rsp_prior or args.image_c_rsp_observations) and args.q8_dense_head_period is None:
-        parser.error("cold RSP replay requires the dense head period and .89 extent receipt")
+    if (args.image_c_rsp_prior or args.image_c_rsp_observations) and dense_head is None:
+        parser.error("cold RSP replay requires a dense head and .89 extent receipt")
     control = read_trace(args.trace)[0][8, "free"]
-    if args.q8_dense_head_period is not None:
-        if (not args.image_c_observations or args.q8_global_merge_count is None
-                or args.deep or args.probes or args.q8_head_band is not None):
-            parser.error("dense head replay requires only an extent receipt and explicit global merge Count")
+    if dense_head is not None:
+        if not args.image_c_observations or args.deep or args.probes or args.q8_head_band is not None:
+            parser.error("dense head replay requires an extent receipt and standalone timing options")
+        if (args.q8_dense_head_full is None) != (args.q8_global_merge_count is not None):
+            parser.error("supply explicit merge Count for the period replay only")
         extent = json.load(args.image_c_observations)
-        period = json.load(args.q8_dense_head_period)
+        period = json.load(dense_head)
         options = {"global_merge_count": args.q8_global_merge_count}
         if args.image_c_rsp_prior or args.image_c_rsp_observations:
             observed = json.load(args.image_c_rsp_observations) if args.image_c_rsp_observations else None
