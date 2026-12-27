@@ -70,6 +70,12 @@ same-map student. Training resumes at update 257. For an 8,192-step export,
 `python -m experiments.matched_score` takes `--arm`, `--stage`, `--l1`,
 `--tokenizer` (use `-` for a byte stream) and `--out`. Use `--panels` and
 `--compass` together for both English forms alongside held bits per byte.
+The English run logs wall seconds for the last seven batches of 16 fixed
+continuations, excluding tokenization. The first batch warms up the model and
+still counts toward the score. The adapter returns CPU scalars after each
+batch. See [PyTorch timing guidance](https://docs.pytorch.org/tutorials/recipes/recipes/benchmark.html).
+Separate panel times include tokenization and greedy decoding, with different
+reply lengths. These are host measurements. Timings stay out of score files.
 Use `--arc-only` separately for the full zero-shot
 [ARC Easy](https://github.com/EleutherAI/lm-evaluation-harness/blob/v0.4.12/lm_eval/tasks/arc/arc_easy.yaml)
 and [Challenge](https://github.com/EleutherAI/lm-evaluation-harness/blob/v0.4.12/lm_eval/tasks/arc/arc_challenge.yaml)

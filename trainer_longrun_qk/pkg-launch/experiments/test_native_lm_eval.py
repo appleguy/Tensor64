@@ -154,16 +154,23 @@ class MatchedScoreTest(unittest.TestCase):
         import math
         lm = SimpleNamespace(tok_encode=lambda s: list(s), max_length=5,
                              tokenizer=SimpleNamespace(decode=lambda ids, **kw: "".join(ids)))
-        def score(requests):
-            self.assertEqual(requests, [(None, ["a"], [" ", "é"]), (None, ["b"], ["x"])])
-            return [(-3 * math.log(2), True), (-2 * math.log(2), False)]
-        lm._loglikelihood_tokens = score
+        requests = [(None, ["a"], [" ", "é"]), (None, ["b"], ["x"])]
+        scores = [(-3 * math.log(2), True), (-2 * math.log(2), False)]
         cases = [dict(doc=3, start=0, end=4, context="a", continuation=" é"),
                  dict(doc=7, start=2, end=4, context="b", continuation="x")]
-        result = likelihood(lm, cases)
+        with patch.object(lm, "_loglikelihood_tokens", create=True, return_value=scores) as run:
+            result = likelihood(lm, cases)
+            run.assert_called_once_with(requests)
         self.assertEqual(result["bytes"], 4)
         self.assertAlmostEqual(result["bits_per_byte"], 1.25)
         self.assertEqual(result["records"][0]["pieces"], 2)
+        lm.batch_size = 1
+        timing = []
+        with patch.object(lm, "_loglikelihood_tokens", create=True, side_effect=[[s] for s in scores]) as run, \
+                patch("experiments.matched_score.time.perf_counter", side_effect=[1., 3., 5., 6.]):
+            self.assertEqual(likelihood(lm, cases, timing=timing), result)
+            self.assertEqual([c.args[0] for c in run.call_args_list], [[r] for r in requests])
+        self.assertEqual(timing, [dict(first=1, count=1, seconds=1., bytes=1)])
         lm.tok_encode = lambda s: [s]
         with self.assertRaisesRegex(ValueError, "split"):
             likelihood(lm, cases)

@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 from tokenizers import Tokenizer
 
@@ -47,7 +48,7 @@ def answers(lm, texts):
     return replies
 
 
-def likelihood(lm, records):
+def likelihood(lm, records, *, timing=None):
     """Sum conditional bits over the exact continuation bytes. Do not score the context or EOS."""
     requests, rows = [], []
     for record in records:
@@ -62,7 +63,20 @@ def likelihood(lm, records):
         requests.append((None, prefix, tail))
         rows.append(dict(doc=record["doc"], start=record["start"], end=record["end"],
                          bytes=len(continuation.encode("utf-8")), pieces=len(tail)))
-    for row, (logp, _) in zip(rows, lm._loglikelihood_tokens(requests), strict=True):
+    if timing is None:
+        scores = lm._loglikelihood_tokens(requests)
+    else:
+        # Read the identical batches once. Python scalars from the adapter synchronize CUDA.
+        scores = []
+        for first in range(0, len(requests), lm.batch_size):
+            batch = requests[first:first + lm.batch_size]
+            start = time.perf_counter()
+            scores.extend(lm._loglikelihood_tokens(batch))
+            elapsed = time.perf_counter() - start
+            if first:  # Keep the first batch in the score, out of the warm timings.
+                timing.append(dict(first=first, count=len(batch), seconds=elapsed,
+                                   bytes=sum(r["bytes"] for r in rows[first:first + len(batch)])))
+    for row, (logp, _) in zip(rows, scores, strict=True):
         row["bits"] = -logp / math.log(2)
     size = sum(row["bytes"] for row in rows)
     return dict(records=rows, bytes=size, bits_per_byte=math.fsum(row["bits"] for row in rows) / size)
@@ -117,11 +131,17 @@ def main():
     if len(records) != 128:
         raise ValueError("Expected all 128 held continuations")
     panels = {name: prompts(args.panels, args.compass, name) for name in PANELS} if args.panels else {}
-    result = likelihood(lm, records)
+    timing = [] if panels else None
+    result = likelihood(lm, records, timing=timing)
     atomic_json(args.out / "bpb.json", dict(**meta, held_sha256=source["held_sha256"], **result))
     print(json.dumps(dict(**meta, bits_per_byte=result["bits_per_byte"], bytes=result["bytes"])), flush=True)
+    if timing:
+        print(json.dumps(dict(continuation_batches=timing)), flush=True)
     for name, texts in panels.items():
+        start = time.perf_counter()
         rows = answers(lm, texts)
+        print(json.dumps(dict(panel=name, answer_seconds=time.perf_counter() - start,
+                              pieces_including_stop=sum(r["length"] for r in rows))), flush=True)
         atomic_json(args.out / f"{name}.json", dict(**meta, panel_sha256=PANELS[name][2],
                                                    cap=40, answers=rows))
 
