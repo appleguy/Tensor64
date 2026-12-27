@@ -114,7 +114,9 @@ def extend(name, body, change, *, address_plane=False):
     if (card.paid < 0 || card.paid > 100 || follow_mode < 0 || follow_mode > 4)
         $fatal(1, "invalid continuation options");
     $display("FOLLOW_PLAN,%0d,%0d", follow_mode, card.paid);""")
-        replace("card.stops != 11*gw_windows", "card.stops + joins != 11*gw_windows || card.cmds != 2*card.stops")
+        replace("card.stops != gw_width*gw_windows", "card.stops + joins != gw_width*gw_windows || card.cmds != 2*card.stops")
+        replace("gw_width = gw_partition ? 10 : 11;", """gw_width = gw_partition ? 10 : 11;
+    if (gw_partition && follow_mode) $fatal(1, "continuation profiles require hybrid geometry");""")
         replace("    if (gw_work) $display", """    if ($value$plusargs("RETAIN_FILE=%s", service_name)) begin
         if (!card.use_service || card.paid || follow_mode != 2) $fatal(1, "invalid price source");
         f = $fopen(service_name, "r");

@@ -1,5 +1,5 @@
 """Synthetic guest checks. The full RTL sweep uses guest.sh and analyze_guest.py."""
-from itertools import groupby
+from itertools import accumulate, groupby
 import unittest
 from unittest.mock import patch
 
@@ -8,6 +8,7 @@ from .analyze import verify_changes
 from .profile_guest import profile
 from .publication import calibrate, card_service, score, slow_contrasts
 from .continuation import compare_chain, prices, residual_metrics
+from .partition import COST_NS, prices as media_prices, recut
 
 
 def serial():
@@ -48,6 +49,42 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_partition_boundary_is_inclusive_and_ack_is_local(self):
+        for shape, sector, second in zip(guest.PARTITIONS, (1382, 1424, 1479), (2, 2, 1)):
+            ends = tuple(accumulate(n*512 for n in shape))
+            width = len(shape)
+            self.assertEqual(guest.fence(1, ends), second)
+            self.assertEqual(guest.fence(111, ends), 4*width)
+            self.assertEqual(guest.batches(4, False, width)[-1], (3*width+6, width-6))
+            for j in range(1, 4):
+                first = j*width
+                guest.check_reuse(first, 6, 28*j-5, first-2, sector*512, False, ends)
+                for old, ack in ((first-3, sector*512), (first-2, sector*512-1)):
+                    with self.assertRaises(ValueError):
+                        guest.check_reuse(first, 6, 28*j-5, old, ack, False, ends)
+                with self.assertRaises(ValueError):
+                    guest.check_reuse(first+6, width-6, 28*j, first, guest.WINDOW-1, False, ends)
+                self.assertFalse(guest.launch_allowed(28*j-1, first+6, True, False, 4, ends))
+
+    def test_partition_price_retains_every_sector(self):
+        values = [22030+(n-1)*20940+20*15000 for n in guest.HYBRID]
+        for shape in guest.PARTITIONS:
+            cut = recut(values, guest.HYBRID, shape)
+            self.assertAlmostEqual(sum(cut), sum(values)-(11-len(shape))*COST_NS, places=5)
+            self.assertEqual(len(media_prices(shape, cut*4)), len(shape)*4)
+        self.assertEqual(media_prices(guest.HYBRID, values*4), [15000]*44)
+        with self.assertRaises(ValueError):
+            recut(values, guest.HYBRID, (255,)*10)
+        with self.assertRaises(ValueError):
+            media_prices(guest.PARTITIONS[1], values*4)
+
+    def test_partition_needs_matching_layout_and_job_count(self):
+        for rows in (["GUEST_PARTITION,0"], ["GUEST_PARTITION,1", "GUEST_PARTITION,2"],
+                     ["GUEST_PARTITION,1", "SDPLAN,40,17508,4,450,44,9792,5"],
+                     ["SDPLAN,40,17508,4,450,40,9792,5"]):
+            with self.assertRaisesRegex(ValueError, "partition|job count"):
+                guest.parse(rows, guest=True)
+
     def test_slow_contrast_combines_intervals_in_each_block(self):
         def arm(label, start):
             return [dict(case=label+str(i), block=i, watch=dict(on=True), trace=dict(tick_ns=320, jobs=[

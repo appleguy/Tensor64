@@ -7,17 +7,17 @@ from pathlib import Path
 from statistics import mean
 
 if __package__:
-    from .analyze import COUNT_PER_TICK as C, HYBRID, check, parse
+    from .analyze import COUNT_PER_TICK as C, HYBRID, PARTITIONS, check, parse
     from .profile_guest import profile
 else:
-    from analyze import COUNT_PER_TICK as C, HYBRID, check, parse
+    from analyze import COUNT_PER_TICK as C, HYBRID, PARTITIONS, check, parse
     from profile_guest import profile
 
 PAGE = 128 * 1024
 ENDS = list(accumulate(x * 512 for x in HYBRID))
 WINDOW = ENDS[-1]
 BANDS = [52224]*16 + [34816]*12
-READY = [bisect_left(ENDS, n)+1 for n in accumulate(BANDS)]
+BAND_ENDS = tuple(accumulate(BANDS))
 SWEEP = ("baseline", "look", "serial", "before", "after", "fast", "slow")
 
 
@@ -32,28 +32,29 @@ def chunks(windows=2):
             length -= n
 
 
-def fence(index):
-    return 11*(index//28) + READY[index % 28]
+def fence(index, ends=ENDS):
+    return len(ends)*(index//28) + bisect_left(ends, BAND_ENDS[index % 28])+1
 
 
-def launch_allowed(band, head, look, bridge, windows=2):
+def launch_allowed(band, head, look, bridge, windows=2, ends=ENDS):
     """No extra poll at A's final compute. Use the last completed observation."""
-    return bool(look and band+1 < windows*28 and (band % 28 != 27 or bridge) and head >= fence(band+1))
+    return bool(look and band+1 < windows*28 and (band % 28 != 27 or bridge) and head >= fence(band+1, ends))
 
 
-def batches(windows, barrier):
+def batches(windows, barrier, width=11):
     """The middle boundary can withhold C until the whole B computation ends."""
-    return [(0, 11)] + [p for j in range(1, windows) for p in (
-        [(22, 11)] if barrier and j == 2 else [(11*j, 6), (11*j+6, 5)])]
+    return [(0, width)] + [p for j in range(1, windows) for p in (
+        [(2*width, width)] if barrier and j == 2 else [(width*j, 6), (width*j+6, width-6)])]
 
 
-def check_reuse(first, jobs, band, head, retired, barrier):
+def check_reuse(first, jobs, band, head, retired, barrier, ends=ENDS):
     """The previous PI reader must have retired the entire overwritten prefix."""
     if first:
-        check(head >= (first//11)*11-2 and retired >= ENDS[first%11+jobs-1],
+        width = len(ends)
+        check(head >= (first//width)*width-2 and retired >= ends[first%width+jobs-1],
               "publication overlaps unacknowledged predecessor data")
-        if first == 22 and barrier:
-            check(band == 56 and head == 22, "missing pair barrier")
+        if first == 2*width and barrier:
+            check(band == 56 and head == 2*width, "missing pair barrier")
 
 
 def joined_overlap(launch, end, deadline, stop):
@@ -81,7 +82,9 @@ def decode(lines, spans):
     windows = 4 if quad else 2
     total = 28*windows
     barrier = quad == [1]
-    geometry = batches(windows, barrier)
+    ends = tuple(accumulate(n*512 for n in PARTITIONS[sim["plan"].get("partition", 0)]))
+    width = len(ends)
+    geometry = batches(windows, barrier, width)
     tiles = [int(l.split(",")[1]) for l in lines if l.startswith("GUEST_MID_TILE,")]
     check(not tiles or (len(tiles) == 1 and bridge and 0 < tiles[0] < 24), "invalid probe setting")
     mid = tiles[0] if tiles else 0
@@ -100,7 +103,7 @@ def decode(lines, spans):
     raw = [max(r["dat"], r["dma"]) - origin for r in arm["internal"]]
     check(len(spans) in (56, total) and [s[0] for s in spans] == list(range(len(spans))),
           "missing CPU profile")
-    check(len(regs) == 11*windows, "wrong number of SD descriptors")
+    check(len(regs) == width*windows, "wrong number of SD descriptors")
     spans = spans*(total//len(spans))
     pub, observed, ids, polls, cpu, transfers = [], [], [], [], [], []
     expected = iter(chunks(windows))
@@ -124,10 +127,10 @@ def decode(lines, spans):
         if key == "GW_PUB":
             first, jobs, dispatch, observed_head, retired, start, end = values
             check(len(pub) < len(geometry) and (first, jobs) == geometry[len(pub)]
-                  and (dispatch, observed_head, retired) == (band, head, ack[first//11-1] if first else 0)
+                  and (dispatch, observed_head, retired) == (band, head, ack[first//width-1] if first else 0)
                   and prior <= start < end, "incorrect publication or ACK")
-            check_reuse(first, jobs, band, head, retired, barrier)
-            if first == 17:
+            check_reuse(first, jobs, band, head, retired, barrier, ends)
+            if first == width+6:
                 check(start >= delay, "early tail publication")
             pub.append(dict(first=first, band=band, ack_sectors=retired//512,
                             head=head, start=start*C, end=end*C))
@@ -143,7 +146,7 @@ def decode(lines, spans):
                       received[33] == BANDS[5], "unnecessary or premature mid-band read")
                 probe = (prior, start, end)
             if kind == 0:
-                check(head < fence(band) and start-prior >= idle, "idle with a ready band")
+                check(head < fence(band, ends) and start-prior >= idle, "idle with a ready band")
             poll_window(regs, start, end-extra, old, new, sent)
             polls.append(dict(kind=kind, lo=start*C, hi=end*C, old=old, new=new))
             observed.extend([end]*(new-old))
@@ -151,7 +154,7 @@ def decode(lines, spans):
         elif key == "GW_PI":
             index, offset, size, carry, start, end = values
             check((index, offset, size) == next(expected, None) and prior <= start < end
-                  and head >= fence(index) and carry in (0, 1) and index == band+carry,
+                  and head >= fence(index, ends) and carry in (0, 1) and index == band+carry,
                   "wrong band, page, offset or HEAD release")
             transfers.append(dict(index=index, offset=offset, bytes=size, start=start*C,
                                   end=end*C, nested=bool(carry)))
@@ -168,7 +171,7 @@ def decode(lines, spans):
                 required = 1 if head < sent else None
         elif key == "GW_CONSUME":
             index, start, deadline, stop, carry, seen = values
-            can_launch = launch_allowed(band, head, look, bridge, windows)
+            can_launch = launch_allowed(band, head, look, bridge, windows, ends)
             paused = 0
             if probe:
                 before, lo, hi = probe
@@ -178,7 +181,7 @@ def decode(lines, spans):
             elif mid and band == 33:
                 check(can_launch, "missing mid-band read")
             check(band == index < total and received[index] == BANDS[index % 28]
-                  and head == seen and head >= fence(band)
+                  and head == seen and head >= fence(band, ends)
                   and (probe or prior <= start) and deadline-start == spans[band][1]+paused
                   and carry == bool(nested) == can_launch, "inconsistent launch or compute")
             allowed = probe[2] if probe else start
@@ -192,7 +195,7 @@ def decode(lines, spans):
         else:
             raise ValueError(f"unknown guest record {key}")
     check(len(cpu) == total and prior == wall == cpu[-1][1] and required is None
-          and sent == head == 11*windows and len(pub) == len(geometry) and len(polls) == npoll
+          and sent == head == width*windows and len(pub) == len(geometry) and len(polls) == npoll
           and len(ids) == nlook and len(transfers) == npi and next(expected, None) is None,
           "incomplete guest")
     compute = sum(hi-lo for lo, hi in cpu)
@@ -207,21 +210,23 @@ def decode(lines, spans):
                    pi_pin_count=pi*C, hidden_count=hidden*C, exposed_pi_count=exposed*C,
                    other_count=other*C, a_end=cpu[27][1]*C, b_first_pi=transfers[37]["start"],
                    b_pub=pub[1]["end"], tail_pub=pub[2]["end"],
-                   b6_slack=jobs[16]["raw_close"]-pub[2]["end"], b6_b7_ns=jobs[17]["gap_ns"],
-                   b_last_head=observed[21]*C, raw_end=raw[-1]*C, tail_count=(wall-observed[-1])*C,
+                   b6_slack=jobs[width+5]["raw_close"]-pub[2]["end"], b6_b7_ns=jobs[width+6]["gap_ns"],
+                   b_last_head=observed[2*width-1]*C, raw_end=raw[-1]*C, tail_count=(wall-observed[-1])*C,
                    polls=npoll, look_count=nlook, minfill=arm["minfill"],
                    trace_changes=arm["trace_changes"])
     if quad:
         summary.update(barrier=int(barrier), b_end=cpu[55][1]*C,
-                       c_pub=pub[3]["end"], c_first_head=observed[22]*C,
+                       c_pub=pub[3]["end"], c_first_head=observed[2*width]*C,
                        c_first_ready=transfers[74]["end"], c_end=cpu[83][1]*C,
-                       d_last_head=observed[43]*C, b11_c1_ns=jobs[22]["gap_ns"])
+                       d_last_head=observed[-1]*C)
+        summary[f"b{width}_c1_ns"] = jobs[2*width]["gap_ns"]
         if "scale" in sim["plan"]:
             summary.update(tick_ns=sim["plan"]["scale"]*10,
                            phase_spread=sim["plan"]["phase_spread"], trace_records=arm["trace_records"],
-                           a11_b1_ns=jobs[11]["gap_ns"], c11_d1_ns=jobs[33]["gap_ns"],
-                           b_raw=jobs[21]["raw_close"], c_first_raw=jobs[22]["raw_close"],
-                           c_raw=jobs[32]["raw_close"], d_first_raw=jobs[33]["raw_close"])
+                           b_raw=jobs[2*width-1]["raw_close"], c_first_raw=jobs[2*width]["raw_close"],
+                           c_raw=jobs[3*width-1]["raw_close"], d_first_raw=jobs[3*width]["raw_close"])
+            summary[f"a{width}_b1_ns"] = jobs[width]["gap_ns"]
+            summary[f"c{width}_d1_ns"] = jobs[3*width]["gap_ns"]
     if mid:
         taken = [p for p in polls if p["kind"] == 4]
         summary.update(tile=mid, probe_count=len(taken),
@@ -234,11 +239,11 @@ def decode(lines, spans):
 def compare(run, cases):
     """Residuals are hardware minus model, in N64 Count unless labeled."""
     jobs = len(run["jobs"])
-    check(cases and jobs in (22, 44) and all(len(c["observed_ticks"]) == jobs for c in cases),
+    check(cases and jobs in (22, 40, 44) and all(len(c["observed_ticks"]) == jobs for c in cases),
           "missing or mismatched physical control")
     shared = ("total_count", "b_pub", "a_end", "consumer_count", "gate_count",
               "exposed_pi_count", "b_first_pi", "b_last_head", "tail_count", "polls", "look_count")
-    if jobs == 44:
+    if jobs in (40, 44):
         shared += ("b_end", "c_pub", "c_first_head", "c_first_ready", "c_end", "d_last_head")
     delta = {k: mean(c[k] for c in cases)-run["summary"][k] for k in shared}
     launches = set(run["launch_ids"])

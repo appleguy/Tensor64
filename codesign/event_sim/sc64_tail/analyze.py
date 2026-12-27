@@ -15,6 +15,7 @@ TAIL = ("busy shared pi index sectors request dat_on dat dma_on dma drain last_t
 CHECK = "shared pi jobs mismatch reads bad minfill commands stops violations status"
 COUNT_PER_TICK = 46.875 / 100
 SHORT = (1, 16, 68)
+PARTITIONS = (HYBRID, (144,) + (256,)*9, (204,) + (255,)*8 + (204,))
 
 
 def check(ok, why):
@@ -80,10 +81,12 @@ def verify_changes(internal, changes, scale):
 
 
 def _arm(plan, rows, changes, trace, result):
-    sectors = {3: SHORT, 11: HYBRID, 22: HYBRID*2, 33: HYBRID*3, 44: HYBRID*4}[plan["jobs"]]
+    sectors = (SHORT if plan["jobs"] == 3 else
+               PARTITIONS[plan.get("partition", 0)]*4 if plan["jobs"] == 40 else
+               HYBRID*(plan["jobs"]//11))
     check([r["sectors"] for r in rows] == list(sectors) and sum(sectors) == plan["sectors"],
           "incorrect descriptor geometry")
-    if plan["jobs"] == 44 and "scale" not in plan:
+    if plan["jobs"] in (40, 44) and "scale" not in plan:
         check(trace is None and not changes, "four-window experiment requires recorder off")
     else:
         check(trace is not None and trace[1:] == [len(changes), 2] and
@@ -128,9 +131,15 @@ def _arm(plan, rows, changes, trace, result):
 def parse(lines, *, guest=False):
     """Accept a complete simulation, never just a prefix of a failed run."""
     plan = trace = done = follow = None
+    partition = 0
     rows, changes, arms = [], [], []
     for line in lines:
         key, *fields = line.strip().split(",")
+        if key == "GUEST_PARTITION":
+            check(guest and plan is None and not partition and fields in (["1"], ["2"]),
+                  "invalid SD partition")
+            partition = int(fields[0])
+            continue
         if key == "FOLLOW_PLAN":
             check(guest and follow is None and plan is None, "unexpected continuation plan")
             mode, retained = map(int, fields)
@@ -153,14 +162,18 @@ def parse(lines, *, guest=False):
         check(done is None, "extra events after terminal")
         if key == "SDPLAN" and plan is None:
             plan = _fields(PLAN, values)
+            if partition:
+                check(plan["jobs"] == 40, "partition requires four ten-command windows")
+                plan["partition"] = partition
             if follow is not None:
-                check(plan["jobs"] == 44, "continuation study requires four windows")
+                check(plan["jobs"] == 44 or (partition and not follow["follow"]),
+                      "continuation study requires four hybrid windows")
                 plan.update(follow)
-            check(plan["jobs"] in (3, 11, 22, 33, 44), "invalid job count")
+            check(plan["jobs"] in (3, 11, 22, 33, 44) or partition, "invalid job count")
         elif plan is None:
             raise ValueError("missing simulation plan")
         elif key == "SDSCALE" and not rows and "scale" not in plan:
-            check(plan["jobs"] in (33, 44) and values == [32], "unexpected prescaler")
+            check(plan["jobs"] in (33, 40, 44) and values == [32], "unexpected prescaler")
             plan["scale"] = values[0]
         elif key == "SDTAIL" and trace is None and not changes:
             rows.append(_fields(TAIL, values))
@@ -181,8 +194,8 @@ def parse(lines, *, guest=False):
     check(plan and done and done > 0, "missing positive simulation terminal")
     modes = [(0, 0)] if plan["jobs"] == 3 else []
     expected = [(1, 1)] if guest else modes + [(1, 0), (1, 1)]
-    check(not guest or plan["jobs"] in (22, 33, 44), "guest requires two to four windows")
-    check(guest or plan["jobs"] not in (33, 44), "three and four windows require guest master")
+    check(not guest or plan["jobs"] in (22, 33, 40, 44), "guest requires two to four windows")
+    check(guest or plan["jobs"] not in (33, 40, 44), "three and four windows require guest master")
     check([(a["shared"], a["pi"]) for a in arms] == expected,
           "missing direct/shared/PI control")
     return dict(plan=plan, cycles=done, arms=arms)

@@ -165,4 +165,16 @@ cat "$BUILD/safe.log" "$BUILD/directed.log" | python3 -B recovery.py
 
 The bench asserts reset, NMI or the configuration lock while the card clock pauses. It also holds reset low for 1 ms with the cartridge running. After each intervention it verifies a firmware CMD17, the bootloader mapping selected by NMI, a stock PI SDRAM read and a separate explicit rearm. The simulated reset pin cannot test analog rail decay or a failure of the USB or configuration hardware.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237 and .239
+## Four-expert SD command boundaries
+
+Build the normal Image C bench. Use the recorded serial/tile comparison as the control and the six-arm hybrid/compact/aligned comparison as the second input. The two alternatives have ten descriptors per window. They differ at the first 204-sector band boundary. Each layout keeps the same 2,448 sectors, host profile and PI cuts.
+
+```sh
+python3 -B partition.py "$BUILD" "$CHAIN_TILE_WATCH_JSON" "$PARTITION_JSON" --prepare
+(cd "$BUILD" && sh -s) < partition.sh
+python3 -B partition.py "$BUILD" "$CHAIN_TILE_WATCH_JSON" "$PARTITION_JSON" > "$RESULT"
+```
+
+The shared runs spread each hybrid descriptor's payload time uniformly and charge 14,500 Count per command. Forward runs use each layout's first-pass DAT durations. Both score against the reverse passes. The PI master reads actual simulated HEAD and enforces prefix and full-window acknowledgement before overwriting cart data. With separate hosts, use `--stream` for six complete logs in shell execution order. These comparisons test timing transfer on repeated source bytes. They do not predict the service of arbitrary cards or file locations.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239 and .248
