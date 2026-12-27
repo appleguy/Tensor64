@@ -117,4 +117,19 @@ Mode 0 keeps ordinary stops. Mode 1 joins pairs of consecutive 256-sector descri
 
 For the placement experiment add `--address-plane` to the `build.py --continuation` invocation. This computes SDRAM address inputs alongside the command logic and drives the original output registers on the same clock. The Verilator bench checks bank and address pins against the command decoder on every non-reset clock, including no-ops and precharge. The default build leaves Image C unchanged. The simulation cannot establish placement, timing closure or external setup and hold.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195 and .208
+### Four independently timed expert windows
+
+The optional full-chain sweep uses all 44 service intervals from the recorded chain controls, all 112 consumer spans and four gate spans from each unrecorded serial and tiled schedule, and the same split-command measurements. Run it in its own continuation build directory.
+
+```sh
+python3 -B build.py --continuation --address-plane "$FPGA" "$BUILD"
+python3 -B continuation.py "$CHAIN_WATCH_JSON" "$CHAIN_TILE_JSON" "$RESTART_JSON" "$BUILD" --full-chain --prepare
+(cd "$BUILD" && sh "$SOURCE/follow.sh" --full-chain)
+python3 -B continuation.py "$CHAIN_WATCH_JSON" "$CHAIN_TILE_JSON" "$RESTART_JSON" "$BUILD" --full-chain --compare-trace "$CHAIN_TILE_WATCH_JSON" > "$RESULT"
+```
+
+Both profiles overlap the first eligible PI fragment with the current band. Serial and tile describe the SP launch order inside that band. Only the card, cart and bus logic determines simulated transfer and retirement times. The unrecorded measurements supply CPU work, dispatch and poll costs. Their residuals describe calibration quality. The optional recorder file enters only when scoring the ordinary-stop baseline, and its on and off cases stay separate. Positive residuals mean the console observed a later event or longer interval. Each final raw interval includes the uncertainty in aligning PI markers to the guest clock.
+
+The continuation results are conditional. Changing an SD gap can change the next eligible PI launch. The model holds each measured CPU span fixed, including any contention in that observation. It cannot infer the behavior of a particular card during an unmeasured continuous read. The original paired-profile invocation continues to repeat its two measured windows.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208 and .229

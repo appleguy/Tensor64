@@ -98,9 +98,10 @@ def decode(lines, spans):
           "wrong pin transaction count or terminal")
     regs = [r["status"] - origin for r in arm["internal"]]
     raw = [max(r["dat"], r["dma"]) - origin for r in arm["internal"]]
-    check(len(spans) == 56 and [s[0] for s in spans] == list(range(56)), "missing CPU profile")
+    check(len(spans) in (56, total) and [s[0] for s in spans] == list(range(len(spans))),
+          "missing CPU profile")
     check(len(regs) == 11*windows, "wrong number of SD descriptors")
-    spans = spans*(windows//2)
+    spans = spans*(total//len(spans))
     pub, observed, ids, polls, cpu, transfers = [], [], [], [], [], []
     expected = iter(chunks(windows))
     head = sent = prior = pi = hidden = 0

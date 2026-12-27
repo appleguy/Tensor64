@@ -6,7 +6,8 @@ from unittest.mock import patch
 from . import analyze_guest as guest
 from .analyze import verify_changes
 from .profile_guest import profile
-from .publication import calibrate, score, slow_contrasts
+from .publication import calibrate, card_service, score, slow_contrasts
+from .continuation import compare_chain, prices, residual_metrics
 
 
 def serial():
@@ -189,6 +190,50 @@ class GuestTest(unittest.TestCase):
         r["timing_usable"] = False
         with self.assertRaises(ValueError):
             list(profile(r, "gated"))
+
+    def test_full_profile_does_not_repeat_the_first_pair(self):
+        case = dict(arm="tile", consumer_spans=[dict(band=i, count=30*(i+1)) for i in range(112)],
+                    gate_spans=[dict(after=i, count=i*30) for i in (15, 43, 71, 99)])
+        data = dict(mode="image_c", timing_usable=True, cases=[case])
+        spans = list(profile(data, "tile"))
+        self.assertEqual(spans[111], (111, 112*64, 0))
+        self.assertEqual(spans[71], (71, 72*64, 71*64))
+        with self.assertRaises(ValueError):
+            list(profile(data, "tile", repeat_second=True))
+        case["gate_spans"].pop()
+        with self.assertRaisesRegex(ValueError, "missing gated"):
+            list(profile(data, "tile"))
+
+    def test_four_window_service_and_matched_costs(self):
+        jobs = [dict(job=i, dat_ns=22030+20940*(n-1)+20*(3000+i))
+                for i, n in enumerate(guest.HYBRID*4)]
+        chain = dict(arm="chain", watch=dict(on=True), trace=dict(jobs=jobs))
+        watch = dict(mode="image_c", timing_usable=True, trace_usable=True,
+                     cases=[chain, dict(chain, arm="pair"), chain])
+        latencies = card_service(watch, "chain", windows=4)
+        self.assertEqual(latencies, list(range(3000, 3044)))
+        split = dict(watch, files=[dict(offset=4896), dict(offset=7344)],
+                     cases=[dict(source=s, unit=u, groups=[0]*8,
+                                 center_dat_ns=100000+(0 if u == 256 else extra)*8)
+                            for s, extra in (("a", 1100), ("b", 1120)) for u in (256, 128)]*2)
+        charges = prices(split, latencies)
+        self.assertEqual([charges[i] for i in (2, 13, 24, 35)], [3001, 3011, 3023, 3033])
+        self.assertEqual(sum(v > 0 for v in charges), 28)
+        with self.assertRaises(ValueError):
+            prices(split, latencies[:-1])
+        jobs.pop()
+        with self.assertRaises(ValueError):
+            card_service(watch, "chain", windows=4)
+
+    def test_trace_comparison_separates_recorder_states(self):
+        data = dict(mode="image_c", timing_usable=True, trace_usable=True,
+                    files=[dict(offset=o) for o in [4896, 7344]*2],
+                    cases=[dict(arm="tile", watch=dict(on=0))]*4)
+        with self.assertRaisesRegex(ValueError, "recorder state"):
+            compare_chain({}, data, "tile")
+        stats = residual_metrics("t", dict(delta={"total_count": -1}, head_mae=20, launches={
+            "tile1": dict(added=[75], missing=[79]), "tile2": dict(added=[], missing=[])}))
+        self.assertEqual(stats, dict(t_total_count=-1, t_head_mae=20, t_added=1, t_missing=1))
 
     def test_service_by_job_and_dispatch(self):
         jobs = [dict(job=i, dat_ns=22030+20940*(n-1)+20*(17000+i))

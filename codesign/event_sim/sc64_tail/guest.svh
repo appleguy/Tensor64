@@ -3,7 +3,8 @@
 // profile in elapsed 100 MHz ticks while the cartridge runs independently.
 localparam int GW_BYTES = 2448*512;
 localparam int GW_CART = 'h0200_0000;
-int gw_compute [0:55], gw_prep [0:55];
+int gw_compute [0:111], gw_prep [0:111];
+bit gw_full_profile;
 int gw_sent, gw_observed, gw_origin, gw_ack, gw_reads, gw_looks, gw_polls;
 int gw_delay, gw_wait, gw_end, gw_idle, gw_poll_extra, gw_overhead;
 int gw_work, gw_mid_tile, gw_windows, gw_retired [0:3];
@@ -155,7 +156,7 @@ task gw_run;
             // Advance CPU time concurrently with the pin transaction. No HEAD
             // read occurs before the join. Exposed PI is the unfinished part.
             consume_start = cyc;
-            deadline = consume_start + gw_compute[current_index%56];
+            deadline = consume_start + gw_compute[current_index];
             // A missed launch into B band 6 permits one extra status read.
             // Advance the card through the first tiles, stop the CPU profile
             // for the poll, and overlap PI only with the remaining tiles.
@@ -191,7 +192,7 @@ task gw_run;
                      deadline-gw_origin, stop_tick-gw_origin, launch, gw_observed);
             gw_end = deadline - gw_origin;
             gw_poll(launch ? 3 : 2);
-            if (gw_prep[current_index%56] > 0) #(10*gw_prep[current_index%56]);
+            if (gw_prep[current_index] > 0) #(10*gw_prep[current_index]);
         end
         if (offset != GW_BYTES) $fatal(1, "short guest window");
         gw_retired[bundle] = offset;
@@ -202,7 +203,7 @@ task gw_run;
     $display("GW_DONE,%0d,%0d,%0d,%0d,%0d,%0d", gw_end, gw_polls, gw_reads, gw_looks, nread, gw_origin);
 endtask
 
-// One run per invocation. The 56-row profile contains CPU and gate service
+// One run per invocation. The 56- or 112-row profile contains CPU and gate service
 // in 100 MHz ticks only. It supplies no HEAD, publication, PI or release time.
 task guest_suite(input string file_name);
     int f, n, total, mismatches, id, work_ticks, prep_ticks;
@@ -219,6 +220,8 @@ task guest_suite(input string file_name);
     gw_work = 0;
     gw_look = !$test$plusargs("SERIAL");
     gw_windows = $test$plusargs("QUAD") ? 4 : 2;
+    gw_full_profile = $test$plusargs("FULL_PROFILE");
+    if (gw_full_profile && gw_windows != 4) $fatal(1, "full profile requires four windows");
     gw_slow_trace = $test$plusargs("SLOW_TRACE");
     if (gw_slow_trace && gw_windows != 4) $fatal(1, "slow trace requires four windows");
     gw_barrier = $test$plusargs("BARRIER");
@@ -246,23 +249,27 @@ task guest_suite(input string file_name);
         card.lat < 1 || card.lat > 100000 || GAPNS < 0) $fatal(1, "invalid guest setting");
     f = $fopen(file_name, "r");
     if (!f) $fatal(1, "no cost input");
-    for (int i = 0; i < 56; i++) begin
+    for (int i = 0; i < (gw_full_profile ? 112 : 56); i++) begin
         n = $fscanf(f, "%d %d %d", id, work_ticks, prep_ticks);
         if (n != 3 || id != i || work_ticks <= 0 || work_ticks > 2000000 || prep_ticks < 0 ||
             (i%28 != 15 && prep_ticks != 0)) $fatal(1, "invalid band service at %0d", i);
         gw_compute[i] = work_ticks;
         gw_prep[i] = prep_ticks;
+        if (!gw_full_profile) begin
+            gw_compute[i+56] = work_ticks;
+            gw_prep[i+56] = prep_ticks;
+        end
     end
     $fclose(f);
     if ($value$plusargs("SERVICE=%s", service_name)) begin
         f = $fopen(service_name, "r");
         if (!f) $fatal(1, "no service input");
-        for (int i = 0; i < 22; i++) begin
+        for (int i = 0; i < (gw_full_profile ? 44 : 22); i++) begin
             n = $fscanf(f, "%d %d", id, work_ticks);
             if (n != 2 || id != i || work_ticks <= 0 || work_ticks > 100000)
                 $fatal(1, "invalid service at %0d", i);
             card.service[i] = work_ticks;
-            card.service[i+22] = work_ticks;
+            if (!gw_full_profile) card.service[i+22] = work_ticks;
             $display("GUEST_LAT,%0d,%0d", i, work_ticks);
         end
         $fclose(f);

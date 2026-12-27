@@ -11,12 +11,15 @@ def profile(receipt, arm, repeat_second=False):
     selected = [c for c in receipt["cases"] if c["arm"] == arm]
     if not selected:
         raise ValueError("no matching profile")
+    bands = len(selected[0]["consumer_spans"])
+    if bands not in (56, 112) or (repeat_second and bands != 56):
+        raise ValueError("expected a paired or full four-window profile")
     for c in selected:
-        if [s["band"] for s in c["consumer_spans"]] != list(range(56)):
+        if [s["band"] for s in c["consumer_spans"]] != list(range(bands)):
             raise ValueError("missing band")
-        if [s["after"] for s in c["gate_spans"]] != [15, 43]:
+        if [s["after"] for s in c["gate_spans"]] != list(range(15, bands, 28)):
             raise ValueError("missing gated inputs")
-    for i in range(56):
+    for i in range(bands):
         j = 28+i%28 if repeat_second else i
         compute = mean(c["consumer_spans"][j]["count"] for c in selected)
         gate = mean(sum(g["count"] for g in c["gate_spans"] if g["after"] == j) for c in selected)

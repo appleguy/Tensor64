@@ -5,9 +5,11 @@ from pathlib import Path
 from statistics import mean
 
 if __package__:
-    from .publication import HYBRID, calibrate, check, paired_run, prepare, profile
+    from .publication import (HYBRID, calibrate, card_service, check, compare, compare_raw,
+                              host_costs, paired_run, prepare, profile)
 else:
-    from publication import HYBRID, calibrate, check, paired_run, prepare, profile
+    from publication import (HYBRID, calibrate, card_service, check, compare, compare_raw,
+                             host_costs, paired_run, prepare, profile)
 
 
 def prices(split, latencies):
@@ -21,7 +23,8 @@ def prices(split, latencies):
           "need validated matched command controls")
     check([f["offset"] for f in split["files"]] == [4896, 7344], "unexpected file positions")
     charges = []
-    for j, source in enumerate("ab"):
+    check(len(latencies) in (22, 44), "expected a pair or full chain of command prices")
+    for j, source in enumerate("ab"*(len(latencies)//22)):
         costs = {}
         for size in (256, 128):
             cases = [c for c in split["cases"] if c["source"] == source and c["unit"] == size]
@@ -70,15 +73,37 @@ def score(folder, profile_name, config, spans, charges, mode, pct):
     joins = plan["joins"]
     expected = ((), (2, 4, 6, 8), range(2, 9), range(1, 11))[mode]
     check(list(joins) == [i+11*w for w in range(4) for i in expected], "missed command handoff")
-    for i, (job, n, lat) in enumerate(zip(run["jobs"], HYBRID*4, config["latencies"]*2, strict=True)):
+    latencies = config["latencies"]
+    for i, (job, n, lat) in enumerate(zip(run["jobs"], HYBRID*4, latencies*(44//len(latencies)), strict=True)):
         if i in joins:
-            paid = charges[i%22] if calibrated else (lat*pct+50)//100
+            paid = charges[i%len(charges)] if calibrated else (lat*pct+50)//100
             expected_ns = n*20940+10+20*paid
         else:
             expected_ns = 22030+(n-1)*20940+20*lat
         check(abs(job["dat_ns"]-expected_ns) <= 20, f"incorrect SD service at {name} job {i}")
     run["summary"].update(joins=len(joins), reads=44-len(joins), cmd12=44-len(joins))
     return run
+
+
+def compare_chain(run, capture, arm):
+    """Score a separate recorder build without using its clocks to drive the RTL."""
+    check(capture["mode"] == "image_c" and capture["timing_usable"] and capture["trace_usable"]
+          and [f["offset"] for f in capture["files"]] == [4896, 7344]*2,
+          "expected measured four-window recorder build")
+    comparisons = {}
+    for key, on in (("off", False), ("on", True)):
+        group = [c for c in capture["cases"] if c["arm"] == arm and c["watch"]["on"] == on]
+        check(len(group) == 2, "expected two cases per recorder state")
+        comparisons[key] = compare(run, group)
+    return comparisons, compare_raw(run, capture, arm)
+
+
+def residual_metrics(prefix, comparison):
+    result = {prefix+"_"+k: v for k, v in comparison["delta"].items()}
+    result[prefix+"_head_mae"] = comparison["head_mae"]
+    for k in ("added", "missing"):
+        result[prefix+"_"+k] = sum(len(ids[k]) for ids in comparison["launches"].values())
+    return result
 
 
 def main():
@@ -88,26 +113,54 @@ def main():
     cli.add_argument("split", type=Path)
     cli.add_argument("folder", type=Path)
     cli.add_argument("--prepare", action="store_true")
+    cli.add_argument("--full-chain", action="store_true",
+                     help="use 44 card jobs from watch and 112 consumer spans per arm from early")
+    cli.add_argument("--compare-trace", type=Path, help="separate observed four-window trace for scoring only")
     args = cli.parse_args()
+    if args.compare_trace and (args.prepare or not args.full_chain):
+        cli.error("--compare-trace applies only when scoring --full-chain")
     split = json.loads(args.split.read_text())
+    held_out = json.loads(args.compare_trace.read_text()) if args.compare_trace else None
     folder = args.folder
     runs, metrics = {}, {}
     if not args.prepare:
         metrics.update(directed((folder/"directed.log").read_text().splitlines()))
-    for label, path, arm in (("watch", args.watch, "look"), ("early", args.early, "early")):
+    if args.full_chain:
+        latencies = card_service(json.loads(args.watch.read_text()), "chain", windows=4)
+        profiles = [(a, args.early, a) for a in ("serial", "tile")]
+    else:
+        profiles = [("watch", args.watch, "look"), ("early", args.early, "early")]
+    for label, path, arm in profiles:
         data = json.loads(path.read_text())
-        config = calibrate(data, arm)
+        if args.full_chain:
+            check([f["offset"] for f in data["files"]] == [4896, 7344]*2 and
+                  [c["arm"] for c in data["cases"]] == ["serial", "tile", "tile", "serial"],
+                  "expected uninstrumented serial and tile controls in mirrored order")
+            config = dict(latencies=latencies, **host_costs(data, arm, windows=4))
+        else:
+            config = calibrate(data, arm)
         charges = prices(split, config["latencies"])
+        spans = list(profile(data, arm))
+        check(len(spans) == (112 if args.full_chain else 56), "wrong guest profile length")
         if args.prepare:
-            prepare(folder, data, arm, label+"-")
+            prepare(folder, data, arm, label+"-", config=config)
             (folder/(label+"-retained.txt")).write_text("".join(f"{i} {n}\n" for i, n in enumerate(charges)))
             continue
-        spans = list(profile(data, arm))
         for mode in range(4):
             for pct in ((0,) if not mode else (0, 50, 100, "split") if mode == 2 else (0, 50, 100)):
                 name = f"{label}-{mode}-{pct}"
                 r = runs[name] = score(folder, label, config, spans, charges, mode, pct)
                 base = runs[label+"-0-0"]
+                if args.full_chain and mode == 0:
+                    base["hardware"] = compare(base, [c for c in data["cases"] if c["arm"] == arm])
+                    metrics.update(residual_metrics(label+"_calibration", base["hardware"]))
+                    if held_out is not None:
+                        base["held_out"], base["traces"] = compare_chain(base, held_out, arm)
+                        for state, comp in base["held_out"].items():
+                            metrics.update(residual_metrics(label+"_held_out_"+state, comp))
+                        intervals = [jobs[-1]["raw_close"] for jobs in base["traces"].values()]
+                        metrics[label+"_raw_end_min"] = min(x[0] for x in intervals)
+                        metrics[label+"_raw_end_max"] = max(x[1] for x in intervals)
                 s, b = r["summary"], base["summary"]
                 r["added"] = sorted(set(r["launch_ids"])-set(base["launch_ids"]))
                 r["removed"] = sorted(set(base["launch_ids"])-set(r["launch_ids"]))
@@ -117,6 +170,10 @@ def main():
                 for k in ("wall_saved", "raw_saved", "total_count", "look_count", "exposed_pi_saved", "reads"):
                     metrics[name.replace("-", "_")+"_"+k] = s[k]
     if not args.prepare:
+        if args.full_chain:
+            for k in ("total_count", "raw_end", "look_count", "exposed_pi_count", "consumer_count"):
+                metrics["tile_minus_serial_"+k] = (runs["tile-0-0"]["summary"][k] -
+                                                  runs["serial-0-0"]["summary"][k])
         print(json.dumps(dict(metrics=metrics, runs=runs), allow_nan=False))
 
 

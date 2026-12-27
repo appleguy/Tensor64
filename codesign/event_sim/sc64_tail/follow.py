@@ -120,12 +120,12 @@ def extend(name, body, change, *, address_plane=False):
         if (!card.use_service || card.paid || follow_mode != 2) $fatal(1, "invalid price source");
         f = $fopen(service_name, "r");
         if (!f) $fatal(1, "missing retained price file");
-        for (int j = 0; j < 22; j++) begin
+        for (int j = 0; j < (gw_full_profile ? 44 : 22); j++) begin
             n = $fscanf(f, "%d %d", id, work_ticks);
             if (n != 2 || id != j || work_ticks < 0 || work_ticks > 100000)
                 $fatal(1, "invalid retained price %0d", j);
             card.retained[j] = work_ticks;
-            card.retained[j+22] = work_ticks;
+            if (!gw_full_profile) card.retained[j+22] = work_ticks;
             $display("CARRIED_LAT,%0d,%0d", j, work_ticks);
         end
         $fclose(f);

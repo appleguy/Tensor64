@@ -15,16 +15,25 @@ THRESHOLDS = {"early": 0, "before": 3750000, "after": 4218750}
 
 def calibrate(control, arm="look"):
     """Estimate effective service at each position, without reading the test cases."""
+    return dict(latencies=card_service(control, arm), **host_costs(control, arm))
+
+
+def card_service(control, arm, windows=2):
     check(control["timing_usable"] and control["trace_usable"] and control["mode"] == "image_c",
           "need a measured active control with an aligned SD trace")
     traces = [c["trace"]["jobs"] for c in control["cases"] if c["watch"]["on"]
               and (arm == "look" or c["arm"] == arm)]
     check(len(traces) == (4 if arm == "look" else 2)
-          and all([j["job"] for j in tr] == list(range(22)) for tr in traces),
+          and all([j["job"] for j in tr] == list(range(windows*11)) for tr in traces),
           "incomplete undelayed control")
     latencies = [round(median(t[j]["dat_ns"]-22030-(n-1)*20940 for t in traces)/20)
-                 for j, n in enumerate(HYBRID*2)]
+                 for j, n in enumerate(HYBRID*windows)]
     check(all(0 < x <= 100000 for x in latencies), "invalid card service profile")
+    return latencies
+
+
+def host_costs(control, arm, windows=2):
+    check(control["timing_usable"] and control["mode"] == "image_c", "need measured host spans")
     turns, work, poll = [], [], []
     for c in control["cases"]:
         if c["arm"] != arm:
@@ -43,15 +52,16 @@ def calibrate(control, arm="look"):
         nested = c["exposed_pi_count"] - sum(p["end"]-p["start"] for p in plain)
         unassigned = (c["unmarked_count"]+nested)/C - idle*(5000+turn)
         turns.append(turn)
-        work.append(unassigned/(56+extra)-turn)
+        work.append(unassigned/(28*windows+extra)-turn)
         poll.append(c["observe_count"]/len(polls)/C-217.5)
     args = dict(turn=round(mean(turns)), work=round(mean(work)), poll=round(mean(poll)))
     check(min(args.values()) >= 0, "negative guest service estimate")
-    return dict(latencies=latencies, **args)
+    return args
 
 
-def prepare(folder, control, arm="look", prefix=""):
-    config = calibrate(control, arm)
+def prepare(folder, control, arm="look", prefix="", *, config=None):
+    if config is None:
+        config = calibrate(control, arm)
     spans = list(profile(control, arm))
     (folder/(prefix+"active.txt")).write_text("".join(f"{i} {c} {g}\n" for i, c, g in spans))
     (folder/(prefix+"service.txt")).write_text("".join(f"{i} {n}\n" for i, n in enumerate(config["latencies"])))
