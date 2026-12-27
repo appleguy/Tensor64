@@ -42,3 +42,13 @@ class HeadRescore(unittest.TestCase):
     def test_bad_ranked_ids_are_rejected(self):
         with self.assertRaises(ValueError):
             estimate([{"ids": [0, 0, 1, 2], "gap": .1}])
+
+    def test_actual_native_rescored_winner_is_separate_from_coverage(self):
+        steps = [
+            {**self.steps[0], "rescore2_id": 1, "rescore4_id": 7},
+            {**self.steps[1], "rescore2_id": 17, "rescore4_id": 32},
+        ]
+        arms = estimate(steps)["arms"]
+        self.assertEqual((arms["top2"]["native_covered"], arms["top2"]["matched_winners"]), (1, 0))
+        self.assertEqual((arms["top4"]["fixes"], arms["gap_top2"]["matched_winners"]), (2, 0))
+        self.assertEqual(arms["gap_top2"]["steps"][1]["selected_id"], 1)

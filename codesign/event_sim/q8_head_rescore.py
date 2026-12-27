@@ -105,6 +105,7 @@ def estimate(steps, *, gap_threshold=0.1, placement="cart", rsp_cycles=(517, 517
     schedules = {k: _head_schedule(band_count, base["pi_count_per_band"], prep, k)
                  for k in (1, 2, 4)}
     policies = {"top2": [], "top4": [], "gap_top2": []}
+    baseline_matches = []
     for step in steps:
         ids, gap = tuple(step["ids"]), step["gap"]
         if (len(ids) != 4 or any(type(token) is not int or not 0 <= token < VOCAB for token in ids)
@@ -113,13 +114,25 @@ def estimate(steps, *, gap_threshold=0.1, placement="cart", rsp_cycles=(517, 517
         native = step.get("native_id")
         if native is not None and (type(native) is not int or not 0 <= native < VOCAB):
             raise ValueError("expected an in-vocabulary native ID")
-        for name, kept, threshold in (
-            ("top2", ids[:2], (0, 0)), ("top4", ids, (0, 0)),
-            ("gap_top2", ids[:2] if gap <= gap_threshold else (), (2, 3)),
+        if native is not None:
+            baseline_matches.append(ids[0] == native)
+        rescored2, rescored4 = step.get("rescore2_id"), step.get("rescore4_id")
+        for winner, shortlist in ((rescored2, ids[:2]), (rescored4, ids)):
+            if winner is not None and (type(winner) is not int or winner not in shortlist):
+                raise ValueError("rescored winner must belong to its ranked shortlist")
+        trigger = gap <= gap_threshold
+        for name, kept, chosen, threshold in (
+            ("top2", ids[:2], rescored2, (0, 0)),
+            ("top4", ids, rescored4, (0, 0)),
+            ("gap_top2", ids[:2] if trigger else (), rescored2 if trigger else ids[0], (2, 3)),
         ):
             tail = _tail(kept, base["embedding_pi_count"], placement, threshold)
-            tail.update(name=step.get("name"), step=step.get("step"),
-                        native_id_covered=None if native is None else native in (kept or ids[:1]))
+            tail.update(
+                name=step.get("name"), step=step.get("step"), selected_id=chosen,
+                baseline_match=None if native is None else ids[0] == native,
+                selected_match=None if native is None or chosen is None else chosen == native,
+                native_id_covered=None if native is None else native in (kept or ids[:1]),
+            )
             policies[name].append(tail)
     baseline = schedules[1]
     arms = {}
@@ -128,8 +141,13 @@ def estimate(steps, *, gap_threshold=0.1, placement="cart", rsp_cycles=(517, 517
         average = tuple(mean(row["known_tail_count"][index] for row in records) if records else 0
                         for index in range(2))
         coverage = [row["native_id_covered"] for row in records if row["native_id_covered"] is not None]
+        paired = [row for row in records if row["selected_match"] is not None]
         arms[name] = {
             **schedule,
+            "matched_winners": sum(row["selected_match"] for row in paired),
+            "winner_labeled": len(paired),
+            "fixes": sum(not row["baseline_match"] and row["selected_match"] for row in paired),
+            "regressions": sum(row["baseline_match"] and not row["selected_match"] for row in paired),
             "triggered": sum(bool(row["rescored_rows"]) for row in records),
             "native_covered": sum(coverage),
             "native_labeled": len(coverage),
@@ -148,7 +166,10 @@ def estimate(steps, *, gap_threshold=0.1, placement="cart", rsp_cycles=(517, 517
     return {
         "evidence": "SIM-UNVALIDATED", "count_hz": TICK_HZ, "placement": placement,
         "gap_threshold": gap_threshold, "vector_prep_count": prep,
-        "scan_pi_bytes": base["total_head_pi_bytes"], "baseline": baseline, "arms": arms,
+        "scan_pi_bytes": base["total_head_pi_bytes"],
+        "baseline": {**baseline, "matched_winners": sum(baseline_matches),
+                     "winner_labeled": len(baseline_matches)},
+        "arms": arms,
         "unpriced": base["unpriced"] + ["selection/linking stalls and runtime wrapper",
                                       "short PI calibration, cold cache and residency",
                                       "SD service and overlap for SD placement"],
