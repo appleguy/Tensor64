@@ -96,7 +96,9 @@ def _run_name(arm, resolved, stage, attempt):
         comparison = os.environ.get("TENSOR64_COMPARISON")
         if comparison:
             label += f" {comparison}"
-        label += f" {arm['arm']}"
+        # A treatment can reuse the control's graph without being the control.
+        role = os.environ.get("TENSOR64_ROLE") or resolved.get("role")
+        label += " treatment" if arm["arm"] == "ctrl" and role == "treatment" else f" {arm['arm']}"
     return f"{label[:120]} · {stage} · attempt {attempt} · {arm['run_id'][:12]}"
 
 

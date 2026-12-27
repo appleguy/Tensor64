@@ -515,12 +515,18 @@ def test_mlflow_lineage_tags_mocked(monkeypatch, tmp_path):
 
     with monkeypatch.context() as config:
         config.delenv("T64_MLFLOW_RUN_LABEL", raising=False)
+        config.delenv("TENSOR64_ROLE", raising=False)
         config.setenv("TENSOR64_COMPARISON", "paired")
         for arch in ("h1", "k1", "s1", "s2", "s3", "s4"):
             resolved = dict(base_resolved, study="n1-compass", env={"T64_DENSE_ARCH": arch})
             mlflow_hook.start(args, arm, resolved, identity, out, 10, 1, True)
             assert recorded["logger_kwargs"]["run_name"] == (
                 f"{arch.upper()} paired ctrl · train10 · attempt 1 · " + "1" * 12)
+        config.setenv("TENSOR64_ROLE", "treatment")
+        config.setenv("TENSOR64_COMPARISON", "s1.klm4k.kd256")
+        label = mlflow_hook._run_name(arm, {"env": {"T64_DENSE_ARCH": "s1"}}, "train256", 1)
+        assert label.startswith("S1 s1.klm4k.kd256 treatment · train256")
+        assert arm["arm"] == "ctrl"
 
     recorded.clear()
     monkeypatch.setenv("T64_MLFLOW_RUN_LABEL", "M1 anchored")
