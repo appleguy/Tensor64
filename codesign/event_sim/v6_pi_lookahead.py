@@ -1,0 +1,471 @@
+"""Two-slot PI policies on the frozen v6 K144 suffix schedule.
+
+All policies retain band order, whole-band observation and the 6/6/6
+publication cuts. Relative Count starts after observation of all early jobs.
+The optional row checkpoint is a priced sensitivity, not measured hardware.
+"""
+from bisect import bisect_right
+from collections import Counter
+from dataclasses import asdict, dataclass
+from functools import lru_cache
+from itertools import accumulate
+import json
+from statistics import mean
+
+from . import v6_prefix_depth as depth
+from . import v6_decision_impact as impact
+from .v6_depth_diagnosis import host_prior
+from .v6_horizon import setup
+from .v6_release_search import CONTROL, splits
+from .v6_schedule import (BANDS, BUNDLE, IDLE_COUNT, K144, LAYERS, MS, PAGE, RING_SLOTS,
+                          SECTOR, TOP, Service, _price_pi, profiles, summarize)
+
+
+@dataclass(frozen=True)
+class Policy:
+    rank: bool = False
+    gate: bool = False
+    longer: bool = False
+    checkpoint: int = 0
+    test: int = 0
+    rank_mask: int = 15
+
+
+# Each extra check is serialized on the CPU. A row hook pays the listed
+# extra amount once in addition to the second issue, join, HEAD and PI wait.
+POLICIES = {
+    "current": Policy(),
+    "rank": Policy(rank=True, test=128),
+    "gate": Policy(gate=True, test=128),
+    "long": Policy(longer=True, test=128),
+    "combined": Policy(rank=True, gate=True, longer=True, test=128),
+    "row": Policy(checkpoint=512, test=128),
+    "all": Policy(rank=True, gate=True, checkpoint=512, test=128),
+    "stall": Policy(rank=True, gate=True, checkpoint=3500, test=128),
+}
+
+
+@lru_cache(None)
+def geometry(depths, slots):
+    if slots is None:
+        slots = depth.bases(depths)
+    if tuple(map(len, slots)) != depths or len({a for row in slots for a in row}) != sum(depths):
+        raise ValueError("invalid hot placement")
+    starts = tuple(accumulate((len(K144)-d for d in depths), initial=0))
+    rows = []
+    for r, pages in enumerate(slots):
+        offset = 0
+        for band in depth.bands(pages):
+            fence = band[-1][-1]
+            pieces, dest = [], 0
+            for addr, size, _ in band:
+                pieces.append((addr, size, dest, offset))
+                dest += size
+                offset += size//SECTOR
+            if dest > 52224 or len(pieces) > 2:
+                raise ValueError("invalid slot or PI cut")
+            rows.append((starts[r]+fence if fence else 0, tuple(pieces)))
+        if offset != BUNDLE:
+            raise ValueError("wrong expert bytes")
+    return starts, tuple(rows)
+
+
+def simulate(service, depths, policy, *, split=-1, slots=None, detail=False):
+    """One PI at a time. A carry is always joined before the next dispatch.
+
+    ready is the last fully observed HEAD. ACK is local to each reader and
+    only advances over the contiguous joined portion of its logical bytes.
+    """
+    starts, bands = geometry(depths, slots)
+    now = ready = peak = sent = 0
+    raw, posts, transfers, reads = [], [], [], []
+    ack = [0]*TOP
+    done = [0]*len(bands)
+    stats = Counter()
+
+    def post(r, j, n, band):
+        nonlocal now, peak, sent
+        before = now
+        last = starts[r-1] + min(8, starts[r]-starts[r-1]) if r else 0
+        upto = depths[r]*PAGE + sum(K144[:j+n])
+        if (sent != starts[r]+j or sent+n-ready > RING_SLOTS or ready < last or
+                (r and ack[r-1] < upto) or upto > BUNDLE):
+            raise ValueError("premature post")
+        index = len(posts)
+        now += service.post[index] + 350*(index == split)
+        posts.append((band, sent, n, ready, ack[r-1] if r else 0, before, now))
+        sent += n
+        peak = max(peak, sent-ready)
+        for k in range(10*r+j, 10*r+j+n):
+            begin = max(now, raw[-1]+service.gaps[k]) if raw else now
+            raw.append(begin+service.dat[k])
+
+    def poll():
+        nonlocal ready, now
+        if ready < sent:
+            ready = bisect_right(raw, now+service.poll//2-service.visibility, lo=ready)
+            now += service.poll
+            stats["polls"] += 1
+            if detail:
+                reads.append((now-service.poll, now, ready))
+
+    def piece(band, part, work=0, label="sync"):
+        nonlocal now
+        need, parts = bands[band]
+        addr, size, dest, offset = parts[part]
+        r = band//BANDS
+        if ready < need or done[band] & (1 << part):
+            raise ValueError("unobserved or repeated PI")
+        issue = now
+        if work:
+            now += service.launch
+            stats[label] += 1
+        ticks = service.pi[size] if size in service.pi else _price_pi(size)
+        finish = now + ticks
+        now += max(work,ticks) + (service.join if work else 0)
+        stats["exposed"] += now-issue-work
+        done[band] |= 1 << part
+        if offset == ack[r]:
+            ack[r] += size//SECTOR
+            if len(parts) == 2 and part == 0 and done[band] == 3:
+                ack[r] += parts[1][1]//SECTOR
+        elif part != 1 or ack[r] != parts[0][3]:
+            raise ValueError("invalid ACK gap")
+        if detail:
+            transfers.append(dict(band=band, part=part, slot=band%2, dest=dest,
+                                  cart=addr, size=size, need=need, head=ready, issue=issue,
+                                  finish=finish, joined=now, ack=ack[r], overlap=label))
+        poll()
+
+    post(0,0,10-depths[0],0)
+    for i,(need,parts) in enumerate(bands):
+        rank, local = divmod(i,BANDS)
+        for dest in range(max(rank,1), min(rank+2,TOP)):
+            prior = dest-1
+            n = 6-depths[dest]
+            if (sent == starts[dest] and ready >= min(starts[prior]+8,starts[dest])
+                    and ack[prior] >= 1424):
+                post(dest,0,n,i)
+            if sent == starts[dest]+n and ack[prior] == BUNDLE:
+                post(dest,n,4,i)
+        while ready < need:
+            if ready == sent:
+                raise ValueError("unpublished band")
+            now += IDLE_COUNT
+            stats["idle"] += 1
+            poll()
+        for k in range(len(parts)):
+            if not (done[i] & (1 << k)):
+                piece(i,k)
+        if ack[rank] != parts[-1][3] + parts[-1][1]//SECTOR:
+            raise ValueError("unauthorized consumer")
+        work = service.consumer[i]
+        cross = local+1 == BANDS
+        nxt = i+1
+        if nxt < len(bands) and (not cross or policy.rank):
+            required, following = bands[nxt]
+            split_band = len(following) == 2
+            longer = policy.longer and (policy.rank_mask >> rank) & 1
+            if cross or (split_band and (longer or policy.checkpoint)):
+                now += policy.test
+                stats["checks"] += 1
+            if ready >= required:
+                if split_band and policy.checkpoint:
+                    # Complete a group of rows before returning to the CPU.
+                    # Static row index depends on geometry alone; never sample
+                    # the next raw completion to choose when to pause.
+                    rows = checkpoint(following[0][1], local)
+                    first = (work*rows)//8
+                    piece(nxt,0,first,"first")
+                    now += policy.checkpoint
+                    piece(nxt,1,work-first,"second")
+                else:
+                    high = int(split_band and longer and following[1][1] > following[0][1])
+                    piece(nxt,high,work,"rank" if cross else "high" if high else "first")
+                work = 0
+        if work:
+            now += work
+            poll()
+        if local == 15:
+            if policy.gate and not done[nxt]:
+                now += policy.test
+                stats["checks"] += 1
+                if ready >= bands[nxt][0]:
+                    piece(nxt,0,service.gates[rank],"gate")
+                    continue
+            now += service.gates[rank]
+    if ready != sent or sent != starts[-1] or ack != [BUNDLE]*TOP or len(posts) != 7:
+        raise ValueError("nonterminal ownership")
+    result = dict(ticks=now, jobs=sent, peak=peak, stats=dict(stats))
+    if detail:
+        result.update(posts=posts, pi=transfers, reads=reads)
+    return result
+
+
+def checkpoint(size, local):
+    """Row after which to join the low fragment. Eight output rows of eight lanes."""
+    row_price = 8250 if local < 16 else 5500
+    return max(1, min(7, (round(size*.915)+row_price-1)//row_price))
+
+def inputs(root, *, masks=False):
+    data = impact.inputs(root)
+    data.pop("observed",None)
+    base = root/"console-cycle-20261227"
+    donors = profiles(*(json.loads((root / f"chain-resident{suffix}-measured/comparison.json").read_bytes())
+                        for suffix in ("-watch","")))
+    rank = json.loads((base/"v6/rank/measured/comparison.json").read_bytes())
+    data["host"] = [asdict(host_prior(rank["cases"][4+i], service)[0]["phase"])
+                    for i,service in enumerate(donors)]
+    bench = base/"search/depth"
+    fixture = json.loads((bench/"freeze.json").read_bytes())
+    measured = json.loads((bench/"bench/measured/score.json").read_bytes())
+    data["bench"] = {name: {k:dict(mask=row["mask"], depths=row["depths"],
+                                         ticks=row["ticks"], physical=measured["rows"][k][i]["observed"])
+                                for k,row in profile["arms"].items()}
+                     for i,(name,profile) in enumerate((name,fixture["profiles"][name])
+                                                       for name in impact.PROFILES)}
+    data["pages"] = fixture["pages"]
+    if masks:
+        data["masks"] = json.loads((base/"search/lookahead/selected.json").read_bytes())["masks"]
+    data["baseline"] = {name:[wall for f in data["control"] for wall in f["runs"][name]["wall"]]
+                        for name in impact.PROFILES}
+    return data
+
+
+def hosts(data):
+    return {s["name"]:Service(**dict(s,pi={int(k):v for k,v in s["pi"].items()}))
+            for s in data["host"]}
+
+
+def fixture(data, services, *, masks=False):
+    result = {}
+    for clock, bank in (("frozen", services), ("host", hosts(data))):
+        result[clock] = {}
+        for name, s in bank.items():
+            arms = result[clock][name] = {}
+            for key, x in data["bench"][name].items():
+                depths = tuple(x["depths"])
+                slots = tuple(tuple(p["cart"] for p in data["pages"]
+                                    if p["label"][0] == rank and p["page"] < h)
+                              for rank,h in zip("ABCD",depths))
+                out = arms[key] = {}
+                menu = POLICIES
+                if masks:
+                    mask = data["masks"][depth.VECTORS.index(depths)]
+                    menu = dict(current=POLICIES["current"], last=Policy(longer=True,test=128,rank_mask=8),
+                                selected=Policy(longer=True,test=128,rank_mask=mask))
+                for tag, policy in menu.items():
+                    record = simulate(s, depths, policy, slots=slots, detail=True)
+                    if tag == "current" and clock == "frozen" and record["ticks"] != x["ticks"]:
+                        raise ValueError("fixture control mismatch")
+                    out[tag] = record
+                    lookup = 256 if tag=="selected" else 0
+                    gain = out["current"]["ticks"] - record["ticks"] - lookup
+                    if masks:
+                        record.update(lookup=lookup, rank_mask=policy.rank_mask if policy.longer else 0)
+                    record.update(mask=x["mask"], saved=gain,
+                                  conditional_wall=x["physical"]["wall"]-gain,
+                                  conditional_combined=x["physical"]["combined"]-gain)
+                    if tag not in ("long","combined","all","last","selected"):
+                        del record["pi"],record["reads"]
+    return result
+
+
+ORDER = ("c33_0","l33_1","c43_2","l43_3","c23_4","l23_5",
+         "l23_6","c23_7","l43_8","c43_9","l33_10","c33_11")
+
+
+def ordered(data, services):
+    """Predict the given pairs from pre-existing control clocks only.
+
+    A paired donor is the primary comparison. Independently varying the
+    service donor on each side and varying the assumed check price are
+    separate transfer sensitivities, not sample confidence intervals.
+    """
+    result = {}
+    for clock, bank in (("frozen",services), ("host",hosts(data))):
+        samples = {}
+        for name,s in bank.items():
+            records = samples[name] = {}
+            for key in ("A3B3","A4B3","A2B3"):
+                arm = data["bench"][name][key]
+                depths = tuple(arm["depths"])
+                records[key] = {}
+                for price in ("c",0,128,256):
+                    policy = Policy() if price=="c" else Policy(longer=True,test=price)
+                    trial = simulate(s, depths, policy, detail=True)
+                    records[key][price] = dict(wall=trial["ticks"],
+                        combined=trial["ticks"]+arm["physical"]["early"], stats=trial["stats"],
+                        bands=[p[0] for p in trial["posts"]], post_ends=[p[-1] for p in trial["posts"]])
+        exact = []
+        for i,label in enumerate(ORDER):
+            name = "resident1" if i<6 else "resident6"
+            key = "A"+label[1]+"B"+label[2]
+            pair = samples[name][key]
+            record = pair["c" if label[0]=="c" else 128]
+            fixed = data["bench"][name][key]["physical"]
+            exact.append(dict(case=label, arm=key, profile=name,
+                              matched_combined=fixed["combined"]+record["wall"]-pair["c"]["wall"],
+                              **record))
+        contrasts = {}
+        for key in samples["resident1"]:
+            rows = [x[key] for x in samples.values()]
+            matched = [x["c"]["wall"]-x[128]["wall"] for x in rows]
+            mixed = [x["c"]["wall"]-y[128]["wall"] for x in rows for y in rows]
+            recent = {fee:[x["c"]["wall"]-x[fee]["wall"] for x in rows] for fee in (0,128,256)}
+            contrasts[key] = dict(matched=matched, mean=mean(matched),
+                                  crossed=[min(mixed),max(mixed)], checks=recent)
+        result[clock] = dict(cases=exact, pairs=contrasts)
+    return result
+
+
+def histories(prepared):
+    """Preserve per-prompt phase reset and the actual counts in every later step."""
+    prompts = []
+    for prompt in prepared:
+        sent = 0
+        rows = []
+        for r in prompt:
+            sent += 8
+            d = r.vectors[0]
+            rows.append((d,sent%64))
+            sent += 40 - sum(d)
+        prompts.append(rows)
+    return prompts
+
+
+@lru_cache(None)
+def split_table(depths):
+    return splits(depths,CONTROL)
+
+
+def score(service, prompts, *, reference=None, wall=None, menu=POLICIES):
+    @lru_cache(None)
+    def costs(d, split):
+        prices = {k:simulate(service,d,p,split=split) for k,p in menu.items()}
+        if reference:
+            control = prices["current"]["ticks"]
+            if control != depth.simulate(service,d,split=split)["ticks"]:
+                raise ValueError("current schedule drift")
+        return prices
+
+    totals = {k:Counter() for k in menu}
+    changes = {k:[] for k in menu}
+    results = {}
+    for prompt in prompts:
+        by_step = {k:[] for k in menu}
+        for j in range(0,len(prompt),LAYERS):
+            step = Counter()
+            for d, first in prompt[j:j+LAYERS]:
+                rows = costs(d, split_table(d)[first])
+                base = rows["current"]["ticks"]
+                if reference and reference(d, first)[0]["ticks"] != base:
+                    raise ValueError("wrong ring or legacy price")
+                for k,v in rows.items():
+                    step[k] += base-v["ticks"]
+                    totals[k].update(v["stats"])
+            for k in menu:
+                by_step[k].append(step[k])
+        for k,ticks in by_step.items():
+            changes[k].append(ticks)
+    for k, groups in changes.items():
+        savings = [v*MS for prompt in groups for v in prompt]
+        if len(savings) != 535:
+            raise ValueError("wrong step count")
+        penalties = summarize([-x for x in savings])
+        summary = results[k] = dict(mean=mean(savings), slower=sum(x<0 for x in savings),
+                                     p95_added=penalties["p95"], worst_added=max(-x for x in savings),
+                                     prompt=[mean(t)*MS for t in groups], stats=totals[k],
+                                     exposed_ms=totals[k]["exposed"]*MS/len(savings),
+                                     idle_ms=totals[k]["idle"]*MS*IDLE_COUNT/len(savings),
+                                     gain_count=[t for g in groups for t in g])
+        if wall:
+            summary["wall"] = summarize([a-b for a,b in zip(wall,savings,strict=True)])
+    return results
+
+
+def choose(clocks, prompts):
+    """Select a four-bit rank mask *without* prompt data or actual service.
+
+    Compile the full table at ring phase zero, choosing the largest worst
+    gain over the two clocks x two service priors. Replay every actual split.
+    Pay lookup before demand. No cross-rank carry or mid-consumer changes.
+    """
+    policies = [Policy(longer=True,test=128,rank_mask=m) for m in range(16)]
+    bank = {f"{k}_{s.name}":s for k,group in clocks.items() for s in group.values()}
+    @lru_cache(None)
+    def ticks(key, d, mask, split=-1):
+        return simulate(bank[key], d, policies[mask], split=split)["ticks"]
+
+    table = {}
+    for d in depth.VECTORS:
+        refs = {k:ticks(k,d,0) for k in bank}
+        def guaranteed(mask):
+            return min(base-ticks(k,d,mask) for k,base in refs.items())
+        table[d] = max(range(16),key=guaranteed)
+    fee = 256
+    result = dict(masks=[table[d] for d in depth.VECTORS], fee_count=fee,
+                  index="125*A+25*B+5*C+D", profiles={},metrics={})
+    usage = Counter()
+    for prompt in prompts:
+        usage.update(table[d] for d,first in prompt)
+    result["usage"] = usage
+    for k in bank:
+        groups = []
+        for prompt in prompts:
+            gains = []
+            for start in range(0,len(prompt),LAYERS):
+                gain = 0
+                for d,first in prompt[start:start+LAYERS]:
+                    split = split_table(d)[first]
+                    gain += ticks(k,d,0,split) - ticks(k,d,table[d],split) - fee
+                gains.append(gain)
+            groups.append(gains)
+        all_steps = [t for g in groups for t in g]
+        if len(all_steps)!=535:
+            raise ValueError("partial replay")
+        mean_ms = mean(all_steps)*MS
+        result["profiles"][k] = dict(mean=mean_ms, slower=sum(t<0 for t in all_steps),
+            penalties=summarize([-t*MS for t in all_steps]), prompt=[mean(g)*MS for g in groups],
+            gain_count=all_steps)
+        result["metrics"][k+"_mask_ms"] = mean_ms
+    return result
+
+
+def evaluate(stream,data,args):
+    model, samples = setup(stream,data)
+    if args == ["freeze"]:
+        result = fixture(data,model.services)
+    elif args in (["score"], ["select"], ["last"]):
+        engines = {name:depth.Price(s) for name,s in model.services.items()}
+        prepared = impact.routes(model, samples, engines, data)
+        prompts = histories(prepared[4])
+        if args == ["select"]:
+            print(json.dumps(choose(dict(frozen=model.services,host=hosts(data)), prompts),
+                             separators=(",",":")))
+            return
+        menu = POLICIES
+        if args == ["last"]:
+            menu = dict(current=POLICIES["current"], last=Policy(longer=True,test=128,rank_mask=8))
+        result = dict(profiles={},metrics={},policies={k:asdict(p) for k,p in menu.items()})
+        for clock, bank in (("frozen", model.services), ("host", hosts(data))):
+            table = result["profiles"][clock] = {}
+            for name,s in bank.items():
+                wall = None
+                if clock == "frozen":
+                    wall = [a-b*MS for a,b in zip(data["baseline"][name],
+                                                  data["frozen"][name]["4"],strict=True)]
+                rows = table[name] = score(s,prompts,reference=engines[name] if wall else None,
+                                            wall=wall,menu=menu)
+                for k,row in rows.items():
+                    result["metrics"][f"{clock}_{name}_{k}_ms"] = row["mean"]
+    elif args == ["masks"]:
+        result = fixture(data,model.services,masks=True)
+    elif args == ["ordered"]:
+        result = ordered(data,model.services)
+    else:
+        raise ValueError("expected freeze, score, select, last, masks or ordered")
+    print(json.dumps(result,separators=(",",":")))
+
+
+# Author · tensor64-sim · Codex GPT-6.3 Astra Extra High · 01a2b8a5-5b30-79f3-b083-9d908115000d · trial-dlq.12.45.11.9.2
