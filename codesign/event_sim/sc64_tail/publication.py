@@ -179,11 +179,51 @@ def quad_sweep(folder, control, early):
     return dict(metrics=metrics, runs=runs)
 
 
+def slow_contrasts(run, base, cases, controls):
+    """Compare the same two recorder-on policies in each counterbalanced block."""
+    rows = []
+    for block in (0, 1):
+        case, = [c for c in cases if c["block"] == block]
+        ref, = [c for c in controls if c["block"] == block]
+        both = (ref, case)
+        check(all(c["watch"]["on"] and c["trace"]["tick_ns"] == 320 and
+                  len(c["trace"]["jobs"]) == 44 for c in both), "wrong slow trace pairing")
+        step = {}
+        for j, key in ((10, "a11"), (21, "b11"), (22, "c1"), (32, "c11"),
+                       (33, "d1"), (43, "d11")):
+            r, s = [c["trace"]["jobs"][j] for c in both]
+            a, b = r["endpoint_count"]
+            x, y = s["endpoint_count"]
+            pred = base["jobs"][j]["raw_close"] - run["jobs"][j]["raw_close"]
+            obs = r["observed_count"] - s["observed_count"]
+            step[key] = dict(advance=[a-y, b-x], predicted=pred, residual=[a-y-pred, b-x-pred],
+                             observed_advance=obs, extra_poll_lag=[a-y-obs, b-x-obs])
+        for j, key in ((11, "a11_b1"), (22, "b11_c1"), (33, "c11_d1")):
+            r, s = [c["trace"]["jobs"][j]["gap_ns"] for c in both]
+            pred = base["jobs"][j]["gap_ns"] - run["jobs"][j]["gap_ns"]
+            # Each interval can be one full prescaler tick above or below the reading.
+            step[key] = dict(pair_ns=r, active_ns=s, saved_ns=[r-s-640, r-s+640],
+                             predicted_ns=pred, residual_ns=[r-s-pred-640, r-s-pred+640])
+        rows.append(dict(block=block, case=case["case"], control=ref["case"], **step))
+    return rows
+
+
 def score(prediction, measured):
     """Compare each frozen pair and retain the predictions and the signed residuals."""
     quad = "watch-chain" in prediction["runs"]
+    slow = quad and prediction["runs"]["watch-chain"]["summary"].get("tick_ns") == 320
     check(measured["mode"] == "image_c" and measured["timing_usable"], "physical run required")
-    if quad:
+    if slow:
+        check(measured["trace_usable"] and [c["case"] for c in measured["cases"]] ==
+              ["pair0", "chain1", "chain2", "pair3", "pair4", "chain5", "chain6", "pair7"],
+              "missing four-window recorder controls")
+        on = [c for c in measured["cases"] if c["watch"]["on"]]
+        columns = ("total_count", "d_last_head", "b_end", "c_pub", "c_first_head",
+                   "c_first_ready", "c_end", "tail_count")
+        summary = {label: {k: mean(c[k] for c in on if c["arm"] == label) for k in columns}
+                   for label in ("pair", "chain")}
+        measured = dict(measured, cases=on, summary=summary)
+    elif quad:
         check([c["case"] for c in measured["cases"]] == ["pair0", "chain1", "chain2", "pair3"],
               "missing pair and chain controls")
     else:
@@ -193,7 +233,7 @@ def score(prediction, measured):
         series, arm = name.split("-")
         cases = [c for c in measured["cases"] if c["arm"] == arm]
         rows = result[name] = compare(run, cases)
-        if not quad:
+        if not quad or slow:
             rows["traces"] = compare_raw(run, measured, arm)
         rows["delta"]["b_first_ready"] = mean(c["b_first_ready"] for c in cases) - (
             run["summary"].get("b_first_ready", run["transfers"][37]["end"]))
@@ -211,6 +251,13 @@ def score(prediction, measured):
         if quad:
             delta["saving"] = -delta["wall_shift"]
             delta["head_mae"] = rows["head_mae"]
+            if slow and arm == "chain":
+                rows["blocks"] = slow_contrasts(
+                    run, prediction["runs"][series+"-pair"], cases,
+                    [c for c in measured["cases"] if c["arm"] == "pair"])
+                for key in ("a11", "b11", "c1", "c11", "d1", "d11"):
+                    for i, side in enumerate(("lo", "hi")):
+                        delta[key+"_advance_"+side] = mean(b[key]["residual"][i] for b in rows["blocks"])
             for field in ("b_end", "c_pub", "c_first_head", "c_first_ready", "c_end", "tail_count"):
                 delta[field+"_shift"] = (measured["summary"][arm][field]-measured["summary"][reference][field]
                                         - (run["summary"][field]-base[field]))

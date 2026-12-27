@@ -6,7 +6,7 @@ from unittest.mock import patch
 from . import analyze_guest as guest
 from .analyze import verify_changes
 from .profile_guest import profile
-from .publication import calibrate, score
+from .publication import calibrate, score, slow_contrasts
 
 
 def serial():
@@ -47,6 +47,17 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_slow_contrast_combines_intervals_in_each_block(self):
+        def arm(label, start):
+            return [dict(case=label+str(i), block=i, watch=dict(on=True), trace=dict(tick_ns=320, jobs=[
+                dict(endpoint_count=(start-3, start+5), observed_count=start+12,
+                     gap_ns=320*start) for _ in range(44)])) for i in range(2)]
+        model = dict(jobs=[dict(raw_close=100, gap_ns=320) for _ in range(44)])
+        rows = slow_contrasts(model, model, arm("chain", 94), arm("pair", 100))
+        self.assertEqual(rows[0]["d11"]["advance"], [-2, 14])
+        self.assertEqual(rows[1]["d11"]["extra_poll_lag"], [-8, 8])
+        self.assertEqual(rows[1]["b11_c1"]["residual_ns"], [1280, 2560])
+
     def test_coarse_trace_common_phase_and_order(self):
         edges = [(100, 1), (131, 3), (201, 2), (233, 0)]
         bins = [(0, 1), (0, 3), (3, 2), (4, 0)]
