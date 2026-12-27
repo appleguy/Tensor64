@@ -2,12 +2,12 @@
 _Static_assert(CART_SCRATCH % PI_PAGE == 0 && PI_PAGE % PI_LIMIT == 0,
                "stock payload verification bursts must stay inside PI pages");
 
-static bool restart_stage(uint32_t lba, unsigned cart, unsigned setting, unsigned jobs)
+static bool restart_stage(uint32_t lba, unsigned cart, unsigned setting, unsigned cut, unsigned jobs)
 {
     volatile uint32_t *words = UncachedAddr(ring);
     for (unsigned job = 0; job < jobs; ++job) {
-        const unsigned sector = restart_sector(setting, job);
-        const unsigned sectors = restart_sector(setting, job + 1) - sector;
+        const unsigned sector = restart_sector(setting, cut, job);
+        const unsigned sectors = restart_sector(setting, cut, job + 1) - sector;
         words[job * 4 + 0] = extent_dat_command(sectors);
         words[job * 4 + 1] = cart + sector * SECTOR_BYTES;
         words[job * 4 + 2] = sectors * SECTOR_BYTES;
@@ -61,7 +61,7 @@ static bool restart_readback(unsigned cart, unsigned *reads)
 }
 
 static bool restart_case(const char *name, unsigned source, uint32_t lba,
-                         unsigned arm, unsigned setting, unsigned prefill)
+                         unsigned arm, unsigned setting, unsigned cut, unsigned prefill)
 {
 #ifndef SDOV_PHASE
     (void)arm;
@@ -75,7 +75,7 @@ static bool restart_case(const char *name, unsigned source, uint32_t lba,
     if (!prefill_scratch(name, lba, prefill))
 #endif
         return false;
-    const unsigned jobs = restart_job_count(setting);
+    const unsigned jobs = restart_job_count(setting, cut);
     engine_run r = {0};
     span stage = {0};
     uint32_t end = 0;
@@ -86,7 +86,7 @@ static bool restart_case(const char *name, unsigned source, uint32_t lba,
     bool staged = false;
     if (armed) {
         stage.start = stamp();
-        staged = restart_stage(lba, cart, setting, jobs);
+        staged = restart_stage(lba, cart, setting, cut, jobs);
         stage.end = stamp();
     }
     const bool started = staged && engine_start(&r, true);
@@ -109,6 +109,8 @@ static bool restart_case(const char *name, unsigned source, uint32_t lba,
 #ifdef SDOV_PHASE_CROSS
            "SDOV,PHASE_CROSS,case=%s,source=%c,arm=%u,k=%u,d=%u,tail=%u,jobs=%u,"
            "stage_base=0x%08x,stage_end=0x%08x,center_lba=%lu,center_cart=0x%08x,"
+#elif defined(SDOV_PHASE_SPLIT)
+           "SDOV,PHASE_SPLIT,case=%s,source=%c,arm=%u,k=%u,cut=%u,tail=%u,jobs=%u,"
 #elif defined(SDOV_PHASE)
            "SDOV,PHASE,case=%s,source=%c,arm=%u,k=%u,tail=%u,jobs=%u,"
 #else
@@ -125,6 +127,8 @@ static bool restart_case(const char *name, unsigned source, uint32_t lba,
 #ifdef SDOV_PHASE_CROSS
            arm, setting, d, PHASE_EDGES_SECTORS - setting, jobs,
            cart, cart + SD_BYTES, (unsigned long)lba + setting, cart + setting * SECTOR_BYTES,
+#elif defined(SDOV_PHASE_SPLIT)
+           arm, setting, cut, PHASE_EDGES_SECTORS - setting, jobs,
 #elif defined(SDOV_PHASE)
            arm, setting, PHASE_EDGES_SECTORS - setting, jobs,
 #else
@@ -156,6 +160,8 @@ static unsigned restart_suite(unsigned *cases)
             debugf(
 #ifdef SDOV_PHASE_CROSS
                    "SDOV,PHASE_CROSS_ERROR,source=%c,reason=%s\n",
+#elif defined(SDOV_PHASE_SPLIT)
+                   "SDOV,PHASE_SPLIT_ERROR,source=%c,reason=%s\n",
 #elif defined(SDOV_PHASE)
                    "SDOV,PHASE_ERROR,source=%c,reason=%s\n",
 #else
@@ -174,13 +180,16 @@ static unsigned restart_suite(unsigned *cases)
                'a' + source, (unsigned long)lba, EXTENT_SECTORS, offset / SECTOR_BYTES, origin);
         for (unsigned arm = 0; arm < RESTART_ARMS; ++arm) {
             const unsigned setting = restart_arm_setting(arm);
+            const unsigned cut = restart_arm_cut(arm);
             char name[12];
-#ifdef SDOV_PHASE_CROSS
+#ifdef SDOV_PHASE_SPLIT
+            snprintf(name, sizeof(name), "%c%u_%u_%u", 'a' + source, setting, cut, arm);
+#elif defined(SDOV_PHASE_CROSS)
             snprintf(name, sizeof(name), "%c%u_%u_%u", 'a' + source, setting, phase_cross_arm(arm)[1], arm);
 #else
             snprintf(name, sizeof(name), "%c%u_%u", 'a' + source, setting, arm);
 #endif
-            if (!restart_case(name, source, lba, arm, setting, (unsigned)prefill))
+            if (!restart_case(name, source, lba, arm, setting, cut, (unsigned)prefill))
                 return 1;
             ++*cases;
         }

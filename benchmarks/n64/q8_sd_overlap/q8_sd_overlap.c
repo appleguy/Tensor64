@@ -512,6 +512,12 @@ static unsigned phase_cross_base(unsigned k, unsigned d)
 {
     return PHASE_CROSS_ORIGIN + d * SECTOR_BYTES - k * SECTOR_BYTES;
 }
+#elif defined(SDOV_PHASE_SPLIT)
+static const unsigned phase_split_cuts[] = {0, 96, 112, 128, 128, 112, 96, 0};
+enum { PHASE_CHOICES = sizeof(phase_split_cuts) / sizeof(phase_split_cuts[0]),
+       RESTART_ARMS = 2 * PHASE_CHOICES };
+_Static_assert(2 * PHASE_INTERIOR_JOBS + 2 <= RING_USABLE,
+               "split phase descriptors fit one publication");
 #else
 static const unsigned phase_prefixes[] = {144, 145, 146, 148, 152, 160, 176, 204};
 enum { PHASE_CHOICES = sizeof(phase_prefixes) / sizeof(phase_prefixes[0]),
@@ -522,24 +528,29 @@ static unsigned restart_arm_setting(unsigned arm)
 {
 #ifdef SDOV_PHASE_CROSS
     return phase_cross_arm(arm)[0];
+#elif defined(SDOV_PHASE_SPLIT)
+    return arm < PHASE_CHOICES ? 144 : 160;
 #else
     return phase_prefixes[arm < PHASE_CHOICES ? arm : RESTART_ARMS - 1 - arm];
 #endif
 }
 
-static unsigned restart_job_count(unsigned setting)
+static unsigned restart_job_count(unsigned setting, unsigned cut)
 {
     (void)setting;
-    return PHASE_JOBS;
+    return cut ? 2 * PHASE_INTERIOR_JOBS + 2 : PHASE_JOBS;
 }
 
-static unsigned restart_sector(unsigned prefix, unsigned job)
+static unsigned restart_sector(unsigned prefix, unsigned cut, unsigned job)
 {
     if (job == 0)
         return 0;
-    if (job == PHASE_JOBS)
+    if (job == restart_job_count(prefix, cut))
         return EXTENT_SECTORS;
-    return prefix + (job - 1) * PHASE_INTERIOR_SECTORS;
+    const unsigned interior = job - 1;
+    if (cut)
+        return prefix + (interior / 2) * PHASE_INTERIOR_SECTORS + (interior % 2) * cut;
+    return prefix + interior * PHASE_INTERIOR_SECTORS;
 }
 #else
 enum { RESTART_PREFIX = 102, RESTART_CENTER = 2048, RESTART_TAIL_FIRST = 230,
@@ -555,13 +566,15 @@ static unsigned restart_arm_setting(unsigned arm)
     return restart_units[arm];
 }
 
-static unsigned restart_job_count(unsigned setting)
+static unsigned restart_job_count(unsigned setting, unsigned cut)
 {
+    (void)cut;
     return RESTART_CENTER / setting + 3;
 }
 
-static unsigned restart_sector(unsigned unit, unsigned job)
+static unsigned restart_sector(unsigned unit, unsigned cut, unsigned job)
 {
+    (void)cut;
     const unsigned centers = RESTART_CENTER / unit;
     if (job == 0)
         return 0;
@@ -572,6 +585,16 @@ static unsigned restart_sector(unsigned unit, unsigned job)
     return EXTENT_SECTORS;
 }
 #endif
+
+static unsigned restart_arm_cut(unsigned arm)
+{
+#ifdef SDOV_PHASE_SPLIT
+    return phase_split_cuts[arm % PHASE_CHOICES];
+#else
+    (void)arm;
+    return 0;
+#endif
+}
 #endif
 
 #if !defined(SDOV_ENGINE) || defined(SDOV_RESTART)
@@ -942,12 +965,35 @@ int main(int argc, char **argv)
         }
     }
     for (unsigned i = 0; i < RESTART_ARMS; ++i) {
-        const unsigned setting = restart_arm_setting(i), jobs = restart_job_count(setting);
+        const unsigned setting = restart_arm_setting(i);
+        const unsigned cut = restart_arm_cut(i);
+        const unsigned jobs = restart_job_count(setting, cut);
+#ifndef SDOV_PHASE_SPLIT
         assert(setting == restart_arm_setting(RESTART_ARMS - 1 - i));
-        assert(restart_sector(setting, 0) == 0 && restart_sector(setting, jobs) == EXTENT_SECTORS);
+#endif
+        assert(restart_sector(setting, cut, 0) == 0 &&
+               restart_sector(setting, cut, jobs) == EXTENT_SECTORS);
 #ifdef SDOV_PHASE
-        assert(jobs == 10 && setting >= 144 && setting <= 204);
-#ifdef SDOV_PHASE_CROSS
+#ifdef SDOV_PHASE_SPLIT
+        const unsigned within = i % PHASE_CHOICES;
+        const unsigned mirror = i - within + PHASE_CHOICES - 1 - within;
+        assert(setting == (i < 8 ? 144u : 160u));
+        assert(cut == (within < 4 ? (unsigned[]){0, 96, 112, 128}[within] :
+                                      (unsigned[]){128, 112, 96, 0}[within - 4]));
+        assert(setting == restart_arm_setting(mirror) && cut == restart_arm_cut(mirror));
+        assert(jobs == (cut ? 18u : 10u));
+        for (unsigned group = 0; group < PHASE_INTERIOR_JOBS; ++group) {
+            const unsigned first = 1 + group * (cut ? 2 : 1);
+            assert(restart_sector(setting, cut, first) == setting + group * 256);
+            if (cut)
+                assert(restart_sector(setting, cut, first + 1) == setting + group * 256 + cut);
+            assert(restart_sector(144, 112, 2 + 2 * group) ==
+                   restart_sector(160, 96, 2 + 2 * group));
+            assert(restart_sector(144, 128, 2 + 2 * group) ==
+                   restart_sector(160, 112, 2 + 2 * group));
+        }
+#elif defined(SDOV_PHASE_CROSS)
+        assert(jobs == 10);
         const unsigned d = phase_cross_arm(i)[1];
         const unsigned base = phase_cross_base(setting, d);
         assert(setting == 144 || setting == 204);
@@ -956,7 +1002,7 @@ int main(int argc, char **argv)
         assert(base >= PHASE_CROSS_MIN && base + SD_BYTES <= PHASE_CROSS_END);
         assert(base % SECTOR_BYTES == 0);
         for (unsigned job = 1; job <= PHASE_INTERIOR_JOBS; ++job) {
-            assert(base + restart_sector(setting, job) * SECTOR_BYTES ==
+            assert(base + restart_sector(setting, cut, job) * SECTOR_BYTES ==
                    PHASE_CROSS_ORIGIN + (d + (job - 1) * 256) * SECTOR_BYTES);
         }
         unsigned stripes = 0, prefill_pi = 0;
@@ -985,16 +1031,17 @@ int main(int argc, char **argv)
         assert(stripes == 20 && prefill_pi == (d < setting ? 30u : d > setting ? 29u : 20u));
         assert(readback_pi == 20);
 #else
+        assert(jobs == 10 && setting >= 144 && setting <= 204);
         if (i && i < PHASE_CHOICES)
             assert(setting > restart_arm_setting(i - 1));
 #endif
 #endif
         for (unsigned j = 0; j < jobs; ++j) {
-            const unsigned sectors = restart_sector(setting, j+1) - restart_sector(setting, j);
+            const unsigned sectors = restart_sector(setting, cut, j + 1) -
+                                     restart_sector(setting, cut, j);
 #ifdef SDOV_PHASE
-            assert(sectors == (j == 0 ? setting : j == 9 ? 400 - setting : 256));
-            if (j > 0 && j < 9)
-                assert(restart_sector(setting, j) % 256 == setting);
+            const unsigned center = cut ? (j % 2 ? cut : 256 - cut) : 256;
+            assert(sectors == (j == 0 ? setting : j == jobs - 1 ? 400 - setting : center));
 #else
             assert(sectors == (j == 0 ? RESTART_PREFIX : j == jobs - 2 ? RESTART_TAIL_FIRST :
                                j == jobs - 1 ? RESTART_TAIL_LAST : setting));
@@ -1009,7 +1056,9 @@ int main(int argc, char **argv)
         assert(!stream_head(0x80000000u | jobs, 1, jobs, &head));
         assert(!stream_head(0xc0010000u | jobs, 0, jobs, &head));
     }
-#ifdef SDOV_PHASE_CROSS
+#ifdef SDOV_PHASE_SPLIT
+    puts("SDOV,HOST_PHASE_SPLIT,windows=2,arms=32,jobs=10/18,center_groups=8,sectors=2448,paired_starts=2,head_checks=1");
+#elif defined(SDOV_PHASE_CROSS)
     puts("SDOV,HOST_PHASE_CROSS,windows=2,arms=16,jobs=10,sectors=2448,poison_pi=30/20/29,readback_pi=20,head_checks=1");
 #elif defined(SDOV_PHASE)
     puts("SDOV,HOST_PHASE,windows=2,arms=32,jobs=10,center_groups=8,sectors=2448,head_checks=1");
@@ -2631,6 +2680,8 @@ int main(void)
     t64_status_init("q8_sd_rsp_look", T64_BUILD_SHA);
 #elif defined(SDOV_RSP)
     t64_status_init("q8_sd_rsp", T64_BUILD_SHA);
+#elif defined(SDOV_PHASE_SPLIT)
+    t64_status_init("q8_sd_phase_split", T64_BUILD_SHA);
 #elif defined(SDOV_PHASE_CROSS)
     t64_status_init("q8_sd_phase_cross", T64_BUILD_SHA);
 #elif defined(SDOV_PHASE)
@@ -2657,7 +2708,11 @@ int main(void)
     if (usb_safe)
         debug_init_usblog();
     debugf("SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=320x128x16\n");
-#ifdef SDOV_PHASE_CROSS
+#ifdef SDOV_PHASE_SPLIT
+    debugf("SDOV,PHASE_SPLIT_PLAN,windows=4896/7344,k=144/160,cut=0/96/112/128/128/112/96/0,"
+           "groups=8,group_sectors=256,tail=400-k,jobs=10/18,poll_us=50,control=0x09,"
+           "vi_target=178,cases=32\n");
+#elif defined(SDOV_PHASE_CROSS)
     debugf("SDOV,PHASE_CROSS_PLAN,windows=4896/7344,k=144/204,d=144/204,center=8x256,"
            "tail=400-k,sectors=2448,jobs=10,poll_us=50,control=0x09,vi_target=178,"
            "order=144:144/204:144/204:204/144:204/reverse,origin=0x%08x,min=0x%08x,end=0x%08x,cases=16\n",
