@@ -67,10 +67,12 @@ def source(path):
     return data
 
 
-def filter_inputs(continuation=False, address_plane=False):
+def filter_inputs(continuation=False, address_plane=False, row_study=False):
     # Verilator --pipe-filter protocol. This avoids a second RTL tree.
     if continuation:
         from follow import extend
+    if row_study:
+        from row_study import instrument
     for line in sys.stdin:
         args = shlex.split(line)
         if not args:
@@ -80,6 +82,8 @@ def filter_inputs(continuation=False, address_plane=False):
         body = source(Path(args[1]))
         if continuation:
             body = extend(Path(args[1]).name, body, change, address_plane=address_plane)
+        if row_study:
+            body = instrument(Path(args[1]).name, body, change)
         out = sys.stdout.buffer
         out.write(f"Content-Length: {len(body)}\n".encode())
         out.write(body)
@@ -91,6 +95,8 @@ def main():
     parser.add_argument("fpga", type=Path)
     parser.add_argument("build", type=Path)
     parser.add_argument("--generate-only", action="store_true")
+    parser.add_argument("--row-study", action="store_true",
+                        help="allow simulation-only collector size and open-row experiments")
     parser.add_argument("--continuation", action="store_true",
                         help="enable the experimental CMD18 continuation design in this build")
     parser.add_argument("--address-plane", action="store_true",
@@ -98,6 +104,8 @@ def main():
     args = parser.parse_args()
     if args.address_plane and not args.continuation:
         parser.error("--address-plane requires --continuation")
+    if args.row_study and args.continuation:
+        parser.error("the row study uses the Image C card protocol")
     rtl = args.fpga.resolve() / "rtl-e"
     sim = rtl.parent / "sim/chip"
     build = args.build.resolve()
@@ -108,6 +116,8 @@ def main():
             (interfaces if f.name.endswith(("scb.sv", "bus.sv")) else sources).append(f)
     models = [sim / name for name in ("models.sv", "sd_model.sv", "dd_page_ram_model.sv", "tb_chip.sv")]
     mode = "--filter-plane" if args.address_plane else "--filter-follow" if args.continuation else "--filter"
+    if args.row_study:
+        mode = "--filter-rows"
     command = ["verilator", "--cc", "--main", "--exe", "--timing", "-O3",
                "--pipe-filter", shlex.join([sys.executable, "-B", str(HERE / "build.py"), mode]),
                "+define+HAVE_LIST", "+define+HAVE_SHARE", "-Wno-fatal", "-Wno-lint",
@@ -123,7 +133,8 @@ def main():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] in (["--filter"], ["--filter-follow"], ["--filter-plane"]):
-        filter_inputs(sys.argv[1] != "--filter", sys.argv[1] == "--filter-plane")
+    if sys.argv[1:] in (["--filter"], ["--filter-follow"], ["--filter-plane"], ["--filter-rows"]):
+        filter_inputs(sys.argv[1] in ("--filter-follow", "--filter-plane"),
+                      sys.argv[1] == "--filter-plane", sys.argv[1] == "--filter-rows")
     else:
         main()

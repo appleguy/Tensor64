@@ -153,6 +153,26 @@ python3 -B mixed.py "$CHAIN_WATCH_JSON" "$PERIOD_LEAN_JSON" "$BUILD" --serial-co
 python3 -B mixed.py "$CHAIN_WATCH_JSON" "$PERIOD_LEAN_JSON" "$BUILD" --serial-control "$MIXED_JSON" --score "$RESULT_JSON"
 ```
 
+### Does bank placement help the shared bus?
+
+Use the **same** mixed profile and pin-driven PI master. This optional Verilator filter counts the actual SDRAM commands. It has no path to synthesis or to a cartridge. Its control uses Image C as installed in the study. The `park` alternate retains rows indexed by bank, selects a single bank on SD precharge, and preserves the original all-bank refresh and PI conflict handling. [LiteDRAM's bank machines](https://github.com/enjoy-digital/litedram/blob/master/litedram/core/bankmachine.py) illustrate the more general approach. Here there is still only one bidirectional data bus. The filter never schedules a poll or a PI read from a hidden chip signal.
+
+```sh
+python3 -B build.py "$FPGA" "$BUILD" --generate-only --row-study
+(cd "$BUILD" && make -f Vtb_chip.mk -j4)
+for ns in 0 350 450 650; do
+    (cd "$BUILD" && POLICIES="stock park" sh "$SOURCE/rows.sh" "$PROFILE" "$ns" separate same)
+done
+(cd "$BUILD" && POLICIES="stock park" sh "$SOURCE/rows.sh" "$PROFILE" 450 shifted)
+python3 -B row_report.py "$BUILD"
+```
+
+Set `PROFILE` to the absolute path of `controls.txt` from the serial-control command above. The gap is a pause in ns between 128-byte PI groups. Zero is stress only. The 64 bands begin at cart offset 0x80000. The first SD destination is 0x02000000 for separate banks, 0x00800000 in the same bank, and 0x02000200 for a one-sector shift. PI payload and SD writes stay disjoint in all three.
+
+Try `POLICIES="wide both"` only as a **negative test**. These variants use all 16 halfwords in the existing collector for one 32-byte visit and keep the 12-word PI grant threshold. The original experiment failed the PI data check for both on the first fragment at 450 ns. The shell returns failure and retains the logs. The report assigns no elapsed time to a data failure.
+
+The 450 ns control and the separate-bank open-row variant both took 16,616,684 clocks despite 409,420 vs 43,729 activations. The 1,024-byte SD receive FIFO peaked at 52 vs 49 bytes. The PI master imposes the external read cadence, so a missed deadline produces incorrect data. Only an exposed delay, such as card backpressure or later observation, can increase valid wall time here. This is a timing sensitivity in a behavioral chip bench. It does not establish device timing margin, available FPGA gates, or application speedup.
+
 ## Interruption and stock access
 
 Use a continuation build with the address plane enabled. With separate generation and compile hosts, exclude the generation host's Verilator dependency list from Make on the compile host. The C++ dependencies there still apply.
