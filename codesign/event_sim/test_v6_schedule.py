@@ -56,6 +56,27 @@ class PrefixReplay(unittest.TestCase):
             self.assertEqual(counts["descriptors"], (4 - mask.bit_count()) * 10)
         self.assertEqual(counts["last_head"], 0)
 
+    def test_discontiguous_ab_prefix_and_observed_handoff(self):
+        p = PI_PAGE_BYTES
+        sources = [(2*PAGE, (12*p, 14*p)), (2*PAGE, (13*p, 15*p)), (0,0), (0,0)]
+        plan = replay(self.service, sources, 0, detail=True)
+        by_kind = lambda k: [e for e in plan["events"] if e["kind"] == k]
+        posts = by_kind("post")
+        self.assertEqual([s["jobs"] for s in posts], [8,4,4,6,4,6,4])
+        self.assertEqual([s["first"]+8 for s in posts], [8,16,20,24,30,34,40])
+        self.assertEqual([s["sector"] for s in by_kind("sd") if s["rank"]==1],
+                         [512,656,912,1168,1424,1680,1936,2192])
+        for i, head in zip((1,3,5), (8,16,24)):
+            self.assertGreaterEqual(posts[i]["head"], head)
+            self.assertGreaterEqual(posts[i]["previous_ack"], 1424)
+            self.assertEqual(posts[i+1]["previous_ack"], BUNDLE)
+        for rank in (0,1):
+            seq = [e for e in by_kind("pi") if e["band"]//28 == rank]
+            self.assertEqual([seq[j]["cart"] for j in (0,3,7)],
+                             [(12+rank)*p, (14+rank)*p, 2*p])
+        with self.assertRaises(ValueError):
+            fragments(2*PAGE, (12*p,12*p), 0)
+
     def test_page_pools_respect_usb_and_save(self):
         for bounded, expected in ((False, 77), (True, 132)):
             layout, pages = memory(bounded)

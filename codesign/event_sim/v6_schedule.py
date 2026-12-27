@@ -87,7 +87,18 @@ def profiles(watch, resident):
 
 
 def fragments(prefix, hot, scratch):
-    """Return ordered (cart byte offset, size, local descriptor fence) by band."""
+    """Return ordered (cart byte offset, size, local descriptor fence) by band.
+
+    A short resident prefix may specify one physical cart base per page.
+    Each page stays intact, even when it spans two logical bands.
+    """
+    pages = hot if isinstance(hot, (tuple, list)) else None
+    if pages is not None:
+        if (prefix not in (PAGE, 2*PAGE) or len(pages)*PAGE != prefix
+                or len(set(pages)) != len(pages)
+                or any(a < 0 or a % PI_PAGE_BYTES for a in pages)):
+            raise ValueError("invalid physical prefix pages")
+        hot = 0  # cut by logical page, then map to the corresponding base
     if (prefix not in (0, *SIZES) or scratch % PI_PAGE_BYTES
             or (prefix in (PAGE, 2 * PAGE) and hot % PI_PAGE_BYTES)):
         raise ValueError("invalid resident prefix or scratch alignment")
@@ -102,6 +113,9 @@ def fragments(prefix, hot, scratch):
             if offset >= limit:
                 continue
             for address, length in pi_cuts(base + offset, limit - offset, PI_PAGE_BYTES):
+                if pinned and pages is not None:
+                    page, within = divmod(offset, PI_PAGE_BYTES)
+                    address = pages[page]+within
                 offset += length
                 fence = 0 if pinned else bisect_left(cold_ends, ceil(offset / SECTOR))
                 band.append((address, length, fence))
