@@ -189,7 +189,7 @@ def _watch(rows, case, i, *, scan=False, retire=False, gated=False):
             raise ValueError("inconsistent pre-disarm FAST minimum")
         # Reset writes set this field to 31. An unprimed window has no minimum.
         case["fifo_min_halfwords"] = level if r["sampled"] else None
-    on = (i & 1) ^ ((i >> 2) & 1)
+    on = 1 if "release" in case else (i & 1) ^ ((i >> 2) & 1)
     if (r["case"] != name or r["start"] != case["origin_count"] or
             r["on"] != on or r["clear"] != 1 or r["vi_in"] >> 1 != 89 or r["vi_out"] > 1023):
         raise ValueError("incorrect recorder arm, phase or origin")
@@ -331,14 +331,23 @@ def _gated_readback(rows, case, index):
         case["head21"][key+"_minus_raw_count"] = (p["lo"]-hi, p["hi"]+1-lo)
 
 
-def verify_gated_watch(lines, *, active=False):
+def verify_gated_watch(lines, *, active=False, release=False):
     """Cross recorder state with both input arms at each ABBA position."""
-    result = duo.verify(lines, watch=_gated_readback, active=active)
+    result = duo.verify(lines, watch=_gated_readback, active=active, release=release)
     if not result["timing_usable"]:
         return result
     cases = result["cases"]
     enabled = [c for c in cases if c["watch"]["on"]]
     result["trace_usable"] = all(not c["trace"]["problems"] for c in enabled)
+    if release:
+        if result["trace_usable"]:
+            for arm in result["summary"]:
+                group = [c for c in cases if c["arm"] == arm]
+                result["summary"][arm].update(
+                    b6_b7_ns=mean(c["handoff"]["b6_b7_ns"] for c in group),
+                    tail_published=mean(c["publications"][2]["end"] for c in group),
+                    b7_dat_ns=mean(c["trace"]["jobs"][17]["dat_ns"] for c in group))
+        return result
     pairs = []
     for first, second in zip(cases[:4], cases[4:]):
         off, on = sorted((first, second), key=lambda c: c["watch"]["on"])

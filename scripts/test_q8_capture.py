@@ -750,8 +750,11 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
     return ("\n".join(lines)+"\n").encode()
 
 
-def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False):
+def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
+                release=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
+    if release:
+        watch = active = True
     sd, duo = runner.logs.q8_sd_log, runner.logs.q8_sd_duo
     rows = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, duo.PLAN,
             "SDOV,FILE,bundle=a,lba=6544,sectors=2448,offset=2448,cart=0x02000000,contiguous=1,block=1",
@@ -788,6 +791,9 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             if watch:
                 rows[3:7] = duo.LOOK_WATCH_PLANS
                 names = duo.LOOK_WATCH_NAMES
+                if release:
+                    rows[3:8] = duo.TAIL_PLANS
+                    names = duo.TAIL_NAMES
         rows = [s.replace("cart=0x02140000", "cart=0x02000000") for s in rows]
         rows.append("SDOV,ORDER_LAYOUT,ram0=0xa01b0000,ram1=0xa0416000,code0=0x800a41a0,"
                     "scale0=0x800a45a0,code1=0x800a4de0,scale1=0x800a51e0")
@@ -854,6 +860,9 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         poll(9)
         trigger = dict(early=0, head=1, drain=28, dual=0, single=13 if look else 14)[policy]
         tail_band = 27 if look else 28
+        if release:
+            minimum = duo.TAIL_MIN[case_no]
+            tail_band = 28 if minimum else 27
         for j, base in enumerate((0x02000000, 0x02000000 if single else 0x02140000)):
             plan = list(parts(base))
             for b, chunks in enumerate(plan):
@@ -863,7 +872,11 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                     publish(6 if single else 11)
                     if j:
                         poll(22)
+                if release and i == 27:
+                    eligible = step()
                 if single and i == tail_band:
+                    if release:
+                        published_at = step(minimum) if minimum else eligible
                     publish(5)
                 for k, (address, n) in enumerate(chunks):
                     if look and b and not k:
@@ -900,6 +913,11 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             ack = f"first_ack=1428,tail_band={tail_band},tail_head=17,tail_ack=2448" if single else (
                 "first_ack=0,tail_band=0,tail_head=9,tail_ack=0")
             rows.append(f"SDOV,SLICE,case={name},policy={policy},first_band={trigger},first_head={dispatch},{ack}")
+        if release:
+            rows.append(f"SDOV,TAIL_RELEASE,case={name},min_count={minimum},eligible_band=27,"
+                        f"eligible_count={eligible},deferred={int(bool(minimum))},"
+                        f"last_band={27 if minimum else -1},last_count={eligible if minimum else 0},"
+                        f"release_band={tail_band},release_count={published_at},idle_waits=0,idle_ticks=0")
         rows.append(f"SDOV,DUO,case={name},policy={policy},dispatch_band={trigger},dispatch_head={dispatch},"
                     f"a_end={a_end},bands=56,pi=74,calls=1152,a_bad=0,b_bad=0,a_guard=0,b_guard=0")
         if active:
@@ -915,7 +933,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={9 if single else 6},observe={2*polls},total={t-origin},"
                     f"polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
         if watch:
-            on = (case_no & 1) ^ (case_no >> 2)
+            on = 1 if release else (case_no & 1) ^ (case_no >> 2)
             events.append((t-origin+75, 4, 0x6202))
             prev, triples = 0, []
             for ts, kind, value in events:
@@ -933,7 +951,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             if on:
                 rows.append(f"TRC,{name},events={len(triples)},lost=0,full=0,control=0x09")
                 rows.extend("TE " + " ".join(triples[j:j+10]) for j in range(0, len(triples), 10))
-    return ("\n".join(rows+[sd.END if watch else sd.JOIN_END if sliced else duo.END])+"\n").encode()
+    terminal = duo.END if release else sd.END if watch else sd.JOIN_END if sliced else duo.END
+    return ("\n".join(rows+[terminal])+"\n").encode()
 
 
 class Transport(unittest.TestCase):
@@ -996,6 +1015,7 @@ class Capture(unittest.TestCase):
                        "sd-order": b"T64STATUS1T64WORK1sd-order",
                        "sd-gated-look": b"T64STATUS1T64WORK1sd-gated-look",
                        "sd-gated-look-watch": b"T64STATUS1T64WORK1sd-gated-look-watch",
+                       "sd-tail-release": b"T64STATUS1T64WORK1sd-tail-release",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1536,6 +1556,20 @@ class Capture(unittest.TestCase):
                      (b"look=0", b"look=1"), (b"offset=7344", b"offset=4896")]:
             with self.subTest(a=a), self.assertRaises(ValueError):
                 runner.logs.verify("sd-gated-look-watch", raw.replace(a, b, 1))
+
+    def test_tail_release_requires_actual_eligible_test_and_nonoverlap(self):
+        raw = duo_fixture(release=True)
+        result = self.invoke("sd-tail-release", output=raw)["result"]
+        self.invoke("idle", output=IDLE, start="sd-tail-release", after=self.out / "capture.json")
+        self.assertTrue(result["trace_usable"])
+        self.assertEqual([c["release"]["release_band"] for c in result["cases"]], [27,28,28,28,28,27])
+        self.assertLess(result["summary"]["after"]["saved_vs_early"], -4218000)
+        for a, b in [(b"min_count=3750000", b"min_count=3700000"), (b"deferred=1", b"deferred=2"),
+                     (b"last_band=-1", b"last_band=0"), (b"eligible_band=27", b"eligible_band=26"),
+                     (b"release_band=28", b"release_band=27"), (b"idle_ticks=0", b"idle_ticks=1"),
+                     (b"early0,on=1", b"early0,on=0"), (b"tail_ack=2448", b"tail_ack=0")]:
+            with self.subTest(a=a), self.assertRaises(ValueError):
+                runner.logs.verify("sd-tail-release", raw.replace(a, b, 1))
 
     def test_place_matches_slots_winners_and_wraparound(self):
         raw = placement_fixture()

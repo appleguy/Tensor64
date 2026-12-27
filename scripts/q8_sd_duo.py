@@ -18,6 +18,8 @@ WATCH_NAMES = GATED_NAMES + ("base4", "gated5", "gated6", "base7")
 ORDER_NAMES = ("forward0", "reverse1", "reverse2", "forward3")
 LOOK_NAMES = ("serial0", "look1", "look2", "serial3")
 LOOK_WATCH_NAMES = LOOK_NAMES + ("serial4", "look5", "look6", "serial7")
+TAIL_NAMES = ("early0", "before1", "after2", "after3", "before4", "early5")
+TAIL_MIN = (0, 3750000, 4218750, 4218750, 3750000, 0)
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -50,7 +52,63 @@ def upstream(rows, case=None):
     return result
 
 
-def _case(rows, name, sources=None, active=False):
+class _ReleaseRows:
+    """A publication may be deferred at a legal dispatch. Inspect the next tag."""
+    def __init__(self, lines):
+        self.lines = iter(lines)
+        self.current = next(self.lines, None)
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.current is None:
+            raise StopIteration
+        item, self.current = self.current, next(self.lines, None)
+        return item
+
+
+def _tail_release(line, name, origin, attempts, minimum):
+    if not attempts:
+        raise ValueError("missing tail eligibility")
+    # The guest uses a signed -1 only for an absent last deferral.
+    missing = ",last_band=-1," in line
+    r = sd.record(line.replace(",last_band=-1,", ",last_band=0,"), "TAIL_RELEASE",
+                  "case min_count eligible_band eligible_count deferred last_band last_count "
+                  "release_band release_count idle_waits idle_ticks")
+    if r["case"] != name or r["min_count"] != minimum or missing != (r["deferred"] == 0):
+        raise ValueError("wrong tail release arm")
+    hidden = r["deferred"] - (len(attempts)-1)
+    # Once all published jobs retire, no further HEAD reads are made until
+    # the next publication. A deadline can pass between the test and wait.
+    if (hidden < 0 or (hidden and not attempts[-1]["empty"]) or
+            not r["idle_waits"] <= hidden <= r["idle_waits"] + 1 or
+            not r["idle_waits"] <= r["idle_ticks"] <= 2344*r["idle_waits"]):
+        raise ValueError("unaccounted idle dispatch at tail release")
+
+    def stamp(which, attempt):
+        k = which+"_count"
+        value = (r[k]-origin) & sd.MASK
+        if (r[which+"_band"] != attempt["band"] or not attempt["lo"] <= value <= attempt["hi"]):
+            raise ValueError("tail release outside the legal dispatch")
+        r[k] = value
+        return value
+
+    first = stamp("eligible", attempts[0])
+    released = stamp("release", attempts[-1])
+    if r["deferred"]:
+        last = stamp("last", attempts[-1 if hidden else -2])
+        if not first <= last < minimum <= released or r["idle_ticks"] > released-first:
+            raise ValueError("tail released before threshold or deferred after it")
+    else:
+        if r["last_count"] or first != released or released < minimum:
+            raise ValueError("incorrect immediate release")
+        r["last_band"] = r["last_count"] = None
+    r["overshoot"] = released - max(first, minimum)
+    return r
+
+
+def _case(rows, name, sources=None, active=False, tail_min=None):
     gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
     prepare = name.startswith("gated") or sources is not None
@@ -58,10 +116,11 @@ def _case(rows, name, sources=None, active=False):
     single = policy == "single"
     head = sd.record(next(rows, ""), "CASE", "case bg full look start")
     origin = head["start"]
-    allow_look = not active or name.startswith("look")
+    allow_look = not active or name.startswith("look") or tail_min is not None
     if head != dict(case=name, bg=0, full=0, look=int(allow_look), start=origin):
         raise ValueError("incorrect two-expert case or control")
     observed, polls, published, pi, cpu, ready = [], [], [], [], [], []
+    attempts = []
     last = 0
 
     def read(tag, keys):
@@ -75,6 +134,8 @@ def _case(rows, name, sources=None, active=False):
         a, b = ((row[k] - origin) & sd.MASK for k in (first, final))
         if not last <= a < b < 2**31:
             raise ValueError("overlap or reversal outside a carried PI")
+        if attempts and "hi" not in attempts[-1]:
+            attempts[-1]["hi"] = a
         last = b
         return a, b
 
@@ -131,7 +192,11 @@ def _case(rows, name, sources=None, active=False):
                     elif retired >= FIRST_SECTORS:
                         publish(index, FIRST_JOBS, retired)
                 if single and len(published) == 2 and retired == sum(SECTORS):
-                    publish(index, JOBS-FIRST_JOBS, retired)
+                    if tail_min is not None:
+                        attempts.append(dict(band=index, lo=last,
+                                             empty=len(observed) == JOBS+FIRST_JOBS < fence))
+                    if tail_min is None or (rows.current or "").startswith("SDOV,PUB,"):
+                        publish(index, JOBS-FIRST_JOBS, retired)
                 if len(observed) < fence:
                     poll("idle")
                     continue
@@ -198,6 +263,8 @@ def _case(rows, name, sources=None, active=False):
                      first_ack=first["a_retired_sectors"], tail_band=tail["band"],
                      tail_head=tail["head"], tail_ack=tail["a_retired_sectors"]):
             raise ValueError("reported ownership boundary differs from acknowledged fragments")
+    if tail_min is not None:
+        release = _tail_release(next(rows, ""), name, origin, attempts, tail_min)
     duo = sd.record(next(rows, ""), "DUO", "case policy dispatch_band dispatch_head a_end "
                     "bands pi calls a_bad b_bad a_guard b_guard")
     a_end = cpu[BANDS-1]["end"]
@@ -239,6 +306,8 @@ def _case(rows, name, sources=None, active=False):
         extra["sources"] = sources
     if active:
         extra["upstream"] = counts
+    if tail_min is not None:
+        extra["release"] = release
     return dict(case=name, policy=policy, origin_count=origin, publications=published,
                 published_ticks=[p["end"] for p in published for _ in range(p["jobs"])],
                 observed_ticks=observed, poll_spans=polls, polls=len(polls),
@@ -290,6 +359,12 @@ LOOK_WATCH_PLANS = tuple(row.replace("/".join(LOOK_NAMES), "/".join(LOOK_WATCH_N
                          .replace(hex(ORDER_CLEAR), hex(LOOK_WATCH_CLEAR))
                          .replace("recorder=off", "recorder=paired")
                          for row in LOOK_PLANS) + WATCH_PLANS[-1:]
+TAIL_CLEAR = 0x8003aa00
+TAIL_PLANS = tuple(row.replace("/".join(LOOK_NAMES), "/".join(TAIL_NAMES))
+                   .replace(hex(ORDER_CLEAR), hex(TAIL_CLEAR))
+                   .replace("recorder=off", "recorder=on") for row in LOOK_PLANS) + (
+    "SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=111111",
+    "SDOV,TAIL_RELEASE_PLAN,min_count=" + "/".join(map(str, TAIL_MIN)) + ",idle_us=50")
 FIELDS = ("total_count", "a_end", "a_consumer", "a_last_head", "b_pub", "b_first_head",
           "b_first_pi", "b_first_ready", "b_last_head", "b_first_wait", "head_gap",
           "tail_count", "consumer_count", "exposed_pi_count", "nested_count",
@@ -357,11 +432,14 @@ def _order_sources(rows, name, layout, files):
     return [f["bundle"] for f in order]
 
 
-def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=False):
-    rows = iter(lines)
+def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=False, release=False):
+    rows = _ReleaseRows(lines) if release else iter(lines)
+    active = active or release
     gated = gated or watch is not None or order or active
     sliced = sliced or gated
-    if active and watch:
+    if release:
+        plans, names, clear, terminal = TAIL_PLANS, TAIL_NAMES, TAIL_CLEAR, END
+    elif active and watch:
         plans, names, clear, terminal = LOOK_WATCH_PLANS, LOOK_WATCH_NAMES, LOOK_WATCH_CLEAR, sd.END
     elif active:
         plans, names, clear, terminal = LOOK_PLANS, LOOK_NAMES, ORDER_CLEAR, sd.JOIN_END
@@ -438,7 +516,7 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
         else:
             for f in files[:1] if gated or name.startswith("single") else files:
                 _prefill(rows, name, f)
-        cases.append(_case(rows, name, sources, active))
+        cases.append(_case(rows, name, sources, active, TAIL_MIN[i] if release else None))
         if active and cases[-1]["upstream"] != cases[0]["upstream"]:
             raise ValueError("upstream activity changed across policies")
         if watch:
@@ -460,6 +538,10 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
         group = [c for c in cases if c[arm_key] == policy]
         summary[policy] = {k: mean(c[k] for c in group) for k in fields}
         reference = "serial" if active else "forward" if order else "base" if gated else "dual" if sliced else "drain"
+        if release:
+            reference = "early"
+            for k in ("eligible_count", "release_band", "release_count", "overshoot", "idle_ticks"):
+                summary[policy][k] = mean(c["release"][k] for c in group)
         summary[policy]["saved_vs_"+reference] = summary[reference]["total_count"]-summary[policy]["total_count"]
     return dict(mode="image_c", timing_usable=True, files=files, equal_sectors=equal["equal_sectors"],
                 clear=clear, sectors_per_descriptor=SECTORS,
