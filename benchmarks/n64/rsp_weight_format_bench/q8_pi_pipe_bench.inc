@@ -18,6 +18,14 @@ typedef struct {
 
 typedef struct {
     uint32_t launch_lo, launch_hi, len_lo, join_lo, join_hi, join_status;
+} pipe_transfer;
+
+typedef struct {
+#ifdef Q8_PI_PIPE_DENSE
+    pipe_transfer transfer[2];
+#else
+    pipe_transfer transfer[1];
+#endif
     reduce_ticks compute;
     int winner;
 } pipe_band;
@@ -37,24 +45,39 @@ static pipe_slot pipe_slots[2];
 #endif
 static float pipe_expected[2][ROWS];
 
+static unsigned pipe_cart_offset(unsigned band)
+{
+#ifdef Q8_PI_PIPE_DENSE
+    return PIPE_OFFSET + band * PIPE_BYTES;
+#else
+    return PIPE_OFFSET + band % 2 * PIPE_PAGE;
+#endif
+}
+
 #ifdef __mips__
 #define PIPE_PI_REG(off) (*(volatile uint32_t *)(0xa4600000u + (off)))
 #ifdef Q8_PI_PIPE_TUNED
 #include "q8_pi_pipe_mode6.inc"
 #endif
 #else
+#ifdef Q8_PI_PIPE_DENSE
+#define PIPE_HOST_ROM "obj/q8_pi_pipe_dense.bin"
+static pipe_payload host_rom[PIPE_BANDS];
+#else
+#define PIPE_HOST_ROM "obj/q8_pi_pipe.bin"
 static pipe_payload host_rom[2];
+#endif
 static int host_pending = -1;
 
 static bool read_host_rom(void)
 {
-    FILE *file = fopen("obj/q8_pi_pipe.bin", "rb");
+    FILE *file = fopen(PIPE_HOST_ROM, "rb");
     if (!file)
         return false;
     bool ok = true;
-    for (unsigned band = 0; band < 2 && ok; ++band) {
+    for (unsigned band = 0; band < sizeof(host_rom) / sizeof(host_rom[0]) && ok; ++band) {
         pipe_payload *payload = &host_rom[band];
-        ok = fseek(file, band * PIPE_PAGE, SEEK_SET) == 0 &&
+        ok = fseek(file, pipe_cart_offset(band) - PIPE_OFFSET, SEEK_SET) == 0 &&
              fread(payload, 1, sizeof(*payload), file) == sizeof(*payload);
         for (unsigned i = 0; i < TILES * TILE_SCALES; ++i) {
             const unsigned char *bytes = (const unsigned char *)&payload->scales[i];
@@ -71,8 +94,8 @@ int run_pipe_reduce(const pipe_payload *payload, float logits[ROWS], reduce_tick
     return run_reduce_band(REDUCE_POS, payload->scales, NULL, payload->codes, logits, ticks);
 }
 
-static __attribute__((noinline))
-bool pipe_launch(unsigned band, pipe_band *trace)
+static inline __attribute__((always_inline))
+bool pipe_launch(unsigned band, unsigned offset, unsigned size, bool first, pipe_transfer *trace)
 {
     unsigned slot = band % 2;
     trace->launch_lo = count_read();
@@ -82,28 +105,35 @@ bool pipe_launch(unsigned band, pipe_band *trace)
     pipe_payload *payload = &pipe_slots[slot].payload;
     /* The RSP consumes codes directly from RDRAM. Only the CPU's scale
      * plane can acquire cache lines between otherwise identical PI fills. */
-    data_cache_hit_invalidate(payload->scales, sizeof(payload->scales));
-    *PI_DRAM_ADDR = (uintptr_t)payload & 0x1fffffffu;
-    *PI_CART_ADDR = 0x10000000u + PIPE_OFFSET + slot * PIPE_PAGE;
+    if (first)
+        data_cache_hit_invalidate(payload->scales, sizeof(payload->scales));
+    *PI_DRAM_ADDR = ((uintptr_t)payload + offset) & 0x1fffffffu;
+    *PI_CART_ADDR = 0x10000000u + pipe_cart_offset(band) + offset;
     MEMORY_BARRIER();
     trace->len_lo = count_read();
-    *PI_WR_LEN = PIPE_BYTES - 1;
+    *PI_WR_LEN = size - 1;
     MEMORY_BARRIER();
 #else
     if (host_pending != -1)
         return false;
-    host_pending = (int)slot;
+    (void)slot;
+    (void)offset;
+    (void)size;
+    (void)first;
+    host_pending = (int)band;
 #endif
     trace->launch_hi = count_read();
     return true;
 }
 
-static __attribute__((noinline))
-bool pipe_join(unsigned band, pipe_band *trace)
+static inline __attribute__((always_inline))
+bool pipe_join(unsigned band, unsigned offset, unsigned size, pipe_transfer *trace)
 {
     trace->join_lo = count_read();
 #ifdef __mips__
     (void)band;
+    (void)offset;
+    (void)size;
     uint32_t status = *PI_STATUS;
     trace->join_status = status;
     while (status & 3u) {
@@ -118,9 +148,11 @@ bool pipe_join(unsigned band, pipe_band *trace)
         return false;
 #else
     unsigned slot = band % 2;
-    if (host_pending != (int)slot)
+    if (host_pending != (int)band)
         return false;
-    pipe_slots[slot].payload = host_rom[slot];
+    const unsigned index = band % (sizeof(host_rom) / sizeof(host_rom[0]));
+    memcpy((uint8_t *)&pipe_slots[slot].payload + offset,
+           (const uint8_t *)&host_rom[index] + offset, size);
     host_pending = -1;
 #endif
     trace->join_hi = count_read();
@@ -184,23 +216,37 @@ static unsigned check_pipe_logits(const pipe_band bands[PIPE_BANDS])
     return errors;
 }
 
+#ifdef Q8_PI_PIPE_DENSE
+#include "q8_pi_pipe_dense.inc"
+#else
+static __attribute__((noinline)) bool launch_whole(unsigned band, pipe_band *trace)
+{
+    return pipe_launch(band, 0, PIPE_BYTES, true, &trace->transfer[0]);
+}
+
+static __attribute__((noinline)) bool join_whole(unsigned band, pipe_band *trace)
+{
+    return pipe_join(band, 0, PIPE_BYTES, &trace->transfer[0]);
+}
+
 static __attribute__((noinline)) bool run_pipe(bool overlap, pipe_band bands[PIPE_BANDS])
 {
-    if (!pipe_launch(0, &bands[0]) || !pipe_join(0, &bands[0]))
+    if (!launch_whole(0, &bands[0]) || !join_whole(0, &bands[0]))
         return false;
     for (unsigned band = 0; band < PIPE_BANDS; ++band) {
         bool next = band + 1 < PIPE_BANDS;
-        if (next && overlap && !pipe_launch(band + 1, &bands[band + 1]))
+        if (next && overlap && !launch_whole(band + 1, &bands[band + 1]))
             return false;
         bands[band].winner = run_pipe_reduce(&pipe_slots[band % 2].payload,
                                             pipe_logits[band], &bands[band].compute);
-        if (next && !overlap && !pipe_launch(band + 1, &bands[band + 1]))
+        if (next && !overlap && !launch_whole(band + 1, &bands[band + 1]))
             return false;
-        if (next && !pipe_join(band + 1, &bands[band + 1]))
+        if (next && !join_whole(band + 1, &bands[band + 1]))
             return false;
     }
     return true;
 }
+#endif
 
 static void timed_head_band(void)
 {
@@ -224,7 +270,7 @@ static void timed_head_band(void)
            (unsigned long)prep_end, (unsigned long)(prep_end - prep_start));
     REPORT("Q8PIPE,BOARD,cart_a=0x%08x,cart_b=0x%08x,bytes=%u,scale_offset=%u,"
            "slot_a=0x%08lx,slot_b=0x%08lx,lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",
-           0x10000000u + PIPE_OFFSET, 0x10000000u + PIPE_OFFSET + PIPE_PAGE,
+           0x10000000u + pipe_cart_offset(0), 0x10000000u + pipe_cart_offset(1),
            PIPE_BYTES, PIPE_CODE_BYTES,
            (unsigned long)((uintptr_t)&pipe_slots[0].payload & 0x1fffffffu),
            (unsigned long)((uintptr_t)&pipe_slots[1].payload & 0x1fffffffu),
@@ -239,9 +285,19 @@ static void timed_head_band(void)
 #endif
     check_pipe_slot(0, true);
     check_pipe_slot(1, true);
+#ifdef Q8_PI_PIPE_DENSE
+    REPORT("Q8PIPE,LAYOUT,base=0x%x,stride=%u,bands=%u,page=%u\n",
+           0x10000000u + PIPE_OFFSET, PIPE_BYTES, PIPE_BANDS, PIPE_PAGE);
+#endif
     static const bool order[] = {false, true, true, false};
     for (unsigned pass = 0; pass < sizeof(order) / sizeof(order[0]); ++pass) {
+#ifdef Q8_PI_PIPE_DENSE
+        const char *mode = order[pass] ? "larger_first" : "file_order";
+        pipe_plan plans[PIPE_BANDS];
+        build_pipe_plan(order[pass], plans);
+#else
         const char *mode = order[pass] ? "overlap" : "serial";
+#endif
         pipe_band bands[PIPE_BANDS] = {0};
         memset(pipe_slots, 0xa5, sizeof(pipe_slots));
 #ifdef __mips__
@@ -254,10 +310,13 @@ static void timed_head_band(void)
 #endif
         unsigned vi_in = *(volatile uint32_t *)0xa4400010u & 0x3ffu;
 #endif
-#if defined(__mips__) && defined(Q8_PI_PIPE_TUNED)
-        bool ok = armed && run_pipe(order[pass], bands);
+#if !defined(__mips__) || !defined(Q8_PI_PIPE_TUNED)
+        bool armed = true;
+#endif
+#ifdef Q8_PI_PIPE_DENSE
+        bool ok = armed && run_pipe(plans, bands);
 #else
-        bool ok = run_pipe(order[pass], bands);
+        bool ok = armed && run_pipe(order[pass], bands);
 #endif
         uint32_t end = count_read();
 #ifdef __mips__
@@ -295,8 +354,8 @@ static void timed_head_band(void)
               (*(volatile uint32_t *)0xa430000cu & 1u) != 0;
         REPORT("Q8PIPE,CASE,pass=%u,mode=%s,start=%lu,end=%lu,total=%lu,"
                "vi_in=%u,vi_out=%u,pi_status=0x%lx,sp_status=0x%lx,ok=%d\n",
-               pass, mode, (unsigned long)bands[0].launch_lo, (unsigned long)end,
-               (unsigned long)(end - bands[0].launch_lo), vi_in, vi_out,
+               pass, mode, (unsigned long)bands[0].transfer[0].launch_lo, (unsigned long)end,
+               (unsigned long)(end - bands[0].transfer[0].launch_lo), vi_in, vi_out,
                (unsigned long)pi_status, (unsigned long)sp_status, ok);
 #else
         (void)end;
@@ -307,16 +366,21 @@ static void timed_head_band(void)
         }
         for (unsigned band = 0; band < PIPE_BANDS; ++band) {
             const pipe_band *t = &bands[band];
+#ifdef Q8_PI_PIPE_DENSE
+            pipe_report_band(pass, band, &plans[band], t);
+#else
+            const pipe_transfer *x = &t->transfer[0];
             REPORT("Q8PIPE,BAND,pass=%u,band=%u,slot=%u,launch_lo=%lu,len_lo=%lu,launch_hi=%lu,"
                    "compute_lo=%lu,compute_hi=%lu,join_lo=%lu,join_hi=%lu,wait=%lu,"
                    "join_status=0x%lx,sp_in=%lu,run_wait=%lu,sp_out=%lu,reduce=%lu,winner=%d\n",
-                   pass, band, band % 2, (unsigned long)t->launch_lo, (unsigned long)t->len_lo,
-                   (unsigned long)t->launch_hi, (unsigned long)t->compute.start,
-                   (unsigned long)t->compute.end, (unsigned long)t->join_lo,
-                   (unsigned long)t->join_hi, (unsigned long)(t->join_hi - t->join_lo),
-                   (unsigned long)t->join_status, (unsigned long)t->compute.sp_in,
+                   pass, band, band % 2, (unsigned long)x->launch_lo, (unsigned long)x->len_lo,
+                   (unsigned long)x->launch_hi, (unsigned long)t->compute.start,
+                   (unsigned long)t->compute.end, (unsigned long)x->join_lo,
+                   (unsigned long)x->join_hi, (unsigned long)(x->join_hi - x->join_lo),
+                   (unsigned long)x->join_status, (unsigned long)t->compute.sp_in,
                    (unsigned long)t->compute.run_wait, (unsigned long)t->compute.sp_out,
                    (unsigned long)t->compute.reduce, t->winner);
+#endif
         }
         unsigned bytes = check_pipe_slot(0, false) + check_pipe_slot(1, false);
         unsigned logits = check_pipe_logits(bands);

@@ -10,6 +10,7 @@ from export_q8_band import BLOCK, BLOCKS, ROWS, interleave, positive_normal
 PAGE = 0x20000
 OFFSET = 0x80000
 BAND_BYTES = 104448
+DENSE_BANDS = 8
 
 
 def packed_band(band):
@@ -35,19 +36,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("payload", type=Path)
     parser.add_argument("--verify-rom", type=Path)
+    parser.add_argument("--dense", action="store_true")
     args = parser.parse_args()
     if args.verify_rom:
         expected = args.payload.read_bytes()
         rom = args.verify_rom.read_bytes()
         assert rom[OFFSET : OFFSET + len(expected)] == expected
         assert b"T64STATUS1" in rom and b"T64WORK1" in rom
-        assert len(rom) < 0x100000
-        print(f"{args.verify_rom}: A=0x{OFFSET:x} B=0x{OFFSET + PAGE:x} "
-              f"bytes={BAND_BYTES} ROM={len(rom)}")
+        if args.dense:
+            assert len(expected) == DENSE_BANDS * BAND_BYTES and len(rom) < 0x160000
+        else:
+            assert len(rom) < 0x100000
+        stride = BAND_BYTES if args.dense else PAGE
+        print(f"{args.verify_rom}: A=0x{OFFSET:x} B=0x{OFFSET + stride:x} "
+              f"bytes={BAND_BYTES} stride={stride} ROM={len(rom)}")
     else:
         a, b = packed_band(0), packed_band(1)
         assert a != b
-        args.payload.write_bytes(a.ljust(PAGE, b"\0") + b)
+        args.payload.write_bytes((a + b) * (DENSE_BANDS // 2) if args.dense
+                                 else a.ljust(PAGE, b"\0") + b)
 
 
 if __name__ == "__main__":
