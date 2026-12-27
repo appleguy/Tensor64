@@ -58,6 +58,9 @@ struct pipe_checkpoint {
     enum pipe_probe_result result;
     const pipe_plan *plan;
     pipe_transfer *transfers;
+#ifdef Q8_PACKET_RETRY
+    pipe_checkpoint *retry;
+#endif
 };
 
 #ifdef Q8_PI_PIPE_PERIOD
@@ -84,6 +87,9 @@ enum pipe_tile_arm {
     PIPE_TILE_RESIDENT, PIPE_TILE_ADJUSTED,
 #ifdef Q8_FULL_PACKET
     PIPE_TILE_PACKET_RETIMED,
+#ifdef Q8_PACKET_RETRY
+    PIPE_TILE_PACKET_ALTERNATE, PIPE_TILE_PACKET_RETRY,
+#endif
 #endif
 #endif
 };
@@ -117,9 +123,15 @@ static const uint8_t adjusted_tile[sizeof(retimed_tile)] = {
 #ifdef Q8_FULL_PACKET
 #include "q8_full_packet_tiles.inc"
 #endif
+#ifdef Q8_PACKET_RETRY
+#include "q8_packet_retry_tiles.inc"
+#endif
 
 static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
                                    pipe_checkpoint checkpoints[PIPE_BANDS]
+#ifdef Q8_PACKET_RETRY
+                                   , pipe_checkpoint retries[PIPE_BANDS]
+#endif
 #ifdef Q8_PI_PIPE_TILE
                                    , enum pipe_tile_arm arm
 #endif
@@ -151,6 +163,12 @@ static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
 #ifdef Q8_FULL_PACKET
         if (arm == PIPE_TILE_PACKET_RETIMED)
             tile = packet_retimed_tile[band % sizeof(packet_retimed_tile)];
+#ifdef Q8_PACKET_RETRY
+        if (arm == PIPE_TILE_PACKET_ALTERNATE)
+            tile = packet_alternate_single_tile[band % sizeof(packet_alternate_single_tile)];
+        if (arm == PIPE_TILE_PACKET_RETRY)
+            tile = packet_primary_tile[band % sizeof(packet_primary_tile)];
+#endif
 #endif
 #endif
 #endif
@@ -158,6 +176,15 @@ static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
             .band = band, .tile = tile,
             .plan = &plans[band],
         };
+#ifdef Q8_PACKET_RETRY
+        if (arm == PIPE_TILE_PACKET_RETRY) {
+            unsigned retry = packet_retry_tile[band % sizeof(packet_retry_tile)];
+            if (retry) {
+                retries[band] = (pipe_checkpoint){.band = band, .tile = retry, .plan = &plans[band]};
+                checkpoints[band].retry = &retries[band];
+            }
+        }
+#endif
 #else
         for (unsigned i = 0; i < sizeof(table) / sizeof(table[0]); ++i)
             if (plans[band].chunks[0].bytes == table[i].bytes)
@@ -168,12 +195,20 @@ static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
     }
 }
 
+#ifdef Q8_PACKET_RETRY
+static __attribute__((noinline)) unsigned pipe_probe(pipe_checkpoint *primary, unsigned tile)
+{
+    pipe_checkpoint *checkpoint = primary;
+    if (tile != primary->tile)
+        checkpoint = primary->retry;
+#else
 static __attribute__((noinline)) void pipe_probe(pipe_checkpoint *checkpoint
 #ifndef Q8_PI_PIPE_TILE_LEAN
                                                  , uint32_t *last
 #endif
                                                  )
 {
+#endif
 #ifdef Q8_PI_PIPE_TILE_LEAN
     checkpoint->lo = count_read();
 #else
@@ -181,6 +216,11 @@ static __attribute__((noinline)) void pipe_probe(pipe_checkpoint *checkpoint
 #endif
 #ifdef __mips__
     uint32_t status = *PI_STATUS;
+#elif defined(Q8_PACKET_RETRY)
+    /* Exercise a primary hit, a retry hit, and a retry that stays busy. */
+    unsigned sample = checkpoint->band % 3;
+    uint32_t status = host_pending != (int)checkpoint->band ? 4u :
+                      (checkpoint == primary ? sample != 0 : sample == 2);
 #else
     /* Host exercises clean completion and busy fallback in the same case. */
     uint32_t status = host_pending != (int)checkpoint->band ? 4u : checkpoint->band % 2;
@@ -212,15 +252,30 @@ static __attribute__((noinline)) void pipe_probe(pipe_checkpoint *checkpoint
 #else
     checkpoint->hi = *last = count_read();
 #endif
+#ifdef Q8_PACKET_RETRY
+    if (checkpoint == primary && checkpoint->result == PROBE_BUSY && primary->retry) {
+        primary->retry->transfers = primary->transfers;
+        return primary->retry->tile;
+    }
+    return 0;
+#endif
 }
 
-static void pipe_report_probe(unsigned pass, const pipe_checkpoint *checkpoint)
+static void pipe_report_probe(unsigned pass, const pipe_checkpoint *checkpoint
+#ifdef Q8_PACKET_RETRY
+                              , const char *kind
+#endif
+                              )
 {
     if (checkpoint->result == PROBE_UNUSED)
         return;
     const char *result = checkpoint->result == PROBE_HIT ? "hit" :
                          checkpoint->result == PROBE_BUSY ? "busy" : "error";
+#ifdef Q8_PACKET_RETRY
+    REPORT("Q8PIPE,%s,pass=%u,band=%u,tile=%u,lo=%lu,hi=%lu,status=0x%lx,result=%s\n", kind,
+#else
     REPORT("Q8PIPE,PROBE,pass=%u,band=%u,tile=%u,lo=%lu,hi=%lu,status=0x%lx,result=%s\n",
+#endif
            pass, checkpoint->band, checkpoint->tile, (unsigned long)checkpoint->lo,
            (unsigned long)checkpoint->hi, (unsigned long)checkpoint->status, result);
 }
@@ -274,9 +329,14 @@ bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS]
                                             );
 #endif
 #ifdef Q8_PI_PIPE_CHECKPOINT
-        if (probe->result == PROBE_ERROR)
+        enum pipe_probe_result observed = probe->result;
+#ifdef Q8_PACKET_RETRY
+        if (observed == PROBE_BUSY && probe->retry && probe->retry->result != PROBE_UNUSED)
+            observed = probe->retry->result;
+#endif
+        if (observed == PROBE_ERROR)
             return false;
-        if (probe->result == PROBE_HIT) {
+        if (observed == PROBE_HIT) {
             if (!join_chunk(next, &plans[next].chunks[1], &bands[next].transfer[1]))
                 return false;
             continue;

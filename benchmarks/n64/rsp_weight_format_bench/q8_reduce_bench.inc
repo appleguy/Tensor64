@@ -7,7 +7,9 @@ enum reducer { REDUCE_REF, REDUCE_HALF, REDUCE_POS, REDUCE_FLOAT
 
 #ifdef Q8_PI_PIPE_CHECKPOINT
 typedef struct pipe_checkpoint pipe_checkpoint;
-#ifdef Q8_PI_PIPE_TILE_LEAN
+#ifdef Q8_PACKET_RETRY
+static unsigned pipe_probe(pipe_checkpoint *checkpoint, unsigned tile);
+#elif defined(Q8_PI_PIPE_TILE_LEAN)
 static void pipe_probe(pipe_checkpoint *checkpoint);
 #else
 static void pipe_probe(pipe_checkpoint *checkpoint, uint32_t *last);
@@ -253,7 +255,9 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
             REDUCE_STAGE(ticks, reduce, &last);
 #ifdef Q8_PI_PIPE_CHECKPOINT
             if ((unsigned)(tile + 1) == after_tile) {
-#ifdef Q8_PI_PIPE_TILE_LEAN
+#ifdef Q8_PACKET_RETRY
+                after_tile = pipe_probe(checkpoint, after_tile);
+#elif defined(Q8_PI_PIPE_TILE_LEAN)
                 pipe_probe(checkpoint);
 #else
 #ifdef Q8_PI_PIPE_TILE

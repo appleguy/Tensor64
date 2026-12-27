@@ -24,7 +24,9 @@ DEFINE_RSP_UCODE(rsp_wfmt_q8_packet);
 #endif
 #endif
 #if defined(Q8_FULL_PACKET)
+#ifndef Q8_PACKET_RETRY
 DEFINE_RSP_UCODE(rsp_wfmt_q8_full_slices);
+#endif
 DEFINE_RSP_UCODE(rsp_wfmt_q8_full_packet);
 #elif defined(Q8_PI_PIPE_RESIDENT)
 DEFINE_RSP_UCODE(rsp_q8_resident);
@@ -615,7 +617,9 @@ int main(void)
 #ifdef __mips__
 #ifdef Q8_PREINTERLEAVED
     t64_crash_recovery_install();
-#if defined(Q8_FULL_PACKET)
+#if defined(Q8_PACKET_RETRY)
+    t64_status_init("q8_packet_retry", T64_BUILD_SHA);
+#elif defined(Q8_FULL_PACKET)
     t64_status_init("q8_full_packet", T64_BUILD_SHA);
 #elif defined(Q8_PI_PIPE_RESIDENT) && defined(Q8_PI_PIPE_FULL_HEAD)
     t64_status_init("q8_pi_full_resident", T64_BUILD_SHA);

@@ -175,6 +175,36 @@ $(BUILD_DIR)/q8_full_packet_host: $(Q8_FULL_PACKET_SOURCE)
 	    -fsanitize=address,undefined $(filter-out -DQ8_PI_PIPE_TUNED,$(Q8_FULL_PACKET_FLAGS)) \
 	    -DPIPE_HOST_ROM=\"$(BUILD_DIR)/q8_pi_pipe_full_head.bin\" $< -o $@ -lm
 
+Q8_PACKET_RETRY_FLAGS = $(Q8_FULL_PACKET_FLAGS) -DQ8_PACKET_RETRY
+Q8_PACKET_RETRY_SOURCE = $(Q8_FULL_PACKET_SOURCE) $(SOURCE_DIR)/q8_packet_retry_tiles.inc
+.PHONY: q8-packet-retry q8-packet-retry-host
+q8-packet-retry: $(BUILD_DIR)/q8_packet_retry.z64
+$(BUILD_DIR)/q8_packet_retry.z64: N64_ROM_TITLE = "T64 Q8 Packet Retry"
+$(BUILD_DIR)/q8_packet_retry.z64: N64_ROM_SAVETYPE =
+$(BUILD_DIR)/q8_packet_retry.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_packet_retry.ld \
+    $(subst -Tn64.ld,-T$(BUILD_DIR)/q8_pi_fixed_slots.ld,$(N64_LDFLAGS))
+$(BUILD_DIR)/q8_packet_retry.z64: $(BUILD_DIR)/q8_packet_retry.elf $(BUILD_DIR)/q8_pi_pipe_full_head.bin
+	$(N64_SYM) $(filter %.elf,$^) $(filter %.elf,$^).sym
+	$(N64_OBJCOPY) --strip-all $(filter %.elf,$^) $(filter %.elf,$^).stripped
+	$(N64_ELFCOMPRESS) -o $(BUILD_DIR) -c 0 $(filter %.elf,$^).stripped
+	$(N64_TOOL) $(N64_TOOLFLAGS) --toc --output $@ --align 256 $(filter %.elf,$^).stripped \
+	    --align 8 $(filter %.elf,$^).sym --offset 520192 $(filter %.bin,$^)
+	python3 $(SOURCE_DIR)/export_q8_pi_pipe.py --full-head $(filter %.bin,$^) --verify-rom $@
+$(BUILD_DIR)/q8_packet_retry.elf: $(BUILD_DIR)/q8_packet_retry.o $(BUILD_DIR)/rsp_wfmt_q8_full_packet.o \
+    $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status_romfs_text.o \
+    $(BUILD_DIR)/q8_pi_fixed_slots.ld $(SOURCE_DIR)/q8_packet_retry.ld
+$(BUILD_DIR)/q8_packet_retry.elf: LDFLAGS += --wrap=debug_assert_func_f
+$(BUILD_DIR)/q8_packet_retry.o: $(Q8_PACKET_RETRY_SOURCE)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(Q8_PACKET_RETRY_FLAGS) -UT64_BUILD_SHA -DT64_BUILD_SHA=\"q8retry27\" -c $< -o $@
+q8-packet-retry-host: $(BUILD_DIR)/q8_packet_retry_host $(BUILD_DIR)/q8_pi_pipe_full_head.bin
+	$(BUILD_DIR)/q8_packet_retry_host
+$(BUILD_DIR)/q8_packet_retry_host: $(Q8_PACKET_RETRY_SOURCE)
+	@mkdir -p $(@D)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off \
+	    -fsanitize=address,undefined $(filter-out -DQ8_PI_PIPE_TUNED,$(Q8_PACKET_RETRY_FLAGS)) \
+	    -DPIPE_HOST_ROM=\"$(BUILD_DIR)/q8_pi_pipe_full_head.bin\" $< -o $@ -lm
+
 $(Q8_PERIOD_ROMS): Q8_PIPE_EXPORT_FLAGS = --period
 Q8_FULL_HEAD_ROMS = q8_pi_pipe_full_head_test.z64 q8_pi_pipe_full_resident_test.z64
 q8_pi_pipe_full_head_test.z64: N64_ROM_TITLE = "T64 Q8 Full Head"

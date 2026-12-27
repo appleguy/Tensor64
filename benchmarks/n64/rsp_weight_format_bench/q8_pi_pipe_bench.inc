@@ -123,7 +123,9 @@ int name(const pipe_payload *payload, float *logits, reduce_ticks *ticks,       
     return run_reduce_band(mode, payload->scales, NULL, payload->codes, logits,       \
                            ticks, after_tile, checkpoint, true, true);                \
 }
+#ifndef Q8_PACKET_RETRY
 PIPE_PACKET_REDUCER(run_pipe_slices, REDUCE_POS)
+#endif
 PIPE_PACKET_REDUCER(run_pipe_packet, REDUCE_PACKET)
 #undef PIPE_PACKET_REDUCER
 #undef PIPE_PACKET_SECTION
@@ -431,7 +433,9 @@ static void timed_head_band(void)
            0x10000000u + PIPE_OFFSET, PIPE_BYTES, PIPE_BANDS, PIPE_PAGE);
 #endif
 #ifdef Q8_PI_PIPE_TILE
-#if defined(Q8_FULL_PACKET)
+#if defined(Q8_PACKET_RETRY)
+    REPORT("Q8PIPE,TILE_PLAN,order=c/d/e/e/d/c,"
+#elif defined(Q8_FULL_PACKET)
     REPORT("Q8PIPE,TILE_PLAN,order=a/b/c/c/b/a,"
 #elif defined(Q8_PI_PIPE_RESIDENT) && defined(Q8_PI_PIPE_FULL_HEAD)
     REPORT("Q8PIPE,TILE_PLAN,order=retimed/adjusted/adjusted/retimed,"
@@ -451,11 +455,16 @@ static void timed_head_band(void)
 #ifdef Q8_PI_PIPE_RESIDENT
     REPORT("Q8PIPE,RESIDENT_PLAN,preload=1536,inputs=2048,output=256,dmem=0/1536/3584,pc=0/8/16\n");
 #endif
-#ifdef Q8_FULL_PACKET
+#if defined(Q8_PACKET_RETRY)
+    REPORT("Q8PIPE,RETRY_PLAN,order=c/d/e/e/d/c,c=control,d=alternate_single,e=primary_retry\n");
+#elif defined(Q8_FULL_PACKET)
     REPORT("Q8PIPE,PACKET_PLAN,order=a/b/c/c/b/a,a=slices_adjusted,b=biased_adjusted,c=biased_retimed\n");
 #endif
     static const enum pipe_tile_arm order[] = {
-#if defined(Q8_FULL_PACKET)
+#if defined(Q8_PACKET_RETRY)
+        PIPE_TILE_PACKET_RETIMED, PIPE_TILE_PACKET_ALTERNATE, PIPE_TILE_PACKET_RETRY,
+        PIPE_TILE_PACKET_RETRY, PIPE_TILE_PACKET_ALTERNATE, PIPE_TILE_PACKET_RETIMED,
+#elif defined(Q8_FULL_PACKET)
         PIPE_TILE_ADJUSTED, PIPE_TILE_ADJUSTED, PIPE_TILE_PACKET_RETIMED,
         PIPE_TILE_PACKET_RETIMED, PIPE_TILE_ADJUSTED, PIPE_TILE_ADJUSTED,
 #elif defined(Q8_PI_PIPE_RESIDENT) && defined(Q8_PI_PIPE_FULL_HEAD)
@@ -483,9 +492,13 @@ static void timed_head_band(void)
 #ifdef Q8_PI_PIPE_CHECKPOINT
 #ifdef Q8_PI_PIPE_TILE
 #ifdef Q8_FULL_PACKET
+#ifdef Q8_PACKET_RETRY
+        static const char *const packet_modes[] = {"c", "d", "e", "e", "d", "c"};
+#else
         static const char *const packet_modes[] = {"a", "b", "c", "c", "b", "a"};
+        const bool packet = packet_modes[pass][0] != 'a';
+#endif
         const char *mode = packet_modes[pass];
-        const bool packet = mode[0] != 'a';
         const bool resident = true;
 #else
         static const char *const modes[] = {
@@ -506,13 +519,21 @@ static void timed_head_band(void)
         static pipe_plan plans[PIPE_BANDS];
         static pipe_checkpoint checkpoints[PIPE_BANDS];
         memset(checkpoints, 0, sizeof(checkpoints));
+#ifdef Q8_PACKET_RETRY
+        static pipe_checkpoint retries[PIPE_BANDS];
+        memset(retries, 0, sizeof(retries));
+#endif
 #else
         pipe_plan plans[PIPE_BANDS];
         pipe_checkpoint checkpoints[PIPE_BANDS] = {0};
 #endif
         build_pipe_plan(true, plans);
 #ifdef Q8_PI_PIPE_TILE
-        build_pipe_checkpoints(plans, checkpoints, order[pass]);
+        build_pipe_checkpoints(plans, checkpoints,
+#ifdef Q8_PACKET_RETRY
+                               retries,
+#endif
+                               order[pass]);
 #else
         if (order[pass])
             build_pipe_checkpoints(plans, checkpoints);
@@ -536,7 +557,9 @@ static void timed_head_band(void)
         data_cache_hit_writeback_invalidate(pipe_slots, sizeof(pipe_slots));
 #ifdef Q8_PI_PIPE_RESIDENT
         const uint32_t kernel_lo = count_read();
-#ifdef Q8_FULL_PACKET
+#if defined(Q8_PACKET_RETRY)
+        rsp_load(&rsp_wfmt_q8_full_packet);
+#elif defined(Q8_FULL_PACKET)
         rsp_load(packet ? &rsp_wfmt_q8_full_packet : &rsp_wfmt_q8_full_slices);
 #else
         rsp_load(resident ? &rsp_q8_resident : &rsp_wfmt_q8_pre);
@@ -579,7 +602,9 @@ static void timed_head_band(void)
 #endif
 #ifdef Q8_PI_PIPE_CHECKPOINT
         bool ok = armed && run_pipe(plans, bands, checkpoints
-#ifdef Q8_FULL_PACKET
+#if defined(Q8_PACKET_RETRY)
+                                    , run_pipe_packet
+#elif defined(Q8_FULL_PACKET)
                                     , packet ? run_pipe_packet : run_pipe_slices
 #else
 #ifdef Q8_PI_PIPE_TILE
@@ -690,8 +715,14 @@ static void timed_head_band(void)
                    (unsigned long)float_bits(global_value));
 #endif
 #ifdef Q8_PI_PIPE_CHECKPOINT
-        for (unsigned band = 1; band < PIPE_BANDS; ++band)
+        for (unsigned band = 1; band < PIPE_BANDS; ++band) {
+#ifdef Q8_PACKET_RETRY
+            pipe_report_probe(pass, &checkpoints[band], "PROBE");
+            pipe_report_probe(pass, &retries[band], "RETRY");
+#else
             pipe_report_probe(pass, &checkpoints[band]);
+#endif
+        }
 #endif
         if (!ok) {
             ++mismatches;
