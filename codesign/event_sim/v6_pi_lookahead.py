@@ -72,7 +72,8 @@ def geometry(depths, slots):
 
 
 def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, queue=None,
-             redispatch=False, placement=None, fast_idle=None, idle_extra=0, idle_poll=None):
+             redispatch=False, placement=None, fast_idle=None, idle_extra=0, idle_poll=None,
+             timing=None):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -84,7 +85,16 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     idle_extra prices host work beyond the requested 50 us delay. idle_poll
     can price idle reads separately. By default, detailed traces perform
     every read. Summary runs batch only provably unchanged HEAD samples.
+    An optional operation clock prices the two-slot guest's actual control
+    flow, including gaps, normal and idle reads, and concurrent PI work.
+    It supplies the full host cost, so no synthetic split-test fee is used.
     """
+    if timing is not None:
+        if (queue is not None or policy.rank or policy.gate or policy.checkpoint or
+                policy.test or idle_extra or idle_poll is not None):
+            raise ValueError("event prices require the measured two-slot loop without extra fees")
+        idle_poll = timing.read["idle"]
+        idle_extra = timing.gap("idle","idle") - IDLE_COUNT
     if fast_idle is None:
         fast_idle = not detail
     if idle_poll is None:
@@ -105,6 +115,14 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     done = [0]*len(bands)
     holes = [{} for _ in range(TOP)]
     stats = Counter()
+    previous = "begin"
+
+    def enter(event):
+        nonlocal now, previous
+        cost = timing.gap(previous,event)
+        now += cost
+        previous = event
+        stats["host_gap"] += cost
 
     def post(r, j, n, band):
         nonlocal now, peak, sent
@@ -120,7 +138,13 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                          and (r, j, n) == (release.rank, release.first, release.jobs))
         if (sent != starts[r]+j or sent+n-ready > RING_SLOTS or not permitted or upto > BUNDLE):
             raise ValueError("premature post")
-        now += service.post[index] + 350*(index == split)
+        if timing is not None:
+            enter("post")
+            before = now
+            now += timing.post(index,n) + 350*(index == split)
+            stats["publish"] += now-before
+        else:
+            now += service.post[index] + 350*(index == split)
         posts.append((band, sent, n, ready, ack[r-1] if r else 0, before, now))
         sent += n
         peak = max(peak, sent-ready)
@@ -128,9 +152,16 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             begin = max(now, raw[-1]+service.gaps[k]) if raw else now
             raw.append(begin+service.dat[k])
 
-    def poll(cost=service.poll):
-        nonlocal ready, now
+    def poll(reason="consume", cost=service.poll):
+        nonlocal ready, now, previous
         if ready < sent:
+            if timing is not None:
+                if reason != "idle":
+                    enter("read_"+reason)
+                    cost = timing.read[reason]
+                else:
+                    previous = "idle"
+                stats["read_cost"] += cost
             ready = bisect_right(raw, now+cost//2-service.visibility, lo=ready)
             now += cost
             stats["polls"] += 1
@@ -144,13 +175,26 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         r = band//BANDS
         if ready < need or done[band] & (1 << part):
             raise ValueError("unobserved or repeated PI")
-        issue = now
+        if timing is not None:
+            enter("carry" if work else "sync")
+            issue = now
+            ticks = timing.wire[size] if size in timing.wire else _price_pi(size)
+            if work:
+                to_len, lead, work, join = timing.carry(band-1,size)
+                finish = issue + to_len + ticks
+                now = max(issue + lead + work, finish) + join
+                stats["work"] += work
+            else:
+                finish = now = issue + ticks
+        else:
+            issue = now
+            if work:
+                now += service.launch
+            ticks = service.pi[size] if size in service.pi else _price_pi(size)
+            finish = now + ticks
+            now += max(work,ticks) + (service.join if work else 0)
         if work:
-            now += service.launch
             stats[label] += 1
-        ticks = service.pi[size] if size in service.pi else _price_pi(size)
-        finish = now + ticks
-        now += max(work,ticks) + (service.join if work else 0)
         stats["exposed"] += now-issue-work
         done[band] |= 1 << part
         # Completed later fragments are not a release credit. Reconnect
@@ -166,7 +210,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             transfers.append(dict(band=band, part=part, slot=band%count, dest=dest,
                                   cart=addr, size=size, need=need, head=ready, issue=issue,
                                   finish=finish, joined=now, ack=ack[r], overlap=label))
-        poll()
+        poll("join" if work else "pi")
 
     def slot_issue(i, work, gate):
         nonlocal now
@@ -212,7 +256,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         while ready < need:
             if ready == sent:
                 raise ValueError("unpublished band")
-            if fast_idle:
+            delay = wait if timing is None else timing.gap(previous,"idle")
+            if fast_idle and delay == wait:
                 # No PI or consumer is active here. With HEAD and joins
                 # unchanged dispatch cannot do anything new. Stop at the
                 # next observable entry, even when this band needs more:
@@ -229,9 +274,14 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                     now += stale*period
                     stats["idle"] += stale
                     stats["polls"] += stale
-            now += wait
+                    if timing is not None:
+                        stats["read_cost"] += stale*idle_poll
+                        stats["idle_wait"] += stale*wait
+            now += delay
+            if timing is not None:
+                stats["idle_wait"] += delay
             stats["idle"] += 1
-            poll(idle_poll)
+            poll("idle",idle_poll)
             if redispatch:
                 dispatch(i,rank)
         for k in range(len(parts)):
@@ -273,6 +323,10 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                     piece(nxt,high,work,"rank" if cross else "high" if high else "first")
                 work = 0
         if work:
+            if timing is not None:
+                enter("consume")
+                work = timing.consume[i]
+                stats["work"] += work
             now += work
             poll()
         if local == 15:
@@ -282,7 +336,17 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 if ready >= bands[nxt][0]:
                     piece(nxt,0,service.gates[rank],"gate")
                     continue
-            now += service.gates[rank]
+            if timing is not None:
+                enter("gate")
+                now += timing.gate[rank]
+                stats["gate_cost"] += timing.gate[rank]
+            else:
+                now += service.gates[rank]
+    if timing is not None:
+        enter("end")
+        if now != sum(stats[k] for k in ("host_gap","publish","read_cost","work","exposed",
+                                          "idle_wait","gate_cost")):
+            raise ValueError("event prices do not close")
     if ready != sent or sent != starts[-1] or ack != [BUNDLE]*TOP or any(holes) or len(posts) != 7:
         raise ValueError("nonterminal ownership")
     result = dict(ticks=now, jobs=sent, peak=peak, stats=dict(stats))
