@@ -1,5 +1,9 @@
 # Tick: Tensor64 event-based simulator (panelist front door)
 
+Start new models with [Keras 3 or ONNX graph inspection](n1_keras.md).
+The general reader preserves calls and data dependencies. Only supported
+model families get projection costs or a hardware schedule.
+
 For N1, start with the [Keras Functional input](n1_keras.md) and
 [ordered expert-route accounting](n1_routes.md). The current N1 structure
 is supplied by the training graph. Tick and the M19 planner supply hardware
