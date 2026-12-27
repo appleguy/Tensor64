@@ -138,6 +138,11 @@ static const char *duo_prepare(void)
     if (whole)
         debugf("SDOV,SLICE_UNSUPPORTED,reason=identical_descriptor,jobs=%u\n", whole);
     reason = whole ? "identical_descriptor" : NULL;
+#ifdef SDOV_CHAIN_HOT
+    const uint32_t a_lba = bundles[0].lba;
+    for (unsigned i = 0; i < DUO_BUNDLES; ++i)
+        bundles[i].lba = i & 1 ? a_lba : second.lba;
+#endif
 #else
     for (unsigned i = 0; i < DUO_BUNDLES; ++i)
         if (!duo_read(&file, duo_window[i], lba, &bundles[i]))
@@ -353,6 +358,12 @@ typedef struct {
     bool chain;
     unsigned releases;
     chain_release release[2 * DUO_BUNDLES - 1];
+#ifdef SDOV_CHAIN_HOT
+    bool early;
+    uint32_t cold_start;
+    unsigned hot_pi;
+    span first_post;
+#endif
 #ifdef SDOV_CHAIN_PROBE
     chain_probe_policy probe_policy;
 #endif
@@ -374,11 +385,22 @@ typedef struct {
 static bool chain_dispatch(duo_result *d, unsigned experts, unsigned expert, unsigned band,
                            unsigned observed, unsigned offset, unsigned *sent)
 {
+#ifdef SDOV_CHAIN_HOT
+    const unsigned jobs_total = (experts - 1) * DUO_JOBS;
+#else
+    const unsigned jobs_total = experts * DUO_JOBS;
+#endif
     unsigned next, ack, jobs;
     do {
+#ifdef SDOV_CHAIN_HOT
+        next = *sent / DUO_JOBS + 1;
+        ack = next == expert ? EXTENT_SECTORS : offset / SECTOR_BYTES;
+        jobs = chain_hot_jobs(d->early, expert, band, observed, ack, *sent);
+#else
         next = *sent / DUO_JOBS;
         ack = next == expert ? EXTENT_SECTORS : offset / SECTOR_BYTES;
         jobs = chain_jobs(experts, d->chain, expert, band, observed, ack, *sent);
+#endif
         if (!jobs)
             break;
         if (d->releases >= sizeof(d->release) / sizeof(d->release[0]) ||
@@ -387,8 +409,12 @@ static bool chain_dispatch(duo_result *d, unsigned experts, unsigned expert, uns
         d->release[d->releases++] = (chain_release){
             *sent, jobs, expert * BANDS + band, observed, ack
         };
+#ifdef SDOV_CHAIN_HOT
+        if (!*sent)
+            d->first_post = events[d->common.used - 1].time;
+#endif
         *sent += jobs;
-    } while (*sent < experts * DUO_JOBS);
+    } while (*sent < jobs_total);
     return true;
 }
 #elif defined(SDOV_SLICE)
@@ -424,8 +450,15 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                     unsigned experts)
 {
     case_result *r = &d->common;
-    unsigned sent = DUO_JOBS, observed = 0;
+    unsigned observed = 0;
+#ifdef SDOV_CHAIN_HOT
+    unsigned sent = 0;
+    (void)policy;
+#else
+    unsigned sent = DUO_JOBS;
+#endif
     r->start = stamp();
+#ifndef SDOV_CHAIN_HOT
 #ifdef SDOV_SLICE
 #ifdef SDOV_CHAIN
     (void)policy;
@@ -439,15 +472,21 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
     if (!publish(r, run[0].lba, 0, DUO_JOBS, 0))
 #endif
         return false;
+#endif
 
     for (unsigned b = 0; b < experts; ++b) {
+#ifdef SDOV_CHAIN_HOT
+        if (b == 1)
+            d->cold_start = stamp();
+        const unsigned cart_base = b ? CART_SCRATCH : CHAIN_HOT_CART;
+#endif
         const duo_bundle *bundle = &run[b];
 #ifdef SDOV_GATED
         rsp_select_base_input();
 #endif
-#ifdef SDOV_SLICE
+#if defined(SDOV_SLICE) && !defined(SDOV_CHAIN_HOT)
         const unsigned cart_base = b ? b_cart : CART_SCRATCH;
-#else
+#elif !defined(SDOV_CHAIN_HOT)
         const unsigned cart_base = duo_cart[b];
 #endif
         unsigned band = 0, part = 0, offset = 0, end = band_size(0);
@@ -481,7 +520,12 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                 sent = DUO_BUNDLES * DUO_JOBS;
             }
 #endif
-            unsigned fence = b * DUO_JOBS + extent_job_fence(active_extent, end);
+            const unsigned fence =
+#ifdef SDOV_CHAIN_HOT
+                chain_hot_fence(b, extent_job_fence(active_extent, end));
+#else
+                b * DUO_JOBS + extent_job_fence(active_extent, end);
+#endif
             if (observed < fence) {
 #ifdef SDOV_TAIL_RELEASE
                 if (b && observed == sent && sent == DUO_JOBS + SLICE_PREFIX_JOBS) {
@@ -539,7 +583,10 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
             if (band < BANDS)
                 end += band_size(band);
             bool lookahead =
-#ifdef SDOV_GATED_LOOK
+#if defined(SDOV_CHAIN_HOT)
+                duo_look_ready(d->look, band, observed,
+                               chain_hot_fence(b, extent_job_fence(active_extent, end)));
+#elif defined(SDOV_GATED_LOOK)
                 duo_look_ready(d->look, band, observed,
                                b * DUO_JOBS + extent_job_fence(active_extent, end));
 #else
@@ -663,8 +710,12 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                 return false;
             ++d->bands;
             d->calls += blocks;
-            if (index == BANDS - 1)
+            if (index == BANDS - 1) {
                 d->a_end = r->end;
+#ifdef SDOV_CHAIN_HOT
+                d->hot_pi = d->pi;
+#endif
+            }
             if (observed < sent && !poll(r, &observed, sent))
                 return false;
 #ifdef SDOV_GATED
@@ -679,7 +730,11 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
 #endif
         }
     }
+#ifdef SDOV_CHAIN_HOT
+    return observed == CHAIN_COLD_JOBS;
+#else
     return observed == experts * DUO_JOBS;
+#endif
 }
 
 #ifdef SDOV_CHAIN

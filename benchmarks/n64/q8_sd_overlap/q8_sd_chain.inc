@@ -1,7 +1,16 @@
 /* Four guarded destinations and a single reusable firmware-read oracle. */
+static unsigned chain_source(unsigned ordinal)
+{
+#ifdef SDOV_CHAIN_HOT
+    return 1 - (ordinal & 1);
+#else
+    return ordinal & 1;
+#endif
+}
+
 static bool chain_read(FIL *file, unsigned source)
 {
-    const unsigned offset = duo_window[source];
+    const unsigned offset = duo_window[chain_source(source)];
     duo_bundle ref = bundles[source];
     return duo_read(file, offset, ref.lba - offset / SECTOR_BYTES, &ref);
 }
@@ -48,13 +57,72 @@ static bool chain_prefill_slots(const char *name, unsigned sector)
                                               CHAIN_BUFFER_ALIGNMENT + SD_BYTES + 16);
     if (!scratch)
         return false;
-    const uint8_t *oracle = bundles[0].oracle;
-    bool ok = prefill_scratch(name, bundles[0].lba, sector, 0, oracle,
+#ifdef SDOV_CHAIN_HOT
+    const unsigned ordinal = 1;
+#else
+    const unsigned ordinal = 0;
+#endif
+    const uint8_t *oracle = bundles[ordinal].oracle;
+    bool ok = prefill_scratch(name, bundles[ordinal].lba, sector, 0, oracle,
                               scratch + CHAIN_BUFFER_ALIGNMENT);
     free_uncached(scratch);
     if (ok)
         for (unsigned i = 0; i < CHAIN_SLOTS; ++i)
             duo_poison_destination(bundles[i].ram, oracle + chain_band_begin(i), CHAIN_SLOT_BYTES);
+    return ok;
+}
+#endif
+
+#ifdef SDOV_CHAIN_HOT
+static bool chain_hot_check(const char *name, bool load)
+{
+    /* The file reference and the direct cart readback use separate buffers. */
+    FIL file;
+    bool ok = f_open(&file, "Tensor64 N1.z64", FA_READ) == FR_OK;
+    if (ok) {
+        ok = chain_read(&file, 0);
+        ok = (f_close(&file) == FR_OK) && ok;
+    }
+    uint8_t *scratch = malloc_uncached_aligned(16, PREFILL_SECTORS * SECTOR_BYTES + 32);
+    uint8_t *buffer = scratch ? scratch + 16 : NULL;
+    unsigned bytes_bad = 0, guard_bad = 0;
+    const uint32_t lba = bundles[0].lba;
+    ok = ok && buffer && !list_active && !fast_armed && select_timing(false);
+    for (unsigned sector = 0; ok && sector < EXTENT_SECTORS; sector += PREFILL_SECTORS) {
+        unsigned n = EXTENT_SECTORS - sector;
+        if (n > PREFILL_SECTORS)
+            n = PREFILL_SECTORS;
+        const unsigned offset = sector * SECTOR_BYTES, bytes = n * SECTOR_BYTES;
+        const unsigned cart = ROM_PI + CHAIN_HOT_CART + offset;
+        const uint8_t *oracle = bundles[0].oracle + offset;
+        const unsigned page_room = PI_PAGE - (cart % PI_PAGE);
+        if (bytes > page_room) {
+            ok = false;
+            break;
+        }
+        duo_poison_destination(buffer, oracle, bytes);
+        disable_interrupts();
+        if (load)
+            ok = prefill_fw_wait() && cart_write(FW_ARG0, lba + sector) &&
+                 cart_write(FW_ARG1, 0) && cart_write(FW_STATUS, 'I') && prefill_fw_wait() &&
+                 cart_write(FW_ARG0, cart) && cart_write(FW_ARG1, n) &&
+                 cart_write(FW_STATUS, 's') && prefill_fw_wait();
+        span transfer;
+        ok = ok && dma(buffer, cart, bytes, true, false, &transfer);
+        enable_interrupts();
+        if (!ok)
+            break;
+        for (unsigned i = 0; i < bytes; ++i)
+            bytes_bad += buffer[i] != oracle[i];
+        guard_bad += guard_errors(buffer, bytes);
+    }
+    if (scratch)
+        free_uncached(scratch);
+    ok = ok && !bytes_bad && !guard_bad;
+    debugf("SDOV,HOT_CHECK,case=%s,phase=%s,ordinal=0,source=b,lba=%lu,cart=0x%08x,"
+           "sectors=%u,bytes_bad=%u,guard_bad=%u,ok=%d\n",
+           name, load ? "before" : "after", (unsigned long)lba, CHAIN_HOT_CART,
+           EXTENT_SECTORS, bytes_bad, guard_bad, ok);
     return ok;
 }
 #endif
@@ -68,6 +136,15 @@ static bool chain_prefill(const char *name
     FIL file;
     if (f_open(&file, "Tensor64 N1.z64", FA_READ) != FR_OK)
         return false;
+#ifdef SDOV_CHAIN_HOT
+    assert(slots);
+    bool ok = chain_read(&file, 1);
+    ok = (f_close(&file) == FR_OK) && ok;
+    if (!ok)
+        return false;
+    int sector = prefill_source(bundles[1].oracle);
+    return sector >= 0 && chain_prefill_slots(name, sector) && chain_hot_check(name, true);
+#else
     bool ok = true;
 #ifdef SDOV_CHAIN_SLOTS
     if (!slots)
@@ -100,6 +177,7 @@ static bool chain_prefill(const char *name
     duo_poison_destination(bundles[0].ram, bundles[0].oracle, SD_BYTES);
     duo_poison_destination(bundles[2].ram, bundles[0].oracle, SD_BYTES);
     return true;
+#endif
 }
 
 typedef struct {
@@ -143,7 +221,13 @@ static unsigned chain_report_destinations(const case_result *r, const char *name
         const bool rsp = e->kind == RSP_CONSUME;
         const unsigned bundle = e->first / BANDS, band = e->first % BANDS;
         const unsigned start = chain_band_begin(band);
-        const unsigned relative = rsp ? 0 : e->offset - CART_SCRATCH - start;
+        const unsigned cart =
+#ifdef SDOV_CHAIN_HOT
+            bundle ? CART_SCRATCH : CHAIN_HOT_CART;
+#else
+            CART_SCRATCH;
+#endif
+        const unsigned relative = rsp ? 0 : e->offset - cart - start;
         const uint8_t *expected = slots ? bundles[chain_slot(e->first)].ram : bundles[bundle].ram + start;
         const unsigned bytes = band_size(band);
         errors += relative > bytes || e->n > bytes - relative ||
@@ -257,12 +341,18 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
 #ifdef SDOV_CHAIN_TILE
                           , bool overlap
 #endif
+#ifdef SDOV_CHAIN_HOT
+                          , bool early
+#endif
 #ifdef SDOV_CHAIN_PROBE
                           , chain_probe_policy probe_policy
 #endif
                           )
 {
     duo_result d = {.chain = chain, .gated = true, .look = true};
+#ifdef SDOV_CHAIN_HOT
+    d.early = early;
+#endif
 #ifdef SDOV_CHAIN_PROBE
     d.probe_policy = probe_policy;
     memset(chain_probes, 0, sizeof(chain_probes));
@@ -312,6 +402,9 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
     memset(rsp_bad, 0, sizeof(rsp_bad));
     memset(rsp_gate_bad, 0, sizeof(rsp_gate_bad));
     bool disarmed = clean && !list_active && !fast_armed && !timing_tuned;
+#ifdef SDOV_CHAIN_HOT
+    bool hot_ok = ok && disarmed && chain_hot_check(name, false);
+#endif
 #ifdef SDOV_CHAIN_SLOTS
     chain_slot_check slot_checks[CHAIN_SLOTS] = {0};
     bool verified = ok && disarmed && chain_validate(r, experts, checks, winners, repeat, slots, slot_checks);
@@ -370,10 +463,10 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
         gated_upstream u = rsp_gated_upstream(b, rsp_logits + b * BANDS);
         debugf("SDOV,UPSTREAM,case=%s,ordinal=%u,source=%c,rows=%u,gate_nonzero=%u,up_nonzero=%u,"
                "cutoff_negative=%u,gated_nonzero=%u,code_nonzero=%u,scale_nonzero=%u,cutoff_with_up=%u\n",
-               name, b, 'a' + (b & 1), GATED_ROWS, u.gate_nonzero, u.up_nonzero, u.cutoff_negative,
+               name, b, 'a' + chain_source(b), GATED_ROWS, u.gate_nonzero, u.up_nonzero, u.cutoff_negative,
                u.gated_nonzero, u.code_nonzero, u.scale_nonzero, u.cutoff_with_up);
         debugf("SDOV,CHAIN_EXPERT,case=%s,ordinal=%u,source=%c,end=%lu,bytes_bad=%u,guard_bad=%u,"
-               "rsp_bad=%u,winners=%s,repeat_bad=%u\n", name, b, 'a' + (b & 1),
+               "rsp_bad=%u,winners=%s,repeat_bad=%u\n", name, b, 'a' + chain_source(b),
                (unsigned long)check->end, check->bytes_bad, check->guard_bad,
                check->fp_bad, encoded, check->repeat_bad);
     }
@@ -388,10 +481,24 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
                    check->retained_bad, check->tail_bad, check->guard_bad);
         }
 #endif
+    const unsigned expect_releases =
+#ifdef SDOV_CHAIN_HOT
+        2 * (DUO_BUNDLES - 1) - 1;
+#else
+        2 * experts - (chain ? 1 : 2);
+#endif
     unsigned errors = !ok + !disarmed + !verified + (bytes_bad != 0) + (fp_bad != 0) + (dest_bad != 0) +
                       (repeat_bad != 0) + r->overflow +
                       (d.bands != experts * BANDS || d.pi != experts * 37 || d.calls != experts * 576 ||
-                       d.releases != 2 * experts - (chain ? 1 : 2));
+                       d.releases != expect_releases);
+#ifdef SDOV_CHAIN_HOT
+    errors += !hot_ok + (d.hot_pi != 37);
+    debugf("SDOV,CHAIN_HOT,case=%s,mode=%s,hot_start=%lu,hot_end=%lu,cold_start=%lu,cold_end=%lu,"
+           "post_band=%u,post_lo=%lu,post_hi=%lu,hot_pi=%u,cold_pi=%u\n", name,
+           early ? "early" : "serial", (unsigned long)r->start, (unsigned long)d.a_end,
+           (unsigned long)d.cold_start, (unsigned long)r->end, d.release[0].band,
+           (unsigned long)d.first_post.start, (unsigned long)d.first_post.end, d.hot_pi, d.pi - d.hot_pi);
+#endif
 #ifdef SDOV_CHAIN_WATCH
     errors += !fast_ok + !trace_ok;
 #endif
@@ -427,6 +534,8 @@ static unsigned duo_suite(unsigned *cases)
         "len1_0", "len2_1", "len3_2", "len4_3", "len4_4", "len3_5", "len2_6", "len1_7",
 #elif defined(SDOV_CHAIN_PROBE)
         "off0", "one1", "all2", "all3", "one4", "off5",
+#elif defined(SDOV_CHAIN_HOT)
+        "serial0", "early1", "early2", "serial3",
 #elif defined(SDOV_CHAIN_TILE)
         "serial0", "tile1", "tile2", "serial3",
 #elif defined(SDOV_CHAIN_SLOTS)
@@ -455,7 +564,13 @@ static unsigned duo_suite(unsigned *cases)
 #endif
     for (unsigned b = 0; b < DUO_BUNDLES; ++b)
         debugf("SDOV,FILE,bundle=%c,lba=%lu,sectors=2448,offset=%u,cart=0x%08x,contiguous=1,block=1\n",
-               'a' + b, (unsigned long)bundles[b].lba, duo_window[b & 1] / SECTOR_BYTES, CART_SCRATCH);
+               'a' + b, (unsigned long)bundles[b].lba, duo_window[chain_source(b)] / SECTOR_BYTES,
+#ifdef SDOV_CHAIN_HOT
+               b ? CART_SCRATCH : CHAIN_HOT_CART
+#else
+               CART_SCRATCH
+#endif
+               );
     for (unsigned job = 0; job < DUO_JOBS; ++job) {
         unsigned first = hybrid_prefix[job], sectors = hybrid_prefix[job + 1] - first;
         debugf("SDOV,SLICE_ORACLE,job=%u,first=%u,sectors=%u,equal=%u,different=%u\n",
@@ -510,6 +625,8 @@ static unsigned duo_suite(unsigned *cases)
                                 , gated_look_case(i)
 #elif defined(SDOV_CHAIN_PROBE)
                                 , true, chain_probe_arms[i]
+#elif defined(SDOV_CHAIN_HOT)
+                                , true, i == 1 || i == 2
 #elif defined(SDOV_CHAIN_TILE)
                                 , i == 1 || i == 2
 #endif

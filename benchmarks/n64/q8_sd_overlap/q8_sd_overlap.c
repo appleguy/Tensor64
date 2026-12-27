@@ -113,6 +113,8 @@ static bool chain_probe_enabled(chain_probe_policy policy, unsigned from, unsign
            (policy == CHAIN_PROBE_ONE && from == CHAIN_PROBE_ONE_FROM &&
             required == CHAIN_PROBE_ONE_HEAD);
 }
+#elif defined(SDOV_CHAIN_HOT)
+#define CHAIN_ARMS "serial0/early1/early2/serial3"
 #elif defined(SDOV_CHAIN_TILE)
 #define CHAIN_ARMS "serial0/tile1/tile2/serial3"
 #else
@@ -146,6 +148,27 @@ static unsigned chain_jobs(unsigned experts, bool chain, unsigned expert, unsign
         return SLICE_PREFIX_JOBS;
     return 0;
 }
+#ifdef SDOV_CHAIN_HOT
+enum { CHAIN_HOT_CART = 0x02400000, CHAIN_COLD_JOBS = (DUO_BUNDLES - 1) * DUO_JOBS };
+_Static_assert(CHAIN_HOT_CART >= CART_SCRATCH + SD_BYTES &&
+               CHAIN_HOT_CART + SD_BYTES <= 0x03800000 && CHAIN_HOT_CART % PI_PAGE == 0,
+               "resident extent must be aligned and separate from the cold and reserved ranges");
+
+static unsigned chain_hot_jobs(bool early, unsigned ordinal, unsigned band, unsigned observed,
+                               unsigned acked, unsigned sent)
+{
+    if (!sent)
+        return ordinal == (early ? 0u : 1u) && !band ? DUO_JOBS : 0;
+    if (!ordinal)
+        return 0;
+    return chain_jobs(DUO_BUNDLES - 1, true, ordinal - 1, band, observed, acked, sent);
+}
+
+static unsigned chain_hot_fence(unsigned ordinal, unsigned local)
+{
+    return ordinal ? (ordinal - 1) * DUO_JOBS + local : 0;
+}
+#endif
 #endif
 
 #if !defined(SDOV_CHAIN) || !defined(__mips__)
@@ -860,7 +883,32 @@ int main(int argc, char **argv)
     assert(!chain_jobs(DUO_BUNDLES, false, 2, 0, 22, 2447, 22));
     assert(chain_jobs(DUO_BUNDLES, false, 2, 0, 22, 2448, 22) == 11);
     assert(!chain_jobs(DUO_BUNDLES, true, 3, 27, 44, 2448, 44));
+#ifdef SDOV_CHAIN_HOT
+    assert(chain_hot_jobs(true, 0, 0, 0, 0, 0) == 11);
+    assert(!chain_hot_jobs(false, 0, 0, 0, 0, 0));
+    assert(!chain_hot_jobs(false, 0, 27, 0, 2448, 0));
+    assert(chain_hot_jobs(false, 1, 0, 0, 0, 0) == 11);
+    assert(!chain_hot_jobs(true, 0, 27, 11, 2448, 11));
+    for (unsigned ordinal = 1; ordinal < DUO_BUNDLES; ++ordinal) {
+        const unsigned first = ordinal * DUO_JOBS;
+        const unsigned head = first - DUO_JOBS + 9;
+        assert(chain_hot_fence(ordinal, 11) == first);
+        if (ordinal + 1 == DUO_BUNDLES) {
+            assert(!chain_hot_jobs(true, ordinal, 27, first, 2448, first));
+            break;
+        }
+        assert(!chain_hot_jobs(true, ordinal, 20, head - 1, 1382, first));
+        assert(!chain_hot_jobs(true, ordinal, 20, head, 1381, first));
+        assert(chain_hot_jobs(true, ordinal, 20, head, 1382, first) == 6);
+        assert(!chain_hot_jobs(true, ordinal, 27, head, 2447, first + 6));
+        assert(chain_hot_jobs(true, ordinal + 1, 0, head, 2448, first + 6) == 5);
+    }
+    assert(chain_hot_fence(0, 11) == 0);
+    assert(CHAIN_COLD_JOBS == 33);
+    puts("SDOV,HOST_CHAIN_HOT,order=b/a/b/a,jobs=33,bands=112,pi=148,early_band=0,serial_band=28,fences=exact");
+#else
     puts("SDOV,HOST_CHAIN,windows=4,bands=112,pi=148,jobs=44,prefix=6,tail=5,pair_barrier=exact");
+#endif
 #ifdef SDOV_CHAIN_SLOTS
     unsigned slot_size[CHAIN_SLOTS] = {0};
     unsigned last_full[CHAIN_SLOTS] = {0}, last_write[CHAIN_SLOTS] = {0};
@@ -1381,7 +1429,11 @@ static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sect
            "source_lba=%lu,sectors=%u,chunk=%u,tail=%u,reads=%u,bad=%u,ok=%d\n",
            name,
 #ifdef SDOV_DUO
+#ifdef SDOV_CHAIN_HOT
+           'b',
+#else
            'a' + bundle,
+#endif
 #endif
            (unsigned long)source_lba, EXTENT_SECTORS, PREFILL_SECTORS,
            EXTENT_SECTORS % PREFILL_SECTORS, reads, bad, ok);
@@ -1495,7 +1547,11 @@ static bool publish(case_result *r, uint32_t lba, unsigned sent, unsigned jobs
     volatile uint32_t *words = UncachedAddr(ring);
 #ifdef SDOV_EXTENT
 #ifdef SDOV_DUO
+#ifdef SDOV_CHAIN_HOT
+    const unsigned base_job = (bundle - 1) * DUO_JOBS;
+#else
     const unsigned base_job = bundle * DUO_JOBS;
+#endif
 #ifndef SDOV_SLICE
     const unsigned cart = duo_cart[bundle];
 #endif
@@ -2224,6 +2280,8 @@ int main(void)
     t64_status_init("q8_sd_chain_tile_watch", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_PROBE)
     t64_status_init("q8_sd_chain_probe", T64_BUILD_SHA);
+#elif defined(SDOV_CHAIN_HOT)
+    t64_status_init("q8_sd_chain_hot", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_TILE)
     t64_status_init("q8_sd_chain_tile", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN)
@@ -2340,8 +2398,12 @@ int main(void)
 #else
            CHAIN_ARMS
 #endif
-           ",windows=4896/7344/4896/7344,"
-           "jobs=44,bands=112,pi=148,calls=2304,head=9,prefix_jobs=6,prefix_sectors=1382,"
+#ifdef SDOV_CHAIN_HOT
+           ",windows=7344/4896/7344/4896,jobs=33"
+#else
+           ",windows=4896/7344/4896/7344,jobs=44"
+#endif
+           ",bands=112,pi=148,calls=2304,head=9,prefix_jobs=6,prefix_sectors=1382,"
            "tail_jobs=5,poll_us=50,recorder="
 #ifdef SDOV_CHAIN_WATCH
            "0101/1010"
@@ -2365,6 +2427,10 @@ int main(void)
     debugf("SDOV,CHAIN_PROBE_PLAN,one=%u/%u/%u,gate_tile=%u,down_tile=%u\n",
            CHAIN_PROBE_ONE_FROM, CHAIN_PROBE_ONE_FROM + 1, CHAIN_PROBE_ONE_HEAD,
            CHAIN_PROBE_GATE_TILE, CHAIN_PROBE_DOWN_TILE);
+#elif defined(SDOV_CHAIN_HOT)
+           "scratch=1,fill=band,drain=band,order=tile/tile/tile/tile\n");
+    debugf("SDOV,CHAIN_HOT_PLAN,order=b/a/b/a,hot_cart=0x%08x,cold_cart=0x%08x,serial_band=28,early_band=0\n",
+           CHAIN_HOT_CART, CART_SCRATCH);
 #else
            "scratch=1,fill=band,drain=band,order=serial/tile/tile/serial\n");
 #endif
