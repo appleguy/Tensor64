@@ -63,8 +63,10 @@ def source(path):
     return data
 
 
-def filter_inputs():
+def filter_inputs(continuation=False):
     # Verilator --pipe-filter protocol. This avoids a second RTL tree.
+    if continuation:
+        from follow import extend
     for line in sys.stdin:
         args = shlex.split(line)
         if not args:
@@ -72,6 +74,8 @@ def filter_inputs():
         if args[0] != "read" or len(args) != 2:
             raise ValueError(f"unexpected Verilator filter input {line!r}")
         body = source(Path(args[1]))
+        if continuation:
+            body = extend(Path(args[1]).name, body, change)
         out = sys.stdout.buffer
         out.write(f"Content-Length: {len(body)}\n".encode())
         out.write(body)
@@ -83,6 +87,8 @@ def main():
     parser.add_argument("fpga", type=Path)
     parser.add_argument("build", type=Path)
     parser.add_argument("--generate-only", action="store_true")
+    parser.add_argument("--continuation", action="store_true",
+                        help="enable the experimental CMD18 continuation design in this build")
     args = parser.parse_args()
     rtl = args.fpga.resolve() / "rtl-e"
     sim = rtl.parent / "sim/chip"
@@ -93,19 +99,24 @@ def main():
         if f.name not in ("pll.sv", "sc64_dd_page_ram.sv"):
             (interfaces if f.name.endswith(("scb.sv", "bus.sv")) else sources).append(f)
     models = [sim / name for name in ("models.sv", "sd_model.sv", "dd_page_ram_model.sv", "tb_chip.sv")]
+    mode = "--filter-follow" if args.continuation else "--filter"
     command = ["verilator", "--cc", "--main", "--exe", "--timing", "-O3",
-               "--pipe-filter", shlex.join([sys.executable, "-B", str(HERE / "build.py"), "--filter"]),
+               "--pipe-filter", shlex.join([sys.executable, "-B", str(HERE / "build.py"), mode]),
                "+define+HAVE_LIST", "+define+HAVE_SHARE", "-Wno-fatal", "-Wno-lint",
                "-Wno-style", "-Wno-TIMESCALEMOD", "-Wno-MULTIDRIVEN",
                "--top-module", "tb_chip", "--Mdir", str(build),
                *interfaces, *sources, *sorted((rtl/"serv").glob("*.v")), *models]
+    # Verilator's input cache does not track the Python pipe filter or the
+    # included simulation-only RTL. Re-elaborate when using this experiment.
+    if args.continuation:
+        command.insert(1, "--no-skip-identical")
     subprocess.run(command, cwd=build, check=True)
     if not args.generate_only:
         subprocess.run(["make", "-f", "Vtb_chip.mk", "-j4"], cwd=build, check=True)
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--filter"]:
-        filter_inputs()
+    if sys.argv[1:] in (["--filter"], ["--filter-follow"]):
+        filter_inputs(sys.argv[1] == "--filter-follow")
     else:
         main()

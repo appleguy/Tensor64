@@ -100,4 +100,19 @@ For the full recorder experiment, prepare a separate build with the same input c
 
 Use the same `--score` command with a saved slow prediction and the corresponding eight-case capture. It pairs the recorded runs within each block and reports raw closure, guest observation and shifted inter-job gaps. A positive advance means the chain got there earlier. The recorder-off arms measure intrusion separately.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185 and .189
+## Adjacent CMD18 experiment
+
+Use a separate build directory for the optional controller changes. The normal simulation and installed Image C have no continuation bit. The third JSON input is the matched 256/128/64-sector center experiment with ordinary stage, post and poll costs excluded from the DAT comparison.
+
+```sh
+python3 -B build.py --continuation "$FPGA" "$BUILD"
+python3 -B continuation.py "$ACTIVE_WATCH_JSON" "$TAIL_JSON" "$RESTART_JSON" "$BUILD" --prepare
+(cd "$BUILD" && sh "$SOURCE/follow.sh")
+python3 -B continuation.py "$ACTIVE_WATCH_JSON" "$TAIL_JSON" "$RESTART_JSON" "$BUILD" > "$RESULT"
+```
+
+The simulation filter enables a hint in SD_DAT bit 12. During S_WAIT the idle ring read port checks a published multi-sector successor and compares the full 33-bit end LBA. A match can hold the clock at the block boundary. The old job still drains the DMA and collector, checks errors and retires before the new destination is enabled. The next job continues without CMD12 or a new CMD18. An unpublished, late, wrapped, single-block or nonadjacent successor takes the normal stop path. The directed tests exercise zero-gap starts, a bad CRC in each position, reset, NMI and a missing data block. The model assumes block-addressed media and well-formed list entries from this guest.
+
+Mode 0 keeps ordinary stops. Mode 1 joins pairs of consecutive 256-sector descriptors. Mode 2 joins the eight middle descriptors. Mode 3 permits every in-window join. No mode continues across expert boundaries. Retain 0%, 50% or 100% of each original fitted delay after a continuation. The extra `split` mode 2 result subtracts the measured extra DAT time per added command when two 128s replace one 256, bounded by each descriptor's available delay. It extrapolates beyond the longest measured command. Neither the card's long-stream timing nor physical timing closure is established by this bench. Price wall from the replayed schedule with its new HEAD reads and PI launches.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189 and .195

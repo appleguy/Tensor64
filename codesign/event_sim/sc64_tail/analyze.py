@@ -26,10 +26,12 @@ def _fields(schema, values):
     return dict(zip(schema.split(), values, strict=True))
 
 
-def retire(r):
+def retire(r, *, incoming=False, outgoing=False):
     """Validate supported chip-bench rows and partition interlocking waits."""
+    check(r["sectors"] > 1 or not (incoming or outgoing), "CMD17 cannot share a command")
     raw = max(r["dat"], r["dma"])
-    check(r["dat_on"] < r["dma_on"] <= r["request"] < min(r["dat"], r["dma"]),
+    command = r["request"] == -1 if incoming else r["dma_on"] <= r["request"] < min(r["dat"], r["dma"])
+    check(command and r["dat_on"] < r["dma_on"] < min(r["dat"], r["dma"]),
           "missing SD read or out-of-order edges")
     check(r["writes"] == r["sectors"]*256 and r["dma_on"] < r["last_write"] <= r["head"],
           "wrong SDRAM write count or last pin write")
@@ -41,9 +43,9 @@ def retire(r):
         check(r["drain"] == r["last_take"] == -1 and r["last_write"] <= raw,
               "unexpected collector in direct path")
     drained = max(raw, r["drain"])
-    if r["sectors"] == 1:
+    if r["sectors"] == 1 or outgoing:
         check(all(r[k] == -1 for k in ("stop", "cmd_start", "cmd_end", "card_end")),
-              "single block should not use CMD12")
+              "unexpected CMD12")
         released = drained
     else:
         check(r["stop"] == drained+3 and r["cmd_start"] == r["stop"]+1 and
@@ -53,7 +55,10 @@ def retire(r):
         released = max(r["cmd_end"], r["card_end"])
     check(r["head"] == released+1 and r["status"] == released+2,
           "list retirement did not obey completion predicates")
-    check(not r["stalls"], "unexpected FIFO clock-stop edge in this control")
+    # In this bench a continuation is held from the last block through
+    # drain and six sampled clocks of the successor's register setup.
+    hold = (6 if incoming else 0) + (2+drained-raw if outgoing else 0)
+    check(r["stalls"] == hold, "unexplained SD clock hold")
     return dict(index=r["index"], sectors=r["sectors"], dat_ns=10*(r["dat"]-r["dat_on"]),
                 dma_ns=10*(r["dma"]-r["dma_on"]), remaining=r["remaining"],
                 collect_ticks=drained-raw, stop_ticks=released-drained,
@@ -84,9 +89,10 @@ def _arm(plan, rows, changes, trace, result):
         check(trace is not None and trace[1:] == [len(changes), 2] and
               len(changes)+2 <= trace[0] < 2560, "bad recorder markers, length or capacity")
     shared, pi = result["shared"], result["pi"]
-    n, stops = len(rows), sum(x > 1 for x in sectors)
+    joins = plan.get("joins", {})
+    n, stops = len(rows), sum(x > 1 for x in sectors)-len(joins)
     check(result["status"] == (1 << 31 | n << 16 | n) and
-          result["jobs"] == n and result["stops"] == stops and result["commands"] == stops+n and
+          result["jobs"] == n and result["stops"] == stops and result["commands"] == stops+n-len(joins) and
           not any(result[k] for k in ("mismatch", "bad", "violations")) and
           (result["reads"] > 0) == bool(pi), "bad PI, SD or SDRAM result")
     decoded, internal = [], []
@@ -94,7 +100,9 @@ def _arm(plan, rows, changes, trace, result):
     for i, r in enumerate(rows):
         check((r["shared"], r["pi"], r["index"], r["busy"]) == (shared, pi, i, plan["busy"]),
               "wrong mode or job index")
-        job = retire(r)
+        if i+1 in joins:
+            check(joins[i+1] == r["head"], "command continuation before drain")
+        job = retire(r, incoming=i in joins, outgoing=i+1 in joins)
         job["gap_ns"] = None if prev is None else (r["dat_on"]-prev)*10
         if prev is not None:
             check(r["dat_on"] > rows[i-1]["status"], "new job precedes retirement")
@@ -119,16 +127,35 @@ def _arm(plan, rows, changes, trace, result):
 
 def parse(lines, *, guest=False):
     """Accept a complete simulation, never just a prefix of a failed run."""
-    plan = trace = done = None
+    plan = trace = done = follow = None
     rows, changes, arms = [], [], []
     for line in lines:
         key, *fields = line.strip().split(",")
+        if key == "FOLLOW_PLAN":
+            check(guest and follow is None and plan is None, "unexpected continuation plan")
+            mode, retained = map(int, fields)
+            check(0 <= mode <= 3 and 0 <= retained <= 100, "invalid continuation setting")
+            follow = dict(follow=mode, retained=retained, joins={})
+            continue
+        if key == "FOLLOW_JOIN":
+            target, tick = map(int, fields)
+            check(follow and plan and done is None and len(rows)+1 == target < plan["jobs"]
+                  and target not in follow["joins"], "unexpected continuation")
+            mode = follow["follow"]
+            source = (target-1) % 11
+            check((mode == 1 and source in (1, 3, 5, 7)) or (mode == 2 and 1 <= source <= 7)
+                  or (mode == 3 and source != 10), "continuation crosses a protected cut")
+            follow["joins"][target] = tick
+            continue
         if not key.startswith("SD"):
             continue
         values = list(map(int, fields))
         check(done is None, "extra events after terminal")
         if key == "SDPLAN" and plan is None:
             plan = _fields(PLAN, values)
+            if follow is not None:
+                check(plan["jobs"] == 44, "continuation study requires four windows")
+                plan.update(follow)
             check(plan["jobs"] in (3, 11, 22, 44), "invalid job count")
         elif plan is None:
             raise ValueError("missing simulation plan")

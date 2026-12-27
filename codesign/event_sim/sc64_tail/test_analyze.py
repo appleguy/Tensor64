@@ -3,6 +3,7 @@ import unittest
 
 from .analyze import TAIL, _arm, _fields, parse, retire
 from .calibrate import HYBRID, fit
+from .continuation import prices
 
 
 def sample(index, n, collector=0, response=10, card=7):
@@ -15,6 +16,42 @@ def sample(index, n, collector=0, response=10, card=7):
 
 
 class RetirementTest(unittest.TestCase):
+    def test_adjacent_read_preserves_collector_fence(self):
+        row = sample(1, 256, collector=9)
+        row.update(request=-1, stop=-1, cmd_start=-1, cmd_end=-1, card_end=-1,
+                   head=210, status=211, stalls=17)
+        shared = dict(incoming=True, outgoing=True)
+        result = retire(row, **shared)
+        self.assertEqual((result["collect_ticks"], result["stop_ticks"], result["status_ticks"]),
+                         (9, 0, 11))
+        for k, v in (("request", 124), ("stop", 212), ("stalls", 16), ("head", 209),
+                     ("status", 210), ("writes", 65535)):
+            with self.subTest(field=k), self.assertRaises(ValueError):
+                retire({**row, k: v}, **shared)
+        with self.assertRaisesRegex(ValueError, "CMD17"):
+            retire(sample(0, 1), incoming=True)
+
+    def test_continuation_policy_boundaries(self):
+        plan = ["FOLLOW_PLAN,2,0", "SDPLAN,40,1000,4,450,44,9792,5"]
+        with self.assertRaisesRegex(ValueError, "protected cut"):
+            parse(plan + ["FOLLOW_JOIN,1,100"], guest=True)
+        with self.assertRaisesRegex(ValueError, "unexpected continuation"):
+            parse(plan + ["FOLLOW_JOIN,2,100"], guest=True)
+        with self.assertRaisesRegex(ValueError, "unexpected continuation"):
+            parse(plan)
+
+    def test_split_sensitivity_uses_only_the_seven_internal_cuts(self):
+        cases = [dict(source=source, unit=size, groups=[{}]*8,
+                      center_dat_ns=42_000_000 + (8*added if size == 128 else 0))
+                 for source, added in (("a", 301080), ("b", 281080))
+                 for size in (256, 128, 128, 256)]
+        split = dict(cases=cases, files=[dict(offset=n) for n in (4896, 7344)],
+                     mode="image_c", trace_usable=True, timing_usable=True)
+        self.assertEqual(prices(split, [17000]*22),
+                         [0, 0]+[2000]*7+[0]*4+[3000]*7+[0, 0])
+        with self.assertRaisesRegex(ValueError, "matched command"):
+            prices({**split, "trace_usable": False}, [17000]*22)
+
     def test_only_exposed_card_wait(self):
         self.assertEqual(retire(sample(0, 1))["status_ticks"], 2)
         self.assertEqual(retire(sample(0, 68, 9))["status_ticks"], 21)
