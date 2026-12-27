@@ -30,6 +30,8 @@ CHAIN_LENGTH_NAMES = tuple(f"len{n}_{i}" for i, n in enumerate(CHAIN_LENGTHS))
 CHAIN_TILE_NAMES = ("serial0", "tile1", "tile2", "serial3")
 CHAIN_TILE_WATCH_NAMES = CHAIN_TILE_NAMES + ("serial4", "tile5", "tile6", "serial7")
 CHAIN_PROBE_NAMES = ("off0", "one1", "all2", "all3", "one4", "off5")
+CHAIN_HOT_NAMES = ("serial0", "early1", "early2", "serial3")
+HOT_CART = 0x02400000
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -40,9 +42,9 @@ FIRST_SECTORS = sum(SECTORS[:FIRST_JOBS])
 END = "SDOV,END,mode=image_c,cases=6,errors=0"
 
 
-def upstream(rows, case=None, ordinal=None):
+def upstream(rows, case=None, ordinal=None, sources="abab"):
     result = {}
-    for source in ("ab" if ordinal is None else "ab"[ordinal % 2]):
+    for source in ("ab" if ordinal is None else sources[ordinal]):
         line = next(rows, "")
         label = f"case={case}," if case else ""
         if ordinal is not None:
@@ -146,15 +148,15 @@ def _mid_result(line, name, origin, state, cpu, probe, transfer):
     return dict(row, lo=lo, hi=hi, count=hi-lo)
 
 
-def _chain_reports(rows, name, origin, published, cpu):
+def _chain_reports(rows, name, origin, published, cpu, sources):
     for pub in published:
         r = sd.record(next(rows, ""), "CHAIN_RELEASE", "case first jobs band head ack")
         if r != dict(case=name, first=pub["first"], jobs=pub["jobs"], band=pub["band"],
                      head=pub["head"], ack=pub["ack_sectors"]):
             raise ValueError("release disagrees with reconstructed HEAD, publication or PI ACK")
     counts = {}
-    for ordinal, source in enumerate("abab"[:len(cpu)//BANDS]):
-        report = upstream(rows, name, ordinal)[source]
+    for ordinal, source in enumerate(sources):
+        report = upstream(rows, name, ordinal, sources)[source]
         if counts.setdefault(source, report) != report:
             raise ValueError("different intermediate activity on repeated expert")
         group = cpu[ordinal*BANDS:(ordinal+1)*BANDS]
@@ -206,9 +208,10 @@ def _chain_probes(rows, name, origin, candidates, cpu, transfers):
 
 
 def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False, buffers=None,
-          probes=False):
+          probes=False, hot=False):
     chain = name in CHAIN_WATCH_NAMES or buffers is not None
     windows = len(sources) if chain else 2
+    cold_windows = windows - int(hot)
     gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
     prepare = name.startswith("gated") or sources is not None
@@ -256,11 +259,18 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
             published[-1]["a_retired_sectors"] = retired
 
     def chain_dispatch(bundle, index, offset):
+        # The hot slot is independent. Its reads cannot retire cold bytes.
+        if hot:
+            if not published and index == (0 if name.startswith("early") else BANDS):
+                publish(index, JOBS, 0 if not bundle else sum(SECTORS))
+            if not bundle:
+                return
+            bundle -= 1
         # A release can cover only the predecessor's acknowledged prefix.
         # At the next expert's first dispatch that predecessor is fully read.
         while True:
             target, posted = divmod(sum(p["jobs"] for p in published), JOBS)
-            if target == windows:
+            if target == cold_windows:
                 return
             retired = sum(SECTORS) if target == bundle else offset//512
             if posted == FIRST_JOBS and retired == sum(SECTORS):
@@ -294,14 +304,20 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         polls.append(dict(lo=a, hi=b, first=old, head=new, sent=sent,
                           reason=reason, status=status))
 
-    publish(0, JOBS, 0)
-    for bundle, base in enumerate((sd.BASE,)*windows if single else CART):
+    if not hot:
+        publish(0, JOBS, 0)
+    bases = (HOT_CART,)+(sd.BASE,)*cold_windows if hot else (sd.BASE,)*windows if single else CART
+    for bundle, base in enumerate(bases):
+        if hot and bundle == 1:
+            hot_drained = last
+            hot_heads = len(observed)
+        cold = bundle - int(hot)
         offset = bridge_state["b_bytes"] if bundle and bridge else 0
         part = int(offset != 0)
         for band, size in enumerate(sd.SIZES):
             index = bundle*BANDS + band
             end = sum(sd.SIZES[:band+1])
-            fence = bundle*JOBS + bisect_left(ENDS, end) + 1
+            fence = 0 if cold < 0 else cold*JOBS + bisect_left(ENDS, end) + 1
             while True:
                 # The outer loop, including any suffix or idle iteration, is
                 # the only place to publish B. A poll inside a turn must finish
@@ -346,7 +362,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
             ready.append(pi[-1]["end"])
             nested_read = None
             if allow_look and band+1 < BANDS:
-                next_fence = bundle*JOBS + bisect_left(ENDS, end+sd.SIZES[band+1]) + 1
+                next_fence = 0 if cold < 0 else cold*JOBS + bisect_left(ENDS, end+sd.SIZES[band+1]) + 1
                 if probes:
                     head0 = len(observed)
                     sent = sum(p["jobs"] for p in published)
@@ -435,10 +451,13 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         if probes:
             checks = _chain_probes(rows, name, origin, candidates, cpu, pi)
         if buffers:
-            _chain_destinations(rows, name, buffers, pi, cpu)
-        counts = _chain_reports(rows, name, origin, published, cpu)
+            _chain_destinations(rows, name, buffers, pi, cpu, bases)
+        counts = _chain_reports(rows, name, origin, published, cpu, sources)
         if buffers and buffers["mode"] == "slots":
             buffers["retained"] = _slot_checks(rows, name, windows)
+        if hot:
+            hot_stats = _hot_report(rows, name, origin, published, cpu, pi, polls,
+                                    hot_drained, hot_heads, observed, ready)
     elif name in SLICE_NAMES or gating:
         r = sd.record(next(rows, ""), "SLICE", "case policy first_band first_head first_ack "
                       "tail_band tail_head tail_ack")
@@ -456,7 +475,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     if mid:
         checkpoint = _mid_result(next(rows, ""), name, origin, mid_state, cpu[33], probe, mid_transfer)
     a_end = cpu[BANDS-1]["end"]
-    if len(pi) != 37*windows or len(observed) != windows*JOBS:
+    if len(pi) != 37*windows or len(observed) != cold_windows*JOBS:
         raise ValueError("incomplete transfer geometry")
     if not chain:
         duo = sd.record(next(rows, ""), "DUO", "case policy dispatch_band dispatch_head a_end "
@@ -507,16 +526,18 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         extra.update(probes=checks, nested_poll_count=nested_poll,
                      probe_count=sum(p["count"] for p in checks),
                      probe_ids=[p["to"] for p in checks if p["result"] == "hit"])
-    if windows >= 2:
+    if hot:
+        extra.update(hot_stats)
+    elif windows >= 2:
         extra.update(b_pub=published[1]["end"], b_first_head=observed[JOBS],
                      b_first_pi=pi[37]["start"], b_first_ready=ready[BANDS],
                      b_last_head=observed[2*JOBS-1], head_gap=observed[JOBS]-observed[JOBS-1],
                      b_first_wait=ready[BANDS]-a_end)
-    if windows >= 3:
+    if not hot and windows >= 3:
         extra.update(b_end=cpu[55]["end"], c_pub=published[3]["end"],
                      c_first_head=observed[22], c_first_pi=pi[74]["start"],
                      c_first_ready=ready[56], c_end=cpu[83]["end"], c_last_head=observed[32])
-    if windows == 4:
+    if not hot and windows == 4:
         extra.update(d_pub=published[-2]["end"], d_first_head=observed[33],
                      d_first_ready=ready[84], d_last_head=observed[43])
     if tail_min is not None:
@@ -533,7 +554,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 empty_polls=sum(p["first"] == p["head"] for p in polls),
                 issue_count=issue, observe_count=observe, transfers=pi, band_ready_ticks=ready,
                 consumer_spans=cpu, consumer_count=compute, a_consumer=sum(c["count"] for c in cpu[:BANDS]),
-                a_end=a_end, a_last_head=observed[JOBS-1], tail_count=last-observed[-1],
+                a_end=a_end, a_last_head=None if hot else observed[JOBS-1], tail_count=last-observed[-1],
                 launch_ids=[p["index"] for p in looks], look_count=len(looks),
                 exposed_pi_count=exposed, nested_count=nested, unmarked_count=unmarked,
                 total_count=last, **extra)
@@ -630,6 +651,15 @@ CHAIN_TILE_PLANS = (
     "SDOV,CHAIN_TILE_PLAN,inputs=512/2048,output=256,dmem=0/512/2560,"
     "scratch=1,fill=band,drain=band,order=serial/tile/tile/serial")
 CHAIN_TILE_WATCH_CLEAR = 0x8003aa00
+CHAIN_HOT_CLEAR = 0x8003aa00
+CHAIN_HOT_PLANS = (
+    CHAIN_PLAN.replace("/".join(CHAIN_NAMES), "/".join(CHAIN_HOT_NAMES))
+    .replace("4896/7344/4896/7344,jobs=44", "7344/4896/7344/4896,jobs=33")
+    .replace(hex(CHAIN_CLEAR), hex(CHAIN_HOT_CLEAR)), CHAIN_SLOTS_PLANS[1],
+    CHAIN_TILE_PLANS[2].replace("serial/tile/tile/serial", "tile/tile/tile/tile"),
+    "SDOV,CHAIN_HOT_PLAN,order=b/a/b/a,hot_cart=0x02400000,cold_cart=0x02000000,serial_band=28,early_band=0")
+HOT_FIELDS = ("hot_end", "hot_heads", "cold_start", "cold_count", "first_post_lo", "first_post_hi",
+              "first_cold_head", "first_cold_pi", "first_cold_ready", "first_cold_wait", "d_last_head")
 CHAIN_TILE_WATCH_CODE = 0x800b01a0
 CHAIN_TILE_WATCH_RAM_MIN = 0xa00b7790
 CHAIN_PROBE_CLEAR = 0x8003aa00
@@ -730,7 +760,7 @@ def _chain_buffers(rows, name, *, tile=False, watch=False):
                 addresses=addresses, requested_bytes=count*(4096+size+16))
 
 
-def _chain_destinations(rows, name, buffers, transfers, cpu):
+def _chain_destinations(rows, name, buffers, transfers, cpu, bases):
     """Match all RAM ranges to their owner in buffered event order.
 
     A nested prefix is printed after the current consumer, despite starting
@@ -748,7 +778,7 @@ def _chain_destinations(rows, name, buffers, transfers, cpu):
         done = 0
         while done < size:
             p = next(incoming, None)
-            if (p is None or p["index"] != band or p["offset"] != sd.BASE+start+done
+            if (p is None or p["index"] != band or p["offset"] != bases[band // BANDS]+start+done
                     or p["bytes"]+done > size):
                 raise ValueError("incorrect destination split")
             r = sd.record(next(rows, ""), "CHAIN_DEST", "case kind band part ram bytes")
@@ -781,9 +811,34 @@ def _slot_checks(rows, name, windows):
     return retained
 
 
-def _chain_tile(rows, name):
+def _hot_report(rows, name, origin, pubs, cpu, pi, polls, drained, heads, observed, ready):
+    """Separate hot work, the post-consume read, and the three cold experts."""
+    first = pubs[0]
+    end = cpu[BANDS-1]["end"]
+    final = cpu[-1]["end"]
+    early = name.startswith("early")
+    r = sd.record(next(rows, ""), "CHAIN_HOT",
+                  "case mode hot_start hot_end cold_start cold_end post_band post_lo post_hi hot_pi cold_pi")
+    cold_start = (r["cold_start"]-origin) & sd.MASK
+    # First cold dispatch occurs after the ordinary hot drain poll, when
+    # outstanding. In early mode this dispatch can itself require a poll.
+    limit = first["start"] if not early else min(
+        [pi[37]["start"]] + [p["lo"] for p in polls if p["lo"] >= drained])
+    if not drained <= cold_start <= limit or r != dict(
+            case=name, mode=name[:-1], hot_start=origin, hot_end=(origin+end) & sd.MASK,
+            cold_start=r["cold_start"], cold_end=(origin+final) & sd.MASK,
+            post_band=first["band"], post_lo=(origin+first["start"]) & sd.MASK,
+            post_hi=(origin+first["end"]) & sd.MASK, hot_pi=37, cold_pi=111):
+        raise ValueError("incorrect hot interval, first cold release or transfer counts")
+    return dict(hot_end=end, hot_heads=heads, cold_start=cold_start, cold_count=final-cold_start,
+                first_post_lo=first["start"], first_post_hi=first["end"], first_cold_head=observed[0],
+                first_cold_pi=pi[37]["start"], first_cold_ready=ready[BANDS],
+                first_cold_wait=ready[BANDS]-end, d_last_head=observed[-1])
+
+
+def _chain_tile(rows, name, hot=False):
     # Counts describe issue order. They give no length for the actual overlap.
-    mode = "tile" if name in CHAIN_PROBE_NAMES else name[:-1]
+    mode = "tile" if hot or name in CHAIN_PROBE_NAMES else name[:-1]
     per_band = [24]*16 + [16]*12
     calls, bands = 4*sum(per_band), 4*len(per_band)
     early = calls-bands if mode == "tile" else 0
@@ -793,9 +848,12 @@ def _chain_tile(rows, name):
     return dict(mode=mode, launches=calls, reads=calls, early=early, fills=bands, drains=bands)
 
 
-def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False):
+def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False):
     rows = _PeekRows(lines) if probes else iter(lines)
-    if probes:
+    if hot:
+        tile = slots = True
+        names, plans, clear = CHAIN_HOT_NAMES, CHAIN_HOT_PLANS, CHAIN_HOT_CLEAR
+    elif probes:
         tile = slots = True
         names, plans, clear = CHAIN_PROBE_NAMES, CHAIN_PROBE_PLANS, CHAIN_PROBE_CLEAR
     elif tile:
@@ -854,11 +912,12 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     if pre is None:
         raise ValueError("missing chain preflight")
     files, layout = [], []
+    sources = "baba" if hot else "abab"
     for j, bundle in enumerate("abcd"):
-        source = "ab"[j % 2]
+        source = sources[j]
         f = sd.record(next(rows, ""), "FILE", "bundle lba sectors offset cart contiguous block")
         if f != dict(bundle=bundle, lba=pre[source+"_lba"], sectors=2448, offset=pre[source+"_offset"],
-                     cart=sd.BASE, contiguous=1, block=1):
+                     cart=HOT_CART if hot and not j else sd.BASE, contiguous=1, block=1):
             raise ValueError("incorrect chain file, extent or cart address")
         files.append(f)
     oracle = _oracle(rows)
@@ -886,10 +945,17 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
                                          f"bands={count*BANDS},pi={count*37},calls={count*576}"):
             raise ValueError("wrong chain length or work count")
         buffers = _chain_buffers(rows, name, tile=tile, watch=bool(watch)) if slots else None
-        _prefill(rows, name, files[0])
+        _prefill(rows, name, files[1 if hot else 0])
+        if hot:
+            for phase in ("before", "after"):
+                if next(rows, "") != (f"SDOV,HOT_CHECK,case={name},phase={phase},ordinal=0,source=b,"
+                                      f"lba={files[0]['lba']},cart={HOT_CART:#010x},sectors=2448,"
+                                      "bytes_bad=0,guard_bad=0,ok=1"):
+                    raise ValueError("hot payload, cart address or guard mismatch")
         if tile:
-            tile_counts = _chain_tile(rows, name)
-        cases.append(_case(rows, name, list("abab"[:count]), active=True, buffers=buffers, probes=probes))
+            tile_counts = _chain_tile(rows, name, hot)
+        cases.append(_case(rows, name, list(sources[:count]), active=True, buffers=buffers,
+                           probes=probes, hot=hot))
         if tile:
             cases[-1]["sp"] = tile_counts
         if length:
@@ -1024,6 +1090,9 @@ def _summarize(cases, files, clear, equal_sectors, extra, *, gated=False, order=
     summary = {}
     arm_key = "arm" if gated else "policy"
     fields = FIELDS + (("gate_count",) if gated else ()) + (CHAIN_FIELDS if chain else ())
+    if "hot_end" in cases[0]:
+        fields = tuple(k for k in FIELDS if not k.startswith(("a_", "b_")) and k != "head_gap")
+        fields += ("gate_count",) + HOT_FIELDS
     for policy in dict.fromkeys(c[arm_key] for c in cases):
         group = [c for c in cases if c[arm_key] == policy]
         if chain and "experts" in group[0]:

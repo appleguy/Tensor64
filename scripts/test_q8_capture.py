@@ -873,9 +873,9 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
 
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
                 release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False,
-                tile=False, probes=False):
+                tile=False, probes=False, hot=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
-    tile = tile or probes
+    tile = tile or probes or hot
     slots = slots or length or tile
     chain = chain or slots
     if chain:
@@ -956,7 +956,13 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             ram = 0 if slots else 0xa01b0000+j*0x133000
             rows.append(f"SDOV,CHAIN_LAYOUT,ordinal={j},ram={ram:#x},"
                         f"code={code:#x},scale={code+1024:#x}")
-        if probes:
+        if hot:
+            names = duo.CHAIN_HOT_NAMES
+            rows[5:9] = [file_b.replace("bundle=b", "bundle=a").replace("0x02000000", "0x02400000"),
+                         file_a.replace("bundle=a", "bundle=b"), file_b.replace("bundle=b", "bundle=c"),
+                         file_a.replace("bundle=a", "bundle=d")]
+            rows[3:4] = duo.CHAIN_HOT_PLANS
+        elif probes:
             names = duo.CHAIN_PROBE_NAMES
             rows[3:4] = duo.CHAIN_PROBE_PLANS
         elif coarse and tile:
@@ -975,7 +981,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             names = duo.CHAIN_SLOTS_NAMES
             rows[3:4] = duo.CHAIN_SLOTS_PLANS
     for case_no, name in enumerate(names):
-        indices = (1, 0) if name.startswith("reverse") else (0, 1)
+        indices = (1, 0) if hot or name.startswith("reverse") else (0, 1)
         if chain:
             indices *= 2
         if length:
@@ -1008,13 +1014,19 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 source = 6545+2448*indices[0]
             if active:
                 source = 8993
+            if hot:
+                bundle = "b"
             rows.append(f"SDOV,PREFILL,case={name},bundle={bundle},source_lba={source},sectors=2448,"
                         "chunk=128,tail=16,reads=20,bad=0,ok=1")
+        if hot:
+            for phase in ("before", "after"):
+                rows.append(f"SDOV,HOT_CHECK,case={name},phase={phase},ordinal=0,source=b,lba=11440,"
+                            "cart=0x02400000,sectors=2448,bytes_bad=0,guard_bad=0,ok=1")
         origin = 2**32-240
         t = origin
         look = tile or not name.startswith("serial")
         if tile:
-            mode = "tile" if probes else name[:-1]
+            mode = "tile" if hot or probes else name[:-1]
             early = 2192 if mode == "tile" else 0
             rows.append(f"SDOV,CHAIN_TILE,case={name},mode={mode},launches=2304,reads=2304,"
                         f"early={early},fills=112,drains=112,ok=1")
@@ -1060,9 +1072,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 cut = min(end, (start//sd.PAGE+1)*sd.PAGE)
                 yield [(start, cut-start)] + ([(cut, end-cut)] if cut < end else [])
 
-        publish()
-        poll(0)
-        poll(9)
+        if not hot:
+            publish()
+            poll(0)
+            poll(9)
         trigger = dict(early=0, head=1, drain=28, dual=0, single=13 if look else 14)[policy]
         tail_band = 27 if look else 28
         if release:
@@ -1080,6 +1093,9 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         late = False
         hooks, not_carried = [], set()
         bases = (sd.BASE,)*len(indices) if single else duo.CART
+        if hot:
+            bases = (duo.HOT_CART,) + bases[1:]
+            post_band = 0 if name.startswith("early") else 28
         for j, base in enumerate(bases):
             plan = list(parts(base))
             for b, chunks in enumerate(plan):
@@ -1091,7 +1107,15 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                                             f"ram={dest+addr-chunks[0][0]:#x},bytes={n}")
                     destinations.append(f"SDOV,CHAIN_DEST,case={name},kind=rsp,band={i},part=0,"
                                         f"ram={dest:#x},bytes={sd.SIZES[b]}")
-                if chain:
+                if hot and i == 28:
+                    cold_start = step()
+                if hot and i == post_band:
+                    post_lo = (t+1) & sd.MASK
+                    publish(11, i, 2448 if i else 0)
+                    post_hi = t & sd.MASK
+                    if i:
+                        poll(9)
+                if chain and not (hot and j == 0):
                     if j == 2 and b == 0 and name.startswith("pair"):
                         publish(11, i, 2448)
                         poll(33)
@@ -1100,7 +1124,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                             publish(6, i, 1428)
                         if b == 27:
                             publish(5, i, 2448)
-                elif i == trigger:
+                elif not hot and i == trigger:
                     dispatch = head
                     publish(6 if single else 11)
                     if j:
@@ -1205,6 +1229,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                     rows.append(f"SDOV,SLOT_CHECK,case={name},slot={j},band={len(indices)*28-2+j},"
                                 f"tail_band={len(indices)*28-14+j},"
                                 "retained_bad=0,tail_bad=0,guard_bad=0")
+            if hot:
+                rows.append(f"SDOV,CHAIN_HOT,case={name},mode={name[:-1]},hot_start={origin},hot_end={a_end},"
+                            f"cold_start={cold_start},cold_end={t & sd.MASK},post_band={post_band},"
+                            f"post_lo={post_lo},post_hi={post_hi},hot_pi=37,cold_pi=111")
             rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={3*len(releases)},observe={2*polls},"
                         f"total={t-origin},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
             if coarse:
@@ -1350,6 +1378,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-tile": b"T64STATUS1T64WORK1sd-chain-tile",
                        "sd-chain-tile-watch": b"T64STATUS1T64WORK1sd-chain-tile-watch",
                        "sd-chain-probe": b"T64STATUS1T64WORK1sd-chain-probe",
+                       "sd-chain-hot": b"T64STATUS1T64WORK1sd-chain-hot",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
@@ -2155,6 +2184,25 @@ class Capture(unittest.TestCase):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("sd-chain-length", raw.replace(old, new, 1))
 
+    def test_hot_slot_has_no_cold_fence_or_retirement_credit(self):
+        raw = duo_fixture(hot=True)
+        data = runner.logs.verify("sd-chain-hot", raw)
+        for i, c in enumerate(data["cases"]):
+            self.assertEqual(c["sources"], list("baba"))
+            self.assertEqual(len(c["observed_ticks"]), 33)
+            self.assertEqual(c["hot_heads"], 11 if i in (1, 2) else 0)
+            self.assertEqual([p["jobs"] for p in c["publications"]], [11, 6, 5, 6, 5])
+            self.assertEqual(c["publications"][1]["band"], 41)
+            self.assertEqual(c["sp"]["early"], 2192)
+        for old, new in ((b"offset=37748736,", b"offset=33554432,"),
+                         (b"phase=after", b"phase=before"), (b"mode=early,hot_start", b"mode=serial,hot_start"),
+                         (b"hot_pi=37", b"hot_pi=36"), (b"post_band=28", b"post_band=0"),
+                         (b"band=41,head=11,ack=1428", b"band=41,head=11,ack=2448"),
+                         (b"post_lo=", b"post_lo=1"), (b"cold_start=", b"cold_start=1")):
+            self.assertIn(old, raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain-hot", raw.replace(old, new, 1))
+
     def test_chain_tile_keeps_pi_policy_and_one_drain_per_band(self):
         raw = duo_fixture(tile=True)
         data = runner.logs.verify("sd-chain-tile", raw)
@@ -2179,13 +2227,14 @@ class Capture(unittest.TestCase):
                                ("sd-chain-length", duo.CHAIN_LENGTH_PLANS),
                                ("sd-chain-tile", duo.CHAIN_TILE_PLANS),
                                ("sd-chain-tile-watch", duo.CHAIN_TILE_WATCH_PLANS),
+                               ("sd-chain-hot", duo.CHAIN_HOT_PLANS),
                                ("sd-chain-probe", duo.CHAIN_PROBE_PLANS)):
             rows = [sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans,
                     "SDOV,UNSUPPORTED,reason=sc64_signature", *([sd.RSP_RAW]*3), sd.CACHE_SMOKE,
                     "SDOV,LOOK_SMOKE,experts=8,repeat_winners=112,repeat_bad=0,errors=0",
                     "SDOV,GATE_SMOKE,experts=8,pairs=4096,codes=4096,scales=128,logits=14336,edge_bad=0,errors=0",
                     sd.RSP_SMOKE, sd.FALLBACK]
-            if fixture in ("sd-chain-tile", "sd-chain-tile-watch", "sd-chain-probe"):
+            if fixture in ("sd-chain-tile", "sd-chain-tile-watch", "sd-chain-probe", "sd-chain-hot"):
                 gated = rows[-4:-2]
                 rows[-4:-2] = [
                     sd.RSP_RAW, *gated,
