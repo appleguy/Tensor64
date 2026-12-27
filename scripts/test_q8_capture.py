@@ -1131,6 +1131,10 @@ class Capture(unittest.TestCase):
         raw = sd_fixture(watch=True)
         result = self.invoke("sd-watch", output=raw)["result"]
         self.assertTrue(result["trace_usable"])
+        for pair in result["contrasts"]:
+            self.assertEqual(len(pair["jobs"]), 11)
+            self.assertLess(pair["jobs"][-1]["raw_close"][0], 0)
+            self.assertGreater(pair["jobs"][-1]["raw_close"][1], 0)
         self.assertEqual(result["recorder_effect"]["interaction"], {"wall": 0, "head": 0})
         self.assertEqual([c["watch"]["on"] for c in result["cases"]], [0, 1, 0, 1, 1, 0, 1, 0])
         for c in result["cases"]:
