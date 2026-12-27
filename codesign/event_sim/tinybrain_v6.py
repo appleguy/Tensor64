@@ -14,7 +14,7 @@ from statistics import mean
 
 from ..planner import route_cache
 from .projection_tick import TICK_HZ, PI_MB_S, PI_SETUP_US, W8_MMAC_S
-from . import image_c_sd, q8_head_band, q8_head_padded
+from . import image_c_sd, q8_head_band, q8_head_overlap, q8_head_padded
 from .resource_dag import Task, schedule_tasks
 from .v6_trace import compare, direct_stats, read_trace
 
@@ -219,7 +219,7 @@ def solve(arm, bits, deep):
     return result
 
 
-def compare_image_c_history(control, receipts):
+def compare_image_c_history(control, receipts, *, slots=None, fixed_ticks=None):
     """Pair full and per-band fences on each source HEAD trace and route history."""
     extent_summary = None
     if isinstance(receipts, dict):
@@ -229,7 +229,8 @@ def compare_image_c_history(control, receipts):
         extent_summary = verified["summary"]
         receipts = verified["cases"]
     bits = (8, 8, 8)
-    slots = footprint(bits, 1)["slots"]
+    if slots is None:
+        slots = footprint(bits, 1)["slots"]
     sequences = {name: [p.layers for p in seq[1:]] for name, seq in control.items()}
     rows = {}
     for _, _, cases, _ in policies(sequences, (slots,), False):
@@ -237,7 +238,8 @@ def compare_image_c_history(control, receipts):
             rows.setdefault(policy, []).extend(history)
     if not rows or not all(rows.values()) or not receipts:
         raise ValueError("expected decode history and at least one benchmark receipt")
-    fixed_ticks = {context: fixed(context, "image_c", W8_MMAC_S) for context in (128, 384)}
+    if fixed_ticks is None:
+        fixed_ticks = {context: fixed(context, "image_c", W8_MMAC_S) for context in (128, 384)}
     ms_per_tick = 1000 / TICK_HZ
     cases = []
     for receipt in receipts:
@@ -293,6 +295,96 @@ def compare_image_c_history(control, receipts):
                     "Source background affects only the observed HEAD stamps. No fixture background PI.",
                     "Page-split PI uses the existing tuned rate and setup proxy.",
                 ])
+
+
+def dense_cart_placement(*, bounded_usb=False):
+    """Construct candidate SDRAM spans using the v6 boot allowance."""
+    page = q8_head_overlap.PAGE_BYTES
+    bundle = image_c_sd.EXPERT_BYTES
+    boot_end = MIB
+    head_end = boot_end + q8_head_overlap.BAND_BYTES * q8_head_padded.BANDS
+    fixed_end = head_end + ATTN
+    scratch = ceil(fixed_end / page) * page
+    usb_start, save_start = 0x3800000, 0x3FE0000
+    usb_end = 0x3900000 if bounded_usb else 64 * MIB
+    hot_before = list(range(scratch + bundle, usb_start - bundle + 1, bundle))
+    hot_after = list(range(usb_end, save_start - bundle + 1, bundle)) if bounded_usb else []
+    return dict(boot=[0, boot_end], head=[boot_end, head_end], attention=[head_end, fixed_end],
+                cold_scratch=[scratch, scratch + bundle], usb=[usb_start, usb_end],
+                save=[save_start, 64 * MIB], hot_offsets=hot_before + hot_after,
+                hot_slots=len(hot_before) + len(hot_after))
+
+
+def dense_head_period(receipt):
+    """Project 250 bands by reusing measured incoming-fill transitions, with one fill and drain."""
+    receipt = receipt.get("result", receipt)
+    cases = receipt["cases"]
+    order = ("larger_first", "checkpoint", "checkpoint", "larger_first")
+    if (receipt.get("mode") != "image_c" or receipt.get("timing_usable") is not True
+            or tuple(c["mode"] for c in cases) != order
+            or any(len(c["bands"]) != 64 for c in cases)
+            or receipt["board"]["bytes"] != q8_head_overlap.BAND_BYTES):
+        raise ValueError("expected the verified tuned 64-band checkpoint comparison")
+    projected = {mode: [] for mode in dict.fromkeys(order)}
+    measured = {mode: [] for mode in projected}
+    for case in cases:
+        starts = [band["compute_lo"] for band in case["bands"]]
+        transition = [b - a for a, b in zip(starts, starts[1:])]
+        if starts[0] < 0 or case["total"] < starts[-1] or min(transition) <= 0:
+            raise ValueError("expected ordered measured compute starts and final drain")
+        # Residue zero is measured only as the first fill. Use in-stream unsplit fills.
+        unsplit = mean(t for i, t in enumerate(transition, 1)
+                       if len(q8_head_overlap.page_fragments(i, aligned=False)) == 1)
+        repeat = [unsplit, *transition]
+        wall = starts[0] + sum(repeat[i % 64] for i in range(1, q8_head_padded.BANDS))
+        wall += case["total"] - starts[-1]
+        projected[case["mode"]].append(wall)
+        measured[case["mode"]].append(case["total"])
+    return dict(measured_wall_count=measured, projected_wall_count=projected,
+                prep_count=receipt["vector_prep"]["total"], split_residues=receipt["splits"])
+
+
+def dense_embedding_pi(token_id, head_start):
+    """Read one eight-row code slab group and its contiguous scale run."""
+    if not 0 <= token_id < 32_000:
+        raise ValueError("expected a token from the compact tied table")
+    band, row = divmod(token_id, 128)
+    base = head_start + band * q8_head_overlap.BAND_BYTES
+    group = row // 8
+    code_plane = 128 * WIDTH
+    ranges = ((base + group * 6144, 6144), (base + code_plane + group * 384, 384))
+    wall = 0
+    for offset, size in ranges:
+        first = min(size, q8_head_overlap.PAGE_BYTES - offset % q8_head_overlap.PAGE_BYTES)
+        wall += q8_head_overlap.tuned_pi_count(first)
+        if first < size:
+            wall += q8_head_overlap.tuned_pi_count(size - first)
+    return wall
+
+
+def compare_dense_image_c_history(control, receipts, capture, *, global_merge_count):
+    if type(global_merge_count) is not int or global_merge_count < 0:
+        raise ValueError("expected explicit nonnegative whole-head merge Count")
+    head = dense_head_period(capture)
+    placements = {}
+    for kind, bounded in (("full_usb_reservation", False), ("bounded_usb_only", True)):
+        placement = dense_cart_placement(bounded_usb=bounded)
+        embedding = mean(dense_embedding_pi(p.input_id, placement["head"][0])
+                         for seq in control.values() for p in seq[1:])
+        scenarios = {}
+        for mode, walls in head["projected_wall_count"].items():
+            fixed_ticks = {context: fixed_body(context, "image_c", W8_MMAC_S)
+                           + ceil(160 * TICK_HZ / 1e6) + embedding + mean(walls)
+                           + head["prep_count"] + global_merge_count for context in (128, 384)}
+            scenarios[mode] = compare_image_c_history(
+                control, receipts, slots=placement["hot_slots"], fixed_ticks=fixed_ticks)
+        placements[kind] = dict(placement=placement, embedding_mean_pi_count=embedding, modes=scenarios)
+    return dict(evidence="SIM-WITH-MEASURED-HEAD-PERIOD-AND-OBSERVED-EXPERT-HEAD",
+                head=head, global_merge_count=global_merge_count, placements=placements,
+                unpriced=["CPU embedding lane gather and layout integration",
+                          "RDRAM placement of integrated guest and scratch",
+                          "Unimplemented expert and attention service differences",
+                          "Shared-card feedback and 250-band timing/VI/cache drift"])
 
 
 def compare_padded_head_history(control, capture, *, global_merge_count=None, break_control=False):
@@ -373,6 +465,8 @@ def main():
                                help="replay the v6 tied head with a verified padded capture result")
     physical_head.add_argument("--q8-break-head", type=argparse.FileType("r"), metavar="JSON",
                                help="compare verified same-linked BREAK control and polling-only")
+    physical_head.add_argument("--q8-dense-head-period", type=argparse.FileType("r"), metavar="JSON",
+                               help="combine verified dense head period with --image-c-observations")
     parser.add_argument("--q8-global-merge-count", type=int, metavar="COUNT",
                         help="optional whole-head merge service for either physical head replay")
     parser.add_argument("--q8-head-band", nargs=2, type=int, metavar=("LOW", "HIGH"),
@@ -383,10 +477,19 @@ def main():
     args = parser.parse_args()
     if args.q8_head_cpu_issue_floor and args.q8_head_band is None:
         parser.error("--q8-head-cpu-issue-floor requires --q8-head-band")
-    head_capture = args.q8_padded_head or args.q8_break_head
+    head_capture = args.q8_padded_head or args.q8_break_head or args.q8_dense_head_period
     if args.q8_global_merge_count is not None and head_capture is None:
-        parser.error("--q8-global-merge-count requires --q8-padded-head or --q8-break-head")
+        parser.error("--q8-global-merge-count requires a physical head replay")
     control = read_trace(args.trace)[0][8, "free"]
+    if args.q8_dense_head_period is not None:
+        if (not args.image_c_observations or args.q8_global_merge_count is None
+                or args.deep or args.probes or args.q8_head_band is not None):
+            parser.error("dense head replay requires only an extent receipt and explicit global merge Count")
+        print(json.dumps(compare_dense_image_c_history(
+            control, json.load(args.image_c_observations), json.load(args.q8_dense_head_period),
+            global_merge_count=args.q8_global_merge_count,
+        ), indent=2))
+        return
     if head_capture is not None:
         if args.deep or args.probes or args.q8_head_band is not None or args.image_c_observations:
             parser.error("padded head replay is a standalone Q8 scenario with one expert staging slot")

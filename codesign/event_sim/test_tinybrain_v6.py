@@ -155,6 +155,29 @@ class Tick(unittest.TestCase):
         with self.assertRaises(ValueError):
             ExpertReplay(observed, False, (*ends[:-1], ends[-1] - 512))
 
+    def test_dense_head_period_keeps_first_fill_and_final_drain_once(self):
+        modes = ("larger_first", "checkpoint", "checkpoint", "larger_first")
+        capture = dict(mode="image_c", timing_usable=True, board={"bytes": 104448},
+                       vector_prep={"total": 12}, splits=[], cases=[
+                           dict(mode=mode, bands=[{"compute_lo": 10 + i * 20} for i in range(64)],
+                                total=10 + 63 * 20 + 30) for mode in modes])
+        projected = v.dense_head_period(capture)
+        self.assertEqual(projected["projected_wall_count"]["checkpoint"],
+                         [10 + 249 * 20 + 30] * 2)
+        self.assertEqual(projected["prep_count"], 12)
+
+    def test_dense_cart_capacity_protects_saves_and_usb_window(self):
+        for bounded, slots in ((False, 8), (True, 13)):
+            layout = v.dense_cart_placement(bounded_usb=bounded)
+            self.assertEqual(layout["hot_slots"], slots)
+            self.assertEqual(layout["head"][0] % (128 * 1024), 0)
+            self.assertEqual(layout["cold_scratch"][0] % (128 * 1024), 0)
+            for offset in layout["hot_offsets"]:
+                end = offset + v.image_c_sd.EXPERT_BYTES
+                self.assertGreaterEqual(offset, layout["cold_scratch"][1])
+                self.assertTrue(end <= layout["usb"][0] or offset >= layout["usb"][1])
+                self.assertLessEqual(end, layout["save"][0])
+
     def test_padded_head_prices_complete_resident_band_and_one_vector_prep(self):
         sample = dict(zip(STAGES, (650, 28000, 48000, 14500, 66000, 850), strict=True))
         band = sum(sample.values())
