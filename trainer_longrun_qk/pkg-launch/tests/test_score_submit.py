@@ -65,3 +65,37 @@ def test_plan_validated_before_begin():
         score.return_value = ROW[1] + "\n"
         assert reserve([item])[0][1] == ROW[1]
     assert "--begin" in score.call_args.args[0]
+
+
+def test_training_receipt_reserves_a_checker_per_score_set():
+    rid = ROW[1]
+    item = dict(set="arc", work_id="m:arc", model="m", export_sha="a" * 64,
+                training_run_id=rid, artifacts=["full.json"])
+    with patch("training.score_submit.subprocess.check_output", return_value=rid) as score:
+        with pytest.raises(ValueError):
+            reserve([item, dict(item, work_id="other")])
+        with pytest.raises(ValueError):
+            reserve([item, dict(item, training_run_id=None, work_id="other")])
+        score.assert_not_called()
+        reservations = reserve([item, dict(item, set="answers", work_id="m:answers")])
+    client = tracking_client()
+    run = client.get_run.return_value
+    run.info.status, run.info.lifecycle_stage = "FINISHED", "active"
+    run.data.tags.update({"tensor64.receipt_export_sha256": item["export_sha"], "tensor64.receipt_step": "17"})
+    for name in ("arc", "answers"):
+        run.data.tags[f"tensor64.score.{name}.status"] = "pending"
+        run.data.tags[f"tensor64.score.{name}.export_sha256"] = item["export_sha"]
+    with (patch("training.score_submit.job_id", side_effect=["200", "201", "202"]) as submit,
+          patch("training.score_submit.subprocess.run") as control):
+        result = dispatch(client, reservations, 2000000000, command=["eval.sh"], checker="check.sh",
+                          partition="score")
+    assert result["checks"] == {rid + ":arc": "201", rid + ":answers": "202"}
+    for call in submit.call_args_list[1:]:
+        cmd = call.args[0]
+        assert "--dependency=afterany:200" in cmd
+        assert cmd[cmd.index("--training-run-id") + 1] == rid
+    control.assert_called_once_with(["scontrol", "release", "200"], check=True)
+    run.data.tags["tensor64.score.arc.status"] = "complete"
+    with patch("training.score_submit.job_id") as submit, pytest.raises(ValueError, match="already bound"):
+        dispatch(client, reservations, 2000000000)
+    submit.assert_not_called()

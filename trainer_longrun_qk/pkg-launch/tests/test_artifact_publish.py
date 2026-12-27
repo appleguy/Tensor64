@@ -98,7 +98,7 @@ def test_trainer_preserves_publication_settings(monkeypatch, tmp_path):
     from n1stack import manifest
 
     l1 = tmp_path / "fixture_l1"
-    monkeypatch.setattr(manifest, "verify_sources", lambda *a, **kw: {})
+    monkeypatch.setattr(manifest, "verify_sources", lambda *a, **kw: {"model.py": manifest.S34_MODEL})
     monkeypatch.setattr(fit, "_LOADED", {})
     monkeypatch.setattr(fit, "import_module", lambda name: SimpleNamespace(__file__=str(l1 / "model.py")))
     monkeypatch.setattr(fit.sys, "path", list(fit.sys.path))

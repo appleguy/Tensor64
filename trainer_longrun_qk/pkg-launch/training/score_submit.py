@@ -16,6 +16,7 @@ def reserve(plan):
         raise ValueError("Expected a nonempty JSON array of score reservations")
     entries = []
     seen = set()
+    linked = set()
     for item in plan:
         name, work, model = (item[key] for key in ("set", "work_id", "model"))
         expected = item["artifacts"]
@@ -28,14 +29,23 @@ def reserve(plan):
         seen.add((name, work))
         common = ["--set", name, "--work-id", work, "--tag", f"model={model}",
                   "--export-sha", score_log.digest(item["export_sha"])]
+        if "training_run_id" in item:
+            rid = item["training_run_id"]
+            if (not isinstance(rid, str) or not re.fullmatch(r"[a-f0-9]{32}", rid)
+                    or (rid, name) in linked):
+                raise ValueError("Expected a distinct training run and score set")
+            linked.add((rid, name))
+            common.extend(["--training-run-id", rid])
         flags = [part for path in expected for part in ("--expect", path)]
-        entries.append((name, common, flags))
+        entries.append((name, common, flags, item.get("training_run_id")))
     reservations = []
-    for name, common, flags in entries:
+    for name, common, flags, training_id in entries:
         command = [sys.executable, "-B", "-m", "training.score_log", "--begin", *common, *flags]
         run_id = subprocess.check_output(command, text=True).strip()
         if not re.fullmatch(r"[a-f0-9]{32}", run_id):
             raise RuntimeError("Reservation did not return one MLflow run ID")
+        if training_id is not None and training_id != run_id:
+            raise RuntimeError("Reservation returned a different training run")
         reservations.append((name, run_id, common))
     return reservations
 
@@ -49,10 +59,16 @@ def job_id(command, env=None):
 
 
 def dispatch(client, reservations, check_by, *, command=(), checker=None, partition=None):
+    linked = set()
     for name, run_id, _ in reservations:
         run = client.get_run(run_id)
         prefix = f"tensor64.score.{name}"
-        if run.info.status == "FINISHED" or f"{prefix}.check_by_unix" in run.data.tags:
+        export = run.data.tags.get(f"{prefix}.export_sha256")
+        if export:
+            score_log.training_receipt(run, export)
+            linked.add((name, run_id))
+        done = run.data.tags.get(f"{prefix}.status") != "pending" if export else run.info.status == "FINISHED"
+        if done or f"{prefix}.check_by_unix" in run.data.tags:
             raise ValueError(f"Run {run_id} is already bound. Inspect its existing dispatch before retrying.")
     # An independent observer can flag overdue work even if its checker never starts.
     for name, run_id, _ in reservations:
@@ -72,7 +88,7 @@ def dispatch(client, reservations, check_by, *, command=(), checker=None, partit
                             "--time=5", "--job-name=score-check", "--comment=t64-mlflow:Tensor64-scores",
                             f"--dependency=afterany:{job}",
                             str(checker), *common], env)
-            checks[run_id] = check
+            checks[f"{run_id}:{name}" if (name, run_id) in linked else run_id] = check
             client.set_tag(run_id, f"{prefix}.check_job_id", check)
         subprocess.run(["scontrol", "release", job], check=True)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError):

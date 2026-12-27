@@ -12,7 +12,7 @@ from mlflow.tracking import MlflowClient
 import numpy as np
 import pytest
 
-from training import finish_scores, score_log
+from training import finish_scores, score_log, score_submit
 
 
 PACKAGE = Path(score_log.__file__).resolve().parents[1]
@@ -275,3 +275,80 @@ def test_expected_work_survives_partial_exit_and_replay(store, tmp_path, monkeyp
     assert score_log.main([arg if arg != EXPORT else OTHER_EXPORT for arg in complete]) == 3
     assert [run.info.run_id for run in client.search_runs([exp.experiment_id])] == [rid]
     assert len(client.get_metric_history(rid, "score.answers.hit")) == 1
+
+
+def test_native_reservation_survives_cancellation_and_uses_training_step(store, tmp_path, monkeypatch):
+    client, exp = store
+    rid = training_run(store, model="training", precision="unchanged")
+    original = client.get_run(rid)
+    item = dict(set="arc", model="fixture", work_id="arc.17", training_run_id=rid,
+                export_sha=EXPORT, artifacts=["full.json"])
+    reservations = score_submit.reserve([item])
+    [(name, reserved, common)] = reservations
+    assert (name, reserved) == ("arc", rid)
+    assert score_submit.dispatch(client, reservations, 2000000000) == {"runs": [rid]}
+    assert score_log.main([*common, "--check"]) == 3
+    assert "tensor64.score.arc.checked_unix" not in client.get_run(rid).data.tags
+    assert score_log.main([*common, "--begin", "--expect", "full.json"]) == 0
+    with pytest.raises(ValueError, match="already bound"):
+        score_submit.dispatch(client, reservations, 2000000000)
+
+    result = tmp_path / "full.json"
+    result.write_text("{}")
+    # Existing native publishers only know the score set and export digest.
+    args = ["--set", "arc", "--export-sha", EXPORT, "--metric", "acc=0.25",
+            "--tag", "precision=bf16", "--artifact", str(result)]
+    assert score_log.main(args[:-2]) == 3
+    with monkeypatch.context() as m:
+        def unavailable(*args, **kwargs):
+            raise score_log.PublicationError("server missing artifact")
+        m.setattr(score_log, "publish", unavailable)
+        assert score_log.main(args) == 3
+    held = client.get_run(rid)
+    assert held.info.status == "FINISHED" and held.data.tags["tensor64.score.arc.status"] == "incomplete"
+    assert score_log.main([*common, "--check"]) == 3
+    assert score_log.main(args) == 0
+    assert score_log.main([*common, *args[4:]]) == 0
+    with monkeypatch.context() as m:
+        def missing(*args, **kwargs):
+            raise score_log.PublicationError("missing on the server")
+        m.setattr(score_log, "verify", missing)
+        assert score_log.main([*common, "--check"]) == 3
+    assert "tensor64.score.arc.checked_unix" not in client.get_run(rid).data.tags
+    assert score_log.main([*common, "--check"]) == 0
+    with monkeypatch.context() as m:
+        m.setattr(score_log, "publish", lambda *_a, **_k: pytest.fail("reopened checked artifacts"))
+        assert score_log.main(args) == 0
+        assert score_log.main([*args, "--metric", "acc=1"]) == 3
+        result.write_text("different size")
+        assert score_log.main(args) == 3
+    held = client.get_run(rid)
+    assert held.info.status == "FINISHED" and held.info.end_time == original.info.end_time
+    assert held.data.tags["tensor64.score.arc.checked_unix"]
+    assert held.data.tags["tensor64.score.arc.precision"] == "bf16"
+    assert held.data.tags["precision"] == "unchanged" and held.data.tags["model"] == "training"
+    assert held.data.tags["tensor64.slurm_job_id"] == "23"
+    assert held.data.tags["tensor64.score.arc.slurm_job_id"] == "42"
+    assert [p.step for p in client.get_metric_history(rid, "score.arc.acc")] == [17]
+    assert [r.info.run_id for r in client.search_runs([exp])] == [rid]
+    assert client.get_experiment_by_name(score_log.UNLINKED_EXPERIMENT) is None
+
+
+def test_native_reservation_rejects_wrong_or_unsealed_receipts_and_collisions(store):
+    client, _ = store
+    common = ["--set", "long", "--work-id", "a", "--export-sha", EXPORT, "--tag", "model=x",
+              "--begin", "--expect", "answers.json", "--training-run-id"]
+    for rid in [training_run(store, digest=OTHER_EXPORT), training_run(store, status="RUNNING"),
+                training_run(store, status="FAILED"), training_run(store, tag=score_log.LEGACY_EXPORT),
+                training_run(store, **{"tensor64.scored.long": "1"})]:
+        assert score_log.main([*common, rid]) == 3
+        assert "tensor64.score.long.work_id" not in client.get_run(rid).data.tags
+    rid = training_run(store)
+    assert score_log.main([*common, rid]) == 0
+    for key, wrong in [("--work-id", "b"), ("--export-sha", OTHER_EXPORT),
+                       ("--expect", "another.json"), ("--tag", "model=y")]:
+        args = [*common, rid]
+        args[args.index(key) + 1] = wrong
+        assert score_log.main(args) == 3
+    assert client.get_run(rid).data.tags["tensor64.score.long.work_id"] == "a"
+    assert client.get_experiment_by_name(score_log.UNLINKED_EXPERIMENT) is None

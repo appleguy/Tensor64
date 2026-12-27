@@ -58,12 +58,15 @@ the score command with the saved files. Keep `artifact_publish.py` beside
 
 Author · codex-01a2ae8c-5f17-7222-aa16-1b7a8294d224 (Codex GPT-6) · thread 01a2ae8c-5f17-7222-aa16-1b7a8294d224
 
-## Standalone evaluations with more than one model
+## Reserve and verify evaluations
 
 Give each planned model and protocol a stable work ID. Use the same score set,
 work ID, model tag and export digest in all three calls. The digest identifies
-the actual scored weights. This interface creates standalone evaluation runs.
-Checkpoint-linked scoring keeps the existing export lookup.
+the actual scored weights. Public model evaluations create standalone runs.
+For a checkpoint, add `--training-run-id "$RUN_ID"` to the common arguments.
+Use the finished MLflow training run whose receipt matches the export.
+The reservation belongs to that run and score set. Training status, name,
+step and other scores are preserved through failures and retries.
 
 1. Before evaluation starts, call `python -m training.score_log --begin` with
    the common arguments and one `--expect NAME` for each artifact basename.
@@ -71,8 +74,8 @@ Checkpoint-linked scoring keeps the existing export lookup.
    per work ID. A repeated reservation checks the original identity and list.
 2. As each model finishes, call the scorer with the common arguments and saved
    `--artifact FILE` and `--metric KEY=VALUE` arguments. Use the declared basenames.
-   Run completion follows tracking-service readback of every artifact and its
-   byte size. Preserve the product files so a retry can use the same run ID
+   Score completion follows tracking-service readback of every artifact and
+   its byte size. Preserve the product files so a retry can use the same run ID
    and metric timestamp, including after a failed publication.
 3. On the terminal job record, call `python -m training.score_log --check` with
    the same common arguments. Wire its nonzero exit into the existing operator
@@ -99,6 +102,26 @@ with `set`, `work_id`, `export_sha`, `model` and `artifacts` (a list of
 basenames). Use the same identifiers when publishing completed model outputs.
 Choose a publication deadline that includes expected queue and evaluation time.
 
+For a training checkpoint include `training_run_id` in each item. This is
+the 32-character MLflow run ID. For example, a native ARC item looks like
+
+```json
+{
+  "set": "slm_lmeval_arc",
+  "work_id": "example.32768.arc",
+  "model": "example",
+  "training_run_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "export_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "artifacts": ["full.json"]
+}
+```
+
+Wrap one or more items in a JSON array. Replace the example IDs with the
+receipt run and actual export digest. Each set on a checkpoint gets its own
+checker. Reusing a published set for different work is rejected. Dispatch
+after the export exists, including when a subsequent workflow review held
+training. Inspect the saved receipt independently in that case.
+
 ```sh
 python -m training.score_submit --plan scores.json --check-by "$DEADLINE_EPOCH" \
   --check-partition "$CPU_PARTITION" --checker /path/to/score_check.sh \
@@ -111,6 +134,16 @@ is recorded does it release the evaluation. If setup fails, inspect the held
 job and already-bound checks before retrying. Use one submitter per work ID.
 Run the coordinator on the submit host with the same visible Python, package
 and checker paths as the checker allocation.
+
+Publish each completed model **inside the evaluation job** before it exits.
+Native publishers using `--ckpt` and `--set` can consume a reservation when
+the export identifies one receipt and all declared basenames match. Use
+the explicit common arguments above when multiple runs share an export.
+For a generation job that only writes a file, publish that file with the
+same set, model, work ID, run ID and digest before returning. Use
+`--check` with those arguments to verify recovery from a saved output.
+For reserved checkpoints the score tags, including precision, live under
+`tensor64.score.<set>`. A finished training run can have pending scores.
 
 For existing off-Slurm runners, use the same entry point with
 `--reserve-only` and no Slurm arguments. It writes the expected-publication
@@ -127,6 +160,8 @@ notification. For off-Slurm work, the detector can run the same readback over
 the reserved run at the deadline and alert for missing evidence. Coordinator
 deployment does not enable the detector. Keep that coverage explicit.
 
-This shared entry covers standalone evaluations that publish per reserved
-work ID. Legacy wrappers, checkpoint-linked scoring, and native production
-review retain their current paths until migrated.
+Only evaluations submitted through this entry receive the terminal checks.
+Legacy unreserved publishers and native production review retain their
+existing paths.
+
+Author · Tensor64 training lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-20b.2

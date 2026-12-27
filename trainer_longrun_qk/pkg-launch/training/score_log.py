@@ -145,30 +145,55 @@ def unlinked_run(client, experiments, score_set, export_sha, npz_sha, collision,
     return run.info.run_id, True
 
 
+def training_receipt(run, export_sha):
+    tags = run.data.tags
+    if (run.info.status != "FINISHED" or run.info.lifecycle_stage != "active"
+            or not export_sha or tags.get(RECEIPT_EXPORT) != export_sha
+            or int(tags.get("tensor64.receipt_step", 0)) <= 0):
+        raise ValueError("Expected an active, finished training run with the exact checkpoint receipt")
+
+
 def bound_score(client, args, export_sha, tags, artifacts):
-    """Reserve one standalone evaluation run for a stable, operator-chosen work ID."""
+    """Reserve a score set on a checkpoint or a standalone evaluation run."""
     prefix = f"tensor64.score.{args.score_set}"
     work_tag = f"{prefix}.work_id"
     expected_tag = f"{prefix}.expected_artifacts"
-    exp = client.get_experiment_by_name(UNLINKED_EXPERIMENT)
-    runs = client.search_runs([exp.experiment_id], f"tags.`{work_tag}` = '{args.work_id}'",
-                              max_results=2) if exp else []
-    if len(runs) > 1:
-        raise ValueError(f"Multiple runs for {args.work_id}. Resolve the binding before replay.")
-    if not runs:
+    if args.training_run_id:
+        run = client.get_run(args.training_run_id)
+        training_receipt(run, export_sha)
+    else:
+        exp = client.get_experiment_by_name(UNLINKED_EXPERIMENT)
+        runs = client.search_runs([exp.experiment_id], f"tags.`{work_tag}` = '{args.work_id}'",
+                                  max_results=2) if exp else []
+        if len(runs) > 1:
+            raise ValueError(f"Multiple runs for {args.work_id}. Resolve the binding before replay.")
+        run = runs[0] if runs else None
+    if run is None or work_tag not in run.data.tags:
         if not args.begin:
             raise ValueError(f"No reserved run for {args.work_id}. Use --begin before evaluation.")
         expected = sorted(set(args.expect))
         binding = {work_tag: args.work_id, expected_tag: json.dumps(expected),
                    f"{prefix}.status": "pending", f"{prefix}.model": tags["model"],
                    f"{prefix}.slurm_job_id": os.environ.get("SLURM_JOB_ID") or "none"}
-        rid, _ = unlinked_run(client, [], args.score_set, export_sha, None, None,
-                              model=tags["model"], binding=binding)
+        if run is None:
+            rid, _ = unlinked_run(client, [], args.score_set, export_sha, None, None,
+                                  model=tags["model"], binding=binding)
+        else:
+            from mlflow.entities import RunTag
+
+            if (f"{prefix}.status" in run.data.tags or f"tensor64.scored.{args.score_set}" in run.data.tags
+                    or any(k.startswith(f"score.{args.score_set}.") for k in run.data.metrics)):
+                raise ValueError("This checkpoint already has results for the requested score set")
+            rid = run.info.run_id
+            binding[f"{prefix}.reserved_at_ms"] = str(time.time_ns() // 1_000_000)
+            binding[f"{prefix}.export_sha256"] = export_sha
+            client.log_batch(rid, tags=[RunTag(k, v) for k, v in binding.items()], synchronous=True)
         return client.get_run(rid)
-    run = runs[0]
     held = run.data.tags
-    if held.get("tensor64.ckpt_sha256") != export_sha or held.get(f"{prefix}.model") != tags["model"]:
-        raise ValueError(f"Model or export digest differs for {args.work_id}")
+    export_tag = f"{prefix}.export_sha256" if args.training_run_id else "tensor64.ckpt_sha256"
+    if (held[work_tag] != args.work_id or held.get(export_tag) != export_sha
+            or held.get(f"{prefix}.model") != tags["model"]):
+        raise ValueError(f"Work, model or export digest differs for {args.work_id}")
     expected = json.loads(held[expected_tag])
     if args.begin and expected != sorted(set(args.expect)):
         raise ValueError(f"Expected artifacts differ for {args.work_id}")
@@ -177,7 +202,11 @@ def bound_score(client, args, export_sha, tags, artifacts):
             raise PublicationError(f"Work {args.work_id} / {run.info.run_id} is incomplete. "
                                    "Replay completed model outputs, or inspect the canceled/failed job.")
         paths = [f"score/{args.score_set}/{name}" for name in expected]
-        verify(client, run.info.run_id, paths, sizes=json.loads(held[f"{prefix}.artifact_sizes"]))
+        sizes = json.loads(held.get(f"{prefix}.artifact_sizes", "{}"))
+        if (not isinstance(sizes, dict) or sorted(sizes) != sorted(paths)
+                or any(type(size) is not int or size < 0 for size in sizes.values())):
+            raise PublicationError("The reserved artifact list does not match the published sizes")
+        verify(client, run.info.run_id, paths, sizes=sizes)
         if f"{prefix}.check_by_unix" in held:
             client.set_tag(run.info.run_id, f"{prefix}.checked_unix", str(int(time.time())))
     elif not args.begin and expected != sorted(Path(path).name for path in artifacts):
@@ -191,20 +220,44 @@ def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artif
     prefix = f"tensor64.score.{score_set}"
     experiments = [] if bound else [experiment.experiment_id for experiment in search_pages(client.search_experiments)]
     run, ambiguous, rejected = select_run(client, experiments, export_sha)
+    if bound and RECEIPT_EXPORT in bound.data.tags:
+        run = bound
+    if run and f"{prefix}.work_id" in run.data.tags:
+        # A native scorer using the existing --ckpt/--set entry can consume a
+        # reservation only when the export resolves to this exact receipt.
+        training_receipt(run, export_sha)
+        held = run.data.tags
+        if (held.get(f"{prefix}.export_sha256") != export_sha
+                or tags.get("model", held[f"{prefix}.model"]) != held[f"{prefix}.model"]
+                or sorted(Path(a).name for a in artifacts) != json.loads(held[f"{prefix}.expected_artifacts"])):
+            raise ValueError("Score publication does not match the checkpoint reservation")
+        if any(run.data.metrics.get(f"score.{score_set}.{k}", v) != v for k, v in metrics.items()):
+            raise ValueError("Score metrics differ from the previous publication")
+        bound = run
     collision = None
     if run and npz_sha:
         held = (run.data.tags.get(f"{prefix}.npz_sha256") or
                 run.data.tags.get(f"tensor64.{score_set}.npz_sha256"))
         if held and held != npz_sha:
+            if bound:
+                raise ValueError("NPZ digest differs from the reserved checkpoint score")
             collision, run = run.info.run_id, None
 
-    if bound:
-        run_id, created = bound.info.run_id, True
-    elif run:
+    if run:
         run_id, created = run.info.run_id, False
+    elif bound:
+        run_id, created = bound.info.run_id, True
     else:
         run_id, created = unlinked_run(client, experiments, score_set, export_sha, npz_sha, collision,
                                        model=tags.get("model"))
+
+    if bound and f"{prefix}.checked_unix" in bound.data.tags:
+        # A completed check is durable. A retry must not reopen it or replace its files.
+        sizes = {f"score/{score_set}/{Path(a).name}": Path(a).stat().st_size for a in artifacts}
+        if sizes != json.loads(bound.data.tags[f"{prefix}.artifact_sizes"]):
+            raise ValueError("Artifact sizes differ from the checked publication")
+        verify(client, run_id, list(sizes), sizes=sizes)
+        return run_id, run is not None
 
     try:
         client.set_tag(run_id, f"{prefix}.status", "incomplete")
@@ -224,12 +277,20 @@ def log_score(client, score_set, export_sha, npz_sha, metrics, tags, meta, artif
                          ("model_py_sha256", "model_py"), ("ckpt_sha256", "ckpt_sha256")):
             if meta.get(key):
                 score_tags[f"{prefix}.{tag}"] = meta[key]
-        score_tags.update(tags)
-        for field in ("status", "work_id", "expected_artifacts", "artifact_sizes", "model"):
+        if run and bound:
+            # Keep model, scheduler and precision annotations local to this score.
+            score_tags.update({k if k.startswith(prefix + ".") else f"{prefix}.{k}": v
+                               for k, v in tags.items()})
+        else:
+            score_tags.update(tags)
+        for field in ("status", "work_id", "expected_artifacts", "artifact_sizes", "model",
+                      "reserved_at_ms", "export_sha256", "check_by_unix", "checked_unix",
+                      "dispatch_host", "eval_job_id", "check_job_id"):
             score_tags.pop(f"{prefix}.{field}", None)
         score_tags[f"{prefix}.slurm_job_id"] = os.environ.get("SLURM_JOB_ID") or "none"
         step = int(run.data.tags.get("tensor64.receipt_step", 0)) if run else 0
-        timestamp = bound.info.start_time if bound else time.time_ns() // 1_000_000
+        timestamp = (int(bound.data.tags.get(f"{prefix}.reserved_at_ms", bound.info.start_time))
+                     if bound else time.time_ns() // 1_000_000)
         points = [Metric(f"score.{score_set}.{key}", value, timestamp, step)
                   for key, value in metrics.items()]
         client.log_batch(run_id, metrics=points,
@@ -268,7 +329,8 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--begin", action="store_true", help="Reserve the model's run before scoring")
     mode.add_argument("--check", action="store_true", help="Check reserved work after job exit")
-    parser.add_argument("--work-id", help="Stable ID for one standalone model/protocol evaluation")
+    parser.add_argument("--work-id", help="Stable ID for one model/protocol evaluation")
+    parser.add_argument("--training-run-id", help="Reserve this score on the finished training receipt")
     parser.add_argument("--expect", action="append", default=[], metavar="BASENAME")
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.score_set) or args.score_set in {".", ".."}:
@@ -286,6 +348,9 @@ def main(argv=None):
         if args.work_id:
             if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,200}", args.work_id) or not export_sha or not tags.get("model"):
                 raise ValueError("--work-id requires a stable ID, model tag and checkpoint digest")
+        if args.training_run_id is not None and (
+                not args.work_id or not re.fullmatch(r"[a-f0-9]{32}", args.training_run_id)):
+            raise ValueError("--training-run-id requires an MLflow run ID and --work-id")
         if (args.begin or args.check) and not args.work_id:
             raise ValueError("--begin and --check require --work-id")
         if args.begin and (not args.expect or any(not re.fullmatch(r"[\w][\w.-]*", p) for p in args.expect)):
