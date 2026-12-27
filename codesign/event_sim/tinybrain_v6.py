@@ -145,7 +145,8 @@ def experts(bits, stages, link, mmac, misses, *, cold_transport=None):
 
 
 @lru_cache(None)
-def fixed_body(context, link, mmac):
+def body_plan(context, link, mmac):
+    """One layer's host, PI and RSP calendar up through router availability."""
     if not 1 <= context <= 384:
         raise ValueError("linked context is 384")
     p = Phase(link, mmac)
@@ -158,7 +159,12 @@ def fixed_body(context, link, mmac):
     out = p.matrix("out", WIDTH, WIDTH, 8, av)
     norm2 = p.add("residual_norm", 160+215, ("cpu",), out)
     p.add("router", 2400, ("cpu",), norm2)
-    return LAYERS*p.finish().makespan_ticks
+    return p.finish()
+
+
+@lru_cache(None)
+def fixed_body(context, link, mmac):
+    return LAYERS*body_plan(context, link, mmac).makespan_ticks
 
 
 @lru_cache(None)
