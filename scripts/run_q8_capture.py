@@ -50,7 +50,7 @@ IMAGES = {
     "extent": (507904, "e34d35fdbb96a553defc2b690b7fadcb5aa4927d55e68b1ec585b355f9c98740"),
     "window": (507904, "7cb32afafa279c4c0d689e8404c9cc2fe454c34fa0f206b0f096e7b62c0fb5c1"),
     "sd-rsp": (507904, "454d7ba674775c54ee822a784ca71eb9caed1ba5bed9669fc72e64795b3a75d8"),
-    "sd-look": (507904, "4f5ee9f9d6cc0d31bd0252c98bec832297702bae03b7c7c5c7ff20d777258f47"),
+    "sd-look": (507904, "b4e0278c83e496f38916c0717dd8bbf2a7b3d3436b4e009e294f7d878bcb63bf"),
     "checkpoint-text": (0x14c000, "83adaba33b21dadd693c90b0b3de4c9e9157f083e2a8eda8c2832709ff9faecd"),
     "period": (0x6e0000, "352680bfccac4252c2ca09336cabaca1c15ba0876e1e2ad19084e33ca0450f81"),
     "pace": (507904, "e4c733c144aa22fb96d95fb029d76361ef70b3a4fa0fa57f9812ea43fe3eade4"),
