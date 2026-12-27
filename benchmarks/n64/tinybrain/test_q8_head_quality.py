@@ -34,6 +34,8 @@ class Quality(unittest.TestCase):
         self.assertEqual(result["metrics"]["positions"], 4)
         self.assertEqual(result["metrics"]["q8_changes"], 1)
         self.assertEqual(result["metrics"]["raw_answers_changed"], 1)
+        self.assertEqual(result["metrics"]["raw_eos_changed"], 1)
+        self.assertEqual(result["metrics"]["gap2_eos_changed"], 0)
         self.assertEqual(result["metrics"]["gap2_streams_changed"], 0)
         self.assertEqual(result["metrics"]["gap2_rescored"], 1)
         self.assertEqual(result["free"]["T"]["raw"]["first_difference"], 0)
@@ -42,6 +44,20 @@ class Quality(unittest.TestCase):
         self.raw[0]["input"] += 1
         with self.assertRaisesRegex(ValueError, "before divergence"):
             self.compare()
+
+    def test_gap_is_binary32(self):
+        for run in (self.native, self.raw, self.rescued):
+            run[0]["gap"] = 0.0500000007  # %.9g representation of 0.05f
+        self.assertEqual(self.compare()["metrics"]["gap2_rescored"], 1)
+        for run in (self.native, self.raw, self.rescued):
+            run[0]["gap"] = 0.0500000045  # next binary32 value above 0.05f
+        with self.assertRaisesRegex(ValueError, "policy"):
+            self.compare()
+
+    def test_same_stop_position_different_id(self):
+        self.raw.pop()
+        self.raw[1].update(chosen_id=1, ids=[1, 10, 12, 13], piece_hex="")
+        self.assertEqual(self.compare()["metrics"]["raw_eos_changed"], 1)
 
     def test_bad_history_after_fork(self):
         self.raw[1]["input"] = 10

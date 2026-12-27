@@ -6,8 +6,14 @@ from collections import defaultdict
 from math import isfinite, sqrt
 from pathlib import Path
 from statistics import mean, median
+import struct
 
 STOP = (1, 7)
+
+
+def f32(value):
+    """Round the serialized gap and threshold exactly as the C probe does."""
+    return struct.unpack("f", struct.pack("f", value))[0]
 
 
 def streams(rows, mode):
@@ -47,7 +53,7 @@ def compare_stream(reference, trial, gap):
         # different hidden vector. It cannot be scored against the old trace.
         if any(a[key] != b[key] for key in ("input", "native_id", "ids", "gap")):
             raise ValueError("different inputs or head scores before divergence")
-        trigger = gap is not None and a["gap"] <= gap
+        trigger = gap is not None and f32(a["gap"]) <= f32(gap)
         expected = a["rescore2_id"] if trigger else a["ids"][0]
         if b["rescored"] != (2 if trigger else 0) or b["chosen_id"] != expected:
             raise ValueError("free policy disagrees with same-input prediction")
@@ -57,10 +63,17 @@ def compare_stream(reference, trial, gap):
     if first is None and len(reference) != len(trial):
         raise ValueError("free generation truncated or extended on identical prefix")
     for r in trial:
-        count = 2 if gap is not None and r["gap"] <= gap else 0
+        count = 2 if gap is not None and f32(r["gap"]) <= f32(gap) else 0
         if r["rescored"] != count or r["chosen_id"] not in r["ids"][:count or 1]:
             raise ValueError("invalid shortlist or trigger in free run")
-    return dict(steps=len(trial), first_difference=first, stopped=trial[-1]["chosen_id"] in STOP,
+    def stop(rows):
+        last = rows[-1]
+        if last["chosen_id"] in STOP:
+            return last["step"], last["chosen_id"]
+        return None
+
+    return dict(steps=len(trial), first_difference=first, stopped=stop(trial) is not None,
+                eos_changed=stop(reference) != stop(trial),
                 answer_matches=answer(reference) == answer(trial),
                 rescored=sum(r["rescored"] > 0 for r in trial))
 
@@ -93,6 +106,7 @@ def quality(matched, free, rescued, gap):
         metrics[key + "_streams_changed"] = sum(r["first_difference"] is not None for r in results)
         metrics[key + "_answers_changed"] = sum(not r["answer_matches"] for r in results)
         metrics[key + "_stopped"] = sum(r["stopped"] for r in results)
+        metrics[key + "_eos_changed"] = sum(r["eos_changed"] for r in results)
     return {"gap": gap, "metrics": metrics, "same_input_flips": flips, "free": details}
 
 
