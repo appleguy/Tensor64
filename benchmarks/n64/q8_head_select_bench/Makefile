@@ -17,9 +17,14 @@ HOST_CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=o
 all: q8_head_select.z64
 q8_head_select.z64: $(BUILD_DIR)/q8_head_select.elf
 
-$(BUILD_DIR)/q8_head_select.elf: $(BUILD_DIR)/q8_head_select.o $(BUILD_DIR)/crash_recovery.o \
-                                $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/t64_status_romfs.o
-$(BUILD_DIR)/q8_head_select.elf: LDFLAGS += --wrap=debug_assert_func_f
+# The SC64 upload guard scans raw ROM bytes for the linked status marker.
+q8_head_select_operator.z64: N64_ROM_ELFCOMPRESS = 0
+q8_head_select_operator.z64: $(BUILD_DIR)/q8_head_select_operator.elf
+
+SELECT_ELFS = $(BUILD_DIR)/q8_head_select.elf $(BUILD_DIR)/q8_head_select_operator.elf
+$(SELECT_ELFS): $(BUILD_DIR)/q8_head_select.o $(BUILD_DIR)/crash_recovery.o \
+               $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/t64_status_romfs.o
+$(SELECT_ELFS): LDFLAGS += --wrap=debug_assert_func_f
 
 $(BUILD_DIR)/q8_head_select.o: $(SOURCE_DIR)/q8_head_select.c
 	@mkdir -p $(@D)
