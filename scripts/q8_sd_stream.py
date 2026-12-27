@@ -131,6 +131,23 @@ def _watch(rows, case, i):
     case["trace"] = engine._trace(block, markers, r, case, _watch_profile)
 
 
+def _contrast(look, serial):
+    """Look minus serial, pairing only the enabled passes within one block."""
+    def delta(l, s):
+        return l[0]-s[1], l[1]-s[0]
+
+    jobs = []
+    for l, s in zip(look["trace"]["jobs"], serial["trace"]["jobs"]):
+        head = l["observed_count"]-s["observed_count"]
+        jobs.append(dict(job=l["job"], head=head,
+                         raw_close=delta(l["endpoint_count"], s["endpoint_count"]),
+                         tail=delta(l["observation_tail_count"], s["observation_tail_count"]),
+                         dat_ns=l["dat_ns"]-s["dat_ns"], dma_ns=l["dma_ns"]-s["dma_ns"],
+                         gap_ns=l["gap_ns"]-s["gap_ns"] if jobs else None))
+    return dict(block=look["block"], wall=look["total_count"]-serial["total_count"],
+                launches=look["launch_ids"], jobs=jobs)
+
+
 def verify_watch(lines):
     result = sd.verify(lines, watch=_watch)
     if not result["timing_usable"]:
@@ -149,6 +166,12 @@ def verify_watch(lines):
     effects["interaction"] = {k: effects["look"][k]-effects["serial"][k] for k in ("wall", "head")}
     result["recorder_effect"] = effects
     result["trace_usable"] = all(not c["trace"]["problems"] for c in cases if c["watch"]["on"])
+    if result["trace_usable"]:
+        contrasts = []
+        for i in (0, 1):
+            by_policy = {c["policy"]: c for c in cases if c["watch"]["on"] and c["block"] == i}
+            contrasts.append(_contrast(by_policy["look"], by_policy["serial"]))
+        result["contrasts"] = contrasts
     return result
 
 
