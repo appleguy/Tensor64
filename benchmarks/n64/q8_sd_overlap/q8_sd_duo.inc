@@ -40,7 +40,7 @@ static unsigned partition_compare_oracles(const uint8_t *a, const uint8_t *b)
 {
     unsigned whole = 0;
     for (unsigned k = 0; k < CHAIN_PARTITION_PLANS; ++k) {
-        const extent_plan *plan = &extent_plans[HYBRID_PLAN + k];
+        const extent_plan *plan = &extent_plans[CHAIN_PARTITION_BASE + k];
         for (unsigned job = 0; job < plan->jobs; ++job) {
             const unsigned first = extent_sector(plan, job), last = extent_sector(plan, job + 1);
             unsigned same = 0;

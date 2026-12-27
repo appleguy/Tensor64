@@ -115,6 +115,8 @@ static bool chain_probe_enabled(chain_probe_policy policy, unsigned from, unsign
 }
 #elif defined(SDOV_CHAIN_HOT)
 #define CHAIN_ARMS "serial0/early1/early2/serial3"
+#elif defined(SDOV_CHAIN_PHASE)
+#define CHAIN_ARMS "k144_0/k160_1/k176_2/k204_3/k204_4/k176_5/k160_6/k144_7"
 #elif defined(SDOV_CHAIN_PARTITION)
 #define CHAIN_ARMS "hybrid0/compact1/aligned2/aligned3/compact4/hybrid5"
 #elif defined(SDOV_CHAIN_TILE)
@@ -284,8 +286,21 @@ typedef struct {
 #endif
 } extent_plan;
 
-#ifdef SDOV_CHAIN_PARTITION
-enum { COMPACT_PLAN = HYBRID_PLAN + 1, ALIGNED_PLAN, CHAIN_PARTITION_PLANS = 3 };
+#ifdef SDOV_CHAIN_PHASE
+enum { CHAIN_PARTITION_BASE = HYBRID_PLAN + 1, CHAIN_PARTITION_PLANS = 4 };
+#define CHAIN_PHASE_PREFIX(k) {0, k, k + 256, k + 2 * 256, k + 3 * 256, k + 4 * 256, \
+                               k + 5 * 256, k + 6 * 256, k + 7 * 256, k + 8 * 256, EXTENT_SECTORS}
+static const uint16_t chain_phase_prefix[][11] = {
+    CHAIN_PHASE_PREFIX(144), CHAIN_PHASE_PREFIX(160), CHAIN_PHASE_PREFIX(176), CHAIN_PHASE_PREFIX(204),
+};
+#undef CHAIN_PHASE_PREFIX
+static const unsigned chain_partition_arms[] = {
+    CHAIN_PARTITION_BASE, CHAIN_PARTITION_BASE + 1, CHAIN_PARTITION_BASE + 2, CHAIN_PARTITION_BASE + 3,
+    CHAIN_PARTITION_BASE + 3, CHAIN_PARTITION_BASE + 2, CHAIN_PARTITION_BASE + 1, CHAIN_PARTITION_BASE,
+};
+#elif defined(SDOV_CHAIN_PARTITION)
+enum { CHAIN_PARTITION_BASE = HYBRID_PLAN, CHAIN_PARTITION_PLANS = 3,
+       COMPACT_PLAN = HYBRID_PLAN + 1, ALIGNED_PLAN };
 static const uint16_t compact_prefix[] = {
     0, 144, 400, 656, 912, 1168, 1424, 1680, 1936, 2192, EXTENT_SECTORS,
 };
@@ -308,7 +323,12 @@ static const extent_plan extent_plans[] = {
 #if defined(SDOV_WINDOW) || !defined(__mips__)
     [HYBRID_PLAN] = {.name = "hybrid", .jobs = sizeof(hybrid_prefix) / sizeof(hybrid_prefix[0]) - 1,
      .sector_prefix = hybrid_prefix},
-#ifdef SDOV_CHAIN_PARTITION
+#ifdef SDOV_CHAIN_PHASE
+    [CHAIN_PARTITION_BASE] = {.name = "k144", .jobs = 10, .sector_prefix = chain_phase_prefix[0]},
+    {.name = "k160", .jobs = 10, .sector_prefix = chain_phase_prefix[1]},
+    {.name = "k176", .jobs = 10, .sector_prefix = chain_phase_prefix[2]},
+    {.name = "k204", .jobs = 10, .sector_prefix = chain_phase_prefix[3]},
+#elif defined(SDOV_CHAIN_PARTITION)
     [COMPACT_PLAN] = {.name = "compact", .jobs = 10, .sector_prefix = compact_prefix},
     [ALIGNED_PLAN] = {.name = "aligned", .jobs = 10, .sector_prefix = aligned_prefix},
 #else
@@ -809,9 +829,16 @@ int main(int argc, char **argv)
         prefill_data[sector * SECTOR_BYTES + 1] = sector >> 8;
     }
     assert(prefill_source(prefill_data) == 1);
+#ifdef SDOV_CHAIN_PHASE
+    static const unsigned expected_jobs[] = {153, 28, 12, 11, 10, 10, 10, 10};
+    static const unsigned first_fence[] = {7, 1, 1, 1, 1, 1, 1, 1};
+    static const unsigned distinct_fences[] = {28, 28, 12, 11, 10, 10, 10, 10};
+    static const unsigned expected_phase[] = {144, 160, 176, 204};
+#else
     static const unsigned expected_jobs[] = {153, 28, 12, 11, 10, 10};
     static const unsigned first_fence[] = {7, 1, 1, 1, 1, 1};
     static const unsigned distinct_fences[] = {28, 28, 12, 11, 10, 10};
+#endif
     static const unsigned hybrid_sectors[] = {102, 256, 256, 256, 256, 256, 256, 256, 256, 230, 68};
     unsigned max_descriptors = 0;
     for (unsigned k = 0; k < sizeof(extent_plans) / sizeof(extent_plans[0]); ++k) {
@@ -821,7 +848,12 @@ int main(int argc, char **argv)
             unsigned sectors = extent_sector(plan, j + 1) - extent_sector(plan, j);
             unsigned expected = k == 3 ? hybrid_sectors[j] :
                 (j < plan->first_jobs ? plan->first_sectors : plan->second_sectors);
-#ifdef SDOV_CHAIN_PARTITION
+#ifdef SDOV_CHAIN_PHASE
+            if (k >= CHAIN_PARTITION_BASE) {
+                const unsigned prefix = expected_phase[k - CHAIN_PARTITION_BASE];
+                expected = j == 0 ? prefix : j == 9 ? 400 - prefix : 256;
+            }
+#elif defined(SDOV_CHAIN_PARTITION)
             if (k == COMPACT_PLAN)
                 expected = j ? 256 : 144;
             if (k == ALIGNED_PLAN)
@@ -846,7 +878,11 @@ int main(int argc, char **argv)
         }
         assert(distinct == distinct_fences[k]);
     }
+#ifdef SDOV_CHAIN_PHASE
+    assert(max_descriptors == 41 && extent_dat_command(256) == 0xff5);
+#else
     assert(max_descriptors == 17 && extent_dat_command(256) == 0xff5);
+#endif
     printf("SDOV,HOST_EXTENT,sectors=%u,plans=%zu,splits=%u,prefill_distinct=1,max_count=0xff,max_jobs=%u\n",
            EXTENT_SECTORS, sizeof(extent_plans) / sizeof(extent_plans[0]), splits, max_descriptors);
     for (unsigned sectors = 1; sectors <= 1024; sectors *= 2) {
@@ -1177,10 +1213,15 @@ int main(int argc, char **argv)
     assert(look_mask == 0x66 && record_mask == 0x5a);
 #endif
 #ifdef SDOV_CHAIN_PARTITION
+#ifdef SDOV_CHAIN_PHASE
+    static const unsigned expected_prefix[] = {1424, 1440, 1456, 1484};
+    static const unsigned partition_jobs[] = {10, 10, 10, 10};
+#else
     static const unsigned expected_prefix[] = {1382, 1424, 1479};
     static const unsigned partition_jobs[] = {11, 10, 10};
+#endif
     for (unsigned k = 0; k < CHAIN_PARTITION_PLANS; ++k) {
-        const extent_plan *plan = &extent_plans[HYBRID_PLAN + k];
+        const extent_plan *plan = &extent_plans[CHAIN_PARTITION_BASE + k];
         const unsigned jobs = plan->jobs, prefix = extent_sector(plan, SLICE_PREFIX_JOBS);
         assert(jobs == partition_jobs[k] && prefix == expected_prefix[k]);
         assert(extent_sector(plan, jobs) == EXTENT_SECTORS);
@@ -1195,9 +1236,15 @@ int main(int argc, char **argv)
         }
         assert(!chain_extent_jobs(DUO_BUNDLES, true, 3, 27, 4 * jobs, 2448, 4 * jobs, jobs, prefix));
     }
-    for (unsigned i = 0; i < 6; ++i)
-        assert(chain_partition_arms[i] == HYBRID_PLAN + (i < 3 ? i : 5 - i));
+    const unsigned arms = sizeof(chain_partition_arms) / sizeof(chain_partition_arms[0]);
+    assert(arms == 2 * CHAIN_PARTITION_PLANS);
+    for (unsigned i = 0; i < arms; ++i)
+        assert(chain_partition_arms[i] == CHAIN_PARTITION_BASE + (i < CHAIN_PARTITION_PLANS ? i : arms - 1 - i));
+#ifdef SDOV_CHAIN_PHASE
+    puts("SDOV,HOST_CHAIN_PHASE,arms=8,jobs=10,prefix=1424/1440/1456/1484,release=exact,record=11111111");
+#else
     puts("SDOV,HOST_CHAIN_PARTITION,arms=6,jobs=11/10/10,prefix=1382/1424/1479,release=exact,record=111111");
+#endif
 #elif defined(SDOV_CHAIN_TILE) && defined(SDOV_CHAIN_WATCH)
     puts("SDOV,HOST_CHAIN_TILE_WATCH,arms=8,band=0,chain=always,tile=0110/0110,record=0101/1010");
 #elif defined(SDOV_CHAIN_WATCH)
@@ -2487,6 +2534,8 @@ int main(void)
     t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_LENGTH)
     t64_status_init("q8_sd_chain_length", T64_BUILD_SHA);
+#elif defined(SDOV_CHAIN_PHASE)
+    t64_status_init("q8_sd_chain_phase", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_PARTITION)
     t64_status_init("q8_sd_chain_partition", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_TILE) && defined(SDOV_CHAIN_WATCH)
@@ -2626,12 +2675,17 @@ int main(void)
 #endif
 #ifdef SDOV_CHAIN_HOT
            ",windows=7344/4896/7344/4896,jobs=33"
+#elif defined(SDOV_CHAIN_PHASE)
+           ",windows=4896/7344/4896/7344,jobs=40/40/40/40"
 #elif defined(SDOV_CHAIN_PARTITION)
            ",windows=4896/7344/4896/7344,jobs=44/40/40"
 #else
            ",windows=4896/7344/4896/7344,jobs=44"
 #endif
-#ifdef SDOV_CHAIN_PARTITION
+#ifdef SDOV_CHAIN_PHASE
+           ",bands=112,pi=148,calls=2304,head=8/8/8/8,prefix_jobs=6,prefix_sectors=1424/1440/1456/1484,"
+           "tail_jobs=4/4/4/4,poll_us=50,recorder=11111111"
+#elif defined(SDOV_CHAIN_PARTITION)
            ",bands=112,pi=148,calls=2304,head=9/8/8,prefix_jobs=6,prefix_sectors=1382/1424/1479,"
            "tail_jobs=5/4/4,poll_us=50,recorder=111111"
 #else
@@ -2664,13 +2718,18 @@ int main(void)
            "scratch=1,fill=band,drain=band,order=tile/tile/tile/tile\n");
     debugf("SDOV,CHAIN_HOT_PLAN,order=b/a/b/a,hot_cart=0x%08x,cold_cart=0x%08x,serial_band=28,early_band=0\n",
            CHAIN_HOT_CART, CART_SCRATCH);
+#elif defined(SDOV_CHAIN_PHASE)
+           "scratch=1,fill=band,drain=band,order=tile/tile/tile/tile/tile/tile/tile/tile\n");
 #elif defined(SDOV_CHAIN_PARTITION)
            "scratch=1,fill=band,drain=band,order=tile/tile/tile/tile/tile/tile\n");
 #else
            "scratch=1,fill=band,drain=band,order=serial/tile/tile/serial\n");
 #endif
 #ifdef SDOV_CHAIN_WATCH
-#ifdef SDOV_CHAIN_PARTITION
+#ifdef SDOV_CHAIN_PHASE
+    debugf("SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=11111111\n");
+    debugf("SDOV,CHAIN_PHASE_PLAN,k=144/160/176/204,center=8x256,tail=400-k,jobs=10\n");
+#elif defined(SDOV_CHAIN_PARTITION)
     debugf("SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=111111\n");
     debugf("SDOV,CHAIN_PARTITION_PLAN,variants=hybrid/compact/aligned,parts=102+8x256+230+68/144+9x256/204+8x255+204\n");
 #else

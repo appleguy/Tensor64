@@ -536,6 +536,8 @@ static unsigned duo_suite(unsigned *cases)
         "off0", "one1", "all2", "all3", "one4", "off5",
 #elif defined(SDOV_CHAIN_HOT)
         "serial0", "early1", "early2", "serial3",
+#elif defined(SDOV_CHAIN_PHASE)
+        "k144_0", "k160_1", "k176_2", "k204_3", "k204_4", "k176_5", "k160_6", "k144_7",
 #elif defined(SDOV_CHAIN_PARTITION)
         "hybrid0", "compact1", "aligned2", "aligned3", "compact4", "hybrid5",
 #elif defined(SDOV_CHAIN_TILE)
@@ -579,7 +581,7 @@ static unsigned duo_suite(unsigned *cases)
                );
 #ifdef SDOV_CHAIN_PARTITION
     for (unsigned k = 0; k < CHAIN_PARTITION_PLANS; ++k) {
-        const extent_plan *plan = &extent_plans[HYBRID_PLAN + k];
+        const extent_plan *plan = &extent_plans[CHAIN_PARTITION_BASE + k];
         for (unsigned job = 0; job < plan->jobs; ++job) {
             const unsigned first = extent_sector(plan, job);
             const unsigned sectors = extent_sector(plan, job + 1) - first;
@@ -620,9 +622,19 @@ static unsigned duo_suite(unsigned *cases)
         active_extent = &extent_plans[chain_partition_arms[i]];
         const unsigned jobs = active_extent->jobs;
         debugf("SDOV,EXTENT,kind=%s,jobs=%u\n", active_extent->name, jobs);
-        debugf("SDOV,CHAIN_PARTITION,case=%s,kind=%s,jobs=%u,total_jobs=%u,head=%u,prefix_jobs=6,"
+        debugf(
+#ifdef SDOV_CHAIN_PHASE
+               "SDOV,CHAIN_PHASE,case=%s,kind=%s,k=%u,tail=%u,"
+#else
+               "SDOV,CHAIN_PARTITION,case=%s,kind=%s,"
+#endif
+               "jobs=%u,total_jobs=%u,head=%u,prefix_jobs=6,"
                "prefix_sectors=%u,tail_jobs=%u\n",
-               names[i], active_extent->name, jobs, experts * jobs, jobs - 2,
+               names[i], active_extent->name,
+#ifdef SDOV_CHAIN_PHASE
+               extent_sector(active_extent, 1), EXTENT_SECTORS - extent_sector(active_extent, jobs - 1),
+#endif
+               jobs, experts * jobs, jobs - 2,
                extent_sector(active_extent, SLICE_PREFIX_JOBS), jobs - SLICE_PREFIX_JOBS);
 #endif
 #ifdef SDOV_CHAIN_SLOTS
