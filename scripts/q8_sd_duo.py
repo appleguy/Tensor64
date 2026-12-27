@@ -28,6 +28,7 @@ CHAIN_SLOTS_NAMES = ("full0", "slots1", "slots2", "full3")
 CHAIN_LENGTHS = (1, 2, 3, 4, 4, 3, 2, 1)
 CHAIN_LENGTH_NAMES = tuple(f"len{n}_{i}" for i, n in enumerate(CHAIN_LENGTHS))
 CHAIN_TILE_NAMES = ("serial0", "tile1", "tile2", "serial3")
+CHAIN_TILE_WATCH_NAMES = CHAIN_TILE_NAMES + ("serial4", "tile5", "tile6", "serial7")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -565,6 +566,13 @@ CHAIN_TILE_PLANS = (
     .replace(hex(CHAIN_CLEAR), hex(CHAIN_TILE_CLEAR)), CHAIN_SLOTS_PLANS[1],
     "SDOV,CHAIN_TILE_PLAN,inputs=512/2048,output=256,dmem=0/512/2560,"
     "scratch=1,fill=band,drain=band,order=serial/tile/tile/serial")
+CHAIN_TILE_WATCH_CLEAR = 0x8003aa00
+CHAIN_TILE_WATCH_CODE = 0x800b01a0
+CHAIN_TILE_WATCH_RAM_MIN = 0xa00b7790
+CHAIN_TILE_WATCH_PLANS = (
+    CHAIN_TILE_PLANS[0].replace("/".join(CHAIN_TILE_NAMES), "/".join(CHAIN_TILE_WATCH_NAMES))
+    .replace("recorder=off", "recorder=0101/1010").replace(hex(CHAIN_TILE_CLEAR), hex(CHAIN_TILE_WATCH_CLEAR)),
+    CHAIN_TILE_PLANS[1], CHAIN_TILE_PLANS[2], CHAIN_WATCH_PLANS[1])
 
 
 def _prefill(rows, name, file, ordinal=None):
@@ -628,10 +636,10 @@ def _order_sources(rows, name, layout, files):
     return [f["bundle"] for f in order]
 
 
-def _chain_buffers(rows, name):
+def _chain_buffers(rows, name, *, tile=False, watch=False):
     """Read only the current case's live allocations, with both guards included."""
-    first = CHAIN_TILE_RAM_MIN if name in CHAIN_TILE_NAMES else CHAIN_SLOTS_RAM_MIN
-    mode = "slots" if name in CHAIN_LENGTH_NAMES or name in CHAIN_TILE_NAMES else name[:-1]
+    first = CHAIN_TILE_WATCH_RAM_MIN if watch else CHAIN_TILE_RAM_MIN if tile else CHAIN_SLOTS_RAM_MIN
+    mode = "slots" if name in CHAIN_LENGTH_NAMES or tile else name[:-1]
     count, size = (4, ENDS[-1]) if mode == "full" else (2, max(sd.SIZES))
     if next(rows, "") != (f"SDOV,CHAIN_BUFFERS,case={name},mode={mode},count={count},"
                           f"bytes={size},total={count*size},oracle={ENDS[-1]}"):
@@ -716,7 +724,10 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False):
     rows = iter(lines)
     if tile:
         slots = True
-        names, plans, clear = CHAIN_TILE_NAMES, CHAIN_TILE_PLANS, CHAIN_TILE_CLEAR
+        if watch:
+            names, plans, clear = CHAIN_TILE_WATCH_NAMES, CHAIN_TILE_WATCH_PLANS, CHAIN_TILE_WATCH_CLEAR
+        else:
+            names, plans, clear = CHAIN_TILE_NAMES, CHAIN_TILE_PLANS, CHAIN_TILE_CLEAR
     elif length:
         slots = True
         names, plans, clear = CHAIN_LENGTH_NAMES, CHAIN_LENGTH_PLANS, CHAIN_LENGTH_CLEAR
@@ -777,7 +788,8 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False):
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
-        code = (CHAIN_TILE_CODE if tile else CHAIN_LENGTH_CODE if length else CHAIN_SLOTS_CODE if slots else
+        code = (CHAIN_TILE_WATCH_CODE if tile and watch else CHAIN_TILE_CODE if tile else
+                CHAIN_LENGTH_CODE if length else CHAIN_SLOTS_CODE if slots else
                 0x800aa1a0 if watch else 0x800a81a0) + j*0xc40
         first_ram = 0xa00b1780 if watch else 0xa00ab010
         if slot != dict(ordinal=j, ram=ram, code=code, scale=code+1024):
@@ -794,7 +806,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False):
         if length and next(rows, "") != (f"SDOV,CHAIN_LENGTH,case={name},experts={count},jobs={count*JOBS},"
                                          f"bands={count*BANDS},pi={count*37},calls={count*576}"):
             raise ValueError("wrong chain length or work count")
-        buffers = _chain_buffers(rows, name) if slots else None
+        buffers = _chain_buffers(rows, name, tile=tile, watch=bool(watch)) if slots else None
         _prefill(rows, name, files[0])
         if tile:
             tile_counts = _chain_tile(rows, name)

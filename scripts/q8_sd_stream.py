@@ -356,14 +356,15 @@ def _chain_readback(rows, case, index):
     case["d11_tail_lo"], case["d11_tail_hi"] = jobs[43]["observation_tail_count"]
 
 
-def verify_chain_watch(lines):
-    result = duo.verify_chain(lines, watch=_chain_readback)
+def verify_chain_watch(lines, *, tile=False):
+    result = duo.verify_chain(lines, watch=_chain_readback, tile=tile)
     if not result["timing_usable"]:
         return result
     cases = result["cases"]
     enabled = [c for c in cases if c["watch"]["on"]]
     result["trace_usable"] = all(not c["trace"]["problems"] for c in enabled)
-    _paired_effect(result, enabled, "pair", "chain", "d_last_head")
+    control, treatment = ("serial", "tile") if tile else ("pair", "chain")
+    _paired_effect(result, enabled, control, treatment, "d_last_head")
     if result["trace_usable"]:
         for arm, stats in result["summary"].items():
             on = [c for c in enabled if c["arm"] == arm]

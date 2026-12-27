@@ -880,12 +880,15 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             first += n
         rows.append("SDOV,EXTENT,kind=hybrid,jobs=11")
         for j in range(4):
-            code = (duo.CHAIN_TILE_CODE if tile else 0x800ac1a0 if slots else
+            code = (duo.CHAIN_TILE_WATCH_CODE if tile and coarse else duo.CHAIN_TILE_CODE if tile else 0x800ac1a0 if slots else
                     0x800aa1a0 if coarse else 0x800a81a0)+j*0xc40
             ram = 0 if slots else 0xa01b0000+j*0x133000
             rows.append(f"SDOV,CHAIN_LAYOUT,ordinal={j},ram={ram:#x},"
                         f"code={code:#x},scale={code+1024:#x}")
-        if coarse:
+        if coarse and tile:
+            names = duo.CHAIN_TILE_WATCH_NAMES
+            rows[3:4] = duo.CHAIN_TILE_WATCH_PLANS
+        elif coarse:
             names = duo.CHAIN_WATCH_NAMES
             rows[3:4] = duo.CHAIN_WATCH_PLANS
         elif tile:
@@ -1246,6 +1249,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-slots": b"T64STATUS1T64WORK1sd-chain-slots",
                        "sd-chain-length": b"T64STATUS1T64WORK1sd-chain-length",
                        "sd-chain-tile": b"T64STATUS1T64WORK1sd-chain-tile",
+                       "sd-chain-tile-watch": b"T64STATUS1T64WORK1sd-chain-tile-watch",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
@@ -1961,13 +1965,14 @@ class Capture(unittest.TestCase):
                                ("sd-chain-watch", duo.CHAIN_WATCH_PLANS),
                                ("sd-chain-slots", duo.CHAIN_SLOTS_PLANS),
                                ("sd-chain-length", duo.CHAIN_LENGTH_PLANS),
-                               ("sd-chain-tile", duo.CHAIN_TILE_PLANS)):
+                               ("sd-chain-tile", duo.CHAIN_TILE_PLANS),
+                               ("sd-chain-tile-watch", duo.CHAIN_TILE_WATCH_PLANS)):
             rows = [sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans,
                     "SDOV,UNSUPPORTED,reason=sc64_signature", *([sd.RSP_RAW]*3), sd.CACHE_SMOKE,
                     "SDOV,LOOK_SMOKE,experts=8,repeat_winners=112,repeat_bad=0,errors=0",
                     "SDOV,GATE_SMOKE,experts=8,pairs=4096,codes=4096,scales=128,logits=14336,edge_bad=0,errors=0",
                     sd.RSP_SMOKE, sd.FALLBACK]
-            if fixture == "sd-chain-tile":
+            if fixture in ("sd-chain-tile", "sd-chain-tile-watch"):
                 gated = rows[-4:-2]
                 rows[-4:-2] = [
                     sd.RSP_RAW, *gated,
@@ -1978,6 +1983,19 @@ class Capture(unittest.TestCase):
             self.assertFalse(runner.logs.verify(fixture, raw)["timing_usable"])
             with self.assertRaises(ValueError):
                 runner.logs.verify(fixture, raw.replace(b"repeat_winners=112", b"repeat_winners=56"))
+
+    def test_chain_tile_watch_pairs_the_recorded_cases(self):
+        raw = duo_fixture(tile=True, watch=True)
+        data = runner.logs.verify("sd-chain-tile-watch", raw)
+        self.assertTrue(data["trace_usable"])
+        self.assertEqual([len(p["jobs"]) for p in data["contrasts"]], [44, 44])
+        self.assertEqual([c["sp"]["early"] for c in data["cases"]], [0, 2192, 2192, 0]*2)
+        self.assertEqual([c["watch"]["on"] for c in data["cases"]], [0, 1, 0, 1, 1, 0, 1, 0])
+        for old, new in ((b"early=2192", b"early=2193"), (b"on=1,band=0", b"on=0,band=0"),
+                         (b"control=0x0b\nTE", b"control=0x09\nTE"), (b"tile6,mode=tile", b"tile6,mode=serial")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain-tile-watch", raw.replace(old, new, 1))
 
     def test_chain_watch_with_coincident_clock_bins(self):
         raw = duo_fixture(chain=True, watch=True)
