@@ -61,7 +61,15 @@ def endpoints(row, pivot, total, tail):
     return points
 
 
-def check_reducers(read, residuals=None, *, padded=False):
+def check_break_status(row, enabled):
+    value = int(row.get("sp_status", "-1"), 0)
+    # HALT and BROKE set, DMA idle, interrupt-on-BREAK as requested.
+    if not 0 <= value < 2**32 or value & 0x4f != 3 + 64 * enabled:
+        raise ValueError("unexpected SP status after BREAK")
+    return value
+
+
+def check_reducers(read, residuals=None, *, padded=False, break_test=False):
     # PREP_COUNT covers one vector. None of the following bands repeats it.
     prep = split(read("PREP_COUNT"), ("quant", "writeback"))
     extra = {}
@@ -69,22 +77,38 @@ def check_reducers(read, residuals=None, *, padded=False):
         extra["prep_stamps"] = endpoints(read("PREP_STAMP"), "quantized", prep["total"],
                                          prep["writeback"])
         extra["padded_passes"] = []
-    samples = {arm: [] for arm in REDUCERS}
-    order = REDUCERS + REDUCERS[::-1]
+    samples = {}
+    if break_test:
+        if not padded:
+            raise ValueError("expected padded stamps for BREAK comparison")
+        extra["break_control"] = True
+        pos, wide = REDUCERS[-2:]
+        order = (pos, pos, wide, wide, wide, wide, pos, pos)
+        flags = (1, 0, 0, 1, 1, 0, 0, 1)
+    else:
+        order = REDUCERS + REDUCERS[::-1]
     for index, arm in enumerate(order * (3 if padded else 1)):
         key = {"arm": arm, "pass": index}
         read("REDUCE_CHECK", fixture="dyadic", **key, calls=48, logits=128,
              winner=80, bit_errors=0)
-        samples[arm].append(split(read("REDUCE_COUNT", **key), BAND_STAGES, "band_total",
-                                  residuals=residuals))
+        count = split(read("REDUCE_COUNT", **key), BAND_STAGES, "band_total", residuals=residuals)
+        label = arm
         if padded:
-            count = samples[arm][-1]
             row = read("REDUCE_STAMP", **key)
             start, last, end = endpoints(row, "last", count["band_total"], count["winner"])
             vi = {k: int(row.get(k, -1)) for k in ("vi_in", "vi_out")}
             if any(not 0 <= t < 1024 for t in vi.values()):
                 raise ValueError("invalid VI_CURRENT sample")
-            extra["padded_passes"].append(dict(**key, **count, **vi, start=start, last=last, end=end))
+            sample = dict(**key, **count, **vi, start=start, last=last, end=end)
+            if break_test:
+                flag = flags[index % len(flags)]
+                state = read("BREAK_STATE", **key, intr_break=flag, cpu_irq=1, sp_irq_mask=1)
+                sample.update(intr_break=flag, sp_status=check_break_status(state, flag))
+                label += f"_intr{flag}"
+            extra["padded_passes"].append(sample)
+        samples.setdefault(label, []).append(count)
+    if break_test:
+        check_break_status(read("BREAK_RESTORE", intr_break=1), 1)
     read("FINITE_DECODE", patterns=63488, positive_normals=30720, export_values=9216, errors=0)
     for fixture, winner in (("signed_finite", 83), ("positive_normal", 89)):
         for arm in REDUCERS:
@@ -123,7 +147,8 @@ def verify(lines, *, diagnose_splits=False):
     if rows and rows[0][1] == "PREP_COUNT":
         residuals = [] if diagnose_splits else None
         padded = len(rows) > 1 and rows[1][1] == "PREP_STAMP"
-        result = check_reducers(read, residuals, padded=padded)
+        break_test = any(row[1] == "BREAK_STATE" for row in rows)
+        result = check_reducers(read, residuals, padded=padded, break_test=break_test)
         if diagnose_splits:
             result["residuals"] = residuals
             result["stage_timing"] = "rejected" if any(residuals) else "closed"
@@ -131,8 +156,13 @@ def verify(lines, *, diagnose_splits=False):
         raise ValueError("expected REDUCE_COUNT rows")
     else:
         result = check_packing(read)
-    read("EXPORT", tiles=48, disk_bytes=104448, code_bytes=98304, scale_bytes=6144,
-         sums=3072, errors=0)
+    for flag in range(2 if result.get("break_control") else 1):
+        read("EXPORT", tiles=48, disk_bytes=104448, code_bytes=98304, scale_bytes=6144,
+             sums=3072, errors=0)
+        if result.get("break_control"):
+            read("BREAK_SUMS", intr_break=flag, calls=48, sums=3072, errors=0)
+    if result.get("break_control"):
+        check_break_status(read("BREAK_RESTORE", intr_break=1), 1)
     read("END", **{"pass": 1}, errors=0)
     if rows:
         raise ValueError("multiple Q8 captures in one log")

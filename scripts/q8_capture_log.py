@@ -14,6 +14,7 @@ TERMINALS = {
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
     "reduce": "Q8,END,pass=1,errors=0",
     "padded": "Q8,END,pass=1,errors=0",
+    "break": "Q8,END,pass=1,errors=0",
     "select": "Q8_SELECT,END,bands=250,rows_per_band=128,errors=0",
     "pi": q8_pi_log.END,
     "phase": q8_pi_log.PHASE_END,
@@ -79,7 +80,7 @@ def unpad(data):
 
 def verify(fixture, data, *, diagnose_splits=False):
     """Check an entire text trace. A terminal alone is insufficient."""
-    if diagnose_splits and fixture not in ("reduce", "padded"):
+    if diagnose_splits and fixture not in ("reduce", "padded", "break"):
         raise ValueError("split diagnosis requires the reducer fixture")
     text = unpad(data).decode("utf-8", errors="replace")
     if any(marker in text for marker in FAULTS):
@@ -110,11 +111,17 @@ def verify(fixture, data, *, diagnose_splits=False):
         return result
     if "bands" not in result:
         raise ValueError("expected the four-arm reducer")
-    if ("padded_passes" in result) != (fixture == "padded"):
+    if (("padded_passes" in result) != (fixture in ("padded", "break")) or
+            bool(result.get("break_control")) != (fixture == "break")):
         raise ValueError("padded reducer identity mismatch")
     if result.get("stage_timing") == "rejected":
         return result  # No paired timing price for a non-closing split.
     for band in result["bands"].values():
         m = band["mean_count"]
         band["paired_mean_count"] = sum(m[k] for k in ("sp_in", "run_wait", "sp_out", "reduce"))
+    if result.get("break_control"):
+        result["intr_delta_count"] = {}
+        for arm in ("live_pos_fp16", "live_fp32"):
+            off, on = (result["bands"][f"{arm}_intr{flag}"]["mean_count"] for flag in (0, 1))
+            result["intr_delta_count"][arm] = {k: on[k]-off[k] for k in on}
     return result
