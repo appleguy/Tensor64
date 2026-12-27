@@ -11,6 +11,7 @@ PAGE = 0x20000
 OFFSET = 0x80000
 BAND_BYTES = 104448
 DENSE_BANDS = 8
+PERIOD_BANDS = 64
 
 
 def packed_band(band):
@@ -36,24 +37,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("payload", type=Path)
     parser.add_argument("--verify-rom", type=Path)
-    parser.add_argument("--dense", action="store_true")
+    placement = parser.add_mutually_exclusive_group()
+    placement.add_argument("--dense", action="store_true")
+    placement.add_argument("--period", action="store_true")
     args = parser.parse_args()
+    bands = PERIOD_BANDS if args.period else DENSE_BANDS if args.dense else 0
     if args.verify_rom:
         expected = args.payload.read_bytes()
         rom = args.verify_rom.read_bytes()
         assert rom[OFFSET : OFFSET + len(expected)] == expected
         assert b"T64STATUS1" in rom and b"T64WORK1" in rom
-        if args.dense:
+        if args.period:
+            assert len(expected) == PERIOD_BANDS * BAND_BYTES and len(rom) == 0x6E0000
+        elif args.dense:
             assert len(expected) == DENSE_BANDS * BAND_BYTES and len(rom) < 0x160000
         else:
             assert len(rom) < 0x100000
-        stride = BAND_BYTES if args.dense else PAGE
+        stride = BAND_BYTES if bands else PAGE
         print(f"{args.verify_rom}: A=0x{OFFSET:x} B=0x{OFFSET + stride:x} "
               f"bytes={BAND_BYTES} stride={stride} ROM={len(rom)}")
     else:
         a, b = packed_band(0), packed_band(1)
         assert a != b
-        args.payload.write_bytes((a + b) * (DENSE_BANDS // 2) if args.dense
+        args.payload.write_bytes((a + b) * (bands // 2) if bands
                                  else a.ljust(PAGE, b"\0") + b)
 
 

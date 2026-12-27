@@ -530,7 +530,9 @@ int main(void)
 #ifdef __mips__
 #ifdef Q8_PREINTERLEAVED
     t64_crash_recovery_install();
-#ifdef Q8_PI_PIPE_CHECKPOINT
+#ifdef Q8_PI_PIPE_PERIOD
+    t64_status_init("q8_pi_period", T64_BUILD_SHA);
+#elif defined(Q8_PI_PIPE_CHECKPOINT)
     t64_status_init("q8_pi_checkpoint", T64_BUILD_SHA);
 #elif defined(Q8_PI_PIPE_DENSE)
     t64_status_init("q8_pi_dense_c", T64_BUILD_SHA);
