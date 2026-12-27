@@ -324,8 +324,8 @@ def engine_fixture():
 
 
 def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False, extent=False,
-               window=False, rsp=False, look=False, late=False, watch=False):
-    look = look or watch
+               window=False, rsp=False, look=False, late=False, watch=False, live=False):
+    look = look or watch or live
     rsp = rsp or look
     window = window or rsp
     extent = extent or window
@@ -342,7 +342,9 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
         rows.append(sd.WINDOW)
     if rsp:
         rows.append(sd.RSP_PLAN)
-    if look:
+    if live:
+        rows.extend([sd.LIVE_LOOK_PLAN, sd.LIVE_PLAN])
+    elif look:
         rows.append(sd.LOOK_PLAN)
     if watch:
         rows.append(sd.WATCH_PLAN)
@@ -373,7 +375,7 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
             rows.append(f"SDOV,VOLUME,bg={bg},burst={stride}")
         elif not join and (cadence or consumer):
             rows.append(f"SDOV,CADENCE,burst={stride}")
-        names = (sd.LOOK_CASES if look else sd.JOIN_CASES if join else
+        names = (sd.LIVE_CASES if live else sd.LOOK_CASES if look else sd.JOIN_CASES if join else
                  sd.CONSUMER_CASES if consumer else sd.CASES)
         for no, name in enumerate(names * (2 if watch else 1)):
             key = f"case={name},bg={bg}"
@@ -381,6 +383,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                 rows.append(f"SDOV,PREFILL,case={name},source_lba=65537,sectors=2448,"
                             "chunk=128,tail=16,reads=20,bad=0,ok=1")
             overlap = name.startswith("overlap")
+            if live:
+                rows.append(f"SDOV,RSP_REDUCER,case={name},id={name[:-1]}")
             if join:
                 rows.append(f"SDOV,JOIN_ARM,{key},overlap={int(overlap)}")
             elif consumer:
@@ -452,7 +456,7 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                     done += n
                 if rsp and previous != band:
                     role = "gate" if previous < 8 else "up" if previous < 16 else "down"
-                    async_pi = look and name.startswith("look") and band < 28 and done == jobs
+                    async_pi = look and (live or name.startswith("look")) and band < 28 and done == jobs
                     if async_pi:
                         launch = t
                         t += 3
@@ -686,6 +690,7 @@ class Capture(unittest.TestCase):
                        "sd-rsp": b"T64STATUS1T64WORK1sd-rsp",
                        "sd-look": b"T64STATUS1T64WORK1sd-look",
                        "sd-watch": b"T64STATUS1T64WORK1sd-watch",
+                       "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "pipe": b"T64STATUS1T64WORK1pipe",
                        "tuned": b"T64STATUS1T64WORK1tuned",
                        "dense": b"T64STATUS1T64WORK1dense",
@@ -1126,6 +1131,19 @@ class Capture(unittest.TestCase):
         raw = "\n".join([sd.BOOT, runner.logs.q8_sd_engine.PLAN,
                          "SDOV,UNSUPPORTED,reason=sc64_signature", sd.FALLBACK, ""])
         self.assertFalse(runner.logs.verify("engine", raw.encode())["timing_usable"])
+
+    def test_live_reducer_keeps_lookahead_in_both_arms(self):
+        raw = sd_fixture(live=True)
+        data = self.invoke("sd-live", output=raw)["result"]
+        self.assertEqual([c["reducer"] for c in data["cases"]], ["base", "live", "live", "base"])
+        self.assertEqual(data["summary"]["hybrid"]["saved"], 0)
+        for c in data["cases"]:
+            self.assertEqual(c["launch_ids"], list(range(1, 28)))
+        self.invoke("idle", output=IDLE, start="sd-live", after=self.out / "capture.json")
+        for a, b in ((b"case=live1,id=live", b"case=live1,id=base"),
+                     (b"lookahead=all", b"lookahead=live"), (b"RSP_LOOK,case=base0", b"BAD")):
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-live", raw.replace(a, b, 1))
 
     def test_sd_watch_balances_recorder_with_identical_prefetch_rules(self):
         raw = sd_fixture(watch=True)
