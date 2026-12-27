@@ -250,11 +250,21 @@ def _identity(c, run_id, args, arm, resolved, lineage, *, reattached=False) -> N
         full = sha256_file(manifest)
         tags["tensor64.manifest_sha256"] = full
         chat = resolved.get("study") == "n1-chat"
-        existing = c.get_run(run_id).inputs if chat and reattached else None
+        data = resolved.get("data", {})
+        qa = data.get("qa_overlay_sha256")
+        existing = c.get_run(run_id).inputs if (chat or qa) and reattached else None
+        inputs = [(manifest, full, "Tensor64 N1 chat pack" if chat else Path(args.data).name)]
+        if qa:
+            overlay = Path(data["splice"]["overlay"]) / "overlay.json"
+            if sha256_file(overlay) != qa:
+                raise ValueError("Reply overlay manifest changed")
+            tags["tensor64.qa_overlay_sha256"] = qa
+            inputs.append((overlay, qa, "Tensor64 one-pass English replies"))
         # Keep the dataset entry already attached to a resumed chat run, including the legacy name.
-        if not (existing and any(item.dataset.digest == full[:32] for item in existing.dataset_inputs)):
+        for manifest, full, name in inputs:
+            if existing and any(item.dataset.digest == full[:32] for item in existing.dataset_inputs):
+                continue
             from mlflow.entities import Dataset, DatasetInput, InputTag
-            name = "Tensor64 N1 chat pack" if chat else Path(args.data).name
             input_tags = [InputTag("mlflow.data.context", "training"), InputTag("tensor64.manifest_sha256", full)]
             receipts = _source_receipt_metadata(manifest) if chat else {}
             if receipts:

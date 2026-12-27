@@ -26,6 +26,21 @@ A clear gain with no supported everyday decline continues unless linked secondar
 
 ## Bounded decay probe
 
-Use the original arm as base, `parent_stage` as the absolute path to its completed stage, `parent_step` as the step, and `looks` containing only the parent and end of the diagnostic. Set `decay_updates` to their difference and `stop` to the end. Use an empty env. Omit updates and finish overrides. Select the parent's export as control. The data, seed and original total horizon are inherited. A separate child lineage specifies a linear WSD tail. The trainer reads the original checkpoint via --pinned-parent and binds the trace in place. A parent lacking a verified receipt needs a separate decision. Keep it held.
+Use the original arm as `base` and its verified stage directory as the absolute `parent_stage`. For a 2,048-update decay from step 32,768 set `parent_step=32768`, `looks=[32768,34816]`, `decay_updates=2048`, `stop=34816`, `checkpoint_every=2048` and `env={}`. Omit `updates` and `micro_rows`. If the original model source is frozen elsewhere, set `l1` to that absolute package directory for both children. Source identity checks still apply.
+
+Use a fresh directory for each child. Set the review's `control_export_sha256` to the parent's actual export, `max_steps` to the end of the diagnostic and use the same panel and scorer for both children. Give the pair a common `comparison` and distinct roles. The existing production workflow verifies the parent receipt, binds the trace and passes the pinned checkpoint to Lightning. Both children retain the parent's data order, seed, optimizer state and total horizon. A declared linear WSD tail ends at the requested stop.
+
+### Optional one-pass reply supervision
+
+Omit `finish` on the control. For the treatment use an eligible Question/Answer source with `chat.bin`, `chat.idx` and the one-pass manifest. Each indexed sequence must be a whole document ending in EOS and fit within 512 pieces. Confirm source eligibility and held-set exclusions separately. With the existing Megatron-Core and binpacking dependencies, build the overlay once into a new directory.
+
+```sh
+python -B -m n1data.overlay --arm "$BASE_ARM/resolved.json" \
+  --updates 34816 --tail 2048 --qa "$QA_DIR" --output "$FINISH"
+```
+
+Only the placement command uses `--updates 34816`. Set the treatment recipe's `finish` to the absolute overlay directory. Each document contributes once. The existing turn parser weights the first reply piece through the inter-turn LF or terminal EOS and masks prompts and EOS inputs. Placement leaves the parent's committed next batch and the final zero-rate batch intact. Unselected rows keep their absolute base coordinates. The overlay and positions enter the child identity. MLflow records both the base and the reply manifest. Compare both children directly as well as against their common parent. A short decay alone cannot establish the effect of reply supervision.
 
 Author · tensor64-lead (GPT-6 Astra High) · thread 01a2ae42-1118-7330-b05d-5223a6fe2e96
+
+Reply decay · tensor64-training-lead (Codex GPT-6) · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.14

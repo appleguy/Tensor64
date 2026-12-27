@@ -10,7 +10,7 @@ import subprocess
 from . import progress_review
 from .trace import bind as bind_trace
 from .identity import atomic_json, atomic_write, check_arm, run_id_of, sha256_file
-from .lineage import splice_digest, validate_splice_spec
+from .lineage import load_overlay, splice_digest, validate_overlay, validate_splice_spec
 from .recovery import validate_terminal_receipt
 
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -34,6 +34,7 @@ class Recipe:
     parent_stage: str | None = None
     decay_updates: int | None = None
     micro_rows: int | None = None
+    l1: str | None = None
 
     def __post_init__(self):
         if self.parent_step is not None:
@@ -41,10 +42,11 @@ class Recipe:
                     or type(self.parent_step) is not int or self.parent_step <= 0
                     or type(self.decay_updates) is not int or self.decay_updates <= 0
                     or self.looks != [self.parent_step, self.parent_step + self.decay_updates]
-                    or self.stop != self.looks[-1] or self.env or self.finish or self.updates is not None
+                    or self.stop != self.looks[-1] or self.env or self.updates is not None
+                    or (self.l1 is not None and not Path(self.l1).is_absolute())
                     or self.micro_rows is not None):
                 raise ValueError("parent_step requires an isolated decay stage on the unchanged parent")
-        elif self.parent_stage is not None or self.decay_updates is not None:
+        elif self.parent_stage is not None or self.decay_updates is not None or self.l1 is not None:
             raise ValueError("A decay stage needs a declared parent_step")
         if (not self.looks or any(type(n) is not int or n <= 0 for n in self.looks)
                 or self.looks != sorted(set(self.looks)) or not 0 < self.checkpoint_every <= self.looks[-1]):
@@ -58,6 +60,34 @@ class Recipe:
     def previous(self, step):
         index = self.looks.index(step)
         return self.looks[index - 1] if index else None
+
+    def _attach_finish(self, result):
+        folder = Path(self.finish)
+        data = result["data"]
+        rows = data["global_rows"]
+        spec = validate_splice_spec(json.loads((folder / "splice.json").read_bytes()))
+        if spec["base"] != data["path"] or spec["base_manifest_sha"] != result["data_sha"]:
+            raise ValueError("Finish overlay belongs to different base data")
+        if self.parent_step:
+            start = self.parent_step * rows
+            if data.get("splice") or spec["start_row"] != start or Path(spec["overlay"]) != folder.resolve():
+                raise ValueError("A reply finish must start on the unspliced parent cursor")
+            manifest = folder / "overlay.json"
+            record = json.loads(manifest.read_bytes())
+            stats = record.get("sources", {}).get("qa", {}).get("whole", {})
+            if (not stats.get("manifest_sha256") or record["tail_updates"] != self.decay_updates
+                    or record.get("splice_sha256") != sha256_file(folder / "splice.json")):
+                raise ValueError("Expected the one-pass Question/Answer overlay for this decay")
+            planes, positions = load_overlay(spec)
+            # The terminal WSD step can have zero learning rate. Give every reply
+            # a positive-rate update, after the checkpoint's fixed next batch.
+            validate_overlay(planes, positions, start, (self.stop - 1) * rows)
+            if not len(positions) or positions[0] < start + rows or record["rows"] != {"qa": len(positions)}:
+                raise ValueError("Reply rows must preserve the parent's next batch and fit the decay")
+            data["qa_overlay_sha256"] = sha256_file(manifest)
+        elif spec["start_row"] not in {n * rows for n in self.looks}:
+            raise ValueError("Include the finish boundary in looks")
+        data["splice"] = spec
 
     def resolve(self, base):
         arm = check_arm(base)
@@ -76,6 +106,8 @@ class Recipe:
             splice = data.get("splice")
             if splice and self.parent_step < splice["start_row"]/data["global_rows"] < self.stop:
                 raise ValueError("A decay probe cannot cross a data change")
+            if self.finish is not None:
+                self._attach_finish(result)
             result["looks"] = self.looks
             result["lineage"] = dict(parent_step=self.parent_step, parent_run_id=arm["run_id"],
                 parent_resolved_sha=arm["resolved_sha"], parent_trainer_commit=result["model"]["commit"],
@@ -108,13 +140,9 @@ class Recipe:
         if "T64_ENGRAM_O3_BITS" not in env or env.get("T64_MICRO_ROWS", str(data["micro_rows"])) != str(data["micro_rows"]):
             raise ValueError("Set the order-three bank size and use the loader's micro_rows")
         data.pop("splice", None)
+        data.pop("qa_overlay_sha256", None)
         if self.finish:
-            spec = validate_splice_spec(json.loads((Path(self.finish) / "splice.json").read_text()))
-            if spec["base"] != data["path"] or spec["base_manifest_sha"] != result["data_sha"]:
-                raise ValueError("Finish overlay belongs to different base data")
-            if spec["start_row"] not in {n * data["global_rows"] for n in self.looks}:
-                raise ValueError("Include the finish boundary in looks")
-            data["splice"] = spec  # fit.check_data checks the actual overlay and its contents.
+            self._attach_finish(result)
         result["run_id"] = run_id_of(result)
         return result, arm["graph"]
 
@@ -173,7 +201,7 @@ def stage(root: Path, python: str, step: int, base: Path):
         if previous and recipe.review is not None:
             progress_review.check(root, previous, step)
         args = [python, "-B", "-m", "training.fit", "--world", "1", "--arm-dir", str(root / "arm"),
-                "--output", str(out), "--l1", str(L1), "--data", data["path"], "--stop-after", str(step)]
+                "--output", str(out), "--l1", recipe.l1 or str(L1), "--data", data["path"], "--stop-after", str(step)]
         if previous:
             parent = progress_review.stage_path(root, previous, recipe.parent_step)
             if previous == recipe.parent_step:

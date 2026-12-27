@@ -1,65 +1,76 @@
 # Claude Sonnet 5.6 (tensor64-training-infra).
 """Rows that replace part of the last updates of a run (chat, facts), in the trainer's splice format."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 
-from .corpus import GLOBAL_ROWS as ROWS_PER_STEP
+from n1stack.manifest import file_sha256 as sha
+from . import CONTEXT, VOCAB
+from .corpus import GLOBAL_ROWS as ROWS_PER_STEP, TOKENIZER_SHA
 from .megatron import MegatronRows, build_dataset, checked_options
 
 
-def sha(path):
-    with Path(path).open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
-
-
-def whole_rows(prefix, tokenizer, keep_prompt=0.1, seed=20261226):
-    """One pass of whole documents (no cuts), one best-fit bin per row, answers weighted up.
-
-    Targets after "\\nAssistant:" up to and including the newline of the next "\\nUser:" are answers. A random
-    keep_prompt share of the other (prompt) targets keeps weight 1, the rest get 0 and their weight moves to the
-    row's answer targets, so each row's weight sum is unchanged. EOS stays 1.
-    """
+def _whole_index(prefix):
+    """One sequence per document, one whole-document bin per row."""
     import binpacking
     from megatron.core.datasets.indexed_dataset import IndexedDataset
-    from tokenizers import Tokenizer
-    tok = Tokenizer.from_file(str(tokenizer))
-    asst, user = (tok.encode(m, add_special_tokens=False).ids for m in ("\nAssistant:", "\nUser:"))
     ds = IndexedDataset(str(prefix))
     lengths = np.array(ds.sequence_lengths, dtype=np.int64)
-    if lengths.max() > 512:
-        raise ValueError("a document is longer than the row")
-    bins = [list(b) for b in binpacking.to_constant_volume(dict(enumerate(lengths.tolist())), 512)]
-    if sorted(i for b in bins for i in b) != list(range(lengths.size)):
+    if not lengths.size or lengths.min() < 2 or lengths.max() > CONTEXT:
+        raise ValueError("expected complete nonempty documents that fit in a row")
+    bins = [list(b) for b in binpacking.to_constant_volume(dict(enumerate(lengths.tolist())), CONTEXT)]
+    return ds, bins
+
+
+def whole_rows(prefix, tokenizer, keep_prompt=0.1, seed=20261226, *, qa=False):
+    """Preserve every document. For Question/Answer, supervise just replies and stops.
+
+    User/Assistant keeps a random share of prompt targets and moves the remaining
+    weight to answers. Its total row weight is unchanged. EOS always has weight 1.
+    """
+    ds, bins = _whole_index(prefix)
+    if sorted(i for b in bins for i in b) != list(range(len(ds))):
         raise RuntimeError("bins do not hold every document exactly once")
-    out = np.zeros((len(bins), 5, 512), dtype=np.int16)
+    if qa:
+        from training.chat_data import mask_row
+    else:
+        from tokenizers import Tokenizer
+        tok = Tokenizer.from_file(str(tokenizer))
+        asst, user = (tok.encode(m, add_special_tokens=False).ids for m in ("\nAssistant:", "\nUser:"))
+    out = np.zeros((len(bins), 5, CONTEXT), dtype=np.int16)
     rng = np.random.default_rng(seed)
-    stats = dict(rows=len(bins), documents=int(lengths.size), turns=0, prompt_targets=0, prompt_kept=0,
+    stats = dict(rows=len(bins), documents=len(ds), turns=0, prompt_targets=0, prompt_kept=0,
                  answer_targets=0, max_weight=1)
     for row, members in enumerate(bins):
         docs = [np.asarray(ds[i]).tolist() for i in members]
         stream = sum(docs, [])
         used = len(stream) - 1
-        if len(stream) > 512:
+        if len(stream) > CONTEXT:
             raise RuntimeError("bin exceeds the row")
+        if any(doc[-1] != 0 or 0 in doc[:-1] for doc in docs):
+            raise ValueError(f"row {row}: a document must end on its only EOS")
+        if qa and (min(stream) < 0 or max(stream) >= VOCAB):
+            raise ValueError(f"row {row}: token outside the N1 vocabulary")
         x, y, seg, pos, mask = out[row]
         x[:used], y[:used] = stream[:-1], stream[1:]
-        start = np.zeros(512, dtype=bool)
+        start = np.zeros(CONTEXT, dtype=bool)
         start[0] = True
         start[1:] = x[:-1] == 0
-        col = np.arange(512)
+        col = np.arange(CONTEXT)
         seg[:] = start.cumsum() - 1
         pos[:] = col - np.maximum.accumulate(np.where(start, col, 0))
         mask[:] = x > 0
         seg[x == 0], pos[x == 0] = -1, 0
-        is_answer = np.zeros(512, dtype=bool)
+        if qa:
+            stats["turns"] += mask_row(out[row], statement=False)
+            stats["prompt_targets"] += int(((x != 0) & (mask == 0)).sum())
+            stats["answer_targets"] += int(((y != 0) & (mask == 1)).sum())
+            continue
+        is_answer = np.zeros(CONTEXT, dtype=bool)
         at = 0
         for doc in docs:
-            if doc[-1] != 0 or 0 in doc[:-1]:
-                raise ValueError(f"row {row}: a document must end on its only EOS")
             inside, turns, i = False, 0, 0
             while i < len(doc) - 1:
                 if doc[i:i + len(asst)] == asst:
@@ -92,14 +103,42 @@ def whole_rows(prefix, tokenizer, keep_prompt=0.1, seed=20261226):
     return out, stats
 
 
-def build(base, resolved, sources, tail, output, cache, whole=None):
+def qa_rows(folder):
+    """Use the original one-pass Question/Answer index, one sequence per document."""
+    manifest = folder / "manifest.json"
+    meta = json.loads(manifest.read_bytes())
+    if (meta["passes"] != 1 or meta["context"] != CONTEXT or meta["tokenizer_sha256"] != TOKENIZER_SHA
+            or meta["bin_sha256"] != sha(folder / "chat.bin") or meta["idx_sha256"] != sha(folder / "chat.idx")):
+        raise ValueError("Expected a matching one-pass N1 Question/Answer index")
+    prefix = folder / "chat"
+    planes, stats = whole_rows(prefix, None, qa=True)
+    eos = int(((planes[:, 1] == 0) & (planes[:, 4] == 1)).sum())
+    tokens = int((planes[:, 0] != 0).sum()) + eos
+    if (eos != stats["documents"] or eos != meta["unique_documents"] or tokens != meta["unique_tokens"]
+            or meta["written"] != dict(documents=eos, tokens=tokens)):
+        raise ValueError("Question/Answer coverage differs from the one-pass manifest")
+    stats.update(manifest_sha256=sha(manifest), eos_targets=eos, supervised_targets=int(planes[:, 4].sum()))
+    return planes, stats, prefix
+
+
+def build(base, resolved, sources, tail, output, cache, whole=None, *, qa=None):
     """sources: {name: (prefix, rows)}; whole: {name: (planes, stats, prefix)} from whole_rows. Returns the splice spec for resolved["data"]["splice"]."""
     info = resolved["data"]
     total = resolved["updates"] * ROWS_PER_STEP
     start = total - tail * ROWS_PER_STEP
     whole = whole or {}
+    first, end = start, total
+    if qa is not None:
+        if sources or whole or info["global_rows"] != ROWS_PER_STEP or info["context"] != CONTEXT:
+            raise ValueError("Use one Question/Answer source with the native N1 batch geometry")
+        if info.get("splice") or sha(base / "manifest.json") != resolved["data_sha"]:
+            raise ValueError("Question/Answer decay needs the original unspliced base")
+        whole = {"qa": qa_rows(qa)}
+        # The parent pins the first batch. The terminal WSD update has zero LR.
+        first += ROWS_PER_STEP
+        end -= ROWS_PER_STEP
     count = sum(n for _, n in sources.values()) + sum(len(p) for p, _, _ in whole.values())
-    if not (0 < tail <= resolved["updates"] and 0 < count <= tail * ROWS_PER_STEP):
+    if not (0 < tail <= resolved["updates"] and 0 < count <= end - first):
         raise ValueError("overlay does not fit in the last updates")
     seed = info["random_seed"]
     planes = []
@@ -109,7 +148,7 @@ def build(base, resolved, sources, tail, output, cache, whole=None):
     planes += [p for _, (p, _, _) in sorted(whole.items())]
     rng = np.random.default_rng([seed, start, count])
     planes = np.concatenate(planes)[rng.permutation(count)]
-    positions = np.sort(rng.choice(total - start, count, replace=False)).astype(np.int64) + start
+    positions = np.sort(rng.choice(end - first, count, replace=False)).astype(np.int64) + first
     output.mkdir()
     np.save(output/"planes.npy", planes)
     np.save(output/"positions.npy", positions)
@@ -121,27 +160,34 @@ def build(base, resolved, sources, tail, output, cache, whole=None):
     for name, (p, stats, prefix) in whole.items():
         record["rows"][name] = len(p)
         record["sources"][name] = dict(prefix=str(prefix), bin_sha256=sha(str(prefix)+".bin"), idx_sha256=sha(str(prefix)+".idx"), whole=stats)
+    if qa is not None:
+        record["splice_sha256"] = sha(output / "splice.json")
     (output/"overlay.json").write_text(json.dumps(record, sort_keys=True, indent=2)+"\n")
     return splice
 
 
 if __name__ == "__main__":
+    from contextlib import nullcontext
     import tempfile
     p = argparse.ArgumentParser()
     p.add_argument("--arm", type=Path, required=True, help="resolved.json that gives updates, data path, seed and reader options")
     p.add_argument("--updates", type=int, help="the run's total updates, if it differs from --arm")
     p.add_argument("--source", action="append", default=[], help="name=prefix=rows (native windows)")
     p.add_argument("--whole", action="append", default=[], help="name=prefix: every document once, never cut, answers weighted")
+    p.add_argument("--qa", type=Path, help="one-pass Question/Answer index directory for a pinned decay, replies and stops only")
     p.add_argument("--tokenizer", type=Path, help="needed by --whole")
     p.add_argument("--tail", type=int, default=4096)
     p.add_argument("--output", type=Path, required=True)
     a = p.parse_args()
+    if a.qa and (a.source or a.whole or a.tokenizer):
+        p.error("--qa takes one indexed source with its own tokenizer identity")
     resolved = json.loads(a.arm.read_text())
-    if a.updates:
+    if a.updates is not None:
         resolved["updates"] = a.updates
     sources = {n: (s, int(r)) for n, s, r in (x.split("=") for x in a.source)}
     whole = {}
     for name, prefix in (x.split("=") for x in a.whole):
         whole[name] = (*whole_rows(prefix, a.tokenizer), prefix)
-    with tempfile.TemporaryDirectory() as tmp:
-        print(json.dumps(build(Path(resolved["data"]["path"]), resolved, sources, a.tail, a.output.resolve(), Path(tmp), whole)))
+    with (tempfile.TemporaryDirectory(dir=a.output.parent) if sources else nullcontext()) as tmp:
+        print(json.dumps(build(Path(resolved["data"]["path"]), resolved, sources, a.tail, a.output.resolve(),
+                               Path(tmp) if tmp else None, whole, qa=a.qa.resolve() if a.qa else None)))
