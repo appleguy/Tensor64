@@ -10,6 +10,7 @@ import verify_q8_band  # noqa: E402
 import q8_pi_log  # noqa: E402
 import q8_sd_log  # noqa: E402
 import q8_sd_engine  # noqa: E402
+import q8_pipe_log  # noqa: E402
 
 TERMINALS = {
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
@@ -29,9 +30,10 @@ TERMINALS = {
     "volume": q8_sd_log.CADENCE_END,
     "join": q8_sd_log.JOIN_END,
     "engine": q8_sd_log.CADENCE_END,
+    "pipe": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,")
+PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -107,6 +109,8 @@ def verify(fixture, data, *, diagnose_splits=False):
                                 holdout=fixture == "holdout")
     if fixture == "engine":
         return q8_sd_engine.verify(relevant)
+    if fixture == "pipe":
+        return q8_pipe_log.verify(relevant)
     if fixture in ("sd", "cadence", "consumer", "volume", "join"):
         return q8_sd_log.verify(relevant, cadence=fixture == "cadence", consumer=fixture == "consumer",
                                 volume=fixture == "volume", join=fixture == "join")

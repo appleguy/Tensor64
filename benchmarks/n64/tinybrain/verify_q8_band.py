@@ -119,13 +119,11 @@ def check_reducers(read, residuals=None, *, padded=False, break_test=False):
     return {"vector_prep": prep, "bands": summarize(samples, "band_total"), **extra}
 
 
-def verify(lines, *, diagnose_splits=False):
-    """Validate the fixture. Diagnostics retain rejected totals and report every residual."""
-    rows = deque(line.strip().split(",") for line in lines if line.startswith("Q8,"))
-
+def checked_prefix(rows):
+    """Consume the shared signed-block and 128-row arithmetic controls."""
     def read(kind, **expected):
         row = rows.popleft() if rows else None
-        if not row or row[1] != kind:
+        if not row or row[:2] != ["Q8", kind]:
             raise ValueError(f"expected Q8,{kind}, got {row}")
         fields = dict(item.split("=", 1) for item in row[2:])
         if len(fields) != len(row) - 2:
@@ -144,6 +142,13 @@ def verify(lines, *, diagnose_splits=False):
         error = float(band.get(name, "nan"))
         if not math.isfinite(error) or error < 0:
             raise ValueError(f"missing or invalid {name}")
+    return read
+
+
+def verify(lines, *, diagnose_splits=False):
+    """Validate the fixture. Diagnostics retain rejected totals and report every residual."""
+    rows = deque(line.strip().split(",") for line in lines if line.startswith("Q8,"))
+    read = checked_prefix(rows)
     if rows and rows[0][1] == "PREP_COUNT":
         residuals = [] if diagnose_splits else None
         padded = len(rows) > 1 and rows[1][1] == "PREP_STAMP"
