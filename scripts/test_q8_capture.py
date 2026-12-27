@@ -209,6 +209,8 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
             modes = ("retimed",) * 4
         if resident:
             modes = ("retimed", "resident", "adjusted", "adjusted", "resident", "retimed")
+            if full:
+                modes = ("retimed", "adjusted", "adjusted", "retimed")
         rows.append("Q8PIPE,TILE_PLAN,order=" + "/".join(modes) + ","
                     "tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1")
         if lean:
@@ -1472,6 +1474,7 @@ class Capture(unittest.TestCase):
                        "period-tile-lean": b"T64STATUS1T64WORK1period-tile-lean",
                        "period-resident": b"T64STATUS1T64WORK1period-resident",
                        "full-head": b"T64STATUS1T64WORK1full-head",
+                       "full-resident": b"T64STATUS1T64WORK1full-resident",
                        "head-sd": b"T64STATUS1T64WORK1head-sd",
                        "pace": b"T64STATUS1T64WORK1pace",
                        "anchor": b"T64STATUS1T64WORK1anchor",
@@ -1894,6 +1897,29 @@ class Capture(unittest.TestCase):
             self.assertEqual(case["global"]["ties"], 125)
             self.assertEqual(case["total"], parts["compute"] + parts["pi_outside_compute"] + parts["other"])
         self.assertEqual(result["serial"]["with_prep_and_merge"], result["serial"]["with_prep"] + 40)
+
+    def test_full_resident_repeats_and_global_merge(self):
+        raw = dense_fixture(full=True, resident=True)
+        result = self.invoke("full-resident", output=raw)["result"]
+        self.assertEqual([c["mode"] for c in result["cases"]], ["retimed", "adjusted", "adjusted", "retimed"])
+        self.assertEqual(result["rows"], 32000)
+        self.assertEqual(len(result["splits"]), 196)
+        for c in result["cases"]:
+            counts = c["counts"]
+            self.assertEqual(counts["kernel_to_merge"], c["total"] + 80)
+            self.assertEqual(counts["hits"] + counts["misses"], 196)
+            self.assertEqual(c["global"]["ties"], 125)
+        for mode in ("retimed", "adjusted"):
+            p = result[mode]
+            self.assertEqual(p["with_prep_and_activation"] + 40, p["with_prep_activation_and_merge"])
+            self.assertEqual(p["with_prep_kernel_activation_and_merge"], p["with_prep_and_activation"] + 50)
+        for old, new in ((b"pass=1,band=193,tile=35", b"pass=1,band=193,tile=33"),
+                         (b"pass=3,band=193,tile=33", b"pass=3,band=193,tile=35"),
+                         (b"ties=125", b"ties=124"), (b"ACT,pass=1,mode=adjusted", b"ACT,pass=1,mode=retimed"),
+                         (b"lo=250010,hi=250040", b"lo=249998,hi=250028")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("full-resident", raw.replace(old, new, 1))
 
     def test_full_head_rejects_merge_errors_and_wrong_repeat(self):
         raw = dense_fixture(full=True)

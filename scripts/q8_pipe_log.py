@@ -12,10 +12,8 @@ CHECKPOINT = ("larger_first", "checkpoint", "checkpoint", "larger_first")
 PIPELINED = ("serial", "tile", "retimed", "retimed", "tile", "serial")
 FULL_ORDER = ("serial", "retimed", "retimed", "serial")
 RESIDENT_ORDER = ("retimed", "resident", "adjusted", "adjusted", "resident", "retimed")
+FULL_RESIDENT_ORDER = ("retimed", "adjusted", "adjusted", "retimed")
 TILE_FIELDS = ",tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1"
-TILE_PLAN = "Q8PIPE,TILE_PLAN,order=" + "/".join(PIPELINED) + TILE_FIELDS
-FULL_PLAN = "Q8PIPE,TILE_PLAN,order=" + "/".join(FULL_ORDER) + TILE_FIELDS
-RESIDENT_TILES = "Q8PIPE,TILE_PLAN,order=" + "/".join(RESIDENT_ORDER) + TILE_FIELDS
 RESIDENT_PLAN = "Q8PIPE,RESIDENT_PLAN,preload=1536,inputs=2048,output=256,dmem=0/1536/3584,pc=0/8/16"
 FULL_BANDS = 250
 N = 8
@@ -239,9 +237,9 @@ def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False, lean=False,
     if ((r["pass"], r["mode"], r["ok"]) != (number, mode, 1) or r["pi_status"] & 7 or
             r["sp_status"] & 0x4f != 3 or max(r["vi_in"], r["vi_out"]) >= 1024):
         raise ValueError("wrong Q8 pipeline case, order or terminal state")
+    setup = _resident_setup(rows, r) if resident else {}
     if n == FULL_BANDS:
         r["global"] = _merge(rows, r)
-    setup = _resident_setup(rows, r) if resident else {}
     probes = _probes(rows, r, n) if mode == "checkpoint" or pipeline else {}
     if mode in DENSE or checkpoint:
         bands = [_dense_band(rows, r, i, pipeline=pipeline, lean=lean) for i in range(n)]
@@ -275,6 +273,11 @@ def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False, lean=False,
         g["ties"] = result["ties"]
         parts.update(merge=g["total"], merge_gap=g["gap"],
                      through_merge=r["total"] + g["gap"] + g["total"])
+        if resident:
+            elapsed = setup["through_setup_and_case"] + g["gap"] + g["total"]
+            if elapsed >= 1 << 31 or ((g["hi"] - r["kernel"]["lo"]) & MASK) != elapsed:
+                raise ValueError("invalid elapsed interval from IMEM selection to merge")
+            parts["kernel_to_merge"] = elapsed
     if checkpoint:
         r["probes"] = list(probes.values())
         parts.update(_probe_costs(probes, bands))
@@ -375,11 +378,12 @@ def _split_results(cases):
 def _tile_splits(cases):
     """Distinguish a missed probe from a hit whose suffix still waits."""
     result = []
+    adjusted = any(c["mode"] == "adjusted" for c in cases)
     for i, (band, original) in enumerate(_tiles(len(cases[0]["bands"]))):
         first, second = cases[0]["bands"][band]["parts"]
         item = dict(band=band, first_bytes=first["bytes"], second_bytes=second["bytes"],
                     original_tile=original, retimed_tile=RETIMED[band % PERIOD])
-        if cases[0]["mode"] == "retimed" and any(c["mode"] == "adjusted" for c in cases):
+        if adjusted:
             item["adjusted_tile"] = ADJUSTED[band % PERIOD]
         for case in cases:
             probe = case["probes"][i]
@@ -425,17 +429,16 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
     checkpoint = checkpoint or period
     dense = dense or checkpoint
     rows = deque(line.split(",") for line in lines)
-    plan = FULL_PLAN if full else TILE_PLAN if pipeline else None
-    image, prep, board = _header(rows, tuned=tuned, dense=dense, n=n,
-                                 tile_plan=RESIDENT_TILES if resident else plan, lean=lean)
-    cases = []
     order = PIPELINED if pipeline else CHECKPOINT if checkpoint else DENSE if dense else ORDER
-    if full:
-        order = FULL_ORDER
     if resident:
-        if not rows or rows.popleft() != RESIDENT_PLAN.split(","):
-            raise ValueError("unexpected resident DMEM layout")
-        order = RESIDENT_ORDER
+        order = FULL_RESIDENT_ORDER if full else RESIDENT_ORDER
+    elif full:
+        order = FULL_ORDER
+    plan = "Q8PIPE,TILE_PLAN,order=" + "/".join(order) + TILE_FIELDS if pipeline else None
+    image, prep, board = _header(rows, tuned=tuned, dense=dense, n=n, tile_plan=plan, lean=lean)
+    if resident and (not rows or rows.popleft() != RESIDENT_PLAN.split(",")):
+        raise ValueError("unexpected resident DMEM layout")
+    cases = []
     for number, mode in enumerate(order):
         profile = _profile(rows, image, number) if image else None
         case = _case(rows, number, mode, checkpoint, n, pipeline, lean, resident)
@@ -460,6 +463,11 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
             summary[mode]["with_prep_and_activation"] = parts["with_activation"] + prep["total"]
         if full:
             summary[mode]["with_prep_and_merge"] = parts["through_merge"] + prep["total"]
+            if resident:
+                # Vector preparation is shared. Add its measured cost once per projected head.
+                cost = summary[mode]["with_prep_and_merge"] + parts["activation_count"]
+                summary[mode]["with_prep_activation_and_merge"] = cost
+                summary[mode]["with_prep_kernel_activation_and_merge"] = cost + parts["kernel_count"]
     if not dense:
         for c in cases[1:3]:
             c["conditional"] = _conditional((cases[0], cases[3]), c)
