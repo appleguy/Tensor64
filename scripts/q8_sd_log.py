@@ -30,6 +30,10 @@ JOBS, JOB_BYTES, CREDITS = 153, 8192, 63
 EXTENTS = {"short": (16,)*153, "natural": (102,)*16 + (68,)*12, "uniform": (204,)*12}
 WINDOW = "SDOV,WINDOW,offset=2448,sectors=2448"
 WINDOW_END = "SDOV,END,mode=image_c,cases=20,errors=0"
+RSP_PLAN = ("SDOV,RSP_PLAN,extent=hybrid,background=0,rows=64,bands=28,gate=8,up=8,down=12,"
+            "gate_up_calls=24,down_calls=16,pi_chunks=37,mode=polling")
+RSP_RAW = "SDOV,RSP_RAW,dots=1536,errors=0"
+RSP_SMOKE = "SDOV,RSP_SMOKE,bands=28,logits=1792,errors=0"
 WINDOW_EXTENTS = {**EXTENTS, "hybrid": (102,) + (256,)*8 + (230, 68),
                   "compact": (144,) + (256,)*9}
 SHORT_ENDS = tuple(range(0, JOBS*JOB_BYTES + 1, JOB_BYTES))
@@ -46,7 +50,7 @@ def record(line, tag, keys):
     data = fields(cols[2:])
     if set(data) != set(keys.split()):
         raise ValueError(f"incorrect fields for {tag}")
-    return {k: v if k in ("case", "kind", "reason") else uint(v, 32)
+    return {k: v if k in ("case", "kind", "reason", "role") else uint(v, 32)
             for k, v in data.items()}
 
 
@@ -74,10 +78,10 @@ def _consume(r, origin, cal, i):
                 invalidate_count=scan-start, scan_count=end-scan)
 
 
-def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT_ENDS):
+def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT_ENDS, rsp=False):
     jobs = len(ends) - 1
     profiled = cal is not None
-    enabled = join or profiled and name.startswith("on")
+    enabled = rsp or join or profiled and name.startswith("on")
     overlap = join and name.startswith("overlap")
     if join:
         arm = record(next(rows, ""), "JOIN_ARM", "case bg overlap")
@@ -107,6 +111,9 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
         extra["CASE_END"] += " checksum_bad empty empty_omitted empty_omitted_count"
     if join:
         extra["JOIN"] = "index band offset bytes lo start launched wait end hi status ok"
+    if rsp:
+        extra["RSP"] = "band role offset bytes calls lo hi winner bad"
+        extra["CASE_END"] += " rsp_bad"
     for line in rows:
         tag = line.split(",", 2)[1] if line.startswith("SDOV,") else ""
         if tag not in extra:
@@ -133,7 +140,7 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
         room = min(CREDITS - (sent - seen), jobs - sent)
         pending = enabled and len(cpu) < len(ready)
         if pending and tag != "HEAD":
-            expected = "JOIN" if join and background < bg else "CONSUME"
+            expected = "RSP" if rsp else "JOIN" if join and background < bg else "CONSUME"
             if tag != expected:
                 raise ValueError("missing consumption before next dispatch")
         if join and tag in ("PI", "JOIN") and seen < sent:
@@ -161,6 +168,15 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
             if room or background < bg or ends[seen] >= cut:
                 raise ValueError("idle despite eligible work")
             idle.append(dict(start=start, end=end))
+        elif tag == "RSP":
+            i = len(cpu)
+            role = "gate" if i < 8 else "up" if i < 16 else "down"
+            if (not pending or (r["band"], r["role"], r["offset"], r["bytes"], r["calls"]) !=
+                    (i, role, offset - SIZES[i], SIZES[i], 24 if i < 16 else 16)
+                    or r["winner"] >= 64 or r["bad"]):
+                raise ValueError("incorrect RSP work or numerical disagreement")
+            cpu.append(dict(band=i, role=role, start=start, end=end, count=end-start,
+                            calls=r["calls"], bytes=r["bytes"], winner=r["winner"]))
         elif tag == "CONSUME":
             i = len(cpu)
             if not pending:
@@ -236,6 +252,19 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
             and issued + r["observe"] + busy <= total):
         raise ValueError("invalid SD case timing or totals")
     detail = {}
+    if rsp:
+        # SP input, launch, polling, scale conversion and reduction are all
+        # inside this guest interval. PI is serialized with the consumer.
+        occupied = sum(t["count"] for t in cpu)
+        remainder = total - issued - r["observe"] - busy - occupied
+        if (r["rsp_bad"] or len(cpu) != len(SIZES) or cpu[-1]["end"] != total
+                or remainder < 0):
+            raise ValueError("RSP result, final endpoint or occupancy mismatch")
+        detail = dict(consumer_spans=cpu, consumer_count=occupied,
+                      first_consumed=cpu[0]["end"], unmarked_count=remainder,
+                      tail_count=total-observed[-1],
+                      **{role+"_count": sum(t["count"] for t in cpu if t["role"] == role)
+                         for role in ("gate", "up", "down")})
     if profiled:
         omitted = r["empty_omitted"]
         if (r["checksum_bad"] or len(cpu) != len(SIZES) * enabled
@@ -270,10 +299,12 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
                 observed_ticks=observed, band_ready_ticks=ready, transfers=pi, **detail)
 
 
-def _extent_trials(rows, lba, window):
+def _extent_trials(rows, lba, window, *, rsp=False):
     """HEAD releases complete descriptors. A band can finish inside a descriptor."""
     cases, summary, source = [], {}, None
     plans = WINDOW_EXTENTS if window else EXTENTS
+    if rsp:
+        plans = {"hybrid": WINDOW_EXTENTS["hybrid"]}
     for kind, sectors in plans.items():
         if record(next(rows, ""), "EXTENT", "kind jobs") != dict(kind=kind, jobs=len(sectors)):
             raise ValueError("incorrect SD extent geometry")
@@ -287,7 +318,7 @@ def _extent_trials(rows, lba, window):
                     or p != dict(case=name, source_lba=source, sectors=2448, chunk=128,
                                  tail=16, reads=20, bad=0, ok=1)):
                 raise ValueError("unverified, changed or self-matching scratch prefill")
-            c = trial(rows, name, 0, lba, ends=ends)
+            c = trial(rows, name, 0, lba, ends=ends, rsp=rsp)
             c.update(geometry=kind, first_pi=c["transfers"][0]["start"],
                      first_ready=c["band_ready_ticks"][0], last_head=c["observed_ticks"][-1],
                      first_head=c["observed_ticks"][0], first_pub=c["published_ticks"][0])
@@ -295,17 +326,25 @@ def _extent_trials(rows, lba, window):
         cases.extend(group)
         fields = ("first_pub", "first_head", "first_pi", "first_ready", "last_head",
                   "issue_count", "observe_count", "pi_count", "total_count", "polls", "head_batches")
+        if rsp:
+            fields += ("consumer_count", "gate_count", "up_count", "down_count",
+                       "first_consumed", "tail_count", "unmarked_count")
+            if len({tuple(t["winner"] for t in c["consumer_spans"]) for c in group}) != 1:
+                raise ValueError("RSP local winners changed between matched passes")
         summary[kind] = {"sectors": sectors}
         for policy, arm in (("full", group[::3]), ("band", group[1:3])):
             summary[kind][policy] = {key: mean(c[key] for c in arm) for key in fields}
         summary[kind]["saved"] = summary[kind]["full"]["total_count"] - summary[kind]["band"]["total_count"]
-    if next(rows, "") != (WINDOW_END if window else CADENCE_END) or next(rows, None) is not None:
+    terminal = JOIN_END if rsp else WINDOW_END if window else CADENCE_END
+    if next(rows, "") != terminal or next(rows, None) is not None:
         raise ValueError("unexpected extent terminal or trailing records")
     return dict(mode="image_c", timing_usable=True, lba=lba, prefill_lba=source,
                 cases=cases, summary=summary, **({"file_sector": 2448} if window else {}))
 
 
-def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, extent=False, window=False):
+def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, extent=False,
+           window=False, rsp=False):
+    window = window or rsp
     extent = extent or window
     consumer = consumer or volume or join
     rows = iter(lines)
@@ -317,12 +356,16 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
         raise ValueError("wrong SD extent plan")
     if window and next(rows, "") != WINDOW:
         raise ValueError("wrong file window")
+    if rsp and next(rows, "") != RSP_PLAN:
+        raise ValueError("wrong RSP expert plan")
     plan = JOIN_PLAN if join else VOLUME_PLAN if volume else CONSUMER_PLAN
     if consumer and next(rows, "") != plan:
         raise ValueError("wrong consumer plan")
     if lines[-1] == FALLBACK:
         reason = record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
-        if reason not in REASONS or len(lines) != 3 + int(cadence or consumer or extent) + int(window):
+        if rsp and (next(rows, "") != RSP_RAW or next(rows, "") != RSP_SMOKE):
+            raise ValueError("missing or failed RSP arithmetic smoke")
+        if reason not in REASONS or next(rows, "") != FALLBACK or next(rows, None) is not None:
             raise ValueError("unexpected SD overlap fallback")
         return dict(mode="fallback", reason=reason, timing_usable=False)
     f = record(next(rows, ""), "FILE", "lba sectors contiguous block")
@@ -330,7 +373,7 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
     if not 0 < lba <= 2**32 - 2448 or (f["sectors"], f["contiguous"], f["block"]) != (2448, 1, 1):
         raise ValueError("invalid SD extent")
     if extent:
-        return _extent_trials(rows, lba, window)
+        return _extent_trials(rows, lba, window, rsp=rsp)
     cases, deltas = [], []
     cal = calibration(rows) if consumer else None
     plans = [(2**21, n) for n in INTERVALS] if cadence else [(0, BURST), (2**21, BURST)]

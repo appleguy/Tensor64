@@ -323,7 +323,9 @@ def engine_fixture():
     return ("\n".join(lines + [sd.CADENCE_END]) + "\n").encode()
 
 
-def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False, extent=False, window=False):
+def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False, extent=False,
+               window=False, rsp=False):
+    window = window or rsp
     extent = extent or window
     consumer = consumer or volume or join
     sd = runner.logs.q8_sd_log
@@ -336,6 +338,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
         rows.append(sd.EXTENT_PLAN)
     if window:
         rows.append(sd.WINDOW)
+    if rsp:
+        rows.append(sd.RSP_PLAN)
     rows.append("SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1")
     plans = [(0, 65536), (2097152, 65536)]
     if cadence:
@@ -352,11 +356,12 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
     if join:
         plans = [(2097152, 32768)]
     if extent:
-        plans = [(0, 65536)] * (5 if window else 3)
+        plans = [(0, 65536)] * (1 if rsp else 5 if window else 3)
     for plan, (bg, stride) in enumerate(plans):
         jobs = 153
         if extent:
-            kind, jobs = (("short", 153), ("natural", 28), ("uniform", 12), ("hybrid", 11), ("compact", 10))[plan]
+            kind, jobs = (("short", 153), ("natural", 28), ("uniform", 12),
+                          ("hybrid", 11), ("compact", 10))[3 if rsp else plan]
             rows.append(f"SDOV,EXTENT,kind={kind},jobs={jobs}")
         if volume:
             rows.append(f"SDOV,VOLUME,bg={bg},burst={stride}")
@@ -427,6 +432,12 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                             rows[-1] += f",sent={sent},status={raw:#x},ok=1"
                     t += 3
                     done += n
+                if rsp and previous != band:
+                    role = "gate" if previous < 8 else "up" if previous < 16 else "down"
+                    rows.append(f"SDOV,RSP,{key},band={previous},role={role},offset={pos-sizes[previous]},"
+                                f"bytes={sizes[previous]},calls={24 if previous < 16 else 16},"
+                                f"lo={t%2**32},hi={(t+17)%2**32},winner={previous+1},bad=0")
+                    t += 17
                 if consumer and (join or name.startswith("on")) and previous != band:
                     paired = join and used < bg
                     if paired:
@@ -452,11 +463,14 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
             polls = (22 if jobs == 153 else jobs) + empties
             rows.append(f"SDOV,CASE_END,{key},end={t%2**32},issue={3*pubs},observe={2*polls},"
                         f"total={t%2**32+10},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0")
+            if rsp:
+                rows[-1] += ",rsp_bad=0"
             if consumer:
                 omit = max(0, empties-512)
                 rows[-1] += (f",checksum_bad=0,empty={empties},empty_omitted={omit},"
                              f"empty_omitted_count={2*omit}")
-    terminal = sd.WINDOW_END if window else sd.JOIN_END if join else sd.CADENCE_END if cadence or volume or extent else sd.END
+    terminal = (sd.JOIN_END if join or rsp else sd.WINDOW_END if window else
+                sd.CADENCE_END if cadence or volume or extent else sd.END)
     return ("\n".join(rows + [terminal]) + "\n").encode()
 
 
@@ -613,6 +627,7 @@ class Capture(unittest.TestCase):
                        "stream": b"T64STATUS1T64WORK1stream",
                        "extent": b"T64STATUS1T64WORK1extent",
                        "window": b"T64STATUS1T64WORK1window",
+                       "sd-rsp": b"T64STATUS1T64WORK1sd-rsp",
                        "pipe": b"T64STATUS1T64WORK1pipe",
                        "tuned": b"T64STATUS1T64WORK1tuned",
                        "dense": b"T64STATUS1T64WORK1dense",
@@ -1053,6 +1068,46 @@ class Capture(unittest.TestCase):
         raw = "\n".join([sd.BOOT, runner.logs.q8_sd_engine.PLAN,
                          "SDOV,UNSUPPORTED,reason=sc64_signature", sd.FALLBACK, ""])
         self.assertFalse(runner.logs.verify("engine", raw.encode())["timing_usable"])
+
+    def test_sd_rsp_real_consumer_boundaries(self):
+        raw = sd_fixture(rsp=True)
+        result = self.invoke("sd-rsp", output=raw)["result"]
+        self.assertEqual(result["file_sector"], 2448)
+        self.assertEqual(result["summary"]["hybrid"]["band"]["consumer_count"], 28*17)
+        for c in result["cases"]:
+            self.assertEqual(len(c["transfers"]), 37)
+            self.assertEqual(sum(b["calls"] for b in c["consumer_spans"]), 576)
+            self.assertEqual(c["consumer_spans"][-1]["end"], c["total_count"])
+            self.assertEqual(c["unmarked_count"]+c["consumer_count"], c["other_count"])
+        self.invoke("idle", output=IDLE, start="sd-rsp", after=self.out / "capture.json")
+        for before, after in ((b"role=gate", b"role=down"), (b",calls=16", b",calls=24"),
+                              (b"winner=1,bad=0", b"winner=2,bad=0"),
+                              (b"winner=28,bad=0", b"winner=28,bad=1"),
+                              (b"rsp_bad=0", b"rsp_bad=1"), (b"band=12,role=up", b"band=13,role=up"),
+                              (b"role=gate,offset=0,", b"role=gate,offset=512,")):
+            self.assertIn(before, raw)
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                runner.logs.verify("sd-rsp", raw.replace(before, after, 1))
+        lines = raw.splitlines(keepends=True)
+        first = next(i for i, line in enumerate(lines) if line.startswith(b"SDOV,RSP,"))
+        last = next(i for i, line in enumerate(lines) if line.startswith(b"SDOV,CASE_END,"))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-rsp", b"".join(lines[:first]+lines[first+1:]))
+        hi = lines[last-1].split(b",hi=")[1].split(b",")[0]
+        lines[last-1] = lines[last-1].replace(b",hi="+hi, b",hi="+str(int(hi)-1).encode())
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-rsp", b"".join(lines))
+
+    def test_sd_rsp_fallback_requires_arithmetic_and_never_prices_sd(self):
+        sd = runner.logs.q8_sd_log
+        records = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, sd.RSP_PLAN,
+                   "SDOV,UNSUPPORTED,reason=sc64_signature", sd.RSP_RAW, sd.RSP_SMOKE, sd.FALLBACK]
+        raw = ("\n".join(records)+"\n").encode()
+        self.assertFalse(runner.logs.verify("sd-rsp", raw)["timing_usable"])
+        with self.assertRaises(ValueError):
+            runner.logs.verify("sd-rsp", raw.replace(b"logits=1792", b"logits=1"))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("window", raw)
 
     def test_sd_window_uses_an_independent_range_and_long_descriptors(self):
         raw = sd_fixture(window=True)
