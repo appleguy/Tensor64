@@ -13,6 +13,9 @@ PIPELINED = ("serial", "tile", "retimed", "retimed", "tile", "serial")
 FULL_ORDER = ("serial", "retimed", "retimed", "serial")
 RESIDENT_ORDER = ("retimed", "resident", "adjusted", "adjusted", "resident", "retimed")
 FULL_RESIDENT_ORDER = ("retimed", "adjusted", "adjusted", "retimed")
+PACKET_ORDER = ("a", "b", "c", "c", "b", "a")
+PACKET_PLAN = ("Q8PIPE,PACKET_PLAN,order=" + "/".join(PACKET_ORDER) +
+               ",a=slices_adjusted,b=biased_adjusted,c=biased_retimed")
 TILE_FIELDS = ",tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1"
 RESIDENT_PLAN = "Q8PIPE,RESIDENT_PLAN,preload=1536,inputs=2048,output=256,dmem=0/1536/3584,pc=0/8/16"
 FULL_BANDS = 250
@@ -31,6 +34,14 @@ ADJUSTED = (
     33, 27, 40, 0, 45, 32, 29, 41, 0, 44, 31, 30, 41, 0, 42, 30,
     30, 43, 0, 42, 29, 31, 41, 0, 41, 28, 32, 44, 0, 40, 28, 33,
     46, 0, 39, 27, 34, 47, 0, 39, 26, 34, 47, 0, 38, 25, 35, 0,
+)
+# Frozen before the full packet run. A probe at 48 follows the final tile
+# reduction of the previous band, before its winning row is published.
+PACKET_TILES = (
+    0, 39, 28, 42, 0, 48, 38, 29, 44, 0, 48, 38, 30, 44, 0, 47,
+    37, 30, 45, 0, 46, 36, 33, 46, 0, 45, 35, 34, 46, 0, 47, 34,
+    34, 48, 0, 47, 33, 35, 46, 0, 46, 31, 36, 46, 0, 45, 31, 37,
+    47, 0, 44, 30, 38, 48, 0, 44, 29, 38, 48, 0, 43, 28, 39, 0,
 )
 STAGES = ("sp_in", "run_wait", "sp_out", "reduce")
 POINTS = ("launch_lo", "len_lo", "launch_hi", "join_lo", "join_hi", "compute_lo", "compute_hi")
@@ -157,8 +168,10 @@ def _probes(rows, r, n):
     for band, tile in _tiles(n):
         if r["mode"] in ("retimed", "resident"):
             tile = RETIMED[band % PERIOD]
-        elif r["mode"] == "adjusted":
+        elif r["mode"] in ("adjusted", "a", "b"):
             tile = ADJUSTED[band % PERIOD]
+        elif r["mode"] == "c":
+            tile = PACKET_TILES[band % PERIOD]
         p = _read(rows, "PROBE", "pass band tile lo hi status result")
         if ((p["pass"], p["band"], p["tile"]) != (r["pass"], band, tile)
                 or p["status"] & 4 or p["result"] != ("busy" if p["status"] & 3 else "hit")):
@@ -385,6 +398,8 @@ def _tile_splits(cases):
                     original_tile=original, retimed_tile=RETIMED[band % PERIOD])
         if adjusted:
             item["adjusted_tile"] = ADJUSTED[band % PERIOD]
+        if cases[0]["mode"] == "a":
+            item.update(adjusted_tile=ADJUSTED[band % PERIOD], packet_tile=PACKET_TILES[band % PERIOD])
         for case in cases:
             probe = case["probes"][i]
             a, b = case["bands"][band]["parts"]
@@ -396,8 +411,11 @@ def _tile_splits(cases):
     return result
 
 
-def _header(rows, *, tuned, dense, n, tile_plan=None, lean=False):
-    verify_q8_band.checked_prefix(rows)
+def _header(rows, *, tuned, dense, n, tile_plan=None, lean=False, packet=False):
+    # The standalone packet ROM links only resident kernels. Its first
+    # record is IMAGE. Other ROMs require the original Q8 smoke results.
+    if not packet:
+        verify_q8_band.checked_prefix(rows)
     image = _read(rows, "IMAGE", "mode boot tuned fast_raw trace_raw ok") if tuned else None
     prep = _read(rows, "PREP", "start end total")
     _duration(prep)
@@ -421,7 +439,7 @@ def _header(rows, *, tuned, dense, n, tile_plan=None, lean=False):
 
 
 def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, pipeline=False,
-           lean=False, full=False, resident=False, projection=False, scatter=False):
+           lean=False, full=False, resident=False, projection=False, scatter=False, packet=False):
     lean = lean or full or resident
     pipeline = pipeline or lean
     period = period or pipeline
@@ -430,7 +448,11 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
     dense = dense or checkpoint
     rows = deque(line.split(",") for line in lines)
     order = PIPELINED if pipeline else CHECKPOINT if checkpoint else DENSE if dense else ORDER
-    if projection or scatter:
+    if packet:
+        if not (resident and full and tuned) or projection or scatter:
+            raise ValueError("expected full resident packet comparison")
+        order = PACKET_ORDER
+    elif projection or scatter:
         if not (resident and full and tuned):
             raise ValueError("expected full adjusted projection passes")
         order = ("adjusted",) * (8 if scatter else 4)
@@ -439,9 +461,12 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
     elif full:
         order = FULL_ORDER
     plan = "Q8PIPE,TILE_PLAN,order=" + "/".join(order) + TILE_FIELDS if pipeline else None
-    image, prep, board = _header(rows, tuned=tuned, dense=dense, n=n, tile_plan=plan, lean=lean)
+    image, prep, board = _header(rows, tuned=tuned, dense=dense, n=n, tile_plan=plan,
+                                 lean=lean, packet=packet)
     if resident and (not rows or rows.popleft() != RESIDENT_PLAN.split(",")):
         raise ValueError("unexpected resident DMEM layout")
+    if packet and (not rows or rows.popleft() != PACKET_PLAN.split(",")):
+        raise ValueError("incorrect signed packet comparison")
     cases = []
     for number, mode in enumerate(order):
         profile = _profile(rows, image, number) if image else None
@@ -483,6 +508,9 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
     if full:
         result["splits"] = _tile_splits(cases)
         result["rows"] = n * 128
+        if packet:
+            result["packet_saved"] = {k: summary["a"][k] - summary["b"][k] for k in baseline}
+            result["retiming_saved"] = {k: summary["b"][k] - summary["c"][k] for k in baseline}
     elif pipeline:
         fixed = summary["resident" if resident else "tile"]
         result["fixed_saved"] = {k: baseline[k]-fixed[k] for k in baseline}

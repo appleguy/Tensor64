@@ -190,13 +190,15 @@ def pipe_fixture(tuned=False):
 
 
 def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, full=False, mixed=False,
-                  resident=False, banks=False, projection=False, scatter=False):
+                  resident=False, banks=False, projection=False, scatter=False, packet=False):
     lean = lean or full or resident
     pipeline = pipeline or lean
     period = period or pipeline
     n = 250 if full else 64 if period else 8
     checkpoint = checkpoint or period
     rows = pipe_fixture(tuned=True).decode().splitlines()[:13]
+    if packet:
+        rows = rows[10:]
     rows[-1] = rows[-1].replace("0x100a0000", "0x10099800")
     rows.append(f"Q8PIPE,LAYOUT,base=0x10080000,stride=104448,bands={n},page=131072")
     modes = (("larger_first", "checkpoint", "checkpoint", "larger_first") if checkpoint else
@@ -213,12 +215,17 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
                 modes = ("adjusted",)*4 if projection else ("retimed", "adjusted", "adjusted", "retimed")
                 if scatter:
                     modes = ("adjusted",)*8
+                if packet:
+                    modes = ("a", "b", "c", "c", "b", "a")
         rows.append("Q8PIPE,TILE_PLAN,order=" + "/".join(modes) + ","
                     "tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1")
         if lean:
             rows.append("Q8PIPE,TIMING,scope=band,stages=absent")
         if resident:
             rows.append("Q8PIPE,RESIDENT_PLAN,preload=1536,inputs=2048,output=256,dmem=0/1536/3584,pc=0/8/16")
+        if packet:
+            rows.append("Q8PIPE,PACKET_PLAN,order=a/b/c/c/b/a,"
+                        "a=slices_adjusted,b=biased_adjusted,c=biased_retimed")
     for p, mode in enumerate(modes):
         total = n*1000
         key = f"pass={p},mode={mode}"
@@ -247,8 +254,10 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
                 tile = expected[max(size, 104448-size)//2048 - 26]
                 if mode in ("retimed", "resident"):
                     tile = runner.logs.q8_pipe_log.RETIMED[band % 64]
-                elif mode == "adjusted":
+                elif mode in ("adjusted", "a", "b"):
                     tile = runner.logs.q8_pipe_log.ADJUSTED[band % 64]
+                elif mode == "c":
+                    tile = runner.logs.q8_pipe_log.PACKET_TILES[band % 64]
                 lo = 1000*band-400
                 if band % 2:
                     hits.add(band)
@@ -1858,6 +1867,7 @@ class Capture(unittest.TestCase):
                        "period-resident": b"T64STATUS1T64WORK1period-resident",
                        "full-head": b"T64STATUS1T64WORK1full-head",
                        "full-resident": b"T64STATUS1T64WORK1full-resident",
+                       "full-packet": b"T64STATUS1T64WORK1full-packet",
                        "pi-projection": b"T64STATUS1T64WORK1pi-projection",
                   "pi-scatter": b"T64STATUS1T64WORK1pi-scatter",
                        "head-sd": b"T64STATUS1T64WORK1head-sd",
@@ -2559,6 +2569,33 @@ class Capture(unittest.TestCase):
                 self.assertIn(old, raw)
                 with self.assertRaises(ValueError):
                     runner.logs.verify("pi-projection", raw.replace(old, new, 1))
+
+    def test_full_packet_control_retime_and_merge(self):
+        raw = dense_fixture(full=True, resident=True, packet=True)
+        result = self.invoke("full-packet", output=raw)["result"]
+        for invalid in (b"Q8,EXTRA\n" + raw, raw[raw.index(b"Q8PIPE,PREP"):]):
+            with self.assertRaises(ValueError):
+                runner.logs.verify("full-packet", invalid)
+        self.assertEqual([c["mode"] for c in result["cases"]], list("abccba"))
+        self.assertEqual(result["rows"], 32000)
+        self.assertEqual(len(result["splits"]), 196)
+        for case in result["cases"]:
+            self.assertEqual(case["activation"]["preload"], 1536)
+            self.assertEqual(case["global"]["ties"], 125)
+            self.assertEqual(len(case["probes"]), 196)
+            self.assertEqual(sum(len(b["parts"]) for b in case["bands"]), 446)
+        for key in ("wall", "with_prep_kernel_activation_and_merge"):
+            self.assertEqual(result["saved"][key],
+                             result["packet_saved"][key]+result["retiming_saved"][key])
+        for old, new in ((b"b=biased_adjusted", b"b=biased_retimed"),
+                         (b"pass=1,band=1,tile=35", b"pass=1,band=1,tile=39"),
+                         (b"pass=2,band=193,tile=39", b"pass=2,band=193,tile=35"),
+                         (b"pass=3,band=5,tile=48", b"pass=3,band=5,tile=47"),
+                         (b"writeback=1536,preload=1536", b"writeback=1536,preload=0"),
+                         (b"pass=5,ties=125,ok=1", b"pass=5,ties=125,ok=0")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("full-packet", raw.replace(old, new, 1))
 
     def test_full_resident_repeats_and_global_merge(self):
         raw = dense_fixture(full=True, resident=True)
