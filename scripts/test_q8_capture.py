@@ -1887,6 +1887,7 @@ class Capture(unittest.TestCase):
                        "full-resident": b"T64STATUS1T64WORK1full-resident",
                        "full-packet": b"T64STATUS1T64WORK1full-packet",
                        "packet-retry": b"T64STATUS1T64WORK1packet-retry",
+                       "packet-layout": b"T64STATUS1T64WORK1packet-layout",
                        "pi-projection": b"T64STATUS1T64WORK1pi-projection",
                   "pi-scatter": b"T64STATUS1T64WORK1pi-scatter",
                        "head-sd": b"T64STATUS1T64WORK1head-sd",
@@ -2642,6 +2643,14 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("packet-retry", raw.replace(old, new, 1))
+
+    def test_packet_layout_retains_retry_rules(self):
+        raw = dense_fixture(full=True, resident=True, retry=True)
+        result = self.invoke("packet-layout", output=raw)["result"]
+        self.assertEqual(result, runner.logs.verify("packet-retry", raw))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("packet-layout", raw.replace(b"pass=1,band=1,tile=40",
+                                                           b"pass=1,band=1,tile=39", 1))
 
     def test_full_resident_repeats_and_global_merge(self):
         raw = dense_fixture(full=True, resident=True)
