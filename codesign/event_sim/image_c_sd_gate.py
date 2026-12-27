@@ -14,7 +14,8 @@ IDLE_COUNT = 2344
 
 
 def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
-           publication_feedback=True, final_publication_floor=None, bridge=False):
+           publication_feedback=True, final_publication_floor=None, bridge=False,
+           mid_probe_cost=None):
     """Price legal host actions against observed HEAD stamps as visibility proxies."""
     ends = tuple(accumulate(n * 512 for n in HYBRID_SECTORS))
     fences = tuple(_head_index(cut, ends) + 1 for cut in accumulate(EXPERT_BANDS))
@@ -28,6 +29,8 @@ def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
         raise ValueError("expected verified two-expert single-slice case and nonnegative gate cost")
     if final_publication_floor is not None and final_publication_floor < 0:
         raise ValueError("final publication floor must be nonnegative")
+    if mid_probe_cost is not None and mid_probe_cost < 0:
+        raise ValueError("mid-band probe cost must be nonnegative")
     parts = [[] for _ in consumers]
     nested = []
     for r in case["transfers"]:
@@ -50,6 +53,7 @@ def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
     carried = False
     final_release = {"eligible": None, "last_deferred": None, "test": None,
                      "unpublished_idle_count": 0}
+    mid_probe = None
 
     def poll():
         nonlocal now, head, polls, empties
@@ -124,7 +128,23 @@ def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
             now += launch
             pi_done = now + parts[index + 1][0][1]
         starts.append(now)
-        now += consumer["count"]
+        remaining = consumer["count"]
+        if mid_probe_cost is not None and index == 33 and not carried and head < 15 <= sent:
+            elapsed = remaining // 4
+            remaining -= elapsed
+            now += elapsed
+            probe_start = now
+            old_head = head
+            now += mid_probe_cost
+            poll()
+            carried = head >= 15
+            mid_probe = dict(start=probe_start, end=now, old_head=old_head, head=head,
+                             launched=carried)
+            if carried:
+                prefixes.append(index + 1)
+                now += launch
+                pi_done = now + parts[index + 1][0][1]
+        now += remaining
         if carried:
             now = max(now, pi_done) + ack
             if expert == 0 and not cross_expert:
@@ -139,6 +159,8 @@ def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
                   first_down_consume=[starts[i + 1] for i in GATE_AFTER])
     if final_publication_floor is not None:
         result["final_release"] = final_release
+    if mid_probe_cost is not None:
+        result["mid_probe"] = mid_probe
     return result
 
 
