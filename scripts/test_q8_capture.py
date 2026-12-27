@@ -1703,6 +1703,24 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
 
 
 class Transport(unittest.TestCase):
+    def test_long_range_trace_budget_only_credits_live_progress(self):
+        wire = runner.Wire(None, io.BytesIO(), "sd-range")
+        wire.listening = True
+        self.assertGreater(wire.text_limit, runner.TEXT_LIMIT)
+        self.assertEqual(runner.Wire(None,io.BytesIO()).text_limit,runner.TEXT_LIMIT)
+        wire.debug(debug(b"x" * runner.WIRE_BYTES_PER_SECOND)[2])
+        with patch.object(runner.time, "monotonic", return_value=1), patch.object(
+                wire, "frame", side_effect=TimeoutError) as frame:
+            with self.assertRaises(TimeoutError):
+                wire.result("sd-range", 100)
+            frame.assert_called_once_with(101)
+            with self.assertRaises(TimeoutError):
+                wire.result("sd-range", 500)
+            frame.assert_called_with(301)
+        wire.text_limit = len(wire.text)
+        with self.assertRaisesRegex(ValueError, "USB text volume"):
+            wire.debug(debug(b"x")[2])
+
     def test_pinned_capture_and_restore_read_the_same_git_tree(self):
         with patch.dict(os.environ, {"T64_Q8_REVISION": "abc123"}, clear=True), \
                 patch.object(run_q8_mac.subprocess, "check_output") as read, \

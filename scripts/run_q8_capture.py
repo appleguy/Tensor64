@@ -91,7 +91,7 @@ IMAGES = {
     "sd-depth": (7307264, "2dea7f504cccdc063990d94c8d7d8331da4e9e5664a4deeae18d62c7fe1d5327"),
     "sd-long": (7307264, "ac04c7cc4577d7411db348befd91f6a48c0bb7250bc87fafdf966b9ac08ec163"),
     "sd-choice": (7307264, "4309f8bb3bcc73bebf54bd1a8f06d36be1415b585070816cd1021234cf0b5f0a"),
-    "sd-range": (7307264, "e5f9fa499e89fe41906ad3b29ef581193b0e7374c3165ff6c7a5d2498f953f7a"),
+    "sd-range": (7307264, "76b53ea08c7a90845211dc18eccdffefcae08fdb277e3a20902730b9087420bc"),
     "sd-chain-resident-watch": (507904, "46ead962d3354d8da1acb7fb3bd92411f946ab6e155f5ba0d36b4dc8e9a98d8d"),
     "sd-chain-all-hot": (507904, "50f80403aeeae014c60bf850cb78e8396a10efdce4218de640997949821e3097"),
     "sd-duo": (507904, "335d01d9e02158b0b2bf76e0b98007e92ee3ed18aeec7eee4dd537c2d80a71e9"),
@@ -130,6 +130,10 @@ ROM_LIMIT = max(length for length, _ in IMAGES.values())
 # 1 packets). Fit the 8-byte CMP header and aligned data in one packet.
 READ_CHUNK = 496
 WIRE_BYTES_PER_SECOND = 7000
+TEXT_LIMIT = 4 * 1024 * 1024
+# 12 cases, 32,768 events each. The additional slab stores up to 28,672
+# HEADs per case. Budget 144 bytes per printed row plus the ordinary log.
+RANGE_TEXT_LIMIT = TEXT_LIMIT + 12 * 32768 * 144
 
 
 def utc():
@@ -159,9 +163,10 @@ def load_image(fixture, path):
 class Wire:
     """One admitted RawSC64Serial link including boot, text and readback."""
 
-    def __init__(self, link, output):
+    def __init__(self, link, output, fixture=None):
         self.link = link
         self.output = output
+        self.text_limit = RANGE_TEXT_LIMIT if fixture == "sd-range" else TEXT_LIMIT
         self.listening = False
         self.text = bytearray()
         self.other_packets = 0
@@ -184,7 +189,7 @@ class Wire:
         self.text.extend(chunk)
         # The checksum guest can emit eight cases with 512 empty HEAD
         # observations each, plus payload, publication and phase records.
-        if len(self.text) > 4 * 1024 * 1024:
+        if len(self.text) > self.text_limit:
             raise ValueError("unexpected USB text volume")
         if any(self.text.find(marker.encode(), max(0, previous - len(marker))) >= 0
                for marker in logs.FAULTS):
@@ -280,7 +285,12 @@ class Wire:
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
                                    b"SDOV,END,", b"SAVE_DMA_COMPLETE,")):
                     raise ValueError("wrong or unsuccessful guest terminal")
-            if self.frame(deadline):
+            # Pay for received range rows only. A silent guest never gets
+            # the worst-case transmission budget, even after a long stream.
+            limit = deadline
+            if fixture == "sd-range":
+                limit = min(deadline + len(self.text)/WIRE_BYTES_PER_SECOND, time.monotonic()+300)
+            if self.frame(limit):
                 raise ValueError("unexpected response during capture")
 
 
@@ -533,13 +543,15 @@ def run(args, *, session, serial, revision, physical=False):
             # also cover reading the resident image, upload and full readback
             # at the same slow serial rate used by Wire.exchange.
             wire_budget = (IMAGES[start][0] + 2*len(image)) // WIRE_BYTES_PER_SECOND + 1
+            if target == "sd-range":
+                wire_budget += RANGE_TEXT_LIMIT // WIRE_BYTES_PER_SECOND + 1
             with session("Tensor64 Q8 " + target, wait_timeout=2, preflight_ping=False,
                          teardown_reboot=False, hold_timeout=args.timeout + 360 + wire_budget) as locked:
                 checkpoint("port")
                 if locked.port != "/dev/cu.usbserial-" + args.serial:
                     raise ValueError("unexpected physical console")
                 with serial(locked.port, timeout=10) as link:
-                    wire = Wire(link, log)
+                    wire = Wire(link, log, target)
                     link.resync()
                     transition(wire, start, target, image, receipt, checkpoint, args.timeout)
                 checkpoint("release")
