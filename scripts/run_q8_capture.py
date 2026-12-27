@@ -47,6 +47,7 @@ IMAGES = {
     "stream": (507904, "e675a88dbc86154a45d612331bc822a8cb8e28e833e5911425f41a1a91bd6fd7"),
     "dense": (0x14c000, "fce65b339b1dc349fb7f8830d41d01b6a9cd059206308e8815ecf4d69993a4f2"),
     "checkpoint": (0x14c000, "cd01578ea688b4219c7f82243e49d51c569f3ea237d686e01b70c032c0e72416"),
+    "extent": (507904, "e34d35fdbb96a553defc2b690b7fadcb5aa4927d55e68b1ec585b355f9c98740"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).
 # Direct ROM, 256-kbit SRAM, no ROM shadow or extension. Compare only.
@@ -269,12 +270,12 @@ def run(args, *, session, serial, revision, physical=False):
                    reservation=os.environ.get("T64_SC64_RESERVATION_NAME"),
                    revision=revision, automatic_restore=False, config_expected=CONFIG)
     if args.resume_silent_mixed:
-        # The first mixed-phase boot had verified bytes and two non-text
-        # packets, but no guest text. A fresh run may use the same RAM only
+        # The mixed-phase and checkpoint boots had verified bytes and two
+        # binary packets but no guest text. A new boot may use the same RAM only
         # after live image, firmware, config, SRAM and AUX echo all match.
         failed = args.resume_silent_mixed
         previous = json.loads(failed.read_text())
-        if (target != "mixed" or args.action != "capture" or
+        if (target not in ("mixed", "checkpoint") or args.action != "capture" or
                 previous.get("action") != "capture" or previous.get("start") != "idle" or
                 previous.get("target") != target or previous.get("phase") != "capture" or
                 previous.get("status") != "failed" or previous.get("state") != "unresolved" or
@@ -283,11 +284,12 @@ def run(args, *, session, serial, revision, physical=False):
                 not previous.get("error", "").startswith("TimeoutError:") or
                 previous.get("readback_verified") is not True or
                 previous.get("other_debug_packets") != 2 or
+                (target == "checkpoint" and previous.get("nontext_type_bytes") != {"5:4": 1, "3:16": 1}) or
                 previous.get("rom_zhash") != IMAGES[target][1] or
                 previous.get("rom_bytes") != IMAGES[target][0] or
                 not previous.get("sram_before") or not previous.get("firmware") or
                 failed.with_name("usb.log").stat().st_size):
-            raise ValueError("expected reviewed silent mixed boot")
+            raise ValueError("expected reviewed silent mixed boot or checkpoint timeout")
         start = target
         receipt.update(silent_boot_receipt=str(failed), expected_sram=previous["sram_before"],
                        expected_firmware=previous["firmware"])
@@ -413,8 +415,9 @@ def main(argv=None, *, source_revision=None):
         prior.add_argument("--resume-staged", type=Path,
                            help="reviewed readback timeout before boot, verify in place without upload")
         if action == "capture":
-            prior.add_argument("--resume-silent-mixed", type=Path,
-                               help="reviewed empty mixed-PI timeout after boot, recheck and run in place")
+            prior.add_argument("--resume-silent-boot", "--resume-silent-mixed",
+                               type=Path, dest="resume_silent_mixed",
+                               help="reviewed empty mixed-PI or checkpoint timeout, recheck and boot in place")
         else:
             command.set_defaults(resume_silent_mixed=None)
         command.add_argument("--serial", required=True)
