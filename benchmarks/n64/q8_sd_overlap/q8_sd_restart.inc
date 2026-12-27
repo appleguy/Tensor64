@@ -2,12 +2,12 @@
 _Static_assert(CART_SCRATCH % PI_PAGE == 0 && PI_PAGE % PI_LIMIT == 0,
                "stock payload verification bursts must stay inside PI pages");
 
-static bool restart_stage(uint32_t lba, unsigned unit, unsigned jobs)
+static bool restart_stage(uint32_t lba, unsigned setting, unsigned jobs)
 {
     volatile uint32_t *words = UncachedAddr(ring);
     for (unsigned job = 0; job < jobs; ++job) {
-        const unsigned sector = restart_sector(unit, job);
-        const unsigned sectors = restart_sector(unit, job + 1) - sector;
+        const unsigned sector = restart_sector(setting, job);
+        const unsigned sectors = restart_sector(setting, job + 1) - sector;
         words[job * 4 + 0] = extent_dat_command(sectors);
         words[job * 4 + 1] = CART_SCRATCH + sector * SECTOR_BYTES;
         words[job * 4 + 2] = sectors * SECTOR_BYTES;
@@ -60,11 +60,14 @@ static bool restart_readback(void)
 }
 
 static bool restart_case(const char *name, unsigned source, uint32_t lba,
-                         unsigned unit, unsigned prefill)
+                         unsigned arm, unsigned setting, unsigned prefill)
 {
+#ifndef SDOV_PHASE
+    (void)arm;
+#endif
     if (!prefill_scratch(name, lba, prefill))
         return false;
-    const unsigned jobs = RESTART_CENTER / unit + 3;
+    const unsigned jobs = restart_job_count(setting);
     engine_run r = {0};
     span stage = {0};
     uint32_t end = 0;
@@ -75,7 +78,7 @@ static bool restart_case(const char *name, unsigned source, uint32_t lba,
     bool staged = false;
     if (armed) {
         stage.start = stamp();
-        staged = restart_stage(lba, unit, jobs);
+        staged = restart_stage(lba, setting, jobs);
         stage.end = stamp();
     }
     const bool started = staged && engine_start(&r, true);
@@ -93,11 +96,22 @@ static bool restart_case(const char *name, unsigned source, uint32_t lba,
             bytes_bad += expert[i] != oracle[i];
     const unsigned guard_bad = guard_errors(expert, SD_BYTES);
     const bool ok = readback && !bytes_bad && !guard_bad;
-    debugf("SDOV,RESTART,case=%s,source=%c,unit=%u,jobs=%u,"
+    debugf(
+#ifdef SDOV_PHASE
+           "SDOV,PHASE,case=%s,source=%c,arm=%u,k=%u,tail=%u,jobs=%u,"
+#else
+           "SDOV,RESTART,case=%s,source=%c,unit=%u,jobs=%u,"
+#endif
            "setup_lo=%lu,setup_hi=%lu,stage_lo=%lu,stage_hi=%lu,post_lo=%lu,post_hi=%lu,"
            "end=%lu,polls=%u,vi_in=%u,vi_out=%u,reg=0x%04x,"
            "stable=%d,clear=%d,complete=%d,trace_ok=%d,readback=%d,bytes_bad=%u,guard_bad=%u,ok=%d\n",
-           name, 'a' + source, unit, jobs, (unsigned long)r.setup.start,
+           name, 'a' + source,
+#ifdef SDOV_PHASE
+           arm, setting, PHASE_EDGES_SECTORS - setting,
+#else
+           setting,
+#endif
+           jobs, (unsigned long)r.setup.start,
            (unsigned long)r.setup.end, (unsigned long)stage.start, (unsigned long)stage.end,
            (unsigned long)r.submit.start, (unsigned long)r.submit.end, (unsigned long)end,
            r.polls, r.vi_in, r.vi_out, r.reg, r.stable, clear, complete, trace_ok, readback,
@@ -117,17 +131,23 @@ static unsigned restart_suite(unsigned *cases)
         const char *reason = prepare_oracle(&lba, offset);
         const int prefill = reason ? -1 : prefill_source(oracle);
         if (prefill < 0) {
-            debugf("SDOV,RESTART_ERROR,source=%c,reason=%s\n", 'a' + source,
+            debugf(
+#ifdef SDOV_PHASE
+                   "SDOV,PHASE_ERROR,source=%c,reason=%s\n",
+#else
+                   "SDOV,RESTART_ERROR,source=%c,reason=%s\n",
+#endif
+                   'a' + source,
                    reason ? reason : "no_distinct_source");
             return 1;
         }
         debugf("SDOV,FILE,bundle=%c,lba=%lu,sectors=%u,offset=%u,cart=0x%08x,contiguous=1,block=1\n",
                'a' + source, (unsigned long)lba, EXTENT_SECTORS, offset / SECTOR_BYTES, CART_SCRATCH);
-        for (unsigned arm = 0; arm < sizeof(restart_units) / sizeof(restart_units[0]); ++arm) {
-            const unsigned unit = restart_units[arm];
+        for (unsigned arm = 0; arm < RESTART_ARMS; ++arm) {
+            const unsigned setting = restart_arm_setting(arm);
             char name[12];
-            snprintf(name, sizeof(name), "%c%u_%u", 'a' + source, unit, arm);
-            if (!restart_case(name, source, lba, unit, (unsigned)prefill))
+            snprintf(name, sizeof(name), "%c%u_%u", 'a' + source, setting, arm);
+            if (!restart_case(name, source, lba, arm, setting, (unsigned)prefill))
                 return 1;
             ++*cases;
         }

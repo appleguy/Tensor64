@@ -448,13 +448,53 @@ static bool stream_head(uint32_t raw, unsigned before, unsigned tail, unsigned *
 #endif
 
 #ifdef SDOV_RESTART
+static const unsigned restart_offset[] = {2 * SD_BYTES, 3 * SD_BYTES};
+#ifdef SDOV_PHASE
+enum { PHASE_INTERIOR_JOBS = 8, PHASE_INTERIOR_SECTORS = 256, PHASE_EDGES_SECTORS = 400,
+       PHASE_JOBS = PHASE_INTERIOR_JOBS + 2, RESTART_POLL_US = 50 };
+_Static_assert(PHASE_INTERIOR_JOBS * PHASE_INTERIOR_SECTORS + PHASE_EDGES_SECTORS == EXTENT_SECTORS &&
+               (unsigned)PHASE_JOBS <= RING_USABLE, "phase descriptor geometry");
+static const unsigned phase_prefixes[] = {144, 145, 146, 148, 152, 160, 176, 204};
+enum { PHASE_CHOICES = sizeof(phase_prefixes) / sizeof(phase_prefixes[0]),
+       RESTART_ARMS = 2 * PHASE_CHOICES };
+
+static unsigned restart_arm_setting(unsigned arm)
+{
+    return phase_prefixes[arm < PHASE_CHOICES ? arm : RESTART_ARMS - 1 - arm];
+}
+
+static unsigned restart_job_count(unsigned setting)
+{
+    (void)setting;
+    return PHASE_JOBS;
+}
+
+static unsigned restart_sector(unsigned prefix, unsigned job)
+{
+    if (job == 0)
+        return 0;
+    if (job == PHASE_JOBS)
+        return EXTENT_SECTORS;
+    return prefix + (job - 1) * PHASE_INTERIOR_SECTORS;
+}
+#else
 enum { RESTART_PREFIX = 102, RESTART_CENTER = 2048, RESTART_TAIL_FIRST = 230,
        RESTART_TAIL_LAST = 68, RESTART_POLL_US = 50 };
 _Static_assert(RESTART_PREFIX + RESTART_CENTER + RESTART_TAIL_FIRST + RESTART_TAIL_LAST ==
                EXTENT_SECTORS, "restart descriptors cover the file window");
 _Static_assert(RESTART_CENTER / 64 + 3 <= RING_USABLE, "one publication fits the empty ring");
-static const unsigned restart_offset[] = {2 * SD_BYTES, 3 * SD_BYTES};
 static const unsigned restart_units[] = {256, 128, 64, 64, 128, 256};
+enum { RESTART_ARMS = sizeof(restart_units) / sizeof(restart_units[0]) };
+
+static unsigned restart_arm_setting(unsigned arm)
+{
+    return restart_units[arm];
+}
+
+static unsigned restart_job_count(unsigned setting)
+{
+    return RESTART_CENTER / setting + 3;
+}
 
 static unsigned restart_sector(unsigned unit, unsigned job)
 {
@@ -467,6 +507,7 @@ static unsigned restart_sector(unsigned unit, unsigned job)
         return EXTENT_SECTORS - RESTART_TAIL_LAST;
     return EXTENT_SECTORS;
 }
+#endif
 #endif
 
 #ifndef SDOV_ENGINE
@@ -811,15 +852,25 @@ int main(int argc, char **argv)
             assert(cluster == (offset + SD_BYTES - 1) / cluster_bytes - offset / cluster_bytes + 1);
         }
     }
-    const unsigned arms = sizeof(restart_units) / sizeof(restart_units[0]);
-    for (unsigned i = 0; i < arms; ++i) {
-        const unsigned unit = restart_units[i], jobs = RESTART_CENTER / unit + 3;
-        assert(unit == restart_units[arms - 1 - i]);
-        assert(restart_sector(unit, 0) == 0 && restart_sector(unit, jobs) == EXTENT_SECTORS);
+    for (unsigned i = 0; i < RESTART_ARMS; ++i) {
+        const unsigned setting = restart_arm_setting(i), jobs = restart_job_count(setting);
+        assert(setting == restart_arm_setting(RESTART_ARMS - 1 - i));
+        assert(restart_sector(setting, 0) == 0 && restart_sector(setting, jobs) == EXTENT_SECTORS);
+#ifdef SDOV_PHASE
+        assert(jobs == 10 && setting >= 144 && setting <= 204);
+        if (i && i < PHASE_CHOICES)
+            assert(setting > restart_arm_setting(i - 1));
+#endif
         for (unsigned j = 0; j < jobs; ++j) {
-            const unsigned sectors = restart_sector(unit, j+1) - restart_sector(unit, j);
+            const unsigned sectors = restart_sector(setting, j+1) - restart_sector(setting, j);
+#ifdef SDOV_PHASE
+            assert(sectors == (j == 0 ? setting : j == 9 ? 400 - setting : 256));
+            if (j > 0 && j < 9)
+                assert(restart_sector(setting, j) % 256 == setting);
+#else
             assert(sectors == (j == 0 ? RESTART_PREFIX : j == jobs - 2 ? RESTART_TAIL_FIRST :
-                               j == jobs - 1 ? RESTART_TAIL_LAST : unit));
+                               j == jobs - 1 ? RESTART_TAIL_LAST : setting));
+#endif
             assert(sectors && sectors <= 256);
             assert(extent_dat_command(sectors) == ((sectors - 1) << 4 | 5));
         }
@@ -830,7 +881,11 @@ int main(int argc, char **argv)
         assert(!stream_head(0x80000000u | jobs, 1, jobs, &head));
         assert(!stream_head(0xc0010000u | jobs, 0, jobs, &head));
     }
+#ifdef SDOV_PHASE
+    puts("SDOV,HOST_PHASE,windows=2,arms=32,jobs=10,center_groups=8,sectors=2448,head_checks=1");
+#else
     puts("SDOV,HOST_RESTART,windows=2,arms=12,jobs=11/19/35,center_groups=8,sectors=2448,head_checks=1");
+#endif
 #endif
 
     for (unsigned stride = 1; stride <= RING_USABLE; ++stride) {
@@ -2392,6 +2447,8 @@ int main(void)
     t64_status_init("q8_sd_rsp_look", T64_BUILD_SHA);
 #elif defined(SDOV_RSP)
     t64_status_init("q8_sd_rsp", T64_BUILD_SHA);
+#elif defined(SDOV_PHASE)
+    t64_status_init("q8_sd_phase", T64_BUILD_SHA);
 #elif defined(SDOV_RESTART)
     t64_status_init("q8_sd_restart", T64_BUILD_SHA);
 #elif defined(SDOV_WINDOW)
@@ -2414,7 +2471,11 @@ int main(void)
     if (usb_safe)
         debug_init_usblog();
     debugf("SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=320x128x16\n");
-#ifdef SDOV_RESTART
+#ifdef SDOV_PHASE
+    debugf("SDOV,PHASE_PLAN,windows=4896/7344,k=144/145/146/148/152/160/176/204,"
+           "center=8x256,tail=400-k,sectors=2448,jobs=10,poll_us=50,control=0x09,"
+           "vi_target=178,order=forward/reverse,cases=32\n");
+#elif defined(SDOV_RESTART)
     debugf("SDOV,RESTART_PLAN,windows=4896/7344,prefix=102,center=2048,units=256/128/64,"
            "tail=230/68,sectors=2448,poll_us=50,control=0x09,vi_target=178,"
            "order=256/128/64/64/128/256\n");
