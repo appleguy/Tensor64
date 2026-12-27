@@ -36,6 +36,7 @@ CONFIG = {2: 0, 5: 3, 6: 3, 14: 0}
 SAVE_REGION = (0x03FE0000, 32768)
 PING, HALT, REBOOT = 0xFF000000, 0xFF000001, 0xFF000002
 ROM_LIMIT = 1024 * 1024
+READ_CHUNK = 16 * 1024
 
 
 def utc():
@@ -142,12 +143,25 @@ class Wire:
             raise ValueError(f"wrong reply length for {code!r}")
         return reply
 
+    def read_range(self, base, length):
+        """Bound each USB response independently, with no retry on timeout."""
+        data = bytearray()
+        while len(data) < length:
+            pos = base + len(data)
+            size = min(READ_CHUNK, length - len(data))
+            try:
+                data.extend(self.exchange(b"m", pos, size))
+            except TimeoutError as exc:
+                buffered = len(getattr(self.link, "_rxbuf", b""))
+                raise TimeoutError(f"read at {pos:#x}, {size} B, {buffered} B buffered") from exc
+        return bytes(data)
+
     def state(self):
         config = {key: int.from_bytes(self.exchange(b"c", key), "big") for key in CONFIG}
         if config != CONFIG:
             raise ValueError(f"unexpected configuration {config}")
         # No snapshot file. Retain only the digest of the enabled SRAM bytes.
-        return digest(self.exchange(b"m", *SAVE_REGION))
+        return digest(self.read_range(*SAVE_REGION))
 
     def result(self, fixture, deadline):
         terminals = tuple(t.encode() for t in logs.terminals(fixture))
@@ -172,21 +186,26 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
         raise ValueError("firmware changed since the previous operation")
     checkpoint("check_resident")
     length, wanted = IMAGES[start]
-    if digest(wire.exchange(b"m", 0, length)) != wanted:
+    resident = wire.read_range(0, length)
+    if digest(resident) != wanted:
         raise ValueError("resident ROM differs from the expected starting image")
+    resume = "staged_receipt" in receipt
+    if resume and (target != start or resident != image):
+        raise ValueError("previously staged ROM readback mismatch")
     receipt["sram_before"] = wire.state()
     if receipt.get("expected_sram", receipt["sram_before"]) != receipt["sram_before"]:
         raise ValueError("SRAM changed since the previous operation")
     checkpoint("ping")
     wire.exchange(b"X", PING)
     receipt["state"] = "unresolved"
-    checkpoint("halt")
-    wire.exchange(b"X", HALT)
-    checkpoint("stage")
-    wire.exchange(b"M", 0, len(image), image=image)
-    checkpoint("readback")
-    if wire.exchange(b"m", 0, len(image)) != image:
-        raise ValueError("staged ROM readback mismatch")
+    if not resume:
+        checkpoint("halt")
+        wire.exchange(b"X", HALT)
+        checkpoint("stage")
+        wire.exchange(b"M", 0, len(image), image=image)
+        checkpoint("readback")
+        if wire.read_range(0, len(image)) != image:
+            raise ValueError("staged ROM readback mismatch")
     receipt["readback_verified"] = True
     checkpoint("warm_boot")
     wire.listening = True
@@ -212,7 +231,26 @@ def run(args, *, session, serial, revision, physical=False):
                    started_utc=utc(), state="unverified", serial=args.serial, target=target,
                    reservation=os.environ.get("T64_SC64_RESERVATION_NAME"),
                    revision=revision, automatic_restore=False, config_expected=CONFIG)
-    if args.after_rejected_split:
+    if args.resume_staged:
+        # A completed SDRAM upload was followed by a failed read, before
+        # REBOOT. Check the actual resident bytes in a new locked session.
+        # Never upload or HALT again on this path.
+        failed = args.resume_staged
+        previous = json.loads(failed.read_text())
+        if (previous.get("status") != "failed" or previous.get("phase") != "readback" or
+                not previous.get("error", "").startswith("TimeoutError:") or
+                previous.get("readback_verified") or previous.get("target") != target or
+                previous.get("action") != args.action or previous.get("serial") != args.serial or
+                previous.get("evidence") != mode + "-attempt" or
+                previous.get("rom_zhash") != IMAGES[target][1] or
+                previous.get("rom_bytes") != IMAGES[target][0] or
+                not previous.get("sram_before") or not previous.get("firmware") or
+                failed.with_name("usb.log").stat().st_size):
+            raise ValueError("expected a reviewed readback timeout before guest boot")
+        start = target
+        receipt.update(staged_receipt=str(failed), expected_sram=previous["sram_before"],
+                       expected_firmware=previous["firmware"])
+    elif args.after_rejected_split:
         # A human-reviewed terminal can establish *which image to look for*.
         # Do not promote the failed capture or reuse its timing. The locked
         # transition must still read back the image, firmware, config and SRAM
@@ -311,6 +349,8 @@ def main(argv=None, *, source_revision=None):
         prior.add_argument("--after", type=Path, help="completed preceding capture.json")
         prior.add_argument("--after-rejected-split", type=Path,
                            help="operator-reviewed, complete reducer terminal with rejected timing")
+        prior.add_argument("--resume-staged", type=Path,
+                           help="reviewed readback timeout before boot, verify in place without upload")
         command.add_argument("--serial", required=True)
         command.add_argument("--rom", required=True, type=Path)
         command.add_argument("--out", required=True, type=Path, help="new evidence directory")
