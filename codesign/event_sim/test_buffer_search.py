@@ -85,6 +85,14 @@ class Search(unittest.TestCase):
         limited = optimize(arms,{},width=1)
         self.assertEqual((limited.cost, limited.lower_bound), (12, 5))
 
+    def test_intersecting_pools_and_separate_buses(self):
+        r = optimize([[Option("x",1,(Lease("A",0,1),Lease("B",0,1)))]], {"A":1,"B":1})
+        with self.assertRaises(ValueError):
+            place(r, {"A":[0], "B":[63]}, atom_bytes={"A":64})
+        self.assertEqual(place(r, {"A":[0], "B":[64]}, atom_bytes={"A":64})[0,1], (64,))
+        mapping = place(r, {"A":[0], "B":[0]}, address_spaces={"A":"ram", "B":"cart"})
+        self.assertEqual(mapping[0,1], mapping[0,0])
+
 
 if __name__ == "__main__":
     unittest.main()

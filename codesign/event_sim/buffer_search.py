@@ -170,21 +170,35 @@ def optimize(bands, pools, features=(), *, width=0, start=None, finish=None):
                   min(cost, lower), trials, tuple(retained))
 
 
-def place(result, addresses, features=()):
+def place(result, addresses, features=(), *, address_spaces=None, atom_bytes=None):
     """Color equal-sized independent atoms using actual addresses, per pool.
 
     Events at the same boundary release before the next lease. The solver
     may add a lease to represent a guard or a port-specific scratch buffer.
-    No two pools may alias. The caller owns address geometry and alignment.
+    Addresses are integer byte offsets. Defaults put every pool into one
+    address space, with one byte per unit. Supply address_spaces by pool
+    for independent buses, and atom_bytes by pool to check full extents.
     """
     shared = {f.name:f for f in features}
     options = list(result.choices) + [shared[k] for k in result.features]
     live = defaultdict(list)
     available = {}
+    layout = defaultdict(list)
     for pool, cells in addresses.items():
         available[pool] = sorted(cells)
-        if len(set(available[pool])) != len(available[pool]):
-            raise ValueError(f"duplicate {pool} address")
+        space = (address_spaces or {}).get(pool)
+        unit = (atom_bytes or {}).get(pool, 1)
+        if type(unit) is not int or unit < 1:
+            raise ValueError(f"invalid {pool} atom size")
+        for a in available[pool]:
+            if type(a) is not int or a < 0:
+                raise ValueError(f"invalid {pool} address")
+            layout[space].append((a, a+unit, pool))
+    for ranges in layout.values():
+        ranges.sort()
+        for a,b in zip(ranges, ranges[1:]):
+            if b[0] < a[1]:
+                raise ValueError(f"overlapping addresses in {a[2]} and {b[2]}")
     leases = sorted(((s.begin, i, j, s) for i,o in enumerate(options) for j,s in enumerate(o.leases)),
                     key=lambda row:row[:3])
     answer = {}
