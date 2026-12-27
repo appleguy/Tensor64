@@ -30,6 +30,7 @@ SOURCES = {
     "q8_mixed_log": "scripts/q8_mixed_log.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",
+    "q8_issue_log": "scripts/q8_issue_log.py",
     "q8_capture_log": "scripts/q8_capture_log.py",
     "run_q8_capture": "scripts/run_q8_capture.py",
 }
