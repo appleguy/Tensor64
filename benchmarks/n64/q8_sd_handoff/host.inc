@@ -1,5 +1,7 @@
 static void test_prefix(void)
 {
+    assert(CART_SCRATCH == 0x02d20000 && CART_SCRATCH + SD_BYTES == 0x02e52000);
+    assert(CART_SCRATCH % PI_PAGE == 0 && CART_SCRATCH + SD_BYTES < EARLY_CART);
     static const unsigned bases[][5] = {{0,10,20,30,40},{8,18,28,38,48},{8,16,24,34,44}};
     unsigned pieces = 0;
     for (unsigned band = 0; band < 32; ++band) {
