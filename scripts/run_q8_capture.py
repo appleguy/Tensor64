@@ -45,13 +45,16 @@ IMAGES = {
     "pipe": (770048, "790351709b6413ccdd10d3d363dbeb739ecbc4755b530a760f1b5c790bfdc345"),
     "tuned": (770048, "3eddbc85a524ccaecfed7d3dcaf0d964aef7ca3436047206cec38b055c89dcb8"),
     "stream": (507904, "e675a88dbc86154a45d612331bc822a8cb8e28e833e5911425f41a1a91bd6fd7"),
+    "dense": (0x14c000, "fce65b339b1dc349fb7f8830d41d01b6a9cd059206308e8815ecf4d69993a4f2"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).
 # Direct ROM, 256-kbit SRAM, no ROM shadow or extension. Compare only.
 CONFIG = {2: 0, 5: 3, 6: 3, 14: 0}
 SAVE_REGION = (0x03FE0000, 32768)
 PING, HALT, REBOOT = 0xFF000000, 0xFF000001, 0xFF000002
-ROM_LIMIT = 1024 * 1024
+# The dense fixture ends at 0x14c000. The rest of the cartridge is outside
+# the upload window. Every image is still checked against its exact size and digest.
+ROM_LIMIT = max(length for length, _ in IMAGES.values())
 # Both observed partial responses stopped on 510-byte boundaries (7 and
 # 1 packets). Fit the 8-byte CMP header and aligned data in one packet.
 READ_CHUNK = 496
