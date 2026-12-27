@@ -49,7 +49,7 @@ def _parent_setup(tmp_path: Path):
     work = tmp_path / "work"
     arm_dir = work / "arm"
     arm_dir.mkdir(parents=True)
-    (arm_dir / "model.keras.json").write_bytes(graph_bytes)
+    (arm_dir / "model.keras.json").symlink_to(pkg_root / "inputs/ctrl/model.keras.json")
     data_sha = sha256_file(base / "manifest.json")
     resolved = {
         "arm": arm, "commit": "a" * 40, "data": {
@@ -196,3 +196,34 @@ def test_cutover_apply_hardlinks_parent_and_writes_new_arm(tmp_path, monkeypatch
     child_trace = Path(plan["stages"][0]["output"]) / "steps.jsonl"
     assert not child_trace.exists()
     assert b"".join(lines(child_trace, 4)) == (work / "run/train4/steps.jsonl").read_bytes()
+
+
+def test_run_keeps_site_and_checks_child_before_cancel(tmp_path, monkeypatch):
+    base, _, work, arm_dir, _, make_stage, pkg = _parent_setup(tmp_path)
+    make_stage(4)
+    monkeypatch.setenv("PYTHONPATH", "/existing/mcore-site:/existing/lightning")
+    plan, cfg, parent = cutover.make_plan(
+        284, 4, work, tmp_path / "cooldown", pkg, base, tmp_path / "overlay/splice.json",
+        tmp_path / "l1", python="/test/python", arm_dir=arm_dir)
+    calls = []
+
+    def missing_site(cmd, *, cwd, env, check):
+        calls.append(cmd)
+        assert check and cmd[:3] == ["/test/python", "-B", "-c"]
+        assert "check_version()" in cmd[-1] and cwd == str(pkg)
+        assert env["PYTHONPATH"] == f"{pkg}:/existing/mcore-site:/existing/lightning"
+        assert all(s["env"]["PYTHONPATH"] == env["PYTHONPATH"] for s in plan["stages"])
+        raise RuntimeError("missing child dependency")
+
+    monkeypatch.setattr(cutover, "subprocess", SimpleNamespace(run=missing_site))
+    monkeypatch.delenv("SLURM_JOB_ID", raising=False)
+    with pytest.raises(RuntimeError, match="separate Slurm"):
+        cutover.apply_plan(plan, cfg, parent, run_stages=True)
+    monkeypatch.setenv("SLURM_JOB_ID", "284")
+    with pytest.raises(RuntimeError, match="separate Slurm"):
+        cutover.apply_plan(plan, cfg, parent, run_stages=True)
+    assert not calls
+    monkeypatch.setenv("SLURM_JOB_ID", "285")
+    with pytest.raises(RuntimeError, match="missing child dependency"):
+        cutover.apply_plan(plan, cfg, parent, run_stages=True)
+    assert len(calls) == 1 and not Path(plan["new_root"]).exists()

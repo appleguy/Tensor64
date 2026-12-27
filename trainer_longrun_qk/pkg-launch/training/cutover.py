@@ -11,14 +11,14 @@ World-2 branch disabled (M6): this cutover always launches world 1; the stale
 slurm-main-w2.sh fallback is not referenced.
 
 --apply performs scancel/wait, new arm creation and parent hard-link.
---run additionally runs the new stage(s) sequentially (never done by tests).
+--run needs its own Slurm GPU allocation and checks the child interpreter
+and Megatron environment before the original job can be cancelled.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -150,7 +150,8 @@ def make_plan(job_id: int, boundary: int, work_root: Path, new_root: Path,
             "resume": str(resume),
             "steps_seed": str(stage / "steps.jsonl") if not stages else None,
             "command": cmd,
-            "env": {"PYTHONPATH": f"{Path(pkg).resolve()}",
+            "env": {"PYTHONPATH": os.pathsep.join(filter(None, (str(Path(pkg).resolve()),
+                                                               os.environ.get("PYTHONPATH")))),
                     "PYTHONDONTWRITEBYTECODE": "1"},
         })
         prev = stop
@@ -187,7 +188,7 @@ def make_plan(job_id: int, boundary: int, work_root: Path, new_root: Path,
             f"verify job {job_id} name and stop at boundary {boundary} after receipt/checkpoint",
             f"scancel {job_id} and wait for Slurm to release it",
             f"hard-link {ckpt} -> {parent_link}",
-            f"write new lineage arm {new_arm} (model.keras.json copy + resolved.json with lineage/splice)",
+            f"write new lineage arm {new_arm} (parent graph link + resolved.json with lineage/splice)",
             f"run next stage starting update {boundary + 1} (world {WORLD} only)",
         ],
     }
@@ -210,6 +211,20 @@ def apply_plan(plan: dict, new_resolved: dict, parent: dict, *,
                wait: bool = True, run_stages: bool = False,
                sync_new: bool = False) -> dict:
     job_id = plan["job_id"]
+    if run_stages:
+        allocation = os.environ.get("SLURM_JOB_ID")
+        if not allocation or allocation == str(job_id):
+            raise RuntimeError("--run requires a separate Slurm GPU allocation")
+        # Use precisely the launcher's Python, working directory and site paths.
+        # The planner can see Megatron in its own sys.path when the child cannot.
+        first = plan["stages"][0]
+        check = ("import torch, lightning.pytorch, training.fit\n"
+                 "if not torch.cuda.is_available(): raise RuntimeError('GPU unavailable')\n")
+        from n1data.megatron import PACKING
+        if new_resolved["data"].get("packing") == PACKING:
+            check += "from n1data.megatron import check_version\ncheck_version()\n"
+        subprocess.run([first["command"][0], "-B", "-c", check], cwd=plan["pkg"],
+                       env=dict(os.environ, **first["env"]), check=True)
     # Verify the expected job name when squeue knows it.
     info = subprocess.run(["squeue", "-h", "-j", str(job_id), "-o", "%j"],
                           capture_output=True, text=True, check=False)
@@ -242,7 +257,11 @@ def apply_plan(plan: dict, new_resolved: dict, parent: dict, *,
     new_arm = Path(plan["new_arm"])
     new_arm.mkdir(parents=True, exist_ok=True)
     graph_src = Path(plan["parent_arm"]) / "model.keras.json"
-    shutil.copyfile(graph_src, new_arm / "model.keras.json")
+    graph = new_arm / "model.keras.json"
+    if not graph.exists():
+        graph.symlink_to(graph_src.resolve())
+    elif sha256_file(graph) != parent["graph_sha"]:
+        raise RuntimeError("existing child graph differs from parent")
     atomic_json(new_arm / "resolved.json", new_resolved)
     checked = check_arm(new_arm)
     if checked["run_id"] != plan["new_run_id"]:
@@ -259,7 +278,7 @@ def apply_plan(plan: dict, new_resolved: dict, parent: dict, *,
             if not steps_dest.exists() and stage.get("steps_seed") and Path(stage["steps_seed"]).is_file():
                 bind_trace(steps_dest, Path(stage["steps_seed"]), int(Path(stage["resume"]).parents[1].name.removeprefix("train")))
             env = dict(os.environ, **stage["env"])
-            subprocess.run(stage["command"], env=env, check=True)
+            subprocess.run(stage["command"], env=env, cwd=plan["pkg"], check=True)
             results.append({"stop_after": stage["stop_after"], "status": "ran"})
     return {"plan": plan, "results": results}
 
