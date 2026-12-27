@@ -70,17 +70,21 @@ def geometry(depths, slots):
     return starts, tuple(rows)
 
 
-def simulate(service, depths, policy, *, split=-1, slots=None, detail=False):
+def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, queue=None):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
     only advances over the contiguous joined portion of its logical bytes.
     """
     starts, bands = geometry(depths, slots)
+    count = 2 if queue is None else queue.slots
+    if queue is not None and (count < 2 or policy != Policy()):
+        raise ValueError("the queue replaces the local piece-selection policy")
     now = ready = peak = sent = 0
     raw, posts, transfers, reads = [], [], [], []
     ack = [0]*TOP
     done = [0]*len(bands)
+    holes = [{} for _ in range(TOP)]
     stats = Counter()
 
     def post(r, j, n, band):
@@ -125,17 +129,38 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False):
         now += max(work,ticks) + (service.join if work else 0)
         stats["exposed"] += now-issue-work
         done[band] |= 1 << part
-        if offset == ack[r]:
-            ack[r] += size//SECTOR
-            if len(parts) == 2 and part == 0 and done[band] == 3:
-                ack[r] += parts[1][1]//SECTOR
-        elif part != 1 or ack[r] != parts[0][3]:
-            raise ValueError("invalid ACK gap")
+        # Completed later fragments are not a release credit. Reconnect
+        # every contiguous interval only when the first missing byte joins.
+        if offset < ack[r] or offset in holes[r]:
+            raise ValueError("overlapping joined fragments")
+        holes[r][offset] = offset+size//SECTOR
+        while ack[r] in holes[r]:
+            ack[r] = holes[r].pop(ack[r])
         if detail:
-            transfers.append(dict(band=band, part=part, slot=band%2, dest=dest,
+            transfers.append(dict(band=band, part=part, slot=band%count, dest=dest,
                                   cart=addr, size=size, need=need, head=ready, issue=issue,
                                   finish=finish, joined=now, ack=ack[r], overlap=label))
         poll()
+
+    def slot_issue(i, work, gate):
+        nonlocal now
+        fee, decision = queue.choose(bands, done, ready, i, work, gate)
+        if fee < 0:
+            raise ValueError("negative choice time")
+        now += fee
+        stats["fees"] += fee
+        if decision is None:
+            now += work
+            if not gate:
+                poll()
+            return
+        target, part = decision
+        # The current slot is still live throughout consumption. A gate
+        # starts after the consumer and may reuse that slot.
+        if not i < target < min(i+count+int(gate), len(bands)):
+            raise ValueError("PI would overwrite a live band")
+        stats["distance_"+str(target-i)] += 1
+        piece(target, part, work, "gate" if gate else "consumer")
 
     post(0,0,10-depths[0],0)
     for i,(need,parts) in enumerate(bands):
@@ -157,9 +182,14 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False):
         for k in range(len(parts)):
             if not (done[i] & (1 << k)):
                 piece(i,k)
-        if ack[rank] != parts[-1][3] + parts[-1][1]//SECTOR:
+        if ack[rank] < parts[-1][3] + parts[-1][1]//SECTOR:
             raise ValueError("unauthorized consumer")
         work = service.consumer[i]
+        if queue is not None:
+            slot_issue(i,work,False)
+            if local == 15:
+                slot_issue(i,service.gates[rank],True)
+            continue
         cross = local+1 == BANDS
         nxt = i+1
         if nxt < len(bands) and (not cross or policy.rank):
@@ -194,7 +224,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False):
                     piece(nxt,0,service.gates[rank],"gate")
                     continue
             now += service.gates[rank]
-    if ready != sent or sent != starts[-1] or ack != [BUNDLE]*TOP or len(posts) != 7:
+    if ready != sent or sent != starts[-1] or ack != [BUNDLE]*TOP or any(holes) or len(posts) != 7:
         raise ValueError("nonterminal ownership")
     result = dict(ticks=now, jobs=sent, peak=peak, stats=dict(stats))
     if detail:
