@@ -6,10 +6,30 @@ from .image_c_sd import (
     compare, matched_pi_controls, probe_rate_control, replay_benchmark_case,
     replay_observed, ticks,
 )
-from .image_c_sd_feedback import checksum_predictions, fit_no_background, simulate
+from .image_c_sd_feedback import checksum_predictions, completion, fit_no_background, simulate
 
 
 class ImageCSD(unittest.TestCase):
+    def test_lighter_background_sweep_partitions_tail_without_repricing_pi(self):
+        source = dict(case="full0", background_bytes=0, head_batches=153, first_published=12402,
+                      first_head=50917, final_head=4336462, issue=55376, observe=258710,
+                      polls=1679, other=4028138)
+        fit = checksum_predictions({"samples": [source]}, (95000, 63500),
+                                   background_sweep=True)["fits"][1]
+        arms = {arm["background_bytes"]: arm for arm in fit["arms"] if not arm["full_bundle"]}
+        light, heavy = arms[1 << 20], arms[3 << 19]
+        self.assertEqual(light["checksum"]["first_ready"], heavy["checksum"]["first_ready"])
+        self.assertEqual(light["checksum_completion"]["tail_background_requests"], 0)
+        self.assertGreater(heavy["checksum_completion"]["tail_background_requests"], 0)
+        for arm in arms.values():
+            tail = arm["checksum_completion"]
+            self.assertEqual(sum(tail[key] for key in ("expert_or_consumer_end",
+                                                      "tail_background_pi_count", "tail_other_count")),
+                             arm["checksum"]["total"])
+        run = simulate(fit_no_background(source), full_bundle=False, background_burst=32*1024,
+                       background_bytes=0, consumer_ticks=(1,) + (0,)*27)
+        self.assertEqual(completion(run)["expert_or_consumer_end"], run["last_ready"])
+
     def test_checksum_calibration_keeps_first_ready_and_prices_empty_polls(self):
         source = dict(case="full0", background_bytes=0, head_batches=153, first_published=12402,
                       first_head=50917, final_head=4336462, issue=55376, observe=258710,
