@@ -13,10 +13,10 @@ HOST_CC ?= cc
 HOST_CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 PAYLOAD = $(SOURCE_DIR)/../q8_pi_capture/payload.py
 
-.PHONY: all test cadence consumer volume join engine stream extent pace window rsp rsp-look rsp-live rsp-resident rsp-cache duo sd-slice sd-gated sd-gated-watch sd-gated-place sd-gated-order sd-gated-cross sd-gated-factor sd-gated-look sd-gated-look-watch sd-tail-release sd-bridge sd-mid sd-chain sd-chain-watch sd-chain-slots watch scan retire
+.PHONY: all test cadence consumer volume join engine stream extent pace window rsp rsp-look rsp-live rsp-resident rsp-cache duo sd-slice sd-gated sd-gated-watch sd-gated-place sd-gated-order sd-gated-cross sd-gated-factor sd-gated-look sd-gated-look-watch sd-tail-release sd-bridge sd-mid sd-chain sd-chain-watch sd-chain-slots sd-restart watch scan retire
 all: q8_sd_overlap.z64
 RSP_GUESTS := q8_sd_rsp q8_sd_rsp_look q8_sd_watch q8_sd_rsp_live q8_sd_scan q8_sd_rsp_resident q8_sd_retire q8_sd_rsp_cache q8_sd_duo q8_sd_slice q8_sd_gated q8_sd_gated_watch q8_sd_gated_place q8_sd_gated_order q8_sd_gated_cross q8_sd_gated_factor q8_sd_gated_look q8_sd_gated_look_watch q8_sd_tail_release q8_sd_bridge q8_sd_mid q8_sd_chain q8_sd_chain_watch q8_sd_chain_slots
-GUESTS := q8_sd_overlap q8_sd_cadence q8_sd_consumer q8_sd_volume q8_sd_join q8_sd_engine q8_sd_stream q8_sd_extent q8_sd_pace q8_sd_window $(RSP_GUESTS)
+GUESTS := q8_sd_overlap q8_sd_cadence q8_sd_consumer q8_sd_volume q8_sd_join q8_sd_engine q8_sd_stream q8_sd_extent q8_sd_pace q8_sd_window q8_sd_restart $(RSP_GUESTS)
 GUEST_ELFS := $(addprefix $(BUILD_DIR)/,$(addsuffix .elf,$(GUESTS)))
 
 # The packer excludes the 4 KiB boot header from --offset.
@@ -33,6 +33,7 @@ q8_sd_engine.z64: N64_ROM_TITLE = "T64 Q8 SD Engine"
 q8_sd_stream.z64: N64_ROM_TITLE = "T64 Q8 SD Stream"
 q8_sd_extent.z64: N64_ROM_TITLE = "T64 Q8 SD Extent"
 q8_sd_window.z64: N64_ROM_TITLE = "T64 Q8 SD Window"
+q8_sd_restart.z64: N64_ROM_TITLE = "T64 Q8 SD Restart"
 q8_sd_rsp.z64: N64_ROM_TITLE = "T64 Q8 SD RSP"
 q8_sd_rsp_look.z64: N64_ROM_TITLE = "T64 Q8 SD RSP Look"
 q8_sd_rsp_live.z64: N64_ROM_TITLE = "T64 Q8 SD RSP Live"
@@ -115,6 +116,10 @@ $(BUILD_DIR)/q8_sd_window.o: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -DSDOV_EXTENT -DSDOV_WINDOW -c $< -o $@
 
+$(BUILD_DIR)/q8_sd_restart.o: $(SOURCE_DIR)/q8_sd_overlap.c $(SOURCE_DIR)/q8_sd_engine.inc $(SOURCE_DIR)/q8_sd_restart.inc
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DSDOV_ENGINE -DSDOV_EXTENT -DSDOV_WINDOW -DSDOV_RESTART -c $< -o $@
+
 RSP_OBJECTS := $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(RSP_GUESTS)))
 $(addprefix $(BUILD_DIR)/,$(addsuffix .elf,$(RSP_GUESTS))): $(BUILD_DIR)/rsp_wfmt_q8_pre.o
 $(BUILD_DIR)/q8_sd_rsp_resident.elf: $(BUILD_DIR)/rsp_q8_resident.o
@@ -189,6 +194,14 @@ test: $(BUILD_DIR)/q8_sd_overlap_host q8_sd_overlap.z64
 cadence consumer volume join engine stream extent pace window: %: $(BUILD_DIR)/q8_sd_overlap_host q8_sd_%.z64
 	$(BUILD_DIR)/q8_sd_overlap_host $(BUILD_DIR)/payload.bin
 	python3 $(PAYLOAD) verify q8_sd_$@.z64
+
+sd-restart: $(BUILD_DIR)/q8_sd_restart_host q8_sd_restart.z64
+	$(BUILD_DIR)/q8_sd_restart_host $(BUILD_DIR)/payload.bin
+	python3 $(PAYLOAD) verify q8_sd_restart.z64
+
+$(BUILD_DIR)/q8_sd_restart_host: $(SOURCE_DIR)/q8_sd_overlap.c
+	@mkdir -p $(@D)
+	$(HOST_CC) $(HOST_CFLAGS) -DSDOV_RESTART $< -o $@
 
 rsp: $(BUILD_DIR)/q8_sd_rsp_host q8_sd_rsp.z64
 	$(BUILD_DIR)/q8_sd_rsp_host $(BUILD_DIR)/payload.bin

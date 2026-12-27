@@ -42,6 +42,7 @@ static bool engine_fw_wait(void)
 }
 
 #ifndef SDOV_WATCH
+#ifndef SDOV_RESTART
 static bool engine_stock_prepare(uint32_t lba)
 {
     return !list_active && !engine_recording && engine_fw_wait() &&
@@ -49,6 +50,7 @@ static bool engine_stock_prepare(uint32_t lba)
            cart_write(FW_STATUS, 'I') && engine_fw_wait() &&
            cart_write(FW_ARG0, ROM_PI + CART_SCRATCH) && cart_write(FW_ARG1, JOB_SECTORS);
 }
+#endif
 
 static bool engine_arm(void)
 {
@@ -60,7 +62,7 @@ static bool engine_arm(void)
     return true;
 }
 
-#ifndef SDOV_STREAM
+#if !defined(SDOV_STREAM) && !defined(SDOV_RESTART)
 static bool engine_list_prepare(uint32_t lba, unsigned sectors)
 {
     if (!engine_arm())
@@ -85,7 +87,7 @@ static bool engine_mark(span *s, unsigned tag)
     return ok;
 }
 
-#if !defined(SDOV_STREAM) && !defined(SDOV_WATCH)
+#if !defined(SDOV_STREAM) && !defined(SDOV_WATCH) && !defined(SDOV_RESTART)
 static bool engine_request(engine_run *r, bool stock)
 {
     r->submit.start = stamp();
@@ -128,7 +130,7 @@ static bool engine_snapshot(engine_run *r)
     return true;
 }
 
-#ifndef SDOV_WATCH
+#if !defined(SDOV_WATCH) && !defined(SDOV_RESTART)
 /* Explicitly replace the previous bytes in cart SDRAM with a different
  * contiguous part of the same file. Verify this fill before timing so that
  * a no-op read cannot pass by inheriting the preceding case. */
@@ -228,6 +230,8 @@ static bool engine_start(engine_run *r, bool record)
 
 #ifdef SDOV_STREAM
 #include "q8_sd_stream.inc"
+#elif defined(SDOV_RESTART)
+#include "q8_sd_restart.inc"
 #elif !defined(SDOV_WATCH)
 static bool engine_case(const char *name, uint32_t lba, bool stock, unsigned sectors,
                         bool record, bool warm)

@@ -26,9 +26,11 @@ enum {
 
 #if defined(SDOV_WINDOW) || !defined(__mips__)
 enum { WINDOW_BYTES = SD_BYTES, HYBRID_PLAN = 3 };
+#if !defined(SDOV_RESTART) || !defined(__mips__)
 static const uint16_t hybrid_prefix[] = {
     0, 102, 358, 614, 870, 1126, 1382, 1638, 1894, 2150, 2380, EXTENT_SECTORS,
 };
+#endif
 
 #ifdef SDOV_DUO
 enum {
@@ -195,15 +197,16 @@ static uint32_t tail_release_idle(uint32_t start, uint32_t count, uint32_t minim
 #endif
 
 #if !defined(SDOV_DUO) || !defined(__mips__)
-static unsigned window_cluster_sample(unsigned cluster, unsigned cluster_bytes)
+static unsigned window_cluster_sample(unsigned offset, unsigned cluster, unsigned cluster_bytes)
 {
     if (cluster == 0)
-        return WINDOW_BYTES;
-    return (WINDOW_BYTES / cluster_bytes + cluster) * cluster_bytes;
+        return offset;
+    return (offset / cluster_bytes + cluster) * cluster_bytes;
 }
 #endif
 #endif
 
+#if !defined(SDOV_RESTART) || !defined(__mips__)
 typedef struct {
     const char *name;
     unsigned jobs, first_jobs, first_sectors, second_sectors;
@@ -258,6 +261,7 @@ static unsigned extent_job_fence(const extent_plan *plan, unsigned band_end)
     unsigned second_bytes = plan->second_sectors * SECTOR_BYTES;
     return plan->first_jobs + (band_end - split + second_bytes - 1) / second_bytes;
 }
+#endif
 
 #ifdef SDOV_GATED_LOOK
 static bool duo_look_ready(bool enabled, unsigned band, unsigned observed, unsigned fence)
@@ -306,7 +310,7 @@ static int prefill_source(const uint8_t *data)
 }
 #endif
 
-#if (defined(SDOV_ENGINE) && !defined(SDOV_STREAM)) || !defined(__mips__)
+#if (defined(SDOV_ENGINE) && !defined(SDOV_STREAM) && !defined(SDOV_RESTART)) || !defined(__mips__)
 /* One previously empty queue, one submitted job, zero wrap. */
 static int engine_status(bool stock, uint32_t raw)
 {
@@ -342,6 +346,9 @@ static unsigned pace_delay(unsigned arm)
 }
 #endif
 
+#endif
+
+#if defined(SDOV_STREAM) || defined(SDOV_RESTART) || !defined(__mips__)
 static bool stream_head(uint32_t raw, unsigned before, unsigned tail, unsigned *head)
 {
     unsigned seen = (raw >> 16) & 63;
@@ -350,6 +357,28 @@ static bool stream_head(uint32_t raw, unsigned before, unsigned tail, unsigned *
         return false;
     *head = seen;
     return true;
+}
+#endif
+
+#ifdef SDOV_RESTART
+enum { RESTART_PREFIX = 102, RESTART_CENTER = 2048, RESTART_TAIL_FIRST = 230,
+       RESTART_TAIL_LAST = 68, RESTART_POLL_US = 50 };
+_Static_assert(RESTART_PREFIX + RESTART_CENTER + RESTART_TAIL_FIRST + RESTART_TAIL_LAST ==
+               EXTENT_SECTORS, "restart descriptors cover the file window");
+_Static_assert(RESTART_CENTER / 64 + 3 <= RING_USABLE, "one publication fits the empty ring");
+static const unsigned restart_offset[] = {2 * SD_BYTES, 3 * SD_BYTES};
+static const unsigned restart_units[] = {256, 128, 64, 64, 128, 256};
+
+static unsigned restart_sector(unsigned unit, unsigned job)
+{
+    const unsigned centers = RESTART_CENTER / unit;
+    if (job == 0)
+        return 0;
+    if (job <= centers + 1)
+        return RESTART_PREFIX + (job - 1) * unit;
+    if (job == centers + 2)
+        return EXTENT_SECTORS - RESTART_TAIL_LAST;
+    return EXTENT_SECTORS;
 }
 #endif
 
@@ -413,6 +442,8 @@ static bool can_join(unsigned bg, unsigned total)
 #endif
 #endif
 
+#endif
+
 #if defined(SDOV_CADENCE) || defined(SDOV_EXTENT) || !defined(__mips__)
 static unsigned guard_errors(const volatile uint8_t *data, unsigned bytes)
 {
@@ -433,6 +464,7 @@ static void set_guards(volatile uint8_t *data, unsigned bytes)
 }
 #endif
 
+#ifndef SDOV_ENGINE
 #ifdef SDOV_DUO
 static void duo_poison_destination(uint8_t *data, const uint8_t *oracle, unsigned bytes)
 {
@@ -648,9 +680,9 @@ int main(int argc, char **argv)
     for (unsigned sectors = 1; sectors <= 1024; sectors *= 2) {
         unsigned cluster_bytes = sectors * SECTOR_BYTES;
         unsigned cluster = 0;
-        for (unsigned sample = window_cluster_sample(0, cluster_bytes);
+        for (unsigned sample = window_cluster_sample(WINDOW_BYTES, 0, cluster_bytes);
              sample < WINDOW_BYTES + SD_BYTES;
-             sample = window_cluster_sample(++cluster, cluster_bytes)) {
+             sample = window_cluster_sample(WINDOW_BYTES, ++cluster, cluster_bytes)) {
             assert(sample % SECTOR_BYTES == 0 && sample >= WINDOW_BYTES);
             assert(sample / cluster_bytes == WINDOW_BYTES / cluster_bytes + cluster);
             assert(cluster ? sample % cluster_bytes == 0 : sample == WINDOW_BYTES);
@@ -659,6 +691,43 @@ int main(int argc, char **argv)
                           WINDOW_BYTES / cluster_bytes + 1);
     }
     puts("SDOV,HOST_WINDOW,cluster_shapes=11,valid_samples=1");
+
+#ifdef SDOV_RESTART
+    for (unsigned i = 0; i < sizeof(restart_offset) / sizeof(restart_offset[0]); ++i) {
+        const unsigned offset = restart_offset[i];
+        assert(offset / SECTOR_BYTES == (i ? 7344 : 4896));
+        for (unsigned sectors = 1; sectors <= 1024; sectors *= 2) {
+            const unsigned cluster_bytes = sectors * SECTOR_BYTES;
+            unsigned cluster = 0;
+            for (unsigned sample = window_cluster_sample(offset, 0, cluster_bytes);
+                 sample < offset + SD_BYTES;
+                 sample = window_cluster_sample(offset, ++cluster, cluster_bytes))
+                assert(sample % SECTOR_BYTES == 0 &&
+                       sample / cluster_bytes == offset / cluster_bytes + cluster);
+            assert(cluster == (offset + SD_BYTES - 1) / cluster_bytes - offset / cluster_bytes + 1);
+        }
+    }
+    const unsigned arms = sizeof(restart_units) / sizeof(restart_units[0]);
+    for (unsigned i = 0; i < arms; ++i) {
+        const unsigned unit = restart_units[i], jobs = RESTART_CENTER / unit + 3;
+        assert(unit == restart_units[arms - 1 - i]);
+        assert(restart_sector(unit, 0) == 0 && restart_sector(unit, jobs) == EXTENT_SECTORS);
+        for (unsigned j = 0; j < jobs; ++j) {
+            const unsigned sectors = restart_sector(unit, j+1) - restart_sector(unit, j);
+            assert(sectors == (j == 0 ? RESTART_PREFIX : j == jobs - 2 ? RESTART_TAIL_FIRST :
+                               j == jobs - 1 ? RESTART_TAIL_LAST : unit));
+            assert(sectors && sectors <= 256);
+            assert(extent_dat_command(sectors) == ((sectors - 1) << 4 | 5));
+        }
+        unsigned head;
+        assert(stream_head(0x80008000u | jobs, 0, jobs, &head) && head == 0);
+        assert(stream_head(0x80000000u | jobs << 16 | jobs, jobs - 1, jobs, &head) && head == jobs);
+        assert(!stream_head(0x80008000u | jobs << 16 | jobs, jobs - 1, jobs, &head));
+        assert(!stream_head(0x80000000u | jobs, 1, jobs, &head));
+        assert(!stream_head(0xc0010000u | jobs, 0, jobs, &head));
+    }
+    puts("SDOV,HOST_RESTART,windows=2,arms=12,jobs=11/19/35,center_groups=8,sectors=2448,head_checks=1");
+#endif
 
     for (unsigned stride = 1; stride <= RING_USABLE; ++stride) {
         unsigned sent = 0, observed = 0;
@@ -1013,7 +1082,7 @@ _Static_assert(RECORD_CAPACITY > 2 * JOBS + 37 + BACKGROUND_BYTES / 16384 + BAND
 static inline uint32_t stamp(void)
 {
     uint32_t v;
-#ifdef SDOV_RSP
+#if defined(SDOV_RSP) || defined(SDOV_RESTART)
     uint32_t raw;
     __asm__ volatile(".set push\n\t.set noreorder\n\tmfc0 %0,$9\n\tnop\n\tnop\n\t"
                      "or %1,%0,$0\n\t.set pop" : "=&r"(raw), "=r"(v) :: "memory");
@@ -1181,7 +1250,9 @@ static bool firmware_sd_op(unsigned operation, uint32_t *result)
 }
 
 #ifdef SDOV_EXTENT
+#ifndef SDOV_RESTART
 static const extent_plan *active_extent;
+#endif
 
 static bool prefill_fw_wait(void)
 {
@@ -1251,7 +1322,11 @@ static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sect
 /* Use the ordinary file read to obtain independent MCU/firmware reference
  * bytes. The cluster walk binds raw descriptor sectors to that same file. */
 #ifndef SDOV_DUO
-static const char *prepare_oracle(uint32_t *lba)
+static const char *prepare_oracle(uint32_t *lba
+#ifdef SDOV_WINDOW
+                                  , unsigned read_offset
+#endif
+                                  )
 {
     FIL file;
     if (f_open(&file, "Tensor64 N1.z64", FA_READ) != FR_OK)
@@ -1260,7 +1335,7 @@ static const char *prepare_oracle(uint32_t *lba)
     FATFS *fs = file.obj.fs;
     unsigned csize = fs->csize;
 #ifdef SDOV_WINDOW
-    if (!csize || file.obj.sclust < 2 || f_size(&file) < WINDOW_BYTES + SD_BYTES)
+    if (!csize || file.obj.sclust < 2 || f_size(&file) < read_offset + SD_BYTES)
         goto finish;
 #else
     uint32_t first = file.obj.sclust;
@@ -1276,9 +1351,9 @@ static const char *prepare_oracle(uint32_t *lba)
     unsigned cluster_bytes = csize * SECTOR_BYTES;
 #ifdef SDOV_WINDOW
     uint32_t first = 0;
-    for (unsigned cluster = 0, sample_offset = WINDOW_BYTES;
-         sample_offset < WINDOW_BYTES + SD_BYTES;
-         sample_offset = window_cluster_sample(++cluster, cluster_bytes)) {
+    for (unsigned cluster = 0, sample_offset = read_offset;
+         sample_offset < read_offset + SD_BYTES;
+         sample_offset = window_cluster_sample(read_offset, ++cluster, cluster_bytes)) {
         uint8_t sample;
         UINT got;
         if (f_lseek(&file, sample_offset) != FR_OK ||
@@ -1291,10 +1366,9 @@ static const char *prepare_oracle(uint32_t *lba)
             goto finish;
     }
     uint64_t start = (uint64_t)fs->database + (uint64_t)(first - 2) * csize +
-                     (WINDOW_BYTES % cluster_bytes) / SECTOR_BYTES;
+                     (read_offset % cluster_bytes) / SECTOR_BYTES;
     if (start + EXTENT_SECTORS > (1ull << 32))
         goto finish;
-    const unsigned read_offset = WINDOW_BYTES;
 #else
     unsigned clusters = (SD_BYTES + cluster_bytes - 1) / cluster_bytes;
     uint64_t start = (uint64_t)fs->database + (uint64_t)(first - 2) * csize;
@@ -2116,6 +2190,8 @@ int main(void)
     t64_status_init("q8_sd_rsp_look", T64_BUILD_SHA);
 #elif defined(SDOV_RSP)
     t64_status_init("q8_sd_rsp", T64_BUILD_SHA);
+#elif defined(SDOV_RESTART)
+    t64_status_init("q8_sd_restart", T64_BUILD_SHA);
 #elif defined(SDOV_WINDOW)
     t64_status_init("q8_sd_window", T64_BUILD_SHA);
 #elif defined(SDOV_EXTENT)
@@ -2136,7 +2212,11 @@ int main(void)
     if (usb_safe)
         debug_init_usblog();
     debugf("SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=320x128x16\n");
-#ifdef SDOV_PACE
+#ifdef SDOV_RESTART
+    debugf("SDOV,RESTART_PLAN,windows=4896/7344,prefix=102,center=2048,units=256/128/64,"
+           "tail=230/68,sectors=2448,poll_us=50,control=0x09,vi_target=178,"
+           "order=256/128/64/64/128/256\n");
+#elif defined(SDOV_PACE)
     debugf("SDOV,PACE_PLAN,jobs=8,sectors=16,control=0x09,vi_target=178,poll_us=4,gaps=queued/0/20/80\n");
 #elif defined(SDOV_STREAM)
     debugf("SDOV,STREAM_PLAN,jobs=8,sectors=16,control=0x09,vi_target=178,polls=4/50,gap_us=50\n");
@@ -2323,7 +2403,7 @@ int main(void)
 
     bool mounted = false;
     bool release_card = false;
-#ifndef SDOV_DUO
+#if !defined(SDOV_DUO) && !defined(SDOV_RESTART)
     uint32_t lba = 0;
 #endif
     if (!reason && get_memory_size() < 8 * 1024 * 1024)
@@ -2361,11 +2441,16 @@ int main(void)
                 reason = "sd_mount";
             else if (!firmware_sd_op(2, &flags) || (flags & 7) != 7)
                 reason = "sd_block_address";
-            else
 #ifdef SDOV_DUO
+            else
                 reason = duo_prepare();
-#else
-                reason = prepare_oracle(&lba);
+#elif !defined(SDOV_RESTART)
+            else
+                reason = prepare_oracle(&lba
+#ifdef SDOV_WINDOW
+                                        , WINDOW_BYTES
+#endif
+                                        );
 #endif
         }
     }
@@ -2409,6 +2494,8 @@ int main(void)
         errors = duo_place_suite(&cases, true);
 #elif defined(SDOV_DUO)
         errors = duo_suite(&cases);
+#elif defined(SDOV_RESTART)
+        errors = restart_suite(&cases);
 #elif defined(SDOV_ENGINE)
         debugf("SDOV,FILE,lba=%lu,sectors=2448,contiguous=1,block=1\n", (unsigned long)lba);
         errors = engine_suite(lba, &cases);
