@@ -1,6 +1,8 @@
 """CPU fixtures for the production DAG's fresh arm and stage handoffs."""
 import json
+import os
 from pathlib import Path
+import runpy
 from unittest.mock import patch
 
 from mlflow.tracking import MlflowClient
@@ -11,6 +13,18 @@ from training.identity import check_arm, sha256_file
 from training.mlflow_hook import _stage_control
 
 BASE = longrun.PACKAGE / "inputs/ctrl"
+
+
+def test_linked_launcher_keeps_the_selected_package(tmp_path):
+    package = tmp_path / "pkg-launch"
+    launcher = package / "training/longrun.py"
+    launcher.parent.mkdir(parents=True)
+    launcher.symlink_to(longrun.__file__)
+    view = runpy.run_path(str(launcher), run_name="training.linked_launcher")
+    recipe = view["Recipe"](env={}, looks=[256, 8192], parent_step=None, stop=8192)
+    first = recipe.environment()["PYTHONPATH"].split(os.pathsep)[0]
+    assert Path(first) == package.resolve()
+    assert view["L1"] == tmp_path.resolve() / "work/trainer_core/l1"
 
 
 def setup_run(tmp_path, **overrides):

@@ -13,7 +13,8 @@ from .identity import atomic_json, atomic_write, check_arm, run_id_of, sha256_fi
 from .lineage import load_overlay, splice_digest, validate_overlay, validate_splice_spec
 from .recovery import validate_terminal_receipt
 
-PACKAGE = Path(__file__).resolve().parents[1]
+# The launcher can be a shared symlink while fit.py and the reader belong to this deployment.
+PACKAGE = Path(__file__).parents[1].resolve()
 L1 = PACKAGE.parent / "work/trainer_core/l1"
 
 
