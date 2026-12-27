@@ -295,6 +295,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         return bases[ordinal] + offset
 
     prefix_sectors = sum(sectors[:FIRST_JOBS])
+    range_case = handoff and name in handoff.RANGE_NAMES
     gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
     prepare = name.startswith("gated") or sources is not None
@@ -358,14 +359,19 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
             if target == cold_windows:
                 return
             retired = sum(SECTORS) if target == bundle else offset//512
-            if posted == FIRST_JOBS-pages[target] and retired == sum(SECTORS):
+            # The previous full list ends exactly where the next list
+            # starts. A high-first join never crosses an outstanding hole.
+            if (posted == FIRST_JOBS-pages[target] and retired == sum(SECTORS)
+                    and (not range_case or len(observed) >= job_starts[target])):
                 publish(index, jobs_per_window-FIRST_JOBS, retired)
             elif not posted and target == 2 and name.startswith("pair"):
                 if index != 2*BANDS:
                     return
                 publish(index, JOBS, retired)
             elif (not posted and target == bundle+1
-                  and len(observed) >= min(job_starts[bundle]+jobs_per_window-2, job_starts[target])
+                  and len(observed) >= (job_starts[bundle]+FIRST_JOBS-pages[bundle]
+                                        if range_case and name.startswith("r") else
+                                        min(job_starts[bundle]+jobs_per_window-2, job_starts[target]))
                   and retired >= prefix_sectors):
                 publish(index, FIRST_JOBS-pages[target], retired)
             else:
@@ -1135,7 +1141,7 @@ def _chain_tile(rows, name, hot=False):
 def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False,
                  partition=False, phase_cuts=False, balance=False, resident=False, all_hot=False,
                  distinct=False, prefix=False, handoff=None, rank=False, depth_sweep=False, long_first=False,
-                 choice=False):
+                 choice=False, range_release=False):
     rows = _PeekRows(lines) if probes or handoff else iter(lines)
     resident = resident or prefix or bool(handoff)
     phase_cuts = phase_cuts or distinct
@@ -1148,14 +1154,15 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         if handoff:
             names, clear = handoff.RANK_NAMES if rank else handoff.NAMES, PREFIX_CLEAR
             if depth_sweep:
-                names = (handoff.CHOICE_NAMES if choice else
+                names = (handoff.RANGE_NAMES if range_release else handoff.CHOICE_NAMES if choice else
                          handoff.LONG_NAMES if long_first else handoff.DEPTH_NAMES)
             if watch:
                 names = handoff.WATCH_NAMES
             lengths = "/".join(str(handoff.demand(name)) for name in names)
             plans = tuple(p.replace("/".join(PREFIX_NAMES), "/".join(names))
                           .replace("40/39/39/40", lengths)
-                          for p in PREFIX_PLANS[:-1]) + (handoff.CHOICE_PLANS if choice else
+                          for p in PREFIX_PLANS[:-1]) + (handoff.RANGE_PLANS if range_release else
+                                                         handoff.CHOICE_PLANS if choice else
                                                          handoff.LONG_PLANS if long_first else
                                                          handoff.DEPTH_PLANS if depth_sweep else
                                                          handoff.RANK_PLANS if rank else (handoff.PLAN,))

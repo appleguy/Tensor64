@@ -46,13 +46,20 @@ CHOICE_NAMES = ("b33_0","r33_1","t33_2","b43_3","r43_4","t43_5",
                 "t43_6","r43_7","b43_8","t33_9","r33_10","b33_11")
 CHOICE_PLANS = (DEPTH_PLANS[0].replace("/".join(DEPTH_NAMES), "/".join(CHOICE_NAMES)),
                 "SDOV,RANK_PLAN,used=63/63/63/127/127/127/127/127/127/63/63/63")
-DEEP = frozenset(DEPTH_NAMES + LONG_NAMES + CHOICE_NAMES)
+RANGE_NAMES = ("g43_0","r43_1","g32_2","r32_3","g33_4","r33_5",
+               "r33_6","g33_7","r32_8","g32_9","r43_10","g43_11")
+RANGE_PLANS = (DEPTH_PLANS[0].replace("/".join(DEPTH_NAMES), "/".join(RANGE_NAMES)),
+               "SDOV,RANK_PLAN,used=127/127/31/31/63/63/63/63/31/31/127/127",
+               "SDOV,RANGE_PLAN,g=min(8;10-d),r=6-d,tail=10-d,prefix_ack=1424,tail_ack=2448")
+DEEP = frozenset(DEPTH_NAMES + LONG_NAMES + CHOICE_NAMES + RANGE_NAMES)
 
 
 def carry_mask(name):
     """Derive policy independently of both the reported mask and PI order."""
     if name in CHOICE_NAMES:
         return {"b": 0, "r": 8, "t": 14}[name[0]]
+    if name in RANGE_NAMES:
+        return 12 if name[1:3] == "32" else 14
     return 15 if name in LONG_NAMES and name.startswith("l") else 0
 
 
@@ -177,7 +184,7 @@ def read(rows, name):
             or t["second_lo"]-t["post_hi"] < window.SECOND or t["router_lo"]-t["post_hi"] < window.OBSERVE):
         raise ValueError("incorrect early-list timing, switch or terminal HEAD")
     choice = {}
-    if name in CHOICE_NAMES:
+    if name in CHOICE_NAMES or name in RANGE_NAMES:
         c = sd.record(next(rows, ""), "CHOICE", "case code ranks lo hi mask")
         a, b, _, _ = hot(name)
         slots = DEPTH_SLOTS[0][:a] + DEPTH_SLOTS[1][:b]

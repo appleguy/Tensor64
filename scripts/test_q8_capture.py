@@ -1028,9 +1028,10 @@ def handoff_rows(name, origin, end, demand, first):
            f"first_done={first_done},second_lo={post+1610483},second_done={at+6},router_lo={gate},"
            f"router_head={n},join_hi={gate+12},switch_lo={gate+13},switch_hi={gate+14},"
            f"demand_lo={origin},demand_hi={end},end_head={first},ok=1")
-    if name in h.CHOICE_NAMES:
-        code, mask = (450,63) if name[1:3] == "33" else (575,127)
-        ranks = {"b":0, "r":8, "t":14}[name[0]]
+    if name in h.CHOICE_NAMES or name in h.RANGE_NAMES:
+        code, mask = {"32":(425,31), "33":(450,63), "43":(575,127)}[name[1:3]]
+        ranks = ((12 if code == 425 else 14) if name in h.RANGE_NAMES else
+                 {"b":0, "r":8, "t":14}[name[0]])
         yield (f"SDOV,CHOICE,case={name},code={code},ranks={ranks},lo={gate+13},"
                f"hi={gate+14},mask={mask}")
     yield f"{prefix}POLLS,case={name},total={int(bool(n))},retained={int(bool(n))},head={n}"
@@ -1060,9 +1061,9 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False,
                 tile=False, probes=False, hot=False, partition=False, phase_cuts=False, balance=False, resident=False,
                 all_hot=False, distinct=False, prefix=False, handoff=False, rank=False, depth_sweep=False,
-                long_first=False, choice=False):
+                long_first=False, choice=False, range_release=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
-    depth_sweep = depth_sweep or long_first or choice
+    depth_sweep = depth_sweep or long_first or choice or range_release
     handoff = handoff or rank or depth_sweep
     resident = resident or prefix or handoff
     phase_cuts = phase_cuts or distinct
@@ -1217,12 +1218,16 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             if choice:
                 names = h.CHOICE_NAMES
                 lengths = "34/34/34/33/33/33/33/33/33/34/34/34"
+            if range_release:
+                names = h.RANGE_NAMES
+                lengths = "33/33/35/35/34/34/34/34/35/35/33/33"
             if watch:
                 names = h.WATCH_NAMES
                 lengths += "/" + lengths
             rows = [r.replace("0x02000000", "0x02d20000") for r in rows]
             rows[3:4] = [r.replace("/".join(duo.PREFIX_NAMES), "/".join(names)).replace(
                 "40/39/39/40", lengths) for r in duo.PREFIX_PLANS[:-1]]+(
+                    list(h.RANGE_PLANS) if range_release else
                     list(h.CHOICE_PLANS) if choice else list(h.LONG_PLANS) if long_first else
                     list(h.DEPTH_PLANS) if depth_sweep else
                     list(h.WATCH_PLANS) if watch else list(h.RANK_PLANS) if rank else [h.PLAN])
@@ -1405,6 +1410,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             minimum = duo.TAIL_MIN[case_no]
             tail_band = 28 if minimum else 27
         def frontier(i):
+            if range_release and name.startswith("r") and i < 13:
+                return sent-2
             if pinned and i == 0:
                 return int(polls > 0)
             if probes and 69 <= i < 102:
@@ -1441,6 +1448,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             def first_piece(band):
                 # All eligible in this synthetic sweep. Fixed physical page cuts.
                 selected = (long_first and name.startswith("l") or
+                            range_release and j >= (2 if name[1:3] == "32" else 1) or
                             choice and (name[0] == "t" and j > 0 or name[0] == "r" and j == 3))
                 return int(selected and band in (5,10,15,18,22))
             for b, chunks in enumerate(plan):
@@ -1775,6 +1783,7 @@ class Capture(unittest.TestCase):
                        "sd-depth": b"T64STATUS1T64WORK1sd-depth",
                        "sd-long": b"T64STATUS1T64WORK1sd-long",
                        "sd-choice": b"T64STATUS1T64WORK1sd-choice",
+                       "sd-range": b"T64STATUS1T64WORK1sd-range",
                        "sd-chain-resident-watch": b"T64STATUS1T64WORK1sd-chain-resident-watch",
                        "sd-chain-all-hot": b"T64STATUS1T64WORK1sd-chain-all-hot",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
@@ -3249,6 +3258,23 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-long", raw.replace(old,new,1))
+
+    def test_range_release_keeps_joined_ack_with_shorter_head(self):
+        raw = duo_fixture(range_release=True)
+        cases = runner.logs.verify("sd-range",raw)["cases"]
+        self.assertEqual(len(cases),12)
+        for case in cases:
+            a, b = int(case["case"][1]), int(case["case"][2])
+            self.assertEqual(case["handoff"]["choice"]["ranks"], 12 if b == 2 else 14)
+            self.assertEqual(case["publications"][1]["ack_sectors"], 1428)
+            early = case["case"].startswith("r")
+            self.assertEqual(case["publications"][1]["head"], 18-a-2*early)
+        for old, new in [(b"r=6-d,", b"r=5-d,"), (b"code=425,ranks=12", b"code=425,ranks=14"),
+                         (b"head=12,ack=1428",b"head=12,ack=1423"),
+                         (b"head=12,ack=1428",b"head=9,ack=1428")]:
+            self.assertIn(old,raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-range", raw.replace(old,new,1))
 
     def test_choice_uses_routed_depths_and_actual_rank_order(self):
         raw = duo_fixture(choice=True)
