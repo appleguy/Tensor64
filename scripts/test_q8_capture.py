@@ -914,10 +914,12 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
 
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
                 release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False,
-                tile=False, probes=False, hot=False, partition=False, phase_cuts=False, balance=False, resident=False):
+                tile=False, probes=False, hot=False, partition=False, phase_cuts=False, balance=False, resident=False,
+                all_hot=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
     partition = partition or phase_cuts or balance or resident
-    tile = tile or probes or hot or partition
+    tile = tile or probes or hot or partition or all_hot
+    resident = resident or all_hot
     watch = watch or (partition and not (balance or resident))
     slots = slots or length or tile
     chain = chain or slots
@@ -992,7 +994,18 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         rows = rows[:3] + [duo.CHAIN_PLAN, "SDOV,CHAIN_PREFLIGHT,a_offset=4896,b_offset=7344,"
                            "a_lba=8992,b_lba=11440,whole=0,checked=1", file_a, file_b,
                            file_a.replace("bundle=a", "bundle=c"), file_b.replace("bundle=b", "bundle=d")]
-        for kind, cuts in (layouts.items() if partition else [("", duo.SECTORS)]):
+        def check_hot(name, phase):
+            for j, cart in enumerate(duo.HOT_BASES):
+                rows.append(f"SDOV,HOT_CHECK,case={name},phase={phase},ordinal={j},source={'abab'[j]},"
+                            f"lba={8992+2448*(j%2)},cart={cart:#010x},sectors=2448,"
+                            "bytes_bad=0,guard_bad=0,cart_guard_bad=0,ok=1")
+
+        if all_hot:
+            rows[4] = ("SDOV,HOT_PREFLIGHT,a_offset=4896,b_offset=7344,a_lba=8992,b_lba=11440,"
+                       "sectors=2448,contiguous=1,block=1")
+            for j, cart in enumerate(duo.HOT_BASES):
+                rows[5+j] = rows[5+j].replace("0x02000000", f"{cart:#010x}")
+        for kind, cuts in (() if all_hot else layouts.items() if partition else [("", duo.SECTORS)]):
             label = f"kind={kind}," if kind else ""
             first = 0
             for job, n in enumerate(cuts, len(cuts)):
@@ -1000,10 +1013,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 rows.append(f"SDOV,SLICE_ORACLE,{label}job={job},first={first},sectors={n},"
                             f"equal={equal},different={n-equal}")
                 first += n
-        if not partition:
+        if not partition and not all_hot:
             rows.append("SDOV,EXTENT,kind=hybrid,jobs=11")
         for j in range(4):
-            code = (duo.RESIDENT_CODE if resident else duo.BALANCE_CODE if balance else
+            code = (duo.ALL_HOT_CODE if all_hot else duo.RESIDENT_CODE if resident else duo.BALANCE_CODE if balance else
                     duo.PARTITION_CODE if partition else duo.CHAIN_PROBE_CODE if probes else
                     duo.CHAIN_TILE_WATCH_CODE if tile and coarse else
                     duo.CHAIN_TILE_CODE if tile else 0x800ac1a0 if slots else
@@ -1017,6 +1030,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                          file_a.replace("bundle=a", "bundle=b"), file_b.replace("bundle=b", "bundle=c"),
                          file_a.replace("bundle=a", "bundle=d")]
             rows[3:4] = duo.CHAIN_HOT_PLANS
+        elif all_hot:
+            names = duo.RESIDENT_NAMES
+            rows[3:4] = duo.ALL_HOT_PLANS
+            check_hot("stage", "load")
         elif resident:
             names = duo.RESIDENT_NAMES
             rows[3:4] = duo.RESIDENT_PLANS
@@ -1085,7 +1102,9 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             destinations = []
         policy = "single" if gated else name[:-1]
         single = policy == "single"
-        for bundle, source in (("a", 6545), ("b", b_lba+1)):
+        if all_hot:
+            check_hot(name, "before")
+        for bundle, source in (() if all_hot else (("a", 6545), ("b", b_lba+1))):
             if bundle == "b" and single:
                 continue
             if order:
@@ -1107,7 +1126,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         if resident:
             rows.append(f"SDOV,CHAIN_KERNEL,case={name},mode={name[:-1]},lo={origin-50},hi={origin-10},total=40")
         if tile:
-            mode = "tile" if hot or probes or partition else name[:-1]
+            mode = "tile" if hot or probes or partition or all_hot else name[:-1]
             early = 2192 if mode == "tile" else 0
             rows.append(f"SDOV,CHAIN_TILE,case={name},mode={mode},launches=2304,reads=2304,"
                         f"early={early},fills=112,drains=112,ok=1")
@@ -1153,7 +1172,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 cut = min(end, (start//sd.PAGE+1)*sd.PAGE)
                 yield [(start, cut-start)] + ([(cut, end-cut)] if cut < end else [])
 
-        if not hot:
+        if not hot and not all_hot:
             publish(jobs)
             poll(0)
             poll(jobs-2)
@@ -1174,6 +1193,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         late = False
         hooks, not_carried = [], set()
         bases = (sd.BASE,)*len(indices) if single else duo.CART
+        if all_hot:
+            bases = tuple(a-sd.BASE for a in duo.HOT_BASES)
         if hot:
             bases = (duo.HOT_CART,) + bases[1:]
             post_band = 0 if name.startswith("early") else 28
@@ -1196,7 +1217,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                     post_hi = t & sd.MASK
                     if i:
                         poll(9)
-                if chain and not (hot and j == 0):
+                if chain and not all_hot and not (hot and j == 0):
                     if j == 2 and b == 0 and name.startswith("pair"):
                         publish(11, i, 2448)
                         poll(33)
@@ -1205,7 +1226,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                             publish(6, i, 102*(b+1))
                         if b == 27:
                             publish(jobs-6, i, 2448)
-                elif not hot and i == trigger:
+                elif not hot and not all_hot and i == trigger:
                     dispatch = head
                     publish(6 if single else 11)
                     if j:
@@ -1303,6 +1324,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             rows.extend(hooks)
             if slots:
                 rows.extend(destinations)
+            if all_hot:
+                for j, cart in enumerate(duo.HOT_BASES):
+                    rows.append(f"SDOV,CHAIN_HOT_END,case={name},ordinal={j},source={'abab'[j]},"
+                                f"cart={cart:#010x},end={ends[j]}")
             rows.extend(releases)
             for j, src in enumerate(indices):
                 win = bytes(28*src+b+int(b >= 16) for b in range(28)).hex()
@@ -1321,6 +1346,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 rows.append(f"SDOV,CHAIN_HOT,case={name},mode={name[:-1]},hot_start={origin},hot_end={a_end},"
                             f"cold_start={cold_start},cold_end={t & sd.MASK},post_band={post_band},"
                             f"post_lo={post_lo},post_hi={post_hi},hot_pi=37,cold_pi=111")
+            if all_hot:
+                check_hot(name, "after")
             rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={3*len(releases)},observe={2*polls},"
                         f"total={t-origin},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
             if coarse:
@@ -1476,6 +1503,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-phase": b"T64STATUS1T64WORK1sd-chain-phase",
                        "sd-chain-balance": b"T64STATUS1T64WORK1sd-chain-balance",
                        "sd-chain-resident": b"T64STATUS1T64WORK1sd-chain-resident",
+                       "sd-chain-all-hot": b"T64STATUS1T64WORK1sd-chain-all-hot",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
                        "sd-phase": b"T64STATUS1T64WORK1sd-phase",
                        "sd-phase-cross": b"T64STATUS1T64WORK1sd-phase-cross",
@@ -2428,13 +2456,14 @@ class Capture(unittest.TestCase):
                                ("sd-chain-phase", duo.PHASE_PLANS),
                                ("sd-chain-balance", duo.BALANCE_PLANS),
                                ("sd-chain-resident", duo.RESIDENT_PLANS),
+                               ("sd-chain-all-hot", duo.ALL_HOT_PLANS),
                                ("sd-chain-probe", duo.CHAIN_PROBE_PLANS)):
             rows = [sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans,
                     "SDOV,UNSUPPORTED,reason=sc64_signature", *([sd.RSP_RAW]*3), sd.CACHE_SMOKE,
                     "SDOV,LOOK_SMOKE,experts=8,repeat_winners=112,repeat_bad=0,errors=0",
                     "SDOV,GATE_SMOKE,experts=8,pairs=4096,codes=4096,scales=128,logits=14336,edge_bad=0,errors=0",
                     sd.RSP_SMOKE, sd.FALLBACK]
-            if fixture == "sd-chain-resident":
+            if fixture in ("sd-chain-resident", "sd-chain-all-hot"):
                 gated = rows[-4:-2]
                 rows[-4:-2] = [
                     *gated, "SDOV,CHAIN_TILE_SMOKE,mode=tile,launches=4608,reads=4608,early=4384,fills=224,drains=224,errors=0",
@@ -2531,6 +2560,26 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-chain-balance", raw.replace(old, new, 1))
+
+    def test_all_hot_cart_ranges_and_untimed_guard_checks(self):
+        raw = duo_fixture(all_hot=True)
+        result = runner.logs.verify("sd-chain-all-hot", raw)
+        for c in result["cases"]:
+            self.assertEqual((c["polls"], c["look_count"], len(c["transfers"])), (0, 108, 148))
+            self.assertFalse(c["publications"])
+            self.assertEqual(sum(p["elapsed"] for p in c["hot_prefixes"]), c["total_count"])
+            self.assertEqual(c["prefix_4"], c["total_count"])
+            self.assertEqual(c["transfers"][37]["offset"], 0x02140000)
+        self.assertEqual(result["summary"]["resident"]["saved_vs_tile"], 0)
+        for old, new in ((b"cart_guard_bad=0", b"cart_guard_bad=1"),
+                         (b"phase=after,ordinal=3", b"phase=after,ordinal=2"),
+                         (b"kind=expert,index=28,part=0,offset=1310720", b"kind=expert,index=28,part=0,offset=0"),
+                         (b"to=29,offset=1362944", b"to=29,offset=52224"),
+                         (b"CHAIN_HOT_END,case=tile0,ordinal=1", b"CHAIN_HOT_END,case=tile0,ordinal=2"),
+                         (b"SDOV,CHAIN_TILE,case=tile3", b"SDOV,PUB,case=tile3")):
+            self.assertIn(old, raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain-all-hot", raw.replace(old, new, 1))
 
     def test_resident_chain_preloads_are_nested_and_kernel_is_external(self):
         raw = duo_fixture(resident=True)

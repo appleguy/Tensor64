@@ -105,16 +105,17 @@ def _consume(r, origin, cal, i):
                 invalidate_count=scan-start, scan_count=end-scan)
 
 
-def _lookahead(rows, name, origin, current, offset, n, earliest, *, during=False):
+def _lookahead(rows, name, origin, current, offset, n, earliest, *, during=False, relative=False):
     """Match the one immediately eligible prefix to the consumer it encloses."""
     pi = record(next(rows, ""), "PI", "case bg kind index part offset bytes start end")
     step = record(next(rows, ""), "RSP_LOOK",
                   "case from to offset bytes launch_lo len launch_hi join_lo join_hi status ok")
     i = current["band"]
-    if (pi != dict(case=name, bg=0, kind="expert", index=i+1, part=0, offset=BASE+offset,
+    wire = offset if relative else BASE+offset
+    if (pi != dict(case=name, bg=0, kind="expert", index=i+1, part=0, offset=wire,
                    bytes=n, start=step["len"], end=step["join_hi"]) or
             (step["case"], step["from"], step["to"], step["offset"], step["bytes"]) !=
-            (name, i, i+1, BASE+offset, n) or step["status"] & 7 or step["ok"] != 1):
+            (name, i, i+1, wire, n) or step["status"] & 7 or step["ok"] != 1):
         raise ValueError("lookahead identity, status or page cut mismatch")
     lo, issued, hi, wait, end = ((step[k]-origin) & MASK for k in
                                  ("launch_lo", "len", "launch_hi", "join_lo", "join_hi"))
