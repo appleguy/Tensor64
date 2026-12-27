@@ -15,6 +15,7 @@ NAMES = ("drain0", "head1", "early2", "early3", "head4", "drain5")
 SLICE_NAMES = ("dual0", "single1", "single2", "dual3")
 GATED_NAMES = ("base0", "gated1", "gated2", "base3")
 WATCH_NAMES = GATED_NAMES + ("base4", "gated5", "gated6", "base7")
+ORDER_NAMES = ("forward0", "reverse1", "reverse2", "forward3")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -25,10 +26,10 @@ FIRST_SECTORS = sum(SECTORS[:FIRST_JOBS])
 END = "SDOV,END,mode=image_c,cases=6,errors=0"
 
 
-def _case(rows, name):
-    gating = name in WATCH_NAMES
+def _case(rows, name, sources=None):
+    gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
-    prepare = name.startswith("gated")
+    prepare = name.startswith("gated") or sources is not None
     gates = []
     single = policy == "single"
     head = sd.record(next(rows, ""), "CASE", "case bg full look start")
@@ -181,6 +182,16 @@ def _case(rows, name):
                         bands=len(cpu), pi=len(pi), calls=sum(c["calls"] for c in cpu),
                         a_bad=0, b_bad=0, a_guard=0, b_guard=0)):
         raise ValueError("invalid two-bundle dispatch, geometry or arithmetic")
+    if sources:
+        for ordinal, source in enumerate(sources):
+            group = cpu[ordinal*BANDS:(ordinal+1)*BANDS]
+            encoded = bytes(c["winner"] for c in group).hex()
+            if next(rows, "") != (f"SDOV,ORDER_WIN,case={name},ordinal={ordinal},source={source},"
+                                  f"winners={encoded},repeat_bad=0"):
+                raise ValueError("per-source winners differ from the timed bands")
+            for c in group:
+                c["source"] = source
+            gates[ordinal]["source"] = source
     done = read("CASE_END", "end issue observe total polls sd_bad pi_bad disarmed overflow errors rsp_bad")
     issue = sum(p["count"] for p in published)
     observe = sum(p["hi"]-p["lo"] for p in polls)
@@ -197,6 +208,8 @@ def _case(rows, name):
     if unmarked < 0 or last != cpu[-1]["end"]:
         raise ValueError("two-expert timing components do not close")
     extra = dict(arm=name[:-1], gate_spans=gates, gate_count=gate_count) if gating else {}
+    if sources:
+        extra["sources"] = sources
     return dict(case=name, policy=policy, origin_count=origin, publications=published,
                 published_ticks=[p["end"] for p in published for _ in range(p["jobs"])],
                 observed_ticks=observed, poll_spans=polls, polls=len(polls),
@@ -227,6 +240,13 @@ GATED_PLANS = (PLAN.replace("/".join(NAMES), "/".join(GATED_NAMES)).replace(hex(
 GATE_SMOKE = ("SDOV,GATE_SMOKE,experts=2,pairs=1024,codes=1024,scales=32,"
               "logits=3584,edge_bad=0,errors=0")
 WATCH_CLEAR = 0x80039800
+ORDER_CLEAR = 0x80039800
+ORDER_PLANS = tuple(row.replace("/".join(GATED_NAMES), "/".join(ORDER_NAMES))
+                    .replace(hex(GATED_CLEAR), hex(ORDER_CLEAR)) for row in GATED_PLANS) + (
+    "SDOV,ORDER_PLAN,arms=forward0/reverse1/reverse2/forward3,a_offset=2448,b_offset=4896,"
+    "gated=all,slots=ordinal,oracle=source",)
+ORDER_SMOKE = ["SDOV,ORDER_SMOKE,experts=4,repeat_winners=56,repeat_bad=0,errors=0",
+               "SDOV,GATE_SMOKE,experts=4,pairs=2048,codes=2048,scales=64,logits=7168,edge_bad=0,errors=0"]
 WATCH_PLANS = tuple(row.replace("/".join(GATED_NAMES), "/".join(WATCH_NAMES))
                     .replace("recorder=off", "recorder=paired")
                     .replace(hex(GATED_CLEAR), hex(WATCH_CLEAR)) for row in GATED_PLANS) + (
@@ -237,12 +257,12 @@ FIELDS = ("total_count", "a_end", "a_consumer", "a_last_head", "b_pub", "b_first
           "unmarked_count", "issue_count", "observe_count", "polls", "empty_polls", "look_count")
 
 
-def _prefill(rows, name, file):
+def _prefill(rows, name, file, ordinal=None):
     p = sd.record(next(rows, ""), "PREFILL", "case bundle source_lba sectors chunk tail reads bad ok")
     source = file.setdefault("source_lba", p["source_lba"])
     delta = source - file["lba"]
     if (not 0 < delta <= 2448-128 or delta % 128 == 0 or
-            p != dict(case=name, bundle=file["bundle"], source_lba=source, sectors=2448,
+            p != dict(case=name, bundle=ordinal or file["bundle"], source_lba=source, sectors=2448,
                       chunk=128, tail=16, reads=20, bad=0, ok=1)):
         raise ValueError("unverified, changed or self-matching bundle prefill")
 
@@ -275,11 +295,36 @@ def _oracle(rows):
     return descriptors
 
 
-def verify(lines, *, sliced=False, gated=False, watch=None):
+def _order_layout(rows):
+    layout = sd.record(next(rows, ""), "ORDER_LAYOUT", "ram0 ram1 code0 scale0 code1 scale1")
+    a, b = layout["ram0"], layout["ram1"]
+    if ((a | b) & 4095 or abs(b-a) < 2448*512+32 or min(a,b) < 0xa00a6000
+            or max(a,b)+2448*512+16 > 0xa0800000
+            or (layout["code0"], layout["scale0"], layout["code1"], layout["scale1"]) !=
+            (0x800a41a0, 0x800a45a0, 0x800a4de0, 0x800a51e0)):
+        raise ValueError("wrong operand slots or overlapping RDRAM order buffers")
+    return layout
+
+
+def _order_sources(rows, name, layout, files):
+    order = files[::-1] if name.startswith("reverse") else files
+    for i, f in enumerate(order):
+        if next(rows, "") != (f"SDOV,ORDER_SRC,case={name},ordinal={i},source={f['bundle']},"
+                              f"offset={f['offset']},lba={f['lba']},ram={layout[f'ram{i}']:#010x},"
+                              f"cart={sd.BASE:#010x}"):
+            raise ValueError("source order, staging or fixed weight destination changed")
+    # The prefill label is by ordinal. The poison window belongs to the file.
+    _prefill(rows, name, order[0], ordinal="a")
+    return [f["bundle"] for f in order]
+
+
+def verify(lines, *, sliced=False, gated=False, watch=None, order=False):
     rows = iter(lines)
-    gated = gated or watch is not None
+    gated = gated or watch is not None or order
     sliced = sliced or gated
-    if watch:
+    if order:
+        plans, names, clear, terminal = ORDER_PLANS, ORDER_NAMES, ORDER_CLEAR, sd.JOIN_END
+    elif watch:
         plans, names, clear, terminal = WATCH_PLANS, WATCH_NAMES, WATCH_CLEAR, sd.END
     elif gated:
         plans, names, clear, terminal = GATED_PLANS, GATED_NAMES, GATED_CLEAR, sd.JOIN_END
@@ -308,7 +353,8 @@ def verify(lines, *, sliced=False, gated=False, watch=None):
         raise ValueError("missing slice selection preflight")
     if lines[-1] == sd.FALLBACK:
         reason = sd.record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
-        smoke = [sd.RSP_RAW]*3 + [sd.CACHE_SMOKE] + ([GATE_SMOKE] if gated else []) + [sd.RSP_SMOKE]
+        gate_smoke = ORDER_SMOKE if order else [GATE_SMOKE] if gated else []
+        smoke = [sd.RSP_RAW]*3 + [sd.CACHE_SMOKE] + gate_smoke + [sd.RSP_SMOKE]
         if "unsupported" in extra:
             smoke = []
             supported = reason == extra["unsupported"]["reason"]
@@ -324,7 +370,7 @@ def verify(lines, *, sliced=False, gated=False, watch=None):
         f = sd.record(next(rows, ""), "FILE", "bundle lba sectors offset cart contiguous block")
         if (not 0 < f["lba"] <= 2**32-2448 or
                 f != dict(bundle=bundle, lba=f["lba"], sectors=2448, offset=second if i else 2448,
-                          cart=CART[i], contiguous=1, block=1)):
+                          cart=sd.BASE if order else CART[i], contiguous=1, block=1)):
             raise ValueError("unexpected file window or staging region")
         files.append(f)
     if sliced:
@@ -336,11 +382,17 @@ def verify(lines, *, sliced=False, gated=False, watch=None):
             not equal["equal_sectors"] <= equal["sectors"] == 2448 or
             next(rows, "") != "SDOV,EXTENT,kind=hybrid,jobs=11"):
         raise ValueError("nonadjacent, incorrect or unverified oracle windows")
+    if order:
+        extra["layout"] = _order_layout(rows)
     cases = []
     for i, name in enumerate(names):
-        for f in files[:1] if gated or name.startswith("single") else files:
-            _prefill(rows, name, f)
-        cases.append(_case(rows, name))
+        sources = None
+        if order:
+            sources = _order_sources(rows, name, extra["layout"], files)
+        else:
+            for f in files[:1] if gated or name.startswith("single") else files:
+                _prefill(rows, name, f)
+        cases.append(_case(rows, name, sources))
         if watch:
             watch(rows, cases[-1], i)
     if next(rows, "") != terminal or next(rows, None) is not None:
@@ -350,7 +402,7 @@ def verify(lines, *, sliced=False, gated=False, watch=None):
     winners = {}
     for case in cases:
         for s in case["consumer_spans"]:
-            key = (s["band"], s.get("input"))
+            key = (s["source"], s["band"] % BANDS) if order else (s["band"], s.get("input"))
             if winners.setdefault(key, s["winner"]) != s["winner"]:
                 raise ValueError("local winners changed with identical inputs")
     summary = {}
@@ -359,7 +411,7 @@ def verify(lines, *, sliced=False, gated=False, watch=None):
     for policy in dict.fromkeys(c[arm_key] for c in cases):
         group = [c for c in cases if c[arm_key] == policy]
         summary[policy] = {k: mean(c[k] for c in group) for k in fields}
-        reference = "base" if gated else "dual" if sliced else "drain"
+        reference = "forward" if order else "base" if gated else "dual" if sliced else "drain"
         summary[policy]["saved_vs_"+reference] = summary[reference]["total_count"]-summary[policy]["total_count"]
     return dict(mode="image_c", timing_usable=True, files=files, equal_sectors=equal["equal_sectors"],
                 clear=clear, sectors_per_descriptor=SECTORS,

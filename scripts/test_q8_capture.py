@@ -715,14 +715,14 @@ def placement_fixture(synthetic=False):
     return ("\n".join(lines)+"\n").encode()
 
 
-def duo_fixture(sliced=False, alternate=False, gated=False, watch=False):
+def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
     sd, duo = runner.logs.q8_sd_log, runner.logs.q8_sd_duo
     rows = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, duo.PLAN,
             "SDOV,FILE,bundle=a,lba=6544,sectors=2448,offset=2448,cart=0x02000000,contiguous=1,block=1",
             "SDOV,FILE,bundle=b,lba=4096,sectors=2448,offset=0,cart=0x02140000,contiguous=1,block=1",
             "SDOV,DUO_ORACLE,equal_sectors=0,sectors=2448", "SDOV,EXTENT,kind=hybrid,jobs=11"]
-    gated = gated or watch
+    gated = gated or watch or order
     if gated:
         sliced = alternate = True
     b_lba = 8992 if alternate else 4096
@@ -742,7 +742,19 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False):
     elif gated:
         rows[3:5] = duo.GATED_PLANS
     names = duo.WATCH_NAMES if watch else duo.GATED_NAMES if gated else duo.SLICE_NAMES if sliced else duo.NAMES
+    if order:
+        rows[3:6] = duo.ORDER_PLANS
+        names = duo.ORDER_NAMES
+        rows = [s.replace("cart=0x02140000", "cart=0x02000000") for s in rows]
+        rows.append("SDOV,ORDER_LAYOUT,ram0=0xa01b0000,ram1=0xa0416000,code0=0x800a41a0,"
+                    "scale0=0x800a45a0,code1=0x800a4de0,scale1=0x800a51e0")
     for case_no, name in enumerate(names):
+        indices = (1, 0) if name.startswith("reverse") else (0, 1)
+        if order:
+            for j, src in enumerate(indices):
+                rows.append(f"SDOV,ORDER_SRC,case={name},ordinal={j},source={'ab'[src]},"
+                            f"offset={2448*(src+1)},lba={6544+2448*src},"
+                            f"ram={(0xa01b0000, 0xa0416000)[j]:#010x},cart=0x02000000")
         events = [(-75, 4, 0x6201)]
         key = f"case={name},bg=0"
         policy = "single" if gated else name[:-1]
@@ -750,6 +762,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False):
         for bundle, source in (("a", 6545), ("b", b_lba+1)):
             if bundle == "b" and single:
                 continue
+            if order:
+                source = 6545+2448*indices[0]
             rows.append(f"SDOV,PREFILL,case={name},bundle={bundle},source_lba={source},sectors=2448,"
                         "chunk=128,tail=16,reads=20,bad=0,ok=1")
         origin = 2**32-240
@@ -811,11 +825,12 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False):
                 if b < 27:
                     lo, issued, hi = step(), step(), step()
                 role = "gate" if b < 8 else "up" if b < 16 else "down"
-                prepared = name.startswith("gated") and role == "down"
+                prepared = (order or name.startswith("gated")) and role == "down"
+                winner = 28*indices[j]+b+int(prepared)
                 source = (",input=gated" if prepared else ",input=base") if gated else ""
                 rows.append(f"SDOV,RSP,{key},band={i},role={role},offset={chunks[0][0]-base},"
                             f"bytes={sd.SIZES[b]},calls={24 if b<16 else 16},lo={step()},"
-                            f"hi={step(90)},winner={i+int(prepared)},bad=0{source}")
+                            f"hi={step(90)},winner={winner},bad=0{source}")
                 if b < 27:
                     addr, n = plan[b+1][0]
                     wait, end = step(), step()
@@ -828,7 +843,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False):
                     a_end = t & sd.MASK
                 if head < sent:
                     poll(sent)
-                if b == 15 and name.startswith("gated"):
+                if b == 15 and (order or name.startswith("gated")):
                     rows.append(f"SDOV,GATE,case={name},expert={j},after={i},before={i+1},"
                                 f"lo={step()},hi={step(27+j)},inputs=512,blocks=16,sp_bytes=1024,bad=0")
         if sliced:
@@ -837,6 +852,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False):
             rows.append(f"SDOV,SLICE,case={name},policy={policy},first_band={trigger},first_head={dispatch},{ack}")
         rows.append(f"SDOV,DUO,case={name},policy={policy},dispatch_band={trigger},dispatch_head={dispatch},"
                     f"a_end={a_end},bands=56,pi=74,calls=1152,a_bad=0,b_bad=0,a_guard=0,b_guard=0")
+        if order:
+            for j, src in enumerate(indices):
+                win = bytes(28*src+b+int(b >= 16) for b in range(28)).hex()
+                rows.append(f"SDOV,ORDER_WIN,case={name},ordinal={j},source={'ab'[src]},winners={win},repeat_bad=0")
         rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={9 if single else 6},observe={2*polls},total={t-origin},"
                     f"polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
         if watch:
@@ -916,6 +935,7 @@ class Capture(unittest.TestCase):
                        "sd-gated": b"T64STATUS1T64WORK1sd-gated",
                        "sd-gated-watch": b"T64STATUS1T64WORK1sd-gated-watch",
                        "sd-place": b"T64STATUS1T64WORK1sd-place",
+                       "sd-order": b"T64STATUS1T64WORK1sd-order",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1405,6 +1425,21 @@ class Capture(unittest.TestCase):
                      (b"index=0,lo=14990", b"index=1,lo=14990")]:
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-scan", raw.replace(a, b, 1))
+
+    def test_order_tracks_sources_separately_from_slot_ownership(self):
+        raw = duo_fixture(order=True)
+        result = self.invoke("sd-order", output=raw)["result"]
+        self.assertEqual(result["cases"][1]["sources"], ["b", "a"])
+        self.assertEqual([s["source"] for s in result["cases"][1]["gate_spans"]], ["b", "a"])
+        self.assertEqual(result["summary"]["reverse"]["saved_vs_forward"], 0)
+        self.invoke("idle", output=IDLE, start="sd-order", after=self.out / "capture.json")
+        for a, b in [(b"source=b,offset=4896", b"source=a,offset=4896"),
+                     (b"source_lba=8993", b"source_lba=6545"), (b"repeat_bad=0", b"repeat_bad=1"),
+                     (b"winners=0001", b"winners=0100"), (b"ram=0xa0416000", b"ram=0xa01b0000"),
+                     (b"code1=0x800a4de0", b"code1=0x800a41a0"),
+                     (b"input=gated", b"input=base"), (b"after=43", b"after=42")]:
+            with self.subTest(a=a), self.assertRaises(ValueError):
+                runner.logs.verify("sd-order", raw.replace(a, b, 1))
 
     def test_place_matches_slots_winners_and_wraparound(self):
         raw = placement_fixture()
