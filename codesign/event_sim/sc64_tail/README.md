@@ -55,4 +55,19 @@ python3 -B publication.py "$ACTIVE_WATCH_JSON" "$BUILD" > "$FORECAST_JSON"
 
 The experiment uses 0, 3,750,000 and 4,218,750 Count as lower bounds for the final five descriptors. A later eligible dispatch determines the actual publication. The indexed input is valid for this particular extent order. It cannot identify SD internals or extrapolate to arbitrary sectors. The fitter never reads the delayed comparison. Both suites leave the original controller and the physical card untouched.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166 and .173
+## Carry across the expert boundary
+
+Prepare two independent profiles from the active watch and the undelayed arms of the tail experiment. Run this in a fresh chip build directory with the same master.
+
+```sh
+python3 -B publication.py "$ACTIVE_WATCH_JSON" "$BUILD" --bridge "$TAIL_JSON" --prepare
+(cd "$BUILD" && sh "$SOURCE/bridge.sh")
+python3 -B publication.py "$ACTIVE_WATCH_JSON" "$BUILD" --bridge "$TAIL_JSON" > "$FORECAST_JSON"
+python3 -B publication.py "$FORECAST_JSON" "$BUILD" --score "$MEASURED_JSON"
+```
+
+With `+BRIDGE` the master may launch B's first 52,224 bytes over A's last compute when every A byte has been acknowledged and observed HEAD has reached 12. The B loop then skips that fill. The same poll follows the join. If HEAD is still 11, B follows the normal path. The model uses a measured fixed compute window and has no RDRAM contention model. Check the time to B readiness separately from the complete pair, since moving a poll may also move later launches.
+
+The score command works with either study. It returns hardware minus prediction, with separate differences relative to the matching control. Each observed HEAD and each raw close interval remain available for diagnosis.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173 and .177

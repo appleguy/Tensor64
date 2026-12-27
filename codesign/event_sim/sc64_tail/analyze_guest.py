@@ -36,6 +36,11 @@ def fence(index):
     return 11*(index//28) + READY[index % 28]
 
 
+def launch_allowed(band, head, look, bridge):
+    """No extra poll at A's final compute. Use the last completed observation."""
+    return bool(look and band < 55 and (band != 27 or bridge) and head >= fence(band+1))
+
+
 def poll_window(visible, start, stop, old, head, sent):
     # The PI register word is sampled within the pin read. A concurrent
     # retirement can appear on either side. Exclude the CPU polling cost.
@@ -49,6 +54,7 @@ def decode(lines, spans):
     """Close the simulation time budget without using physical HEAD times."""
     lines = list(lines)
     sim = parse(lines, guest=True)
+    bridge = any(l.strip() == "GUEST_BRIDGE,1" for l in lines)
     arm, = sim["arms"]
     rows = [(k, tuple(map(int, fields))) for k, *fields in
             (s.strip().split(",") for s in lines) if k.startswith("GW_")]
@@ -56,7 +62,7 @@ def decode(lines, spans):
           "incomplete guest log")
     look, idle, extra, turn, delay = rows[0][1]
     wall, npoll, npi, nlook, words, origin = rows[-1][1]
-    check(look in (0, 1) and idle == 5000 and extra >= 0 and turn >= 0 and delay >= 0,
+    check(look in (0, 1) and (not bridge or look) and idle == 5000 and extra >= 0 and turn >= 0 and delay >= 0,
           "invalid guest settings")
     check(words == arm["pi_words"] == WINDOW and npi == 74 and origin+wall < sim["cycles"],
           "wrong pin transaction count or terminal")
@@ -115,7 +121,8 @@ def decode(lines, spans):
             if index < 28:
                 ack = offset+size
             if carry:
-                check(look and index % 28 != 0 and received[index] == size, "unexpected lookahead")
+                check(look and (index != 28 or (bridge and ack == WINDOW and sent >= 17))
+                      and received[index] == size, "unexpected lookahead")
                 nested = (start, end)
                 ids.append(index)
             else:
@@ -123,7 +130,7 @@ def decode(lines, spans):
                 required = 1 if head < sent else None
         elif key == "GW_CONSUME":
             index, start, deadline, stop, carry, seen = values
-            can_launch = bool(look and band % 28 != 27 and head >= fence(band+1))
+            can_launch = launch_allowed(band, head, look, bridge)
             check(band == index < 56 and received[index] == BANDS[index % 28]
                   and head == seen and head >= fence(band)
                   and prior <= start and deadline-start == spans[band][1]

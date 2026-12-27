@@ -7,7 +7,7 @@ int gw_compute [0:55], gw_prep [0:55];
 int gw_sent, gw_observed, gw_origin, gw_ack, gw_reads, gw_looks, gw_polls;
 int gw_delay, gw_wait, gw_end, gw_idle, gw_poll_extra, gw_overhead;
 int gw_work;
-bit gw_look;
+bit gw_look, gw_bridge;
 
 function automatic int gw_size(input int band);
     return (band % 28 < 16) ? 52224 : 34816;
@@ -91,7 +91,9 @@ endtask
 
 task gw_run;
     int band, offset, finish, nbytes, current_index, consume_start, deadline, stop_tick;
-    bit launch;
+    bit launch, across;
+    int carried;
+    carried = 0;
     gw_sent = 0;
     gw_observed = 0;
     gw_reads = 0;
@@ -102,7 +104,7 @@ task gw_run;
     gw_publish(11, 0);
     for (int bundle = 0; bundle < 2; bundle++) begin
         band = 0;
-        offset = 0;
+        offset = carried;
         finish = gw_size(0);
         while (band < 28) begin
             current_index = bundle*28+band;
@@ -113,7 +115,10 @@ task gw_run;
                 gw_publish(5, current_index);
             if (gw_observed < gw_fence(bundle, finish)) begin
                 if (gw_observed == gw_sent && gw_sent != 17) $fatal(1, "no reachable next job");
-                #(10*gw_idle);
+                gw_wait = gw_idle;
+                if (gw_observed == gw_sent && gw_delay-(cyc-gw_origin) < gw_wait)
+                    gw_wait = gw_delay-(cyc-gw_origin);
+                if (gw_wait > 0) #(10*gw_wait);
                 gw_poll(0);
                 continue;
             end
@@ -130,12 +135,18 @@ task gw_run;
             band++;
             if (band < 28) finish += gw_size(band);
             launch = gw_look && band < 28 && gw_observed >= gw_fence(bundle, finish);
-            if (launch && (current_index == 27 || current_index == 55)) $fatal(1, "cross-bundle carry");
+            across = gw_bridge && current_index == 27 && gw_observed >= 12;
+            if (across && (gw_ack != GW_BYTES || offset != GW_BYTES || gw_sent < 17))
+                $fatal(1, "unreleased cross-bundle transfer");
+            launch = launch || across;
             // Advance CPU time concurrently with the pin transaction. No HEAD
             // read occurs before the join. Exposed PI is the unfinished part.
             consume_start = cyc;
             deadline = consume_start + gw_compute[current_index];
-            if (launch) begin
+            if (across) begin
+                gw_transfer(28, 0, gw_size(0), 1);
+                gw_looks++;
+            end else if (launch) begin
                 nbytes = 131072 - (offset % 131072);
                 if (nbytes > finish-offset) nbytes = finish-offset;
                 gw_transfer(current_index+1, offset, nbytes, 1);
@@ -146,7 +157,9 @@ task gw_run;
                 #(10*gw_wait);
             end
             stop_tick = cyc;
-            if (launch) begin
+            if (across) begin
+                carried = gw_size(0);
+            end else if (launch) begin
                 offset += nbytes;
                 if (!bundle) gw_ack = offset;
             end
@@ -179,6 +192,8 @@ task guest_suite(input string file_name);
     gw_overhead = 300;
     gw_work = 0;
     gw_look = !$test$plusargs("SERIAL");
+    gw_bridge = $test$plusargs("BRIDGE");
+    if (gw_bridge && !gw_look) $fatal(1, "bridge requires lookahead");
     gw_delay = 0;
     card.lat = 17508;
     card.ncr = 5;
@@ -216,6 +231,7 @@ task guest_suite(input string file_name);
         card.use_service = 1;
     end
     if (gw_work) $display("GUEST_WORK,%0d", gw_work);
+    if (gw_bridge) $display("GUEST_BRIDGE,1");
     rset(6, 0); rset(16, 3); n64_reset = 1; #5000; unlock();
     total = 0;
     for (int i = 0; i < 22; i++) begin

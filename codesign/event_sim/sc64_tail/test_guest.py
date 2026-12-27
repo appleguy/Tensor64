@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from . import analyze_guest as guest
 from .profile_guest import profile
-from .publication import calibrate
+from .publication import calibrate, score
 
 
 def serial():
@@ -46,6 +46,37 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_bridge_observed_frontier(self):
+        self.assertFalse(guest.launch_allowed(27, 11, True, True))
+        self.assertFalse(guest.launch_allowed(27, 12, True, False))
+        self.assertTrue(guest.launch_allowed(27, 12, True, True))
+        self.assertFalse(guest.launch_allowed(55, 22, True, True))
+        for i in range(55):
+            self.assertEqual(guest.launch_allowed(i, 22, True, False), i != 27)
+            self.assertFalse(guest.launch_allowed(i, 22, False, True))
+
+    def test_difference_residuals(self):
+        sim, lines, spans = serial()
+        with patch.object(guest, "parse", return_value=sim):
+            run = guest.decode(lines, spans)
+        pred = {"runs": {"watch-within": run, "watch-bridge": run}}
+        cases = []
+        for arm, change in (("within", 0), ("bridge", -30)):
+            case = dict(run["summary"], arm=arm, case=arm+"0", watch=dict(on=1),
+                        launch_ids=[], observed_ticks=[j["observed"] for j in run["jobs"]],
+                        b_first_ready=run["transfers"][37]["end"], handoff=dict(b6_b7_ns=2))
+            case["total_count"] += 100 + change
+            case["b_last_head"] -= change
+            cases.append(case)
+        measured = dict(mode="image_c", timing_usable=True, trace_usable=True,
+                        cases=cases, summary={c["arm"]: c for c in cases})
+        with patch(__package__ + ".publication.compare_raw", return_value={}):
+            actual = score(pred, measured)["residuals"]["watch-bridge"]["delta"]
+        self.assertEqual((actual["total_count"], actual["wall_shift"], actual["head_shift"]), (70, -30, 30))
+        measured["trace_usable"] = False
+        with self.assertRaises(ValueError):
+            score(pred, measured)
+
     def test_geometry(self):
         parts = list(guest.chunks())
         self.assertEqual(len(parts), 74)

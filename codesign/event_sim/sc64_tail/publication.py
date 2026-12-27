@@ -5,27 +5,29 @@ from pathlib import Path
 from statistics import mean, median
 
 if __package__:
-    from .analyze_guest import C, HYBRID, check, decode, profile
+    from .analyze_guest import C, HYBRID, check, compare, compare_raw, decode, profile
 else:
-    from analyze_guest import C, HYBRID, check, decode, profile
+    from analyze_guest import C, HYBRID, check, compare, compare_raw, decode, profile
 
 
 THRESHOLDS = {"early": 0, "before": 3750000, "after": 4218750}
 
 
-def calibrate(control):
+def calibrate(control, arm="look"):
     """Estimate effective service at each position, without reading the test cases."""
     check(control["timing_usable"] and control["trace_usable"] and control["mode"] == "image_c",
           "need a measured active control with an aligned SD trace")
-    traces = [c["trace"]["jobs"] for c in control["cases"] if c["watch"]["on"]]
-    check(len(traces) == 4 and all([j["job"] for j in tr] == list(range(22)) for tr in traces),
+    traces = [c["trace"]["jobs"] for c in control["cases"] if c["watch"]["on"]
+              and (arm == "look" or c["arm"] == arm)]
+    check(len(traces) == (4 if arm == "look" else 2)
+          and all([j["job"] for j in tr] == list(range(22)) for tr in traces),
           "incomplete undelayed control")
     latencies = [round(median(t[j]["dat_ns"]-22030-(n-1)*20940 for t in traces)/20)
                  for j, n in enumerate(HYBRID*2)]
     check(all(0 < x <= 100000 for x in latencies), "invalid card service profile")
     turns, work, poll = [], [], []
     for c in control["cases"]:
-        if c["arm"] != "look":
+        if c["arm"] != arm:
             continue
         polls = c["poll_spans"]
         # In a string of idle reads the inter-read interval consists of an
@@ -48,13 +50,13 @@ def calibrate(control):
     return dict(latencies=latencies, **args)
 
 
-def prepare(folder, control):
-    config = calibrate(control)
-    spans = list(profile(control, "look"))
-    (folder/"active.txt").write_text("".join(f"{i} {c} {g}\n" for i, c, g in spans))
-    (folder/"service.txt").write_text("".join(f"{i} {n}\n" for i, n in enumerate(config["latencies"])))
+def prepare(folder, control, arm="look", prefix=""):
+    config = calibrate(control, arm)
+    spans = list(profile(control, arm))
+    (folder/(prefix+"active.txt")).write_text("".join(f"{i} {c} {g}\n" for i, c, g in spans))
+    (folder/(prefix+"service.txt")).write_text("".join(f"{i} {n}\n" for i, n in enumerate(config["latencies"])))
     args = " ".join(f"+{k.upper()}={config[k]}" for k in ("turn", "work", "poll"))
-    (folder/"timing.txt").write_text(args+"\n")
+    (folder/(prefix+"timing.txt")).write_text(args+"\n")
     print(args)
 
 
@@ -90,14 +92,79 @@ def sweep(folder, control):
     return dict(input_settings=config, metrics=metrics, runs=runs)
 
 
+def bridge_sweep(folder, control, early):
+    """Both undelayed profiles are fixed before comparison to the carry guest."""
+    runs, metrics = {}, {}
+    for label, corpus, arm in (("watch", control, "look"), ("early", early, "early")):
+        config = calibrate(corpus, arm)
+        spans = list(profile(corpus, arm))
+        for mode in ("within", "bridge"):
+            name = label+"-"+mode
+            lines = (folder/(name+".log")).read_text().splitlines()
+            check(("GUEST_BRIDGE,1" in lines) == (mode == "bridge"), "wrong bridge policy")
+            actual = [tuple(map(int, l.split(",")[1:])) for l in lines if l.startswith("GUEST_LAT,")]
+            check(actual == list(enumerate(config["latencies"])), "different SD model")
+            check("GUEST_WORK,"+str(config["work"]) in lines and
+                  f'GW_PLAN,1,5000,{config["poll"]},{config["turn"]},0' in lines, "changed host costs")
+            run = runs[name] = decode(lines, spans)
+            base = runs[label+"-within"]
+            sd = run["summary"]
+            # For the carried PI, the destination becomes usable at the join.
+            first = run["transfers"][37]
+            ready = max(sd["a_end"], first["end"])
+            run["added"] = sorted(set(run["launch_ids"])-set(base["launch_ids"]))
+            run["removed"] = sorted(set(base["launch_ids"])-set(run["launch_ids"]))
+            sd.update(b_first_ready=ready, hit=int(28 in run["launch_ids"]),
+                      ready_saved=base["summary"].get("b_first_ready", ready)-ready,
+                      wall_saved=base["summary"]["total_count"]-sd["total_count"],
+                      b2_observed=run["jobs"][12]["observed"], b2_visible=run["jobs"][12]["visible"])
+            metrics.update({name.replace("-", "_")+"_"+k: v for k, v in sd.items()})
+    return dict(metrics=metrics, runs=runs)
+
+
+def score(prediction, measured):
+    """Compare each frozen pair and retain the predictions and the signed residuals."""
+    check(measured["mode"] == "image_c" and measured["timing_usable"] and measured["trace_usable"],
+          "need a physical run with usable raw SD timing")
+    result, metrics = {}, {}
+    for name, run in prediction["runs"].items():
+        series, arm = name.split("-")
+        cases = [c for c in measured["cases"] if c["arm"] == arm]
+        rows = result[name] = compare(run, cases)
+        rows["traces"] = compare_raw(run, measured, arm)
+        rows["delta"]["b_first_ready"] = mean(c["b_first_ready"] for c in cases) - (
+            run["summary"].get("b_first_ready", run["transfers"][37]["end"]))
+        rows["delta"]["b6_b7_ns"] = mean(c["handoff"]["b6_b7_ns"] for c in cases)-run["summary"]["b6_b7_ns"]
+        reference = "within" if series in ("early", "watch") else "early"
+        base = prediction["runs"][series+"-"+reference]["summary"]
+        delta = rows["delta"]
+        delta["wall_shift"] = (measured["summary"][arm]["total_count"]-measured["summary"][reference]["total_count"]
+                               - (run["summary"]["total_count"]-base["total_count"]))
+        delta["head_shift"] = (measured["summary"][arm]["b_last_head"]-measured["summary"][reference]["b_last_head"]
+                               - (run["summary"]["b_last_head"]-base["b_last_head"]))
+        metrics.update({name.replace("-", "_")+"_residual_"+k: v for k, v in delta.items()})
+    return dict(metrics=metrics, residuals=result)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("control", type=Path)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--prepare", action="store_true")
+    parser.add_argument("--bridge", type=Path, help="paired carry study, also takes early-control JSON")
+    parser.add_argument("--score", type=Path, help="score a saved prediction against measured JSON")
     args = parser.parse_args()
     control = json.loads(args.control.read_text())
-    if args.prepare:
+    if args.score:
+        print(json.dumps(score(control, json.loads(args.score.read_text())), allow_nan=False))
+    elif args.bridge:
+        early = json.loads(args.bridge.read_text())
+        if args.prepare:
+            prepare(args.folder, control, prefix="watch-")
+            prepare(args.folder, early, arm="early", prefix="early-")
+        else:
+            print(json.dumps(bridge_sweep(args.folder, control, early), allow_nan=False))
+    elif args.prepare:
         prepare(args.folder, control)
     else:
         print(json.dumps(sweep(args.folder, control), allow_nan=False))
