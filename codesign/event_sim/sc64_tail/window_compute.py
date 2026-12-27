@@ -10,9 +10,11 @@ import json
 from pathlib import Path
 
 if __package__:
+    from .late_gate import responses, sweep
     from .window_diagnostics import decision
     from .window_service import check, compute_profile, prepare, replay, residuals, shape, validate
 else:
+    from late_gate import responses, sweep
     from window_diagnostics import decision
     from window_service import check, compute_profile, prepare, replay, residuals, shape, validate
 
@@ -62,9 +64,11 @@ def cross_profiles(control, calibration):
     return result
 
 
-def predict(build, prior, control, preparing, opposite=None):
+def predict(build, prior, control, preparing, opposite=None, gate_sweep=False):
     runs = {}
     data = profiles(control) if opposite is None else cross_profiles(control, opposite)
+    if gate_sweep:
+        data = sweep(profiles(control)["same"], data["both"])
     for mode, costs in data.items():
         runs[mode] = {}
         for k, source in costs.items():
@@ -124,16 +128,30 @@ def main():
     mode.add_argument("--prepare", action="store_true")
     mode.add_argument("--score", nargs=2, type=Path, metavar=("PREDICTION", "TARGET"))
     p.add_argument("--opposite", type=Path, help="calibrate from opposite C/D/E/F partition")
+    p.add_argument("--gate-sweep", action="store_true", help="vary only gate 99 of the opposite controls")
+    p.add_argument("--baseline", type=Path, help="opposite predictions to compare when scoring gate sensitivity")
     args = p.parse_args()
+    if args.gate_sweep and args.opposite is None:
+        p.error("--gate-sweep requires --opposite")
+    if args.baseline and not args.score:
+        p.error("--baseline requires scoring")
     prior = json.loads(args.prior.read_text())
     if args.score:
         if args.opposite:
             p.error("supply --opposite during preparation and prediction, before scoring")
         runs, observed = (json.loads(path.read_text()) for path in args.score)
         result = score(runs, prior, observed)
+        if args.baseline:
+            baseline = json.loads(args.baseline.read_text())["both"]
+            base = profiles(json.loads(args.control.read_text()))["same"]
+            result["responses"] = responses(runs, baseline, base)
+            for name, entry in result["responses"].items():
+                result["metrics"][name + "_feedback"] = entry["feedback"]
+                result["metrics"][name + "_wall_change"] = entry["changes"]["total_count"]
     else:
         other = json.loads(args.opposite.read_text()) if args.opposite else None
-        result = predict(args.build, prior, json.loads(args.control.read_text()), args.prepare, other)
+        result = predict(args.build, prior, json.loads(args.control.read_text()), args.prepare, other,
+                         args.gate_sweep)
     if not args.prepare:
         print(json.dumps(result, indent=2, allow_nan=False))
 

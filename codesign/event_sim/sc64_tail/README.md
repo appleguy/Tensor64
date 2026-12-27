@@ -274,4 +274,13 @@ python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" --opposite "$DISTINCT
 python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" --score "$CROSS" "$DISTINCT"
 ```
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259, .266, .283, .311, .314 and .316
+The late-gate sensitivity varies only the activation after band 99. Four symmetric increments and the signed A/B mean shift apply to the opposite-partition controls above. The response reports the wall change and the remaining change after subtracting the direct gate increment once.
+
+```sh
+python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" --opposite "$DISTINCT" --gate-sweep --prepare
+(cd "$BUILD" && sh /path/to/resident_chain.sh --late-gate)
+python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" --opposite "$DISTINCT" --gate-sweep > "$GATES"
+python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" --score "$GATES" "$DISTINCT" --baseline "$CROSS"
+```
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259, .266, .283, .311, .314, .316 and .317

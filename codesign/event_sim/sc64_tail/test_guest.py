@@ -16,6 +16,7 @@ from .resident_score import groups, compute_profile, paired
 from .window_service import isolated_service
 from .window_diagnostics import decision
 from .window_compute import cross_profiles, profiles as transfer_profiles
+from .late_gate import offsets, with_shift, responses
 
 
 def serial():
@@ -56,6 +57,41 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_fourth_gate_shift_does_not_change_calibration(self):
+        def control(value):
+            gates = [dict(after=i, count=10000) for i in (15, 43, 71)]
+            return dict(cases=[dict(gate_spans=gates+[dict(after=99, count=value)])])
+        source = {144: control(60000), 160: control(62840.5)}
+        values = offsets(source)
+        self.assertEqual(values["abshift"], {144: -2840.5, 160: 2840.5})
+        updated = with_shift(source[144], values["abshift"][160])
+        self.assertEqual(updated, source[160])
+        self.assertEqual(source[144], control(60000))
+        with self.assertRaisesRegex(ValueError, "invalid last gate"):
+            with_shift(source[144], -60000)
+
+    def test_last_gate_wall_response_removes_the_direct_cost_once(self):
+        def trial(g):
+            return dict(jobs=[dict(raw_close=800 if not g else 796.25, gap_ns=2250 if not g else 2170)],
+                        publications=[], launch_ids=[104] if g else [108],
+                        summary=dict(total_count=50000+3*g, d_last_head=900, tail_count=49100+3*g,
+                                     gate_count=20000+g, consumer_count=1000, raw_end=800,
+                                     exposed_pi_count=5000+2*g, other_count=0, polls=4))
+        base = {k: dict(cases=[dict(gate_spans=[dict(after=i, count=10000+k)
+                                                 for i in (15, 43, 71, 99)])]) for k in (144, 160)}
+        runs = {name: {f"k{k}": trial(v) for k, v in pair.items()}
+                for name, pair in offsets(base).items()}
+        baseline = {f"k{k}": trial(0) for k in base}
+        out = responses(runs, baseline, base)
+        self.assertEqual(out["plus1000_k160"]["feedback"], 2000)
+        self.assertEqual(out["minus4000_k144"]["feedback"], -8000)
+        self.assertEqual(out["abshift_k160"]["added"], [104])
+        self.assertEqual(out["abshift_k160"]["final_gap_change_ns"], -80)
+        self.assertEqual(out["abshift_k160"]["removed"], [108])
+        runs["abshift"]["k144"]["summary"]["consumer_count"] += 1
+        with self.assertRaisesRegex(ValueError, "upstream"):
+            responses(runs, baseline, base)
+
     def test_opposite_partition_never_includes_target_timings(self):
         def fixture(sources, order, bias):
             cases = []

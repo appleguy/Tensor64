@@ -31,7 +31,10 @@ case "${1:-}" in
     --opposite)
         group=opposite
         modes='gate bands both' ;;
-    *) echo 'expected no argument, --score, --windows, --transfer, --distinct or --opposite' >&2; exit 2 ;;
+    --late-gate)
+        group=opposite
+        modes='minus4000 minus1000 plus1000 plus4000 abshift' ;;
+    *) echo 'expected no argument, --score, --windows, --transfer, --distinct, --opposite or --late-gate' >&2; exit 2 ;;
 esac
 if [ "$group" = distinct ] || [ "$group" = opposite ]; then
     for mode in $modes; do
