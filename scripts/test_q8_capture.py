@@ -244,10 +244,10 @@ class Capture(unittest.TestCase):
         self.assertTrue(r["readback_verified"])
         self.assertEqual(r["state"], "pi")
         self.assertNotIn(b"M", [c for c, _, _ in self.link.writes])
-        self.assertTrue(all(n + 8 < 3570 for c, _, n in self.link.writes if c == b"m"))
+        self.assertTrue(all(n + 8 < 510 for c, _, n in self.link.writes if c == b"m"))
         self.assertEqual([a for c, a, _ in self.link.writes
                           if c == b"m" and a >= runner.SAVE_REGION[0]],
-                         list(range(0x03fe0000, 0x03fe8000, 2048)) * 2)
+                         list(range(0x03fe0000, 0x03fe8000, 496)) * 2)
         self.assertEqual(prior.read_text(), saved)
         for fault in ("resident", "save_type"):
             with self.assertRaises(ValueError):

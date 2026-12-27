@@ -36,9 +36,9 @@ CONFIG = {2: 0, 5: 3, 6: 3, 14: 0}
 SAVE_REGION = (0x03FE0000, 32768)
 PING, HALT, REBOOT = 0xFF000000, 0xFF000001, 0xFF000002
 ROM_LIMIT = 1024 * 1024
-# The Mac serial path stopped at 3,570 buffered bytes on a 16 KiB
-# response. Stay below that observed boundary, including the frame header.
-READ_CHUNK = 2048
+# Both observed partial responses stopped on 510-byte boundaries (7 and
+# 1 packets). Fit the 8-byte CMP header and aligned data in one packet.
+READ_CHUNK = 496
 
 
 def utc():
