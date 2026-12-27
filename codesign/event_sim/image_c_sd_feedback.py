@@ -59,7 +59,7 @@ def fit_no_background(sample, *, poll_phase=0.5):
 
 
 def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_BACKGROUND_BYTES,
-             consumer_count_per_equivalent=0):
+             consumer_count_per_equivalent=0, consumer_ticks=None):
     """Run publish, one PI or idle slot, poll, then ready-band CPU service."""
     if background_burst not in (16*1024, 32*1024, sd.PI_CHUNK_BYTES):
         raise ValueError("expected background burst of 16, 32 or 64 KiB")
@@ -67,8 +67,16 @@ def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_B
         raise ValueError("expected zero or 2 MiB background")
     if type(consumer_count_per_equivalent) is not int or consumer_count_per_equivalent < 0:
         raise ValueError("expected nonnegative Count per 128×768 equivalent")
+    if consumer_ticks is not None and consumer_count_per_equivalent:
+        raise ValueError("use either per-band consumer Counts or the equivalent-size proxy")
 
-    cuts, _ = sd._layout(sd.EXPERT_BANDS, None)
+    cuts, consumers_by_band = sd._layout(sd.EXPERT_BANDS, consumer_ticks)
+    if consumer_count_per_equivalent:
+        # 64×768 gate/up is half an equivalent. 64×512 down is one third.
+        consumers_by_band = tuple(
+            ceil(consumer_count_per_equivalent / (2 if size == sd.GATE_BAND_BYTES else 3))
+            for size in sd.EXPERT_BANDS
+        )
     bursts = [
         (band, part, size)
         for band, (start, end) in enumerate(zip([0] + cuts[:-1], cuts))
@@ -77,6 +85,7 @@ def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_B
     reached, heads, publications, expert, background, consumers = [], [], [], [], [], []
     ready = []
     now = observed = next_expert = bg_sent = polls = issue_count = observe_count = 0
+    empty_polls = batch_polls = 0
     while observed < JOBS or next_expert < len(bursts) or bg_sent < background_bytes:
         if now:
             now += cost.iteration
@@ -118,13 +127,13 @@ def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_B
             observe_count += cost.poll
             now += cost.poll
             after = bisect_right(reached, now)
+            empty_polls += after == observed
+            batch_polls += after > observed + 1
             heads.extend([now] * (after - observed))
             observed = after
-        if completed_band is not None and consumer_count_per_equivalent:
+        if completed_band is not None and consumers_by_band[completed_band]:
             start = now
-            # 64×768 gate/up is half an equivalent. 64×512 down is one third.
-            divisor = 2 if sd.EXPERT_BANDS[completed_band] == sd.GATE_BAND_BYTES else 3
-            now += ceil(consumer_count_per_equivalent / divisor)
+            now += consumers_by_band[completed_band]
             consumers.append((start, now))
 
     return {
@@ -138,8 +147,11 @@ def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_B
         "issue_count": issue_count,
         "observe_count": observe_count,
         "polls": polls,
+        "empty_polls": empty_polls,
+        "batch_polls": batch_polls,
         "total": now,
         "consumer_spans": consumers,
+        "band_ready_ticks": ready,
         "expert_pi": expert,
         "publish_spans": publications,
         "observed_ticks": heads,
@@ -176,13 +188,63 @@ def predictions(comparison, consumer_count):
     return dict(evidence="SIM-EFFECTIVE-ZERO-BACKGROUND-FIT", count_hz=sd.TICK_HZ, fits=results)
 
 
+def checksum_predictions(comparison, counts):
+    """Pair identical transport arms with and without calibrated CPU checksum work."""
+    if len(counts) == 2:
+        counts = tuple(counts[0] if size == sd.GATE_BAND_BYTES else counts[1]
+                       for size in sd.EXPERT_BANDS)
+    _, counts = sd._layout(sd.EXPERT_BANDS, counts)
+    if not any(counts):
+        raise ValueError("expected a nonzero calibrated consumer span")
+    metrics = ("first_pi_start", "background_before_first_pi", "first_ready", "last_ready",
+               "seventh_head", "final_head",
+               "issue_count", "observe_count", "polls", "empty_polls", "batch_polls", "total")
+    fits = []
+    for source in comparison["samples"]:
+        if source["background_bytes"]:
+            continue
+        for phase in (0, 0.5, 1):
+            cost = fit_no_background(source, poll_phase=phase)
+            arms = []
+            for bg, kib in ((0, 64), (sd.BENCH_BACKGROUND_BYTES, 16),
+                            (sd.BENCH_BACKGROUND_BYTES, 32), (sd.BENCH_BACKGROUND_BYTES, 64)):
+                for full in (False, True):
+                    control, checked = [
+                        simulate(cost, full_bundle=full, background_burst=kib*1024,
+                                 background_bytes=bg, consumer_ticks=work)
+                        for work in (None, counts)
+                    ]
+                    arms.append(dict(
+                        background_bytes=bg, background_kib=kib, full_bundle=full,
+                        control={key: control[key] for key in metrics},
+                        checksum={key: checked[key] for key in metrics},
+                        delta={key: checked[key] - control[key] for key in metrics},
+                        control_band_ready_ticks=control["band_ready_ticks"],
+                        control_head_ticks=control["observed_ticks"],
+                        checksum_band_ready_ticks=checked["band_ready_ticks"],
+                        checksum_head_ticks=checked["observed_ticks"],
+                        checksum_consumer_spans=checked["consumer_spans"],
+                    ))
+            fits.append(dict(source=source["case"], poll_phase=phase, costs=asdict(cost), arms=arms))
+    if not fits:
+        raise ValueError("expected zero-background receipts")
+    return dict(evidence="SIM-FROZEN-CHECKSUM-RESPONSE", count_hz=sd.TICK_HZ,
+                resident_consumer_ticks=counts, total_consumer_count=sum(counts), fits=fits)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("comparison", type=Path, help="verified scripts/q8_sd_replay.py summary")
-    parser.add_argument("--consumer-count", type=int, default=0,
-                        help="synchronous CPU occupancy per 128×768 equivalent")
+    consumers = parser.add_mutually_exclusive_group()
+    consumers.add_argument("--consumer-count", type=int, default=0,
+                           help="synchronous CPU occupancy per 128×768 equivalent")
+    consumers.add_argument("--checksum-counts", type=int, nargs="+", metavar="COUNT",
+                           help="calibrated gate/up and down Counts, or 28 calibrated band Counts")
     args = parser.parse_args()
-    print(json.dumps(predictions(json.loads(args.comparison.read_text()), args.consumer_count), indent=2))
+    comparison = json.loads(args.comparison.read_text())
+    result = (checksum_predictions(comparison, args.checksum_counts)
+              if args.checksum_counts is not None else predictions(comparison, args.consumer_count))
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":
