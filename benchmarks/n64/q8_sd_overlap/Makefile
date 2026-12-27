@@ -13,9 +13,9 @@ HOST_CC ?= cc
 HOST_CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 PAYLOAD = $(SOURCE_DIR)/../q8_pi_capture/payload.py
 
-.PHONY: all test cadence consumer volume join engine stream extent pace window rsp
+.PHONY: all test cadence consumer volume join engine stream extent pace window rsp rsp-look
 all: q8_sd_overlap.z64
-GUESTS := q8_sd_overlap q8_sd_cadence q8_sd_consumer q8_sd_volume q8_sd_join q8_sd_engine q8_sd_stream q8_sd_extent q8_sd_pace q8_sd_window q8_sd_rsp
+GUESTS := q8_sd_overlap q8_sd_cadence q8_sd_consumer q8_sd_volume q8_sd_join q8_sd_engine q8_sd_stream q8_sd_extent q8_sd_pace q8_sd_window q8_sd_rsp q8_sd_rsp_look
 GUEST_ELFS := $(addprefix $(BUILD_DIR)/,$(addsuffix .elf,$(GUESTS)))
 
 # The packer excludes the 4 KiB boot header from --offset.
@@ -33,6 +33,7 @@ q8_sd_stream.z64: N64_ROM_TITLE = "T64 Q8 SD Stream"
 q8_sd_extent.z64: N64_ROM_TITLE = "T64 Q8 SD Extent"
 q8_sd_window.z64: N64_ROM_TITLE = "T64 Q8 SD Window"
 q8_sd_rsp.z64: N64_ROM_TITLE = "T64 Q8 SD RSP"
+q8_sd_rsp_look.z64: N64_ROM_TITLE = "T64 Q8 SD RSP Look"
 q8_sd_pace.z64: N64_ROM_TITLE = "T64 Q8 SD Pace"
 $(GUEST_ELFS): $(BUILD_DIR)/%.elf: $(BUILD_DIR)/%.o $(BUILD_DIR)/crash_recovery.o \
                         $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/t64_status_romfs.o
@@ -74,11 +75,14 @@ $(BUILD_DIR)/q8_sd_window.o: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -DSDOV_EXTENT -DSDOV_WINDOW -c $< -o $@
 
-$(BUILD_DIR)/q8_sd_rsp.elf: $(BUILD_DIR)/rsp_wfmt_q8_pre.o
-$(BUILD_DIR)/q8_sd_rsp.o: $(SOURCE_DIR)/q8_sd_overlap.c $(SOURCE_DIR)/q8_sd_rsp.inc
+RSP_GUESTS := q8_sd_rsp q8_sd_rsp_look
+RSP_OBJECTS := $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(RSP_GUESTS)))
+$(addprefix $(BUILD_DIR)/,$(addsuffix .elf,$(RSP_GUESTS))): $(BUILD_DIR)/rsp_wfmt_q8_pre.o
+$(BUILD_DIR)/q8_sd_rsp_look.o: RSP_LOOK_DEFINE := -DSDOV_RSP_LOOKAHEAD
+$(RSP_OBJECTS): $(SOURCE_DIR)/q8_sd_overlap.c $(SOURCE_DIR)/q8_sd_rsp.inc
 	@mkdir -p $(@D)
 	$(CC) $(filter-out -ffast-math,$(CFLAGS)) -fno-fast-math -ffp-contract=off \
-		-DSDOV_EXTENT -DSDOV_WINDOW -DSDOV_RSP -c $< -o $@
+		-DSDOV_EXTENT -DSDOV_WINDOW -DSDOV_RSP $(RSP_LOOK_DEFINE) -c $< -o $@
 
 $(BUILD_DIR)/q8_sd_overlap.o: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
@@ -112,9 +116,14 @@ rsp: $(BUILD_DIR)/q8_sd_rsp_host q8_sd_rsp.z64
 	$(BUILD_DIR)/q8_sd_rsp_host $(BUILD_DIR)/payload.bin
 	python3 $(PAYLOAD) verify q8_sd_rsp.z64
 
-$(BUILD_DIR)/q8_sd_rsp_host: $(SOURCE_DIR)/q8_sd_overlap.c $(SOURCE_DIR)/q8_sd_rsp.inc
+rsp-look: $(BUILD_DIR)/q8_sd_rsp_look_host q8_sd_rsp_look.z64
+	$(BUILD_DIR)/q8_sd_rsp_look_host $(BUILD_DIR)/payload.bin
+	python3 $(PAYLOAD) verify q8_sd_rsp_look.z64
+
+$(BUILD_DIR)/q8_sd_rsp_look_host: RSP_LOOK_DEFINE := -DSDOV_RSP_LOOKAHEAD
+$(addsuffix _host,$(basename $(RSP_OBJECTS))): $(SOURCE_DIR)/q8_sd_overlap.c $(SOURCE_DIR)/q8_sd_rsp.inc
 	@mkdir -p $(@D)
-	$(HOST_CC) $(HOST_CFLAGS) -fno-fast-math -ffp-contract=off -DSDOV_RSP $< -o $@
+	$(HOST_CC) $(HOST_CFLAGS) -fno-fast-math -ffp-contract=off -DSDOV_RSP $(RSP_LOOK_DEFINE) $< -o $@
 
 $(BUILD_DIR)/q8_sd_overlap_host: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
