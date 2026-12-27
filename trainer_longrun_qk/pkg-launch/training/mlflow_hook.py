@@ -87,6 +87,8 @@ def _run_name(arm, resolved, stage, attempt):
             label = "P1"
         elif env.get("T64_M1") == "1" and env.get("T64_PASSES"):
             label = f"M1-{env['T64_PASSES']}P"
+        elif env.get("T64_DENSE_ARCH"):
+            label = env["T64_DENSE_ARCH"].upper()
         else:
             label = str(resolved.get("study") or "Tensor64")
         comparison = os.environ.get("TENSOR64_COMPARISON")
