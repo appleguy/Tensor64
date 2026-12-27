@@ -74,6 +74,24 @@ clocks per call assume one-cycle accumulator forwarding. The issue floors
 apply to the linked nonzero fixture. Check `unpriced_cpu` before interpreting
 the subtotal. This opt-in report leaves token replay rates unchanged.
 
+### Check the scale distribution
+
+Run `python3 -m benchmarks.n64.tinybrain.q8_scale_profile "$MODEL"` from
+the repository root on the original v6 file. The reader uses the same
+directory offsets as `tinybrain.c` and reports aggregate counts from the
+32,000 × 768 tied head. It opens the GGUF read-only.
+
+The synthetic timing fixture uses only powers of two. The
+[VR4300 manual, p. 232](https://hack64.net/docs/VR43XX.pdf#page=232)
+describes an early exit for such multiplies. Compare the scale histogram
+before extending a fixture rate to other data. The scale alone cannot
+predict early exits caused by activations or integer sums.
+
+Positive normal binary16 values widen exactly by forming binary32 bits
+`(h << 13) + 0x38000000` in unsigned 32-bit arithmetic. Use this shortcut
+only for planes known at export to contain exclusively those values. Signed
+values, zero and subnormal scales require the general conversion.
+
 Author · tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-v35.4
 
-Band integration · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-v35.5
+Band integration · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-v35.5 and trial-v35.6
