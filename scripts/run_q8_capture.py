@@ -84,6 +84,7 @@ IMAGES = {
     "period-tile-clear": (0x6e0000, "b363c5562e15e99eca9699bf56c382c2783fc200bd6bd95dd397ac927a4c80f5"),
     "period-tile-lean": (0x6e0000, "f4cb961f1df5970de1eb306e91ae070d3f5fa2223a14d1122c928b6230f05c37"),
     "full-head": (0x1968000, "b5f0f45f36671b6cb6863ceff271c3a639768e172e00410a3920fd004a308bc7"),
+    "head-sd": (0x6e0000, "1dcf7071155d3a7953c58fec9359384177a889518da0e070e8ae4523264a6cb5"),
     "pace": (507904, "e4c733c144aa22fb96d95fb029d76361ef70b3a4fa0fa57f9812ea43fe3eade4"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).

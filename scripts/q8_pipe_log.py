@@ -353,15 +353,7 @@ def _tile_splits(cases):
     return result
 
 
-def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, pipeline=False,
-           lean=False, full=False):
-    lean = lean or full
-    pipeline = pipeline or lean
-    period = period or pipeline
-    n = FULL_BANDS if full else PERIOD if period else N
-    checkpoint = checkpoint or period
-    dense = dense or checkpoint
-    rows = deque(line.split(",") for line in lines)
+def _header(rows, *, tuned, dense, n, tile_plan=None, lean=False):
     verify_q8_band.checked_prefix(rows)
     image = _read(rows, "IMAGE", "mode boot tuned fast_raw trace_raw ok") if tuned else None
     prep = _read(rows, "PREP", "start end total")
@@ -370,7 +362,7 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
     if dense and _read(rows, "LAYOUT", "base stride bands page") != dict(
             base=0x10080000, stride=104448, bands=n, page=131072):
         raise ValueError("unexpected packed placement")
-    if pipeline and (not rows or rows.popleft() != (FULL_PLAN if full else TILE_PLAN).split(",")):
+    if tile_plan and (not rows or rows.popleft() != tile_plan.split(",")):
         raise ValueError("unexpected one-scratch plan")
     if lean and (not rows or rows.popleft() != ["Q8PIPE", "TIMING", "scope=band", "stages=absent"]):
         raise ValueError("missing whole-band timing declaration")
@@ -382,6 +374,20 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
                 (image["boot"], image["tuned"], image["ok"]) != (boot, 0x000f0028, 1) or
                 (fast >> 8 == 0x5b and (fast != 0x5b00 or trace & 0x8000))):
             raise ValueError("inconsistent idle image C signatures or PI timing")
+    return image, prep, board
+
+
+def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, pipeline=False,
+           lean=False, full=False):
+    lean = lean or full
+    pipeline = pipeline or lean
+    period = period or pipeline
+    n = FULL_BANDS if full else PERIOD if period else N
+    checkpoint = checkpoint or period
+    dense = dense or checkpoint
+    rows = deque(line.split(",") for line in lines)
+    image, prep, board = _header(rows, tuned=tuned, dense=dense, n=n,
+                                 tile_plan=FULL_PLAN if full else TILE_PLAN if pipeline else None, lean=lean)
     cases = []
     order = PIPELINED if pipeline else CHECKPOINT if checkpoint else DENSE if dense else ORDER
     if full:

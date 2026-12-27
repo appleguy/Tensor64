@@ -189,7 +189,7 @@ def pipe_fixture(tuned=False):
     return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
 
 
-def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, full=False):
+def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, full=False, mixed=False):
     lean = lean or full
     pipeline = pipeline or lean
     period = period or pipeline
@@ -204,6 +204,8 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
         modes = ("serial", "tile", "retimed", "retimed", "tile", "serial")
         if full:
             modes = ("serial", "retimed", "retimed", "serial")
+        if mixed:
+            modes = ("retimed",) * 4
         rows.append("Q8PIPE,TILE_PLAN,order=" + "/".join(modes) + ","
                     "tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1")
         if lean:
@@ -264,6 +266,60 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
         if full:
             rows.append(f"Q8PIPE,GLOBAL_CHECK,pass={p},ties=125,ok=1")
     return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
+
+
+def head_sd_fixture():
+    # Dense timestamps start at zero. The outer interval crosses Count wrap
+    # in each case, with no SD status read crossed by any dense operation.
+    mix = runner.logs.q8_mixed_log
+    head = deque(dense_fixture(lean=True, mixed=True).decode().splitlines())
+    rows = [head.popleft() for _ in range(13)] + [mix.PLAN]
+    for i, (sec, cart) in enumerate(zip(mix.OFFSETS, mix.CART)):
+        rows.append(f"MIX,WINDOW,index={i},file_sector={sec},lba={100000+sec},cart={cart},sectors=2448")
+    rows.extend(head.popleft() for _ in range(3))
+    for n, name in enumerate(mix.ARMS):
+        serial = name.startswith("serial")
+        for tag in ("PREFILL", "CHECK"):
+            for i, sec in enumerate(mix.OFFSETS):
+                source = f"source_lba={100001+sec}," if tag == "PREFILL" else ""
+                rows.append(f"MIX,{tag},case={name},index={i},{source}bytes=1253376,bad=0,guard=0,ok=1")
+        initial = 55000 if serial else 240
+        end = initial+64450
+
+        def stamp(t):
+            return (t-initial) & mix.MASK
+
+        visits = [(0, 200, 0), (20, 51000, 33)] if serial else [(0, 64400, 33)]
+        last = visits[-1][1]
+        rows.append(f"MIX,CASE,pass={n},case={name},start={stamp(0)},post_lo={stamp(0)},"
+                    f"post_hi={stamp(90)},guest_done={stamp(last)},head_lo={stamp(last-20)},"
+                    f"head_hi={stamp(last)},end={stamp(end)},total={end},fast=0x5b060012,ok=1")
+        events = [(-75, 4, 0x6201)]
+        for i in range(33):
+            events.extend((i*1500+offset, 5, v) for offset, v in
+                          ((270, 2), (300, 3), (1400, 2), (1430, 0)))
+        events.append((end+75, 4, 0x6202))
+        rows += [f"MIX,TRACE,case={name},vi_in=52,vi_out=106,stable=1,clear=1,"
+                 f"reg={0x8800+len(events)*2},fast_sampled=1,fast_ok=1,dumped=1",
+                 f"MIX,POLLS,case={name},total={visits[-1][0]+1},retained={len(visits)},head=33"]
+        for idx, hi, seen in visits:
+            rows.append(f"MIX,POLL,case={name},index={idx},lo={stamp(hi-20)},hi={stamp(hi)},"
+                        f"status=0x{0x80000021+(seen<<16):08x},head={seen}")
+        rows += [f"MARK,{name},tag=0x6201,lo={stamp(-90)},hi={stamp(-60)}",
+                 f"MARK,{name},tag=0x6202,lo={stamp(end+60)},hi={stamp(end+90)}",
+                 f"TRC,{name},events={len(events)},lost=0,full=0,control=0x0b"]
+        prior, triples = 0, []
+        for t, kind, value in events:
+            ticks = round((t+120)/15)
+            triples.append(f"{kind}:{ticks-prior}:{value}")
+            prior = ticks
+        rows.append("TE " + " ".join(triples))
+        while head:
+            rows.append(head.popleft())
+            if rows[-1].startswith("Q8PIPE,CHECK,"):
+                break
+    rows.append("MIX,END,mode=image_c,cases=4,errors=0")
+    return ("\n".join(rows + list(head) + [""])).encode()
 
 
 def stream_fixture(pace=False):
@@ -1307,6 +1363,7 @@ class Capture(unittest.TestCase):
                        "period-tile-clear": b"T64STATUS1T64WORK1period-tile-clear",
                        "period-tile-lean": b"T64STATUS1T64WORK1period-tile-lean",
                        "full-head": b"T64STATUS1T64WORK1full-head",
+                       "head-sd": b"T64STATUS1T64WORK1head-sd",
                        "pace": b"T64STATUS1T64WORK1pace",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
@@ -1662,6 +1719,29 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("period-tile-lean", raw.replace(old, new, 1))
+
+    def test_mixed_dense_head_separates_card_and_poll(self):
+        result = self.invoke("head-sd", output=head_sd_fixture())["result"]
+        self.assertTrue(result["timing_usable"] and result["trace_usable"])
+        self.assertEqual(result["summary"]["dense_penalty"], 0)
+        self.assertEqual(result["summary"]["wall_saved"], 55000-240)
+        self.assertGreater(result["summary"]["guest_shift"], 13000)
+        self.assertLess(result["summary"]["raw_shift_lo"], 0)
+        self.assertGreater(result["summary"]["raw_shift_hi"], 0)
+        self.assertEqual([len(c["trace"]["jobs"]) for c in result["cases"]], [33]*4)
+
+    def test_mixed_dense_head_rejects_alias_poll_or_order_errors(self):
+        raw = head_sd_fixture()
+        for old, new in ((b"cart=34865152", b"cart=33554432"),
+                         (b"source_lba=104897", b"source_lba=104896"),
+                         (b"guard=0", b"guard=1"), (b"control=0x0b", b"control=0x09"),
+                         (b"MIX,POLL,case=overlap1,index=0,lo=64140", b"MIX,POLL,case=overlap1,index=0,lo=63900"),
+                         (b"status=0x80210021", b"status=0x80218021"),
+                         (b"head=33", b"head=32"), (b"stable=1", b"stable=0"),
+                         (b"mode=retimed", b"mode=serial"), (b"slot_b=0x4a000", b"slot_b=0x4c000")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("head-sd", raw.replace(old, new, 1))
 
     def test_full_head_crosses_three_periods_then_merges_outside_wall(self):
         raw = dense_fixture(full=True)

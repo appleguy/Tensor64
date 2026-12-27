@@ -15,6 +15,7 @@ import q8_sd_engine  # noqa: E402
 import q8_sd_stream  # noqa: E402
 import q8_sd_restart  # noqa: E402
 import q8_pipe_log  # noqa: E402
+import q8_mixed_log  # noqa: E402
 
 TERMINALS = {
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
@@ -77,9 +78,10 @@ TERMINALS = {
     "period-tile-clear": q8_pipe_log.END,
     "period-tile-lean": q8_pipe_log.END,
     "full-head": q8_pipe_log.END,
+    "head-sd": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,")
+PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,", "MIX,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -196,6 +198,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return q8_sd_log.verify(relevant, paired=fixture[3:])
     if fixture in ("stream", "pace"):
         return q8_sd_stream.verify(relevant, pace=fixture == "pace")
+    if fixture == "head-sd":
+        return q8_mixed_log.verify(relevant)
     tiled = fixture in ("period-tile", "period-tile-clear", "period-tile-lean", "full-head")
     if tiled or fixture in ("pipe", "tuned", "dense", "checkpoint", "checkpoint-text", "period"):
         return q8_pipe_log.verify(relevant, tuned=fixture != "pipe", dense=fixture == "dense",
