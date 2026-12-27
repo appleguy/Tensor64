@@ -156,6 +156,9 @@ def w4_weights(model, tied, calib=None):
     factor = out is None and hasattr(embed, 'A') and hasattr(embed, 'B')
     table = embed.A.weight if factor else out.weight
     assert factor or embed.weight is table, 'the proxy expects a tied table'
+    # Stacked expert weights (Mixtral in transformers 5) are not nn.Linear: refuse rather than leave them in FP32.
+    stacked = [n for n, p in model.named_parameters() if p.ndim >= 3 and p.numel() >= 1 << 22]
+    assert tied == 'fp32' or not stacked, ('W4 proxy would leave stacked weights unrounded', stacked[:4], len(stacked))
     done, kept = {}, []
     same = lambda w: w                                  # 'fp32' is the control: folding and hooks, no rounding
     w4 = same if tied == 'fp32' else (lambda w: qat.fake_w4(w, allowed=None))
