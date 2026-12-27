@@ -60,7 +60,8 @@ def attention(layer, pi, *, host_qk=False):
         for j, (address, size) in enumerate(cuts[span.name]):
             name = f"{span.name}.{j}"
             end = span.name if j+1 == len(cuts[span.name]) else name+".join"
-            wire = ceil(pi["slope"]*size)-pi["after_length"]
+            slope = pi.get("wire_rates", {}).get(address, pi["slope"])
+            wire = ceil(slope*size)-pi["after_length"]
             stages.extend((Task(name+".start", pi["launch"], ("cpu", "pi"), deps),
                            Task(name+".wire", wire, ("pi",), (name+".start",)),
                            Task(end, pi["join"], ("cpu", "pi"), (name+".wire",))))

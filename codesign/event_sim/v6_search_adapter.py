@@ -221,8 +221,8 @@ class Model:
                     layers=records, posted=sent, observed=observed)
 
 
-def load(stream, evidence, **options):
-    """Consume native v6 free-run history once, then build independent training folds."""
+def load(stream, evidence, *, wire_rates=None, **options):
+    """Optional attention Count/byte sensitivities keyed by absolute fragment start."""
     evidence = Path(evidence)
     arms, _ = read_trace(stream)
     watch = json.loads((evidence/"chain-resident-watch-measured/comparison.json").read_text())
@@ -230,4 +230,7 @@ def load(stream, evidence, **options):
     services = profiles(watch, resident)
     raw = [c for c in resident["cases"] if c["arm"] == "resident"]
     transport = {s.name:calibrate(c,s) for s,c in zip(services,raw,strict=True)}
+    if wire_rates is not None:
+        for row in transport.values():
+            row["wire_rates"] = dict(wire_rates)
     return Model(list(arms[8,"free"].values()), services, transport, **options)
