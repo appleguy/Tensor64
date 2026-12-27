@@ -81,7 +81,7 @@ def matched(display, boots):
     modes = {}
     for i in (0, 1):
         a, b = boots[i], boots[3 - i]
-        steps = [dict(pos=l["pos"], **average([l, r]))
+        steps = [dict(pos=l["pos"], runs=[l["ms"], r["ms"]], **average([l, r]))
                  for l, r in zip(a["samples"], b["samples"], strict=True)]
         modes[str(ORDER[i])] = dict(arm=a["arm"], mean=average(steps), steps=steps,
                                     repeat_ms=[a["mean_ms"], b["mean_ms"]],
