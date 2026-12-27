@@ -189,31 +189,39 @@ def pipe_fixture(tuned=False):
     return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
 
 
-def dense_fixture(checkpoint=False):
+def dense_fixture(checkpoint=False, period=False):
+    n = 64 if period else 8
+    checkpoint = checkpoint or period
     rows = pipe_fixture(tuned=True).decode().splitlines()[:13]
     rows[-1] = rows[-1].replace("0x100a0000", "0x10099800")
-    rows.append("Q8PIPE,LAYOUT,base=0x10080000,stride=104448,bands=8,page=131072")
+    rows.append(f"Q8PIPE,LAYOUT,base=0x10080000,stride=104448,bands={n},page=131072")
     modes = (("larger_first", "checkpoint", "checkpoint", "larger_first") if checkpoint else
              ("file_order", "larger_first", "larger_first", "file_order"))
     for p, mode in enumerate(modes):
-        total = 8000
+        total = n*1000
         key = f"pass={p},mode={mode}"
         rows += [f"Q8PIPE,PROFILE,pass={p},mode=image_c,boot=0x03071240,data=0x000f0028,"
                  "restored=0x03071240,fast_on=0x5b060080,fast_end=0x5b060012,fast_off=0x5b000001,ok=1",
                  f"Q8PIPE,CASE,{key},start=0,end={total},total={total},vi_in=180,vi_out=191,"
                  "pi_status=0x0,sp_status=0x3,ok=1"]
         hits = set()
+        sizes = [2048*min(51, 64 - (i*51) % 64) for i in range(n)]
         if mode == "checkpoint":
-            for band, tile in ((1, 29), (2, 21), (3, 30), (5, 38), (6, 29), (7, 21)):
+            expected = (21, 21, 22, 23, 23, 24, 25, 26, 26, 27, 28, 29, 29,
+                        30, 31, 32, 32, 33, 34, 34, 35, 36, 37, 37, 38)
+            for band, size in enumerate(sizes):
+                if size == 104448:
+                    continue
+                tile = expected[max(size, 104448-size)//2048 - 26]
                 lo = 1000*band-400
                 if band % 2:
                     hits.add(band)
                 outcome = "status=0,result=hit" if band in hits else "status=1,result=busy"
                 rows.append(f"Q8PIPE,PROBE,pass={p},band={band},tile={tile},lo={lo},hi={lo+55},{outcome}")
-        for i, size in enumerate((104448, 26624, 53248, 79872, 104448, 2048, 28672, 55296)):
+        for i, size in enumerate(sizes):
             t = i*1000
             order = [0] if size == 104448 else (
-                [1, 0] if mode != "file_order" and i in (1, 5, 6) else [0, 1])
+                [1, 0] if mode != "file_order" and size < 52224 else [0, 1])
             rows.append(f"Q8PIPE,BAND,pass={p},band={i},slot={i%2},chunks={len(order)},"
                         f"first_part={order[0]},compute_lo={t+500},compute_hi={t+800},"
                         f"sp_in=20,run_wait=30,sp_out=10,reduce=100,winner={15 if i%2==0 else 31}")
@@ -610,6 +618,7 @@ class Capture(unittest.TestCase):
                        "dense": b"T64STATUS1T64WORK1dense",
                        "checkpoint": b"T64STATUS1T64WORK1checkpoint",
                        "checkpoint-text": b"T64STATUS1T64WORK1checkpoint-text",
+                       "period": b"T64STATUS1T64WORK1period",
                        "pace": b"T64STATUS1T64WORK1pace",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
@@ -875,7 +884,6 @@ class Capture(unittest.TestCase):
         self.invoke("idle", output=IDLE, start="pipe", after=self.out / "capture.json")
 
     def test_dense_packed_layout_and_guards(self):
-        self.assertEqual(runner.ROM_LIMIT, 0x14c000)
         raw = dense_fixture()
         result = self.invoke("dense", output=raw)["result"]
         self.assertEqual(result["saved"]["extra_bytes"], 198656)
@@ -888,6 +896,23 @@ class Capture(unittest.TestCase):
                          (b"join_lo=1020", b"join_lo=1030"), (b"launch_lo=1200", b"launch_lo=1040")):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("dense", raw.replace(old, new, 1))
+
+    def test_period_has_every_split_twice(self):
+        self.assertEqual(runner.ROM_LIMIT, 0x6e0000)
+        raw = dense_fixture(period=True)
+        result = self.invoke("period", output=raw)["result"]
+        splits = result["splits"]
+        self.assertEqual(len(splits), 50)
+        self.assertEqual(sorted(s["second_bytes"] for s in splits),
+                         sorted([i*2048 for i in range(1, 26)] * 2))
+        self.assertEqual(sum(r["hits"] for r in splits), result["checkpoint"]["hits"]*2)
+        self.assertEqual(sum(b["chunks"] for b in result["cases"][0]["bands"]), 114)
+        self.invoke("idle", output=IDLE, start="period", after=self.out / "capture.json")
+        for old, new in ((b"bands=64", b"bands=8"), (b"band=63,slot=1", b"band=63,slot=0"),
+                         (b"tile=37", b"tile=38"), (b"tile=26", b"tile=27")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("period", raw.replace(old, new, 1))
 
     def test_display_only_checkpoint(self):
         raw = dense_fixture(checkpoint=True)

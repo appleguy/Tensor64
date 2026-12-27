@@ -1,5 +1,6 @@
-"""Verify and account for two-slot, eight-band ROM-to-RSP pipeline receipts."""
+"""Verify and account for two-slot ROM-to-RSP pipeline receipts."""
 from collections import deque
+from math import ceil
 from statistics import mean
 
 import verify_q8_band
@@ -8,8 +9,8 @@ from sc64_trace import MASK, fields, uint
 ORDER = ("serial", "overlap", "overlap", "serial")
 DENSE = ("file_order", "larger_first", "larger_first", "file_order")
 CHECKPOINT = ("larger_first", "checkpoint", "checkpoint", "larger_first")
-TILES = {1: 29, 2: 21, 3: 30, 5: 38, 6: 29, 7: 21}
 N = 8
+PERIOD = 64  # 51 units of 2 KiB per band, 64 per cartridge page.
 STAGES = ("sp_in", "run_wait", "sp_out", "reduce")
 POINTS = ("launch_lo", "len_lo", "launch_hi", "join_lo", "join_hi", "compute_lo", "compute_hi")
 END = "Q8,END,pass=1,errors=0"
@@ -109,9 +110,19 @@ def _compute(b):
     return b
 
 
-def _probes(rows, r):
+def _tiles(n):
+    # Frozen .77 rule, recomputed independently of the guest's lookup table.
+    for band in range(1, n):
+        prefix = 131072 - band * 104448 % 131072
+        if prefix < 104448:
+            first = max(prefix, 104448-prefix)
+            service = ceil((first/49.33 + 1.612) * 46.875)
+            yield band, ceil((service + 2500) * 48 / (127343 + 2/3))
+
+
+def _probes(rows, r, n):
     probes = {}
-    for band, tile in TILES.items():
+    for band, tile in _tiles(n):
         p = _read(rows, "PROBE", "pass band tile lo hi status result")
         if ((p["pass"], p["band"], p["tile"]) != (r["pass"], band, tile)
                 or p["status"] & 4 or p["result"] != ("busy" if p["status"] & 3 else "hit")):
@@ -149,15 +160,15 @@ def _probe_costs(probes, bands):
                 probe_control=occupied-nested_wait-nested_launch, nested_fragment=hidden)
 
 
-def _case(rows, number, mode, checkpoint=False):
+def _case(rows, number, mode, checkpoint=False, n=N):
     r = _read(rows, "CASE", "pass mode start end total vi_in vi_out pi_status sp_status ok")
     _duration(r)
     if ((r["pass"], r["mode"], r["ok"]) != (number, mode, 1) or r["pi_status"] & 7 or
             r["sp_status"] & 0x4f != 3 or max(r["vi_in"], r["vi_out"]) >= 1024):
         raise ValueError("wrong Q8 pipeline case, order or terminal state")
-    probes = _probes(rows, r) if mode == "checkpoint" else {}
+    probes = _probes(rows, r, n) if mode == "checkpoint" else {}
     read_band = _dense_band if mode in DENSE or checkpoint else _band
-    bands = [read_band(rows, r, i) for i in range(N)]
+    bands = [read_band(rows, r, i) for i in range(n)]
     if bands[0]["launch_lo"] != 0:
         raise ValueError("initial PI launch must start the wall")
     for prior, now in zip(bands, bands[1:]):
@@ -235,7 +246,26 @@ def _profile(rows, image, number):
     return p
 
 
-def verify(lines, *, tuned=False, dense=False, checkpoint=False):
+def _split_results(cases):
+    baseline, probes = cases[::3], cases[1:3]
+    result = []
+    for i, (band, tile) in enumerate(_tiles(PERIOD)):
+        rows = [c["bands"][band]["parts"] for c in cases]
+        observations = [c["probes"][i] for c in probes]
+        result.append(dict(
+            band=band, tile=tile, first_bytes=rows[0][0]["bytes"], second_bytes=rows[0][1]["bytes"],
+            hits=sum(p["result"] == "hit" for p in observations),
+            busy_after=sum(bool(r[1]["join_status"] & 3) for r in rows[1:3]),
+            control_wait=mean(c["bands"][band]["parts"][1]["wait"] for c in baseline),
+            probe_wait=mean(r[1]["wait"] for r in rows[1:3]),
+            probe_after_len=[p["lo"] - r[0]["len_lo"] for p, r in zip(observations, rows[1:3])],
+            probe_cost=[p["hi"]-p["lo"] for p in observations]))
+    return result
+
+
+def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False):
+    n = PERIOD if period else N
+    checkpoint = checkpoint or period
     dense = dense or checkpoint
     rows = deque(line.split(",") for line in lines)
     verify_q8_band.checked_prefix(rows)
@@ -244,7 +274,7 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False):
     _duration(prep)
     board = _board(rows, dense)
     if dense and _read(rows, "LAYOUT", "base stride bands page") != dict(
-            base=0x10080000, stride=104448, bands=N, page=131072):
+            base=0x10080000, stride=104448, bands=n, page=131072):
         raise ValueError("unexpected packed placement")
     if image:
         boot = sum(board[k] << (8*i) for i, k in enumerate(("lat", "pwd", "pgs", "rls")))
@@ -258,7 +288,7 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False):
     order = CHECKPOINT if checkpoint else DENSE if dense else ORDER
     for number, mode in enumerate(order):
         profile = _profile(rows, image, number) if image else None
-        case = _case(rows, number, mode, checkpoint)
+        case = _case(rows, number, mode, checkpoint, n)
         if profile:
             case["profile"] = profile
         cases.append(case)
@@ -276,6 +306,8 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False):
     baseline, alternative = (summary[k] for k in order[:2])
     delta = {k: baseline[k] - alternative[k] for k in baseline}
     result = dict(mode="boot", vector_prep=prep, board=board, cases=cases, **summary, saved=delta)
+    if period:
+        result["splits"] = _split_results(cases)
     if image:
         result.update(mode=image["mode"], image=image, timing_usable=image["mode"] == "image_c")
     return result

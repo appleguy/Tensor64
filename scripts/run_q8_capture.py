@@ -50,6 +50,7 @@ IMAGES = {
     "extent": (507904, "e34d35fdbb96a553defc2b690b7fadcb5aa4927d55e68b1ec585b355f9c98740"),
     "window": (507904, "7cb32afafa279c4c0d689e8404c9cc2fe454c34fa0f206b0f096e7b62c0fb5c1"),
     "checkpoint-text": (0x14c000, "83adaba33b21dadd693c90b0b3de4c9e9157f083e2a8eda8c2832709ff9faecd"),
+    "period": (0x6e0000, "352680bfccac4252c2ca09336cabaca1c15ba0876e1e2ad19084e33ca0450f81"),
     "pace": (507904, "e4c733c144aa22fb96d95fb029d76361ef70b3a4fa0fa57f9812ea43fe3eade4"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).
@@ -57,8 +58,8 @@ IMAGES = {
 CONFIG = {2: 0, 5: 3, 6: 3, 14: 0}
 SAVE_REGION = (0x03FE0000, 32768)
 PING, HALT, REBOOT = 0xFF000000, 0xFF000001, 0xFF000002
-# The dense fixture ends at 0x14c000. The rest of the cartridge is outside
-# the upload window. Every image is still checked against its exact size and digest.
+# The 64-band fixture ends at 0x6e0000, below the linked USB buffer at
+# 0x03800000. Every upload still requires its registered size and digest.
 ROM_LIMIT = max(length for length, _ in IMAGES.values())
 # Both observed partial responses stopped on 510-byte boundaries (7 and
 # 1 packets). Fit the 8-byte CMP header and aligned data in one packet.
