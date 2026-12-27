@@ -92,6 +92,27 @@ Positive normal binary16 values widen exactly by forming binary32 bits
 only for planes known at export to contain exclusively those values. Signed
 values, zero and subnormal scales require the general conversion.
 
+### Compare the reducers
+
+The [reducer benchmark](../rsp_weight_format_bench/q8_reduce_bench.inc)
+keeps the 48 RSP calls fixed. It multiplies activation and weight scales
+in FP32, multiplies the integer sum by that scale, then adds in increasing
+block order. The [generic GGML Q8 dot](https://github.com/ggml-org/llama.cpp/blob/79513e8fbb9d1d668b5d5f085789576aa077b061/ggml/src/ggml-cpu/quants.c#L459-L485)
+uses the same ordering of the scale product and integer sum. This fixture
+keeps the activation scale in FP32.
+
+Use the same offline checker for a single `q8_reduce_test.z64` log.
+It puts the one vector quantization and cache writeback in `vector_prep`
+and the eight timed passes in `bands`. The forward and reverse passes use
+the same dyadic scales. Untimed checks also cover general signed finite
+scales and positive normals with nonzero mantissas.
+
+Run `python3 -m codesign.event_sim.q8_head_reduce --help` for the separate
+Tick comparison. Supply linked reducer instruction counts for the exact
+build. Use `--bands 250` for a 32,000-row projection with one vector
+preparation. The widened arm adds 6,144 bytes per band and 384 bytes to
+a tied eight-row gather. Keep the embedding access outside the head total.
+
 Author · tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-v35.4
 
 Band integration · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-v35.5 and trial-v35.6
