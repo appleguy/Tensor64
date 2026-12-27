@@ -46,6 +46,44 @@ static bool trace_ok(trace_status s)
 }
 #endif
 
+#if defined(Q8PI_PHASE_CONTROL) || !defined(__mips__)
+typedef struct {
+    const char *name;
+    bool active, on;
+} phase_case;
+
+static const phase_case phase_cases[] = {
+    {"active0", true, false}, {"blank0", false, false},
+    {"blank1", false, true},  {"active1", true, true},
+    {"active2", true, true},  {"blank2", false, true},
+    {"blank3", false, false}, {"active3", true, false},
+};
+
+typedef struct {
+    unsigned start, end, active_target, blank_target;
+    bool valid;
+} vi_window;
+
+static vi_window decode_window(uint32_t v_video, unsigned v_sync)
+{
+    vi_window window = { .start = (v_video >> 16) & 0x3ff, .end = v_video & 0x3ff };
+    /* VI_CURRENT bit 0 selects the field. Poll at the available even position. */
+    if (window.start >= 112 && window.end <= v_sync) {
+        window.active_target = (window.start + 33u) & ~1u;
+        window.blank_target = (window.start - 112u) & ~1u;
+        window.valid = window.active_target < window.end;
+    }
+    return window;
+}
+
+static bool in_phase(const vi_window *window, bool active, unsigned in, unsigned out)
+{
+    in &= 0x3fe;
+    out &= 0x3fe;
+    return in <= out && (active ? in >= window->start && out < window->end : out < window->start);
+}
+#endif
+
 #ifndef __mips__
 #include <assert.h>
 
@@ -76,6 +114,21 @@ int main(int argc, char **argv)
     assert(!trace_ok(decode_status(0x9c00)));
     assert(decode_status(0xbc00).events == 2560);
     puts("Q8PI,HOST,bytes=104448,corrupt_bytes_detected=2,trace_status=ok");
+    vi_window window = decode_window((210u << 16) | 338u, 525);
+    assert(window.valid && window.active_target == 242 && window.blank_target == 98);
+    assert(in_phase(&window, true, 243, 337));
+    assert(in_phase(&window, false, 99, 209));
+    assert(!in_phase(&window, true, 242, 338));
+    assert(!in_phase(&window, false, 98, 210));
+    assert(!in_phase(&window, false, 98, 2));
+    assert(!decode_window((37u << 16) | 511u, 525).valid);
+    assert(!decode_window((210u << 16) | 242u, 525).valid);
+    assert(!decode_window((210u << 16) | 526u, 525).valid);
+    unsigned count[2][2] = {{0}};
+    for (unsigned i = 0; i < sizeof(phase_cases) / sizeof(phase_cases[0]); ++i)
+        ++count[phase_cases[i].active][phase_cases[i].on];
+    assert(count[0][0] == 2 && count[0][1] == 2 && count[1][0] == 2 && count[1][1] == 2);
+    puts("Q8PI,HOST,phase_pairs=8,phase_boundaries=ok");
     return 0;
 }
 
@@ -202,6 +255,64 @@ static bool case_armed, trace_armed;
 static _Alignas(16) uint16_t trace_words[TRACE_HALFWORDS];
 static const unsigned tags[] = {0x6101, 0x6102, 0x6103, 0x6104};
 
+#ifdef Q8PI_PHASE_CONTROL
+#define VI_REG(offset) (*(volatile uint32_t *)(0xa4400000u + (offset)))
+
+static vi_window read_vi_window(void)
+{
+    uint32_t video = VI_REG(0x28);
+    unsigned sync = VI_REG(0x18) & 0x3ff;
+    vi_window window = decode_window(video, sync);
+    debugf("Q8PI,VI_CONFIG,v_video=0x%08lx,v_sync=%u,start=%u,end=%u,active_target=%u,blank_target=%u\n",
+           (unsigned long)video, sync, window.start, window.end, window.active_target, window.blank_target);
+    return window;
+}
+
+static unsigned vi_current(void)
+{
+    return VI_REG(0x10) & 0x3ff;
+}
+
+static bool wait_for_phase(unsigned target)
+{
+    uint32_t start = count_read();
+    do {
+        if ((vi_current() & 0x3fe) == target)
+            return true;
+    } while (count_read() - start < TICKS_FROM_MS(60));
+    return false;
+}
+
+static unsigned target_for(const vi_window *window, bool active)
+{
+    return active ? window->active_target : window->blank_target;
+}
+
+static void report_phase(const char *record, const phase_case *test, unsigned target,
+                         unsigned in, unsigned out, bool ok)
+{
+    debugf("Q8PI,%s,%s,phase=%s,on=%d,target=%u,vi_in=%u,vi_out=%u,ok=%d\n",
+           record, test->name, test->active ? "active" : "blank", test->on, target, in, out, ok);
+}
+
+static unsigned probe_phases(const vi_window *window)
+{
+    unsigned errors = 0;
+    for (unsigned i = 0; i < sizeof(phase_cases) / sizeof(phase_cases[0]); ++i) {
+        const phase_case *test = &phase_cases[i];
+        unsigned target = target_for(window, test->active);
+        disable_interrupts();
+        bool reached = window->valid && wait_for_phase(target);
+        unsigned in = vi_current(), out = vi_current();
+        enable_interrupts();
+        bool ok = reached && in_phase(window, test->active, in, out);
+        report_phase("PHASE_PROBE", test, target, in, out, ok);
+        errors += !ok;
+    }
+    return errors;
+}
+#endif
+
 static bool set_timing(const uint32_t timing[4])
 {
     if (!pi_idle())
@@ -263,7 +374,11 @@ static bool write_mark(unsigned tag, span *mark)
     return mark->ok;
 }
 
+#ifdef Q8PI_PHASE_CONTROL
+static bool run_pair(volatile uint8_t *dst, span marks[4], span pi[2], uint32_t timing[2][4])
+#else
 static bool run_pair(volatile uint8_t *dst, span marks[4], span pi[2])
+#endif
 {
     static const uint32_t tuned_timing[] = {0x28, 0, 15, 0};
     static const unsigned offsets[] = {ROM_WEIGHTS, ROM_SCALES};
@@ -271,6 +386,15 @@ static bool run_pair(volatile uint8_t *dst, span marks[4], span pi[2])
     for (unsigned i = 0; i < 2; ++i) {
         if (!write_mark(tags[2 * i], &marks[2 * i]) || !set_timing(tuned_timing))
             return false;
+#ifdef Q8PI_PHASE_CONTROL
+        bool timing_ok = true;
+        for (unsigned j = 0; j < 4; ++j) {
+            timing[i][j] = PI_REG(0x14 + j * 4);
+            timing_ok &= timing[i][j] == tuned_timing[j];
+        }
+        if (!timing_ok)
+            return false;
+#endif
         pi[i] = read_span(dst, ROM_PI + offsets[i], sizes[i]);
         if (!set_timing(boot_timing) || !write_mark(tags[2 * i + 1], &marks[2 * i + 1])
             || !pi[i].ok)
@@ -296,8 +420,16 @@ static void print_events(const volatile uint16_t *words, unsigned events)
     }
 }
 
+#ifdef Q8PI_PHASE_CONTROL
+static unsigned recorder_case(const phase_case *test, const vi_window *window, volatile uint8_t *buf)
+#else
 static unsigned recorder_case(const char *name, bool on, volatile uint8_t *buf)
+#endif
 {
+#ifdef Q8PI_PHASE_CONTROL
+    const char *name = test->name;
+    bool on = test->on;
+#endif
     fill_guards(buf);
     span marks[4] = {0}, pi[2] = {0};
     uint32_t status = 0, fast;
@@ -305,14 +437,31 @@ static unsigned recorder_case(const char *name, bool on, volatile uint8_t *buf)
 
     disable_interrupts();
     bool supported = cart_has_recorder();
+#ifdef Q8PI_PHASE_CONTROL
+    unsigned target = target_for(window, test->active);
+    bool reached = window->valid && wait_for_phase(target);
+    case_armed = supported && reached;
+#else
     case_armed = supported;
-    bool ready = supported && cart_write(FAST_CTL, 0x53430006u)
+#endif
+    bool ready = case_armed && cart_write(FAST_CTL, 0x53430006u)
                  && cart_read(FAST_CTL, &fast) && (fast >> 16) == 0x5b06;
     if (ready && on) {
         trace_armed = true;
         ready = cart_write(TRACE_CTL, 0x54150000u);
     }
+#ifdef Q8PI_PHASE_CONTROL
+    uint32_t timing[2][4] = {{0}};
+    uint32_t before = count_read();
+    unsigned vi_in = vi_current();
+    bool pair_ok = ready && run_pair(buf + GUARD_BYTES, marks, pi, timing);
+    unsigned vi_out = vi_current();
+    /* Reject an entire hidden revolution, even if both raw endpoints match. */
+    bool short_pair = count_read() - before < TICKS_FROM_MS(8);
+    bool phase_ok = reached && pair_ok && short_pair && in_phase(window, test->active, vi_in, vi_out);
+#else
     bool pair_ok = ready && run_pair(buf + GUARD_BYTES, marks, pi);
+#endif
     bool status_ok = false;
     if (on && trace_armed && set_timing(boot_timing)) {
         wait_ticks(TICKS_FROM_US(6));
@@ -326,10 +475,24 @@ static unsigned recorder_case(const char *name, bool on, volatile uint8_t *buf)
                    read_span(words, TRACE_DATA, (4 * trace.events + 15u) & ~15u).ok;
     enable_interrupts();
 
+#ifdef Q8PI_PHASE_CONTROL
+    report_phase("PHASE", test, target, vi_in, vi_out, phase_ok);
+    if (!phase_ok)
+        debugf("Q8PI,PHASE_ERROR,%s,reason=%s\n", name,
+               !window->valid ? "invalid_vi_window" : !reached ? "scanline_timeout" :
+               !pair_ok ? "pair_failed" : "phase_exit");
+    for (unsigned i = 0; i < 2; ++i)
+        debugf("Q8PI,DATA_TIMING,%s,dataset=%s,latency=%lu,pulse=%lu,page=%lu,release=%lu\n",
+               name, i == 0 ? "weights" : "scales", (unsigned long)timing[i][0],
+               (unsigned long)timing[i][1], (unsigned long)timing[i][2], (unsigned long)timing[i][3]);
+#endif
     for (unsigned i = 0; i < 4 && marks[i].ok; ++i)
         debugf("MARK,%s,tag=0x%04x,lo=%lu,hi=%lu\n",
                name, tags[i], (unsigned long)marks[i].start, (unsigned long)marks[i].end);
     unsigned errors = report_band(name, buf, pi);
+#ifdef Q8PI_PHASE_CONTROL
+    errors += !phase_ok;
+#endif
     if (!pair_ok || !off) {
         debugf("Q8PI,CASE_ERROR,%s,signature_ok=%d,arm_ok=%d,pi_pair_ok=%d,disarmed=%d\n",
                name, supported, ready, pair_ok, off);
@@ -365,20 +528,32 @@ int main(void)
     unsigned cases = 0, errors = 0;
     const char *mode = "fallback";
 
+#ifdef Q8PI_PHASE_CONTROL
+    vi_window window = read_vi_window();
+#endif
 #ifdef Q8PI_IMAGE_C
     for (unsigned i = 0; i < 4; ++i)
         boot_timing[i] = PI_REG(0x14 + i * 4);
     if (cart_has_recorder()) {
-        static const char *const names[] = {"off0", "on1", "on2", "off3"};
         mode = "image_c";
         t64_crash_recovery_set_pre_crash_hook(recovery_disarm);
         sc64aux_set_reboot_hook(recovery_disarm);
+#ifdef Q8PI_PHASE_CONTROL
+        for (; cases < sizeof(phase_cases) / sizeof(phase_cases[0]); ) {
+            const phase_case *test = &phase_cases[cases++];
+            errors += recorder_case(test, &window, buf);
+            if (errors)
+                break;
+        }
+#else
+        static const char *const names[] = {"off0", "on1", "on2", "off3"};
         for (; cases < 4; ) {
             unsigned i = cases++;
             errors += recorder_case(names[i], i == 1 || i == 2, buf);
             if (errors)
                 break;
         }
+#endif
     } else
 #endif
     {
@@ -386,6 +561,9 @@ int main(void)
         debugf("Q8PI,UNSUPPORTED,reason=sc64_recorder_signature\n");
 #else
         debugf("Q8PI,UNSUPPORTED,reason=operator_build_required\n");
+#endif
+#ifdef Q8PI_PHASE_CONTROL
+        errors += probe_phases(&window);
 #endif
         for (; cases < 4; ) {
             char name[16];
