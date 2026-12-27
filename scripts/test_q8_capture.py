@@ -102,10 +102,18 @@ def phase_fixture(fallback=False):
     return ("\n".join(rows) + "\n").encode()
 
 
-def sd_fixture():
+def sd_fixture(cadence=False):
     sd = runner.logs.q8_sd_log
-    rows = [sd.BOOT, "SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1"]
-    for bg in (0, 2097152):
+    rows = [sd.BOOT]
+    if cadence:
+        rows.append(sd.CADENCE_PLAN)
+    rows.append("SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1")
+    plans = [(0, 65536), (2097152, 65536)]
+    if cadence:
+        plans = [(2097152, b) for b in (16384, 32768, 65536)]
+    for bg, stride in plans:
+        if cadence:
+            rows.append(f"SDOV,CADENCE,burst={stride}")
         for name in ("full0", "band1", "band2", "full3"):
             key = f"case={name},bg={bg}"
             t = 2**32 - 10
@@ -134,10 +142,11 @@ def sd_fixture():
                         if band < 28:
                             limit += sizes[band]
                 elif used < bg:
-                    rows.append(f"SDOV,PI,{key},kind=background,index={used//65536},part=0,"
-                                f"offset=0x00060000,bytes=65536,start={t%2**32},end={(t+5)%2**32}")
+                    addr = 0x60000 + used % 65536
+                    rows.append(f"SDOV,PI,{key},kind=background,index={used//stride},part=0,"
+                                f"offset={addr:#010x},bytes={stride},start={t%2**32},end={(t+5)%2**32}")
                     t += 6
-                    used += 65536
+                    used += stride
                 if done < 153:
                     n = min(7, 153-done)
                     rows.append(f"SDOV,HEAD,{key},first={done},jobs={n},lo={t%2**32},"
@@ -146,7 +155,7 @@ def sd_fixture():
                     done += n
             rows.append(f"SDOV,CASE_END,{key},end={t%2**32},issue={3*pubs},observe=44,"
                         f"total={t%2**32+10},polls=22,sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0")
-    return ("\n".join(rows + [sd.END]) + "\n").encode()
+    return ("\n".join(rows + [sd.CADENCE_END if cadence else sd.END]) + "\n").encode()
 
 
 def debug(body, kind=1):
@@ -272,6 +281,7 @@ class Capture(unittest.TestCase):
         self.images = {"idle": b"synthetic idle", "reduce": b"T64STATUS1T64WORK1reduce",
                        "sd": b"T64STATUS1T64WORK1sd",
                        "phase": b"T64STATUS1T64WORK1phase",
+                       "cadence": b"T64STATUS1T64WORK1cadence",
                        "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
         for key, data in self.images.items():
             (self.root / key).write_bytes(data)
@@ -480,6 +490,19 @@ class Capture(unittest.TestCase):
         self.assertFalse(data["result"]["timing_usable"])
         self.assertEqual(data["terminal"], sd.FALLBACK)
         self.invoke("idle", output=IDLE, start="sd", after=self.out / "capture.json")
+
+    def test_three_cadences_keep_identical_bytes(self):
+        raw = sd_fixture(True)
+        data = self.invoke("cadence", output=raw)
+        self.assertEqual(len(data["result"]["cases"]), 12)
+        for case, n in zip(data["result"]["cases"][::4], (128, 64, 32)):
+            self.assertEqual(len(case["transfers"]), 37+n)
+            self.assertEqual(sum(p["bytes"] for p in case["transfers"]), 1253376+2097152)
+        self.invoke("idle", output=IDLE, start="cadence", after=self.out / "capture.json")
+        for old, new in ((b"burst=16384", b"burst=65536"), (b"bytes=16384", b"bytes=65536"),
+                         (b"offset=0x00064000", b"offset=0x00060000"), (b"guard=16", b"guard=1")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("cadence", raw.replace(old, new, 1))
 
     def test_sd_tick_replay_uses_each_arm_observations(self):
         import q8_sd_replay

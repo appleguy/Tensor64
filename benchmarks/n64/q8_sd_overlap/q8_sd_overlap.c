@@ -28,6 +28,34 @@ static unsigned burst_size(unsigned offset, unsigned remaining)
     return bytes < page_left ? bytes : page_left;
 }
 
+/* Each arm repeats the same exact 64 KiB payload. Shorter bursts only
+ * change how often the guest can poll, refill and release an expert band. */
+#if defined(SDOV_CADENCE) || !defined(__mips__)
+static const unsigned intervals[] = {16384, 32768, PI_LIMIT};
+static unsigned background_offset(unsigned pos)
+{
+    return ROM_OFFSET + pos % PI_LIMIT;
+}
+
+static unsigned guard_errors(const volatile uint8_t *data, unsigned bytes)
+{
+    unsigned errors = 0;
+    for (int i = 0; i < 16; ++i) {
+        errors += data[i - 16] != 0x5a;
+        errors += data[bytes + i] != 0xa5;
+    }
+    return errors;
+}
+
+static void set_guards(volatile uint8_t *data, unsigned bytes)
+{
+    for (int i = 0; i < 16; ++i) {
+        data[i - 16] = 0x5a;
+        data[bytes + i] = 0xa5;
+    }
+}
+#endif
+
 static unsigned releases_at(unsigned band_end, bool full)
 {
     return full ? JOBS : (band_end + JOB_BYTES - 1) / JOB_BYTES;
@@ -77,6 +105,25 @@ int main(int argc, char **argv)
     assert(background_bad(payload) == 0);
     payload[PI_LIMIT - 1] ^= 1;
     assert(background_bad(payload) == 1);
+    payload[PI_LIMIT - 1] ^= 1;
+    static uint8_t guarded[PI_LIMIT + 32];
+    uint8_t *dst = guarded + 16;
+    for (unsigned a = 0; a < sizeof(intervals)/sizeof(intervals[0]); ++a) {
+        unsigned n = intervals[a];
+        set_guards(dst, PI_LIMIT);
+        for (unsigned i = 0; i < BACKGROUND_BYTES; i += n) {
+            unsigned off = background_offset(i) - ROM_OFFSET;
+            assert(off + n <= PI_LIMIT && off == i % PI_LIMIT);
+            for (unsigned j = 0; j < n; ++j)
+                dst[off+j] = payload[off+j];
+            if (off + n == PI_LIMIT)
+                assert(!background_bad(dst));
+        }
+        assert(!guard_errors(dst, PI_LIMIT));
+        dst[-1] ^= 1;
+        dst[PI_LIMIT] ^= 1;
+        assert(guard_errors(dst, PI_LIMIT) == 2);
+    }
 
     unsigned offset = CART_SCRATCH, splits = 0;
     for (unsigned band = 0; band < BANDS; ++band) {
@@ -149,6 +196,11 @@ static _Alignas(16) uint32_t ring[4 * RING_SLOTS];
 static uint8_t *oracle, *expert, *background;
 static uint32_t boot_timing[4];
 static bool timing_tuned, list_active, fast_armed;
+#ifdef SDOV_CADENCE
+static unsigned background_stride;
+_Static_assert(RECORD_CAPACITY >= 2 * JOBS + 37 + BACKGROUND_BYTES / 16384,
+               "capture must fit even if every job gets its own publication and observation");
+#endif
 
 static inline uint32_t stamp(void)
 {
@@ -402,11 +454,16 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
                 part = 0;
             }
         } else if (bg < bg_bytes) {
+#ifdef SDOV_CADENCE
+            event e = {.kind = PI_BACKGROUND, .first = bg / background_stride,
+                       .offset = background_offset(bg), .n = background_stride};
+#else
             event e = {.kind = PI_BACKGROUND, .first = bg / PI_LIMIT, .offset = ROM_OFFSET, .n = PI_LIMIT};
-            if (!dma(background + bg, ROM_PI + ROM_OFFSET, PI_LIMIT, true, true, &e.time) ||
+#endif
+            if (!dma(background + bg, ROM_PI + e.offset, e.n, true, true, &e.time) ||
                 !add_event(r, e))
                 return false;
-            bg += PI_LIMIT;
+            bg += e.n;
         } else {
             wait_ticks(TICKS_FROM_US(50));
         }
@@ -442,6 +499,10 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
 static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
 {
     case_result r = {0};
+#ifdef SDOV_CADENCE
+    set_guards(expert, SD_BYTES);
+    set_guards(background, bg);
+#endif
     /* A short or missing DMA must not inherit matching bytes from a prior case. */
     for (unsigned i = 0; i < SD_BYTES; ++i)
         expert[i] = oracle[i] ^ 0xff;
@@ -470,6 +531,10 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
             sd_bad += oracle[i] != expert[i];
         for (unsigned i = 0; i < bg; i += PI_LIMIT)
             pi_bad += background_bad(background + i);
+#ifdef SDOV_CADENCE
+        sd_bad += guard_errors(expert, SD_BYTES);
+        pi_bad += guard_errors(background, bg);
+#endif
     }
     bool disarmed = !list_active && !fast_armed && !timing_tuned;
     unsigned errors = !ok + cleanup_failed + (sd_bad != 0) + (pi_bad != 0);
@@ -522,6 +587,9 @@ int main(void)
     if (usb_safe)
         debug_init_usblog();
     debugf("SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=320x128x16\n");
+#ifdef SDOV_CADENCE
+    debugf("SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16\n");
+#endif
 
     bool mounted = false;
     bool release_card = false;
@@ -530,8 +598,15 @@ int main(void)
         reason = "expansion_pak";
     if (!reason) {
         oracle = malloc_uncached_aligned(16, SD_BYTES);
+#ifdef SDOV_CADENCE
+        expert = malloc_uncached_aligned(4096, SD_BYTES + 4096 + 16);
+        background = malloc_uncached_aligned(4096, BACKGROUND_BYTES + 4096 + 16);
+        if (expert) expert += 4096;
+        if (background) background += 4096;
+#else
         expert = malloc_uncached_aligned(4096, SD_BYTES);
         background = malloc_uncached_aligned(4096, BACKGROUND_BYTES);
+#endif
         if (!oracle || !expert || !background)
             reason = "rdram_allocation";
     }
@@ -558,7 +633,14 @@ int main(void)
         static const char *const names[] = {"full0", "band1", "band2", "full3"};
         debugf("SDOV,FILE,lba=%lu,sectors=2448,contiguous=1,block=1\n", (unsigned long)lba);
         data_cache_hit_writeback_invalidate(ring, sizeof(ring));
+#ifdef SDOV_CADENCE
+        for (unsigned b = 0; b < sizeof(intervals)/sizeof(intervals[0]) && !errors; ++b) {
+            unsigned bg = BACKGROUND_BYTES;
+            background_stride = intervals[b];
+            debugf("SDOV,CADENCE,burst=%u\n", background_stride);
+#else
         for (unsigned bg = 0; bg <= BACKGROUND_BYTES && !errors; bg += BACKGROUND_BYTES) {
+#endif
             for (unsigned i = 0; i < 4 && !errors; ++i) {
                 ++cases;
                 errors += !measure(names[i], lba, i == 0 || i == 3, bg);

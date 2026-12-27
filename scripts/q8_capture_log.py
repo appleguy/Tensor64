@@ -18,6 +18,7 @@ TERMINALS = {
     "pi": q8_pi_log.END,
     "phase": q8_pi_log.PHASE_END,
     "sd": q8_sd_log.END,
+    "cadence": q8_sd_log.CADENCE_END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,")
@@ -38,8 +39,8 @@ CHECKS = (
 def terminals(fixture):
     if fixture in ("pi", "phase"):
         return (TERMINALS[fixture], q8_pi_log.FALLBACK)
-    if fixture == "sd":
-        return (q8_sd_log.END, q8_sd_log.FALLBACK)
+    if fixture in ("sd", "cadence"):
+        return (TERMINALS[fixture], q8_sd_log.FALLBACK)
     return (TERMINALS[fixture],)
 
 
@@ -92,8 +93,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         raise ValueError("missing or incorrect terminal")
     if fixture in ("pi", "phase"):
         return q8_pi_log.verify(relevant, phase=fixture == "phase")
-    if fixture == "sd":
-        return q8_sd_log.verify(relevant)
+    if fixture in ("sd", "cadence"):
+        return q8_sd_log.verify(relevant, cadence=fixture == "cadence")
     if fixture == "idle":
         if relevant != ["STATUS,heldout_x5_v6,passed", TERMINALS["idle"]]:
             raise ValueError("unexpected idle record")
