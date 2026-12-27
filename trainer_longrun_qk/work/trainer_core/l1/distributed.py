@@ -64,10 +64,20 @@ def masked_ce(logits, y, mask):
     return (F.cross_entropy(logits.float(), y, reduction="none") * mask).sum()
 
 
-def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, world, reducer=None, lr=None, *, backward=None):
+def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, world, reducer=None, lr=None,
+                *, backward=None, prompt_weight=None):
     if len(batch) % (micro * world):
         raise ValueError("fixed global batch must divide evenly across ranks")
+    # In a reply study, plane 4 always marks replies and their stops. Both
+    # objectives divide by this *global* count, even on prompt-only chunks.
     count = int(batch[:, 4].sum())
+    if prompt_weight is not None:
+        if world != 1 or type(prompt_weight) is not int or prompt_weight not in (0, 1):
+            raise ValueError("Reply loss requires one rank and a binary prompt weight")
+        reply_total = torch.zeros((), device=device)
+        live = (batch[:, 2] >= 0) & (batch[:, 0] != 0)
+        prompt_count = int(live.sum()) - count
+    active = live if prompt_weight else batch[:, 4]
     if not count:
         return None
     if RF.ENGRAM_HOST:
@@ -82,7 +92,7 @@ def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, 
     ce_total = torch.zeros((), device=device)
     for first in range(rank * micro, len(batch), micro * world):
         chunk = batch[first:first + micro]
-        if not chunk[:, 4].any():
+        if not active[first:first + micro].any():
             continue
         x, y, seg, pos, mask = torch.as_tensor(chunk, device=device, dtype=torch.long).unbind(1)
         with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
@@ -92,7 +102,18 @@ def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, 
         else:
             logits, route = out
             extra = ()
-        ce = masked_ce(logits.flatten(0, 1), y.flatten(), mask.flatten())
+        if prompt_weight is None:
+            ce = masked_ce(logits.flatten(0, 1), y.flatten(), mask.flatten())
+        else:
+            if extra:
+                raise ValueError("Reply loss expects one next-token output")
+            per_token = F.cross_entropy(logits.flatten(0, 1).float(), y.flatten(), reduction="none")
+            reply = (per_token * mask.flatten()).sum()
+            reply_total.add_(reply.detach())
+            ce = reply
+            if prompt_weight:
+                prompts = (seg >= 0) & (x != 0) & (mask == 0)
+                ce = ce + (per_token * prompts.flatten()).sum()
         for logits_v in extra:
             ce = ce + RF.DS * masked_ce(logits_v.flatten(0, 1), y.flatten(), mask.flatten())
         loss = ce / count
@@ -135,9 +156,13 @@ def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, 
     if grad is not None:
         sparse.update(grad, coefficient, lr, mult=RF.ENGRAM_LR)
     model.balance(loads)
-    return {"loss": loss, "grad_norm": norm, "lr": lr, "valid_targets": count,
-            "live_inputs": int((batch[:, 2] >= 0).sum()),
-            "routed_slots_by_site": loads.sum(1).tolist()}
+    metrics = {"loss": loss, "grad_norm": norm, "lr": lr, "valid_targets": count,
+               "live_inputs": int((batch[:, 2] >= 0).sum()),
+               "routed_slots_by_site": loads.sum(1).tolist()}
+    if prompt_weight is not None:
+        metrics.update(reply_ce=(reply_total / count).item(), reply_targets=count,
+                       prompt_targets=prompt_count, valid_targets=count + prompt_weight * prompt_count)
+    return metrics
 
 class DenseForward(torch.nn.Module):
     """Only dense leaves enter DDP. Original R1 retains checkpoint ownership."""

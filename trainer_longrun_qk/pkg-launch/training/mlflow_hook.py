@@ -82,6 +82,8 @@ def _tree_sha() -> str:
 def _run_name(arm, resolved, stage, attempt):
     env = resolved.get("env", {})
     label = os.environ.get("T64_MLFLOW_RUN_LABEL", "").strip()
+    if not label and resolved.get("study") == "s1-reply":
+        label = "S1 QA2 · " + ("reply + prompt" if resolved["reply"]["prompt_weight"] else "reply only")
     if not label:
         if env.get("T64_P1") == "1":
             label = "P1"
@@ -137,7 +139,7 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
     logger.experiment                                             # create the run now, before step 1
     logger._t64_out = Path(out)
     logger._t64_manifests = [str(f.resolve()) for f in (
-        Path(args.arm_dir) / "resolved.json", Path(args.data) / "manifest.json", Path(out) / "identity.json"
+        Path(args.arm_dir) / "resolved.json", _input_manifest(args, resolved), Path(out) / "identity.json"
     ) if f.is_file()]
     _mark(Path(out), logger.run_id, "not finished", manifests=logger._t64_manifests)
     try:                # tags only: Lightning sets them at creation, so a reattached run keeps the old job id without this
@@ -159,6 +161,7 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
              data_digest=identity.get("data_digest"), engine=identity.get("engine", args.engine), requested_engine=args.engine, kd=str(args.kd) if args.kd else None,
              resume=str(args.resume) if args.resume else None, torch=identity.get("torch"),
              **{k: v for k, v in arm["revision"].items()},
+             **{f"reply.{k}": v for k, v in resolved.get("reply", {}).items()},
              **{f"optimizer.{k}": v for k, v in resolved.get("optimizer", {}).items() if not isinstance(v, (dict, list))},
              **{f"data.{k}": v for k, v in resolved.get("data", {}).items() if not isinstance(v, (dict, list))},
              **{f"execution.{k}": v for k, v in resolved.get("execution", {}).items() if not isinstance(v, (dict, list))},
@@ -218,6 +221,10 @@ def _source_receipt_metadata(manifest):
     return result
 
 
+def _input_manifest(args, resolved):
+    return Path(args.data) / ("overlay.json" if resolved.get("study") == "s1-reply" else "manifest.json")
+
+
 def _identity(c, run_id, args, arm, resolved, lineage, *, reattached=False) -> None:
     """Control-reuse tags and the native training dataset input. Role/comparison are set only when declared."""
     tags = {f"tensor64.{k}": os.environ.get(f"TENSOR64_{k.upper()}") or resolved.get(k)
@@ -247,15 +254,26 @@ def _identity(c, run_id, args, arm, resolved, lineage, *, reattached=False) -> N
     if cont or "continuation" in str(resolved.get("study", "")):
         tags["tensor64.parent_kind"] = "continuation"
     tags["tensor64.parent_export_sha256"] = cont.get("parent_sha256")
-    manifest = Path(args.data) / "manifest.json"
+    manifest = _input_manifest(args, resolved)
+    reply = resolved.get("study") == "s1-reply"
+    if reply:
+        tags["tensor64.parent_kind"] = "weights-only"
+        tags["tensor64.parent_step"] = str(cont["parent_step"])
+        tags["tensor64.parent_mlflow_run_id"] = cont["parent_mlflow_run_id"]
+        tags["tensor64.qa_overlay_sha256"] = resolved["data_sha"]
+        tags["tensor64.reply.prompt_weight"] = str(resolved["reply"]["prompt_weight"])
     if manifest.exists():
         full = sha256_file(manifest)
         tags["tensor64.manifest_sha256"] = full
         chat = resolved.get("study") == "n1-chat"
         data = resolved.get("data", {})
         qa = data.get("qa_overlay_sha256")
-        existing = c.get_run(run_id).inputs if (chat or qa) and reattached else None
+        existing = c.get_run(run_id).inputs if (chat or qa or reply) and reattached else None
         inputs = [(manifest, full, "Tensor64 N1 chat pack" if chat else Path(args.data).name)]
+        if reply:
+            if full != resolved["data_sha"]:
+                raise ValueError("Screened reply manifest changed")
+            inputs = [(manifest, full, "Tensor64 one-pass English replies")]
         if qa:
             overlay = Path(data["splice"]["overlay"]) / "overlay.json"
             if sha256_file(overlay) != qa:
@@ -320,6 +338,7 @@ def log_step(logger, record: dict) -> None:
     try:
         logger.log_metrics({k: float(record[k]) for k in ("loss", "grad_norm", "lr", "seconds", "targets_per_second",
                                                            "peak_bytes", "valid_targets", "live_inputs",
+                                                           "reply_ce", "reply_targets", "prompt_targets",
                                                            "pkm_use1", "pkm_usek", "pkm_eff1", "pkm_read_ratio",
                                                            "pkm_use1_deep", "pkm_usek_deep", "pkm_eff1_deep", "pkm_read_ratio_deep")
                             if record.get(k) is not None}, step=step)
@@ -389,6 +408,9 @@ def finish(logger, receipt: dict) -> bool:
             if k in receipt:
                 c.set_tag(logger.run_id, f"tensor64.receipt_{k}", str(receipt[k])[:200])
         c.log_metric(logger.run_id, "final_loss", receipt["losses"][-1]["loss"], step=receipt["step"])
+        if "reply" in receipt:
+            for k in ("reply_ce", "reply_targets", "prompt_targets"):
+                c.log_metric(logger.run_id, "pass_" + k, receipt["reply"][k], step=receipt["step"])
         _publish_manifests(logger)
         c.set_tag(logger.run_id, "tensor64.tracking", "complete")
         c.set_tag(logger.run_id, "tensor64.reuse", _reuse(c.get_run(logger.run_id)))     # last: "verified" implies complete

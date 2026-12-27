@@ -139,9 +139,13 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
         raise ValueError("graph_sha differs from --expect-graph-sha")
     if args.expect_binding_sha and args.expect_binding_sha != arm["binding_sha"]:
         raise ValueError("binding_sha differs from --expect-binding-sha")
-    if resolved["arm"] in ("chat16", "chat8"):
+    reply = resolved.get("study") == "s1-reply"
+    if reply or resolved["arm"] in ("chat16", "chat8"):
         if chat is None or chat.run_id != arm["run_id"] or args.engine != "keras":
             raise ValueError("Run chat through its resolved study stage")
+        if reply and (args.world != 1 or args.kd or lineage or args.resume or
+                      resolved["env"].get("T64_DENSE_ARCH") != "s1"):
+            raise ValueError("S1 reply studies start from weights on a single GPU")
         data_facts = chat.facts
     else:
         if chat is not None:
@@ -197,7 +201,11 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
     from .module import FullN1, state_digest
     from .recipe import dense_sparse_split, group_table
 
-    engine, reasons = execution_path(lib, args.engine, chat=chat is not None)
+    engine, reasons = execution_path(lib, args.engine, chat=chat is not None and not reply)
+    if reply:
+        from n1stack.manifest import REPLY_DISTRIBUTED
+        if engine != "native" or lib.pins.get("distributed.py") != REPLY_DISTRIBUTED:
+            raise ValueError("S1 reply training requires the native reply-aware ranked_step")
     if resolved["env"].get("T64_ATTN_GATE") == "head" and not getattr(lib.model, "ATTN_GATE", False):
         raise ValueError("Requested head gate is absent from the loaded model")
     identity = dict(run_id=arm["run_id"], arm=arm["arm"], graph_sha=arm["graph_sha"],
@@ -206,6 +214,9 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
                     torch=str(torch.__version__), engine=engine, requested_engine=args.engine, sources=lib.pins)
     if lineage is not None:
         identity["lineage"] = lineage
+        identity["schedule"] = schedule_spec
+    if reply:
+        identity["reply"] = resolved["reply"]
         identity["schedule"] = schedule_spec
     kd = None
     if args.kd is not None:
@@ -345,6 +356,12 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
         receipt["overlay_rows"] = int(data.overlay_positions.searchsorted(p["cursor"], side="left"))
     if chat is not None:
         receipt.update(panel_sha256=resolved["data"]["panel_sha256"], mlflow_run_id=tracker.run_id)
+    if reply:
+        reply_count = sum(r["reply_targets"] for r in rows)
+        prompt_count = sum(r["prompt_targets"] for r in rows)
+        receipt["reply"] = dict(resolved["reply"], reply_targets=reply_count, prompt_targets=prompt_count,
+                                reply_ce=sum(r["reply_ce"] * r["reply_targets"] for r in rows) / reply_count,
+                                parent_export_sha256=resolved["continuation"]["parent_sha256"])
     atomic_json(receipt_file, receipt)
     if recovery:
         recovery.retire()

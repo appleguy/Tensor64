@@ -169,9 +169,12 @@ class FullN1(pl.LightningModule):
         if world > 1 and self._reducer is None:
             self._reducer = self.lib.distributed.make_reducer(self.model, self.params)
         if self.kd is None:
+            kwargs = {"backward": self.manual_backward} if self._delegate_backward else {}
+            if "reply" in self.identity:
+                kwargs["prompt_weight"] = self.identity["reply"]["prompt_weight"]
             metrics = self.lib.distributed.ranked_step(
                 self.model, dense, self.sparse, self.params, rows, self.micro, step, device, rank, world,
-                self._reducer, lr=lr, **({"backward": self.manual_backward} if self._delegate_backward else {}))
+                self._reducer, lr=lr, **kwargs)
         else:
             metrics = self.kd.step(self.lib, self.model, dense, self.sparse, self.params, rows, self.micro,
                                    step, device, cursor, lr)
@@ -191,6 +194,8 @@ class FullN1(pl.LightningModule):
                                  seconds=seconds, targets_per_second=metrics["valid_targets"] / seconds,
                                  peak_bytes=torch.cuda.max_memory_allocated(device) if cuda else None,
                                  **({k: metrics[k] for k in METRIC_KEYS if k in metrics} if self.kd else {})))
+        if "reply" in self.identity:
+            self.history[-1].update({k: metrics[k] for k in ("reply_ce", "reply_targets", "prompt_targets")})
 
     def on_train_batch_end(self, outputs, batch, batch_idx):
         step = self.progress["step"]
