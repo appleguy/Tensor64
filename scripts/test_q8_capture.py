@@ -80,6 +80,28 @@ def pi_fixture(fallback=False):
     return ("\n".join(rows) + "\n").encode()
 
 
+def phase_fixture(fallback=False):
+    pi = runner.logs.q8_pi_log
+    base = pi_fixture(fallback).decode().splitlines()
+    rows = base[:3] + ["Q8PI,VI_CONFIG,v_video=0x00900190,v_sync=525,start=144,end=400,"
+                       "active_target=176,blank_target=32"]
+    if fallback:
+        rows.append(base[3])
+    for case in pi.PHASE_CASES:
+        stage = "PHASE_PROBE" if fallback else "PHASE"
+        on = case[-1] in "12"
+        target = 176 if case.startswith("active") else 32
+        rows.append(f"Q8PI,{stage},{case},phase={case[:-1]},on={int(on)},target={target},"
+                    f"vi_in={target+1},vi_out={target+70},ok=1")
+        if not fallback:
+            for label in ("weights", "scales"):
+                rows.append(f"Q8PI,DATA_TIMING,{case},dataset={label},latency=40,pulse=0,page=15,release=0")
+            i = 9 if on else 3
+            rows.extend(r.replace(pi.CASES[int(on)], case) for r in base[i:i+(9 if on else 6)])
+    rows += base[4:] if fallback else [pi.PHASE_END]
+    return ("\n".join(rows) + "\n").encode()
+
+
 def sd_fixture():
     sd = runner.logs.q8_sd_log
     rows = [sd.BOOT, "SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1"]
@@ -249,6 +271,7 @@ class Capture(unittest.TestCase):
         self.root = Path(directory.name)
         self.images = {"idle": b"synthetic idle", "reduce": b"T64STATUS1T64WORK1reduce",
                        "sd": b"T64STATUS1T64WORK1sd",
+                       "phase": b"T64STATUS1T64WORK1phase",
                        "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
         for key, data in self.images.items():
             (self.root / key).write_bytes(data)
@@ -506,6 +529,28 @@ class Capture(unittest.TestCase):
         self.assertNotIn("median_128B_ns", on["windows"]["weights"])
         self.assertEqual(self.link.aux.count(runner.REBOOT), 1)
         self.invoke("idle", output=IDLE, start="pi", after=self.out / "capture.json")
+
+    def test_vi_phase_matched(self):
+        data = self.invoke("phase", output=phase_fixture())
+        self.assertEqual(data["terminal"], runner.logs.q8_pi_log.PHASE_END)
+        self.assertEqual(len(data["result"]["phases"]), 8)
+        self.assertEqual(data["result"]["by_phase"]["blank"]["off_count"], 38)
+        self.assertEqual(data["result"]["by_phase"]["active"]["on_count"], 38)
+        self.invoke("idle", output=IDLE, start="phase", after=self.out / "capture.json")
+        fallback = runner.logs.verify("phase", phase_fixture(True))
+        self.assertFalse(fallback["timing_usable"])
+        self.assertNotIn("by_phase", fallback)
+
+    def test_phase_reject_wrong_scanline_and_timing(self):
+        data = phase_fixture()
+        for old, new in ((b"vi_out=102", b"vi_out=144"), (b"vi_in=177", b"vi_in=22"),
+                         (b"on=1", b"on=0"), (b"latency=40", b"latency=4"),
+                         (b"start=144", b"start=122"), (b"target=32", b"target=0"),
+                         (b"ok=1", b"ok=0"), (b"blank1", b"active2")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("phase", data.replace(old, new, 1))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("phase", pi_fixture(True))
 
     def test_checked_padded_reducer(self):
         data = padded_reducer()
