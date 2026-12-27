@@ -1,6 +1,6 @@
 """PI and SD placement for one warm decode. All bandwidths are service proxies."""
-from dataclasses import replace
-from math import ceil
+from dataclasses import dataclass, replace
+from math import ceil, isfinite
 
 from .projection_tick import CAPACITIES, PI_MB_S, PI_SETUP_US, TICK_HZ, Stage
 from .resource_dag import Task
@@ -9,6 +9,10 @@ RAM = 8 << 20
 CART = 64 << 20
 SD_MODES = {"isolated_serial": 22.17, "concurrent": 10.3}
 RESOURCES = {**CAPACITIES, "sd": 1, "cart": 1}
+
+
+class InsufficientCartCapacity(ValueError):
+    """Too few streamable weight bytes to make the placement fit."""
 
 
 def place_state(graph, calls, memory, ring):
@@ -63,18 +67,20 @@ def _clusters(transfers, bank, stream_head):
         yield group, used
 
 
-def refills(transfers, image, bank, *, stream_head=False):
+def refills(transfers, image, bank, *, stream_head=False, slots=2, cart_limit=CART):
     """Spread cold clusters across the body in proportion to consumed bytes."""
-    if image <= CART:
+    if image <= cart_limit:
         return {}, {}, dict(cart_bytes=image, cold_bytes=0, sd_weight_bytes=0,
                             sd_refills=0, sd_bank_bytes=0)
     if bank <= 0 or bank % 512:
         raise ValueError("need whole sector SD slots")
-    required = image + 2 * bank - CART
+    if slots < 1:
+        raise ValueError("need at least one SD slot")
+    required = image + slots * bank - cart_limit
     groups = list(_clusters(transfers, bank, stream_head))
     total = sum(size for _, size in groups)
     if required > total:
-        raise ValueError("insufficient static projection bytes to stream")
+        raise InsufficientCartCapacity("insufficient static projection bytes to stream")
     by_first, cold_pi, readers = {}, {}, []
     seen = cold = sector_bytes = 0
     for group, size in groups:
@@ -85,20 +91,22 @@ def refills(transfers, image, bank, *, stream_head=False):
         padded = ceil(size / 512) * 512
         serial = len(readers)
         name = f"refill.{serial}"
-        # Same bank as two requests ago. Wait for the last *PI* reader
+        # Wait for the last *PI* reader of the previous refill in this slot.
         # of that bank. The RSP subsequently reads from the RDRAM ring.
-        deps = ([f"refill.{serial - 1}"] if serial else []) + readers[-2:-1]
+        deps = [f"refill.{serial - 1}"] if serial else []
+        if serial >= slots:
+            deps.append(readers[serial - slots])
         by_first[group[0]] = (name, padded, tuple(deps))
         offset = 0
         for pi in group:
             cold_pi[pi] = name
-            transfers[pi].update(sd_offset=sector_bytes + offset, sd_bank=serial % 2,
+            transfers[pi].update(sd_offset=sector_bytes + offset, sd_bank=serial % slots,
                                  sd_bank_offset=offset, refill=name)
             offset += transfers[pi]["size"]
         sector_bytes += padded
         readers.append(group[-1])
     assert cold >= required
-    return by_first, cold_pi, dict(cart_bytes=image - cold + 2 * bank, cold_bytes=cold,
+    return by_first, cold_pi, dict(cart_bytes=image - cold + slots * bank, cold_bytes=cold,
                                    sd_weight_bytes=sector_bytes, sd_refills=len(readers),
                                    sd_bank_bytes=bank)
 
@@ -116,3 +124,113 @@ def issue(tasks, placement, mode):
             after = (cold[task.name],) if task.name in cold else ()
             task = replace(task, resources=task.resources + lock, depends_on=task.depends_on + after)
         yield task
+
+
+@dataclass(frozen=True)
+class StagedRead:
+    """Ordered refill of one cart slot. Reader pairs carry prefix ends in bytes."""
+
+    name: str
+    size: int
+    readers: tuple[tuple[str, int], ...]
+    address_after: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class EarlySD:
+    slots: int
+    slot_bytes: int
+    job_bytes: int = 128 << 10
+    prefix: bool = True
+    rate: float = SD_MODES["concurrent"]
+    command_us: float = 204
+    publish_us: float = 0
+    observe_us: float = 0
+    visibility_us: float = 0
+    overlap: bool = True
+
+
+def early_issue(tasks, refills, policy):
+    """Bind PI consumers to observed SD prefixes, returning tasks and leases.
+
+    The caller supplies refill order and PI requests wholly inside the slot.
+    One ordered list per refill, one SD engine, and PI-idle publication and
+    observation. Observations are scheduled on demand after media completion
+    plus the supplied visibility lag. This is a host scheduling sensitivity
+    with ideal knowledge of when to request a useful observation.
+    """
+    p = policy
+    if (p.slots < 1 or p.slot_bytes < 512 or p.slot_bytes % 512
+            or not 512 <= p.job_bytes <= 128 << 10 or p.job_bytes % 512
+            or p.slots * ceil(p.slot_bytes / p.job_bytes) > 63):
+        raise ValueError("invalid staging geometry or more than 63 ring entries")
+    times = (p.command_us, p.publish_us, p.observe_us, p.visibility_us)
+    if not isfinite(p.rate) or p.rate <= 0 or any(not isfinite(t) or t < 0 for t in times):
+        raise ValueError("invalid SD service parameters")
+
+    def ticks(us):
+        return ceil(us * TICK_HZ / 1e6)
+
+    control, leases, ready = [], [], {}
+    task_by_name = {task.name: task for task in tasks}
+    last_job = None
+    for index, batch in enumerate(refills):
+        if (batch.size <= 0 or batch.size % 512 or batch.size > p.slot_bytes
+                or not batch.readers):
+            raise ValueError("invalid staging refill")
+        names = tuple(name for name, _ in batch.readers)
+        old = leases[index - p.slots] if index >= p.slots else None
+        publish = batch.name + ".post"
+        previous_post = (leases[-1]["publish"],) if leases else ()
+        wait = batch.address_after + previous_post + (old["readers"] if old else ())
+        control.append(Task(publish, ticks(p.publish_us), ("cpu", "pi"), tuple(dict.fromkeys(wait))))
+        jobs = {}
+        for offset in range(0, batch.size, p.job_bytes):
+            end = min(offset + p.job_bytes, batch.size)
+            job = f"{batch.name}.sd.{end}"
+            wait = (publish,) + ((last_job,) if last_job else ())
+            resources = ("sd",) if p.overlap else ("sd", "cart")
+            control.append(Task(job, ticks(p.command_us + (end - offset) / p.rate), resources, wait))
+            jobs[end] = job
+            last_job = job
+        observations = {}
+        for reader, needed in batch.readers:
+            if (reader in ready or reader not in task_by_name or "pi" not in task_by_name[reader].resources
+                    or not 0 < needed <= batch.size):
+                raise ValueError(f"invalid staging reader {reader}")
+            end = min(ceil(needed / p.job_bytes) * p.job_bytes, batch.size) if p.prefix else batch.size
+            if end not in observations:
+                visible = f"{batch.name}.visible.{end}"
+                observed = f"{batch.name}.head.{end}"
+                control.append(Task(visible, ticks(p.visibility_us), (), (jobs[end],)))
+                control.append(Task(observed, ticks(p.observe_us), ("cpu", "pi"), (visible,)))
+                observations[end] = observed
+            ready[reader] = observations[end]
+        leases.append(dict(slot=index % p.slots, publish=publish, readers=names))
+    # Control can claim an idle PI between ordinary requests. It never
+    # interrupts an in-flight request.
+    adjusted = [replace(task, depends_on=task.depends_on + (ready[task.name],))
+                if task.name in ready else task for task in tasks]
+    program = control + adjusted
+    if not p.overlap:
+        program = [replace(task, resources=task.resources + ("cart",))
+                   if "pi" in task.resources or ("sd" in task.resources and "cart" not in task.resources)
+                   else task for task in program]
+    return program, leases, ready
+
+
+def staging_metrics(base, schedule, leases, ready):
+    """Measure leases and dependency-exposed delay on the fixed PI chain."""
+    spans = {span.name: span for span in schedule.spans}
+    last_release = {}
+    for lease in leases:
+        slot, post = lease["slot"], spans[lease["publish"]]
+        if post.start < last_release.get(slot, 0):
+            raise ValueError("refill overlaps a live cart slot")
+        last_release[slot] = max(spans[reader].end for reader in lease["readers"])
+    release_wait = 0
+    for task in base:
+        if task.name in ready:
+            otherwise = max([task.ready_tick, *(spans[dep].end for dep in task.depends_on)])
+            release_wait += max(0, spans[ready[task.name]].end - otherwise)
+    return dict(pi_release_wait_ticks=release_wait, checked_leases=len(leases))

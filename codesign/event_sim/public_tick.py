@@ -2,9 +2,16 @@
 
 For installations without ONNX on the scheduling host, pipe --prepare into
 --prepared. The serialized inputs contain shapes, prices and no weights.
+
+Use --early-sd --models smol --contexts 128 --heads 8 to compare staging
+counts and sizes at fixed compute and PI order. --cart-kib is the total
+usable cart budget including the program. The early mode emits one row per
+feasible placement and models sector-packed cold weights, not a ROM map.
+--sd-release full keeps the same job layout and waits for every job in its
+slot. --sd-no-overlap keeps the same service prices with exclusive SD/PI.
 """
 import argparse
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 from math import ceil
 from pathlib import Path
@@ -12,7 +19,8 @@ import sys
 
 import networkx as nx
 
-from .cart_schedule import CART, RAM, RESOURCES, SD_MODES, issue, place_state, refills
+from .cart_schedule import (CART, RAM, RESOURCES, SD_MODES, EarlySD, InsufficientCartCapacity, StagedRead,
+                            early_issue, issue, place_state, refills, staging_metrics)
 from .projection_tick import TICK_HZ, Stage, lower
 from .resource_dag import Task, chrome_trace, schedule_tasks
 
@@ -49,7 +57,8 @@ def deserialize(lines):
                {n: [Stage(**s) for s in seq] for n, seq in stages.items()}, memory)
 
 
-def plans(g, stages, memory, rings=(256, 512, 1024), banks=(128, 256, 512)):
+def plans(g, stages, memory, rings=(256, 512, 1024), banks=(128, 256, 512), *,
+          slots=2, cart_limit=CART, skip_infeasible=False):
     """Enumerate buffer placements in KiB. Prices include full token readout."""
     w8 = ["vocab"] if g.graph["head_bits"] == 8 else []
     for kib in rings:
@@ -76,7 +85,7 @@ def plans(g, stages, memory, rings=(256, 512, 1024), banks=(128, 256, 512)):
         # separate random SD fetch into its own cart slot. Reserve a complete
         # band, including both 576-column partials if present. Charge a miss
         # on every lookup, even when the requested token might be hot.
-        for stream in (False, True) if image > CART else (False,):
+        for stream in (False, True) if image > cart_limit else (False,):
             lookup = bursts = 0
             if stream:
                 if w8:
@@ -87,9 +96,15 @@ def plans(g, stages, memory, rings=(256, 512, 1024), banks=(128, 256, 512)):
                     lookup, bursts = ceil(slab / 512) * 512, 1
                 # A slab need not start at a sector boundary.
                 lookup += 512 * bursts
-            for bank in banks if image > CART else (0,):
+            for bank in banks if image > cart_limit else (0,):
                 transfers = {k: v.copy() for k, v in uploads.items()}
-                placement = refills(transfers, image + lookup, bank << 10, stream_head=stream)
+                try:
+                    placement = refills(transfers, image + lookup, bank << 10, stream_head=stream,
+                                        slots=slots, cart_limit=cart_limit)
+                except InsufficientCartCapacity:
+                    if not skip_infeasible:
+                        raise
+                    continue
                 storage = placement[2]
                 sd = storage["sd_weight_bytes"] + (512 if memory.get("sd_row_store_bytes") else 0)
                 yield dict(**layout, **storage, pi_bytes=pi, sd_bytes=sd + lookup, image_bytes=image,
@@ -98,16 +113,54 @@ def plans(g, stages, memory, rings=(256, 512, 1024), banks=(128, 256, 512)):
                                tasks, placement, transfers, info)
 
 
-def issue_program(g, tasks, layout, placement, mode):
+def _embedding_program(g, tasks, layout, rate):
     if layout["streamed_head"]:
         node, = [n for n in g if g.nodes[n]["op"] == "Gather"]
         before = next(t for t in tasks if t.name == node + ".read")
-        cost = layout["gather_bursts"] * 793 + layout["gather_sd_bytes"] / SD_MODES[mode]
+        cost = layout["gather_bursts"] * 793 + layout["gather_sd_bytes"] / rate
         read = Task("embedding.sd", ceil(cost * TICK_HZ / 1e6), ("sd",), before.depends_on)
         i = tasks.index(before)
         fetch = Task(before.name, before.ticks, before.resources, (read.name,))
         tasks = tasks[:i] + [read, fetch] + tasks[i + 1:]
-    yield from issue(tasks, placement, mode)
+    return tasks
+
+
+def issue_program(g, tasks, layout, placement, mode):
+    yield from issue(_embedding_program(g, tasks, layout, SD_MODES[mode]), placement, mode)
+
+
+def compare_early(model, g, stages, memory, *, rings, banks, slot_counts, cart_limits, policy):
+    """Compare the same static graph with different bounded SD placements."""
+    for cart_limit in cart_limits:
+        for slots in slot_counts:
+            for layout, (base, placement, transfers, _) in plans(
+                    g, stages, memory, rings=rings, banks=banks, slots=slots, cart_limit=cart_limit,
+                    skip_infeasible=True):
+                first, cold, _ = placement
+                readers = {}
+                for name, refill in cold.items():
+                    tr = transfers[name]
+                    readers.setdefault(refill, []).append((name, tr["sd_bank_offset"] + tr["size"]))
+                base = _embedding_program(g, base, layout, policy.rate)
+                after = ("embedding.sd",) if layout["streamed_head"] else ()
+                batches = [StagedRead(name, size, tuple(readers[name]), after)
+                           for name, size, _ in first.values()]
+                slot_bytes = layout["sd_bank_bytes"]
+                if batches:
+                    tasks, leases, ready = early_issue(
+                        base, batches, replace(policy, slots=slots, slot_bytes=slot_bytes))
+                else:
+                    tasks, leases, ready = base, [], {}
+                plan = schedule_tasks(tasks, RESOURCES)
+                metrics = staging_metrics(base, plan, leases, ready)
+                yield dict(model=model, revision=g.graph["revision"], context=g.graph["context"],
+                           head_bits=g.graph["head_bits"], evidence=plan.evidence,
+                           scheduler="bounded_early_sd",
+                           cart_limit_bytes=cart_limit, slots=slots if batches else 0,
+                           reserved_staging_bytes=slots * slot_bytes, policy=asdict(policy) | {
+                               "slots": slots if batches else 0, "slot_bytes": slot_bytes},
+                           ms=plan.makespan_ticks * MS, **metrics,
+                           pi_release_wait_ms=metrics["pi_release_wait_ticks"] * MS, **layout)
 
 
 def _trace(model, g, result, transfers):
@@ -158,6 +211,19 @@ def main():
     stream.add_argument("--prepared", action="store_true", help="read priced graphs on stdin")
     stream.add_argument("--extract", action="store_true", help="extract traces from a streamed run")
     parser.add_argument("--include-traces", action="store_true", help="embed 384-position W8 concurrent traces")
+    parser.add_argument("--early-sd", action="store_true", help="compare independent SD and PI staging")
+    parser.add_argument("--slots", nargs="+", type=int, default=(1, 2, 3))
+    parser.add_argument("--slot-kib", nargs="+", type=int, default=(128, 256, 512))
+    parser.add_argument("--cart-kib", nargs="+", type=int, default=(57344, 64384))
+    parser.add_argument("--ring-kib", nargs="+", type=int, default=(1024,))
+    parser.add_argument("--sd-job-kib", type=int, default=128)
+    parser.add_argument("--sd-release", choices=("prefix", "full"), default="prefix")
+    parser.add_argument("--sd-mb-s", type=float, default=SD_MODES["concurrent"])
+    parser.add_argument("--sd-command-us", type=float, default=204)
+    parser.add_argument("--sd-publish-us", type=float, default=0)
+    parser.add_argument("--sd-observe-us", type=float, default=0)
+    parser.add_argument("--sd-visibility-us", type=float, default=0)
+    parser.add_argument("--sd-no-overlap", action="store_true", help="serialize SD and PI at the same service rates")
     args = parser.parse_args()
     rows = inputs(args.models, args.contexts, args.heads)
     if args.prepare:
@@ -166,8 +232,19 @@ def main():
         return
     if args.prepared:
         rows = deserialize(sys.stdin)
-    results = (json.load(sys.stdin) if args.extract else
-               [row for data in rows for row in compare(*data, traces=args.include_traces or args.trace_dir)])
+    if args.early_sd:
+        if args.include_traces or args.trace_dir or args.extract:
+            parser.error("early SD comparison emits placement rows only")
+        policy = EarlySD(1, 512, job_bytes=args.sd_job_kib << 10, prefix=args.sd_release == "prefix",
+                         rate=args.sd_mb_s, command_us=args.sd_command_us, publish_us=args.sd_publish_us,
+                         observe_us=args.sd_observe_us, visibility_us=args.sd_visibility_us,
+                         overlap=not args.sd_no_overlap)
+        results = [row for data in rows for row in compare_early(
+            *data, rings=args.ring_kib, banks=args.slot_kib, slot_counts=args.slots,
+            cart_limits=[kib << 10 for kib in args.cart_kib], policy=policy)]
+    else:
+        results = (json.load(sys.stdin) if args.extract else
+                   [row for data in rows for row in compare(*data, traces=args.include_traces or args.trace_dir)])
     if not results:
         raise ValueError("empty simulation")
     if args.trace_dir:
