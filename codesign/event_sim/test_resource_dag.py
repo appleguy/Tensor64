@@ -3,11 +3,22 @@ import json
 import unittest
 
 from .resource_dag import (
-    ScheduleError, Task, chrome_trace, schedule_tasks,
+    Poll, ScheduleError, Task, chrome_trace, schedule_tasks,
 )
 
 
 class ResourceDagTests(unittest.TestCase):
+    def test_failed_poll_frees_bus_and_success_waits_for_host(self):
+        tasks = [Task("visible", 6, ("sd",)),
+                 Poll("head", 2, ("cpu", "pi"), ("visible",), retry_ticks=3),
+                 Task("body", 7, ("cpu",)), Task("read", 3, ("pi",), ("head",))]
+        plan = schedule_tasks(tasks, {"sd": 1, "cpu": 1, "pi": 1})
+        self.assertEqual(plan.span("head.empty.0").end, 2)
+        self.assertEqual(plan.span("body").start, 2)
+        self.assertEqual(plan.span("head").start, 9)
+        self.assertEqual(plan.span("read").start, 11)
+        self.assertEqual(plan.resource_busy_ticks["pi"], 7)
+
     def test_real_overlap_and_resource_locks(self):
         tasks = [
             Task("pack", 4, ("cpu",)),

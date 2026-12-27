@@ -52,6 +52,21 @@ class EarlySDTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "63 ring"):
             early_issue(self.base, self.batches, replace(self.policy, slots=32))
 
+    def test_sector_cuts_wait_for_last_byte_and_a_successful_poll(self):
+        self.batches[0] = replace(self.batches[0], job_ends=(512, 1536, 2048))
+        plan, _ = self.run_schedule(replace(self.policy, retry_us=50, gap_us=2))
+        self.assertGreater(plan.span("a.sd.1536").start, plan.span("a.sd.512").end)
+        self.assertGreaterEqual(plan.span("a.head.1536").start, plan.span("a.sd.1536").end)
+        self.assertGreaterEqual(plan.span("p0").start, plan.span("a.head.1536").end)
+        self.assertLess(plan.span("p0").start, plan.span("a.sd.2048").end)
+        self.assertTrue(any("a.head.1536.empty." in s.name for s in plan.spans))
+
+    def test_reject_bad_custom_cuts(self):
+        for ends in ((1024,), (512, 512, 2048), (512, 2048), (513, 1536, 2048)):
+            with self.subTest(ends=ends), self.assertRaisesRegex(ValueError, "descriptor cuts"):
+                self.batches[0] = replace(self.batches[0], job_ends=ends)
+                self.run_schedule(self.policy)
+
     def test_matched_nonoverlap_control(self):
         serial, _ = self.run_schedule(replace(self.policy, overlap=False))
         parallel, _ = self.run_schedule(self.policy)

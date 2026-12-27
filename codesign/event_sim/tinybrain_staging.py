@@ -6,13 +6,13 @@ from pathlib import Path
 
 from .cart_schedule import EarlySD, RESOURCES, StagedRead, early_issue, staging_metrics
 from .resource_dag import Task, schedule_tasks
-from .tinybrain_tick import EXPERT, SD_BYTES, TICK_HZ, geometry
+from .tinybrain_tick import EXPERT, SD_BYTES, TICK_HZ, expert_slabs, geometry
 
 REFERENCE_TICKS = 63_959_180
 
 
-def compare(trace, job_kib=(32, 64, 128)):
-    """Preserve the trace's task declaration order and every non-SD edge."""
+def recorded_tasks(trace):
+    """Check the pinned step and preserve its original declaration order."""
     metadata = trace["metadata"]
     if (metadata["ticks_per_second"], metadata["makespan_ticks"]) != (TICK_HZ, REFERENCE_TICKS):
         raise ValueError("expected the pinned c128 Think step 311 trace")
@@ -31,20 +31,35 @@ def compare(trace, job_kib=(32, 64, 128)):
     cold = {task.name for task in tasks if task.resources == ("sd",)}
     if len(cold) != 24:
         raise ValueError("expected 24 routed SD misses")
-    original_sd = [span.name for span in original.spans if span.name in cold]
+    return tasks, original
+
+
+def staged_inputs(tasks, *, tail_tiles=None):
+    """Exchange whole SD dependencies for reader extents and router gates."""
+    cold = [task.name for task in tasks if task.resources == ("sd",)]
+    last_cold = {name.split(".")[0]: name for name in cold}
     batches = []
-    for name in original_sd:
+    for name in cold:
         expert = name.removesuffix(".sd")
         router = expert.split(".")[0] + ".router"
         end, readers = 0, []
         for matrix in EXPERT:
-            for index, (size, _) in enumerate(matrix.slabs()):
+            tail = tail_tiles if last_cold[expert.split(".")[0]] == name else None
+            for index, (size, _) in enumerate(expert_slabs(matrix, tail)):
                 end += size
                 readers.append((f"{expert}.{matrix.name}.{index}.pi", end))
         batches.append(StagedRead(name, SD_BYTES, tuple(readers), (router,)))
 
-    base = [replace(task, depends_on=tuple(dep for dep in task.depends_on if dep not in cold))
-            for task in tasks if task.name not in cold]
+    removed = set(cold)
+    base = [replace(task, depends_on=tuple(dep for dep in task.depends_on if dep not in removed))
+            for task in tasks if task.name not in removed]
+    return base, batches
+
+
+def compare(trace, job_kib=(32, 64, 128)):
+    """Preserve the trace's task declaration order and every non-SD edge."""
+    tasks, original = recorded_tasks(trace)
+    base, batches = staged_inputs(tasks)
     ms = 1000 / TICK_HZ
     reference = {span.name: span for span in original.spans}
     pi_order = [task.name for task in base if task.resources == ("pi",)]

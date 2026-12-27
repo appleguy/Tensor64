@@ -37,8 +37,20 @@ def geometry(context, head_bits):
             "full_image_before_rom_and_scratch_bytes": resident + LAYERS * EXPERTS * EXPERT_BYTES}
 
 
-def simulate(context, head_bits, routes, sd_mode, *, return_schedule=False):
-    """Schedule the selected expert sources and optionally return the resource DAG timeline."""
+def expert_slabs(matrix, tail_tiles=None):
+    """Optionally split the final down slab between complete 32-row tiles."""
+    slabs = list(matrix.slabs())
+    if tail_tiles is not None and matrix == EXPERT[-1]:
+        size, macs = slabs.pop()
+        tiles = macs // (32 * matrix.columns)
+        if type(tail_tiles) is not int or not 0 < tail_tiles < tiles:
+            raise ValueError("tail must split the last down slab")
+        slabs.extend((size // tiles * n, macs // tiles * n) for n in (tiles-tail_tiles, tail_tiles))
+    return slabs
+
+
+def decode_tasks(context, head_bits, routes, sd_mode, *, tail_tiles=None):
+    """Lower one routed token, retaining the two staging-buffer leases."""
     if sd_mode not in ("isolated_serial", "concurrent"):
         raise ValueError(f"unknown SD mode: {sd_mode}")
     if len(routes) != LAYERS or any(
@@ -66,10 +78,10 @@ def simulate(context, head_bits, routes, sd_mode, *, return_schedule=False):
         traffic["pi_bytes"] += size
         return ready
 
-    def matrix(prefix, mat, activation, source="cart", weight_ready=None):
+    def matrix(prefix, mat, activation, source="cart", weight_ready=None, *, tail=None):
         phase = f"{prefix}.{mat.name}"
         done = activation
-        for index, (size, macs) in enumerate(mat.slabs()):
+        for index, (size, macs) in enumerate(expert_slabs(mat, tail)):
             name = f"{phase}.{index}"
             rsp = name + ".rsp"
             deps = (done,)
@@ -99,6 +111,7 @@ def simulate(context, head_bits, routes, sd_mode, *, return_schedule=False):
         router = cpu(gate, 2400, mlp, *ready)
         done = router
         # Start local work first. Preserve routing weights and the final sum order.
+        last_cold = max((i for i, source in enumerate(sources) if source == "sd"), default=-1)
         for index, source in sorted(enumerate(sources), key=lambda item: item[1] == "sd"):
             phase = f"{name}.expert{index}"
             traffic[source + "_expert_requests"] += 1
@@ -112,7 +125,8 @@ def simulate(context, head_bits, routes, sd_mode, *, return_schedule=False):
             gate_up = matrix(phase, EXPERT[0], done, source, weight_ready)
             gate_up = matrix(phase, EXPERT[1], gate_up, source, weight_ready)
             act = cpu(phase + ".swiglu", 30 + FFN / 8, gate_up)
-            done = matrix(phase, EXPERT[2], act, source, weight_ready)
+            tail = tail_tiles if sd_ready and index == last_cold else None
+            done = matrix(phase, EXPERT[2], act, source, weight_ready, tail=tail)
             if sd_ready:
                 sd_live.append((sd_ready, pi_live[-1][0]))
         combined = cpu(name + ".weighted_sum", TOP_K * 80, done)
@@ -127,6 +141,12 @@ def simulate(context, head_bits, routes, sd_mode, *, return_schedule=False):
             logits = add(name + ".rsp", 128 * WIDTH / W8_MMAC_S, ("rsp",), head, fetched)
             head = cpu(name + ".scale", 18, logits)
     cpu("sample", 800, head)
+    return tasks, traffic
+
+
+def simulate(context, head_bits, routes, sd_mode, *, return_schedule=False):
+    """Schedule the selected expert sources and optionally return the resource DAG timeline."""
+    tasks, traffic = decode_tasks(context, head_bits, routes, sd_mode)
     schedule = schedule_tasks(tasks, {key: 1 for key in ("pi", "cart", "cpu", "sd", "rsp")})
     metrics = {"elapsed_ms": schedule.makespan_ticks * 1000 / TICK_HZ, "traffic": dict(traffic),
                "resource_ms": {key: ticks * 1000 / TICK_HZ for key, ticks in schedule.resource_busy_ticks.items()}}
@@ -172,10 +192,8 @@ def screen(context, head_bits):
     return {"context": context, "head_bits": head_bits, "geometry": layout, "scenarios": scenarios}
 
 
-def holdout_routes(cases, cart_slots, rdram_slots, *, policy="lru"):
-    """Yield each prompt's forward count and classified prompt/decode routes."""
-    if policy not in ("lru", "pin"):
-        raise ValueError("unknown expert placement")
+def holdout_rankings(cases):
+    """Rank keys on other prompts' decodes, with a deterministic tie break."""
     counts = []
     for case in cases:
         first = case["prompt_tokens"] - 1
@@ -195,7 +213,14 @@ def holdout_routes(cases, cart_slots, rdram_slots, *, policy="lru"):
     total = sum(counts, Counter())
     ids = [(layer, expert) for layer in range(LAYERS) for expert in range(EXPERTS)]
     for case, local in zip(cases, counts):
-        ranked = sorted(ids, key=lambda key: (-(total[key] - local[key]), key))
+        yield case, sorted(ids, key=lambda key: (-(total[key] - local[key]), key))
+
+
+def holdout_routes(cases, cart_slots, rdram_slots, *, policy="lru"):
+    """Yield each prompt's forward count and classified prompt/decode routes."""
+    if policy not in ("lru", "pin"):
+        raise ValueError("unknown expert placement")
+    for case, ranked in holdout_rankings(cases):
         pins = frozenset(ranked[:cart_slots])
         first = case["prompt_tokens"] - 1
         end = first + case["generated_tokens"]

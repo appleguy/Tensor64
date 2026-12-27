@@ -32,6 +32,16 @@ class Task:
 
 
 @dataclass(frozen=True)
+class Poll(Task):
+    """Read at demand and retry until the final dependency is visible.
+
+    Sample at read start. Each unsuccessful read occupies the requested
+    resources for ticks, then releases them for retry_ticks before retrying.
+    """
+    retry_ticks: int = 0
+
+
+@dataclass(frozen=True)
 class TaskSpan:
     name: str
     start: int
@@ -86,6 +96,10 @@ def _validate(tasks: Sequence[Task], capacities: Mapping[str, int]) -> dict[str,
             raise ScheduleError(f"duplicate task: {task.name}")
         _positive_int(task.ticks, f"{task.name}.ticks", zero_ok=True)
         _positive_int(task.ready_tick, f"{task.name}.ready_tick", zero_ok=True)
+        if isinstance(task, Poll):
+            _positive_int(task.retry_ticks, f"{task.name}.retry_ticks")
+            if not task.depends_on or not task.ticks:
+                raise ScheduleError("poll requires a signal and positive read time")
         if len(task.resources) != len(set(task.resources)):
             raise ScheduleError(f"duplicate resource on task {task.name}")
         if len(task.depends_on) != len(set(task.depends_on)):
@@ -158,16 +172,23 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
     completed: dict[str, int] = {}
     # Visit just the ready frontier. A one-token graph can have thousands of
     # slabs, so scanning every future slab on every DMA completion is costly.
-    remaining = [len(t.depends_on) for t in tasks]
+    # Only a successful read depends on the signal. A first attempt may
+    # issue as soon as the host reaches this polling site.
+    prerequisites = [t.depends_on[:-1] if isinstance(t, Poll) else t.depends_on
+                     for t in tasks]
+    remaining = [len(deps) for deps in prerequisites]
     children = defaultdict(list)
     future, eligible = [], []
     for i, task in enumerate(tasks):
-        for dep in task.depends_on:
+        for dep in prerequisites[i]:
             children[dep].append(i)
         if not remaining[i]:
             heappush(future, (task.ready_tick, i))
     running: list[tuple[int, int, str]] = []
     spans: dict[str, TaskSpan] = {}
+    retries = {}
+    retry_ready = {}
+    empty_reads = []
     wait_by_resource: dict[str, int] = defaultdict(int)
     busy_by_resource: dict[str, int] = defaultdict(int)
     now = 0
@@ -193,7 +214,11 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
             task = names[name]
             for resource in task.resources:
                 available[resource] += 1
-            complete(name)
+            if name in retries:
+                retry_ready[name] = now + task.retry_ticks
+                heappush(future, (retry_ready[name], retries.pop(name)))
+            else:
+                complete(name)
 
         # Scan all ready tasks in fixed declaration order, potentially
         # issuing independent CPU/RSP/DP work at the same tick.
@@ -207,12 +232,21 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
                 if any(available[resource] < 1 for resource in task.resources):
                     blocked.append(index)
                     continue
-                ready = max([task.ready_tick] +
-                            [completed[dep] for dep in task.depends_on])
+                missed = isinstance(task, Poll) and task.depends_on[-1] not in completed
+                deps = prerequisites[index] if missed else task.depends_on
+                ready = max([task.ready_tick] + [completed[dep] for dep in deps])
+                if isinstance(task, Poll):
+                    ready = max(ready, retry_ready.get(task.name, 0))
                 delay = now - ready
                 end = now + task.ticks
-                spans[task.name] = TaskSpan(task.name, now, end,
-                    task.resources, task.depends_on, delay)
+                if missed:
+                    retries[task.name] = index
+                    name = f"{task.name}.empty.{len(empty_reads)}"
+                    if name in names:
+                        raise ScheduleError(f"duplicate poll attempt: {name}")
+                    empty_reads.append(TaskSpan(name, now, end, task.resources, deps, delay))
+                else:
+                    spans[task.name] = TaskSpan(task.name, now, end, task.resources, deps, delay)
                 for resource in task.resources:
                     available[resource] -= 1
                     busy_by_resource[resource] += task.ticks
@@ -245,7 +279,7 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
         for resource, capacity in capacities.items()}
     if any(value > 1 + 1e-12 for value in utilization.values()):
         raise ScheduleError("resource overcommitted")
-    return Schedule(tuple(spans[task.name] for task in tasks),
+    return Schedule(tuple(spans[task.name] for task in tasks) + tuple(empty_reads),
                     wall, lower_bound, dict(capacities),
                     {k: busy_by_resource[k] for k in capacities},
                     utilization,

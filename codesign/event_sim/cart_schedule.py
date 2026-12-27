@@ -1,9 +1,10 @@
 """PI and SD placement for one warm decode. All bandwidths are service proxies."""
+from bisect import bisect_left
 from dataclasses import dataclass, replace
 from math import ceil, isfinite
 
 from .projection_tick import CAPACITIES, PI_MB_S, PI_SETUP_US, TICK_HZ, Stage
-from .resource_dag import Task
+from .resource_dag import Poll, Task
 
 RAM = 8 << 20
 CART = 64 << 20
@@ -134,6 +135,7 @@ class StagedRead:
     size: int
     readers: tuple[tuple[str, int], ...]
     address_after: tuple[str, ...] = ()
+    job_ends: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -148,6 +150,8 @@ class EarlySD:
     observe_us: float = 0
     visibility_us: float = 0
     overlap: bool = True
+    retry_us: float = 0
+    gap_us: float = 0
 
 
 def early_issue(tasks, refills, policy):
@@ -157,14 +161,15 @@ def early_issue(tasks, refills, policy):
     One ordered list per refill, one SD engine, and PI-idle publication and
     observation. Observations are scheduled on demand after media completion
     plus the supplied visibility lag. This is a host scheduling sensitivity
-    with ideal knowledge of when to request a useful observation.
+    with ideal knowledge of when to request a useful observation unless
+    retry_us is positive. Then poll from first PI demand at a fixed cadence.
     """
     p = policy
     if (p.slots < 1 or p.slot_bytes < 512 or p.slot_bytes % 512
             or not 512 <= p.job_bytes <= 128 << 10 or p.job_bytes % 512
             or p.slots * ceil(p.slot_bytes / p.job_bytes) > 63):
         raise ValueError("invalid staging geometry or more than 63 ring entries")
-    times = (p.command_us, p.publish_us, p.observe_us, p.visibility_us)
+    times = (p.command_us, p.publish_us, p.observe_us, p.visibility_us, p.retry_us, p.gap_us)
     if not isfinite(p.rate) or p.rate <= 0 or any(not isfinite(t) or t < 0 for t in times):
         raise ValueError("invalid SD service parameters")
 
@@ -178,7 +183,12 @@ def early_issue(tasks, refills, policy):
         if (batch.size <= 0 or batch.size % 512 or batch.size > p.slot_bytes
                 or not batch.readers):
             raise ValueError("invalid staging refill")
-        last_job_start = ((batch.size - 1) // p.job_bytes) * p.job_bytes
+        ends = batch.job_ends or (*range(p.job_bytes, batch.size, p.job_bytes), batch.size)
+        if (ends[-1] != batch.size or p.slots * len(ends) > 63
+                or any(type(end) is not int or end % 512 or not 0 < end - start <= p.job_bytes
+                       for start, end in zip((0, *ends[:-1]), ends))):
+            raise ValueError("invalid descriptor cuts or ring capacity")
+        last_job_start = ends[-2] if len(ends) > 1 else 0
         if max(end for _, end in batch.readers) <= last_job_start:
             raise ValueError("staging refill has an unread final descriptor")
         names = tuple(name for name, _ in batch.readers)
@@ -188,9 +198,12 @@ def early_issue(tasks, refills, policy):
         wait = batch.address_after + previous_post + (old["readers"] if old else ())
         control.append(Task(publish, ticks(p.publish_us), ("cpu", "pi"), tuple(dict.fromkeys(wait))))
         jobs = {}
-        for offset in range(0, batch.size, p.job_bytes):
-            end = min(offset + p.job_bytes, batch.size)
+        for offset, end in zip((0, *ends[:-1]), ends):
             job = f"{batch.name}.sd.{end}"
+            if last_job and p.gap_us:
+                gap = job + ".gap"
+                control.append(Task(gap, ticks(p.gap_us), (), (last_job,)))
+                last_job = gap
             wait = (publish,) + ((last_job,) if last_job else ())
             resources = ("sd",) if p.overlap else ("sd", "cart")
             control.append(Task(job, ticks(p.command_us + (end - offset) / p.rate), resources, wait))
@@ -201,12 +214,18 @@ def early_issue(tasks, refills, policy):
             if (reader in ready or reader not in task_by_name or "pi" not in task_by_name[reader].resources
                     or not 0 < needed <= batch.size):
                 raise ValueError(f"invalid staging reader {reader}")
-            end = min(ceil(needed / p.job_bytes) * p.job_bytes, batch.size) if p.prefix else batch.size
+            end = ends[bisect_left(ends, needed)] if p.prefix else batch.size
             if end not in observations:
                 visible = f"{batch.name}.visible.{end}"
                 observed = f"{batch.name}.head.{end}"
                 control.append(Task(visible, ticks(p.visibility_us), (), (jobs[end],)))
-                control.append(Task(observed, ticks(p.observe_us), ("cpu", "pi"), (visible,)))
+                if p.retry_us:
+                    demand = task_by_name[reader]
+                    dependencies = tuple(dict.fromkeys((*demand.depends_on, publish, visible)))
+                    control.append(Poll(observed, ticks(p.observe_us), ("cpu", "pi"),
+                                        dependencies, demand.ready_tick, ticks(p.retry_us)))
+                else:
+                    control.append(Task(observed, ticks(p.observe_us), ("cpu", "pi"), (visible,)))
                 observations[end] = observed
             ready[reader] = observations[end]
         leases.append(dict(slot=index % p.slots, publish=publish, readers=names))
