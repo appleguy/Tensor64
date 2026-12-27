@@ -97,7 +97,8 @@ def pi_fixture(fallback=False):
     return ("\n".join(rows) + "\n").encode()
 
 
-def phase_fixture(fallback=False, mixed=False):
+def phase_fixture(fallback=False, mixed=False, anchor=False):
+    mixed = mixed or anchor
     pi = runner.logs.q8_pi_log
     base = pi_fixture(fallback).decode().splitlines()
     rows = base[:3] + ["Q8PI,VI_CONFIG,v_video=0x00900190,v_sync=525,start=144,end=400,"
@@ -105,6 +106,8 @@ def phase_fixture(fallback=False, mixed=False):
     if mixed:
         rows[-1] = ("Q8PI,VI_CONFIG,v_video=0x00920192,v_sync=525,start=146,end=402,"
                     "active_target=370,blank_target=112")
+    if anchor:
+        rows[-1] = rows[-1].replace("370", "386").replace("112", "130")
     if fallback:
         rows.append(base[3])
     for case in (pi.MIXED_CASES if mixed else pi.PHASE_CASES):
@@ -113,9 +116,20 @@ def phase_fixture(fallback=False, mixed=False):
         target = 176 if case.startswith("active") else 32
         if mixed:
             target = 370 if case.startswith("a2b") else 112
+        if anchor:
+            target = 386 if case.startswith("a2b") else 130
         mid = f"vi_mid={target+64}," if mixed else ""
         rows.append(f"Q8PI,{stage},{case},phase={case[:-1]},on={int(on)},target={target},"
                     f"vi_in={target+1},{mid}vi_out={target+70},ok=1")
+        if anchor:
+            first = 2**32-70
+            for kind, offset, line in (("ref_target", 782000, target),
+                                       ("ref_edge", 758160, target+16), ("request", 400, target)):
+                rows.append(f"Q8PI,VI_EDGE,{case},kind={kind},target={line},prev={line-1},raw={line+1},"
+                            f"lo={first-offset},hi={first-offset+35},ok=1")
+            if not fallback:
+                rows.append(f"Q8PI,PI_LAUNCH,{case},vi_raw={target+1},vi_lo={first-20},vi_hi={first-5},"
+                            f"len_lo={first+2},len_hi={first+6},ok=1")
         if not fallback:
             for label in ("weights", "scales"):
                 rows.append(f"Q8PI,DATA_TIMING,{case},dataset={label},latency=40,pulse=0,page=15,release=0")
@@ -358,6 +372,7 @@ class Capture(unittest.TestCase):
                        "break": b"T64STATUS1T64WORK1break",
                        "mixed": b"T64STATUS1T64WORK1mixed",
                        "consumer": b"T64STATUS1T64WORK1consumer",
+                       "anchor": b"T64STATUS1T64WORK1anchor",
                        "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
         for key, data in self.images.items():
             (self.root / key).write_bytes(data)
@@ -719,6 +734,32 @@ class Capture(unittest.TestCase):
         self.assertNotIn("median_128B_ns", on["windows"]["weights"])
         self.assertEqual(self.link.aux.count(runner.REBOOT), 1)
         self.invoke("idle", output=IDLE, start="pi", after=self.out / "capture.json")
+
+    def test_phase_anchors_keep_launch_and_reference_separate(self):
+        raw = phase_fixture(anchor=True)
+        data = self.invoke("anchor", output=raw)["result"]
+        for row in data["phases"].values():
+            self.assertEqual(row["reference_count"], [23805, 23875])
+            self.assertEqual(row["request_to_pi"], [365, 400])
+            self.assertEqual(row["pi_to_len"], [2, 6])
+            self.assertEqual(row["reference_after_pi_start"], [23405, 23510])
+        self.invoke("idle", output=IDLE, start="anchor", after=self.out / "capture.json")
+        self.assertFalse(runner.logs.verify("anchor", phase_fixture(True, anchor=True))["timing_usable"])
+        for old, new in ((b"prev=385", b"prev=383"), (b"raw=387", b"raw=386"),
+                         (b"ref_edge", b"request"), (b"vi_raw=387", b"vi_raw=385"),
+                         (b"len_lo=4294967228", b"len_lo=4294967246")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("anchor", raw.replace(old, new, 1))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("mixed", raw)
+
+    def test_long_pause_change_detector_distinguishes_isolated_refresh(self):
+        detect = runner.logs.q8_pi_log.pause_edge
+        active, blank = [450, 790]*105, [450]*88 + [1250] + [450]*88
+        self.assertEqual(detect(active+blank, initial_active=True), 210)
+        self.assertEqual(detect(blank+[790, 450]*100, initial_active=False), len(blank))
+        self.assertIsNone(detect([450]*768, initial_active=True))
 
     def test_mixed_vi_checks_placement_without_requiring_predicted_crossing(self):
         raw = phase_fixture(mixed=True)
