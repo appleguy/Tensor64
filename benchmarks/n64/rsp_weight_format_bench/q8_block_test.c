@@ -94,6 +94,15 @@ static int32_t unpack_sum(int block, int lane)
     return high * 256 + middle / 256;
 }
 
+#ifdef Q8_REDUCE
+static inline int32_t unpack_live_sum(int block, int lane)
+{
+    int16_t high;
+    memcpy(&high, &sums[block].high[lane], sizeof(high));
+    return (int32_t)high * 256 + (sums[block].middle[lane] >> 8);
+}
+#endif
+
 static int32_t signed_sum(int block, int lane)
 {
     mismatches += (sums[block].middle[lane] & 255u) != 0;
@@ -137,6 +146,9 @@ static void signed_block(void)
         int32_t actual = signed_sum(0, l);
         int32_t expected = oracle(l, 0);
         mismatches += actual != expected;
+#ifdef Q8_REDUCE
+        mismatches += unpack_live_sum(0, l) != expected;
+#endif
         REPORT("Q8,BLOCK,lane=%d,sum=%ld,expected=%ld\n",
                l, (long)actual, (long)expected);
     }
@@ -419,7 +431,11 @@ static void check_export(void)
             for (int b = 0; b < SLAB; ++b)
                 for (int l = 0; l < LANES; ++l) {
                     errors += fp16_scale(scales[b * LANES + l]) != weight_scale[row + l][first + b];
-                    errors += unpack_sum(b, l) != oracle(row + l, (first + b) * BLOCK);
+                    int32_t expected = oracle(row + l, (first + b) * BLOCK);
+                    errors += unpack_sum(b, l) != expected;
+#ifdef Q8_REDUCE
+                    errors += unpack_live_sum(b, l) != expected;
+#endif
                     errors += (sums[b].middle[l] & 255u) != 0;
                 }
         }

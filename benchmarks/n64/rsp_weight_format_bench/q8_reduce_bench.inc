@@ -41,10 +41,10 @@ static inline float positive_fp16(uint16_t half)
     return value;
 }
 
-static inline float add_block(float acc, int b, int lane, float xs, float ws)
+static inline float add_block(float acc, int32_t raw_sum, float xs, float ws)
 {
     float scale = xs * ws;
-    float dot = unpack_sum(b, lane) * scale;
+    float dot = raw_sum * scale;
     return acc + dot;
 }
 
@@ -77,14 +77,14 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
                 float xs = active_scale[first + b];
                 if (reducer == REDUCE_REF) {
                     for (int l = 0; l < LANES; ++l)
-                        timed_logits[row + l] = add_block(timed_logits[row + l], b, l, xs,
+                        timed_logits[row + l] = add_block(timed_logits[row + l], unpack_sum(b, l), xs,
                                                           fp16_scale(half[scale_base + l]));
                 } else {
 #define ACCUMULATE_LANE(lane) do {                                                \
     float ws = reducer == REDUCE_HALF ? finite_fp16(half[scale_base + (lane)])     \
              : reducer == REDUCE_POS ? positive_fp16(half[scale_base + (lane)])   \
                                     : wide[scale_base + (lane)];                \
-    live[lane] = add_block(live[lane], b, lane, xs, ws);                           \
+    live[lane] = add_block(live[lane], unpack_live_sum(b, lane), xs, ws);          \
 } while (0)
                     ACCUMULATE_LANE(0);
                     ACCUMULATE_LANE(1);
