@@ -61,6 +61,9 @@ static unsigned scatter_trace_jobs(const uint16_t *words, unsigned count,
         if (type == 4) {
             if (level)
                 return 0;
+            /* Image C records the arm write before the first explicit marker. */
+            if (i == 0 && value == 0)
+                continue;
             if (markers == 0 && value == SCATTER_OPEN)
                 open = ticks;
             else if (markers == 1 && value == SCATTER_CLOSE)
@@ -129,10 +132,12 @@ static bool scatter_host(void)
         if (!retained)
             return false;
     }
-    uint16_t trace[2 * (5 * PROJ_CROSS + 2)] = {4u << 13, SCATTER_OPEN};
-    unsigned n = 1;
+    uint16_t trace[2 * (5 * PROJ_CROSS + 3)] = {
+        (4u << 13) | 2, 0, (4u << 13) | 21, SCATTER_OPEN,
+    };
+    unsigned n = 2;
     for (unsigned i = 0; i < PROJ_CROSS; ++i) {
-        const unsigned levels[] = {1, 3, 3, 2, 0};
+        const unsigned levels[] = {2, 3, 3, 2, 0};
         for (unsigned j = 0; j < 5; ++j) {
             trace[2*n] = j == 2 ? 8191 : ((5u << 13) | 2);
             trace[2*n+1] = j == 2 ? 0 : levels[j];
@@ -143,9 +148,23 @@ static bool scatter_host(void)
     trace[2*n+1] = SCATTER_CLOSE;
     uint32_t ticks;
     if (scatter_trace_jobs(trace, n + 1, &ticks) != PROJ_CROSS ||
-        ticks != PROJ_CROSS * (8191 + 8) + 1 || scatter_trace_jobs(trace, n, &ticks) ||
+        ticks != PROJ_CROSS * (8191 + 8) + 1 ||
+        scatter_trace_jobs(trace + 2, n, &ticks) != PROJ_CROSS ||
+        scatter_trace_jobs(trace, n, &ticks) ||
         scatter_trace_jobs(trace, SCATTER_CAPACITY, &ticks))
         return false;
+    trace[1] = 1; /* Unexpected leading marker. */
+    if (scatter_trace_jobs(trace, n + 1, &ticks))
+        return false;
+    trace[1] = 0;
+    trace[3] = 0; /* A second arm record cannot substitute for OPEN. */
+    if (scatter_trace_jobs(trace, n + 1, &ticks))
+        return false;
+    trace[3] = SCATTER_OPEN;
+    trace[2*n+1] = 0; /* An arm record cannot substitute for CLOSE. */
+    if (scatter_trace_jobs(trace, n + 1, &ticks))
+        return false;
+    trace[2*n+1] = SCATTER_CLOSE;
     trace[5] = 8;
     return scatter_trace_jobs(trace, n + 1, &ticks) == 0;
 }
