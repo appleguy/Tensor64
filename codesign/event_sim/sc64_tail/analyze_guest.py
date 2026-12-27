@@ -1,0 +1,247 @@
+"""Check the chip PI master against independent CPU spans and the card timeline."""
+import argparse
+from bisect import bisect_left, bisect_right
+from itertools import accumulate
+import json
+from pathlib import Path
+from statistics import mean
+
+if __package__:
+    from .analyze import COUNT_PER_TICK as C, HYBRID, check, parse
+    from .profile_guest import profile
+else:
+    from analyze import COUNT_PER_TICK as C, HYBRID, check, parse
+    from profile_guest import profile
+
+PAGE = 128 * 1024
+ENDS = list(accumulate(x * 512 for x in HYBRID))
+WINDOW = ENDS[-1]
+BANDS = [52224]*16 + [34816]*12
+READY = [bisect_left(ENDS, n)+1 for n in accumulate(BANDS)]
+SWEEP = ("baseline", "look", "serial", "before", "after", "fast", "slow")
+
+
+def chunks():
+    for index, length in enumerate(BANDS*2):
+        if index % 28 == 0:
+            offset = 0
+        while length:
+            n = min(length, PAGE - offset % PAGE)
+            yield index, offset, n
+            offset += n
+            length -= n
+
+
+def fence(index):
+    return 11*(index//28) + READY[index % 28]
+
+
+def poll_window(visible, start, stop, old, head, sent):
+    # The PI register word is sampled within the pin read. A concurrent
+    # retirement can appear on either side. Exclude the CPU polling cost.
+    low = bisect_left(visible, start-1)
+    high = bisect_right(visible, stop+1)
+    check(old <= head <= sent and low <= head <= high and old < sent,
+          "HEAD impossible at this PI read")
+
+
+def decode(lines, spans):
+    """Close the simulation time budget without using physical HEAD times."""
+    lines = list(lines)
+    sim = parse(lines, guest=True)
+    arm, = sim["arms"]
+    rows = [(k, tuple(map(int, fields))) for k, *fields in
+            (s.strip().split(",") for s in lines) if k.startswith("GW_")]
+    check(rows and rows[0][0] == "GW_PLAN" and rows[-1][0] == "GW_DONE",
+          "incomplete guest log")
+    look, idle, extra, turn, delay = rows[0][1]
+    wall, npoll, npi, nlook, words, origin = rows[-1][1]
+    check(look in (0, 1) and idle == 5000 and extra >= 0 and turn >= 0 and delay >= 0,
+          "invalid guest settings")
+    check(words == arm["pi_words"] == WINDOW and npi == 74 and origin+wall < sim["cycles"],
+          "wrong pin transaction count or terminal")
+    regs = [r["status"] - origin for r in arm["internal"]]
+    raw = [max(r["dat"], r["dma"]) - origin for r in arm["internal"]]
+    check(len(spans) == 56 and [s[0] for s in spans] == list(range(56)), "missing CPU profile")
+    pub, observed, ids, polls, cpu, transfers = [], [], [], [], [], []
+    expected = iter(chunks())
+    ack = head = sent = prior = pi = hidden = 0
+    pending_prep = 0
+    received = [0]*56
+    nested = None
+    required = None
+    for key, values in rows[1:-1]:
+        band = len(cpu)
+        if nested:
+            check(key == "GW_CONSUME", "bus action inside a carried PI")
+        if required is not None:
+            check(key == "GW_POLL", "missing post-PI or post-compute poll")
+        elif pending_prep:
+            prior += pending_prep
+            pending_prep = 0
+        if key == "GW_PUB":
+            first, jobs, dispatch, observed_head, retired, start, end = values
+            check(len(pub) < 3 and (first, jobs) == ((0, 11), (11, 6), (17, 5))[len(pub)]
+                  and (dispatch, observed_head, retired) == (band, head, ack)
+                  and prior <= start < end, "incorrect publication or ACK")
+            if first:
+                check(head >= 9 and retired >= ENDS[first-11+jobs-1],
+                      "B overlaps unacknowledged A data")
+            if first == 17:
+                check(start >= delay, "early tail publication")
+            pub.append(dict(first=first, band=band, ack_sectors=ack//512,
+                            head=head, start=start*C, end=end*C))
+            sent += jobs
+            prior = end
+        elif key == "GW_POLL":
+            kind, start, end, old, new, tail = values
+            check((old, tail) == (head, sent) and prior <= start < end-extra
+                  and kind == (required or 0), "wrong poll phase or ring state")
+            if kind == 0:
+                check(head < fence(band) and start-prior >= idle, "idle with a ready band")
+            poll_window(regs, start, end-extra, old, new, sent)
+            polls.append(dict(kind=kind, lo=start*C, hi=end*C, old=old, new=new))
+            observed.extend([end]*(new-old))
+            head, prior, required = new, end, None
+        elif key == "GW_PI":
+            index, offset, size, carry, start, end = values
+            check((index, offset, size) == next(expected, None) and prior <= start < end
+                  and head >= fence(index) and carry in (0, 1) and index == band+carry,
+                  "wrong band, page, offset or HEAD release")
+            transfers.append(dict(index=index, offset=offset, bytes=size, start=start*C,
+                                  end=end*C, nested=bool(carry)))
+            received[index] += size
+            pi += end-start
+            if index < 28:
+                ack = offset+size
+            if carry:
+                check(look and index % 28 != 0 and received[index] == size, "unexpected lookahead")
+                nested = (start, end)
+                ids.append(index)
+            else:
+                prior = end
+                required = 1 if head < sent else None
+        elif key == "GW_CONSUME":
+            index, start, deadline, stop, carry, seen = values
+            can_launch = bool(look and band % 28 != 27 and head >= fence(band+1))
+            check(band == index < 56 and received[index] == BANDS[index % 28]
+                  and head == seen and head >= fence(band)
+                  and prior <= start and deadline-start == spans[band][1]
+                  and carry == bool(nested) == can_launch, "inconsistent launch or compute")
+            launch, end = nested or (start, start)
+            check(start == launch and abs(stop-max(deadline, end)) <= 1, "invalid PI join")
+            hidden += min(end, deadline)-start
+            cpu.append((start, deadline))
+            prior, nested = stop, None
+            pending_prep = spans[band][2]
+            required = (3 if carry else 2) if head < sent else None
+        else:
+            raise ValueError(f"unknown guest record {key}")
+    check(len(cpu) == 56 and prior == wall == cpu[-1][1] and required is None
+          and sent == head == 22 and len(pub) == 3 and len(polls) == npoll
+          and len(ids) == nlook and len(transfers) == npi and next(expected, None) is None,
+          "incomplete guest")
+    compute = sum(hi-lo for lo, hi in cpu)
+    prep = sum(x[2] for x in spans)
+    exposed = pi-hidden
+    other = wall-compute-prep-exposed
+    check(other >= 0, "overlap charged twice")
+    jobs = [dict(job=j, raw_close=raw[j]*C, visible=regs[j]*C, observed=observed[j]*C,
+                 poll_delay=(observed[j]-regs[j])*C, dat_ns=r["dat_ns"], gap_ns=r["gap_ns"],
+                 status_delay=r["status_count"]) for j, r in enumerate(arm["jobs"])]
+    summary = dict(total_count=wall*C, consumer_count=compute*C, gate_count=prep*C,
+                   pi_pin_count=pi*C, hidden_count=hidden*C, exposed_pi_count=exposed*C,
+                   other_count=other*C, a_end=cpu[27][1]*C, b_first_pi=transfers[37]["start"],
+                   b_pub=pub[1]["end"], tail_pub=pub[2]["end"],
+                   b6_slack=jobs[16]["raw_close"]-pub[2]["end"], b6_b7_ns=jobs[17]["gap_ns"],
+                   b_last_head=observed[21]*C, raw_end=raw[21]*C, tail_count=(wall-observed[21])*C,
+                   polls=npoll, look_count=nlook, minfill=arm["minfill"],
+                   trace_changes=arm["trace_changes"])
+    return dict(plan=sim["plan"], look=bool(look), delay=delay, turn=turn, summary=summary,
+                launch_ids=ids, jobs=jobs, publications=pub, transfers=transfers, polls=polls)
+
+
+def compare(run, cases):
+    """Residuals are hardware minus model, in N64 Count unless labeled."""
+    check(cases and all(len(c["observed_ticks"]) == 22 for c in cases),
+          "missing two-window physical control")
+    shared = ("total_count", "b_pub", "a_end", "consumer_count", "gate_count",
+              "exposed_pi_count", "b_first_pi", "b_last_head", "tail_count", "polls", "look_count")
+    delta = {k: mean(c[k] for c in cases)-run["summary"][k] for k in shared}
+    launches = set(run["launch_ids"])
+    by_case = {c["case"]: dict(added=sorted(set(c["launch_ids"])-launches),
+                               missing=sorted(launches-set(c["launch_ids"]))) for c in cases}
+    heads = [mean(c["observed_ticks"][i] for c in cases)-j["observed"]
+             for i, j in enumerate(run["jobs"])]
+    return dict(delta=delta, launches=by_case, observed_delta=heads,
+                head_mae=mean(map(abs, heads)))
+
+
+def analyze(folder, gated, active):
+    check(all(r["timing_usable"] and r["mode"] == "image_c" for r in (gated, active)),
+          "physical controls required")
+    runs, metrics = {}, {}
+    profiles = {b: list(profile(gated, "gated", b)) for b in (True, False)}
+    for name in SWEEP:
+        with (folder/(name+".log")).open() as f:
+            r = runs[name] = decode(f, profiles[name in ("serial", "look")])
+        check(r["look"] == (name != "serial") and r["plan"]["pi_gap"] ==
+              {"fast": 0, "slow": 650}.get(name, 450) and
+              r["delay"] == {"before": 8000000, "after": 9000000}.get(name, 0),
+              "unexpected sweep settings")
+        metrics.update({name+"_"+k: v for k, v in r["summary"].items()})
+        check(all(r["plan"][k] == runs["baseline"]["plan"][k]
+                  for k in ("lat", "busy", "gap", "ncr")) and
+              r["turn"] == runs["baseline"]["turn"], "changed common service")
+    controls = dict(baseline=(gated, "gated"), look=(active, "look"), serial=(active, "serial"))
+    for name, (actual, arm) in controls.items():
+        run = runs[name]
+        result = run["hardware"] = compare(run, [c for c in actual["cases"] if c["arm"] == arm])
+        metrics[name+"_head_mae"] = result["head_mae"]
+        metrics.update({name+"_residual_"+k: v for k, v in result["delta"].items()})
+    metrics["predicted_saving"] = metrics["serial_total_count"]-metrics["look_total_count"]
+    metrics["actual_saving"] = active["summary"]["look"]["saved_vs_serial"]
+    metrics["saving_residual"] = metrics["actual_saving"]-metrics["predicted_saving"]
+    metrics["delayed_tail_cost"] = metrics["after_total_count"]-metrics["baseline_total_count"]
+    return dict(metrics=metrics, runs=runs)
+
+
+def compare_raw(run, capture, arm):
+    """Keep both marker-alignment limits for the physical close."""
+    traced = [c for c in capture["cases"] if c["arm"] == arm and c["watch"]["on"]]
+    check(capture["trace_usable"] and traced, "missing physical Type 5 data")
+    result = {}
+    for case in traced:
+        data = []
+        for j, obs in zip(run["jobs"], case["trace"]["jobs"], strict=True):
+            check(obs["job"] == j["job"], "unordered trace")
+            data.append(dict(job=j["job"], raw_close=[b-j["raw_close"] for b in obs["endpoint_count"]],
+                             observed=obs["observed_count"]-j["observed"],
+                             dat_ns=obs["dat_ns"]-j["dat_ns"],
+                             gap_ns=obs["gap_ns"]-j["gap_ns"] if j["job"] else None))
+        result[case["case"]] = data
+    return result
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("folder", type=Path)
+    p.add_argument("gated", type=Path)
+    p.add_argument("active", type=Path)
+    p.add_argument("--watch", type=Path)
+    p.add_argument("--active-watch", type=Path)
+    args = p.parse_args()
+    result = analyze(args.folder, json.loads(args.gated.read_text()), json.loads(args.active.read_text()))
+    for path, name, arm in [(args.watch, "baseline", "gated"), (args.active_watch, "look", "look"),
+                            (args.active_watch, "serial", "serial")]:
+        if path:
+            run = result["runs"][name]
+            traces = run["raw_residuals"] = compare_raw(run, json.loads(path.read_text()), arm)
+            for key in ("dat_ns", "gap_ns"):
+                result["metrics"][name+"_"+key+"_mae"] = mean(
+                    abs(row[key]) for data in traces.values() for row in data if row[key] is not None)
+    print(json.dumps(result, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

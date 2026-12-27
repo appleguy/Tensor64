@@ -102,7 +102,7 @@ def _arm(plan, rows, changes, trace, result):
                 trace_changes=len(changes), jobs=decoded, internal=rows)
 
 
-def parse(lines):
+def parse(lines, *, guest=False):
     """Accept a complete simulation, never just a prefix of a failed run."""
     plan = trace = done = None
     rows, changes, arms = [], [], []
@@ -135,7 +135,9 @@ def parse(lines):
             raise ValueError(f"unexpected event {key}")
     check(plan and done and done > 0, "missing positive simulation terminal")
     modes = [(0, 0)] if plan["jobs"] == 3 else []
-    check([(a["shared"], a["pi"]) for a in arms] == modes + [(1, 0), (1, 1)],
+    expected = [(1, 1)] if guest else modes + [(1, 0), (1, 1)]
+    check(not guest or plan["jobs"] == 22, "guest requires two windows")
+    check([(a["shared"], a["pi"]) for a in arms] == expected,
           "missing direct/shared/PI control")
     return dict(plan=plan, cycles=done, arms=arms)
 

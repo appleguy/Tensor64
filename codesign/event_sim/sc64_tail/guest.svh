@@ -1,0 +1,228 @@
+// Event-driven PI master for the Image C hybrid single-slot guest.
+// Only PI pin reads observe list progress. RSP and CPU consume their input
+// profile in elapsed 100 MHz ticks while the cartridge runs independently.
+localparam int GW_BYTES = 2448*512;
+localparam int GW_CART = 'h0200_0000;
+int gw_compute [0:55], gw_prep [0:55];
+int gw_sent, gw_observed, gw_origin, gw_ack, gw_reads, gw_looks, gw_polls;
+int gw_delay, gw_wait, gw_end, gw_idle, gw_poll_extra, gw_overhead;
+bit gw_look;
+
+function automatic int gw_size(input int band);
+    return (band % 28 < 16) ? 52224 : 34816;
+endfunction
+
+function automatic int gw_fence(input int bundle, input int last_byte);
+    int accum;
+    accum = 0;
+    for (int i = 11*bundle; i < 11*(bundle+1); i++) begin
+        accum += cnt_[i]*512;
+        if (accum >= last_byte) return i+1;
+    end
+    return -1;
+endfunction
+
+task gw_publish(input int count, input int band);
+    int start, rel, dest;
+    start = cyc;
+    for (int i = gw_sent; i < gw_sent+count; i++) begin
+        rel = (lba_[i] - lba_[i < 11 ? 0 : 11])*512;
+        if (i >= 11 && rel+cnt_[i]*512 > gw_ack) $fatal(1, "overwriting an unretired range");
+        dest = GW_CART + rel;
+        job(i, dest);
+    end
+    pw32(32'h1FFF_0054, gw_sent+count);
+    $display("GW_PUB,%0d,%0d,%0d,%0d,%0d,%0d,%0d", gw_sent, count, band,
+             gw_observed, gw_ack, start-gw_origin, cyc-gw_origin);
+    gw_sent += count;
+endtask
+
+task gw_poll(input int kind);
+    int begin_tick, next_head;
+    logic [31:0] observed_word;
+    if (gw_observed < gw_sent) begin
+        begin_tick = cyc;
+        prd32(32'h1FFF_0050, observed_word);
+        next_head = observed_word[21:16];
+        if (observed_word[31:28] != 8 || observed_word[5:0] != gw_sent ||
+            next_head < gw_observed || next_head > gw_sent)
+            $fatal(1, "invalid guest list status %h", observed_word);
+        if (gw_poll_extra > 0) #(10*gw_poll_extra);
+        $display("GW_POLL,%0d,%0d,%0d,%0d,%0d,%0d", kind, begin_tick-gw_origin,
+                 cyc-gw_origin, gw_observed, next_head, gw_sent);
+        gw_observed = next_head;
+        gw_polls++;
+    end
+endtask
+
+// The reference is the card's data function, independent of SDRAM.
+// A wrong descriptor or a premature overwrite must fail on the PI pins.
+task gw_transfer(input int index, input int offset, input int nbytes, input bit nested);
+    int cart, source, x, begin_tick;
+    logic [15:0] expected;
+    cart = GW_CART + offset;
+    source = lba_[index < 28 ? 0 : 11];
+    if (nbytes <= 0 || (nbytes & 127) || (cart % 131072) + nbytes > 131072 ||
+        offset+nbytes > GW_BYTES || gw_observed < gw_fence(index/28, offset+nbytes))
+        $fatal(1, "invalid page or release");
+    x = 32'h1000_0000 + cart;
+    begin_tick = cyc;
+    // Same ALE and RD profile as the bench's 27.83 ns fburst, with
+    // independently selected pauses between groups of 64 halfwords.
+    aleh = 1; alel = 1; add = x[31:16]; adoe = 1; pc(4);
+    aleh = 0; add = x[15:0]; pc(4); alel = 0; #16 adoe = 0; pc(40);
+    for (int i = 0; i < nbytes; i += 2) begin
+        expected = {card.data(source + (offset+i)/512, (offset+i)%512),
+                    card.data(source + (offset+i)/512, (offset+i)%512+1)};
+        rd = 0;
+        #26.83;
+        if (ad !== expected) $fatal(1, "guest data mismatch %0d %0d %h %h", index, offset+i, ad, expected);
+        nread++;
+        #1 rd = 1;
+        #4.1745;
+        if (GAPNS > 0 && i%128 == 126) #(GAPNS);
+    end
+    pc(2); aleh = 1; pc(4);
+    $display("GW_PI,%0d,%0d,%0d,%0d,%0d,%0d", index, offset, nbytes, nested,
+             begin_tick-gw_origin, cyc-gw_origin);
+    gw_reads++;
+endtask
+
+task gw_run;
+    int band, offset, finish, nbytes, current_index, consume_start, deadline, stop_tick;
+    bit launch;
+    gw_sent = 0;
+    gw_observed = 0;
+    gw_reads = 0;
+    gw_looks = 0;
+    gw_polls = 0;
+    gw_ack = 0;
+    gw_origin = cyc;
+    gw_publish(11, 0);
+    for (int bundle = 0; bundle < 2; bundle++) begin
+        band = 0;
+        offset = 0;
+        finish = gw_size(0);
+        while (band < 28) begin
+            current_index = bundle*28+band;
+            if (gw_overhead > 0) #(10*gw_overhead);
+            if (gw_sent == 11 && gw_observed >= 9 && gw_ack >= 1382*512)
+                gw_publish(6, current_index);
+            if (gw_sent == 17 && gw_ack == GW_BYTES && cyc-gw_origin >= gw_delay)
+                gw_publish(5, current_index);
+            if (gw_observed < gw_fence(bundle, finish)) begin
+                if (gw_observed == gw_sent && gw_sent != 17) $fatal(1, "no reachable next job");
+                #(10*gw_idle);
+                gw_poll(0);
+                continue;
+            end
+            if (offset != finish) begin
+                nbytes = 131072 - (offset % 131072);
+                if (nbytes > finish-offset) nbytes = finish-offset;
+                gw_transfer(current_index, offset, nbytes, 0);
+                offset += nbytes;
+                if (!bundle) gw_ack = offset;
+                gw_poll(1);
+                if (offset != finish) continue;
+            end
+            band++;
+            if (band < 28) finish += gw_size(band);
+            launch = gw_look && band < 28 && gw_observed >= gw_fence(bundle, finish);
+            if (launch && (current_index == 27 || current_index == 55)) $fatal(1, "cross-bundle carry");
+            // Advance CPU time concurrently with the pin transaction. No HEAD
+            // read occurs before the join. Exposed PI is the unfinished part.
+            consume_start = cyc;
+            deadline = consume_start + gw_compute[current_index];
+            if (launch) begin
+                nbytes = 131072 - (offset % 131072);
+                if (nbytes > finish-offset) nbytes = finish-offset;
+                gw_transfer(current_index+1, offset, nbytes, 1);
+                gw_looks++;
+            end
+            if (cyc < deadline) begin
+                gw_wait = deadline-cyc;
+                #(10*gw_wait);
+            end
+            stop_tick = cyc;
+            if (launch) begin
+                offset += nbytes;
+                if (!bundle) gw_ack = offset;
+            end
+            $display("GW_CONSUME,%0d,%0d,%0d,%0d,%0d,%0d", current_index, consume_start-gw_origin,
+                     deadline-gw_origin, stop_tick-gw_origin, launch, gw_observed);
+            gw_end = deadline - gw_origin;
+            gw_poll(launch ? 3 : 2);
+            if (gw_prep[current_index] > 0) #(10*gw_prep[current_index]);
+        end
+        if (offset != GW_BYTES) $fatal(1, "short guest window");
+    end
+    if (gw_reads != 74 || nread != GW_BYTES || gw_observed != 22 || gw_sent != 22)
+        $fatal(1, "incomplete guest transfer");
+    $display("GW_DONE,%0d,%0d,%0d,%0d,%0d,%0d", gw_end, gw_polls, gw_reads, gw_looks, nread, gw_origin);
+endtask
+
+// One run per invocation. The 56-row profile contains CPU and gate service
+// in 100 MHz ticks only. It supplies no HEAD, publication, PI or release time.
+task guest_suite(input string file_name);
+    int f, n, total, mismatches, id, work_ticks, prep_ticks;
+    rt_shared = 1;
+    rt_pi = 1;
+    rt_done = 0;
+    minfill = 99;
+    nread = 0;
+    nbad = 0;
+    gw_idle = 5000;
+    gw_poll_extra = 140;
+    gw_overhead = 300;
+    gw_look = !$test$plusargs("SERIAL");
+    gw_delay = 0;
+    card.lat = 17508;
+    card.ncr = 5;
+    card.gap = 4;
+    GAPNS = 450;
+    void'($value$plusargs("PI_GAP=%d", GAPNS));
+    void'($value$plusargs("TAIL_AT=%d", gw_delay));
+    void'($value$plusargs("TURN=%d", gw_overhead));
+    void'($value$plusargs("CARD_LAT=%d", card.lat));
+    if (gw_delay < 0 || gw_delay > 12000000 || gw_overhead < 0 ||
+        card.lat < 1 || card.lat > 100000 || GAPNS < 0) $fatal(1, "invalid guest setting");
+    f = $fopen(file_name, "r");
+    if (!f) $fatal(1, "no cost input");
+    for (int i = 0; i < 56; i++) begin
+        n = $fscanf(f, "%d %d %d", id, work_ticks, prep_ticks);
+        if (n != 3 || id != i || work_ticks <= 0 || work_ticks > 2000000 || prep_ticks < 0 ||
+            (i%28 != 15 && prep_ticks != 0)) $fatal(1, "invalid band service at %0d", i);
+        gw_compute[i] = work_ticks;
+        gw_prep[i] = prep_ticks;
+    end
+    $fclose(f);
+    rset(6, 0); rset(16, 3); n64_reset = 1; #5000; unlock();
+    total = 0;
+    for (int i = 0; i < 22; i++) begin
+        cnt_[i] = (i%11 == 0) ? 102 : (i%11 < 9) ? 256 : (i%11 == 9) ? 230 : 68;
+        lba_[i] = 7000+total;
+        total += cnt_[i];
+    end
+    $display("SDPLAN,%0d,%0d,%0d,%0d,22,%0d,%0d", card.busy_clocks, card.lat, card.gap, GAPNS, total, card.ncr);
+    $display("GW_PLAN,%0d,%0d,%0d,%0d,%0d", gw_look, gw_idle, gw_poll_extra, gw_overhead, gw_delay);
+    arm(6);
+    pw32(32'h1FFF_0050, 32'h5353);
+    pwr(32'h1FFF_001C, 16'h5409);
+    pwr(32'h1FFF_001E, 16'h6201);
+    rt_active = 1;
+    gw_run();
+    rt_active = 0;
+    prd32(32'h1FFF_0050, ls);
+    read_sd_trace();
+    mismatches = 0;
+    for (int i = 0; i < GW_BYTES; i++)
+        if (ram8(GW_CART+i) !== card.data(lba_[11]+i/512, i%512)) mismatches++;
+    $display("SDCHECK,1,1,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d", rt_done, mismatches, nread,
+             nbad, minfill, card.cmds, card.stops, ram.viol, ls);
+    if (ls != 32'h80160016 || mismatches || nbad || rt_done != 22 || card.illegal ||
+        card.crcerr || card.stops != 22 || ram.viol || dut.collect_pending ||
+        dut.sd_dma_scb.busy || dut.sd_scb.dat_busy || fails) $fatal(1, "undrained guest");
+    pw32(32'h1FFF_0050, 0);
+    arm(0);
+    $display("SDTAIL_DONE,22,%0d", cyc);
+endtask

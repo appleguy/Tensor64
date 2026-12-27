@@ -1,0 +1,89 @@
+"""Synthetic guest checks. The full RTL sweep uses guest.sh and analyze_guest.py."""
+from itertools import groupby
+import unittest
+from unittest.mock import patch
+
+from . import analyze_guest as guest
+from .profile_guest import profile
+
+
+def serial():
+    # A fast card makes one poll sufficient per publication. Events for
+    # each descriptor retire together inside that poll in this test double.
+    start = 0
+    visible = []
+    spans = []
+    rows = ["GW_PLAN,0,5000,140,300,0"]
+    sent = 0
+    for i, parts in groupby(guest.chunks(), key=lambda p: p[0]):
+        if i in (0, 14, 28):
+            n, ack = {0: (11, 0), 14: (6, 14*52224), 28: (5, 1253376)}[i]
+            rows.append(f"GW_PUB,{sent},{n},{i},{sent},{ack},{start},{start+100}")
+            start += 100
+            if i == 0:
+                start += 5300
+            visible.extend([start+50]*n)
+            if i:
+                index, offset, length = next(parts)
+                rows.append(f"GW_PI,{index},{offset},{length},0,{start},{start+20}")
+                start += 20
+            rows.append(f"GW_POLL,{int(i != 0)},{start},{start+300},{sent},{sent+n},{sent+n}")
+            start += 300
+            sent += n
+        for index, offset, length in parts:
+            rows.append(f"GW_PI,{index},{offset},{length},0,{start},{start+20}")
+            start += 20
+        rows.append(f"GW_CONSUME,{i},{start},{start+50},{start+50},0,{sent}")
+        gate = 100 if i % 28 == 15 else 0
+        spans.append((i, 50, gate))
+        start += 50+gate
+    rows.append(f"GW_DONE,{start},3,74,0,1253376,0")
+    arm = dict(pi_words=guest.WINDOW, minfill=2, trace_changes=88,
+               internal=[dict(status=t, dat=t-4, dma=t-6) for t in visible],
+               jobs=[dict(dat_ns=1, gap_ns=2, status_count=2) for t in visible])
+    return dict(plan={}, arms=[arm], cycles=start+100), rows, spans
+
+
+class GuestTest(unittest.TestCase):
+    def test_geometry(self):
+        parts = list(guest.chunks())
+        self.assertEqual(len(parts), 74)
+        self.assertEqual(sum(n for _, _, n in parts), 2506752)
+        self.assertEqual(parts[37], (28, 0, 52224))
+        self.assertTrue(all(a % 131072 + n <= 131072 for _, a, n in parts))
+        self.assertEqual([guest.fence(i) for i in (0, 27, 28, 51, 55)], [1, 11, 12, 21, 22])
+
+    def test_boundary_poll(self):
+        guest.poll_window([10, 20], 15, 23, 0, 1, 2)
+        guest.poll_window([10, 20], 15, 23, 0, 2, 2)
+        for head, lo, hi in [(2, 9, 18), (0, 12, 16)]:
+            with self.assertRaises(ValueError):
+                guest.poll_window([10, 20], lo, hi, 0, head, 2)
+
+    def test_compute_only_profile(self):
+        control = dict(arm="gated", consumer_spans=[dict(band=i, count=(i+1)*30) for i in range(56)],
+                       gate_spans=[dict(after=i, count=i*30) for i in (15, 43)])
+        r = dict(mode="image_c", timing_usable=True, cases=[control])
+        spans = list(profile(r, "gated", True))
+        self.assertEqual(spans[0][1:], spans[28][1:])
+        self.assertEqual(spans[15][2], 43*64)
+        self.assertEqual(sum(s[2] > 0 for s in spans), 2)
+        r["timing_usable"] = False
+        with self.assertRaises(ValueError):
+            list(profile(r, "gated"))
+
+    def test_serial_and_rejected_mutations(self):
+        sim, lines, spans = serial()
+        with patch.object(guest, "parse", return_value=sim):
+            result = guest.decode(lines, spans)
+            self.assertEqual(result["summary"]["exposed_pi_count"], 74*20*guest.C)
+            for old, new in (("GW_PUB,11,6,14,11,731136", "GW_PUB,11,6,14,11,600000"),
+                             ("GW_PI,28,0,52224", "GW_PI,28,0,65536"),
+                             ("GW_PI,28,0,52224,0", "GW_PI,28,0,52224,1"),
+                             ("GW_POLL,0", "GW_POLL,2"), ("GW_CONSUME,0,", "GW_CONSUME,1,")):
+                broken = [s.replace(old, new) for s in lines]
+                self.assertNotEqual(lines, broken)
+                with self.subTest(old=old), self.assertRaises(ValueError):
+                    guest.decode(broken, spans)
+            with self.assertRaises(ValueError):
+                guest.decode(lines[:-1], spans)

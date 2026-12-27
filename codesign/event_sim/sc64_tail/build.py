@@ -41,10 +41,14 @@ def source(path):
     initial void'($value$plusargs("CARD_BUSY=%d", busy_clocks));
 """ + anchor).encode()
     if path.name == "tb_chip.sv":
+        bench = (HERE / "retire.svh").read_text() + "\n" + (HERE / "guest.svh").read_text()
         code = change(data.decode(), "    task share_tests;",
-                      (HERE / "retire.svh").read_text() + "\n    task share_tests;")
+                      bench + "\n    string guest_file;\n    task share_tests;")
         anchor = '        if ($test$plusargs("SDL")) begin sd_tests();'
-        return change(code, anchor, """        if ($test$plusargs("SDTAIL")) begin
+        return change(code, anchor, """        if ($value$plusargs("GUEST=%s", guest_file)) begin
+            guest_suite(guest_file);
+            $finish;
+        end else if ($test$plusargs("SDTAIL")) begin
             retirement_suite();
             $finish;
         end else

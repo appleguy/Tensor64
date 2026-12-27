@@ -2,7 +2,7 @@
 
 This optional simulation observes the list controller from a request to the register value visible to software. It uses the Image C variant of [SummerCart64](https://github.com/Polprzewodnikowy/SummerCart64), its existing SystemVerilog chip bench, card emulator, SDRAM checker and PI pin tasks. A stock upstream checkout lacks the project list controller and recorder. The input directory must contain the matching `rtl-e` and `sim/chip` sources. There is no cartridge access.
 
-The generator uses [Verilator's input filter](https://verilator.org/guide/latest/exe_verilator.html#cmdoption-pipe-filter) to insert the observation task into the bench, expose the behavioral card busy duration, and name six equivalent modport expressions. Source files stay unchanged. The extension runs only with `+SDTAIL`. Use a build directory on persistent storage. Tested with Verilator 5.054.
+The generator uses [Verilator's input filter](https://verilator.org/guide/latest/exe_verilator.html#cmdoption-pipe-filter) to insert the observation task into the bench, expose the behavioral card busy duration, and name six equivalent modport expressions. Source files stay unchanged. Select the retirement sweep with `+SDTAIL` or the guest with `+GUEST=profile.txt`. Use a build directory on persistent storage. Tested with Verilator 5.054.
 
 ```sh
 python3 -B build.py "$FPGA" "$BUILD"
@@ -23,4 +23,24 @@ The three JSON inputs are decoded observations from the same SD verifier. Use th
 * The direct, shared and continuously reading PI arms check correct SDRAM and PI bytes. The PI stress arm reads a separate region. The 22-job control publishes a contiguous list into disjoint destinations. This isolates controller behavior from CPU work, delayed publication, reuse of one destination, and guest eligibility. The physical residuals include these differences. The fitted latency is an effective service parameter, insufficient to identify card internals.
 * Run `python3 -B -m unittest codesign.event_sim.sc64_tail.test_analyze` from the repository root. Synthetic tests cover invalid completion, partial traces, timing alignment, the command overlap and the effective delay estimate.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149
+## Single-slot PI master
+
+Use the same executable for this sweep. The inputs are the two-window gated control, a serial versus lookahead run on two active windows, and optional Type 5 captures. Only the control supplies simulated CPU spans. In the two active scenarios the second control window supplies service for both experts. The analysis reads the actual active-window cases only for scoring.
+
+```sh
+python3 -B profile_guest.py "$GATED_JSON" > "$BUILD/gated.txt"
+python3 -B profile_guest.py "$GATED_JSON" --repeat-second > "$BUILD/both.txt"
+(cd "$BUILD" && sh "$SOURCE/guest.sh")
+python3 -B analyze_guest.py "$BUILD" "$GATED_JSON" "$ACTIVE_JSON" \
+  --watch "$GATED_WATCH_JSON" --active-watch "$ACTIVE_WATCH_JSON" > "$GUEST_RESULT"
+python3 -B -m unittest codesign.event_sim.sc64_tail.test_guest
+```
+
+Run the final unit test from the repository root. The other commands run here. Set `TMPDIR` to a persistent build location before compiling. Log the decoded comparison with the shared console tracking entry point.
+
+1. The master writes actual descriptors and advances TAIL through the PI pins. It reads the list status at legal poll points, including idle polls. It consumes only released bands. It checks every PI halfword against the behavioral card and verifies the final second-window SDRAM contents. The decoder independently checks the observation intervals against the chip's registered status times.
+2. The master launches at most one next-band fragment at a time, within a 128 KiB page. A poll follows the later of the current compute deadline and the PI end. The new expert starts after the current one drains. The master publishes B's first six jobs after observed HEAD 9 and 1,382 sectors acknowledged, then the remaining five after all of A is acknowledged. `+TAIL_AT` adds a lower bound on that last publication in 10 ns ticks relative to the first descriptor setup. An outer dispatch can occur later.
+3. The card, list, collector, SDRAM, register path, PI transactions and recorder run concurrently. The chip bench models the external card and SDRAM. It does not execute MIPS or RSP instructions. Independent elapsed service replaces CPU and RSP work, a fixed PI pause replaces scanout, and scheduling overhead is parameterized. A delay or gap sweep measures sensitivity to those assumptions. A shift in the observed HEAD can come entirely from the next legal poll.
+4. The seven runs cover the original gated profile, the two active-window policies, two delayed publications and two PI pause controls. The reported elapsed time ends at the last compute deadline. Simulated time after the terminal for trace dumping or final verification is excluded. The prior `+SDTAIL` controls still require the original full set of arms.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149 and trial-half-086.166
