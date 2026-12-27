@@ -6,10 +6,28 @@ from .image_c_sd import (
     compare, matched_pi_controls, probe_rate_control, replay_benchmark_case,
     replay_observed, ticks,
 )
-from .image_c_sd_feedback import fit_no_background, simulate
+from .image_c_sd_feedback import checksum_predictions, fit_no_background, simulate
 
 
 class ImageCSD(unittest.TestCase):
+    def test_checksum_calibration_keeps_first_ready_and_prices_empty_polls(self):
+        source = dict(case="full0", background_bytes=0, head_batches=153, first_published=12402,
+                      first_head=50917, final_head=4336462, issue=55376, observe=258710,
+                      polls=1679, other=4028138)
+        counts = list(range(2000, 2028))
+        prediction = checksum_predictions({"samples": [source]}, counts)
+        self.assertEqual(prediction["total_consumer_count"], sum(counts))
+        fit = prediction["fits"][1]
+        arm = next(a for a in fit["arms"] if a["background_kib"] == 16 and not a["full_bundle"])
+        self.assertEqual(arm["delta"]["first_ready"], 0)
+        self.assertEqual(arm["delta"]["background_before_first_pi"], 0)
+        self.assertEqual([end-start for start, end in arm["checksum_consumer_spans"]], counts)
+        for key in ("control", "checksum"):
+            service = arm[key]
+            self.assertGreater(service["empty_polls"], 0)
+            self.assertEqual(service["observe_count"], service["polls"] * fit["costs"]["poll"])
+        self.assertLess(arm["delta"]["empty_polls"], 0)
+
     def test_moving_observation_changes_when_the_next_background_burst_can_issue(self):
         control = dict(case="full0", background_bytes=0, head_batches=153, first_published=12402,
                        first_head=50917, final_head=4336462, issue=55376, observe=258710,
