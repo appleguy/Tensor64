@@ -14,6 +14,9 @@ FULL_ORDER = ("serial", "retimed", "retimed", "serial")
 RESIDENT_ORDER = ("retimed", "resident", "adjusted", "adjusted", "resident", "retimed")
 FULL_RESIDENT_ORDER = ("retimed", "adjusted", "adjusted", "retimed")
 PACKET_ORDER = ("a", "b", "c", "c", "b", "a")
+RETRY_ORDER = ("c", "d", "e", "e", "d", "c")
+RETRY_PLAN = ("Q8PIPE,RETRY_PLAN,order=" + "/".join(RETRY_ORDER) +
+              ",c=control,d=alternate_single,e=primary_retry")
 PACKET_PLAN = ("Q8PIPE,PACKET_PLAN,order=" + "/".join(PACKET_ORDER) +
                ",a=slices_adjusted,b=biased_adjusted,c=biased_retimed")
 TILE_FIELDS = ",tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1"
@@ -42,6 +45,26 @@ PACKET_TILES = (
     37, 30, 45, 0, 46, 36, 33, 46, 0, 45, 35, 34, 46, 0, 47, 34,
     34, 48, 0, 47, 33, 35, 46, 0, 46, 31, 36, 46, 0, 45, 31, 37,
     47, 0, 44, 30, 38, 48, 0, 44, 29, 38, 48, 0, 43, 28, 39, 0,
+)
+# Calibrated on the first ABC half of the full packet capture. Entries
+# refer to the incoming band, sampled after a tile of the preceding band.
+PACKET_SINGLE = (
+    0, 40, 29, 40, 0, 1, 39, 30, 41, 0, 1, 39, 31, 42, 0, 47,
+    35, 32, 43, 0, 47, 36, 33, 44, 0, 47, 35, 35, 44, 0, 46, 35,
+    34, 45, 0, 45, 33, 36, 46, 0, 44, 32, 37, 47, 0, 43, 32, 38,
+    48, 0, 42, 32, 37, 1, 0, 41, 30, 39, 1, 0, 40, 29, 40, 0,
+)
+PACKET_EARLY = (
+    0, 39, 28, 39, 0, 1, 38, 29, 40, 0, 1, 38, 30, 40, 0, 47,
+    37, 31, 42, 0, 47, 35, 33, 43, 0, 46, 34, 33, 43, 0, 45, 33,
+    34, 45, 0, 44, 32, 35, 46, 0, 43, 31, 35, 46, 0, 42, 31, 36,
+    48, 0, 42, 30, 38, 1, 0, 40, 29, 38, 1, 0, 39, 28, 39, 0,
+)
+PACKET_RETRY = (
+    0, 40, 29, 40, 0, 0, 39, 30, 41, 0, 0, 39, 31, 41, 0, 0,
+    38, 32, 43, 0, 48, 36, 34, 44, 0, 47, 35, 34, 44, 0, 46, 34,
+    35, 46, 0, 45, 33, 36, 47, 0, 44, 32, 36, 47, 0, 43, 32, 37,
+    0, 0, 43, 31, 39, 0, 0, 41, 30, 39, 0, 0, 40, 29, 40, 0,
 )
 STAGES = ("sp_in", "run_wait", "sp_out", "reduce")
 POINTS = ("launch_lo", "len_lo", "launch_hi", "join_lo", "join_hi", "compute_lo", "compute_hi")
@@ -164,6 +187,15 @@ def _tiles(n):
 
 
 def _probes(rows, r, n):
+    def sample(tag, band, tile):
+        p = _read(rows, tag, "pass band tile lo hi status result")
+        if ((p["pass"], p["band"], p["tile"]) != (r["pass"], band, tile)
+                or p["status"] & 4 or p["result"] != ("busy" if p["status"] & 3 else "hit")):
+            raise ValueError("invalid checkpoint position or PI status")
+        for key in ("lo", "hi"):
+            p[key] = (p[key] - r["start"]) & MASK
+        return p
+
     probes = {}
     for band, tile in _tiles(n):
         if r["mode"] in ("retimed", "resident"):
@@ -172,12 +204,21 @@ def _probes(rows, r, n):
             tile = ADJUSTED[band % PERIOD]
         elif r["mode"] == "c":
             tile = PACKET_TILES[band % PERIOD]
-        p = _read(rows, "PROBE", "pass band tile lo hi status result")
-        if ((p["pass"], p["band"], p["tile"]) != (r["pass"], band, tile)
-                or p["status"] & 4 or p["result"] != ("busy" if p["status"] & 3 else "hit")):
-            raise ValueError("invalid checkpoint position or PI status")
-        for key in ("lo", "hi"):
-            p[key] = (p[key] - r["start"]) & MASK
+        elif r["mode"] == "d":
+            tile = PACKET_SINGLE[band % PERIOD]
+        elif r["mode"] == "e":
+            tile = PACKET_EARLY[band % PERIOD]
+        p = sample("PROBE", band, tile)
+        retry = PACKET_RETRY[band % PERIOD] if r["mode"] == "e" else 0
+        if retry and p["result"] == "busy":
+            first = p
+            p = sample("RETRY", band, retry)
+            if not tile < retry <= 48 or first["hi"] >= p["lo"]:
+                raise ValueError("retry must follow a completed busy check")
+            # The last observation governs the single ACK and suffix
+            # launch. Preserve the earlier read, never charge the tile
+            # between these separate brackets as probe time.
+            p["initial"] = first
         probes[band] = p
     return probes
 
@@ -192,6 +233,11 @@ def _probe_costs(probes, bands):
         if not prior["compute_lo"] <= p["lo"] < p["hi"] <= prior["compute_hi"]:
             raise ValueError("checkpoint outside the producing compute interval")
         duration = p["hi"] - p["lo"]
+        if "initial" in p:
+            first_check = p["initial"]
+            if not prior["compute_lo"] <= first_check["lo"] < first_check["hi"] < p["lo"]:
+                raise ValueError("first busy check outside producing compute")
+            duration += first_check["hi"] - first_check["lo"]
         if duration >= prior.get("setup_and_winner", prior["compute"]):
             raise ValueError("checkpoint overlaps recorded reducer stages")
         if "setup_and_winner" in prior:
@@ -294,6 +340,11 @@ def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False, lean=False,
     if checkpoint:
         r["probes"] = list(probes.values())
         parts.update(_probe_costs(probes, bands))
+        if mode in RETRY_ORDER:
+            repeated = [p for p in probes.values() if "initial" in p]
+            parts.update(retries=len(repeated),
+                         retry_hits=sum(p["result"] == "hit" for p in repeated),
+                         retry_count=sum(p["hi"] - p["lo"] for p in repeated))
         parts["other"] += parts["nested_launch"] + parts["nested_wait"]
         parts["compute_without_probe"] = parts["compute"] - parts["probe_count"]
         if parts["other"] < 0:
@@ -400,6 +451,9 @@ def _tile_splits(cases):
             item["adjusted_tile"] = ADJUSTED[band % PERIOD]
         if cases[0]["mode"] == "a":
             item.update(adjusted_tile=ADJUSTED[band % PERIOD], packet_tile=PACKET_TILES[band % PERIOD])
+        elif cases[0]["mode"] == "c":
+            item.update(packet_tile=PACKET_TILES[band % PERIOD], single_tile=PACKET_SINGLE[band % PERIOD],
+                        primary_tile=PACKET_EARLY[band % PERIOD], retry_tile=PACKET_RETRY[band % PERIOD])
         for case in cases:
             probe = case["probes"][i]
             a, b = case["bands"][band]["parts"]
@@ -439,7 +493,8 @@ def _header(rows, *, tuned, dense, n, tile_plan=None, lean=False, packet=False):
 
 
 def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, pipeline=False,
-           lean=False, full=False, resident=False, projection=False, scatter=False, packet=False):
+           lean=False, full=False, resident=False, projection=False, scatter=False, packet=False,
+           retry=False):
     lean = lean or full or resident
     pipeline = pipeline or lean
     period = period or pipeline
@@ -448,10 +503,10 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
     dense = dense or checkpoint
     rows = deque(line.split(",") for line in lines)
     order = PIPELINED if pipeline else CHECKPOINT if checkpoint else DENSE if dense else ORDER
-    if packet:
-        if not (resident and full and tuned) or projection or scatter:
+    if packet or retry:
+        if not (resident and full and tuned) or projection or scatter or (packet and retry):
             raise ValueError("expected full resident packet comparison")
-        order = PACKET_ORDER
+        order = RETRY_ORDER if retry else PACKET_ORDER
     elif projection or scatter:
         if not (resident and full and tuned):
             raise ValueError("expected full adjusted projection passes")
@@ -462,11 +517,13 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
         order = FULL_ORDER
     plan = "Q8PIPE,TILE_PLAN,order=" + "/".join(order) + TILE_FIELDS if pipeline else None
     image, prep, board = _header(rows, tuned=tuned, dense=dense, n=n, tile_plan=plan,
-                                 lean=lean, packet=packet)
+                                 lean=lean, packet=packet or retry)
     if resident and (not rows or rows.popleft() != RESIDENT_PLAN.split(",")):
         raise ValueError("unexpected resident DMEM layout")
     if packet and (not rows or rows.popleft() != PACKET_PLAN.split(",")):
         raise ValueError("incorrect signed packet comparison")
+    if retry and (not rows or rows.popleft() != RETRY_PLAN.split(",")):
+        raise ValueError("incorrect retry comparison")
     cases = []
     for number, mode in enumerate(order):
         profile = _profile(rows, image, number) if image else None
@@ -511,6 +568,9 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
         if packet:
             result["packet_saved"] = {k: summary["a"][k] - summary["b"][k] for k in baseline}
             result["retiming_saved"] = {k: summary["b"][k] - summary["c"][k] for k in baseline}
+        if retry:
+            result["single_saved"] = {k: summary["c"][k] - summary["d"][k] for k in baseline}
+            result["retry_saved"] = {k: summary["d"][k] - summary["e"][k] for k in baseline}
     elif pipeline:
         fixed = summary["resident" if resident else "tile"]
         result["fixed_saved"] = {k: baseline[k]-fixed[k] for k in baseline}

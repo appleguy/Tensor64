@@ -15,6 +15,7 @@ from statistics import mean
 from .q8_head_band import TICK_HZ
 
 ORDER = "abccba"
+RETRY_ORDER = "cdeedc"
 BANDS = 250
 BYTES = 104448
 SPLITS = 196
@@ -41,7 +42,14 @@ def split_case(case, prep):
                 or sum(x["bytes"] for x in parts) != BYTES):
             raise ValueError("wrong band or partial head")
         probe = p.get(i)
-        duration = p[i+1]["hi"] - p[i+1]["lo"] if i+1 in p else 0
+        next_check = p.get(i+1)
+        duration = next_check["hi"] - next_check["lo"] if next_check else 0
+        if next_check and "initial" in next_check:
+            initial = next_check["initial"]
+            if not (initial["result"] == "busy" and initial["hi"] < next_check["lo"]
+                    and initial["tile"] < next_check["tile"]):
+                raise ValueError("invalid first observation for retry")
+            duration += initial["hi"] - initial["lo"]
         wall["consumer"] += band["compute"] - duration
         wall["probe"] += duration
         first = parts[0]
@@ -59,6 +67,11 @@ def split_case(case, prep):
                          elapsed_from_len=probe["lo"]-first["len_lo"],
                          second_bytes=second["bytes"], second_wait=second["wait"],
                          second_busy=bool(second["join_status"] & 3)))
+        if "initial" in probe:
+            first_check = probe["initial"]
+            cuts[-1].update(initial_tile=first_check["tile"],
+                            initial_elapsed=first_check["lo"] - first["len_lo"],
+                            retry_cost=probe["hi"] - probe["lo"])
     total = sum(wall.values())
     if (total != prep + c["through_merge"] + c["activation_count"] + c["kernel_count"]
             or wall["probe"] != c["probe_count"]
@@ -86,26 +99,47 @@ def contrast(left, right):
                 terms={k: left["terms"][k] - right["terms"][k] for k in left["terms"]})
 
 
-def score(record, prior=None, reference=None):
+def score(record, prior=None, reference=None, *, retry=False):
+    order = RETRY_ORDER if retry else ORDER
     if (record["mode"] != "image_c" or not record["timing_usable"]
-            or record["rows"] != 32000 or len(record["cases"]) != len(ORDER)):
+            or record["rows"] != 32000 or len(record["cases"]) != len(order)):
         raise ValueError("need six physical sweeps")
     cases = [split_case(c, record["vector_prep"]["total"]) for c in record["cases"]]
-    if [(x["index"], x["mode"]) for x in cases] != list(enumerate(ORDER)):
+    if [(x["index"], x["mode"]) for x in cases] != list(enumerate(order)):
         raise ValueError("expected the packet mirror")
-    if prior:
+    if retry and prior:
+        for case in cases:
+            primary, second = prior["plans"][dict(c="control", d="single", e="retry")[case["mode"]]]
+            for cut in case["cuts"]:
+                residue = cut["band"] % 64
+                used = "initial_tile" in cut
+                if (primary[residue] != cut.get("initial_tile",cut["tile"])
+                        or (used and second[residue] != cut["tile"])
+                        or (not used and not cut["hit"] and second[residue])):
+                    raise ValueError("unexpected first or second checkpoint")
+    elif prior:
         for case in cases:
             if case["mode"] == "c" and any(t["tile"] != prior["tiles"][t["band"] % 64]
                                            for t in case["cuts"]):
                 raise ValueError("packet checkpoint changed since prediction")
     metrics = {}
-    for arm in "abc":
+    for arm in order[:3]:
         group = [c for c in cases if c["mode"] == arm]
         for name in ("head", "sweep", "hits"):
             metrics[f"{arm}_{name}"] = mean(c[name] for c in group)
         metrics[f"{arm}_ms"] = metrics[f"{arm}_head"]/PER_MS
+        if retry:
+            extra = [cut for c in group for cut in c["cuts"] if "initial_tile" in cut]
+            metrics[f"{arm}_retries"] = len(extra)/len(group)
+            metrics[f"{arm}_retry_hits"] = sum(p["hit"] for p in extra)/len(group)
+            metrics[f"{arm}_retry_cost"] = sum(p["retry_cost"] for p in extra)/len(group)
+            for term in ("hit_suffix","missed_suffix","consumer","probe"):
+                metrics[f"{arm}_{term}_ms"] = mean(c["terms"][term] for c in group)/PER_MS
+            metrics[f"{arm}_suffix_ms"] = sum(metrics[f"{arm}_{term}_ms"]
+                                               for term in ("hit_suffix","missed_suffix"))
     pairs = {}
-    for name, l, r in (("packet", 0, 1), ("retime", 1, 2), ("combined", 0, 2)):
+    names = ("single","retry","combined") if retry else ("packet","retime","combined")
+    for name, (l,r) in zip(names, ((0,1),(1,2),(0,2)), strict=True):
         pair = [contrast(cases[l], cases[r]), contrast(cases[5-l], cases[5-r])]
         pairs[name] = pair
         for k in ("saved", "saved_ms", "sweep", "recovered", "lost"):
@@ -113,13 +147,28 @@ def score(record, prior=None, reference=None):
         for k in pair[0]["terms"]:
             metrics[f"{name}_{k}"] = mean(p["terms"][k] for p in pair)
         metrics[f"{name}_wins"] = sum(p["saved"] > 0 for p in pair)
-    if reference is not None:
+    if retry and reference is not None:
+        for arm in order[:3]:
+            for old in ("a","c"):
+                metrics[f"prior_{old}_minus_{arm}_ms"] = reference["metrics"][old+"_ms"]-metrics[arm+"_ms"]
+    elif reference is not None:
         base = reference["adjusted"]["with_prep_kernel_activation_and_merge"]
         metrics["prior_adjusted_ms"] = base/PER_MS
         for arm in "abc":
             metrics[f"prior_minus_{arm}_ms"] = base/PER_MS - metrics[f"{arm}_ms"]
     predictions = {}
-    if prior:
+    if retry and prior:
+        for price, plans in prior["heldout"]["results"].items():
+            for plan, arm in (("control","c"),("single","d"),("retry","e")):
+                p = plans[plan]
+                measured = (metrics["c_sweep"]-metrics[arm+"_sweep"])/PER_MS
+                predictions[f"{price}_{plan}"] = dict(
+                    predicted_ms=p["saved_ms"], measured_ms=measured,
+                    residual_ms=measured-p["saved_ms"], hits=p["hits"],
+                    measured_hits=metrics[arm+"_hits"], retries=p["retries"],
+                    measured_retries=metrics[arm+"_retries"], suffix_ms=p["suffix_ms"],
+                    measured_suffix_ms=metrics[arm+"_suffix_ms"])
+    elif prior:
         for price, models in prior["head"].items():
             for version, rate_groups in models.items():
                 test = "b" if version == "control" else "c"
@@ -138,10 +187,12 @@ def score(record, prior=None, reference=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--retry", action="store_true", help="score the CDEEDC checkpoint experiment")
     for name in ("capture", "prior", "reference", "metrics"):
         p.add_argument(name, type=Path)
     args = p.parse_args()
-    result = score(*(json.loads(f.read_text()) for f in (args.capture, args.prior, args.reference)))
+    result = score(*(json.loads(f.read_text()) for f in (args.capture, args.prior, args.reference)),
+                   retry=args.retry)
     args.metrics.write_text(json.dumps(result["metrics"], indent=2, allow_nan=False)+"\n")
     print(json.dumps(result, indent=2, allow_nan=False))
 

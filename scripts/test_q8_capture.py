@@ -190,14 +190,14 @@ def pipe_fixture(tuned=False):
 
 
 def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, full=False, mixed=False,
-                  resident=False, banks=False, projection=False, scatter=False, packet=False):
+                  resident=False, banks=False, projection=False, scatter=False, packet=False, retry=False):
     lean = lean or full or resident
     pipeline = pipeline or lean
     period = period or pipeline
     n = 250 if full else 64 if period else 8
     checkpoint = checkpoint or period
     rows = pipe_fixture(tuned=True).decode().splitlines()[:13]
-    if packet:
+    if packet or retry:
         rows = rows[10:]
     rows[-1] = rows[-1].replace("0x100a0000", "0x10099800")
     rows.append(f"Q8PIPE,LAYOUT,base=0x10080000,stride=104448,bands={n},page=131072")
@@ -217,6 +217,8 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
                     modes = ("adjusted",)*8
                 if packet:
                     modes = ("a", "b", "c", "c", "b", "a")
+                if retry:
+                    modes = ("c", "d", "e", "e", "d", "c")
         rows.append("Q8PIPE,TILE_PLAN,order=" + "/".join(modes) + ","
                     "tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1")
         if lean:
@@ -226,6 +228,9 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
         if packet:
             rows.append("Q8PIPE,PACKET_PLAN,order=a/b/c/c/b/a,"
                         "a=slices_adjusted,b=biased_adjusted,c=biased_retimed")
+        if retry:
+            rows.append("Q8PIPE,RETRY_PLAN,order=c/d/e/e/d/c,"
+                        "c=control,d=alternate_single,e=primary_retry")
     for p, mode in enumerate(modes):
         total = n*1000
         key = f"pass={p},mode={mode}"
@@ -258,11 +263,24 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
                     tile = runner.logs.q8_pipe_log.ADJUSTED[band % 64]
                 elif mode == "c":
                     tile = runner.logs.q8_pipe_log.PACKET_TILES[band % 64]
+                elif mode == "d":
+                    tile = runner.logs.q8_pipe_log.PACKET_SINGLE[band % 64]
+                elif mode == "e":
+                    tile = runner.logs.q8_pipe_log.PACKET_EARLY[band % 64]
                 lo = 1000*band-400
+                if mode == "e" and band % 3 and runner.logs.q8_pipe_log.PACKET_RETRY[band % 64]:
+                    rows.append(f"Q8PIPE,PROBE,pass={p},band={band},tile={tile},lo={lo-90},hi={lo-80},"
+                                "status=1,result=busy")
+                    tile = runner.logs.q8_pipe_log.PACKET_RETRY[band % 64]
+                    tag = "RETRY"
+                else:
+                    tag = "PROBE"
                 if band % 2:
                     hits.add(band)
+                if mode == "e" and tag == "PROBE" and runner.logs.q8_pipe_log.PACKET_RETRY[band % 64]:
+                    hits.add(band)
                 outcome = "status=0,result=hit" if band in hits else "status=1,result=busy"
-                rows.append(f"Q8PIPE,PROBE,pass={p},band={band},tile={tile},lo={lo},hi={lo+55},{outcome}")
+                rows.append(f"Q8PIPE,{tag},pass={p},band={band},tile={tile},lo={lo},hi={lo+55},{outcome}")
         for i, size in enumerate(sizes):
             t = i*1000
             order = [0] if size == 104448 else (
@@ -1868,6 +1886,7 @@ class Capture(unittest.TestCase):
                        "full-head": b"T64STATUS1T64WORK1full-head",
                        "full-resident": b"T64STATUS1T64WORK1full-resident",
                        "full-packet": b"T64STATUS1T64WORK1full-packet",
+                       "packet-retry": b"T64STATUS1T64WORK1packet-retry",
                        "pi-projection": b"T64STATUS1T64WORK1pi-projection",
                   "pi-scatter": b"T64STATUS1T64WORK1pi-scatter",
                        "head-sd": b"T64STATUS1T64WORK1head-sd",
@@ -2596,6 +2615,33 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("full-packet", raw.replace(old, new, 1))
+
+    def test_packet_retry_only_after_eligible_busy_read(self):
+        raw = dense_fixture(full=True, resident=True, retry=True)
+        result = self.invoke("packet-retry", output=raw)["result"]
+        self.assertEqual([c["mode"] for c in result["cases"]], list("cdeedc"))
+        for c in result["cases"]:
+            cost = c["counts"]
+            self.assertEqual(len(c["probes"]), 196)
+            self.assertEqual(cost["probe_count"], 196*55 + 10*cost["retries"])
+            self.assertEqual(cost["retry_count"], 55*cost["retries"])
+            if c["mode"] == "e":
+                self.assertGreater(cost["retry_hits"], 0)
+                self.assertGreater(cost["retries"], cost["retry_hits"])
+            else:
+                self.assertEqual(cost["retries"], 0)
+        self.assertEqual(result["saved"]["wall"],
+                         result["retry_saved"]["wall"] + result["single_saved"]["wall"])
+        for old, new in ((b"c=control", b"c=alternate_single"),
+                         (b"RETRY,pass=2,band=1", b"PROBE,pass=2,band=1"),
+                         (b"RETRY,pass=2,band=1,tile=40", b"RETRY,pass=2,band=1,tile=39"),
+                         (b"lo=510,hi=520,status=1,result=busy", b"lo=510,hi=520,status=0,result=hit"),
+                         (b"lo=510,hi=520", b"lo=510,hi=600"),
+                         (b"lo=510,hi=520", b"lo=499,hi=520"),
+                         (b"pass=1,band=1,tile=40", b"pass=1,band=1,tile=39")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("packet-retry", raw.replace(old, new, 1))
 
     def test_full_resident_repeats_and_global_merge(self):
         raw = dense_fixture(full=True, resident=True)

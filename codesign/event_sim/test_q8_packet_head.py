@@ -35,6 +35,28 @@ class FullPackets(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checkpoint"):
             score(self.fixture(), prior={"tiles": [1]*64})
 
+    def test_retry_preserves_consumer_between_observations(self):
+        receipt = dense_fixture(full=True, resident=True, retry=True)
+        record = runner.logs.verify("packet-retry", receipt)
+        log = runner.logs.q8_pipe_log
+        prior = {"plans": {"control": (log.PACKET_TILES, [0]*64),
+                           "single": (log.PACKET_SINGLE, [0]*64),
+                           "retry": (log.PACKET_EARLY, list(log.PACKET_RETRY))},
+                 "heldout": {"results": {}}}
+        result = score(record, prior, retry=True)
+        self.assertEqual(result["metrics"]["combined_saved"], 0)
+        self.assertGreater(result["metrics"]["e_retry_hits"], 0)
+        for c in result["cases"]:
+            original = record["cases"][c["index"]]["counts"]
+            self.assertEqual(c["terms"]["probe"], original["probe_count"])
+            self.assertEqual(c["terms"]["consumer"], original["compute_without_probe"])
+        prior["plans"]["retry"][1][1] = 0
+        with self.assertRaisesRegex(ValueError, "checkpoint"):
+            score(record, prior, retry=True)
+        record["cases"][2]["probes"][0]["initial"]["result"] = "hit"
+        with self.assertRaisesRegex(ValueError,"observation"):
+            score(record, retry=True)
+
     def test_nested_hit(self):
         record = self.fixture()
         record["cases"][3]["counts"]["pi_outside_compute"] += 1
