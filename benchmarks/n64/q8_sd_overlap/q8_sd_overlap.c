@@ -1799,7 +1799,9 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
-#ifdef SDOV_GATED
+#if defined(SDOV_GATED) && defined(SDOV_WATCH)
+    t64_status_init("q8_sd_gated_watch", T64_BUILD_SHA);
+#elif defined(SDOV_GATED)
     t64_status_init("q8_sd_gated", T64_BUILD_SHA);
 #elif defined(SDOV_SLICE)
     t64_status_init("q8_sd_slice", T64_BUILD_SHA);
@@ -1861,7 +1863,9 @@ int main(void)
 #ifdef SDOV_RSP
 #ifdef SDOV_DUO
     debugf("SDOV,DUO_PLAN,arms="
-#ifdef SDOV_GATED
+#if defined(SDOV_GATED) && defined(SDOV_WATCH)
+           "base0/gated1/gated2/base3/base4/gated5/gated6/base7"
+#elif defined(SDOV_GATED)
            "base0/gated1/gated2/base3"
 #elif defined(SDOV_SLICE)
            "dual0/single1/single2/dual3"
@@ -1870,11 +1874,19 @@ int main(void)
 #endif
            ",extent=hybrid,"
            "rows=64,bands=56,pi=74,jobs=22,calls=1152,release=band,depth=1,chunk=file_first,"
-           "poll_us=50,head=all,recorder=off,clear=0x%08lx\n",
+           "poll_us=50,head=all,recorder="
+#ifdef SDOV_WATCH
+           "paired"
+#else
+           "off"
+#endif
+           ",clear=0x%08lx\n",
            (unsigned long)(uintptr_t)rsp_consume_clear);
 #ifdef SDOV_SLICE
     debugf("SDOV,SLICE_PLAN,arms="
-#ifdef SDOV_GATED
+#if defined(SDOV_GATED) && defined(SDOV_WATCH)
+           "base0/gated1/gated2/base3/base4/gated5/gated6/base7"
+#elif defined(SDOV_GATED)
            "base0/gated1/gated2/base3"
 #else
            "dual0/single1/single2/dual3"
@@ -1884,6 +1896,9 @@ int main(void)
 #ifdef SDOV_GATED
     debugf("SDOV,GATED_PLAN,policy=single,b_offset=4896,gate_inputs=512,down_blocks=16,"
            "sp_bytes=1024,scales=fp32,after=postjoin_head,weights=synthetic\n");
+#ifdef SDOV_WATCH
+    debugf("SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=0101/1010\n");
+#endif
 #endif
 #else
     debugf("SDOV,RSP_PLAN,extent=hybrid,background=0,rows=64,bands=28,gate=8,up=8,down=12,"
@@ -1907,7 +1922,7 @@ int main(void)
 #elif defined(SDOV_RSP_LOOKAHEAD) && !defined(SDOV_DUO)
     debugf("SDOV,RSP_LOOK_PLAN,arms=serial0/look1/look2/serial3,release=band,depth=1,chunk=file_first\n");
 #endif
-#ifdef SDOV_WATCH
+#if defined(SDOV_WATCH) && !defined(SDOV_DUO)
     debugf("SDOV,WATCH_PLAN,control=0x09,vi_target=178,record=0101/1010\n");
 #ifdef SDOV_RETIRE
     debugf("SDOV,SCAN_PLAN,head=all,capacity=%u,added_reads=window\n", ENGINE_POLLS);

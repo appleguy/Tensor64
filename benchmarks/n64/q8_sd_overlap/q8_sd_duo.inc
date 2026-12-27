@@ -287,7 +287,11 @@ static bool duo_run(duo_result *d, duo_policy policy)
     return observed == DUO_BUNDLES * DUO_JOBS;
 }
 
-static bool duo_measure(const char *name, duo_policy policy)
+static bool duo_measure(const char *name, duo_policy policy
+#ifdef SDOV_WATCH
+                        , bool record
+#endif
+                        )
 {
 #ifdef SDOV_GATED
     duo_result d = {.gated = name[0] == 'g'};
@@ -300,12 +304,28 @@ static bool duo_measure(const char *name, duo_policy policy)
     fast_armed = true;
     bool ok = cart_write(FAST_CTL, 0x53430006u) &&
               cart_read(FAST_CTL, &fast) && fast >> 16 == 0x5b06 &&
-              open_empty_list() && duo_run(&d, policy);
+              open_empty_list();
+#ifdef SDOV_WATCH
+    engine_run watch = {0};
+    ok = ok && engine_start(&watch, record);
+#endif
+    ok = ok && duo_run(&d, policy);
     if (!ok)
         r->end = stamp();
+#ifdef SDOV_WATCH
+    watch.vi_out = engine_vi();
+    bool closed = ok && engine_mark(&watch.mark[1], CLOSE_TAG);
+    /* Read mode-6 minimum occupancy once, after the measured window and CLOSE. */
+    uint32_t fast_raw = 0;
+    bool fast_ok = ok && cart_read(FAST_CTL, &fast_raw) && fast_raw >> 16 == 0x5b06;
+    unsigned min_words = fast_ok ? fast_raw & 31 : 31;
+    bool clean = engine_finish(&watch, record, closed);
+    bool trace_ok = !record || (watch.stable && watch.events && !(watch.reg & 0x6000));
+#else
     bool clean = stop_and_disarm();
     if (!clean)
         recovery_disarm();
+#endif
     enable_interrupts();
 
     unsigned sd_bad[DUO_BUNDLES] = {0}, guard_bad[DUO_BUNDLES] = {0}, fp_bad = 0;
@@ -357,6 +377,9 @@ static bool duo_measure(const char *name, duo_policy policy)
     bool disarmed = clean && !list_active && !fast_armed && !timing_tuned;
     unsigned errors = !ok + !disarmed + (bytes_bad != 0) + (fp_bad != 0) +
                       (d.bands != DUO_BANDS || d.pi != 74 || d.calls != 1152);
+#ifdef SDOV_WATCH
+    errors += !fast_ok + !trace_ok;
+#endif
 #ifdef SDOV_GATED
     errors += checked != (d.gated ? DUO_BUNDLES : 0);
 #endif
@@ -382,12 +405,28 @@ static bool duo_measure(const char *name, duo_policy policy)
            "sd_bad=%u,pi_bad=0,disarmed=%d,overflow=%d,errors=%u,rsp_bad=%u\n",
            name, (unsigned long)r->end, (unsigned long)r->issue, (unsigned long)r->observe,
            (unsigned long)(r->end - r->start), r->polls, bytes_bad, disarmed, r->overflow, errors, fp_bad);
+#ifdef SDOV_WATCH
+    debugf("SDOV,WATCH,case=%s,on=%d,vi_in=%u,vi_out=%u,start=%lu,reg=0x%04x,stable=%d,clear=%d,"
+           "fast_raw=0x%08lx,fast_ok=%d,min_words=%u,sampled=%d\n",
+           name, record, watch.vi_in, watch.vi_out, (unsigned long)r->start, watch.reg,
+           watch.stable, clean, (unsigned long)fast_raw, fast_ok, min_words, min_words != 31);
+    if (clean)
+        engine_dump(name, &watch, record);
+#endif
     return errors == 0;
 }
 
 static unsigned duo_suite(unsigned *cases)
 {
-#ifdef SDOV_GATED
+#ifdef SDOV_WATCH
+    static const char *const names[] = {
+        "base0", "gated1", "gated2", "base3", "base4", "gated5", "gated6", "base7"
+    };
+    static const duo_policy order[] = {
+        DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE,
+        DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE
+    };
+#elif defined(SDOV_GATED)
     static const char *const names[] = {"base0", "gated1", "gated2", "base3"};
     static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
 #elif defined(SDOV_SLICE)
@@ -428,6 +467,9 @@ static unsigned duo_suite(unsigned *cases)
 #endif
     debugf("SDOV,DUO_ORACLE,equal_sectors=%u,sectors=2448\n", equal);
     data_cache_hit_writeback_invalidate(ring, sizeof(ring));
+#ifdef SDOV_WATCH
+    data_cache_hit_writeback_invalidate(engine_words, sizeof(engine_words));
+#endif
     prepare_rsp_consumer();
     active_extent = &extent_plans[HYBRID_PLAN];
     debugf("SDOV,EXTENT,kind=hybrid,jobs=%u\n", active_extent->jobs);
@@ -445,7 +487,11 @@ static unsigned duo_suite(unsigned *cases)
             duo_poison_destination(b->ram, b->oracle, SD_BYTES);
         }
         ++*cases;
-        if (!duo_measure(names[i], order[i]))
+        if (!duo_measure(names[i], order[i]
+#ifdef SDOV_WATCH
+                         , (i & 1) ^ (i >> 2)
+#endif
+                         ))
             return 1;
     }
     return 0;
