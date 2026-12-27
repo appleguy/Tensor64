@@ -13,16 +13,17 @@ GATE_AFTER = (15, 43)
 IDLE_COUNT = 2344
 
 
-def replay(case, gate_count):
+def replay(case, gate_count, *, second_gate_count=None):
     """Price legal host actions against observed HEAD stamps as visibility proxies."""
     ends = tuple(accumulate(n * 512 for n in HYBRID_SECTORS))
     fences = tuple(_head_index(cut, ends) + 1 for cut in accumulate(EXPERT_BANDS))
     consumers = case["consumer_spans"]
     publications = case["publications"]
     observed_proxy = case["observed_ticks"].copy()
+    gate_counts = (gate_count, gate_count if second_gate_count is None else second_gate_count)
     if ([r["band"] for r in consumers] != list(range(56))
             or [r["jobs"] for r in publications] != [11, 6, 5]
-            or len(observed_proxy) != 22 or gate_count < 0):
+            or len(observed_proxy) != 22 or min(gate_counts) < 0):
         raise ValueError("expected verified two-expert single-slice case and nonnegative gate cost")
     parts = [[] for _ in consumers]
     nested = []
@@ -107,8 +108,9 @@ def replay(case, gate_count):
                 offset += parts[index + 1][0][2]
         poll()
         if index in GATE_AFTER:
-            gates.append((now, now + gate_count))
-            now += gate_count
+            duration = gate_counts[expert]
+            gates.append((now, now + duration))
+            now += duration
     return dict(wall=now, heads=heads, prefixes=prefixes, gates=gates, publications=batches,
                 polls=polls, empty_polls=empties, idle_polls=idle_polls,
                 first_down_consume=[starts[i + 1] for i in GATE_AFTER])
