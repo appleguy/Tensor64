@@ -110,8 +110,7 @@ def extend(name, body, change, *, address_plane=False):
         h[1][12] = (follow_mode == 1 && e%11 inside {1,3,5,7}) ||
                    (follow_mode == 2 && e%11 inside {[1:7]}) ||
                    (follow_mode == 3 && e%11 != 10) || follow_mode == 4;""")
-        replace("rt_shared = 1;\n    rt_pi = 1;", """rt_shared = 1;
-    rt_pi = 1;
+        replace("    gw_look = !$test$plusargs(\"SERIAL\");", """    gw_look = !$test$plusargs("SERIAL");
     if (card.paid < 0 || card.paid > 100 || follow_mode < 0 || follow_mode > 4)
         $fatal(1, "invalid continuation options");
     $display("FOLLOW_PLAN,%0d,%0d", follow_mode, card.paid);""")
@@ -132,9 +131,13 @@ def extend(name, body, change, *, address_plane=False):
         card.calibrated = 1;
     end
     if (gw_work) $display""")
-        replace("if ($value$plusargs(\"GUEST=%s\", guest_file)) begin", """if ($test$plusargs("FOLLOW_TEST")) begin
+        replace("if ($value$plusargs(\"GUEST=%s\", guest_file)) begin", """if ($test$plusargs("SAFE_TEST")) begin
+            safe_tests();
+            $finish;
+        end else if ($test$plusargs("FOLLOW_TEST")) begin
             follow_tests();
             $finish;
         end else if ($value$plusargs("GUEST=%s", guest_file)) begin""")
-        replace("    task share_tests;", (HERE/"follow_tests.svh").read_text()+"\n    task share_tests;")
+        replace("    task share_tests;", (HERE/"follow_tests.svh").read_text()+"\n"
+                + (HERE/"safe.svh").read_text()+"\n    task share_tests;")
     return code.encode()

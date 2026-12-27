@@ -153,4 +153,16 @@ python3 -B mixed.py "$CHAIN_WATCH_JSON" "$PERIOD_LEAN_JSON" "$BUILD" --serial-co
 python3 -B mixed.py "$CHAIN_WATCH_JSON" "$PERIOD_LEAN_JSON" "$BUILD" --serial-control "$MIXED_JSON" --score "$RESULT_JSON"
 ```
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229 and .237
+## Interruption and stock access
+
+Use a continuation build with the address plane enabled. With separate generation and compile hosts, exclude the generation host's Verilator dependency list from Make on the compile host. The C++ dependencies there still apply.
+
+```sh
+(cd "$BUILD" && ./Vtb_chip +SAFE_TEST +FOLLOW=4 +LIMIT=16000000 +DIGEST=safe.digest >safe.log)
+(cd "$BUILD" && ./Vtb_chip +FOLLOW_TEST +FOLLOW=4 +FOLLOW_TIMEOUT +LIMIT=60000000 +DIGEST=directed.digest >directed.log)
+cat "$BUILD/safe.log" "$BUILD/directed.log" | python3 -B recovery.py
+```
+
+The bench asserts reset, NMI or the configuration lock while the card clock pauses. It also holds reset low for 1 ms with the cartridge running. After each intervention it verifies a firmware CMD17, the bootloader mapping selected by NMI, a stock PI SDRAM read and a separate explicit rearm. The simulated reset pin cannot test analog rail decay or a failure of the USB or configuration hardware.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237 and .239
