@@ -8,7 +8,7 @@ import pytest
 from training.longrun import L1, PACKAGE
 
 
-@pytest.mark.parametrize("arch", ["h1", "k1"])
+@pytest.mark.parametrize("arch", ["h1", "k1", "s1"])
 def test_dense_arch(arch):
     subprocess.run([sys.executable, "-B", __file__, arch, str(L1), "cpu"],
                    cwd=PACKAGE, check=True, env=dict(os.environ, PYTHONPATH=str(PACKAGE)))
@@ -32,6 +32,8 @@ if __name__ == "__main__":
     env = dict(T64_DENSE_ARCH=arch, T64_ATTN_GATE="head", T64_ATTN_GATE_START="fresh",
                T64_QK_NORM="1", T64_FUSED_ATTN="0", T64_ENGRAM_WIDTH="32",
                T64_ENGRAM_O3_BITS="16", T64_ENGRAM_O4_BITS="15", T64_OPT="muon")
+    if arch == "s1":
+        env.update(T64_ENGRAM_WIDTH="64", T64_ENGRAM_O3_BITS="15", T64_ENGRAM_O4_BITS="14")
 
     class PrefixFixture(torch.nn.Module):
         # Only tests how the trainer passes segments to the mixer and reassembles the output.
@@ -55,13 +57,29 @@ if __name__ == "__main__":
     with override:
         net = lib.model.R1(gqa=True, grouped=True).to(device)
     assert not hasattr(net, "core") and "route_ema" not in net.state_dict()
-    assert net.engram.rows.weight.shape == (458752, 32)
+    bank_shape = (294912, 64) if arch == "s1" else (458752, 32)
+    assert net.engram.rows.weight.shape == bank_shape
     if arch == "h1":
         assert [i for i, block in enumerate(net.dense)
                 if isinstance(block, lib.model.Dense)] == [3, 7, 11]
-    else:
+    elif arch == "k1":
         assert len(net.dense) == 6
         assert net.k1_pass_gate.shape == net.k1_pass_embed.shape == (3, 512)
+    else:
+        assert len(net.dense) == 24 and len({id(block) for block in net.dense}) == 24
+        for i, block in enumerate(net.dense):
+            assert block.attention.k.out_features == block.attention.v.out_features == 128
+            for taps in block.attention.canon:
+                assert torch.all(taps[0] == 1) and torch.count_nonzero(taps[1:]) == 0
+            assert hasattr(block.attention, "value_gain") == (i > 0)
+            if i:
+                assert torch.count_nonzero(block.attention.value_gain) == 0
+        extent = torch.arange(100, device=device)[None]
+        local, *_ = lib.model.histories(torch.zeros_like(extent), extent, 96)
+        assert local[0, 0, 96, 1] and not local[0, 0, 96, 0] and not local[0, 0, 96, 97]
+        with torch.no_grad():
+            net.dense[0].attention.canon[0][1:].fill_(.125)
+            net.dense[1].attention.value_gain.fill_(.125)
 
     tensor = lambda values: torch.tensor(values, device=device)
     ids = tensor([[1, 2, 3, 4, 5, 0], [6, 7, 8, 9, 0, 10]])
@@ -71,7 +89,7 @@ if __name__ == "__main__":
     assert indexes.tolist() == [0, 1, 2, 3, 4, 6, 7, 8, 9, 11]
     assert offsets.tolist() == [0, 3, 5, 9, 10]
     pair, valid = lib.model.ngram_keys(ids, pos)
-    assert pair.min() >= 0 and pair.max() < 458752 and not valid[0, 3].any()
+    assert pair.min() >= 0 and pair.max() < bank_shape[0] and not valid[0, 3].any()
 
     def forward(tokens, segments=seg, positions=pos):
         with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
@@ -103,6 +121,9 @@ if __name__ == "__main__":
     assert net.engram.rows.weight.grad.is_sparse
     gate = net.k1_pass_gate if arch == "k1" else net.dense[3].attention.gate_weight
     assert gate.grad.isfinite().all() and gate.grad.abs().sum() > 0
+    if arch == "s1":
+        assert net.dense[0].attention.canon[0].grad[1:].abs().sum() > 0
+        assert net.dense[1].attention.value_gain.grad.abs().sum() > 0
     with override:
         restored = lib.model.R1(gqa=True, grouped=True).to(device)
     restored.load_state_dict(net.state_dict(), strict=True)

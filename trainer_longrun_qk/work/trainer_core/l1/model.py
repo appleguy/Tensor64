@@ -39,8 +39,8 @@ if EXPERT_FORM != "std":
 M1 = os.environ.get("T64_M1", "0") == "1"
 P1 = os.environ.get("T64_P1", "0") == "1"
 DENSE_ARCH = os.environ.get("T64_DENSE_ARCH", "")
-if DENSE_ARCH not in ("", "h1", "k1"):
-    raise ValueError("T64_DENSE_ARCH must be h1 or k1")
+if DENSE_ARCH not in ("", "h1", "k1", "s1"):
+    raise ValueError("Unknown T64_DENSE_ARCH")
 P1_READ_SITES = (3, 7)
 PASSES = int(os.environ.get("T64_PASSES", "3"))
 assert PASSES in ((2, 3) if M1 else (3, 4)), PASSES
@@ -139,7 +139,7 @@ def flex_attention(q, k, v, block_mask):
     return _flex_compiled(q, k, v, block_mask=block_mask, enable_gqa=True)
 
 
-def flex_histories(segment, pos):
+def flex_histories(segment, pos, window=0):
     """histories() with a FlexAttention BlockMask in place of the dense [B, 1, T, T] mask."""
     global _block_mask_compiled
     if _block_mask_compiled is None:  # eager create_block_mask costs ~4.5 ms per 32-row pass on the 4090
@@ -149,7 +149,10 @@ def flex_histories(segment, pos):
 
     def document(b, h, q, kv):
         sq, sk = seg[b, q], seg[b, kv]
-        return ((q >= kv) & (sq == sk) & (sq >= 0)) | ((sq < 0) & (q == kv))
+        causal = (q >= kv) & (sq == sk) & (sq >= 0)
+        if window:
+            causal = causal & (q - kv < window)
+        return causal | ((sq < 0) & (q == kv))
     length = segment.size(1)
     block = _block_mask_compiled(document, segment.size(0), None, length, length, device=segment.device)
     frequency = 10000 ** (-torch.arange(0, HEAD, 2, device=segment.device).float() / HEAD)
@@ -246,11 +249,13 @@ def rotate(x, cos, sin):
     return torch.stack((a * cos - b * sin, b * cos + a * sin), -1).flatten(-2).to(x.dtype)
 
 
-def histories(segment, pos):
+def histories(segment, pos, window=0):
     length = segment.size(1)
     t = torch.arange(length, device=segment.device)
     same = segment[:, :, None].eq(segment[:, None, :])
     causal = (t[:, None] >= t[None, :]) & same & (segment[:, :, None] >= 0)
+    if window:
+        causal &= (t[:, None] - t[None, :]) < window
     causal |= (segment[:, :, None] < 0) & (t[:, None] == t[None, :])
     frequency = 10000 ** (-torch.arange(0, HEAD, 2, device=segment.device).float() / HEAD)
     angle = pos[:, None, :, None] * frequency
@@ -375,11 +380,11 @@ class Engram(nn.Module):
 
 
 class Attention(nn.Module):
-    def __init__(self):
+    def __init__(self, kv_heads=4):
         super().__init__()
         self.q = linear(WIDTH)
-        self.k = linear(4 * HEAD)
-        self.v = linear(4 * HEAD)
+        self.k = linear(kv_heads * HEAD)
+        self.v = linear(kv_heads * HEAD)
         self.o = linear(WIDTH, std=.02 / math.sqrt(39))
         if QK_NORM:
             self.q_norm = nn.Parameter(torch.ones(HEAD))
@@ -439,20 +444,24 @@ class Attention(nn.Module):
                 k, v = qat.encode_kv(k), qat.encode_kv(v)
             kv = k, v
         k, v = kv
+        return self._attend(q, k, v, z, mask, gqa, qat), kv
+
+    def _attend(self, q, k, v, z, mask, gqa, qat=None):
         if FLEX_ATTN and not torch.is_tensor(mask):  # BlockMask from flex_histories
             read = flex_attention(q, k, v, mask)
         elif gqa:
             read = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, enable_gqa=True)
         else:
             read = F.scaled_dot_product_attention(
-                q, k.repeat_interleave(2, dim=1), v.repeat_interleave(2, dim=1), attn_mask=mask,
+                q, k.repeat_interleave(q.size(1) // k.size(1), dim=1),
+                v.repeat_interleave(q.size(1) // v.size(1), dim=1), attn_mask=mask,
             )
         flat = read.transpose(1, 2).flatten(-2)
         if self.gate_weight is not None:
             flat = self._gate(flat, z, qat)
         if qat is None:
-            return self.o(flat).float(), kv
-        return qat.linear(self.o, flat).float(), kv
+            return self.o(flat).float()
+        return qat.linear(self.o, flat).float()
 
     def _fused(self, z, geometry, kv, qat):
         # v18: rotary, q/k/v fake-quant, segment mask, softmax and head layout in one
@@ -679,6 +688,47 @@ class Dense(nn.Module):
         self.ffn = SwiGLU(1152)
 
 
+def causal_projection(x, taps, history):
+    result = x * taps[0].to(x.dtype)
+    for lag, live in enumerate(history, 1):
+        shifted = F.pad(x, (0, 0, lag, 0))[:, :x.size(1)]
+        result = result + (shifted * live) * taps[lag].to(x.dtype)
+    return result
+
+
+class ScaledAttention(Attention):
+    def __init__(self, *, canon, reuse_value):
+        super().__init__(kv_heads=2)
+        if canon:
+            self.canon = nn.ParameterList()
+            for projection in (self.q, self.k, self.v):
+                taps = torch.zeros(3, projection.out_features)
+                taps[0].fill_(1)
+                self.canon.append(nn.Parameter(taps))
+        if reuse_value:
+            self.value_gain = nn.Parameter(torch.zeros(2))
+
+    def forward(self, z, geometry, history, first_value):
+        mask, cos, sin = geometry
+        projections = (self.q(z), self.k(z), self.v(z))
+        if hasattr(self, "canon"):
+            projections = tuple(causal_projection(x, taps, history) for x, taps in zip(projections, self.canon))
+        q, k, v = (x.unflatten(-1, (-1, HEAD)).transpose(1, 2) for x in projections)
+        q = rotate(self._qk_norm(q, self.q_norm), cos, sin)
+        k = rotate(self._qk_norm(k, self.k_norm), cos, sin)
+        if first_value is not None:
+            v = v + first_value * self.value_gain.to(v.dtype)[None, :, None, None]
+        return self._attend(q, k, v, z, mask, True), v
+
+
+class ScaledDense(nn.Module):
+    def __init__(self, hidden, *, canon=False, reuse_value=False):
+        super().__init__()
+        self.attention = ScaledAttention(canon=canon, reuse_value=reuse_value)
+        self.attention.add_gate()
+        self.ffn = SwiGLU(hidden)
+
+
 def packed_segments(segment):
     """Return live token indexes and FLA offsets, resetting across rows and padding."""
     live = segment.ge(0)
@@ -768,13 +818,17 @@ class R1(nn.Module):
             self.m1_update_gain = nn.Parameter(torch.zeros(SITES - 5, WIDTH))
 
     def _init_dense(self):
+        lexical = (64, 15, 14) if DENSE_ARCH == "s1" else (32, 16, 15)
         if (self.backend != "torch" or self.qat is not None or M1 or P1 or HOLD or KEEP or HIST
                 or RF.DS or RF.PKM or RF.ENGRAM_HOST or RF.ENGRAM_SITE2
-                or (RF.ENGRAM_WIDTH, RF.ENGRAM_O3_BITS, RF.ENGRAM_O4_BITS) != (32, 16, 15)
+                or (RF.ENGRAM_WIDTH, RF.ENGRAM_O3_BITS, RF.ENGRAM_O4_BITS) != lexical
                 or RF.PASS_EMBED or RF.PASS_BIAS or not QK_NORM or not ATTN_GATE or ATTN_GATE_START != "fresh"):
-            raise ValueError("H1/K1 require native dense training, width-32 lexical memory, QK norm and fresh head gates")
+            raise ValueError("Dense architecture requires its native lexical shape, QK norm and fresh head gates")
         self.engram = Engram()
-        if DENSE_ARCH == "h1":
+        if DENSE_ARCH == "s1":
+            visits = 24
+            self.dense = nn.ModuleList(ScaledDense(1664, canon=True, reuse_value=site > 0) for site in range(visits))
+        elif DENSE_ARCH == "h1":
             self.dense = nn.ModuleList(
                 Dense() if (site + 1) % 4 == 0 else DeltaDense(site) for site in range(12)
             )
@@ -793,7 +847,29 @@ class R1(nn.Module):
         # Shared update protocol: there are no routed sites or checkpointed offsets.
         self.register_buffer("route_ema", torch.empty(0, 0), persistent=False)
 
+    def _forward_scaled(self, ids, segment, pos):
+        histories_for = flex_histories if FLEX_ATTN and segment.is_cuda else histories
+        local, global_ = histories_for(segment, pos, 96), histories_for(segment, pos)
+        history = tuple(((pos >= lag) & (segment >= 0) &
+                         (segment == F.pad(segment, (lag, 0), value=-1)[:, :ids.size(1)]))[..., None]
+                        for lag in (1, 2))
+        x = self.embedding(ids)
+        first_value = None
+        for site, block in enumerate(self.dense):
+            geometry = global_ if site % 4 == 3 else local
+            read, value = block.attention(norm_in(x, self.attention_gain[site]), geometry, history, first_value)
+            if site == 0:
+                first_value = value
+            x, h = add_norm(x, read, self.ffn_gain[site])
+            x = x + block.ffn(h)
+            if site == 1:
+                x = self.engram(x, ids, pos)
+        logits = F.linear(norm(x, self.final_gain), self.embedding.weight).float()
+        return logits, self.route_ema.to(dtype=torch.int64)
+
     def _forward_dense(self, ids, segment, pos):
+        if DENSE_ARCH == "s1":
+            return self._forward_scaled(ids, segment, pos)
         geometry = (flex_histories(segment, pos) if FLEX_ATTN and segment.is_cuda
                     else histories(segment, pos))
         x = self.engram(self.embedding(ids), ids, pos)

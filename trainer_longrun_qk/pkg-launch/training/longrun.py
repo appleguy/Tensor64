@@ -33,6 +33,7 @@ class Recipe:
     review: dict | None = None
     parent_stage: str | None = None
     decay_updates: int | None = None
+    micro_rows: int | None = None
 
     def __post_init__(self):
         if self.parent_step is not None:
@@ -40,7 +41,8 @@ class Recipe:
                     or type(self.parent_step) is not int or self.parent_step <= 0
                     or type(self.decay_updates) is not int or self.decay_updates <= 0
                     or self.looks != [self.parent_step, self.parent_step + self.decay_updates]
-                    or self.stop != self.looks[-1] or self.env or self.finish or self.updates is not None):
+                    or self.stop != self.looks[-1] or self.env or self.finish or self.updates is not None
+                    or self.micro_rows is not None):
                 raise ValueError("parent_step requires an isolated decay stage on the unchanged parent")
         elif self.parent_stage is not None or self.decay_updates is not None:
             raise ValueError("A decay stage needs a declared parent_step")
@@ -94,6 +96,13 @@ class Recipe:
                 env.pop(key, None)
             else:
                 env[key] = str(value)
+        if self.micro_rows is not None:
+            if type(self.micro_rows) is not int or self.micro_rows <= 0 or data["global_rows"] % self.micro_rows:
+                raise ValueError("micro_rows must divide the global batch")
+            data["micro_rows"] = self.micro_rows
+            if "T64_MICRO_ROWS" in self.env and env.get("T64_MICRO_ROWS") != str(self.micro_rows):
+                raise ValueError("T64_MICRO_ROWS conflicts with the recipe micro_rows")
+            env["T64_MICRO_ROWS"] = str(self.micro_rows)
         if data["context"] != 512 or env.get("T64_CONTEXT") != "512":
             raise ValueError("Long runs use 512 positions")
         if "T64_ENGRAM_O3_BITS" not in env or env.get("T64_MICRO_ROWS", str(data["micro_rows"])) != str(data["micro_rows"]):

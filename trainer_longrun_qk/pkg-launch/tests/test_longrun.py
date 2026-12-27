@@ -90,6 +90,17 @@ def test_stage_trace_resume_and_preserve_failed_receipt(tmp_path):
         longrun.stage(tmp_path, "trainer", 4096, BASE)
 
 
+def test_fresh_micro_rows_are_bound_before_identity(tmp_path):
+    base = check_arm(BASE)
+    arm = setup_run(tmp_path, micro_rows=16)
+    assert arm["resolved"]["data"] == {**base["resolved"]["data"], "micro_rows": 16}
+    assert arm["resolved"]["env"]["T64_MICRO_ROWS"] == "16"
+    with pytest.raises(ValueError, match="divide the global batch"):
+        setup_run(tmp_path, micro_rows=15)
+    with pytest.raises(ValueError, match="conflicts"):
+        setup_run(tmp_path, micro_rows=16, env={"T64_ENGRAM_O3_BITS": 22, "T64_MICRO_ROWS": 32})
+
+
 def test_logical_control_selects_unique_completed_step(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MLFLOW_ALLOW_FILE_STORE", "true")

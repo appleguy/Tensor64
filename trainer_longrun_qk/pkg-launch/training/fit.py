@@ -46,7 +46,7 @@ def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
     """Pin T64_* before the trainer imports. One configuration per process."""
     from n1stack.manifest import (
         DENSE_DISTRIBUTED, DENSE_MODEL, DENSE_TRAIN,
-        M1_MODEL, M1_TRAIN, P1_DEPTH_MODEL, P1_DEPTH_PKM, P1_MODEL, P1_PKM, P1_TRAIN, RATE_COMMIT,
+        M1_MODEL, M1_TRAIN, P1_DEPTH_MODEL, P1_DEPTH_PKM, P1_MODEL, P1_PKM, P1_TRAIN, RATE_COMMIT, S1_MODEL,
         verify_manifest, verify_sources,
     )
 
@@ -57,20 +57,21 @@ def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
     if _LOADED or l1.name + ".model" in sys.modules:
         raise RuntimeError("Trainer already imported with a different configuration; use a fresh process")
     pins = verify_sources(l1, trainer_commit=trainer_commit)
-    if env.get("T64_DENSE_ARCH"):
-        if pins["model.py"] != DENSE_MODEL:
-            raise ValueError("T64_DENSE_ARCH needs an H1/K1-capable trainer source")
+    if arch := env.get("T64_DENSE_ARCH"):
+        supported = (S1_MODEL,) if arch == "s1" else (DENSE_MODEL, S1_MODEL) if arch in ("h1", "k1") else ()
+        if pins["model.py"] not in supported:
+            raise ValueError(f"Trainer source does not support architecture {arch!r}")
         for name, digest in (("train.py", DENSE_TRAIN), ("distributed.py", DENSE_DISTRIBUTED)):
             pins[name] = verify_manifest(l1 / name, digest)
     if env.get("T64_M1") == "1":
-        if pins["model.py"] not in (M1_MODEL, P1_MODEL, P1_DEPTH_MODEL, DENSE_MODEL):
+        if pins["model.py"] not in (M1_MODEL, P1_MODEL, P1_DEPTH_MODEL, DENSE_MODEL, S1_MODEL):
             raise ValueError("T64_M1 needs an M1-capable trainer source")
-        train_pin = {P1_MODEL: P1_TRAIN, DENSE_MODEL: DENSE_TRAIN}.get(pins["model.py"], M1_TRAIN)
+        train_pin = {P1_MODEL: P1_TRAIN, DENSE_MODEL: DENSE_TRAIN, S1_MODEL: DENSE_TRAIN}.get(pins["model.py"], M1_TRAIN)
         pins["train.py"] = verify_manifest(l1 / "train.py", train_pin)
     if env.get("T64_P1") == "1":
-        if pins["model.py"] not in (P1_MODEL, P1_DEPTH_MODEL, DENSE_MODEL):
+        if pins["model.py"] not in (P1_MODEL, P1_DEPTH_MODEL, DENSE_MODEL, S1_MODEL):
             raise ValueError("T64_P1 needs a P1-capable trainer source")
-        train_pin = {P1_MODEL: P1_TRAIN, DENSE_MODEL: DENSE_TRAIN}.get(pins["model.py"], M1_TRAIN)
+        train_pin = {P1_MODEL: P1_TRAIN, DENSE_MODEL: DENSE_TRAIN, S1_MODEL: DENSE_TRAIN}.get(pins["model.py"], M1_TRAIN)
         pins["train.py"] = verify_manifest(l1 / "train.py", train_pin)
         pins["pkm.py"] = verify_manifest(l1 / "pkm.py", P1_PKM if pins["model.py"] == P1_MODEL else P1_DEPTH_PKM)
     for name in tuple(os.environ):
