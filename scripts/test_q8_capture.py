@@ -384,8 +384,21 @@ class Capture(unittest.TestCase):
         on = result["cases"]["on1"]
         self.assertIn("offset_ns", on["trace"])
         self.assertEqual(on["windows"]["weights"]["latch_to_end_ns"], 440)
+        self.assertNotIn("median_128B_ns", on["windows"]["weights"])
         self.assertEqual(self.link.aux.count(runner.REBOOT), 1)
         self.invoke("idle", output=IDLE, start="pi", after=self.out / "capture.json")
+
+    def test_plane_cadence_excludes_startup_and_saturated_counts(self):
+        rows = pi_fixture().replace(b"events=10", b"events=57").replace(
+            b"1:10:240 2:12:12", b"1:10:240 2:75:75" + b" 2:247:45" * 47)
+        plane = runner.logs.verify("pi", rows)["cases"]["on1"]["windows"]["scales"]
+        self.assertEqual(plane["intervals"], 47)
+        self.assertEqual(plane["median_128B_ns"], 2470)
+        self.assertEqual(plane["pause_sum_ns"], 450 * 47)
+        self.assertEqual(plane["mean_nonpause_ns"], 2020)
+        broken = rows.replace(b"2:247:45", b"2:247:4095", 1)
+        plane = runner.logs.verify("pi", broken)["cases"]["on1"]["windows"]["scales"]
+        self.assertNotIn("pause_sum_ns", plane)
 
     def test_unsupported_fallback_is_not_a_profile(self):
         data = self.invoke("pi", output=pi_fixture(True))
