@@ -125,6 +125,40 @@ def _list(rows, number, phase, lba, first, policy=None):
                 seen=_elapsed(plan["post_hi"], t), drain=_elapsed(polls[0]["lo"], t))
 
 
+def _scatter_profile(cap, origin, release):
+    """Keep intrinsic recording times independent of clock alignment.
+
+    Two widely separated Count brackets may fail to intersect. Never move
+    either bracket. A complete span on the recorder clock can still be
+    compared to another such span without placing edges on the CPU clock.
+    """
+    marks = [(i,e.ns,e.value) for i,e in enumerate(cap.events) if e.kind == 4]
+    if marks and marks[0][0] == 0 and marks[0][2] == 0:
+        marks = marks[1:]
+    if [m[2] for m in marks] != list(engine.TAGS):
+        raise ValueError("wrong scatter arm or markers")
+    trace = stream._watch_profile(cap, origin, release)
+    # Preserve all problems and the ordinary cross-clock usability decision.
+    # This extra field describes only a complete, idle-to-idle local trace.
+    if trace["problems"] and not (len(trace["problems"]) == 1 and
+                                   "disjoint marker brackets" in trace["problems"][0]):
+        return trace
+    dma, dat = (trace[k]["pulses_ns"] for k in ("dma","dat"))
+    if len(dma) != 63 or len(dat) != 63:
+        raise ValueError("incomplete scatter trace")
+    opened, closed = marks[0][1], marks[1][1]
+    end = opened
+    times = []
+    for (a,b), (c,d) in zip(dma,dat,strict=True):
+        start, finish = min(a,c), max(b,d)
+        if not end <= start or max(a,c) >= min(b,d) or finish > closed:
+            raise ValueError("ambiguous scatter job")
+        times.append([start-opened,finish-opened])
+        end = finish
+    trace["recorder"] = dict(open_ns=opened,close_ns=closed,from_open_ns=times)
+    return trace
+
+
 def _watch(rows, n, order, cross):
     name = SCATTER[n]
     watch = _row(rows, "WATCH", "arm_lo arm_hi snap_lo snap_hi reg events",
@@ -153,7 +187,7 @@ def _watch(rows, n, order, cross):
         for key, field in (("observed_lo_ticks","lo"),("observed_ticks","hi")):
             bounds[key].extend([_elapsed(origin,p[field])]*count)
     trace = engine._trace(rows,marks,dict(watch,case=name,start=origin),bounds,
-                          stream._watch_profile,control=0x0b)
+                          _scatter_profile,control=0x0b)
     if trace["declared"] != watch["events"] or trace["lost"] or trace["full"]:
         raise ValueError("inconsistent or saturated scatter snapshot")
     if not trace["problems"] and len(trace["jobs"]) != 63:

@@ -331,7 +331,9 @@ def projection_fixture(scatter=False):
             name = transport.SCATTER[n] if scatter else ("b" if cross else "a")+str(n)
             if scatter:
                 enabled = transport.RECORD[n]
-                events = [(-60,4,0x6201)]
+                # Hardware emits the arm marker before OPEN. It counts
+                # toward the snapshot without moving either timing anchor.
+                events = [(-75,4,0),(-60,4,0x6201)]
                 for j in range(63):
                     events.extend((j*3900+t,5,v) for t,v in ((45,2),(90,3),(3735,2),(3750,0)))
                 events.append((250080,4,0x6202))
@@ -2438,6 +2440,19 @@ class Capture(unittest.TestCase):
         self.assertTrue(result["trace_usable"])
         a,b = result["projection"][:2]
         self.assertEqual(len(b["trace"]["jobs"]),63)
+        self.assertEqual(len(b["trace"]["recorder"]["from_open_ns"]),63)
+        drift = raw.replace(b"tag=0x6202,lo=250070,hi=250090",
+                            b"tag=0x6202,lo=250084,hi=250090",1)
+        self.assertNotEqual(raw,drift)
+        # Move only the printed marker delta, leaving the 63 jobs intact.
+        part = next(r for r in drift.splitlines() if r.startswith(b"TE ")).split()[-1]
+        delta = int(part.split(b":")[1])
+        drift = drift.replace(part, b"4:%d:25090" % (delta-5),1)
+        unaligned = runner.logs.verify("pi-scatter",drift)
+        self.assertFalse(unaligned["trace_usable"])
+        diag = unaligned["projection"][1]["trace"]
+        self.assertIn("disjoint marker brackets",diag["problems"][0])
+        self.assertEqual(diag["recorder"]["from_open_ns"],b["trace"]["recorder"]["from_open_ns"])
         def mapping(arm):
             return [(t["lba"],t["id"],t["cart"]) for t in arm["cross"]["descriptors"]]
         self.assertEqual(sorted(mapping(a)),mapping(b))
@@ -2445,7 +2460,7 @@ class Capture(unittest.TestCase):
         self.assertEqual([t[0] for t in mapping(b)],list(range(101793,117921,256)))
         for old,new in ((b"index=0,id=11,",b"index=0,id=12,"),
                         (b"policy=u,",b"policy=s,"),(b"full=0,control=0x0b",b"full=1,control=0x0b"),
-                        (b"head=82",b"head=18"),(b"events=254,jobs=63",b"events=254,jobs=62")):
+                        (b"head=82",b"head=18"),(b"events=255,jobs=63",b"events=255,jobs=62")):
             self.assertIn(old,raw)
             with self.assertRaises(ValueError):
                 runner.logs.verify("pi-scatter",raw.replace(old,new,1))
