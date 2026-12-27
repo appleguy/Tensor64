@@ -115,6 +115,34 @@ def test_missing_then_recovered_and_replay(tmp_path):
     assert pr.decide(tmp_path, 32768)["decision"] == "hold"
 
 
+def test_scoped_scorer_binding_preserves_plan_and_policy(tmp_path):
+    plan = arm(tmp_path)
+    original_recipe = (tmp_path / "next.json").read_bytes()
+    health = pr.decide(tmp_path, 8192)
+    evidence = tmp_path / "run/reviews/inputs/32768.json"
+    change(evidence, scorer_id="b" * 64)
+    assert pr.decide(tmp_path, 32768)["decision"] == "hold"
+
+    binding_path = pr.scorer_binding_path(tmp_path, 32768)
+    binding = dict(run_id="a" * 64, step=32768, export_sha256=pr.read(evidence)["export_sha256"],
+                   planned_scorer_id="s1", scorer_id="b" * 64)
+    put(binding_path, {**binding, "step": 65536})
+    assert pr.decide(tmp_path, 32768)["decision"] == "hold"
+    put(binding_path, binding)
+    result = pr.decide(tmp_path, 32768)
+    assert result["decision"] == "continue" and result["plan"] == plan
+    assert result["scorer_binding"] == binding
+    assert (tmp_path / "next.json").read_bytes() == original_recipe
+    assert pr.read(pr.report_path(tmp_path, 8192)) == health
+    pr.check(tmp_path, 32768, 65536)
+    assert pr.decide(tmp_path, 65536)["decision"] == "continue"
+
+    change(evidence, secondary={"facts": {"clean": [-3, -2, -1]}})
+    assert pr.decide(tmp_path, 32768)["decision"] == "hold"
+    with pytest.raises(ValueError):
+        pr.check(tmp_path, 32768, 65536)
+
+
 def test_cli_without_venv(tmp_path):
     plan = arm(tmp_path)
     change(tmp_path/"next.json", review=None)

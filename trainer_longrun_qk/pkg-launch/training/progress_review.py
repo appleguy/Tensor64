@@ -135,6 +135,10 @@ def report_path(root, step):
     return root / "run/reviews" / f"{step}.json"
 
 
+def scorer_binding_path(root, step):
+    return root / "run/reviews/scorers" / f"{step}.json"
+
+
 def review(root, step):
     root = Path(root)
     result = {"step": step, "decision": "hold"}
@@ -216,10 +220,20 @@ def review(root, step):
             if overlay is None:
                 raise ValueError("Missing receipt for consumed overlay rows")
         else:
+            scorer = plan["scorer_id"]
+            binding_path = scorer_binding_path(root, step)
+            if binding_path.exists():
+                binding = read(binding_path)
+                expected_binding = dict(run_id=run, step=step, export_sha256=export,
+                                        planned_scorer_id=scorer)
+                scorer = digest(binding["scorer_id"])
+                if binding != dict(expected_binding, scorer_id=scorer):
+                    raise ValueError("Scorer binding differs from the checkpoint or sealed plan")
+                result["scorer_binding"] = binding
             evidence_file = root / "run/reviews/inputs" / f"{step}.json"
             evidence = read(evidence_file)
             keys = dict(run_id=run, step=step, export_sha256=export, baseline_export_sha256=control,
-                        primary=plan["primary"], panel_id=plan["panel_id"], scorer_id=plan["scorer_id"])
+                        primary=plan["primary"], panel_id=plan["panel_id"], scorer_id=scorer)
             if any(evidence.get(k) != v for k, v in keys.items()):
                 raise ValueError("Score identity, panel, scorer or control mismatch")
             if not isinstance(evidence.get("evidence"), str) or not evidence["evidence"].strip():

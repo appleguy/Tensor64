@@ -30,7 +30,8 @@ if "recipe" in config:
         input:
             lambda w: [*rules.prepare.output, str(Path(plan.parent_stage) / "receipt.json")]
                       if int(w.step) == plan.parent_step else [stamp.format(step=w.step)],
-            lambda w: [str(p)] if (p := Path("run/reviews/inputs") / f"{w.step}.json").exists() else []
+            lambda w: [str(p)] if (p := Path("run/reviews/inputs") / f"{w.step}.json").exists() else [],
+            lambda w: [str(p)] if (p := progress_review.scorer_binding_path(Path.cwd(), w.step)).exists() else []
         output:
             reviewed
         wildcard_constraints:
