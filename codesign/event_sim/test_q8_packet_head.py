@@ -57,6 +57,23 @@ class FullPackets(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"observation"):
             score(record, retry=True)
 
+    def test_match_layout_by_first_check_and_charge_once(self):
+        raw = dense_fixture(full=True, resident=True, retry=True)
+        record = runner.logs.verify("packet-layout", raw)
+        reference = score(record, retry=True)
+        arm = reference["cases"][2]
+        arm["terms"]["consumer"] += 24000
+        arm["head"] += 24000
+        arm["sweep"] += 24000
+        new = score(record, retry=True, layout_control=reference)
+        self.assertEqual(new["metrics"]["layout_e_consumer_saved_per_tile"], 1)
+        self.assertEqual(new["layout"][2]["saved"], 24000)
+        self.assertEqual(new["layout"][3]["saved"], 0)
+        cut = next(c for c in arm["cuts"] if "initial_tile" in c)
+        cut["initial_tile"] += 1
+        with self.assertRaisesRegex(ValueError, "changed checkpoint"):
+            score(record, retry=True, layout_control=reference)
+
     def test_nested_hit(self):
         record = self.fixture()
         record["cases"][3]["counts"]["pi_outside_compute"] += 1

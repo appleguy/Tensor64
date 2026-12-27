@@ -86,7 +86,7 @@ def split_case(case, prep):
 
 def contrast(left, right):
     changes = Counter()
-    for a, b in zip(left["cuts"], right["cuts"]):
+    for a, b in zip(left["cuts"], right["cuts"], strict=True):
         if a["band"] != b["band"] or a["second_bytes"] != b["second_bytes"]:
             raise ValueError("different page cuts")
         if a["hit"] != b["hit"]:
@@ -99,7 +99,27 @@ def contrast(left, right):
                 terms={k: left["terms"][k] - right["terms"][k] for k in left["terms"]})
 
 
-def score(record, prior=None, reference=None, *, retry=False):
+def layout_contrasts(control, cases):
+    """Hold the schedule and pass ordinal fixed across the two links.
+
+    A change in consumer speed can create or remove a retry. Match by the
+    initial checkpoint, then price both observations at their actual cost.
+    """
+    results = []
+    for before, after in zip(control["cases"], cases, strict=True):
+        if (before["index"], before["mode"]) != (after["index"], after["mode"]):
+            raise ValueError("layout comparison changed arm or order")
+        row = contrast(before, after)
+        for a, b in zip(before["cuts"], after["cuts"], strict=True):
+            if a.get("initial_tile", a["tile"]) != b.get("initial_tile", b["tile"]):
+                raise ValueError("layout comparison changed checkpoint")
+        if sum(row["terms"].values()) != row["saved"]:
+            raise ValueError("unbalanced layout comparison")
+        results.append(dict(row, mode=after["mode"]))
+    return results
+
+
+def score(record, prior=None, reference=None, *, retry=False, layout_control=None):
     order = RETRY_ORDER if retry else ORDER
     if (record["mode"] != "image_c" or not record["timing_usable"]
             or record["rows"] != 32000 or len(record["cases"]) != len(order)):
@@ -179,20 +199,34 @@ def score(record, prior=None, reference=None, *, retry=False):
                         predicted_ms=predicted, measured_ms=observed,
                         residual_ms=observed-predicted, misses=mean(x["misses"] for x in rows),
                         measured_misses=SPLITS-metrics[test+"_hits"])
-    return dict(metrics=metrics, cases=cases, pairs=pairs, predictions=predictions,
-                scope="Count except _ms. Synthetic 32,000-row projection, same packed PI addresses. "
-                      "One preparation, kernel, preload, sweep and global merge. "
-                      "Separate prior comparison is across binaries.")
+    result = dict(metrics=metrics, cases=cases, pairs=pairs, predictions=predictions,
+                  scope="Count except _ms. Synthetic 32,000-row projection, same packed PI addresses. "
+                        "One preparation, kernel, preload, sweep and global merge. "
+                        "Separate prior comparison is across binaries.")
+    if layout_control is not None:
+        if not retry:
+            raise ValueError("layout comparison requires retry mirror")
+        rows = result["layout"] = layout_contrasts(layout_control, cases)
+        for arm in RETRY_ORDER[:3]:
+            matched = [row for row in rows if row["mode"] == arm]
+            tag = f"layout_{arm}_"
+            metrics[tag+"head_saved_ms"] = mean(r["saved_ms"] for r in matched)
+            metrics[tag+"consumer_saved_per_tile"] = mean(r["terms"]["consumer"] for r in matched) / 12000
+            for key in matched[0]["terms"]:
+                metrics[tag+key+"_saved_ms"] = mean(r["terms"][key] for r in matched) / PER_MS
+    return result
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--retry", action="store_true", help="score the CDEEDC checkpoint experiment")
+    p.add_argument("--layout-control", type=Path, help="earlier CDEEDC score before relocating data")
     for name in ("capture", "prior", "reference", "metrics"):
         p.add_argument(name, type=Path)
     args = p.parse_args()
     result = score(*(json.loads(f.read_text()) for f in (args.capture, args.prior, args.reference)),
-                   retry=args.retry)
+                   retry=args.retry, layout_control=(json.loads(args.layout_control.read_text())
+                                                     if args.layout_control else None))
     args.metrics.write_text(json.dumps(result["metrics"], indent=2, allow_nan=False)+"\n")
     print(json.dumps(result, indent=2, allow_nan=False))
 
