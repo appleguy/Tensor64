@@ -252,9 +252,11 @@ static unsigned rsp_gated_smoke(void)
     const char *smoke_name = "ORDER_SMOKE";
 #endif
 #ifdef __mips__
-    debugf("SDOV,%s,experts=4,repeat_winners=56,repeat_bad=%u,errors=%u\n", smoke_name, repeat_bad, bad);
+    debugf("SDOV,%s,experts=%u,repeat_winners=%u,repeat_bad=%u,errors=%u\n",
+           smoke_name, experts, DUO_BUNDLES * BANDS, repeat_bad, bad);
 #else
-    printf("SDOV,%s,experts=4,repeat_winners=56,repeat_bad=%u,errors=%u\n", smoke_name, repeat_bad, bad);
+    printf("SDOV,%s,experts=%u,repeat_winners=%u,repeat_bad=%u,errors=%u\n",
+           smoke_name, experts, DUO_BUNDLES * BANDS, repeat_bad, bad);
 #endif
 #endif
 #ifdef SDOV_PLACE

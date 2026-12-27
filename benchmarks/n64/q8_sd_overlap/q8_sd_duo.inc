@@ -34,16 +34,18 @@ static bool duo_read(FIL *file, unsigned offset, uint64_t lba, duo_bundle *bundl
 
 #ifdef SDOV_SLICE
 static unsigned slice_equal[DUO_JOBS];
+#ifndef SDOV_CHAIN
 static unsigned slice_b_offset;
+#endif
 
-static unsigned slice_compare_oracles(void)
+static unsigned slice_compare_oracles(const uint8_t *a, const uint8_t *b)
 {
     unsigned whole = 0;
     for (unsigned job = 0; job < DUO_JOBS; ++job) {
         unsigned first = hybrid_prefix[job], end = hybrid_prefix[job + 1], same = 0;
         for (unsigned i = first; i < end; ++i) {
             unsigned offset = i * SECTOR_BYTES;
-            same += !memcmp(bundles[0].oracle + offset, bundles[1].oracle + offset, SECTOR_BYTES);
+            same += !memcmp(a + offset, b + offset, SECTOR_BYTES);
         }
         slice_equal[job] = same;
         whole += same == end - first;
@@ -54,7 +56,7 @@ static unsigned slice_compare_oracles(void)
 #ifndef SDOV_GATED_LOOK
 static const char *slice_pick_window(FIL *file, unsigned cluster_bytes, uint64_t lba)
 {
-    unsigned whole = slice_compare_oracles();
+    unsigned whole = slice_compare_oracles(bundles[0].oracle, bundles[1].oracle);
     debugf("SDOV,SLICE_PREFLIGHT,offset=0,whole=%u,checked=1\n", whole);
 #ifndef SDOV_GATED
     if (!whole)
@@ -64,7 +66,7 @@ static const char *slice_pick_window(FIL *file, unsigned cluster_bytes, uint64_t
     if (lba + 3 * EXTENT_SECTORS <= (1ull << 32) &&
         duo_contiguous(file, alternate + SD_BYTES, cluster_bytes) &&
         duo_read(file, alternate, lba, &bundles[1])) {
-        whole = slice_compare_oracles();
+        whole = slice_compare_oracles(bundles[0].oracle, bundles[1].oracle);
         debugf("SDOV,SLICE_PREFLIGHT,offset=4896,whole=%u,checked=1\n", whole);
         if (!whole) {
             slice_b_offset = alternate;
@@ -113,12 +115,26 @@ static const char *duo_prepare(void)
 #ifndef SDOV_GATED_LOOK
     reason = "oracle_read";
 #endif
+#ifdef SDOV_CHAIN
+    duo_bundle second = {.oracle = bundles[1].ram};
+    if (!duo_read(&file, duo_window[0], lba, &bundles[0]) ||
+        !duo_read(&file, duo_window[1], lba, &second))
+        goto finish;
+    for (unsigned i = 1; i < DUO_BUNDLES; ++i)
+        bundles[i].lba = i & 1 ? second.lba : bundles[0].lba;
+    unsigned whole = slice_compare_oracles(bundles[0].oracle, second.oracle);
+    debugf("SDOV,CHAIN_PREFLIGHT,a_offset=4896,b_offset=7344,a_lba=%lu,b_lba=%lu,whole=%u,checked=1\n",
+           (unsigned long)bundles[0].lba, (unsigned long)second.lba, whole);
+    if (whole)
+        debugf("SDOV,SLICE_UNSUPPORTED,reason=identical_descriptor,jobs=%u\n", whole);
+    reason = whole ? "identical_descriptor" : NULL;
+#else
     for (unsigned i = 0; i < DUO_BUNDLES; ++i)
         if (!duo_read(&file, duo_window[i], lba, &bundles[i]))
             goto finish;
 #ifdef SDOV_GATED_LOOK
     slice_b_offset = duo_window[1];
-    unsigned whole = slice_compare_oracles();
+    unsigned whole = slice_compare_oracles(bundles[0].oracle, bundles[1].oracle);
     debugf("SDOV,SLICE_PREFLIGHT,offset=7344,whole=%u,checked=1\n", whole);
     if (whole)
         debugf("SDOV,SLICE_UNSUPPORTED,reason=identical_descriptor,jobs=%u\n", whole);
@@ -128,6 +144,7 @@ static const char *duo_prepare(void)
 #else
     reason = NULL;
 #endif
+#endif
 finish:
     if (f_close(&file) != FR_OK)
         reason = "file_close";
@@ -136,8 +153,17 @@ finish:
 
 static bool duo_allocate(void)
 {
+#ifdef SDOV_CHAIN
+    uint8_t *oracle = malloc_uncached_aligned(16, SD_BYTES);
+    if (!oracle)
+        return false;
+#endif
     for (unsigned i = 0; i < DUO_BUNDLES; ++i) {
+#ifdef SDOV_CHAIN
+        bundles[i].oracle = oracle;
+#else
         bundles[i].oracle = malloc_uncached_aligned(16, SD_BYTES);
+#endif
         uint8_t *base = malloc_uncached_aligned(4096, SD_BYTES + 4096 + 16);
         if (!bundles[i].oracle || !base)
             return false;
@@ -218,6 +244,12 @@ static unsigned mid_smoke(void)
 }
 #endif
 
+#ifdef SDOV_CHAIN
+typedef struct {
+    unsigned first, jobs, band, head, ack;
+} chain_release;
+#endif
+
 typedef struct {
     case_result common;
     uint32_t a_end;
@@ -238,12 +270,38 @@ typedef struct {
 #ifdef SDOV_MID
     mid_result mid;
 #endif
+#ifdef SDOV_CHAIN
+    bool chain;
+    unsigned releases;
+    chain_release release[2 * DUO_BUNDLES - 1];
+#endif
 #ifdef SDOV_TAIL_RELEASE
     tail_release_clock tail;
 #endif
 } duo_result;
 
-#ifdef SDOV_SLICE
+#ifdef SDOV_CHAIN
+static bool chain_dispatch(duo_result *d, unsigned expert, unsigned band, unsigned observed,
+                           unsigned offset, unsigned *sent)
+{
+    unsigned next, ack, jobs;
+    do {
+        next = *sent / DUO_JOBS;
+        ack = next == expert ? EXTENT_SECTORS : offset / SECTOR_BYTES;
+        jobs = chain_jobs(d->chain, expert, band, observed, ack, *sent);
+        if (!jobs)
+            break;
+        if (d->releases >= sizeof(d->release) / sizeof(d->release[0]) ||
+            !publish(&d->common, bundles[next].lba, *sent, jobs, next, CART_SCRATCH))
+            return false;
+        d->release[d->releases++] = (chain_release){
+            *sent, jobs, expert * BANDS + band, observed, ack
+        };
+        *sent += jobs;
+    } while (*sent < DUO_BUNDLES * DUO_JOBS);
+    return true;
+}
+#elif defined(SDOV_SLICE)
 static bool slice_dispatch(duo_result *d, duo_policy policy, unsigned observed,
                            unsigned band, unsigned acked, uint32_t b_lba,
                            unsigned b_cart, unsigned *sent)
@@ -278,7 +336,13 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
     unsigned sent = DUO_JOBS, observed = 0;
     r->start = stamp();
 #ifdef SDOV_SLICE
+#ifdef SDOV_CHAIN
+    (void)policy;
+    const unsigned b_cart = CART_SCRATCH;
+    d->release[d->releases++] = (chain_release){0, DUO_JOBS, 0, 0, 0};
+#else
     const unsigned b_cart = duo_cart[policy == DUO_SINGLE ? 0 : 1];
+#endif
     if (!publish(r, run[0].lba, 0, DUO_JOBS, 0, CART_SCRATCH))
 #else
     if (!publish(r, run[0].lba, 0, DUO_JOBS, 0))
@@ -306,7 +370,10 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
         while (band < BANDS) {
             if (stamp() - r->start >= TICKS_FROM_MS(2500))
                 return false;
-#ifdef SDOV_SLICE
+#ifdef SDOV_CHAIN
+            if (!chain_dispatch(d, b, band, observed, offset, &sent))
+                return false;
+#elif defined(SDOV_SLICE)
             /* Offset advances only after a clean synchronous ACK or lookahead join.
              * Once B starts, A's full extent has completed PI and consumption. */
             const unsigned acked = b ? EXTENT_SECTORS : offset / SECTOR_BYTES;
@@ -470,6 +537,9 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
     return observed == DUO_BUNDLES * DUO_JOBS;
 }
 
+#ifdef SDOV_CHAIN
+#include "q8_sd_chain.inc"
+#else
 #if defined(SDOV_ORDER) || defined(SDOV_GATED_LOOK)
 typedef struct {
     uint8_t winners[DUO_BUNDLES][BANDS];
@@ -879,3 +949,4 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
     }
     return 0;
 }
+#endif

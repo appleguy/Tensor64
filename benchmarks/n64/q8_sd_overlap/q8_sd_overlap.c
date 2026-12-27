@@ -32,7 +32,12 @@ static const uint16_t hybrid_prefix[] = {
 
 #ifdef SDOV_DUO
 enum {
-    DUO_BUNDLES = 2, DUO_B_CART = 0x02140000,
+#ifdef SDOV_CHAIN
+    DUO_BUNDLES = 4,
+#else
+    DUO_BUNDLES = 2,
+#endif
+    DUO_B_CART = 0x02140000,
     DUO_JOBS = sizeof(hybrid_prefix) / sizeof(hybrid_prefix[0]) - 1,
     DUO_BANDS = DUO_BUNDLES * BANDS,
 };
@@ -48,7 +53,7 @@ static const unsigned duo_window[] = {2 * SD_BYTES, 3 * SD_BYTES};
 static const unsigned duo_window[] = {WINDOW_BYTES, 0};
 #endif
 
-#if defined(SDOV_ORDER) || (defined(SDOV_GATED_LOOK) && defined(__mips__))
+#if defined(SDOV_ORDER) || (defined(SDOV_GATED_LOOK) && defined(__mips__) && !defined(SDOV_CHAIN))
 static unsigned duo_order_source(unsigned ordinal, unsigned reverse)
 {
     return ordinal ^ reverse;
@@ -80,6 +85,27 @@ static bool duo_ready(duo_policy policy, unsigned head, unsigned band)
 #ifdef SDOV_SLICE
 enum { SLICE_PREFIX_JOBS = 6, SLICE_PREFIX_SECTORS = 1382 };
 
+#ifdef SDOV_CHAIN
+#define CHAIN_ARMS "pair0/chain1/chain2/pair3"
+
+static unsigned chain_jobs(bool chain, unsigned expert, unsigned band, unsigned observed,
+                           unsigned acked, unsigned sent)
+{
+    const unsigned next = sent / DUO_JOBS, posted = sent % DUO_JOBS;
+    if (next == DUO_BUNDLES)
+        return 0;
+    if (posted == SLICE_PREFIX_JOBS)
+        return acked == EXTENT_SECTORS ? DUO_JOBS - SLICE_PREFIX_JOBS : 0;
+    if (!chain && next == 2)
+        return expert == 2 && band == 0 && acked == EXTENT_SECTORS ? DUO_JOBS : 0;
+    if (next == expert + 1 && observed >= expert * DUO_JOBS + 9 &&
+        acked >= SLICE_PREFIX_SECTORS)
+        return SLICE_PREFIX_JOBS;
+    return 0;
+}
+#endif
+
+#if !defined(SDOV_CHAIN) || !defined(__mips__)
 static unsigned slice_jobs(duo_policy policy, unsigned head, unsigned sectors, unsigned posted)
 {
     if (!posted && head >= 9) {
@@ -92,6 +118,7 @@ static unsigned slice_jobs(duo_policy policy, unsigned head, unsigned sectors, u
         return DUO_JOBS - SLICE_PREFIX_JOBS;
     return 0;
 }
+#endif
 
 #ifdef SDOV_BRIDGE
 #ifdef SDOV_MID
@@ -658,13 +685,18 @@ int main(int argc, char **argv)
         for (unsigned j = 0; j < BANDS; ++j) {
             unsigned end = offset + band_size(j);
             while (offset < end) {
+#ifdef SDOV_CHAIN
+                offset += burst_size(duo_cart[0] + offset, end - offset);
+#else
                 offset += burst_size(duo_cart[b] + offset, end - offset);
+#endif
                 ++chunks;
             }
         }
         assert(chunks == 37 && offset == SD_BYTES);
 #ifdef SDOV_GATED_LOOK
-        assert(duo_window[b] == SD_BYTES * (2 + b));
+        assert(duo_window[b % (sizeof(duo_window) / sizeof(duo_window[0]))] ==
+               SD_BYTES * (2 + b % (sizeof(duo_window) / sizeof(duo_window[0]))));
         for (unsigned band = 1, end = band_size(0); band < BANDS; ++band) {
             end += band_size(band);
             unsigned fence = b * DUO_JOBS + extent_job_fence(&extent_plans[HYBRID_PLAN], end);
@@ -680,7 +712,24 @@ int main(int argc, char **argv)
     assert(!duo_ready(DUO_DRAIN, 11, 27) && duo_ready(DUO_DRAIN, 11, 28));
     assert(!duo_ready(DUO_HEAD, 10, 0) && duo_ready(DUO_HEAD, 11, 0));
     assert(!duo_ready(DUO_EARLY, 8, 0) && duo_ready(DUO_EARLY, 9, 0));
+#ifdef SDOV_CHAIN
+    for (unsigned expert = 0; expert < DUO_BUNDLES - 1; ++expert) {
+        unsigned first = (expert + 1) * DUO_JOBS, head = expert * DUO_JOBS + 9;
+        assert(!chain_jobs(true, expert, 20, head - 1, 1382, first));
+        assert(!chain_jobs(true, expert, 20, head, 1381, first));
+        assert(chain_jobs(true, expert, 20, head, 1382, first) == 6);
+        assert(!chain_jobs(true, expert, 27, head, 2447, first + 6));
+        assert(chain_jobs(true, expert, 27, head, 2448, first + 6) == 5);
+        assert(chain_jobs(true, expert + 1, 0, head, 2448, first + 6) == 5);
+    }
+    assert(!chain_jobs(false, 1, 27, 22, 2448, 22));
+    assert(!chain_jobs(false, 2, 0, 22, 2447, 22));
+    assert(chain_jobs(false, 2, 0, 22, 2448, 22) == 11);
+    assert(!chain_jobs(true, 3, 27, 44, 2448, 44));
+    puts("SDOV,HOST_CHAIN,windows=4,bands=112,pi=148,jobs=44,prefix=6,tail=5,pair_barrier=exact");
+#else
     puts("SDOV,HOST_DUO,bands=56,pi=74,jobs=22,dispatch=exact");
+#endif
 #if defined(SDOV_BRIDGE)
     unsigned sent = DUO_JOBS;
     assert(!slice_jobs(DUO_SINGLE, 9, SLICE_PREFIX_SECTORS - 1, 0));
@@ -1971,6 +2020,8 @@ int main(void)
     t64_crash_recovery_install();
 #ifdef SDOV_ORDER
     t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
+#elif defined(SDOV_CHAIN)
+    t64_status_init("q8_sd_chain", T64_BUILD_SHA);
 #elif defined(SDOV_MID)
     t64_status_init("q8_sd_mid", T64_BUILD_SHA);
 #elif defined(SDOV_BRIDGE)
@@ -2070,6 +2121,11 @@ int main(void)
 #elif defined(SDOV_CROSS)
     debugf("SDOV,CROSS_PLAN,weights=ordinal,slots=ordinal,input=original/cross,classes=post_sweep\n");
 #endif
+#elif defined(SDOV_CHAIN)
+    debugf("SDOV,CHAIN_PLAN,arms=" CHAIN_ARMS ",windows=4896/7344/4896/7344,"
+           "jobs=44,bands=112,pi=148,calls=2304,head=9,prefix_jobs=6,prefix_sectors=1382,"
+           "tail_jobs=5,poll_us=50,recorder=off,clear=0x%08lx\n",
+           (unsigned long)(uintptr_t)rsp_consume_clear);
 #elif defined(SDOV_DUO)
     debugf("SDOV,DUO_PLAN,arms="
 #ifdef SDOV_ORDER
