@@ -325,7 +325,8 @@ def engine_fixture():
 
 def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False, extent=False,
                window=False, rsp=False, look=False, late=False, watch=False, live=False, scan=False,
-               resident=False):
+               resident=False, retire=False):
+    scan = scan or retire
     watch = watch or scan
     look = look or watch or live or resident
     rsp = rsp or look
@@ -352,7 +353,9 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
         rows.append(sd.LOOK_PLAN)
     if watch:
         rows.append(sd.WATCH_PLAN)
-    if scan:
+    if retire:
+        rows.extend([sd.WINDOW_SCAN, sd.RETIRE_PLAN])
+    elif scan:
         rows.append(sd.SCAN_PLAN)
     rows.append("SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1")
     plans = [(0, 65536), (2097152, 65536)]
@@ -384,7 +387,9 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
         names = (sd.PAIRED["resident"] if resident else sd.LIVE_CASES if live else
                  sd.LOOK_CASES if look else sd.JOIN_CASES if join else
                  sd.CONSUMER_CASES if consumer else sd.CASES)
-        for no, name in enumerate(names * (2 if watch else 1)):
+        for no, name in enumerate(names * (4 if retire else 2 if watch else 1)):
+            dense = retire and no >= 8
+            release = 2589400 if dense else 2597300
             key = f"case={name},bg={bg}"
             if extent:
                 rows.append(f"SDOV,PREFILL,case={name},source_lba=65537,sectors=2448,"
@@ -414,7 +419,9 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                     rows.append(f"SDOV,PUB,{key},first={sent},jobs={n},lo={t%2**32},hi={(t+3)%2**32}")
                     pubs += 1
                     t += 4
-                    if watch:
+                    if retire:
+                        t += release-4
+                    elif watch:
                         t += 20000
                     sent += n
                 previous = band
@@ -511,16 +518,21 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                         t += 3
                         empties += 1
             polls = (1+int(late) if look else 22 if jobs == 153 else jobs) + empties
-            polls += int(scan)
+            polls += int(scan) + int(dense)
             rows.append(f"SDOV,CASE_END,{key},end={t%2**32},issue={3*pubs},observe={2*polls},"
                         f"total={t%2**32+10},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0")
             if rsp:
                 rows[-1] += ",rsp_bad=0"
             if watch:
-                on = (no & 1) ^ (no >> 2)
+                on = (no & 1) ^ ((no >> 2) & 1)
+                if retire:
+                    rows.append(f"SDOV,RETIRE,case={name},dense={int(dense)},entered=1,"
+                                f"begin=2449990,end={release-7},index=1,reads={1+int(dense)},"
+                                "before=0,after=11,pi=0x0")
                 events = [(-75, 4, 0x6201)]
                 for j in range(11):
-                    events.extend([(50+j*1000, 5, 3), (900+j*1000, 5, 0)])
+                    shift = 2589300-10900 if retire and j == 10 else 0
+                    events.extend([(50+j*1000+shift, 5, 3), (900+j*1000+shift, 5, 0)])
                 events.append((t % 2**32+85, 4, 0x6202))
                 prev, triples = 0, []
                 for ts, kind, value in events:
@@ -536,8 +548,11 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                          f"MARK,{name},tag=0x6201,lo={2**32-90},hi={2**32-80}",
                          f"MARK,{name},tag=0x6202,lo={t%2**32+70},hi={t%2**32+80}"]
                 if scan:
-                    rows += [f"SDOV,POLL,case={name},index=0,lo=14990,hi=14992,status=0x8b00800b",
-                             f"SDOV,POLL,case={name},index=1,lo=19994,hi=19996,status=0x800b000b"]
+                    rows.append(f"SDOV,POLL,case={name},index=0,lo=14990,hi=14992,status=0x8b00800b")
+                    if dense:
+                        rows.append(f"SDOV,POLL,case={name},index=1,lo=2587990,hi=2587992,status=0x8b00800b")
+                    tick = release-10 if retire else 19994
+                    rows.append(f"SDOV,POLL,case={name},index={1+int(dense)},lo={tick},hi={tick+2},status=0x800b000b")
                 if on:
                     rows.append(f"TRC,{name},events={len(triples)},lost=0,full=0,control=0x09")
                     rows.extend("TE " + " ".join(triples[j:j+10]) for j in range(0, len(triples), 10))
@@ -545,7 +560,7 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                 omit = max(0, empties-512)
                 rows[-1] += (f",checksum_bad=0,empty={empties},empty_omitted={omit},"
                              f"empty_omitted_count={2*omit}")
-    terminal = (sd.END if watch else sd.JOIN_END if join or rsp else sd.WINDOW_END if window else
+    terminal = (sd.RETIRE_END if retire else sd.END if watch else sd.JOIN_END if join or rsp else sd.WINDOW_END if window else
                 sd.CADENCE_END if cadence or volume or extent else sd.END)
     return ("\n".join(rows + [terminal]) + "\n").encode()
 
@@ -707,6 +722,7 @@ class Capture(unittest.TestCase):
                        "sd-look": b"T64STATUS1T64WORK1sd-look",
                        "sd-watch": b"T64STATUS1T64WORK1sd-watch",
                        "sd-scan": b"T64STATUS1T64WORK1sd-scan",
+                       "sd-retire": b"T64STATUS1T64WORK1sd-retire",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1196,6 +1212,27 @@ class Capture(unittest.TestCase):
                      (b"index=0,lo=14990", b"index=1,lo=14990")]:
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-scan", raw.replace(a, b, 1))
+
+    def test_terminal_window_is_a_visibility_diagnostic(self):
+        raw = sd_fixture(retire=True)
+        result = self.invoke("sd-retire", output=raw)["result"]
+        self.assertTrue(result["trace_usable"])
+        self.assertFalse(result["throughput_usable"])
+        self.assertNotIn("summary", result)
+        self.assertEqual(len(result["contrasts"]), 4)
+        for i, c in enumerate(result["cases"]):
+            p = c["probe"]
+            self.assertEqual(p["reads"], 1 if i < 8 else 2)
+            self.assertEqual(p["reached_by_single"], i >= 8)
+            if c["watch"]["on"]:
+                self.assertEqual(p["fixed_in_window"], i < 8)
+        self.invoke("idle", output=IDLE, start="sd-retire", after=self.out / "capture.json")
+        for a, b in [(b"reads=2", b"reads=1"), (b"after=11", b"after=10"),
+                     (b"pi=0x0", b"pi=0x1"), (b"begin=2449990", b"begin=2449989"),
+                     (b"dense=1,", b"dense=0,"), (b"single=2597300", b"single=2597301"),
+                     (b"lo=2587990", b"lo=2587989"), (b"cases=16", b"cases=8")]:
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-retire", raw.replace(a, b, 1))
 
     def test_sd_watch_balances_recorder_with_identical_prefetch_rules(self):
         raw = sd_fixture(watch=True)

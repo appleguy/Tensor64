@@ -39,6 +39,7 @@ TERMINALS = {
     "sd-look": q8_sd_log.JOIN_END,
     "sd-watch": q8_sd_log.END,
     "sd-scan": q8_sd_log.END,
+    "sd-retire": q8_sd_log.RETIRE_END,
     "sd-live": q8_sd_log.JOIN_END,
     "sd-resident": q8_sd_log.JOIN_END,
     "pipe": q8_pipe_log.END,
@@ -68,7 +69,8 @@ def terminals(fixture):
     if fixture in ("pi", "phase", "mixed", "anchor", "dither", "holdout"):
         return (TERMINALS[fixture], q8_pi_log.FALLBACK)
     if fixture in ("sd", "cadence", "consumer", "volume", "join", "engine", "stream", "extent",
-                   "pace", "window", "sd-rsp", "sd-look", "sd-watch", "sd-live", "sd-scan", "sd-resident"):
+                   "pace", "window", "sd-rsp", "sd-look", "sd-watch", "sd-live", "sd-scan",
+                   "sd-retire", "sd-resident"):
         return (TERMINALS[fixture], q8_sd_log.FALLBACK)
     return (TERMINALS[fixture],)
 
@@ -126,8 +128,8 @@ def verify(fixture, data, *, diagnose_splits=False):
                                 holdout=fixture == "holdout")
     if fixture == "engine":
         return q8_sd_engine.verify(relevant)
-    if fixture in ("sd-watch", "sd-scan"):
-        return q8_sd_stream.verify_watch(relevant, scan=fixture == "sd-scan")
+    if fixture in ("sd-watch", "sd-scan", "sd-retire"):
+        return q8_sd_stream.verify_watch(relevant, scan=fixture != "sd-watch", retire=fixture == "sd-retire")
     if fixture in ("sd-live", "sd-resident"):
         return q8_sd_log.verify(relevant, paired=fixture[3:])
     if fixture in ("stream", "pace"):

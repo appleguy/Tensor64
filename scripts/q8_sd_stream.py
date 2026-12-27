@@ -133,10 +133,54 @@ def _scan(rows, case):
     case.update(poll_spans=polls, release_brackets=brackets)
 
 
-def _watch(rows, case, i, *, scan=False):
+def _quiet_window(case, record, dense):
+    """Check that the hold displaced work only at an idle dispatch boundary."""
+    if (record["case"] != case["case"] or record["dense"] != dense or
+            record["entered"] not in (0, 1)):
+        raise ValueError("incorrect terminal probe arm")
+    case["probe"] = record
+    if not record["entered"]:
+        if any(record[k] for k in ("begin", "end", "index", "reads", "before", "after", "pi")):
+            raise ValueError("interval recorded for absent intervention")
+        return
+    begin, end = ((record[k]-case["origin_count"]) & MASK for k in ("begin", "end"))
+    index, n = record["index"], record["reads"]
+    polls = case["poll_spans"]
+    if not (sd.QUIET_AT <= begin <= end <= case["total_count"] and index+n <= len(polls)):
+        raise ValueError("terminal probe bounds")
+    events = case["consumer_spans"] + case["transfers"]
+    before = polls[index-1]["head"] if index else 0
+    after = polls[index+n-1]["head"] if n else before
+    if ((before, after) != (record["before"], record["after"]) or
+            (index and polls[index-1]["hi"] > begin) or
+            (index+n < len(polls) and polls[index+n]["lo"] < end) or
+            any(t["end"] > begin and t.get("launch_lo", t["start"]) < end for t in events)):
+        raise ValueError("probe crossed PI, consume, or a non-window read")
+    target = sd.DENSE_AT if dense else sd.SINGLE_AT
+    finish = len(case["observed_ticks"])
+    expected = before < finish and not (record["pi"] & 7) and begin < target
+    if bool(n) != expected or (n and not dense and n != 1):
+        raise ValueError("unexpected number of window reads")
+    record.update(start_count=begin, end_count=end, hold_count=end-begin)
+    if not n:
+        return
+    sample = polls[index:index+n]
+    if (not target <= sample[0]["lo"] < sample[-1]["hi"] <= end or
+            (dense and after < finish and end < sd.STOP_AT) or
+            (dense and n > 1 and sample[-2]["hi"] >= sd.STOP_AT)):
+        raise ValueError("terminal poll window disagrees with plan")
+    record.update(first_count=sample[0]["lo"], first_head=sample[0]["head"],
+                  poll_count=sum(p["hi"]-p["lo"] for p in sample),
+                  reached_by_single=any(p["head"] == finish and p["hi"] <= sd.SINGLE_AT
+                                        for p in sample))
+
+
+def _watch(rows, case, i, *, scan=False, retire=False):
     name = case["case"]
+    if retire:
+        probe = sd.record(next(rows, ""), "RETIRE", "case dense entered begin end index reads before after pi")
     r = sd.record(next(rows, ""), "WATCH", "case on vi_in vi_out start reg stable clear")
-    on = (i & 1) ^ (i >> 2)
+    on = (i & 1) ^ ((i >> 2) & 1)
     if (r["case"] != name or r["start"] != case["origin_count"] or
             r["on"] != on or r["clear"] != 1 or r["vi_in"] >> 1 != 89 or r["vi_out"] > 1023):
         raise ValueError("incorrect recorder arm, phase or origin")
@@ -151,6 +195,8 @@ def _watch(rows, case, i, *, scan=False):
                 markers=[x, y])
     if scan:
         _scan(rows, case)
+    if retire:
+        _quiet_window(case, probe, i >= 8)
     if not on:
         if r["reg"] or r["stable"]:
             raise ValueError("unexpected recorder activity")
@@ -173,6 +219,13 @@ def _watch(rows, case, i, *, scan=False):
             # sees the old HEAD establishes a lower bound on release latency.
             j["release_delay_count"] = (max(0, window["lower"]-b), window["upper"]+1-a)
             j["old_head_after_close"] = window["lower"] > b
+        if retire and probe["reads"]:
+            p = case["poll_spans"][probe["index"]]
+            earliest, latest = case["trace"]["jobs"][-1]["endpoint_count"]
+            lo = p["lo"]-latest
+            hi = p["hi"]+1-earliest
+            probe.update(first_after_close=(lo, hi), fixed_in_window=not probe["dense"] and
+                         7500 <= lo <= hi <= 8500)
 
 
 def _contrast(look, serial):
@@ -192,14 +245,7 @@ def _contrast(look, serial):
                 launches=look["launch_ids"], jobs=jobs)
 
 
-def verify_watch(lines, *, scan=False):
-    def read_case(rows, case, index):
-        _watch(rows, case, index, scan=scan)
-
-    result = sd.verify(lines, watch=read_case, scan=scan)
-    if not result["timing_usable"]:
-        return result
-    cases = result["cases"]
+def _recorder_effect(cases):
     effects = {}
     for policy in ("serial", "look"):
         pairs = []
@@ -211,11 +257,30 @@ def verify_watch(lines, *, scan=False):
         effects[policy] = dict(wall=mean(p["wall"] for p in pairs),
                                head=mean(p["head"] for p in pairs), pairs=pairs)
     effects["interaction"] = {k: effects["look"][k]-effects["serial"][k] for k in ("wall", "head")}
-    result["recorder_effect"] = effects
+    return effects
+
+
+def verify_watch(lines, *, scan=False, retire=False):
+    def read_case(rows, case, index):
+        _watch(rows, case, index, scan=scan or retire, retire=retire)
+
+    result = sd.verify(lines, watch=read_case, scan=scan or retire, retire=retire)
+    if not result["timing_usable"]:
+        return result
+    cases = result["cases"]
+    if retire:
+        # These runs contain an intentional hold. Never export their wall
+        # difference as a throughput saving.
+        result.pop("summary")
+        result["throughput_usable"] = False
+        result["recorder_effect"] = dict(single=_recorder_effect(cases[:8]),
+                                         dense=_recorder_effect(cases[8:]))
+    else:
+        result["recorder_effect"] = _recorder_effect(cases)
     result["trace_usable"] = all(not c["trace"]["problems"] for c in cases if c["watch"]["on"])
     if result["trace_usable"]:
         contrasts = []
-        for i in (0, 1):
+        for i in range(len(cases)//4):
             by_policy = {c["policy"]: c for c in cases if c["watch"]["on"] and c["block"] == i}
             contrasts.append(_contrast(by_policy["look"], by_policy["serial"]))
         result["contrasts"] = contrasts
