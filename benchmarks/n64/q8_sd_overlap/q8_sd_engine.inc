@@ -8,7 +8,9 @@ typedef struct {
     bool stable;
 } engine_run;
 
+#ifndef SDOV_WATCH
 static engine_poll engine_log[ENGINE_POLLS];
+#endif
 static _Alignas(16) uint16_t engine_words[2 * ENGINE_EVENTS];
 
 static unsigned engine_vi(void)
@@ -37,6 +39,7 @@ static bool engine_fw_wait(void)
     return !(raw & (1u << 30));
 }
 
+#ifndef SDOV_WATCH
 static bool engine_stock_prepare(uint32_t lba)
 {
     return !list_active && !engine_recording && engine_fw_wait() &&
@@ -70,6 +73,7 @@ static bool engine_list_prepare(uint32_t lba, unsigned sectors)
     return dma(words, SL_RING, 16, false, false, &prep);
 }
 #endif
+#endif
 
 static bool engine_mark(span *s, unsigned tag)
 {
@@ -79,7 +83,7 @@ static bool engine_mark(span *s, unsigned tag)
     return ok;
 }
 
-#ifndef SDOV_STREAM
+#if !defined(SDOV_STREAM) && !defined(SDOV_WATCH)
 static bool engine_request(engine_run *r, bool stock)
 {
     r->submit.start = stamp();
@@ -122,6 +126,7 @@ static bool engine_snapshot(engine_run *r)
     return true;
 }
 
+#ifndef SDOV_WATCH
 /* Explicitly replace the previous bytes in cart SDRAM with a different
  * contiguous part of the same file. Verify this fill before timing so that
  * a no-op read cannot pass by inheriting the preceding case. */
@@ -145,17 +150,20 @@ static bool engine_prefill(uint32_t lba)
     return ok && engine_verify(JOB_BYTES, JOB_BYTES);
 }
 #endif
+#endif
 
 static void engine_dump(const char *name, const engine_run *r, bool record)
 {
     for (unsigned i = 0; i < 2; ++i)
         debugf("MARK,%s,tag=0x%04x,lo=%lu,hi=%lu\n", name, OPEN_TAG+i,
                (unsigned long)r->mark[i].start, (unsigned long)r->mark[i].end);
+#ifndef SDOV_WATCH
     for (unsigned i = 0; i < r->polls; ++i) {
         const engine_poll *p = &engine_log[i];
         debugf("SDOV,POLL,case=%s,index=%u,lo=%lu,hi=%lu,status=0x%08lx\n", name, i,
                (unsigned long)p->interval.start, (unsigned long)p->interval.end, (unsigned long)p->raw);
     }
+#endif
     if (!record)
         return;
     debugf("TRC,%s,events=%u,lost=%u,full=%u,control=0x09\n", name, r->events,
@@ -211,7 +219,7 @@ static bool engine_start(engine_run *r, bool record)
 
 #ifdef SDOV_STREAM
 #include "q8_sd_stream.inc"
-#else
+#elif !defined(SDOV_WATCH)
 static bool engine_case(const char *name, uint32_t lba, bool stock, unsigned sectors,
                         bool record, bool warm)
 {

@@ -586,7 +586,7 @@ static _Alignas(16) uint32_t ring[4 * RING_SLOTS];
 static uint8_t *oracle, *expert, *background;
 static uint32_t boot_timing[4];
 static bool timing_tuned, list_active, fast_armed;
-#ifdef SDOV_ENGINE
+#if defined(SDOV_ENGINE) || defined(SDOV_WATCH)
 enum { ENGINE_TRACE = 0x1fff001c, ENGINE_DATA = 0x1ffe1000 };
 static bool engine_recording;
 #endif
@@ -712,7 +712,7 @@ static bool join_expert_lookahead(event *e)
 
 static bool stop_and_disarm(void)
 {
-#ifdef SDOV_ENGINE
+#if defined(SDOV_ENGINE) || defined(SDOV_WATCH)
     if (engine_recording) {
         if (!cart_write(ENGINE_TRACE, 0x54000000u))
             return false;
@@ -896,9 +896,10 @@ finish:
     return reason;
 }
 
-#ifdef SDOV_ENGINE
+#if defined(SDOV_ENGINE) || defined(SDOV_WATCH)
 #include "q8_sd_engine.inc"
-#else
+#endif
+#ifndef SDOV_ENGINE
 static bool add_event(case_result *r, event e)
 {
     if (r->used == RECORD_CAPACITY) {
@@ -1324,7 +1325,11 @@ static bool measure(const char *name, uint32_t lba, unsigned bg, bool consume)
     case_result r = {.consume = consume};
     const bool full = false;
 #elif defined(SDOV_RSP_LOOKAHEAD)
+#ifdef SDOV_WATCH
+static bool measure(const char *name, uint32_t lba, bool lookahead, unsigned bg, bool record)
+#else
 static bool measure(const char *name, uint32_t lba, bool lookahead, unsigned bg)
+#endif
 {
     case_result r = {.lookahead = lookahead};
     const bool full = false;
@@ -1352,16 +1357,29 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
     fast_armed = true;
     bool armed = cart_write(FAST_CTL, 0x53430006u) &&
                  cart_read(FAST_CTL, &fast) && (fast >> 16) == 0x5b06;
+#ifdef SDOV_WATCH
+    /* Keep CPU launch phase and MMIO markers identical with the recorder off.
+     * No profiling reads, USB or trace fetches inside the measured region. */
+    engine_run watch = {0};
+    bool ok = armed && open_empty_list() && engine_start(&watch, record) &&
+              run_case(&r, lba, full, bg);
+    watch.vi_out = engine_vi();
+#else
     bool ok = armed && open_empty_list() && run_case(&r, lba, full, bg);
+#endif
 #ifdef SDOV_RSP
     if (!ok)
         r.end = stamp();
 #else
     r.end = stamp();
 #endif
+#ifdef SDOV_WATCH
+    bool cleanup_failed = !engine_finish(&watch, record, ok && engine_mark(&watch.mark[1], CLOSE_TAG));
+#else
     bool cleanup_failed = !stop_and_disarm();
     if (cleanup_failed)
         recovery_disarm();
+#endif
     enable_interrupts();
 
     unsigned sd_bad = 0, pi_bad = 0;
@@ -1426,6 +1444,13 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
            name, bg, (unsigned long)r.end, (unsigned long)r.issue, (unsigned long)r.observe,
            (unsigned long)(r.end - r.start), r.polls, sd_bad, pi_bad, disarmed, r.overflow,
            errors, rsp_errors);
+#ifdef SDOV_WATCH
+    debugf("SDOV,WATCH,case=%s,on=%d,vi_in=%u,vi_out=%u,start=%lu,reg=0x%04x,stable=%d,clear=%d\n",
+           name, record, watch.vi_in, watch.vi_out, (unsigned long)r.start,
+           watch.reg, watch.stable, !cleanup_failed);
+    if (!cleanup_failed)
+        engine_dump(name, &watch, record);
+#endif
 #else
     debugf("SDOV,CASE_END,case=%s,bg=%u,end=%lu,issue=%lu,observe=%lu,total=%lu,polls=%u,"
            "sd_bad=%u,pi_bad=%u,disarmed=%d,overflow=%d,errors=%u\n",
@@ -1454,7 +1479,7 @@ static const char *probe_cart(bool *usb_safe)
         *usb_safe = false;
         return "list_not_idle";
     }
-#ifdef SDOV_ENGINE
+#if defined(SDOV_ENGINE) || defined(SDOV_WATCH)
     if (!cart_read(ENGINE_TRACE, &status) || status >> 16 != 0x0800)
         return "recorder_not_idle";
 #endif
@@ -1466,7 +1491,9 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
-#ifdef SDOV_RSP_LOOKAHEAD
+#ifdef SDOV_WATCH
+    t64_status_init("q8_sd_watch", T64_BUILD_SHA);
+#elif defined(SDOV_RSP_LOOKAHEAD)
     t64_status_init("q8_sd_rsp_look", T64_BUILD_SHA);
 #elif defined(SDOV_RSP)
     t64_status_init("q8_sd_rsp", T64_BUILD_SHA);
@@ -1513,6 +1540,9 @@ int main(void)
 #endif
 #ifdef SDOV_RSP_LOOKAHEAD
     debugf("SDOV,RSP_LOOK_PLAN,arms=serial0/look1/look2/serial3,release=band,depth=1,chunk=file_first\n");
+#endif
+#ifdef SDOV_WATCH
+    debugf("SDOV,WATCH_PLAN,control=0x09,vi_target=178,record=0101/1010\n");
 #endif
 #elif defined(SDOV_CADENCE)
     debugf("SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16\n");
@@ -1590,6 +1620,9 @@ int main(void)
 #ifdef SDOV_EXTENT
 #ifdef SDOV_RSP
         prepare_rsp_consumer();
+#ifdef SDOV_WATCH
+        data_cache_hit_writeback_invalidate(engine_words, sizeof(engine_words));
+#endif
 #endif
         int source_sector = prefill_source(oracle);
         if (source_sector < 0) {
@@ -1621,7 +1654,12 @@ int main(void)
 #else
         for (unsigned bg = 0; bg <= BACKGROUND_BYTES && !errors; bg += BACKGROUND_BYTES) {
 #endif
+#ifdef SDOV_WATCH
+            for (unsigned j = 0; j < 8 && !errors; ++j) {
+                unsigned i = j & 3;
+#else
             for (unsigned i = 0; i < 4 && !errors; ++i) {
+#endif
 #ifdef SDOV_EXTENT
                 if (!prefill_scratch(names[i], lba, (unsigned)source_sector)) {
                     ++errors;
@@ -1629,7 +1667,9 @@ int main(void)
                 }
 #endif
                 ++cases;
-#ifdef SDOV_RSP_LOOKAHEAD
+#ifdef SDOV_WATCH
+                errors += !measure(names[i], lba, i == 1 || i == 2, bg, (i & 1) ^ (j >> 2));
+#elif defined(SDOV_RSP_LOOKAHEAD)
                 errors += !measure(names[i], lba, i == 1 || i == 2, bg);
 #elif defined(SDOV_CONSUMER)
                 errors += !measure(names[i], lba, bg, i == 1 || i == 2);
