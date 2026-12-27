@@ -16,6 +16,9 @@ CONSUMER_PLAN = ("SDOV,CONSUMER_PLAN,background=2097152,bursts=16384/32768,"
 VOLUME_PLAN = ("SDOV,VOLUME_PLAN,background=0/1048576/1572864,burst=32768,"
                "guard=16,empty_limit=512")
 VOLUMES = (0, 1 << 20, 3 << 19)
+JOIN_PLAN = "SDOV,JOIN_PLAN,background=2097152,burst=32768,guard=16,empty_limit=512"
+JOIN_END = "SDOV,END,mode=image_c,cases=4,errors=0"
+JOIN_CASES = ("serial0", "overlap1", "overlap2", "serial3")
 CONSUMER_CASES = ("off0", "on1", "on2", "off3")
 INTERVALS = (16384, 32768, 65536)
 FALLBACK = "SDOV,END,mode=fallback,cases=0,errors=0"
@@ -53,10 +56,25 @@ def calibration(rows):
     return bands
 
 
-def trial(rows, name, bg, lba, stride=BURST, *, cal=None):
+def _consume(r, origin, cal, i):
+    start, scan, end = ((r[k]-origin) & MASK for k in ("lo", "scan", "hi"))
+    if (r["ok"] != 1 or not start <= scan < end < 2**31 or
+            any(r[k] != cal[i][k] for k in ("band", "offset", "bytes", "sum"))
+            or r["expected"] != r["sum"]):
+        raise ValueError("incorrect band checksum or order")
+    return dict(band=i, start=start, scan=scan, end=end, count=end-start,
+                invalidate_count=scan-start, scan_count=end-scan)
+
+
+def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False):
     profiled = cal is not None
-    enabled = profiled and name.startswith("on")
-    if profiled:
+    enabled = join or profiled and name.startswith("on")
+    overlap = join and name.startswith("overlap")
+    if join:
+        arm = record(next(rows, ""), "JOIN_ARM", "case bg overlap")
+        if arm != dict(case=name, bg=bg, overlap=int(overlap)):
+            raise ValueError("wrong PI join arm")
+    elif profiled:
         arm = record(next(rows, ""), "CONSUMER_ARM", "case bg enabled")
         if arm != dict(case=name, bg=bg, enabled=int(enabled)):
             raise ValueError("wrong consumer arm")
@@ -66,6 +84,7 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None):
     origin = header["start"]
     observed, published, ready, pi = [], [], [], []
     polls, cpu, idle = [], [], []
+    joins, need_poll = [], False
     issued = poll_busy = head_batches = last = background = part = offset = 0
     cut = SIZES[0]
     extra = {"PUB": "first jobs lo hi", "HEAD": "first jobs lo hi head",
@@ -77,6 +96,8 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None):
         extra["CONSUME"] = "band offset bytes lo scan hi sum expected ok"
         extra["IDLE"] = "lo hi"
         extra["CASE_END"] += " checksum_bad empty empty_omitted empty_omitted_count"
+    if join:
+        extra["JOIN"] = "index band offset bytes lo start launched wait end hi status ok"
     for line in rows:
         tag = line.split(",", 2)[1] if line.startswith("SDOV,") else ""
         if tag not in extra:
@@ -84,12 +105,15 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None):
         r = record(line, tag, "case bg " + extra[tag])
         if (r["case"], r["bg"]) != (name, bg):
             raise ValueError("interleaved SD overlap cases")
+        if need_poll and tag != "HEAD":
+            raise ValueError("expected a poll after the transfer")
+        need_poll = False
         if tag == "CASE_END":
             break
-        lo, hi = ("start", "end") if tag == "PI" else ("lo", "hi")
+        lo, hi = ("start", "end") if tag in ("PI", "JOIN") else ("lo", "hi")
         start, end = ((r[k] - origin) & MASK for k in (lo, hi))
         outer_start, outer_end = start, end
-        if profiled and tag == "PI":
+        if profiled and tag in ("PI", "JOIN"):
             outer_start, outer_end = ((r[k]-origin) & MASK for k in ("lo", "hi"))
             if r["ok"] != 1 or r["status"] & 7:
                 raise ValueError("busy or failed payload read")
@@ -98,8 +122,13 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None):
         last = outer_end
         sent, seen = len(published), len(observed)
         room = min(CREDITS - (sent - seen), JOBS - sent)
-        if enabled and len(cpu) < len(ready) and tag not in ("HEAD", "CONSUME"):
-            raise ValueError("missing consumption before next dispatch")
+        pending = enabled and len(cpu) < len(ready)
+        if pending and tag != "HEAD":
+            expected = "JOIN" if join and background < bg else "CONSUME"
+            if tag != expected:
+                raise ValueError("missing consumption before next dispatch")
+        if join and tag in ("PI", "JOIN") and seen < sent:
+            need_poll = True
         if tag == "PUB":
             if not room or (r["first"], r["jobs"]) != (sent, room):
                 raise ValueError("wrong publication or ring overrun")
@@ -125,13 +154,36 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None):
             idle.append(dict(start=start, end=end))
         elif tag == "CONSUME":
             i = len(cpu)
-            scan = (r["scan"] - origin) & MASK
-            if (not enabled or i >= len(ready) or r["ok"] != 1 or not start <= scan < end or
-                    any(r[k] != cal[i][k] for k in ("band", "offset", "bytes", "sum"))
-                    or r["expected"] != r["sum"]):
-                raise ValueError("incorrect band checksum or order")
-            cpu.append(dict(band=i, start=start, scan=scan, end=end, count=end-start,
-                            invalidate_count=scan-start, scan_count=end-scan))
+            if not pending:
+                raise ValueError("unexpected consumption")
+            cpu.append(_consume(r, origin, cal, i))
+        elif tag == "JOIN":
+            # JOIN reports the PI observation bracket. Its checksum is nested
+            # only in the overlap arm. No second cart operation is legal here.
+            i = len(cpu)
+            launched, wait = ((r[k] - origin) & MASK for k in ("launched", "wait"))
+            if (not pending or background >= bg or not start < launched <= wait <= end or
+                    (r["index"], r["band"], r["offset"], r["bytes"]) !=
+                    (background//stride, i, BG_OFFSET+background % BURST, stride)):
+                raise ValueError("invalid joined background transfer")
+            row = record(next(rows, ""), "CONSUME", "case bg " + extra["CONSUME"])
+            if (row["case"], row["bg"]) != (name, bg):
+                raise ValueError("interleaved joined checksum")
+            work = _consume(row, origin, cal, i)
+            if overlap:
+                if not launched <= work["start"] < work["end"] <= wait:
+                    raise ValueError("checksum outside overlap window")
+            elif work["start"] < outer_end:
+                raise ValueError("serial checksum before PI acknowledgement")
+            cpu.append(work)
+            last = max(outer_end, work["end"])
+            joins.append(dict(band=i, start=start, launched=launched, wait=wait,
+                              end=end, span=end-start, wait_count=end-wait,
+                              wall=last-outer_start, status=r["status"]))
+            pi.append(dict(kind="background", index=r["index"], part=0, offset=r["offset"],
+                           bytes=stride, start=start, end=end, lo=outer_start, hi=outer_end,
+                           status=r["status"], joined_band=i))
+            background += stride
         else:
             if room:
                 raise ValueError("PI before pending refill")
@@ -166,7 +218,10 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None):
     if r["disarmed"] != 1 or any(r[k] for k in ("sd_bad", "pi_bad", "errors", "overflow")):
         raise ValueError("guest validation or shutdown failure")
     total = (r["end"] - origin) & MASK
-    busy = sum(p["end"] - p["start"] for p in pi)
+    # In joined arms completion is first observed at the wait. Subtract the
+    # nested CPU span exactly once for an exclusive host accounting partition.
+    nested = sum(cpu[j["band"]]["count"] for j in joins) if overlap else 0
+    busy = sum(p["end"] - p["start"] for p in pi) - nested
     if not (last <= total < 2**31 and total == r["total"] and r["issue"] == issued
             and r["polls"] >= head_batches and poll_busy <= r["observe"]
             and issued + r["observe"] + busy <= total):
@@ -193,6 +248,12 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None):
                       empty_omitted_count=r["empty_omitted_count"], idle_spans=idle,
                       marked_idle_count=idle_time, pi_setup_count=pre, pi_ack_count=post,
                       unmarked_count=remainder)
+        if join:
+            if omitted:
+                raise ValueError("incomplete joined poll trace")
+            detail.update(overlap=overlap, joins=joins, nested_count=nested,
+                          joined_wait_count=sum(j["wait_count"] for j in joins),
+                          joined_wall_count=sum(j["wall"] for j in joins))
     return dict(case=name, background_bytes=bg, burst_bytes=stride, origin_count=origin,
                 total_count=total, issue_count=issued, observe_count=r["observe"],
                 polls=r["polls"], head_batches=head_batches, pi_count=busy,
@@ -200,14 +261,15 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None):
                 observed_ticks=observed, band_ready_ticks=ready, transfers=pi, **detail)
 
 
-def verify(lines, *, cadence=False, consumer=False, volume=False):
-    consumer = consumer or volume
+def verify(lines, *, cadence=False, consumer=False, volume=False, join=False):
+    consumer = consumer or volume or join
     rows = iter(lines)
     if next(rows, "") != BOOT:
         raise ValueError("wrong SD overlap image")
     if cadence and next(rows, "") != CADENCE_PLAN:
         raise ValueError("wrong background cadence plan")
-    if consumer and next(rows, "") != (VOLUME_PLAN if volume else CONSUMER_PLAN):
+    plan = JOIN_PLAN if join else VOLUME_PLAN if volume else CONSUMER_PLAN
+    if consumer and next(rows, "") != plan:
         raise ValueError("wrong consumer plan")
     if lines[-1] == FALLBACK:
         reason = record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
@@ -221,7 +283,9 @@ def verify(lines, *, cadence=False, consumer=False, volume=False):
     cases, deltas = [], []
     cal = calibration(rows) if consumer else None
     plans = [(2**21, n) for n in INTERVALS] if cadence else [(0, BURST), (2**21, BURST)]
-    if volume:
+    if join:
+        plans = [(2**21, 32768)]
+    elif volume:
         plans = [(n, 32768) for n in VOLUMES]
     elif consumer:
         plans = [(2**21, n) for n in INTERVALS[:2]]
@@ -229,10 +293,10 @@ def verify(lines, *, cadence=False, consumer=False, volume=False):
         if volume:
             if record(next(rows, ""), "VOLUME", "bg burst") != dict(bg=bg, burst=stride):
                 raise ValueError("unexpected background volume")
-        elif (cadence or consumer) and record(next(rows, ""), "CADENCE", "burst")["burst"] != stride:
+        elif not join and (cadence or consumer) and record(next(rows, ""), "CADENCE", "burst")["burst"] != stride:
             raise ValueError("unexpected background cadence")
-        group = [trial(rows, name, bg, lba, stride, cal=cal)
-                 for name in (CONSUMER_CASES if consumer else CASES)]
+        names = JOIN_CASES if join else CONSUMER_CASES if consumer else CASES
+        group = [trial(rows, name, bg, lba, stride, cal=cal, join=join) for name in names]
         cases.extend(group)
         if consumer:
             off, on = group[::3], group[1:3]
@@ -251,8 +315,12 @@ def verify(lines, *, cadence=False, consumer=False, volume=False):
                            band_mean_count=mean(t["total_count"] for t in band),
                            full_first_count=mean(t["band_ready_ticks"][0] for t in full),
                            band_first_count=mean(t["band_ready_ticks"][0] for t in band)))
-    if next(rows, "") != (CADENCE_END if cadence or volume else END) or next(rows, None) is not None:
+    terminal = JOIN_END if join else CADENCE_END if cadence or volume else END
+    if next(rows, "") != terminal or next(rows, None) is not None:
         raise ValueError("unexpected SD terminal or trailing records")
+    if join:
+        return dict(mode="image_c", timing_usable=True, lba=lba, cases=cases, calibration=cal,
+                    overlap_minus_serial=deltas[0])
     if consumer:
         return dict(mode="image_c", timing_usable=True, lba=lba, cases=cases, calibration=cal,
                     on_minus_off=deltas)

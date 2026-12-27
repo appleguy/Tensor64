@@ -34,7 +34,7 @@ static unsigned burst_size(unsigned offset, unsigned remaining)
 #if defined(SDOV_VOLUME) || !defined(__mips__)
 static const unsigned volumes[] = {0, 1024 * 1024, 1536 * 1024};
 #endif
-#ifndef SDOV_VOLUME
+#if !defined(SDOV_VOLUME) && !defined(SDOV_JOIN)
 static const unsigned intervals[] = {16384, 32768,
 #ifndef SDOV_CONSUMER
                                      PI_LIMIT,
@@ -45,6 +45,14 @@ static unsigned background_offset(unsigned pos)
 {
     return ROM_OFFSET + pos % PI_LIMIT;
 }
+
+#if defined(SDOV_JOIN) || !defined(__mips__)
+enum { JOIN_BYTES = 32768 };
+static bool can_join(unsigned bg, unsigned total)
+{
+    return bg < total && total - bg >= JOIN_BYTES;
+}
+#endif
 
 static unsigned guard_errors(const volatile uint8_t *data, unsigned bytes)
 {
@@ -138,6 +146,16 @@ int main(int argc, char **argv)
     }
     set_guards(dst, 0);
     assert(!guard_errors(dst, 0));
+    for (unsigned consumed = 0; consumed <= BACKGROUND_BYTES; consumed += JOIN_BYTES) {
+        unsigned pos = consumed, joined = 0;
+        for (unsigned i = 0; i < BANDS && can_join(pos, BACKGROUND_BYTES); ++i) {
+            assert(background_offset(pos) + JOIN_BYTES <= ROM_OFFSET + PI_LIMIT);
+            pos += JOIN_BYTES;
+            ++joined;
+        }
+        assert(pos <= BACKGROUND_BYTES && (joined == BANDS || pos == BACKGROUND_BYTES));
+        assert(!can_join(pos, pos) && !can_join(pos, pos + JOIN_BYTES - 1));
+    }
     for (unsigned a = 0; a < sizeof(intervals)/sizeof(intervals[0]); ++a) {
         unsigned n = intervals[a];
         set_guards(dst, PI_LIMIT);
@@ -234,6 +252,9 @@ typedef enum { PUB, HEAD, PI_EXPERT, PI_BACKGROUND
 #ifdef SDOV_CONSUMER
                , CONSUME, IDLE
 #endif
+#ifdef SDOV_JOIN
+               , JOIN
+#endif
 } event_kind;
 typedef struct {
     span time;
@@ -243,6 +264,9 @@ typedef struct {
     span outer;
     uint32_t sum, scan;
     bool ok;
+#ifdef SDOV_JOIN
+    uint32_t launched, wait_start;
+#endif
 #endif
 } event;
 typedef struct {
@@ -253,6 +277,9 @@ typedef struct {
     unsigned empty, empty_omitted;
     uint32_t empty_omitted_count;
     bool consume;
+#ifdef SDOV_JOIN
+    bool overlap;
+#endif
 #endif
 } case_result;
 
@@ -533,7 +560,11 @@ static bool capture_pi(case_result *r, event e, void *dest)
     return add_event(r, e) && e.ok;
 }
 
+#ifdef SDOV_JOIN
+static __attribute__((noinline)) event checksum_event(unsigned band, unsigned end)
+#else
 static bool consume_band(case_result *r, unsigned band, unsigned end)
+#endif
 {
     unsigned bytes = band_size(band);
     unsigned offset = end - bytes;
@@ -545,7 +576,46 @@ static bool consume_band(case_result *r, unsigned band, unsigned end)
     e.scan = stamp();
     e.sum = sum_words(cached, bytes);
     e.time.end = stamp();
+#ifdef SDOV_JOIN
+    return e;
+}
+
+/* Both arms move the same background burst to the same scheduling point.
+ * No register access to the cart, list or timing controls between launch and
+ * join. The DMA destination is the uncached background allocation. Only the
+ * completed, disjoint expert allocation is read by checksum_event(). */
+static __attribute__((noinline)) bool join_band(case_result *r, unsigned band,
+                                                unsigned end, unsigned pos)
+{
+    event e = {.kind = JOIN, .first = pos / JOIN_BYTES, .part = band,
+               .offset = background_offset(pos), .n = JOIN_BYTES};
+    event cpu;
+    e.outer.start = stamp();
+    if (!select_timing(true))
+        return false;
+    e.time.start = stamp();
+    *PI_DRAM_ADDR = (uintptr_t)(background + pos) & 0x1fffffffu;
+    *PI_CART_ADDR = ROM_PI + e.offset;
+    MEMORY_BARRIER();
+    *PI_WR_LEN = JOIN_BYTES - 1;
+    e.launched = stamp();
+    if (r->overlap)
+        cpu = checksum_event(band, end);
+    e.wait_start = stamp();
+    bool idle = pi_idle();
+    e.time.end = stamp();
+    e.time.status = *PI_STATUS;
+    e.ok = idle && !(e.time.status & 7);
+    *PI_STATUS = e.ok ? 2 : 3;
+    e.outer.end = stamp();
+    if (!e.ok)
+        return false;
+    if (!r->overlap)
+        cpu = checksum_event(band, end);
+    return add_event(r, e) && add_event(r, cpu);
+#else
     return add_event(r, e);
+#endif
 }
 
 static unsigned calibrate_consumer(void)
@@ -635,7 +705,19 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
         }
         if (observed < sent && !poll(r, &observed, sent))
             return false;
-#ifdef SDOV_CONSUMER
+#ifdef SDOV_JOIN
+        if (finished != BANDS) {
+            if (can_join(bg, bg_bytes)) {
+                if (!join_band(r, finished, offset, bg))
+                    return false;
+                bg += JOIN_BYTES;
+                if (observed < sent && !poll(r, &observed, sent))
+                    return false;
+            } else if (!add_event(r, checksum_event(finished, offset))) {
+                return false;
+            }
+        }
+#elif defined(SDOV_CONSUMER)
         if (r->consume && finished != BANDS && !consume_band(r, finished, offset))
             return false;
 #endif
@@ -664,6 +746,15 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
 #endif
             break;
 #ifdef SDOV_CONSUMER
+#ifdef SDOV_JOIN
+        case JOIN:
+            debugf("SDOV,JOIN,case=%s,bg=%u,index=%u,band=%u,offset=0x%08x,bytes=%u,"
+                   "lo=%lu,start=%lu,launched=%lu,wait=%lu,end=%lu,hi=%lu,status=0x%08lx,ok=%d\n",
+                   name, bg, e->first, e->part, e->offset, e->n, (unsigned long)e->outer.start,
+                   lo, (unsigned long)e->launched, (unsigned long)e->wait_start, hi,
+                   (unsigned long)e->outer.end, (unsigned long)e->time.status, e->ok);
+            break;
+#endif
         case CONSUME:
             debugf("SDOV,CONSUME,case=%s,bg=%u,band=%u,offset=0x%08x,bytes=%u,lo=%lu,scan=%lu,hi=%lu,"
                    "sum=0x%08lx,expected=0x%08lx,ok=%d\n",
@@ -692,7 +783,12 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
     }
 }
 
-#ifdef SDOV_CONSUMER
+#ifdef SDOV_JOIN
+static bool measure(const char *name, uint32_t lba, unsigned bg, bool overlap)
+{
+    const bool consume = true, full = false;
+    case_result r = {.consume = true, .overlap = overlap};
+#elif defined(SDOV_CONSUMER)
 static bool measure(const char *name, uint32_t lba, unsigned bg, bool consume)
 {
     case_result r = {.consume = consume};
@@ -752,7 +848,11 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
     }
     checksum_bad += consumed != (consume ? BANDS : 0);
     errors += checksum_bad != 0;
+#ifdef SDOV_JOIN
+    debugf("SDOV,JOIN_ARM,case=%s,bg=%u,overlap=%d\n", name, bg, overlap);
+#else
     debugf("SDOV,CONSUMER_ARM,case=%s,bg=%u,enabled=%d\n", name, bg, consume);
+#endif
 #endif
     debugf("SDOV,CASE,case=%s,bg=%u,lba=%lu,start=%lu\n",
            name, bg, (unsigned long)lba, (unsigned long)r.start);
@@ -812,7 +912,9 @@ int main(void)
     if (usb_safe)
         debug_init_usblog();
     debugf("SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=320x128x16\n");
-#ifdef SDOV_VOLUME
+#ifdef SDOV_JOIN
+    debugf("SDOV,JOIN_PLAN,background=2097152,burst=32768,guard=16,empty_limit=%u\n", EMPTY_LIMIT);
+#elif defined(SDOV_VOLUME)
     debugf("SDOV,VOLUME_PLAN,background=0/1048576/1572864,burst=32768,guard=16,empty_limit=%u\n", EMPTY_LIMIT);
 #elif defined(SDOV_CONSUMER)
     debugf("SDOV,CONSUMER_PLAN,background=2097152,bursts=16384/32768,guard=16,empty_limit=%u\n", EMPTY_LIMIT);
@@ -859,7 +961,9 @@ int main(void)
     if (reason) {
         debugf("SDOV,UNSUPPORTED,reason=%s\n", reason);
     } else {
-#ifdef SDOV_CONSUMER
+#ifdef SDOV_JOIN
+        static const char *const names[] = {"serial0", "overlap1", "overlap2", "serial3"};
+#elif defined(SDOV_CONSUMER)
         static const char *const names[] = {"off0", "on1", "on2", "off3"};
 #else
         static const char *const names[] = {"full0", "band1", "band2", "full3"};
@@ -869,7 +973,11 @@ int main(void)
         errors += calibrate_consumer();
 #endif
         data_cache_hit_writeback_invalidate(ring, sizeof(ring));
-#ifdef SDOV_VOLUME
+#ifdef SDOV_JOIN
+        {
+            unsigned bg = BACKGROUND_BYTES;
+            background_stride = JOIN_BYTES;
+#elif defined(SDOV_VOLUME)
         for (unsigned b = 0; b < sizeof(volumes)/sizeof(volumes[0]) && !errors; ++b) {
             unsigned bg = volumes[b];
             background_stride = 32768;
