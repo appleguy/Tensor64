@@ -190,7 +190,7 @@ def pipe_fixture(tuned=False):
 
 
 def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, full=False, mixed=False,
-                  resident=False):
+                  resident=False, banks=False):
     lean = lean or full or resident
     pipeline = pipeline or lean
     period = period or pipeline
@@ -206,7 +206,7 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
         if full:
             modes = ("serial", "retimed", "retimed", "serial")
         if mixed:
-            modes = ("retimed",) * 4
+            modes = ("retimed",) * (8 if banks else 4)
         if resident:
             modes = ("retimed", "resident", "adjusted", "adjusted", "resident", "retimed")
             if full:
@@ -284,17 +284,24 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
     return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
 
 
-def head_sd_fixture():
+def head_sd_fixture(banks=False):
     # Dense timestamps start at zero. The outer interval crosses Count wrap
     # in each case, with no SD status read crossed by any dense operation.
     mix = runner.logs.q8_mixed_log
-    head = deque(dense_fixture(lean=True, mixed=True).decode().splitlines())
-    rows = [head.popleft() for _ in range(13)] + [mix.PLAN]
-    for i, (sec, cart) in enumerate(zip(mix.OFFSETS, mix.CART)):
+    head = deque(dense_fixture(lean=True, mixed=True, banks=banks).decode().splitlines())
+    rows = [head.popleft() for _ in range(13)] + [mix.BANK_PLAN if banks else mix.PLAN]
+    for i, (sec, cart) in enumerate(zip(mix.OFFSETS, mix.BANK_CART if banks else mix.CART)):
         rows.append(f"MIX,WINDOW,index={i},file_sector={sec},lba={100000+sec},cart={cart},sectors=2448")
     rows.extend(head.popleft() for _ in range(3))
-    for n, name in enumerate(mix.ARMS):
+    arms = mix.BANK_ARMS if banks else mix.ARMS
+    for n, name in enumerate(arms):
         serial = name.startswith("serial")
+        jobs = 33
+        if banks:
+            bank, parts = (0 if n in (0, 3, 4, 7) else 2), (3 if n in (0, 1, 6, 7) else 4)
+            jobs = (39, 51)[parts-3]
+            rows.append(f"MIX,BANK,case={name},bank={bank},parts={parts},jobs={jobs},"
+                        f"cart=0x0{bank}800000")
         for tag in ("PREFILL", "CHECK"):
             for i, sec in enumerate(mix.OFFSETS):
                 source = f"source_lba={100001+sec}," if tag == "PREFILL" else ""
@@ -305,22 +312,23 @@ def head_sd_fixture():
         def stamp(t):
             return (t-initial) & mix.MASK
 
-        visits = [(0, 200, 0), (20, 51000, 33)] if serial else [(0, 64400, 33)]
+        visits = [(0, 200, 0), (20, 51000, jobs)] if serial else [(0, 64400, jobs)]
         last = visits[-1][1]
         rows.append(f"MIX,CASE,pass={n},case={name},start={stamp(0)},post_lo={stamp(0)},"
                     f"post_hi={stamp(90)},guest_done={stamp(last)},head_lo={stamp(last-20)},"
                     f"head_hi={stamp(last)},end={stamp(end)},total={end},fast=0x5b060012,ok=1")
         events = [(-75, 4, 0x6201)]
-        for i in range(33):
-            events.extend((i*1500+offset, 5, v) for offset, v in
-                          ((270, 2), (300, 3), (1400, 2), (1430, 0)))
+        for i in range(jobs):
+            period = 1200 if banks else 1500
+            events.extend((i*period+offset, 5, v) for offset, v in
+                          ((270, 2), (300, 3), (period-100, 2), (period-70, 0)))
         events.append((end+75, 4, 0x6202))
         rows += [f"MIX,TRACE,case={name},vi_in=52,vi_out=106,stable=1,clear=1,"
                  f"reg={0x8800+len(events)*2},fast_sampled=1,fast_ok=1,dumped=1",
-                 f"MIX,POLLS,case={name},total={visits[-1][0]+1},retained={len(visits)},head=33"]
+                 f"MIX,POLLS,case={name},total={visits[-1][0]+1},retained={len(visits)},head={jobs}"]
         for idx, hi, seen in visits:
             rows.append(f"MIX,POLL,case={name},index={idx},lo={stamp(hi-20)},hi={stamp(hi)},"
-                        f"status=0x{0x80000021+(seen<<16):08x},head={seen}")
+                        f"status=0x{0x80000000+jobs+(seen<<16):08x},head={seen}")
         rows += [f"MARK,{name},tag=0x6201,lo={stamp(-90)},hi={stamp(-60)}",
                  f"MARK,{name},tag=0x6202,lo={stamp(end+60)},hi={stamp(end+90)}",
                  f"TRC,{name},events={len(events)},lost=0,full=0,control=0x0b"]
@@ -334,7 +342,7 @@ def head_sd_fixture():
             rows.append(head.popleft())
             if rows[-1].startswith("Q8PIPE,CHECK,"):
                 break
-    rows.append("MIX,END,mode=image_c,cases=4,errors=0")
+    rows.append(f"MIX,END,mode=image_c,cases={len(arms)},errors=0")
     return ("\n".join(rows + list(head) + [""])).encode()
 
 
@@ -1585,6 +1593,7 @@ class Capture(unittest.TestCase):
                        "full-head": b"T64STATUS1T64WORK1full-head",
                        "full-resident": b"T64STATUS1T64WORK1full-resident",
                        "head-sd": b"T64STATUS1T64WORK1head-sd",
+                       "head-banks": b"T64STATUS1T64WORK1head-banks",
                        "pace": b"T64STATUS1T64WORK1pace",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
@@ -1975,6 +1984,33 @@ class Capture(unittest.TestCase):
         self.assertLess(result["summary"]["raw_shift_lo"], 0)
         self.assertGreater(result["summary"]["raw_shift_hi"], 0)
         self.assertEqual([len(c["trace"]["jobs"]) for c in result["cases"]], [33]*4)
+
+    def test_dense_independent_bank_cut_and_wrap(self):
+        result = self.invoke("head-banks", output=head_sd_fixture(True))["result"]
+        self.assertTrue(result["timing_usable"] and result["trace_usable"])
+        cases = result["cases"]
+        self.assertEqual([len(c["trace"]["jobs"]) for c in cases], [39, 39, 51, 51, 51, 51, 39, 39])
+        self.assertEqual(set(result["summary"]), {"s3", "d3", "s4", "d4"})
+        for near, far in ((0, 1), (3, 2), (4, 5), (7, 6)):
+            a, b = (cases[i]["layout"] for i in (near, far))
+            self.assertEqual(a["sectors_per_window"], b["sectors_per_window"])
+            self.assertEqual(sum(a["sectors_per_window"]), 2448)
+            self.assertEqual([x ^ y for x, y in zip(a["destinations"], b["destinations"])],
+                             [1 << 25]*3)
+
+    def test_dense_bank_mutations(self):
+        raw = head_sd_fixture(True)
+        for old, new in ((b"cart=0x02800000", b"cart=0x00800000"),
+                         (b"parts=4,jobs=51", b"parts=4,jobs=39"),
+                         (b"d4_2,bank=2", b"d4_2,bank=0"),
+                         (b"head=51", b"head=50"), (b"mode=image_c,cases=8", b"mode=image_c,cases=4"),
+                         (b"status=0x80330033", b"status=0x80330027"),
+                         (b"guard=0", b"guard=1"), (b"lost=0", b"lost=1")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("head-banks", raw.replace(old, new, 1))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("head-sd", raw)
 
     def test_mixed_dense_head_rejects_alias_poll_or_order_errors(self):
         raw = head_sd_fixture()

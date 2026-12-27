@@ -94,6 +94,7 @@ TERMINALS = {
     "full-head": q8_pipe_log.END,
     "full-resident": q8_pipe_log.END,
     "head-sd": q8_pipe_log.END,
+    "head-banks": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,", "MIX,")
@@ -235,8 +236,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return q8_sd_log.verify(relevant, paired=fixture[3:])
     if fixture in ("stream", "pace"):
         return q8_sd_stream.verify(relevant, pace=fixture == "pace")
-    if fixture == "head-sd":
-        return q8_mixed_log.verify(relevant)
+    if fixture in ("head-sd", "head-banks"):
+        return q8_mixed_log.verify(relevant, banks=fixture == "head-banks")
     full = fixture in ("full-head", "full-resident")
     resident = fixture in ("period-resident", "full-resident")
     tiled = full or resident or fixture in ("period-tile", "period-tile-clear", "period-tile-lean")
