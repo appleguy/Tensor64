@@ -73,20 +73,29 @@ class Phase:
             work = min(64, rows-i)*columns
             size = work//32*(2+4*bits)
             wait = self.buffers[-2] if len(self.buffers) >= 2 else None
+            measured_consume = cold is not None and isinstance(self.cold_transport, image_c_sd.ConsumedExpertReplay)
             if cold is None:
                 fetched = self.add(label+".pi", PI_SETUP_US+size/self.pi,
                                    ("pi",)+self.cart, ready, wait, self.last_pi)
             else:
                 origin, first_band = cold
-                delay, bursts = self.cold_transport.band(first_band + i//64)
+                band = first_band + i//64
+                delay, bursts = self.cold_transport.band(band)
                 head = self.add_ticks(label+".head", delay, (), origin)
                 parents = (head, wait, self.last_pi)
+                if measured_consume and not self.cold_transport.prefetch:
+                    parents += (data,)
                 for part, cost in enumerate(bursts):
                     suffix = ".pi" if part + 1 == len(bursts) else f".pi.part{part}"
                     fetched = self.add_ticks(label+suffix, cost, ("pi",), *parents)
                     parents = (fetched,)
             self.last_pi = fetched
-            data = self.add(label+".dot", work/self.mmac, ("rsp",), data, fetched)
+            if measured_consume:
+                resources = ("cpu", "rsp") if self.cold_transport.prefetch else ("cpu", "rsp", "pi")
+                data = self.add_ticks(label+".dot", self.cold_transport.consumer_ticks[band],
+                                      resources, data, fetched)
+            else:
+                data = self.add(label+".dot", work/self.mmac, ("rsp",), data, fetched)
             self.buffers.append(data)
         return data
 
@@ -219,7 +228,8 @@ def solve(arm, bits, deep):
     return result
 
 
-def compare_image_c_history(control, receipts, *, slots=None, fixed_ticks=None):
+def compare_image_c_history(control, receipts, *, slots=None, fixed_ticks=None,
+                            consumer_service=None, prefetch=False):
     """Pair full and per-band fences on each source HEAD trace and route history."""
     extent_summary = None
     if isinstance(receipts, dict):
@@ -255,7 +265,11 @@ def compare_image_c_history(control, receipts, *, slots=None, fixed_ticks=None):
         observed = tuple(receipt["observed_ticks"])
         layer_ticks = {}
         for fence, full in (("full_bundle", True), ("per_band", False)):
-            transport = image_c_sd.ExpertReplay(observed, full, ends)
+            if consumer_service is None:
+                transport = image_c_sd.ExpertReplay(observed, full, ends)
+            else:
+                consume, pi = consumer_service[receipt["case"]]
+                transport = image_c_sd.ConsumedExpertReplay(observed, full, ends, consume, pi, prefetch)
             layer_ticks[fence] = [
                 experts(bits, 1, "image_c", W8_MMAC_S, n,
                         cold_transport=transport).makespan_ticks for n in range(TOP + 1)
@@ -264,6 +278,8 @@ def compare_image_c_history(control, receipts, *, slots=None, fixed_ticks=None):
         result = dict(case=receipt["case"], background_bytes=receipt["background_bytes"],
                       first_band_head_ticks=first_band_head, bundle_head_ticks=observed[-1],
                       layer_ticks_by_misses=layer_ticks, locality={})
+        if consumer_service is not None:
+            result["cold_consumer_occupancy_count"] = sum(consume)
         if ends is not None:
             pi_replay = benchmark["conditional_pi_replay"]
             result.update(geometry=geometry, descriptor_end_bytes=ends,
@@ -362,7 +378,8 @@ def dense_embedding_pi(token_id, head_start):
     return wall
 
 
-def compare_dense_image_c_history(control, receipts, capture, *, global_merge_count):
+def compare_dense_image_c_history(control, receipts, capture, *, global_merge_count,
+                                  consumer_service=None, prefetch=False):
     if type(global_merge_count) is not int or global_merge_count < 0:
         raise ValueError("expected explicit nonnegative whole-head merge Count")
     head = dense_head_period(capture)
@@ -377,7 +394,8 @@ def compare_dense_image_c_history(control, receipts, capture, *, global_merge_co
                            + ceil(160 * TICK_HZ / 1e6) + embedding + mean(walls)
                            + head["prep_count"] + global_merge_count for context in (128, 384)}
             scenarios[mode] = compare_image_c_history(
-                control, receipts, slots=placement["hot_slots"], fixed_ticks=fixed_ticks)
+                control, receipts, slots=placement["hot_slots"], fixed_ticks=fixed_ticks,
+                consumer_service=consumer_service, prefetch=prefetch)
         placements[kind] = dict(placement=placement, embedding_mean_pi_count=embedding, modes=scenarios)
     return dict(evidence="SIM-WITH-MEASURED-HEAD-PERIOD-AND-OBSERVED-EXPERT-HEAD",
                 head=head, global_merge_count=global_merge_count, placements=placements,
@@ -385,6 +403,69 @@ def compare_dense_image_c_history(control, receipts, capture, *, global_merge_co
                           "RDRAM placement of integrated guest and scratch",
                           "Unimplemented expert and attention service differences",
                           "Shared-card feedback and 250-band timing/VI/cache drift"])
+
+
+def compare_rsp_consumer_history(control, prior, head_capture, *, global_merge_count, observed=None):
+    """Score prior and observed RSP consumers, preserving separate frozen HEAD sources."""
+    prior = prior.get("result", prior)
+    names = tuple(image_c_sd.BENCH_CASES)
+    bundles = {}
+
+    def hybrid(payload):
+        cases = [case for case in payload["cases"] if case["geometry"] == "hybrid"]
+        if (payload["mode"] != "image_c" or not payload["timing_usable"]
+                or payload.get("file_sector") != 2448 or tuple(c["case"] for c in cases) != names):
+            raise ValueError("expected the verified second-window hybrid ABBA cases")
+        return {**payload, "cases": cases}
+
+    prior = hybrid(prior)
+    ends = tuple(accumulate(n * 512 for n in prior["summary"]["hybrid"]["sectors"]))
+
+    def evaluate(label, payload, services, *, prefetch=False):
+        isolated = []
+        for case, before in zip(payload["cases"], prior["cases"], strict=True):
+            name = case["case"]
+            consume, pi = services[name]
+            paired = {}
+            for full in (True, False):
+                replay = image_c_sd.ConsumedExpertReplay(tuple(case["observed_ticks"]), full,
+                                                         ends, consume, pi, prefetch)
+                paired["full_bundle" if full else "per_band"] = replay.transport_wall()
+            actual = case["total_count"] if "consumer_spans" in case else None
+            isolated.append(dict(case=name, schedules=paired, measured_consume_wall_count=actual,
+                                 no_consumer_wall_count=before["total_count"],
+                                 last_head_motion_count=case["observed_ticks"][-1] - before["observed_ticks"][-1],
+                                 terminal_motion_count=None if actual is None else actual - before["total_count"]))
+        bundles[label] = dict(isolated=isolated, integrated=compare_dense_image_c_history(
+            control, payload, head_capture, global_merge_count=global_merge_count,
+            consumer_service=services, prefetch=prefetch))
+
+    for label, count in (("fast", 124_387), ("nominal", 127_343 + 2/3), ("slow", 130_043)):
+        roles = (round(count / 2),) * 16 + (round(count / 3),) * 12
+        service = dict.fromkeys(names, (roles, ()))
+        evaluate("prior_serial_" + label, prior, service)
+        if label == "nominal":
+            evaluate("prior_prefetch_nominal", prior, service, prefetch=True)
+
+    if observed is not None:
+        observed = hybrid(observed.get("result", observed))
+        if observed["summary"]["hybrid"]["sectors"] != prior["summary"]["hybrid"]["sectors"]:
+            raise ValueError("expected identical descriptor geometry in .89 and .95")
+        measured = {case["case"]: image_c_sd.measured_consumer(case) for case in observed["cases"]}
+        evaluate("measured_serial", observed, measured)
+        evaluate("measured_serial_frozen_head", prior, measured)
+        evaluate("forward_prefetch_frozen_measured_head", observed, measured, prefetch=True)
+        for label, extreme in (("fast", min), ("slow", max)):
+            spans = [c["consumer_spans"] for c in observed["cases"]]
+            by_role = {role: extreme(b["count"] for trace in spans for b in trace if b["role"] == role)
+                       for role in ("gate", "up", "down")}
+            costs = (by_role["gate"],) * 8 + (by_role["up"],) * 8 + (by_role["down"],) * 12
+            services = {name: (costs, pi) for name, (_, pi) in measured.items()}
+            evaluate("measured_serial_" + label, observed, services)
+    return dict(evidence="SIM-COLD-CONSUMER-AND-FIXED-HEAD-SENSITIVITY",
+                c128_fixed_body_count=fixed_body(128, "image_c", W8_MMAC_S),
+                c128_all_hot_layer_count=experts((8, 8, 8), 1, "image_c", W8_MMAC_S, 0).makespan_ticks,
+                scenarios=bundles)
 
 
 def compare_padded_head_history(control, capture, *, global_merge_count=None, break_control=False):
@@ -467,6 +548,11 @@ def main():
                                help="compare verified same-linked BREAK control and polling-only")
     physical_head.add_argument("--q8-dense-head-period", type=argparse.FileType("r"), metavar="JSON",
                                help="combine verified dense head period with --image-c-observations")
+    rsp_consumer = parser.add_mutually_exclusive_group()
+    rsp_consumer.add_argument("--image-c-rsp-prior", action="store_true",
+                              help="run .95 consumer shape and bounded prefetch forecasts on .89 HEAD")
+    rsp_consumer.add_argument("--image-c-rsp-observations", type=argparse.FileType("r"), metavar="JSON",
+                              help="also compare measured .95 consumer and HEAD spans")
     parser.add_argument("--q8-global-merge-count", type=int, metavar="COUNT",
                         help="optional whole-head merge service for either physical head replay")
     parser.add_argument("--q8-head-band", nargs=2, type=int, metavar=("LOW", "HIGH"),
@@ -480,15 +566,22 @@ def main():
     head_capture = args.q8_padded_head or args.q8_break_head or args.q8_dense_head_period
     if args.q8_global_merge_count is not None and head_capture is None:
         parser.error("--q8-global-merge-count requires a physical head replay")
+    if (args.image_c_rsp_prior or args.image_c_rsp_observations) and args.q8_dense_head_period is None:
+        parser.error("cold RSP replay requires the dense head period and .89 extent receipt")
     control = read_trace(args.trace)[0][8, "free"]
     if args.q8_dense_head_period is not None:
         if (not args.image_c_observations or args.q8_global_merge_count is None
                 or args.deep or args.probes or args.q8_head_band is not None):
             parser.error("dense head replay requires only an extent receipt and explicit global merge Count")
-        print(json.dumps(compare_dense_image_c_history(
-            control, json.load(args.image_c_observations), json.load(args.q8_dense_head_period),
-            global_merge_count=args.q8_global_merge_count,
-        ), indent=2))
+        extent = json.load(args.image_c_observations)
+        period = json.load(args.q8_dense_head_period)
+        options = {"global_merge_count": args.q8_global_merge_count}
+        if args.image_c_rsp_prior or args.image_c_rsp_observations:
+            observed = json.load(args.image_c_rsp_observations) if args.image_c_rsp_observations else None
+            replay = compare_rsp_consumer_history(control, extent, period, observed=observed, **options)
+        else:
+            replay = compare_dense_image_c_history(control, extent, period, **options)
+        print(json.dumps(replay, indent=2))
         return
     if head_capture is not None:
         if args.deep or args.probes or args.q8_head_band is not None or args.image_c_observations:

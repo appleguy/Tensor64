@@ -155,6 +155,21 @@ class Tick(unittest.TestCase):
         with self.assertRaises(ValueError):
             ExpertReplay(observed, False, (*ends[:-1], ends[-1] - 512))
 
+    def test_cold_consumer_serializes_pi_and_prefetch_preserves_work(self):
+        sd = v.image_c_sd
+        head = (100,) * 153
+        cost = (10_000,) * len(sd.EXPERT_BANDS)
+        serial = sd.ConsumedExpertReplay(head, False, consumer_ticks=cost)
+        prefetch = sd.ConsumedExpertReplay(head, False, consumer_ticks=cost, prefetch=True)
+        expected = 100 + sum(cost) + sum(sum(serial.band(i)[1]) for i in range(len(cost)))
+        self.assertEqual(serial.transport_wall()["wall"], expected)
+        self.assertLess(prefetch.transport_wall()["wall"], expected)
+        run = v.experts((8, 8, 8), 1, "image_c", 65, 4, cold_transport=serial)
+        self.assertEqual(run.span("bundle0.gate.0.dot").end - run.span("bundle0.gate.0.dot").start,
+                         cost[0])
+        self.assertGreaterEqual(run.span("bundle0.gate.64.pi").start,
+                                run.span("bundle0.gate.0.dot").end)
+
     def test_dense_head_period_keeps_first_fill_and_final_drain_once(self):
         modes = ("larger_first", "checkpoint", "checkpoint", "larger_first")
         capture = dict(mode="image_c", timing_usable=True, board={"bytes": 104448},
