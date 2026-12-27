@@ -298,6 +298,46 @@ def stream_fixture(pace=False):
     return ("\n".join(rows + [stream.END, ""])).encode()
 
 
+def restart_fixture():
+    sd, restart = runner.logs.q8_sd_log, runner.logs.q8_sd_restart
+    rows = [sd.BOOT, restart.PLAN]
+    origin = 2**32-128
+
+    def stamp(t):
+        return (origin+t) & restart.MASK
+
+    for source, offset in zip("ab", (4896, 7344)):
+        lba = 12345+offset
+        rows.append(f"SDOV,FILE,bundle={source},lba={lba},sectors=2448,offset={offset},"
+                    "cart=0x02000000,contiguous=1,block=1")
+        for n, unit in enumerate(restart.ORDER):
+            name, jobs = f"{source}{unit}_{n}", 2048//unit+3
+            end, count = jobs*3000, 4*jobs+2
+            rows += [f"SDOV,PREFILL,case={name},source_lba={lba+1},sectors=2448,chunk=128,tail=16,reads=20,bad=0,ok=1",
+                     f"SDOV,RESTART,case={name},source={source},unit={unit},jobs={jobs},"
+                     f"setup_lo={stamp(-800)},setup_hi={stamp(-700)},stage_lo={stamp(-600)},stage_hi={stamp(-200)},"
+                     f"post_lo={origin},post_hi={stamp(30)},end={stamp(end)},polls={jobs+1},vi_in=178,vi_out=52,"
+                     f"reg=0x{0x8800+2*count:04x},stable=1,clear=1,complete=1,trace_ok=1,readback=1,"
+                     "bytes_bad=0,guard_bad=0,ok=1",
+                     f"MARK,{name},tag=0x6201,lo={stamp(-80)},hi={stamp(-70)}",
+                     f"MARK,{name},tag=0x6202,lo={stamp(end+70)},hi={stamp(end+80)}"]
+            events = [(-75, 4, 0x6201)]
+            for i in range(jobs+1):
+                hi = i*3000 if i else 90
+                raw = (0x80000000 if i == jobs else 0x88008000) | i << 16 | jobs
+                rows.append(f"SDOV,POLL,case={name},index={i},lo={stamp(hi-10)},hi={stamp(hi)},status=0x{raw:08x}")
+                if i < jobs:
+                    events += [(i*3000+d, 5, v) for d, v in ((300, 2), (315, 3), (2550, 2), (2560, 0))]
+            events.append((end+75, 4, 0x6202))
+            previous, triples = 0, []
+            for t, kind, value in events:
+                ticks = round((t+80)*64/30)
+                triples.append(f"{kind}:{ticks-previous}:{value}")
+                previous = ticks
+            rows += [f"TRC,{name},events={count},lost=0,full=0,control=0x09", "TE " + " ".join(triples)]
+    return ("\n".join(rows + [sd.CADENCE_END, ""])).encode()
+
+
 def engine_fixture():
     sd, engine = runner.logs.q8_sd_log, runner.logs.q8_sd_engine
     lines = [sd.BOOT, engine.PLAN, "SDOV,FILE,lba=4096,sectors=2448,contiguous=1,block=1",
@@ -1171,6 +1211,7 @@ class Capture(unittest.TestCase):
                        "sd-chain": b"T64STATUS1T64WORK1sd-chain",
                        "sd-chain-watch": b"T64STATUS1T64WORK1sd-chain-watch",
                        "sd-chain-slots": b"T64STATUS1T64WORK1sd-chain-slots",
+                       "sd-restart": b"T64STATUS1T64WORK1sd-restart",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1576,6 +1617,34 @@ class Capture(unittest.TestCase):
                          (b"events=34", b"events=35"), (b"poll_us=50", b"poll_us=4")):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("stream", raw.replace(old, new, 1))
+
+    def test_restart_equal_sectors_and_poll_wrap(self):
+        raw = restart_fixture()
+        decoded = runner.logs.verify("sd-restart", raw)
+        self.assertTrue(decoded["trace_usable"])
+        self.assertEqual(len(decoded["cases"]), 12)
+        for item in decoded["cases"]:
+            self.assertEqual(len(item["groups"]), 8)
+            self.assertEqual(sum(x["span_ns"] for x in item["groups"]), item["center_ns"])
+            self.assertEqual(item["jobs"], len(item["trace"]["jobs"]))
+            self.assertEqual(item["polls"][0]["head"], 0)
+        self.assertEqual(decoded["summary"]["b64"]["center_per_extra_vs_128"], 3000)
+        self.assertEqual(decoded["summary"]["a128"]["wall_per_extra_vs_256"], 3000)
+        for old, new in ((b"unit=256", b"unit=128"), (b"guard_bad=0", b"guard_bad=1"),
+                         (b"offset=7344", b"offset=4896"), (b"0x800b000b", b"0x800b800b"),
+                         (b"0x8800800b", b"0x8800800a"), (b"readback=1", b"readback=0"),
+                         (b"bad=0,ok=1", b"bad=1,ok=1"), (b"stage_hi=", b"stage_hi=8")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("sd-restart", raw.replace(old, new, 1))
+
+    def test_restart_partial_recorder_preserves_cpu_wall(self):
+        raw = restart_fixture().replace(b"5:32:3", b"5:32:2", 1)
+        self.assertNotEqual(raw, restart_fixture())
+        result = runner.logs.verify("sd-restart", raw)
+        self.assertFalse(result["trace_usable"])
+        self.assertEqual(result["summary"]["a256"]["wall_count"], 33000)
+        self.assertNotIn("center_count", result["summary"]["a256"])
+        self.assertNotIn("center_per_extra_vs_256", result["summary"]["a64"])
 
     def test_engine_recorder_and_poll_domains(self):
         data = self.invoke("engine", output=engine_fixture())["result"]
