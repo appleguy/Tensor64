@@ -85,6 +85,7 @@ IMAGES = {
     "sd-chain-balance": (507904, "4da5613d9653b9dfbb2e24f617251a00089851ca979928a38179a43a2a1710b2"),
     "sd-chain-resident": (507904, "717109899468c8dac6476e81e8daf147df1739354ff9d44de7131028c963fbee"),
     "sd-chain-prefix": (507904, "7857de70c62b3989a35ccfab7216e3257ea1cee4e684c03cde66812e243783fd"),
+    "sd-handoff": (7307264, "4bab3380855dd67c5b411815e1ac2f5ed596c992298cc4896be13f05c0b8eb97"),
     "sd-chain-resident-watch": (507904, "46ead962d3354d8da1acb7fb3bd92411f946ab6e155f5ba0d36b4dc8e9a98d8d"),
     "sd-chain-all-hot": (507904, "50f80403aeeae014c60bf850cb78e8396a10efdce4218de640997949821e3097"),
     "sd-duo": (507904, "335d01d9e02158b0b2bf76e0b98007e92ee3ed18aeec7eee4dd537c2d80a71e9"),

@@ -1,0 +1,189 @@
+"""Check the Image C transition from attention prefetch to gated expert reads.
+
+The list is never reset at the transition. Before demand, HEAD must show all
+eight and idle. Thereafter _case independently reconstructs every publication,
+whole-band release, PI join and owner from the ordinary demand events.
+"""
+from statistics import mean
+
+import q8_sd_log as sd
+import q8_window_log as window
+
+NAMES = ("cold0", "discard1", "hit2", "hit3", "discard4", "cold5")
+SCRATCH, LAND = 0x02d20000, 0x03700000
+OFFSETS = (4896, 7344, 5152, 7600, 10048, 12240, 12496, 17136)
+CODE, RAM_MIN = 0x802501a0, 0xa0257790
+PLAN = ("SDOV,HANDOFF_PLAN,arms=" + "/".join(NAMES) +
+        ",fold=4,step=21,token=31920,code=8,mask=15,early_jobs=0/8/8/8/8/0,pi=43,second=1610483,router=2252109")
+TERMINAL = "SDOV,END,mode=image_c,cases=6,errors=0"
+
+
+def depth(name):
+    return 0 if name.startswith("cold") else 8
+
+
+def hot(name):
+    return (2, 2, 0, 0) if name.startswith("hit") else (0, 0, 0, 0)
+
+
+def demand(name):
+    return 40 - sum(hot(name))
+
+
+def pages(rows, a_lba):
+    """The eight destinations end exactly at the start of the USB reserve."""
+    base = a_lba - OFFSETS[0]
+    if not 0 < base <= 2**32-OFFSETS[-1]-256:
+        raise ValueError("out of range handoff extents")
+    result = []
+    for i, off in enumerate(OFFSETS):
+        r = sd.record(next(rows, ""), "HANDOFF_PAGE", "slot file_sector lba cart sectors")
+        if r != dict(slot=i, file_sector=off, lba=base+off, cart=LAND+i*sd.PAGE, sectors=256):
+            raise ValueError("wrong handoff source, length or landing address")
+        result.append(r)
+    return result
+
+
+def _landing(rows, name, phase):
+    expected = "file" if phase == "post" and depth(name) else "poison"
+    for i in range(8):
+        target = LAND+i*sd.PAGE
+        if next(rows, "") != (f"SDOV,HANDOFF_LANDING,case={name},phase={phase},slot={i},cart={target:#010x},"
+                              f"bytes={sd.PAGE},expect={expected},bad=0,guard=0,ok=1"):
+            raise ValueError("incorrect poison, landing contents or guard")
+    if phase == "post" and next(rows, "") != (f"SDOV,HANDOFF_GUARD,case={name},cart={LAND-512:#010x},"
+                                             "bytes=512,bad=0,ok=1"):
+        raise ValueError("changed lower landing guard")
+
+
+def _read(rows, name, tag, fields):
+    r = sd.record(next(rows, ""), "HANDOFF_"+tag, "case "+fields)
+    if r.pop("case") != name:
+        raise ValueError("interleaved early and demand experiments")
+    return r
+
+
+def _polls(rows, name, t, base):
+    summary = _read(rows, name, "POLLS", "total retained head")
+    n = depth(name)
+    k = summary["retained"]
+    if (summary["head"] != n or not (1 <= k <= min(n+2, summary["total"]) if n else
+                                     k == summary["total"] == t["router_head"] == 0)):
+        raise ValueError("incorrect early list summary")
+    previous, last, head = t["router_lo"], -1, 0
+    kept = []
+    for i in range(k):
+        r = _read(rows, name, "POLL", "index lo hi status head")
+        index, raw, progress = r["index"], r["status"], r["head"]
+        lo, hi = ((r[tag]-base) & sd.MASK for tag in ("lo", "hi"))
+        drained = progress == n and not raw & 0x8000
+        if ((not i and (index or progress != t["router_head"])) or not last < index < summary["total"]
+                or not previous <= lo < hi <= t["join_hi"] or (i and lo-previous < 2343*(index-last))
+                or raw >> 28 != 8 or raw & 63 != n or raw >> 16 & 63 != progress
+                or not head <= progress <= n or (i and head == progress and not drained)
+                or drained != (i == k-1) or (drained and index+1 != summary["total"])):
+            raise ValueError("invalid early HEAD observation or handoff before idle")
+        kept.append(dict(r, lo=lo, hi=hi))
+        previous, last, head = hi, index, progress
+    return dict(summary, visits=kept)
+
+
+def _trains(rows, name, t, base):
+    transfers = []
+    last = t["post_hi"]
+    for i, (band, cart, _, size) in enumerate(window.fragments()):
+        r = _read(rows, name, "PI", "id band cart dram bytes launch_lo len_lo launch_hi join_lo status join_hi")
+        expected = 0x64800 + band*0xd000 + cart-(0x10087000+band*52224)
+        if ((r["id"], r["band"], r["cart"], r["dram"], r["bytes"]) !=
+                (str(i), band, cart, expected, size) or r["status"] & 4):
+            raise ValueError("incorrect attention PI source, page cut, destination or status")
+        for field in window.PI_KEYS:
+            r[field] = (r[field]-base) & sd.MASK
+        lo, length, hi, wait, end = (r[field] for field in window.PI_KEYS)
+        if not last <= lo <= length < hi <= wait < end <= t["router_lo"]:
+            raise ValueError("unordered early PI launches or late join")
+        transfers.append(r)
+        last = end
+    if (transfers[28]["join_hi"] != t["first_done"] or transfers[-1]["join_hi"] != t["second_done"]
+            or transfers[29]["launch_lo"] < t["second_lo"]
+            or _read(rows, name, "PI_CHECK", "bytes bad guard ok") !=
+            dict(bytes=32*52224, bad=0, guard=0, ok=1)):
+        raise ValueError("incorrect PI train endpoint, CRC or guard")
+    return transfers
+
+
+def read(rows, name):
+    _landing(rows, name, "pre")
+    t = _read(rows, name, "TIMING", "early_lo stage_lo stage_hi post_lo post_hi first_done second_lo "
+              "second_done router_lo router_head join_hi switch_lo switch_hi demand_lo demand_hi end_head ok")
+    base = t["early_lo"]
+    # Empty-list control does not record stage stamps. Preserve genuine
+    # zeros on other arms where the Count register may have wrapped.
+    empty_stage = (t["stage_lo"], t["stage_hi"]) == (0, 0)
+    for key in t:
+        if key not in ("router_head", "end_head", "ok"):
+            t[key] = (t[key]-base) & sd.MASK
+    if depth(name):
+        staged = 0 < t["stage_lo"] < t["stage_hi"] <= t["post_lo"] < t["post_hi"]
+    else:
+        staged = empty_stage and t["post_lo"] == t["post_hi"]
+        t["stage_lo"] = t["stage_hi"] = None
+    if (not staged or t["ok"] != 1 or t["end_head"] != depth(name)+demand(name)
+            or not t["post_hi"] < t["first_done"] <= t["second_lo"] < t["second_done"] <= t["router_lo"]
+            <= t["join_hi"] <= t["switch_lo"] < t["switch_hi"] <= t["demand_lo"] < t["demand_hi"] < 2**31
+            or t["second_lo"]-t["post_hi"] < window.SECOND or t["router_lo"]-t["post_hi"] < window.OBSERVE):
+        raise ValueError("incorrect early-list timing, switch or terminal HEAD")
+    polls = _polls(rows, name, t, base)
+    pubs, routes = [], []
+    for _ in range(7):
+        r = _read(rows, name, "DEMAND", "first jobs stage_lo encode_hi stage_hi post_lo post_hi")
+        for field in ("stage_lo", "encode_hi", "stage_hi", "post_lo", "post_hi"):
+            r[field] = (r[field]-base) & sd.MASK
+        if not (t["demand_lo"] <= r["stage_lo"] < r["encode_hi"] < r["stage_hi"]
+                <= r["post_lo"] < r["post_hi"] <= t["demand_hi"]):
+            raise ValueError("invalid demand descriptor stage or TAIL interval")
+        pubs.append(r)
+        # ROUTE rows follow PUB in the guest's event order. Only A and B
+        # may source their first two pages from the joined landing.
+        while (rows.current or "").startswith("SDOV,HANDOFF_ROUTE,"):
+            piece = _read(rows, name, "ROUTE", "band part slot logical cart bytes ready_head")
+            routes.append(dict(piece, publication=len(pubs)))
+    early = _trains(rows, name, t, base)
+    _landing(rows, name, "post")
+    return dict(origin_count=base, timing=t, polls=polls, publications=pubs, routes=routes, transfers=early)
+
+
+def finish(case, early):
+    """Cross-check the early report against independently decoded timed rows."""
+    t = early["timing"]
+    d = t["demand_lo"]
+    if ((case["origin_count"]-early["origin_count"]) & sd.MASK != d
+            or t["demand_hi"]-d != case["total_count"] or len(case["publications"]) != 7
+            or (early["origin_count"]-case["kernel"]["hi"]) & sd.MASK >= 2**31):
+        raise ValueError("demand clock or kernel selection disagrees with handoff")
+    for stage, pub in zip(early["publications"], case["publications"], strict=True):
+        if (stage["first"], stage["jobs"], stage["stage_lo"], stage["post_hi"]) != (
+                pub["first"], pub["jobs"], d+pub["start"], d+pub["end"]):
+            raise ValueError("demand stages disagree with publication")
+    expected = []
+    for x in case["transfers"]:
+        if not LAND <= x["offset"] < LAND+8*sd.PAGE:
+            continue
+        slot, inner = divmod(x["offset"]-LAND, sd.PAGE)
+        expected.append(dict(band=x["index"], part=x["part"], slot=slot, logical=(slot//2)*sd.PAGE+inner,
+                             cart=x["offset"], bytes=x["bytes"], ready_head=8,
+                             publication=sum(p["end"] <= x["start"] for p in case["publications"])))
+    if expected != early["routes"] or sum(x["bytes"] for x in expected) != sum(hot(case["case"]))*sd.PAGE:
+        raise ValueError("handoff route disagrees with landed bytes or publication order")
+    case.update(handoff=early, combined_count=t["demand_hi"], early_count=d,
+                early_post=t["post_hi"], drain_count=t["join_hi"]-t["router_lo"],
+                switch_count=d-t["join_hi"], routed_bytes=sum(x["bytes"] for x in expected))
+
+
+def summarize(result, plan):
+    result["landing"] = plan
+    for name, summary in result["summary"].items():
+        group = [case for case in result["cases"] if case["arm"] == name]
+        for k in ("combined_count", "early_count", "early_post", "drain_count", "switch_count", "routed_bytes"):
+            summary[k] = mean(x[k] for x in group)
+    return result

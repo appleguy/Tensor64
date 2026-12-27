@@ -263,7 +263,8 @@ def _prefix_check(rows, name, phase, file):
 
 
 def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False, buffers=None,
-          probes=False, hot=False, geometry=None, kernel=None, hot_slots=None, prefix_file=None):
+          probes=False, hot=False, geometry=None, kernel=None, hot_slots=None, prefix_file=None,
+          handoff=None):
     chain = name in CHAIN_WATCH_NAMES or buffers is not None
     windows = len(sources) if chain else 2
     cold_windows = 0 if hot_slots else windows - int(hot)
@@ -271,19 +272,23 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     sectors = CHAIN_CUTS[geometry] if geometry else SECTORS
     jobs_per_window = len(sectors)
     ends = tuple(accumulate(n*512 for n in sectors))
-    # The resident page substitutes bytes, never a synthetic HEAD. K144
-    # begins at sector 256 in A, so its first actual job ends at 400.
+    # Early jobs stay on the same ring. Keep array indices local to demand.
+    # A joined prefix substitutes bytes without manufacturing a new HEAD.
     pinned = prefix_file is not None and name.startswith("pin")
-    first_jobs = jobs_per_window - int(pinned)
-    first_ends = tuple(sd.PAGE + x for x in ends[:-1]) if pinned else ends
-    job_starts = [0] + [first_jobs+i*jobs_per_window for i in range(cold_windows)]
+    bias = handoff.depth(name) if handoff else 0
+    pages = handoff.hot(name) if handoff else (int(pinned),)+(0,)*(windows-1)
+    first_jobs = jobs_per_window-pages[0]
+    job_starts = [0, *accumulate(jobs_per_window-p for p in pages[:cold_windows])]
 
     def band_fence(cold, end):
-        if cold < 0 or (pinned and not cold and end <= sd.PAGE):
+        if cold < 0 or end <= pages[cold]*sd.PAGE:
             return 0
-        return job_starts[cold] + bisect_left(first_ends if not cold else ends, end) + 1
+        return job_starts[cold] + bisect_left(ends, end-pages[cold]*sd.PAGE) + 1
 
     def source_address(ordinal, offset):
+        if handoff and offset < pages[ordinal]*sd.PAGE:
+            slot = 2*(offset//sd.PAGE)+ordinal
+            return handoff.LAND + slot*sd.PAGE + offset%sd.PAGE
         if pinned and ordinal == 0 and offset < sd.PAGE:
             return PREFIX_CART + offset
         return bases[ordinal] + offset
@@ -323,13 +328,13 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         return a, b
 
     def publish(band, jobs, retired):
-        first = sum(p["jobs"] for p in published)
+        first = bias + sum(p["jobs"] for p in published)
         row = read("PUB", "first jobs lo hi")
         if row["first"] != first or row["jobs"] != jobs:
             raise ValueError("descriptor publication did not match bundle")
         a, b = span(row)
         published.append(dict(start=a, end=b, count=b-a, first=first,
-                              jobs=jobs, band=band, head=len(observed)))
+                              jobs=jobs, band=band, head=bias+len(observed)))
         if chain:
             published[-1]["ack_sectors"] = retired
         elif name in SLICE_NAMES or gating:
@@ -352,7 +357,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
             if target == cold_windows:
                 return
             retired = sum(SECTORS) if target == bundle else offset//512
-            if posted == FIRST_JOBS and retired == sum(SECTORS):
+            if posted == FIRST_JOBS-pages[target] and retired == sum(SECTORS):
                 publish(index, jobs_per_window-FIRST_JOBS, retired)
             elif not posted and target == 2 and name.startswith("pair"):
                 if index != 2*BANDS:
@@ -360,7 +365,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 publish(index, JOBS, retired)
             elif (not posted and target == bundle+1 and len(observed) >= job_starts[bundle]+jobs_per_window-2
                   and retired >= prefix_sectors):
-                publish(index, FIRST_JOBS, retired)
+                publish(index, FIRST_JOBS-pages[target], retired)
             else:
                 return
 
@@ -373,19 +378,21 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
             return
         r = read("HEAD", "first jobs lo hi head sent status ok")
         a, b = span(r)
-        new = r["head"]
+        new = r["head"]-bias
         status = r["status"]
         if (not old <= new <= sent or r["ok"] != 1 or status >> 30 != 2 or
-                (status & 63, status >> 16 & 63) != (sent, new) or
-                (r["first"], r["jobs"], r["sent"]) != (old, new-old, sent)):
+                (status & 63, status >> 16 & 63) != (bias+sent, bias+new) or
+                (r["first"], r["jobs"], r["sent"]) != (bias+old, new-old, bias+sent)):
             raise ValueError("poll disagrees with the two-bundle ring")
         observed.extend([b]*(new-old))
-        polls.append(dict(lo=a, hi=b, first=old, head=new, sent=sent,
+        polls.append(dict(lo=a, hi=b, first=bias+old, head=bias+new, sent=bias+sent,
                           reason=reason, status=status))
 
     if cold_windows and not hot:
-        publish(0, first_jobs, 0)
+        publish(0, first_jobs, 256*pages[0] if handoff else 0)
     bases = (HOT_CART,)+(sd.BASE,)*cold_windows if hot else (sd.BASE,)*windows if single else CART
+    if handoff:
+        bases = (handoff.SCRATCH,)*windows
     if hot_slots:
         bases = HOT_BASES
     for bundle in range(len(bases)):
@@ -532,7 +539,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
 
     if chain:
         if kernel:
-            activation = _chain_activation(rows, name, origin, kernel, cpu, gates)
+            activation = _chain_activation(rows, name, origin, kernel, cpu, gates, force_resident=bool(handoff))
         if probes:
             checks = _chain_probes(rows, name, origin, candidates, cpu, pi)
         if buffers:
@@ -639,6 +646,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     if prefix_file is not None:
         extra.update(job_starts=job_starts[:-1], first_descriptor_sectors=sectors[:first_jobs],
                      pinned_bytes=sd.PAGE if pinned else 0, prefix_cart=PREFIX_CART)
+    if handoff:
+        extra.update(job_starts=[bias+j for j in job_starts[:-1]], early_jobs=bias, landed_pages=pages)
     if kernel:
         extra.update(activation, with_kernel=last+kernel["total"])
     if tail_min is not None:
@@ -954,10 +963,12 @@ def _order_sources(rows, name, layout, files):
     return [f["bundle"] for f in order]
 
 
-def _chain_buffers(rows, name, *, tile=False, watch=False, all_hot=False, distinct=False):
+def _chain_buffers(rows, name, *, tile=False, watch=False, all_hot=False, distinct=False, handoff=None):
     """Read only the current case's live allocations, with both guards included."""
     first = CHAIN_TILE_WATCH_RAM_MIN if watch else CHAIN_TILE_RAM_MIN if tile else CHAIN_SLOTS_RAM_MIN
-    if name in CHAIN_PROBE_NAMES:
+    if handoff:
+        first = handoff.RAM_MIN
+    elif name in CHAIN_PROBE_NAMES:
         first = CHAIN_PROBE_RAM_MIN
     elif distinct:
         first = DISTINCT_RAM_MIN
@@ -1063,9 +1074,9 @@ def _hot_report(rows, name, origin, pubs, cpu, pi, polls, drained, heads, observ
                 first_cold_wait=ready[BANDS]-end, d_last_head=observed[-1])
 
 
-def _chain_activation(rows, name, origin, kernel, cpu, gates):
+def _chain_activation(rows, name, origin, kernel, cpu, gates, force_resident=False):
     """Selection precedes CASE. Uploads are children of RSP and GATE, never additive."""
-    arm = "resident" if name in PREFIX_NAMES else name[:-1]
+    arm = "resident" if force_resident or name in PREFIX_NAMES else name[:-1]
     earlier, later = ((origin-kernel[k]) & sd.MASK for k in ("lo", "hi"))
     if (kernel["case"] != name or kernel["mode"] != arm or
             not later < earlier < 2**31 or kernel["total"] != earlier-later):
@@ -1100,9 +1111,9 @@ def _chain_tile(rows, name, hot=False):
 
 def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False,
                  partition=False, phase_cuts=False, balance=False, resident=False, all_hot=False,
-                 distinct=False, prefix=False):
-    rows = _PeekRows(lines) if probes else iter(lines)
-    resident = resident or prefix
+                 distinct=False, prefix=False, handoff=None):
+    rows = _PeekRows(lines) if probes or handoff else iter(lines)
+    resident = resident or prefix or bool(handoff)
     phase_cuts = phase_cuts or distinct
     partition = partition or phase_cuts or balance or resident
     if all_hot:
@@ -1110,7 +1121,12 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         names, plans, clear = RESIDENT_NAMES, ALL_HOT_PLANS, ALL_HOT_CLEAR
     elif resident:
         tile = slots = True
-        if prefix:
+        if handoff:
+            names, clear = handoff.NAMES, PREFIX_CLEAR
+            plans = tuple(p.replace("/".join(PREFIX_NAMES), "/".join(names))
+                          .replace("40/39/39/40", "40/40/36/36/40/40")
+                          for p in PREFIX_PLANS[:-1]) + (handoff.PLAN,)
+        elif prefix:
             names, plans, clear = PREFIX_NAMES, PREFIX_PLANS, PREFIX_CLEAR
         elif watch:
             names, plans, clear = RESIDENT_WATCH_NAMES, RESIDENT_WATCH_PLANS, RESIDENT_WATCH_CLEAR
@@ -1152,7 +1168,9 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     else:
         names, plans, clear = CHAIN_NAMES, (CHAIN_PLAN,), CHAIN_CLEAR
     offset = DISTINCT_OFFSETS[0] if distinct else 4896
-    header = (sd.BOOT, sd.EXTENT_PLAN, f"SDOV,WINDOW,offset={offset},sectors=2448", *plans)
+    scratch = handoff.SCRATCH if handoff else sd.BASE
+    boot = sd.BOOT.replace(f"{sd.BASE:#010x}", f"{scratch:#010x}")
+    header = (boot, sd.EXTENT_PLAN, f"SDOV,WINDOW,offset={offset},sectors=2448", *plans)
     if any(next(rows, "") != expected for expected in header):
         raise ValueError("incorrect four-expert plan")
     pre = None
@@ -1219,7 +1237,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         source = sources[j]
         f = sd.record(next(rows, ""), "FILE", "bundle lba sectors offset cart contiguous block")
         if f != dict(bundle=bundle, lba=pre[source+"_lba"], sectors=2448, offset=pre[source+"_offset"],
-                     cart=HOT_BASES[j] if all_hot else HOT_CART if hot and not j else sd.BASE, contiguous=1, block=1):
+                     cart=HOT_BASES[j] if all_hot else HOT_CART if hot and not j else scratch, contiguous=1, block=1):
             raise ValueError("incorrect chain file, extent or cart address")
         files.append(f)
     if distinct:
@@ -1242,7 +1260,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
-        code = (PREFIX_CODE if prefix else ALL_HOT_CODE if all_hot else
+        code = (handoff.CODE if handoff else PREFIX_CODE if prefix else ALL_HOT_CODE if all_hot else
                 RESIDENT_WATCH_CODE if resident and watch else
                 RESIDENT_CODE if resident else BALANCE_CODE if balance else
                 DISTINCT_CODE if distinct else PARTITION_CODE if partition else
@@ -1259,6 +1277,8 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
                           any(abs(ram-p["ram"]) < ENDS[-1]+32 for p in layout)):
             raise ValueError("incorrect linked operands or overlapping guarded destinations")
         layout.append(slot)
+    if handoff:
+        landing = handoff.pages(rows, pre["a_lba"])
     if all_hot:
         _hot_slot_checks(rows, "stage", "load", files)
     cases, activity = [], {}
@@ -1274,9 +1294,11 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
                 header = f"CHAIN_PHASE,case={name},kind={kind},k={cuts[0]},tail={cuts[-1]}"
             else:
                 header = f"CHAIN_PARTITION,case={name},kind={kind}"
+            total_jobs = (handoff.depth(name)+handoff.demand(name) if handoff else
+                          4*n-int(prefix and name.startswith("pin")))
             if (next(rows, "") != f"SDOV,EXTENT,kind={kind},jobs={n}" or
                     next(rows, "") != (f"SDOV,{header},jobs={n},"
-                                       f"total_jobs={4*n-int(prefix and name.startswith('pin'))},"
+                                       f"total_jobs={total_jobs},"
                                        f"head={n-2},prefix_jobs={FIRST_JOBS},"
                                        f"prefix_sectors={sum(cuts[:FIRST_JOBS])},tail_jobs={n-FIRST_JOBS}")):
                 raise ValueError("incorrect partition or release geometry")
@@ -1284,7 +1306,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
                                          f"bands={count*BANDS},pi={count*37},calls={count*576}"):
             raise ValueError("wrong chain length or work count")
         buffers = _chain_buffers(rows, name, tile=tile, watch=bool(watch), all_hot=all_hot,
-                                 distinct=distinct) if slots else None
+                                 distinct=distinct, handoff=handoff) if slots else None
         if all_hot:
             _hot_slot_checks(rows, name, "before", files)
         else:
@@ -1297,12 +1319,17 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
                     raise ValueError("hot payload, cart address or guard mismatch")
         if prefix:
             _prefix_check(rows, name, "before", files[0])
+        if handoff:
+            early = handoff.read(rows, name)
         kernel = sd.record(next(rows, ""), "CHAIN_KERNEL", "case mode lo hi total") if resident else None
         if tile:
-            tile_counts = _chain_tile(rows, name, hot)
+            tile_counts = _chain_tile(rows, name, hot or bool(handoff))
         cases.append(_case(rows, name, list(sources[:count]), active=True, buffers=buffers,
                            probes=probes, hot=hot, geometry=kind if partition else None, kernel=kernel,
-                           hot_slots=files if all_hot else None, prefix_file=files[0] if prefix else None))
+                           hot_slots=files if all_hot else None, prefix_file=files[0] if prefix else None,
+                           handoff=handoff))
+        if handoff:
+            handoff.finish(cases[-1], early)
         if balance:
             cases[-1].update(block=i//6, position=i%6)
         if tile:
@@ -1323,8 +1350,9 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         extra["oracle"] = oracles
     if balance:
         extra["blocks"] = [_balance_block(cases[i:i+6]) for i in range(0, 18, 6)]
-    return _summarize(cases, files, clear, None if all_hot else sum(r["equal"] for r in oracle), extra,
-                      gated=True, order=True, chain=True)
+    result = _summarize(cases, files, clear, None if all_hot else sum(r["equal"] for r in oracle), extra,
+                        gated=True, order=True, chain=True)
+    return handoff.summarize(result, landing) if handoff else result
 
 
 def _balance_block(group):

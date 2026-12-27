@@ -927,12 +927,60 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
     return ("\n".join(lines)+"\n").encode()
 
 
+def handoff_rows(name, origin, end, demand, first):
+    """Six synthetic arms including a wrapping demand interval."""
+    h = runner.logs.q8_handoff_log
+    n = h.depth(name)
+    prefix = "SDOV,HANDOFF_"
+    def landing(phase):
+        want = "poison" if not n or phase == "pre" else "file"
+        for i in range(8):
+            yield (f"{prefix}LANDING,case={name},phase={phase},slot={i},cart={0x3700000+131072*i:#010x},"
+                   f"bytes=131072,expect={want},bad=0,guard=0,ok=1")
+    yield from landing("pre")
+    post = origin-2252200
+    start = post-20
+    pi = []
+    for i,(band,addr,dram,size) in enumerate(runner.logs.q8_window_log.fragments()):
+        at = post + (20 if i<29 else 1610490)+10*i
+        if i == 28:
+            first_done = at+6
+        pi.append(f"{prefix}PI,case={name},id={i},band={band},cart={addr},dram={dram+0x29800},bytes={size},"
+                  f"launch_lo={at},len_lo={at+1},launch_hi={at+2},join_lo={at+5},status=0,join_hi={at+6}")
+    gate = post+2252109
+    yield (f"{prefix}TIMING,case={name},early_lo={start},stage_lo={start+1 if n else 0},"
+           f"stage_hi={start+10 if n else 0},post_lo={post-4 if n else post},post_hi={post},"
+           f"first_done={first_done},second_lo={post+1610483},second_done={at+6},router_lo={gate},"
+           f"router_head={n},join_hi={gate+12},switch_lo={gate+13},switch_hi={gate+14},"
+           f"demand_lo={origin},demand_hi={end},end_head={first},ok=1")
+    yield f"{prefix}POLLS,case={name},total={int(bool(n))},retained={int(bool(n))},head={n}"
+    if n:
+        yield f"{prefix}POLL,case={name},index=0,lo={gate+1},hi={gate+11},status=0x80080008,head=8"
+    for line in demand:
+        if line.startswith("SDOV,PUB,"):
+            fields = dict(field.split("=") for field in line.split(",")[2:])
+            a = int(fields["lo"])
+            yield (f"{prefix}DEMAND,case={name},first={fields['first']},jobs={fields['jobs']},stage_lo={a},"
+                   f"encode_hi={a+1},stage_hi={a+2},post_lo={a+2},post_hi={fields['hi']}")
+        if line.startswith("SDOV,PI,"):
+            p = dict(field.split("=") for field in line.split(",")[2:])
+            addr = int(p["offset"])
+            if addr >= 0x3700000:
+                slot, local = divmod(addr-0x3700000,131072)
+                yield (f"{prefix}ROUTE,case={name},band={p['index']},part={p['part']},slot={slot},"
+                       f"logical={slot//2*131072+local},cart={addr},bytes={p['bytes']},ready_head=8")
+    yield from pi
+    yield f"{prefix}PI_CHECK,case={name},bytes={32*52224},bad=0,guard=0,ok=1"
+    yield from landing("post")
+    yield f"{prefix}GUARD,case={name},cart=0x036ffe00,bytes=512,bad=0,ok=1"
+
+
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
                 release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False,
                 tile=False, probes=False, hot=False, partition=False, phase_cuts=False, balance=False, resident=False,
-                all_hot=False, distinct=False, prefix=False):
+                all_hot=False, distinct=False, prefix=False, handoff=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
-    resident = resident or prefix
+    resident = resident or prefix or handoff
     phase_cuts = phase_cuts or distinct
     partition = partition or phase_cuts or balance or resident
     tile = tile or probes or hot or partition or all_hot
@@ -1051,7 +1099,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         if not partition and not all_hot:
             rows.append("SDOV,EXTENT,kind=hybrid,jobs=11")
         for j in range(4):
-            code = (duo.PREFIX_CODE if prefix else duo.ALL_HOT_CODE if all_hot else
+            code = (0x802501a0 if handoff else duo.PREFIX_CODE if prefix else duo.ALL_HOT_CODE if all_hot else
                     duo.RESIDENT_WATCH_CODE if resident and watch else
                     duo.RESIDENT_CODE if resident else duo.BALANCE_CODE if balance else
                     duo.DISTINCT_CODE if distinct else duo.PARTITION_CODE if partition else duo.CHAIN_PROBE_CODE if probes else
@@ -1071,6 +1119,15 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             names = duo.RESIDENT_NAMES
             rows[3:4] = duo.ALL_HOT_PLANS
             check_hot("stage", "load")
+        elif handoff:
+            h = runner.logs.q8_handoff_log
+            names = h.NAMES
+            rows = [r.replace("0x02000000", "0x02d20000") for r in rows]
+            rows[3:4] = [r.replace("/".join(duo.PREFIX_NAMES), "/".join(names)).replace(
+                "40/39/39/40", "40/40/36/36/40/40") for r in duo.PREFIX_PLANS[:-1]]+[h.PLAN]
+            for i, off in enumerate(h.OFFSETS):
+                rows.append(f"SDOV,HANDOFF_PAGE,slot={i},file_sector={off},lba={4096+off},"
+                            f"cart={0x3700000+i*131072},sectors=256")
         elif prefix:
             names = duo.PREFIX_NAMES
             rows[3:4] = duo.PREFIX_PLANS
@@ -1109,6 +1166,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             rows[3:4] = duo.CHAIN_SLOTS_PLANS
     for case_no, name in enumerate(names):
         pinned = prefix and case_no in (1, 2)
+        routed = handoff and name.startswith("hit")
         indices = (1, 0) if hot or name.startswith("reverse") else (0, 1)
         if chain:
             indices *= 2
@@ -1136,12 +1194,13 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                     else f"CHAIN_PARTITION,case={name},kind={kind}")
             if balance:
                 spec = f"CHAIN_BALANCE,case={name},kind={kind},block={case_no//6},parts={duo.BALANCE_PARTS[kind]}"
-            rows.append(f"SDOV,{spec},jobs={jobs},total_jobs={4*jobs-int(pinned)},"
+            total = (40,48,44,44,48,40)[case_no] if handoff else 4*jobs-int(pinned)
+            rows.append(f"SDOV,{spec},jobs={jobs},total_jobs={total},"
                         f"head={jobs-2},prefix_jobs=6,prefix_sectors={sum(cuts[:6])},tail_jobs={jobs-6}")
         if slots:
             small = length or tile or name.startswith("slots")
             num, capacity = (2, 52224) if small else (4, 1253376)
-            addresses = [0xa01b0000+j*(0xe000 if small else 0x134000) for j in range(num)]
+            addresses = [(0xa0400000 if handoff else 0xa01b0000)+j*(0xe000 if small else 0x134000) for j in range(num)]
             rows.append(f"SDOV,CHAIN_BUFFERS,case={name},mode={'slots' if small else 'full'},count={num},"
                         f"bytes={capacity},total={num*capacity},oracle=1253376")
             for j, addr in enumerate(addresses):
@@ -1177,8 +1236,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                           "lba=8992,cart=0x02200000,sectors=256,bytes_bad=0,guard_bad=0,ok=1")
             rows.append(page_check.format("before"))
         if resident:
-            mode = "resident" if prefix else name[:-1]
-            rows.append(f"SDOV,CHAIN_KERNEL,case={name},mode={mode},lo={origin-50},hi={origin-10},total=40")
+            early_index = len(rows)
+            mode = "resident" if prefix or handoff else name[:-1]
+            kernel = origin-2300000 if handoff else origin-50
+            rows.append(f"SDOV,CHAIN_KERNEL,case={name},mode={mode},lo={kernel},hi={kernel+40},total=40")
         if tile:
             mode = "tile" if hot or probes or partition or all_hot else name[:-1]
             early = 2192 if mode == "tile" else 0
@@ -1187,7 +1248,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         enabled = bool(mid) or (bridge and name.startswith("bridge"))
         hit = enabled and bridge_head >= 12
         rows.append(f"SDOV,CASE,{key},full=0,look={int(look)},start={origin}")
-        head = sent = polls = 0
+        polls = 0
+        head = sent = h.depth(name) if handoff else 0
 
         def step(n=1):
             nonlocal t
@@ -1228,10 +1290,12 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
 
         if pinned:
             publish(9)
+        elif routed:
+            publish(8, ack=512)
         elif not hot and not all_hot:
             publish(jobs)
-            poll(0)
-            poll(jobs-2)
+            poll(head)
+            poll(sent-2)
         trigger = dict(early=0, head=1, drain=28, dual=0, single=13 if look else 14)[policy]
         tail_band = 27 if look else 28
         if release:
@@ -1251,6 +1315,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         late = False
         hooks, not_carried = [], set()
         bases = (sd.BASE,)*len(indices) if single else duo.CART
+        if handoff:
+            bases = (0x02d20000,)*4
         if all_hot:
             bases = tuple(a-sd.BASE for a in duo.HOT_BASES)
         if hot:
@@ -1261,6 +1327,11 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             if pinned and j == 0:
                 plan = [[(0x02200000+addr-base if addr-base < 131072 else addr, size)
                          for addr, size in row] for row in plan]
+            if routed and j < 2:
+                def resolve(addr):
+                    page, inner = divmod(addr-base, 131072)
+                    return addr if page >= 2 else 0x3700000+131072*(2*page+j)+inner
+                plan = [[(resolve(addr), size) for addr, size in row] for row in plan]
             for b, chunks in enumerate(plan):
                 i = b+28*j
                 if slots:
@@ -1284,7 +1355,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                         poll(33)
                     elif j+1 < len(indices) and (j != 1 or not name.startswith("pair")):
                         if b == retire_band:
-                            publish(6, i, 102*(b+1))
+                            publish(4 if routed and j == 0 else 6, i, 102*(b+1))
                         if b == 27:
                             publish(jobs-6, i, 2448)
                 elif not hot and not all_hot and i == trigger:
@@ -1357,7 +1428,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 rows.append(f"SDOV,RSP,{key},band={i},role={role},offset={sum(sd.SIZES[:b])},"
                             f"bytes={sd.SIZES[b]},calls={24 if b<16 else 16},lo={rsp_start},"
                             f"hi={step(90)},winner={winner},bad=0{source}")
-                if resident and (prefix or name.startswith("resident")) and b == 0:
+                if resident and (prefix or handoff or name.startswith("resident")) and b == 0:
                     acts.append(f"SDOV,CHAIN_ACT,case={name},ordinal={j},kind=base,"
                                 f"lo={(t-80)&sd.MASK},hi={(t-70)&sd.MASK},bytes=1536")
                 if i == 27:
@@ -1377,7 +1448,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 if b == 15 and (order or active or name.startswith("gated")):
                     rows.append(f"SDOV,GATE,case={name},expert={j},after={i},before={i+1},"
                                 f"lo={step()},hi={step(27+j)},inputs=512,blocks=16,sp_bytes=1024,bad=0")
-                    if resident and (prefix or name.startswith("resident")):
+                    if resident and (prefix or handoff or name.startswith("resident")):
                         acts.append(f"SDOV,CHAIN_ACT,case={name},ordinal={j},kind=down,"
                                     f"lo={(t-9)&sd.MASK},hi={(t-2)&sd.MASK},bytes=1024")
         if chain:
@@ -1412,6 +1483,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 check_hot(name, "after")
             if prefix:
                 rows.append(page_check.format("after"))
+            if handoff:
+                rows[early_index:early_index] = handoff_rows(name, origin, t & sd.MASK, rows[early_index:], head)
             rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={3*len(releases)},observe={2*polls},"
                         f"total={t-origin},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
             if coarse:
@@ -1491,6 +1564,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         terminal = duo.BALANCE_END
     if resident:
         terminal = sd.END if watch else sd.JOIN_END
+    if handoff:
+        terminal = runner.logs.q8_handoff_log.TERMINAL
     return ("\n".join(rows+[terminal])+"\n").encode()
 
 
@@ -1571,6 +1646,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-balance": b"T64STATUS1T64WORK1sd-chain-balance",
                        "sd-chain-resident": b"T64STATUS1T64WORK1sd-chain-resident",
                        "sd-chain-prefix": b"T64STATUS1T64WORK1sd-chain-prefix",
+                       "sd-handoff": b"T64STATUS1T64WORK1sd-handoff",
                        "sd-chain-resident-watch": b"T64STATUS1T64WORK1sd-chain-resident-watch",
                        "sd-chain-all-hot": b"T64STATUS1T64WORK1sd-chain-all-hot",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
@@ -2849,6 +2925,24 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-chain-resident", raw.replace(old, new, 1))
+
+    def test_joined_prefetch_keeps_global_ring_and_disjoint_page_owners(self):
+        raw = duo_fixture(handoff=True)
+        cases = runner.logs.verify("sd-handoff", raw)["cases"]
+        self.assertEqual([c["routed_bytes"] for c in cases], [0,0,524288,524288,0,0])
+        self.assertEqual([c["poll_spans"][-1]["head"] for c in cases], [40,48,44,44,48,40])
+        self.assertEqual([x["first"] for x in cases[2]["publications"]], [8,16,20,24,30,34,40])
+        for a,b in ((b"status=0x80080008", b"status=0x80088008"),
+                    (b"ready_head=8", b"ready_head=7"),
+                    (b"first=8,jobs=8,band=0,head=8,ack=512", b"first=8,jobs=8,band=0,head=8,ack=0"),
+                    (b"slot=2,logical=131072", b"slot=1,logical=131072"),
+                    (b"expect=file,bad=0", b"expect=file,bad=1"),
+                    (b"total_jobs=44", b"total_jobs=36"),
+                    (b"scratch=0x02d20000", b"scratch=0x02000000")):
+            with self.subTest(a=a):
+                self.assertIn(a,raw)
+                with self.assertRaises(ValueError):
+                    runner.logs.verify("sd-handoff", raw.replace(a,b,1))
 
     def test_prefix_preserves_global_head_and_parity_across_a_page_split(self):
         raw = duo_fixture(prefix=True)
