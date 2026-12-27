@@ -1,0 +1,100 @@
+"""Generate a timed Verilator simulation of the Image C SD retirement path.
+
+Input is the existing SummerCart64 simulation workspace (rtl-e and sim/chip).
+Use --generate-only to build the generated C++ on another host. No gateware
+or original model file is written. The filter only runs as a Verilator child.
+"""
+import argparse
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+
+
+def change(text, anchor, replacement):
+    if text.count(anchor) != 1:
+        raise ValueError(f"unexpected chip bench version at {anchor!r}")
+    return text.replace(anchor, replacement)
+
+
+def source(path):
+    data = path.read_bytes()
+    if path.name == "n64_reg_bus.sv":
+        # Equivalent named wires for the six unsupported modport expressions
+        # (the original sim/chip/run.sh uses the same substitution).
+        code = data.decode()
+        wires = []
+        for target in ("flashram", "dd", "cfg"):
+            for op in ("read", "write"):
+                expr = f"{op} && {target}_select"
+                wires.append(f"    wire {target}_{op} = {expr};")
+                code = change(code, f".{op}({expr})", f".{op}({target}_{op})")
+        anchor = "    modport controller ("
+        return change(code, anchor, "\n".join(wires) + "\n" + anchor).encode()
+    if path.name == "sd_model.sv":
+        # Same start and decrement as the original 40-clock assumption.
+        code = change(data.decode(), "busy = 40;", "busy = busy_clocks;")
+        anchor = "    int lat ="
+        return change(code, anchor, """    int busy_clocks = 40;
+    initial void'($value$plusargs("CARD_BUSY=%d", busy_clocks));
+""" + anchor).encode()
+    if path.name == "tb_chip.sv":
+        code = change(data.decode(), "    task share_tests;",
+                      (HERE / "retire.svh").read_text() + "\n    task share_tests;")
+        anchor = '        if ($test$plusargs("SDL")) begin sd_tests();'
+        return change(code, anchor, """        if ($test$plusargs("SDTAIL")) begin
+            retirement_suite();
+            $finish;
+        end else
+""" + anchor).encode()
+    return data
+
+
+def filter_inputs():
+    # Verilator --pipe-filter protocol. This avoids a second RTL tree.
+    for line in sys.stdin:
+        args = shlex.split(line)
+        if not args:
+            continue
+        if args[0] != "read" or len(args) != 2:
+            raise ValueError(f"unexpected Verilator filter input {line!r}")
+        body = source(Path(args[1]))
+        out = sys.stdout.buffer
+        out.write(f"Content-Length: {len(body)}\n".encode())
+        out.write(body)
+        out.flush()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("fpga", type=Path)
+    parser.add_argument("build", type=Path)
+    parser.add_argument("--generate-only", action="store_true")
+    args = parser.parse_args()
+    rtl = args.fpga.resolve() / "rtl-e"
+    sim = rtl.parent / "sim/chip"
+    build = args.build.resolve()
+    build.mkdir(exist_ok=True, parents=True)
+    interfaces, sources = [], []
+    for f in sorted(rtl.rglob("*.sv")):
+        if f.name not in ("pll.sv", "sc64_dd_page_ram.sv"):
+            (interfaces if f.name.endswith(("scb.sv", "bus.sv")) else sources).append(f)
+    models = [sim / name for name in ("models.sv", "sd_model.sv", "dd_page_ram_model.sv", "tb_chip.sv")]
+    command = ["verilator", "--cc", "--main", "--exe", "--timing", "-O3",
+               "--pipe-filter", shlex.join([sys.executable, "-B", str(HERE / "build.py"), "--filter"]),
+               "+define+HAVE_LIST", "+define+HAVE_SHARE", "-Wno-fatal", "-Wno-lint",
+               "-Wno-style", "-Wno-TIMESCALEMOD", "-Wno-MULTIDRIVEN",
+               "--top-module", "tb_chip", "--Mdir", str(build),
+               *interfaces, *sources, *sorted((rtl/"serv").glob("*.v")), *models]
+    subprocess.run(command, cwd=build, check=True)
+    if not args.generate_only:
+        subprocess.run(["make", "-f", "Vtb_chip.mk", "-j4"], cwd=build, check=True)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--filter"]:
+        filter_inputs()
+    else:
+        main()

@@ -1,0 +1,239 @@
+"""Join the Image C simulation's internal events, PI-read recorder and guest bounds."""
+import argparse
+import json
+from pathlib import Path
+from statistics import mean
+
+if __package__:
+    from .calibrate import HYBRID, fit, traces
+else:
+    from calibrate import HYBRID, fit, traces
+
+PLAN = "busy lat gap pi_gap jobs sectors ncr"
+TAIL = ("busy shared pi index sectors request dat_on dat dma_on dma drain last_take "
+        "last_write writes peak remaining stop cmd_start cmd_end card_end head status stalls")
+CHECK = "shared pi jobs mismatch reads bad minfill commands stops violations status"
+COUNT_PER_TICK = 46.875 / 100
+SHORT = (1, 16, 68)
+
+
+def check(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+
+def _fields(schema, values):
+    return dict(zip(schema.split(), values, strict=True))
+
+
+def retire(r):
+    """Validate supported chip-bench rows and partition interlocking waits."""
+    raw = max(r["dat"], r["dma"])
+    check(r["dat_on"] < r["dma_on"] <= r["request"] < min(r["dat"], r["dma"]),
+          "missing SD read or out-of-order edges")
+    check(r["writes"] == r["sectors"]*256 and r["dma_on"] < r["last_write"] <= r["head"],
+          "wrong SDRAM write count or last pin write")
+    if r["shared"]:
+        check(0 <= r["remaining"] <= r["peak"] <= 16 and
+              r["last_write"] == r["last_take"] == r["drain"] >= r["dma"],
+              "last collector drain did not match the last write")
+    else:
+        check(r["drain"] == r["last_take"] == -1 and r["last_write"] <= raw,
+              "unexpected collector in direct path")
+    drained = max(raw, r["drain"])
+    if r["sectors"] == 1:
+        check(all(r[k] == -1 for k in ("stop", "cmd_start", "cmd_end", "card_end")),
+              "single block should not use CMD12")
+        released = drained
+    else:
+        check(r["stop"] == drained+3 and r["cmd_start"] == r["stop"]+1 and
+              r["cmd_start"] < min(r["cmd_end"], r["card_end"]),
+              "wrong stop-command sequence")
+        # DAT0 release can precede the end of the command response.
+        released = max(r["cmd_end"], r["card_end"])
+    check(r["head"] == released+1 and r["status"] == released+2,
+          "list retirement did not obey completion predicates")
+    check(not r["stalls"], "unexpected FIFO clock-stop edge in this control")
+    return dict(index=r["index"], sectors=r["sectors"], dat_ns=10*(r["dat"]-r["dat_on"]),
+                dma_ns=10*(r["dma"]-r["dma_on"]), remaining=r["remaining"],
+                collect_ticks=drained-raw, stop_ticks=released-drained,
+                busy_exposed_ticks=max(0, r["card_end"]-r["cmd_end"]),
+                head_ticks=r["head"]-raw, status_ticks=r["status"]-raw,
+                status_count=(r["status"]-raw)*COUNT_PER_TICK)
+
+
+def _arm(plan, rows, changes, trace, result):
+    sectors = {3: SHORT, 11: HYBRID, 22: HYBRID*2}[plan["jobs"]]
+    check([r["sectors"] for r in rows] == list(sectors) and sum(sectors) == plan["sectors"],
+          "incorrect descriptor geometry")
+    check(trace is not None and trace[1:] == [len(changes), 2] and
+          len(changes)+2 <= trace[0] < 2560, "bad recorder markers, length or capacity")
+    shared, pi = result["shared"], result["pi"]
+    n, stops = len(rows), sum(x > 1 for x in sectors)
+    check(result["status"] == (1 << 31 | n << 16 | n) and
+          result["jobs"] == n and result["stops"] == stops and result["commands"] == stops+n and
+          not any(result[k] for k in ("mismatch", "bad", "violations")) and
+          (result["reads"] > 0) == bool(pi), "bad PI, SD or SDRAM result")
+    decoded, internal = [], []
+    prev = None
+    for i, r in enumerate(rows):
+        check((r["shared"], r["pi"], r["index"], r["busy"]) == (shared, pi, i, plan["busy"]),
+              "wrong mode or job index")
+        job = retire(r)
+        job["gap_ns"] = None if prev is None else (r["dat_on"]-prev)*10
+        if prev is not None:
+            check(r["dat_on"] > rows[i-1]["status"], "new job precedes retirement")
+        prev = max(r["dma"], r["dat"])
+        decoded.append(job)
+        # Type 5 emits state changes, so same-tick transitions coalesce.
+        events = {}
+        for key, bit in (("dat_on", 2), ("dma_on", 1), ("dat", 2), ("dma", 1)):
+            events[r[key]] = events.get(r[key], 0) ^ bit
+        level = 0
+        for tick, change in sorted(events.items()):
+            level ^= change
+            internal.append((tick, level))
+    check(len(internal) == len(changes), "missing Type 5 state transition")
+    offset = internal[0][0]-changes[0][0]
+    for (edge, level), (stamp, value) in zip(internal, changes):
+        check((stamp+offset, value) == (edge, level), "Type 5 relative clock or state mismatch")
+    return dict(shared=shared, pi=pi, pi_words=result["reads"],
+                minfill=result["minfill"] if pi else None, trace_records=trace[0],
+                trace_changes=len(changes), jobs=decoded, internal=rows)
+
+
+def parse(lines):
+    """Accept a complete simulation, never just a prefix of a failed run."""
+    plan = trace = done = None
+    rows, changes, arms = [], [], []
+    for line in lines:
+        key, *fields = line.strip().split(",")
+        if not key.startswith("SD"):
+            continue
+        values = list(map(int, fields))
+        check(done is None, "extra events after terminal")
+        if key == "SDPLAN" and plan is None:
+            plan = _fields(PLAN, values)
+            check(plan["jobs"] in (3, 11, 22), "invalid job count")
+        elif plan is None:
+            raise ValueError("missing simulation plan")
+        elif key == "SDTAIL" and trace is None and not changes:
+            rows.append(_fields(TAIL, values))
+        elif key == "SDRAW" and rows and trace is None:
+            tick, value = values
+            changes.append((tick, value))
+        elif key == "SDTRACE" and trace is None:
+            check(len(values) == 3, "invalid recorder summary")
+            trace = values
+        elif key == "SDCHECK":
+            arms.append(_arm(plan, rows, changes, trace, _fields(CHECK, values)))
+            rows, changes, trace = [], [], None
+        elif key == "SDTAIL_DONE":
+            jobs, done = values
+            check(jobs == plan["jobs"] and not rows and trace is None, "unfinished arm")
+        else:
+            raise ValueError(f"unexpected event {key}")
+    check(plan and done and done > 0, "missing positive simulation terminal")
+    modes = [(0, 0)] if plan["jobs"] == 3 else []
+    check([(a["shared"], a["pi"]) for a in arms] == modes + [(1, 0), (1, 1)],
+          "missing direct/shared/PI control")
+    return dict(plan=plan, cycles=done, arms=arms)
+
+
+def compare_dat(predicted, samples):
+    """Physical minus simulated intervals on each observed request, in ns."""
+    residuals, span = [], []
+    for name, actual in samples:
+        dat = [m["dat_ns"]-p["dat_ns"] for m, p in zip(actual, predicted, strict=True)]
+        gaps = [m["gap_ns"]-p["gap_ns"] for m, p in zip(actual[1:], predicted[1:])]
+        residuals.extend(dat)
+        span.append(dict(case=name, dat_residual_ns=dat, gap_residual_ns=gaps,
+                         span_residual_ns=sum(dat)+sum(gaps)))
+    return dict(dat_mae_ns=mean(map(abs, residuals)), dat_bias_ns=mean(residuals),
+                dat_max_abs_ns=max(map(abs, residuals)), cases=span)
+
+
+def analyze(folder, training, quiet, paired):
+    runs = {}
+    calibration = fit(training)
+    for name in (["busy-"+str(n) for n in (0, 40, 56, 80, 160, 256, 320, 400)] +
+                 ["ncr-"+str(n) for n in (3, 4, 5, 6, 7, 9)] +
+                 ["hybrid-0", "hybrid-450", "hybrid-650", "hybrid-ncr5", "calibrated"]):
+        runs[name] = run = parse((folder / (name+".log")).read_text().splitlines())
+        key, _, val = name.partition("-")
+        p = run["plan"]
+        targets = dict(busy=int(val) if key == "busy" else 40, lat=3000, gap=4,
+                       pi_gap=450, jobs=3, ncr=int(val) if key == "ncr" else 8)
+        if key == "hybrid":
+            targets["jobs"] = 11
+            if val == "ncr5":
+                targets["ncr"] = 5
+            else:
+                targets["pi_gap"] = int(val)
+        if name == "calibrated":
+            targets.update(jobs=22, lat=calibration["lat"], ncr=calibration["ncr"])
+        check(all(p[k] == v for k, v in targets.items()), f"{name} settings disagree")
+    # Match the terminal 68-sector job to the instrumented quiet interval.
+    # The observed duration also contains the observer, so this is a bound.
+    dense, pair = list(traces(quiet, 11)), list(traces(paired, 22))
+    bounds = [jobs[-1]["release_delay_count"][1] for case, jobs in dense if case["probe"]["dense"]]
+    check(bool(bounds) and bool(pair), "no usable measured traces")
+    intervals = [(c["case"], jobs) for c, jobs in dense]
+    a = [(c["case"], jobs[:11]) for c, jobs in pair]
+    b = [(c["case"], jobs[11:]) for c, jobs in pair]
+    points, busy_ticks = {}, {}
+    for name, run in runs.items():
+        quiet_arm, active = run["arms"][-2:]
+        closed = quiet_arm["jobs"][-1]
+        points[name] = dict(quiet_terminal_count=closed["status_count"],
+                            above_quiet_bounds=sum(closed["status_count"] > bound for bound in bounds),
+                            quiet_gap_ns=min(j["gap_ns"] for prior, j in
+                                             zip(quiet_arm["jobs"], quiet_arm["jobs"][1:])
+                                             if prior["sectors"] > 1),
+                            active_max_collect_ticks=max(x["collect_ticks"] for x in active["jobs"]),
+                            active_max_status_ticks=max(x["status_ticks"] for x in active["jobs"]),
+                            active_terminal_count=active["jobs"][-1]["status_count"])
+        if name.startswith("busy-"):
+            busy_ticks[name] = closed["status_ticks"]
+    stock = runs["hybrid-450"]["arms"][0]["jobs"]
+    model = runs["calibrated"]["arms"][0]["jobs"]
+    all_arms = [arm for run in runs.values() for arm in run["arms"]]
+    all_jobs = [job for arm in all_arms for job in arm["jobs"]]
+    gap_min = min(job["gap_ns"] for _, jobs in dense for job in jobs[1:])
+    # The two contiguous modeled windows retain the same effective service.
+    # Per-window residuals exclude the cross-window gap, reported separately.
+    errors = dict(nominal=compare_dat(stock, intervals),
+                  calibrated=compare_dat(model[:11], intervals),
+                  paired_a=compare_dat(model[:11], a),
+                  paired_b=compare_dat(model[11:], b),
+                  paired=compare_dat(model, [(c["case"], jobs) for c, jobs in pair]))
+    metrics = dict(simulations=len(runs), arms=len(all_arms), jobs=len(all_jobs),
+                   checked_bytes=sum(j["sectors"]*512 for j in all_jobs),
+                   pi_words=sum(x["pi_words"] for x in all_arms),
+                   recorder_changes=sum(x["trace_changes"] for x in all_arms),
+                   max_trace_events=max(x["trace_records"] for x in all_arms),
+                   busy_40_quiet_ticks=busy_ticks["busy-40"], busy_320_quiet_ticks=busy_ticks["busy-320"],
+                   max_collector_ticks=max(j["collect_ticks"] for j in all_jobs),
+                   hybrid_max_pi_status_ticks=max(points["hybrid-"+str(k)]["active_max_status_ticks"]
+                                                  for k in (0, 450, 650)),
+                   min_observed_gap_ns=gap_min, calibrated_quiet_gap_ns=points["calibrated"]["quiet_gap_ns"],
+                   quiet_min_bound_count=min(bounds), quiet_max_bound_count=max(bounds),
+                   **{k+"_dat_mae_ns": v["dat_mae_ns"] for k, v in errors.items()})
+    return dict(metrics=metrics, calibration=calibration, physical_quiet_bounds_count=bounds,
+                points=points, residuals=errors, runs=runs)
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("logs", type=Path)
+    cli.add_argument("training", type=Path)
+    cli.add_argument("quiet", type=Path)
+    cli.add_argument("paired", type=Path)
+    args = cli.parse_args()
+    result = analyze(args.logs, *(json.loads(f.read_text()) for f in
+                                  (args.training, args.quiet, args.paired)))
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()
