@@ -98,7 +98,42 @@ def _watch_profile(cap, origin, case):
     return raw
 
 
-def _watch(rows, case, i):
+def _scan(rows, case):
+    """Cross-check every status load against the independent advancement log."""
+    origin = case["origin_count"]
+    last = case["published_ticks"][-1]
+    size = len(case["observed_ticks"])
+    count = case["polls"]
+    if not 1 <= count <= 2048:
+        raise ValueError("bad number of recorded polls")
+    head = occupied = 0
+    polls, brackets = [], []
+    busy = [(t["start"], t["end"]) for t in case["consumer_spans"]]
+    busy += [(t.get("launch_lo", t["start"]), t["end"]) for t in case["transfers"]]
+    for n in range(count):
+        p = sd.record(next(rows, ""), "POLL", "case index lo hi status")
+        lo, hi = ((p[k]-origin) & MASK for k in ("lo", "hi"))
+        status = p["status"]
+        new = status >> 16 & 63
+        if (p["case"] != case["case"] or n != p["index"] or
+                not last <= lo < hi <= case["total_count"] or
+                status >> 30 != 2 or status & 63 != size or not head <= new <= size or
+                head == size or any(hi > t and lo < end for t, end in busy)):
+            raise ValueError("invalid or overlapping SD status read")
+        for j in range(head, new):
+            if (case["observed_lo_ticks"][j], case["observed_ticks"][j]) != (lo, hi):
+                raise ValueError("poll does not match advancing HEAD")
+            brackets.append(dict(before=n-1 if n else None, after=n,
+                                 lower=polls[-1]["lo"] if n else last, upper=hi))
+        polls.append(dict(lo=lo, hi=hi, head=new, status=status, state=status >> 24 & 15))
+        occupied += hi-lo
+        last, head = hi, new
+    if head != size or occupied != case["observe_count"]:
+        raise ValueError("incomplete poll coverage or timing")
+    case.update(poll_spans=polls, release_brackets=brackets)
+
+
+def _watch(rows, case, i, *, scan=False):
     name = case["case"]
     r = sd.record(next(rows, ""), "WATCH", "case on vi_in vi_out start reg stable clear")
     on = (i & 1) ^ (i >> 2)
@@ -114,6 +149,8 @@ def _watch(rows, case, i):
     case.update(watch=r, block=i//4, policy="look" if i%4 in (1, 2) else "serial",
                 launch_ids=[t["index"] for t in case["transfers"] if "nested_band" in t],
                 markers=[x, y])
+    if scan:
+        _scan(rows, case)
     if not on:
         if r["reg"] or r["stable"]:
             raise ValueError("unexpected recorder activity")
@@ -129,6 +166,13 @@ def _watch(rows, case, i):
         n -= len(words)-1
         block.append(line)
     case["trace"] = engine._trace(block, markers, r, case, _watch_profile)
+    if scan and not case["trace"]["problems"]:
+        for j, window in zip(case["trace"]["jobs"], case["release_brackets"]):
+            a, b = j["endpoint_count"]
+            # A read fully beyond the latest possible activity end that still
+            # sees the old HEAD establishes a lower bound on release latency.
+            j["release_delay_count"] = (max(0, window["lower"]-b), window["upper"]+1-a)
+            j["old_head_after_close"] = window["lower"] > b
 
 
 def _contrast(look, serial):
@@ -148,8 +192,11 @@ def _contrast(look, serial):
                 launches=look["launch_ids"], jobs=jobs)
 
 
-def verify_watch(lines):
-    result = sd.verify(lines, watch=_watch)
+def verify_watch(lines, *, scan=False):
+    def read_case(rows, case, index):
+        _watch(rows, case, index, scan=scan)
+
+    result = sd.verify(lines, watch=read_case, scan=scan)
     if not result["timing_usable"]:
         return result
     cases = result["cases"]

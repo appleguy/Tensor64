@@ -38,6 +38,7 @@ LOOK_PLAN = ("SDOV,RSP_LOOK_PLAN,arms=serial0/look1/look2/serial3,"
              "release=band,depth=1,chunk=file_first")
 LOOK_CASES = ("serial0", "look1", "look2", "serial3")
 WATCH_PLAN = "SDOV,WATCH_PLAN,control=0x09,vi_target=178,record=0101/1010"
+SCAN_PLAN = "SDOV,SCAN_PLAN,head=all,capacity=2048,added_reads=0"
 LIVE_CASES = ("base0", "live1", "live2", "base3")
 LIVE_LOOK_PLAN = ("SDOV,RSP_LOOK_PLAN,arms=base0/live1/live2/base3,"
                   "release=band,depth=1,chunk=file_first")
@@ -418,7 +419,7 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, live
 
 
 def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, extent=False,
-           window=False, rsp=False, look=False, watch=None, live=False):
+           window=False, rsp=False, look=False, watch=None, live=False, scan=False):
     look = look or bool(watch) or live
     rsp = rsp or look
     window = window or rsp
@@ -441,6 +442,8 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
         raise ValueError("wrong matched live reducer plan")
     if watch and next(rows, "") != WATCH_PLAN:
         raise ValueError("wrong SD recorder plan")
+    if scan and next(rows, "") != SCAN_PLAN:
+        raise ValueError("wrong SD poll retention plan")
     plan = JOIN_PLAN if join else VOLUME_PLAN if volume else CONSUMER_PLAN
     if consumer and next(rows, "") != plan:
         raise ValueError("wrong consumer plan")

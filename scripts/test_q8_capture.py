@@ -324,7 +324,8 @@ def engine_fixture():
 
 
 def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False, extent=False,
-               window=False, rsp=False, look=False, late=False, watch=False, live=False):
+               window=False, rsp=False, look=False, late=False, watch=False, live=False, scan=False):
+    watch = watch or scan
     look = look or watch or live
     rsp = rsp or look
     window = window or rsp
@@ -348,6 +349,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
         rows.append(sd.LOOK_PLAN)
     if watch:
         rows.append(sd.WATCH_PLAN)
+    if scan:
+        rows.append(sd.SCAN_PLAN)
     rows.append("SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1")
     plans = [(0, 65536), (2097152, 65536)]
     if cadence:
@@ -499,6 +502,7 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                         t += 3
                         empties += 1
             polls = (1+int(late) if look else 22 if jobs == 153 else jobs) + empties
+            polls += int(scan)
             rows.append(f"SDOV,CASE_END,{key},end={t%2**32},issue={3*pubs},observe={2*polls},"
                         f"total={t%2**32+10},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0")
             if rsp:
@@ -522,6 +526,9 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                          f"start={2**32-10},reg={reg:#06x},stable={on},clear=1",
                          f"MARK,{name},tag=0x6201,lo={2**32-90},hi={2**32-80}",
                          f"MARK,{name},tag=0x6202,lo={t%2**32+70},hi={t%2**32+80}"]
+                if scan:
+                    rows += [f"SDOV,POLL,case={name},index=0,lo=14990,hi=14992,status=0x8b00800b",
+                             f"SDOV,POLL,case={name},index=1,lo=19994,hi=19996,status=0x800b000b"]
                 if on:
                     rows.append(f"TRC,{name},events={len(triples)},lost=0,full=0,control=0x09")
                     rows.extend("TE " + " ".join(triples[j:j+10]) for j in range(0, len(triples), 10))
@@ -690,6 +697,7 @@ class Capture(unittest.TestCase):
                        "sd-rsp": b"T64STATUS1T64WORK1sd-rsp",
                        "sd-look": b"T64STATUS1T64WORK1sd-look",
                        "sd-watch": b"T64STATUS1T64WORK1sd-watch",
+                       "sd-scan": b"T64STATUS1T64WORK1sd-scan",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "pipe": b"T64STATUS1T64WORK1pipe",
                        "tuned": b"T64STATUS1T64WORK1tuned",
@@ -1144,6 +1152,25 @@ class Capture(unittest.TestCase):
                      (b"lookahead=all", b"lookahead=live"), (b"RSP_LOOK,case=base0", b"BAD")):
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-live", raw.replace(a, b, 1))
+
+    def test_every_sd_status_read_brackets_release_even_across_wrap(self):
+        raw = sd_fixture(scan=True)
+        result = self.invoke("sd-scan", output=raw)["result"]
+        self.assertTrue(result["trace_usable"])
+        for c in result["cases"]:
+            self.assertEqual(c["poll_spans"][0]["state"], 11)
+            self.assertEqual(c["release_brackets"][-1]["lower"], 15000)
+            self.assertEqual(c["release_brackets"][-1]["upper"], 20006)
+            if c["watch"]["on"]:
+                job = c["trace"]["jobs"][-1]
+                self.assertTrue(job["old_head_after_close"])
+                self.assertGreater(job["release_delay_count"][0], 3000)
+        self.invoke("idle", output=IDLE, start="sd-scan", after=self.out / "capture.json")
+        for a, b in [(b"0x8b00800b", b"0x8b01800b"), (b"0x800b000b", b"0x800a000b"),
+                     (b"lo=19994", b"lo=19995"), (b"hi=14992", b"hi=14993"),
+                     (b"index=0,lo=14990", b"index=1,lo=14990")]:
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-scan", raw.replace(a, b, 1))
 
     def test_sd_watch_balances_recorder_with_identical_prefetch_rules(self):
         raw = sd_fixture(watch=True)
