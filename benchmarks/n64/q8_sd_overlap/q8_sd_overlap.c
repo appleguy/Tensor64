@@ -487,7 +487,11 @@ int main(int argc, char **argv)
 #endif
 #ifdef SDOV_RSP
     prepare_rsp_consumer();
+#ifdef SDOV_RSP_RESIDENT
+    unsigned rsp_bad = rsp_resident_suite();
+#else
     unsigned rsp_bad = rsp_smoke();
+#endif
     printf("SDOV,RSP_SMOKE,bands=28,logits=1792,errors=%u\n", rsp_bad);
     return rsp_bad != 0;
 #else
@@ -1344,6 +1348,10 @@ static bool measure(const char *name, uint32_t lba, unsigned bg, bool consume)
 static bool measure(const char *name, uint32_t lba, bool live, unsigned bg)
 {
     case_result r = {.lookahead = true, .reduce = live ? rsp_consume_live : rsp_consume};
+#elif defined(SDOV_RSP_RESIDENT)
+static bool measure(const char *name, uint32_t lba, bool resident, unsigned bg)
+{
+    case_result r = {.lookahead = true};
 #else
 #ifdef SDOV_WATCH
 static bool measure(const char *name, uint32_t lba, bool lookahead, unsigned bg, bool record)
@@ -1374,6 +1382,16 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
         }
     }
     disable_interrupts();
+#ifdef SDOV_RSP_RESIDENT
+    uint32_t setup_start = stamp();
+    rsp_select_kernel(resident);
+    uint32_t load_done = stamp();
+    uint32_t setup_end = load_done;
+    if (resident) {
+        rsp_resident_upload();
+        setup_end = stamp();
+    }
+#endif
     uint32_t fast;
     fast_armed = true;
     bool armed = cart_write(FAST_CTL, 0x53430006u) &&
@@ -1454,6 +1472,11 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
 #endif
 #ifdef SDOV_RSP_LIVE
     debugf("SDOV,RSP_REDUCER,case=%s,id=%s\n", name, live ? "live" : "base");
+#elif defined(SDOV_RSP_RESIDENT)
+    debugf("SDOV,RSP_RESIDENT,case=%s,id=%s,setup_start=%lu,load_done=%lu,setup_end=%lu,activation_bytes=%u\n",
+           name, resident ? "resident" : "base", (unsigned long)setup_start,
+           (unsigned long)load_done, (unsigned long)setup_end,
+           resident ? (unsigned)sizeof(rsp_activation) : 0u);
 #endif
     debugf("SDOV,CASE,case=%s,bg=%u,lba=%lu,start=%lu\n",
            name, bg, (unsigned long)lba, (unsigned long)r.start);
@@ -1524,6 +1547,8 @@ int main(void)
     t64_status_init("q8_sd_watch", T64_BUILD_SHA);
 #elif defined(SDOV_RSP_LIVE)
     t64_status_init("q8_sd_rsp_live", T64_BUILD_SHA);
+#elif defined(SDOV_RSP_RESIDENT)
+    t64_status_init("q8_sd_rsp_resident", T64_BUILD_SHA);
 #elif defined(SDOV_RSP_LOOKAHEAD)
     t64_status_init("q8_sd_rsp_look", T64_BUILD_SHA);
 #elif defined(SDOV_RSP)
@@ -1572,6 +1597,9 @@ int main(void)
 #ifdef SDOV_RSP_LIVE
     debugf("SDOV,RSP_LOOK_PLAN,arms=base0/live1/live2/base3,release=band,depth=1,chunk=file_first\n");
     debugf("SDOV,RSP_REDUCER_PLAN,base=stack_be_bytes,live=register_be_lhu,lookahead=all\n");
+#elif defined(SDOV_RSP_RESIDENT)
+    debugf("SDOV,RSP_LOOK_PLAN,arms=base0/resident1/resident2/base3,release=band,depth=1,chunk=file_first\n");
+    debugf("SDOV,RSP_RESIDENT_PLAN,reduce=stack,activation=0/512/1024,codes=1536,sums=3584,bytes=1536\n");
 #elif defined(SDOV_RSP_LOOKAHEAD)
     debugf("SDOV,RSP_LOOK_PLAN,arms=serial0/look1/look2/serial3,release=band,depth=1,chunk=file_first\n");
 #endif
@@ -1631,7 +1659,11 @@ int main(void)
         /* No card or register prerequisites for this resident arithmetic smoke. */
         if (usb_safe && !fast_armed && !list_active) {
             prepare_rsp_consumer();
+#ifdef SDOV_RSP_RESIDENT
+            errors = rsp_resident_suite();
+#else
             errors = rsp_smoke();
+#endif
             debugf("SDOV,RSP_SMOKE,bands=28,logits=1792,errors=%u\n", errors);
         }
 #endif
@@ -1646,6 +1678,8 @@ int main(void)
         static const char *const names[] = {"off0", "on1", "on2", "off3"};
 #elif defined(SDOV_RSP_LIVE)
         static const char *const names[] = {"base0", "live1", "live2", "base3"};
+#elif defined(SDOV_RSP_RESIDENT)
+        static const char *const names[] = {"base0", "resident1", "resident2", "base3"};
 #elif defined(SDOV_RSP_LOOKAHEAD)
         static const char *const names[] = {"serial0", "look1", "look2", "serial3"};
 #else
