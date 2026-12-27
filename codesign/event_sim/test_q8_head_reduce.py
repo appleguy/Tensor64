@@ -28,3 +28,13 @@ class HeadReducer(unittest.TestCase):
                                                     scenario["resident_band_count"]):
                 self.assertEqual(serial - overlapped,
                                  2 * min(wide["pi_count_per_band"], resident))
+
+    def test_vector_preparation_is_charged_once(self):
+        arm = Reducer(2, 32 * CONTRIBUTIONS)
+        default = compare(arm, bands=250)["scenarios"]["issue_floor"]
+        linked = compare(arm, bands=250, activation_quantize=22272,
+                         activation_writeback=198)["scenarios"]["issue_floor"]
+        self.assertEqual(default["resident_band_count"], linked["resident_band_count"])
+        for key in ("serial_count", "ideal_double_buffer_count"):
+            self.assertEqual(tuple(b - a for a, b in zip(default[key], linked[key])),
+                             (13638, 13638))
