@@ -990,6 +990,14 @@ static bool poll(case_result *r, unsigned *observed, unsigned sent)
     unsigned count = head_advance(first, status);
     if (count > sent - first || (status & 63) != sent % RING_SLOTS)
         return false;
+#ifdef SDOV_SCAN
+    /* Retain non-advancing reads too, without issuing any additional MMIO. */
+    if (r->polls > ENGINE_POLLS) {
+        r->overflow = true;
+        return false;
+    }
+    engine_log[r->polls-1] = (engine_poll){elapsed, status};
+#endif
     *observed += count;
     return !count || add_event(r, (event){.time = elapsed, .first = first, .n = count,
                                          .offset = (status >> 16) & 63, .kind = HEAD});
@@ -1377,6 +1385,9 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
     bool ok = armed && open_empty_list() && engine_start(&watch, record) &&
               run_case(&r, lba, full, bg);
     watch.vi_out = engine_vi();
+#ifdef SDOV_SCAN
+    watch.polls = r.polls;
+#endif
 #else
     bool ok = armed && open_empty_list() && run_case(&r, lba, full, bg);
 #endif
@@ -1507,7 +1518,9 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
-#ifdef SDOV_WATCH
+#ifdef SDOV_SCAN
+    t64_status_init("q8_sd_scan", T64_BUILD_SHA);
+#elif defined(SDOV_WATCH)
     t64_status_init("q8_sd_watch", T64_BUILD_SHA);
 #elif defined(SDOV_RSP_LIVE)
     t64_status_init("q8_sd_rsp_live", T64_BUILD_SHA);
@@ -1564,6 +1577,9 @@ int main(void)
 #endif
 #ifdef SDOV_WATCH
     debugf("SDOV,WATCH_PLAN,control=0x09,vi_target=178,record=0101/1010\n");
+#ifdef SDOV_SCAN
+    debugf("SDOV,SCAN_PLAN,head=all,capacity=%u,added_reads=0\n", ENGINE_POLLS);
+#endif
 #endif
 #elif defined(SDOV_CADENCE)
     debugf("SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16\n");
