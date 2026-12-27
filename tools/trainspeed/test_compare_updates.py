@@ -1,11 +1,13 @@
 """Small CPU fixtures. No trainer, data stream or tracker is started."""
 import json
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
-from tools.profile_training import state_fingerprint, runtime_settings
+from tools.profile_training import Probe, runtime_settings, snapshot, state_fingerprint
 from tools.trainspeed.compare_updates import compare
 
 
@@ -96,6 +98,69 @@ class ProfilePair(unittest.TestCase):
         model = SimpleNamespace(__package__="missing")
         with self.assertRaisesRegex(RuntimeError, "ragged"):
             runtime_settings(SimpleNamespace(lib=SimpleNamespace(model=model)))
+
+
+class DenseProfile(unittest.TestCase):
+    def module(self, arch, stored, visits):
+        model = SimpleNamespace(__package__="fixture", __file__=__file__, CONTEXT=512,
+                                DENSE_ARCH=arch, EXPERTS=8, EXPERT_HIDDEN=384, TOPK=2, TILE=256)
+        return SimpleNamespace(
+            lib=SimpleNamespace(model=model, train=SimpleNamespace(__file__=__file__)),
+            model=SimpleNamespace(dense=range(stored), ffn_gain=SimpleNamespace(shape=(visits, 512)),
+                                  named_parameters=lambda: [("dense.0.attention.gate_weight", None)],
+                                  state_dict=lambda: {"weight": 1}),
+            dense=SimpleNamespace(state_dict=lambda: {"momentum": 2}),
+            sparse=SimpleNamespace(compact=True, state_dict=lambda: {"row": 3}),
+            rows=64, micro=32, history=[dict(peak_bytes=1024)], trainer=SimpleNamespace(logger=None),
+            identity=dict(engine="torch", requested_engine="torch"))
+
+    def test_dense_state_collection_without_ragged(self):
+        with TemporaryDirectory(dir=Path.cwd()) as work:
+            out = Path(work)
+            m = self.module("s1", 24, 24)
+            p = Probe(SimpleNamespace(out=out, skip=1, clean=2, events=1, trace=1))
+            p.pair_state = True
+            p.info["initial_state"] = snapshot(m)
+            m.dense.state_dict = lambda: {"momentum": 4}
+            p.seconds["clean"] = [1, 1]
+            p.tokens["clean"] = [5, 5]
+            p.walls = {2: 1, 3: 2}
+            p.clean_elapsed = 2
+            p.prof = SimpleNamespace(export_chrome_trace=lambda dest: Path(dest).write_text('{"traceEvents":[]}'))
+            with patch.object(p, "state_bytes", return_value={}), patch("torch.cuda.max_memory_reserved", return_value=0):
+                p.collect(m)
+            result = json.loads((out / "summary.json").read_text())
+            self.assertEqual(result["runtime"]["dense_arch"], "s1")
+            self.assertEqual(result["requested_layout"], "0")
+            self.assertEqual(result["effective_muon"], "torch")
+            self.assertEqual(result["final_state"], snapshot(m))
+            self.assertNotEqual(result["initial_state"]["dense"], result["final_state"]["dense"])
+            self.assertEqual(result["clean_targets_per_s"], 5)
+
+    def test_dense_metadata_ignores_unrelated_loaded_backend(self):
+        with patch.dict(sys.modules, {"fixture.ragged": SimpleNamespace(_LAYOUT="compact"),
+                                      "fixture.tiled": SimpleNamespace(__file__=__file__)}):
+            for arch, stored, visits in (("s2", 20, 20), ("s3", 24, 40), ("s4", 40, 40),
+                                         ("h1", 12, 12), ("k1", 6, 14)):
+                with self.subTest(arch=arch):
+                    rt = runtime_settings(self.module(arch, stored, visits))
+                    self.assertEqual((rt["dense_arch"], rt["stored_blocks"], rt["block_visits"]),
+                                     (arch, stored, visits))
+                    self.assertTrue(rt["head_gate"])
+                    self.assertEqual(rt["layout"], "0")
+                    self.assertNotIn("tiles", rt)
+                    self.assertEqual(rt.get("topk"), 2 if arch == "s2" else None)
+
+    def test_ragged_profile_still_reads_backend(self):
+        m = self.module("", 3, 18)
+        vars(m.lib.model).update(HYBRID_SHARED=64, PASSES=3, COMPILE_VISIT=True)
+        backend = SimpleNamespace(__file__=__file__, _LAYOUT="compact", _W_CACHE=True,
+                                  PAIR_CFG=1, HG_SPLIT=2, OUT_CFG=3, WG_CFG=4)
+        with patch.dict(sys.modules, {"fixture.ragged": backend}):
+            rt = runtime_settings(m)
+        self.assertNotIn("dense_arch", rt)
+        self.assertEqual(rt["layout"], "compact")
+        self.assertEqual(rt["tiles"], [1, 2, 3, 4])
 
 
 class CombinedTiles(ProfilePair):

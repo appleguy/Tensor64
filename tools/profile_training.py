@@ -171,24 +171,38 @@ def snapshot(module):
 
 def runtime_settings(module):
     model = module.lib.model
-    ragged = sys.modules.get(model.__package__ + ".ragged")
-    if ragged is None:
+    arch = getattr(model, "DENSE_ARCH", "")
+    ragged = sys.modules.get(model.__package__ + ".ragged") if not arch else None
+    if not arch and ragged is None:
         raise RuntimeError("The paired MoE profile did not load the ragged trainer")
-    files = [Path(model.__file__), Path(module.lib.train.__file__), Path(ragged.__file__), Path(__file__)]
+    files = [Path(model.__file__), Path(module.lib.train.__file__), Path(__file__)]
+    if ragged is not None:
+        files.append(Path(ragged.__file__))
+    elif arch == "s2" and model.__package__ + ".tiled" in sys.modules:
+        files.append(Path(sys.modules[model.__package__ + ".tiled"].__file__))
     helper = files[0].with_name("muon_syrk.py")
     if helper.is_file():
         files.append(helper)
-    return dict(experts=model.EXPERTS, hidden=model.EXPERT_HIDDEN, shared=model.HYBRID_SHARED,
-                topk=model.TOPK, context=model.CONTEXT, passes=model.PASSES,
-                head_gate=any(n.endswith(".attention.gate_weight") for n, _ in module.model.named_parameters()),
-                visit=model.COMPILE_VISIT, compact=module.sparse.compact, bf16_cache=ragged._W_CACHE,
-                tiles=[ragged.PAIR_CFG, ragged.HG_SPLIT, ragged.OUT_CFG, ragged.WG_CFG],
-                layout=getattr(ragged, "_LAYOUT", "0"),
-                fused_silu_requested=getattr(ragged, "_FUSED_SILU", False),
-                # The training path imports this helper only when a bucket is eligible.
-                syrk_loaded=model.__package__ + ".muon_syrk" in sys.modules,
-                sources={p.name: subprocess.check_output(["zhash", str(p)], text=True).split()[0]
-                         for p in files})
+    rt = dict(context=model.CONTEXT, compact=module.sparse.compact,
+              head_gate=any(n.endswith(".attention.gate_weight") for n, _ in module.model.named_parameters()),
+              layout=getattr(ragged, "_LAYOUT", "0"),
+              # The training path imports this helper only when a bucket is eligible.
+              syrk_loaded=model.__package__ + ".muon_syrk" in sys.modules,
+              sources={p.name: subprocess.check_output(["zhash", str(p)], text=True).split()[0]
+                       for p in files})
+    if arch:
+        # Passes and expert defaults do not describe these models. The gains
+        # are per visit even when multiple visits share the same block.
+        rt.update(dense_arch=arch, stored_blocks=len(module.model.dense),
+                  block_visits=module.model.ffn_gain.shape[0])
+        if arch == "s2":
+            rt.update(experts=model.EXPERTS, hidden=model.EXPERT_HIDDEN, topk=model.TOPK, tile=model.TILE)
+    else:
+        rt.update(experts=model.EXPERTS, hidden=model.EXPERT_HIDDEN, shared=model.HYBRID_SHARED,
+                  topk=model.TOPK, passes=model.PASSES, visit=model.COMPILE_VISIT, bf16_cache=ragged._W_CACHE,
+                  tiles=[ragged.PAIR_CFG, ragged.HG_SPLIT, ragged.OUT_CFG, ragged.WG_CFG],
+                  fused_silu_requested=getattr(ragged, "_FUSED_SILU", False))
+    return rt
 
 
 class Probe:
@@ -424,19 +438,20 @@ class Probe:
         r.update(self.trace_facts())
         if self.pair_state:
             calls = r["candidate_calls_per_update"]
-            r["requested_layout"] = r["runtime"]["layout"]
-            # The compiled reduction has no stable kernel name. It is created
-            # lazily on the first CUDA backward that actually consumes routes.
-            ragged = sys.modules[module.lib.model.__package__ + ".ragged"]
-            r["runtime"]["layout"] = ("retain" if getattr(ragged, "_route_vjp_compiled", None) is not None else
-                                      "compact" if calls["_compact_mul"] else
-                                      "transpose" if calls["_transpose_tiles"] else "0")
-            r["runtime"]["fused_silu"] = bool(getattr(ragged, "_FUSED_SILU", False) and calls["_compact_mul"] and r["runtime"]["layout"] == "compact")
-            if calls["_weight_grad"] and hasattr(ragged, "weight_grad_parts"):
-                rt = r["runtime"]
-                rt["weight_grad_parts"] = ragged.weight_grad_parts(rt["layout"] == "compact", rt["experts"],
-                                                                    rt["hidden"], rt["topk"])
-            r["runtime"]["engine"] = module.identity["engine"]
+            rt = r["runtime"]
+            r["requested_layout"] = rt["layout"]
+            if "dense_arch" not in rt:
+                # The compiled reduction has no stable kernel name. It is created
+                # lazily on the first CUDA backward that actually consumes routes.
+                ragged = sys.modules[module.lib.model.__package__ + ".ragged"]
+                rt["layout"] = ("retain" if getattr(ragged, "_route_vjp_compiled", None) is not None else
+                                "compact" if calls["_compact_mul"] else
+                                "transpose" if calls["_transpose_tiles"] else "0")
+                rt["fused_silu"] = bool(rt["fused_silu_requested"] and calls["_compact_mul"] and rt["layout"] == "compact")
+                if calls["_weight_grad"] and hasattr(ragged, "weight_grad_parts"):
+                    rt["weight_grad_parts"] = ragged.weight_grad_parts(rt["layout"] == "compact", rt["experts"],
+                                                                        rt["hidden"], rt["topk"])
+            rt["engine"] = module.identity["engine"]
             r["requested_engine"] = module.identity["requested_engine"]
             r["effective_muon"] = "syrk" if calls["_syrk"] else "torch"
         self.smi_facts(r)
