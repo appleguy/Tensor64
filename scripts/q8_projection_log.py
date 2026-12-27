@@ -1,15 +1,21 @@
 """Account for SD lists around a full, unmodified 32,000-row PI sweep.
 
-Retained slots are refreshed deliberately. Payloads are alternating file pages,
-so descriptor IDs prove routing, not the performance of scattered expert LBAs.
+Retained slots are refreshed deliberately. Sources are either alternating
+file pages or 63 distinct slices of a single file in two descriptor orders.
 """
 from collections import deque
 from statistics import mean
 
 import q8_pipe_log as pipe
+import q8_sd_engine as engine
+import q8_sd_stream as stream
 from sc64_trace import MASK, fields, uint
 
 PLAN = "PROJ,PLAN,arms=a0/b1/b2/a3,start_slot=19,jobs=63,stages=45/18,post=8"
+SCATTER = ("u0", "s1", "s2", "u3", "u4", "s5", "s6", "u7")
+DISTINCT = PLAN.replace("a0/b1/b2/a3", "/".join(SCATTER))
+RECORD = (0,1,0,1,1,0,1,0)
+EXTENTS = "PROJ,SCATTER_PLAN,file_first=1792,file_end=17920,sectors=256,control=0x0b,record=01011010"
 PAGE = 0x20000
 REPLACE, LANDING = 0x02f20000, 0x03700000
 SOURCES = (4896, 17136, 5152, 17392, 5408, 17648, 5664, 17904)
@@ -40,27 +46,38 @@ def _row(rows, tag, keys="", **expect):
     data = fields(parts[2:])
     if set(data) != set(keys.split()) | set(expect):
         raise ValueError(f"incorrect PROJ {tag} fields")
-    result = {k: v if k in ("phase", "case", "mode") else uint(v, 32) for k, v in data.items()}
+    result = {k: v if k in ("phase", "case", "mode", "policy") else uint(v, 32) for k, v in data.items()}
     if any(result[k] != v for k, v in expect.items()):
         raise ValueError(f"incorrect PROJ {tag} identity or payload")
     return result
 
 
-def descriptors(phase, lba):
+def descriptors(phase, lba, policy=None):
+    if policy:
+        # Recompute ID ranks independently of the guest's nested loop.
+        rank = {key: i for i, key in enumerate(sorted(CROSS_IDS))}
     if phase == "prime":
         # Prime uses the old page in each physical slot, in write order.
         for slot, key in enumerate(PRIME_IDS):
             i = SLOTS.index(slot)
-            yield slot, key, slot, lba+SOURCES[(i+(i < 57)) % 8], REPLACE+slot*PAGE
+            source = lba+SOURCES[(i+(i < 57)) % 8]
+            if policy:
+                # Replacements choose A0 unless its bytes already equal
+                # this file slice, in which case the firmware uses F0.
+                source = (lba+SOURCES[0], lba+SOURCES[1]) if i < 57 else lba+1792+256*rank[CROSS_IDS[i]]
+            yield slot, key, slot, source, REPLACE+slot*PAGE
     elif phase == "cross":
-        for i, (slot, key) in enumerate(zip(SLOTS, CROSS_IDS)):
-            yield i, key, slot, lba+SOURCES[i % 8], REPLACE+slot*PAGE
+        slots = dict(zip(CROSS_IDS,SLOTS))
+        for i, key in enumerate(sorted(CROSS_IDS) if policy == "s" else CROSS_IDS):
+            slot = slots[key]
+            source = lba+(1792+256*rank[key] if policy else SOURCES[i % 8])
+            yield i, key, slot, source, REPLACE+slot*PAGE
     else:
         for i, key in enumerate(POST_IDS):
             yield i, key, i, lba+SOURCES[i], LANDING+i*PAGE
 
 
-def _list(rows, number, phase, lba, first):
+def _list(rows, number, phase, lba, first, policy=None):
     jobs = {"prime": 19, "cross": 63, "post": 8}[phase]
     tail = first + jobs
     owner = {"pass": number, "phase": phase}
@@ -96,28 +113,80 @@ def _list(rows, number, phase, lba, first):
         polls.append(p)
         if done:
             break
-    desc = [_row(rows, "DESC", index=i, id=key, slot=slot, lba=source, cart=cart, **owner)
-            for i, key, slot, source, cart in descriptors(phase, lba)]
+    desc = []
+    for i, key, slot, source, cart in descriptors(phase, lba, policy):
+        data = _row(rows, "DESC", "lba", index=i, id=key, slot=slot, cart=cart, **owner)
+        if data["lba"] not in (source if isinstance(source, tuple) else (source,)):
+            raise ValueError("incorrect PROJ DESC source")
+        desc.append(data)
     return dict(**plan, pieces=pieces, polls=polls, descriptors=desc,
                 reads=polls[-1]["index"]+1, first_ready=polls[0]["head"]-first,
                 stage=_elapsed(plan["stage0_lo"], plan["post_hi"]),
                 seen=_elapsed(plan["post_hi"], t), drain=_elapsed(polls[0]["lo"], t))
 
 
-def _arm(rows, case, n, lba):
+def _watch(rows, n, order, cross):
+    name = SCATTER[n]
+    watch = _row(rows, "WATCH", "arm_lo arm_hi snap_lo snap_hi reg events",
+                 on=RECORD[n], stable=1, clear=1, ok=1, jobs=63*RECORD[n], **{"pass": n})
+    marks = [engine._pop(rows), engine._pop(rows)]
+    opened, closed = [engine._mark(line, name, tag) for line, tag in zip(marks, engine.TAGS)]
+    for a,b in ((order["hi"],watch["arm_lo"]), (watch["arm_hi"],opened[0]),
+                (opened[1],cross["stage0_lo"]), (cross["polls"][-1]["hi"],closed[0]),
+                (closed[1],watch["snap_lo"])):
+        _elapsed(a,b)
+    if not all(_elapsed(a,b) for a,b in (opened,closed,(watch["arm_lo"],watch["arm_hi"]),
+                                        (watch["snap_lo"],watch["snap_hi"]))):
+        raise ValueError("empty scatter marker or recorder bracket")
+    detail = dict(watch=watch, opened=opened, closed=closed)
+    if not watch["on"]:
+        if watch["reg"] != 0x800 or watch["events"]:
+            raise ValueError("unexpected trace in off-clock control")
+        return detail
+    if not 0 < watch["events"] < 2560 or watch["reg"] != 0x8800+2*watch["events"]:
+        raise ValueError("lost or incomplete projection trace")
+    # Keep poll-end observations and raw media edges on separate clocks.
+    origin = cross["post_lo"]
+    bounds = {"observed_lo_ticks": [], "observed_ticks": []}
+    for p in cross["polls"]:
+        count = p["head"]-cross["first"]-len(bounds["observed_ticks"])
+        for key, field in (("observed_lo_ticks","lo"),("observed_ticks","hi")):
+            bounds[key].extend([_elapsed(origin,p[field])]*count)
+    trace = engine._trace(rows,marks,dict(watch,case=name,start=origin),bounds,
+                          stream._watch_profile,control=0x0b)
+    if trace["declared"] != watch["events"] or trace["lost"] or trace["full"]:
+        raise ValueError("inconsistent or saturated scatter snapshot")
+    if not trace["problems"] and len(trace["jobs"]) != 63:
+        raise ValueError("missing scatter media endpoints")
+    detail["trace"] = trace
+    return detail
+
+
+def _arm(rows, case, n, lba, scatter=False):
     num = {"pass": n}
-    b = n in (1, 2)
-    prime = _list(rows, n, "prime", lba, 0)
+    b = scatter or n in (1, 2)
+    policy = SCATTER[n][0] if scatter else None
+    extra = {}
+    prime = _list(rows, n, "prime", lba, 0, policy)
     if b:
         choice = _row(rows, "CHOICE", "lo hi", phase="cross", count=57, **num)
-        cross = _list(rows, n, "cross", lba, 19)
+        if scatter:
+            order = extra["order"] = _row(rows,"ORDER","lo hi",policy=policy,**num)
+            _elapsed(choice["hi"],order["lo"])
+            if not _elapsed(order["lo"],order["hi"]):
+                raise ValueError("empty order bracket")
+        cross = _list(rows, n, "cross", lba, 19, policy)
     else:
         choice = cross = None
     post_choice = _row(rows, "CHOICE", "lo hi", phase="post", count=8, **num)
     post = _list(rows, n, "post", lba, 82 if b else 19)
+    if scatter:
+        extra.update(_watch(rows,n,order,cross))
     checks = _row(rows, "CHECK", pages=71, lower=REPLACE-512, choices=1, bytes=1, **num)
     arm = _row(rows, "CASE", "confirm_lo confirm_hi start end total",
-               case=("b" if b else "a")+str(n), ok=1, **num)
+               case=SCATTER[n] if scatter else ("b" if b else "a")+str(n), ok=1, **num)
+    if scatter:
+        _elapsed(extra["watch"]["snap_hi"], arm["confirm_lo"])
     start, end = arm["start"], arm["end"]
     merge = case["global"]["hi"]
     _elapsed(case["activation"]["hi"], prime["stage0_lo"])
@@ -145,14 +214,14 @@ def _arm(rows, case, n, lba):
     if sum(costs.values()) != arm["total"]:
         raise ValueError("projection phases fail to partition wall")
     return dict(**arm, prime=prime, choose=choice, cross=cross, next_choice=post_choice,
-                post=post, checks=checks, costs=costs)
+                post=post, checks=checks, costs=costs, **extra)
 
 
-def _groups(lines):
+def _groups(lines, scatter=False):
     """Pin the transport records to their enclosing pass before dense verification."""
     dense, groups = [], []
     for line in lines:
-        if line.startswith("PROJ,"):
+        if line.startswith("PROJ,") or (scatter and line.startswith(("MARK,", "TRC,", "TE "))):
             if not dense:
                 raise ValueError("unanchored projection record")
             if not groups or groups[-1][0] != len(dense):
@@ -163,17 +232,20 @@ def _groups(lines):
     return dense, groups
 
 
-def verify(lines):
-    dense, groups = _groups(lines)
-    result = pipe.verify(dense, full=True, resident=True, tuned=True, projection=True)
+def verify(lines, *, scatter=False):
+    dense, groups = _groups(lines,scatter)
+    result = pipe.verify(dense, full=True, resident=True, tuned=True, projection=True,scatter=scatter)
     physical = result["timing_usable"]
-    if len(groups) != (6 if physical else 2):
+    passes = 8 if scatter else 4
+    if len(groups) != (passes+2 if physical else 2):
         raise ValueError("wrong projection blocks")
     (at, rows), (last, final) = groups[0], groups[-1]
     if (not dense[at].startswith("Q8PIPE,LAYOUT,") or last != len(dense)-2 or
-            rows.popleft() != PLAN):
+            rows.popleft() != (DISTINCT if scatter else PLAN)):
         raise ValueError("incorrect projection plan placement")
-    _row(final, "END", mode=result["mode"], cases=4 if physical else 0, errors=0)
+    if scatter and engine._pop(rows) != EXTENTS:
+        raise ValueError("incorrect scatter source or recording plan")
+    _row(final, "END", mode=result["mode"], cases=passes if physical else 0, errors=0)
     result.pop("saved")  # Four identical compute orders have no order contrast.
     if not physical:
         if list(rows) != ["PROJ,UNSUPPORTED,reason=sc64_signature"] or final:
@@ -187,9 +259,16 @@ def verify(lines):
     for i, (case, (at, rows)) in enumerate(zip(result["cases"], groups[1:-1])):
         if not dense[at].startswith(f"Q8PIPE,CASE,pass={i},"):
             raise ValueError("unmatched projection pass")
-        arms.append(_arm(rows, case, i, ext["file_lba"]))
+        arms.append(_arm(rows, case, i, ext["file_lba"],scatter))
         if rows:
             raise ValueError("unknown projection record")
+    if scatter:
+        primed = {tuple(t["lba"] for t in a["prime"]["descriptors"]) for a in arms}
+        if len(primed) != 1:
+            raise ValueError("scatter prime changed across arms")
+        result.update(projection=arms,extent=ext,trace_usable=all(
+            not a["trace"]["problems"] for a in arms if a["watch"]["on"]))
+        return result
     summary = {}
     for tag, group in (("a", (arms[0], arms[3])), ("b", (arms[1], arms[2]))):
         summary[tag] = {k: mean(row["costs"][k] for row in group) for k in group[0]["costs"]}

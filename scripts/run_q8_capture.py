@@ -106,6 +106,7 @@ IMAGES = {
     "full-head": (0x1968000, "b5f0f45f36671b6cb6863ceff271c3a639768e172e00410a3920fd004a308bc7"),
     "full-resident": (0x1968000, "22ce548df6968e79a7b183f9e4f851b62e63c56f5383b8668e402d0dee19a908"),
     "pi-projection": (0x1968000, "c4ae9a2665fc9262c4b168fc68dd35be7ffcebc30424de692e0d1536d9d46b73"),
+    "pi-scatter": (0x1968000, "545a2c8fb8947a7b31b61a11de52e43f1a93979e9285a2e3533ad831436e9972"),
     "head-sd": (0x6e0000, "1dcf7071155d3a7953c58fec9359384177a889518da0e070e8ae4523264a6cb5"),
     "head-banks": (0x6e0000, "c106e76842b7974637fdafafd0023466ae75be5eebd3b7f462d823e54883a591"),
     "pi-window": (0x6e0000, "f30b1690a291e2b9864fad8088f90db2e3d503129c3a8582bcc9449d7009ec5e"),
@@ -559,9 +560,10 @@ def main(argv=None, *, source_revision=None):
         command.add_argument("--out", required=True, type=Path, help="new evidence directory")
         command.add_argument("--timeout", type=int, choices=range(1, 481), metavar="SECONDS", default=60)
     args = parser.parse_args(argv)
-    # The 20-arm diagnostic streams every rank twice plus ten raw traces.
-    if getattr(args, "timeout", 0) > 300 and args.fixture != "sd-rank-watch":
-        parser.error("only the twenty-arm rank recording uses a deadline above 300 seconds")
+    # These two fixtures stream 20 rank passes or eight full projection
+    # sweeps with per-arm readback and the additional raw recorder output.
+    if getattr(args, "timeout", 0) > 300 and args.fixture not in ("sd-rank-watch","pi-scatter"):
+        parser.error("deadline above 300 seconds only for rank-watch and projection scatter")
     if args.action == "replay":
         if args.rom:
             if args.fixture not in IMAGES:

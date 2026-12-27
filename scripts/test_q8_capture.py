@@ -190,7 +190,7 @@ def pipe_fixture(tuned=False):
 
 
 def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, full=False, mixed=False,
-                  resident=False, banks=False, projection=False):
+                  resident=False, banks=False, projection=False, scatter=False):
     lean = lean or full or resident
     pipeline = pipeline or lean
     period = period or pipeline
@@ -211,6 +211,8 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
             modes = ("retimed", "resident", "adjusted", "adjusted", "resident", "retimed")
             if full:
                 modes = ("adjusted",)*4 if projection else ("retimed", "adjusted", "adjusted", "retimed")
+                if scatter:
+                    modes = ("adjusted",)*8
         rows.append("Q8PIPE,TILE_PLAN,order=" + "/".join(modes) + ","
                     "tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1")
         if lean:
@@ -284,9 +286,9 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, fu
     return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
 
 
-def projection_fixture():
+def projection_fixture(scatter=False):
     transport = runner.logs.q8_projection_log
-    raw = dense_fixture(full=True, resident=True, projection=True).decode()
+    raw = dense_fixture(full=True, resident=True, projection=True,scatter=scatter).decode()
     # Activation precedes untimed prime. Early list and sweep straddle Count wrap.
     raw = raw.replace("lo=4294967256,hi=4294967266", "lo=4294966756,hi=4294966766")
     raw = raw.replace("lo=4294967276,hi=4294967286", "lo=4294966776,hi=4294966786")
@@ -301,30 +303,58 @@ def projection_fixture():
         for i, (lo, head, busy) in enumerate(obs):
             status = 0x80000000 | (head % 64) << 16 | busy << 15 | tail % 64
             rows.append(f"PROJ,POLL,{name},index={i*7},lo={lo},hi={lo+1},raw={status:#x},head={head}")
-        for i, key, slot, lba, cart in transport.descriptors(phase, 100001):
+        for i, key, slot, lba, cart in transport.descriptors(phase, 100001, policy):
+            if isinstance(lba,tuple):
+                lba = lba[0]
             rows.append(f"PROJ,DESC,{name},index={i},id={key},slot={slot},lba={lba},cart={cart:#x}")
 
     n = 0
     for line in raw.splitlines():
         if line.startswith("Q8PIPE,LAYOUT,"):
-            rows.extend((transport.PLAN, "PROJ,EXTENT,file_lba=100001,end_sector=18160,"
-                         "replace=0x02f20000,landing=0x03700000,limit=0x03800000"))
+            rows.extend([transport.DISTINCT,transport.EXTENTS] if scatter else [transport.PLAN])
+            rows.append("PROJ,EXTENT,file_lba=100001,end_sector=18160,"
+                        "replace=0x02f20000,landing=0x03700000,limit=0x03800000")
         if line.startswith("Q8PIPE,CASE,"):
-            cross = n in (1, 2)
+            cross = scatter or n in (1, 2)
+            policy = transport.SCATTER[n][0] if scatter else None
             listing("prime", 0, 4294966980, [(4294967100, 19, 0)])
             start = 4294967200 if cross else 4294967292
             if cross:
                 rows.append(f"PROJ,CHOICE,pass={n},phase=cross,lo={start},hi={start+15},count=57")
-                listing("cross", 19, start+20, [(250045, 81, 1), (250055, 82, 1), (250060, 82, 0)])
-            rows.append(f"PROJ,CHOICE,pass={n},phase=post,lo=250075,hi=250078,count=8")
+                if scatter:
+                    rows.append(f"PROJ,ORDER,pass={n},policy={policy},lo={start+16},hi={start+18}")
+                listing("cross", 19, start+(52 if scatter else 20), [(250045, 81, 1), (250055, 82, 1), (250060, 82, 0)])
+            extra = 30 if scatter else 0
+            rows.append(f"PROJ,CHOICE,pass={n},phase=post,lo={250075+extra},hi={250078+extra},count=8")
             k = 82 if cross else 19
-            listing("post", k, 250080, [(250100, k, 1), (250220, k+8, 0)])
+            listing("post", k, 250080+extra, [(250100+extra, k, 1), (250220, k+8, 0)])
+            name = transport.SCATTER[n] if scatter else ("b" if cross else "a")+str(n)
+            if scatter:
+                enabled = transport.RECORD[n]
+                events = [(-60,4,0x6201)]
+                for j in range(63):
+                    events.extend((j*3900+t,5,v) for t,v in ((45,2),(90,3),(3735,2),(3750,0)))
+                events.append((250080,4,0x6202))
+                count = len(events)*enabled
+                rows.extend([f"PROJ,WATCH,pass={n},on={enabled},arm_lo={start+19},arm_hi={start+21},"
+                             f"snap_lo=250091,snap_hi=250094,reg={0x8800+2*count if enabled else 0x800},"
+                             f"stable=1,clear=1,events={count},jobs={enabled*63},ok=1",
+                             f"MARK,{name},tag=0x6201,lo={start+26},hi={start+46}",
+                             f"MARK,{name},tag=0x6202,lo=250070,hi=250090"])
+                if enabled:
+                    rows.append(f"TRC,{name},events={count},lost=0,full=0,control=0x0b")
+                    prev, words = 0, []
+                    for when, kind, value in events:
+                        tick = (when+90)//15
+                        words.append(f"{kind}:{tick-prev}:{value}")
+                        prev = tick
+                    rows.append("TE "+" ".join(words))
             rows.extend([f"PROJ,CHECK,pass={n},pages=71,lower=0x02f1fe00,choices=1,bytes=1",
-                         f"PROJ,CASE,pass={n},case={'b' if cross else 'a'}{n},confirm_lo=250065,"
-                         f"confirm_hi=250070,start={start},end=250221,total={250221+2**32-start},ok=1"])
+                         f"PROJ,CASE,pass={n},case={name},confirm_lo={250065+extra},"
+                         f"confirm_hi={250070+extra},start={start},end=250221,total={250221+2**32-start},ok=1"])
             n += 1
         if line.startswith("Q8PIPE,END,"):
-            rows.append("PROJ,END,mode=image_c,cases=4,errors=0")
+            rows.append(f"PROJ,END,mode=image_c,cases={8 if scatter else 4},errors=0")
         rows.append(line)
     return ("\n".join(rows)+"\n").encode()
 
@@ -1767,6 +1797,7 @@ class Capture(unittest.TestCase):
                        "full-head": b"T64STATUS1T64WORK1full-head",
                        "full-resident": b"T64STATUS1T64WORK1full-resident",
                        "pi-projection": b"T64STATUS1T64WORK1pi-projection",
+                  "pi-scatter": b"T64STATUS1T64WORK1pi-scatter",
                        "head-sd": b"T64STATUS1T64WORK1head-sd",
                        "head-banks": b"T64STATUS1T64WORK1head-banks",
                        "pi-window": b"T64STATUS1T64WORK1pi-window",
@@ -2359,6 +2390,24 @@ class Capture(unittest.TestCase):
             self.assertEqual(case["global"]["ties"], 125)
             self.assertEqual(case["total"], parts["compute"] + parts["pi_outside_compute"] + parts["other"])
         self.assertEqual(result["serial"]["with_prep_and_merge"], result["serial"]["with_prep"] + 40)
+
+    def test_scattered_projection(self):
+        raw = projection_fixture(True)
+        result = self.invoke("pi-scatter", output=raw)["result"]
+        self.assertTrue(result["trace_usable"])
+        a,b = result["projection"][:2]
+        self.assertEqual(len(b["trace"]["jobs"]),63)
+        def mapping(arm):
+            return [(t["lba"],t["id"],t["cart"]) for t in arm["cross"]["descriptors"]]
+        self.assertEqual(sorted(mapping(a)),mapping(b))
+        self.assertNotEqual(mapping(a),mapping(b))
+        self.assertEqual([t[0] for t in mapping(b)],list(range(101793,117921,256)))
+        for old,new in ((b"index=0,id=11,",b"index=0,id=12,"),
+                        (b"policy=u,",b"policy=s,"),(b"full=0,control=0x0b",b"full=1,control=0x0b"),
+                        (b"head=82",b"head=18"),(b"events=254,jobs=63",b"events=254,jobs=62")):
+            self.assertIn(old,raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("pi-scatter",raw.replace(old,new,1))
 
     def test_projection_overlap_and_join(self):
         raw = projection_fixture()

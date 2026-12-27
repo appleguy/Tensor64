@@ -103,6 +103,7 @@ TERMINALS = {
     "full-head": q8_pipe_log.END,
     "full-resident": q8_pipe_log.END,
     "pi-projection": q8_pipe_log.END,
+    "pi-scatter": q8_pipe_log.END,
     "head-sd": q8_pipe_log.END,
     "head-banks": q8_pipe_log.END,
     "pi-window": q8_pipe_log.END,
@@ -260,8 +261,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return q8_sd_log.verify(relevant, paired=fixture[3:])
     if fixture in ("stream", "pace"):
         return q8_sd_stream.verify(relevant, pace=fixture == "pace")
-    if fixture == "pi-projection":
-        return q8_projection_log.verify(relevant)
+    if fixture in ("pi-projection", "pi-scatter"):
+        return q8_projection_log.verify(relevant, scatter=fixture == "pi-scatter")
     if fixture in ("head-sd", "head-banks"):
         return q8_mixed_log.verify(relevant, banks=fixture == "head-banks")
     if fixture in ("pi-window", "pi-vi"):
