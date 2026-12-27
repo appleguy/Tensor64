@@ -5,7 +5,7 @@ A carried PI row spans a nested consumer and the join. Only its exposed time
 is charged in the guest partition.
 """
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from itertools import accumulate
 from statistics import mean
 
@@ -49,6 +49,8 @@ BALANCE_KIND = {"h": "hybrid", "c": "k144", "s": "k160"}
 BALANCE_PARTS = {"hybrid": "102+8x256+230+68", "k144": "144+8x256+256", "k160": "160+8x256+240"}
 BALANCE_END = "SDOV,END,mode=image_c,cases=18,errors=0"
 RESIDENT_NAMES = ("tile0", "resident1", "resident2", "tile3")
+PREFIX_NAMES = ("cold0", "pin1", "pin2", "cold3")
+PREFIX_CART = 0x02200000
 RESIDENT_WATCH_NAMES = RESIDENT_NAMES + ("tile4", "resident5", "resident6", "tile7")
 HOT_BASES = tuple(sd.BASE + j*0x140000 for j in range(4))
 ENDS = tuple(accumulate(n * 512 for n in SECTORS))
@@ -253,8 +255,15 @@ def _chain_probes(rows, name, origin, candidates, cpu, transfers):
     return results
 
 
+def _prefix_check(rows, name, phase, file):
+    if next(rows, "") != (f"SDOV,PREFIX_CHECK,case={name},phase={phase},ordinal=0,source=a,"
+                          f"lba={file['lba']},cart={PREFIX_CART:#010x},sectors=256,"
+                          "bytes_bad=0,guard_bad=0,ok=1"):
+        raise ValueError("wrong first-A prefix source, content or guard")
+
+
 def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False, buffers=None,
-          probes=False, hot=False, geometry=None, kernel=None, hot_slots=None):
+          probes=False, hot=False, geometry=None, kernel=None, hot_slots=None, prefix_file=None):
     chain = name in CHAIN_WATCH_NAMES or buffers is not None
     windows = len(sources) if chain else 2
     cold_windows = 0 if hot_slots else windows - int(hot)
@@ -262,6 +271,23 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     sectors = CHAIN_CUTS[geometry] if geometry else SECTORS
     jobs_per_window = len(sectors)
     ends = tuple(accumulate(n*512 for n in sectors))
+    # The resident page substitutes bytes, never a synthetic HEAD. K144
+    # begins at sector 256 in A, so its first actual job ends at 400.
+    pinned = prefix_file is not None and name.startswith("pin")
+    first_jobs = jobs_per_window - int(pinned)
+    first_ends = tuple(sd.PAGE + x for x in ends[:-1]) if pinned else ends
+    job_starts = [0] + [first_jobs+i*jobs_per_window for i in range(cold_windows)]
+
+    def band_fence(cold, end):
+        if cold < 0 or (pinned and not cold and end <= sd.PAGE):
+            return 0
+        return job_starts[cold] + bisect_left(first_ends if not cold else ends, end) + 1
+
+    def source_address(ordinal, offset):
+        if pinned and ordinal == 0 and offset < sd.PAGE:
+            return PREFIX_CART + offset
+        return bases[ordinal] + offset
+
     prefix_sectors = sum(sectors[:FIRST_JOBS])
     gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
@@ -320,7 +346,9 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         # A release can cover only the predecessor's acknowledged prefix.
         # At the next expert's first dispatch that predecessor is fully read.
         while True:
-            target, posted = divmod(sum(p["jobs"] for p in published), jobs_per_window)
+            sent = sum(p["jobs"] for p in published)
+            target = bisect_right(job_starts, sent) - 1
+            posted = sent - job_starts[target]
             if target == cold_windows:
                 return
             retired = sum(SECTORS) if target == bundle else offset//512
@@ -330,7 +358,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 if index != 2*BANDS:
                     return
                 publish(index, JOBS, retired)
-            elif (not posted and target == bundle+1 and len(observed) >= target*jobs_per_window-2
+            elif (not posted and target == bundle+1 and len(observed) >= job_starts[bundle]+jobs_per_window-2
                   and retired >= prefix_sectors):
                 publish(index, FIRST_JOBS, retired)
             else:
@@ -356,11 +384,11 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                           reason=reason, status=status))
 
     if cold_windows and not hot:
-        publish(0, jobs_per_window, 0)
+        publish(0, first_jobs, 0)
     bases = (HOT_CART,)+(sd.BASE,)*cold_windows if hot else (sd.BASE,)*windows if single else CART
     if hot_slots:
         bases = HOT_BASES
-    for bundle, base in enumerate(bases):
+    for bundle in range(len(bases)):
         if hot and bundle == 1:
             hot_drained = last
             hot_heads = len(observed)
@@ -370,7 +398,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         for band, size in enumerate(sd.SIZES):
             index = bundle*BANDS + band
             end = sum(sd.SIZES[:band+1])
-            fence = 0 if cold < 0 else cold*jobs_per_window + bisect_left(ends, end) + 1
+            fence = band_fence(cold, end)
             while True:
                 # The outer loop, including any suffix or idle iteration, is
                 # the only place to publish B. A poll inside a turn must finish
@@ -398,7 +426,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                     continue
                 if offset == end:  # whole band carried by the previous launch
                     break
-                addr = base + offset
+                addr = source_address(bundle, offset)
                 n = min(sd.BURST, end-offset, sd.PAGE-addr % sd.PAGE)
                 r = read("PI", "kind index part offset bytes start end")
                 wire = addr-sd.BASE if hot_slots else addr
@@ -416,8 +444,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
             ready.append(pi[-1]["end"])
             nested_read = None
             if allow_look and band+1 < BANDS:
-                next_fence = (0 if cold < 0 else
-                              cold*jobs_per_window + bisect_left(ends, end+sd.SIZES[band+1]) + 1)
+                next_fence = band_fence(cold, end+sd.SIZES[band+1])
                 if probes:
                     head0 = len(observed)
                     sent = sum(p["jobs"] for p in published)
@@ -478,7 +505,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                     part = 1
             elif allow_look and band+1 < BANDS:
                 if len(observed) >= next_fence:
-                    addr = base + offset
+                    addr = source_address(bundle, offset)
                     n = min(sd.BURST, sd.SIZES[band+1], sd.PAGE-addr % sd.PAGE)
                     during = nested_read is not None
                     carried = sd._lookahead(rows, name, origin, cpu[-1], addr-sd.BASE, n,
@@ -509,12 +536,14 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         if probes:
             checks = _chain_probes(rows, name, origin, candidates, cpu, pi)
         if buffers:
-            _chain_destinations(rows, name, buffers, pi, cpu, bases)
+            _chain_destinations(rows, name, buffers, pi, cpu, source_address)
         if hot_slots:
             prefixes = _hot_prefixes(rows, name, origin, cpu, gates, pi)
         counts = _chain_reports(rows, name, origin, published, cpu, sources)
         if buffers and buffers["mode"] == "slots":
             buffers["retained"] = _slot_checks(rows, name, windows)
+        if prefix_file is not None:
+            _prefix_check(rows, name, "after", prefix_file)
         if hot_slots:
             _hot_slot_checks(rows, name, "after", hot_slots)
         if hot:
@@ -537,7 +566,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     if mid:
         checkpoint = _mid_result(next(rows, ""), name, origin, mid_state, cpu[33], probe, mid_transfer)
     a_end = cpu[BANDS-1]["end"]
-    if len(pi) != 37*windows or len(observed) != cold_windows*jobs_per_window:
+    if len(pi) != 37*windows or len(observed) != job_starts[-1]:
         raise ValueError("incomplete transfer geometry")
     if not chain:
         duo = sd.record(next(rows, ""), "DUO", "case policy dispatch_band dispatch_head a_end "
@@ -593,20 +622,23 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     elif hot:
         extra.update(hot_stats)
     elif windows >= 2:
-        extra.update(b_pub=published[1]["end"], b_first_head=observed[jobs_per_window],
+        extra.update(b_pub=published[1]["end"], b_first_head=observed[job_starts[1]],
                      b_first_pi=pi[37]["start"], b_first_ready=ready[BANDS],
-                     b_last_head=observed[2*jobs_per_window-1],
-                     head_gap=observed[jobs_per_window]-observed[jobs_per_window-1],
+                     b_last_head=observed[job_starts[2]-1],
+                     head_gap=observed[job_starts[1]]-observed[job_starts[1]-1],
                      b_first_wait=ready[BANDS]-a_end)
     if not hot and cold_windows >= 3:
         extra.update(b_end=cpu[55]["end"], c_pub=published[3]["end"],
-                     c_first_head=observed[2*jobs_per_window], c_first_pi=pi[74]["start"],
-                     c_first_ready=ready[56], c_end=cpu[83]["end"], c_last_head=observed[3*jobs_per_window-1])
+                     c_first_head=observed[job_starts[2]], c_first_pi=pi[74]["start"],
+                     c_first_ready=ready[56], c_end=cpu[83]["end"], c_last_head=observed[job_starts[3]-1])
     if not hot and cold_windows == 4:
-        extra.update(d_pub=published[-2]["end"], d_first_head=observed[3*jobs_per_window],
+        extra.update(d_pub=published[-2]["end"], d_first_head=observed[job_starts[3]],
                      d_first_ready=ready[84], d_last_head=observed[-1])
     if geometry:
         extra.update(sectors_per_descriptor=sectors, first_ready=ready[0], first_head=observed[0])
+    if prefix_file is not None:
+        extra.update(job_starts=job_starts[:-1], first_descriptor_sectors=sectors[:first_jobs],
+                     pinned_bytes=sd.PAGE if pinned else 0, prefix_cart=PREFIX_CART)
     if kernel:
         extra.update(activation, with_kernel=last+kernel["total"])
     if tail_min is not None:
@@ -623,7 +655,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 empty_polls=sum(p["first"] == p["head"] for p in polls),
                 issue_count=issue, observe_count=observe, transfers=pi, band_ready_ticks=ready,
                 consumer_spans=cpu, consumer_count=compute, a_consumer=sum(c["count"] for c in cpu[:BANDS]),
-                a_end=a_end, a_last_head=None if hot or hot_slots else observed[jobs_per_window-1],
+                a_end=a_end, a_last_head=None if hot or hot_slots else observed[first_jobs-1],
                 tail_count=last-observed[-1] if observed else None,
                 launch_ids=[p["index"] for p in looks], look_count=len(looks),
                 exposed_pi_count=exposed, nested_count=nested, unmarked_count=unmarked,
@@ -767,6 +799,9 @@ DISTINCT_PLANS = (
 RESIDENT_CLEAR = 0x80039800
 RESIDENT_CODE = 0x800ae1a0
 RESIDENT_RAM_MIN = 0xa00b5790
+PREFIX_CLEAR = 0x80039400
+PREFIX_CODE = 0x800ae1a0
+PREFIX_RAM_MIN = 0xa00b5790
 RESIDENT_WATCH_CLEAR = 0x80039000
 RESIDENT_WATCH_CODE = 0x800ac1a0
 RESIDENT_WATCH_RAM_MIN = 0xa00b3790
@@ -781,6 +816,12 @@ RESIDENT_PLANS = (
     CHAIN_TILE_PLANS[2].replace("serial/tile/tile/serial", "all-tile"),
     "SDOV,CHAIN_RESIDENT_PLAN,arms=" + "/".join(RESIDENT_NAMES) +
     ",preload_base=1536,preload_down=1024,dmem=0/1536/3584,pc=0/8/16,preloads=4/4")
+PREFIX_PLANS = tuple(
+    p.replace("/".join(RESIDENT_NAMES), "/".join(PREFIX_NAMES))
+     .replace("jobs=40,", "jobs=40/39/39/40,")
+     .replace(hex(RESIDENT_CLEAR), hex(PREFIX_CLEAR)) for p in RESIDENT_PLANS
+) + (f"SDOV,CHAIN_PREFIX_PLAN,cart={PREFIX_CART:#010x},sectors=256,first_jobs=10/9/9/10,"
+     "first_sectors=2448/2192/2192/2448,head=8",)
 RESIDENT_WATCH_PLANS = tuple(
     p.replace("/".join(RESIDENT_NAMES), "/".join(RESIDENT_WATCH_NAMES))
      .replace("recorder=off", "recorder=0101/1010")
@@ -924,6 +965,8 @@ def _chain_buffers(rows, name, *, tile=False, watch=False, all_hot=False, distin
         first = PARTITION_RAM_MIN
     elif name in BALANCE_NAMES:
         first = BALANCE_RAM_MIN
+    elif name in PREFIX_NAMES:
+        first = PREFIX_RAM_MIN
     elif name in RESIDENT_WATCH_NAMES:
         first = ALL_HOT_RAM_MIN if all_hot else RESIDENT_WATCH_RAM_MIN if watch else RESIDENT_RAM_MIN
     mode = "slots" if name in CHAIN_LENGTH_NAMES or tile else name[:-1]
@@ -944,7 +987,7 @@ def _chain_buffers(rows, name, *, tile=False, watch=False, all_hot=False, distin
                 addresses=addresses, requested_bytes=count*(4096+size+16))
 
 
-def _chain_destinations(rows, name, buffers, transfers, cpu, bases):
+def _chain_destinations(rows, name, buffers, transfers, cpu, source_address):
     """Match all RAM ranges to their owner in buffered event order.
 
     A nested prefix is printed after the current consumer, despite starting
@@ -962,7 +1005,7 @@ def _chain_destinations(rows, name, buffers, transfers, cpu, bases):
         done = 0
         while done < size:
             p = next(incoming, None)
-            if (p is None or p["index"] != band or p["offset"] != bases[band // BANDS]+start+done
+            if (p is None or p["index"] != band or p["offset"] != source_address(band // BANDS, start+done)
                     or p["bytes"]+done > size):
                 raise ValueError("incorrect destination split")
             r = sd.record(next(rows, ""), "CHAIN_DEST", "case kind band part ram bytes")
@@ -1022,7 +1065,7 @@ def _hot_report(rows, name, origin, pubs, cpu, pi, polls, drained, heads, observ
 
 def _chain_activation(rows, name, origin, kernel, cpu, gates):
     """Selection precedes CASE. Uploads are children of RSP and GATE, never additive."""
-    arm = name[:-1]
+    arm = "resident" if name in PREFIX_NAMES else name[:-1]
     earlier, later = ((origin-kernel[k]) & sd.MASK for k in ("lo", "hi"))
     if (kernel["case"] != name or kernel["mode"] != arm or
             not later < earlier < 2**31 or kernel["total"] != earlier-later):
@@ -1044,7 +1087,7 @@ def _chain_activation(rows, name, origin, kernel, cpu, gates):
 
 def _chain_tile(rows, name, hot=False):
     # Counts describe issue order. They give no length for the actual overlap.
-    tiled = CHAIN_PROBE_NAMES + PARTITION_NAMES + PHASE_NAMES + BALANCE_NAMES + RESIDENT_WATCH_NAMES
+    tiled = CHAIN_PROBE_NAMES + PARTITION_NAMES + PHASE_NAMES + BALANCE_NAMES + RESIDENT_WATCH_NAMES + PREFIX_NAMES
     mode = "tile" if hot or name in tiled or name in DISTINCT_NAMES else name[:-1]
     per_band = [24]*16 + [16]*12
     calls, bands = 4*sum(per_band), 4*len(per_band)
@@ -1057,8 +1100,9 @@ def _chain_tile(rows, name, hot=False):
 
 def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False,
                  partition=False, phase_cuts=False, balance=False, resident=False, all_hot=False,
-                 distinct=False):
+                 distinct=False, prefix=False):
     rows = _PeekRows(lines) if probes else iter(lines)
+    resident = resident or prefix
     phase_cuts = phase_cuts or distinct
     partition = partition or phase_cuts or balance or resident
     if all_hot:
@@ -1066,7 +1110,9 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         names, plans, clear = RESIDENT_NAMES, ALL_HOT_PLANS, ALL_HOT_CLEAR
     elif resident:
         tile = slots = True
-        if watch:
+        if prefix:
+            names, plans, clear = PREFIX_NAMES, PREFIX_PLANS, PREFIX_CLEAR
+        elif watch:
             names, plans, clear = RESIDENT_WATCH_NAMES, RESIDENT_WATCH_PLANS, RESIDENT_WATCH_CLEAR
         else:
             names, plans, clear = RESIDENT_NAMES, RESIDENT_PLANS, RESIDENT_CLEAR
@@ -1196,7 +1242,8 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
-        code = (ALL_HOT_CODE if all_hot else RESIDENT_WATCH_CODE if resident and watch else
+        code = (PREFIX_CODE if prefix else ALL_HOT_CODE if all_hot else
+                RESIDENT_WATCH_CODE if resident and watch else
                 RESIDENT_CODE if resident else BALANCE_CODE if balance else
                 DISTINCT_CODE if distinct else PARTITION_CODE if partition else
                 CHAIN_PROBE_CODE if probes else
@@ -1229,7 +1276,8 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
                 header = f"CHAIN_PARTITION,case={name},kind={kind}"
             if (next(rows, "") != f"SDOV,EXTENT,kind={kind},jobs={n}" or
                     next(rows, "") != (f"SDOV,{header},jobs={n},"
-                                       f"total_jobs={4*n},head={n-2},prefix_jobs={FIRST_JOBS},"
+                                       f"total_jobs={4*n-int(prefix and name.startswith('pin'))},"
+                                       f"head={n-2},prefix_jobs={FIRST_JOBS},"
                                        f"prefix_sectors={sum(cuts[:FIRST_JOBS])},tail_jobs={n-FIRST_JOBS}")):
                 raise ValueError("incorrect partition or release geometry")
         if length and next(rows, "") != (f"SDOV,CHAIN_LENGTH,case={name},experts={count},jobs={count*JOBS},"
@@ -1247,12 +1295,14 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
                                       f"lba={files[0]['lba']},cart={HOT_CART:#010x},sectors=2448,"
                                       "bytes_bad=0,guard_bad=0,ok=1"):
                     raise ValueError("hot payload, cart address or guard mismatch")
+        if prefix:
+            _prefix_check(rows, name, "before", files[0])
         kernel = sd.record(next(rows, ""), "CHAIN_KERNEL", "case mode lo hi total") if resident else None
         if tile:
             tile_counts = _chain_tile(rows, name, hot)
         cases.append(_case(rows, name, list(sources[:count]), active=True, buffers=buffers,
                            probes=probes, hot=hot, geometry=kind if partition else None, kernel=kernel,
-                           hot_slots=files if all_hot else None))
+                           hot_slots=files if all_hot else None, prefix_file=files[0] if prefix else None))
         if balance:
             cases[-1].update(block=i//6, position=i%6)
         if tile:

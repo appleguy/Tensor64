@@ -71,6 +71,7 @@ TERMINALS = {
     "sd-chain-distinct": q8_sd_log.JOIN_END,
     "sd-chain-balance": q8_sd_duo.BALANCE_END,
     "sd-chain-resident": q8_sd_log.JOIN_END,
+    "sd-chain-prefix": q8_sd_log.JOIN_END,
     "sd-chain-resident-watch": q8_sd_log.END,
     "sd-chain-all-hot": q8_sd_log.JOIN_END,
     "sd-restart": q8_sd_log.CADENCE_END,
@@ -121,7 +122,7 @@ def terminals(fixture):
                    "sd-chain-slots", "sd-chain-length", "sd-chain-tile", "sd-chain-tile-watch",
                    "sd-chain-probe", "sd-chain-hot", "sd-chain-partition", "sd-chain-phase", "sd-chain-distinct",
                    "sd-chain-balance",
-                   "sd-chain-resident", "sd-chain-all-hot", "sd-chain-resident-watch",
+                   "sd-chain-resident", "sd-chain-prefix", "sd-chain-all-hot", "sd-chain-resident-watch",
                    "sd-restart", "sd-phase", "sd-phase-cross", "sd-phase-split", "sd-phase-holdout"):
         return (TERMINALS[fixture], q8_sd_log.FALLBACK)
     return (TERMINALS[fixture],)
@@ -219,6 +220,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return q8_sd_duo.verify_chain(relevant, balance=True)
     if fixture == "sd-chain-resident":
         return q8_sd_duo.verify_chain(relevant, resident=True)
+    if fixture == "sd-chain-prefix":
+        return q8_sd_duo.verify_chain(relevant, prefix=True)
     if fixture == "sd-chain-resident-watch":
         return q8_sd_stream.verify_chain_watch(relevant, resident=True)
     if fixture == "sd-chain-all-hot":
