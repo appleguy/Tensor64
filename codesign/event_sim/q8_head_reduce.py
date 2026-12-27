@@ -45,7 +45,8 @@ class Reducer:
 
 
 def compare(reducer, rsp_cycles=(517, 517), *, bands=1, separate_planes=True,
-            activation_quantize=None, activation_writeback=None, adjacent_cvt_s_w=None):
+            activation_quantize=None, activation_writeback=None, winner_count=None,
+            adjacent_cvt_s_w=None):
     """Compare modeled subtotal ranges in Count, with omitted work explicit.
 
     PI fills the next band once, before that band's consumers. The overlapped
@@ -58,9 +59,9 @@ def compare(reducer, rsp_cycles=(517, 517), *, bands=1, separate_planes=True,
     """
     if type(bands) is not int or bands < 1:
         raise ValueError("expected a positive band count")
-    for cost in (activation_quantize, activation_writeback):
+    for cost in (activation_quantize, activation_writeback, winner_count):
         if cost is not None and (type(cost) is not int or cost < 0):
-            raise ValueError("expected nonnegative vector preparation Count")
+            raise ValueError("expected nonnegative CPU service Count")
     if adjacent_cvt_s_w is not None and (
         type(adjacent_cvt_s_w) is not int or not 0 <= adjacent_cvt_s_w <= CONTRIBUTIONS
     ):
@@ -71,6 +72,8 @@ def compare(reducer, rsp_cycles=(517, 517), *, bands=1, separate_planes=True,
     cpu = linked_cpu_issue_floors()
     cpu["quantize"] = (0, 0)
     cpu["activation_writeback"] = (0, 0)
+    if winner_count is not None:
+        cpu["winner"] = (winner_count, winner_count)
     band = predict(rsp_cycles, cpu | {"scale_and_reduce": (0, 0)})
     scale_bytes = CONTRIBUTIONS * reducer.scale_width
     weight_bytes = WEIGHT_BYTES * CALLS
@@ -113,6 +116,7 @@ def compare(reducer, rsp_cycles=(517, 517), *, bands=1, separate_planes=True,
         "evidence": "SIM-UNVALIDATED", "bands": bands,
         "vector_quantize_count": quantize,
         "vector_writeback_count": activation_writeback,
+        "winner_count": cpu["winner"][0],
         "scale_bytes_per_band": scale_bytes, "band_bytes": band_bytes,
         "pi_requests_per_band": requests, "pi_count_per_band": pi,
         "total_head_pi_bytes": bands * band_bytes, "total_head_pi_requests": bands * requests,
@@ -137,11 +141,14 @@ def main():
     parser.add_argument("--bands", type=int, default=1)
     parser.add_argument("--activation-quantize", type=int)
     parser.add_argument("--activation-writeback", type=int)
+    parser.add_argument("--winner-count", type=int)
     parser.add_argument("--rsp-cycles", type=int, nargs=2, default=(517, 517),
                         metavar=("LOW", "HIGH"))
     parser.add_argument("--contiguous-planes", action="store_true")
-    parser.add_argument("--adjacent-cvt-s-w", type=int,
-                        help="enable linked conversion sensitivity with this many adjacent consumers per arm")
+    parser.add_argument(
+        "--adjacent-cvt-s-w", type=int, nargs="+", metavar="COUNT",
+        help="adjacent conversion consumers for all arms, or one count each for baseline, compact, widened, positive-normal",
+    )
     args = parser.parse_args()
     arms = {
         "baseline_fp16": Reducer(2, args.baseline_instructions),
@@ -150,13 +157,19 @@ def main():
     }
     if args.positive_normal_instructions is not None:
         arms["positive_normal_fp16"] = Reducer(2, args.positive_normal_instructions)
+    adjacency = args.adjacent_cvt_s_w or [None]
+    if len(adjacency) == 1:
+        adjacency *= len(arms)
+    elif len(adjacency) != len(arms):
+        parser.error("expected one conversion adjacency count or one per selected arm")
     print(json.dumps({
         name: compare(reducer, args.rsp_cycles, bands=args.bands,
                       separate_planes=not args.contiguous_planes,
                       activation_quantize=args.activation_quantize,
                       activation_writeback=args.activation_writeback,
-                      adjacent_cvt_s_w=args.adjacent_cvt_s_w)
-        for name, reducer in arms.items()
+                      winner_count=args.winner_count,
+                      adjacent_cvt_s_w=adjacent)
+        for (name, reducer), adjacent in zip(arms.items(), adjacency)
     }, indent=2))
 
 
