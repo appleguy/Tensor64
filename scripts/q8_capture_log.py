@@ -16,6 +16,7 @@ TERMINALS = {
     "padded": "Q8,END,pass=1,errors=0",
     "select": "Q8_SELECT,END,bands=250,rows_per_band=128,errors=0",
     "pi": q8_pi_log.END,
+    "phase": q8_pi_log.PHASE_END,
     "sd": q8_sd_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
@@ -35,8 +36,8 @@ CHECKS = (
 
 
 def terminals(fixture):
-    if fixture == "pi":
-        return (q8_pi_log.END, q8_pi_log.FALLBACK)
+    if fixture in ("pi", "phase"):
+        return (TERMINALS[fixture], q8_pi_log.FALLBACK)
     if fixture == "sd":
         return (q8_sd_log.END, q8_sd_log.FALLBACK)
     return (TERMINALS[fixture],)
@@ -89,8 +90,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         PREFIXES + ("STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
     if not relevant or relevant[-1] not in terminals(fixture):
         raise ValueError("missing or incorrect terminal")
-    if fixture == "pi":
-        return q8_pi_log.verify(relevant)
+    if fixture in ("pi", "phase"):
+        return q8_pi_log.verify(relevant, phase=fixture == "phase")
     if fixture == "sd":
         return q8_sd_log.verify(relevant)
     if fixture == "idle":

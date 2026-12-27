@@ -31,6 +31,7 @@ IMAGES = {
     "pi": (507904, "407aa1808636c81bc0427a2464083c9b12b4399a2e194fc4ec018952a86d27db"),
     "sd": (507904, "d6656a24958632b178a4ce98308fddf73df2c9971e39b035ef7adf79614012d6"),
     "padded": (540672, "df12f5bd2d2446b1fcec6d9c2ae630caf82577ff57b009cb5129b4004f12ab15"),
+    "phase": (507904, "c047707be66f42a017fcb53295bbad0436e23ef16b1a07efcbd0d3eadcdf3d8d"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).
 # Direct ROM, 256-kbit SRAM, no ROM shadow or extension. Compare only.

@@ -10,8 +10,11 @@ import sc64_trace as trace  # noqa: E402
 
 BEGIN = "Q8PI,BEGIN,weights_offset=0x60000,scales_offset=0x78000"
 END = "Q8PI,END,mode=image_c,cases=4,errors=0"
+PHASE_END = "Q8PI,END,mode=image_c,cases=8,errors=0"
 FALLBACK = "Q8PI,END,mode=fallback,cases=4,errors=0"
 CASES = ("off0", "on1", "on2", "off3")
+PHASE_CASES = ("active0", "blank0", "blank1", "active1",
+               "active2", "blank2", "blank3", "active3")
 TAGS = (0x6101, 0x6102, 0x6103, 0x6104)
 PLANES = (("weights", 98304, 0x60000), ("scales", 6144, 0x78000))
 
@@ -50,11 +53,44 @@ def payload_windows(capture):
     return windows
 
 
-def verify(lines):
-    """Accept one complete four-case guest and distinguish timer/trace evidence."""
-    if not lines or lines[0] != BEGIN or lines[-1] not in (END, FALLBACK):
+def video_config(record):
+    row = record("Q8PI,VI_CONFIG", "v_video v_sync start end active_target blank_target")
+    d = {k: trace.uint(v, 32 if k == "v_video" else 10) for k, v in row.items()}
+    start, end = (d["v_video"] >> 16) & 1023, d["v_video"] & 1023
+    if ((d["start"], d["end"]) != (start, end) or not 112 <= start < end <= d["v_sync"]
+            or d["active_target"] != (start + 33) & ~1 or d["active_target"] >= end
+            or d["blank_target"] != (start - 112) & ~1):
+        raise ValueError("inconsistent VI config")
+    return d
+
+
+def phase_span(record, config, case, *, probe=False):
+    tag = "PHASE_PROBE" if probe else "PHASE"
+    row = record(f"Q8PI,{tag},{case}", "phase on target vi_in vi_out ok")
+    phase = case[:-1]
+    on = case[-1] in "12"
+    target = config[phase + "_target"]
+    raw_in, raw_out = (trace.uint(row[k], 10) for k in ("vi_in", "vi_out"))
+    lo, hi = raw_in & 0x3fe, raw_out & 0x3fe
+    limit = config["end"] if phase == "active" else config["start"]
+    if (row["phase"] != phase or row["ok"] != "1" or row["on"] != str(int(on))
+            or trace.uint(row["target"], 10) != target or not target <= lo <= hi < limit):
+        raise ValueError(f"{case}: outside requested VI window")
+    if not probe:
+        for name, _, _ in PLANES:
+            timing = record("Q8PI,DATA_TIMING," + case, "dataset latency pulse page release")
+            if (timing["dataset"] != name or tuple(trace.uint(timing[k], 8)
+                    for k in ("latency", "pulse", "page", "release")) != (40, 0, 15, 0)):
+                raise ValueError(f"{case}: incorrect data timing")
+    return dict(phase=phase, on=on, target=target, vi_in=raw_in, vi_out=raw_out)
+
+
+def verify(lines, *, phase=False):
+    """Validate either PI guest, retaining emulator probes apart from timings."""
+    terminal = PHASE_END if phase else END
+    if not lines or lines[0] != BEGIN or lines[-1] not in (terminal, FALLBACK):
         raise ValueError("incomplete Q8PI stream")
-    measured = lines[-1] == END
+    measured = lines[-1] == terminal
     if not measured and any(s.startswith(("TRC,", "TE ", "MARK,")) for s in lines):
         raise ValueError("recorder events on the fallback path")
     rows = iter(line for line in lines if not line.startswith(("TRC,", "TE ")))
@@ -81,19 +117,26 @@ def verify(lines):
             raise ValueError("inconsistent Count diagnostic")
         diagnostics[arm] = d
 
-    probes = {}
+    config = video_config(record) if phase else None
+    probes, video = {}, {}
+    cases = PHASE_CASES if phase else CASES
+    enabled = cases[2:6] if phase else cases[1:3]
     if measured:
         probes = trace.parse(lines)
-        if tuple(probes) != CASES[1:3]:
-            raise ValueError("expected two enabled recorder windows")
+        if tuple(probes) != enabled:
+            raise ValueError("wrong enabled recorder windows")
     elif next(rows, "") not in ("Q8PI,UNSUPPORTED,reason=sc64_recorder_signature",
                                 "Q8PI,UNSUPPORTED,reason=operator_build_required"):
         raise ValueError("missing fallback reason")
+    elif phase:
+        for case in cases:
+            video[case] = phase_span(record, config, case, probe=True)
     results = {}
-    for i in range(4):
-        case = CASES[i] if measured else f"fallback{i}"
+    for case in cases if measured else (f"fallback{i}" for i in range(4)):
         marks = []
         if measured:
+            if phase:
+                video[case] = phase_span(record, config, case)
             for tag in TAGS:
                 f = record("MARK," + case, "tag lo hi")
                 lo, hi = trace.uint(f["lo"], 32), trace.uint(f["hi"], 32)
@@ -122,8 +165,19 @@ def verify(lines):
         raise ValueError("unexpected Q8PI records")
     result = dict(mode="image_c" if measured else "fallback", cases=results,
                   count_check=diagnostics, timing_usable=measured and not diagnostics["padded"]["mismatches"])
+    if phase:
+        result.update(vi_config=config, phases=video)
     if measured:
-        on = mean(results[k]["total"] for k in CASES[1:3])
-        off = mean(results[k]["total"] for k in CASES[::3])
+        on = mean(results[k]["total"] for k in enabled)
+        off = mean(results[k]["total"] for k in cases if k not in enabled)
         result.update(on_count=on, off_count=off, recorder_delta_count=on-off)
+        if phase:
+            comparisons = {}
+            for label in ("active", "blank"):
+                samples = [results[label+str(i)] for i in range(4)]
+                comparisons[label] = dict(
+                    on_count=mean(s["total"] for s in samples[1:3]),
+                    off_count=mean(s["total"] for s in samples[::3]),
+                    planes={p: [s["counts"][p] for s in samples] for p, _, _ in PLANES})
+            result["by_phase"] = comparisons
     return result
