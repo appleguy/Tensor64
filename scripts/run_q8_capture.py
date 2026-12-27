@@ -87,6 +87,7 @@ IMAGES = {
     "sd-chain-prefix": (507904, "7857de70c62b3989a35ccfab7216e3257ea1cee4e684c03cde66812e243783fd"),
     "sd-handoff": (7307264, "4bab3380855dd67c5b411815e1ac2f5ed596c992298cc4896be13f05c0b8eb97"),
     "sd-rank": (7307264, "8bd1e450cbc5718036fed698ad6f47e48f8c01e2fa25ecbedd79a4e379cb423d"),
+    "sd-rank-watch": (7307264, "9a7b3c300e8e7054827c87124bf4c4d2fdb67c38d0e62b0b3d432a9e97f0c179"),
     "sd-chain-resident-watch": (507904, "46ead962d3354d8da1acb7fb3bd92411f946ab6e155f5ba0d36b4dc8e9a98d8d"),
     "sd-chain-all-hot": (507904, "50f80403aeeae014c60bf850cb78e8396a10efdce4218de640997949821e3097"),
     "sd-duo": (507904, "335d01d9e02158b0b2bf76e0b98007e92ee3ed18aeec7eee4dd537c2d80a71e9"),
@@ -551,8 +552,11 @@ def main(argv=None, *, source_revision=None):
         command.add_argument("--serial", required=True)
         command.add_argument("--rom", required=True, type=Path)
         command.add_argument("--out", required=True, type=Path, help="new evidence directory")
-        command.add_argument("--timeout", type=int, choices=range(1, 301), metavar="SECONDS", default=60)
+        command.add_argument("--timeout", type=int, choices=range(1, 481), metavar="SECONDS", default=60)
     args = parser.parse_args(argv)
+    # The 20-arm diagnostic streams every rank twice plus ten raw traces.
+    if getattr(args, "timeout", 0) > 300 and args.fixture != "sd-rank-watch":
+        parser.error("only the twenty-arm rank recording uses a deadline above 300 seconds")
     if args.action == "replay":
         if args.rom:
             if args.fixture not in IMAGES:

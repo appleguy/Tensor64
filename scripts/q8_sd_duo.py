@@ -268,7 +268,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     chain = name in CHAIN_WATCH_NAMES or buffers is not None
     windows = len(sources) if chain else 2
     cold_windows = 0 if hot_slots else windows - int(hot)
-    arm = name[:-1] if kernel else geometry or name[:-1]
+    arm = name.rstrip("0123456789") if handoff else name[:-1] if kernel else geometry or name[:-1]
     sectors = CHAIN_CUTS[geometry] if geometry else SECTORS
     jobs_per_window = len(sectors)
     ends = tuple(accumulate(n*512 for n in sectors))
@@ -967,7 +967,7 @@ def _chain_buffers(rows, name, *, tile=False, watch=False, all_hot=False, distin
     """Read only the current case's live allocations, with both guards included."""
     first = CHAIN_TILE_WATCH_RAM_MIN if watch else CHAIN_TILE_RAM_MIN if tile else CHAIN_SLOTS_RAM_MIN
     if handoff:
-        first = handoff.RAM_MIN
+        first = handoff.WATCH_RAM_MIN if watch else handoff.RAM_MIN
     elif name in CHAIN_PROBE_NAMES:
         first = CHAIN_PROBE_RAM_MIN
     elif distinct:
@@ -1123,10 +1123,15 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         tile = slots = True
         if handoff:
             names, clear = handoff.RANK_NAMES if rank else handoff.NAMES, PREFIX_CLEAR
+            if watch:
+                names = handoff.WATCH_NAMES
             lengths = "/".join(str(handoff.demand(name)) for name in names)
             plans = tuple(p.replace("/".join(PREFIX_NAMES), "/".join(names))
                           .replace("40/39/39/40", lengths)
                           for p in PREFIX_PLANS[:-1]) + (handoff.RANK_PLANS if rank else (handoff.PLAN,))
+            if watch:
+                plans = tuple(p.replace("recorder=off","recorder="+handoff.WATCH_PATTERN)
+                              for p in plans[:-len(handoff.RANK_PLANS)]) + handoff.WATCH_PLANS
         elif prefix:
             names, plans, clear = PREFIX_NAMES, PREFIX_PLANS, PREFIX_CLEAR
         elif watch:
@@ -1263,7 +1268,8 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
-        code = (handoff.CODE if handoff else PREFIX_CODE if prefix else ALL_HOT_CODE if all_hot else
+        code = (handoff.WATCH_CODE if handoff and watch else handoff.CODE if handoff else
+                PREFIX_CODE if prefix else ALL_HOT_CODE if all_hot else
                 RESIDENT_WATCH_CODE if resident and watch else
                 RESIDENT_CODE if resident else BALANCE_CODE if balance else
                 DISTINCT_CODE if distinct else PARTITION_CODE if partition else

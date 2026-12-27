@@ -176,7 +176,7 @@ def _quiet_window(case, record, dense):
                                         for p in sample))
 
 
-def _watch(rows, case, i, *, scan=False, retire=False, gated=False, chain=False):
+def _watch(rows, case, i, *, scan=False, retire=False, gated=False, chain=False, enabled=None):
     name = case["case"]
     if retire:
         probe = sd.record(next(rows, ""), "RETIRE", "case dense entered begin end index reads before after pi")
@@ -199,6 +199,8 @@ def _watch(rows, case, i, *, scan=False, retire=False, gated=False, chain=False)
     all_on = ("release" in case or "bridge" in case or
               ("sectors_per_descriptor" in case and "kernel" not in case))
     on = 1 if all_on else (i & 1) ^ ((i >> 2) & 1)
+    if enabled is not None:
+        on = enabled
     if (r["case"] != name or r["start"] != case["origin_count"] or
             r["on"] != on or r["clear"] != 1 or (not chain and r["vi_in"] >> 1 != 89) or r["vi_out"] > 1023):
         raise ValueError("incorrect recorder arm, phase or origin")
@@ -369,6 +371,53 @@ def _chain_readback(rows, case, index):
     for name, job in (("b11", 21), ("c1", 22), ("c11", 32), ("d1", 33), ("d11", 43)):
         case[name+"_raw_lo"], case[name+"_raw_hi"] = jobs[job]["endpoint_count"]
     case["d11_tail_lo"], case["d11_tail_hi"] = jobs[43]["observation_tail_count"]
+
+
+def _rank_readback(rows, case, index):
+    """One continuous trace, in early-start Count. Keep demand fields local."""
+    early = case["handoff"]
+    t = early["timing"]
+    visits = []
+    for poll in early["polls"]["visits"]:
+        visits.extend([(poll["lo"],poll["hi"])]*(poll["head"]-len(visits)))
+    if len(visits) != 8:
+        raise ValueError("rank recording does not cover eight early jobs")
+    base = t["demand_lo"]
+    visits.extend((base+p["lo"],base+p["hi"]) for p in case["poll_spans"]
+                  for _ in range(p["first"],p["head"]))
+    if len(visits) != t["end_head"]:
+        raise ValueError("rank recording misses demand observations")
+    timeline = dict(case=case["case"], origin_count=early["origin_count"],
+                    total_count=t["demand_hi"], observed_ticks=[b for a,b in visits],
+                    observed_lo_ticks=[a for a,b in visits])
+    on = (index & 1) ^ (index // 10)
+    _watch(rows, timeline, index, gated=True, chain=True, enabled=on)
+    case.update(watch=timeline["watch"], markers=timeline["markers"],
+                block=index//10, fifo_min_halfwords=timeline["fifo_min_halfwords"])
+    if not on:
+        return
+    raw = case["trace"] = timeline["trace"]
+    if raw["problems"]:
+        return
+    if (raw["declared"] >= 2560 or case["watch"]["reg"] & 0x6000 or
+            len(raw["jobs"]) != t["end_head"]):
+        raw["problems"].append("incomplete or saturated rank recording")
+        return
+    # All epoch changes are explicit. An advancing HEAD may retire several
+    # descriptors in a single read. Raw retirement must follow publication.
+    starts = [t["post_lo"]]*8 + [p["post_lo"] for p in early["publications"] for _ in range(p["jobs"])]
+    for job,start in zip(raw["jobs"],starts,strict=True):
+        if job["endpoint_count"][1] < start:
+            raw["problems"].append("rank recording retires an unpublished descriptor")
+            break
+
+
+def verify_rank_watch(lines, handoff):
+    result = duo.verify_chain(lines, watch=_rank_readback, handoff=handoff, rank=True)
+    if result["timing_usable"]:
+        enabled = [c for c in result["cases"] if c["watch"]["on"]]
+        result["trace_usable"] = len(enabled)==10 and all(not c["trace"]["problems"] for c in enabled)
+    return result
 
 
 def verify_chain_watch(lines, *, tile=False, partition=False, phase_cuts=False, resident=False, distinct=False):

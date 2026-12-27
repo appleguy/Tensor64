@@ -1100,7 +1100,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         if not partition and not all_hot:
             rows.append("SDOV,EXTENT,kind=hybrid,jobs=11")
         for j in range(4):
-            code = (0x802501a0 if handoff else duo.PREFIX_CODE if prefix else duo.ALL_HOT_CODE if all_hot else
+            code = (0x802541a0 if handoff and watch else 0x802501a0 if handoff else
+                    duo.PREFIX_CODE if prefix else duo.ALL_HOT_CODE if all_hot else
                     duo.RESIDENT_WATCH_CODE if resident and watch else
                     duo.RESIDENT_CODE if resident else duo.BALANCE_CODE if balance else
                     duo.DISTINCT_CODE if distinct else duo.PARTITION_CODE if partition else duo.CHAIN_PROBE_CODE if probes else
@@ -1124,9 +1125,15 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             h = runner.logs.q8_handoff_log
             names = h.RANK_NAMES if rank else h.NAMES
             lengths = "40/38/38/38/36/36/38/38/38/40" if rank else "40/40/36/36/40/40"
+            if watch:
+                names = h.WATCH_NAMES
+                lengths += "/" + lengths
             rows = [r.replace("0x02000000", "0x02d20000") for r in rows]
             rows[3:4] = [r.replace("/".join(duo.PREFIX_NAMES), "/".join(names)).replace(
-                "40/39/39/40", lengths) for r in duo.PREFIX_PLANS[:-1]]+(list(h.RANK_PLANS) if rank else [h.PLAN])
+                "40/39/39/40", lengths) for r in duo.PREFIX_PLANS[:-1]]+(
+                    list(h.WATCH_PLANS) if watch else list(h.RANK_PLANS) if rank else [h.PLAN])
+            if watch:
+                rows[3] = rows[3].replace("recorder=off","recorder=0101010101/1010101010")
             for i, off in enumerate(h.OFFSETS):
                 rows.insert(-4, f"SDOV,HANDOFF_PAGE,slot={i},file_sector={off},lba={4096+off},"
                             f"cart={0x3700000+i*131072},sectors=256")
@@ -1492,16 +1499,26 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             if coarse:
                 on = 1 if partition and not resident else (case_no & 1) ^ (case_no >> 2)
                 events.append((t-origin+75, 4, 0x6202))
+                arm_origin = origin
+                if handoff:
+                    on = (case_no & 1) ^ (case_no // 10)
+                    arm_origin -= 2252220
+                    early_states = [(j*262000+dt, 5, v) for j in range(8)
+                                    for dt,v in ((1000,1),(1000,3),(261900,2),(261900,0))]
+                    events = events[:1]+early_states+[(ts+2252220,k,v) for ts,k,v in events[1:]]
                 prev, triples = 0, []
                 for ts, kind, value in events:
                     tick = round((ts+80)/15)
+                    while tick-prev >= 8176:
+                        triples.append("0:8176:0")
+                        prev += 8176
                     triples.append(f"{kind}:{tick-prev}:{value}")
                     prev = tick
                 reg = 0x8800 + 2*len(triples) if on else 0
                 rows.extend([f"SDOV,CHAIN_WATCH,case={name},on={on},band=0,head=0,sent=0,pi_status=0,"
-                             f"vi_in=124,vi_out=455,arm_lo={origin-160},arm_hi={origin-120},"
+                             f"vi_in=124,vi_out=455,arm_lo={arm_origin-160},arm_hi={arm_origin-120},"
                              f"reg={reg:#06x},stable={on},clear=1,fast_raw=0x5b060002,fast_ok=1,min_words=2,sampled=1",
-                             f"MARK,{name},tag=0x6201,lo={origin-93},hi={origin-52}",
+                             f"MARK,{name},tag=0x6201,lo={arm_origin-93},hi={arm_origin-52}",
                              f"MARK,{name},tag=0x6202,lo={step(53)},hi={step(45)}"])
                 if on:
                     rows.append(f"TRC,{name},events={len(triples)},lost=0,full=0,control=0x0b")
@@ -1567,7 +1584,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
     if resident:
         terminal = sd.END if watch else sd.JOIN_END
     if handoff:
-        terminal = h.RANK_END if rank else h.TERMINAL
+        terminal = h.WATCH_END if watch else h.RANK_END if rank else h.TERMINAL
     return ("\n".join(rows+[terminal])+"\n").encode()
 
 
@@ -1650,6 +1667,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-prefix": b"T64STATUS1T64WORK1sd-chain-prefix",
                        "sd-handoff": b"T64STATUS1T64WORK1sd-handoff",
                        "sd-rank": b"T64STATUS1T64WORK1sd-rank",
+                       "sd-rank-watch": b"T64STATUS1T64WORK1sd-rank-watch",
                        "sd-chain-resident-watch": b"T64STATUS1T64WORK1sd-chain-resident-watch",
                        "sd-chain-all-hot": b"T64STATUS1T64WORK1sd-chain-all-hot",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
@@ -3009,6 +3027,30 @@ class Capture(unittest.TestCase):
             self.assertIn(old,raw)
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-rank",raw.replace(old,wrong,1))
+
+    def test_rank_watch_follows_both_sides_of_handoff(self):
+        raw = duo_fixture(rank=True,watch=True)
+        def verify(stream):
+            return runner.logs.verify("sd-rank-watch",stream)
+        result = verify(raw)
+        self.assertTrue(result["trace_usable"])
+        self.assertEqual(len(result["cases"]),20)
+        for i,c in enumerate(result["cases"]):
+            self.assertEqual(c["watch"]["on"],(i%2)^(i//10))
+            if c["watch"]["on"]:
+                jobs = c["trace"]["jobs"]
+                self.assertEqual(len(jobs),48-c["routed_bytes"]//131072)
+                self.assertLess(jobs[7]["observed_count"],c["early_count"])
+                self.assertGreater(jobs[8]["observed_count"],c["early_count"])
+                self.assertEqual(c["trace"]["origin_count"],c["handoff"]["origin_count"])
+        for a,b in ((b"record=0101010101",b"record=1101010101"),
+                    (b"case=stack1,on=1",b"case=stack1,on=0"),
+                    (b"control=0x0b",b"control=0x09")):
+            self.assertIn(a,raw)
+            with self.assertRaises(ValueError):
+                verify(raw.replace(a,b,1))
+        # A merged DMA/DAT pulse is not a complete set of jobs.
+        self.assertFalse(verify(raw.replace(b"5:0:3",b"5:0:1",1))["trace_usable"])
 
     def test_prefix_preserves_global_head_and_parity_across_a_page_split(self):
         raw = duo_fixture(prefix=True)

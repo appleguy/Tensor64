@@ -21,6 +21,14 @@ RANK_PLANS = (PLAN.replace("/".join(NAMES), "/".join(RANK_NAMES))
                   .replace("0/8/8/8/8/0", "8/8/8/8/8/8/8/8/8/8"),
               "SDOV,RANK_PLAN,used=0/5/3/10/15/15/10/3/5/0")
 RANK_END = "SDOV,END,mode=image_c,cases=10,errors=0"
+WATCH_NAMES = RANK_NAMES + tuple(n[:-1]+str(10+i) for i,n in enumerate(RANK_NAMES))
+WATCH_PATTERN = "0101010101/1010101010"
+WATCH_PLANS = (PLAN.replace("/".join(NAMES), "/".join(WATCH_NAMES))
+                   .replace("0/8/8/8/8/0", "/".join(["8"]*20)),
+               "SDOV,RANK_PLAN,used=" + "/".join(["0/5/3/10/15/15/10/3/5/0"]*2),
+               "SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record="+WATCH_PATTERN)
+WATCH_END = "SDOV,END,mode=image_c,cases=20,errors=0"
+WATCH_CODE, WATCH_RAM_MIN = 0x802541a0, 0xa025b790
 
 
 def depth(name):
@@ -30,7 +38,7 @@ def depth(name):
 def hot(name):
     """Verified logical prefix length per rank. Ordinals 2 and 3 stay cold."""
     a, b = {"cold":(0,0), "discard":(0,0), "hit":(2,2),
-            "stack":(2,0), "split":(1,1), "late":(0,2)}[name[:-1]]
+            "stack":(2,0), "split":(1,1), "late":(0,2)}[name.rstrip("0123456789")]
     return a, b, 0, 0
 
 
