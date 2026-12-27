@@ -38,7 +38,7 @@ def physical(case):
         raw = jobs[required - 1].get("endpoint_count") if required and required <= len(jobs) else None
         gate = next((g for g in case.get("gate_spans", []) if g["after"] == band), None)
         bands.append({"case": case["case"], "evidence": evidence, "band": band,
-                      "source": span.get("source"), "slot": addresses.index(ram) if ram in addresses else None,
+                      "source": span.get("source"), "ram": ram, "slot": addresses.index(ram) if ram in addresses else None,
                       "head_required": required, "head_seen": poll["head"] if poll else None, "head_read": [poll["lo"], poll["hi"]] if poll else None, "raw": raw,
                       "gate": [gate["start"], gate["end"]] if gate else None,
                       "pi": pi, "consume": [span["start"], span["end"]], "carry": band in carried})

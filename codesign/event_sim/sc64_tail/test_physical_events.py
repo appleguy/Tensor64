@@ -14,3 +14,4 @@ def test_preserves_guest_bounds_and_unknowns():
     assert band["pi"][0]["join"] == [4, 6]
     assert band["head_read"] is None and band["raw"] is None
     assert band["carry"] and band["slot"] == 0 and band["source"] == "c"
+    assert band["ram"] == 16
