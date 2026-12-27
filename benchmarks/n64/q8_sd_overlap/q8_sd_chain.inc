@@ -411,7 +411,11 @@ static unsigned duo_suite(unsigned *cases)
         "pair0", "chain1", "chain2", "pair3",
 #endif
 #ifdef SDOV_CHAIN_WATCH
+#ifdef SDOV_CHAIN_TILE
+        "serial4", "tile5", "tile6", "serial7",
+#else
         "pair4", "chain5", "chain6", "pair7",
+#endif
 #endif
     };
 #ifdef SDOV_CHAIN_LENGTH
@@ -468,15 +472,21 @@ static unsigned duo_suite(unsigned *cases)
             return 1;
         }
         ++*cases;
+#ifdef SDOV_CHAIN_SLOTS
+        bool ok = chain_measure(names[i], experts, true, reference,
 #ifdef SDOV_CHAIN_WATCH
-        bool ok = chain_measure(names[i], experts, gated_look_case(i), reference, gated_look_record(i));
-#elif defined(SDOV_CHAIN_SLOTS)
-        bool ok = chain_measure(names[i], experts, true, reference, slots
-#ifdef SDOV_CHAIN_TILE
+                                gated_look_record(i),
+#endif
+                                slots
+#if defined(SDOV_CHAIN_WATCH) && defined(SDOV_CHAIN_TILE)
+                                , gated_look_case(i)
+#elif defined(SDOV_CHAIN_TILE)
                                 , i == 1 || i == 2
 #endif
                                 );
         chain_free_destinations(count);
+#elif defined(SDOV_CHAIN_WATCH)
+        bool ok = chain_measure(names[i], experts, gated_look_case(i), reference, gated_look_record(i));
 #else
         bool ok = chain_measure(names[i], experts, i == 1 || i == 2, reference);
 #endif

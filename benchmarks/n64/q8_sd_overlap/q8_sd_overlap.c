@@ -102,7 +102,11 @@ enum { CHAIN_SLOTS = 2, CHAIN_SLOT_BYTES = GATE_BYTES };
 #define CHAIN_ARMS "pair0/chain1/chain2/pair3"
 #endif
 #ifdef SDOV_CHAIN_WATCH
+#ifdef SDOV_CHAIN_TILE
+#define CHAIN_WATCH_ARMS CHAIN_ARMS "/serial4/tile5/tile6/serial7"
+#else
 #define CHAIN_WATCH_ARMS CHAIN_ARMS "/pair4/chain5/chain6/pair7"
+#endif
 enum { CHAIN_WATCH_BAND = 0 };
 #endif
 
@@ -929,7 +933,9 @@ int main(int argc, char **argv)
         record_mask |= (unsigned)gated_look_record(i) << i;
     }
     assert(look_mask == 0x66 && record_mask == 0x5a);
-#ifdef SDOV_CHAIN_WATCH
+#if defined(SDOV_CHAIN_TILE) && defined(SDOV_CHAIN_WATCH)
+    puts("SDOV,HOST_CHAIN_TILE_WATCH,arms=8,band=0,chain=always,tile=0110/0110,record=0101/1010");
+#elif defined(SDOV_CHAIN_WATCH)
     puts("SDOV,HOST_CHAIN_WATCH,arms=8,band=0,chain=0110/0110,record=0101/1010");
 #else
     puts("SDOV,HOST_GATED_LOOK_WATCH,arms=8,look=0110/0110,record=0101/1010");
@@ -2182,6 +2188,8 @@ int main(void)
     t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_LENGTH)
     t64_status_init("q8_sd_chain_length", T64_BUILD_SHA);
+#elif defined(SDOV_CHAIN_TILE) && defined(SDOV_CHAIN_WATCH)
+    t64_status_init("q8_sd_chain_tile_watch", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_TILE)
     t64_status_init("q8_sd_chain_tile", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN)
@@ -2307,7 +2315,7 @@ int main(void)
            "off"
 #endif
            ",clear=0x%08lx\n", (unsigned long)(uintptr_t)rsp_consume_clear);
-#ifdef SDOV_CHAIN_WATCH
+#if defined(SDOV_CHAIN_WATCH) && !defined(SDOV_CHAIN_TILE)
     debugf("SDOV,CHAIN_WATCH_PLAN,band=%u,control=0x0b,record=0101/1010\n", CHAIN_WATCH_BAND);
 #endif
 #ifdef SDOV_CHAIN_SLOTS
@@ -2319,6 +2327,9 @@ int main(void)
 #ifdef SDOV_CHAIN_TILE
     debugf("SDOV,CHAIN_TILE_PLAN,inputs=512/2048,output=256,dmem=0/512/2560,"
            "scratch=1,fill=band,drain=band,order=serial/tile/tile/serial\n");
+#ifdef SDOV_CHAIN_WATCH
+    debugf("SDOV,CHAIN_WATCH_PLAN,band=%u,control=0x0b,record=0101/1010\n", CHAIN_WATCH_BAND);
+#endif
 #endif
 #elif defined(SDOV_DUO)
     debugf("SDOV,DUO_PLAN,arms="
