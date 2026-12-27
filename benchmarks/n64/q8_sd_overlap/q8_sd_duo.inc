@@ -301,14 +301,14 @@ typedef struct {
 } duo_result;
 
 #ifdef SDOV_CHAIN
-static bool chain_dispatch(duo_result *d, unsigned expert, unsigned band, unsigned observed,
-                           unsigned offset, unsigned *sent)
+static bool chain_dispatch(duo_result *d, unsigned experts, unsigned expert, unsigned band,
+                           unsigned observed, unsigned offset, unsigned *sent)
 {
     unsigned next, ack, jobs;
     do {
         next = *sent / DUO_JOBS;
         ack = next == expert ? EXTENT_SECTORS : offset / SECTOR_BYTES;
-        jobs = chain_jobs(d->chain, expert, band, observed, ack, *sent);
+        jobs = chain_jobs(experts, d->chain, expert, band, observed, ack, *sent);
         if (!jobs)
             break;
         if (d->releases >= sizeof(d->release) / sizeof(d->release[0]) ||
@@ -318,7 +318,7 @@ static bool chain_dispatch(duo_result *d, unsigned expert, unsigned band, unsign
             *sent, jobs, expert * BANDS + band, observed, ack
         };
         *sent += jobs;
-    } while (*sent < DUO_BUNDLES * DUO_JOBS);
+    } while (*sent < experts * DUO_JOBS);
     return true;
 }
 #elif defined(SDOV_SLICE)
@@ -350,7 +350,8 @@ static bool slice_dispatch(duo_result *d, duo_policy policy, unsigned observed,
 }
 #endif
 
-static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_BUNDLES])
+static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_BUNDLES],
+                    unsigned experts)
 {
     case_result *r = &d->common;
     unsigned sent = DUO_JOBS, observed = 0;
@@ -369,7 +370,7 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
 #endif
         return false;
 
-    for (unsigned b = 0; b < DUO_BUNDLES; ++b) {
+    for (unsigned b = 0; b < experts; ++b) {
         const duo_bundle *bundle = &run[b];
 #ifdef SDOV_GATED
         rsp_select_base_input();
@@ -391,7 +392,7 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
             if (stamp() - r->start >= TICKS_FROM_MS(2500))
                 return false;
 #ifdef SDOV_CHAIN
-            if (!chain_dispatch(d, b, band, observed, offset, &sent))
+            if (!chain_dispatch(d, experts, b, band, observed, offset, &sent))
                 return false;
 #elif defined(SDOV_SLICE)
             /* Offset advances only after a clean synchronous ACK or lookahead join.
@@ -578,7 +579,7 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
 #endif
         }
     }
-    return observed == DUO_BUNDLES * DUO_JOBS;
+    return observed == experts * DUO_JOBS;
 }
 
 #ifdef SDOV_CHAIN
@@ -678,7 +679,7 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
     engine_run watch = {0};
     ok = ok && engine_start(&watch, record);
 #endif
-    ok = ok && duo_run(&d, policy, run);
+    ok = ok && duo_run(&d, policy, run, DUO_BUNDLES);
     if (!ok)
         r->end = stamp();
 #ifdef SDOV_WATCH

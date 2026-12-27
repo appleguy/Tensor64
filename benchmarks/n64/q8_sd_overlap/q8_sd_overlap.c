@@ -89,7 +89,12 @@ enum { SLICE_PREFIX_JOBS = 6, SLICE_PREFIX_SECTORS = 1382 };
 
 #ifdef SDOV_CHAIN
 #ifdef SDOV_CHAIN_SLOTS
+#ifdef SDOV_CHAIN_LENGTH
+#define CHAIN_ARMS "len1_0/len2_1/len3_2/len4_3/len4_4/len3_5/len2_6/len1_7"
+static const unsigned chain_lengths[] = {1, 2, 3, 4, 4, 3, 2, 1};
+#else
 #define CHAIN_ARMS "full0/slots1/slots2/full3"
+#endif
 enum { CHAIN_SLOTS = 2, CHAIN_SLOT_BYTES = GATE_BYTES };
 #else
 #define CHAIN_ARMS "pair0/chain1/chain2/pair3"
@@ -99,11 +104,11 @@ enum { CHAIN_SLOTS = 2, CHAIN_SLOT_BYTES = GATE_BYTES };
 enum { CHAIN_WATCH_BAND = 0 };
 #endif
 
-static unsigned chain_jobs(bool chain, unsigned expert, unsigned band, unsigned observed,
+static unsigned chain_jobs(unsigned experts, bool chain, unsigned expert, unsigned band, unsigned observed,
                            unsigned acked, unsigned sent)
 {
     const unsigned next = sent / DUO_JOBS, posted = sent % DUO_JOBS;
-    if (next == DUO_BUNDLES)
+    if (next >= experts)
         return 0;
     if (posted == SLICE_PREFIX_JOBS)
         return acked == EXTENT_SECTORS ? DUO_JOBS - SLICE_PREFIX_JOBS : 0;
@@ -806,17 +811,17 @@ int main(int argc, char **argv)
 #ifdef SDOV_CHAIN
     for (unsigned expert = 0; expert < DUO_BUNDLES - 1; ++expert) {
         unsigned first = (expert + 1) * DUO_JOBS, head = expert * DUO_JOBS + 9;
-        assert(!chain_jobs(true, expert, 20, head - 1, 1382, first));
-        assert(!chain_jobs(true, expert, 20, head, 1381, first));
-        assert(chain_jobs(true, expert, 20, head, 1382, first) == 6);
-        assert(!chain_jobs(true, expert, 27, head, 2447, first + 6));
-        assert(chain_jobs(true, expert, 27, head, 2448, first + 6) == 5);
-        assert(chain_jobs(true, expert + 1, 0, head, 2448, first + 6) == 5);
+        assert(!chain_jobs(DUO_BUNDLES, true, expert, 20, head - 1, 1382, first));
+        assert(!chain_jobs(DUO_BUNDLES, true, expert, 20, head, 1381, first));
+        assert(chain_jobs(DUO_BUNDLES, true, expert, 20, head, 1382, first) == 6);
+        assert(!chain_jobs(DUO_BUNDLES, true, expert, 27, head, 2447, first + 6));
+        assert(chain_jobs(DUO_BUNDLES, true, expert, 27, head, 2448, first + 6) == 5);
+        assert(chain_jobs(DUO_BUNDLES, true, expert + 1, 0, head, 2448, first + 6) == 5);
     }
-    assert(!chain_jobs(false, 1, 27, 22, 2448, 22));
-    assert(!chain_jobs(false, 2, 0, 22, 2447, 22));
-    assert(chain_jobs(false, 2, 0, 22, 2448, 22) == 11);
-    assert(!chain_jobs(true, 3, 27, 44, 2448, 44));
+    assert(!chain_jobs(DUO_BUNDLES, false, 1, 27, 22, 2448, 22));
+    assert(!chain_jobs(DUO_BUNDLES, false, 2, 0, 22, 2447, 22));
+    assert(chain_jobs(DUO_BUNDLES, false, 2, 0, 22, 2448, 22) == 11);
+    assert(!chain_jobs(DUO_BUNDLES, true, 3, 27, 44, 2448, 44));
     puts("SDOV,HOST_CHAIN,windows=4,bands=112,pi=148,jobs=44,prefix=6,tail=5,pair_barrier=exact");
 #ifdef SDOV_CHAIN_SLOTS
     unsigned slot_size[CHAIN_SLOTS] = {0};
@@ -835,6 +840,22 @@ int main(int argc, char **argv)
         slot_size[slot] = bytes;
         if (bytes == CHAIN_SLOT_BYTES)
             last_full[slot] = i;
+#ifdef SDOV_CHAIN_LENGTH
+        if ((i + 1) % BANDS == 0) {
+            unsigned experts = (i + 1) / BANDS, jobs = experts * DUO_JOBS;
+            for (unsigned s = 0; s < CHAIN_SLOTS; ++s) {
+                assert(last_write[s] == experts * BANDS - CHAIN_SLOTS + s);
+                assert(last_full[s] == (experts - 1) * BANDS + GATE_BANDS - CHAIN_SLOTS + s);
+                assert(slot_size[s] == DOWN_BYTES);
+            }
+            assert(!chain_jobs(experts, true, experts - 1, 20, jobs - 2, 1382, jobs));
+            assert(!chain_jobs(experts, true, experts - 1, 27, jobs, 2448, jobs));
+            if (experts > 1) {
+                assert(chain_jobs(experts, true, experts - 2, 20, jobs - 13, 1382, jobs - 11) == 6);
+                assert(chain_jobs(experts, true, experts - 2, 27, jobs - 11, 2448, jobs - 5) == 5);
+            }
+        }
+#endif
     }
     for (unsigned slot = 0; slot < CHAIN_SLOTS; ++slot) {
         assert(last_write[slot] == 110 + slot);
@@ -842,6 +863,13 @@ int main(int argc, char **argv)
         assert(slot_size[slot] == DOWN_BYTES);
     }
     puts("SDOV,HOST_CHAIN_SLOTS,bands=112,slots=2,bytes=52224,last=110/111,tail=98/99");
+#ifdef SDOV_CHAIN_LENGTH
+    const unsigned arms = sizeof(chain_lengths) / sizeof(chain_lengths[0]);
+    for (unsigned i = 0; i < arms; ++i)
+        assert(chain_lengths[i] == chain_lengths[arms - 1 - i] &&
+               chain_lengths[i] == (i < DUO_BUNDLES ? i + 1 : arms - i));
+    puts("SDOV,HOST_CHAIN_LENGTH,order=1/2/3/4/4/3/2/1,final_slots=exact,terminal_release=none");
+#endif
 #endif
 #else
     puts("SDOV,HOST_DUO,bands=56,pi=74,jobs=22,dispatch=exact");
@@ -2148,6 +2176,8 @@ int main(void)
     t64_crash_recovery_install();
 #ifdef SDOV_ORDER
     t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
+#elif defined(SDOV_CHAIN_LENGTH)
+    t64_status_init("q8_sd_chain_length", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN)
     t64_status_init("q8_sd_chain", T64_BUILD_SHA);
 #elif defined(SDOV_MID)
@@ -2276,6 +2306,9 @@ int main(void)
 #endif
 #ifdef SDOV_CHAIN_SLOTS
     debugf("SDOV,CHAIN_SLOTS_PLAN,full=4x1253376,slots=2x52224,guard=16,parity=global,chain=always\n");
+#endif
+#ifdef SDOV_CHAIN_LENGTH
+    debugf("SDOV,CHAIN_LENGTH_PLAN,order=1/2/3/4/4/3/2/1,mode=slots\n");
 #endif
 #elif defined(SDOV_DUO)
     debugf("SDOV,DUO_PLAN,arms="

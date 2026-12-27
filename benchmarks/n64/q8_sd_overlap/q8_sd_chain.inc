@@ -156,7 +156,7 @@ static unsigned chain_report_destinations(const case_result *r, const char *name
 }
 #endif
 
-static bool chain_validate(const case_result *r, chain_check checks[DUO_BUNDLES],
+static bool chain_validate(const case_result *r, unsigned experts, chain_check checks[DUO_BUNDLES],
                            uint8_t winners[DUO_BUNDLES][BANDS], const chain_reference *repeat
 #ifdef SDOV_CHAIN_SLOTS
                            , bool slots, chain_slot_check slot_checks[CHAIN_SLOTS]
@@ -167,13 +167,13 @@ static bool chain_validate(const case_result *r, chain_check checks[DUO_BUNDLES]
     if (f_open(&file, "Tensor64 N1.z64", FA_READ) != FR_OK)
         return false;
     bool ok = true;
-    for (unsigned source = 0; source < 2; ++source) {
+    for (unsigned source = 0; source < 2 && source < experts; ++source) {
         if (!chain_read(&file, source)) {
             ok = false;
             break;
         }
         const uint8_t *oracle = bundles[source].oracle;
-        for (unsigned b = source; b < DUO_BUNDLES; b += 2) {
+        for (unsigned b = source; b < experts; b += 2) {
             chain_check *check = &checks[b];
             const unsigned first = b * BANDS;
 #ifdef SDOV_CHAIN_SLOTS
@@ -220,7 +220,7 @@ static bool chain_validate(const case_result *r, chain_check checks[DUO_BUNDLES]
             ok &= verified == BANDS;
         }
 #ifdef SDOV_CHAIN_SLOTS
-        if (slots && source == (DUO_BUNDLES - 1) % 2)
+        if (slots && source == (experts - 1) % 2)
             chain_validate_slots(oracle, slot_checks);
 #endif
     }
@@ -247,7 +247,7 @@ static bool chain_watch_open(duo_result *d)
 }
 #endif
 
-static bool chain_measure(const char *name, bool chain, chain_reference *repeat
+static bool chain_measure(const char *name, unsigned experts, bool chain, chain_reference *repeat
 #ifdef SDOV_CHAIN_WATCH
                           , bool record
 #endif
@@ -273,7 +273,7 @@ static bool chain_measure(const char *name, bool chain, chain_reference *repeat
 #ifdef SDOV_CHAIN_WATCH
     ok = ok && chain_watch_open(&d);
 #endif
-    ok = ok && duo_run(&d, DUO_SINGLE, bundles);
+    ok = ok && duo_run(&d, DUO_SINGLE, bundles, experts);
     if (!ok)
         r->end = stamp();
 #ifdef SDOV_CHAIN_WATCH
@@ -300,9 +300,9 @@ static bool chain_measure(const char *name, bool chain, chain_reference *repeat
     bool disarmed = clean && !list_active && !fast_armed && !timing_tuned;
 #ifdef SDOV_CHAIN_SLOTS
     chain_slot_check slot_checks[CHAIN_SLOTS] = {0};
-    bool verified = ok && disarmed && chain_validate(r, checks, winners, repeat, slots, slot_checks);
+    bool verified = ok && disarmed && chain_validate(r, experts, checks, winners, repeat, slots, slot_checks);
 #else
-    bool verified = ok && disarmed && chain_validate(r, checks, winners, repeat);
+    bool verified = ok && disarmed && chain_validate(r, experts, checks, winners, repeat);
 #endif
     unsigned bytes_bad = 0, fp_bad = 0, repeat_bad = 0;
     debugf("SDOV,CASE,case=%s,bg=0,full=0,look=1,start=%lu\n", name, (unsigned long)r->start);
@@ -317,7 +317,7 @@ static bool chain_measure(const char *name, bool chain, chain_reference *repeat
         debugf("SDOV,CHAIN_RELEASE,case=%s,first=%u,jobs=%u,band=%u,head=%u,ack=%u\n",
                name, rel->first, rel->jobs, rel->band, rel->head, rel->ack);
     }
-    for (unsigned b = 0; b < DUO_BUNDLES; ++b) {
+    for (unsigned b = 0; b < experts; ++b) {
         const chain_check *check = &checks[b];
         bytes_bad += check->bytes_bad + check->guard_bad;
         fp_bad += check->fp_bad;
@@ -348,15 +348,15 @@ static bool chain_measure(const char *name, bool chain, chain_reference *repeat
             const chain_slot_check *check = &slot_checks[slot];
             bytes_bad += check->retained_bad + check->tail_bad + check->guard_bad;
             debugf("SDOV,SLOT_CHECK,case=%s,slot=%u,band=%u,tail_band=%u,retained_bad=%u,tail_bad=%u,guard_bad=%u\n",
-                   name, slot, DUO_BUNDLES * BANDS - CHAIN_SLOTS + slot,
-                   (DUO_BUNDLES - 1) * BANDS + GATE_BANDS - CHAIN_SLOTS + slot,
+                   name, slot, experts * BANDS - CHAIN_SLOTS + slot,
+                   (experts - 1) * BANDS + GATE_BANDS - CHAIN_SLOTS + slot,
                    check->retained_bad, check->tail_bad, check->guard_bad);
         }
 #endif
     unsigned errors = !ok + !disarmed + !verified + (bytes_bad != 0) + (fp_bad != 0) + (dest_bad != 0) +
                       (repeat_bad != 0) + r->overflow +
-                      (d.bands != DUO_BANDS || d.pi != 148 || d.calls != 2304 ||
-                       d.releases != (chain ? 7 : 6));
+                      (d.bands != experts * BANDS || d.pi != experts * 37 || d.calls != experts * 576 ||
+                       d.releases != 2 * experts - (chain ? 1 : 2));
 #ifdef SDOV_CHAIN_WATCH
     errors += !fast_ok + !trace_ok;
 #endif
@@ -385,7 +385,9 @@ static bool chain_measure(const char *name, bool chain, chain_reference *repeat
 static unsigned duo_suite(unsigned *cases)
 {
     static const char *const names[] = {
-#ifdef SDOV_CHAIN_SLOTS
+#ifdef SDOV_CHAIN_LENGTH
+        "len1_0", "len2_1", "len3_2", "len4_3", "len4_4", "len3_5", "len2_6", "len1_7",
+#elif defined(SDOV_CHAIN_SLOTS)
         "full0", "slots1", "slots2", "full3",
 #else
         "pair0", "chain1", "chain2", "pair3",
@@ -394,7 +396,13 @@ static unsigned duo_suite(unsigned *cases)
         "pair4", "chain5", "chain6", "pair7",
 #endif
     };
+#ifdef SDOV_CHAIN_LENGTH
+    chain_reference repeat[DUO_BUNDLES] = {0};
+    _Static_assert(sizeof(names) / sizeof(names[0]) == sizeof(chain_lengths) / sizeof(chain_lengths[0]),
+                   "every chain length arm needs a label");
+#else
     chain_reference repeat = {0};
+#endif
     for (unsigned b = 0; b < DUO_BUNDLES; ++b)
         debugf("SDOV,FILE,bundle=%c,lba=%lu,sectors=2448,offset=%u,cart=0x%08x,contiguous=1,block=1\n",
                'a' + b, (unsigned long)bundles[b].lba, duo_window[b & 1] / SECTOR_BYTES, CART_SCRATCH);
@@ -413,8 +421,21 @@ static unsigned duo_suite(unsigned *cases)
                (unsigned long)(uintptr_t)rsp_down[b].codes,
                (unsigned long)(uintptr_t)rsp_down[b].scales);
     for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
+#ifdef SDOV_CHAIN_LENGTH
+        const unsigned experts = chain_lengths[i];
+        chain_reference *reference = &repeat[experts - 1];
+        debugf("SDOV,CHAIN_LENGTH,case=%s,experts=%u,jobs=%u,bands=%u,pi=%u,calls=%u\n",
+               names[i], experts, experts * DUO_JOBS, experts * BANDS, experts * 37, experts * 576);
+#else
+        const unsigned experts = DUO_BUNDLES;
+        chain_reference *reference = &repeat;
+#endif
 #ifdef SDOV_CHAIN_SLOTS
+#ifdef SDOV_CHAIN_LENGTH
+        const bool slots = true;
+#else
         const bool slots = i == 1 || i == 2;
+#endif
         if (!chain_allocate_destinations(names[i], slots)) {
             debugf("SDOV,CHAIN_BUFFER_ERROR,case=%s,reason=rdram_allocation\n", names[i]);
             return 1;
@@ -430,12 +451,12 @@ static unsigned duo_suite(unsigned *cases)
         }
         ++*cases;
 #ifdef SDOV_CHAIN_WATCH
-        bool ok = chain_measure(names[i], gated_look_case(i), &repeat, gated_look_record(i));
+        bool ok = chain_measure(names[i], experts, gated_look_case(i), reference, gated_look_record(i));
 #elif defined(SDOV_CHAIN_SLOTS)
-        bool ok = chain_measure(names[i], true, &repeat, slots);
+        bool ok = chain_measure(names[i], experts, true, reference, slots);
         chain_free_destinations(count);
 #else
-        bool ok = chain_measure(names[i], i == 1 || i == 2, &repeat);
+        bool ok = chain_measure(names[i], experts, i == 1 || i == 2, reference);
 #endif
         if (!ok)
             return 1;
