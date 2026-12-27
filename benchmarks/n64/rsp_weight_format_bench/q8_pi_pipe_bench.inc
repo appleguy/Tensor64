@@ -405,7 +405,9 @@ static void timed_head_band(void)
            0x10000000u + PIPE_OFFSET, PIPE_BYTES, PIPE_BANDS, PIPE_PAGE);
 #endif
 #ifdef Q8_PI_PIPE_TILE
-#ifdef Q8_PI_PIPE_RESIDENT
+#if defined(Q8_PI_PIPE_RESIDENT) && defined(Q8_PI_PIPE_FULL_HEAD)
+    REPORT("Q8PIPE,TILE_PLAN,order=retimed/adjusted/adjusted/retimed,"
+#elif defined(Q8_PI_PIPE_RESIDENT)
     REPORT("Q8PIPE,TILE_PLAN,order=retimed/resident/adjusted/adjusted/resident/retimed,"
 #elif defined(Q8_PI_PIPE_SD_MIXED)
     REPORT("Q8PIPE,TILE_PLAN,order=retimed/retimed/retimed/retimed,"
@@ -422,7 +424,9 @@ static void timed_head_band(void)
     REPORT("Q8PIPE,RESIDENT_PLAN,preload=1536,inputs=2048,output=256,dmem=0/1536/3584,pc=0/8/16\n");
 #endif
     static const enum pipe_tile_arm order[] = {
-#ifdef Q8_PI_PIPE_RESIDENT
+#if defined(Q8_PI_PIPE_RESIDENT) && defined(Q8_PI_PIPE_FULL_HEAD)
+        PIPE_TILE_RETIMED, PIPE_TILE_ADJUSTED, PIPE_TILE_ADJUSTED, PIPE_TILE_RETIMED,
+#elif defined(Q8_PI_PIPE_RESIDENT)
         PIPE_TILE_RETIMED, PIPE_TILE_RESIDENT, PIPE_TILE_ADJUSTED,
         PIPE_TILE_ADJUSTED, PIPE_TILE_RESIDENT, PIPE_TILE_RETIMED,
 #elif defined(Q8_PI_PIPE_SD_MIXED)

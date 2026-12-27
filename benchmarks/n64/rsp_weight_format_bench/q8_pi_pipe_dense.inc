@@ -98,7 +98,7 @@ static const uint8_t retimed_tile[] = {
 };
 #ifdef Q8_PI_PIPE_RESIDENT
 /* Frozen .272 resident-DMEM forecast, indexed by incoming band. */
-static const uint8_t adjusted_tile[PIPE_BANDS] = {
+static const uint8_t adjusted_tile[sizeof(retimed_tile)] = {
      0, 35, 25, 37,  0, 47, 34, 26,
     39,  0, 47, 34, 27, 39,  0, 45,
     33, 27, 40,  0, 45, 32, 29, 41,
@@ -140,7 +140,7 @@ static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
             tile = retimed_tile[band % sizeof(retimed_tile)];
 #ifdef Q8_PI_PIPE_RESIDENT
         if (arm == PIPE_TILE_ADJUSTED)
-            tile = adjusted_tile[band];
+            tile = adjusted_tile[band % sizeof(adjusted_tile)];
 #endif
 #endif
         checkpoints[band] = (pipe_checkpoint){

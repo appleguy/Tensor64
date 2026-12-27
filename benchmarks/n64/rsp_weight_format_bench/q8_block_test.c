@@ -574,7 +574,9 @@ int main(void)
 #ifdef __mips__
 #ifdef Q8_PREINTERLEAVED
     t64_crash_recovery_install();
-#if defined(Q8_PI_PIPE_RESIDENT)
+#if defined(Q8_PI_PIPE_RESIDENT) && defined(Q8_PI_PIPE_FULL_HEAD)
+    t64_status_init("q8_pi_full_resident", T64_BUILD_SHA);
+#elif defined(Q8_PI_PIPE_RESIDENT)
     t64_status_init("q8_pi_resident", T64_BUILD_SHA);
 #elif defined(Q8_PI_PIPE_SD_MIXED)
     t64_status_init("q8_pi_sd_mixed", T64_BUILD_SHA);
