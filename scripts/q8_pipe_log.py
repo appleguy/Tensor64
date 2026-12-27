@@ -15,6 +15,9 @@ RESIDENT_ORDER = ("retimed", "resident", "adjusted", "adjusted", "resident", "re
 FULL_RESIDENT_ORDER = ("retimed", "adjusted", "adjusted", "retimed")
 PACKET_ORDER = ("a", "b", "c", "c", "b", "a")
 RETRY_ORDER = ("c", "d", "e", "e", "d", "c")
+PATH_ORDER = ("f", "c", "e", "e", "c", "f")
+PATH_PLAN = ("Q8PIPE,PATH_PLAN,order=" + "/".join(PATH_ORDER) +
+             ",f=fast_control,c=retry_control,e=fast_primary_retry")
 RETRY_PLAN = ("Q8PIPE,RETRY_PLAN,order=" + "/".join(RETRY_ORDER) +
               ",c=control,d=alternate_single,e=primary_retry")
 PACKET_PLAN = ("Q8PIPE,PACKET_PLAN,order=" + "/".join(PACKET_ORDER) +
@@ -202,7 +205,7 @@ def _probes(rows, r, n):
             tile = RETIMED[band % PERIOD]
         elif r["mode"] in ("adjusted", "a", "b"):
             tile = ADJUSTED[band % PERIOD]
-        elif r["mode"] == "c":
+        elif r["mode"] in ("c", "f"):
             tile = PACKET_TILES[band % PERIOD]
         elif r["mode"] == "d":
             tile = PACKET_SINGLE[band % PERIOD]
@@ -340,7 +343,7 @@ def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False, lean=False,
     if checkpoint:
         r["probes"] = list(probes.values())
         parts.update(_probe_costs(probes, bands))
-        if mode in RETRY_ORDER:
+        if mode in RETRY_ORDER or mode == "f":
             repeated = [p for p in probes.values() if "initial" in p]
             parts.update(retries=len(repeated),
                          retry_hits=sum(p["result"] == "hit" for p in repeated),
@@ -451,9 +454,11 @@ def _tile_splits(cases):
             item["adjusted_tile"] = ADJUSTED[band % PERIOD]
         if cases[0]["mode"] == "a":
             item.update(adjusted_tile=ADJUSTED[band % PERIOD], packet_tile=PACKET_TILES[band % PERIOD])
-        elif cases[0]["mode"] == "c":
-            item.update(packet_tile=PACKET_TILES[band % PERIOD], single_tile=PACKET_SINGLE[band % PERIOD],
-                        primary_tile=PACKET_EARLY[band % PERIOD], retry_tile=PACKET_RETRY[band % PERIOD])
+        elif cases[0]["mode"] in ("c", "f"):
+            item.update(packet_tile=PACKET_TILES[band % PERIOD], primary_tile=PACKET_EARLY[band % PERIOD],
+                        retry_tile=PACKET_RETRY[band % PERIOD])
+            if cases[0]["mode"] == "c":
+                item["single_tile"] = PACKET_SINGLE[band % PERIOD]
         for case in cases:
             probe = case["probes"][i]
             a, b = case["bands"][band]["parts"]
@@ -494,7 +499,7 @@ def _header(rows, *, tuned, dense, n, tile_plan=None, lean=False, packet=False):
 
 def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, pipeline=False,
            lean=False, full=False, resident=False, projection=False, scatter=False, packet=False,
-           retry=False):
+           retry=False, path=False):
     lean = lean or full or resident
     pipeline = pipeline or lean
     period = period or pipeline
@@ -503,10 +508,10 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
     dense = dense or checkpoint
     rows = deque(line.split(",") for line in lines)
     order = PIPELINED if pipeline else CHECKPOINT if checkpoint else DENSE if dense else ORDER
-    if packet or retry:
-        if not (resident and full and tuned) or projection or scatter or (packet and retry):
+    if packet or retry or path:
+        if not (resident and full and tuned) or projection or scatter or sum((packet, retry, path)) != 1:
             raise ValueError("expected full resident packet comparison")
-        order = RETRY_ORDER if retry else PACKET_ORDER
+        order = PATH_ORDER if path else RETRY_ORDER if retry else PACKET_ORDER
     elif projection or scatter:
         if not (resident and full and tuned):
             raise ValueError("expected full adjusted projection passes")
@@ -517,13 +522,15 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
         order = FULL_ORDER
     plan = "Q8PIPE,TILE_PLAN,order=" + "/".join(order) + TILE_FIELDS if pipeline else None
     image, prep, board = _header(rows, tuned=tuned, dense=dense, n=n, tile_plan=plan,
-                                 lean=lean, packet=packet or retry)
+                                 lean=lean, packet=packet or retry or path)
     if resident and (not rows or rows.popleft() != RESIDENT_PLAN.split(",")):
         raise ValueError("unexpected resident DMEM layout")
     if packet and (not rows or rows.popleft() != PACKET_PLAN.split(",")):
         raise ValueError("incorrect signed packet comparison")
     if retry and (not rows or rows.popleft() != RETRY_PLAN.split(",")):
         raise ValueError("incorrect retry comparison")
+    if path and (not rows or rows.popleft() != PATH_PLAN.split(",")):
+        raise ValueError("incorrect packet path comparison")
     cases = []
     for number, mode in enumerate(order):
         profile = _profile(rows, image, number) if image else None
@@ -571,6 +578,9 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
         if retry:
             result["single_saved"] = {k: summary["c"][k] - summary["d"][k] for k in baseline}
             result["retry_saved"] = {k: summary["d"][k] - summary["e"][k] for k in baseline}
+        if path:
+            result["fast_saved"] = {k: summary["c"][k] - summary["f"][k] for k in baseline}
+            result["total_saved"] = {k: summary["c"][k] - summary["e"][k] for k in baseline}
     elif pipeline:
         fixed = summary["resident" if resident else "tile"]
         result["fixed_saved"] = {k: baseline[k]-fixed[k] for k in baseline}

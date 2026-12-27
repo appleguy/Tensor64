@@ -74,6 +74,23 @@ class FullPackets(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed checkpoint"):
             score(record, retry=True, layout_control=reference)
 
+    def test_matched_callback_mirror(self):
+        raw = dense_fixture(full=True, resident=True, path=True)
+        record = runner.logs.verify("packet-path", raw)
+        for index, penalty in ((1, 1000), (4, 1500), (0, 200), (5, 100)):
+            c = record["cases"][index]
+            c["total"] += penalty
+            c["counts"]["other"] += penalty
+            c["counts"]["through_merge"] += penalty
+        m = score(record, path=True)["metrics"]
+        self.assertEqual(m["fast_saved"], 1100)
+        self.assertEqual(m["retime_saved"], 150)
+        self.assertEqual(m["combined_saved"], 1250)
+        self.assertEqual(m["f_retries"] + m["c_retries"], 0)
+        self.assertGreater(m["e_retries"], 0)
+        with self.assertRaisesRegex(ValueError, "mirror"):
+            score(record, retry=True)
+
     def test_nested_hit(self):
         record = self.fixture()
         record["cases"][3]["counts"]["pi_outside_compute"] += 1

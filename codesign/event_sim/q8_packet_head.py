@@ -16,6 +16,7 @@ from .q8_head_band import TICK_HZ
 
 ORDER = "abccba"
 RETRY_ORDER = "cdeedc"
+PATH_ORDER = "fceecf"
 BANDS = 250
 BYTES = 104448
 SPLITS = 196
@@ -119,17 +120,19 @@ def layout_contrasts(control, cases):
     return results
 
 
-def score(record, prior=None, reference=None, *, retry=False, layout_control=None):
-    order = RETRY_ORDER if retry else ORDER
+def score(record, prior=None, reference=None, *, retry=False, path=False, layout_control=None):
+    if path and (retry or layout_control is not None):
+        raise ValueError("different control schedules")
+    order = PATH_ORDER if path else RETRY_ORDER if retry else ORDER
     if (record["mode"] != "image_c" or not record["timing_usable"]
             or record["rows"] != 32000 or len(record["cases"]) != len(order)):
         raise ValueError("need six physical sweeps")
     cases = [split_case(c, record["vector_prep"]["total"]) for c in record["cases"]]
     if [(x["index"], x["mode"]) for x in cases] != list(enumerate(order)):
         raise ValueError("expected the packet mirror")
-    if retry and prior:
+    if (retry or path) and prior:
         for case in cases:
-            primary, second = prior["plans"][dict(c="control", d="single", e="retry")[case["mode"]]]
+            primary, second = prior["plans"][dict(c="control", f="control", d="single", e="retry")[case["mode"]]]
             for cut in case["cuts"]:
                 residue = cut["band"] % 64
                 used = "initial_tile" in cut
@@ -148,7 +151,7 @@ def score(record, prior=None, reference=None, *, retry=False, layout_control=Non
         for name in ("head", "sweep", "hits"):
             metrics[f"{arm}_{name}"] = mean(c[name] for c in group)
         metrics[f"{arm}_ms"] = metrics[f"{arm}_head"]/PER_MS
-        if retry:
+        if retry or path:
             extra = [cut for c in group for cut in c["cuts"] if "initial_tile" in cut]
             metrics[f"{arm}_retries"] = len(extra)/len(group)
             metrics[f"{arm}_retry_hits"] = sum(p["hit"] for p in extra)/len(group)
@@ -159,7 +162,12 @@ def score(record, prior=None, reference=None, *, retry=False, layout_control=Non
                                                for term in ("hit_suffix","missed_suffix"))
     pairs = {}
     names = ("single","retry","combined") if retry else ("packet","retime","combined")
-    for name, (l,r) in zip(names, ((0,1),(1,2),(0,2)), strict=True):
+    comparisons = dict(zip(names, ((0,1),(1,2),(0,2)), strict=True))
+    if path:
+        # Positive fast is c minus f at the same C checkpoints. Positive
+        # retime is f minus e, including any new observation and callback.
+        comparisons = {"fast": (1,0), "retime": (0,2), "combined": (1,2)}
+    for name, (l,r) in comparisons.items():
         pair = [contrast(cases[l], cases[r]), contrast(cases[5-l], cases[5-r])]
         pairs[name] = pair
         for k in ("saved", "saved_ms", "sweep", "recovered", "lost"):
@@ -167,7 +175,7 @@ def score(record, prior=None, reference=None, *, retry=False, layout_control=Non
         for k in pair[0]["terms"]:
             metrics[f"{name}_{k}"] = mean(p["terms"][k] for p in pair)
         metrics[f"{name}_wins"] = sum(p["saved"] > 0 for p in pair)
-    if retry and reference is not None:
+    if (retry or path) and reference is not None:
         for arm in order[:3]:
             for old in ("a","c"):
                 metrics[f"prior_{old}_minus_{arm}_ms"] = reference["metrics"][old+"_ms"]-metrics[arm+"_ms"]
@@ -177,11 +185,14 @@ def score(record, prior=None, reference=None, *, retry=False, layout_control=Non
         for arm in "abc":
             metrics[f"prior_minus_{arm}_ms"] = base/PER_MS - metrics[f"{arm}_ms"]
     predictions = {}
-    if retry and prior:
+    if (retry or path) and prior:
+        baseline = "f" if path else "c"
+        forecast = (("control", "f"), ("retry", "e")) if path else (
+            ("control", "c"), ("single", "d"), ("retry", "e"))
         for price, plans in prior["heldout"]["results"].items():
-            for plan, arm in (("control","c"),("single","d"),("retry","e")):
+            for plan, arm in forecast:
                 p = plans[plan]
-                measured = (metrics["c_sweep"]-metrics[arm+"_sweep"])/PER_MS
+                measured = (metrics[baseline+"_sweep"]-metrics[arm+"_sweep"])/PER_MS
                 predictions[f"{price}_{plan}"] = dict(
                     predicted_ms=p["saved_ms"], measured_ms=measured,
                     residual_ms=measured-p["saved_ms"], hits=p["hits"],
@@ -220,13 +231,14 @@ def score(record, prior=None, reference=None, *, retry=False, layout_control=Non
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--retry", action="store_true", help="score the CDEEDC checkpoint experiment")
+    p.add_argument("--path", action="store_true", help="score matched control paths in FCEECF order")
     p.add_argument("--layout-control", type=Path, help="earlier CDEEDC score before relocating data")
     for name in ("capture", "prior", "reference", "metrics"):
         p.add_argument(name, type=Path)
     args = p.parse_args()
     result = score(*(json.loads(f.read_text()) for f in (args.capture, args.prior, args.reference)),
-                   retry=args.retry, layout_control=(json.loads(args.layout_control.read_text())
-                                                     if args.layout_control else None))
+                   retry=args.retry, path=args.path,
+                   layout_control=json.loads(args.layout_control.read_text()) if args.layout_control else None)
     args.metrics.write_text(json.dumps(result["metrics"], indent=2, allow_nan=False)+"\n")
     print(json.dumps(result, indent=2, allow_nan=False))
 
