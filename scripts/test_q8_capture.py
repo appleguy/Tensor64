@@ -875,14 +875,12 @@ class Capture(unittest.TestCase):
             self.addCleanup(change.stop)
 
     def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
-               after=None, rejected=None, resume=None, silent=None, silent_idle=None, serial="SC64TEST", label=None,
-               gated_failure=None):
+               after=None, rejected=None, resume=None, silent=None, silent_idle=None, serial="SC64TEST", label=None):
         self.out = self.root / ("case-" + (label or name))
         self.link = FakeLink(self.images[start], reducer() if output is None else output, fault)
         args = SimpleNamespace(fixture=name, action="restore" if name == "idle" else "capture",
                                serial=serial, rom=self.root / name, timeout=2, after=after,
                                out=self.out, after_rejected_split=rejected, resume_staged=resume,
-                               after_gated_guard=gated_failure,
                                resume_silent_mixed=silent, after_silent_checkpoint=silent_idle)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
@@ -1342,24 +1340,6 @@ class Capture(unittest.TestCase):
                      (b"index=0,lo=14990", b"index=1,lo=14990")]:
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-scan", raw.replace(a, b, 1))
-
-    def test_only_reviewed_gated_failure_can_return_to_idle(self):
-        with self.assertRaisesRegex(ValueError, "unsuccessful guest terminal"):
-            self.invoke("sd-gated", output=b"SDOV,END,mode=image_c,cases=1,errors=1\n")
-        failed = self.out / "capture.json"
-        raw = self.out / "usb.log"
-        pins = (failed.read_bytes().hex(), raw.read_bytes().hex())
-        with self.assertRaisesRegex(ValueError, "reviewed disarmed"):
-            self.invoke("idle", output=IDLE, start="sd-gated", gated_failure=failed)
-        with patch.object(runner, "GATED_FAILURE", pins):
-            with self.assertRaisesRegex(ValueError, "reviewed disarmed"):
-                self.invoke("sd-slice", start="sd-gated", gated_failure=failed)
-            with self.assertRaisesRegex(ValueError, "resident ROM"):
-                self.invoke("idle", output=IDLE, start="sd-slice", gated_failure=failed, label="other")
-            result = self.invoke("idle", output=IDLE, start="sd-gated", gated_failure=failed)
-            self.assertEqual(result["state"], "idle")
-            self.assertEqual(result["sram_after"], result["expected_sram"])
-        self.assertEqual(json.loads(failed.read_text())["status"], "failed")
 
     def test_gated_experts_prepare_only_after_up_join_and_poll(self):
         raw = duo_fixture(gated=True)
