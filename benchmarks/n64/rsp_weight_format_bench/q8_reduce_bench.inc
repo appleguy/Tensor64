@@ -233,6 +233,68 @@ static void check_reducer(enum reducer arm, unsigned pass, const scale_fixture *
 #endif
 }
 
+#ifdef Q8_REDUCE_BREAK
+static void check_break_bands(const scale_fixture *fixture)
+{
+    static const struct {
+        enum reducer arm;
+        bool interrupt_on_break;
+    } order[] = {
+        {REDUCE_POS, true},    {REDUCE_POS, false},
+        {REDUCE_FLOAT, false}, {REDUCE_FLOAT, true},
+        {REDUCE_FLOAT, true},  {REDUCE_FLOAT, false},
+        {REDUCE_POS, false},   {REDUCE_POS, true},
+    };
+    enum { ARM_ORDER = sizeof(order) / sizeof(order[0]), ROUNDS = 3 };
+    for (unsigned pass = 0; pass < ARM_ORDER * ROUNDS; ++pass) {
+        unsigned i = pass % ARM_ORDER;
+        bool on = order[i].interrupt_on_break;
+        enum reducer arm = order[i].arm;
+#ifdef __mips__
+        break_flag = on ? SP_WSTATUS_SET_INTR_BREAK : SP_WSTATUS_CLEAR_INTR_BREAK;
+#endif
+        check_reducer(arm, pass, fixture, reference_logits);
+#ifdef __mips__
+        uint32_t status = *SP_STATUS;
+        bool cpu_irq = get_interrupts_state() == INTERRUPTS_ENABLED;
+        bool sp_irq_mask = (*(volatile uint32_t *)0xa430000cu & 1u) != 0;
+        mismatches += !break_status_ok(status, on) || !cpu_irq || !sp_irq_mask;
+        REPORT("Q8,BREAK_STATE,arm=%s,pass=%u,intr_break=%d,cpu_irq=%d,sp_irq_mask=%d,sp_status=0x%02lx\n",
+               arm == REDUCE_POS ? "live_pos_fp16" : "live_fp32", pass, on, cpu_irq, sp_irq_mask,
+               (unsigned long)status);
+#else
+        (void)on;
+#endif
+    }
+}
+
+static void restore_break(void)
+{
+#ifdef __mips__
+    break_flag = SP_WSTATUS_SET_INTR_BREAK;
+    *SP_STATUS = SP_WSTATUS_SET_INTR_BREAK;
+    uint32_t status = *SP_STATUS;
+    bool restored = (status & SP_STATUS_INTERRUPT_ON_BREAK) != 0;
+    mismatches += !restored;
+    REPORT("Q8,BREAK_RESTORE,intr_break=%d,sp_status=0x%02lx\n", restored, (unsigned long)status);
+#endif
+}
+
+static void check_break_sums(void)
+{
+    for (unsigned on = 0; on < 2; ++on) {
+#ifdef __mips__
+        break_flag = on ? SP_WSTATUS_SET_INTR_BREAK : SP_WSTATUS_CLEAR_INTR_BREAK;
+#endif
+        unsigned before = mismatches;
+        check_export();
+        REPORT("Q8,BREAK_SUMS,intr_break=%u,calls=%d,sums=%d,errors=%u\n",
+               on, TILES, ROWS * BLOCKS, mismatches - before);
+    }
+    restore_break();
+}
+#endif
+
 static void reference_for_scales(const uint16_t *half, float expected[ROWS])
 {
     for (int r = 0; r < ROWS; ++r) {
@@ -268,6 +330,10 @@ static void timed_head_band(void)
     static const scale_fixture dyadic = {"dyadic", q8_fp16_scales, q8_fp32_scales, true};
     static const scale_fixture signed_finite = {"signed_finite", q8_edge_fp16, q8_edge_fp32, false};
     static const scale_fixture positive = {"positive_normal", q8_positive_fp16, q8_positive_fp32, false};
+#ifdef Q8_REDUCE_BREAK
+    check_break_bands(&dyadic);
+    restore_break();
+#else
     static const enum reducer order[] = {REDUCE_REF, REDUCE_HALF, REDUCE_POS, REDUCE_FLOAT,
                                          REDUCE_FLOAT, REDUCE_POS, REDUCE_HALF, REDUCE_REF};
 #ifdef Q8_REDUCE_PADDED
@@ -277,6 +343,7 @@ static void timed_head_band(void)
 #else
     for (unsigned i = 0; i < sizeof(order) / sizeof(order[0]); ++i)
         check_reducer(order[i], i, &dyadic, reference_logits);
+#endif
 #endif
 
     check_finite_decode();
@@ -288,5 +355,9 @@ static void timed_head_band(void)
     reference_for_scales(positive.half, expected);
     for (int arm = REDUCE_REF; arm <= REDUCE_FLOAT; ++arm)
         check_reducer(arm, 0, &positive, expected);
+#ifdef Q8_REDUCE_BREAK
+    check_break_sums();
+#else
     check_export();
+#endif
 }

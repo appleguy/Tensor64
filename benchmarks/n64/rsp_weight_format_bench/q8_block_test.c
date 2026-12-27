@@ -318,12 +318,33 @@ static void transfer_input(int first, const uint8_t *codes)
 #endif
 }
 
+#if defined(__mips__) && defined(Q8_REDUCE_BREAK)
+extern void __rsp_run_async(uint32_t status_flags);
+static volatile uint32_t break_flag = SP_WSTATUS_SET_INTR_BREAK;
+
+static bool break_status_ok(uint32_t status, bool interrupt_on_break)
+{
+    const uint32_t complete = SP_STATUS_HALTED | SP_STATUS_BROKE;
+    const uint32_t relevant = complete | SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL |
+                              SP_STATUS_INTERRUPT_ON_BREAK;
+    uint32_t expected = complete | (interrupt_on_break ? SP_STATUS_INTERRUPT_ON_BREAK : 0);
+    return (status & relevant) == expected;
+}
+
+/* Both timed arms must call the same body and load the flag the same way. */
+static __attribute__((noipa)) void run_pre_rsp(void)
+{
+    __rsp_run_async(break_flag);
+    rsp_wait();
+}
+#else
 static void run_pre_rsp(void)
 {
 #ifdef __mips__
     rsp_run();
 #endif
 }
+#endif
 
 static void transfer_output(void)
 {
@@ -437,6 +458,9 @@ static void check_export(void)
             errors += memcmp(scales, packed_scales, sizeof(packed_scales)) != 0;
             transfer_input(first, codes);
             run_pre_rsp();
+#if defined(__mips__) && defined(Q8_REDUCE_BREAK)
+            errors += !break_status_ok(*SP_STATUS, break_flag == SP_WSTATUS_SET_INTR_BREAK);
+#endif
             transfer_output();
             for (int b = 0; b < SLAB; ++b)
                 for (int l = 0; l < LANES; ++l) {
