@@ -285,8 +285,17 @@ def _identity(c, run_id, args, arm, resolved, lineage, *, reattached=False) -> N
         chat = resolved.get("study") == "n1-chat"
         data = resolved.get("data", {})
         qa = data.get("qa_overlay_sha256")
-        existing = c.get_run(run_id).inputs if (chat or qa or reply) and reattached else None
+        from n1data.matched import PACKING as MATCHED
+        matched = data.get("packing") == MATCHED
+        existing = c.get_run(run_id).inputs if (chat or qa or reply or matched) and reattached else None
         inputs = [(manifest, full, "Tensor64 N1 chat pack" if chat else Path(args.data).name)]
+        if matched:
+            tags["tensor64.tokenizer"] = data["tokenizer"]
+            tags["tensor64.tokenizer_sha256"] = data["tokenizer_sha256"]
+            label = "Tensor64 S1 matched text"
+            inputs = [(manifest, full, label)]
+            if prefix := data.get("prefix"):
+                inputs.insert(0, (Path(prefix["path"]) / "manifest.json", prefix["manifest_sha256"], label))
         if reply:
             if full != resolved["data_sha"]:
                 raise ValueError("Screened reply manifest changed")

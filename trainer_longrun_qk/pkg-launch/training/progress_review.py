@@ -169,6 +169,8 @@ def review(root, step):
         if receipt["progress"][:2] != [cursor, step]:
             raise ValueError("Unexpected data cursor")
         rows = read(Path(data["path"]) / "manifest.json")["rows"]
+        if data.get("prefix"):
+            rows += data["prefix"]["rows"]
         if cursor > rows or (next_step and next_step * data["global_rows"] > rows):
             raise ValueError("Base stream exhausted before planned stop")
         splice = data.get("splice") or {}

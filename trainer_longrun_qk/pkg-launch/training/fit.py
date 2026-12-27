@@ -47,7 +47,7 @@ def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
     from n1stack.manifest import (
         DENSE_DISTRIBUTED, DENSE_MODEL, DENSE_TRAIN,
         M1_MODEL, M1_TRAIN, P1_DEPTH_MODEL, P1_DEPTH_PKM, P1_MODEL, P1_PKM, P1_TRAIN, RATE_COMMIT, S1_MODEL, S2_MODEL, S34_MODEL,
-        verify_manifest, verify_sources,
+        S1_VOCAB_MODEL, verify_manifest, verify_sources,
     )
 
     l1 = Path(l1).resolve()
@@ -58,10 +58,12 @@ def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
         raise RuntimeError("Trainer already imported with a different configuration; use a fresh process")
     pins = verify_sources(l1, trainer_commit=trainer_commit)
     model_pin = pins["model.py"]
-    dense_sources = (DENSE_MODEL, S1_MODEL, S2_MODEL, S34_MODEL)
+    if "T64_VOCAB_SIZE" in env and model_pin != S1_VOCAB_MODEL:
+        raise ValueError("Trainer source predates the S1 tokenizer comparison")
+    dense_sources = (DENSE_MODEL, S1_MODEL, S2_MODEL, S34_MODEL, S1_VOCAB_MODEL)
     if arch := env.get("T64_DENSE_ARCH"):
-        supported = {"h1": dense_sources, "k1": dense_sources, "s1": (S1_MODEL, S2_MODEL, S34_MODEL),
-                     "s2": (S2_MODEL, S34_MODEL), "s3": (S34_MODEL,), "s4": (S34_MODEL,)}
+        supported = {"h1": dense_sources, "k1": dense_sources, "s1": dense_sources[1:],
+                     "s2": dense_sources[2:], "s3": dense_sources[3:], "s4": dense_sources[3:]}
         if model_pin not in supported.get(arch, ()):
             raise ValueError(f"Trainer source does not support architecture {arch!r}")
         for name, digest in (("train.py", DENSE_TRAIN), ("distributed.py", DENSE_DISTRIBUTED)):
@@ -172,9 +174,13 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
         if resolved["data"]["global_rows"] != resolved["data"]["micro_rows"] * world:
             raise ValueError("global rows must equal micro rows times world")
 
+    from n1data import matched
     from n1data.megatron import PACKING
     from .recovery import RollingRecovery, recover_terminal_publication
-    native = resolved["data"].get("packing") == PACKING
+    packing = resolved["data"].get("packing")
+    native = packing in (PACKING, matched.PACKING)
+    if packing == matched.PACKING and (stop > resolved["looks"][-1] or args.kd or chat is not None):
+        raise ValueError("Matched S1 supports plain CE through the planned stop only")
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     if (not native and args.resume is None
@@ -278,6 +284,8 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
     from n1data import indexed
     if chat is not None:
         data = chat.rows
+    elif packing == matched.PACKING:
+        data = matched.MatchedRows(base_dir, info["tokenizer"], data_facts["rows"], info.get("prefix"))
     elif info.get("packing") == indexed.PACKING:
         # One private native index per training invocation. A stale cache cannot
         # silently change the sequence after restart.
@@ -354,6 +362,11 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
     if splice is not None:
         # The committed cursor is exclusive, including any inherited prefix.
         receipt["overlay_rows"] = int(data.overlay_positions.searchsorted(p["cursor"], side="left"))
+    if packing == matched.PACKING:
+        receipt["matched"] = dict(tokenizer=info["tokenizer"], tokenizer_sha256=info["tokenizer_sha256"],
+                                  files=data_facts["files"], stream_sha256=data_facts["stream_sha256"],
+                                  prefix=info.get("prefix"), next_row=int(p["cursor"]), next_update=stop + 1,
+                                  next_batch_sha256=module.next_batch_digest(p["cursor"]))
     if chat is not None:
         receipt.update(panel_sha256=resolved["data"]["panel_sha256"], mlflow_run_id=tracker.run_id)
     if reply:

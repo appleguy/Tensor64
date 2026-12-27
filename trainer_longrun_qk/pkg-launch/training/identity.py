@@ -68,7 +68,12 @@ def check_data(data_dir: Path, resolved: dict, *, full_hash: bool = True) -> dic
     manifest = json.loads(manifest_path.read_bytes())
     from n1data import LONG_DOCUMENTS
     from n1data.corpus import HOLDOUT_SHA
-    from n1data import indexed
+    from n1data import indexed, matched
+    if (info.get("packing") == matched.PACKING or manifest.get("format") == matched.PACKING
+            or "T64_VOCAB_SIZE" in resolved.get("env", {})):
+        if not full_hash or info.get("packing") != matched.PACKING or manifest.get("format") != matched.PACKING:
+            raise ValueError("Matched S1 training requires its original data and full hashes")
+        return matched.verify(Path(data_dir), resolved)
     if info.get("packing") == indexed.PACKING or manifest.get("format") == indexed.PACKING:
         if (info.get("packing") != indexed.PACKING or info.get("order") != "native-shuffle"
                 or resolved.get("variant") != "ce" or "distillation" in resolved or not full_hash

@@ -40,6 +40,9 @@ M1 = os.environ.get("T64_M1", "0") == "1"
 P1 = os.environ.get("T64_P1", "0") == "1"
 DENSE_ARCH = os.environ.get("T64_DENSE_ARCH", "")
 SCALED_GQA = DENSE_ARCH in ("s1", "s3", "s4")
+VOCAB = int(os.environ.get("T64_VOCAB_SIZE", "2048"))
+if VOCAB != 2048 and (DENSE_ARCH != "s1" or VOCAB not in (4100, 16384)):
+    raise ValueError("Alternate vocabularies require native S1 with 4100 or 16384 assigned IDs")
 if not SCALED_GQA and DENSE_ARCH not in ("", "h1", "k1", "s2"):
     raise ValueError("Unknown T64_DENSE_ARCH")
 P1_READ_SITES = (3, 7)
@@ -266,10 +269,9 @@ def histories(segment, pos, window=0):
 def ngram_keys(ids, pos):
     """Ordered lexical keys. The original recipes use an exact first bank."""
     previous = [F.pad(ids, (step, 0))[:, :ids.size(1)] for step in (1, 2, 3)]
-    pair = previous[0] * 2048 + ids
+    pair = previous[0] * VOCAB + ids
     if DENSE_ARCH:
-        # Fibonacci hashing of the joint pair index. Take high bits so both
-        # 11-bit token IDs influence the smaller address.
+        # Encode the ordered pair before hashing into the smaller bank.
         pair = ((pair * 2654435769) & U32) >> 15
     keys = [pair]
     offset = BANKS[0]
@@ -801,8 +803,15 @@ class R1(nn.Module):
         self.backend = backend
         if backend != "torch" and not PRODUCTION_MOE:
             raise ValueError("Ada kernels are specialized for 29 x 512 top-2 experts; use backend torch")
-        self.embedding = nn.Embedding(2048, WIDTH)
-        nn.init.normal_(self.embedding.weight, std=.02)
+        if VOCAB == 2048:
+            self.embedding = nn.Embedding(2048, WIDTH)
+            nn.init.normal_(self.embedding.weight, std=.02)
+        else:
+            # The two fresh arms must draw the same body regardless of table size.
+            generator = torch.Generator().manual_seed(torch.initial_seed() ^ VOCAB)
+            weight = torch.empty(((VOCAB + 63) // 64 * 64, WIDTH)).normal_(std=.02, generator=generator)
+            weight[0].zero_()
+            self.embedding = nn.Embedding.from_pretrained(weight, freeze=False, padding_idx=0)
         if DENSE_ARCH:
             self._init_dense()
             return
@@ -938,6 +947,12 @@ class R1(nn.Module):
             if site == 1:
                 x = self.engram(x, ids, pos)
         logits = F.linear(norm(x, self.final_gain), self.embedding.weight).float()
+        if VOCAB != 2048:
+            # Exclude PAD, KLM's BOS, and alignment rows before CE, ARC or sampling.
+            # A finite floor keeps masked targets finite in the per-position CE.
+            floor = torch.finfo(logits.dtype).min
+            logits[..., :2 if VOCAB == 4100 else 1] = floor
+            logits[..., VOCAB:] = floor
         return logits, torch.stack(loads) if loads else self.route_ema.to(dtype=torch.int64)
 
     def _forward_dense(self, ids, segment, pos):

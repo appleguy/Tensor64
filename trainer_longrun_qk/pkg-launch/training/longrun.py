@@ -35,17 +35,21 @@ class Recipe:
     decay_updates: int | None = None
     micro_rows: int | None = None
     l1: str | None = None
+    matched: dict | None = None
 
     def __post_init__(self):
+        if self.matched is not None and (self.finish or self.decay_updates is not None):
+            raise ValueError("Matched S1 uses base CE with the unchanged schedule")
         if self.parent_step is not None:
             if (not self.parent_stage or not Path(self.parent_stage).is_absolute()
                     or type(self.parent_step) is not int or self.parent_step <= 0
-                    or type(self.decay_updates) is not int or self.decay_updates <= 0
-                    or self.looks != [self.parent_step, self.parent_step + self.decay_updates]
+                    or len(self.looks) != 2 or self.looks[0] != self.parent_step
+                    or (self.matched is None and (type(self.decay_updates) is not int
+                        or self.decay_updates <= 0 or self.looks[-1] != self.parent_step + self.decay_updates))
                     or self.stop != self.looks[-1] or self.env or self.updates is not None
                     or (self.l1 is not None and not Path(self.l1).is_absolute())
                     or self.micro_rows is not None):
-                raise ValueError("parent_step requires an isolated decay stage on the unchanged parent")
+                raise ValueError("parent_step requires an isolated decay or matched stage on the unchanged parent")
         elif self.parent_stage is not None or self.decay_updates is not None or self.l1 is not None:
             raise ValueError("A decay stage needs a declared parent_step")
         if (not self.looks or any(type(n) is not int or n <= 0 for n in self.looks)
@@ -117,9 +121,13 @@ class Recipe:
             result["looks"] = self.looks
             result["lineage"] = dict(parent_step=self.parent_step, parent_run_id=arm["run_id"],
                 parent_resolved_sha=arm["resolved_sha"], parent_trainer_commit=result["model"]["commit"],
-                parent_checkpoint_sha256=sha256_file(stage / checkpoint(self.parent_step)),
-                schedule_tail=dict(kind="wsd-linear", decay_start=self.parent_step,
-                                   decay_updates=self.decay_updates))
+                parent_checkpoint_sha256=sha256_file(stage / checkpoint(self.parent_step)))
+            if self.matched is not None:
+                from n1data.matched import bind
+                bind(result, self.matched, self.parent_step)
+            else:
+                result["lineage"]["schedule_tail"] = dict(kind="wsd-linear", decay_start=self.parent_step,
+                                                          decay_updates=self.decay_updates)
             result["run_id"] = run_id_of(result)
             return result, arm["graph"]
         result.pop("lineage", None)
@@ -147,6 +155,9 @@ class Recipe:
             raise ValueError("Set the order-three bank size and use the loader's micro_rows")
         data.pop("splice", None)
         data.pop("qa_overlay_sha256", None)
+        if self.matched is not None:
+            from n1data.matched import bind
+            bind(result, self.matched)
         if self.finish:
             self._attach_finish(result)
         result["run_id"] = run_id_of(result)
