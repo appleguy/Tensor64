@@ -370,14 +370,15 @@ def _chain_readback(rows, case, index):
     case["d11_tail_lo"], case["d11_tail_hi"] = jobs[43]["observation_tail_count"]
 
 
-def verify_chain_watch(lines, *, tile=False, partition=False):
-    result = duo.verify_chain(lines, watch=_chain_readback, tile=tile, partition=partition)
+def verify_chain_watch(lines, *, tile=False, partition=False, phase_cuts=False):
+    result = duo.verify_chain(lines, watch=_chain_readback, tile=tile, partition=partition,
+                              phase_cuts=phase_cuts)
     if not result["timing_usable"]:
         return result
     cases = result["cases"]
     enabled = [c for c in cases if c["watch"]["on"]]
     result["trace_usable"] = all(not c["trace"]["problems"] for c in enabled)
-    if partition:
+    if partition or phase_cuts:
         if result["trace_usable"]:
             for arm, stats in result["summary"].items():
                 group = [c for c in enabled if c["arm"] == arm]

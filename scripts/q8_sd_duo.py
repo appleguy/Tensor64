@@ -37,6 +37,9 @@ FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
 PARTITIONS = {"hybrid": SECTORS, "compact": (144,)+(256,)*9, "aligned": (204,)+(255,)*8+(204,)}
+PHASE_CUTS = {f"k{k}": (k,)+(256,)*8+(400-k,) for k in (144, 160, 176, 204)}
+PHASE_NAMES = tuple(f"k{k}_{i}" for i, k in enumerate((144, 160, 176, 204, 204, 176, 160, 144)))
+CHAIN_CUTS = {**PARTITIONS, **PHASE_CUTS}
 ENDS = tuple(accumulate(n * 512 for n in SECTORS))
 BANDS = len(sd.SIZES)
 JOBS = len(SECTORS)
@@ -214,7 +217,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     chain = name in CHAIN_WATCH_NAMES or buffers is not None
     windows = len(sources) if chain else 2
     cold_windows = windows - int(hot)
-    sectors = PARTITIONS[name[:-1]] if partition else SECTORS
+    arm = name[:-1].removesuffix("_")
+    sectors = CHAIN_CUTS[arm] if partition else SECTORS
     jobs_per_window = len(sectors)
     ends = tuple(accumulate(n*512 for n in sectors))
     prefix_sectors = sum(sectors[:FIRST_JOBS])
@@ -522,7 +526,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     unmarked = last-issue-(observe-nested_poll)-compute-exposed-gate_count
     if unmarked < 0 or last != cpu[-1]["end"]:
         raise ValueError("two-expert timing components do not close")
-    extra = dict(arm=name[:-1], gate_spans=gates, gate_count=gate_count) if gating else {}
+    extra = dict(arm=arm, gate_spans=gates, gate_count=gate_count) if gating else {}
     if sources:
         extra["sources"] = sources
     if active:
@@ -683,6 +687,14 @@ PARTITION_PLANS = (
     CHAIN_TILE_PLANS[2].replace("serial/tile/tile/serial", "tile/tile/tile/tile/tile/tile"),
     "SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=111111",
     "SDOV,CHAIN_PARTITION_PLAN,variants=hybrid/compact/aligned,parts=102+8x256+230+68/144+9x256/204+8x255+204")
+PHASE_PLANS = (
+    "SDOV,CHAIN_PLAN,arms=" + "/".join(PHASE_NAMES) +
+    ",windows=4896/7344/4896/7344,jobs=40/40/40/40,bands=112,pi=148,calls=2304,head=8/8/8/8,"
+    "prefix_jobs=6,prefix_sectors=1424/1440/1456/1484,tail_jobs=4/4/4/4,poll_us=50,recorder=11111111,"
+    f"clear={PARTITION_CLEAR:#010x}", CHAIN_SLOTS_PLANS[1],
+    CHAIN_TILE_PLANS[2].replace("serial/tile/tile/serial", "/".join(["tile"]*8)),
+    "SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=11111111",
+    "SDOV,CHAIN_PHASE_PLAN,k=144/160/176/204,center=8x256,tail=400-k,jobs=10")
 CHAIN_PROBE_CLEAR = 0x8003aa00
 CHAIN_PROBE_CODE = 0x800b01a0
 CHAIN_PROBE_RAM_MIN = 0xa00b7790
@@ -725,7 +737,7 @@ def _preflight(rows, gated, active=False):
 def _oracle(rows, kind=None):
     relative = 0
     descriptors = []
-    cuts = PARTITIONS[kind] if kind else SECTORS
+    cuts = CHAIN_CUTS[kind] if kind else SECTORS
     for job, sectors in enumerate(cuts, len(cuts)):
         r = sd.record(next(rows, ""), "SLICE_ORACLE",
                       ("kind " if kind else "") + "job first sectors equal different")
@@ -767,7 +779,7 @@ def _chain_buffers(rows, name, *, tile=False, watch=False):
     first = CHAIN_TILE_WATCH_RAM_MIN if watch else CHAIN_TILE_RAM_MIN if tile else CHAIN_SLOTS_RAM_MIN
     if name in CHAIN_PROBE_NAMES:
         first = CHAIN_PROBE_RAM_MIN
-    elif name in PARTITION_NAMES:
+    elif name in PARTITION_NAMES or name in PHASE_NAMES:
         first = PARTITION_RAM_MIN
     mode = "slots" if name in CHAIN_LENGTH_NAMES or tile else name[:-1]
     count, size = (4, ENDS[-1]) if mode == "full" else (2, max(sd.SIZES))
@@ -865,7 +877,7 @@ def _hot_report(rows, name, origin, pubs, cpu, pi, polls, drained, heads, observ
 
 def _chain_tile(rows, name, hot=False):
     # Counts describe issue order. They give no length for the actual overlap.
-    mode = "tile" if hot or name in CHAIN_PROBE_NAMES or name in PARTITION_NAMES else name[:-1]
+    mode = "tile" if hot or name in CHAIN_PROBE_NAMES + PARTITION_NAMES + PHASE_NAMES else name[:-1]
     per_band = [24]*16 + [16]*12
     calls, bands = 4*sum(per_band), 4*len(per_band)
     early = calls-bands if mode == "tile" else 0
@@ -876,11 +888,14 @@ def _chain_tile(rows, name, hot=False):
 
 
 def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False,
-                 partition=False):
+                 partition=False, phase_cuts=False):
     rows = _PeekRows(lines) if probes else iter(lines)
+    partition = partition or phase_cuts
     if partition:
         tile = slots = True
-        names, plans, clear = PARTITION_NAMES, PARTITION_PLANS, PARTITION_CLEAR
+        clear = PARTITION_CLEAR
+        names, plans, layouts = ((PHASE_NAMES, PHASE_PLANS, PHASE_CUTS) if phase_cuts else
+                                 (PARTITION_NAMES, PARTITION_PLANS, PARTITIONS))
     elif hot:
         tile = slots = True
         names, plans, clear = CHAIN_HOT_NAMES, CHAIN_HOT_PLANS, CHAIN_HOT_CLEAR
@@ -910,7 +925,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         pre = sd.record(next(rows), "CHAIN_PREFLIGHT", "a_offset b_offset a_lba b_lba whole checked")
         if ((pre["a_offset"], pre["b_offset"], pre["checked"]) != (4896, 7344, 1) or
                 not 4896 < pre["a_lba"] == pre["b_lba"]-2448 <= 2**32-4896 or
-                pre["whole"] > (sum(map(len, PARTITIONS.values())) if partition else JOBS)):
+                pre["whole"] > (sum(map(len, layouts.values())) if partition else JOBS)):
             raise ValueError("inconsistent chain window preflight")
         if pre["whole"]:
             if list(rows) != [f"SDOV,SLICE_UNSUPPORTED,reason=identical_descriptor,jobs={pre['whole']}",
@@ -953,8 +968,8 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
             raise ValueError("incorrect chain file, extent or cart address")
         files.append(f)
     if partition:
-        oracles = {kind: _oracle(rows, kind) for kind in PARTITIONS}
-        oracle = oracles["hybrid"]
+        oracles = {kind: _oracle(rows, kind) for kind in layouts}
+        oracle = next(iter(oracles.values()))
         if len({sum(r["equal"] for r in group) for group in oracles.values()}) != 1:
             raise ValueError("partition changed the file overlap")
     else:
@@ -981,11 +996,13 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     for i, name in enumerate(names):
         count = CHAIN_LENGTHS[i] if length else 4
         if partition:
-            kind = name[:-1]
-            cuts = PARTITIONS[kind]
+            kind = name[:-1].removesuffix("_")
+            cuts = layouts[kind]
             n = len(cuts)
+            header = (f"CHAIN_PHASE,case={name},kind={kind},k={cuts[0]},tail={cuts[-1]}" if phase_cuts else
+                      f"CHAIN_PARTITION,case={name},kind={kind}")
             if (next(rows, "") != f"SDOV,EXTENT,kind={kind},jobs={n}" or
-                    next(rows, "") != (f"SDOV,CHAIN_PARTITION,case={name},kind={kind},jobs={n},"
+                    next(rows, "") != (f"SDOV,{header},jobs={n},"
                                        f"total_jobs={4*n},head={n-2},prefix_jobs={FIRST_JOBS},"
                                        f"prefix_sectors={sum(cuts[:FIRST_JOBS])},tail_jobs={n-FIRST_JOBS}")):
                 raise ValueError("incorrect partition or release geometry")
@@ -1014,7 +1031,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         for src, stats in cases[-1]["upstream"].items():
             if activity.setdefault(src, stats) != stats:
                 raise ValueError("different upstream activity across chain arms")
-    if list(rows) != [END if probes or partition else sd.END if watch or length else sd.JOIN_END]:
+    if list(rows) != [END if probes or (partition and not phase_cuts) else sd.END if watch or length else sd.JOIN_END]:
         raise ValueError("wrong four-expert terminal")
     extra = dict(preflight=pre, oracle=oracle, layout=layout)
     if partition:
@@ -1164,7 +1181,7 @@ def _summarize(cases, files, clear, equal_sectors, extra, *, gated=False, order=
         if chain:
             reference = "serial" if "sp" in group[0] else "full" if "buffers" in group[0] else "pair"
             if partition:
-                reference = "hybrid"
+                reference = cases[0]["arm"]
             if "buffers" in group[0]:
                 layout = group[0]["buffers"]
                 summary[policy].update(payload_bytes=layout["total"], requested_bytes=layout["requested_bytes"],
@@ -1197,5 +1214,6 @@ def _summarize(cases, files, clear, equal_sectors, extra, *, gated=False, order=
                 summary[policy][k] = mean(c["release"][k] for c in group)
         summary[policy]["saved_vs_"+reference] = summary[reference]["total_count"]-summary[policy]["total_count"]
     return dict(mode="image_c", timing_usable=True, files=files, equal_sectors=equal_sectors,
-                clear=clear, sectors_per_descriptor=PARTITIONS if partition else SECTORS,
+                clear=clear, sectors_per_descriptor={c["arm"]: c["sectors_per_descriptor"]
+                                                    for c in cases} if partition else SECTORS,
                 cases=cases, summary=summary, **extra)

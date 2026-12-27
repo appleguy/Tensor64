@@ -891,8 +891,9 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
 
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
                 release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False,
-                tile=False, probes=False, hot=False, partition=False):
+                tile=False, probes=False, hot=False, partition=False, phase_cuts=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
+    partition = partition or phase_cuts
     tile = tile or probes or hot or partition
     watch = watch or partition
     slots = slots or length or tile
@@ -905,6 +906,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
     if release or bridge:
         watch = active = True
     sd, duo = runner.logs.q8_sd_log, runner.logs.q8_sd_duo
+    layouts = duo.PHASE_CUTS if phase_cuts else duo.PARTITIONS
     rows = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, duo.PLAN,
             "SDOV,FILE,bundle=a,lba=6544,sectors=2448,offset=2448,cart=0x02000000,contiguous=1,block=1",
             "SDOV,FILE,bundle=b,lba=4096,sectors=2448,offset=0,cart=0x02140000,contiguous=1,block=1",
@@ -963,7 +965,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         rows = rows[:3] + [duo.CHAIN_PLAN, "SDOV,CHAIN_PREFLIGHT,a_offset=4896,b_offset=7344,"
                            "a_lba=8992,b_lba=11440,whole=0,checked=1", file_a, file_b,
                            file_a.replace("bundle=a", "bundle=c"), file_b.replace("bundle=b", "bundle=d")]
-        for kind, cuts in (duo.PARTITIONS.items() if partition else [("", duo.SECTORS)]):
+        for kind, cuts in (layouts.items() if partition else [("", duo.SECTORS)]):
             label = f"kind={kind}," if kind else ""
             first = 0
             for job, n in enumerate(cuts, len(cuts)):
@@ -988,8 +990,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                          file_a.replace("bundle=a", "bundle=d")]
             rows[3:4] = duo.CHAIN_HOT_PLANS
         elif partition:
-            names = duo.PARTITION_NAMES
-            rows[3:4] = duo.PARTITION_PLANS
+            names = duo.PHASE_NAMES if phase_cuts else duo.PARTITION_NAMES
+            rows[3:4] = duo.PHASE_PLANS if phase_cuts else duo.PARTITION_PLANS
         elif probes:
             names = duo.CHAIN_PROBE_NAMES
             rows[3:4] = duo.CHAIN_PROBE_PLANS
@@ -1027,12 +1029,14 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         jobs = 11
         retire_band = 13
         if partition:
-            kind = name[:-1]
-            cuts = duo.PARTITIONS[kind]
+            kind = name[:-1].removesuffix("_")
+            cuts = layouts[kind]
             jobs = len(cuts)
-            retire_band = 14 if kind == "aligned" else 13
+            retire_band = 14 if sum(cuts[:6]) > 1428 else 13
             rows.append(f"SDOV,EXTENT,kind={kind},jobs={jobs}")
-            rows.append(f"SDOV,CHAIN_PARTITION,case={name},kind={kind},jobs={jobs},total_jobs={4*jobs},"
+            spec = (f"CHAIN_PHASE,case={name},kind={kind},k={cuts[0]},tail={cuts[-1]}" if phase_cuts
+                    else f"CHAIN_PARTITION,case={name},kind={kind}")
+            rows.append(f"SDOV,{spec},jobs={jobs},total_jobs={4*jobs},"
                         f"head={jobs-2},prefix_jobs=6,prefix_sectors={sum(cuts[:6])},tail_jobs={jobs-6}")
         if slots:
             small = length or tile or name.startswith("slots")
@@ -1342,7 +1346,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 rows.extend("TE " + " ".join(triples[j:j+10]) for j in range(0, len(triples), 10))
     terminal = (duo.END if release or probes or partition else sd.END if watch and not bridge
                 else sd.JOIN_END if sliced else duo.END)
-    if length:
+    if length or phase_cuts:
         terminal = sd.END
     return ("\n".join(rows+[terminal])+"\n").encode()
 
@@ -1419,6 +1423,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-probe": b"T64STATUS1T64WORK1sd-chain-probe",
                        "sd-chain-hot": b"T64STATUS1T64WORK1sd-chain-hot",
                        "sd-chain-partition": b"T64STATUS1T64WORK1sd-chain-partition",
+                       "sd-chain-phase": b"T64STATUS1T64WORK1sd-chain-phase",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
                        "sd-phase": b"T64STATUS1T64WORK1sd-phase",
                        "sd-phase-cross": b"T64STATUS1T64WORK1sd-phase-cross",
@@ -2317,6 +2322,7 @@ class Capture(unittest.TestCase):
                                ("sd-chain-tile-watch", duo.CHAIN_TILE_WATCH_PLANS),
                                ("sd-chain-hot", duo.CHAIN_HOT_PLANS),
                                ("sd-chain-partition", duo.PARTITION_PLANS),
+                               ("sd-chain-phase", duo.PHASE_PLANS),
                                ("sd-chain-probe", duo.CHAIN_PROBE_PLANS)):
             rows = [sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans,
                     "SDOV,UNSUPPORTED,reason=sc64_signature", *([sd.RSP_RAW]*3), sd.CACHE_SMOKE,
@@ -2324,7 +2330,7 @@ class Capture(unittest.TestCase):
                     "SDOV,GATE_SMOKE,experts=8,pairs=4096,codes=4096,scales=128,logits=14336,edge_bad=0,errors=0",
                     sd.RSP_SMOKE, sd.FALLBACK]
             if fixture in ("sd-chain-tile", "sd-chain-tile-watch", "sd-chain-probe", "sd-chain-hot",
-                           "sd-chain-partition"):
+                           "sd-chain-partition", "sd-chain-phase"):
                 gated = rows[-4:-2]
                 rows[-4:-2] = [
                     sd.RSP_RAW, *gated,
@@ -2358,6 +2364,24 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-chain-partition", raw.replace(old, new, 1))
+
+    def test_chain_phase_fixed_interior_and_variable_ownership(self):
+        raw = duo_fixture(phase_cuts=True)
+        data = runner.logs.verify("sd-chain-phase", raw)
+        self.assertTrue(data["trace_usable"])
+        for c, k in zip(data["cases"], (144, 160, 176, 204, 204, 176, 160, 144), strict=True):
+            self.assertEqual(c["arm"], f"k{k}")
+            self.assertEqual([j["sectors"] for j in c["trace"]["jobs"]], ([k]+[256]*8+[400-k])*4)
+            self.assertEqual([p["jobs"] for p in c["publications"]], [10, 6, 4, 6, 4, 6, 4])
+            self.assertEqual(c["publications"][1]["band"], 13 if k == 144 else 14)
+        for old, new in ((b"k=204,tail=196", b"k=204,tail=204"),
+                         (b"kind=k160,job=10", b"kind=k144,job=10"),
+                         (b"prefix_sectors=1484", b"prefix_sectors=1479"),
+                         (b"band=14,head=10,ack=1530", b"band=13,head=10,ack=1428"),
+                         (b"on=1,band=0", b"on=0,band=0")):
+            self.assertIn(old, raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain-phase", raw.replace(old, new, 1))
 
     def test_chain_probe_matches_nested_head_launch_and_fallback(self):
         raw = duo_fixture(probes=True)
