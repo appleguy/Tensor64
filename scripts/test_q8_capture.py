@@ -324,9 +324,10 @@ def engine_fixture():
 
 
 def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False, extent=False,
-               window=False, rsp=False, look=False, late=False, watch=False, live=False, scan=False):
+               window=False, rsp=False, look=False, late=False, watch=False, live=False, scan=False,
+               resident=False):
     watch = watch or scan
-    look = look or watch or live
+    look = look or watch or live or resident
     rsp = rsp or look
     window = window or rsp
     extent = extent or window
@@ -343,7 +344,9 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
         rows.append(sd.WINDOW)
     if rsp:
         rows.append(sd.RSP_PLAN)
-    if live:
+    if resident:
+        rows.extend([sd.LIVE_LOOK_PLAN.replace("live", "resident"), sd.RESIDENT_PLAN])
+    elif live:
         rows.extend([sd.LIVE_LOOK_PLAN, sd.LIVE_PLAN])
     elif look:
         rows.append(sd.LOOK_PLAN)
@@ -378,7 +381,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
             rows.append(f"SDOV,VOLUME,bg={bg},burst={stride}")
         elif not join and (cadence or consumer):
             rows.append(f"SDOV,CADENCE,burst={stride}")
-        names = (sd.LIVE_CASES if live else sd.LOOK_CASES if look else sd.JOIN_CASES if join else
+        names = (sd.PAIRED["resident"] if resident else sd.LIVE_CASES if live else
+                 sd.LOOK_CASES if look else sd.JOIN_CASES if join else
                  sd.CONSUMER_CASES if consumer else sd.CASES)
         for no, name in enumerate(names * (2 if watch else 1)):
             key = f"case={name},bg={bg}"
@@ -388,6 +392,11 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
             overlap = name.startswith("overlap")
             if live:
                 rows.append(f"SDOV,RSP_REDUCER,case={name},id={name[:-1]}")
+            if resident:
+                preload = 1536 if name.startswith("resident") else 0
+                rows.append(f"SDOV,RSP_RESIDENT,case={name},id={name[:-1]},setup_start=4294966004,"
+                            f"load_done=4294966120,setup_end={4294966323 if preload else 4294966120},"
+                            f"activation_bytes={preload}")
             if join:
                 rows.append(f"SDOV,JOIN_ARM,{key},overlap={int(overlap)}")
             elif consumer:
@@ -459,7 +468,7 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                     done += n
                 if rsp and previous != band:
                     role = "gate" if previous < 8 else "up" if previous < 16 else "down"
-                    async_pi = look and (live or name.startswith("look")) and band < 28 and done == jobs
+                    async_pi = look and (live or resident or name.startswith("look")) and band < 28 and done == jobs
                     if async_pi:
                         launch = t
                         t += 3
@@ -699,6 +708,7 @@ class Capture(unittest.TestCase):
                        "sd-watch": b"T64STATUS1T64WORK1sd-watch",
                        "sd-scan": b"T64STATUS1T64WORK1sd-scan",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
+                       "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
                        "tuned": b"T64STATUS1T64WORK1tuned",
                        "dense": b"T64STATUS1T64WORK1dense",
@@ -1139,6 +1149,21 @@ class Capture(unittest.TestCase):
         raw = "\n".join([sd.BOOT, runner.logs.q8_sd_engine.PLAN,
                          "SDOV,UNSUPPORTED,reason=sc64_signature", sd.FALLBACK, ""])
         self.assertFalse(runner.logs.verify("engine", raw.encode())["timing_usable"])
+
+    def test_resident_setup_is_charged_only_once(self):
+        raw = sd_fixture(resident=True)
+        result = self.invoke("sd-resident", output=raw)["result"]
+        arms = result["summary"]["hybrid"]
+        self.assertEqual(arms["saved"], 0)
+        self.assertEqual(arms["resident"]["activation_count"], 203)
+        self.assertEqual(arms["base"]["sp_activation_requests"], 576)
+        self.assertEqual(arms["resident"]["sp_activation_bytes"], 1536)
+        self.assertEqual(arms["resident"]["with_setup_count"]-arms["base"]["with_setup_count"], 203)
+        self.invoke("idle", output=IDLE, start="sd-resident", after=self.out / "capture.json")
+        for a, b in ((b"setup_end=4294966323", b"setup_end=4294966119"), (b"id=resident", b"id=base"),
+                     (b"activation_bytes=1536", b"activation_bytes=512")):
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-resident", raw.replace(a, b, 1))
 
     def test_live_reducer_keeps_lookahead_in_both_arms(self):
         raw = sd_fixture(live=True)

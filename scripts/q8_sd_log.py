@@ -44,6 +44,11 @@ LIVE_LOOK_PLAN = ("SDOV,RSP_LOOK_PLAN,arms=base0/live1/live2/base3,"
                   "release=band,depth=1,chunk=file_first")
 LIVE_PLAN = "SDOV,RSP_REDUCER_PLAN,base=stack_be_bytes,live=register_be_lhu,lookahead=all"
 LIVE_SMOKE = "SDOV,RSP_LIVE_SMOKE,bands=28,logits=1792,scales=65536,errors=0"
+RESIDENT_PLAN = ("SDOV,RSP_RESIDENT_PLAN,reduce=stack,activation=0/512/1024,"
+                 "codes=1536,sums=3584,bytes=1536")
+RESIDENT_SMOKE = ("SDOV,RSP_RESIDENT_SMOKE,bands=28,logits=1792,calls=576,reset_calls=8,"
+                  "base_bad=0,resident_bad=0,reset_bad=0")
+PAIRED = {"live": LIVE_CASES, "resident": ("base0", "resident1", "resident2", "base3")}
 WINDOW_EXTENTS = {**EXTENTS, "hybrid": (102,) + (256,)*8 + (230, 68),
                   "compact": (144,) + (256,)*9}
 SHORT_ENDS = tuple(range(0, JOBS*JOB_BYTES + 1, JOB_BYTES))
@@ -60,7 +65,7 @@ def record(line, tag, keys):
     data = fields(cols[2:])
     if set(data) != set(keys.split()):
         raise ValueError(f"incorrect fields for {tag}")
-    return {k: v if k in ("case", "kind", "reason", "role") else uint(v, 32)
+    return {k: v if k in ("case", "kind", "reason", "role", "id") else uint(v, 32)
             for k, v in data.items()}
 
 
@@ -109,7 +114,7 @@ def _lookahead(rows, name, origin, current, offset, n, earliest):
 
 
 def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT_ENDS,
-          rsp=False, look=False, watch=False):
+          rsp=False, look=False, watch=False, all_look=False):
     jobs = len(ends) - 1
     profiled = cal is not None
     enabled = rsp or join or profiled and name.startswith("on")
@@ -130,7 +135,7 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
     head_lo = []
     polls, cpu, idle = [], [], []
     joins, need_poll = [], False
-    prefetch = look and (name.startswith("look") or name in LIVE_CASES)
+    prefetch = look and (name.startswith("look") or all_look)
     prefixes = []
     issued = poll_busy = head_batches = last = background = part = offset = 0
     cut = SIZES[0]
@@ -361,7 +366,22 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT
                 observed_ticks=observed, band_ready_ticks=ready, transfers=pi, **detail)
 
 
-def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, live=False):
+def _resident_setup(c, row, arm):
+    """The timed case excludes IMEM selection and the one-time activation preload."""
+    enabled = arm == "resident"
+    begin, loaded, end = (row[k] for k in ("setup_start", "load_done", "setup_end"))
+    load, upload, until = ((t-begin) & MASK for t in (loaded, end, c["origin_count"]))
+    if (row["case"] != c["case"] or row["id"] != arm or
+            row["activation_bytes"] != (1536 if enabled else 0) or
+            not 0 < load <= upload <= until < 2**31 or (end != loaded) != enabled):
+        raise ValueError("invalid RSP setup sequence or preload size")
+    c.update(setup=row, kernel_count=load, activation_count=upload-load,
+             setup_count=upload, with_setup_count=c["total_count"]+upload,
+             sp_activation_bytes=1536 if enabled else 576*512,
+             sp_activation_requests=1 if enabled else 576)
+
+
+def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, paired=None):
     """HEAD releases complete descriptors. A band can finish inside a descriptor."""
     cases, summary, source = [], {}, None
     plans = WINDOW_EXTENTS if window else EXTENTS
@@ -372,7 +392,7 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, live
             raise ValueError("incorrect SD extent geometry")
         ends = tuple(accumulate((n * 512 for n in sectors), initial=0))
         group = []
-        names = LIVE_CASES if live else LOOK_CASES if look else CASES
+        names = PAIRED[paired] if paired else LOOK_CASES if look else CASES
         for i, name in enumerate(names * (2 if watch else 1)):
             p = record(next(rows, ""), "PREFILL", "case source_lba sectors chunk tail reads bad ok")
             if source is None:
@@ -381,19 +401,26 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, live
                     or p != dict(case=name, source_lba=source, sectors=2448, chunk=128,
                                  tail=16, reads=20, bad=0, ok=1)):
                 raise ValueError("unverified, changed or self-matching scratch prefill")
-            if live:
-                reducer = "live" if i in (1, 2) else "base"
-                if next(rows, "") != f"SDOV,RSP_REDUCER,case={name},id={reducer}":
+            arm = paired if i in (1, 2) else "base"
+            if paired == "live":
+                if next(rows, "") != f"SDOV,RSP_REDUCER,case={name},id={arm}":
                     raise ValueError("unexpected reducer assignment")
-            c = trial(rows, name, 0, lba, ends=ends, rsp=rsp, look=look, watch=bool(watch))
+            if paired == "resident":
+                setup = record(next(rows, ""), "RSP_RESIDENT",
+                               "case id setup_start load_done setup_end activation_bytes")
+            c = trial(rows, name, 0, lba, ends=ends, rsp=rsp, look=look, watch=bool(watch),
+                      all_look=bool(paired))
             c.update(geometry=kind, first_pi=c["transfers"][0]["start"],
                      first_ready=c["band_ready_ticks"][0], last_head=c["observed_ticks"][-1],
                      first_head=c["observed_ticks"][0], first_pub=c["published_ticks"][0])
             if watch:
                 watch(rows, c, i)
-            if live:
-                c.update(reducer=reducer, launch_ids=[t["index"] for t in c["transfers"]
-                                                      if "nested_band" in t])
+            if paired:
+                c["launch_ids"] = [t["index"] for t in c["transfers"] if "nested_band" in t]
+            if paired == "live":
+                c["reducer"] = arm
+            if paired == "resident":
+                _resident_setup(c, setup, arm)
             group.append(c)
         cases.extend(group)
         fields = ("first_pub", "first_head", "first_pi", "first_ready", "last_head",
@@ -406,8 +433,11 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, live
         if look:
             fields += ("look_count", "look_bytes", "nested_count", "look_setup_count",
                        "look_join_count", "look_exposed_count")
+        if paired == "resident":
+            fields += ("kernel_count", "activation_count", "setup_count", "with_setup_count",
+                       "sp_activation_bytes", "sp_activation_requests")
         summary[kind] = {"sectors": sectors}
-        a, b = ("base", "live") if live else ("serial", "look") if look else ("full", "band")
+        a, b = ("base", paired) if paired else ("serial", "look") if look else ("full", "band")
         for policy, arm in ((a, group[::4]+group[3::4]), (b, group[1::4]+group[2::4])):
             summary[kind][policy] = {key: mean(c[key] for c in arm) for key in fields}
         summary[kind]["saved"] = summary[kind][a]["total_count"] - summary[kind][b]["total_count"]
@@ -419,8 +449,8 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, live
 
 
 def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, extent=False,
-           window=False, rsp=False, look=False, watch=None, live=False, scan=False):
-    look = look or bool(watch) or live
+           window=False, rsp=False, look=False, watch=None, paired=None, scan=False):
+    look = look or bool(watch) or bool(paired)
     rsp = rsp or look
     window = window or rsp
     extent = extent or window
@@ -436,10 +466,13 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
         raise ValueError("wrong file window")
     if rsp and next(rows, "") != RSP_PLAN:
         raise ValueError("wrong RSP expert plan")
-    if look and next(rows, "") != (LIVE_LOOK_PLAN if live else LOOK_PLAN):
+    look_plan = LOOK_PLAN
+    if paired:
+        look_plan = f"SDOV,RSP_LOOK_PLAN,arms={'/'.join(PAIRED[paired])},release=band,depth=1,chunk=file_first"
+    if look and next(rows, "") != look_plan:
         raise ValueError("wrong RSP prefetch policy")
-    if live and next(rows, "") != LIVE_PLAN:
-        raise ValueError("wrong matched live reducer plan")
+    if paired and next(rows, "") != {"live": LIVE_PLAN, "resident": RESIDENT_PLAN}[paired]:
+        raise ValueError("wrong matched RSP plan")
     if watch and next(rows, "") != WATCH_PLAN:
         raise ValueError("wrong SD recorder plan")
     if scan and next(rows, "") != SCAN_PLAN:
@@ -449,8 +482,12 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
         raise ValueError("wrong consumer plan")
     if lines[-1] == FALLBACK:
         reason = record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
-        if rsp and (next(rows, "") != RSP_RAW or live and next(rows, "") != LIVE_SMOKE
-                    or next(rows, "") != RSP_SMOKE):
+        smoke = [RSP_RAW]
+        if paired == "live":
+            smoke.append(LIVE_SMOKE)
+        if paired == "resident":
+            smoke.extend((RSP_RAW, RESIDENT_SMOKE))
+        if rsp and any(next(rows, "") != line for line in (*smoke, RSP_SMOKE)):
             raise ValueError("missing or failed RSP arithmetic smoke")
         allowed = REASONS | {"recorder_not_idle"} if watch else REASONS
         if reason not in allowed or next(rows, "") != FALLBACK or next(rows, None) is not None:
@@ -461,7 +498,7 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
     if not 0 < lba <= 2**32 - 2448 or (f["sectors"], f["contiguous"], f["block"]) != (2448, 1, 1):
         raise ValueError("invalid SD extent")
     if extent:
-        return _extent_trials(rows, lba, window, rsp=rsp, look=look, watch=watch, live=live)
+        return _extent_trials(rows, lba, window, rsp=rsp, look=look, watch=watch, paired=paired)
     cases, deltas = [], []
     cal = calibration(rows) if consumer else None
     plans = [(2**21, n) for n in INTERVALS] if cadence else [(0, BURST), (2**21, BURST)]
