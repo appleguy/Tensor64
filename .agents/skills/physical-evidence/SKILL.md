@@ -63,11 +63,24 @@ the partial trace and observed state. Record who owns recovery.
   after the last visible engine edge. This includes several possible causes.
   [Queueing](https://studio.scottgoodson.com:15201/#/experiments/9/runs/e7fca740fae1455a8b723bcfb3232d4d)
   lengthened individual DAT spans while improving complete batch time.
+- For an SD descriptor change, keep the byte range, PI cuts and consumer
+  fixed. Before timing, prefill cart scratch with different data at each
+  corresponding sector. Check the result against a separate read and verify
+  guards after disarming. Test another file offset. The
+  [second window](https://studio.scottgoodson.com:15201/#/experiments/9/runs/90f3d83eb9164c9e91767726eeb8611d)
+  gave one schedule a 43,146 Count lead at first delivery, a 59,133 Count
+  deficit at final observed HEAD and just 795 Count lead at completion.
+  Report all three and the remaining PI tail.
 - Record the actual PI timing and active FPGA mode on both sides of a
   transfer. A fallback can verify arithmetic without exercising that mode.
   In a pipelined guest, distinguish the initial fill, later launch/compute/
   join sequence and final drain. Record busy on entry to each join. An
   idle join bounds completion without timestamping the end of PI service.
+- For a dense stream, cover `page_bytes / gcd(page_bytes, stride)` distinct
+  starting residues. The [64-band run](https://studio.scottgoodson.com:15201/#/experiments/9/runs/08a1fa7ab6ed45cd9b20e5885dbcba8a)
+  split 50 bands in each pass. Record each probe at its actual compute tile,
+  whether it was busy and the bytes left behind. Keep the busy fallback.
+  An ACK and second launch inside compute are already in its Count span.
 
 ## Check the actual entry point
 

@@ -30,6 +30,24 @@ reproducible code and non-sensitive aggregates. Coordinate compute with Infra.
    transfer. Keep failures, scope and the next useful measurement visible.
    Record what changed in the decision, including when the winner stayed put.
 
+### Test release timing and exposed cost separately
+
+For cold SD reads, replay both release policies on each observed HEAD trace.
+Group results by the physical source policy. An observed batch includes
+poll latency. Never add a second poll cost to the same timestamp. When the
+consumer changes polling, check the new observations against a separate
+[feedback model](../../../codesign/event_sim/image_c_sd_feedback.py).
+Compare paired differences even when both individual walls fit. On the
+[second SD window](https://studio.scottgoodson.com:15201/#/experiments/9/runs/90f3d83eb9164c9e91767726eeb8611d)
+the modeled lead of about 33,450 Count narrowed to 795 on the console.
+Moving only the first observed HEAD had no effect in the fixed-history replay.
+
+For overlapping PI transfers, account for initial fill, final drain,
+fragment order and capacity lost to padding. Price a failed early probe
+by its exposed suffix bytes. A hit count alone cannot recover this cost.
+Compare control and test compute with the nested probe time removed once.
+Keep the measured alignment period separate from a full-vocabulary estimate.
+
 ### Example with the resident Q8 head
 
 - Keep Count ticks, CPU cycles and RSP clocks distinct. The CPU interval
