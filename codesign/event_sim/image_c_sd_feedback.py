@@ -2,15 +2,23 @@
 
 import argparse
 import json
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from dataclasses import asdict, dataclass
-from math import ceil
+from itertools import accumulate
+from math import ceil, isfinite
 from pathlib import Path
 
 from . import image_c_sd as sd
 
 JOBS = sd.EXPERT_BYTES // sd.JOB_BYTES
 IDLE_COUNT = sd.ticks(50)
+SECTOR_BYTES = 512
+SHORT_SECTORS = sd.JOB_BYTES // SECTOR_BYTES
+DESCRIPTOR_CASES = {
+    "short16": (SHORT_SECTORS,) * JOBS,
+    "natural_band": tuple(size // SECTOR_BYTES for size in sd.EXPERT_BANDS),
+    "uniform204": (204,) * 12,
+}
 
 
 @dataclass(frozen=True)
@@ -26,7 +34,7 @@ class EffectiveCosts:
 
     def publish(self, sent, jobs):
         if sent == 0:
-            return self.initial_publish
+            return self.initial_publish - round((sd.RING_SLOTS - jobs) * self.refill_per_job)
         return round(self.refill_base + self.refill_per_job * jobs)
 
 
@@ -74,7 +82,8 @@ def fit_no_background(sample, *, poll_phase=0.5):
 
 def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_BACKGROUND_BYTES,
              consumer_count_per_equivalent=0, consumer_ticks=None, join_mode="legacy",
-             overlap_cpu_count=0, overlap_pi_count=0, join_control_count=0, host_occupancy=None):
+             overlap_cpu_count=0, overlap_pi_count=0, join_control_count=0, host_occupancy=None,
+             descriptor_sectors=DESCRIPTOR_CASES["short16"], fixed_descriptor_count=0):
     """Run publish, one PI or idle slot, poll, then ready-band CPU service.
 
     Paired modes can launch one background request before CPU service and poll
@@ -96,6 +105,16 @@ def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_B
         raise ValueError("expected nonnegative join sensitivity Counts")
 
     cuts, consumers_by_band = sd._layout(sd.EXPERT_BANDS, consumer_ticks)
+    if (any(type(n) is not int or not 1 <= n <= 256 for n in descriptor_sectors)
+            or sum(descriptor_sectors) * SECTOR_BYTES != sd.EXPERT_BYTES):
+        raise ValueError("descriptors must cover the expert in units of 1 to 256 sectors")
+    if (not isfinite(fixed_descriptor_count)
+            or not 0 <= fixed_descriptor_count < cost.job_spacing):
+        raise ValueError("fixed descriptor cost must be below the fitted short-job service")
+    descriptor_ends = tuple(accumulate(n * SECTOR_BYTES for n in descriptor_sectors))
+    needed = [len(descriptor_ends) if full_bundle else bisect_left(descriptor_ends, cut) + 1
+              for cut in cuts]
+    per_sector = (cost.job_spacing - fixed_descriptor_count) / SHORT_SECTORS
     if consumer_count_per_equivalent:
         # 64×768 gate/up is half an equivalent. 64×512 down is one third.
         consumers_by_band = tuple(
@@ -132,26 +151,32 @@ def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_B
             heads.extend([now] * (after - observed))
             observed = after
 
-    while observed < JOBS or next_expert < len(bursts) or bg_sent < background_bytes:
+    while observed < len(descriptor_ends) or next_expert < len(bursts) or bg_sent < background_bytes:
         if now:
             now += cost.iteration
         sent = len(reached)
-        jobs = min(JOBS - sent, sd.RING_SLOTS - (sent - observed))
+        jobs = min(len(descriptor_ends) - sent, sd.RING_SLOTS - (sent - observed))
         if jobs:
             before = now
             price = cost.publish(sent, jobs)
             issue_count += price
             now += price
             publications.append((sent, jobs, before, now))
-            nominal = max(now, reached[-1]) if reached else now
-            for i in range(jobs):
-                reached.append(nominal + (cost.first_advance + i * cost.job_spacing
-                                          if sent == 0 else (i + 1) * cost.job_spacing))
+            origin = max(now, reached[-1]) if reached else now
+            if sent == 0:
+                origin += cost.first_advance - cost.job_spacing
+            if descriptor_sectors == DESCRIPTOR_CASES["short16"]:
+                reached.extend((now + cost.first_advance + i * cost.job_spacing if sent == 0
+                                else origin + (i + 1) * cost.job_spacing) for i in range(jobs))
+            else:
+                for sectors in descriptor_sectors[sent:sent + jobs]:
+                    origin += fixed_descriptor_count + sectors * per_sector
+                    reached.append(origin)
 
         completed_band = None
         if next_expert < len(bursts):
             band, part, size = bursts[next_expert]
-            need = JOBS if full_bundle else (cuts[band] - 1) // sd.JOB_BYTES + 1
+            need = needed[band]
         if next_expert < len(bursts) and observed >= need:
             end = now + setup + pi_service(size) + ack
             expert.append((band, part, size, now, end))
@@ -359,6 +384,44 @@ def overlap_controls(comparison, counts, *, host_occupancy=None):
     return result
 
 
+def descriptor_controls(comparison, *, fixed_counts=(0, 6000, 12000)):
+    """Explore SD command amortization with unchanged expert bytes and PI cuts."""
+    cuts, _ = sd._layout(sd.EXPERT_BANDS, None)
+    layouts = {}
+    for name, sectors in DESCRIPTOR_CASES.items():
+        ends = list(accumulate(sectors))
+        fences = [bisect_left(ends, cut // SECTOR_BYTES) for cut in cuts]
+        layouts[name] = dict(sectors=sectors, band_jobs=[i + 1 for i in fences],
+                             overread_sectors=[ends[i] - cut // SECTOR_BYTES
+                                               for i, cut in zip(fences, cuts)])
+    fits = []
+    for sample in comparison["samples"]:
+        if sample["background_bytes"]:
+            continue
+        for phase in (0, 0.5, 1):
+            cost = fit_no_background(sample, poll_phase=phase)
+            for fixed in fixed_counts:
+                arms = {}
+                for name, sectors in DESCRIPTOR_CASES.items():
+                    arms[name] = {}
+                    for full in (False, True):
+                        run = simulate(cost, full_bundle=full, background_burst=32*1024,
+                                       background_bytes=0, descriptor_sectors=sectors,
+                                       fixed_descriptor_count=fixed)
+                        fields = ("first_pi_start", "first_ready", "final_head", "total",
+                                  "issue_count", "observe_count", "polls", "band_ready_ticks",
+                                  "observed_ticks")
+                        arms[name]["full_bundle" if full else "per_band"] = dict(
+                            **{key: run[key] for key in fields}, bursts=len(run["expert_pi"]),
+                            publication_batches=len(run["publish_spans"]))
+                fits.append(dict(source=sample["case"], poll_phase=phase,
+                                 fixed_descriptor_count=fixed, arms=arms))
+    if not fits:
+        raise ValueError("expected zero-background receipts")
+    return dict(evidence="SIM-DESCRIPTOR-AMORTIZATION-SENSITIVITY", count_hz=sd.TICK_HZ,
+                layouts=layouts, fits=fits)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("comparison", type=Path, help="verified scripts/q8_sd_replay.py summary")
@@ -372,6 +435,8 @@ def main():
                           help="price a 32 KiB stream at 0, 1, 1.5 and 2 MiB, including its tail")
     controls.add_argument("--overlap-controls", action="store_true",
                           help="compare paired serial and concurrent 32 KiB background after checksum bands")
+    controls.add_argument("--descriptor-controls", action="store_true",
+                          help="compare SD descriptor distributions with unchanged PI cuts")
     parser.add_argument("--pi-host-counts", type=int, nargs=3, metavar=("SETUP", "ACK", "TURN"),
                         help="sensitivity replacing PI setup and adding host gap on ordinary PI turns")
     args = parser.parse_args()
@@ -381,6 +446,11 @@ def main():
         parser.error("--pi-host-counts requires --checksum-counts")
     host = PIHostOccupancy(*args.pi_host_counts) if args.pi_host_counts is not None else None
     comparison = json.loads(args.comparison.read_text())
+    if args.descriptor_controls:
+        if args.checksum_counts is not None or args.consumer_count:
+            parser.error("descriptor controls use the zero-consumer transport fixture")
+        print(json.dumps(descriptor_controls(comparison), indent=2))
+        return
     if args.overlap_controls:
         print(json.dumps(overlap_controls(comparison, args.checksum_counts,
                                           host_occupancy=host), indent=2))

@@ -7,11 +7,29 @@ from .image_c_sd import (
     replay_observed, ticks,
 )
 from .image_c_sd_feedback import (
-    PIHostOccupancy, checksum_predictions, completion, fit_no_background, simulate,
+    PIHostOccupancy, checksum_predictions, completion, descriptor_controls, fit_no_background, simulate,
 )
 
 
 class ImageCSD(unittest.TestCase):
+    def test_descriptor_controls_keep_pi_cuts_and_use_observed_prefix(self):
+        source = dict(case="full0", background_bytes=0, head_batches=153, first_published=12402,
+                      first_head=50917, final_head=4336462, issue=55376, observe=258710,
+                      polls=1679, other=4028138)
+        result = descriptor_controls({"samples": [source]}, fixed_counts=(0,))
+        expected = {"short16": (7, 153), "natural_band": (1, 28), "uniform204": (1, 12)}
+        for name, (first_job, jobs) in expected.items():
+            layout = result["layouts"][name]
+            self.assertEqual(layout["band_jobs"][0], first_job)
+            arm = result["fits"][1]["arms"][name]["per_band"]
+            full = result["fits"][1]["arms"][name]["full_bundle"]
+            self.assertEqual(len(arm["observed_ticks"]), jobs)
+            self.assertEqual(arm["bursts"], full["bursts"])
+            self.assertEqual(arm["bursts"], 37)
+            self.assertGreaterEqual(arm["first_pi_start"], arm["observed_ticks"][first_job-1])
+            self.assertGreaterEqual(full["first_pi_start"], full["final_head"])
+            self.assertEqual(arm["band_ready_ticks"][-1], arm["total"])
+
     def test_paired_checksum_join_uses_shared_pi_budget_and_waits_to_poll(self):
         cost = fit_no_background(dict(
             case="full0", background_bytes=0, head_batches=153, first_published=12402,
