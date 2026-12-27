@@ -978,8 +978,9 @@ def handoff_rows(name, origin, end, demand, first):
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
                 release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False,
                 tile=False, probes=False, hot=False, partition=False, phase_cuts=False, balance=False, resident=False,
-                all_hot=False, distinct=False, prefix=False, handoff=False):
+                all_hot=False, distinct=False, prefix=False, handoff=False, rank=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
+    handoff = handoff or rank
     resident = resident or prefix or handoff
     phase_cuts = phase_cuts or distinct
     partition = partition or phase_cuts or balance or resident
@@ -1121,10 +1122,11 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             check_hot("stage", "load")
         elif handoff:
             h = runner.logs.q8_handoff_log
-            names = h.NAMES
+            names = h.RANK_NAMES if rank else h.NAMES
+            lengths = "40/38/38/38/36/36/38/38/38/40" if rank else "40/40/36/36/40/40"
             rows = [r.replace("0x02000000", "0x02d20000") for r in rows]
             rows[3:4] = [r.replace("/".join(duo.PREFIX_NAMES), "/".join(names)).replace(
-                "40/39/39/40", "40/40/36/36/40/40") for r in duo.PREFIX_PLANS[:-1]]+[h.PLAN]
+                "40/39/39/40", lengths) for r in duo.PREFIX_PLANS[:-1]]+(list(h.RANK_PLANS) if rank else [h.PLAN])
             for i, off in enumerate(h.OFFSETS):
                 rows.insert(-4, f"SDOV,HANDOFF_PAGE,slot={i},file_sector={off},lba={4096+off},"
                             f"cart={0x3700000+i*131072},sectors=256")
@@ -1166,7 +1168,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             rows[3:4] = duo.CHAIN_SLOTS_PLANS
     for case_no, name in enumerate(names):
         pinned = prefix and case_no in (1, 2)
-        routed = handoff and name.startswith("hit")
+        used = h.hot(name) if handoff else (0,0,0,0)
         indices = (1, 0) if hot or name.startswith("reverse") else (0, 1)
         if chain:
             indices *= 2
@@ -1194,7 +1196,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                     else f"CHAIN_PARTITION,case={name},kind={kind}")
             if balance:
                 spec = f"CHAIN_BALANCE,case={name},kind={kind},block={case_no//6},parts={duo.BALANCE_PARTS[kind]}"
-            total = (40,48,44,44,48,40)[case_no] if handoff else 4*jobs-int(pinned)
+            total = h.depth(name)+40-sum(used) if handoff else 4*jobs-int(pinned)
             rows.append(f"SDOV,{spec},jobs={jobs},total_jobs={total},"
                         f"head={jobs-2},prefix_jobs=6,prefix_sectors={sum(cuts[:6])},tail_jobs={jobs-6}")
         if slots:
@@ -1290,8 +1292,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
 
         if pinned:
             publish(9)
-        elif routed:
-            publish(8, ack=512)
+        elif used[0]:
+            publish(jobs-used[0], ack=256*used[0])
         elif not hot and not all_hot:
             publish(jobs)
             poll(head)
@@ -1327,10 +1329,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             if pinned and j == 0:
                 plan = [[(0x02200000+addr-base if addr-base < 131072 else addr, size)
                          for addr, size in row] for row in plan]
-            if routed and j < 2:
+            if used[j]:
                 def resolve(addr):
                     page, inner = divmod(addr-base, 131072)
-                    return addr if page >= 2 else 0x3700000+131072*(2*page+j)+inner
+                    return addr if page >= used[j] else 0x3700000+131072*(2*page+j)+inner
                 plan = [[(resolve(addr), size) for addr, size in row] for row in plan]
             for b, chunks in enumerate(plan):
                 i = b+28*j
@@ -1355,7 +1357,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                         poll(33)
                     elif j+1 < len(indices) and (j != 1 or not name.startswith("pair")):
                         if b == retire_band:
-                            publish(4 if routed and j == 0 else 6, i, 102*(b+1))
+                            publish(6-used[j+1], i, 102*(b+1))
                         if b == 27:
                             publish(jobs-6, i, 2448)
                 elif not hot and not all_hot and i == trigger:
@@ -1565,7 +1567,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
     if resident:
         terminal = sd.END if watch else sd.JOIN_END
     if handoff:
-        terminal = runner.logs.q8_handoff_log.TERMINAL
+        terminal = h.RANK_END if rank else h.TERMINAL
     return ("\n".join(rows+[terminal])+"\n").encode()
 
 
@@ -1647,6 +1649,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-resident": b"T64STATUS1T64WORK1sd-chain-resident",
                        "sd-chain-prefix": b"T64STATUS1T64WORK1sd-chain-prefix",
                        "sd-handoff": b"T64STATUS1T64WORK1sd-handoff",
+                       "sd-rank": b"T64STATUS1T64WORK1sd-rank",
                        "sd-chain-resident-watch": b"T64STATUS1T64WORK1sd-chain-resident-watch",
                        "sd-chain-all-hot": b"T64STATUS1T64WORK1sd-chain-all-hot",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
@@ -2991,6 +2994,21 @@ class Capture(unittest.TestCase):
                 self.assertIn(a,raw)
                 with self.assertRaises(ValueError):
                     runner.logs.verify("sd-handoff", raw.replace(a,b,1))
+
+    def test_same_early_slate_different_consumer_ranks(self):
+        raw = duo_fixture(rank=True)
+        cases = runner.logs.verify("sd-rank", raw)["cases"]
+        self.assertEqual([c["poll_spans"][-1]["head"] for c in cases],
+                         [48,46,46,46,44,44,46,46,46,48])
+        for i, pages in enumerate((set(), {0,2}, {0,1}, {1,3}, {0,1,2,3})):
+            for c in (cases[i], cases[9-i]):
+                self.assertEqual({r["slot"] for r in c["handoff"]["routes"]}, pages)
+                self.assertEqual(c["routed_bytes"], 131072*len(pages))
+        for old, wrong in ((b"used=0/5/3", b"used=0/3/5"), (b"total_jobs=46",b"total_jobs=44"),
+                           (b"slot=3,logical=131072",b"slot=2,logical=131072")):
+            self.assertIn(old,raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-rank",raw.replace(old,wrong,1))
 
     def test_prefix_preserves_global_head_and_parity_across_a_page_split(self):
         raw = duo_fixture(prefix=True)

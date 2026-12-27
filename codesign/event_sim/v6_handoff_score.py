@@ -32,7 +32,7 @@ def physical(case):
     return times
 
 
-def compare(case, arm):
+def compare(case, arm, *, slots=None):
     actual, predicted = physical(case), projected(arm)
     for row in (actual,predicted):
         if sum(row[k] for k in BREAKDOWN) != row["wall"] or row["early"]+row["wall"] != row["combined"]:
@@ -52,7 +52,9 @@ def compare(case, arm):
     landed = Counter()
     for p in h["routes"]:
         landed[p["slot"]] += p["bytes"]
-    if landed != ({i:131072 for i in range(4)} if case["arm"] == "hit" else {}):
+    if slots is None:
+        slots = range(4) if case["arm"] == "hit" else ()
+    if landed != {i:131072 for i in slots}:
         raise ValueError("incomplete landing")
     posts = []
     for p, exp, split in zip(case["publications"], arm["posts"], h["publications"], strict=True):

@@ -16,6 +16,11 @@ CODE, RAM_MIN = 0x802501a0, 0xa0257790
 PLAN = ("SDOV,HANDOFF_PLAN,arms=" + "/".join(NAMES) +
         ",fold=4,step=21,token=31920,code=8,mask=15,early_jobs=0/8/8/8/8/0,pi=43,second=1610483,router=2252109")
 TERMINAL = "SDOV,END,mode=image_c,cases=6,errors=0"
+RANK_NAMES = ("discard0","stack1","split2","late3","hit4","hit5","late6","split7","stack8","discard9")
+RANK_PLANS = (PLAN.replace("/".join(NAMES), "/".join(RANK_NAMES))
+                  .replace("0/8/8/8/8/0", "8/8/8/8/8/8/8/8/8/8"),
+              "SDOV,RANK_PLAN,used=0/5/3/10/15/15/10/3/5/0")
+RANK_END = "SDOV,END,mode=image_c,cases=10,errors=0"
 
 
 def depth(name):
@@ -23,7 +28,10 @@ def depth(name):
 
 
 def hot(name):
-    return (2, 2, 0, 0) if name.startswith("hit") else (0, 0, 0, 0)
+    """Verified logical prefix length per rank. Ordinals 2 and 3 stay cold."""
+    a, b = {"cold":(0,0), "discard":(0,0), "hit":(2,2),
+            "stack":(2,0), "split":(1,1), "late":(0,2)}[name[:-1]]
+    return a, b, 0, 0
 
 
 def demand(name):

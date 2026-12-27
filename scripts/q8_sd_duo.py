@@ -1111,7 +1111,7 @@ def _chain_tile(rows, name, hot=False):
 
 def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False,
                  partition=False, phase_cuts=False, balance=False, resident=False, all_hot=False,
-                 distinct=False, prefix=False, handoff=None):
+                 distinct=False, prefix=False, handoff=None, rank=False):
     rows = _PeekRows(lines) if probes or handoff else iter(lines)
     resident = resident or prefix or bool(handoff)
     phase_cuts = phase_cuts or distinct
@@ -1122,10 +1122,11 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     elif resident:
         tile = slots = True
         if handoff:
-            names, clear = handoff.NAMES, PREFIX_CLEAR
+            names, clear = handoff.RANK_NAMES if rank else handoff.NAMES, PREFIX_CLEAR
+            lengths = "/".join(str(handoff.demand(name)) for name in names)
             plans = tuple(p.replace("/".join(PREFIX_NAMES), "/".join(names))
-                          .replace("40/39/39/40", "40/40/36/36/40/40")
-                          for p in PREFIX_PLANS[:-1]) + (handoff.PLAN,)
+                          .replace("40/39/39/40", lengths)
+                          for p in PREFIX_PLANS[:-1]) + (handoff.RANK_PLANS if rank else (handoff.PLAN,))
         elif prefix:
             names, plans, clear = PREFIX_NAMES, PREFIX_PLANS, PREFIX_CLEAR
         elif watch:

@@ -56,13 +56,16 @@ def landing(selected, capture):
     return pages
 
 
-def demand(service, pages, n, use, file_lba):
+def demand(service, pages, n, use, file_lba, *, scratch=SCRATCH):
     """Issue after joined HEAD=n. The fixture starts at ring zero."""
     sources = []
     for rank, expert in enumerate(RANKS):
-        hot = tuple(p["cart"] for p in pages if p["hit"] and p["label"][0] == expert)
-        sources.append((PAGE*len(hot), hot) if rank < use else (0,0))
-    run = replay(service, sources, SCRATCH, detail=True)
+        ready = [p for p in pages if p["hit"] and p["label"][0] == expert]
+        if rank < use and [p["page"] for p in ready] != list(range(len(ready))):
+            raise ValueError("hot pages must form a contiguous logical prefix")
+        hot = tuple(p["cart"] for p in ready)
+        sources.append((PAGE*len(hot), hot) if hot and rank < use else (0,0))
+    run = replay(service, sources, scratch, detail=True)
     posts, descriptors, pi = [], [], []
     head = sent = n
     for event in run["events"]:
@@ -86,7 +89,8 @@ def demand(service, pages, n, use, file_lba):
             if head != event["head"]+n or head < event["required"]+n:
                 raise ValueError("transfer without release")
             pi.append(dict(event, head=head, required=event["required"]+n))
-    if not head == sent == n+40-2*use or len(pi) != 148:
+    skipped = sum(sectors // PAGE for sectors, _ in sources)
+    if not head == sent == n+40-skipped or len(pi) != 148:
         raise ValueError("incomplete matched demand")
     count = run["count"]
     return dict(count=count, posts=posts, descriptors=descriptors, pi=pi, head=head,
