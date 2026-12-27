@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 enum {
     SECTOR_BYTES = 512, JOB_SECTORS = 16, JOB_BYTES = JOB_SECTORS * SECTOR_BYTES,
@@ -15,6 +16,63 @@ _Static_assert(SD_BYTES == GATE_BANDS * GATE_BYTES + DOWN_BANDS * DOWN_BYTES,
               "expert cuts must cover exactly the SD payload");
 _Static_assert(CART_SCRATCH + SD_BYTES <= 0x03800000 && CART_SCRATCH >= 1024 * 1024,
               "scratch must clear the dedicated ROM and USB reserve");
+
+#if defined(SDOV_EXTENT) || !defined(__mips__)
+enum {
+    EXTENT_SECTORS = SD_BYTES / SECTOR_BYTES, PREFILL_SECTORS = 128,
+    GATE_SECTORS = GATE_BYTES / SECTOR_BYTES, DOWN_SECTORS = DOWN_BYTES / SECTOR_BYTES,
+    UNIFORM_SECTORS = 204,
+};
+
+typedef struct {
+    const char *name;
+    unsigned jobs, first_jobs, first_sectors, second_sectors;
+} extent_plan;
+
+static const extent_plan extent_plans[] = {
+    {"short", JOBS, JOBS, JOB_SECTORS, JOB_SECTORS},
+    {"natural", BANDS, GATE_BANDS, GATE_SECTORS, DOWN_SECTORS},
+    {"uniform", EXTENT_SECTORS / UNIFORM_SECTORS, EXTENT_SECTORS / UNIFORM_SECTORS,
+     UNIFORM_SECTORS, UNIFORM_SECTORS},
+};
+
+static unsigned extent_sector(const extent_plan *plan, unsigned jobs)
+{
+    if (jobs <= plan->first_jobs)
+        return jobs * plan->first_sectors;
+    return plan->first_jobs * plan->first_sectors +
+           (jobs - plan->first_jobs) * plan->second_sectors;
+}
+
+static unsigned extent_job_fence(const extent_plan *plan, unsigned band_end)
+{
+    unsigned first_bytes = plan->first_sectors * SECTOR_BYTES;
+    unsigned split = plan->first_jobs * first_bytes;
+    if (band_end <= split)
+        return (band_end + first_bytes - 1) / first_bytes;
+    unsigned second_bytes = plan->second_sectors * SECTOR_BYTES;
+    return plan->first_jobs + (band_end - split + second_bytes - 1) / second_bytes;
+}
+
+/* Repeat a proven different source across the scratch window. A candidate
+ * congruent to zero would necessarily leave its own sector unchanged. */
+static int prefill_source(const uint8_t *data)
+{
+    for (unsigned start = 1; start + PREFILL_SECTORS <= EXTENT_SECTORS; ++start) {
+        if (start % PREFILL_SECTORS == 0)
+            continue;
+        unsigned sector = 0;
+        for (; sector < EXTENT_SECTORS; ++sector) {
+            unsigned source = start + sector % PREFILL_SECTORS;
+            if (!memcmp(data + source * SECTOR_BYTES, data + sector * SECTOR_BYTES, SECTOR_BYTES))
+                break;
+        }
+        if (sector == EXTENT_SECTORS)
+            return (int)start;
+    }
+    return -1;
+}
+#endif
 
 #if (defined(SDOV_ENGINE) && !defined(SDOV_STREAM)) || !defined(__mips__)
 /* One previously empty queue, one submitted job, zero wrap. */
@@ -91,7 +149,9 @@ static bool can_join(unsigned bg, unsigned total)
     return bg < total && total - bg >= JOIN_BYTES;
 }
 #endif
+#endif
 
+#if defined(SDOV_CADENCE) || defined(SDOV_EXTENT) || !defined(__mips__)
 static unsigned guard_errors(const volatile uint8_t *data, unsigned bytes)
 {
     unsigned errors = 0;
@@ -111,15 +171,17 @@ static void set_guards(volatile uint8_t *data, unsigned bytes)
 }
 #endif
 
+#ifndef SDOV_EXTENT
 static unsigned releases_at(unsigned band_end, bool full)
 {
     return full ? JOBS : (band_end + JOB_BYTES - 1) / JOB_BYTES;
 }
+#endif
 
-static unsigned jobs_to_send(unsigned sent, unsigned observed)
+static unsigned jobs_to_send(unsigned sent, unsigned observed, unsigned total_jobs)
 {
     unsigned room = RING_USABLE - (sent - observed);
-    unsigned remaining = JOBS - sent;
+    unsigned remaining = total_jobs - sent;
     return remaining < room ? remaining : room;
 }
 
@@ -259,10 +321,44 @@ int main(int argc, char **argv)
     assert(offset == CART_SCRATCH + SD_BYTES && splits == 9);
     assert(burst_size(ROM_OFFSET, PI_LIMIT) == PI_LIMIT);
 
+    static uint8_t prefill_data[SD_BYTES];
+    assert(prefill_source(prefill_data) == -1);
+    for (unsigned sector = 0; sector < EXTENT_SECTORS; ++sector) {
+        prefill_data[sector * SECTOR_BYTES] = sector & 0xff;
+        prefill_data[sector * SECTOR_BYTES + 1] = sector >> 8;
+    }
+    assert(prefill_source(prefill_data) == 1);
+    static const unsigned expected_jobs[] = {153, 28, 12};
+    static const unsigned first_fence[] = {7, 1, 1};
+    static const unsigned distinct_fences[] = {28, 28, 12};
+    for (unsigned k = 0; k < sizeof(extent_plans) / sizeof(extent_plans[0]); ++k) {
+        const extent_plan *plan = &extent_plans[k];
+        assert(plan->jobs == expected_jobs[k] && extent_sector(plan, plan->jobs) == EXTENT_SECTORS);
+        for (unsigned j = 0; j < plan->jobs; ++j) {
+            unsigned sectors = extent_sector(plan, j + 1) - extent_sector(plan, j);
+            assert(sectors == (j < plan->first_jobs ? plan->first_sectors : plan->second_sectors));
+            assert(sectors >= 1 && sectors <= 256);
+        }
+        unsigned band_end = 0, distinct = 0, previous = 0;
+        for (unsigned b = 0; b < BANDS; ++b) {
+            band_end += band_size(b);
+            unsigned fence = extent_job_fence(plan, band_end);
+            if (b == 0)
+                assert(fence == first_fence[k]);
+            distinct += fence != previous;
+            previous = fence;
+            assert(fence <= plan->jobs);
+            assert(extent_sector(plan, fence - 1) * SECTOR_BYTES < band_end);
+            assert(extent_sector(plan, fence) * SECTOR_BYTES >= band_end);
+        }
+        assert(distinct == distinct_fences[k]);
+    }
+    printf("SDOV,HOST_EXTENT,sectors=%u,plans=3,splits=%u,prefill_distinct=1\n", EXTENT_SECTORS, splits);
+
     for (unsigned stride = 1; stride <= RING_USABLE; ++stride) {
         unsigned sent = 0, observed = 0;
         while (observed < JOBS) {
-            sent += jobs_to_send(sent, observed);
+            sent += jobs_to_send(sent, observed, JOBS);
             assert(sent - observed <= RING_USABLE && sent <= JOBS);
             unsigned step = sent - observed < stride ? sent - observed : stride;
             unsigned raw = (((observed + step) % RING_SLOTS) << 16) | 0x80000000u;
@@ -507,6 +603,57 @@ static bool firmware_sd_op(unsigned operation, uint32_t *result)
     return !(status & (1u << 30)) && (!result || cart_read(FW_ARG1, result));
 }
 
+#ifdef SDOV_EXTENT
+static const extent_plan *active_extent;
+
+static bool prefill_fw_wait(void)
+{
+    uint32_t status, start = stamp();
+    do {
+        if (!cart_read(FW_STATUS, &status) || stamp() - start >= TICKS_FROM_MS(250))
+            return false;
+    } while (status & (1u << 31));
+    return !(status & (1u << 30));
+}
+
+static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sector)
+{
+    const uint32_t source_lba = lba + source_sector;
+    const uint8_t *source = oracle + source_sector * SECTOR_BYTES;
+    bool ok = !list_active && !fast_armed && select_timing(false);
+    unsigned reads = 0, bad = 0;
+    set_guards(expert, SD_BYTES);
+    for (unsigned sector = 0; ok && sector < EXTENT_SECTORS; sector += PREFILL_SECTORS) {
+        unsigned n = EXTENT_SECTORS - sector;
+        if (n > PREFILL_SECTORS)
+            n = PREFILL_SECTORS;
+        unsigned offset = sector * SECTOR_BYTES;
+        const unsigned bytes = n * SECTOR_BYTES;
+        for (unsigned i = 0; i < bytes; ++i)
+            expert[offset + i] = oracle[offset + i];
+        disable_interrupts();
+        span receipt;
+        ok = prefill_fw_wait() && cart_write(FW_ARG0, source_lba) &&
+             cart_write(FW_ARG1, 0) && cart_write(FW_STATUS, 'I') && prefill_fw_wait() &&
+             cart_write(FW_ARG0, ROM_PI + CART_SCRATCH + offset) &&
+             cart_write(FW_ARG1, n) && cart_write(FW_STATUS, 's') && prefill_fw_wait() &&
+             dma(expert + offset, ROM_PI + CART_SCRATCH + offset, bytes, true, false, &receipt);
+        enable_interrupts();
+        if (!ok)
+            break;
+        ++reads;
+        for (unsigned i = 0; i < bytes; ++i)
+            bad += expert[offset + i] != source[i];
+    }
+    bad += guard_errors(expert, SD_BYTES);
+    ok = ok && !bad;
+    debugf("SDOV,PREFILL,case=%s,source_lba=%lu,sectors=%u,chunk=%u,tail=%u,reads=%u,bad=%u,ok=%d\n",
+           name, (unsigned long)source_lba, EXTENT_SECTORS, PREFILL_SECTORS,
+           EXTENT_SECTORS % PREFILL_SECTORS, reads, bad, ok);
+    return ok;
+}
+#endif
+
 /* Use the ordinary file read to obtain independent MCU/firmware reference
  * bytes. The cluster walk binds raw descriptor sectors to that same file. */
 static const char *prepare_oracle(uint32_t *lba)
@@ -569,12 +716,25 @@ static bool publish(case_result *r, uint32_t lba, unsigned sent, unsigned jobs)
 {
     span elapsed = {.start = stamp()};
     volatile uint32_t *words = UncachedAddr(ring);
+#ifdef SDOV_EXTENT
+    unsigned sector = extent_sector(active_extent, sent);
+#endif
     for (unsigned j = sent; j < sent + jobs; ++j) {
         unsigned slot = j % RING_SLOTS;
+#ifdef SDOV_EXTENT
+        unsigned next = extent_sector(active_extent, j + 1);
+        unsigned sectors = next - sector;
+        words[4 * slot] = (sectors - 1) << 4 | 5;
+        words[4 * slot + 1] = CART_SCRATCH + sector * SECTOR_BYTES;
+        words[4 * slot + 2] = sectors * SECTOR_BYTES;
+        words[4 * slot + 3] = lba + sector;
+        sector = next;
+#else
         words[4 * slot] = (JOB_SECTORS - 1) << 4 | 5;
         words[4 * slot + 1] = CART_SCRATCH + j * JOB_BYTES;
         words[4 * slot + 2] = JOB_BYTES;
         words[4 * slot + 3] = lba + j * JOB_SECTORS;
+#endif
     }
     MEMORY_BARRIER();
     for (unsigned first = sent; first < sent + jobs;) {
@@ -730,18 +890,28 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
 {
     unsigned observed = 0, sent = 0, band = 0, part = 0;
     unsigned offset = 0, band_end = band_size(0), bg = 0;
+#ifdef SDOV_EXTENT
+    unsigned total_jobs = active_extent->jobs;
+    unsigned fence = full ? total_jobs : extent_job_fence(active_extent, band_end);
+#else
+    const unsigned total_jobs = JOBS;
+#endif
     r->start = stamp();
-    while (observed < JOBS || band < BANDS || bg < bg_bytes) {
+    while (observed < total_jobs || band < BANDS || bg < bg_bytes) {
 #ifdef SDOV_CONSUMER
         unsigned finished = BANDS;
 #endif
         if (stamp() - r->start >= TICKS_FROM_MS(2500))
             return false;
-        unsigned jobs = jobs_to_send(sent, observed);
+        unsigned jobs = jobs_to_send(sent, observed, total_jobs);
         if (jobs && !publish(r, lba, sent, jobs))
             return false;
         sent += jobs;
+#ifdef SDOV_EXTENT
+        if (band < BANDS && observed >= fence) {
+#else
         if (band < BANDS && observed >= releases_at(band_end, full)) {
+#endif
             unsigned cart_offset = CART_SCRATCH + offset;
             unsigned n = burst_size(cart_offset, band_end - offset);
             event e = {.kind = PI_EXPERT, .first = band, .part = part, .offset = cart_offset, .n = n};
@@ -757,8 +927,13 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
 #ifdef SDOV_CONSUMER
                 finished = band;
 #endif
-                if (++band < BANDS)
+                if (++band < BANDS) {
                     band_end += band_size(band);
+#ifdef SDOV_EXTENT
+                    if (!full)
+                        fence = extent_job_fence(active_extent, band_end);
+#endif
+                }
                 part = 0;
             }
         } else if (bg < bg_bytes) {
@@ -882,7 +1057,7 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
 {
     case_result r = {0};
 #endif
-#ifdef SDOV_CADENCE
+#if defined(SDOV_CADENCE) || defined(SDOV_EXTENT)
     set_guards(expert, SD_BYTES);
     set_guards(background, bg);
 #endif
@@ -914,7 +1089,7 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
             sd_bad += oracle[i] != expert[i];
         for (unsigned i = 0; i < bg; i += PI_LIMIT)
             pi_bad += background_bad(background + i);
-#ifdef SDOV_CADENCE
+#if defined(SDOV_CADENCE) || defined(SDOV_EXTENT)
         sd_bad += guard_errors(expert, SD_BYTES);
         pi_bad += guard_errors(background, bg);
 #endif
@@ -988,7 +1163,11 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
+#ifdef SDOV_EXTENT
+    t64_status_init("q8_sd_extent", T64_BUILD_SHA);
+#else
     t64_status_init("q8_sd_overlap", T64_BUILD_SHA);
+#endif
     debug_init_emulog();
     for (unsigned i = 0; i < 4; ++i)
         boot_timing[i] = PI_REG(0x14 + 4 * i);
@@ -1012,6 +1191,8 @@ int main(void)
     debugf("SDOV,VOLUME_PLAN,background=0/1048576/1572864,burst=32768,guard=16,empty_limit=%u\n", EMPTY_LIMIT);
 #elif defined(SDOV_CONSUMER)
     debugf("SDOV,CONSUMER_PLAN,background=2097152,bursts=16384/32768,guard=16,empty_limit=%u\n", EMPTY_LIMIT);
+#elif defined(SDOV_EXTENT)
+    debugf("SDOV,EXTENT_PLAN,sectors=16/102/68/204,guard=16,poll_us=50\n");
 #elif defined(SDOV_CADENCE)
     debugf("SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16\n");
 #endif
@@ -1023,9 +1204,13 @@ int main(void)
         reason = "expansion_pak";
     if (!reason) {
         oracle = malloc_uncached_aligned(16, SD_BYTES);
-#ifdef SDOV_CADENCE
+#if defined(SDOV_CADENCE) || defined(SDOV_EXTENT)
         expert = malloc_uncached_aligned(4096, SD_BYTES + 4096 + 16);
+#ifdef SDOV_EXTENT
+        background = malloc_uncached_aligned(4096, 4096 + 16);
+#else
         background = malloc_uncached_aligned(4096, BACKGROUND_BYTES + 4096 + 16);
+#endif
         if (expert) expert += 4096;
         if (background) background += 4096;
 #else
@@ -1071,7 +1256,17 @@ int main(void)
         errors += calibrate_consumer();
 #endif
         data_cache_hit_writeback_invalidate(ring, sizeof(ring));
-#ifdef SDOV_JOIN
+#ifdef SDOV_EXTENT
+        int source_sector = prefill_source(oracle);
+        if (source_sector < 0) {
+            debugf("SDOV,PREFILL_ERROR,reason=no_distinct_source\n");
+            ++errors;
+        }
+        for (unsigned k = 0; k < sizeof(extent_plans) / sizeof(extent_plans[0]) && !errors; ++k) {
+            const unsigned bg = 0;
+            active_extent = &extent_plans[k];
+            debugf("SDOV,EXTENT,kind=%s,jobs=%u\n", active_extent->name, active_extent->jobs);
+#elif defined(SDOV_JOIN)
         {
             unsigned bg = BACKGROUND_BYTES;
             background_stride = JOIN_BYTES;
@@ -1089,6 +1284,12 @@ int main(void)
         for (unsigned bg = 0; bg <= BACKGROUND_BYTES && !errors; bg += BACKGROUND_BYTES) {
 #endif
             for (unsigned i = 0; i < 4 && !errors; ++i) {
+#ifdef SDOV_EXTENT
+                if (!prefill_scratch(names[i], lba, (unsigned)source_sector)) {
+                    ++errors;
+                    break;
+                }
+#endif
                 ++cases;
 #ifdef SDOV_CONSUMER
                 errors += !measure(names[i], lba, bg, i == 1 || i == 2);
