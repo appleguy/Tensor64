@@ -77,7 +77,7 @@ def record(line, tag, keys):
     data = fields(cols[2:])
     if set(data) != set(keys.split()):
         raise ValueError(f"incorrect fields for {tag}")
-    return {k: v if k in ("case", "kind", "reason", "role", "id", "policy", "bundle", "input") else uint(v, 32)
+    return {k: v if k in ("case", "kind", "reason", "role", "id", "policy", "bundle", "input", "result") else uint(v, 32)
             for k, v in data.items()}
 
 

@@ -804,8 +804,9 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
 
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
                 release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False,
-                tile=False):
+                tile=False, probes=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
+    tile = tile or probes
     slots = slots or length or tile
     chain = chain or slots
     if chain:
@@ -880,12 +881,16 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             first += n
         rows.append("SDOV,EXTENT,kind=hybrid,jobs=11")
         for j in range(4):
-            code = (duo.CHAIN_TILE_WATCH_CODE if tile and coarse else duo.CHAIN_TILE_CODE if tile else 0x800ac1a0 if slots else
+            code = (duo.CHAIN_PROBE_CODE if probes else duo.CHAIN_TILE_WATCH_CODE if tile and coarse else
+                    duo.CHAIN_TILE_CODE if tile else 0x800ac1a0 if slots else
                     0x800aa1a0 if coarse else 0x800a81a0)+j*0xc40
             ram = 0 if slots else 0xa01b0000+j*0x133000
             rows.append(f"SDOV,CHAIN_LAYOUT,ordinal={j},ram={ram:#x},"
                         f"code={code:#x},scale={code+1024:#x}")
-        if coarse and tile:
+        if probes:
+            names = duo.CHAIN_PROBE_NAMES
+            rows[3:4] = duo.CHAIN_PROBE_PLANS
+        elif coarse and tile:
             names = duo.CHAIN_TILE_WATCH_NAMES
             rows[3:4] = duo.CHAIN_TILE_WATCH_PLANS
         elif coarse:
@@ -940,8 +945,9 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         t = origin
         look = tile or not name.startswith("serial")
         if tile:
-            early = 2192 if name.startswith("tile") else 0
-            rows.append(f"SDOV,CHAIN_TILE,case={name},mode={name[:-1]},launches=2304,reads=2304,"
+            mode = "tile" if probes else name[:-1]
+            early = 2192 if mode == "tile" else 0
+            rows.append(f"SDOV,CHAIN_TILE,case={name},mode={mode},launches=2304,reads=2304,"
                         f"early={early},fills=112,drains=112,ok=1")
         enabled = bool(mid) or (bridge and name.startswith("bridge"))
         hit = enabled and bridge_head >= 12
@@ -994,6 +1000,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             minimum = duo.TAIL_MIN[case_no]
             tail_band = 28 if minimum else 27
         def frontier(i):
+            if probes and 69 <= i < 102:
+                return 36 if i < 89 else 41
             if bridge and 13 <= i < 27:
                 return bridge_head
             if mid and 27 <= i < 33:
@@ -1001,6 +1009,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             return sent
 
         late = False
+        hooks, not_carried = [], set()
         bases = (sd.BASE,)*len(indices) if single else duo.CART
         for j, base in enumerate(bases):
             plan = list(parts(base))
@@ -1034,16 +1043,36 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                         published_at = step(minimum) if minimum else eligible
                     publish(5)
                 for k, (address, n) in enumerate(chunks):
-                    if look and (b or (i == 28 and hit)) and not k and not (i == 34 and late):
+                    if look and (b or (i == 28 and hit)) and not k and not (i == 34 and late) and i not in not_carried:
                         continue
                     rows.append(f"SDOV,PI,{key},kind=expert,index={i},part={k},offset={address},"
                                 f"bytes={n},start={step()},end={step(10)}")
                     if head < sent:
-                        poll(frontier(i-1) if mid and i == 33 else frontier(i))
+                        poll(frontier(i-1) if (mid and i == 33) or (probes and i in (89, 102)) else frontier(i))
                 if i == 27:
                     before_head = head
                 carry = look and (b < 27 or (i == 27 and hit))
-                if mid and i == 33 and head < 15:
+                if probes and i in (89, 102):
+                    rsp_start, hook_lo = step(), step(20)
+                    enabled = name.startswith("all") or (name.startswith("one") and i == 89)
+                    old = head
+                    outcome = ("off" if not enabled else "busy" if name == "one4" else
+                               "miss" if name == "all3" and i == 102 else "hit")
+                    carry = outcome == "hit"
+                    head_lo = head_hi = lo = issued = hi = 0
+                    if outcome in ("hit", "miss"):
+                        poll(old + int(carry))
+                        head_hi = t & sd.MASK
+                        head_lo = (t-2) & sd.MASK
+                    if carry:
+                        lo, issued, hi = step(), step(), step()
+                    else:
+                        not_carried.add(i+1)
+                    hooks.append(f"SDOV,CHAIN_PROBE,case={name},from={i},to={i+1},tile={12 if i==89 else 6},"
+                                 f"required={old+1},sent={sent},head0={old},head1={head},"
+                                 f"status={int(outcome=='busy')},result={outcome},lo={hook_lo},hi={step()},"
+                                 f"head_lo={head_lo},head_hi={head_hi},launch_lo={lo},len={issued},launch_hi={hi}")
+                elif mid and i == 33 and head < 15:
                     rsp_start = step()
                     hook_lo = step(20)
                     probe_on = name.startswith("mid")
@@ -1090,6 +1119,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                     rows.append(f"SDOV,GATE,case={name},expert={j},after={i},before={i+1},"
                                 f"lo={step()},hi={step(27+j)},inputs=512,blocks=16,sp_bytes=1024,bad=0")
         if chain:
+            rows.extend(hooks)
             if slots:
                 rows.extend(destinations)
             rows.extend(releases)
@@ -1175,7 +1205,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             if on:
                 rows.append(f"TRC,{name},events={len(triples)},lost=0,full=0,control=0x09")
                 rows.extend("TE " + " ".join(triples[j:j+10]) for j in range(0, len(triples), 10))
-    terminal = duo.END if release else sd.END if watch and not bridge else sd.JOIN_END if sliced else duo.END
+    terminal = duo.END if release or probes else sd.END if watch and not bridge else sd.JOIN_END if sliced else duo.END
     if length:
         terminal = sd.END
     return ("\n".join(rows+[terminal])+"\n").encode()
@@ -1250,6 +1280,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-length": b"T64STATUS1T64WORK1sd-chain-length",
                        "sd-chain-tile": b"T64STATUS1T64WORK1sd-chain-tile",
                        "sd-chain-tile-watch": b"T64STATUS1T64WORK1sd-chain-tile-watch",
+                       "sd-chain-probe": b"T64STATUS1T64WORK1sd-chain-probe",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
@@ -1970,23 +2001,52 @@ class Capture(unittest.TestCase):
                                ("sd-chain-slots", duo.CHAIN_SLOTS_PLANS),
                                ("sd-chain-length", duo.CHAIN_LENGTH_PLANS),
                                ("sd-chain-tile", duo.CHAIN_TILE_PLANS),
-                               ("sd-chain-tile-watch", duo.CHAIN_TILE_WATCH_PLANS)):
+                               ("sd-chain-tile-watch", duo.CHAIN_TILE_WATCH_PLANS),
+                               ("sd-chain-probe", duo.CHAIN_PROBE_PLANS)):
             rows = [sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans,
                     "SDOV,UNSUPPORTED,reason=sc64_signature", *([sd.RSP_RAW]*3), sd.CACHE_SMOKE,
                     "SDOV,LOOK_SMOKE,experts=8,repeat_winners=112,repeat_bad=0,errors=0",
                     "SDOV,GATE_SMOKE,experts=8,pairs=4096,codes=4096,scales=128,logits=14336,edge_bad=0,errors=0",
                     sd.RSP_SMOKE, sd.FALLBACK]
-            if fixture in ("sd-chain-tile", "sd-chain-tile-watch"):
+            if fixture in ("sd-chain-tile", "sd-chain-tile-watch", "sd-chain-probe"):
                 gated = rows[-4:-2]
                 rows[-4:-2] = [
                     sd.RSP_RAW, *gated,
                     "SDOV,CHAIN_TILE_SMOKE,mode=serial,launches=4608,reads=4608,early=0,fills=224,drains=224,errors=0",
                     sd.RSP_RAW, *gated,
                     "SDOV,CHAIN_TILE_SMOKE,mode=tile,launches=4608,reads=4608,early=4384,fills=224,drains=224,errors=0"]
+                if fixture == "sd-chain-probe":
+                    rows.insert(-3, "SDOV,CHAIN_PROBE_SMOKE,mode=tile,gate=128,down=96,errors=0")
+                    rows.insert(-8, "SDOV,CHAIN_PROBE_SMOKE,mode=serial,gate=0,down=0,errors=0")
             raw = ("\n".join(rows)+"\n").encode()
             self.assertFalse(runner.logs.verify(fixture, raw)["timing_usable"])
             with self.assertRaises(ValueError):
                 runner.logs.verify(fixture, raw.replace(b"repeat_winners=112", b"repeat_winners=56"))
+
+    def test_chain_probe_matches_nested_head_launch_and_fallback(self):
+        raw = duo_fixture(probes=True)
+        data = runner.logs.verify("sd-chain-probe", raw)
+        cases = data["cases"]
+        self.assertEqual([c["probe_ids"] for c in cases], [[], [90], [90, 103], [90], [], []])
+        self.assertEqual([c["nested_poll_count"] for c in cases], [0, 2, 4, 4, 0, 0])
+        self.assertEqual(data["summary"]["one"]["probes_busy"], 1)
+        self.assertEqual(data["summary"]["all"]["probes_miss"], 1)
+        for c in cases:
+            self.assertEqual(c["total_count"], c["consumer_count"]+c["exposed_pi_count"]+
+                             c["gate_count"]+c["issue_count"]+c["observe_count"]-
+                             c["nested_poll_count"]+c["unmarked_count"])
+        for old, new in ((b"from=89,to=90,tile=12", b"from=89,to=90,tile=11"),
+                         (b"tile=6,required=42", b"tile=6,required=41"),
+                         (b"status=1,result=busy", b"status=0,result=busy"),
+                         (b"status=0,result=hit", b"status=4,result=hit"),
+                         (b"result=hit,lo=", b"result=miss,lo="),
+                         (b"result=off,lo=", b"result=off,lo=999"),
+                         (b"head_lo=0,head_hi=0", b"head_lo=1,head_hi=0"),
+                         (b"head_hi=0,launch_lo=0", b"head_hi=0,launch_lo=1"),
+                         (b"CHAIN_PROBE,case=one1", b"CHAIN_PROBE,case=all2")):
+            self.assertIn(old, raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain-probe", raw.replace(old, new, 1))
 
     def test_chain_tile_watch_pairs_the_recorded_cases(self):
         import q8_sd_frontier

@@ -29,6 +29,7 @@ CHAIN_LENGTHS = (1, 2, 3, 4, 4, 3, 2, 1)
 CHAIN_LENGTH_NAMES = tuple(f"len{n}_{i}" for i, n in enumerate(CHAIN_LENGTHS))
 CHAIN_TILE_NAMES = ("serial0", "tile1", "tile2", "serial3")
 CHAIN_TILE_WATCH_NAMES = CHAIN_TILE_NAMES + ("serial4", "tile5", "tile6", "serial7")
+CHAIN_PROBE_NAMES = ("off0", "one1", "all2", "all3", "one4", "off5")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -165,7 +166,47 @@ def _chain_reports(rows, name, origin, published, cpu):
     return counts
 
 
-def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False, buffers=None):
+def _chain_probes(rows, name, origin, candidates, cpu, transfers):
+    """Reconcile the post-run records with actual nested reads, launches and joins."""
+    looks = {p["nested_band"]: p for p in transfers if "nested_band" in p}
+    results = []
+    for index, required, sent, old, enabled, read in candidates:
+        p = sd.record(next(rows, ""), "CHAIN_PROBE",
+                      "case from to tile required sent head0 head1 status result lo hi "
+                      "head_lo head_hi launch_lo len launch_hi")
+        new = read["head"] if read else old
+        tile = 12 if cpu[index]["calls"] == 24 else 6
+        if ((p["case"], p["from"], p["to"], p["tile"], p["required"], p["sent"], p["head0"], p["head1"])
+                != (name, index, index+1, tile, required, sent, old, new)):
+            raise ValueError("checkpoint mismatches dispatch release or tile")
+        status = p["status"]
+        if status & 4 or (not enabled and status) or bool(read) != bool(enabled and not (status & 3)):
+            raise ValueError("checkpoint PI status disagrees with observed read")
+        result = "off" if not enabled else "busy" if not read else "hit" if new >= required else "miss"
+        transfer = looks.get(index)
+        if p["result"] != result or bool(transfer) != (result == "hit"):
+            raise ValueError("checkpoint result differs from actual PI issue")
+        lo, hi = ((p[k]-origin) & sd.MASK for k in ("lo", "hi"))
+        if not cpu[index]["start"] <= lo < hi <= cpu[index]["end"]:
+            raise ValueError("checkpoint outside consumer")
+        if read and not lo <= read["lo"] < read["hi"] <= hi:
+            raise ValueError("nested HEAD outside checkpoint")
+        if transfer and not read["hi"] <= transfer["launch_lo"] <= transfer["launch_hi"] <= hi:
+            raise ValueError("late PI launch outside checkpoint")
+        for event, mapping in ((read, (("head_lo", "lo"), ("head_hi", "hi"))),
+                               (transfer, (("launch_lo", "launch_lo"), ("len", "start"),
+                                           ("launch_hi", "launch_hi")))):
+            for field, key in mapping:
+                expected = (origin + event[key]) & sd.MASK if event else 0
+                if p[field] != expected:
+                    raise ValueError("checkpoint stamps differ from events")
+                p[field] = event[key] if event else 0
+        results.append(dict(p, lo=lo, hi=hi, count=hi-lo))
+    return results
+
+
+def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False, buffers=None,
+          probes=False):
     chain = name in CHAIN_WATCH_NAMES or buffers is not None
     windows = len(sources) if chain else 2
     gating = name in WATCH_NAMES or sources is not None
@@ -182,6 +223,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         raise ValueError("incorrect two-expert case or control")
     observed, polls, published, pi, cpu, ready = [], [], [], [], [], []
     attempts = []
+    candidates = []
     last = 0
 
     def read(tag, keys):
@@ -302,6 +344,21 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 if offset == end:
                     break
             ready.append(pi[-1]["end"])
+            nested_read = None
+            if allow_look and band+1 < BANDS:
+                next_fence = bundle*JOBS + bisect_left(ENDS, end+sd.SIZES[band+1]) + 1
+                if probes:
+                    head0 = len(observed)
+                    sent = sum(p["jobs"] for p in published)
+                    if head0 < next_fence <= sent:
+                        enabled = name.startswith("all") or (name.startswith("one") and
+                                                             (index, next_fence) == (89, 37))
+                        if enabled and (rows.current or "").startswith("SDOV,HEAD,"):
+                            boundary = last
+                            poll("probe")
+                            nested_read = polls[-1]
+                            last = boundary
+                        candidates.append((index, next_fence, sent, head0, enabled, nested_read))
             if mid and index == 33:
                 head0 = len(observed)
                 sent = sum(p["jobs"] for p in published)
@@ -312,6 +369,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                     boundary = last
                     poll("mid")
                     probe = polls[-1]
+                    nested_read = probe
                     last = boundary
                 mid_state = dict(enabled=int(enabled), candidate=int(candidate), sent=sent,
                                  head0=head0, head1=len(observed), polled=int(probe is not None),
@@ -348,14 +406,13 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                     last = carried["end"]
                     part = 1
             elif allow_look and band+1 < BANDS:
-                next_fence = bundle*JOBS + bisect_left(ENDS, end+sd.SIZES[band+1]) + 1
                 if len(observed) >= next_fence:
                     addr = base + offset
                     n = min(sd.BURST, sd.SIZES[band+1], sd.PAGE-addr % sd.PAGE)
-                    during = mid and index == 33 and probe is not None
+                    during = nested_read is not None
                     carried = sd._lookahead(rows, name, origin, cpu[-1], addr-sd.BASE, n,
-                                            probe["hi"] if during else previous, during=during)
-                    if during:
+                                            nested_read["hi"] if during else previous, during=during)
+                    if mid and during:
                         mid_transfer = carried
                     pi.append(carried)
                     last = carried["end"]
@@ -375,6 +432,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                                   start=a, end=b, count=b-a))
 
     if chain:
+        if probes:
+            checks = _chain_probes(rows, name, origin, candidates, cpu, pi)
         if buffers:
             _chain_destinations(rows, name, buffers, pi, cpu)
         counts = _chain_reports(rows, name, origin, published, cpu)
@@ -433,7 +492,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     compute = sum(t["count"] for t in cpu)
     exposed = sum(p["end"]-p.get("launch_lo", p["start"]) for p in pi)-nested
     gate_count = sum(g["count"] for g in gates)
-    nested_poll = probe["hi"]-probe["lo"] if probe else 0
+    nested_poll = sum(p["hi"]-p["lo"] for p in polls if p["reason"] in ("mid", "probe"))
     unmarked = last-issue-(observe-nested_poll)-compute-exposed-gate_count
     if unmarked < 0 or last != cpu[-1]["end"]:
         raise ValueError("two-expert timing components do not close")
@@ -444,6 +503,10 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         extra["upstream"] = counts
     if buffers:
         extra["buffers"] = buffers
+    if probes:
+        extra.update(probes=checks, nested_poll_count=nested_poll,
+                     probe_count=sum(p["count"] for p in checks),
+                     probe_ids=[p["to"] for p in checks if p["result"] == "hit"])
     if windows >= 2:
         extra.update(b_pub=published[1]["end"], b_first_head=observed[JOBS],
                      b_first_pi=pi[37]["start"], b_first_ready=ready[BANDS],
@@ -569,6 +632,14 @@ CHAIN_TILE_PLANS = (
 CHAIN_TILE_WATCH_CLEAR = 0x8003aa00
 CHAIN_TILE_WATCH_CODE = 0x800b01a0
 CHAIN_TILE_WATCH_RAM_MIN = 0xa00b7790
+CHAIN_PROBE_CLEAR = 0x8003aa00
+CHAIN_PROBE_CODE = 0x800b01a0
+CHAIN_PROBE_RAM_MIN = 0xa00b7790
+CHAIN_PROBE_PLANS = (
+    CHAIN_PLAN.replace("/".join(CHAIN_NAMES), "/".join(CHAIN_PROBE_NAMES))
+    .replace(hex(CHAIN_CLEAR), hex(CHAIN_PROBE_CLEAR)), CHAIN_SLOTS_PLANS[1],
+    CHAIN_TILE_PLANS[2].replace("serial/tile/tile/serial", "tile/tile/tile/tile/tile/tile"),
+    "SDOV,CHAIN_PROBE_PLAN,one=89/90/37,gate_tile=12,down_tile=6")
 CHAIN_TILE_WATCH_PLANS = (
     CHAIN_TILE_PLANS[0].replace("/".join(CHAIN_TILE_NAMES), "/".join(CHAIN_TILE_WATCH_NAMES))
     .replace("recorder=off", "recorder=0101/1010").replace(hex(CHAIN_TILE_CLEAR), hex(CHAIN_TILE_WATCH_CLEAR)),
@@ -639,6 +710,8 @@ def _order_sources(rows, name, layout, files):
 def _chain_buffers(rows, name, *, tile=False, watch=False):
     """Read only the current case's live allocations, with both guards included."""
     first = CHAIN_TILE_WATCH_RAM_MIN if watch else CHAIN_TILE_RAM_MIN if tile else CHAIN_SLOTS_RAM_MIN
+    if name in CHAIN_PROBE_NAMES:
+        first = CHAIN_PROBE_RAM_MIN
     mode = "slots" if name in CHAIN_LENGTH_NAMES or tile else name[:-1]
     count, size = (4, ENDS[-1]) if mode == "full" else (2, max(sd.SIZES))
     if next(rows, "") != (f"SDOV,CHAIN_BUFFERS,case={name},mode={mode},count={count},"
@@ -710,7 +783,7 @@ def _slot_checks(rows, name, windows):
 
 def _chain_tile(rows, name):
     # Counts describe issue order. They give no length for the actual overlap.
-    mode = name[:-1]
+    mode = "tile" if name in CHAIN_PROBE_NAMES else name[:-1]
     per_band = [24]*16 + [16]*12
     calls, bands = 4*sum(per_band), 4*len(per_band)
     early = calls-bands if mode == "tile" else 0
@@ -720,9 +793,12 @@ def _chain_tile(rows, name):
     return dict(mode=mode, launches=calls, reads=calls, early=early, fills=bands, drains=bands)
 
 
-def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False):
-    rows = iter(lines)
-    if tile:
+def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False):
+    rows = _PeekRows(lines) if probes else iter(lines)
+    if probes:
+        tile = slots = True
+        names, plans, clear = CHAIN_PROBE_NAMES, CHAIN_PROBE_PLANS, CHAIN_PROBE_CLEAR
+    elif tile:
         slots = True
         if watch:
             names, plans, clear = CHAIN_TILE_WATCH_NAMES, CHAIN_TILE_WATCH_PLANS, CHAIN_TILE_WATCH_CLEAR
@@ -761,9 +837,12 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False):
             gated = smoke[4:6]
             smoke = smoke[:4]
             for mode, early in (("serial", 0), ("tile", 4384)):
-                smoke.extend([sd.RSP_RAW, *gated,
-                              f"SDOV,CHAIN_TILE_SMOKE,mode={mode},launches=4608,reads=4608,"
-                              f"early={early},fills=224,drains=224,errors=0"])
+                smoke.extend([sd.RSP_RAW, *gated])
+                if probes:
+                    smoke.append(f"SDOV,CHAIN_PROBE_SMOKE,mode={mode},gate={128 if early else 0},"
+                                 f"down={96 if early else 0},errors=0")
+                smoke.append(f"SDOV,CHAIN_TILE_SMOKE,mode={mode},launches=4608,reads=4608,"
+                             f"early={early},fills=224,drains=224,errors=0")
             smoke.append(sd.RSP_SMOKE)
         if reason == "gated_window_unavailable":
             smoke = []
@@ -788,7 +867,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False):
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
-        code = (CHAIN_TILE_WATCH_CODE if tile and watch else CHAIN_TILE_CODE if tile else
+        code = (CHAIN_PROBE_CODE if probes else CHAIN_TILE_WATCH_CODE if tile and watch else CHAIN_TILE_CODE if tile else
                 CHAIN_LENGTH_CODE if length else CHAIN_SLOTS_CODE if slots else
                 0x800aa1a0 if watch else 0x800a81a0) + j*0xc40
         first_ram = 0xa00b1780 if watch else 0xa00ab010
@@ -810,7 +889,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False):
         _prefill(rows, name, files[0])
         if tile:
             tile_counts = _chain_tile(rows, name)
-        cases.append(_case(rows, name, list("abab"[:count]), active=True, buffers=buffers))
+        cases.append(_case(rows, name, list("abab"[:count]), active=True, buffers=buffers, probes=probes))
         if tile:
             cases[-1]["sp"] = tile_counts
         if length:
@@ -821,7 +900,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False):
         for src, stats in cases[-1]["upstream"].items():
             if activity.setdefault(src, stats) != stats:
                 raise ValueError("different upstream activity across chain arms")
-    if list(rows) != [sd.END if watch or length else sd.JOIN_END]:
+    if list(rows) != [END if probes else sd.END if watch or length else sd.JOIN_END]:
         raise ValueError("wrong four-expert terminal")
     extra = dict(preflight=pre, oracle=oracle, layout=layout)
     return _summarize(cases, files, clear, sum(r["equal"] for r in oracle), extra,
@@ -966,7 +1045,14 @@ def _summarize(cases, files, clear, equal_sectors, extra, *, gated=False, order=
                 layout = group[0]["buffers"]
                 summary[policy].update(payload_bytes=layout["total"], requested_bytes=layout["requested_bytes"],
                                        oracle_bytes=layout["oracle"])
-            if reference == "serial":
+            if "probes" in group[0]:
+                reference = "off"
+                for k in ("nested_poll_count", "probe_count"):
+                    summary[policy][k] = mean(c[k] for c in group)
+                for outcome in ("off", "busy", "miss", "hit"):
+                    summary[policy]["probes_"+outcome] = sum(p["result"] == outcome
+                                                            for c in group for p in c["probes"])
+            if "sp" in group[0]:
                 summary[policy].update(early_launches=group[0]["sp"]["early"],
                                        spread_count=abs(group[0]["total_count"]-group[1]["total_count"]))
                 for k in ("consumer_count", "exposed_pi_count", "d_last_head"):
