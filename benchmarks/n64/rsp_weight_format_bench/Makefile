@@ -10,7 +10,7 @@ N64_ROM_SAVETYPE = sram256k
 N64_ROM_TITLE = "T64 RSP WFmt"
 CFLAGS += -I. -I.. -O2 -fno-fast-math -ffp-contract=off
 include $(N64_INST)/include/n64.mk
-LDFLAGS += --wrap=debug_assert_func_f
+T64_BUILD_SHA ?= $(shell git rev-parse --short=8 HEAD)
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
 UCODES = rsp_wfmt_w16 rsp_wfmt_w8_lpv rsp_wfmt_w8_luv rsp_wfmt_w4_serial rsp_wfmt_w4_grouped rsp_wfmt_w4_swpipe rsp_wfmt_w4_dualfill \
@@ -19,10 +19,15 @@ UCODES = rsp_wfmt_w16 rsp_wfmt_w8_lpv rsp_wfmt_w8_luv rsp_wfmt_w4_serial rsp_wfm
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
        $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
 OBJS += $(BUILD_DIR)/t64_status.o
-CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
+CFLAGS += -DT64_BUILD_SHA=\"$(T64_BUILD_SHA)\"
 
 HOST_CC ?= cc
 .PHONY: all clean generate test
+q8_block_test.z64: $(BUILD_DIR)/q8_block_test.elf
+q8_block_test.z64: N64_ROM_TITLE = "T64 Signed Q8 Dot"
+q8_block_test.z64: N64_ROM_SAVETYPE =
+$(BUILD_DIR)/q8_block_test.elf: $(BUILD_DIR)/q8_block_test.o $(BUILD_DIR)/rsp_wfmt_q8_block.o
+
 test: all $(BUILD_DIR)/test_tile_overlap_host
 	python3 predict_pipe.py --check > /dev/null
 	python3 test_lowbit.py
@@ -43,6 +48,7 @@ $(BUILD_DIR)/fsroot/weights.bin: gen_pi_fixture.py
 	@mkdir -p $(dir $@)
 	python3 gen_pi_fixture.py $@
 $(BUILD_DIR)/rsp_weight_format_bench.elf: $(OBJS)
+$(BUILD_DIR)/rsp_weight_format_bench.elf: LDFLAGS += --wrap=debug_assert_func_f
 $(BUILD_DIR)/main.o: main.c tile_overlap_math.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -53,7 +59,7 @@ $(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 clean:
-	rm -rf obj rsp_weight_format_bench.z64 rsp_weight_format_bench.*elf $(addsuffix .S,$(UCODES))
+	rm -rf obj rsp_weight_format_bench.z64 rsp_weight_format_bench.*elf q8_block_test.z64 $(addsuffix .S,$(UCODES))
 -include $(wildcard $(BUILD_DIR)/*.d)
 
 
