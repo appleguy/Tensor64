@@ -360,6 +360,24 @@ def dense_head_period(receipt):
                 prep_count=receipt["vector_prep"]["total"], split_residues=receipt["splits"])
 
 
+def count32_elapsed(start, end):
+    """Forward distance between two raw CP0 Count stamps."""
+    return (end - start) & ((1 << 32) - 1)
+
+
+def dense_head_through_merge(case):
+    """Validate the same short wall/gap/merge sequence as the receipt decoder."""
+    merge = case["global"]
+    wall = count32_elapsed(case["start"], case["end"])
+    gap = count32_elapsed(case["end"], merge["lo"])
+    duration = count32_elapsed(merge["lo"], merge["hi"])
+    total = wall + gap + duration
+    if (not wall or not duration or total >= 1 << 31
+            or (wall, gap, duration) != (case["total"], merge["gap"], merge["total"])):
+        raise ValueError("invalid measured head or merge boundary")
+    return total
+
+
 def dense_head_full(receipt):
     """Read matched 32k dense-head wall, measured merge, and one vector prep."""
     receipt = receipt.get("result", receipt)
@@ -377,12 +395,11 @@ def dense_head_full(receipt):
     totals = {mode: [] for mode in dict.fromkeys(order)}
     for case in cases:
         merge = case["global"]
-        if (case["total"] != case["end"] - case["start"] or merge["lo"] < case["end"]
-                or merge["hi"] < merge["lo"] or merge["total"] != merge["hi"] - merge["lo"]
-                or merge["gap"] != merge["lo"] - case["end"] or prep < 0):
-            raise ValueError("invalid measured head or merge boundary")
+        total = dense_head_through_merge(case)
+        if prep < 0:
+            raise ValueError("invalid measured vector preparation")
         winners.add((merge["winner"], merge["value_bits"], merge["ties"]))
-        totals[case["mode"]].append(merge["hi"] - case["start"] + prep)
+        totals[case["mode"]].append(total + prep)
     if len(winners) != 1:
         raise ValueError("expected matching global winner and tie count")
     for mode, counts in totals.items():
