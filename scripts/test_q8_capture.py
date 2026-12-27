@@ -535,6 +535,29 @@ class Capture(unittest.TestCase):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("cadence", raw.replace(old, new, 1))
 
+    def test_cadence_residuals_use_correct_arms_without_consumer(self):
+        import q8_sd_replay
+        raw = sd_fixture(True)
+        controls = {"fits": []}
+        for tick in (10, 12):
+            arms = [dict(background_kib=kib, background_bytes=2**21, full_bundle=full,
+                         consumer_count_per_equivalent=consumer, first_pi_start=tick, first_ready=tick,
+                         background_before_first_pi=2048//kib if full else 0, total=tick+consumer,
+                         seventh_head=tick, final_head=tick, last_ready=tick, issue_count=tick,
+                         observe_count=tick, polls=tick)
+                    for kib in (16, 32, 64) for full in (True, False) for consumer in (0, 50)]
+            controls["fits"].append({"arms": arms})
+        checked = q8_sd_replay.cadence(raw, controls)
+        self.assertEqual(len(checked["samples"]), 12)
+        for trial in checked["samples"]:
+            t = trial["actual"]["total"]
+            self.assertEqual(trial["residual"]["total"], [t-12, t-10])
+            self.assertEqual(trial["scenarios"]["background_before_first_pi"],
+                             [2048//trial["background_kib"] if trial["case"].startswith("full") else 0]*2)
+        controls["fits"][0]["arms"].pop(0)
+        with self.assertRaisesRegex(ValueError, "missing or duplicate"):
+            q8_sd_replay.cadence(raw, controls)
+
     def test_sd_tick_replay_uses_each_arm_observations(self):
         import q8_sd_replay
         result, inputs = q8_sd_replay.compare(sd_fixture())

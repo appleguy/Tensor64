@@ -70,12 +70,64 @@ def compare(data):
                 samples=summaries, pairs=pairs), observations
 
 
+def cadence(data, controls):
+    """Score actual ABBA trials against the frozen zero-consumer predictions."""
+    checked = logs.verify("cadence", data)
+    if not checked["timing_usable"]:
+        raise ValueError(f"SD measurement unavailable: {checked['reason']}")
+    samples = []
+    for case in checked["cases"]:
+        kib, name = case["burst_bytes"] // 1024, case["case"]
+        full = name.startswith("full")
+        scenarios = []
+        for fit in controls["fits"]:
+            matches = [r for r in fit["arms"] if r["background_kib"] == kib
+                       and r["background_bytes"] == case["background_bytes"]
+                       and r["consumer_count_per_equivalent"] == 0 and r["full_bundle"] == full]
+            if len(matches) != 1:
+                raise ValueError(f"missing or duplicate control for {kib} KiB {name}")
+            scenarios.append(matches[0])
+        if not scenarios:
+            raise ValueError("no frozen scenarios")
+        transfers = case["transfers"]
+        first = next(i for i, tr in enumerate(transfers) if tr["kind"] == "expert")
+        actual = dict(background_before_first_pi=first, first_pi_start=transfers[first]["start"],
+                      first_ready=case["band_ready_ticks"][0], last_ready=case["band_ready_ticks"][-1],
+                      seventh_head=case["observed_ticks"][6], final_head=case["observed_ticks"][-1],
+                      total=case["total_count"], issue_count=case["issue_count"],
+                      observe_count=case["observe_count"], polls=case["polls"])
+        predicted, residual = {}, {}
+        for key, value in actual.items():
+            values = [arm[key] for arm in scenarios]
+            low, high = min(values), max(values)
+            predicted[key] = [low, high]
+            residual[key] = [value-high, value-low]
+        samples.append(dict(case=name, background_kib=kib, actual=actual, scenarios=predicted,
+                            residual=residual,
+                            background_pi=sum(t["end"]-t["start"] for t in transfers
+                                              if t["kind"] != "expert"),
+                            expert_pi=sum(t["end"]-t["start"] for t in transfers
+                                          if t["kind"] == "expert")))
+    pairs = []
+    for pair in checked["pairs"]:
+        saved = pair["full_mean_count"] - pair["band_mean_count"]
+        pairs.append(dict(**pair, saved_count=saved, saved_ms=saved*1000/tick.TICK_HZ,
+                          saved_percent=100*saved/pair["full_mean_count"]))
+    return dict(count_hz=tick.TICK_HZ, scope="held-out background cadence, no consumer",
+                fits=len(controls["fits"]), samples=samples, pairs=pairs)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("usb", help="USB log or - to read the raw stream")
-    p.add_argument("--observations", type=Path, help="write Tick case inputs, no raw data")
+    options = p.add_mutually_exclusive_group()
+    options.add_argument("--observations", type=Path, help="write Tick case inputs, no raw data")
+    options.add_argument("--cadence-controls", type=Path, help="compare the cadence ROM with frozen fits")
     args = p.parse_args()
     raw = sys.stdin.buffer.read() if args.usb == "-" else Path(args.usb).read_bytes()
+    if args.cadence_controls:
+        print(json.dumps(cadence(raw, json.loads(args.cadence_controls.read_text())), indent=2))
+        return
     result, observations = compare(raw)
     if args.observations:
         with args.observations.open("x") as output:
