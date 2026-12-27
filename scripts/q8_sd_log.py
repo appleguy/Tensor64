@@ -13,6 +13,9 @@ CADENCE_END = "SDOV,END,mode=image_c,cases=12,errors=0"
 CADENCE_PLAN = "SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16"
 CONSUMER_PLAN = ("SDOV,CONSUMER_PLAN,background=2097152,bursts=16384/32768,"
                  "guard=16,empty_limit=512")
+VOLUME_PLAN = ("SDOV,VOLUME_PLAN,background=0/1048576/1572864,burst=32768,"
+               "guard=16,empty_limit=512")
+VOLUMES = (0, 1 << 20, 3 << 19)
 CONSUMER_CASES = ("off0", "on1", "on2", "off3")
 INTERVALS = (16384, 32768, 65536)
 FALLBACK = "SDOV,END,mode=fallback,cases=0,errors=0"
@@ -197,13 +200,14 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None):
                 observed_ticks=observed, band_ready_ticks=ready, transfers=pi, **detail)
 
 
-def verify(lines, *, cadence=False, consumer=False):
+def verify(lines, *, cadence=False, consumer=False, volume=False):
+    consumer = consumer or volume
     rows = iter(lines)
     if next(rows, "") != BOOT:
         raise ValueError("wrong SD overlap image")
     if cadence and next(rows, "") != CADENCE_PLAN:
         raise ValueError("wrong background cadence plan")
-    if consumer and next(rows, "") != CONSUMER_PLAN:
+    if consumer and next(rows, "") != (VOLUME_PLAN if volume else CONSUMER_PLAN):
         raise ValueError("wrong consumer plan")
     if lines[-1] == FALLBACK:
         reason = record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
@@ -217,10 +221,15 @@ def verify(lines, *, cadence=False, consumer=False):
     cases, deltas = [], []
     cal = calibration(rows) if consumer else None
     plans = [(2**21, n) for n in INTERVALS] if cadence else [(0, BURST), (2**21, BURST)]
-    if consumer:
+    if volume:
+        plans = [(n, 32768) for n in VOLUMES]
+    elif consumer:
         plans = [(2**21, n) for n in INTERVALS[:2]]
     for bg, stride in plans:
-        if (cadence or consumer) and record(next(rows, ""), "CADENCE", "burst")["burst"] != stride:
+        if volume:
+            if record(next(rows, ""), "VOLUME", "bg burst") != dict(bg=bg, burst=stride):
+                raise ValueError("unexpected background volume")
+        elif (cadence or consumer) and record(next(rows, ""), "CADENCE", "burst")["burst"] != stride:
             raise ValueError("unexpected background cadence")
         group = [trial(rows, name, bg, lba, stride, cal=cal)
                  for name in (CONSUMER_CASES if consumer else CASES)]
@@ -242,7 +251,7 @@ def verify(lines, *, cadence=False, consumer=False):
                            band_mean_count=mean(t["total_count"] for t in band),
                            full_first_count=mean(t["band_ready_ticks"][0] for t in full),
                            band_first_count=mean(t["band_ready_ticks"][0] for t in band)))
-    if next(rows, "") != (CADENCE_END if cadence else END) or next(rows, None) is not None:
+    if next(rows, "") != (CADENCE_END if cadence or volume else END) or next(rows, None) is not None:
         raise ValueError("unexpected SD terminal or trailing records")
     if consumer:
         return dict(mode="image_c", timing_usable=True, lba=lba, cases=cases, calibration=cal,
