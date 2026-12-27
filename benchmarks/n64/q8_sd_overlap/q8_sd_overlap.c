@@ -1815,6 +1815,8 @@ int main(void)
     t64_crash_recovery_install();
 #ifdef SDOV_ORDER
     t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
+#elif defined(SDOV_FACTOR)
+    t64_status_init("q8_sd_gated_factor", T64_BUILD_SHA);
 #elif defined(SDOV_CROSS)
     t64_status_init("q8_sd_gated_cross", T64_BUILD_SHA);
 #elif defined(SDOV_PLACE)
@@ -1883,7 +1885,9 @@ int main(void)
 #ifdef SDOV_RSP
 #ifdef SDOV_PLACE
     debugf("SDOV,PLACE_PLAN,arms="
-#ifdef SDOV_CROSS
+#ifdef SDOV_FACTOR
+           "aa0/ab1/bb2/ba3/ba4/bb5/ab6/aa7"
+#elif defined(SDOV_CROSS)
            "original0/cross1/cross2/original3"
 #else
            "normal0/swap1/swap2/normal3"
@@ -1891,7 +1895,9 @@ int main(void)
            ",a_offset=2448,b_offset=4896,"
            "bands=12,calls_per_band=16,pi=idle,clear=0x%08lx\n",
            (unsigned long)(uintptr_t)rsp_consume_clear);
-#ifdef SDOV_CROSS
+#ifdef SDOV_FACTOR
+    debugf("SDOV,FACTOR_PLAN,codes=first,scales=second,weights=both,classes=post_sweep\n");
+#elif defined(SDOV_CROSS)
     debugf("SDOV,CROSS_PLAN,weights=ordinal,slots=ordinal,input=original/cross,classes=post_sweep\n");
 #endif
 #elif defined(SDOV_DUO)

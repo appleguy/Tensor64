@@ -64,6 +64,15 @@ typedef struct {
     float scales[RSP_DOWN_BLOCKS];
 } rsp_gated_reference;
 
+#ifdef SDOV_FACTOR
+static void rsp_gated_mix(rsp_gated_reference *mixed, const rsp_gated_reference *codes,
+                          const rsp_gated_reference *scales)
+{
+    memcpy(mixed->codes, codes->codes, sizeof(mixed->codes));
+    memcpy(mixed->scales, scales->scales, sizeof(mixed->scales));
+}
+#endif
+
 #ifdef SDOV_PLACE
 static void rsp_place_upload(unsigned slot, const rsp_gated_reference *input)
 {
@@ -228,6 +237,19 @@ static unsigned rsp_gated_smoke(void)
         bad += rsp_place_check(slot, &saved[i]);
     }
     bad += memcmp(&saved[0], &saved[1], sizeof(saved[0])) == 0;
+#ifdef SDOV_FACTOR
+    /* The final smoke band uses down geometry. Check both mixed planes on it. */
+    for (unsigned i = 0; i < DUO_BUNDLES; ++i) {
+        rsp_gated_reference mixed;
+        unsigned other = i ^ 1;
+        rsp_gated_mix(&mixed, &saved[i], &saved[other]);
+        rsp_place_upload(i, &mixed);
+        rsp_place_select(i);
+        int winner = rsp_consume_clear(band, RSP_DOWN_BLOCKS, logits[BANDS - 1]);
+        bad += winner < 0 || rsp_compare_input(band, RSP_DOWN_BLOCKS, logits[BANDS - 1],
+                                                winner, true, saved[i].codes, saved[other].scales);
+    }
+#endif
 #endif
     rsp_select_base_input();
 #ifdef __mips__
