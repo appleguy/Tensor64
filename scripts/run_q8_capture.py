@@ -167,6 +167,8 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
     if wire.exchange(b"v") != b"SCv2":
         raise ValueError("unexpected cart identifier")
     receipt["firmware"] = struct.unpack(">HHI", wire.exchange(b"V"))
+    if tuple(receipt.get("expected_firmware", receipt["firmware"])) != receipt["firmware"]:
+        raise ValueError("firmware changed since the previous operation")
     checkpoint("check_resident")
     length, wanted = IMAGES[start]
     if digest(wire.exchange(b"m", 0, length)) != wanted:
@@ -208,7 +210,30 @@ def run(args, *, session, serial, revision, physical=False):
                    started_utc=utc(), state="unverified", serial=args.serial, target=target,
                    reservation=os.environ.get("T64_SC64_RESERVATION_NAME"),
                    revision=revision, automatic_restore=False, config_expected=CONFIG)
-    if args.after:
+    if args.after_rejected_split:
+        # A human-reviewed terminal can establish *which image to look for*.
+        # Do not promote the failed capture or reuse its timing. The locked
+        # transition must still read back the image, firmware, config and SRAM
+        # before issuing any AUX command, even PING.
+        failed = args.after_rejected_split
+        previous = json.loads(failed.read_text())
+        start = "reduce"
+        if (target not in ("select", "idle") or args.after or
+                previous.get("status") != "failed" or previous.get("phase") != "capture" or
+                previous.get("error") != "ValueError: stage sum differs from band_total" or
+                previous.get("action") != "capture" or previous.get("start") != "idle" or
+                previous.get("target") != start or previous.get("readback_verified") is not True or
+                previous.get("evidence") != mode + "-attempt" or
+                previous.get("serial") != args.serial or not previous.get("firmware") or
+                previous.get("rom_zhash") != IMAGES[start][1] or not previous.get("sram_before")):
+            raise ValueError("expected the reviewed reducer split failure")
+        diagnostic = logs.verify(start, failed.with_name("usb.log").read_bytes(),
+                                 diagnose_splits=True)
+        if diagnostic["stage_timing"] != "rejected":
+            raise ValueError("the log does not reproduce the split failure")
+        receipt.update(rejected_split=str(failed), rejected_residuals=diagnostic["residuals"],
+                       expected_sram=previous["sram_before"], expected_firmware=previous["firmware"])
+    elif args.after:
         previous = json.loads(args.after.read_text())
         start = previous.get("target")
         if (start not in IMAGES or start in ("idle", target) or
@@ -221,8 +246,8 @@ def run(args, *, session, serial, revision, physical=False):
                 previous["sram_before"] != previous.get("sram_after")):
             raise ValueError("previous receipt does not establish a successful matching run")
         receipt["expected_sram"] = previous["sram_after"]
-    if target == "idle" and not args.after:
-        raise ValueError("restoration requires the completed capture receipt")
+    elif target == "idle":
+        raise ValueError("restoration requires the preceding receipt")
     image = load_image(target, args.rom)
     receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
                    rom_bytes=len(image), timeout_seconds=args.timeout)
@@ -272,14 +297,18 @@ def main(argv=None, *, source_revision=None):
     replay.add_argument("fixture", choices=logs.TERMINALS)
     replay.add_argument("log", help="recorded USB text, or - for a local stream")
     replay.add_argument("--rom", type=Path, help="also check the local operator image")
+    replay.add_argument("--diagnose-splits", action="store_true",
+                        help="report a rejected reducer's timer residuals without accepting them")
     for action in ("capture", "restore"):
         command = sub.add_parser(action, help="operator only, requires separate authorization")
         if action == "capture":
             command.add_argument("fixture", choices=sorted(set(IMAGES) - {"idle"}))
         else:
             command.set_defaults(fixture="idle")
-        command.add_argument("--after", type=Path, required=action == "restore",
-                             help="completed preceding capture.json on this console")
+        prior = command.add_mutually_exclusive_group(required=action == "restore")
+        prior.add_argument("--after", type=Path, help="completed preceding capture.json")
+        prior.add_argument("--after-rejected-split", type=Path,
+                           help="operator-reviewed, complete reducer terminal with rejected timing")
         command.add_argument("--serial", required=True)
         command.add_argument("--rom", required=True, type=Path)
         command.add_argument("--out", required=True, type=Path, help="new evidence directory")
@@ -291,7 +320,7 @@ def main(argv=None, *, source_revision=None):
                 parser.error("no operator image registered for this fixture")
             load_image(args.fixture, args.rom)
         data = sys.stdin.buffer.read() if args.log == "-" else Path(args.log).read_bytes()
-        result = logs.verify(args.fixture, data)
+        result = logs.verify(args.fixture, data, diagnose_splits=args.diagnose_splits)
         print(json.dumps({"evidence": "offline-replay", "result": result}, indent=2))
         return
     if not re.fullmatch("SC64[A-Za-z0-9]+", args.serial):
