@@ -17,7 +17,7 @@ PAYLOAD = $(SOURCE_DIR)/../q8_pi_capture/payload.py
 all: q8_sd_overlap.z64
 
 # The packer excludes the 4 KiB boot header from --offset.
-q8_sd_overlap.z64 q8_sd_cadence.z64: %.z64: $(BUILD_DIR)/%.elf $(BUILD_DIR)/payload.bin $(SOURCE_DIR)/Makefile
+q8_sd_overlap.z64 q8_sd_cadence.z64 q8_sd_consumer.z64: %.z64: $(BUILD_DIR)/%.elf $(BUILD_DIR)/payload.bin $(SOURCE_DIR)/Makefile
 	$(N64_SYM) $< $<.sym
 	$(N64_OBJCOPY) --strip-all $< $<.stripped
 	$(N64_ELFCOMPRESS) -o $(dir $<) -c 0 $<.stripped
@@ -25,13 +25,19 @@ q8_sd_overlap.z64 q8_sd_cadence.z64: %.z64: $(BUILD_DIR)/%.elf $(BUILD_DIR)/payl
 
 $(BUILD_DIR)/q8_sd_overlap.elf: $(BUILD_DIR)/q8_sd_overlap.o
 $(BUILD_DIR)/q8_sd_cadence.elf: $(BUILD_DIR)/q8_sd_cadence.o
-$(BUILD_DIR)/q8_sd_overlap.elf $(BUILD_DIR)/q8_sd_cadence.elf: $(BUILD_DIR)/crash_recovery.o \
+q8_sd_consumer.z64: N64_ROM_TITLE = "T64 Q8 SD Consumer"
+$(BUILD_DIR)/q8_sd_consumer.elf: $(BUILD_DIR)/q8_sd_consumer.o
+$(BUILD_DIR)/q8_sd_overlap.elf $(BUILD_DIR)/q8_sd_cadence.elf $(BUILD_DIR)/q8_sd_consumer.elf: $(BUILD_DIR)/crash_recovery.o \
                               $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/t64_status_romfs.o
-$(BUILD_DIR)/q8_sd_overlap.elf $(BUILD_DIR)/q8_sd_cadence.elf: LDFLAGS += --wrap=debug_assert_func_f
+$(BUILD_DIR)/q8_sd_overlap.elf $(BUILD_DIR)/q8_sd_cadence.elf $(BUILD_DIR)/q8_sd_consumer.elf: LDFLAGS += --wrap=debug_assert_func_f
 
 $(BUILD_DIR)/q8_sd_cadence.o: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -DSDOV_CADENCE -c $< -o $@
+
+$(BUILD_DIR)/q8_sd_consumer.o: $(SOURCE_DIR)/q8_sd_overlap.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DSDOV_CADENCE -DSDOV_CONSUMER -c $< -o $@
 
 $(BUILD_DIR)/q8_sd_overlap.o: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
