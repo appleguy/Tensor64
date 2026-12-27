@@ -120,12 +120,12 @@ def payload_windows(capture, *, mixed=False, launch_origin=None, reference=None)
     return windows
 
 
-def video_config(record, mixed=False, anchor=False):
+def video_config(record, mixed=False, anchor=False, holdout=False):
     row = record("Q8PI,VI_CONFIG", "v_video v_sync start end active_target blank_target")
     d = {k: trace.uint(v, 32 if k == "v_video" else 10) for k, v in row.items()}
     start, end = (d["v_video"] >> 16) & 1023, d["v_video"] & 1023
     if mixed:
-        targets = (386, 130) if anchor else (370, 112)
+        targets = (390, 134) if holdout else (386, 130) if anchor else (370, 112)
         if ((start, end, d["start"], d["end"], d["v_sync"]) != (146, 402, 146, 402, 525)
                 or (d["active_target"], d["blank_target"]) != targets):
             raise ValueError("incorrect mixed VI config")
@@ -210,9 +210,9 @@ def phase_span(record, config, case, *, probe=False, mixed=False, anchor=False):
     return dict(phase=phase, on=on, target=target, vi_in=raw_in, vi_out=raw_out, **extra)
 
 
-def verify(lines, *, phase=False, mixed=False, anchor=False, dither=False):
+def verify(lines, *, phase=False, mixed=False, anchor=False, dither=False, holdout=False):
     """Validate a PI guest, retaining emulator probes apart from timings."""
-    anchor = anchor or dither
+    anchor = anchor or dither or holdout
     mixed = mixed or anchor
     phase = phase or mixed
     terminal = PHASE_END if phase else END
@@ -245,7 +245,7 @@ def verify(lines, *, phase=False, mixed=False, anchor=False, dither=False):
             raise ValueError("inconsistent Count diagnostic")
         diagnostics[arm] = d
 
-    config = video_config(record, mixed, anchor) if phase else None
+    config = video_config(record, mixed, anchor, holdout) if phase else None
     if dither:
         params = record("Q8PI,DITHER_CONFIG", "low_target high_target edge")
         if params != dict(low_target="128", high_target="132", edge="146"):

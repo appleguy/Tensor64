@@ -40,6 +40,7 @@ IMAGES = {
     "join": (507904, "c97e6ebacd448c919ea852f299689a4555a3219f1ce7a21b22cf3a49eca54608"),
     "anchor": (507904, "979ff87026ffdf8517c69557e9f1e79db4f6e09615f21963e392e08028d73134"),
     "dither": (507904, "e8ea3f0ae92f39abc6098564dd3a13deaa51cf463e2010a1a54ac92f69e87572"),
+    "holdout": (507904, "7193d1a1005aba4488b4bbe9032560f10d04d074fefbcea6e248a512ff1bc906"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).
 # Direct ROM, 256-kbit SRAM, no ROM shadow or extension. Compare only.
