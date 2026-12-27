@@ -153,10 +153,32 @@ static unsigned rsp_live_check_scales(void)
 #include "q8_sd_rsp_cache.inc"
 #endif
 
+#ifdef SDOV_CROSS
+typedef struct {
+    unsigned dot_zero, dot_pow2, weight_pow2, mul_zero, mul_pow2;
+    unsigned term_zero, term_pow2, acc_zero, logit_zero;
+} rsp_cross_stats;
+
+static bool rsp_normal_power_two(float value)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    bits &= 0x7fffffffu;
+    return bits >= 0x00800000u && bits < 0x7f800000u && !(bits & 0x007fffffu);
+}
+#endif
+
 /* Independent round-to-FP32 scalar evaluation in logical row/K order. */
+#ifdef SDOV_CROSS
+static unsigned rsp_compare_count(const uint8_t *band, unsigned blocks,
+                                  const float logits[RSP_ROWS], int winner, bool smoke,
+                                  const int16_t input[][RSP_K], const float *input_scales,
+                                  rsp_cross_stats *stats)
+#else
 static unsigned rsp_compare_input(const uint8_t *band, unsigned blocks,
                                   const float logits[RSP_ROWS], int winner, bool smoke,
                                   const int16_t input[][RSP_K], const float *input_scales)
+#endif
 {
     float expected[RSP_ROWS];
     const uint8_t *scales = band + RSP_ROWS * blocks * RSP_K;
@@ -175,9 +197,29 @@ static unsigned rsp_compare_input(const uint8_t *band, unsigned blocks,
             }
             unsigned i = 2 * ((tile * RSP_GROUPS + group) * RSP_LANES + lane);
             float scale = (1024u + 256u * (scales[i] & 3u) + scales[i + 1]) / 65536.0f;
-            result += dot * (input_scales[block] * scale);
+            float mul = input_scales[block] * scale;
+            float term = dot * mul;
+            result += term;
+#ifdef SDOV_CROSS
+            if (stats) {
+                stats->dot_zero += dot == 0;
+                stats->dot_pow2 += rsp_normal_power_two((float)dot);
+                stats->weight_pow2 += rsp_normal_power_two(scale);
+                stats->mul_zero += mul == 0.0f;
+                stats->mul_pow2 += rsp_normal_power_two(mul);
+                stats->term_zero += term == 0.0f;
+                stats->term_pow2 += rsp_normal_power_two(term);
+                stats->acc_zero += result == 0.0f;
+            }
+#endif
         }
         expected[row] = result;
+#ifdef SDOV_CROSS
+        if (stats)
+            stats->logit_zero += result == 0.0f;
+        if (!logits)
+            continue;
+#endif
         if (memcmp(&result, logits + row, sizeof(result)) != 0) {
 #ifdef __mips__
             static unsigned examples;
@@ -195,8 +237,21 @@ static unsigned rsp_compare_input(const uint8_t *band, unsigned blocks,
             ++bad;
         }
     }
+#ifdef SDOV_CROSS
+    if (!logits)
+        return bad;
+#endif
     return bad + (winner != (int)rsp_winner(expected));
 }
+
+#ifdef SDOV_CROSS
+static unsigned rsp_compare_input(const uint8_t *band, unsigned blocks,
+                                  const float logits[RSP_ROWS], int winner, bool smoke,
+                                  const int16_t input[][RSP_K], const float *input_scales)
+{
+    return rsp_compare_count(band, blocks, logits, winner, smoke, input, input_scales, NULL);
+}
+#endif
 
 static unsigned rsp_compare(const uint8_t *band, unsigned blocks,
                             const float logits[RSP_ROWS], int winner, bool smoke)

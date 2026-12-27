@@ -36,14 +36,19 @@ static unsigned duo_place_prepare(rsp_gated_reference prepared[DUO_BUNDLES],
     return bad;
 }
 
-static bool duo_place_measure(const char *name, unsigned swap,
+static bool duo_place_measure(const char *name, unsigned alternate,
                               const rsp_gated_reference prepared[DUO_BUNDLES],
                               const rsp_gated_reference reference[DUO_BUNDLES])
 {
+#ifdef SDOV_CROSS
+    const unsigned swap = 0, cross = alternate;
+#else
+    const unsigned swap = alternate, cross = 0;
+#endif
     place_band bands[DUO_BUNDLES][DOWN_BANDS];
     unsigned operand_bad = 0, logit_bad = 0, payload_bad = 0, guard_bad = 0;
     for (unsigned expert = 0; expert < DUO_BUNDLES; ++expert)
-        rsp_place_upload(expert ^ swap, &prepared[expert]);
+        rsp_place_upload(expert ^ swap, &prepared[expert ^ cross]);
     bool idle_before = pi_idle();
     if (!idle_before) {
         debugf("SDOV,PLACE_END,case=%s,operand_bad=0,logit_bad=0,payload_bad=0,guard_bad=0,pi_idle=0,errors=1\n",
@@ -68,22 +73,34 @@ static bool duo_place_measure(const char *name, unsigned swap,
     enable_interrupts();
     bool idle_after = pi_idle();
     debugf("SDOV,PLACE_CASE,case=%s,swap=%u,bands=24,calls=384\n", name, swap);
+#ifdef SDOV_CROSS
+    debugf("SDOV,CROSS_CASE,case=%s,cross=%u\n", name, cross);
+#endif
     for (unsigned expert = 0; expert < DUO_BUNDLES; ++expert) {
         const duo_bundle *bundle = &bundles[expert];
         const unsigned slot = expert ^ swap;
-        const rsp_gated_reference *expected = &reference[expert];
+        const unsigned input = expert ^ cross;
+        const rsp_gated_reference *expected = &reference[input];
         for (unsigned band = 0, offset = PLACE_DOWN_OFFSET; band < DOWN_BANDS; ++band) {
             const place_band *b = &bands[expert][band];
             const float *logits = rsp_logits[expert * BANDS + GATE_BANDS + band];
             unsigned bad = b->winner < 0 ? 1 : rsp_compare_input(bundle->oracle + offset,
                 RSP_DOWN_BLOCKS, logits, b->winner, false, expected->codes, expected->scales);
             logit_bad += bad;
-            debugf("SDOV,PLACE_BAND,case=%s,expert=%u,band=%u,slot=%u,lo=%lu,hi=%lu,winner=%d,bad=%u\n",
+            debugf("SDOV,PLACE_BAND,case=%s,expert=%u,band=%u,slot=%u,lo=%lu,hi=%lu,winner=%d,bad=%u"
+#ifdef SDOV_CROSS
+                   ",input=%c"
+#endif
+                   "\n",
                    name, expert, GATE_BANDS + band, slot, (unsigned long)b->time.start,
-                   (unsigned long)b->time.end, b->winner, bad);
+                   (unsigned long)b->time.end, b->winner, bad
+#ifdef SDOV_CROSS
+                   , 'a' + input
+#endif
+                   );
             offset += DOWN_BYTES;
         }
-        operand_bad += rsp_place_check(slot, &prepared[expert]);
+        operand_bad += rsp_place_check(slot, &prepared[input]);
         for (unsigned i = 0; i < SD_BYTES; ++i)
             payload_bad += bundle->ram[i] != bundle->oracle[i];
         guard_bad += guard_errors(bundle->ram, SD_BYTES);
@@ -94,9 +111,42 @@ static bool duo_place_measure(const char *name, unsigned swap,
     return errors == 0;
 }
 
+#ifdef SDOV_CROSS
+static void duo_cross_classes(const rsp_gated_reference reference[DUO_BUNDLES])
+{
+    for (unsigned expert = 0; expert < DUO_BUNDLES; ++expert) {
+        for (unsigned input = 0; input < DUO_BUNDLES; ++input) {
+            const rsp_gated_reference *v = &reference[input];
+            unsigned code_zero = 0, scale_zero = 0, scale_pow2 = 0;
+            rsp_cross_stats stats = {0};
+            for (unsigned b = 0; b < RSP_DOWN_BLOCKS; ++b) {
+                scale_zero += v->scales[b] == 0.0f;
+                scale_pow2 += rsp_normal_power_two(v->scales[b]);
+                for (unsigned k = 0; k < RSP_K; ++k)
+                    code_zero += v->codes[b][k] == 0;
+            }
+            for (unsigned offset = PLACE_DOWN_OFFSET; offset < SD_BYTES; offset += DOWN_BYTES)
+                rsp_compare_count(bundles[expert].oracle + offset, RSP_DOWN_BLOCKS, NULL, -1,
+                                  false, v->codes, v->scales, &stats);
+            debugf("SDOV,CROSS_CLASS,weights=%c,input=%c,codes=%u,code_zero=%u,scales=%u,scale_zero=%u,"
+                   "scale_pow2=%u,dots=%u,dot_zero=%u,dot_pow2=%u,weight_pow2=%u,mul_zero=%u,"
+                   "mul_pow2=%u,term_zero=%u,term_pow2=%u,acc_zero=%u,logit_zero=%u\n",
+                   'a' + expert, 'a' + input, GATED_ROWS, code_zero, RSP_DOWN_BLOCKS, scale_zero, scale_pow2,
+                   DOWN_BANDS * RSP_ROWS * RSP_DOWN_BLOCKS, stats.dot_zero, stats.dot_pow2,
+                   stats.weight_pow2, stats.mul_zero, stats.mul_pow2, stats.term_zero,
+                   stats.term_pow2, stats.acc_zero, stats.logit_zero);
+        }
+    }
+}
+#endif
+
 static unsigned duo_place_suite(unsigned *cases, bool original)
 {
+#ifdef SDOV_CROSS
+    static const char *const names[] = {"original0", "cross1", "cross2", "original3"};
+#else
     static const char *const names[] = {"normal0", "swap1", "swap2", "normal3"};
+#endif
     rsp_gated_reference prepared[DUO_BUNDLES], reference[DUO_BUNDLES];
     debugf("SDOV,PLACE_LAYOUT,source=%s,code_a=0x%08lx,scale_a=0x%08lx,code_b=0x%08lx,scale_b=0x%08lx,"
            "weights_a=0x%08lx,weights_b=0x%08lx,logits_a=0x%08lx,logits_b=0x%08lx\n",
@@ -123,6 +173,9 @@ static unsigned duo_place_suite(unsigned *cases, bool original)
             return 1;
     }
     rsp_select_base_input();
+#ifdef SDOV_CROSS
+    duo_cross_classes(reference);
+#endif
     return 0;
 }
 

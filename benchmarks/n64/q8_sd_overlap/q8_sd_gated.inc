@@ -147,6 +147,16 @@ static unsigned rsp_gated_smoke(void)
     q8_scales[1] = reference.scales[1];
     edge_bad += q8_head_dot(q8_row, q8_codes, q8_scales) !=
                 (-3 * q8_codes[RSP_K + 3]) * q8_scales[1];
+#ifdef SDOV_CROSS
+    rsp_cross_stats stats = {0};
+    const unsigned terms = RSP_ROWS * RSP_DOWN_BLOCKS;
+    memset(band, 0, DOWN_BYTES);
+    edge_bad += rsp_compare_count(band, RSP_DOWN_BLOCKS, NULL, -1, false,
+                                  reference.codes, reference.scales, &stats);
+    edge_bad += stats.dot_zero != terms || stats.weight_pow2 != terms ||
+                stats.term_zero != terms || stats.acc_zero != terms ||
+                stats.logit_zero != RSP_ROWS || stats.dot_pow2 || stats.term_pow2;
+#endif
     bad += edge_bad;
 
 #ifdef SDOV_ORDER
