@@ -16,6 +16,15 @@ case "${1:-}" in
     "") group=rsp ;;
     --score) group=observed ;;
     --windows) group=windows ;;
+    --transfer)
+        for mode in same pooled; do
+            run_case "transfer-k144-$mode" 144 &
+            pid=$!
+            run_case "transfer-k160-$mode" 160
+            wait "$pid"
+        done
+        run_case transfer-k160-fixed 160
+        exit 0 ;;
     --distinct)
         for mode in dat host both; do
             run_case "distinct-k144-$mode" 144 &
@@ -24,7 +33,7 @@ case "${1:-}" in
             wait "$pid"
         done
         exit 0 ;;
-    *) echo 'expected no argument, --score, --windows or --distinct' >&2; exit 2 ;;
+    *) echo 'expected no argument, --score, --windows, --transfer or --distinct' >&2; exit 2 ;;
 esac
 run_case "$group-tile" &
 pid=$!

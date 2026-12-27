@@ -15,6 +15,7 @@ from .resident_chain import dense_costs, transform
 from .resident_score import groups, compute_profile, paired
 from .window_service import isolated_service
 from .window_diagnostics import decision
+from .window_compute import profiles as transfer_profiles
 
 
 def serial():
@@ -55,6 +56,24 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_compute_transfer_does_not_take_launches_or_target_intervals(self):
+        cases = [dict(arm=f"k{k}", case=f"k{k}_{i}", sources=list("abab"),
+                      watch=dict(on=True), sp=dict(mode="tile"), sectors_per_descriptor=shape(k),
+                      consumer_spans=[dict(band=0, count=i, start=42)], launch_ids=[101],
+                      gate_spans=[dict(after=15, count=8)], transfers=[dict(end=105)])
+                 for i, k in ((0, 144), (1, 160), (6, 160), (7, 144))]
+        prior = dict(mode="image_c", timing_usable=True, trace_usable=True, clear=0x8003ae00,
+                     files=[dict(offset=i) for i in (4896, 7344) * 2], cases=cases)
+        costs = transfer_profiles(prior)
+        expected = {"same": [1, 6], "pooled": [0, 7, 1, 6], "fixed": [0, 7]}
+        for label, values in expected.items():
+            self.assertEqual(costs[label][160]["cases"], [
+                dict(arm="tile", consumer_spans=[dict(band=0, count=v)],
+                     gate_spans=[dict(after=15, count=8)]) for v in values])
+        prior["files"] = [dict(offset=i) for i in (9792, 12240, 14688, 17136)]
+        with self.assertRaisesRegex(ValueError, "A/B"):
+            transfer_profiles(prior)
+
     def test_distinct_decision_uses_the_prior_join_not_later_consumption(self):
         phys = dict(transfers=[dict(index=47, end=85), dict(index=47, end=100)],
                     poll_spans=[dict(lo=87, hi=90, reason="pi", head=18),

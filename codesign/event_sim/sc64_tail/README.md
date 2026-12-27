@@ -254,4 +254,15 @@ python3 -B window_diagnostics.py "$BUILD" "$FORECAST" "$COMPUTE" "$DISTINCT" --p
 python3 -B window_diagnostics.py "$BUILD" "$FORECAST" "$COMPUTE" "$DISTINCT"
 ```
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259, .266, .283 and .311
+## Transfer of a previous compute profile
+
+Use the preceding six-window forecast for FORECAST and the earlier recorded A/B run with the same reducer address for PHASE. This retrospective comparison tests a matched partition, a pooled K144/K160 mean and a fixed K144 profile. Only consumer and gate durations enter the simulated processor. Those intervals can already include contention. The controller still decides when work is ready. Keep the resulting prediction separate from the target trace until scoring.
+
+```sh
+python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" --prepare
+(cd "$BUILD" && sh /path/to/resident_chain.sh --transfer)
+python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" > "$PREDICTION"
+python3 -B window_compute.py "$BUILD" "$FORECAST" "$PHASE" --score "$PREDICTION" "$DISTINCT"
+```
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259, .266, .283, .311 and .314
