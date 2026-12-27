@@ -32,7 +32,7 @@ class ResidentHistory(unittest.TestCase):
 
 
     def test_target_budget_replaces_expert_walls_and_keeps_fixed_terms(self):
-        count = dict(head=1, fixed_body=2, embedding_pi=3, router=4, combine=5,
+        count = dict(head=1, fixed_body=2, embedding_pi=3, final_norm=4, combine=5,
                      cold=1000, hot=2000, expert_setup=3000)
         resident = {128: dict(count=count, mean_ms=4000)}
         replay = dict(tokens=535, layouts={"full_usb": {"histories": {
@@ -43,6 +43,10 @@ class ResidentHistory(unittest.TestCase):
         cold = {"cases": [dict(arm="resident", consumer_count=23, gate_count=7,
                                kernel_count=3, exposed_pi_count=17, total_count=70)]}
         summary = target_budget(replay, cold, hot)
+        count["router"] = count.pop("final_norm")
+        self.assertEqual(target_budget(replay, cold, hot), summary)
+        count.update(final_norm=4, router=9000)
+        self.assertEqual(target_budget(replay, cold, hot), summary)
         self.assertEqual(summary["routed_experts_per_layer"], 4)
         self.assertEqual(summary["expert_scenario_count"], dict(
             measured_all_hot_with_pi=52,

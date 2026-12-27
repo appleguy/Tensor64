@@ -148,7 +148,7 @@ def compare(control, baseline_head, full_head, short_chain, four_chain, hot_chai
                         buckets, len(steady), cold[arm], hot[arm]["prefix"], hot_setup=hot[arm]["setup"])
                 for variant, layers in variants.items():
                     terms = dict(layers, head=head_count, embedding_pi=embedding,
-                                 router=ceil(160 * TICK_HZ / 1e6))
+                                 final_norm=ceil(160 * TICK_HZ / 1e6))
                     by_context = {}
                     for context in (128, 384):
                         detail = dict(terms, fixed_body=fixed_body(context, "image_c", W8_MMAC_S))
@@ -192,7 +192,9 @@ def target_budget(replay, four_chain, hot_chain):
     contexts = {}
     for context, row in history.items():
         parts = row["count"]
-        fixed = sum(parts[key] for key in ("fixed_body", "head", "embedding_pi", "router", "combine"))
+        # The original .313 report mislabeled final normalization as "router".
+        final_norm_key = "final_norm" if "final_norm" in parts else "router"
+        fixed = sum(parts[key] for key in ("fixed_body", "head", "embedding_pi", final_norm_key, "combine"))
         models = dict(current_full_usb_static=row["mean_ms"],
                       head_body_only=ms(parts["head"] + parts["fixed_body"]),
                       fixed_including_layer_combine=ms(fixed))
