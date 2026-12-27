@@ -139,11 +139,12 @@ def phase_fixture(fallback=False, mixed=False, anchor=False):
     return ("\n".join(rows) + "\n").encode()
 
 
-def sd_fixture(cadence=False, consumer=False, empty=1):
+def sd_fixture(cadence=False, consumer=False, empty=1, volume=False):
+    consumer = consumer or volume
     sd = runner.logs.q8_sd_log
     rows = [sd.BOOT]
     if consumer:
-        rows.append(sd.CONSUMER_PLAN)
+        rows.append(sd.VOLUME_PLAN if volume else sd.CONSUMER_PLAN)
     if cadence:
         rows.append(sd.CADENCE_PLAN)
     rows.append("SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1")
@@ -157,8 +158,12 @@ def sd_fixture(cadence=False, consumer=False, empty=1):
             rows.append(f"SDOV,CONSUMER_CAL,band={band},offset={offset},bytes={size},"
                         f"lo=4294967295,hi=4,sum={band+13},ok=1")
             offset += size
+    if volume:
+        plans = [(bg, 32768) for bg in (0, 1048576, 1572864)]
     for bg, stride in plans:
-        if cadence or consumer:
+        if volume:
+            rows.append(f"SDOV,VOLUME,bg={bg},burst={stride}")
+        elif cadence or consumer:
             rows.append(f"SDOV,CADENCE,burst={stride}")
         for name in (sd.CONSUMER_CASES if consumer else sd.CASES):
             key = f"case={name},bg={bg}"
@@ -225,7 +230,7 @@ def sd_fixture(cadence=False, consumer=False, empty=1):
                 omit = max(0, empties-512)
                 rows[-1] += (f",checksum_bad=0,empty={empties},empty_omitted={omit},"
                              f"empty_omitted_count={2*omit}")
-    return ("\n".join(rows + [sd.CADENCE_END if cadence else sd.END]) + "\n").encode()
+    return ("\n".join(rows + [sd.CADENCE_END if cadence or volume else sd.END]) + "\n").encode()
 
 
 def debug(body, kind=1):
@@ -372,6 +377,7 @@ class Capture(unittest.TestCase):
                        "break": b"T64STATUS1T64WORK1break",
                        "mixed": b"T64STATUS1T64WORK1mixed",
                        "consumer": b"T64STATUS1T64WORK1consumer",
+                       "volume": b"T64STATUS1T64WORK1volume",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
         for key, data in self.images.items():
@@ -626,6 +632,21 @@ class Capture(unittest.TestCase):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 self.assertIn(old, raw)
                 runner.logs.verify("consumer", raw.replace(old, new, 1))
+
+    def test_volume_keeps_same_cadence_without_assuming_background(self):
+        raw = sd_fixture(volume=True, empty=517)
+        data = self.invoke("volume", output=raw)["result"]
+        self.assertEqual(len(data["cases"]), 12)
+        for case, n in zip(data["cases"][::4], (0, 32, 48)):
+            self.assertEqual(len(case["transfers"]), 37+n)
+            self.assertEqual(case["background_bytes"], n * 32768)
+            self.assertEqual(case["empty_omitted"], 5)
+        self.invoke("idle", output=IDLE, start="volume", after=self.out / "capture.json")
+        for old, new in ((b"VOLUME,bg=1048576", b"VOLUME,bg=0"),
+                         (b"VOLUME,bg=0,burst=32768", b"VOLUME,bg=0,burst=16384"),
+                         (b"cases=12", b"cases=8"), (b"CONSUMER_ARM,case=on2", b"CONSUMER_ARM,case=off3")):
+            with self.assertRaises(ValueError):
+                runner.logs.verify("volume", raw.replace(old, new, 1))
 
     def test_consumer_caps_empty_poll_detail_without_losing_busy_time(self):
         raw = sd_fixture(consumer=True, empty=517)

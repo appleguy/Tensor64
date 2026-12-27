@@ -13,23 +13,23 @@ HOST_CC ?= cc
 HOST_CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 PAYLOAD = $(SOURCE_DIR)/../q8_pi_capture/payload.py
 
-.PHONY: all test cadence
+.PHONY: all test cadence consumer volume
 all: q8_sd_overlap.z64
+GUESTS := q8_sd_overlap q8_sd_cadence q8_sd_consumer q8_sd_volume
+GUEST_ELFS := $(addprefix $(BUILD_DIR)/,$(addsuffix .elf,$(GUESTS)))
 
 # The packer excludes the 4 KiB boot header from --offset.
-q8_sd_overlap.z64 q8_sd_cadence.z64 q8_sd_consumer.z64: %.z64: $(BUILD_DIR)/%.elf $(BUILD_DIR)/payload.bin $(SOURCE_DIR)/Makefile
+$(addsuffix .z64,$(GUESTS)): %.z64: $(BUILD_DIR)/%.elf $(BUILD_DIR)/payload.bin $(SOURCE_DIR)/Makefile
 	$(N64_SYM) $< $<.sym
 	$(N64_OBJCOPY) --strip-all $< $<.stripped
 	$(N64_ELFCOMPRESS) -o $(dir $<) -c 0 $<.stripped
 	$(N64_TOOL) $(N64_TOOLFLAGS) --toc --output $@ --align 256 $<.stripped --align 8 $<.sym --offset 389120 $(BUILD_DIR)/payload.bin
 
-$(BUILD_DIR)/q8_sd_overlap.elf: $(BUILD_DIR)/q8_sd_overlap.o
-$(BUILD_DIR)/q8_sd_cadence.elf: $(BUILD_DIR)/q8_sd_cadence.o
 q8_sd_consumer.z64: N64_ROM_TITLE = "T64 Q8 SD Consumer"
-$(BUILD_DIR)/q8_sd_consumer.elf: $(BUILD_DIR)/q8_sd_consumer.o
-$(BUILD_DIR)/q8_sd_overlap.elf $(BUILD_DIR)/q8_sd_cadence.elf $(BUILD_DIR)/q8_sd_consumer.elf: $(BUILD_DIR)/crash_recovery.o \
-                              $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/t64_status_romfs.o
-$(BUILD_DIR)/q8_sd_overlap.elf $(BUILD_DIR)/q8_sd_cadence.elf $(BUILD_DIR)/q8_sd_consumer.elf: LDFLAGS += --wrap=debug_assert_func_f
+q8_sd_volume.z64: N64_ROM_TITLE = "T64 Q8 SD Volume"
+$(GUEST_ELFS): $(BUILD_DIR)/%.elf: $(BUILD_DIR)/%.o $(BUILD_DIR)/crash_recovery.o \
+                        $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/t64_status_romfs.o
+$(GUEST_ELFS): LDFLAGS += --wrap=debug_assert_func_f
 
 $(BUILD_DIR)/q8_sd_cadence.o: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
@@ -38,6 +38,10 @@ $(BUILD_DIR)/q8_sd_cadence.o: $(SOURCE_DIR)/q8_sd_overlap.c
 $(BUILD_DIR)/q8_sd_consumer.o: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -DSDOV_CADENCE -DSDOV_CONSUMER -c $< -o $@
+
+$(BUILD_DIR)/q8_sd_volume.o: $(SOURCE_DIR)/q8_sd_overlap.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DSDOV_CADENCE -DSDOV_CONSUMER -DSDOV_VOLUME -c $< -o $@
 
 $(BUILD_DIR)/q8_sd_overlap.o: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)
@@ -63,9 +67,9 @@ test: $(BUILD_DIR)/q8_sd_overlap_host q8_sd_overlap.z64
 	$(BUILD_DIR)/q8_sd_overlap_host $(BUILD_DIR)/payload.bin
 	python3 $(PAYLOAD) verify q8_sd_overlap.z64
 
-cadence: $(BUILD_DIR)/q8_sd_overlap_host q8_sd_cadence.z64
+cadence consumer volume: %: $(BUILD_DIR)/q8_sd_overlap_host q8_sd_%.z64
 	$(BUILD_DIR)/q8_sd_overlap_host $(BUILD_DIR)/payload.bin
-	python3 $(PAYLOAD) verify q8_sd_cadence.z64
+	python3 $(PAYLOAD) verify q8_sd_$@.z64
 
 $(BUILD_DIR)/q8_sd_overlap_host: $(SOURCE_DIR)/q8_sd_overlap.c
 	@mkdir -p $(@D)

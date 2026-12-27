@@ -31,11 +31,16 @@ static unsigned burst_size(unsigned offset, unsigned remaining)
 /* Each arm repeats the same exact 64 KiB payload. Shorter bursts only
  * change how often the guest can poll, refill and release an expert band. */
 #if defined(SDOV_CADENCE) || !defined(__mips__)
+#if defined(SDOV_VOLUME) || !defined(__mips__)
+static const unsigned volumes[] = {0, 1024 * 1024, 1536 * 1024};
+#endif
+#ifndef SDOV_VOLUME
 static const unsigned intervals[] = {16384, 32768,
 #ifndef SDOV_CONSUMER
                                      PI_LIMIT,
 #endif
 };
+#endif
 static unsigned background_offset(unsigned pos)
 {
     return ROM_OFFSET + pos % PI_LIMIT;
@@ -126,6 +131,13 @@ int main(int argc, char **argv)
     payload[PI_LIMIT - 1] ^= 1;
     static uint8_t guarded[PI_LIMIT + 32];
     uint8_t *dst = guarded + 16;
+    for (unsigned i = 0; i < sizeof(volumes)/sizeof(volumes[0]); ++i) {
+        assert(volumes[i] <= BACKGROUND_BYTES && volumes[i] % PI_LIMIT == 0);
+        for (unsigned offset = 0; offset < volumes[i]; offset += 32768)
+            assert(background_offset(offset) + 32768 <= ROM_OFFSET + PI_LIMIT);
+    }
+    set_guards(dst, 0);
+    assert(!guard_errors(dst, 0));
     for (unsigned a = 0; a < sizeof(intervals)/sizeof(intervals[0]); ++a) {
         unsigned n = intervals[a];
         set_guards(dst, PI_LIMIT);
@@ -800,7 +812,9 @@ int main(void)
     if (usb_safe)
         debug_init_usblog();
     debugf("SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=320x128x16\n");
-#ifdef SDOV_CONSUMER
+#ifdef SDOV_VOLUME
+    debugf("SDOV,VOLUME_PLAN,background=0/1048576/1572864,burst=32768,guard=16,empty_limit=%u\n", EMPTY_LIMIT);
+#elif defined(SDOV_CONSUMER)
     debugf("SDOV,CONSUMER_PLAN,background=2097152,bursts=16384/32768,guard=16,empty_limit=%u\n", EMPTY_LIMIT);
 #elif defined(SDOV_CADENCE)
     debugf("SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16\n");
@@ -855,7 +869,12 @@ int main(void)
         errors += calibrate_consumer();
 #endif
         data_cache_hit_writeback_invalidate(ring, sizeof(ring));
-#ifdef SDOV_CADENCE
+#ifdef SDOV_VOLUME
+        for (unsigned b = 0; b < sizeof(volumes)/sizeof(volumes[0]) && !errors; ++b) {
+            unsigned bg = volumes[b];
+            background_stride = 32768;
+            debugf("SDOV,VOLUME,bg=%u,burst=%u\n", bg, background_stride);
+#elif defined(SDOV_CADENCE)
         for (unsigned b = 0; b < sizeof(intervals)/sizeof(intervals[0]) && !errors; ++b) {
             unsigned bg = BACKGROUND_BYTES;
             background_stride = intervals[b];
