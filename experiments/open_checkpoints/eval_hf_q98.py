@@ -226,7 +226,8 @@ def long_replies(args, model, tk, bos, stops, info):
     head = lines[0].split('\t')
     prompts = [dict(zip(head, line.split('\t'))) for line in lines[1:]]
     records = []
-    sampling = {k: v for k, v in (('temperature', args.temperature), ('top_p', args.top_p)) if v is not None}
+    sampling = {k: v for k, v in (('temperature', args.temperature), ('top_p', args.top_p), ('top_k', args.top_k))
+                if v is not None}
     for mode in args.long_modes.split(','):
         assert mode in ('think', 'nothink', 'raw', 'chatml', 'plain'), mode
         for row in prompts:
@@ -435,6 +436,7 @@ def main():
     p.add_argument('--seed', type=int, default=0)
     p.add_argument('--temperature', type=float, help="--sample: the card's value where generation_config has none")
     p.add_argument('--top-p', type=float)
+    p.add_argument('--top-k', type=int)
     p.add_argument('--trust-code', action='store_true', help="run the model repo's own code; needs --revision")
     p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='override a model config value (JSON)')
     p.add_argument('--w4-body', choices=('w8', 'w4', 'fp32', 'all-w8'), help='weight-only proxy: W4 matrices, tied table at this width (fp32: unrounded control; all-w8: body in 8 bits too)')
