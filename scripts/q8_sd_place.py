@@ -45,27 +45,6 @@ def _layout(rows, source):
     return addresses
 
 
-def _upstream(rows):
-    result = {}
-    for source in "ab":
-        line = next(rows, "")
-        prefix = f"SDOV,UPSTREAM,source={source},"
-        if not line.startswith(prefix):
-            raise ValueError("wrong upstream source")
-        r = sd.record("SDOV,UPSTREAM," + line[len(prefix):], "UPSTREAM",
-                      "rows gate_nonzero up_nonzero cutoff_negative gated_nonzero "
-                      "code_nonzero scale_nonzero cutoff_with_up")
-        if (r["rows"] != 512 or not r["cutoff_negative"] <= r["gate_nonzero"] <= 512
-                or r["up_nonzero"] > 512 or r["scale_nonzero"] > 16
-                or not max(0, r["cutoff_negative"] + r["up_nonzero"] - 512)
-                <= r["cutoff_with_up"] <= min(r["cutoff_negative"], r["up_nonzero"])
-                or not r["code_nonzero"] <= r["gated_nonzero"]
-                <= min(r["gate_nonzero"]-r["cutoff_negative"], r["up_nonzero"]-r["cutoff_with_up"])):
-            raise ValueError("inconsistent upstream counts")
-        result[source] = r
-    return result
-
-
 def _classes(rows, upstream=None):
     """Counters come from untimed scalar evaluation over 768 rows by 16 blocks."""
     classes, signatures = [], {}
@@ -224,7 +203,7 @@ def verify(lines, *, crossed=False, factor=False):
     cases = [_case(rows, name, winners, crossed, factor) for name in names]
     extra = {}
     if factor:
-        extra["upstream"] = _upstream(rows)
+        extra["upstream"] = duo.upstream(rows)
     if crossed or factor:
         extra["classes"] = _classes(rows, extra.get("upstream"))
     if fallback:

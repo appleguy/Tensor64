@@ -16,6 +16,7 @@ SLICE_NAMES = ("dual0", "single1", "single2", "dual3")
 GATED_NAMES = ("base0", "gated1", "gated2", "base3")
 WATCH_NAMES = GATED_NAMES + ("base4", "gated5", "gated6", "base7")
 ORDER_NAMES = ("forward0", "reverse1", "reverse2", "forward3")
+LOOK_NAMES = ("serial0", "look1", "look2", "serial3")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -26,7 +27,29 @@ FIRST_SECTORS = sum(SECTORS[:FIRST_JOBS])
 END = "SDOV,END,mode=image_c,cases=6,errors=0"
 
 
-def _case(rows, name, sources=None):
+def upstream(rows, case=None):
+    result = {}
+    for source in "ab":
+        line = next(rows, "")
+        label = f"case={case}," if case else ""
+        prefix = f"SDOV,UPSTREAM,{label}source={source},"
+        if not line.startswith(prefix):
+            raise ValueError("wrong upstream source")
+        r = sd.record("SDOV,UPSTREAM," + line[len(prefix):], "UPSTREAM",
+                      "rows gate_nonzero up_nonzero cutoff_negative gated_nonzero "
+                      "code_nonzero scale_nonzero cutoff_with_up")
+        if (r["rows"] != 512 or not r["cutoff_negative"] <= r["gate_nonzero"] <= 512
+                or r["up_nonzero"] > 512 or r["scale_nonzero"] > 16
+                or not max(0, r["cutoff_negative"] + r["up_nonzero"] - 512)
+                <= r["cutoff_with_up"] <= min(r["cutoff_negative"], r["up_nonzero"])
+                or not r["code_nonzero"] <= r["gated_nonzero"]
+                <= min(r["gate_nonzero"]-r["cutoff_negative"], r["up_nonzero"]-r["cutoff_with_up"])):
+            raise ValueError("inconsistent upstream counts")
+        result[source] = r
+    return result
+
+
+def _case(rows, name, sources=None, active=False):
     gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
     prepare = name.startswith("gated") or sources is not None
@@ -34,7 +57,8 @@ def _case(rows, name, sources=None):
     single = policy == "single"
     head = sd.record(next(rows, ""), "CASE", "case bg full look start")
     origin = head["start"]
-    if head != dict(case=name, bg=0, full=0, look=1, start=origin):
+    allow_look = not active or name.startswith("look")
+    if head != dict(case=name, bg=0, full=0, look=int(allow_look), start=origin):
         raise ValueError("incorrect two-expert case or control")
     observed, polls, published, pi, cpu, ready = [], [], [], [], [], []
     last = 0
@@ -142,7 +166,7 @@ def _case(rows, name, sources=None):
                     raise ValueError("incorrect activation for expert projection")
                 cpu[-1]["input"] = r["input"]
             part = 0
-            if band+1 < BANDS:
+            if allow_look and band+1 < BANDS:
                 next_fence = bundle*JOBS + bisect_left(ENDS, end+sd.SIZES[band+1]) + 1
                 if len(observed) >= next_fence:
                     addr = base + offset
@@ -182,12 +206,14 @@ def _case(rows, name, sources=None):
                         bands=len(cpu), pi=len(pi), calls=sum(c["calls"] for c in cpu),
                         a_bad=0, b_bad=0, a_guard=0, b_guard=0)):
         raise ValueError("invalid two-bundle dispatch, geometry or arithmetic")
+    if active:
+        counts = upstream(rows, name)
     if sources:
         for ordinal, source in enumerate(sources):
             group = cpu[ordinal*BANDS:(ordinal+1)*BANDS]
             encoded = bytes(c["winner"] for c in group).hex()
-            if next(rows, "") != (f"SDOV,ORDER_WIN,case={name},ordinal={ordinal},source={source},"
-                                  f"winners={encoded},repeat_bad=0"):
+            label = f"LOOK_WIN,case={name}" if active else f"ORDER_WIN,case={name},ordinal={ordinal}"
+            if next(rows, "") != f"SDOV,{label},source={source},winners={encoded},repeat_bad=0":
                 raise ValueError("per-source winners differ from the timed bands")
             for c in group:
                 c["source"] = source
@@ -210,6 +236,8 @@ def _case(rows, name, sources=None):
     extra = dict(arm=name[:-1], gate_spans=gates, gate_count=gate_count) if gating else {}
     if sources:
         extra["sources"] = sources
+    if active:
+        extra["upstream"] = counts
     return dict(case=name, policy=policy, origin_count=origin, publications=published,
                 published_ticks=[p["end"] for p in published for _ in range(p["jobs"])],
                 observed_ticks=observed, poll_spans=polls, polls=len(polls),
@@ -247,6 +275,11 @@ ORDER_PLANS = tuple(row.replace("/".join(GATED_NAMES), "/".join(ORDER_NAMES))
     "gated=all,slots=ordinal,oracle=source",)
 ORDER_SMOKE = ["SDOV,ORDER_SMOKE,experts=4,repeat_winners=56,repeat_bad=0,errors=0",
                "SDOV,GATE_SMOKE,experts=4,pairs=2048,codes=2048,scales=64,logits=7168,edge_bad=0,errors=0"]
+LOOK_PLANS = tuple(row.replace("/".join(ORDER_NAMES), "/".join(LOOK_NAMES))
+                   .replace("b_offset=4896", "b_offset=7344").replace("weights=synthetic", "weights=file_bytes")
+                   for row in ORDER_PLANS[:3]) + (
+    "SDOV,GATED_LOOK_PLAN,a_offset=4896,b_offset=7344,gated=all,cross_bundle=0",)
+LOOK_SMOKE = [row.replace("ORDER_SMOKE", "LOOK_SMOKE") for row in ORDER_SMOKE]
 WATCH_PLANS = tuple(row.replace("/".join(GATED_NAMES), "/".join(WATCH_NAMES))
                     .replace("recorder=off", "recorder=paired")
                     .replace(hex(GATED_CLEAR), hex(WATCH_CLEAR)) for row in GATED_PLANS) + (
@@ -267,12 +300,12 @@ def _prefill(rows, name, file, ordinal=None):
         raise ValueError("unverified, changed or self-matching bundle prefill")
 
 
-def _preflight(rows, gated):
+def _preflight(rows, gated, active=False):
     """The gated pair always rechecks +4896, even when offset zero qualifies."""
     checks = []
-    for offset in (0, 4896):
+    for offset in ((7344,) if active else (0, 4896)):
         item = sd.record(next(rows, ""), "SLICE_PREFLIGHT", "offset whole checked")
-        if (item["offset"] != offset or item["whole"] > JOBS or
+        if (item["offset"] != offset or item["whole"] > JOBS or (active and not item["checked"]) or
                 item["checked"] not in (0, 1) or (not item["checked"] and
                                                    (offset == 0 or item["whole"]))):
             raise ValueError("invalid slice preflight")
@@ -318,11 +351,13 @@ def _order_sources(rows, name, layout, files):
     return [f["bundle"] for f in order]
 
 
-def verify(lines, *, sliced=False, gated=False, watch=None, order=False):
+def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=False):
     rows = iter(lines)
-    gated = gated or watch is not None or order
+    gated = gated or watch is not None or order or active
     sliced = sliced or gated
-    if order:
+    if active:
+        plans, names, clear, terminal = LOOK_PLANS, LOOK_NAMES, ORDER_CLEAR, sd.JOIN_END
+    elif order:
         plans, names, clear, terminal = ORDER_PLANS, ORDER_NAMES, ORDER_CLEAR, sd.JOIN_END
     elif watch:
         plans, names, clear, terminal = WATCH_PLANS, WATCH_NAMES, WATCH_CLEAR, sd.END
@@ -332,14 +367,15 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False):
         plans, names, clear, terminal = (SLICE_DUO_PLAN, SLICE_PLAN), SLICE_NAMES, CLEAR, sd.JOIN_END
     else:
         plans, names, clear, terminal = (PLAN,), NAMES, CLEAR, END
-    header = (sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, *plans)
+    first_offset = 4896 if active else 2448
+    header = (sd.BOOT, sd.EXTENT_PLAN, f"SDOV,WINDOW,offset={first_offset},sectors=2448", *plans)
     for expected in header:
         if next(rows, "") != expected:
             raise ValueError("incorrect two-bundle plan")
     extra = {}
     second = 0
     if sliced and len(lines) > len(header) and lines[len(header)].startswith("SDOV,SLICE_PREFLIGHT,"):
-        checks = extra["preflight"] = _preflight(rows, gated)
+        checks = extra["preflight"] = _preflight(rows, gated, active)
         second = checks[-1]["offset"]
         if gated and not checks[-1]["checked"]:
             extra["unsupported"] = dict(reason="gated_window_unavailable")
@@ -353,7 +389,9 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False):
         raise ValueError("missing slice selection preflight")
     if lines[-1] == sd.FALLBACK:
         reason = sd.record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
-        gate_smoke = ORDER_SMOKE if order else [GATE_SMOKE] if gated else []
+        if active and not extra and reason == "gated_window_unavailable":
+            extra["unsupported"] = dict(reason=reason)
+        gate_smoke = LOOK_SMOKE if active else ORDER_SMOKE if order else [GATE_SMOKE] if gated else []
         smoke = [sd.RSP_RAW]*3 + [sd.CACHE_SMOKE] + gate_smoke + [sd.RSP_SMOKE]
         if "unsupported" in extra:
             smoke = []
@@ -369,8 +407,8 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False):
     for i, bundle in enumerate(("a", "b")):
         f = sd.record(next(rows, ""), "FILE", "bundle lba sectors offset cart contiguous block")
         if (not 0 < f["lba"] <= 2**32-2448 or
-                f != dict(bundle=bundle, lba=f["lba"], sectors=2448, offset=second if i else 2448,
-                          cart=sd.BASE if order else CART[i], contiguous=1, block=1)):
+                f != dict(bundle=bundle, lba=f["lba"], sectors=2448, offset=second if i else first_offset,
+                          cart=sd.BASE if order or active else CART[i], contiguous=1, block=1)):
             raise ValueError("unexpected file window or staging region")
         files.append(f)
     if sliced:
@@ -378,21 +416,23 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False):
     equal = sd.record(next(rows, ""), "DUO_ORACLE", "equal_sectors sectors")
     if sliced and equal["equal_sectors"] != sum(r["equal"] for r in extra["oracle"]):
         raise ValueError("bundle and descriptor sector comparisons disagree")
-    if (files[0]["lba"] <= 2448 or files[0]["lba"]-2448 != files[1]["lba"]-second or
+    if (files[0]["lba"] <= first_offset or files[0]["lba"]-first_offset != files[1]["lba"]-second or
             not equal["equal_sectors"] <= equal["sectors"] == 2448 or
             next(rows, "") != "SDOV,EXTENT,kind=hybrid,jobs=11"):
         raise ValueError("nonadjacent, incorrect or unverified oracle windows")
-    if order:
+    if order or active:
         extra["layout"] = _order_layout(rows)
     cases = []
     for i, name in enumerate(names):
-        sources = None
+        sources = ["a", "b"] if active else None
         if order:
             sources = _order_sources(rows, name, extra["layout"], files)
         else:
             for f in files[:1] if gated or name.startswith("single") else files:
                 _prefill(rows, name, f)
-        cases.append(_case(rows, name, sources))
+        cases.append(_case(rows, name, sources, active))
+        if active and cases[-1]["upstream"] != cases[0]["upstream"]:
+            raise ValueError("upstream activity changed across policies")
         if watch:
             watch(rows, cases[-1], i)
     if next(rows, "") != terminal or next(rows, None) is not None:
@@ -411,7 +451,7 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False):
     for policy in dict.fromkeys(c[arm_key] for c in cases):
         group = [c for c in cases if c[arm_key] == policy]
         summary[policy] = {k: mean(c[k] for c in group) for k in fields}
-        reference = "forward" if order else "base" if gated else "dual" if sliced else "drain"
+        reference = "serial" if active else "forward" if order else "base" if gated else "dual" if sliced else "drain"
         summary[policy]["saved_vs_"+reference] = summary[reference]["total_count"]-summary[policy]["total_count"]
     return dict(mode="image_c", timing_usable=True, files=files, equal_sectors=equal["equal_sectors"],
                 clear=clear, sectors_per_descriptor=SECTORS,

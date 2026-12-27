@@ -750,14 +750,14 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
     return ("\n".join(lines)+"\n").encode()
 
 
-def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False):
+def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
     sd, duo = runner.logs.q8_sd_log, runner.logs.q8_sd_duo
     rows = [sd.BOOT, sd.EXTENT_PLAN, sd.WINDOW, duo.PLAN,
             "SDOV,FILE,bundle=a,lba=6544,sectors=2448,offset=2448,cart=0x02000000,contiguous=1,block=1",
             "SDOV,FILE,bundle=b,lba=4096,sectors=2448,offset=0,cart=0x02140000,contiguous=1,block=1",
             "SDOV,DUO_ORACLE,equal_sectors=0,sectors=2448", "SDOV,EXTENT,kind=hybrid,jobs=11"]
-    gated = gated or watch or order
+    gated = gated or watch or order or active
     if gated:
         sliced = alternate = True
     b_lba = 8992 if alternate else 4096
@@ -777,9 +777,14 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
     elif gated:
         rows[3:5] = duo.GATED_PLANS
     names = duo.WATCH_NAMES if watch else duo.GATED_NAMES if gated else duo.SLICE_NAMES if sliced else duo.NAMES
-    if order:
-        rows[3:6] = duo.ORDER_PLANS
-        names = duo.ORDER_NAMES
+    if order or active:
+        rows[3:6] = duo.LOOK_PLANS if active else duo.ORDER_PLANS
+        names = duo.LOOK_NAMES if active else duo.ORDER_NAMES
+        if active:
+            rows[2] = "SDOV,WINDOW,offset=4896,sectors=2448"
+            rows[7:9] = ["SDOV,SLICE_PREFLIGHT,offset=7344,whole=0,checked=1"]
+            rows[8] = rows[8].replace("6544", "8992").replace("offset=2448", "offset=4896")
+            rows[9] = rows[9].replace("8992", "11440").replace("offset=4896", "offset=7344")
         rows = [s.replace("cart=0x02140000", "cart=0x02000000") for s in rows]
         rows.append("SDOV,ORDER_LAYOUT,ram0=0xa01b0000,ram1=0xa0416000,code0=0x800a41a0,"
                     "scale0=0x800a45a0,code1=0x800a4de0,scale1=0x800a51e0")
@@ -799,11 +804,14 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 continue
             if order:
                 source = 6545+2448*indices[0]
+            if active:
+                source = 8993
             rows.append(f"SDOV,PREFILL,case={name},bundle={bundle},source_lba={source},sectors=2448,"
                         "chunk=128,tail=16,reads=20,bad=0,ok=1")
         origin = 2**32-240
         t = origin
-        rows.append(f"SDOV,CASE,{key},full=0,look=1,start={origin}")
+        look = not name.startswith("serial")
+        rows.append(f"SDOV,CASE,{key},full=0,look={int(look)},start={origin}")
         head = sent = polls = 0
 
         def step(n=1):
@@ -838,7 +846,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         publish()
         poll(0)
         poll(9)
-        trigger = dict(early=0, head=1, drain=28, dual=0, single=13)[policy]
+        trigger = dict(early=0, head=1, drain=28, dual=0, single=13 if look else 14)[policy]
+        tail_band = 27 if look else 28
         for j, base in enumerate((0x02000000, 0x02000000 if single else 0x02140000)):
             plan = list(parts(base))
             for b, chunks in enumerate(plan):
@@ -848,25 +857,25 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                     publish(6 if single else 11)
                     if j:
                         poll(22)
-                if single and i == 27:
+                if single and i == tail_band:
                     publish(5)
                 for k, (address, n) in enumerate(chunks):
-                    if b and not k:
+                    if look and b and not k:
                         continue
                     rows.append(f"SDOV,PI,{key},kind=expert,index={i},part={k},offset={address},"
                                 f"bytes={n},start={step()},end={step(10)}")
                     if head < sent:
                         poll(sent)
-                if b < 27:
+                if look and b < 27:
                     lo, issued, hi = step(), step(), step()
                 role = "gate" if b < 8 else "up" if b < 16 else "down"
-                prepared = (order or name.startswith("gated")) and role == "down"
+                prepared = (order or active or name.startswith("gated")) and role == "down"
                 winner = 28*indices[j]+b+int(prepared)
                 source = (",input=gated" if prepared else ",input=base") if gated else ""
                 rows.append(f"SDOV,RSP,{key},band={i},role={role},offset={chunks[0][0]-base},"
                             f"bytes={sd.SIZES[b]},calls={24 if b<16 else 16},lo={step()},"
                             f"hi={step(90)},winner={winner},bad=0{source}")
-                if b < 27:
+                if look and b < 27:
                     addr, n = plan[b+1][0]
                     wait, end = step(), step()
                     rows.append(f"SDOV,PI,{key},kind=expert,index={i+1},part=0,offset={addr},"
@@ -878,19 +887,25 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                     a_end = t & sd.MASK
                 if head < sent:
                     poll(sent)
-                if b == 15 and (order or name.startswith("gated")):
+                if b == 15 and (order or active or name.startswith("gated")):
                     rows.append(f"SDOV,GATE,case={name},expert={j},after={i},before={i+1},"
                                 f"lo={step()},hi={step(27+j)},inputs=512,blocks=16,sp_bytes=1024,bad=0")
         if sliced:
-            ack = "first_ack=1428,tail_band=27,tail_head=17,tail_ack=2448" if single else (
+            ack = f"first_ack=1428,tail_band={tail_band},tail_head=17,tail_ack=2448" if single else (
                 "first_ack=0,tail_band=0,tail_head=9,tail_ack=0")
             rows.append(f"SDOV,SLICE,case={name},policy={policy},first_band={trigger},first_head={dispatch},{ack}")
         rows.append(f"SDOV,DUO,case={name},policy={policy},dispatch_band={trigger},dispatch_head={dispatch},"
                     f"a_end={a_end},bands=56,pi=74,calls=1152,a_bad=0,b_bad=0,a_guard=0,b_guard=0")
-        if order:
+        if active:
+            for letter in "ab":
+                rows.append(f"SDOV,UPSTREAM,case={name},source={letter},rows=512,gate_nonzero=512,"
+                            "up_nonzero=512,cutoff_negative=10,gated_nonzero=502,code_nonzero=250,"
+                            "scale_nonzero=16,cutoff_with_up=10")
+        if order or active:
             for j, src in enumerate(indices):
                 win = bytes(28*src+b+int(b >= 16) for b in range(28)).hex()
-                rows.append(f"SDOV,ORDER_WIN,case={name},ordinal={j},source={'ab'[src]},winners={win},repeat_bad=0")
+                label = f"LOOK_WIN,case={name}" if active else f"ORDER_WIN,case={name},ordinal={j}"
+                rows.append(f"SDOV,{label},source={'ab'[src]},winners={win},repeat_bad=0")
         rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={9 if single else 6},observe={2*polls},total={t-origin},"
                     f"polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
         if watch:
@@ -973,6 +988,7 @@ class Capture(unittest.TestCase):
                        "sd-cross": b"T64STATUS1T64WORK1sd-cross",
                        "sd-factor": b"T64STATUS1T64WORK1sd-factor",
                        "sd-order": b"T64STATUS1T64WORK1sd-order",
+                       "sd-gated-look": b"T64STATUS1T64WORK1sd-gated-look",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1477,6 +1493,24 @@ class Capture(unittest.TestCase):
                      (b"input=gated", b"input=base"), (b"after=43", b"after=42")]:
             with self.subTest(a=a), self.assertRaises(ValueError):
                 runner.logs.verify("sd-order", raw.replace(a, b, 1))
+
+    def test_gated_look_dispatch_and_per_source_activity(self):
+        raw = duo_fixture(active=True)
+        result = self.invoke("sd-gated-look", output=raw)["result"]
+        self.assertEqual([c["look_count"] for c in result["cases"]], [0, 54, 54, 0])
+        self.assertEqual(result["summary"]["serial"]["saved_vs_serial"], 0)
+        self.assertGreater(result["summary"]["look"]["saved_vs_serial"], 0)
+        self.assertEqual(result["cases"][2]["upstream"]["b"]["code_nonzero"], 250)
+        self.invoke("idle", output=IDLE, start="sd-gated-look", after=self.out / "capture.json")
+        for a, b in [(b"look=0", b"look=1"), (b"look=1", b"look=0"),
+                     (b"lba=11440", b"lba=8992"), (b"code_nonzero=250", b"code_nonzero=240"),
+                     (b"winners=00", b"winners=01"), (b"repeat_bad=0", b"repeat_bad=1"),
+                     (b"input=gated", b"input=base"), (b"first_ack=1428", b"first_ack=1300")]:
+            with self.subTest(a=a), self.assertRaises(ValueError):
+                runner.logs.verify("sd-gated-look", raw.replace(a, b, 1))
+        unavailable = b"\n".join(raw.splitlines()[:7]+[b"SDOV,UNSUPPORTED,reason=gated_window_unavailable",
+                                                      runner.logs.q8_sd_log.FALLBACK.encode(), b""])
+        self.assertFalse(runner.logs.verify("sd-gated-look", unavailable)["timing_usable"])
 
     def test_place_matches_slots_winners_and_wraparound(self):
         raw = placement_fixture()
