@@ -35,6 +35,12 @@ reproducible code and non-sensitive aggregates. Coordinate compute with Infra.
 - Keep Count ticks, CPU cycles and RSP clocks distinct. The CPU interval
   around a launch and wait includes controller and completion observation.
   The output helper includes cache service. Avoid charging either twice.
+- For an isolated synchronous RSP kernel, compare SP interrupt-on-BREAK
+  set and clear with the same linked dispatcher and bounded HALT poll.
+  Check the CPU, MI mask, SP status and restored flag. Preserve interrupt
+  semantics for queued or asynchronous clients. The [physical comparison](https://studio.scottgoodson.com:15201/#/experiments/9/runs/e63fa5f15cab47df945031947f1a2952)
+  moved input and reduction as well as run/wait. Use the measured whole
+  band once in Tick and retain the stage deltas for diagnosis.
 - Compare `sp_in + run_wait + sp_out + reduce` with
   `band_total - setup - winner` on the same pass. Vector quantization
   and writeback occur once per output. The compact 32,000-row scan has 250
