@@ -51,6 +51,10 @@ static __attribute__((noinline)) int rsp_consume_live(const uint8_t *band, unsig
         logits[row + 5] = s5;
         logits[row + 6] = s6;
         logits[row + 7] = s7;
+#ifdef RSP_MID_CHECKPOINT
+        if (row == RSP_LANES && tile == MID_TILE && rsp_mid_active && !mid_checkpoint())
+            return -1;
+#endif
     }
     return rsp_winner(logits);
 }

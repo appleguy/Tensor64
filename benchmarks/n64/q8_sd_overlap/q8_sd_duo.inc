@@ -146,6 +146,78 @@ static bool duo_allocate(void)
     return true;
 }
 
+#ifdef SDOV_MID
+typedef struct {
+    bool enabled, candidate, polled, launched;
+    unsigned head0, head1, sent;
+    uint32_t pi_status, lo, hi;
+} mid_result;
+
+typedef struct {
+    mid_result *result;
+    case_result *common;
+    unsigned *observed;
+    event *look;
+    const volatile void *dest;
+    unsigned cart, bytes;
+} mid_dispatch;
+
+static mid_dispatch *current_mid;
+
+static __attribute__((noinline)) bool mid_checkpoint(void)
+{
+    const mid_dispatch *ctx = current_mid;
+    mid_result *m = ctx->result;
+    bool ok = true;
+    m->lo = stamp();
+    if (m->enabled) {
+        m->pi_status = *PI_STATUS;
+        ok = !(m->pi_status & 4);
+        if (ok && !(m->pi_status & 3)) {
+            m->polled = true;
+            ok = poll(ctx->common, ctx->observed, m->sent);
+            m->head1 = *ctx->observed;
+            if (ok && m->head1 >= MID_HEAD) {
+                *ctx->look = (event){.kind = PI_LOOKAHEAD, .first = MID_FROM + 1,
+                                     .offset = ctx->cart, .n = ctx->bytes};
+                ok = launch_expert_lookahead(ctx->look, ctx->dest);
+                m->launched = ok;
+            }
+        }
+    }
+    m->hi = stamp();
+    return ok;
+}
+
+static unsigned mid_smoke(void)
+{
+    uint8_t *band = memalign(16, GATE_BYTES);
+    if (!band)
+        return 1;
+    float logits[RSP_ROWS];
+    uint32_t seed = 0x1b8ac459;
+    for (unsigned i = 0; i < GATE_BYTES; ++i) {
+        seed = next_payload(seed);
+        band[i] = seed >> 24;
+    }
+    prepare_rsp_consumer();
+    data_cache_hit_writeback(band, GATE_BYTES);
+    mid_result m = {0};
+    mid_dispatch ctx = {.result = &m};
+    current_mid = &ctx;
+    rsp_mid_active = true;
+    int winner = rsp_consume_clear(band, RSP_GATE_BLOCKS, logits);
+    rsp_mid_active = false;
+    current_mid = NULL;
+    unsigned errors = !m.lo || !(m.hi - m.lo) || m.polled || m.launched || winner < 0;
+    if (winner >= 0)
+        errors += rsp_compare(band, RSP_GATE_BLOCKS, logits, winner, true);
+    free(band);
+    debugf("SDOV,MID_SMOKE,tiles=6,logits=64,errors=%u\n", errors);
+    return errors;
+}
+#endif
+
 typedef struct {
     case_result common;
     uint32_t a_end;
@@ -162,6 +234,9 @@ typedef struct {
 #ifdef SDOV_BRIDGE
     bool bridge;
     unsigned bridge_head, bridge_sent, bridge_acked, bridge_bytes;
+#endif
+#ifdef SDOV_MID
+    mid_result mid;
 #endif
 #ifdef SDOV_TAIL_RELEASE
     tail_release_clock tail;
@@ -322,11 +397,35 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                 if (!launch_expert_lookahead(&look, bundle->ram + offset))
                     return false;
             }
+#ifdef SDOV_MID
+            mid_dispatch ctx;
+            if (index == MID_FROM) {
+                mid_result *m = &d->mid;
+                m->head0 = m->head1 = observed;
+                m->sent = sent;
+                m->candidate = !lookahead && mid_candidate(index, observed, sent);
+                if (m->candidate) {
+                    unsigned cart = cart_base + offset;
+                    ctx = (mid_dispatch){.result = m, .common = r, .observed = &observed,
+                                         .look = &look, .dest = bundle->ram + offset,
+                                         .cart = cart, .bytes = burst_size(cart, end - offset)};
+                    current_mid = &ctx;
+                    rsp_mid_active = true;
+                }
+            }
+#endif
             event e = {.kind = RSP_CONSUME, .first = index, .offset = start, .n = bytes};
             e.time.start = stamp();
             data_cache_hit_invalidate((void *)cached, bytes);
             int winner = rsp_consume_clear(cached, blocks, rsp_logits[index]);
             e.time.end = stamp();
+#ifdef SDOV_MID
+            if (index == MID_FROM) {
+                rsp_mid_active = false;
+                current_mid = NULL;
+                lookahead |= d->mid.launched;
+            }
+#endif
             e.part = winner + 1;
             r->end = e.time.end;
             bool consumed = add_event(r, e) && winner >= 0;
@@ -424,6 +523,9 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
 #ifdef SDOV_BRIDGE
                         , bool bridge
 #endif
+#ifdef SDOV_MID
+                        , bool mid
+#endif
 #ifdef SDOV_TAIL_RELEASE
                         , uint32_t tail_minimum
 #endif
@@ -433,6 +535,9 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
     duo_result d = {.gated = true, .look = look};
 #ifdef SDOV_BRIDGE
     d.bridge = bridge;
+#endif
+#ifdef SDOV_MID
+    d.mid.enabled = mid;
 #endif
 #ifdef SDOV_TAIL_RELEASE
     d.tail = (tail_release_clock){
@@ -561,6 +666,13 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
            name, d.bridge, d.bridge_bytes != 0, d.bridge_head, d.bridge_sent,
            d.bridge_acked, d.bridge_bytes);
 #endif
+#ifdef SDOV_MID
+    const mid_result *m = &d.mid;
+    debugf("SDOV,MID,case=%s,enabled=%u,candidate=%u,polled=%u,launched=%u,head0=%u,head1=%u,"
+           "sent=%u,pi_status=0x%02lx,lo=%lu,hi=%lu\n", name, m->enabled, m->candidate,
+           m->polled, m->launched, m->head0, m->head1, m->sent, (unsigned long)m->pi_status,
+           (unsigned long)m->lo, (unsigned long)m->hi);
+#endif
 #ifdef SDOV_TAIL_RELEASE
     const tail_release_clock *tail = &d.tail;
     debugf("SDOV,TAIL_RELEASE,case=%s,min_count=%lu,eligible_band=%d,eligible_count=%lu,deferred=%lu,"
@@ -611,7 +723,11 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
     static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
     duo_order_reference order_reference = {0};
 #elif defined(SDOV_BRIDGE)
+#ifdef SDOV_MID
+    static const char *const names[] = {"bridge0", "mid1", "mid2", "bridge3"};
+#else
     static const char *const names[] = {"within0", "bridge1", "bridge2", "within3"};
+#endif
     static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
     duo_order_reference order_reference = {0};
 #elif defined(SDOV_TAIL_RELEASE)
@@ -741,7 +857,9 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
         }
         ++*cases;
         if (!duo_measure(names[i], order[i], run
-#if defined(SDOV_BRIDGE)
+#if defined(SDOV_MID)
+                         , true, true, &order_reference, true, i == 1 || i == 2
+#elif defined(SDOV_BRIDGE)
                          , true, true, &order_reference, i == 1 || i == 2
 #elif defined(SDOV_TAIL_RELEASE)
                          , true, true, &order_reference, tail_release_minimum[i]

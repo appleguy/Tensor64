@@ -94,7 +94,17 @@ static unsigned slice_jobs(duo_policy policy, unsigned head, unsigned sectors, u
 }
 
 #ifdef SDOV_BRIDGE
+#ifdef SDOV_MID
+#define BRIDGE_ARMS "bridge0/mid1/mid2/bridge3"
+enum { MID_FROM = 33, MID_TILE = 6, MID_HEAD = 15 };
+
+static bool mid_candidate(unsigned band, unsigned head, unsigned sent)
+{
+    return band == MID_FROM && head < MID_HEAD && sent >= MID_HEAD;
+}
+#else
 #define BRIDGE_ARMS "within0/bridge1/bridge2/within3"
+#endif
 enum { BRIDGE_HEAD = DUO_JOBS + 1 };
 _Static_assert(CART_SCRATCH % PI_PAGE == 0 && GATE_BYTES == 52224 &&
                GATE_BYTES <= PI_LIMIT, "B0 is one page-safe PI request");
@@ -687,6 +697,16 @@ int main(int argc, char **argv)
     assert(slice_jobs(DUO_SINGLE, 11, EXTENT_SECTORS, sent - DUO_JOBS) == 5);
     assert(slice_jobs(DUO_SINGLE, 12, EXTENT_SECTORS, sent - DUO_JOBS) == 5);
     puts("SDOV,HOST_BRIDGE,arms=4,hit=exact,miss=exact,publication=exact,guards=exact");
+#ifdef SDOV_MID
+    unsigned next = MID_FROM + 1 - BANDS;
+    unsigned start = next * GATE_BYTES, end = start + GATE_BYTES;
+    assert(DUO_JOBS + extent_job_fence(&extent_plans[HYBRID_PLAN], end) == MID_HEAD);
+    assert(burst_size(CART_SCRATCH + start, end - start) == GATE_BYTES);
+    assert(mid_candidate(33, 14, 17));
+    assert(!mid_candidate(33, 15, 17) && !mid_candidate(33, 14, 14));
+    assert(!mid_candidate(32, 14, 17) && !mid_candidate(34, 14, 17));
+    puts("SDOV,HOST_MID,tile=6,from=33,to=34,head=15,bytes=52224,decision=exact");
+#endif
 #elif defined(SDOV_TAIL_RELEASE)
     for (unsigned i = 0; i < sizeof(tail_release_minimum) / sizeof(tail_release_minimum[0]); ++i) {
         uint32_t minimum = tail_release_minimum[i];
@@ -1951,6 +1971,8 @@ int main(void)
     t64_crash_recovery_install();
 #ifdef SDOV_ORDER
     t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
+#elif defined(SDOV_MID)
+    t64_status_init("q8_sd_mid", T64_BUILD_SHA);
 #elif defined(SDOV_BRIDGE)
     t64_status_init("q8_sd_bridge", T64_BUILD_SHA);
 #elif defined(SDOV_TAIL_RELEASE)
@@ -2123,7 +2145,12 @@ int main(void)
 #endif
 #ifdef SDOV_BRIDGE
     debugf("SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=1111\n");
+#ifdef SDOV_MID
+    debugf("SDOV,BRIDGE_PLAN,from_band=27,to_band=28,head=12,bytes=52224,enabled=1111\n");
+    debugf("SDOV,MID_PLAN,from_band=33,to_band=34,tile=6,tiles=24,head=15,enabled=0110\n");
+#else
     debugf("SDOV,BRIDGE_PLAN,from_band=27,to_band=28,head=12,bytes=52224,enabled=0110\n");
+#endif
 #elif defined(SDOV_TAIL_RELEASE)
     debugf("SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=111111\n");
     debugf("SDOV,TAIL_RELEASE_PLAN,min_count=0/3750000/4218750/4218750/3750000/0,idle_us=50\n");
@@ -2239,6 +2266,9 @@ int main(void)
 #endif
 #ifdef SDOV_GATED
             errors += rsp_gated_smoke();
+#ifdef SDOV_MID
+            errors += mid_smoke();
+#endif
 #endif
             debugf("SDOV,RSP_SMOKE,bands=28,logits=1792,errors=%u\n", errors);
 #ifdef SDOV_PLACE
