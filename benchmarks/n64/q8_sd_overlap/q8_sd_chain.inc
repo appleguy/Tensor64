@@ -536,6 +536,10 @@ static unsigned duo_suite(unsigned *cases)
         "off0", "one1", "all2", "all3", "one4", "off5",
 #elif defined(SDOV_CHAIN_HOT)
         "serial0", "early1", "early2", "serial3",
+#elif defined(SDOV_CHAIN_BALANCE)
+        "h0", "c1", "s2", "s3", "c4", "h5",
+        "c6", "s7", "h8", "h9", "s10", "c11",
+        "s12", "h13", "c14", "c15", "h16", "s17",
 #elif defined(SDOV_CHAIN_PHASE)
         "k144_0", "k160_1", "k176_2", "k204_3", "k204_4", "k176_5", "k160_6", "k144_7",
 #elif defined(SDOV_CHAIN_PARTITION)
@@ -619,11 +623,17 @@ static unsigned duo_suite(unsigned *cases)
         chain_reference *reference = &repeat;
 #endif
 #ifdef SDOV_CHAIN_PARTITION
-        active_extent = &extent_plans[chain_partition_arms[i]];
+        const unsigned plan = chain_partition_arms[i];
+        active_extent = &extent_plans[plan];
         const unsigned jobs = active_extent->jobs;
+#ifdef SDOV_CHAIN_BALANCE
+        static const char *const parts[] = {"102+8x256+230+68", "144+8x256+256", "160+8x256+240"};
+#endif
         debugf("SDOV,EXTENT,kind=%s,jobs=%u\n", active_extent->name, jobs);
         debugf(
-#ifdef SDOV_CHAIN_PHASE
+#ifdef SDOV_CHAIN_BALANCE
+               "SDOV,CHAIN_BALANCE,case=%s,kind=%s,block=%u,parts=%s,"
+#elif defined(SDOV_CHAIN_PHASE)
                "SDOV,CHAIN_PHASE,case=%s,kind=%s,k=%u,tail=%u,"
 #else
                "SDOV,CHAIN_PARTITION,case=%s,kind=%s,"
@@ -631,7 +641,9 @@ static unsigned duo_suite(unsigned *cases)
                "jobs=%u,total_jobs=%u,head=%u,prefix_jobs=6,"
                "prefix_sectors=%u,tail_jobs=%u\n",
                names[i], active_extent->name,
-#ifdef SDOV_CHAIN_PHASE
+#ifdef SDOV_CHAIN_BALANCE
+               i / BALANCE_BLOCK_CASES, parts[plan - CHAIN_PARTITION_BASE],
+#elif defined(SDOV_CHAIN_PHASE)
                extent_sector(active_extent, 1), EXTENT_SECTORS - extent_sector(active_extent, jobs - 1),
 #endif
                jobs, experts * jobs, jobs - 2,
@@ -659,7 +671,7 @@ static unsigned duo_suite(unsigned *cases)
         ++*cases;
 #ifdef SDOV_CHAIN_SLOTS
         bool ok = chain_measure(names[i], experts, true, reference,
-#ifdef SDOV_CHAIN_PARTITION
+#if defined(SDOV_CHAIN_PARTITION) && defined(SDOV_CHAIN_WATCH)
                                 true,
 #elif defined(SDOV_CHAIN_WATCH)
                                 gated_look_record(i),
