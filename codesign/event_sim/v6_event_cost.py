@@ -15,6 +15,8 @@ from .v6_schedule import BANDS, TOP, IDLE_COUNT, _price_pi
 def observations(c):
     """One lossless partition of the CPU clock, discarding absolute phase."""
     spans = c["consumer_spans"]
+    if len(spans) != BANDS*TOP or any(p["end"]-p["start"] != p["count"] for p in spans):
+        raise ValueError("incomplete consumer brackets")
     carried = set()
     intervals = []
     def add(lo, hi, event, *key):
@@ -48,11 +50,11 @@ def observations(c):
     prior = 0
     rows = []
     for lo,hi,event,key in sorted(intervals):
-        if lo < prior or hi < lo:
+        if lo < prior or hi < lo or hi > c["total_count"]:
             raise ValueError("CPU clock is not a disjoint sequence")
         rows.append((event,key,lo-prior,hi-lo))
         prior = hi
-    if (sum(x[2] for x in rows)!=c["unmarked_count"] or len(spans)!=BANDS*TOP or
+    if (sum(x[2] for x in rows)!=c["unmarked_count"] or
             sum(x[3] for x in rows if x[0] in ("sync","consume","carry"))!=
             c["consumer_count"]+c["exposed_pi_count"]):
         raise ValueError("CPU events do not close the measured ledger")
@@ -70,14 +72,16 @@ class Clock:
     gate: tuple
     carries: dict
     donors: tuple
-    bandwidth: float = 0
+    count_per_byte: float = 0
     intercepts: tuple = ()
 
     def gap(self,previous,event):
         return self.gaps.get((previous,event),self.gaps[event])
 
     def post(self,k,n):
-        return self.posts.get((k,n),self.posts.get(n,self.posts[None,k]))
+        if (k,n) in self.posts:
+            return self.posts[k,n]
+        return self.posts[n] if n in self.posts else self.posts[None,k]
 
     def carry(self,i,n):
         # Same band first. A different expert at the same local band
@@ -87,7 +91,7 @@ class Clock:
                       or self.carries.get(("row",i%BANDS)) or self.carries["all"])
         if self.intercepts:
             start,lead,_,tail = prediction
-            return (start,lead,round(self.intercepts[i]+self.bandwidth*n),tail)
+            return (start,lead,round(self.intercepts[i]+self.count_per_byte*n),tail)
         return prediction
 
 
@@ -96,6 +100,8 @@ def slope(by_band):
     cov = square = 0
     centers = []
     for i in range(BANDS*TOP):
+        if not by_band.get(i):
+            raise ValueError("missing consumer band")
         sizes,spans = zip(*by_band[i])
         x,y = mean(sizes),mean(spans)
         centers.append((x,y))
@@ -141,12 +147,10 @@ def fit(controls, *, by_size=True, by_edge=True, continuous=False):
                 traffic[i].append((n,busy))
                 carries.append((i,n,start,lead,busy,ticks))
                 work["any",i].append(busy)
-                work["row",i%BANDS].append(busy)
             elif event=="consume":
                 i = key[0]
                 traffic[i].append((0,ticks))
                 work["any",i].append(ticks)
-                work["row",i%BANDS].append(ticks)
                 work["alone",i].append(ticks)
                 work["local",i%BANDS].append(ticks)
     def center(values):

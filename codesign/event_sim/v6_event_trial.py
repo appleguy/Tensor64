@@ -32,7 +32,12 @@ def inputs(root):
             raise ValueError("invalid event source")
         ledger[name] = [observations(c) for c in raw["cases"]]
     old = json.loads((base/"search/idle/evidence.json").read_bytes())
-    return dict(idle.inputs(root),ledger=ledger,
+    watch = json.loads((base/"v6/rank-watch/measured/comparison.json").read_bytes())
+    if watch["mode"]!="image_c" or not watch["timing_usable"] or len(watch["cases"])!=20:
+        raise ValueError("incomplete rank-watch series")
+    # The name late refers to hot rank B, not longer-first PI.
+    controls = [dict(c,mask=0) for c in idle.samples(watch["cases"],"watch")]
+    return dict(idle.inputs(root),ledger=ledger,watch=controls,
                 reference={k:old[k]["errors"] for k in ("phase","retry")})
 
 
@@ -80,7 +85,7 @@ def assess(data, method):
                 raise ValueError("different guest ordering under retry batching")
             carried = [p["band"] for p in r["pi"] if p["overlap"]!="sync"]
             posts = [x[0] for x in r["posts"]]
-            rows.append(dict(name=t["name"],donors=timing.donors,concurrent=timing.bandwidth,
+            rows.append(dict(name=t["name"],donors=timing.donors,concurrent=timing.count_per_byte,
                              predicted=r["ticks"],measured=t["wall"],error=r["ticks"]-t["wall"],
                              retries=r["stats"].get("idle",0),observed_retries=t["retry"]["waits"],
                              changed=sorted(set(carried)^set(t["carried"])),posts=posts,
@@ -104,6 +109,95 @@ def choose(costs, old):
         diffs = [a-b for a,b in zip(costs[old],costs[mask],strict=True)]
         return min(diffs), sum(diffs), mask==old, -mask.bit_count(), -mask
     return max(range(16),key=key)
+
+
+def partition(events):
+    """Split active and gap time using equal endpoints on both clocks."""
+    spent = Counter()
+    gaps = Counter()
+    previous = "begin"
+    for kind,key,gap,cost in events:
+        gaps[previous+"/"+kind] += gap
+        spent["idle_wait" if kind=="idle" else "host_gap"] += gap
+        if kind in ("idle","read_join","read_consume","read_pi"):
+            spent["read_cost"] += cost
+        elif kind=="carry":
+            spent["work"] += key[4]
+            spent["exposed"] += cost-key[4]
+        else:
+            label = dict(consume="work",post="publish",sync="exposed",gate="gate_cost")
+            if cost:
+                spent[label[kind]] += cost
+        previous = kind
+    return dict(spent=spent,gaps=gaps,total=spent.total())
+
+
+def anchor(events, release, band):
+    """From end of a publication to start of HEAD after a specific carry."""
+    start = next(i for i,(k,m,*_) in enumerate(events) if k=="post" and m[0]==release)
+    end = next(i for i,(k,m,*_) in enumerate(events) if k=="carry" and m[0]+1==band)
+    if end<=start or events[end+1][0]!="read_join":
+        raise ValueError("missing carry poll")
+    rows = [("post",(),0,0), *events[start+1:end+1], ("read_join",(),events[end+1][2],0)]
+    r = partition(rows)
+    r["post_end"] = partition(events[:start+1])["total"]
+    r["read_lo"] = r["post_end"]+r["total"]
+    return r
+
+
+def compare_anchor(data):
+    checks = {}
+    for i in (4,7):
+        row = data["target"]["range"][i]
+        d = tuple(row["depths"])
+        actual = data["ledger"]["range"][i]
+        s,_ = idle.prices(data["donors"][i//6],"phase")
+        clock = train(data,"range",{d},"slope")
+        out = simulate(s,**task(d,row["mask"],True),timing=clock,detail=True)
+        if partition(out["timeline"])["total"]!=out["ticks"]:
+            raise ValueError("misaligned host timeline")
+        a = anchor(actual["rows"],1,46)
+        b = anchor(out["timeline"],1,46)
+        delta = {k:b["spent"][k]-a["spent"][k] for k in FEATURES}
+        if sum(delta.values())!=b["total"]-a["total"]:
+            raise ValueError("unassigned interval")
+        checks[row["name"]] = dict(actual=a,model=b,delta=delta)
+    return checks
+
+
+def rank_transfer(data):
+    """Another archived binary, two mirrored blocks. All use low-first PI.
+
+    Exclude every watch depth from the separate depth donor. Evaluate
+    same-page-count arrangements, not trivial differences in total work.
+    """
+    layouts = {tuple(c["depths"]) for c in data["watch"]}
+    donors = [c for c in data["ledger"]["depth"] if tuple(c["depths"]) not in layouts]
+    timing = fit(donors,continuous=True)
+    summary = {}
+    for version in ("phase","slope"):
+        rows = []
+        for i,t in enumerate(data["watch"]):
+            s,_ = idle.prices(data["donors"][i%10//5],"phase")
+            spec = task(tuple(t["depths"]),0,True)
+            sim = simulate(s,**spec,timing=timing if version=="slope" else None,detail=True)
+            predicted = sim["ticks"]
+            carries = {p["band"] for p in sim["pi"] if p["overlap"]!="sync"}
+            rows.append(dict(name=t["name"],measured=t["wall"],predicted=predicted,
+                             error=predicted-t["wall"], retries=sim["stats"].get("idle",0),
+                             observed_retries=t["retry"]["waits"],observed_posts=t["posts"],
+                             posts=[p[0] for p in sim["posts"]],changed=sorted(carries^set(t["carried"]))))
+        pairs = []
+        for base in (0,10):
+            for p,q in ((1,2),(1,3),(2,3),(8,7),(8,6),(7,6)):
+                a,b = rows[base+p],rows[base+q]
+                model = a["predicted"]-b["predicted"]
+                obs = a["measured"]-b["measured"]
+                pairs.append(dict(a=a["name"],b=b["name"],predicted=model,measured=obs,
+                                  error=model-obs,correct=model*obs>0))
+        result = dict(rows=rows,pairs=pairs)
+        summary[version] = dict(result,errors=idle.errors({"watch":result})["all"])
+    return dict(summary,donors=timing.donors)
 
 
 _CLOCKS = {}
@@ -150,6 +244,24 @@ def route_report(rows, scores, data, clocks, masks):
     for token in rows:
         for d,_ in token:
             changes[data["masks"][index(d)],masks[index(d)]] += 1
+    # Retain the link between the offline table and an actual witness.
+    # Selection above did not consult frequencies or held-out host prices.
+    counts = Counter(t for token in rows for t in token)
+    witness = {}
+    for i,token in enumerate(rows):
+        for layer,(d,split) in enumerate(token):
+            witness.setdefault(d, [*data["routes"][i][:2],layer,split])
+    layouts = []
+    for d in witness:
+        code = index(d)
+        old, new = data["masks"][code],masks[code]
+        if old==new:
+            continue
+        gain = {name:sum((cost[2][j][0]-cost[3][j][0])*counts[d,split]
+                         for split,cost in scores[d].items())*MS/len(rows)
+                for j,name in enumerate(clocks)}
+        layouts.append(dict(code=code,depths=d,old=old,new=new,witness=witness[d],
+                            uses=sum(counts[d,s] for s in scores[d]),contribution_ms=gain))
     for j,name in enumerate(clocks):
         donor = clocks[name][0].name
         walls = ([],[],[],[])
@@ -173,7 +285,11 @@ def route_report(rows, scores, data, clocks, masks):
                                                     for k in FEATURES}
             if abs(sum(sums.values())-(mean(walls[u])-mean(walls[v]))*MS) > 1e-7:
                 raise ValueError("unbalanced operation ledger")
-    return dict(summary=summary,changed_steps=sum(n for (i,j),n in changes.items() if i!=j),
+    if any(abs(sum(x["contribution_ms"][k] for x in layouts)-v["retune_gain"]["gain_ms"])>1e-7
+           for k,v in summary.items()):
+        raise ValueError("layout contributions do not reconcile")
+    return dict(summary=summary,changed_layers=sum(n for (i,j),n in changes.items() if i!=j),
+                layouts=sorted(layouts,key=lambda r:(-r["uses"],r["code"])),
                 transitions=sorted([i,j,n] for (i,j),n in changes.items()))
 
 
@@ -214,13 +330,13 @@ def search(data,opts):
     metrics["changed_codes"] = sum(i!=j for i,j in zip(masks,data["masks"],strict=True))
     metrics["strict_codes"] = sum(m>0 for d,i,m,*_ in ordered)
     output = route_report(rows,{r[0]:r[3] for r in ordered},data,clocks,masks)
-    metrics["changed_uses"] = output["changed_steps"]
+    metrics["changed_uses"] = output["changed_layers"]
     for name,info in output["summary"].items():
         for field in ("range_gain","order_gain","retune_gain","new_vs_low"):
             for k in ("gain_ms","losses"):
                 metrics[name+"_"+field+"_"+k] = info[field][k]
     return dict(output,metrics=metrics,masks=masks,
-                coefficient={k:t.bandwidth for k,(s,t) in clocks.items()})
+                coefficient={k:t.count_per_byte for k,(s,t) in clocks.items()})
 
 
 def evaluate(_,data,args):
@@ -234,7 +350,8 @@ def evaluate(_,data,args):
     if o.search or o.pilot:
         print(json.dumps(dict(host=node(),args=args,**search(data,o)),indent=2,allow_nan=False))
         return
-    results = dict(host=node(),reference=data["reference"])
+    results = dict(host=node(),reference=data["reference"],anchors=compare_anchor(data),
+                   watch=rank_transfer(data))
     metrics={}
     for method in METHODS:
         tests = assess(data,method)
@@ -243,5 +360,8 @@ def evaluate(_,data,args):
         for source,row in errors.items():
             for k in ("pair_mae","wall_mae","posts","changed","correct","retry_mae"):
                 metrics[f"{method}_{source}_{k}"] = row[k]
+    for version in ("slope","phase"):
+        for k,v in results["watch"][version]["errors"].items():
+            metrics[f"watch_{version}_{k}"] = v
     results["metrics"] = metrics
     print(json.dumps(results,indent=2,allow_nan=False))

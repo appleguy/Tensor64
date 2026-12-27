@@ -116,6 +116,16 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     holes = [{} for _ in range(TOP)]
     stats = Counter()
     previous = "begin"
+    timeline = [] if detail and timing is not None else None
+    last = 0
+
+    def record(event, key, lo, hi):
+        """Same partition as v6_event_cost.observations."""
+        nonlocal last
+        if lo < last:
+            raise ValueError("overlapping host events")
+        timeline.append((event, key, lo-last, hi-lo))
+        last = hi
 
     def enter(event):
         nonlocal now, previous
@@ -143,6 +153,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             before = now
             now += timing.post(index,n) + 350*(index == split)
             stats["publish"] += now-before
+            if timeline is not None:
+                record("post",(index,n),before,now)
         else:
             now += service.post[index] + 350*(index == split)
         posts.append((band, sent, n, ready, ack[r-1] if r else 0, before, now))
@@ -167,6 +179,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             stats["polls"] += 1
             if detail:
                 reads.append((now-cost, now, ready))
+                if timeline is not None:
+                    record(previous,(),now-cost,now)
 
     def piece(band, part, work=0, label="sync"):
         nonlocal now
@@ -210,6 +224,11 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             transfers.append(dict(band=band, part=part, slot=band%count, dest=dest,
                                   cart=addr, size=size, need=need, head=ready, issue=issue,
                                   finish=finish, joined=now, ack=ack[r], overlap=label))
+            if timeline is not None:
+                if work:
+                    record("carry",(band-1,size,to_len,lead,work),issue,now)
+                else:
+                    record("sync",(size,),issue,now)
         poll("join" if work else "pi")
 
     def slot_issue(i, work, gate):
@@ -271,6 +290,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                         for j in range(stale):
                             lo = now+wait+j*period
                             reads.append((lo,lo+idle_poll,ready))
+                            if timeline is not None:
+                                record("idle",(),lo,lo+idle_poll)
                     now += stale*period
                     stats["idle"] += stale
                     stats["polls"] += stale
@@ -328,6 +349,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 work = timing.consume[i]
                 stats["work"] += work
             now += work
+            if timeline is not None:
+                record("consume",(i,),now-work,now)
             poll()
         if local == 15:
             if policy.gate and not done[nxt]:
@@ -340,10 +363,14 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 enter("gate")
                 now += timing.gate[rank]
                 stats["gate_cost"] += timing.gate[rank]
+                if timeline is not None:
+                    record("gate",(rank,),now-timing.gate[rank],now)
             else:
                 now += service.gates[rank]
     if timing is not None:
         enter("end")
+        if timeline is not None:
+            record("end",(),now,now)
         if now != sum(stats[k] for k in ("host_gap","publish","read_cost","work","exposed",
                                           "idle_wait","gate_cost")):
             raise ValueError("event prices do not close")
@@ -352,6 +379,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     result = dict(ticks=now, jobs=sent, peak=peak, stats=dict(stats))
     if detail:
         result.update(posts=posts, pi=transfers, reads=reads)
+        if timeline is not None:
+            result["timeline"] = timeline
         if placement is not None:
             result.update(placement=asdict(placement), raw=raw)
     return result
