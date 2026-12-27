@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Stream the accepted rank-choice guest with matched successor release gates."""
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -42,6 +43,17 @@ ARMS = ["g43_0", "r43_1", "g32_2", "r32_3", "g33_4", "r33_5",
 MASKS = [127, 127, 31, 31, 63, 63, 63, 63, 31, 31, 127, 127]
 rank.update(ARMS=ARMS, MASKS=MASKS)
 PLAN = "SDOV,RANGE_PLAN,g=min(8;10-d),r=6-d,tail=10-d,prefix_ack=1424,tail_ack=2448"
+EVENT_STORAGE = """static event events[RECORD_CAPACITY];
+enum { RANGE_RECORD_CAPACITY = 32768 };
+static event *range_extra_events;
+_Static_assert(RECORD_CAPACITY == 4096, "range event layout");
+
+static inline event *range_event(unsigned index)
+{
+    return index < RECORD_CAPACITY ? &events[index]
+                                   : &range_extra_events[index - RECORD_CAPACITY];
+}
+"""
 
 
 def handoff(text):
@@ -112,11 +124,28 @@ def host(text):
 
 def overlay(name, text):
     text = parent_overlay(name, text)
+    if name in ("q8_sd_overlap.c", "q8_sd_duo.inc", "q8_sd_chain.inc"):
+        text = re.sub(r"&events\[([^\]\n]+)\]", r"range_event(\1)", text)
+        text = re.sub(r"\bevents\[(?!RECORD_CAPACITY\])([^\]\n]+)\]", r"(*range_event(\1))", text)
     if name == "q8_sd_overlap.c":
         text = edit(text, '"q8_sd_choice"', '"q8_sd_range"')
+        text = edit(text, "static event events[RECORD_CAPACITY];", EVENT_STORAGE.rstrip())
+        text = edit(text, "if (r->used == RECORD_CAPACITY)", "if (r->used == RANGE_RECORD_CAPACITY)")
         mask_row = '    debugf("SDOV,RANK_PLAN,used=' + "/".join(map(str, MASKS)) + '\\n");'
         return edit(text, mask_row, mask_row + f'\n    debugf("{PLAN}\\n");')
     if name == "q8_sd_chain.inc":
+        text = edit(text, "        ++*cases;\n#ifdef SDOV_CHAIN_SLOTS", """        /* Allocate after prefill, with the display and demand slots already live. */
+        range_extra_events = malloc((RANGE_RECORD_CAPACITY - RECORD_CAPACITY) * sizeof(event));
+        if (!range_extra_events) {
+            chain_free_destinations(count);
+            debugf("SDOV,CHAIN_BUFFER_ERROR,case=%s,reason=rdram_allocation\\n", names[i]);
+            return 1;
+        }
+        ++*cases;
+#ifdef SDOV_CHAIN_SLOTS""")
+        text = edit(text, "        chain_free_destinations(count);\n#elif defined(SDOV_CHAIN_WATCH)",
+                    "        free(range_extra_events);\n        range_extra_events = NULL;\n"
+                    "        chain_free_destinations(count);\n#elif defined(SDOV_CHAIN_WATCH)")
         text = edit(text, "        rank_mask = rank_masks[i];",
                     "        rank_mask = rank_masks[i];\n        range_release = names[i][0] == 'r';")
         return edit(text, "handoff_begin(&handoff, name[0])", "handoff_begin(&handoff, 't')")
