@@ -9,7 +9,7 @@ WIDTH, HEADS, HEAD_DIM, LAYERS, FFN, VOCAB = 512, 8, 64, 31, 1664, 36864
 NGRAM_ROWS, NGRAM_RANK = 234376, 64
 
 
-def graph(context):
+def graph(context, *, boris=False):
     """Make an ONNX topology descriptor, with explicit custom stateful cuts.
 
     Initializers carry shape/type only. This descriptor is not an executable model.
@@ -39,7 +39,8 @@ def graph(context):
         nodes.append(h.make_node("Gemm", [source, kernel], [out], name=name, transB=1))
         return out
 
-    table = weight("vocab", VOCAB, WIDTH)
+    vocab = 32768 if boris else VOCAB
+    table = weight("vocab", vocab, WIDTH)
     inputs.append(h.make_tensor_value_info("document_position_and_token_history", T.INT64, [1, 4]))
     doc = "document_position_and_token_history"
     state = op("Gather", "embed", WIDTH, table, "token", domain="")
@@ -61,14 +62,18 @@ def graph(context):
         nodes.append(h.make_node("CanonAppend", [canon_in, qkv, doc], [canon_next.name],
                                  domain="t64.haidass"))
         outputs.append(canon_next)
-        query = op("QKNormPartialRoPE", name + ".q", WIDTH, canon, doc,
-                   weight(name + ".qnorm", HEAD_DIM))
-        key = op("QKNormPartialRoPE", name + ".k", WIDTH, canon, doc,
-                 weight(name + ".knorm", HEAD_DIM))
+        if boris:
+            query = op("FullRoPE", name + ".q", WIDTH, canon, doc)
+            key = op("FullRoPE", name + ".k", WIDTH, canon, doc)
+        else:
+            query = op("QKNormPartialRoPE", name + ".q", WIDTH, canon, doc,
+                       weight(name + ".qnorm", HEAD_DIM))
+            key = op("QKNormPartialRoPE", name + ".k", WIDTH, canon, doc,
+                     weight(name + ".knorm", HEAD_DIM))
         val = op("SplitV", name + ".v", WIDTH, canon)
         if first is None:
             first = val
-        else:
+        elif not boris:
             val = op("ValueMix", name + ".v_mixed", WIDTH, val, first,
                      weight(name + ".mix", 2))
         prior = name + ".kv_in"
@@ -78,8 +83,8 @@ def graph(context):
         nodes.append(h.make_node("KVAppend", [prior, key, val, doc], [present.name], domain="t64.haidass"))
         outputs.append(present)
         attention = op("CausalAttention", name + ".attn", WIDTH, query, present.name, doc)
-        gate = op("HeadGate", name + ".gated", WIDTH, attention, normalized,
-                  weight(name + ".gate.weight", HEADS, WIDTH))
+        gate = attention if boris else op("HeadGate", name + ".gated", WIDTH, attention, normalized,
+                                          weight(name + ".gate.weight", HEADS, WIDTH))
         projected = project(name + ".o", gate, WIDTH, WIDTH)
         residual = op("Add", name + ".attn_residual", WIDTH, state, projected, domain="")
         mlp_in = op("RMSNorm", name + ".mlp_in", WIDTH, residual, weight(name + ".norm2", WIDTH))
@@ -88,9 +93,9 @@ def graph(context):
         delta = project(name + ".down", product, FFN, WIDTH)
         state = op("Add", name + ".mlp_residual", WIDTH, residual, delta, domain="")
     tail = op("RMSNorm", "final_norm", WIDTH, state, weight("final_norm.weight", WIDTH))
-    logits = project("logits", tail, WIDTH, VOCAB, table=table)
-    outputs.append(h.make_tensor_value_info(logits, T.FLOAT, [1, VOCAB]))
-    descriptor = h.make_graph(nodes, "haidass_cached_decode", inputs, outputs,
+    logits = project("logits", tail, WIDTH, vocab, table=table)
+    outputs.append(h.make_tensor_value_info(logits, T.FLOAT, [1, vocab]))
+    descriptor = h.make_graph(nodes, "boris_cached_decode" if boris else "haidass_cached_decode", inputs, outputs,
                               initializer=weights.values(), value_info=values)
     return onnx_graph(h.make_model(descriptor, opset_imports=[
         h.make_opsetid("", 21), h.make_opsetid("t64.haidass", 1)]))

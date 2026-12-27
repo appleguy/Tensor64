@@ -16,15 +16,20 @@ EXPERT = (Matrix("gate", FFN, WIDTH), Matrix("up", FFN, WIDTH), Matrix("down", W
 EXPERT_BYTES = sum(size for matrix in EXPERT for size, _ in matrix.slabs())
 SD_BYTES = ceil(EXPERT_BYTES / 512) * 512
 ROUTER_BYTES = WIDTH * EXPERTS * 4
+NORM_BYTES = (2 * LAYERS + 1) * WIDTH * 4
 
 
 def geometry(context, head_bits):
     head = VOCAB * (WIDTH + 4) if head_bits == 8 else sum(size for size, _ in Matrix("head", VOCAB, WIDTH).slabs())
-    resident = head + LAYERS * (ROUTER_BYTES + sum(size for mat in ATTENTION for size, _ in mat.slabs()))
+    resident = NORM_BYTES + head + LAYERS * (ROUTER_BYTES + sum(size for mat in ATTENTION for size, _ in mat.slabs()))
     cart_budget = 64 * MIB - MIB - resident - 2 * SD_BYTES
     cache = LAYERS * context * 2 * 2 * (64 + 2)
-    fixed_rdram = 2 * MIB + (300 + 128 + 128 + 64) * 1024 + VOCAB * 4 + context * 192
-    return {"head_bytes": head, "resident_matrix_bytes": resident,
+    # Assign the existing 64 KiB reserve to RMS scales, wider PI bands and slack.
+    buffers = 2 * max(65536, 128 * (WIDTH + 4) if head_bits == 8 else 0)
+    slack = (192 << 10) - NORM_BYTES - buffers
+    fixed_rdram = (2 * MIB + (300 + 128) * 1024 + buffers + NORM_BYTES + slack
+                   + VOCAB * 4 + context * 192)
+    return {"head_bytes": head, "norm_bytes": NORM_BYTES, "pi_buffers": buffers, "reserve_bytes": slack, "resident_matrix_bytes": resident,
             "cart_expert_bundles": cart_budget // EXPERT_BYTES,
             "rdram_cache_expert_bundles": (8 * MIB - cache - fixed_rdram) // EXPERT_BYTES,
             "int8_kv_bytes": cache, "bf16_kv_bytes": LAYERS * context * 2 * 2 * 64 * 2,
@@ -32,8 +37,15 @@ def geometry(context, head_bits):
             "full_image_before_rom_and_scratch_bytes": resident + LAYERS * EXPERTS * EXPERT_BYTES}
 
 
-def simulate(context, head_bits, routes, sd_mode):
-    """Schedule explicit per-layer sources for the four already selected experts."""
+def simulate(context, head_bits, routes, sd_mode, *, return_schedule=False):
+    """Schedule the selected expert sources and optionally return the resource DAG timeline."""
+    if sd_mode not in ("isolated_serial", "concurrent"):
+        raise ValueError(f"unknown SD mode: {sd_mode}")
+    if len(routes) != LAYERS or any(
+        len(sources) != TOP_K or any(source not in ("cart", "rdram", "sd") for source in sources)
+        for sources in routes
+    ):
+        raise ValueError(f"expected {LAYERS} layers of {TOP_K} expert sources")
     tasks, traffic = [], Counter()
     pi_live, sd_live = [], []
     serialized = sd_mode == "isolated_serial"
@@ -103,7 +115,8 @@ def simulate(context, head_bits, routes, sd_mode):
             done = matrix(phase, EXPERT[2], act, source, weight_ready)
             if sd_ready:
                 sd_live.append((sd_ready, pi_live[-1][0]))
-        state = cpu(name + ".residual", 160, done)
+        combined = cpu(name + ".weighted_sum", TOP_K * 80, done)
+        state = cpu(name + ".residual", 160, combined)
     head = cpu("head.norm", 160, state)
     if head_bits == 4:
         head = matrix("output", Matrix("head", VOCAB, WIDTH), head)
@@ -115,8 +128,9 @@ def simulate(context, head_bits, routes, sd_mode):
             head = cpu(name + ".scale", 18, logits)
     cpu("sample", 800, head)
     schedule = schedule_tasks(tasks, {key: 1 for key in ("pi", "cart", "cpu", "sd", "rsp")})
-    return {"elapsed_ms": schedule.makespan_ticks * 1000 / TICK_HZ, "traffic": dict(traffic),
-            "resource_ms": {key: ticks * 1000 / TICK_HZ for key, ticks in schedule.resource_busy_ticks.items()}}
+    metrics = {"elapsed_ms": schedule.makespan_ticks * 1000 / TICK_HZ, "traffic": dict(traffic),
+               "resource_ms": {key: ticks * 1000 / TICK_HZ for key, ticks in schedule.resource_busy_ticks.items()}}
+    return (metrics, schedule) if return_schedule else metrics
 
 
 def balanced(misses):
@@ -158,11 +172,10 @@ def screen(context, head_bits):
     return {"context": context, "head_bits": head_bits, "geometry": layout, "scenarios": scenarios}
 
 
-def replay(cases, *, context, head_bits=8):
-    """Leave one prompt out of static placement and replay its warmed decode."""
-    from statistics import mean, median
-
-    layout = geometry(context, head_bits)
+def holdout_routes(cases, cart_slots, rdram_slots, *, policy="lru"):
+    """Yield each prompt's forward count and classified prompt/decode routes."""
+    if policy not in ("lru", "pin"):
+        raise ValueError("unknown expert placement")
     counts = []
     for case in cases:
         first = case["prompt_tokens"] - 1
@@ -181,17 +194,37 @@ def replay(cases, *, context, head_bits=8):
         raise ValueError("at least two independent prompt traces are required")
     total = sum(counts, Counter())
     ids = [(layer, expert) for layer in range(LAYERS) for expert in range(EXPERTS)]
-    timings = {}
-    report = []
     for case, local in zip(cases, counts):
         ranked = sorted(ids, key=lambda key: (-(total[key] - local[key]), key))
-        pins = frozenset(ranked[:layout["cart_expert_bundles"]])
+        pins = frozenset(ranked[:cart_slots])
         first = case["prompt_tokens"] - 1
         end = first + case["generated_tokens"]
-        routes = case["routes"][:end]
-        row = {"id": case["id"], "prompt_forward_positions": first, "generated_predictions": end - first}
-        for slots in (0, layout["rdram_cache_expert_bundles"]):
-            tiered = list(classify(routes, pins, slots))
+        tiered = []
+        for slots in rdram_slots:
+            if policy == "pin":
+                # Load once at session startup. The held-out prompt cannot affect pins.
+                hot = set(ranked[:slots])
+                warm = set(ranked[slots:slots + cart_slots])
+                tiers = {**dict.fromkeys(hot, "rdram"), **dict.fromkeys(warm, "cart")}
+                tiered.append([[[tiers.get((i, e), "sd") for e in experts]
+                                for i, experts in enumerate(step)] for step in case["routes"][:end]])
+            else:
+                tiered.append(list(classify(case["routes"][:end], pins, slots)))
+        yield case["id"], first, tiered
+
+
+def replay(cases, *, context, head_bits=8):
+    """Leave one prompt out of static placement and replay its warmed decode."""
+    from statistics import mean, median
+
+    layout = geometry(context, head_bits)
+    slot_counts = (0, layout["rdram_cache_expert_bundles"])
+    timings = {}
+    report = []
+    for case_id, first, variants in holdout_routes(cases, layout["cart_expert_bundles"], slot_counts):
+        end = len(variants[0])
+        row = {"id": case_id, "prompt_forward_positions": first, "generated_predictions": end - first}
+        for slots, tiered in zip(slot_counts, variants):
             decode = tiered[first:]
             misses = [sum(s.count("sd") for s in token) for token in decode]
             ranked_positions = sorted(range(len(misses)), key=lambda at: (misses[at], at))

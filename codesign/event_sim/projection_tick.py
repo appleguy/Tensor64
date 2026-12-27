@@ -10,7 +10,7 @@ TICK_HZ = 46_875_000
 PI_MB_S = 49.33
 PI_SETUP_US = 1.612
 W4_MMAC_S = 120.662
-W8_MMAC_S = 65  # Proxy. Only the existing 512-input, 128-output ABI is modeled.
+W8_MMAC_S = 65  # Proxy based on 512-input, 128-output bands.
 CAPACITIES = {"pi": 1, "rsp": 1, "cpu": 1}
 
 
@@ -104,7 +104,7 @@ def projection(graph, node):
 
 def lower(graph, *, w8_weights=(), operator_prices=None, stages=None,
           fetch_after=None, staging_bytes=None, declaration_order=False,
-          resident_weights=(), transfers=None):
+          resident_weights=(), transfers=None, extended_w8=False):
     """Return executable Tick tasks and graph accounting for one position.
 
     An adapter may supply prices by operator key or ordered stages by call
@@ -112,6 +112,8 @@ def lower(graph, *, w8_weights=(), operator_prices=None, stages=None,
     maps dynamic projections to their address-producing ancestor. Static
     weights remain eligible for prefetch before their activation is ready.
     Supply an empty transfers dict to retain the DMA offsets and reader fences.
+    extended_w8 permits hypothetical padded output bands and a 512+64
+    split accumulator. The standard 512-input ABI remains the default.
     """
     import networkx as nx
 
@@ -167,11 +169,17 @@ def lower(graph, *, w8_weights=(), operator_prices=None, stages=None,
             address = (done[source],)
         weight, matrix, transpose = match
         w8 = weight in requested
+        split = False
         if w8:
             selected.add(weight)
-            if matrix.columns != 512 or matrix.rows % 128:
+            if (matrix.columns != 512 or matrix.rows % 128) and not (
+                    extended_w8 and matrix.columns in (512, 576)):
                 raise ValueError(f"unsupported W8 band geometry for {weight}")
-            slabs = ((128 * (512 + 4), 128 * 512),) * (matrix.rows // 128)
+            split = matrix.columns == 576
+            band = ((128 * (512 + 4), 128 * 512),)
+            if split:
+                band += ((128 * 64, 128 * 64),)
+            slabs = band * ceil(matrix.rows / 128)
         else:
             slabs = tuple(matrix.slabs())
         total = sum(size for size, _ in slabs)
@@ -199,7 +207,12 @@ def lower(graph, *, w8_weights=(), operator_prices=None, stages=None,
                 pi_previous = ready = (fetch,)
             rsp = add(f"{name}.rsp", macs / (W8_MMAC_S if w8 else W4_MMAC_S),
                       "rsp", (*depends, *ready))
-            depends = (add(reader, 18 if w8 else 0, "cpu" if w8 else None, (rsp,)),)
+            # The first partial consumes the band scales before release.
+            # Preserve the 128 scales and partial sums in head scratch.
+            finish_us = 18 if w8 else 0
+            if split:
+                finish_us = 128 * 8 / 38.7 + 128 * 4 / 22.04 + 18 if i % 2 else 128 * 4 / 22.04
+            depends = (add(reader, finish_us, "cpu" if w8 else None, (rsp,)),)
         done[node] = add(f"{node}.projected", 0 if w8 else 20 + matrix.rows / 24,
                          None if w8 else "cpu", depends)
 
