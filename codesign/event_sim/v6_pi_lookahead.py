@@ -72,7 +72,7 @@ def geometry(depths, slots):
 
 
 def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, queue=None,
-             redispatch=False, placement=None):
+             redispatch=False, placement=None, fast_idle=None, idle_extra=0, idle_poll=None):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -81,7 +81,18 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     False reproduces the original once-per-band forecasts.
     A placement supplies explicit physical releases and cart addresses.
     Its ACK dependencies replace the fixed, shared scratch thresholds.
+    idle_extra prices host work beyond the requested 50 us delay. idle_poll
+    can price idle reads separately. By default, detailed traces perform
+    every read. Summary runs batch only provably unchanged HEAD samples.
     """
+    if fast_idle is None:
+        fast_idle = not detail
+    if idle_poll is None:
+        idle_poll = service.poll
+    if type(idle_extra) is not int or idle_extra < 0 or type(idle_poll) is not int or idle_poll < 0:
+        raise ValueError("invalid idle polling costs")
+    wait = IDLE_COUNT + idle_extra
+    period = wait + idle_poll
     if placement is not None and (placement.depths != depths or slots is not None):
         raise ValueError("a placement must own all source addresses")
     starts, bands = geometry(depths, slots)
@@ -117,14 +128,14 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             begin = max(now, raw[-1]+service.gaps[k]) if raw else now
             raw.append(begin+service.dat[k])
 
-    def poll():
+    def poll(cost=service.poll):
         nonlocal ready, now
         if ready < sent:
-            ready = bisect_right(raw, now+service.poll//2-service.visibility, lo=ready)
-            now += service.poll
+            ready = bisect_right(raw, now+cost//2-service.visibility, lo=ready)
+            now += cost
             stats["polls"] += 1
             if detail:
-                reads.append((now-service.poll, now, ready))
+                reads.append((now-cost, now, ready))
 
     def piece(band, part, work=0, label="sync"):
         nonlocal now
@@ -201,9 +212,26 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         while ready < need:
             if ready == sent:
                 raise ValueError("unpublished band")
-            now += IDLE_COUNT
+            if fast_idle:
+                # No PI or consumer is active here. With HEAD and joins
+                # unchanged dispatch cannot do anything new. Stop at the
+                # next observable entry, even when this band needs more:
+                # that intermediate HEAD can permit a publication.
+                delta = raw[ready]+service.visibility-(now+wait+idle_poll//2)
+                if delta > 0:
+                    # A tie belongs to the advancing poll (bisect_right).
+                    # Ceiling division also preserves half-Count donors.
+                    stale = int(-(-delta // period))
+                    if detail:
+                        for j in range(stale):
+                            lo = now+wait+j*period
+                            reads.append((lo,lo+idle_poll,ready))
+                    now += stale*period
+                    stats["idle"] += stale
+                    stats["polls"] += stale
+            now += wait
             stats["idle"] += 1
-            poll()
+            poll(idle_poll)
             if redispatch:
                 dispatch(i,rank)
         for k in range(len(parts)):
