@@ -23,8 +23,10 @@ def record(log):
     json.dump(dict(prompt=p, source=os.path.basename(log), positions_as_routes=shared(got[p]), visits={i: got[p][i][1] for i in range(64)},
                    forecast={i: got[p][i][0] for i in range(64)}), open(DATA, "w"), separators=(",", ":"))
 
-def recorded():
-    d = json.load(open(DATA)); return tuple({int(p): v for p, v in d[k].items()} for k in ("visits", "forecast"))
+def recorded(path=None):
+    with open(DATA if path is None else path) as source:
+        d = json.load(source)
+    return tuple({int(p): v for p, v in d[k].items()} for k in ("visits", "forecast"))
 
 def right(route, fc, top):
     """Of the first `top` experts of the forecast, how many the visit then uses; mean over visits 1 to 14."""

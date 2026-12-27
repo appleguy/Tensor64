@@ -363,17 +363,60 @@ def text(log=None):
     """Experts and forecasts of the words the console times. The token ROM takes the best word each time; data/forecasts.json is from the card build, which draws
     its words and leaves the token ROM's text at position 14. This is the token ROM itself in the emulator with the same log (tensor64-speed's fclog.py)."""
     import measured
+    if log is None:
+        return measured.recorded(TEXT)
     old, measured.DATA = measured.DATA, TEXT
     try:
         if log: measured.record(log)
         return measured.recorded()
     finally: measured.DATA = old
 
-def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16, what="ms", grow=True, shared=False, spread=None, card=False, memory=0, boot=None):
-    """The same over many positions with ahead.py's copy of the decoder's slot policy and the recorded experts: {position: ms}, or bytes over the card bus with what="moved". One token alone jumps by up to
-    1.3 ms when a foreground read just meets or misses a running transfer; the mean does not. memory: bytes the change takes from the heap, paid for in expert slots; boot: expert slots at start-up without the change (default measured.BASE)."""
+@dataclass(frozen=True)
+class Screen:
+    """N1 RGB16 at 240 lines. Padding changes placement, never scanout traffic."""
+    width: int = 320
+    buffers: int = 2
+    padding: int = 0
+
+    def __post_init__(self):
+        if self.width not in (320, 640) or self.buffers < 1 or self.padding < 0:
+            raise ValueError("expected a 320 or 640 pixel screen, allocated buffers and nonnegative padding")
+
+    @property
+    def allocated(self):
+        return self.width * 240 * 2 * self.buffers + self.padding
+
+    @property
+    def traffic(self):
+        # Existing double-traffic sensitivity for wide RGB16 scanout.
+        return "32" if self.width == 640 else "16"
+
+
+def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16, what="ms",
+              grow=True, shared=False, spread=None, card=False, memory=0, boot=None, *,
+              free=None, history=None, boot_screen=None):
+    """Replay visits and forecasts on the traced N1 compute path.
+
+    boot and free describe one measured heap after allocating boot_screen.
+    Set display to a Screen to charge its *change* in bytes once. memory is
+    extra simultaneous heap use. Explicit display strings preserve the old
+    traffic-only controls. Addresses and allocator fragmentation are unpriced.
+    history is the pair from measured.recorded(path), defaulting to the token
+    build. The program still requires the traced 15 visits of 32 experts.
+    """
     import ahead as A, measured
-    route, fc = text(); real = T.program(); old = (T.program, A.M, A.NS); made = []; now = []
+    route, fc = text() if history is None else history
+    if isinstance(display, Screen):
+        memory += display.allocated - (boot_screen or Screen()).allocated
+        display = display.traffic
+    elif boot_screen is not None:
+        raise ValueError("boot_screen requires a target Screen")
+    base = measured.BASE if boot is None else boot
+    # Releasing a buffer alone does not prove the allocator can grow the
+    # resident pool. Supply the measured new boot count to claim those slots.
+    if memory > 0:
+        base -= lost(memory, FREE if free is None else free)
+    real = T.program(); old = (T.program, A.M, A.NS); made = []; now = []
     class Run(System, old[1]):
         def __init__(s, *a): super().__init__(*a); made.append(s); s.todo = iter(now)
     Run.display, Run.cpu_mem, Run.grow, Run.shared, Run.spread, Run.card = display, cpu_mem, grow, shared, spread, card
@@ -383,8 +426,16 @@ def positions(tasks=(), display="16", cpu_mem=0.0, at=range(6, 64), ahead=16, wh
     places(); softmax(); misses(spread, shared == "both", card) if shared and not isinstance(spread, dict) else None; out = {}
     try:
         T.program, A.M = (lambda: (Lazy(), *real[1:])), Run
-        boot = measured.BASE if boot is None else boot
-        for p in at: A.NS = A.slots(p, boot - lost(memory)); ids = range(p - 2, p + 1); now[:] = ids; out[p] = A.run([route[i] for i in ids], [fc[i] for i in ids], ahead)[-1][what]; assert not faults(made[-1]), faults(made[-1])[:3]
+        for p in at:
+            A.NS = A.slots(p, base)
+            ids = range(p - 2, p + 1)
+            now[:] = ids
+            visits, predictions = [route[i] for i in ids], [fc[i] for i in ids]
+            if history is not None and any(len(token) != S.SITES or any(len(v) != S.TOPK for v in token)
+                                           for token in visits + predictions):
+                raise ValueError("route does not match the traced 15 visits of 32 experts")
+            out[p] = A.run(visits, predictions, ahead)[-1][what]
+            assert not faults(made[-1]), faults(made[-1])[:3]
     finally: T.program, A.M, A.NS = old
     return out
 RESERVE = 0x9000    # n1_rsp.h N1_RESERVE

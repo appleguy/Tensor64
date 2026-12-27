@@ -33,7 +33,8 @@ It takes the decoder's real order of work, the real card layout and real expert 
 ## Run
 
     PY=/Volumes/sNVM/workspaces/Tensor64/codesign/l1-20261211/lead/stack-20261219/.venv-n1/bin/python
-    $PY -B test_planner.py                              # 27 tests, 45 s
+    $PY -B test_planner.py
+    $PY -B -m unittest test_planner.Deployment          # slots, RGB16 allocation and history
     $PY -B placed.py 0 55 plans/prompt0-position55.json 15 8      # prompt, position, file, seconds, threads; use x570 through run-on
     $PY -B what_if.py plans/what-if.json
     $PY -B model.py                                     # frozen predictions against the held-out console rows
@@ -41,6 +42,34 @@ It takes the decoder's real order of work, the real card layout and real expert 
     $PY -B system.py                                    # SD reads, drawing and picture as tasks; --check compares with the console
 
 `T64_SPEED` and `T64_MEASURE` move the two input folders. `data/predictions.json` is frozen: do not regenerate it.
+
+## Matching a console build
+
+`positions` accepts a measured slot count and remaining heap from the same boot.
+Pass the recorded visits and forecasts together. The default history is the greedy
+token test. The packaged card forecast uses its own sampled route.
+
+```python
+import measured, system
+
+card_history = measured.recorded()
+two_narrow = system.Screen(320, 2)
+one_wide = system.Screen(640, 1)
+config = dict(boot=69, free=74544, boot_screen=two_narrow, history=card_history,
+              at=(23, 55), cpu_mem=0.5)
+baseline = system.positions(display=two_narrow, **config)
+wide = system.positions(display=one_wide, **config)
+```
+
+This is a what-if using the historical 69-slot heap. Both layouts allocate
+307,200 bytes. Wide scanout uses the existing double-traffic estimate. Set
+`padding` on a screen for deliberately reserved bytes. Pass other simultaneous
+buffers as `memory`. Avoid charging allocations already counted by the boot
+measurements. A smaller allocation can absorb new work, but the replay only
+credits extra resident slots if the updated boot count is supplied. The model
+does not derive instruction-cache or PI effects from physical addresses.
+The history must fit the traced 15 visits of 32 pieces. Wide expert selections
+need expansion in their actual issue order before replay.
 
 ## Rendering during decode waits
 
