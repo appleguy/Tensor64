@@ -20,6 +20,7 @@ LOOK_NAMES = ("serial0", "look1", "look2", "serial3")
 LOOK_WATCH_NAMES = LOOK_NAMES + ("serial4", "look5", "look6", "serial7")
 TAIL_NAMES = ("early0", "before1", "after2", "after3", "before4", "early5")
 TAIL_MIN = (0, 3750000, 4218750, 4218750, 3750000, 0)
+BRIDGE_NAMES = ("within0", "bridge1", "bridge2", "within3")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -108,7 +109,7 @@ def _tail_release(line, name, origin, attempts, minimum):
     return r
 
 
-def _case(rows, name, sources=None, active=False, tail_min=None):
+def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False):
     gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
     prepare = name.startswith("gated") or sources is not None
@@ -116,7 +117,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None):
     single = policy == "single"
     head = sd.record(next(rows, ""), "CASE", "case bg full look start")
     origin = head["start"]
-    allow_look = not active or name.startswith("look") or tail_min is not None
+    allow_look = not active or name.startswith("look") or tail_min is not None or bridge
+    bridge_state = None
     if head != dict(case=name, bg=0, full=0, look=int(allow_look), start=origin):
         raise ValueError("incorrect two-expert case or control")
     observed, polls, published, pi, cpu, ready = [], [], [], [], [], []
@@ -171,8 +173,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None):
 
     publish(0, JOBS, 0)
     for bundle, base in enumerate((sd.BASE, sd.BASE) if single else CART):
-        offset = 0
-        part = 0
+        offset = bridge_state["b_bytes"] if bundle and bridge else 0
+        part = int(offset != 0)
         for band, size in enumerate(sd.SIZES):
             index = bundle*BANDS + band
             end = sum(sd.SIZES[:band+1])
@@ -232,7 +234,23 @@ def _case(rows, name, sources=None, active=False, tail_min=None):
                     raise ValueError("incorrect activation for expert projection")
                 cpu[-1]["input"] = r["input"]
             part = 0
-            if allow_look and band+1 < BANDS:
+            if bridge and index == BANDS-1:
+                # The observed HEAD here precedes the consumer and is the only
+                # legal input to this decision. Never use the post-join read.
+                sent = sum(p["jobs"] for p in published)
+                enabled = name.startswith("bridge")
+                if offset != ENDS[-1]:
+                    raise ValueError("A still owns unacknowledged cartridge bytes")
+                hit = enabled and sent >= JOBS+1 and len(observed) >= JOBS+1
+                n = sd.SIZES[0] if hit else 0
+                bridge_state = dict(case=name, enabled=int(enabled), hit=int(hit),
+                                    head=len(observed), sent=sent, a_acked=offset//512, b_bytes=n)
+                if hit:
+                    carried = sd._lookahead(rows, name, origin, cpu[-1], 0, n, previous)
+                    pi.append(carried)
+                    last = carried["end"]
+                    part = 1
+            elif allow_look and band+1 < BANDS:
                 next_fence = bundle*JOBS + bisect_left(ENDS, end+sd.SIZES[band+1]) + 1
                 if len(observed) >= next_fence:
                     addr = base + offset
@@ -265,6 +283,10 @@ def _case(rows, name, sources=None, active=False, tail_min=None):
             raise ValueError("reported ownership boundary differs from acknowledged fragments")
     if tail_min is not None:
         release = _tail_release(next(rows, ""), name, origin, attempts, tail_min)
+    if bridge:
+        reported = sd.record(next(rows, ""), "BRIDGE", "case enabled hit head sent a_acked b_bytes")
+        if reported != bridge_state:
+            raise ValueError("bridge claim differs from A retirement or B release")
     duo = sd.record(next(rows, ""), "DUO", "case policy dispatch_band dispatch_head a_end "
                     "bands pi calls a_bad b_bad a_guard b_guard")
     a_end = cpu[BANDS-1]["end"]
@@ -308,6 +330,9 @@ def _case(rows, name, sources=None, active=False, tail_min=None):
         extra["upstream"] = counts
     if tail_min is not None:
         extra["release"] = release
+    if bridge:
+        extra["bridge"] = bridge_state
+        extra["b2_observed"] = observed[JOBS+1]
     return dict(case=name, policy=policy, origin_count=origin, publications=published,
                 published_ticks=[p["end"] for p in published for _ in range(p["jobs"])],
                 observed_ticks=observed, poll_spans=polls, polls=len(polls),
@@ -365,6 +390,13 @@ TAIL_PLANS = tuple(row.replace("/".join(LOOK_NAMES), "/".join(TAIL_NAMES))
                    .replace("recorder=off", "recorder=on") for row in LOOK_PLANS) + (
     "SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=111111",
     "SDOV,TAIL_RELEASE_PLAN,min_count=" + "/".join(map(str, TAIL_MIN)) + ",idle_us=50")
+BRIDGE_CLEAR = 0x8003aa00
+BRIDGE_PLANS = tuple(row.replace("/".join(LOOK_NAMES), "/".join(BRIDGE_NAMES))
+                     .replace(hex(ORDER_CLEAR), hex(BRIDGE_CLEAR))
+                     .replace("recorder=off", "recorder=on")
+                     .replace("cross_bundle=0", "cross_bundle=bridge") for row in LOOK_PLANS) + (
+    "SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=1111",
+    "SDOV,BRIDGE_PLAN,from_band=27,to_band=28,head=12,bytes=52224,enabled=0110")
 FIELDS = ("total_count", "a_end", "a_consumer", "a_last_head", "b_pub", "b_first_head",
           "b_first_pi", "b_first_ready", "b_last_head", "b_first_wait", "head_gap",
           "tail_count", "consumer_count", "exposed_pi_count", "nested_count",
@@ -432,12 +464,15 @@ def _order_sources(rows, name, layout, files):
     return [f["bundle"] for f in order]
 
 
-def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=False, release=False):
+def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=False,
+           release=False, bridge=False):
     rows = _ReleaseRows(lines) if release else iter(lines)
-    active = active or release
+    active = active or release or bridge
     gated = gated or watch is not None or order or active
     sliced = sliced or gated
-    if release:
+    if bridge:
+        plans, names, clear, terminal = BRIDGE_PLANS, BRIDGE_NAMES, BRIDGE_CLEAR, sd.JOIN_END
+    elif release:
         plans, names, clear, terminal = TAIL_PLANS, TAIL_NAMES, TAIL_CLEAR, END
     elif active and watch:
         plans, names, clear, terminal = LOOK_WATCH_PLANS, LOOK_WATCH_NAMES, LOOK_WATCH_CLEAR, sd.END
@@ -516,7 +551,7 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
         else:
             for f in files[:1] if gated or name.startswith("single") else files:
                 _prefill(rows, name, f)
-        cases.append(_case(rows, name, sources, active, TAIL_MIN[i] if release else None))
+        cases.append(_case(rows, name, sources, active, TAIL_MIN[i] if release else None, bridge))
         if active and cases[-1]["upstream"] != cases[0]["upstream"]:
             raise ValueError("upstream activity changed across policies")
         if watch:
@@ -538,7 +573,11 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
         group = [c for c in cases if c[arm_key] == policy]
         summary[policy] = {k: mean(c[k] for c in group) for k in fields}
         reference = "serial" if active else "forward" if order else "base" if gated else "dual" if sliced else "drain"
-        if release:
+        if bridge:
+            reference = "within"
+            summary[policy].update(hits=sum(c["bridge"]["hit"] for c in group),
+                                   b2_observed=mean(c["b2_observed"] for c in group))
+        elif release:
             reference = "early"
             for k in ("eligible_count", "release_band", "release_count", "overshoot", "idle_ticks"):
                 summary[policy][k] = mean(c["release"][k] for c in group)
