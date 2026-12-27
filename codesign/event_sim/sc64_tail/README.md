@@ -220,4 +220,14 @@ python3 -B resident_chain.py BUILD CARD.json BALANCE.json DENSE.json
 
 For separate simulation and analysis hosts use `--stream` with the three complete logs in tile, half, resident order. The chip uses ordinary command boundaries in each case. Consumer and gate times are inputs. Publication, polls, overlapping PI, card completion and actual launch decisions are simulated. No future guest timestamps enter the forecast.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259 and .266, .283
+Score against an unrecorded K144 ABBA capture. Keep the prior card, polling and dispatch parameters, replacing only 112 local consumer and four gate durations for the diagnostic replay. Each preload is already in a parent duration.
+
+```sh
+python3 -B resident_score.py BUILD FORECAST.json OBSERVED.json --prepare
+(cd BUILD && sh /path/to/resident_chain.sh --score)
+python3 -B resident_score.py BUILD FORECAST.json OBSERVED.json
+```
+
+Score residuals are hardware minus chip. Paired residuals are the error in the saving, control minus resident. Positive means that hardware saved more. The observed final HEAD includes poll delay. Only the simulated side has raw card times here.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259, .266 and .283

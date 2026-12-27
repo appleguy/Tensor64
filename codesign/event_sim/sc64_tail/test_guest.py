@@ -12,6 +12,7 @@ from .partition import COST_NS, prices as media_prices, recut
 from .analyze import shape
 from .phase_chain import average_dat, residuals
 from .resident_chain import dense_costs, transform
+from .resident_score import groups, compute_profile, paired
 
 
 def serial():
@@ -52,6 +53,22 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_held_out_profile_leaves_poll_and_pi_decisions_to_chip(self):
+        cases = [dict(arm=a, sectors_per_descriptor=shape(144),
+                      preloads=[None]*8 if a == "resident" else [], observed_ticks=[123],
+                      consumer_spans=[dict(band=0, start=123, count=80)],
+                      gate_spans=[dict(after=15, start=1234, count=22)])
+                 for a in ("tile", "resident", "resident", "tile")]
+        raw = dict(mode="image_c", timing_usable=True, cases=cases)
+        data = compute_profile(groups(raw)["resident"])
+        self.assertEqual(data["cases"], [dict(arm="tile", consumer_spans=[dict(band=0, count=80)],
+                                               gate_spans=[dict(after=15, count=22)])]*2)
+        self.assertEqual(paired(dict(tile=dict(delta=dict(total_count=7)),
+                                     resident=dict(delta=dict(total_count=10)))), {"total_count": -3})
+        cases[2]["preloads"].pop()
+        with self.assertRaises(ValueError):
+            groups(raw)
+
     def test_activation_placement_and_width(self):
         spans = [dict(band=b, count=40000, calls=24 if b % 28 < 16 else 16) for b in range(112)]
         case = dict(consumer_spans=spans, sectors_per_descriptor=shape(144),
