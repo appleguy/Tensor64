@@ -308,10 +308,13 @@ def _gated_readback(rows, case, index):
     decision = max(i for i, p in enumerate(polls) if p["hi"] <= before)
     new = next(i for i, p in enumerate(polls) if p["head"] >= 21)
     hit = 51 in case["launch_ids"]
-    if hit != (new <= decision):
+    eligible = new <= decision
+    if hit != (eligible and case["arm"] != "serial"):
         raise ValueError("band 51 launch disagrees with its last legal HEAD poll")
     case["head21"] = dict(old_read=new-1, new_read=new, decision_read=decision,
                           carried=hit, relative_to_compute=polls[new]["hi"]-before)
+    if case["arm"] in ("serial", "look"):
+        case["head21"]["eligible"] = eligible
     if not case["watch"]["on"] or case["trace"]["problems"]:
         return
     jobs = case["trace"]["jobs"]
@@ -328,9 +331,9 @@ def _gated_readback(rows, case, index):
         case["head21"][key+"_minus_raw_count"] = (p["lo"]-hi, p["hi"]+1-lo)
 
 
-def verify_gated_watch(lines):
+def verify_gated_watch(lines, *, active=False):
     """Cross recorder state with both input arms at each ABBA position."""
-    result = duo.verify(lines, watch=_gated_readback)
+    result = duo.verify(lines, watch=_gated_readback, active=active)
     if not result["timing_usable"]:
         return result
     cases = result["cases"]
@@ -344,17 +347,18 @@ def verify_gated_watch(lines):
                           head=on["b_last_head"]-off["b_last_head"],
                           changed_ids=on["launch_ids"] != off["launch_ids"]))
     effect = {}
-    for arm in ("base", "gated"):
+    control, treatment = ("serial", "look") if active else ("base", "gated")
+    for arm in (control, treatment):
         group = [p for p in pairs if p["arm"] == arm]
         effect[arm] = dict(wall=mean(p["wall"] for p in group),
                            head=mean(p["head"] for p in group), pairs=group)
-    effect["interaction"] = {k: effect["gated"][k]-effect["base"][k] for k in ("wall", "head")}
+    effect["interaction"] = {k: effect[treatment][k]-effect[control][k] for k in ("wall", "head")}
     result["recorder_effect"] = effect
     if result["trace_usable"]:
         result["contrasts"] = []
         for block in (0, 1):
             arms = {c["arm"]: c for c in enabled if c["block"] == block}
-            result["contrasts"].append(_contrast(arms["gated"], arms["base"]))
+            result["contrasts"].append(_contrast(arms[treatment], arms[control]))
     return result
 
 

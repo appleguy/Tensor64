@@ -772,7 +772,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             rows.insert(-2, f"SDOV,SLICE_ORACLE,job={job},first={start},sectors={n},equal=1,different={n-1}")
             start += n
         rows[-2] = "SDOV,DUO_ORACLE,equal_sectors=11,sectors=2448"
-    if watch:
+    if watch and not active:
         rows[3:5] = duo.WATCH_PLANS
     elif gated:
         rows[3:5] = duo.GATED_PLANS
@@ -785,9 +785,15 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             rows[7:9] = ["SDOV,SLICE_PREFLIGHT,offset=7344,whole=0,checked=1"]
             rows[8] = rows[8].replace("6544", "8992").replace("offset=2448", "offset=4896")
             rows[9] = rows[9].replace("8992", "11440").replace("offset=4896", "offset=7344")
+            if watch:
+                rows[3:7] = duo.LOOK_WATCH_PLANS
+                names = duo.LOOK_WATCH_NAMES
         rows = [s.replace("cart=0x02140000", "cart=0x02000000") for s in rows]
         rows.append("SDOV,ORDER_LAYOUT,ram0=0xa01b0000,ram1=0xa0416000,code0=0x800a41a0,"
                     "scale0=0x800a45a0,code1=0x800a4de0,scale1=0x800a51e0")
+        if watch:
+            rows[-1] = ("SDOV,ORDER_LAYOUT,ram0=0xa01b0000,ram1=0xa0416000,code0=0x800a61a0,"
+                        "scale0=0x800a65a0,code1=0x800a6de0,scale1=0x800a71e0")
     for case_no, name in enumerate(names):
         indices = (1, 0) if name.startswith("reverse") else (0, 1)
         if order:
@@ -989,6 +995,7 @@ class Capture(unittest.TestCase):
                        "sd-factor": b"T64STATUS1T64WORK1sd-factor",
                        "sd-order": b"T64STATUS1T64WORK1sd-order",
                        "sd-gated-look": b"T64STATUS1T64WORK1sd-gated-look",
+                       "sd-gated-look-watch": b"T64STATUS1T64WORK1sd-gated-look-watch",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1511,6 +1518,24 @@ class Capture(unittest.TestCase):
         unavailable = b"\n".join(raw.splitlines()[:7]+[b"SDOV,UNSUPPORTED,reason=gated_window_unavailable",
                                                       runner.logs.q8_sd_log.FALLBACK.encode(), b""])
         self.assertFalse(runner.logs.verify("sd-gated-look", unavailable)["timing_usable"])
+
+    def test_gated_look_watch_serial_eligibility_and_recorder(self):
+        raw = duo_fixture(active=True, watch=True)
+        result = self.invoke("sd-gated-look-watch", output=raw)["result"]
+        self.invoke("idle", output=IDLE, start="sd-gated-look-watch", after=self.out / "capture.json")
+        self.assertTrue(result["trace_usable"])
+        self.assertEqual([len(p["jobs"]) for p in result["contrasts"]], [22, 22])
+        self.assertEqual(result["recorder_effect"]["interaction"], dict(wall=0, head=0))
+        for c in result["cases"]:
+            self.assertTrue(c["head21"]["eligible"])
+            self.assertEqual(c["head21"]["carried"], c["arm"] == "look")
+        for a, b in [(b"record=0101/1010", b"record=0101/0101"),
+                     (b"code0=0x800a61a0", b"code0=0x800a41a0"),
+                     (b"serial3,on=1", b"serial3,on=0"), (b"fast_ok=1", b"fast_ok=0"),
+                     (b"min_words=2", b"min_words=0"), (b"repeat_bad=0", b"repeat_bad=1"),
+                     (b"look=0", b"look=1"), (b"offset=7344", b"offset=4896")]:
+            with self.subTest(a=a), self.assertRaises(ValueError):
+                runner.logs.verify("sd-gated-look-watch", raw.replace(a, b, 1))
 
     def test_place_matches_slots_winners_and_wraparound(self):
         raw = placement_fixture()

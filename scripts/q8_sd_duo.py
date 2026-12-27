@@ -17,6 +17,7 @@ GATED_NAMES = ("base0", "gated1", "gated2", "base3")
 WATCH_NAMES = GATED_NAMES + ("base4", "gated5", "gated6", "base7")
 ORDER_NAMES = ("forward0", "reverse1", "reverse2", "forward3")
 LOOK_NAMES = ("serial0", "look1", "look2", "serial3")
+LOOK_WATCH_NAMES = LOOK_NAMES + ("serial4", "look5", "look6", "serial7")
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -284,6 +285,11 @@ WATCH_PLANS = tuple(row.replace("/".join(GATED_NAMES), "/".join(WATCH_NAMES))
                     .replace("recorder=off", "recorder=paired")
                     .replace(hex(GATED_CLEAR), hex(WATCH_CLEAR)) for row in GATED_PLANS) + (
                         "SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=0101/1010",)
+LOOK_WATCH_CLEAR = 0x8003a800
+LOOK_WATCH_PLANS = tuple(row.replace("/".join(LOOK_NAMES), "/".join(LOOK_WATCH_NAMES))
+                         .replace(hex(ORDER_CLEAR), hex(LOOK_WATCH_CLEAR))
+                         .replace("recorder=off", "recorder=paired")
+                         for row in LOOK_PLANS) + WATCH_PLANS[-1:]
 FIELDS = ("total_count", "a_end", "a_consumer", "a_last_head", "b_pub", "b_first_head",
           "b_first_pi", "b_first_ready", "b_last_head", "b_first_wait", "head_gap",
           "tail_count", "consumer_count", "exposed_pi_count", "nested_count",
@@ -328,13 +334,13 @@ def _oracle(rows):
     return descriptors
 
 
-def _order_layout(rows):
+def _order_layout(rows, slot_base):
     layout = sd.record(next(rows, ""), "ORDER_LAYOUT", "ram0 ram1 code0 scale0 code1 scale1")
     a, b = layout["ram0"], layout["ram1"]
     if ((a | b) & 4095 or abs(b-a) < 2448*512+32 or min(a,b) < 0xa00a6000
             or max(a,b)+2448*512+16 > 0xa0800000
             or (layout["code0"], layout["scale0"], layout["code1"], layout["scale1"]) !=
-            (0x800a41a0, 0x800a45a0, 0x800a4de0, 0x800a51e0)):
+            tuple(slot_base + offset for offset in (0x1a0, 0x5a0, 0xde0, 0x11e0))):
         raise ValueError("wrong operand slots or overlapping RDRAM order buffers")
     return layout
 
@@ -355,7 +361,9 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
     rows = iter(lines)
     gated = gated or watch is not None or order or active
     sliced = sliced or gated
-    if active:
+    if active and watch:
+        plans, names, clear, terminal = LOOK_WATCH_PLANS, LOOK_WATCH_NAMES, LOOK_WATCH_CLEAR, sd.END
+    elif active:
         plans, names, clear, terminal = LOOK_PLANS, LOOK_NAMES, ORDER_CLEAR, sd.JOIN_END
     elif order:
         plans, names, clear, terminal = ORDER_PLANS, ORDER_NAMES, ORDER_CLEAR, sd.JOIN_END
@@ -421,7 +429,7 @@ def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=
             next(rows, "") != "SDOV,EXTENT,kind=hybrid,jobs=11"):
         raise ValueError("nonadjacent, incorrect or unverified oracle windows")
     if order or active:
-        extra["layout"] = _order_layout(rows)
+        extra["layout"] = _order_layout(rows, 0x800a6000 if watch else 0x800a4000)
     cases = []
     for i, name in enumerate(names):
         sources = ["a", "b"] if active else None
