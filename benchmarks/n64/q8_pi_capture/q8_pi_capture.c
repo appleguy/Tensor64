@@ -113,6 +113,23 @@ static bool valid_mixed_sample(unsigned target, unsigned sync, mixed_sample phas
     /* A valid receipt may disagree with the predicted phase boundary crossing. */
     return in == target && in <= mid && mid <= out && out < sync;
 }
+
+#if defined(Q8PI_PHASE_ANCHOR) || !defined(__mips__)
+static vi_window anchor_window(uint32_t video, unsigned sync)
+{
+    vi_window window = mixed_window(video, sync);
+    window.active_target = 386;
+    window.blank_target = 130;
+    return window;
+}
+
+static bool enters_line(unsigned prev, unsigned raw, unsigned target)
+{
+    /* Reject an already-active target, a skipped line or a field wrap. */
+    return (raw & 0x3fe) == target && (prev & 0x3fe) == target - 2 &&
+           (prev & 1) == (raw & 1);
+}
+#endif
 #endif
 #endif
 
@@ -172,6 +189,14 @@ int main(int argc, char **argv)
     assert(!valid_mixed_sample(370, 525, (mixed_sample){370, 432, 2}));
     assert(!valid_mixed_sample(370, 525, (mixed_sample){370, 522, 526}));
     puts("Q8PI,HOST,mixed_targets=2,mixed_boundaries=ok");
+    window = anchor_window(0x00920192, 525);
+    assert(window.valid && window.active_target + 16 == window.end);
+    assert(window.blank_target + 16 == window.start);
+    assert(!anchor_window(0x00920194, 525).valid);
+    assert(enters_line(384, 386, 386) && enters_line(129, 131, 130));
+    assert(!enters_line(386, 386, 386) && !enters_line(383, 387, 386));
+    assert(!enters_line(385, 386, 386) && !enters_line(524, 130, 130));
+    puts("Q8PI,HOST,anchor_targets=2,transition_checks=ok");
     return 0;
 }
 
@@ -248,9 +273,31 @@ static unsigned vi_current(void)
 }
 #endif
 
+#ifdef Q8PI_PHASE_ANCHOR
+typedef struct {
+    uint32_t lo, hi;
+    unsigned prev, raw;
+    bool ok;
+} vi_edge;
+
+typedef struct {
+    uint32_t vi_lo, vi_hi, len_lo, len_hi;
+    unsigned vi_raw;
+} pi_launch;
+
+typedef struct {
+    vi_edge ref_target, ref_edge, request;
+    pi_launch launch;
+} anchor_sample;
+#endif
+
 #ifdef Q8PI_MIXED_PHASE
 static inline span read_span_sample(volatile void *dst, uint32_t cart, unsigned bytes,
-                                    unsigned *vi_before, unsigned *vi_after)
+                                    unsigned *vi_before, unsigned *vi_after
+#ifdef Q8PI_PHASE_ANCHOR
+                                    , pi_launch *launch
+#endif
+                                    )
 #else
 static span read_span(volatile void *dst, uint32_t cart, unsigned bytes)
 #endif
@@ -259,6 +306,14 @@ static span read_span(volatile void *dst, uint32_t cart, unsigned bytes)
         return (span){0};
 
 #ifdef Q8PI_MIXED_PHASE
+#ifdef Q8PI_PHASE_ANCHOR
+    if (launch) {
+        launch->vi_lo = count_read();
+        launch->vi_raw = vi_current();
+        launch->vi_hi = count_read();
+        *vi_before = launch->vi_raw;
+    } else
+#endif
     if (vi_before)
         *vi_before = vi_current();
 #endif
@@ -266,7 +321,15 @@ static span read_span(volatile void *dst, uint32_t cart, unsigned bytes)
     *PI_DRAM_ADDR = (uintptr_t)dst & 0x1fffffffu;
     *PI_CART_ADDR = cart;
     MEMORY_BARRIER();
+#ifdef Q8PI_PHASE_ANCHOR
+    if (launch)
+        launch->len_lo = count_read();
+#endif
     *PI_WR_LEN = bytes - 1;
+#ifdef Q8PI_PHASE_ANCHOR
+    if (launch)
+        launch->len_hi = count_read();
+#endif
     bool idle = pi_idle();
     uint32_t end = count_read();
     bool ok = idle && !(*PI_STATUS & PI_ERROR);
@@ -282,7 +345,11 @@ static span read_span(volatile void *dst, uint32_t cart, unsigned bytes)
 #ifdef Q8PI_MIXED_PHASE
 static span read_span(volatile void *dst, uint32_t cart, unsigned bytes)
 {
-    return read_span_sample(dst, cart, bytes, NULL, NULL);
+    return read_span_sample(dst, cart, bytes, NULL, NULL
+#ifdef Q8PI_PHASE_ANCHOR
+                            , NULL
+#endif
+                            );
 }
 #endif
 
@@ -332,7 +399,9 @@ static vi_window read_vi_window(void)
 {
     uint32_t video = VI_REG(0x28);
     unsigned sync = VI_REG(0x18) & 0x3ff;
-#ifdef Q8PI_MIXED_PHASE
+#ifdef Q8PI_PHASE_ANCHOR
+    vi_window window = anchor_window(video, sync);
+#elif defined(Q8PI_MIXED_PHASE)
     vi_window window = mixed_window(video, sync);
 #else
     vi_window window = decode_window(video, sync);
@@ -356,6 +425,69 @@ static unsigned target_for(const vi_window *window, bool active)
 {
     return active ? window->active_target : window->blank_target;
 }
+
+#ifdef Q8PI_PHASE_ANCHOR
+static vi_edge bracket_line(unsigned target)
+{
+    uint32_t start = count_read(), prev_lo = start;
+    unsigned prev = 0x400;
+    vi_edge edge;
+    do {
+        uint32_t lo = count_read();
+        unsigned raw = vi_current();
+        uint32_t hi = count_read();
+        edge = (vi_edge){.lo = prev_lo, .hi = hi, .prev = prev, .raw = raw,
+                         .ok = enters_line(prev, raw, target)};
+        if (edge.ok)
+            break;
+        prev = raw;
+        prev_lo = lo;
+    } while (edge.hi - start < TICKS_FROM_MS(60));
+    return edge;
+}
+
+static unsigned edge_for(const vi_window *window, bool active)
+{
+    return active ? window->end : window->start;
+}
+
+static bool sample_reference(anchor_sample *anchor, unsigned target, unsigned edge)
+{
+    anchor->ref_target = bracket_line(target);
+    if (!anchor->ref_target.ok)
+        return false;
+    anchor->ref_edge = bracket_line(edge);
+    return anchor->ref_edge.ok && (anchor->ref_target.raw & 1) == (anchor->ref_edge.raw & 1) &&
+           anchor->ref_edge.hi - anchor->ref_target.lo < TICKS_FROM_MS(3);
+}
+
+static bool adjacent_request(const anchor_sample *anchor)
+{
+    uint32_t field = anchor->request.hi - anchor->ref_target.hi;
+    return anchor->request.ok && field > TICKS_FROM_MS(10) && field < TICKS_FROM_MS(24);
+}
+
+static bool valid_launch(const pi_launch *launch, const span *pi, unsigned target)
+{
+    return (launch->vi_raw & 0x3fe) == target && pi->start - launch->vi_lo < TICKS_FROM_MS(1) &&
+           launch->vi_hi - launch->vi_lo <= pi->start - launch->vi_lo &&
+           launch->len_lo - pi->start <= launch->len_hi - pi->start &&
+           launch->len_hi - pi->start <= pi->end - pi->start;
+}
+
+static void report_vi_edge(const char *name, const char *kind, unsigned target, vi_edge edge)
+{
+    debugf("Q8PI,VI_EDGE,%s,kind=%s,target=%u,prev=%u,raw=%u,lo=%lu,hi=%lu,ok=%d\n",
+           name, kind, target, edge.prev, edge.raw, (unsigned long)edge.lo, (unsigned long)edge.hi, edge.ok);
+}
+
+static void report_anchor(const char *name, const anchor_sample *anchor, unsigned target, unsigned edge)
+{
+    report_vi_edge(name, "ref_target", target, anchor->ref_target);
+    report_vi_edge(name, "ref_edge", edge, anchor->ref_edge);
+    report_vi_edge(name, "request", target, anchor->request);
+}
+#endif
 
 #ifdef Q8PI_MIXED_PHASE
 static void report_mixed_phase(const char *record, const phase_case *test, unsigned target,
@@ -381,6 +513,18 @@ static unsigned probe_phases(const vi_window *window)
         const phase_case *test = &phase_cases[i];
         unsigned target = target_for(window, test->active);
         disable_interrupts();
+#ifdef Q8PI_PHASE_ANCHOR
+        anchor_sample anchor = {0};
+        unsigned edge = edge_for(window, test->active);
+        bool reached = window->valid && sample_reference(&anchor, target, edge);
+        if (reached)
+            anchor.request = bracket_line(target);
+        unsigned in = anchor.request.raw;
+        enable_interrupts();
+        bool ok = reached && adjacent_request(&anchor);
+        report_mixed_phase("MIXED_PROBE", test, target, (mixed_sample){in, in, in}, ok);
+        report_anchor(test->name, &anchor, target, edge);
+#else
         bool reached = window->valid && wait_for_phase(target);
 #ifdef Q8PI_MIXED_PHASE
         unsigned in = vi_current();
@@ -393,6 +537,7 @@ static unsigned probe_phases(const vi_window *window)
         enable_interrupts();
         bool ok = reached && in_phase(window, test->active, in, out);
         report_phase("PHASE_PROBE", test, target, in, out, ok);
+#endif
 #endif
         errors += !ok;
     }
@@ -463,7 +608,11 @@ static bool write_mark(unsigned tag, span *mark)
 
 #ifdef Q8PI_MIXED_PHASE
 static bool run_pair(volatile uint8_t *dst, span marks[4], span pi[2], uint32_t timing[2][4],
-                     mixed_sample *phase)
+                     mixed_sample *phase
+#ifdef Q8PI_PHASE_ANCHOR
+                     , pi_launch *launch
+#endif
+                     )
 #elif defined(Q8PI_PHASE_CONTROL)
 static bool run_pair(volatile uint8_t *dst, span marks[4], span pi[2], uint32_t timing[2][4])
 #else
@@ -487,7 +636,11 @@ static bool run_pair(volatile uint8_t *dst, span marks[4], span pi[2])
 #endif
 #ifdef Q8PI_MIXED_PHASE
         pi[i] = read_span_sample(dst, ROM_PI + offsets[i], sizes[i],
-                                 i == 0 ? &phase->in : NULL, i == 0 ? &phase->mid : &phase->out);
+                                 i == 0 ? &phase->in : NULL, i == 0 ? &phase->mid : &phase->out
+#ifdef Q8PI_PHASE_ANCHOR
+                                 , i == 0 ? launch : NULL
+#endif
+                                 );
 #else
         pi[i] = read_span(dst, ROM_PI + offsets[i], sizes[i]);
 #endif
@@ -534,12 +687,18 @@ static unsigned recorder_case(const char *name, bool on, volatile uint8_t *buf)
     bool supported = cart_has_recorder();
 #ifdef Q8PI_PHASE_CONTROL
     unsigned target = target_for(window, test->active);
+#ifdef Q8PI_PHASE_ANCHOR
+    anchor_sample anchor = {0};
+    unsigned edge = edge_for(window, test->active);
+    bool reached = window->valid && sample_reference(&anchor, target, edge) && wait_for_phase(target - 2);
+#else
 #ifdef Q8PI_MIXED_PHASE
     unsigned arm_phase = target - 2;
 #else
     unsigned arm_phase = target;
 #endif
     bool reached = window->valid && wait_for_phase(arm_phase);
+#endif
     case_armed = supported && reached;
 #else
     case_armed = supported;
@@ -552,13 +711,28 @@ static unsigned recorder_case(const char *name, bool on, volatile uint8_t *buf)
     }
 #ifdef Q8PI_MIXED_PHASE
     /* End the deliberate wait before the first recorder mark and PI span. */
+#ifdef Q8PI_PHASE_ANCHOR
+    if (ready)
+        anchor.request = bracket_line(target);
+    bool launch_ready = ready && adjacent_request(&anchor);
+#else
     bool launch_ready = ready && wait_for_phase(target);
+#endif
     mixed_sample phase = {0};
     uint32_t timing[2][4] = {{0}};
     uint32_t before = count_read();
+#ifdef Q8PI_PHASE_ANCHOR
+    bool pair_ok = launch_ready && run_pair(buf + GUARD_BYTES, marks, pi, timing, &phase, &anchor.launch);
+    bool anchor_ok = pair_ok && valid_launch(&anchor.launch, &pi[0], target) &&
+                     anchor.launch.vi_lo - anchor.request.lo < TICKS_FROM_MS(1);
+#else
     bool pair_ok = launch_ready && run_pair(buf + GUARD_BYTES, marks, pi, timing, &phase);
+#endif
     bool short_pair = count_read() - before < TICKS_FROM_MS(8);
     bool phase_ok = pair_ok && short_pair && valid_mixed_sample(target, MIXED_V_SYNC, phase);
+#ifdef Q8PI_PHASE_ANCHOR
+    phase_ok &= anchor_ok;
+#endif
 #elif defined(Q8PI_PHASE_CONTROL)
     uint32_t timing[2][4] = {{0}};
     uint32_t before = count_read();
@@ -587,6 +761,12 @@ static unsigned recorder_case(const char *name, bool on, volatile uint8_t *buf)
 #ifdef Q8PI_PHASE_CONTROL
 #ifdef Q8PI_MIXED_PHASE
     report_mixed_phase("MIXED", test, target, phase, phase_ok);
+#ifdef Q8PI_PHASE_ANCHOR
+    report_anchor(name, &anchor, target, edge);
+    debugf("Q8PI,PI_LAUNCH,%s,vi_raw=%u,vi_lo=%lu,vi_hi=%lu,len_lo=%lu,len_hi=%lu,ok=%d\n",
+           name, anchor.launch.vi_raw, (unsigned long)anchor.launch.vi_lo, (unsigned long)anchor.launch.vi_hi,
+           (unsigned long)anchor.launch.len_lo, (unsigned long)anchor.launch.len_hi, anchor_ok);
+#endif
     if (!phase_ok)
         debugf("Q8PI,MIXED_ERROR,%s,reason=%s\n", name,
                !window->valid ? "invalid_vi_window" : !reached || (ready && !launch_ready) ? "scanline_timeout" :
@@ -687,11 +867,22 @@ int main(void)
             snprintf(name, sizeof(name), "fallback%u", cases++);
             fill_guards(buf);
             disable_interrupts();
+#ifdef Q8PI_PHASE_ANCHOR
+            pi_launch launch = {0};
+            unsigned vi_before;
+            span pi[2] = {read_span_sample(buf + GUARD_BYTES, ROM_PI + ROM_WEIGHTS, WEIGHTS_BYTES,
+                                           &vi_before, NULL, &launch)};
+            bool launch_ok = pi[0].ok && valid_launch(&launch, &pi[0], vi_before & 0x3fe);
+#else
             span pi[2] = {read_span(buf + GUARD_BYTES, ROM_PI + ROM_WEIGHTS, WEIGHTS_BYTES)};
+#endif
             if (pi[0].ok)
                 pi[1] = read_span(buf + GUARD_BYTES + WEIGHTS_BYTES, ROM_PI + ROM_SCALES, SCALES_BYTES);
             enable_interrupts();
             errors += report_band(name, buf, pi);
+#ifdef Q8PI_PHASE_ANCHOR
+            errors += !launch_ok;
+#endif
             if (errors)
                 break;
         }
