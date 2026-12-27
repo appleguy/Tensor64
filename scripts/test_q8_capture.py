@@ -791,8 +791,9 @@ def placement_fixture(synthetic=False, crossed=False, factor=False):
 
 
 def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=False, active=False,
-                release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False):
+                release=False, bridge=False, bridge_head=17, mid=None, chain=False, slots=False, length=False):
     """Synthetic complete USB stream, including wrap, empty polls and coalesced HEAD."""
+    slots = slots or length
     chain = chain or slots
     if chain:
         active = True
@@ -873,6 +874,9 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         if coarse:
             names = duo.CHAIN_WATCH_NAMES
             rows[3:4] = duo.CHAIN_WATCH_PLANS
+        elif length:
+            names = duo.CHAIN_LENGTH_NAMES
+            rows[3:4] = duo.CHAIN_LENGTH_PLANS
         elif slots:
             names = duo.CHAIN_SLOTS_NAMES
             rows[3:4] = duo.CHAIN_SLOTS_PLANS
@@ -880,6 +884,11 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         indices = (1, 0) if name.startswith("reverse") else (0, 1)
         if chain:
             indices *= 2
+        if length:
+            count = duo.CHAIN_LENGTHS[case_no]
+            indices = indices[:count]
+            rows.append(f"SDOV,CHAIN_LENGTH,case={name},experts={count},jobs={11*count},"
+                        f"bands={28*count},pi={37*count},calls={576*count}")
         if order:
             for j, src in enumerate(indices):
                 rows.append(f"SDOV,ORDER_SRC,case={name},ordinal={j},source={'ab'[src]},"
@@ -888,10 +897,10 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         events = [(-75, 4, 0x6201)]
         key = f"case={name},bg=0"
         if slots:
-            small = name.startswith("slots")
+            small = length or name.startswith("slots")
             num, capacity = (2, 52224) if small else (4, 1253376)
             addresses = [0xa01b0000+j*(0xe000 if small else 0x134000) for j in range(num)]
-            rows.append(f"SDOV,CHAIN_BUFFERS,case={name},mode={name[:-1]},count={num},"
+            rows.append(f"SDOV,CHAIN_BUFFERS,case={name},mode={'slots' if small else 'full'},count={num},"
                         f"bytes={capacity},total={num*capacity},oracle=1253376")
             for j, addr in enumerate(addresses):
                 rows.append(f"SDOV,CHAIN_BUFFER,case={name},index={j},ram={addr:#x},bytes={capacity}")
@@ -984,7 +993,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                     if j == 2 and b == 0 and name.startswith("pair"):
                         publish(11, i, 2448)
                         poll(33)
-                    elif j < 3 and (j != 1 or not name.startswith("pair")):
+                    elif j+1 < len(indices) and (j != 1 or not name.startswith("pair")):
                         if b == 13:
                             publish(6, i, 1428)
                         if b == 27:
@@ -1070,7 +1079,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                             f"rsp_bad=0,winners={win},repeat_bad=0")
             if slots and small:
                 for j in range(2):
-                    rows.append(f"SDOV,SLOT_CHECK,case={name},slot={j},band={110+j},tail_band={98+j},"
+                    rows.append(f"SDOV,SLOT_CHECK,case={name},slot={j},band={len(indices)*28-2+j},"
+                                f"tail_band={len(indices)*28-14+j},"
                                 "retained_bad=0,tail_bad=0,guard_bad=0")
             rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={3*len(releases)},observe={2*polls},"
                         f"total={t-origin},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
@@ -1142,6 +1152,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
                 rows.append(f"TRC,{name},events={len(triples)},lost=0,full=0,control=0x09")
                 rows.extend("TE " + " ".join(triples[j:j+10]) for j in range(0, len(triples), 10))
     terminal = duo.END if release else sd.END if watch and not bridge else sd.JOIN_END if sliced else duo.END
+    if length:
+        terminal = sd.END
     return ("\n".join(rows+[terminal])+"\n").encode()
 
 
@@ -1211,6 +1223,7 @@ class Capture(unittest.TestCase):
                        "sd-chain": b"T64STATUS1T64WORK1sd-chain",
                        "sd-chain-watch": b"T64STATUS1T64WORK1sd-chain-watch",
                        "sd-chain-slots": b"T64STATUS1T64WORK1sd-chain-slots",
+                       "sd-chain-length": b"T64STATUS1T64WORK1sd-chain-length",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
@@ -1856,12 +1869,38 @@ class Capture(unittest.TestCase):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("sd-chain-slots", raw.replace(old, new, 1))
 
+    def test_chain_lengths_price_only_present_experts(self):
+        raw = duo_fixture(length=True)
+        result = runner.logs.verify("sd-chain-length", raw)
+        self.assertEqual([c["experts"] for c in result["cases"]], [1, 2, 3, 4, 4, 3, 2, 1])
+        for c in result["cases"]:
+            count = c["experts"]
+            self.assertEqual(len(c["publications"]), 2*count-1)
+            self.assertEqual(len(c["observed_ticks"]), 11*count)
+            self.assertEqual(len(c["transfers"]), 37*count)
+            self.assertEqual(len(c["consumer_spans"]), 28*count)
+            self.assertEqual("b_first_ready" in c, count > 1)
+            self.assertEqual(c["buffers"]["retained"][0]["band"], 28*count-2)
+        s = result["summary"]
+        self.assertEqual(s["len3"]["saved_vs_separate"],
+                         s["len2"]["total_count"]+s["len1"]["total_count"]-s["len3"]["total_count"])
+        for old, new in ((b"experts=1,jobs=11", b"experts=2,jobs=11"),
+                         (b"band=26,tail_band=14", b"band=110,tail_band=98"),
+                         (b"band=82,tail_band=70", b"band=82,tail_band=98"),
+                         (b"mode=slots,count=2", b"mode=full,count=2"),
+                         (b"CHAIN_EXPERT,case=len3_2,ordinal=2,source=a",
+                          b"CHAIN_EXPERT,case=len3_2,ordinal=2,source=b")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain-length", raw.replace(old, new, 1))
+
     def test_chain_fallback_checks_all_four_experts_per_arm(self):
         import q8_sd_duo as duo
         import q8_sd_log as sd
         for fixture, plans in (("sd-chain", [duo.CHAIN_PLAN]),
                                ("sd-chain-watch", duo.CHAIN_WATCH_PLANS),
-                               ("sd-chain-slots", duo.CHAIN_SLOTS_PLANS)):
+                               ("sd-chain-slots", duo.CHAIN_SLOTS_PLANS),
+                               ("sd-chain-length", duo.CHAIN_LENGTH_PLANS)):
             rows = [sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans,
                     "SDOV,UNSUPPORTED,reason=sc64_signature", *([sd.RSP_RAW]*3), sd.CACHE_SMOKE,
                     "SDOV,LOOK_SMOKE,experts=8,repeat_winners=112,repeat_bad=0,errors=0",

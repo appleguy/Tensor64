@@ -25,6 +25,8 @@ MID_NAMES = ("bridge0", "mid1", "mid2", "bridge3")
 CHAIN_NAMES = ("pair0", "chain1", "chain2", "pair3")
 CHAIN_WATCH_NAMES = CHAIN_NAMES + ("pair4", "chain5", "chain6", "pair7")
 CHAIN_SLOTS_NAMES = ("full0", "slots1", "slots2", "full3")
+CHAIN_LENGTHS = (1, 2, 3, 4, 4, 3, 2, 1)
+CHAIN_LENGTH_NAMES = tuple(f"len{n}_{i}" for i, n in enumerate(CHAIN_LENGTHS))
 FIRST_JOBS = 6
 CART = (sd.BASE, 0x02140000)
 SECTORS = sd.WINDOW_EXTENTS["hybrid"]
@@ -148,7 +150,7 @@ def _chain_reports(rows, name, origin, published, cpu):
                      head=pub["head"], ack=pub["ack_sectors"]):
             raise ValueError("release disagrees with reconstructed HEAD, publication or PI ACK")
     counts = {}
-    for ordinal, source in enumerate("abab"):
+    for ordinal, source in enumerate("abab"[:len(cpu)//BANDS]):
         report = upstream(rows, name, ordinal)[source]
         if counts.setdefault(source, report) != report:
             raise ValueError("different intermediate activity on repeated expert")
@@ -162,7 +164,8 @@ def _chain_reports(rows, name, origin, published, cpu):
 
 
 def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False, buffers=None):
-    four = name in CHAIN_WATCH_NAMES or buffers is not None
+    chain = name in CHAIN_WATCH_NAMES or buffers is not None
+    windows = len(sources) if chain else 2
     gating = name in WATCH_NAMES or sources is not None
     policy = "single" if gating else name[:-1]
     prepare = name.startswith("gated") or sources is not None
@@ -170,7 +173,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     single = policy == "single"
     head = sd.record(next(rows, ""), "CASE", "case bg full look start")
     origin = head["start"]
-    allow_look = not active or name.startswith("look") or tail_min is not None or bridge or four
+    allow_look = not active or name.startswith("look") or tail_min is not None or bridge or chain
     bridge_state = None
     probe = mid_transfer = None
     if head != dict(case=name, bg=0, full=0, look=int(allow_look), start=origin):
@@ -203,7 +206,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         a, b = span(row)
         published.append(dict(start=a, end=b, count=b-a, first=first,
                               jobs=jobs, band=band, head=len(observed)))
-        if four:
+        if chain:
             published[-1]["ack_sectors"] = retired
         elif name in SLICE_NAMES or gating:
             published[-1]["a_retired_sectors"] = retired
@@ -213,7 +216,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         # At the next expert's first dispatch that predecessor is fully read.
         while True:
             target, posted = divmod(sum(p["jobs"] for p in published), JOBS)
-            if target == 4:
+            if target == windows:
                 return
             retired = sum(SECTORS) if target == bundle else offset//512
             if posted == FIRST_JOBS and retired == sum(SECTORS):
@@ -248,7 +251,6 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                           reason=reason, status=status))
 
     publish(0, JOBS, 0)
-    windows = 4 if four else 2
     for bundle, base in enumerate((sd.BASE,)*windows if single else CART):
         offset = bridge_state["b_bytes"] if bundle and bridge else 0
         part = int(offset != 0)
@@ -265,14 +267,14 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 # offset increases only after the PI ACK or carried join. A
                 # HEAD observation alone cannot retire bytes for reuse.
                 retired = sum(SECTORS) if bundle else offset//512
-                if four:
+                if chain:
                     chain_dispatch(bundle, index, offset)
                 elif len(published) == 1 and due:
                     if not single:
                         publish(index, JOBS, retired)
                     elif retired >= FIRST_SECTORS:
                         publish(index, FIRST_JOBS, retired)
-                if not four and single and len(published) == 2 and retired == sum(SECTORS):
+                if not chain and single and len(published) == 2 and retired == sum(SECTORS):
                     if tail_min is not None:
                         attempts.append(dict(band=index, lo=last,
                                              empty=len(observed) == JOBS+FIRST_JOBS < fence))
@@ -370,12 +372,12 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 gates.append(dict(expert=bundle, after=index, before=index+1,
                                   start=a, end=b, count=b-a))
 
-    if four:
+    if chain:
         if buffers:
             _chain_destinations(rows, name, buffers, pi, cpu)
         counts = _chain_reports(rows, name, origin, published, cpu)
         if buffers and buffers["mode"] == "slots":
-            buffers["retained"] = _slot_checks(rows, name)
+            buffers["retained"] = _slot_checks(rows, name, windows)
     elif name in SLICE_NAMES or gating:
         r = sd.record(next(rows, ""), "SLICE", "case policy first_band first_head first_ack "
                       "tail_band tail_head tail_ack")
@@ -395,7 +397,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     a_end = cpu[BANDS-1]["end"]
     if len(pi) != 37*windows or len(observed) != windows*JOBS:
         raise ValueError("incomplete transfer geometry")
-    if not four:
+    if not chain:
         duo = sd.record(next(rows, ""), "DUO", "case policy dispatch_band dispatch_head a_end "
                         "bands pi calls a_bad b_bad a_guard b_guard")
         if duo != dict(case=name, policy=policy, dispatch_band=published[1]["band"],
@@ -403,14 +405,14 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                         bands=len(cpu), pi=len(pi), calls=sum(c["calls"] for c in cpu),
                         a_bad=0, b_bad=0, a_guard=0, b_guard=0):
             raise ValueError("invalid two-bundle dispatch, geometry or arithmetic")
-    if active and not four:
+    if active and not chain:
         counts = upstream(rows, name)
     if sources:
         for ordinal, source in enumerate(sources):
             group = cpu[ordinal*BANDS:(ordinal+1)*BANDS]
             encoded = bytes(c["winner"] for c in group).hex()
             label = f"LOOK_WIN,case={name}" if active else f"ORDER_WIN,case={name},ordinal={ordinal}"
-            if not four and next(rows, "") != f"SDOV,{label},source={source},winners={encoded},repeat_bad=0":
+            if not chain and next(rows, "") != f"SDOV,{label},source={source},winners={encoded},repeat_bad=0":
                 raise ValueError("per-source winners differ from the timed bands")
             for c in group:
                 c["source"] = source
@@ -440,11 +442,17 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         extra["upstream"] = counts
     if buffers:
         extra["buffers"] = buffers
-    if four:
+    if windows >= 2:
+        extra.update(b_pub=published[1]["end"], b_first_head=observed[JOBS],
+                     b_first_pi=pi[37]["start"], b_first_ready=ready[BANDS],
+                     b_last_head=observed[2*JOBS-1], head_gap=observed[JOBS]-observed[JOBS-1],
+                     b_first_wait=ready[BANDS]-a_end)
+    if windows >= 3:
         extra.update(b_end=cpu[55]["end"], c_pub=published[3]["end"],
                      c_first_head=observed[22], c_first_pi=pi[74]["start"],
-                     c_first_ready=ready[56], c_end=cpu[83]["end"], c_last_head=observed[32],
-                     d_pub=published[-2]["end"], d_first_head=observed[33],
+                     c_first_ready=ready[56], c_end=cpu[83]["end"], c_last_head=observed[32])
+    if windows == 4:
+        extra.update(d_pub=published[-2]["end"], d_first_head=observed[33],
                      d_first_ready=ready[84], d_last_head=observed[43])
     if tail_min is not None:
         extra["release"] = release
@@ -460,10 +468,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 empty_polls=sum(p["first"] == p["head"] for p in polls),
                 issue_count=issue, observe_count=observe, transfers=pi, band_ready_ticks=ready,
                 consumer_spans=cpu, consumer_count=compute, a_consumer=sum(c["count"] for c in cpu[:BANDS]),
-                a_end=a_end, a_last_head=observed[JOBS-1], b_pub=published[1]["end"],
-                b_first_head=observed[JOBS], b_first_pi=pi[37]["start"], b_first_ready=ready[BANDS],
-                b_last_head=observed[2*JOBS-1], head_gap=observed[JOBS]-observed[JOBS-1],
-                b_first_wait=ready[BANDS]-a_end, tail_count=last-observed[-1],
+                a_end=a_end, a_last_head=observed[JOBS-1], tail_count=last-observed[-1],
                 launch_ids=[p["index"] for p in looks], look_count=len(looks),
                 exposed_pi_count=exposed, nested_count=nested, unmarked_count=unmarked,
                 total_count=last, **extra)
@@ -545,6 +550,12 @@ CHAIN_SLOTS_PLANS = (
     CHAIN_PLAN.replace("/".join(CHAIN_NAMES), "/".join(CHAIN_SLOTS_NAMES))
     .replace(hex(CHAIN_CLEAR), hex(CHAIN_SLOTS_CLEAR)),
     "SDOV,CHAIN_SLOTS_PLAN,full=4x1253376,slots=2x52224,guard=16,parity=global,chain=always")
+CHAIN_LENGTH_CLEAR = 0x8003a200
+CHAIN_LENGTH_CODE = 0x800ac1a0
+CHAIN_LENGTH_PLANS = (
+    CHAIN_PLAN.replace("/".join(CHAIN_NAMES), "/".join(CHAIN_LENGTH_NAMES))
+    .replace(hex(CHAIN_CLEAR), hex(CHAIN_LENGTH_CLEAR)), CHAIN_SLOTS_PLANS[1],
+    "SDOV,CHAIN_LENGTH_PLAN,order=1/2/3/4/4/3/2/1,mode=slots")
 
 
 def _prefill(rows, name, file, ordinal=None):
@@ -610,7 +621,7 @@ def _order_sources(rows, name, layout, files):
 
 def _chain_buffers(rows, name):
     """Read only the current case's live allocations, with both guards included."""
-    mode = name[:-1]
+    mode = "slots" if name in CHAIN_LENGTH_NAMES else name[:-1]
     count, size = (4, ENDS[-1]) if mode == "full" else (2, max(sd.SIZES))
     if next(rows, "") != (f"SDOV,CHAIN_BUFFERS,case={name},mode={mode},count={count},"
                           f"bytes={size},total={count*size},oracle={ENDS[-1]}"):
@@ -667,21 +678,24 @@ def _chain_destinations(rows, name, buffers, transfers, cpu):
         raise ValueError("unconsumed PI destination")
 
 
-def _slot_checks(rows, name):
+def _slot_checks(rows, name, windows):
     retained = []
     for i in range(2):
         r = sd.record(next(rows, ""), "SLOT_CHECK",
                       "case slot band tail_band retained_bad tail_bad guard_bad")
-        if r != dict(case=name, slot=i, band=110+i, tail_band=98+i,
+        if r != dict(case=name, slot=i, band=windows*BANDS-2+i, tail_band=(windows-1)*BANDS+14+i,
                      retained_bad=0, tail_bad=0, guard_bad=0):
             raise ValueError("incorrect final slot prefix, tail or guards")
         retained.append(r)
     return retained
 
 
-def verify_chain(lines, watch=None, *, slots=False):
+def verify_chain(lines, watch=None, *, slots=False, length=False):
     rows = iter(lines)
-    if slots:
+    if length:
+        slots = True
+        names, plans, clear = CHAIN_LENGTH_NAMES, CHAIN_LENGTH_PLANS, CHAIN_LENGTH_CLEAR
+    elif slots:
         names, plans, clear = CHAIN_SLOTS_NAMES, CHAIN_SLOTS_PLANS, CHAIN_SLOTS_CLEAR
     elif watch:
         names, plans, clear = CHAIN_WATCH_NAMES, CHAIN_WATCH_PLANS, CHAIN_WATCH_CLEAR
@@ -730,7 +744,8 @@ def verify_chain(lines, watch=None, *, slots=False):
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
-        code = (CHAIN_SLOTS_CODE if slots else 0x800aa1a0 if watch else 0x800a81a0) + j*0xc40
+        code = (CHAIN_LENGTH_CODE if length else CHAIN_SLOTS_CODE if slots else
+                0x800aa1a0 if watch else 0x800a81a0) + j*0xc40
         first_ram = 0xa00b1780 if watch else 0xa00ab010
         if slot != dict(ordinal=j, ram=ram, code=code, scale=code+1024):
             raise ValueError("incorrect linked chain activation layout")
@@ -740,16 +755,24 @@ def verify_chain(lines, watch=None, *, slots=False):
                           any(abs(ram-p["ram"]) < ENDS[-1]+32 for p in layout)):
             raise ValueError("incorrect linked operands or overlapping guarded destinations")
         layout.append(slot)
-    cases = []
+    cases, activity = [], {}
     for i, name in enumerate(names):
+        count = CHAIN_LENGTHS[i] if length else 4
+        if length and next(rows, "") != (f"SDOV,CHAIN_LENGTH,case={name},experts={count},jobs={count*JOBS},"
+                                         f"bands={count*BANDS},pi={count*37},calls={count*576}"):
+            raise ValueError("wrong chain length or work count")
         buffers = _chain_buffers(rows, name) if slots else None
         _prefill(rows, name, files[0])
-        cases.append(_case(rows, name, list("abab"), active=True, buffers=buffers))
+        cases.append(_case(rows, name, list("abab"[:count]), active=True, buffers=buffers))
+        if length:
+            c = cases[-1]
+            c.update(arm=f"len{count}", experts=count, final_head=c["observed_ticks"][-1])
         if watch:
             watch(rows, cases[-1], i)
-        if cases[-1]["upstream"] != cases[0]["upstream"]:
-            raise ValueError("different upstream activity across chain arms")
-    if list(rows) != [sd.END if watch else sd.JOIN_END]:
+        for src, stats in cases[-1]["upstream"].items():
+            if activity.setdefault(src, stats) != stats:
+                raise ValueError("different upstream activity across chain arms")
+    if list(rows) != [sd.END if watch or length else sd.JOIN_END]:
         raise ValueError("wrong four-expert terminal")
     extra = dict(preflight=pre, oracle=oracle, layout=layout)
     return _summarize(cases, files, clear, sum(r["equal"] for r in oracle), extra,
@@ -875,6 +898,17 @@ def _summarize(cases, files, clear, equal_sectors, extra, *, gated=False, order=
     fields = FIELDS + (("gate_count",) if gated else ()) + (CHAIN_FIELDS if chain else ())
     for policy in dict.fromkeys(c[arm_key] for c in cases):
         group = [c for c in cases if c[arm_key] == policy]
+        if chain and "experts" in group[0]:
+            n = group[0]["experts"]
+            wall = mean(c["total_count"] for c in group)
+            summary[policy] = {k: mean(c[k] for c in group)
+                               for k in fields + ("experts", "final_head") if k in group[0]}
+            summary[policy].update(marginal_count=wall-(summary[f"len{n-1}"]["total_count"] if n > 1 else 0),
+                                   spread_count=abs(group[0]["total_count"]-group[1]["total_count"]))
+            if n >= 3:
+                summary[policy]["saved_vs_separate"] = (summary[f"len{n-2}"]["total_count"]
+                                                         + summary["len2"]["total_count"]-wall)
+            continue
         summary[policy] = {k: mean(c[k] for c in group) for k in fields}
         reference = "serial" if active else "forward" if order else "base" if gated else "dual" if sliced else "drain"
         if chain:
