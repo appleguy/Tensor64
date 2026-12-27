@@ -1,0 +1,170 @@
+"""Physical-layout sensitivity for the v6 c128 attention and SD handoff."""
+from dataclasses import replace
+from functools import lru_cache
+from math import ceil
+from statistics import linear_regression, median
+
+from .resource_dag import Task, schedule_tasks
+from .tinybrain_v6 import CAP, W8_MMAC_S, body_plan, dense_cart_placement
+from .v6_prefetch import STRESS
+from .v6_prefetch_table import blockers, intervals
+from .v6_schedule import (BUNDLE, IDLE_COUNT, LAYERS, MS, PAGE, PI_PAGE_BYTES,
+                          RING_SLOTS, SECTOR, replay)
+
+DEPTH = RING_SLOTS + 1
+BAND = 64 * 768 * 34 // 32
+ATTENTION, END = dense_cart_placement(bounded_usb=False)["attention"]
+TICKS = ("nominal", "slip_2ms_sd10", "slip_4ms_sd20")
+
+
+def calibrate(case, service):
+    """Synchronous bytes give slope only. Nested brackets give CPU issue and join."""
+    reads = [p for p in case["transfers"] if p["kind"] == "expert" and "nested_band" not in p]
+    fit = linear_regression([p["bytes"] for p in reads], [p["end"]-p["start"] for p in reads])
+    nested = [p for p in case["transfers"] if "nested_band" in p]
+    if any(p["status"] & 7 for p in nested):
+        raise ValueError("nested join contains a busy status")
+    # The measured launch continues briefly past the length write.
+    overlap = round(median(p["launch_hi"] - p["start"] for p in nested))
+    return dict(slope=fit.slope, sync_intercept=fit.intercept, launch=service.launch,
+                after_length=overlap, join=service.join)
+
+
+def fragments(layer):
+    """Twenty QKV and twelve output bands, 32 contiguous rows of transfer sizes."""
+    if not 0 <= layer < LAYERS:
+        raise ValueError("invalid attention layer")
+    pos = ATTENTION + layer * 32 * BAND
+    for index in range(32):
+        name = f"qkv.{index*64}" if index < 20 else f"out.{(index-20)*64}"
+        end = pos+BAND
+        parts = []
+        while pos < end:
+            size = min(end-pos, PI_PAGE_BYTES-pos % PI_PAGE_BYTES, 65536)
+            parts.append((pos, size))
+            pos += size
+        yield name+".pi", parts
+    if pos > END:
+        raise ValueError("attention overflow")
+
+
+def attention(layer, pi, *, host_qk=False):
+    """Preserve two buffer leases and all activation dependencies from the frozen body."""
+    source = body_plan(128, "image_c", W8_MMAC_S)
+    cuts = dict(fragments(layer))
+    stages, actors, manifest = [], [], []
+    for span in source.spans:
+        if span.name not in cuts:
+            resources = span.resources
+            if host_qk and span.name in ("qk", "av"):
+                resources = (*resources, "cpu")
+            actors.append(Task(span.name, span.end-span.start, resources, span.dependencies))
+            continue
+        deps = span.dependencies
+        for j, (address, size) in enumerate(cuts[span.name]):
+            name = f"{span.name}.{j}"
+            end = span.name if j+1 == len(cuts[span.name]) else name+".join"
+            wire = ceil(pi["slope"]*size)-pi["after_length"]
+            stages.extend((Task(name+".start", pi["launch"], ("cpu", "pi"), deps),
+                           Task(name+".wire", wire, ("pi",), (name+".start",)),
+                           Task(end, pi["join"], ("cpu", "pi"), (name+".wire",))))
+            deps = (end,)
+            manifest.append(dict(name=name, address=address, size=size, join=end))
+    # PI setup precedes norm at t=0. A join blocked by CPU work cannot
+    # release its buffer, and the next PI is chained to the preceding join.
+    plan = schedule_tasks(stages+actors, CAP)
+    by_name = {s.name: s for s in plan.spans}
+    for row in manifest:
+        start, wire, end = (by_name[row["name"]+".start"], by_name[row["name"]+".wire"],
+                            by_name[row["join"]])
+        row.update(lo=start.start, wire=wire.start, done=wire.end, join_lo=end.start, hi=end.end)
+    return dict(count=plan.makespan_ticks, transfers=manifest,
+                actors={s.name: [s.start, s.end] for s in plan.spans if s.name in
+                        ("qk", "softmax", "av", "router", "residual_norm", "norm", "rope_and_kv")},
+                busy={k: intervals(plan, k) for k in ("pi", "cpu", "rsp")})
+
+
+def window(service, plan, n, stress, *, endpoints=None, early=False):
+    """End points are cumulative raw Count relative to completed publication."""
+    if not 0 <= n <= 8:
+        raise ValueError("unsupported list size")
+    limit = plan["count"]
+    if not n:
+        return dict(count=limit, blocked=0, late=0, drain=0, polls=0, post=0,
+                    first=limit, ready=0, pressure=0, jobs=[], early=False)
+    slip_ms, delay, pressure = STRESS[stress]
+    slip = ceil(slip_ms/MS)
+    busy = {k: plan["busy"][k] for k in ("pi", "cpu")}
+    if endpoints is not None and (len(endpoints) != n or
+            any(type(b) is not int or b <= a for a, b in zip((0, *endpoints), endpoints))):
+        raise ValueError("need strictly increasing raw completion counts")
+    raw, jobs = slip, []
+    for j in range(1, n+1):
+        if endpoints is None:
+            raw += ceil(service.dat[j]*(1+delay)) + service.gaps[j]
+        else:
+            raw = slip+ceil(endpoints[j-1]*(1+delay))
+        visible = raw+service.visibility
+        free, blocked = blockers(busy, visible, service.poll)
+        jobs.append(dict(raw=raw, visible=visible, free=free, blockers=blocked))
+    # Optional fixed checkpoint, chosen without consulting SD. No probe can
+    # preempt PI or softmax. A failed probe leaves the ordinary read intact.
+    slot = plan["transfers"][-1]["hi"]
+    attempt, _ = blockers(busy, slot, service.poll)
+    attempt_ok = early and attempt+service.poll <= limit
+    complete = attempt_ok and attempt+service.poll//2 >= jobs[-1]["visible"]
+    first = attempt if attempt_ok else limit
+    ready = sum(j["visible"] <= limit+service.poll//2 for j in jobs)
+    drain = ceil(max(0, jobs[-1]["visible"]-limit-service.poll//2)/(service.poll+IDLE_COUNT))
+    polls = int(attempt_ok) + (0 if complete else 1 + drain)
+    tail = 0 if complete else service.poll + drain*(service.poll+IDLE_COUNT)
+    shared = sum(max(0, min(b, raw)-max(a, slip)) for a,b in busy["pi"])
+    contention = ceil(shared*pressure)
+    return dict(count=limit+service.post[0]+tail+contention, first=first, polls=polls,
+                early=bool(complete), post=service.post[0], pressure=contention, ready=ready,
+                late=n-ready, drain=drain*(service.poll+IDLE_COUNT), jobs=jobs,
+                blocked=jobs[-1]["free"]-jobs[-1]["visible"], slack=limit-jobs[-1]["visible"])
+
+
+def ring_cuts(first, jobs):
+    """One empty slot distinguishes full from empty. Split DMA, ring one doorbell."""
+    index = first % DEPTH
+    lo = min(jobs, DEPTH-index)
+    return [(index, lo)] + ([(0, jobs-lo)] if jobs > lo else [])
+
+
+def demand_model(service, gate="band", wrap_cost=350):
+    """Cache by rank pattern and split publication, not by prior ring phase."""
+    if gate not in ("band", "fragment"):
+        raise ValueError("invalid PI readiness gate")
+
+    @lru_cache(None)
+    def run(code, wrapped):
+        lengths = tuple((code//(3**r)) % 3 for r in range(4))
+        post = tuple(v + (wrap_cost if i == wrapped else 0) for i, v in enumerate(service.post))
+        sources = [(p*PAGE, (12+2*r)*PI_PAGE_BYTES) for r,p in enumerate(lengths)]
+        plan = replay(replace(service, post=post), sources, 0, partial=gate=="fragment", detail=True)
+        sent = head = peak = 0
+        publications = []
+        for e in plan["events"]:
+            if e["kind"] == "post":
+                if (e["first"], e["head"]) != (sent, head):
+                    raise ValueError("wrong absolute demand publication")
+                publications.append((sent, e["jobs"], head, e["previous_ack"], e["band"]))
+                sent += e["jobs"]
+                peak = max(peak, sent-head)
+            if e["kind"] == "head":
+                if not head <= e["after"] <= sent:
+                    raise ValueError("invalid demand HEAD")
+                head = e["after"]
+        if head != sent or peak > RING_SLOTS:
+            raise ValueError("demand list did not drain")
+        return dict(ticks=plan["count"]["wall"], posts=publications, jobs=sent, peak=peak)
+
+    def price(code, first=0):
+        base = run(code, -1)
+        for j, (index, n, *_) in enumerate(base["posts"]):
+            if (first+index)%DEPTH+n > DEPTH:
+                return run(code, j), 1
+        return base, 0
+    return price
