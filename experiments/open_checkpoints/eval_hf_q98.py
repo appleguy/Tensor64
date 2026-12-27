@@ -248,7 +248,7 @@ def long_replies(args, model, tk, bos, stops, info):
             budget = min(args.max_new, context - len(ids))
             x = torch.tensor([ids], device=args.device)
             # greedy without penalties, or the publisher's generation_config sampling with one seed per prompt and mode
-            decoding = dict(do_sample=True, **sampling) if args.sample else dict(do_sample=False, repetition_penalty=1.0,
+            decoding = dict(do_sample=True, **sampling) if args.sample else dict(do_sample=False, repetition_penalty=args.repetition_penalty or 1.0,
                                                                      no_repeat_ngram_size=0)
             if args.sample:
                 torch.manual_seed(args.seed)
@@ -437,6 +437,7 @@ def main():
     p.add_argument('--temperature', type=float, help="--sample: the card's value where generation_config has none")
     p.add_argument('--top-p', type=float)
     p.add_argument('--top-k', type=int)
+    p.add_argument('--repetition-penalty', type=float, help="--long greedy: the card's penalty (default 1.0)")
     p.add_argument('--trust-code', action='store_true', help="run the model repo's own code; needs --revision")
     p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='override a model config value (JSON)')
     p.add_argument('--w4-body', choices=('w8', 'w4', 'fp32', 'all-w8'), help='weight-only proxy: W4 matrices, tied table at this width (fp32: unrounded control; all-w8: body in 8 bits too)')
