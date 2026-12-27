@@ -15,6 +15,13 @@ PHASE_PLAN = ("SDOV,PHASE_PLAN,windows=4896/7344,k=144/145/146/148/152/160/176/2
               "center=8x256,tail=400-k,sectors=2448,jobs=10,poll_us=50,control=0x09,"
               "vi_target=178,order=forward/reverse,cases=32")
 PHASE_END = "SDOV,END,mode=image_c,cases=32,errors=0"
+CROSS_PLAN = ("SDOV,PHASE_CROSS_PLAN,windows=4896/7344,k=144/204,d=144/204,center=8x256,"
+              "tail=400-k,sectors=2448,jobs=10,poll_us=50,control=0x09,vi_target=178,"
+              "order=144:144/204:144/204:204/144:204/reverse,origin=0x02020000,"
+              "min=0x02018800,end=0x02159800,cases=16")
+CROSS_END = "SDOV,END,mode=image_c,cases=16,errors=0"
+CROSS_PAIRS = ((144, 144), (204, 144), (204, 204), (144, 204))
+CROSS_ORIGIN = 0x02020000
 MASK = engine.MASK
 pop = engine._pop
 
@@ -45,11 +52,28 @@ def _intervals(item):
         item.update(tail230_ns=close[-2]-close[end], tail68_ns=close[-1]-close[-2])
 
 
-def _case(rows, f, index, value, phase):
+def _reads(base, stripe):
+    """Count PI chunks in sectors, restarting at each firmware stripe if needed."""
+    chunks = pos = 0
+    while pos < 2448:
+        pos += min(128, 256 - (base//512+pos) % 256, stripe - pos % stripe, 2448-pos)
+        chunks += 1
+    return chunks
+
+
+def _case(rows, f, index, value, phase, d=None):
     bundle = f["bundle"]
-    name, tag = f"{bundle}{value}_{index}", "PHASE" if phase else "RESTART"
+    name = f"{bundle}{value}_{index}" if d is None else f"{bundle}{value}_{d}_{index}"
+    tag = "PHASE_CROSS" if d is not None else "PHASE" if phase else "RESTART"
     unit, jobs = (256, 10) if phase else (value, 2048//value+3)
-    p = sd.record(pop(rows), "PREFILL", "case source_lba sectors chunk tail reads bad ok")
+    poison = " cart pi_reads" if d is not None else ""
+    p = sd.record(pop(rows), "PREFILL", f"case source_lba sectors chunk tail reads{poison} bad ok")
+    if d is not None:
+        base = CROSS_ORIGIN + (d-value)*512
+        stage_end = base + 2448*512
+        if (not 0x02018800 <= base < stage_end <= 0x02159800 or p.pop("cart") != base or
+                p.pop("pi_reads") != _reads(base, 128)):
+            raise ValueError(f"{name}: wrong shifted prefill address or page cuts")
     source = f.setdefault("source_lba", p["source_lba"])
     delta = source - f["lba"]
     if (not 0 < delta <= 2448-128 or delta % 128 == 0 or
@@ -59,9 +83,18 @@ def _case(rows, f, index, value, phase):
     if not line.startswith(f"SDOV,{tag},case={name},source={bundle},"):
         raise ValueError(f"{name}: source or case order changed")
     keys = "arm k tail" if phase else "unit"
+    if d is not None:
+        keys = "arm k d tail jobs stage_base stage_end center_lba center_cart"
+    else:
+        keys += " jobs"
+    checks = "readback_pi " if d is not None else ""
     r = sd.record(line.replace(",source=", ",bundle=", 1), tag,
-                  f"case bundle {keys} jobs setup_lo setup_hi stage_lo stage_hi post_lo post_hi end "
-                  "polls vi_in vi_out reg stable clear complete trace_ok readback bytes_bad guard_bad ok")
+                  f"case bundle {keys} setup_lo setup_hi stage_lo stage_hi post_lo post_hi end "
+                  f"polls vi_in vi_out reg stable clear complete trace_ok readback {checks}bytes_bad guard_bad ok")
+    if d is not None and (r["d"] != d or (r["stage_base"], r["stage_end"]) != (base, stage_end)
+                          or r["center_lba"] != f["lba"]+value or r["center_cart"] != CROSS_ORIGIN+d*512
+                          or r["readback_pi"] != _reads(base, 2448)):
+        raise ValueError(f"{name}: wrong destination, LBA or PI readback geometry")
     if phase and (r["arm"], r["k"], r["tail"]) != (index, value, 400-value):
         raise ValueError(f"{name}: wrong phase or sector count")
     if (r.get("unit", 256) != unit or r["jobs"] != jobs or r["vi_in"] not in (178, 179) or r["vi_out"] > 1023
@@ -101,18 +134,23 @@ def _case(rows, f, index, value, phase):
                 observed_lo_ticks=lows, observed_ticks=highs)
     if phase:
         item.update(arm=index, k=value, tail=r["tail"])
+    if d is not None:
+        item.update(d=d, stage_base=base, stage_end=stage_end, center_lba=r["center_lba"],
+                    center_cart=r["center_cart"], readback_pi=r["readback_pi"], prefill_pi=_reads(base, 128))
     item["trace"] = engine._trace(rows, marks, dict(r, start=origin), item, stream._watch_profile)
     if not item["trace"]["problems"]:
         _intervals(item)
     return item
 
 
-def _summary(cases, phase):
+def _summary(cases, phase, crossed):
     result = {}
     for source in "ab":
-        for unit in (PHASE_K if phase else ORDER[:3]):
-            group = [c for c in cases if c["source"] == source and c["k" if phase else "unit"] == unit]
-            key = source + str(unit)
+        axes = CROSS_PAIRS if crossed else [(v, None) for v in (PHASE_K if phase else ORDER[:3])]
+        for unit, d in axes:
+            group = [c for c in cases if c["source"] == source and c["k" if phase else "unit"] == unit
+                     and c.get("d") == d]
+            key = source + str(unit) + (f"_{d}" if crossed else "")
             metrics = result[key] = {k: mean(c[k] for c in group) for k in
                                      ("setup_count", "stage_count", "post_count", "wall_count", "after_post_count")}
             metrics["clean_traces"] = sum(not c["trace"]["problems"] for c in group)
@@ -122,11 +160,13 @@ def _summary(cases, phase):
             for k in ("center", "center_active", "center_dat", "center_dat_gap", "prefix_dat", "raw", *tails):
                 metrics[k+"_count"] = mean(c[k+"_ns"] for c in group)*3/64
             if phase:
+                metrics["center_dat_spread"] = abs(group[0]["center_dat_ns"]-group[1]["center_dat_ns"])*3/64
+                if crossed:
+                    continue
                 ref = result[source+str(PHASE_K[0])]
                 if "center_count" in ref:
                     for k in ("center", "center_dat", "center_dat_gap", "raw", "wall"):
                         metrics[f"{k}_delta_vs_144"] = metrics[k+"_count"]-ref[k+"_count"]
-                metrics["center_dat_spread"] = abs(group[0]["center_dat_ns"]-group[1]["center_dat_ns"])*3/64
                 continue
             for base in (256, 128):
                 ref = result.get(source+str(base), {})
@@ -134,12 +174,24 @@ def _summary(cases, phase):
                     extra = 2048//unit - 2048//base
                     for k in ("center", "center_dat", "center_dat_gap", "wall"):
                         metrics[f"{k}_per_extra_vs_{base}"] = (metrics[k+"_count"]-ref[k+"_count"])/extra
+        if crossed:
+            groups = [result[f"{source}{k}_{d}"] for k, d in CROSS_PAIRS]
+            if all(x["clean_traces"] == 2 for x in groups):
+                contrasts = result[source+"_effects"] = {}
+                for metric in ("center_dat", "center_dat_gap", "raw", "wall"):
+                    aa, ba, bb, ab = (g[metric+"_count"] for g in groups)
+                    contrasts.update({metric+"_source_at_144": ba-aa, metric+"_source_at_204": bb-ab,
+                                      metric+"_cart_at_144": ab-aa, metric+"_cart_at_204": bb-ba,
+                                      metric+"_interaction": (bb-ba)-(ab-aa)})
     return result
 
 
-def verify(lines, phase=False):
+def verify(lines, phase=False, crossed=False):
+    phase = phase or crossed
+    plan = CROSS_PLAN if crossed else PHASE_PLAN if phase else PLAN
+    terminal = CROSS_END if crossed else PHASE_END if phase else sd.CADENCE_END
     rows = deque(lines)
-    if pop(rows) != sd.BOOT or pop(rows) != (PHASE_PLAN if phase else PLAN):
+    if pop(rows) != sd.BOOT or pop(rows) != plan:
         raise ValueError("unexpected restart plan")
     if lines[-1] == sd.FALLBACK:
         reason = sd.record(pop(rows), "UNSUPPORTED", "reason")["reason"]
@@ -151,12 +203,14 @@ def verify(lines, phase=False):
         f = sd.record(pop(rows), "FILE", "bundle lba sectors offset cart contiguous block")
         if (not 0 < f["lba"] <= 2**32-2448 or
                 f != dict(bundle=bundle, lba=f["lba"], sectors=2448, offset=offset,
-                          cart=sd.BASE, contiguous=1, block=1) or
+                          cart=CROSS_ORIGIN if crossed else sd.BASE, contiguous=1, block=1) or
                 (files and abs(files[0]["lba"]-f["lba"]) < 2448)):
             raise ValueError("invalid or overlapping restart windows")
         files.append(f)
-        cases.extend(_case(rows, f, i, value, phase) for i, value in enumerate(PHASE_ORDER if phase else ORDER))
-    if pop(rows) != (PHASE_END if phase else sd.CADENCE_END) or rows:
+        order = CROSS_PAIRS + CROSS_PAIRS[::-1] if crossed else [
+            (v, None) for v in (PHASE_ORDER if phase else ORDER)]
+        cases.extend(_case(rows, f, i, value, phase, d) for i, (value, d) in enumerate(order))
+    if pop(rows) != terminal or rows:
         raise ValueError("unexpected restart terminal")
     return dict(mode="image_c", timing_usable=True, trace_usable=all(not c["trace"]["problems"] for c in cases),
-                files=files, cases=cases, summary=_summary(cases, phase))
+                files=files, cases=cases, summary=_summary(cases, phase, crossed))

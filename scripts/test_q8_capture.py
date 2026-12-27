@@ -379,9 +379,10 @@ def stream_fixture(pace=False):
     return ("\n".join(rows + [stream.END, ""])).encode()
 
 
-def restart_fixture(phase=False):
+def restart_fixture(phase=False, crossed=False):
     sd, restart = runner.logs.q8_sd_log, runner.logs.q8_sd_restart
-    rows = [sd.BOOT, restart.PHASE_PLAN if phase else restart.PLAN]
+    phase = phase or crossed
+    rows = [sd.BOOT, restart.CROSS_PLAN if crossed else restart.PHASE_PLAN if phase else restart.PLAN]
     origin = 2**32-128
 
     def stamp(t):
@@ -389,19 +390,33 @@ def restart_fixture(phase=False):
 
     for source, offset in zip("ab", (4896, 7344)):
         lba = 12345+offset
+        nominal = 0x02020000 if crossed else 0x02000000
         rows.append(f"SDOV,FILE,bundle={source},lba={lba},sectors=2448,offset={offset},"
-                    "cart=0x02000000,contiguous=1,block=1")
-        for n, unit in enumerate(restart.PHASE_ORDER if phase else restart.ORDER):
+                    f"cart=0x{nominal:08x},contiguous=1,block=1")
+        order = restart.CROSS_PAIRS+restart.CROSS_PAIRS[::-1] if crossed else [
+            (v, None) for v in (restart.PHASE_ORDER if phase else restart.ORDER)]
+        for n, (unit, d) in enumerate(order):
             name, jobs = f"{source}{unit}_{n}", 10 if phase else 2048//unit+3
             tag = "PHASE" if phase else "RESTART"
             shape = f"arm={n},k={unit},tail={400-unit}" if phase else f"unit={unit}"
+            poison = layout = reads = ""
+            if crossed:
+                tag, name = "PHASE_CROSS", f"{source}{unit}_{d}_{n}"
+                shift = d-unit
+                base = nominal+shift*512
+                shape = f"arm={n},k={unit},d={d},tail={400-unit}"
+                count_pi = {0: 20, -60: 30, 60: 29}[shift]
+                poison = f"cart=0x{base:08x},pi_reads={count_pi},"
+                layout = (f"stage_base=0x{base:08x},stage_end=0x{base+2448*512:08x},"
+                          f"center_lba={lba+unit},center_cart=0x{nominal+d*512:08x},")
+                reads = "readback_pi=20,"
             end, count = jobs*3000, 4*jobs+2
-            rows += [f"SDOV,PREFILL,case={name},source_lba={lba+1},sectors=2448,chunk=128,tail=16,reads=20,bad=0,ok=1",
-                     f"SDOV,{tag},case={name},source={source},{shape},jobs={jobs},"
+            rows += [f"SDOV,PREFILL,case={name},source_lba={lba+1},sectors=2448,chunk=128,tail=16,reads=20,{poison}bad=0,ok=1",
+                     f"SDOV,{tag},case={name},source={source},{shape},jobs={jobs},{layout}"
                      f"setup_lo={stamp(-800)},setup_hi={stamp(-700)},stage_lo={stamp(-600)},stage_hi={stamp(-200)},"
                      f"post_lo={origin},post_hi={stamp(30)},end={stamp(end)},polls={jobs+1},vi_in=178,vi_out=52,"
                      f"reg=0x{0x8800+2*count:04x},stable=1,clear=1,complete=1,trace_ok=1,readback=1,"
-                     "bytes_bad=0,guard_bad=0,ok=1",
+                     f"{reads}bytes_bad=0,guard_bad=0,ok=1",
                      f"MARK,{name},tag=0x6201,lo={stamp(-80)},hi={stamp(-70)}",
                      f"MARK,{name},tag=0x6202,lo={stamp(end+70)},hi={stamp(end+80)}"]
             events = [(-75, 4, 0x6201)]
@@ -418,7 +433,8 @@ def restart_fixture(phase=False):
                 triples.append(f"{kind}:{ticks-previous}:{value}")
                 previous = ticks
             rows += [f"TRC,{name},events={count},lost=0,full=0,control=0x09", "TE " + " ".join(triples)]
-    return ("\n".join(rows + [restart.PHASE_END if phase else sd.CADENCE_END, ""])).encode()
+    terminal = restart.CROSS_END if crossed else restart.PHASE_END if phase else sd.CADENCE_END
+    return ("\n".join(rows + [terminal, ""])).encode()
 
 
 def engine_fixture():
@@ -1405,6 +1421,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-partition": b"T64STATUS1T64WORK1sd-chain-partition",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
                        "sd-phase": b"T64STATUS1T64WORK1sd-phase",
+                       "sd-phase-cross": b"T64STATUS1T64WORK1sd-phase-cross",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1983,6 +2000,26 @@ class Capture(unittest.TestCase):
                          (b"0x800a000a", b"0x800a800a"), (b"case=b144_0", b"case=a144_0")):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("sd-phase", raw.replace(old, new, 1))
+
+    def test_crossed_phase_checks_real_addresses_and_splits(self):
+        raw = restart_fixture(crossed=True)
+        result = runner.logs.verify("sd-phase-cross", raw)
+        self.assertEqual(len(result["cases"]), 16)
+        self.assertTrue(result["trace_usable"])
+        self.assertEqual(result["summary"]["a_effects"]["center_dat_interaction"], 0)
+        self.assertEqual(result["summary"]["b_effects"]["raw_cart_at_204"], 0)
+        for c in result["cases"]:
+            self.assertEqual(c["center_cart"], c["stage_base"]+c["k"]*512)
+            self.assertEqual(c["stage_end"]-c["stage_base"], 2448*512)
+        for old, new in ((b"stage_base=0x02018800", b"stage_base=0x02020000"),
+                         (b"stage_end=0x02159800", b"stage_end=0x02159a00"),
+                         (b"center_lba=17385", b"center_lba=17445"),
+                         (b"center_cart=0x02032000", b"center_cart=0x02039800"),
+                         (b"pi_reads=30", b"pi_reads=20"), (b"readback_pi=20", b"readback_pi=19"),
+                         (b"k=204,d=144", b"k=204,d=204")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("sd-phase-cross", raw.replace(old, new, 1))
 
     def test_phase_bad_trace_loses_matching_contrast(self):
         raw = restart_fixture(phase=True).replace(b"5:32:3", b"5:32:2", 1)
