@@ -189,6 +189,40 @@ def pipe_fixture(tuned=False):
     return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
 
 
+def scope_fixture():
+    rows = pipe_fixture(tuned=True).decode().splitlines()[10:13]
+    rows[-1] = rows[-1].replace("0x100a0000", "0x10099800")
+    arms = "f0/c0/c1/f1/f1/c1/c0/f0"
+    rows += [f"Q8SCOPE,PLAN,order={arms},bands=3/8,next=4/9,tiles=1/2/3/7/22/34",
+             "Q8SCOPE,SETUP,kernel_lo=1,kernel_hi=2,act_lo=3,act_hi=4,preload=1536"]
+    for p, arm in enumerate(arms.split("/")):
+        active = int(arm[1])
+        slow = int(arm[0] == "c")
+        for band in (3, 8):
+            for run in (("ref","scope") if p < 4 else ("scope","ref")):
+                key = f"pass={p},band={band},run={run}"
+                # The first sampled interval crosses the 32-bit Count wrap.
+                lo = 2**32 - 20
+                hi = 300 + 20*slow + active*slow + 8*(run == "scope")
+                join = hi + 1 if active else lo - 2
+                rows += [f"Q8SCOPE,PROFILE,{key},mode=image_c,boot=0x03071240,data=0x000f0028,"
+                         "restored=0x03071240,fast_on=0x5b060080,fast_end=0x5b060012,fast_off=0x5b000001,ok=1",
+                         f"Q8SCOPE,BAND,{key},arm={arm},lo={lo},hi={hi},stack=0x807ffff0,"
+                         f"winner={31 if band == 3 else 15},launches=48,reads=48,early=47",
+                         f"Q8SCOPE,PI,{key},launch_lo={lo-9},len_lo={lo-8},launch_hi={lo-7},"
+                         f"join_lo={join},join_hi={join+1},status=0x0"]
+                if run == "scope":
+                    for i, tile in enumerate((1, 2, 3, 7, 22, 34)):
+                        edges = ("lo", "in_hi", "launch_hi", "reduce_hi", "wait_hi", "out_hi", "hi")
+                        times = [(lo+15+i*42+j*3+slow*(j>=3)) % 2**32 for j in range(7)]
+                        stamps = ",".join(f"{k}={v}" for k,v in zip(edges,times))
+                        busy = active and i < 2
+                        rows.append(f"Q8SCOPE,TILE,pass={p},band={band},tile={tile},"
+                                    f"pi_in=0x{int(busy)},pi_out=0x{int(busy)},{stamps}")
+                rows.append(f"Q8SCOPE,CHECK,{key},bytes=0,logit_bits=0,ok=1")
+    return ("\n".join(rows + ["Q8SCOPE,END,pass=1,runs=32,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
+
+
 def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, full=False, mixed=False,
                   resident=False, banks=False, projection=False, scatter=False, packet=False, retry=False,
                   path=False):
@@ -1895,6 +1929,7 @@ class Capture(unittest.TestCase):
                        "packet-retry": b"T64STATUS1T64WORK1packet-retry",
                        "packet-layout": b"T64STATUS1T64WORK1packet-layout",
                        "packet-path": b"T64STATUS1T64WORK1packet-path",
+                       "packet-scope": b"T64STATUS1T64WORK1packet-scope",
                        "pi-projection": b"T64STATUS1T64WORK1pi-projection",
                   "pi-scatter": b"T64STATUS1T64WORK1pi-scatter",
                        "head-sd": b"T64STATUS1T64WORK1head-sd",
@@ -2674,6 +2709,46 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("packet-path", raw.replace(old, new, 1))
+
+    def test_packet_scope_pairing_and_interaction(self):
+        from codesign.event_sim.q8_packet_scope import score
+        result = self.invoke("packet-scope", output=scope_fixture())["result"]
+        self.assertEqual(len(result["cases"]), 16)
+        comparison = score(result)
+        self.assertEqual(comparison["metrics"]["quiet_bands_lean"], 20)
+        self.assertEqual(comparison["metrics"]["overlap_bands_lean"], 21)
+        self.assertEqual(comparison["metrics"]["lean_interaction"], 1)
+        self.assertEqual(comparison["metrics"]["quiet_stages_reduce"], 1)
+        self.assertEqual(comparison["metrics"]["quiet_bands_unsampled"], 14)
+        self.assertEqual(comparison["controls"]["f1"]["busy"], {"11":8, "00":16})
+        result["cases"][-1] = result["cases"][0]
+        with self.assertRaises(ValueError):
+            score(result)
+
+    def test_packet_scope_rejects_misordered_or_corrupt_runs(self):
+        raw = scope_fixture()
+        for old, new in ((b"arm=f0", b"arm=c0"), (b"tile=22,", b"tile=23,"),
+                         (b"pi_in=0x0", b"pi_in=0x1"), (b"pi_in=0x1", b"pi_in=0x4"),
+                         (b"join_lo=4294967274", b"join_lo=333"),
+                         (b"join_lo=322", b"join_lo=320"),
+                         (b"in_hi=4294967294", b"in_hi=4"),
+                         (b"pass=4,band=3,run=scope", b"pass=4,band=3,run=ref"),
+                         (b"logit_bits=0", b"logit_bits=1"), (b"winner=31", b"winner=15"),
+                         (b"0x5b060012", b"0x5b000000"), (b"runs=32", b"runs=31")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("packet-scope", raw.replace(old, new, 1))
+
+    def test_packet_scope_fallback_cannot_be_scored(self):
+        from codesign.event_sim.q8_packet_scope import score
+        raw = scope_fixture().replace(b"mode=image_c", b"mode=fallback")
+        raw = raw.replace(b"data=0x000f0028", b"data=0x03071240")
+        for stamp in (b"0x5b060080", b"0x5b060012", b"0x5b000001", b"0x5b000000", b"0x08000000"):
+            raw = raw.replace(stamp, b"0")
+        fallback = runner.logs.verify("packet-scope", raw)
+        self.assertFalse(fallback["timing_usable"])
+        with self.assertRaises(ValueError):
+            score(fallback)
 
     def test_full_resident_repeats_and_global_merge(self):
         raw = dense_fixture(full=True, resident=True)

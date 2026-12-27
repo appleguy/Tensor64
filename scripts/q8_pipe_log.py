@@ -413,6 +413,10 @@ def _conditional(serial, case):
 
 def _profile(rows, image, number):
     p = _read(rows, "PROFILE", "pass mode boot data restored fast_on fast_end fast_off ok")
+    return check_profile(p, image, number)
+
+
+def check_profile(p, image, number):
     if ((p["pass"], p["mode"], p["boot"], p["restored"], p["ok"]) !=
             (number, image["mode"], image["boot"], image["boot"], 1)):
         raise ValueError("PI profile or restoration mismatch")
@@ -479,7 +483,8 @@ def _header(rows, *, tuned, dense, n, tile_plan=None, lean=False, packet=False):
     prep = _read(rows, "PREP", "start end total")
     _duration(prep)
     board = _board(rows, dense)
-    if dense and _read(rows, "LAYOUT", "base stride bands page") != dict(
+    # The short two-band scope emits BOARD but has no full sweep layout.
+    if dense and n is not None and _read(rows, "LAYOUT", "base stride bands page") != dict(
             base=0x10080000, stride=104448, bands=n, page=131072):
         raise ValueError("unexpected packed placement")
     if tile_plan and (not rows or rows.popleft() != tile_plan.split(",")):
