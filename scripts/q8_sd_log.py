@@ -3,6 +3,7 @@
 Each finite run compares two release fences on the same contiguous, read-only
 extent. A HEAD event timestamps observation of a batch, never media completion.
 """
+from itertools import accumulate
 from statistics import mean
 
 from sc64_trace import MASK, fields, uint
@@ -11,6 +12,7 @@ BOOT = "SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=3
 END = "SDOV,END,mode=image_c,cases=8,errors=0"
 CADENCE_END = "SDOV,END,mode=image_c,cases=12,errors=0"
 CADENCE_PLAN = "SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16"
+EXTENT_PLAN = "SDOV,EXTENT_PLAN,sectors=16/102/68/204,guard=16,poll_us=50"
 CONSUMER_PLAN = ("SDOV,CONSUMER_PLAN,background=2097152,bursts=16384/32768,"
                  "guard=16,empty_limit=512")
 VOLUME_PLAN = ("SDOV,VOLUME_PLAN,background=0/1048576/1572864,burst=32768,"
@@ -25,6 +27,8 @@ FALLBACK = "SDOV,END,mode=fallback,cases=0,errors=0"
 CASES = ("full0", "band1", "band2", "full3")
 SIZES = (52224,) * 16 + (34816,) * 12
 JOBS, JOB_BYTES, CREDITS = 153, 8192, 63
+EXTENTS = {"short": (16,)*153, "natural": (102,)*16 + (68,)*12, "uniform": (204,)*12}
+SHORT_ENDS = tuple(range(0, JOBS*JOB_BYTES + 1, JOB_BYTES))
 BASE, BG_OFFSET, BURST, PAGE = 0x02000000, 0x60000, 65536, 131072
 REASONS = {"sc64_signature", "list_unsupported", "expansion_pak", "rdram_allocation",
            "sd_status", "sd_mount", "sd_block_address", "file_open", "extent",
@@ -66,7 +70,8 @@ def _consume(r, origin, cal, i):
                 invalidate_count=scan-start, scan_count=end-scan)
 
 
-def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False):
+def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False, ends=SHORT_ENDS):
+    jobs = len(ends) - 1
     profiled = cal is not None
     enabled = join or profiled and name.startswith("on")
     overlap = join and name.startswith("overlap")
@@ -121,7 +126,7 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False):
             raise ValueError("unordered or invalid guest interval")
         last = outer_end
         sent, seen = len(published), len(observed)
-        room = min(CREDITS - (sent - seen), JOBS - sent)
+        room = min(CREDITS - (sent - seen), jobs - sent)
         pending = enabled and len(cpu) < len(ready)
         if pending and tag != "HEAD":
             expected = "JOIN" if join and background < bg else "CONSUME"
@@ -149,7 +154,7 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False):
             poll_busy += end - start
             head_batches += bool(n)
         elif tag == "IDLE":
-            if room or background < bg or seen * JOB_BYTES >= cut:
+            if room or background < bg or ends[seen] >= cut:
                 raise ValueError("idle despite eligible work")
             idle.append(dict(start=start, end=end))
         elif tag == "CONSUME":
@@ -187,7 +192,7 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False):
         else:
             if room:
                 raise ValueError("PI before pending refill")
-            allow = seen == JOBS if name.startswith("full") else seen * JOB_BYTES >= cut
+            allow = seen == jobs if name.startswith("full") else ends[seen] >= cut
             index = len(ready)
             if index < len(SIZES) and allow:
                 n = min(cut - offset, BURST, PAGE - (BASE + offset) % PAGE)
@@ -212,8 +217,8 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False):
                 pi[-1].update(lo=outer_start, hi=outer_end, status=r["status"])
     else:
         raise ValueError("missing SD case terminal")
-    if (len(published) != JOBS or len(observed) != JOBS or len(ready) != len(SIZES)
-            or background != bg or offset != JOBS * JOB_BYTES):
+    if (len(published) != jobs or len(observed) != jobs or len(ready) != len(SIZES)
+            or background != bg or offset != ends[-1] or offset != JOBS * JOB_BYTES):
         raise ValueError("incomplete SD or PI sequence")
     if r["disarmed"] != 1 or any(r[k] for k in ("sd_bad", "pi_bad", "errors", "overflow")):
         raise ValueError("guest validation or shutdown failure")
@@ -261,25 +266,63 @@ def trial(rows, name, bg, lba, stride=BURST, *, cal=None, join=False):
                 observed_ticks=observed, band_ready_ticks=ready, transfers=pi, **detail)
 
 
-def verify(lines, *, cadence=False, consumer=False, volume=False, join=False):
+def _extent_trials(rows, lba):
+    """HEAD releases complete descriptors. A band can finish inside a descriptor."""
+    cases, summary, source = [], {}, None
+    for kind, sectors in EXTENTS.items():
+        if record(next(rows, ""), "EXTENT", "kind jobs") != dict(kind=kind, jobs=len(sectors)):
+            raise ValueError("incorrect SD extent geometry")
+        ends = tuple(accumulate((n * 512 for n in sectors), initial=0))
+        group = []
+        for name in CASES:
+            p = record(next(rows, ""), "PREFILL", "case source_lba sectors chunk tail reads bad ok")
+            if source is None:
+                source = p["source_lba"]
+            if (not lba <= source <= lba + 2448 - 128 or (source-lba) % 128 == 0
+                    or p != dict(case=name, source_lba=source, sectors=2448, chunk=128,
+                                 tail=16, reads=20, bad=0, ok=1)):
+                raise ValueError("unverified, changed or self-matching scratch prefill")
+            c = trial(rows, name, 0, lba, ends=ends)
+            c.update(geometry=kind, first_pi=c["transfers"][0]["start"],
+                     first_ready=c["band_ready_ticks"][0], last_head=c["observed_ticks"][-1],
+                     first_head=c["observed_ticks"][0], first_pub=c["published_ticks"][0])
+            group.append(c)
+        cases.extend(group)
+        fields = ("first_pub", "first_head", "first_pi", "first_ready", "last_head",
+                  "issue_count", "observe_count", "pi_count", "total_count", "polls", "head_batches")
+        summary[kind] = {"sectors": sectors}
+        for policy, arm in (("full", group[::3]), ("band", group[1:3])):
+            summary[kind][policy] = {key: mean(c[key] for c in arm) for key in fields}
+        summary[kind]["saved"] = summary[kind]["full"]["total_count"] - summary[kind]["band"]["total_count"]
+    if next(rows, "") != CADENCE_END or next(rows, None) is not None:
+        raise ValueError("unexpected extent terminal or trailing records")
+    return dict(mode="image_c", timing_usable=True, lba=lba, prefill_lba=source,
+                cases=cases, summary=summary)
+
+
+def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, extent=False):
     consumer = consumer or volume or join
     rows = iter(lines)
     if next(rows, "") != BOOT:
         raise ValueError("wrong SD overlap image")
     if cadence and next(rows, "") != CADENCE_PLAN:
         raise ValueError("wrong background cadence plan")
+    if extent and next(rows, "") != EXTENT_PLAN:
+        raise ValueError("wrong SD extent plan")
     plan = JOIN_PLAN if join else VOLUME_PLAN if volume else CONSUMER_PLAN
     if consumer and next(rows, "") != plan:
         raise ValueError("wrong consumer plan")
     if lines[-1] == FALLBACK:
         reason = record(next(rows, ""), "UNSUPPORTED", "reason")["reason"]
-        if reason not in REASONS or len(lines) != 3 + int(cadence or consumer):
+        if reason not in REASONS or len(lines) != 3 + int(cadence or consumer or extent):
             raise ValueError("unexpected SD overlap fallback")
         return dict(mode="fallback", reason=reason, timing_usable=False)
     f = record(next(rows, ""), "FILE", "lba sectors contiguous block")
     lba = f["lba"]
     if not 0 < lba <= 2**32 - 2448 or (f["sectors"], f["contiguous"], f["block"]) != (2448, 1, 1):
         raise ValueError("invalid SD extent")
+    if extent:
+        return _extent_trials(rows, lba)
     cases, deltas = [], []
     cal = calibration(rows) if consumer else None
     plans = [(2**21, n) for n in INTERVALS] if cadence else [(0, BURST), (2**21, BURST)]
