@@ -1,6 +1,7 @@
 """Lower statically shaped one-position linear calls to PI/RSP/CPU tasks."""
-from collections import Counter
-from math import ceil
+from collections import Counter, deque
+from dataclasses import dataclass
+from math import ceil, isfinite
 
 from .gemv_layout import Matrix
 from .resource_dag import Task, schedule_tasks
@@ -10,6 +11,48 @@ PI_MB_S = 49.33
 PI_SETUP_US = 1.612
 W4_MMAC_S = 120.662
 W8_MMAC_S = 65  # Proxy. Only the existing 512-input, 128-output ABI is modeled.
+CAPACITIES = {"pi": 1, "rsp": 1, "cpu": 1}
+
+
+@dataclass(frozen=True)
+class Stage:
+    """One serial part of an operator, issued after its input values are ready."""
+    name: str
+    resource: str
+    us: float
+
+
+class _Staging:
+    """Contiguous circular DMA slots, or the original two fixed buffers.
+
+    Track occupied intervals on an unwrapped byte axis. When a wrap reuses
+    any part of an interval, wait for its last reader. PI issues are chained,
+    so subsequent writes inherit that wait even for a partial overwrite.
+    """
+    def __init__(self, capacity):
+        if capacity is not None and (type(capacity) is not int or capacity <= 0 or capacity % 8):
+            raise ValueError("staging_bytes must be a positive multiple of 8")
+        self.capacity = capacity
+        self.position = 0
+        self.live = deque()
+
+    def reserve(self, size, reader):
+        if self.capacity is None:
+            wait = (self.live.popleft(),) if len(self.live) == 2 else ()
+            self.live.append(reader)
+            return wait, None
+        if size > self.capacity:
+            raise ValueError("projection slab exceeds staging_bytes")
+        offset = self.position % self.capacity
+        if offset + size > self.capacity:
+            self.position += self.capacity - offset
+        start = self.position
+        self.position += size
+        wait = []
+        while self.live and self.live[0][0] < self.position - self.capacity:
+            wait.append(self.live.popleft()[1])
+        self.live.append((start, reader))
+        return tuple(wait), start % self.capacity
 
 
 def _single_position(shape):
@@ -59,28 +102,44 @@ def projection(graph, node):
     return name, Matrix(name, rows, columns), bool(transpose)
 
 
-def evaluate(graph, *, w8_weights=(), operator_prices=None):
-    """Schedule the priceable subgraph; unpriced cuts keep dependencies at zero cost.
+def lower(graph, *, w8_weights=(), operator_prices=None, stages=None,
+          fetch_after=None, staging_bytes=None, declaration_order=False,
+          resident_weights=(), transfers=None):
+    """Return executable Tick tasks and graph accounting for one position.
 
-    A shape adapter can supply per-call (resource, microseconds) estimates for
-    explicit cut keys such as ``custom.domain:Attention``.
+    An adapter may supply prices by operator key or ordered stages by call
+    (an empty sequence explicitly folds a call into a neighbor). fetch_after
+    maps dynamic projections to their address-producing ancestor. Static
+    weights remain eligible for prefetch before their activation is ready.
+    Supply an empty transfers dict to retain the DMA offsets and reader fences.
     """
     import networkx as nx
 
     requested = set(w8_weights)
+    resident = set(resident_weights)
     prices = operator_prices or {}
+    calls = dict(stages or {})
+    fences = dict(fetch_after or {})
     selected = set()
-    tasks, pi_readers = [], []
+    tasks, staging = [], _Staging(staging_bytes)
+    unpriced = Counter()
     cuts, traffic, unique = Counter(), Counter(), {}
     pi_previous = ()
     done = {}
 
     def add(name, microseconds, resource, deps):
+        if not isfinite(microseconds) or microseconds < 0:
+            raise ValueError(f"invalid service time for {name}")
         tasks.append(Task(name, ceil(microseconds * TICK_HZ / 1e6),
                           (resource,) if resource else (), tuple(dict.fromkeys(deps))))
         return name
 
-    for node in nx.topological_sort(graph):
+    if declaration_order:
+        order = nx.lexicographical_topological_sort(
+            graph, key={n: i for i, n in enumerate(graph)}.__getitem__)
+    else:
+        order = nx.topological_sort(graph)
+    for node in order:
         data = graph.nodes[node]
         depends = tuple(done[p] for p in graph.predecessors(node))
         if data["op"] in ("Input", "InputLayer", "Initializer"):
@@ -90,9 +149,22 @@ def evaluate(graph, *, w8_weights=(), operator_prices=None):
         if match is None:
             key = f'{data.get("domain") or graph.graph["format"]}:{data["op"]}'
             cuts[key] += 1
-            resource, microseconds = prices.get(key, (None, 0))
-            done[node] = add(f"{node}.cut", microseconds, resource, depends)
+            if node in calls:
+                for stage in calls.pop(node):
+                    depends = (add(f"{node}.{stage.name}", stage.us, stage.resource, depends),)
+                done[node] = add(f"{node}.cut", 0, None, depends)
+            else:
+                if key not in prices:
+                    unpriced[key] += 1
+                resource, microseconds = prices.get(key, (None, 0))
+                done[node] = add(f"{node}.cut", microseconds, resource, depends)
             continue
+        address = ()
+        if node in fences:
+            source = fences.pop(node)
+            if source not in done or not nx.has_path(graph, source, node):
+                raise ValueError(f"fetch_after needs an ancestor of {node}")
+            address = (done[source],)
         weight, matrix, transpose = match
         w8 = weight in requested
         if w8:
@@ -106,34 +178,58 @@ def evaluate(graph, *, w8_weights=(), operator_prices=None):
         layout = (total, matrix.rows, matrix.columns, transpose)
         if unique.setdefault(weight, layout) != layout:
             raise ValueError(f"incompatible packed layouts for shared weight {weight}")
-        traffic[f"w{8 if w8 else 4}_bytes"] += total
+        pinned = weight in resident
+        traffic["resident_bytes" if pinned else f"w{8 if w8 else 4}_bytes"] += total
         traffic["projection_calls"] += 1
+        source_offset = 0
         for i, (size, macs) in enumerate(slabs):
             name = f"{node}.{i}"
             reader = f"{name}.finish"
-            fetch = add(f"{name}.pi", PI_SETUP_US + size / PI_MB_S, "pi",
-                        pi_previous + tuple(pi_readers[-2:-1]))
+            if pinned:
+                ready = address
+            else:
+                wait, offset = staging.reserve(size, reader)
+                fetch = add(f"{name}.pi", PI_SETUP_US + size / PI_MB_S, "pi",
+                            pi_previous + address + wait)
+                if transfers is not None:
+                    transfers[fetch] = dict(weight=weight, source_offset=source_offset,
+                                            staging_offset=offset, size=size, reader=reader,
+                                            address_ready=address[0] if address else None)
+                source_offset += size
+                pi_previous = ready = (fetch,)
             rsp = add(f"{name}.rsp", macs / (W8_MMAC_S if w8 else W4_MMAC_S),
-                      "rsp", (*depends, fetch))
+                      "rsp", (*depends, *ready))
             depends = (add(reader, 18 if w8 else 0, "cpu" if w8 else None, (rsp,)),)
-            pi_readers.append(depends[0])
-            pi_previous = (fetch,)
         done[node] = add(f"{node}.projected", 0 if w8 else 20 + matrix.rows / 24,
                          None if w8 else "cpu", depends)
 
     if requested != selected:
         raise ValueError(f"unlowered W8 weights: {sorted(requested - selected)}")
+    if resident - unique.keys():
+        raise ValueError(f"unlowered resident weights: {sorted(resident - unique.keys())}")
     if prices.keys() - cuts.keys():
         raise ValueError(f"unknown cut prices: {sorted(prices.keys() - cuts.keys())}")
-    schedule = schedule_tasks(tasks, {"pi": 1, "rsp": 1, "cpu": 1})
+    if calls or fences:
+        raise ValueError(f"unused stages or fetch_after: {list(calls)}, {list(fences)}")
+    return tasks, {
+        "operator_cuts": dict(cuts),
+        "unpriced_operator_cuts": dict(unpriced),
+        **({"priced_operator_cuts": dict(prices)} if prices else {}),
+        "traffic": dict(traffic),
+        "unique_projection_bytes": sum(layout[0] for layout in unique.values()),
+        "resident_projection_bytes": sum(unique[k][0] for k in resident),
+    }
+
+
+def evaluate(graph, **kwargs):
+    """Schedule the priceable subgraph. Unknown operators retain dependencies."""
+    tasks, summary = lower(graph, **kwargs)
+    schedule = schedule_tasks(tasks, CAPACITIES)
     return {
         "evidence": schedule.evidence,
         "scope": "One warm cart-sourced projection schedule with unknown-cost operator cuts. "
                  "Excludes state, storage placement, SD and shared-RDRAM contention.",
-        "operator_cuts": dict(cuts),
-        **({"priced_operator_cuts": dict(prices)} if prices else {}),
-        "traffic": dict(traffic),
-        "unique_projection_bytes": sum(layout[0] for layout in unique.values()),
+        **summary,
         "resource_service_ms": {k: v / TICK_HZ * 1000
                                 for k, v in schedule.resource_busy_ticks.items()},
         "projection_schedule_ms": schedule.makespan_ticks / TICK_HZ * 1000,
