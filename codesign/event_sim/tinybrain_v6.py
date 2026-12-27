@@ -8,6 +8,7 @@ import argparse
 import json
 from collections import Counter
 from functools import lru_cache
+from itertools import accumulate
 from math import ceil
 from statistics import mean
 
@@ -220,6 +221,13 @@ def solve(arm, bits, deep):
 
 def compare_image_c_history(control, receipts):
     """Pair full and per-band fences on each source HEAD trace and route history."""
+    extent_summary = None
+    if isinstance(receipts, dict):
+        verified = receipts.get("result", receipts)
+        if verified.get("mode") != "image_c" or verified.get("timing_usable") is not True:
+            raise ValueError("expected a timing-usable image C extent comparison")
+        extent_summary = verified["summary"]
+        receipts = verified["cases"]
     bits = (8, 8, 8)
     slots = footprint(bits, 1)["slots"]
     sequences = {name: [p.layers for p in seq[1:]] for name, seq in control.items()}
@@ -233,18 +241,35 @@ def compare_image_c_history(control, receipts):
     ms_per_tick = 1000 / TICK_HZ
     cases = []
     for receipt in receipts:
-        image_c_sd.replay_benchmark_case(receipt)
+        ends = None
+        if extent_summary is not None:
+            geometry = receipt["geometry"]
+            sectors = extent_summary[geometry]["sectors"]
+            if (receipt["background_bytes"] != 0
+                    or any(type(n) is not int or not 1 <= n <= 256 for n in sectors)):
+                raise ValueError("expected sector spans from a zero-background extent trial")
+            ends = tuple(accumulate(n * 512 for n in sectors))
+        benchmark = image_c_sd.replay_benchmark_case(receipt, descriptor_ends=ends)
         observed = tuple(receipt["observed_ticks"])
         layer_ticks = {}
         for fence, full in (("full_bundle", True), ("per_band", False)):
-            transport = image_c_sd.ExpertReplay(observed, full)
+            transport = image_c_sd.ExpertReplay(observed, full, ends)
             layer_ticks[fence] = [
                 experts(bits, 1, "image_c", W8_MMAC_S, n,
                         cold_transport=transport).makespan_ticks for n in range(TOP + 1)
             ]
+        first_band_head = image_c_sd.ExpertReplay(observed, False, ends).band(0)[0]
         result = dict(case=receipt["case"], background_bytes=receipt["background_bytes"],
-                      first_band_head_ticks=observed[6], bundle_head_ticks=observed[-1],
+                      first_band_head_ticks=first_band_head, bundle_head_ticks=observed[-1],
                       layer_ticks_by_misses=layer_ticks, locality={})
+        if ends is not None:
+            pi_replay = benchmark["conditional_pi_replay"]
+            result.update(geometry=geometry, descriptor_end_bytes=ends,
+                          conditional_source_policy_pi_wall_ticks=pi_replay["known_wall_ticks"],
+                          conditional_source_policy_pi_tail_ticks=pi_replay["known_wall_ticks"] - observed[-1],
+                          measured_source_policy_wall_ticks=receipt["total_count"],
+                          measured_source_policy_first_pi_ticks=receipt["first_pi"],
+                          measured_source_policy_first_band_ready_ticks=receipt["band_ready_ticks"][0])
         for policy, history in rows.items():
             full = [sum(layer_ticks["full_bundle"][misses] for misses in row) for row in history]
             band = [sum(layer_ticks["per_band"][misses] for misses in row) for row in history]
@@ -342,7 +367,7 @@ def main():
     parser.add_argument("probes", nargs="*", type=argparse.FileType("r"))
     parser.add_argument("--deep", action="store_true", help="search DP and staging depths")
     parser.add_argument("--image-c-observations", type=argparse.FileType("r"), metavar="JSON",
-                        help="run only the paired image C HEAD replay on the Q8 decode history")
+                        help="replay legacy HEAD receipts or verified extent comparison on Q8 history")
     physical_head = parser.add_mutually_exclusive_group()
     physical_head.add_argument("--q8-padded-head", type=argparse.FileType("r"), metavar="JSON",
                                help="replay the v6 tied head with a verified padded capture result")

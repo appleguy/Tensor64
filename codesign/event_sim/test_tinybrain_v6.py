@@ -131,6 +131,30 @@ class Tick(unittest.TestCase):
         self.assertEqual(cases[1]["locality"]["static"]["mean_saved_ms"], 0)
         self.assertEqual(cases[0]["locality"]["lru"]["tokens"], 2)
 
+    def test_image_c_extent_fences_use_exact_descriptor_ends(self):
+        route = ",".join(["0,1,2,3"] * 12)
+        trace = "".join(f"STEP\t{name}\t8\tfree\t{i}\t30\t30\t{route}\n"
+                        for name in ("x", "y") for i in range(2))
+        control = read_trace(io.StringIO(trace))[0][8, "free"]
+        sectors = [204] * 12
+        observed = [100, 700] + [4_000_000] * 10
+        ends = tuple((i + 1) * 204 * 512 for i in range(12))
+        replay = ExpertReplay(observed, False, ends)
+        self.assertEqual([replay.band(i)[0] for i in range(4)], [100, 100, 700, 700])
+        receipt = dict(geometry="uniform", case="band1", background_bytes=0,
+                       observed_ticks=observed, issue_count=10, observe_count=10,
+                       total_count=6_000_000, first_pi=100,
+                       band_ready_ticks=list(range(5_000_001, 5_000_029)))
+        verified = dict(mode="image_c", timing_usable=True, cases=[receipt],
+                        summary={"uniform": {"sectors": sectors}})
+        result = v.compare_image_c_history(control, {"result": verified})["cases"][0]
+        self.assertEqual(result["first_band_head_ticks"], 100)
+        self.assertEqual(result["bundle_head_ticks"], 4_000_000)
+        self.assertEqual(result["descriptor_end_bytes"], ends)
+        self.assertGreater(result["locality"]["static"]["mean_saved_ms"], 0)
+        with self.assertRaises(ValueError):
+            ExpertReplay(observed, False, (*ends[:-1], ends[-1] - 512))
+
     def test_padded_head_prices_complete_resident_band_and_one_vector_prep(self):
         sample = dict(zip(STAGES, (650, 28000, 48000, 14500, 66000, 850), strict=True))
         band = sum(sample.values())

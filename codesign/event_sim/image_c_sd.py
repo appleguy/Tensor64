@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from math import ceil, isfinite
 from pathlib import Path
@@ -182,8 +182,15 @@ def _schedule(costs, bands, cuts, consumers, background_bytes, full_bundle):
     }
 
 
-def _validate_observations(observed_ticks):
-    if (len(observed_ticks) != EXPERT_BYTES // JOB_BYTES
+def _validate_observations(observed_ticks, descriptor_ends=None):
+    ends = descriptor_ends
+    if ends is not None and (not ends or ends[-1] != EXPERT_BYTES
+            or any(type(end) is not int for end in ends)
+            or any(not 512 <= b - a <= 256 * 512 or (b - a) % 512
+                   for a, b in zip((0, *ends), ends))):
+        raise ValueError("descriptor ends must partition one expert in 1–256 sector spans")
+    jobs = EXPERT_BYTES // JOB_BYTES if ends is None else len(ends)
+    if (len(observed_ticks) != jobs
             or any(type(t) is not int or t < 0 for t in observed_ticks)
             or any(a > b for a, b in zip(observed_ticks, observed_ticks[1:]))):
         raise ValueError("expected one nondecreasing observed Count tick per descriptor")
@@ -256,35 +263,42 @@ def _bench_parts(offset, size):
         size -= part
 
 
+def _head_index(cut, descriptor_ends):
+    return (cut - 1) // JOB_BYTES if descriptor_ends is None else bisect_left(descriptor_ends, cut)
+
+
 @dataclass(frozen=True)
 class ExpertReplay:
     """One exogenous HEAD trace and release policy for a staged Q8 expert."""
 
     observed_ticks: tuple[int, ...]
     full_bundle: bool
+    descriptor_ends: tuple[int, ...] | None = None
 
     def __post_init__(self):
         object.__setattr__(self, "observed_ticks", tuple(self.observed_ticks))
-        _validate_observations(self.observed_ticks)
+        if self.descriptor_ends is not None:
+            object.__setattr__(self, "descriptor_ends", tuple(self.descriptor_ends))
+        _validate_observations(self.observed_ticks, self.descriptor_ends)
         if type(self.full_bundle) is not bool:
             raise ValueError("expected a boolean bundle fence")
 
     def band(self, index):
         first = sum(EXPERT_BANDS[:index])
         size = EXPERT_BANDS[index]
-        job = -1 if self.full_bundle else (first + size - 1) // JOB_BYTES
+        job = -1 if self.full_bundle else _head_index(first + size, self.descriptor_ends)
         parts = _bench_parts(BENCH_SCRATCH_OFFSET + first, size)
         return self.observed_ticks[job], tuple(_price_pi(n) for _, n in parts)
 
 
-def _matched_pi(observed_ticks, background_bytes, full_bundle):
+def _matched_pi(observed_ticks, background_bytes, full_bundle, descriptor_ends=None):
     """Replay PI dispatch conditional on fixed HEAD visibility.
 
     A running burst cannot be preempted. Consult the frozen HEAD sequence
     before choosing the next burst. No poll service is added to that sequence.
     """
     cuts, _ = _layout(EXPERT_BANDS, None)
-    releases = [observed_ticks[-1] if full_bundle else observed_ticks[(cut - 1) // JOB_BYTES]
+    releases = [observed_ticks[-1] if full_bundle else observed_ticks[_head_index(cut, descriptor_ends)]
                 for cut in cuts]
     expert_pi, background_pi, band_ready = [], [], []
     bursts = [
@@ -336,7 +350,7 @@ def matched_pi_controls():
     }
 
 
-def replay_benchmark_case(case):
+def replay_benchmark_case(case, *, descriptor_ends=None):
     """Replay one verified benchmark receipt using only its own HEAD records."""
     name = case["case"]
     background_bytes = case["background_bytes"]
@@ -345,12 +359,12 @@ def replay_benchmark_case(case):
     ):
         raise ValueError("expected a benchmark arm and 0 or 2 MiB of background")
     observed = case["observed_ticks"]
-    _validate_observations(observed)
+    _validate_observations(observed, descriptor_ends)
     issue, observe, total = (case[key] for key in ("issue_count", "observe_count", "total_count"))
     if (any(type(t) is not int or t < 0 for t in (issue, observe, total))
             or issue + observe > total or observed[-1] > total):
         raise ValueError("expected consistent case-relative Count totals")
-    replay = _matched_pi(observed, background_bytes, BENCH_CASES[name])
+    replay = _matched_pi(observed, background_bytes, BENCH_CASES[name], descriptor_ends)
     actual = case["band_ready_ticks"]
     if (len(actual) != len(EXPERT_BANDS)
             or any(type(t) is not int or t > total or t < head
