@@ -1,8 +1,10 @@
 import unittest
 
 from .image_c_sd import (
-    Costs, EXPERT_BYTES, GATE_BAND_BYTES, JOB_BYTES, PI_CHUNK_BYTES, RING_SLOTS,
-    compare, probe_rate_control, replay_observed, ticks,
+    BENCH_BACKGROUND_BYTES, BENCH_SCRATCH_OFFSET, Costs, EXPERT_BYTES,
+    GATE_BAND_BYTES, JOB_BYTES, PI_CHUNK_BYTES, PI_PAGE_BYTES, RING_SLOTS,
+    compare, matched_pi_controls, probe_rate_control, replay_benchmark_case,
+    replay_observed, ticks,
 )
 
 
@@ -49,3 +51,47 @@ class ImageCSD(unittest.TestCase):
         result = replay_observed([0] * 153, bands=bands, consumer_ticks=work)["per_band"]
         self.assertGreater(result["consumer_data_ready"][2], result["consumer_end_known_work"][0])
         self.assertEqual(result["known_wall"], result["consumer_end_known_work"][-1])
+
+    def test_matched_controls_freeze_page_cuts_and_burst_priority(self):
+        full, band, full_bg, band_bg = matched_pi_controls()["arms"]
+        for arm in (full, band, full_bg, band_bg):
+            spans = arm["expert_pi"]
+            self.assertEqual(len(spans), 37)
+            self.assertEqual(sum(span[3] for span in spans), EXPERT_BYTES)
+            for index, _, offset, size, start, _ in spans:
+                self.assertEqual(offset // PI_PAGE_BYTES, (offset + size - 1) // PI_PAGE_BYTES)
+                self.assertLessEqual(size, PI_CHUNK_BYTES)
+                self.assertGreaterEqual(start, arm["band_head_ticks"][index])
+            self.assertEqual([x[2:4] for x in spans if x[0] == 2], [
+                (BENCH_SCRATCH_OFFSET + 104448, 26624),
+                (BENCH_SCRATCH_OFFSET + 131072, 25600),
+            ])
+        self.assertEqual(len(full_bg["background_pi"]), 32)
+        self.assertEqual(full_bg["known_wall_ticks"], full["known_wall_ticks"])
+        self.assertEqual(band["band_ready_ticks"][0], 306522)
+        self.assertEqual(band_bg["band_ready_ticks"][0], 346245)
+        first_head = band_bg["band_head_ticks"][0]
+        first_start = band_bg["expert_pi"][0][-2]
+        self.assertIn(first_start, [burst[-1] for burst in band_bg["background_pi"]
+                                    if burst[-2] < first_head < burst[-1]])
+        self.assertNotIn(first_start, [burst[-2] for burst in band_bg["background_pi"]])
+
+    def test_benchmark_receipt_keeps_aggregate_costs_out_of_frozen_release(self):
+        case = {
+            "case": "band2", "background_bytes": BENCH_BACKGROUND_BYTES,
+            "observed_ticks": [100] * 7 + [200] * 56 + [500] * 90,
+            "issue_count": 91, "observe_count": 30, "total_count": 100000,
+            "band_ready_ticks": list(range(1000, 29000, 1000)),
+        }
+        result = replay_benchmark_case(case)
+        replay = result["conditional_pi_replay"]
+        self.assertEqual(replay["band_head_ticks"][0], 100)
+        self.assertEqual(replay["band_head_ticks"][-1], 500)
+        self.assertEqual(result["band_ready_residual_ticks"][0], 1000 - replay["band_ready_ticks"][0])
+        self.assertEqual(result["recorded_issue_count"], 91)
+        self.assertEqual(result["recorded_observe_count"], 30)
+        same_replay = replay_benchmark_case({**case, "issue_count": 0, "observe_count": 0})
+        self.assertEqual(replay, same_replay["conditional_pi_replay"])
+        with self.assertRaises(ValueError):
+            replay_benchmark_case({**case, "case": "full3",
+                                   "band_ready_ticks": list(range(1, 29))})

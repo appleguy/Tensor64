@@ -17,6 +17,11 @@ EXPERT_BANDS = (GATE_BAND_BYTES,) * 16 + (DOWN_BAND_BYTES,) * 12
 JOB_BYTES = 16 * 512
 RING_SLOTS = 63
 PI_CHUNK_BYTES = 64 * 1024
+PI_PAGE_BYTES = 128 * 1024
+BENCH_SCRATCH_OFFSET = 0x02000000
+BENCH_BACKGROUND_OFFSET = 0x00060000
+BENCH_BACKGROUND_BYTES = 2 * 1024 * 1024
+BENCH_CASES = {"full0": True, "band1": False, "band2": False, "full3": True}
 IMAGE_C_PI_MB_S = 51.5
 PROBE_JOBS = 16
 PROBE_OBSERVED_US = 12_625
@@ -177,6 +182,13 @@ def _schedule(costs, bands, cuts, consumers, background_bytes, full_bundle):
     }
 
 
+def _validate_observations(observed_ticks):
+    if (len(observed_ticks) != EXPERT_BYTES // JOB_BYTES
+            or any(type(t) is not int or t < 0 for t in observed_ticks)
+            or any(a > b for a, b in zip(observed_ticks, observed_ticks[1:]))):
+        raise ValueError("expected one nondecreasing observed Count tick per descriptor")
+
+
 def replay_observed(observed_ticks, *, bands=EXPERT_BANDS,
                     consumer_ticks=None):
     """Compare fences with externally observed descriptor visibility held fixed.
@@ -186,10 +198,7 @@ def replay_observed(observed_ticks, *, bands=EXPERT_BANDS,
     supplied as new downstream work, separate from the recorded observation.
     """
     cuts, consumers = _layout(bands, consumer_ticks)
-    if (len(observed_ticks) != EXPERT_BYTES // JOB_BYTES
-            or any(type(t) is not int or t < 0 for t in observed_ticks)
-            or any(a > b for a, b in zip(observed_ticks, observed_ticks[1:]))):
-        raise ValueError("expected one nondecreasing observed Count tick per descriptor")
+    _validate_observations(observed_ticks)
     band_ready = [observed_ticks[ceil(cut / JOB_BYTES) - 1] for cut in cuts]
     result = {
         "evidence": "SIM-UNVALIDATED", "count_hz": TICK_HZ,
@@ -220,13 +229,16 @@ def replay_observed(observed_ticks, *, bands=EXPERT_BANDS,
     return result
 
 
-def probe_rate_control(**kwargs):
-    """Interpolate the legacy 16-job observed endpoint. No added poll lag."""
-    observations = [
+def _probe_observations():
+    return [
         ticks(job * PROBE_OBSERVED_US / PROBE_JOBS)
         for job in range(1, EXPERT_BYTES // JOB_BYTES + 1)
     ]
-    result = replay_observed(observations, **kwargs)
+
+
+def probe_rate_control(**kwargs):
+    """Interpolate the legacy 16-job observed endpoint. No added poll lag."""
+    result = replay_observed(_probe_observations(), **kwargs)
     result["observation_source"] = {
         "kind": "linear extrapolation of observed endpoint",
         "jobs": PROBE_JOBS,
@@ -234,6 +246,110 @@ def probe_rate_control(**kwargs):
         "pi_poll_bytes": PI_CHUNK_BYTES,
     }
     return result
+
+
+def _bench_parts(offset, size):
+    while size:
+        part = min(size, PI_CHUNK_BYTES, PI_PAGE_BYTES - offset % PI_PAGE_BYTES)
+        yield offset, part
+        offset += part
+        size -= part
+
+
+def _matched_pi(observed_ticks, background_bytes, full_bundle):
+    """Replay PI dispatch conditional on fixed HEAD visibility.
+
+    A running burst cannot be preempted. Consult the frozen HEAD sequence
+    before choosing the next burst. No poll service is added to that sequence.
+    """
+    cuts, _ = _layout(EXPERT_BANDS, None)
+    releases = [observed_ticks[-1] if full_bundle else observed_ticks[(cut - 1) // JOB_BYTES]
+                for cut in cuts]
+    expert_pi, background_pi, band_ready = [], [], []
+    bursts = [
+        (band, part, offset, size)
+        for band, (first, last) in enumerate(zip([0] + cuts[:-1], cuts))
+        for part, (offset, size) in enumerate(_bench_parts(BENCH_SCRATCH_OFFSET + first, last - first))
+    ]
+    now = next_expert = 0
+    remaining_background = background_bytes
+    while next_expert < len(bursts) or remaining_background:
+        if next_expert < len(bursts):
+            band, part, offset, size = bursts[next_expert]
+            release = releases[band]
+        if next_expert < len(bursts) and now >= release:
+            end = now + _price_pi(size)
+            expert_pi.append((band, part, offset, size, now, end))
+            now = end
+            next_expert += 1
+            if next_expert == len(bursts) or bursts[next_expert][0] != band:
+                band_ready.append(now)
+        elif remaining_background:
+            end = now + _price_pi(PI_CHUNK_BYTES)
+            background_pi.append((BENCH_BACKGROUND_OFFSET, PI_CHUNK_BYTES, now, end))
+            now = end
+            remaining_background -= PI_CHUNK_BYTES
+        else:
+            now = release
+    return {
+        "band_head_ticks": releases,
+        "band_ready_ticks": band_ready,
+        "known_wall_ticks": max(now, observed_ticks[-1]),
+        "expert_pi": expert_pi,
+        "background_pi": background_pi,
+    }
+
+
+def matched_pi_controls():
+    """Freeze four PI controls on the legacy post-submission rate sensitivity."""
+    observed = _probe_observations()
+    return {
+        "observation_source": "legacy 12625 us / 16 jobs, interpolated after submission",
+        "count_hz": TICK_HZ,
+        "first_band_observed_ticks": observed[(GATE_BAND_BYTES - 1) // JOB_BYTES],
+        "bundle_observed_ticks": observed[-1],
+        "arms": [
+            {"background_bytes": bg, "full_bundle": full, **_matched_pi(observed, bg, full)}
+            for bg in (0, BENCH_BACKGROUND_BYTES) for full in (True, False)
+        ],
+    }
+
+
+def replay_benchmark_case(case):
+    """Replay one verified benchmark receipt using only its own HEAD records."""
+    name = case["case"]
+    background_bytes = case["background_bytes"]
+    if name not in BENCH_CASES or type(background_bytes) is not int or background_bytes not in (
+        0, BENCH_BACKGROUND_BYTES,
+    ):
+        raise ValueError("expected a benchmark arm and 0 or 2 MiB of background")
+    observed = case["observed_ticks"]
+    _validate_observations(observed)
+    issue, observe, total = (case[key] for key in ("issue_count", "observe_count", "total_count"))
+    if (any(type(t) is not int or t < 0 for t in (issue, observe, total))
+            or issue + observe > total or observed[-1] > total):
+        raise ValueError("expected consistent case-relative Count totals")
+    replay = _matched_pi(observed, background_bytes, BENCH_CASES[name])
+    actual = case["band_ready_ticks"]
+    if (len(actual) != len(EXPERT_BANDS)
+            or any(type(t) is not int or t > total or t < head
+                   for t, head in zip(actual, replay["band_head_ticks"]))
+            or any(a >= b for a, b in zip(actual, actual[1:]))):
+        raise ValueError("expected increasing final PI stamps after each band HEAD fence")
+    return {
+        "case": name,
+        "background_bytes": background_bytes,
+        "count_hz": TICK_HZ,
+        "conditional_pi_replay": replay,
+        "recorded_issue_count": issue,
+        "recorded_observe_count": observe,
+        "recorded_total_count": total,
+        "recorded_band_ready_ticks": actual,
+        "band_ready_residual_ticks": [a - p for a, p in zip(actual, replay["band_ready_ticks"])],
+        "wall_residual_ticks": total - replay["known_wall_ticks"],
+        "unpriced": ["refill and poll placement beyond fixed HEAD records",
+                     "PI timing switches, wrapper work and contention", "consumer compute"],
+    }
 
 
 def main():
@@ -247,13 +363,23 @@ def main():
     observation.add_argument("--observed", type=Path, help="JSON array of descriptor observation Count ticks")
     observation.add_argument("--probe-observed-rate", action="store_true",
                              help="interpolate the recorded 16-job observed endpoint")
+    observation.add_argument("--matched-pi-controls", action="store_true",
+                             help="freeze the four page-aware benchmark controls")
+    observation.add_argument("--benchmark-case", type=Path,
+                             help="replay one verified page-aware SD overlap case JSON")
     parser.add_argument("--background-bytes", type=int, default=0)
     parser.add_argument("--band-bytes", type=int, nargs="+", default=EXPERT_BANDS)
     parser.add_argument("--consumer-us", type=float, nargs="+")
     args = parser.parse_args()
     consumer = None if args.consumer_us is None else tuple(map(ticks, args.consumer_us))
     timing = (args.media_us, args.issue_us, args.kick_us, args.observe_us, args.idle_poll_us)
-    if args.observed is not None or args.probe_observed_rate:
+    if args.matched_pi_controls or args.benchmark_case is not None:
+        if (any(value is not None for value in timing) or args.background_bytes
+                or args.band_bytes != EXPERT_BANDS or consumer is not None):
+            parser.error("benchmark replay uses the fixed benchmark layout and observation controls")
+        result = (matched_pi_controls() if args.matched_pi_controls
+                  else replay_benchmark_case(json.loads(args.benchmark_case.read_text())))
+    elif args.observed is not None or args.probe_observed_rate:
         if any(value is not None for value in timing) or args.background_bytes:
             parser.error("observed replay uses fixed visibility instead of simulated issue and polling")
         replay_args = {"bands": args.band_bytes, "consumer_ticks": consumer}
