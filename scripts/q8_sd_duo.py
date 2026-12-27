@@ -40,6 +40,11 @@ PARTITIONS = {"hybrid": SECTORS, "compact": (144,)+(256,)*9, "aligned": (204,)+(
 PHASE_CUTS = {f"k{k}": (k,)+(256,)*8+(400-k,) for k in (144, 160, 176, 204)}
 PHASE_NAMES = tuple(f"k{k}_{i}" for i, k in enumerate((144, 160, 176, 204, 204, 176, 160, 144)))
 CHAIN_CUTS = {**PARTITIONS, **PHASE_CUTS}
+BALANCE_BLOCKS = ("HCSSCH", "CSHHSC", "SHCCHS")
+BALANCE_NAMES = tuple(f"{s.lower()}{i}" for i, s in enumerate("".join(BALANCE_BLOCKS)))
+BALANCE_KIND = {"h": "hybrid", "c": "k144", "s": "k160"}
+BALANCE_PARTS = {"hybrid": "102+8x256+230+68", "k144": "144+8x256+256", "k160": "160+8x256+240"}
+BALANCE_END = "SDOV,END,mode=image_c,cases=18,errors=0"
 ENDS = tuple(accumulate(n * 512 for n in SECTORS))
 BANDS = len(sd.SIZES)
 JOBS = len(SECTORS)
@@ -213,12 +218,12 @@ def _chain_probes(rows, name, origin, candidates, cpu, transfers):
 
 
 def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, mid=False, buffers=None,
-          probes=False, hot=False, partition=False):
+          probes=False, hot=False, geometry=None):
     chain = name in CHAIN_WATCH_NAMES or buffers is not None
     windows = len(sources) if chain else 2
     cold_windows = windows - int(hot)
-    arm = name[:-1].removesuffix("_")
-    sectors = CHAIN_CUTS[arm] if partition else SECTORS
+    arm = geometry or name[:-1]
+    sectors = CHAIN_CUTS[geometry] if geometry else SECTORS
     jobs_per_window = len(sectors)
     ends = tuple(accumulate(n*512 for n in sectors))
     prefix_sectors = sum(sectors[:FIRST_JOBS])
@@ -552,7 +557,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
     if not hot and windows == 4:
         extra.update(d_pub=published[-2]["end"], d_first_head=observed[3*jobs_per_window],
                      d_first_ready=ready[84], d_last_head=observed[-1])
-    if partition:
+    if geometry:
         extra.update(sectors_per_descriptor=sectors, first_ready=ready[0], first_head=observed[0])
     if tail_min is not None:
         extra["release"] = release
@@ -696,6 +701,16 @@ PHASE_PLANS = (
     "SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=11111111",
     "SDOV,CHAIN_PHASE_PLAN,k=144/160/176/204,center=8x256,tail=400-k,jobs=10")
 CHAIN_PROBE_CLEAR = 0x8003aa00
+BALANCE_CLEAR = 0x80039800
+BALANCE_CODE = 0x800ae1a0
+BALANCE_RAM_MIN = 0xa00b5790
+BALANCE_PLANS = (
+    "SDOV,CHAIN_PLAN,arms=" + "/".join(BALANCE_NAMES) +
+    ",windows=4896/7344/4896/7344,jobs=44/40/40,bands=112,pi=148,calls=2304,head=9/8/8,"
+    "prefix_jobs=6,prefix_sectors=1382/1424/1440,tail_jobs=5/4/4,poll_us=50,recorder=off,"
+    f"clear={BALANCE_CLEAR:#010x}", CHAIN_SLOTS_PLANS[1],
+    CHAIN_TILE_PLANS[2].replace("serial/tile/tile/serial", "all-tile"),
+    "SDOV,CHAIN_BALANCE_PLAN,blocks=" + "/".join(BALANCE_BLOCKS) + ",kinds=hybrid/k144/k160,cases=18")
 CHAIN_PROBE_CODE = 0x800b01a0
 CHAIN_PROBE_RAM_MIN = 0xa00b7790
 CHAIN_PROBE_PLANS = (
@@ -781,6 +796,8 @@ def _chain_buffers(rows, name, *, tile=False, watch=False):
         first = CHAIN_PROBE_RAM_MIN
     elif name in PARTITION_NAMES or name in PHASE_NAMES:
         first = PARTITION_RAM_MIN
+    elif name in BALANCE_NAMES:
+        first = BALANCE_RAM_MIN
     mode = "slots" if name in CHAIN_LENGTH_NAMES or tile else name[:-1]
     count, size = (4, ENDS[-1]) if mode == "full" else (2, max(sd.SIZES))
     if next(rows, "") != (f"SDOV,CHAIN_BUFFERS,case={name},mode={mode},count={count},"
@@ -877,7 +894,7 @@ def _hot_report(rows, name, origin, pubs, cpu, pi, polls, drained, heads, observ
 
 def _chain_tile(rows, name, hot=False):
     # Counts describe issue order. They give no length for the actual overlap.
-    mode = "tile" if hot or name in CHAIN_PROBE_NAMES + PARTITION_NAMES + PHASE_NAMES else name[:-1]
+    mode = "tile" if hot or name in CHAIN_PROBE_NAMES + PARTITION_NAMES + PHASE_NAMES + BALANCE_NAMES else name[:-1]
     per_band = [24]*16 + [16]*12
     calls, bands = 4*sum(per_band), 4*len(per_band)
     early = calls-bands if mode == "tile" else 0
@@ -888,10 +905,14 @@ def _chain_tile(rows, name, hot=False):
 
 
 def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False,
-                 partition=False, phase_cuts=False):
+                 partition=False, phase_cuts=False, balance=False):
     rows = _PeekRows(lines) if probes else iter(lines)
-    partition = partition or phase_cuts
-    if partition:
+    partition = partition or phase_cuts or balance
+    if balance:
+        tile = slots = True
+        names, plans, clear = BALANCE_NAMES, BALANCE_PLANS, BALANCE_CLEAR
+        layouts = {kind: CHAIN_CUTS[kind] for kind in BALANCE_KIND.values()}
+    elif partition:
         tile = slots = True
         clear = PARTITION_CLEAR
         names, plans, layouts = ((PHASE_NAMES, PHASE_PLANS, PHASE_CUTS) if phase_cuts else
@@ -979,7 +1000,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
-        code = (PARTITION_CODE if partition else CHAIN_PROBE_CODE if probes else
+        code = (BALANCE_CODE if balance else PARTITION_CODE if partition else CHAIN_PROBE_CODE if probes else
                 CHAIN_TILE_WATCH_CODE if tile and watch else CHAIN_TILE_CODE if tile else
                 CHAIN_LENGTH_CODE if length else CHAIN_SLOTS_CODE if slots else
                 0x800aa1a0 if watch else 0x800a81a0) + j*0xc40
@@ -996,11 +1017,15 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     for i, name in enumerate(names):
         count = CHAIN_LENGTHS[i] if length else 4
         if partition:
-            kind = name[:-1].removesuffix("_")
+            kind = BALANCE_KIND[name[0]] if balance else name[:-1].removesuffix("_")
             cuts = layouts[kind]
             n = len(cuts)
-            header = (f"CHAIN_PHASE,case={name},kind={kind},k={cuts[0]},tail={cuts[-1]}" if phase_cuts else
-                      f"CHAIN_PARTITION,case={name},kind={kind}")
+            if balance:
+                header = f"CHAIN_BALANCE,case={name},kind={kind},block={i//6},parts={BALANCE_PARTS[kind]}"
+            elif phase_cuts:
+                header = f"CHAIN_PHASE,case={name},kind={kind},k={cuts[0]},tail={cuts[-1]}"
+            else:
+                header = f"CHAIN_PARTITION,case={name},kind={kind}"
             if (next(rows, "") != f"SDOV,EXTENT,kind={kind},jobs={n}" or
                     next(rows, "") != (f"SDOV,{header},jobs={n},"
                                        f"total_jobs={4*n},head={n-2},prefix_jobs={FIRST_JOBS},"
@@ -1020,7 +1045,9 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         if tile:
             tile_counts = _chain_tile(rows, name, hot)
         cases.append(_case(rows, name, list(sources[:count]), active=True, buffers=buffers,
-                           probes=probes, hot=hot, partition=partition))
+                           probes=probes, hot=hot, geometry=kind if partition else None))
+        if balance:
+            cases[-1].update(block=i//6, position=i%6)
         if tile:
             cases[-1]["sp"] = tile_counts
         if length:
@@ -1031,13 +1058,32 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         for src, stats in cases[-1]["upstream"].items():
             if activity.setdefault(src, stats) != stats:
                 raise ValueError("different upstream activity across chain arms")
-    if list(rows) != [END if probes or (partition and not phase_cuts) else sd.END if watch or length else sd.JOIN_END]:
+    terminal = (BALANCE_END if balance else END if probes or (partition and not phase_cuts)
+                else sd.END if watch or length else sd.JOIN_END)
+    if list(rows) != [terminal]:
         raise ValueError("wrong four-expert terminal")
     extra = dict(preflight=pre, oracle=oracle, layout=layout)
     if partition:
         extra["oracle"] = oracles
+    if balance:
+        extra["blocks"] = [_balance_block(cases[i:i+6]) for i in range(0, 18, 6)]
     return _summarize(cases, files, clear, sum(r["equal"] for r in oracle), extra,
                       gated=True, order=True, chain=True)
+
+
+def _balance_block(group):
+    """Compare mirror-pair means within a block and retain each launch decision."""
+    result = {}
+    for kind in BALANCE_KIND.values():
+        a, b = (c for c in group if c["arm"] == kind)
+        result[kind] = dict(positions=[a["position"], b["position"]],
+                            total_count=mean([a["total_count"], b["total_count"]]),
+                            second_minus_first=b["total_count"]-a["total_count"],
+                            changed_ids=sorted(set(a["launch_ids"]) ^ set(b["launch_ids"])))
+    result["saved_k144"] = result["hybrid"]["total_count"]-result["k144"]["total_count"]
+    result["saved_k160"] = result["hybrid"]["total_count"]-result["k160"]["total_count"]
+    result["k160_minus_k144"] = result["k160"]["total_count"]-result["k144"]["total_count"]
+    return result
 
 
 def verify(lines, *, sliced=False, gated=False, watch=None, order=False, active=False,
@@ -1195,7 +1241,11 @@ def _summarize(cases, files, clear, equal_sectors, extra, *, gated=False, order=
                                                             for c in group for p in c["probes"])
             if "sp" in group[0]:
                 summary[policy].update(early_launches=group[0]["sp"]["early"],
-                                       spread_count=abs(group[0]["total_count"]-group[1]["total_count"]))
+                                       spread_count=max(c["total_count"] for c in group) -
+                                                    min(c["total_count"] for c in group))
+                if "blocks" in extra:
+                    summary[policy]["saved_vs_k144"] = mean(c["total_count"] for c in cases
+                                                             if c["arm"] == "k144") - summary[policy]["total_count"]
                 for k in ("consumer_count", "exposed_pi_count", "d_last_head"):
                     summary[policy]["saved_"+k] = summary[reference][k]-summary[policy][k]
         elif bridge:
