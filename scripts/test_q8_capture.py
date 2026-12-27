@@ -126,11 +126,14 @@ class FakeLink:
                 value = 0
             result = struct.pack(">I", value)
         elif code == b"m":
-            if (arg, size) == runner.SAVE_REGION:
+            if arg >= runner.SAVE_REGION[0]:
+                assert arg + size <= sum(runner.SAVE_REGION)
                 result = (b"X" if self.staged and self.fault == "sram" else b"Z") * size
             else:
-                assert arg == 0
-                result = self.rom
+                assert arg + size <= len(self.rom)
+                result = self.rom[arg:arg+size]
+                if self.staged and self.fault == "read_timeout":
+                    return
                 if self.fault == ("readback" if self.staged else "resident"):
                     result = b"?" + result[1:]
         elif code == b"M":
@@ -152,7 +155,7 @@ class FakeLink:
                 self.frames.append((b"PKT", b"X", struct.pack(">I", arg)))
         self.frames.append((b"CMP", code, result))
         if code == b"X" and arg == runner.REBOOT:
-            assert self.staged
+            assert self.staged or self.aux == [runner.PING, runner.REBOOT]
             self.frames.append(debug(b"Q8,END,pass=1,errors=0\n", kind=4))
             for i in range(0, len(self.output), 29):
                 self.frames.append(debug(self.output[i:i+29]))
@@ -196,12 +199,12 @@ class Capture(unittest.TestCase):
             self.addCleanup(change.stop)
 
     def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
-               after=None, rejected=None, serial="SC64TEST", label=None):
+               after=None, rejected=None, resume=None, serial="SC64TEST", label=None):
         self.out = self.root / ("case-" + (label or name))
         self.link = FakeLink(self.images[start], reducer() if output is None else output, fault)
         args = SimpleNamespace(fixture=name, action="restore" if name == "idle" else "capture",
                                serial=serial, rom=self.root / name, timeout=2, after=after,
-                               out=self.out, after_rejected_split=rejected)
+                               out=self.out, after_rejected_split=rejected, resume_staged=resume)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
 
@@ -229,6 +232,41 @@ class Capture(unittest.TestCase):
                 self.assertFalse(self.link.staged)
                 self.assertNotIn(runner.REBOOT, self.link.aux)
                 self.assertTrue(self.link.closed and self.link.released)
+
+    def test_verified_resume_reads_chunks_without_second_halt_or_upload(self):
+        with self.assertRaisesRegex(TimeoutError, "read at 0x0"):
+            self.invoke("pi", fault="read_timeout")
+        self.assertEqual(self.link.aux, [runner.PING, runner.HALT])
+        prior = self.out / "capture.json"
+        saved = prior.read_text()
+        with patch.object(runner, "READ_CHUNK", 16384):
+            r = self.invoke("pi", start="pi", resume=prior, output=pi_fixture(), label="resume")
+        self.assertEqual(self.link.aux, [runner.PING, runner.REBOOT])
+        self.assertTrue(r["readback_verified"])
+        self.assertEqual(r["state"], "pi")
+        self.assertNotIn(b"M", [c for c, _, _ in self.link.writes])
+        self.assertTrue(all(n <= 16384 for c, _, n in self.link.writes if c == b"m"))
+        self.assertEqual(prior.read_text(), saved)
+        for fault in ("resident", "save_type"):
+            with self.assertRaises(ValueError):
+                self.invoke("pi", start="pi", fault=fault, resume=prior, label=fault)
+            self.assertFalse(self.link.aux)
+            self.assertFalse(self.link.staged)
+        with self.assertRaisesRegex(ValueError, "timeout"):
+            self.invoke("select", resume=prior)
+        self.assertFalse(self.link.synced)
+        prior.with_name("usb.log").write_text("partial boot")
+        with self.assertRaisesRegex(ValueError, "timeout"):
+            self.invoke("pi", resume=prior)
+        self.assertFalse(self.link.synced)
+
+    def test_range_includes_short_last_chunk(self):
+        link = FakeLink(bytes(range(23)), b"")
+        link.resync()
+        wire = runner.Wire(link, io.BytesIO())
+        with patch.object(runner, "READ_CHUNK", 8):
+            self.assertEqual(wire.read_range(2, 21), bytes(range(2, 23)))
+        self.assertEqual(link.writes, [(b"m", 2, 8), (b"m", 10, 8), (b"m", 18, 5)])
 
     def test_reviewed_terminal_can_release_ownership_without_accepting_timing(self):
         with self.assertRaisesRegex(ValueError, "stage sum"):
