@@ -110,7 +110,8 @@ def test_chat_study_pack_uses_shared_inputs_and_output():
             item.touch()
         digest = "c" * 64
         winner = {"export_sha256": digest, "mlflow_run_id": "run"}
-        known = dict(winner, inputs=list(map(str, inputs)))
+        known = shared / "known.json"
+        finish_chat.atomic_json(known, dict(winner, inputs=list(map(str, inputs))))
         settings = {"pack": dict(source="/source", candidates="/candidates", scratch=str(shared / "pack-study"),
                                  python="/python", megatron="/pylib", rows=20, general=["smol"])}
 
