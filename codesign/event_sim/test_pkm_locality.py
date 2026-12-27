@@ -1,0 +1,74 @@
+"""Tests for ranked P1c layout and prompt-local reuse.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.312
+"""
+import io
+import unittest
+
+import numpy as np
+
+from codesign.event_sim import pkm_locality as p
+
+
+class LocalityTest(unittest.TestCase):
+    def test_boundaries_and_multiplicity(self):
+        # Distances 0, 1, 8, 9. Each lookup stands alone.
+        rows = [0, 0, 1, 9, 18]
+        ids = np.array([[rows, rows]])[None, ..., None, :]
+        for distance, commands, sectors in [(0, 4, 4), (1, 3, 4), (8, 2, 11)]:
+            d = p.demand(ids, distance)
+            self.assertEqual(d["commands"].shape, (1, 1, 2))
+            self.assertTrue(np.all(d["commands"] == commands))
+            self.assertTrue(np.all(d["sectors"] == sectors))
+        placed = p.addresses(ids, np.array([2, 1, 4, 3, 0]))
+        self.assertEqual(placed[0, 0, 0, 0].tolist(), [2, 2, 1, 5, 18])
+        with self.assertRaises(ValueError):
+            p.addresses(ids, np.array([2, 1, 1, 3, 0]))
+
+    def test_cross_site_snapshot_and_reset(self):
+        seq = np.array([[[1, 2, 2], [3, 1, 3]], [[1, 3, 4], [4, 3, 1]]])
+        # Row 1 hits even when the first touch (3) would evict it.
+        hits = p.reuse(seq, 2)
+        self.assertEqual(hits.tolist(), [[[2, 0, 0], [2, 0, 1]], [[3, 2, 0], [3, 0, 2]]])
+        self.assertEqual(p.reuse(seq, 2, split=True)[:, :, 2].sum(), 0)
+        self.assertTrue(np.array_equal(p.reuse(seq, 2), hits))
+        twice = p.cache_sweep(np.stack([seq, seq]))
+        self.assertEqual(twice["shared"]["unlimited"]["mean_hits_by_step"], [1, 5])
+        self.assertEqual(twice["split"]["unlimited"]["mean_hits_by_step"], [0, 3])
+
+    def test_published_order_and_fit_isolation(self):
+        rng = np.random.default_rng(111)
+        ids = rng.integers(0, 64, (4, 3, 2, 2, 4))
+        prompts = np.array([192, 193, 194, 195])
+        a = p.analyze(ids, prompts, 8)
+        perms, scores, _ = p.fit(ids[::2], 8)
+        for name, perm in perms.items():
+            for site in (0, 1):
+                reference = p.pkmorder.measure(ids[::2, :, site].reshape(6, -1),
+                                               np.repeat(prompts[::2], 3), 8, perm, "C")
+                got = scores[name][f"site{p.SITES[site]}"]
+                for key, other in (("commands", "commands"), ("moved", "sectors"),
+                                   ("sectors", "unique"), ("busy_ms", "proxy_ms")):
+                    self.assertAlmostEqual(reference[key], got[other])
+        ids[1::2] = 1
+        b = p.analyze(ids, prompts, 8)
+        self.assertEqual(a["fit"], b["fit"])
+        self.assertEqual(a["chosen"], b["chosen"])
+        self.assertNotEqual(a["holdout"], b["holdout"])
+
+    def test_trace_metadata(self):
+        def fixture(sites, match=True):
+            f = io.BytesIO()
+            np.savez(f, ids=np.zeros((32, 8, 2, 4, 32), np.uint32),
+                     prompt_id=np.arange(192, 224), step=np.arange(1, 9), site=sites,
+                     n=512, next_match=np.full((32, 8), match, bool))
+            f.seek(0)
+            return f
+        self.assertEqual(p.read_trace(fixture([3, 7]))[0].shape, (32, 8, 2, 4, 32))
+        for f in (fixture([7, 3]), fixture([3, 7], False)):
+            with self.assertRaises(ValueError):
+                p.read_trace(f)
+
+
+if __name__ == "__main__":
+    unittest.main()
