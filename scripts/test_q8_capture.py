@@ -324,7 +324,8 @@ def engine_fixture():
 
 
 def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False, extent=False,
-               window=False, rsp=False, look=False, late=False):
+               window=False, rsp=False, look=False, late=False, watch=False):
+    look = look or watch
     rsp = rsp or look
     window = window or rsp
     extent = extent or window
@@ -343,6 +344,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
         rows.append(sd.RSP_PLAN)
     if look:
         rows.append(sd.LOOK_PLAN)
+    if watch:
+        rows.append(sd.WATCH_PLAN)
     rows.append("SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1")
     plans = [(0, 65536), (2097152, 65536)]
     if cadence:
@@ -370,8 +373,9 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
             rows.append(f"SDOV,VOLUME,bg={bg},burst={stride}")
         elif not join and (cadence or consumer):
             rows.append(f"SDOV,CADENCE,burst={stride}")
-        for name in (sd.LOOK_CASES if look else sd.JOIN_CASES if join else
-                     sd.CONSUMER_CASES if consumer else sd.CASES):
+        names = (sd.LOOK_CASES if look else sd.JOIN_CASES if join else
+                 sd.CONSUMER_CASES if consumer else sd.CASES)
+        for no, name in enumerate(names * (2 if watch else 1)):
             key = f"case={name},bg={bg}"
             if extent:
                 rows.append(f"SDOV,PREFILL,case={name},source_lba=65537,sectors=2448,"
@@ -394,6 +398,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                     rows.append(f"SDOV,PUB,{key},first={sent},jobs={n},lo={t%2**32},hi={(t+3)%2**32}")
                     pubs += 1
                     t += 4
+                    if watch:
+                        t += 20000
                     sent += n
                 previous = band
                 first_event = len(rows)
@@ -493,11 +499,33 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                         f"total={t%2**32+10},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0")
             if rsp:
                 rows[-1] += ",rsp_bad=0"
+            if watch:
+                on = (no & 1) ^ (no >> 2)
+                events = [(-75, 4, 0x6201)]
+                for j in range(11):
+                    events.extend([(50+j*1000, 5, 3), (900+j*1000, 5, 0)])
+                events.append((t % 2**32+85, 4, 0x6202))
+                prev, triples = 0, []
+                for ts, kind, value in events:
+                    tick = round((ts+80)*64/30)
+                    while tick-prev > 8191:
+                        triples.append("0:8191:0")
+                        prev += 8191
+                    triples.append(f"{kind}:{tick-prev}:{value}")
+                    prev = tick
+                reg = 0x8800 + 2*len(triples) if on else 0
+                rows += [f"SDOV,WATCH,case={name},on={on},vi_in=178,vi_out=190,"
+                         f"start={2**32-10},reg={reg:#06x},stable={on},clear=1",
+                         f"MARK,{name},tag=0x6201,lo={2**32-90},hi={2**32-80}",
+                         f"MARK,{name},tag=0x6202,lo={t%2**32+70},hi={t%2**32+80}"]
+                if on:
+                    rows.append(f"TRC,{name},events={len(triples)},lost=0,full=0,control=0x09")
+                    rows.extend("TE " + " ".join(triples[j:j+10]) for j in range(0, len(triples), 10))
             if consumer:
                 omit = max(0, empties-512)
                 rows[-1] += (f",checksum_bad=0,empty={empties},empty_omitted={omit},"
                              f"empty_omitted_count={2*omit}")
-    terminal = (sd.JOIN_END if join or rsp else sd.WINDOW_END if window else
+    terminal = (sd.END if watch else sd.JOIN_END if join or rsp else sd.WINDOW_END if window else
                 sd.CADENCE_END if cadence or volume or extent else sd.END)
     return ("\n".join(rows + [terminal]) + "\n").encode()
 
@@ -657,6 +685,7 @@ class Capture(unittest.TestCase):
                        "window": b"T64STATUS1T64WORK1window",
                        "sd-rsp": b"T64STATUS1T64WORK1sd-rsp",
                        "sd-look": b"T64STATUS1T64WORK1sd-look",
+                       "sd-watch": b"T64STATUS1T64WORK1sd-watch",
                        "pipe": b"T64STATUS1T64WORK1pipe",
                        "tuned": b"T64STATUS1T64WORK1tuned",
                        "dense": b"T64STATUS1T64WORK1dense",
@@ -1097,6 +1126,33 @@ class Capture(unittest.TestCase):
         raw = "\n".join([sd.BOOT, runner.logs.q8_sd_engine.PLAN,
                          "SDOV,UNSUPPORTED,reason=sc64_signature", sd.FALLBACK, ""])
         self.assertFalse(runner.logs.verify("engine", raw.encode())["timing_usable"])
+
+    def test_sd_watch_balances_recorder_with_identical_prefetch_rules(self):
+        raw = sd_fixture(watch=True)
+        result = self.invoke("sd-watch", output=raw)["result"]
+        self.assertTrue(result["trace_usable"])
+        self.assertEqual(result["recorder_effect"]["interaction"], {"wall": 0, "head": 0})
+        self.assertEqual([c["watch"]["on"] for c in result["cases"]], [0, 1, 0, 1, 1, 0, 1, 0])
+        for c in result["cases"]:
+            self.assertEqual(len(c["launch_ids"]), 27 if c["policy"] == "look" else 0)
+            if c["watch"]["on"]:
+                self.assertEqual(len(c["trace"]["jobs"]), 11)
+                self.assertGreater(c["trace"]["jobs"][-1]["observation_tail_count"][0], 0)
+        self.invoke("idle", output=IDLE, start="sd-watch", after=self.out / "capture.json")
+        for old, new in [(b"vi_in=178", b"vi_in=176"), (b"on=1,vi_in", b"on=0,vi_in"),
+                         (b"0x6202", b"0x6201"), (b"clear=1", b"clear=0"),
+                         (b"TRC,look1", b"TRC,look2"), (b"0:8191:0 ", b"")]:
+            self.assertIn(old, raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-watch", raw.replace(old, new, 1))
+
+    def test_sd_watch_keeps_guest_measurements_if_profile_is_ambiguous(self):
+        raw = sd_fixture(watch=True)
+        raw = raw.replace(b":3 5:", b":1 5:", 1)
+        result = runner.logs.verify("sd-watch", raw)
+        self.assertTrue(result["timing_usable"])
+        self.assertFalse(result["trace_usable"])
+        self.assertIn("ambiguous job boundaries", result["cases"][1]["trace"]["problems"])
 
     def test_sd_prefetch_uses_only_the_first_released_piece(self):
         raw = sd_fixture(look=True)
