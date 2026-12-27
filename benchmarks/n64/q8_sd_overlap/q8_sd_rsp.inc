@@ -51,18 +51,30 @@ static void prepare_rsp_consumer(void)
 #endif
 }
 
-static bool rsp_consume_tile(unsigned first, const uint8_t *codes)
-{
 #ifdef __mips__
+static inline void rsp_start_tile(unsigned first, const uint8_t *codes)
+{
     rsp_load_data((void *)rsp_codes[first], RSP_ACT_BYTES, 0);
     rsp_load_data((void *)codes, RSP_CODE_BYTES, 512);
     __rsp_run_async(SP_WSTATUS_CLEAR_INTR_BREAK);
+}
+
+static inline bool rsp_read_tile(void)
+{
     rsp_wait();
     rsp_read_data(rsp_sums, sizeof(rsp_sums), 2560);
     const uint32_t good = SP_STATUS_HALTED | SP_STATUS_BROKE;
     const uint32_t mask = good | SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL |
                           SP_STATUS_INTERRUPT_ON_BREAK;
     return (*SP_STATUS & mask) == good;
+}
+#endif
+
+static bool rsp_consume_tile(unsigned first, const uint8_t *codes)
+{
+#ifdef __mips__
+    rsp_start_tile(first, codes);
+    return rsp_read_tile();
 #else
     for (unsigned b = 0; b < RSP_GROUPS; ++b) {
         for (unsigned l = 0; l < RSP_LANES; ++l) {
@@ -79,6 +91,47 @@ static bool rsp_consume_tile(unsigned first, const uint8_t *codes)
     return true;
 #endif
 }
+
+#ifdef SDOV_CHAIN_TILE
+typedef struct {
+    unsigned launches, reads, early, fills, drains;
+} rsp_tile_counts;
+
+static bool rsp_tile_overlap;
+static rsp_tile_counts rsp_tiles;
+
+#ifndef __mips__
+/* Keep the host's pending inputs separate from the completed sums, like DMEM. */
+static unsigned rsp_pending_first;
+static const uint8_t *rsp_pending_codes;
+#endif
+
+static inline void rsp_tile_launch(unsigned first, const uint8_t *codes)
+{
+#ifdef __mips__
+    rsp_start_tile(first, codes);
+#else
+    rsp_pending_first = first;
+    rsp_pending_codes = codes;
+#endif
+}
+
+static inline bool rsp_tile_collect(void)
+{
+#ifdef __mips__
+    return rsp_read_tile();
+#else
+    return rsp_consume_tile(rsp_pending_first, rsp_pending_codes);
+#endif
+}
+
+static bool rsp_tile_complete(unsigned bands, unsigned calls, bool overlap)
+{
+    return rsp_tiles.launches == calls && rsp_tiles.reads == calls &&
+           rsp_tiles.fills == bands && rsp_tiles.drains == bands &&
+           rsp_tiles.early == (overlap ? calls - bands : 0);
+}
+#endif
 
 #ifdef SDOV_RSP_RESIDENT
 #include "q8_sd_rsp_resident.inc"

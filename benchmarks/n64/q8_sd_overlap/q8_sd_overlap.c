@@ -92,6 +92,8 @@ enum { SLICE_PREFIX_JOBS = 6, SLICE_PREFIX_SECTORS = 1382 };
 #ifdef SDOV_CHAIN_LENGTH
 #define CHAIN_ARMS "len1_0/len2_1/len3_2/len4_3/len4_4/len3_5/len2_6/len1_7"
 static const unsigned chain_lengths[] = {1, 2, 3, 4, 4, 3, 2, 1};
+#elif defined(SDOV_CHAIN_TILE)
+#define CHAIN_ARMS "serial0/tile1/tile2/serial3"
 #else
 #define CHAIN_ARMS "full0/slots1/slots2/full3"
 #endif
@@ -964,7 +966,9 @@ int main(int argc, char **argv)
 #else
     unsigned rsp_bad = rsp_smoke();
 #endif
-#ifdef SDOV_GATED
+#ifdef SDOV_CHAIN_TILE
+    rsp_bad += rsp_chain_tile_smoke();
+#elif defined(SDOV_GATED)
     rsp_bad += rsp_gated_smoke();
 #endif
     printf("SDOV,RSP_SMOKE,bands=28,logits=1792,errors=%u\n", rsp_bad);
@@ -2178,6 +2182,8 @@ int main(void)
     t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_LENGTH)
     t64_status_init("q8_sd_chain_length", T64_BUILD_SHA);
+#elif defined(SDOV_CHAIN_TILE)
+    t64_status_init("q8_sd_chain_tile", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN)
     t64_status_init("q8_sd_chain", T64_BUILD_SHA);
 #elif defined(SDOV_MID)
@@ -2309,6 +2315,10 @@ int main(void)
 #endif
 #ifdef SDOV_CHAIN_LENGTH
     debugf("SDOV,CHAIN_LENGTH_PLAN,order=1/2/3/4/4/3/2/1,mode=slots\n");
+#endif
+#ifdef SDOV_CHAIN_TILE
+    debugf("SDOV,CHAIN_TILE_PLAN,inputs=512/2048,output=256,dmem=0/512/2560,"
+           "scratch=1,fill=band,drain=band,order=serial/tile/tile/serial\n");
 #endif
 #elif defined(SDOV_DUO)
     debugf("SDOV,DUO_PLAN,arms="
@@ -2509,7 +2519,9 @@ int main(void)
 #else
             errors = rsp_smoke();
 #endif
-#ifdef SDOV_GATED
+#ifdef SDOV_CHAIN_TILE
+            errors += rsp_chain_tile_smoke();
+#elif defined(SDOV_GATED)
             errors += rsp_gated_smoke();
 #ifdef SDOV_MID
             errors += mid_smoke();

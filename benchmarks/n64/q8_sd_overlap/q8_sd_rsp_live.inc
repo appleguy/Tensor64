@@ -19,11 +19,31 @@ static __attribute__((noinline)) int rsp_consume_live(const uint8_t *band, unsig
 {
     const uint8_t *scales = band + RSP_ROWS * blocks * RSP_K;
     unsigned tile = 0;
+#ifdef SDOV_CHAIN_TILE
+    const unsigned total = RSP_ROWS / RSP_LANES * (blocks / RSP_GROUPS);
+    const bool overlap = rsp_tile_overlap;
+    unsigned launches = 1, reads = 0;
+    int winner = -1;
+    rsp_tile_launch(0, band);
+    if (!rsp_tile_collect())
+        goto finish;
+    ++reads;
+#endif
     for (unsigned row = 0; row < RSP_ROWS; row += RSP_LANES) {
         float s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0;
         for (unsigned first = 0; first < blocks; first += RSP_GROUPS, ++tile) {
+#ifdef SDOV_CHAIN_TILE
+            const bool next = tile + 1 < total;
+            const unsigned next_first = first + RSP_GROUPS == blocks ? 0 : first + RSP_GROUPS;
+            const uint8_t *next_codes = band + (tile + 1) * RSP_CODE_BYTES;
+            if (next && overlap) {
+                rsp_tile_launch(next_first, next_codes);
+                ++launches;
+            }
+#else
             if (!rsp_consume_tile(first, band + tile * RSP_CODE_BYTES))
                 return -1;
+#endif
             for (unsigned b = 0; b < RSP_GROUPS; ++b) {
                 const uint8_t *weight = scales + 2 * RSP_LANES * (tile * RSP_GROUPS + b);
                 float xs = rsp_scales[first + b];
@@ -42,6 +62,18 @@ static __attribute__((noinline)) int rsp_consume_live(const uint8_t *band, unsig
                 RSP_ADD_LANE(s7, 7);
 #undef RSP_ADD_LANE
             }
+#ifdef SDOV_CHAIN_TILE
+            /* Previous output remains in RDRAM until the CPU has reduced it. */
+            if (next) {
+                if (!overlap) {
+                    rsp_tile_launch(next_first, next_codes);
+                    ++launches;
+                }
+                if (!rsp_tile_collect())
+                    goto finish;
+                ++reads;
+            }
+#endif
         }
         logits[row + 0] = s0;
         logits[row + 1] = s1;
@@ -56,5 +88,16 @@ static __attribute__((noinline)) int rsp_consume_live(const uint8_t *band, unsig
             return -1;
 #endif
     }
+#ifdef SDOV_CHAIN_TILE
+    winner = rsp_winner(logits);
+finish:
+    rsp_tiles.launches += launches;
+    rsp_tiles.reads += reads;
+    rsp_tiles.early += overlap ? launches - 1 : 0;
+    ++rsp_tiles.fills;
+    rsp_tiles.drains += winner >= 0;
+    return winner;
+#else
     return rsp_winner(logits);
+#endif
 }

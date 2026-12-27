@@ -300,3 +300,29 @@ static unsigned rsp_gated_smoke(void)
 #endif
     return bad;
 }
+
+#ifdef SDOV_CHAIN_TILE
+static unsigned rsp_chain_tile_smoke(void)
+{
+    unsigned errors = 0;
+    for (unsigned arm = 0; arm < 2; ++arm) {
+        rsp_tile_overlap = arm != 0;
+        errors += rsp_smoke(rsp_consume_clear);
+        rsp_tiles = (rsp_tile_counts){0};
+        unsigned bad = rsp_gated_smoke();
+        const unsigned experts = 2 * DUO_BUNDLES;
+        bad += !rsp_tile_complete(experts * BANDS, experts * 576, rsp_tile_overlap);
+#ifdef __mips__
+        debugf(
+#else
+        printf(
+#endif
+            "SDOV,CHAIN_TILE_SMOKE,mode=%s,launches=%u,reads=%u,early=%u,fills=%u,drains=%u,errors=%u\n",
+            arm ? "tile" : "serial", rsp_tiles.launches, rsp_tiles.reads, rsp_tiles.early,
+            rsp_tiles.fills, rsp_tiles.drains, bad);
+        errors += bad;
+    }
+    rsp_tile_overlap = false;
+    return errors;
+}
+#endif

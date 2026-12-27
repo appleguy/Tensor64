@@ -254,6 +254,9 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
 #ifdef SDOV_CHAIN_SLOTS
                           , bool slots
 #endif
+#ifdef SDOV_CHAIN_TILE
+                          , bool overlap
+#endif
                           )
 {
     duo_result d = {.chain = chain, .gated = true, .look = true};
@@ -262,6 +265,10 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
 #endif
 #ifdef SDOV_CHAIN_SLOTS
     d.slots = slots;
+#endif
+#ifdef SDOV_CHAIN_TILE
+    rsp_tile_overlap = overlap;
+    rsp_tiles = (rsp_tile_counts){0};
 #endif
     case_result *r = &d.common;
     disable_interrupts();
@@ -305,6 +312,12 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
     bool verified = ok && disarmed && chain_validate(r, experts, checks, winners, repeat);
 #endif
     unsigned bytes_bad = 0, fp_bad = 0, repeat_bad = 0;
+#ifdef SDOV_CHAIN_TILE
+    const bool tiles_ok = rsp_tile_complete(d.bands, d.calls, overlap);
+    debugf("SDOV,CHAIN_TILE,case=%s,mode=%s,launches=%u,reads=%u,early=%u,fills=%u,drains=%u,ok=%d\n",
+           name, overlap ? "tile" : "serial", rsp_tiles.launches, rsp_tiles.reads,
+           rsp_tiles.early, rsp_tiles.fills, rsp_tiles.drains, tiles_ok);
+#endif
     debugf("SDOV,CASE,case=%s,bg=0,full=0,look=1,start=%lu\n", name, (unsigned long)r->start);
     report_events(r, name, 0);
 #ifdef SDOV_CHAIN_SLOTS
@@ -360,6 +373,9 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
 #ifdef SDOV_CHAIN_WATCH
     errors += !fast_ok + !trace_ok;
 #endif
+#ifdef SDOV_CHAIN_TILE
+    errors += !tiles_ok;
+#endif
     if (!errors && !repeat->seen) {
         memcpy(repeat->winners, winners, sizeof(winners));
         repeat->seen = true;
@@ -387,6 +403,8 @@ static unsigned duo_suite(unsigned *cases)
     static const char *const names[] = {
 #ifdef SDOV_CHAIN_LENGTH
         "len1_0", "len2_1", "len3_2", "len4_3", "len4_4", "len3_5", "len2_6", "len1_7",
+#elif defined(SDOV_CHAIN_TILE)
+        "serial0", "tile1", "tile2", "serial3",
 #elif defined(SDOV_CHAIN_SLOTS)
         "full0", "slots1", "slots2", "full3",
 #else
@@ -431,7 +449,7 @@ static unsigned duo_suite(unsigned *cases)
         chain_reference *reference = &repeat;
 #endif
 #ifdef SDOV_CHAIN_SLOTS
-#ifdef SDOV_CHAIN_LENGTH
+#if defined(SDOV_CHAIN_LENGTH) || defined(SDOV_CHAIN_TILE)
         const bool slots = true;
 #else
         const bool slots = i == 1 || i == 2;
@@ -453,7 +471,11 @@ static unsigned duo_suite(unsigned *cases)
 #ifdef SDOV_CHAIN_WATCH
         bool ok = chain_measure(names[i], experts, gated_look_case(i), reference, gated_look_record(i));
 #elif defined(SDOV_CHAIN_SLOTS)
-        bool ok = chain_measure(names[i], experts, true, reference, slots);
+        bool ok = chain_measure(names[i], experts, true, reference, slots
+#ifdef SDOV_CHAIN_TILE
+                                , i == 1 || i == 2
+#endif
+                                );
         chain_free_destinations(count);
 #else
         bool ok = chain_measure(names[i], experts, i == 1 || i == 2, reference);
