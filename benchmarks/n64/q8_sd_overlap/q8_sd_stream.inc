@@ -22,7 +22,21 @@ static bool stream_record(unsigned n)
 
 static unsigned stream_cadence(unsigned n)
 {
+#ifdef SDOV_PACE
+    (void)n;
+    return 4;
+#else
     return n < 16 ? 4 : 50;
+#endif
+}
+
+static unsigned stream_flags(unsigned n)
+{
+#ifdef SDOV_PACE
+    return stream_arm(n) != 0;
+#else
+    return stream_arm(n);
+#endif
 }
 
 /* Find one read-only range that leaves every slot different from the
@@ -80,12 +94,12 @@ static bool stream_prepare(uint32_t lba, bool adjacent)
     return dma(w, SL_RING, 16*STREAM_JOBS, false, false, &prep);
 }
 
-static bool stream_issue(engine_run *r, span *pubs, bool paced, unsigned delay)
+static bool stream_issue(engine_run *r, span *pubs, bool paced, unsigned delay, unsigned gap)
 {
     unsigned head = 0;
     do {
-        if (head)
-            wait_ticks(TICKS_FROM_US(50));
+        if (head && gap)
+            wait_ticks(gap);
         unsigned tail = paced ? head+1 : STREAM_JOBS;
         span *post = &pubs[head];
         post->start = stamp();
@@ -115,7 +129,12 @@ static bool stream_case(uint32_t lba, unsigned first, unsigned n, stream_capture
 {
     engine_run r = {0};
     span pubs[STREAM_JOBS] = {0};
-    unsigned arm = stream_arm(n);
+    unsigned arm = stream_flags(n);
+#ifdef SDOV_PACE
+    unsigned gap = TICKS_FROM_US(pace_delay(stream_arm(n)));
+#else
+    unsigned gap = TICKS_FROM_US(50);
+#endif
     bool record = stream_record(n);
     disable_interrupts();
     bool ok = stream_prefill(lba, first);
@@ -123,7 +142,7 @@ static bool stream_case(uint32_t lba, unsigned first, unsigned n, stream_capture
     ok = ok && stream_prepare(lba, arm & 2);
     r.setup.end = stamp();
     ok = ok && engine_start(&r, record) &&
-         stream_issue(&r, pubs, arm & 1, TICKS_FROM_US(stream_cadence(n)));
+         stream_issue(&r, pubs, arm & 1, TICKS_FROM_US(stream_cadence(n)), gap);
     r.vi_out = engine_vi();
     ok = engine_finish(&r, record, ok && engine_mark(&r.mark[1], CLOSE_TAG));
     ok = ok && stream_correct(arm & 2);
@@ -145,13 +164,21 @@ static void stream_dump(unsigned n, const stream_capture *saved)
     char name[8];
     snprintf(name, sizeof(name), "s%02u", n);
     const engine_run *r = &saved->run;
-    bool paced = stream_arm(n) & 1, adjacent = stream_arm(n) & 2;
+    bool paced = stream_flags(n) & 1, adjacent = stream_flags(n) & 2;
     debugf("SDOV,STREAM,case=%s,pass=%u,paced=%d,adjacent=%d,poll_us=%u,on=%d,"
            "vi_in=%u,vi_out=%u,setup_lo=%lu,setup_hi=%lu,start=%lu,polls=%u,"
+#ifdef SDOV_PACE
+           "reg=0x%04x,stable=%d,clear=1,delay_us=%u\n",
+#else
            "reg=0x%04x,stable=%d,clear=1\n",
+#endif
            name, n / 4 % 4, paced, adjacent, stream_cadence(n), stream_record(n),
            r->vi_in, r->vi_out, (unsigned long)r->setup.start, (unsigned long)r->setup.end,
-           (unsigned long)r->submit.start, r->polls, r->reg, r->stable);
+           (unsigned long)r->submit.start, r->polls, r->reg, r->stable
+#ifdef SDOV_PACE
+           , pace_delay(stream_arm(n))
+#endif
+    );
     for (unsigned j = 0; j < (paced ? STREAM_JOBS : 1); ++j) {
         const span *p = &saved->pubs[j];
         debugf("SDOV,SUBMIT,case=%s,tail=%u,lo=%lu,hi=%lu\n", name,
