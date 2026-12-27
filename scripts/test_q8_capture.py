@@ -306,7 +306,7 @@ def engine_fixture():
     return ("\n".join(lines + [sd.CADENCE_END]) + "\n").encode()
 
 
-def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False):
+def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False, extent=False):
     consumer = consumer or volume or join
     sd = runner.logs.q8_sd_log
     rows = [sd.BOOT]
@@ -314,6 +314,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False)
         rows.append(sd.JOIN_PLAN if join else sd.VOLUME_PLAN if volume else sd.CONSUMER_PLAN)
     if cadence:
         rows.append(sd.CADENCE_PLAN)
+    if extent:
+        rows.append(sd.EXTENT_PLAN)
     rows.append("SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1")
     plans = [(0, 65536), (2097152, 65536)]
     if cadence:
@@ -329,13 +331,22 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False)
         plans = [(bg, 32768) for bg in (0, 1048576, 1572864)]
     if join:
         plans = [(2097152, 32768)]
-    for bg, stride in plans:
+    if extent:
+        plans = [(0, 65536)] * 3
+    for plan, (bg, stride) in enumerate(plans):
+        jobs = 153
+        if extent:
+            kind, jobs = (("short", 153), ("natural", 28), ("uniform", 12))[plan]
+            rows.append(f"SDOV,EXTENT,kind={kind},jobs={jobs}")
         if volume:
             rows.append(f"SDOV,VOLUME,bg={bg},burst={stride}")
         elif not join and (cadence or consumer):
             rows.append(f"SDOV,CADENCE,burst={stride}")
         for name in (sd.JOIN_CASES if join else sd.CONSUMER_CASES if consumer else sd.CASES):
             key = f"case={name},bg={bg}"
+            if extent:
+                rows.append(f"SDOV,PREFILL,case={name},source_lba=65537,sectors=2448,"
+                            "chunk=128,tail=16,reads=20,bad=0,ok=1")
             overlap = name.startswith("overlap")
             if join:
                 rows.append(f"SDOV,JOIN_ARM,{key},overlap={int(overlap)}")
@@ -348,8 +359,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False)
             limit = sizes[0]
             pubs = 0
             empties = 0
-            while done < 153 or band < 28 or used < bg:
-                n = min(153, done + 63) - sent
+            while done < jobs or band < 28 or used < bg:
+                n = min(jobs, done + 63) - sent
                 if n:
                     rows.append(f"SDOV,PUB,{key},first={sent},jobs={n},lo={t%2**32},hi={(t+3)%2**32}")
                     pubs += 1
@@ -357,7 +368,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False)
                     sent += n
                 previous = band
                 first_event = len(rows)
-                if band < 28 and (done == 153 or (consumer or name.startswith("band")) and limit <= 8192*done):
+                covered = 8192*done if jobs == 153 else 104448*done if jobs == 12 else sum(sizes[:done])
+                if band < 28 and (done == jobs or (consumer or name.startswith("band")) and limit <= covered):
                     size = min(limit-pos, 131072-pos%131072)
                     rows.append(f"SDOV,PI,{key},kind=expert,index={band},part={part},"
                                 f"offset={0x2000000+pos:#010x},bytes={size},start={t%2**32},end={(t+5)%2**32}")
@@ -378,8 +390,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False)
                 if consumer and len(rows) > first_event:
                     rows[-1] += f",lo={(t-7)%2**32},hi={t%2**32},status=8,ok=1"
                     t += 1
-                if done < 153:
-                    n = min(7, 153-done)
+                if done < jobs:
+                    n = min(7 if jobs == 153 else 1, jobs-done)
                     if consumer and empties < empty:
                         n = 0
                         empties += 1
@@ -413,13 +425,14 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False)
                                     f"hi={(t+2)%2**32},head={done%64},sent={sent},status={raw:#x},ok=1")
                         t += 3
                         empties += 1
-            rows.append(f"SDOV,CASE_END,{key},end={t%2**32},issue={3*pubs},observe={44+2*empties},"
-                        f"total={t%2**32+10},polls={22+empties},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0")
+            polls = (22 if jobs == 153 else jobs) + empties
+            rows.append(f"SDOV,CASE_END,{key},end={t%2**32},issue={3*pubs},observe={2*polls},"
+                        f"total={t%2**32+10},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0")
             if consumer:
                 omit = max(0, empties-512)
                 rows[-1] += (f",checksum_bad=0,empty={empties},empty_omitted={omit},"
                              f"empty_omitted_count={2*omit}")
-    terminal = sd.JOIN_END if join else sd.CADENCE_END if cadence or volume else sd.END
+    terminal = sd.JOIN_END if join else sd.CADENCE_END if cadence or volume or extent else sd.END
     return ("\n".join(rows + [terminal]) + "\n").encode()
 
 
@@ -571,6 +584,7 @@ class Capture(unittest.TestCase):
                        "join": b"T64STATUS1T64WORK1join",
                        "engine": b"T64STATUS1T64WORK1engine",
                        "stream": b"T64STATUS1T64WORK1stream",
+                       "extent": b"T64STATUS1T64WORK1extent",
                        "pipe": b"T64STATUS1T64WORK1pipe",
                        "tuned": b"T64STATUS1T64WORK1tuned",
                        "dense": b"T64STATUS1T64WORK1dense",
@@ -934,6 +948,26 @@ class Capture(unittest.TestCase):
         raw = "\n".join([sd.BOOT, runner.logs.q8_sd_engine.PLAN,
                          "SDOV,UNSUPPORTED,reason=sc64_signature", sd.FALLBACK, ""])
         self.assertFalse(runner.logs.verify("engine", raw.encode())["timing_usable"])
+
+    def test_extent_byte_fences(self):
+        raw = sd_fixture(extent=True)
+        result = self.invoke("extent", output=raw)["result"]
+        self.assertEqual([len(c["observed_ticks"]) for c in result["cases"]],
+                         [153]*4 + [28]*4 + [12]*4)
+        self.assertTrue(all(len(c["transfers"]) == 37 for c in result["cases"]))
+        for kind in ("short", "natural", "uniform"):
+            c = result["summary"][kind]
+            self.assertGreaterEqual(c["full"]["first_pi"], c["full"]["last_head"])
+            self.assertLess(c["band"]["first_pi"], c["band"]["last_head"])
+        self.invoke("idle", output=IDLE, start="extent", after=self.out / "capture.json")
+        for old, new in ((b"kind=natural,jobs=28", b"kind=natural,jobs=12"),
+                         (b"source_lba=65537", b"source_lba=65664"),
+                         (b"source_lba=65537", b"source_lba=65538"),
+                         (b"tail=16", b"tail=0"), (b"reads=20", b"reads=19"),
+                         (b"bad=0,ok=1", b"bad=1,ok=1"), (b"sd_bad=0", b"sd_bad=1")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("extent", raw.replace(old, new, 1))
 
     def test_sd_paged_replay_and_explicit_restore(self):
         data = self.invoke("sd", output=sd_fixture().replace(b"\n", b"\n\0"))
