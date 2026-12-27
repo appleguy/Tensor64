@@ -1,6 +1,6 @@
 import unittest
 
-from .q8_head_rescore import estimate
+from .q8_head_rescore import BANDS, LinkedSelection, _head_schedule, estimate
 
 
 class HeadRescore(unittest.TestCase):
@@ -52,3 +52,20 @@ class HeadRescore(unittest.TestCase):
         self.assertEqual((arms["top2"]["native_covered"], arms["top2"]["matched_winners"]), (1, 0))
         self.assertEqual((arms["top4"]["fixes"], arms["gap_top2"]["matched_winners"]), (2, 0))
         self.assertEqual(arms["gap_top2"]["steps"][1]["selected_id"], 1)
+
+    def test_linked_gate_uses_binary32_threshold_and_is_fixed(self):
+        linked = LinkedSelection((635, 635), (900, 1200), (4, 8), (8, 16), (3, 4))
+        steps = [{**self.steps[0], "gap": .0500000001}, {**self.steps[1], "gap": .05000001}]
+        plan = estimate(steps, linked_selection=linked)
+        self.assertEqual(set(plan["arms"]), {"top2", "gap_top2"})
+        self.assertEqual(plan["arms"]["gap_top2"]["triggered"], 1)
+        self.assertEqual(plan["arms"]["gap_top2"]["steps"][1]["known_tail_count"], (3, 4))
+        with self.assertRaises(ValueError):
+            estimate(steps, gap_threshold=.1, linked_selection=linked)
+
+    def test_linked_merge_follows_local_scan_except_on_seed_band(self):
+        linked = LinkedSelection((635, 635), (640, 640), (0, 0), (20, 20), (2, 2))
+        plan = _head_schedule((90, 90), 100, 7, 2, linked)
+        self.assertEqual(plan["merge_count"], (249 * 20, 249 * 20))
+        self.assertEqual(plan["serial_count"], (7 + BANDS * 195 + 249 * 20,) * 2)
+        self.assertEqual(plan["ideal_overlap_count"], (7 + 100 + 100 + 249 * 115,) * 2)
