@@ -75,6 +75,10 @@ ROM_LIMIT = max(length for length, _ in IMAGES.values())
 # Both observed partial responses stopped on 510-byte boundaries (7 and
 # 1 packets). Fit the 8-byte CMP header and aligned data in one packet.
 READ_CHUNK = 496
+# One reviewed, disarmed base0 failure. Full text includes the case's bad
+# guard count, disarm acknowledgement, and failed terminal. Never a capture.
+GATED_FAILURE = ("3ef69512171bb27a6031f128896dad18e8f7969429e6f1d68a545a35f676a43b",
+                 "1307e678f5b1f36925549293a9ba7b304127a7787313d4a12644526895636c10")
 
 
 def utc():
@@ -339,6 +343,25 @@ def run(args, *, session, serial, revision, physical=False):
         start = target
         receipt.update(staged_receipt=str(failed), expected_sram=previous["sram_before"],
                        expected_firmware=previous["firmware"])
+    elif getattr(args, "after_gated_guard", None):
+        # The original single-slice guest never initialized the B guards
+        # before base0. Use the reviewed pair solely to identify the image
+        # to recheck under the lock. Do not reuse the failed result.
+        failed = args.after_gated_guard
+        data = failed.read_bytes()
+        previous = json.loads(data)
+        start = "sd-gated"
+        if (args.action != "restore" or target != "idle" or
+                (digest(data), digest(failed.with_name("usb.log").read_bytes())) != GATED_FAILURE or
+                previous.get("status") != "failed" or previous.get("phase") != "capture" or
+                previous.get("action") != "capture" or previous.get("target") != start or
+                previous.get("evidence") != mode + "-attempt" or previous.get("serial") != args.serial or
+                previous.get("readback_verified") is not True or
+                previous.get("rom_zhash") != IMAGES[start][1] or not previous.get("sram_before")
+                or not previous.get("firmware")):
+            raise ValueError("expected the reviewed disarmed gated guard failure")
+        receipt.update(rejected_guard=str(failed), expected_sram=previous["sram_before"],
+                       expected_firmware=previous["firmware"])
     elif args.after_rejected_split:
         # A human-reviewed terminal can establish *which image to look for*.
         # Do not promote the failed capture or reuse its timing. The locked
@@ -447,6 +470,8 @@ def main(argv=None, *, source_revision=None):
                                help="reviewed empty mixed-PI or checkpoint timeout, recheck and boot in place")
         else:
             command.set_defaults(resume_silent_mixed=None)
+            prior.add_argument("--after-gated-guard", type=Path,
+                               help="return to idle after the reviewed disarmed base0 guard failure")
             prior.add_argument("--after-silent-checkpoint", type=Path,
                                help="return to idle after reviewed second checkpoint screenshot timeout")
         command.add_argument("--serial", required=True)
