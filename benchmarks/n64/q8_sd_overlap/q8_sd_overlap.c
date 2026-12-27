@@ -93,6 +93,20 @@ static unsigned slice_jobs(duo_policy policy, unsigned head, unsigned sectors, u
     return 0;
 }
 
+#ifdef SDOV_BRIDGE
+#define BRIDGE_ARMS "within0/bridge1/bridge2/within3"
+enum { BRIDGE_HEAD = DUO_JOBS + 1 };
+_Static_assert(CART_SCRATCH % PI_PAGE == 0 && GATE_BYTES == 52224 &&
+               GATE_BYTES <= PI_LIMIT, "B0 is one page-safe PI request");
+
+static unsigned bridge_prefix(bool enabled, unsigned index, unsigned observed,
+                              unsigned sent, unsigned acked)
+{
+    return enabled && index == BANDS - 1 && acked == EXTENT_SECTORS &&
+           observed >= BRIDGE_HEAD && sent >= BRIDGE_HEAD ? GATE_BYTES : 0;
+}
+#endif
+
 #ifdef SDOV_TAIL_RELEASE
 #define TAIL_RELEASE_ARMS "early0/before1/after2/after3/before4/early5"
 
@@ -205,7 +219,7 @@ static bool duo_look_ready(bool enabled, unsigned band, unsigned observed, unsig
     return enabled && band < BANDS && observed >= fence;
 }
 
-#if defined(SDOV_WATCH) && !defined(SDOV_TAIL_RELEASE)
+#if defined(SDOV_WATCH) && !defined(SDOV_TAIL_RELEASE) && !defined(SDOV_BRIDGE)
 #define GATED_LOOK_WATCH_ARMS "serial0/look1/look2/serial3/serial4/look5/look6/serial7"
 
 static bool gated_look_case(unsigned index)
@@ -657,7 +671,23 @@ int main(int argc, char **argv)
     assert(!duo_ready(DUO_HEAD, 10, 0) && duo_ready(DUO_HEAD, 11, 0));
     assert(!duo_ready(DUO_EARLY, 8, 0) && duo_ready(DUO_EARLY, 9, 0));
     puts("SDOV,HOST_DUO,bands=56,pi=74,jobs=22,dispatch=exact");
-#if defined(SDOV_TAIL_RELEASE)
+#if defined(SDOV_BRIDGE)
+    unsigned sent = DUO_JOBS;
+    assert(!slice_jobs(DUO_SINGLE, 9, SLICE_PREFIX_SECTORS - 1, 0));
+    sent += slice_jobs(DUO_SINGLE, 9, SLICE_PREFIX_SECTORS, 0);
+    assert(sent == 17);
+    assert(!bridge_prefix(false, 27, 12, sent, EXTENT_SECTORS));
+    assert(!bridge_prefix(true, 27, 11, sent, EXTENT_SECTORS));
+    assert(!bridge_prefix(true, 27, 12, DUO_JOBS, EXTENT_SECTORS));
+    assert(!bridge_prefix(true, 27, 12, sent, EXTENT_SECTORS - 1));
+    assert(!bridge_prefix(true, 26, 12, sent, EXTENT_SECTORS));
+    assert(!bridge_prefix(true, 55, 22, 22, EXTENT_SECTORS));
+    assert(bridge_prefix(true, 27, 12, sent, EXTENT_SECTORS) ==
+           burst_size(CART_SCRATCH, band_size(0)));
+    assert(slice_jobs(DUO_SINGLE, 11, EXTENT_SECTORS, sent - DUO_JOBS) == 5);
+    assert(slice_jobs(DUO_SINGLE, 12, EXTENT_SECTORS, sent - DUO_JOBS) == 5);
+    puts("SDOV,HOST_BRIDGE,arms=4,hit=exact,miss=exact,publication=exact,guards=exact");
+#elif defined(SDOV_TAIL_RELEASE)
     for (unsigned i = 0; i < sizeof(tail_release_minimum) / sizeof(tail_release_minimum[0]); ++i) {
         uint32_t minimum = tail_release_minimum[i];
         uint32_t start = UINT32_MAX - 500;
@@ -1921,6 +1951,8 @@ int main(void)
     t64_crash_recovery_install();
 #ifdef SDOV_ORDER
     t64_status_init("q8_sd_gated_order", T64_BUILD_SHA);
+#elif defined(SDOV_BRIDGE)
+    t64_status_init("q8_sd_bridge", T64_BUILD_SHA);
 #elif defined(SDOV_TAIL_RELEASE)
     t64_status_init("q8_sd_tail_release", T64_BUILD_SHA);
 #elif defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
@@ -2020,6 +2052,8 @@ int main(void)
     debugf("SDOV,DUO_PLAN,arms="
 #ifdef SDOV_ORDER
            "forward0/reverse1/reverse2/forward3"
+#elif defined(SDOV_BRIDGE)
+           BRIDGE_ARMS
 #elif defined(SDOV_TAIL_RELEASE)
            TAIL_RELEASE_ARMS
 #elif defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
@@ -2038,7 +2072,7 @@ int main(void)
            ",extent=hybrid,"
            "rows=64,bands=56,pi=74,jobs=22,calls=1152,release=band,depth=1,chunk=file_first,"
            "poll_us=50,head=all,recorder="
-#ifdef SDOV_TAIL_RELEASE
+#if defined(SDOV_TAIL_RELEASE) || defined(SDOV_BRIDGE)
            "on"
 #elif defined(SDOV_WATCH)
            "paired"
@@ -2051,6 +2085,8 @@ int main(void)
     debugf("SDOV,SLICE_PLAN,arms="
 #ifdef SDOV_ORDER
            "forward0/reverse1/reverse2/forward3"
+#elif defined(SDOV_BRIDGE)
+           BRIDGE_ARMS
 #elif defined(SDOV_TAIL_RELEASE)
            TAIL_RELEASE_ARMS
 #elif defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
@@ -2070,7 +2106,13 @@ int main(void)
 #ifdef SDOV_GATED_LOOK
     debugf("SDOV,GATED_PLAN,policy=single,b_offset=7344,gate_inputs=512,down_blocks=16,"
            "sp_bytes=1024,scales=fp32,after=postjoin_head,weights=file_bytes\n");
-    debugf("SDOV,GATED_LOOK_PLAN,a_offset=4896,b_offset=7344,gated=all,cross_bundle=0\n");
+    debugf("SDOV,GATED_LOOK_PLAN,a_offset=4896,b_offset=7344,gated=all,cross_bundle="
+#ifdef SDOV_BRIDGE
+           "bridge\n"
+#else
+           "0\n"
+#endif
+    );
 #else
     debugf("SDOV,GATED_PLAN,policy=single,b_offset=4896,gate_inputs=512,down_blocks=16,"
            "sp_bytes=1024,scales=fp32,after=postjoin_head,weights=synthetic\n");
@@ -2079,7 +2121,10 @@ int main(void)
     debugf("SDOV,ORDER_PLAN,arms=forward0/reverse1/reverse2/forward3,a_offset=2448,b_offset=4896,"
            "gated=all,slots=ordinal,oracle=source\n");
 #endif
-#ifdef SDOV_TAIL_RELEASE
+#ifdef SDOV_BRIDGE
+    debugf("SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=1111\n");
+    debugf("SDOV,BRIDGE_PLAN,from_band=27,to_band=28,head=12,bytes=52224,enabled=0110\n");
+#elif defined(SDOV_TAIL_RELEASE)
     debugf("SDOV,GATED_WATCH_PLAN,control=0x09,vi_target=178,record=111111\n");
     debugf("SDOV,TAIL_RELEASE_PLAN,min_count=0/3750000/4218750/4218750/3750000/0,idle_us=50\n");
 #elif defined(SDOV_WATCH)

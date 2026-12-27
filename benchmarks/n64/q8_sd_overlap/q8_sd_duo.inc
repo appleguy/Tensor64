@@ -159,6 +159,10 @@ typedef struct {
 #ifdef SDOV_GATED_LOOK
     bool look;
 #endif
+#ifdef SDOV_BRIDGE
+    bool bridge;
+    unsigned bridge_head, bridge_sent, bridge_acked, bridge_bytes;
+#endif
 #ifdef SDOV_TAIL_RELEASE
     tail_release_clock tail;
 #endif
@@ -217,6 +221,13 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
         const unsigned cart_base = duo_cart[b];
 #endif
         unsigned band = 0, part = 0, offset = 0, end = band_size(0);
+#ifdef SDOV_BRIDGE
+        /* The ordinary post-band poll already follows the bridge join. */
+        if (b && d->bridge_bytes) {
+            offset = d->bridge_bytes;
+            part = 1;
+        }
+#endif
         while (band < BANDS) {
             if (stamp() - r->start >= TICKS_FROM_MS(2500))
                 return false;
@@ -288,6 +299,22 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                 observed >= b * DUO_JOBS + extent_job_fence(active_extent, end);
 #endif
             event look;
+#ifdef SDOV_BRIDGE
+            unsigned carry = 0;
+            if (index == BANDS - 1) {
+                d->bridge_head = observed;
+                d->bridge_sent = sent;
+                d->bridge_acked = offset / SECTOR_BYTES;
+                carry = bridge_prefix(d->bridge, index, observed, sent, d->bridge_acked);
+            }
+            if (carry) {
+                look = (event){.kind = PI_LOOKAHEAD, .first = index + 1,
+                               .offset = b_cart, .n = carry};
+                if (!launch_expert_lookahead(&look, run[1].ram))
+                    return false;
+                lookahead = true;
+            } else
+#endif
             if (lookahead) {
                 unsigned cart = cart_base + offset;
                 look = (event){.kind = PI_LOOKAHEAD, .first = index + 1,
@@ -308,8 +335,18 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                 if (!add_event(r, look) || !joined)
                     return false;
                 ++d->pi;
+#ifdef SDOV_BRIDGE
+                if (carry)
+                    d->bridge_bytes = carry;
+                else
+                {
+                    offset += look.n;
+                    ++part;
+                }
+#else
                 offset += look.n;
                 ++part;
+#endif
             }
             if (!consumed)
                 return false;
@@ -384,6 +421,9 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
 #ifdef SDOV_GATED_LOOK
                         , bool look, duo_order_reference *order_reference
 #endif
+#ifdef SDOV_BRIDGE
+                        , bool bridge
+#endif
 #ifdef SDOV_TAIL_RELEASE
                         , uint32_t tail_minimum
 #endif
@@ -391,6 +431,9 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
 {
 #ifdef SDOV_GATED_LOOK
     duo_result d = {.gated = true, .look = look};
+#ifdef SDOV_BRIDGE
+    d.bridge = bridge;
+#endif
 #ifdef SDOV_TAIL_RELEASE
     d.tail = (tail_release_clock){
         .minimum = tail_minimum, .eligible.band = -1, .last.band = -1, .release.band = -1,
@@ -513,6 +556,11 @@ static bool duo_measure(const char *name, duo_policy policy, const duo_bundle ru
            name, label, d.dispatch_band, d.dispatch_head, d.first_ack,
            d.tail_band, d.tail_head, d.tail_ack);
 #endif
+#ifdef SDOV_BRIDGE
+    debugf("SDOV,BRIDGE,case=%s,enabled=%u,hit=%u,head=%u,sent=%u,a_acked=%u,b_bytes=%u\n",
+           name, d.bridge, d.bridge_bytes != 0, d.bridge_head, d.bridge_sent,
+           d.bridge_acked, d.bridge_bytes);
+#endif
 #ifdef SDOV_TAIL_RELEASE
     const tail_release_clock *tail = &d.tail;
     debugf("SDOV,TAIL_RELEASE,case=%s,min_count=%lu,eligible_band=%d,eligible_count=%lu,deferred=%lu,"
@@ -560,6 +608,10 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
 {
 #ifdef SDOV_ORDER
     static const char *const names[] = {"forward0", "reverse1", "reverse2", "forward3"};
+    static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
+    duo_order_reference order_reference = {0};
+#elif defined(SDOV_BRIDGE)
+    static const char *const names[] = {"within0", "bridge1", "bridge2", "within3"};
     static const duo_policy order[] = {DUO_SINGLE, DUO_SINGLE, DUO_SINGLE, DUO_SINGLE};
     duo_order_reference order_reference = {0};
 #elif defined(SDOV_TAIL_RELEASE)
@@ -689,7 +741,9 @@ static unsigned __attribute__((unused)) duo_suite(unsigned *cases)
         }
         ++*cases;
         if (!duo_measure(names[i], order[i], run
-#ifdef SDOV_TAIL_RELEASE
+#if defined(SDOV_BRIDGE)
+                         , true, true, &order_reference, i == 1 || i == 2
+#elif defined(SDOV_TAIL_RELEASE)
                          , true, true, &order_reference, tail_release_minimum[i]
 #elif defined(SDOV_GATED_LOOK) && defined(SDOV_WATCH)
                          , gated_look_record(i), gated_look_case(i), &order_reference
