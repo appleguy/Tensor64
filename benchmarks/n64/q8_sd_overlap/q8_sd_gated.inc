@@ -309,9 +309,25 @@ static unsigned rsp_chain_tile_smoke(void)
         rsp_tile_overlap = arm != 0;
         errors += rsp_smoke(rsp_consume_clear);
         rsp_tiles = (rsp_tile_counts){0};
+#ifdef SDOV_CHAIN_PROBE
+        chain_probe_smoke_gate = chain_probe_smoke_down = 0;
+        chain_probe_active = rsp_tile_overlap;
+#endif
         unsigned bad = rsp_gated_smoke();
         const unsigned experts = 2 * DUO_BUNDLES;
         bad += !rsp_tile_complete(experts * BANDS, experts * 576, rsp_tile_overlap);
+#ifdef SDOV_CHAIN_PROBE
+        chain_probe_active = false;
+        bad += chain_probe_smoke_gate != (rsp_tile_overlap ? experts * GATE_BANDS : 0);
+        bad += chain_probe_smoke_down != (rsp_tile_overlap ? experts * (BANDS - GATE_BANDS) : 0);
+#ifdef __mips__
+        debugf(
+#else
+        printf(
+#endif
+            "SDOV,CHAIN_PROBE_SMOKE,mode=%s,gate=%u,down=%u,errors=%u\n",
+            arm ? "tile" : "serial", chain_probe_smoke_gate, chain_probe_smoke_down, bad);
+#endif
 #ifdef __mips__
         debugf(
 #else

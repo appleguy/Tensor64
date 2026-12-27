@@ -100,6 +100,28 @@ typedef struct {
 static bool rsp_tile_overlap;
 static rsp_tile_counts rsp_tiles;
 
+#ifdef SDOV_CHAIN_PROBE
+enum { CHAIN_PROBE_GATE_TILE = 12, CHAIN_PROBE_DOWN_TILE = 6 };
+static bool chain_probe_active;
+static unsigned chain_probe_smoke_gate, chain_probe_smoke_down;
+
+static bool chain_probe_checkpoint(unsigned tile);
+
+static bool chain_probe_count_smoke(unsigned tile)
+{
+    chain_probe_smoke_gate += tile == CHAIN_PROBE_GATE_TILE;
+    chain_probe_smoke_down += tile == CHAIN_PROBE_DOWN_TILE;
+    return tile == CHAIN_PROBE_GATE_TILE || tile == CHAIN_PROBE_DOWN_TILE;
+}
+
+#ifndef __mips__
+static bool chain_probe_checkpoint(unsigned tile)
+{
+    return chain_probe_count_smoke(tile);
+}
+#endif
+#endif
+
 #ifndef __mips__
 /* Keep the host's pending inputs separate from the completed sums, like DMEM. */
 static unsigned rsp_pending_first;

@@ -22,6 +22,9 @@ static __attribute__((noinline)) int rsp_consume_live(const uint8_t *band, unsig
 #ifdef SDOV_CHAIN_TILE
     const unsigned total = RSP_ROWS / RSP_LANES * (blocks / RSP_GROUPS);
     const bool overlap = rsp_tile_overlap;
+#ifdef SDOV_CHAIN_PROBE
+    const unsigned probe_tile = blocks == RSP_GATE_BLOCKS ? CHAIN_PROBE_GATE_TILE : CHAIN_PROBE_DOWN_TILE;
+#endif
     unsigned launches = 1, reads = 0;
     int winner = -1;
     rsp_tile_launch(0, band);
@@ -64,6 +67,13 @@ static __attribute__((noinline)) int rsp_consume_live(const uint8_t *band, unsig
             }
 #ifdef SDOV_CHAIN_TILE
             /* Previous output remains in RDRAM until the CPU has reduced it. */
+#ifdef SDOV_CHAIN_PROBE
+            if (next && overlap && tile + 1 == probe_tile && chain_probe_active &&
+                !chain_probe_checkpoint(probe_tile)) {
+                (void)rsp_tile_collect();
+                goto finish;
+            }
+#endif
             if (next) {
                 if (!overlap) {
                     rsp_tile_launch(next_first, next_codes);

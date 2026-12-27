@@ -92,6 +92,27 @@ enum { SLICE_PREFIX_JOBS = 6, SLICE_PREFIX_SECTORS = 1382 };
 #ifdef SDOV_CHAIN_LENGTH
 #define CHAIN_ARMS "len1_0/len2_1/len3_2/len4_3/len4_4/len3_5/len2_6/len1_7"
 static const unsigned chain_lengths[] = {1, 2, 3, 4, 4, 3, 2, 1};
+#elif defined(SDOV_CHAIN_PROBE)
+#define CHAIN_ARMS "off0/one1/all2/all3/one4/off5"
+enum { CHAIN_PROBE_ONE_FROM = 89, CHAIN_PROBE_ONE_HEAD = 37 };
+typedef enum { CHAIN_PROBE_OFF, CHAIN_PROBE_ONE, CHAIN_PROBE_ALL } chain_probe_policy;
+static const chain_probe_policy chain_probe_arms[] = {
+    CHAIN_PROBE_OFF, CHAIN_PROBE_ONE, CHAIN_PROBE_ALL,
+    CHAIN_PROBE_ALL, CHAIN_PROBE_ONE, CHAIN_PROBE_OFF,
+};
+
+static bool chain_probe_candidate(unsigned next_band, unsigned prior_head,
+                                  unsigned required, unsigned sent)
+{
+    return next_band < BANDS && prior_head < required && required <= sent;
+}
+
+static bool chain_probe_enabled(chain_probe_policy policy, unsigned from, unsigned required)
+{
+    return policy == CHAIN_PROBE_ALL ||
+           (policy == CHAIN_PROBE_ONE && from == CHAIN_PROBE_ONE_FROM &&
+            required == CHAIN_PROBE_ONE_HEAD);
+}
 #elif defined(SDOV_CHAIN_TILE)
 #define CHAIN_ARMS "serial0/tile1/tile2/serial3"
 #else
@@ -555,6 +576,17 @@ static __attribute__((noinline)) uint32_t sum_words(const volatile uint32_t *wor
 int main(int argc, char **argv)
 {
     assert(argc == 2);
+#ifdef SDOV_CHAIN_PROBE
+    assert(chain_probe_candidate(6, 36, 37, 39));
+    assert(!chain_probe_candidate(BANDS, 36, 37, 39));
+    assert(!chain_probe_candidate(6, 37, 37, 39));
+    assert(!chain_probe_candidate(6, 36, 37, 36));
+    for (unsigned i = 0; i < sizeof(chain_probe_arms) / sizeof(chain_probe_arms[0]); ++i) {
+        assert(chain_probe_enabled(chain_probe_arms[i], 89, 37) == (i > 0 && i < 5));
+        assert(chain_probe_enabled(chain_probe_arms[i], 88, 37) == (i == 2 || i == 3));
+        assert(chain_probe_enabled(chain_probe_arms[i], 89, 36) == (i == 2 || i == 3));
+    }
+#endif
     assert(!pace_delay(0) && !pace_delay(1) && pace_delay(2) == 20 && pace_delay(3) == 80);
     assert(engine_status(false, 0x85008001u) == 0);
     assert(engine_status(false, 0x80010001u) == 1);
@@ -2190,6 +2222,8 @@ int main(void)
     t64_status_init("q8_sd_chain_length", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_TILE) && defined(SDOV_CHAIN_WATCH)
     t64_status_init("q8_sd_chain_tile_watch", T64_BUILD_SHA);
+#elif defined(SDOV_CHAIN_PROBE)
+    t64_status_init("q8_sd_chain_probe", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_TILE)
     t64_status_init("q8_sd_chain_tile", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN)
@@ -2326,7 +2360,14 @@ int main(void)
 #endif
 #ifdef SDOV_CHAIN_TILE
     debugf("SDOV,CHAIN_TILE_PLAN,inputs=512/2048,output=256,dmem=0/512/2560,"
+#ifdef SDOV_CHAIN_PROBE
+           "scratch=1,fill=band,drain=band,order=tile/tile/tile/tile/tile/tile\n");
+    debugf("SDOV,CHAIN_PROBE_PLAN,one=%u/%u/%u,gate_tile=%u,down_tile=%u\n",
+           CHAIN_PROBE_ONE_FROM, CHAIN_PROBE_ONE_FROM + 1, CHAIN_PROBE_ONE_HEAD,
+           CHAIN_PROBE_GATE_TILE, CHAIN_PROBE_DOWN_TILE);
+#else
            "scratch=1,fill=band,drain=band,order=serial/tile/tile/serial\n");
+#endif
 #ifdef SDOV_CHAIN_WATCH
     debugf("SDOV,CHAIN_WATCH_PLAN,band=%u,control=0x0b,record=0101/1010\n", CHAIN_WATCH_BAND);
 #endif

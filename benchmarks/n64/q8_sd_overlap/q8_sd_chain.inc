@@ -257,9 +257,16 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
 #ifdef SDOV_CHAIN_TILE
                           , bool overlap
 #endif
+#ifdef SDOV_CHAIN_PROBE
+                          , chain_probe_policy probe_policy
+#endif
                           )
 {
     duo_result d = {.chain = chain, .gated = true, .look = true};
+#ifdef SDOV_CHAIN_PROBE
+    d.probe_policy = probe_policy;
+    memset(chain_probes, 0, sizeof(chain_probes));
+#endif
 #ifdef SDOV_CHAIN_WATCH
     d.record = record;
 #endif
@@ -320,6 +327,21 @@ static bool chain_measure(const char *name, unsigned experts, bool chain, chain_
 #endif
     debugf("SDOV,CASE,case=%s,bg=0,full=0,look=1,start=%lu\n", name, (unsigned long)r->start);
     report_events(r, name, 0);
+#ifdef SDOV_CHAIN_PROBE
+    static const char *const result_name[] = {"off", "busy", "miss", "hit", "error"};
+    for (unsigned b = 0; b < experts * BANDS; ++b) {
+        const chain_probe_record *p = &chain_probes[b];
+        if (!p->tile)
+            continue;
+        debugf("SDOV,CHAIN_PROBE,case=%s,from=%u,to=%u,tile=%u,required=%u,sent=%u,head0=%u,head1=%u,"
+               "status=0x%08lx,result=%s,lo=%lu,hi=%lu,head_lo=%lu,head_hi=%lu,"
+               "launch_lo=%lu,len=%lu,launch_hi=%lu\n",
+               name, b, b + 1, p->tile, p->required, p->sent, p->head0, p->head1,
+               (unsigned long)p->status, result_name[p->result], (unsigned long)p->lo,
+               (unsigned long)p->hi, (unsigned long)p->head_lo, (unsigned long)p->head_hi,
+               (unsigned long)p->launch_lo, (unsigned long)p->len, (unsigned long)p->launch_hi);
+    }
+#endif
 #ifdef SDOV_CHAIN_SLOTS
     const unsigned dest_bad = chain_report_destinations(r, name, slots);
 #else
@@ -403,6 +425,8 @@ static unsigned duo_suite(unsigned *cases)
     static const char *const names[] = {
 #ifdef SDOV_CHAIN_LENGTH
         "len1_0", "len2_1", "len3_2", "len4_3", "len4_4", "len3_5", "len2_6", "len1_7",
+#elif defined(SDOV_CHAIN_PROBE)
+        "off0", "one1", "all2", "all3", "one4", "off5",
 #elif defined(SDOV_CHAIN_TILE)
         "serial0", "tile1", "tile2", "serial3",
 #elif defined(SDOV_CHAIN_SLOTS)
@@ -418,6 +442,10 @@ static unsigned duo_suite(unsigned *cases)
 #endif
 #endif
     };
+#ifdef SDOV_CHAIN_PROBE
+    _Static_assert(sizeof(names) / sizeof(names[0]) == sizeof(chain_probe_arms) / sizeof(chain_probe_arms[0]),
+                   "every probe policy needs a case name");
+#endif
 #ifdef SDOV_CHAIN_LENGTH
     chain_reference repeat[DUO_BUNDLES] = {0};
     _Static_assert(sizeof(names) / sizeof(names[0]) == sizeof(chain_lengths) / sizeof(chain_lengths[0]),
@@ -480,6 +508,8 @@ static unsigned duo_suite(unsigned *cases)
                                 slots
 #if defined(SDOV_CHAIN_WATCH) && defined(SDOV_CHAIN_TILE)
                                 , gated_look_case(i)
+#elif defined(SDOV_CHAIN_PROBE)
+                                , true, chain_probe_arms[i]
 #elif defined(SDOV_CHAIN_TILE)
                                 , i == 1 || i == 2
 #endif

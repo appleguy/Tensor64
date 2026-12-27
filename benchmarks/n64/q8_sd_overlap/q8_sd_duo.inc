@@ -256,6 +256,73 @@ static unsigned mid_smoke(void)
 }
 #endif
 
+#ifdef SDOV_CHAIN_PROBE
+typedef enum { PROBE_OFF, PROBE_BUSY, PROBE_MISS, PROBE_HIT, PROBE_ERROR } chain_probe_result;
+
+typedef struct {
+    unsigned tile, required, sent, head0, head1;
+    uint32_t status, lo, hi, head_lo, head_hi, launch_lo, len, launch_hi;
+    chain_probe_result result;
+} chain_probe_record;
+
+typedef struct {
+    chain_probe_record *record;
+    case_result *common;
+    unsigned *observed;
+    event *look;
+    uint8_t *dest;
+    unsigned from, cart, bytes;
+    bool enabled;
+} chain_probe_dispatch;
+
+static chain_probe_record chain_probes[DUO_BUNDLES * BANDS];
+static chain_probe_dispatch *current_chain_probe;
+
+static __attribute__((noinline)) bool chain_probe_checkpoint(unsigned tile)
+{
+    const chain_probe_dispatch *ctx = current_chain_probe;
+    if (!ctx)
+        return chain_probe_count_smoke(tile);
+
+    chain_probe_record *rec = ctx->record;
+    rec->lo = stamp();
+    rec->tile = tile;
+    bool ok = true;
+    if (ctx->enabled) {
+        rec->status = *PI_STATUS;
+        if (rec->status & 4) {
+            ok = false;
+        } else if (rec->status & 3) {
+            rec->result = PROBE_BUSY;
+        } else {
+            const unsigned head_event = ctx->common->used;
+            ok = poll(ctx->common, ctx->observed, rec->sent);
+            rec->head1 = *ctx->observed;
+            if (ok) {
+                rec->head_lo = events[head_event].time.start;
+                rec->head_hi = events[head_event].time.end;
+                rec->result = PROBE_MISS;
+                if (rec->head1 >= rec->required) {
+                    *ctx->look = (event){.kind = PI_LOOKAHEAD, .first = ctx->from + 1,
+                                         .offset = ctx->cart, .n = ctx->bytes, .ram = ctx->dest};
+                    ok = launch_expert_lookahead(ctx->look, ctx->dest);
+                    if (ok) {
+                        rec->result = PROBE_HIT;
+                        rec->launch_lo = ctx->look->look_launch.start;
+                        rec->len = ctx->look->time.start;
+                        rec->launch_hi = ctx->look->look_launch.end;
+                    }
+                }
+            }
+        }
+    }
+    if (!ok)
+        rec->result = PROBE_ERROR;
+    rec->hi = stamp();
+    return ok;
+}
+#endif
+
 #ifdef SDOV_CHAIN
 typedef struct {
     unsigned first, jobs, band, head, ack;
@@ -286,6 +353,9 @@ typedef struct {
     bool chain;
     unsigned releases;
     chain_release release[2 * DUO_BUNDLES - 1];
+#ifdef SDOV_CHAIN_PROBE
+    chain_probe_policy probe_policy;
+#endif
 #ifdef SDOV_CHAIN_SLOTS
     bool slots;
 #endif
@@ -523,6 +593,27 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                 }
             }
 #endif
+#ifdef SDOV_CHAIN_PROBE
+            chain_probe_record *probe = NULL;
+            chain_probe_dispatch probe_ctx;
+            if (band < BANDS && !lookahead) {
+                const unsigned required = b * DUO_JOBS + extent_job_fence(active_extent, end);
+                if (chain_probe_candidate(band, observed, required, sent)) {
+                    const unsigned cart = cart_base + offset;
+                    probe = &chain_probes[index];
+                    *probe = (chain_probe_record){.required = required, .sent = sent,
+                                                  .head0 = observed, .head1 = observed};
+                    probe_ctx = (chain_probe_dispatch){
+                        .record = probe, .common = r, .observed = &observed, .look = &look,
+                        .dest = run[chain_slot(index + 1)].ram, .from = index,
+                        .cart = cart, .bytes = burst_size(cart, end - offset),
+                        .enabled = chain_probe_enabled(d->probe_policy, index, required),
+                    };
+                    current_chain_probe = &probe_ctx;
+                    chain_probe_active = true;
+                }
+            }
+#endif
             event e = {.kind = RSP_CONSUME, .first = index, .offset = start, .n = bytes};
 #ifdef SDOV_CHAIN_SLOTS
             e.ram = band_ram;
@@ -531,6 +622,15 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
             data_cache_hit_invalidate((void *)cached, bytes);
             int winner = rsp_consume_clear(cached, blocks, rsp_logits[index]);
             e.time.end = stamp();
+#ifdef SDOV_CHAIN_PROBE
+            if (probe) {
+                chain_probe_active = false;
+                current_chain_probe = NULL;
+                lookahead |= probe->result == PROBE_HIT;
+                if (!probe->tile)
+                    winner = -1;
+            }
+#endif
 #ifdef SDOV_MID
             if (index == MID_FROM) {
                 rsp_mid_active = false;
