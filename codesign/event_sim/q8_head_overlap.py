@@ -12,6 +12,11 @@ from .q8_pi_phase import PAIR_BYTES
 
 BAND_BYTES = sum(PAIR_BYTES)
 PAGE_BYTES = 128 * 1024
+CHECKPOINT_MARGIN_COUNT = 2500
+
+
+def tuned_pi_count(size):
+    return ceil((size / PI_MB_S + PI_SETUP_US) * TICK_HZ / 1e6)
 
 
 def schedule(bands, pi_count, compute_count, *, overlap, launch=0, join=0,
@@ -169,29 +174,26 @@ def tuned_dense_forecast(result, *, extra_request_count=0):
     prep = measured["vector_prep"]["total"]
     parts = [page_fragments(band, aligned=False) for band in range(8)]
 
-    def pi(size):
-        return ceil((size / PI_MB_S + PI_SETUP_US) * TICK_HZ / 1e6)
-
     def replay(*, larger_first=False, checkpoint=False):
         rows = []
         for band, split in enumerate(parts[1:], 1):
             ordered = sorted(split, reverse=True) if larger_first else split
-            first = pi(ordered[0])
-            second = pi(ordered[1]) + extra_request_count if len(ordered) == 2 else 0
+            first = tuned_pi_count(ordered[0])
+            second = tuned_pi_count(ordered[1]) + extra_request_count if len(ordered) == 2 else 0
             first_wait = max(0, first - compute)
             second_wait = second
             tile = None
             if checkpoint and second:
                 # A nominal first attempt, rounded up to the next tile. Guest
                 # status must still confirm completion before it issues LEN.
-                candidate = ceil((first + 2500) / (compute / CALLS))
+                candidate = ceil((first + CHECKPOINT_MARGIN_COUNT) / (compute / CALLS))
                 if candidate < CALLS:
                     tile = candidate
                     second_wait = max(0, tile * compute / CALLS + second - compute)
             rows.append(dict(band=band, issue_bytes=ordered, first_service=first,
                              second_service=second, checkpoint_after_tile=tile,
                              exposed_first_wait=first_wait, exposed_second_count=second_wait))
-        work = dict(first_fill=pi(BAND_BYTES), concurrent_compute=7 * compute,
+        work = dict(first_fill=tuned_pi_count(BAND_BYTES), concurrent_compute=7 * compute,
                     exposed_join_and_suffix=sum(r["exposed_first_wait"] + r["exposed_second_count"]
                                                 for r in rows),
                     final_compute=compute)
@@ -205,6 +207,57 @@ def tuned_dense_forecast(result, *, extra_request_count=0):
                 larger_first_checkpoint=replay(larger_first=True, checkpoint=True))
 
 
+def checkpoint_controls(result, *, extra_request_count=0):
+    """Freeze larger-first one-probe cost and byte-weighted miss sensitivities."""
+    prior = tuned_dense_forecast(result, extra_request_count=extra_request_count)
+    compute = prior["larger_first"]["final_compute"]
+    cases = {}
+    for bands in (8, BANDS):
+        first_fill = tuned_pi_count(BAND_BYTES)
+        exposed = [first_fill]
+        suffixes = []
+        for index in range(1, bands):
+            parts = sorted(page_fragments(index, aligned=False), reverse=True)
+            first = tuned_pi_count(parts[0])
+            exposed.append(max(0, first - compute))
+            if len(parts) == 2:
+                tile = ceil((first + CHECKPOINT_MARGIN_COUNT) / (compute / CALLS))
+                service = tuned_pi_count(parts[1]) + extra_request_count
+                suffixes.append(dict(band=index, tile=tile, suffix_service=service))
+        fixed_wall = bands * compute + sum(exposed)
+        suffix_total = sum(r["suffix_service"] for r in suffixes)
+        serial_service = sum(tuned_pi_count(size) for index in range(bands)
+                             for size in page_fragments(index, aligned=False))
+        serial_service += len(suffixes) * extra_request_count
+        scenarios = []
+        for probe, tile_tax in ((64, 0), (256, 1), (1024, 4)):
+            control = len(suffixes) * probe + bands * CALLS * tile_tax
+            residuals = [
+                min(r["suffix_service"], max(0, r["tile"] * compute / CALLS
+                                             + probe + r["suffix_service"] - compute))
+                for r in suffixes
+            ]
+            hit_residual = sum(residuals)
+            missed_losses = sorted(r["suffix_service"] - remainder
+                                   for r, remainder in zip(suffixes, residuals))
+            for missed in sorted({0, 1, ceil(len(suffixes) / 10), len(suffixes)}):
+                # A count of misses has ambiguous impact. Expose the cheapest
+                # and costliest suffix sets for that count, with the same tiles.
+                low = hit_residual + sum(missed_losses[:missed])
+                high = hit_residual + sum(missed_losses[len(missed_losses) - missed:])
+                scenarios.append(dict(probe_count=probe, per_tile_dispatch_count=tile_tax,
+                                      control_count=control, missed=missed,
+                                      exposed_suffix_range=[low, high],
+                                      wall_range=[fixed_wall + control + low,
+                                                  fixed_wall + control + high],
+                                      exposed_pi_fraction_range=[(sum(exposed) + low) / serial_service,
+                                                                 (sum(exposed) + high) / serial_service]))
+        cases[bands] = dict(prep_count=prior["prep_count"], without_checkpoint=fixed_wall + suffix_total,
+                            without_checkpoint_exposed_pi_fraction=(sum(exposed) + suffix_total) / serial_service,
+                            total_pi_service=serial_service, suffixes=suffixes, scenarios=scenarios)
+    return cases
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path, help="verified padded BREAK comparison")
@@ -213,6 +266,8 @@ def main():
                       help="use the verified boot ABBA pipeline comparison instead")
     mode.add_argument("--tuned-dense", action="store_true",
                       help="forecast the eight dense tuned bands using the verified padded BREAK capture")
+    mode.add_argument("--checkpoint-controls", action="store_true",
+                      help="price dense tuned one-probe hit/miss and dispatch overhead scenarios")
     parser.add_argument("--extra-request-count", type=float,
                         help="extra launch/ack Count per second dense fragment")
     for option in ("pi-count", "launch", "join", "concurrent-pi-extra", "concurrent-compute-extra"):
@@ -221,17 +276,19 @@ def main():
     result = json.loads(args.pop("capture").read_text())
     boot_receipt = args.pop("boot_receipt")
     tuned_dense = args.pop("tuned_dense")
+    checkpoint = args.pop("checkpoint_controls")
     extra = args.pop("extra_request_count")
     result = result.get("result", result)
     prices = {key: value for key, value in args.items() if value is not None}
-    if boot_receipt or tuned_dense:
+    if boot_receipt or tuned_dense or checkpoint:
         if prices:
             parser.error("generic forecast costs cannot be combined with a dense projection")
-        project = boot_receipt_projection if boot_receipt else tuned_dense_forecast
+        project = (checkpoint_controls if checkpoint else
+                   boot_receipt_projection if boot_receipt else tuned_dense_forecast)
         projection = project(result, **({"extra_request_count": extra} if extra is not None else {}))
     else:
         if extra is not None:
-            parser.error("--extra-request-count requires --boot-receipt or --tuned-dense")
+            parser.error("--extra-request-count requires a dense projection")
         projection = forecast(result, **prices)
     print(json.dumps(projection, indent=2))
 
