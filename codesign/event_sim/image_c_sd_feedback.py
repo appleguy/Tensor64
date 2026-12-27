@@ -63,8 +63,9 @@ def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_B
     """Run publish, one PI or idle slot, poll, then ready-band CPU service."""
     if background_burst not in (16*1024, 32*1024, sd.PI_CHUNK_BYTES):
         raise ValueError("expected background burst of 16, 32 or 64 KiB")
-    if background_bytes not in (0, sd.BENCH_BACKGROUND_BYTES):
-        raise ValueError("expected zero or 2 MiB background")
+    if (type(background_bytes) is not int or not 0 <= background_bytes <= sd.BENCH_BACKGROUND_BYTES
+            or background_bytes % background_burst):
+        raise ValueError("expected whole background bursts totaling at most 2 MiB")
     if type(consumer_count_per_equivalent) is not int or consumer_count_per_equivalent < 0:
         raise ValueError("expected nonnegative Count per 128×768 equivalent")
     if consumer_ticks is not None and consumer_count_per_equivalent:
@@ -153,6 +154,7 @@ def simulate(cost, *, full_bundle, background_burst, background_bytes=sd.BENCH_B
         "consumer_spans": consumers,
         "band_ready_ticks": ready,
         "expert_pi": expert,
+        "background_pi": background,
         "publish_spans": publications,
         "observed_ticks": heads,
     }
@@ -188,7 +190,7 @@ def predictions(comparison, consumer_count):
     return dict(evidence="SIM-EFFECTIVE-ZERO-BACKGROUND-FIT", count_hz=sd.TICK_HZ, fits=results)
 
 
-def checksum_predictions(comparison, counts):
+def checksum_predictions(comparison, counts, *, background_sweep=False):
     """Pair identical transport arms with and without calibrated CPU checksum work."""
     if len(counts) == 2:
         counts = tuple(counts[0] if size == sd.GATE_BAND_BYTES else counts[1]
@@ -206,15 +208,18 @@ def checksum_predictions(comparison, counts):
         for phase in (0, 0.5, 1):
             cost = fit_no_background(source, poll_phase=phase)
             arms = []
-            for bg, kib in ((0, 64), (sd.BENCH_BACKGROUND_BYTES, 16),
-                            (sd.BENCH_BACKGROUND_BYTES, 32), (sd.BENCH_BACKGROUND_BYTES, 64)):
+            cases = (((0, 32), (1 << 20, 32), (3 << 19, 32), (2 << 20, 32))
+                     if background_sweep else ((0, 64), (sd.BENCH_BACKGROUND_BYTES, 16),
+                                               (sd.BENCH_BACKGROUND_BYTES, 32),
+                                               (sd.BENCH_BACKGROUND_BYTES, 64)))
+            for bg, kib in cases:
                 for full in (False, True):
                     control, checked = [
                         simulate(cost, full_bundle=full, background_burst=kib*1024,
                                  background_bytes=bg, consumer_ticks=work)
                         for work in (None, counts)
                     ]
-                    arms.append(dict(
+                    arm = dict(
                         background_bytes=bg, background_kib=kib, full_bundle=full,
                         control={key: control[key] for key in metrics},
                         checksum={key: checked[key] for key in metrics},
@@ -224,12 +229,27 @@ def checksum_predictions(comparison, counts):
                         checksum_band_ready_ticks=checked["band_ready_ticks"],
                         checksum_head_ticks=checked["observed_ticks"],
                         checksum_consumer_spans=checked["consumer_spans"],
-                    ))
+                    )
+                    if background_sweep:
+                        arm["control_completion"] = completion(control)
+                        arm["checksum_completion"] = completion(checked)
+                    arms.append(arm)
             fits.append(dict(source=source["case"], poll_phase=phase, costs=asdict(cost), arms=arms))
     if not fits:
         raise ValueError("expected zero-background receipts")
     return dict(evidence="SIM-FROZEN-CHECKSUM-RESPONSE", count_hz=sd.TICK_HZ,
                 resident_consumer_ticks=counts, total_consumer_count=sum(counts), fits=fits)
+
+
+def completion(run):
+    """Partition case wall at the last expert PI or checksum completion."""
+    end = run["last_ready"]
+    if run["consumer_spans"]:
+        end = max(end, run["consumer_spans"][-1][-1])
+    tail = [(start, stop) for start, stop in run["background_pi"] if start >= end]
+    busy = sum(stop - start for start, stop in tail)
+    return dict(expert_or_consumer_end=end, tail_background_requests=len(tail),
+                tail_background_pi_count=busy, tail_other_count=run["total"] - end - busy)
 
 
 def main():
@@ -240,9 +260,14 @@ def main():
                            help="synchronous CPU occupancy per 128×768 equivalent")
     consumers.add_argument("--checksum-counts", type=int, nargs="+", metavar="COUNT",
                            help="calibrated gate/up and down Counts, or 28 calibrated band Counts")
+    parser.add_argument("--background-sweep", action="store_true",
+                        help="price a 32 KiB stream at 0, 1, 1.5 and 2 MiB, including its tail")
     args = parser.parse_args()
+    if args.background_sweep and args.checksum_counts is None:
+        parser.error("--background-sweep requires --checksum-counts")
     comparison = json.loads(args.comparison.read_text())
-    result = (checksum_predictions(comparison, args.checksum_counts)
+    result = (checksum_predictions(comparison, args.checksum_counts,
+                                   background_sweep=args.background_sweep)
               if args.checksum_counts is not None else predictions(comparison, args.consumer_count))
     print(json.dumps(result, indent=2))
 
