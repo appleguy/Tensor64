@@ -321,6 +321,19 @@ def dmem_counter(model, proc, intervals, end_all):
 
 # ---------------------------------------------------------------- MEAS-PHYS
 
+def add_fpga_events(model, proc, records):
+    """Read the common profiler format. Keep local windows off CPU time."""
+    for r in records:
+        args = r.get("args", {})
+        owner = proc
+        if args.get("clock") == "local":
+            owner = f"SC64 local · {args['case']}"
+            model.proc(owner)
+        track = {"usb": "USB", "pi": "SC64 PI pins"}.get(r.get("unit"), "SC64 SDRAM/SD")
+        model.add(owner, track, r.get("name", r.get("unit", "fpga")), r["ts_ns"],
+                  r.get("dur_ns", 0), 0, src="fpga-profiler", **args)
+
+
 def build_meas(model, capture_dir, pass_probe=None, events_json=None, window="w0", fpga=None, t127=None):
     proc = "MEAS-PHYS"
     model.proc(proc)
@@ -424,11 +437,8 @@ def build_meas(model, capture_dir, pass_probe=None, events_json=None, window="w0
         cur += db
         model.count(proc, "PI bytes in flight", t_, cur)
     dmem_counter(model, proc, [(x[0], x[1]) for x in ev_rsp], end_all)
-    if fpga:  # SC64 FPGA profiler summary records (b-7bk.16): [{"unit": "sdram"|"sd"|"usb", "ts_ns", "dur_ns", "name", "args"}]
-        for r in json.loads(Path(fpga).read_text()):
-            tr = "USB" if r.get("unit") == "usb" else "SC64 SDRAM/SD"
-            model.add(proc, tr, r.get("name", r.get("unit", "fpga")), r["ts_ns"], r.get("dur_ns", 0), 0, src="fpga-profiler",
-                      **r.get("args", {}))
+    if fpga:
+        add_fpga_events(model, proc, json.loads(Path(fpga).read_text()))
     layer_start = {p // 2: pass_start[p] for p in sorted(pass_start) if p % 2 == 0}
     layer_wall = {L: sum(pass_wall.get(q, 0) for q in (2 * L, 2 * L + 1)) for L in layer_start}
     meas_layer = {}
