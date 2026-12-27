@@ -1,0 +1,95 @@
+"""Offline USB text checks shared by the Q8 bench runner and log replay."""
+
+import re
+import sys
+from pathlib import Path
+from statistics import mean
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks/n64/tinybrain"))
+import verify_q8_band  # noqa: E402
+
+TERMINALS = {
+    "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
+    "reduce": "Q8,END,pass=1,errors=0",
+    "select": "Q8_SELECT,END,bands=250,rows_per_band=128,errors=0",
+    "idle": "SAVE_DMA_COMPLETE,DONE",
+}
+PREFIXES = ("Q8,", "Q8_SELECT,")
+FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
+          "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
+CHECKS = (
+    ("all_ties", 0, 1, "00000000", 1),
+    ("cross_band_ties", 127, 128, "00000000", 1),
+    ("demote_earlier", 31999, 127, "3f800000", 0),
+    ("signed_zero_ties", 0, 1, "80000000", 1),
+    ("below_cutoff", 0, 1, "3d4ccccc", 1),
+    ("above_cutoff", 0, 1, "3d4cccce", 0),
+    ("scrambled", 31901, 128, "3d4ccccd", 1),
+    ("ascending", 31999, 31998, "3a800000", 1),
+)
+
+
+def selection(lines):
+    """One eight-check selector capture with both ABBA BAAB sequences."""
+    records = iter(lines)
+    results = {}
+    for fixture, first, second, bits, gate in CHECKS:
+        key = f"Q8_SELECT,CHECK,fixture={fixture},first={first},second={second}"
+        if next(records, None) != f"{key},gap_bits={bits},rescore={gate},errors=0":
+            raise ValueError(f"incorrect or missing selector check {fixture}")
+        if fixture not in ("scrambled", "ascending"):
+            continue
+        counts = {"top_one": [], "top_two": []}
+        for index, code in enumerate("12212112"):
+            arm = "top_one" if code == "1" else "top_two"
+            tag = f"Q8_SELECT,COUNT,fixture={fixture},arm={arm},pass={index},total="
+            row = next(records, "")
+            if not row.startswith(tag) or not re.fullmatch("[0-9]+", row[len(tag):]):
+                raise ValueError(f"incorrect selector pass {fixture}/{index}")
+            value = int(row[len(tag):])
+            if not 0 < value < 2**32:
+                raise ValueError("invalid selector Count")
+            counts[arm].append(value)
+        counts["delta_mean_count"] = mean(counts["top_two"]) - mean(counts["top_one"])
+        results[fixture] = counts
+    if next(records, None) != TERMINALS["select"] or next(records, None) is not None:
+        raise ValueError("expected a single selector terminal")
+    return results
+
+
+def unpad(data):
+    """Allow NUL padding between complete debug lines, preserving raw capture."""
+    return re.sub(rb"(?<=\n)\x00+", b"", data)
+
+
+def verify(fixture, data):
+    """Check an entire text trace. A terminal alone is insufficient."""
+    text = unpad(data).decode("utf-8", errors="replace")
+    if any(marker in text for marker in FAULTS):
+        raise ValueError("guest fault in log")
+    if not text.endswith("\n"):
+        raise ValueError("incomplete final line")
+    lines = text.splitlines()
+    relevant = [line for line in lines if line.startswith(
+        PREFIXES + ("STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
+    if not relevant or relevant[-1] != TERMINALS[fixture]:
+        raise ValueError("missing or incorrect terminal")
+    if fixture == "idle":
+        if relevant != ["STATUS,heldout_x5_v6,passed", TERMINALS["idle"]]:
+            raise ValueError("unexpected idle record")
+        return {"idle": True}
+    if fixture == "select":
+        return selection(relevant)
+    if any(not line.startswith("Q8,") for line in relevant):
+        raise ValueError("mixed guest records")
+    result = verify_q8_band.verify(relevant)
+    if fixture == "pack":
+        if "runtime_pack" not in result:
+            raise ValueError("expected the runtime packing control")
+        return result
+    if "bands" not in result:
+        raise ValueError("expected the four-arm reducer")
+    for band in result["bands"].values():
+        m = band["mean_count"]
+        band["paired_mean_count"] = sum(m[k] for k in ("sp_in", "run_wait", "sp_out", "reduce"))
+    return result

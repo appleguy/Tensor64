@@ -1,0 +1,259 @@
+"""CPU-only Q8 capture tests. No console modules or device handles."""
+
+from collections import deque
+from contextlib import contextmanager
+import io
+import json
+from pathlib import Path
+import struct
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import run_q8_capture as runner  # noqa: E402
+from benchmarks.n64.tinybrain import test_q8_band, test_q8_reduce  # noqa: E402
+
+
+def reducer():
+    return ("\n".join(test_q8_reduce.ReducerLog.capture()) + "\n").encode()
+
+
+def selector():
+    rows = []
+    for name, first, second, bits, gate in runner.logs.CHECKS:
+        rows.append(f"Q8_SELECT,CHECK,fixture={name},first={first},second={second},"
+                    f"gap_bits={bits},rescore={gate},errors=0")
+        if name in ("scrambled", "ascending"):
+            for index, arm in enumerate(("one", "two", "two", "one", "two", "one", "one", "two")):
+                count = 120 if arm == "two" else 100
+                rows.append(f"Q8_SELECT,COUNT,fixture={name},arm=top_{arm},pass={index},total={count}")
+    return ("\n".join(rows + [runner.logs.TERMINALS["select"]]) + "\n").encode()
+
+
+IDLE = b"STATUS,heldout_x5_v6,passed\nSAVE_DMA_COMPLETE,DONE\n"
+
+
+def debug(body, kind=1):
+    return b"PKT", b"U", bytes([kind]) + len(body).to_bytes(3, "big") + body
+
+
+class FakeLink:
+    timeout = 1
+
+    def __init__(self, rom, output, fault=None):
+        self.rom = rom
+        self.output = output
+        self.fault = fault
+        self.frames = deque()
+        self.writes = []
+        self.aux = []
+        self.staged = False
+        self.synced = False
+        self.closed = False
+        self.released = False
+
+    @contextmanager
+    def session(self, name, **kwargs):
+        assert kwargs["teardown_reboot"] is False and kwargs["preflight_ping"] is False
+        assert kwargs["wait_timeout"] > 0 and kwargs["hold_timeout"] > 0
+        try:
+            yield SimpleNamespace(port="/dev/cu.usbserial-SC64TEST")
+        finally:
+            self.released = True
+
+    @contextmanager
+    def serial(self, port, timeout):
+        assert not self.synced and port == "/dev/cu.usbserial-SC64TEST"
+        try:
+            yield self
+        finally:
+            self.closed = True
+
+    def resync(self):
+        assert not self.synced
+        self.synced = True
+
+    def _write_all(self, data):
+        assert self.synced and not self.closed and not self.released
+        assert data[:3] == b"CMD"
+        code = data[3:4]
+        arg, size = struct.unpack(">II", data[4:12])
+        payload = data[12:]
+        assert code in (b"v", b"V", b"c", b"m", b"M", b"X")
+        assert not payload or code == b"M"
+        self.writes.append((code, arg, size))
+        result = b""
+        if code == b"v":
+            result = b"SCv2" if self.fault != "identifier" else b"NONE"
+        elif code == b"V":
+            result = struct.pack(">HHI", 2, 20, 2)
+        elif code == b"c":
+            value = runner.CONFIG[arg]
+            if self.fault == "save_type" and arg == 6:
+                value = 0
+            result = struct.pack(">I", value)
+        elif code == b"m":
+            if (arg, size) == runner.SAVE_REGION:
+                result = (b"X" if self.staged and self.fault == "sram" else b"Z") * size
+            else:
+                assert arg == 0
+                result = self.rom
+                if self.fault == ("readback" if self.staged else "resident"):
+                    result = b"?" + result[1:]
+        elif code == b"M":
+            assert self.aux == [runner.PING, runner.HALT] and not self.staged
+            assert arg == 0 and size == len(payload)
+            self.staged = True
+            self.rom = payload
+            if self.fault == "interrupt":
+                raise KeyboardInterrupt
+            if self.fault == "watchdog":
+                raise SystemExit(143)
+            if self.fault == "transport":
+                raise OSError("lost link")
+        elif code == b"X":
+            self.aux.append(arg)
+            if self.fault == "bad_echo" and arg == runner.HALT:
+                arg = runner.PING
+            if self.fault != "no_echo" or arg != runner.HALT:
+                self.frames.append((b"PKT", b"X", struct.pack(">I", arg)))
+        self.frames.append((b"CMP", code, result))
+        if code == b"X" and arg == runner.REBOOT:
+            assert self.staged
+            self.frames.append(debug(b"Q8,END,pass=1,errors=0\n", kind=4))
+            for i in range(0, len(self.output), 29):
+                self.frames.append(debug(self.output[i:i+29]))
+            if self.fault == "late_crash":
+                self.frames.append(debug(b"T64BENCH,CRASH,kind=cpu\n"))
+
+    def _frame(self, deadline):
+        if not self.frames:
+            raise TimeoutError("no more packets")
+        return self.frames.popleft()
+
+
+class Capture(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="q8-capture-test-", dir=Path.cwd())
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.images = {"idle": b"synthetic idle", "reduce": b"T64STATUS1T64WORK1reduce",
+                       "select": b"T64STATUS1T64WORK1select"}
+        for key, data in self.images.items():
+            (self.root / key).write_bytes(data)
+        # Synthetic fixtures use a transparent byte encoding in place of the
+        # external digest command. No hardware code or lock is imported.
+        images = {key: (len(data), data.hex()) for key, data in self.images.items()}
+        for change in (patch.object(runner, "IMAGES", images),
+                       patch.object(runner, "digest", bytes.hex)):
+            change.start()
+            self.addCleanup(change.stop)
+
+    def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
+               after=None, serial="SC64TEST", label=None):
+        self.out = self.root / ("case-" + (label or name))
+        self.link = FakeLink(self.images[start], reducer() if output is None else output, fault)
+        args = SimpleNamespace(fixture=name, action="restore" if name == "idle" else "capture",
+                               serial=serial, rom=self.root / name, timeout=2, after=after,
+                               out=self.out)
+        return runner.run(args, session=self.link.session, serial=self.link.serial,
+                          revision="synthetic")
+
+    def test_matched_chain_requires_separate_calls(self):
+        data = self.invoke()
+        self.assertEqual(data["evidence"], "synthetic-capture")
+        self.assertEqual(data["result"]["bands"]["live_pos_fp16"]["paired_mean_count"], 9)
+        self.assertEqual(data["sram_before"], data["sram_after"])
+        self.assertEqual(self.link.aux, [runner.PING, runner.HALT, runner.REBOOT])
+        self.assertTrue(self.link.closed and self.link.released)
+        self.assertEqual(self.link.rom, self.images["reduce"])
+        self.assertEqual((self.out / "usb.log").read_bytes(), reducer())
+        data = self.invoke("select", output=selector(), start="reduce",
+                           after=self.out / "capture.json")
+        self.assertEqual(data["result"]["ascending"]["delta_mean_count"], 20)
+        data = self.invoke("idle", output=IDLE, start="select", after=self.out / "capture.json")
+        self.assertEqual(data["state"], "idle")
+        self.assertEqual(self.link.rom, self.images["idle"])
+
+    def test_preflight_failures_do_not_stage(self):
+        for fault in ("save_type", "resident", "identifier", "bad_echo", "no_echo"):
+            with self.subTest(fault=fault):
+                with self.assertRaises((ValueError, TimeoutError)):
+                    self.invoke(fault=fault, label=fault)
+                self.assertFalse(self.link.staged)
+                self.assertNotIn(runner.REBOOT, self.link.aux)
+                self.assertTrue(self.link.closed and self.link.released)
+
+    def test_wrong_port_and_image(self):
+        with self.assertRaises(ValueError):
+            self.invoke(serial="SC64OTHER")
+        self.assertFalse(self.link.synced)
+        self.assertTrue(self.link.released)
+        (self.root / "select").write_bytes(b"?" * len(self.images["select"]))
+        with self.assertRaisesRegex(ValueError, "ROM bytes"):
+            self.invoke("select")
+        self.assertFalse(self.link.synced)
+
+    def test_stage_faults_stop_without_boot_or_recovery(self):
+        for fault, problem in (("readback", ValueError), ("transport", OSError),
+                               ("interrupt", KeyboardInterrupt), ("watchdog", SystemExit)):
+            with self.subTest(fault=fault):
+                with self.assertRaises(problem):
+                    self.invoke(fault=fault, label=fault)
+                saved = json.loads((self.out / "capture.json").read_text())
+                self.assertEqual((saved["status"], saved["state"]), ("failed", "unresolved"))
+                self.assertEqual(self.link.aux, [runner.PING, runner.HALT])
+                self.assertTrue(self.link.closed and self.link.released)
+                with self.assertRaisesRegex(ValueError, "receipt"):
+                    self.invoke("idle", after=self.out / "capture.json")
+                self.assertFalse(self.link.synced)
+
+    def test_failed_or_partial_capture_is_preserved(self):
+        for key, text in (("eof", reducer()[:-22]),
+                          ("check", reducer().replace(b"winner=83", b"winner=84")),
+                          ("guest", b"T64BENCH,CRASH,kind=cpu\n"),
+                          ("late_crash", reducer()), ("sram", reducer())):
+            with self.subTest(reason=key):
+                with self.assertRaises((ValueError, TimeoutError)):
+                    self.invoke(output=text, label=key, fault=key)
+                saved = json.loads((self.out / "capture.json").read_text())
+                self.assertEqual(saved["status"], "failed")
+                self.assertEqual(saved["state"], "unresolved")
+                self.assertTrue((self.out / "usb.log").read_bytes().startswith(text))
+                self.assertEqual(self.link.aux.count(runner.REBOOT), 1)
+                self.assertTrue(self.link.released)
+
+    def test_neither_screenshot_nor_bad_packet_can_pass(self):
+        output = io.BytesIO()
+        wire = runner.Wire(None, output)
+        wire.debug(debug(reducer(), 4)[2])
+        self.assertEqual(output.getvalue(), b"")
+        with self.assertRaises(ValueError):
+            wire.debug(b"\x01\x00\x00\x05bad")
+        with self.assertRaises(ValueError):
+            wire.debug(debug(b"stale\n")[2])
+
+    def test_replay_rejects_wrong_guest_and_corruption(self):
+        for trace in (selector().replace(b"pass=5", b"pass=4"), selector() + selector(),
+                      selector().replace(b"3d4ccccd", b"3d4cccce"), reducer(),
+                      selector().replace(b"total=120", b"total=0"), selector()[:-1]):
+            with self.assertRaises(ValueError):
+                runner.logs.verify("select", trace)
+        result = runner.logs.verify("reduce", reducer().replace(b"\n", b"\r\n\0"))
+        self.assertEqual(result["vector_prep"]["total"], 13)
+
+    def test_pack_control_is_replay_only(self):
+        text = ("\n".join(test_q8_band.TimingLog.capture()) + "\n").encode()
+        self.assertNotIn("pack", runner.IMAGES)
+        self.assertEqual(runner.logs.verify("pack", text)["runtime_pack"]["totals"], [17, 17])
+        with self.assertRaisesRegex(ValueError, "four-arm"):
+            runner.logs.verify("reduce", text)
+        with self.assertRaisesRegex(ValueError, "packing"):
+            runner.logs.verify("pack", reducer())
+
+
+if __name__ == "__main__":
+    unittest.main()

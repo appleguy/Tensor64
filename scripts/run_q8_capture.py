@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Verify Q8 logs offline or run one explicitly authorized RAM-only SC64 transition.
+
+Only the assigned operator may use capture/restore. They are separate operations.
+Each ends where it finishes, including on timeout or failure. No implicit park.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import re
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+import q8_capture_log as logs  # noqa: E402
+
+# These are complete, big-endian ROMs. Never stamp, patch, or accept a
+# command-line address, arbitrary payload, or unrecognized starting image.
+IMAGES = {
+    "idle": (131072, "8d6d74d3ca20ffa012089ba9bd24532344062bde789c68ae52cb19bc3cc5dc66"),
+    "reduce": (540672, "6530bc988b9affaa2794a189794330ab93cc9999a9d86d878fdbee6c9e96a541"),
+    "select": (262144, "30a3e8e5caf12cd5b3d9187032398ca16acc6b165631db916b26af7294eef76b"),
+}
+# SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).
+# Direct ROM, 256-kbit SRAM, no ROM shadow or extension. Compare only.
+CONFIG = {2: 0, 5: 3, 6: 3, 14: 0}
+SAVE_REGION = (0x03FE0000, 32768)
+PING, HALT, REBOOT = 0xFF000000, 0xFF000001, 0xFF000002
+ROM_LIMIT = 1024 * 1024
+
+
+def utc():
+    return dt.datetime.now(dt.timezone.utc).isoformat()
+
+
+def digest(data):
+    output = subprocess.run(["zhash", "-"], input=data, capture_output=True,
+                            timeout=15, check=True).stdout.split()
+    if not output or not re.fullmatch(b"[a-f0-9]{64}", output[0]):
+        raise ValueError("invalid zhash output")
+    return output[0].decode("ascii")
+
+
+def load_image(fixture, path):
+    length, wanted = IMAGES[fixture]
+    if path.stat().st_size != length or not 0 < length <= ROM_LIMIT:
+        raise ValueError("wrong ROM length")
+    image = path.read_bytes()
+    if len(image) != length or digest(image) != wanted:
+        raise ValueError("wrong ROM bytes")
+    if fixture != "idle" and (b"T64STATUS1" not in image or b"T64WORK1" not in image):
+        raise ValueError("missing workload status marker")
+    return image
+
+
+class Wire:
+    """One admitted RawSC64Serial link including boot, text and readback."""
+
+    def __init__(self, link, output):
+        self.link = link
+        self.output = output
+        self.listening = False
+        self.text = bytearray()
+        self.other_packets = 0
+
+    def debug(self, body):
+        if len(body) < 4 or int.from_bytes(body[1:4], "big") != len(body) - 4:
+            raise ValueError("invalid SC64 debug length")
+        if body[0] != 1:  # Binary, header, screenshot and heartbeat are not log lines.
+            self.other_packets += 1
+            return
+        chunk = body[4:]
+        self.output.write(chunk)
+        self.output.flush()
+        if not self.listening:
+            raise ValueError("unexpected text before warm boot")
+        self.text.extend(chunk)
+        if len(self.text) > 1024 * 1024:
+            raise ValueError("unexpected USB text volume")
+        if any(marker.encode() in self.text for marker in logs.FAULTS):
+            raise ValueError("guest crash or restart")
+
+    def frame(self, deadline):
+        if time.monotonic() >= deadline:
+            raise TimeoutError("USB deadline")
+        kind, code, body = self.link._frame(deadline)
+        if kind == b"PKT" and code == b"U":
+            self.debug(body)
+        elif kind == b"PKT" and code == b"G":
+            pass  # Data-flushed notification
+        elif kind == b"CMP" or (kind == b"PKT" and code == b"X"):
+            return kind, code, body
+        else:
+            # Do not serialize save packets or include their contents in errors.
+            raise ValueError(f"unexpected SC64 frame {kind!r}/{code!r}")
+        return None
+
+    def exchange(self, code, arg=0, size=0, *, image=None):
+        # No state reset, persistent config command, SD, flash or save upload.
+        if image is not None:
+            if code != b"M" or arg or not 0 < size == len(image) <= ROM_LIMIT:
+                raise ValueError("invalid ROM window")
+        elif code not in (b"v", b"V", b"c", b"m", b"X"):
+            raise ValueError("unsupported SC64 request")
+        command = b"CMD" + code + struct.pack(">II", arg, size)
+        # The serial fallback has taken 18.9 s per 180 KB on the console
+        # host. Allow a complete image transfer without extending AUX waits.
+        timeout = self.link.timeout
+        try:
+            if code in (b"m", b"M"):
+                self.link.timeout = max(timeout, 5 + size / 7000)
+            self.link._write_all(command + (image or b""))
+            deadline = time.monotonic() + self.link.timeout
+        finally:
+            self.link.timeout = timeout
+        reply = None
+        echo = code != b"X"
+        while reply is None or not echo:
+            frame = self.frame(deadline)
+            if not frame:
+                continue
+            kind, tag, body = frame
+            if tag != code:
+                raise ValueError("unexpected SC64 response")
+            if kind == b"CMP" and reply is None:
+                reply = body
+            elif not echo and kind == b"PKT" and body == struct.pack(">I", arg):
+                echo = True
+            else:
+                raise ValueError("missing or incorrect AUX echo")
+        length = {b"v": 4, b"V": 8, b"c": 4, b"m": size}.get(code, 0)
+        if len(reply) != length:
+            raise ValueError(f"wrong reply length for {code!r}")
+        return reply
+
+    def state(self):
+        config = {key: int.from_bytes(self.exchange(b"c", key), "big") for key in CONFIG}
+        if config != CONFIG:
+            raise ValueError(f"unexpected configuration {config}")
+        # No snapshot file. Retain only the digest of the enabled SRAM bytes.
+        return digest(self.exchange(b"m", *SAVE_REGION))
+
+    def result(self, fixture, deadline):
+        terminal = logs.TERMINALS[fixture].encode()
+        while True:
+            data = logs.unpad(self.text)
+            if terminal in data.splitlines() and data.endswith(b"\n"):
+                return logs.verify(fixture, data)
+            if self.frame(deadline):
+                raise ValueError("unexpected response during capture")
+            if any(row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"SAVE_DMA_COMPLETE,"))
+                   and row != terminal for row in logs.unpad(self.text).split(b"\n")[:-1]):
+                raise ValueError("wrong or unsuccessful guest terminal")
+
+
+def transition(wire, start, target, image, receipt, checkpoint, timeout):
+    """Exactly one warm transition from a verified resident image."""
+    checkpoint("identify")
+    if wire.exchange(b"v") != b"SCv2":
+        raise ValueError("unexpected cart identifier")
+    receipt["firmware"] = struct.unpack(">HHI", wire.exchange(b"V"))
+    checkpoint("check_resident")
+    length, wanted = IMAGES[start]
+    if digest(wire.exchange(b"m", 0, length)) != wanted:
+        raise ValueError("resident ROM differs from the expected starting image")
+    receipt["sram_before"] = wire.state()
+    if receipt.get("expected_sram", receipt["sram_before"]) != receipt["sram_before"]:
+        raise ValueError("SRAM changed since the previous operation")
+    checkpoint("ping")
+    wire.exchange(b"X", PING)
+    receipt["state"] = "unresolved"
+    checkpoint("halt")
+    wire.exchange(b"X", HALT)
+    checkpoint("stage")
+    wire.exchange(b"M", 0, len(image), image=image)
+    checkpoint("readback")
+    if wire.exchange(b"m", 0, len(image)) != image:
+        raise ValueError("staged ROM readback mismatch")
+    receipt["readback_verified"] = True
+    checkpoint("warm_boot")
+    wire.listening = True
+    wire.exchange(b"X", REBOOT)
+    checkpoint("capture")
+    wire.result(target, time.monotonic() + timeout)
+    checkpoint("verify_state")
+    receipt["sram_after"] = wire.state()
+    if receipt["sram_after"] != receipt["sram_before"]:
+        raise ValueError("SRAM changed during run")
+    # The state reads may also deliver debug packets queued after END.
+    receipt["result"] = logs.verify(target, wire.text)
+    receipt["terminal"] = logs.TERMINALS[target]
+    receipt["state"] = target
+
+
+def run(args, *, session, serial, revision, physical=False):
+    target = args.fixture
+    start = "idle"
+    mode = "physical" if physical else "synthetic"
+    receipt = dict(status="incomplete", action=args.action, evidence=mode + "-attempt",
+                   started_utc=utc(), state="unverified", serial=args.serial, target=target,
+                   revision=revision, automatic_restore=False, config_expected=CONFIG)
+    if args.after:
+        previous = json.loads(args.after.read_text())
+        start = previous.get("target")
+        if (start not in IMAGES or start in ("idle", target) or
+                previous.get("status") != "complete" or previous.get("state") != start or
+                previous.get("evidence") != mode + "-capture" or
+                previous.get("serial") != args.serial or
+                previous.get("rom_zhash") != IMAGES[start][1] or
+                previous.get("terminal") != logs.TERMINALS[start] or
+                not previous.get("sram_before") or
+                previous["sram_before"] != previous.get("sram_after")):
+            raise ValueError("previous receipt does not establish a successful matching run")
+        receipt["expected_sram"] = previous["sram_after"]
+    if target == "idle" and not args.after:
+        raise ValueError("restoration requires the completed capture receipt")
+    image = load_image(target, args.rom)
+    receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
+                   rom_bytes=len(image), timeout_seconds=args.timeout)
+    out = args.out
+    out.mkdir(exist_ok=False)
+
+    def checkpoint(phase):
+        receipt.update(phase=phase, updated_utc=utc())
+        pending = out / "capture.pending"
+        pending.write_text(json.dumps(receipt, indent=2) + "\n")
+        pending.replace(out / "capture.json")
+
+    wire = None
+    checkpoint("lock")
+    try:
+        with (out / "usb.log").open("xb") as log:
+            # Skip the default second opener. Identify and require a matched
+            # guest ping here, on the same locked serial link used for upload.
+            with session("Tensor64 Q8 " + target, wait_timeout=2, preflight_ping=False,
+                         teardown_reboot=False, hold_timeout=args.timeout + 360) as locked:
+                checkpoint("port")
+                if locked.port != "/dev/cu.usbserial-" + args.serial:
+                    raise ValueError("unexpected physical console")
+                with serial(locked.port, timeout=10) as link:
+                    wire = Wire(link, log)
+                    link.resync()
+                    transition(wire, start, target, image, receipt, checkpoint, args.timeout)
+                checkpoint("release")
+        receipt.update(status="complete", evidence=mode + "-capture")
+        checkpoint("done")
+    except BaseException as exc:
+        receipt.update(status="failed", state="unresolved",
+                       error=f"{type(exc).__name__}: {exc}")
+        checkpoint(receipt["phase"])
+        raise
+    finally:
+        if wire:
+            receipt["other_debug_packets"] = wire.other_packets
+            checkpoint(receipt["phase"])
+    return receipt
+
+
+def main(argv=None, *, source_revision=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    replay = sub.add_parser("replay", help="offline only, no device or lock")
+    replay.add_argument("fixture", choices=logs.TERMINALS)
+    replay.add_argument("log", help="recorded USB text, or - for a local stream")
+    replay.add_argument("--rom", type=Path, help="also check the local operator image")
+    for action in ("capture", "restore"):
+        command = sub.add_parser(action, help="operator only, requires separate authorization")
+        if action == "capture":
+            command.add_argument("fixture", choices=sorted(set(IMAGES) - {"idle"}))
+        else:
+            command.set_defaults(fixture="idle")
+        command.add_argument("--after", type=Path, required=action == "restore",
+                             help="completed preceding capture.json on this console")
+        command.add_argument("--serial", required=True)
+        command.add_argument("--rom", required=True, type=Path)
+        command.add_argument("--out", required=True, type=Path, help="new evidence directory")
+        command.add_argument("--timeout", type=int, choices=range(1, 301), metavar="SECONDS", default=60)
+    args = parser.parse_args(argv)
+    if args.action == "replay":
+        if args.rom:
+            if args.fixture not in IMAGES:
+                parser.error("no operator image registered for this fixture")
+            load_image(args.fixture, args.rom)
+        data = sys.stdin.buffer.read() if args.log == "-" else Path(args.log).read_bytes()
+        result = logs.verify(args.fixture, data)
+        print(json.dumps({"evidence": "offline-replay", "result": result}, indent=2))
+        return
+    if not re.fullmatch("SC64[A-Za-z0-9]+", args.serial):
+        parser.error("expected the authorized SC64 serial")
+    # These modules perform real operations only in an operator invocation.
+    import sc64_live
+    import sc64_lock
+    sc64_live.guard()
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    receipt = run(args, session=sc64_lock.sc64_session, serial=sc64_live.RawSC64Serial,
+                  revision={"transport": revision, "runner": source_revision or revision},
+                  physical=True)
+    print(json.dumps(receipt, indent=2))
+
+
+if __name__ == "__main__":
+    main()
