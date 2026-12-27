@@ -150,6 +150,28 @@ def _summarize_consumer(c):
         consumer_spans=cpu)
 
 
+def completion(c):
+    """Split complete guest wall at its final expert read or checksum."""
+    end = c["band_ready_ticks"][-1]
+    if c["consumer_spans"]:
+        end = c["consumer_spans"][-1]["end"]
+    tail = [p for p in c["transfers"] if p["kind"] == "background" and p["start"] >= end]
+    busy = sum(t["end"] - t["start"] for t in tail)
+    return dict(expert_or_consumer_end=end, tail_background_requests=len(tail),
+                tail_background_pi_count=busy, tail_other_count=c["total_count"] - end - busy)
+
+
+def _pair_means(arms):
+    """Four sequential ABBA samples with arithmetic means for numeric fields."""
+    off, on = arms[::3], arms[1:3]
+    means = {label: {k: mean(r[k] for r in group) for k, v in group[0].items()
+                     if type(v) in (int, float)} for label, group in (("off", off), ("on", on))}
+    delta = {k: means["on"][k]-v for k, v in means["off"].items()}
+    counts = [round(mean(c["count"] for c in spans))
+              for spans in zip(*(a["consumer_spans"] for a in on))]
+    return means, delta, counts
+
+
 def consumer(data, baseline):
     """Keep the resident prediction and the observed occupancy replay separate."""
     capture = logs.verify("consumer", data)
@@ -161,10 +183,7 @@ def consumer(data, baseline):
     pairs = []
     for kib in (16, 32):
         arms = [r for r in samples if r["background_kib"] == kib]
-        off, on = arms[::3], arms[1:3]
-        means = {label: {k: mean(r[k] for r in group) for k, v in group[0].items()
-                         if type(v) in (int, float)} for label, group in (("off", off), ("on", on))}
-        delta = {k: means["on"][k]-v for k, v in means["off"].items()}
+        means, delta, counts = _pair_means(arms)
 
         def response(model):
             scenarios = [a["delta"] for fit in model["fits"] for a in fit["arms"]
@@ -174,14 +193,47 @@ def consumer(data, baseline):
                       for key in scenarios[0]}
             return dict(delta=ranges, total_residual=[delta["total"]-v for v in reversed(ranges["total"])])
 
-        counts = [round(mean(c["count"] for c in spans))
-                  for spans in zip(*(a["consumer_spans"] for a in on))]
         measured = feedback.checksum_predictions(baseline, counts)
         pairs.append(dict(background_kib=kib, **means, delta=delta, calibrated=response(frozen),
                           observed_service=response(measured), observed_band_counts=counts,
                           unexposed_fraction=1-delta["total"]/delta["consumer_count"]))
     return dict(count_hz=tick.TICK_HZ, scope="CPU checksum and invalidation, read-only SD per band",
                 calibration=calibration, samples=samples, pairs=pairs)
+
+
+def volume(data, baseline, prior):
+    """Evaluate the preregistered vector before substituting new case occupancy."""
+    capture = logs.verify("volume", data)
+    if not capture["timing_usable"]:
+        raise ValueError(f"SD measurement unavailable: {capture['reason']}")
+    old, = [p["observed_band_counts"] for p in prior["pairs"] if p["background_kib"] == 32]
+    if len(old) != len(tick.EXPERT_BANDS):
+        raise ValueError("expected the historical 32 KiB checksum vector")
+    frozen = feedback.checksum_predictions(baseline, old, background_sweep=True)
+    samples = [dict(**_summarize_consumer(c), **completion(c), background_bytes=c["background_bytes"])
+               for c in capture["cases"]]
+
+    def score(scenarios, bg, means):
+        result = {}
+        for arm, key in (("on", "checksum"), ("off", "control")):
+            rows = [dict(**r[key], **r[key+"_completion"]) for f in scenarios["fits"] for r in f["arms"]
+                    if r["background_bytes"] == bg and r["background_kib"] == 32 and not r["full_bundle"]]
+            ranges = {k: [min(r[k] for r in rows), max(r[k] for r in rows)] for k in rows[0]}
+            residual = {k: [means[arm][k]-n for n in reversed(span)] for k, span in ranges.items()}
+            result[arm] = dict(predicted=ranges, residual=residual)
+        return result
+
+    pairs = []
+    for bg in logs.q8_sd_log.VOLUMES:
+        means, delta, counts = _pair_means([s for s in samples if s["background_bytes"] == bg])
+        measured = feedback.checksum_predictions(baseline, counts, background_sweep=True)
+        pairs.append(dict(background_bytes=bg, **means, delta=delta, observed_band_counts=counts,
+                          frozen=score(frozen, bg, means), observed_service=score(measured, bg, means)))
+    movement = {label: {k: pairs[2][label][k] - pairs[1][label][k] for k in pairs[1][label]}
+                for label in ("on", "off")}
+    return dict(count_hz=tick.TICK_HZ, scope="32 KiB per-band checksum background sweep",
+                frozen_counts=old, calibration=[r["count"] for r in capture["calibration"]],
+                samples=samples, pairs=pairs, one_and_a_half_minus_one=movement)
 
 
 def main():
@@ -191,8 +243,13 @@ def main():
     options.add_argument("--observations", type=Path, help="write Tick case inputs, no raw data")
     options.add_argument("--cadence-controls", type=Path, help="compare the cadence ROM with frozen fits")
     options.add_argument("--consumer-baseline", type=Path, help="score checksum responses from zero-load fits")
+    options.add_argument("--volume-controls", type=Path, nargs=2, metavar=("SD", "CONSUMER"),
+                         help="verified zero-load fit source and 32 KiB checksum comparison")
     args = p.parse_args()
     raw = sys.stdin.buffer.read() if args.usb == "-" else Path(args.usb).read_bytes()
+    if args.volume_controls:
+        print(json.dumps(volume(raw, *(json.loads(p.read_text()) for p in args.volume_controls)), indent=2))
+        return
     if args.consumer_baseline:
         print(json.dumps(consumer(raw, json.loads(args.consumer_baseline.read_text())), indent=2))
         return
