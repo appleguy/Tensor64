@@ -13,7 +13,7 @@ from statistics import mean
 
 from ..planner import route_cache
 from .projection_tick import TICK_HZ, PI_MB_S, PI_SETUP_US, W8_MMAC_S
-from . import image_c_sd, q8_head_band
+from . import image_c_sd, q8_head_band, q8_head_padded
 from .resource_dag import Task, schedule_tasks
 from .v6_trace import compare, direct_stats, read_trace
 
@@ -135,7 +135,7 @@ def experts(bits, stages, link, mmac, misses, *, cold_transport=None):
 
 
 @lru_cache(None)
-def fixed(context, link, mmac):
+def fixed_body(context, link, mmac):
     if not 1 <= context <= 384:
         raise ValueError("linked context is 384")
     p = Phase(link, mmac)
@@ -148,13 +148,19 @@ def fixed(context, link, mmac):
     out = p.matrix("out", WIDTH, WIDTH, 8, av)
     norm2 = p.add("residual_norm", 160+215, ("cpu",), out)
     p.add("router", 2400, ("cpu",), norm2)
+    return LAYERS*p.finish().makespan_ticks
+
+
+@lru_cache(None)
+def fixed(context, link, mmac):
+    body = fixed_body(context, link, mmac)
     h = Phase(link, mmac)
     head = h.add("final_norm", 160, ("cpu",))
     head = h.matrix("logits", 32000, WIDTH, 8, head)
     h.add("argmax", 800, ("cpu",), head)
     # Embedding of this token precedes all the layers.
     lookup = ceil((PI_SETUP_US+816/h.pi)*TICK_HZ/1e6)
-    return lookup + LAYERS*p.finish().makespan_ticks + h.finish().makespan_ticks
+    return lookup + body + h.finish().makespan_ticks
 
 
 def elapsed(row, bits, stages, link, context, mmac=W8_MMAC_S):
@@ -264,6 +270,61 @@ def compare_image_c_history(control, receipts):
                 ])
 
 
+def compare_padded_head_history(control, capture, *, global_merge_count=None):
+    """Replace only tied-head service and embedding traffic on Q8 histories."""
+    bits = (8, 8, 8)
+    space = footprint(bits, 1)
+    measured = q8_head_padded.resident_costs(capture)
+    sequences = {name: [p.layers for p in seq[1:]] for name, seq in control.items()}
+    ms_per_tick = 1000 / TICK_HZ
+    arms = {}
+    for arm, sample in measured["arms"].items():
+        resident = sample["mean_count"]["band_total"]
+        links = {}
+        for link in ("tuned", "image_c"):
+            head = q8_head_padded.streamed_head(
+                arm, resident, measured["vector_prep"]["total"], LINKS[link][0],
+                global_merge_count=global_merge_count,
+            )
+            head_extra = head["band_pi_bytes"] * head["bands"] - HEAD
+            free_cart = 64*MIB - space["cart_bytes"]
+            slots = space["slots"] + (free_cart - head_extra) // space["bundle"]
+            history = {}
+            for _, _, cases, _ in policies(sequences, (slots,), False):
+                for policy, rows in cases.items():
+                    history.setdefault(policy, []).extend(rows)
+            norm = ceil(160*TICK_HZ/1e6)
+            embedding = head["embedding_pi_count"]
+            layers = [experts(bits, 1, link, W8_MMAC_S, misses).makespan_ticks
+                      for misses in range(TOP + 1)]
+            locality = {}
+            for policy, rows in history.items():
+                expert = mean(sum(layers[misses] for misses in row) for row in rows)
+                locality[policy] = {
+                    "tokens": len(rows),
+                    "mean_misses": mean(map(sum, rows)),
+                    "mean_token_ms": {
+                        context: {
+                            bound: (fixed_body(context, link, W8_MMAC_S) + expert + norm
+                                    + embedding + head[bound+"_head_count"]) * ms_per_tick
+                            for bound in ("serial", "ideal_overlap")
+                        }
+                        for context in (128, 384)
+                    },
+                }
+            links[link] = dict(head, hot_expert_slots=slots, locality=locality)
+        arms[arm] = dict(sample, links=links)
+    return dict(evidence="SIM-WITH-MEASURED-PADDED-RESIDENT-SERVICE",
+                shape=[32_000, WIDTH], vector_prep=measured["vector_prep"], arms=arms,
+                unpriced=[
+                    "PI/RDRAM contention and overlap orchestration",
+                    "CPU embedding lane gather and widened embedding representation",
+                    "cross-band winner merge" if global_merge_count is None
+                    else "validation of supplied cross-band winner merge Count",
+                    "integration, deployment-scale service variation, and staging placement",
+                ])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("trace", type=argparse.FileType("r"))
@@ -271,6 +332,10 @@ def main():
     parser.add_argument("--deep", action="store_true", help="search DP and staging depths")
     parser.add_argument("--image-c-observations", type=argparse.FileType("r"), metavar="JSON",
                         help="run only the paired image C HEAD replay on the Q8 decode history")
+    parser.add_argument("--q8-padded-head", type=argparse.FileType("r"), metavar="JSON",
+                        help="replay the v6 tied head with a verified padded capture result")
+    parser.add_argument("--q8-global-merge-count", type=int, metavar="COUNT",
+                        help="optional whole-head merge service for the padded replay")
     parser.add_argument("--q8-head-band", nargs=2, type=int, metavar=("LOW", "HIGH"),
                         help="report the optional resident pre-interleaved band using "
                              "the supplied RSP cycles per invocation")
@@ -279,7 +344,17 @@ def main():
     args = parser.parse_args()
     if args.q8_head_cpu_issue_floor and args.q8_head_band is None:
         parser.error("--q8-head-cpu-issue-floor requires --q8-head-band")
+    if args.q8_global_merge_count is not None and args.q8_padded_head is None:
+        parser.error("--q8-global-merge-count requires --q8-padded-head")
     control = read_trace(args.trace)[0][8, "free"]
+    if args.q8_padded_head is not None:
+        if args.deep or args.probes or args.q8_head_band is not None or args.image_c_observations:
+            parser.error("padded head replay is a standalone Q8 scenario with one expert staging slot")
+        payload = json.load(args.q8_padded_head)
+        print(json.dumps(compare_padded_head_history(
+            control, payload.get("result", payload), global_merge_count=args.q8_global_merge_count,
+        ), indent=2))
+        return
     if args.image_c_observations is not None:
         if args.deep or args.probes or args.q8_head_band is not None:
             parser.error("image C HEAD replay supports Q8 with one cart staging slot")
