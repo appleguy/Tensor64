@@ -38,7 +38,9 @@ static void prepare_rsp_consumer(void)
 #ifdef __mips__
     data_cache_hit_writeback(rsp_activation, sizeof(rsp_activation));
     rsp_init();
+#ifndef SDOV_RSP_RESIDENT
     rsp_load(&rsp_wfmt_q8_pre);
+#endif
 #endif
 }
 
@@ -71,6 +73,10 @@ static bool rsp_consume_tile(unsigned first, const uint8_t *codes)
 #endif
 }
 
+#ifdef SDOV_RSP_RESIDENT
+#include "q8_sd_rsp_resident.inc"
+#endif
+
 static float rsp_mapped_scale(const uint8_t *bytes)
 {
     /* Forcing exponent 9 and clearing the sign keeps every scale finite and
@@ -101,7 +107,11 @@ static __attribute__((noinline)) int rsp_consume(const uint8_t *band, unsigned b
     for (unsigned row = 0; row < RSP_ROWS; row += RSP_LANES) {
         float live[RSP_LANES] = {0};
         for (unsigned first = 0; first < blocks; first += RSP_GROUPS, ++tile) {
+#ifdef SDOV_RSP_RESIDENT
+            if (!rsp_selected_tile(first, band + tile * RSP_CODE_BYTES))
+#else
             if (!rsp_consume_tile(first, band + tile * RSP_CODE_BYTES))
+#endif
                 return -1;
             for (unsigned b = 0; b < RSP_GROUPS; ++b) {
                 const uint8_t *weight = scales + 2 * RSP_LANES * (tile * RSP_GROUPS + b);
@@ -229,7 +239,11 @@ static unsigned rsp_smoke(void)
             for (unsigned tile = 0; tile < 24; ++tile) {
                 const uint8_t *codes = band + tile * RSP_CODE_BYTES;
                 unsigned first = tile % 3 * RSP_GROUPS;
+#ifdef SDOV_RSP_RESIDENT
+                if (!rsp_selected_tile(first, codes)) {
+#else
                 if (!rsp_consume_tile(first, codes)) {
+#endif
                     ++bad;
                     break;
                 }
@@ -261,3 +275,23 @@ static unsigned rsp_smoke(void)
 #endif
     return errors;
 }
+
+#ifdef SDOV_RSP_RESIDENT
+static unsigned rsp_resident_suite(void)
+{
+    rsp_select_kernel(false);
+    unsigned base = rsp_smoke();
+    rsp_select_kernel(true);
+    rsp_resident_upload();
+    unsigned resident = rsp_smoke();
+    unsigned reset = rsp_resident_reset_smoke();
+#ifdef __mips__
+    debugf("SDOV,RSP_RESIDENT_SMOKE,bands=28,logits=1792,calls=576,reset_calls=8,"
+           "base_bad=%u,resident_bad=%u,reset_bad=%u\n", base, resident, reset);
+#else
+    printf("SDOV,RSP_RESIDENT_SMOKE,bands=28,logits=1792,calls=576,reset_calls=8,"
+           "base_bad=%u,resident_bad=%u,reset_bad=%u\n", base, resident, reset);
+#endif
+    return base + resident + reset;
+}
+#endif
