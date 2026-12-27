@@ -11,6 +11,10 @@ typedef struct {
 #ifdef Q8_REDUCE_PADDED
     uint32_t start, last, end;
 #endif
+#ifdef Q8_PI_PIPE_TILE
+    uint32_t probe;
+    unsigned launches, reads, early;
+#endif
 } reduce_ticks;
 
 #ifndef Q8_PI_PIPE
@@ -58,6 +62,45 @@ static inline float add_block(float acc, int32_t raw_sum, float xs, float ws)
     return acc + dot;
 }
 
+#ifdef Q8_PI_PIPE_TILE
+#ifndef __mips__
+/* Native arithmetic writes the scratch at collection, like the SP readback. */
+static unsigned pending_first;
+static const uint8_t *pending_codes;
+#endif
+
+static inline void launch_tile(unsigned first, const uint8_t *codes, reduce_ticks *ticks,
+                               uint32_t *last)
+{
+    ticks->setup += split_ticks(last);
+#ifdef __mips__
+    transfer_input(first, codes);
+#else
+    pending_first = first;
+    pending_codes = codes;
+#endif
+    ticks->sp_in += split_ticks(last);
+#ifdef __mips__
+    __rsp_run_async(break_flag);
+#endif
+    ticks->run_wait += split_ticks(last);
+    ++ticks->launches;
+}
+
+static inline void collect_tile(reduce_ticks *ticks, uint32_t *last)
+{
+#ifdef __mips__
+    rsp_wait();
+#else
+    transfer_input(pending_first, pending_codes);
+#endif
+    ticks->run_wait += split_ticks(last);
+    transfer_output();
+    ticks->sp_out += split_ticks(last);
+    ++ticks->reads;
+}
+#endif
+
 /* Constant reducer arguments specialize the loop in the three linked
  * wrappers. The live variants name all eight accumulators so the compiler
  * can keep them in FPRs across reduction blocks and DMA calls. */
@@ -67,17 +110,34 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
 #ifdef Q8_PI_PIPE_CHECKPOINT
                     , unsigned after_tile, pipe_checkpoint *checkpoint
 #endif
+#ifdef Q8_PI_PIPE_TILE
+                    , bool overlap
+#endif
                     )
 {
     uint32_t start = count_read();
     uint32_t last = start;
     if (reducer == REDUCE_REF)
         memset(logits, 0, ROWS * sizeof(*logits));
+#ifdef Q8_PI_PIPE_TILE
+    launch_tile(0, packed, ticks, &last);
+    collect_tile(ticks, &last);
+#else
     ticks->setup = split_ticks(&last);
+#endif
     int tile = 0;
     for (int row = 0; row < ROWS; row += LANES) {
         float live[LANES] = {0};
         for (int first = 0; first < BLOCKS; first += SLAB, ++tile) {
+#ifdef Q8_PI_PIPE_TILE
+            const bool next = tile + 1 < TILES;
+            const unsigned next_first = first + SLAB == BLOCKS ? 0 : first + SLAB;
+            const uint8_t *next_codes = &packed[(tile + 1) * TILE_CODES];
+            if (next && overlap) {
+                launch_tile(next_first, next_codes, ticks, &last);
+                ++ticks->early;
+            }
+#else
             const uint8_t *codes = &packed[tile * TILE_CODES];
             ticks->setup += split_ticks(&last);
             transfer_input(first, codes);
@@ -86,6 +146,7 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
             ticks->run_wait += split_ticks(&last);
             transfer_output();
             ticks->sp_out += split_ticks(&last);
+#endif
             for (int b = 0; b < SLAB; ++b) {
                 size_t scale_base = tile * TILE_SCALES + b * LANES;
                 float xs = active_scale[first + b];
@@ -113,8 +174,23 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
             }
             ticks->reduce += split_ticks(&last);
 #ifdef Q8_PI_PIPE_CHECKPOINT
-            if ((unsigned)(tile + 1) == after_tile)
+            if ((unsigned)(tile + 1) == after_tile) {
+#ifdef Q8_PI_PIPE_TILE
+                uint32_t before_probe = last;
+#endif
                 pipe_probe(checkpoint, &last);
+#ifdef Q8_PI_PIPE_TILE
+                ticks->probe += last - before_probe;
+#endif
+            }
+#endif
+#ifdef Q8_PI_PIPE_TILE
+            /* No readback overwrites the scratch before its CPU reduction. */
+            if (next) {
+                if (!overlap)
+                    launch_tile(next_first, next_codes, ticks, &last);
+                collect_tile(ticks, &last);
+            }
 #endif
         }
         if (reducer != REDUCE_REF) {

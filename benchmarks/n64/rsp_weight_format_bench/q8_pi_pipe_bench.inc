@@ -104,11 +104,17 @@ int run_pipe_reduce(const pipe_payload *payload, float logits[ROWS], reduce_tick
 #ifdef Q8_PI_PIPE_CHECKPOINT
                     , unsigned after_tile, pipe_checkpoint *checkpoint
 #endif
+#ifdef Q8_PI_PIPE_TILE
+                    , bool overlap
+#endif
                     )
 {
     return run_reduce_band(REDUCE_POS, payload->scales, NULL, payload->codes, logits, ticks
 #ifdef Q8_PI_PIPE_CHECKPOINT
                            , after_tile, checkpoint
+#endif
+#ifdef Q8_PI_PIPE_TILE
+                           , overlap
 #endif
                            );
 }
@@ -319,16 +325,34 @@ static void timed_head_band(void)
     REPORT("Q8PIPE,LAYOUT,base=0x%x,stride=%u,bands=%u,page=%u\n",
            0x10000000u + PIPE_OFFSET, PIPE_BYTES, PIPE_BANDS, PIPE_PAGE);
 #endif
+#ifdef Q8_PI_PIPE_TILE
+    REPORT("Q8PIPE,TILE_PLAN,order=serial/tile/retimed/retimed/tile/serial,"
+           "tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1\n");
+    static const enum pipe_tile_arm order[] = {
+        PIPE_TILE_SERIAL, PIPE_TILE_ORIGINAL, PIPE_TILE_RETIMED,
+        PIPE_TILE_RETIMED, PIPE_TILE_ORIGINAL, PIPE_TILE_SERIAL,
+    };
+#else
     static const bool order[] = {false, true, true, false};
+#endif
     for (unsigned pass = 0; pass < sizeof(order) / sizeof(order[0]); ++pass) {
 #ifdef Q8_PI_PIPE_DENSE
 #ifdef Q8_PI_PIPE_CHECKPOINT
+#ifdef Q8_PI_PIPE_TILE
+        static const char *const modes[] = {"serial", "tile", "retimed"};
+        const char *mode = modes[order[pass]];
+#else
         const char *mode = order[pass] ? "checkpoint" : "larger_first";
+#endif
         pipe_plan plans[PIPE_BANDS];
         build_pipe_plan(true, plans);
         pipe_checkpoint checkpoints[PIPE_BANDS] = {0};
+#ifdef Q8_PI_PIPE_TILE
+        build_pipe_checkpoints(plans, checkpoints, order[pass]);
+#else
         if (order[pass])
             build_pipe_checkpoints(plans, checkpoints);
+#endif
 #else
         const char *mode = order[pass] ? "larger_first" : "file_order";
         pipe_plan plans[PIPE_BANDS];
@@ -353,7 +377,11 @@ static void timed_head_band(void)
         bool armed = true;
 #endif
 #ifdef Q8_PI_PIPE_CHECKPOINT
-        bool ok = armed && run_pipe(plans, bands, checkpoints);
+        bool ok = armed && run_pipe(plans, bands, checkpoints
+#ifdef Q8_PI_PIPE_TILE
+                                    , order[pass] != PIPE_TILE_SERIAL
+#endif
+                                    );
 #elif defined(Q8_PI_PIPE_DENSE)
         bool ok = armed && run_pipe(plans, bands);
 #else
@@ -411,6 +439,9 @@ static void timed_head_band(void)
         }
         for (unsigned band = 0; band < PIPE_BANDS; ++band) {
             const pipe_band *t = &bands[band];
+#ifdef Q8_PI_PIPE_TILE
+            mismatches += !pipe_tile_ok(&t->compute, order[pass] != PIPE_TILE_SERIAL);
+#endif
 #ifdef Q8_PI_PIPE_DENSE
             pipe_report_band(pass, band, &plans[band], t);
 #else

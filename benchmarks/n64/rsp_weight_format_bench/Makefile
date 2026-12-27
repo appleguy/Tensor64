@@ -79,20 +79,22 @@ q8_pi_pipe_checkpoint_test.z64: N64_ROM_TITLE = "T64 Q8 PI Checkpoint"
 q8_pi_pipe_checkpoint_text_test.z64: N64_ROM_TITLE = "T64 Q8 CP Text"
 q8_pi_pipe_checkpoint_text_test.z64: $(SOURCE_DIR)/Makefile
 q8_pi_pipe_checkpoint_period_test.z64: N64_ROM_TITLE = "T64 Q8 CP Period"
-q8_pi_pipe_checkpoint_period_test.z64: Q8_PIPE_EXPORT_FLAGS = --period
-Q8_CHECKPOINT_ROMS = q8_pi_pipe_checkpoint_test.z64 q8_pi_pipe_checkpoint_text_test.z64 q8_pi_pipe_checkpoint_period_test.z64
+q8_pi_pipe_checkpoint_tile_test.z64: N64_ROM_TITLE = "T64 Q8 CP Tile"
+Q8_PERIOD_ROMS = q8_pi_pipe_checkpoint_period_test.z64 q8_pi_pipe_checkpoint_tile_test.z64
+$(Q8_PERIOD_ROMS): Q8_PIPE_EXPORT_FLAGS = --period
+Q8_CHECKPOINT_ROMS = q8_pi_pipe_checkpoint_test.z64 q8_pi_pipe_checkpoint_text_test.z64 $(Q8_PERIOD_ROMS)
 Q8_CHECKPOINT_ELFS = $(addprefix $(BUILD_DIR)/,$(Q8_CHECKPOINT_ROMS:.z64=.elf))
 # ld processes the INSERT script before the SDK's complete script.
 $(Q8_CHECKPOINT_ROMS): N64_LDFLAGS := -T$(SOURCE_DIR)/q8_pi_checkpoint.ld $(N64_LDFLAGS)
 Q8_DENSE_ROMS = q8_pi_pipe_dense_test.z64 q8_pi_pipe_checkpoint_test.z64 q8_pi_pipe_checkpoint_text_test.z64
 $(Q8_DENSE_ROMS): Q8_PIPE_EXPORT_FLAGS = --dense
 Q8_PIPE_SCREENSHOT_ROMS = q8_pi_pipe_test.z64 q8_pi_pipe_image_c_test.z64 q8_pi_pipe_dense_test.z64 q8_pi_pipe_checkpoint_test.z64
-Q8_PIPE_ROMS = q8_pi_pipe_test.z64 q8_pi_pipe_image_c_test.z64 $(Q8_DENSE_ROMS) q8_pi_pipe_checkpoint_period_test.z64
+Q8_PIPE_ROMS = q8_pi_pipe_test.z64 q8_pi_pipe_image_c_test.z64 $(Q8_DENSE_ROMS) $(Q8_PERIOD_ROMS)
 Q8_PIPE_ELFS = $(addprefix $(BUILD_DIR)/,$(Q8_PIPE_ROMS:.z64=.elf))
 $(Q8_PIPE_ROMS): N64_ROM_SAVETYPE =
 q8_pi_pipe_test.z64 q8_pi_pipe_image_c_test.z64: $(BUILD_DIR)/q8_pi_pipe.bin
 $(Q8_DENSE_ROMS): $(BUILD_DIR)/q8_pi_pipe_dense.bin
-q8_pi_pipe_checkpoint_period_test.z64: $(BUILD_DIR)/q8_pi_pipe_period.bin $(SOURCE_DIR)/Makefile
+$(Q8_PERIOD_ROMS): $(BUILD_DIR)/q8_pi_pipe_period.bin $(SOURCE_DIR)/Makefile
 $(Q8_PIPE_ROMS): %.z64: $(BUILD_DIR)/%.elf
 	$(N64_SYM) $(filter %.elf,$^) $(filter %.elf,$^).sym
 	$(N64_OBJCOPY) --strip-all $(filter %.elf,$^) $(filter %.elf,$^).stripped
@@ -106,7 +108,7 @@ Q8_PIPE_LINK_SUPPORT = $(BUILD_DIR)/rsp_wfmt_q8_block.o $(BUILD_DIR)/rsp_wfmt_q8
 $(addprefix $(BUILD_DIR)/,$(Q8_PIPE_SCREENSHOT_ROMS:.z64=.elf)): %.elf: %.o $(Q8_PIPE_LINK_SUPPORT) $(BUILD_DIR)/t64_status_romfs.o
 $(BUILD_DIR)/q8_pi_pipe_checkpoint_text_test.elf: $(BUILD_DIR)/q8_pi_pipe_checkpoint_test.o \
     $(Q8_PIPE_LINK_SUPPORT) $(BUILD_DIR)/t64_status_romfs_text.o
-$(BUILD_DIR)/q8_pi_pipe_checkpoint_period_test.elf: $(BUILD_DIR)/q8_pi_pipe_checkpoint_period_test.o \
+$(addprefix $(BUILD_DIR)/,$(Q8_PERIOD_ROMS:.z64=.elf)): %.elf: %.o \
     $(Q8_PIPE_LINK_SUPPORT) $(BUILD_DIR)/t64_status_romfs_text.o
 $(Q8_PIPE_ELFS): LDFLAGS += --wrap=debug_assert_func_f
 $(Q8_CHECKPOINT_ELFS): $(SOURCE_DIR)/q8_pi_checkpoint.ld
@@ -120,7 +122,8 @@ $(BUILD_DIR)/q8_pi_pipe_image_c_test.o: $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi
 $(BUILD_DIR)/q8_pi_pipe_checkpoint_test.o: Q8_CHECKPOINT_FLAG = -DQ8_PI_PIPE_CHECKPOINT
 Q8_PERIOD_FLAGS = -DQ8_PI_PIPE_CHECKPOINT -DQ8_PI_PIPE_PERIOD
 $(BUILD_DIR)/q8_pi_pipe_checkpoint_period_test.o: Q8_CHECKPOINT_FLAG = $(Q8_PERIOD_FLAGS)
-Q8_DENSE_OBJECTS = q8_pi_pipe_dense_test.o q8_pi_pipe_checkpoint_test.o q8_pi_pipe_checkpoint_period_test.o
+$(BUILD_DIR)/q8_pi_pipe_checkpoint_tile_test.o: Q8_CHECKPOINT_FLAG = $(Q8_PERIOD_FLAGS) -DQ8_PI_PIPE_TILE
+Q8_DENSE_OBJECTS = q8_pi_pipe_dense_test.o q8_pi_pipe_checkpoint_test.o $(Q8_PERIOD_ROMS:.z64=.o)
 $(addprefix $(BUILD_DIR)/,$(Q8_DENSE_OBJECTS)): $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi_pipe_mode6.inc \
     $(SOURCE_DIR)/q8_pi_pipe_dense.inc $(SOURCE_DIR)/../common/t64_pi_profile.h
 	@mkdir -p $(dir $@)
@@ -135,7 +138,7 @@ $(BUILD_DIR)/q8_pi_pipe_period.bin: $(SOURCE_DIR)/export_q8_pi_pipe.py $(SOURCE_
 	@mkdir -p $(dir $@)
 	python3 $< --period $@
 
-.PHONY: q8-pi-pipe-host q8-pi-pipe-dense-host q8-pi-pipe-checkpoint-host q8-pi-pipe-period-host
+.PHONY: q8-pi-pipe-host q8-pi-pipe-dense-host q8-pi-pipe-checkpoint-host q8-pi-pipe-period-host q8-pi-pipe-tile-host
 q8-pi-pipe-host: $(BUILD_DIR)/q8_pi_pipe_host $(BUILD_DIR)/q8_pi_pipe.bin
 	$(BUILD_DIR)/q8_pi_pipe_host
 $(BUILD_DIR)/q8_pi_pipe_host: $(Q8_PI_PIPE_SOURCE)
@@ -148,9 +151,13 @@ q8-pi-pipe-checkpoint-host: $(BUILD_DIR)/q8_pi_pipe_checkpoint_host $(BUILD_DIR)
 	$(BUILD_DIR)/q8_pi_pipe_checkpoint_host
 q8-pi-pipe-period-host: $(BUILD_DIR)/q8_pi_pipe_period_host $(BUILD_DIR)/q8_pi_pipe_period.bin
 	$(BUILD_DIR)/q8_pi_pipe_period_host
+q8-pi-pipe-tile-host: $(BUILD_DIR)/q8_pi_pipe_tile_host $(BUILD_DIR)/q8_pi_pipe_period.bin
+	$(BUILD_DIR)/q8_pi_pipe_tile_host
 $(BUILD_DIR)/q8_pi_pipe_checkpoint_host: Q8_CHECKPOINT_FLAG = -DQ8_PI_PIPE_CHECKPOINT
 $(BUILD_DIR)/q8_pi_pipe_period_host: Q8_CHECKPOINT_FLAG = $(Q8_PERIOD_FLAGS)
-$(BUILD_DIR)/q8_pi_pipe_dense_host $(BUILD_DIR)/q8_pi_pipe_checkpoint_host $(BUILD_DIR)/q8_pi_pipe_period_host: $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi_pipe_dense.inc
+$(BUILD_DIR)/q8_pi_pipe_tile_host: Q8_CHECKPOINT_FLAG = $(Q8_PERIOD_FLAGS) -DQ8_PI_PIPE_TILE
+Q8_DENSE_HOSTS = q8_pi_pipe_dense_host q8_pi_pipe_checkpoint_host q8_pi_pipe_period_host q8_pi_pipe_tile_host
+$(addprefix $(BUILD_DIR)/,$(Q8_DENSE_HOSTS)): $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi_pipe_dense.inc
 	@mkdir -p $(dir $@)
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off \
 	    -fsanitize=address,undefined $(Q8_PI_PIPE_FLAGS) -DQ8_PI_PIPE_DENSE $(Q8_CHECKPOINT_FLAG) $< -o $@ -lm

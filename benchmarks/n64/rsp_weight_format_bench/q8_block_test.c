@@ -338,12 +338,14 @@ static bool break_status_ok(uint32_t status, bool interrupt_on_break)
 }
 
 /* Both timed arms must call the same body and load the flag the same way. */
+#ifndef Q8_PI_PIPE_TILE
 static __attribute__((noipa)) void run_pre_rsp(void)
 {
     __rsp_run_async(break_flag);
     rsp_wait();
 }
-#else
+#endif
+#elif !defined(Q8_PI_PIPE_TILE)
 static void run_pre_rsp(void)
 {
 #ifdef __mips__
@@ -530,7 +532,9 @@ int main(void)
 #ifdef __mips__
 #ifdef Q8_PREINTERLEAVED
     t64_crash_recovery_install();
-#ifdef Q8_PI_PIPE_PERIOD
+#ifdef Q8_PI_PIPE_TILE
+    t64_status_init("q8_pi_tile", T64_BUILD_SHA);
+#elif defined(Q8_PI_PIPE_PERIOD)
     t64_status_init("q8_pi_period", T64_BUILD_SHA);
 #elif defined(Q8_PI_PIPE_CHECKPOINT)
     t64_status_init("q8_pi_checkpoint", T64_BUILD_SHA);

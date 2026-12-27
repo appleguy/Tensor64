@@ -75,8 +75,28 @@ static unsigned period_checkpoint_tile(unsigned bytes)
 }
 #endif
 
+#ifdef Q8_PI_PIPE_TILE
+enum pipe_tile_arm { PIPE_TILE_SERIAL, PIPE_TILE_ORIGINAL, PIPE_TILE_RETIMED };
+
+/* Frozen .210 forecast, indexed by the incoming band. Unsplit bands are zero. */
+static const uint8_t retimed_tile[PIPE_BANDS] = {
+     0, 33, 23, 35,  0, 44, 32, 24,
+    36,  0, 44, 32, 25, 36,  0, 42,
+    31, 25, 37,  0, 42, 30, 27, 38,
+     0, 41, 29, 28, 38,  0, 39, 28,
+    28, 40,  0, 39, 27, 29, 38,  0,
+    38, 26, 30, 41,  0, 37, 26, 31,
+    43,  0, 36, 25, 32, 44,  0, 36,
+    24, 32, 44,  0, 35, 23, 33,  0,
+};
+#endif
+
 static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
-                                   pipe_checkpoint checkpoints[PIPE_BANDS])
+                                   pipe_checkpoint checkpoints[PIPE_BANDS]
+#ifdef Q8_PI_PIPE_TILE
+                                   , enum pipe_tile_arm arm
+#endif
+                                   )
 {
 #ifndef Q8_PI_PIPE_PERIOD
     /* Frozen first-fragment service plus 2500 Count, rounded up to the next
@@ -90,8 +110,13 @@ static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
         if (plans[band].count != 2)
             continue;
 #ifdef Q8_PI_PIPE_PERIOD
+        unsigned tile = period_checkpoint_tile(plans[band].chunks[0].bytes);
+#ifdef Q8_PI_PIPE_TILE
+        if (arm == PIPE_TILE_RETIMED)
+            tile = retimed_tile[band];
+#endif
         checkpoints[band] = (pipe_checkpoint){
-            .band = band, .tile = period_checkpoint_tile(plans[band].chunks[0].bytes),
+            .band = band, .tile = tile,
             .plan = &plans[band],
         };
 #else
@@ -155,6 +180,9 @@ bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS]
 #ifdef Q8_PI_PIPE_CHECKPOINT
               , pipe_checkpoint checkpoints[PIPE_BANDS]
 #endif
+#ifdef Q8_PI_PIPE_TILE
+              , bool overlap
+#endif
               )
 {
     if (!launch_chunk(0, &plans[0].chunks[0], true, &bands[0].transfer[0]) ||
@@ -175,6 +203,9 @@ bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS]
 #ifdef Q8_PI_PIPE_CHECKPOINT
                                             , probe->tile, probe
 #endif
+#ifdef Q8_PI_PIPE_TILE
+                                            , overlap
+#endif
                                             );
 #ifdef Q8_PI_PIPE_CHECKPOINT
         if (probe->result == PROBE_ERROR)
@@ -191,6 +222,14 @@ bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS]
     return true;
 }
 
+#ifdef Q8_PI_PIPE_TILE
+static bool pipe_tile_ok(const reduce_ticks *t, bool overlap)
+{
+    return t->launches == TILES && t->reads == TILES && t->early == (overlap ? TILES - 1 : 0) &&
+           t->total == t->setup + t->sp_in + t->run_wait + t->sp_out + t->reduce + t->probe + t->winner;
+}
+#endif
+
 static void pipe_report_band(unsigned pass, unsigned band, const pipe_plan *plan, const pipe_band *t)
 {
     REPORT("Q8PIPE,BAND,pass=%u,band=%u,slot=%u,chunks=%u,first_part=%u,"
@@ -199,6 +238,14 @@ static void pipe_report_band(unsigned pass, unsigned band, const pipe_plan *plan
            (unsigned long)t->compute.start, (unsigned long)t->compute.end,
            (unsigned long)t->compute.sp_in, (unsigned long)t->compute.run_wait,
            (unsigned long)t->compute.sp_out, (unsigned long)t->compute.reduce, t->winner);
+#ifdef Q8_PI_PIPE_TILE
+    const reduce_ticks *ticks = &t->compute;
+    REPORT("Q8PIPE,TILE,pass=%u,band=%u,setup=%lu,probe=%lu,winner_count=%lu,"
+           "launches=%u,reads=%u,early=%u,fill=%d,drain=%d\n",
+           pass, band, (unsigned long)ticks->setup, (unsigned long)ticks->probe,
+           (unsigned long)ticks->winner, ticks->launches, ticks->reads, ticks->early,
+           ticks->reads > 0, ticks->reads == TILES);
+#endif
     for (unsigned issue = 0; issue < plan->count; ++issue) {
         const pipe_chunk *c = &plan->chunks[issue];
         const pipe_transfer *x = &t->transfer[issue];
