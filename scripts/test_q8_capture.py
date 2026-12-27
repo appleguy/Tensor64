@@ -444,6 +444,25 @@ class Capture(unittest.TestCase):
         self.assertEqual(data["terminal"], sd.FALLBACK)
         self.invoke("idle", output=IDLE, start="sd", after=self.out / "capture.json")
 
+    def test_sd_tick_replay_uses_each_arm_observations(self):
+        import q8_sd_replay
+        result, inputs = q8_sd_replay.compare(sd_fixture())
+        self.assertEqual(len(result["samples"]), 8)
+        self.assertEqual(len(inputs), 8)
+        self.assertEqual(result["pairs"][0]["background_bytes"], 0)
+        self.assertEqual(result["pairs"][1]["background_bytes"], 2**21)
+        # The fixture omits idle time, so early readiness alone saves no wall.
+        self.assertEqual(result["pairs"][0]["saved_count"], 0)
+        self.assertLess(result["pairs"][0]["band_first_ready"], result["pairs"][0]["full_first_ready"])
+        for case, actual in zip(inputs, result["samples"]):
+            self.assertEqual(case["observed_ticks"][6], actual["seventh_head"])
+            self.assertEqual(case["band_ready_ticks"][-1], actual["last_ready"])
+            self.assertEqual(actual["legacy_wall_residual"], actual["total"]-actual["legacy_total"])
+        sd = runner.logs.q8_sd_log
+        text = ("\n".join([sd.BOOT, "SDOV,UNSUPPORTED,reason=extent", sd.FALLBACK])+"\n").encode()
+        with self.assertRaisesRegex(ValueError, "unavailable"):
+            q8_sd_replay.compare(text)
+
     def test_sd_invalid_progress_or_timing(self):
         data = sd_fixture()
         for old, new in [(b"jobs=63", b"jobs=64"), (b"head=7", b"head=8"),
