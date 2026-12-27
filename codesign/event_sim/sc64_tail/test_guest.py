@@ -10,7 +10,7 @@ from .publication import calibrate, card_service, score, slow_contrasts
 from .continuation import compare_chain, prices, residual_metrics
 from .partition import COST_NS, prices as media_prices, recut
 from .analyze import shape
-from .phase_chain import average_dat
+from .phase_chain import average_dat, residuals
 
 
 def serial():
@@ -71,6 +71,31 @@ class GuestTest(unittest.TestCase):
         b["trace"]["jobs"][5]["job"] = 4
         with self.assertRaises(ValueError):
             average_dat([a, b], 10)
+
+    def test_phase_comparison_pairs_before_scoring_poll_lag(self):
+        common = dict.fromkeys(("total_count b_pub a_end consumer_count gate_count exposed_pi_count "
+                                "b_first_pi b_last_head tail_count polls look_count b_end c_pub "
+                                "c_first_head c_first_ready c_end d_last_head").split(), 20)
+        pub = dict(first=0, band=0, ack_sectors=0, head=0, start=0, end=3)
+        model = dict(summary=common, plan=dict(partition=144), transfers=[dict(end=10)],
+                     publications=[pub], launch_ids=[7, 8],
+                     jobs=[dict(job=i, dat_ns=80, gap_ns=90, observed=20, raw_close=18) for i in range(40)])
+        cases = []
+        for idx, shift in [(0, -2), (7, 4)]:
+            jobs = [dict(job=i, dat_ns=100, gap_ns=110, endpoint_count=[16+shift, 18+shift],
+                         observed_count=20+shift) for i in range(40)]
+            cases.append(dict(common, arm="k144", case=f"k144_{idx}", watch={"on": 1},
+                              sectors_per_descriptor=shape(144), trace=dict(jobs=jobs),
+                              observed_ticks=[20+shift]*40, launch_ids=[7, 9], first_ready=15,
+                              d_last_head=20+shift, publications=[pub]))
+        capture = dict(cases=cases, trace_usable=True)
+        m = residuals(model, capture, 144)["metrics"]
+        self.assertEqual((m["raw_lo"], m["raw_hi"], m["read_lag_lo"], m["read_lag_hi"]), (-1, 1, 0, 2))
+        self.assertEqual((m["launch_misses"], m["pub_band_misses"]), (4, 0))
+        self.assertEqual((m["dat_delta"], m["gap_delta"]), (37.5, 36.5625))
+        cases[1]["case"] = "k144_0"
+        with self.assertRaises(ValueError):
+            residuals(model, capture, 144)
 
     def test_partition_boundary_is_inclusive_and_ack_is_local(self):
         for shape, sector, second in zip(guest.PARTITIONS, (1382, 1424, 1479), (2, 2, 1)):

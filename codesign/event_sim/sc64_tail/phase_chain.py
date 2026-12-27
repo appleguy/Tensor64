@@ -6,10 +6,12 @@ from statistics import mean
 import sys
 
 if __package__:
-    from .analyze import check, shape
+    from .analyze import COUNT_PER_TICK as C, check, shape
+    from .analyze_guest import compare, compare_raw
     from .partition import host_costs, prepare, prices, replay
 else:
-    from analyze import check, shape
+    from analyze import COUNT_PER_TICK as C, check, shape
+    from analyze_guest import compare, compare_raw
     from partition import host_costs, prepare, prices, replay
 
 PREFIXES = (144, 160, 176, 204)
@@ -54,16 +56,73 @@ def metrics(run):
                 polls=row["polls"], trace_edges=row["trace_changes"], minfill=row["minfill"])
 
 
+def residuals(run, capture, k):
+    """Keep the two recorder alignments separate until the final paired mean."""
+    arm = f"k{k}"
+    pair = [c for c in capture["cases"] if c["arm"] == arm]
+    idx = PREFIXES.index(k)
+    check([c["case"] for c in pair] == [f"{arm}_{idx}", f"{arm}_{7-idx}"] and
+          all(c["watch"]["on"] and tuple(c["sectors_per_descriptor"]) == shape(k) for c in pair)
+          and run["plan"]["partition"] == k, "incorrect case order or shape")
+    guest = compare(run, pair)
+    raw = compare_raw(run, capture, arm)
+    publications = {}
+    for c in pair:
+        publications[c["case"]] = [
+            {key: a[key]-b[key] for key in ("first", "band", "ack_sectors", "head", "start", "end")}
+            for a, b in zip(c["publications"], run["publications"], strict=True)]
+    deltas = guest["delta"]
+    wall = mean(c["total_count"] for c in pair)
+    raw_lo, raw_hi = (mean(v[-1]["raw_close"][i] for v in raw.values()) for i in range(2))
+    dat = [mean(v[j]["dat_ns"] for v in raw.values())*C/10 for j in range(40)]
+    gap = [mean(v[j]["gap_ns"] for v in raw.values())*C/10 for j in range(1, 40)]
+    last = deltas["d_last_head"]
+    out = dict(wall=wall, wall_delta=deltas["total_count"], wall_spread=abs(pair[0]["total_count"]-pair[1]["total_count"]),
+               first_delta=mean(c["first_ready"] for c in pair)-run["transfers"][0]["end"],
+               raw_lo=raw_lo, raw_hi=raw_hi, head_delta=last, tail_delta=deltas["tail_count"],
+               read_lag_lo=last-raw_hi, read_lag_hi=last-raw_lo, head_mae=guest["head_mae"],
+               dat_delta=sum(dat), gap_delta=sum(gap), dat_mae=mean(map(abs, dat)),
+               pub_band_misses=sum(p["band"] != 0 for case in publications.values() for p in case),
+               launch_misses=sum(len(v) for c in guest["launches"].values() for v in c.values()),
+               launches=mean(len(c["launch_ids"]) for c in pair))
+    for i, label in enumerate("abcd"):
+        out[label+"_dat_delta"] = sum(dat[10*i:10*(i+1)])
+    return dict(metrics=out, guest=guest, publications=publications, raw=raw)
+
+
+def score(shift, direct, capture):
+    check(capture["mode"] == "image_c" and capture["timing_usable"] and capture["trace_usable"],
+          "require clean image C case and trace")
+    flat, results = {}, {}
+    for tag, forecast in (("shift", shift), ("direct", direct)):
+        check(forecast["direct"] == (tag == "direct"), "wrong forecast")
+        for k in PREFIXES:
+            key = f"{tag}_k{k}"
+            entry = results[key] = residuals(forecast["runs"][str(k)], capture, k)
+            m, ref = entry["metrics"], results[f"{tag}_k144"]["metrics"]
+            m.update(wall_minus_144=m["wall"]-ref["wall"],
+                     contrast_error=m["wall_delta"]-ref["wall_delta"])
+            flat.update({key+"_"+f: v for f, v in m.items()})
+    return dict(metrics=flat, comparisons=results)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("build", type=Path)
-    p.add_argument("control", type=Path, help="older paired recorder tile control")
-    p.add_argument("compact", type=Path, help="three-layout partition capture")
-    p.add_argument("isolated", type=Path, help="standalone K sweep")
+    p.add_argument("build", type=Path, nargs="?")
+    p.add_argument("control", type=Path, nargs="?", help="older paired recorder tile control")
+    p.add_argument("compact", type=Path, nargs="?", help="three-layout partition capture")
+    p.add_argument("isolated", type=Path, nargs="?", help="standalone K sweep")
+    p.add_argument("--score", type=Path, nargs=3, metavar=("SHIFT", "DIRECT", "OBSERVED"),
+                   help="score both frozen forecasts against a four-layout physical capture")
     p.add_argument("--prepare", action="store_true")
     p.add_argument("--direct", action="store_true", help="use isolated DAT without active adjustment")
     p.add_argument("--stream", action="store_true", help="pass chip output for each K in ascending order")
     args = p.parse_args()
+    if args.score:
+        print(json.dumps(score(*(json.loads(f.read_text()) for f in args.score)), indent=2))
+        return
+    if not all((args.build, args.control, args.compact, args.isolated)):
+        p.error("expected build, control, compact and isolated paths")
     control, compact, isolated = (json.loads(f.read_text()) for f in (args.control, args.compact, args.isolated))
     control["cases"] = [c for c in control["cases"] if c["arm"] == "tile" and c["watch"]["on"]]
     check(len(control["cases"]) == 2, "missing recorded controls")

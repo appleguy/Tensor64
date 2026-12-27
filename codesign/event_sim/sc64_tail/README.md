@@ -189,4 +189,6 @@ python3 -B phase_chain.py "$BUILD" "$CHAIN_TILE_WATCH_JSON" "$PARTITION_JSON" "$
 
 The default model adds each isolated change relative to K144 to the recorded active K144 service for the matching descriptor. The optional `--direct` argument on all three calls uses absolute isolated service. These forecasts need no four-expert K160, K176 or K204 observations. A PI read is the simulated CPU's only source of list progress.
 
+After the measured sweep, run `python3 -B phase_chain.py --score "$SHIFT_FORECAST" "$DIRECT_FORECAST" "$CHAIN_PHASE_JSON"`. The score uses measured minus predicted Count. It keeps both marker limits for raw close, reverses those limits for post-close observation lag and lists the added and missed prefix IDs in each repeat. A zero count error can still conceal a different launch set.
+
 Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248 and .259
