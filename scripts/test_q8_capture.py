@@ -239,13 +239,15 @@ class Capture(unittest.TestCase):
         self.assertEqual(self.link.aux, [runner.PING, runner.HALT])
         prior = self.out / "capture.json"
         saved = prior.read_text()
-        with patch.object(runner, "READ_CHUNK", 16384):
-            r = self.invoke("pi", start="pi", resume=prior, output=pi_fixture(), label="resume")
+        r = self.invoke("pi", start="pi", resume=prior, output=pi_fixture(), label="resume")
         self.assertEqual(self.link.aux, [runner.PING, runner.REBOOT])
         self.assertTrue(r["readback_verified"])
         self.assertEqual(r["state"], "pi")
         self.assertNotIn(b"M", [c for c, _, _ in self.link.writes])
-        self.assertTrue(all(n <= 16384 for c, _, n in self.link.writes if c == b"m"))
+        self.assertTrue(all(n + 8 < 3570 for c, _, n in self.link.writes if c == b"m"))
+        self.assertEqual([a for c, a, _ in self.link.writes
+                          if c == b"m" and a >= runner.SAVE_REGION[0]],
+                         list(range(0x03fe0000, 0x03fe8000, 2048)) * 2)
         self.assertEqual(prior.read_text(), saved)
         for fault in ("resident", "save_type"):
             with self.assertRaises(ValueError):
