@@ -42,7 +42,18 @@ LONG_NAMES = ("c33_0","l33_1","c43_2","l43_3","c23_4","l23_5",
               "l23_6","c23_7","l43_8","c43_9","l33_10","c33_11")
 LONG_PLANS = (DEPTH_PLANS[0].replace("/".join(DEPTH_NAMES), "/".join(LONG_NAMES)),
               "SDOV,RANK_PLAN,used=63/63/127/127/55/55/55/55/127/127/63/63")
-DEEP = frozenset(DEPTH_NAMES + LONG_NAMES)
+CHOICE_NAMES = ("b33_0","r33_1","t33_2","b43_3","r43_4","t43_5",
+                "t43_6","r43_7","b43_8","t33_9","r33_10","b33_11")
+CHOICE_PLANS = (DEPTH_PLANS[0].replace("/".join(DEPTH_NAMES), "/".join(CHOICE_NAMES)),
+                "SDOV,RANK_PLAN,used=63/63/63/127/127/127/127/127/127/63/63/63")
+DEEP = frozenset(DEPTH_NAMES + LONG_NAMES + CHOICE_NAMES)
+
+
+def carry_mask(name):
+    """Derive policy independently of both the reported mask and PI order."""
+    if name in CHOICE_NAMES:
+        return {"b": 0, "r": 8, "t": 14}[name[0]]
+    return 15 if name in LONG_NAMES and name.startswith("l") else 0
 
 
 def depth(name):
@@ -165,6 +176,18 @@ def read(rows, name):
             <= t["join_hi"] <= t["switch_lo"] < t["switch_hi"] <= t["demand_lo"] < t["demand_hi"] < 2**31
             or t["second_lo"]-t["post_hi"] < window.SECOND or t["router_lo"]-t["post_hi"] < window.OBSERVE):
         raise ValueError("incorrect early-list timing, switch or terminal HEAD")
+    choice = {}
+    if name in CHOICE_NAMES:
+        c = sd.record(next(rows, ""), "CHOICE", "case code ranks lo hi mask")
+        a, b, _, _ = hot(name)
+        slots = DEPTH_SLOTS[0][:a] + DEPTH_SLOTS[1][:b]
+        for k in ("lo", "hi"):
+            c[k] = (c[k]-base) & sd.MASK
+        if (c["case"] != name or c["code"] != 125*a + 25*b
+                or c["ranks"] != carry_mask(name) or c["mask"] != sum(1 << s for s in slots)
+                or not t["switch_lo"] <= c["lo"] < c["hi"] <= t["switch_hi"]):
+            raise ValueError("incorrect rank choice, lookup window or landing mask")
+        choice["choice"] = c
     polls = _polls(rows, name, t, base)
     pubs, routes = [], []
     for _ in range(7):
@@ -182,7 +205,8 @@ def read(rows, name):
             routes.append(dict(piece, publication=len(pubs)))
     early = _trains(rows, name, t, base)
     _landing(rows, name, "post")
-    return dict(origin_count=base, timing=t, polls=polls, publications=pubs, routes=routes, transfers=early)
+    return dict(origin_count=base, timing=t, polls=polls, publications=pubs, routes=routes,
+                transfers=early, **choice)
 
 
 def finish(case, early):

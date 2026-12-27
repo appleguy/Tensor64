@@ -405,7 +405,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         offset = bridge_state["b_bytes"] if bundle and bridge else 0
         part = int(offset != 0)
         upper_joined = 0
-        longer_first = handoff and name in handoff.LONG_NAMES and name.startswith("l")
+        longer_first = handoff and bool(handoff.carry_mask(name) & (1 << bundle))
         for band, size in enumerate(sd.SIZES):
             index = bundle*BANDS + band
             end = sum(sd.SIZES[:band+1])
@@ -1134,7 +1134,8 @@ def _chain_tile(rows, name, hot=False):
 
 def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False,
                  partition=False, phase_cuts=False, balance=False, resident=False, all_hot=False,
-                 distinct=False, prefix=False, handoff=None, rank=False, depth_sweep=False, long_first=False):
+                 distinct=False, prefix=False, handoff=None, rank=False, depth_sweep=False, long_first=False,
+                 choice=False):
     rows = _PeekRows(lines) if probes or handoff else iter(lines)
     resident = resident or prefix or bool(handoff)
     phase_cuts = phase_cuts or distinct
@@ -1147,13 +1148,15 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         if handoff:
             names, clear = handoff.RANK_NAMES if rank else handoff.NAMES, PREFIX_CLEAR
             if depth_sweep:
-                names = handoff.LONG_NAMES if long_first else handoff.DEPTH_NAMES
+                names = (handoff.CHOICE_NAMES if choice else
+                         handoff.LONG_NAMES if long_first else handoff.DEPTH_NAMES)
             if watch:
                 names = handoff.WATCH_NAMES
             lengths = "/".join(str(handoff.demand(name)) for name in names)
             plans = tuple(p.replace("/".join(PREFIX_NAMES), "/".join(names))
                           .replace("40/39/39/40", lengths)
-                          for p in PREFIX_PLANS[:-1]) + (handoff.LONG_PLANS if long_first else
+                          for p in PREFIX_PLANS[:-1]) + (handoff.CHOICE_PLANS if choice else
+                                                         handoff.LONG_PLANS if long_first else
                                                          handoff.DEPTH_PLANS if depth_sweep else
                                                          handoff.RANK_PLANS if rank else (handoff.PLAN,))
             if watch:
