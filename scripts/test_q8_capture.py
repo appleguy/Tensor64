@@ -150,6 +150,38 @@ def phase_fixture(fallback=False, mixed=False, anchor=False, dither=False, holdo
     return ("\n".join(rows) + "\n").encode()
 
 
+def pipe_fixture():
+    rows = test_q8_band.TimingLog.capture()[:10] + [
+        "Q8PIPE,PREP,start=120,end=150,total=30",
+        "Q8PIPE,BOARD,cart_a=0x10080000,cart_b=0x100a0000,bytes=104448,scale_offset=98304,"
+        "slot_a=0x2f800,slot_b=0x4a000,lat=64,pwd=18,pgs=7,rls=3"]
+
+    def stamp(value):
+        return (value - 52) % 2**32
+
+    for p, mode in enumerate(("serial", "overlap", "overlap", "serial")):
+        launches, joins, computes = [0], [6], []
+        for i in range(8):
+            t = joins[i] + (30 if mode == "overlap" and i > 0 else 100) + 4
+            computes.append(t + (8 if mode == "overlap" and i < 7 else 0))
+            if i < 7:
+                launches.append(t if mode == "overlap" else t + 72)
+                joins.append(t + (79 if mode == "overlap" else 78))
+        total = computes[-1] + 73
+        key = f"pass={p},mode={mode}"
+        rows.append(f"Q8PIPE,CASE,{key},start={stamp(0)},end={stamp(total)},total={total},"
+                    "vi_in=520,vi_out=9,pi_status=0x0,sp_status=0x3,ok=1")
+        for i, (a, j, c) in enumerate(zip(launches, joins, computes)):
+            wait = 30 if mode == "overlap" and i > 0 else 100
+            rows.append(f"Q8PIPE,BAND,pass={p},band={i},slot={i % 2},launch_lo={stamp(a)},"
+                        f"len_lo={stamp(a+4)},launch_hi={stamp(a+5)},"
+                        f"compute_lo={stamp(c)},compute_hi={stamp(c+70)},"
+                        f"join_lo={stamp(j)},join_hi={stamp(j+wait)},wait={wait},join_status=0x1,"
+                        f"sp_in=11,run_wait=15,sp_out=3,reduce=32,winner={15 if i % 2 == 0 else 31}")
+        rows.append(f"Q8PIPE,CHECK,{key},bytes=0,logit_bits=0")
+    return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
+
+
 def engine_fixture():
     sd, engine = runner.logs.q8_sd_log, runner.logs.q8_sd_engine
     lines = [sd.BOOT, engine.PLAN, "SDOV,FILE,lba=4096,sectors=2448,contiguous=1,block=1",
@@ -439,6 +471,7 @@ class Capture(unittest.TestCase):
                        "volume": b"T64STATUS1T64WORK1volume",
                        "join": b"T64STATUS1T64WORK1join",
                        "engine": b"T64STATUS1T64WORK1engine",
+                       "pipe": b"T64STATUS1T64WORK1pipe",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
                        "holdout": b"T64STATUS1T64WORK1holdout",
@@ -652,6 +685,35 @@ class Capture(unittest.TestCase):
             runner.logs.verify("reduce", text)
         with self.assertRaisesRegex(ValueError, "packing"):
             runner.logs.verify("pack", reducer())
+
+    def test_pipe_fill_drain_and_prep_once(self):
+        data = self.invoke("pipe", output=pipe_fixture())["result"]
+        self.assertEqual(data["serial"]["compute"], 560)
+        self.assertEqual(data["overlap"]["drain"], 70)
+        self.assertEqual(data["overlap"]["first_fill"], 106)
+        self.assertEqual(data["saved"]["wait"], 7 * 70)
+        self.assertEqual(data["overlap"]["with_prep"] - data["overlap"]["wall"], 30)
+        self.assertEqual(data["saved"]["wall"], data["saved"]["with_prep"])
+        self.assertEqual(len(data["cases"][1]["conditional"]["waits"]), 7)
+        for mode in ("serial", "overlap"):
+            m = data[mode]
+            self.assertEqual(m["wall"], sum(m[k] for k in ("launch", "compute", "wait", "other")))
+        self.invoke("idle", output=IDLE, start="pipe", after=self.out / "capture.json")
+
+    def test_pipe_rejects_misordered_schedule_and_numeric_faults(self):
+        raw = pipe_fixture()
+        for old, new in ((b"slot=0", b"slot=1"), (b"winner=15", b"winner=31"),
+                         (b"pass=1,mode=overlap", b"pass=1,mode=serial"),
+                         (b"sp_status=0x3", b"sp_status=0x43"), (b"wait=100", b"wait=99"),
+                         (b"bytes=0,", b"bytes=1,"), (b"logit_bits=0", b"logit_bits=3"),
+                         (b"join_status=0x1", b"join_status=0x4"), (b"reduce=32", b"reduce=60"),
+                         (b"slot_b=0x4a000", b"slot_b=0x2f800"), (b"total=30", b"total=31"),
+                         (b"launch_lo=130,", b"launch_lo=127,"), (b"Q8PIPE,END", b"Q8,END")):
+            with self.subTest(old=old):
+                changed = raw.replace(old, new, 1)
+                self.assertNotEqual(raw, changed)
+                with self.assertRaises(ValueError):
+                    runner.logs.verify("pipe", changed)
 
     def test_engine_recorder_and_poll_domains(self):
         data = self.invoke("engine", output=engine_fixture())["result"]
