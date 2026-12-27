@@ -105,7 +105,7 @@ def calibration_ids(path, tk, bos, docs, tokens, chars=1200):
     raise ValueError(f'only {len(ids)} calibration documents in {path}')
 
 
-def second_moments(model, linears, ids, batch=16):
+def second_moments(model, linears, ids, batch=16, experts=None):
     """E[x x^T] of each linear's input over the calibration tokens, and the row count behind it."""
     import torch
     H, rows, hooks = {}, {}, []
@@ -116,15 +116,32 @@ def second_moments(model, linears, ids, batch=16):
             H[name] = H.get(name, 0) + x.T @ x
             rows[name] = rows.get(name, 0) + len(x)
         return f
+
+    def expert_hook(name):
+        # Stacked Mixtral experts: each expert sees only the tokens routed to it. Unrouted experts get no entry.
+        def f(module, args):
+            state, index = args[0].detach().reshape(-1, args[0].shape[-1]), args[1]
+            for e in range(module.num_experts):
+                x = state[(index == e).any(-1)]
+                if not len(x):
+                    continue
+                gate, up = torch.nn.functional.linear(x, module.gate_up_proj[e]).chunk(2, dim=-1)
+                for key, v in ((f'{name}.{e}.gate_up', x), (f'{name}.{e}.down', module.act_fn(gate) * up)):
+                    v = v.double()
+                    H[key] = H.get(key, 0) + v.T @ v
+                    rows[key] = rows.get(key, 0) + len(v)
+        return f
     for name, module in linears.items():
         hooks.append(module.register_forward_pre_hook(hook(name)))
+    for name, module in (experts or {}).items():
+        hooks.append(module.register_forward_pre_hook(expert_hook(name)))
     device = next(model.parameters()).device
     with torch.inference_mode():
         for a in range(0, len(ids), batch):
             model(input_ids=torch.tensor(ids[a:a + batch], device=device), use_cache=False)
     for h in hooks:
         h.remove()
-    assert set(H) == set(linears), ('calibration never reached', sorted(set(linears) - set(H)))
+    assert set(linears) <= set(H), ('calibration never reached', sorted(set(linears) - set(H)))
     return {n: (H[n] / rows[n]).cpu().numpy() for n in H}, rows
 
 
@@ -156,8 +173,11 @@ def w4_weights(model, tied, calib=None):
     factor = out is None and hasattr(embed, 'A') and hasattr(embed, 'B')
     table = embed.A.weight if factor else out.weight
     assert factor or embed.weight is table, 'the proxy expects a tied table'
-    # Stacked expert weights (Mixtral in transformers 5) are not nn.Linear: refuse rather than leave them in FP32.
-    stacked = [n for n, p in model.named_parameters() if p.ndim >= 3 and p.numel() >= 1 << 22]
+    # Stacked expert weights (Mixtral in transformers 5) are not nn.Linear and are rounded expert by expert below.
+    # Refuse any other large stacked weight rather than leave it in FP32.
+    experts = {n: m for n, m in model.named_modules() if type(m).__name__ == 'MixtralExperts'}
+    handled = {f'{n}.{k}' for n in experts for k in ('gate_up_proj', 'down_proj')}
+    stacked = [n for n, p in model.named_parameters() if p.ndim >= 3 and p.numel() >= 1 << 22 and n not in handled]
     assert tied == 'fp32' or not stacked, ('W4 proxy would leave stacked weights unrounded', stacked[:4], len(stacked))
     done, kept = {}, []
     same = lambda w: w                                  # 'fp32' is the control: folding and hooks, no rounding
@@ -171,7 +191,7 @@ def w4_weights(model, tied, calib=None):
         assert tied != 'fp32' and not all8 and not any(hasattr(m, 'lora_delta') for m in model.modules())
         linears = {n: m for n, m in model.named_modules() if isinstance(m, torch.nn.Linear) and m.weight is not table
                    and m.weight.shape[0] >= 32 and m.weight.shape[1] >= 64}
-        H, rows = second_moments(model, linears, calib)
+        H, rows = second_moments(model, linears, calib, experts=experts)
     exponent = lambda w: qat.choose_exponent(qat.tile_scales(w), None)
     with torch.no_grad():
         folded = []
@@ -195,12 +215,37 @@ def w4_weights(model, tied, calib=None):
             else:
                 value, done[name] = gptq(w, H[name])     # raises outside the console's exponents (0, 1)
                 w.copy_(value)
-        info = dict(tied=tied, w4_matrices=len(done), w4_parameters=sum(model.get_submodule(n).weight.numel() for n in done),
+        parameters = sum(model.get_submodule(n).weight.numel() for n in done)
+        unrouted, expert_matrices, expert_parameters = [], 0, 0
+        for name, module in experts.items():
+            half = module.gate_up_proj.shape[1] // 2
+            for e in range(module.num_experts):
+                # gate and up are separate matrices in the checkpoint, so each gets its own exponent
+                for part, w, key in (('gate', module.gate_up_proj[e, :half], 'gate_up'),
+                                     ('up', module.gate_up_proj[e, half:], 'gate_up'),
+                                     ('down', module.down_proj[e], 'down')):
+                    label, key = f'{name}.{e}.{part}', f'{name}.{e}.{key}'
+                    if H is not None and key in H:
+                        value, done[label] = gptq(w, H[key])
+                    else:                       # never routed in calibration: same W4 grid, plain rounding
+                        if H is not None:
+                            unrouted.append(label)
+                        done[label] = exponent(w)
+                        value = w4(w)
+                    w.copy_(value)
+                    expert_matrices += 1
+                    expert_parameters += w.numel()
+        info = dict(tied=tied, w4_matrices=len(done), w4_parameters=parameters + expert_parameters,
                     fp32_linears=kept, max_exponent=max(done.values()), over_exponent_1=[n for n, e in done.items() if e > 1])
         if all8:
             info['body_bits'] = 8
+        if experts:
+            routed = [v for k, v in (rows if H is not None else {}).items() if k.endswith('.down')]
+            info.update(expert_matrices=expert_matrices, expert_parameters=expert_parameters, router_gate='fp32',
+                        expert_calibration_rows=[min(routed), max(routed)] if routed else None,
+                        expert_matrices_without_gptq=unrouted)
         if H is not None:
-            info.update(rounding='gptq act damp 0.01 blend 1', calibration_rows=[min(rows.values()), max(rows.values())])
+            info.update(rounding='gptq act damp 0.01 blend 1', calibration_rows=[min(rows[n] for n in linears), max(rows[n] for n in linears)])
         if factor:
             b = embed.B
             if tied != 'w4':
