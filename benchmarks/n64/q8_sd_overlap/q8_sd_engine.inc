@@ -8,7 +8,7 @@ typedef struct {
     bool stable;
 } engine_run;
 
-#ifndef SDOV_WATCH
+#if !defined(SDOV_WATCH) || defined(SDOV_SCAN)
 static engine_poll engine_log[ENGINE_POLLS];
 #endif
 static _Alignas(16) uint16_t engine_words[2 * ENGINE_EVENTS];
@@ -157,7 +157,7 @@ static void engine_dump(const char *name, const engine_run *r, bool record)
     for (unsigned i = 0; i < 2; ++i)
         debugf("MARK,%s,tag=0x%04x,lo=%lu,hi=%lu\n", name, OPEN_TAG+i,
                (unsigned long)r->mark[i].start, (unsigned long)r->mark[i].end);
-#ifndef SDOV_WATCH
+#if !defined(SDOV_WATCH) || defined(SDOV_SCAN)
     for (unsigned i = 0; i < r->polls; ++i) {
         const engine_poll *p = &engine_log[i];
         debugf("SDOV,POLL,case=%s,index=%u,lo=%lu,hi=%lu,status=0x%08lx\n", name, i,
