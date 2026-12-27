@@ -42,10 +42,18 @@ the partial trace and observed state. Record who owns recovery.
   blanking on one status screen. Compare like phases before inferring
   profiler overhead. Check [recorder completeness](../../../codesign/event_sim/sc64_trace.py)
   against printed events as well as overflow flags.
+  For a mixed transfer, sample before launch, between requests and after
+  completion. Compare both directions against the programmed edge. The
+  [370/112 trial](https://studio.scottgoodson.com:15201/#/experiments/9/runs/b2d7fc00310c4ec4903a68fa3b976ed1)
+  showed a later change in read pauses than the programmed timing implied.
+  Check the VI edge independently before assigning that residual to PI.
 - For SD, distinguish publication, observed head, PI delivery and consumer
   readiness. A batch shares the observation time. [Fixed replay](../../../scripts/q8_sd_replay.py)
   can reproduce final wall time yet miss a burst at first release. Use
   [feedback](../../../codesign/event_sim/image_c_sd_feedback.py) when moving polls.
+  Hold competing bytes and addresses fixed across burst sizes. Record empty
+  polls too. In the [16/32/64 KiB trial](https://studio.scottgoodson.com:15201/#/experiments/9/runs/fd057058dc89426cac14cd6e6882a12d)
+  first data arrived earlier at 32 KiB while wall time barely moved.
 
 ## Check the actual entry point
 
@@ -55,7 +63,10 @@ the partial trace and observed state. Record who owns recovery.
   An AUX boot also depends on the currently running guest. Account for
   autonomous guest crash recovery separately from host cleanup.
 - The [Q8 operator entry point](../../../scripts/run_q8_mac.py) streams
-  replay code to the Mac and keeps the reservation identity. With the
+  code to the Mac and keeps the reservation identity. Set the same
+  `T64_Q8_REVISION` to the reviewed commit for replay, capture and restore.
+  This isolates the operator from subsequent edits to fixture readers.
+  The launcher itself must still match that commit. With the
   tested serial path, 496 data bytes plus the reply header fit one packet.
   After a timeout between upload and boot, the operator can verify staged
   bytes against the original receipt before resuming. No blind restaging.
