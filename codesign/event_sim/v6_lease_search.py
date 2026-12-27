@@ -11,6 +11,7 @@ from dataclasses import replace
 from functools import lru_cache, partial
 from itertools import product
 import json
+from math import isclose
 from multiprocessing import get_context
 from os import cpu_count
 from platform import node
@@ -345,6 +346,45 @@ def evaluate(_, data, args):
                                             for trial in rows for d,s,k in trial})
                                 for tag,rows in history.items()}
     print(json.dumps(out,separators=(",",":"),allow_nan=False))
+
+
+def report(root):
+    """Reconcile phase accounting and compare the constant schedule to search."""
+    tests = ("pilot","guarded","ack","edge","rank","fixed_grid","tight","range_plain","range")
+    runs = {tag:json.loads((root/(tag+".json")).read_bytes()) for tag in tests}
+    def reading(tag,clock,layout="0"):
+        return runs[tag]["summary"][layout]["clocks"][clock]
+    def saved(tag,clock):
+        row = runs[tag]["steps"]["0"][clock]
+        return [(a-b)*MS for a,b in zip(row["control"],row["wall"],strict=True)]
+    metrics = dict(trials=sum(t["metrics"]["trials"] for t in runs.values()),
+                   placements=runs["tight"]["metrics"]["placements"],
+                   search_seconds=runs["tight"]["metrics"]["seconds"],
+                   cores_used=runs["tight"]["metrics"]["workers"])
+    for clock in runs["range"]["summary"]["0"]["clocks"]:
+        for arm,table in (("range","rank"),("range_plain","ack")):
+            row = reading(arm,clock)
+            if (not isclose(row["gain_ms"],reading(table,clock)["fixed_gain_ms"]["same"],abs_tol=1e-9)
+                    or not isclose(row["gain_ms"],sum(row["components_ms"].values()),abs_tol=1e-9)
+                    or not isclose(row["gain_ms"],mean(saved(arm,clock)),abs_tol=1e-9)):
+                raise ValueError("matched publication or phase accounting mismatch")
+            metrics[arm+"_"+clock+"_ms"] = row["gain_ms"]
+            metrics[arm+"_"+clock+"_losses"] = row["losses"]
+        if any(runs[tag]["steps"]["0"][clock]["control"] != runs["range"]["steps"]["0"][clock]["control"]
+               for tag in ("fixed_grid","tight","rank")):
+            raise ValueError("different transfer order or baseline")
+        metrics["original_grid_ceiling_"+clock] = reading("fixed_grid",clock)["oracle_gain_ms"]
+        metrics["early_grid_ceiling_"+clock] = reading("tight",clock)["oracle_gain_ms"]
+        metrics["temp_order_"+clock] = reading("rank",clock,"ahead")["gain_ms"]
+        metrics["double_buffer_"+clock] = reading("rank",clock,"10")["gain_ms"]
+    return metrics
+
+
+if __name__ == "__main__":
+    from pathlib import Path
+    parser = ArgumentParser(description="Summarize the v6 lease study files")
+    parser.add_argument("root",type=Path)
+    print(json.dumps(report(parser.parse_args().root),allow_nan=False,indent=2))
 
 
 # Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.11.19
