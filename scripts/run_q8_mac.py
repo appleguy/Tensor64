@@ -5,6 +5,7 @@ Use the same arguments as run_q8_capture.py with absolute Mac paths. The
 operator owns capture and restore. Replay reads files and opens no hardware.
 Keep the operator checkout, transport, hold, reservation and lock in place.
 """
+import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -32,6 +33,16 @@ sys.modules['run_q8_capture'].main(source_revision={revision!r})
 """.encode()
 
 
+def remote_command(args):
+    # Keep the Mac hold path used by sc64/n1/run_console.sh. Carry only the
+    # caller's own reservation name, never lock descriptors or lease state.
+    env = [f"T64_SC64_HOLD_PATH={OPERATOR}/state/cdb3-hold.json"]
+    name = os.environ.get("T64_SC64_RESERVATION_NAME")
+    if name:
+        env.append("T64_SC64_RESERVATION_NAME=" + name)
+    return shlex.join(["env", *env, "python3", "-B", "-", *args])
+
+
 def main(args):
     if not args or args[0] not in ("replay", "capture", "restore"):
         raise SystemExit("expected replay, capture, or restore (see run_q8_capture.py --help)")
@@ -43,10 +54,7 @@ def main(args):
                         *SOURCES.values(), "scripts/run_q8_mac.py"], cwd=ROOT, check=True)
         for rel in [*SOURCES.values(), "scripts/run_q8_mac.py"]:
             subprocess.run(["git", "cat-file", "-e", f"{revision}:{rel}"], cwd=ROOT, check=True)
-    # Same authoritative hold path as sc64/n1/run_console.sh on this host.
-    command = shlex.join(["env", f"T64_SC64_HOLD_PATH={OPERATOR}/state/cdb3-hold.json",
-                          "python3", "-B", "-", *args])
-    return subprocess.run(["fleet-ssh", "-C", OPERATOR, "mac.local", command],
+    return subprocess.run(["fleet-ssh", "-C", OPERATOR, "mac.local", remote_command(args)],
                           input=program(revision)).returncode
 
 
