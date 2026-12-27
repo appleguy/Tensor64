@@ -126,7 +126,7 @@ def frequency(ids, n):
     }
 
 
-def reuse(sequence, capacity, split=False):
+def accesses(sequence, capacity, split=False, static=None):
     """Demand-only LRU. Take a snapshot for a whole site before any insertion.
 
     Each unique row touches once in first-occurrence order (head, then rank).
@@ -135,20 +135,28 @@ def reuse(sequence, capacity, split=False):
     """
     banks = [OrderedDict(), OrderedDict()] if split else [OrderedDict()]
     limit = capacity // len(banks) if capacity is not None else None
-    # unique rows, prior-step hits, same-step earlier-site hits
-    counts = np.zeros((len(sequence), 2, 3), dtype=int)
     for step, token in enumerate(sequence):
         for j, lookup in enumerate(token):
             rows = dict.fromkeys(lookup.ravel().tolist())
+            if static is not None:
+                yield step, j, rows.keys() - static, rows.keys() & static, 0
+                continue
             cache = banks[j if split else 0]
-            hits = [cache[x] for x in rows if x in cache]
-            same = hits.count(step)
-            counts[step, j] = len(rows), len(hits) - same, same
+            hits = rows.keys() & cache.keys()
+            same = sum(cache[x] == step for x in hits)
+            yield step, j, rows.keys() - hits, hits, same
             for x in rows:
                 cache[x] = step
                 cache.move_to_end(x)
                 if limit is not None and len(cache) > limit:
                     cache.popitem(last=False)
+
+
+def reuse(sequence, capacity, split=False):
+    """Unique rows, prior-step hits and same-step earlier-site hits."""
+    counts = np.zeros((len(sequence), 2, 3), dtype=int)
+    for step, j, misses, hits, same in accesses(sequence, capacity, split):
+        counts[step, j] = len(misses) + len(hits), len(hits) - same, same
     return counts
 
 

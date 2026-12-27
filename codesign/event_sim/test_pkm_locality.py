@@ -8,9 +8,43 @@ import unittest
 import numpy as np
 
 from codesign.event_sim import pkm_locality as p
+from codesign.event_sim import pkm_cache
 
 
 class LocalityTest(unittest.TestCase):
+    def test_cached_middle_can_still_be_transferred(self):
+        order = list(range(12))
+        self.assertEqual(pkm_cache.cost(set(), {4}, order), (0, 0, 0, 0.0))
+        self.assertEqual(pkm_cache.cost({1, 9}, {3, 5, 11}, order)[:3], (1, 9, 2))
+        self.assertEqual(pkm_cache.cost({0, 9}, {1, 5}, order)[:3], (2, 2, 0))
+
+    def test_unique_demand_count_and_static_fill(self):
+        # Duplicate row 4 occurs more times, but in fewer site lookups than 1.
+        ids = np.array([[[[[4, 4, 4, 1]], [[2, 1, 2, 2]]]]])
+        ranked = pkm_cache.frequent_rows(ids)
+        self.assertEqual(ranked, [1, 2, 4])
+        summary, _ = pkm_cache.evaluate(ids, list(range(9)), 2, "static", ranked)
+        self.assertEqual(summary["fill"]["sectors"], 2)
+        self.assertEqual(summary["hits"], 3)
+        self.assertEqual(summary["misses"], 1)
+        self.assertEqual(summary["commands"], 1)
+        self.assertEqual(summary["sites"]["7"]["sectors"], 0)
+
+    def test_fully_cold_equivalence_and_placement_invariant_hits(self):
+        rng = np.random.default_rng(18)
+        ids = rng.integers(0, 64, (4, 8, 2, 2, 6))
+        prompts = np.arange(4)
+        rows = pkm_cache.analyze(ids, prompts, n=8, capacities=(8, 16))
+        original = p.analyze(ids, prompts, 8)
+        self.assertEqual(rows["selected"], original["chosen"])
+        for name, layout in rows["placements"].items():
+            for field in ("commands", "sectors", "proxy_ms"):
+                self.assertAlmostEqual(layout["uncached"][field], original["holdout"][name]["legacy"]["token"][field])
+            for policy in ("shared", "split", "static"):
+                for capacity in ("8", "16"):
+                    self.assertEqual(layout[policy][capacity]["hits"],
+                                     rows["placements"]["identity"][policy][capacity]["hits"])
+
     def test_boundaries_and_multiplicity(self):
         # Distances 0, 1, 8, 9. Each lookup stands alone.
         rows = [0, 0, 1, 9, 18]
