@@ -3,7 +3,8 @@ import unittest
 from .image_c_sd import (
     BENCH_BACKGROUND_BYTES, BENCH_SCRATCH_OFFSET, Costs, EXPERT_BYTES,
     GATE_BAND_BYTES, IMAGE_C_PI_MB_S, JOB_BYTES, PI_CHUNK_BYTES, PI_PAGE_BYTES, RING_SLOTS,
-    compare, matched_pi_controls, probe_rate_control, replay_benchmark_case,
+    ConsumedExpertReplay, compare, matched_pi_controls, one_chunk_lookahead,
+    probe_rate_control, replay_benchmark_case,
     replay_observed, ticks,
 )
 from .image_c_sd_feedback import (
@@ -12,6 +13,19 @@ from .image_c_sd_feedback import (
 
 
 class ImageCSD(unittest.TestCase):
+    def test_one_chunk_lookahead_checks_release_before_compute(self):
+        head = (10,) * 7 + (100_000,) * 146
+        replay = ConsumedExpertReplay(head, False, consumer_ticks=(70_000,) * 28)
+        serial = one_chunk_lookahead(replay, enabled=False)
+        prefetch = one_chunk_lookahead(replay, enabled=True)
+        self.assertEqual(serial["wall"], replay.transport_wall()["wall"])
+        self.assertFalse(prefetch["rows"][0]["next_prefetched"])
+        self.assertTrue(prefetch["rows"][1]["next_prefetched"])
+        prefix, suffix = replay.band(2)[1]
+        self.assertEqual(prefetch["rows"][1]["hidden_pi"], prefix)
+        self.assertEqual(prefetch["rows"][2]["ready"] - prefetch["rows"][1]["joined"], suffix)
+        self.assertFalse(prefetch["rows"][-1]["next_prefetched"])
+
     def test_descriptor_controls_keep_pi_cuts_and_use_observed_prefix(self):
         source = dict(case="full0", background_bytes=0, head_batches=153, first_published=12402,
                       first_head=50917, final_head=4336462, issue=55376, observe=258710,

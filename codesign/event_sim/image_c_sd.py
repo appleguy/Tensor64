@@ -4,6 +4,7 @@ import argparse
 import json
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
+from itertools import accumulate
 from math import ceil, isfinite
 from pathlib import Path
 
@@ -334,6 +335,46 @@ class ConsumedExpertReplay(ExpertReplay):
                     final_pi=scheduled.span(f"pi.{len(EXPERT_BANDS) - 1}").end)
 
 
+def one_chunk_lookahead(replay, *, enabled, control_count=0, concurrent_compute_extra=0):
+    """Conditional .102 replay: only the eligible next band's first PI part can overlap."""
+    if any(type(n) is not int or n < 0 for n in (control_count, concurrent_compute_extra)):
+        raise ValueError("expected nonnegative Count sensitivities")
+    now = 0
+    prefetched = False
+    rows = []
+    for i, consumer in enumerate(replay.consumer_ticks):
+        release, parts = replay.band(i)
+        now = max(now, release)
+        pending = parts[1:] if prefetched else parts
+        poll_frontiers = list(accumulate(pending, initial=now))[1:]
+        ready = poll_frontiers[-1] if poll_frontiers else now
+        now = ready
+        prefetched = False
+        prefetch_service = 0
+        exposed_join = 0
+        if enabled and i + 1 < len(replay.consumer_ticks):
+            next_release, next_parts = replay.band(i + 1)
+            if next_release <= ready:
+                prefetched = True
+                prefetch_service = next_parts[0]
+                now += control_count
+        start = now
+        now += consumer
+        if prefetched:
+            now += concurrent_compute_extra
+            exposed_join = max(0, start + prefetch_service - now)
+            now += exposed_join
+        rows.append(dict(band=i, ready=ready, consume_start=start,
+                         consume_end=now - exposed_join, joined=now, next_prefetched=prefetched,
+                         hidden_pi=prefetch_service - exposed_join, exposed_join=exposed_join,
+                         poll_frontiers=(*poll_frontiers, now)))
+    final_head = replay.observed_ticks[-1]
+    frontier = min((t for row in rows for t in row["poll_frontiers"] if t >= final_head), default=None)
+    return dict(wall=now, last_head=final_head, conditional_final_head_poll_frontier=frontier,
+                eligible_lookaheads=sum(r["next_prefetched"] for r in rows),
+                hidden_pi=sum(r["hidden_pi"] for r in rows), rows=rows)
+
+
 def measured_consumer(case):
     """Read checked .95 service marks without adding nested SP/CPU terms."""
     spans = case["consumer_spans"]
@@ -348,6 +389,34 @@ def measured_consumer(case):
             raise ValueError("measured expert consumer expects no background PI")
         bursts[part["index"]].append(part["end"] - part["start"])
     return tuple(b["count"] for b in spans), tuple(tuple(b) for b in bursts)
+
+
+def compare_one_chunk_lookahead(payload):
+    """Compare same-source serialized and one-chunk schedules on hybrid HEAD receipts."""
+    payload = payload.get("result", payload)
+    if (payload.get("mode") != "image_c" or payload.get("timing_usable") is not True
+            or payload.get("file_sector") != 2448):
+        raise ValueError("expected timing-usable second-window hybrid receipts")
+    cases = [c for c in payload["cases"] if c["geometry"] == "hybrid"]
+    if tuple(c["case"] for c in cases) != tuple(BENCH_CASES):
+        raise ValueError("expected four matched hybrid source cases")
+    ends = tuple(accumulate(n * 512 for n in payload["summary"]["hybrid"]["sectors"]))
+    result = []
+    for case in cases:
+        measured = "consumer_spans" in case
+        consumers, pi = measured_consumer(case) if measured else ((63_672,) * 16 + (42_448,) * 12, ())
+        replay = ConsumedExpertReplay(tuple(case["observed_ticks"]), False, ends, consumers, pi)
+        serial = one_chunk_lookahead(replay, enabled=False)
+        bounds = {}
+        for name, controller, concurrent in (("ideal", 0, 0), ("control", 256, 0),
+                                              ("contention", 256, 2500)):
+            lookahead = one_chunk_lookahead(replay, enabled=True, control_count=controller,
+                                            concurrent_compute_extra=concurrent)
+            lookahead["saved"] = serial["wall"] - lookahead["wall"]
+            bounds[name] = lookahead
+        result.append(dict(case=case["case"], measured_services=measured,
+                           serial=serial, lookahead=bounds))
+    return dict(evidence="SIM-ONE-ELIGIBLE-CHUNK-WITH-FROZEN-HEAD", cases=result)
 
 
 def _matched_pi(observed_ticks, background_bytes, full_bundle, descriptor_ends=None):
@@ -461,18 +530,23 @@ def main():
                              help="freeze the four page-aware benchmark controls")
     observation.add_argument("--benchmark-case", type=Path,
                              help="replay one verified page-aware SD overlap case JSON")
+    observation.add_argument("--one-chunk-lookahead", type=Path,
+                             help="compare fixed-HEAD hybrid serial and one-chunk lookahead")
     parser.add_argument("--background-bytes", type=int, default=0)
     parser.add_argument("--band-bytes", type=int, nargs="+", default=EXPERT_BANDS)
     parser.add_argument("--consumer-us", type=float, nargs="+")
     args = parser.parse_args()
     consumer = None if args.consumer_us is None else tuple(map(ticks, args.consumer_us))
     timing = (args.media_us, args.issue_us, args.kick_us, args.observe_us, args.idle_poll_us)
-    if args.matched_pi_controls or args.benchmark_case is not None:
+    if args.matched_pi_controls or args.benchmark_case is not None or args.one_chunk_lookahead:
         if (any(value is not None for value in timing) or args.background_bytes
                 or args.band_bytes != EXPERT_BANDS or consumer is not None):
             parser.error("benchmark replay uses the fixed benchmark layout and observation controls")
-        result = (matched_pi_controls() if args.matched_pi_controls
-                  else replay_benchmark_case(json.loads(args.benchmark_case.read_text())))
+        if args.one_chunk_lookahead is not None:
+            result = compare_one_chunk_lookahead(json.loads(args.one_chunk_lookahead.read_text()))
+        else:
+            result = (matched_pi_controls() if args.matched_pi_controls
+                      else replay_benchmark_case(json.loads(args.benchmark_case.read_text())))
     elif args.observed is not None or args.probe_observed_rate:
         if any(value is not None for value in timing) or args.background_bytes:
             parser.error("observed replay uses fixed visibility instead of simulated issue and polling")
