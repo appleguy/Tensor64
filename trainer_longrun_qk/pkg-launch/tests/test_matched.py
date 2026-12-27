@@ -1,6 +1,6 @@
 """Invented, short S1 packs. No tokenizer assets, dataset indexes or checkpoints needed."""
 import json
-from pathlib import Path
+from collections import namedtuple
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -37,7 +37,7 @@ def pack(root, start=0, rows=128, prefix=None):
 
 
 def arm(root, spec, key="klm4k"):
-    recipe = dict(parent_step=None, looks=[1], stop=1, checkpoint_every=1,
+    recipe = dict(parent_step=None, looks=[1], stop=1, checkpoint_every=1, micro_rows=32,
                   env=dict(T64_CONTEXT=512, T64_DENSE_ARCH="s1", T64_ENGRAM_O3_BITS=15),
                   matched=dict(spec, tokenizer=key))
     root.mkdir()
@@ -132,3 +132,144 @@ def test_no_relabel_or_cursor_change(tmp_path):
             matched.bind(parent, {**suffix, "tokenizer": "klm4k", **change}, 1 if change else 2)
     with pytest.raises(ValueError, match="requires its pinned parent"):
         matched.bind(parent, dict(suffix, tokenizer="klm4k"))
+    spans = np.load(tmp_path / "tail" / "members.npy", mmap_mode="r+")
+    spans[0] = [255, 6, 8]  # The last prefix member ends at byte 7.
+    with pytest.raises(ValueError, match="repeats a source span"):
+        matched.MatchedRows(suffix["path"], "klm4k", 192, dict(path=spec["path"], rows=128))
+
+
+def test_prepare_health_then_append_at_real_ordinals(tmp_path):
+    """Exercise recipe and receipt resolution at full scale with manifests only."""
+    from training.fit import learning_schedule
+    from training import progress_review
+
+    def geometry(folder, cursor, count, prior=None):
+        # Only prepare() reads these synthetic manifests. No full-size arrays.
+        spec = pack(folder, rows=64)
+        path = folder / "manifest.json"
+        record = json.loads(path.read_bytes())
+        record.update(rows=count, start_row=cursor, prefix_sha256=prior)
+        atomic_json(path, record)
+        return dict(spec, tokenizer="klm4k", manifest_sha256=sha256_file(path))
+
+    # Use an invented WSD base. Neither matched arm should need a schedule edit.
+    seed = tmp_path / "seed"
+    atomic_json(seed / "next.json", dict(looks=[8192], stop=8192, parent_step=None, updates=490000,
+                env=dict(T64_CONTEXT=512, T64_DENSE_ARCH="s1", T64_ENGRAM_O3_BITS=15)))
+    longrun.prepare(longrun.PACKAGE / "inputs/ctrl", seed / "next.json", seed)
+    base = seed / "arm"
+    template = check_arm(base)["resolved"]
+    template["optimizer"].update(schedule="wsd", lr_final=0.)
+    template["run_id"] = run_id_of(template)
+    atomic_json(base / "resolved.json", template)
+    parent = tmp_path / "s1"
+    checkpoint = parent / "run/train8192"
+    trained, reserved = 8192 * 64, 64
+    first = dict(looks=[8192], stop=8192, parent_step=None, micro_rows=32, env={})
+    first["matched"] = geometry(tmp_path / "short", 0, trained)
+    with pytest.raises(ValueError, match="one untrained"):
+        longrun.Recipe(**first).resolve(base)
+    first["matched"] = geometry(tmp_path / "prefix", 0, trained + reserved)
+    atomic_json(parent / "next.json", first)
+    longrun.prepare(base, parent / "next.json", parent)
+    identity = check_arm(parent / "arm")
+    resolved = identity["resolved"]
+    assert resolved["updates"] == 490000 and resolved["data"]["micro_rows"] == 32
+    assert resolved["optimizer"] == template["optimizer"]
+    ckpt = checkpoint / longrun.checkpoint(8192)
+    ckpt.parent.mkdir(parents=True)
+    ckpt.write_bytes(b"invented checkpoint")
+    export = checkpoint / "fake-export"
+    export.write_bytes(b"invented export")
+    atomic_json(checkpoint / "receipt.json", dict(step=8192, status="partial", progress=[trained, 8192],
+                lightning_ckpt=str(ckpt), export=str(export), export_sha256=sha256_file(export),
+                run_id=identity["run_id"], resolved_sha=identity["resolved_sha"]))
+    plan = dict(control_export_sha256=sha256_file(export), panel_id="fixture", scorer_id="fixture",
+                hypothesis="fixture", primary="fixture", question="fixture", max_steps=32768, max_gpu_hours=6)
+    second = dict(looks=[8192, 32768], stop=32768, parent_step=8192,
+                  parent_stage=str(checkpoint), env={}, review=plan)
+    second["matched"] = geometry(tmp_path / "suffix", trained + reserved,
+                                  32768 * 64 - trained - reserved, resolved["data_sha"])
+    child = tmp_path / "child"
+    atomic_json(child / "next.json", second)
+    longrun.prepare(parent / "arm", child / "next.json", child)
+    after = check_arm(child / "arm")["resolved"]
+    assert after["data"]["prefix"]["manifest_sha256"] == resolved["data_sha"]
+    assert after["run_id"] != resolved["run_id"] and after["env"] == resolved["env"]
+    assert learning_schedule(None, resolved) == learning_schedule(None, after)
+    review = progress_review.decide(child, 8192)
+    assert review["decision"] == "continue" and review["base_capacity"] == 32768 * 64
+    progress_review.check(child, 8192, 32768)
+
+
+@pytest.mark.parametrize("key", list(matched.VOCABS))
+def test_reserved_batch_and_append(tmp_path, key):
+    """Only materialize the last trained batch, the lookahead and one new batch."""
+    import torch
+    from training.module import FullN1
+
+    spec = pack(tmp_path / "prefix")
+    a = arm(tmp_path / "arm", spec, key)
+    parent = matched.MatchedRows(spec["path"], key, 128)
+    suffix = pack(tmp_path / "suffix", start=128, rows=64, prefix=spec["manifest_sha256"])
+    child = json.loads(json.dumps(a["resolved"]))
+    child["looks"] = [1, 3]
+    matched.bind(child, dict(suffix, tokenizer=key), parent_step=1)
+    facts = check_data(tmp_path / "suffix", child)
+    combined = matched.MatchedRows(suffix["path"], key, facts["rows"], child["data"]["prefix"])
+    np.testing.assert_array_equal(combined[63:128], parent[63:128])
+    np.testing.assert_array_equal(combined[127:129][0], parent[127:128][0])
+    assert len(combined) == 192 and len(parent) == 128
+
+    # Advance the real Lightning loader to the study's absolute cursor without
+    # writing half a million unneeded rows or simulating thousands of updates.
+    cursor = 8192 * 64
+
+    class Window:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def __getitem__(self, sl):
+            return self.rows[sl.start - cursor + 64:sl.stop - cursor + 64]
+
+    def observe(model, dense, sparse, params, batch, *args, **kwargs):
+        n = int(batch[:, 4].sum())
+        return dict(loss=1., grad_norm=1., live_inputs=n, valid_targets=n)
+
+    path = tmp_path / "parent.ckpt"
+    opts = namedtuple("Opts", "muon adamw")
+    model = torch.nn.Module()
+    model.embedding = torch.nn.Embedding(2, 1)
+    lib = SimpleNamespace(model=SimpleNamespace(TOPK=0), schedule=Mock(learning_rate=lambda *a: .001),
+                          distributed=SimpleNamespace(ranked_step=observe, RF=SimpleNamespace(ENGRAM_LR=1)))
+    shared = dict(base=model, lib=lib, dense=opts(None, None), sparse=Mock(state_dict=lambda: {}),
+                  params=[], rows=64, micro=32, schedule={}, output=tmp_path, export_meta={},
+                  checkpoint_every=2048, updates=490000)
+    original = FullN1(**shared, identity=dict(run_id=a["run_id"], resolved_sha=a["resolved_sha"]),
+                      data=Window(parent), stop_at=8192)
+    original.progress.update(step=8192, cursor=cursor)
+    iter(original.train_dataloader())  # one draw from the dedicated loader generator
+    saved = {}
+    original.on_save_checkpoint(saved)
+    torch.save(saved, path)
+    assert saved["n1"]["progress"][:2] == [cursor, 8192]
+    lineage = dict(parent_run_id=a["run_id"], parent_resolved_sha=a["resolved_sha"],
+                   parent_step=8192, parent_checkpoint_sha256=sha256_file(path),
+                   parent_trainer_commit=a["resolved"]["model"]["commit"])
+    resumed = FullN1(**shared, identity=dict(run_id=run_id_of(child)), lineage=lineage,
+                     data=Window(combined), stop_at=8194, resume_path=path)
+    resumed.trainer = Mock(is_global_zero=False, global_rank=0, world_size=1)
+    resumed.optimizers = lambda: (None, None)
+    resumed.on_load_checkpoint(torch.load(path, weights_only=False))
+    for batch in resumed.train_dataloader():
+        resumed.training_step(batch, batch)
+    assert [r["step"] for r in resumed.history] == [8193, 8194]
+    assert resumed.history[0]["batch_sha256"] == saved["n1"]["next_batch"]
+    assert resumed.history[1]["batch_sha256"] != saved["n1"]["next_batch"]
+    assert resumed.progress["cursor"] == cursor + 128
+    ids = np.load(tmp_path / "prefix" / f"{key}.ids.npy", mmap_mode="r+")
+    ids[64, 0] -= 1
+    with pytest.raises(RuntimeError, match="next-batch digest"):
+        resumed.on_load_checkpoint(saved)
+    with pytest.raises(ValueError, match="array differs"):
+        check_data(tmp_path / "suffix", child)

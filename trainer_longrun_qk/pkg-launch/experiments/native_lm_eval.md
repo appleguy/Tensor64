@@ -30,13 +30,43 @@ Scores sum FP32 token log probabilities from the native forward (BF16
 autocast on CUDA). The harness supplies prompts and owns all metrics,
 including length-normalized multiple-choice accuracy.
 
-This entry supports conditional likelihood. Generation and rolling
-perplexity are outside its scope. It rejects a continuation longer than the
-native context and a boundary that splits a native token. The fixed
-answer-generation review uses its existing scorer.
+The harness entry supports conditional likelihood. It rejects continuations
+longer than the native context and boundaries that split a native token.
+Harness `generate_until` and rolling perplexity are unsupported. Keep the
+existing answer-generation scorer for Compass.
+
+## Matched S1 tokenizers
+
+Use the same `from_export` call with each arm's own `tokenizer.json`. The
+resolved recipe selects the exact map pinned in `n1data.matched.VOCABS`.
+
+| Map | Assigned IDs | Tied rows | PAD | BOS | EOS | LF |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `klm4k` | 4,100 | 4,160 | 0 | 1 | 2 | 201 |
+| `pyra16k` | 16,384 | 16,384 | 0 | none | 1 | 206 |
+
+Call `model.first_line(prompts, cap=40)` with plain, nonempty strings. Each
+result gives `text`, the pre-terminal `tokens`, the actual terminal ID in
+`stop` (or `None`), and `reason` (`eos`, `lf` or `cap`). Use the reason for
+stop classification and check for a nonempty answer separately. A piece can
+contain both text and LF. For example KLM 917 contributes a period before the
+newline. Keep the period in `text` and 917 in `stop`. Include the terminal
+piece when counting generated pieces. Special text such as role markers stays
+visible. No prompt template or BOS is added.
+
+For a fresh matched arm use the S1 recipe as the base, `env={}`,
+`parent_step=null`, `micro_rows=32`, `looks=[8192]`, `stop=8192`, and
+`matched` with the shared absolute `path`, `manifest_sha256` and arm-specific
+`tokenizer`. Both arms use the same ordered text. The first 524,288 rows are
+consumed, with 64 additional rows reserved for the next-batch digest. Only an
+extension uses these rows at update 8,193. Its recipe uses the same arm's
+saved stage as `parent_stage`, `parent_step=8192`, `looks=[8192,32768]`,
+`stop=32768`, `env={}`, the existing review plan with the pinned parent
+export, and a new `matched` shard starting at row 524,352 linked by
+`prefix_sha256`. It inherits the microbatch and WSD schedule.
 
 Run the synthetic CPU check with
 `python -B -m unittest experiments.test_native_lm_eval`. It uses real
 harness requests and needs no dataset or model downloads.
 
-Author · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a
+Author · Codex GPT-6 · tensor64-training-lead · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.38.5

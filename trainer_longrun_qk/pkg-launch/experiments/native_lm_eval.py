@@ -1,4 +1,4 @@
-"""Native causal checkpoint adapter for the stock lm-eval likelihood tasks."""
+"""Native likelihood adapter and first-line decoding for the matched S1 tokenizers."""
 from pathlib import Path
 
 import torch
@@ -7,7 +7,8 @@ from tokenizers import Tokenizer
 
 
 class NativeLM(TemplateLM):
-    def __init__(self, model, tokenizer, *, context, device, batch_size=1, tokenizer_id="tensor64-native"):
+    def __init__(self, model, tokenizer, *, context, device, batch_size=1, tokenizer_id="tensor64-native",
+                 vocab=None):
         super().__init__()
         if context < 1 or batch_size < 1:
             raise ValueError("context and batch_size must be positive")
@@ -17,23 +18,33 @@ class NativeLM(TemplateLM):
         self._device = torch.device(device)
         self.batch_size = batch_size
         self.tokenizer_id = tokenizer_id
+        self.vocab = vocab
 
     @classmethod
     def from_export(cls, arm_dir, l1, export, tokenizer, *, device="cuda", batch_size=1):
         from n1data.corpus import TOKENIZER_SHA
+        from n1data.matched import vocabulary
         from n1stack.manifest import file_sha256
         from training.fit import load_trainer
         from training.identity import check_arm
 
         arm = check_arm(Path(arm_dir))
         recipe = arm["resolved"]
-        if file_sha256(Path(tokenizer)) != TOKENIZER_SHA:
+        vocab = vocabulary(recipe)
+        sha = vocab.sha256 if vocab else TOKENIZER_SHA
+        if file_sha256(Path(tokenizer)) != sha:
             raise ValueError("Tokenizer differs from the native training tokenizer")
         state = torch.load(export, map_location="cpu", weights_only=True, mmap=True)
         if state.get("run_id") != arm["run_id"] or state.get("binding_sha") != arm["binding_sha"]:
             raise ValueError("Export does not belong to the resolved arm")
 
         env = dict(recipe["env"])
+        if state.get("env", {}).get("T64_VOCAB_SIZE") != env.get("T64_VOCAB_SIZE"):
+            raise ValueError("Export and resolved arm disagree on vocabulary size")
+        tok = Tokenizer.from_file(str(tokenizer))
+        if vocab and (tok.get_vocab_size(with_added_tokens=True) != vocab.size
+                      or tok.decode([vocab.lf], skip_special_tokens=False) != "\n"):
+            raise ValueError("Tokenizer does not implement the matched ID map")
         for flag in ("FLEX_ATTN", "COMPILE_ATTN", "COMPILE_ROUTE", "COMPILE_TAIL", "COMPILE_VISIT", "ROUTE_ALL"):
             env[f"T64_{flag}"] = "0"
         dev = torch.device(device)
@@ -41,14 +52,16 @@ class NativeLM(TemplateLM):
         context = recipe["data"]["context"]
         if lib.model.CONTEXT != context:
             raise ValueError("Resolved context differs from the native model")
+        if vocab and lib.model.VOCAB != vocab.size:
+            raise ValueError("Native model vocabulary differs from the matched tokenizer")
         model = lib.model.R1(gqa=True, grouped=dev.type == "cuda", backend="torch")
         model.load_state_dict(state["model"], strict=True)
-        return cls(model.to(dev), Tokenizer.from_file(str(tokenizer)), context=context,
-                   device=dev, batch_size=batch_size, tokenizer_id=f"tensor64-{TOKENIZER_SHA}")
+        return cls(model.to(dev), tok, context=context, device=dev, batch_size=batch_size,
+                   tokenizer_id=f"tensor64-{sha}", vocab=vocab)
 
     @property
     def eot_token_id(self):
-        return 0
+        return self.vocab.eos if self.vocab else 0
 
     @property
     def device(self):
@@ -59,13 +72,65 @@ class NativeLM(TemplateLM):
         return self.tokenizer_id
 
     def tok_encode(self, string, add_special_tokens=None, **kwargs):
-        return self.tokenizer.encode(string, add_special_tokens=bool(add_special_tokens)).ids
+        ids = self.tokenizer.encode(string, add_special_tokens=bool(add_special_tokens)).ids
+        v = self.vocab
+        if v and any(i in (v.pad, v.bos, v.eos) or i >= v.size for i in ids):
+            raise ValueError("Expected plain text without reserved boundary IDs")
+        return ids
 
     def _encode_pair(self, context, continuation):
         prefix, target = super()._encode_pair(context, continuation)
         if prefix + target != self.tok_encode(context + continuation):
             raise ValueError("Context is not a token prefix of the joined continuation")
         return prefix, target
+
+    def _logits(self, inputs):
+        ids = torch.zeros((len(inputs), max(map(len, inputs))), dtype=torch.long, device=self.device)
+        segment = torch.full_like(ids, -1)
+        for i, sequence in enumerate(inputs):
+            ids[i, :len(sequence)] = torch.as_tensor(sequence, dtype=torch.long, device=self.device)
+            segment[i, :len(sequence)] = 0
+        pos = torch.arange(ids.shape[1], device=self.device).expand_as(ids)
+        with torch.autocast("cuda", dtype=torch.bfloat16, enabled=self.device.type == "cuda"):
+            return self.model(ids, segment, pos)[0]
+
+    @torch.inference_mode()
+    def first_line(self, prompts, cap=40):
+        """Greedy replies to plain strings. Retain the actual terminal ID, including merged LFs."""
+        if not self.vocab or cap < 1:
+            raise ValueError("Use matched S1 text prompts and a positive piece cap")
+        result = []
+        for start in range(0, len(prompts), self.batch_size):
+            live = [self.tok_encode(text) for text in prompts[start:start + self.batch_size]]
+            if any(not seq or len(seq) + cap - 1 > self.max_length for seq in live):
+                raise ValueError("Expected a nonempty prompt and room for the full answer")
+            pending = list(range(len(live)))
+            batch = [dict(text="", tokens=[], stop=None, reason="cap") for _ in live]
+            for _ in range(cap):
+                inputs = [live[i] for i in pending]
+                logits = self._logits(inputs)
+                choices = logits[range(len(inputs)), [len(seq) - 1 for seq in inputs]].argmax(-1).tolist()
+                del logits
+                keep = []
+                for i, token in zip(pending, choices, strict=True):
+                    row = batch[i]
+                    if token == self.eot_token_id:
+                        row.update(stop=token, reason="eos")
+                        continue
+                    # Decode together so byte-fallback pieces can resolve across tokens.
+                    text = self.tokenizer.decode(row["tokens"] + [token], skip_special_tokens=False)
+                    row["text"], lf, _rest = text.partition("\n")
+                    if lf:
+                        row.update(stop=token, reason="lf")
+                        continue
+                    row["tokens"].append(token)
+                    live[i].append(token)
+                    keep.append(i)
+                pending = keep
+                if not pending:
+                    break
+            result.extend(batch)
+        return result
 
     @torch.inference_mode()
     def _loglikelihood_tokens(self, requests, **kwargs):
@@ -82,14 +147,7 @@ class NativeLM(TemplateLM):
             if width == 0:
                 results.extend([(0.0, True)] * len(batch))
                 continue
-            ids = torch.zeros((len(batch), width), dtype=torch.long, device=self.device)
-            segment = torch.full_like(ids, -1)
-            for i, sequence in enumerate(inputs):
-                ids[i, :len(sequence)] = torch.as_tensor(sequence, dtype=torch.long, device=self.device)
-                segment[i, :len(sequence)] = 0
-            pos = torch.arange(width, device=self.device).expand_as(ids)
-            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=self.device.type == "cuda"):
-                logits = self.model(ids, segment, pos)[0]
+            logits = self._logits(inputs)
             for i, (sequence, target) in enumerate(zip(inputs, targets, strict=True)):
                 if not target:
                     results.append((0.0, True))

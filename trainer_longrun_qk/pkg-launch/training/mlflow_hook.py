@@ -102,11 +102,11 @@ def _run_name(arm, resolved, stage, attempt):
 
 def _experiment(client, name, out):
     """Concurrent first arms can both see a missing experiment before Lightning starts."""
-    from mlflow.exceptions import MlflowException
-
     experiment = client.get_experiment_by_name(name)
     if experiment is not None:
         return experiment
+    from mlflow.exceptions import MlflowException
+
     options = {}
     if _offline():
         options["artifact_location"] = "file:" + str((Path(out) / "mlruns-offline-artifacts").resolve())

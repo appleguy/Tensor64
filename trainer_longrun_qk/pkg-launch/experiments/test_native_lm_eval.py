@@ -1,4 +1,6 @@
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import torch
 from lm_eval.api.instance import Instance
@@ -7,6 +9,7 @@ from tokenizers.models import WordLevel
 from tokenizers.pre_tokenizers import Whitespace
 
 from experiments.native_lm_eval import NativeLM
+from n1data.matched import PACKING, VOCABS
 
 
 class NextToken(torch.nn.Module):
@@ -48,6 +51,81 @@ class NativeLikelihoodTest(unittest.TestCase):
     def test_rejects_overlong_continuation(self):
         with self.assertRaisesRegex(ValueError, "exceeds native context"):
             self.lm.loglikelihood(requests(("a", " b c ab ?")))
+
+
+class MatchedAnswersTest(unittest.TestCase):
+    def test_load_matched_export_and_score_empty_prefix(self):
+        for name, v in VOCABS.items():
+            with self.subTest(name=name):
+                env = dict(T64_DENSE_ARCH="s1", T64_VOCAB_SIZE=str(v.size))
+                recipe = dict(data=dict(packing=PACKING, tokenizer=name, tokenizer_sha256=v.sha256,
+                                        context=4), env=env, model=dict(commit="synthetic"))
+                arm = dict(resolved=recipe, run_id=name, binding_sha="binding")
+                state = dict(run_id=name, binding_sha="binding", env=env, model={})
+                lib = SimpleNamespace(model=SimpleNamespace(CONTEXT=4, VOCAB=v.size, R1=lambda **kw: NextToken()))
+                # Keep the actual tokenizer loader, trainer and disk out of this binding test.
+                words = {str(i): i for i in range(v.size)}
+                del words[str(v.lf)]
+                words["\n"] = v.lf
+                with patch("training.identity.check_arm", return_value=arm), \
+                        patch("n1stack.manifest.file_sha256", return_value=v.sha256), \
+                        patch("torch.load", return_value=state), \
+                        patch("training.fit.load_trainer", return_value=lib), \
+                        patch("experiments.native_lm_eval.Tokenizer") as reader:
+                    reader.from_file.return_value = Tokenizer(WordLevel(words))
+                    model = NativeLM.from_export("arm", "l1", "export", "map", device="cpu")
+                    self.assertEqual(model.tokenizer_name, "tensor64-" + v.sha256)
+                    self.assertTrue(model.loglikelihood(requests(("", str(v.eos + 1))))[0][1])
+                    lib.model.VOCAB = 2048
+                    with self.assertRaisesRegex(ValueError, "model vocabulary"):
+                        NativeLM.from_export("arm", "l1", "export", "map", device="cpu")
+
+    def test_eos_lf_and_cap_are_map_specific(self):
+        for name, vocab in VOCABS.items():
+            with self.subTest(name=name):
+                # Every string and token assignment here is invented, except the reserved IDs.
+                words = {"<pad>": 0, "<eos>": vocab.eos, "\n": vocab.lf, "a": 8,
+                         "b": 9, "c": 10, ".\n": 11, "d": 12, "<role>": 13}
+                if vocab.bos is not None:
+                    words["<bos>"] = vocab.bos
+                tok = Tokenizer(WordLevel(words, unk_token="<pad>"))
+                tok.pre_tokenizer = Whitespace()
+                tok.add_special_tokens(["<role>"])
+
+                class Scripted(torch.nn.Module):
+                    def forward(self, ids, segment, pos):
+                        torch.testing.assert_close(segment, torch.where(ids == 0, -1, 0))
+                        nxt = torch.full_like(ids, vocab.eos)
+                        for src, dst in ((8, 9), (10, 11), (12, 13), (13, 13)):
+                            nxt[ids == src] = dst
+                        return (torch.nn.functional.one_hot(nxt, vocab.lf + 1).float(),)
+
+                lm = NativeLM(Scripted(), tok, context=4, device="cpu", batch_size=3, vocab=vocab)
+                self.assertEqual(lm.prefix_token_id, vocab.eos)
+                self.assertEqual(lm.first_line(["a", "a c", "d", "b"], 2), [
+                    dict(text="b", tokens=[9], stop=vocab.eos, reason="eos"),
+                    dict(text=".", tokens=[], stop=11, reason="lf"),
+                    dict(text="<role> <role>", tokens=[13, 13], stop=None, reason="cap"),
+                    dict(text="", tokens=[], stop=vocab.eos, reason="eos")])
+                with self.assertRaisesRegex(ValueError, "room"):
+                    lm.first_line(["a b c"], 3)
+                with self.assertRaisesRegex(ValueError, "reserved"):
+                    lm.tok_encode("unknown")
+
+    def test_wrong_tokenizer_or_export_rejected_before_model_load(self):
+        vocab = VOCABS["klm4k"]
+        recipe = dict(data=dict(packing=PACKING, tokenizer="klm4k", tokenizer_sha256=vocab.sha256),
+                      env=dict(T64_DENSE_ARCH="s1", T64_VOCAB_SIZE="4100"))
+        arm = dict(resolved=recipe, run_id="arm", binding_sha="binding")
+        state = dict(run_id="arm", binding_sha="binding", env=dict(T64_VOCAB_SIZE="16384"))
+        with patch("training.identity.check_arm", return_value=arm), \
+                patch("n1stack.manifest.file_sha256", side_effect=[VOCABS["pyra16k"].sha256, vocab.sha256]), \
+                patch("torch.load", return_value=state) as load:
+            with self.assertRaisesRegex(ValueError, "Tokenizer differs"):
+                NativeLM.from_export("arm", "l1", "export", "other")
+            load.assert_not_called()
+            with self.assertRaisesRegex(ValueError, "vocabulary size"):
+                NativeLM.from_export("arm", "l1", "export", "klm")
 
 
 if __name__ == "__main__":

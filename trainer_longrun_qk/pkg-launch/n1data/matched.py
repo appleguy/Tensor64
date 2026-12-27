@@ -143,7 +143,10 @@ class MatchedRows:
         members = int(self.ptr[-1])
         if self.ptr[0] or np.any(self.ptr[1:] <= self.ptr[:-1]):
             raise ValueError("Expected ordered, nonempty matched rows")
-        read("members.npy", "<u4", (members, 3))
+        spans = read("members.npy", "<u4", (members, 3))
+        self.last_end = tuple(spans[-1, [0, 2]])
+        if self.prefix and tuple(spans[0, :2]) < self.prefix.last_end:
+            raise ValueError("Matched suffix repeats a source span from the prefix")
         self.lengths = read(f"{key}.lengths.npy", "<u2", (members,))
 
     def __len__(self):
