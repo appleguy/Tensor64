@@ -8,7 +8,7 @@ import pytest
 from training.longrun import L1, PACKAGE
 
 
-@pytest.mark.parametrize("arch", ["h1", "k1", "s1"])
+@pytest.mark.parametrize("arch", ["h1", "k1", "s1", "s2"])
 def test_dense_arch(arch):
     subprocess.run([sys.executable, "-B", __file__, arch, str(L1), "cpu"],
                    cwd=PACKAGE, check=True, env=dict(os.environ, PYTHONPATH=str(PACKAGE)))
@@ -34,6 +34,9 @@ if __name__ == "__main__":
                T64_ENGRAM_O3_BITS="16", T64_ENGRAM_O4_BITS="15", T64_OPT="muon")
     if arch == "s1":
         env.update(T64_ENGRAM_WIDTH="64", T64_ENGRAM_O3_BITS="15", T64_ENGRAM_O4_BITS="14")
+    if arch == "s2":
+        env.update(T64_ENGRAM_O3_BITS="15", T64_ENGRAM_O4_BITS="14", T64_EXPERTS="8",
+                   T64_EXPERT_HIDDEN="384", T64_TOPK="2", T64_EXPERT_FORM="std", T64_TILE="256")
 
     class PrefixFixture(torch.nn.Module):
         # Only tests how the trainer passes segments to the mixer and reassembles the output.
@@ -53,11 +56,11 @@ if __name__ == "__main__":
     fixture = ModuleType("fla.layers.gdn2")
     fixture.GatedDeltaNet2 = PrefixFixture
     override = (patch.dict(sys.modules, {"fla.layers.gdn2": fixture})
-                if arch == "h1" and device.type == "cpu" else contextlib.nullcontext())
+                if arch in ("h1", "s2") and device.type == "cpu" else contextlib.nullcontext())
     with override:
         net = lib.model.R1(gqa=True, grouped=True).to(device)
-    assert not hasattr(net, "core") and "route_ema" not in net.state_dict()
-    bank_shape = (294912, 64) if arch == "s1" else (458752, 32)
+    assert not hasattr(net, "core") and ("route_ema" in net.state_dict()) == (arch == "s2")
+    bank_shape = {"s1": (294912, 64), "s2": (294912, 32)}.get(arch, (458752, 32))
     assert net.engram.rows.weight.shape == bank_shape
     if arch == "h1":
         assert [i for i, block in enumerate(net.dense)
@@ -65,7 +68,7 @@ if __name__ == "__main__":
     elif arch == "k1":
         assert len(net.dense) == 6
         assert net.k1_pass_gate.shape == net.k1_pass_embed.shape == (3, 512)
-    else:
+    elif arch == "s1":
         assert len(net.dense) == 24 and len({id(block) for block in net.dense}) == 24
         for i, block in enumerate(net.dense):
             assert block.attention.k.out_features == block.attention.v.out_features == 128
@@ -80,6 +83,12 @@ if __name__ == "__main__":
         with torch.no_grad():
             net.dense[0].attention.canon[0][1:].fill_(.125)
             net.dense[1].attention.value_gain.fill_(.125)
+    else:
+        assert len(net.dense) == 20 and len({id(block) for block in net.dense}) == 20
+        assert [i for i, b in enumerate(net.dense) if isinstance(b, lib.model.DeltaDense)] == [2, 7, 12, 17]
+        assert [i for i, b in enumerate(net.dense) if isinstance(b.ffn, lib.model.ScaledMoE)] == [3, 4, 8, 9, 13, 14, 18, 19]
+        assert net.dense[3].ffn.up.shape == (8, 384, 512)
+        assert not hasattr(net.dense[3].attention, "canon") and not hasattr(net.dense[3].attention, "value_gain")
 
     tensor = lambda values: torch.tensor(values, device=device)
     ids = tensor([[1, 2, 3, 4, 5, 0], [6, 7, 8, 9, 0, 10]])
@@ -104,7 +113,9 @@ if __name__ == "__main__":
         changed[1, 3] = 12
         alternate, _ = forward(changed)
     tol = .035 if device.type == "cuda" else 1e-4
-    assert loads.shape == (0, 0)
+    assert loads.shape == ((8, 8) if arch == "s2" else (0, 0))
+    if arch == "s2":
+        assert loads.sum(1).tolist() == [2 * len(indexes)] * 8
     torch.testing.assert_close(logits[0, 3:5], independently[0], rtol=tol, atol=tol)
     torch.testing.assert_close(logits[0, 3:5], alternate[0, 3:5], rtol=tol, atol=tol)
     torch.testing.assert_close(logits[1, :3], alternate[1, :3], rtol=tol, atol=tol)
@@ -117,13 +128,17 @@ if __name__ == "__main__":
                        for g in dense.adamw.param_groups)
     rows = np.stack([a.cpu().numpy() for a in (ids, ids.roll(-1, 1), seg, pos, seg.ge(0))], axis=1)
     stats = lib.distributed.ranked_step(net, dense, sparse, params, rows, 1, 1, device, 0, 1, lr=.0001)
-    assert math.isfinite(stats["loss"]) and stats["routed_slots_by_site"] == []
+    assert math.isfinite(stats["loss"])
+    assert stats["routed_slots_by_site"] == ([2 * len(indexes)] * 8 if arch == "s2" else [])
     assert net.engram.rows.weight.grad.is_sparse
     gate = net.k1_pass_gate if arch == "k1" else net.dense[3].attention.gate_weight
     assert gate.grad.isfinite().all() and gate.grad.abs().sum() > 0
     if arch == "s1":
         assert net.dense[0].attention.canon[0].grad[1:].abs().sum() > 0
         assert net.dense[1].attention.value_gain.grad.abs().sum() > 0
+    if arch == "s2":
+        assert net.route_offset.abs().sum() > 0
+        assert net.dense[3].ffn.router.weight.grad.abs().sum() > 0
     with override:
         restored = lib.model.R1(gqa=True, grouped=True).to(device)
     restored.load_state_dict(net.state_dict(), strict=True)

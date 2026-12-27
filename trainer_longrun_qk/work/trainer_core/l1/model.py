@@ -39,7 +39,7 @@ if EXPERT_FORM != "std":
 M1 = os.environ.get("T64_M1", "0") == "1"
 P1 = os.environ.get("T64_P1", "0") == "1"
 DENSE_ARCH = os.environ.get("T64_DENSE_ARCH", "")
-if DENSE_ARCH not in ("", "h1", "k1", "s1"):
+if DENSE_ARCH not in ("", "h1", "k1", "s1", "s2"):
     raise ValueError("Unknown T64_DENSE_ARCH")
 P1_READ_SITES = (3, 7)
 PASSES = int(os.environ.get("T64_PASSES", "3"))
@@ -722,11 +722,43 @@ class ScaledAttention(Attention):
 
 
 class ScaledDense(nn.Module):
-    def __init__(self, hidden, *, canon=False, reuse_value=False):
+    def __init__(self, hidden, *, canon=False, reuse_value=False, routed=False):
         super().__init__()
         self.attention = ScaledAttention(canon=canon, reuse_value=reuse_value)
         self.attention.add_gate()
-        self.ffn = SwiGLU(hidden)
+        self.ffn = ScaledMoE() if routed else SwiGLU(hidden)
+
+
+class ScaledMoE(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.shared = SwiGLU(1024)
+        self.router = linear(EXPERTS)
+        self.gate = nn.Parameter(torch.empty(EXPERTS, EXPERT_HIDDEN, WIDTH))
+        self.up = nn.Parameter(torch.empty_like(self.gate))
+        self.down = nn.Parameter(torch.empty(EXPERTS, WIDTH, EXPERT_HIDDEN))
+        nn.init.normal_(self.gate, std=.02)
+        nn.init.normal_(self.up, std=.02)
+        nn.init.normal_(self.down, std=.02 / math.sqrt(39))
+
+    def forward(self, x, live, offset):
+        flat = x.flatten(0, 1)
+        routed = flat.index_select(0, live)
+        with torch.autocast(device_type=x.device.type, enabled=False):
+            score = F.linear(routed.float(), self.router.weight.float()).sigmoid()
+            experts = (score.detach() + offset).topk(TOPK, dim=-1).indices
+            mix = score.gather(1, experts)
+            mix = mix / mix.sum(1, keepdim=True).clamp_min(1e-9)
+        if routed.is_cuda and torch.is_autocast_enabled("cuda") and live.numel():
+            from .tiled import tiled_experts
+            change, counts = tiled_experts(routed, routed, None, experts, self.gate, self.up, self.down, mix, TILE)
+        else:
+            inputs = routed.repeat_interleave(TOPK, dim=0)
+            routes = experts.flatten()
+            values = reference_experts(inputs, inputs, routes, self.gate, self.up, self.down)
+            change = (values.view(-1, TOPK, WIDTH) * mix[..., None]).sum(1)
+            counts = torch.bincount(routes, minlength=EXPERTS)
+        return self.shared(x).flatten(0, 1).index_add(0, live, change).view_as(x), counts
 
 
 def packed_segments(segment):
@@ -739,7 +771,7 @@ def packed_segments(segment):
 
 
 class DeltaDense(nn.Module):
-    def __init__(self, layer_idx):
+    def __init__(self, layer_idx, hidden=1152):
         super().__init__()
         try:
             from fla.layers.gdn2 import GatedDeltaNet2
@@ -749,7 +781,7 @@ class DeltaDense(nn.Module):
             hidden_size=WIDTH, head_dim=HEAD, num_heads=WIDTH // HEAD,
             expand_v=1.0, mode="chunk", conv_size=4, layer_idx=layer_idx,
         )
-        self.ffn = SwiGLU(1152)
+        self.ffn = SwiGLU(hidden)
 
     def read(self, z, indexes, offsets):
         flat = z.flatten(0, 1)
@@ -818,7 +850,7 @@ class R1(nn.Module):
             self.m1_update_gain = nn.Parameter(torch.zeros(SITES - 5, WIDTH))
 
     def _init_dense(self):
-        lexical = (64, 15, 14) if DENSE_ARCH == "s1" else (32, 16, 15)
+        lexical = {"s1": (64, 15, 14), "s2": (32, 15, 14)}.get(DENSE_ARCH, (32, 16, 15))
         if (self.backend != "torch" or self.qat is not None or M1 or P1 or HOLD or KEEP or HIST
                 or RF.DS or RF.PKM or RF.ENGRAM_HOST or RF.ENGRAM_SITE2
                 or (RF.ENGRAM_WIDTH, RF.ENGRAM_O3_BITS, RF.ENGRAM_O4_BITS) != lexical
@@ -828,6 +860,13 @@ class R1(nn.Module):
         if DENSE_ARCH == "s1":
             visits = 24
             self.dense = nn.ModuleList(ScaledDense(1664, canon=True, reuse_value=site > 0) for site in range(visits))
+        elif DENSE_ARCH == "s2":
+            if (EXPERTS, EXPERT_HIDDEN, TOPK, EXPERT_FORM) != (8, 384, 2, "std") or TILE <= 1:
+                raise ValueError("S2 requires tiled, fully private 8 × 384 experts with top 2")
+            visits = 20
+            self.dense = nn.ModuleList(DeltaDense(site, 1792) if site % 5 == 2
+                                       else ScaledDense(1792, routed=site % 5 >= 3)
+                                       for site in range(visits))
         elif DENSE_ARCH == "h1":
             self.dense = nn.ModuleList(
                 Dense() if (site + 1) % 4 == 0 else DeltaDense(site) for site in range(12)
@@ -845,30 +884,50 @@ class R1(nn.Module):
         self.ffn_gain = nn.Parameter(torch.ones(visits, WIDTH))
         self.final_gain = nn.Parameter(torch.ones(WIDTH))
         # Shared update protocol: there are no routed sites or checkpointed offsets.
-        self.register_buffer("route_ema", torch.empty(0, 0), persistent=False)
+        if DENSE_ARCH == "s2":
+            self.register_buffer("route_ema", torch.full((8, EXPERTS), 1 / EXPERTS))
+            self.register_buffer("route_offset", torch.zeros_like(self.route_ema))
+        else:
+            self.register_buffer("route_ema", torch.empty(0, 0), persistent=False)
 
     def _forward_scaled(self, ids, segment, pos):
         histories_for = flex_histories if FLEX_ATTN and segment.is_cuda else histories
         local, global_ = histories_for(segment, pos, 96), histories_for(segment, pos)
-        history = tuple(((pos >= lag) & (segment >= 0) &
-                         (segment == F.pad(segment, (lag, 0), value=-1)[:, :ids.size(1)]))[..., None]
-                        for lag in (1, 2))
+        s1 = DENSE_ARCH == "s1"
+        history = ()
+        if s1:
+            history = tuple(((pos >= lag) & (segment >= 0) &
+                             (segment == F.pad(segment, (lag, 0), value=-1)[:, :ids.size(1)]))[..., None]
+                            for lag in (1, 2))
+        else:
+            indexes, offsets = packed_segments(segment)
+        period = 4 if s1 else 5
+        loads = []
         x = self.embedding(ids)
         first_value = None
         for site, block in enumerate(self.dense):
-            geometry = global_ if site % 4 == 3 else local
-            read, value = block.attention(norm_in(x, self.attention_gain[site]), geometry, history, first_value)
-            if site == 0:
-                first_value = value
+            z = norm_in(x, self.attention_gain[site])
+            if isinstance(block, DeltaDense):
+                read = block.read(z, indexes, offsets).float()
+            else:
+                geometry = global_ if site % period == period - 1 else local
+                read, value = block.attention(z, geometry, history, first_value)
+                if s1 and site == 0:
+                    first_value = value
             x, h = add_norm(x, read, self.ffn_gain[site])
-            x = x + block.ffn(h)
+            if isinstance(block.ffn, ScaledMoE):
+                ff, counts = block.ffn(h, indexes, self.route_offset[len(loads)])
+                loads.append(counts)
+            else:
+                ff = block.ffn(h)
+            x = x + ff
             if site == 1:
                 x = self.engram(x, ids, pos)
         logits = F.linear(norm(x, self.final_gain), self.embedding.weight).float()
-        return logits, self.route_ema.to(dtype=torch.int64)
+        return logits, torch.stack(loads) if loads else self.route_ema.to(dtype=torch.int64)
 
     def _forward_dense(self, ids, segment, pos):
-        if DENSE_ARCH == "s1":
+        if DENSE_ARCH in ("s1", "s2"):
             return self._forward_scaled(ids, segment, pos)
         geometry = (flex_histories(segment, pos) if FLEX_ATTN and segment.is_cuda
                     else histories(segment, pos))
@@ -1160,7 +1219,7 @@ class R1(nn.Module):
 
     @torch.no_grad()
     def balance(self, loads):
-        if DENSE_ARCH:
+        if DENSE_ARCH and DENSE_ARCH != "s2":
             return
         if HOLD:  # statistics come from each layer's first visit only (sites 0..4)
             ema, off, ld = self.route_ema[:5], self.route_offset[:5], loads[:5]
