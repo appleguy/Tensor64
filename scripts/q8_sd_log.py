@@ -54,6 +54,13 @@ RESIDENT_PLAN = ("SDOV,RSP_RESIDENT_PLAN,reduce=stack,activation=0/512/1024,"
 RESIDENT_SMOKE = ("SDOV,RSP_RESIDENT_SMOKE,bands=28,logits=1792,calls=576,reset_calls=8,"
                   "base_bad=0,resident_bad=0,reset_bad=0")
 PAIRED = {"live": LIVE_CASES, "resident": ("base0", "resident1", "resident2", "base3")}
+PAIRED["cache"] = ("alias0", "clear1", "clear2", "alias3")
+# Mode-specific addresses of the linked cache control. The two live copies
+# are byte-identical. A relink requires re-evaluating their helper collisions.
+CACHE_ENTRIES = {"alias": 0x8003ef60, "clear": 0x80035000}
+CACHE_PLAN = ("SDOV,RSP_CACHE_PLAN,alias=0x8003ef60,clear=0x80035000,stack=0x80014320,"
+              "load=0x8002b0a0,read=0x8002b2c0,launch=0x8002b3a0,wait=0x8002c0c0")
+CACHE_SMOKE = "SDOV,RSP_CACHE_SMOKE,bands=28,logits=1792,stack_bad=0,alias_bad=0,clear_bad=0"
 WINDOW_EXTENTS = {**EXTENTS, "hybrid": (102,) + (256,)*8 + (230, 68),
                   "compact": (144,) + (256,)*9}
 SHORT_ENDS = tuple(range(0, JOBS*JOB_BYTES + 1, JOB_BYTES))
@@ -398,6 +405,9 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, pair
         ends = tuple(accumulate((n * 512 for n in sectors), initial=0))
         group = []
         names = PAIRED[paired] if paired else LOOK_CASES if look else CASES
+        a, b = ("base", paired) if paired else ("serial", "look") if look else ("full", "band")
+        if paired == "cache":
+            a, b = "alias", "clear"
         for i, name in enumerate(names * (4 if retire else 2 if watch else 1)):
             p = record(next(rows, ""), "PREFILL", "case source_lba sectors chunk tail reads bad ok")
             if source is None:
@@ -406,7 +416,11 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, pair
                     or p != dict(case=name, source_lba=source, sectors=2448, chunk=128,
                                  tail=16, reads=20, bad=0, ok=1)):
                 raise ValueError("unverified, changed or self-matching scratch prefill")
-            arm = paired if i in (1, 2) else "base"
+            arm = b if i % 4 in (1, 2) else a
+            if paired == "cache":
+                row = record(next(rows, ""), "RSP_CACHE", "case id entry")
+                if row != dict(case=name, id=arm, entry=CACHE_ENTRIES[arm]):
+                    raise ValueError("unexpected linked reducer placement")
             if paired == "live":
                 if next(rows, "") != f"SDOV,RSP_REDUCER,case={name},id={arm}":
                     raise ValueError("unexpected reducer assignment")
@@ -422,6 +436,8 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, pair
                 watch(rows, c, i)
             if paired:
                 c["launch_ids"] = [t["index"] for t in c["transfers"] if "nested_band" in t]
+            if paired == "cache":
+                c.update(reducer=arm, entry=CACHE_ENTRIES[arm])
             if paired == "live":
                 c["reducer"] = arm
             if paired == "resident":
@@ -442,7 +458,6 @@ def _extent_trials(rows, lba, window, *, rsp=False, look=False, watch=None, pair
             fields += ("kernel_count", "activation_count", "setup_count", "with_setup_count",
                        "sp_activation_bytes", "sp_activation_requests")
         summary[kind] = {"sectors": sectors}
-        a, b = ("base", paired) if paired else ("serial", "look") if look else ("full", "band")
         for policy, arm in ((a, group[::4]+group[3::4]), (b, group[1::4]+group[2::4])):
             summary[kind][policy] = {key: mean(c[key] for c in arm) for key in fields}
         summary[kind]["saved"] = summary[kind][a]["total_count"] - summary[kind][b]["total_count"]
@@ -476,7 +491,7 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
         look_plan = f"SDOV,RSP_LOOK_PLAN,arms={'/'.join(PAIRED[paired])},release=band,depth=1,chunk=file_first"
     if look and next(rows, "") != look_plan:
         raise ValueError("wrong RSP prefetch policy")
-    if paired and next(rows, "") != {"live": LIVE_PLAN, "resident": RESIDENT_PLAN}[paired]:
+    if paired and next(rows, "") != {"live": LIVE_PLAN, "resident": RESIDENT_PLAN, "cache": CACHE_PLAN}[paired]:
         raise ValueError("wrong matched RSP plan")
     if watch and next(rows, "") != WATCH_PLAN:
         raise ValueError("wrong SD recorder plan")
@@ -494,6 +509,8 @@ def verify(lines, *, cadence=False, consumer=False, volume=False, join=False, ex
             smoke.append(LIVE_SMOKE)
         if paired == "resident":
             smoke.extend((RSP_RAW, RESIDENT_SMOKE))
+        if paired == "cache":
+            smoke.extend((RSP_RAW, RSP_RAW, CACHE_SMOKE))
         if rsp and any(next(rows, "") != line for line in (*smoke, RSP_SMOKE)):
             raise ValueError("missing or failed RSP arithmetic smoke")
         allowed = REASONS | {"recorder_not_idle"} if watch else REASONS

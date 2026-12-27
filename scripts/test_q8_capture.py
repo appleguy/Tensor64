@@ -325,10 +325,10 @@ def engine_fixture():
 
 def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False, extent=False,
                window=False, rsp=False, look=False, late=False, watch=False, live=False, scan=False,
-               resident=False, retire=False):
+               resident=False, retire=False, cache=False):
     scan = scan or retire
     watch = watch or scan
-    look = look or watch or live or resident
+    look = look or watch or live or resident or cache
     rsp = rsp or look
     window = window or rsp
     extent = extent or window
@@ -345,7 +345,10 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
         rows.append(sd.WINDOW)
     if rsp:
         rows.append(sd.RSP_PLAN)
-    if resident:
+    if cache:
+        rows.extend([sd.LOOK_PLAN.replace("serial0/look1/look2/serial3", "alias0/clear1/clear2/alias3"),
+                     sd.CACHE_PLAN])
+    elif resident:
         rows.extend([sd.LIVE_LOOK_PLAN.replace("live", "resident"), sd.RESIDENT_PLAN])
     elif live:
         rows.extend([sd.LIVE_LOOK_PLAN, sd.LIVE_PLAN])
@@ -384,7 +387,7 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
             rows.append(f"SDOV,VOLUME,bg={bg},burst={stride}")
         elif not join and (cadence or consumer):
             rows.append(f"SDOV,CADENCE,burst={stride}")
-        names = (sd.PAIRED["resident"] if resident else sd.LIVE_CASES if live else
+        names = (sd.PAIRED["cache"] if cache else sd.PAIRED["resident"] if resident else sd.LIVE_CASES if live else
                  sd.LOOK_CASES if look else sd.JOIN_CASES if join else
                  sd.CONSUMER_CASES if consumer else sd.CASES)
         for no, name in enumerate(names * (4 if retire else 2 if watch else 1)):
@@ -395,6 +398,8 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                 rows.append(f"SDOV,PREFILL,case={name},source_lba=65537,sectors=2448,"
                             "chunk=128,tail=16,reads=20,bad=0,ok=1")
             overlap = name.startswith("overlap")
+            if cache:
+                rows.append(f"SDOV,RSP_CACHE,case={name},id={name[:-1]},entry={sd.CACHE_ENTRIES[name[:-1]]:#x}")
             if live:
                 rows.append(f"SDOV,RSP_REDUCER,case={name},id={name[:-1]}")
             if resident:
@@ -475,7 +480,7 @@ def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False,
                     done += n
                 if rsp and previous != band:
                     role = "gate" if previous < 8 else "up" if previous < 16 else "down"
-                    async_pi = look and (live or resident or name.startswith("look")) and band < 28 and done == jobs
+                    async_pi = look and (live or resident or cache or name.startswith("look")) and band < 28 and done == jobs
                     if async_pi:
                         launch = t
                         t += 3
@@ -723,6 +728,7 @@ class Capture(unittest.TestCase):
                        "sd-watch": b"T64STATUS1T64WORK1sd-watch",
                        "sd-scan": b"T64STATUS1T64WORK1sd-scan",
                        "sd-retire": b"T64STATUS1T64WORK1sd-retire",
+                       "sd-cache": b"T64STATUS1T64WORK1sd-cache",
                        "sd-live": b"T64STATUS1T64WORK1sd-live",
                        "sd-resident": b"T64STATUS1T64WORK1sd-resident",
                        "pipe": b"T64STATUS1T64WORK1pipe",
@@ -1212,6 +1218,19 @@ class Capture(unittest.TestCase):
                      (b"index=0,lo=14990", b"index=1,lo=14990")]:
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-scan", raw.replace(a, b, 1))
+
+    def test_cache_pair_pins_reducer_addresses_and_shared_helpers(self):
+        raw = sd_fixture(cache=True)
+        result = self.invoke("sd-cache", output=raw)["result"]
+        self.assertEqual([c["entry"] for c in result["cases"]],
+                         [0x8003ef60, 0x80035000, 0x80035000, 0x8003ef60])
+        self.assertEqual(result["summary"]["hybrid"]["saved"], 0)
+        self.assertTrue(all(c["look_count"] == 27 for c in result["cases"]))
+        self.invoke("idle", output=IDLE, start="sd-cache", after=self.out / "capture.json")
+        for a, b in [(b"entry=0x8003ef60", b"entry=0x80035000"),
+                     (b"id=clear", b"id=alias"), (b"load=0x8002b0a0", b"load=0x8002b0c0")]:
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-cache", raw.replace(a, b, 1))
 
     def test_terminal_window_is_a_visibility_diagnostic(self):
         raw = sd_fixture(retire=True)
