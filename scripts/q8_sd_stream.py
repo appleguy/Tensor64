@@ -11,6 +11,7 @@ import q8_sd_log as sd
 import sc64_trace as trace
 
 PLAN = "SDOV,STREAM_PLAN,jobs=8,sectors=16,control=0x09,vi_target=178,polls=4/50,gap_us=50"
+PACE_PLAN = "SDOV,PACE_PLAN,jobs=8,sectors=16,control=0x09,vi_target=178,poll_us=4,gaps=queued/0/20/80"
 END = "SDOV,END,mode=image_c,cases=32,errors=0"
 JOBS = 8
 MASK = trace.MASK
@@ -44,19 +45,23 @@ def _profile(cap, origin, releases):
     return info
 
 
-def _treatment(n):
+def _treatment(n, pace=False):
     block, pos = divmod(n, 4)
     arm = ((0, 1, 3, 2)[pos if n < 16 else 3-pos] + block) % 4
+    if pace:
+        return {"case": f"s{n:02d}", "pass": block % 4, "paced": int(arm != 0),
+                "adjacent": 0, "poll_us": 4, "on": int(block % 4 in (1, 2)),
+                "delay_us": (0, 0, 20, 80)[arm]}
     return {"case": f"s{n:02d}", "pass": block % 4, "paced": arm & 1,
             "adjacent": arm >> 1, "poll_us": 4 if n < 16 else 50,
             "on": int(block % 4 in (1, 2))}
 
 
-def _case(rows, n):
+def _case(rows, n, pace=False):
     r = sd.record(pop(rows), "STREAM", "case pass paced adjacent poll_us on vi_in vi_out "
-                  "setup_lo setup_hi start polls reg stable clear")
+                  "setup_lo setup_hi start polls reg stable clear" + (" delay_us" if pace else ""))
     name = r["case"]
-    expected = _treatment(n)
+    expected = _treatment(n, pace)
     if (any(r[k] != v for k, v in expected.items()) or r["clear"] != 1 or
             r["vi_in"] not in (178, 179) or r["vi_out"] >= 1024 or not 1 <= r["polls"] <= 2048):
         raise ValueError(f"{name}: wrong treatment, phase or shutdown")
@@ -89,7 +94,7 @@ def _case(rows, n):
             if not prev <= start < finish < end0:
                 raise ValueError(f"{name}: publication order")
             if head:
-                if start - prev < 2343:  # 50 us at 46.875 MHz, rounded down
+                if start - prev < r.get("delay_us", 50) * 375 // 8:  # Count, 46.875 MHz
                     raise ValueError(f"{name}: missing paced wait")
                 gaps.append((start-prev, finish-start))
             sent = head + 1 if r["paced"] else JOBS
@@ -155,9 +160,45 @@ def _totals(cases):
     return totals
 
 
-def verify(lines):
+def _pace_summary(cases):
+    """Score the frozen .75 response on actual DAT-end to next DAT-start gaps."""
+    totals = {}
+    for name, repeat, delay in (("queued", 0, 0), ("immediate", 1, 0),
+                                ("short", 1, 20), ("wide", 1, 80)):
+        group = [c for c in cases if (c["paced"], c["delay_us"]) == (repeat, delay)]
+        clean = [c["trace"] for c in group if c["on"] and not c["trace"]["problems"]]
+        info = dict(clean=len(clean), delay_us=delay, wall_count=mean(c["wall_count"] for c in group),
+                    off_wall_count=mean(c["wall_count"] for c in group if not c["on"]),
+                    on_wall_count=mean(c["wall_count"] for c in group if c["on"]),
+                    later_count=mean(c["later_count"] for c in group),
+                    max_batch=max(max(c["batches"]) for c in group))
+        if clean:
+            gaps, dat, errors, target_errors = [], [], [], []
+            for t in clean:
+                t["gaps_ns"] = [s-d for s, d in zip(t["spacing_ns"], t["dat_ns"])]
+                t["train_ns"] = sum(t["spacing_ns"]) + t["dat_ns"][-1]
+                t["predicted_ns"] = [max(549180, 610490-g) for g in t["gaps_ns"]]
+                t["residual_ns"] = [v-p for v, p in zip(t["dat_ns"][1:], t["predicted_ns"])]
+                for g, d, err in zip(t["gaps_ns"], t["dat_ns"][1:], t["residual_ns"]):
+                    gaps.append(g)
+                    dat.append(d)
+                    errors.append(err)
+                    if delay in (20, 80) and 5000 <= g - delay*1000 <= 15000:
+                        target_errors.append(err)
+            info.update(first_dat_ns=mean(t["first_dat_ns"] for t in clean),
+                        train_ns=mean(t["train_ns"] for t in clean),
+                        later_train_ns=mean(t["train_ns"]-t["first_dat_ns"] for t in clean),
+                        gap_ns=mean(gaps), min_gap_ns=min(gaps), max_gap_ns=max(gaps),
+                        dat_ns=mean(dat), error_ns=mean(errors), mae_ns=mean(map(abs, errors)),
+                        in_target=len(target_errors),
+                        target_mae_ns=mean(map(abs, target_errors)) if target_errors else None)
+        totals[name] = info
+    return totals
+
+
+def verify(lines, *, pace=False):
     rows = deque(lines)
-    if pop(rows) != sd.BOOT or pop(rows) != PLAN:
+    if pop(rows) != sd.BOOT or pop(rows) != (PACE_PLAN if pace else PLAN):
         raise ValueError("unexpected SD stream plan")
     if lines[-1] == sd.FALLBACK:
         reason = sd.record(pop(rows), "UNSUPPORTED", "reason")["reason"]
@@ -170,8 +211,8 @@ def verify(lines):
             or (warm["bytes"], warm["distinct"]) != (65536, 1)
             or not 8 <= warm["prefill_job"] <= 145 or warm["prefill_job"] % JOBS):
         raise ValueError("invalid source extent or stale-read control")
-    cases = [_case(rows, n) for n in range(32)]
+    cases = [_case(rows, n, pace) for n in range(32)]
     if pop(rows) != END or rows:
         raise ValueError("unexpected stream terminal")
     return dict(mode="image_c", timing_usable=True, lba=f["lba"], prefill_job=warm["prefill_job"],
-                cases=cases, summary=_totals(cases))
+                cases=cases, summary=_pace_summary(cases) if pace else _totals(cases))

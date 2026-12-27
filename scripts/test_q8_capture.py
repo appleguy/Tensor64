@@ -233,25 +233,31 @@ def dense_fixture(checkpoint=False):
     return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
 
 
-def stream_fixture():
+def stream_fixture(pace=False):
     sd, stream = runner.logs.q8_sd_log, runner.logs.q8_sd_stream
-    rows = [sd.BOOT, stream.PLAN, "SDOV,FILE,lba=4096,sectors=2448,contiguous=1,block=1",
+    rows = [sd.BOOT, stream.PACE_PLAN if pace else stream.PLAN,
+            "SDOV,FILE,lba=4096,sectors=2448,contiguous=1,block=1",
             "SDOV,STREAM_WARM,prefill_job=8,bytes=65536,distinct=1"]
     for n in range(32):
-        plan = stream._treatment(n)
+        plan = stream._treatment(n, pace)
         name = plan["case"]
         paced, on, poll = plan["paced"], plan["on"], plan["poll_us"]
         stride = 2800 if paced else 375
+        if pace:
+            stride = 420 + plan["delay_us"]*375//8
         origin = 2**32 - 150
 
         def stamp(t):
             return (origin+t) % 2**32
 
-        reg = 0x8800+34*2 if on else 0
+        events_count = 34 + (7 if plan.get("delay_us") == 80 else 0)
+        reg = 0x8800+events_count*2 if on else 0
         rows.append(f"SDOV,STREAM,case={name},pass={plan['pass']},paced={paced},"
                     f"adjacent={plan['adjacent']},poll_us={poll},on={on},vi_in=178,vi_out=212,"
                     f"setup_lo={origin-400},setup_hi={origin-300},start={origin},polls=16,"
                     f"reg=0x{reg:04x},stable={on},clear=1")
+        if pace:
+            rows[-1] += f",delay_us={plan['delay_us']}"
         for i in range(8 if paced else 1):
             rows.append(f"SDOV,SUBMIT,case={name},tail={i+1 if paced else 8},"
                         f"lo={stamp(i*stride)},hi={stamp(i*stride+20)}")
@@ -269,12 +275,15 @@ def stream_fixture():
                             f"hi={stamp(at+dt)},status=0x{raw:08x}")
             events.extend([(at+50, 5, 2), (at+65, 5, 3), (at+215, 5, 2), (at+230, 5, 0)])
         if on:
-            rows.append(f"TRC,{name},events=34,lost=0,full=0,control=0x09")
+            rows.append(f"TRC,{name},events={events_count},lost=0,full=0,control=0x09")
             events.append((end+75, 4, 0x6202))
             prior = 0
             triples = []
             for t, kind, value in events:
                 ticks = round((t+80)*64/30)
+                while ticks-prior > 8191:
+                    triples.append("0:8191:0")
+                    prior += 8191
                 triples.append(f"{kind}:{ticks-prior}:{value}")
                 prior = ticks
             rows.append("TE " + " ".join(triples))
@@ -592,6 +601,8 @@ class Capture(unittest.TestCase):
                        "tuned": b"T64STATUS1T64WORK1tuned",
                        "dense": b"T64STATUS1T64WORK1dense",
                        "checkpoint": b"T64STATUS1T64WORK1checkpoint",
+                       "checkpoint-text": b"T64STATUS1T64WORK1checkpoint-text",
+                       "pace": b"T64STATUS1T64WORK1pace",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
                        "holdout": b"T64STATUS1T64WORK1holdout",
@@ -870,6 +881,12 @@ class Capture(unittest.TestCase):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("dense", raw.replace(old, new, 1))
 
+    def test_display_only_checkpoint(self):
+        raw = dense_fixture(checkpoint=True)
+        result = self.invoke("checkpoint-text", output=raw)["result"]
+        self.assertEqual(result, runner.logs.verify("checkpoint", raw))
+        self.invoke("idle", output=IDLE, start="checkpoint-text", after=self.out / "capture.json")
+
     def test_single_probe_dense_pipeline(self):
         raw = dense_fixture(checkpoint=True)
         result = self.invoke("checkpoint", output=raw)["result"]
@@ -923,6 +940,23 @@ class Capture(unittest.TestCase):
                 self.assertNotEqual(raw, changed)
                 with self.assertRaises(ValueError):
                     runner.logs.verify("pipe", changed)
+
+    def test_stream_fixed_gap_prediction(self):
+        raw = stream_fixture(pace=True)
+        result = self.invoke("pace", output=raw)["result"]
+        self.assertEqual([v["clean"] for v in result["summary"].values()], [4]*4)
+        t = result["summary"]
+        self.assertGreater(t["wide"]["gap_ns"], t["short"]["gap_ns"])
+        self.assertEqual(t["wide"]["error_ns"], t["wide"]["dat_ns"] - 549180)
+        self.assertAlmostEqual(t["short"]["error_ns"], t["short"]["dat_ns"] + t["short"]["gap_ns"] - 610490)
+        self.assertEqual(t["wide"]["in_target"], 28)
+        self.assertEqual(t["short"]["in_target"], 28)
+        self.invoke("idle", output=IDLE, start="pace", after=self.out / "capture.json")
+        for old, new in ((b"delay_us=80", b"delay_us=20"), (b"poll_us=4,on", b"poll_us=5,on"),
+                         (b"adjacent=0", b"adjacent=1"), (b"paced=1", b"paced=0")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("pace", raw.replace(old, new, 1))
 
     def test_stream_separates_publication_and_head(self):
         raw = stream_fixture()

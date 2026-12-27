@@ -100,6 +100,16 @@ static unsigned stream_arm(unsigned n)
     return (order[n < 16 ? n % 4 : 3 - n % 4] + n / 4) % 4;
 }
 
+#if defined(SDOV_PACE) || !defined(__mips__)
+/* Keep all four treatments on the first LBA. The zero-delay paced arm
+ * publishes only after HEAD, whereas the queue exposes eight jobs at once. */
+static unsigned pace_delay(unsigned arm)
+{
+    static const unsigned waits[] = {0, 0, 20, 80};
+    return waits[arm];
+}
+#endif
+
 static bool stream_head(uint32_t raw, unsigned before, unsigned tail, unsigned *head)
 {
     unsigned seen = (raw >> 16) & 63;
@@ -230,6 +240,7 @@ static __attribute__((noinline)) uint32_t sum_words(const volatile uint32_t *wor
 int main(int argc, char **argv)
 {
     assert(argc == 2);
+    assert(!pace_delay(0) && !pace_delay(1) && pace_delay(2) == 20 && pace_delay(3) == 80);
     assert(engine_status(false, 0x85008001u) == 0);
     assert(engine_status(false, 0x80010001u) == 1);
     assert(engine_status(false, 0x80018001u) < 0);
@@ -1181,7 +1192,9 @@ int main(void)
     if (usb_safe)
         debug_init_usblog();
     debugf("SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=320x128x16\n");
-#ifdef SDOV_STREAM
+#ifdef SDOV_PACE
+    debugf("SDOV,PACE_PLAN,jobs=8,sectors=16,control=0x09,vi_target=178,poll_us=4,gaps=queued/0/20/80\n");
+#elif defined(SDOV_STREAM)
     debugf("SDOV,STREAM_PLAN,jobs=8,sectors=16,control=0x09,vi_target=178,polls=4/50,gap_us=50\n");
 #elif defined(SDOV_ENGINE)
     debugf("SDOV,ENGINE_PLAN,paths=list16/stock16/list1,control=0x09,vi_target=178,poll_us=4\n");
