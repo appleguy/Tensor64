@@ -1314,15 +1314,44 @@ class Capture(unittest.TestCase):
             self.addCleanup(change.stop)
 
     def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
-               after=None, rejected=None, resume=None, silent=None, silent_idle=None, serial="SC64TEST", label=None):
+               after=None, rejected=None, resume=None, silent=None, silent_idle=None,
+               verify_timeout=None, serial="SC64TEST", label=None):
         self.out = self.root / ("case-" + (label or name))
         self.link = FakeLink(self.images[start], reducer() if output is None else output, fault)
         args = SimpleNamespace(fixture=name, action="restore" if name == "idle" else "capture",
                                serial=serial, rom=self.root / name, timeout=2, after=after,
                                out=self.out, after_rejected_split=rejected, resume_staged=resume,
-                               resume_silent_mixed=silent, after_silent_checkpoint=silent_idle)
+                               resume_silent_mixed=silent, after_silent_checkpoint=silent_idle,
+                               after_verify_timeout=verify_timeout)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
+
+    def test_post_terminal_digest_timeout_allows_verified_idle_only(self):
+        def digest(data):
+            if self.link.staged and len(data) == runner.SAVE_REGION[1]:
+                raise runner.subprocess.TimeoutExpired(["zhash", "-"], 15)
+            return data.hex()
+
+        with patch.object(runner, "digest", digest), self.assertRaises(runner.subprocess.TimeoutExpired):
+            self.invoke()
+        failed = self.out / "capture.json"
+        original = failed.read_text()
+        self.assertEqual(json.loads(original)["phase"], "verify_state")
+        with self.assertRaisesRegex(ValueError, "digest timeout"):
+            self.invoke("reduce", verify_timeout=failed)
+        self.assertFalse(self.link.synced)
+        with self.assertRaisesRegex(ValueError, "resident ROM"):
+            self.invoke("idle", start="reduce", verify_timeout=failed, fault="resident", label="changed")
+        self.assertFalse(self.link.aux)
+        data = self.invoke("idle", start="reduce", verify_timeout=failed, output=IDLE)
+        self.assertEqual(data["state"], "idle")
+        self.assertEqual(data["replayed_terminal"], runner.logs.terminals("reduce")[0])
+        self.assertEqual(data["sram_after"], json.loads(original)["sram_before"])
+        self.assertEqual(failed.read_text(), original)
+        failed.with_name("usb.log").write_bytes(b"incomplete\n")
+        with self.assertRaises(ValueError):
+            self.invoke("idle", start="reduce", verify_timeout=failed, label="incomplete")
+        self.assertFalse(self.link.synced)
 
     def test_checkpoint_second_timeout_returns_to_idle(self):
         with self.assertRaises(TimeoutError):

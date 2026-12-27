@@ -104,7 +104,7 @@ def utc():
 
 def digest(data):
     output = subprocess.run(["zhash", "-"], input=data, capture_output=True,
-                            timeout=15, check=True).stdout.split()
+                            timeout=60, check=True).stdout.split()
     if not output or not re.fullmatch(b"[a-f0-9]{64}", output[0]):
         raise ValueError("invalid zhash output")
     return output[0].decode("ascii")
@@ -306,7 +306,30 @@ def run(args, *, session, serial, revision, physical=False):
                    reservation=os.environ.get("T64_SC64_RESERVATION_NAME"),
                    revision=revision, automatic_restore=False, config_expected=CONFIG)
     silent_idle = getattr(args, "after_silent_checkpoint", None)
-    if args.resume_silent_mixed or silent_idle:
+    failed_verify = getattr(args, "after_verify_timeout", None)
+    if failed_verify:
+        # A completed guest can outlive the host's stream digest deadline.
+        # Replay before opening the port. The normal transition then checks
+        # live firmware, resident image, config and original SRAM before AUX.
+        previous = json.loads(failed_verify.read_text())
+        start = previous.get("target")
+        if (target != "idle" or args.action != "restore" or
+                start not in IMAGES or start == "idle" or
+                previous.get("start") != "idle" or previous.get("action") != "capture" or
+                previous.get("status") != "failed" or previous.get("state") != "unresolved" or
+                previous.get("phase") != "verify_state" or previous.get("sram_after") or
+                previous.get("evidence") != mode + "-attempt" or
+                previous.get("serial") != args.serial or previous.get("readback_verified") is not True or
+                previous.get("rom_zhash") != IMAGES[start][1] or
+                not previous.get("firmware") or not previous.get("sram_before") or
+                not previous.get("error", "").startswith(
+                    "TimeoutExpired: Command '['zhash', '-']' timed out after ")):
+            raise ValueError("expected a post-terminal SRAM digest timeout")
+        replay = logs.verify(start, failed_verify.with_name("usb.log").read_bytes())
+        receipt.update(verify_timeout_receipt=str(failed_verify),
+                       replayed_terminal=logs.terminals(start)[-1 if replay.get("mode") == "fallback" else 0],
+                       expected_sram=previous["sram_before"], expected_firmware=previous["firmware"])
+    elif args.resume_silent_mixed or silent_idle:
         # The mixed-phase and checkpoint boots had verified bytes and two
         # binary packets but no guest text. A new boot may use the same RAM only
         # after live image, firmware, config, SRAM and AUX echo all match.
@@ -468,6 +491,8 @@ def main(argv=None, *, source_revision=None):
                                help="reviewed empty mixed-PI or checkpoint timeout, recheck and boot in place")
         else:
             command.set_defaults(resume_silent_mixed=None)
+            prior.add_argument("--after-verify-timeout", type=Path,
+                               help="idle only after guest completion and host SRAM digest timeout")
             prior.add_argument("--after-silent-checkpoint", type=Path,
                                help="return to idle after reviewed second checkpoint screenshot timeout")
         command.add_argument("--serial", required=True)
