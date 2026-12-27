@@ -97,7 +97,8 @@ def pi_fixture(fallback=False):
     return ("\n".join(rows) + "\n").encode()
 
 
-def phase_fixture(fallback=False, mixed=False, anchor=False):
+def phase_fixture(fallback=False, mixed=False, anchor=False, dither=False):
+    anchor = anchor or dither
     mixed = mixed or anchor
     pi = runner.logs.q8_pi_log
     base = pi_fixture(fallback).decode().splitlines()
@@ -108,9 +109,11 @@ def phase_fixture(fallback=False, mixed=False, anchor=False):
                     "active_target=370,blank_target=112")
     if anchor:
         rows[-1] = rows[-1].replace("370", "386").replace("112", "130")
+    if dither:
+        rows.append("Q8PI,DITHER_CONFIG,low_target=128,high_target=132,edge=146")
     if fallback:
         rows.append(base[3])
-    for case in (pi.MIXED_CASES if mixed else pi.PHASE_CASES):
+    for case in (pi.DITHER_CASES if dither else pi.MIXED_CASES if mixed else pi.PHASE_CASES):
         stage = ("MIXED" if mixed else "PHASE") + ("_PROBE" if fallback else "")
         on = case[-1] in "12"
         target = 176 if case.startswith("active") else 32
@@ -118,13 +121,16 @@ def phase_fixture(fallback=False, mixed=False, anchor=False):
             target = 370 if case.startswith("a2b") else 112
         if anchor:
             target = 386 if case.startswith("a2b") else 130
+        if dither:
+            target = 128 if case.startswith("low") else 132
         mid = f"vi_mid={target+64}," if mixed else ""
-        rows.append(f"Q8PI,{stage},{case},phase={case[:-1]},on={int(on)},target={target},"
+        phase = "b2a" if dither else case[:-1]
+        rows.append(f"Q8PI,{stage},{case},phase={phase},on={int(on)},target={target},"
                     f"vi_in={target+1},{mid}vi_out={target+70},ok=1")
         if anchor:
             first = 2**32-70
             for kind, offset, line in (("ref_target", 782000, target),
-                                       ("ref_edge", 758160, target+16), ("request", 400, target)):
+                                       ("ref_edge", 758160, 146 if dither else target+16), ("request", 400, target)):
                 rows.append(f"Q8PI,VI_EDGE,{case},kind={kind},target={line},prev={line-1},raw={line+1},"
                             f"lo={first-offset},hi={first-offset+35},ok=1")
             if not fallback:
@@ -379,6 +385,7 @@ class Capture(unittest.TestCase):
                        "consumer": b"T64STATUS1T64WORK1consumer",
                        "volume": b"T64STATUS1T64WORK1volume",
                        "anchor": b"T64STATUS1T64WORK1anchor",
+                       "dither": b"T64STATUS1T64WORK1dither",
                        "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
         for key, data in self.images.items():
             (self.root / key).write_bytes(data)
@@ -775,6 +782,29 @@ class Capture(unittest.TestCase):
         self.assertNotIn("median_128B_ns", on["windows"]["weights"])
         self.assertEqual(self.link.aux.count(runner.REBOOT), 1)
         self.invoke("idle", output=IDLE, start="pi", after=self.out / "capture.json")
+
+    def test_dither_keeps_a_single_reference_and_two_reverse_placements(self):
+        raw = phase_fixture(dither=True)
+        out = self.invoke("dither", output=raw)["result"]
+        self.assertEqual(list(out["by_phase"]), ["low", "high"])
+        self.assertEqual(out["phases"]["high2"]["target"], 132)
+        self.assertEqual(out["phases"]["low0"]["target"], 128)
+        self.assertEqual(out["phases"]["low2"]["phase"], "b2a")
+        self.invoke("idle", output=IDLE, start="dither", after=self.out / "capture.json")
+        self.assertFalse(runner.logs.verify("dither", phase_fixture(True, dither=True))["timing_usable"])
+        for before, after in ((b"low_target=128", b"low_target=130"), (b"target=146", b"target=144"),
+                              (b"phase=b2a", b"phase=a2b"), (b"target=132,vi_in", b"target=128,vi_in")):
+            with self.assertRaises(ValueError):
+                runner.logs.verify("dither", raw.replace(before, after, 1))
+
+    def test_short_preceding_pauses_have_a_distinct_endpoint(self):
+        detect = runner.logs.q8_pi_log.shoulder_index
+        pauses = [460]*3 + [530, 450]*6 + [730]*5
+        self.assertEqual(detect(pauses, 15, lambda i: True), 3)
+        self.assertIsNone(detect(pauses, 15, lambda i: i > 3))
+        self.assertIsNone(detect(pauses, 14, lambda i: True))
+        pauses[10] = 650
+        self.assertIsNone(detect(pauses, 15, lambda i: True))
 
     def test_phase_anchors_keep_launch_and_reference_separate(self):
         raw = phase_fixture(anchor=True)
