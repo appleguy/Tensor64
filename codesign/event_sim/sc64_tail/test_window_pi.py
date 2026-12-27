@@ -1,6 +1,6 @@
 import unittest
 
-from .window_pi import MIB, HALF, predict, transfer, wire_rates
+from .window_pi import MIB, HALF, predict, predicted_pieces, transfer, wire_rates
 from ..v6_window import ATTENTION, BAND, attention
 
 
@@ -23,6 +23,15 @@ class TransportTest(unittest.TestCase):
     def test_known_inputs_only(self):
         c = dict(pi=[dict(dram=MIB, bytes=100)]*43, post_count=240, watch=dict(vi_in=200))
         self.assertEqual(predict(c, self.fit, "placed")[0], 300+29*180+28*40)
+
+    def test_relocated_region_and_join_calendar(self):
+        def active(address):
+            return transfer(self.fit, 196, 0, address, 100, "placed", region=(2*MIB, 3*MIB))
+        self.assertEqual([active(a) for a in (MIB, 2*MIB-40, 2*MIB, 3*MIB-40, 3*MIB)],
+                         [110, 140, 160, 130, 110])
+        c = dict(pi=[dict(dram=2*MIB, bytes=100)]*43, post_count=240, watch=dict(vi_in=196))
+        ends = [end for _, end in predicted_pieces(c, self.fit, "placed", region=(2*MIB,3*MIB))]
+        self.assertEqual([ends[28], ends[-1]], predict(c, self.fit, "placed"))
 
     def test_straddling_slots_default_and_extrapolation(self):
         slots = (0x1fd000, 0x20b000)

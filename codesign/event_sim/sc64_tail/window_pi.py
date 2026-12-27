@@ -61,16 +61,19 @@ def fit(cases):
                 second=mean(c["pi"][29]["launch_lo"]-SECOND for c in cases))
 
 
-def transfer(price, vi, start, address, size, mode):
+def transfer(price, vi, start, address, size, mode, *, region=None):
     """Advance from predicted LEN with a piecewise byte rate across phase edges."""
     if mode == "pooled":
         return size*price["pooled_slope"]+price["pooled_intercept"]
     slope = price["slope"]
-    below = 0 if mode == "phase_only" else min(size, max(0, MIB-address))
+    low, high = region if region is not None else (MIB, address+size)
+    below = 0 if mode == "phase_only" else min(size, max(0, low-address))
+    affected = max(0, min(size, high-address)-below)
     if mode == "address_only":
-        return size*slope+price["intercept"]+(size-below)*price["address_extra"]
+        return size*slope+price["intercept"]+affected*price["address_extra"]
+    above = size-below-affected
     now = start+below*slope
-    left = size-below
+    left = affected
     lo, hi = price["phase"]
     # Each fragment takes <1 field. At most one active interval contributes.
     phase = (vi+now/HALF) % FIELD
@@ -80,20 +83,27 @@ def transfer(price, vi, start, address, size, mode):
     left -= before
     now += before*slope
     slow = min(left, (hi-max(lo, phase))*HALF/(slope+price["extra"]))
-    return now-start+left*slope+slow*price["extra"]+price["intercept"]
+    return now-start+(left+above)*slope+slow*price["extra"]+price["intercept"]
+
+
+def predicted_pieces(c, price, mode, *, region=None):
+    """Yield predicted LEN and join without any observed piece times or VI outcomes."""
+    now = price["first"]
+    for j, seq in enumerate(split(c["pi"])):
+        if j:
+            now = max(SECOND, now)+price["second"]
+        for i,p in enumerate(seq):
+            now += price["launch"]+(price["gap"] if i else 0)
+            start = now
+            now += transfer(price, c["watch"]["vi_in"], now+c["post_count"],
+                            p["dram"], p["bytes"], mode, region=region)
+            yield start, now
 
 
 def predict(c, price, mode):
-    """No measured fragment timestamps, terminal VI, or SD outcomes as inputs."""
-    ends = []
-    for j, seq in enumerate(split(c["pi"])):
-        now = price["first"] if not j else max(SECOND, ends[0])+price["second"]
-        for i,p in enumerate(seq):
-            now += price["launch"]+(price["gap"] if i else 0)
-            now += transfer(price, c["watch"]["vi_in"], now+c["post_count"],
-                            p["dram"], p["bytes"], mode)
-        ends.append(now)
-    return ends
+    ends = [end for _,end in predicted_pieces(c, price, mode)]
+    first = ends[min(29, len(ends))-1] if ends else price["first"]
+    return [first, ends[-1] if len(ends)>29 else max(SECOND, first)+price["second"]]
 
 
 def residuals(case, planned, forecast, price):
