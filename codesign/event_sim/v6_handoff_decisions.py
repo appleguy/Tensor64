@@ -16,13 +16,13 @@ from .v6_prefix_score import BREAKDOWN, difference
 from .v6_schedule import BANDS, IDLE_COUNT, PAGE, profiles, replay
 
 
-def frozen(service, arm, pages, hit):
+def frozen(service, arm, pages, hit, *, scratch=SCRATCH):
     """Recover omitted unsuccessful polls from the original schedule."""
     sources = []
     for rank, label in enumerate(RANKS):
         hot = tuple(p["cart"] for p in pages if p["hit"] and p["label"][0] == label)
-        sources.append((len(hot)*PAGE, hot) if hit and rank < 2 else (0,0))
-    run = replay(service, sources, SCRATCH, detail=True)
+        sources.append((len(hot)*PAGE, hot) if hot and hit and rank < 2 else (0,0))
+    run = replay(service, sources, scratch, detail=True)
     if run["count"] != arm["count"] or run["launches"] != arm["launches"]:
         raise ValueError("different frozen schedule")
     return run["events"]
@@ -164,8 +164,8 @@ def ledgers(case, arm, service, events):
         raise ValueError("inconsistent retained carry times")
     return sorted(model), sorted(actual), mpolls, rows, dict(residual), dict(envelopes)
 
-def diagnose(case, arm, score, service, pages):
-    events = frozen(service, arm, pages, case["arm"]=="hit")
+def diagnose(case, arm, score, service, pages, *, scratch=SCRATCH):
+    events = frozen(service, arm, pages, bool(case["routed_bytes"]), scratch=scratch)
     model, actual, mpolls, rows, residual, envelopes = ledgers(case, arm, service, events)
     polls, initial = case["poll_spans"], case["early_jobs"]
     for ledger,key in ((model,"forecast"),(actual,"observed")):
@@ -238,24 +238,33 @@ def diagnose(case, arm, score, service, pages):
                 error=score["error"], publications=score["posts"])
 
 
-def study(root):
+def study(root, *, rank=False):
     def read(rel):
         return json.loads((root/rel).read_bytes())
-    path = "console-cycle-20261227/v6/handoff/measured/"
-    capture = read(path+"comparison.json")
-    scores = read(path+"score.json")
-    trace = read("v6-list-handoff-20261227/trace.json")
+    part = "rank" if rank else "handoff"
+    path = f"console-cycle-20261227/v6/{part}/"
+    capture = read(path+"measured/comparison.json")
+    scores = read(path+"measured/score.json")
+    if rank:
+        from .v6_rank_handoff import selected
+        trace = read(path+"prediction/forecast.json")
+        comparisons = [dict(profile=k,details=v) for k,v in scores["details"].items()]
+    else:
+        trace = read("v6-list-handoff-20261227/trace.json")
+        comparisons = scores["pairs"]
     services = profiles(read("chain-resident-watch-measured/comparison.json"),
                         read("chain-resident-measured/comparison.json"))
     cases = {c["case"]:c for c in capture["cases"]}
     result, metrics = {}, {}
-    for profile,service in zip(scores["pairs"],services,strict=True):
+    for profile,service in zip(comparisons,services,strict=True):
         if profile["profile"] != service.name or not capture["timing_usable"]:
             raise ValueError("incompatible handoff")
         for key,s in profile["details"].items():
             name = s["case"]
-            arm = trace["profiles"][service.name]["arms"][key]
-            d = result[name] = diagnose(cases[name],arm,s,service,trace["pages"])
+            config = trace["profiles"][service.name]
+            arm = config[key] if rank else config["arms"][key]
+            pages = selected(trace["pages"], trace["slots"][key]) if rank else trace["pages"]
+            d = result[name] = diagnose(cases[name],arm,s,service,pages,scratch=trace.get("scratch",SCRATCH))
             metrics[name+"_changed"] = len(d["changed"])
             metrics[name+"_new_pi"] = d["pi_delta"].get("new",0)
             metrics[name+"_unmarked_less_nominal"] = d["unmarked_less_nominal"]
@@ -269,7 +278,13 @@ def study(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root",type=Path)
-    print(json.dumps(study(parser.parse_args().root),indent=2))
+    parser.add_argument("--rank",action="store_true",help="use the ten equal-work prefix arms")
+    parser.add_argument("--metrics",type=Path)
+    args = parser.parse_args()
+    result = study(args.root,rank=args.rank)
+    if args.metrics:
+        args.metrics.write_text(json.dumps(result["metrics"],indent=2)+"\n")
+    print(json.dumps(result,indent=2))
 
 
 if __name__ == "__main__":
