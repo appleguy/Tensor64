@@ -97,19 +97,25 @@ def pi_fixture(fallback=False):
     return ("\n".join(rows) + "\n").encode()
 
 
-def phase_fixture(fallback=False):
+def phase_fixture(fallback=False, mixed=False):
     pi = runner.logs.q8_pi_log
     base = pi_fixture(fallback).decode().splitlines()
     rows = base[:3] + ["Q8PI,VI_CONFIG,v_video=0x00900190,v_sync=525,start=144,end=400,"
                        "active_target=176,blank_target=32"]
+    if mixed:
+        rows[-1] = ("Q8PI,VI_CONFIG,v_video=0x00920192,v_sync=525,start=146,end=402,"
+                    "active_target=370,blank_target=112")
     if fallback:
         rows.append(base[3])
-    for case in pi.PHASE_CASES:
-        stage = "PHASE_PROBE" if fallback else "PHASE"
+    for case in (pi.MIXED_CASES if mixed else pi.PHASE_CASES):
+        stage = ("MIXED" if mixed else "PHASE") + ("_PROBE" if fallback else "")
         on = case[-1] in "12"
         target = 176 if case.startswith("active") else 32
+        if mixed:
+            target = 370 if case.startswith("a2b") else 112
+        mid = f"vi_mid={target+64}," if mixed else ""
         rows.append(f"Q8PI,{stage},{case},phase={case[:-1]},on={int(on)},target={target},"
-                    f"vi_in={target+1},vi_out={target+70},ok=1")
+                    f"vi_in={target+1},{mid}vi_out={target+70},ok=1")
         if not fallback:
             for label in ("weights", "scales"):
                 rows.append(f"Q8PI,DATA_TIMING,{case},dataset={label},latency=40,pulse=0,page=15,release=0")
@@ -313,6 +319,7 @@ class Capture(unittest.TestCase):
                        "phase": b"T64STATUS1T64WORK1phase",
                        "cadence": b"T64STATUS1T64WORK1cadence",
                        "break": b"T64STATUS1T64WORK1break",
+                       "mixed": b"T64STATUS1T64WORK1mixed",
                        "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
         for key, data in self.images.items():
             (self.root / key).write_bytes(data)
@@ -606,6 +613,24 @@ class Capture(unittest.TestCase):
         self.assertNotIn("median_128B_ns", on["windows"]["weights"])
         self.assertEqual(self.link.aux.count(runner.REBOOT), 1)
         self.invoke("idle", output=IDLE, start="pi", after=self.out / "capture.json")
+
+    def test_mixed_vi_checks_placement_without_requiring_predicted_crossing(self):
+        raw = phase_fixture(mixed=True)
+        data = self.invoke("mixed", output=raw)["result"]
+        self.assertEqual(data["cases"]["a2b0"]["between_count"], 41)
+        self.assertEqual(data["cases"]["b2a1"]["wall_count"], 79)
+        self.assertEqual(data["by_phase"]["b2a"]["on_count"], 38)
+        self.invoke("idle", output=IDLE, start="mixed", after=self.out / "capture.json")
+        missed = raw.replace(b"vi_mid=434,vi_out=440", b"vi_mid=390,vi_out=392")
+        self.assertTrue(runner.logs.verify("mixed", missed)["timing_usable"])
+        self.assertFalse(runner.logs.verify("mixed", phase_fixture(True, True))["timing_usable"])
+        for old, new in ((b"vi_in=371", b"vi_in=372"), (b"vi_mid=434", b"vi_mid=442"),
+                         (b"vi_out=440", b"vi_out=526"), (b"v_sync=525", b"v_sync=625"),
+                         (b"target=112", b"target=114"), (b"phase=a2b", b"phase=b2a")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("mixed", raw.replace(old, new, 1))
+        with self.assertRaises(ValueError):
+            runner.logs.verify("mixed", phase_fixture())
 
     def test_vi_phase_matched(self):
         data = self.invoke("phase", output=phase_fixture())

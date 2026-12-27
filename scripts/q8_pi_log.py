@@ -15,11 +15,12 @@ FALLBACK = "Q8PI,END,mode=fallback,cases=4,errors=0"
 CASES = ("off0", "on1", "on2", "off3")
 PHASE_CASES = ("active0", "blank0", "blank1", "active1",
                "active2", "blank2", "blank3", "active3")
+MIXED_CASES = ("a2b0", "b2a0", "b2a1", "a2b1", "a2b2", "b2a2", "b2a3", "a2b3")
 TAGS = (0x6101, 0x6102, 0x6103, 0x6104)
 PLANES = (("weights", 98304, 0x60000), ("scales", 6144, 0x78000))
 
 
-def payload_windows(capture):
+def payload_windows(capture, *, mixed=False):
     """Read only data latches between tagged calls, excluding PI register I/O."""
     windows = {}
     tags = [e for e in capture.events if e.kind == 4 and e.value]
@@ -50,13 +51,26 @@ def payload_windows(capture):
                 mean_128B_ns=mean(intervals), median_pause_ns=median(pauses),
                 pause_sum_ns=sum(pauses), max_pause_ns=max(pauses),
                 mean_nonpause_ns=mean(intervals)-mean(pauses))
+            if mixed and label == "weights":
+                # Keep equal-sized distant endpoints separate from the
+                # transition. A trace alone cannot label the VI scanline.
+                windows[label]["edges_256"] = {
+                    name: dict(mean_128B_ns=mean(intervals[span]), mean_pause_ns=mean(pauses[span]))
+                    for name, span in (("first", slice(256)), ("last", slice(-256, None)))}
+                windows[label]["pause_bins_ns"] = [mean(pauses[i:i+64])
+                                                   for i in range(0, len(pauses), 64)]
     return windows
 
 
-def video_config(record):
+def video_config(record, mixed=False):
     row = record("Q8PI,VI_CONFIG", "v_video v_sync start end active_target blank_target")
     d = {k: trace.uint(v, 32 if k == "v_video" else 10) for k, v in row.items()}
     start, end = (d["v_video"] >> 16) & 1023, d["v_video"] & 1023
+    if mixed:
+        if (start, end, d["start"], d["end"], d["v_sync"], d["active_target"],
+                d["blank_target"]) != (146, 402, 146, 402, 525, 370, 112):
+            raise ValueError("incorrect mixed VI config")
+        return d
     if ((d["start"], d["end"]) != (start, end) or not 112 <= start < end <= d["v_sync"]
             or d["active_target"] != (start + 33) & ~1 or d["active_target"] >= end
             or d["blank_target"] != (start - 112) & ~1):
@@ -64,17 +78,26 @@ def video_config(record):
     return d
 
 
-def phase_span(record, config, case, *, probe=False):
-    tag = "PHASE_PROBE" if probe else "PHASE"
-    row = record(f"Q8PI,{tag},{case}", "phase on target vi_in vi_out ok")
+def phase_span(record, config, case, *, probe=False, mixed=False):
+    tag = ("MIXED" if mixed else "PHASE") + ("_PROBE" if probe else "")
+    row = record(f"Q8PI,{tag},{case}", "phase on target vi_in " + ("vi_mid " if mixed else "") +
+                 "vi_out ok")
     phase = case[:-1]
     on = case[-1] in "12"
-    target = config[phase + "_target"]
+    initial = {"a2b": "active", "b2a": "blank"}.get(phase, phase)
+    target = config[initial + "_target"]
     raw_in, raw_out = (trace.uint(row[k], 10) for k in ("vi_in", "vi_out"))
     lo, hi = raw_in & 0x3fe, raw_out & 0x3fe
-    limit = config["end"] if phase == "active" else config["start"]
+    extra = {}
+    if mixed:
+        mid = extra["vi_mid"] = trace.uint(row["vi_mid"], 10)
+        # A failure of the predicted crossing is data. Only check placement,
+        # ordering, sample width and the no-wrap precondition here.
+        valid = target == lo <= (mid & 0x3fe) <= hi < config["v_sync"]
+    else:
+        valid = target <= lo <= hi < (config["end"] if phase == "active" else config["start"])
     if (row["phase"] != phase or row["ok"] != "1" or row["on"] != str(int(on))
-            or trace.uint(row["target"], 10) != target or not target <= lo <= hi < limit):
+            or trace.uint(row["target"], 10) != target or not valid):
         raise ValueError(f"{case}: outside requested VI window")
     if not probe:
         for name, _, _ in PLANES:
@@ -82,11 +105,12 @@ def phase_span(record, config, case, *, probe=False):
             if (timing["dataset"] != name or tuple(trace.uint(timing[k], 8)
                     for k in ("latency", "pulse", "page", "release")) != (40, 0, 15, 0)):
                 raise ValueError(f"{case}: incorrect data timing")
-    return dict(phase=phase, on=on, target=target, vi_in=raw_in, vi_out=raw_out)
+    return dict(phase=phase, on=on, target=target, vi_in=raw_in, vi_out=raw_out, **extra)
 
 
-def verify(lines, *, phase=False):
-    """Validate either PI guest, retaining emulator probes apart from timings."""
+def verify(lines, *, phase=False, mixed=False):
+    """Validate a PI guest, retaining emulator probes apart from timings."""
+    phase = phase or mixed
     terminal = PHASE_END if phase else END
     if not lines or lines[0] != BEGIN or lines[-1] not in (terminal, FALLBACK):
         raise ValueError("incomplete Q8PI stream")
@@ -117,9 +141,9 @@ def verify(lines, *, phase=False):
             raise ValueError("inconsistent Count diagnostic")
         diagnostics[arm] = d
 
-    config = video_config(record) if phase else None
+    config = video_config(record, mixed) if phase else None
     probes, video = {}, {}
-    cases = PHASE_CASES if phase else CASES
+    cases = MIXED_CASES if mixed else PHASE_CASES if phase else CASES
     enabled = cases[2:6] if phase else cases[1:3]
     if measured:
         probes = trace.parse(lines)
@@ -130,13 +154,13 @@ def verify(lines, *, phase=False):
         raise ValueError("missing fallback reason")
     elif phase:
         for case in cases:
-            video[case] = phase_span(record, config, case, probe=True)
+            video[case] = phase_span(record, config, case, probe=True, mixed=mixed)
     results = {}
     for case in cases if measured else (f"fallback{i}" for i in range(4)):
         marks = []
         if measured:
             if phase:
-                video[case] = phase_span(record, config, case)
+                video[case] = phase_span(record, config, case, mixed=mixed)
             for tag in TAGS:
                 f = record("MARK," + case, "tag lo hi")
                 lo, hi = trace.uint(f["lo"], 32), trace.uint(f["hi"], 32)
@@ -144,6 +168,7 @@ def verify(lines, *, phase=False):
                     raise ValueError("invalid Count bracket")
                 marks.append((lo, hi))
         spans = {}
+        stamps = []
         for j, (name, size, _) in enumerate(PLANES):
             p = record("PI," + case, "dataset bytes start end count bad")
             start, end, count = (trace.uint(p[k], 32) for k in ("start", "end", "count"))
@@ -154,13 +179,19 @@ def verify(lines, *, phase=False):
                           or (start - marks[2*j][1]) & trace.MASK > (end - marks[2*j][1]) & trace.MASK):
                 raise ValueError(f"{case}: PI sample outside markers")
             spans[name] = count
+            stamps.append((start, end))
         results[case] = dict(counts=spans, total=sum(spans.values()))
+        if mixed and measured:
+            gap = (stamps[1][0] - stamps[0][1]) & trace.MASK
+            if gap + sum(spans.values()) >= 375000:
+                raise ValueError("mixed pair exceeds field guard")
+            results[case].update(between_count=gap, wall_count=sum(spans.values())+gap)
         if case in probes:
             capture = probes[case]
             if capture.problems or capture.control != 0x15:
                 raise ValueError(f"{case}: invalid recorder window")
             results[case]["trace"] = capture.summary()
-            results[case]["windows"] = payload_windows(capture)
+            results[case]["windows"] = payload_windows(capture, mixed=mixed)
     if next(rows, None) != lines[-1] or next(rows, None) is not None:
         raise ValueError("unexpected Q8PI records")
     result = dict(mode="image_c" if measured else "fallback", cases=results,
@@ -173,7 +204,7 @@ def verify(lines, *, phase=False):
         result.update(on_count=on, off_count=off, recorder_delta_count=on-off)
         if phase:
             comparisons = {}
-            for label in ("active", "blank"):
+            for label in (("a2b", "b2a") if mixed else ("active", "blank")):
                 samples = [results[label+str(i)] for i in range(4)]
                 comparisons[label] = dict(
                     on_count=mean(s["total"] for s in samples[1:3]),
