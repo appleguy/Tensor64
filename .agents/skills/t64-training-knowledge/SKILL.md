@@ -11,7 +11,7 @@ Start with [Decisions before experiments](../../../docs/TENSOR64_APM.md#decision
 Training Infra schedules GPU work. Training and evaluation on available GPUs need no separate approval. Preserve explicit holds. Obtain owner approval for new bulk work, including corpus jobs and teacher scoring. Data reviews matched English answers. Ask Console for a physical comparison when runtime or representation could change the model choice.
 
 1. Read the [production recipe](../../../trainer_longrun_qk/pkg-launch/workflow/production.md) and [review plan](../../../trainer_longrun_qk/pkg-launch/progress_review.md). Match the declared control export, panel, scorer, seed, data cursor, update size and LR horizon. Distinguish an 8,192-step health check from the first 32,768-step quality decision. A failed review can follow a valid save. Check the receipt before proposing a rerun.
-2. For native long317, use the checkpoint’s own frozen code and resolved environment. Generate all 317 prompts in order under the recorded BF16 protocol, then exclude rows 7, 273 and 274. Report hit, nonempty EOS 0 or LF 199 before piece 40, and both for 96 Everyday and 218 factual items separately. Read gained and lost replies. An empty answer after a stock prefix can count as a stop. A wrong explanation can contain the expected word.
+2. For native long317, use the checkpoint’s frozen code and resolved environment. Score all 317 prompts in order under the recorded BF16 protocol, then exclude rows 7, 273 and 274. For Compass 2K, report hit, nonempty EOS 0 or LF 199 before piece 40, and both for 96 Everyday and 218 factual items separately. Read gained and lost replies. An empty answer after a stock prefix can count as a stop. A wrong explanation can contain the expected word.
 3. Pair [stock ARC](../../../trainer_longrun_qk/pkg-launch/experiments/native_lm_eval.md) on item, prompt, target and literal choices. Record precision, batch size and split. Show raw and length-normalized accuracy. Compare public base and post-trained releases separately. Likelihood ranking does not test generated reasoning.
 4. For a short decay or mix comparison, start both children from one verified checkpoint. Hold absolute rows outside the intervention, optimizer state, schedule and budget fixed. A tokenized source still needs the right masks, document boundaries and held exclusions. For soft targets, check the token IDs, positions, segment boundaries and next-token sites including interior EOS before estimating capture cost.
 
@@ -22,6 +22,14 @@ See `reporting/slm-study-20261226/next-training.md` in the workspace. Compare S1
 Both models hit 8 of 96 Everyday answers. S1 finished eight of those, S2 two. Data found one usable gain and six losses for S2 against S1. S2 had lower training loss on the same last 2,048 batches, but its three fact hits all ran to the cap. The shared policy held S2 for fewer clean factual endings and allowed investigation of S1. That supports comparing decay alone with reply supervision on one S1 parent. It does not authorize an extension.
 
 For a missing review input, have Infra link the exact paired JSON digest with [the score logger](../../../trainer_longrun_qk/pkg-launch/training/score_log.py) using `--set progress` and `tensor64.score.progress.evidence_sha256`. Check the original run and export with `training.progress_review.verify_scores`. A read-only policy result leaves the stored decision intact.
+
+### Worked comparison · same answer on two forms
+
+Pair by question across arms, then intersect the completed matches across formats. Everyday adds one example. Facts changes the question wording. In the S1 QA2 trial, the untreated parent, reply-only child and child with prompt loss completed the same Everyday items on both forms in 4, 3 and 4 cases out of 96 respectively. All scored 0 of 218 on Facts. The extra completion was an answer the reply-only model had already given before hitting the cap. On the “Do you know” form, 53 of the parent’s 188 factual stops were bare yes or no. Read the actual answers before interpreting stop counts.
+
+For an additive prompt-loss comparison, normalize both arms by the same reply and EOS count across the entire update. A microbatch can have prompt targets alone. Check its contribution and the clipping logs. The [score recovery guide](../../../trainer_longrun_qk/pkg-launch/score_log.md) describes digest checks for fresh reservations and preservation of historical results.
+
+When changing tokenizers, check special IDs, merged newlines, padding, the lexical key stride and the tied table size. Match training text and initialization of shared layers. Compare held text in bits per byte and review coherent answers on the same prompts, including an equal-byte sensitivity. Token cross-entropy and generation limits in pieces depend on the tokenizer.
 
 ## N1 · December 2026
 
@@ -43,4 +51,4 @@ Use the [measurements](results.md), [CDB recipes](recipes.md), [console assumpti
 
 Author · tensor64-astra · Codex GPT-6 · thread 01a2a02d-188f-7072-8a40-56d58a46bc11
 
-Updated by tensor64-training-lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.11
+Updated by tensor64-training-lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.11 / .34–36 / .38.1
