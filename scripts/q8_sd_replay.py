@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 import q8_capture_log as logs  # noqa: E402
 from codesign.event_sim import image_c_sd as tick  # noqa: E402
+from codesign.event_sim import image_c_sd_feedback as feedback  # noqa: E402
 
 
 def compare(data):
@@ -117,14 +118,84 @@ def cadence(data, controls):
                 fits=len(controls["fits"]), samples=samples, pairs=pairs)
 
 
+def _summarize_consumer(c):
+    polls, cpu, transfers = c["poll_spans"], c["consumer_spans"], c["transfers"]
+    first = next(i for i, x in enumerate(transfers) if x["kind"] == "expert")
+    # Empty polls after the detail limit remain in the aggregate time only.
+    # Retain the next *advancing* observation, independent of empty coverage.
+    advances = [r for r in polls if r["jobs"]]
+    after = [next((r["jobs"] for r in advances if r["start"] >= span["end"]), None)
+             for span in cpu]
+    pre = transfers[:first]
+    first_polls = [p for p in polls if p["end"] <= transfers[first]["lo"]]
+    pre_brackets = sum(t["hi"] - t["lo"] for t in pre)
+    booked = (pre_brackets + sum(p["end"]-p["start"] for p in first_polls)
+              + c["published_ticks"][0] + sum(t["end"]-t["start"] for t in c["idle_spans"]))
+    return dict(
+        case=c["case"], background_kib=c["burst_bytes"]//1024, on=c["consumer"],
+        first_ready=c["band_ready_ticks"][0], last_ready=c["band_ready_ticks"][-1],
+        first_pi_start=transfers[first]["start"], background_before_first_pi=first,
+        seventh_head=c["observed_ticks"][6], final_head=c["observed_ticks"][-1],
+        total=c["total_count"], polls=c["polls"], empty_polls=c["empty_polls"],
+        empty_omitted=c["empty_omitted"], empty_omitted_count=c["empty_omitted_count"],
+        batch_polls=sum(p["jobs"] > 1 for p in advances),
+        largest_batch=max(p["jobs"] for p in advances), advance_after_consumer=after,
+        early_pi_setup_ack=sum(t["hi"]-t["lo"]-t["end"]+t["start"] for t in pre),
+        early_poll=sum(p["end"]-p["start"] for p in first_polls),
+        early_refill_and_unmarked=transfers[first]["lo"]-booked,
+        consumer_count=c["consumer_count"], invalidate_count=c["invalidate_count"],
+        issue_count=c["issue_count"], observe_count=c["observe_count"],
+        pi_count=c["pi_count"], pi_setup_count=c["pi_setup_count"], pi_ack_count=c["pi_ack_count"],
+        marked_idle_count=c["marked_idle_count"], unmarked_count=c["unmarked_count"],
+        consumer_spans=cpu)
+
+
+def consumer(data, baseline):
+    """Keep the resident prediction and the observed occupancy replay separate."""
+    capture = logs.verify("consumer", data)
+    if not capture["timing_usable"]:
+        raise ValueError(f"SD measurement unavailable: {capture['reason']}")
+    samples = [_summarize_consumer(case) for case in capture["cases"]]
+    calibration = [r["count"] for r in capture["calibration"]]
+    frozen = feedback.checksum_predictions(baseline, calibration)
+    pairs = []
+    for kib in (16, 32):
+        arms = [r for r in samples if r["background_kib"] == kib]
+        off, on = arms[::3], arms[1:3]
+        means = {label: {k: mean(r[k] for r in group) for k, v in group[0].items()
+                         if type(v) in (int, float)} for label, group in (("off", off), ("on", on))}
+        delta = {k: means["on"][k]-v for k, v in means["off"].items()}
+
+        def response(model):
+            scenarios = [a["delta"] for fit in model["fits"] for a in fit["arms"]
+                         if a["background_kib"] == kib and not a["full_bundle"]
+                         and a["background_bytes"] == tick.BENCH_BACKGROUND_BYTES]
+            ranges = {key: [min(r[key] for r in scenarios), max(r[key] for r in scenarios)]
+                      for key in scenarios[0]}
+            return dict(delta=ranges, total_residual=[delta["total"]-v for v in reversed(ranges["total"])])
+
+        counts = [round(mean(c["count"] for c in spans))
+                  for spans in zip(*(a["consumer_spans"] for a in on))]
+        measured = feedback.checksum_predictions(baseline, counts)
+        pairs.append(dict(background_kib=kib, **means, delta=delta, calibrated=response(frozen),
+                          observed_service=response(measured), observed_band_counts=counts,
+                          unexposed_fraction=1-delta["total"]/delta["consumer_count"]))
+    return dict(count_hz=tick.TICK_HZ, scope="CPU checksum and invalidation, read-only SD per band",
+                calibration=calibration, samples=samples, pairs=pairs)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("usb", help="USB log or - to read the raw stream")
     options = p.add_mutually_exclusive_group()
     options.add_argument("--observations", type=Path, help="write Tick case inputs, no raw data")
     options.add_argument("--cadence-controls", type=Path, help="compare the cadence ROM with frozen fits")
+    options.add_argument("--consumer-baseline", type=Path, help="score checksum responses from zero-load fits")
     args = p.parse_args()
     raw = sys.stdin.buffer.read() if args.usb == "-" else Path(args.usb).read_bytes()
+    if args.consumer_baseline:
+        print(json.dumps(consumer(raw, json.loads(args.consumer_baseline.read_text())), indent=2))
+        return
     if args.cadence_controls:
         print(json.dumps(cadence(raw, json.loads(args.cadence_controls.read_text())), indent=2))
         return

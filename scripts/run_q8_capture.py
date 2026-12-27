@@ -35,6 +35,7 @@ IMAGES = {
     "cadence": (507904, "a08c24265470ef7fe6b386f257563f74e0a4e2f5d710ca0d8dd046b958c97bd5"),
     "break": (540672, "237badcfbd9b412bd217356a76a30b09b1f9f6c50a5b3c06773efb5784e82db7"),
     "mixed": (507904, "12fc6a8ef750d16680814981db26e20fc46931b929aa997f4637148f8733a0c0"),
+    "consumer": (507904, "2f4d2bce41c50340ecfd8f2bd8a199005550a8e28cf02e87ef37ba61d519a7e8"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).
 # Direct ROM, 256-kbit SRAM, no ROM shadow or extension. Compare only.
@@ -97,7 +98,9 @@ class Wire:
             raise ValueError("unexpected text before warm boot")
         previous = len(self.text)
         self.text.extend(chunk)
-        if len(self.text) > 1024 * 1024:
+        # The checksum guest can emit eight cases with 512 empty HEAD
+        # observations each, plus payload, publication and phase records.
+        if len(self.text) > 4 * 1024 * 1024:
             raise ValueError("unexpected USB text volume")
         if any(self.text.find(marker.encode(), max(0, previous - len(marker))) >= 0
                for marker in logs.FAULTS):
