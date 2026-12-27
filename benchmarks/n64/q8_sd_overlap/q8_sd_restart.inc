@@ -2,14 +2,14 @@
 _Static_assert(CART_SCRATCH % PI_PAGE == 0 && PI_PAGE % PI_LIMIT == 0,
                "stock payload verification bursts must stay inside PI pages");
 
-static bool restart_stage(uint32_t lba, unsigned setting, unsigned jobs)
+static bool restart_stage(uint32_t lba, unsigned cart, unsigned setting, unsigned jobs)
 {
     volatile uint32_t *words = UncachedAddr(ring);
     for (unsigned job = 0; job < jobs; ++job) {
         const unsigned sector = restart_sector(setting, job);
         const unsigned sectors = restart_sector(setting, job + 1) - sector;
         words[job * 4 + 0] = extent_dat_command(sectors);
-        words[job * 4 + 1] = CART_SCRATCH + sector * SECTOR_BYTES;
+        words[job * 4 + 1] = cart + sector * SECTOR_BYTES;
         words[job * 4 + 2] = sectors * SECTOR_BYTES;
         words[job * 4 + 3] = lba + sector;
     }
@@ -43,18 +43,19 @@ static bool restart_issue(engine_run *r, unsigned jobs, uint32_t *end)
     return false;
 }
 
-static bool restart_readback(void)
+static bool restart_readback(unsigned cart, unsigned *reads)
 {
-    for (unsigned offset = 0; offset < SD_BYTES; offset += PI_LIMIT) {
-        const unsigned remaining = SD_BYTES - offset;
-        const unsigned size = remaining < PI_LIMIT ? remaining : PI_LIMIT;
+    for (unsigned offset = 0; offset < SD_BYTES;) {
+        const unsigned addr = cart + offset;
+        const unsigned size = burst_size(addr, SD_BYTES - offset);
         span transfer;
         disable_interrupts();
-        const bool read = dma(expert + offset, ROM_PI + CART_SCRATCH + offset,
-                              size, true, false, &transfer);
+        const bool read = dma(expert + offset, ROM_PI + addr, size, true, false, &transfer);
         enable_interrupts();
         if (!read)
             return false;
+        offset += size;
+        ++*reads;
     }
     return true;
 }
@@ -65,7 +66,14 @@ static bool restart_case(const char *name, unsigned source, uint32_t lba,
 #ifndef SDOV_PHASE
     (void)arm;
 #endif
+#ifdef SDOV_PHASE_CROSS
+    const unsigned d = phase_cross_arm(arm)[1];
+    const unsigned cart = phase_cross_base(setting, d);
+    if (!prefill_scratch(name, lba, prefill, cart))
+#else
+    const unsigned cart = CART_SCRATCH;
     if (!prefill_scratch(name, lba, prefill))
+#endif
         return false;
     const unsigned jobs = restart_job_count(setting);
     engine_run r = {0};
@@ -78,7 +86,7 @@ static bool restart_case(const char *name, unsigned source, uint32_t lba,
     bool staged = false;
     if (armed) {
         stage.start = stamp();
-        staged = restart_stage(lba, setting, jobs);
+        staged = restart_stage(lba, cart, setting, jobs);
         stage.end = stamp();
     }
     const bool started = staged && engine_start(&r, true);
@@ -89,7 +97,8 @@ static bool restart_case(const char *name, unsigned source, uint32_t lba,
     enable_interrupts();
 
     const bool trace_ok = clear && r.stable && r.events >= 2 && !(r.reg & 0x6000);
-    const bool readback = trace_ok && restart_readback();
+    unsigned readback_pi = 0;
+    const bool readback = trace_ok && restart_readback(cart, &readback_pi);
     unsigned bytes_bad = 0;
     if (readback)
         for (unsigned i = 0; i < SD_BYTES; ++i)
@@ -97,24 +106,37 @@ static bool restart_case(const char *name, unsigned source, uint32_t lba,
     const unsigned guard_bad = guard_errors(expert, SD_BYTES);
     const bool ok = readback && !bytes_bad && !guard_bad;
     debugf(
-#ifdef SDOV_PHASE
+#ifdef SDOV_PHASE_CROSS
+           "SDOV,PHASE_CROSS,case=%s,source=%c,arm=%u,k=%u,d=%u,tail=%u,jobs=%u,"
+           "stage_base=0x%08x,stage_end=0x%08x,center_lba=%lu,center_cart=0x%08x,"
+#elif defined(SDOV_PHASE)
            "SDOV,PHASE,case=%s,source=%c,arm=%u,k=%u,tail=%u,jobs=%u,"
 #else
            "SDOV,RESTART,case=%s,source=%c,unit=%u,jobs=%u,"
 #endif
            "setup_lo=%lu,setup_hi=%lu,stage_lo=%lu,stage_hi=%lu,post_lo=%lu,post_hi=%lu,"
            "end=%lu,polls=%u,vi_in=%u,vi_out=%u,reg=0x%04x,"
-           "stable=%d,clear=%d,complete=%d,trace_ok=%d,readback=%d,bytes_bad=%u,guard_bad=%u,ok=%d\n",
-           name, 'a' + source,
-#ifdef SDOV_PHASE
-           arm, setting, PHASE_EDGES_SECTORS - setting,
-#else
-           setting,
+           "stable=%d,clear=%d,complete=%d,trace_ok=%d,readback=%d,"
+#ifdef SDOV_PHASE_CROSS
+           "readback_pi=%u,"
 #endif
-           jobs, (unsigned long)r.setup.start,
+           "bytes_bad=%u,guard_bad=%u,ok=%d\n",
+           name, 'a' + source,
+#ifdef SDOV_PHASE_CROSS
+           arm, setting, d, PHASE_EDGES_SECTORS - setting, jobs,
+           cart, cart + SD_BYTES, (unsigned long)lba + setting, cart + setting * SECTOR_BYTES,
+#elif defined(SDOV_PHASE)
+           arm, setting, PHASE_EDGES_SECTORS - setting, jobs,
+#else
+           setting, jobs,
+#endif
+           (unsigned long)r.setup.start,
            (unsigned long)r.setup.end, (unsigned long)stage.start, (unsigned long)stage.end,
            (unsigned long)r.submit.start, (unsigned long)r.submit.end, (unsigned long)end,
            r.polls, r.vi_in, r.vi_out, r.reg, r.stable, clear, complete, trace_ok, readback,
+#ifdef SDOV_PHASE_CROSS
+           readback_pi,
+#endif
            bytes_bad, guard_bad, ok);
     if (trace_ok)
         engine_dump(name, &r, true);
@@ -132,7 +154,9 @@ static unsigned restart_suite(unsigned *cases)
         const int prefill = reason ? -1 : prefill_source(oracle);
         if (prefill < 0) {
             debugf(
-#ifdef SDOV_PHASE
+#ifdef SDOV_PHASE_CROSS
+                   "SDOV,PHASE_CROSS_ERROR,source=%c,reason=%s\n",
+#elif defined(SDOV_PHASE)
                    "SDOV,PHASE_ERROR,source=%c,reason=%s\n",
 #else
                    "SDOV,RESTART_ERROR,source=%c,reason=%s\n",
@@ -141,12 +165,21 @@ static unsigned restart_suite(unsigned *cases)
                    reason ? reason : "no_distinct_source");
             return 1;
         }
+#ifdef SDOV_PHASE_CROSS
+        const unsigned origin = PHASE_CROSS_ORIGIN;
+#else
+        const unsigned origin = CART_SCRATCH;
+#endif
         debugf("SDOV,FILE,bundle=%c,lba=%lu,sectors=%u,offset=%u,cart=0x%08x,contiguous=1,block=1\n",
-               'a' + source, (unsigned long)lba, EXTENT_SECTORS, offset / SECTOR_BYTES, CART_SCRATCH);
+               'a' + source, (unsigned long)lba, EXTENT_SECTORS, offset / SECTOR_BYTES, origin);
         for (unsigned arm = 0; arm < RESTART_ARMS; ++arm) {
             const unsigned setting = restart_arm_setting(arm);
             char name[12];
+#ifdef SDOV_PHASE_CROSS
+            snprintf(name, sizeof(name), "%c%u_%u_%u", 'a' + source, setting, phase_cross_arm(arm)[1], arm);
+#else
             snprintf(name, sizeof(name), "%c%u_%u", 'a' + source, setting, arm);
+#endif
             if (!restart_case(name, source, lba, arm, setting, (unsigned)prefill))
                 return 1;
             ++*cases;

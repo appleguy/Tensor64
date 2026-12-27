@@ -454,13 +454,38 @@ enum { PHASE_INTERIOR_JOBS = 8, PHASE_INTERIOR_SECTORS = 256, PHASE_EDGES_SECTOR
        PHASE_JOBS = PHASE_INTERIOR_JOBS + 2, RESTART_POLL_US = 50 };
 _Static_assert(PHASE_INTERIOR_JOBS * PHASE_INTERIOR_SECTORS + PHASE_EDGES_SECTORS == EXTENT_SECTORS &&
                (unsigned)PHASE_JOBS <= RING_USABLE, "phase descriptor geometry");
+#ifdef SDOV_PHASE_CROSS
+enum { PHASE_CROSS_ORIGIN = 0x02020000, PHASE_CROSS_MIN = 0x02018800,
+       PHASE_CROSS_END = 0x02159800, PHASE_CROSS_DELTA = (204 - 144) * SECTOR_BYTES };
+_Static_assert(PHASE_CROSS_ORIGIN - PHASE_CROSS_DELTA == PHASE_CROSS_MIN &&
+               PHASE_CROSS_ORIGIN + PHASE_CROSS_DELTA + SD_BYTES == PHASE_CROSS_END,
+               "crossed stage windows fit their reserved cart scratch");
+static const unsigned phase_cross[][2] = {{144, 144}, {204, 144}, {204, 204}, {144, 204}};
+enum { PHASE_CHOICES = sizeof(phase_cross) / sizeof(phase_cross[0]),
+       RESTART_ARMS = 2 * PHASE_CHOICES };
+
+static const unsigned *phase_cross_arm(unsigned arm)
+{
+    return phase_cross[arm < PHASE_CHOICES ? arm : RESTART_ARMS - 1 - arm];
+}
+
+static unsigned phase_cross_base(unsigned k, unsigned d)
+{
+    return PHASE_CROSS_ORIGIN + d * SECTOR_BYTES - k * SECTOR_BYTES;
+}
+#else
 static const unsigned phase_prefixes[] = {144, 145, 146, 148, 152, 160, 176, 204};
 enum { PHASE_CHOICES = sizeof(phase_prefixes) / sizeof(phase_prefixes[0]),
        RESTART_ARMS = 2 * PHASE_CHOICES };
+#endif
 
 static unsigned restart_arm_setting(unsigned arm)
 {
+#ifdef SDOV_PHASE_CROSS
+    return phase_cross_arm(arm)[0];
+#else
     return phase_prefixes[arm < PHASE_CHOICES ? arm : RESTART_ARMS - 1 - arm];
+#endif
 }
 
 static unsigned restart_job_count(unsigned setting)
@@ -510,6 +535,15 @@ static unsigned restart_sector(unsigned unit, unsigned job)
 #endif
 #endif
 
+#if !defined(SDOV_ENGINE) || defined(SDOV_RESTART)
+static unsigned burst_size(unsigned offset, unsigned remaining)
+{
+    unsigned page_left = PI_PAGE - offset % PI_PAGE;
+    unsigned bytes = remaining < PI_LIMIT ? remaining : PI_LIMIT;
+    return bytes < page_left ? bytes : page_left;
+}
+#endif
+
 #ifndef SDOV_ENGINE
 static unsigned band_size(unsigned band)
 {
@@ -528,13 +562,6 @@ static unsigned chain_band_begin(unsigned band)
            GATE_BANDS * GATE_BYTES + (band - GATE_BANDS) * DOWN_BYTES;
 }
 #endif
-
-static unsigned burst_size(unsigned offset, unsigned remaining)
-{
-    unsigned page_left = PI_PAGE - offset % PI_PAGE;
-    unsigned bytes = remaining < PI_LIMIT ? remaining : PI_LIMIT;
-    return bytes < page_left ? bytes : page_left;
-}
 
 #if defined(SDOV_RSP_LOOKAHEAD) && (!defined(SDOV_DUO) || !defined(__mips__))
 static unsigned lookahead_bytes(unsigned offset, unsigned end)
@@ -858,8 +885,47 @@ int main(int argc, char **argv)
         assert(restart_sector(setting, 0) == 0 && restart_sector(setting, jobs) == EXTENT_SECTORS);
 #ifdef SDOV_PHASE
         assert(jobs == 10 && setting >= 144 && setting <= 204);
+#ifdef SDOV_PHASE_CROSS
+        const unsigned d = phase_cross_arm(i)[1];
+        const unsigned base = phase_cross_base(setting, d);
+        assert(setting == 144 || setting == 204);
+        assert(d == 144 || d == 204);
+        assert(d == phase_cross_arm(RESTART_ARMS - 1 - i)[1]);
+        assert(base >= PHASE_CROSS_MIN && base + SD_BYTES <= PHASE_CROSS_END);
+        assert(base % SECTOR_BYTES == 0);
+        for (unsigned job = 1; job <= PHASE_INTERIOR_JOBS; ++job) {
+            assert(base + restart_sector(setting, job) * SECTOR_BYTES ==
+                   PHASE_CROSS_ORIGIN + (d + (job - 1) * 256) * SECTOR_BYTES);
+        }
+        unsigned stripes = 0, prefill_pi = 0;
+        for (unsigned off = 0; off < SD_BYTES; off += PI_LIMIT) {
+            unsigned remain = SD_BYTES - off;
+            if (remain > PI_LIMIT)
+                remain = PI_LIMIT;
+            for (unsigned addr = base + off; remain;) {
+                const unsigned bytes = burst_size(addr, remain);
+                assert(bytes && bytes <= PI_LIMIT && bytes <= remain && bytes % SECTOR_BYTES == 0);
+                assert(addr / PI_PAGE == (addr + bytes - 1) / PI_PAGE);
+                addr += bytes;
+                remain -= bytes;
+                ++prefill_pi;
+            }
+            ++stripes;
+        }
+        unsigned readback_pi = 0;
+        for (unsigned off = 0; off < SD_BYTES; ++readback_pi) {
+            const unsigned addr = base + off;
+            const unsigned bytes = burst_size(addr, SD_BYTES - off);
+            assert(bytes && bytes <= PI_LIMIT && bytes <= SD_BYTES - off && bytes % SECTOR_BYTES == 0);
+            assert(addr / PI_PAGE == (addr + bytes - 1) / PI_PAGE);
+            off += bytes;
+        }
+        assert(stripes == 20 && prefill_pi == (d < setting ? 30u : d > setting ? 29u : 20u));
+        assert(readback_pi == 20);
+#else
         if (i && i < PHASE_CHOICES)
             assert(setting > restart_arm_setting(i - 1));
+#endif
 #endif
         for (unsigned j = 0; j < jobs; ++j) {
             const unsigned sectors = restart_sector(setting, j+1) - restart_sector(setting, j);
@@ -881,7 +947,9 @@ int main(int argc, char **argv)
         assert(!stream_head(0x80000000u | jobs, 1, jobs, &head));
         assert(!stream_head(0xc0010000u | jobs, 0, jobs, &head));
     }
-#ifdef SDOV_PHASE
+#ifdef SDOV_PHASE_CROSS
+    puts("SDOV,HOST_PHASE_CROSS,windows=2,arms=16,jobs=10,sectors=2448,poison_pi=30/20/29,readback_pi=20,head_checks=1");
+#elif defined(SDOV_PHASE)
     puts("SDOV,HOST_PHASE,windows=2,arms=32,jobs=10,center_groups=8,sectors=2448,head_checks=1");
 #else
     puts("SDOV,HOST_RESTART,windows=2,arms=12,jobs=11/19/35,center_groups=8,sectors=2448,head_checks=1");
@@ -1502,18 +1570,23 @@ static bool prefill_fw_wait(void)
 static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sector
 #ifdef SDOV_DUO
                             , unsigned bundle, const uint8_t *oracle, uint8_t *expert
+#elif defined(SDOV_PHASE_CROSS)
+                            , unsigned cart
 #endif
                             )
 {
 #ifdef SDOV_DUO
     const unsigned cart = duo_cart[bundle];
-#else
+#elif !defined(SDOV_PHASE_CROSS)
     const unsigned cart = CART_SCRATCH;
 #endif
     const uint32_t source_lba = lba + source_sector;
     const uint8_t *source = oracle + source_sector * SECTOR_BYTES;
     bool ok = !list_active && !fast_armed && select_timing(false);
     unsigned reads = 0, bad = 0;
+#ifdef SDOV_PHASE_CROSS
+    unsigned pi_reads = 0;
+#endif
     set_guards(expert, SD_BYTES);
     for (unsigned sector = 0; ok && sector < EXTENT_SECTORS; sector += PREFILL_SECTORS) {
         unsigned n = EXTENT_SECTORS - sector;
@@ -1528,8 +1601,19 @@ static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sect
         ok = prefill_fw_wait() && cart_write(FW_ARG0, source_lba) &&
              cart_write(FW_ARG1, 0) && cart_write(FW_STATUS, 'I') && prefill_fw_wait() &&
              cart_write(FW_ARG0, ROM_PI + cart + offset) &&
-             cart_write(FW_ARG1, n) && cart_write(FW_STATUS, 's') && prefill_fw_wait() &&
+             cart_write(FW_ARG1, n) && cart_write(FW_STATUS, 's') && prefill_fw_wait();
+#ifdef SDOV_PHASE_CROSS
+        for (unsigned done = 0; ok && done < bytes;) {
+            const unsigned addr = cart + offset + done;
+            const unsigned size = burst_size(addr, bytes - done);
+            ok = dma(expert + offset + done, ROM_PI + addr, size, true, false, &receipt);
+            done += size;
+            pi_reads += ok;
+        }
+#else
+        ok = ok &&
              dma(expert + offset, ROM_PI + cart + offset, bytes, true, false, &receipt);
+#endif
         enable_interrupts();
         if (!ok)
             break;
@@ -1543,7 +1627,11 @@ static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sect
 #ifdef SDOV_DUO
            "bundle=%c,"
 #endif
-           "source_lba=%lu,sectors=%u,chunk=%u,tail=%u,reads=%u,bad=%u,ok=%d\n",
+           "source_lba=%lu,sectors=%u,chunk=%u,tail=%u,reads=%u,"
+#ifdef SDOV_PHASE_CROSS
+           "cart=0x%08x,pi_reads=%u,"
+#endif
+           "bad=%u,ok=%d\n",
            name,
 #ifdef SDOV_DUO
 #ifdef SDOV_CHAIN_HOT
@@ -1553,7 +1641,11 @@ static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sect
 #endif
 #endif
            (unsigned long)source_lba, EXTENT_SECTORS, PREFILL_SECTORS,
-           EXTENT_SECTORS % PREFILL_SECTORS, reads, bad, ok);
+           EXTENT_SECTORS % PREFILL_SECTORS, reads,
+#ifdef SDOV_PHASE_CROSS
+           cart, pi_reads,
+#endif
+           bad, ok);
     return ok;
 }
 #endif
@@ -2447,6 +2539,8 @@ int main(void)
     t64_status_init("q8_sd_rsp_look", T64_BUILD_SHA);
 #elif defined(SDOV_RSP)
     t64_status_init("q8_sd_rsp", T64_BUILD_SHA);
+#elif defined(SDOV_PHASE_CROSS)
+    t64_status_init("q8_sd_phase_cross", T64_BUILD_SHA);
 #elif defined(SDOV_PHASE)
     t64_status_init("q8_sd_phase", T64_BUILD_SHA);
 #elif defined(SDOV_RESTART)
@@ -2471,7 +2565,12 @@ int main(void)
     if (usb_safe)
         debug_init_usblog();
     debugf("SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=320x128x16\n");
-#ifdef SDOV_PHASE
+#ifdef SDOV_PHASE_CROSS
+    debugf("SDOV,PHASE_CROSS_PLAN,windows=4896/7344,k=144/204,d=144/204,center=8x256,"
+           "tail=400-k,sectors=2448,jobs=10,poll_us=50,control=0x09,vi_target=178,"
+           "order=144:144/204:144/204:204/144:204/reverse,origin=0x%08x,min=0x%08x,end=0x%08x,cases=16\n",
+           PHASE_CROSS_ORIGIN, PHASE_CROSS_MIN, PHASE_CROSS_END);
+#elif defined(SDOV_PHASE)
     debugf("SDOV,PHASE_PLAN,windows=4896/7344,k=144/145/146/148/152/160/176/204,"
            "center=8x256,tail=400-k,sectors=2448,jobs=10,poll_us=50,control=0x09,"
            "vi_target=178,order=forward/reverse,cases=32\n");
