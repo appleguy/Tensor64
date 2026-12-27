@@ -189,10 +189,11 @@ def pipe_fixture(tuned=False):
     return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
 
 
-def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False):
+def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False, full=False):
+    lean = lean or full
     pipeline = pipeline or lean
     period = period or pipeline
-    n = 64 if period else 8
+    n = 250 if full else 64 if period else 8
     checkpoint = checkpoint or period
     rows = pipe_fixture(tuned=True).decode().splitlines()[:13]
     rows[-1] = rows[-1].replace("0x100a0000", "0x10099800")
@@ -201,7 +202,9 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False):
              ("file_order", "larger_first", "larger_first", "file_order"))
     if pipeline:
         modes = ("serial", "tile", "retimed", "retimed", "tile", "serial")
-        rows.append("Q8PIPE,TILE_PLAN,order=serial/tile/retimed/retimed/tile/serial,"
+        if full:
+            modes = ("serial", "retimed", "retimed", "serial")
+        rows.append("Q8PIPE,TILE_PLAN,order=" + "/".join(modes) + ","
                     "tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1")
         if lean:
             rows.append("Q8PIPE,TIMING,scope=band,stages=absent")
@@ -212,6 +215,9 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False):
                  "restored=0x03071240,fast_on=0x5b060080,fast_end=0x5b060012,fast_off=0x5b000001,ok=1",
                  f"Q8PIPE,CASE,{key},start=0,end={total},total={total},vi_in=180,vi_out=191,"
                  "pi_status=0x0,sp_status=0x3,ok=1"]
+        if full:
+            rows.append(f"Q8PIPE,GLOBAL,pass={p},lo={total+10},hi={total+40},total=30,"
+                        "winner=15,value_bits=0x42c975fc")
         hits = set()
         sizes = [2048*min(51, 64 - (i*51) % 64) for i in range(n)]
         if mode == "checkpoint" or pipeline:
@@ -222,7 +228,7 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False):
                     continue
                 tile = expected[max(size, 104448-size)//2048 - 26]
                 if mode == "retimed":
-                    tile = runner.logs.q8_pipe_log.RETIMED[band]
+                    tile = runner.logs.q8_pipe_log.RETIMED[band % 64]
                 lo = 1000*band-400
                 if band % 2:
                     hits.add(band)
@@ -255,6 +261,8 @@ def dense_fixture(checkpoint=False, period=False, pipeline=False, lean=False):
                             f"offset={offset},bytes={amount},launch_lo={a},len_lo={a+7},"
                             f"launch_hi={a+10},join_lo={b},join_hi={b+25},wait=25,join_status=0")
         rows.append(f"Q8PIPE,CHECK,{key},bytes=0,logit_bits=0")
+        if full:
+            rows.append(f"Q8PIPE,GLOBAL_CHECK,pass={p},ties=125,ok=1")
     return ("\n".join(rows + ["Q8PIPE,END,pass=1,errors=0", "Q8,END,pass=1,errors=0", ""])).encode()
 
 
@@ -1298,6 +1306,7 @@ class Capture(unittest.TestCase):
                        "period-tile": b"T64STATUS1T64WORK1period-tile",
                        "period-tile-clear": b"T64STATUS1T64WORK1period-tile-clear",
                        "period-tile-lean": b"T64STATUS1T64WORK1period-tile-lean",
+                       "full-head": b"T64STATUS1T64WORK1full-head",
                        "pace": b"T64STATUS1T64WORK1pace",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
@@ -1654,8 +1663,37 @@ class Capture(unittest.TestCase):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 runner.logs.verify("period-tile-lean", raw.replace(old, new, 1))
 
+    def test_full_head_crosses_three_periods_then_merges_outside_wall(self):
+        raw = dense_fixture(full=True)
+        result = self.invoke("full-head", output=raw)["result"]
+        self.assertEqual(result["rows"], 32000)
+        self.assertEqual(len(result["splits"]), 196)
+        self.assertEqual([c["mode"] for c in result["cases"]],
+                         ["serial", "retimed", "retimed", "serial"])
+        for case in result["cases"]:
+            parts = case["counts"]
+            self.assertEqual(parts["tile_launches"], 12000)
+            self.assertEqual(sum(b["chunks"] for b in case["bands"]), 446)
+            self.assertEqual(parts["hits"] + parts["misses"], 196)
+            self.assertEqual(parts["through_merge"], case["total"] + 40)
+            self.assertEqual(parts["merge"], 30)
+            self.assertEqual(case["global"]["ties"], 125)
+            self.assertEqual(case["total"], parts["compute"] + parts["pi_outside_compute"] + parts["other"])
+        self.assertEqual(result["serial"]["with_prep_and_merge"], result["serial"]["with_prep"] + 40)
+
+    def test_full_head_rejects_merge_errors_and_wrong_repeat(self):
+        raw = dense_fixture(full=True)
+        for old, new in ((b"lo=250010,hi=250040", b"lo=249999,hi=250029"),
+                         (b"hi=250040", b"hi=250050"), (b"winner=15,value_bits", b"winner=271,value_bits"),
+                         (b"ties=125", b"ties=250"), (b"ties=125,ok=1", b"ties=125,ok=0"),
+                         (b"value_bits=0x42c975fc", b"value_bits=0x42c975fd"),
+                         (b"pass=1,band=193,tile=33", b"pass=1,band=193,tile=23")):
+            self.assertIn(old, raw)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("full-head", raw.replace(old, new, 1))
+
     def test_period_has_every_split_twice(self):
-        self.assertEqual(runner.ROM_LIMIT, 0x6e0000)
+        self.assertEqual(runner.ROM_LIMIT, 0x1968000)
         raw = dense_fixture(period=True)
         result = self.invoke("period", output=raw)["result"]
         splits = result["splits"]

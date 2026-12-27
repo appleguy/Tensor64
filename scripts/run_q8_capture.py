@@ -83,6 +83,7 @@ IMAGES = {
     "period-tile": (0x6e0000, "2735baf5a05a9196cc2fcb2be087f10d984927a651024a39dbdaea80de87fac9"),
     "period-tile-clear": (0x6e0000, "b363c5562e15e99eca9699bf56c382c2783fc200bd6bd95dd397ac927a4c80f5"),
     "period-tile-lean": (0x6e0000, "f4cb961f1df5970de1eb306e91ae070d3f5fa2223a14d1122c928b6230f05c37"),
+    "full-head": (0x1968000, "b5f0f45f36671b6cb6863ceff271c3a639768e172e00410a3920fd004a308bc7"),
     "pace": (507904, "e4c733c144aa22fb96d95fb029d76361ef70b3a4fa0fa57f9812ea43fe3eade4"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).
@@ -90,12 +91,13 @@ IMAGES = {
 CONFIG = {2: 0, 5: 3, 6: 3, 14: 0}
 SAVE_REGION = (0x03FE0000, 32768)
 PING, HALT, REBOOT = 0xFF000000, 0xFF000001, 0xFF000002
-# The 64-band fixture ends at 0x6e0000, below the linked USB buffer at
+# The padded 250-band fixture ends at 0x1968000, below the linked USB buffer at
 # 0x03800000. Every upload still requires its registered size and digest.
 ROM_LIMIT = max(length for length, _ in IMAGES.values())
 # Both observed partial responses stopped on 510-byte boundaries (7 and
 # 1 packets). Fit the 8-byte CMP header and aligned data in one packet.
 READ_CHUNK = 496
+WIRE_BYTES_PER_SECOND = 7000
 
 
 def utc():
@@ -184,7 +186,7 @@ class Wire:
         timeout = self.link.timeout
         try:
             if code in (b"m", b"M"):
-                self.link.timeout = max(timeout, 5 + size / 7000)
+                self.link.timeout = max(timeout, 5 + size / WIRE_BYTES_PER_SECOND)
             self.link._write_all(command + (image or b""))
             deadline = time.monotonic() + self.link.timeout
         finally:
@@ -439,8 +441,12 @@ def run(args, *, session, serial, revision, physical=False):
         with (out / "usb.log").open("xb") as log:
             # Skip the default second opener. Identify and require a matched
             # guest ping here, on the same locked serial link used for upload.
+            # The guest clock starts after staging. Let the session watchdog
+            # also cover reading the resident image, upload and full readback
+            # at the same slow serial rate used by Wire.exchange.
+            wire_budget = (IMAGES[start][0] + 2*len(image)) // WIRE_BYTES_PER_SECOND + 1
             with session("Tensor64 Q8 " + target, wait_timeout=2, preflight_ping=False,
-                         teardown_reboot=False, hold_timeout=args.timeout + 360) as locked:
+                         teardown_reboot=False, hold_timeout=args.timeout + 360 + wire_budget) as locked:
                 checkpoint("port")
                 if locked.port != "/dev/cu.usbserial-" + args.serial:
                     raise ValueError("unexpected physical console")

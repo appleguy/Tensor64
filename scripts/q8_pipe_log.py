@@ -10,8 +10,11 @@ ORDER = ("serial", "overlap", "overlap", "serial")
 DENSE = ("file_order", "larger_first", "larger_first", "file_order")
 CHECKPOINT = ("larger_first", "checkpoint", "checkpoint", "larger_first")
 PIPELINED = ("serial", "tile", "retimed", "retimed", "tile", "serial")
-TILE_PLAN = ("Q8PIPE,TILE_PLAN,order=" + "/".join(PIPELINED) +
-             ",tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1")
+FULL_ORDER = ("serial", "retimed", "retimed", "serial")
+TILE_FIELDS = ",tiles=48,inputs=512/2048,output=256,dmem=0/512/2560,scratch=1"
+TILE_PLAN = "Q8PIPE,TILE_PLAN,order=" + "/".join(PIPELINED) + TILE_FIELDS
+FULL_PLAN = "Q8PIPE,TILE_PLAN,order=" + "/".join(FULL_ORDER) + TILE_FIELDS
+FULL_BANDS = 250
 N = 8
 PERIOD = 64  # 51 units of 2 KiB per band, 64 per cartridge page.
 # Frozen incoming-band checkpoints from the independent .210 timing model.
@@ -145,7 +148,7 @@ def _probes(rows, r, n):
     probes = {}
     for band, tile in _tiles(n):
         if r["mode"] == "retimed":
-            tile = RETIMED[band]
+            tile = RETIMED[band % PERIOD]
         p = _read(rows, "PROBE", "pass band tile lo hi status result")
         if ((p["pass"], p["band"], p["tile"]) != (r["pass"], band, tile)
                 or p["status"] & 4 or p["result"] != ("busy" if p["status"] & 3 else "hit")):
@@ -184,12 +187,25 @@ def _probe_costs(probes, bands):
                 probe_control=occupied-nested_wait-nested_launch, nested_fragment=hidden)
 
 
+def _merge(rows, case):
+    # The VI read and return to the caller separate the sweep and merge.
+    g = _read(rows, "GLOBAL", "pass lo hi total winner value_bits")
+    gap = (g["lo"] - case["end"]) & MASK
+    if (g["pass"] != case["pass"] or not g["total"] or
+            (g["hi"] - g["lo"]) & MASK != g["total"] or
+            case["total"] + gap + g["total"] >= 1 << 31):
+        raise ValueError("invalid global winner or merge bracket")
+    return dict(g, gap=gap)
+
+
 def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False, lean=False):
     r = _read(rows, "CASE", "pass mode start end total vi_in vi_out pi_status sp_status ok")
     _duration(r)
     if ((r["pass"], r["mode"], r["ok"]) != (number, mode, 1) or r["pi_status"] & 7 or
             r["sp_status"] & 0x4f != 3 or max(r["vi_in"], r["vi_out"]) >= 1024):
         raise ValueError("wrong Q8 pipeline case, order or terminal state")
+    if n == FULL_BANDS:
+        r["global"] = _merge(rows, r)
     probes = _probes(rows, r, n) if mode == "checkpoint" or pipeline else {}
     if mode in DENSE or checkpoint:
         bands = [_dense_band(rows, r, i, pipeline=pipeline, lean=lean) for i in range(n)]
@@ -212,6 +228,17 @@ def _case(rows, number, mode, checkpoint=False, n=N, pipeline=False, lean=False)
     # Subtract nested CPU work once. PI service can overlap computation.
     parts = {k: sum(b[k] for b in bands) for k in ("launch", "wait", "compute")}
     parts["other"] = r["total"] - sum(parts.values())
+    if n == FULL_BANDS:
+        result = _read(rows, "GLOBAL_CHECK", "pass ties ok")
+        g = r["global"]
+        # The host scalar reference has the same maximum at row 15 of
+        # each A band. The stable merge must select the first occurrence.
+        if (result != {"pass": number, "ties": n//2, "ok": 1} or
+                g["winner"] != bands[0]["winner"] or g["value_bits"] != 0x42c975fc):
+            raise ValueError("global scalar check or earliest maximum mismatch")
+        g["ties"] = result["ties"]
+        parts.update(merge=g["total"], merge_gap=g["gap"],
+                     through_merge=r["total"] + g["gap"] + g["total"])
     if checkpoint:
         r["probes"] = list(probes.values())
         parts.update(_probe_costs(probes, bands))
@@ -311,10 +338,10 @@ def _split_results(cases):
 def _tile_splits(cases):
     """Distinguish a missed probe from a hit whose suffix still waits."""
     result = []
-    for i, (band, original) in enumerate(_tiles(PERIOD)):
+    for i, (band, original) in enumerate(_tiles(len(cases[0]["bands"]))):
         first, second = cases[0]["bands"][band]["parts"]
         item = dict(band=band, first_bytes=first["bytes"], second_bytes=second["bytes"],
-                    original_tile=original, retimed_tile=RETIMED[band])
+                    original_tile=original, retimed_tile=RETIMED[band % PERIOD])
         for case in cases:
             probe = case["probes"][i]
             a, b = case["bands"][band]["parts"]
@@ -326,10 +353,12 @@ def _tile_splits(cases):
     return result
 
 
-def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, pipeline=False, lean=False):
+def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, pipeline=False,
+           lean=False, full=False):
+    lean = lean or full
     pipeline = pipeline or lean
     period = period or pipeline
-    n = PERIOD if period else N
+    n = FULL_BANDS if full else PERIOD if period else N
     checkpoint = checkpoint or period
     dense = dense or checkpoint
     rows = deque(line.split(",") for line in lines)
@@ -341,7 +370,7 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
     if dense and _read(rows, "LAYOUT", "base stride bands page") != dict(
             base=0x10080000, stride=104448, bands=n, page=131072):
         raise ValueError("unexpected packed placement")
-    if pipeline and (not rows or rows.popleft() != TILE_PLAN.split(",")):
+    if pipeline and (not rows or rows.popleft() != (FULL_PLAN if full else TILE_PLAN).split(",")):
         raise ValueError("unexpected one-scratch plan")
     if lean and (not rows or rows.popleft() != ["Q8PIPE", "TIMING", "scope=band", "stages=absent"]):
         raise ValueError("missing whole-band timing declaration")
@@ -355,6 +384,8 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
             raise ValueError("inconsistent idle image C signatures or PI timing")
     cases = []
     order = PIPELINED if pipeline else CHECKPOINT if checkpoint else DENSE if dense else ORDER
+    if full:
+        order = FULL_ORDER
     for number, mode in enumerate(order):
         profile = _profile(rows, image, number) if image else None
         case = _case(rows, number, mode, checkpoint, n, pipeline, lean)
@@ -375,6 +406,8 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
                          miss_wait=sum(s["wait"] for v, s in suffixes if v == "busy")/len(group))
         wall = mean(c["total"] for c in group)
         summary[mode] = dict(**parts, wall=wall, with_prep=wall + prep["total"])
+        if full:
+            summary[mode]["with_prep_and_merge"] = parts["through_merge"] + prep["total"]
     if not dense:
         for c in cases[1:3]:
             c["conditional"] = _conditional((cases[0], cases[3]), c)
@@ -383,7 +416,10 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
     result = dict(mode="boot", vector_prep=prep, board=board, cases=cases, **summary, saved=delta)
     if lean:
         result.update(timing_scope="band", stages_measured=False)
-    if pipeline:
+    if full:
+        result["splits"] = _tile_splits(cases)
+        result["rows"] = n * 128
+    elif pipeline:
         result["fixed_saved"] = {k: baseline[k]-summary["tile"][k] for k in baseline}
         result["retiming_saved"] = {k: summary["tile"][k]-alternative[k] for k in baseline}
         result["splits"] = _tile_splits(cases)
