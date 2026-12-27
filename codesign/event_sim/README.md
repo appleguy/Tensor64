@@ -14,6 +14,43 @@ For the three-pass L1 MoE, see [L1 decode and PI timing history](l1_tick.md).
 The L1 default is **E3fix 5/3/15/0 at 22.86 MB/s**. Stock requires 5/4/15/0.
 Legacy frozen predictions retain their original assumptions.
 
+## Replay the v6 dense head and expert chains
+
+Use [resident history](image_c_sd_resident_history.py) to price the same
+steady decode steps with different measured component costs. This is an
+opt-in v6 projection. It leaves the N1 and L1 defaults above unchanged.
+
+From the repository root, set `TRACE` to a [native v6 TSV](v6_trace.py)
+and `RUNS` to the directory holding the decoded Image C comparisons.
+
+```sh
+python3 -B -m codesign.event_sim.image_c_sd_resident_history "$TRACE" \
+  "$RUNS/pipe-full-head-measured/comparison.json" \
+  "$RUNS/pi-full-resident-measured/comparison.json" \
+  "$RUNS/chain-length-measured/comparison.json" \
+  "$RUNS/chain-resident-measured/comparison.json" \
+  --hot-prefix "$RUNS/chain-all-hot-measured/comparison.json" \
+  --target-budget
+```
+
+The four positional comparisons supply the earlier 32,000-row head, the
+matched retimed and resident heads, the one-to-four cold chains and the
+K144 four-cold chain. The replay excludes step zero from each Q8 free-run
+sequence and fits static placement on the other prompts. Only four-miss
+layers use the K144 measurement. The kernel selection is separate from its
+wall time. Input preloads already inside the chain must be counted once.
+
+Read `layouts.full_usb.histories.static.scenarios` for the historical,
+matched tile and resident estimates. `--hot-prefix` adds the matched
+preloaded controls. With that input, `--target-budget` also reports the
+remaining expert budget and scenario gaps at contexts 128 and 384. A positive
+gap means the projected time exceeds the target. Omit both options for the
+baseline output schema.
+
+The head and chains are hardware fixtures. Timing a complete decoder would
+also require the integrated layout, embedding gather and shared contention.
+Do not add the gains of overlapping fixture comparisons.
+
 ## Replaying a frozen run with a local mirror
 
 Use the original mount if available. For a private copy, set
