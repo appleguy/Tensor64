@@ -1257,6 +1257,8 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         oracle = [] if all_hot else _oracle(rows)
     if not partition and not all_hot and next(rows, "") != "SDOV,EXTENT,kind=hybrid,jobs=11":
         raise ValueError("missing chain extent")
+    if handoff:
+        landing = handoff.pages(rows, pre["a_lba"])
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
@@ -1277,8 +1279,6 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
                           any(abs(ram-p["ram"]) < ENDS[-1]+32 for p in layout)):
             raise ValueError("incorrect linked operands or overlapping guarded destinations")
         layout.append(slot)
-    if handoff:
-        landing = handoff.pages(rows, pre["a_lba"])
     if all_hot:
         _hot_slot_checks(rows, "stage", "load", files)
     cases, activity = [], {}

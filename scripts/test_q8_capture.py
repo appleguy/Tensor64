@@ -1126,7 +1126,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             rows[3:4] = [r.replace("/".join(duo.PREFIX_NAMES), "/".join(names)).replace(
                 "40/39/39/40", "40/40/36/36/40/40") for r in duo.PREFIX_PLANS[:-1]]+[h.PLAN]
             for i, off in enumerate(h.OFFSETS):
-                rows.append(f"SDOV,HANDOFF_PAGE,slot={i},file_sector={off},lba={4096+off},"
+                rows.insert(-4, f"SDOV,HANDOFF_PAGE,slot={i},file_sector={off},lba={4096+off},"
                             f"cart={0x3700000+i*131072},sectors=256")
         elif prefix:
             names = duo.PREFIX_NAMES
