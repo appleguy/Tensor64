@@ -4,6 +4,7 @@ from itertools import combinations, product
 
 from ..planner import route_cache as cache
 from . import tinybrain_v6 as v
+from .image_c_sd import ExpertReplay
 from .v6_trace import read_trace, direct, compare
 
 
@@ -80,6 +81,54 @@ class Tick(unittest.TestCase):
         warm = v.elapsed([0]*12, bits, 1, "tuned", 128)
         self.assertGreater(warm, v.footprint(bits, 1)["pi_bytes"]/49330)
         self.assertGreater(v.elapsed([4]*12, bits, 1, "tuned", 128), warm)
+
+    def test_image_c_observed_transport_owns_cold_pi_and_keeps_staging(self):
+        bits = (8, 8, 8)
+        head = (100,) * 7 + (4_000_000,) * 146
+        full = v.experts(bits, 1, "image_c", 65, 2, cold_transport=ExpertReplay(head, True))
+        band = v.experts(bits, 1, "image_c", 65, 2, cold_transport=ExpertReplay(head, False))
+        self.assertLess(band.makespan_ticks, full.makespan_ticks)
+        for schedule in (full, band):
+            spans = schedule.spans
+            self.assertFalse(any(s.name.endswith(".sd") for s in spans))
+            self.assertEqual(schedule.resource_busy_ticks["sd"], 0)
+            self.assertEqual(sum(s.end - s.start for s in spans
+                                 if "pi" in s.resources and s.name.startswith("bundle2.")),
+                             1_143_625)
+            self.assertEqual(sum("pi" in s.resources and s.name.startswith("bundle2.")
+                                 for s in spans), 37)
+            first = schedule.span("bundle2.gate.0.pi")
+            self.assertGreaterEqual(first.start, schedule.span("bundle1.down.704.pi").end)
+            self.assertGreaterEqual(first.start, schedule.span("bundle1.down.640.dot").end)
+            split = schedule.span("bundle2.gate.128.pi.part0")
+            self.assertGreaterEqual(split.start, schedule.span("bundle2.gate.0.dot").end)
+            self.assertGreaterEqual(schedule.span("bundle2.gate.128.dot").start,
+                                    schedule.span("bundle2.gate.128.pi").end)
+            self.assertEqual(schedule.span("bundle3.case_origin").end,
+                             schedule.span("bundle2.down.704.pi").end)
+        self.assertEqual(full.resource_busy_ticks["pi"], band.resource_busy_ticks["pi"])
+        self.assertEqual(full.span("bundle2.gate.0.head").end, 4_000_000)
+        self.assertEqual(band.span("bundle2.gate.0.head").end, 100)
+        with self.assertRaises(ValueError):
+            v.experts(bits, 2, "image_c", 65, 1, cold_transport=ExpertReplay(head, False))
+
+    def test_image_c_both_fences_on_each_source_history(self):
+        def prompt(name, group):
+            route = ",".join([group] * 12)
+            return (f"STEP\t{name}\t8\tfree\t0\t25\t30\t{route}\n"
+                    f"STEP\t{name}\t8\tfree\t1\t30\t7\t{route}\n")
+
+        trace = prompt("x", "0,1,2,3") + prompt("y", "4,5,6,7")
+        control = read_trace(io.StringIO(trace))[0][8, "free"]
+        receipt = dict(background_bytes=0, issue_count=10, observe_count=10,
+                       total_count=6_000_000, band_ready_ticks=list(range(5_000_001, 5_000_029)))
+        cases = v.compare_image_c_history(control, [
+            dict(receipt, case="full0", observed_ticks=[100] * 7 + [4_000_000] * 146),
+            dict(receipt, case="band1", observed_ticks=[4_000_000] * 153),
+        ])["cases"]
+        self.assertGreater(cases[0]["locality"]["static"]["mean_saved_ms"], 0)
+        self.assertEqual(cases[1]["locality"]["static"]["mean_saved_ms"], 0)
+        self.assertEqual(cases[0]["locality"]["lru"]["tokens"], 2)
 
     def test_trace(self):
         ids = ",".join(["0,1,2,3"]*12)

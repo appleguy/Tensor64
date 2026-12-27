@@ -256,6 +256,27 @@ def _bench_parts(offset, size):
         size -= part
 
 
+@dataclass(frozen=True)
+class ExpertReplay:
+    """One exogenous HEAD trace and release policy for a staged Q8 expert."""
+
+    observed_ticks: tuple[int, ...]
+    full_bundle: bool
+
+    def __post_init__(self):
+        object.__setattr__(self, "observed_ticks", tuple(self.observed_ticks))
+        _validate_observations(self.observed_ticks)
+        if type(self.full_bundle) is not bool:
+            raise ValueError("expected a boolean bundle fence")
+
+    def band(self, index):
+        first = sum(EXPERT_BANDS[:index])
+        size = EXPERT_BANDS[index]
+        job = -1 if self.full_bundle else (first + size - 1) // JOB_BYTES
+        parts = _bench_parts(BENCH_SCRATCH_OFFSET + first, size)
+        return self.observed_ticks[job], tuple(_price_pi(n) for _, n in parts)
+
+
 def _matched_pi(observed_ticks, background_bytes, full_bundle):
     """Replay PI dispatch conditional on fixed HEAD visibility.
 
