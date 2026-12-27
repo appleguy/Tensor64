@@ -26,6 +26,7 @@ SOURCES = {
     "q8_sd_stream": "scripts/q8_sd_stream.py",
     "q8_sd_restart": "scripts/q8_sd_restart.py",
     "q8_pipe_log": "scripts/q8_pipe_log.py",
+    "q8_projection_log": "scripts/q8_projection_log.py",
     "q8_mixed_log": "scripts/q8_mixed_log.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",

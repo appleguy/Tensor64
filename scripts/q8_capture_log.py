@@ -15,6 +15,7 @@ import q8_sd_engine  # noqa: E402
 import q8_sd_stream  # noqa: E402
 import q8_sd_restart  # noqa: E402
 import q8_pipe_log  # noqa: E402
+import q8_projection_log  # noqa: E402
 import q8_mixed_log  # noqa: E402
 import q8_window_log  # noqa: E402
 import q8_handoff_log  # noqa: E402
@@ -101,6 +102,7 @@ TERMINALS = {
     "period-resident": q8_pipe_log.END,
     "full-head": q8_pipe_log.END,
     "full-resident": q8_pipe_log.END,
+    "pi-projection": q8_pipe_log.END,
     "head-sd": q8_pipe_log.END,
     "head-banks": q8_pipe_log.END,
     "pi-window": q8_pipe_log.END,
@@ -111,7 +113,7 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,", "MIX,")
+PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "TRC,", "TE ", "MARK,", "PI,", "SDOV,", "MIX,", "PROJ,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -258,6 +260,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return q8_sd_log.verify(relevant, paired=fixture[3:])
     if fixture in ("stream", "pace"):
         return q8_sd_stream.verify(relevant, pace=fixture == "pace")
+    if fixture == "pi-projection":
+        return q8_projection_log.verify(relevant)
     if fixture in ("head-sd", "head-banks"):
         return q8_mixed_log.verify(relevant, banks=fixture == "head-banks")
     if fixture in ("pi-window", "pi-vi"):

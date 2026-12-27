@@ -421,7 +421,7 @@ def _header(rows, *, tuned, dense, n, tile_plan=None, lean=False):
 
 
 def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, pipeline=False,
-           lean=False, full=False, resident=False):
+           lean=False, full=False, resident=False, projection=False):
     lean = lean or full or resident
     pipeline = pipeline or lean
     period = period or pipeline
@@ -430,7 +430,11 @@ def verify(lines, *, tuned=False, dense=False, checkpoint=False, period=False, p
     dense = dense or checkpoint
     rows = deque(line.split(",") for line in lines)
     order = PIPELINED if pipeline else CHECKPOINT if checkpoint else DENSE if dense else ORDER
-    if resident:
+    if projection:
+        if not (resident and full and tuned):
+            raise ValueError("expected four full adjusted projection passes")
+        order = ("adjusted",) * 4
+    elif resident:
         order = FULL_RESIDENT_ORDER if full else RESIDENT_ORDER
     elif full:
         order = FULL_ORDER
