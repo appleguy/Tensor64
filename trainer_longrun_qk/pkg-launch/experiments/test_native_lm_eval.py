@@ -76,6 +76,13 @@ class MatchedAnswersTest(unittest.TestCase):
                     model = NativeLM.from_export("arm", "l1", "export", "map", device="cpu")
                     self.assertEqual(model.tokenizer_name, "tensor64-" + v.sha256)
                     self.assertTrue(model.loglikelihood(requests(("", str(v.eos + 1))))[0][1])
+                    reader.from_str.return_value = reader.from_file.return_value
+                    with patch("experiments.native_lm_eval.subprocess.check_output",
+                               return_value=v.sha256.encode()) as digest:
+                        model = NativeLM.from_export("arm", "l1", "export", b"{}", device="cpu")
+                        digest.assert_called_once_with(["zhash", "-"], input=b"{}")
+                        reader.from_str.assert_called_once_with("{}")
+                        self.assertEqual(model.eot_token_id, v.eos)
                     lib.model.VOCAB = 2048
                     with self.assertRaisesRegex(ValueError, "model vocabulary"):
                         NativeLM.from_export("arm", "l1", "export", "map", device="cpu")
@@ -126,6 +133,35 @@ class MatchedAnswersTest(unittest.TestCase):
             load.assert_not_called()
             with self.assertRaisesRegex(ValueError, "vocabulary size"):
                 NativeLM.from_export("arm", "l1", "export", "klm")
+
+
+class MatchedScoreTest(unittest.TestCase):
+    def test_byte_pooled_likelihood_and_split_boundary(self):
+        from experiments.matched_score import likelihood
+        import math
+        lm = SimpleNamespace(tok_encode=lambda s: list(s), max_length=5,
+                             tokenizer=SimpleNamespace(decode=lambda ids, **kw: "".join(ids)))
+        def score(requests):
+            self.assertEqual(requests, [(None, ["a"], [" ", "é"]), (None, ["b"], ["x"])])
+            return [(-3 * math.log(2), True), (-2 * math.log(2), False)]
+        lm._loglikelihood_tokens = score
+        cases = [dict(doc=3, start=0, end=4, context="a", continuation=" é"),
+                 dict(doc=7, start=2, end=4, context="b", continuation="x")]
+        result = likelihood(lm, cases)
+        self.assertEqual(result["bytes"], 4)
+        self.assertAlmostEqual(result["bits_per_byte"], 1.25)
+        self.assertEqual(result["records"][0]["pieces"], 2)
+        lm.tok_encode = lambda s: [s]
+        with self.assertRaisesRegex(ValueError, "split"):
+            likelihood(lm, cases)
+
+    def test_merged_lf_and_cap_count_one_piece_each(self):
+        from experiments.matched_score import answers
+        lm = SimpleNamespace(first_line=lambda seq, cap: [
+            dict(text="done.", tokens=[7], stop=9, reason="lf"),
+            dict(text="x", tokens=[5] * cap, stop=None, reason="cap")])
+        rows = answers(lm, ["one", "two"])
+        self.assertEqual([(r["id"], r["length"]) for r in rows], [(0, 2), (1, 40)])
 
 
 if __name__ == "__main__":

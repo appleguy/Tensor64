@@ -1,5 +1,6 @@
 """Native likelihood adapter and first-line decoding for the matched S1 tokenizers."""
 from pathlib import Path
+import subprocess
 
 import torch
 from lm_eval.api.model import TemplateLM
@@ -32,7 +33,12 @@ class NativeLM(TemplateLM):
         recipe = arm["resolved"]
         vocab = vocabulary(recipe)
         sha = vocab.sha256 if vocab else TOKENIZER_SHA
-        if file_sha256(Path(tokenizer)) != sha:
+        # A remote tokenizer may be streamed from its pinned snapshot without
+        # materializing another tokenizer.json alongside the training pack.
+        streamed = isinstance(tokenizer, bytes)
+        observed = (subprocess.check_output(["zhash", "-"], input=tokenizer).decode().split()[0]
+                    if streamed else file_sha256(Path(tokenizer)))
+        if observed != sha:
             raise ValueError("Tokenizer differs from the native training tokenizer")
         state = torch.load(export, map_location="cpu", weights_only=True, mmap=True)
         if state.get("run_id") != arm["run_id"] or state.get("binding_sha") != arm["binding_sha"]:
@@ -41,7 +47,7 @@ class NativeLM(TemplateLM):
         env = dict(recipe["env"])
         if state.get("env", {}).get("T64_VOCAB_SIZE") != env.get("T64_VOCAB_SIZE"):
             raise ValueError("Export and resolved arm disagree on vocabulary size")
-        tok = Tokenizer.from_file(str(tokenizer))
+        tok = Tokenizer.from_str(tokenizer.decode("utf-8")) if streamed else Tokenizer.from_file(str(tokenizer))
         if vocab and (tok.get_vocab_size(with_added_tokens=True) != vocab.size
                       or tok.decode([vocab.lf], skip_special_tokens=False) != "\n"):
             raise ValueError("Tokenizer does not implement the matched ID map")
