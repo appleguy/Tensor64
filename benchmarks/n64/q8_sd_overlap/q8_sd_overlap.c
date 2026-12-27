@@ -49,7 +49,9 @@ _Static_assert(CART_SCRATCH + SD_BYTES <= DUO_B_CART &&
                DUO_BUNDLES * DUO_JOBS <= RING_USABLE, "duo scratch and ring layout");
 
 static const unsigned duo_cart[] = {CART_SCRATCH, DUO_B_CART};
-#ifdef SDOV_GATED_LOOK
+#ifdef SDOV_CHAIN_DISTINCT
+static const unsigned duo_window[] = {4 * SD_BYTES, 5 * SD_BYTES, 6 * SD_BYTES, 7 * SD_BYTES};
+#elif defined(SDOV_GATED_LOOK)
 static const unsigned duo_window[] = {2 * SD_BYTES, 3 * SD_BYTES};
 #else
 static const unsigned duo_window[] = {WINDOW_BYTES, 0};
@@ -121,6 +123,8 @@ static bool chain_probe_enabled(chain_probe_policy policy, unsigned from, unsign
 #define CHAIN_ARMS "tile0/resident1/resident2/tile3"
 #elif defined(SDOV_CHAIN_BALANCE)
 #define CHAIN_ARMS "h0/c1/s2/s3/c4/h5/c6/s7/h8/h9/s10/c11/s12/h13/c14/c15/h16/s17"
+#elif defined(SDOV_CHAIN_DISTINCT)
+#define CHAIN_ARMS "k144_0/k160_1/k160_2/k144_3"
 #elif defined(SDOV_CHAIN_PHASE)
 #define CHAIN_ARMS "k144_0/k160_1/k176_2/k204_3/k204_4/k176_5/k160_6/k144_7"
 #elif defined(SDOV_CHAIN_PARTITION)
@@ -287,7 +291,7 @@ static uint32_t tail_release_idle(uint32_t start, uint32_t count, uint32_t minim
 #endif
 #endif
 
-#if !defined(SDOV_DUO) || !defined(__mips__)
+#if !defined(SDOV_DUO) || defined(SDOV_CHAIN_DISTINCT) || !defined(__mips__)
 static unsigned window_cluster_sample(unsigned offset, unsigned cluster, unsigned cluster_bytes)
 {
     if (cluster == 0)
@@ -311,7 +315,7 @@ typedef struct {
                                k + 5 * 256, k + 6 * 256, k + 7 * 256, k + 8 * 256, EXTENT_SECTORS}
 static const uint16_t chain_phase_prefix[][11] = {
     CHAIN_PHASE_PREFIX(144), CHAIN_PHASE_PREFIX(160),
-#ifdef SDOV_CHAIN_PHASE
+#if defined(SDOV_CHAIN_PHASE) && !defined(SDOV_CHAIN_DISTINCT)
     CHAIN_PHASE_PREFIX(176), CHAIN_PHASE_PREFIX(204),
 #endif
 };
@@ -327,10 +331,15 @@ static const unsigned chain_partition_arms[] = {
     BALANCE_S, BALANCE_H, BALANCE_C, BALANCE_C, BALANCE_H, BALANCE_S,
 };
 #elif defined(SDOV_CHAIN_PHASE)
-enum { CHAIN_PARTITION_BASE = HYBRID_PLAN + 1, CHAIN_PARTITION_PLANS = 4 };
+enum { CHAIN_PARTITION_BASE = HYBRID_PLAN + 1,
+       CHAIN_PARTITION_PLANS = sizeof(chain_phase_prefix) / sizeof(chain_phase_prefix[0]) };
 static const unsigned chain_partition_arms[] = {
-    CHAIN_PARTITION_BASE, CHAIN_PARTITION_BASE + 1, CHAIN_PARTITION_BASE + 2, CHAIN_PARTITION_BASE + 3,
-    CHAIN_PARTITION_BASE + 3, CHAIN_PARTITION_BASE + 2, CHAIN_PARTITION_BASE + 1, CHAIN_PARTITION_BASE,
+    CHAIN_PARTITION_BASE, CHAIN_PARTITION_BASE + 1,
+#ifndef SDOV_CHAIN_DISTINCT
+    CHAIN_PARTITION_BASE + 2, CHAIN_PARTITION_BASE + 3,
+    CHAIN_PARTITION_BASE + 3, CHAIN_PARTITION_BASE + 2,
+#endif
+    CHAIN_PARTITION_BASE + 1, CHAIN_PARTITION_BASE,
 };
 #elif defined(SDOV_CHAIN_PARTITION)
 enum { COMPACT_PLAN = HYBRID_PLAN + 1, ALIGNED_PLAN };
@@ -374,8 +383,10 @@ static const extent_plan extent_plans[] = {
 #elif defined(SDOV_CHAIN_PHASE)
     [CHAIN_PARTITION_BASE] = {.name = "k144", .jobs = 10, .sector_prefix = chain_phase_prefix[0]},
     {.name = "k160", .jobs = 10, .sector_prefix = chain_phase_prefix[1]},
+#ifndef SDOV_CHAIN_DISTINCT
     {.name = "k176", .jobs = 10, .sector_prefix = chain_phase_prefix[2]},
     {.name = "k204", .jobs = 10, .sector_prefix = chain_phase_prefix[3]},
+#endif
 #elif defined(SDOV_CHAIN_PARTITION)
     [COMPACT_PLAN] = {
 #ifdef SDOV_CHAIN_RESIDENT
@@ -404,6 +415,28 @@ static unsigned extent_sector(const extent_plan *plan, unsigned jobs)
     return plan->first_jobs * plan->first_sectors +
            (jobs - plan->first_jobs) * plan->second_sectors;
 }
+
+#if defined(SDOV_CHAIN_PARTITION) && (defined(__mips__) || defined(SDOV_CHAIN_DISTINCT))
+static unsigned partition_compare_oracles(const uint8_t *a, const uint8_t *b,
+                                          unsigned equal[CHAIN_PARTITION_PLANS][DUO_JOBS])
+{
+    unsigned whole = 0;
+    for (unsigned k = 0; k < CHAIN_PARTITION_PLANS; ++k) {
+        const extent_plan *plan = &extent_plans[CHAIN_PARTITION_BASE + k];
+        for (unsigned job = 0; job < plan->jobs; ++job) {
+            const unsigned first = extent_sector(plan, job), last = extent_sector(plan, job + 1);
+            unsigned same = 0;
+            for (unsigned i = first; i < last; ++i) {
+                const unsigned offset = i * SECTOR_BYTES;
+                same += !memcmp(a + offset, b + offset, SECTOR_BYTES);
+            }
+            equal[k][job] = same;
+            whole += same == last - first;
+        }
+    }
+    return whole;
+}
+#endif
 
 static unsigned extent_job_fence(const extent_plan *plan, unsigned band_end)
 {
@@ -918,7 +951,12 @@ int main(int argc, char **argv)
         prefill_data[sector * SECTOR_BYTES + 1] = sector >> 8;
     }
     assert(prefill_source(prefill_data) == 1);
-#ifdef SDOV_CHAIN_PHASE
+#if defined(SDOV_CHAIN_DISTINCT)
+    static const unsigned expected_jobs[] = {153, 28, 12, 11, 10, 10};
+    static const unsigned first_fence[] = {7, 1, 1, 1, 1, 1};
+    static const unsigned distinct_fences[] = {28, 28, 12, 11, 10, 10};
+    static const unsigned expected_phase[] = {144, 160};
+#elif defined(SDOV_CHAIN_PHASE)
     static const unsigned expected_jobs[] = {153, 28, 12, 11, 10, 10, 10, 10};
     static const unsigned first_fence[] = {7, 1, 1, 1, 1, 1, 1, 1};
     static const unsigned distinct_fences[] = {28, 28, 12, 11, 10, 10, 10, 10};
@@ -972,7 +1010,7 @@ int main(int argc, char **argv)
         }
         assert(distinct == distinct_fences[k]);
     }
-#ifdef SDOV_CHAIN_BALANCE
+#if defined(SDOV_CHAIN_BALANCE) || defined(SDOV_CHAIN_DISTINCT)
     assert(max_descriptors == 25 && extent_dat_command(256) == 0xff5);
 #elif defined(SDOV_CHAIN_PHASE)
     assert(max_descriptors == 41 && extent_dat_command(256) == 0xff5);
@@ -1179,8 +1217,12 @@ int main(int argc, char **argv)
         }
         assert(chunks == 37 && offset == SD_BYTES);
 #ifdef SDOV_GATED_LOOK
+#ifdef SDOV_CHAIN_DISTINCT
+        assert(duo_window[b] == SD_BYTES * (4 + b));
+#else
         assert(duo_window[b % (sizeof(duo_window) / sizeof(duo_window[0]))] ==
                SD_BYTES * (2 + b % (sizeof(duo_window) / sizeof(duo_window[0]))));
+#endif
         for (unsigned band = 1, end = band_size(0); band < BANDS; ++band) {
             end += band_size(band);
             unsigned fence = b * DUO_JOBS + extent_job_fence(&extent_plans[HYBRID_PLAN], end);
@@ -1367,6 +1409,9 @@ int main(int argc, char **argv)
 #elif defined(SDOV_CHAIN_BALANCE)
     static const unsigned expected_prefix[] = {1382, 1424, 1440};
     static const unsigned partition_jobs[] = {11, 10, 10};
+#elif defined(SDOV_CHAIN_DISTINCT)
+    static const unsigned expected_prefix[] = {1424, 1440};
+    static const unsigned partition_jobs[] = {10, 10};
 #elif defined(SDOV_CHAIN_PHASE)
     static const unsigned expected_prefix[] = {1424, 1440, 1456, 1484};
     static const unsigned partition_jobs[] = {10, 10, 10, 10};
@@ -1418,7 +1463,23 @@ int main(int argc, char **argv)
     assert(arms == 2 * CHAIN_PARTITION_PLANS);
     for (unsigned i = 0; i < arms; ++i)
         assert(chain_partition_arms[i] == CHAIN_PARTITION_BASE + (i < CHAIN_PARTITION_PLANS ? i : arms - 1 - i));
-#ifdef SDOV_CHAIN_PHASE
+#ifdef SDOV_CHAIN_DISTINCT
+    static uint8_t next_oracle[SD_BYTES];
+    memcpy(next_oracle, prefill_data, SD_BYTES);
+    for (unsigned sector = 144; sector < EXTENT_SECTORS; ++sector)
+        next_oracle[sector * SECTOR_BYTES] ^= 1;
+    unsigned equal[CHAIN_PARTITION_PLANS][DUO_JOBS] = {0};
+    assert(partition_compare_oracles(prefill_data, next_oracle, equal) == 1);
+    assert(equal[0][0] == 144 && equal[1][0] == 144);
+    for (unsigned k = 0; k < CHAIN_PARTITION_PLANS; ++k)
+        for (unsigned job = 1; job < partition_jobs[k]; ++job)
+            assert(!equal[k][job]);
+    next_oracle[0] ^= 1;
+    assert(partition_compare_oracles(next_oracle, prefill_data, equal) == 0);
+    assert(equal[0][0] == 143 && equal[1][0] == 143);
+    puts("SDOV,HOST_CHAIN_DISTINCT,arms=4,offsets=9792/12240/14688/17136,head=8,"
+         "jobs=10,prefix=1424/1440,release=exact,record=1111,whole_descriptor=exact");
+#elif defined(SDOV_CHAIN_PHASE)
     puts("SDOV,HOST_CHAIN_PHASE,arms=8,jobs=10,prefix=1424/1440/1456/1484,release=exact,record=11111111");
 #else
     puts("SDOV,HOST_CHAIN_PARTITION,arms=6,jobs=11/10/10,prefix=1382/1424/1479,release=exact,record=111111");
@@ -1862,6 +1923,8 @@ static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sect
 #ifdef SDOV_DUO
 #ifdef SDOV_CHAIN_HOT
            'b',
+#elif defined(SDOV_CHAIN_DISTINCT)
+           'c' + bundle,
 #else
            'a' + bundle,
 #endif
@@ -1873,6 +1936,45 @@ static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sect
 #endif
            bad, ok);
     return ok;
+}
+#endif
+
+#if defined(SDOV_WINDOW) && (!defined(SDOV_DUO) || defined(SDOV_CHAIN_DISTINCT))
+/* Bind just this file window to a contiguous span of physical sectors. */
+static bool window_lba(FIL *file, unsigned offset, uint32_t *lba)
+{
+    const FATFS *fs = file->obj.fs;
+    const unsigned csize = fs->csize;
+    if (!csize || file->obj.sclust < 2 || f_size(file) < offset + SD_BYTES)
+        return false;
+#if FF_MAX_SS != FF_MIN_SS
+    if (fs->ssize != SECTOR_BYTES)
+        return false;
+#else
+    _Static_assert(FF_MAX_SS == SECTOR_BYTES, "SD extent requires 512-byte sectors");
+#endif
+    const unsigned cluster_bytes = csize * SECTOR_BYTES;
+    uint32_t first = 0;
+    for (unsigned cluster = 0, sample_offset = offset;
+         sample_offset < offset + SD_BYTES;
+         sample_offset = window_cluster_sample(offset, ++cluster, cluster_bytes)) {
+        uint8_t sample;
+        UINT got;
+        if (f_lseek(file, sample_offset) != FR_OK ||
+            f_read(file, &sample, 1, &got) != FR_OK || got != 1 ||
+            file->clust < 2 || file->clust >= fs->n_fatent)
+            return false;
+        if (cluster == 0)
+            first = file->clust;
+        if ((uint64_t)first + cluster != file->clust)
+            return false;
+    }
+    uint64_t start = (uint64_t)fs->database + (uint64_t)(first - 2) * csize +
+                     (offset % cluster_bytes) / SECTOR_BYTES;
+    if (start + EXTENT_SECTORS > (1ull << 32))
+        return false;
+    *lba = (uint32_t)start;
+    return true;
 }
 #endif
 
@@ -1889,16 +1991,16 @@ static const char *prepare_oracle(uint32_t *lba
     if (f_open(&file, "Tensor64 N1.z64", FA_READ) != FR_OK)
         return "file_open";
     const char *reason = "extent";
-    FATFS *fs = file.obj.fs;
-    unsigned csize = fs->csize;
 #ifdef SDOV_WINDOW
-    if (!csize || file.obj.sclust < 2 || f_size(&file) < read_offset + SD_BYTES)
+    uint32_t start;
+    if (!window_lba(&file, read_offset, &start))
         goto finish;
 #else
+    FATFS *fs = file.obj.fs;
+    unsigned csize = fs->csize;
     uint32_t first = file.obj.sclust;
     if (!csize || first < 2 || f_size(&file) < SD_BYTES)
         goto finish;
-#endif
 #if FF_MAX_SS != FF_MIN_SS
     if (fs->ssize != SECTOR_BYTES)
         goto finish;
@@ -1906,27 +2008,6 @@ static const char *prepare_oracle(uint32_t *lba
     _Static_assert(FF_MAX_SS == SECTOR_BYTES, "SD extent requires 512-byte sectors");
 #endif
     unsigned cluster_bytes = csize * SECTOR_BYTES;
-#ifdef SDOV_WINDOW
-    uint32_t first = 0;
-    for (unsigned cluster = 0, sample_offset = read_offset;
-         sample_offset < read_offset + SD_BYTES;
-         sample_offset = window_cluster_sample(read_offset, ++cluster, cluster_bytes)) {
-        uint8_t sample;
-        UINT got;
-        if (f_lseek(&file, sample_offset) != FR_OK ||
-            f_read(&file, &sample, 1, &got) != FR_OK || got != 1 ||
-            file.clust < 2 || file.clust >= fs->n_fatent)
-            goto finish;
-        if (cluster == 0)
-            first = file.clust;
-        if ((uint64_t)first + cluster != file.clust)
-            goto finish;
-    }
-    uint64_t start = (uint64_t)fs->database + (uint64_t)(first - 2) * csize +
-                     (read_offset % cluster_bytes) / SECTOR_BYTES;
-    if (start + EXTENT_SECTORS > (1ull << 32))
-        goto finish;
-#else
     unsigned clusters = (SD_BYTES + cluster_bytes - 1) / cluster_bytes;
     uint64_t start = (uint64_t)fs->database + (uint64_t)(first - 2) * csize;
     if ((uint64_t)first + clusters > fs->n_fatent || start + JOBS * JOB_SECTORS > (1ull << 32))
@@ -2733,6 +2814,8 @@ int main(void)
     t64_status_init("q8_sd_chain_resident", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_BALANCE)
     t64_status_init("q8_sd_chain_balance", T64_BUILD_SHA);
+#elif defined(SDOV_CHAIN_DISTINCT)
+    t64_status_init("q8_sd_chain_distinct", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_PHASE)
     t64_status_init("q8_sd_chain_phase", T64_BUILD_SHA);
 #elif defined(SDOV_CHAIN_PARTITION)
@@ -2854,7 +2937,11 @@ int main(void)
     debugf("SDOV,EXTENT_PLAN,sectors=16/102/68/204,guard=16,poll_us=50\n");
 #ifdef SDOV_WINDOW
 #ifdef SDOV_GATED_LOOK
+#ifdef SDOV_CHAIN_DISTINCT
+    debugf("SDOV,WINDOW,offset=%u,sectors=%u\n", duo_window[0] / SECTOR_BYTES, EXTENT_SECTORS);
+#else
     debugf("SDOV,WINDOW,offset=4896,sectors=2448\n");
+#endif
 #else
     debugf("SDOV,WINDOW,offset=2448,sectors=2448\n");
 #endif
@@ -2890,6 +2977,8 @@ int main(void)
            ",windows=4896/7344/4896/7344,jobs=0"
 #elif defined(SDOV_CHAIN_RESIDENT)
            ",windows=4896/7344/4896/7344,jobs=40"
+#elif defined(SDOV_CHAIN_DISTINCT)
+           ",windows=9792/12240/14688/17136,jobs=40"
 #elif defined(SDOV_CHAIN_PHASE)
            ",windows=4896/7344/4896/7344,jobs=40/40/40/40"
 #elif defined(SDOV_CHAIN_PARTITION)
@@ -2911,6 +3000,9 @@ int main(void)
 #elif defined(SDOV_CHAIN_BALANCE)
            ",bands=112,pi=148,calls=2304,head=9/8/8,prefix_jobs=6,prefix_sectors=1382/1424/1440,"
            "tail_jobs=5/4/4,poll_us=50,recorder=off"
+#elif defined(SDOV_CHAIN_DISTINCT)
+           ",bands=112,pi=148,calls=2304,head=8,prefix_jobs=6,prefix_sectors=1424/1440,"
+           "tail_jobs=4,poll_us=50,recorder=1111"
 #elif defined(SDOV_CHAIN_PHASE)
            ",bands=112,pi=148,calls=2304,head=8/8/8/8,prefix_jobs=6,prefix_sectors=1424/1440/1456/1484,"
            "tail_jobs=4/4/4/4,poll_us=50,recorder=11111111"
@@ -2959,6 +3051,8 @@ int main(void)
 #elif defined(SDOV_CHAIN_BALANCE)
            "scratch=1,fill=band,drain=band,order=all-tile\n");
     debugf("SDOV,CHAIN_BALANCE_PLAN,blocks=HCSSCH/CSHHSC/SHCCHS,kinds=hybrid/k144/k160,cases=18\n");
+#elif defined(SDOV_CHAIN_DISTINCT)
+           "scratch=1,fill=band,drain=band,order=all-tile\n");
 #elif defined(SDOV_CHAIN_PHASE)
            "scratch=1,fill=band,drain=band,order=tile/tile/tile/tile/tile/tile/tile/tile\n");
 #elif defined(SDOV_CHAIN_PARTITION)
@@ -2967,7 +3061,11 @@ int main(void)
            "scratch=1,fill=band,drain=band,order=serial/tile/tile/serial\n");
 #endif
 #ifdef SDOV_CHAIN_WATCH
-#ifdef SDOV_CHAIN_PHASE
+#ifdef SDOV_CHAIN_DISTINCT
+    debugf("SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=1111\n");
+    debugf("SDOV,CHAIN_DISTINCT_PLAN,sources=c/d/e/f,windows=9792/12240/14688/17136,"
+           "k=144/160/160/144,center=8x256,tail=400-k,jobs=10,slice=6/4\n");
+#elif defined(SDOV_CHAIN_PHASE)
     debugf("SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=11111111\n");
     debugf("SDOV,CHAIN_PHASE_PLAN,k=144/160/176/204,center=8x256,tail=400-k,jobs=10\n");
 #elif defined(SDOV_CHAIN_RESIDENT)

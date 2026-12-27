@@ -6,6 +6,14 @@ typedef struct {
 
 static duo_bundle bundles[DUO_BUNDLES];
 
+static bool duo_read_payload(FIL *file, unsigned offset, uint8_t *oracle)
+{
+    UINT got;
+    return f_lseek(file, offset) == FR_OK &&
+           f_read(file, oracle, SD_BYTES, &got) == FR_OK && got == SD_BYTES;
+}
+
+#ifndef SDOV_CHAIN_DISTINCT
 static bool duo_contiguous(FIL *file, unsigned bytes, unsigned cluster_bytes)
 {
     const uint32_t first = file->obj.sclust;
@@ -24,36 +32,20 @@ static bool duo_contiguous(FIL *file, unsigned bytes, unsigned cluster_bytes)
 
 static bool duo_read(FIL *file, unsigned offset, uint64_t lba, duo_bundle *bundle)
 {
-    UINT got;
-    if (f_lseek(file, offset) != FR_OK ||
-        f_read(file, bundle->oracle, SD_BYTES, &got) != FR_OK || got != SD_BYTES)
+    if (!duo_read_payload(file, offset, bundle->oracle))
         return false;
     bundle->lba = lba + offset / SECTOR_BYTES;
     return true;
 }
+#endif
 
 #if defined(SDOV_SLICE) && !defined(SDOV_CHAIN_ALL_HOT)
 #ifdef SDOV_CHAIN_PARTITION
+#ifdef SDOV_CHAIN_DISTINCT
+static unsigned partition_equal[DUO_BUNDLES - 1][CHAIN_PARTITION_PLANS][DUO_JOBS];
+#else
 static unsigned partition_equal[CHAIN_PARTITION_PLANS][DUO_JOBS];
-
-static unsigned partition_compare_oracles(const uint8_t *a, const uint8_t *b)
-{
-    unsigned whole = 0;
-    for (unsigned k = 0; k < CHAIN_PARTITION_PLANS; ++k) {
-        const extent_plan *plan = &extent_plans[CHAIN_PARTITION_BASE + k];
-        for (unsigned job = 0; job < plan->jobs; ++job) {
-            const unsigned first = extent_sector(plan, job), last = extent_sector(plan, job + 1);
-            unsigned same = 0;
-            for (unsigned i = first; i < last; ++i) {
-                const unsigned offset = i * SECTOR_BYTES;
-                same += !memcmp(a + offset, b + offset, SECTOR_BYTES);
-            }
-            partition_equal[k][job] = same;
-            whole += same == last - first;
-        }
-    }
-    return whole;
-}
+#endif
 #else
 static unsigned slice_equal[DUO_JOBS];
 #ifndef SDOV_CHAIN
@@ -107,11 +99,59 @@ static const char *slice_pick_window(FIL *file, unsigned cluster_bytes, uint64_t
 #endif
 #endif
 
+#ifdef SDOV_CHAIN_DISTINCT
+static const char *chain_distinct_preflight(FIL *file)
+{
+    for (unsigned b = 0; b < DUO_BUNDLES; ++b) {
+        if (!window_lba(file, duo_window[b], &bundles[b].lba))
+            return "gated_window_unavailable";
+        for (unsigned prior = 0; prior < b; ++prior) {
+            const uint64_t a = bundles[prior].lba, z = bundles[b].lba;
+            if (a < z + EXTENT_SECTORS && z < a + EXTENT_SECTORS)
+                return "gated_window_unavailable";
+        }
+    }
+
+    uint8_t *scratch = malloc_uncached_aligned(16, SD_BYTES);
+    if (!scratch)
+        return "rdram_allocation";
+    uint8_t *prior = bundles[0].oracle, *next = scratch;
+    unsigned whole = 0;
+    const char *reason = "gated_window_unavailable";
+    if (!duo_read_payload(file, duo_window[0], prior))
+        goto finish;
+    if (prefill_source(prior) < 0) {
+        debugf("SDOV,CHAIN_DISTINCT_UNSUPPORTED,reason=poison,source=c\n");
+        goto finish;
+    }
+    for (unsigned b = 1; b < DUO_BUNDLES; ++b) {
+        if (!duo_read_payload(file, duo_window[b], next))
+            goto finish;
+        const unsigned same = partition_compare_oracles(prior, next, partition_equal[b - 1]);
+        debugf("SDOV,CHAIN_DISTINCT_PREFLIGHT,from=%c,to=%c,from_lba=%lu,to_lba=%lu,whole=%u,checked=1\n",
+               'c' + b - 1, 'c' + b, (unsigned long)bundles[b - 1].lba, (unsigned long)bundles[b].lba, same);
+        whole += same;
+        uint8_t *reuse = prior;
+        prior = next;
+        next = reuse;
+    }
+    if (whole)
+        debugf("SDOV,SLICE_UNSUPPORTED,reason=identical_descriptor,jobs=%u\n", whole);
+    reason = whole ? "identical_descriptor" : NULL;
+finish:
+    free_uncached(scratch);
+    return reason;
+}
+#endif
+
 static const char *duo_prepare(void)
 {
     FIL file;
     if (f_open(&file, "Tensor64 N1.z64", FA_READ) != FR_OK)
         return "file_open";
+#ifdef SDOV_CHAIN_DISTINCT
+    const char *reason = chain_distinct_preflight(&file);
+#else
     const char *reason = "extent";
     const FATFS *fs = file.obj.fs;
     const unsigned csize = fs->csize;
@@ -158,7 +198,7 @@ static const char *duo_prepare(void)
     unsigned whole = 0;
     if (compared)
 #ifdef SDOV_CHAIN_PARTITION
-        whole = partition_compare_oracles(bundles[0].oracle, second.oracle);
+        whole = partition_compare_oracles(bundles[0].oracle, second.oracle, partition_equal);
 #else
         whole = slice_compare_oracles(bundles[0].oracle, second.oracle);
 #endif
@@ -197,6 +237,7 @@ static const char *duo_prepare(void)
 #endif
 #endif
 finish:
+#endif
     if (f_close(&file) != FR_OK)
         reason = "file_close";
 #ifdef SDOV_CHAIN_ALL_HOT
