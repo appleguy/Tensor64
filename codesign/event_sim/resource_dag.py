@@ -146,7 +146,7 @@ def _validate(tasks: Sequence[Task], capacities: Mapping[str, int]) -> dict[str,
     return analyze_dependencies(tasks, capacities)[0]
 
 
-def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Schedule:
+def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int], *, issue_ticks=None) -> Schedule:
     """Produce deterministic earliest-eligible non-preemptive hardware spans.
 
     A task uses exactly one slot of each named resource for all its ticks.
@@ -156,6 +156,8 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
 
     Zero-tick tasks are permitted for explicit dependency fences. A fence
     is completed before starting additional work at the same tick.
+    Optional issue_ticks(task, start) returns service at actual issue.
+    Task.ticks remains its lower bound for the dependency traversal.
     Durations are not extrapolated or inferred from the trace.
     """
     names, earliest = analyze_dependencies(tasks, capacities)
@@ -240,7 +242,12 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
                 if isinstance(task, Poll):
                     ready = max(ready, retry_ready.get(task.name, 0))
                 delay = now - ready
-                end = now + task.ticks
+                ticks = task.ticks
+                if issue_ticks is not None:
+                    ticks = _positive_int(issue_ticks(task, now), task.name, zero_ok=True)
+                    if ticks < task.ticks:
+                        raise ScheduleError(f"{task.name} service below its lower bound")
+                end = now + ticks
                 if missed:
                     retries[task.name] = index
                     name = f"{task.name}.empty.{len(empty_reads)}"
@@ -251,9 +258,9 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
                     spans[task.name] = TaskSpan(task.name, now, end, task.resources, deps, delay)
                 for resource in task.resources:
                     available[resource] -= 1
-                    busy_by_resource[resource] += task.ticks
+                    busy_by_resource[resource] += ticks
                     wait_by_resource[resource] += delay
-                if task.ticks == 0:
+                if ticks == 0:
                     for resource in task.resources:
                         available[resource] += 1
                     complete(task.name, index)

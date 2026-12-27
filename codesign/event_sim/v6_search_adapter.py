@@ -51,13 +51,16 @@ def split_variant(variant):
 
 class Model:
     def __init__(self, prompts, services, transport, *, media=None, host_qk=False, early=False,
-                 wrap_cost=350, remap=PATCH, switch=0, second_page=0):
+                 wrap_cost=350, remap=PATCH, switch=0, second_page=0,
+                 placement=None, phase_count=0):
         """Optional media maps profile -> count -> cumulative raw endpoints from TAIL."""
         self.prompts = prompts
         self.services = {s.name: s for s in services}
         self.transport = transport
         self.media = media or {}
         self.host_qk = host_qk
+        self.placement = placement
+        self.phase_count = phase_count
         self.early = early
         self.wrap_cost, self.remap = wrap_cost, remap
         self.switch, self.second_page = switch, second_page
@@ -122,7 +125,8 @@ class Model:
 
     @lru_cache(None)
     def _attention(self, name):
-        return [attention(i, self.transport[name], host_qk=self.host_qk) for i in range(LAYERS)]
+        return [attention(i, self.transport[name], host_qk=self.host_qk,
+                          placement=self.placement, phase_count=self.phase_count) for i in range(LAYERS)]
 
     @lru_cache(None)
     def costs(self, variant, *, gate="band"):
@@ -135,7 +139,8 @@ class Model:
                   sum(code//(3**r)%3 == 2 for r in range(TOP)) for code in range(81)]
         body = [[w["count"] + (self.switch if n else 0) for n,w in enumerate(row)] for row in windows]
         return dict(prefix=prefix, windows=windows, body=body, attention=self._attention(name),
-                    storage=STORAGE, shared_bytes=SHARED, budgets=BUDGETS, base_rdram=BASE,
+                    storage=STORAGE, shared_bytes=SHARED, budgets=BUDGETS,
+                    base_rdram=BASE+(self.placement.reserved if self.placement is not None else 0),
                     host={k:[host(k, n, self.remap) for n in range(9)] for k in STORAGE})
 
     def replay(self, fold, plan, variant):
@@ -144,7 +149,12 @@ class Model:
         pool = plan["pool"]
         gate = plan.get("gate", "band")
         costs = self.costs(variant, gate=gate)
-        prices = self._demand(split_variant(variant)[0], gate)
+        name,stress = split_variant(variant)
+        prices = self._demand(name, gate)
+        entries = plan.get("entry_counts")
+        if entries is not None and (self.placement is None or len(entries)!=len(fold["steps"])
+                                    or any(type(v) is not int or v<0 for v in entries)):
+            raise ValueError("need a VI placement and one entry Count per step")
         if (len(counts) != LAYERS or len(methods) != LAYERS or
                 any(type(n) is not int or n not in range(9) or m not in STORAGE or (n and m=="none")
                     for n,m in zip(counts,methods))):
@@ -154,7 +164,7 @@ class Model:
             raise ValueError("oracle must be explicit")
         static = [{k for k in range(24) if m >> k & 1} for m in fold["pins"]]
         pages = sum(map(len, static))+max(counts)
-        ram = BASE + (SHARED if active else 0) + sum(STORAGE[k] for k in active)
+        ram = costs["base_rdram"] + (SHARED if active else 0) + sum(STORAGE[k] for k in active)
         if pages > BUDGETS[pool] or ram > 8 << 20:
             raise ValueError("capacity exceeded")
         sent = plan.get("first", 0)
@@ -173,6 +183,11 @@ class Model:
             # only if its history was maintained while skipped.
             maintenance = sum(SAVE for m in active-used if m not in ("freq","oracle"))
             total = menu = maintenance + sum(step["lookup"][m] for m in used)
+            if entries is not None:
+                # Charge history maintenance at the end of the token. Probe
+                # and selection work precede publication.
+                saved = sum(SAVE for m in active if m not in ("freq","none","oracle"))
+                origin = entries[len(records)]-saved
             layers = []
             for i,(n,m) in enumerate(zip(action, methods)):
                 layer = step["layers"][i]
@@ -202,6 +217,18 @@ class Model:
                 host_cost = costs["host"][m][n] + (layer["extra"][m] if n else 0)
                 charge = costs["body"][i][n] + costs["prefix"][code] + host_cost
                 menu += charge
+                observed_window = costs["windows"][i][n]
+                if entries is not None:
+                    phase = origin+total+host_cost
+                    if n:
+                        phase += (self.services[name].post[0] + (len(post)>1)*self.wrap_cost
+                                  - TOP*MATCH - n*self.remap)
+                    body = attention(i,self.transport[name],host_qk=self.host_qk,
+                                     placement=self.placement,phase_count=phase)
+                    timed = window(self.services[name],body,n,stress,early=self.early,
+                                   endpoints=self.media.get(name,{}).get(str(n)))
+                    charge += timed["count"]-observed_window["count"]
+                    observed_window = timed
                 total += charge+extra
                 sent += demand["jobs"]
                 # The cached demand run checks every observation against its
@@ -210,9 +237,13 @@ class Model:
                 layers.append(dict(code=code, requests=program, mask=mask, first=start,
                                    prefetch=post, observed_before_demand=start+n,
                                    posted=sent, peak=max(n,demand["peak"]), wraps=wrapped+(len(post)>1),
-                                   posts=demand["posts"], late=costs["windows"][i][n]["late"],
-                                   blocked=costs["windows"][i][n]["blocked"],
+                                   posts=demand["posts"], late=observed_window["late"],
+                                   blocked=observed_window["blocked"],
                                    host=host_cost, ticks=charge+extra))
+                if entries is not None:
+                    layers[-1].update(entry_count=phase, body=body["count"],
+                                      wire_extra=sum(p["extra"] for p in body["transfers"]),
+                                      ready=observed_window["ready"], polls=observed_window["polls"])
             records.append(layers)
             totals.append(total)
             menus.append(menu)

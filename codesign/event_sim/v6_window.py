@@ -44,11 +44,14 @@ def fragments(layer):
         raise ValueError("attention overflow")
 
 
-def attention(layer, pi, *, host_qk=False):
+def attention(layer, pi, *, host_qk=False, placement=None, phase_count=0):
     """Preserve two buffer leases and all activation dependencies from the frozen body."""
     source = body_plan(128, "image_c", W8_MMAC_S)
     cuts = dict(fragments(layer))
     stages, actors, manifest = [], [], []
+    wire_jobs = {}
+    if placement is not None and pi.get("wire_rates"):
+        raise ValueError("choose either VI placement or static wire rates")
     for span in source.spans:
         if span.name not in cuts:
             resources = span.resources
@@ -66,10 +69,26 @@ def attention(layer, pi, *, host_qk=False):
                            Task(name+".wire", wire, ("pi",), (name+".start",)),
                            Task(end, pi["join"], ("cpu", "pi"), (name+".wire",))))
             deps = (end,)
-            manifest.append(dict(name=name, address=address, size=size, join=end))
+            row = dict(name=name, address=address, size=size, join=end)
+            if placement is not None:
+                band, offset = divmod(address-ATTENTION, BAND)
+                row.update(slot=band%2, ram=placement.slots[band%2]+offset)
+                wire_jobs[name+".wire"] = row
+            manifest.append(row)
     # PI setup precedes norm at t=0. A join blocked by CPU work cannot
     # release its buffer, and the next PI is chained to the preceding join.
-    plan = schedule_tasks(stages+actors, CAP)
+    def issue_ticks(task, start):
+        row = wire_jobs.get(task.name)
+        if row is None:
+            return task.ticks
+        # The LEN write precedes release of the launch CPU bracket.
+        at = phase_count + start - pi["after_length"]
+        extra = placement.surcharge(at, row["ram"], row["size"])
+        ticks = ceil(pi["slope"]*row["size"]+extra) - pi["after_length"]
+        row.update(phase_count=at, extra=ticks-task.ticks)
+        return ticks
+
+    plan = schedule_tasks(stages+actors, CAP, issue_ticks=issue_ticks if wire_jobs else None)
     by_name = {s.name: s for s in plan.spans}
     for row in manifest:
         start, wire, end = (by_name[row["name"]+".start"], by_name[row["name"]+".wire"],

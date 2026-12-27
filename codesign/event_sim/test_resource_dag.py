@@ -8,6 +8,18 @@ from .resource_dag import (
 
 
 class ResourceDagTests(unittest.TestCase):
+    def test_service_uses_actual_issue_and_preserves_lower_bound(self):
+        tasks = [Task("first",5,("pi",)),Task("next",7,("pi",)),
+                 Task("reader",2,("cpu",),("next",))]
+        limits = {"pi":1,"cpu":1}
+        got = schedule_tasks(tasks, limits, issue_ticks=lambda t,at:t.ticks+(at if t.name=="next" else 0))
+        self.assertEqual(got.span("next").start,5)
+        self.assertEqual(got.resource_busy_ticks["pi"],17)
+        self.assertEqual(got.makespan_ticks,19)
+        self.assertEqual(got.dependency_lower_bound_ticks,9)
+        with self.assertRaisesRegex(ScheduleError,"lower bound"):
+            schedule_tasks(tasks,limits,issue_ticks=lambda t,at:1)
+
     def test_polls_can_starve_their_own_producer(self):
         polls = [Poll(name, 2, ("pi",), ("publish",), retry_ticks=1)
                  for name in ("first", "second")]
