@@ -141,7 +141,10 @@ def main():
     parser.add_argument("--bands", type=int, default=1)
     parser.add_argument("--activation-quantize", type=int)
     parser.add_argument("--activation-writeback", type=int)
-    parser.add_argument("--winner-count", type=int)
+    parser.add_argument(
+        "--winner-count", type=int, nargs="+", metavar="COUNT",
+        help="winner Count for all arms, or one count each for baseline, compact, widened, positive-normal",
+    )
     parser.add_argument("--rsp-cycles", type=int, nargs=2, default=(517, 517),
                         metavar=("LOW", "HIGH"))
     parser.add_argument("--contiguous-planes", action="store_true")
@@ -157,19 +160,24 @@ def main():
     }
     if args.positive_normal_instructions is not None:
         arms["positive_normal_fp16"] = Reducer(2, args.positive_normal_instructions)
-    adjacency = args.adjacent_cvt_s_w or [None]
-    if len(adjacency) == 1:
-        adjacency *= len(arms)
-    elif len(adjacency) != len(arms):
-        parser.error("expected one conversion adjacency count or one per selected arm")
+    per_arm_values = []
+    for flag, values in (("--winner-count", args.winner_count),
+                         ("--adjacent-cvt-s-w", args.adjacent_cvt_s_w)):
+        values = values or [None]
+        if len(values) == 1:
+            values = values * len(arms)
+        elif len(values) != len(arms):
+            parser.error(f"{flag} expects one count or one per selected arm")
+        per_arm_values.append(values)
+    winners, adjacency = per_arm_values
     print(json.dumps({
         name: compare(reducer, args.rsp_cycles, bands=args.bands,
                       separate_planes=not args.contiguous_planes,
                       activation_quantize=args.activation_quantize,
                       activation_writeback=args.activation_writeback,
-                      winner_count=args.winner_count,
+                      winner_count=winner,
                       adjacent_cvt_s_w=adjacent)
-        for (name, reducer), adjacent in zip(arms.items(), adjacency)
+        for (name, reducer), winner, adjacent in zip(arms.items(), winners, adjacency)
     }, indent=2))
 
 
