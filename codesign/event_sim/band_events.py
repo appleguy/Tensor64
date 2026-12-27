@@ -17,7 +17,8 @@ def _interval(span, wall=None):
         raise ValueError(f"invalid event interval {span}")
 
 
-def _busy(p):
+def pi_interval(p):
+    """Exclusive PI ownership from earliest issue to join, in case-relative Count."""
     return (p["launch"][0] if p.get("launch") else p["start"], p["end"])
 
 
@@ -58,7 +59,7 @@ def validate(case):
                 raise ValueError("invalid fragment order or carry")
             for span in ((p["start"], p["end"]), p.get("launch"), p.get("join")):
                 _interval(span, wall)
-            start, end = _busy(p)
+            start, end = pi_interval(p)
             if ((p.get("launch") and not start <= p["start"] <= p["launch"][1] <= end)
                     or (p.get("join") and not p["start"] <= p["join"][0] <= p["join"][1] <= end)):
                 raise ValueError("bad transfer bounds")
@@ -94,7 +95,7 @@ def costs(case):
         totals["consumer"] += _duration(b["consume"])
         totals["gate"] += _duration(b.get("gate"))
         for p in b["pi"]:
-            lo, hi = _busy(p)
+            lo, hi = pi_interval(p)
             if p["carried"]:
                 overlap = max(0, min(hi, previous[1])-max(lo, previous[0]))
                 totals["carried_exposed"] += hi-lo-overlap
