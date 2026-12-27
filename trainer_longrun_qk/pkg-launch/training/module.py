@@ -193,6 +193,7 @@ class FullN1(pl.LightningModule):
                                  live_inputs=metrics["live_inputs"], batch_sha256=digest,
                                  seconds=seconds, targets_per_second=metrics["valid_targets"] / seconds,
                                  peak_bytes=torch.cuda.max_memory_allocated(device) if cuda else None,
+                                 peak_reserved_bytes=torch.cuda.max_memory_reserved(device) if cuda else None,
                                  **({k: metrics[k] for k in METRIC_KEYS if k in metrics} if self.kd else {})))
         if "reply" in self.identity:
             self.history[-1].update({k: metrics[k] for k in ("reply_ce", "reply_targets", "prompt_targets")})

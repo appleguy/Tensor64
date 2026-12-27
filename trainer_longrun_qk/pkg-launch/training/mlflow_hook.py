@@ -363,7 +363,7 @@ def log_step(logger, record: dict) -> None:
     step = int(record["step"])
     try:
         logger.log_metrics({k: float(record[k]) for k in ("loss", "grad_norm", "lr", "seconds", "targets_per_second",
-                                                           "peak_bytes", "valid_targets", "live_inputs",
+                                                           "peak_bytes", "peak_reserved_bytes", "valid_targets", "live_inputs",
                                                            "reply_ce", "reply_targets", "prompt_targets",
                                                            "pkm_use1", "pkm_usek", "pkm_eff1", "pkm_read_ratio",
                                                            "pkm_use1_deep", "pkm_usek_deep", "pkm_eff1_deep", "pkm_read_ratio_deep")
