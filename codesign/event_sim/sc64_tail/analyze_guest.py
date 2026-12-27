@@ -41,6 +41,12 @@ def launch_allowed(band, head, look, bridge):
     return bool(look and band < 55 and (band != 27 or bridge) and head >= fence(band+1))
 
 
+def joined_overlap(launch, end, deadline, stop):
+    """PI can hide only under the remaining compute after a nested read."""
+    check(launch <= deadline and abs(stop-max(deadline, end)) <= 1, "invalid PI join")
+    return min(end, deadline)-launch
+
+
 def poll_window(visible, start, stop, old, head, sent):
     # The PI register word is sampled within the pin read. A concurrent
     # retirement can appear on either side. Exclude the CPU polling cost.
@@ -55,6 +61,9 @@ def decode(lines, spans):
     lines = list(lines)
     sim = parse(lines, guest=True)
     bridge = any(l.strip() == "GUEST_BRIDGE,1" for l in lines)
+    tiles = [int(l.split(",")[1]) for l in lines if l.startswith("GUEST_MID_TILE,")]
+    check(not tiles or (len(tiles) == 1 and bridge and 0 < tiles[0] < 24), "invalid probe setting")
+    mid = tiles[0] if tiles else 0
     arm, = sim["arms"]
     rows = [(k, tuple(map(int, fields))) for k, *fields in
             (s.strip().split(",") for s in lines) if k.startswith("GW_")]
@@ -74,12 +83,14 @@ def decode(lines, spans):
     ack = head = sent = prior = pi = hidden = 0
     pending_prep = 0
     received = [0]*56
-    nested = None
+    nested = probe = None
     required = None
     for key, values in rows[1:-1]:
         band = len(cpu)
         if nested:
             check(key == "GW_CONSUME", "bus action inside a carried PI")
+        if probe:
+            check(key in ("GW_PI", "GW_CONSUME"), "extra action after mid-band read")
         if required is not None:
             check(key == "GW_POLL", "missing post-PI or post-compute poll")
         elif pending_prep:
@@ -102,7 +113,12 @@ def decode(lines, spans):
         elif key == "GW_POLL":
             kind, start, end, old, new, tail = values
             check((old, tail) == (head, sent) and prior <= start < end-extra
-                  and kind == (required or 0), "wrong poll phase or ring state")
+                  and (kind == (required or 0) or (required is None and kind == 4)),
+                  "wrong poll phase or ring state")
+            if kind == 4:
+                check(mid and band == 33 and old < fence(34) <= sent and
+                      received[33] == BANDS[5], "unnecessary or premature mid-band read")
+                probe = (prior, start, end)
             if kind == 0:
                 check(head < fence(band) and start-prior >= idle, "idle with a ready band")
             poll_window(regs, start, end-extra, old, new, sent)
@@ -131,15 +147,24 @@ def decode(lines, spans):
         elif key == "GW_CONSUME":
             index, start, deadline, stop, carry, seen = values
             can_launch = launch_allowed(band, head, look, bridge)
+            paused = 0
+            if probe:
+                before, lo, hi = probe
+                check(before <= start and abs(lo-start-spans[33][1]*mid//24) <= 1,
+                      "probe outside selected tile")
+                paused = hi-lo
+            elif mid and band == 33:
+                check(can_launch, "missing mid-band read")
             check(band == index < 56 and received[index] == BANDS[index % 28]
                   and head == seen and head >= fence(band)
-                  and prior <= start and deadline-start == spans[band][1]
+                  and (probe or prior <= start) and deadline-start == spans[band][1]+paused
                   and carry == bool(nested) == can_launch, "inconsistent launch or compute")
-            launch, end = nested or (start, start)
-            check(start == launch and abs(stop-max(deadline, end)) <= 1, "invalid PI join")
-            hidden += min(end, deadline)-start
+            allowed = probe[2] if probe else start
+            launch, end = nested or (allowed, allowed)
+            check(allowed == launch, "incorrect PI launch time")
+            hidden += joined_overlap(launch, end, deadline, stop)
             cpu.append((start, deadline))
-            prior, nested = stop, None
+            prior, nested, probe = stop, None, None
             pending_prep = spans[band][2]
             required = (3 if carry else 2) if head < sent else None
         else:
@@ -164,6 +189,11 @@ def decode(lines, spans):
                    b_last_head=observed[21]*C, raw_end=raw[21]*C, tail_count=(wall-observed[21])*C,
                    polls=npoll, look_count=nlook, minfill=arm["minfill"],
                    trace_changes=arm["trace_changes"])
+    if mid:
+        taken = [p for p in polls if p["kind"] == 4]
+        summary.update(tile=mid, probe_count=len(taken),
+                       probe_elapsed=sum(p["hi"]-p["lo"] for p in taken),
+                       probe_hit=int(bool(taken and 34 in ids)))
     return dict(plan=sim["plan"], look=bool(look), delay=delay, turn=turn, summary=summary,
                 launch_ids=ids, jobs=jobs, publications=pub, transfers=transfers, polls=polls)
 

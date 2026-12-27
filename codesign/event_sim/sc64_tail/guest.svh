@@ -6,7 +6,7 @@ localparam int GW_CART = 'h0200_0000;
 int gw_compute [0:55], gw_prep [0:55];
 int gw_sent, gw_observed, gw_origin, gw_ack, gw_reads, gw_looks, gw_polls;
 int gw_delay, gw_wait, gw_end, gw_idle, gw_poll_extra, gw_overhead;
-int gw_work;
+int gw_work, gw_mid_tile;
 bit gw_look, gw_bridge;
 
 function automatic int gw_size(input int band);
@@ -92,7 +92,7 @@ endtask
 task gw_run;
     int band, offset, finish, nbytes, current_index, consume_start, deadline, stop_tick;
     bit launch, across;
-    int carried;
+    int carried, probe;
     carried = 0;
     gw_sent = 0;
     gw_observed = 0;
@@ -143,6 +143,17 @@ task gw_run;
             // read occurs before the join. Exposed PI is the unfinished part.
             consume_start = cyc;
             deadline = consume_start + gw_compute[current_index];
+            // A missed launch into B band 6 permits one extra status read.
+            // Advance the card through the first tiles, stop the CPU profile
+            // for the poll, and overlap PI only with the remaining tiles.
+            if (gw_mid_tile && current_index == 33 && !launch) begin
+                if (gw_sent < 15 || gw_observed >= 15) $fatal(1, "unexpected probe");
+                #(10*((gw_compute[current_index]*gw_mid_tile)/24));
+                probe = cyc;
+                gw_poll(4);
+                deadline += cyc-probe;
+                launch = gw_observed >= gw_fence(bundle, finish);
+            end
             if (across) begin
                 gw_transfer(28, 0, gw_size(0), 1);
                 gw_looks++;
@@ -194,6 +205,10 @@ task guest_suite(input string file_name);
     gw_look = !$test$plusargs("SERIAL");
     gw_bridge = $test$plusargs("BRIDGE");
     if (gw_bridge && !gw_look) $fatal(1, "bridge requires lookahead");
+    gw_mid_tile = 0;
+    void'($value$plusargs("MID_TILE=%d", gw_mid_tile));
+    if (gw_mid_tile < 0 || gw_mid_tile >= 24 || (gw_mid_tile && !gw_bridge))
+        $fatal(1, "invalid mid-band poll");
     gw_delay = 0;
     card.lat = 17508;
     card.ncr = 5;
@@ -232,6 +247,7 @@ task guest_suite(input string file_name);
     end
     if (gw_work) $display("GUEST_WORK,%0d", gw_work);
     if (gw_bridge) $display("GUEST_BRIDGE,1");
+    if (gw_mid_tile) $display("GUEST_MID_TILE,%0d", gw_mid_tile);
     rset(6, 0); rset(16, 3); n64_reset = 1; #5000; unlock();
     total = 0;
     for (int i = 0; i < 22; i++) begin

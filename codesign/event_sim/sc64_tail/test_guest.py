@@ -46,6 +46,22 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_late_launch_hides_only_the_remainder(self):
+        self.assertEqual(guest.joined_overlap(25, 85, 100, 100), 60)
+        self.assertEqual(guest.joined_overlap(75, 135, 100, 135), 25)
+        self.assertEqual(guest.joined_overlap(25, 25, 100, 100), 0)
+        with self.assertRaises(ValueError):
+            guest.joined_overlap(75, 135, 100, 100)
+
+    def test_mid_read_rejected_outside_enabled_tile(self):
+        sim, lines, spans = serial()
+        with patch.object(guest, "parse", return_value=sim):
+            for option in ("GUEST_MID_TILE,6", "GUEST_MID_TILE,24"):
+                with self.subTest(option=option), self.assertRaises(ValueError):
+                    guest.decode([option]+lines, spans)
+            with self.assertRaises(ValueError):
+                guest.decode([s.replace("GW_POLL,0,", "GW_POLL,4,") for s in lines], spans)
+
     def test_bridge_observed_frontier(self):
         self.assertFalse(guest.launch_allowed(27, 11, True, True))
         self.assertFalse(guest.launch_allowed(27, 12, True, False))

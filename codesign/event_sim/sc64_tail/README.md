@@ -70,4 +70,17 @@ With `+BRIDGE` the master may launch B's first 52,224 bytes over A's last comput
 
 The score command works with either study. It returns hardware minus prediction, with separate differences relative to the matching control. Each observed HEAD and each raw close interval remain available for diagnosis.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173 and .177
+## One extra release check during compute
+
+When the ordinary band 33 launch decision sees HEAD below 15, `+MID_TILE=6` advances the card while the CPU consumes six of 24 tiles. The guest pauses that compute for a single status read and launches band 34 only on success. The next regular poll follows the join. The decoder charges the observation once inside the CPU span and hides PI only under the work remaining after the read.
+
+```sh
+python3 -B publication.py "$BRIDGE_JSON" "$BUILD" --mid "$TAIL_JSON" --prepare
+(cd "$BUILD" && sh "$SOURCE/mid.sh")
+python3 -B publication.py "$BRIDGE_JSON" "$BUILD" --mid "$TAIL_JSON" > "$MID_FORECAST"
+python3 -B publication.py "$MID_FORECAST" "$BUILD" --score "$MID_MEASURED"
+```
+
+Use the two earlier bridge cases for the primary profile and the two early-publication cases as a sensitivity. Both replay the same cross-expert policy. Tile 0 is the unmodified control. Only tile 6 is compared to the measured intervention. Tiles 1, 3, 9, 12 and 18 illustrate the trade between checking before release and leaving a transfer outstanding after the last tile. The model divides compute uniformly among tiles and adds only the pin read and normal poll cost. Additional branch, cache and contention costs remain unpriced.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177 and .181

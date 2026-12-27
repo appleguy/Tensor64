@@ -92,6 +92,19 @@ def sweep(folder, control):
     return dict(input_settings=config, metrics=metrics, runs=runs)
 
 
+def paired_run(folder, name, config, spans, *, bridge, tile=0):
+    lines = (folder/(name+".log")).read_text().splitlines()
+    check(("GUEST_BRIDGE,1" in lines) == bridge, "wrong bridge policy")
+    actual = [tuple(map(int, l.split(",")[1:])) for l in lines if l.startswith("GUEST_LAT,")]
+    check(actual == list(enumerate(config["latencies"])), "different SD model")
+    check("GUEST_WORK,"+str(config["work"]) in lines and
+          f'GW_PLAN,1,5000,{config["poll"]},{config["turn"]},0' in lines, "changed host costs")
+    run = decode(lines, spans)
+    check(run["plan"]["pi_gap"] == 450 and run["summary"].get("tile", 0) == tile,
+          "wrong PI gap or probe timing")
+    return run
+
+
 def bridge_sweep(folder, control, early):
     """Both undelayed profiles are fixed before comparison to the carry guest."""
     runs, metrics = {}, {}
@@ -100,13 +113,7 @@ def bridge_sweep(folder, control, early):
         spans = list(profile(corpus, arm))
         for mode in ("within", "bridge"):
             name = label+"-"+mode
-            lines = (folder/(name+".log")).read_text().splitlines()
-            check(("GUEST_BRIDGE,1" in lines) == (mode == "bridge"), "wrong bridge policy")
-            actual = [tuple(map(int, l.split(",")[1:])) for l in lines if l.startswith("GUEST_LAT,")]
-            check(actual == list(enumerate(config["latencies"])), "different SD model")
-            check("GUEST_WORK,"+str(config["work"]) in lines and
-                  f'GW_PLAN,1,5000,{config["poll"]},{config["turn"]},0' in lines, "changed host costs")
-            run = runs[name] = decode(lines, spans)
+            run = runs[name] = paired_run(folder, name, config, spans, bridge=mode == "bridge")
             base = runs[label+"-within"]
             sd = run["summary"]
             # For the carried PI, the destination becomes usable at the join.
@@ -122,6 +129,31 @@ def bridge_sweep(folder, control, early):
     return dict(metrics=metrics, runs=runs)
 
 
+def mid_sweep(folder, control, early):
+    """Score the requested tile against the no-probe control. Keep other tiles separate."""
+    runs, metrics, sensitivity = {}, {}, {}
+    for label, corpus, arm in (("fresh", control, "bridge"), ("prior", early, "early")):
+        config = calibrate(corpus, arm)
+        spans = list(profile(corpus, arm))
+        for tile in (0, 6, 1, 3, 9, 12, 18):
+            name = label+"-"+{0: "bridge", 6: "mid"}.get(tile, f"tile{tile}")
+            run = paired_run(folder, f"{label}-tile{tile}", config, spans, bridge=True, tile=tile)
+            (runs if tile in (0, 6) else sensitivity)[name] = run
+            base = runs[label+"-bridge"]
+            run["added"] = sorted(set(run["launch_ids"])-set(base["launch_ids"]))
+            run["removed"] = sorted(set(base["launch_ids"])-set(run["launch_ids"]))
+            sd = run["summary"]
+            ready = max(sd["a_end"], run["transfers"][37]["end"])
+            job = run["jobs"][14]
+            check(run["transfers"][37]["index"] == 28 and job["job"] == 14,
+                  "invalid delivery or observation order")
+            sd.update(b_first_ready=ready, b4_raw=job["raw_close"], b4_observed=job["observed"],
+                      carried_34=int(34 in run["launch_ids"]),
+                      wall_saved=base["summary"]["total_count"]-sd["total_count"])
+            metrics.update({name.replace("-", "_")+"_"+k: v for k, v in sd.items()})
+    return dict(metrics=metrics, runs=runs, sensitivity=sensitivity)
+
+
 def score(prediction, measured):
     """Compare each frozen pair and retain the predictions and the signed residuals."""
     check(measured["mode"] == "image_c" and measured["timing_usable"] and measured["trace_usable"],
@@ -135,7 +167,8 @@ def score(prediction, measured):
         rows["delta"]["b_first_ready"] = mean(c["b_first_ready"] for c in cases) - (
             run["summary"].get("b_first_ready", run["transfers"][37]["end"]))
         rows["delta"]["b6_b7_ns"] = mean(c["handoff"]["b6_b7_ns"] for c in cases)-run["summary"]["b6_b7_ns"]
-        reference = "within" if series in ("early", "watch") else "early"
+        reference = ("bridge" if series in ("fresh", "prior") else
+                     "within" if series in ("early", "watch") else "early")
         base = prediction["runs"][series+"-"+reference]["summary"]
         delta = rows["delta"]
         delta["wall_shift"] = (measured["summary"][arm]["total_count"]-measured["summary"][reference]["total_count"]
@@ -151,12 +184,21 @@ def main():
     parser.add_argument("control", type=Path)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--prepare", action="store_true")
-    parser.add_argument("--bridge", type=Path, help="paired carry study, also takes early-control JSON")
-    parser.add_argument("--score", type=Path, help="score a saved prediction against measured JSON")
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--bridge", type=Path, help="paired carry study, also takes early-control JSON")
+    options.add_argument("--mid", type=Path, help="mid-band probe, also takes early-control JSON")
+    options.add_argument("--score", type=Path, help="score a saved prediction against measured JSON")
     args = parser.parse_args()
     control = json.loads(args.control.read_text())
     if args.score:
         print(json.dumps(score(control, json.loads(args.score.read_text())), allow_nan=False))
+    elif args.mid:
+        early = json.loads(args.mid.read_text())
+        if args.prepare:
+            prepare(args.folder, control, arm="bridge", prefix="fresh-")
+            prepare(args.folder, early, arm="early", prefix="prior-")
+        else:
+            print(json.dumps(mid_sweep(args.folder, control, early), allow_nan=False))
     elif args.bridge:
         early = json.loads(args.bridge.read_text())
         if args.prepare:
