@@ -420,8 +420,7 @@ def compare_one_chunk_lookahead(payload):
     return dict(evidence="SIM-ONE-ELIGIBLE-CHUNK-WITH-FROZEN-HEAD", cases=result)
 
 
-def score_one_chunk_lookahead(payload, baseline):
-    """Score verified .102 ABBA without using carried PI as a service sample."""
+def _verified_lookahead(payload):
     payload = payload.get("result", payload)
     cases = payload["cases"]
     if (payload.get("mode") != "image_c" or payload.get("timing_usable") is not True
@@ -429,12 +428,18 @@ def score_one_chunk_lookahead(payload, baseline):
             or tuple(c["case"] for c in cases) != ("serial0", "look1", "look2", "serial3")
             or any(c["geometry"] != "hybrid" for c in cases)):
         raise ValueError("expected verified .102 second-window lookahead ABBA")
+    ends = tuple(accumulate(n * 512 for n in payload["summary"]["hybrid"]["sectors"]))
+    return payload, cases, ends
+
+
+def score_one_chunk_lookahead(payload, baseline):
+    """Score verified .102 ABBA without using carried PI as a service sample."""
+    payload, cases, ends = _verified_lookahead(payload)
     baseline = baseline.get("result", baseline)
     if (payload["lba"] != baseline["lba"]
             or payload["summary"]["hybrid"]["sectors"] != baseline["summary"]["hybrid"]["sectors"]):
         raise ValueError("expected the matched .95 extent and descriptor geometry")
     expected = compare_one_chunk_lookahead(baseline)["cases"][1:3]
-    ends = tuple(accumulate(n * 512 for n in payload["summary"]["hybrid"]["sectors"]))
     pairs = []
     for serial, look, prior in zip(cases[::3], cases[1:3], expected, strict=True):
         costs, pi = measured_consumer(serial)
@@ -474,6 +479,50 @@ def score_one_chunk_lookahead(payload, baseline):
     return dict(pairs=pairs, mean_saved=mean(p["saved"] for p in pairs),
                 mean_predicted_saved=mean(p["predicted_saved"] for p in pairs),
                 mean_last_head_motion=mean(p["last_head_motion"] for p in pairs))
+
+
+def live_reducer_lookahead(payload):
+    """Price a smaller linked reducer on the same eligible-chunk policy and observed HEAD."""
+    _, cases, ends = _verified_lookahead(payload)
+    pairs = []
+    control = 256
+    for serial, look in zip(cases[::3], cases[1:3], strict=True):
+        _, pi = measured_consumer(serial)
+        spans = look["consumer_spans"]
+        work = tuple(s["count"] for s in spans)
+        # Eight groups per call, two issue clocks per Count, unchanged Q8 arithmetic.
+        delta = tuple((224 - 146) * 8 * s["calls"] // 2 for s in spans)
+        contexts = {}
+        for source in (look, serial):
+            head = tuple(source["observed_ticks"])
+
+            def schedule(fraction):
+                work_ticks = tuple(t - round(d * fraction) for t, d in zip(work, delta, strict=True))
+                replay = ConsumedExpertReplay(head, False, ends, work_ticks, pi)
+                return one_chunk_lookahead(replay, enabled=True, control_count=control)
+
+            base = schedule(0)
+            base_prefixes = {r["band"] + 1 for r in base["rows"] if r["next_prefetched"]}
+            variants = []
+            for fraction in (0.5, 1.0, 1.5):
+                live = schedule(fraction)
+                prefixes = {r["band"] + 1 for r in live["rows"] if r["next_prefetched"]}
+                saved = base["wall"] - live["wall"]
+                variants.append(dict(issue_delta_multiplier=fraction, saved=saved,
+                                     wall=live["wall"], wall_with_paired_residual=look["total_count"] - saved,
+                                     prefixes=sorted(prefixes),
+                                     removed_prefixes=sorted(base_prefixes - prefixes),
+                                     added_prefixes=sorted(prefixes - base_prefixes),
+                                     final_poll_frontier_motion=live["conditional_final_head_poll_frontier"]
+                                     - base["conditional_final_head_poll_frontier"]))
+            contexts[source["case"]] = dict(base_wall=base["wall"],
+                                            base_prefixes=sorted(base_prefixes), variants=variants)
+        pairs.append(dict(look_case=look["case"], observed_base_wall=look["total_count"],
+                          issue_delta_count=sum(delta), role_issue_delta_count={
+                              role: sum(d for d, s in zip(delta, spans) if s["role"] == role)
+                              for role in ("gate", "up", "down")}, head_sources=contexts))
+    return dict(evidence="SIM-LIVE-REDUCER-ISSUE-DELTA-WITH-FROZEN-HEAD",
+                control_count=control, pairs=pairs)
 
 
 def _matched_pi(observed_ticks, background_bytes, full_bundle, descriptor_ends=None):
@@ -589,6 +638,8 @@ def main():
                              help="replay one verified page-aware SD overlap case JSON")
     observation.add_argument("--one-chunk-lookahead", type=Path,
                              help="compare fixed-HEAD hybrid serial and one-chunk lookahead")
+    observation.add_argument("--live-reducer-lookahead", type=Path,
+                             help="price the linked live reducer on a verified .102 ABBA")
     observation.add_argument("--score-one-chunk-lookahead", type=Path,
                              help="score a verified .102 ABBA against --one-chunk-baseline")
     parser.add_argument("--one-chunk-baseline", type=Path, help="verified .95 comparison")
@@ -601,11 +652,13 @@ def main():
     if bool(args.score_one_chunk_lookahead) != bool(args.one_chunk_baseline):
         parser.error("one-chunk scoring requires both the .102 comparison and .95 baseline")
     if (args.matched_pi_controls or args.benchmark_case is not None or args.one_chunk_lookahead
-            or args.score_one_chunk_lookahead):
+            or args.score_one_chunk_lookahead or args.live_reducer_lookahead):
         if (any(value is not None for value in timing) or args.background_bytes
                 or args.band_bytes != EXPERT_BANDS or consumer is not None):
             parser.error("benchmark replay uses the fixed benchmark layout and observation controls")
-        if args.score_one_chunk_lookahead is not None:
+        if args.live_reducer_lookahead is not None:
+            result = live_reducer_lookahead(json.loads(args.live_reducer_lookahead.read_text()))
+        elif args.score_one_chunk_lookahead is not None:
             result = score_one_chunk_lookahead(json.loads(args.score_one_chunk_lookahead.read_text()),
                                                json.loads(args.one_chunk_baseline.read_text()))
         elif args.one_chunk_lookahead is not None:
