@@ -77,7 +77,14 @@ def _positive_int(value: object, label: str, zero_ok: bool = False) -> int:
     return value
 
 
-def _validate(tasks: Sequence[Task], capacities: Mapping[str, int]) -> dict[str, Task]:
+def analyze_dependencies(tasks: Sequence[Task], capacities: Mapping[str, int]
+                         ) -> tuple[dict[str, Task], dict[str, int]]:
+    """Return tasks by name and earliest finish ticks without resource conflicts.
+
+    Include explicit releases and the final successful read of a Poll. Failed
+    reads and other resource contention depend on the realized issue order.
+    The graph walk is linear even if consumers are declared before producers.
+    """
     if not isinstance(tasks, (list, tuple)):
         raise ScheduleError("tasks must be a sequence")
     if not isinstance(capacities, Mapping):
@@ -110,26 +117,33 @@ def _validate(tasks: Sequence[Task], capacities: Mapping[str, int]) -> dict[str,
         names[task.name] = task
 
     # Reject undefined dependencies and cycles *before* any scheduling.
-    indegree = {name: 0 for name in names}
+    indegree = {t.name: len(t.depends_on) for t in tasks}
+    finish = {t.name: t.ready_tick for t in tasks}
     children: dict[str, list[str]] = defaultdict(list)
     for task in tasks:
         for parent in task.depends_on:
             if parent not in names:
                 raise ScheduleError(f"missing dependency {parent} for {task.name}")
-            indegree[task.name] += 1
             children[parent].append(task.name)
     stack = [name for name, count in indegree.items() if count == 0]
     visited = 0
     while stack:
         node = stack.pop()
         visited += 1
+        # Until the last predecessor is visited this is the earliest start.
+        finish[node] += names[node].ticks
         for child in children[node]:
+            finish[child] = max(finish[child], finish[node])
             indegree[child] -= 1
             if indegree[child] == 0:
                 stack.append(child)
     if visited != len(tasks):
         raise ScheduleError("dependency cycle")
-    return names
+    return names, finish
+
+
+def _validate(tasks: Sequence[Task], capacities: Mapping[str, int]) -> dict[str, Task]:
+    return analyze_dependencies(tasks, capacities)[0]
 
 
 def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Schedule:
@@ -144,7 +158,7 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
     is completed before starting additional work at the same tick.
     Durations are not extrapolated or inferred from the trace.
     """
-    names = _validate(tasks, capacities)
+    names, earliest = analyze_dependencies(tasks, capacities)
     n = len(tasks)
     if not tasks:
         return Schedule((), 0, 0, dict(capacities),
@@ -152,20 +166,6 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
                         {r: 0.0 for r in capacities},
                         {r: 0 for r in capacities})
 
-    # Pre-resource critical path including release times.
-    earliest: dict[str, int] = {}
-    for _ in range(n):
-        changed = False
-        for task in tasks:
-            if task.name in earliest:
-                continue
-            if all(parent in earliest for parent in task.depends_on):
-                first = max([task.ready_tick] +
-                            [earliest[parent] for parent in task.depends_on])
-                earliest[task.name] = first + task.ticks
-                changed = True
-        if not changed:
-            break
     lower_bound = max(earliest.values())
 
     available = dict(capacities)
@@ -188,6 +188,7 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
     spans: dict[str, TaskSpan] = {}
     retries = {}
     retry_ready = {}
+    retry_states = set()
     empty_reads = []
     wait_by_resource: dict[str, int] = defaultdict(int)
     busy_by_resource: dict[str, int] = defaultdict(int)
@@ -196,6 +197,7 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
 
     def complete(name, cursor=-1):
         completed[name] = now
+        retry_states.clear()
         for index in children[name]:
             remaining[index] -= 1
             if not remaining[index]:
@@ -261,6 +263,18 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
 
         if len(completed) == n:
             break
+        # Competing status reads can take turns on the bus forever, blocking
+        # the producer of their own signal. Only compare states when no real
+        # completion or future release can break the cycle. A slow SD request
+        # is allowed to elicit arbitrarily many failed reads.
+        if (retries and len(retries) == len(running)
+                and all(tasks[i].name in retry_ready for _, i in future)):
+            state = (tuple((end - now, name) for end, _, name in sorted(running)),
+                     tuple(sorted((at - now, i) for at, i in future)), tuple(blocked))
+            if state in retry_states:
+                stalled = ", ".join(tasks[i].name for i in blocked)
+                raise ScheduleError(f"polling livelock, blocked tasks: {stalled}")
+            retry_states.add(state)
         next_event = [running[0][0]] if running else []
         if future:
             next_event.append(future[0][0])

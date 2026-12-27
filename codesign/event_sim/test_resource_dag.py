@@ -3,11 +3,30 @@ import json
 import unittest
 
 from .resource_dag import (
-    Poll, ScheduleError, Task, chrome_trace, schedule_tasks,
+    Poll, ScheduleError, Task, analyze_dependencies, chrome_trace, schedule_tasks,
 )
 
 
 class ResourceDagTests(unittest.TestCase):
+    def test_polls_can_starve_their_own_producer(self):
+        polls = [Poll(name, 2, ("pi",), ("publish",), retry_ticks=1)
+                 for name in ("first", "second")]
+        with self.assertRaisesRegex(ScheduleError, "polling livelock.*publish"):
+            schedule_tasks([*polls, Task("publish", 1, ("pi",))], {"pi": 1})
+        # The same alternating polls are legal with an independent release.
+        sd = Task("publish", 50, ("sd",), ready_tick=51)
+        got = schedule_tasks([*polls, sd], {"pi": 1, "sd": 1})
+        self.assertEqual(got.makespan_ticks, 106)
+
+    def test_backward_chain_joins_a_later_release(self):
+        chain = [Task(str(i), 1, ("cpu",), (str(i-1),) if i else ())
+                 for i in reversed(range(3000))]
+        tasks = [Task("join", 0, (), ("2999", "sd")),
+                 Task("sd", 2, ("sd",), ready_tick=3001), *chain]
+        by_name, end = analyze_dependencies(tasks, {"cpu": 1, "sd": 1})
+        self.assertIs(by_name["join"], tasks[0])
+        self.assertEqual((end["0"], end["2999"], end["join"]), (1, 3000, 3003))
+
     def test_failed_poll_frees_bus_and_success_waits_for_host(self):
         tasks = [Task("visible", 6, ("sd",)),
                  Poll("head", 2, ("cpu", "pi"), ("visible",), retry_ticks=3),
@@ -18,6 +37,7 @@ class ResourceDagTests(unittest.TestCase):
         self.assertEqual(plan.span("head").start, 9)
         self.assertEqual(plan.span("read").start, 11)
         self.assertEqual(plan.resource_busy_ticks["pi"], 7)
+        self.assertEqual((plan.dependency_lower_bound_ticks, plan.makespan_ticks), (11, 14))
 
     def test_real_overlap_and_resource_locks(self):
         tasks = [

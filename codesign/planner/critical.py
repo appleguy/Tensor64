@@ -8,15 +8,8 @@ class AsBuilt:                                                         # the cur
     def ops(p): return T.program()
 
 def path(plan):
-    m, ts = tick.tasks(plan); by = {x.name: x for x in ts}; done = {}
-    for n in by:
-        todo = [n]
-        while todo:
-            y = todo[-1]
-            if y in done: todo.pop(); continue
-            miss = [q for q in by[y].depends_on if q not in done]
-            if miss: todo += miss; continue
-            done[y] = max((done[q] for q in by[y].depends_on), default=0) + by[y].ticks; todo.pop()
+    m, ts = tick.tasks(plan)
+    by, done = tick.analyze_dependencies(ts, tick.CAPACITIES)
     out = []; n = max(done, key=done.get); total = done[n] / 1e6; kinds = [r[2] for r in m.rsp]
     while n:
         x = by[n]; out.append((n, x.ticks / 1e6)); n = max(x.depends_on, key=done.get) if x.depends_on else None

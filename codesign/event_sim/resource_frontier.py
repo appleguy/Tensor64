@@ -3,21 +3,24 @@ from collections import Counter, defaultdict
 from heapq import heappop, heappush
 from typing import Mapping, Sequence
 
-from .resource_dag import Schedule, ScheduleError, Task, TaskSpan, _validate
+from .resource_dag import (Poll, Schedule, ScheduleError, Task, TaskSpan,
+                           analyze_dependencies, schedule_tasks)
 
 
 def schedule_frontier(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Schedule:
     """Visit successors on release. Scan only eligible contenders at each event.
 
     Preserve declaration order even for backward edges from zero-duration fences.
-    The original scan engine remains the independent reference implementation.
+    Dynamic retry events use the common Tick engine. The fixed-task path
+    below keeps the cheaper integer-indexed queues used in L1 search.
     """
-    _validate(tasks, capacities)
+    if any(isinstance(t, Poll) for t in tasks):
+        return schedule_tasks(tasks, capacities)
+    _, earliest = analyze_dependencies(tasks, capacities)
     children = defaultdict(list)
     remaining = []
     future, eligible, running = [], [], []
-    lower = [t.ready_tick for t in tasks]
-    ready = lower.copy()
+    ready = [t.ready_tick for t in tasks]
     free = dict(capacities)
     busy, waits = Counter(), Counter()
     spans = {}
@@ -34,7 +37,6 @@ def schedule_frontier(tasks: Sequence[Task], capacities: Mapping[str, int]) -> S
             free[r] += 1
         for j in children[t.name]:
             remaining[j] -= 1
-            lower[j] = max(lower[j], lower[i] + t.ticks)
             ready[j] = max(ready[j], now)
             if not remaining[j]:
                 if ready[j] > now:
@@ -83,7 +85,7 @@ def schedule_frontier(tasks: Sequence[Task], capacities: Mapping[str, int]) -> S
         raise ScheduleError("incomplete execution")
     return Schedule(
         tuple(spans[i] for i in range(len(tasks))), now,
-        max((lower[i] + t.ticks for i, t in enumerate(tasks)), default=0),
+        max(earliest.values(), default=0),
         dict(capacities), {r: busy[r] for r in capacities},
         {r: busy[r] / (n * now) if now else 0.0 for r, n in capacities.items()},
         {r: waits[r] for r in capacities},

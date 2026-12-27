@@ -7,6 +7,12 @@ HERE = os.path.dirname(os.path.abspath(__file__)); S = shape.Shape(); R = shape.
 FILES = sorted(glob.glob(HERE + "/plans/prompt*-position*.json")); tokens = lambda d: {t["pos"]: t["visits"] for t in R[d["prompt"]]}[d["position"]]
 
 class Schedule(unittest.TestCase):
+    def test_as_built_critical_path(s):
+        import critical
+        total, _, path, _ = critical.path(critical.AsBuilt())
+        s.assertAlmostEqual(total, 455.473923, places=5)
+        s.assertAlmostEqual(sum(ms for _, ms in path), total)
+
     def setUp(s): s.d = json.load(open(FILES[0])); s.tok = tokens(s.d)
     def refuse(s, word, change): d = copy.deepcopy(s.d); change(d); bad = check.check(d, S, s.tok); s.assertTrue(any(word in b for b in bad), (word, bad[:3]))
     def test_accepts(s):

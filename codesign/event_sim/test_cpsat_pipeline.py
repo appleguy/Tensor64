@@ -1,7 +1,28 @@
 import pytest
 
 from .cpsat_pipeline import solve_pipeline
-from .resource_dag import ScheduleError, Task, schedule_tasks
+from .resource_dag import Poll, ScheduleError, Task, schedule_tasks
+
+
+@pytest.mark.parametrize("warm", [False, True])
+def test_deferred_read_bound_excludes_optional_retries_but_replay_charges_them(warm):
+    from .cpsat_pipeline import replay_with_effects
+
+    tasks = [Task("signal", 6, ("sd",)),
+             Poll("head", 2, ("cpu", "pi"), ("signal",), retry_ticks=3),
+             Task("body", 7, ("cpu",)), Task("read", 3, ("pi",), ("head",))]
+    cap = {"sd": 1, "cpu": 1, "pi": 1}
+    result = solve_pipeline(tasks, cap, warm_start=warm)
+    assert result.deferred_polls == ("head",)
+    assert result.makespan_ticks == result.bound_ticks == 12
+    assert result.starts["head"] == 7
+    assert result.replay.resource_busy_ticks["pi"] == 5
+    delayed = [Task("signal", 8, ("sd",)), *tasks[1:]]
+    observed = replay_with_effects(result, delayed, cap)["schedule"]
+    assert observed.span("head.empty.0").start == 7
+    assert observed.span("head").start == 12
+    assert observed.resource_busy_ticks["pi"] == 7
+    assert observed.makespan_ticks == 17
 
 
 def test_optimization_replays_and_improves_greedy():

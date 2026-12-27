@@ -2,11 +2,21 @@
 import random
 import unittest
 
-from .resource_dag import schedule_tasks, Task, ScheduleError
+from .resource_dag import Poll, schedule_tasks, Task, ScheduleError
 from .resource_frontier import schedule_frontier, critical_chain
 
 
 class FrontierTests(unittest.TestCase):
+    def test_early_status_reads_occupy_host_and_pi(self):
+        tasks = [Task("visible", 6, ("sd",)),
+                 Poll("head", 2, ("cpu", "pi"), ("visible",), retry_ticks=3),
+                 Task("body", 7, ("cpu",)), Task("read", 3, ("pi",), ("head",))]
+        cap = {"sd": 1, "cpu": 1, "pi": 1}
+        got = schedule_frontier(tasks, cap)
+        self.assertEqual(got.makespan_ticks, 14)
+        self.assertEqual(got.span("head.empty.0").end, 2)
+        self.assertEqual(got, schedule_tasks(tasks, cap))
+
     def test_equivalence(self):
         rng = random.Random(0x6435)
         for _ in range(300):

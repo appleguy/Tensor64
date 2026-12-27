@@ -9,7 +9,8 @@ from typing import Mapping, Sequence
 
 from ortools.sat.python import cp_model
 
-from .resource_dag import Task, Schedule, ScheduleError, _validate, schedule_tasks
+from .resource_dag import (Poll, Task, Schedule, ScheduleError, analyze_dependencies,
+                           schedule_tasks)
 
 
 class InfeasiblePipeline(ScheduleError):
@@ -43,6 +44,7 @@ class PipelineResult:
     utilization: Mapping[str, float]
     replay: Schedule
     evidence: str = "SIM-UNVALIDATED"
+    deferred_polls: tuple[str, ...] = ()
 
 
 def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
@@ -55,16 +57,19 @@ def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
     from issue start to release end; dependencies must describe actual use.
     Replay pins solver start times, so it verifies the schedule under the same
     abstract resources, not unmodeled cache, queueing, or arbitration effects.
+
+    With known service times the solver can defer a status read until its
+    signal is visible. This prices one successful read. For different timings,
+    pass the original Poll tasks to replay_with_effects to charge retries.
     """
-    _validate(tasks, capacities)
+    by_name, earliest = analyze_dependencies(tasks, capacities)
     if time_limit_s <= 0:
         raise ScheduleError("time limit must be positive")
     if type(memory_bytes) is not int or memory_bytes < 0:
         raise ScheduleError("memory_bytes must be a nonnegative integer")
-    names = {t.name for t in tasks}
     for lease in leases:
-        if (not isinstance(lease, BufferLease) or lease.issue not in names or
-                lease.release not in names or type(lease.bytes) is not int or
+        if (not isinstance(lease, BufferLease) or lease.issue not in by_name or
+                lease.release not in by_name or type(lease.bytes) is not int or
                 lease.bytes <= 0 or lease.bytes > memory_bytes):
             raise ScheduleError("invalid buffer lease or memory capacity")
     if not tasks:
@@ -72,6 +77,12 @@ def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
         return PipelineResult(0, 0, True, {}, replay.resource_utilization, replay)
     if warm_start and leases:
         raise ValueError("Tick warm start requires buffer leases lowered to dependencies")
+    deferred = tuple(t.name for t in tasks if isinstance(t, Poll))
+    if deferred:
+        # The hint and its resource bounds must cover exactly the intervals
+        # in the model. Failed reads from eager polling are optional work.
+        tasks = [Task(t.name, t.ticks, t.resources, t.depends_on, t.ready_tick)
+                 if isinstance(t, Poll) else t for t in tasks]
     hint = schedule_tasks(tasks, capacities) if warm_start else None
     horizon = (hint.makespan_ticks if hint else
                max(t.ready_tick for t in tasks) + sum(t.ticks for t in tasks))
@@ -102,7 +113,7 @@ def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
         lease_demands.append(lease.bytes)
     if lease_intervals:
         model.AddCumulative(lease_intervals, lease_demands, memory_bytes)
-    makespan = model.NewIntVar(0, horizon, 'makespan')
+    makespan = model.NewIntVar(max(earliest.values()), horizon, 'makespan')
     model.AddMaxEquality(makespan, list(ends.values()))
     if hint:
         # An executable schedule bounds the horizon even when the solver
@@ -111,7 +122,6 @@ def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
             model.add_hint(starts[span.name], span.start)
             model.add_hint(ends[span.name], span.end)
         model.add_hint(makespan, hint.makespan_ticks)
-        model.Add(makespan >= hint.dependency_lower_bound_ticks)
         for resource, ticks in hint.resource_busy_ticks.items():
             model.Add(makespan * capacities[resource] >= ticks)
     model.Minimize(makespan)
@@ -131,7 +141,7 @@ def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
         raise ScheduleError('Tick replay differs from CP-SAT schedule')
     return PipelineResult(solver.Value(makespan), solver.BestObjectiveBound(),
                           status == cp_model.OPTIMAL, selected,
-                          replay.resource_utilization, replay)
+                          replay.resource_utilization, replay, deferred_polls=deferred)
 
 
 def search_pipelines(cases: Sequence[PipelineCase], *, time_limit_s: float = 10.0):

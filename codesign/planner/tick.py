@@ -3,8 +3,10 @@ A recorder notes, while the plan runs in tensor64-speed's replay, which finished
 An RSP launch is cut where the CPU reads a finished row block, because Tick knows only finish-to-start dependencies. 1 tick = 1 ns."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.environ.get("T64_REPO", os.path.join(HERE, "..", "..")))
-from codesign.event_sim.resource_dag import Task, schedule_tasks                   # noqa: E402
+from codesign.event_sim.resource_dag import Task, analyze_dependencies, schedule_tasks  # noqa: E402
 import timing as T                                                                 # noqa: E402
+
+CAPACITIES = dict(cpu=1, rsp=1, cart=1)
 
 class Recorder(T.Cart):
     def __init__(s, *a): super().__init__(*a); s.nodes = []; s.mark = 0.0; s.cpu_last = None; s.wait_on = []; s.launches = []; s.tick_at = []; s.free_at = []; s._t = 0; s._f = 0; s.moves = []
@@ -46,25 +48,17 @@ def tasks(plan):
     first = lambda ev, v: next((f"c{c}" for x, c in ev if x >= v and c is not None), None) if v else None
     for i, (n, free, tick) in enumerate(m.moves):
         q = [x for x in ([f"g{i-1}"] if i else []) + [first(m.free_at, free), first(m.tick_at, tick)] if x]
-        out.append(Task(f"b{i}", ns(n / (m.mbs * 1000) + m.per / 1000), ("cart",), tuple(q))); out.append(Task(f"g{i}", ns(m.gap / 1000), ("cart",), (f"b{i}",)))
+        # One CPU action can release both this slot and its launch credit.
+        out.append(Task(f"b{i}", ns(n / (m.mbs * 1000) + m.per / 1000), ("cart",), tuple(dict.fromkeys(q))))
+        out.append(Task(f"g{i}", ns(m.gap / 1000), ("cart",), (f"b{i}",)))
     return m, out
 
 def run(plan, t=2):
     """(replay period, Tick period, number of tasks) of settled token t. Tasks from the token's first launch to the next token's first launch; what
-    happened before enters as ready times taken from the replay, so an error can only come from inside the token. Tick's scheduler is quadratic."""
-    m, ts = tasks(plan); L = len(m.launches) // len(plan.tokens); done = {}
-    order = {x.name: x for x in ts}
-    def fin(n):
-        todo = [n]
-        while todo:
-            y = todo[-1]
-            if y in done: todo.pop(); continue
-            miss = [q for q in order[y].depends_on if q not in done]
-            if miss: todo += miss; continue
-            done[y] = max((done[q] for q in order[y].depends_on), default=0) + order[y].ticks; todo.pop()
-        return done[n]
-    for n in order: fin(n)
+    happened before enters as ready times taken from the replay, so an error can only come from inside the token."""
+    m, ts = tasks(plan); L = len(m.launches) // len(plan.tokens)
+    _, done = analyze_dependencies(ts, CAPACITIES)
     a, b = done[f"r{L * t - 1}.end"], done[f"r{L * (t + 1) - 1}.end"]; cut = [x for x in ts if a < done[x.name] <= b + 2000000]; inside = {x.name for x in cut}
     sub = [Task(x.name, x.ticks, x.resources, tuple(q for q in x.depends_on if q in inside), max([0] + [done[q] - a for q in x.depends_on if q not in inside])) for x in cut]
-    s = {x.name: x for x in schedule_tasks(sub, dict(cpu=1, rsp=1, cart=1)).spans}
+    s = {x.name: x for x in schedule_tasks(sub, CAPACITIES).spans}
     return m.rsp[L * (t + 1) - 1][1] - m.rsp[L * t - 1][1], s[f"r{L * (t + 1) - 1}.end"].end / 1e6, len(sub), max(abs(s[n].end - (done[n] - a)) for n in inside) / 1e6
