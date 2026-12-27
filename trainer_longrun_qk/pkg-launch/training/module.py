@@ -282,10 +282,17 @@ class FullN1(pl.LightningModule):
             raise RuntimeError("Not an N1 checkpoint")
         saved_kd = (saved["identity"].get("kd") or {}).get("config_sha256")
         current_kd = self.kd.config_sha256 if self.kd is not None and self.kd.on else None
-        if saved_kd != current_kd:
+        parent = self.lineage is not None and saved["identity"].get("lineage") != self.lineage
+        if parent and "parent_kd_config_sha256" in self.lineage:
+            from .kd_identity import END_SENTINEL
+            end = self.rows * self.lineage["parent_step"]
+            if (self.kd is not None or saved["progress"][:2] != [end, self.lineage["parent_step"]]
+                    or saved.get("kd") != dict(cursor=end, next_chunk_sha256=END_SENTINEL(end))):
+                raise RuntimeError("Expected a finished KD prefix at the CE restart cursor")
+        elif saved_kd != current_kd:
             raise RuntimeError(f"KD config sha256 differs: checkpoint {saved_kd!r}, run {current_kd!r}")
         check_lineage_identity(saved["identity"], self.identity, self.lineage)
-        if self.lineage is not None and saved["identity"].get("lineage") != self.lineage:
+        if parent:
             if self.resume_path is None:
                 raise RuntimeError("lineage parent resume requires a parent checkpoint path")
             if sha256_file(self.resume_path) != self.lineage["parent_checkpoint_sha256"]:

@@ -202,6 +202,67 @@ def test_prepare_health_then_append_at_real_ordinals(tmp_path):
     progress_review.check(child, 8192, 32768)
 
 
+def test_resume_klm_pilot_on_same_text(tmp_path):
+    from training.fit import learning_schedule
+    from training import progress_review
+
+    source = tmp_path / "data"
+    spec = pack(source)
+    meta = json.loads((source / "manifest.json").read_bytes())
+    atomic_json(source / "manifest.json", dict(meta, rows=8193 * 64))
+    spec.update(manifest_sha256=sha256_file(source / "manifest.json"), tokenizer="klm4k")
+    clean = tmp_path / "clean"
+    atomic_json(clean / "next.json", dict(looks=[256, 8192], stop=8192, parent_step=None,
+                matched=spec, micro_rows=32, updates=490000, env=dict(T64_CONTEXT=512,
+                T64_DENSE_ARCH="s1", T64_ENGRAM_O3_BITS=15)))
+    longrun.prepare(longrun.PACKAGE / "inputs/ctrl", clean / "next.json", clean)
+    control = check_arm(clean / "arm")["resolved"]
+    control["optimizer"].update(schedule="wsd", lr_final=0.)
+    control["run_id"] = run_id_of(control)
+    atomic_json(clean / "arm/resolved.json", control)
+    pilot = tmp_path / "kd"
+    kd = dict(path=str(pilot / "kd.json"), config_sha256="d" * 64)
+    atomic_json(pilot / "next.json", dict(looks=[256], stop=256, parent_step=None,
+                kd=kd, control_arm_id=control["run_id"], env={}))
+    longrun.prepare(clean / "arm", pilot / "next.json", pilot)
+    a = check_arm(pilot / "arm")
+    stage = pilot / "run/train256"
+    ckpt = stage / longrun.checkpoint(256)
+    ckpt.parent.mkdir(parents=True)
+    ckpt.write_bytes(b"mock checkpoint")
+    export = stage / "export.pt"
+    export.write_bytes(b"mock export")
+    atomic_json(stage / "receipt.json", dict(step=256, status="partial", progress=[16384, 256],
+                lightning_ckpt=str(ckpt), export=str(export), export_sha256=sha256_file(export),
+                run_id=a["run_id"], resolved_sha=a["resolved_sha"], kd=kd))
+    plan = dict(control_export_sha256=sha256_file(export), panel_id="test", scorer_id="test",
+                hypothesis="test", primary="test", question="test", max_steps=8192, max_gpu_hours=1.2)
+    recipe = dict(looks=[256, 8192], stop=8192, parent_step=256, env={}, review=plan,
+                  parent_stage=str(stage), matched=spec, control_arm_id=control["run_id"])
+    child = tmp_path / "ce"
+    atomic_json(child / "next.json", recipe)
+    longrun.prepare(pilot / "arm", child / "next.json", child)
+    result = check_arm(child / "arm")["resolved"]
+    assert learning_schedule(None, result) == learning_schedule(None, control)
+    assert result.pop("lineage")["parent_kd_config_sha256"] == kd["config_sha256"]
+    assert dict(result, run_id=run_id_of(result)) == control
+    assert progress_review.decide(child, 256)["decision"] == "continue"
+    progress_review.check(child, 256, 8192)
+    for change in [dict(control_arm_id="x"*64), dict(matched=dict(spec, tokenizer="pyra16k")),
+                   dict(matched=dict(spec, path=str(tmp_path))), dict(looks=[256, 2048], stop=2048)]:
+        with pytest.raises(ValueError):
+            longrun.Recipe(**dict(recipe, **change)).resolve(pilot / "arm")
+    altered = a["resolved"]
+    altered["optimizer"]["lr"] *= 2.
+    altered["run_id"] = run_id_of(altered)
+    atomic_json(pilot / "arm/resolved.json", altered)
+    receipt = json.loads((stage / "receipt.json").read_bytes())
+    atomic_json(stage / "receipt.json", dict(receipt, run_id=altered["run_id"],
+                resolved_sha=sha256_file(pilot / "arm/resolved.json")))
+    with pytest.raises(ValueError, match="original CE control"):
+        longrun.Recipe(**recipe).resolve(pilot / "arm")
+
+
 @pytest.mark.parametrize("key", list(matched.VOCABS))
 def test_reserved_batch_and_append(tmp_path, key):
     """Only materialize the last trained batch, the lookahead and one new batch."""

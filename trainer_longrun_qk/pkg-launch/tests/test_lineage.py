@@ -63,6 +63,27 @@ def test_lineage_dropped_constant():
     assert "lineage" not in LINEAGE_DROPPED
 
 
+def test_distillation_prefix_is_pinned_only_for_parent_load():
+    saved = ident()
+    pin = saved["kd"]["config_sha256"]
+    lineage = dict(lineage_of(saved), parent_step=256, parent_kd_config_sha256=pin)
+    current = dict(saved, run_id="e"*64, resolved_sha="f"*64, lineage=lineage)
+    del current["kd"]
+    check_lineage_identity(saved, current, lineage)
+    check_lineage_identity(current, current, lineage)
+    for bad in [dict(saved, kd={"config_sha256": "a"*64}),
+                dict(saved, data_digest="a"*64), dict(saved, data_sha="a"*64),
+                dict(current, kd=saved["kd"]), dict(current, seed=42)]:
+        with pytest.raises(RuntimeError):
+            check_lineage_identity(bad, current, lineage)
+    with pytest.raises(RuntimeError):
+        check_lineage_identity(saved, current, dict(lineage_of(saved), parent_step=256))
+    for change in (dict(schedule_tail=DEFAULT_SCHEDULE_TAIL), dict(parent_step=257),
+                   dict(parent_kd_config_sha256="")):
+        with pytest.raises(ValueError):
+            validate_lineage(dict(lineage, **change))
+
+
 def test_no_lineage_is_strict_equality():
     saved = ident()
     check_lineage_identity(saved, ident(), None)
@@ -624,6 +645,25 @@ def test_on_load_checkpoint_path_on_cpu_toy(monkeypatch, tmp_path):
     fake = make_fake(child, lineage, None)
     with pytest.raises(RuntimeError, match="requires a parent checkpoint path"):
         FullN1.on_load_checkpoint(fake, checkpoint_for(parent))
+
+    # Dropping the teacher is permitted only when the declared prefix ended.
+    from training.kd_identity import END_SENTINEL
+    kd = ident()
+    pin = dict(lineage, parent_step=256, parent_kd_config_sha256=kd["kd"]["config_sha256"])
+    step, rows = 256, 64
+    cursor = step * rows
+    data = np.arange(cursor + rows, dtype=np.int16)
+    fake = make_fake(dict(child, lineage=pin), pin, ckpt_path)
+    fake.stop_at = 8192
+    saved = checkpoint_for(kd)
+    saved["n1"]["next_batch"] = fake.next_batch_digest(cursor)
+    saved["n1"]["kd"] = dict(cursor=cursor, next_chunk_sha256=END_SENTINEL(cursor))
+    FullN1.on_load_checkpoint(fake, saved)
+    assert fake.progress["cursor"] == 16384 and fake.progress["step"] == 256
+    fake.sparse = SimpleNamespace(load_state_dict=lambda *_: pytest.fail("loaded unfinished KD"))
+    saved["n1"]["kd"]["next_chunk_sha256"] = "a"*64
+    with pytest.raises(RuntimeError, match="finished KD prefix"):
+        FullN1.on_load_checkpoint(fake, saved)
 
     # M1: malformed lineage (missing/None/extra) fails through the one validator.
     for bad in ({"parent_run_id": child["run_id"]},

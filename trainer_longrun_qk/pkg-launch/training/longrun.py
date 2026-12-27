@@ -139,16 +139,31 @@ class Recipe:
                 raise ValueError("A decay probe cannot cross a data change")
             if self.finish is not None:
                 self._attach_finish(result)
-            result["looks"] = self.looks
-            result["lineage"] = dict(parent_step=self.parent_step, parent_run_id=arm["run_id"],
+            lineage = dict(parent_step=self.parent_step, parent_run_id=arm["run_id"],
                 parent_resolved_sha=arm["resolved_sha"], parent_trainer_commit=result["model"]["commit"],
                 parent_checkpoint_sha256=sha256_file(stage / checkpoint(self.parent_step)))
-            if self.matched is not None:
+            result["looks"] = self.looks
+            if result.get("variant") == "klm-kd":
+                # End the pilot on its original pack. Removing the teacher and
+                # restoring the looks must reproduce the entire clean recipe.
+                dist = result.pop("distillation")
+                if (self.looks != [256, 8192]
+                        or self.matched != dict(tokenizer="klm4k", path=data["path"],
+                                                manifest_sha256=result["data_sha"])
+                        or self.control_arm_id != dist["control_arm_id"]
+                        or receipt.get("kd", {}).get("config_sha256") != dist["config_sha256"]):
+                    raise ValueError("Expected the KLM pilot and its unchanged matched pack")
+                result["variant"] = "ce"
+                if run_id_of(result) != self.control_arm_id:
+                    raise ValueError("KD continuation differs from the original CE control")
+                lineage["parent_kd_config_sha256"] = dist["config_sha256"]
+            elif self.matched is not None:
                 from n1data.matched import bind
                 bind(result, self.matched, self.parent_step)
             else:
-                result["lineage"]["schedule_tail"] = dict(kind="wsd-linear", decay_start=self.parent_step,
-                                                          decay_updates=self.decay_updates)
+                lineage["schedule_tail"] = dict(kind="wsd-linear", decay_start=self.parent_step,
+                                                decay_updates=self.decay_updates)
+            result["lineage"] = lineage
             result["run_id"] = run_id_of(result)
             return result, arm["graph"]
         result.pop("lineage", None)

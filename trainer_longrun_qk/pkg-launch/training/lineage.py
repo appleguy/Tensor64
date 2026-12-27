@@ -28,7 +28,7 @@ SCHEDULE_TAIL_STYLES = {
 _SCHEDULE_TAIL_KEYS = {"kind", "decay_start", "decay_updates"}
 _LINEAGE_REQUIRED = ("parent_run_id", "parent_resolved_sha", "parent_step",
                      "parent_checkpoint_sha256", "parent_trainer_commit")
-_LINEAGE_KEYS = set(_LINEAGE_REQUIRED) | {"schedule_tail"}
+_LINEAGE_KEYS = set(_LINEAGE_REQUIRED) | {"schedule_tail", "parent_kd_config_sha256"}
 _SPLICE_KEYS = {"base", "base_manifest_sha", "overlay", "overlay_sha256",
                 "start_row", "positions_sha256"}
 _HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -82,6 +82,13 @@ def check_lineage_identity(saved: dict, current: dict, lineage: dict | None) -> 
     # above bind that history; the child carries its own parent declaration.
     left_rest = {k: v for k, v in saved.items() if k not in LINEAGE_DROPPED and k != "lineage"}
     right_rest = {k: v for k, v in right.items() if k not in LINEAGE_DROPPED}
+    if "parent_kd_config_sha256" in lineage:
+        # Only the pinned parent has teacher state. A restart inside the
+        # ordinary CE child already went through strict comparison above.
+        if ((left_rest.pop("kd", None) or {}).get("config_sha256") != lineage["parent_kd_config_sha256"]
+                or "kd" in right_rest or saved["data_digest"] != current["data_digest"]
+                or saved["data_sha"] != current["data_sha"]):
+            raise RuntimeError("KD parent or training data differs from the CE continuation")
     # A parent checkpoint produced before schedule recording has no schedule
     # block; accept the added block on the child while still requiring it to
     # match whenever both sides carry one.
@@ -128,7 +135,7 @@ def validate_lineage(lineage: dict | None) -> dict | None:
     """Validate the one lineage schema used by fit, module and MLflow.
 
     Requires exactly the five parent binding fields (no silent missing keys or
-    None values) and validates optional schedule_tail. Returns a shallow copy.
+    None values) and validates an optional schedule tail or KD prefix.
     """
     if lineage is None:
         return None
@@ -152,6 +159,10 @@ def validate_lineage(lineage: dict | None) -> dict | None:
     step = lineage["parent_step"]
     if type(step) is not int or step < 0:
         raise ValueError("lineage parent_step must be a non-negative int")
+    if "parent_kd_config_sha256" in lineage:
+        pin = lineage["parent_kd_config_sha256"]
+        if step != 256 or "schedule_tail" in lineage or not isinstance(pin, str) or not _HEX64.fullmatch(pin):
+            raise ValueError("Expected a pinned 256-step KD prefix with no schedule change")
     validate_schedule_tail(lineage)
     out = dict(lineage)
     if "schedule_tail" in out:
