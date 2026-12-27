@@ -28,6 +28,23 @@ q8_block_test.z64: N64_ROM_TITLE = "T64 Signed Q8 Dot"
 q8_block_test.z64: N64_ROM_SAVETYPE =
 $(BUILD_DIR)/q8_block_test.elf: $(BUILD_DIR)/q8_block_test.o $(BUILD_DIR)/rsp_wfmt_q8_block.o
 
+q8_preinterleaved_test.z64: $(BUILD_DIR)/q8_preinterleaved_test.elf
+q8_preinterleaved_test.z64: N64_ROM_TITLE = "T64 Q8 Head Band"
+q8_preinterleaved_test.z64: N64_ROM_SAVETYPE =
+$(BUILD_DIR)/q8_preinterleaved_test.elf: $(BUILD_DIR)/q8_preinterleaved_test.o \
+    $(BUILD_DIR)/rsp_wfmt_q8_block.o $(BUILD_DIR)/rsp_wfmt_q8_pre.o \
+    $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status_romfs.o
+$(BUILD_DIR)/q8_preinterleaved_test.elf: LDFLAGS += --wrap=debug_assert_func_f
+$(BUILD_DIR)/q8_preinterleaved_test.o: $(SOURCE_DIR)/q8_block_test.c $(BUILD_DIR)/q8_band_generated.h
+	$(CC) $(CFLAGS) -DQ8_PREINTERLEAVED -I$(BUILD_DIR) -c $< -o $@
+$(BUILD_DIR)/q8_band_generated.h: $(SOURCE_DIR)/export_q8_band.py
+	@mkdir -p $(dir $@)
+	python3 $< $@
+$(BUILD_DIR)/t64_status_romfs.o: $(SOURCE_DIR)/../common/t64_status.c $(SOURCE_DIR)/../common/t64_status.h
+	@mkdir -p $(dir $@)
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -DT64_STATUS_FONTS_ROMFS -c $< -o $@
+$(BUILD_DIR)/rsp_wfmt_q8_block.o $(BUILD_DIR)/rsp_wfmt_q8_pre.o: $(SOURCE_DIR)/rsp_q8_dot.inc
+
 test: all $(BUILD_DIR)/test_tile_overlap_host
 	python3 predict_pipe.py --check > /dev/null
 	python3 test_lowbit.py
@@ -52,14 +69,14 @@ $(BUILD_DIR)/rsp_weight_format_bench.elf: LDFLAGS += --wrap=debug_assert_func_f
 $(BUILD_DIR)/main.o: main.c tile_overlap_math.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
-$(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
+$(BUILD_DIR)/sc64aux.o: $(SOURCE_DIR)/../sc64aux.c $(SOURCE_DIR)/../sc64aux.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
-$(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
+$(BUILD_DIR)/crash_recovery.o: $(SOURCE_DIR)/../crash_recovery.c $(SOURCE_DIR)/../crash_recovery.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 clean:
-	rm -rf obj rsp_weight_format_bench.z64 rsp_weight_format_bench.*elf q8_block_test.z64 $(addsuffix .S,$(UCODES))
+	rm -rf obj rsp_weight_format_bench.z64 rsp_weight_format_bench.*elf q8_block_test.z64 q8_preinterleaved_test.z64 $(addsuffix .S,$(UCODES))
 -include $(wildcard $(BUILD_DIR)/*.d)
 
 
