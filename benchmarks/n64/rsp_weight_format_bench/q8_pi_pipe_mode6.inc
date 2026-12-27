@@ -8,6 +8,9 @@ enum {
 
 typedef struct {
     uint32_t data, restored, fast_on, fast_end, fast_off;
+#ifdef Q8_PI_PIPE_SD_MIXED
+    bool fast_sampled;
+#endif
 } pipe_profile;
 
 static uint32_t profile_boot;
@@ -90,7 +93,11 @@ static bool pipe_profile_leave(pipe_profile *receipt)
     receipt->restored = t64_pi_set(profile_boot);
     if (receipt->restored != profile_boot)
         return false;
-    bool end_read = profile_cart_read(PIPE_C_FAST, &receipt->fast_end);
+    bool end_read =
+#ifdef Q8_PI_PIPE_SD_MIXED
+        receipt->fast_sampled ||
+#endif
+        profile_cart_read(PIPE_C_FAST, &receipt->fast_end);
     if (!profile_cart_write(PIPE_C_DISARM) ||
         !profile_cart_read(PIPE_C_FAST, &receipt->fast_off) ||
         (receipt->fast_off >> 16) != 0x5b00)

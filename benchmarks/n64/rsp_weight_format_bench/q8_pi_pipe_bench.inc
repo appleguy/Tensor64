@@ -331,6 +331,10 @@ static __attribute__((noinline)) bool run_pipe(bool overlap, pipe_band bands[PIP
 }
 #endif
 
+#ifdef Q8_PI_PIPE_SD_MIXED
+#include "q8_pi_sd_mixed.inc"
+#endif
+
 static void timed_head_band(void)
 {
 #ifdef __mips__
@@ -368,12 +372,32 @@ static void timed_head_band(void)
 #endif
     check_pipe_slot(0, true);
     check_pipe_slot(1, true);
+#ifdef Q8_PI_PIPE_SD_MIXED
+    REPORT("MIX,PLAN,arms=serial0/overlap1/overlap2/serial3,jobs=33,poll_us=50,control=0x0b\n");
+#ifdef __mips__
+    const char *reason = mixed_init();
+    if (reason)
+        REPORT("MIX,UNSUPPORTED,reason=%s\n", reason);
+    else
+        for (unsigned i = 0; i < MIX_WINDOWS; ++i)
+            REPORT("MIX,WINDOW,index=%u,file_sector=%u,lba=%lu,cart=0x%08lx,sectors=%u\n",
+                   i, mixed_offsets[i], (unsigned long)mixed_lba[i],
+                   (unsigned long)mixed_cart[i], MIX_SECTORS);
+#else
+    const bool fixture = mixed_host_plan();
+    mismatches += !fixture;
+    REPORT("MIX,HOST_PLAN,windows=3,jobs=33,sectors=7344,ok=%d\n", fixture);
+    REPORT("MIX,UNSUPPORTED,reason=host_fixture\n");
+#endif
+#endif
 #ifdef Q8_PI_PIPE_DENSE
     REPORT("Q8PIPE,LAYOUT,base=0x%x,stride=%u,bands=%u,page=%u\n",
            0x10000000u + PIPE_OFFSET, PIPE_BYTES, PIPE_BANDS, PIPE_PAGE);
 #endif
 #ifdef Q8_PI_PIPE_TILE
-#ifdef Q8_PI_PIPE_FULL_HEAD
+#ifdef Q8_PI_PIPE_SD_MIXED
+    REPORT("Q8PIPE,TILE_PLAN,order=retimed/retimed/retimed/retimed,"
+#elif defined(Q8_PI_PIPE_FULL_HEAD)
     REPORT("Q8PIPE,TILE_PLAN,order=serial/retimed/retimed/serial,"
 #else
     REPORT("Q8PIPE,TILE_PLAN,order=serial/tile/retimed/retimed/tile/serial,"
@@ -383,7 +407,9 @@ static void timed_head_band(void)
     REPORT("Q8PIPE,TIMING,scope=band,stages=absent\n");
 #endif
     static const enum pipe_tile_arm order[] = {
-#ifdef Q8_PI_PIPE_FULL_HEAD
+#ifdef Q8_PI_PIPE_SD_MIXED
+        PIPE_TILE_RETIMED, PIPE_TILE_RETIMED, PIPE_TILE_RETIMED, PIPE_TILE_RETIMED,
+#elif defined(Q8_PI_PIPE_FULL_HEAD)
         PIPE_TILE_SERIAL, PIPE_TILE_RETIMED, PIPE_TILE_RETIMED, PIPE_TILE_SERIAL,
 #else
         PIPE_TILE_SERIAL, PIPE_TILE_ORIGINAL, PIPE_TILE_RETIMED,
@@ -392,6 +418,9 @@ static void timed_head_band(void)
     };
 #else
     static const bool order[] = {false, true, true, false};
+#endif
+#ifdef Q8_PI_PIPE_SD_MIXED
+    unsigned mixed_cases = 0;
 #endif
     for (unsigned pass = 0; pass < sizeof(order) / sizeof(order[0]); ++pass) {
 #ifdef Q8_PI_PIPE_DENSE
@@ -434,11 +463,26 @@ static void timed_head_band(void)
         memset(pipe_slots, 0xa5, sizeof(pipe_slots));
 #ifdef __mips__
         data_cache_hit_writeback_invalidate(pipe_slots, sizeof(pipe_slots));
+#ifdef Q8_PI_PIPE_SD_MIXED
+        const bool concurrent = pass == 1 || pass == 2;
+        static const char *const case_names[] = {"serial0","overlap1","overlap2","serial3"};
+        const char *case_name = case_names[pass];
+        mix_case mixed = {0};
+        if (mixed_usable && !mixed_prefill(case_name)) {
+            ++mismatches;
+            break;
+        }
+#endif
         bool pi_irq = (*(volatile uint32_t *)0xa430000cu & 0x10u) != 0;
         set_PI_interrupt(0);
 #ifdef Q8_PI_PIPE_TUNED
         pipe_profile profile = {0};
+#ifdef Q8_PI_PIPE_SD_MIXED
+        profile.data = t64_pi_read();
+        bool armed = !mixed_usable || (pipe_profile_enter(&profile) && mixed_begin(&mixed, concurrent));
+#else
         bool armed = pipe_profile_enter(&profile);
+#endif
 #endif
         unsigned vi_in = *(volatile uint32_t *)0xa4400010u & 0x3ffu;
 #endif
@@ -478,6 +522,13 @@ static void timed_head_band(void)
             MEMORY_BARRIER();
         }
 #ifdef Q8_PI_PIPE_TUNED
+#ifdef Q8_PI_PIPE_SD_MIXED
+        if (mixed_usable) {
+            ok = mixed_end(&mixed, ok);
+            profile.fast_end = mixed.fast;
+            profile.fast_sampled = mixed.fast_sampled;
+        }
+#endif
         bool restored = pipe_profile_leave(&profile);
         if (!restored)
             pipe_profile_recover();
@@ -486,10 +537,27 @@ static void timed_head_band(void)
         while (t64_pi_read() != profile_boot)
             pipe_profile_recover();
         bool profile_ok = armed && restored &&
+#ifdef Q8_PI_PIPE_SD_MIXED
+                          (!mixed_usable || (profile.fast_end >> 16) == 0x5b06);
+#else
                           (!profile_supported || (profile.fast_end >> 16) == 0x5b06);
+#endif
         ok &= profile_ok;
 #endif
         set_PI_interrupt(pi_irq);
+#ifdef Q8_PI_PIPE_SD_MIXED
+        if (mixed_usable) {
+            if (ok)
+                for (unsigned i = 0; i < MIX_WINDOWS; ++i) {
+                    bool verified = mixed_readback(i, false, &mixed.bytes_bad[i], &mixed.guard_bad[i]);
+                    REPORT("MIX,CHECK,case=%s,index=%u,bytes=%u,bad=%u,guard=%u,ok=%d\n",
+                           case_name, i, MIX_BYTES, mixed.bytes_bad[i], mixed.guard_bad[i], verified);
+                    ok &= verified;
+                }
+            mixed_report(&mixed, pass, case_name, ok);
+            mixed_cases += ok;
+        }
+#endif
 #ifdef Q8_PI_PIPE_TUNED
         REPORT("Q8PIPE,PROFILE,pass=%u,mode=%s,boot=0x%08lx,data=0x%08lx,restored=0x%08lx,"
                "fast_on=0x%08lx,fast_end=0x%08lx,fast_off=0x%08lx,ok=%d\n",
@@ -557,6 +625,18 @@ static void timed_head_band(void)
         REPORT("Q8PIPE,GLOBAL_CHECK,pass=%u,ties=%u,ok=%d\n", pass, ties, global_ok);
 #endif
     }
+#ifdef Q8_PI_PIPE_SD_MIXED
+#ifdef __mips__
+    if (mixed_mounted)
+        debug_close_sdfs();
+    if (mixed_release && !mixed_fw_sd(0, NULL))
+        ++mismatches;
+    const char *mixed_mode = mixed_usable ? "image_c" : "fallback";
+#else
+    const char *mixed_mode = "fallback";
+#endif
+    REPORT("MIX,END,mode=%s,cases=%u,errors=%u\n", mixed_mode, mixed_cases, mismatches);
+#endif
 #ifdef __mips__
     *SP_STATUS = SP_WSTATUS_SET_INTR_BREAK;
 #endif

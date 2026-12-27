@@ -83,7 +83,8 @@ q8_pi_pipe_checkpoint_tile_test.z64: N64_ROM_TITLE = "T64 Q8 CP Tile"
 q8_pi_pipe_checkpoint_tile_clear_test.z64: N64_ROM_TITLE = "T64 Q8 CP Clear"
 q8_pi_pipe_checkpoint_tile_lean_test.z64: N64_ROM_TITLE = "T64 Q8 CP Lean"
 Q8_PERIOD_ROMS = q8_pi_pipe_checkpoint_period_test.z64 q8_pi_pipe_checkpoint_tile_test.z64 \
-    q8_pi_pipe_checkpoint_tile_clear_test.z64 q8_pi_pipe_checkpoint_tile_lean_test.z64
+    q8_pi_pipe_checkpoint_tile_clear_test.z64 q8_pi_pipe_checkpoint_tile_lean_test.z64 q8_pi_sd_mixed_test.z64
+q8_pi_sd_mixed_test.z64: N64_ROM_TITLE = "T64 Q8 SD Mixed"
 $(Q8_PERIOD_ROMS): Q8_PIPE_EXPORT_FLAGS = --period
 Q8_FULL_HEAD_ROM = q8_pi_pipe_full_head_test.z64
 $(Q8_FULL_HEAD_ROM): N64_ROM_TITLE = "T64 Q8 Full Head"
@@ -91,12 +92,21 @@ $(Q8_FULL_HEAD_ROM): Q8_PIPE_EXPORT_FLAGS = --full-head
 Q8_CHECKPOINT_ROMS = q8_pi_pipe_checkpoint_test.z64 q8_pi_pipe_checkpoint_text_test.z64 $(Q8_PERIOD_ROMS) $(Q8_FULL_HEAD_ROM)
 Q8_CHECKPOINT_ELFS = $(addprefix $(BUILD_DIR)/,$(Q8_CHECKPOINT_ROMS:.z64=.elf))
 # ld processes the INSERT script before the SDK's complete script.
-$(Q8_CHECKPOINT_ROMS): N64_LDFLAGS := -T$(SOURCE_DIR)/q8_pi_checkpoint.ld $(N64_LDFLAGS)
-Q8_CLEAR_ROMS = q8_pi_pipe_checkpoint_tile_clear_test.z64 q8_pi_pipe_checkpoint_tile_lean_test.z64 $(Q8_FULL_HEAD_ROM)
+$(filter-out q8_pi_sd_mixed_test.z64,$(Q8_CHECKPOINT_ROMS)): N64_LDFLAGS := -T$(SOURCE_DIR)/q8_pi_checkpoint.ld $(N64_LDFLAGS)
+Q8_CLEAR_ROMS = q8_pi_pipe_checkpoint_tile_clear_test.z64 q8_pi_pipe_checkpoint_tile_lean_test.z64 $(Q8_FULL_HEAD_ROM) q8_pi_sd_mixed_test.z64
 $(Q8_CLEAR_ROMS): N64_LDFLAGS := -T$(SOURCE_DIR)/q8_pi_tile_clear.ld $(N64_LDFLAGS)
 # Match the clear control's reducer address after the lean link shrinks the preceding sections.
 q8_pi_pipe_checkpoint_tile_lean_test.z64: N64_LDFLAGS := --defsym=q8_pi_reduce_gap=0x100 $(N64_LDFLAGS)
 $(Q8_FULL_HEAD_ROM): N64_LDFLAGS := --defsym=q8_pi_reduce_gap=0x100 $(N64_LDFLAGS)
+# FatFs makes the mixed executable overlap the fixed slots at the SDK's
+# usual load address. Reserve those slots below the relocated main segment.
+q8_pi_sd_mixed_test.z64: N64_LDFLAGS := --defsym=q8_pi_reduce_gap=0x5e0 $(subst -Tn64.ld,-T$(BUILD_DIR)/q8_pi_sd_mixed.ld,$(N64_LDFLAGS))
+$(BUILD_DIR)/q8_pi_sd_mixed.ld: $(N64_LIBDIR)/n64.ld $(SOURCE_DIR)/Makefile
+	@mkdir -p $(@D)
+	awk '/^[[:space:]]*\.text 0x80000400/ { \
+	    print "    .q8_pi_slots 0x8002f000 (NOLOAD) : { KEEP(*(.q8_pi_slots)) } :NONE"; \
+	    print "    ASSERT(SIZEOF(.q8_pi_slots) == 0x35000, \"mixed PI slot geometry changed\")"; \
+	} { gsub(/0x80000400/, "0x80064000"); print }' $< >$@
 Q8_DENSE_ROMS = q8_pi_pipe_dense_test.z64 q8_pi_pipe_checkpoint_test.z64 q8_pi_pipe_checkpoint_text_test.z64
 $(Q8_DENSE_ROMS): Q8_PIPE_EXPORT_FLAGS = --dense
 Q8_PIPE_SCREENSHOT_ROMS = q8_pi_pipe_test.z64 q8_pi_pipe_image_c_test.z64 q8_pi_pipe_dense_test.z64 q8_pi_pipe_checkpoint_test.z64
@@ -122,6 +132,7 @@ $(BUILD_DIR)/q8_pi_pipe_checkpoint_text_test.elf: $(BUILD_DIR)/q8_pi_pipe_checkp
     $(Q8_PIPE_LINK_SUPPORT) $(BUILD_DIR)/t64_status_romfs_text.o
 $(addprefix $(BUILD_DIR)/,$(Q8_PERIOD_ROMS:.z64=.elf) $(Q8_FULL_HEAD_ROM:.z64=.elf)): %.elf: %.o \
     $(Q8_PIPE_LINK_SUPPORT) $(BUILD_DIR)/t64_status_romfs_text.o
+$(BUILD_DIR)/q8_pi_sd_mixed_test.elf: $(BUILD_DIR)/q8_pi_sd_mixed.ld
 $(Q8_PIPE_ELFS): LDFLAGS += --wrap=debug_assert_func_f
 $(Q8_CHECKPOINT_ELFS): $(SOURCE_DIR)/q8_pi_checkpoint.ld
 $(addprefix $(BUILD_DIR)/,$(Q8_CLEAR_ROMS:.z64=.elf)): $(SOURCE_DIR)/q8_pi_tile_clear.ld
@@ -139,6 +150,8 @@ $(BUILD_DIR)/q8_pi_pipe_checkpoint_tile_test.o: Q8_CHECKPOINT_FLAG = $(Q8_PERIOD
 $(BUILD_DIR)/q8_pi_pipe_checkpoint_tile_clear_test.o: Q8_CHECKPOINT_FLAG = $(Q8_PERIOD_FLAGS) -DQ8_PI_PIPE_TILE -DQ8_PI_PIPE_TILE_CLEAR
 Q8_TILE_LEAN_FLAGS = $(Q8_PERIOD_FLAGS) -DQ8_PI_PIPE_TILE -DQ8_PI_PIPE_TILE_LEAN
 $(BUILD_DIR)/q8_pi_pipe_checkpoint_tile_lean_test.o: Q8_CHECKPOINT_FLAG = $(Q8_TILE_LEAN_FLAGS) -DQ8_PI_PIPE_TILE_CLEAR
+Q8_SD_MIXED_FLAGS = $(Q8_TILE_LEAN_FLAGS) -DQ8_PI_PIPE_SD_MIXED
+$(BUILD_DIR)/q8_pi_sd_mixed_test.o: Q8_CHECKPOINT_FLAG = $(Q8_SD_MIXED_FLAGS) -DQ8_PI_PIPE_TILE_CLEAR
 Q8_FULL_HEAD_FLAGS = $(Q8_TILE_LEAN_FLAGS) -DQ8_PI_PIPE_FULL_HEAD
 $(BUILD_DIR)/q8_pi_pipe_full_head_test.o: Q8_CHECKPOINT_FLAG = $(Q8_FULL_HEAD_FLAGS) -DQ8_PI_PIPE_TILE_CLEAR
 Q8_DENSE_OBJECTS = q8_pi_pipe_dense_test.o q8_pi_pipe_checkpoint_test.o $(Q8_PERIOD_ROMS:.z64=.o) $(Q8_FULL_HEAD_ROM:.z64=.o)
@@ -159,7 +172,7 @@ $(BUILD_DIR)/q8_pi_pipe_full_head.bin: $(SOURCE_DIR)/export_q8_pi_pipe.py $(SOUR
 	@mkdir -p $(dir $@)
 	python3 $< --full-head $@
 
-.PHONY: q8-pi-pipe-host q8-pi-pipe-dense-host q8-pi-pipe-checkpoint-host q8-pi-pipe-period-host q8-pi-pipe-tile-host q8-pi-pipe-tile-lean-host q8-pi-full-head-host
+.PHONY: q8-pi-pipe-host q8-pi-pipe-dense-host q8-pi-pipe-checkpoint-host q8-pi-pipe-period-host q8-pi-pipe-tile-host q8-pi-pipe-tile-lean-host q8-pi-full-head-host q8-pi-sd-mixed-host
 q8-pi-pipe-host: $(BUILD_DIR)/q8_pi_pipe_host $(BUILD_DIR)/q8_pi_pipe.bin
 	$(BUILD_DIR)/q8_pi_pipe_host
 $(BUILD_DIR)/q8_pi_pipe_host: $(Q8_PI_PIPE_SOURCE)
@@ -183,11 +196,16 @@ $(BUILD_DIR)/q8_pi_pipe_checkpoint_host: Q8_CHECKPOINT_FLAG = -DQ8_PI_PIPE_CHECK
 $(BUILD_DIR)/q8_pi_pipe_period_host: Q8_CHECKPOINT_FLAG = $(Q8_PERIOD_FLAGS)
 $(BUILD_DIR)/q8_pi_pipe_tile_host: Q8_CHECKPOINT_FLAG = $(Q8_PERIOD_FLAGS) -DQ8_PI_PIPE_TILE
 $(BUILD_DIR)/q8_pi_pipe_tile_lean_host: Q8_CHECKPOINT_FLAG = $(Q8_TILE_LEAN_FLAGS)
-Q8_DENSE_HOSTS = q8_pi_pipe_dense_host q8_pi_pipe_checkpoint_host q8_pi_pipe_period_host q8_pi_pipe_tile_host q8_pi_pipe_tile_lean_host q8_pi_pipe_full_head_host
+q8-pi-sd-mixed-host: $(BUILD_DIR)/q8_pi_sd_mixed_host $(BUILD_DIR)/q8_pi_pipe_period.bin
+	$(BUILD_DIR)/q8_pi_sd_mixed_host
+$(BUILD_DIR)/q8_pi_sd_mixed_host: Q8_CHECKPOINT_FLAG = $(Q8_SD_MIXED_FLAGS)
+Q8_DENSE_HOSTS = q8_pi_pipe_dense_host q8_pi_pipe_checkpoint_host q8_pi_pipe_period_host q8_pi_pipe_tile_host q8_pi_pipe_tile_lean_host q8_pi_pipe_full_head_host q8_pi_sd_mixed_host
 $(addprefix $(BUILD_DIR)/,$(Q8_DENSE_HOSTS)): $(Q8_PI_PIPE_SOURCE) $(SOURCE_DIR)/q8_pi_pipe_dense.inc
 	@mkdir -p $(dir $@)
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off \
 	    -fsanitize=address,undefined $(Q8_PI_PIPE_FLAGS) -DQ8_PI_PIPE_DENSE $(Q8_CHECKPOINT_FLAG) $< -o $@ -lm
+
+$(BUILD_DIR)/q8_pi_sd_mixed_test.o $(BUILD_DIR)/q8_pi_sd_mixed_host: $(SOURCE_DIR)/q8_pi_sd_mixed.inc
 
 $(BUILD_DIR)/q8_band_generated.h: $(SOURCE_DIR)/export_q8_band.py
 	@mkdir -p $(dir $@)
