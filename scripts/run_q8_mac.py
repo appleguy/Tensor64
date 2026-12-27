@@ -17,6 +17,7 @@ SOURCES = {
     "verify_q8_band": "benchmarks/n64/tinybrain/verify_q8_band.py",
     "sc64_trace": "codesign/event_sim/sc64_trace.py",
     "q8_pi_log": "scripts/q8_pi_log.py",
+    "q8_sd_log": "scripts/q8_sd_log.py",
     "q8_capture_log": "scripts/q8_capture_log.py",
     "run_q8_capture": "scripts/run_q8_capture.py",
 }

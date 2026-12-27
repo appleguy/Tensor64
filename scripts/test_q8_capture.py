@@ -66,6 +66,53 @@ def pi_fixture(fallback=False):
     return ("\n".join(rows) + "\n").encode()
 
 
+def sd_fixture():
+    sd = runner.logs.q8_sd_log
+    rows = [sd.BOOT, "SDOV,FILE,lba=65536,sectors=2448,contiguous=1,block=1"]
+    for bg in (0, 2097152):
+        for name in ("full0", "band1", "band2", "full3"):
+            key = f"case={name},bg={bg}"
+            t = 2**32 - 10
+            rows.append(f"SDOV,CASE,{key},lba=65536,start={t}")
+            sent = done = band = part = used = pos = 0
+            sizes = [52224] * 16 + [34816] * 12
+            limit = sizes[0]
+            pubs = 0
+            while done < 153 or band < 28 or used < bg:
+                n = min(153, done + 63) - sent
+                if n:
+                    rows.append(f"SDOV,PUB,{key},first={sent},jobs={n},lo={t%2**32},hi={(t+3)%2**32}")
+                    pubs += 1
+                    t += 4
+                    sent += n
+                if band < 28 and (done == 153 or name.startswith("band") and limit <= 8192*done):
+                    size = min(limit-pos, 131072-pos%131072)
+                    rows.append(f"SDOV,PI,{key},kind=expert,index={band},part={part},"
+                                f"offset={0x2000000+pos:#010x},bytes={size},start={t%2**32},end={(t+5)%2**32}")
+                    t += 6
+                    pos += size
+                    part += 1
+                    if pos == limit:
+                        band += 1
+                        part = 0
+                        if band < 28:
+                            limit += sizes[band]
+                elif used < bg:
+                    rows.append(f"SDOV,PI,{key},kind=background,index={used//65536},part=0,"
+                                f"offset=0x00060000,bytes=65536,start={t%2**32},end={(t+5)%2**32}")
+                    t += 6
+                    used += 65536
+                if done < 153:
+                    n = min(7, 153-done)
+                    rows.append(f"SDOV,HEAD,{key},first={done},jobs={n},lo={t%2**32},"
+                                f"hi={(t+2)%2**32},head={(done+n)%64}")
+                    t += 3
+                    done += n
+            rows.append(f"SDOV,CASE_END,{key},end={t%2**32},issue={3*pubs},observe=44,"
+                        f"total={t%2**32+10},polls=22,sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0")
+    return ("\n".join(rows + [sd.END]) + "\n").encode()
+
+
 def debug(body, kind=1):
     return b"PKT", b"U", bytes([kind]) + len(body).to_bytes(3, "big") + body
 
@@ -187,6 +234,7 @@ class Capture(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.images = {"idle": b"synthetic idle", "reduce": b"T64STATUS1T64WORK1reduce",
+                       "sd": b"T64STATUS1T64WORK1sd",
                        "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
         for key, data in self.images.items():
             (self.root / key).write_bytes(data)
@@ -374,6 +422,44 @@ class Capture(unittest.TestCase):
             runner.logs.verify("reduce", text)
         with self.assertRaisesRegex(ValueError, "packing"):
             runner.logs.verify("pack", reducer())
+
+    def test_sd_paged_replay_and_explicit_restore(self):
+        data = self.invoke("sd", output=sd_fixture().replace(b"\n", b"\n\0"))
+        result = data["result"]
+        self.assertEqual(len(result["cases"]), 8)
+        first = result["cases"][0]
+        self.assertEqual(first["observed_ticks"][:7], [6]*7)
+        self.assertEqual(len(first["observed_ticks"]), 153)
+        self.assertEqual(len(first["band_ready_ticks"]), 28)
+        self.assertEqual(len(first["transfers"]), 37)
+        self.assertEqual(len(result["cases"][4]["transfers"]), 69)
+        self.assertLess(result["pairs"][1]["band_first_count"], result["pairs"][1]["full_first_count"])
+        self.invoke("idle", output=IDLE, start="sd", after=self.out / "capture.json")
+
+    def test_sd_fallback_no_timing(self):
+        sd = runner.logs.q8_sd_log
+        records = [sd.BOOT, "SDOV,UNSUPPORTED,reason=extent", sd.FALLBACK]
+        data = self.invoke("sd", output=("\n".join(records)+"\n").encode())
+        self.assertFalse(data["result"]["timing_usable"])
+        self.assertEqual(data["terminal"], sd.FALLBACK)
+        self.invoke("idle", output=IDLE, start="sd", after=self.out / "capture.json")
+
+    def test_sd_invalid_progress_or_timing(self):
+        data = sd_fixture()
+        for old, new in [(b"jobs=63", b"jobs=64"), (b"head=7", b"head=8"),
+                         (b"first=0,jobs=7", b"first=1,jobs=7"),
+                         (b"sectors=2448", b"sectors=2048"), (b"disarmed=1", b"disarmed=0"),
+                         (b"sd_bad=0", b"sd_bad=1"), (b"pi_bad=0", b"pi_bad=1"),
+                         (b"overflow=0", b"overflow=1"), (b"part=1", b"part=2"),
+                         (b"bytes=52224", b"bytes=52220"), (b"observe=44", b"observe=43"),
+                         (b"case=full0", b"case=band1"), (b"kind=background", b"kind=expert"),
+                         (b"offset=0x02000000", b"offset=0x02000008"),
+                         (b"lo=4294967286", b"lo=9"), (b"cases=8", b"cases=7")]:
+            with self.subTest(old=old):
+                changed = data.replace(old, new, 1)
+                self.assertNotEqual(changed, data)
+                with self.assertRaises(ValueError):
+                    runner.logs.verify("sd", changed)
 
     def test_pi_abba_wrap_and_explicit_restore(self):
         data = self.invoke("pi", output=pi_fixture())

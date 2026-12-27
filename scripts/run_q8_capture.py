@@ -29,6 +29,7 @@ IMAGES = {
     "reduce": (540672, "6530bc988b9affaa2794a189794330ab93cc9999a9d86d878fdbee6c9e96a541"),
     "select": (262144, "30a3e8e5caf12cd5b3d9187032398ca16acc6b165631db916b26af7294eef76b"),
     "pi": (507904, "407aa1808636c81bc0427a2464083c9b12b4399a2e194fc4ec018952a86d27db"),
+    "sd": (507904, "d6656a24958632b178a4ce98308fddf73df2c9971e39b035ef7adf79614012d6"),
 }
 # SC64 USB interface and config IDs (SummerCart64 docs/03 and docs/04).
 # Direct ROM, 256-kbit SRAM, no ROM shadow or extension. Compare only.
@@ -86,10 +87,12 @@ class Wire:
         self.output.flush()
         if not self.listening:
             raise ValueError("unexpected text before warm boot")
+        previous = len(self.text)
         self.text.extend(chunk)
         if len(self.text) > 1024 * 1024:
             raise ValueError("unexpected USB text volume")
-        if any(marker.encode() in self.text for marker in logs.FAULTS):
+        if any(self.text.find(marker.encode(), max(0, previous - len(marker))) >= 0
+               for marker in logs.FAULTS):
             raise ValueError("guest crash or restart")
 
     def frame(self, deadline):
@@ -170,15 +173,20 @@ class Wire:
 
     def result(self, fixture, deadline):
         terminals = tuple(t.encode() for t in logs.terminals(fixture))
+        # A list run emits thousands of debug packets. Scan only newly
+        # completed lines until END, then validate the whole stream once.
+        offset = 0
         while True:
-            data = logs.unpad(self.text)
-            if data.endswith(b"\n") and any(t in data.splitlines() for t in terminals):
-                return logs.verify(fixture, data)
+            while (end := self.text.find(b"\n", offset)) != -1:
+                row = self.text[offset:end].lstrip(b"\0").rstrip(b"\r")
+                offset = end + 1
+                if row in terminals:
+                    return logs.verify(fixture, self.text)
+                if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
+                                   b"SDOV,END,", b"SAVE_DMA_COMPLETE,")):
+                    raise ValueError("wrong or unsuccessful guest terminal")
             if self.frame(deadline):
                 raise ValueError("unexpected response during capture")
-            if any(row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,", b"SAVE_DMA_COMPLETE,"))
-                   and row.rstrip(b"\r") not in terminals for row in logs.unpad(self.text).split(b"\n")[:-1]):
-                raise ValueError("wrong or unsuccessful guest terminal")
 
 
 def transition(wire, start, target, image, receipt, checkpoint, timeout):
@@ -223,8 +231,8 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
         raise ValueError("SRAM changed during run")
     # The state reads may also deliver debug packets queued after END.
     receipt["result"] = logs.verify(target, wire.text)
-    receipt["terminal"] = (logs.q8_pi_log.FALLBACK if target == "pi" and
-                           receipt["result"]["mode"] == "fallback" else logs.TERMINALS[target])
+    receipt["terminal"] = logs.terminals(target)[
+        -1 if receipt["result"].get("mode") == "fallback" else 0]
     receipt["state"] = target
 
 
