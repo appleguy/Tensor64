@@ -178,6 +178,9 @@ def early_issue(tasks, refills, policy):
         if (batch.size <= 0 or batch.size % 512 or batch.size > p.slot_bytes
                 or not batch.readers):
             raise ValueError("invalid staging refill")
+        last_job_start = ((batch.size - 1) // p.job_bytes) * p.job_bytes
+        if max(end for _, end in batch.readers) <= last_job_start:
+            raise ValueError("staging refill has an unread final descriptor")
         names = tuple(name for name, _ in batch.readers)
         old = leases[index - p.slots] if index >= p.slots else None
         publish = batch.name + ".post"

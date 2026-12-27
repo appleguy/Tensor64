@@ -59,3 +59,8 @@ class EarlySDTest(unittest.TestCase):
         sd = [span for span in serial.spans if "sd" in span.resources]
         self.assertTrue(all(p.end <= s.start or s.end <= p.start for p in pi for s in sd))
         self.assertLess(parallel.makespan_ticks, serial.makespan_ticks)
+
+    def test_cannot_reuse_slot_while_an_unread_job_is_still_running(self):
+        trailing = StagedRead("a", 2048, (("p0", 1024),))
+        with self.assertRaisesRegex(ValueError, "unread final descriptor"):
+            early_issue(self.base, (trailing, self.batches[1]), replace(self.policy, slots=1))
