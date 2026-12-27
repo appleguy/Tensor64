@@ -266,12 +266,16 @@ class FakeLink:
             self.aux.append(arg)
             if self.fault == "bad_echo" and arg == runner.HALT:
                 arg = runner.PING
-            if self.fault != "no_echo" or arg != runner.HALT:
+            if ((self.fault != "no_echo" or arg != runner.HALT) and
+                    (self.fault != "no_ping" or arg != runner.PING)):
                 self.frames.append((b"PKT", b"X", struct.pack(">I", arg)))
         self.frames.append((b"CMP", code, result))
         if code == b"X" and arg == runner.REBOOT:
             assert self.staged or self.aux == [runner.PING, runner.REBOOT]
             self.frames.append(debug(b"Q8,END,pass=1,errors=0\n", kind=4))
+            if self.fault == "silent":
+                self.frames.append(debug(b"synthetic binary", kind=2))
+                return
             for i in range(0, len(self.output), 29):
                 self.frames.append(debug(self.output[i:i+29]))
             if self.fault == "late_crash":
@@ -332,14 +336,37 @@ class Capture(unittest.TestCase):
             self.addCleanup(change.stop)
 
     def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
-               after=None, rejected=None, resume=None, serial="SC64TEST", label=None):
+               after=None, rejected=None, resume=None, silent=None, serial="SC64TEST", label=None):
         self.out = self.root / ("case-" + (label or name))
         self.link = FakeLink(self.images[start], reducer() if output is None else output, fault)
         args = SimpleNamespace(fixture=name, action="restore" if name == "idle" else "capture",
                                serial=serial, rom=self.root / name, timeout=2, after=after,
-                               out=self.out, after_rejected_split=rejected, resume_staged=resume)
+                               out=self.out, after_rejected_split=rejected, resume_staged=resume,
+                               resume_silent_mixed=silent)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
+
+    def test_empty_mixed_boot_requires_live_match_and_ping(self):
+        with self.assertRaises(TimeoutError):
+            self.invoke("mixed", fault="silent")
+        failed = self.out / "capture.json"
+        original = failed.read_text()
+        with self.assertRaises(ValueError):
+            self.invoke("mixed", start="mixed", silent=failed, fault="resident", label="changed")
+        self.assertFalse(self.link.aux)
+        with self.assertRaises(TimeoutError):
+            self.invoke("mixed", start="mixed", silent=failed, fault="no_ping", label="unresponsive")
+        self.assertEqual(self.link.aux, [runner.PING])
+        data = self.invoke("mixed", start="mixed", silent=failed, output=phase_fixture(mixed=True),
+                           label="observed")
+        self.assertEqual(self.link.aux, [runner.PING, runner.REBOOT])
+        self.assertNotIn(b"M", [w[0] for w in self.link.writes])
+        self.assertEqual(data["silent_boot_receipt"], str(failed))
+        self.assertEqual(failed.read_text(), original)
+        failed.with_name("usb.log").write_bytes(b"partial text")
+        with self.assertRaisesRegex(ValueError, "silent mixed boot"):
+            self.invoke("mixed", start="mixed", silent=failed, label="partial")
+        self.assertFalse(self.link.synced)
 
     def test_matched_chain_requires_separate_calls(self):
         data = self.invoke()
