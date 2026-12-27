@@ -749,6 +749,25 @@ class Capture(unittest.TestCase):
         self.assertEqual(result["pairs"][0]["on"]["tail_background_requests"], 0)
         self.assertEqual(result["one_and_a_half_minus_one"]["on"]["tail_background_requests"], 16)
 
+    def test_join_pairs_observe_wait_and_tail_separately(self):
+        import q8_sd_replay
+        baseline = {"samples": [dict(background_bytes=0, case="full0", first_published=12100,
+                                     head_batches=153, observe=155000, polls=1000, issue=55300,
+                                     first_head=43000, final_head=4330000, other=2400000)]}
+        prior = {"pairs": [dict(background_kib=32, observed_band_counts=[64000]*28)]}
+        out = q8_sd_replay.joined(sd_fixture(join=True), baseline, prior)
+        self.assertEqual(out["saved_count"], 224)
+        self.assertEqual(out["serial"]["joined_wait_count"], 280)
+        self.assertEqual(out["overlap"]["joined_wait_count"], 28)
+        self.assertEqual(out["delta"]["consumer_count"], 0)
+        self.assertEqual(out["observed_band_counts"]["overlap"], [7]*28)
+        self.assertEqual(out["frozen_counts"], [64000]*28)
+        for sample in out["samples"]:
+            self.assertEqual(sample["expert_or_consumer_end"],
+                             max(sample["consumer_spans"][-1]["end"], sample["joins"][-1]["end"]))
+            self.assertEqual(sample["total"], sample["expert_or_consumer_end"] +
+                             sample["tail_background_pi_count"] + sample["tail_other_count"])
+
     def test_three_cadences_keep_identical_bytes(self):
         raw = sd_fixture(True)
         data = self.invoke("cadence", output=raw)
