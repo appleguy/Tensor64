@@ -62,8 +62,10 @@ def unpad(data):
     return re.sub(rb"(?<=\n)\x00+", b"", data)
 
 
-def verify(fixture, data):
+def verify(fixture, data, *, diagnose_splits=False):
     """Check an entire text trace. A terminal alone is insufficient."""
+    if diagnose_splits and fixture != "reduce":
+        raise ValueError("split diagnosis requires the reducer fixture")
     text = unpad(data).decode("utf-8", errors="replace")
     if any(marker in text for marker in FAULTS):
         raise ValueError("guest fault in log")
@@ -82,13 +84,15 @@ def verify(fixture, data):
         return selection(relevant)
     if any(not line.startswith("Q8,") for line in relevant):
         raise ValueError("mixed guest records")
-    result = verify_q8_band.verify(relevant)
+    result = verify_q8_band.verify(relevant, diagnose_splits=diagnose_splits)
     if fixture == "pack":
         if "runtime_pack" not in result:
             raise ValueError("expected the runtime packing control")
         return result
     if "bands" not in result:
         raise ValueError("expected the four-arm reducer")
+    if result.get("stage_timing") == "rejected":
+        return result  # No paired timing price for a non-closing split.
     for band in result["bands"].values():
         m = band["mean_count"]
         band["paired_mean_count"] = sum(m[k] for k in ("sp_in", "run_wait", "sp_out", "reduce"))

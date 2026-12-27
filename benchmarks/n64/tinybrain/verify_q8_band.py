@@ -16,15 +16,18 @@ REDUCERS = ("ref_fp16", "live_fp16", "live_pos_fp16", "live_fp32")
 BAND_STAGES = ("setup", "sp_in", "run_wait", "sp_out", "reduce", "winner")
 
 
-def split(row, stages, total="total"):
+def split(row, stages, total="total", *, residuals=None):
     counts = {name: int(row.get(name, -1)) for name in (*stages, total)}
     if not 0 < counts[total] < 2**32:
         raise ValueError(f"missing or invalid {total}")
     for stage in stages:
         minimum = 0 if stage == "repack_and_wb" else 1
-        if counts[stage] < minimum:
+        if not minimum <= counts[stage] < 2**32:
             raise ValueError(f"missing or invalid {stage}")
-    if sum(counts[name] for name in stages) != counts[total]:
+    residual = counts[total] - sum(counts[name] for name in stages)
+    if residuals is not None:
+        residuals.append(residual)
+    elif residual:
         raise ValueError(f"stage sum differs from {total}")
     return counts
 
@@ -47,7 +50,7 @@ def check_packing(read):
     return summarize(samples, "total")
 
 
-def check_reducers(read):
+def check_reducers(read, residuals=None):
     # PREP_COUNT covers one vector. None of the following bands repeats it.
     prep = split(read("PREP_COUNT"), ("quant", "writeback"))
     samples = {arm: [] for arm in REDUCERS}
@@ -55,7 +58,8 @@ def check_reducers(read):
         key = {"arm": arm, "pass": index}
         read("REDUCE_CHECK", fixture="dyadic", **key, calls=48, logits=128,
              winner=80, bit_errors=0)
-        samples[arm].append(split(read("REDUCE_COUNT", **key), BAND_STAGES, "band_total"))
+        samples[arm].append(split(read("REDUCE_COUNT", **key), BAND_STAGES, "band_total",
+                                  residuals=residuals))
     read("FINITE_DECODE", patterns=63488, positive_normals=30720, export_values=9216, errors=0)
     for fixture, winner in (("signed_finite", 83), ("positive_normal", 89)):
         for arm in REDUCERS:
@@ -66,8 +70,8 @@ def check_reducers(read):
     return {"vector_prep": prep, "bands": summarize(samples, "band_total")}
 
 
-def verify(lines):
-    """Validate the signed fixture and match each sample to its Count split."""
+def verify(lines, *, diagnose_splits=False):
+    """Validate the fixture. Diagnostics retain rejected totals and report every residual."""
     rows = deque(line.strip().split(",") for line in lines if line.startswith("Q8,"))
 
     def read(kind, **expected):
@@ -91,7 +95,16 @@ def verify(lines):
         error = float(band.get(name, "nan"))
         if not math.isfinite(error) or error < 0:
             raise ValueError(f"missing or invalid {name}")
-    result = check_reducers(read) if rows and rows[0][1] == "PREP_COUNT" else check_packing(read)
+    if rows and rows[0][1] == "PREP_COUNT":
+        residuals = [] if diagnose_splits else None
+        result = check_reducers(read, residuals)
+        if diagnose_splits:
+            result["residuals"] = residuals
+            result["stage_timing"] = "rejected" if any(residuals) else "closed"
+    elif diagnose_splits:
+        raise ValueError("expected REDUCE_COUNT rows")
+    else:
+        result = check_packing(read)
     read("EXPORT", tiles=48, disk_bytes=104448, code_bytes=98304, scale_bytes=6144,
          sums=3072, errors=0)
     read("END", **{"pass": 1}, errors=0)

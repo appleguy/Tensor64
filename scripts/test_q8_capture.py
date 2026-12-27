@@ -169,12 +169,12 @@ class Capture(unittest.TestCase):
             self.addCleanup(change.stop)
 
     def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
-               after=None, serial="SC64TEST", label=None):
+               after=None, rejected=None, serial="SC64TEST", label=None):
         self.out = self.root / ("case-" + (label or name))
         self.link = FakeLink(self.images[start], reducer() if output is None else output, fault)
         args = SimpleNamespace(fixture=name, action="restore" if name == "idle" else "capture",
                                serial=serial, rom=self.root / name, timeout=2, after=after,
-                               out=self.out)
+                               out=self.out, after_rejected_split=rejected)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
 
@@ -202,6 +202,44 @@ class Capture(unittest.TestCase):
                 self.assertFalse(self.link.staged)
                 self.assertNotIn(runner.REBOOT, self.link.aux)
                 self.assertTrue(self.link.closed and self.link.released)
+
+    def test_reviewed_terminal_can_release_ownership_without_accepting_timing(self):
+        with self.assertRaisesRegex(ValueError, "stage sum"):
+            self.invoke(output=reducer().replace(b"band_total=12", b"band_total=14", 1))
+        failed = self.out / "capture.json"
+        original = failed.read_text()
+        with self.assertRaisesRegex(ValueError, "receipt"):
+            self.invoke("select", after=failed)
+        continued = self.invoke("select", output=selector(), start="reduce", rejected=failed)
+        self.assertEqual(continued["rejected_residuals"], [2] + [0] * 7)
+        self.assertEqual(continued["sram_before"], json.loads(original)["sram_before"])
+        self.assertEqual(continued["state"], "select")
+        self.assertEqual(failed.read_text(), original)
+        self.assertEqual(self.link.aux, [runner.PING, runner.HALT, runner.REBOOT])
+
+    def test_reconciliation_checks_live_bytes_and_rejects_any_other_failure(self):
+        with self.assertRaisesRegex(ValueError, "stage sum"):
+            self.invoke(output=reducer().replace(b"band_total=12", b"band_total=11", 1))
+        failed = self.out / "capture.json"
+        original = json.loads(failed.read_text())
+        for field, val, why in (("sram_before", "wrong", "SRAM changed"),
+                                ("firmware", [2, 21, 0], "firmware changed"),
+                                ("phase", "stage", "expected the reviewed"),
+                                ("readback_verified", False, "expected the reviewed")):
+            failed.write_text(json.dumps(dict(original, **{field: val})))
+            with self.assertRaisesRegex(ValueError, why):
+                self.invoke("idle", rejected=failed, start="reduce", label=field)
+            self.assertEqual(self.link.aux, [])
+        failed.write_text(json.dumps(original))
+        with self.assertRaisesRegex(ValueError, "resident"):
+            self.invoke("idle", rejected=failed, start="reduce", fault="resident")
+        self.assertEqual(self.link.aux, [])
+        for log in (reducer(), reducer()[:-19], reducer().replace(b"winner=83", b"winner=84"),
+                    reducer() + b"T64BENCH,CRASH\n"):
+            failed.with_name("usb.log").write_bytes(log)
+            with self.assertRaises(ValueError):
+                self.invoke("idle", rejected=failed, start="reduce")
+            self.assertFalse(self.link.synced)
 
     def test_wrong_port_and_image(self):
         with self.assertRaises(ValueError):
