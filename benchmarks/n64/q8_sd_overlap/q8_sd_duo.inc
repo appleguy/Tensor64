@@ -116,13 +116,23 @@ static const char *duo_prepare(void)
     reason = "oracle_read";
 #endif
 #ifdef SDOV_CHAIN
+#ifdef SDOV_CHAIN_SLOTS
+    duo_bundle second = {.oracle = malloc_uncached_aligned(16, SD_BYTES)};
+    if (!second.oracle)
+        goto finish;
+#else
     duo_bundle second = {.oracle = bundles[1].ram};
-    if (!duo_read(&file, duo_window[0], lba, &bundles[0]) ||
-        !duo_read(&file, duo_window[1], lba, &second))
+#endif
+    bool compared = duo_read(&file, duo_window[0], lba, &bundles[0]) &&
+                    duo_read(&file, duo_window[1], lba, &second);
+    unsigned whole = compared ? slice_compare_oracles(bundles[0].oracle, second.oracle) : 0;
+#ifdef SDOV_CHAIN_SLOTS
+    free_uncached(second.oracle);
+#endif
+    if (!compared)
         goto finish;
     for (unsigned i = 1; i < DUO_BUNDLES; ++i)
         bundles[i].lba = i & 1 ? second.lba : bundles[0].lba;
-    unsigned whole = slice_compare_oracles(bundles[0].oracle, second.oracle);
     debugf("SDOV,CHAIN_PREFLIGHT,a_offset=4896,b_offset=7344,a_lba=%lu,b_lba=%lu,whole=%u,checked=1\n",
            (unsigned long)bundles[0].lba, (unsigned long)second.lba, whole);
     if (whole)
@@ -164,10 +174,12 @@ static bool duo_allocate(void)
 #else
         bundles[i].oracle = malloc_uncached_aligned(16, SD_BYTES);
 #endif
+#ifndef SDOV_CHAIN_SLOTS
         uint8_t *base = malloc_uncached_aligned(4096, SD_BYTES + 4096 + 16);
         if (!bundles[i].oracle || !base)
             return false;
         bundles[i].ram = base + 4096;
+#endif
     }
     return true;
 }
@@ -274,6 +286,9 @@ typedef struct {
     bool chain;
     unsigned releases;
     chain_release release[2 * DUO_BUNDLES - 1];
+#ifdef SDOV_CHAIN_SLOTS
+    bool slots;
+#endif
 #ifdef SDOV_CHAIN_WATCH
     engine_run watch;
     uint32_t open_pi_status;
@@ -415,13 +430,24 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                 continue;
             }
             unsigned index = b * BANDS + band;
+#ifdef SDOV_CHAIN_SLOTS
+            const unsigned bytes = band_size(band), blocks = rsp_blocks(band);
+            const unsigned start = end - bytes;
+            /* Only the next band can target the other slot during consumption. */
+            uint8_t *band_ram = d->slots ? run[chain_slot(index)].ram : bundle->ram + start;
+#endif
             if (offset != end) {
                 const unsigned cart = cart_base + offset;
                 const unsigned bytes = burst_size(cart, end - offset);
                 event e = {.kind = PI_EXPERT, .first = index, .part = part++,
                            .offset = cart, .n = bytes};
-                if (!dma(bundle->ram + offset, ROM_PI + cart, bytes, true, true, &e.time) ||
-                    !add_event(r, e))
+#ifdef SDOV_CHAIN_SLOTS
+                uint8_t *dest = band_ram + (offset - start);
+                e.ram = dest;
+#else
+                uint8_t *dest = bundle->ram + offset;
+#endif
+                if (!dma(dest, ROM_PI + cart, bytes, true, true, &e.time) || !add_event(r, e))
                     return false;
                 ++d->pi;
                 offset += bytes;
@@ -430,9 +456,13 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                 if (offset != end)
                     continue;
             }
+#ifdef SDOV_CHAIN_SLOTS
+            const uint8_t *cached = CachedAddr(band_ram);
+#else
             const unsigned bytes = band_size(band), blocks = rsp_blocks(band);
             const unsigned start = end - bytes;
             const uint8_t *cached = CachedAddr(bundle->ram + start);
+#endif
             ++band;
             part = 0;
             if (band < BANDS)
@@ -466,7 +496,13 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
                 unsigned cart = cart_base + offset;
                 look = (event){.kind = PI_LOOKAHEAD, .first = index + 1,
                                .offset = cart, .n = burst_size(cart, end - offset)};
-                if (!launch_expert_lookahead(&look, bundle->ram + offset))
+#ifdef SDOV_CHAIN_SLOTS
+                uint8_t *dest = d->slots ? run[chain_slot(index + 1)].ram : bundle->ram + offset;
+                look.ram = dest;
+#else
+                uint8_t *dest = bundle->ram + offset;
+#endif
+                if (!launch_expert_lookahead(&look, dest))
                     return false;
             }
 #ifdef SDOV_MID
@@ -487,6 +523,9 @@ static bool duo_run(duo_result *d, duo_policy policy, const duo_bundle run[DUO_B
             }
 #endif
             event e = {.kind = RSP_CONSUME, .first = index, .offset = start, .n = bytes};
+#ifdef SDOV_CHAIN_SLOTS
+            e.ram = band_ram;
+#endif
             e.time.start = stamp();
             data_cache_hit_invalidate((void *)cached, bytes);
             int winner = rsp_consume_clear(cached, blocks, rsp_logits[index]);

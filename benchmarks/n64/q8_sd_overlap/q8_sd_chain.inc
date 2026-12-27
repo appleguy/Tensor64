@@ -6,23 +6,96 @@ static bool chain_read(FIL *file, unsigned source)
     return duo_read(file, offset, ref.lba - offset / SECTOR_BYTES, &ref);
 }
 
-static bool chain_prefill(const char *name)
+#ifdef SDOV_CHAIN_SLOTS
+enum { CHAIN_BUFFER_ALIGNMENT = 4096 };
+
+static void chain_free_destinations(unsigned count)
+{
+    for (unsigned i = 0; i < count; ++i) {
+        if (!bundles[i].ram)
+            continue;
+        free_uncached(bundles[i].ram - CHAIN_BUFFER_ALIGNMENT);
+        bundles[i].ram = NULL;
+    }
+}
+
+static bool chain_allocate_destinations(const char *name, bool slots)
+{
+    const unsigned count = slots ? CHAIN_SLOTS : DUO_BUNDLES;
+    const unsigned bytes = slots ? CHAIN_SLOT_BYTES : SD_BYTES;
+    for (unsigned i = 0; i < count; ++i) {
+        uint8_t *base = malloc_uncached_aligned(CHAIN_BUFFER_ALIGNMENT,
+                                               CHAIN_BUFFER_ALIGNMENT + bytes + 16);
+        if (!base) {
+            chain_free_destinations(i);
+            return false;
+        }
+        bundles[i].ram = base + CHAIN_BUFFER_ALIGNMENT;
+    }
+    debugf("SDOV,CHAIN_BUFFERS,case=%s,mode=%s,count=%u,bytes=%u,total=%u,oracle=%u\n",
+           name, slots ? "slots" : "full", count, bytes, count * bytes, SD_BYTES);
+    for (unsigned i = 0; i < count; ++i)
+        debugf("SDOV,CHAIN_BUFFER,case=%s,index=%u,ram=0x%08lx,bytes=%u\n",
+               name, i, (unsigned long)(uintptr_t)bundles[i].ram, bytes);
+    return true;
+}
+
+static bool chain_prefill_slots(const char *name, unsigned sector)
+{
+    /* Preserve the same independently read back cart prefill in both arms.
+     * Its scratch is released before the first measured stamp. */
+    uint8_t *scratch = malloc_uncached_aligned(CHAIN_BUFFER_ALIGNMENT,
+                                              CHAIN_BUFFER_ALIGNMENT + SD_BYTES + 16);
+    if (!scratch)
+        return false;
+    const uint8_t *oracle = bundles[0].oracle;
+    bool ok = prefill_scratch(name, bundles[0].lba, sector, 0, oracle,
+                              scratch + CHAIN_BUFFER_ALIGNMENT);
+    free_uncached(scratch);
+    if (ok)
+        for (unsigned i = 0; i < CHAIN_SLOTS; ++i)
+            duo_poison_destination(bundles[i].ram, oracle + chain_band_begin(i), CHAIN_SLOT_BYTES);
+    return ok;
+}
+#endif
+
+static bool chain_prefill(const char *name
+#ifdef SDOV_CHAIN_SLOTS
+                          , bool slots
+#endif
+                          )
 {
     FIL file;
     if (f_open(&file, "Tensor64 N1.z64", FA_READ) != FR_OK)
         return false;
-    bool ok = chain_read(&file, 1);
-    if (ok) {
+    bool ok = true;
+#ifdef SDOV_CHAIN_SLOTS
+    if (!slots)
+#endif
+    {
+        ok = chain_read(&file, 1);
+    }
+    if (ok
+#ifdef SDOV_CHAIN_SLOTS
+        && !slots
+#endif
+        ) {
         duo_poison_destination(bundles[1].ram, bundles[1].oracle, SD_BYTES);
         duo_poison_destination(bundles[3].ram, bundles[1].oracle, SD_BYTES);
-        ok = chain_read(&file, 0);
     }
+    if (ok)
+        ok = chain_read(&file, 0);
     bool closed = f_close(&file) == FR_OK;
     if (!ok || !closed)
         return false;
     int sector = prefill_source(bundles[0].oracle);
-    if (sector < 0 || !prefill_scratch(name, bundles[0].lba, sector, 0,
-                                      bundles[0].oracle, bundles[0].ram))
+    if (sector < 0)
+        return false;
+#ifdef SDOV_CHAIN_SLOTS
+    if (slots)
+        return chain_prefill_slots(name, sector);
+#endif
+    if (!prefill_scratch(name, bundles[0].lba, sector, 0, bundles[0].oracle, bundles[0].ram))
         return false;
     duo_poison_destination(bundles[0].ram, bundles[0].oracle, SD_BYTES);
     duo_poison_destination(bundles[2].ram, bundles[0].oracle, SD_BYTES);
@@ -39,8 +112,56 @@ typedef struct {
     unsigned bytes_bad, guard_bad, fp_bad, repeat_bad;
 } chain_check;
 
+#ifdef SDOV_CHAIN_SLOTS
+typedef struct {
+    unsigned retained_bad, tail_bad, guard_bad;
+} chain_slot_check;
+
+static void chain_validate_slots(const uint8_t *oracle, chain_slot_check checks[CHAIN_SLOTS])
+{
+    for (unsigned slot = 0; slot < CHAIN_SLOTS; ++slot) {
+        const uint8_t *ram = bundles[slot].ram;
+        const unsigned last_band = BANDS - CHAIN_SLOTS + slot;
+        const unsigned last_wide = GATE_BANDS - CHAIN_SLOTS + slot;
+        const unsigned prefix = chain_band_begin(last_band);
+        const unsigned tail = chain_band_begin(last_wide);
+        for (unsigned i = 0; i < DOWN_BYTES; ++i)
+            checks[slot].retained_bad += ram[i] != oracle[prefix + i];
+        for (unsigned i = DOWN_BYTES; i < CHAIN_SLOT_BYTES; ++i)
+            checks[slot].tail_bad += ram[i] != oracle[tail + i];
+        checks[slot].guard_bad = guard_errors(ram, CHAIN_SLOT_BYTES);
+    }
+}
+
+static unsigned chain_report_destinations(const case_result *r, const char *name, bool slots)
+{
+    unsigned errors = 0;
+    for (unsigned i = 0; i < r->used; ++i) {
+        const event *e = &events[i];
+        if (e->kind != PI_EXPERT && e->kind != PI_LOOKAHEAD && e->kind != RSP_CONSUME)
+            continue;
+        const bool rsp = e->kind == RSP_CONSUME;
+        const unsigned bundle = e->first / BANDS, band = e->first % BANDS;
+        const unsigned start = chain_band_begin(band);
+        const unsigned relative = rsp ? 0 : e->offset - CART_SCRATCH - start;
+        const uint8_t *expected = slots ? bundles[chain_slot(e->first)].ram : bundles[bundle].ram + start;
+        const unsigned bytes = band_size(band);
+        errors += relative > bytes || e->n > bytes - relative ||
+                  (relative <= bytes && e->ram != expected + relative);
+        debugf("SDOV,CHAIN_DEST,case=%s,kind=%s,band=%u,part=%u,ram=0x%08lx,bytes=%u\n",
+               name, rsp ? "rsp" : "pi", e->first, rsp ? 0 : e->part,
+               (unsigned long)(uintptr_t)e->ram, e->n);
+    }
+    return errors;
+}
+#endif
+
 static bool chain_validate(const case_result *r, chain_check checks[DUO_BUNDLES],
-                           uint8_t winners[DUO_BUNDLES][BANDS], const chain_reference *repeat)
+                           uint8_t winners[DUO_BUNDLES][BANDS], const chain_reference *repeat
+#ifdef SDOV_CHAIN_SLOTS
+                           , bool slots, chain_slot_check slot_checks[CHAIN_SLOTS]
+#endif
+                           )
 {
     FIL file;
     if (f_open(&file, "Tensor64 N1.z64", FA_READ) != FR_OK)
@@ -55,10 +176,15 @@ static bool chain_validate(const case_result *r, chain_check checks[DUO_BUNDLES]
         for (unsigned b = source; b < DUO_BUNDLES; b += 2) {
             chain_check *check = &checks[b];
             const unsigned first = b * BANDS;
-            const uint8_t *ram = bundles[b].ram;
-            for (unsigned i = 0; i < SD_BYTES; ++i)
-                check->bytes_bad += oracle[i] != ram[i];
-            check->guard_bad = guard_errors(ram, SD_BYTES);
+#ifdef SDOV_CHAIN_SLOTS
+            if (!slots)
+#endif
+            {
+                const uint8_t *ram = bundles[b].ram;
+                for (unsigned i = 0; i < SD_BYTES; ++i)
+                    check->bytes_bad += oracle[i] != ram[i];
+                check->guard_bad = guard_errors(ram, SD_BYTES);
+            }
             rsp_gated_reference reference;
             rsp_gate_bad[b] = rsp_gated_check(b, rsp_logits + first, &reference);
             check->fp_bad = rsp_gate_bad[b];
@@ -93,6 +219,10 @@ static bool chain_validate(const case_result *r, chain_check checks[DUO_BUNDLES]
             }
             ok &= verified == BANDS;
         }
+#ifdef SDOV_CHAIN_SLOTS
+        if (slots && source == (DUO_BUNDLES - 1) % 2)
+            chain_validate_slots(oracle, slot_checks);
+#endif
     }
     return f_close(&file) == FR_OK && ok;
 }
@@ -121,11 +251,17 @@ static bool chain_measure(const char *name, bool chain, chain_reference *repeat
 #ifdef SDOV_CHAIN_WATCH
                           , bool record
 #endif
+#ifdef SDOV_CHAIN_SLOTS
+                          , bool slots
+#endif
                           )
 {
     duo_result d = {.chain = chain, .gated = true, .look = true};
 #ifdef SDOV_CHAIN_WATCH
     d.record = record;
+#endif
+#ifdef SDOV_CHAIN_SLOTS
+    d.slots = slots;
 #endif
     case_result *r = &d.common;
     disable_interrupts();
@@ -162,10 +298,20 @@ static bool chain_measure(const char *name, bool chain, chain_reference *repeat
     memset(rsp_bad, 0, sizeof(rsp_bad));
     memset(rsp_gate_bad, 0, sizeof(rsp_gate_bad));
     bool disarmed = clean && !list_active && !fast_armed && !timing_tuned;
+#ifdef SDOV_CHAIN_SLOTS
+    chain_slot_check slot_checks[CHAIN_SLOTS] = {0};
+    bool verified = ok && disarmed && chain_validate(r, checks, winners, repeat, slots, slot_checks);
+#else
     bool verified = ok && disarmed && chain_validate(r, checks, winners, repeat);
+#endif
     unsigned bytes_bad = 0, fp_bad = 0, repeat_bad = 0;
     debugf("SDOV,CASE,case=%s,bg=0,full=0,look=1,start=%lu\n", name, (unsigned long)r->start);
     report_events(r, name, 0);
+#ifdef SDOV_CHAIN_SLOTS
+    const unsigned dest_bad = chain_report_destinations(r, name, slots);
+#else
+    const unsigned dest_bad = 0;
+#endif
     for (unsigned i = 0; i < d.releases; ++i) {
         const chain_release *rel = &d.release[i];
         debugf("SDOV,CHAIN_RELEASE,case=%s,first=%u,jobs=%u,band=%u,head=%u,ack=%u\n",
@@ -196,7 +342,18 @@ static bool chain_measure(const char *name, bool chain, chain_reference *repeat
                (unsigned long)check->end, check->bytes_bad, check->guard_bad,
                check->fp_bad, encoded, check->repeat_bad);
     }
-    unsigned errors = !ok + !disarmed + !verified + (bytes_bad != 0) + (fp_bad != 0) +
+#ifdef SDOV_CHAIN_SLOTS
+    if (slots && verified)
+        for (unsigned slot = 0; slot < CHAIN_SLOTS; ++slot) {
+            const chain_slot_check *check = &slot_checks[slot];
+            bytes_bad += check->retained_bad + check->tail_bad + check->guard_bad;
+            debugf("SDOV,SLOT_CHECK,case=%s,slot=%u,band=%u,tail_band=%u,retained_bad=%u,tail_bad=%u,guard_bad=%u\n",
+                   name, slot, DUO_BUNDLES * BANDS - CHAIN_SLOTS + slot,
+                   (DUO_BUNDLES - 1) * BANDS + GATE_BANDS - CHAIN_SLOTS + slot,
+                   check->retained_bad, check->tail_bad, check->guard_bad);
+        }
+#endif
+    unsigned errors = !ok + !disarmed + !verified + (bytes_bad != 0) + (fp_bad != 0) + (dest_bad != 0) +
                       (repeat_bad != 0) + r->overflow +
                       (d.bands != DUO_BANDS || d.pi != 148 || d.calls != 2304 ||
                        d.releases != (chain ? 7 : 6));
@@ -208,9 +365,9 @@ static bool chain_measure(const char *name, bool chain, chain_reference *repeat
         repeat->seen = true;
     }
     debugf("SDOV,CASE_END,case=%s,bg=0,end=%lu,issue=%lu,observe=%lu,total=%lu,polls=%u,"
-           "sd_bad=%u,pi_bad=0,disarmed=%d,overflow=%d,errors=%u,rsp_bad=%u\n",
+           "sd_bad=%u,pi_bad=%u,disarmed=%d,overflow=%d,errors=%u,rsp_bad=%u\n",
            name, (unsigned long)r->end, (unsigned long)r->issue, (unsigned long)r->observe,
-           (unsigned long)(r->end - r->start), r->polls, bytes_bad, disarmed,
+           (unsigned long)(r->end - r->start), r->polls, bytes_bad, dest_bad, disarmed,
            r->overflow, errors, fp_bad);
 #ifdef SDOV_CHAIN_WATCH
     debugf("SDOV,CHAIN_WATCH,case=%s,on=%d,band=%u,head=0,sent=0,pi_status=0x%02lx,"
@@ -228,7 +385,11 @@ static bool chain_measure(const char *name, bool chain, chain_reference *repeat
 static unsigned duo_suite(unsigned *cases)
 {
     static const char *const names[] = {
+#ifdef SDOV_CHAIN_SLOTS
+        "full0", "slots1", "slots2", "full3",
+#else
         "pair0", "chain1", "chain2", "pair3",
+#endif
 #ifdef SDOV_CHAIN_WATCH
         "pair4", "chain5", "chain6", "pair7",
 #endif
@@ -252,13 +413,27 @@ static unsigned duo_suite(unsigned *cases)
                (unsigned long)(uintptr_t)rsp_down[b].codes,
                (unsigned long)(uintptr_t)rsp_down[b].scales);
     for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
+#ifdef SDOV_CHAIN_SLOTS
+        const bool slots = i == 1 || i == 2;
+        if (!chain_allocate_destinations(names[i], slots)) {
+            debugf("SDOV,CHAIN_BUFFER_ERROR,case=%s,reason=rdram_allocation\n", names[i]);
+            return 1;
+        }
+        const unsigned count = slots ? CHAIN_SLOTS : DUO_BUNDLES;
+        if (!chain_prefill(names[i], slots)) {
+            chain_free_destinations(count);
+#else
         if (!chain_prefill(names[i])) {
+#endif
             debugf("SDOV,PREFILL_ERROR,case=%s,bundle=a,reason=chain_prefill\n", names[i]);
             return 1;
         }
         ++*cases;
 #ifdef SDOV_CHAIN_WATCH
         bool ok = chain_measure(names[i], gated_look_case(i), &repeat, gated_look_record(i));
+#elif defined(SDOV_CHAIN_SLOTS)
+        bool ok = chain_measure(names[i], true, &repeat, slots);
+        chain_free_destinations(count);
 #else
         bool ok = chain_measure(names[i], i == 1 || i == 2, &repeat);
 #endif

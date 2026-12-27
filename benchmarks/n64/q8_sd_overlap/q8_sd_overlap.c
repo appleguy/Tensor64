@@ -86,7 +86,12 @@ static bool duo_ready(duo_policy policy, unsigned head, unsigned band)
 enum { SLICE_PREFIX_JOBS = 6, SLICE_PREFIX_SECTORS = 1382 };
 
 #ifdef SDOV_CHAIN
+#ifdef SDOV_CHAIN_SLOTS
+#define CHAIN_ARMS "full0/slots1/slots2/full3"
+enum { CHAIN_SLOTS = 2, CHAIN_SLOT_BYTES = GATE_BYTES };
+#else
 #define CHAIN_ARMS "pair0/chain1/chain2/pair3"
+#endif
 #ifdef SDOV_CHAIN_WATCH
 #define CHAIN_WATCH_ARMS CHAIN_ARMS "/pair4/chain5/chain6/pair7"
 enum { CHAIN_WATCH_BAND = 0 };
@@ -353,6 +358,19 @@ static unsigned band_size(unsigned band)
 {
     return band < GATE_BANDS ? GATE_BYTES : DOWN_BYTES;
 }
+
+#ifdef SDOV_CHAIN_SLOTS
+static unsigned chain_slot(unsigned global_band)
+{
+    return global_band % CHAIN_SLOTS;
+}
+
+static unsigned chain_band_begin(unsigned band)
+{
+    return band < GATE_BANDS ? band * GATE_BYTES :
+           GATE_BANDS * GATE_BYTES + (band - GATE_BANDS) * DOWN_BYTES;
+}
+#endif
 
 static unsigned burst_size(unsigned offset, unsigned remaining)
 {
@@ -731,6 +749,31 @@ int main(int argc, char **argv)
     assert(chain_jobs(false, 2, 0, 22, 2448, 22) == 11);
     assert(!chain_jobs(true, 3, 27, 44, 2448, 44));
     puts("SDOV,HOST_CHAIN,windows=4,bands=112,pi=148,jobs=44,prefix=6,tail=5,pair_barrier=exact");
+#ifdef SDOV_CHAIN_SLOTS
+    unsigned slot_size[CHAIN_SLOTS] = {0};
+    unsigned last_full[CHAIN_SLOTS] = {0}, last_write[CHAIN_SLOTS] = {0};
+    for (unsigned i = 0; i < DUO_BUNDLES * BANDS; ++i) {
+        unsigned slot = chain_slot(i), band = i % BANDS;
+        unsigned start = chain_band_begin(band), bytes = band_size(band), offset = 0;
+        assert(start + bytes <= SD_BYTES && bytes <= CHAIN_SLOT_BYTES);
+        while (offset < bytes) {
+            unsigned fragment = burst_size(CART_SCRATCH + start + offset, bytes - offset);
+            assert(fragment && offset + fragment <= CHAIN_SLOT_BYTES);
+            offset += fragment;
+        }
+        assert(chain_slot(i + 1) != slot);
+        last_write[slot] = i;
+        slot_size[slot] = bytes;
+        if (bytes == CHAIN_SLOT_BYTES)
+            last_full[slot] = i;
+    }
+    for (unsigned slot = 0; slot < CHAIN_SLOTS; ++slot) {
+        assert(last_write[slot] == 110 + slot);
+        assert(last_full[slot] == 98 + slot);
+        assert(slot_size[slot] == DOWN_BYTES);
+    }
+    puts("SDOV,HOST_CHAIN_SLOTS,bands=112,slots=2,bytes=52224,last=110/111,tail=98/99");
+#endif
 #else
     puts("SDOV,HOST_DUO,bands=56,pi=74,jobs=22,dispatch=exact");
 #endif
@@ -902,6 +945,9 @@ typedef struct {
     span time;
     unsigned first, n, offset, part;
     event_kind kind;
+#ifdef SDOV_CHAIN_SLOTS
+    const uint8_t *ram;
+#endif
 #ifdef SDOV_RSP_LOOKAHEAD
     span look_launch, look_join;
     uint32_t look_status;
@@ -2147,6 +2193,9 @@ int main(void)
            ",clear=0x%08lx\n", (unsigned long)(uintptr_t)rsp_consume_clear);
 #ifdef SDOV_CHAIN_WATCH
     debugf("SDOV,CHAIN_WATCH_PLAN,band=%u,control=0x0b,record=0101/1010\n", CHAIN_WATCH_BAND);
+#endif
+#ifdef SDOV_CHAIN_SLOTS
+    debugf("SDOV,CHAIN_SLOTS_PLAN,full=4x1253376,slots=2x52224,guard=16,parity=global,chain=always\n");
 #endif
 #elif defined(SDOV_DUO)
     debugf("SDOV,DUO_PLAN,arms="
