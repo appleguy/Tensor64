@@ -196,7 +196,8 @@ def _watch(rows, case, i, *, scan=False, retire=False, gated=False, chain=False)
             raise ValueError("inconsistent pre-disarm FAST minimum")
         # Reset writes set this field to 31. An unprimed window has no minimum.
         case["fifo_min_halfwords"] = level if r["sampled"] else None
-    all_on = "release" in case or "bridge" in case or "sectors_per_descriptor" in case
+    all_on = ("release" in case or "bridge" in case or
+              ("sectors_per_descriptor" in case and "kernel" not in case))
     on = 1 if all_on else (i & 1) ^ ((i >> 2) & 1)
     if (r["case"] != name or r["start"] != case["origin_count"] or
             r["on"] != on or r["clear"] != 1 or (not chain and r["vi_in"] >> 1 != 89) or r["vi_out"] > 1023):
@@ -370,15 +371,23 @@ def _chain_readback(rows, case, index):
     case["d11_tail_lo"], case["d11_tail_hi"] = jobs[43]["observation_tail_count"]
 
 
-def verify_chain_watch(lines, *, tile=False, partition=False, phase_cuts=False):
+def verify_chain_watch(lines, *, tile=False, partition=False, phase_cuts=False, resident=False):
     result = duo.verify_chain(lines, watch=_chain_readback, tile=tile, partition=partition,
-                              phase_cuts=phase_cuts)
+                              phase_cuts=phase_cuts, resident=resident)
     if not result["timing_usable"]:
         return result
     cases = result["cases"]
     enabled = [c for c in cases if c["watch"]["on"]]
     result["trace_usable"] = all(not c["trace"]["problems"] for c in enabled)
-    if partition or phase_cuts:
+    if resident:
+        _paired_effect(result, enabled, "tile", "resident", "d_last_head")
+        for arm, stats in result["summary"].items():
+            for flag, label in enumerate(("off", "on")):
+                group = [c for c in cases if c["arm"] == arm and c["watch"]["on"] == flag]
+                for k in ("total_count", "consumer_count", "gate_count", "exposed_pi_count",
+                          "d_last_head", "tail_count", "look_count", "polls", "with_kernel"):
+                    stats[label+"_"+k] = mean(c[k] for c in group)
+    if partition or phase_cuts or resident:
         if result["trace_usable"]:
             for arm, stats in result["summary"].items():
                 group = [c for c in enabled if c["arm"] == arm]

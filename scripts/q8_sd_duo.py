@@ -46,6 +46,7 @@ BALANCE_KIND = {"h": "hybrid", "c": "k144", "s": "k160"}
 BALANCE_PARTS = {"hybrid": "102+8x256+230+68", "k144": "144+8x256+256", "k160": "160+8x256+240"}
 BALANCE_END = "SDOV,END,mode=image_c,cases=18,errors=0"
 RESIDENT_NAMES = ("tile0", "resident1", "resident2", "tile3")
+RESIDENT_WATCH_NAMES = RESIDENT_NAMES + ("tile4", "resident5", "resident6", "tile7")
 HOT_BASES = tuple(sd.BASE + j*0x140000 for j in range(4))
 ENDS = tuple(accumulate(n * 512 for n in SECTORS))
 BANDS = len(sd.SIZES)
@@ -751,6 +752,9 @@ CHAIN_PROBE_CLEAR = 0x8003aa00
 RESIDENT_CLEAR = 0x80039800
 RESIDENT_CODE = 0x800ae1a0
 RESIDENT_RAM_MIN = 0xa00b5790
+RESIDENT_WATCH_CLEAR = 0x80039000
+RESIDENT_WATCH_CODE = 0x800ac1a0
+RESIDENT_WATCH_RAM_MIN = 0xa00b3790
 ALL_HOT_CLEAR = 0x8003a800
 ALL_HOT_CODE = 0x800ac1a0
 ALL_HOT_RAM_MIN = 0xa00b3790
@@ -762,6 +766,11 @@ RESIDENT_PLANS = (
     CHAIN_TILE_PLANS[2].replace("serial/tile/tile/serial", "all-tile"),
     "SDOV,CHAIN_RESIDENT_PLAN,arms=" + "/".join(RESIDENT_NAMES) +
     ",preload_base=1536,preload_down=1024,dmem=0/1536/3584,pc=0/8/16,preloads=4/4")
+RESIDENT_WATCH_PLANS = tuple(
+    p.replace("/".join(RESIDENT_NAMES), "/".join(RESIDENT_WATCH_NAMES))
+     .replace("recorder=off", "recorder=0101/1010")
+     .replace(hex(RESIDENT_CLEAR), hex(RESIDENT_WATCH_CLEAR)) for p in RESIDENT_PLANS
+) + ("SDOV,CHAIN_WATCH_PLAN,band=0,control=0x0b,record=0101/1010",)
 ALL_HOT_PLANS = (
     "SDOV,CHAIN_PLAN,arms=" + "/".join(RESIDENT_NAMES) +
     ",windows=4896/7344/4896/7344,jobs=0,bands=112,pi=148,calls=2304,head=0,"
@@ -866,8 +875,8 @@ def _chain_buffers(rows, name, *, tile=False, watch=False, all_hot=False):
         first = PARTITION_RAM_MIN
     elif name in BALANCE_NAMES:
         first = BALANCE_RAM_MIN
-    elif name in RESIDENT_NAMES:
-        first = ALL_HOT_RAM_MIN if all_hot else RESIDENT_RAM_MIN
+    elif name in RESIDENT_WATCH_NAMES:
+        first = ALL_HOT_RAM_MIN if all_hot else RESIDENT_WATCH_RAM_MIN if watch else RESIDENT_RAM_MIN
     mode = "slots" if name in CHAIN_LENGTH_NAMES or tile else name[:-1]
     count, size = (4, ENDS[-1]) if mode == "full" else (2, max(sd.SIZES))
     if next(rows, "") != (f"SDOV,CHAIN_BUFFERS,case={name},mode={mode},count={count},"
@@ -986,7 +995,7 @@ def _chain_activation(rows, name, origin, kernel, cpu, gates):
 
 def _chain_tile(rows, name, hot=False):
     # Counts describe issue order. They give no length for the actual overlap.
-    tiled = CHAIN_PROBE_NAMES + PARTITION_NAMES + PHASE_NAMES + BALANCE_NAMES + RESIDENT_NAMES
+    tiled = CHAIN_PROBE_NAMES + PARTITION_NAMES + PHASE_NAMES + BALANCE_NAMES + RESIDENT_WATCH_NAMES
     mode = "tile" if hot or name in tiled else name[:-1]
     per_band = [24]*16 + [16]*12
     calls, bands = 4*sum(per_band), 4*len(per_band)
@@ -1006,7 +1015,10 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         names, plans, clear = RESIDENT_NAMES, ALL_HOT_PLANS, ALL_HOT_CLEAR
     elif resident:
         tile = slots = True
-        names, plans, clear = RESIDENT_NAMES, RESIDENT_PLANS, RESIDENT_CLEAR
+        if watch:
+            names, plans, clear = RESIDENT_WATCH_NAMES, RESIDENT_WATCH_PLANS, RESIDENT_WATCH_CLEAR
+        else:
+            names, plans, clear = RESIDENT_NAMES, RESIDENT_PLANS, RESIDENT_CLEAR
         layouts = {"k144": CHAIN_CUTS["k144"]}
     elif balance:
         tile = slots = True
@@ -1109,7 +1121,8 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
     for j in range(4):
         slot = sd.record(next(rows, ""), "CHAIN_LAYOUT", "ordinal ram code scale")
         ram = slot["ram"]
-        code = (ALL_HOT_CODE if all_hot else RESIDENT_CODE if resident else BALANCE_CODE if balance else
+        code = (ALL_HOT_CODE if all_hot else RESIDENT_WATCH_CODE if resident and watch else
+                RESIDENT_CODE if resident else BALANCE_CODE if balance else
                 PARTITION_CODE if partition else
                 CHAIN_PROBE_CODE if probes else
                 CHAIN_TILE_WATCH_CODE if tile and watch else CHAIN_TILE_CODE if tile else
@@ -1176,8 +1189,7 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         for src, stats in cases[-1]["upstream"].items():
             if activity.setdefault(src, stats) != stats:
                 raise ValueError("different upstream activity across chain arms")
-    terminal = (sd.JOIN_END if resident else BALANCE_END if balance else END if probes or (partition and not phase_cuts)
-                else sd.END if watch or length else sd.JOIN_END)
+    terminal = f"SDOV,END,mode=image_c,cases={len(names)},errors=0"
     if list(rows) != [terminal]:
         raise ValueError("wrong four-expert terminal")
     extra = dict(preflight=pre, oracle=oracle, layout=layout)

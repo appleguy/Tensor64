@@ -1016,7 +1016,8 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
         if not partition and not all_hot:
             rows.append("SDOV,EXTENT,kind=hybrid,jobs=11")
         for j in range(4):
-            code = (duo.ALL_HOT_CODE if all_hot else duo.RESIDENT_CODE if resident else duo.BALANCE_CODE if balance else
+            code = (duo.ALL_HOT_CODE if all_hot else duo.RESIDENT_WATCH_CODE if resident and watch else
+                    duo.RESIDENT_CODE if resident else duo.BALANCE_CODE if balance else
                     duo.PARTITION_CODE if partition else duo.CHAIN_PROBE_CODE if probes else
                     duo.CHAIN_TILE_WATCH_CODE if tile and coarse else
                     duo.CHAIN_TILE_CODE if tile else 0x800ac1a0 if slots else
@@ -1034,6 +1035,9 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             names = duo.RESIDENT_NAMES
             rows[3:4] = duo.ALL_HOT_PLANS
             check_hot("stage", "load")
+        elif resident and watch:
+            names = duo.RESIDENT_WATCH_NAMES
+            rows[3:4] = duo.RESIDENT_WATCH_PLANS
         elif resident:
             names = duo.RESIDENT_NAMES
             rows[3:4] = duo.RESIDENT_PLANS
@@ -1351,7 +1355,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
             rows.append(f"SDOV,CASE_END,{key},end={t & sd.MASK},issue={3*len(releases)},observe={2*polls},"
                         f"total={t-origin},polls={polls},sd_bad=0,pi_bad=0,disarmed=1,overflow=0,errors=0,rsp_bad=0")
             if coarse:
-                on = 1 if partition else (case_no & 1) ^ (case_no >> 2)
+                on = 1 if partition and not resident else (case_no & 1) ^ (case_no >> 2)
                 events.append((t-origin+75, 4, 0x6202))
                 prev, triples = 0, []
                 for ts, kind, value in events:
@@ -1424,7 +1428,7 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
     if balance:
         terminal = duo.BALANCE_END
     if resident:
-        terminal = sd.JOIN_END
+        terminal = sd.END if watch else sd.JOIN_END
     return ("\n".join(rows+[terminal])+"\n").encode()
 
 
@@ -1503,6 +1507,7 @@ class Capture(unittest.TestCase):
                        "sd-chain-phase": b"T64STATUS1T64WORK1sd-chain-phase",
                        "sd-chain-balance": b"T64STATUS1T64WORK1sd-chain-balance",
                        "sd-chain-resident": b"T64STATUS1T64WORK1sd-chain-resident",
+                       "sd-chain-resident-watch": b"T64STATUS1T64WORK1sd-chain-resident-watch",
                        "sd-chain-all-hot": b"T64STATUS1T64WORK1sd-chain-all-hot",
                        "sd-restart": b"T64STATUS1T64WORK1sd-restart",
                        "sd-phase": b"T64STATUS1T64WORK1sd-phase",
@@ -2456,6 +2461,7 @@ class Capture(unittest.TestCase):
                                ("sd-chain-phase", duo.PHASE_PLANS),
                                ("sd-chain-balance", duo.BALANCE_PLANS),
                                ("sd-chain-resident", duo.RESIDENT_PLANS),
+                               ("sd-chain-resident-watch", duo.RESIDENT_WATCH_PLANS),
                                ("sd-chain-all-hot", duo.ALL_HOT_PLANS),
                                ("sd-chain-probe", duo.CHAIN_PROBE_PLANS)):
             rows = [sd.BOOT, sd.EXTENT_PLAN, "SDOV,WINDOW,offset=4896,sectors=2448", *plans,
@@ -2463,7 +2469,7 @@ class Capture(unittest.TestCase):
                     "SDOV,LOOK_SMOKE,experts=8,repeat_winners=112,repeat_bad=0,errors=0",
                     "SDOV,GATE_SMOKE,experts=8,pairs=4096,codes=4096,scales=128,logits=14336,edge_bad=0,errors=0",
                     sd.RSP_SMOKE, sd.FALLBACK]
-            if fixture in ("sd-chain-resident", "sd-chain-all-hot"):
+            if fixture in ("sd-chain-resident", "sd-chain-all-hot", "sd-chain-resident-watch"):
                 gated = rows[-4:-2]
                 rows[-4:-2] = [
                     *gated, "SDOV,CHAIN_TILE_SMOKE,mode=tile,launches=4608,reads=4608,early=4384,fills=224,drains=224,errors=0",
@@ -2560,6 +2566,23 @@ class Capture(unittest.TestCase):
             self.assertIn(old, raw)
             with self.assertRaises(ValueError):
                 runner.logs.verify("sd-chain-balance", raw.replace(old, new, 1))
+
+    def test_resident_chain_watch_pairs_and_raw_schedule(self):
+        raw = duo_fixture(resident=True, watch=True)
+        result = runner.logs.verify("sd-chain-resident-watch", raw)
+        self.assertTrue(result["trace_usable"])
+        self.assertEqual([len(pair["jobs"]) for pair in result["contrasts"]], [40, 40])
+        self.assertEqual([c["case"] for c in result["cases"] if c["watch"]["on"]],
+                         ["resident1", "tile3", "tile4", "resident6"])
+        self.assertEqual(result["recorder_effect"]["interaction"], {"wall": 0, "head": 0})
+        for arm in result["summary"].values():
+            self.assertEqual(arm["off_total_count"], arm["on_total_count"])
+        for old, new in ((b"on=1,band=0", b"on=0,band=0"),
+                         (b"case=resident6,ordinal=0,kind=base", b"case=tile4,ordinal=0,kind=base"),
+                         (b"control=0x0b\nTE", b"control=0x09\nTE")):
+            self.assertIn(old, raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify("sd-chain-resident-watch", raw.replace(old, new, 1))
 
     def test_all_hot_cart_ranges_and_untimed_guard_checks(self):
         raw = duo_fixture(all_hot=True)
