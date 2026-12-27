@@ -16,6 +16,22 @@ _Static_assert(SD_BYTES == GATE_BANDS * GATE_BYTES + DOWN_BANDS * DOWN_BYTES,
 _Static_assert(CART_SCRATCH + SD_BYTES <= 0x03800000 && CART_SCRATCH >= 1024 * 1024,
               "scratch must clear the dedicated ROM and USB reserve");
 
+#if defined(SDOV_ENGINE) || !defined(__mips__)
+/* One previously empty queue, one submitted job, zero wrap. */
+static int engine_status(bool stock, uint32_t raw)
+{
+    if (stock)
+        return raw & (1u << 31) ? 0 : raw & (1u << 30) ? -1 : 1;
+    unsigned head = (raw >> 16) & 63;
+    if (raw >> 28 != 8 || (raw & 63) != 1 || head > 1)
+        return -1;
+    if (head == 1)
+        return raw & (1u << 15) ? -1 : 1;
+    return 0;
+}
+#endif
+
+#ifndef SDOV_ENGINE
 static unsigned band_size(unsigned band)
 {
     return band < GATE_BANDS ? GATE_BYTES : DOWN_BYTES;
@@ -108,6 +124,7 @@ static unsigned background_bad(const uint8_t *data)
     }
     return bad;
 }
+#endif
 
 #if defined(SDOV_CONSUMER) || !defined(__mips__)
 enum { CACHE_LINE_BYTES = 16, EMPTY_LIMIT = 512 };
@@ -129,6 +146,13 @@ static __attribute__((noinline)) uint32_t sum_words(const volatile uint32_t *wor
 int main(int argc, char **argv)
 {
     assert(argc == 2);
+    assert(engine_status(false, 0x85008001u) == 0);
+    assert(engine_status(false, 0x80010001u) == 1);
+    assert(engine_status(false, 0x80018001u) < 0);
+    assert(engine_status(false, 0xc0000001u) < 0);
+    assert(engine_status(false, 0x80010002u) < 0);
+    assert(engine_status(true, 0x80000073u) == 0 && engine_status(true, 0x73) == 1);
+    assert(engine_status(true, 0x40000073u) < 0);
     static uint8_t payload[PI_LIMIT];
     FILE *file = fopen(argv[1], "rb");
     assert(file != NULL && fread(payload, 1, sizeof(payload), file) == sizeof(payload));
@@ -248,6 +272,7 @@ typedef struct {
     uint32_t status;
 #endif
 } span;
+#ifndef SDOV_ENGINE
 typedef enum { PUB, HEAD, PI_EXPERT, PI_BACKGROUND
 #ifdef SDOV_CONSUMER
                , CONSUME, IDLE
@@ -284,10 +309,15 @@ typedef struct {
 } case_result;
 
 static event events[RECORD_CAPACITY];
+#endif
 static _Alignas(16) uint32_t ring[4 * RING_SLOTS];
 static uint8_t *oracle, *expert, *background;
 static uint32_t boot_timing[4];
 static bool timing_tuned, list_active, fast_armed;
+#ifdef SDOV_ENGINE
+enum { ENGINE_TRACE = 0x1fff001c, ENGINE_DATA = 0x1ffe1000 };
+static bool engine_recording;
+#endif
 #ifdef SDOV_CADENCE
 static unsigned background_stride;
 _Static_assert(RECORD_CAPACITY >= 2 * JOBS + 37 + BACKGROUND_BYTES / 16384,
@@ -374,6 +404,13 @@ static bool dma(const volatile void *ram, uint32_t cart, unsigned size, bool inp
 
 static bool stop_and_disarm(void)
 {
+#ifdef SDOV_ENGINE
+    if (engine_recording) {
+        if (!cart_write(ENGINE_TRACE, 0x54000000u))
+            return false;
+        engine_recording = false;
+    }
+#endif
     if (list_active) {
         uint32_t status, start = stamp();
         if (!cart_write(SL_CTL, 0))
@@ -471,6 +508,9 @@ finish:
     return reason;
 }
 
+#ifdef SDOV_ENGINE
+#include "q8_sd_engine.inc"
+#else
 static bool add_event(case_result *r, event e)
 {
     if (r->used == RECORD_CAPACITY) {
@@ -873,6 +913,8 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
     return errors == 0;
 }
 
+#endif
+
 static const char *probe_cart(bool *usb_safe)
 {
     uint32_t fast, status;
@@ -890,6 +932,10 @@ static const char *probe_cart(bool *usb_safe)
         *usb_safe = false;
         return "list_not_idle";
     }
+#ifdef SDOV_ENGINE
+    if (!cart_read(ENGINE_TRACE, &status) || status >> 16 != 0x0800)
+        return "recorder_not_idle";
+#endif
     bool present = open_empty_list();
     recovery_disarm();
     return present ? NULL : "list_unsupported";
@@ -912,7 +958,9 @@ int main(void)
     if (usb_safe)
         debug_init_usblog();
     debugf("SDOV,BOOT,scratch=0x02000000,sd_bytes=1253376,rom_offset=0x00060000,vi=320x128x16\n");
-#ifdef SDOV_JOIN
+#ifdef SDOV_ENGINE
+    debugf("SDOV,ENGINE_PLAN,paths=list16/stock16/list1,control=0x09,vi_target=178,poll_us=4\n");
+#elif defined(SDOV_JOIN)
     debugf("SDOV,JOIN_PLAN,background=2097152,burst=32768,guard=16,empty_limit=%u\n", EMPTY_LIMIT);
 #elif defined(SDOV_VOLUME)
     debugf("SDOV,VOLUME_PLAN,background=0/1048576/1572864,burst=32768,guard=16,empty_limit=%u\n", EMPTY_LIMIT);
@@ -961,6 +1009,10 @@ int main(void)
     if (reason) {
         debugf("SDOV,UNSUPPORTED,reason=%s\n", reason);
     } else {
+#ifdef SDOV_ENGINE
+        debugf("SDOV,FILE,lba=%lu,sectors=2448,contiguous=1,block=1\n", (unsigned long)lba);
+        errors = engine_suite(lba, &cases);
+#else
 #ifdef SDOV_JOIN
         static const char *const names[] = {"serial0", "overlap1", "overlap2", "serial3"};
 #elif defined(SDOV_CONSUMER)
@@ -999,6 +1051,7 @@ int main(void)
 #endif
             }
         }
+#endif
     }
     if (mounted)
         debug_close_sdfs();

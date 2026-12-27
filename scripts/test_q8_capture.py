@@ -150,6 +150,31 @@ def phase_fixture(fallback=False, mixed=False, anchor=False, dither=False, holdo
     return ("\n".join(rows) + "\n").encode()
 
 
+def engine_fixture():
+    sd, engine = runner.logs.q8_sd_log, runner.logs.q8_sd_engine
+    lines = [sd.BOOT, engine.PLAN, "SDOV,FILE,lba=4096,sectors=2448,contiguous=1,block=1",
+             engine.WARM]
+    origin = 2**32 - 96
+    for arm in engine.ARMS:
+        for index in range(4):
+            name = f"{arm}_{index}"
+            stock, on = int(arm == "stock16"), int(index in (1, 2))
+            sectors = 1 if arm == "list1" else 16
+            lines += [
+                f"SDOV,ENGINE,case={name},stock={stock},sectors={sectors},on={on},vi_in=179,vi_out=181,"
+                f"setup_lo={origin-500},setup_hi={origin-300},start={origin},posted={origin+25},"
+                f"polls=2,reg=0x{0x8810 if on else 0:04x},stable={on},clear=1",
+                f"MARK,{name},tag=0x6201,lo={origin-80},hi={origin-70}",
+                f"MARK,{name},tag=0x6202,lo=524,hi=544",
+                f"SDOV,POLL,case={name},index=0,lo=194,hi=214,status=0x{0x80000073 if stock else 0x80008001:08x}",
+                f"SDOV,POLL,case={name},index=1,lo=484,hi=504,status=0x{0x73 if stock else 0x80010001:08x}",
+            ]
+            if on:
+                lines += [f"TRC,{name},events=8,lost=0,full=0,control=0x09",
+                          "TE 4:10:25089 5:200:1 5:100:3 5:150:7 5:50:3 5:300:1 5:50:0 4:654:25090"]
+    return ("\n".join(lines + [sd.CADENCE_END]) + "\n").encode()
+
+
 def sd_fixture(cadence=False, consumer=False, empty=1, volume=False, join=False):
     consumer = consumer or volume or join
     sd = runner.logs.q8_sd_log
@@ -413,6 +438,7 @@ class Capture(unittest.TestCase):
                        "consumer": b"T64STATUS1T64WORK1consumer",
                        "volume": b"T64STATUS1T64WORK1volume",
                        "join": b"T64STATUS1T64WORK1join",
+                       "engine": b"T64STATUS1T64WORK1engine",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
                        "holdout": b"T64STATUS1T64WORK1holdout",
@@ -626,6 +652,43 @@ class Capture(unittest.TestCase):
             runner.logs.verify("reduce", text)
         with self.assertRaisesRegex(ValueError, "packing"):
             runner.logs.verify("pack", reducer())
+
+    def test_engine_recorder_and_poll_domains(self):
+        data = self.invoke("engine", output=engine_fixture())["result"]
+        self.assertEqual(len(data["cases"]), 12)
+        c = data["cases"][1]
+        self.assertEqual(tuple(c["release_count"]), (290, 600))
+        self.assertEqual(c["post_to_observation_count"], 575)
+        self.assertEqual(c["trace"]["dat"]["occupied_ns"], 5000)
+        self.assertEqual(c["trace"]["clock_stop"]["occupied_ns"], 500)
+        self.assertEqual(c["trace"]["dat_end_to_dma_end_ns"], 500)
+        self.assertLess(c["trace"]["release_tail_ns"][0], 0)
+        self.assertGreater(c["trace"]["release_tail_ns"][1], 0)
+        self.assertEqual(data["summary"]["stock16"]["clean_traces"], 2)
+        self.invoke("idle", output=IDLE, start="engine", after=self.out / "capture.json")
+
+    def test_engine_bad_completion_or_wrong_transfer(self):
+        raw = engine_fixture()
+        for old, new in ((b"0x80008001", b"0x80010001"), (b"0x80010001", b"0x80018001"),
+                         (b"0x00000073", b"0x40000073"), (b"0x80000073", b"0x00000073"),
+                         (b"reg=0x8810", b"reg=0x8812"), (b"vi_in=179", b"vi_in=180"),
+                         (b"sectors=16", b"sectors=1"), (b"lo=194", b"lo=499"),
+                         (b"control=0x09\nTE", b"control=0x15\nTE"), (b"5:50:0 ", b""),
+                         (b"clear=1", b"clear=0"), (b"distinct=1", b"distinct=0")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                runner.logs.verify("engine", raw.replace(old, new, 1))
+
+    def test_engine_missing_edges_do_not_become_zero_cost(self):
+        raw = engine_fixture().replace(b"5:50:0 ", b"0:50:0 ")
+        data = runner.logs.verify("engine", raw)
+        self.assertEqual(data["summary"]["list1"]["off_count"], 600)
+        self.assertEqual(data["summary"]["stock16"]["clean_traces"], 0)
+        self.assertIsNone(data["summary"]["list16"]["release_tail_ns"])
+        self.assertTrue(data["cases"][1]["trace"]["problems"])
+        sd = runner.logs.q8_sd_log
+        raw = "\n".join([sd.BOOT, runner.logs.q8_sd_engine.PLAN,
+                         "SDOV,UNSUPPORTED,reason=sc64_signature", sd.FALLBACK, ""])
+        self.assertFalse(runner.logs.verify("engine", raw.encode())["timing_usable"])
 
     def test_sd_paged_replay_and_explicit_restore(self):
         data = self.invoke("sd", output=sd_fixture().replace(b"\n", b"\n\0"))
