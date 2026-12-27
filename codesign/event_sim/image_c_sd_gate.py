@@ -13,7 +13,8 @@ GATE_AFTER = (15, 43)
 IDLE_COUNT = 2344
 
 
-def replay(case, gate_count, *, second_gate_count=None):
+def replay(case, gate_count, *, second_gate_count=None, lookahead=True,
+           publication_feedback=True):
     """Price legal host actions against observed HEAD stamps as visibility proxies."""
     ends = tuple(accumulate(n * 512 for n in HYBRID_SECTORS))
     fences = tuple(_head_index(cut, ends) + 1 for cut in accumulate(EXPERT_BANDS))
@@ -66,14 +67,14 @@ def replay(case, gate_count, *, second_gate_count=None):
             batches.append(now)
             # B can wait behind A service. The observed A terminal HEAD
             # supplies a proxy boundary, and B media is otherwise fixed.
-            delay = max(0, now - observed_proxy[10])
+            delay = max(0, now - observed_proxy[10]) if publication_feedback else 0
             observed_proxy[11:] = [t + delay for t in observed_proxy[11:]]
             sent += 6
         if sent == 17 and offset >= ends[-1]:
             now += publications[2]["count"]
             batches.append(now)
             # A late second publication can exhaust the first B batch.
-            delay = max(0, now - observed_proxy[16])
+            delay = max(0, now - observed_proxy[16]) if publication_feedback else 0
             observed_proxy[17:] = [t + delay for t in observed_proxy[17:]]
             sent += 5
 
@@ -95,7 +96,8 @@ def replay(case, gate_count, *, second_gate_count=None):
             poll()
             if part + 1 < len(parts[index]):
                 publish_b()
-        carried = band + 1 < len(fences) and head >= expert * 11 + fences[band + 1]
+        carried = (lookahead and band + 1 < len(fences)
+                   and head >= expert * 11 + fences[band + 1])
         if carried:
             prefixes.append(index + 1)
             now += launch
