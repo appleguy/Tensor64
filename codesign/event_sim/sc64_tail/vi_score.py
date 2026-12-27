@@ -92,15 +92,44 @@ def score(data, forecast):
                 first_complete=sum(r["head"] == 8 for r in rows))
 
 
+def crossover(near, far, forecast):
+    """Change only the displayed MiB, keeping PI destinations and phase fixed."""
+    a = score(near, forecast)
+    b = score(far, dict(forecast, high_196=forecast["low_196"]))
+    for x, y in zip(a["rows"], b["rows"], strict=True):
+        if (any(x[k] != y[k] for k in ("address", "lengths", "case", "target"))
+                or dict(x["config"], origin=x["origin"]+0x100000) != y["config"]
+                or x["address"] >> 20 != (x["origin"] >> 20) - int(x["dram"] == "low")):
+            raise ValueError("display shift or matched PI calendar not observed")
+    effect = {}
+    for metric, contrast in a["contrast"].items():
+        control = b["contrast"][metric]
+        ticks = contrast["interaction"]-control["interaction"]
+        effect[metric] = dict(count=ticks, ms=ticks/TICKS_MS,
+                              mirrored=[x-y for x,y in zip(contrast["mirrored"], control["mirrored"])])
+    return dict(near=a, far=b, effect=effect, prediction_error=effect["done"]["count"]-a["predicted"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("comparison", type=Path)
     parser.add_argument("forecast", type=Path)
     parser.add_argument("--metrics", type=Path)
+    parser.add_argument("--far", type=Path, help="matched eight cases with display origin one MiB higher")
     args = parser.parse_args()
-    result = score(json.loads(args.comparison.read_text()),
-                   json.loads(args.forecast.read_text())["first_four"])
-    if args.metrics:
+    data = json.loads(args.comparison.read_text())
+    forecast = json.loads(args.forecast.read_text())["first_four"]
+    result = crossover(data, json.loads(args.far.read_text()), forecast) if args.far else score(data, forecast)
+    if args.metrics and args.far:
+        scalars = {f"{k}_difference":v["count"] for k,v in result["effect"].items()}
+        scalars["prediction_error"] = result["prediction_error"]
+        for arm_name in ("near", "far"):
+            row = result[arm_name]
+            scalars[arm_name+"_first_complete"] = row["first_complete"]
+            scalars[arm_name+"_predicted"] = row["predicted"]
+            scalars.update({f"{arm_name}_{k}":v["interaction"] for k,v in row["contrast"].items()})
+        args.metrics.write_text(json.dumps(scalars, indent=2)+"\n")
+    elif args.metrics:
         scalars = {k:result[k] for k in ("first_complete","predicted","interaction_error")}
         for field, row in result["contrast"].items():
             scalars.update({f"{field}_{k}":v for k,v in row.items() if isinstance(v, (int,float))})
