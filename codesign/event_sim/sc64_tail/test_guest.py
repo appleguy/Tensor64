@@ -14,6 +14,7 @@ from .phase_chain import average_dat, residuals
 from .resident_chain import dense_costs, transform
 from .resident_score import groups, compute_profile, paired
 from .window_service import isolated_service
+from .window_diagnostics import decision
 
 
 def serial():
@@ -54,6 +55,24 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_distinct_decision_uses_the_prior_join_not_later_consumption(self):
+        phys = dict(transfers=[dict(index=47, end=85), dict(index=47, end=100)],
+                    poll_spans=[dict(lo=87, hi=90, reason="pi", head=18),
+                                dict(lo=102, hi=112, reason="join", head=18),
+                                dict(lo=200, hi=210, reason="consume", head=19)],
+                    launch_ids=[], consumer_spans=[dict(start=115)]*48,
+                    trace=dict(jobs=[dict(endpoint_count=[117, 120])]*19))
+        result = decision(phys, 48, 160, True)
+        self.assertEqual(result["poll_minus_raw"], [-18, -5])
+        self.assertEqual(result["required"], 19)
+        self.assertFalse(result["hit"])
+        phys["launch_ids"] = [48]
+        with self.assertRaises(ValueError):
+            decision(phys, 48, 160, True)
+        chip = dict(transfers=phys["transfers"], polls=[dict(kind=3, lo=121, hi=131, new=19)],
+                    launch_ids=[48], jobs=[dict(raw_close=120)]*19)
+        self.assertEqual(decision(chip, 48, 160, False)["poll_minus_raw"], [1, 11])
+
     def test_held_out_profile_leaves_poll_and_pi_decisions_to_chip(self):
         cases = [dict(arm=a, sectors_per_descriptor=shape(144),
                       preloads=[None]*8 if a == "resident" else [], observed_ticks=[123],

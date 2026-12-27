@@ -244,4 +244,14 @@ python3 -B window_service.py "$BUILD" "$PRIOR" "$ISOLATED" "$COMPUTE" --score "$
 
 Use the resident chain forecast for PRIOR, the six-window phase capture for ISOLATED, and the unrecorded K144 tile/resident comparison for COMPUTE. WATCH is its paired recorder capture and DISTINCT is the CDEF chain. For ABAB, the optional control reads the older observed-tile and observed-resident logs from the preceding comparison. This keeps compute fixed when measuring the effect of substituting a new service table. ABAB is diagnostic. Save the forecast before consuming any CDEF result. Preserve raw clock bounds separately from guest read delay.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259, .266 and .283
+## Distinct-window diagnostic
+
+After scoring the forecast, exchange just the observed DAT durations, just the 112 consumer and four gate intervals, then both. The model still chooses every poll, transfer and publication. For K160 the first read after the preceding band's last transfer controls whether the next fragment can overlap. Compare its interval with the raw close bracket. The read after the consumer cannot authorize a launch in that consumer.
+
+```sh
+python3 -B window_diagnostics.py "$BUILD" "$FORECAST" "$COMPUTE" "$DISTINCT" --prepare
+(cd "$BUILD" && sh /path/to/resident_chain.sh --distinct)
+python3 -B window_diagnostics.py "$BUILD" "$FORECAST" "$COMPUTE" "$DISTINCT"
+```
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181, .185, .189, .195, .208, .229, .237, .239, .248, .259, .266, .283 and .311

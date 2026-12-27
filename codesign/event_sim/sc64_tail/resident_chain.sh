@@ -16,7 +16,15 @@ case "${1:-}" in
     "") group=rsp ;;
     --score) group=observed ;;
     --windows) group=windows ;;
-    *) echo 'expected no argument, --score or --windows' >&2; exit 2 ;;
+    --distinct)
+        for mode in dat host both; do
+            run_case "distinct-k144-$mode" 144 &
+            pid=$!
+            run_case "distinct-k160-$mode" 160
+            wait "$pid"
+        done
+        exit 0 ;;
+    *) echo 'expected no argument, --score, --windows or --distinct' >&2; exit 2 ;;
 esac
 run_case "$group-tile" &
 pid=$!
