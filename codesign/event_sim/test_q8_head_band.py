@@ -1,0 +1,39 @@
+import unittest
+
+from .q8_head_band import CPU_TERMS, layout, predict
+
+
+class Q8HeadBand(unittest.TestCase):
+    def test_layout_and_traffic(self):
+        band = layout()
+        self.assertEqual(band["calls"], 48)
+        self.assertEqual(band["dmem"], {
+            "activation": (0, 512), "weight": (512, 2048), "output": (2560, 256),
+        })
+        self.assertEqual(band["band_bytes"], 104448)
+        self.assertEqual(band["scale_bytes_per_call"], 128)
+        self.assertEqual(band["unique_activation_bytes"], 1536)
+        self.assertEqual(band["activation_dma_bytes"], 24576)
+        self.assertEqual(band["output_dma_bytes"], 12288)
+        self.assertEqual(band["runtime_weight_transposition_bytes"], 0)
+        self.assertEqual(band["tied_embedding_raw_row_bytes"], 816)
+        self.assertEqual(band["tied_embedding_interleaved_group_bytes"], 6528)
+
+    def test_unpriced_and_cpu_scope(self):
+        partial = predict((517, 517))
+        self.assertIsNone(partial["complete_resident_ticks"])
+        self.assertNotIn("weight_copy", partial["unpriced_cpu"])
+        cpu = dict.fromkeys(CPU_TERMS, (0, 0))
+        cpu.update(quantize=(11, 11), controller=(3, 3))
+        complete = predict((517, 517), cpu)
+        self.assertEqual(complete["complete_resident_ticks"],
+                         tuple(t + 11 + 48 * 3 for t in partial["resident_subtotal_ticks"]))
+        self.assertEqual(complete["unpriced_cpu"], [])
+
+    def test_pi_is_external_and_counts_each_plane_once(self):
+        resident = predict((517, 517))
+        packed = predict((517, 517), pi=(49.33, 2, False))
+        separate = predict((517, 517), pi=(49.33, 2, True))
+        self.assertEqual(resident["external_pi_ticks"], 0)
+        self.assertEqual(packed["resident_subtotal_ticks"], separate["resident_subtotal_ticks"])
+        self.assertIn(separate["external_pi_ticks"] - packed["external_pi_ticks"], (93, 94))
