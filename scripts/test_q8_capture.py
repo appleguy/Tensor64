@@ -1594,6 +1594,7 @@ class Capture(unittest.TestCase):
                        "full-resident": b"T64STATUS1T64WORK1full-resident",
                        "head-sd": b"T64STATUS1T64WORK1head-sd",
                        "head-banks": b"T64STATUS1T64WORK1head-banks",
+                       "pi-window": b"T64STATUS1T64WORK1pi-window",
                        "pace": b"T64STATUS1T64WORK1pace",
                        "anchor": b"T64STATUS1T64WORK1anchor",
                        "dither": b"T64STATUS1T64WORK1dither",
@@ -1984,6 +1985,39 @@ class Capture(unittest.TestCase):
         self.assertLess(result["summary"]["raw_shift_lo"], 0)
         self.assertGreater(result["summary"]["raw_shift_hi"], 0)
         self.assertEqual([len(c["trace"]["jobs"]) for c in result["cases"]], [33]*4)
+
+    def test_window_fallback_earns_no_timing(self):
+        window = runner.logs.q8_window_log
+        raw = ("Q8PIPE,IMAGE,mode=fallback,boot=0x03071240,tuned=0x000f0028,fast_raw=0,trace_raw=0,ok=1\n"
+               + window.PLAN + "\nMIX,UNSUPPORTED,reason=sc64_signature\n"
+               "MIX,END,mode=fallback,cases=0,errors=0\nQ8PIPE,END,pass=1,errors=0\nQ8,END,pass=1,errors=0\n")
+        result = runner.logs.verify("pi-window", raw.encode())
+        self.assertFalse(result["timing_usable"] or result["trace_usable"])
+
+    def test_window_fragment_join_order_across_wrap(self):
+        w = runner.logs.q8_window_log
+        fragments = list(w.fragments())
+        self.assertEqual(len(fragments), 43)
+        self.assertEqual(fragments[29][:3], (22, 0x10087000+22*52224, 0x3b000+22*0xd000))
+        self.assertEqual(sum(f[-1] for f in fragments), 32*52224)
+        self.assertTrue(all(cart%131072+size <= 131072 for _, cart, _, size in fragments))
+        origin = 2**32 - 50000
+        def tick(t):
+            return (origin+100+t) & w.MASK
+        item = dict(origin_count=origin, post_count=100, first_poll=100+w.OBSERVE+20,
+                    guest_count=100+w.OBSERVE+42, polls=[dict(head=7)])
+        pi = []
+        for i in range(43):
+            start = i*30000+20 if i < 29 else w.SECOND+(i-29)*30000+20
+            pi.append(dict(zip(w.PI_KEYS, [tick(start+n) for n in (0, 5, 10, 15, 29800)])))
+        times = dict(stage_lo=tick(-500), stage_hi=tick(-250), first_done=pi[28]["join_hi"],
+                     second_lo=tick(w.SECOND+2), second_done=pi[-1]["join_hi"],
+                     observe_lo=tick(w.OBSERVE+3), second_late=20, observe_late=20)
+        for field in ("second_late", "first_done", "observe_late"):
+            with self.assertRaises(ValueError):
+                w._join(dict(item), dict(times, **{field: 0}), [dict(f) for f in pi])
+        w._join(item, times, pi)
+        self.assertEqual((item["first_head"], item["first_sample"]), (7, w.OBSERVE+20))
 
     def test_dense_independent_bank_cut_and_wrap(self):
         result = self.invoke("head-banks", output=head_sd_fixture(True))["result"]
