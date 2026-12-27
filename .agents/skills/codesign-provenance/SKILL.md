@@ -4,21 +4,49 @@ description: Use when calibrating Tensor64 codesign simulation, comparing worklo
 ---
 # Tensor64 codesign provenance
 
-Read `docs/CURRENT_PROGRAM_STATUS.md` and
-`docs/CODESIGN_EXECUTION_CURSOR.md` before changing model assumptions.
-Keep separate axes for physical-console measurements, Ares emulation, host
-benchmarks, simulator predictions, and trained-model quality.
+Use the current project assignment and measured profiles. The program status
+and execution cursor in `docs/` are historical. Distinguish physical timing,
+emulator counters, host arithmetic, model-quality checks and predictions.
+Keep raw captures and model assets in their assigned stores. Publish
+reproducible code and non-sensitive aggregates. Coordinate compute with Infra.
 
-Record simulator code revision, calibration dataset asset IDs and digests,
-feature-domain coverage, extrapolation flags, held-out validation, confidence
-intervals, hardware source and numerical contract for every derived result.
-Do not optimize to one workload or presume Falcon exact output for other
-candidate architectures.
+## From a solver choice to a bench result
 
-Private simulator runs belong under the Mac-owned asset store, not GitHub.
-The public checkout may contain reproducible model code, aggregate analyses,
-schemas and non-sensitive source references. WRX80 (Linux) executes
-heavy compute to local scratch; Mac Pro owns repository and catalog writes.
+1. Name the alternatives and what observation could change the choice.
+   Separate service times from exposed time after overlap. Try the uncertain
+   term at plausible extremes. If the choice can change, send a matched test
+   to the [physical operator](../physical-evidence/SKILL.md) while continuing
+   independent work. Include useful controls in the same authorized run.
+2. Before seeing the result, record the linked revision, input, shape,
+   representation, residency, cache and VI state, timing boundaries, units,
+   assumptions and predicted components. Keep candidate and baseline on the
+   same inputs. Label extrapolations, missing terms and previous exceptions.
+3. Compare each observed interval with its own prediction. Retain both and
+   their signed difference. A residual shared by all arms suggests a common
+   cost. A change between arms can isolate the differing work. Test that
+   interpretation before assigning the residual to a device or pipeline.
+4. Feed the correction into the matching Tick resource and rerun the solver
+   on the affected choices. Check a different shape, input or schedule for
+   transfer. Keep failures, scope and the next useful measurement visible.
+   Record what changed in the decision, including when the winner stayed put.
+
+### Example with the resident Q8 head
+
+- Keep Count ticks, CPU cycles and RSP clocks distinct. The CPU interval
+  around a launch and wait includes controller and completion observation.
+  The output helper includes cache service. Avoid charging either twice.
+- Compare `sp_in + run_wait + sp_out + reduce` with
+  `band_total - setup - winner` on the same pass. Vector quantization
+  and writeback occur once per output. The compact 32,000-row scan has 250
+  bands. Include the global merge and only the reads required by the layout.
+- A RAM-only band cannot measure cart service. Separate controller costs
+  from transfer curves. Powers of two may accelerate an FP multiply.
+  Preserve a representative non-dyadic case to check generalization.
+- [Replay and head comparison](../../../benchmarks/n64/tinybrain/V6-REPLAY.md)
+  compares the same normalized vector and route history before testing
+  independent continuations. A token change forks the two histories. Count
+  later differences in that run as generation drift. Preserve the original
+  threshold on fresh prompts and report missed ranks, triggers and stop IDs.
 
 ## Scoring and host-oracle numerics
 - x5v6 timing is scored with `codesign/tools/score_sol10_v3_predictions_v1.session_metrics` (trace wall = mean of

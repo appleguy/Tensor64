@@ -1,19 +1,52 @@
 ---
 name: physical-evidence
-description: Use when analyzing, capturing, validating, or documenting actual Nintendo 64 SummerCart64 hardware runs and telemetry.
+description: Use to choose, submit, capture or analyze a physical N64 or SummerCart64 measurement, including hardware checks of Tick predictions and solver choices.
 ---
 # Tensor64 physical evidence
 
-Physical measurements are the timing authority; Ares traces and host tests are
-NOT equivalent. Read `AGENTS.md`, `docs/CODESIGN_EXECUTION_CURSOR.md` and
-`docs/PHYSICAL_N64_BENCHMARK_LADDER.md` first.
+Use the current assignment, operator handoff and holds. The old execution
+cursor and [benchmark ladder](../../../docs/PHYSICAL_N64_BENCHMARK_LADDER.md)
+explain historical tests. Check the deployed helper before relying on it.
 
-Use the Mac Pro single-writer physical controller, observe SC64 locking and
-power-cycle requirements, and keep failed or incomplete runs distinguishable.
-Do not touch a running capture without coordination. Before repository access
-run `scripts/check_upstream_main_only.sh`.
+## Use the console when it can help
 
-Preserve raw save files, ROM/ELF hashes, toolchain versions, hardware revision,
+Look for an unresolved choice that a bench result could change. Bring the
+smallest useful case to the physical operator as soon as it is runnable.
+Prepare the next case while the current one runs. Group compatible cases
+within the same authorized setup. If one case is blocked, check whether
+another useful case fits the current scope. Surface the specific blocker.
+An idle lock snapshot says nothing about permission or long-run utilization.
+
+Console owns integration. Sim supplies a prediction before results, and the
+kernel writer supplies the exact linked workload and numerical oracle.
+Only the designated hardware operator handles the reservation, device,
+capture and agreed restoration. Use the existing queue and session lock.
+Keep holds on cards, saves, power, boot selection, releases and other work.
+An emulator pass, an empty queue and a submitted ROM confer no permission.
+
+Give the operator the source revision, exact ROM and hash, frozen input,
+mode, instructions for the interval being timed, expected output and stop
+marker, and the agreed end state. For an interrupted or failed run, preserve
+the partial trace and observed state. Record who owns recovery.
+
+## Check the actual entry point
+
+- Inspect upload, save handling, timeout, retry and cleanup together. The
+  N1 launcher's power fallback and a default session's park on teardown
+  can change the board even when the requested test uses only RAM.
+  An AUX boot also depends on the currently running guest. Account for
+  autonomous guest crash recovery separately from host cleanup.
+- For a USB-only fixture check the actual success line and all preceding
+  records with its own parser. The [Q8 reducer](../../../benchmarks/n64/tinybrain/verify_q8_band.py)
+  ends with `Q8,END,pass=1,errors=0`. Other benchmarks have different
+  markers. Retain raw bytes on errors. Never infer a physical result from
+  replaying a saved log or running Ares.
+- Send the capture and configuration back to Sim. Compare matching intervals
+  using [the calibration workflow](../codesign-provenance/SKILL.md).
+  Update the relevant skill when a measurement or failure changes how to run
+  the next test.
+
+Preserve any authorized raw save captures, ROM/ELF hashes, toolchain versions, hardware revision,
 UTC capture timestamp, extractor, parameters, console state and uncertainties.
 Never infer physical timing from simulated or host results. Future private
 capture payloads must not be committed to GitHub; historical tracked evidence
