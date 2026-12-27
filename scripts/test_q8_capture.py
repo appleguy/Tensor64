@@ -607,15 +607,32 @@ class Capture(unittest.TestCase):
             self.addCleanup(change.stop)
 
     def invoke(self, name="reduce", *, output=None, start="idle", fault=None,
-               after=None, rejected=None, resume=None, silent=None, serial="SC64TEST", label=None):
+               after=None, rejected=None, resume=None, silent=None, silent_idle=None, serial="SC64TEST", label=None):
         self.out = self.root / ("case-" + (label or name))
         self.link = FakeLink(self.images[start], reducer() if output is None else output, fault)
         args = SimpleNamespace(fixture=name, action="restore" if name == "idle" else "capture",
                                serial=serial, rom=self.root / name, timeout=2, after=after,
                                out=self.out, after_rejected_split=rejected, resume_staged=resume,
-                               resume_silent_mixed=silent)
+                               resume_silent_mixed=silent, after_silent_checkpoint=silent_idle)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
+
+    def test_checkpoint_second_timeout_returns_to_idle(self):
+        with self.assertRaises(TimeoutError):
+            self.invoke("checkpoint", fault="header_only")
+        original = self.out / "capture.json"
+        with self.assertRaises(ValueError):
+            self.invoke("idle", start="checkpoint", silent_idle=original, output=IDLE, label="first_only")
+        with self.assertRaises(TimeoutError):
+            self.invoke("checkpoint", start="checkpoint", silent=original, label="second", fault="header_only")
+        second = self.out / "capture.json"
+        with self.assertRaises(ValueError):
+            self.invoke("idle", start="checkpoint", silent_idle=second, fault="resident", label="changed")
+        self.assertFalse(self.link.aux)
+        result = self.invoke("idle", start="checkpoint", silent_idle=second, output=IDLE)
+        self.assertEqual(self.link.aux, [runner.PING, runner.HALT, runner.REBOOT])
+        self.assertEqual(result["state"], "idle")
+        self.assertEqual(result["failed_checkpoint_receipt"], str(second))
 
     def test_checkpoint_silent_boot(self):
         with self.assertRaises(TimeoutError):

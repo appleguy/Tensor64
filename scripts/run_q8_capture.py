@@ -269,30 +269,42 @@ def run(args, *, session, serial, revision, physical=False):
                    started_utc=utc(), state="unverified", serial=args.serial, target=target,
                    reservation=os.environ.get("T64_SC64_RESERVATION_NAME"),
                    revision=revision, automatic_restore=False, config_expected=CONFIG)
-    if args.resume_silent_mixed:
+    silent_idle = getattr(args, "after_silent_checkpoint", None)
+    if args.resume_silent_mixed or silent_idle:
         # The mixed-phase and checkpoint boots had verified bytes and two
         # binary packets but no guest text. A new boot may use the same RAM only
         # after live image, firmware, config, SRAM and AUX echo all match.
-        failed = args.resume_silent_mixed
+        failed = silent_idle or args.resume_silent_mixed
         previous = json.loads(failed.read_text())
-        if (target not in ("mixed", "checkpoint") or args.action != "capture" or
-                previous.get("action") != "capture" or previous.get("start") != "idle" or
-                previous.get("target") != target or previous.get("phase") != "capture" or
+        if silent_idle:
+            # A second boot reached only the screenshot header again. Return
+            # to idle via the usual verified HALT/stage path, never replay it.
+            if (target != "idle" or args.action != "restore" or not previous.get("silent_boot_receipt")
+                    or previous.get("expected_sram") != previous.get("sram_before")
+                    or previous.get("expected_firmware") != previous.get("firmware")):
+                raise ValueError("expected reviewed in-place checkpoint failure")
+            start = "checkpoint"
+            receipt["failed_checkpoint_receipt"] = str(failed)
+        else:
+            if target not in ("mixed", "checkpoint") or args.action != "capture":
+                raise ValueError("unsupported silent boot")
+            start = target
+            receipt["silent_boot_receipt"] = str(failed)
+        if (previous.get("action") != "capture" or previous.get("start") != (start if silent_idle else "idle") or
+                previous.get("target") != start or previous.get("phase") != "capture" or
                 previous.get("status") != "failed" or previous.get("state") != "unresolved" or
                 previous.get("evidence") != mode + "-attempt" or
                 previous.get("serial") != args.serial or previous.get("terminal") or
                 not previous.get("error", "").startswith("TimeoutError:") or
                 previous.get("readback_verified") is not True or
                 previous.get("other_debug_packets") != 2 or
-                (target == "checkpoint" and previous.get("nontext_type_bytes") != {"5:4": 1, "3:16": 1}) or
-                previous.get("rom_zhash") != IMAGES[target][1] or
-                previous.get("rom_bytes") != IMAGES[target][0] or
+                (start == "checkpoint" and previous.get("nontext_type_bytes") != {"5:4": 1, "3:16": 1}) or
+                previous.get("rom_zhash") != IMAGES[start][1] or
+                previous.get("rom_bytes") != IMAGES[start][0] or
                 not previous.get("sram_before") or not previous.get("firmware") or
                 failed.with_name("usb.log").stat().st_size):
             raise ValueError("expected reviewed silent mixed boot or checkpoint timeout")
-        start = target
-        receipt.update(silent_boot_receipt=str(failed), expected_sram=previous["sram_before"],
-                       expected_firmware=previous["firmware"])
+        receipt.update(expected_sram=previous["sram_before"], expected_firmware=previous["firmware"])
     elif args.resume_staged:
         # A completed SDRAM upload was followed by a failed read, before
         # REBOOT. Check the actual resident bytes in a new locked session.
@@ -420,6 +432,8 @@ def main(argv=None, *, source_revision=None):
                                help="reviewed empty mixed-PI or checkpoint timeout, recheck and boot in place")
         else:
             command.set_defaults(resume_silent_mixed=None)
+            prior.add_argument("--after-silent-checkpoint", type=Path,
+                               help="return to idle after reviewed second checkpoint screenshot timeout")
         command.add_argument("--serial", required=True)
         command.add_argument("--rom", required=True, type=Path)
         command.add_argument("--out", required=True, type=Path, help="new evidence directory")
