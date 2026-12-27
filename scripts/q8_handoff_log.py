@@ -38,6 +38,11 @@ DEPTH_PLANS = ("SDOV,HANDOFF_PLAN,arms="+"/".join(DEPTH_NAMES)+
                ",pi=43,second=1610483,router=2252109",
                "SDOV,RANK_PLAN,used=23/31/95/127/63/55/55/63/127/95/31/23")
 DEPTH_END = "SDOV,END,mode=image_c,cases=12,errors=0"
+LONG_NAMES = ("c33_0","l33_1","c43_2","l43_3","c23_4","l23_5",
+              "l23_6","c23_7","l43_8","c43_9","l33_10","c33_11")
+LONG_PLANS = (DEPTH_PLANS[0].replace("/".join(DEPTH_NAMES), "/".join(LONG_NAMES)),
+              "SDOV,RANK_PLAN,used=63/63/127/127/55/55/55/55/127/127/63/63")
+DEEP = frozenset(DEPTH_NAMES + LONG_NAMES)
 
 
 def depth(name):
@@ -46,7 +51,7 @@ def depth(name):
 
 def hot(name):
     """Verified logical prefix length per rank. Ordinals 2 and 3 stay cold."""
-    if name in DEPTH_NAMES:
+    if name in DEEP:
         return int(name[1]), int(name[2]), 0, 0
     a, b = {"cold":(0,0), "discard":(0,0), "hit":(2,2),
             "stack":(2,0), "split":(1,1), "late":(0,2)}[name.rstrip("0123456789")]
@@ -198,7 +203,7 @@ def finish(case, early):
             continue
         slot, inner = divmod(x["offset"]-LAND, sd.PAGE)
         page = slot//2
-        if case["case"] in DEPTH_NAMES:
+        if case["case"] in DEEP:
             rank = x["index"]//28
             if rank >= 2 or slot not in DEPTH_SLOTS[rank][:hot(case["case"])[rank]]:
                 raise ValueError("read outside selected deep prefix")

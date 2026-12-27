@@ -89,6 +89,7 @@ IMAGES = {
     "sd-rank": (7307264, "8bd1e450cbc5718036fed698ad6f47e48f8c01e2fa25ecbedd79a4e379cb423d"),
     "sd-rank-watch": (7307264, "9a7b3c300e8e7054827c87124bf4c4d2fdb67c38d0e62b0b3d432a9e97f0c179"),
     "sd-depth": (7307264, "2dea7f504cccdc063990d94c8d7d8331da4e9e5664a4deeae18d62c7fe1d5327"),
+    "sd-long": (7307264, "ac04c7cc4577d7411db348befd91f6a48c0bb7250bc87fafdf966b9ac08ec163"),
     "sd-chain-resident-watch": (507904, "46ead962d3354d8da1acb7fb3bd92411f946ab6e155f5ba0d36b4dc8e9a98d8d"),
     "sd-chain-all-hot": (507904, "50f80403aeeae014c60bf850cb78e8396a10efdce4218de640997949821e3097"),
     "sd-duo": (507904, "335d01d9e02158b0b2bf76e0b98007e92ee3ed18aeec7eee4dd537c2d80a71e9"),

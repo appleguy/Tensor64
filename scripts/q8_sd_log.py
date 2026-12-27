@@ -105,14 +105,14 @@ def _consume(r, origin, cal, i):
                 invalidate_count=scan-start, scan_count=end-scan)
 
 
-def _lookahead(rows, name, origin, current, offset, n, earliest, *, during=False, relative=False):
+def _lookahead(rows, name, origin, current, offset, n, earliest, *, during=False, relative=False, part=0):
     """Match the one immediately eligible prefix to the consumer it encloses."""
     pi = record(next(rows, ""), "PI", "case bg kind index part offset bytes start end")
     step = record(next(rows, ""), "RSP_LOOK",
                   "case from to offset bytes launch_lo len launch_hi join_lo join_hi status ok")
     i = current["band"]
     wire = offset if relative else BASE+offset
-    if (pi != dict(case=name, bg=0, kind="expert", index=i+1, part=0, offset=wire,
+    if (pi != dict(case=name, bg=0, kind="expert", index=i+1, part=part, offset=wire,
                    bytes=n, start=step["len"], end=step["join_hi"]) or
             (step["case"], step["from"], step["to"], step["offset"], step["bytes"]) !=
             (name, i, i+1, wire, n) or step["status"] & 7 or step["ok"] != 1):
@@ -123,7 +123,7 @@ def _lookahead(rows, name, origin, current, offset, n, earliest, *, during=False
     if not (earliest <= lo <= issued <= hi <= limit and current["end"] <= wait <= end < 2**31
             and (not during or current["start"] <= lo)):
         raise ValueError("PI lookahead launch or join outside its consumer window")
-    return dict(kind="expert", index=i+1, part=0, offset=BASE+offset, bytes=n,
+    return dict(kind="expert", index=i+1, part=part, offset=BASE+offset, bytes=n,
                 start=issued, end=end, launch_lo=lo, launch_hi=hi, join_lo=wait,
                 status=step["status"], nested_band=i)
 

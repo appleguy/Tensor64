@@ -287,7 +287,7 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
 
     def source_address(ordinal, offset):
         if handoff and offset < pages[ordinal]*sd.PAGE:
-            slot = (handoff.DEPTH_SLOTS[ordinal][offset//sd.PAGE] if name in handoff.DEPTH_NAMES
+            slot = (handoff.DEPTH_SLOTS[ordinal][offset//sd.PAGE] if name in handoff.DEEP
                     else 2*(offset//sd.PAGE)+ordinal)
             return handoff.LAND + slot*sd.PAGE + offset%sd.PAGE
         if pinned and ordinal == 0 and offset < sd.PAGE:
@@ -404,6 +404,8 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
         cold = -1 if hot_slots else bundle - int(hot)
         offset = bridge_state["b_bytes"] if bundle and bridge else 0
         part = int(offset != 0)
+        upper_joined = 0
+        longer_first = handoff and name in handoff.LONG_NAMES and name.startswith("l")
         for band, size in enumerate(sd.SIZES):
             index = bundle*BANDS + band
             end = sum(sd.SIZES[:band+1])
@@ -446,6 +448,12 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 pi.append(dict(kind="expert", index=index, part=part, start=a,
                                end=b, offset=addr, bytes=n))
                 offset += n
+                if upper_joined:
+                    if part or offset+upper_joined != end:
+                        raise ValueError("noncontiguous split PI join")
+                    pi[-1]["band_offset"] = 0
+                    offset += upper_joined
+                    upper_joined = 0
                 part += 1
                 poll("pi")
                 if offset == end:
@@ -516,17 +524,29 @@ def _case(rows, name, sources=None, active=False, tail_min=None, bridge=False, m
                 if len(observed) >= next_fence:
                     addr = source_address(bundle, offset)
                     n = min(sd.BURST, sd.SIZES[band+1], sd.PAGE-addr % sd.PAGE)
+                    # Decide only after the *whole* band's HEAD fence. Remap
+                    # the second cart page independently, including hot/cold.
+                    high = longer_first and sd.SIZES[band+1]-n > n
+                    if high:
+                        addr = source_address(bundle, offset+n)
+                        upper_joined = sd.SIZES[band+1]-n
+                        n = upper_joined
                     during = nested_read is not None
                     carried = sd._lookahead(rows, name, origin, cpu[-1], addr-sd.BASE, n,
                                             nested_read["hi"] if during else previous, during=during,
-                                            relative=bool(hot_slots))
+                                            relative=bool(hot_slots), part=int(bool(high)))
                     if mid and during:
                         mid_transfer = carried
                     pi.append(carried)
                     last = carried["end"]
-                    offset += n
-                    part = 1
-            poll("join" if part else "consume")
+                    if high:
+                        # Keep the contiguous scratch ACK at the band start
+                        # through the poll and next publication decision.
+                        carried["band_offset"] = sd.SIZES[band+1]-n
+                    else:
+                        offset += n
+                        part = 1
+            poll("join" if part or upper_joined else "consume")
             # The following band's PI may be carried across the last up
             # projection. Its ACK and the ordinary poll both precede prep.
             if prepare and band == 15:
@@ -1018,12 +1038,13 @@ def _chain_destinations(rows, name, buffers, transfers, cpu, source_address):
         done = 0
         while done < size:
             p = next(incoming, None)
-            if (p is None or p["index"] != band or p["offset"] != source_address(band // BANDS, start+done)
+            within = p.get("band_offset", done) if p else done
+            if (p is None or p["index"] != band or p["offset"] != source_address(band // BANDS, start+within)
                     or p["bytes"]+done > size):
                 raise ValueError("incorrect destination split")
             r = sd.record(next(rows, ""), "CHAIN_DEST", "case kind band part ram bytes")
             if r != dict(case=name, kind="pi", band=band, part=p["part"],
-                         ram=base+done, bytes=p["bytes"]):
+                         ram=base+within, bytes=p["bytes"]):
                 raise ValueError("misaddressed PI destination")
             if (slots and previous[slot] is not None and p.get("launch_lo", p["start"]) < previous[slot]
                     or p["end"] > consume["start"]):
@@ -1113,7 +1134,7 @@ def _chain_tile(rows, name, hot=False):
 
 def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, probes=False, hot=False,
                  partition=False, phase_cuts=False, balance=False, resident=False, all_hot=False,
-                 distinct=False, prefix=False, handoff=None, rank=False, depth_sweep=False):
+                 distinct=False, prefix=False, handoff=None, rank=False, depth_sweep=False, long_first=False):
     rows = _PeekRows(lines) if probes or handoff else iter(lines)
     resident = resident or prefix or bool(handoff)
     phase_cuts = phase_cuts or distinct
@@ -1126,13 +1147,14 @@ def verify_chain(lines, watch=None, *, slots=False, length=False, tile=False, pr
         if handoff:
             names, clear = handoff.RANK_NAMES if rank else handoff.NAMES, PREFIX_CLEAR
             if depth_sweep:
-                names = handoff.DEPTH_NAMES
+                names = handoff.LONG_NAMES if long_first else handoff.DEPTH_NAMES
             if watch:
                 names = handoff.WATCH_NAMES
             lengths = "/".join(str(handoff.demand(name)) for name in names)
             plans = tuple(p.replace("/".join(PREFIX_NAMES), "/".join(names))
                           .replace("40/39/39/40", lengths)
-                          for p in PREFIX_PLANS[:-1]) + (handoff.DEPTH_PLANS if depth_sweep else
+                          for p in PREFIX_PLANS[:-1]) + (handoff.LONG_PLANS if long_first else
+                                                         handoff.DEPTH_PLANS if depth_sweep else
                                                          handoff.RANK_PLANS if rank else (handoff.PLAN,))
             if watch:
                 plans = tuple(p.replace("recorder=off","recorder="+handoff.WATCH_PATTERN)

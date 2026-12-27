@@ -78,6 +78,7 @@ TERMINALS = {
     "sd-rank": q8_handoff_log.RANK_END,
     "sd-rank-watch": q8_handoff_log.WATCH_END,
     "sd-depth": q8_handoff_log.DEPTH_END,
+    "sd-long": q8_handoff_log.DEPTH_END,
     "sd-chain-resident-watch": q8_sd_log.END,
     "sd-chain-all-hot": q8_sd_log.JOIN_END,
     "sd-restart": q8_sd_log.CADENCE_END,
@@ -135,7 +136,7 @@ def terminals(fixture):
                    "sd-chain-slots", "sd-chain-length", "sd-chain-tile", "sd-chain-tile-watch",
                    "sd-chain-probe", "sd-chain-hot", "sd-chain-partition", "sd-chain-phase", "sd-chain-distinct",
                    "sd-chain-balance",
-                   "sd-chain-resident", "sd-chain-prefix", "sd-handoff", "sd-rank", "sd-rank-watch", "sd-depth",
+                   "sd-chain-resident", "sd-chain-prefix", "sd-handoff", "sd-rank", "sd-rank-watch", "sd-depth", "sd-long",
                    "sd-chain-all-hot", "sd-chain-resident-watch",
                    "sd-restart", "sd-phase", "sd-phase-cross", "sd-phase-split", "sd-phase-holdout"):
         return (TERMINALS[fixture], q8_sd_log.FALLBACK)
@@ -240,8 +241,9 @@ def verify(fixture, data, *, diagnose_splits=False):
         return q8_sd_duo.verify_chain(relevant, handoff=q8_handoff_log, rank=fixture == "sd-rank")
     if fixture == "sd-rank-watch":
         return q8_sd_stream.verify_rank_watch(relevant, q8_handoff_log)
-    if fixture == "sd-depth":
-        return q8_sd_duo.verify_chain(relevant, handoff=q8_handoff_log, depth_sweep=True)
+    if fixture in ("sd-depth", "sd-long"):
+        return q8_sd_duo.verify_chain(relevant, handoff=q8_handoff_log, depth_sweep=True,
+                                      long_first=fixture=="sd-long")
     if fixture == "sd-chain-resident-watch":
         return q8_sd_stream.verify_chain_watch(relevant, resident=True)
     if fixture == "sd-chain-all-hot":
