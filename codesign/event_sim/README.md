@@ -14,6 +14,31 @@ For the three-pass L1 MoE, see [L1 decode and PI timing history](l1_tick.md).
 The L1 default is **E3fix 5/3/15/0 at 22.86 MB/s**. Stock requires 5/4/15/0.
 Legacy frozen predictions retain their original assumptions.
 
+## From a trace to a buffer choice
+
+The N1 planner, Image C and v6 share [PI page cuts](pi_cuts.py). Each adapter
+specifies the request cap and piece boundaries. [Tick](resource_dag.py) prices
+the dependency chain and schedules competing resources. The [CP-SAT
+planner](cpsat_pipeline.py) can delay a status read until its known signal
+time. Its result identifies these `deferred_polls`. Replay the original polls
+with `replay_with_effects` when media timing changes to charge missed reads.
+
+Inspect the first peak of each recorded or modeled Image C trace with the
+existing comparison directory as `RUNS`.
+
+```sh
+python3 -m codesign.event_sim.sc64_tail.modeled_events "$RUNS" |
+  python3 -m codesign.event_sim.buffer_replay
+```
+
+[Buffer replay](buffer_replay.py) keeps the cartridge slot from publication
+through its last PI reader. The RDRAM destination lives from the first PI
+launch through the consumer. A transfer started during the previous band
+can require a second destination. Addresses remain unknown where unobserved.
+Each live buffer has a `lease` for [window search](buffer_search.py). Use one
+clock and origin for competing choices. Reprice any change in placement
+that alters service times. The peak applies to this schedule only.
+
 ## Replay the v6 dense head and expert chains
 
 Use [resident history](image_c_sd_resident_history.py) to price the same

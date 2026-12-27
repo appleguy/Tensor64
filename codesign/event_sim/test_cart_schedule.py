@@ -2,10 +2,33 @@ from dataclasses import replace
 import unittest
 
 from .cart_schedule import EarlySD, RESOURCES, StagedRead, early_issue, staging_metrics
+from .buffer_replay import cart_buffers, peak_live
+from .buffer_search import Option, optimize
 from .resource_dag import Task, schedule_tasks
 
 
 class EarlySDTest(unittest.TestCase):
+    def test_replay_feeds_single_and_double_buffer_search(self):
+        menu = []
+        for slots in (1, 2):
+            tasks, refills, ready = early_issue(
+                self.base, self.batches, replace(self.policy, slots=slots, retry_us=50))
+            plan = schedule_tasks(tasks, RESOURCES)
+            spans = {s.name: s for s in plan.spans}
+            live = cart_buffers(spans, refills, addresses=(0, 2048))
+            self.assertEqual(live[0].lease.begin, spans["a.post"].start)
+            self.assertEqual(live[0].lease.end, spans["p1"].end)
+            self.assertEqual(live[1].address, (slots - 1) * 2048)
+            count, _, owners = peak_live(live)["cart"]
+            self.assertEqual(len(owners), slots)
+            self.assertEqual(count, slots)
+            self.assertEqual(staging_metrics(self.base, plan, refills, ready)["peak_cart_slots"], slots)
+            menu.append(Option(str(slots), plan.makespan_ticks, tuple(b.lease for b in live)))
+        self.assertLess(menu[1].cost, menu[0].cost)
+        for slots in (1, 2):
+            choice = optimize([menu], {"cart": slots})
+            self.assertEqual(choice.choices, (menu[slots-1],))
+
     def setUp(self):
         self.base = [
             Task("route", 10, ("cpu",)),

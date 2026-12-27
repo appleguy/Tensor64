@@ -3,6 +3,7 @@ from bisect import bisect_left
 from dataclasses import dataclass, replace
 from math import ceil, isfinite
 
+from .buffer_replay import cart_buffers, peak_live
 from .projection_tick import CAPACITIES, PI_MB_S, PI_SETUP_US, TICK_HZ, Stage
 from .resource_dag import Poll, Task
 
@@ -244,15 +245,12 @@ def early_issue(tasks, refills, policy):
 def staging_metrics(base, schedule, leases, ready):
     """Measure leases and dependency-exposed delay on the fixed PI chain."""
     spans = {span.name: span for span in schedule.spans}
-    last_release = {}
-    for lease in leases:
-        slot, post = lease["slot"], spans[lease["publish"]]
-        if post.start < last_release.get(slot, 0):
-            raise ValueError("refill overlaps a live cart slot")
-        last_release[slot] = max(spans[reader].end for reader in lease["readers"])
+    live = cart_buffers(spans, leases)
+    peak, _, _ = peak_live(live).get("cart", (0, None, ()))
     release_wait = 0
     for task in base:
         if task.name in ready:
             otherwise = max([task.ready_tick, *(spans[dep].end for dep in task.depends_on)])
             release_wait += max(0, spans[ready[task.name]].end - otherwise)
-    return dict(pi_release_wait_ticks=release_wait, checked_leases=len(leases))
+    return dict(pi_release_wait_ticks=release_wait, checked_leases=len(live),
+                peak_cart_slots=peak)
