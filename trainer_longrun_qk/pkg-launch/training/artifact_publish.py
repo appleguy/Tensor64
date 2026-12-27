@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -146,6 +147,8 @@ def _transfer(client, run_id, paths, *, replay=False, protect=False):
         item = folder / rel
         if rel.is_absolute() or ".." in rel.parts or not rel.parts or item.resolve() != item:
             raise PublicationError(f"Expected a run-relative artifact path for {run_id}")
+        if rel.parts[0] == "score" and not protect:
+            raise PublicationError("Replay score files with the original training.score_log command")
         if not item.exists():
             raise PublicationError(f"Missing saved artifact {rel} for run {run_id}")
         names.append(os.fsencode(rel) + b"\0")
@@ -156,25 +159,69 @@ def _transfer(client, run_id, paths, *, replay=False, protect=False):
                         "--files-from=-", "--", f"{folder}/", f"{host}:{local}/"],
                        input=b"".join(names), check=True)
     except (OSError, subprocess.CalledProcessError) as exc:
+        if protect:
+            raise PublicationError(f"Score transfer failed for {run_id}. Replay the original "
+                                   "training.score_log command with the saved outputs.") from exc
         raise PublicationError(f"Artifact publication failed for {run_id}. Replay saved artifacts "
                                f"with python -m training.artifact_publish {run_id} "
                                + shlex.join(list(map(str, paths)))) from exc
+
+
+def _score_files(client, run_id, paths, *, verify_only):
+    """Recover individual score files without adopting a new digest or changing run state."""
+    tags = client.get_run(run_id).data.tags
+    digests = {}
+    for name in paths:
+        parts = Path(name).parts
+        if len(parts) != 3 or ".." in parts:
+            raise PublicationError("Specify score/<set>/<file> or replay the original training.score_log command")
+        try:
+            bound = json.loads(tags[f"tensor64.score.{parts[1]}.artifact_sha256"])
+            digest = bound[name]
+            if not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError
+        except (KeyError, ValueError, TypeError) as exc:
+            raise PublicationError(f"No valid original artifact digest for {run_id}/{name}") from exc
+        digests[name] = digest
+    if urlsplit(client.tracking_uri).scheme not in {"http", "https"}:
+        raise PublicationError("Score recovery requires HTTP(S) tracking for independent readback")
+    existing = verify(client, run_id, paths, digests=digests, allow_missing=not verify_only)
+    if verify_only:
+        return
+    staged = local_matches(client, run_id, digests)
+    missing = digests.keys() - existing
+    if missing:
+        if not missing.issubset(staged):
+            raise PublicationError(f"Missing saved score files for {run_id}. Replay training.score_log.")
+        publish(client, run_id, paths, replay=True, digests=digests, existing=existing)
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("run_id")
     cli.add_argument("paths", nargs="+", help="Run-relative files or directories")
-    cli.add_argument("--verify-only", action="store_true", help="Check visibility without transferring files")
+    cli.add_argument("--verify-only", action="store_true",
+                     help="Check visibility and score digests without transferring files")
     args = cli.parse_args()
     from mlflow.tracking import MlflowClient
     client = MlflowClient(tracking_uri=os.environ["MLFLOW_TRACKING_URI"])
+    scores, other = [], []
+    for name in args.paths:
+        rel = Path(name)
+        if rel.parts[:1] == ("score",):
+            scores.append(rel.as_posix())
+        else:
+            other.append(name)
+    if scores:
+        _score_files(client, args.run_id, scores, verify_only=args.verify_only)
+    if not other:
+        return
     if args.verify_only:
         if urlsplit(client.tracking_uri).scheme not in {"http", "https"}:
             cli.error("--verify-only requires an HTTP(S) tracking service")
-        verify(client, args.run_id, args.paths)
+        verify(client, args.run_id, other)
     else:
-        publish(client, args.run_id, args.paths, replay=True)
+        publish(client, args.run_id, other, replay=True)
 
 
 if __name__ == "__main__":

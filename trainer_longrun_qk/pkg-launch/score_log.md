@@ -74,21 +74,36 @@ step and other scores are preserved through failures and retries.
    per work ID. A repeated reservation checks the original identity and list.
 2. As each model finishes, call the scorer with the common arguments and saved
    `--artifact FILE` and `--metric KEY=VALUE` arguments. Use the declared basenames.
-   Score completion follows tracking-service readback of every artifact and
-   its byte size. Preserve the product files so a retry can use the same run ID
-   and metric timestamp, including after a failed publication.
+   The first publication attempt records the file digests in
+   `tensor64.score.<set>.artifact_sha256`. The logger checks the server's
+   bytes against those digests before logging metrics and marking the score
+   complete. Keep the original outputs for recovery on the same run ID.
 3. On the terminal job record, call `python -m training.score_log --check` with
    the same common arguments. Wire its nonzero exit into the existing operator
    notification path. Check all planned models even after cancellation. Inspect
    the saved outputs and replay only completed models. This also detects a job
    that was canceled before its launch script could reserve a run.
 
-On HTTP(S) tracking, the shared scorer reads the server's standard artifact
-listing even when logging used a local file URI. Use
-`python -m training.artifact_publish --verify-only RUN_ID ARTIFACT_PATH ...`
-for read-only inspection of historical runs. For configured server-local
-artifact roots, the existing selective replay takes the same paths without
-`--verify-only`. A writer's local file is insufficient to mark a score complete.
+On HTTP(S) tracking, the scorer checks the artifact listing and streams
+each file from the server through `zhash`, even for a local file URI.
+Use the same package for the publisher and terminal checker on each new
+reservation. The checker and a retry both verify the server contents.
+A size-only historical record lacks the digests for this check. Preserve
+its original verification history.
+
+For an incomplete score, replay the original `training.score_log` command
+with the saved outputs. Matching files stay in place. A conflicting file
+on either side stops recovery. Preserve it and compare the run, set,
+source and destination digests before deciding how to recover.
+
+For a file-level check, use
+`python -m training.artifact_publish --verify-only RUN_ID score/SET/FILE`.
+This checks the tracking service's bytes against the original digest.
+Without `--verify-only`, the command can restore a missing file from the
+configured writer store, preserving existing files and verifying the result.
+It leaves run status and metrics unchanged. Use individual files for scores.
+Both modes require the original digest and an HTTP(S) tracking server.
+For ordinary training and profile paths, `--verify-only` checks visibility.
 
 Training reserves the stage before its first update. The stage marker preserves
 its manifest paths for retry. A publication error keeps the training receipt
@@ -164,4 +179,4 @@ Only evaluations submitted through this entry receive the terminal checks.
 Legacy unreserved publishers and native production review retain their
 existing paths.
 
-Author · Tensor64 training lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-20b.2
+Author · Tensor64 training lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-20b.2 and trial-dlq.12.37.3
