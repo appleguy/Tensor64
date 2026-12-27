@@ -24,20 +24,50 @@ enum {
     UNIFORM_SECTORS = 204,
 };
 
+#if defined(SDOV_WINDOW) || !defined(__mips__)
+enum { WINDOW_BYTES = SD_BYTES };
+static const uint16_t hybrid_prefix[] = {
+    0, 102, 358, 614, 870, 1126, 1382, 1638, 1894, 2150, 2380, EXTENT_SECTORS,
+};
+
+static unsigned window_cluster_sample(unsigned cluster, unsigned cluster_bytes)
+{
+    if (cluster == 0)
+        return WINDOW_BYTES;
+    return (WINDOW_BYTES / cluster_bytes + cluster) * cluster_bytes;
+}
+#endif
+
 typedef struct {
     const char *name;
     unsigned jobs, first_jobs, first_sectors, second_sectors;
+#if defined(SDOV_WINDOW) || !defined(__mips__)
+    const uint16_t *sector_prefix;
+#endif
 } extent_plan;
 
 static const extent_plan extent_plans[] = {
-    {"short", JOBS, JOBS, JOB_SECTORS, JOB_SECTORS},
-    {"natural", BANDS, GATE_BANDS, GATE_SECTORS, DOWN_SECTORS},
-    {"uniform", EXTENT_SECTORS / UNIFORM_SECTORS, EXTENT_SECTORS / UNIFORM_SECTORS,
-     UNIFORM_SECTORS, UNIFORM_SECTORS},
+    {.name = "short", .jobs = JOBS, .first_jobs = JOBS,
+     .first_sectors = JOB_SECTORS, .second_sectors = JOB_SECTORS},
+    {.name = "natural", .jobs = BANDS, .first_jobs = GATE_BANDS,
+     .first_sectors = GATE_SECTORS, .second_sectors = DOWN_SECTORS},
+    {.name = "uniform", .jobs = EXTENT_SECTORS / UNIFORM_SECTORS,
+     .first_jobs = EXTENT_SECTORS / UNIFORM_SECTORS,
+     .first_sectors = UNIFORM_SECTORS, .second_sectors = UNIFORM_SECTORS},
+#if defined(SDOV_WINDOW) || !defined(__mips__)
+    {.name = "hybrid", .jobs = sizeof(hybrid_prefix) / sizeof(hybrid_prefix[0]) - 1,
+     .sector_prefix = hybrid_prefix},
+    {.name = "compact", .jobs = 10, .first_jobs = 1,
+     .first_sectors = 144, .second_sectors = 256},
+#endif
 };
 
 static unsigned extent_sector(const extent_plan *plan, unsigned jobs)
 {
+#if defined(SDOV_WINDOW) || !defined(__mips__)
+    if (plan->sector_prefix)
+        return plan->sector_prefix[jobs];
+#endif
     if (jobs <= plan->first_jobs)
         return jobs * plan->first_sectors;
     return plan->first_jobs * plan->first_sectors +
@@ -46,12 +76,26 @@ static unsigned extent_sector(const extent_plan *plan, unsigned jobs)
 
 static unsigned extent_job_fence(const extent_plan *plan, unsigned band_end)
 {
+#if defined(SDOV_WINDOW) || !defined(__mips__)
+    if (plan->sector_prefix) {
+        unsigned required = (band_end + SECTOR_BYTES - 1) / SECTOR_BYTES;
+        unsigned fence = 1;
+        while (fence < plan->jobs && plan->sector_prefix[fence] < required)
+            ++fence;
+        return fence;
+    }
+#endif
     unsigned first_bytes = plan->first_sectors * SECTOR_BYTES;
     unsigned split = plan->first_jobs * first_bytes;
     if (band_end <= split)
         return (band_end + first_bytes - 1) / first_bytes;
     unsigned second_bytes = plan->second_sectors * SECTOR_BYTES;
     return plan->first_jobs + (band_end - split + second_bytes - 1) / second_bytes;
+}
+
+static inline unsigned extent_dat_command(unsigned sectors)
+{
+    return (sectors - 1) << 4 | 5;
 }
 
 /* Repeat a proven different source across the scratch window. A candidate
@@ -339,16 +383,22 @@ int main(int argc, char **argv)
         prefill_data[sector * SECTOR_BYTES + 1] = sector >> 8;
     }
     assert(prefill_source(prefill_data) == 1);
-    static const unsigned expected_jobs[] = {153, 28, 12};
-    static const unsigned first_fence[] = {7, 1, 1};
-    static const unsigned distinct_fences[] = {28, 28, 12};
+    static const unsigned expected_jobs[] = {153, 28, 12, 11, 10};
+    static const unsigned first_fence[] = {7, 1, 1, 1, 1};
+    static const unsigned distinct_fences[] = {28, 28, 12, 11, 10};
+    static const unsigned hybrid_sectors[] = {102, 256, 256, 256, 256, 256, 256, 256, 256, 230, 68};
+    unsigned max_descriptors = 0;
     for (unsigned k = 0; k < sizeof(extent_plans) / sizeof(extent_plans[0]); ++k) {
         const extent_plan *plan = &extent_plans[k];
         assert(plan->jobs == expected_jobs[k] && extent_sector(plan, plan->jobs) == EXTENT_SECTORS);
         for (unsigned j = 0; j < plan->jobs; ++j) {
             unsigned sectors = extent_sector(plan, j + 1) - extent_sector(plan, j);
-            assert(sectors == (j < plan->first_jobs ? plan->first_sectors : plan->second_sectors));
+            unsigned expected = k == 3 ? hybrid_sectors[j] :
+                (j < plan->first_jobs ? plan->first_sectors : plan->second_sectors);
+            assert(sectors == expected);
             assert(sectors >= 1 && sectors <= 256);
+            assert(((extent_dat_command(sectors) >> 4) & 0xff) + 1 == sectors);
+            max_descriptors += sectors == 256;
         }
         unsigned band_end = 0, distinct = 0, previous = 0;
         for (unsigned b = 0; b < BANDS; ++b) {
@@ -364,7 +414,23 @@ int main(int argc, char **argv)
         }
         assert(distinct == distinct_fences[k]);
     }
-    printf("SDOV,HOST_EXTENT,sectors=%u,plans=3,splits=%u,prefill_distinct=1\n", EXTENT_SECTORS, splits);
+    assert(max_descriptors == 17 && extent_dat_command(256) == 0xff5);
+    printf("SDOV,HOST_EXTENT,sectors=%u,plans=5,splits=%u,prefill_distinct=1,max_count=0xff,max_jobs=%u\n",
+           EXTENT_SECTORS, splits, max_descriptors);
+    for (unsigned sectors = 1; sectors <= 1024; sectors *= 2) {
+        unsigned cluster_bytes = sectors * SECTOR_BYTES;
+        unsigned cluster = 0;
+        for (unsigned sample = window_cluster_sample(0, cluster_bytes);
+             sample < WINDOW_BYTES + SD_BYTES;
+             sample = window_cluster_sample(++cluster, cluster_bytes)) {
+            assert(sample % SECTOR_BYTES == 0 && sample >= WINDOW_BYTES);
+            assert(sample / cluster_bytes == WINDOW_BYTES / cluster_bytes + cluster);
+            assert(cluster ? sample % cluster_bytes == 0 : sample == WINDOW_BYTES);
+        }
+        assert(cluster == (WINDOW_BYTES + SD_BYTES - 1) / cluster_bytes -
+                          WINDOW_BYTES / cluster_bytes + 1);
+    }
+    puts("SDOV,HOST_WINDOW,cluster_shapes=11,valid_samples=1");
 
     for (unsigned stride = 1; stride <= RING_USABLE; ++stride) {
         unsigned sent = 0, observed = 0;
@@ -675,9 +741,14 @@ static const char *prepare_oracle(uint32_t *lba)
     const char *reason = "extent";
     FATFS *fs = file.obj.fs;
     unsigned csize = fs->csize;
+#ifdef SDOV_WINDOW
+    if (!csize || file.obj.sclust < 2 || f_size(&file) < WINDOW_BYTES + SD_BYTES)
+        goto finish;
+#else
     uint32_t first = file.obj.sclust;
     if (!csize || first < 2 || f_size(&file) < SD_BYTES)
         goto finish;
+#endif
 #if FF_MAX_SS != FF_MIN_SS
     if (fs->ssize != SECTOR_BYTES)
         goto finish;
@@ -685,6 +756,28 @@ static const char *prepare_oracle(uint32_t *lba)
     _Static_assert(FF_MAX_SS == SECTOR_BYTES, "SD extent requires 512-byte sectors");
 #endif
     unsigned cluster_bytes = csize * SECTOR_BYTES;
+#ifdef SDOV_WINDOW
+    uint32_t first = 0;
+    for (unsigned cluster = 0, sample_offset = WINDOW_BYTES;
+         sample_offset < WINDOW_BYTES + SD_BYTES;
+         sample_offset = window_cluster_sample(++cluster, cluster_bytes)) {
+        uint8_t sample;
+        UINT got;
+        if (f_lseek(&file, sample_offset) != FR_OK ||
+            f_read(&file, &sample, 1, &got) != FR_OK || got != 1 ||
+            file.clust < 2 || file.clust >= fs->n_fatent)
+            goto finish;
+        if (cluster == 0)
+            first = file.clust;
+        if ((uint64_t)first + cluster != file.clust)
+            goto finish;
+    }
+    uint64_t start = (uint64_t)fs->database + (uint64_t)(first - 2) * csize +
+                     (WINDOW_BYTES % cluster_bytes) / SECTOR_BYTES;
+    if (start + EXTENT_SECTORS > (1ull << 32))
+        goto finish;
+    const unsigned read_offset = WINDOW_BYTES;
+#else
     unsigned clusters = (SD_BYTES + cluster_bytes - 1) / cluster_bytes;
     uint64_t start = (uint64_t)fs->database + (uint64_t)(first - 2) * csize;
     if ((uint64_t)first + clusters > fs->n_fatent || start + JOBS * JOB_SECTORS > (1ull << 32))
@@ -697,9 +790,11 @@ static const char *prepare_oracle(uint32_t *lba)
             file.clust != first + i)
             goto finish;
     }
+    const unsigned read_offset = 0;
+#endif
     reason = "oracle_read";
     UINT got;
-    if (f_lseek(&file, 0) == FR_OK && f_read(&file, oracle, SD_BYTES, &got) == FR_OK &&
+    if (f_lseek(&file, read_offset) == FR_OK && f_read(&file, oracle, SD_BYTES, &got) == FR_OK &&
         got == SD_BYTES) {
         *lba = (uint32_t)start;
         reason = NULL;
@@ -735,7 +830,7 @@ static bool publish(case_result *r, uint32_t lba, unsigned sent, unsigned jobs)
 #ifdef SDOV_EXTENT
         unsigned next = extent_sector(active_extent, j + 1);
         unsigned sectors = next - sector;
-        words[4 * slot] = (sectors - 1) << 4 | 5;
+        words[4 * slot] = extent_dat_command(sectors);
         words[4 * slot + 1] = CART_SCRATCH + sector * SECTOR_BYTES;
         words[4 * slot + 2] = sectors * SECTOR_BYTES;
         words[4 * slot + 3] = lba + sector;
@@ -1174,7 +1269,9 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
-#ifdef SDOV_EXTENT
+#ifdef SDOV_WINDOW
+    t64_status_init("q8_sd_window", T64_BUILD_SHA);
+#elif defined(SDOV_EXTENT)
     t64_status_init("q8_sd_extent", T64_BUILD_SHA);
 #else
     t64_status_init("q8_sd_overlap", T64_BUILD_SHA);
@@ -1206,6 +1303,9 @@ int main(void)
     debugf("SDOV,CONSUMER_PLAN,background=2097152,bursts=16384/32768,guard=16,empty_limit=%u\n", EMPTY_LIMIT);
 #elif defined(SDOV_EXTENT)
     debugf("SDOV,EXTENT_PLAN,sectors=16/102/68/204,guard=16,poll_us=50\n");
+#ifdef SDOV_WINDOW
+    debugf("SDOV,WINDOW,offset=2448,sectors=2448\n");
+#endif
 #elif defined(SDOV_CADENCE)
     debugf("SDOV,CADENCE_PLAN,background=2097152,bursts=16384/32768/65536,guard=16\n");
 #endif
