@@ -259,7 +259,13 @@ def _identity(c, run_id, args, arm, resolved, lineage, *, reattached=False) -> N
             if sha256_file(overlay) != qa:
                 raise ValueError("Reply overlay manifest changed")
             tags["tensor64.qa_overlay_sha256"] = qa
-            inputs.append((overlay, qa, "Tensor64 one-pass English replies"))
+            stats = json.loads(overlay.read_bytes()).get("sources", {}).get("qa", {}).get("whole", {})
+            label = "Tensor64 one-pass English replies"
+            if "openthink" in stats:
+                label = "Tensor64 OpenThink English replies"
+                tags["tensor64.openthink.jsonl_sha256"] = stats["jsonl_sha256"]
+                tags["tensor64.openthink.mix"] = json.dumps(stats["openthink"], separators=(",", ":"))
+            inputs.append((overlay, qa, label))
         # Keep the dataset entry already attached to a resumed chat run, including the legacy name.
         for manifest, full, name in inputs:
             if existing and any(item.dataset.digest == full[:32] for item in existing.dataset_inputs):

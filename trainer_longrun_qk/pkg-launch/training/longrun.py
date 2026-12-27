@@ -75,7 +75,13 @@ class Recipe:
             manifest = folder / "overlay.json"
             record = json.loads(manifest.read_bytes())
             stats = record.get("sources", {}).get("qa", {}).get("whole", {})
-            if (not stats.get("manifest_sha256") or record["tail_updates"] != self.decay_updates
+            source_sha = stats.get("manifest_sha256")
+            if "openthink" in stats:
+                from n1data.corpus import TOKENIZER_SHA
+                if stats.get("tokenizer_sha256") != TOKENIZER_SHA:
+                    raise ValueError("OpenThink tokenizer mismatch")
+                source_sha = stats.get("jsonl_sha256")
+            if (not source_sha or record["tail_updates"] != self.decay_updates
                     or record.get("splice_sha256") != sha256_file(folder / "splice.json")):
                 raise ValueError("Expected the one-pass Question/Answer overlay for this decay")
             planes, positions = load_overlay(spec)

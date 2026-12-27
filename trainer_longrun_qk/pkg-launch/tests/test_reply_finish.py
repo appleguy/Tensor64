@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -10,6 +11,7 @@ import numpy as np
 import pytest
 
 from n1data import overlay
+from n1data.openthink import examples
 from training import longrun, mlflow_hook, progress_review
 from training.chat_data import ANSWER, LF, QUESTION
 from training.fit import learning_schedule
@@ -125,8 +127,91 @@ def fork(tmp_path, indexed):
     return arm, options, finish
 
 
-def test_pinned_pair(fork, tmp_path):
+def example(i, **fields):
+    return json.dumps(dict(dict(question=f"Toy {i}?", answer="red", category="everyday-logic",
+                                agree=True, trace="Toy clue.\nFinal answer: red"), **fields))
+
+
+class ToyTokenizer:
+    """Two marker sequences, a distinct question token and one token per reply word."""
+    def no_padding(self):
+        self.pad_off = True
+
+    def no_truncation(self):
+        self.cut_off = True
+
+    def encode(self, text, add_special_tokens):
+        assert self.pad_off and self.cut_off and not add_special_tokens
+        if text.startswith("Question: "):
+            assert text.endswith("\nAnswer:")
+            ids = QUESTION + [100 + int(text.split("?")[0].split()[-1])] + ANSWER
+        else:
+            assert text.startswith(" ")
+            ids = [42 if w == "red" else 43 for w in text.split()]
+        return SimpleNamespace(ids=ids)
+
+
+def test_openthink_one_pass_and_limits():
+    rows = [example(i) for i in range(50)]
+    rows[0] = example(0, answer="red " * 500, trace="Final answer: red")
+    rows[1] = example(1, trace="why " * 498 + "Final answer: red")
+    rows += [example(50, answer="red " * 501), example(2, question="  tOY  2?"),
+             example(51, category="code-trace"), example(52, category="quantitative"),
+             example(53, answer="red\nQuestion: again"), example(54, agree=False)]
+    docs, stats = examples(rows, ToyTokenizer(), 181218)
+    assert (docs, stats) == examples(rows, ToyTokenizer(), 181218)
+    assert [doc[len(QUESTION)] for doc in docs] == list(range(100, 150))
+    assert stats["input_records"] == 56
+    assert stats["excluded"] == dict(answer_too_long=1, duplicate_question=1, category=2,
+                                      role_marker=1, invalid_answer=1)
+    assert stats["unavailable_traces"] == dict(incomplete_or_role_marker=1, trace_too_long=1)
+    assert stats["eligible_traces"] == 48
+    assert stats["trace_examples"] == stats["requested_traces"] == 1
+    assert stats["trace_share"] == .02 and stats["concise_examples"] == 49
+    assert stats["trace_targets"] == 6 and stats["concise_targets"] == 501 + 48*2
+    assert stats["trace_target_share"] == 6/603
+    assert len(docs[0]) == 512 and docs[0][-1] == 0 and docs[1][-2:] == [42, 0]
+    assert [d[11:] for d in docs if 43 in d] == [[43, 43, 43, 43, 42, 0]]
+    docs, stats = examples([example(i, trace="Final answer: red") for i in range(50)], ToyTokenizer(), 5)
+    assert len(docs) == 50 and stats["requested_traces"] == 1 and stats["trace_examples"] == 0
+    with pytest.raises(ValueError, match="No complete"):
+        examples([example(0, answer="red " * 501)], ToyTokenizer(), 5)
+
+
+def openthink_finish(tmp_path, arm, monkeypatch):
+    from n1data import corpus
+    source, tokenizer = tmp_path / "toy.jsonl", tmp_path / "tokenizer.json"
+    source.write_text("\n".join(example(i) for i in range(50)))
+    tokenizer.write_text("toy tokenizer")
+    with pytest.raises(ValueError, match="tokenizer"):
+        overlay.openthink_rows(source, tokenizer, 181218)
+    for module in (overlay, corpus):
+        monkeypatch.setattr(module, "TOKENIZER_SHA", sha256_file(tokenizer))
+    monkeypatch.setitem(sys.modules, "tokenizers", SimpleNamespace(Tokenizer=SimpleNamespace(
+        from_file=lambda _: ToyTokenizer())))
+    monkeypatch.setattr(overlay, "_bins", lambda lengths: [list(range(25)), list(range(25, 50))])
+    resolved = dict(check_arm(arm)["resolved"], updates=STOP)
+    finish = tmp_path / "openthink"
+    overlay.build(tmp_path, resolved, {}, STEPS, finish, None, openthink=source, tokenizer=tokenizer)
+    meta = json.loads((finish / "overlay.json").read_bytes())["sources"]["qa"]
+    assert set(meta) == {"jsonl", "whole"} and meta["whole"]["jsonl_sha256"] == sha256_file(source)
+    stats = meta["whole"]
+    assert stats["openthink"]["trace_share"] == .02
+    assert stats["documents"] == stats["eos_targets"] == stats["turns"] == 50
+    assert stats["supervised_targets"] == 49*2 + 6
+    planes = np.load(finish / "planes.npy")
+    y = planes[:, 1][planes[:, 4] > 0]
+    assert sorted(y.tolist()) == [0]*50 + [42]*50 + [43]*4
+    with pytest.raises(ValueError, match="only reply source"):
+        overlay.build(tmp_path, resolved, {}, STEPS, finish, None, qa=tmp_path, openthink=source, tokenizer=tokenizer)
+    return finish
+
+
+@pytest.mark.parametrize("openthink", [False, True])
+def test_pinned_pair(fork, tmp_path, monkeypatch, openthink):
     arm, options, finish = fork
+    if openthink:
+        finish = openthink_finish(tmp_path, arm, monkeypatch)
     before = check_arm(arm)
     control, _ = longrun.Recipe(**options).resolve(arm)
     recipe = longrun.Recipe(**options, finish=str(finish))
@@ -161,13 +246,18 @@ def test_pinned_pair(fork, tmp_path):
     mlflow_hook._identity(client, "child", SimpleNamespace(data=tmp_path), {}, mixed, mixed["lineage"])
     inputs = [item for c in client.log_inputs.call_args_list for item in c.kwargs["datasets"]]
     assert [item.dataset.digest for item in inputs] == [mixed["data_sha"][:32], sha256_file(finish/"overlay.json")[:32]]
+    assert ("OpenThink" in inputs[1].dataset.name) == openthink
+    if openthink:
+        tags = {call.args[1]: call.args[2] for call in client.set_tag.call_args_list}
+        assert json.loads(tags["tensor64.openthink.mix"])["trace_targets"] == 6
+        assert tags["tensor64.openthink.jsonl_sha256"] == sha256_file(tmp_path / "toy.jsonl")
     client.get_run.return_value.inputs.dataset_inputs = inputs
     client.log_inputs.reset_mock()
     mlflow_hook._identity(client, "child", SimpleNamespace(data=tmp_path), {}, mixed, mixed["lineage"], reattached=True)
     client.log_inputs.assert_not_called()
 
 
-def test_lightning_restores_both_children_before_first_batch(fork, tmp_path, monkeypatch):
+def test_lightning_restores_children_before_first_batch(fork, tmp_path, monkeypatch):
     """Use real Lightning checkpoint I/O and the trainer optimizers, with zero updates."""
     import lightning.pytorch as pl
     import torch
@@ -230,7 +320,8 @@ def test_lightning_restores_both_children_before_first_batch(fork, tmp_path, mon
     original = restore(saved["resolved"], parent)
     before = snapshot(original)
     digest = sha256_file(ckpt)
-    for name, overlay_path in (("control", None), ("reply", str(finish))):
+    ot = openthink_finish(tmp_path, arm, monkeypatch)
+    for name, overlay_path in (("control", None), ("reply", str(finish)), ("openthink", str(ot))):
         resolved, _ = longrun.Recipe(**options, finish=overlay_path).resolve(arm)
         restored = restore(resolved, tmp_path / name, ckpt)
         assert restored.progress == original.progress

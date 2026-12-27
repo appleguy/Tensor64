@@ -41,6 +41,20 @@ python -B -m n1data.overlay --arm "$BASE_ARM/resolved.json" \
 
 Only the placement command uses `--updates 34816`. Set the treatment recipe's `finish` to the absolute overlay directory. Each document contributes once. The existing turn parser weights the first reply piece through the inter-turn LF or terminal EOS and masks prompts and EOS inputs. Placement leaves the parent's committed next batch and the final zero-rate batch intact. Unselected rows keep their absolute base coordinates. The overlay and positions enter the child identity. MLflow records both the base and the reply manifest. Compare both children directly as well as against their common parent. A short decay alone cannot establish the effect of reply supervision.
 
+### Alternative English source for the same control
+
+For a separately screened [OpenThink default-schema JSONL](https://huggingface.co/datasets/slmconsortium/OpenThink#contents), use one new treatment directory and the original S1 tokenizer. Keep the same unspliced control, checkpoint at 32,768 and 2,048-update decay. The input needs prior held-set and license review. The command has no download or decontamination step.
+
+```sh
+python -B -m n1data.overlay --arm "$BASE_ARM/resolved.json" \
+  --updates 34816 --tail 2048 --openthink "$SCREENED_JSONL" \
+  --tokenizer "$TOKENIZER_JSON" --output "$FINISH"
+```
+
+The selector keeps the first fitting agreed answer per case- and whitespace-normalized question in everyday logic, deduction, cause and effect, or reading inference. It formats each example as `Question: …\nAnswer: …` followed by EOS. A complete concise example must fit 512 tokens including EOS. A full trace also needs reasoning before its final answer and must fit intact. The data seed selects the nearest whole number to 2% of retained examples from eligible traces. If too few fit, the balance stays concise. There is no truncation or repetition. This borrows the [Haidass example mix](https://huggingface.co/DALabCommunity/Haidass-2.0-146M-Instruct) for one pass. Haidass trained for three.
+
+Read `overlay.json` at `sources.qa.whole.openthink` or the MLflow tag `tensor64.openthink.mix` for exclusions, unavailable traces, requested and realized counts, example share and supervised target share including EOS. The overlay manifest also records the source JSONL and tokenizer digests. Measure native answer quality against the shared control. A multiline training trace can contain a newline before the final answer, and the fixed scorer stops at that newline.
+
 Author · tensor64-lead (GPT-6 Astra High) · thread 01a2ae42-1118-7330-b05d-5223a6fe2e96
 
-Reply decay · tensor64-training-lead (Codex GPT-6) · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.14
+Reply decay and OpenThink · tensor64-training-lead (Codex GPT-6) · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.14 and trial-dlq.12.21
