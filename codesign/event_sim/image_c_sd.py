@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from itertools import accumulate
 from math import ceil, isfinite
 from pathlib import Path
+from statistics import mean
 
 from .projection_tick import PI_SETUP_US, TICK_HZ
 from .resource_dag import Task, schedule_tasks
@@ -419,6 +420,62 @@ def compare_one_chunk_lookahead(payload):
     return dict(evidence="SIM-ONE-ELIGIBLE-CHUNK-WITH-FROZEN-HEAD", cases=result)
 
 
+def score_one_chunk_lookahead(payload, baseline):
+    """Score verified .102 ABBA without using carried PI as a service sample."""
+    payload = payload.get("result", payload)
+    cases = payload["cases"]
+    if (payload.get("mode") != "image_c" or payload.get("timing_usable") is not True
+            or payload.get("file_sector") != 2448
+            or tuple(c["case"] for c in cases) != ("serial0", "look1", "look2", "serial3")
+            or any(c["geometry"] != "hybrid" for c in cases)):
+        raise ValueError("expected verified .102 second-window lookahead ABBA")
+    baseline = baseline.get("result", baseline)
+    if (payload["lba"] != baseline["lba"]
+            or payload["summary"]["hybrid"]["sectors"] != baseline["summary"]["hybrid"]["sectors"]):
+        raise ValueError("expected the matched .95 extent and descriptor geometry")
+    expected = compare_one_chunk_lookahead(baseline)["cases"][1:3]
+    ends = tuple(accumulate(n * 512 for n in payload["summary"]["hybrid"]["sectors"]))
+    pairs = []
+    for serial, look, prior in zip(cases[::3], cases[1:3], expected, strict=True):
+        costs, pi = measured_consumer(serial)
+
+        def replay(case, consume, enabled):
+            transport = ConsumedExpertReplay(tuple(case["observed_ticks"]), False, ends, consume, pi)
+            return one_chunk_lookahead(transport, enabled=enabled,
+                                       control_count=256 if enabled else 0)
+
+        serial_model = replay(serial, costs, False)
+        same_head = replay(serial, costs, True)
+        observed_head = replay(look, costs, True)
+        observed_consume = replay(look, tuple(b["count"] for b in look["consumer_spans"]), True)
+        actual = {part["index"] for part in look["transfers"] if "nested_band" in part}
+        predicted = {b["band"] + 1 for b in prior["lookahead"]["control"]["rows"]
+                     if b["next_prefetched"]}
+        stages = {}
+        for name in ("issue_count", "observe_count", "pi_count", "consumer_count",
+                     "look_setup_count", "unmarked_count"):
+            stages[name] = serial[name] - look[name]
+        saved = serial["total_count"] - look["total_count"]
+        if sum(stages.values()) != saved or len(actual) != look["look_count"]:
+            raise ValueError("lookahead timing partition or carried-prefix count does not close")
+        pairs.append(dict(
+            cases=[serial["case"], look["case"]], serial_wall=serial["total_count"],
+            look_wall=look["total_count"], saved=saved,
+            last_head_motion=look["observed_ticks"][-1]-serial["observed_ticks"][-1],
+            predicted_saved=prior["lookahead"]["control"]["saved"],
+            predicted_launches=sorted(predicted), actual_launches=sorted(actual),
+            extra_launches=sorted(actual-predicted), missing_launches=sorted(predicted-actual),
+            saved_by_stage=stages, exposed_lookahead_count=look["look_exposed_count"],
+            join_ack_count=look["look_join_count"],
+            serial_residual=serial["total_count"]-serial_model["wall"],
+            reprice_same_head_wall=same_head["wall"], reprice_observed_head_wall=observed_head["wall"],
+            reprice_observed_consumer_wall=observed_consume["wall"],
+            look_residual=look["total_count"]-observed_consume["wall"]))
+    return dict(pairs=pairs, mean_saved=mean(p["saved"] for p in pairs),
+                mean_predicted_saved=mean(p["predicted_saved"] for p in pairs),
+                mean_last_head_motion=mean(p["last_head_motion"] for p in pairs))
+
+
 def _matched_pi(observed_ticks, background_bytes, full_bundle, descriptor_ends=None):
     """Replay PI dispatch conditional on fixed HEAD visibility.
 
@@ -532,17 +589,26 @@ def main():
                              help="replay one verified page-aware SD overlap case JSON")
     observation.add_argument("--one-chunk-lookahead", type=Path,
                              help="compare fixed-HEAD hybrid serial and one-chunk lookahead")
+    observation.add_argument("--score-one-chunk-lookahead", type=Path,
+                             help="score a verified .102 ABBA against --one-chunk-baseline")
+    parser.add_argument("--one-chunk-baseline", type=Path, help="verified .95 comparison")
     parser.add_argument("--background-bytes", type=int, default=0)
     parser.add_argument("--band-bytes", type=int, nargs="+", default=EXPERT_BANDS)
     parser.add_argument("--consumer-us", type=float, nargs="+")
     args = parser.parse_args()
     consumer = None if args.consumer_us is None else tuple(map(ticks, args.consumer_us))
     timing = (args.media_us, args.issue_us, args.kick_us, args.observe_us, args.idle_poll_us)
-    if args.matched_pi_controls or args.benchmark_case is not None or args.one_chunk_lookahead:
+    if bool(args.score_one_chunk_lookahead) != bool(args.one_chunk_baseline):
+        parser.error("one-chunk scoring requires both the .102 comparison and .95 baseline")
+    if (args.matched_pi_controls or args.benchmark_case is not None or args.one_chunk_lookahead
+            or args.score_one_chunk_lookahead):
         if (any(value is not None for value in timing) or args.background_bytes
                 or args.band_bytes != EXPERT_BANDS or consumer is not None):
             parser.error("benchmark replay uses the fixed benchmark layout and observation controls")
-        if args.one_chunk_lookahead is not None:
+        if args.score_one_chunk_lookahead is not None:
+            result = score_one_chunk_lookahead(json.loads(args.score_one_chunk_lookahead.read_text()),
+                                               json.loads(args.one_chunk_baseline.read_text()))
+        elif args.one_chunk_lookahead is not None:
             result = compare_one_chunk_lookahead(json.loads(args.one_chunk_lookahead.read_text()))
         else:
             result = (matched_pi_controls() if args.matched_pi_controls
