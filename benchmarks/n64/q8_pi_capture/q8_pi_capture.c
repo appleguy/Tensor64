@@ -50,21 +50,37 @@ static bool trace_ok(trace_status s)
 typedef struct {
     const char *name;
     bool active, on;
+    uint16_t target;
 } phase_case;
 
+#ifndef Q8PI_PHASE_DITHER
 static const phase_case phase_cases[] = {
 #ifdef Q8PI_MIXED_PHASE
-    {"a2b0", true, false}, {"b2a0", false, false},
-    {"b2a1", false, true}, {"a2b1", true, true},
-    {"a2b2", true, true},  {"b2a2", false, true},
-    {"b2a3", false, false}, {"a2b3", true, false},
+    {"a2b0", true, false, 0}, {"b2a0", false, false, 0},
+    {"b2a1", false, true, 0}, {"a2b1", true, true, 0},
+    {"a2b2", true, true, 0},  {"b2a2", false, true, 0},
+    {"b2a3", false, false, 0}, {"a2b3", true, false, 0},
 #else
-    {"active0", true, false}, {"blank0", false, false},
-    {"blank1", false, true},  {"active1", true, true},
-    {"active2", true, true},  {"blank2", false, true},
-    {"blank3", false, false}, {"active3", true, false},
+    {"active0", true, false, 0}, {"blank0", false, false, 0},
+    {"blank1", false, true, 0},  {"active1", true, true, 0},
+    {"active2", true, true, 0},  {"blank2", false, true, 0},
+    {"blank3", false, false, 0}, {"active3", true, false, 0},
 #endif
 };
+#endif
+
+#if defined(Q8PI_PHASE_DITHER) || !defined(__mips__)
+enum { LOW_TARGET = 128, HIGH_TARGET = 132 };
+static const phase_case dither_cases[] = {
+    {"low0",  false, false, LOW_TARGET},  {"high0", false, false, HIGH_TARGET},
+    {"high1", false, true,  HIGH_TARGET}, {"low1",  false, true,  LOW_TARGET},
+    {"low2",  false, true,  LOW_TARGET},  {"high2", false, true,  HIGH_TARGET},
+    {"high3", false, false, HIGH_TARGET}, {"low3",  false, false, LOW_TARGET},
+};
+#ifdef Q8PI_PHASE_DITHER
+#define phase_cases dither_cases
+#endif
+#endif
 
 typedef struct {
     unsigned start, end, active_target, blank_target;
@@ -197,6 +213,18 @@ int main(int argc, char **argv)
     assert(!enters_line(386, 386, 386) && !enters_line(383, 387, 386));
     assert(!enters_line(385, 386, 386) && !enters_line(524, 130, 130));
     puts("Q8PI,HOST,anchor_targets=2,transition_checks=ok");
+    assert(window.start - LOW_TARGET == 18 && window.start - HIGH_TARGET == 14);
+    unsigned dither_count[2][2] = {{0}};
+    for (unsigned i = 0; i < sizeof(dither_cases) / sizeof(dither_cases[0]); ++i) {
+        const phase_case *test = &dither_cases[i];
+        assert(!test->active && test->target == (i % 4 == 0 || i % 4 == 3 ? LOW_TARGET : HIGH_TARGET));
+        assert(test->on == (i >= 2 && i < 6));
+        assert(enters_line(test->target - 2, test->target, test->target));
+        ++dither_count[test->target == HIGH_TARGET][test->on];
+    }
+    assert(dither_count[0][0] == 2 && dither_count[0][1] == 2 &&
+           dither_count[1][0] == 2 && dither_count[1][1] == 2);
+    puts("Q8PI,HOST,dither_targets=2,dither_pairs=8,dither_balance=ok");
     return 0;
 }
 
@@ -408,6 +436,9 @@ static vi_window read_vi_window(void)
 #endif
     debugf("Q8PI,VI_CONFIG,v_video=0x%08lx,v_sync=%u,start=%u,end=%u,active_target=%u,blank_target=%u\n",
            (unsigned long)video, sync, window.start, window.end, window.active_target, window.blank_target);
+#ifdef Q8PI_PHASE_DITHER
+    debugf("Q8PI,DITHER_CONFIG,low_target=%u,high_target=%u,edge=%u\n", LOW_TARGET, HIGH_TARGET, window.start);
+#endif
     return window;
 }
 
@@ -421,9 +452,14 @@ static bool wait_for_phase(unsigned target)
     return false;
 }
 
-static unsigned target_for(const vi_window *window, bool active)
+static unsigned target_for(const vi_window *window, const phase_case *test)
 {
-    return active ? window->active_target : window->blank_target;
+#ifdef Q8PI_PHASE_DITHER
+    (void)window;
+    return test->target;
+#else
+    return test->active ? window->active_target : window->blank_target;
+#endif
 }
 
 #ifdef Q8PI_PHASE_ANCHOR
@@ -511,7 +547,7 @@ static unsigned probe_phases(const vi_window *window)
     unsigned errors = 0;
     for (unsigned i = 0; i < sizeof(phase_cases) / sizeof(phase_cases[0]); ++i) {
         const phase_case *test = &phase_cases[i];
-        unsigned target = target_for(window, test->active);
+        unsigned target = target_for(window, test);
         disable_interrupts();
 #ifdef Q8PI_PHASE_ANCHOR
         anchor_sample anchor = {0};
@@ -686,7 +722,7 @@ static unsigned recorder_case(const char *name, bool on, volatile uint8_t *buf)
     disable_interrupts();
     bool supported = cart_has_recorder();
 #ifdef Q8PI_PHASE_CONTROL
-    unsigned target = target_for(window, test->active);
+    unsigned target = target_for(window, test);
 #ifdef Q8PI_PHASE_ANCHOR
     anchor_sample anchor = {0};
     unsigned edge = edge_for(window, test->active);
