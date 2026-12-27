@@ -179,7 +179,10 @@ def right(visits, fc): return sum(len(set(a) & set(b)) for a, b in list(zip(visi
 
 def slots(pos, base):
     """n1_rsp.h slots_at: base slots, and those in the part of the key and value cache that the position has not reached. The trace build has 74 in the emulator, 68 on the console."""
-    return min(96, base + (8 * 18 * 8192 - 16 - (pos // 16 + 1) * 18 * 8192) // SLOT)
+    # The last KV page leaves -16 bytes after the guard. Python floors
+    # negative division. No borrowed slot can consume a permanent one.
+    slack = (8 - (pos // 16 + 1)) * 18 * 8192 - 16
+    return min(96, base + max(0, slack // SLOT))
 
 def emulator():
     e = T.costs(f"{T.SPEED}/emu/serial.log"); mbs, per = T.fit(e["bursts"]); return dict(dur=e["k"], blk=e["blk"], mbs=mbs, per=per, gap=e["gap"], cpu=1.0, cpu_ms=sum(e["cpu"]))

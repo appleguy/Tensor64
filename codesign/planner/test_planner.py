@@ -43,6 +43,51 @@ class Inputs(unittest.TestCase):
         for k in (1, 2, 4, 8, 16): s.assertAlmostEqual(model.sd_seen_us(k, 65536)[2] / 1292, 1, delta=.02)      # console, run-5: 1,292 us for every size behind 64 KiB transfers
         for r in model.rows("sd", lambda r: r["load"] == "pi"): t, late, _ = model.sd_seen_us(int(r["sectors_or_depth"]), 4096); s.assertTrue(.93 * t < float(r["p50_us"]) < late and late - t < 86)      # 4 KiB transfers
     def test_frozen(s): s.assertEqual(json.load(open(HERE + "/data/predictions.json")).keys(), model.predict().keys())
+
+
+class Deployment(unittest.TestCase):
+    def test_borrowed_slots_stop_at_base(self):
+        import ahead
+        self.assertEqual([ahead.slots(p, 67) for p in (111, 112, 127, 128)], [70, 67, 67, 67])
+        self.assertEqual(ahead.slots(0, 90), 96)
+        for p in range(128):
+            available = (7 - p//16) * 18 * 8192 - 16
+            self.assertEqual(ahead.slots(p, 67), min(96, 67 + max(0, int(available / 41312))))
+
+    def test_rgb16_allocation_and_traffic_are_independent(self):
+        narrow, wide = system.Screen(), system.Screen(640, 1)
+        self.assertEqual(narrow.allocated, 307200)
+        self.assertEqual(wide.allocated, narrow.allocated)
+        self.assertEqual(system.Screen(640, 2).allocated - narrow.allocated, 307200)
+        self.assertEqual(system.Screen(320, 2, padding=307200).allocated, system.Screen(640, 2).allocated)
+        self.assertEqual([narrow.traffic, wide.traffic], ["16", "32"])
+        self.assertEqual(system.lost(21048, free=57912), 0)
+        self.assertEqual(system.lost(21049, free=57912), 1)
+
+    def test_replay_measured_boot_and_history(self):
+        import measured
+        recorded = measured.recorded(system.TEXT)
+        control = dict(at=(7,), cpu_mem=.5)
+        one_wide = system.positions(display="32", boot=69, **control)
+        two_wide = system.positions(display="32", boot=62, **control)
+        with patch.object(system, "text", side_effect=AssertionError("wrong trace")):
+            self.assertEqual(system.positions(display=system.Screen(640, 1), history=recorded,
+                                              boot=69, **control), one_wide)
+            self.assertEqual(system.positions(display=system.Screen(640, 2), history=recorded,
+                                              boot=69, **control), two_wide)
+            self.assertEqual(system.positions(display=system.Screen(640, 2), history=recorded,
+                                              boot_screen=system.Screen(640, 2), boot=62, **control), two_wide)
+            self.assertEqual(system.positions(display="32", history=recorded, boot=70, free=57912,
+                                              memory=21049, **control), one_wide)
+        visits, forecast = recorded
+        with self.assertRaisesRegex(ValueError, "15 visits"):
+            system.positions(at=(7,), history=({**visits, 7: visits[7][:8]}, forecast))
+        # The sampled card build diverges from greedy decoding after position 14.
+        card = measured.recorded()
+        self.assertNotEqual(system.positions(at=(23, 55), what="moved", history=card),
+                            system.positions(at=(23, 55), what="moved", history=recorded))
+
+
 class System(unittest.TestCase):
     def test_nothing_added(s): m = system.token(); s.assertAlmostEqual(m.now, timing.as_built().now, places=6); s.assertEqual(system.faults(m), [])
     def test_seen_at_end_of_transfer(s):
