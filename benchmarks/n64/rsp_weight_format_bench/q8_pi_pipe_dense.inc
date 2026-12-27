@@ -26,7 +26,11 @@ static void build_pipe_plan(bool larger_first, pipe_plan plans[PIPE_BANDS])
 static __attribute__((noinline))
 bool launch_chunk(unsigned band, const pipe_chunk *chunk, bool first, pipe_transfer *trace)
 {
-    return pipe_launch(band, chunk->offset, chunk->bytes, first, trace);
+    return pipe_launch(band, chunk->offset, chunk->bytes, first, trace
+#ifdef Q8_PI_PIPE_CHECKPOINT
+                       , false
+#endif
+                       );
 }
 
 static __attribute__((noinline))
@@ -45,8 +49,89 @@ bool finish_band(unsigned band, const pipe_plan *plan, pipe_band *trace)
             join_chunk(band, &plan->chunks[1], &trace->transfer[1]));
 }
 
+#ifdef Q8_PI_PIPE_CHECKPOINT
+enum pipe_probe_result { PROBE_UNUSED, PROBE_HIT, PROBE_BUSY, PROBE_ERROR };
+
+struct pipe_checkpoint {
+    unsigned band, tile;
+    uint32_t lo, hi, status;
+    enum pipe_probe_result result;
+    const pipe_plan *plan;
+    pipe_transfer *transfers;
+};
+
+static void build_pipe_checkpoints(const pipe_plan plans[PIPE_BANDS],
+                                   pipe_checkpoint checkpoints[PIPE_BANDS])
+{
+    /* Frozen first-fragment service plus 2500 Count, rounded up to the next
+     * of 48 nominal 2653-Count tiles. Table keyed by larger fragment size. */
+    static const struct { unsigned bytes, tile; } table[] = {
+        {53248, 21}, {55296, 21}, {75776, 29},
+        {77824, 29}, {79872, 30}, {102400, 38},
+    };
+    for (unsigned band = 1; band < PIPE_BANDS; ++band) {
+        if (plans[band].count != 2)
+            continue;
+        for (unsigned i = 0; i < sizeof(table) / sizeof(table[0]); ++i)
+            if (plans[band].chunks[0].bytes == table[i].bytes)
+                checkpoints[band] = (pipe_checkpoint){
+                    .band = band, .tile = table[i].tile, .plan = &plans[band],
+                };
+    }
+}
+
+static __attribute__((noinline)) void pipe_probe(pipe_checkpoint *checkpoint, uint32_t *last)
+{
+    checkpoint->lo = *last;
+#ifdef __mips__
+    uint32_t status = *PI_STATUS;
+#else
+    /* Host exercises clean completion and busy fallback in the same case. */
+    uint32_t status = host_pending != (int)checkpoint->band ? 4u : checkpoint->band % 2;
+#endif
+    checkpoint->status = status;
+    if (status & 4u) {
+        checkpoint->result = PROBE_ERROR;
+    } else if (status & 3u) {
+        checkpoint->result = PROBE_BUSY;
+    } else {
+        pipe_transfer *transfers = checkpoint->transfers;
+#ifdef __mips__
+        transfers[0].join_lo = count_read();
+        transfers[0].join_status = status;
+        *PI_STATUS = 2;
+        MEMORY_BARRIER();
+        transfers[0].join_hi = count_read();
+        bool joined = true;
+#else
+        bool joined = join_chunk(checkpoint->band, &checkpoint->plan->chunks[0], &transfers[0]);
+#endif
+        const pipe_chunk *suffix = &checkpoint->plan->chunks[1];
+        bool launched = joined && pipe_launch(checkpoint->band, suffix->offset, suffix->bytes,
+                                              false, &transfers[1], true);
+        checkpoint->result = launched ? PROBE_HIT : PROBE_ERROR;
+    }
+    checkpoint->hi = *last = count_read();
+}
+
+static void pipe_report_probe(unsigned pass, const pipe_checkpoint *checkpoint)
+{
+    if (checkpoint->result == PROBE_UNUSED)
+        return;
+    const char *result = checkpoint->result == PROBE_HIT ? "hit" :
+                         checkpoint->result == PROBE_BUSY ? "busy" : "error";
+    REPORT("Q8PIPE,PROBE,pass=%u,band=%u,tile=%u,lo=%lu,hi=%lu,status=0x%lx,result=%s\n",
+           pass, checkpoint->band, checkpoint->tile, (unsigned long)checkpoint->lo,
+           (unsigned long)checkpoint->hi, (unsigned long)checkpoint->status, result);
+}
+#endif
+
 static __attribute__((noinline))
-bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS])
+bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS]
+#ifdef Q8_PI_PIPE_CHECKPOINT
+              , pipe_checkpoint checkpoints[PIPE_BANDS]
+#endif
+              )
 {
     if (!launch_chunk(0, &plans[0].chunks[0], true, &bands[0].transfer[0]) ||
         !finish_band(0, &plans[0], &bands[0]))
@@ -56,8 +141,26 @@ bool run_pipe(const pipe_plan plans[PIPE_BANDS], pipe_band bands[PIPE_BANDS])
         if (next < PIPE_BANDS &&
             !launch_chunk(next, &plans[next].chunks[0], true, &bands[next].transfer[0]))
             return false;
+#ifdef Q8_PI_PIPE_CHECKPOINT
+        pipe_checkpoint *probe = next < PIPE_BANDS ? &checkpoints[next] : &checkpoints[0];
+        if (probe->tile)
+            probe->transfers = bands[next].transfer;
+#endif
         bands[band].winner = run_pipe_reduce(&pipe_slots[band % 2].payload,
-                                            pipe_logits[band], &bands[band].compute);
+                                            pipe_logits[band], &bands[band].compute
+#ifdef Q8_PI_PIPE_CHECKPOINT
+                                            , probe->tile, probe
+#endif
+                                            );
+#ifdef Q8_PI_PIPE_CHECKPOINT
+        if (probe->result == PROBE_ERROR)
+            return false;
+        if (probe->result == PROBE_HIT) {
+            if (!join_chunk(next, &plans[next].chunks[1], &bands[next].transfer[1]))
+                return false;
+            continue;
+        }
+#endif
         if (next < PIPE_BANDS && !finish_band(next, &plans[next], &bands[next]))
             return false;
     }

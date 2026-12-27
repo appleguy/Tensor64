@@ -1,6 +1,11 @@
 /* Same-linked CPU epilogues over the existing 48-call Q8_0 projection. */
 enum reducer { REDUCE_REF, REDUCE_HALF, REDUCE_POS, REDUCE_FLOAT };
 
+#ifdef Q8_PI_PIPE_CHECKPOINT
+typedef struct pipe_checkpoint pipe_checkpoint;
+static void pipe_probe(pipe_checkpoint *checkpoint, uint32_t *last);
+#endif
+
 typedef struct {
     uint32_t setup, sp_in, run_wait, sp_out, reduce, winner, total;
 #ifdef Q8_REDUCE_PADDED
@@ -58,7 +63,11 @@ static inline float add_block(float acc, int32_t raw_sum, float xs, float ws)
  * can keep them in FPRs across reduction blocks and DMA calls. */
 static inline __attribute__((always_inline))
 int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wide,
-                    const uint8_t *packed, float logits[ROWS], reduce_ticks *ticks)
+                    const uint8_t *packed, float logits[ROWS], reduce_ticks *ticks
+#ifdef Q8_PI_PIPE_CHECKPOINT
+                    , unsigned after_tile, pipe_checkpoint *checkpoint
+#endif
+                    )
 {
     uint32_t start = count_read();
     uint32_t last = start;
@@ -103,6 +112,10 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
                 }
             }
             ticks->reduce += split_ticks(&last);
+#ifdef Q8_PI_PIPE_CHECKPOINT
+            if ((unsigned)(tile + 1) == after_tile)
+                pipe_probe(checkpoint, &last);
+#endif
         }
         if (reducer != REDUCE_REF) {
             memcpy(&logits[row], live, sizeof(live));
