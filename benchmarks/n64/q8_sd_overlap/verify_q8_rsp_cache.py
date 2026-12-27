@@ -40,7 +40,7 @@ def main():
         raise SystemExit("Linked reducer instructions differ.")
 
     load, _ = symbols["rsp_load_data"]
-    if alias - load != 0x18000 - 0x140:
+    if (alias - load + 0x140) % 0x4000:
         raise SystemExit("Alias reducer does not reproduce the earlier cache color.")
 
     # Full helper extents also cover any branch around the normal SDK path.
@@ -65,6 +65,7 @@ def main():
         "clear": hex(clear),
         "stack": hex(symbols["rsp_consume"][0]) if "rsp_consume" in symbols else None,
         "same_instruction_bytes": size,
+        "alias_offset_from_load": hex(alias - load),
         "helper_addresses": {name: hex(symbols[name][0]) for name in helper_names},
         "alias_helper_sets": overlaps,
     }

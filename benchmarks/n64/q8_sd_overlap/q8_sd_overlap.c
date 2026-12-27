@@ -489,6 +489,8 @@ int main(int argc, char **argv)
     prepare_rsp_consumer();
 #ifdef SDOV_RSP_RESIDENT
     unsigned rsp_bad = rsp_resident_suite();
+#elif defined(SDOV_RSP_CACHE)
+    unsigned rsp_bad = rsp_cache_suite();
 #else
     unsigned rsp_bad = rsp_smoke();
 #endif
@@ -579,7 +581,7 @@ typedef struct {
 #ifdef SDOV_RSP_LOOKAHEAD
     bool lookahead;
 #endif
-#ifdef SDOV_RSP_LIVE
+#if defined(SDOV_RSP_LIVE) || defined(SDOV_RSP_CACHE)
     int (*reduce)(const uint8_t *, unsigned, float *);
 #endif
 #ifdef SDOV_CONSUMER
@@ -1262,7 +1264,7 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
             const uint8_t *cached = CachedAddr(expert + e.offset);
             e.time.start = stamp();
             data_cache_hit_invalidate((void *)cached, bytes);
-#ifdef SDOV_RSP_LIVE
+#if defined(SDOV_RSP_LIVE) || defined(SDOV_RSP_CACHE)
             int winner = r->reduce(cached, rsp_blocks(finished), rsp_logits[finished]);
 #else
             int winner = rsp_consume(cached, rsp_blocks(finished), rsp_logits[finished]);
@@ -1385,6 +1387,10 @@ static bool measure(const char *name, uint32_t lba, unsigned bg, bool consume)
 static bool measure(const char *name, uint32_t lba, bool live, unsigned bg)
 {
     case_result r = {.lookahead = true, .reduce = live ? rsp_consume_live : rsp_consume};
+#elif defined(SDOV_RSP_CACHE)
+static bool measure(const char *name, uint32_t lba, bool clear, unsigned bg)
+{
+    case_result r = {.lookahead = true, .reduce = clear ? rsp_consume_clear : rsp_consume_alias};
 #elif defined(SDOV_RSP_RESIDENT)
 static bool measure(const char *name, uint32_t lba, bool resident, unsigned bg)
 {
@@ -1514,6 +1520,9 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
 #endif
 #ifdef SDOV_RSP_LIVE
     debugf("SDOV,RSP_REDUCER,case=%s,id=%s\n", name, live ? "live" : "base");
+#elif defined(SDOV_RSP_CACHE)
+    debugf("SDOV,RSP_CACHE,case=%s,id=%s,entry=0x%08lx\n",
+           name, clear ? "clear" : "alias", (unsigned long)(uintptr_t)r.reduce);
 #elif defined(SDOV_RSP_RESIDENT)
     debugf("SDOV,RSP_RESIDENT,case=%s,id=%s,setup_start=%lu,load_done=%lu,setup_end=%lu,activation_bytes=%u\n",
            name, resident ? "resident" : "base", (unsigned long)setup_start,
@@ -1597,6 +1606,8 @@ int main(void)
     t64_status_init("q8_sd_watch", T64_BUILD_SHA);
 #elif defined(SDOV_RSP_LIVE)
     t64_status_init("q8_sd_rsp_live", T64_BUILD_SHA);
+#elif defined(SDOV_RSP_CACHE)
+    t64_status_init("q8_sd_rsp_cache", T64_BUILD_SHA);
 #elif defined(SDOV_RSP_RESIDENT)
     t64_status_init("q8_sd_rsp_resident", T64_BUILD_SHA);
 #elif defined(SDOV_RSP_LOOKAHEAD)
@@ -1647,6 +1658,14 @@ int main(void)
 #ifdef SDOV_RSP_LIVE
     debugf("SDOV,RSP_LOOK_PLAN,arms=base0/live1/live2/base3,release=band,depth=1,chunk=file_first\n");
     debugf("SDOV,RSP_REDUCER_PLAN,base=stack_be_bytes,live=register_be_lhu,lookahead=all\n");
+#elif defined(SDOV_RSP_CACHE)
+    debugf("SDOV,RSP_LOOK_PLAN,arms=alias0/clear1/clear2/alias3,release=band,depth=1,chunk=file_first\n");
+    debugf("SDOV,RSP_CACHE_PLAN,alias=0x%08lx,clear=0x%08lx,stack=0x%08lx,"
+           "load=0x%08lx,read=0x%08lx,launch=0x%08lx,wait=0x%08lx\n",
+           (unsigned long)(uintptr_t)rsp_consume_alias, (unsigned long)(uintptr_t)rsp_consume_clear,
+           (unsigned long)(uintptr_t)rsp_consume, (unsigned long)(uintptr_t)rsp_load_data,
+           (unsigned long)(uintptr_t)rsp_read_data, (unsigned long)(uintptr_t)__rsp_run_async,
+           (unsigned long)(uintptr_t)rsp_wait);
 #elif defined(SDOV_RSP_RESIDENT)
     debugf("SDOV,RSP_LOOK_PLAN,arms=base0/resident1/resident2/base3,release=band,depth=1,chunk=file_first\n");
     debugf("SDOV,RSP_RESIDENT_PLAN,reduce=stack,activation=0/512/1024,codes=1536,sums=3584,bytes=1536\n");
@@ -1715,6 +1734,8 @@ int main(void)
             prepare_rsp_consumer();
 #ifdef SDOV_RSP_RESIDENT
             errors = rsp_resident_suite();
+#elif defined(SDOV_RSP_CACHE)
+            errors = rsp_cache_suite();
 #else
             errors = rsp_smoke();
 #endif
@@ -1732,6 +1753,8 @@ int main(void)
         static const char *const names[] = {"off0", "on1", "on2", "off3"};
 #elif defined(SDOV_RSP_LIVE)
         static const char *const names[] = {"base0", "live1", "live2", "base3"};
+#elif defined(SDOV_RSP_CACHE)
+        static const char *const names[] = {"alias0", "clear1", "clear2", "alias3"};
 #elif defined(SDOV_RSP_RESIDENT)
         static const char *const names[] = {"base0", "resident1", "resident2", "base3"};
 #elif defined(SDOV_RSP_LOOKAHEAD)

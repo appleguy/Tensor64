@@ -142,6 +142,8 @@ static unsigned rsp_live_check_scales(void)
     }
     return bad;
 }
+#elif defined(SDOV_RSP_CACHE)
+#include "q8_sd_rsp_cache.inc"
 #endif
 
 /* Independent round-to-FP32 scalar evaluation in logical row/K order. */
@@ -188,7 +190,11 @@ static unsigned rsp_compare(const uint8_t *band, unsigned blocks,
     return bad + (winner != (int)rsp_winner(expected));
 }
 
+#ifdef SDOV_RSP_CACHE
+static unsigned rsp_smoke(int (*reduce)(const uint8_t *, unsigned, float *))
+#else
 static unsigned rsp_smoke(void)
+#endif
 {
     static _Alignas(16) uint8_t data[GATE_BYTES + 32];
     uint8_t *band = data + 16;
@@ -216,7 +222,11 @@ static unsigned rsp_smoke(void)
         data_cache_hit_writeback(band, bytes);
 #endif
         unsigned blocks = rsp_blocks(b);
+#ifdef SDOV_RSP_CACHE
+        int winner = reduce(band, blocks, logits);
+#else
         int winner = rsp_consume(band, blocks, logits);
+#endif
         errors += (winner < 0 ? 1 : rsp_compare(band, blocks, logits, winner, true)) +
                   guard_errors(band, bytes);
 #ifdef SDOV_RSP_LIVE
@@ -233,6 +243,7 @@ static unsigned rsp_smoke(void)
         }
         live_errors += guard_errors(band, bytes);
 #endif
+
 #ifdef __mips__
         if (b == 0) {
             unsigned bad = 0;
@@ -275,6 +286,23 @@ static unsigned rsp_smoke(void)
 #endif
     return errors;
 }
+
+#ifdef SDOV_RSP_CACHE
+static unsigned rsp_cache_suite(void)
+{
+    unsigned stack = rsp_smoke(rsp_consume);
+    unsigned alias = rsp_smoke(rsp_consume_alias);
+    unsigned clear = rsp_smoke(rsp_consume_clear);
+#ifdef __mips__
+    debugf("SDOV,RSP_CACHE_SMOKE,bands=28,logits=1792,stack_bad=%u,alias_bad=%u,clear_bad=%u\n",
+           stack, alias, clear);
+#else
+    printf("SDOV,RSP_CACHE_SMOKE,bands=28,logits=1792,stack_bad=%u,alias_bad=%u,clear_bad=%u\n",
+           stack, alias, clear);
+#endif
+    return stack + alias + clear;
+}
+#endif
 
 #ifdef SDOV_RSP_RESIDENT
 static unsigned rsp_resident_suite(void)
