@@ -90,6 +90,28 @@ static inline float add_block(float acc, int32_t raw_sum, float xs, float ws)
 #define REDUCE_STAGE(ticks, member, last) ((ticks)->member += split_ticks(last))
 #endif
 
+#ifdef Q8_PACKET_SCOPE
+typedef struct {
+    uint32_t lo, in_hi, launch_hi, reduce_hi, wait_hi, out_hi, hi;
+    uint32_t pi_in, pi_out;
+} scope_tile;
+static const unsigned scope_tiles[] = {1, 2, 3, 7, 22, 34};
+
+static inline uint32_t scope_pi_status(void)
+{
+#ifdef __mips__
+    return *PI_STATUS;
+#else
+    return 0;
+#endif
+}
+
+#define SCOPE_MARK(tile, field) do { if (tile) (tile)->field = count_read(); } while (0)
+#define SCOPE_TILE_ARG(tile) , tile
+#else
+#define SCOPE_TILE_ARG(tile)
+#endif
+
 #ifdef Q8_PI_PIPE_TILE
 #ifndef __mips__
 /* Native arithmetic writes the scratch at collection, like the SP readback. */
@@ -102,6 +124,7 @@ static inline void launch_tile(unsigned first, const uint8_t *codes, reduce_tick
 #ifdef Q8_PI_PIPE_RESIDENT
                                , bool resident
 #endif
+                               SCOPE_TILE_ARG(scope_tile *sample)
                                )
 {
     REDUCE_STAGE(ticks, setup, last);
@@ -119,6 +142,9 @@ static inline void launch_tile(unsigned first, const uint8_t *codes, reduce_tick
     pending_codes = codes;
 #endif
     REDUCE_STAGE(ticks, sp_in, last);
+#ifdef Q8_PACKET_SCOPE
+    SCOPE_MARK(sample, in_hi);
+#endif
 #ifdef __mips__
 #ifdef Q8_PI_PIPE_RESIDENT
     if (resident) {
@@ -132,12 +158,16 @@ static inline void launch_tile(unsigned first, const uint8_t *codes, reduce_tick
 #endif
     REDUCE_STAGE(ticks, run_wait, last);
     ++ticks->launches;
+#ifdef Q8_PACKET_SCOPE
+    SCOPE_MARK(sample, launch_hi);
+#endif
 }
 
 static inline void collect_tile(reduce_ticks *ticks, uint32_t *last
 #ifdef Q8_PI_PIPE_RESIDENT
                                 , bool resident
 #endif
+                                SCOPE_TILE_ARG(scope_tile *sample)
                                 )
 {
 #ifdef __mips__
@@ -150,12 +180,18 @@ static inline void collect_tile(reduce_ticks *ticks, uint32_t *last
                    );
 #endif
     REDUCE_STAGE(ticks, run_wait, last);
+#ifdef Q8_PACKET_SCOPE
+    SCOPE_MARK(sample, wait_hi);
+#endif
     transfer_output(
 #ifdef Q8_PI_PIPE_RESIDENT
                     resident
 #endif
                     );
     REDUCE_STAGE(ticks, sp_out, last);
+#ifdef Q8_PACKET_SCOPE
+    SCOPE_MARK(sample, out_hi);
+#endif
     ++ticks->reads;
 }
 #endif
@@ -182,8 +218,12 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
 #ifdef Q8_PI_PIPE_RESIDENT
                     , bool resident
 #endif
+                    SCOPE_TILE_ARG(scope_tile *samples)
                     )
 {
+#ifdef Q8_PACKET_SCOPE
+    unsigned sample_index = 0;
+#endif
     uint32_t start = count_read();
     uint32_t last = start;
     if (reducer == REDUCE_REF)
@@ -194,8 +234,8 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
 #else
 #define TILE_MODE
 #endif
-    launch_tile(0, packed, ticks, &last TILE_MODE);
-    collect_tile(ticks, &last TILE_MODE);
+    launch_tile(0, packed, ticks, &last TILE_MODE SCOPE_TILE_ARG(NULL));
+    collect_tile(ticks, &last TILE_MODE SCOPE_TILE_ARG(NULL));
 #else
     ticks->setup = split_ticks(&last);
 #endif
@@ -214,8 +254,17 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
             const bool next = tile + 1 < TILES;
             const unsigned next_first = first + SLAB == BLOCKS ? 0 : first + SLAB;
             const uint8_t *next_codes = &packed[(tile + 1) * TILE_CODES];
+#ifdef Q8_PACKET_SCOPE
+            scope_tile *sample = NULL;
+            if (samples && sample_index < sizeof(scope_tiles) / sizeof(scope_tiles[0]) &&
+                (unsigned)(tile + 1) == scope_tiles[sample_index]) {
+                sample = &samples[sample_index++];
+                sample->pi_in = scope_pi_status();
+                sample->lo = count_read();
+            }
+#endif
             if (next && overlap) {
-                launch_tile(next_first, next_codes, ticks, &last TILE_MODE);
+                launch_tile(next_first, next_codes, ticks, &last TILE_MODE SCOPE_TILE_ARG(sample));
                 ++ticks->early;
             }
 #else
@@ -264,6 +313,9 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
                 }
             }
             REDUCE_STAGE(ticks, reduce, &last);
+#ifdef Q8_PACKET_SCOPE
+            SCOPE_MARK(sample, reduce_hi);
+#endif
 #ifdef Q8_PI_PIPE_CHECKPOINT
 #if defined(Q8_PACKET_PATH)
             unsigned selected_tile = path == PIPE_PROBE_DEFERRED ? deferred_tile : after_tile;
@@ -297,13 +349,19 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
             /* No readback overwrites the scratch before its CPU reduction. */
             if (next) {
                 if (!overlap)
-                    launch_tile(next_first, next_codes, ticks, &last TILE_MODE);
-                collect_tile(ticks, &last TILE_MODE);
+                    launch_tile(next_first, next_codes, ticks, &last TILE_MODE SCOPE_TILE_ARG(sample));
+                collect_tile(ticks, &last TILE_MODE SCOPE_TILE_ARG(sample));
 #if defined(Q8_FULL_PACKET) && !defined(__mips__)
                 if (reducer == REDUCE_PACKET)
                     issue_host_packet();
 #endif
             }
+#ifdef Q8_PACKET_SCOPE
+            if (sample) {
+                sample->hi = count_read();
+                sample->pi_out = scope_pi_status();
+            }
+#endif
 #endif
         }
         if (reducer != REDUCE_REF) {

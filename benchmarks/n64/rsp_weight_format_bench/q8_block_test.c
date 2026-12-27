@@ -617,7 +617,9 @@ int main(void)
 #ifdef __mips__
 #ifdef Q8_PREINTERLEAVED
     t64_crash_recovery_install();
-#if defined(Q8_PACKET_PATH)
+#if defined(Q8_PACKET_SCOPE)
+    t64_status_init("q8_packet_scope", T64_BUILD_SHA);
+#elif defined(Q8_PACKET_PATH)
     t64_status_init("q8_packet_path", T64_BUILD_SHA);
 #elif defined(Q8_PACKET_RETRY)
     t64_status_init("q8_packet_retry", T64_BUILD_SHA);

@@ -126,7 +126,7 @@ int name(const pipe_payload *payload, float *logits, reduce_ticks *ticks,       
          unsigned after_tile, pipe_checkpoint *checkpoint)                          \
 {                                                                                   \
     return run_reduce_band(mode, payload->scales, NULL, payload->codes, logits,       \
-                           ticks, after_tile, checkpoint PIPE_PACKET_PATH_ARG(path), true, true); \
+                           ticks, after_tile, checkpoint PIPE_PACKET_PATH_ARG(path), true, true SCOPE_TILE_ARG(NULL)); \
 }
 #ifndef Q8_PACKET_RETRY
 PIPE_PACKET_REDUCER(run_pipe_slices, REDUCE_POS, PIPE_PROBE_SINGLE)
@@ -135,6 +135,22 @@ PIPE_PACKET_REDUCER(run_pipe_packet, REDUCE_PACKET, PIPE_PROBE_RETURN)
 #ifdef Q8_PACKET_PATH
 PIPE_PACKET_REDUCER(run_pipe_fast, REDUCE_PACKET, PIPE_PROBE_SINGLE)
 PIPE_PACKET_REDUCER(run_pipe_deferred, REDUCE_PACKET, PIPE_PROBE_DEFERRED)
+#endif
+#ifdef Q8_PACKET_SCOPE
+typedef int (*pipe_scope_reducer)(const pipe_payload *, float *, reduce_ticks *,
+                                  unsigned, pipe_checkpoint *, scope_tile *);
+#define PIPE_SCOPE_REDUCER(name, path)                                               \
+static __attribute__((noinline)) PIPE_PACKET_SECTION(name)                           \
+int name(const pipe_payload *payload, float *logits, reduce_ticks *ticks,             \
+         unsigned after_tile, pipe_checkpoint *checkpoint, scope_tile *samples)      \
+{                                                                                    \
+    return run_reduce_band(REDUCE_PACKET, payload->scales, NULL, payload->codes,       \
+                           logits, ticks, after_tile, checkpoint, path, true, true,  \
+                           samples);                                                 \
+}
+PIPE_SCOPE_REDUCER(run_scope_fast, PIPE_PROBE_SINGLE)
+PIPE_SCOPE_REDUCER(run_scope_return, PIPE_PROBE_RETURN)
+#undef PIPE_SCOPE_REDUCER
 #endif
 #undef PIPE_PACKET_REDUCER
 #undef PIPE_PACKET_PATH_ARG
@@ -379,6 +395,10 @@ static __attribute__((noinline)) bool run_pipe(bool overlap, pipe_band bands[PIP
 #include "q8_pi_sd_mixed.inc"
 #endif
 
+#ifdef Q8_PACKET_SCOPE
+#include "q8_packet_scope.inc"
+#endif
+
 static void timed_head_band(void)
 {
 #ifdef __mips__
@@ -420,6 +440,10 @@ static void timed_head_band(void)
 #endif
     check_pipe_slot(0, true);
     check_pipe_slot(1, true);
+#ifdef Q8_PACKET_SCOPE
+    run_packet_scope();
+    return;
+#endif
 #ifdef Q8_PI_PIPE_SD_MIXED
     REPORT("MIX,PLAN,arms=serial0/overlap1/overlap2/serial3,jobs=33,poll_us=50,control=0x0b\n");
 #ifdef __mips__
