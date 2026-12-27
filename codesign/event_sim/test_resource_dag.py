@@ -81,6 +81,17 @@ class ResourceDagTests(unittest.TestCase):
         self.assertEqual(a.makespan_ticks, 30)
         self.assertEqual([s.start for s in a.spans], list(range(0, 30, 3)))
 
+    def test_fence_unlocks_earlier_declaration_on_following_pass(self):
+        result = schedule_tasks([
+            Task("early", 1, ("pi",), ("fence",)),
+            Task("fence", 0, (), ("ready",)),
+            Task("later", 3, ("pi",), ("ready",)),
+            Task("ready", 2, ("cpu",)),
+            Task("after", 1, ("cpu",), ("early",), ready_tick=8),
+        ], {"pi": 1, "cpu": 1})
+        self.assertEqual([s.start for s in result.spans], [5, 2, 2, 0, 8])
+        self.assertEqual(result.span("early").wait_ticks, 3)
+
     def test_chrome_export_labels_every_span_sim_only(self):
         schedule = schedule_tasks([
             Task("cpu", 7, ("cpu",)),

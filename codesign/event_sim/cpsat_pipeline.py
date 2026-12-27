@@ -48,7 +48,7 @@ class PipelineResult:
 def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
                    time_limit_s: float = 10.0,
                    leases: Sequence[BufferLease] = (),
-                   memory_bytes: int = 0) -> PipelineResult:
+                   memory_bytes: int = 0, warm_start: bool = False) -> PipelineResult:
     """Minimize makespan; replay selected release times in Tick's DAG engine.
 
     Each task claims one unit of every named resource. Leases reserve bytes
@@ -70,7 +70,11 @@ def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
     if not tasks:
         replay = schedule_tasks(tasks, capacities)
         return PipelineResult(0, 0, True, {}, replay.resource_utilization, replay)
-    horizon = max(t.ready_tick for t in tasks) + sum(t.ticks for t in tasks)
+    if warm_start and leases:
+        raise ValueError("Tick warm start requires buffer leases lowered to dependencies")
+    hint = schedule_tasks(tasks, capacities) if warm_start else None
+    horizon = (hint.makespan_ticks if hint else
+               max(t.ready_tick for t in tasks) + sum(t.ticks for t in tasks))
     model = cp_model.CpModel()
     starts, ends = {}, {}
     claims = {r: [] for r in capacities}
@@ -100,10 +104,22 @@ def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
         model.AddCumulative(lease_intervals, lease_demands, memory_bytes)
     makespan = model.NewIntVar(0, horizon, 'makespan')
     model.AddMaxEquality(makespan, list(ends.values()))
+    if hint:
+        # An executable schedule bounds the horizon even when the solver
+        # has only a short time budget for thousands of DMA/compute tasks.
+        for span in hint.spans:
+            model.add_hint(starts[span.name], span.start)
+            model.add_hint(ends[span.name], span.end)
+        model.add_hint(makespan, hint.makespan_ticks)
+        model.Add(makespan >= hint.dependency_lower_bound_ticks)
+        for resource, ticks in hint.resource_busy_ticks.items():
+            model.Add(makespan * capacities[resource] >= ticks)
     model.Minimize(makespan)
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = time_limit_s
     solver.parameters.num_search_workers = 1
+    if hint:
+        solver.parameters.cp_model_presolve = False
     status = solver.Solve(model)
     if status == cp_model.INFEASIBLE:
         raise InfeasiblePipeline('CP-SAT: INFEASIBLE')
@@ -111,7 +127,7 @@ def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
         raise ScheduleError('CP-SAT: ' + solver.StatusName(status))
     selected = {t.name: solver.Value(starts[t.name]) for t in tasks}
     replay = schedule_tasks([replace(t, ready_tick=selected[t.name]) for t in tasks], capacities)
-    if any(replay.span(t.name).start != selected[t.name] for t in tasks):
+    if any(span.start != selected[span.name] for span in replay.spans):
         raise ScheduleError('Tick replay differs from CP-SAT schedule')
     return PipelineResult(solver.Value(makespan), solver.BestObjectiveBound(),
                           status == cp_model.OPTIMAL, selected,

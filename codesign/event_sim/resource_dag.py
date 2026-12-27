@@ -156,13 +156,36 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
 
     available = dict(capacities)
     completed: dict[str, int] = {}
-    started: set[str] = set()
+    # Visit just the ready frontier. A one-token graph can have thousands of
+    # slabs, so scanning every future slab on every DMA completion is costly.
+    remaining = [len(t.depends_on) for t in tasks]
+    children = defaultdict(list)
+    future, eligible = [], []
+    for i, task in enumerate(tasks):
+        for dep in task.depends_on:
+            children[dep].append(i)
+        if not remaining[i]:
+            heappush(future, (task.ready_tick, i))
     running: list[tuple[int, int, str]] = []
     spans: dict[str, TaskSpan] = {}
     wait_by_resource: dict[str, int] = defaultdict(int)
     busy_by_resource: dict[str, int] = defaultdict(int)
     now = 0
     issue_seq = 0
+
+    def complete(name, cursor=-1):
+        completed[name] = now
+        for index in children[name]:
+            remaining[index] -= 1
+            if not remaining[index]:
+                # A zero-duration fence can unblock an earlier declaration.
+                # As in the linear scan, that task issues on the next pass
+                # at this same tick, after the rest of the current pass.
+                if tasks[index].ready_tick > now or index <= cursor:
+                    heappush(future, (max(now, tasks[index].ready_tick), index))
+                else:
+                    heappush(eligible, index)
+
     while len(completed) != n:
         # COMPLETE before any ISSUE at the same integer tick.
         while running and running[0][0] <= now:
@@ -170,25 +193,24 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
             task = names[name]
             for resource in task.resources:
                 available[resource] += 1
-            completed[name] = now
+            complete(name)
 
         # Scan all ready tasks in fixed declaration order, potentially
         # issuing independent CPU/RSP/DP work at the same tick.
-        progressed = True
-        while progressed:
-            progressed = False
-            for task in tasks:
-                if task.name in started or task.ready_tick > now:
-                    continue
-                if any(dep not in completed for dep in task.depends_on):
-                    continue
+        blocked = []
+        while eligible or (future and future[0][0] <= now):
+            while future and future[0][0] <= now:
+                heappush(eligible, heappop(future)[1])
+            while eligible:
+                index = heappop(eligible)
+                task = tasks[index]
                 if any(available[resource] < 1 for resource in task.resources):
+                    blocked.append(index)
                     continue
                 ready = max([task.ready_tick] +
                             [completed[dep] for dep in task.depends_on])
                 delay = now - ready
                 end = now + task.ticks
-                started.add(task.name)
                 spans[task.name] = TaskSpan(task.name, now, end,
                     task.resources, task.depends_on, delay)
                 for resource in task.resources:
@@ -198,8 +220,7 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
                 if task.ticks == 0:
                     for resource in task.resources:
                         available[resource] += 1
-                    completed[task.name] = now
-                    progressed = True
+                    complete(task.name, index)
                 else:
                     heappush(running, (end, issue_seq, task.name))
                     issue_seq += 1
@@ -207,10 +228,10 @@ def schedule_tasks(tasks: Sequence[Task], capacities: Mapping[str, int]) -> Sche
         if len(completed) == n:
             break
         next_event = [running[0][0]] if running else []
-        next_event.extend(task.ready_tick for task in tasks
-                          if task.name not in started
-                          and task.ready_tick > now
-                          and all(dep in completed for dep in task.depends_on))
+        if future:
+            next_event.append(future[0][0])
+        for index in blocked:
+            heappush(eligible, index)
         if not next_event:
             raise ScheduleError("scheduling deadlock: no runnable or future task")
         next_tick = min(next_event)
