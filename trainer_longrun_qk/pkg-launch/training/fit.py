@@ -46,7 +46,7 @@ def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
     """Pin T64_* before the trainer imports. One configuration per process."""
     from n1stack.manifest import (
         DENSE_DISTRIBUTED, DENSE_MODEL, DENSE_TRAIN,
-        M1_MODEL, M1_TRAIN, P1_DEPTH_MODEL, P1_DEPTH_PKM, P1_MODEL, P1_PKM, P1_TRAIN, RATE_COMMIT, S1_MODEL, S2_MODEL,
+        M1_MODEL, M1_TRAIN, P1_DEPTH_MODEL, P1_DEPTH_PKM, P1_MODEL, P1_PKM, P1_TRAIN, RATE_COMMIT, S1_MODEL, S2_MODEL, S34_MODEL,
         verify_manifest, verify_sources,
     )
 
@@ -58,9 +58,10 @@ def load_trainer(l1: Path, env: dict, cpu: bool, *, trainer_commit=None):
         raise RuntimeError("Trainer already imported with a different configuration; use a fresh process")
     pins = verify_sources(l1, trainer_commit=trainer_commit)
     model_pin = pins["model.py"]
-    dense_sources = (DENSE_MODEL, S1_MODEL, S2_MODEL)
+    dense_sources = (DENSE_MODEL, S1_MODEL, S2_MODEL, S34_MODEL)
     if arch := env.get("T64_DENSE_ARCH"):
-        supported = {"h1": dense_sources, "k1": dense_sources, "s1": (S1_MODEL, S2_MODEL), "s2": (S2_MODEL,)}
+        supported = {"h1": dense_sources, "k1": dense_sources, "s1": (S1_MODEL, S2_MODEL, S34_MODEL),
+                     "s2": (S2_MODEL, S34_MODEL), "s3": (S34_MODEL,), "s4": (S34_MODEL,)}
         if model_pin not in supported.get(arch, ()):
             raise ValueError(f"Trainer source does not support architecture {arch!r}")
         for name, digest in (("train.py", DENSE_TRAIN), ("distributed.py", DENSE_DISTRIBUTED)):

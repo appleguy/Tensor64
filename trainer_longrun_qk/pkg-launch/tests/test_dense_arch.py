@@ -1,4 +1,4 @@
-"""Shared loader, segmented forward, optimizer and checkpoint smoke for H1/K1."""
+"""Shared loader, segmented forward, optimizer and checkpoint smoke for the native dense arms."""
 import os
 import subprocess
 import sys
@@ -8,7 +8,7 @@ import pytest
 from training.longrun import L1, PACKAGE
 
 
-@pytest.mark.parametrize("arch", ["h1", "k1", "s1", "s2"])
+@pytest.mark.parametrize("arch", ["h1", "k1", "s1", "s2", "s3", "s4"])
 def test_dense_arch(arch):
     subprocess.run([sys.executable, "-B", __file__, arch, str(L1), "cpu"],
                    cwd=PACKAGE, check=True, env=dict(os.environ, PYTHONPATH=str(PACKAGE)))
@@ -32,8 +32,10 @@ if __name__ == "__main__":
     env = dict(T64_DENSE_ARCH=arch, T64_ATTN_GATE="head", T64_ATTN_GATE_START="fresh",
                T64_QK_NORM="1", T64_FUSED_ATTN="0", T64_ENGRAM_WIDTH="32",
                T64_ENGRAM_O3_BITS="16", T64_ENGRAM_O4_BITS="15", T64_OPT="muon")
-    if arch == "s1":
-        env.update(T64_ENGRAM_WIDTH="64", T64_ENGRAM_O3_BITS="15", T64_ENGRAM_O4_BITS="14")
+    gqa = arch in ("s1", "s3", "s4")
+    if gqa:
+        env.update(T64_ENGRAM_WIDTH="64", T64_ENGRAM_O3_BITS="15", T64_ENGRAM_O4_BITS="14",
+                   T64_CONTEXT="512", T64_TOPK="0")
     if arch == "s2":
         env.update(T64_ENGRAM_O3_BITS="15", T64_ENGRAM_O4_BITS="14", T64_EXPERTS="8",
                    T64_EXPERT_HIDDEN="384", T64_TOPK="2", T64_EXPERT_FORM="std", T64_TILE="256")
@@ -60,7 +62,7 @@ if __name__ == "__main__":
     with override:
         net = lib.model.R1(gqa=True, grouped=True).to(device)
     assert not hasattr(net, "core") and ("route_ema" in net.state_dict()) == (arch == "s2")
-    bank_shape = {"s1": (294912, 64), "s2": (294912, 32)}.get(arch, (458752, 32))
+    bank_shape = (294912, 64) if gqa else (294912, 32) if arch == "s2" else (458752, 32)
     assert net.engram.rows.weight.shape == bank_shape
     if arch == "h1":
         assert [i for i, block in enumerate(net.dense)
@@ -68,8 +70,15 @@ if __name__ == "__main__":
     elif arch == "k1":
         assert len(net.dense) == 6
         assert net.k1_pass_gate.shape == net.k1_pass_embed.shape == (3, 512)
-    elif arch == "s1":
-        assert len(net.dense) == 24 and len({id(block) for block in net.dense}) == 24
+    elif gqa:
+        stored = 40 if arch == "s4" else 24
+        assert len(net.dense) == len({id(block) for block in net.dense}) == stored
+        order = (*range(4), *range(4, 20), *range(4, 20), *range(20, 24)) if arch == "s3" else tuple(range(stored))
+        assert net.block_order == order
+        assert net.attention_gain.shape == net.ffn_gain.shape == (len(order), 512)
+        if arch != "s1":
+            assert len(net.pass_vectors) == 2
+            assert all(p.shape == (512,) and not p.count_nonzero() for p in net.pass_vectors)
         for i, block in enumerate(net.dense):
             assert block.attention.k.out_features == block.attention.v.out_features == 128
             for taps in block.attention.canon:
@@ -106,7 +115,21 @@ if __name__ == "__main__":
 
     separate = ids[0:1, 3:5]
     with torch.no_grad():
+        if gqa:
+            visits, windows, lexical = [], [], []
+            def observe(layer, args):
+                visits.append(layer)
+                windows.append(args[1][0])
+                assert (args[3] is None) == (len(visits) == 1)
+            handles = [block.attention.register_forward_pre_hook(observe) for block in net.dense]
+            handles.append(net.engram.register_forward_pre_hook(lambda *_: lexical.append(len(visits))))
         logits, loads = forward(ids)
+        if gqa:
+            for handle in handles:
+                handle.remove()
+            assert visits == [net.dense[i].attention for i in order] and lexical == [2]
+            assert windows[0] is not windows[3]
+            assert all(w is windows[3 if (i + 1) % 4 == 0 else 0] for i, w in enumerate(windows))
         independently, _ = forward(separate, torch.zeros_like(separate), pos[0:1, 3:5])
         changed = ids.clone()
         changed[0, :3] = 12
@@ -133,9 +156,15 @@ if __name__ == "__main__":
     assert net.engram.rows.weight.grad.is_sparse
     gate = net.k1_pass_gate if arch == "k1" else net.dense[3].attention.gate_weight
     assert gate.grad.isfinite().all() and gate.grad.abs().sum() > 0
-    if arch == "s1":
+    if gqa:
         assert net.dense[0].attention.canon[0].grad[1:].abs().sum() > 0
         assert net.dense[1].attention.value_gain.grad.abs().sum() > 0
+    if arch in ("s3", "s4"):
+        for p in net.pass_vectors:
+            assert p.grad.isfinite().all() and p.grad.abs().sum() > 0 and p.count_nonzero()
+            assert any(any(q is p for q in g["params"]) and not g["weight_decay"]
+                       for g in dense.adamw.param_groups)
+        assert not torch.equal(*net.pass_vectors)
     if arch == "s2":
         assert net.route_offset.abs().sum() > 0
         assert net.dense[3].ffn.router.weight.grad.abs().sum() > 0

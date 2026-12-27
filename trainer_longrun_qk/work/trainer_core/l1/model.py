@@ -39,7 +39,8 @@ if EXPERT_FORM != "std":
 M1 = os.environ.get("T64_M1", "0") == "1"
 P1 = os.environ.get("T64_P1", "0") == "1"
 DENSE_ARCH = os.environ.get("T64_DENSE_ARCH", "")
-if DENSE_ARCH not in ("", "h1", "k1", "s1", "s2"):
+SCALED_GQA = DENSE_ARCH in ("s1", "s3", "s4")
+if not SCALED_GQA and DENSE_ARCH not in ("", "h1", "k1", "s2"):
     raise ValueError("Unknown T64_DENSE_ARCH")
 P1_READ_SITES = (3, 7)
 PASSES = int(os.environ.get("T64_PASSES", "3"))
@@ -850,16 +851,25 @@ class R1(nn.Module):
             self.m1_update_gain = nn.Parameter(torch.zeros(SITES - 5, WIDTH))
 
     def _init_dense(self):
-        lexical = {"s1": (64, 15, 14), "s2": (32, 15, 14)}.get(DENSE_ARCH, (32, 16, 15))
+        lexical = (64, 15, 14) if SCALED_GQA else (32, 15, 14) if DENSE_ARCH == "s2" else (32, 16, 15)
         if (self.backend != "torch" or self.qat is not None or M1 or P1 or HOLD or KEEP or HIST
                 or RF.DS or RF.PKM or RF.ENGRAM_HOST or RF.ENGRAM_SITE2
                 or (RF.ENGRAM_WIDTH, RF.ENGRAM_O3_BITS, RF.ENGRAM_O4_BITS) != lexical
                 or RF.PASS_EMBED or RF.PASS_BIAS or not QK_NORM or not ATTN_GATE or ATTN_GATE_START != "fresh"):
             raise ValueError("Dense architecture requires its native lexical shape, QK norm and fresh head gates")
         self.engram = Engram()
-        if DENSE_ARCH == "s1":
-            visits = 24
-            self.dense = nn.ModuleList(ScaledDense(1664, canon=True, reuse_value=site > 0) for site in range(visits))
+        if SCALED_GQA:
+            # Draw the same stem, first middle and exit weights for all three arms.
+            blocks = [ScaledDense(1664, canon=True, reuse_value=i > 0) for i in range(24)]
+            if DENSE_ARCH == "s4":
+                blocks[20:20] = [ScaledDense(1664, canon=True, reuse_value=True) for _ in range(16)]
+            self.dense = nn.ModuleList(blocks)
+            if DENSE_ARCH in ("s3", "s4"):
+                # Two individual vectors use the existing undecayed AdamW group.
+                self.pass_vectors = nn.ParameterList(nn.Parameter(torch.zeros(WIDTH)) for _ in range(2))
+            # Only S3 reuses the middle. Never register a module twice in the checkpoint.
+            self.block_order = (*range(20), *range(4, 24)) if DENSE_ARCH == "s3" else tuple(range(len(blocks)))
+            visits = len(self.block_order)
         elif DENSE_ARCH == "s2":
             if (EXPERTS, EXPERT_HIDDEN, TOPK, EXPERT_FORM) != (8, 384, 2, "std") or TILE <= 1:
                 raise ValueError("S2 requires tiled, fully private 8 × 384 experts with top 2")
@@ -893,26 +903,30 @@ class R1(nn.Module):
     def _forward_scaled(self, ids, segment, pos):
         histories_for = flex_histories if FLEX_ATTN and segment.is_cuda else histories
         local, global_ = histories_for(segment, pos, 96), histories_for(segment, pos)
-        s1 = DENSE_ARCH == "s1"
         history = ()
-        if s1:
+        if SCALED_GQA:
             history = tuple(((pos >= lag) & (segment >= 0) &
                              (segment == F.pad(segment, (lag, 0), value=-1)[:, :ids.size(1)]))[..., None]
                             for lag in (1, 2))
         else:
             indexes, offsets = packed_segments(segment)
-        period = 4 if s1 else 5
+        period = 4 if SCALED_GQA else 5
         loads = []
         x = self.embedding(ids)
         first_value = None
-        for site, block in enumerate(self.dense):
+        order = self.block_order if SCALED_GQA else range(len(self.dense))
+        for site, index in enumerate(order):
+            block = self.dense[index]
+            if DENSE_ARCH in ("s3", "s4") and site in (4, 20):
+                x = x + self.pass_vectors[(site - 4) // 16]
+            # Norms, attention windows and fresh Q/K/V history belong to the visit.
             z = norm_in(x, self.attention_gain[site])
             if isinstance(block, DeltaDense):
                 read = block.read(z, indexes, offsets).float()
             else:
                 geometry = global_ if site % period == period - 1 else local
                 read, value = block.attention(z, geometry, history, first_value)
-                if s1 and site == 0:
+                if SCALED_GQA and site == 0:
                     first_value = value
             x, h = add_norm(x, read, self.ffn_gain[site])
             if isinstance(block.ffn, ScaledMoE):
@@ -927,7 +941,7 @@ class R1(nn.Module):
         return logits, torch.stack(loads) if loads else self.route_ema.to(dtype=torch.int64)
 
     def _forward_dense(self, ids, segment, pos):
-        if DENSE_ARCH in ("s1", "s2"):
+        if SCALED_GQA or DENSE_ARCH == "s2":
             return self._forward_scaled(ids, segment, pos)
         geometry = (flex_histories(segment, pos) if FLEX_ATTN and segment.is_cuda
                     else histories(segment, pos))
