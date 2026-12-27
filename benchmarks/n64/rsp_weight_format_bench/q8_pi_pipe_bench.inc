@@ -115,19 +115,29 @@ typedef int (*pipe_packet_reducer)(const pipe_payload *, float *, reduce_ticks *
 #else
 #define PIPE_PACKET_SECTION(name)
 #endif
-#define PIPE_PACKET_REDUCER(name, mode)                                              \
+#ifdef Q8_PACKET_PATH
+#define PIPE_PACKET_PATH_ARG(path) , path
+#else
+#define PIPE_PACKET_PATH_ARG(path)
+#endif
+#define PIPE_PACKET_REDUCER(name, mode, path)                                        \
 static __attribute__((noinline)) PIPE_PACKET_SECTION(name)                  \
 int name(const pipe_payload *payload, float *logits, reduce_ticks *ticks,             \
          unsigned after_tile, pipe_checkpoint *checkpoint)                          \
 {                                                                                   \
     return run_reduce_band(mode, payload->scales, NULL, payload->codes, logits,       \
-                           ticks, after_tile, checkpoint, true, true);                \
+                           ticks, after_tile, checkpoint PIPE_PACKET_PATH_ARG(path), true, true); \
 }
 #ifndef Q8_PACKET_RETRY
-PIPE_PACKET_REDUCER(run_pipe_slices, REDUCE_POS)
+PIPE_PACKET_REDUCER(run_pipe_slices, REDUCE_POS, PIPE_PROBE_SINGLE)
 #endif
-PIPE_PACKET_REDUCER(run_pipe_packet, REDUCE_PACKET)
+PIPE_PACKET_REDUCER(run_pipe_packet, REDUCE_PACKET, PIPE_PROBE_RETURN)
+#ifdef Q8_PACKET_PATH
+PIPE_PACKET_REDUCER(run_pipe_fast, REDUCE_PACKET, PIPE_PROBE_SINGLE)
+PIPE_PACKET_REDUCER(run_pipe_deferred, REDUCE_PACKET, PIPE_PROBE_DEFERRED)
+#endif
 #undef PIPE_PACKET_REDUCER
+#undef PIPE_PACKET_PATH_ARG
 #undef PIPE_PACKET_SECTION
 #else
 #ifdef Q8_PI_PIPE_TILE_CLEAR
@@ -433,7 +443,9 @@ static void timed_head_band(void)
            0x10000000u + PIPE_OFFSET, PIPE_BYTES, PIPE_BANDS, PIPE_PAGE);
 #endif
 #ifdef Q8_PI_PIPE_TILE
-#if defined(Q8_PACKET_RETRY)
+#if defined(Q8_PACKET_PATH)
+    REPORT("Q8PIPE,TILE_PLAN,order=f/c/e/e/c/f,"
+#elif defined(Q8_PACKET_RETRY)
     REPORT("Q8PIPE,TILE_PLAN,order=c/d/e/e/d/c,"
 #elif defined(Q8_FULL_PACKET)
     REPORT("Q8PIPE,TILE_PLAN,order=a/b/c/c/b/a,"
@@ -455,13 +467,18 @@ static void timed_head_band(void)
 #ifdef Q8_PI_PIPE_RESIDENT
     REPORT("Q8PIPE,RESIDENT_PLAN,preload=1536,inputs=2048,output=256,dmem=0/1536/3584,pc=0/8/16\n");
 #endif
-#if defined(Q8_PACKET_RETRY)
+#if defined(Q8_PACKET_PATH)
+    REPORT("Q8PIPE,PATH_PLAN,order=f/c/e/e/c/f,f=fast_control,c=retry_control,e=fast_primary_retry\n");
+#elif defined(Q8_PACKET_RETRY)
     REPORT("Q8PIPE,RETRY_PLAN,order=c/d/e/e/d/c,c=control,d=alternate_single,e=primary_retry\n");
 #elif defined(Q8_FULL_PACKET)
     REPORT("Q8PIPE,PACKET_PLAN,order=a/b/c/c/b/a,a=slices_adjusted,b=biased_adjusted,c=biased_retimed\n");
 #endif
     static const enum pipe_tile_arm order[] = {
-#if defined(Q8_PACKET_RETRY)
+#if defined(Q8_PACKET_PATH)
+        PIPE_TILE_PACKET_RETIMED, PIPE_TILE_PACKET_RETIMED, PIPE_TILE_PACKET_RETRY,
+        PIPE_TILE_PACKET_RETRY, PIPE_TILE_PACKET_RETIMED, PIPE_TILE_PACKET_RETIMED,
+#elif defined(Q8_PACKET_RETRY)
         PIPE_TILE_PACKET_RETIMED, PIPE_TILE_PACKET_ALTERNATE, PIPE_TILE_PACKET_RETRY,
         PIPE_TILE_PACKET_RETRY, PIPE_TILE_PACKET_ALTERNATE, PIPE_TILE_PACKET_RETIMED,
 #elif defined(Q8_FULL_PACKET)
@@ -492,7 +509,13 @@ static void timed_head_band(void)
 #ifdef Q8_PI_PIPE_CHECKPOINT
 #ifdef Q8_PI_PIPE_TILE
 #ifdef Q8_FULL_PACKET
-#ifdef Q8_PACKET_RETRY
+#if defined(Q8_PACKET_PATH)
+        static const char *const packet_modes[] = {"f", "c", "e", "e", "c", "f"};
+        static const pipe_packet_reducer reducers[] = {
+            run_pipe_fast, run_pipe_packet, run_pipe_deferred,
+            run_pipe_deferred, run_pipe_packet, run_pipe_fast,
+        };
+#elif defined(Q8_PACKET_RETRY)
         static const char *const packet_modes[] = {"c", "d", "e", "e", "d", "c"};
 #else
         static const char *const packet_modes[] = {"a", "b", "c", "c", "b", "a"};
@@ -602,7 +625,9 @@ static void timed_head_band(void)
 #endif
 #ifdef Q8_PI_PIPE_CHECKPOINT
         bool ok = armed && run_pipe(plans, bands, checkpoints
-#if defined(Q8_PACKET_RETRY)
+#if defined(Q8_PACKET_PATH)
+                                    , reducers[pass]
+#elif defined(Q8_PACKET_RETRY)
                                     , run_pipe_packet
 #elif defined(Q8_FULL_PACKET)
                                     , packet ? run_pipe_packet : run_pipe_slices

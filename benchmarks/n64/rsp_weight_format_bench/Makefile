@@ -229,6 +229,28 @@ $(BUILD_DIR)/q8_packet_layout.o: $(Q8_PACKET_RETRY_SOURCE)
 $(BUILD_DIR)/q8_packet_layout_slots.ld: $(BUILD_DIR)/q8_pi_fixed_slots.ld $(SOURCE_DIR)/q8_packet_layout_bss.awk
 	awk -f $(SOURCE_DIR)/q8_packet_layout_bss.awk $< >$@
 
+# Compare the fixed checkpoint, return-value retry and out-of-line retry paths.
+.PHONY: q8-packet-path
+q8-packet-path: $(BUILD_DIR)/q8_packet_path.z64
+$(BUILD_DIR)/q8_packet_path.z64: N64_ROM_TITLE = "T64 Q8 Packet Path"
+$(BUILD_DIR)/q8_packet_path.z64: N64_ROM_SAVETYPE =
+$(BUILD_DIR)/q8_packet_path.z64: N64_LDFLAGS := -T$(SOURCE_DIR)/q8_packet_path.ld \
+    $(subst -Tn64.ld,-T$(BUILD_DIR)/q8_pi_fixed_slots.ld,$(N64_LDFLAGS))
+$(BUILD_DIR)/q8_packet_path.z64: $(BUILD_DIR)/q8_packet_path.elf $(BUILD_DIR)/q8_pi_pipe_full_head.bin
+	$(N64_SYM) $(filter %.elf,$^) $(filter %.elf,$^).sym
+	$(N64_OBJCOPY) --strip-all $(filter %.elf,$^) $(filter %.elf,$^).stripped
+	$(N64_ELFCOMPRESS) -o $(BUILD_DIR) -c 0 $(filter %.elf,$^).stripped
+	$(N64_TOOL) $(N64_TOOLFLAGS) --toc --output $@ --align 256 $(filter %.elf,$^).stripped \
+	    --align 8 $(filter %.elf,$^).sym --offset 520192 $(filter %.bin,$^)
+	python3 $(SOURCE_DIR)/export_q8_pi_pipe.py --full-head $(filter %.bin,$^) --verify-rom $@
+$(BUILD_DIR)/q8_packet_path.elf: $(BUILD_DIR)/q8_packet_path.o $(BUILD_DIR)/rsp_wfmt_q8_full_packet.o \
+    $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status_romfs_text.o \
+    $(BUILD_DIR)/q8_pi_fixed_slots.ld $(SOURCE_DIR)/q8_packet_path.ld
+$(BUILD_DIR)/q8_packet_path.elf: LDFLAGS += --wrap=debug_assert_func_f
+$(BUILD_DIR)/q8_packet_path.o: $(Q8_PACKET_RETRY_SOURCE)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(Q8_PACKET_RETRY_FLAGS) -DQ8_PACKET_PATH -UT64_BUILD_SHA -DT64_BUILD_SHA=\"q8path27\" -c $< -o $@
+
 $(Q8_PERIOD_ROMS): Q8_PIPE_EXPORT_FLAGS = --period
 Q8_FULL_HEAD_ROMS = q8_pi_pipe_full_head_test.z64 q8_pi_pipe_full_resident_test.z64
 q8_pi_pipe_full_head_test.z64: N64_ROM_TITLE = "T64 Q8 Full Head"

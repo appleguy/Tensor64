@@ -261,6 +261,21 @@ static __attribute__((noinline)) void pipe_probe(pipe_checkpoint *checkpoint
 #endif
 }
 
+#ifdef Q8_PACKET_PATH
+/* Match the one-argument void checkpoint ABI of the .8 reducer. */
+static __attribute__((noinline)) void pipe_probe_single(pipe_checkpoint *checkpoint)
+{
+    (void)pipe_probe(checkpoint, checkpoint->tile);
+}
+
+/* The reducer keeps the next tile in its existing comparison. Only the
+ * out-of-line observer updates it, and only when the comparison matched. */
+static __attribute__((noinline)) void pipe_probe_deferred(pipe_checkpoint *checkpoint, unsigned *tile)
+{
+    *tile = pipe_probe(checkpoint, *tile);
+}
+#endif
+
 static void pipe_report_probe(unsigned pass, const pipe_checkpoint *checkpoint
 #ifdef Q8_PACKET_RETRY
                               , const char *kind

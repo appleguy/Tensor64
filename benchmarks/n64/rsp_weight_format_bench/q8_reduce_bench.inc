@@ -9,6 +9,11 @@ enum reducer { REDUCE_REF, REDUCE_HALF, REDUCE_POS, REDUCE_FLOAT
 typedef struct pipe_checkpoint pipe_checkpoint;
 #ifdef Q8_PACKET_RETRY
 static unsigned pipe_probe(pipe_checkpoint *checkpoint, unsigned tile);
+#ifdef Q8_PACKET_PATH
+enum pipe_probe_path { PIPE_PROBE_SINGLE, PIPE_PROBE_RETURN, PIPE_PROBE_DEFERRED };
+static void pipe_probe_single(pipe_checkpoint *checkpoint);
+static void pipe_probe_deferred(pipe_checkpoint *checkpoint, unsigned *tile);
+#endif
 #elif defined(Q8_PI_PIPE_TILE_LEAN)
 static void pipe_probe(pipe_checkpoint *checkpoint);
 #else
@@ -167,6 +172,9 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
                     const uint8_t *packed, float logits[ROWS], reduce_ticks *ticks
 #ifdef Q8_PI_PIPE_CHECKPOINT
                     , unsigned after_tile, pipe_checkpoint *checkpoint
+#ifdef Q8_PACKET_PATH
+                    , enum pipe_probe_path path
+#endif
 #endif
 #ifdef Q8_PI_PIPE_TILE
                     , bool overlap
@@ -194,6 +202,9 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
 #if defined(Q8_FULL_PACKET) && !defined(__mips__)
     if (reducer == REDUCE_PACKET)
         issue_host_packet();
+#endif
+#ifdef Q8_PACKET_PATH
+    unsigned deferred_tile = after_tile;
 #endif
     int tile = 0;
     for (int row = 0; row < ROWS; row += LANES) {
@@ -254,8 +265,20 @@ int run_reduce_band(enum reducer reducer, const uint16_t *half, const float *wid
             }
             REDUCE_STAGE(ticks, reduce, &last);
 #ifdef Q8_PI_PIPE_CHECKPOINT
+#if defined(Q8_PACKET_PATH)
+            unsigned selected_tile = path == PIPE_PROBE_DEFERRED ? deferred_tile : after_tile;
+            if (__builtin_expect((unsigned)(tile + 1) == selected_tile, 0)) {
+#else
             if ((unsigned)(tile + 1) == after_tile) {
-#ifdef Q8_PACKET_RETRY
+#endif
+#if defined(Q8_PACKET_PATH)
+                if (path == PIPE_PROBE_SINGLE)
+                    pipe_probe_single(checkpoint);
+                else if (path == PIPE_PROBE_DEFERRED)
+                    pipe_probe_deferred(checkpoint, &deferred_tile);
+                else
+                    after_tile = pipe_probe(checkpoint, after_tile);
+#elif defined(Q8_PACKET_RETRY)
                 after_tile = pipe_probe(checkpoint, after_tile);
 #elif defined(Q8_PI_PIPE_TILE_LEAN)
                 pipe_probe(checkpoint);
