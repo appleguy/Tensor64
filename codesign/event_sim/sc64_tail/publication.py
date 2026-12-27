@@ -154,6 +154,31 @@ def mid_sweep(folder, control, early):
     return dict(metrics=metrics, runs=runs, sensitivity=sensitivity)
 
 
+def quad_sweep(folder, control, early):
+    """Repeat active A/B twice, retaining all release decisions and pin data."""
+    runs, metrics = {}, {}
+    for label, corpus, arm in (("watch", control, "look"), ("early", early, "early")):
+        config = calibrate(corpus, arm)
+        spans = list(profile(corpus, arm))
+        for mode in ("pair", "chain"):
+            name = label+"-"+mode
+            run = runs[name] = paired_run(folder, name, config, spans, bridge=False)
+            base = runs[label+"-pair"]
+            sd = run["summary"]
+            check(sd["barrier"] == (mode == "pair"), "changed pair barrier")
+            check(all(abs(r["dat_ns"]-(22030+(n-1)*20940+20*lat)) <= 20
+                      for r, n, lat in zip(run["jobs"], HYBRID*4, config["latencies"]*2, strict=True)),
+                  "changed repeated card service")
+            run["added"] = sorted(set(run["launch_ids"])-set(base["launch_ids"]))
+            run["removed"] = sorted(set(base["launch_ids"])-set(run["launch_ids"]))
+            sd.update(wall_saved=base["summary"]["total_count"]-sd["total_count"],
+                      raw_saved=base["summary"]["raw_end"]-sd["raw_end"],
+                      c_pub_earlier=base["summary"]["c_pub"]-sd["c_pub"],
+                      c_ready_earlier=base["summary"]["c_first_ready"]-sd["c_first_ready"])
+            metrics.update({name.replace("-", "_")+"_"+k: v for k, v in sd.items()})
+    return dict(metrics=metrics, runs=runs)
+
+
 def score(prediction, measured):
     """Compare each frozen pair and retain the predictions and the signed residuals."""
     check(measured["mode"] == "image_c" and measured["timing_usable"] and measured["trace_usable"],
@@ -187,6 +212,7 @@ def main():
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--bridge", type=Path, help="paired carry study, also takes early-control JSON")
     options.add_argument("--mid", type=Path, help="mid-band probe, also takes early-control JSON")
+    options.add_argument("--quad", type=Path, help="repeat AB twice with or without a pair barrier")
     options.add_argument("--score", type=Path, help="score a saved prediction against measured JSON")
     args = parser.parse_args()
     control = json.loads(args.control.read_text())
@@ -199,13 +225,14 @@ def main():
             prepare(args.folder, early, arm="early", prefix="prior-")
         else:
             print(json.dumps(mid_sweep(args.folder, control, early), allow_nan=False))
-    elif args.bridge:
-        early = json.loads(args.bridge.read_text())
+    elif args.bridge or args.quad:
+        early = json.loads((args.bridge or args.quad).read_text())
         if args.prepare:
             prepare(args.folder, control, prefix="watch-")
             prepare(args.folder, early, arm="early", prefix="early-")
         else:
-            print(json.dumps(bridge_sweep(args.folder, control, early), allow_nan=False))
+            study = quad_sweep if args.quad else bridge_sweep
+            print(json.dumps(study(args.folder, control, early), allow_nan=False))
     elif args.prepare:
         prepare(args.folder, control)
     else:

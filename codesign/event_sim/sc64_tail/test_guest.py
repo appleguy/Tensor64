@@ -46,6 +46,27 @@ def serial():
 
 
 class GuestTest(unittest.TestCase):
+    def test_pair_barrier_and_cold_chain(self):
+        arms = [(0, 11), (11, 6), (17, 5)]
+        end = [(33, 6), (39, 5)]
+        self.assertEqual(guest.batches(4, True), arms+[(22, 11)]+end)
+        self.assertEqual(guest.batches(4, False), arms+[(22, 6), (28, 5)]+end)
+        chunks = list(guest.chunks(4))
+        self.assertEqual(len(chunks), 148)
+        for i in range(4):
+            self.assertEqual(chunks[37*i], (28*i, 0, 52224))
+            self.assertEqual(guest.fence(28*i+27), (i+1)*11)
+            self.assertFalse(guest.launch_allowed(28*i+27, 44, True, False, 4))
+        self.assertTrue(guest.launch_allowed(110, 44, True, False, 4))
+        guest.check_reuse(22, 6, 48, 20, 1382*512, False)
+        guest.check_reuse(22, 11, 56, 22, guest.WINDOW, True)
+        for args in ((22, 6, 48, 19, guest.WINDOW, False),
+                     (22, 6, 48, 20, 1382*512-1, False),
+                     (22, 11, 55, 22, guest.WINDOW, True),
+                     (39, 5, 84, 33, guest.WINDOW-1, False)):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                guest.check_reuse(*args)
+
     def test_late_launch_hides_only_the_remainder(self):
         self.assertEqual(guest.joined_overlap(25, 85, 100, 100), 60)
         self.assertEqual(guest.joined_overlap(75, 135, 100, 135), 25)

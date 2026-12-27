@@ -43,7 +43,7 @@ def source(path):
                       "cnt = use_service ? service[stops] : lat;")
         anchor = "    int lat ="
         return change(code, anchor, """    bit use_service = 0;
-    int service [0:21];
+    int service [0:43];
     int busy_clocks = 40;
     initial void'($value$plusargs("CARD_BUSY=%d", busy_clocks));
 """ + anchor).encode()

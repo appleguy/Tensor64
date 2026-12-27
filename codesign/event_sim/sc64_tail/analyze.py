@@ -63,11 +63,14 @@ def retire(r):
 
 
 def _arm(plan, rows, changes, trace, result):
-    sectors = {3: SHORT, 11: HYBRID, 22: HYBRID*2}[plan["jobs"]]
+    sectors = {3: SHORT, 11: HYBRID, 22: HYBRID*2, 44: HYBRID*4}[plan["jobs"]]
     check([r["sectors"] for r in rows] == list(sectors) and sum(sectors) == plan["sectors"],
           "incorrect descriptor geometry")
-    check(trace is not None and trace[1:] == [len(changes), 2] and
-          len(changes)+2 <= trace[0] < 2560, "bad recorder markers, length or capacity")
+    if plan["jobs"] == 44:
+        check(trace is None and not changes, "four-window experiment requires recorder off")
+    else:
+        check(trace is not None and trace[1:] == [len(changes), 2] and
+              len(changes)+2 <= trace[0] < 2560, "bad recorder markers, length or capacity")
     shared, pi = result["shared"], result["pi"]
     n, stops = len(rows), sum(x > 1 for x in sectors)
     check(result["status"] == (1 << 31 | n << 16 | n) and
@@ -93,12 +96,13 @@ def _arm(plan, rows, changes, trace, result):
         for tick, change in sorted(events.items()):
             level ^= change
             internal.append((tick, level))
-    check(len(internal) == len(changes), "missing Type 5 state transition")
-    offset = internal[0][0]-changes[0][0]
-    for (edge, level), (stamp, value) in zip(internal, changes):
-        check((stamp+offset, value) == (edge, level), "Type 5 relative clock or state mismatch")
+    if trace is not None:
+        check(len(internal) == len(changes), "missing Type 5 state transition")
+        offset = internal[0][0]-changes[0][0]
+        for (edge, level), (stamp, value) in zip(internal, changes):
+            check((stamp+offset, value) == (edge, level), "Type 5 relative clock or state mismatch")
     return dict(shared=shared, pi=pi, pi_words=result["reads"],
-                minfill=result["minfill"] if pi else None, trace_records=trace[0],
+                minfill=result["minfill"] if pi else None, trace_records=trace[0] if trace else 0,
                 trace_changes=len(changes), jobs=decoded, internal=rows)
 
 
@@ -114,7 +118,7 @@ def parse(lines, *, guest=False):
         check(done is None, "extra events after terminal")
         if key == "SDPLAN" and plan is None:
             plan = _fields(PLAN, values)
-            check(plan["jobs"] in (3, 11, 22), "invalid job count")
+            check(plan["jobs"] in (3, 11, 22, 44), "invalid job count")
         elif plan is None:
             raise ValueError("missing simulation plan")
         elif key == "SDTAIL" and trace is None and not changes:
@@ -136,7 +140,8 @@ def parse(lines, *, guest=False):
     check(plan and done and done > 0, "missing positive simulation terminal")
     modes = [(0, 0)] if plan["jobs"] == 3 else []
     expected = [(1, 1)] if guest else modes + [(1, 0), (1, 1)]
-    check(not guest or plan["jobs"] == 22, "guest requires two windows")
+    check(not guest or plan["jobs"] in (22, 44), "guest requires two or four windows")
+    check(guest or plan["jobs"] != 44, "four windows require guest master")
     check([(a["shared"], a["pi"]) for a in arms] == expected,
           "missing direct/shared/PI control")
     return dict(plan=plan, cycles=done, arms=arms)

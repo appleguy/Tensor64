@@ -21,8 +21,8 @@ READY = [bisect_left(ENDS, n)+1 for n in accumulate(BANDS)]
 SWEEP = ("baseline", "look", "serial", "before", "after", "fast", "slow")
 
 
-def chunks():
-    for index, length in enumerate(BANDS*2):
+def chunks(windows=2):
+    for index, length in enumerate(BANDS*windows):
         if index % 28 == 0:
             offset = 0
         while length:
@@ -36,9 +36,24 @@ def fence(index):
     return 11*(index//28) + READY[index % 28]
 
 
-def launch_allowed(band, head, look, bridge):
+def launch_allowed(band, head, look, bridge, windows=2):
     """No extra poll at A's final compute. Use the last completed observation."""
-    return bool(look and band < 55 and (band != 27 or bridge) and head >= fence(band+1))
+    return bool(look and band+1 < windows*28 and (band % 28 != 27 or bridge) and head >= fence(band+1))
+
+
+def batches(windows, barrier):
+    """The middle boundary can withhold C until the whole B computation ends."""
+    return [(0, 11)] + [p for j in range(1, windows) for p in (
+        [(22, 11)] if barrier and j == 2 else [(11*j, 6), (11*j+6, 5)])]
+
+
+def check_reuse(first, jobs, band, head, retired, barrier):
+    """The previous PI reader must have retired the entire overwritten prefix."""
+    if first:
+        check(head >= (first//11)*11-2 and retired >= ENDS[first%11+jobs-1],
+              "publication overlaps unacknowledged predecessor data")
+        if first == 22 and barrier:
+            check(band == 56 and head == 22, "missing pair barrier")
 
 
 def joined_overlap(launch, end, deadline, stop):
@@ -61,6 +76,12 @@ def decode(lines, spans):
     lines = list(lines)
     sim = parse(lines, guest=True)
     bridge = any(l.strip() == "GUEST_BRIDGE,1" for l in lines)
+    quad = [int(l.split(",")[1]) for l in lines if l.startswith("GUEST_QUAD,")]
+    check(quad in ([], [0], [1]) and not (quad and bridge), "invalid window selection")
+    windows = 4 if quad else 2
+    total = 28*windows
+    barrier = quad == [1]
+    geometry = batches(windows, barrier)
     tiles = [int(l.split(",")[1]) for l in lines if l.startswith("GUEST_MID_TILE,")]
     check(not tiles or (len(tiles) == 1 and bridge and 0 < tiles[0] < 24), "invalid probe setting")
     mid = tiles[0] if tiles else 0
@@ -73,16 +94,19 @@ def decode(lines, spans):
     wall, npoll, npi, nlook, words, origin = rows[-1][1]
     check(look in (0, 1) and (not bridge or look) and idle == 5000 and extra >= 0 and turn >= 0 and delay >= 0,
           "invalid guest settings")
-    check(words == arm["pi_words"] == WINDOW and npi == 74 and origin+wall < sim["cycles"],
+    check(words == arm["pi_words"] == WINDOW*windows//2 and npi == 37*windows and origin+wall < sim["cycles"],
           "wrong pin transaction count or terminal")
     regs = [r["status"] - origin for r in arm["internal"]]
     raw = [max(r["dat"], r["dma"]) - origin for r in arm["internal"]]
     check(len(spans) == 56 and [s[0] for s in spans] == list(range(56)), "missing CPU profile")
+    check(len(regs) == 11*windows, "wrong number of SD descriptors")
+    spans = spans*(windows//2)
     pub, observed, ids, polls, cpu, transfers = [], [], [], [], [], []
-    expected = iter(chunks())
-    ack = head = sent = prior = pi = hidden = 0
+    expected = iter(chunks(windows))
+    head = sent = prior = pi = hidden = 0
+    ack = [0]*windows
     pending_prep = 0
-    received = [0]*56
+    received = [0]*total
     nested = probe = None
     required = None
     for key, values in rows[1:-1]:
@@ -98,15 +122,13 @@ def decode(lines, spans):
             pending_prep = 0
         if key == "GW_PUB":
             first, jobs, dispatch, observed_head, retired, start, end = values
-            check(len(pub) < 3 and (first, jobs) == ((0, 11), (11, 6), (17, 5))[len(pub)]
-                  and (dispatch, observed_head, retired) == (band, head, ack)
+            check(len(pub) < len(geometry) and (first, jobs) == geometry[len(pub)]
+                  and (dispatch, observed_head, retired) == (band, head, ack[first//11-1] if first else 0)
                   and prior <= start < end, "incorrect publication or ACK")
-            if first:
-                check(head >= 9 and retired >= ENDS[first-11+jobs-1],
-                      "B overlaps unacknowledged A data")
+            check_reuse(first, jobs, band, head, retired, barrier)
             if first == 17:
                 check(start >= delay, "early tail publication")
-            pub.append(dict(first=first, band=band, ack_sectors=ack//512,
+            pub.append(dict(first=first, band=band, ack_sectors=retired//512,
                             head=head, start=start*C, end=end*C))
             sent += jobs
             prior = end
@@ -134,10 +156,9 @@ def decode(lines, spans):
                                   end=end*C, nested=bool(carry)))
             received[index] += size
             pi += end-start
-            if index < 28:
-                ack = offset+size
+            ack[index//28] = offset+size
             if carry:
-                check(look and (index != 28 or (bridge and ack == WINDOW and sent >= 17))
+                check(look and (index % 28 or (bridge and ack[0] == WINDOW and sent >= 17))
                       and received[index] == size, "unexpected lookahead")
                 nested = (start, end)
                 ids.append(index)
@@ -146,7 +167,7 @@ def decode(lines, spans):
                 required = 1 if head < sent else None
         elif key == "GW_CONSUME":
             index, start, deadline, stop, carry, seen = values
-            can_launch = launch_allowed(band, head, look, bridge)
+            can_launch = launch_allowed(band, head, look, bridge, windows)
             paused = 0
             if probe:
                 before, lo, hi = probe
@@ -155,7 +176,7 @@ def decode(lines, spans):
                 paused = hi-lo
             elif mid and band == 33:
                 check(can_launch, "missing mid-band read")
-            check(band == index < 56 and received[index] == BANDS[index % 28]
+            check(band == index < total and received[index] == BANDS[index % 28]
                   and head == seen and head >= fence(band)
                   and (probe or prior <= start) and deadline-start == spans[band][1]+paused
                   and carry == bool(nested) == can_launch, "inconsistent launch or compute")
@@ -169,8 +190,8 @@ def decode(lines, spans):
             required = (3 if carry else 2) if head < sent else None
         else:
             raise ValueError(f"unknown guest record {key}")
-    check(len(cpu) == 56 and prior == wall == cpu[-1][1] and required is None
-          and sent == head == 22 and len(pub) == 3 and len(polls) == npoll
+    check(len(cpu) == total and prior == wall == cpu[-1][1] and required is None
+          and sent == head == 11*windows and len(pub) == len(geometry) and len(polls) == npoll
           and len(ids) == nlook and len(transfers) == npi and next(expected, None) is None,
           "incomplete guest")
     compute = sum(hi-lo for lo, hi in cpu)
@@ -186,9 +207,14 @@ def decode(lines, spans):
                    other_count=other*C, a_end=cpu[27][1]*C, b_first_pi=transfers[37]["start"],
                    b_pub=pub[1]["end"], tail_pub=pub[2]["end"],
                    b6_slack=jobs[16]["raw_close"]-pub[2]["end"], b6_b7_ns=jobs[17]["gap_ns"],
-                   b_last_head=observed[21]*C, raw_end=raw[21]*C, tail_count=(wall-observed[21])*C,
+                   b_last_head=observed[21]*C, raw_end=raw[-1]*C, tail_count=(wall-observed[-1])*C,
                    polls=npoll, look_count=nlook, minfill=arm["minfill"],
                    trace_changes=arm["trace_changes"])
+    if quad:
+        summary.update(barrier=int(barrier), b_end=cpu[55][1]*C,
+                       c_pub=pub[3]["end"], c_first_head=observed[22]*C,
+                       c_first_ready=transfers[74]["end"], c_end=cpu[83][1]*C,
+                       d_last_head=observed[43]*C, b11_c1_ns=jobs[22]["gap_ns"])
     if mid:
         taken = [p for p in polls if p["kind"] == 4]
         summary.update(tile=mid, probe_count=len(taken),

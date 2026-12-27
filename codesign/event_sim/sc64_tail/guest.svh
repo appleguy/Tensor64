@@ -6,8 +6,8 @@ localparam int GW_CART = 'h0200_0000;
 int gw_compute [0:55], gw_prep [0:55];
 int gw_sent, gw_observed, gw_origin, gw_ack, gw_reads, gw_looks, gw_polls;
 int gw_delay, gw_wait, gw_end, gw_idle, gw_poll_extra, gw_overhead;
-int gw_work, gw_mid_tile;
-bit gw_look, gw_bridge;
+int gw_work, gw_mid_tile, gw_windows, gw_retired [0:3];
+bit gw_look, gw_bridge, gw_barrier;
 
 function automatic int gw_size(input int band);
     return (band % 28 < 16) ? 52224 : 34816;
@@ -24,17 +24,20 @@ function automatic int gw_fence(input int bundle, input int last_byte);
 endfunction
 
 task gw_publish(input int count, input int band);
-    int start, rel, dest;
+    int start, rel, dest, window, ack;
     start = cyc;
+    window = gw_sent / 11;
+    ack = window ? gw_retired[window-1] : 0;
     for (int i = gw_sent; i < gw_sent+count; i++) begin
-        rel = (lba_[i] - lba_[i < 11 ? 0 : 11])*512;
-        if (i >= 11 && rel+cnt_[i]*512 > gw_ack) $fatal(1, "overwriting an unretired range");
+        rel = (lba_[i] - lba_[window*11])*512;
+        if (i/11 != window || (window && rel+cnt_[i]*512 > ack))
+            $fatal(1, "overwriting an unretired range");
         dest = GW_CART + rel;
         job(i, dest);
     end
     pw32(32'h1FFF_0054, gw_sent+count);
     $display("GW_PUB,%0d,%0d,%0d,%0d,%0d,%0d,%0d", gw_sent, count, band,
-             gw_observed, gw_ack, start-gw_origin, cyc-gw_origin);
+             gw_observed, ack, start-gw_origin, cyc-gw_origin);
     gw_sent += count;
 endtask
 
@@ -62,7 +65,7 @@ task gw_transfer(input int index, input int offset, input int nbytes, input bit 
     int cart, source, x, begin_tick;
     logic [15:0] expected;
     cart = GW_CART + offset;
-    source = lba_[index < 28 ? 0 : 11];
+    source = lba_[11*(index/28)];
     if (nbytes <= 0 || (nbytes & 127) || (cart % 131072) + nbytes > 131072 ||
         offset+nbytes > GW_BYTES || gw_observed < gw_fence(index/28, offset+nbytes))
         $fatal(1, "invalid page or release");
@@ -92,7 +95,7 @@ endtask
 task gw_run;
     int band, offset, finish, nbytes, current_index, consume_start, deadline, stop_tick;
     bit launch, across;
-    int carried, probe;
+    int carried, probe, next_window;
     carried = 0;
     gw_sent = 0;
     gw_observed = 0;
@@ -102,17 +105,27 @@ task gw_run;
     gw_ack = 0;
     gw_origin = cyc;
     gw_publish(11, 0);
-    for (int bundle = 0; bundle < 2; bundle++) begin
+    for (int bundle = 0; bundle < gw_windows; bundle++) begin
+        gw_retired[bundle] = 0;
         band = 0;
         offset = carried;
         finish = gw_size(0);
         while (band < 28) begin
             current_index = bundle*28+band;
             if (gw_overhead > 0) #(10*gw_overhead);
-            if (gw_sent == 11 && gw_observed >= 9 && gw_ack >= 1382*512)
-                gw_publish(6, current_index);
-            if (gw_sent == 17 && gw_ack == GW_BYTES && cyc-gw_origin >= gw_delay)
-                gw_publish(5, current_index);
+            next_window = gw_sent / 11;
+            gw_retired[bundle] = offset;
+            if (next_window < gw_windows) begin
+                gw_ack = gw_retired[next_window-1];
+                if (gw_barrier && next_window == 2) begin
+                    if (bundle == 2) gw_publish(11, current_index);
+                end else begin
+                    if (gw_sent%11 == 0 && gw_observed >= 11*next_window-2 && gw_ack >= 1382*512)
+                        gw_publish(6, current_index);
+                    if (gw_sent%11 == 6 && gw_ack == GW_BYTES && cyc-gw_origin >= gw_delay)
+                        gw_publish(5, current_index);
+                end
+            end
             if (gw_observed < gw_fence(bundle, finish)) begin
                 if (gw_observed == gw_sent && gw_sent != 17) $fatal(1, "no reachable next job");
                 gw_wait = gw_idle;
@@ -142,7 +155,7 @@ task gw_run;
             // Advance CPU time concurrently with the pin transaction. No HEAD
             // read occurs before the join. Exposed PI is the unfinished part.
             consume_start = cyc;
-            deadline = consume_start + gw_compute[current_index];
+            deadline = consume_start + gw_compute[current_index%56];
             // A missed launch into B band 6 permits one extra status read.
             // Advance the card through the first tiles, stop the CPU profile
             // for the poll, and overlap PI only with the remaining tiles.
@@ -178,11 +191,13 @@ task gw_run;
                      deadline-gw_origin, stop_tick-gw_origin, launch, gw_observed);
             gw_end = deadline - gw_origin;
             gw_poll(launch ? 3 : 2);
-            if (gw_prep[current_index] > 0) #(10*gw_prep[current_index]);
+            if (gw_prep[current_index%56] > 0) #(10*gw_prep[current_index%56]);
         end
         if (offset != GW_BYTES) $fatal(1, "short guest window");
+        gw_retired[bundle] = offset;
     end
-    if (gw_reads != 74 || nread != GW_BYTES || gw_observed != 22 || gw_sent != 22)
+    if (gw_reads != 37*gw_windows || nread != GW_BYTES*(gw_windows/2) ||
+        gw_observed != 11*gw_windows || gw_sent != 11*gw_windows)
         $fatal(1, "incomplete guest transfer");
     $display("GW_DONE,%0d,%0d,%0d,%0d,%0d,%0d", gw_end, gw_polls, gw_reads, gw_looks, nread, gw_origin);
 endtask
@@ -203,6 +218,8 @@ task guest_suite(input string file_name);
     gw_overhead = 300;
     gw_work = 0;
     gw_look = !$test$plusargs("SERIAL");
+    gw_windows = $test$plusargs("QUAD") ? 4 : 2;
+    gw_barrier = $test$plusargs("BARRIER");
     gw_bridge = $test$plusargs("BRIDGE");
     if (gw_bridge && !gw_look) $fatal(1, "bridge requires lookahead");
     gw_mid_tile = 0;
@@ -220,6 +237,9 @@ task guest_suite(input string file_name);
     void'($value$plusargs("WORK=%d", gw_work));
     void'($value$plusargs("POLL=%d", gw_poll_extra));
     void'($value$plusargs("CARD_LAT=%d", card.lat));
+    if ((gw_barrier && gw_windows != 4) ||
+        (gw_windows == 4 && (gw_bridge || !gw_look || gw_delay)))
+        $fatal(1, "incompatible four-window options");
     if (gw_delay < 0 || gw_delay > 12000000 || gw_overhead < 0 || gw_work < 0 || gw_poll_extra < 0 ||
         card.lat < 1 || card.lat > 100000 || GAPNS < 0) $fatal(1, "invalid guest setting");
     f = $fopen(file_name, "r");
@@ -240,6 +260,7 @@ task guest_suite(input string file_name);
             if (n != 2 || id != i || work_ticks <= 0 || work_ticks > 100000)
                 $fatal(1, "invalid service at %0d", i);
             card.service[i] = work_ticks;
+            card.service[i+22] = work_ticks;
             $display("GUEST_LAT,%0d,%0d", i, work_ticks);
         end
         $fclose(f);
@@ -250,31 +271,38 @@ task guest_suite(input string file_name);
     if (gw_mid_tile) $display("GUEST_MID_TILE,%0d", gw_mid_tile);
     rset(6, 0); rset(16, 3); n64_reset = 1; #5000; unlock();
     total = 0;
-    for (int i = 0; i < 22; i++) begin
+    if (gw_windows == 4) $display("GUEST_QUAD,%0d", gw_barrier);
+    for (int i = 0; i < 11*gw_windows; i++) begin
         cnt_[i] = (i%11 == 0) ? 102 : (i%11 < 9) ? 256 : (i%11 == 9) ? 230 : 68;
-        lba_[i] = 7000+total;
+        lba_[i] = 7000 + total%4896;
         total += cnt_[i];
     end
-    $display("SDPLAN,%0d,%0d,%0d,%0d,22,%0d,%0d", card.busy_clocks, card.lat, card.gap, GAPNS, total, card.ncr);
+    $display("SDPLAN,%0d,%0d,%0d,%0d,%0d,%0d,%0d", card.busy_clocks, card.lat, card.gap, GAPNS,
+             11*gw_windows, total, card.ncr);
     $display("GW_PLAN,%0d,%0d,%0d,%0d,%0d", gw_look, gw_idle, gw_poll_extra, gw_overhead, gw_delay);
     arm(6);
     pw32(32'h1FFF_0050, 32'h5353);
-    pwr(32'h1FFF_001C, 16'h5409);
-    pwr(32'h1FFF_001E, 16'h6201);
+    // Four complete experts exceed the recorder's silence budget. Preserve
+    // the guest's recorder-off path and observe internal edges from the bench.
+    if (gw_windows == 2) begin
+        pwr(32'h1FFF_001C, 16'h5409);
+        pwr(32'h1FFF_001E, 16'h6201);
+    end
     rt_active = 1;
     gw_run();
     rt_active = 0;
     prd32(32'h1FFF_0050, ls);
-    read_sd_trace();
+    if (gw_windows == 2) read_sd_trace();
     mismatches = 0;
     for (int i = 0; i < GW_BYTES; i++)
         if (ram8(GW_CART+i) !== card.data(lba_[11]+i/512, i%512)) mismatches++;
     $display("SDCHECK,1,1,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d", rt_done, mismatches, nread,
              nbad, minfill, card.cmds, card.stops, ram.viol, ls);
-    if (ls != 32'h80160016 || mismatches || nbad || rt_done != 22 || card.illegal ||
-        card.crcerr || card.stops != 22 || ram.viol || dut.collect_pending ||
+    if (ls != (gw_windows == 2 ? 32'h80160016 : 32'h802C002C) ||
+        mismatches || nbad || rt_done != 11*gw_windows || card.illegal ||
+        card.crcerr || card.stops != 11*gw_windows || ram.viol || dut.collect_pending ||
         dut.sd_dma_scb.busy || dut.sd_scb.dat_busy || fails) $fatal(1, "undrained guest");
     pw32(32'h1FFF_0050, 0);
     arm(0);
-    $display("SDTAIL_DONE,22,%0d", cyc);
+    $display("SDTAIL_DONE,%0d,%0d", 11*gw_windows, cyc);
 endtask

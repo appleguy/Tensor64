@@ -83,4 +83,16 @@ python3 -B publication.py "$MID_FORECAST" "$BUILD" --score "$MID_MEASURED"
 
 Use the two earlier bridge cases for the primary profile and the two early-publication cases as a sensitivity. Both replay the same cross-expert policy. Tile 0 is the unmodified control. Only tile 6 is compared to the measured intervention. Tiles 1, 3, 9, 12 and 18 illustrate the trade between checking before release and leaving a transfer outstanding after the last tile. The model divides compute uniformly among tiles and adds only the pin read and normal poll cost. Additional branch, cache and contention costs remain unpriced.
 
-Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177 and .181
+## Four cold experts on one staging window
+
+`+QUAD` repeats the two input windows, CPU spans and card service vector. A single ring publishes 44 jobs. Each subsequent expert can replace the first 1,382 sectors once the previous expert has acknowledged those PI bytes and reached local HEAD 9. The final five jobs require all 2,448 sectors acknowledged. `+BARRIER` holds the third expert until band 56 and posts its eleven jobs together. Neither schedule carries PI across an expert boundary.
+
+```sh
+python3 -B publication.py "$ACTIVE_WATCH_JSON" "$BUILD" --quad "$TAIL_JSON" --prepare
+(cd "$BUILD" && sh "$SOURCE/quad.sh")
+python3 -B publication.py "$ACTIVE_WATCH_JSON" "$BUILD" --quad "$TAIL_JSON" > "$QUAD_FORECAST"
+```
+
+The primary profile uses the earlier paired recorder study. The early-release profile is a sensitivity. The guest leaves the recorder off for these longer spans. Internal simulated DAT, DMA and status edges allow the decoder to compare the gap before expert C with the end of D. Only guest timestamps can be compared directly to a recorder-off hardware run. Repeating two service vectors cannot predict card variation or the effects of placing four different payloads in RDRAM.
+
+Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-half-086.149, .166, .173, .177, .181 and .185
