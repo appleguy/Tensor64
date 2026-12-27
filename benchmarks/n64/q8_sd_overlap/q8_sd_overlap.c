@@ -30,12 +30,41 @@ static const uint16_t hybrid_prefix[] = {
     0, 102, 358, 614, 870, 1126, 1382, 1638, 1894, 2150, 2380, EXTENT_SECTORS,
 };
 
+#ifdef SDOV_DUO
+enum {
+    DUO_BUNDLES = 2, DUO_B_CART = 0x02140000,
+    DUO_JOBS = sizeof(hybrid_prefix) / sizeof(hybrid_prefix[0]) - 1,
+    DUO_BANDS = DUO_BUNDLES * BANDS,
+};
+_Static_assert(CART_SCRATCH + SD_BYTES <= DUO_B_CART &&
+               DUO_B_CART + SD_BYTES <= 0x03800000 &&
+               DUO_B_CART % PI_PAGE == CART_SCRATCH % PI_PAGE &&
+               DUO_BUNDLES * DUO_JOBS <= RING_USABLE, "duo scratch and ring layout");
+
+static const unsigned duo_cart[] = {CART_SCRATCH, DUO_B_CART};
+static const unsigned duo_window[] = {WINDOW_BYTES, 0};
+
+typedef enum { DUO_DRAIN, DUO_HEAD, DUO_EARLY } duo_policy;
+
+static bool duo_ready(duo_policy policy, unsigned head, unsigned band)
+{
+    switch (policy) {
+    case DUO_DRAIN: return band >= BANDS;
+    case DUO_HEAD: return head >= DUO_JOBS;
+    case DUO_EARLY: return head >= 9;
+    }
+    return false;
+}
+#endif
+
+#if !defined(SDOV_DUO) || !defined(__mips__)
 static unsigned window_cluster_sample(unsigned cluster, unsigned cluster_bytes)
 {
     if (cluster == 0)
         return WINDOW_BYTES;
     return (WINDOW_BYTES / cluster_bytes + cluster) * cluster_bytes;
 }
+#endif
 #endif
 
 typedef struct {
@@ -178,7 +207,7 @@ static unsigned burst_size(unsigned offset, unsigned remaining)
     return bytes < page_left ? bytes : page_left;
 }
 
-#ifdef SDOV_RSP_LOOKAHEAD
+#if defined(SDOV_RSP_LOOKAHEAD) && (!defined(SDOV_DUO) || !defined(__mips__))
 static unsigned lookahead_bytes(unsigned offset, unsigned end)
 {
     return burst_size(CART_SCRATCH + offset, end - offset);
@@ -239,12 +268,14 @@ static unsigned releases_at(unsigned band_end, bool full)
 }
 #endif
 
+#if !defined(SDOV_DUO) || !defined(__mips__)
 static unsigned jobs_to_send(unsigned sent, unsigned observed, unsigned total_jobs)
 {
     unsigned room = RING_USABLE - (sent - observed);
     unsigned remaining = total_jobs - sent;
     return remaining < room ? remaining : room;
 }
+#endif
 
 static unsigned head_advance(unsigned observed, unsigned raw_status)
 {
@@ -259,6 +290,7 @@ static uint32_t next_payload(uint32_t seed)
     return seed;
 }
 
+#if !defined(SDOV_DUO) || !defined(__mips__)
 static unsigned background_bad(const uint8_t *data)
 {
     uint32_t seed = 0x9e3779b9u;
@@ -269,6 +301,7 @@ static unsigned background_bad(const uint8_t *data)
     }
     return bad;
 }
+#endif
 #endif
 
 #if defined(SDOV_CONSUMER) || !defined(__mips__)
@@ -484,6 +517,24 @@ int main(int argc, char **argv)
     }
     assert(look_offset == SD_BYTES && carried == 27 && split == 9);
     puts("SDOV,HOST_LOOK,eligible_prefixes=27,remaining_suffixes=9,bytes=1253376");
+#ifdef SDOV_DUO
+    for (unsigned b = 0; b < DUO_BUNDLES; ++b) {
+        unsigned offset = 0, chunks = 0;
+        for (unsigned j = 0; j < BANDS; ++j) {
+            unsigned end = offset + band_size(j);
+            while (offset < end) {
+                offset += burst_size(duo_cart[b] + offset, end - offset);
+                ++chunks;
+            }
+        }
+        assert(chunks == 37 && offset == SD_BYTES);
+        assert(duo_window[b] == WINDOW_BYTES * (1 - b));
+    }
+    assert(!duo_ready(DUO_DRAIN, 11, 27) && duo_ready(DUO_DRAIN, 11, 28));
+    assert(!duo_ready(DUO_HEAD, 10, 0) && duo_ready(DUO_HEAD, 11, 0));
+    assert(!duo_ready(DUO_EARLY, 8, 0) && duo_ready(DUO_EARLY, 9, 0));
+    puts("SDOV,HOST_DUO,bands=56,pi=74,jobs=22,dispatch=exact");
+#endif
 #endif
 #ifdef SDOV_RSP
     prepare_rsp_consumer();
@@ -512,8 +563,13 @@ int main(int argc, char **argv)
 
 #ifdef SDOV_RSP
 #include "q8_sd_rsp.inc"
+#ifdef SDOV_DUO
+static float rsp_logits[DUO_BANDS][RSP_ROWS];
+static unsigned rsp_bad[DUO_BANDS];
+#else
 static float rsp_logits[BANDS][RSP_ROWS];
 static unsigned rsp_bad[BANDS];
+#endif
 #endif
 
 #define ROM_PI 0x10000000u
@@ -525,6 +581,8 @@ enum {
     LIST_ON = 1u << 31, LIST_ERROR = 1u << 30, LIST_BUSY = 1u << 15,
 #ifdef SDOV_CONSUMER
     RECORD_CAPACITY = 1536,
+#elif defined(SDOV_DUO)
+    RECORD_CAPACITY = 4096,
 #else
     RECORD_CAPACITY = 512,
 #endif
@@ -532,7 +590,7 @@ enum {
 
 typedef struct {
     uint32_t start, end;
-#ifdef SDOV_CONSUMER
+#if defined(SDOV_CONSUMER) || defined(SDOV_DUO)
     uint32_t status;
 #endif
 } span;
@@ -597,7 +655,9 @@ typedef struct {
 static event events[RECORD_CAPACITY];
 #endif
 static _Alignas(16) uint32_t ring[4 * RING_SLOTS];
+#ifndef SDOV_DUO
 static uint8_t *oracle, *expert, *background;
+#endif
 static uint32_t boot_timing[4];
 static bool timing_tuned, list_active, fast_armed;
 #if defined(SDOV_ENGINE) || defined(SDOV_WATCH)
@@ -798,8 +858,17 @@ static bool prefill_fw_wait(void)
     return !(status & (1u << 30));
 }
 
-static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sector)
+static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sector
+#ifdef SDOV_DUO
+                            , unsigned bundle, const uint8_t *oracle, uint8_t *expert
+#endif
+                            )
 {
+#ifdef SDOV_DUO
+    const unsigned cart = duo_cart[bundle];
+#else
+    const unsigned cart = CART_SCRATCH;
+#endif
     const uint32_t source_lba = lba + source_sector;
     const uint8_t *source = oracle + source_sector * SECTOR_BYTES;
     bool ok = !list_active && !fast_armed && select_timing(false);
@@ -817,9 +886,9 @@ static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sect
         span receipt;
         ok = prefill_fw_wait() && cart_write(FW_ARG0, source_lba) &&
              cart_write(FW_ARG1, 0) && cart_write(FW_STATUS, 'I') && prefill_fw_wait() &&
-             cart_write(FW_ARG0, ROM_PI + CART_SCRATCH + offset) &&
+             cart_write(FW_ARG0, ROM_PI + cart + offset) &&
              cart_write(FW_ARG1, n) && cart_write(FW_STATUS, 's') && prefill_fw_wait() &&
-             dma(expert + offset, ROM_PI + CART_SCRATCH + offset, bytes, true, false, &receipt);
+             dma(expert + offset, ROM_PI + cart + offset, bytes, true, false, &receipt);
         enable_interrupts();
         if (!ok)
             break;
@@ -829,8 +898,16 @@ static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sect
     }
     bad += guard_errors(expert, SD_BYTES);
     ok = ok && !bad;
-    debugf("SDOV,PREFILL,case=%s,source_lba=%lu,sectors=%u,chunk=%u,tail=%u,reads=%u,bad=%u,ok=%d\n",
-           name, (unsigned long)source_lba, EXTENT_SECTORS, PREFILL_SECTORS,
+    debugf("SDOV,PREFILL,case=%s,"
+#ifdef SDOV_DUO
+           "bundle=%c,"
+#endif
+           "source_lba=%lu,sectors=%u,chunk=%u,tail=%u,reads=%u,bad=%u,ok=%d\n",
+           name,
+#ifdef SDOV_DUO
+           'a' + bundle,
+#endif
+           (unsigned long)source_lba, EXTENT_SECTORS, PREFILL_SECTORS,
            EXTENT_SECTORS % PREFILL_SECTORS, reads, bad, ok);
     return ok;
 }
@@ -838,6 +915,7 @@ static bool prefill_scratch(const char *name, uint32_t lba, unsigned source_sect
 
 /* Use the ordinary file read to obtain independent MCU/firmware reference
  * bytes. The cluster walk binds raw descriptor sectors to that same file. */
+#ifndef SDOV_DUO
 static const char *prepare_oracle(uint32_t *lba)
 {
     FIL file;
@@ -909,6 +987,7 @@ finish:
         reason = "file_close";
     return reason;
 }
+#endif
 
 #if defined(SDOV_ENGINE) || defined(SDOV_WATCH)
 #include "q8_sd_engine.inc"
@@ -924,20 +1003,30 @@ static bool add_event(case_result *r, event e)
     return true;
 }
 
-static bool publish(case_result *r, uint32_t lba, unsigned sent, unsigned jobs)
+static bool publish(case_result *r, uint32_t lba, unsigned sent, unsigned jobs
+#ifdef SDOV_DUO
+                    , unsigned bundle
+#endif
+                    )
 {
     span elapsed = {.start = stamp()};
     volatile uint32_t *words = UncachedAddr(ring);
 #ifdef SDOV_EXTENT
-    unsigned sector = extent_sector(active_extent, sent);
+#ifdef SDOV_DUO
+    const unsigned base_job = bundle * DUO_JOBS;
+    const unsigned cart = duo_cart[bundle];
+#else
+    const unsigned base_job = 0, cart = CART_SCRATCH;
+#endif
+    unsigned sector = extent_sector(active_extent, sent - base_job);
 #endif
     for (unsigned j = sent; j < sent + jobs; ++j) {
         unsigned slot = j % RING_SLOTS;
 #ifdef SDOV_EXTENT
-        unsigned next = extent_sector(active_extent, j + 1);
+        unsigned next = extent_sector(active_extent, j + 1 - base_job);
         unsigned sectors = next - sector;
         words[4 * slot] = extent_dat_command(sectors);
-        words[4 * slot + 1] = CART_SCRATCH + sector * SECTOR_BYTES;
+        words[4 * slot + 1] = cart + sector * SECTOR_BYTES;
         words[4 * slot + 2] = sectors * SECTOR_BYTES;
         words[4 * slot + 3] = lba + sector;
         sector = next;
@@ -1010,8 +1099,14 @@ static bool poll(case_result *r, unsigned *observed, unsigned sent)
     engine_log[r->polls-1] = (engine_poll){elapsed, status};
 #endif
     *observed += count;
+#ifdef SDOV_DUO
+    elapsed.status = status;
+    return add_event(r, (event){.time = elapsed, .first = first, .n = count, .offset = *observed,
+                                .part = sent, .kind = HEAD});
+#else
     return !count || add_event(r, (event){.time = elapsed, .first = first, .n = count,
                                          .offset = (status >> 16) & 63, .kind = HEAD});
+#endif
 #endif
 }
 
@@ -1134,6 +1229,7 @@ static bool probe_release(case_result *r, unsigned *observed, unsigned sent)
 }
 #endif
 
+#ifndef SDOV_DUO
 static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
 {
     unsigned observed = 0, sent = 0, band = 0, part = 0;
@@ -1293,6 +1389,7 @@ static bool run_case(case_result *r, uint32_t lba, bool full, unsigned bg_bytes)
     }
     return true;
 }
+#endif
 
 static void report_events(const case_result *r, const char *name, unsigned bg)
 {
@@ -1309,6 +1406,10 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
             debugf("SDOV,HEAD,case=%s,bg=%u,first=%u,jobs=%u,lo=%lu,hi=%lu,head=%u,sent=%u,status=0x%08lx,ok=%d\n",
                    name, bg, e->first, e->n, lo, hi, e->offset, e->part,
                    (unsigned long)e->time.status, e->ok);
+#elif defined(SDOV_DUO)
+            debugf("SDOV,HEAD,case=%s,bg=%u,first=%u,jobs=%u,lo=%lu,hi=%lu,head=%u,sent=%u,status=0x%08lx,ok=1\n",
+                   name, bg, e->first, e->n, lo, hi, e->offset, e->part,
+                   (unsigned long)e->time.status);
 #else
             debugf("SDOV,HEAD,case=%s,bg=%u,first=%u,jobs=%u,lo=%lu,hi=%lu,head=%u\n",
                    name, bg, e->first, e->n, lo, hi, e->offset);
@@ -1316,12 +1417,19 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
             break;
 #ifdef SDOV_RSP
         case RSP_CONSUME:
+        {
+#ifdef SDOV_DUO
+            unsigned band = e->first % BANDS;
+#else
+            unsigned band = e->first;
+#endif
             debugf("SDOV,RSP,case=%s,bg=%u,band=%u,role=%s,offset=0x%08x,bytes=%u,calls=%u,"
                    "lo=%lu,hi=%lu,winner=%d,bad=%u\n", name, bg, e->first,
-                   e->first < GATE_BANDS / 2 ? "gate" : e->first < GATE_BANDS ? "up" : "down",
-                   e->offset, e->n, rsp_blocks(e->first), lo, hi, (int)e->part - 1,
+                   band < GATE_BANDS / 2 ? "gate" : band < GATE_BANDS ? "up" : "down",
+                   e->offset, e->n, rsp_blocks(band), lo, hi, (int)e->part - 1,
                    rsp_bad[e->first]);
             break;
+        }
 #endif
 #ifdef SDOV_CONSUMER
 #ifdef SDOV_JOIN
@@ -1372,6 +1480,9 @@ static void report_events(const case_result *r, const char *name, unsigned bg)
     }
 }
 
+#ifdef SDOV_DUO
+#include "q8_sd_duo.inc"
+#else
 #ifdef SDOV_JOIN
 static bool measure(const char *name, uint32_t lba, unsigned bg, bool overlap)
 {
@@ -1566,6 +1677,7 @@ static bool measure(const char *name, uint32_t lba, bool full, unsigned bg)
 #endif
     return errors == 0;
 }
+#endif
 
 #endif
 
@@ -1598,7 +1710,9 @@ static const char *probe_cart(bool *usb_safe)
 int main(void)
 {
     t64_crash_recovery_install();
-#ifdef SDOV_RETIRE
+#ifdef SDOV_DUO
+    t64_status_init("q8_sd_duo", T64_BUILD_SHA);
+#elif defined(SDOV_RETIRE)
     t64_status_init("q8_sd_retire", T64_BUILD_SHA);
 #elif defined(SDOV_SCAN)
     t64_status_init("q8_sd_scan", T64_BUILD_SHA);
@@ -1652,13 +1766,20 @@ int main(void)
     debugf("SDOV,WINDOW,offset=2448,sectors=2448\n");
 #endif
 #ifdef SDOV_RSP
+#ifdef SDOV_DUO
+    debugf("SDOV,DUO_PLAN,arms=drain0/head1/early2/early3/head4/drain5,extent=hybrid,"
+           "rows=64,bands=56,pi=74,jobs=22,calls=1152,release=band,depth=1,chunk=file_first,"
+           "poll_us=50,head=all,recorder=off,clear=0x%08lx\n",
+           (unsigned long)(uintptr_t)rsp_consume_clear);
+#else
     debugf("SDOV,RSP_PLAN,extent=hybrid,background=0,rows=64,bands=28,gate=8,up=8,down=12,"
            "gate_up_calls=24,down_calls=16,pi_chunks=37,mode=polling\n");
+#endif
 #endif
 #ifdef SDOV_RSP_LIVE
     debugf("SDOV,RSP_LOOK_PLAN,arms=base0/live1/live2/base3,release=band,depth=1,chunk=file_first\n");
     debugf("SDOV,RSP_REDUCER_PLAN,base=stack_be_bytes,live=register_be_lhu,lookahead=all\n");
-#elif defined(SDOV_RSP_CACHE)
+#elif defined(SDOV_RSP_CACHE) && !defined(SDOV_DUO)
     debugf("SDOV,RSP_LOOK_PLAN,arms=alias0/clear1/clear2/alias3,release=band,depth=1,chunk=file_first\n");
     debugf("SDOV,RSP_CACHE_PLAN,alias=0x%08lx,clear=0x%08lx,stack=0x%08lx,"
            "load=0x%08lx,read=0x%08lx,launch=0x%08lx,wait=0x%08lx\n",
@@ -1669,7 +1790,7 @@ int main(void)
 #elif defined(SDOV_RSP_RESIDENT)
     debugf("SDOV,RSP_LOOK_PLAN,arms=base0/resident1/resident2/base3,release=band,depth=1,chunk=file_first\n");
     debugf("SDOV,RSP_RESIDENT_PLAN,reduce=stack,activation=0/512/1024,codes=1536,sums=3584,bytes=1536\n");
-#elif defined(SDOV_RSP_LOOKAHEAD)
+#elif defined(SDOV_RSP_LOOKAHEAD) && !defined(SDOV_DUO)
     debugf("SDOV,RSP_LOOK_PLAN,arms=serial0/look1/look2/serial3,release=band,depth=1,chunk=file_first\n");
 #endif
 #ifdef SDOV_WATCH
@@ -1688,10 +1809,15 @@ int main(void)
 
     bool mounted = false;
     bool release_card = false;
+#ifndef SDOV_DUO
     uint32_t lba = 0;
+#endif
     if (!reason && get_memory_size() < 8 * 1024 * 1024)
         reason = "expansion_pak";
     if (!reason) {
+#ifdef SDOV_DUO
+        if (!duo_allocate())
+#else
         oracle = malloc_uncached_aligned(16, SD_BYTES);
 #if defined(SDOV_CADENCE) || defined(SDOV_EXTENT)
         expert = malloc_uncached_aligned(4096, SD_BYTES + 4096 + 16);
@@ -1707,6 +1833,7 @@ int main(void)
         background = malloc_uncached_aligned(4096, BACKGROUND_BYTES);
 #endif
         if (!oracle || !expert || !background)
+#endif
             reason = "rdram_allocation";
     }
     if (!reason) {
@@ -1721,7 +1848,11 @@ int main(void)
             else if (!firmware_sd_op(2, &flags) || (flags & 7) != 7)
                 reason = "sd_block_address";
             else
+#ifdef SDOV_DUO
+                reason = duo_prepare();
+#else
                 reason = prepare_oracle(&lba);
+#endif
         }
     }
 
@@ -1743,7 +1874,9 @@ int main(void)
         }
 #endif
     } else {
-#ifdef SDOV_ENGINE
+#ifdef SDOV_DUO
+        errors = duo_suite(&cases);
+#elif defined(SDOV_ENGINE)
         debugf("SDOV,FILE,lba=%lu,sectors=2448,contiguous=1,block=1\n", (unsigned long)lba);
         errors = engine_suite(lba, &cases);
 #else
