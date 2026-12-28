@@ -38,7 +38,8 @@ FUSED=("fused","aligned-fused",*p.v6c.STAGED)
 WIDE=("wide","wide3","wide4","tablewide","aligned","fused","aligned-fused",*p.v6c.STAGED)
 SLAB=256
 POOL=p.px.SLATE
-HOT_CASES=("hot611","carry611","probe611","cautious611")
+ISOLATE={"probe4only611":288,"probe6only611":420}
+HOT_CASES=("hot611","carry611","probe611","cautious611",*ISOLATE)
 PREP_CASES=dict.fromkeys(("posted611","eager611",*HOT_CASES),"stage611")
 
 
@@ -283,7 +284,7 @@ def prep_plan(setup,case):
         if case in HOT_CASES:
             clock=setup["activation_panel"]["clocks"]["dn4" if down==288 else "dn6"]
             serial=clock["serial"]
-            if case!="hot611":
+            if case!="hot611" and ISOLATE.get(case,down)==down:
                 port=ActivationCarry(**clock["cautious" if case=="cautious611" else "carry"],
                                      gate_check=case!="carry611",measured_bytes=clock["bytes"])
         plans[down]=ExpertPrep(normalized=gate["act"]-early,q4_setup=gate["setup"],
@@ -313,8 +314,7 @@ def visits(case,donor,names):
     prior=data["owner"]
     lazy=prior[1]
     prep,early_act=prep_plan(data["decode"],case)
-    with_port=prep is not None and prep(288).activation_carry is not None
-    term_names=FIELDS+p.ACTIVATION_TERMS if with_port else FIELDS
+    active_down={d for d in (288,420) if prep and prep(d).activation_carry is not None}
     case=PREP_CASES.get(case,case)
     policy=release_for(case)
     # Layer zero retains the original single-page job cuts. Its temporary
@@ -358,8 +358,9 @@ def visits(case,donor,names):
                 down=DOWNS[layer]
                 args=down,depths,phase,0,(0,0,0,0),owners,0,0
                 elapsed,terms,last=run(*args)
+                term_names=FIELDS+p.ACTIVATION_TERMS if down in active_down else FIELDS
                 fields=dict(zip(term_names,terms,strict=True))
-                if with_port:
+                if down in active_down:
                     projection_tag="dn4" if down==288 else "dn6"
                     totals.update({projection_tag+"_"+k:fields[k] for k in p.ACTIVATION_TERMS})
                 if case in p.v6c.STAGED:

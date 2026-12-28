@@ -22,6 +22,8 @@ class Slates(unittest.TestCase):
             self.assertEqual(early,100 if policy=="eager611" else 0)
             for down,activation,code in ((288,364,9),(420,424,84)):
                 plan=get(down)
+                if policy in e.ISOLATE:
+                    self.assertEqual(plan.activation_carry is not None,down==e.ISOLATE[policy])
                 self.assertEqual(plan.normalized+early+4*plan.down_activation,activation)
                 self.assertEqual(plan.q6_setup,12 if down==420 else None)
                 i=e.DOWNS.index(down)
