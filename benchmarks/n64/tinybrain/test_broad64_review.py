@@ -2,7 +2,7 @@
 import unittest
 
 from broad64_review import (CATEGORIES, REVIEWERS, alternatives, apply_round,
-                            decode, pairs, report, sheet, verify_sheet)
+                            decode, pairs, read_arm, report, sheet, verify_sheet)
 
 
 def completion(ids, text, end="lf", p=19):
@@ -58,6 +58,31 @@ class Broad64Test(unittest.TestCase):
             verify_sheet(rows, dict(reversed(arms.items())), {}, original)
         with self.assertRaises(ValueError):
             decode("smol", completion([9, 2], "<think>example</think>x<|im_end|>", "eos_or_eot"))
+
+    def test_bare_and_question_prefixes_never_share_a_pair(self):
+        import json
+        from unittest.mock import Mock
+        from broad64_review import PANEL, TOKENIZER
+
+        req = {"b01": {"prompt": "request"}}
+        sample = dict(completion([9, 201], "x"), id="b01")
+        source = Mock()
+        data = dict(panel_sha256=PANEL, tokenizer_sha256=TOKENIZER, step=8192, generated=64,
+                    context=128, precision="bf16", policy="greedy-eos-or-lf-after-content", records=[sample])
+        source.read_bytes.return_value = json.dumps(data).encode()
+        inputs = {}
+        read_arm("s5", source, req, inputs)
+        with self.assertRaises(ValueError):
+            read_arm("s5-bare", source, req, inputs)
+        data["interface"] = "base_request_lf"
+        sample["prompt_ids"] = [3, 917]
+        source.read_bytes.return_value = json.dumps(data).encode()
+        read_arm("s5-bare", source, req, inputs)
+        self.assertEqual(len(inputs), 2)
+        sample["prompt_ids"] = [4, 917]
+        source.read_bytes.return_value = json.dumps(data).encode()
+        with self.assertRaises(ValueError):
+            read_arm("s5-bare", source, req, inputs)
 
     def test_all_categories_empty_misses_and_independent_gains(self):
         rows = {f"b{i+1:02}": dict(category=c) for i, c in enumerate(CATEGORIES*8)}

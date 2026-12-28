@@ -96,6 +96,11 @@ def decode(name, row):
 
 
 def read_arm(name, source, rows, inputs):
+    bare = name.endswith("-bare")
+    if bare:
+        name = name.removesuffix("-bare")
+        if name not in ("base", "s5"):
+            raise ValueError("Expected the S5 or KLM Base framing comparison")
     if name == "v6":
         items = affine(source)
         output = {k: check_count(dict(prompt=r["prompt"], generated=r["generated"], text=final(r),
@@ -105,6 +110,8 @@ def read_arm(name, source, rows, inputs):
     else:
         data = json.loads(source.read_bytes())
         if name not in PUBLIC:
+            if (data.get("interface") == "base_request_lf") != bare:
+                raise ValueError("Native request framing differs from the requested comparison")
             if (data["panel_sha256"] != PANEL or data["tokenizer_sha256"] != TOKENIZER
                     or data["context"] != 128 or data["generated"] != 64
                     or data["step"] != 8192 or data["precision"] != "bf16"
@@ -120,8 +127,12 @@ def read_arm(name, source, rows, inputs):
                 digest = subprocess.check_output(["zhash", "-"], input=rows[k]["prompt"].encode())
                 if item["prompt_hash"] != digest.decode().split()[0]:
                     raise ValueError("Public model received a different request")
-            if name not in ("haidass", "smol") and inputs.setdefault(k, item["prompt_ids"]) != item["prompt_ids"]:
-                raise ValueError("Mismatched KLM input IDs")
+            if name not in ("haidass", "smol"):
+                prefix = item["prompt_ids"]
+                if bare and prefix[-1] not in (201, 917):
+                    raise ValueError("The bare request must end with LF")
+                if inputs.setdefault((bare, k), prefix) != prefix:
+                    raise ValueError("Mismatched KLM input IDs")
             output[k] = decode(name, item)
     if output.keys() != rows.keys():
         raise ValueError("Incomplete Broad64 arm")
