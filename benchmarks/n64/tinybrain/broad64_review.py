@@ -20,7 +20,7 @@ TOKENIZER = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a"
 PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 PYRA_BREAKS = (206, 682, 3511, 4834, 6899, 10426, 14142, 16142)
 HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
-                  "v6-body": "v6-packet", "v6-value": "v6-body"}
+                  "v6-body": "v6-packet", "v6-value": "v6-body", "v6-a12": "v6-body"}
 COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
 MEMORY = {"pkm-507": 229376, "pkm-507-next": 262144, "pkm-p1c": 32768}
 MEMORY_EXPORT = {
