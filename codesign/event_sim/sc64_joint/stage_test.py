@@ -42,7 +42,7 @@ def compare_logs(root,option):
             check(sep and "Verilog $finish" in last and "FAIL" not in first and
                   "Error" not in first,"incomplete "+scenario)
             return first.splitlines()
-        origin=lines("full-mcu")
+        origin=lines("dq-only-short" if option.endswith("-short") else "full-mcu")
         now=lines(option)
         check(origin==now,"control mismatch: "+scenario)
         metrics["equal_"+scenario+"_lines"]=len(now)

@@ -241,6 +241,16 @@ class TestSpace(unittest.TestCase):
             self.assertEqual(capacity.modify("memory_bram.sv","same",option),"same")
             self.assertEqual(capacity.modify("n64_profiler.sv","same",option),"same")
 
+    def test_short_ram_composition_preserves_addressing(self):
+        short=capacity.edits("decode-short")
+        one=capacity.edits("word-decode-short")
+        both=capacity.edits("word-stage-decode-short")
+        cpu="n64/n64_cic.sv"
+        self.assertEqual(one,{**short,cpu:capacity.edits("word-decode")[cpu]})
+        self.assertEqual(both,{**one,**capacity.edits("stage-decode")})
+        self.assertEqual(capacity.edits("stage-window-decode")["n64/n64_pi.sv"],
+                         capacity.edits("word-window-decode")["n64/n64_pi.sv"])
+
     def test_quiet_predecode_preserves_control_edits(self):
         for suffix in ("", "-short"):
             changes = capacity.edits("quiet-decode"+suffix)
