@@ -58,7 +58,7 @@ def direct(original, changed):
     return {**original, **changed}
 
 
-def dense(rows, prompts):
+def dense(rows, prompts, max_new=128):
     """Haidass publisher chat. Suppress only the fixed header and terminal for review."""
     result = {}
     for row in rows:
@@ -66,7 +66,8 @@ def dense(rows, prompts):
         prefix = f"<|im_start|>user\n{prompts[key]}<|im_end|>\n<|im_start|>assistant\n"
         n = len(row["prompt_ids"])
         if (key in result or row["prompt"] != prompts[key] or row["prefix"] != prefix
-                or row["budget"] != 128 - n or row["mode"] != "chatml"):
+                or row["budget"] != min(max_new, 128 - n) or not 0 < len(ids) <= row["budget"]
+                or row["mode"] != "chatml"):
             raise ValueError("Changed prompt, budget or duplicate key")
         text = row["text"]
         stop = ids[-1] in (0, 36801)
