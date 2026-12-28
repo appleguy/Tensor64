@@ -218,4 +218,22 @@ python3 -B -m codesign.event_sim.sc64_joint.repair_score "$ROOT" "$B" "$SLOTS/ev
 
 [repair.svh](repair.svh) keeps the card model, original RTL and all failed memory writes live. The stimulus waits for the preceding CMD12 before arming a missing-data sector. The preceding multiblock transaction could otherwise present that LBA while its stop command is being sent. Only returned status permits a retry. After error and idle, restart the shared list, check raw HEAD and TAIL zero, then republish the failing job and any remaining submitted jobs. The first new slot is zero. The normalized count adds the number of successful old jobs to the new HEAD. Keep acknowledged PI bytes and retain later publication fences. [repair_score.py](repair_score.py) compares each full no-fault log with its earlier reference and reports wasted writes separately from successful visits. A second error fails the experiment. Reissuing a whole failed job is an offline guest intervention. No implemented recovery policy in a deployed guest is inferred.
 
+### Activation readiness and matched V6AD
+
+Use the stock eight-word ledger binary from the 636 comparison. Set `ROOT` to the resource-limits evidence root. Use distinct new output directories for `READY`, `GATE` and `HOT`. Run from the repository as above.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.prep" "$ROOT" "$B"
+python3 -B -m "$P.prep_score" "$ROOT" "$B" "$READY"
+python3 -B -m "$P.prep_probe" "$ROOT" "$B"
+python3 -B -m "$P.prep_score" "$ROOT" "$B" "$GATE" --control "$READY/events.json"
+python3 -B -m "$P.activation" "$ROOT" "$B"
+python3 -B -m "$P.activation_score" "$ROOT" "$B" "$HOT"
+```
+
+[prep.py](prep.py) replays the A12 b01 posted and eager inputs against the original PI and SD byte sequence. Ordinary preparation stays in the mandatory part of the next wait group. [prep_probe.py](prep_probe.py) inserts only the gate-to-read entry and ordinary status read on pending first-down pieces. Serial prep and the downstream transitions stay fixed. [prep_score.py](prep_score.py) checks each actual prior ACK, returned status and idle decision. These two reports include the first TAIL publication in their absolute times.
+
+[activation.py](activation.py) uses [the paired guest planner](../v6_early_slates.py) with the measured V6AD component panel. Issue, activation, wire, and join brackets share one PI. The fixture closes ACK after both the nominal join and actual last beat plus join cost. [activation_score.py](activation_score.py) compares all regenerated inputs to the paired A12 traces under `early/folded/slots/prep/carry/activation/paired` and checks each planned branch against returned pin status. A disagreement invalidates the fixed branch replay. The runner coalesces only identical rendered fixtures within the same layer. The scorer checks all of them. Use `tail_to_end` for comparison to the earlier continuation windows.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
