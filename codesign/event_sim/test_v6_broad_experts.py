@@ -161,6 +161,26 @@ def test_prep_runs_between_real_dependencies(down):
         (p["tail_before"], p["tail_after"], p["release"]) for p in before["publications"]]
 
 
+@pytest.mark.parametrize("down", [288, 420])
+def test_export_keeps_required_head_even_without_a_wait_poll(down):
+    from . import v6_attribution, v6_resource_trace
+    _, layer = prep_replay(down, ExpertPrep(q4_setup=7))
+    layer.update(layer=0,controller_count=0)
+    row = dict(layer,expert_count=layer["count"],cursor=layer["first_early"],
+               embedded_prep=sum(p["end"]-p["start"] for p in layer["prep"]),
+               components=layer["timing"]["shares"])
+    spans, waits = [], []
+    v6_resource_trace.detail(layer,row,0,spans,waits)
+    sync = [w["pi_piece"] for w in waits if "pi_piece" in w]
+    source = [p for p in layer["pi"] if p["wire"] is None]
+    assert sync and [w["required_head"] for w in sync] == [p["required_head"] for p in source]
+    assert [w["cart"] for w in sync] == [p["cart"] for p in source]
+    trace = dict(hz=46875000,ticks=layer["count"],spans=spans,waits=waits,
+                 layers=[dict(layer=0,start=0,expert=0,expert_end=layer["count"],end=layer["count"])])
+    by_gate = v6_attribution.annotate(trace)["attribution"]["synchronous_pi"]["by_gate"]
+    assert sum(v["pieces"] for v in by_gate.values()) == len(sync)
+
+
 def test_free_q6_upload_still_requires_q4_reload():
     _, trace = prep_replay(420, ExpertPrep(q4_setup=7))
     assert [(span["kind"], span["rank"]) for span in trace["prep"]] == [

@@ -96,6 +96,10 @@ def detail(layer,row,offset,spans,waits):
     ready={r["start"]:r["head"] for r in polls}
     timeline=layer["events"]
     window={p["issue"]:p for p in layer["pi"]}
+    prior_band, last_band = {}, {}
+    for p in sorted(layer["pi"],key=lambda p:p["band"]):
+        prior_band.setdefault(p["band"],last_band.get(p["slot"]))
+        last_band[p["slot"]]=p["band"]
     overlap={(p["band"],p["part"]):p for p in layer["pi"] if "issue_span" in p}
     previous=0
     delay=0
@@ -163,7 +167,12 @@ def detail(layer,row,offset,spans,waits):
             if kind=="sync":
                 emit(a,b,"pi",tag+" · synchronous service including host")
                 blocked(a,b,"consumer",tag,"pi","Synchronous read must join before use",b,
-                        "service envelope includes issue and join",ack=part["ack"])
+                        "service envelope includes issue and join",ack=part["ack"],
+                        pi_piece=dict(layer=index,band=part["band"],size=part["size"],
+                                      slot=part["slot"],part=part["part"],dest=part["dest"],
+                                      prior_band=prior_band[part["band"]],
+                                      cart=part["cart"],source=part["cart_owner"],
+                                      required_head=part["required_head"],head=part["head"]))
             else:
                 _,_,_,lead,work=args
                 start,end=part["wire"]

@@ -101,6 +101,51 @@ class AttributionTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 va.account(d)
 
+    def test_synchronous_boundary_offers_only_one_fragment(self):
+        t = example()
+        t["spans"] = [
+            [0,1,["cpu"],"L0 Observed HEAD 8"],
+            [1,3,["consumer"],"L0 rank 0 · dn6 · band 26 · CPU, RSP and SP DMA"],
+            [3,6,["consumer"],"L0 rank 0 · dn6 · band 27 · CPU, RSP and SP DMA"],
+            [6,7,["cpu"],"L0 Observed HEAD 8"],
+            [7,10,["pi"],"L0 B28 · 1024 B · prefix · slot 0 · synchronous service including host"],
+            [10,16,["pi"],"L0 B28 · 2048 B · prefix · slot 0 · synchronous service including host"],
+            [8,15,["sd"],"background"]]
+        t["waits"] = [dict(start=a,end=b,release=b,resource="consumer",task="piece",
+                           blocked_by="pi",cause="Synchronous read must join before use")
+                      for a,b in ((7,10),(10,16))]
+        def gates():
+            return va.account(t)["synchronous_pi"]
+        x = gates()
+        self.assertEqual(x["by_gate"]["rank_entry_policy"]["ms"],9)
+        self.assertEqual([p["envelope_ms"] for p in x["first_fragment_candidates"]],[3])
+        self.assertTrue(x["first_fragment_candidates"][0]["excluded_by_whole_band_rule"])
+        self.assertEqual(x["parallel_sd_ms"]["demand_service"],7)
+        t["spans"][3][3] = "L0 Observed HEAD 9"
+        self.assertEqual(gates()["by_gate"]["missing_clocks"]["ms"],9)
+        t["waits"][0]["pi_piece"] = dict(layer=0,band=28,size=1024,slot=0,head=9,required_head=9)
+        self.assertEqual(gates()["by_gate"]["source_HEAD"]["ms"],9)
+        t["waits"][0]["pi_piece"]["prior_band"] = 27
+        self.assertEqual(gates()["by_gate"]["destination_live"]["ms"],9)
+        t["waits"][0]["pi_piece"]["head"] = 8
+        with self.assertRaisesRegex(ValueError,"before required HEAD"):
+            gates()
+
+    def test_prior_wire_hidden_once_across_consumer_slices(self):
+        t = example()
+        t["spans"] = [
+            [0,2,["consumer"],"L0 rank 0 · gate4 · band 0 · CPU, RSP and SP DMA"],
+            [2,11,["pi"],"L0 B2 · 512 B · scratch · slot 0 · prefetch"],
+            [3,5,["consumer"],"L0 rank 0 · gate4 · band 1 · CPU, RSP and SP DMA"],
+            [6,11,["consumer"],"L0 rank 0 · gate4 · band 1 · CPU, RSP and SP DMA"],
+            [11,12,["cpu"],"L0 PI join · ACK 512 B"],
+            [12,16,["pi"],"L0 B2 · 1024 B · scratch · slot 0 · synchronous service including host"]]
+        t["waits"] = [dict(start=12,end=16,release=16,resource="consumer",task="piece",
+                           blocked_by="pi",cause="Synchronous read must join before use")]
+        x = va.account(t)["synchronous_pi"]
+        self.assertEqual(x["by_gate"]["prior_pi_join_restore"]["ms"],4)
+        self.assertEqual(x["carried_inside_consumer_ms"],7)
+
     def test_suite_uses_later_only_and_rejects_wrong_policy(self):
         t=output()
         t.update(reader="body",arm="a/d/replay",policy="live",id="b",step=1,live=6)

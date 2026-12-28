@@ -11,6 +11,8 @@ from math import isfinite
 from pathlib import Path
 import re
 
+from . import v6_sync_gates
+
 
 LANES = ("foreground", "pi", "sd", "rsp", "sp_dma", "rdram")
 HOST = ("cpu", "consumer", "host_fixed", "prep", "expert")
@@ -189,6 +191,8 @@ def account(trace, *, intervals=None):
         raise ValueError("invalid trace clock")
     scale = hz/1000
     known = _publication(trace)
+    sync = v6_sync_gates.classify(trace)
+    sync_sd = Counter()
     starts = sorted(a for a,b,units,_ in trace["spans"] if "sd" in units)
     total = _table()
     phases, layers = defaultdict(_table), defaultdict(_table)
@@ -203,6 +207,9 @@ def account(trace, *, intervals=None):
                       rsp=_signal("rsp",active), sp_dma=_signal("sp_dma",active),
                       rdram="unobserved")
         cost = b-a
+        piece = sync.get(active.get("wait:consumer"))
+        if piece:
+            sync_sd[sd] += cost
         blocked = fg.startswith("wait_")
         p, s = pi!="unreserved", sd in ("demand_service","early_including_gaps")
         for table in (total, phases[phase], *([layers[layer]] if layer is not None else [])):
@@ -235,12 +242,15 @@ def account(trace, *, intervals=None):
             # References index the input arrays, preserving the original
             # task, confidence and release without inferring a dependency.
             intervals(dict(start=a,end=b,phase=phase,layer=layer,states=states,
-                           reason=cause,source_indices=dict(active)))
+                           reason=cause,source_indices=dict(active),
+                           **({"sync_piece":piece} if piece else {})))
     for lane in LANES:
         if abs(sum(total[lane].values())-ticks)>1e-6:
             raise ValueError(f"incomplete {lane} accounting")
     out = _summary(total, scale)
+    gates = v6_sync_gates.summarize(sync,trace.get("waits",()),sync_sd,scale)
     return dict(schema="v6-resources-v1", unit="ms", wall_ms=ticks/scale,
+                synchronous_pi=gates,
                 totals=out, phases={k:_summary(v,scale) for k,v in phases.items()},
                 layers={str(k):_summary(v,scale) for k,v in layers.items()},
                 demand=dict(jobs=len(starts), linked_posts=len(known),
@@ -408,6 +418,12 @@ def main():
     if args.suite:
         result["suite"] = suite(source, json.loads(args.suite.read_bytes()))
     metrics = dict(wall_ms=result["wall_ms"])
+    sync = result["synchronous_pi"]
+    for gate,group in sync["by_gate"].items():
+        metrics["sync_"+gate+"_ms"] = group["ms"]
+    metrics["sync_carried_inside_consumer_ms"] = sync["carried_inside_consumer_ms"]
+    metrics["sync_candidate_first_envelope_ms"] = sum(
+        r["envelope_ms"] for r in sync["first_fragment_candidates"])
     for lane in LANES:
         for name,value in result["totals"][lane].items():
             metrics[lane+"_"+name+"_ms"] = value

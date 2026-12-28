@@ -101,6 +101,15 @@ Concurrent wait and overlap tables describe the same elapsed time. A blank
 lane can mean missing instrumentation, an unavailable input or a genuinely
 free resource. Only explicit wait dependencies support a causal claim.
 
+For synchronous expert reads, `synchronous_pi` groups the whole host and
+transfer envelope by the constraint at the preceding consumer's entry.
+New traces carry the exact piece, source, destination, required and returned
+HEAD on the wait. Older exports use span labels and poll evidence, leaving
+ambiguous cases unresolved. `--intervals` includes the per-piece evidence.
+Split pieces share a checkpoint. Only the first fragment can be considered
+for a single earlier issue. Its envelope is an opportunity to test, with
+setup, restore, ownership and downstream dependencies still to charge.
+
 `--against` checks the prediction, routes and output bytes. Positive
 `ms_removed` means less time in a state. Inspect new waits alongside the
 work freed even at equal elapsed time. For signed strips, `--suite score.json`
