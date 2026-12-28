@@ -237,7 +237,9 @@ def price(census, physical, tape, routes, scalar, pair):
             metrics[f"{name}_{phase}_saved_s"] = result["by_phase"][phase]["saved_s"]
         metrics[name+"_pair_sd_saved_s"] = result["pair"]["saved_s"]
         metrics[name+"_1024_each_saved_s"] = result["extra_cost"][1]["saved_s"]
+    from .v8_native_search import discover
     return dict(work=WORK, evidence="SIM-UNVALIDATED", prompt="b18",
+                discovery=discover(census, physical, tape, routes, scalar),
                 scope="Model callbacks only on the recorded trajectory. One pending SD command. "
                       "Only its wait may overlap current CPU issue. No new timed guest.",
                 orders=ORDERS, hz=HZ, metrics=metrics, serial=control,

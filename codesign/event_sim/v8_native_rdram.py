@@ -27,6 +27,9 @@ class Policy:
 class Chain:
     """FIFO SD and PI with one foreground consumer and exclusive leases."""
 
+    # Fixed .355 control. The planner supplies capacity from the actual pool.
+    landings = 2
+
     def __init__(self, calls, charges, retained, depth, order, policy, trace=None):
         self.calls, self.charges, self.retained = calls, charges, retained
         self.depth, self.order, self.policy, self.trace = depth, order, policy, trace
@@ -73,7 +76,7 @@ class Chain:
 
     def issue_pi(self):
         i = self.next_pi
-        if self.pi is not None or i not in self.ready or len(self.rdram) >= 2:
+        if self.pi is not None or i not in self.ready or len(self.rdram) >= self.landings:
             return
         p = self.charges[self.calls[i].sectors][self.order]["charges"]["fast"]
         wire = p["pi_wait"]*self.policy.wire_pct//100
@@ -242,7 +245,9 @@ def assess(census, physical, tape, routes, scalar, reference, stream):
     chunk = next(ch for ch in chains(parts["decode1"], "chain") if len(ch) >= 10)
     trace = []
     witness = Chain(chunk, charges, retained, 2, 0, nominal, trace).run()
+    from .v8_native_search import discover
     return dict(controls=controls, results=results, metrics=metrics,
+                discovery=discover(census, physical, tape, routes, scalar),
                 witness=dict(events=trace, counts=witness), evidence="SIM-UNVALIDATED",
                 task="trial-dlq.12.45.24.355")
 

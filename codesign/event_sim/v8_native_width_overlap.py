@@ -89,18 +89,21 @@ class GroupChain(Chain):
     """Single outstanding SD submission, successful full writes before visibility."""
 
     def __init__(self, calls, charges, retained, order, policy, mode, terms, transfers, landings,
-                 whole=(), trace=None, local_pi=False):
-        super().__init__(calls, charges, retained, 2, order, policy, trace)
+                 whole=(), trace=None, local_pi=False, depth=2, prepared=None):
+        super().__init__(calls, charges, retained, depth, order, policy, trace)
         self.landings, self.terms, self.whole = landings, terms, whole
         self.local_pi = local_pi
-        self.batches = list(batches(calls, transfers, mode))
+        self.batches = list(batches(calls, transfers, mode)) if prepared is None else prepared
         self.source = {i: (batch, seam) for batch in self.batches
                        for i, seam in zip(batch.indexes, batch.seams, strict=True)}
         self.ready = set(range(len(calls)))-self.source.keys()
         self.partial = {}
 
+    def cart_full(self):
+        return len(self.cart) >= self.depth
+
     def issue_sd(self):
-        if self.pi is not None or self.sd is not None or self.next_sd == len(self.batches) or len(self.cart) == 2:
+        if self.pi is not None or self.sd is not None or self.next_sd == len(self.batches) or self.cart_full():
             return
         batch = self.batches[self.next_sd]
         i = batch.indexes[0]
@@ -167,28 +170,36 @@ class GroupChain(Chain):
                 self.cart.remove(group.indexes[0])
         self.event("pi_join_restore", i)
 
+    def retained_cost(self, i, call):
+        return self.policy.retained if self.retained.get(call.index, 0) else 0
+
+    def checkpoints(self, call, work):
+        """Fixed .361 replay. Discovery supplies legal progress points per consumer."""
+        if self.landings > 1 and call.index not in self.whole:
+            for row in range(self.policy.rows, call.rows, self.policy.rows):
+                if self.pi is None and self.sd is None:
+                    break
+                yield work*row//call.rows
+
     def run(self):
         self.charged_pi = set()
         for i, call in enumerate(self.calls):
             self.consumer = i
             self.demand(i)
-            if self.retained.get(call.index, 0):
-                self.now += self.policy.retained
-                self.stats["sector_copy_count"] += self.policy.retained
+            carry = self.retained_cost(i, call)
+            if carry:
+                self.now += carry
+                self.stats["sector_copy_count"] += carry
             self.issue_sd()
             self.issue_pi()
             self.event("consume_begin", i)
-            work = call.slots//2
+            work = call.slots//(2*self.policy.cpu_speed)
             self.stats.update(work=work, pi_sectors=call.sectors)
             prev = 0
-            if self.landings == 2 and call.index not in self.whole:
-                for row in range(self.policy.rows, call.rows, self.policy.rows):
-                    if self.pi is None and self.sd is None:
-                        break
-                    t = work*row//call.rows
-                    self.math(t-prev)
-                    prev = t
-                    self.progress()
+            for t in self.checkpoints(call, work):
+                self.math(t-prev)
+                prev = t
+                self.progress()
             self.math(work-prev)
             self.rdram.remove(i)
             self.event("consume_end", i)
@@ -335,6 +346,8 @@ def assess(census, donor, tape, routes, scalar, stream, widths, resident, factor
         alias = k.replace("/", "_")
         score["metrics"][alias+"_io_s"] = r["seconds"]["io"]
         score["metrics"][alias+"_sd_envelope_s"] = r["mean"]["sd_service"]/HZ
+    from .v8_native_search import discover
+    score["discovery"] = discover(census, donor, tape, routes, scalar)
     return score
 
 

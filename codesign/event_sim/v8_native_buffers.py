@@ -261,7 +261,9 @@ def price(census, physical, tape, routes, scalar, reference):
         metrics[f"{k}_exposed_s"] = p["exposed_s"]
     for scope in MODES:
         metrics[scope+"_slot2_gain_s"] = plans[scope+"_1"]["exposed_s"]-plans[scope+"_2"]["exposed_s"]
+    from .v8_native_search import discover
     return dict(work="trial-dlq.12.45.24.349", evidence="SIM-UNVALIDATED",
+                discovery=discover(census, physical, tape, routes, scalar),
                 hz=HZ, orders=ORDERS, prompt="b18", metrics=metrics, wider=wide,
                 primary="chain_2", scenarios=plans, decode1_qkvo=witness,
                 scope="One stock SD command, distinct cart pages, one RDRAM landing. "
