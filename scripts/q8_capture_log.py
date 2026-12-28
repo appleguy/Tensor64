@@ -42,6 +42,7 @@ import v6_value_pipeline_log  # noqa: E402
 import v6_value_rsp_log  # noqa: E402
 import v6_activation_carry_log  # noqa: E402
 import v6_split_checkpoint_log  # noqa: E402
+import v6_gate48_log  # noqa: E402
 import v6_k3_stripe_log  # noqa: E402
 import v6_logical_order_log  # noqa: E402
 import haidass_acc_log  # noqa: E402
@@ -79,6 +80,7 @@ TERMINALS = {
     "v6-bank-pi": v6_bank_pi_log.END,
     "v6-activation-carry": v6_activation_carry_log.END,
     "v6-split-checkpoint": v6_split_checkpoint_log.END,
+    "v6-gate48": v6_gate48_log.END,
     "v6-k3-stripe": v6_k3_stripe_log.END,
     "v6-logical-order": v6_logical_order_log.END,
     "v6-rank-transition": v6_logical_order_log.RT_END,
@@ -224,7 +226,7 @@ PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", 
             "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,", "V6HD,",
             "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
             "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VB,", "V6VT,", "V6VP,", "V6R,", "V6A,", "V6AD,", "V6CP,",
-            "HAC,", "V6E,", "V6L,", "V6J,", "V6HL,", "V6LO,", "V6RT,", "V6KV,",
+            "HAC,", "V6E,", "V6L,", "V6J,", "V6HL,", "V6LO,", "V6RT,", "V6KV,", "V6G48,",
             "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,", "HGS,", "HCG,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
@@ -293,6 +295,8 @@ def terminals(fixture):
         return (v6_activation_carry_log.END, v6_activation_carry_log.FALLBACK)
     if fixture == "v6-split-checkpoint":
         return (v6_split_checkpoint_log.END, v6_split_checkpoint_log.FALLBACK)
+    if fixture == "v6-gate48":
+        return (v6_gate48_log.END, v6_gate48_log.FALLBACK)
     if fixture == "v6-k3-stripe":
         return (v6_k3_stripe_log.END, v6_k3_stripe_log.FALLBACK)
     if fixture == "v6-logical-order":
@@ -417,6 +421,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_activation_carry_log.verify(relevant)
     if fixture == "v6-split-checkpoint":
         return v6_split_checkpoint_log.verify(relevant)
+    if fixture == "v6-gate48":
+        return v6_gate48_log.verify(relevant)
     if fixture == "v6-k3-stripe":
         return v6_k3_stripe_log.verify(relevant)
     if fixture in ("v6-logical-order", "v6-rank-transition"):
