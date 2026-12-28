@@ -11,7 +11,7 @@ LUT = 0x5ee940
 X0 = 0x5efd00
 # Example clean two-row color, not a claim about V6QL prefill installation.
 X1 = X0 + 0x1080
-SLOTS = (0x641f00, 0x28ab80, 0x64ff00, 0x27df00)
+SLOTS = (0x641f00, 0x64ff00, 0x27df00, 0x477f00)
 
 
 def simulate(ops, step, slot, seed):
