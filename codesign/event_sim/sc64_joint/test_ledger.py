@@ -10,6 +10,7 @@ from .prefetch import owner, quiet, source_spans
 from .projection_control import deferred, demand
 from .staging_carry import split_boundaries, interaction
 from .staged import legacy, pack
+from .coalesce import merge, startup, tariff
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import bind, ticks, run_layer
@@ -265,6 +266,33 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual([a[4] for a in old.actions],[10,10,9,9])
         with self.assertRaisesRegex(ValueError,"HEAD intervention"):
             legacy(new,replace(base,fragments=(pieces[0][:5]+(0,0,0),*pieces[1:])))
+
+    def test_merge_controls(self):
+        from types import SimpleNamespace
+        card = SimpleNamespace(dat=(180000,))
+        first = tariff(card.dat[0],25)
+        self.assertEqual(startup("wire",first,6000,card.dat[0]),first)
+        self.assertEqual(startup("matched",first,6000,card.dat[0]),first+6054)
+        self.assertEqual(startup("tariff",first,6000,card.dat[0]),tariff(card.dat[0],164))
+        start = pack.SCRATCH+611*512
+        actions = tuple((0,i,0,1400,0,n,0,0,0,0,0)
+                        for i,n in [(0,8),(8,2),*((j,1) for j in range(10,16))])
+        jobs = ((0,2,0,1),)*8+((start,25,1000,first),(start+25*512,139,1025,6000))+((0,2,0,1),)*6
+        req = (3,0,0,1000,10,0,0,0,0,0,0)
+        part = (start,28160,10,512000,0,312832,312576,0)
+        base = replace(bind(tiny(),0),cursor=60,early=8,actions=(*actions,req),
+                       fragments=(part,),descriptors=jobs)
+        new, removed = merge(base,60,"wire",card)
+        self.assertEqual(removed,(9,))
+        self.assertEqual(new.descriptors[8],(start,164,1000,first))
+        self.assertEqual((new.actions[1][5],new.actions[2][1],new.actions[-1][4],
+                          new.fragments[0][2]),(1,9,9,9))
+        split = (*jobs[:9],(start+25*512,139,1030,6000),*jobs[10:])
+        with self.assertRaisesRegex(ValueError,"non-contiguous"):
+            merge(replace(base,descriptors=split),60,"wire",card)
+        watch = (*req[:4],9,*req[5:])
+        with self.assertRaisesRegex(ValueError,"live consumer"):
+            merge(replace(base,actions=(*actions,watch)),60,"wire",card)
 
     def test_overlap_sign(self):
         self.assertEqual(interaction(100,90,80,79),

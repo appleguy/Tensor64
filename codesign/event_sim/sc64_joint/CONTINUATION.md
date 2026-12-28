@@ -196,4 +196,15 @@ python3 -B -m unittest codesign.event_sim.sc64_joint.test_ledger
 
 [staged_score.py](staged_score.py) traces the two early descriptors at offsets 111 and 367, the first two demand descriptors, and PI pieces around byte 312,832. The log’s relative HEAD counts completed jobs from the layer's early cursor. Add that cursor to recover the absolute count, then mask to six bits for the hardware register. ACK counts a contiguous prefix per expert. No clock measured here is a physical cartridge time.
 
+### Single-publication 164-sector experiment
+
+Use the same stock binary. Set `SLOTS` to the preceding result directory and `OUT` to a fresh directory.
+
+```sh
+python3 -B -m codesign.event_sim.sc64_joint.coalesce "$ROOT" "$B"
+python3 -B -m codesign.event_sim.sc64_joint.coalesce_score "$ROOT" "$B" "$SLOTS/events.json" "$OUT"
+```
+
+[coalesce.py](coalesce.py) only removes a HEAD when it has no consumer, the two jobs belong to one publication, their sources and destinations are consecutive, and the entire command fits. Recompute all later ring positions, HEADs and TAILs. Keep all previous ACK gates, PI requests and host budgets. A–C may merge 25 and 139 sectors. D's 25 and 252 exceed the limit. The input contains file sectors, so a real guest must first resolve a contiguous card extent. `tariff` applies the existing first-job byte-price adjustment. `matched` holds summed modeled DAT time to within half a latency clock. `wire` keeps only the first job's startup and ordinary per-sector costs. These isolate transport behavior and do not reprice host publication or wrap costs. The [scorer](coalesce_score.py) checks completed status and contiguous ACK against the unmodified stage611 observations.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
