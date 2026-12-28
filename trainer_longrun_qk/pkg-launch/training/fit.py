@@ -353,6 +353,12 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
                          num_sanity_val_steps=0, limit_val_batches=0, use_distributed_sampler=False)
     started = time.time()
     trainer.fit(module, ckpt_path=str(resume) if resume else None, weights_only=False)
+    if module.release_requested:
+        # The wrapper reissues the same stage and original --resume argument.
+        # RollingRecovery selects the new active checkpoint on the next start.
+        if zero:
+            print(f"N1 managed restart at step {module.progress['step']}", flush=True)
+        raise SystemExit(75)
     if not zero or (callbacks and trainer.should_stop and module.progress["step"] < stop):
         return None
     p = module.progress

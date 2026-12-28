@@ -140,9 +140,13 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
     run_id, attempt = None, 1
     runs = client.search_runs([e.experiment_id], f"tags.`tensor64.run_id` = '{rid}' and tags.`tensor64.stage` = '{stage}' and tags.`tensor64.output` = '{out}'",
                               max_results=50)
+    bound = os.environ.get("N1_MLFLOW_RUN_ID")
     for r in runs:
-        if r.info.status == "RUNNING" and run_id is None:
+        if r.info.status == "RUNNING" and (not bound or r.info.run_id == bound):
             run_id = r.info.run_id; attempt = int(r.data.tags.get("tensor64.attempt", "1"))
+            break
+    if bound and run_id is None:
+        raise RuntimeError("N1_MLFLOW_RUN_ID is not a running attempt for this stage and output")
     if run_id is None and runs:
         attempt = 1 + max(int(r.data.tags.get("tensor64.attempt", "1")) for r in runs)
     tags = {"tensor64.run_id": rid, "tensor64.stage": stage, "tensor64.attempt": str(attempt), "tensor64.output": str(out),
@@ -152,7 +156,17 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
         tags.update({"parent_run_id": lineage["parent_run_id"],
                      "lineage_parent_step": str(lineage["parent_step"]),
                      "lineage_parent_checkpoint_sha256": lineage["parent_checkpoint_sha256"]})
-    logger = MLFlowLogger(experiment_name=exp, run_name=_run_name(arm, resolved, stage, attempt) if run_id is None else None,
+    logger_class = MLFlowLogger
+    if os.environ.get("N1_CHECK_RELEASE"):
+        class ManagedLogger(MLFlowLogger):
+            def finalize(self, status="success"):
+                # Lightning finalizes a should_stop exit as success before fit returns.
+                if status == "success" and getattr(self, "_t64_restarting", False):
+                    return self.save()
+                return super().finalize(status)
+
+        logger_class = ManagedLogger
+    logger = logger_class(experiment_name=exp, run_name=_run_name(arm, resolved, stage, attempt) if run_id is None else None,
                           tracking_uri=uri, tags=tags,
                           run_id=run_id, log_model=False)
     logger.experiment                                             # create the run now, before step 1

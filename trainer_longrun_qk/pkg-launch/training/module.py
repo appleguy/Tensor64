@@ -5,6 +5,7 @@ import hashlib
 import inspect
 import json
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -47,6 +48,20 @@ def state_digest(base, sparse) -> str:
     return h.hexdigest()
 
 
+def _check_release(command, step):
+    """Only a successful, exact response requests an in-stage restart."""
+    try:
+        result = subprocess.run([command, str(step)], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        print(f"N1 release check at {step} failed ({type(exc).__name__}), continuing", flush=True)
+        return False
+    if result.returncode:
+        print(f"N1 release check at {step} returned {result.returncode}, continuing", flush=True)
+        return False
+    return result.stdout == b"upgrade"
+
+
 class FullN1(pl.LightningModule):
     """One dataloader item is one global update. Tensor64 keeps backward, global clipping,
     the dense optimizers, the sparse Engram row update and routing balance inside ranked_step."""
@@ -82,6 +97,7 @@ class FullN1(pl.LightningModule):
         self.updates = updates
         self.resume_path = resume_path
         self.recovery = recovery
+        self.release_requested = False
         self.diagnostic_end = diagnostic_end
         self.kd = kd                        # optional KDStep (kd_adapter); None = the unmodified CE path
         self.loader_seed = int(identity.get("seed", 0))
@@ -229,6 +245,18 @@ class FullN1(pl.LightningModule):
         if self.recovery and step < self.stop_at:
             progress = [int(self.progress[k]) for k in ("cursor","step","live","supervised")]
             self.recovery.save(self.trainer.save_checkpoint,progress,self.stage_restart(),zero=self.trainer.is_global_zero,barrier=self.trainer.strategy.barrier)
+            # The active marker, trace, optimizer and next-batch digest are now committed.
+            if command := os.environ.get("N1_CHECK_RELEASE"):
+                trainer = self.trainer
+                upgrade = trainer.is_global_zero and _check_release(command, step)
+                if trainer.strategy.broadcast(upgrade):
+                    if getattr(self, "_pool", None) is not None:
+                        self._pool.shutdown(wait=True)
+                        self._pool = self._ahead = None
+                    self.release_requested = True
+                    if trainer.logger is not None:
+                        trainer.logger._t64_restarting = True
+                    trainer.should_stop = True
             return
         path = self.output / "checkpoints" / f"step-{step:08d}.ckpt"
         zero = self.trainer.is_global_zero
