@@ -13,7 +13,7 @@
 #define ROM "T64 SD Stage"
 enum {
     SC_CMD=0x1fff0000, SC_ARG0=0x1fff0004, SC_ARG1=0x1fff0008,
-    SC_ID=0x1fff000c, SC_KEY=0x1fff0010, PI_STATUS=0x04600010,
+    SC_ID=0x1fff000c, SC_KEY=0x1fff0010, PI_STATUS_ADDR=0x04600010,
     CMD_TIMEOUT_MS=6500, ROM_WRITE=1,
 };
 
@@ -185,7 +185,7 @@ static bool pi_read(void *dst, uint32_t from, unsigned bytes)
     data_cache_hit_writeback_invalidate(dst,bytes);
     dma_read_raw_async(dst,from,bytes);
     dma_wait();
-    return !(io_read(PI_STATUS)&4);
+    return !(io_read(PI_STATUS_ADDR)&4);
 }
 
 static bool prefill(void)
@@ -230,7 +230,7 @@ static __attribute__((noinline,noclone)) bool staged(struct request r, struct st
     dma_read_raw_async(target.data,CART,bytes);
     t->pi=count();
     dma_wait();
-    const bool pi_ok=!(io_read(PI_STATUS)&4);
+    const bool pi_ok=!(io_read(PI_STATUS_ADDR)&4);
     t->join=count();
     slot=(struct lease){0};
     return pi_ok;
@@ -285,7 +285,7 @@ static bool run_case(struct request r)
         paired=differences(target.data,pair,bytes);
     else
         memcpy(pair,target.data,bytes);
-    const bool pi=pi_profile()==boot && !(io_read(PI_STATUS)&4);
+    const bool pi=pi_profile()==boot && !(io_read(PI_STATUS_ADDR)&4);
     const bool ok=success && inspect && pi && !(bad|ram|cart|tail|paired);
     debugf("T64STG,CASE,id=%u,arm=%c,n=%u,off=%u,rep=%u,start=%u,end=%u\n",
            r.id,r.arm,r.sectors,r.offset,r.rep,(unsigned)start,(unsigned)end);
