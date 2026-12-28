@@ -38,4 +38,20 @@ The register logic preserves active-high polarity, clock and the existing WRITE 
 
 Run [sdram_pins.py](sdram_pins.py) on the native build host, passing `name=path/to/impl1` arguments. The script reads only the existing MAP and TRACE reports. Inspect `dq_io` for all 16 pins and `groups` for the read, control and DQ output deadlines. Each group retains its scored count and errors along with the ten reported worst paths. Only the listed paths can be individually attributed. The single worst path for a DQ group can switch from enable to data across builds. Compare the group margins and the route details together.
 
+## SD status and markers with PI detail disabled
+
+The `state-decode` and `state-decode-short` profiles retain timestamp, explicit marker and SD status events. Control bit 1 selects the original 320 ns time unit. The joint-service guest uses [0x540b0000](../../../benchmarks/n64/sc64_joint_service/guest.c). A request to arm with bit 4 or 2 set requires PI detail. This profile rejects it by leaving capture off and setting lost. A `0x5400` control clears the rejection. Firmware must check status before using the buffer. The short build still retires the upper 2 KiB. An unsupported capture has no valid PI data.
+
+Use `--capacity state-decode --dq-pads --replay` or the short equivalent on a fresh model. For recovery select `+PAGES=300 +BUF=1 +TRACE=1`. The [shared transform](capacity.py) uses the native rejected-arm checks, a short marker and elapsed-time capture, then a marker saturation test instead of the removed PI event storm. [space_evidence.py](space_evidence.py) verifies the active, full and index bits independently of the lost bit on saturation.
+
+Build an unmodified reference with `--capacity stock --replay`. After all three models are built, set `JOINT` to the physical comparison input used by [TRAFFIC.md](TRAFFIC.md). Set `STOCK`, `FULL`, `SHORT` to the three absolute native build paths and `OUT` to a fresh results directory. From the repository root run the following.
+
+```sh
+P=codesign.event_sim.sc64_joint.state_trace
+python3 -B -m "$P" "$JOINT" "$OUT" "$STOCK" "$FULL" "$SHORT" --run
+python3 -B -m "$P" "$JOINT" "$OUT" "$STOCK" "$FULL" "$SHORT"
+```
+
+[state_trace.py](state_trace.py) pairs `+RAM_TRACE=0` with `+RAM_TRACE=11`. Both arms send the same number of control writes before TAIL. After the last PI and observed SD HEAD they close with the same marker, read status, disable capture and read back the recorded pairs of halfwords using PI. The recorder's SD nibble reports DAT error, stopped clock, DAT busy and receive DMA busy from high bit to low. Preserve zero-delta events when two edges fit in one timestamp interval. Each trace must match the reference. The off and on arms must also match on scored bus events before the readback. This is a model of the register protocol under synthetic data, without a guest CPU or a physical card.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
