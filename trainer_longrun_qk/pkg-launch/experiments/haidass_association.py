@@ -1,4 +1,4 @@
-"""Read-only question/answer assignment and separate stream familiarity for Flux 1131."""
+"""Read-only question/answer assignment on paired Haidass training endpoints."""
 import argparse
 import csv
 from dataclasses import asdict
@@ -16,6 +16,10 @@ from tokenizers import Tokenizer
 
 
 RESULT = "c1207bff51354cdc78e698527ad0fc6d51249f95d0c791815f9fd47c57e71093"
+ENDPOINTS = {
+    4096: (1131, RESULT),
+    16384: (1135, "d580cafb1c3ed8a51e7fe8280b7e1e71c002b4f39609c0722314897d845cd071"),
+}
 MEASURE = "fefdf39a8eed90856fcf41253f05822ef3c41e8ce3307a106e999d6bf757c527"
 PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 FORMS = {"primary": "reworded", "held": "held"}
@@ -146,29 +150,38 @@ def familiarity(net, pilot, batches, pkm):
 @torch.no_grad()
 def main():
     parser = argparse.ArgumentParser()
-    for key in ("model", "pilot", "root", "measure", "facts", "pyra", "batches", "output"):
+    for key in ("model", "root", "measure", "facts", "pyra", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
+    parser.add_argument("--step", type=int, choices=ENDPOINTS, default=4096)
+    parser.add_argument("--batches", type=Path)
+    parser.add_argument("--pilot", type=Path)
     args = parser.parse_args()
+    job, digest = ENDPOINTS[args.step]
+    if args.step == 4096 and not (args.batches and args.pilot):
+        parser.error("Original familiarity comparison requires --batches and --pilot")
+    if args.step != 4096 and (args.batches or args.pilot):
+        parser.error("Stream familiarity is defined only for the original 4096-step inputs")
     if args.output.exists():
         raise FileExistsError(args.output)
-    prior = json.loads(checked((args.root / "result.json").read_bytes(), RESULT))
+    prior = json.loads(checked((args.root / "result.json").read_bytes(), digest))
     common = prior["common"]
     ref = module(args.model, "recurrent_moe", common["model_sha"])
-    pilot = module(args.pilot, "recurrent_pilot", common["pilot_sha"])
     measure = module(args.measure, "fact_assignment", MEASURE)
     tsv = checked(args.facts.read_bytes(), measure.FACTS_SHA).decode()
     facts = list(csv.DictReader(io.StringIO(tsv, newline=""), delimiter="\t"))
     tokenizer = Tokenizer.from_str(checked(args.pyra.read_bytes(), PYRA).decode())
     if len(measure.PAIRS) != 43 or len({i for p in measure.PAIRS for i in p}) != 86:
         raise ValueError("Expected the disjoint question panel")
-    batches = slices(args.batches.read_bytes(), common)
+    if args.batches:
+        pilot = module(args.pilot, "recurrent_pilot", common["pilot_sha"])
+        batches = slices(args.batches.read_bytes(), common)
     arms = {}
     cfg = ref.Config.haidass()
     if asdict(cfg) != common["config"] or common["phrases"]:
         raise ValueError("Unexpected architecture")
     for name in ("off", "on"):
         state = torch.load(args.root / (name + ".pt"), map_location="cpu", mmap=True, weights_only=True)
-        if state["step"] != 4096 or state["identity"] != dict(common, pkm=name == "on"):
+        if state["step"] != args.step or state["identity"] != dict(common, pkm=name == "on"):
             raise ValueError("Wrong checkpoint")
         net = ref.RecurrentMoE(cfg, pkm=name == "on")
         net.load_state_dict(state["model"], strict=True)
@@ -180,17 +193,18 @@ def main():
             rows = score(reader, measure, facts)
             summary = summarize(rows)
             print(arm, reader.longest, len(summary["both_forms"]["positive"]), flush=True)
-            losses = familiarity(net, pilot, batches, reader.pkm)
-            reference = prior[name][-1]["held"]["128"]
-            if arm == "bypass":
-                reference = reference["bypass"]
-            arms[arm] = dict(**rows, summary=summary, longest=reader.longest,
-                             familiarity=losses, held_ce_delta=losses["held"]["equal_domain_ce"]-reference["ce"])
+            arms[arm] = dict(**rows, summary=summary, longest=reader.longest)
+            if args.batches:
+                losses = familiarity(net, pilot, batches, reader.pkm)
+                reference = prior[name][-1]["held"]["128"]
+                if arm == "bypass":
+                    reference = reference["bypass"]
+                arms[arm].update(familiarity=losses, held_ce_delta=losses["held"]["equal_domain_ce"]-reference["ce"])
             del reader
         del net
     changes = {a + "_to_" + b: flips(arms[a]["summary"], arms[b]["summary"])
                for a, b in (("off", "on"), ("bypass", "on"), ("off", "bypass"))}
-    report = dict(job=1131, step=4096, source_result=RESULT, pyra=PYRA, measure=MEASURE,
+    report = dict(job=job, step=args.step, source_result=digest, pyra=PYRA, measure=MEASURE,
                   facts=measure.FACTS_SHA, pairs=43, total_limit=128, precision="BF16, FP32 log-softmax",
                   arms=arms, flips=changes)
     with args.output.open("x") as out:
