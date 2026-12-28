@@ -7,11 +7,11 @@ from .v6_consumer_hook import PricedClock
 from .v6_schedule import BANDS, LAYERS, SECTOR, TOP
 
 
-def prepare(data, training, scored):
+def prepare(data, training, scored, *, expected_positions=2683):
     """Fit exactly once on prior prompts; build independent prompt lifetimes."""
     if len(training) != 7 or len(scored) != 64:
         raise ValueError("expected seven training and 64 evaluation prompts")
-    if sum(len(seq)-1 for seq in scored.values()) != 2683:
+    if expected_positions is not None and sum(len(seq)-1 for seq in scored.values()) != expected_positions:
         raise ValueError("unexpected decode cohort")
     if any(seq[0].n_input + len(seq) > 128 for seq in scored.values()):
         raise ValueError("128 total positions exceeded")
@@ -146,9 +146,11 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
 
 
 def calculate(data, positions, tapes, prompt_names, name, donor, *, consumer=None,
-              native=False, trace=False):
+              native=False, trace=False, release="logical"):
     """Return per-layer expert clock and traffic; no body, cache or prefill."""
     p.STATE = data
+    if trace and release != "logical":
+        raise ValueError("existing trace export uses the original release calendar")
     arm = (NATIVE_ARMS if native else p.ARMS)[name]
     tape = tapes[str(arm.cap)]
     kinds = p.audit.cs.kinds(data)
@@ -157,7 +159,8 @@ def calculate(data, positions, tapes, prompt_names, name, donor, *, consumer=Non
 
     def runner(detail=False):
         return p.engine(donor, 0, arm.width, 'long', arm.mode, -1 if native else 'center',
-                        None if native else 'inline0', consumer=consumer, detail=detail, native=native)
+                        None if native else 'inline0', consumer=consumer, detail=detail,
+                        native=native, release=release)
 
     run = runner()
     run_trace = runner(detail=True) if trace else None
@@ -189,6 +192,10 @@ def calculate(data, positions, tapes, prompt_names, name, donor, *, consumer=Non
                 terminal_eligible=(terminal>=requirement if requirement is not None else False),
                 combine_count=22500,components=fields,controller_count=deep+fee,
                 admitted=[dict(slot=x[0],key=x[1],required_head=x[3],full_head=x[4]) for x in arrivals]))
+            if release != "logical":
+                rows[-1]["demand_sector_edges"] = [
+                    pack.demand_edges(kinds[layer],arm.width,depth,rank,release)[0]
+                    for rank,depth in enumerate(d)]
             sums.update(fields); sums.update(expert_count=total+deep+fee,body_wrap_count=wrap)
             if run_trace is not None and prompt_names[fold] == "b01" and step == 1:
                 *resolved, detail = run_trace(kinds[layer],d,phase,0,(0,0,0,0),owners,0,0)

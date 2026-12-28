@@ -326,10 +326,11 @@ def ownership(arm,tape,positions,sources,*,native=False):
     return result,summary
 
 
-def tariff_service(service,down,width,d,media,mode="native",*,native=False):
+def tariff_service(service,down,width,d,media,mode="native",*,native=False,release="logical"):
     dat=list(service.dat)
     for rank,depth in enumerate(d):
-        cuts=v6c.cold(down,width,depth) if native else px.cold(down,width,depth,mode)
+        cuts=(v6c.demand_edges(down,width,depth,rank,release)[0] if native
+              else px.cold(down,width,depth,mode))
         for j,(lo,hi) in enumerate(pairwise(cuts)):
             k=10*rank+j
             actual=max(1,dat[k]-round((K144[j]-(hi-lo))*SECTOR/RATE))
@@ -424,7 +425,7 @@ def crossing_prices(shapes,edge):
 
 @cache
 def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
-           miss_cost=0,descriptor_cost=0,consumer=None,detail=False,*,native=False):
+           miss_cost=0,descriptor_cost=0,consumer=None,detail=False,*,native=False,release="logical"):
     data=STATE
     service=next(s for x in data["donors"] if (s:=trial.idle.prices(x,"phase")[0]).name==donor)
     timing=trial.fit(data["range_ledger"],continuous=True)
@@ -436,11 +437,13 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
     calibration=issue_prices(data.get("issue"),issue)
     if native and (width != 111 or reentry is not None or reissue != -1):
         raise ValueError("native runs require 111 sectors and explicit split joins")
+    if release != "logical" and not native:
+        raise ValueError("release variants require native packing")
     warm=v6c.warm(width) if native else px.warm(width,mode)
 
     @cache
     def channel(down,d):
-        return tariff_service(service,down,width,d,media,mode,native=native)
+        return tariff_service(service,down,width,d,media,mode,native=native,release=release)
 
     @lru_cache(32000)
     def run(down,d,phase,hits,shared,owners,indexed,misses):
@@ -448,7 +451,7 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
         if native:
             if hits or any(shared) or indexed or misses:
                 raise ValueError("native replay does not price RDRAM placement or address cache")
-            placement,plan=px.v6c_transfers(down,owners)
+            placement,plan=px.v6c_transfers(down,owners,release=release)
         else:
             placement,plan=px.transfers(down,width,owners,hits,mode,shapes)
         mask=px.bridge_mask(plan,hits)

@@ -6,6 +6,32 @@ import unittest
 from . import v6_consumer_pack as p
 
 
+def test_complete_band_release_uses_the_same_physical_ends_for_claims_and_head():
+    from bisect import bisect_left
+    from itertools import pairwise
+
+    for down in (288,420):
+        ends=p.offsets(down)
+        for depth in range(5):
+            depths=(depth,)*4
+            old_starts, old=p.release_plan(down,111,depths)
+            starts, new=p.release_plan(down,111,depths,release="d-complete")
+            assert starts == old_starts
+            assert new[:-1] == old[:-1]
+            assert new[-1].fence == old[-1].fence
+            assert tuple(c.offset+c.size for c in new[-1].claims) == tuple(ends[b] for b in (18,22,26,28))
+            for policy in p.RELEASE_MODES:
+                for rank in range(4):
+                    edges, _=p.demand_edges(down,111,depth,rank,policy)
+                    assert len(edges) == 11-depth
+                    assert all(0 < b-a <= 256 for a,b in pairwise(edges))
+                    assert edges[-1]*512 == ends[-1]
+                    hot=tuple(0x2540000+i*0x20000 for i in range(depth))
+                    pieces=p.rank_plan(down,111,hot,rank=rank,release=policy)
+                    for end,(head,_) in zip(ends[1:],pieces,strict=True):
+                        assert head >= bisect_left(edges,(end+511)//512)
+
+
 class CodecTest(unittest.TestCase):
     def test_native_lane_roundtrip_and_known_endian(self):
         rng = Random(5249)

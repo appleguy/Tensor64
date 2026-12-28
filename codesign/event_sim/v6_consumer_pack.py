@@ -219,9 +219,41 @@ def cold(down, width, depth, mode="logical"):
     return ends
 
 
-def scratch_jobs(down, width, depth, mode="logical", scratch=SCRATCH):
+RELEASE_MODES = ("logical", "d-complete", "all-complete", "abc-prefix")
+
+
+@cache
+def demand_edges(down, width, depth, rank, release="logical", mode="logical"):
+    """Sector edges and the first byte whose HEAD uses the physical cuts."""
+    if release not in RELEASE_MODES or not 0 <= rank < 4:
+        raise ValueError("invalid release policy or rank")
+    original = cold(down,width,depth,mode)
+    if release == "logical" or (release == "d-complete" and rank != 3):
+        return original, offsets(down)[-1]
+    if mode != "logical" or width != 111:
+        raise ValueError("complete-band release requires native 111-sector packing")
+    edges = tuple(map(_sector, offsets(down)))
+    if release == "abc-prefix" and rank != 3:
+        # Keep the successor prefix/tail boundary and all tail jobs fixed.
+        stop = len(original)-5
+        new = list(original)
+        for i in range(1,stop):
+            floor = edges[bisect_right(edges,original[i])-1]
+            if new[i-1] < floor and original[i+1]-floor <= PAGE:
+                new[i] = floor
+        if tuple(new) == original:
+            return original, offsets(down)[-1]
+        return tuple(new), original[0]*SECTOR
+    new = (*original[:-4], *(edges[i] for i in (18,22,26,28)))
+    if any(not 0 < b-a <= PAGE for a,b in pairwise(new)):
+        raise ValueError("complete-band tail exceeds descriptor bounds")
+    return new, original[-5]*SECTOR
+
+
+def scratch_jobs(down, width, depth, mode="logical", scratch=SCRATCH, *, rank=0, release="logical"):
     """(Cart byte, expert source sector, sector count), in K144 ordinal order."""
-    return tuple((scratch + a * SECTOR, a, b-a) for a,b in pairwise(cold(down,width,depth,mode)))
+    return tuple((scratch + a * SECTOR, a, b-a)
+                 for a,b in pairwise(demand_edges(down,width,depth,rank,release,mode)[0]))
 
 
 def pi_bands(down, width, hot, scratch=SCRATCH, *, mode="logical"):
@@ -252,12 +284,13 @@ def pi_bands(down, width, hot, scratch=SCRATCH, *, mode="logical"):
     return tuple(rows)
 
 
-def rank_plan(down, width, hot, scratch=SCRATCH, *, mode="logical"):
+def rank_plan(down, width, hot, scratch=SCRATCH, *, mode="logical", rank=0, release="logical"):
     """(Exclusive HEAD ordinal relative to this rank, actual PI pieces)."""
     d = len(hot)
-    physical = cold(down,width,d,mode)
+    physical, recut = demand_edges(down,width,d,rank,release,mode)
     logical = tuple(d*PAGE+e for e in ENDS[:11-d])
-    return tuple((max(bisect_left(physical,_sector(b)),bisect_left(logical,old//SECTOR)), parts)
+    return tuple((max(bisect_left(physical,_sector(b)),
+                      bisect_left(logical,old//SECTOR) if b <= recut else 0), parts)
                  for b,old,parts in zip(offsets(down)[1:],LOGICAL[1:],
                                        pi_bands(down,width,hot,scratch,mode=mode),strict=True))
 
@@ -271,14 +304,14 @@ class Publication(NamedTuple):
     claims: tuple
 
 
-def release_plan(down, width, depths, mode="logical"):
+def release_plan(down, width, depths, mode="logical", *, release="logical"):
     """Fixed predecessor HEAD guards; all writer fences in physical bytes."""
     if len(depths) != 4:
         raise ValueError("expected four ordered ranks")
     starts = tuple(accumulate((10-d for d in depths),initial=0))
     calls, groups = [], []
     for rank,d in enumerate(depths):
-        jobs = scratch_jobs(down,width,d,mode)
+        jobs = scratch_jobs(down,width,d,mode,rank=rank,release=release)
         n = len(jobs)
         for lo,hi in (((0,n),) if not rank else ((0,n-4),(n-4,n))):
             need = starts[rank] - (4 if rank and not lo else 0)

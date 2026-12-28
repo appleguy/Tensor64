@@ -359,14 +359,14 @@ def transfers(down,width,owners,hits,mode="native",reissue=False):
     return placement,PackedTransfers(starts,tuple(rows),offsets(down)[-1],27648)
 
 
-def v6c_transfers(down,owners):
+def v6c_transfers(down,owners,*,release="logical"):
     """Bind V6C byte fences and PI fragments without changing old geometry."""
     from . import v6_consumer_pack as v6c
     depths=tuple(map(len,owners))
-    starts,releases=v6c.release_plan(down,111,depths)
+    starts,releases=v6c.release_plan(down,111,depths,release=release)
     rows=[]
     for rank,hot in enumerate(owners):
-        for head,parts in v6c.rank_plan(down,111,hot):
+        for head,parts in v6c.rank_plan(down,111,hot,rank=rank,release=release):
             rows.append((starts[rank]+head if head else 0,parts))
     return Releases(depths,releases),PackedTransfers(starts,tuple(rows),v6c.offsets(down)[-1],v6c.GATE)
 
