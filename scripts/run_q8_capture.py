@@ -37,6 +37,7 @@ IMAGES = {
     "v6-signed-pi": (999424, "d4d6b6998131181966c34536ff28378b5647238d3d5f0516bb6674e77979cac4"),
     "v6-body-scale": (557056, "04a5986f8d0659a9893b50b2785f7b2e08501950f240b006de796fea84030302"),
     "v6-value-q8": (589824, "7801eeab49a3a0ec5c43e628d0423b0e69a0743eec213e75b292f0e176bf340b"),
+    "v6-value-multi": (589824, "8ae597685813b99db66ceeea28c89687268e19c6025d0bd7a22de46694fca12c"),
     "v6-value-rsp": (589824, "806a69067847fb7faca8e5a3d00b9a8319d9cbae52727a8fe2a5c71c635b110b"),
     "v6-value-a12": (589824, "42766ff24166abad0aa7db447f0b1749ec2a5859a28f3d3d49d81aebc83f9e04"),
     "haidass-acc": (6029312, "d0ab7eb23e52f7e83e15a793bcc944a0eef0da907d530e98b8cdcb9972644b01"),
@@ -327,6 +328,7 @@ class Wire:
                                    b"SUBMIT,END,", b"ATTN,END,", b"V6C,END,", b"V6P,END,",
                                    b"V6S,END,", b"V6H,END,", b"V6B,END,", b"V6Q,END,",
                                    b"V6M,END,", b"V6X,END,", b"V6D,END,", b"V6V,END,",
+                                   b"V6U,END,", b"V6U,FAIL,",
                                    b"V6R,END,", b"V6R,FAIL,", b"V6A,END,", b"V6A,FAIL,",
                                    b"HAC,END,", b"HAC,FAIL,", b"V6E,END,", b"V6E,FAIL,",
                                    b"V6L,END,", b"V6L,FAIL,", b"V6J,END,", b"V6J,FAIL,",
@@ -654,7 +656,7 @@ def run(args, *, session, serial, revision, physical=False):
             receipt["result"]["timing_usable"] = physical
         if target in ("v6-consumer-pi", "v6-consumer-count", "v6-head-stream", "v6-head-bounded",
                       "v6-head-scales", "v6-head-dual", "v6-bank-pi", "v6-signed-pi", "v6-body-scale",
-                      "v6-value-q8", "v6-value-rsp", "v6-value-a12", "haidass-acc",
+                      "v6-value-q8", "v6-value-multi", "v6-value-rsp", "v6-value-a12", "haidass-acc",
                       "haidass-acc-active"):
             receipt["result"]["timing_usable"] &= physical
         receipt.update(status="complete", evidence=mode + "-capture")

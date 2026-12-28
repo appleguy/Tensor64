@@ -1,20 +1,21 @@
-"""Exercise V6V through the shared capture entry point without a console."""
+"""Exercise V6V and V6U through the shared capture entry point without a console."""
 import unittest
 
 from scripts.test_q8_capture import runner, run_q8_mac
 from scripts.test_v6_paired_runs import packet
 
 
-def receipt(physical=True):
-    lines, emit = packet("V6V")
+def receipt(physical=True, *, multi=False):
+    lines, emit = packet("V6U" if multi else "V6V")
     boot, tuned = 0x03071240, 0x000f0028
     mode = "image_c" if physical else "fallback"
     off, on = (0x5b000000, 0x5b060000) if physical else (0, 0)
     emit("IMAGE", mode=mode, boot=boot, tuned=tuned, fast_raw=off, trace_raw=0x08000000 if physical else 0, ok=1)
-    emit("BOOT", build="v6val27", memory=8388608, schema=1, cases=16)
-    emit("PLAN", arms="ci/ti/ta/ca/ca/ta/ti/ci", repeats=2, rows=64, cols=768, bytes=52224,
+    order = "ti/di/ta/da/da/ta/di/ti/si/mi/sa/ma/ma/sa/mi/si" if multi else "ci/ti/ta/ca/ca/ta/ti/ci"
+    emit("BOOT", build="v6multi28" if multi else "v6val27", memory=8388608, schema=1, cases=16)
+    emit("PLAN", arms=order, repeats=1 if multi else 2, rows=64, cols=768, bytes=52224,
          cart="0x10081000", dram="0x00600040", cache="cold")
-    for i, impl in enumerate("cttccttc"*2):
+    for i, impl in enumerate("tdtddtdtsmsmmsms" if multi else "cttccttc"*2):
         active = int(2 <= i%8 < 6)
         emit("PROFILE", id=i, mode=mode, boot=boot, data=tuned if physical else boot, restored=boot,
              fast_on=on, fast_end=on, fast_off=off, window=451000, ok=1)
@@ -25,7 +26,8 @@ def receipt(physical=True):
         pending = active and i%2
         emit("PI", id=i, len=65*active, len_end=85*active, first=active, last=pending, final=0, busy=active,
              busy_lo=450140 if pending else 105*active, idle_hi=450250*active)
-        emit("CHECK", id=i, logits=64, logit_bad=0, guard_bad=0, input_bad=0, pi_bad=0, ok=1)
+        emit("CHECK", id=i, logits=128 if multi and i >= 8 else 64,
+             logit_bad=0, guard_bad=0, input_bad=0, pi_bad=0, ok=1)
     emit("END", mode=mode, cases=16, errors=0, restored=1)
     return ("\n".join(lines)+"\n").encode()
 
@@ -81,4 +83,53 @@ class ValueQ8(unittest.TestCase):
                 runner.logs.verify(self.fixture, raw.replace(key+b"0", key+b"1", 1))
 
 
+class ValueMulti(unittest.TestCase):
+    fixture = "v6-value-multi"
+
+    def test_multi_replay(self):
+        self.assertEqual(runner.IMAGES[self.fixture], (
+            589824, "8ae597685813b99db66ceeea28c89687268e19c6025d0bd7a22de46694fca12c"))
+        for physical in (False, True):
+            raw = receipt(physical, multi=True)
+            result = runner.logs.verify(self.fixture, raw)
+            wire = runner.Wire(None, None, self.fixture)
+            wire.text.extend(raw.replace(b"\n", b"\r\n\0").rstrip(b"\0"))
+            self.assertEqual(wire.result(self.fixture, 0), result)
+            self.assertEqual(result["timing_usable"], physical)
+            self.assertEqual(len(result["profiles"]), 16)
+            cases = result["cases"]
+            self.assertEqual([c["id"] for c in cases if c["first"]], [0])
+            self.assertEqual(cases[0]["stamp"]["work_start"], 40)
+            self.assertEqual(sum(c["check"]["logits"] for c in cases), 1536)
+            for impl in "tdsm":
+                arm = [c for c in cases if c["impl"] == impl]
+                self.assertEqual([c["bytes"] for c in arm], [0, 52224, 52224, 0])
+                self.assertEqual([c["check"]["logits"] for c in arm], [128 if impl in "sm" else 64]*4)
+
+    def test_multi_invalid(self):
+        raw = receipt(multi=True)
+        for src, dst in ((b"v6multi28", b"v6val27"), (b"ti/di/ta", b"ti/ti/ta"), (b"repeats=1", b"repeats=2"),
+                         (b"cache=cold", b"cache=warm"), (b"impl=d", b"impl=t"), (b"impl=m", b"impl=s"),
+                         (b"impl=s,arm=i,first=0", b"impl=s,arm=i,first=1"),
+                         (b"CHECK,id=1,logits=64", b"CHECK,id=1,logits=128"),
+                         (b"CHECK,id=9,logits=128", b"CHECK,id=9,logits=64"),
+                         (b"impl=m,arm=a,first=0,bytes=52224", b"impl=m,arm=a,first=0,bytes=104448"),
+                         (b"window=451000", b"window=450300"), (b"work_start=40,", b"work_start=41,"),
+                         (b"busy_lo=450140", b"busy_lo=450000"), (b"len_end=85", b"len_end=121"),
+                         (b"V6U,STAMP,", b"V6V,STAMP,"), (b"V6U,END,", b"V6V,END,"),
+                         (b"restored=1\n", b"restored=0\n"), (b"logit_bad=0", b"logit_bad=1")):
+            self.assertIn(src, raw)
+            with self.subTest(src=src), self.assertRaises(ValueError):
+                runner.logs.verify(self.fixture, raw.replace(src, dst, 1))
+        for target, trace in ((self.fixture, receipt()), ("v6-value-q8", raw),
+                              (self.fixture, raw+raw), (self.fixture, raw[:-1])):
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                runner.logs.verify(target, trace)
+        wire = runner.Wire(None, None, self.fixture)
+        wire.text.extend(b"V6U,FAIL,reason=profile\n")
+        with self.assertRaisesRegex(ValueError, "unsuccessful guest terminal"):
+            wire.result(self.fixture, 0)
+
+
 # Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.45
+# V6U · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.78
