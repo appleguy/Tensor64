@@ -12,7 +12,7 @@ import subprocess
 
 from haidass_support_review import blind, known, measure
 from klm_visitor_review import public, record
-from visitor_review import affine, dense
+from visitor_review import affine, dense, direct
 from weight_review import blinded, final
 
 PINS = {
@@ -53,6 +53,8 @@ def questions(panel, sources):
 def public_pair(name, path, rows):
     if name == "v6":
         items = affine(path)
+    elif name == "direct":
+        items = direct({k: r["arms"]["v6"] for k, r in rows.items()}, affine(path))
     else:
         prompts = {k: r["prompt"].removeprefix("Question: ").removesuffix("\nAnswer:")
                    for k, r in rows.items()}
@@ -152,8 +154,19 @@ def results(rows, decisions, control):
         r["arms"] = {control: arms[control], **arms}
     family = next(iter(rows.values()))["family"]
     stats = measure(rows, decisions, control=control)[family]
+    def code(k, model):
+        a = rows[k]["arms"][model]
+        return decisions[k, a["stop"], final(a)]
+    def claims(model):
+        return {k for k, r in rows.items() if not r["answer"] and code(k, model) == "V"}
+    before = claims(control)
     for name in models:
         stats[name].update(position_counts(rows, decisions, name))
+        if name != control:
+            new = claims(name) - before
+            stats[name]["new_claims"] = sorted(new)
+            stats[name]["removed_claims"] = sorted(before - claims(name))
+            stats[name]["new_claims_by_previous_grade"] = dict(Counter(code(k, control) for k in new))
     return stats
 
 
@@ -165,6 +178,7 @@ def main():
     p.add_argument("--grades", action="append", default=[])
     p.add_argument("--control")
     p.add_argument("--visible", metavar="MODEL", help="Separate diagnostic for capped visible fragments")
+    p.add_argument("--fragments", type=Path, help="Capped visible grades for the control, separate from stops")
     args = p.parse_args()
     rows = questions(args.panel, args.questions)
     rounds = dict(s.split("=", 1) for s in args.grades)
@@ -173,7 +187,7 @@ def main():
         name, value = spec.split("=", 1)
         if name in next(iter(rows.values()))["arms"]:
             p.error("Duplicate model")
-        if name in ("haidass", "v6") and args.panel == "support":
+        if name in ("haidass", "v6", "direct") and args.panel == "support":
             public_pair(name, Path(value), rows)
         else:
             add_klm(name, [Path(s) for s in value.split(",")], rows, args.panel)
@@ -201,6 +215,17 @@ def main():
         return
     control = args.control or args.arm[0].split("=", 1)[0]
     result = {"native": results(rows, notes, control)}
+    if args.fragments:
+        fragments = {k: dict(r, arms={control: dict(a, stop=True)}) for k, r in rows.items()
+                     if not (a := r["arms"][control])["stop"] and final(a)}
+        codes = blind(fragments, known(fragments, {}), json.loads(args.fragments.read_bytes()))
+        unsupported = {k for k, r in fragments.items() if not r["answer"]
+                       and codes[k, True, final(r["arms"][control])] == "V"}
+        for name, stats in result["native"].items():
+            if name == control:
+                stats["absent_claim_fragments"] = sorted(unsupported)
+            else:
+                stats["new_claims_already_visible"] = sorted(set(stats["new_claims"]) & unsupported)
     if any(a["generated"] > 40 for r in rows.values() for a in r["arms"].values()):
         short = capped(rows, 40)
         result["first40"] = results(short, known(short, notes), control)
