@@ -6,7 +6,7 @@ from statistics import linear_regression, median
 
 from .pi_cuts import pi_cuts
 from .resource_dag import Task, schedule_tasks
-from .tinybrain_v6 import CAP, W8_MMAC_S, body_plan, dense_cart_placement
+from .tinybrain_v6 import CAP, CONSOLE_CONTEXT, W8_MMAC_S, body_plan, dense_cart_placement
 from .v6_prefetch import STRESS
 from .v6_prefetch_table import blockers, intervals
 from .v6_schedule import (BUNDLE, IDLE_COUNT, LAYERS, MS, PAGE, PI_PAGE_BYTES,
@@ -31,23 +31,36 @@ def calibrate(case, service):
                 after_length=overlap, join=service.join)
 
 
-def fragments(layer):
-    """Twenty QKV and twelve output bands, 32 contiguous rows of transfer sizes."""
+def fragments(layer, *, tile_rows=64):
+    """Partition both contiguous matrices before applying physical PI cuts."""
     if not 0 <= layer < LAYERS:
         raise ValueError("invalid attention layer")
+    if tile_rows not in (32, 64, 128):
+        raise ValueError("unsupported body band size")
     pos = ATTENTION + layer * 32 * BAND
-    for index in range(32):
-        name = f"qkv.{index*64}" if index < 20 else f"out.{(index-20)*64}"
-        yield name+".pi", list(pi_cuts(pos, BAND, PI_PAGE_BYTES, cap=65536))
-        pos += BAND
+    size = BAND * tile_rows // 64
+    for matrix, rows in (("qkv", 1280), ("out", 768)):
+        for i in range(0, rows, tile_rows):
+            yield f"{matrix}.{i}.pi", list(pi_cuts(pos, size, PI_PAGE_BYTES, cap=65536))
+            pos += size
     if pos > END:
         raise ValueError("attention overflow")
 
 
-def attention(layer, pi, *, host_qk=False, placement=None, phase_count=0):
-    """Preserve two buffer leases and all activation dependencies from the frozen body."""
-    source = body_plan(128, "image_c", W8_MMAC_S)
-    cuts = dict(fragments(layer))
+def attention(layer, pi, *, host_qk=False, placement=None, phase_count=0,
+              slots=2, tile_rows=64, pinned=(), longer_first=False):
+    """Replay PI and activation dependencies with explicit staging geometry.
+
+    Pinned transfers retain dependency milestones, because replacing a cart
+    read with a resident pointer must not reorder the numerical consumers.
+    """
+    source = body_plan(CONSOLE_CONTEXT, "image_c", W8_MMAC_S, slots=slots, tile_rows=tile_rows)
+    cuts = dict(fragments(layer, tile_rows=tile_rows))
+    pinned = frozenset(pinned)
+    if not pinned <= cuts.keys():
+        raise ValueError("unknown attention pin")
+    if placement is not None and (slots != 2 or tile_rows != 64):
+        raise ValueError("the physical placement clock fixes two 64-row slots")
     stages, actors, manifest = [], [], []
     wire_jobs = {}
     if placement is not None and pi.get("wire_rates"):
@@ -60,9 +73,15 @@ def attention(layer, pi, *, host_qk=False, placement=None, phase_count=0):
             actors.append(Task(span.name, span.end-span.start, resources, span.dependencies))
             continue
         deps = span.dependencies
-        for j, (address, size) in enumerate(cuts[span.name]):
+        if span.name in pinned:
+            stages.append(Task(span.name, 0, (), deps))
+            continue
+        pieces = cuts[span.name]
+        order = sorted(range(len(pieces)), key=lambda j: -pieces[j][1]) if longer_first else range(len(pieces))
+        for i, j in enumerate(order):
+            address, size = pieces[j]
             name = f"{span.name}.{j}"
-            end = span.name if j+1 == len(cuts[span.name]) else name+".join"
+            end = span.name if i+1 == len(pieces) else name+".join"
             slope = pi.get("wire_rates", {}).get(address, pi["slope"])
             wire = ceil(slope*size)-pi["after_length"]
             stages.extend((Task(name+".start", pi["launch"], ("cpu", "pi"), deps),
@@ -125,7 +144,7 @@ def window(service, plan, n, stress, *, endpoints=None, early=False):
         jobs.append(dict(raw=raw, visible=visible, free=free, blockers=blocked))
     # Optional fixed checkpoint, chosen without consulting SD. No probe can
     # preempt PI or softmax. A failed probe leaves the ordinary read intact.
-    slot = plan["transfers"][-1]["hi"]
+    slot = plan["transfers"][-1]["hi"] if plan["transfers"] else 0
     attempt, _ = blockers(busy, slot, service.poll)
     attempt_ok = early and attempt+service.poll <= limit
     complete = attempt_ok and attempt+service.poll//2 >= jobs[-1]["visible"]

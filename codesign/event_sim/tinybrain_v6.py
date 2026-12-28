@@ -19,6 +19,9 @@ from .resource_dag import Task, schedule_tasks
 from .v6_trace import compare, direct_stats, read_trace
 
 LAYERS, TOP, WIDTH = 12, 4, 768
+CONSOLE_CONTEXT = 128
+LINKED_CONTEXT = 384
+KV_BYTES_PER_POSITION = LAYERS * 2 * 4 * 64 * 2
 HEAD = WIDTH * 32000 * 34 // 32
 ATTN = LAYERS * WIDTH * 2048 * 34 // 32
 FIXED = HEAD + ATTN
@@ -32,14 +35,17 @@ LINKS = {"stock": (19.46, 22.17, 204, True),
          "image_c": (51.5, 131072/12600, 0, False)}
 
 
-def footprint(bits, stages):
-    """One staging slot per in-flight bundle, two PI bands, fixed 384 KV."""
+def footprint(bits, stages, *, context=CONSOLE_CONTEXT):
+    """Two PI bands and FP16 KV. Pass context=384 to reproduce linked-era budgets."""
+    if type(context) is not int or not 1 <= context <= LINKED_CONTEXT:
+        raise ValueError("context outside the footprint model")
     if stages < 1 or len(bits) != 3 or any(b not in (4, 5, 6, 7, 8) for b in bits):
         raise ValueError("invalid staging or precision")
     bundle = sum(768*512//32*(2+4*b) for b in bits)
     slots = (64*MIB - MIB - FIXED) // bundle - stages
     # Linked 384-context image includes the first band. Keep router/norm in RAM.
-    ram = 0x5a9288 + MIB + SMALL + 128*768*34//32
+    ram = (0x5a9288 + MIB + SMALL + 128*768*34//32
+           - (LINKED_CONTEXT-context)*KV_BYTES_PER_POSITION)
     if slots < 0 or ram > 8*MIB:
         raise ValueError("infeasible memory placement")
     return dict(slots=slots, stages=stages, bundle=bundle,
@@ -49,9 +55,10 @@ def footprint(bits, stages):
 
 class Phase:
     """Branch-free segment between causal barriers. No speculative fetch."""
-    def __init__(self, link, mmac, cold_transport=None):
+    def __init__(self, link, mmac, cold_transport=None, *, slots=2):
         self.pi, self.sd, self.setup, self.serial = LINKS[link]
         self.mmac = mmac
+        self.slots = slots
         self.cold_transport = cold_transport
         self.tasks, self.buffers = [], []
         self.cart = ("cart",) if self.serial else ()
@@ -64,15 +71,15 @@ class Phase:
                                tuple(dict.fromkeys(p for p in parents if p))))
         return name
 
-    def matrix(self, name, rows, columns, bits, data, ready=None, *, cold=None):
+    def matrix(self, name, rows, columns, bits, data, ready=None, *, cold=None, tile_rows=64):
         # At most 64 KiB per DMA. Each RDRAM band stays live to the end of
         # its consumer. Q6/Q7 model the same math throughput as Q8 unless
         # a slower rate is supplied. No measured unpack implementation.
-        for i in range(0, rows, 64):
+        for i in range(0, rows, tile_rows):
             label = f"{name}.{i}"
-            work = min(64, rows-i)*columns
+            work = min(tile_rows, rows-i)*columns
             size = work//32*(2+4*bits)
-            wait = self.buffers[-2] if len(self.buffers) >= 2 else None
+            wait = self.buffers[-self.slots] if len(self.buffers) >= self.slots else None
             measured_consume = cold is not None and isinstance(self.cold_transport, image_c_sd.ConsumedExpertReplay)
             if cold is None:
                 fetched = self.add(label+".pi", PI_SETUP_US+size/self.pi,
@@ -145,18 +152,20 @@ def experts(bits, stages, link, mmac, misses, *, cold_transport=None):
 
 
 @lru_cache(None)
-def body_plan(context, link, mmac):
+def body_plan(context, link, mmac, *, slots=2, tile_rows=64):
     """One layer's host, PI and RSP calendar up through router availability."""
     if not 1 <= context <= 384:
         raise ValueError("linked context is 384")
-    p = Phase(link, mmac)
+    if slots < 2 or tile_rows not in (32, 64, 128):
+        raise ValueError("unsupported body staging geometry")
+    p = Phase(link, mmac, slots=slots)
     norm = p.add("norm", 215, ("cpu",))
-    qkv = p.matrix("qkv", 1280, WIDTH, 8, norm)
+    qkv = p.matrix("qkv", 1280, WIDTH, 8, norm, tile_rows=tile_rows)
     rotary = p.add("rope_and_kv", 180, ("cpu",), qkv)
     qk = p.add("qk", WIDTH*context/14.804, ("rsp",), rotary)
     soft = p.add("softmax", 24+2*context, ("cpu",), qk)
     av = p.add("av", WIDTH*context/18.102, ("rsp",), soft)
-    out = p.matrix("out", WIDTH, WIDTH, 8, av)
+    out = p.matrix("out", WIDTH, WIDTH, 8, av, tile_rows=tile_rows)
     norm2 = p.add("residual_norm", 160+215, ("cpu",), out)
     p.add("router", 2400, ("cpu",), norm2)
     return p.finish()
@@ -207,7 +216,7 @@ def policies(sequences, capacities, deep):
 
 def solve(arm, bits, deep):
     sequences = {name: [p.layers for p in seq[1:]] for name, seq in arm.items()}
-    spaces = [footprint(bits, n) for n in ((1, 2, 4) if deep else (1,))]
+    spaces = [footprint(bits, n, context=LINKED_CONTEXT) for n in ((1, 2, 4) if deep else (1,))]
     samples = {s["slots"]: {} for s in spaces}
     for test, slots, cases, bound in policies(sequences, list(samples), deep):
         samples[slots][test] = (cases, bound)

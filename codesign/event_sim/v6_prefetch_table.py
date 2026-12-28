@@ -8,7 +8,7 @@ from statistics import mean
 import struct
 import sys
 
-from .tinybrain_v6 import body_plan
+from .tinybrain_v6 import LINKED_CONTEXT, body_plan
 from .v6_prefetch import (EXPERTS, HOST, LAYERS, MS, PI_PAGE_BYTES, POOLS, STRESS, TOP,
                           W8_MMAC_S, WINDOW, charge, footprint, maps, profiles, propose,
                           read_trace, resolve, summarize)
@@ -261,7 +261,7 @@ def compare(prompts, control, large, prices, services):
     plan = body_plan(128, "image_c", W8_MMAC_S)
     busy = {key: intervals(plan, key) for key in ("cpu", "pi")}
     groups = classify(prompts)
-    base = footprint((8, 8, 8), 1)["rdram_bytes"]
+    base = footprint((8, 8, 8), 1, context=LINKED_CONTEXT)["rdram_bytes"]
     report = dict(body=busy, window=WINDOW, groups=groups, base_rdram=base,
                   host_count=dict(probe=PROBE, lookup=LOOKUP, patch=PATCH, match=MATCH, save=SAVE))
     for pool in POOLS:

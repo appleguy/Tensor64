@@ -4,6 +4,7 @@ from functools import lru_cache
 import json
 from pathlib import Path
 
+from .tinybrain_v6 import CONSOLE_CONTEXT
 from .v6_prefetch import propose, resolve
 from .v6_prefetch_table import (LOOKUP, MATCH, PATCH, PROBE, RECENT, SAVE, Table,
                                 footprint, storage)
@@ -17,7 +18,6 @@ STORAGE = dict(none=0, freq=96, prev=96+48, recent=96+RECENT*50,
                table32=sum(storage(32).values())-SHARED,
                table128=sum(storage(128).values())-SHARED, oracle=0)
 METHODS = tuple(k for k in STORAGE if k != "oracle")
-BASE = footprint((8, 8, 8), 1)["rdram_bytes"]
 
 
 def codes(pairs):
@@ -52,8 +52,9 @@ def split_variant(variant):
 class Model:
     def __init__(self, prompts, services, transport, *, media=None, host_qk=False, early=False,
                  wrap_cost=350, remap=PATCH, switch=0, second_page=0,
-                 placement=None, phase_count=0):
+                 placement=None, phase_count=0, allocation_context=CONSOLE_CONTEXT):
         """Optional media maps profile -> count -> cumulative raw endpoints from TAIL."""
+        self.base_rdram = footprint((8, 8, 8), 1, context=allocation_context)["rdram_bytes"]
         self.prompts = prompts
         self.services = {s.name: s for s in services}
         self.transport = transport
@@ -140,7 +141,7 @@ class Model:
         body = [[w["count"] + (self.switch if n else 0) for n,w in enumerate(row)] for row in windows]
         return dict(prefix=prefix, windows=windows, body=body, attention=self._attention(name),
                     storage=STORAGE, shared_bytes=SHARED, budgets=BUDGETS,
-                    base_rdram=BASE+(self.placement.reserved if self.placement is not None else 0),
+                    base_rdram=self.base_rdram+(self.placement.reserved if self.placement is not None else 0),
                     host={k:[host(k, n, self.remap) for n in range(9)] for k in STORAGE})
 
     def replay(self, fold, plan, variant):

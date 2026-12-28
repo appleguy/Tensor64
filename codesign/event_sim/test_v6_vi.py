@@ -1,6 +1,7 @@
 import unittest
 
 from .test_v6_search_adapter import model
+from .tinybrain_v6 import LINKED_CONTEXT
 from .v6_prefetch_table import LOOKUP, PATCH, SAVE
 from .v6_vi import BAND, HALF, MIB, ORIGINS, PERIOD, QUARTETS, Placement, choices
 from .v6_window import ATTENTION, attention
@@ -78,4 +79,8 @@ class ViPlacementTest(unittest.TestCase):
             plain.replay(fold,dynamic,service)
         huge = Placement(FIT,FAR,HIGH[:2],ARENAS,frame_bytes=MIB)
         with self.assertRaisesRegex(ValueError,"capacity"):
-            model(placement=huge).replay(fold,dynamic,service)
+            model(placement=huge, allocation_context=LINKED_CONTEXT).replay(fold,dynamic,service)
+        model(placement=huge).replay(fold,dynamic,service)
+        oversized = Placement(FIT,FAR,HIGH[:2],ARENAS,frame_bytes=4*MIB)
+        with self.assertRaisesRegex(ValueError,"capacity"):
+            model(placement=oversized).replay(fold,dynamic,service)

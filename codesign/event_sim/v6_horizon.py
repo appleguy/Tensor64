@@ -12,6 +12,7 @@ from pathlib import Path
 from statistics import mean
 import sys
 
+from .tinybrain_v6 import LINKED_CONTEXT
 from . import buffer_search as bs
 from . import v6_discovery as d
 from .v6_prefetch import propose, resolve
@@ -53,7 +54,8 @@ def setup(stream,data):
     arms,_ = d.read_trace(stream)
     services = [d.Service(**dict(s,pi={int(k):v for k,v in s["pi"].items()}))
                 for s in data["services"]]
-    model = d.Model(list(arms[8,"free"].values()),services,data["transport"],media=data["media"]["r"])
+    model = d.Model(list(arms[8,"free"].values()),services,data["transport"],media=data["media"]["r"],
+                    allocation_context=LINKED_CONTEXT)
     samples = []
     for i,spec in enumerate(data["control"]):
         pins,plan = d.control(model,i,POOL,WIDTH)
