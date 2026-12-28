@@ -33,6 +33,7 @@ WIKI_MANIFEST = "5ca6dd93e3fc1ae0861470246dfcde2a1a8fe5402875a7eefd553d5fb910e25
 WIKI_ROWS = {"fineweb": 51, "dclm": 42, "cosmopedia": 12, "finephrase": 7, "wiki": 16}
 HOLD = 512
 LENGTH = 2048
+POSITIONS = np.arange(LENGTH, dtype=np.int32)
 MICRO = 2
 SEED = 20261227
 RECIPE = dict(name="T1", study="t1.pretraining.base", seed=SEED, origin="random",
@@ -58,6 +59,11 @@ def lr(step):
 
 def digest(raw):
     return subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0]
+
+
+def batch_digest(batch):
+    # The contiguous CPU batch stays alive until the synchronous digest returns.
+    return digest(memoryview(batch.numpy()).cast("B"))
 
 
 def checked(path, expected):
@@ -162,7 +168,7 @@ class Stream:
             out[0, at:at + run] = doc[offset:stop]
             out[1, at:at + run - 1] = doc[offset + 1:stop]
             out[1, at + run - 1] = 1 if stop == len(doc) else doc[stop]
-            out[2, at:at + run] = np.arange(run)
+            out[2, at:at + run] = POSITIONS[:run]
             at += run
             offset = stop
             if offset == len(doc):
@@ -173,12 +179,18 @@ class Stream:
         return out.reshape(3, -1, LENGTH)
 
     def batch(self, step):
-        chunks = [self.take(k, (8 if self.held else v) * LENGTH) for k, v in self.rows.items()]
-        data = np.concatenate(chunks, axis=1)
-        if not self.held:
-            data = data[:, np.random.default_rng(SEED + step).permutation(128)]
-        # Contiguous arrays for transfers. No content in the saved stream cursor.
-        return (torch.from_numpy(np.ascontiguousarray(data)), {k: list(v) for k, v in self.cursor.items()})
+        counts = {k: 8 for k in self.rows} if self.held else self.rows
+        total = sum(counts.values())
+        data = np.empty((3, total, LENGTH), dtype=np.int32)
+        # Invert the old gather so each source writes directly to its final rows.
+        # Held rows stay in source order. There is no joined or shuffled intermediate.
+        dest = (np.arange(total) if self.held else
+                np.random.default_rng(SEED + step).permutation(total).argsort())
+        at = 0
+        for name, count in counts.items():
+            data[:, dest[at:at + count]] = self.take(name, count * LENGTH)
+            at += count
+        return torch.from_numpy(data), {k: list(v) for k, v in self.cursor.items()}
 
 
 def metric_file(root, name, record):
@@ -504,13 +516,13 @@ def run(args):
 
     text = Text(args.tokenizer, wiki=bool(mix))
     held, held_end = Stream(text, held=True).batch(0)
-    held_hash = digest(held.numpy().tobytes())
+    held_hash = batch_digest(held)
     held = held.to("cuda", dtype=torch.int64)
     wiki_config = {}
     wiki = wiki_hash = None
     if mix:
         wiki, wiki_end = Stream(text, held=True, rows={"wiki": 8}).batch(0)
-        wiki_hash = digest(wiki.numpy().tobytes())
+        wiki_hash = batch_digest(wiki)
         wiki = wiki.to("cuda", dtype=torch.int64)
         wiki_config = dict(wiki_held_sha256=wiki_hash, wiki_held_end=wiki_end)
 
@@ -567,7 +579,7 @@ def run(args):
                 raise ValueError("The two continuations require the same grouping")
         elif args.profile_micro:
             preview, _ = pending.result()
-            initial = digest(preview.numpy().tobytes())
+            initial = batch_digest(preview)
             if expected and expected != initial:
                 raise RuntimeError("Probe batch differs from checkpoint")
             expected = initial
@@ -587,7 +599,7 @@ def run(args):
             for step in range(start + 1, stop + 1):
                 begin = time.perf_counter()
                 batch, cursor = pending.result()
-                signature = digest(batch.numpy().tobytes())
+                signature = batch_digest(batch)
                 if step == start + 1 and expected and signature != expected:
                     raise RuntimeError("Restored batch differs from saved next batch")
                 lookahead = step < stop or stop == 16 or (mix and step < RECIPE["horizon"])
@@ -615,7 +627,7 @@ def run(args):
                 opt.zero_grad(set_to_none=True)
                 now = measure(step)
                 if step == stop or step % 512 == 0:
-                    following = digest(pending.result()[0].numpy().tobytes()) if lookahead else None
+                    following = batch_digest(pending.result()[0]) if lookahead else None
                     save(root, model, opt, step, cursor, now, first, following, recipe=recipe, backend=backend)
                 metric_file(root, f"held-{step:06d}.json", now)
                 print(f"T1 {step} CE {now['ce']:.6f}, active {now['active']}, "

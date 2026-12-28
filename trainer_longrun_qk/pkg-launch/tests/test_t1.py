@@ -1,12 +1,13 @@
 """T1 router reduction and the document stream shared by the two runs."""
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 import torch
 
-from experiments.t1 import (HOLD, LAYER_RECIPE, LENGTH, RECIPE, ROWS, WIKI_ROWS,
-                            Stream, abnormal_loss, continuation_recipe, grouped_balance,
+from experiments.t1 import (HOLD, LAYER_RECIPE, LENGTH, RECIPE, ROWS, SEED, WIKI_ROWS,
+                            Stream, abnormal_loss, batch_digest, continuation_recipe, grouped_balance,
                             layer_balance, lr, train_step)
 
 
@@ -108,6 +109,31 @@ class ContinuationTest(unittest.TestCase):
 
 
 class StreamTest(unittest.TestCase):
+    def test_direct_row_placement_and_digest_bytes(self):
+        class Text:
+            docs = {k: SimpleNamespace(order=range(HOLD + 2048)) for k in WIKI_ROWS}
+
+            @staticmethod
+            def read(name, start, stop):
+                base = list(WIKI_ROWS).index(name) * 1700 + 8
+                return [np.full((641, 3058, 1, 1113)[i % 4], base + i, np.int32)
+                        for i in range(start, stop)]
+
+        for rows, held in ((ROWS, False), (WIKI_ROWS, False), (ROWS, True), ({"wiki": 8}, True)):
+            original = Stream(Text(), held=held, rows=rows)
+            direct = Stream(Text(), held=held, rows=rows)
+            for step in (6145, 6146):
+                pieces = [original.take(k, (8 if held else v) * LENGTH) for k, v in rows.items()]
+                expected = np.concatenate(pieces, axis=1)
+                if not held:
+                    expected = expected[:, np.random.default_rng(SEED + step).permutation(128)]
+                batch, cursor = direct.batch(step)
+                self.assertTrue(batch.is_contiguous())
+                self.assertEqual(cursor, original.cursor)
+                with patch("experiments.t1.digest", side_effect=bytes):
+                    self.assertEqual(batch_digest(batch), expected.tobytes())
+                direct = Stream(Text(), held=held, cursor=cursor, rows=rows)
+
     def test_held_wiki_and_training_do_not_share_ranks(self):
         class Text:
             docs = {"wiki": SimpleNamespace(order=range(HOLD + 64))}
