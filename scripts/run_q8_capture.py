@@ -502,6 +502,12 @@ SCATTER_FAILED_LOG = "ea6d070321b7155e7021d6f676c081ceafcd6361c6215e60bbfe1eca89
 RANGE_FAILED_LOG = "65cbce234c536c5ba88788301270a770fb9ecbeec4cf19ee208bff33fc9b2729"
 V6P_ACCOUNTING_LOG = "e0828fc8f1de1babf4376958b8be71432b4815b188ef98405c00943fa0c0e9f6"
 V6H_FAILED_LOG = "0fadfbca78477b610936d56faa9dbdbe0d8cc5d54558d07faad8275c2ab98214"
+TBAF_FAILED_LOG = "8980b6dce1994f7fd60ba2e8373305ffcd3072f70a817a87f6954246cc7eb1cc"
+TBAF_FAILED_END = [
+    b"TBAF,FAST,available=1,restored=0,error=0,denied=0",
+    b"TBAF,END,mode=sd,reason=stop,generated=4,positions=27,infer=24656809477,"
+    b"total=24666750772,release=0,reopen=0,restored=0,ok=0",
+]
 V6Z_FAILED_LOG = "382ef0bbb722ab8e0198daf071816090f965fd3c963a71a80bfa240269b2df27"
 
 
@@ -556,6 +562,7 @@ def run(args, *, session, serial, revision, physical=False,
         # supplies a measurement. Use only to identify the resident for idle.
         previous = json.loads(rejected_guest.read_text())
         start = previous.get("target")
+        failure = "ValueError: wrong or unsuccessful guest terminal"
         if start in ("tinybrain-inventory", "tinybrain-paths"):
             # The unsuccessful scan is never accepted as a directory listing.
             # Bind its complete, released terminal and exact USB to the failed
@@ -563,6 +570,17 @@ def run(args, *, session, serial, revision, physical=False,
             wanted = previous.get("failed_log_zhash")
             if not wanted or previous.get("revision") != revision:
                 raise ValueError("expected the pinned rejected inventory runner")
+        elif start == "tinybrain-answer-fast":
+            # The per-read fence checked drain, boot and disarm before return.
+            # The separate observation after cart_init failed. Preserve failure
+            # and use this one complete log only to return that resident to idle.
+            wanted = TBAF_FAILED_LOG
+            suffix = TBAF_FAILED_END
+            failure = "ValueError: TBA invalid END or failed cleanup"
+            if physical and previous.get("revision") != {
+                    "runner": "5a214ffbd625c503253077522770070517bf87b3",
+                    "transport": "118469f059ac72b1767b676163c447733f42d769"}:
+                raise ValueError("unexpected failed TBAF revision")
         elif start == "v6-value-decode":
             # Each hand-scheduled case disagreed on 11 logits. The PI
             # guard and restore checks passed. Identify this resident only.
@@ -588,7 +606,7 @@ def run(args, *, session, serial, revision, physical=False,
                 or previous.get("start") != "idle" or previous.get("target") != start
                 or previous.get("status") != "failed" or previous.get("state") != "unresolved"
                 or previous.get("phase") != "capture" or previous.get("evidence") != mode+"-attempt"
-                or previous.get("error") != "ValueError: wrong or unsuccessful guest terminal"
+                or previous.get("error") != failure
                 or previous.get("readback_verified") is not True or previous.get("serial") != args.serial
                 or (previous.get("rom_bytes"), previous.get("rom_zhash")) != IMAGES[start]
                 or not previous.get("firmware") or not previous.get("sram_before")
@@ -858,7 +876,7 @@ def main(argv=None, *, source_revision=None):
             prior.add_argument("--after-consumer-accounting", type=Path,
                                help="idle only after the reviewed V6P accounting rejection")
             prior.add_argument("--after-rejected-guest", "--after-scatter-watch", type=Path,
-                               help="idle only after a specific reviewed and disarmed guest failure")
+                               help="idle only after a specific reviewed failure matched by exact USB log")
             prior.add_argument("--after-handoff-layout", type=Path,
                                help="return to idle after replaying the reviewed handoff page ordering")
             prior.add_argument("--after-verify-timeout", type=Path,

@@ -3,6 +3,7 @@ from contextlib import redirect_stderr
 from io import StringIO
 import json
 import unittest
+from unittest.mock import patch
 
 from scripts import test_q8_capture as transport
 from scripts.test_tinybrain_answer import fast_receipt, receipt
@@ -67,6 +68,22 @@ class AnswerCapture(unittest.TestCase):
             image = b"T64STATUS1T64WORK1" + guest.encode()
             self.images[guest] = image
             runner.IMAGES[guest] = (len(image), image.hex())
+
+    def test_failed_final_fast_observation_is_recovery_only(self):
+        raw = stream(fast_receipt()[:-2]) + b"\n".join(runner.TBAF_FAILED_END) + b"\n"
+        with self.assertRaisesRegex(ValueError, "TBA invalid END or failed cleanup"):
+            self.invoke(FAST, output=raw)
+        failed = self.out / "capture.json"
+        with self.assertRaisesRegex(ValueError, "unexpected guest failure log"):
+            self.invoke("idle", start=FAST, rejected_guest=failed, label="other")
+        self.assertFalse(self.link.synced)
+        with patch.object(runner, "TBAF_FAILED_LOG", raw.hex()):
+            with self.assertRaises(ValueError):
+                self.invoke("idle", start=FAST, rejected_guest=failed, fault="resident", label="changed")
+            data = self.invoke("idle", start=FAST, rejected_guest=failed, output=transport.IDLE)
+        self.assertEqual(data["sram_after"], data["expected_sram"])
+        self.assertEqual(data["state"], "idle")
+        self.assertEqual(json.loads(failed.read_text())["status"], "failed")
 
     def test_explicit_idle_requires_complete_handback(self):
         for target, make in GUESTS.items():
