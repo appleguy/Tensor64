@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "haidass-prefix-panel": "e296fc3e9f27637f7ba3a99b1d05d9073f3094727b038948655bbdc8f0b204c6",
     "haidass-prefix-row": "d27865855978a53126146b78e89097d40a61a70e48791f165853a5e1f7461f63",
     "v6-value-ordered": "8b03f1b613d4caa0b893604a064a44f3cc771bc58776130bc523b06e856648dc",
     "v6-value-decode": "c7d4e9f15a9886f076a4af1cd9a7ccec6ab73c9d0e638db3d51fe169b2b52c32",
@@ -637,17 +638,21 @@ def haidass_family(r):
                       "One placement per four-row command. No concurrent transfer timing.")
 
 
-def haidass_active(r,*,placement=False):
+def haidass_active(r,*,placement=False,panels=False):
     """Uppercase marks PI on. Placement compares two addresses with the same kernel."""
     plan=r["plan"]
-    order="aAbBaABbAbaBbBAaBabA"
-    prefix="HPR" if placement else "HAP"
-    if (r["terminal"]!=prefix+",END,mode=image_c,cases=20,errors=0,restored=1"
-            or r["warmup_ids"]!=list(range(4)) or r["measured_ids"]!=list(range(4,20))
-            or tuple(plan[k] for k in ("arms","rows","outputs","k","bytes","sp_bytes","requests"))
-                !=(order,4,224,512,57792,90176,417)):
+    order="aAbBcCdDabdcABDCBCADbcadcdbaCDBADACBdacb" if panels else "aAbBaABbAbaBbBAaBabA"
+    warm=8 if panels else 4
+    prefix="HPN" if panels else "HPR" if placement else "HAP"
+    if (r["terminal"]!=f"{prefix},END,mode=image_c,cases={len(order)},errors=0,restored=1"
+            or r["warmup_ids"]!=list(range(warm)) or r["measured_ids"]!=list(range(warm,len(order)))
+            or tuple(plan[k] for k in ("arms","rows","outputs","k","bytes","sp_bytes"))
+                !=(order,4,224,512,57792,90176) or (not panels and plan["requests"]!=417)):
         raise ValueError(f"wrong {prefix} command or mode")
-    if placement and tuple(plan[k] for k in ("act","sums","out","alt_act","alt_sums","alt_out","pitch","next","pi_bytes"))!=(
+    if panels and tuple(plan[k] for k in ("act","sums","out","panel","pitch","next","pi_bytes"))!=(
+            4306736,4307760,4293424,4981872,26880,7078512,37888):
+        raise ValueError("wrong HPN locations or PI tail")
+    if placement and not panels and tuple(plan[k] for k in ("act","sums","out","alt_act","alt_sums","alt_out","pitch","next","pi_bytes"))!=(
             7507952,7508976,7494640,4306736,4307760,4293424,26880,7078512,37888):
         raise ValueError("wrong HPR locations or PI tail")
     terms=("setup","pi","submit","wait","total","tail","wall")
@@ -660,7 +665,7 @@ def haidass_active(r,*,placement=False):
         active=code.isupper()
         pi=t["pi1"] if active else 0
         end=max(pi,sp)
-        if (c["id"]!=i or c["arm"]!=code.lower() or c["active"]!=active or c["warmup"]!=(i<4)
+        if (c["id"]!=i or c["arm"]!=code.lower() or c["active"]!=active or c["warmup"]!=(i<warm)
                 or not 0<t["len0"]<t["len1"]<t["setup0"]<t["setup1"]<t["sp0"]<t["issued"]<=t["sp_prev"]<sp
                 or (active and not t["issued"]<=t["pi_prev"]<pi)
                 or (not active and not t["pi_prev"]==t["pi1"]==t["len1"])
@@ -669,20 +674,41 @@ def haidass_active(r,*,placement=False):
                     sp-t["issued"],sp-t["sp0"],end-sp,t["wall1"]]
                 or c["check"]["ok"]!=1 or c["check"]["words"]!=896):
             raise ValueError(f"inconsistent {prefix} timing or verification at {i}")
-        if placement and (c["imem"]!=1856 or c["poll"]["id"]!=i or c["poll"]["samples"]<=0):
+        if (placement or panels) and (c["poll"]["id"]!=i or c["poll"]["samples"]<=0
+                or (not panels and c["imem"]!=1856)):
             raise ValueError("unpaired HPR program or samples")
+        if panels:
+            pack=c["pack"]
+            arm=code.lower()
+            packed=arm in "bd"
+            wide=arm in "cd"
+            cost=(pack["pack1"]-pack["pack0"])%2**32
+            charged=(st["wall1"]-pack["pack0"])%2**32
+            gap=(st["wall0"]-pack["pack1"])%2**32
+            if (c["imem"]!=dict(a=1856,b=1840,c=1840,d=1816)[arm]
+                    or c["requests"]!=417-168*packed-49*wide
+                    or (pack["id"],pack["bytes"],pack["packed"],pack["wide"],pack["bad"])!=(
+                        i,4096*packed,packed,wide,0)
+                    or (pack["reformat"],pack["charged"])!=(cost,charged)
+                    or bool(cost)!=packed or charged!=cost+gap+c["wall"] or charged>=2**31):
+                raise ValueError(f"inconsistent HPN pack or geometry at {i}")
+            c=dict(c,charged=charged,reformat=cost,transition=gap)
         rows.append(dict(c,code=code,start_to_sp=t["sp0"],after_setup=t["sp0"]-t["setup1"],
                          sp_done=sp,join_end=end,after_join=t["wall1"]-end,
                          pi_width=t["pi1"]-t["pi_prev"],sp_width=sp-t["sp_prev"]))
-    ids={k:[c["id"] for c in rows[4:] if c["code"]==k] for k in "abAB"}
+    ids={k:[c["id"] for c in rows[warm:] if c["code"]==k] for k in order[:warm]}
+    contrasts=("ab","AB","Aa","Bb")
+    if panels:
+        more+=("charged","transition","reformat","requests")
+        contrasts+=("ac","AC","ad","AD","bd","BD","cd","CD","Cc","Dd")
     paired={a+b:deltas(rows,terms+more,zip(ids[a],ids[b],strict=True),skip=0)
-            for a,b in ("ab","AB","Aa","Bb")}
+            for a,b in contrasts}
     clocks={k:{h:median(rows[i][h] for i in v) for h in terms+more} for k,v in ids.items()}
     metrics={f"{k}_{h}_count":v for k,dct in clocks.items() for h,v in dct.items()}
     metrics.update({f"{k}_delta_{h}_count":v for k,d in paired.items() for h,v in d["median"].items()})
     metrics["words"]=sum(c["check"]["words"] for c in rows)
-    metrics["pi_complete_before_sp_steady"]=sum(c["pi"]<c["sp_done"] for c in rows[4:] if c["active"])
-    if placement:
+    metrics["pi_complete_before_sp_steady"]=sum(c["pi"]<c["sp_done"] for c in rows[warm:] if c["active"])
+    if placement or panels:
         for k,positions in ids.items():
             for kind in ("samples","pi_busy","sp_live","dma_busy","dma_full","pi_sp","pi_dma"):
                 metrics[k+"_observations_"+kind]=sum(rows[i]["poll"][kind] for i in positions)
@@ -690,8 +716,16 @@ def haidass_active(r,*,placement=False):
                "Joint status samples count observations only. They do not measure stall duration.")
     else:
         scope="One 4x512x224 SP command with or without an adjacent 57792-byte PI read."
+    if panels:
+        scope=("A is row input, B adds packed panels, C widens startup and D does both. "
+               "Active PI is a 37888 B next transfer. Charged includes conversion and transition. "
+               "For reuse, pay that once and wall for each remaining invocation.")
+        for left,right in ("ab","AB","ad","AD","cd","CD"):
+            for calls in (1,2,6,14):
+                gains=[x["charged"]+(calls-1)*x["wall"] for x in paired[left+right]["pairs"]]
+                metrics[f"{left}{right}_reuse{calls}_count"]=median(gains)
     return dict(cases=rows,plan=plan,clocks=clocks,paired=paired,metrics=metrics,
-                estimator="Omit the four initial commands. Pair by occurrence per balanced round, left minus right.",
+                estimator=f"Omit the {warm} initial commands. Pair by occurrence per balanced round, left minus right.",
                 scope=scope+" "
                       "Wall to observed joint completion includes IMEM setup. PI and SP observations "
                       "overlap. No SD traffic. Poll widths bound detection, not free CPU time.")
@@ -790,8 +824,8 @@ def score(receipt):
         result=folded_hint(r)
     elif mode in ("v6-early-router","v6-router-layout"):
         result=early_router_panel(r,layout=mode=="v6-router-layout")
-    elif mode in ("haidass-acc-active","haidass-prefix-row"):
-        result=haidass_active(r,placement=mode=="haidass-prefix-row")
+    elif mode in ("haidass-acc-active","haidass-prefix-row","haidass-prefix-panel"):
+        result=haidass_active(r,placement=mode!="haidass-acc-active",panels=mode=="haidass-prefix-panel")
     elif mode=="haidass-acc-family":
         result=haidass_family(r)
     elif mode=="haidass-acc":

@@ -79,6 +79,24 @@ class Stream(unittest.TestCase):
         with self.assertRaises(ValueError):
             haidass_active(rows,placement=True)
 
+    def test_panel_reuse_charges_conversion_once(self):
+        from .v6_stream_price import haidass_active
+        from scripts.test_haidass_acc_active_log import PANEL_TARGET,receipt,runner
+        rows=runner.logs.verify(PANEL_TARGET,receipt(panel=True))
+        result=haidass_active(rows,placement=True,panels=True)
+        pairs=result["paired"]["AD"]["pairs"]
+        self.assertEqual(result["metrics"]["words"],35840)
+        self.assertEqual(len(pairs),4)
+        self.assertTrue(all(x["requests"]==217 for x in pairs))
+        self.assertTrue(all(x["charged"]==x["wall"]+x["reformat"]+x["transition"]
+                            for x in pairs))
+        self.assertEqual(result["metrics"]["AD_reuse1_count"],result["paired"]["AD"]["median"]["charged"])
+        from statistics import median
+        self.assertEqual(result["metrics"]["AD_reuse6_count"],median(x["charged"]+5*x["wall"] for x in pairs))
+        rows["cases"][2]["pack"]["charged"]+=1
+        with self.assertRaises(ValueError):
+            haidass_active(rows,placement=True,panels=True)
+
     def test_haidass_active(self):
         from scripts.test_haidass_acc_active_log import TARGET,receipt,runner
         from .v6_stream_price import haidass_active
