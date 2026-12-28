@@ -42,6 +42,24 @@ def test_short_turns_use_the_original_prompt_and_supervise_only_reply_and_stop()
             short_rows(Tokens(), invalid, digest(invalid))
 
 
+def test_supported_long_span_is_not_a_missing_fact_pair(monkeypatch):
+    from experiments import evidence_practice as scorer
+
+    payload = json.dumps(dict(id="near", prompt="where", answer="here",
+                              assignment=0, position="near")).encode()
+    monkeypatch.setattr(scorer, "FULL_SPAN", digest(payload))
+
+    def first_line(prompts, cap):
+        assert prompts == ["where"] and cap == 12
+        return [dict(text="here", tokens=[83], stop=2, reason="eos")]
+
+    lm = SimpleNamespace(tok_encode=lambda text: range(115), first_line=first_line)
+    reply = transfer_answers(lm, payload, digest(payload), cap=12)["records"][0]
+    assert reply["length"] == 2 and reply["position"] == "near"
+    with pytest.raises(ValueError, match="12-token"):
+        transfer_answers(lm, payload, digest(payload), cap=40)
+
+
 def test_prose_transfer_counts_terminal_and_holds_out_answers():
     payload = b"\n".join(json.dumps(dict(context=i // 4, subject=(i // 2) % 2, swap=i % 2,
                                          id=str(i), prompt=f"read {i}", answer="oak", foil="pine")).encode()

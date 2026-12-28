@@ -98,6 +98,7 @@ def check_support_pairs(rows):
 
 
 VISITOR32 = "a6c4c16d8f561e65376623c900b5db915a9bd08cc8a5243aab69cfba19f9cbcb"
+FULL_SPAN = "ed096993054a3ef3c5b9649be509edb3e359f7fd8359b0bf01ccd2941309380c"
 
 
 def visitor_prompts(payload):
@@ -121,7 +122,11 @@ def transfer_answers(lm, payload, expected, *, fit_cap=False, cap=None):
         rows = visitor_prompts(payload)
     else:
         rows = [json.loads(line) for line in payload.splitlines()]
-        if rows and "assignment" in rows[0]:
+        if expected == FULL_SPAN:
+            # Both positions are supported. The far answer lies outside a 96-ID window.
+            if cap != 12:
+                raise ValueError("Use the common 12-token span limit")
+        elif rows and "assignment" in rows[0]:
             check_support_pairs(rows)
         else:
             cells = {(row["context"], row["subject"], row["swap"]) for row in rows}
