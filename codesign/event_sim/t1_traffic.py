@@ -1,11 +1,12 @@
 """Replay native T1 routes against explicit console file and residency assumptions."""
 
 import argparse
-from collections import Counter, OrderedDict
+from collections import Counter, OrderedDict, defaultdict
 from dataclasses import dataclass
 import gzip
 import json
 from pathlib import Path
+import sys
 
 from .v8_sd_answer import SECTOR
 
@@ -13,6 +14,7 @@ LAYERS, WIDTH, INNER, EXPERTS, TOP_K, VOCAB = 12, 768, 512, 24, 4, 16384
 PAGE = 128 * 1024
 MIB = 1024 * 1024
 CAPACITY = 128
+PYRA_ZHASH = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 # Bytes per 256 coefficients, represented as (codes, scales and other metadata).
 FORMATS = {"q4": (128, 16), "affine4": (128, 20), "q6": (192, 18), "q8": (256, 16)}
 CLOCKS = {"sd_list_Bps": 22_774_000, "sd_dat_Bps": 23_027_000,
@@ -27,6 +29,8 @@ SCENARIOS = {
                           final_row_only=True, cart_mib=56),
     "q4-warm": dict(kind="q4", cache_policy="frequent-rows", head_mib=3, final_row_only=True),
     "q4-head-warm": dict(kind="q4-head", cache_policy="frequent-rows", head_mib=3, final_row_only=True),
+    "q4-head-warm-56": dict(kind="q4-head", cache_policy="frequent-rows", head_mib=3,
+                           final_row_only=True, cart_mib=56),
 }
 
 
@@ -257,6 +261,28 @@ def phase_floor(stage, pi_hz, sd_hz):
         for layer in stage["expert_layers"])
 
 
+def rate_to_budget(position_layers, pi_s, positions, budget):
+    """Required constant SD rate if all fixed-phase PI and overlap assumptions hold."""
+    if pi_s >= budget:
+        return None
+    low, high = 0, 1
+    remainder = (budget - pi_s) * positions
+
+    def fits(rate):
+        return sum(max(0.0, sd_B / rate - pi_time)
+                   for sd_B, pi_time in position_layers) <= remainder
+
+    while not fits(high):
+        high *= 2
+    while low + 1 < high:
+        mid = (high + low) // 2
+        if fits(mid):
+            high = mid
+        else:
+            low = mid
+    return high
+
+
 def price(stages, positions, ledger, phase):
     terms = counters()
     for stage in stages.values():
@@ -269,6 +295,16 @@ def price(stages, positions, ledger, phase):
                 for stage in selected) / positions
     fast_floor = sum(phase_floor(stage, CLOCKS["pi_fast_Bps"], CLOCKS["sd_dat_Bps"])
                      for stage in selected) / positions
+    details = {}
+    if phase == "later":
+        layers = [(layer["sd_B"], layer["pi_B"] / CLOCKS["pi_Bps"])
+                  for stage in selected for layer in stage["expert_layers"]]
+        details = dict(sd_limited_layers=sum(sd_B / CLOCKS["sd_list_Bps"] > pi_t
+                                             for sd_B, pi_t in layers),
+                       expert_layer_count=len(layers),
+                       router_first_sd_required_Bps=rate_to_budget(layers, pi, positions, 1.2),
+                       router_first_sd_required_with_100ms_reserved_Bps=
+                       rate_to_budget(layers, pi, positions, 1.1))
     return dict(positions=positions, sd_s=sd, pi_s=pi, perfect_overlap_s=max(sd, pi),
                 router_first_floor_s=floor, router_first_budget_s=1.2-floor,
                 router_first_fast_floor_s=fast_floor,
@@ -276,7 +312,7 @@ def price(stages, positions, ledger, phase):
                 serialized_budget_s=1.2-sd-pi, sd_required_Bps=terms["sd_B"]/positions/1.2,
                 pi_required_Bps=terms["pi_B"]/positions/1.2,
                 sd_dat_s=terms["sd_B"]/positions/CLOCKS["sd_dat_Bps"],
-                pi_fast_s=terms["pi_B"]/positions/CLOCKS["pi_fast_Bps"], totals=terms)
+                pi_fast_s=terms["pi_B"]/positions/CLOCKS["pi_fast_Bps"], totals=terms, **details)
 
 
 def replay(cases, *, kind, cart_mib=48, head_mib=0, tile=32, cache_policy="lru",
@@ -342,9 +378,36 @@ def suite_metrics(suite):
     return output
 
 
+def stop_breakdown(ledger):
+    cohorts = defaultdict(list)
+    for request in ledger:
+        cohorts[request["stop"] or "unknown"].append(request)
+    groups = {}
+    for stop, requests in cohorts.items():
+        n_later = sum(row["predictions"] - 1 for row in requests)
+        stages = totals(requests)
+        groups[stop] = dict(requests=len(requests), predictions=n_later + len(requests),
+                            prices={phase: price(stage, n_later if phase == "later" else len(requests),
+                                                 requests, phase)
+                                    for phase, stage in stages.items()})
+    return groups
+
+
+def stop_metrics(groups):
+    metrics = suite_metrics({f"mixed_warm_{stop}": result for stop, result in groups.items()})
+    for stop, result in groups.items():
+        for phase, row in result["prices"].items():
+            prefix = f"mixed_warm_{stop}_{phase}"
+            metrics[f"{prefix}_positions"] = row["positions"]
+            metrics[f"{prefix}_expert_hits"] = row["totals"]["expert_hits"]
+            metrics[f"{prefix}_sd_MB_per_position"] = row["totals"]["sd_B"] / row["positions"] / 1e6
+    return metrics
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("routes", type=Path, help="JSON object with a cases array")
+    parser.add_argument("routes", help="JSON file with a cases array, or - for stdin")
+    parser.add_argument("--source-label", help="provenance for a streamed input")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--kind", choices=("q8", "mixed", "q4", "q4-head"), default="mixed")
     parser.add_argument("--cart-mib", type=int, default=48)
@@ -358,22 +421,37 @@ def main():
     parser.add_argument("--broad64-step4096", action="store_true",
                         help="require the saved T1 step 4096 workload counts")
     args = parser.parse_args()
-    data = json.loads(args.routes.read_text())
+    if args.routes == "-":
+        if not args.source_label:
+            parser.error("--source-label is required for streamed input")
+        data = json.load(sys.stdin)
+        source = args.source_label
+    else:
+        file = Path(args.routes).resolve()
+        data = json.loads(file.read_text())
+        source = str(file)
     cases = data["cases"]
+    provenance = {key: data[key] for key in ("checkpoint", "source_job", "saved_zhash", "evaluator_zhash",
+                                            "tokenizer_sha256", "panel_sha256", "engine_zhash",
+                                            "precision", "context") if key in data}
     if args.broad64_step4096:
         counts = (len(cases), sum(len(case["prompt"]) for case in cases),
                   sum(len(case["predictions"]) for case in cases))
         if counts != (64, 1648, 1666):
             raise ValueError(f"unexpected T1 step 4096 workload: {counts}")
-    source = str(args.routes.resolve())
+        if (data["checkpoint"]["step"], data["source_job"], data["context"], data["precision"],
+                data["tokenizer_sha256"]) != (4096, 1111, CAPACITY, "bf16", PYRA_ZHASH):
+            raise ValueError("unexpected T1 checkpoint, evaluator, tokenizer or context")
     if args.suite_ledger:
         suite = {}
         c128_suite = {}
+        stops = {}
         c128_cases = console_prefix(cases)
         for name, options in SCENARIOS.items():
             result = replay(cases, **options, traffic_only_beyond_cap=True)
             if name == "mixed-warm":
-                write_result(args.suite_ledger, dict(source=source, **result))
+                write_result(args.suite_ledger, dict(source=source, source_identity=provenance, **result))
+                stops = stop_breakdown(result["requests"])
             del result["requests"]
             suite[name] = result
             if result["cohort"]["beyond_c128"]:
@@ -381,11 +459,14 @@ def main():
                 del c128_result["requests"]
                 c128_suite[name] = c128_result
         write_result(args.output, dict(schema="t1-traffic-v1", source=source, scenarios=suite,
-                                       c128_scenarios=c128_suite, metrics=suite_metrics(suite)))
+                                       source_identity=provenance, c128_scenarios=c128_suite,
+                                       mixed_warm_stops=stops,
+                                       metrics=suite_metrics(suite) | stop_metrics(stops)))
         return
     result = replay(cases, kind=args.kind, cart_mib=args.cart_mib, head_mib=args.head_mib,
                     tile=args.prompt_tile, cache_policy=args.cache_policy, final_row_only=args.final_row_only)
     result["source"] = source
+    result["source_identity"] = provenance
     if args.summary_only:
         del result["requests"]
     write_result(args.output, result)

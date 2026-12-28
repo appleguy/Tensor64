@@ -1,6 +1,6 @@
 import unittest
 
-from codesign.event_sim.t1_traffic import console_prefix, layout, model_geometry, replay
+from codesign.event_sim.t1_traffic import console_prefix, layout, model_geometry, rate_to_budget, replay
 
 
 def route(experts=(0, 1, 2, 3)):
@@ -74,6 +74,10 @@ class TrafficTest(unittest.TestCase):
         self.assertEqual(shadow["cohort"]["later"], 1)
         self.assertEqual(deployment["cohort"]["later"], 0)
         self.assertEqual(shadow["prices"]["prefill"], deployment["prices"]["prefill"])
+
+    def test_required_sd_rate_respects_pi_floor(self):
+        self.assertEqual(rate_to_budget([(800, 0.5)], 0.75, 1, 1.25), 800)
+        self.assertIsNone(rate_to_budget([(800, 0.5)], 0.75, 1, 0.75))
 
 
 if __name__ == "__main__":
