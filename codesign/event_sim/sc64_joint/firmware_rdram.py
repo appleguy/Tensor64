@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ..v8_native_buffers import chains, projection_runs
 from ..v8_native_rdram import Chain, Policy
-from ..v8_sd_profile import ORDERS, observations
+from ..v8_sd_profile import HZ, ORDERS, observations
 from .firmware_pair import lead, shape, ticks, write_manifest
 from .ledger import check
 

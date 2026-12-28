@@ -4,7 +4,7 @@ import unittest
 from ..v8_native_buffers import Call
 from ..v8_native_rdram import Policy
 from .firmware_pair import ticks
-from .firmware_rdram import Occupancy, move
+from .firmware_rdram import Occupancy, lookup, move
 from .firmware_rdram_score import changes
 
 
@@ -36,6 +36,11 @@ class BandInterferenceTest(unittest.TestCase):
         self.assertEqual(moved["io"]-normal["io"],7)
         with self.assertRaisesRegex(ValueError,"unpriced"):
             fixture("long",{})
+
+    def test_native_tick_conversion(self):
+        row=dict(args=[100,204,304,25,111,98],
+                 modes={"order0":dict(delta=320),"order1":dict(delta=64)})
+        self.assertEqual(lookup([row]),{(204,25,111):150,(204,25,98):30})
 
     def test_width_filter(self):
         self.assertFalse(move(38,"long"))
