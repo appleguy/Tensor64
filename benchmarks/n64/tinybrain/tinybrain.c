@@ -246,6 +246,9 @@ static int project(uint32_t offset, int cols, int rows,
             const uint8_t *row = buffer + skip + j * stride;
             for (int t = 0; t < count; ++t) {
                 float y = dot(row, jobs[t].in, cols);
+#ifdef TB_CAPTURE_LOGIT
+                if (!jobs[t].out) TB_CAPTURE_LOGIT(base + j, y);
+#endif
                 if (jobs[t].out) jobs[t].out[base + j] = y;
                 else if (best < 0 || y > maximum) {
                     maximum = y;
@@ -297,6 +300,9 @@ static void attend(int layer, int t) {
     }
     rotate(q, D);
     rotate(k, KV);
+#ifdef TB_CACHE_ATTENTION
+    if (TB_CACHE_ATTENTION(layer, pos, q, k, v, attended)) return;
+#endif
     for (int h = 0; h < KV_HEADS; ++h)
         for (int i = 0; i < DIM; ++i) {
             keys[layer][h][pos][i] = to_half(k[h * DIM + i]);
