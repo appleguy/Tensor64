@@ -8,6 +8,7 @@ from .advance import equal_work, edges
 from .rank_order import table_order, boundary, compare, ranges
 from .prefetch import owner, quiet, source_spans
 from .projection_control import deferred, demand
+from .staging_carry import split_boundaries, interaction
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import bind, ticks
@@ -219,6 +220,24 @@ class LedgerTests(unittest.TestCase):
         data["idle"][0]["required"] = 2
         with self.assertRaisesRegex(ValueError, "unaccounted"):
             demand(data, layer)
+
+    def test_separate_early_and_demand(self):
+        sd = [dict(slot=(i+63)%64, lba=111*i, sectors=111, carried=i%2==0,
+                   posted=0, rx=1, price=10+i) for i in range(4)]
+        data = dict(sd=sd, end=dict(joins=2))
+        row = split_boundaries(data, 2)
+        self.assertEqual([row[k] for k in ("early_links","demand_links","linked_wraps",
+                                            "early_ticks","potential_ticks")], [1,1,1,22,26])
+        with self.assertRaisesRegex(ValueError,"carry crossed"):
+            split_boundaries(data, 1)
+        sd[1]["posted"] = 2
+        with self.assertRaisesRegex(ValueError,"carry crossed"):
+            split_boundaries(data, 2)
+
+    def test_overlap_sign(self):
+        self.assertEqual(interaction(100,90,80,79),
+                         dict(software_off=-10, software_on=-1, overlap=9))
+        self.assertEqual(interaction(100,90,80,68)["overlap"], -2)
 
     def test_reject_misordered_status(self):
         data = tiny()

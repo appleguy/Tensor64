@@ -151,6 +151,17 @@ python3 -B -m "$P.projection_control" "$ROOT" "$B" "$EXTENDED/events.json" "$DEF
 
 The independent demand breakdown uses the original mixed records. Count every tick from the start of the first demand publication through the last joined expert byte. `outside_wire` is the interval inside the PI issue-to-join window before launch and after the last strobe, including any simulated work. `other` includes mandatory gaps and the non-skippable part of idle groups. `wait` is the remaining part of those groups. `catchup` includes the inter-read gap before each extra poll. `sample` includes the regularly scheduled reads. Each layer must sum exactly to its measured span. All durations use 100 MHz ticks.
 
+### Combine the staging change with adjacent CMD18 reads
+
+Use the same 14 KiB model and the same expanded observations. [staging_carry.py](staging_carry.py) checks the existing off logs, then runs three continuation settings on both mixed schedules. It runs the common first layer once per setting and excludes quiet controls. Both demand and early transfers use the same retained fraction of the respective effective successor charge. The output separates handoffs by list. The first demand publication must still wait until all early jobs have been observed. File-sector adjacency is assumed here. A real producer would use card-sector addresses.
+
+```sh
+python3 -B -m "$P.staging_carry" "$ROOT" "$B" "$EXTENDED/events.json" "$CARRY" --run
+python3 -B -m "$P.staging_carry" "$ROOT" "$B" "$EXTENDED/events.json" "$CARRY"
+```
+
+For each setting, subtract wide4 from aligned and fused, then subtract the same difference with hints off. A positive interaction means less benefit from the software change when continuation is enabled. A negative value means more. Read `delta_joined` relative to that policy's own off control. Use only a single pair of matched endpoints for a combined saving.
+
 ## Observe a split PI transfer during a failed SD read
 
 Build with `--capacity decode --replay --follow --return-study --list25`. In the project checkout, run the shared driver on the native build. Set `$B` to its absolute build path. To compare the shorter buffer set `$SHORT` to a second build with `decode-short` in place of `decode`. Use a fresh path for the reference JSON. The repeat report contains only differing cases and all aggregate metrics. For an original-timing control, retain the same 14 KiB buffer and omit `--list25`. Run the same `--run` command on that build, then require the observed 25 MHz aperture using `--sample-ns 20` when reducing. The control still includes predecode and the same compact continuation code.
