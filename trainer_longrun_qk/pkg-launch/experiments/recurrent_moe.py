@@ -1,5 +1,5 @@
 """Independent, full-sequence PyTorch reference for the two-pass routed body."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import torch
 from torch import nn
@@ -11,7 +11,7 @@ class Config:
     vocab: int = 16384
     width: int = 512
     q_heads: int = 8
-    kv_heads: int = 2
+    kv_heads: int = 8
     head_dim: int = 64
     dense_width: int = 1024
     expert_width: int = 512
@@ -27,6 +27,20 @@ class Config:
     half_dim: int = 64
     picks: int = 8
     value_width: int = 510
+    attention: str = "haidass"
+    max_seq_len: int = 512  # PC reference limit. Console prompt + reply is 128.
+
+    @classmethod
+    def haidass(cls, **changes):
+        return replace(cls(), **changes)
+
+    @classmethod
+    def v6(cls, **changes):
+        return replace(cls(q_heads=12, kv_heads=4, attention="plain"), **changes)
+
+    @classmethod
+    def plain(cls, **changes):
+        return replace(cls(kv_heads=2, attention="plain"), **changes)
 
 
 def norm(width):
@@ -45,41 +59,78 @@ class SwiGLU(nn.Module):
 
 
 class Attention(nn.Module):
-    def __init__(self, cfg):
+    def __init__(self, cfg, *, entry=False):
         super().__init__()
         self.head_dim = cfg.head_dim
         self.q_heads, self.kv_heads = cfg.q_heads, cfg.kv_heads
-        self.q = nn.Linear(cfg.width, cfg.q_heads * cfg.head_dim, bias=False)
-        self.k = nn.Linear(cfg.width, cfg.kv_heads * cfg.head_dim, bias=False)
-        self.v = nn.Linear(cfg.width, cfg.kv_heads * cfg.head_dim, bias=False)
-        self.out = nn.Linear(cfg.q_heads * cfg.head_dim, cfg.width, bias=False)
+        self.q_dim = cfg.q_heads * cfg.head_dim
+        self.kv_dim = cfg.kv_heads * cfg.head_dim
+        self.haidass = cfg.attention == "haidass"
+        if self.haidass:
+            channels = self.q_dim + 2 * self.kv_dim
+            self.qkv = nn.Linear(cfg.width, channels, bias=False)
+            self.canon = nn.Parameter(torch.zeros(channels, 3))
+            self.q_norm = norm(cfg.head_dim)
+            self.k_norm = norm(cfg.head_dim)
+            self.head_gate = nn.Linear(cfg.width, cfg.q_heads, bias=False)
+            self.value_mix = None if entry else nn.Parameter(torch.full((2,), .5))
+        else:
+            self.q = nn.Linear(cfg.width, self.q_dim, bias=False)
+            self.k = nn.Linear(cfg.width, self.kv_dim, bias=False)
+            self.v = nn.Linear(cfg.width, self.kv_dim, bias=False)
+        self.out = nn.Linear(self.q_dim, cfg.width, bias=False)
 
-    def forward(self, x, mask, rope):
+    def canon_qkv(self, qkv, positions):
+        # The lag masks reject both left padding and tokens across a document start.
+        f = qkv.float()
+        lag1 = F.pad(f[:, :-1], (0, 0, 1, 0)) * (positions >= 1).unsqueeze(-1)
+        lag2 = F.pad(f, (0, 0, 2, 0))[:, :f.size(1)] * (positions >= 2).unsqueeze(-1)
+        current, one, two = self.canon.float().unbind(-1)
+        return (f + f * current + lag1 * one + lag2 * two).to(qkv.dtype)
+
+    def forward(self, x, mask, rope, positions, v0=None):
         cos, sin = rope
+        rope_dim = cos.size(-1) * 2
 
-        def heads(proj, count):
-            return proj(x).unflatten(-1, (count, self.head_dim)).transpose(1, 2)
+        def heads(t, count):
+            return t.unflatten(-1, (count, self.head_dim)).transpose(1, 2)
 
         def rotate(t):
-            a, b = t.chunk(2, dim=-1)
-            return torch.cat((a * cos - b * sin, b * cos + a * sin), dim=-1).to(t.dtype)
+            a, b = t[..., :rope_dim].float().chunk(2, dim=-1)
+            rotated = torch.cat((a * cos - b * sin, b * cos + a * sin), dim=-1).to(t.dtype)
+            return torch.cat((rotated, t[..., rope_dim:]), dim=-1)
 
-        q = rotate(heads(self.q, self.q_heads))
-        k = rotate(heads(self.k, self.kv_heads))
-        v = heads(self.v, self.kv_heads)
+        if self.haidass:
+            q, k, v = self.canon_qkv(self.qkv(x), positions).split(
+                (self.q_dim, self.kv_dim, self.kv_dim), dim=-1
+            )
+        else:
+            q, k, v = self.q(x), self.k(x), self.v(x)
+        q, k, v = heads(q, self.q_heads), heads(k, self.kv_heads), heads(v, self.kv_heads)
+        if self.haidass:
+            q = self.q_norm(q.float()).to(q.dtype)
+            k = self.k_norm(k.float()).to(k.dtype)
+            if self.value_mix is None:
+                v0 = v
+            else:
+                own, first = self.value_mix.float().unbind()
+                v = (own * v.float() + first * v0.float()).to(v.dtype)
         copies = self.q_heads // self.kv_heads
         y = F.scaled_dot_product_attention(
-            q, k.repeat_interleave(copies, dim=1), v.repeat_interleave(copies, dim=1),
-            attn_mask=mask,
-        )
-        return self.out(y.transpose(1, 2).flatten(-2))
+            rotate(q), rotate(k).repeat_interleave(copies, dim=1),
+            v.repeat_interleave(copies, dim=1), attn_mask=mask,
+        ).transpose(1, 2)
+        if self.haidass:
+            gate = self.head_gate(x).float().sigmoid().to(y.dtype)
+            y = y * gate.unsqueeze(-1)
+        return self.out(y.flatten(-2)), v0
 
 
 class Block(nn.Module):
-    def __init__(self, cfg, *, routed):
+    def __init__(self, cfg, *, routed, entry=False):
         super().__init__()
         self.attn_norm = norm(cfg.width)
-        self.attn = Attention(cfg)
+        self.attn = Attention(cfg, entry=entry)
         self.ffn_norm = norm(cfg.width)
         self.top = cfg.top
         if routed:
@@ -90,11 +141,12 @@ class Block(nn.Module):
         else:
             self.dense = SwiGLU(cfg.width, cfg.dense_width)
 
-    def forward(self, x, mask, rope, visit=None):
-        x = x + self.attn(self.attn_norm(x), mask, rope)
+    def forward(self, x, mask, rope, positions, v0=None, visit=None):
+        delta, v0 = self.attn(self.attn_norm(x), mask, rope, positions, v0)
+        x = x + delta
         hidden = self.ffn_norm(x)
         if visit is None:
-            return x + self.dense(hidden), None
+            return x + self.dense(hidden), None, v0
         probs = self.routers[visit](hidden).float().softmax(dim=-1)
         weights, ids = probs.topk(self.top, dim=-1)
         weights = weights / weights.sum(dim=-1, keepdim=True)
@@ -113,7 +165,7 @@ class Block(nn.Module):
             (p.mean((0, 1)) * s.mean((0, 1))).sum() * probs.size(-1)
             for p, s in zip(probs.split(2), selected.split(2), strict=True)
         ]
-        return x + result.reshape_as(x), torch.stack(terms).mean()
+        return x + result.reshape_as(x), torch.stack(terms).mean(), v0
 
 
 class LexicalMemory(nn.Module):
@@ -249,14 +301,18 @@ class RecurrentMoE(nn.Module):
 
     def __init__(self, cfg=Config(), *, lexical_keys=None, lexical_hash=False, pkm=False):
         super().__init__()
-        if (cfg.q_heads % cfg.kv_heads or cfg.head_dim % 2 or not 1 <= cfg.top <= cfg.experts
+        rope_dim = cfg.head_dim // 2 if cfg.attention == "haidass" else cfg.head_dim
+        if (cfg.attention not in ("haidass", "plain") or not 1 <= cfg.max_seq_len <= 512
+                or min(cfg.q_heads, cfg.kv_heads, rope_dim) < 1 or cfg.q_heads % cfg.kv_heads
+                or rope_dim % 2 or not 1 <= cfg.top <= cfg.experts
                 or not 1 <= cfg.picks <= cfg.half_keys or min(cfg.bigrams, cfg.trigrams) < 1):
             raise ValueError("Invalid head, routing, or memory configuration")
         self.embed = nn.Embedding(cfg.vocab, cfg.width)
         nn.init.normal_(self.embed.weight, std=.02)
         self.head = nn.Linear(cfg.width, cfg.vocab, bias=False)
         self.head.weight = self.embed.weight
-        self.entry = Block(cfg, routed=False)
+        self.max_seq_len = cfg.max_seq_len
+        self.entry = Block(cfg, routed=False, entry=True)
         self.core = nn.ModuleList(Block(cfg, routed=True) for _ in range(4))
         self.exit = Block(cfg, routed=False)
         self.final_norm = norm(cfg.width)
@@ -272,7 +328,7 @@ class RecurrentMoE(nn.Module):
             self.lexical = LexicalMemory(cfg, *lexical_keys)
         self.pkm = ProductMemory(cfg) if pkm else None
         self.register_buffer(
-            "rope_rates", 10000. ** (-torch.arange(0, cfg.head_dim, 2).float() / cfg.head_dim),
+            "rope_rates", 10000. ** (-torch.arange(0, rope_dim, 2).float() / rope_dim),
             persistent=False,
         )
 
@@ -283,6 +339,8 @@ class RecurrentMoE(nn.Module):
             raise ValueError("Requested memory was not constructed")
         if tokens.ndim != 2 or not tokens.numel() or tokens.dtype != torch.long:
             raise ValueError("Expected nonempty [batch, time] int64 tokens")
+        if tokens.size(1) > self.max_seq_len:
+            raise ValueError(f"Sequence exceeds {self.max_seq_len} tokens")
         if resets is None:
             resets = torch.zeros_like(tokens, dtype=torch.bool)
         if resets.shape != tokens.shape or resets.dtype != torch.bool:
@@ -295,13 +353,13 @@ class RecurrentMoE(nn.Module):
         angles = positions[:, None, :, None] * self.rope_rates.float()
         rope = angles.cos(), angles.sin()
 
-        entry, _ = self.entry(self.embed(tokens), mask, rope)
+        entry, _, v0 = self.entry(self.embed(tokens), mask, rope, positions)
         if lexical:
             entry = entry + self.lexical(entry, tokens, positions)
         x = entry + self.pass_vectors[0]
         aux = []
         for block_index, block in enumerate(self.core):
-            x, term = block(x, mask, rope, visit=0)
+            x, term, _ = block(x, mask, rope, positions, v0, visit=0)
             aux.append(term)
             if pkm and block_index == 1:
                 memory = self.pkm.read(x)
@@ -309,8 +367,8 @@ class RecurrentMoE(nn.Module):
         if pkm:
             x = x + self.pkm.inject(x, memory)
         for block in self.core:
-            x, term = block(x, mask, rope, visit=1)
+            x, term, _ = block(x, mask, rope, positions, v0, visit=1)
             aux.append(term)
-        x, _ = self.exit(x, mask, rope)
+        x, _, _ = self.exit(x, mask, rope, positions, v0)
         terms = torch.stack(aux)
         return self.head(self.final_norm(x)), terms.mean(), terms

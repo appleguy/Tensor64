@@ -1,5 +1,7 @@
 """Tiny synthetic checks for the offline recurrent MoE reference."""
+from dataclasses import replace
 import unittest
+from unittest.mock import patch
 
 import torch
 
@@ -9,10 +11,11 @@ from experiments.recurrent_moe import Config, RecurrentMoE
 class RecurrentMoETest(unittest.TestCase):
     def setUp(self):
         torch.manual_seed(31)
-        cfg = Config(vocab=16, width=16, q_heads=4, kv_heads=2, head_dim=4,
+        cfg = Config.plain(vocab=16, width=16, q_heads=4, kv_heads=2, head_dim=4,
                      dense_width=24, expert_width=12, experts=4, top=2,
                      lexical_rank=3, bigrams=3, trigrams=2, hash_rows=37, hash_rank=4,
                      pkm_heads=2, half_keys=5, half_dim=3, picks=3, value_width=7)
+        self.cfg = cfg
         keys = ([[4, 5], [2, 3], [3, 4]], [[2, 3, 4], [3, 4, 5]])
         self.model = RecurrentMoE(cfg, lexical_keys=keys, pkm=True)
         self.hashed = RecurrentMoE(cfg, lexical_hash=True, pkm=True)
@@ -20,18 +23,76 @@ class RecurrentMoETest(unittest.TestCase):
         self.resets = torch.tensor([[False, False, False, False, True, False, False, False]])
 
     def test_full_geometry_on_meta(self):
-        cfg = Config()
+        layouts = [(Config.plain(), 66_134_016), (Config.v6(), 68_493_312),
+                   (Config.haidass(), 68_546_314)]
         with torch.device("meta"):
-            model = RecurrentMoE(cfg, lexical_hash=True, pkm=True)
-        pkm = sum(p.numel() for p in model.pkm.parameters())
-        hashed = sum(p.numel() for p in model.lexical.parameters())
-        total = sum(p.numel() for p in model.parameters())
-        lexical = cfg.lexical_rank * (cfg.bigrams + cfg.trigrams + 2 * cfg.width) + cfg.width
-        self.assertEqual(total - pkm - hashed, 66_134_016)
-        self.assertEqual(hashed, 8_651_264)
-        self.assertEqual(pkm, 134_740_992)
-        self.assertEqual(total - hashed + lexical, 203_529_728)
-        self.assertEqual(total, 209_526_272)
+            self.assertTrue(RecurrentMoE().entry.attn.haidass)
+            for cfg, body in layouts:
+                with self.subTest(cfg=cfg):
+                    model = RecurrentMoE(cfg, lexical_hash=True, pkm=True)
+                    pkm = sum(p.numel() for p in model.pkm.parameters())
+                    hashed = sum(p.numel() for p in model.lexical.parameters())
+                    total = sum(p.numel() for p in model.parameters())
+                    self.assertEqual(total - pkm - hashed, body)
+                    self.assertEqual(hashed, 8_651_264)
+                    self.assertEqual(pkm, 134_740_992)
+                    self.assertIs(model.embed.weight, model.head.weight)
+                    self.assertEqual(model.core[0].attn.out.in_features, cfg.q_heads * cfg.head_dim)
+                    self.assertEqual(model.rope_rates.numel(), 16 if cfg.attention == "haidass" else 32)
+
+    def test_attention_layouts_are_causal_and_reset_safe_with_gradients(self):
+        layouts = [replace(self.cfg, attention="haidass", kv_heads=4),
+                   replace(self.cfg, q_heads=6, kv_heads=2)]
+        for cfg in layouts:
+            with self.subTest(cfg=cfg):
+                model = RecurrentMoE(cfg, lexical_hash=True, pkm=True)
+                if model.entry.attn.haidass:
+                    with torch.no_grad():
+                        for block in (model.entry, *model.core, model.exit):
+                            block.attn.canon[:, 1:].fill_(.13)
+                packed, aux, _ = model(self.tokens, self.resets)
+                first = model(self.tokens[:, :4])[0]
+                second = model(self.tokens[:, 4:])[0]
+                prefix = model(self.tokens[:, :2])[0]
+                torch.testing.assert_close(packed, torch.cat((first, second), dim=1))
+                torch.testing.assert_close(packed[:, :2], prefix)
+                (packed.square().mean() + .01 * aux).backward()
+                attn = model.core[1].attn
+                params = [attn.out.weight]
+                if attn.haidass:
+                    params.extend([attn.canon, attn.q_norm.weight, attn.k_norm.weight,
+                                   attn.head_gate.weight, attn.value_mix, model.entry.attn.qkv.weight])
+                else:
+                    params.extend([attn.q.weight, attn.k.weight, attn.v.weight])
+                for p in params:
+                    self.assertTrue(torch.isfinite(p.grad).all())
+                    self.assertGreater(p.grad.abs().sum().item(), 0)
+
+    def test_haidass_sdpa_uses_entry_value_in_two_visits(self):
+        cfg = replace(self.cfg, attention="haidass", kv_heads=4)
+        model = RecurrentMoE(cfg)
+        first = model.entry.attn
+        layer = model.core[0].attn
+        with torch.no_grad():
+            layer.value_mix.copy_(torch.tensor([0., 1.]))
+        values = []
+        sdpa = torch.nn.functional.scaled_dot_product_attention
+
+        def record(q, k, v, **kwargs):
+            values.append(v)
+            return sdpa(q, k, v, **kwargs)
+
+        with patch.object(torch.nn.functional, "scaled_dot_product_attention", side_effect=record):
+            model(self.tokens, self.resets)
+        self.assertIsNone(first.value_mix)
+        self.assertEqual(len(values), 10)
+        torch.testing.assert_close(values[0], values[1], rtol=0, atol=0)
+        torch.testing.assert_close(values[0], values[5], rtol=0, atol=0)
+
+    def test_context_limit(self):
+        model = RecurrentMoE(replace(self.cfg, max_seq_len=4))
+        with self.assertRaisesRegex(ValueError, "exceeds 4 tokens"):
+            model(self.tokens)
 
     def test_exact_lexical_hits_and_reset(self):
         memory = self.model.lexical
