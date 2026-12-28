@@ -528,7 +528,8 @@ def reviewed_v6p(previous, raw, serial, mode):
                 expected_sram=previous["sram_before"], expected_firmware=previous["firmware"])
 
 
-def run(args, *, session, serial, revision, physical=False):
+def run(args, *, session, serial, revision, physical=False,
+        expected_firmware=None, expected_sram=None):
     target = args.fixture
     start = "idle"
     mode = "physical" if physical else "synthetic"
@@ -741,6 +742,12 @@ def run(args, *, session, serial, revision, physical=False):
         receipt["expected_sram"] = previous["sram_after"]
     elif target == "idle":
         raise ValueError("restoration requires the preceding receipt")
+    for key, value in (("expected_firmware", expected_firmware), ("expected_sram", expected_sram)):
+        if value is None:
+            continue
+        if key in receipt and receipt[key] != value:
+            raise ValueError(f"operator pin conflicts with preceding receipt: {key}")
+        receipt[key] = value
     image = load_image(target, args.rom)
     receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
                    rom_bytes=len(image), timeout_seconds=args.timeout)

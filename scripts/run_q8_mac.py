@@ -87,19 +87,25 @@ SOURCES = {
 }
 
 
-def program(revision, *, committed=True):
+def module_program(revision, *, committed=True, extra_sources=None):
     # The console host already has the cart helpers and ROMs. Stream only
     # the Python source modules to the interpreter, with no install.
     sources = [(name, rel, subprocess.check_output(
         ["git", "show", f"{revision}:{rel}"], cwd=ROOT)
-        if committed else (ROOT / rel).read_bytes()) for name, rel in SOURCES.items()]
+        if committed else (ROOT / rel).read_bytes())
+        for name, rel in {**SOURCES, **(extra_sources or {})}.items()]
     return f"""import sys, types, pathlib
 for name, rel, source in {sources!r}:
     module = sys.modules[name] = types.ModuleType(name)
     module.__file__ = str(pathlib.Path.cwd() / rel)
     exec(compile(source, module.__file__, 'exec'), module.__dict__)
-sys.modules['run_q8_capture'].main(source_revision={revision!r})
 """.encode()
+
+
+def program(revision, *, committed=True):
+    return module_program(revision, committed=committed) + (
+        f"sys.modules['run_q8_capture'].main(source_revision={revision!r})\n".encode()
+    )
 
 
 def remote_command(args):
