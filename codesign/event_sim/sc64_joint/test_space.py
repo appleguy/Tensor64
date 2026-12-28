@@ -227,6 +227,20 @@ class TestSpace(unittest.TestCase):
             self.assertIn("sd_on <= wdata[3];", applied)
             self.assertIn("lost <= wdata[0] && (wdata[4] || wdata[2]);", applied)
 
+    def test_full_buffer_memory_experiments_are_isolated(self):
+        control=capacity.edits("decode")
+        staging=capacity.edits("stage-decode")
+        words=capacity.edits("word-decode")
+        spi="mcu/mcu_top.sv"
+        self.assertEqual(set(staging),{spi})
+        self.assertEqual(staging[spi][:len(control[spi])],control[spi])
+        self.assertEqual(set(words),{spi,"n64/n64_cic.sv"})
+        self.assertEqual(words[spi],control[spi])
+        self.assertTrue(all("readmemh" not in a+b for a,b in words["n64/n64_cic.sv"]))
+        for option in ("word-decode","stage-decode"):
+            self.assertEqual(capacity.modify("memory_bram.sv","same",option),"same")
+            self.assertEqual(capacity.modify("n64_profiler.sv","same",option),"same")
+
     def test_quiet_predecode_preserves_control_edits(self):
         for suffix in ("", "-short"):
             changes = capacity.edits("quiet-decode"+suffix)
