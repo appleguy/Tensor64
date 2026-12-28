@@ -45,6 +45,18 @@ SUB MODULES
         self.assertEqual(result.count("if (rx_sample)"), 4)
         self.assertEqual(result.count("if (sd_clk_rising)"), 2)
         self.assertIn("clock_mode == 2'd2", result)
+        gate = capacity.sample25("sd_dat.sv", text.encode(), exact, shared=True).decode()
+        self.assertIn("shared_late <= sd_scb.list_rx && (sd_scb.clock_mode == 2'd2)", gate)
+        self.assertIn("else if (sd_scb.dat_start_read)", gate)
+        self.assertIn("wire rx_sample = shared_late ?", gate)
+        self.assertNotIn("list_rx", result)
+        scb = b"interface sd_scb ();\n    modport dat (\n    );"
+        self.assertIn(b"input clock_mode, list_rx,",
+                      capacity.sample25("sd_scb.sv", scb, exact, shared=True))
+        top = b"wire share, collect_pending, burst_request, burst_ok, burst_take;"
+        self.assertIn(b"assign sd_scb.list_rx = share;",
+                      capacity.sample25("top.sv", top, exact, shared=True))
+        self.assertEqual(capacity.sample25("top.sv", top, exact), top)
         self.assertEqual(capacity.sample25("sd_cmd.sv", b"unaltered", exact), b"unaltered")
         with self.assertRaises(ValueError):
             capacity.sample25("sd_dat.sv", text.replace("STATE_RX:", "STATE_X:").encode(), exact)

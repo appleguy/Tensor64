@@ -25,8 +25,9 @@ def source(file):
             data = queues.instrument(file.name, data, tail.change)
         if chain:
             data = follow.extend(file.name, data, tail.change, address_plane=True)
-        if os.environ.get("SC64_SAMPLE25") == "1":
-            data = capacity.sample25(file.name, data, tail.change)
+        if os.environ.get("SC64_SAMPLE25"):
+            data = capacity.sample25(file.name, data, tail.change,
+                                     shared=os.environ["SC64_SAMPLE25"] == "shared")
         if timed_return and file.name == "sd_model.sv":
             data = tail.change(data.decode(), "assign dat = doe ? d : 4'hz;",
                                (HERE / "return_model.svh").read_text()).encode()
@@ -70,7 +71,8 @@ def source(file):
         if timed_return:
             tb = tail.change(tb, "    task share_tests;",
                              (HERE / "return_test.svh").read_text()+"\n    task share_tests;")
-            if os.environ.get("SC64_SAMPLE25") == "1":
+            tb = safe_phase(tb)
+            if os.environ.get("SC64_SAMPLE25"):
                 tb = tail.change(tb, "wire sample_now = dut.sd_top_inst.sd_clk_rising;",
                                  "wire sample_now = dut.sd_top_inst.sd_dat_inst.rx_sample;")
             tb = tail.change(tb, 'if ($test$plusargs("RP=")) begin', """if ($test$plusargs("RETURNS")) begin
@@ -88,6 +90,17 @@ def source(file):
     return tb.encode()
 
 
+def safe_phase(tb):
+    """Use the real cancellation suite to observe shared, MCU and unshared reads."""
+    start = tb.index("task safe_tests;")
+    old = tb[start:tb.index("endtask", start)]
+    new = tail.change(old, "rset(16, 3);", 'rset(16, $test$plusargs("SAFE25") ? 2 : 3);')
+    for n, op in enumerate(("jobs(dest, 3);", "rset(23, 32'h5);", "lrun(dest, 3);")):
+        new = tail.change(new, op, 'if ($test$plusargs("SAFE25")) begin '
+                          f'sample_record=3*k+{n}; sample_logged=0; end\n        ' + op)
+    return tail.change(tb, old, new)
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--filter"]:
         tail.source = source
@@ -101,11 +114,12 @@ if __name__ == "__main__":
         os.environ.pop("SC64_REPLAY", None)
         os.environ.pop("SC64_FOLLOW", None)
         os.environ.pop("SC64_SAMPLE25", None)
-        if "--sample25" in sys.argv:
-            if "--follow" not in sys.argv:
-                sys.exit("Select --follow for the 25 MHz receive study")
-            sys.argv.remove("--sample25")
-            os.environ["SC64_SAMPLE25"] = "1"
+        for flag, value in (("--sample25", "all"), ("--list25", "shared")):
+            if flag in sys.argv:
+                if "--follow" not in sys.argv or "SC64_SAMPLE25" in os.environ:
+                    sys.exit("Select --follow and only one 25 MHz receive variant")
+                sys.argv.remove(flag)
+                os.environ["SC64_SAMPLE25"] = value
         os.environ.pop("SC64_RETURN", None)
         if "--return-study" in sys.argv:
             if "--follow" not in sys.argv:

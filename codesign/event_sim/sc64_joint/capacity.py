@@ -161,17 +161,37 @@ def build_plan(fpga, option):
     return plan
 
 
-def sample25(name, data, change):
+def sample25(name, data, change, shared=False):
     """Delay only the receive-state enable one core cycle at 25 MHz."""
+    if name == "top.sv" and shared:
+        marker = "wire share, collect_pending, burst_request, burst_ok, burst_take;"
+        return change(data.decode(), marker, marker+"\n    assign sd_scb.list_rx = share;").encode()
     if name == "sd_scb.sv":
-        return change(data.decode(), "    modport dat (",
-                      "    modport dat (\n        input clock_mode,").encode()
+        body = data.decode()
+        if shared:
+            body = change(body, "interface sd_scb ();", "interface sd_scb ();\n    logic list_rx;")
+        inputs = "clock_mode, list_rx" if shared else "clock_mode"
+        return change(body, "    modport dat (",
+                      "    modport dat (\n        input "+inputs+",").encode()
     if name != "sd_dat.sv":
         return data
-    text = change(data.decode(), "    // DAT state", """    // DAT state
+    delay = "(sd_scb.clock_mode == 2'd2)"
+    registers = """    // DAT state
     logic previous_rise;
-    always_ff @(posedge clk) previous_rise <= sd_clk_rising;
-    wire rx_sample = (sd_scb.clock_mode == 2'd2) ? previous_rise : sd_clk_rising;""")
+    always_ff @(posedge clk) previous_rise <= sd_clk_rising;"""
+    if shared:
+        # Pin the selection to this read. In particular, disarm during a
+        # held clock must not move the aperture on the last live transfer.
+        registers += """
+    logic shared_late;
+    always_ff @(posedge clk) begin
+        if (reset || sd_scb.dat_stop) shared_late <= 1'b0;
+        else if (sd_scb.dat_start_read)
+            shared_late <= sd_scb.list_rx && (sd_scb.clock_mode == 2'd2);
+    end"""
+        delay = "shared_late"
+    text = change(data.decode(), "    // DAT state", registers +
+                  f"\n    wire rx_sample = {delay} ? previous_rise : sd_clk_rising;")
     # Modify RX_WAIT and RX in both next-state and data-shift blocks.
     # Keep transmission, response token, CRC engine and command edges.
     anchors = re.findall(r"^ +STATE_RX(?:_WAIT)?: begin(?:(?!^ +STATE_).)*?if \(sd_clk_rising\) begin",
@@ -204,7 +224,7 @@ def add_follow(plan, fpga, extend, phase=False):
 
         body = extend(p.name, p.read_bytes(), change, address_plane=True)
         if phase:
-            sample25(p.name, body, change)
+            sample25(p.name, body, change, shared=phase == 'shared')
         plan[name] = subprocess.check_output(["zhash", str(p)], text=True).split()[0], edits
 
 
@@ -239,8 +259,12 @@ if __name__ == "__main__":
     cli.add_argument("tag")
     cli.add_argument("--start", choices=(1, 33), type=int, default=33)
     cli.add_argument("--follow", action="store_true", help="compose compact read continuation")
-    cli.add_argument("--sample25", action="store_true", help="test later 25 MHz receive sampling")
+    phase = cli.add_mutually_exclusive_group()
+    phase.add_argument("--sample25", dest="phase", action="store_const", const="all",
+                       help="test later 25 MHz receive sampling")
+    phase.add_argument("--list25", dest="phase", action="store_const", const="shared",
+                       help="delay only shared list reads at 25 MHz")
     args = cli.parse_args()
-    if args.sample25 and not args.follow:
-        cli.error("--sample25 tests the continuation recovery path")
-    sys.exit(route(args.driver, args.option, args.tag, args.start, args.follow, args.sample25))
+    if args.phase and not args.follow:
+        cli.error("phase experiments test the continuation recovery path")
+    sys.exit(route(args.driver, args.option, args.tag, args.start, args.follow, args.phase))

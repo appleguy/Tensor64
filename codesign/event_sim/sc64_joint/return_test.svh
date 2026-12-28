@@ -60,6 +60,11 @@ task automatic return_retry(input int t, input int dest, input int retired, inpu
     low=dest+retired*111*512;
     count=2-retired;
     pw32(32'h1fff_0050,0); arm(0);
+    if ($test$plusargs("STOPFIRST")) begin
+        rset(16,0);
+        if (dut.sd_scb.clock_mode!=0 || sd_clk) $fatal(1,"clock did not stop");
+        $display("DATCLOCK,%0d,0,%0d",t,mode);
+    end
     rset(16,mode);
     rget(16,scr);
     if (scr[1:0]!=mode) $fatal(1,"mode not written by MCU");
@@ -95,6 +100,11 @@ task automatic return_retry(input int t, input int dest, input int retired, inpu
          card.stops-before_stops,nread,nbad,finished,card.delay_ps);
     pw32(32'h1fff_0050,0); arm(0);
     follow_mode=saved_hint;
+    if ($test$plusargs("STOPFIRST")) begin
+        rset(16,0);
+        if (dut.sd_scb.clock_mode!=0 || sd_clk) $fatal(1,"clock did not stop before restore");
+        $display("DATCLOCK,%0d,0,3",t);
+    end
     rset(16,3); arm(6);
 endtask
 
