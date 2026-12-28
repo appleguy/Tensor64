@@ -207,7 +207,23 @@ def sample25(name, data, change, shared=False):
     return text.encode()
 
 
-def add_follow(plan, fpga, extend, phase=False):
+def dq_pads(name, data, change):
+    """Allow MachXO2 SDRAM tristate control flops to pack into individual PIOs."""
+    if name != "memory_sdram.sv":
+        return data
+    text = change(data.decode(), "logic sdram_dq_output_enable;",
+                  "logic [15:0] sdram_dq_output_enable /* synthesis syn_preserve=1 */;")
+    text = change(text, "sdram_dq_output_enable <= 1'b0;", "sdram_dq_output_enable <= 16'd0;")
+    text = change(text, "sdram_dq_output_enable <= (sdram_next_cmd == CMD_WRITE);",
+                  "sdram_dq_output_enable <= {16{(sdram_next_cmd == CMD_WRITE)}};")
+    text = change(text, "assign sdram_dq = sdram_dq_output_enable ? sdram_dq_output : 16'hZZZZ;",
+                  """for (genvar pad = 0; pad < 16; pad++) begin : dq_driver
+        assign sdram_dq[pad] = sdram_dq_output_enable[pad] ? sdram_dq_output[pad] : 1'bZ;
+    end""")
+    return text.encode()
+
+
+def add_follow(plan, fpga, extend, phase=False, local_dq=False):
     """Compose the same command and SDRAM path as sc64_tail's pin model."""
     for name in ("sd/sd_scb.sv", "sd/sd_dat.sv", "sd/sd_top.sv", "top.sv",
                  "memory/memory_sdram.sv"):
@@ -224,11 +240,13 @@ def add_follow(plan, fpga, extend, phase=False):
 
         body = extend(p.name, p.read_bytes(), change, address_plane=True)
         if phase:
-            sample25(p.name, body, change, shared=phase == 'shared')
+            body = sample25(p.name, body, change, shared=phase == 'shared')
+        if local_dq:
+            dq_pads(p.name, body, change)
         plan[name] = subprocess.check_output(["zhash", str(p)], text=True).split()[0], edits
 
 
-def route(driver, option, tag, start, follow=False, phase=False):
+def route(driver, option, tag, start, follow=False, phase=False, local_dq=False):
     """Use the existing native worker's read-only mounts, lock, and release profile."""
     if not re.fullmatch(r"t64-space-[a-z0-9-]{1,37}", tag):
         raise ValueError("expected a new t64-space- tag")
@@ -236,7 +254,7 @@ def route(driver, option, tag, start, follow=False, phase=False):
     fpga = fit["FPGA"]
     plan = build_plan(fpga, option)
     if follow:
-        add_follow(plan, fpga, fit["extend"], phase=phase)
+        add_follow(plan, fpga, fit["extend"], phase=phase, local_dq=local_dq)
     # The project-local driver supplies the approved tool image and license mount.
     # Keep host configuration in that workspace, outside the public bench.
     config = ast.parse((fpga / "tool/flux_build.py").read_text())
@@ -259,12 +277,13 @@ if __name__ == "__main__":
     cli.add_argument("tag")
     cli.add_argument("--start", choices=(1, 33), type=int, default=33)
     cli.add_argument("--follow", action="store_true", help="compose compact read continuation")
+    cli.add_argument("--dq-pads", action="store_true", help="factor SDRAM enables by pin")
     phase = cli.add_mutually_exclusive_group()
     phase.add_argument("--sample25", dest="phase", action="store_const", const="all",
                        help="test later 25 MHz receive sampling")
     phase.add_argument("--list25", dest="phase", action="store_const", const="shared",
                        help="delay only shared list reads at 25 MHz")
     args = cli.parse_args()
-    if args.phase and not args.follow:
-        cli.error("phase experiments test the continuation recovery path")
-    sys.exit(route(args.driver, args.option, args.tag, args.start, args.follow, args.phase))
+    if (args.phase or args.dq_pads) and not args.follow:
+        cli.error("phase and DQ experiments take the continuation address plane")
+    sys.exit(route(args.driver, args.option, args.tag, args.start, args.follow, args.phase, args.dq_pads))

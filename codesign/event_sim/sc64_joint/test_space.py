@@ -61,6 +61,20 @@ SUB MODULES
         with self.assertRaises(ValueError):
             capacity.sample25("sd_dat.sv", text.replace("STATE_RX:", "STATE_X:").encode(), exact)
 
+    def test_dq_driver_keeps_register_and_polarity(self):
+        def exact(body, old, new):
+            self.assertEqual(body.count(old), 1)
+            return body.replace(old, new)
+        text = b"""logic sdram_dq_output_enable;
+        sdram_dq_output_enable <= 1'b0;
+        sdram_dq_output_enable <= (sdram_next_cmd == CMD_WRITE);
+        assign sdram_dq = sdram_dq_output_enable ? sdram_dq_output : 16'hZZZZ;"""
+        result = capacity.dq_pads("memory_sdram.sv", text, exact)
+        self.assertIn(b"enable <= 16'd0", result)
+        self.assertIn(b"enable <= {16{(sdram_next_cmd == CMD_WRITE)}}", result)
+        self.assertIn(b"enable[pad] ? sdram_dq_output[pad] : 1'bZ", result)
+        self.assertEqual(capacity.dq_pads("sd_dat.sv", text, exact), text)
+
     def test_enable_is_not_output_data(self):
         sample = """  CLOCK_TO_OUT PORT "sd_dat[0]" CLKNET "clk"
 Report:    6.000ns delay U to sd_dat[0]

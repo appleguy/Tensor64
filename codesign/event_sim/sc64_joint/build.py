@@ -28,6 +28,8 @@ def source(file):
         if os.environ.get("SC64_SAMPLE25"):
             data = capacity.sample25(file.name, data, tail.change,
                                      shared=os.environ["SC64_SAMPLE25"] == "shared")
+        if os.environ.get("SC64_DQ_PADS"):
+            data = capacity.dq_pads(file.name, data, tail.change)
         if timed_return and file.name == "sd_model.sv":
             data = tail.change(data.decode(), "assign dat = doe ? d : 4'hz;",
                                (HERE / "return_model.svh").read_text()).encode()
@@ -38,6 +40,13 @@ def source(file):
         tb = capacity.bench(tb, option)
     start = "    task fburst("
     monitor = (HERE / "joint.svh").read_text()
+    if os.environ.get("SC64_DQ_PADS"):
+        monitor += """
+always @(negedge clk) if (cyc>100) begin
+    if (dut.memory_sdram_inst.sdram_dq_output_enable !== {16{({cs,ras,cas,we}==4'b0100)}})
+        $fatal(1,"SDRAM individual enables did not follow registered WRITE");
+end
+"""
     if os.environ.get("SC64_JOINT_VARIANTS") == "2":
         monitor = tail.change(monitor, "[4:0] j_fill", "[6:0] j_fill")
         monitor = tail.change(monitor, "[4:0] j_available", "[5:0] j_available")
@@ -117,6 +126,12 @@ if __name__ == "__main__":
         os.environ.pop("SC64_SPACE", None)
         os.environ.pop("SC64_REPLAY", None)
         os.environ.pop("SC64_FOLLOW", None)
+        os.environ.pop("SC64_DQ_PADS", None)
+        if "--dq-pads" in sys.argv:
+            if "--follow" not in sys.argv:
+                sys.exit("Select --follow for the DQ placement experiment")
+            sys.argv.remove("--dq-pads")
+            os.environ["SC64_DQ_PADS"] = "1"
         os.environ.pop("SC64_SAMPLE25", None)
         for flag, value in (("--sample25", "all"), ("--list25", "shared")):
             if flag in sys.argv:
