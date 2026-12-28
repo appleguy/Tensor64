@@ -66,11 +66,21 @@ task ledger_suite;
     bit demand_only;
     int capture;
     capture=-1;
-    if ($value$plusargs("RAM_TRACE=%d",capture) && !(capture inside {0,11}))
-        $fatal(1,"invalid layer trace configuration");
+    frame_mode=$test$plusargs("FRAME");
+    if ($value$plusargs("RAM_TRACE=%d",capture) && !(capture inside {0,11})
+        && !(frame_mode && capture==75)) $fatal(1,"invalid layer trace configuration");
+    if (frame_mode && (capture<0 || follow_mode || $test$plusargs("FAIL_JOB=") ||
+        $test$plusargs("FIXED"))) $fatal(1,"invalid frame controls");
     if (!$value$plusargs("LD=%s", fname)) $fatal(1,"missing layer");
     f = $fopen(fname,"r");
     if (!f) $fatal(1,"unreadable layer");
+    frame_layers=1;
+    if (frame_mode) frame_load(f);
+    for (frame_index=0; frame_index<frame_layers; frame_index++) begin
+    if (frame_mode) begin
+        if (rp_streak || rp_live || rp_in) $fatal(1,"unfinished previous layer");
+        frame_reset();
+    end
     n = $fscanf(f,"%d %d %d %d %d %d %d",ld_primed,rp_n,rp_count,events,bundle,ld_poll_width,ld_interval);
     ld_fixed = $test$plusargs("FIXED");
     // Suppress the hint on just one predecessor in a matched pair.
@@ -79,6 +89,9 @@ task ledger_suite;
         $fatal(1,"invalid continuation control");
     if (!$value$plusargs("EARLY=%d",early_count)) early_count=0;
     if (!$value$plusargs("EARLY_PERIOD=%d",early_period)) early_period=0;
+    if (frame_mode && ($fscanf(f,"%d %d %d",early_count,early_period,frame_quiet)!=3 ||
+            frame_quiet<0 || frame_quiet>100000000))
+        $fatal(1,"bad layer cadence");
     if (early_period < 0 || early_period > 100000 || (early_period && !early_count))
         $fatal(1,"invalid early HEAD cadence");
     demand_only = $test$plusargs("DEMAND_ONLY");
@@ -92,13 +105,20 @@ task ledger_suite;
         card.paid < 0 || card.paid > 100 || (!follow_mode && card.paid))
         $fatal(1, "invalid ledger header");
     card.lat = 500; card.gap = 4; card.ncr = 5; GAPNS = 450;
-    rset(6,0); rset(16,3); n64_reset = 1; #5000; unlock(); arm(6);
-    prior = cyc;
-    pw32(32'h1fff_0050, 32'h5353);
-    tail_ticks = cyc-prior;
+    if (frame_index==0) begin
+        rset(6,0); rset(16,3); n64_reset = 1; #5000; unlock(); arm(6);
+        prior = cyc;
+        pw32(32'h1fff_0050, 32'h5353);
+        tail_ticks = cyc-prior;
+    end
     // Align the starting ring position via isolated, ordinary CMD17s.
     // With a leading list the cursor here is the start of that list.
-    if (ld_primed) begin
+    if (frame_mode) begin
+        if (ld_primed!=(frame_jobs&63) || dut.sd_list_inst.head!=ld_primed ||
+            frame_jobs+rp_n>528 || card.stops!=frame_jobs)
+            $fatal(1,"frame cursor lost");
+        if (!frame_index) frame_arm(capture);
+    end else if (ld_primed) begin
         for (int j=0;j<ld_primed;j++) begin
             lba_[j] = 800000+2*j; cnt_[j] = 1;
             job(j,32'h0010_0000 + 512*j);
@@ -117,8 +137,8 @@ task ledger_suite;
                 rp_base[i] % 512 || rp_base[i]<0 || rp_base[i]+512*cnt_[i] > 'h4000000)
             $fatal(1,"invalid command %0d",i);
         total += 512*cnt_[i];
-        card.service[i] = price;
-        for (int k=0;k<cnt_[i]*512;k+=2)
+        card.service[frame_jobs+i] = price;
+        if (!frame_mode) for (int k=0;k<cnt_[i]*512;k+=2)
             ram.mem[(rp_base[i]+k)/2] = ~rp_pattern(lba_[i]*512+k);
     end
     for (int i=0;i<rp_count;i++) begin
@@ -132,11 +152,15 @@ task ledger_suite;
             $fatal(1,"invalid PI geometry %0d",i);
         expected += rp_bytes[i];
         // 0 = cold, 1 = previously resident, 2 = supplied by this early SD list.
-        if (prefix == 1)
+        if (prefix == 1 && !frame_mode)
             for (int k=0;k<rp_bytes[i];k+=2) ram.mem[(rp_addr[i]+k)/2]=rp_pattern(rp_src[i]+k);
     end
     rr_arm();
-    if (capture>=0) rp_trace_begin(capture);
+    if (frame_mode) begin
+        if (frame_quiet>0) #(10*frame_quiet);
+        pwr(32'h1fff_001e, 16'('h6201+2*frame_index));
+        $display("FOPEN,%0d,%0d,%0d",frame_index,frame_quiet,frame_jobs);
+    end else if (capture>=0) rp_trace_begin(capture);
     card.use_service = 1;
     nread=0; nbad=0; minfill=99; rp_origin=cyc; rp_live=1;
     $display("LSTART,%0d,%0d,%0d,%0d,%0d,%0d,%0d",rp_origin,ld_primed,rp_n,rp_count,
@@ -210,7 +234,6 @@ task ledger_suite;
             endcase
         end
     end
-    $fclose(f);
     ld_require(rp_n);
     rp_live=0;
     for (int r=0;r<4;r++) if (ld_ack[r] != bundle) $fatal(1,"incomplete rank %0d",r);
@@ -233,8 +256,17 @@ task ledger_suite;
         card.cmds-first_cmds != 2*(card.stops-first_stops) ||
         dut.sd_list_inst.error || dut.collect_pending || dut.sd_dma_scb.busy || dut.sd_scb.dat_busy ||
         dut.sd_scb.clock_stop || dut.sd_list_inst.carried) $fatal(1,"invalid layer completion");
-    if (capture>=0) rp_trace_finish(capture);
+    if (frame_mode) begin
+        frame_jobs+=rp_n;
+        pwr(32'h1fff_001e, 16'('h6202+2*frame_index));
+        $display("FEND,%0d,%0d,%0d",frame_index,cyc,frame_jobs);
+    end else if (capture>=0) rp_trace_finish(capture);
+    if (frame_mode) $display("LEDGER_OK");
+    end
+    $fclose(f);
+    if (frame_mode) frame_read(capture);
     pw32(32'h1fff_0050,0);
     arm(0);
-    $display("LEDGER_OK");
+    if (frame_mode) $display("FRAME_OK");
+    else $display("LEDGER_OK");
 endtask

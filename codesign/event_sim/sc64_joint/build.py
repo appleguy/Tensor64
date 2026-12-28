@@ -28,7 +28,9 @@ def source(file):
             # CMD17 ring priming generates no stops. With no carried
             # commands, service[stops] is exactly the descriptor ordinal.
             if file.name == "sd_model.sv":
-                return tail.change(data.decode(), "bit use_service = 0;",
+                # Index the card starts across a complete twelve-layer frame.
+                card = tail.change(data.decode(), "int service [0:43];", "int service [0:527];")
+                return tail.change(card, "bit use_service = 0;",
                     """bit use_service = 0; int paid = 0; initial void'($value$plusargs("RETAIN_PCT=%d", paid));""").encode()
             return data
         if option:
@@ -69,6 +71,7 @@ end
     if replay:
         monitor += "\n" + (HERE / "replay.svh").read_text()
     if ledger:
+        monitor += "\n" + (HERE / "frame.svh").read_text()
         ledger_text = (HERE / "ledger.svh").read_text()
         monitor += "\n" + tail.change(ledger_text, "// INSERT_REPAIR_TASKS",
                                        (HERE / "repair.svh").read_text())

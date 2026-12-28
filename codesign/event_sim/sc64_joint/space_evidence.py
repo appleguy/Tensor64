@@ -109,6 +109,13 @@ def mock(directory, variant):
                 expect.extend(["PASS unsupported PI burst rejected", "PASS unsupported PI gap rejected",
                                "PASS trace off clears rejection", "PASS state trace has no PI events"])
                 results["rejected_pi_modes"] = 2
+            if variant == "state-window-decode-short":
+                expect.extend(["PASS legacy origin and initial marker",
+                               "PASS legacy leaves lower window alone",
+                               "PASS opt-in origin", "PASS opt-in full without loss",
+                               "PASS opt-in lower guard", "PASS opt-in first marker",
+                               "PASS opt-in last marker", "PASS opt-in disarm restores origin"])
+                results.update(extended_events=2560,extended_guard=2048)
             results.update(buffer_kib=kb, verified_pages=300,
                            trace_events=0 if variant.startswith("quiet") else (kb-4)*256)
         else:
