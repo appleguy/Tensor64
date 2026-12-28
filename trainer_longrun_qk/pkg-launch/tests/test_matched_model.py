@@ -156,8 +156,10 @@ if __name__ == "__main__":
                 import runpy
                 from experiments.stream_klm import round_channel_gates
                 qat = SimpleNamespace(**runpy.run_path(str(L1 / "qat.py")))
+                pack = SimpleNamespace(**runpy.run_path(str(L1 / "quant.py")))
                 before = {k: p._version for k, p in net.named_parameters()}
-                reference = [qat.fake_w4(w.detach()) for w in matrices]
+                reference = [torch.from_numpy(pack.dequant_w4(pack.quantize_w4(w.detach().numpy())))
+                             for w in matrices]
                 assert all(not torch.equal(w, r) for w, r in zip(matrices, reference))
                 round_channel_gates(net, qat)
                 changed = {k for k, p in net.named_parameters() if p._version != before[k]}
