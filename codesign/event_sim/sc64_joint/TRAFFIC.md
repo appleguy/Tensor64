@@ -186,6 +186,27 @@ python3 -B -m unittest "$P.test_firmware_pair" "$P.test_firmware_rdram" "$P.test
 
 [Cancellation](firmware_cancel.svh) rejects failed or stale jobs and exercises a new boot mapping handoff before PI. [The ordered adapter](firmware_reader.py) validates TRACE against the frozen [host contract](../../../benchmarks/n64/tinybrain_answer_integrated/reader_trace.py). Recorded order and the optional one-band-earlier SD issue both keep exact cart byte addresses. Only the SD descriptor may move ahead of the preceding PI, within one matrix and across disjoint spans. Readiness, PI, restore, retained carries and consumers stay in trace order. A completed host checkpoint has no measured CPU time. [The timing report](firmware_reader_score.py) compares the raw pin window and an equal-PI-lead view, with no credit for unmeasured arithmetic, opaque native callbacks or exact card behavior.
 
+### Pinned planner and active W8 probes
+
+Keep the full-issue default in the shared planner. Set the first five arguments to the same census, physical clock, tape, routes and scalar inputs used above. Append the immutable guest pin map, dual-landing guest score, matched Q4 band clock and the measured list donor. This is one fixed archived b18 workload. The optional `--remote` computes the same assessment on the Mac Pro through the existing in-memory launcher.
+
+```sh
+P=codesign.event_sim.sc64_joint
+set -- "$CENSUS" "$PHYSICAL" "$TAPE" "$ROUTES" "$SCALAR" "$MAP" "$RAM" "$Q4" "$HEAD_SD"
+python3 -B -m "$P.firmware_planner" "$@" "$OUT/paid.json" --remote
+python3 -B -m "$P.firmware_grants" "$@" "$OUT/paid.json" "$OUT/probes.json" --remote --manifest "$BUILD/grants.txt"
+
+# From the firmware-read chip model build directory
+./Vtb_chip +FWREAD +FWREADER=grants.txt +FWLIST=1 +LIMIT=310000000 +DIGEST=/dev/null +FWLAT=25462 > grants.log 2>&1
+
+# From the repository root, retaining the original nine inputs
+python3 -B -m "$P.firmware_grants_score" "$OUT/probes.json" "$PHYSICAL" "$BUILD/grants.log" "$OUT/prices.json"
+python3 -B -m "$P.firmware_grants" "$@" "$OUT/paid.json" "$OUT/active.json" --remote --price "$OUT/prices.json" --manifest "$BUILD/grants-next.txt"
+python3 -B -m unittest "$P.test_firmware_planner" "$P.test_firmware_grants"
+```
+
+[The fee comparison](firmware_planner.py) keeps the first shared submit per merged batch and charges every lookup. [The grant replay](firmware_grants.py) rechecks every unfolded lease, then uses the first real address for each bank, subpage offset, width and delay pattern. Each additional PI start in the same command has a prefix probe. [The reducer](firmware_grants_score.py) debits positive differences to an isolated job, counting only the increment above any prior prefix. A `PLAN` result contains missing probes only. Run the new manifest and supply both price files with repeated `--price` arguments if any launch moved to an unpriced slot. The command, cache and CPU clocks are sensitivities. A chip probe tests arbitration, distinct from guest elapsed time.
+
 ### Refresh phase and /RD capture
 
 Use the same `--firmware-read` generator. From the native model directory run:
