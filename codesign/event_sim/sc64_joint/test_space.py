@@ -75,6 +75,33 @@ class TestSpace(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reconcile(head,[],parse(invalid),True)
 
+    def test_sd_marker_window_requires_observed_contiguous_losses(self):
+        from .sd_marker_timing import aperture,score
+        trials=[dict(kind=1,lead=p,width=w,stall=s,last=z,missing=int(p+w<=4+s//2))
+                for p in range(8) for w in range(1,9) for s in (0,4) for z in (1,2)]
+        window=aperture(trials)
+        rows=[dict(dat=100+d,dma=100,separation=d,layer=0,slot=1,sectors=74,ordinal=i,after_idle=1)
+              for i,d in enumerate((0,1,4,5,6,7))]
+        m=score(rows,window)["metrics"]
+        self.assertEqual((m["free"],m["blocked"],m["tie"],m["free_offsets"]),(2,4,1,5))
+        trials[0]["missing"]=0
+        with self.assertRaisesRegex(ValueError,"contiguous"):
+            aperture(trials)
+
+    def test_marker_requires_exclusive_pi_interval(self):
+        from .sd_marker_bus import active,summarize
+        row=dict(slot=1,ordinal=0,sectors=74,level=2,width=1,free=4,blocked=6)
+        x=dict(slot=1,sectors=74,rx=66,ack=97,commit=123,head=335,visible=460)
+        busy=dict(first=75,end=101,index=3,size=32)
+        b=dict(pi=[busy],sd=[x],pins=[dict(tick=99,value=2),dict(tick=100,value=0)])
+        observed=active(row,b)
+        self.assertEqual((observed["start"],observed["span"],observed["occupied"]),(94,2,1))
+        busy["first"]=94
+        uncertain=active(row,b)
+        self.assertEqual(summarize([observed,uncertain])["exposed_without_stall"],1)
+        with self.assertRaisesRegex(ValueError,"unmatched"):
+            active(dict(row,width=2),b)
+
     def test_extended_delta_keeps_full_markers(self):
         raw=[dict(index=i,kind=kind,ticks=t,value=value) for i,(kind,t,value) in enumerate(
             ((4,9,0xffff),(3,8176,16),(7,10,16),(0,2,15),(1,50,0)))]

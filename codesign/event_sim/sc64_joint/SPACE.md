@@ -118,4 +118,20 @@ python3 -B -m "$P.pack_trace_score" "$ROOT" "$BUILD" "$PRIOR" "$OUT"
 * Accumulate the low 13 bits of each header in 320 ns units. Preserve records with zero delta. Header bits 15 through 13 hold SD levels 0 through 3 directly. Type 4 uses the next halfword as a full marker and type 5 uses it as SD level 4 through 15. Type 6 has no payload and pads a silence of at least 8,176 ticks. Reject type 7.
 * No PI or gap detail is available. The SD input is sampled as a level and can change more than once while the writer is busy. The lost bit alone cannot certify completeness. The replay uses a separate monitor. Keep MCU scratch, updates and other cart RAM writers out of the trace area.
 
+### Loss indication around a short SD state
+
+`state-pack-loss-decode-short` uses the same 0x54CB format. The pending marker still wins arbitration. If the SD level changes again before the previous state could be recorded, the opt-in mode sets bit 14. The same indication covers an overwritten pending marker or a timer wrap with a blocked writer. The mechanism reports dropped observations. It cannot reconstruct their timing or detect excursions shorter than a sampling clock. Full is independent. On a lost capture, lock or reset disables recording but may leave bit 14 set. Explicitly disarm with 0x5400 or start a fresh capture to clear it.
+
+Use the packed procedure with the new capacity option. Repeat the level fixture with `--loss` to inject a collision and interrupt it by lock and reset. Compare the clean `events.json` to the first packed replay. The following isolated test compares the stock, packed and loss-aware writers using the original profiler source. It runs in a native simulator build directory and drives only the four-bit status input and simulated control and memory ports.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.pack_levels" "$FPGA" "$BUILD" --loss
+python3 -B -m "$P.trace_pulse" "$FPGA" "$BUILD" > "$PULSE/pulses.json"
+python3 -B -m "$P.sd_marker_timing" "$PULSE" "$PACKED" "$EDGES" > "$PROFILE/summary.json"
+python3 -B -m "$P.sd_marker_bus" "$PROFILE" "$PACKED" "$FRAME" "$TAILS" > "$OUT/summary.json"
+```
+
+Supply the directories containing the [signed packed replay](pack_trace_score.py), [independent and continuous edge results](state_edges.py), Q4 frame and paired attention tails. [The timing join](sd_marker_timing.py) compares the two falling orders to the synthetic marker offsets. [PI occupancy](sd_marker_bus.py) checks whether a single serialized read already occupies every potentially conflicting marker strobe from the measured interval, with a clock on each side. An unresolved span only means the payload test was inconclusive. The fixture's deliberately aligned cases do not estimate a failure rate.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25

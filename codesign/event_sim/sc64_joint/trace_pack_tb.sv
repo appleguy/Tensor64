@@ -91,6 +91,31 @@ module tb_pack;
         mark(16'hc004);
         if (status!==16'h8806 || observed[0][15:13]!==4 || observed[1]!==16'hc004)
             $fatal(1,"re-arm after reset failed");
+        if ($test$plusargs("LOSS")) begin
+            // Lose a one-clock terminal level as a marker takes priority.
+            // Disable and reset stop writes. A fresh control clears lost.
+            sd=0; wait_cycles(10);
+            for (integer cycle=0; cycle<2; cycle=cycle+1) begin
+                arm();
+                sd=3; wait_cycles(8);
+                data=16'hceef; marker=1; sd=2; wait_cycles(1);
+                marker=0; sd=0; wait_cycles(12);
+                if (status!==16'hc808 || count!==4 || observed[2]!==16'hceef)
+                    $fatal(1,"silent terminal loss or changed payload");
+                if (cycle==0) off=1;
+                else reset=1;
+                wait_cycles(4);
+                reset=0; off=0; wait_cycles(2);
+                if (status!==(cycle==0 ? 16'h4808 : 16'h4800) || valid)
+                    $fatal(1,"incorrect interruption status");
+                $display("LOSS_CLEAR,%0d,%0d",cycle,status);
+                data=16'h5400; control=1; wait_cycles(1); control=0; wait_cycles(3);
+                if (status!==16'h0800) $fatal(1,"stale loss after explicit disarm");
+                arm(); mark(16'h11fd);
+                if (status!==16'h8806 || count!==2 || observed[1]!==16'h11fd)
+                    $fatal(1,"could not rearm after loss");
+            end
+        end
         $display("PACK_LEVELS_OK");
         $finish;
     end
