@@ -15,7 +15,7 @@ import sys
 
 OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
            "quiet-decode", "quiet-decode-short", "state-decode", "state-decode-short",
-           "state-window-decode-short", "state-time-decode-short")
+           "state-window-decode-short", "state-time-decode-short", "state-pack-decode-short")
 
 
 def edits(option):
@@ -78,6 +78,29 @@ def edits(option):
              """            time15 <= (wdata[7:0] == 8'h8B);
             index <= (wdata[7:0] == 8'h8B) ? 13'h0802 : 13'h0800;"""),
             ("ticks <= 13'd0;", "ticks <= 15'd0;"),
+        ])
+    if option == "state-pack-decode-short":
+        # One 16-bit word for normal SD levels and pads. Keep complete
+        # marker and exceptional SD values in legacy two-word entries.
+        files["n64/n64_profiler.sv"].extend([
+            ("logic second;", "logic second;\n    logic packed_sd;"),
+            ("wire take = on && !full && !mem_write && !second;",
+             """// Full is registered. A one-word write can reach the
+    // penultimate limit before full asserts. Never start a partial pair.
+    wire take = on && !full && !mem_write && !second && (index != 13'h17FF);"""),
+            ("mem_wdata <= {3'd5, ticks};",
+             """if (packed_sd && !sd_now[3] && !sd_now[2]) begin
+                    mem_wdata <= {1'b0, sd_now[1:0], ticks};
+                    second <= 1'b0;
+                end else begin
+                    mem_wdata <= {3'd5, ticks};
+                end"""),
+            ("mem_wdata <= {3'd0, ticks};",
+             """mem_wdata <= {packed_sd ? 3'd6 : 3'd0, ticks};
+                second <= !packed_sd;"""),
+            ("            index <= 13'h0800;",
+             """            packed_sd <= (wdata[7:0] == 8'hCB);
+            index <= (wdata[7:0] == 8'hCB) ? 13'h0804 : 13'h0800;"""),
         ])
     if "decode" in option.split("-"):
         # Decode the SPI byte already consumed on the same edge as reg_read.
