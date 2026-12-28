@@ -153,6 +153,38 @@ def discover(tape, forecasts, mib, kind, *, mirrored=False, observe=None):
     return result, control, disabled
 
 
+def replay_selected(tape, forecasts, mib, kind, selection, *, mirrored=False):
+    """Replay exact selected addresses and return ordered totals and position rows.
+
+    Pass the chosen entry from `plan["candidates"]`, or a mapping with
+    `forecast_limit` and `forecast_pages`. The returned data is separate from
+    the legacy packed control. A plan's `priced_as` alias is used only during
+    discovery and never substitutes for these addresses.
+    """
+    limit, pages = selection["forecast_limit"], selection["forecast_pages"]
+    result, positions = run(tape, forecasts, mib, kind, limit, pages, mirrored=mirrored)
+    aggregates = summarize(positions, positions)
+    if "geometry" in selection and (json.dumps(result["geometry"], sort_keys=True) !=
+                                    json.dumps(selection["geometry"], sort_keys=True)):
+        raise ValueError("selected replay changed geometry")
+    paired_fields = {"delta_ordered_s", "removed_sd_B", "removed_pi_B", "wins", "losses"}
+    for group, phases in aggregates.items():
+        for phase, data in phases.items():
+            totals = {k: v for k, v in data["totals"].items() if k not in paired_fields}
+            if "cohorts" in selection:
+                planned = selection["cohorts"][group][phase]["totals"]
+                if any(planned.get(k) != v for k, v in totals.items()):
+                    raise ValueError("selected replay changed ordered costs or bytes")
+            result["cohorts"][group][phase] = Counter(totals)
+    window = sum(block.payload for block in layout(kind).attention)/PI
+    result["selection"] = dict(forecast_limit=limit, forecast_pages=pages, mirrored=mirrored,
+                               usable_limit=min(limit, forecast_capacity(window)),
+                               objective="pooled_prefill_plus_later_ordered_s")
+    ledger = [dict(case=case, stop=stop, position=label, **row)
+              for case, stop, label, row in positions]
+    return result, ledger
+
+
 def compare(tape, forecasts, *, kind="q4-head", budgets=(48, 56)):
     window = sum(block.payload for block in layout(kind).attention)/PI
     arms = tuple(dict.fromkeys((limit, pages) for limit in range(TOP_K+1)

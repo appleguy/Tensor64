@@ -296,16 +296,48 @@ def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", obser
                          for group in ("all","lf","cap")})
 
 
+def metrics_for(scenarios, *, selected=False):
+    metrics = {}
+    fields = ("floor_s","head_serial_s","sd_B","pi_B","unused_B","setup_s",
+              "forecast_grant_s","demand_grant_s","seam_s")
+    if selected:
+        fields += ("ordered_s", "sd_busy_s", "pi_busy_s", "demand_sd_exposed_s",
+                   "demand_sd_hidden_s", "forecast_sd_busy_s", "fees_s", "over_budget")
+    for name, arm in scenarios.items():
+        for group, phases in arm["cohorts"].items():
+            if phases["later"]["positions"] <= 0:
+                raise ValueError("missing cohort")
+            for phase, row in phases.items():
+                for field in fields:
+                    metrics[f"{name}_{group}_{phase}_{field}".replace("-", "_")] = row[field]/row["positions"]
+                if phase == "later":
+                    row["causal_budget_s_per_position"] = 1.2-row["floor_s"]/row["positions"]
+                    row["head_serial_budget_s_per_position"] = 1.2-row["head_serial_s"]/row["positions"]
+                    if selected:
+                        row["ordered_budget_s_per_position"] = 1.2-row["ordered_s"]/row["positions"]
+    return metrics
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--volume",action="store_true",help="compare compact tied formats against packed mixed")
-    parser.add_argument("--positions",type=Path,help="write a gzip JSON per-position ledger for --volume")
+    parser.add_argument("--positions",type=Path,help="write the legacy control position ledger for --volume")
+    parser.add_argument("--selected-positions",type=Path,
+                        help="write selected replay positions for --volume (also derived from --positions)")
     parser.add_argument("--forecast-limit",type=int,choices=range(TOP_K+1),
                         help="override discovery with this maximum (legacy default: 3)")
     parser.add_argument("--forecast-pages",type=int,choices=range(TOP_K+1),
                         help="override discovery with this reservation, including zero")
     args = parser.parse_args()
+    if (args.positions or args.selected_positions) and not args.volume:
+        parser.error("--positions and --selected-positions require --volume")
+    if args.positions and not args.selected_positions:
+        stem = args.positions.name.removesuffix(".json.gz")
+        args.selected_positions = args.positions.with_name(stem + ".selected.json.gz")
+    paths = [path.resolve() for path in (args.output, args.positions, args.selected_positions) if path]
+    if len(set(paths)) != len(paths):
+        parser.error("score and position outputs must use distinct paths")
     explicit = args.forecast_limit is not None or args.forecast_pages is not None
     limit = args.forecast_limit
     if limit is None:
@@ -319,15 +351,27 @@ def main():
     scenarios = {}
     plans = {}
     positions = {}
+    selected_scenarios = {}
+    selected_positions = {}
 
     def plan(name, mib, kind="mixed", mirrored=False, observe=None):
-        if explicit:
-            return replay(tape, forecast, mib, kind=kind, mirrored=mirrored, observe=observe,
-                          **options), None
-        from .t1_forecast_pages import discover
+        from .t1_forecast_pages import discover, replay_selected
 
-        plans[name], control, disabled = discover(tape, forecast, mib, kind, mirrored=mirrored,
-                                                  observe=observe)
+        if explicit:
+            control = replay(tape, forecast, mib, kind=kind, mirrored=mirrored, observe=observe,
+                             **options)
+            disabled = None
+            pages = args.forecast_pages if args.forecast_pages is not None else max(3, limit)
+            selection = dict(forecast_limit=limit, forecast_pages=pages)
+        else:
+            found, control, disabled = discover(tape, forecast, mib, kind, mirrored=mirrored,
+                                                observe=observe)
+            plans[name] = found
+            selection = found["candidates"][found["selected"]]
+        selected, rows = replay_selected(tape, forecast, mib, kind, selection, mirrored=mirrored)
+        selected_scenarios[name] = selected
+        if args.selected_positions:
+            selected_positions[name] = rows
         return control, disabled
 
     for mib in (48,56):
@@ -345,25 +389,20 @@ def main():
             scenarios[f"{mib}-packed"], disabled = plan(f"{mib}-packed", mib)
             scenarios[f"{mib}-packed-no-forecast"] = (
                 replay(tape, forecast, mib, enable=False, **options) if explicit else disabled)
-    metrics = {}
-    for name,arm in scenarios.items():
-        for group,phases in arm["cohorts"].items():
-            if phases["later"]["positions"]<=0:
-                raise ValueError("missing cohort")
-            for phase,row in phases.items():
-                for field in ("floor_s","head_serial_s","sd_B","pi_B","unused_B","setup_s",
-                              "forecast_grant_s","demand_grant_s","seam_s"):
-                    metrics[f"{name}_{group}_{phase}_{field}".replace("-","_")] = row[field]/row["positions"]
-                if phase == "later":
-                    row["causal_budget_s_per_position"] = 1.2-row["floor_s"]/row["positions"]
-                    row["head_serial_budget_s_per_position"] = 1.2-row["head_serial_s"]/row["positions"]
-    result = dict(scenarios=scenarios, metrics=metrics)
+    result = dict(scenarios=scenarios, metrics=metrics_for(scenarios),
+                  selected_scenarios=selected_scenarios,
+                  selected_metrics=metrics_for(selected_scenarios, selected=True))
     if plans:
         result["forecast_plans"] = plans
+    for key, path, ledger in (("control", args.positions, positions),
+                              ("selected", args.selected_positions, selected_positions)):
+        if path:
+            if not ledger or not all(ledger.values()):
+                raise ValueError(f"{key} position ledger is empty")
+            with gzip.open(path,"wt") as file:
+                json.dump(ledger,file,separators=(",",":"))
+            result.setdefault("position_ledgers", {})[key] = str(path)
     args.output.write_text(json.dumps(result,indent=2)+"\n")
-    if args.positions:
-        with gzip.open(args.positions,"wt") as file:
-            json.dump(positions,file,separators=(",",":"))
 
 
 if __name__ == "__main__":
