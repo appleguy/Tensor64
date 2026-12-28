@@ -42,4 +42,18 @@ python3 -B -m "$P.strips_score" "$ROOT" "$B" "$OUT"
 
 [strips.py](strips.py) uses the integrated b01 admission, ordered and A12 signed strip exports and the original eight-job donor clocks. Both exports must bind to the same physical actions on this witness. The inherited empty queue is advanced to the supplied phase with CMD17s before capture. [The chip task](strips.svh) runs 308 PI calls, a post after the cold call and a poll every 16 full bands while a list is live. It requires the final returned HEAD before crediting ownership. A pending nominal observation invalidates this no-deferral schedule. Future experiments with deferrals must actually rebind the successor clocks. The verification sweep splits each 111-sector region on PI page boundaries and runs after capture. [The reducer](strips_score.py) accounts for every control interval and any spill including the common first transfer. Times are 100 MHz ticks except `count`, in Count at 46.875 MHz. PI pin strobes have fixed pacing. No CPU or SP contention or actual card service is inferred from them.
 
+## Uninterrupted handoff to the first A12 step
+
+Use a fresh build of the same eight-word bench with `--generate-only --replay --ledger --strips`. The tracking run begins before the simulations.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.signed_handoff" "$ROOT" "$B" --run
+python3 -B -m "$P.signed_handoff_score" "$ROOT" "$B" "$OUT"
+```
+
+[The generator](signed_handoff.py) reconstructs the four paired b01 programs from the A12 export and matching schedule inputs. It uses the guest's original single-page cuts for layer 0, then the real 555 and 611 staging frontiers and service order. The `+HANDOFF` mode loads the decode image before starting any read. It excludes every resident byte supplied by the signed-readout list. Disjoint CMD17s prime the inherited phase. After the signed readout, [the ledger](ledger.svh) continues from the live HEAD. It carries the card's CMD18 stop index across the boundary. No verification sweep, trace arm, reset or markers intervene. The last joined piece in layer 11 ends the timed region.
+
+[The reduction](signed_handoff_score.py) matches initial data, per-key expert bytes, complete projection traffic, ordered readout groups, returned status, real ACK fences and the two ring phases. It checks PI availability at the scheduled row probe against the observed end of the bus transaction. The PI length-write, status and consumer budgets come from the guest model. A busy decision that would change the schedule invalidates that pairing. SD edges come from the simulation monitor, independent of the optional in-cartridge recorder. The later readout and generation tail fall outside this interval.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25

@@ -53,6 +53,7 @@ def setup(root):
 def native(series,donor,tag,tr):
     policy,probe=e.configuration(tag)
     _,arm,mode=e.schedule_parts(tag)
+    prep,_=e.prep_plan(e.STATE["decode"],policy)
     raw=e.visits(policy,donor,["b01"],probe,arm,mode)
     fill=raw["fills"]["b01"]
     check(all(json.loads(json.dumps(fill[k]))==series.plan[k] for k in
@@ -72,7 +73,7 @@ def native(series,donor,tag,tr):
                 if e.POOL[0]<=cart<e.POOL[-1]+e.SLAB*512:
                     short.extend(k for k,start in enumerate(bases) if start+555==lba+n)
         x.update(short_keys=short,short_ranks=[r for r,k in enumerate(x["service_keys"]) if k in short],
-                 moved=False)
+                 moved=False,activation_enabled=prep(e.DOWNS[i]).activation_carry is not None)
         yield x
 
 

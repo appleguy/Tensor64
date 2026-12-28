@@ -17,20 +17,24 @@ CLOSE = ("mode","status","first","end","commands","stops","count")
 WORD = ("index","kind","ticks","value")
 
 
-def layer_bus(text, window, previous):
+def layer_bus(text, window, previous, *, handoff=None):
     layer = window.layer
+    # An unrecorded signed handoff keeps the inherited absolute cursor in
+    # the ledger. The card model counts only new multi-block commands.
+    cursor = layer.cursor if handoff is None else layer.cursor-handoff
     begin, = records(text,"FOPEN",OPEN)
     stop, = records(text,"FEND",STOP)
     check((begin["index"], begin["quiet"], begin["previous"]) ==
-          (layer.number,window.quiet,layer.cursor) and stop["index"] == layer.number and
-          stop["jobs"] == layer.cursor+len(layer.descriptors), "changed frame cursor or clock")
+          (layer.number,window.quiet,cursor) and stop["index"] == layer.number and
+          stop["jobs"] == cursor+len(layer.descriptors), "changed frame cursor or clock")
     data = reduce_layer(layer,"off",text)
     control, end = data["start"], data["end"]
     marker = control["origin"]-previous-window.quiet
     # The PI master holds a marker for 112 * 16.0013 + 20 ns. Its
     # asynchronous phase can add a clock at either observation.
     trailing = stop["end"]-control["origin"]-end["end"]
-    check(marker in (181,182) and trailing in (181,182) and
+    permitted = (181,182) if handoff is None else (0,)
+    check(marker in permitted and trailing in permitted and
           end["end"]==end["joined"] and end["jobs"]==end["stops"] and not end["joins"],
           "unexpected traffic between layers")
     events = records(text,"FPIN",("tick","before","value"))

@@ -57,6 +57,11 @@ class Gate(unittest.TestCase):
         def run(carry=True):
             return prior_launch(layer,native,0,1,sample,sd,12,carry)
         self.assertEqual(run()["predicted"],12)
+        native["activation_enabled"]=False
+        self.assertEqual(run(False)["seen"],12)
+        with self.assertRaisesRegex(ValueError,"prior-read"):
+            run()
+        del native["activation_enabled"]
         with self.assertRaisesRegex(ValueError,"prior-read"):
             run(False)
         sample["seen"]=11

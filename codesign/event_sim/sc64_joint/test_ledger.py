@@ -21,9 +21,11 @@ from .return_retry import CRC, fault_at
 from .return_probe import branch
 from .strips import Strips
 from .strips_score import verify_pages
+from .signed_handoff import homes
+from .signed_handoff_score import probes,pin_edges
 
 from ..v6_packed_experts import v6c_transfers
-from .ledger import Layer, bind, ticks, run_layer
+from .ledger import Layer, bind, ticks, run_layer, carry_brackets
 
 def tiny():
     owners = ((),)*4
@@ -69,6 +71,50 @@ def tiny():
 
 
 class LedgerTests(unittest.TestCase):
+    def test_fill_never_seeded_over_scratch(self):
+        base=0x2600000
+        s=Strips({"start":1590},(),((base,432,100),),((0x100000,65520),),10)
+        piece=(base+256,28416,432*512+256)
+        hot=(0x2900000,512,88)
+        self.assertEqual(homes(s,[],[piece,hot]),([],[hot]))
+        for c,h in (([piece],[]),([],[(base+256,28416,432*512)]),
+                    ([],[(base-256,512,432*512-256)]),([],[(*s.reads[0],42)]),
+                    ([],[(0x3f00000,512,0)])):
+            with self.assertRaises(ValueError):
+                homes(s,c,h)
+
+    def test_row_elapsed_and_high_ack(self):
+        hi=dict(issue=10,joined=40,wire=[12,27],issue_span=[10,14],join_span=[34,40],
+                finish=27,probe=[30,34],probe_idle=True,part=1,overlap="high",rank=0,
+                file_byte_offset=600,size=80,ack=100,band=23)
+        lo=dict(rank=0,file_byte_offset=500,size=100,ack=280,overlap="row_low")
+        before,after=carry_brackets(hi,{},set())
+        self.assertEqual((before,after),(ticks(12)-ticks(10),ticks(40)-ticks(34)))
+        a=dict(index=0,rank=0,source=600,cart=2000,size=80,offset=200,ack=100,
+               issue=500,launch=500+before,end=540,joined=500+ticks(40)-ticks(10))
+        b=dict(index=1,rank=0,source=500,cart=1900,size=100,offset=100,ack=280,
+               issue=a["joined"])
+        native=dict(pi=[hi,lo])
+        row,=probes(dict(pi=[a,b]),native)
+        self.assertEqual(row["margin"],ticks(30)-ticks(10)-40)
+        for bad in ([dict(a,end=row["start"]+1),b],[a,dict(b,issue=b["issue"]+1)],
+                    [dict(a,ack=200),b]):
+            with self.assertRaises(ValueError):
+                probes(dict(pi=bad),native)
+        with self.assertRaises(ValueError):
+            carry_brackets(dict(hi,probe_idle=False),{},set())
+
+    def test_unrecorded_edges(self):
+        job=dict(rx=10,ack=40,head=55,visible=70,commit=49)
+        pins=[dict(tick=t,before=a,value=b) for t,a,b in
+              ((1,0,2),(3,2,3),(42,3,2),(44,2,0))]
+        pin_edges(dict(sd=[job],pins=pins))
+        self.assertEqual((job["idle"],job["late_commit"]),(44,1))
+        with self.assertRaises(ValueError):
+            pin_edges(dict(sd=[dict(job,head=49)],pins=pins))
+        with self.assertRaises(ValueError):
+            pin_edges(dict(sd=[job],pins=[*pins[:-1],dict(pins[-1],tick=45)]))
+
     def test_verified_split_follows_full_status(self):
         cart=0x2839000
         s=Strips(dict(cursor=64),(),((cart,512,100),),(),0)

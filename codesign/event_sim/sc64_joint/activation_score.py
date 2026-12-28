@@ -43,8 +43,11 @@ def prior_launch(layer,native,origin,j,sample,sd,need,carried):
     previous, = [x for x in native["head_reads"] if
                  (origin+ticks(x["start"]),origin+ticks(x["end"]))==(start,end)]
     expected = previous["head"]-layer.cursor
+    enabled = native.get("activation_enabled",True)
+    ready = sample["seen"]>=need
     check(layer.actions[j][0]==1 and sample["action"]==j and sample["kind"]==1 and
-          (expected>=need)==carried==(sample["seen"]>=need)==(sd["visible"]<=sample["end"]),
+          (expected>=need)==ready==(sd["visible"]<=sample["end"]) and
+          carried==(enabled and ready),
           "different prior-read activation decision")
     return dict(predicted=expected,seen=sample["seen"],read=sample["start"],
                 returned=sample["returned"],complete=sample["end"],
@@ -64,6 +67,8 @@ def observe(data,layer,native,origin,gates):
         carried = part["overlap"]=="activation"
         prejoined = part["joined"]<=gate["start"]
         checked = rank in gates
+        check(native.get("activation_enabled",True) or not (checked or carried),
+              "activation carry disabled by policy")
         check(first["size"]==part["size"] and first["ack"]==888*512+part["size"] and
               part["required_head"]==need+layer.cursor and part["size"] in (18944,26880)
               and not (prejoined and checked), "wrong down piece")

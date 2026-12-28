@@ -75,7 +75,7 @@ def timing(series,rows):
                 pi_late=sum(p["overrun"] for p in pi[1:]),wire=sum(p["wire"] for p in pi))
 
 
-def service(series,rows):
+def groups(series,rows):
     sd=rows["sd"]
     previous=0
     for i,(x,(a,s,price)) in enumerate(zip(sd,series.pages,strict=True)):
@@ -104,7 +104,13 @@ def service(series,rows):
              margin=sample["start"]-head,reported=sample["returned"]-head,
              delta=span-ticks(planned["end"]-planned["posted"])))
     check(sum(x["wrap"] for x in inspected)==series.plan["wraps"],"wrong number of wrapped writes")
-    live=dict(sd=sd,pins=rows["pins"],end=dict(joins=0,jobs=n,stops=end["stops"]))
+    return inspected
+
+
+def service(series,rows):
+    inspected=groups(series,rows)
+    n=len(series.pages)
+    live=dict(sd=rows["sd"],pins=rows["pins"],end=dict(joins=0,jobs=n,stops=rows["end"]["stops"]))
     edges=explain([live],rows["words"],live=True)
     phases=[p["tick"]-t for p,(_,t,_) in zip(rows["pins"],decode_states(rows["words"]),strict=True)]
     skew=max(phases)-min(phases) if phases else 0
@@ -123,15 +129,11 @@ def service(series,rows):
                 min_joint=min((p["floor"] for p in rows["pi"] if p["joint"]),default=0))
 
 
-def analyze(text,series):
-    check(text.splitlines().count("STRIPS_OK")==1 and not any(
-          x in text for x in ("FAIL","%Error","MODEL fifo overflow")),"bad simulation")
+def readout(text,series):
     start,=records(text,"SSTART","origin phase jobs budget checks".split())
     end,=records(text,"SDONE",("elapsed slip groups sent observed reads bytes visits under "
                                "polls paused refresh commands stops").split())
-    finish,=records(text,"SFINAL","readback pieces seams floor slot stops".split())
-    close,=records(text,"TRSTATUS",("mode","status"))
-    rows=dict(start=start,end=end,finish=finish,close=close,
+    rows=dict(start=start,end=end,
          posts=records(text,"SPOST","group first jobs slot start end".split()),
          polls=records(text,"LREAD",READ),
          pi=records(text,"SPIECE","index cart length start first end floor observed".split()),
@@ -142,7 +144,17 @@ def analyze(text,series):
     check((start["phase"],start["jobs"],start["budget"],start["checks"])==
           (series.plan["start"]%64,len(series.pages),ticks(series.length),series.plan["terms"]["checks"]),
           "wrong start")
-    time=timing(series,rows)
+    return rows,timing(series,rows)
+
+
+def analyze(text,series):
+    check(text.splitlines().count("STRIPS_OK")==1 and not any(
+          x in text for x in ("FAIL","%Error","MODEL fifo overflow")),"bad simulation")
+    rows,time=readout(text,series)
+    end=rows["end"]
+    finish,=records(text,"SFINAL","readback pieces seams floor slot stops".split())
+    close,=records(text,"TRSTATUS",("mode","status"))
+    rows.update(finish=finish,close=close)
     screening=status("release",dict(close,count=len(rows["words"])),rows["words"])
     check(not screening["full"] and screening["dat"]==screening["dma"]==len(series.pages)
           and [w["value"] for w in rows["words"] if w["kind"]==4]==[0,0x6201,0x6202],
