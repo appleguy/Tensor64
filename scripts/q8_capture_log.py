@@ -69,6 +69,7 @@ TERMINALS = {
     "haidass-acc": haidass_acc_log.END,
     "v6-early-router": v6_early_router_log.END,
     "v6-router-layout": v6_early_router_log.LAYOUT_END,
+    "v6-router-hint": v6_early_router_log.HINT_END,
     "haidass-acc-family": haidass_acc_family_log.END,
     "v6-head-stream": v6_head_stream_log.END,
     "v6-head-bounded": v6_head_stream_log.END,
@@ -180,7 +181,7 @@ TERMINALS = {
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6C,", "V6P,", "V6S,", "V6H,", "V6B,", "V6Q,", "V6M,", "V6X,", "V6D,",
-            "V6V,", "V6R,", "V6A,", "HAC,", "V6E,", "V6L,", "HAF,")
+            "V6V,", "V6R,", "V6A,", "HAC,", "V6E,", "V6L,", "V6J,", "HAF,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -336,6 +337,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_early_router_log.verify(relevant)
     if fixture == "v6-router-layout":
         return v6_early_router_log.verify(relevant, layout=True)
+    if fixture == "v6-router-hint":
+        return v6_early_router_log.verify_hint(relevant)
     if fixture == "haidass-acc-family":
         return haidass_acc_family_log.verify(relevant)
     if fixture in ("v6-head-stream", "v6-head-bounded"):
