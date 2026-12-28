@@ -22,7 +22,8 @@ PYRA_BREAKS = (206, 682, 3511, 4834, 6899, 10426, 14142, 16142)
 HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
                   "v6-body": "v6-packet", "v6-value": "v6-body", "v6-a12": "v6-body"}
 COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
-MEMORY = {"pkm-507": 229376, "pkm-507-mid": 245760, "pkm-507-next": 262144, "pkm-p1c": 32768}
+MEMORY = {"pkm-507": 229376, "pkm-507-mid": 245760, "pkm-507-next": 262144,
+          "pkm-507-294912": 294912, "pkm-p1c": 32768}
 MEMORY_EXPORT = {
     "pkm-507": "18bfbd0d967d42dbaa334736308b38749466caef0d6c1de9c0be13b6c97fd2ce",
     "pkm-p1c": "7cf3ea9967cb7aa1700cac422d0afde064ab3cf284470beff1a4f27d3505135e",
@@ -173,6 +174,9 @@ def read_arm(name, source, rows, inputs):
                 if name == "pkm-507-mid" and ("export_sha256" in data
                                               or len(data.get("recovery_sha256", "")) != 64):
                     raise ValueError("Missing 507 midpoint checkpoint digest")
+                if name != "pkm-507-mid" and ("recovery_sha256" in data
+                                              or len(data.get("export_sha256", "")) != 64):
+                    raise ValueError("Expected a completed memory export")
             short = name == "s5-short128"
             if short and (data.get("mode") != "treatment" or data.get("study") != "s5.english.short128"
                           or data.get("parent_export_sha256") != S5_EXPORT or data.get("parent_step") != 8192
@@ -289,7 +293,7 @@ def report(rows, arms, decisions, control):
             reference = "compass-parent"
         if name == "compass-education":
             reference = "compass-a"
-        if name in ("pkm-p1c", "pkm-507-mid", "pkm-507-next"):
+        if name in MEMORY and name != "pkm-507":
             reference = "pkm-507"
         if name in HOST_REFERENCE:
             reference = HOST_REFERENCE[name]

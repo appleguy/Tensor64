@@ -49,6 +49,7 @@ class MemoryCheckpoints(unittest.TestCase):
         self.assertAlmostEqual(nll.sum().item()/counts.sum().item(), 0.69314718, places=6)
 
     def test_checkpoint_identity(self):
+        self.assertEqual(MEMORY["pkm-507-294912"], (MEMORY["pkm-507"][0], 294912))
         for arm, (_, step) in MEMORY.items():
             family = memory_family(arm)
             shared = dict(run_id=MEMORY_RUNS[family], data_sha=COMPASS_PACK, binding_sha="b", graph_sha="g")
@@ -59,6 +60,8 @@ class MemoryCheckpoints(unittest.TestCase):
             if arm == "pkm-507-mid":
                 state["recovery_sha256"] = receipt.pop("export_sha256")
             validate(arm, step, "export", receipt, state)
+            with self.assertRaises(ValueError):
+                validate(arm, step, "other", receipt, state)
             for change in (dict(run_id="other"), dict(env={"T64_PKM": "512", "T64_DENSE_ARCH": "s1"}),
                            dict(model={"pkm.values": torch.empty((256, 510), device="meta")})):
                 with self.assertRaises(ValueError):

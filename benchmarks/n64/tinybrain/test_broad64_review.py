@@ -245,13 +245,16 @@ class Broad64Test(unittest.TestCase):
             source.read_bytes.return_value = json.dumps({**mid, **change}).encode()
             with self.assertRaises(ValueError):
                 read_arm("pkm-507-mid", source, req, inputs)
-        for key, n, reads in (("pkm-507", 229376, 3), ("pkm-p1c", 32768, 2)):
-            env = dict(data, memory_arm=key, step=n, memory_reads=reads, export_sha256=MEMORY_EXPORT[key])
+        for key, n, reads in (("pkm-507", 229376, 3), ("pkm-p1c", 32768, 2),
+                              ("pkm-507-next", 262144, 3), ("pkm-507-294912", 294912, 3)):
+            env = dict(data, memory_arm=key, step=n, memory_reads=reads,
+                       export_sha256=MEMORY_EXPORT.get(key, "a"*64))
             source.read_bytes.return_value = json.dumps(env).encode()
             self.assertEqual(read_arm(key, source, req, inputs)["b01"]["generated"], 3)
             with self.assertRaises(ValueError):
                 read_arm("compass-parent", source, req, inputs)
             for change in (dict(memory_reads=1), dict(export_sha256="other"), dict(step=n+1),
+                           dict(recovery_sha256="a"*64), dict(step=245760),
                            dict(records=[dict(sample, prompt_ids=[4, 3])])):
                 source.read_bytes.return_value = json.dumps({**env, **change}).encode()
                 with self.assertRaises(ValueError):
