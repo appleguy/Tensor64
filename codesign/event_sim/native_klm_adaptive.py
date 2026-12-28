@@ -183,14 +183,40 @@ def score(grid, panels):
                 "One selector per input including intermediate rows. Positive saved_ms favors adaptation.")
 
 
+def hybrid_turns(document, panels):
+    """Use the same length pairs on the saved scalar S5 and GDN-2 clocks.
+
+    These curves already include the complete serial reader. They never
+    inherit savings from the separate shared-KV release comparison.
+    """
+    if document["capacity"] != 128:
+        raise ValueError("the saved hybrid curves must use the c128 allocation")
+    cases = {}
+    for key in ("s5", "fp32_low", "fp32_high"):
+        raw = document["plans"][key]["curve"]
+        decode, middle = ({int(n): v for n, v in raw[field].items()}
+                          for field in ("decode_ms", "intermediate_ms"))
+        cases[key] = {}
+        for name, panel in panels.items():
+            rows = totals(panel, decode, middle)
+            price = summary(panel, decode, middle, 1)
+            assert abs(sum(rows["turn"]) / len(rows["turn"]) - price["mean_serial_turn_ms"]) < 1e-7
+            cases[key][name] = dict(price, per_request_ms=rows)
+    return cases
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     modes = cli.add_mutually_exclusive_group()
     modes.add_argument("--prepare",action="store_true")
     modes.add_argument("--replay",action="store_true")
     modes.add_argument("--score",metavar="GRID")
+    cli.add_argument("--hybrid", metavar="PRICES",
+                     help="also apply --score panels to the original scalar and FP32 hybrid curves")
     cli.add_argument("--workers",type=int,default=1)
     args = cli.parse_args()
+    if args.hybrid and not args.score:
+        cli.error("--hybrid requires --score")
     doc = json.load(sys.stdin)
     if args.score:
         with open(args.score) as stream:
@@ -201,6 +227,9 @@ if __name__ == "__main__":
                 raise ValueError("duplicate panel")
             panels[name] = panel_lengths(panel)
         out = score(grid,panels)
+        if args.hybrid:
+            with open(args.hybrid) as stream:
+                out["hybrid"] = hybrid_turns(json.load(stream), panels)
     elif args.prepare:
         out = inputs(doc)
     else:

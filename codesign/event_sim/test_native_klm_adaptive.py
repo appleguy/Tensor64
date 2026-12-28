@@ -2,7 +2,7 @@
 import unittest
 from importlib.util import find_spec
 
-from .native_klm_adaptive import FIXED, apply, compare, fit, rule, simulate, totals
+from .native_klm_adaptive import FIXED, apply, compare, fit, hybrid_turns, rule, simulate, totals
 from .native_klm_attention import prepare
 from .native_klm_margin import witness
 from .native_klm_yields import interleave
@@ -18,6 +18,20 @@ def rows(crossover=32):
 
 
 class ChoiceTest(unittest.TestCase):
+    def test_hybrid_prices_are_already_elapsed_ms(self):
+        cases = {}
+        for i, key in enumerate(("s5", "fp32_low", "fp32_high"), 1):
+            cases[key] = dict(curve=dict(decode_ms={str(j): i*j for j in range(1, 5)},
+                                         intermediate_ms={"1": 10*i, "2": 20*i}))
+        data = dict(capacity=128, plans=cases)
+        panel = dict(short=dict(pairs=[[3, 1], [2, 3]]))
+        raw = hybrid_turns(data, panel)
+        self.assertEqual(raw["s5"]["short"]["per_request_ms"]["turn"], [33, 19])
+        self.assertEqual(raw["fp32_high"]["short"]["mean_serial_turn_ms"], 78)
+        self.assertEqual(raw["fp32_low"]["short"]["mean_decode_ms"], 7)
+        with self.assertRaises(ValueError):
+            hybrid_turns(dict(data, capacity=96), panel)
+
     def test_training_boundary(self):
         raw = rows()
         plan = fit(raw)
