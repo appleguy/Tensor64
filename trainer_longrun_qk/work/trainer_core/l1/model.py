@@ -44,7 +44,7 @@ VOCAB = int(os.environ.get("T64_VOCAB_SIZE", "2048"))
 if VOCAB != 2048 and (DENSE_ARCH != "s1" or VOCAB not in (4100, 16384)):
     raise ValueError("Alternate vocabularies require native S1 with 4100 or 16384 assigned IDs")
 S1_REFINEMENT = os.environ.get("T64_S1_REFINEMENT", "")
-COMPACT_KLM = S1_REFINEMENT in ("s5-lex32", "s6-deep32", "s5-kv4", "s5-channel")
+COMPACT_KLM = S1_REFINEMENT in ("s5-lex32", "s6-deep32", "s5-kv4", "s5-channel", "s5-gdn2")
 if COMPACT_KLM:
     if VOCAB != 4100 or RF.ENGRAM_WIDTH != 32:
         raise ValueError("S5/S6 require KLM 4K and 32 values per lexical row")
@@ -837,17 +837,17 @@ def packed_segments(segment):
 
 
 class DeltaDense(nn.Module):
-    def __init__(self, layer_idx, hidden=1152):
+    def __init__(self, layer_idx, hidden=1152, *, ffn=None):
         super().__init__()
         try:
             from fla.layers.gdn2 import GatedDeltaNet2
         except ImportError as exc:
-            raise RuntimeError("H1 requires Flash Linear Attention with fla.layers.gdn2") from exc
+            raise RuntimeError("Delta blocks require Flash Linear Attention with fla.layers.gdn2") from exc
         self.mixer = GatedDeltaNet2(
             hidden_size=WIDTH, head_dim=HEAD, num_heads=WIDTH // HEAD,
             expand_v=1.0, mode="chunk", conv_size=4, layer_idx=layer_idx,
         )
-        self.ffn = SwiGLU(hidden)
+        self.ffn = SwiGLU(hidden) if ffn is None else ffn
 
     def read(self, z, indexes, offsets):
         flat = z.flatten(0, 1)
@@ -954,6 +954,11 @@ class R1(nn.Module):
             elif S1_REFINEMENT == "s5-channel":
                 for block in blocks:
                     block.attention.split_head_gates()
+            elif S1_REFINEMENT == "s5-gdn2":
+                # Replace the last local read in each group. Keep all initialized
+                # S5 feed-forwards, the first-value source and every global read.
+                for site in range(2, 24, 4):
+                    blocks[site] = DeltaDense(site, ffn=blocks[site].ffn)
             if DENSE_ARCH == "s4":
                 blocks[20:20] = [ScaledDense(1664, canon=True, reuse_value=True) for _ in range(16)]
             self.dense = nn.ModuleList(blocks)
@@ -1007,7 +1012,7 @@ class R1(nn.Module):
             history = tuple(((pos >= lag) & (segment >= 0) &
                              (segment == F.pad(segment, (lag, 0), value=-1)[:, :ids.size(1)]))[..., None]
                             for lag in (1, 2))
-        else:
+        if not SCALED_GQA or S1_REFINEMENT == "s5-gdn2":
             indexes, offsets = packed_segments(segment)
         period = 4 if SCALED_GQA else 5
         loads = []
