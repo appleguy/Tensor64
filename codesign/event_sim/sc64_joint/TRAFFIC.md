@@ -114,4 +114,18 @@ python3 -B -m "$P.firmware_pi" "$BUILD" "$NATIVE_PROFILE_LOG" "$OUT/profile.json
 
 `B18_SCORE` must contain the original native histogram, including the 15 positive request sizes and transfer totals. `NATIVE_PROFILE_LOG` is an existing schema 2 guest capture accepted by [the shared reader](../../../scripts/tinybrain_staging_log.py). The [PI reduction](firmware_pi.py) compares the two staged pin spans to their respective guest wait intervals. It does not fit the direct PI component to a timer. The [SD reduction](firmware_read.py) tracks DAT and DMA completion, accepted writes, final storage edge and observed SPI status separately. SD window and PI pin times use 100 MHz ticks. Guest times use 46.875 MHz Count. None of the simulation commands accesses hardware.
 
+### Refresh phase and /RD capture
+
+Use the same `--firmware-read` generator. From the native model directory run:
+
+```sh
+./Vtb_chip +FWREAD +LIMIT=240000000 +DIGEST=/dev/null +FWLAT=10000 +FWREPS=1 +FWPHASE +FWPAUSE=28 +FWSHIFT=1000 > phase28.log 2>&1
+./Vtb_chip +FWREAD +LIMIT=240000000 +DIGEST=/dev/null +FWLAT=10000 +FWREPS=1 +FWPHASE +FWPAUSE=0 +FWSHIFT=1000 > phase0.log 2>&1
+
+# From the repository root
+python3 -B -m codesign.event_sim.sc64_joint.firmware_phase "$BUILD" "$OUT/phases.json"
+```
+
+One 205-sector load per log, then 782 isolated FAST payloads of 52,480 halfwords apiece at the indicated refresh phases. `FWSHIFT` counts picoseconds after the falling edge. The [phase reduction](firmware_phase.py) expects the full set and compares live fill before /RD rises against the low five bits at the end of the DMA. The first word bypasses the next-word latch. Producer age measures simulated time since insertion of the next word, with no routing or pad delays. Command ages are in 100 MHz clocks, measured backward from each launch's shortest handoff.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25

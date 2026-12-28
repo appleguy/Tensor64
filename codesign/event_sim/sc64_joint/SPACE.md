@@ -233,7 +233,7 @@ The first command exercises the two ACK-only variants and the original-edge byte
 
 [The paired primitives](word_pair.py) map the 512 × 32 CPU memory onto two PDPW8KC blocks in 18-bit mode. Each enabled 9-bit lane carries one byte. The write port uses the original bus enables and timing. The unused read port selects an adjacent word during the write. This option uses neither the ACK-only merge nor the saved-request register. On a native build the worker translates the existing local program into 64 INITVAL parameters before mapping. [The checker](word_init.py) examines the resulting native netlist, including all connected output and byte-input lanes and program padding. The different property count is incompatible with the current package checker. Use native PAR and behavioral simulation only.
 
-From the repository root, with the variables in the preceding sections and separate native build directories for the CPU tests, PAR and each chip model:
+Use separate native directories for the CPU tests, PAR and each chip model. Run these commands from the repository root with the variables in the preceding sections.
 
 ```sh
 P=codesign.event_sim.sc64_joint
@@ -250,5 +250,13 @@ python3 -B -m "$P.memory_replay" "$LIMITS" "$BUILD" "$PRIOR" "$OUT/replay.json" 
 For 12 KiB substitute `word-pair-decode-short`, with a build directory ending in `-short`. The 14 and 12 KiB references are the existing `full-mcu` and `dq-only-short` siblings. Native PAR takes the same option and routing flags as the chip build. For the original address selection leave out `--address-plane`. Omitting `--dq-pads` keeps the original shared output enable. Run `word_init.py` with the native implementation directory, original program file and hold-register reference implementation as its three arguments.
 
 A mock chip comparison with `--pair` requires exactly the known missing-program warning on the first line of the control. The model with explicit primitives does not load a local program file. Every remaining line up to the simulator footer must match. The reset tests use synthetic local instructions, and the native initialization check is separate. No simulation here runs the release CIC program.
+
+### Independent primitive check
+
+```sh
+python3 -B -m codesign.event_sim.sc64_joint.word_vendor "$CPU_BUILD"
+```
+
+[The vendor test](word_vendor.py) feeds the four original MachXO2 models in the installed Diamond image to native Icarus over standard input. Run from the repository root with a dedicated existing native build directory. No local program or firmware image is loaded. [The independent oracle](word_vendor_tb.sv) tests all addresses, masks, synchronous reads, writes on a single clock and neighboring reads. This tests primitive behavior separately from the simplified reset fixture and from physical timing.
 
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
