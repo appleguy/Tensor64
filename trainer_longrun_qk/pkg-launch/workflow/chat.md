@@ -35,6 +35,11 @@ Pass one imports weights and buffers only. Pass two restores Lightning state, op
 
 ## Console and answers
 
+Use the [128-token console budget](console_pack.md) for every on-console
+test and deployment. Count the formatted conversation and reply together.
+The 512-position training rows and host scores with longer contexts are PC
+only. A 40-piece answer cap by itself sets no limit on prompt length.
+
 Use the save directory on the shared mount, with the original `receipt.json` and `export/model.pt`. If training writes locally, the operator moves the finished export and receipt onto the mount and puts symlinks at the trainer paths. The model path must resolve inside `N1_SHARED_ROOT`, with the same absolute spelling on the coordinator and pack host. The pack host reads the weights in place, writes `model.npz` and `model.npz.json` beside the save, and uses `$N1_SHARED_ROOT/pack-home/packs` for calibration output.
 
 Set `N1_ANSWERS` to the shared answers installation with the original held panel, manifest, prompt rows, `long.sh` and `answers.sh`. Set `N1_PACK_HOME` to the absolute installation path on the pack host, containing `pkg-launch`, `venv`, calibration tree `tree`, exporter checkout `head` and its revision in `export-revision`. The pack host needs its installed `console_gap.sh`. The coordinator invokes the pack host through `fleet-ssh`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""N1 console weight export: checkpoint + scored gptq_act W4 pack -> npz for sc64/image/pack_n1.py.
+"""N1 console weights for sc64/image/pack_n1.py (128 tokens total, prompt + reply).
 
     python -m trainer_core.l1.export_n1 MODEL.pt GPTQ_ACT.t64pack OUT.npz [--commit HASH]
 
@@ -76,6 +76,10 @@ def main():
     named = pack.header["source"]["checkpoint_sha256"]
     if named != digest:
         raise SystemExit(f"pack was quantized from {named[:12]}, checkpoint is {digest[:12]}")
+    context = pack.header["config"].get("context")
+    if context != 128:
+        raise SystemExit("N1 console export requires 128 total tokens (prompt + reply), "
+                         f"got {context!r}. Other contexts are PC only.")
     state = torch.load(a.checkpoint, map_location="cpu", weights_only=True, mmap=True)
     model = state["model"]
     arrays, manifest = {}, {}

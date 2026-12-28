@@ -12,7 +12,7 @@ from training import chat_publish
 
 class ExportSettings(unittest.TestCase):
     def export(self, gate="", start=None, *, weights=False):
-        env = dict(T64_EXPERTS="64", T64_EXPERT_HIDDEN="256", T64_HYBRID_SHARED="128",
+        env = dict(T64_CONTEXT="512", T64_EXPERTS="64", T64_EXPERT_HIDDEN="256", T64_HYBRID_SHARED="128",
                    T64_TOPK="8", T64_EXPERT_GAIN="2.828", T64_SHARED_FFN="192", T64_QK_NORM="1",
                    T64_ENGRAM_O3_BITS="22", T64_ENGRAM_O4_BITS="18", T64_RAGGED_LAYOUT="compact",
                    T64_MUON_FUSED_FP32="1", T64_EXPERT_BF16_CACHE="1")
@@ -31,12 +31,13 @@ class ExportSettings(unittest.TestCase):
             folder = root / "exports" / digest
             folder.mkdir(parents=True)
             path.rename(folder / "model.pt")
-            with patch.dict(os.environ, T64_ATTN_GATE="head", T64_RAGGED_TUNE="1"), \
+            with patch.dict(os.environ, T64_CONTEXT="256", T64_ATTN_GATE="head", T64_RAGGED_TUNE="1"), \
                     patch.object(chat_publish, "subprocess") as process:
                 chat_publish.console_export(root, digest)
                 calls = [call.kwargs["env"] for call in process.run.call_args_list]
             self.assertEqual(len(calls), 2)
             self.assertEqual(calls[0], calls[1])
+            self.assertEqual(calls[0]["T64_CONTEXT"], "128")
             self.assertEqual(calls[0]["T64_CALIB_SELECTIVE"], "0")
             for name in ("RAGGED_LAYOUT", "RAGGED_TUNE", "MUON_FUSED_FP32", "EXPERT_BF16_CACHE"):
                 self.assertNotIn("T64_" + name, calls[0])

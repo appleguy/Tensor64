@@ -1,5 +1,13 @@
 # Native likelihood evaluation with lm-evaluation-harness
 
+These are PC evaluations at the saved model's context size. Keep other
+context sizes, including 512, PC only. A native reply cap counts **new**
+tokens. For a [console handoff](../workflow/console_pack.md), the formatted
+prompt and the complete generation share **128 tokens total**. For example,
+an 89-token prompt leaves 39 tokens including any stop, even if the PC
+scorer allows 40. The final prediction still counts when it is never fed
+back to the model. An answer cut short by the budget is incomplete.
+
 Use the isolated evaluator environment with `lm_eval==0.4.12`, PyTorch,
 `tokenizers`, the existing trainer dependencies, and `zhash` on PATH. From
 `trainer_longrun_qk/pkg-launch`, use the stock Python interface:

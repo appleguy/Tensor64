@@ -1,5 +1,9 @@
 # Finished model to chat
 
+Keep the 40-piece host reply comparison separate from the
+[console comparison](console_pack.md). Every console test and deployment
+has 128 tokens total for prompt and generation. Other windows are PC only.
+
 Use `finish_chat.smk` to compare the two finished parents, record the selected save and drive the first separate chat pass. Use [chat.smk](chat.md) for the held score after each pass and for pass two.
 
 ## Compare the finished saves

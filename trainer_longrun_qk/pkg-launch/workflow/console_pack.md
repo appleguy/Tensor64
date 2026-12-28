@@ -1,5 +1,22 @@
 # CPU console pack
 
+Every console test and deployment uses [128 tokens total](../../../SPEC.md#current-product-contract).
+The CPU workflow sets `ctx=128` and `T64_CONTEXT=128` for the console pack,
+even if the checkpoint trained on 512 positions. The final N1 exporter reads
+`config.context` from the quantized pack and requires 128. Other context
+sizes are PC only. Keep the original training recipe and scores intact.
+
+Count the fully formatted input with each model's tokenizer. Include BOS
+if present, control tokens and any retained turns.
+An input of `P` tokens leaves `128 - P` for reasoning, reply and any emitted
+stop. A 128-token input leaves no reply slot. Report a budget cutoff
+separately from a natural stop. Compare the same complete questions and
+distinguish [host evaluation](../experiments/native_lm_eval.md) from physical results.
+
+For throughput, accumulate committed output across independent prompts
+with a reset between them. Count displayed reasoning as output. Include
+reset and prompt processing time, and exclude prompt tokens from output.
+
 Run this workflow from the study directory with an export `model.pt`, the pinned trainer source that produced it, and saved 128-token web and QA calibration rows. Use an output directory dedicated to this study and checkpoint.
 
 ```sh

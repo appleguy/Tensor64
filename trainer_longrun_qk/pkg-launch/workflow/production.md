@@ -1,5 +1,10 @@
 # Fresh long runs in an existing allocation
 
+The training checkpoint keeps its original context.
+[Console exports and comparisons](console_pack.md) use 128 tokens total
+for the formatted prompt and generation. Label evaluations at other
+context sizes PC only.
+
 Use the coordinator's Snakemake and supply an absolute trainer Python path.
 Keep the full package and sibling work tree together. A fresh directory contains
 one recipe and one series of looks. Without a recipe the existing production

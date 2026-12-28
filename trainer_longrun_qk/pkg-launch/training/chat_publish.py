@@ -53,7 +53,7 @@ def console_export(root, digest, model=None, output=None, pack_root=None):
             raise ValueError("Expected fresh or graft attention gate initialization")
         env.update(T64_ATTN_GATE=gate, T64_ATTN_GATE_START=start)
     packs = Path(pack_root) if pack_root is not None else root / "packs"
-    env.update(CUDA_VISIBLE_DEVICES="", KERAS_BACKEND="torch", T64_GAP_NOSCORE="1",
+    env.update(CUDA_VISIBLE_DEVICES="", KERAS_BACKEND="torch", T64_GAP_NOSCORE="1", T64_CONTEXT="128",
                T64_CALIB_SELECTIVE="0",
                T64_GAP_ROOT=str(packs), T64_TREE=str(root / "tree"))
     subprocess.run(["bash", str(Path.home() / "t64/console_gap.sh"), digest, str(model)],

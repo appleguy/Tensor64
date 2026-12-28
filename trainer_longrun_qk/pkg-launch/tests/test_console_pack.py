@@ -8,6 +8,7 @@ import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import numpy as np
 import torch
@@ -62,6 +63,7 @@ class ModelConfigTest(unittest.TestCase):
         self.assertEqual(meta["env"]["T64_ENGRAM_O3_BITS"], "16")
         self.assertEqual(meta["env"]["T64_ENGRAM_O4_BITS"], "15")
         self.assertEqual(meta["env"]["T64_CONTEXT"], "128")
+        self.assertEqual(meta["ctx"], 128)
 
     def test_legacy_resolved_arm(self):
         state = checkpoint()
@@ -155,6 +157,29 @@ class MixTest(unittest.TestCase):
 
 
 class QuantizeTest(unittest.TestCase):
+    def test_console_context_at_export(self):
+        with patch.object(sys, "path", [str(REPO), *sys.path]):
+            from trainer_core.l1 import export_n1
+
+        with TemporaryDirectory(dir=Path.cwd()) as tmp:
+            model, pack, out = (Path(tmp) / name for name in ("model.pt", "pack.bin", "model.npz"))
+            weights = {key: torch.ones(1, 8) for key in (*export_n1.W8, *export_n1.F32)}
+            weights["engram.rows.weight"] = torch.zeros(8 + 3 * 4 + 4 * 1024, 1)
+            torch.save({"model": weights, "env": {"T64_CONTEXT": "512"}}, model)
+            source = {"checkpoint_sha256": export_n1.sha256(model)}
+            argv = ["export_n1", str(model), str(pack), str(out)]
+            with patch.object(sys, "argv", argv), patch.object(export_n1, "BANKS", (8,)):
+                for config in ({}, {"context": 64}, {"context": 256}, {"context": 512}):
+                    export_n1.export.PackWriter(config, source).write(pack)
+                    with self.subTest(config=config), self.assertRaisesRegex(SystemExit, "128 total tokens"):
+                        export_n1.main()
+                    self.assertFalse(out.exists())
+                export_n1.export.PackWriter({"context": 128, "engram_o4_bits": 10}, source).write(pack)
+                export_n1.main()
+            with np.load(out) as weights:
+                self.assertEqual(json.loads(weights["meta"].item())["config"]["context"], 128)
+            self.assertEqual(json.loads(out.with_suffix(".npz.json").read_text())["config"]["context"], 128)
+
     def test_pack_payload_and_header_are_repeatable(self):
         def unpack(path):
             raw = path.read_bytes()
@@ -217,6 +242,7 @@ class QuantizeTest(unittest.TestCase):
             two_header, two_payload = unpack(root / "run 2/model.t64pack")
             self.assertEqual(one_payload, two_payload)
             for number, header in enumerate((one_header, two_header), 1):
+                self.assertEqual(header["config"]["context"], 128)
                 self.assertEqual(
                     header["source"].pop("run_meta"),
                     str(root / f"run {number}/run-meta.json"),
