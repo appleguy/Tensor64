@@ -48,6 +48,7 @@ import haidass_acc_family_log  # noqa: E402
 import haidass_acc_active_log  # noqa: E402
 import haidass_qkv_reuse_log  # noqa: E402
 import haidass_row_pair_log  # noqa: E402
+import haidass_gate_sweep_log  # noqa: E402
 import v6_head_stream_log  # noqa: E402
 import v6_head_signed_stream_log  # noqa: E402
 import q8_window_log  # noqa: E402
@@ -98,6 +99,7 @@ TERMINALS = {
     "haidass-qkv-reuse": haidass_qkv_reuse_log.END,
     "haidass-row-pair": haidass_row_pair_log.END,
     "haidass-pair-active": haidass_row_pair_log.ACTIVE_END,
+    "haidass-gate-sweep": haidass_gate_sweep_log.END,
     "v6-head-stream": v6_head_stream_log.END,
     "v6-head-signed-stream": v6_head_signed_stream_log.END,
     "v6-head-bounded": v6_head_stream_log.END,
@@ -212,7 +214,7 @@ PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", 
             "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
             "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VP,", "V6R,", "V6A,", "V6AD,", "V6CP,",
             "HAC,", "V6E,", "V6L,", "V6J,", "V6HL,",
-            "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,")
+            "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,", "HGS,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -236,6 +238,8 @@ def terminals(fixture):
         return (haidass_row_pair_log.END, haidass_row_pair_log.FALLBACK)
     if fixture == "haidass-pair-active":
         return (haidass_row_pair_log.ACTIVE_END, haidass_row_pair_log.ACTIVE_FALLBACK)
+    if fixture == "haidass-gate-sweep":
+        return (haidass_gate_sweep_log.END, haidass_gate_sweep_log.FALLBACK)
     if fixture == "haidass-prefix-row":
         return (haidass_acc_active_log.ROW_END, haidass_acc_active_log.ROW_FALLBACK)
     if fixture == "haidass-acc-active":
@@ -438,6 +442,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return haidass_row_pair_log.verify(relevant)
     if fixture == "haidass-pair-active":
         return haidass_row_pair_log.verify_active(relevant)
+    if fixture == "haidass-gate-sweep":
+        return haidass_gate_sweep_log.verify(relevant)
     if fixture in ("v6-head-stream", "v6-head-bounded"):
         return v6_head_stream_log.verify(relevant, bounded=fixture == "v6-head-bounded")
     if fixture == "v6-head-scales":
