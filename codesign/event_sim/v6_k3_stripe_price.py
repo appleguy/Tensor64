@@ -198,12 +198,48 @@ def score(capture, trace=None):
     return report
 
 
+def placement_change(control, relocated):
+    """Hold the issue policy fixed when comparing linked loop placement.
+
+    These are two separate runs with the same triplet order. Pair by case
+    index to show repeat variation, and retain the arm medians separately.
+    """
+    for report, name, pin in ((control, TARGET, ROM), (relocated, COLOR_TARGET, COLOR_ROM)):
+        require((report["target"], report["rom_zhash"], report["evidence"]) ==
+                (name, pin, "MEASURED-PHYS"), "expected the two distinct loop placements")
+    require(all(control[k] == relocated[k] for k in ("plan", "geometry", "hz", "firmware")),
+            "changed workload or unit across placements")
+    changes = {arm: [] for arm in "cpl"}
+    for a, b in zip(control["cases"], relocated["cases"], strict=True):
+        require((a["id"], a["arm"], a["warmup"]) == (b["id"], b["arm"], b["warmup"]),
+                "changed warmup or service order")
+        if a["warmup"]:
+            continue
+        delta = {k: a["counts"][k] - b["counts"][k]
+                 for k in ("total", "k2", "k3", "k3_join", "v0", "pi_cpu", "consumers")}
+        changes[a["arm"]].append(dict(id=a["id"], difference=delta))
+    for arm, entries in changes.items():
+        require(len(entries) == 3, "missing placement comparison")
+        pairs = summary([e["difference"] for e in entries])
+        tag = "placement_" + arm + "_"
+        for k, v in pairs["median"].items():
+            relocated["metrics"][tag + k] = v
+        for k in ("min", "max"):
+            relocated["metrics"][tag + k + "_total"] = pairs[k]["total"]
+    relocated["placement"] = dict(original=ROM, pairs=changes,
+        scope="Raw V6KV minus V6KC by steady case ID. Distinct captures, same issue policy.")
+
+
 def main():
     p = ArgumentParser(description=__doc__)
     p.add_argument("--trace", type=Path, help="optional b01 ordered stripe32 signed trace")
+    p.add_argument("--original", type=Path, help="V6KV score for the matched V6KC placement comparison")
     args = p.parse_args()
     trace = json.loads(args.trace.read_text()) if args.trace else None
-    json.dump(score(json.load(sys.stdin), trace), sys.stdout, indent=2, allow_nan=False)
+    report = score(json.load(sys.stdin), trace)
+    if args.original:
+        placement_change(json.loads(args.original.read_text()), report)
+    json.dump(report, sys.stdout, indent=2, allow_nan=False)
     print()
 
 

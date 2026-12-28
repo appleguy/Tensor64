@@ -17,6 +17,14 @@ class Relocated(unittest.TestCase):
         data = price.score(case)
         self.assertEqual((data["target"], data["rom_zhash"]), (price.COLOR_TARGET, price.COLOR_ROM))
         self.assertEqual(data["paired"], price.score(fixture())["paired"])
+        baseline = price.score(fixture())
+        price.placement_change(baseline, data)
+        self.assertEqual(data["metrics"]["placement_c_total"], 0)
+        with self.assertRaises(ValueError):
+            price.placement_change(data, baseline)
+        baseline["cases"][4]["arm"] = "l"
+        with self.assertRaises(ValueError):
+            price.placement_change(baseline, data)
 
 
 def fixture(busy=False):
