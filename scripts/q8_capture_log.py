@@ -94,6 +94,7 @@ TERMINALS = {
     "haidass-prefix-panel": haidass_acc_active_log.PANEL_END,
     "haidass-qkv-reuse": haidass_qkv_reuse_log.END,
     "haidass-row-pair": haidass_row_pair_log.END,
+    "haidass-pair-active": haidass_row_pair_log.ACTIVE_END,
     "v6-head-stream": v6_head_stream_log.END,
     "v6-head-signed-stream": v6_head_signed_stream_log.END,
     "v6-head-bounded": v6_head_stream_log.END,
@@ -207,7 +208,7 @@ PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", 
             "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,",
             "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
             "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VP,", "V6R,", "V6A,", "V6AD,", "HAC,", "V6E,", "V6L,", "V6J,",
-            "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,")
+            "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -229,6 +230,8 @@ def terminals(fixture):
         return (haidass_qkv_reuse_log.END, haidass_qkv_reuse_log.FALLBACK)
     if fixture == "haidass-row-pair":
         return (haidass_row_pair_log.END, haidass_row_pair_log.FALLBACK)
+    if fixture == "haidass-pair-active":
+        return (haidass_row_pair_log.ACTIVE_END, haidass_row_pair_log.ACTIVE_FALLBACK)
     if fixture == "haidass-prefix-row":
         return (haidass_acc_active_log.ROW_END, haidass_acc_active_log.ROW_FALLBACK)
     if fixture == "haidass-acc-active":
@@ -421,6 +424,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return haidass_qkv_reuse_log.verify(relevant)
     if fixture == "haidass-row-pair":
         return haidass_row_pair_log.verify(relevant)
+    if fixture == "haidass-pair-active":
+        return haidass_row_pair_log.verify_active(relevant)
     if fixture in ("v6-head-stream", "v6-head-bounded"):
         return v6_head_stream_log.verify(relevant, bounded=fixture == "v6-head-bounded")
     if fixture == "v6-head-scales":
