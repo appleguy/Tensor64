@@ -11,7 +11,7 @@ from .projection_control import deferred, demand
 from .staging_carry import split_boundaries, interaction
 
 from ..v6_packed_experts import v6c_transfers
-from .ledger import bind, ticks
+from .ledger import bind, ticks, run_layer
 
 def tiny():
     owners = ((),)*4
@@ -233,6 +233,14 @@ class LedgerTests(unittest.TestCase):
         sd[1]["posted"] = 2
         with self.assertRaisesRegex(ValueError,"carry crossed"):
             split_boundaries(data, 2)
+
+    def test_demand_hint_scope(self):
+        layer = bind(tiny(), 0)
+        for name, arm, entry in [("demand_only_trial","half",layer),
+                                 ("demand_only_trial","off",replace(layer,early=8)),
+                                 ("same_log","half",replace(layer,early=8))]:
+            with self.assertRaisesRegex(ValueError,"invalid demand-only"):
+                run_layer(None,name,entry,arm,demand_only=True)
 
     def test_overlap_sign(self):
         self.assertEqual(interaction(100,90,80,79),
