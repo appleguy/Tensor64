@@ -8,7 +8,7 @@ import time
 from tokenizers import Tokenizer
 
 from experiments.english_score import answers, decoded_prompts, likelihood
-from experiments.native_lm_eval import NativeLM
+from experiments.native_lm_eval import NativeLM, stock_arc
 from n1data.corpus import TOKENIZER_SHA
 from n1data.matched import COMPASS, ENGLISH_PANELS as PANELS, SHORT_TURNS, vocabulary
 from n1stack.manifest import file_sha256
@@ -20,18 +20,6 @@ def prompts(folder, compass, panel):
         raise ValueError("Expected the Compass prompt tokenizer")
     streams = {name: (folder / f"{name}.gen.txt").read_text() for name in ("reword", "q98")}
     return decoded_prompts(streams, Tokenizer.from_file(str(compass)), PANELS[panel])
-
-
-def stock_arc(lm):
-    """The full zero-shot protocol used by the saved controls. Keep item-level records."""
-    from lm_eval import simple_evaluate
-    expected = {"arc_easy": 2376, "arc_challenge": 1172}
-    result = simple_evaluate(model=lm, tasks=list(expected), num_fewshot=0, log_samples=True)
-    for task, count in expected.items():
-        samples = result["samples"][task]
-        if len(samples) != count or any(row["doc_id"] != i for i, row in enumerate(samples)):
-            raise ValueError(f"Expected the full ordered {task} panel")
-    return result
 
 
 def main():

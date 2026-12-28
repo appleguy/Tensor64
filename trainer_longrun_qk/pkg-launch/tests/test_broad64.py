@@ -61,4 +61,3 @@ class BroadTests(unittest.TestCase):
                     payload.replace(b"write", b"write\tlabel")]:
             with self.assertRaises(ValueError):
                 broad_requests(bad)
-

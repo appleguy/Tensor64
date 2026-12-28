@@ -7,6 +7,18 @@ from lm_eval.api.model import TemplateLM
 from tokenizers import Tokenizer
 
 
+def stock_arc(lm):
+    """The full zero-shot protocol used by the saved controls. Keep item-level records."""
+    from lm_eval import simple_evaluate
+    expected = {"arc_easy": 2376, "arc_challenge": 1172}
+    result = simple_evaluate(model=lm, tasks=list(expected), num_fewshot=0, log_samples=True)
+    for task, count in expected.items():
+        samples = result["samples"][task]
+        if len(samples) != count or any(row["doc_id"] != i for i, row in enumerate(samples)):
+            raise ValueError(f"Expected the full ordered {task} panel")
+    return result
+
+
 def broad_requests(payload):
     """Only opaque IDs and user text cross the inference boundary."""
     rows = [line.split("\t") for line in payload.decode("utf-8").splitlines()]
