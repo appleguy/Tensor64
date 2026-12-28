@@ -102,10 +102,10 @@ task automatic rp_observe(input int target);
 endtask
 
 task replay_suite;
-    string manifest;
+    string manifest, service_file;
     int f, n, start_pi, done_pi, before_poll, wrong0, total_bytes;
     int phase, bad_sd, bad_reads, bad_drive, empty, expected, wrong_case;
-    int final_tick, serial;
+    int final_tick, serial, cost, until_tick, poll_floor;
     if (!$value$plusargs("RP=%s", manifest)) $fatal(1,"missing replay input");
     f = $fopen(manifest, "r");
     if (!f) $fatal(1,"missing replay plan");
@@ -141,6 +141,24 @@ task replay_suite;
     end
     $fclose(f);
     card.lat = 17508; card.gap = 4; card.ncr = 5; GAPNS = 450;
+    poll_floor = 0;
+    if ($value$plusargs("COST=%s", service_file)) begin
+        // Reuse the existing ordinal service model. Every job below is a
+        // multiblock read ending in exactly one CMD12, indexed by card.stops.
+        f = $fopen(service_file, "r");
+        if (!f || rp_n > 44) $fatal(1,"invalid card service schedule");
+        n = $fscanf(f,"%d",poll_floor);
+        if (n != 1 || poll_floor < 0) $fatal(1,"invalid status sampling time");
+        for (int i=0; i<rp_n; i++) begin
+            n = $fscanf(f,"%d",cost);
+            if (n != 1 || cost < 1 || cost > 100000 || cnt_[i] < 2)
+                $fatal(1,"invalid SD command cost");
+            card.service[i] = cost;
+            $display("RCOST,%0d,%0d", i,cost);
+        end
+        card.use_service = 1;
+        $fclose(f);
+    end
     rset(6, 0); rset(16, 3); n64_reset = 1; #5000; unlock(); arm(6);
     pw32(32'h1fff_0050, 32'h5353);
     for (int i=0; i<rp_n; i++) job(i,rp_base[i]);
@@ -153,7 +171,10 @@ task replay_suite;
         rp_slot = i;
         before_poll = cyc-rp_origin;
         if (rp_seen < rp_need[i]) rp_observe(rp_need[i]);
-        if (rp_delay[i]) #(10*rp_delay[i]);
+        // Negative delays encode earliest issue ticks, with no retroactive
+        // launch if the bus was still serving an earlier request.
+        until_tick = rp_delay[i] < 0 ? -rp_delay[i] - (cyc-rp_origin) : rp_delay[i];
+        if (until_tick > 0) #(10*until_tick);
         start_pi = cyc-rp_origin;
         rp_floor = 99; wrong0 = rp_wrong;
         bad_reads = nbad; bad_drive = rp_oe; empty = rp_underflow;
@@ -166,7 +187,9 @@ task replay_suite;
                  done_pi,rp_floor,rp_wrong-wrong0,nbad-bad_reads,rp_oe-bad_drive,rp_underflow-empty);
     end
     final_tick = cyc-rp_origin;
+    if (poll_floor > final_tick) #(10*(poll_floor-final_tick));
     rp_observe(rp_n);
+    if (card.use_service && card.stops != rp_n) $fatal(1,"service index mismatch");
     rp_live = 0;
     bad_sd = 0;
     for (int i=0; i<rp_n; i++) begin

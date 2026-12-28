@@ -9,11 +9,16 @@ import subprocess
 from .traffic import plans
 
 
-def run(build, plan):
+def run(build, plan, costs=None):
     plan_name = plan.name + ".plan"
     log = plan.name + ".log"
     runline = shlex.join(["./Vtb_chip", "+DIGEST=/dev/null", "+LIMIT=125000000",
                           "+RP=" + plan_name])
+    if costs is not None:
+        schedule = plan.name + ".cost"
+        if (build / schedule).read_text() != costs:
+            raise ValueError("wrong card service schedule")
+        runline += " " + shlex.quote("+COST=" + schedule)
     if (build / plan_name).read_text() != plan.manifest():
         raise ValueError(f"wrong plan for {plan.name}")
     # Report the native file's completion marker even when an SMB reader
