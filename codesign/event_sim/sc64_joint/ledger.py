@@ -48,7 +48,7 @@ class Layer:
         return "".join(" ".join(map(str, row))+"\n" for row in rows)
 
 
-def bind(layer, number, *, release_mode="logical"):
+def bind(layer, number, *, release_mode="logical", fallback_period=None):
     cursor = layer["first_demand"]
     pi, jobs, posts = (layer[k] for k in ("pi", "demand_jobs", "publications"))
     bundle = sum(p["size"] for p in pi if not p["rank"])
@@ -127,13 +127,22 @@ def bind(layer, number, *, release_mode="logical"):
         else:
             events.append((x["start"], x["end"], 1, i, 0, 0, 0, no_fence))
             i += 1
-    width, = widths
-    gap, = gaps
-    # Preserve the measured cadence by rounding its *period*, not both
-    # parts independently. A final partial tick can shift one decision.
-    period = ticks(width), ticks(width+gap)-ticks(width)
+    if gaps:
+        width, = widths
+        gap, = gaps
+        # Round the full measured cadence once. A partial tick can shift a decision.
+        period = ticks(width), ticks(width+gap)-ticks(width)
+    else:
+        # The prepared calendar can have no idle group, or only singleton
+        # samples. Only a new hardware stall would require a second poll.
+        check(fallback_period is not None and min(fallback_period)>0 and
+              all(ticks(w)==fallback_period[0] for w in widths), "missing paired poll period")
+        period = fallback_period
     compute = [(e["start"], e["end"]) for e in layer["events"]
                if e["kind"] in ("consume", "gate")]
+    # Activation and IMEM prep are independent guest work, even when
+    # the next pending HEAD becomes visible before its idle group.
+    compute.extend((x["start"],x["end"]) for x in layer.get("prep",()))
     actions, reference = [], []
     prior = 0
     for start, end, kind, item, need, p, q, gates in sorted(events):

@@ -123,8 +123,9 @@ def owner(addr, size, source, resident, jobs):
     return 2
 
 
-def prefetch(source, row, trace):
-    layer = bind(source, row["layer"], release_mode=e.release_for(trace["policy"]))
+def prefetch(source, row, trace, *, fallback_period=None):
+    layer = bind(source, row["layer"], release_mode=e.release_for(trace["policy"]),
+                 fallback_period=fallback_period)
     jobs = source["early_jobs"]
     early = len(jobs)
     check(0 < early <= 8 and early+len(layer.descriptors) <= 44 and
