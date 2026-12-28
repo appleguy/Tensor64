@@ -1,0 +1,104 @@
+"""Read directed, synthetic SD DAT timing interventions from the pin bench."""
+import argparse
+import json
+from pathlib import Path
+from .run import read_log
+from .replay_score import records
+
+FIELDS = "case mode gap extra_ps split_ps status head bad_retired bad_total joins commands stops transitions".split()
+
+
+def parse(text, mode):
+    if text.splitlines().count("DATRETURN_OK") != 1 or any(
+            tag in text for tag in ("%Error", "FAIL", "MODEL fifo overflow")):
+        raise ValueError("incomplete DAT intervention")
+    rows = []
+    for line in text.splitlines():
+        if not line.startswith("DATRETURN,"):
+            continue
+        row = dict(zip(FIELDS, line.split(",")[1:], strict=True))
+        r = {k: int(v, 16 if k == "status" else 10) for k, v in row.items()}
+        value = r["status"]
+        if (r["mode"] != mode or r["case"] != len(rows) or r["head"] != (value>>16 & 63)
+                or r["bad_retired"] or r["head"] > 2 or value & 63 != 2
+                or (r["extra_ps"] > 0) != (r["transitions"] > 0)
+                or r["commands"] != 2*r["stops"] or (not mode and r["joins"])):
+            raise ValueError(("unsafe or mismatched timing case", r))
+        success = r["head"] == 2
+        if success:
+            if (r["bad_total"] or value != 0x80020002 or
+                    r["joins"] != int(mode == 4) or r["stops"] + r["joins"] != 2):
+                raise ValueError(("false success", r))
+        elif not (value & (1<<30)):
+            raise ValueError(("missing sticky fault", r))
+        r["error"] = int(bool(value & (1<<30)))
+        r["timeout"] = int(bool(value & (1<<29)))
+        r["bad"] = int(bool(value & (1<<28)))
+        r["ps"] = 8000+r["extra_ps"]
+        r["status"] = f"{value:08x}"
+        rows.append(r)
+    if len(rows) != 16:
+        raise ValueError("missing delay arms")
+    return rows
+
+
+def edge_window(text, rows):
+    data = records(text, "DATAEDGE", ("case tick ck rising stop hold preserve card_state "
+                   "card_index raw pins sample state count left write byte head bad").split())
+    if not data:
+        return {}
+    first = records(text, "EDGEFAIL", ("case index expected dq tick").split())
+    writes = records(text, "EDGEWRITE", ("case halfwords mismatched first_bad").split())
+    for case, w in zip(rows, writes, strict=True):
+        i = case["case"]
+        if w["case"] != i or [r["tick"] for r in data if r["case"] == i] != list(range(96)):
+            raise ValueError("missing capture edges")
+        if case["head"] == 2 and (w["halfwords"] != 111*256 or w["mismatched"]):
+            raise ValueError("corrupt second job retired")
+        bad = [r["index"] for r in first if r["case"] == i]
+        if bad != ([w["first_bad"]] if w["mismatched"] else []):
+            raise ValueError("incorrect mismatched write")
+    return dict(data=data, first=first, writes=writes)
+
+
+def compare(build, timing):
+    scenarios = []
+    capture = {}
+    for name, mode in (("off", 0), ("on", 4)):
+        text = read_log(build/(name+".log"), "DATRETURN_OK")
+        scenarios.append(parse(text, mode))
+        capture[name] = edge_window(text, scenarios[-1])
+    both = [r for scenario in scenarios for r in scenario]
+    for x, y in zip(*scenarios, strict=True):
+        if any(x[k] != y[k] for k in ("case", "gap", "extra_ps", "split_ps")):
+            raise ValueError("different schedules")
+    pins = timing["builds"]["full-chain"]["groups"]
+    clk = round(1000*pins["sd_clk_data"]["maximum"]["delay"])
+    setup = round(1000*pins["sd_dat_input"]["maximum"]["delay"])
+    metrics = dict(cases=len(both), rejections=sum(r["error"] for r in both),
+                   unsafe_bytes=sum(r["bad_retired"] for r in both),
+                   timeouts=sum(r["timeout"] for r in both),
+                   uniform_rejections=sum(r["error"] for r in both if not r["split_ps"]),
+                   differing=sum(a["head"] != b["head"] for a, b in zip(*scenarios)),
+                   residue_ps=20000-clk-setup-14000,
+                   reference_clk_ps=clk, reference_setup_ps=setup)
+    if capture["on"] or capture["off"]:
+        for name, rows in zip(("off", "on"), scenarios, strict=True):
+            if not capture[name]:
+                raise ValueError("missing paired timing captures")
+            for gap in (0, 4):
+                group = [x for x in rows if x["gap"] == gap and x["split_ps"] == 0]
+                for rejected in (0, 1):
+                    times = [x["ps"] for x in group if x["error"] == rejected]
+                    if times:
+                        key = "min_rejected" if rejected else "max_ok"
+                        metrics[f"{name}_{gap}_{key}_ps"] = min(times) if rejected else max(times)
+    return dict(cases=both, capture=capture, metrics=metrics)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("build", type=Path)
+    parser.add_argument("timing", type=Path)
+    args = parser.parse_args()
+    print(json.dumps(compare(args.build, json.loads(args.timing.read_text())), indent=2))

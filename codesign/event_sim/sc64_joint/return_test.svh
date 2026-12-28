@@ -1,3 +1,31 @@
+// Observe each edge around one rearmed block without driving any state.
+int edge_case = -1, edge_dest, edge_start, edge_count, edge_bad, edge_first;
+bit edge_live;
+`define DATRX dut.sd_top_inst.sd_dat_inst
+always @(negedge clk) if (edge_live) begin
+    if (!edge_start && card.lba == lba_[1]-1 && card.st == 2 && card.i >= 1035)
+        edge_start = cyc;
+    if (edge_start && cyc-edge_start < 96)
+        $display("DATAEDGE,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
+            edge_case,cyc-edge_start,sd_clk,dut.sd_top_inst.sd_clk_rising,dut.sd_scb.clock_stop,
+            dut.sd_scb.hold_last,`DATRX.preserve_sample,card.st,card.i,card.raw_drive,card.at_host,
+            `DATRX.sd_dat_in,`DATRX.state,`DATRX.counter,`DATRX.blocks_remaining,
+            `DATRX.rx_write,`DATRX.rx_wdata,dut.sd_list_inst.head,dut.sd_scb.dat_error);
+    if ({cs,ras,cas,we} == 4'b0100 && ram.x*2 >= edge_dest + 111*512) begin
+        if (ram.x*2 != edge_dest + 111*512 + edge_count*2) $fatal(1,"misordered second job");
+        if (dq !== rp_pattern(lba_[1]*512 + edge_count*2)) begin
+            if (!edge_bad) begin
+                edge_first = edge_count;
+                $display("EDGEFAIL,%0d,%0d,%0d,%0d,%0d",edge_case,edge_count,
+                    rp_pattern(lba_[1]*512 + edge_count*2),dq,cyc-edge_start);
+            end
+            edge_bad++;
+        end
+        edge_count++;
+    end
+end
+`undef DATRX
+
 // Exercise one contiguous pair both with and without a carry. Even
 // on a poisoned block, never advance HEAD past verified data.
 task return_test;
@@ -19,14 +47,35 @@ task return_test;
             6: begin first_delay=11338; skew=1000; end
             default: begin first_delay=0; skew=0; end
         endcase
+        if ($test$plusargs("WINDOW")) begin
+            skew=0;
+            case (t%8)
+                0: first_delay=11338;
+                1: first_delay=11990;
+                2: first_delay=11999;
+                3: first_delay=12001;
+                4: first_delay=12010;
+                5: first_delay=12338;
+                6: first_delay=14000;
+                default: first_delay=0;
+            endcase
+        end
         dest = 'h02000000 + t*'h20000;
-        lba_[0] = 75000+300*t; lba_[1] = lba_[0]+111;
+        lba_[0] = $test$plusargs("WINDOW") ? 78600 : 75000+300*t;
+        lba_[1] = lba_[0]+111;
+        edge_case=t; edge_dest=dest; edge_start=0; edge_count=0; edge_bad=0; edge_first=-1;
+        edge_live=$test$plusargs("WINDOW");
         old_joins=joins; old_stops=card.stops; old_cmds=card.cmds;
         old=card.delay_events;
         card.delay_ps=first_delay; card.skew_ps=skew;
         pw32(32'h1fff_0050, 32'h5353);
         jobs(dest,2);
         lwait(180000); #20000;
+        if (edge_live) begin
+            edge_live=0;
+            prd32(32'h1fff_0050,ls);
+            $display("EDGEWRITE,%0d,%0d,%0d,%0d",t,edge_count,edge_bad,edge_first);
+        end
         good=ls[21:16];
         wrong=lbad(dest,good);
         badbytes=lbad(dest,2);
