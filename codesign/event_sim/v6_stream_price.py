@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "tinybrain-q4-bands": "13012e627f65026a34f5b04f4a876c8fda8cd7c39b9817d78cbe9f78187d14a9",
     "tinybrain-stage-fast": "bf44790bc24e7dcfba93e5a2585e6191212658c139b1844d31a4ff7aa54c33dd",
     "tinybrain-staging": "89326766856a1aa71bc28cdbc9446562ce87e9b94ad22b7751da31f3ed0bba5b",
     "tinybrain-answer": "d8dc36260a886b4ffc9bb67f6bdbd8c1c775a9e7bd1c2abb1ad755dcbf6fd329",
