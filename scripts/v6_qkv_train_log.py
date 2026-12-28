@@ -118,14 +118,15 @@ def timeline(c, pi, qk, v):
         raise ValueError(f"V6QT landing or Count order at {c['id']}")
 
 
-def diagnostics(rows, prefix, case, schedule):
-    """Read the same 24-cut schedule for baseline, scheduled and owned guests."""
+def diagnostics(rows, prefix, case, schedule, *, after=()):
+    """Verify the common QKV train and any following output cuts in issue order."""
     if not case["diag"]:
         return [], [], []
     i = case["id"]
     read = partial(_read, prefix=prefix)
     pi = []
-    for packet in geometry(schedule):
+    train = list(geometry(schedule))
+    for packet in (*train, *after):
         part = read(rows, "PI", PI)
         if part["id"] != i or not packet.items() <= part.items() or part["status"] & 4:
             raise ValueError(f"wrong {prefix} cut or status at {i}/{packet['seq']}")
@@ -134,7 +135,7 @@ def diagnostics(rows, prefix, case, schedule):
     v = [read(rows, "V", "id band lo hi work") for _ in range(4)]
     if any((x["id"], x["band"]) != (i, b) for b, x in enumerate(qk+v)):
         raise ValueError(f"wrong {prefix} diagnostic bands at {i}")
-    timeline(dict(case, arm=schedule), pi, qk, v)
+    timeline(dict(case, arm=schedule), pi[:len(train)], qk, v)
     return pi, qk, v
 
 
@@ -180,3 +181,4 @@ def verify(lines, *, scheduled=False):
 # Author · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.216
 # V6QTS · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.225
 # V6QO · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.231
+# V6QL · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.240

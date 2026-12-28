@@ -20,19 +20,19 @@ CHECK = "id raw_bad qk_bad v_bad bytes_bad guard_bad dmem_bad o_meta_bad ok"
 read = partial(_read, prefix="V6QO")
 
 
-def claim(rows):
+def claim(rows, prefix="V6QO"):
     # The lease is paid once for five guarded landings and 24 KiB of
     # scratch. Its brackets do not include heap allocation or preflight.
-    x = read(rows, "LEASE", LEASE)
+    x = _read(rows, "LEASE", LEASE, prefix=prefix)
     land = (x["land_end"]-x["start"]) & MASK
     total = (x["scratch_end"]-x["start"]) & MASK
     lines = (28416+4*52224+10*64)//16, (0x5f4000-0x5ee000)//16
     if (x["land_lines"], x["scratch_lines"]) != lines or not 0 < land < total < 2**31:
-        raise ValueError("wrong V6QO lease coverage or clocks")
+        raise ValueError(f"wrong {prefix} lease coverage or clocks")
     return dict(x, land=land, scratch=total-land, total=total)
 
 
-def preload(x, i, full, previous, start):
+def preload(x, i, full, previous, start, prefix="V6QO"):
     # PRE prints Q before V, but executes V maintenance first. PI includes
     # both V0 and Q0. The two status samples are taken just after launch.
     order = [previous, x["v_lo"], x["v_hi"], x["q_lo"], x["q_hi"], x["pi_lo"], x["pi_hi"], start]
@@ -40,7 +40,7 @@ def preload(x, i, full, previous, start):
     if ((x["id"], x["seed"], x["q_lines"], x["v_lines"]) != (i, int(i >= 4), 48, 3264 if full else 512)
             or (x["q_status"] | x["v_status"]) & 4 or offsets[-1] >= 2**31
             or any(a >= b for a, b in zip(offsets, offsets[1:]))):
-        raise ValueError(f"wrong V6QO maintenance or preload at {i}")
+        raise ValueError(f"wrong {prefix} maintenance or preload at {i}")
     _, v0, v1, q0, q1, pi0, pi1, begin = offsets
     return dict(x, v=v1-v0, q=q1-q0, maintenance=v1-v0+q1-q0, pi=pi1-pi0,
                 gaps=q0-v1+pi0-q1, total=pi1-v0, to_case=begin-pi1)
@@ -91,3 +91,4 @@ def verify(lines):
 
 
 # Author · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.231
+# V6QL · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.240
