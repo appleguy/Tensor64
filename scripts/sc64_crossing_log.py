@@ -21,13 +21,13 @@ PI_KEYS = ("id part cart dram bytes launch_lo len_lo launch_hi poll_lo status se
            "first_busy_lo last_busy_lo status_hi final idle join_hi")
 
 
-def read(rows, tag, keys):
+def read(rows, tag, keys, *, prefix="CROSS"):
     if not rows:
-        raise ValueError(f"missing CROSS {tag}")
+        raise ValueError(f"missing {prefix} {tag}")
     row = rows.popleft().split(",")
     data = fields(row[2:])
-    if row[:2] != ["CROSS", tag] or set(data) != set(keys.split()):
-        raise ValueError(f"invalid CROSS {tag} row")
+    if row[:2] != [prefix, tag] or set(data) != set(keys.split()):
+        raise ValueError(f"invalid {prefix} {tag} row")
     return {k:v if k in ("arm","mode","reason") else uint(v,32) for k,v in data.items()}
 
 
@@ -84,21 +84,27 @@ def transfers(rows, plan):
     return origin, parts
 
 
-def verify(lines):
-    rows = deque(lines)
-    if not rows or rows.popleft() != PLAN:
-        raise ValueError("wrong CROSS plan")
-    image = read(rows, "IMAGE", "mode boot tuned fast_raw trace_raw ok")
+def image_and_display(rows, prefix):
+    """Shared 320-wide profile for the two ordinary SDRAM PI fixtures."""
+    image = read(rows, "IMAGE", "mode boot tuned fast_raw trace_raw ok", prefix=prefix)
     fast, trace = image["fast_raw"]>>16, image["trace_raw"]>>16
     supported = fast == 0x5b00 and trace == 0x0800
     mode = "image_c" if supported else "fallback"
     if ((image["mode"],image["tuned"],image["ok"]) != (mode,0x000f0028,1)
             or (fast>>8 == 0x5b and (fast != 0x5b00 or trace & 0x8000))
             or (supported and image["boot"] != 0x03071240)):
-        raise ValueError("inconsistent CROSS initial signature or PI profile")
-    vi = read(rows,"VI","control origin width v_start v_sync")
+        raise ValueError(f"inconsistent {prefix} initial signature or PI profile")
+    vi = read(rows,"VI","control origin width v_start v_sync",prefix=prefix)
     if vi["control"] & 3 != 2 or vi["width"] != 320 or not 0 < vi["origin"] <= DRAM-2048-320*512*4:
         raise ValueError("unexpected display placement")
+    return image, vi, mode, supported
+
+
+def verify(lines):
+    rows = deque(lines)
+    if not rows or rows.popleft() != PLAN:
+        raise ValueError("wrong CROSS plan")
+    image, vi, mode, supported = image_and_display(rows, "CROSS")
     cases, skipped, failed = [], [], []
     for expected in plans():
         arm = read(rows,"CASE","id pass shape arm cart dram bytes left seam fragments")
