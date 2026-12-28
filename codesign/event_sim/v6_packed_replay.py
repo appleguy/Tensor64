@@ -421,7 +421,7 @@ def crossing_prices(shapes,edge):
 
 @cache
 def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
-           miss_cost=0,descriptor_cost=0,consumer=None):
+           miss_cost=0,descriptor_cost=0,consumer=None,detail=False):
     data=STATE
     service=next(s for x in data["donors"] if (s:=trial.idle.prices(x,"phase")[0]).name==donor)
     timing=trial.fit(data["range_ledger"],continuous=True)
@@ -465,7 +465,7 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
                      placement=placement,packed=plan,redispatch=True,split=phase,
                      timing=local_timing,bridge=RankBridge(mask=mask) if mask else None,
                      resident=resident if hits else None,wire_delta=delta if any(shared) or shapes else None,
-                     reentry=reentry,inline=inline,issue_cost=calibration,indexed=indexed,
+                     reentry=reentry,inline=inline,issue_cost=calibration,indexed=indexed,detail=detail,
                      misses=misses,miss_cost=miss_cost,descriptor_cost=descriptor_cost)
         stats=row["stats"]
         stats.update(crossing=crossed,page_debit=page_cost,cold_jobs=row["jobs"])
@@ -483,7 +483,8 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
         for j,k in enumerate(("first","second","third")):
             stats["split_"+k]=sum(len(plan.rows[r*BANDS+j][1])>1 for r in range(TOP))
         stats["lost_bridge"]=sum(bool(d[r] and not (hits>>r)&1) for r in range(1,TOP))-mask.bit_count()
-        return row["ticks"],tuple(stats.get(k,0) for k in TERMS+EXTRA),stats.get("terminal_window",0)
+        result=(row["ticks"],tuple(stats.get(k,0) for k in TERMS+EXTRA),stats.get("terminal_window",0))
+        return (*result,row) if detail else result
     return run
 
 
