@@ -1,5 +1,8 @@
 """Synthetic calendar checks. No guest, physical trace or external files."""
 import unittest
+from unittest.mock import patch
+
+from . import ledger_score
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import bind, ticks
@@ -65,6 +68,18 @@ class LedgerTests(unittest.TestCase):
                 data[field][index][key] += 1
                 with self.assertRaises(ValueError):
                     bind(data, 0)
+
+    def test_reducer_preserves_count_and_layer(self):
+        layer = bind(tiny(), 2)
+        keys = ("end head joined polls catchup requests jobs visible words active_pi adjacent "
+                "early_posts joins wrap wrap_join cmds stops sd_bytes blocked last_join_delta "
+                "minimum shortest shortest_cold max_join_slip posts visits first_head").split()
+        fixture = dict(end={k: 0 for k in keys+ledger_score.ERRORS})
+        with patch.object(ledger_score, "load", return_value=fixture):
+            raw, summary = ledger_score.score([(None, "single", layer, m) for m in ("off", "half")])
+        self.assertEqual(raw["layers"][2]["counts"], layer.counts)
+        self.assertEqual(summary["metrics"]["cases"], 2)
+        self.assertEqual(summary["metrics"]["half_delta_joined"], 0)
 
     def test_reject_misordered_status(self):
         data = tiny()

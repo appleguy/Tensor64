@@ -188,6 +188,7 @@ def cli():
     parser.add_argument("--layers", type=int, nargs="+", choices=range(12), default=list(range(12)))
     parser.add_argument("--modes", choices=MODES.keys(), nargs="+", default=list(MODES))
     parser.add_argument("--run", action="store_true")
+    parser.add_argument("--match", type=Path, help="compare reduced records with this control events.json")
     args = parser.parse_args()
     layers_all = layers(json.loads(args.trace.read_text()), args.bank)
     studies = [(args.build.resolve(), args.bank, layers_all[i], mode)
@@ -199,6 +200,11 @@ def cli():
         return
     from .ledger_score import score
     raw, summary = score(studies)
+    if args.match:
+        reference = json.loads(args.match.read_text())["observed"]
+        for name, observed in raw["observed"].items():
+            check(observed == reference[name], f"changed pin record for {name}")
+        summary["metrics"]["matched"] = len(raw["observed"])
     args.out.mkdir(parents=True, exist_ok=True)
     for name, value in (("events", raw), ("summary", summary)):
         with (args.out/(name+".json")).open("x") as f:

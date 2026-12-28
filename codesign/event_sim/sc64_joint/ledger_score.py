@@ -130,7 +130,7 @@ def score(studies):
         raw[name] = case
         cases[name] = case["end"]
         by_mode.setdefault(mode, {})[layer.number] = case["end"]
-        inputs[layer.number] = dict(cursor=layer.cursor, bundle=layer.bundle, counts=layer.count,
+        inputs[layer.number] = dict(cursor=layer.cursor, bundle=layer.bundle, counts=layer.counts,
                                     period=layer.period, actions=layer.actions, reference=layer.reference)
     metrics, deltas = dict(cases=len(raw), layers=len(inputs)), {}
     for key in ERRORS + ["words", "requests", "jobs", "joins", "posts", "visits"]:
