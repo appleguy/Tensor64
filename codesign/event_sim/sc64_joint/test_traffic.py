@@ -4,10 +4,21 @@ import unittest
 from .chains import read_chain, trials
 from .paced import card_costs, schedule
 from .replay_score import decode
+from .state_trace import activity, trace
 from .traffic import Plan, Read, Write, legacy, prefix, rank, seam_control
 
 
 class TestTraffic(unittest.TestCase):
+    def test_state_capture(self):
+        words = "TRSTATUS,11,34828\nTRWORD,0,4,0,0\nTRWORD,1,4,1,25089\n"
+        words += "TRWORD,2,5,2,3\nTRWORD,3,0,8180,0\nTRWORD,4,5,1,0\nTRWORD,5,4,1,25090\n"
+        self.assertEqual(trace("TRSTATUS,0,2048\n",0),[])
+        self.assertEqual(activity(trace(words,11)),
+                         dict(events=6, markers=3, time_only=1, states=2, dat=1, dma=1, clock_stop=0))
+        for old,new in [("34828","34826"),("25090","0"),(",5,2,3",",2,2,3"),(",5,2,3",",5,2,8")]:
+            with self.assertRaises(ValueError):
+                trace(words.replace(old,new),11)
+
     def test_prefix(self):
         resident = prefix("stable213", 0, 282).check()
         self.assertEqual(sum(x.size for x in resident.reads), 282*56832)
