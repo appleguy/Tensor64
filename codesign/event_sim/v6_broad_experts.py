@@ -22,13 +22,14 @@ def prepare(data, training, scored):
     return positions, tapes
 
 
-def calculate(data, positions, tapes, prompt_names, name, donor):
+def calculate(data, positions, tapes, prompt_names, name, donor, *, consumer=None):
     """Return per-layer expert clock and traffic; no body, cache or prefill."""
     p.STATE = data
     arm = p.ARMS[name]
     tape = tapes[str(arm.cap)]
     refs, admissions = p.ownership(arm, tape, positions, data['sources'])
-    run = p.engine(donor, 0, arm.width, 'long', arm.mode, 'center', 'inline0')
+    run = p.engine(donor, 0, arm.width, 'long', arm.mode, 'center', 'inline0',
+                   consumer=consumer)
     kinds = p.audit.cs.kinds(data)
     requirements = [max(data['limits'][donor+'/'+c]['required'][i] for c in ('wide','donor'))
                     for i in range(LAYERS)]

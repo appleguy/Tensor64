@@ -1,5 +1,5 @@
 import pytest
-from codesign.event_sim.v6_consumer_hook import Consumer
+from codesign.event_sim.v6_consumer_hook import ByDown, Consumer
 
 
 class Clock:
@@ -24,3 +24,11 @@ def test_reject_invalid_or_nonphysical_values():
         Consumer((1,)*112,(-1,)*112)
     with pytest.raises(ValueError):
         Consumer((1,)*112,(0,)*112)(Clock(),999)
+
+
+def test_down_family_selects_independent_prices():
+    q4=Consumer((100,)*112,(0,)*112)
+    q6=Consumer((130,)*112,(0,)*112)
+    prices=ByDown(q4,q6)
+    assert prices(Clock(),288).consume[0]==100
+    assert prices(Clock(),420).consume[0]==130

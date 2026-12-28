@@ -38,3 +38,17 @@ class PricedClock:
     def carry(self,band,n):
         start,lead,_,join=self.base.carry(band,n)
         return start,lead,self.consume[band]+self.delta[band],join
+
+
+@dataclass(frozen=True)
+class ByDown:
+    """Select Q4 or Q6 down prices without changing the underlying layout."""
+    q4: Consumer
+    q6: Consumer
+
+    def __call__(self,clock,down):
+        if down==288:
+            return self.q4(clock,down)
+        if down==420:
+            return self.q6(clock,down)
+        raise ValueError('unknown packed down geometry')
