@@ -170,24 +170,28 @@ def isolate(model, sample, packed):
 
 def run_batch(t1, model, cpu, packed, opt=None, step=None):
     """Synchronized time includes transfers, segmentation, loss and backward."""
+    device = next(model.parameters()).device
     model.zero_grad(set_to_none=True)
-    torch.cuda.synchronize()
-    torch.cuda.reset_peak_memory_stats()
+    if device.type == "cuda":
+        torch.cuda.synchronize()
+        torch.cuda.reset_peak_memory_stats()
     begin = time.perf_counter()
-    batch = cpu.to("cuda", dtype=torch.int64)
+    batch = cpu.to(device, dtype=torch.int64)
     net = Packed(model, layouts(cpu[2], batch.device)) if packed else model
     if opt is None:
         stats, _ = t1.backward_batch(net, batch, MICRO, True)
         values = dict(loss=stats[0].item(), aux=stats[1].item())
     else:
         values = t1.train_step(net, opt, batch, step, micro=MICRO, layer_aux=True)
-    torch.cuda.synchronize()
+    if device.type == "cuda":
+        torch.cuda.synchronize()
     seconds = time.perf_counter() - begin
     if packed and net.used != len(net.plans):
         raise RuntimeError("Unused segments")
     if not all(math.isfinite(x) for x in values.values()):
         raise RuntimeError("Nonfinite step")
-    return dict(**values, seconds=seconds, peak_bytes=torch.cuda.max_memory_allocated())
+    peak = torch.cuda.max_memory_allocated() if device.type == "cuda" else None
+    return dict(**values, seconds=seconds, peak_bytes=peak)
 
 
 def synthetic(t1, model, rows):
@@ -237,12 +241,100 @@ def synthetic(t1, model, rows):
                 trials=timers)
 
 
+@torch.no_grad()
+def update_error(model, start, previous):
+    """L2 difference between parameter updates relative to the SDPA update."""
+    moments = []
+    for name, p in model.named_parameters():
+        w = previous[name].to(p.device)
+        base = start[name].to(p.device)
+        moments.append(torch.stack(((p - w).square().sum(), (w - base).square().sum())))
+    difference, reference = torch.stack(moments).sum(0).tolist()
+    if not reference > 0 or not math.isfinite(reference + difference):
+        raise RuntimeError("Invalid update")
+    return math.sqrt(difference / reference)
+
+
+def replay(t1, model, root, tokenizer, start):
+    """One disposable update per backend at exactly the same committed state."""
+    config = json.loads((root / "config.json").read_bytes())
+    recipe, _ = t1.continuation_recipe(config, "compass", start, False)
+    if recipe["router"] != "layer" or json.loads((root / "micro.json").read_bytes())["selected"] != MICRO:
+        raise ValueError("Expected the four-row layer-balanced T1 primary")
+    state = torch.load(t1.checkpoint(root, start), map_location="cpu", mmap=True, weights_only=True)
+    if state["source_sha256"] != TRAINER or not state["next_digest"]:
+        raise ValueError("Expected a committed overnight checkpoint with a next batch")
+    if state["torch_version"] != str(torch.__version__):
+        raise ValueError("Restore on the original training runtime")
+    text = t1.Text(tokenizer)
+    held, _ = t1.Stream(text, held=True).batch(0)
+    if t1.digest(held.numpy().tobytes()) != state["held"]["held_sha256"]:
+        raise ValueError("Different held plane")
+    held = held.to("cuda", dtype=torch.int64)
+    stream = t1.Stream(text, cursor=state["cursor"])
+    begin = time.perf_counter()
+    cpu, _ = stream.batch(start + 1)
+    reader = time.perf_counter() - begin
+    signature = t1.digest(cpu.numpy().tobytes())
+    if signature != state["next_digest"]:
+        raise ValueError("Different batch after restore")
+    opt = torch.optim.AdamW(model.parameters(), lr=t1.lr(1), betas=tuple(recipe["betas"]),
+                            weight_decay=recipe["weight_decay"], fused=True)
+    summaries = {}
+    reference = {}
+    for packed in (False, True):
+        name = "varlen" if packed else "sdpa"
+        model.set_attn_implementation(NAME if packed else "sdpa")
+        t1.restore(root, model, opt, start, recipe=recipe)
+        # Warm both layouts on the same groups without advancing the optimizer.
+        run_batch(t1, model, cpu[:, :MICRO], packed)
+        model.zero_grad(set_to_none=True)
+        cursor, _, _, expected = t1.restore(root, model, opt, start, recipe=recipe)
+        if (cursor != state["cursor"] or signature != expected
+                or not torch.equal(torch.get_rng_state(), state["cpu_rng"])
+                or not torch.equal(torch.cuda.get_rng_state(), state["cuda_rng"])):
+            raise RuntimeError("Different starting cursor or random state")
+        row = run_batch(t1, model, cpu, packed, opt, start + 1)
+        if (row["targets"] != 262144 or row["lr"] != t1.lr(start + 1)
+                or any(int(s["step"]) != start + 1 for s in opt.state.values())):
+            raise RuntimeError("Incomplete update")
+        if not packed:
+            reference = {k: p.detach().cpu() for k, p in model.named_parameters()}
+            gradients = [p.grad.cpu() for p in model.parameters()]
+            cpu_rng, gpu_rng = torch.get_rng_state(), torch.cuda.get_rng_state()
+        else:
+            if (not torch.equal(torch.get_rng_state(), cpu_rng)
+                    or not torch.equal(torch.cuda.get_rng_state(), gpu_rng)):
+                raise RuntimeError("Different post-step RNG states")
+            grad_delta = t1.gradient_error(model, gradients)
+            move_delta = update_error(model, state["model"], reference)
+        model.zero_grad(set_to_none=True)
+        model.set_attn_implementation("sdpa")
+        # Ordinary SDPA evaluation and diagnostics are outside update timing.
+        row["held"] = t1.evaluate(model, held, start + 1)
+        summaries[name] = row
+    baseline, candidate = summaries.values()
+    return dict(step=start + 1, groups=32, segments=int((cpu[2] == 0).sum()),
+                targets=262144, batch_sha256=signature, checkpoint=str(t1.checkpoint(root, start)),
+                reader_seconds=reader, updates=summaries, identical_rng=True,
+                clipped_gradient_relative_l2=grad_delta, update_relative_l2=move_delta,
+                held_ce_delta=candidate["held"]["ce"] - baseline["held"]["ce"],
+                loss_delta=candidate["loss"] - baseline["loss"],
+                reduction=1 - candidate["seconds"] / baseline["seconds"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trainer", type=Path, required=True)
     parser.add_argument("--engine", type=Path, required=True)
-    parser.add_argument("--lengths", type=Path, required=True)
+    kind = parser.add_mutually_exclusive_group(required=True)
+    kind.add_argument("--lengths", type=Path)
+    kind.add_argument("--root", type=Path)
+    parser.add_argument("--resume", type=int)
+    parser.add_argument("--tokenizer", type=Path)
     args = parser.parse_args()
+    if args.root and (not args.resume or not args.tokenizer):
+        parser.error("Checkpoint replay needs --resume and --tokenizer")
     t1 = types.ModuleType("experiments.t1")
     raw = args.trainer.read_bytes()
     if subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0] != TRAINER:
@@ -253,13 +345,16 @@ def main():
     torch.manual_seed(t1.SEED)
     model = build(False, "cpu", vocab_size=16384, bos_token_id=None)
     model.config.pad_token_id = 0
-    spec = json.loads(t1.checked(args.lengths, "be2f1665a43805502804baba8982c06c77b745cc6acd5050dc599410b195126e"))
-    model.model.layers = model.model.layers[:2]
-    model.config.num_hidden_layers = 2
-    result = synthetic(t1, model.cuda(), spec["rows"])
+    if args.root:
+        result = replay(t1, model.cuda(), args.root, args.tokenizer, args.resume)
+    else:
+        spec = json.loads(t1.checked(args.lengths, "be2f1665a43805502804baba8982c06c77b745cc6acd5050dc599410b195126e"))
+        model.model.layers = model.model.layers[:2]
+        model.config.num_hidden_layers = 2
+        result = synthetic(t1, model.cuda(), spec["rows"])
+        result.update(packing_step=spec["step"], batch_sha256=spec["batch_sha256"])
     print(json.dumps(dict(**result, device=torch.cuda.get_device_name(), torch=str(torch.__version__),
                           transformers=transformers.__version__, layers=len(model.model.layers),
-                          packing_step=spec["step"], batch_sha256=spec["batch_sha256"],
                           micro=MICRO, balance_rows=t1.MICRO, trainer=TRAINER), allow_nan=False))
 
 

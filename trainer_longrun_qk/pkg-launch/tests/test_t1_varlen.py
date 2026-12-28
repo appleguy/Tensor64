@@ -42,6 +42,32 @@ class VarlenTest(unittest.TestCase):
             probe.no_dense_mask(attention_mask=planes)
 
     @patch("experiments.t1_varlen.varlen_attn", side_effect=reference)
+    def test_complete_update(self, dispatched):
+        probe.register()
+        batch = torch.cat((self.batch, self.batch.flip(1)), dim=1)
+        for packed in (False, True):
+            torch.manual_seed(121)
+            model = build(True, "cpu", bos_token_id=None)
+            model.set_attn_implementation(probe.NAME if packed else "sdpa")
+            if not packed:
+                start = model.state_dict()
+                start = {k: v.clone() for k, v in start.items()}
+            opt = torch.optim.AdamW(model.parameters(), lr=t1.lr(1), betas=tuple(t1.RECIPE["betas"]),
+                                    weight_decay=t1.RECIPE["weight_decay"])
+            row = probe.run_batch(t1, model, batch.to(torch.int32), packed, opt, 1)
+            self.assertEqual(row["targets"], 64)
+            self.assertEqual(row["physical_micro"], 4)
+            self.assertEqual(row["lr"], t1.lr(1))
+            self.assertTrue(all(int(s["step"]) == 1 for s in opt.state.values()))
+            if not packed:
+                previous = dict(model.named_parameters())
+                self.assertEqual(probe.update_error(model, start, previous), 0.)
+                self.assertEqual(probe.update_error(model, previous, start), 1.)
+            else:
+                self.assertLess(probe.update_error(model, start, previous), .3)
+        self.assertEqual(dispatched.call_count, len(model.model.layers) * 2)
+
+    @patch("experiments.t1_varlen.varlen_attn", side_effect=reference)
     def test_single_token_document_then_row_boundary(self, dispatched):
         probe.register()
         model = build(True, "cpu", bos_token_id=None)
