@@ -13,7 +13,7 @@ import sys
 from scripts import run_q8_mac as loader
 from scripts import tinybrain_v8_stream as stream
 
-REVISION = "5dea2f7f53c0e7d8d9fcc844f4bd743283bf3e9d"
+REVISION = "5a214ffbd625c503253077522770070517bf87b3"
 EXPORTER = "ffbf92a16a2e1d03ef4c3f76503032519dcb937b"
 FLUX = ["fleet-ssh", "-C", "/mnt/d/t64", "flux"]
 PYTHON = "/mnt/d/t64/lmeval-20261226/venv/bin/python"
@@ -84,8 +84,12 @@ print(json.dumps(receipt,allow_nan=False),flush=True)
 """).encode()
 
 
-def place_after_grant(out, hold_timeout):
-    """HW-only entry. Requires a separately approved action and live session."""
+def place_after_grant(out, hold_timeout=3600):
+    """HW only, after a separate grant and reservation.
+
+    The session includes the initial inventory (480 s), upload and readback
+    (1800 s combined), and the final inventory and idle sequence (720 s).
+    """
     reservation = os.environ.get("T64_SC64_RESERVATION_NAME")
     if not reservation or os.environ.get("T64_SC64_SESSION_ACTIVE"):
         raise RuntimeError("use the HW reservation outside any existing device session")
@@ -99,4 +103,4 @@ def place_after_grant(out, hold_timeout):
                              lambda: start_publisher(source),environment=environment)
 
 
-# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.330
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.330 / .339
