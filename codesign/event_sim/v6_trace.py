@@ -4,6 +4,11 @@ from dataclasses import dataclass
 from statistics import mean
 
 
+# VR4300 scalar normal-half inner-loop occupancy, excluding cache and interlocks.
+HALF_QK_CYCLES = 24
+HALF_AV_CYCLES = 22.5  # two adjacent positions per iteration
+
+
 @dataclass(frozen=True)
 class Prediction:
     input_id: int
@@ -92,7 +97,7 @@ def direct(step, context, pi=7.0, cycles=583, sd=(774, 22.8)):
                 sd_ms=(count*sd[0] + sd[1]*sectors)/1000,
                 pi_ms=(2*count + 512*sectors/pi)/1000,
                 dot_ms=(body*n+768*32000)/32*cycles/93750,
-                qk_av_ms=12*768*span*(24+22.5)/93750)
+                qk_av_ms=12*768*span*(HALF_QK_CYCLES+HALF_AV_CYCLES)/93750)
 
 
 def direct_stats(control, context):

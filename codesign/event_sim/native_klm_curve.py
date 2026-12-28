@@ -8,7 +8,7 @@ import sys
 from .resource_dag import Task, schedule_tasks
 
 
-def templates():
+def templates(shapes=None):
     """Resolve the ONNX graph once. Only attention and lexical presence vary."""
     from .native_klm import CONTEXT, MIB, RECIPES, PROPOSALS, graph, footprint
     from .projection_tick import CAPACITIES, PI_MB_S, PI_SETUP_US, TICK_HZ
@@ -18,17 +18,19 @@ def templates():
         return ceil(us * TICK_HZ / 1e6)
 
     cases = {}
-    shapes = dict(RECIPES, S6_early4=PROPOSALS["S6_early4"])
+    if shapes is None:
+        shapes = dict(RECIPES, S6_early4=PROPOSALS["S6_early4"])
     for name, shape in shapes.items():
         g = graph("S1", CONTEXT, dense=shape)
         mem = footprint("S1", CONTEXT, dense=shape)
         tasks, info = program(g, mem, staging_bytes=MIB)
         output, _ = g.graph["outputs"]["logits"]
         norm, = (p for p in g.predecessors(output) if g.nodes[p]["op"] == "RMSNorm")
-        varying = {}
+        varying, attention = {}, {}
         for node, data in g.nodes(data=True):
             if data["op"] == "GroupedCausalAttention":
                 a = data["attrs"]
+                attention[node] = a
                 for live in range(1, CONTEXT + 1):
                     for stage in attention_stages(min(a["span"], live), a["heads"], a["head_dim"]):
                         varying.setdefault(f"{node}.{stage.name}", []).append(ticks(stage.us))
@@ -42,7 +44,7 @@ def templates():
         baseline = {t.name: t.ticks for t in tasks}
         assert len(varying) == 3 * shape.layers + 1
         assert all(baseline[key] == values[-1] for key, values in varying.items())
-        cases[name] = dict(tasks=[asdict(t) for t in tasks], varying=varying,
+        cases[name] = dict(tasks=[asdict(t) for t in tasks], varying=varying, attention=attention,
                            readout=[norm + ".", output + "."], rdram_bytes=info["rdram_bytes"])
     return dict(context=CONTEXT, tick_hz=TICK_HZ, resources=CAPACITIES, cases=cases)
 
@@ -64,7 +66,7 @@ def replay(packet):
     ms = 1000 / packet["tick_hz"]
     rows = {}
     for name, template in packet["cases"].items():
-        case = dict(template, tasks=[Task(**t) for t in template["tasks"]])
+        case = dict(template, tasks=[t if isinstance(t, Task) else Task(**t) for t in template["tasks"]])
         decode, prefill, body = {}, {}, {}
         elapsed = 0
         for live in range(1, context + 1):
