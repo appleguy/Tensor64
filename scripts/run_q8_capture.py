@@ -400,6 +400,7 @@ SCATTER_FAILED_LOG = "ea6d070321b7155e7021d6f676c081ceafcd6361c6215e60bbfe1eca89
 RANGE_FAILED_LOG = "65cbce234c536c5ba88788301270a770fb9ecbeec4cf19ee208bff33fc9b2729"
 V6P_ACCOUNTING_LOG = "e0828fc8f1de1babf4376958b8be71432b4815b188ef98405c00943fa0c0e9f6"
 V6H_FAILED_LOG = "0fadfbca78477b610936d56faa9dbdbe0d8cc5d54558d07faad8275c2ab98214"
+V6Z_FAILED_LOG = "382ef0bbb722ab8e0198daf071816090f965fd3c963a71a80bfa240269b2df27"
 
 
 def reviewed_v6p(previous, raw, serial, mode):
@@ -452,7 +453,12 @@ def run(args, *, session, serial, revision, physical=False):
         # supplies a measurement. Use only to identify the resident for idle.
         previous = json.loads(rejected_guest.read_text())
         start = previous.get("target")
-        if start == "v6-head-stream":
+        if start == "v6-value-decode":
+            # Each hand-scheduled case disagreed on 11 logits. The PI
+            # guard and restore checks passed. Identify this resident only.
+            wanted = V6Z_FAILED_LOG
+            suffix = [b"V6Z,END,mode=image_c,cases=12,errors=4,restored=1"]
+        elif start == "v6-head-stream":
             # The fast profile expired before leave. The guest checks PI
             # idle, boot timing and disarm before emitting its terminal.
             # This exact rejected log identifies the resident for idle only.

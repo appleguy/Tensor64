@@ -1871,6 +1871,7 @@ class Capture(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.images = {"idle": b"synthetic idle", "reduce": b"T64STATUS1T64WORK1reduce",
+                       "v6-value-decode": b"T64STATUS1T64WORK1v6-value-decode",
                        "sd": b"T64STATUS1T64WORK1sd",
                        "phase": b"T64STATUS1T64WORK1phase",
                        "cadence": b"T64STATUS1T64WORK1cadence",
@@ -1999,6 +2000,19 @@ class Capture(unittest.TestCase):
         self.assertEqual([p.name for p in self.root.iterdir() if p.is_file()], ["reduce"])
         with patch("shutil.disk_usage", return_value=SimpleNamespace(free=25 << 30)):
             self.assertNotIn("/Volumes/Optane/", str(fixture_parent()))
+
+    def test_rejected_v6z_is_idle_only(self):
+        raw = b"V6Z,END,mode=image_c,cases=12,errors=4,restored=1\n"
+        with self.assertRaisesRegex(ValueError, "wrong or unsuccessful guest terminal"):
+            self.invoke("v6-value-decode", output=raw)
+        failed = self.out/"capture.json"
+        with self.assertRaisesRegex(ValueError, "unexpected guest failure log"):
+            self.invoke("idle", start="v6-value-decode", rejected_guest=failed, label="unreviewed")
+        self.assertFalse(self.link.synced)
+        with patch.object(runner, "V6Z_FAILED_LOG", raw.hex()):
+            data = self.invoke("idle", start="v6-value-decode", rejected_guest=failed, output=IDLE)
+        self.assertEqual(data["sram_after"], data["expected_sram"])
+        self.assertEqual(json.loads(failed.read_text())["status"], "failed")
 
     def test_range_overflow_restores_without_accepting_timing(self):
         raw = b"SDOV,END,mode=image_c,cases=2,errors=1\n"
