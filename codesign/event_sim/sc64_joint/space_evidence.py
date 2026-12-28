@@ -67,6 +67,16 @@ def route(impl):
     return dict(metrics=metrics, placements=attempts, pi_ns=delays, hierarchy=cells)
 
 
+def saturation_lost(text, kb):
+    word, = re.findall(r"^PASS trace stops when full, status ([0-9a-fA-F]{4})$", text, re.M)
+    status = int(word, 16)
+    # An enabled, full trace ends just beyond the last halfword. Losing
+    # a pending PI event is independent of that storage boundary.
+    if kb not in (12, 14) or (status & ~0x4000) != (0xa000 | (kb*512)):
+        raise ValueError("wrong final recorder index or state")
+    return int(bool(status & 0x4000))
+
+
 def mock(directory, variant):
     try:
         from .study import decode
@@ -93,8 +103,8 @@ def mock(directory, variant):
             if variant.startswith("quiet"):
                 expect.extend(["PASS absent recorder cannot arm", "PASS former recorder range remains writable"])
             else:
-                expect.extend(["PASS lower 4 KiB untouched, 0 bad", "PASS trace stops when full, status "
-                               + ("f800" if kb == 12 else "fc00"), "PASS console reset turns it off"])
+                expect.extend(["PASS lower 4 KiB untouched, 0 bad", "PASS console reset turns it off"])
+                results["saturation_lost"] = saturation_lost(text, kb)
             if variant.startswith("state-"):
                 expect.extend(["PASS unsupported PI burst rejected", "PASS unsupported PI gap rejected",
                                "PASS trace off clears rejection", "PASS state trace has no PI events"])

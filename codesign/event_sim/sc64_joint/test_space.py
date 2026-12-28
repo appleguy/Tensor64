@@ -2,10 +2,19 @@
 import unittest
 
 from . import capacity, pinpaths, sdram_pins
-from .space_evidence import hierarchy, paths, placements
+from .space_evidence import hierarchy, paths, placements, saturation_lost
 
 
 class TestSpace(unittest.TestCase):
+    def test_full_status_independent_of_event_loss(self):
+        check = "PASS trace stops when full, status "
+        for size, code in ((12, "800"), (14, "c00")):
+            self.assertEqual(saturation_lost(check+"b"+code, size), 0)
+            self.assertEqual(saturation_lost(check+"f"+code, size), 1)
+            for wrong in ("9"+code, "3"+code, "b801", "fc00" if size==12 else "f800"):
+                with self.assertRaises(ValueError):
+                    saturation_lost(check+wrong, size)
+
     def test_state_trace_preserves_writer_and_disarm(self):
         for suffix in ("", "-short"):
             changes = capacity.edits("state-decode"+suffix)
