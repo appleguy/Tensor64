@@ -15,6 +15,7 @@ PINS = {
     "v6-consumer-stream": "41e21f55b7a88e78daa11bc0d5d13ff1b3412c764286727e08358c9b69887a25",
     "v6-head-bounded": "370c381988f6ee250005f73285f43a3eb5c2af76797979e2935b7f0421434856",
     "v6-head-scales": "aed57fd3730f22cfe63fd7765dbaf2a70054c64c1f8fb89719153721fe827f76",
+    "v6-head-dual": "4b13d95a30baa23966f990162e6fdf959d610eacdc321a9eda6f6efe5621bb7a",
 }
 PAIRS = ((0,1),(3,2),(5,4),(6,7))
 
@@ -137,9 +138,55 @@ def head_panel(r,scales):
                 scope="Physical equal-row readout with first PI, selection and final drain. Separate 72-row cold sample.")
 
 
+def dual_panel(r):
+    """Identify the wall effect of dual SP banks in the same 104-row PI stream."""
+    if (r["terminal"]!="V6H,END,mode=image_c,cases=16,errors=0,restored=1"
+            or len(r["cases"])!=16 or len(r["profiles"])!=46
+            or not all(p["ok"] for p in r["profiles"]) or r["transport"]["bad"]
+            or r["transport"]["bytes"]!=2142000 or r["alias"]["bad"] or not r["alias"]["changed"]):
+        raise ValueError("invalid bounded dual Q6 measurement")
+    metrics=dict(claim_count=r["claim"]["count"],alias_changed=r["alias"]["changed"],
+                 init_setup=r["init"]["setup"])
+    terms=("total","pi_open","pi_join","work","select","prep","residual")
+    details={}
+    for shape,first,rows,n in (("b",0,1664,8),("t",8,72,4),("c",12,104,4)):
+        group=r["cases"][first:first+n]
+        for j,row in enumerate(group):
+            sp=row["sp_time"]
+            dual="sddsdssd"[j]=="d"
+            if (row["id"]!=first+j or row["arm"]!=shape or row["rows"]!=rows
+                    or row["sp"]!=("dual" if dual else "single") or row["policy"]!="scales"
+                    or row["bands"]!=row["cmds"] or row["cmds"]!=(16 if shape=="b" else 1)
+                    or row["bytes"]!=rows*630 or row["cache"]["lines"]!=rows*3//8
+                    or row["total"]!=(row["end"]-row["start"])%2**32
+                    or sum(row[k] for k in terms[1:])!=row["total"]
+                    or row["total"]>r["profiles"][first+j]["window"] or not row["check"]["ok"]
+                    or row["guard"]["bad"] or sp["wait_valid"]!=int(dual)
+                    or sp["drain"]!=row["drain"] or row["cache"]["cache_count"]>row["pi_open"]):
+                raise ValueError("different workloads or inconsistent dual-bank times")
+        item=details[shape]=deltas(group,terms,PAIRS[:n//2],skip=0)
+        item["cases"]=group
+        metrics[shape+"_saved_ms"]=item["median"]["total"]/C
+        metrics[shape+"_positive_pairs"]=sum(p["total"]>0 for p in item["pairs"])
+        for arm in ("single","dual"):
+            by_arm=[x for x in group if x["sp"]==arm]
+            metrics[shape+"_"+arm+"_ms"]=median(x["total"] for x in by_arm)/C
+        metrics[shape+"_dual_wait_ms"]=median(x["sp_time"]["wait"] for x in group if x["sp"]=="dual")/C
+    return dict(details=details,metrics=metrics,claim=r["claim"],alias=r["alias"],
+                init=r["init"],profiles=r["profiles"],transport=r["transport"],
+                estimator="Adjacent single minus dual SP elapsed across mirrored pairs with matched PI.",
+                scope="Physical equal 1664-row streams and standalone 72 and 104 rows. "
+                      "SP completion wait exists only in dual and is included in work.")
+
+
 def score(receipt):
     mode,r=validated(receipt)
-    result=bank_panel(r) if mode=="v6-consumer-stream" else head_panel(r,mode=="v6-head-scales")
+    if mode=="v6-head-dual":
+        result=dual_panel(r)
+    elif mode=="v6-consumer-stream":
+        result=bank_panel(r)
+    else:
+        result=head_panel(r,mode=="v6-head-scales")
     return dict(evidence="MEASURED-PHYS",target=mode,rom_zhash=PINS[mode],hz=HZ,**result)
 
 
