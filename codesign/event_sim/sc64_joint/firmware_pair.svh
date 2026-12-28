@@ -77,6 +77,10 @@ task automatic fw_pair_suite();
     f=$fopen(manifest,"r");
     if (!f || $fscanf(f,"%d",n)!=1 || n<1 || n>128) $fatal(1,"bad pair manifest");
     fw_stage_only=1; fw_pairing=1; fw_arm=2; fw_pause=28;
+    if ($value$plusargs("FWLIST=%d",fl_share)) begin
+        if (fl_share<0 || fl_share>1) $fatal(1,"expected FWLIST=0 or 1");
+        pw32(32'h1fff0050,fl_share ? 32'h5353 : 32'h5351);
+    end
     for (int i=0;i<n;i++) begin
         rc=$fscanf(f,"%d %d %d %d %d %d",prev_lba,prev_count,lba,count,first,second);
         if (rc!=6 || count<1 || count>256 || prev_count<1 || prev_count>256 ||
@@ -86,11 +90,22 @@ task automatic fw_pair_suite();
         // matched comparison. Verify the second page after each reply.
         lead[0]=-1; lead[1]=0; lead[2]=first; lead[3]=second;
         for (int k=0;k<5;k++) begin
-            fp_one(5*i+k,k ? 1-slot : slot,k ? lba : prev_lba,k ? count : prev_count,
-                   k ? prev_lba : 0,k ? prev_count : 0,k ? lead[k-1] : -1);
+            if (fl_share>=0)
+                fl_one(5*i+k,k ? 1-slot : slot,k ? lba : prev_lba,k ? count : prev_count,
+                       k ? prev_lba : 0,k ? prev_count : 0,k ? lead[k-1] : -1);
+            else
+                fp_one(5*i+k,k ? 1-slot : slot,k ? lba : prev_lba,k ? count : prev_count,
+                       k ? prev_lba : 0,k ? prev_count : 0,k ? lead[k-1] : -1);
         end
     end
     $fclose(f);
+    if (fl_share>=0) begin
+        pw32(32'h1fff0050,0);
+        prd32(32'h1fff0050,ls);
+        if (ls[31] || ls[15] || dut.collect_pending || dut.share ||
+            dut.sd_dma_scb.busy || dut.sd_scb.dat_busy) $fatal(1,"list cleanup");
+        $display("FW_LIST_OFF,%0d,%0d",fl_share,ls[21:16]);
+    end
     if (ram.viol || fails) $fatal(1,"fixture failed");
     $display("FW_PAIR_OK,%0d",n);
 endtask

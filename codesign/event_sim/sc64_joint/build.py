@@ -76,7 +76,8 @@ def source(file):
     start = "    task fburst("
     monitor = (HERE / "joint.svh").read_text()
     if os.environ.get("SC64_FW_READ"):
-        for fixture in ("firmware_read.svh", "firmware_join.svh", "firmware_pair.svh"):
+        for fixture in ("firmware_read.svh", "firmware_join.svh", "firmware_list.svh",
+                        "firmware_pair.svh"):
             monitor += "\n" + (HERE / fixture).read_text()
     if os.environ.get("SC64_DQ_PADS"):
         monitor += """

@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 import csv
+import io
 import json
 from pathlib import Path
 from statistics import mean
@@ -9,6 +10,7 @@ from statistics import mean
 from ..v8_native_buffers import chains
 from ..v8_native_rdram import Policy
 from ..v8_sd_profile import HZ, ORDERS
+from .firmware_pair import write_manifest
 from .firmware_pair_score import parse
 from .firmware_rdram import Occupancy, collect, load, lookup
 from .ledger import check
@@ -112,16 +114,30 @@ if __name__=="__main__":
     p.add_argument("inputs",nargs=5,type=Path)
     for k in ("lookahead","pairs","reference","log","out"):
         p.add_argument(k,type=Path)
+    p.add_argument("--extra-log",action="append",type=Path,default=[])
+    p.add_argument("--extend",type=Path,help="prepare previously unrepresented ages for pin replay")
     args=p.parse_args()
     data=load(args.inputs,args.lookahead)
     paired=json.loads(args.pairs.read_text())
     reference=json.loads(args.reference.read_text())
     samples=collect(data,lookup(paired["shapes"]))
     extra=parse(samples,read_log(args.log,"FW_OK,"),paired["metrics"]["lat"])
+    for prior in args.extra_log:
+        new=collect(data,lookup(paired["shapes"]+extra))
+        extra.extend(parse(new,read_log(prior,"FW_OK,"),paired["metrics"]["lat"]))
+    if args.extend:
+        new=collect(data,lookup(paired["shapes"]+extra))
+        if new:
+            args.extend.mkdir(exist_ok=True)
+            write_manifest(new,args.extend)
+        print("additional pairs",len(new))
+        raise SystemExit()
+    buf=io.StringIO(newline="")
+    writer=csv.writer(buf)
+    writer.writerow(LEDGER)
+    result=score(data,reference,paired,extra,writer)
     with (args.out/"transfers.csv").open("x",newline="") as f:
-        writer=csv.writer(f)
-        writer.writerow(LEDGER)
-        result=score(data,reference,paired,extra,writer)
+        f.write(buf.getvalue())
     with (args.out/"score.json").open("x") as f:
         json.dump(result,f,separators=(",",":"))
         f.write("\n")
