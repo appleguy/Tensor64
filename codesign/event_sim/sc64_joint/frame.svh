@@ -50,7 +50,8 @@ task automatic frame_arm(input int mode);
     pwr(32'h1ffe_0800, 16'h3553);
     pw32(32'h1fff_001c, 32'h5400_0000 | (mode<<16));
     prd(32'h1fff_001c, st);
-    if (st !== ((mode==75) ? 16'h8402 : mode==139 ? 16'h8804 : mode==203 ? 16'h8806 : mode ? 16'h8802 : 16'h0800))
+    if (st !== ((mode==75) ? 16'h8402 : mode==139 ? 16'h8804 : mode==203 ? 16'h8806 :
+                mode==235 ? 16'h8808 : mode==233 ? 16'h880a : mode ? 16'h8802 : 16'h0800))
         $fatal(1,"unsupported frame arm %h",st);
     frame_first=cyc;
 endtask
@@ -95,7 +96,8 @@ task automatic handoff_read;
     #1000;
     prd(32'h1fff_001c,st);
     pwr(32'h1fff_001c,16'h5400);
-    base=handoff_mode==203 ? 'h804 : 'h800;
+    base=handoff_mode==235 ? 'h806 : handoff_mode==233 ? 'h808 :
+         handoff_mode==203 ? 'h804 : 'h800;
     words=int'(st[12:0])-base;
     if (st[15]!=(handoff_mode!=0) || st[14] || words<0 ||
         (handoff_mode==0 && st!==16'h0800) || base+words>'h1c00)

@@ -116,7 +116,7 @@ def mock(directory, variant):
                                "PASS opt-in lower guard", "PASS opt-in first marker",
                                "PASS opt-in last marker", "PASS opt-in disarm restores origin"])
                 results.update(extended_events=2560,extended_guard=2048)
-            if variant in ("state-pack-decode-short","state-pack-loss-decode-short"):
+            if variant in ("state-pack-decode-short","state-pack-loss-decode-short","state-phase-decode-short"):
                 expect.extend("PASS packed "+s for s in (
                     "origin","one pad and marker","pad","odd marker header","arbitrary marker",
                     "odd full","last odd marker","no partial pair","even full","last even marker",

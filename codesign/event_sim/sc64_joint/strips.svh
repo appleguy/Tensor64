@@ -65,7 +65,7 @@ task automatic strip_suite;
     card.use_service=1;
     if (!handoff_file) rp_trace_begin(11);
     else if ($value$plusargs("CAPTURE=%d",handoff_mode)) begin
-        if (!(handoff_mode inside {0,11,203})) $fatal(1,"invalid readout capture");
+        if (!(handoff_mode inside {0,11,203,235})) $fatal(1,"invalid readout capture");
         frame_arm(handoff_mode);
     end
     rp_origin=cyc; rp_live=1; frame_mode=1;

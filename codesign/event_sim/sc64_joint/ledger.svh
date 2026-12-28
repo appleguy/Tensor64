@@ -69,7 +69,7 @@ task ledger_suite;
     frame_mode=handoff_file!=0 || $test$plusargs("FRAME");
     if (handoff_file) capture=0;
     if ($value$plusargs("RAM_TRACE=%d",capture) && !(capture inside {0,11})
-        && !(frame_mode && (capture==75 || capture==139))) $fatal(1,"invalid layer trace configuration");
+        && !(frame_mode && (capture inside {75,139,203,233,235}))) $fatal(1,"invalid layer trace configuration");
     if (frame_mode && (capture<0 || follow_mode || $test$plusargs("FAIL_JOB=") ||
         $test$plusargs("FIXED"))) $fatal(1,"invalid frame controls");
     if (handoff_file) begin
@@ -283,6 +283,10 @@ task ledger_suite;
             $fatal(1,"incorrect handoff cursor");
         $display("FRETURN,%0d,%0d,%0d,%0d",cyc,card.stops,card.cmds,dut.sd_list_inst.head);
         if (handoff_mode>=0) handoff_read();
+    end else if (frame_mode && (capture inside {203,233,235})) begin
+        if (frame_after) $fatal(1,"diagnostic layer must end at close marker");
+        handoff_mode=capture;
+        handoff_read();
     end else if (frame_mode) frame_read(capture);
     pw32(32'h1fff_0050,0);
     arm(0);

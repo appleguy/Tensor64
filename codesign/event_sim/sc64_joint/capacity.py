@@ -16,13 +16,19 @@ import sys
 OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
            "quiet-decode", "quiet-decode-short", "state-decode", "state-decode-short",
            "state-window-decode-short", "state-time-decode-short", "state-pack-decode-short",
-           "state-pack-loss-decode-short")
+           "state-pack-loss-decode-short", "state-phase-decode-short")
 
 
 def edits(option):
     """Return exact, non-overlapping changes for each original Image C source."""
     if option not in OPTIONS:
         raise ValueError(option)
+    if option == "state-phase-decode-short":
+        if __package__:
+            from .sd_phases import instrument
+        else:
+            from sd_phases import instrument
+        return instrument(edits("state-pack-loss-decode-short"))
     files = {}
     if option.startswith("quiet"):
         # Disconnect the trace writer, not trace_off (also the list disarm).
@@ -301,7 +307,7 @@ def bench(text, option):
         ok("time15 last marker", h16 === 16'd2046);
         prd(32'h1FFF_001C, st);
         ok("time15 disarm restores origin", st === 16'h0800);""")
-    if option in ("state-pack-decode-short","state-pack-loss-decode-short"):
+    if option in ("state-pack-decode-short","state-pack-loss-decode-short","state-phase-decode-short"):
         checks.append("""        pwr(32'h1FFE_1006, 16'h4477);
         pwr(32'h1FFE_2FFE, 16'h9c4f);
         pwr(32'h1FFF_001C, 16'h54CB);
