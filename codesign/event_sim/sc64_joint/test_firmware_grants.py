@@ -5,6 +5,7 @@ import unittest
 
 from .firmware_grants import BUS, PAGE, replay, vectors, witness
 from .firmware_planner import planner
+from .firmware_grants_score import debit
 from .test_firmware_planner import sample
 
 
@@ -29,6 +30,15 @@ class GrantProbes(unittest.TestCase):
         self.assertEqual(plan[-2][-2:], (BUS+PAGE+204*512, 511111))
         self.assertEqual(plan[-1][2], 4)
         self.assertEqual(runs[key]["callbacks"], 2)
+
+    def test_positive_excess_only(self):
+        s = dict(run=0, lba=101, addr=BUS, width=30, stores=7680, visits=960, start=1,
+                 ready=101, returned=110, under=0, stops=0)
+        active = dict(s, start=200, ready=332, under=16)
+        self.assertEqual(debit(s, active)["count"], 15)
+        self.assertEqual(debit(s, dict(active, ready=290))["count"], 0)
+        with self.assertRaisesRegex(ValueError, "unmatched"):
+            debit(s, dict(active, addr=BUS+PAGE))
 
     def test_never_debit_an_unseen_launch(self):
         source, manifest, _ = sample()
