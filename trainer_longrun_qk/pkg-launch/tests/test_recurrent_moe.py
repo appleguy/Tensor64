@@ -89,10 +89,30 @@ class RecurrentMoETest(unittest.TestCase):
         torch.testing.assert_close(values[0], values[1], rtol=0, atol=0)
         torch.testing.assert_close(values[0], values[5], rtol=0, atol=0)
 
-    def test_context_limit(self):
-        model = RecurrentMoE(replace(self.cfg, max_seq_len=4))
-        with self.assertRaisesRegex(ValueError, "exceeds 4 tokens"):
-            model(self.tokens)
+    def test_console_and_pc_context_limits(self):
+        for layout, factory in (("haidass", Config.haidass), ("v6", Config.v6)):
+            for profile, cap in ((Config.console(layout), 128), (factory(), 512)):
+                with self.subTest(layout=layout, cap=cap):
+                    self.assertEqual(profile.max_seq_len, cap)
+                    self.assertEqual((profile.q_heads, profile.kv_heads),
+                                     (factory().q_heads, factory().kv_heads))
+                    model = RecurrentMoE(replace(profile, vocab=16, width=16, head_dim=4,
+                                                 dense_width=24, expert_width=12, experts=4, top=2))
+                    self.assertEqual(model.generation_budget(cap), 0)
+                    self.assertEqual(model.generation_budget(cap - 7), 7)
+                    self.assertEqual(model.generation_budget(cap - 7, 5), 5)
+                    self.assertEqual(model.generation_budget(cap - 7, 7), 7)
+                    with self.assertRaisesRegex(ValueError, "remaining 7 IDs"):
+                        model.generation_budget(cap - 7, 8)
+                    with self.assertRaisesRegex(ValueError, "remaining 0 IDs"):
+                        model.generation_budget(cap, 1)
+                    with self.assertRaisesRegex(ValueError, "Prompt must contain"):
+                        model.generation_budget(cap + 1)
+                    with self.assertRaisesRegex(ValueError, f"exceeds {cap} tokens"):
+                        model(torch.zeros((1, cap + 1), dtype=torch.long))
+                    with torch.no_grad():
+                        logits, _, _ = model(torch.zeros((1, cap), dtype=torch.long))
+                    self.assertEqual(logits.shape, (1, cap, 16))
 
     def test_exact_lexical_hits_and_reset(self):
         memory = self.model.lexical
