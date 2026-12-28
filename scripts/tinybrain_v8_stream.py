@@ -304,10 +304,12 @@ def exchange(receiver, program, launch_publisher, image=NATIVE, *,
     """Run the two pipes from an operator's caller, with no direct device I/O.
 
     The receiver reads a fixed-size source frame first. Its verified session
-    must send READY before the publisher is launched. The final JSON is small,
-    and covers the independent post-inventory and idle handback too.
+    must send READY before the publisher is launched. The operator verifies
+    the file after publisher EOF, within the same transfer deadline. Reserve
+    return_seconds for the subsequent inventory, idle and final JSON.
     """
     started = monotonic()
+    end = started
     try:
         with _timed(receiver.stdin, started + start_seconds) as tx:
             _write(tx, program)
@@ -324,7 +326,9 @@ def exchange(receiver, program, launch_publisher, image=NATIVE, *,
         receiver.stdin = None
         # Even a producer failure can leave a partial file. Let the operator
         # record its state, without a second attempt or an implicit reset.
-        out, _ = _complete(receiver, return_seconds)
+        # The last byte in the upload pipe does not finish the Mac's
+        # readback. Give it the unspent budget without restarting the clock.
+        out, _ = _complete(receiver, max(0, end - monotonic()) + return_seconds)
     if receiver.returncode:
         raise StreamError(f"operator session exit {receiver.returncode}, inspect the manifest")
     try:

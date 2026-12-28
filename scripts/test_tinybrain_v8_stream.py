@@ -185,7 +185,31 @@ class StreamTests(unittest.TestCase):
                     with self.assertRaises(v8.StreamError):
                         run()
                 else:
-                    self.assertEqual(run()["publisher"], receipt)
+                    with mock.patch.object(v8, "monotonic", return_value=300), \
+                            mock.patch.object(v8, "_complete", wraps=v8._complete) as complete:
+                        self.assertEqual(run()["publisher"], receipt)
+                        # The operator still owns the full download and handback.
+                        complete.assert_called_with(client, 1800 + 720)
+
+    def test_upload_eof_keeps_only_unspent_readback_time_plus_return(self):
+        cmd = ("import sys; assert sys.stdin.buffer.read(3)==b'abc'; "
+               "print('T64-V8-READY',flush=True); assert not sys.stdin.buffer.read()")
+        for upload, expected in ((120, 2400), (1799, 721), (1801, 720)):
+            now = [0]
+            def finish(*args, **kwargs):
+                now[0] += upload
+                raise v8.StreamError("unconfirmed upload")
+            with self.subTest(upload=upload), subprocess.Popen(
+                    [sys.executable, "-B", "-c", cmd], stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE) as client, mock.patch.object(
+                    v8, "monotonic", side_effect=lambda: now[0]), mock.patch.object(
+                    v8, "send_export", side_effect=finish), mock.patch.object(
+                    v8, "_complete", wraps=v8._complete) as complete:
+                with self.assertRaisesRegex(v8.StreamError, "unconfirmed upload"):
+                    v8.exchange(client, b"abc", lambda: None, self.image,
+                                stream_seconds=1800, return_seconds=720)
+                complete.assert_called_once_with(client, expected)
+                self.assertEqual(client.returncode, 0)
 
     def test_download_requires_exact_stat_and_hash(self):
         @contextmanager
