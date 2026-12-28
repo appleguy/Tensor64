@@ -132,15 +132,17 @@ class PlannedChain(GroupChain):
 
     def issue_sd(self):
         if self.sd is not None or self.pi is not None or self.next_sd == len(self.batches):
+            if self.detail is not None and self.next_sd < len(self.batches):
+                self.stats["denied_sd_pi_owner" if self.pi else "denied_sd_inflight"] += 1
             return
         group = self.batches[self.next_sd]
         i = group.indexes[0]
         if i > self.consumer:
-            if self.plan.issue == "demand":
-                return
-            if self.plan.issue == "drained" and self.next_pi <= self.consumer:
-                return
-            if self.plan.issue == "next" and i > self.consumer+1:
+            if (self.plan.issue == "demand" or
+                    self.plan.issue == "drained" and self.next_pi <= self.consumer or
+                    self.plan.issue == "next" and i > self.consumer+1):
+                if self.detail is not None:
+                    self.stats["denied_sd_issue_policy"] += 1
                 return
         start = self.now
         super().issue_sd()
@@ -166,13 +168,18 @@ class PlannedChain(GroupChain):
     def issue_pi(self):
         i = self.next_pi
         if self.pi is not None or i >= len(self.calls) or i not in self.ready:
+            if self.detail is not None and i < len(self.calls):
+                self.stats["denied_pi_inflight" if self.pi else "denied_pi_source"] += 1
             return
         if i > self.consumer:
-            if self.plan.pi == "demand":
+            if self.plan.pi == "demand" or (self.plan.pi == "local" and (
+                    i != self.consumer+1 or self.calls[i].boundary != "within"
+                    or not self.steps.get(self.calls[self.consumer].index, 1))):
+                if self.detail is not None:
+                    self.stats["denied_pi_issue_policy"] += 1
                 return
-            if self.plan.pi == "local" and (i != self.consumer+1 or
-                    self.calls[i].boundary != "within" or not self.steps.get(self.calls[self.consumer].index, 1)):
-                return
+        if self.detail is not None and len(self.rdram) >= self.landings:
+            self.stats["denied_pi_live_landing"] += 1
         prior = self.sd
         acquire = self.now
         super().issue_pi()
@@ -554,6 +561,20 @@ OBJECTIVES = ("partial", "worst", "sd", "pi", "starts", "submissions", "occupanc
               "service", "carry_ticks", "seam_ticks")
 
 
+def _phase_account(stats):
+    """Partition foreground costs. Denied calls count opportunities, never durations."""
+    costs = {k:stats[k] for k in ("work","sd_submit","sd_exposed","resident_host",
+                                  "pi_nonwire","pi_exposed","checks","sector_copy_count",
+                                  "cpu_stretch","seam_fee")}
+    if sum(costs.values()) != stats["io"]+stats["work"]:
+        raise ValueError("foreground accounting mismatch")
+    return dict(foreground_ticks=costs,
+                parallel_ticks={k:stats[k] for k in ("sd_service","sd_hidden","sd_stretch",
+                                                     "wire","pi_hidden","pi_math_overlap")},
+                denied_attempts={**{k:n for k,n in stats.items() if k.startswith("denied_")},
+                                 "denied_sd_live_page":stats["cart_limited"]})
+
+
 def certify(program, plan, orders):
     """Replay the actual uncompressed callbacks, including last use and carry.
 
@@ -567,7 +588,9 @@ def certify(program, plan, orders):
         peaks = Counter()
         examples = {}
         published = {}
-        for phase in source.parts.values():
+        phases = {}
+        for name, phase in source.parts.items():
+            measurements = Counter()
             for chunk in chains(phase, v.scope):
                 events = []
                 machine = PlannedChain(chunk, source.clocks, source.retained, order, v.policy,
@@ -575,6 +598,7 @@ def certify(program, plan, orders):
                                        steps=source.steps if v.physical_fences else {}, trace=events,
                                        legacy_carry=v.legacy_carry)
                 clocks = machine.run()
+                measurements.update(clocks)
                 checked = buffer_timeline.verify(events, chunk, plan, program.budget, source.retained,
                                                  source.addresses, program.transfers, SECTOR)
                 total.update(checked["counts"])
@@ -595,6 +619,7 @@ def certify(program, plan, orders):
                         raise ValueError("resident address reused")
                     else:
                         published[addr] = (c.sector,c.sectors)
+            phases[name] = _phase_account(measurements)
         total["io"] += source.background[order]
         total["work"] += source.other_work//v.policy.cpu_speed
         total["sd_bytes"] += source.bytes_outside
@@ -609,7 +634,12 @@ def certify(program, plan, orders):
                               ("sd_bytes","sd_bytes"), ("hit","resident_hits"), ("fill","cold_fill")):
             if total[got] != reference[expected]:
                 raise ValueError(f"unfolded replay differs: {got}={total[got]} vs {reference[expected]}")
-        proof.append(dict(totals=dict(total), peaks=dict(peaks), examples=examples))
+        outside = dict(io=source.background[order],work=source.other_work//v.policy.cpu_speed)
+        if (sum(sum(p["foreground_ticks"].values()) for p in phases.values())
+                + sum(outside.values()) != total["io"]+total["work"]):
+            raise ValueError("phase ledger does not cover full modeled schedule")
+        proof.append(dict(totals=dict(total), peaks=dict(peaks), examples=examples,
+                          phases=phases, outside_projection_ticks=outside))
     return proof
 
 

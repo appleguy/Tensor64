@@ -51,7 +51,8 @@ def replace_trace(trace,original,plan):
                 readout=plan["stats"],
                 coverage_note=trace["coverage_note"]+" "+plan["evidence"])
     result["resources"]=validate(result)
-    return result
+    from .v6_attribution import annotate
+    return annotate(result)
 
 
 def calibrate(prior,panel):

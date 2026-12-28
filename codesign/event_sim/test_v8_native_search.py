@@ -36,6 +36,11 @@ class Search(unittest.TestCase):
                 source, case = model(name)
                 program = s.compile_program(source, budget(), case)
                 score = s.search(program, exhaustive=True)
+                witness = score["witness"][0]
+                clocks = witness["phases"]["sample"]
+                self.assertEqual(sum(clocks["foreground_ticks"].values()),score["best"]["partial"])
+                self.assertIn("denied_sd_live_page",clocks["denied_attempts"])
+                self.assertEqual(clocks["parallel_ticks"]["wire"],score["best"]["wire"])
                 for cart, ram in budget().dimensions(len(jobs)):
                     answer = score["allocations"][f"{cart}x{ram}"]
                     floor, _ = oracle(jobs, cart, ram, check)

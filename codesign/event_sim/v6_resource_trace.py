@@ -253,7 +253,8 @@ def export(result,arm):
                                      "attention operations. Internal stage durations are estimates.")
         trace["coverage_note"]+=(" Full-band CPU/RSP reservations include reduction and internal waits. "
                                 "Physical projection measurements constrain whole calls only.")
-    return trace
+    from .v6_attribution import annotate
+    return annotate(trace)
 
 
 if __name__=="__main__":

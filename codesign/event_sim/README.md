@@ -84,6 +84,34 @@ host also runs the [reader adapter](buffer_reader.py). Recheck it with
 no timing data. `public`, `packed` and `replay` forward to the corresponding
 graph, T1 and trace CLIs. A trace replay reproduces observations.
 
+## Locate V6 waits and headroom
+
+The resource exporter, signed readout replacement and first-readout calendar
+write `attribution` automatically. Run the same sweep on a saved trace with
+
+```sh
+python3 -m codesign.event_sim gaps trace.json --against control.json --intervals windows.jsonl
+```
+
+Both options are independent. The interval file must be new. Each line uses
+source ticks, zero-based span indices and `wait:<resource>` indices into
+`waits`. Follow the wait back to its required HEAD, release and confidence.
+Totals, phases and layers use milliseconds. Sum each resource separately.
+Concurrent wait and overlap tables describe the same elapsed time. A blank
+lane can mean missing instrumentation, an unavailable input or a genuinely
+free resource. Only explicit wait dependencies support a causal claim.
+
+`--against` checks the prediction, routes and output bytes. Positive
+`ms_removed` means less time in a state. Inspect new waits alongside the
+work freed even at equal elapsed time. For signed strips, `--suite score.json`
+applies the output-only probe to later decisions of the matching suite.
+It changes neither prompt costs nor stopping. The 10% perturbation uses
+estimated PI windows and gives a sensitivity, not a measured speedup.
+
+The separate native planner records foreground and overlapping ticks plus
+denied issue attempts by phase in each selected plan's replay witness.
+Attempt counts identify constraints and do not measure stall duration.
+
 ## Replay the v6 dense head and expert chains
 
 Use [resident history](image_c_sd_resident_history.py) to price the same

@@ -197,7 +197,8 @@ def calendar(head, record, service, endpoints, *, tariff=None):
     wall.sort()
     if wall[0][0] or wall[-1][1] != ticks or any(a[1] != b[0] for a,b in zip(wall, wall[1:])):
         raise ValueError("first-readout wall has a gap or duplicate charge")
-    return trace
+    from .v6_attribution import annotate
+    return annotate(trace)
 
 
 def donor_details(base, endpoints):

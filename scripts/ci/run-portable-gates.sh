@@ -11,6 +11,8 @@ python3 -B -m unittest \
   codesign.event_sim.test_buffer_challenge \
   codesign.event_sim.test_buffer_stream \
   codesign.event_sim.test_reader_challenge \
+  codesign.event_sim.test_v6_attribution \
+  codesign.event_sim.test_v6_first_readout_trace \
   codesign.event_sim.test_t1_forecast_pages \
   codesign.event_sim.test_cart_regions \
   codesign.event_sim.test_v8_native_search \
