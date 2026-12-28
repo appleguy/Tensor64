@@ -1,0 +1,68 @@
+"""Score a stock versus whole-band b18 pair from saved capture receipts."""
+
+import json
+import sys
+
+from .v6_answer_price import _delta
+from .v6_stream_price import HZ, score
+
+FORECAST = {"geometry_matched_s": 8.721, "shape_projected_s": 65.687}
+
+
+def compare(stock, whole, idle):
+    if (stock["target"], whole["target"]) != ("tinybrain-answer", "tinybrain-answer-q4"):
+        raise ValueError("expected stock TBA followed by ordinary-SD TBAQ")
+    if (whole["action"] != "capture" or whole["terminal"] != whole["result"]["terminal"]
+            or idle["target"] != "idle" or idle["action"] != "restore"
+            or idle["status"] != "complete" or idle["evidence"] != "physical-capture"
+            or idle["terminal"] != "SAVE_DMA_COMPLETE,DONE" or not idle["result"]["idle"]
+            or not idle["readback_verified"] or idle["sram_before"] != whole["sram_after"]
+            or idle["sram_after"] != idle["sram_before"]):
+        raise ValueError("expected verified TBAQ capture followed by verified idle")
+
+    a, b = score(stock), score(whole)
+    if (a["prompt"] != b["prompt"] or a["ids"] != b["ids"]
+            or not all(run["completed_sd_answer"] and run["reference"]["ids_equal"]
+                       and run["reference"]["bytes_equal"] for run in (a, b))
+            or [r["output_hex"] for r in a["choices"]] != [r["output_hex"] for r in b["choices"]]):
+        raise ValueError("stock and TBAQ must match the archived path through natural stop")
+
+    phases = {key: _delta(row, b["phases"][key]) for key, row in a["phases"].items()}
+    decisions = [{key: _delta(x[key], y[key]) for key in ("decision", "piece")}
+                 for x, y in zip(a["choices"], b["choices"], strict=True)]
+    wall = a["total_ticks"] - b["total_ticks"]
+    reads = sum(p["read_ticks"] for p in phases.values())
+    def traffic_matches(row):
+        return row["calls"] == row["sectors"] == 0
+
+    metrics = dict(
+        matching_ids=len(a["ids"]),
+        total_saved_s=wall/HZ,
+        inference_saved_s=(a["infer_ticks"]-b["infer_ticks"])/HZ,
+        all_read_saved_s=reads/HZ,
+        outside_read_saved_s=(wall-reads)/HZ,
+        same_callback_totals=int(all(map(traffic_matches, phases.values()))
+                                 and all(traffic_matches(row) for d in decisions for row in d.values())),
+        **FORECAST,
+    )
+    for name, row in phases.items():
+        for key in ("ticks", "read_ticks", "other_ticks"):
+            metrics[f"{name}_{key.removesuffix('_ticks')}_saved_s" if key != "ticks"
+                    else f"{name}_wall_saved_s"] = row[key]/HZ
+        for key in ("calls", "bytes"):
+            metrics[f"{name}_{key}_delta"] = row[key]
+    for index, row in enumerate(decisions):
+        for kind, delta in row.items():
+            for key, label in (("ticks", "wall"), ("read_ticks", "read"), ("other_ticks", "other")):
+                metrics[f"id{index}_{kind}_{label}_saved_s"] = delta[key]/HZ
+    for name, predicted in FORECAST.items():
+        metrics[f"prefill_outside_read_minus_{name}"] = phases["prefill"]["other_ticks"]/HZ-predicted
+    return dict(stock=a, whole_band=b, idle=idle["terminal"], hz=HZ, phase_deltas=phases,
+                decision_deltas=decisions, metrics=metrics,
+                scope="Stock minus whole-band, matched b18 through EOS. Read callback time is nested "
+                      "in wall and includes SD, PI, and host activity. Equal totals do not identify "
+                      "individual extents. Outside-read time includes cache and other CPU/SDK work.")
+
+
+if __name__ == "__main__":
+    print(json.dumps(compare(*json.load(sys.stdin)), indent=2, allow_nan=False))

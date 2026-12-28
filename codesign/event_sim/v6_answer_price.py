@@ -52,13 +52,18 @@ def _reads(r, phases, fast):
     return arms, used
 
 
-def answer(r, *, fast=False):
+def answer(r, *, fast=False, whole_band=False):
     """Score a decoded, provenance-checked physical b18 answer or explicit cap."""
     end, boot = r["end"], r["boot"]
     stop = end["reason"] == "stop"
     n = end["generated"]
     expected = decoder.FAST_BOOT if fast else decoder.BOOT
     terminal = decoder.FAST_END_PREFIX if fast else decoder.END_PREFIX
+    if whole_band:
+        if fast:
+            raise ValueError("whole-band fixture uses ordinary SD")
+        expected = dict(decoder.BOOT, build="tbaq28")
+        terminal = decoder.Q4_END_PREFIX
     terminal += ",".join(f"{k}={end[k]}" for k in decoder.END_FIELDS.split())
     if (r["mode"] != "sd" or end["mode"] != "sd" or r["units"] != "Count"
             or terminal != r["terminal"]
