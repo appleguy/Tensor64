@@ -53,7 +53,7 @@ def launch(build, item):
     return run(build, plan, cost, follow=mode)
 
 
-def read_chain(plan, text, mode):
+def read_chain(plan, text, mode, *, service=None):
     result = decode(plan, text)
     costs = records(text, "RCOST", ("n", "cost"))
     chain, = records(text, "RCHAIN", ("cmds", "stops", "joins", "mode", "retained"))
@@ -61,7 +61,8 @@ def read_chain(plan, text, mode):
     eligible = [i for i, (a, b) in enumerate(zip(plan.writes, plan.writes[1:]), 1)
                 if a.sectors >= 2 and b.sectors >= 2 and a.lba+a.sectors == b.lba < 2**32]
     expected = eligible if mode[0] else []
-    if (costs != [dict(n=i, cost=SERVICE) for i in range(len(plan.writes))]
+    wanted = [SERVICE]*len(plan.writes) if service is None else service
+    if (len(wanted) != len(plan.writes) or costs != [dict(n=i, cost=n) for i,n in enumerate(wanted)]
             or (chain["mode"], chain["retained"]) != mode
             or [e["head"] for e in events] != expected
             or chain["joins"] != len(expected)

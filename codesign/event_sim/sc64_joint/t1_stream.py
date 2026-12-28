@@ -135,7 +135,7 @@ def evaluate(leases, mode):
     return elapsed, extra, order
 
 
-def plan(leases, mode, label="t1"):
+def plan(leases, mode, label="t1", *, separate_sources=False):
     """Synthesize card data only. Reuse packed placement and exact PI cuts."""
     _, extra, order = evaluate(leases, mode)
     cut = strategy(mode)
@@ -144,7 +144,8 @@ def plan(leases, mode, label="t1"):
         l = leases[index]
         first = len(writes)
         ends = []
-        base = 7000 + index*TOTAL
+        # A one-sector spacer keeps a continuation trial inside each expert.
+        base = 7000 + index*(TOTAL+int(separate_sources))
         cursor = l.ready_B
         if cursor != SIZE:
             if cursor == 0:

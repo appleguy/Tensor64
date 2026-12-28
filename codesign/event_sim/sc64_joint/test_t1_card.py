@@ -43,6 +43,14 @@ class CardTest(unittest.TestCase):
                 self.assertAlmostEqual(returns[-1],row["media_s"])
                 self.assertEqual(row["joins"],0 if fraction is None else 13)
 
+    def test_separated_native_sources(self):
+        # A cold following rank must not merge with its synthetic neighbor.
+        p = plan(self.leases, "both", separate_sources=True)
+        eligible = sum(a.lba+a.sectors==b.lba for a,b in zip(p.writes,p.writes[1:]))
+        self.assertEqual(eligible, 13)
+        self.assertEqual(eligible,price_wave(self.leases,self.fast,"both",0,2)["joins"])
+        self.assertEqual(sum(w.sectors for w in p.writes),1040*3+256)
+
     def test_no_join_at_a_forecast_boundary(self):
         row = price_wave(self.leases[0:1],self.fast,"both",50,1)
         self.assertEqual(row["joins"],4)
