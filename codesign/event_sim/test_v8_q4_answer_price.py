@@ -2,7 +2,7 @@
 import unittest
 
 from scripts.test_tinybrain_answer import receipt
-from scripts.tinybrain_answer_log import verify_overlap, verify_q4
+from scripts.tinybrain_answer_log import verify_overlap, verify_q4, verify_serial
 from .test_v6_answer_price import panel
 from .v6_stream_price import PINS
 from .v8_q4_answer_price import compare
@@ -27,7 +27,7 @@ class WholeBandPair(unittest.TestCase):
             compare(panel((7,), (b"",)), whole, idle)
 
     def test_r3_receipt_and_matched_overlap_entry(self):
-        from .v8_q4_answer_price import compare_overlap
+        from .v8_q4_answer_price import compare_overlap, compare_serial
 
         q4 = "tinybrain-answer-q4"
         target = "tinybrain-answer-overlap"
@@ -75,3 +75,21 @@ class WholeBandPair(unittest.TestCase):
         bad_result = dict(observed, overlap=dict(observed["overlap"], idle=bad_idle))
         with self.assertRaisesRegex(ValueError, "failed teardown"):
             compare_overlap(control, dict(candidate, result=bad_result), idle)
+
+        serial_target = "tinybrain-answer-serial"
+        serial_raw = raw.replace("TBAO,", "TBAZ,").replace("tbao28", "tbaz28")
+        with self.assertRaisesRegex(ValueError, "unexpected asynchronous progress"):
+            verify_serial(serial_raw.splitlines())
+        serial_lines = serial_raw.replace("sd_polls=2,pi_polls=1,work=3,tail=4",
+                                          "sd_polls=0,pi_polls=0,work=0,tail=0").splitlines()
+        serial = dict(candidate, target=serial_target, state=serial_target,
+                      rom_zhash=PINS[serial_target], terminal=serial_lines[-1],
+                      result=verify_serial(serial_lines))
+        triplet = compare_serial(control, serial, idle, candidate, idle)
+        self.assertEqual(triplet["metrics"]["scheduling_total_saved_s"], 0)
+        self.assertEqual(triplet["serial_transport"]["waits"]["work"], 0)
+        other_lines = [r.replace("kind=expert,offers=1", "kind=expert,offers=2")
+                       for r in serial_lines]
+        with self.assertRaisesRegex(ValueError, "staging differ in edges"):
+            compare_serial(control, dict(serial, result=verify_serial(other_lines)), idle,
+                           candidate, idle)

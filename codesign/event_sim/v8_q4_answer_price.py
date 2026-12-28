@@ -36,6 +36,32 @@ def compare_overlap(whole, overlap, idle):
     return pair
 
 
+def compare_serial(whole, serial, serial_idle, overlap, overlap_idle):
+    """Use two verified pairs to close the three-arm wall and traffic ledger."""
+    staged = _compare(whole, serial, serial_idle,
+                      targets=("tinybrain-answer-q4", "tinybrain-answer-serial"), forecast={})
+    scheduled = compare_overlap(whole, overlap, overlap_idle)
+    serial_transport = serial["result"]["overlap"]
+    for field in ("layout", "config", "traffic", "edges"):
+        if serial_transport[field] != scheduled["transport"][field]:
+            raise ValueError(f"serial and overlapped staging differ in {field}")
+    if any(not pair["metrics"]["same_callback_totals"] for pair in (staged, scheduled)):
+        raise ValueError("logical callback traffic differs across arms")
+    effects = ("total_saved_s", "all_read_saved_s", "outside_read_saved_s", "prefill_wall_saved_s",
+               "decode_wall_saved_s", "prefill_read_saved_s", "decode_read_saved_s")
+    metrics = {}
+    for name in effects:
+        whole_to_serial = staged["metrics"][name]
+        whole_to_overlap = scheduled["metrics"][name]
+        metrics[f"staging_{name}"] = whole_to_serial
+        metrics[f"scheduling_{name}"] = whole_to_overlap - whole_to_serial
+        metrics[f"combined_{name}"] = whole_to_overlap
+    return dict(serial_transport=serial_transport, whole_to_serial=staged, whole_to_overlap=scheduled,
+                metrics=metrics,
+                scope="Differences include associated code layout and control changes. Foreground "
+                      "callback brackets move with scheduling. DAT/PI occupancy is unmeasured.")
+
+
 def _compare(stock, whole, idle, *, targets, forecast):
     if (stock["target"], whole["target"]) != targets:
         raise ValueError("unexpected answer fixture pair")
@@ -94,7 +120,10 @@ def _compare(stock, whole, idle, *, targets, forecast):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--overlap", action="store_true", help="compare the TBAQ control to TBAO r3")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--overlap", action="store_true", help="compare the TBAQ control to TBAO r3")
+    modes.add_argument("--serial", action="store_true",
+                       help="compare TBAQ, TBAZ, TBAZ idle, TBAO r3 and TBAO idle")
     args = parser.parse_args()
-    scorer = compare_overlap if args.overlap else compare
+    scorer = compare_serial if args.serial else compare_overlap if args.overlap else compare
     print(json.dumps(scorer(*json.load(sys.stdin)), indent=2, allow_nan=False))

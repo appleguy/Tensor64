@@ -16,6 +16,7 @@ PINS = {
     "tinybrain-stage-fast": "bf44790bc24e7dcfba93e5a2585e6191212658c139b1844d31a4ff7aa54c33dd",
     "tinybrain-staging": "89326766856a1aa71bc28cdbc9446562ce87e9b94ad22b7751da31f3ed0bba5b",
     "tinybrain-answer": "d8dc36260a886b4ffc9bb67f6bdbd8c1c775a9e7bd1c2abb1ad755dcbf6fd329",
+    "tinybrain-answer-serial": "2ea5e973243361722344f42a2871632698e776966be1b4c981770e2be797724f",
     "tinybrain-answer-overlap": "06b2e5da1cbbb1baef9bc79c907d848095f5600d868ab4d9fb7b234bfa90bd93",
     "tinybrain-answer-q4": "8911be6b52a3b711b0b47b05a40c9d0f77617d63cdbfd2751fda82f1f2865af8",
     "tinybrain-answer-fast": "6708210d8ab80ddced9cc17055e28821b84fb3163c0d7c6d9a4af7e8d5cccd79",
@@ -1196,10 +1197,11 @@ def score(receipt):
     elif mode=="tinybrain-stage-fast":
         from .v8_stage_price import staging_fast
         result=staging_fast(r)
-    elif mode in ("tinybrain-answer", "tinybrain-answer-fast", "tinybrain-answer-q4", "tinybrain-answer-overlap"):
+    elif mode in ("tinybrain-answer", "tinybrain-answer-fast", "tinybrain-answer-q4", "tinybrain-answer-overlap",
+                  "tinybrain-answer-serial"):
         from .v6_answer_price import answer
         result=answer(r, fast=mode=="tinybrain-answer-fast", whole_band=mode=="tinybrain-answer-q4",
-                      overlap=mode=="tinybrain-answer-overlap")
+                      overlap=mode=="tinybrain-answer-overlap", serial=mode=="tinybrain-answer-serial")
     elif mode=="haidass-vocab-pipeline":
         from .haidass_vocab_price import pipeline
         result=pipeline(r, PINS[mode])

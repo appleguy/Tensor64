@@ -17,6 +17,8 @@ Q4_PREFIX = "TBAQ,"
 Q4_END_PREFIX = "TBAQ,END,"
 OVERLAP_PREFIX = "TBAO,"
 OVERLAP_END_PREFIX = "TBAO,END,"
+SERIAL_PREFIX = "TBAZ,"
+SERIAL_END_PREFIX = "TBAZ,END,"
 PROMPT = (31899, 4, 25, 3276, 692, 272, 22436, 17436, 859, 276, 2529, 764,
           272, 16345, 304, 18330, 2929, 31957, 25, 7, 25, 5, 25)
 BOOT = dict(build="tbans28", memory=8388608, context=128, prompt=len(PROMPT), model_bytes=239386336)
@@ -55,7 +57,7 @@ def _read(rows, tag, fields, prefix=PREFIX):
             raise ValueError(f"TBA wrong {tag} field {key}")
         if k in ("arm", "build", "name", "ids", "hex", "mode", "reason", "kind") or (tag == "PROMPT" and k == "id"):
             item[k] = value
-        elif prefix == OVERLAP_PREFIX and (tag == "CONFIG" or
+        elif prefix in (OVERLAP_PREFIX, SERIAL_PREFIX) and (tag == "CONFIG" or
                 (tag, k) in (("MAP", "scratch"), ("IDLE", "boot"), ("IDLE", "terminal"))):
             if not re.fullmatch(r"0x[0-9a-f]{8}", value):
                 raise ValueError(f"TBAO invalid hex field {k}")
@@ -169,8 +171,7 @@ def _transport(rows, mode, phases, tokens):
     return dict(reads=reads, fast=state, fast_used=used, fast_timing_usable=mode == "sd" and used)
 
 
-def _overlap(rows, mode, phases):
-    prefix = OVERLAP_PREFIX
+def _overlap(rows, mode, phases, prefix):
     layout = _read(rows, "MAP", "scratch page guard max enabled", prefix)
     config = _read(rows, "CONFIG", "rom dd isv", prefix)
     traffic = _read(rows, "IO", "model sectors sdk sdk_sectors sd sd_sectors pi pi_bytes", prefix)
@@ -185,11 +186,11 @@ def _overlap(rows, mode, phases):
     transport = dict(layout=layout, config=config, traffic=traffic,
                      edges=edges, waits=waits, idle=idle)
     if mode == "sd":
-        validate_overlap(transport, phases)
+        validate_overlap(transport, phases, serial=prefix == SERIAL_PREFIX)
     return dict(overlap=transport)
 
 
-def validate_overlap(transport, phases):
+def validate_overlap(transport, phases, *, serial=False):
     """Require a closed r3 transport ledger before admitting physical timing."""
     layout, config, traffic, edges, waits, idle = (
         transport[key] for key in ("layout", "config", "traffic", "edges", "waits", "idle")
@@ -209,6 +210,8 @@ def validate_overlap(transport, phases):
             or traffic["sd_sectors"] > layout["max"]*traffic["sd"]
             or any(sum(e[k] for e in edges.values()) != traffic[k] for k in ("sd", "pi"))):
         raise ValueError("TBAO inconsistent logical or staged traffic")
+    if serial and any(waits[key] for key in ("sd_polls", "pi_polls", "work", "tail")):
+        raise ValueError("TBAZ unexpected asynchronous progress")
     if waits["drain"] > phases["cleanup"]["ticks"] or (
             waits["work"]+waits["tail"] > phases["prefill"]["ticks"]+phases["decode"]["ticks"]):
         raise ValueError("TBAO wait clocks exceed enclosing phases")
@@ -276,8 +279,8 @@ def _verify(lines, profile, *, prefix_override=None, build_override=None):
         tokens.append(token)
     clock = _read(rows, "CLOCK", "samples min sum format", prefix)
     transport = _transport(rows, mode, phases, tokens) if profile else {}
-    if prefix == OVERLAP_PREFIX:
-        transport = _overlap(rows, mode, phases)
+    if prefix in (OVERLAP_PREFIX, SERIAL_PREFIX):
+        transport = _overlap(rows, mode, phases, prefix)
     if rows or clock["samples"] != 64 or clock["sum"] < clock["samples"] * clock["min"]:
         raise ValueError("TBA extra rows or invalid meter calibration")
     ids = [tok["id"] for tok in tokens]
@@ -306,6 +309,11 @@ def verify_overlap(lines):
     return _verify(lines, False, prefix_override=OVERLAP_PREFIX, build_override="tbao28")
 
 
+def verify_serial(lines):
+    """Decode the matched ordinary-SD staged demand-only control."""
+    return _verify(lines, False, prefix_override=SERIAL_PREFIX, build_override="tbaz28")
+
+
 def verify_fast(lines):
     """Read the TBAF guest with both direct FAST and native read meters."""
     return _verify(lines, True)
@@ -313,7 +321,7 @@ def verify_fast(lines):
 
 if __name__ == "__main__":
     decoders = {PREFIX: verify, FAST_PREFIX: verify_fast,
-                Q4_PREFIX: verify_q4, OVERLAP_PREFIX: verify_overlap}
+                Q4_PREFIX: verify_q4, OVERLAP_PREFIX: verify_overlap, SERIAL_PREFIX: verify_serial}
     rows = [line for line in sys.stdin.read().splitlines() if line.startswith(tuple(decoders))]
     prefix = rows[0].partition(",")[0] + "," if rows else PREFIX
     print(json.dumps(decoders[prefix](rows), indent=2))
