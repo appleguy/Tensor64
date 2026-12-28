@@ -44,6 +44,7 @@ TERMINALS = {
     "v6-attention": v6_attention_log.END,
     "v6-consumer": v6_consumer_log.END,
     "v6-consumer-pi": v6_consumer_pi_log.END,
+    "v6-consumer-count": v6_consumer_pi_log.COUNT_END,
     "issue": q8_issue_log.END,
     "packet": q8_issue_log.END,
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
@@ -165,6 +166,8 @@ CHECKS = (
 
 
 def terminals(fixture):
+    if fixture == "v6-consumer-count":
+        return (v6_consumer_pi_log.COUNT_END, v6_consumer_pi_log.COUNT_FALLBACK)
     if fixture == "v6-consumer-pi":
         return (v6_consumer_pi_log.END, v6_consumer_pi_log.FALLBACK)
     if fixture == "pi-issue":
@@ -257,6 +260,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_consumer_log.verify(relevant)
     if fixture == "v6-consumer-pi":
         return v6_consumer_pi_log.verify(relevant)
+    if fixture == "v6-consumer-count":
+        return v6_consumer_pi_log.verify(relevant, count_probe=True)
     if fixture == "packet-scope":
         return q8_scope_log.verify(relevant)
     if fixture in ("issue", "packet"):

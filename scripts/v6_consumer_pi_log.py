@@ -11,6 +11,11 @@ PLAN = ("V6P,PLAN,shapes=gate4/dn4/dn6/head6,arms=iaai,cases=16,"
         "cart=0x10081000,dram=0x00600040,guard=64")
 END = "V6P,END,mode=image_c,cases=16,errors=0"
 FALLBACK = END.replace("image_c","fallback")
+COUNT_BOOT = BOOT.replace("v6pi27","v6cnt27")
+COUNT_ARMS = "iaaiaiia"
+COUNT_PLAN = PLAN.replace("arms=iaai,cases=16",f"arms={COUNT_ARMS},cases=32")
+COUNT_END = END.replace("cases=16","cases=32")
+COUNT_FALLBACK = COUNT_END.replace("image_c","fallback")
 SHAPES = dict(gate4=(28416,0xeec50e45),dn4=(18944,0x0e5bbbc5),
               dn6=(26880,0xc3364945),head6=(65536,0xa8d71dc5))
 IDLE = 0x972a1dc5
@@ -44,10 +49,43 @@ def observed(c,p,diagnostic=False):
         raise ValueError("terminal service bracket contradicts consumer")
 
 
-def verify(lines, *, diagnostic=False):
+def stamp(rows, c):
+    """Recompute the full partition in host arithmetic, including a Count wrap."""
+    names = "id start work_start tail_start end"
+    raw = rows[0] if rows else ""
+    r = read(rows, "STAMP", names)
+    if r["id"] != c["id"] or raw != "V6P,STAMP," + ",".join(
+            f"{key}={r[key]}" for key in names.split()):
+        raise ValueError("wrong Count stamp identity or format")
+    for key,left,right in (("issue","start","work_start"),("work","work_start","tail_start"),
+                           ("tail","tail_start","end"),("total","start","end")):
+        if (r[right]-r[left]) % 2**32 != c[key]:
+            raise ValueError(f"guest {key} disagrees with raw Count")
+    return r
+
+
+def microcheck(rows):
+    raw = rows[0] if rows else ""
+    cpu = read(rows,"COUNT_CPU","prid")
+    if raw != f"V6P,COUNT_CPU,prid=0x{cpu['prid']:08x}":
+        raise ValueError("invalid Count PRId")
+    probes = []
+    for nops in (0,1,2,4):
+        p = read(rows,"COUNT","nops samples minus1 equal plus1 other")
+        if (p["nops"] != nops or p["samples"] != 128 or
+                sum(p[k] for k in ("minus1","equal","plus1","other")) != 128):
+            raise ValueError("invalid Count microcheck")
+        probes.append(p)
+    return dict(count_cpu=cpu, count=probes)
+
+
+def verify(lines, *, diagnostic=False, count_probe=False):
+    if count_probe and diagnostic:
+        raise ValueError("accounting diagnosis is limited to v6pi27")
+    boot,plan,arms = (COUNT_BOOT,COUNT_PLAN,COUNT_ARMS) if count_probe else (BOOT,PLAN,"iaai")
     rows = deque(lines)
-    if len(rows)<2 or rows.popleft()!=BOOT or rows.popleft()!=PLAN:
-        raise ValueError("wrong v6pi27 build or geometry")
+    if len(rows)<2 or rows.popleft()!=boot or rows.popleft()!=plan:
+        raise ValueError("wrong v6cnt27 build or geometry" if count_probe else "wrong v6pi27 build or geometry")
     image,mode,supported = image_profile(rows,"V6P")
     preparation, profiles, cases = {}, {}, []
     for j,(name,(size,digest)) in enumerate(SHAPES.items()):
@@ -62,12 +100,17 @@ def verify(lines, *, diagnostic=False):
             raise ValueError("wrong profile order")
         check_profile(dict(p,**{"pass":j}),image,j)
         profiles[name] = p
-        for arm in "iaai":
+        for arm in arms:
             i = len(cases)
             count = size if arm=="a" else 0
-            c = read(rows,"CASE","id shape arm tiles bytes in out issue work act drain tail total")
+            names = "id shape arm tiles bytes in out issue work act drain tail total"
+            c = read(rows,"CASE",names + (" warm" if count_probe else ""))
             if not dict(case,id=i,arm=arm,bytes=count).items() <= c.items():
                 raise ValueError("wrong arm, geometry or order")
+            if count_probe:
+                if c["warm"] != int(i % 8 == 0):
+                    raise ValueError("wrong first-case warmup")
+                c["stamp"] = stamp(rows, c)
             c["pi"] = read(rows,"PI","id len end first last final busy busy_lo idle_hi")
             observed(c,c["pi"],diagnostic)
             q = read(rows,"CHECK","id raw logits guards words bad before after digest ok")
@@ -76,11 +119,12 @@ def verify(lines, *, diagnostic=False):
             if q != expected:
                 raise ValueError("data, oracle, guard or poison failed")
             cases.append(c)
-    terminal = END if supported else FALLBACK
+    extra = microcheck(rows) if count_probe else {}
+    terminal = (COUNT_END if supported else COUNT_FALLBACK) if count_probe else (END if supported else FALLBACK)
     if list(rows)!=[terminal]:
         raise ValueError("unmatched consumer PI terminal")
-    return dict(boot=BOOT,mode=mode,image=image,preparation=preparation,profiles=profiles,
-                cases=cases,terminal=terminal,timing_usable=supported and not diagnostic,units="Count")
+    return dict(boot=boot,mode=mode,image=image,preparation=preparation,profiles=profiles,
+                cases=cases,terminal=terminal,timing_usable=supported and not diagnostic,units="Count",**extra)
 
 
 # Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24
