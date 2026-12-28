@@ -103,11 +103,11 @@ int tb_project_dual(int (*source)(uint32_t, void *, size_t),
 """
 
 
-def answer(src, scratch):
+def answer(src, scratch, serial, name, build, prefix):
     target = (HERE / "target.inc").read_text().replace(
         "/* LEASE */", (HERE / "lease.inc").read_text())
     src = once(src, "int __wrap_cart_card_rd_dram(",
-               f"#define TB_SCRATCH {scratch:#x}u\n" +
+               f"#define TB_SCRATCH {scratch:#x}u\n#define TB_SERIAL {int(serial)}\n" +
                blob(AHEAD, "tinybrain_answer_ahead/ahead.h") + target +
                "\nint __wrap_cart_card_rd_dram(")
     src = once(src, "    unsupported = rc && !acquired && cart_type < 0;",
@@ -136,22 +136,25 @@ static uint64_t start(""")
     if (!idle_safe)
         for (;;) wait_ms(1000);
     bool ok = report(unsupported''')
-    return src.replace("TBA,", PREFIX + ",").replace("tbans28", BUILD).replace(
-        '"tinybrain_answer"', f'"{NAME}"')
+    return (src.replace("TBA,", prefix + ",").replace("TBAO,", prefix + ",")
+            .replace("tbans28", build).replace('"tinybrain_answer"', f'"{name}"'))
 
 
-def environment(scratch):
+def environment(scratch, serial=False):
+    name, build, prefix, mac = (NAME, BUILD, PREFIX, MAC) if not serial else (
+        "tinybrain_answer_serial", "tbaz28", "TBAZ",
+        "/Volumes/NVM/T64-build/tinybrain-answer-serial-20261228")
     code = blob(STOCK, "tinybrain_answer/run.py").split('if __name__ == "__main__":')[0]
-    rules = blob(STOCK, "tinybrain_answer/Makefile").replace("tinybrain_answer", NAME)
+    rules = blob(STOCK, "tinybrain_answer/Makefile").replace("tinybrain_answer", name)
     rules = once(rules, '--wrap=debug_assert_func_f',
                  '--wrap=debug_assert_func_f --wrap=disk_write '
                  '--wrap=cart_card_wr_dram --wrap=cart_card_wr_cart')
     code = once(code, 'rules = (HERE / "Makefile").read_text()', f"rules = {rules!r}")
     code = once(code, 'data=source(unit)', 'data=variant(unit)')
-    code = code.replace("tinybrain-answer-20261228", Path(MAC).name)
-    code = code.replace("tinybrain_answer.z64", f"{NAME}.z64")
-    code = code.replace("build/tinybrain_answer.elf", f"build/{NAME}.elf")
-    code = code.replace('"tinybrain_answer")', f'"{NAME}")').replace("TBA,", PREFIX + ",")
+    code = code.replace("tinybrain-answer-20261228", Path(mac).name)
+    code = code.replace("tinybrain_answer.z64", f"{name}.z64")
+    code = code.replace("build/tinybrain_answer.elf", f"build/{name}.elf")
+    code = code.replace('"tinybrain_answer")', f'"{name}")').replace("TBA,", prefix + ",")
     env = {"__name__": "stock", "__file__": str(N64 / "tinybrain_answer/run.py")}
     exec(code, env)
     units, source = env["UNITS"], env["source"]
@@ -159,7 +162,7 @@ def environment(scratch):
 
     def variant(unit):
         if unit == units["answer.o"]:
-            return answer(source(unit), scratch)
+            return answer(source(unit), scratch, serial, name, build, prefix)
         if unit == units["sc64aux.o"]:
             aux = source(unit)
             return once(aux, "    switch (message) {", """    extern bool tb_overlap_aux_can_handoff(void);
@@ -178,7 +181,7 @@ def environment(scratch):
     return env
 
 
-def host(env, output):
+def host(env, output, serial):
     source = env["source"]
     units = env["UNITS"]
     stock = source(units["answer.o"])
@@ -199,7 +202,7 @@ bool tb_overlap_reader(int (*reader)(uint32_t, void *, size_t))
         if key == "HOOK":
             value = "extern bool tb_overlap_reader" + value
         mock = once(mock, f"/* {key} */", value)
-    code = ("#define TB_V8\n" + env["variant"](units["tinybrain.o"]) +
+    code = (f"#define TB_V8\n#define TB_SERIAL {int(serial)}\n" + env["variant"](units["tinybrain.o"]) +
             source(N64 / "tinybrain/sectors.h") +
             blob(AHEAD, "tinybrain_answer_ahead/ahead.h") + mock +
             "\n#define initialized vocab_initialized\n" + source(units["vocab.o"]))
@@ -221,14 +224,15 @@ def main():
     ap.add_argument("--scratch", type=lambda x: int(x, 0), default=0,
                     help="explicitly assigned cart offset of two exclusive 128 KiB pages")
     ap.add_argument("--output", type=Path, help="temporary host test executable")
+    ap.add_argument("--serial", action="store_true", help="issue staged reads only at demand")
     args = ap.parse_args()
     if args.scratch and (args.scratch % 0x20000 or not 0x400000 <= args.scratch <= 0x37c0000):
         ap.error("scratch must cover two aligned SDRAM pages outside the ROM and reserved upper cart")
-    env = environment(args.scratch)
+    env = environment(args.scratch, args.serial)
     if args.action == "host":
         if not args.output:
             ap.error("host requires --output")
-        host(env, args.output)
+        host(env, args.output, args.serial)
     else:
         env[args.action]()
 

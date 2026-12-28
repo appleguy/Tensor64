@@ -1,5 +1,9 @@
 /* One SC64 SD command and one PI read may be live, on different pages.
  * Backend status and command operations must be called at PI idle. */
+#ifndef TB_SERIAL
+#define TB_SERIAL 0
+#endif
+
 enum { PAGE = 0x20000, STAGE_SECTOR = 512, MAX_SECTORS = 254 };
 enum lease_state { EMPTY, SD, CART_READY, PI, RAM_READY };
 enum fault { NONE, BAD_PLAN, SD_FAILED, PI_FAILED, HAND_BACK };
@@ -123,7 +127,7 @@ static bool finish_pi(struct lease *owner)
 int tb_band_progress(bool terminal, bool paired_q4)
 {
     (void)paired_q4;
-    if (pending.state == EMPTY || pending.state == RAM_READY)
+    if (TB_SERIAL || pending.state == EMPTY || pending.state == RAM_READY)
         return 0;
     const uint64_t begin = tick();
     if (pending.state == PI) {
@@ -159,7 +163,7 @@ static int stock_read(void *dst, uint32_t lba, uint32_t n, bool direct)
     struct lease current = carried ? pending : (struct lease){
         {dst, lba, n}, SD, 0, LOCAL
     };
-    if ((!carried && !begin_sd(&current)) ||
+    if (((TB_SERIAL || !carried) && !begin_sd(&current)) ||
         (current.state == SD && !finish_sd(&current, true)))
         return -1;
     if (current.state != CART_READY && current.state != RAM_READY) {
@@ -171,7 +175,8 @@ static int stock_read(void *dst, uint32_t lba, uint32_t n, bool direct)
     if (plan.valid) {
         pending = (struct lease){plan.next, SD, current.page ^ 1u, plan.edge};
         plan.valid = false;
-        if (!begin_sd(&pending))
+        /* Serialized pending is a planned descriptor with no live owner. */
+        if (!TB_SERIAL && !begin_sd(&pending))
             return -1;
     }
     if (current.state == CART_READY &&

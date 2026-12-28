@@ -15,7 +15,7 @@ static void set_PI_interrupt(bool enabled) { (void)enabled; }
 static uint64_t now;
 static uint32_t selected_lba, writing, counts;
 static uint8_t cart[2][0x20000];
-static bool seen_source[2], seen_dst[2];
+static bool seen_source[2], seen_dst[2], record, demand;
 
 static uint64_t tick(void) { return ++now; }
 
@@ -54,7 +54,10 @@ static bool stock_sd_select(uint32_t lba)
 static void stock_sd_start(uint32_t addr, uint32_t n)
 {
     assert(!mock_sd && !mock_pi);
+    assert(!TB_SERIAL || demand);
     writing = addr, counts = n;
+    if (record)
+        printf("SD lba=%u sectors=%u cart=%08x\n", selected_lba, n, addr);
     mock_sd = sd_busy_once = true;
 }
 
@@ -88,6 +91,10 @@ static bool stock_pi_start(void *dst, uint32_t addr, unsigned bytes)
     const int id = tb_landing_id(dst, bytes);
     assert(page < 2 && id >= 0 && bytes <= 254 * 512u);
     assert(!mock_sd || writing != addr);
+    assert(!TB_SERIAL || (demand && !mock_sd));
+    if (record)
+        printf("PI page=%u landing=%d offset=%zu bytes=%u\n", page, id,
+               (size_t)((uint8_t *)dst - (id ? band_extra.data : buffer)), bytes);
     assert(addr == 0x12000200 + page * 0x20000);
     seen_source[page] = seen_dst[id] = true;
     dma.dst = dst;
@@ -115,7 +122,11 @@ int tb_overlap_offer(struct ahead_request a, struct ahead_request b, unsigned ed
 }
 static int sectors(uint32_t lba, void *dst, uint32_t n)
 {
-    return stock_read(dst, lba, n, dst != disk.bounce);
+    demand = true;
+    const int rc = stock_read(dst, lba, n, dst != disk.bounce);
+    if (TB_SERIAL && !rc) assert(!mock_sd && !mock_pi);
+    demand = false;
+    return rc;
 }
 static int tb_sd_read_at(uint32_t offset, void *dst, size_t n)
 {
@@ -148,7 +159,10 @@ int main(void)
     scratch = 0x02000000;
     memset(cart, 0x5d, sizeof cart);
     assert(tb_overlap_guards(true));
+    record = true;
     run_bands(c, d);
+    record = false;
+    if (TB_SERIAL) assert(!stats.sd_poll && !stats.pi_poll && !stats.work && !stats.tail);
     assert(tb_overlap_guards(false));
     assert(!memcmp(a, c, sizeof a) && !memcmp(b, d, sizeof b));
     assert(stats.offers[EXPERT_EDGE] == 1 && stats.sd[EXPERT_EDGE] == 1 && stats.pi[EXPERT_EDGE] == 1);
@@ -160,6 +174,7 @@ int main(void)
     printf("TBAO_HOST,ok=1,sd=%" PRIu64 ",pi=%" PRIu64 ",bytes=%" PRIu64
            ",sources=2,destinations=2,expert=1\n", stats.sd_calls, stats.pi_calls, stats.pi_bytes);
 
+    demand = true;
     struct ahead_request x = {buffer, FILE_LBA, 2}, y = {band_extra.data, FILE_LBA+2, 2};
     assert(!offer(x, y, LOCAL));
     assert(stock_read(x.dst, x.lba + 1, x.count, true) < 0 && fault == BAD_PLAN);
