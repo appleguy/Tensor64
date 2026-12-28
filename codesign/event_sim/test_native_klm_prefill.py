@@ -29,6 +29,28 @@ class ChunkTest(unittest.TestCase):
         self.assertEqual(p["pilot_count"],83704+43014+12385)
         self.assertEqual(p["pilot_sp_requests"], 3*3+16*13)
 
+    @unittest.skipUnless(find_spec("onnx"), "install ONNX")
+    def test_paired_panels_fix_prompt_order(self):
+        a = dict(id="turn",prompt_tokens=3,length=1,token_count=0,stop=2,reason="eos")
+        b = dict(a,length=3,token_count=2)
+        p = inputs(dict(s5=dict(records=[a]),s6=dict(records=[b])),dense_pair=True)
+        self.assertEqual(p["panel"]["pairs"],[(3,1)])
+        self.assertEqual(p["s6_lengths"]["pairs"],[(3,3)])
+        src = p["cases"]["s6"]
+        self.assertEqual(len(src["attention"]),32)
+        self.assertEqual(src["budget"]["matrix_bytes"]["ffn"],28532736)
+        self.assertEqual(src["allocation"]["stride"],16384)
+        self.assertEqual(src["allocation"]["free"][32],362352)
+        case = priced(json.loads(json.dumps(p)),"s6",launch=112)
+        hot, cold, grouped = (profile(src,case,clock,1,3,True,p,"s6")
+                              for clock in ("stripes","cold_stripes","cold_vectors"))
+        self.assertEqual(hot["body_calls"],3*(hot["matrix_reads"]-33))
+        self.assertEqual(hot["pi_bytes"],cold["pi_bytes"])
+        self.assertEqual(cold["cpu"]-hot["cpu"],cold["spill"])
+        self.assertEqual(cold["cpu"],grouped["cpu"])
+        with self.assertRaisesRegex(ValueError,"mismatched prompts"):
+            inputs(dict(s5=dict(records=[a]),s6=dict(records=[dict(b,id="other")])),dense_pair=True)
+
 
 @unittest.skipUnless(find_spec("onnx"), "install ONNX")
 class ScheduleTest(unittest.TestCase):

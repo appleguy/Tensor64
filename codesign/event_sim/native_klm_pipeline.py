@@ -81,7 +81,7 @@ def cut_mixer(task, profile, parts, check):
         deps = (name,)
 
 
-def overlap_jobs(jobs, case, src, first, width, label, packet, parts, check, slow):
+def overlap_jobs(jobs, case, src, first, width, label, packet, parts, check, slow, *, spill=None):
     """Per-row copies of visit work. Shared PI completion stays unindexed.
 
     Each final row keeps the original name. In particular, every overwritten
@@ -115,6 +115,10 @@ def overlap_jobs(jobs, case, src, first, width, label, packet, parts, check, slo
                 if name.endswith(".KVAppend"):
                     deps.append(renamed(attention_end[scopes[name.split(".")[0]]],prev))
             ticks = case["varying"][name][row-1] if name in case["varying"] else t.ticks
+            # These jobs replace the slab-major visit, including its spill.
+            # Each additional row pays exactly one round trip per projection.
+            if spill and row != first:
+                ticks += spill.get(name,0)
             # Treat the entire candidate phase as slower, even intervals
             # without simultaneous work. This is a conservative stress.
             if slow and (t.resources == ("rsp",) or name.endswith(".mixer")):

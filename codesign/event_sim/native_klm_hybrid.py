@@ -73,7 +73,7 @@ def service():
     return profiles
 
 
-def inputs(doc):
+def inputs(doc, *, dense_pair=False):
     from .native_klm import (RECIPES, CONTEXT, STRICT, HELD, SURFACE, footprint, graph,
                              cart_layout, matrix_family)
     from .native_klm_curve import templates
@@ -82,7 +82,8 @@ def inputs(doc):
     from .scaled_tick import program
     from .v6_trace import HALF_QK_CYCLES, HALF_AV_CYCLES
     s5 = RECIPES["S5"]
-    shapes = dict(s5=s5, gdn2=replace(s5, delta_sites=SITES))
+    shapes = (dict(s5=s5, s6=RECIPES["S6"]) if dense_pair
+              else dict(s5=s5, gdn2=replace(s5, delta_sites=SITES)))
     p = templates(shapes)
     p.update(qk=HALF_QK_CYCLES, av=HALF_AV_CYCLES, pi_setup=ceil(PI_SETUP_US*TICK_HZ/1e6),
              pi_mb_s=PI_MB_S, panel=panel_lengths(doc), profiles=service(),
@@ -104,7 +105,7 @@ def inputs(doc):
             reads[fam] += 1
         assert info["rdram_bytes"] == src["rdram_bytes"]
         assert mem["cart_image_budget_bytes"] <= HELD and cart["usb_mib"] == 8
-        assert by_family["ffn"] == 30910464
+        assert by_family["ffn"] == 3*shape.layers*shape.ffn*512//2048*1032
         ram = src["rdram_bytes"] + SURFACE + mem["kv_bf16_bytes"]-mem["kv_int8_fp16_scales_bytes"]
         src["budget"] = dict(cart_bytes=mem["cart_image_budget_bytes"], placement=cart,
                              free_56mib=HELD-mem["cart_image_budget_bytes"],
@@ -125,8 +126,8 @@ def inputs(doc):
 
 def priced(p, label, *, launch=None):
     """One causal mixer after its projections and before O. No hidden parallel CPU."""
-    base = label == "s5"
-    src = p["cases"]["s5" if base else "gdn2"]
+    base = label in ("s5","s6")
+    src = p["cases"][label if base else "gdn2"]
     c = host_case(scalar_case(p, src), p["pi_setup"])
     if not base:
         ms = 0 if label == "free" else p["profiles"][label]["total_ms"]

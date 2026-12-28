@@ -1,4 +1,4 @@
-"""Warm, single-stream chunked prefill on the fixed S5/FP32 GDN-2 graph.
+"""Warm, single-stream chunked prefill on the fixed S5, S6 and FP32 GDN-2 graphs.
 
 Weights arrive once per slab and chunk. Every row still performs the original
 RSP call and all CPU arithmetic. A slab's final row is the staging fence.
@@ -14,6 +14,7 @@ from multiprocessing import get_context
 import sys
 
 from .native_klm_hybrid import inputs as graph_inputs, priced, SITES
+from .native_klm_margin import panel_lengths
 from .native_klm_pipeline import visit_nodes, overlap_jobs, reserve_cpu, simultaneous
 from .resource_dag import schedule_tasks
 
@@ -29,20 +30,22 @@ CLOCKS = {"matched": (None, False, False), "dispatch": (112, True, False),
 PIPE = {"rows": (1, 0, False), "heads": (8, 38, False),
         "stripes": (64, 38, False), "expensive": (64, 284, False),
         "contended": (64, 38, True), "poll_rows": (1, 0, False),
-        "poll_stripes": (64, 38, False), "half_stripes": (64, 38, False)}
+        "poll_stripes": (64, 38, False), "half_stripes": (64, 38, False),
+        "cold_stripes": (64, 38, False), "cold_poll": (1, 0, False)}
 # Denominator of CPU time held during each W4 slab, with fixed RSP service.
-BLOCKED = {"poll_batch": 1, "poll_rows": 1, "poll_stripes": 1,
+BLOCKED = {"poll_batch": 1, "poll_rows": 1, "poll_stripes": 1, "cold_poll": 1,
            "half_batch": 2, "half_stripes": 2}
-CLOCKS.update({k:(284 if k=="expensive" else 112, True, False) for k in PIPE | BLOCKED})
+CLOCKS.update({k:(284 if k=="expensive" else 112, True, k.startswith("cold_"))
+               for k in PIPE | BLOCKED})
 LIMIT = 96  # Stop multistream KV appends at the shortest ring's end.
 
 
-def workspace(hybrid):
+def workspace(hybrid, ffn=1664):
     """One current residual and normalized input plus first V for each row."""
     live = (512 + 512)*4 + 128*2
     phases = {
         "embedding": 4104,
-        "ffn": (1664*2 + 512)*4,  # SwiGLU overwrites gate before down.
+        "ffn": (ffn*2 + 512)*4,  # SwiGLU overwrites gate before down.
         "attention": (2*(512+128+128) + 2*512)*4,
         "lexical": 8*40 + (2*256 + 2*512)*4,
     }
@@ -53,14 +56,24 @@ def workspace(hybrid):
     return dict(live=live, phases=phases, stride=stride)
 
 
-def inputs(doc):
+def inputs(doc, *, dense_pair=False):
     from .native_klm import RECIPES, graph, STRICT
     from .projection_tick import projection, W4_MMAC_S, W8_MMAC_S
-    p = graph_inputs(doc)
+    if dense_pair:
+        # Keep identical question order and first predictions. Change only the
+        # post-prompt lengths in the second set. No token text is serialized.
+        base, other = doc["s5"], doc["s6"]
+        if [(r["id"],r["prompt_tokens"]) for r in base["records"]] != [
+                (r["id"],r["prompt_tokens"]) for r in other["records"]]:
+            raise ValueError("mismatched prompts or order")
+        p = graph_inputs(base, dense_pair=True)
+        p["s6_lengths"] = panel_lengths(other)
+    else:
+        p = graph_inputs(doc)
     p.update(strict=STRICT, w4_mmac_s=W4_MMAC_S, w8_mmac_s=W8_MMAC_S)
     for name, src in p["cases"].items():
         hybrid = name == "gdn2"
-        shape = replace(RECIPES["S5"], delta_sites=SITES if hybrid else ())
+        shape = replace(RECIPES["S6" if name=="s6" else "S5"], delta_sites=SITES if hybrid else ())
         g = graph("S1", 128, dense=shape)
         src["visits"] = visit_nodes(g)
         rows, blocks = {}, {}
@@ -72,13 +85,14 @@ def inputs(doc):
                     if matrix.columns == 512:
                         for idx, (_, macs) in enumerate(matrix.slabs()):
                             blocks[f"{node}.{idx}.rsp"] = macs//(32*512)
-        assert sum(rows.values()) == 24*(2*1664+512+1280)+1024 + (6*(4224-1280) if hybrid else 0)
+        assert sum(rows.values()) == (shape.layers*(2*shape.ffn+512+1280)+1024
+                                      + len(shape.delta_sites)*(4224-1280))
         src["projected_rows"] = rows
         src["pilot"] = blocks
         b = src["budget"]
         base = b["storage"]["fp32"] if hybrid else b
         spare = base["strict_free"]
-        row = workspace(hybrid)
+        row = workspace(hybrid,shape.ffn)
         assert base["rdram_bytes"] + spare == STRICT
         src["allocation"] = dict(row, base=base["rdram_bytes"], spare=spare,
                                  max_rows=spare//row["stride"],
@@ -204,7 +218,7 @@ def profile(src, case, clock, first, width, final, packet, label=None):
         # Preserve with_rsp's just-dispatched kernel priority.
         jobs.sort(key=lambda t: t.resources != ("rsp",))
     if clock in PIPE:
-        jobs = overlap_jobs(jobs, case, src, first, width, label, packet, *PIPE[clock])
+        jobs = overlap_jobs(jobs, case, src, first, width, label, packet, *PIPE[clock], spill=spill)
     if clock in BLOCKED:
         jobs = list(reserve_cpu(jobs, case["readout"], BLOCKED[clock]))
     pilot = {}
@@ -257,7 +271,7 @@ def prepared(label, launch):
 
 def worker(job):
     label, clock, first, width, final = job
-    src = _packet["cases"]["s5" if label == "s5" else "gdn2"]
+    src = _packet["cases"][label if label in _packet["cases"] else "gdn2"]
     case = prepared(label, CLOCKS[clock][0])
     return job, profile(src, case, clock, first, width, final, _packet, label)
 
@@ -323,9 +337,13 @@ def run(packet, workers, clocks):
     _packet = packet
     prepared.cache_clear()
     panel = packet["panel"]
-    parts = sorted(required(panel), key=lambda t:-t[1])
-    prices = {k:{r:{} for r in clocks} for k in LABELS}
-    jobs = [(k,r,*part) for k in LABELS for r in clocks for part in parts]
+    needed = required(panel)
+    if "s6_lengths" in packet:
+        needed |= required(packet["s6_lengths"])
+    parts = sorted(needed, key=lambda t:-t[1])
+    labels = ("s5","s6") if "s6_lengths" in packet else LABELS
+    prices = {k:{r:{} for r in clocks} for k in labels}
+    jobs = [(k,r,*part) for k in labels for r in clocks for part in parts]
     def gather(work):
         for (k,r,f,w,last), value in work:
             prices[k][r][f,w,last] = value
@@ -336,7 +354,7 @@ def run(packet, workers, clocks):
         gather(map(worker, jobs))
     by_model = {}
     for k, clocks_for_model in prices.items():
-        data = packet["cases"]["s5" if k == "s5" else "gdn2"]
+        data = packet["cases"][k if k in packet["cases"] else "gdn2"]
         if data["allocation"]["max_rows"] < max(BATCHES):
             raise ValueError("insufficient live storage")
         report = {r:aggregate(panel, chunks, packet["tick_hz"])
@@ -344,8 +362,14 @@ def run(packet, workers, clocks):
         by_model[k] = dict(prices=report, allocation=data["allocation"],
                            pilot_blocks=sum(data["pilot"].values()),
                            projected_elements=sum(data["projected_rows"].values()))
+        if "s6_lengths" in packet:
+            by_model[k]["on_s6_lengths"] = {
+                r:aggregate(packet["s6_lengths"],chunks,packet["tick_hz"])
+                for r,chunks in clocks_for_model.items()}
+            by_model[k]["budget"] = data["budget"]
     return dict(evidence="SIM-UNVALIDATED", panel=panel, models=by_model,
                 clocks={r:CLOCKS[r] for r in clocks}, schedules=len(jobs),
+                s6_lengths=packet.get("s6_lengths"),
                 pipelined={r:PIPE[r] for r in clocks if r in PIPE},
                 host_hold_fraction={r:1/BLOCKED[r] for r in clocks if r in BLOCKED},
                 tick_hz=packet["tick_hz"], pi_mb_s=packet["pi_mb_s"],
@@ -363,11 +387,13 @@ if __name__ == "__main__":
     modes.add_argument("--prepare", action="store_true")
     modes.add_argument("--replay", action="store_true")
     cli.add_argument("--workers", type=int, default=1)
+    cli.add_argument("--dense-pair", action="store_true",
+                     help="prepare paired S5 and S6 panels keyed by s5 and s6")
     cli.add_argument("--clocks", nargs="+", choices=tuple(CLOCKS),
                      default=tuple(k for k in CLOCKS if k not in PIPE and k not in BLOCKED))
     args = cli.parse_args()
     payload = json.load(sys.stdin)
     if not args.replay:
-        payload = inputs(payload)
+        payload = inputs(payload, dense_pair=args.dense_pair)
     print(json.dumps(payload if args.prepare else run(payload, args.workers, args.clocks),
                      separators=(",",":")))
