@@ -66,4 +66,14 @@ python3 -B -m "$P.read_feedback" "$ROOT" "$PRIOR" "$B" --run
 python3 -B -m "$P.read_feedback" "$ROOT" "$PRIOR" "$B" --score "$OUT"
 ```
 
+## First demand at each inherited prefix
+
+Run this on the four unmarked handoff logs reduced together by `signed_handoff_score`. Keep the first and second returned HEAD, final SDRAM commit, PI launch, byte range and contiguous ACK distinct. A first job covering the bytes does not by itself mean PI used those bytes before the next job completed.
+
+```sh
+python3 -B -m codesign.event_sim.sc64_joint.signed_boundary "$PRIOR/events.json" "$OUT/cuts.json"
+```
+
+[The reducer](signed_boundary.py) follows the fixed SD sources and cart destinations through all 192 rank starts. It compares launch and join to the second commit separately from guest observation. No command length or guest timing changes in this analysis.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
