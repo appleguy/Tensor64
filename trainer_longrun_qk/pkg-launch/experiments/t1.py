@@ -174,7 +174,13 @@ class Stream:
 def metric_file(root, name, record):
     dest = root / name
     if dest.exists():
-        if json.loads(dest.read_text()) == record:
+        prior = json.loads(dest.read_text())
+        current = json.loads(json.dumps(record))
+        if name == "config.json":
+            # A resumed allocation has a new job id but the same run identity.
+            prior.pop("job", None)
+            current.pop("job", None)
+        if prior == current:
             return
         raise FileExistsError(dest)
     partial = dest.with_suffix(".json.writing")
@@ -230,18 +236,34 @@ def layer_balance(routes, *, compare=False):
     return local, pooled
 
 
-def train_step(model, opt, batch, step, *, layer_aux=False):
-    opt.zero_grad(set_to_none=True)
-    for group in opt.param_groups:
-        group["lr"] = lr(step)
+def grouped_balance(routes, groups, layer_aux):
+    """Retain exactly one balancing population per consecutive pair of rows."""
+    from transformers.models.mixtral.modeling_mixtral import load_balancing_loss_func
+    chunks = [r.chunk(groups, dim=0) for r in routes]
+    terms = []
+    for pair in zip(*chunks, strict=True):
+        if layer_aux:
+            terms.append(layer_balance(pair)[0])
+        else:
+            # Re-enter the same autocast context used by the installed objective.
+            with torch.autocast(routes[0].device.type, dtype=torch.bfloat16):
+                terms.append(load_balancing_loss_func(pair, num_experts=24, top_k=4))
+    return torch.stack(terms).mean()
+
+
+def backward_batch(model, batch, micro, layer_aux, compare=False):
+    """Accumulate the CE and two-row balances without updating any state."""
+    if micro not in (2, 4) or batch.size(1) % micro:
+        raise ValueError("Physical batch must contain complete router groups")
     stats = torch.zeros(2, device=batch.device)
-    pieces = batch.split(MICRO, dim=1)
-    compare = layer_aux and step == LAYER_RECIPE["fork_step"] + 1
+    pieces = batch.split(micro, dim=1)
     if compare:
         audit = torch.zeros(2, device=batch.device)
     for part in pieces:
         ce, aux, routes = forward(model, part)
-        if layer_aux:
+        if micro != MICRO:
+            aux = grouped_balance(routes, micro // MICRO, layer_aux)
+        elif layer_aux:
             original = aux.detach()
             aux, pooled = layer_balance(routes, compare=compare)
             if compare:
@@ -250,14 +272,99 @@ def train_step(model, opt, batch, step, *, layer_aux=False):
         ((ce + RECIPE["aux"] * aux) / len(pieces)).backward()
         stats += torch.stack((ce.detach(), aux.detach())) / len(pieces)
         del ce, aux, routes
-    norm = torch.nn.utils.clip_grad_norm_(model.parameters(), RECIPE["clip"], error_if_nonfinite=True)
-    opt.step()
-    rec = dict(step=step, lr=lr(step), loss=stats[0].item(), aux=stats[1].item(), grad_norm=norm.item(),
-               targets=batch[0].numel(), targets_seen=step * batch[0].numel())
+    rec = {}
     if compare:
         rec.update(hf_pooled_aux=audit[0].item(), fp32_pooled_aux=audit[1].item(),
                    hf_aux_dtype=str(original.dtype), layer_aux_dtype=layer_dtype)
+    return stats, rec
+
+
+def train_step(model, opt, batch, step, *, layer_aux=False, micro=MICRO):
+    opt.zero_grad(set_to_none=True)
+    for group in opt.param_groups:
+        group["lr"] = lr(step)
+    compare = layer_aux and step == LAYER_RECIPE["fork_step"] + 1 and micro == MICRO
+    stats, rec = backward_batch(model, batch, micro, layer_aux, compare)
+    norm = torch.nn.utils.clip_grad_norm_(model.parameters(), RECIPE["clip"], error_if_nonfinite=True)
+    opt.step()
+    rec.update(step=step, lr=lr(step), loss=stats[0].item(), aux=stats[1].item(), grad_norm=norm.item(),
+               physical_micro=micro, targets=batch[0].numel(), targets_seen=step * batch[0].numel())
     return rec
+
+
+def gradient_error(model, reference):
+    """Compare every unscaled gradient without allocating a second full vector."""
+    errors = []
+    for p, saved in zip(model.parameters(), reference, strict=True):
+        if p.grad is None or p.grad.shape != saved.shape:
+            raise RuntimeError("Missing gradient in microbatch trial")
+        baseline = saved.to(p.grad.device)
+        errors.append(torch.stack(((baseline - p.grad).square().sum(), baseline.square().sum())))
+    err, scale = torch.stack(errors).sum(0).tolist()
+    return math.sqrt(err / scale) if scale > 0 else math.inf
+
+
+def profile_micro(model, batch, layer_aux):
+    """Time the same eight rows in both groupings, leaving RNG and weights intact."""
+    result = dict(selected=2, physical_rows=[2, 4], router_group=2, rows=8,
+                  device=torch.cuda.get_device_name(), trials={}, operator_counts={})
+    data = batch[:, :8].to("cuda", dtype=torch.int64)
+    cpu_rng, cuda_rng = torch.get_rng_state(), torch.cuda.get_rng_state()
+    timings = {2: [], 4: []}
+    stats, peaks = {}, {}
+    reference = None
+    try:
+        # Alternate the trial order. The first pair warms the allocator and kernels.
+        for micro in (2, 4, 4, 2, 2, 4, 4, 2):
+            model.zero_grad(set_to_none=True)
+            torch.cuda.synchronize()
+            torch.cuda.reset_peak_memory_stats()
+            begin = time.perf_counter()
+            values, _ = backward_batch(model, data, micro, layer_aux)
+            torch.cuda.synchronize()
+            timings[micro].append(time.perf_counter() - begin)
+            stats[micro] = values.tolist()
+            peaks[micro] = torch.cuda.max_memory_allocated()
+        for micro in (2, 4):
+            ce, aux = stats[micro]
+            result["trials"][str(micro)] = dict(ce=ce, aux=aux, seconds=timings[micro][1:],
+                                                peak_allocated=peaks[micro])
+        # Keep the untimed reference off-device during the second backward.
+        reference = [p.grad.detach().cpu() for p in model.parameters()]
+        model.zero_grad(set_to_none=True)
+        backward_batch(model, data, 4, layer_aux)
+        relative = gradient_error(model, reference)
+        reference = None
+        if not math.isfinite(relative) or not all(math.isfinite(x) for pair in stats.values() for x in pair):
+            raise RuntimeError("Nonfinite microbatch comparison")
+        result.update(relative_grad_l2=relative, ce_gap=abs(stats[4][0] - stats[2][0]),
+                      aux_gap=abs(stats[4][1] - stats[2][1]))
+        # BF16 reductions can change low bits. Use the original path on material drift.
+        if (relative <= .02 and result["ce_gap"] <= .001 and result["aux_gap"] <= .002
+                and median(timings[4][1:]) < median(timings[2][1:])):
+            result["selected"] = 4
+        # Dispatch evidence only. Profiler overhead stays out of the timings above.
+        model.zero_grad(set_to_none=True)
+        from torch.profiler import ProfilerActivity, profile
+        with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]) as prof:
+            backward_batch(model, data[:, :result["selected"]], result["selected"], layer_aux)
+            torch.cuda.synchronize()
+        for event in prof.key_averages():
+            if any(k in event.key.lower() for k in
+                   ("grouped", "scaled_dot_product", "efficient_attention", "flash_attention",
+                    "memcpy", "streamsynchronize", "cutlass")):
+                result["operator_counts"][event.key[:160]] = event.count
+    except Exception as exc:
+        # An optional timing probe must never prevent the normal update.
+        result = dict(selected=2, fallback=type(exc).__name__, detail=str(exc)[:240])
+    finally:
+        reference = None
+        model.zero_grad(set_to_none=True)
+        torch.set_rng_state(cpu_rng)
+        torch.cuda.set_rng_state(cuda_rng)
+        torch.cuda.empty_cache()
+        torch.cuda.reset_peak_memory_stats()
+    return result
 
 
 def checkpoint(root, step):
@@ -326,6 +433,8 @@ def run(args):
     if not 0 <= start < stop <= RECIPE["horizon"]:
         raise ValueError("Invalid interval")
     parent, mix = args.parent_root, args.source_mix
+    if (args.profile_micro or args.micro_from) and not mix:
+        raise ValueError("Only the overnight continuations may switch physical batch")
     if parent is not None and parent.resolve() == root.resolve():
         raise ValueError("Use --resume alone to continue in place")
     if mix:
@@ -343,6 +452,16 @@ def run(args):
     layer_aux = recipe.get("aux_scope") == "mean-of-layers"
     root.mkdir(parents=True, exist_ok=True)
     trace = root / f"steps-{start:06d}-{stop:06d}.jsonl"
+    if args.recover:
+        if not start or any(int(p.stem.split("-")[1]) > start for p in root.glob("step-*.pt")):
+            raise ValueError("Recover from the latest saved checkpoint")
+        interrupted = root / f"interrupted-{time.time_ns()}"
+        interrupted.mkdir()
+        reload_file = root / f"reload-{start:06d}.json"
+        for p in (trace, reload_file, *root.glob("held-*.json"), *root.glob("*.writing")):
+            if p.exists() and (p in (trace, reload_file) or p.suffix == ".writing"
+                               or int(p.stem.split("-")[1]) > start):
+                p.rename(interrupted / p.name)
     if trace.exists() or checkpoint(root, stop).exists():
         raise FileExistsError("This stage already has output")
 
@@ -407,6 +526,25 @@ def run(args):
                     raise RuntimeError(f"T1 reload differed at step {start}")
             metric_file(root, f"reload-{start:06d}.json", check)
         print(f"T1 initial check step {start} CE {check['ce']:.6f}, active {check['active']}", flush=True)
+        micro = MICRO
+        if (root / "micro.json").exists():
+            micro = json.loads((root / "micro.json").read_text())["selected"]
+            if args.micro_from and json.loads(args.micro_from.read_text())["selected"] != micro:
+                raise ValueError("The two continuations require the same grouping")
+        elif args.profile_micro:
+            preview, _ = pending.result()
+            initial = digest(preview.numpy().tobytes())
+            if expected and expected != initial:
+                raise RuntimeError("Probe batch differs from checkpoint")
+            expected = initial
+            probe = profile_micro(model, preview, layer_aux)
+            probe.update(batch_sha256=initial, start=start)
+            metric_file(root, "micro.json", probe)
+            micro = probe["selected"]
+        elif args.micro_from:
+            micro = json.loads(args.micro_from.read_text())["selected"]
+            metric_file(root, "micro.json", dict(selected=micro, linked=str(args.micro_from)))
+        print(f"T1 physical rows {micro}, router groups {MICRO}", flush=True)
         with trace.open("x") as f:
             for step in range(start + 1, stop + 1):
                 begin = time.perf_counter()
@@ -419,7 +557,7 @@ def run(args):
                     pending = pool.submit(stream.batch, step + 1)
                 inputs = batch.to("cuda", dtype=torch.int64)
                 ready = time.perf_counter()
-                rec = train_step(model, opt, inputs, step, layer_aux=layer_aux)
+                rec = train_step(model, opt, inputs, step, layer_aux=layer_aux, micro=micro)
                 torch.cuda.synchronize()
                 end = time.perf_counter()
                 rec.update(seconds=end - begin, input_s=ready - begin, targets_s=rec["targets"] / (end - begin),
@@ -452,4 +590,9 @@ if __name__ == "__main__":
     parser.add_argument("--layer-aux", action="store_true")
     parser.add_argument("--parent-root", type=Path)
     parser.add_argument("--source-mix", choices=("compass", "wiki16"))
+    parser.add_argument("--recover", action="store_true",
+                        help="Move an interrupted attempt aside after its Slurm allocation ends")
+    profile_args = parser.add_mutually_exclusive_group()
+    profile_args.add_argument("--profile-micro", action="store_true")
+    profile_args.add_argument("--micro-from", type=Path)
     run(parser.parse_args())

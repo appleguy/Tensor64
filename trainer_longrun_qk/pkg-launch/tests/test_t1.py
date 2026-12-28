@@ -6,7 +6,8 @@ import numpy as np
 import torch
 
 from experiments.t1 import (HOLD, LAYER_RECIPE, LENGTH, RECIPE, ROWS, WIKI_ROWS,
-                            Stream, abnormal_loss, continuation_recipe, layer_balance, lr, train_step)
+                            Stream, abnormal_loss, continuation_recipe, grouped_balance,
+                            layer_balance, lr, train_step)
 
 
 class RouterTest(unittest.TestCase):
@@ -45,6 +46,20 @@ class RouterTest(unittest.TestCase):
         row = torch.arange(24.).expand(16, -1)
         local, pooled = layer_balance([row] * 12, compare=True)
         torch.testing.assert_close(local, pooled)
+
+    def test_four_rows_keep_two_independent_two_row_losses(self):
+        # Pooling all four rows would hide opposing expert preferences in the pairs.
+        first = torch.tensor([1.] * 4 + [-1.] * 20).expand(32, -1)
+        second = first.roll(4, dims=1)
+        routes = (torch.cat((first, second)).requires_grad_(),) * 2
+        together = layer_balance(routes)[0]
+        expected = (layer_balance((routes[0][:32],))[0] + layer_balance((routes[0][32:],))[0]) / 2
+        for local in (False, True):
+            value = grouped_balance(routes, 2, local)
+            self.assertGreater(value.item(), together.item())
+            torch.testing.assert_close(value, expected)
+            torch.testing.assert_close(torch.autograd.grad(value, routes[0])[0],
+                                       torch.autograd.grad(expected, routes[0], retain_graph=True)[0])
 
     def test_fork_step_uses_local_gradient_only(self):
         class Opposite(torch.nn.Module):
