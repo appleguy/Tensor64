@@ -234,13 +234,16 @@ def launch_states(marks,commands):
     return busy
 
 
-def schedule(j,ctrl,lower,arm,ref,mode,active):
-    prices,joins,restore,selected,c=actions(mode,arm,ref,active)
-    prefixes=dict(joins)
-    if arm=="c":
-        for name,details in ref["assigned"].items():
-            if details[3]==0:
-                prefixes[name]=R.READOUT["c"]["charged"]-R.READOUT["c"]["wall"]
+def schedule(j,ctrl,lower,arm,ref,mode,active,*,binding=None):
+    if binding is None:
+        prices,joins,restore,selected,c=actions(mode,arm,ref,active)
+        prefixes=dict(joins)
+        if arm=="c":
+            for name,details in ref["assigned"].items():
+                if details[3]==0:
+                    prefixes[name]=R.READOUT["c"]["charged"]-R.READOUT["c"]["wall"]
+    else:
+        prices,joins,restore,selected,c,prefixes=binding(mode,arm,ref,active)
     tasks=[replace(t,ticks=0) if t.name in prices else t for t in ref["tasks"]]
     commands=lower[2]
     old_live=ref["old_live"]
@@ -278,7 +281,7 @@ def schedule(j,ctrl,lower,arm,ref,mode,active):
     need(all(k in seen for k in selected),"lost matched active launch")
     def signature(data):
         return {name:(e["wire"],e["match"],e["age"],e["lead"],e["left"])
-                for name,e in data.items() if eligible(mode,e["match"]) or mode in ("serial","carry")}
+                for name,e in data.items() if binding is not None or eligible(mode,e["match"]) or mode in ("serial","carry")}
     if signature(seen)!=signature(active):return None,seen
     for name,(x,rate) in selected.items():
         start,wire,launch=current[name],current[x["wire"]],current[x["launch"]]
@@ -299,11 +302,11 @@ def schedule(j,ctrl,lower,arm,ref,mode,active):
     return (plan,c),seen
 
 
-def calendar(j,ctrl,lower,arm,ref,mode):
+def calendar(j,ctrl,lower,arm,ref,mode,*,binding=None):
     source=H.srcs[j["pool"]]
     active=ref["active"]
     for _ in range(4):
-        solved,active=schedule(j,ctrl,lower,arm,ref,mode,active)
+        solved,active=schedule(j,ctrl,lower,arm,ref,mode,active,binding=binding)
         if solved:break
     need(solved is not None,"nonstationary pricing")
     plan,c=solved
@@ -313,6 +316,8 @@ def calendar(j,ctrl,lower,arm,ref,mode):
     for name,(peer,matrix,g,index,key,prep) in ref["assigned"].items():
         need(marks[key].end<=marks[name].start and marks[name].end==marks[peer].end and
              marks[name].end<=marks[source["body"][key]["reader"]].end,"ring or return order")
+    if binding is not None:
+        binding.validate(j,ref,plan,marks,c)
     need(("sample" in marks)==j["final"] and
          sum(s.endswith(".CanonAppend") for s in marks)==31,"head or attention coverage")
     if j["final"]:
