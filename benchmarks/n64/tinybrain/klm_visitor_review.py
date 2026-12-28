@@ -25,14 +25,14 @@ def record(p, n, end, text):
                 reason=end, text=text.strip())
 
 
-def public(r, *, first_line=False, extended=False):
+def public(r, *, first_line=False, extended=False, cap=40):
     ids, p, end = r["ids"], len(r["prompt_ids"]), r["end"]
     if extended and end == "context":
         end = "cap"
     chat = r["mode"] == "chat"
     eos = {2: "<eos>", 4097: "<|im_end|>"} if chat else {2: "<eos>"}
     lf = next((i for i, x in enumerate(ids) if x in (201, 917)), None)
-    limit = 128 - p if extended else 40
+    limit = 128 - p if extended else cap
     if (not 0 < len(ids) <= limit or (end == "cap" and len(ids) != limit)
             or r["terminal_id"] != (None if end == "cap" else ids[-1])
             or set(ids[:-1]) & eos.keys() or any(x >= 4100 for x in ids)

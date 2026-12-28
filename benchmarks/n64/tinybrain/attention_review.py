@@ -75,7 +75,7 @@ def add_klm(name, paths, rows, panel):
         found = {r["id"]: r for r in items if r["id"] in rows}
         if found.keys() != rows.keys() or len({r["id"] for r in items}) != len(items):
             raise ValueError("Incomplete or duplicate public KLM replies")
-        answers = {k: public(dict(r, mode="base")) for k, r in found.items()}
+        answers = {k: public(dict(r, mode="base"), cap=limit) for k, r in found.items()}
     else:
         answers = {}
         identity = None
@@ -87,8 +87,10 @@ def add_klm(name, paths, rows, panel):
             if (ids != identity or part["precision"] != "bf16" or part["cap"] != limit
                     or part["generated"] != len(part["records"])):
                 raise ValueError("Inconsistent native score")
-            if panel != "span" and part["panel_sha256"] != PINS[panel][order]:
+            if part["panel_sha256"] != PINS[panel][order]:
                 raise ValueError("Mismatched native panel")
+            if panel == "span" and part["attention_window"] != ("full" if name.endswith("-full") else "mixed96"):
+                raise ValueError("Wrong span mask")
             for r in part["records"]:
                 k = f"binding-{order}-" + r["id"] if panel == "binding" else r["id"]
                 end, length = r["reason"], r["length"]

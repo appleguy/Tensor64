@@ -40,6 +40,8 @@ class TestAttentionReview(unittest.TestCase):
         r = dict(mode="base", ids=[32, 917], terminal_id=917, end="lf",
                  prompt_ids=[5, 8], text="bird.\n")
         self.assertEqual(public(r)["text"], "bird.")
+        with self.assertRaises(ValueError):
+            public(r, cap=1)
         chat = dict(r, mode="chat", ids=[32, 917, 5, 4097], text="bird.\nnext<|im_end|>",
                     end="eos", terminal_id=4097)
         self.assertEqual(public(chat)["generated"], 4)
