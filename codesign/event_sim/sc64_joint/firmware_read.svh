@@ -2,7 +2,8 @@
 // The SPI master models register operations, not STM32 instruction timing.
 // Physical PI request timing, cache work and RDRAM joins are outside these
 // SD windows. The optional FWJOIN fixture defers payload PI to the CFG reply.
-bit fw_stage_only;
+bit fw_stage_only, fw_pairing;
+int fw_pi_slot, fw_sd_slot, fw_payload_words, fw_payload_at;
 bit fw_live, fw_sdram, fw_dma, fw_dat;
 int fw_ack, fw_last_ack, fw_last_store, fw_words, fw_rx, fw_last_rx;
 int fw_dma_end, fw_dat_end, fw_peak, fw_stop;
@@ -28,7 +29,7 @@ end
 
 always @(negedge clk) if (fw_live) begin
     if ({cs,ras,cas,we} == 4'b0100) begin
-        if (!fw_sdram || dqm || ram.x != (25'h1000000 + fw_words))
+        if (!fw_sdram || dqm || ram.x != (25'h1000000 + fw_sd_slot*65536 + fw_words))
             $fatal(1,"unexpected SDRAM store at %d (%h)",fw_words,ram.x);
         fw_words++;
         fw_last_store = cyc;
@@ -149,6 +150,8 @@ task automatic fw_bus(input int id,input int offset,input int lba,input int coun
         2: begin lat=40; pwd=0;  pgs=15; rls=0; pi_addr=32'h12000000; end
         default: $fatal(1,"unknown payload mode");
     endcase
+    if (fast) pi_addr+=fw_pi_slot*131072;
+    fw_payload_words=0;
     low=-1;
     ready=cyc;
     if (fast) begin
@@ -159,7 +162,7 @@ task automatic fw_bus(input int id,input int offset,input int lba,input int coun
         if (state!==32'h5b06001f) $fatal(1,"FAST arm %h",state);
     end
     if (fw_target>=0) fw_phase_start();
-    start=cyc; pages=0;
+    start=cyc; fw_payload_at=cyc; pages=0;
     for (int w=0;w<count*256;w+=words) begin
         words=1<<(pgs+1);
         if (words>count*256-w) words=count*256-w;
@@ -173,7 +176,8 @@ task automatic fw_bus(input int id,input int offset,input int lba,input int coun
             if (dut.n64_top_inst.n64_pi_inst.fast_sel!==fast ||
                 !dut.n64_top_inst.n64_pi_inst.ad_oe_mux || ad!==value)
                 $fatal(1,"payload %0d arm %d word %0d got %h expected %h",id,fw_arm,i,ad,value);
-            fw_seen++;
+            fw_payload_words++;
+            if (!fw_pairing) fw_seen++;
             #1;
             if (fw_track && i+1<count*256) fw_phase_sample(i);
             rd=1; pc(rls+1);
@@ -197,7 +201,7 @@ task automatic fw_bus(input int id,input int offset,input int lba,input int coun
             id,fw_target,fw_shift,fw_pause,low,fw_ph_min,fw_ph_age,fw_at,fw_ph_low,fw_age_ref,
             fw_age_pre,fw_age_act,fw_prior_pre,fw_prior_act,fw_ph_refs,fw_ph_acts);
     $display("FW_BUS,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
-        id,offset,fw_arm,lat,pwd,pgs,rls,pages,fw_pause,start-ready,span,cyc-restore,low,fw_seen);
+        id,offset,fw_arm,lat,pwd,pgs,rls,pages,fw_pause,start-ready,span,cyc-restore,low,fw_payload_words);
 endtask
 
 task automatic fw_read(input int id,input int offset,input int lba,input int count,
@@ -206,7 +210,7 @@ task automatic fw_read(input int id,input int offset,input int lba,input int cou
     int start, returned, sync, stopped, reads, blocks0, cmds0, stops0, dst, finish;
     int err;
     if (count<1 || count>256 || (!staged && count>16)) $fatal(1,"geometry");
-    dst = staged ? 32'h02000000 : 32'h05000000;
+    dst = staged ? 32'h02000000+fw_sd_slot*131072 : 32'h05000000;
     fw_sdram=staged; fw_ack=0; fw_words=0; fw_dma=0; fw_dat=0; fw_rx=0;
     fw_dma_end=0; fw_dat_end=0; fw_last_ack=0; fw_last_store=0; fw_last_rx=0;
     fw_stop=0; fw_peak=0; fw_seen=0; reads=0;
@@ -312,7 +316,9 @@ task automatic fw_suite();
     if (!$value$plusargs("FWREPS=%d",fw_repeat)) fw_repeat=4;
     if (fw_lat<1 || fw_lat>100000 || fw_repeat<1 || fw_repeat>4) $fatal(1,"bad controls");
     card.lat=fw_lat;
-    if ($test$plusargs("FWJOIN=")) begin
+    if ($test$plusargs("FWPAIR=")) begin
+        fw_pair_suite();
+    end else if ($test$plusargs("FWJOIN=")) begin
         fw_join_suite();
     end else if ($test$plusargs("FWPHASE")) begin
         int steps;
