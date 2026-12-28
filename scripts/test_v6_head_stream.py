@@ -5,7 +5,7 @@ from scripts.test_q8_capture import runner
 import v6_head_stream_log as v
 
 
-def sample(physical=True, *, bounded=False):
+def sample(physical=True, *, bounded=False, scales=False):
     rows = []
 
     def add(tag, **values):
@@ -17,13 +17,16 @@ def sample(physical=True, *, bounded=False):
     data = 0xf0028 if physical else boot
     add("IMAGE",mode=mode,boot=boot,tuned=0xf0028,fast_raw=off,
         trace_raw=0x08000000 if physical else 0,ok=1)
-    add("HEAD",schema=2 if bounded else 1,rows=1664,tail_rows=72,cart="0x100a0000",dram0="0x600040",
+    bounded = bounded or scales
+    add("HEAD",schema=3 if scales else 2 if bounded else 1,rows=1664,tail_rows=72,cart="0x100a0000",dram0="0x600040",
         dram1="0x620040",boot=boot,fast=data)
     profile = dict(mode=mode,boot=boot,data=data,restored=boot,fast_on=active,
                    fast_end=active,fast_off=off)
     if not bounded:
         add("PROFILE",**profile,ok=1)
-    for i,arm in enumerate("abbabaabtt"):
+    if scales:
+        add("CLAIM",start=4294967280,end=44,count=60,bytes=161536)
+    for i,arm in enumerate("aabbbbaabbaaaabbtttt" if scales else "abbabaabtt"):
         nb,n,commands = dict(a=(13,128,28),b=(16,104,16),t=(1,72,1))[arm]
         start = 100000*i-42
         total = 2000*nb+120*commands+500
@@ -32,6 +35,11 @@ def sample(physical=True, *, bounded=False):
         add("CASE",id=i,arm=arm,rows=nb*n,bands=nb,bytes=nb*n*630,cmds=commands,prep=400,
             pi_open=20*commands,pi_join=100*commands,work=1800*nb,act=25*nb,drain=7*nb,
             select=200*nb,total=total,start=start%2**32,end=start+total)
+        if scales:
+            policy = ("whole","scales","scales","whole")[i%4]
+            rows[-1] += ",policy="+policy
+            lines = (624 if policy=="scales" else 65520) if arm!="t" else (27 if policy=="scales" else 2835)
+            add("CACHE",id=i,lines=lines,cache_count=nb*5)
         for b in sorted({0,nb-1} | ({1} if nb>1 else set())):
             p = v.layout(arm,b)
             add("BAND",id=i,**p,join=100*p["cmds"],work=1800,act=25,drain=7,select=200,
@@ -42,7 +50,11 @@ def sample(physical=True, *, bounded=False):
         for i in range(30):
             add("PROFILE",scope="transport",id=i,**profile,window=300+i,ok=1)
     add("TRANSPORT",bytes=2142000,bad=0)
-    rows.append(v.END if physical else v.FALLBACK)
+    if scales:
+        add("ALIAS",tiles=1275,changed=1274,bad=0)
+        rows.append(v.SCALES_END if physical else v.SCALES_FALLBACK)
+    else:
+        rows.append(v.END if physical else v.FALLBACK)
     return ("\n".join(rows)+"\n").encode()
 
 
@@ -140,4 +152,47 @@ class BoundedHead(unittest.TestCase):
                     runner.logs.verify(self.fixture,good.replace(p,replacement))
 
 
-# Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.16/.22
+class ScaleHead(unittest.TestCase):
+    fixture = "v6-head-scales"
+
+    def test_scales(self):
+        for physical in (True,False):
+            result = runner.logs.verify(self.fixture,sample(physical,scales=True))
+            self.assertEqual(result["timing_usable"],physical)
+            self.assertEqual(result["claim"]["count"],60)
+            self.assertEqual(result["alias"],dict(tiles=1275,changed=1274,bad=0))
+            self.assertEqual(len(result["profiles"]),50)
+            cases = result["cases"]
+            self.assertEqual(len(cases),20)
+            self.assertEqual([c["policy"] for c in cases],["whole","scales","scales","whole"]*5)
+            self.assertEqual([c["cache"]["lines"] for c in cases[:4]],[65520,624,624,65520])
+            self.assertEqual([c["cache"]["lines"] for c in cases[-4:]],[2835,27,27,2835])
+            self.assertEqual([c["residual"] for c in cases],[100]*20)
+
+    def test_cache_fence(self):
+        good = sample(scales=True)
+        for a,b in ((b"schema=3",b"schema=2"),(b"end=44,count=60",b"end=45,count=60"),
+                    (b"bytes=161536",b"bytes=161280"),(b"policy=whole",b"policy=scales"),
+                    (b"policy=scales",b"policy=whole"),(b"CACHE,id=1,",b"CACHE,id=0,"),
+                    (b"lines=65520,",b"lines=624,"),(b"lines=27,",b"lines=0,"),
+                    (b"cache_count=65",b"cache_count=0"),(b"cache_count=65",b"cache_count=560"),
+                    (b"cache_count=65",b"cache_count=550"),(b"changed=1274",b"changed=0"),
+                    (b"changed=1274",b"changed=1276"),(b"tiles=1275",b"tiles=1276"),
+                    (b"changed=1274,bad=0",b"changed=1274,bad=1"),
+                    (b"cases=20,",b"cases=10,")):
+            with self.subTest(field=a,mutation=b):
+                self.assertIn(a,good)
+                with self.assertRaises(ValueError):
+                    runner.logs.verify(self.fixture,good.replace(a,b,1))
+        for tag in (b"CLAIM",b"CACHE",b"ALIAS"):
+            row = next(r for r in good.splitlines(keepends=True) if r.startswith(b"V6H,"+tag+b","))
+            for replacement in (b"",row+row):
+                with self.assertRaises(ValueError):
+                    runner.logs.verify(self.fixture,good.replace(row,replacement))
+        with self.assertRaises(ValueError):
+            runner.logs.verify(BoundedHead.fixture,good)
+        with self.assertRaises(ValueError):
+            runner.logs.verify(self.fixture,sample(bounded=True))
+
+
+# Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.16/.22/.23
