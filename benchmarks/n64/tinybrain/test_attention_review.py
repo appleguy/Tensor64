@@ -3,14 +3,27 @@ import json
 import unittest
 from unittest.mock import Mock
 
-from attention_review import add_klm, capped, public_pair, results
+from attention_review import PINS, add_klm, capped, public_pair, relocate, results
 from haidass_support_review import known
 from live_cost import workload
-from span_choice_review import summarize as choice_summary
+from span_choice_review import compare_placement, summarize as choice_summary
 from klm_visitor_review import native, public, record, score
 
 
 class TestAttentionReview(unittest.TestCase):
+    def test_move_filler_preserves_both_facts(self):
+        q = dict(qid=(1, 0), assignment=1, order=0, location="far", answer="rice")
+        before = dict(q, prompt="A has rice. Filler. More text. B has tea.\nQuestion: A?",
+                      klm_prompt=110, arms={"control": {}})
+        after = dict(q, prompt="Filler. More text. A has rice. B has tea.\nQuestion: A?", arms={})
+        moved = relocate({1: before}, {1: after})[1]
+        self.assertNotIn("klm_prompt", moved)
+        self.assertEqual(moved["arms"], before["arms"])
+        with self.assertRaises(ValueError):
+            relocate({1: before}, {1: dict(after, prompt=after["prompt"].replace("tea", "milk"))})
+        with self.assertRaises(ValueError):
+            relocate({1: before}, {1: dict(after, answer="tea")})
+
     def test_fixed_value_and_true_assignment_are_distinct(self):
         rows = {}
         for swap in (0, 1):
@@ -32,6 +45,38 @@ class TestAttentionReview(unittest.TestCase):
                          (0, 0, 0))
         with self.assertRaises(ValueError):
             choice_summary(rows, scores[:-1])
+        control = dict(records=scores, scored=8, continuations=16, panel_sha256=PINS["span"][0])
+        relocated = dict(control, panel_sha256=PINS["front"][0],
+                         records=[dict(r, position="earlier" if r["position"] == "far" else "later",
+                                       own=-1, competing=-2) for r in reversed(scores)])
+        result = compare_placement(rows, control, relocated, public=True)
+        self.assertEqual(result["front"]["earlier"], 4)
+        self.assertEqual(result["placement"]["earlier"]["gains"], 2)
+        self.assertEqual(result["placement"]["earlier_minus_later_net"], 0)
+        with self.assertRaises(ValueError):
+            compare_placement(rows, control, relocated)
+        with self.assertRaises(ValueError):
+            compare_placement(rows, control, dict(relocated, records=scores), public=True)
+        pins = dict(step=8192, precision="bf16", attention_window="mixed96",
+                    export_sha256="export", manifest_sha256="dataset", tokenizer_sha256="tokenizer")
+        self.assertEqual(compare_placement(rows, dict(control, **pins), dict(relocated, **pins)), result)
+        for k in ("step", "attention_window", "export_sha256"):
+            with self.assertRaises(ValueError):
+                compare_placement(rows, dict(control, **pins), {**relocated, **pins, k: "other"})
+
+    def test_relocated_arms_use_their_own_original(self):
+        rows = {}
+        for who in (0, 1):
+            for swap in (0, 1):
+                for order in (0, 1):
+                    good, bad = record(115, 2, "lf", "red"), record(115, 12, "cap", "...")
+                    rows[who, swap, order] = dict(qid=(0, who), assignment=swap, order=order,
+                                                 location=("far", "near")[who ^ order], family="binding",
+                                                 answer="red", arms={"klm-base": good, "s5-mixed": bad,
+                                                 "klm-base-front": good, "s5-front": good})
+        r = results(rows, known(rows, {}), "klm-base")
+        self.assertEqual(r["s5-front"]["placement"]["earlier"]["gains"], 4)
+        self.assertEqual(r["klm-base-front"]["placement"]["earlier"]["gains"], 0)
 
     def test_live_price_counts_cap_and_stop_once(self):
         curve = {"decode_ms": {str(i): i for i in range(1, 129)},

@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 from statistics import median
 
-from attention_review import PINS, questions
+from attention_review import PINS, placement_changes, questions, relocate
 
 
 def summarize(rows, scores):
@@ -67,13 +67,50 @@ def summarize(rows, scores):
                 complete_questions=right(by_question), complete_situations=right(by_base))
 
 
+def compare_placement(rows, original, moved, *, public=False):
+    """Two files from the same model, changing only where the filler is placed."""
+    fields = ("export_sha256", "tokenizer_sha256", "precision", "step", "manifest_sha256")
+    for panel, data in (("span", original), ("front", moved)):
+        if (data["panel_sha256"] != PINS[panel][0] or data["scored"] != len(rows)
+                or data["continuations"] != 2 * len(rows)):
+            raise ValueError("Wrong placement or incomplete continuation set")
+        if public and set(data) != {"panel_sha256", "scored", "continuations", "records"}:
+            raise ValueError("Expected public KLM choice records")
+        if not public and (data.get("attention_window") != "mixed96" or any(not data.get(k) for k in fields)):
+            raise ValueError("Native relocation must preserve the mixed window")
+    if any(original.get(k) != moved.get(k) for k in fields):
+        raise ValueError("Checkpoint changed during relocation")
+    labels = {"earlier": "far", "later": "near"}
+    source = original["records"]
+    if any(r["position"] not in labels for r in moved["records"]):
+        raise ValueError("Expected earlier/later in the relocated file")
+    target = [dict(r, position=labels[r["position"]]) for r in moved["records"]]
+    def outcomes(records):
+        return {r["id"]: r["own"] > r["competing"] for r in records}
+    def describe(records):
+        return {k.replace("far", "earlier").replace("near", "later"): v
+                for k, v in summarize(rows, records).items()}
+    return dict(original=describe(source), front=describe(target),
+                placement=placement_changes(rows, outcomes(source), outcomes(target)))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("prompts", type=Path)
     p.add_argument("mixed", type=Path)
-    p.add_argument("full", type=Path)
+    p.add_argument("full", type=Path, help="Full mask scores, or relocated scores with --front-panel")
+    p.add_argument("--front-panel", type=Path, help="Compare two filler placements using the same mask")
+    p.add_argument("--public", action="store_true", help="Public KLM placement files with separate model metadata")
     args = p.parse_args()
     rows = questions("span", [args.prompts])
+    if args.front_panel:
+        relocate(rows, questions("front", [args.front_panel]))
+        result = compare_placement(rows, json.loads(args.mixed.read_bytes()), json.loads(args.full.read_bytes()),
+                                   public=args.public)
+        print(json.dumps(result, indent=2))
+        return
+    if args.public:
+        p.error("--public needs --front-panel")
     result = {}
     previous = None
     for mode, name in (("mixed96", args.mixed), ("full", args.full)):

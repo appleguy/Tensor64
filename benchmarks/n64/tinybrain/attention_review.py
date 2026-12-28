@@ -21,6 +21,7 @@ PINS = {
     "binding": ("d347ada29fdaf40533ea96fc734bf0974b7ea97eed4faa5cda4c9d7ab4aa5c06",
                 "0f27995d645d1ae182f24e8b80d99d599dd50cb1e67ab266583c8b2efa2a08e1"),
     "span": ("ed096993054a3ef3c5b9649be509edb3e359f7fd8359b0bf01ccd2941309380c",),
+    "front": ("ead346793afa52b5d6b9d13aca2b6adb4d436de9926ff5f0f074d212cd2d9c5d",),
 }
 
 
@@ -40,7 +41,8 @@ def questions(panel, sources):
             mixed = panel == "support"
             axis = q["role"] if mixed else who
             location = "near" if axis ^ pos else "far"
-            if key in rows or q.get("position", location) != location:
+            label = {"near": "later", "far": "earlier"}[location] if panel == "front" else location
+            if key in rows or q.get("position", label) != label:
                 raise ValueError("Duplicate ID or inconsistent position")
             rows[key] = dict(family="mixed" if mixed else "binding",
                              qid=(base, who, axis) if mixed else (base, who),
@@ -70,16 +72,45 @@ def public_pair(name, path, rows):
         rows[k]["arms"][name] = a
 
 
+def relocate(rows, front):
+    """Keep the same question, assignments and facts. Allow new token lengths."""
+    if rows.keys() != front.keys():
+        raise ValueError("Different relocation IDs")
+    for key, after in front.items():
+        before = rows[key]
+        first, _, rest = before["prompt"].partition(". ")
+        filler, _, second = rest.rpartition(". ")
+        if (not filler or after["prompt"] != f"{filler}. {first}. {second}"
+                or any(after[k] != before[k] for k in ("qid", "assignment", "order", "location", "answer"))):
+            raise ValueError("Expected only the unchanged filler to move")
+        after["arms"] = before["arms"]
+    return front
+
+
+def placement_changes(rows, before, after):
+    """Count changes by original fact order. Each row has exactly one binary outcome."""
+    if before.keys() != rows.keys() or after.keys() != rows.keys():
+        raise ValueError("Incomplete placement comparison")
+    result = {}
+    for position, label in (("far", "earlier"), ("near", "later")):
+        keys = [key for key, row in rows.items() if row["location"] == position]
+        gains = sum(after[k] and not before[k] for k in keys)
+        losses = sum(before[k] and not after[k] for k in keys)
+        result[label] = dict(n=len(keys), gains=gains, losses=losses, net=gains-losses)
+    result["earlier_minus_later_net"] = result["earlier"]["net"] - result["later"]["net"]
+    return result
+
+
 def add_klm(name, paths, rows, panel):
-    limit = 12 if panel == "span" else 40
-    if name in ("klm-base", "klm-suffix"):
+    limit = 12 if panel in ("span", "front") else 40
+    if name in ("klm-base", "klm-base-front", "klm-suffix"):
         items = json.loads(paths[0].read_bytes())
         found = {r["id"]: r for r in items if r["id"] in rows}
         if found.keys() != rows.keys() or len({r["id"] for r in items}) != len(items):
             raise ValueError("Incomplete or duplicate public KLM replies")
         answers = {}
         for k, r in found.items():
-            if name == "klm-base":
+            if name in ("klm-base", "klm-base-front"):
                 rows[k]["klm_start"] = r["prompt_ids"], r["ids"]
                 answers[k] = public(dict(r, mode="base"), cap=limit)
             else:
@@ -103,7 +134,7 @@ def add_klm(name, paths, rows, panel):
                 raise ValueError("Inconsistent native score")
             if part["panel_sha256"] != PINS[panel][order]:
                 raise ValueError("Mismatched native panel")
-            if panel == "span" and part["attention_window"] != ("full" if name.endswith("-full") else "mixed96"):
+            if panel in ("span", "front") and part["attention_window"] != ("full" if name.endswith("-full") else "mixed96"):
                 raise ValueError("Wrong span mask")
             for r in part["records"]:
                 k = f"binding-{order}-" + r["id"] if panel == "binding" else r["id"]
@@ -114,6 +145,12 @@ def add_klm(name, paths, rows, panel):
                         or not 0 < length <= limit or (end == "cap" and length != limit)):
                     raise ValueError("Invalid prompt, answer or termination")
                 answers[k] = record(r["prompt_tokens"], length, end, r["text"])
+                if panel == "span":
+                    answers[k]["span_identity"] = ids
+                elif panel == "front":
+                    original = rows[k]["arms"].get(name.removesuffix("-front") + "-mixed", {})
+                    if original.get("span_identity") != ids:
+                        raise ValueError("Expected a matching mixed-window checkpoint before relocation")
         if answers.keys() != rows.keys():
             raise ValueError("Incomplete native score")
     for k, a in answers.items():
@@ -153,6 +190,8 @@ def position_counts(rows, decisions, name):
             label = ("both" if positions["near"] and positions["far"] else
                      "near_only" if positions["near"] else "far_only" if positions["far"] else "neither")
             counts["location_pair_" + label] += 1
+    if name.endswith("-front"):
+        return {k.replace("far", "earlier").replace("near", "later"): v for k, v in counts.items()}
     return dict(counts)
 
 
@@ -187,6 +226,14 @@ def results(rows, decisions, control):
     before = claims(control)
     for name in models:
         stats[name].update(position_counts(rows, decisions, name))
+        if name.endswith("-front"):
+            # Shared blind rounds can contain multiple models. Compare each to its own original.
+            baseline = "klm-base" if name == "klm-base-front" else name.removesuffix("-front") + "-mixed"
+            if baseline not in models:
+                raise ValueError("Missing original arm for " + name)
+            stats[name]["placement_control"] = baseline
+            stats[name]["placement"] = placement_changes(
+                rows, {k: code(k, baseline) == "G" for k in rows}, {k: code(k, name) == "G" for k in rows})
         if name != control:
             new = claims(name) - before
             stats[name]["new_claims"] = sorted(new)
@@ -197,27 +244,36 @@ def results(rows, decisions, control):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("panel", choices=PINS)
+    p.add_argument("panel", choices=tuple(k for k in PINS if k != "front"))
     p.add_argument("questions", type=Path, nargs="+")
     p.add_argument("--arm", action="append", required=True)
     p.add_argument("--grades", action="append", default=[])
     p.add_argument("--control")
+    p.add_argument("--front-panel", type=Path, help="Append relocated arms named *-front after span controls")
     price_option(p)
     p.add_argument("--visible", metavar="MODEL", help="Separate diagnostic for capped visible fragments")
     p.add_argument("--fragments", type=Path, help="Capped visible grades for the control, separate from stops")
     args = p.parse_args()
     rows = questions(args.panel, args.questions)
+    panel = args.panel
     rounds = dict(s.split("=", 1) for s in args.grades)
     notes = {}
     for spec in args.arm:
         name, value = spec.split("=", 1)
         if name in next(iter(rows.values()))["arms"]:
             p.error("Duplicate model")
+        if name.endswith("-front") and panel == "span":
+            if not args.front_panel:
+                p.error("Missing --front-panel")
+            rows = relocate(rows, questions("front", [args.front_panel]))
+            panel = "front"
+        if name.endswith("-front") != (panel == "front"):
+            p.error("List the original controls before the relocated arms")
         if ((name in ("haidass", "v6", "direct") and args.panel == "support")
                 or (name == "haidass" and args.panel == "binding")):
             public_pair(name, Path(value), rows)
         else:
-            add_klm(name, [Path(s) for s in value.split(",")], rows, args.panel)
+            add_klm(name, [Path(s) for s in value.split(",")], rows, panel)
         if args.visible:
             if name != args.visible or len(args.arm) != 1:
                 p.error("Pass only the named model when reviewing fragments")
