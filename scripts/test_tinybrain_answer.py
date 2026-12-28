@@ -48,14 +48,39 @@ def receipt(ids=(31928, 21661, 25, 7), pieces=(b"A", b" hive", b"\n", b""), mode
     return rows
 
 
+def fast_receipt(ids=(31928, 21661, 25, 7), pieces=(b"A", b" hive", b"\n", b""),
+                 mode="sd", reason="stop", available=True):
+    """Synthetic meters only. Account for a mount read and a native init bounce."""
+    rows = [s.replace("TBA,", "TBAF,").replace("tbans28", "tbaf28")
+            for s in receipt(ids, pieces, mode, reason)]
+    native = fast = (0, 0, 0)
+    if mode == "unsupported":
+        available = False
+    elif ids:
+        rows[2] = "TBAF,PHASE,name=mount,ticks=11,calls=1,sectors=1,sd=6,errors=0"
+        later = len(ids) - 1
+        rendered = sum(t not in (1, 7) for t in ids)
+        # One native mount sector, 14 + 1 native init sectors, one
+        # one-sector prediction call per ID and separate piece reads.
+        native = (4 + later + rendered, 17 + later + rendered, 41 + later*3 + rendered*4)
+        fast = (2001 + 2*later, 350016 + 8*later, 2**32 + 51 + 10*later)
+        if not available:
+            native = tuple(a+b for a, b in zip(native, fast))
+            fast = (0, 0, 0)
+    for arm, (calls, sectors, ticks) in (("native", native), ("fast", fast)):
+        rows.insert(-1, f"TBAF,READS,arm={arm},calls={calls},sectors={sectors},sd={ticks},errors=0")
+    rows.insert(-1, f"TBAF,FAST,available={int(available)},restored=1,error=0,denied=0")
+    return rows
+
+
 class TinyBrainAnswer(unittest.TestCase):
-    def reject(self, rows, edits):
+    def reject(self, rows, edits, decoder=answer.verify):
         for key, edit in edits:
             with self.subTest(field=key, replacement=edit):
                 data = "\n".join(rows)
                 self.assertIn(key, data)
                 with self.assertRaises(ValueError):
-                    answer.verify(data.replace(key, edit, 1).splitlines())
+                    decoder(data.replace(key, edit, 1).splitlines())
 
     def test_count_and_time_partition(self):
         r = answer.verify(receipt())
@@ -154,6 +179,76 @@ class TinyBrainAnswer(unittest.TestCase):
             ("infer=" + str(2**33 + 94), "infer=" + str(2**33 + 91)),
             ("total=" + str(2**33 + 224), "total=" + str(2**33 + 218)),
         ])
+
+    def test_fast_partition(self):
+        mixed = answer.verify_fast(fast_receipt())
+        all_native = answer.verify_fast(fast_receipt(available=False))
+        self.assertTrue(mixed["fast_timing_usable"] and mixed["fast_used"])
+        self.assertFalse(all_native["fast_timing_usable"] or all_native["fast_used"])
+        self.assertTrue(all_native["timing_usable"] and all_native["completed_sd_answer"])
+        self.assertEqual(mixed["accounting"], all_native["accounting"])
+        self.assertEqual(mixed["reads"]["native"], dict(calls=10, sectors=23, sd=62, errors=0))
+        self.assertEqual(mixed["reads"]["fast"]["sd"], 2**32 + 81)
+        self.assertEqual(mixed["accounting"]["prompt_to_first_id_ticks"], 2**33 + 17)
+        self.assertEqual(mixed["accounting"]["first_piece_ticks"], 8)
+        self.assertEqual(mixed["accounting"]["wall_ticks"], 2**33 + 224)
+        for key, count in mixed["accounting"]["reads"].items():
+            self.assertEqual(sum(arm[key] for arm in mixed["reads"].values()), count)
+            self.assertEqual(all_native["reads"]["native"][key], count)
+            self.assertEqual(all_native["reads"]["fast"][key], 0)
+
+    def test_fast_free_answers(self):
+        output = bytes(range(127))
+        changed = answer.verify_fast(fast_receipt((31, 1), (output, b"")))
+        self.assertFalse(changed["reference"]["ids_equal"])
+        self.assertTrue(changed["completed_sd_answer"])
+        self.assertEqual(changed["answer_hex"], output.hex())
+        self.assertTrue(answer.verify_fast(fast_receipt((7,), (b"",)))["completed_sd_answer"])
+        cap = answer.verify_fast(fast_receipt((25,)*105, (b"x",)*105, reason="cap"))
+        self.assertFalse(cap["completed_sd_answer"])
+        self.assertTrue(cap["fast_timing_usable"])
+        unsupported = fast_receipt((), (), mode="unsupported", reason="mount")
+        u = answer.verify_fast(unsupported)
+        self.assertFalse(u["completed_sd_answer"] or u["timing_usable"] or u["fast_used"])
+        self.assertEqual(u["accounting"]["read_bytes"], 0)
+        self.reject(unsupported, [("available=0", "available=1"),
+                                  ("reason=mount", "reason=stop")], answer.verify_fast)
+        for bad in (receipt(), fast_receipt(mode="host"), fast_receipt((7,), (b"x",)),
+                    fast_receipt((1, 4), (b"", b"four")), fast_receipt((31,), (b"z",), reason="cap")):
+            with self.assertRaises(ValueError):
+                answer.verify_fast(bad)
+        with self.assertRaises(ValueError):
+            answer.verify(fast_receipt())
+
+    def test_fast_faults_and_counter_rails(self):
+        rows = fast_receipt()
+        self.reject(rows, [
+            ("build=tbaf28", "build=tbans28"), ("TBAF,DATA", "TBA,DATA"),
+            ("arm=native", "arm=fast"), ("arm=fast", "arm=native"),
+            ("native,calls=10,", "native,calls=11,"), ("fast,calls=2007", "fast,calls=2006"),
+            (",sectors=350040,", ",sectors=350041,"), ("sd=4294967377", "sd=4294967378"),
+            ("sd=62,errors=0", "sd=62,errors=1"), ("available=1", "available=0"),
+            ("available=1", "available=2"), ("restored=1,error=", "restored=0,error="),
+            ("error=0", "error=1"), ("error=0", "error=2"), ("error=0", "error=3"),
+            ("denied=0", "denied=1"), ("release=0", "release=-1"), ("reopen=0", "reopen=-1"),
+            ("reason=stop", "reason=mount"), ("id=31928", "id=32000"),
+        ], answer.verify_fast)
+        for broken in (rows[:-4]+rows[-3:], rows[:-3]+rows[-2:], rows[:-2]+rows[-1:],
+                       rows[:-4]+[rows[-3], rows[-4]]+rows[-2:], rows[:-2]+rows[-3:]):
+            with self.assertRaises(ValueError):
+                answer.verify_fast(broken)
+
+        # Preserve every phase sum while violating an arm constraint.
+        for calls, sectors, sd in ((2007, 2007, 10), (1, 257, 10),
+                                   (0, 0, 1), (2007, 350040, 4294967438),
+                                   (2017, 350063, 4294967439)):
+            with self.subTest(fast=(calls, sectors, sd)):
+                modified = list(rows)
+                modified[-4] = (f"TBAF,READS,arm=native,calls={2017-calls},sectors={350063-sectors},"
+                                f"sd={4294967439-sd},errors=0")
+                modified[-3] = f"TBAF,READS,arm=fast,calls={calls},sectors={sectors},sd={sd},errors=0"
+                with self.assertRaises(ValueError):
+                    answer.verify_fast(modified)
 
 
 if __name__ == "__main__":
