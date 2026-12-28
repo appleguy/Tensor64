@@ -28,16 +28,20 @@ always @(negedge clk) if (fl_live) begin
     if (j_fill>fl_peak_collect) fl_peak_collect=j_fill;
 end
 
-task automatic fl_one(input int id,input int slot,input int lba,input int count,
-                      input int prev_lba,input int prev_count,input int offset_ticks);
-    int start,t0,done,prev_at,prev_end,poll,returned,old,next;
-    logic [31:0] snapshot;
-    old=id%64; next=(old+1)%64;
+task automatic fl_clear(input int slot);
     fl_dst=32'h02000000+slot*131072;
     fw_pi_slot=1-slot;
     fl_rx=0; fl_acks=0; fl_stores=0; fl_visits=0; fl_under=0; fl_peak=0;
     fl_stop=0; fl_last_store=0; fl_first_rx=0; fl_first_wr=0; fl_last=0;
     fl_peak_debt=0; fl_peak_collect=0; fl_overlap=0;
+endtask
+
+task automatic fl_one(input int id,input int slot,input int lba,input int count,
+                      input int prev_lba,input int prev_count,input int offset_ticks);
+    int start,t0,done,prev_at,prev_end,poll,returned,old,next;
+    logic [31:0] snapshot;
+    old=id%64; next=(old+1)%64;
+    fl_clear(slot);
     prev_at=-1; prev_end=-1;
     if (dut.list_status[21:16]!=old || dut.list_status[5:0]!=old ||
         dut.list_status[31:28]!=8 || dut.list_status[15]) $fatal(1,"list slot busy");

@@ -316,7 +316,9 @@ task automatic fw_suite();
     if (!$value$plusargs("FWREPS=%d",fw_repeat)) fw_repeat=4;
     if (fw_lat<1 || fw_lat>100000 || fw_repeat<1 || fw_repeat>4) $fatal(1,"bad controls");
     card.lat=fw_lat;
-    if ($test$plusargs("FWPAIR=")) begin
+    if ($test$plusargs("FWCANCEL")) begin
+        fa_suite();
+    end else if ($test$plusargs("FWPAIR=")) begin
         fw_pair_suite();
     end else if ($test$plusargs("FWJOIN=")) begin
         fw_join_suite();
