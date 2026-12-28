@@ -44,6 +44,7 @@ SOURCES = {
     "v6_scale_real_log": "scripts/v6_scale_real_log.py",
     "v6_prefill_pair_log": "scripts/v6_prefill_pair_log.py",
     "v6_signed_pi_log": "scripts/v6_signed_pi_log.py",
+    "v6_body_scale_log": "scripts/v6_body_scale_log.py",
     "v6_head_stream_log": "scripts/v6_head_stream_log.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",
