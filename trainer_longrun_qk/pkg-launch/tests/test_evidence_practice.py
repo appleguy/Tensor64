@@ -6,7 +6,55 @@ import pytest
 
 from experiments.evidence_practice import FRAMES, NAMES, examples
 from n1data.matched import EVIDENCE, VOCABS, vocabulary
-from training.evidence import practice_rows
+from training.evidence import mixed_examples, practice_rows
+
+
+def test_mixed_updates_balance_the_questions_and_preserve_held_names():
+    rows = list(mixed_examples())
+    assert len(rows) == 4096 and rows == list(mixed_examples())
+    held = {name for group in NAMES[32:] for name in group.split()}
+    assert all(not held.intersection(row["prompt"].split()) and row["frame"] != 2 for row in rows)
+    with pytest.raises(ValueError):
+        list(examples(held=True, training_names=NAMES[:32]))
+    for start in range(0, len(rows), 8):
+        batch = rows[start:start + 8]
+        assert len({r["context"] for r in batch}) == 4
+        assert len({r["answer"] for r in batch}) == 8
+        for a, b in zip(batch[::2], batch[1::2], strict=True):
+            assert a["prompt"].splitlines()[:2] == b["prompt"].splitlines()[:2]
+            assert (a["answer"], a["foil"]) == (b["foil"], b["answer"])
+    for start in range(0, len(rows), 512):
+        assert len({r["prompt"] for r in rows[start:start + 512]}) == 512
+
+
+def test_first_difference_preserves_inputs_and_handles_unequal_prompt_lengths():
+    labels = [name for group in NAMES[:32] for name in group.split()[2:]]
+
+    class Tokens:
+        def encode(self, text, add_special_tokens):
+            self.text = text
+            prefix, _, answer = text.partition("Answer:")
+            ids = [4] * (len(prefix) % 5 + 1)
+            if answer:
+                k = labels.index(answer.strip())
+                ids.extend([5, 6 + k // 16, 22 + k])
+            return SimpleNamespace(ids=ids)
+
+        def decode(self, ids, skip_special_tokens):
+            return self.text
+
+    plain, control = practice_rows(Tokens(), "mixed")
+    ranked, treatment = practice_rows(Tokens(), "rank")
+    assert np.array_equal(plain, ranked[:, :5])
+    assert control["train_sha"] == treatment["train_sha"]
+    assert control["reply_targets"] == treatment["reply_targets"] == 16384
+    assert "foil_sha256" in treatment and "foil_sha256" not in control
+    assert (np.count_nonzero(ranked[:, 5], axis=1) == 1).all()
+    for i, row in enumerate(ranked):
+        own, other = (r[1, r[4] == 1] for r in (row, ranked[i ^ 1]))
+        k = np.flatnonzero(own != other)[0]
+        assert k in (1, 2)
+        assert row[5, row[4].argmax() + k] == other[k]
 
 
 def test_disjoint_names_and_unseen_wording():

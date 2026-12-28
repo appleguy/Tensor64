@@ -33,6 +33,39 @@ class Toy(torch.nn.Module):
         pass
 
 
+def test_selection_loss_matches_two_class_ce_on_one_decision_per_reply(monkeypatch):
+    monkeypatch.syspath_prepend(str(PACKAGE.parent / "work/trainer_core"))
+    from l1.distributed import ranked_step
+    model = Toy()
+    optimizer = torch.optim.SGD([model.table], lr=0.)
+    batch = np.zeros((2, 6, 5), np.int16)
+    x, y, seg, pos, mask, foil = batch.transpose(1, 0, 2)
+    x[:] = [[1, 2, 3, 4, 5], [2, 3, 6, 5, 0]]
+    y[:, :-1] = x[:, 1:]
+    seg[1, -1] = -1
+    mask[0, 1:] = 1
+    mask[1, :4] = 1
+    foil[0, 2], foil[1, 1] = 6, 4
+    ref = model.table.detach().clone().requires_grad_()
+    logits = ref[torch.tensor(x).long()] * .01
+    ce = F.cross_entropy(logits.flatten(0, 1), torch.tensor(y).long().flatten(), reduction="none")
+    reply = ce[torch.tensor(mask).bool().flatten()].mean()
+    choices = logits[[0, 1], [2, 1]][:, [4, 6]]
+    loss = reply + F.cross_entropy(choices, torch.tensor([0, 1]), reduction="sum") / 8
+    loss.backward()
+    def run():
+        return ranked_step(model, optimizer, None, [model.table], batch, 1, 1,
+                           torch.device("cpu"), 0, 1, lr=0., prompt_weight=0)
+    metrics = run()
+    assert metrics["loss"] == pytest.approx(loss.item())
+    assert metrics["reply_ce"] == pytest.approx(reply.item())
+    assert metrics["valid_targets"] == 8
+    torch.testing.assert_close(model.table.grad, ref.grad, atol=1e-8, rtol=1e-5)
+    foil[0, 0] = 2
+    with pytest.raises(ValueError, match="competing key"):
+        run()
+
+
 def test_prompt_only_chunk_and_uneven_replies(monkeypatch):
     monkeypatch.syspath_prepend(str(PACKAGE.parent / "work/trainer_core"))
     from l1.distributed import ranked_step

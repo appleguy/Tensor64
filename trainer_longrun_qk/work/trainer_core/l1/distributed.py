@@ -71,6 +71,13 @@ def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, 
     # In a reply study, plane 4 always marks replies and their stops. Both
     # objectives divide by this *global* count, even on prompt-only chunks.
     count = int(batch[:, 4].sum())
+    rank_keys = batch.shape[1] == 6
+    if rank_keys:
+        # The conditional label plane never reaches the model as input.
+        foil = batch[:, 5]
+        if (prompt_weight != 0 or (foil < 0).any() or not ((foil > 0).sum(1) == 1).all()
+                or ((foil > 0) & ((batch[:, 4] == 0) | (batch[:, 1] == foil))).any()):
+            raise ValueError("Expected one competing key per reply on a supervised token")
     if prompt_weight is not None:
         if world != 1 or type(prompt_weight) is not int or prompt_weight not in (0, 1):
             raise ValueError("Reply loss requires one rank and a binary prompt weight")
@@ -94,7 +101,8 @@ def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, 
         chunk = batch[first:first + micro]
         if not active[first:first + micro].any():
             continue
-        x, y, seg, pos, mask = torch.as_tensor(chunk, device=device, dtype=torch.long).unbind(1)
+        fields = torch.as_tensor(chunk, device=device, dtype=torch.long).unbind(1)
+        x, y, seg, pos, mask = fields[:-1] if rank_keys else fields
         with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
             out = forward(x, seg, pos)
         if len(out) == 3:
@@ -111,6 +119,13 @@ def ranked_step(model, dense, sparse, params, batch, micro, step, device, rank, 
             reply = (per_token * mask.flatten()).sum()
             reply_total.add_(reply.detach())
             ce = reply
+            if rank_keys:
+                foil = fields[-1]
+                row = torch.arange(len(chunk), device=device)
+                at = foil.argmax(1)
+                correct = logits[row, at, y[row, at]].float()
+                competing = logits[row, at, foil[row, at]].float()
+                ce = ce + F.softplus(competing - correct).sum()
             if prompt_weight:
                 prompts = (seg >= 0) & (x != 0) & (mask == 0)
                 ce = ce + (per_token * prompts.flatten()).sum()

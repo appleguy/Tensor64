@@ -45,13 +45,16 @@ FRAMES = (
 )
 
 
-def examples(*, held):
+def examples(*, held, training_names=None):
     """Yield independent turns. The correct answer follows the mapping, never line order."""
+    if training_names is not None and (held or len(training_names) != TRAIN_CONTEXTS):
+        raise ValueError("Only the practice names can be regrouped")
+    names = NAMES if training_names is None else training_names
     contexts = range(TRAIN_CONTEXTS, len(NAMES)) if held else range(TRAIN_CONTEXTS)
     for context in contexts:
         group, relation = divmod(context, len(FRAMES))
         statement, *questions = FRAMES[relation]
-        first, second, a, b = NAMES[context].split()
+        first, second, a, b = names[context].split()
         subjects = first, second
         # Alternate familiar frames within each held relation. Ask the same
         # questions again in a novel wording, without changing the statements.

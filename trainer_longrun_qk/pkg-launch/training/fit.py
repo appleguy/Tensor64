@@ -212,9 +212,13 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
 
     engine, reasons = execution_path(lib, args.engine, chat=chat is not None and not reply)
     if reply:
-        from n1stack.manifest import REPLY_DISTRIBUTED
-        if engine != "native" or lib.pins.get("distributed.py") != REPLY_DISTRIBUTED:
+        from n1stack.manifest import REPLY_DISTRIBUTED, SELECTION_DISTRIBUTED
+        pin = lib.pins.get("distributed.py")
+        if engine != "native" or pin not in (REPLY_DISTRIBUTED, SELECTION_DISTRIBUTED):
             raise ValueError("S1 reply training requires the native reply-aware ranked_step")
+        rank_keys = resolved["data"].get("practice_mode") == "rank"
+        if chat.rows.shape[1] != (6 if rank_keys else 5) or (rank_keys and pin != SELECTION_DISTRIBUTED):
+            raise ValueError("Selection objective and training rows must agree")
     if resolved["env"].get("T64_ATTN_GATE") == "head" and not getattr(lib.model, "ATTN_GATE", False):
         raise ValueError("Requested head gate is absent from the loaded model")
     identity = dict(run_id=arm["run_id"], arm=arm["arm"], graph_sha=arm["graph_sha"],

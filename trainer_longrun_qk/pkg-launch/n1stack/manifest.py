@@ -38,6 +38,7 @@ DENSE_MODEL = "97662e71a9361e446310082405dc137d1109dab05d67409189710a2f1c6c421f"
 DENSE_TRAIN = "b824a9effc80b0b9e265a9e925dd50963ce7bd930d7a2bc2992f32b7a57c7946"
 DENSE_DISTRIBUTED = "665e3228c973a6e066c03796202420cce2b45e03c1f7283ae6fad3b645901749"
 REPLY_DISTRIBUTED = "83de174698cd843cea47f6389652b632172f0d6fa48775d2542c4134d96e972c"
+SELECTION_DISTRIBUTED = "124ba7268e331854cc2e10d9f08c6301a31c9d44cadeb0888bb446e23f3182f9"
 S1_MODEL = "51949f7c9d668c46437ef8cd97182bbc725b01c1417148e71fb851e4898be24c"
 S2_MODEL = "69b018a8c321fc3d31a173d6b8d46172db72c783071ac2eac7bf6a1d83a2a60f"
 S34_MODEL = "2a41c540ba2f2ac54810678fdca243a50ec8e8216283073f84bf730c5cc9183f"
@@ -59,7 +60,8 @@ def _verify_sha256(path: Path, expected: str) -> str:
             and actual in (GATED_MODEL, M1_MODEL, P1_MODEL, P1_DEPTH_MODEL, DENSE_MODEL, S1_MODEL,
                            S2_MODEL, S34_MODEL, S1_VOCAB_MODEL, *S1_REFINED_MODELS)):
         return actual
-    if path.name == "distributed.py" and expected == DENSE_DISTRIBUTED and actual == REPLY_DISTRIBUTED:
+    if (path.name == "distributed.py" and expected == DENSE_DISTRIBUTED
+            and actual in (REPLY_DISTRIBUTED, SELECTION_DISTRIBUTED)):
         return actual
     if actual != expected:
         raise ValueError(f"SHA-256 mismatch for {path}: expected {expected}, got {actual}")

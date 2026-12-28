@@ -1,14 +1,15 @@
-"""One 64-update KLM finish on the invented paired evidence questions."""
+"""KLM reply training on paired evidence questions."""
 import argparse
 import json
 import os
 from pathlib import Path
+import random
 import sys
 from types import SimpleNamespace
 
 import numpy as np
 
-from experiments.evidence_practice import digest, examples, panel_id
+from experiments.evidence_practice import NAMES, TRAIN_CONTEXTS, digest, examples, panel_id
 from n1data.matched import CONTEXT, EVIDENCE, PACKING, VOCABS, vocabulary
 from . import reply
 from .identity import atomic_json, check_arm, sha256_file
@@ -18,11 +19,35 @@ STEPS = 64
 KLM = VOCABS["klm4k"]
 
 
-def practice_rows(tokenizer):
+def mixed_examples():
+    """Four independent name pairs per update, each with both questions."""
+    rng = random.Random(181218)
+    names = [s.split() for s in NAMES[:TRAIN_CONTEXTS]]
+    subjects = [s for record in names for s in record[:2]]
+    answers = [a for record in names for a in record[2:]]
+    for _ in range(8):
+        rng.shuffle(subjects)
+        rng.shuffle(answers)
+        groups = [" ".join(subjects[i:i+2] + answers[i:i+2]) for i in range(0, len(subjects), 2)]
+        rows = list(examples(held=False, training_names=groups))
+        pairs = [list(range(start, start + 16, 2)) for start in range(0, len(rows), 16)]
+        for options in pairs:
+            rng.shuffle(options)
+        for _ in range(8):
+            rng.shuffle(pairs)
+            for options in pairs:
+                i = options.pop()
+                yield rows[i]
+                yield rows[i + 1]
+
+
+def practice_rows(tokenizer, mode="paired"):
     """One question per row. Score the three label pieces and the single final EOS."""
-    rows = list(examples(held=False))
-    if len(rows) != STEPS * BATCH:
-        raise ValueError("Expected one pass of 512 independent questions")
+    if mode not in ("paired", "mixed", "rank"):
+        raise ValueError("Unknown practice mode")
+    rows = list(examples(held=False) if mode == "paired" else mixed_examples())
+    if len(rows) != STEPS * BATCH * (1 if mode == "paired" else 8):
+        raise ValueError("Incomplete evidence practice pass")
     planes = np.zeros((len(rows), 5, CONTEXT), dtype=np.int16)
     planes[:, 2] = -1
     for example, (x, y, segment, position, mask) in zip(rows, planes, strict=True):
@@ -44,10 +69,28 @@ def practice_rows(tokenizer):
                  panel_sha256=panel_id(list(examples(held=True))), rows=len(rows),
                  reply_targets=int(planes[:, 4].sum()), eos_targets=len(rows),
                  prompt_targets=int(((planes[:, 2] == 0) & (planes[:, 4] == 0)).sum()))
+    if mode != "paired":
+        facts["practice_mode"] = mode
+    if mode == "rank":
+        # Adjacent questions present the same two lines, but require opposite
+        # keys. Compare only at the first difference, before the answer itself
+        # can leak which label to choose. Neither prompt length need match.
+        keys = planes[:, 1][planes[:, 4] == 1].reshape(len(rows), 4)[:, :3]
+        other = keys[np.arange(len(rows)) ^ 1]
+        different = keys != other
+        if not different.any(1).all() or (other <= 0).any():
+            raise ValueError("Expected distinct, non-padding paired keys")
+        first = different.argmax(1)
+        start = planes[:, 4].argmax(1)
+        labels = np.zeros_like(planes[:, 1])
+        row = np.arange(len(rows))
+        labels[row, start + first] = other[row, first]
+        facts["foil_sha256"] = digest(labels.tobytes())
+        planes = np.concatenate((planes, labels[:, None, :]), axis=1)
     return planes, facts
 
 
-def prepare(root, parent_root, parent_export_sha256, parent_mlflow_run_id, raw_tokenizer):
+def prepare(root, parent_root, parent_export_sha256, parent_mlflow_run_id, raw_tokenizer, mode="paired"):
     from tokenizers import Tokenizer
     parent = check_arm(parent_root / "arm")
     cfg = parent["resolved"]
@@ -62,7 +105,7 @@ def prepare(root, parent_root, parent_export_sha256, parent_mlflow_run_id, raw_t
         raise ValueError("Expected the selected KLM 8192 CE export")
     if digest(raw_tokenizer) != KLM.sha256:
         raise ValueError("Wrong KLM tokenizer")
-    planes, facts = practice_rows(Tokenizer.from_str(raw_tokenizer.decode()))
+    planes, facts = practice_rows(Tokenizer.from_str(raw_tokenizer.decode()), mode)
     # The shared reply publisher reads a small input manifest. The actual rows stay in RAM.
     manifest = root / "practice/overlay.json"
     meta = dict(format=EVIDENCE, tokenizer="klm4k", tokenizer_sha256=KLM.sha256, **facts)
@@ -72,13 +115,14 @@ def prepare(root, parent_root, parent_export_sha256, parent_mlflow_run_id, raw_t
         raise ValueError("Practice input changed")
     facts["manifest_sha"] = sha256_file(manifest)
     study = SimpleNamespace(parent=parent_root, export=export, parent_export_sha256=parent_export_sha256,
-                            parent_mlflow_run_id=parent_mlflow_run_id, updates=STEPS, prompt_weight=0,
+                            parent_mlflow_run_id=parent_mlflow_run_id, updates=len(planes) // BATCH, prompt_weight=0,
                             pack=str(manifest.parent))
     env = dict(cfg["env"], T64_GLOBAL_ROWS=str(BATCH), T64_MICRO_ROWS=str(BATCH))
     data = dict(packing=EVIDENCE, global_rows=BATCH, micro_rows=BATCH, context=CONTEXT,
                 tokenizer="klm4k", tokenizer_sha256=KLM.sha256)
     return reply.bind(root, parent, receipt, study, planes, facts, env=env, variant="evidence",
-                      role="treatment", comparison="s1.evidence", data=data)
+                      role="control" if mode == "mixed" else "treatment",
+                      comparison="s1.evidence" if mode == "paired" else "s1.selection", data=data)
 
 
 def main():
@@ -88,11 +132,13 @@ def main():
     parser.add_argument("--parent-export-sha256", required=True)
     parser.add_argument("--parent-mlflow-run-id", required=True)
     parser.add_argument("--prepare-only", action="store_true")
+    parser.add_argument("--mode", choices=("paired", "mixed", "rank"), default="paired")
     args = parser.parse_args()
-    os.environ.setdefault("T64_MLFLOW_RUN_LABEL", "s1.evidence.paired")
+    label = "s1.evidence.paired" if args.mode == "paired" else f"s1.selection.{args.mode}"
+    os.environ.setdefault("T64_MLFLOW_RUN_LABEL", label)
     root = args.root.resolve()
     chat, steps = prepare(root, args.parent.resolve(), args.parent_export_sha256,
-                          args.parent_mlflow_run_id, sys.stdin.buffer.read())
+                          args.parent_mlflow_run_id, sys.stdin.buffer.read(), args.mode)
     result = reply.run_prepared(chat, steps, root, args.l1, prepare_only=args.prepare_only)
     print(json.dumps(result, sort_keys=True))
 
