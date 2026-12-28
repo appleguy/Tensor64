@@ -260,4 +260,14 @@ python3 -B -m "$P.idle_score" "$ROOT" "$B" "$HOT" "$OUT"
 
 [idle_spacing.py](idle_spacing.py) subtracts only the change in the explicit guest pause from the first and repeated demand waits. The initial early-list cadence, actual status read widths, mandatory gates, preparation and PI ownership stay fixed. [idle_score.py](idle_score.py) matches the separately exported Q4-only and Q6-only stimuli to their corresponding checked or serial layer before using a common log. Reuse requires equality of all rendered fixture inputs and actual branch decisions. Count extra status traffic and time through the final joined byte, including delays downstream.
 
+### Matched demand endpoints after the Q4 gate check
+
+Run on the same stock fixture with the previous prep logs and `HOT` archive. The [input builder](active_cut.py) regenerates each A12 b01 calendar from the isolated frame and verifies equal addresses between the two resident profiles. It changes only the first demand split for the Q4-only guest, using the physical HEAD guard at 666 and 722. The [reducer](active_cut_score.py) accounts for re-used identical stimuli by fixture and reports both actual and planned wait iterations. Its PI and HEAD deltas use 100 MHz ticks. The guest plans and their margins use 46.875 MHz Count.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.active_cut" "$ROOT" "$B"
+python3 -B -m "$P.active_cut_score" "$ROOT" "$B" "$HOT" "$OUT"
+```
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
