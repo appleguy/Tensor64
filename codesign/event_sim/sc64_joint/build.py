@@ -5,7 +5,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from sc64_tail import build as tail, row_study  # noqa: E402
+from sc64_tail import build as tail, follow, row_study  # noqa: E402
 from sc64_joint import capacity, queues  # noqa: E402
 
 original_source = tail.source
@@ -13,6 +13,7 @@ original_source = tail.source
 
 def source(file):
     option = os.environ.get("SC64_SPACE", "")
+    chain = os.environ.get("SC64_FOLLOW") == "1"
     if file.name != "tb_chip.sv":
         data = original_source(file)
         if option:
@@ -21,9 +22,9 @@ def source(file):
             data = row_study.instrument(file.name, data, tail.change)
         if os.environ.get("SC64_JOINT_VARIANTS") == "2":
             data = queues.instrument(file.name, data, tail.change)
-        return data
+        return follow.extend(file.name, data, tail.change, address_plane=True) if chain else data
     # Preserve all fburst pin assignments, delays, and data checks.
-    tb = file.read_text()
+    tb = original_source(file).decode() if chain else file.read_text()
     if option:
         tb = capacity.bench(tb, option)
     start = "    task fburst("
@@ -50,6 +51,11 @@ def source(file):
             replay_suite();
             $finish;
         end else """ + call.lstrip())
+    if chain:
+        tb = tail.change(tb, '    if (card.use_service && card.stops != rp_n)',
+                         """    $display("RCHAIN,%0d,%0d,%0d,%0d,%0d",card.cmds,card.stops,joins,follow_mode,card.paid);
+    if (card.use_service && (card.stops + joins != rp_n || card.cmds != 2*card.stops))""")
+        return follow.extend(file.name, tb.encode(), tail.change, address_plane=True)
     return tb.encode()
 
 
@@ -64,6 +70,12 @@ if __name__ == "__main__":
         os.environ["SC64_JOINT_VARIANTS"] = "0"
         os.environ.pop("SC64_SPACE", None)
         os.environ.pop("SC64_REPLAY", None)
+        os.environ.pop("SC64_FOLLOW", None)
+        if "--follow" in sys.argv:
+            if "--replay" not in sys.argv:
+                sys.exit("Joint continuation requires --replay")
+            sys.argv.remove("--follow")
+            os.environ["SC64_FOLLOW"] = "1"
         if "--replay" in sys.argv:
             if any(a in sys.argv for a in ("--variants", "--queues", "--continuation", "--row-study")):
                 sys.exit("Replay uses the original eight-word path")

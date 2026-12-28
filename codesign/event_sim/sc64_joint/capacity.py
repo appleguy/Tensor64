@@ -161,13 +161,34 @@ def build_plan(fpga, option):
     return plan
 
 
-def route(driver, option, tag, start):
+def add_follow(plan, fpga, extend):
+    """Compose the same command and SDRAM path as sc64_tail's pin model."""
+    for name in ("sd/sd_scb.sv", "sd/sd_dat.sv", "sd/sd_top.sv", "top.sv",
+                 "memory/memory_sdram.sv"):
+        if name in plan:
+            raise ValueError(f"conflicting edits to {name}")
+        p = fpga / "rtl-e" / name
+        edits = []
+
+        def change(text, old, new):
+            if text.count(old) != 1:
+                raise ValueError(f"unexpected input {name}")
+            edits.append((old, new))
+            return text.replace(old, new)
+
+        extend(p.name, p.read_bytes(), change, address_plane=True)
+        plan[name] = subprocess.check_output(["zhash", str(p)], text=True).split()[0], edits
+
+
+def route(driver, option, tag, start, follow=False):
     """Use the existing native worker's read-only mounts, lock, and release profile."""
     if not re.fullmatch(r"t64-space-[a-z0-9-]{1,37}", tag):
         raise ValueError("expected a new t64-space- tag")
     fit = runpy.run_path(str(driver))
     fpga = fit["FPGA"]
     plan = build_plan(fpga, option)
+    if follow:
+        add_follow(plan, fpga, fit["extend"])
     # The project-local driver supplies the approved tool image and license mount.
     # Keep host configuration in that workspace, outside the public bench.
     config = ast.parse((fpga / "tool/flux_build.py").read_text())
@@ -189,5 +210,6 @@ if __name__ == "__main__":
     cli.add_argument("option", choices=OPTIONS)
     cli.add_argument("tag")
     cli.add_argument("--start", choices=(1, 33), type=int, default=33)
+    cli.add_argument("--follow", action="store_true", help="compose compact read continuation")
     args = cli.parse_args()
-    sys.exit(route(args.driver, args.option, args.tag, args.start))
+    sys.exit(route(args.driver, args.option, args.tag, args.start, args.follow))
