@@ -31,7 +31,12 @@ int tb_answer_offer(struct ahead_request req)
     uint64_t begin = tick();
     const int rc = stage_begin(req.lba, req.count);
     uint64_t elapsed = tick() - begin;
-    ahead = (struct ahead_slot){.owner=req, .issue_ticks=elapsed, .pending=true};
+    /* Keep an accounting ticket on failure, with no publishable owner. */
+    ahead = (struct ahead_slot){
+        .owner = rc ? (struct ahead_request){0} : req,
+        .issue_ticks = elapsed,
+        .pending = true,
+    };
     ahead_issued += rc == 0;
     ahead_issue_ticks += elapsed;
     return 0;

@@ -253,6 +253,7 @@ static void faults(void)
         fault = f;
         memset(test_dst, 0xa5, sizeof test_dst);
         assert(!tb_answer_offer(req) && ahead.pending);
+        assert((ahead.owner.dst == NULL) == (f == SET_FAIL));
         clock_ticks += 12345;
         assert(measured_read(req.dst, req.lba, req.count, true));
         assert(phase.calls == 1 && phase.errors == 1 && !phase.sectors && phase.sd < 30);
@@ -286,7 +287,7 @@ static void faults(void)
     reset();
     busy = true;
     fault = TIMEOUT;
-    assert(!tb_answer_offer(req) && issued == 0 && fast_error == FAST_SD);
+    assert(!tb_answer_offer(req) && issued == 0 && fast_error == FAST_SD && !ahead.owner.dst);
     assert(measured_read(req.dst, req.lba, req.count, true));
     transport_cleanup_begin();
     assert(cleanup_blocked && !ahead.pending && !pi_calls);
