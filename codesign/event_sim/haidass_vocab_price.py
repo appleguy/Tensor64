@@ -56,3 +56,78 @@ def window(r, pin):
 
 
 # Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.236
+
+
+def pump_cost(c):
+    """Partition CPU-visible work. Busy samples and PI issues are nested observations."""
+    bands, tail = c["bands"], c["tail"]
+    fields = ("ready", "enqueue", "flush_ticks", "wait_ticks", "invalidate", "fold")
+    terms = dict.fromkeys(fields, 0)
+    at = lambda t: (t-c["wall0"]) & 0xffffffff
+    if len(bands) != 9 or c["wall"] != at(c["wall1"]) or not 0 < c["wall"] < 2**31:
+        raise ValueError("wrong nine-band wall")
+    for j, b in enumerate(bands):
+        if b["band"] != j:
+            raise ValueError("wrong band")
+        for k, (lo, hi) in zip(fields, (("ready0","ready1"),("submit","queued"),("queued","flush"),
+                                       ("wait","done"),("done","inv"),("f0","f1"))):
+            if not 0 < b[k] == at(b[hi])-at(b[lo]):
+                raise ValueError("inconsistent CPU segment")
+            terms[k] += b[k]
+        if j < 8 and c["arm"] == "p":
+            following = bands[j+1]
+            if not at(following["flush"]) < at(b["f0"]) < at(b["f1"]) < at(following["wait"]):
+                raise ValueError("fold not inside next band")
+        elif not at(b["inv"]) < at(b["f0"]) < at(b["f1"]) < at(tail["ready0"]):
+            raise ValueError("invalid serial or terminal fold")
+    terms["tail"] = at(tail["ready1"])-at(tail["ready0"])
+    terms["clear"] = c["wall"]-at(tail["ready1"])
+    terms["other"] = c["wall"] - sum(terms.values())
+    if (terms["tail"] != tail["ready"] or terms["clear"] != c["clear"] or min(terms.values())<0
+            or len(c["pi"])!=14):
+        raise ValueError("incorrect drain or PI count")
+    return dict(wall=c["wall"], **terms, last_fold=bands[-1]["fold"],
+                busy=sum(int(p["saw_busy"]) for p in c["pi"]),
+                pi_issue=sum(p["issue"] for p in c["pi"]))
+
+
+def pipeline(r, pin):
+    """Three mirrored warm pairs, including the last fold and tenth ready band."""
+    cases, hand = r["cases"], r["audit_restore"]
+    if (not r.get("timing_usable") or r["terminal"] != "HVP,END,mode=image_c,cases=8,errors=0,restored=1"
+            or r["boot"]["build"] != "hvp28r2" or r["boot"]["schema"]!=2
+            or r["measured_ids"]!=list(range(2,8)) or r["warmup_ids"]!=[0,1]
+            or "".join(c["arm"] for c in cases)!="sppsspps"
+            or any(c["id"]!=i or c["warmup"]!=(i<2) or c["check"]["winner"]!=1138
+                   or not c["check"]["ok"] for i,c in enumerate(cases))
+            or (hand["mode"], hand["armed"], hand["ok"]) != ("boot",0,1)
+            or hand["tuple"]!=r["image"]["boot"] or hand["pi_irq_before"]!=hand["pi_irq_after"]
+            or (hand["pi_before"] | hand["pi_after"]) & 15
+            or (hand["fast"]>>16,hand["trace"]>>16)!=(0x5b00,0x0800)
+            or r["audit"] != dict(bands=9,dots=18432,scores=1152,raw_bad=0,score_bad=0,band_bad=0,
+                                  act_bad=0,guard_bad=0,winner=1138,ok=1)
+            or len(r["cuts"])!=14 or sum(c["bytes"] for c in r["cuts"])!=9*66048):
+        raise ValueError("wrong corrected HVP audit, plan or clocks")
+    samples = [pump_cost(row) for row in cases]
+    metrics = dict(hz=46875000, pairs=3, bands=9, pieces=14, bytes=9*66048)
+    clocks = {}
+    for arm in "sp":
+        steady = [samples[c["id"]] for c in cases if c["arm"]==arm and not c["warmup"]]
+        clocks[arm] = {k:median(x[k] for x in steady) for k in steady[0]}
+        metrics.update({arm+"_"+k:v for k,v in clocks[arm].items()})
+    pairs = [dict(ids=[a,b], **{k:samples[a][k]-samples[b][k] for k in samples[0]})
+             for a,b in ((3,2),(4,5),(7,6))]
+    for k in samples[0]:
+        metrics["saved_"+k]=median(p[k] for p in pairs)
+    metrics.update(wins=sum(p["wall"]>0 for p in pairs),
+                   saved_ms=metrics["saved_wall"]/46875, saved_fraction=median(
+                       p["wall"]/samples[p["ids"][0]]["wall"] for p in pairs))
+    return dict(zhash=pin, cases=cases, cuts=r["cuts"], audit=r["audit"],
+                audit_restore=hand, clocks=clocks, pairs=pairs, samples=samples, metrics=metrics,
+                warmup_ids=r["warmup_ids"], scope=(
+                    "Nine score bands, band 0 preloaded, band 9 terminal ready. Serial minus pipeline. "
+                    "Final fold belongs to fold. PI issue and busy observations are nested. "
+                    "Join polling overlaps device work and does not identify physical idle."))
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.242

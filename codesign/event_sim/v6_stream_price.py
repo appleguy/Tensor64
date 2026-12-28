@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "haidass-vocab-pipeline": "e20c1ce08df73407ffe0f62abbc2189d6cffbf6d1b18d9c2715d7510bd8e6f06",
     "v6-qkv-layer": "5bac7913f48cc0df8492099b4cffd22012c2383bc41731d5897fc7661b650051",
     "haidass-vocab-window": "a0bf68b88df11a7b31065b6df63bc8c55b4534835658c720111999b829edc6f3",
     "v6-qkv-owned": "7d0be84a70549c9639986d77257d1ad7aa15bbd6b372d7aab5c92c43c2b3a7ed",
@@ -1175,7 +1176,10 @@ def activation_panel(r):
 
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-qkv-layer":
+    if mode=="haidass-vocab-pipeline":
+        from .haidass_vocab_price import pipeline
+        result=pipeline(r, PINS[mode])
+    elif mode=="v6-qkv-layer":
         from .v6_layer_price import layer
         result=layer(r)
     elif mode=="haidass-vocab-window":
