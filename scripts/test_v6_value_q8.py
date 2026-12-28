@@ -1,34 +1,39 @@
-"""Exercise V6V and V6U through the shared capture entry point without a console."""
+"""Exercise V6V, V6U and V6Z through the shared capture entry point without a console."""
 import unittest
 
 from scripts.test_q8_capture import runner, run_q8_mac
 from scripts.test_v6_paired_runs import packet
 
 
-def receipt(physical=True, *, multi=False):
-    lines, emit = packet("V6U" if multi else "V6V")
+def receipt(physical=True, *, variant="V6V"):
+    lines, emit = packet(variant)
     boot, tuned = 0x03071240, 0x000f0028
     mode = "image_c" if physical else "fallback"
     off, on = (0x5b000000, 0x5b060000) if physical else (0, 0)
     emit("IMAGE", mode=mode, boot=boot, tuned=tuned, fast_raw=off, trace_raw=0x08000000 if physical else 0, ok=1)
-    order = "ti/di/ta/da/da/ta/di/ti/si/mi/sa/ma/ma/sa/mi/si" if multi else "ci/ti/ta/ca/ca/ta/ti/ci"
-    emit("BOOT", build="v6multi28" if multi else "v6val27", memory=8388608, schema=1, cases=16)
-    emit("PLAN", arms=order, repeats=1 if multi else 2, rows=64, cols=768, bytes=52224,
+    build, order, repeats = {
+        "V6V": ("v6val27", "ci/ti/ta/ca/ca/ta/ti/ci", 2),
+        "V6U": ("v6multi28", "ti/di/ta/da/da/ta/di/ti/si/mi/sa/ma/ma/sa/mi/si", 1),
+        "V6Z": ("v6dec28", "ti/ci/hi/ta/ca/ha/ha/ca/ta/hi/ci/ti", 1),
+    }[variant]
+    cases = order.split("/") * repeats
+    emit("BOOT", build=build, memory=8388608, schema=1, cases=len(cases))
+    emit("PLAN", arms=order, repeats=repeats, rows=64, cols=768, bytes=52224,
          cart="0x10081000", dram="0x00600040", cache="cold")
-    for i, impl in enumerate("tdtddtdtsmsmmsms" if multi else "cttccttc"*2):
-        active = int(2 <= i%8 < 6)
+    for i, (impl, arm) in enumerate(cases):
+        active = int(arm == "a")
         emit("PROFILE", id=i, mode=mode, boot=boot, data=tuned if physical else boot, restored=boot,
              fast_on=on, fast_end=on, fast_off=off, window=451000, ok=1)
-        emit("CASE", id=i, impl=impl, arm="a" if active else "i", first=int(i == 0),
+        emit("CASE", id=i, impl=impl, arm=arm, first=int(i == 0),
              bytes=52224*active, issue=120, work=450000, tail=180, total=450300)
         t = i*500000-80
         emit("STAMP", id=i, start=t%2**32, work_start=t+120, work_end=t+450120, end=t+450300)
         pending = active and i%2
         emit("PI", id=i, len=65*active, len_end=85*active, first=active, last=pending, final=0, busy=active,
              busy_lo=450140 if pending else 105*active, idle_hi=450250*active)
-        emit("CHECK", id=i, logits=128 if multi and i >= 8 else 64,
+        emit("CHECK", id=i, logits=128 if variant == "V6U" and i >= 8 else 64,
              logit_bad=0, guard_bad=0, input_bad=0, pi_bad=0, ok=1)
-    emit("END", mode=mode, cases=16, errors=0, restored=1)
+    emit("END", mode=mode, cases=len(cases), errors=0, restored=1)
     return ("\n".join(lines)+"\n").encode()
 
 
@@ -90,7 +95,7 @@ class ValueMulti(unittest.TestCase):
         self.assertEqual(runner.IMAGES[self.fixture], (
             589824, "8ae597685813b99db66ceeea28c89687268e19c6025d0bd7a22de46694fca12c"))
         for physical in (False, True):
-            raw = receipt(physical, multi=True)
+            raw = receipt(physical, variant="V6U")
             result = runner.logs.verify(self.fixture, raw)
             wire = runner.Wire(None, None, self.fixture)
             wire.text.extend(raw.replace(b"\n", b"\r\n\0").rstrip(b"\0"))
@@ -107,7 +112,7 @@ class ValueMulti(unittest.TestCase):
                 self.assertEqual([c["check"]["logits"] for c in arm], [128 if impl in "sm" else 64]*4)
 
     def test_multi_invalid(self):
-        raw = receipt(multi=True)
+        raw = receipt(variant="V6U")
         for src, dst in ((b"v6multi28", b"v6val27"), (b"ti/di/ta", b"ti/ti/ta"), (b"repeats=1", b"repeats=2"),
                          (b"cache=cold", b"cache=warm"), (b"impl=d", b"impl=t"), (b"impl=m", b"impl=s"),
                          (b"impl=s,arm=i,first=0", b"impl=s,arm=i,first=1"),
@@ -131,5 +136,43 @@ class ValueMulti(unittest.TestCase):
             wire.result(self.fixture, 0)
 
 
+class ValueDecode(unittest.TestCase):
+    fixture = "v6-value-decode"
+
+    def test_decode_replay(self):
+        self.assertEqual(runner.IMAGES[self.fixture], (
+            589824, "c7d4e9f15a9886f076a4af1cd9a7ccec6ab73c9d0e638db3d51fe169b2b52c32"))
+        for physical in (False, True):
+            raw = receipt(physical, variant="V6Z")
+            wire = runner.Wire(None, None, self.fixture)
+            wire.text.extend(raw)
+            result = wire.result(self.fixture, 0)
+            self.assertEqual(result["timing_usable"], physical)
+            self.assertEqual(len(result["profiles"]), 12)
+            cases = result["cases"]
+            self.assertEqual([c["id"] for c in cases if c["first"]], [0])
+            self.assertEqual("".join(c["impl"] for c in cases), "tchtchhcthct")
+            self.assertEqual([c["bytes"] for c in cases], [0]*3 + [52224]*6 + [0]*3)
+            self.assertEqual([c["check"]["logits"] for c in cases], [64]*12)
+
+    def test_decode_invalid(self):
+        raw = receipt(variant="V6Z")
+        for src, dst in ((b"v6dec28", b"v6multi28"), (b"cases=12", b"cases=16"),
+                         (b"ti/ci/hi", b"ti/hi/ci"), (b"cache=cold", b"cache=warm"),
+                         (b"impl=h,arm=a", b"impl=c,arm=a"), (b"impl=c,arm=a", b"impl=c,arm=i"),
+                         (b"CHECK,id=9,logits=64", b"CHECK,id=9,logits=128"),
+                         (b"V6Z,STAMP,", b"V6U,STAMP,"), (b"V6Z,END,", b"V6V,END,"),
+                         (b"window=451000", b"window=450300"), (b"work_end=450040", b"work_end=450041"),
+                         (b"busy_lo=450140", b"busy_lo=450000"), (b"guard_bad=0", b"guard_bad=1")):
+            self.assertIn(src, raw)
+            with self.subTest(src=src), self.assertRaises(ValueError):
+                runner.logs.verify(self.fixture, raw.replace(src, dst, 1))
+        wire = runner.Wire(None, None, self.fixture)
+        wire.text.extend(b"V6Z,FAIL,reason=profile\n")
+        with self.assertRaisesRegex(ValueError, "unsuccessful guest terminal"):
+            wire.result(self.fixture, 0)
+
+
 # Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.45
 # V6U · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.78
+# V6Z · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.84

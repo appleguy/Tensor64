@@ -1,4 +1,4 @@
-"""V6V and V6U cold-cache 64×768 Q8_0 value projections and simultaneous PI."""
+"""V6V, V6U and V6Z cold-cache 64×768 Q8_0 value projections and simultaneous PI."""
 from collections import deque
 
 from q8_pipe_log import check_profile
@@ -11,10 +11,13 @@ END = "V6V,END,mode=image_c,cases=16,errors=0,restored=1"
 FALLBACK = END.replace("image_c", "fallback")
 MULTI_END = END.replace("V6V", "V6U")
 MULTI_FALLBACK = MULTI_END.replace("image_c", "fallback")
+DECODE_END = "V6Z,END,mode=image_c,cases=12,errors=0,restored=1"
+DECODE_FALLBACK = DECODE_END.replace("image_c", "fallback")
 ORDER = ("ci", "ti", "ta", "ca", "ca", "ta", "ti", "ci")
 PLAN = dict(arms="/".join(ORDER), repeats=2, rows=64, cols=768, bytes=64*24*34,
             cart=0x10081000, dram=0x00600040, cache="cold")
 MULTI_PLAN = dict(PLAN, arms="ti/di/ta/da/da/ta/di/ti/si/mi/sa/ma/ma/sa/mi/si", repeats=1)
+DECODE_PLAN = dict(PLAN, arms="ti/ci/hi/ta/ca/ha/ha/ca/ta/hi/ci/ti", repeats=1)
 STRINGS = {"mode", "build", "arms", "cache", "impl", "arm"}
 
 
@@ -50,8 +53,17 @@ def sample(rows, i, impl, arm, prefix="V6V"):
 
 
 def verify(lines, *, multi=False):
+    if multi:
+        return _verify(lines, "V6U", "v6multi28", MULTI_PLAN, MULTI_END, MULTI_FALLBACK)
+    return _verify(lines, "V6V", "v6val27", PLAN, END, FALLBACK)
+
+
+def verify_decode(lines):
+    return _verify(lines, "V6Z", "v6dec28", DECODE_PLAN, DECODE_END, DECODE_FALLBACK)
+
+
+def _verify(lines, prefix, build, expected, end, fallback):
     rows = deque(lines)
-    prefix, build, expected = ("V6U", "v6multi28", MULTI_PLAN) if multi else ("V6V", "v6val27", PLAN)
     image, mode, supported = image_profile(rows, prefix)
     boot = read(rows, "BOOT", "build memory schema cases", prefix)
     order = expected["arms"].split("/") * expected["repeats"]
@@ -69,7 +81,6 @@ def verify(lines, *, multi=False):
             raise ValueError(f"wrong {prefix} profile or timing window at {i}")
         profiles.append(p)
         cases.append(c)
-    end, fallback = (MULTI_END, MULTI_FALLBACK) if multi else (END, FALLBACK)
     terminal = end if supported else fallback
     if list(rows) != [terminal]:
         raise ValueError(f"incomplete or extra {prefix} results")
@@ -79,3 +90,4 @@ def verify(lines, *, multi=False):
 
 # Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.45
 # V6U · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.78
+# V6Z · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.84
