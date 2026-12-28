@@ -131,10 +131,14 @@ task automatic fw_read(input int id,input int offset,input int lba,input int cou
 endtask
 
 task automatic fw_suite();
-    int sizes[0:2];
+    int sizes[0:2], more[0:10], gap, rate;
     int lba, left, n, rep, id, offset;
     bit staged;
-    rset(6,0); rset(16,3); n64_reset=1; #5000; unlock();
+    if (!$value$plusargs("FWCLK=%d",rate)) rate=3;
+    if (!$value$plusargs("FWGAP=%d",gap)) gap=10;
+    if ((rate!=2 && rate!=3) || gap<1 || gap>1500) $fatal(1,"invalid SD clock or gap");
+    card.gap=gap;
+    rset(6,0); rset(16,rate); n64_reset=1; #5000; unlock();
     if (!$value$plusargs("FWLAT=%d",fw_lat)) fw_lat=10000;
     if (!$value$plusargs("FWREPS=%d",fw_repeat)) fw_repeat=4;
     if (fw_lat<1 || fw_lat>100000 || fw_repeat<1 || fw_repeat>4) $fatal(1,"bad controls");
@@ -159,5 +163,19 @@ task automatic fw_suite();
     fw_read(28,0,6888736,16,0,0);
     fw_read(29,0,6888736,25,1,1);
     fw_read(30,0,6888736,25,1,0);
+    if ($test$plusargs("FWALL")) begin
+        // Remaining positive callback lengths in the native b18 report.
+        more='{2,5,8,13,14,20,38,143,157,203,205};
+        for (int t=0;t<11;t++) begin
+            left=more[t]; offset=0;
+            while (left>0) begin
+                n=left<=16 ? left : 16;
+                fw_read(31+2*t,offset,6888736+offset,n,0,0);
+                offset+=n; left-=n;
+            end
+            fw_read(32+2*t,0,6888736,more[t],1,0);
+        end
+    end
+    $display("FW_SETTINGS,%0d,%0d",rate,gap);
     $display("FW_OK,%0d,%0d,%0d,%0d,%0d",fw_lat,fw_repeat,card.cmds,card.stops,ram.viol);
 endtask
