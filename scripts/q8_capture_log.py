@@ -19,12 +19,14 @@ import q8_scope_log  # noqa: E402
 import q8_projection_log  # noqa: E402
 import q8_mixed_log  # noqa: E402
 import sc64_joint_log  # noqa: E402
+import sc64_placement_log  # noqa: E402
 import q8_window_log  # noqa: E402
 import q8_handoff_log  # noqa: E402
 import q8_issue_log  # noqa: E402
 
 TERMINALS = {
     "joint": sc64_joint_log.END,
+    "pi-placement": sc64_placement_log.END,
     "issue": q8_issue_log.END,
     "packet": q8_issue_log.END,
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
@@ -129,7 +131,7 @@ TERMINALS = {
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
-            "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,")
+            "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -211,6 +213,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         raise ValueError("missing or incorrect terminal")
     if fixture == "joint":
         return sc64_joint_log.verify(relevant)
+    if fixture == "pi-placement":
+        return sc64_placement_log.verify(relevant)
     if fixture == "packet-scope":
         return q8_scope_log.verify(relevant)
     if fixture in ("issue", "packet"):
