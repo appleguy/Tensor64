@@ -29,6 +29,7 @@ IMAGES = {
     "pi-scanout": (0x480000, "12b899f6a4ba36b3f3787ffeedfc3938ba6b3494640fa2d2c224837988253b4e"),
     "pi-wide": (0x480000, "1ca2bfaaee3a129f07f208f9be90392701b4f608d318a23f9d8fd9fc2c78823e"),
     "pi-combine": (0x480000, "9e64bf6a6015d16c3a8f4b79699cb5757332774bb4e947ddd44d62b80b27c45c"),
+    "pi-crossing": (0x480000, "f3d64dd1c73d400fcb12d2a7663fa81d4d415d7e761b7893aa687481664d3504"),
     "joint": (0x480000, "509c94fda4b8b102c2cebef79efeb7ab6dd18b8f99e66510b1a2c1ce9932cd1a"),
     "issue": (376832, "4ac9244af3ff15869fe0fec27f86863f77d0deaa9f2658db046c27864cab47e7"),
     "packet": (376832, "c929f096ef7e1e2cfad028916ba6ec266d0867e64d98e5646e6ef6659d13f802"),
@@ -297,7 +298,7 @@ class Wire:
                 if row in terminals:
                     return logs.verify(fixture, self.text)
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
-                                   b"SDOV,END,", b"JOINT,END,", b"SAVE_DMA_COMPLETE,")):
+                                   b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"SAVE_DMA_COMPLETE,")):
                     raise ValueError("wrong or unsuccessful guest terminal")
             # Pay for received range rows only. A silent guest never gets
             # the worst-case transmission budget, even after a long stream.
@@ -352,6 +353,10 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
     receipt["result"] = logs.verify(target, wire.text)
     receipt["terminal"] = logs.terminals(target)[
         -1 if receipt["result"].get("mode") == "fallback" else 0]
+    if target == "pi-crossing":
+        # Preserve the exact outcome when a completed negative byte test
+        # has an intact transport and can return to idle normally.
+        receipt["terminal"] = receipt["result"]["terminal"]
     receipt["state"] = target
 
 

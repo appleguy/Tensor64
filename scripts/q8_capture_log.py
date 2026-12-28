@@ -22,6 +22,7 @@ import sc64_joint_log  # noqa: E402
 import sc64_placement_log  # noqa: E402
 import sc64_wide_log  # noqa: E402
 import sc64_combine_log  # noqa: E402
+import sc64_crossing_log  # noqa: E402
 import q8_window_log  # noqa: E402
 import q8_handoff_log  # noqa: E402
 import q8_issue_log  # noqa: E402
@@ -32,6 +33,7 @@ TERMINALS = {
     "pi-scanout": sc64_placement_log.END,
     "pi-wide": sc64_wide_log.END,
     "pi-combine": sc64_combine_log.END,
+    "pi-crossing": sc64_crossing_log.END,
     "issue": q8_issue_log.END,
     "packet": q8_issue_log.END,
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
@@ -136,7 +138,7 @@ TERMINALS = {
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
-            "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,")
+            "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -152,6 +154,8 @@ CHECKS = (
 
 
 def terminals(fixture):
+    if fixture == "pi-crossing":
+        return sc64_crossing_log.TERMINALS
     if fixture in ("pi", "phase", "mixed", "anchor", "dither", "holdout"):
         return (TERMINALS[fixture], q8_pi_log.FALLBACK)
     if fixture in ("sd", "cadence", "consumer", "volume", "join", "engine", "stream", "extent",
@@ -226,6 +230,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return sc64_wide_log.verify(relevant)
     if fixture == "pi-combine":
         return sc64_combine_log.verify(relevant)
+    if fixture == "pi-crossing":
+        return sc64_crossing_log.verify(relevant)
     if fixture == "packet-scope":
         return q8_scope_log.verify(relevant)
     if fixture in ("issue", "packet"):

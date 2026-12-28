@@ -33,6 +33,7 @@ SOURCES = {
     "sc64_placement_log": "scripts/sc64_placement_log.py",
     "sc64_wide_log": "scripts/sc64_wide_log.py",
     "sc64_combine_log": "scripts/sc64_combine_log.py",
+    "sc64_crossing_log": "scripts/sc64_crossing_log.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",
     "q8_issue_log": "scripts/q8_issue_log.py",
