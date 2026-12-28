@@ -45,6 +45,11 @@ def test_span_choice_compares_both_questions_and_rejects_overflow():
         return span_choice(lm, "\n".join(map(json.dumps, rows)), "test", measure)
     result = run()
     assert (result["scored"], result["continuations"]) == (2, 4)
+    rows[0]["position"], rows[1]["position"] = "earlier", "later"
+    front = run()
+    assert [r["position"] for r in front["records"]] == ["earlier", "later"]
+    assert [r["own"] for r in front["records"]] == [r["own"] for r in result["records"]]
+    rows[0]["position"], rows[1]["position"] = "far", "near"
     assert [(r["own"], r["competing"]) for r in result["records"]] == [(-1, -4), (-7, -2)]
     rows[0]["prompt"] += "x" * 120
     with pytest.raises(ValueError, match="128-position"):
