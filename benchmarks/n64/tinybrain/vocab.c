@@ -2,8 +2,12 @@
 
 #include <string.h>
 
-enum { BLOCK_BYTES = 4096, MAX_PIECE_BYTES = 18 };
-static uint32_t offsets[TB_VOCAB + 1];
+enum { BLOCK_BYTES = 4096, MAX_PIECE_BYTES = 18, INDEX_STRIDE = 32 };
+/* Each GGUF piece has an 8-byte length prefix. Cache one absolute start
+ * per group, then walk at most 31 local lengths, with no extra cart I/O. */
+_Static_assert(MAX_PIECE_BYTES <= UINT8_MAX, "piece length must fit a byte");
+static uint32_t starts[(TB_VOCAB + INDEX_STRIDE - 1) / INDEX_STRIDE];
+static uint8_t lengths[TB_VOCAB];
 static _Alignas(16) unsigned char block[BLOCK_BYTES];
 static int initialized;
 
@@ -16,7 +20,8 @@ int tb_vocab_init(uint32_t first_string_offset)
     for (int token = 0; token < TB_VOCAB; ++token) {
         if (offset > TB_GGUF_BYTES - 8u)
             return -1;
-        offsets[token] = offset;
+        if (token % INDEX_STRIDE == 0)
+            starts[token / INDEX_STRIDE] = offset;
         uint64_t length = 0;
         for (unsigned i = 0; i < 8; ++i) {
             uint32_t at = offset + i;
@@ -33,9 +38,9 @@ int tb_vocab_init(uint32_t first_string_offset)
         }
         if (length > MAX_PIECE_BYTES || length > TB_GGUF_BYTES - offset - 8u)
             return -1;
+        lengths[token] = (uint8_t)length;
         offset += 8u + (uint32_t)length;
     }
-    offsets[TB_VOCAB] = offset;
     initialized = 1;
     return 0;
 }
@@ -54,8 +59,11 @@ int tb_piece(int token, char *out, int capacity)
     if (!initialized || token < 0 || token >= TB_VOCAB || !out || capacity < 1)
         return -1;
     unsigned char raw[MAX_PIECE_BYTES];
-    uint32_t offset = offsets[token] + 8u;
-    size_t length = offsets[token + 1] - offset;
+    const int group = token / INDEX_STRIDE;
+    uint32_t offset = starts[group] + 8u * (1u + token % INDEX_STRIDE);
+    for (int i = group * INDEX_STRIDE; i < token; ++i)
+        offset += lengths[i];
+    size_t length = lengths[token];
     if (length && tb_read(offset, raw, length) != 0)
         return -1;
 
