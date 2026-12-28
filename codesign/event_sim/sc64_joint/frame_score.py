@@ -17,7 +17,7 @@ CLOSE = ("mode","status","first","end","commands","stops","count")
 WORD = ("index","kind","ticks","value")
 
 
-def layer_bus(text, window, previous, *, handoff=None):
+def layer_bus(text, window, previous, *, handoff=None, marked=False):
     layer = window.layer
     # An unrecorded signed handoff keeps the inherited absolute cursor in
     # the ledger. The card model counts only new multi-block commands.
@@ -33,7 +33,7 @@ def layer_bus(text, window, previous, *, handoff=None):
     # The PI master holds a marker for 112 * 16.0013 + 20 ns. Its
     # asynchronous phase can add a clock at either observation.
     trailing = stop["end"]-control["origin"]-end["end"]
-    permitted = (181,182) if handoff is None else (0,)
+    permitted = (181,182) if handoff is None or marked else (0,)
     check(marker in permitted and trailing in permitted and
           end["end"]==end["joined"] and end["jobs"]==end["stops"] and not end["joins"],
           "unexpected traffic between layers")

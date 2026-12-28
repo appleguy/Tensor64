@@ -38,6 +38,43 @@ class TestSpace(unittest.TestCase):
         with self.assertRaises(ValueError):
             status("ordinary",dict(count=2048,mode=11,status=0x9800),short)
 
+    def test_packed_sd_escape_pad_and_short_pair(self):
+        from .pack_trace_score import decode
+        raw=[0x8000,0,0x6003,0x2000,0xa006,15,0xc000+PAD,0,0x8007,0x62ff]
+        def compact(words,flags=0):
+            return decode(203,(0x8804+len(words))|flags,words)
+        rows,full=compact(raw)
+        self.assertFalse(full)
+        self.assertEqual([(r["kind"],r["value"],r["width"]) for r in rows],
+                         [(4,0,2),(5,3,1),(5,1,1),(5,15,2),(0,0,1),(5,0,1),(4,0x62ff,2)])
+        self.assertEqual(rows[-1]["at"],PAD+16)
+        self.assertTrue(compact([0]*4091,0x2000)[1])
+        self.assertTrue(compact([0]*4090+[0x8000,0xffff],0x2000)[1])
+        for words in (raw[:-1],[0xc000+PAD-1],[0xe000],[0xa000,3],[0xa000,16],[0]*4093):
+            with self.assertRaises(ValueError):
+                compact(words)
+        for wrong in (0x8802,0x8804,0xc806,0xa806):
+            with self.assertRaises(ValueError):
+                decode(203,wrong,[0x8000,0])
+        with self.assertRaises(ValueError):
+            decode(11,0x8801,[0x4000])
+
+    def test_packed_edge_with_same_tick(self):
+        from .pack_trace_score import decode,reconcile,compare
+        head=dict(start=dict(origin=1000),
+                  pins=[dict(tick=20,value=2),dict(tick=28,value=0)])
+        def parse(words):
+            return decode(203,0x8804+len(words),words)[0]
+        raw=[0x8000,0,0x4001,0,0x8003,0x62ff]
+        rows=parse(raw)
+        self.assertEqual(reconcile(head,[],rows,True)["skew"],8)
+        old=decode(11,0x8804,[0x8000,0,0xa001,2])[0]
+        self.assertEqual(compare(dict(decoded=old),dict(decoded=rows))["prefix"],2)
+        for invalid in (raw[:-2],raw[:3]+[0x0003]+raw[4:],raw[:3]+[0x2000]+raw[4:],
+                        raw[:2]+raw[-2:]+raw[2:-2]):
+            with self.assertRaises(ValueError):
+                reconcile(head,[],parse(invalid),True)
+
     def test_extended_delta_keeps_full_markers(self):
         raw=[dict(index=i,kind=kind,ticks=t,value=value) for i,(kind,t,value) in enumerate(
             ((4,9,0xffff),(3,8176,16),(7,10,16),(0,2,15),(1,50,0)))]

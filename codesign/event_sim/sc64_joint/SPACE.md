@@ -100,4 +100,22 @@ python3 -B -m "$P.time_frame" "$ROOT" "$BUILD" --score "$Q4" "$LANDING" "$OUT"
 
 [time_frame.py](time_frame.py) checks both 0x540B and 0x548B against the corresponding release PI, list and SDRAM events. The latter uses 15-bit elapsed times in units of 320 ns and starts at byte 0x1004. The initial zero marker must return status 0x8804. On the 16-bit header, bit 15 tags a marker with unrestricted value. When clear, the value is either the low four SD bits or 0x0010 for time only. Add the low 15 header bits for both. A time pad becomes due at 32752 ticks. A full or lost indication invalidates claims past the last captured record. Read the final index and flags before disarming. Do not free or change any captured buffer bytes before reading the records. An older recorder ignores this selection bit and must be recognized by its different initial index.
 
+### Signed readout and the first A12 step in one short buffer
+
+Use `state-pack-decode-short --dq-pads` at PAR start 1. Select the same capacity and pad options on the `--replay --ledger --strips` build. Supply the unchanged [signed-handoff](TRAFFIC.md) build as `PRIOR`, including its native input files and unmarked controls. The isolated test and six full replays use the existing native build directory. The test compiles only the generated recorder and its [fixture](trace_pack_tb.sv).
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.pack_levels" "$FPGA" "$BUILD"
+python3 -B -m "$P.pack_trace" "$ROOT" "$BUILD" "$PRIOR"
+python3 -B -m "$P.pack_trace_score" "$ROOT" "$BUILD" "$PRIOR" "$OUT"
+```
+
+[The reducer](pack_trace_score.py) checks the bus with identical marker writes and recording off, ordinary and packed. It compares both the complete prefix and the ordered input states, then replays the returned demand statuses through the guest decision model. The unmarked controls quantify the change in elapsed time, including any shift in refresh phase. Use the first readout origin and FRETURN at the last closing layer marker as endpoints. The terminal marker, disarm and trace readback lie outside this interval.
+
+* Request 0x54CB0000 including the initial zero marker. Require 0x8806. The ordinary 0x540B mode on this variant retains the paired layout and 0x8802 reply. Read final status before disarming with 0x5400. Verify 0x0800 after disarm. Keep the recording space reserved until readout finishes.
+* Read halfwords from index 0x0804 to the saved 13-bit next index, exclusive. An odd count is valid. Full can assert at 0x17FF or 0x1800. Reserve two halfwords before starting a record to avoid a torn final pair. Treat full, lost, an incomplete marker sequence or a partial pair as invalid for a complete trace.
+* Accumulate the low 13 bits of each header in 320 ns units. Preserve records with zero delta. Header bits 15 through 13 hold SD levels 0 through 3 directly. Type 4 uses the next halfword as a full marker and type 5 uses it as SD level 4 through 15. Type 6 has no payload and pads a silence of at least 8,176 ticks. Reject type 7.
+* No PI or gap detail is available. The SD input is sampled as a level and can change more than once while the writer is busy. The lost bit alone cannot certify completeness. The replay uses a separate monitor. Keep MCU scratch, updates and other cart RAM writers out of the trace area.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25

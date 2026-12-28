@@ -110,7 +110,7 @@ def compare_payload(bus,windows):
     return sorted(payload)
 
 
-def timeline(text,series,windows,tr):
+def timeline(text,series,windows,tr,*,marked=False):
     """Use one clock from the first signed PI through the last joined byte."""
     prefix,*sections=text.split("FOPEN,")
     head,metrics=readout(prefix,series)
@@ -125,7 +125,7 @@ def timeline(text,series,windows,tr):
           and not head["verify"] and not head["words"],"handoff paid time or changed ring")
     bus,rows=[],[]
     for section,w in zip(sections,windows,strict=True):
-        b=layer_bus("FOPEN,"+section,w,now,handoff=original)
+        b=layer_bus("FOPEN,"+section,w,now,handoff=original,marked=marked)
         pin_edges(b)
         row=layer_score(b,w,tr)
         row.update(probes=probes(b,w.native),reserved=claims(b,w),seams=b["seams"],
