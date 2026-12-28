@@ -101,7 +101,8 @@ class InvalidateTest(unittest.TestCase):
 
     def test_plans_and_reclaim(self):
         score = inv.score()
-        self.assertEqual(score["metrics"]["timed_reference_lines"], 10512)
+        self.assertEqual(score["metrics"]["timed_reference_lines"], 10560)
+        self.assertEqual(score["metrics"]["timed_qk_and_v_only_lines"], 10512)
         self.assertEqual(score["metrics"]["once_guarded_claim_lines"], 14872)
         cases = score["cases"]
         self.assertEqual(cases["clean"]["l"]["totals"]["timed"], 144)

@@ -161,6 +161,7 @@ def witness(trace):
     rows = [dict(layer=i, q0=0, w8=0, v0_late=0) for i in range(12)]
     preloads = []
     consumers = [[] for _ in rows]
+    half = set()
     for start, end, who, text in trace["spans"]:
         if text == "Preload Q0 in last consumer":
             preloads.append((start, end))
@@ -176,7 +177,17 @@ def witness(trace):
         if event.startswith("Q0 × row"):
             row["q0_start"] = start
         if re.match(r"[QKVO]\d+ × row 0 ", event):
+            if event.startswith("V0 × row 0 · reserved landing ordered FP32 rows "):
+                if event.endswith("0–31") and i not in half:
+                    half.add(i)
+                elif event.endswith("32–63") and i in half and consumers[int(i)][-1:] == ["V0"]:
+                    half.remove(i)
+                    continue
+                else:
+                    raise ValueError("missing or reordered V0 half")
             consumers[int(i)].append(event.split()[0])
+    if half:
+        raise ValueError("unjoined V0 half")
     last = 0
     full = list(QK) + ["V0", "V1", "V2", "V3"] + list(O)
     for row, actual in zip(rows, consumers):
@@ -196,7 +207,8 @@ def score(trace=None):
     matrix = {a: {b: len(overlap(a, b)) for b in ("q4", "v")}
               for a in ("q4", "v", "unknown_clean")}
     cases = {}
-    metrics = dict(timed_reference_lines=(15 * 48 + 3 * V // LINE),
+    metrics = dict(timed_reference_lines=(16 * 48 + 3 * V // LINE),
+                   timed_qk_and_v_only_lines=(15 * 48 + 3 * V // LINE),
                    preload_reference_lines=48 + V // LINE, segment_bytes=SEG,
                    shared_preload_lines=48 + CACHE // LINE,
                    once_guarded_claim_lines=(4 * V + Q + 5 * 128) // LINE)
@@ -218,7 +230,7 @@ def score(trace=None):
                   conservative_preload="Q0 24 two-line trailers and V0 first 8192 bytes, both arms",
                   units="16-byte cached line addresses, no timing inference",
                   scope="exclusive clean single-alias read-only V6QT, PI and SP retired before reuse",
-                  reference="15 Q/K packets and three V packets timed, V0 and Q0 prelanded, O0 only joined")
+                  reference="15 Q/K, three V and O0 timed, V0 and Q0 prelanded, O0 reader outside")
     if trace is not None:
         rows = witness(trace)
         result["b01"] = rows
