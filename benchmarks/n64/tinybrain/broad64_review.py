@@ -20,7 +20,12 @@ TOKENIZER = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a"
 PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 PYRA_BREAKS = (206, 682, 3511, 4834, 6899, 10426, 14142, 16142)
 COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
-COMPASS = {"compass-parent": 32768, "compass-a": 34816, "compass-education": 34816}
+MEMORY = {"pkm-507": 229376, "pkm-507-next": 262144, "pkm-p1c": 32768}
+MEMORY_EXPORT = {
+    "pkm-507": "18bfbd0d967d42dbaa334736308b38749466caef0d6c1de9c0be13b6c97fd2ce",
+    "pkm-p1c": "7cf3ea9967cb7aa1700cac422d0afde064ab3cf284470beff1a4f27d3505135e",
+}
+COMPASS = {"compass-parent": 32768, "compass-a": 34816, "compass-education": 34816, **MEMORY}
 NATIVE_STEPS = {**COMPASS, "s5-short128": 16, "s1-12288": 12288}
 S1_CONTINUATION = "703bf03b1109ece1492b72fb0a031a592be9ffa95b1ab5c958e3454cb9938c45"
 S5_EXPORT = "c38beac2bca27ed08b3925b757b793e404afa353f282a90e049b9376dd843569"
@@ -158,6 +163,11 @@ def read_arm(name, source, rows, inputs):
             if (data.get("interface") == "base_request_lf") != bare:
                 raise ValueError("Native request framing differs from the requested comparison")
             tokenizer = COMPASS_TOKENIZER if name in COMPASS else TOKENIZER
+            if name in MEMORY or "memory_arm" in data:
+                if (name not in MEMORY or data.get("memory_arm") != name
+                        or data.get("memory_reads") != (2 if name == "pkm-p1c" else 3)
+                        or name in MEMORY_EXPORT and data["export_sha256"] != MEMORY_EXPORT[name]):
+                    raise ValueError("Wrong product-key memory checkpoint")
             short = name == "s5-short128"
             if short and (data.get("mode") != "treatment" or data.get("study") != "s5.english.short128"
                           or data.get("parent_export_sha256") != S5_EXPORT or data.get("parent_step") != 8192
@@ -274,6 +284,8 @@ def report(rows, arms, decisions, control):
             reference = "compass-parent"
         if name == "compass-education":
             reference = "compass-a"
+        if name in ("pkm-p1c", "pkm-507-next"):
+            reference = "pkm-507"
         if name in ("v6-native", "v6-packet", "v6-body"):
             reference = {"v6-native": "v6", "v6-packet": "v6-native", "v6-body": "v6-packet"}[name]
         if reference not in arms:

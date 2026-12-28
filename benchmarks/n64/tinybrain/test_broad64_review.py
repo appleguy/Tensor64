@@ -224,6 +224,30 @@ class Broad64Test(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read_arm("s1-12288", source, req, inputs)
 
+    def test_memory_uses_compass_and_cannot_be_relabelled_s1(self):
+        import json
+        from unittest.mock import Mock
+        from broad64_review import PANEL, COMPASS_TOKENIZER, MEMORY_EXPORT
+
+        req = {"b01": {"prompt": "request"}}
+        sample = dict(completion([2, 201, 649], "x"), id="b01")
+        data = dict(panel_sha256=PANEL, tokenizer_sha256=COMPASS_TOKENIZER, generated=64,
+                    context=128, precision="bf16", policy="greedy-eos-or-lf-after-content",
+                    records=[sample])
+        source = Mock()
+        inputs = {("compass", False, "b01"): sample["prompt_ids"]}
+        for key, n, reads in (("pkm-507", 229376, 3), ("pkm-p1c", 32768, 2)):
+            env = dict(data, memory_arm=key, step=n, memory_reads=reads, export_sha256=MEMORY_EXPORT[key])
+            source.read_bytes.return_value = json.dumps(env).encode()
+            self.assertEqual(read_arm(key, source, req, inputs)["b01"]["generated"], 3)
+            with self.assertRaises(ValueError):
+                read_arm("compass-parent", source, req, inputs)
+            for change in (dict(memory_reads=1), dict(export_sha256="other"), dict(step=n+1),
+                           dict(records=[dict(sample, prompt_ids=[4, 3])])):
+                source.read_bytes.return_value = json.dumps({**env, **change}).encode()
+                with self.assertRaises(ValueError):
+                    read_arm(key, source, req, inputs)
+
     def test_paired_contrasts_have_their_own_control(self):
         rows = {f"b{i+1:02}": dict(category=c) for i, c in enumerate(CATEGORIES*8)}
         yes = decode("s5", completion([9, 201], "x"))
