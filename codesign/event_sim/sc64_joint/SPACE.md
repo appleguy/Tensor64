@@ -136,7 +136,7 @@ Supply the directories containing the [signed packed replay](pack_trace_score.py
 
 ### First byte and list retirement
 
-Select `state-phase-decode-short --dq-pads` on the same 100 MHz W8 list with `--replay --ledger --strips`. It keeps 0x540B and 0x54CB. See [sd_phases.py](sd_phases.py) for the two read-only probes. The following commands use the folders from the signed handoff and packed tests. `REFERENCE` is the loss-aware six-run event directory. Use separate result folders for the short paired experiment and the complete signed interval.
+Select `state-phase-decode-short --dq-pads --address-plane` on the 100 MHz W8 list. Use both switches on PAR (start 1) and the simulator, adding `--replay --ledger --strips` on the simulator. Omit `--address-plane` on both for the conventional address control. [The address transform](../sc64_tail/address.svh) selects row and column inputs in parallel with command decode and keeps the output registers. It also compares all 15 address and bank bits against the original in simulation. Neither build enables continuation. It keeps 0x540B and 0x54CB. See [sd_phases.py](sd_phases.py) for the two read-only probes. The following commands use the folders from the signed handoff and packed tests. `REFERENCE` is the loss-aware six-run event directory. Use separate result folders for the short paired experiment and the complete signed interval.
 
 ```sh
 P=codesign.event_sim.sc64_joint
@@ -145,6 +145,7 @@ python3 -B -m "$P.phase_trace" "$ROOT" "$BUILD" "$PRIOR"
 python3 -B -m "$P.phase_trace" "$ROOT" "$BUILD" "$PRIOR" --part defer
 python3 -B -m "$P.phase_trace_score" "$ROOT" "$BUILD" "$PAIR" --defer "$BUILD"
 python3 -B -m "$P.phase_trace_score" "$ROOT" "$BUILD" "$OUT" --full "$PRIOR" "$REFERENCE"
+python3 -B -m "$P.sd_phase_reader" --trial "$ROOT" "$PAIR" "$OUT"
 ```
 
 Use the same executable for both short cases with the current generator. The historical delayed case used a separate generated build with the extra bench switch. The FPGA transform is identical. The base control uses `card.gap=4`. The intervention moves 16 card clocks from the initial delay to each later boundary and selects gap 20. Compare each command's DAT rise and fall, final SDRAM commit, HEAD, PI transfer timing, byte ACK and buffer minimum. A changed buffer minimum alone can occur with identical bus transactions.
@@ -157,5 +158,9 @@ Use the same executable for both short cases with the current generator. The his
 Decode the existing packed types with two extensions. For type 7, bit 12 selects first byte (0) or retirement (1). The low 12 bits hold the delta. At 4,096 or more ticks, type 5 carries a 13-bit delta and a second word of 16 for first byte or 17 for retirement. Loss, full, markers, termination and buffer ownership follow 0x54CB. Refuse an unknown arm response. The scheme is designed for independent reads with no continuation. Arm during idle. A cancelled operation can have a first byte and no retirement.
 
 [The decoder](phase_trace_score.py) uses the first RX FIFO write after DAT starts. In the fast four-bit receive model the accepted token precedes that write by four core clocks. This is conditional on the receive mode, clean FIFO and no stopped clocks. The retirement event is a change of the low HEAD bit in the registered status after an active list state, with the list still on. This recognizes 63 → 0. It excludes idle reinitialization and a disabled list. The decoder checks every record against direct taps at the corresponding FIFO write and internal HEAD. It also compares with each returned status and consumer transfer. Neither event substitutes for guest ownership checks.
+
+[The standalone reader](sd_phase_reader.py) needs only a JSON object with integer `mode` (233 or 235), `initial_status` after arming with marker zero, `status` sampled before disarm, `raw` halfwords starting at the indicated byte, `sectors` in issue order and `markers` including zero and the final marker. Run `python3 -B -m codesign.event_sim.sc64_joint.sd_phase_reader --read "$CAPTURE"`. The trial option above uses actual program lengths, then compares recovered times against held-out internal events. Full or lost, clock stop, data error, an incomplete marker or a missing retirement invalidates this reduction. It assumes clean independent fast four-bit reads and markers only between commands.
+
+All returned times use 100 MHz clocks. State 2 asserts DAT busy. State 3 adds DMA. From the first registered byte subtract four clocks to locate the accepted token. Subtract the DAT rise time from this point for `before`. Subtract the token time and `2 × (1042 × sectors − 1)` from DAT fall for `inside`. Subtract the later of the DAT and DMA falls from list retirement for `tail`. The first interval includes controller setup. The second aggregates all gaps and cannot locate a single stall. The last includes any outstanding collector work. The three quantities exclude polling time.
 
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
