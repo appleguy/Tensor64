@@ -1,0 +1,73 @@
+"""Synthetic calendar checks. No guest, physical trace or external files."""
+import unittest
+
+from ..v6_packed_experts import v6c_transfers
+from .ledger import bind, ticks
+
+def tiny():
+    owners = ((),)*4
+    placement, plan = v6c_transfers(288, owners)
+    posts, jobs, reads, polls, groups = [], [], [], [], []
+    now = 0
+    base = 59
+    ack = [0]*4
+    # A deliberately serial calendar. Each next group is posted as soon
+    # as the previous rank returns, followed by one two-sample idle loop.
+    for i, rel in enumerate(placement.releases):
+        r = rel.rank
+        start = len(jobs)
+        posts.append(dict(tail_before=base+start, tail_after=base+start+rel.jobs,
+                          head=base+start, issue=now, published=now+1300,
+                          release=dict(head=rel.head, fence=[list(f) for f in rel.fence])))
+        now += 1300
+        for claim in rel.claims:
+            n = claim.size//512
+            jobs.append(dict(rank=r, cart=claim.address, sectors=n, published=now,
+                             file_sector=4096*r+claim.offset//512, head=base+len(jobs)+1,
+                             service=[now, now+12000+1000*n]))
+        seen = len(jobs)
+        groups.append(dict(need=seen, first_read=len(polls), stop_read=len(polls)+2))
+        now += 800000
+        polls.extend([dict(start=now, end=now+156, head=base+start),
+                      dict(start=now+3142, end=now+3298, head=base+seen)])
+        now += 3300
+        if i and rel.first == 0:
+            continue
+        for band in range(28*r, 28*(r+1)):
+            need, pieces = plan.rows[band]
+            for part, (cart, size, dest, off) in enumerate(pieces):
+                ack[r] += size
+                reads.append(dict(rank=r, band=band, part=part, cart=cart, size=size, dest=dest,
+                                  file_byte_offset=4096*r*512+off, issue=now, joined=now+size,
+                                  cart_owner="scratch", required_head=base+need, wire=None,
+                                  head=base+seen, ack=ack[r]))
+                now += size+10
+    return dict(depths=[0]*4, first_demand=base, prefix_owners=owners, demand_jobs=jobs,
+                publications=posts, events=[], head_reads=polls, pi=reads,
+                wait_groups=groups, count=now)
+
+
+class LedgerTests(unittest.TestCase):
+    def test_exact_cadence(self):
+        self.assertEqual(ticks(46875), 100000)
+        layer = bind(tiny(), 0)
+        self.assertEqual(layer.period, (333, 6370))
+        self.assertEqual(len(layer.descriptors), 40)
+        self.assertEqual(sum(e[0] == 2 for e in layer.actions), 7)
+        self.assertTrue(layer.render().startswith("59 40 "))
+
+    def test_reject_changed_dependency(self):
+        for field, index, key in (("pi", 55, "ack"), ("pi", 6, "required_head"),
+                                  ("pi", 75, "file_byte_offset"), ("demand_jobs", 31, "cart"),
+                                  ("publications", 4, "tail_before")):
+            with self.subTest(field=field, key=key):
+                data = tiny()
+                data[field][index][key] += 1
+                with self.assertRaises(ValueError):
+                    bind(data, 0)
+
+    def test_reject_misordered_status(self):
+        data = tiny()
+        data["head_reads"][0]["head"] = data["head_reads"][1]["head"]
+        with self.assertRaisesRegex(ValueError, "bad wait"):
+            bind(data, 0)

@@ -13,7 +13,7 @@ from pathlib import Path
 import shlex
 import subprocess
 
-from ..v6_consumer_pack import offsets
+from ..v6_consumer_pack import offsets, warm
 from ..v6_packed_experts import v6c_transfers
 
 
@@ -85,7 +85,8 @@ def bind(layer, number):
         r, at, end = x["rank"], x["issue"], x["joined"]
         need, parts = plan.rows[x["band"]]
         a, length, dest, off = parts[x["part"]]
-        prefix = int(x["cart_owner"] == "prefix")
+        prefix = int(off < warm(111)[len(owners[r])]*512)
+        check(x["cart_owner"] == ("prefix" if prefix else "scratch"), "wrong SDRAM owner")
         check((x["cart"], x["size"], x["dest"], x["file_byte_offset"], x["required_head"]) ==
               (a, length, dest, source[r]+off, cursor+need) and x["band"]//28 == r and
               a%131072+length <= 131072 and x["head"] >= x["required_head"], "wrong PI claim")
@@ -132,6 +133,11 @@ def bind(layer, number):
     for start, end, kind, item, need, p, q, gates in sorted(events):
         check(start >= prior and end > start, "overlap in guest's ordered bus operations")
         span = period[0] if kind == 2 else ticks(end)-ticks(start)
+        if kind == 0:
+            for r, gate in enumerate(gates):
+                joined = max((x["ack"] for x in pi if x["rank"] == r and x["joined"] <= start),
+                             default=0)
+                check(joined >= gate, "source released space before ACK")
         actions.append((kind, item, ticks(start)-ticks(prior), span, need, p, q, *gates))
         prior = end
         reference.append((ticks(start), ticks(end)))
@@ -191,8 +197,13 @@ def cli():
             done = list(pool.map(lambda item: run_layer(*item), studies))
         check(all(done), "failed layer")
         return
-    for _, bank, layer, mode in studies:
-        print(stem(bank, layer, mode), len(layer.actions), "actions", len(layer.fragments), "pieces")
+    from .ledger_score import score
+    raw, summary = score(studies)
+    args.out.mkdir(parents=True, exist_ok=True)
+    for name, value in (("events", raw), ("summary", summary)):
+        with (args.out/(name+".json")).open("x") as f:
+            json.dump(value, f, separators=(",", ":"))
+            f.write("\n")
 
 
 if __name__ == "__main__":
