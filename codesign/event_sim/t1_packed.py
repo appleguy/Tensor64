@@ -174,7 +174,9 @@ def rdram_budget(model, ref):
 
 
 def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", observe=None,
-           *, observe_wave=None, pool_factory=Pool):
+           *, observe_wave=None, pool_factory=Pool, forecast_limit=3):
+    if forecast_limit not in (1,2,3):
+        raise ValueError("forecast limit must fit the three leased pages")
     m = layout(kind)
     ref = model_geometry(m,mib,3)
     mirror = ref["retained_head_B"]
@@ -218,7 +220,8 @@ def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", obser
                         for k in f[i-1][layer]:
                             key = layer,k
                             if key not in pool.live:
-                                if not free or (len(posted)+1)*(PAGE/SD+HEAD)+SETUP > window:
+                                if (len(posted)>=forecast_limit or not free or
+                                        (len(posted)+1)*(PAGE/SD+HEAD)+SETUP > window):
                                     break
                                 posted.append((key,free.pop()))
                         paid += HEAD*len(posted)

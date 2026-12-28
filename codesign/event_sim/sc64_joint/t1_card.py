@@ -77,7 +77,7 @@ def policies(price):
 
 
 @lru_cache(None)
-def service(profile, phase, cold, balanced, retained):
+def service(profile, phase, cold, balanced, retained, pi=PI):
     """Time for one independent miss with its unchanged physical PI cuts.
 
     Continuation can only follow a previous read within this same demand.
@@ -90,16 +90,16 @@ def service(profile, phase, cold, balanced, retained):
     for n in SIMPLE if balanced else STOCK:
         follow = retained is not None and (cursor>0 or cold)
         elapsed += profile.seconds(n,retained if follow else 100)
-        lag = max(lag, elapsed - (LIMIT+starts(phase)[cursor])*SECTOR/PI)
+        lag = max(lag, elapsed - (LIMIT+starts(phase)[cursor])*SECTOR/pi)
         joins += int(follow)
         cursor += n
     check(cursor+LIMIT==TOTAL,"missing tail")
     return elapsed, lag, joins
 
 
-def price_wave(leases, profile, mode, retained, forecasts):
+def price_wave(leases, profile, mode, retained, forecasts, pi=PI):
     """If HEAD for the last prefix is late, hold the wave and its pages."""
-    available = ATTENTION-SETUP
+    available = ATTENTION*PI/pi-SETUP
     one = profile.seconds(LIMIT)+HEAD
     granted = min(forecasts,int(available/one))
     spill = max(0.,forecasts*one-available)
@@ -109,11 +109,11 @@ def price_wave(leases, profile, mode, retained, forecasts):
         l = leases[index]
         if l.ready_B==SIZE:
             continue
-        duration, delay, links = service(profile,l.tail%PAGE,l.ready_B==0,mode=="both",retained)
-        idle = max(idle,media+delay-rank*SIZE/PI)
+        duration, delay, links = service(profile,l.tail%PAGE,l.ready_B==0,mode=="both",retained,pi)
+        idle = max(idle,media+delay-rank*SIZE/pi)
         joins += links
         media += duration
-    return Counter(elapsed_s=idle+len(leases)*SIZE/PI+spill,
+    return Counter(elapsed_s=idle+len(leases)*SIZE/pi+spill,
                    late=forecasts-granted, spill_s=spill, joins=joins,
                    media_s=media,waves=1,forecasts=forecasts)
 
