@@ -17,7 +17,8 @@ MODEL = "5f318a341bb7aa7451489488afc6ae4249b88b275cd02e2bfc4f41bf5ef1c4af"
 PILOT = "7b8a17a96bcc62ccb05aa10336b441315f6741de09297201ab498508e1e58435"
 SOURCE = "2eda2285b88fc873617e5ea18f75089292bb3fd0"
 READS = (128, 512, 1024, 2048, 4096)
-SAVES = (1024, 2048, 4096)
+EXTENSION = (8192, 16384)
+SAVES = (1024, 2048, 4096, *EXTENSION)
 
 
 def digest(raw):
@@ -34,19 +35,29 @@ def module(path, name, expected):
     return mod
 
 
-def stream(raw, pilot):
+def stream(raw, pilot, parent=None):
     size = 3 * 128 * 2048 * 4
-    end = 32 * size
+    count = 96 if parent is not None else 32
+    end = count * size
     tail = end + size // 4
     cursor = json.loads(raw[tail:])
+    if parent is not None:
+        if cursor["start"] != parent["cursor_after_4096"]:
+            raise ValueError("Wrong source cursor")
+        cursor = cursor["end"]
+        if any(cursor[k][0] <= parent["cursor_after_4096"][k][0] for k in pilot.DOMAINS):
+            raise ValueError("Source did not advance")
     if set(cursor) != set(pilot.DOMAINS) or any(len(v) != 3 or v[0] < 512 for v in cursor.values()):
         raise ValueError("Missing end cursor")
-    hashes = [digest(raw[i:i+size]) for i in range(0, end, size)]
-    if hashes[0] != pilot.TRAIN or len(set(hashes)) != 32:
+    hashes = list(parent["train"]) if parent is not None else []
+    if parent is not None and len(hashes) != 32:
+        raise ValueError("Expected 32 completed batches")
+    hashes.extend(digest(raw[i:i+size]) for i in range(0, end, size))
+    if hashes[0] != pilot.TRAIN or len(set(hashes)) != len(hashes):
         raise ValueError("Wrong first batch or repeated batch")
     pilot.check(raw[end:tail], pilot.HELD)
     # Keep each batch's three planes together when slicing the update stream.
-    train = torch.frombuffer(bytearray(raw[:end]), dtype=torch.int32).view(32, 3, 128, 2048)
+    train = torch.frombuffer(bytearray(memoryview(raw)[:end]), dtype=torch.int32).view(count, 3, 128, 2048)
     held = torch.frombuffer(bytearray(raw[end:tail]), dtype=torch.int32).view(3, 32, 2048)
     return train, held, hashes, cursor
 
@@ -120,14 +131,32 @@ def restore(path, net, opt, identity):
     return state["step"], state["reports"]
 
 
-def arm(root, name, net, pilot, train, held, identity, resume):
+def resume_arm(path, net, opt, identity, resume, parent_path):
+    if resume and path.exists():
+        step, reports = restore(path, net, opt, identity)
+        if parent_path is not None and step not in EXTENSION:
+            raise ValueError("Unexpected extension step")
+        return step, reports
+    if parent_path is None:
+        return 0, []
+    original = dict(identity, train=identity["train"][:32])
+    del original["cursor_after_16384"]
+    step, reports = restore(parent_path, net, opt, original)
+    if step != 4096 or reports[-1]["step"] != step or not opt.state:
+        raise ValueError("Need the completed parent and optimizer")
+    return step, reports
+
+
+def arm(root, name, net, pilot, train, held, identity, resume, parent=None):
     torch.manual_seed(pilot.SEED)
     net.cuda()
     net.head.weight = net.embed.weight
     opt = torch.optim.AdamW(net.parameters(), lr=8e-4, betas=(.9, .95), weight_decay=.1, fused=True)
     path = root / (name + ".pt")
-    start, reports = (restore(path, net, opt, identity) if resume and path.exists() else (0, []))
-    for stop in READS:
+    source = parent / path.name if parent is not None else None
+    start, reports = resume_arm(path, net, opt, identity, resume, source)
+    first = 4096 if source is not None else 0
+    for stop in (EXTENSION if source is not None else READS):
         if stop <= start:
             continue
         torch.cuda.empty_cache()
@@ -136,7 +165,7 @@ def arm(root, name, net, pilot, train, held, identity, resume):
         begin = time.perf_counter()
         history = []
         for index in range(start, stop):
-            batch_id, offset = divmod(index, 128)
+            batch_id, offset = divmod(index - first, 128)
             if offset == 0:
                 batch = pilot.windows(train[batch_id].cuda(), 512)
             part = tuple(t[4*offset:4*offset+4] for t in batch)
@@ -176,6 +205,7 @@ def main():
     for key in ("model", "pilot", "batches", "root"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--parent", type=Path, help="Read-only completed 4096 pair for batches 33–128")
     args = parser.parse_args()
     root = args.root
     root.mkdir(parents=True, exist_ok=True)
@@ -184,7 +214,12 @@ def main():
         raise FileExistsError(root)
     ref = module(args.model, "recurrent_moe", MODEL)
     pilot = module(args.pilot, "recurrent_pilot", PILOT)
-    train, held, hashes, cursor = stream(args.batches.read_bytes(), pilot)
+    parent = None
+    if args.parent is not None:
+        if root.samefile(args.parent):
+            raise ValueError("Use a distinct continuation root")
+        parent = json.loads((args.parent / "result.json").read_text())["common"]
+    train, held, hashes, cursor = stream(args.batches.read_bytes(), pilot, parent)
     cfg = ref.Config.haidass()
     common = dict(model_sha=MODEL, pilot_sha=PILOT, stream_revision=SOURCE, config=asdict(cfg),
                   seed=pilot.SEED, train=hashes, held=pilot.HELD, cursor_after_4096=cursor,
@@ -192,12 +227,17 @@ def main():
                   torch=str(torch.__version__), device=torch.cuda.get_device_name(),
                   optimizer="FP32 fused AdamW .9/.95 wd .1 clip 1, linear warmup 16 to .0008",
                   precision="BF16 autocast", balance=.01)
+    if parent is not None:
+        common["cursor_after_4096"] = parent["cursor_after_4096"]
+        common["cursor_after_16384"] = cursor
+        if dict(common, train=hashes[:32], cursor_after_16384=None) != dict(parent, cursor_after_16384=None):
+            raise ValueError("Changed parent configuration")
     pair = models(ref, cfg, pilot.SEED)
     held = held.cuda()
     result = dict(common=common)
     for name in ("off", "on"):
         identity = dict(common, pkm=name == "on")
-        reports = arm(root, name, pair.pop(name), pilot, train, held, identity, args.resume)
+        reports = arm(root, name, pair.pop(name), pilot, train, held, identity, args.resume, args.parent)
         if reports is None:
             return
         result[name] = reports

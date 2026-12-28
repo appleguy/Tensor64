@@ -58,3 +58,28 @@ class HaidassTest(unittest.TestCase):
                 self.assertTrue(torch.equal(v, net.state_dict()[k]), k)
             with self.assertRaises(ValueError):
                 study.restore(path, new, new_opt, {"seed": 2})
+
+    def test_extension_keeps_parent_and_recovers_child(self):
+        net = self.pair["off"]
+        opt = torch.optim.AdamW(net.parameters())
+        batch = pilot.windows(torch.randint(1, 32, (3, 4, 8)), 8)
+        pilot.update(net, opt, batch, 4096)
+        original = dict(train=list(range(32)), cursor_after_4096={"source": [321, 44, 0]})
+        extended = dict(original, train=list(range(128)), cursor_after_16384={"source": [999, 123, 0]})
+        with tempfile.TemporaryDirectory() as folder:
+            parent = Path(folder) / "parent.pt"
+            child = Path(folder) / "child.pt"
+            study.save(parent, net, opt, 4096, original, [{"step": 4096}])
+            fresh = study.models(ref, self.cfg, 9)["off"]
+            new_opt = torch.optim.AdamW(fresh.parameters())
+            step, reports = study.resume_arm(child, fresh, new_opt, extended, True, parent)
+            self.assertEqual(step, 4096)
+            for model, optimizer in ((net, opt), (fresh, new_opt)):
+                pilot.update(model, optimizer, batch, step + 1)
+            for k, v in net.state_dict().items():
+                self.assertTrue(torch.equal(v, fresh.state_dict()[k]), k)
+            study.save(child, fresh, new_opt, 8192, extended, reports)
+            self.assertEqual(study.resume_arm(child, net, opt, extended, True, parent)[0], 8192)
+            self.assertEqual(study.restore(parent, net, opt, original)[0], 4096)
+            with self.assertRaises(ValueError):
+                study.resume_arm(child, net, opt, dict(extended, cursor_after_4096={}), False, parent)
