@@ -51,6 +51,22 @@ class Stream(unittest.TestCase):
         with self.assertRaises(ValueError):
             activation_panel(runner.logs.verify(TARGET,receipt(False)))
 
+    def test_v6vt_prices_one_layout_and_separates_setup(self):
+        from scripts.test_v6_value_q8 import runner,receipt
+        from .v6_stream_price import value_multi_panel,PINS
+        self.assertEqual(PINS["v6-value-prompt"],runner.IMAGES["v6-value-prompt"][1])
+        rows=runner.logs.verify("v6-value-prompt",receipt(variant="V6VT"))
+        obs=value_multi_panel(rows,prompt=True)
+        self.assertEqual(obs["metrics"]["logits"],1536)
+        self.assertEqual([obs["clocks"][x]["rows"] for x in "tbms"],[1,1,2,2])
+        self.assertEqual(obs["clocks"]["s"]["active"],450000)
+        self.assertEqual(obs["metrics"]["m_setup_cache"],600)
+        self.assertEqual([d["ids"] for d in obs["details"]["paired_a"]["pairs"]],[[6,7],[9,8]])
+        self.assertEqual([d["ids"] for d in obs["details"]["single_i"]["pairs"]],[[0,1],[15,14]])
+        rows["cases"][7]["setup"]["profile"]+=1
+        with self.assertRaises(ValueError):
+            value_multi_panel(rows,prompt=True)
+
     def test_v6vb_three_layouts_on_one_vector(self):
         from scripts.test_v6_value_q8 import runner,receipt
         from .v6_stream_price import value_multi_panel,PINS

@@ -24,6 +24,7 @@ PINS = {
     "haidass-prefix-row": "d27865855978a53126146b78e89097d40a61a70e48791f165853a5e1f7461f63",
     "v6-value-ordered": "8b03f1b613d4caa0b893604a064a44f3cc771bc58776130bc523b06e856648dc",
     "v6-value-block": "7576f4ba4271e2be39ad550fd4b7a80ad305970d40bf80e145d5cac32203585c",
+    "v6-value-prompt": "1b983192034ea59076528c0a955dd67adab6368b05ea323c753e973cb7b90b12",
     "v6-value-decode": "c7d4e9f15a9886f076a4af1cd9a7ccec6ab73c9d0e638db3d51fe169b2b52c32",
     "v6-value-multi": "8ae597685813b99db66ceeea28c89687268e19c6025d0bd7a22de46694fca12c",
     "haidass-acc-active": "0f4a811e83796a1869bd91c348c14f86d2ed5f91ad77a89139d83e07063ef583",
@@ -510,9 +511,14 @@ def head_pipeline(r):
                       "The stream, output selection and last 72 rows require separate measurements.")
 
 
-def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=False):
+def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=False, prompt=False):
     """Mirrored comparisons within one linked layout and one transfer state."""
-    if block:
+    if prompt:
+        prefix,impls="V6VT","tbms"
+        order="ti bi mi si ta ba ma sa sa ma ba ta si mi bi ti".split()
+        contrasts=(("single","t","b"),("paired","m","s"))
+        scope="Prompt native and stripe32, one or two inputs. Cache conditioning and PI profile setup outside work."
+    elif block:
         prefix,impls="V6VB","cpb"
         order="ci pi bi ca pa ba ba pa ca bi pi ci".split()
         contrasts=(("adjacent","c","p"),("stripe","c","b"),("traversal","p","b"))
@@ -542,7 +548,7 @@ def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=F
             or len(r["profiles"])!=len(order) or len(rows)!=len(order)):
         raise ValueError(f"incomplete {prefix} panel")
     def inputs(impl):
-        return 2 if prefix=="V6U" and impl in "sm" else 1
+        return 2 if prefix in ("V6U","V6VT") and impl in "sm" else 1
     for j,(c,(impl,arm)) in enumerate(zip(rows,order,strict=True)):
         st=c["stamp"]
         edges=[(st[k]-st["start"])%2**32 for k in ("start","work_start","work_end","end")]
@@ -552,6 +558,14 @@ def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=F
                 or [c["issue"],c["work"],c["tail"]]!=[y-x for x,y in zip(edges,edges[1:])]
                 or edges[-1]!=c["total"] or any(x>=y for x,y in zip(edges,edges[1:]))):
             raise ValueError(f"changed {prefix} observation at {j}")
+        if prompt:
+            setup=c["setup"]
+            ends=[(v-setup["start"])%2**32 for v in
+                  (setup["start"],setup["cache_end"],setup["profile_end"],st["start"])]
+            if (setup["id"]!=j or not 0<ends[1]<ends[2]<=ends[3]<2**31
+                    or [setup[k] for k in ("cache","profile","gap")]!=
+                       [b-a for a,b in zip(ends,ends[1:])]):
+                raise ValueError("invalid V6VT setup attribution")
         if pipeline:
             sp=c["sp"]
             enabled=impl=="p"
@@ -573,6 +587,9 @@ def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=F
                                busy_at_work_end=sum(bool(rows[j]["pi"]["last"]&3) for j,_ in ids))
         metrics.update({impl+"_"+k:v for k,v in clock.items()})
         metrics[impl+"_idle_mmac_s"]=clock["rows"]*64*768*HZ/clock["idle"]/1e6
+        if prompt:
+            for part in ("cache","profile","gap"):
+                metrics[impl+"_setup_"+part]=median(c["setup"][part] for c in rows if c["impl"]==impl)
     for name,a,b in contrasts:
         for state in "ia":
             key=name+"_"+state
@@ -1071,6 +1088,8 @@ def score(receipt):
         result=value_multi_panel(r,pipeline=True)
     elif mode=="v6-value-block":
         result=value_multi_panel(r,block=True)
+    elif mode=="v6-value-prompt":
+        result=value_multi_panel(r,prompt=True)
     elif mode=="v6-router-hint":
         result=folded_hint(r)
     elif mode in ("v6-early-router","v6-router-layout"):

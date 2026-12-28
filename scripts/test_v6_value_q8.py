@@ -17,6 +17,7 @@ def receipt(physical=True, *, variant="V6V"):
         "V6Z": ("v6dec28", "ti/ci/hi/ta/ca/ha/ha/ca/ta/hi/ci/ti", 1),
         "V6Y": ("v6ord28", "ti/ci/si/ni/ta/ca/sa/na/na/sa/ca/ta/ni/si/ci/ti", 1),
         "V6VB": ("v6blk28", "ci/pi/bi/ca/pa/ba/ba/pa/ca/bi/pi/ci", 1),
+        "V6VT": ("v6prm28", "ti/bi/mi/si/ta/ba/ma/sa/sa/ma/ba/ta/si/mi/bi/ti", 1),
     }[variant]
     cases = order.split("/") * repeats
     emit("BOOT", build=build, memory=8388608, schema=1, cases=len(cases))
@@ -26,14 +27,16 @@ def receipt(physical=True, *, variant="V6V"):
         active = int(arm == "a")
         emit("PROFILE", id=i, mode=mode, boot=boot, data=tuned if physical else boot, restored=boot,
              fast_on=on, fast_end=on, fast_off=off, window=451000, ok=1)
+        t = i*500000-80
+        if variant == "V6VT":
+            emit("SETUP", id=i, start=(t-910)%2**32, cache_end=(t-310)%2**32, profile_end=(t-50)%2**32)
         emit("CASE", id=i, impl=impl, arm=arm, first=int(i == 0),
              bytes=52224*active, issue=120, work=450000, tail=180, total=450300)
-        t = i*500000-80
         emit("STAMP", id=i, start=t%2**32, work_start=t+120, work_end=t+450120, end=t+450300)
         pending = active and i%2
         emit("PI", id=i, len=65*active, len_end=85*active, first=active, last=pending, final=0, busy=active,
              busy_lo=450140 if pending else 105*active, idle_hi=450250*active)
-        emit("CHECK", id=i, logits=128 if variant == "V6U" and i >= 8 else 64,
+        emit("CHECK", id=i, logits=128 if variant in ("V6U", "V6VT") and impl in "ms" else 64,
              logit_bad=0, guard_bad=0, input_bad=0, pi_bad=0, ok=1)
     emit("END", mode=mode, cases=len(cases), errors=0, restored=1)
     return ("\n".join(lines)+"\n").encode()
@@ -88,6 +91,33 @@ class ValueQ8(unittest.TestCase):
             key = (name+"_bad=").encode()
             with self.subTest(name=name), self.assertRaises(ValueError):
                 runner.logs.verify(self.fixture, raw.replace(key+b"0", key+b"1", 1))
+
+
+class ValuePrompt(unittest.TestCase):
+    fixture = "v6-value-prompt"
+
+    def test_prompt_replay(self):
+        for physical in (False, True):
+            raw = receipt(physical, variant="V6VT")
+            wire = runner.Wire(None, None, self.fixture)
+            wire.text.extend(raw)
+            result = wire.result(self.fixture, 0)
+            self.assertEqual(result["timing_usable"], physical)
+            self.assertEqual(len(result["profiles"]), 16)
+            for case in result["cases"]:
+                self.assertEqual([case["setup"][k] for k in ("cache", "profile", "gap")], [600, 260, 50])
+                self.assertEqual(case["check"]["logits"], 128 if case["impl"] in "ms" else 64)
+
+    def test_prompt_invalid(self):
+        raw = receipt(variant="V6VT")
+        for src, dst in ((b"ti/bi/mi", b"bi/ti/mi"), (b"v6prm28", b"v6blk28"),
+                         (b"SETUP,id=1", b"SETUP,id=0"), (b"cache_end=499610", b"cache_end=499910"),
+                         (b"profile_end=499870", b"profile_end=499999"),
+                         (b"CHECK,id=2,logits=128", b"CHECK,id=2,logits=64"),
+                         (b"CHECK,id=5,logits=64", b"CHECK,id=5,logits=128")):
+            self.assertIn(src, raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify(self.fixture, raw.replace(src, dst, 1))
 
 
 class ValueBlock(unittest.TestCase):

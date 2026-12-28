@@ -17,6 +17,8 @@ ORDERED_END = END.replace("V6V", "V6Y")
 ORDERED_FALLBACK = ORDERED_END.replace("image_c", "fallback")
 BLOCK_END = DECODE_END.replace("V6Z", "V6VB")
 BLOCK_FALLBACK = BLOCK_END.replace("image_c", "fallback")
+PROMPT_END = END.replace("V6V", "V6VT")
+PROMPT_FALLBACK = PROMPT_END.replace("image_c", "fallback")
 ORDER = ("ci", "ti", "ta", "ca", "ca", "ta", "ti", "ci")
 PLAN = dict(arms="/".join(ORDER), repeats=2, rows=64, cols=768, bytes=64*24*34,
             cart=0x10081000, dram=0x00600040, cache="cold")
@@ -24,6 +26,7 @@ MULTI_PLAN = dict(PLAN, arms="ti/di/ta/da/da/ta/di/ti/si/mi/sa/ma/ma/sa/mi/si", 
 DECODE_PLAN = dict(PLAN, arms="ti/ci/hi/ta/ca/ha/ha/ca/ta/hi/ci/ti", repeats=1)
 ORDERED_PLAN = dict(PLAN, arms="ti/ci/si/ni/ta/ca/sa/na/na/sa/ca/ta/ni/si/ci/ti", repeats=1)
 BLOCK_PLAN = dict(PLAN, arms="ci/pi/bi/ca/pa/ba/ba/pa/ca/bi/pi/ci", repeats=1)
+PROMPT_PLAN = dict(PLAN, arms="ti/bi/mi/si/ta/ba/ma/sa/sa/ma/ba/ta/si/mi/bi/ti", repeats=1)
 STRINGS = {"mode", "build", "arms", "cache", "impl", "arm"}
 
 
@@ -36,6 +39,7 @@ def read(rows, tag, keys, prefix="V6V"):
 
 
 def sample(rows, i, impl, arm, prefix="V6V", *, read_sp=None):
+    setup = read(rows, "SETUP", "id start cache_end profile_end", prefix) if prefix == "V6VT" else None
     c = read(rows, "CASE", "id impl arm first bytes issue work tail total", prefix)
     identity = dict(id=i, impl=impl, arm=arm, first=int(i == 0), bytes=PLAN["bytes"] if arm == "a" else 0)
     if not identity.items() <= c.items():
@@ -46,6 +50,12 @@ def sample(rows, i, impl, arm, prefix="V6V", *, read_sp=None):
         raise ValueError(f"wrong {prefix} stamp order at {i}")
     if (c["issue"], c["work"], c["tail"], c["total"]) != (begin, done-begin, end-done, end):
         raise ValueError(f"{prefix} interval disagrees with raw stamps at {i}")
+    if setup is not None:
+        cache, profile = ((setup[k] - setup["start"]) % 2**32 for k in ("cache_end", "profile_end"))
+        started = (s["start"] - setup["start"]) % 2**32
+        if setup["id"] != i or not 0 < cache < profile <= started < 2**31:
+            raise ValueError(f"{prefix} invalid setup order at {i}")
+        c["setup"] = dict(setup, cache=cache, profile=profile-cache, gap=started-profile)
     pi = read(rows, "PI", "id len len_end first last final busy busy_lo idle_hi", prefix)
     check_pi(c, pi, end, len_end="len_end")
     if not pi["last"] & 3 and pi["last"] != pi["final"]:
@@ -53,8 +63,8 @@ def sample(rows, i, impl, arm, prefix="V6V", *, read_sp=None):
     if read_sp is not None:
         c["sp"] = read_sp(rows, c)
     check = read(rows, "CHECK", "id logits logit_bad guard_bad input_bad pi_bad ok", prefix)
-    # Only V6U s/m process two vectors. V6Y s schedules one vector's multiplies.
-    logits = PLAN["rows"] * (2 if prefix == "V6U" and impl in ("s", "m") else 1)
+    # V6U and V6VT process paired prompts. V6Y s schedules one vector's multiplies.
+    logits = PLAN["rows"] * (2 if prefix in ("V6U", "V6VT") and impl in ("s", "m") else 1)
     if check != dict(id=i, logits=logits, logit_bad=0, guard_bad=0, input_bad=0, pi_bad=0, ok=1):
         raise ValueError(f"{prefix} oracle, guards or data failed at {i}")
     return dict(c, stamp=s, pi=pi, check=check)
@@ -76,6 +86,10 @@ def verify_ordered(lines):
 
 def verify_block(lines):
     return verify_plan(lines, "V6VB", "v6blk28", BLOCK_PLAN, BLOCK_END, BLOCK_FALLBACK)
+
+
+def verify_prompt(lines):
+    return verify_plan(lines, "V6VT", "v6prm28", PROMPT_PLAN, PROMPT_END, PROMPT_FALLBACK)
 
 
 def verify_plan(lines, prefix, build, expected, end, fallback, *, read_sp=None):
