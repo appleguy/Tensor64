@@ -199,8 +199,25 @@ def color_pages(rows):
     return dict(pairs=pairs,bytes=(pairs+1)*8192,period=8192,phase=0x1ec0,regions=regions)
 
 
+@lru_cache(None)
+def landing_part(layer,bases,role):
+    """Physical fragment joined before the SD list. Never share the Q0 lease."""
+    if layer==0 or role not in ("v","u","q"):
+        raise ValueError("no landing at this layer")
+    bands=parts(layer,bases)
+    if role=="q":
+        # Q1 straddles the seam at phase 1, so reserve Q2 there.
+        tag,b,pieces=next(x for x in bands if x[0]=="q" and x[1] and len(x[2])==1)
+    else:
+        tag,b,pieces=next(x for x in bands if x[:2]==("v",0))
+    a,n=pieces[-1]
+    if n!={"v":V8,"u":25600,"q":Q4}[role] or (role=="u" and pieces[0][1]!=26624):
+        raise ValueError("W8 landing does not match the actual source cut")
+    return tag,b,a,n
+
+
 def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=False,
-               emit=False, long_first=None, block_wire=False, start_pos=None):
+               emit=False, long_first=None, block_wire=False, start_pos=None,landing=None):
     """At most one issued PI. Poll only at CPU boundaries. Full bands fence reuse.
 
     During prefill each weight band serves all active rows. Q and O can
@@ -225,6 +242,8 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
             tasks.append((role,band,pieces,n))
     wall=Counter()
     stats=Counter()
+    if landing and (rows!=1 or qrows!=1 or not layer):
+        raise ValueError("W8 landing requires an eligible decode layer")
     spans=[]
     waits=[]
     now=0
@@ -244,11 +263,20 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
         mark(now,now+ticks,who,label)
         now+=ticks
     def issue():
-        nonlocal issued,current,k
+        nonlocal issued,current,k,ready
         if current is not None or issued>=len(tasks) or issued>=first+slots:
             return
         role,b,seq,_=tasks[issued]
         a,n=seq[k]
+        if landing==(role,b,a,n):
+            # A whole prejoined band takes its normal dispatch opportunity.
+            # Do not give the next band a free early issue as well.
+            if k or len(seq)!=1 or ready!=issued:
+                raise ValueError("unexpected prejoined fragment order")
+            stats["landed_bytes"]+=n
+            issued+=1
+            ready+=1
+            return
         lead,wire,join=pi(n)
         offset=a-min(src for src,_ in seq)
         name=f"{role.upper()}{b} part {k+1}/{len(seq)} · slot {issued%slots}+{offset} · {n} B"
@@ -259,6 +287,11 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
         stats["pi_reads"]+=1
         stats["pi_bytes"]+=n
         k+=1
+        if k<len(seq) and landing==(role,b,*seq[k]):
+            # The high-address part is already safe. Release the band only
+            # at the real join for its remaining low-address bytes.
+            stats["landed_bytes"]+=seq[k][1]
+            k+=1
         if k==len(seq):
             issued+=1
             k=0
@@ -324,6 +357,8 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
         while ready<=i:
             issue()
             if current is None:
+                if ready>i:
+                    break
                 raise ValueError("blocked without an issuable source")
             join()
         key="v" if role=="v" else SHAPES.get((layer,role,band),"o")
@@ -349,7 +384,8 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
                     stats["paired_body_delta"]+=cost-unit
                 else:
                     stats["partial_body_overlap"]+=1
-            note=f"{role.upper()}{band} × row {r} · slot {i%slots}"
+            slot="reserved landing" if landing and (role,band)==landing[:2] else f"slot {i%slots}"
+            note=f"{role.upper()}{band} × row {r} · {slot}"
             if role=="v" and use_rsp:
                 cpu("attn8",cost,note+(" A12" if cal["value"]=="a12" else " A8")+
                     " activation and FP32 reduce",("cpu","rsp"))
@@ -374,7 +410,8 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
         "FFN norm, scores, top four and probabilities" if "post_route" in cal else "route")
     stats["pi_hidden"]=stats["pi_wire"]-wall["pi_exposed"]
     if (sum(wall.values())!=now or stats["pi_hidden"]<0 or
-            stats["pi_bytes"]!=sum(sum(y for _,y in p) for _,_,p,_ in tasks)-lift*Q4):
+            stats["landed_bytes"]!=(landing[3] if landing else 0) or
+            stats["pi_bytes"]+stats["landed_bytes"]!=sum(sum(y for _,y in p) for _,_,p,_ in tasks)-lift*Q4):
         raise ValueError("projection calendar does not close")
     return dict(count=now,wall=wall,stats=stats,spans=spans,waits=waits)
 

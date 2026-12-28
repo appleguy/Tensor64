@@ -6,6 +6,22 @@ from . import v6_early_slates as e
 
 
 class Slates(unittest.TestCase):
+    def test_landing_uses_joint_clock_and_no_hint_for_layer_zero(self):
+        from scripts.test_v6_hint_landing import TARGET,receipt,runner
+        from .v6_stream_price import hint_landing
+        panel=hint_landing(runner.logs.verify(TARGET,receipt()))
+        config=dict(placement=e.projection.plan())
+        self.assertIsNone(e.landing_hint(panel,config,0,"v"))
+        self.assertIsNone(e.landing_hint(panel,config,1,"u"))
+        for i,kind,name in ((1,"v","v"),(2,"v","u"),(1,"q","q"),(2,"u","u")):
+            fragment,price,parts=e.landing_hint(panel,config,i,kind)
+            self.assertEqual(fragment[-1],panel["clocks"][name]["bytes"])
+            self.assertEqual(price,panel["clocks"][name]["wall"])
+            self.assertEqual(price,sum(n for n,_,_ in parts))
+        panel["clocks"]["u"]["wall"]+=1
+        with self.assertRaises(ValueError):
+            e.landing_hint(panel,config,2,"v")
+
     def test_prep_is_paid_once_per_input_and_image_change(self):
         gate=dict(act=100,setup=9)
         down=dict(act=66,setup=19)

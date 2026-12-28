@@ -195,7 +195,9 @@ def reader_programs(pi,physical,body=None):
             graph = [replace(t,resources=("cpu","rsp")) if t.name.endswith(".dot") else t for t in graph]
         return graph,len(manifest)
     @cache
-    def program(phase,n,mode="grouped",lift=False,slots=2,tile=64,cpu_bound=False,emit=False):
+    def program(phase,n,mode="grouped",lift=False,slots=2,tile=64,cpu_bound=False,emit=False,landing=None):
+        if landing:
+            raise ValueError("W8 landing requires physical projection clocks")
         graph,requests = tasks(phase,slots,tile,lift,cpu_bound)
         changes = live.clocks(dict(attention=physical,hz=TICK_HZ),mode,n)
         changed = [replace(t,ticks=changes[t.name][0],resources=changes[t.name][1])
@@ -219,14 +221,14 @@ def reader_programs(pi,physical,body=None):
     def transport(n):
         return pi["launch"],wire(pi,n),pi["join"]
     @cache
-    def packed(phase,n,mode="grouped",lift=False,slots=2,tile=64,cpu_bound=False,emit=False):
+    def packed(phase,n,mode="grouped",lift=False,slots=2,tile=64,cpu_bound=False,emit=False,landing=None):
         clocks=live.clocks(dict(attention=physical,hz=TICK_HZ),mode,n)
         reader=[clocks[k][0] for k in projection.CLOCKS]
         if tile not in (64,"long"):
             raise ValueError("physical V6D needs 64-row work")
         calendar=projection.projection(body,phase,transport,1,1,reader,host,
                 slots=slots,lift=lift,emit=emit,long_first=tile=="long",block_wire=cpu_bound,
-                start_pos=n-1)
+                start_pos=n-1,landing=landing)
         terms=calendar["wall"]
         stats=calendar["stats"]
         return dict(count=calendar["count"],terms=terms,cpu=calendar["count"]-terms["pi_exposed"],
@@ -314,8 +316,8 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
     q0=projection.Q4 if projection_clock else 27648
 
     @cache
-    def layer_case(n,phase,mode,lift,slots,tile,host,raw,early_act,skip):
-        body = program(phase,n,mode,lift,slots,tile,host)
+    def layer_case(n,phase,mode,lift,slots,tile,host,raw,early_act,skip,landing):
+        body = program(phase,n,mode,lift,slots,tile,host,landing=landing)
         ready = raw+service.visibility
         elapsed,lost = observe_list(body["count"],ready,service.poll,IDLE_COUNT,service.post[0],early_act,skip)
         return elapsed,lost,body
@@ -336,6 +338,12 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
             raw = arrival(sizes)
             wrap = row["body_wrap_count"]
             prediction = row.get("prediction_count",0)
+            landing=row.get("landing")
+            if landing:
+                landing=tuple(landing)
+                if not prediction or not i:
+                    raise ValueError("unpriced reserved landing")
+            moved=landing[3] if landing else 0
             early_act = row.get("early_activation",0)
             skip = row.get("skip_polls",0)
             if prediction<0:
@@ -343,8 +351,10 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
             phase=i if projection_clock else i%2
             for key,(mode,method,slots,tile,bound) in policies.items():
                 action,extra = preissue(previous,i,method,pi,mix,projection_clock)
+                if key=="hybrid":
+                    slots=row.get("body_slots",slots)
                 args = (phase,n,mode,action!="none",slots,tile,bound)
-                elapsed,loss,body = layer_case(n,phase,mode,action!="none",slots,tile,bound,raw,early_act,skip)
+                elapsed,loss,body = layer_case(n,phase,mode,action!="none",slots,tile,bound,raw,early_act,skip,landing)
                 choices[key] += prediction+elapsed+wrap+extra
                 choices[key+"_wait"] += loss
                 if key!="hybrid":
@@ -359,16 +369,16 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
                 wall.update(early_publish=service.post[0]+wrap,early_poll=service.poll,
                             early_wait=loss,preissue=extra)
                 counts.update(body_cpu=body["cpu"],body_rsp=body["rsp"],
-                              body_wire=body["pi"]+int(action!="none")*wire(pi,q0),
-                              body_requests=body["requests"]+int(action!="none"),
+                              body_wire=body["pi"]+int(action!="none")*wire(pi,q0)+(wire(pi,moved) if moved else 0),
+                              body_requests=body["requests"]+int(action!="none")+int(bool(moved)),
                               body_bytes=projection.LAYER if projection_clock else 983040,
                               partial_body_overlap=body.get("partial",0),paired_body_delta=body.get("delta",0),
                               early_sectors=sum(sizes),early_span=raw,early_waits=int(loss>0))
-                if projection_clock and body["bytes"]+int(action!="none")*q0!=projection.LAYER:
+                if projection_clock and body["bytes"]+int(action!="none")*q0+moved!=projection.LAYER:
                     raise ValueError("preissue did not preserve body bytes")
                 counts["lift_"+action] += 1
                 if detail:
-                    rich = program(*args,emit=True)
+                    rich = program(*args,emit=True,landing=landing)
                     observed.append(dict(phase=i, ready=raw+service.visibility, raw=raw, reader=n,
                         action=action, extra=extra, post=service.post[0]+wrap, wait=loss,
                         poll=service.poll, prediction=prediction, count=prediction+elapsed+wrap, schedule=rich, q0_bytes=q0,
@@ -427,6 +437,10 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
     for i,(row,detail,terms) in enumerate(zip(rows,details,prices,strict=True)):
         layer_start=t
         prediction=detail.get("prediction",0)
+        if row.get("landing"):
+            role,band,src,size=row["landing"]
+            spans.append([t,t+prediction,["pi_owner"],
+                          f"L{i} {role.upper()}{band} {size} B · 0x{src:x} · W8 issue through clear"])
         if row.get("prediction_parts"):
             if sum(n for n,_,_ in row["prediction_parts"])!=prediction:
                 raise ValueError("prediction detail does not match charged time")

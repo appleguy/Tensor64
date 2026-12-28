@@ -75,7 +75,7 @@ def facts(d,donor):
             if field in total:
                 metrics[field]=total[field]
                 metrics[field+"_per_step"]=total[field]/n
-    for term in ("shortened","short_lists","short_hits","handoffs","prep_moved"):
+    for term in ("shortened","short_lists","short_hits","handoffs","prep_moved","landings","land_bytes"):
         if term in total:
             metrics[term]=total[term]
     return arm,decoded,metrics
@@ -147,7 +147,10 @@ def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None,again
                 if any("down input quantization" in label for _,_,_,label in t["spans"]):
                     t["coverage_note"]+=" Down conversion follows each gate. Preparation has no CPU/SP split."
                 t["coverage_note"]+=" Actual post router uses cold paired FP32 panels. Early hints affect only reads."
-                if any("W8 prefetch only" in label for _,_,_,label in t["spans"]):
+                if any("W8 issue through clear" in label for _,_,_,label in t["spans"]):
+                    t["coverage_note"]+=(" PI ownership during W8 spans issue through clear. Transfer completion is "
+                                         "bounded by the first idle status. Mixed calls use the measured joint wall.")
+                elif any("W8 prefetch only" in label for _,_,_,label in t["spans"]):
                     t["coverage_note"]+=(" W8 hint stages use the two central physical calls by wall time. "
                                          "Mixed SP and CPU intervals stay on the consumer lane.")
                 (folder/f"trace-{reader}-{name}.json").write_text(json.dumps(t,separators=(",",":"),allow_nan=False)+"\n")

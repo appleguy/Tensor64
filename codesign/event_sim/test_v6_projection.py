@@ -23,6 +23,32 @@ def calendar(layer=0,n=1,l=1,impl="t",**options):
 
 
 class Schedule(TestCase):
+    def test_hint_moves_one_exact_fragment_without_moving_q0(self):
+        for layer,kind,n in ((1,"v",52224),(2,"u",25600),(4,"q",28416),(6,"q",28416)):
+            mark=p.landing_part(layer,p.mapping(),kind)
+            self.assertEqual(n,mark[-1])
+            for slots in (1,2,3,4):
+                for lift in (False,True):
+                    base=calendar(layer,slots=slots,lift=lift,long_first=True)
+                    trial=calendar(layer,slots=slots,lift=lift,long_first=True,landing=mark)
+                    self.assertEqual(base["stats"]["pi_reads"]-1,trial["stats"]["pi_reads"])
+                    self.assertEqual(trial["stats"]["landed_bytes"],n)
+                    self.assertEqual(base["stats"]["pi_bytes"]-n,trial["stats"]["pi_bytes"])
+                    self.assertEqual(trial["stats"]["attn8_calls"],4)
+                    self.assertEqual(trial["stats"]["attn4_calls"],28)
+                    self.assertEqual(trial["count"],sum(trial["wall"].values()))
+                    if kind=="u":
+                        rows=[(b,label) for _,b,_,label in trial["spans"] if " V0 " in label]
+                        self.assertTrue(any("26624 B join" in name for t,name in rows))
+                        self.assertFalse(any("25600 B" in name for _,name in rows))
+                        self.assertIn("reserved landing",rows[-1][1])
+        with self.assertRaises(ValueError):
+            p.landing_part(2,p.mapping(),"v")
+        with self.assertRaises(ValueError):
+            calendar(3,landing=mark)
+        with self.assertRaises(ValueError):
+            calendar(6,n=2,landing=mark)
+
     def test_decode_keeps_common_clock_and_replaces_one_vector_per_band(self):
         cal=fixture()
         v=dict(idle=120000,active=120018,work_delta=18,bytes=p.V8,rows=1)

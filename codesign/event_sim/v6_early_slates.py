@@ -42,6 +42,12 @@ POOL=p.px.SLATE
 # Forecasts eligible for a shorter tail, work after a missed poll, round up.
 LIMITS={"trim611":(1,False,False),"handoff611":(0,True,False),"budget611":(1,True,False),
         "cascade611":(4,False,False),"cascadehold611":(4,True,False),"fit611":(4,False,True)}
+# Body variants first keep precisely the fit611 list so that PI scheduling
+# is isolated. The final variant recalculates it for the shorter body.
+LANDINGS={"ring611":(4,None,False),"value611":(2,"v",False),"part611":(2,"u",False),
+          "query611":(2,"q",False),"ringvalue611":(4,"v",False),"ringpart611":(4,"u",False),
+          "ringquery611":(4,"q",False),"refit611":(4,"v",True)}
+LIMITS.update(dict.fromkeys(LANDINGS,LIMITS["fit611"]))
 ISOLATE={"probe4only611":288,"probe6only611":420,**dict.fromkeys(LIMITS,288)}
 TAIL=p.v6c.STAGED["stage611"]-p.v6c.STAGED["stage555"]
 RETRY_SLOTS=12
@@ -249,7 +255,7 @@ def staging_edges(case):
     return (*WARM[:-1],p.v6c.STAGED.get(case,WARM[-1]))
 
 
-def pending_clock(decode,donor):
+def pending_clock(decode,donor,slots=2):
     """Known layer, history length, previous Q0 and current descriptor sizes only."""
     src=decode["discovery"]
     pi=src["transport"][donor]
@@ -262,9 +268,9 @@ def pending_clock(decode,donor):
     def raw(sizes):
         return joined.raw_service(endpoints,[(0,s,0) for s in sizes])[-1]
 
-    def pending(layer,live,prev,jobs):
+    def pending(layer,live,prev,jobs,landing=None):
         action,_=joined.preissue(prev,layer,"auto",pi,decode["mix"],proj)
-        count=reader(layer,live,"grouped",action!="none",2,"long",False)["count"]
+        count=reader(layer,live,"grouped",action!="none",slots,"long",False,landing=landing)["count"]
         return raw(tuple(n for _,n,_ in jobs))-count-svc.poll//2
     return pending,svc
 
@@ -316,6 +322,31 @@ def hint_parts(panel,price):
     return parts
 
 
+def landing_hint(panel,proj,layer,role):
+    """Return a single joined V6HL command at the matched fragment length."""
+    if not role or not layer:
+        return None
+    bases=tuple(proj["placement"]["virtual_bases"])
+    if role in ("v","u"):
+        split=len(next(s for kind,b,s in projection.parts(layer,bases) if kind=="v" and b==0))>1
+        if role=="u" and not split:
+            return None
+        role="u" if split else "v"
+    fragment=projection.landing_part(layer,bases,role)
+    clock=panel["clocks"][role]
+    parts=clock["parts"]
+    rows=[(parts[k],lane,text) for k,lane,text in (
+        ("issue","cpu","body PI length write"),("pre_hint","cpu","enter hint"),
+        ("act","cpu","prepare A12 input and write back"),
+        ("setup","consumer","load RSP program"),("work","consumer","RSP products and eight returns"),
+        ("drain","consumer","final SP return"),("rank_count","cpu","reduce and rank eight hints"),
+        ("pre_join","cpu","enter PI join"),("join","cpu","PI status through idle"),
+        ("clear","cpu","PI clear and leave")) if parts[k]>0]
+    if clock["bytes"]!=fragment[3] or sum(t for t,_,_ in rows)!=clock["wall"]:
+        raise ValueError("W8 PI window must close on its exact fragment")
+    return fragment,clock["wall"],rows
+
+
 def prep_plan(setup,case):
     """Schedule exactly the same measured input and image costs as layer_price."""
     if case not in PREP_CASES:
@@ -361,8 +392,11 @@ def visits(case,donor,names):
     lazy=prior[1]
     prep,original_act=prep_plan(data["decode"],case)
     trim,handoff,round_up=LIMITS.get(case,(0,False,False))
+    slots,land,refit=LANDINGS.get(case,(2,None,False))
+    moves=[landing_hint(data.get("land_panel"),data["decode"]["projection_clock"],i,land)
+           for i in range(LAYERS)] if land else [None]*LAYERS
     if trim or handoff:
-        nominal,clock=pending_clock(data["decode"],DONORS[0])
+        nominal,clock=pending_clock(data["decode"],DONORS[0],slots if refit else 2)
         if handoff:
             actual,device=pending_clock(data["decode"],donor)
             span=RETRY_SLOTS*(clock.poll+joined.IDLE_COUNT)
@@ -407,12 +441,13 @@ def visits(case,donor,names):
                 early_act,skip=original_act,0
                 visit_prep=prep
                 if layer and (trim or handoff):
-                    gap=nominal(layer,live,rows[-1],early)
+                    prior_move=moves[layer][0] if refit and moves[layer] else None
+                    gap=nominal(layer,live,rows[-1],early,prior_move)
                     if trim:
                         short=trim_tails(layer,early_k,slate,early,gap,trim,round_up)
                         if short:
                             totals.update(shortened=len(short),short_lists=1)
-                            gap=nominal(layer,live,rows[-1],early)
+                            gap=nominal(layer,live,rows[-1],early,prior_move)
                     # The static list and live length permit the handoff. The first
                     # actual HEAD sample must then report an incomplete list.
                     if handoff and gap>=span and actual(layer,live,rows[-1],early)+device.visibility>0:
@@ -458,6 +493,12 @@ def visits(case,donor,names):
                     prediction_count=data["cost"] if early_k else 0,
                     prediction_parts=data.get("hint_parts",()) if early_k else (),
                     demand_sector_edges=[p.v6c.demand_edges(down,111,d,r,bound)[0] for r,d in enumerate(depths)])
+                if slots!=2:
+                    row["body_slots"]=slots
+                if moves[layer]:
+                    fragment,clock,parts=moves[layer]
+                    row.update(landing=fragment,prediction_count=clock,prediction_parts=parts)
+                    totals.update(landings=1,land_bytes=fragment[-1])
                 if prep is not None:
                     plan=visit_prep(down)
                     if skip:
@@ -585,6 +626,12 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,deco
                                                          long_first=True))
     if set(cases).intersection(HOT_CASES):
         setup["activation_panel"]=read(root/"early/folded/slots/prep/carry/activation/score.json")
+    land_panel=None
+    if set(cases).intersection(LANDINGS):
+        if not folded:
+            raise ValueError("landing controls require the W8 forecast")
+        land_panel=projection.panel(read(root/"attention/append/landing/active/physical/score.json"),
+                                    "v6-hint-landing")
     reference=json.loads(gzip.decompress((root/"decode/packet"/f"decode-{tag}.json.gz").read_bytes()))
     if panel4:
         setup["projection_clock"]=projection.with_router(
@@ -606,7 +653,7 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,deco
                 weights=read(root.parents[1]/"depth/search.json")["weights"],
                 forecast=forecast.read_text().splitlines(),forecast_source=str(forecast),
                 hint_parts=hint_parts(read(root/"early/folded/physical/score.json"),cost) if folded else (),
-                cases=cases,workers=workers,smoke=smoke,cost=cost,physical=physical,decode=setup,
+                cases=cases,workers=workers,smoke=smoke,cost=cost,physical=physical,decode=setup,land_panel=land_panel,
                 retained=prior,reference={k:r["rows"] for k,r in reference["results"].items()}),baseline
 
 
