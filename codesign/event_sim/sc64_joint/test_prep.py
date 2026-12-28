@@ -2,7 +2,7 @@
 import unittest
 from dataclasses import replace
 
-from .ledger import Layer
+from .ledger import Layer, carry_brackets, ticks
 from .prep_probe import locate, probe
 from .prep_score import analyze
 
@@ -20,6 +20,17 @@ def minimal():
 
 
 class Gate(unittest.TestCase):
+    def test_activation_lead_and_join(self):
+        packet = dict(overlap="activation",band=16,part=0,size=18944,rank=0,
+                      issue_span=[100,115],activation=[115,230],join_span=[240,255],
+                      wire=[110,240],issue=100,finish=240,joined=255)
+        observed = carry_brackets(packet,{}, {(0,115,230)})
+        self.assertEqual(observed,(ticks(110)-ticks(100),ticks(255)-ticks(240)))
+        with self.assertRaisesRegex(ValueError,"invalid activation"):
+            carry_brackets(packet,{}, {(1,115,230)})
+        with self.assertRaisesRegex(ValueError,"invalid activation"):
+            carry_brackets(dict(packet,join_span=[230,255]),{}, {(0,115,230)})
+
     def test_preserve_compute(self):
         base = minimal()
         armed,marks,n = probe(base,[(0,120,145)],(9,7))

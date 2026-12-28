@@ -48,6 +48,25 @@ class Layer:
         return "".join(" ".join(map(str, row))+"\n" for row in rows)
 
 
+def carry_brackets(x, carried, preparation):
+    """Resolve host lead and join around either a normal carry or V6AD activation."""
+    at, end = x["issue"], x["joined"]
+    if x.get("overlap") == "activation":
+        lo, hi = x["activation"]
+        wire, finish = x["wire"]
+        check(x["band"] % 28 == 16 and x["part"] == 0 and x["size"] in (18944,26880)
+              and x["issue_span"] == [at,lo] and x["join_span"] == [max(hi,finish),end]
+              and (x["rank"],lo,hi) in preparation and at <= wire <= lo < hi <= end
+              and wire < finish == x["finish"] <= end, "invalid activation brackets")
+        return ticks(wire)-ticks(at),ticks(end)-ticks(max(hi,finish))
+    _, size, lead_to_len, lead, work = carried[at]
+    check(size == x["size"] and x["wire"] == [at+lead_to_len,x["finish"]], "wrong carry")
+    before = ticks(x["wire"][0])-ticks(at)
+    after = ticks(end)-ticks(max(x["finish"],at+lead+work))
+    check(after >= 0, "negative join cost")
+    return before,after
+
+
 def bind(layer, number, *, release_mode="logical", fallback_period=None):
     cursor = layer["first_demand"]
     pi, jobs, posts = (layer[k] for k in ("pi", "demand_jobs", "publications"))
@@ -82,6 +101,8 @@ def bind(layer, number, *, release_mode="logical", fallback_period=None):
         events.append((post["issue"], post["published"], 0, lo, release.head, hi-lo, 0, gates))
     check(len(descriptors) == len(jobs) == plan.starts[-1], "incomplete SD trace")
     carried = {x["start"]: x["args"] for x in layer["events"] if x["kind"] == "carry"}
+    preparation = {(x["rank"],x["start"],x["end"]) for x in layer.get("prep",())
+                   if x["kind"]=="down_activation"}
     no_fence = (0,)*4
     holes = [{} for _ in range(4)]
     ack = [0]*4
@@ -102,11 +123,7 @@ def bind(layer, number, *, release_mode="logical", fallback_period=None):
         fragments.append((a, length, need, x["file_byte_offset"], r, off, x["ack"], prefix))
         before = after = 0
         if x["wire"] is not None:
-            _, size, lead_to_len, lead, work = carried[at]
-            check(size == length and x["wire"] == [at+lead_to_len, x["finish"]], "wrong carry")
-            before = ticks(x["wire"][0])-ticks(at)
-            after = ticks(end)-ticks(max(x["finish"], at+lead+work))
-            check(after >= 0, "negative join cost")
+            before,after = carry_brackets(x,carried,preparation)
         events.append((at, end, 3, i, need, before, after, no_fence))
     check(ack == [bundle]*4 and not any(holes), "layer incomplete")
     samples = layer["head_reads"]
