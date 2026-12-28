@@ -12,6 +12,7 @@ from .staging_carry import split_boundaries, interaction
 from .staged import legacy, pack
 from .coalesce import merge, startup, tariff
 from .budget_frame_score import short_boundary
+from .state_edges import terminal, explain
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import Layer, bind, ticks, run_layer
@@ -60,6 +61,21 @@ def tiny():
 
 
 class LedgerTests(unittest.TestCase):
+    def test_merged_flag_fall_and_timestamp_tie(self):
+        job=dict(rx=100,ack=132,commit=164,head=350,visible=401,n=0,slot=0,sectors=111)
+        self.assertEqual(terminal(job),(134,134,[(0,134)]))
+        self.assertEqual(terminal(dict(job,ack=131)),(134,133,[(2,133),(0,134)]))
+        self.assertEqual(terminal(dict(job,ack=133)),(134,135,[(1,134),(0,135)]))
+        pins=[dict(tick=t,before=u,value=v) for t,u,v in ((4,0,2),(12,2,3),(134,3,0))]
+        bus=[dict(sd=[job],end=dict(joins=0,jobs=1,stops=1),pins=pins)]
+        words=[dict(ticks=t,kind=5,index=i,value=v)
+               for i,(t,v) in enumerate(((1,2),(0,3),(4,0)))]
+        r,=explain(bus,words,live=True)
+        self.assertEqual((r["tie"],r["equal_ticks"],r["commit_lag"]),(1,1,30))
+        job["ack"]+=1
+        with self.assertRaisesRegex(ValueError,"level"):
+            explain(bus,words,live=True)
+
     def test_returning_tail_needs_two_observed_heads(self):
         def job(start, size, seen=0):
             return dict(cart=pack.SCRATCH+512*start,lba=1000+start,sectors=size,

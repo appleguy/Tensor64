@@ -80,4 +80,12 @@ python3 -B -m "$P.frame_score" "$ROOT" "$STOCK" "$WINDOW" "$OUT"
 
 [frame_score.py](frame_score.py) checks completed descriptor visibility, contiguous ACK and every simulated read against the generated source. It requires identical data-path observations in four runs and checks the complete capture against the ordered SD pin-state inputs. A full short capture must match the exact leading records. The final marker and full flag are independent of the lost flag. The capture interval spans returned status after arming through the last marker. Its per-layer markers add cycles. Unmodeled CPU and attention intervals between windows are represented as idle card and PI time. The bench does not execute the actual guest, load the deployed CIC image or exercise real USB.
 
+### SD indication and service timing
+
+```sh
+python3 -B -m codesign.event_sim.sc64_joint.state_edges "$WINDOWS" "$FRAME" "$TAILS" "$OUT"
+```
+
+Use results from the independent Q4 layers, the unbroken Q4 frame and [paired attention frames](CONTINUATION.md). The [decoder](state_edges.py) uses fast-mode final-block edges, no continuation and no stopped clock. It consumes time-only entries between recorded states. A true same-cycle fall of both busy flags is a single change. Separate changes can share a 320 ns timestamp. Full frames also check the exact recorded sequence against the monitored input. The independent layers lack that monitor and use the original receive and collection strobes to infer the terminal edge. Lag fields are 100 MHz clocks after the last busy indication falls.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
