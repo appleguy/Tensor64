@@ -2,7 +2,7 @@
 import shlex
 import subprocess
 
-from .ledger import MODES, check, stem
+from .ledger import MODES, check, stem, ticks
 from .replay_score import records, SD
 
 START = "origin ring jobs requests mode paid fixed".split()
@@ -38,6 +38,10 @@ def reduce_layer(layer, mode, text, break_after=None, *, demand_only=False):
               (len(reads) == a[5] if begin["fixed"] else
                any(x["seen"] >= a[4] and x["end"] <= stop for x in polls)),
               "missing computation or status in wait group")
+        if layer.early_period and event is groups[0]:
+            check(all(r["start"] == reads[0]["start"] + ticks(k*layer.early_period)
+                      and r["end"] == r["start"]+a[3] for k, r in enumerate(reads)),
+                  "wrong early poll cadence")
     for i, (r, d) in enumerate(zip(first_rx, sd, strict=True)):
         check(i == r["index"] and 0 <= r["rx_first"] <= d["first"], "invalid first RX")
         d["rx_first"] = r["rx_first"]

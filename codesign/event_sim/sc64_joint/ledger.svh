@@ -59,7 +59,7 @@ task ledger_suite;
     int f,n,events,bundle,delay,price,expected,total,tail_ticks;
     int kind,item,gap,span,need,p,q,gate0,gate1,gate2,gate3;
     int start_at,wire_at,wire_end,first_stops,first_cmds;
-    int prior,iteration,prefix,break_after,early_count;
+    int prior,iteration,prefix,break_after,early_count,early_period;
     bit demand_only;
     if (!$value$plusargs("LD=%s", fname)) $fatal(1,"missing layer");
     f = $fopen(fname,"r");
@@ -71,6 +71,9 @@ task ledger_suite;
     if (break_after < -1 || break_after>=rp_n-1 || (break_after>=0 && follow_mode!=4))
         $fatal(1,"invalid continuation control");
     if (!$value$plusargs("EARLY=%d",early_count)) early_count=0;
+    if (!$value$plusargs("EARLY_PERIOD=%d",early_period)) early_period=0;
+    if (early_period < 0 || early_period > 100000 || (early_period && !early_count))
+        $fatal(1,"invalid early HEAD cadence");
     demand_only = $test$plusargs("DEMAND_ONLY");
     if (demand_only && (early_count <= 0 || follow_mode != 4 || break_after >= 0))
         $fatal(1,"demand-only hints need a live early list and no other overrides");
@@ -140,8 +143,14 @@ task ledger_suite;
             start_at=cyc-rp_origin;
             if (q) #(10*q);
             while (ld_fixed ? (iteration<p) : (rp_seen<need)) begin
-                delay = iteration ? ld_interval : gap-q;
-                if (delay) #(10*delay);
+                if (early_period && ld_posted == 1) begin
+                    // Round each early launch from its Count offset. The
+                    // subsequent demand loop has its own polling period.
+                    ld_until(start_at+gap+int'((64'd32*iteration*early_period+7)/15));
+                end else begin
+                    delay = iteration ? ld_interval : gap-q;
+                    if (delay) #(10*delay);
+                end
                 ld_poll(2,span);
                 iteration++;
             end

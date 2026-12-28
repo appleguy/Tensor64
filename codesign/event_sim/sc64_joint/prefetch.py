@@ -16,7 +16,7 @@ from .ledger import bind, check, run_layer, stem, ticks
 from .ledger_score import ERRORS, load
 
 
-def inputs(root, *, aligned=False):
+def inputs(root, *, aligned=False, slots=False, recut=False):
     def read(name):
         return json.loads((root / name).read_text())
     prefix = "consumer/expert/native/signed/value/a12/"
@@ -40,12 +40,17 @@ def inputs(root, *, aligned=False):
                  signed=read(root.parents[3].parent /
                     "v6-weight-c128-20261227/reader/packet/active/score.json")["clocks"],
                  donors=upstream["donors"], range_ledger=upstream["ledger"]["range"])
-    for policy in (("fixed", "wide4", "aligned-fused") if aligned else ("fixed", "wide4")):
+    policies = ("fixed", "wide4", "aligned-fused") if aligned else ("fixed", "wide4")
+    group = "fuse" if aligned else "priced"
+    if slots:
+        group = "slots"
+        policies = ("stage611",) if recut else ("aligned-fused", "stage611")
+    for policy in policies:
         # wide_issue installs new persistent pages in its live owner map.
         valid = dict(initial_state)
         release = e.release_for(policy)
         detail = e.new_engine(clock, donor, True, release)
-        trace = read(folder+("fuse" if aligned else "priced")+"/trace-a12-"+policy+".json")
+        trace = read(folder+group+"/trace-a12-"+policy+".json")
         check(trace["arm"] == e.KEY.format(donor)+"/"+policy and trace["id"] == "b01" and
               trace["step"] == 1 and trace["hz"] == 46875000 and
               trace["release"] == "d-prefix888-taper-v1", "wrong reader trace")
@@ -56,7 +61,8 @@ def inputs(root, *, aligned=False):
                 native = orig
             else:
                 initial, jobs, _, _ = e.wide_issue(i, cursor, valid, owner[1], forecast[i], 4,
-                                                  front=True, align=policy in e.ALIGNED)
+                                                  front=True, align=policy in e.ALIGNED,
+                                                  edges=e.staging_edges(policy))
                 keys = orig["keys"]
                 owners = tuple(tuple(initial[k]) for k in keys)
                 depths = tuple(map(len, owners))
@@ -68,7 +74,7 @@ def inputs(root, *, aligned=False):
                 # The shared JSON exporter represents tuple-valued ABI fields as lists.
                 native = json.loads(json.dumps(native))
             check(native["first_early"] == cursor and
-                  native["count"] == ref_layer["expert_end"]-ref_layer["expert"] and
+                  (recut or native["count"] == ref_layer["expert_end"]-ref_layer["expert"]) and
                   len(native["early_jobs"]) == len(ref_layer["early_endpoints"]),
                   f"clock mismatch at {policy} L{i}, {native['count']} vs "
                   f"{ref_layer['expert_end']-ref_layer['expert']}")
@@ -122,8 +128,21 @@ def prefetch(source, row, trace):
           source["first_early"]+early == layer.cursor, "bad early length")
     name = "L"+str(row["layer"])
     post, = [x for x in trace["spans"] if x[3] == name+" list publication"]
-    poll, = [x for x in trace["spans"] if x[3] == name+" HEAD read"]
-    check(post[1] == row["reader"] and poll[1] <= row["expert"], "unbound body")
+    polls = [x for x in trace["spans"] if x[3].startswith(name+" early HEAD ")]
+    early_period = 0
+    if polls:
+        early_period = 2694
+        for k, (a, b, _, label) in enumerate(polls):
+            tag = "ready" if k == len(polls)-1 else "pending"
+            check((b-a, a-polls[0][0], label) ==
+                  (350, k*early_period, f"{name} early HEAD {layer.cursor} · {tag}"),
+                  "wrong early read group")
+    else:
+        poll, = [x for x in trace["spans"] if x[3] == name+" HEAD read"]
+        polls = [poll]
+    poll = polls[0]
+    poll_end = polls[-1][1]
+    check(post[1] == row["reader"] and poll_end <= row["expert"], "unbound body")
     def tick(t):
         return ticks(int(t-post[0]))
     gate = (0,)*4
@@ -149,8 +168,9 @@ def prefetch(source, row, trace):
     body = len(transfers)
     gap = tick(poll[0])-reference[-1][1]
     check(gap >= 0, "poll before projection drain")
-    actions.append((2, 0, gap, tick(poll[1])-tick(poll[0]), early, 1, gap, *gate))
-    reference.append((tick(poll[0]), tick(poll[1])))
+    span = ticks(350) if early_period else tick(poll[1])-tick(poll[0])
+    actions.append((2, 0, gap, span, early, len(polls), gap, *gate))
+    reference.append((tick(poll[0]), tick(poll_end)))
     for a, n, need, src, rank, off, ack, resident in layer.fragments:
         state = owner(a, n, src, resident, jobs)
         transfers.append((a, n, need+early, src, rank, off, ack, state))
@@ -161,10 +181,11 @@ def prefetch(source, row, trace):
             item += body
         if not j:
             check(kind == 0, "wrong first demand action")
-            gap += tick(row["expert"])-tick(poll[1])
+            gap += tick(row["expert"])-tick(poll_end)
         actions.append((kind, item, gap, span, need+early, p, q, *fences))
     reference.extend((a+tick(row["expert"]), b+tick(row["expert"])) for a,b in layer.reference)
-    return replace(layer, cursor=source["first_early"], early=early, descriptors=tuple(descriptors),
+    return replace(layer, cursor=source["first_early"], early=early, early_period=early_period,
+                   descriptors=tuple(descriptors),
                    fragments=tuple(transfers), actions=tuple(actions), reference=tuple(reference))
 
 

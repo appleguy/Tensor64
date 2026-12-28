@@ -13,7 +13,7 @@ from pathlib import Path
 import shlex
 import subprocess
 
-from ..v6_consumer_pack import offsets, warm
+from ..v6_consumer_pack import StagedCut, bind_staging, offsets, warm
 from ..v6_packed_experts import v6c_transfers
 
 
@@ -39,6 +39,7 @@ class Layer:
     actions: tuple
     reference: tuple
     early: int = 0
+    early_period: int = 0
 
     def render(self):
         header = (self.cursor & 63, len(self.descriptors), len(self.fragments),
@@ -53,7 +54,9 @@ def bind(layer, number, *, release_mode="logical"):
     bundle = sum(p["size"] for p in pi if not p["rank"])
     down, = [d for d in (288, 420) if offsets(d)[-1] == bundle]
     owners = tuple(map(tuple, layer["prefix_owners"]))
-    placement, plan = v6c_transfers(down, owners, release=release_mode)
+    bound = bind_staging(owners, release_mode)
+    ends = bound.ends if isinstance(bound, StagedCut) else tuple(warm(111)[len(h)] for h in owners)
+    placement, plan = v6c_transfers(down, owners, release=bound)
     check(tuple(layer["depths"]) == tuple(map(len, owners)), "wrong prefix owners")
     source = [min(p["file_byte_offset"] for p in pi if p["rank"] == r) for r in range(4)]
     check(not any(b % 512 for b in source), "misaligned expert")
@@ -86,7 +89,7 @@ def bind(layer, number, *, release_mode="logical"):
         r, at, end = x["rank"], x["issue"], x["joined"]
         need, parts = plan.rows[x["band"]]
         a, length, dest, off = parts[x["part"]]
-        prefix = int(off < warm(111)[len(owners[r])]*512)
+        prefix = int(off < ends[r]*512)
         check(x["cart_owner"] == ("prefix" if prefix else "scratch"), "wrong SDRAM owner")
         check((x["cart"], x["size"], x["dest"], x["file_byte_offset"], x["required_head"]) ==
               (a, length, dest, source[r]+off, cursor+need) and x["band"]//28 == r and
@@ -184,6 +187,7 @@ def run_layer(build, bank, layer, mode, break_after=None, *, demand_only=False):
                       + (["+FIXED"] if fixed else [])
                       + (["+DEMAND_ONLY"] if demand_only else [])
                       + ([f"+EARLY={layer.early}"] if layer.early else [])
+                      + ([f"+EARLY_PERIOD={layer.early_period}"] if layer.early_period else [])
                       + ([f"+BREAK_AFTER={break_after}"] if break_after is not None else []))
     log = name+".log"
     cmd = (f"ulimit -c 0; set -C; if test ! -f {log}; then {line} >{log} 2>&1 || exit 1; fi; "

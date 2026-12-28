@@ -15,8 +15,17 @@ def source(file):
     option = os.environ.get("SC64_SPACE", "")
     chain = os.environ.get("SC64_FOLLOW") == "1"
     timed_return = os.environ.get("SC64_RETURN") == "1"
+    ledger = os.environ.get("SC64_LEDGER") == "1"
+    stock = ledger and not chain
     if file.name != "tb_chip.sv":
         data = original_source(file)
+        if stock:
+            # CMD17 ring priming generates no stops. With no carried
+            # commands, service[stops] is exactly the descriptor ordinal.
+            if file.name == "sd_model.sv":
+                return tail.change(data.decode(), "bit use_service = 0;",
+                    """bit use_service = 0; int paid = 0; initial void'($value$plusargs("RETAIN_PCT=%d", paid));""").encode()
+            return data
         if option:
             data = capacity.modify(file.name, data.decode(), option).encode()
         if os.environ.get("SC64_JOINT_VARIANTS") in ("1", "2"):
@@ -52,7 +61,6 @@ end
         monitor = tail.change(monitor, "[4:0] j_available", "[5:0] j_available")
         monitor = tail.change(monitor, "j_fill == 16", "j_fill == (dut.sd_collect_inst.deep ? 64 : 16)")
     replay = os.environ.get("SC64_REPLAY") == "1"
-    ledger = os.environ.get("SC64_LEDGER") == "1"
     if replay:
         monitor += "\n" + (HERE / "replay.svh").read_text()
     if ledger:
@@ -72,6 +80,13 @@ end
             replay_suite();
             $finish;
         end else """ + call.lstrip())
+    if stock:
+        tb = tail.change(tb, '    task job(input int e,', """    int follow_mode = 0;
+    int joins = 0;
+    initial void'($value$plusargs("FOLLOW=%d", follow_mode));
+    task job(input int e,""")
+        tb = tail.change(tb, '!(follow_mode inside {0,4})', 'follow_mode != 0')
+        tb = tail.change(tb, ' || dut.sd_list_inst.carried)', ')')
     if chain:
         tb = tail.change(tb, '    if (card.use_service && card.stops != rp_n)',
                          """    $display("RCHAIN,%0d,%0d,%0d,%0d,%0d",card.cmds,card.stops,joins,follow_mode,card.paid);
@@ -92,14 +107,14 @@ end
             return_test();
             $finish;
         end else if ($test$plusargs("RP=")) begin""")
-        if ledger:
+    if ledger:
+        if chain:
             tb = tail.change(tb, ".job(dut.sd_list_inst.head)", ".job(rp_rel_head)")
-            tb = tail.change(tb, "32'h1FFF_0800 + 16*e;", "32'h1FFF_0800 + 16*((rp_ring_origin+e)&63);")
-            tb = tail.change(tb, 'if ($test$plusargs("RP=")) begin', """if ($test$plusargs("LD=")) begin
+        tb = tail.change(tb, "32'h1FFF_0800 + 16*e;", "32'h1FFF_0800 + 16*((rp_ring_origin+e)&63);")
+        tb = tail.change(tb, 'if ($test$plusargs("RP=")) begin', """if ($test$plusargs("LD=")) begin
             ledger_suite();
             $finish;
         end else if ($test$plusargs("RP=")) begin""")
-        return tb.encode()
     return tb.encode()
 
 
@@ -145,8 +160,11 @@ if __name__ == "__main__":
             os.environ["SC64_RETURN"] = "1"
         os.environ.pop("SC64_LEDGER", None)
         if "--ledger" in sys.argv:
-            if "--follow" not in sys.argv:
-                sys.exit("Ledger replay requires --follow for conditioned service")
+            if "--replay" not in sys.argv:
+                sys.exit("Ledger requires --replay")
+            if "--follow" not in sys.argv and ("SC64_DQ_PADS" in os.environ
+                    or ("--capacity" in sys.argv and sys.argv[sys.argv.index("--capacity")+1] != "stock")):
+                sys.exit("Original ledger uses stock gateware")
             sys.argv.remove("--ledger")
             os.environ["SC64_LEDGER"] = "1"
         if "--follow" in sys.argv:
