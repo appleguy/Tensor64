@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "v6-value-decode": "c7d4e9f15a9886f076a4af1cd9a7ccec6ab73c9d0e638db3d51fe169b2b52c32",
     "v6-value-multi": "8ae597685813b99db66ceeea28c89687268e19c6025d0bd7a22de46694fca12c",
     "haidass-acc-active": "0f4a811e83796a1869bd91c348c14f86d2ed5f91ad77a89139d83e07063ef583",
     "v6-router-hint": "93a53ed8b4337e799b8d0c9c989e997538c6d0374f733e80e09a5ee3e1636585",
@@ -448,27 +449,36 @@ def value_panel(r):
                       "resident band. No SP. PI samples at start and end do not locate the completion edge.")
 
 
-def value_multi_panel(r):
-    """Joint observations for one decode row or a pair of prompt rows."""
-    order="ti di ta da da ta di ti si mi sa ma ma sa mi si".split()
+def value_multi_panel(r, *, decode=False):
+    """Mirrored comparisons within one linked layout and one transfer state."""
+    if decode:
+        prefix,impls="V6Z","tch"
+        order="ti ci hi ta ca ha ha ca ta hi ci ti".split()
+        contrasts=(("compiler","t","c"),("assembly","t","h"))
+        scope="One input, table vs compiler or assembly dual-output."
+    else:
+        prefix,impls="V6U","tdsm"
+        order="ti di ta da da ta di ti si mi sa ma ma sa mi si".split()
+        contrasts=(("decode","t","d"),("prefill","s","m"))
+        scope="One input (t,d) or two inputs (s,m)."
     rows=r["cases"]
-    if (r["terminal"]!="V6U,END,mode=image_c,cases=16,errors=0,restored=1"
-            or len(r["profiles"])!=16 or len(rows)!=16):
-        raise ValueError("incomplete V6U panel")
+    if (r["terminal"]!=f"{prefix},END,mode=image_c,cases={len(order)},errors=0,restored=1"
+            or len(r["profiles"])!=len(order) or len(rows)!=len(order)):
+        raise ValueError(f"incomplete {prefix} panel")
     for j,(c,(impl,arm)) in enumerate(zip(rows,order,strict=True)):
         st=c["stamp"]
         edges=[(st[k]-st["start"])%2**32 for k in ("start","work_start","work_end","end")]
         if ((c["id"],c["impl"],c["arm"],c["bytes"],c["first"])!=
                 (j,impl,arm,52224 if arm=="a" else 0,int(j==0))
-                or not c["check"]["ok"] or c["check"]["logits"]!=(64 if j<8 else 128)
+                or not c["check"]["ok"] or c["check"]["logits"]!=(128 if impl in "sm" else 64)
                 or [c["issue"],c["work"],c["tail"]]!=[y-x for x,y in zip(edges,edges[1:])]
                 or edges[-1]!=c["total"] or any(x>=y for x,y in zip(edges,edges[1:]))):
-            raise ValueError(f"changed V6U observation at {j}")
+            raise ValueError(f"changed {prefix} observation at {j}")
     terms=("work","total","issue","tail")
     details,clocks,metrics={},{},{}
     def pairs(a,b):
         return list(zip(*(tuple(i for i,c in enumerate(order) if c==name) for name in (a,b)),strict=True))
-    for impl in "tdsm":
+    for impl in impls:
         ids=pairs(impl+"a",impl+"i")
         delta=details[impl+"_active_minus_idle"]=deltas(rows,terms,ids,skip=0)
         clock=clocks[impl]=dict(idle=median(rows[j]["work"] for _,j in ids),
@@ -477,7 +487,7 @@ def value_multi_panel(r):
                                busy_at_work_end=sum(bool(rows[j]["pi"]["last"]&3) for j,_ in ids))
         metrics.update({impl+"_"+k:v for k,v in clock.items()})
         metrics[impl+"_idle_mmac_s"]=clock["rows"]*64*768*HZ/clock["idle"]/1e6
-    for name,a,b in (("decode","t","d"),("prefill","s","m")):
+    for name,a,b in contrasts:
         for state in "ia":
             key=name+"_"+state
             d=details[key]=deltas(rows,terms,pairs(a+state,b+state),skip=0)
@@ -487,7 +497,7 @@ def value_multi_panel(r):
     metrics["logits"]=sum(c["check"]["logits"] for c in rows)
     return dict(cases=rows,details=details,clocks=clocks,metrics=metrics,
                 estimator="Two mirrored pairs per state, including the cold initial call. Control minus candidate.",
-                scope="64 outputs by 768, Q8_0 with ordered FP32 sums. One input (t,d) or two inputs (s,m). "
+                scope=f"64 outputs by 768, Q8_0 with ordered FP32 sums. {scope} "
                       "Aligned cache-disjoint vectors, outputs and lookup. Only one PI during the entire call. "
                       "Use work once, overlap PI independently. No concurrent SD.")
 
@@ -765,8 +775,8 @@ def score(receipt):
         result=haidass_panel(r)
     elif mode in ("v6-value-rsp","v6-value-a12"):
         result=rsp_value_panel(r,a12=mode=="v6-value-a12")
-    elif mode=="v6-value-multi":
-        result=value_multi_panel(r)
+    elif mode in ("v6-value-multi","v6-value-decode"):
+        result=value_multi_panel(r,decode=mode=="v6-value-decode")
     elif mode=="v6-value-q8":
         result=value_panel(r)
     elif mode=="v6-body-scale":

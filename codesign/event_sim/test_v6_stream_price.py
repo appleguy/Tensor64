@@ -22,7 +22,7 @@ class Stream(unittest.TestCase):
     def test_v6u_counts_no_second_pi_or_setup(self):
         from scripts.test_v6_value_q8 import runner,receipt
         from .v6_stream_price import value_multi_panel
-        rows=runner.logs.verify("v6-value-multi",receipt(multi=True))
+        rows=runner.logs.verify("v6-value-multi",receipt(variant="V6U"))
         obs=value_multi_panel(rows)
         self.assertEqual(obs["metrics"]["logits"],1536)
         self.assertEqual(obs["clocks"]["m"]["rows"],2)
@@ -31,6 +31,24 @@ class Stream(unittest.TestCase):
         rows["cases"][15]["stamp"]["work_end"]-=1
         with self.assertRaises(ValueError):
             value_multi_panel(rows)
+
+    def test_v6z_mirror_and_no_pair_credit(self):
+        from scripts.test_v6_value_q8 import runner,receipt
+        from .v6_stream_price import value_multi_panel,PINS
+        mode="v6-value-decode"
+        self.assertEqual(PINS[mode],runner.IMAGES[mode][1])
+        rows=runner.logs.verify(mode,receipt(variant="V6Z"))
+        obs=value_multi_panel(rows,decode=True)
+        self.assertEqual(obs["metrics"]["logits"],768)
+        self.assertEqual(set(obs["clocks"]),set("tch"))
+        self.assertTrue(all(c["rows"]==1 for c in obs["clocks"].values()))
+        self.assertEqual([d["ids"] for d in obs["details"]["compiler_a"]["pairs"]],[[3,4],[8,7]])
+        self.assertEqual([d["ids"] for d in obs["details"]["assembly_i"]["pairs"]],[[0,2],[11,9]])
+        with self.assertRaises(ValueError):
+            value_multi_panel(rows)
+        rows["cases"][10]["check"]["logits"]=128
+        with self.assertRaises(ValueError):
+            value_multi_panel(rows,decode=True)
 
     def test_haidass_active(self):
         from scripts.test_haidass_acc_active_log import TARGET,receipt,runner
