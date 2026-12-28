@@ -16,6 +16,10 @@ class Wire:
 
 
 class Admission(unittest.TestCase):
+    def test_returning_overlap_has_both_drain_budgets(self):
+        self.assertGreater(runner.serial_timeout("tinybrain-answer-overlap"), 13)
+        self.assertEqual(runner.serial_timeout("idle"), 10)
+
     def test_pins_r3_image(self):
         self.assertEqual(runner.IMAGES["tinybrain-answer-overlap"],
                          (409600, "06b2e5da1cbbb1baef9bc79c907d848095f5600d868ab4d9fb7b234bfa90bd93"))

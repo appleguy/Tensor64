@@ -474,6 +474,12 @@ def overlap_operator():
         raise ValueError("overlap requires the Mac operator hold path and named reservation")
 
 
+def serial_timeout(start):
+    # The returning overlap guest can drain PI and SC in two sequential
+    # 6500 ms waits before acknowledging AUX. A timeout still means unknown.
+    return 20 if start == "tinybrain-answer-overlap" else 10
+
+
 def transition(wire, start, target, image, receipt, checkpoint, timeout):
     """Exactly one warm transition from a verified resident image."""
     checkpoint("identify")
@@ -816,7 +822,8 @@ def run(args, *, session, serial, revision, physical=False,
         overlap_operator()
     image = load_image(target, args.rom)
     receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
-                   rom_bytes=len(image), timeout_seconds=args.timeout)
+                   rom_bytes=len(image), timeout_seconds=args.timeout,
+                   serial_timeout_seconds=serial_timeout(start))
     out = args.out
     out.mkdir(exist_ok=False)
 
@@ -843,7 +850,7 @@ def run(args, *, session, serial, revision, physical=False,
                 checkpoint("port")
                 if locked.port != "/dev/cu.usbserial-" + args.serial:
                     raise ValueError("unexpected physical console")
-                with serial(locked.port, timeout=10) as link:
+                with serial(locked.port, timeout=serial_timeout(start)) as link:
                     wire = Wire(link, log, target)
                     link.resync()
                     transition(wire, start, target, image, receipt, checkpoint, args.timeout)
