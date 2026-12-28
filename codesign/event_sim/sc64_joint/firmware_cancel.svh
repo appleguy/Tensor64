@@ -14,7 +14,7 @@ endtask
 
 task automatic fa_one(input int id,input int kind,input int n);
     int lba,start,inject,ack,write_count,fill,prior_state,issued,stops,polls;
-    logic [31:0] st,observed;
+    logic [31:0] st,observed,cfg_before,cfg_after;
     lba=100000+1024*id;
     pw32(FA_CTL,32'h5353);
     prd32(FA_CTL,st);
@@ -81,6 +81,17 @@ task automatic fa_one(input int id,input int kind,input int n);
              id,kind,n,inject-start,prior_state,ack,write_count,fill,fl_acks,fl_stores,
              fl_under,fl_rx,observed,cyc-start,polls,card.cmds-issued,card.stops-stops);
     fa_release();
+    // In the default boot policy an NMI selects the bootloader again.
+    // Model the next boot's MCU handoff before allowing cartridge ROM PI.
+    // A guest cannot perform the MCU register write itself.
+    rget(6,cfg_before);
+    if (cfg_before[1] || cfg_before[0]!=(kind==4 || kind==6))
+        $fatal(1,"unexpected restart mapping %d %x",id,cfg_before);
+    if (cfg_before[0]) rset(6,cfg_before & ~32'h1);
+    rget(6,cfg_after);
+    if (cfg_after[0] || cfg_after[11:1]!=cfg_before[11:1])
+        $fatal(1,"cart mapping not ready %x",cfg_after);
+    $display("FW_MAP,%0d,%0d,%0d",id,cfg_before,cfg_after);
     // A different LBA on the same destination requires complete overwrite.
     fw_pairing=0; fw_stage_only=0; fw_pi_slot=1; fw_sd_slot=1;
     fw_read(200+id,0,lba+256,n,1,0);
