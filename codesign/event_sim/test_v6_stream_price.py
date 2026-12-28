@@ -19,6 +19,22 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_haidass_active(self):
+        from scripts.test_haidass_acc_active_log import TARGET,receipt,runner
+        from .v6_stream_price import haidass_active
+        rows=runner.logs.verify(TARGET,receipt())
+        panel=haidass_active(rows)
+        self.assertEqual([p["ids"] for p in panel["paired"]["AB"]["pairs"]],
+                         [[5,6],[8,11],[14,13],[19,16]])
+        for c in panel["cases"]:
+            self.assertEqual(c["start_to_sp"]+c["total"]+c["tail"]+c["after_join"],c["wall"])
+            self.assertEqual(max(c["pi"],c["sp_done"]),c["join_end"])
+        rows["cases"][7]["stamp"]["sp1"]+=1
+        with self.assertRaises(ValueError):
+            haidass_active(rows)
+        with self.assertRaises(ValueError):
+            haidass_active(runner.logs.verify(TARGET,receipt(False)))
+
     def test_folded_hint(self):
         from scripts.test_v6_router_hint_log import TARGET,runner,receipt
         from .v6_stream_price import folded_hint

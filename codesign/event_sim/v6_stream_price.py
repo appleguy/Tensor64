@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "haidass-acc-active": "0f4a811e83796a1869bd91c348c14f86d2ed5f91ad77a89139d83e07063ef583",
     "v6-router-hint": "93a53ed8b4337e799b8d0c9c989e997538c6d0374f733e80e09a5ee3e1636585",
     "v6-router-layout": "2c4c051a33559d165829048aec0888bc4952ddb602e63c32b18220aa4d2d5c41",
     "haidass-acc-family": "f3951e89be59eacd6c73a4843163ff29a9f4cf1758edfafd3f2f126e314b36ba",
@@ -572,6 +573,52 @@ def haidass_family(r):
                       "One placement per four-row command. No concurrent transfer timing.")
 
 
+def haidass_active(r):
+    """A/B are accelerated with PI active, a/b are the same commands PI idle."""
+    plan=r["plan"]
+    order="aAbBaABbAbaBbBAaBabA"
+    if (r["terminal"]!="HAP,END,mode=image_c,cases=20,errors=0,restored=1"
+            or r["warmup_ids"]!=list(range(4)) or r["measured_ids"]!=list(range(4,20))
+            or tuple(plan[k] for k in ("arms","rows","outputs","k","bytes","sp_bytes","requests"))
+                !=(order,4,224,512,57792,90176,417)):
+        raise ValueError("wrong HAP command or mode")
+    terms=("setup","pi","submit","wait","total","tail","wall")
+    more=("start_to_sp","after_setup","sp_done","join_end","after_join","pi_width","sp_width")
+    rows=[]
+    for i,(code,c) in enumerate(zip(order,r["cases"],strict=True)):
+        st=c["stamp"]
+        t={k:(v-st["wall0"])%2**32 for k,v in st.items() if k!="id"}
+        sp=t["sp1"]
+        active=code.isupper()
+        pi=t["pi1"] if active else 0
+        end=max(pi,sp)
+        if (c["id"]!=i or c["arm"]!=code.lower() or c["active"]!=active or c["warmup"]!=(i<4)
+                or not 0<t["len0"]<t["len1"]<t["setup0"]<t["setup1"]<t["sp0"]<t["issued"]<=t["sp_prev"]<sp
+                or (active and not t["issued"]<=t["pi_prev"]<pi)
+                or (not active and not t["pi_prev"]==t["pi1"]==t["len1"])
+                or not end<t["wall1"]<2**31
+                or [c[h] for h in terms]!=[t["setup1"]-t["setup0"],pi,t["issued"]-t["sp0"],
+                    sp-t["issued"],sp-t["sp0"],end-sp,t["wall1"]]
+                or c["check"]["ok"]!=1 or c["check"]["words"]!=896):
+            raise ValueError(f"inconsistent HAP timing or verification at {i}")
+        rows.append(dict(c,code=code,start_to_sp=t["sp0"],after_setup=t["sp0"]-t["setup1"],
+                         sp_done=sp,join_end=end,after_join=t["wall1"]-end,
+                         pi_width=t["pi1"]-t["pi_prev"],sp_width=sp-t["sp_prev"]))
+    ids={k:[c["id"] for c in rows[4:] if c["code"]==k] for k in "abAB"}
+    paired={a+b:deltas(rows,terms+more,zip(ids[a],ids[b],strict=True),skip=0)
+            for a,b in ("ab","AB","Aa","Bb")}
+    clocks={k:{h:median(rows[i][h] for i in v) for h in terms+more} for k,v in ids.items()}
+    metrics={f"{k}_{h}_count":v for k,dct in clocks.items() for h,v in dct.items()}
+    metrics.update({f"{k}_delta_{h}_count":v for k,d in paired.items() for h,v in d["median"].items()})
+    metrics["words"]=sum(c["check"]["words"] for c in rows)
+    metrics["pi_complete_before_sp_steady"]=sum(c["pi"]<c["sp_done"] for c in rows[4:] if c["active"])
+    return dict(cases=rows,plan=plan,clocks=clocks,paired=paired,metrics=metrics,
+                estimator="Omit the four initial commands. Pair by occurrence per balanced round, left minus right.",
+                scope="One 4x512x224 SP command with or without an adjacent 57792-byte PI read. "
+                      "Wall to observed joint completion includes IMEM setup. PI and SP observations "
+                      "overlap. No SD traffic. Poll widths bound detection, not free CPU time.")
+
+
 def early_router_panel(r,layout=False):
     """All command inputs are cold, including the mirrored first pair."""
     rows=r["cases"]
@@ -665,6 +712,8 @@ def score(receipt):
         result=folded_hint(r)
     elif mode in ("v6-early-router","v6-router-layout"):
         result=early_router_panel(r,layout=mode=="v6-router-layout")
+    elif mode=="haidass-acc-active":
+        result=haidass_active(r)
     elif mode=="haidass-acc-family":
         result=haidass_family(r)
     elif mode=="haidass-acc":
