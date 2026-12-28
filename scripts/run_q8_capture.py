@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-staging": (294912, "89326766856a1aa71bc28cdbc9446562ce87e9b94ad22b7751da31f3ed0bba5b"),
     "tinybrain-inventory": (278528, "530ba1a93ace38136560e63a4439d433e510ed44297a759681054b78404ee9e9"),
     "tinybrain-answer": (393216, "d8dc36260a886b4ffc9bb67f6bdbd8c1c775a9e7bd1c2abb1ad755dcbf6fd329"),
     "sol5-submit": (278528, "e193b9de69cd892fd6c78aa8b8d65ac048113d570580a2493185c6afed3625b2"),
@@ -370,6 +371,7 @@ class Wire:
                     return sd_answer(self.text)
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
                                    b"T64INV,END,", b"T64INV,FAIL,", b"TBA,END,", b"TBA,FAIL,",
+                                   b"T64STG,END,", b"T64STG,FAIL,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",
                                    b"SUBMIT,END,", b"ATTN,END,", b"V6C,END,", b"V6P,END,",
                                    b"V6KA,END,", b"V6KA,FAIL,",
@@ -774,7 +776,8 @@ def run(args, *, session, serial, revision, physical=False):
                       "v6-scale-real", "v6-prefill-pair", "v6-early-router", "v6-router-layout",
                       "v6-router-hint", "haidass-acc-family"):
             receipt["result"]["timing_usable"] = physical
-        if target in ("v6-consumer-pi", "v6-consumer-count", "v6-head-stream", "v6-head-bounded",
+        if target in ("tinybrain-staging", "v6-consumer-pi", "v6-consumer-count",
+                      "v6-head-stream", "v6-head-bounded",
                       "v6-head-scales", "v6-head-dual", "v6-bank-pi", "v6-signed-pi", "v6-body-scale",
                       "v6-head-pipeline", "v6-head-signed-stream", "v6-head-sd",
                       "v6-activation-carry", "v6-hint-landing", "v6-split-checkpoint",

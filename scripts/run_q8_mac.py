@@ -76,6 +76,7 @@ SOURCES = {
     "v6_head_signed_stream_log": "scripts/v6_head_signed_stream_log.py",
     "v6_head_sd_log": "scripts/v6_head_sd_log.py",
     "tinybrain_inventory_log": "scripts/tinybrain_inventory_log.py",
+    "tinybrain_staging_log": "scripts/tinybrain_staging_log.py",
     "tinybrain_answer_log": "scripts/tinybrain_answer_log.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",

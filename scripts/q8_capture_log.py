@@ -65,6 +65,7 @@ import v6_head_stream_log  # noqa: E402
 import v6_head_signed_stream_log  # noqa: E402
 import v6_head_sd_log  # noqa: E402
 import tinybrain_inventory_log  # noqa: E402
+import tinybrain_staging_log  # noqa: E402
 import tinybrain_answer_log  # noqa: E402
 import q8_window_log  # noqa: E402
 import q8_handoff_log  # noqa: E402
@@ -72,6 +73,7 @@ import q8_issue_log  # noqa: E402
 
 TERMINALS = {
     "tinybrain-inventory": tinybrain_inventory_log.TERMINALS[0],
+    "tinybrain-staging": tinybrain_staging_log.END,
     "tinybrain-answer": tinybrain_answer_log.END_PREFIX,  # variable, verify the entire transcript
     "joint": sc64_joint_log.END,
     "pi-placement": sc64_placement_log.END,
@@ -249,7 +251,7 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = (tinybrain_inventory_log.PREFIX, tinybrain_answer_log.PREFIX,
+PREFIXES = (tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX, tinybrain_answer_log.PREFIX,
             "Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,", "V6HD,",
@@ -273,6 +275,8 @@ CHECKS = (
 
 
 def terminals(fixture):
+    if fixture == "tinybrain-staging":
+        return tinybrain_staging_log.TERMINALS
     if fixture == "tinybrain-inventory":
         return tinybrain_inventory_log.TERMINALS
     if fixture == "tinybrain-answer":
@@ -455,6 +459,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
         return tinybrain_inventory_log.verify(relevant, rejected=rejected_inventory)
     if not relevant or relevant[-1] not in terminals(fixture):
         raise ValueError("missing or incorrect terminal")
+    if fixture == "tinybrain-staging":
+        return tinybrain_staging_log.verify(relevant)
     if fixture == "joint":
         return sc64_joint_log.verify(relevant)
     if fixture == "pi-placement":
