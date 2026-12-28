@@ -82,10 +82,11 @@ def check_support_pairs(rows):
     """Each subject and relation must switch support when the facts change owners."""
     axes = ("base", "assignment", "order", "subject", "role")
     cells = {tuple(row[k] for k in axes): row["answer"] for row in rows}
-    if (len(cells) != len(rows) or len({r["id"] for r in rows}) != len(rows)
+    bases = len(rows) // 16
+    if (bases not in (8, 16) or len(cells) != len(rows) or len({r["id"] for r in rows}) != len(rows)
             or len({r["prompt"] for r in rows}) != len(rows)
-            or cells.keys() != set(product(range(16), range(2), range(2), range(2), range(2)))):
-        raise ValueError("Expected 16 complete sets of distinct support questions")
+            or cells.keys() != set(product(range(bases), range(2), range(2), range(2), range(2)))):
+        raise ValueError("Expected 8 or 16 complete sets of distinct support questions")
     for (base, assignment, order, subject, role), answer in cells.items():
         other = cells[base, assignment ^ 1, order, subject, role]
         if ((answer is None) == (other is None)
@@ -96,7 +97,7 @@ def check_support_pairs(rows):
             raise ValueError("Expected a stable answer under reversal and a support switch across assignments")
 
 
-def transfer_answers(lm, payload, expected):
+def transfer_answers(lm, payload, expected, *, fit_cap=False):
     """Greedy answers to paired prose questions, including the missing-evidence panel."""
     if digest(payload) != expected:
         raise ValueError("Wrong prose transfer stream")
@@ -109,14 +110,16 @@ def transfer_answers(lm, payload, expected):
             raise ValueError("Expected both questions under both assignments for 16 contexts")
     prompts = [row["prompt"] for row in rows]
     sizes = [len(lm.tok_encode(prompt)) for prompt in prompts]
-    if any(not size or size + 40 > 128 for size in sizes):
+    # One common reply budget across the panel, independent of model outputs.
+    cap = min(40, 128 - max(sizes)) if fit_cap else 40
+    if cap < 1 or any(not size or size + cap > 128 for size in sizes):
         raise ValueError("Prompt and full reply must fit 128 tokens")
-    replies = lm.first_line(prompts, cap=40)
+    replies = lm.first_line(prompts, cap=cap)
     records = []
     for row, size, reply in zip(rows, sizes, replies, strict=True):
         length = len(reply["tokens"]) + int(reply["stop"] is not None)
         records.append(dict(**row, **reply, prompt_tokens=size, length=length))
-    return dict(panel_sha256=expected, generated=len(records), cap=40, records=records)
+    return dict(panel_sha256=expected, generated=len(records), cap=cap, records=records)
 
 
 def held_answers(lm):

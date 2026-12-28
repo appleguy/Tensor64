@@ -11,7 +11,7 @@ from tokenizers import Tokenizer
 
 from experiments.native_lm_eval import NativeLM
 from n1data.corpus import TOKENIZER_SHA
-from n1data.matched import ENGLISH_PANELS as PANELS, SHORT_TURNS, vocabulary
+from n1data.matched import COMPASS, ENGLISH_PANELS as PANELS, SHORT_TURNS, vocabulary
 from n1stack.manifest import file_sha256
 from training.identity import atomic_json, atomic_write, check_arm
 
@@ -111,7 +111,7 @@ def main():
         parser.error("Use --fit-readouts only with --transfer-only")
     arm = check_arm(args.arm)
     recipe = arm["resolved"]
-    vocab = vocabulary(recipe)
+    vocab = vocabulary(recipe, compass=args.transfer_only and not args.fit_readouts)
     export = args.stage / "export/model.pt"
     receipt = json.loads((args.stage / "receipt.json").read_bytes())
     if (not vocab or receipt["binding_sha"] != arm["binding_sha"]
@@ -120,7 +120,7 @@ def main():
     meta = dict(run_id=arm["run_id"], step=receipt["step"], export_sha256=receipt["export_sha256"],
                 tokenizer_sha256=vocab.sha256, manifest_sha256=recipe["data_sha"], precision="bf16")
     tokenizer = sys.stdin.buffer.read() if args.tokenizer == "-" else args.tokenizer
-    lm = NativeLM.from_export(args.arm, args.l1, export, tokenizer, batch_size=16)
+    lm = NativeLM.from_export(args.arm, args.l1, export, tokenizer, batch_size=16, compass=vocab == COMPASS)
     if args.fit_readouts:
         from experiments.span_readout import compare
         result = compare(lm, args.transfer.read_bytes(), args.transfer_sha256)
@@ -133,7 +133,8 @@ def main():
         return
     if args.transfer:
         from experiments.evidence_practice import transfer_answers
-        result = transfer_answers(lm, args.transfer.read_bytes(), args.transfer_sha256)
+        result = transfer_answers(lm, args.transfer.read_bytes(), args.transfer_sha256,
+                                  fit_cap=vocab == COMPASS)
         atomic_json(args.out / "transfer.json", dict(**meta, **result))
         if args.transfer_only:
             return

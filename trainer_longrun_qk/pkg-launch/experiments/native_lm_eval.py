@@ -22,7 +22,7 @@ class NativeLM(TemplateLM):
         self.vocab = vocab
 
     @classmethod
-    def from_export(cls, arm_dir, l1, export, tokenizer, *, device="cuda", batch_size=1):
+    def from_export(cls, arm_dir, l1, export, tokenizer, *, device="cuda", batch_size=1, compass=False):
         from n1data.corpus import TOKENIZER_SHA
         from n1data.matched import vocabulary
         from n1stack.manifest import file_sha256
@@ -31,7 +31,7 @@ class NativeLM(TemplateLM):
 
         arm = check_arm(Path(arm_dir))
         recipe = arm["resolved"]
-        vocab = vocabulary(recipe)
+        vocab = vocabulary(recipe, compass=compass)
         sha = vocab.sha256 if vocab else TOKENIZER_SHA
         # A remote tokenizer may be streamed from its pinned snapshot without
         # materializing another tokenizer.json alongside the training pack.

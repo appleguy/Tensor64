@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from experiments.evidence_practice import FRAMES, NAMES, digest, examples, transfer_answers
-from n1data.matched import EVIDENCE, SHORT_TURNS, VOCABS, vocabulary
+from n1data.matched import COMPASS, COMPASS_TURNS, EVIDENCE, MEGATRON, SHORT_TURNS, VOCABS, vocabulary
 from training.evidence import mixed_examples, practice_rows, short_rows
 
 
@@ -30,6 +30,10 @@ def test_short_turns_use_the_original_prompt_and_supervise_only_reply_and_stop()
     assert y[mask == 1].tolist() == [32, 79, 97, 107, 2]
     assert x[mask == 1].tolist() == [58, 32, 79, 97, 107]
     assert facts["max_positions"] == len("Question: Pick 0\nAnswer: Oak") + 1
+    native, totals = short_rows(Tokens(), payload, digest(payload), vocab=COMPASS)
+    assert np.array_equal(native[:, (0, 2, 3, 4)], planes[:, (0, 2, 3, 4)])
+    assert native[0, 1][mask == 1].tolist() == [32, 79, 97, 107, 0]
+    assert totals["reply_targets"] == facts["reply_targets"]
     assert np.all(seg[mask == 1] == 0)
     with pytest.raises(ValueError, match="stream"):
         short_rows(Tokens(), payload, "different")
@@ -90,6 +94,41 @@ def test_same_passage_supports_only_two_of_four_questions():
             score([dict(rows[0], **change), *rows[1:]])
     with pytest.raises(ValueError):
         score(rows[:-1])
+
+
+def test_compass_lookup_requires_the_native_parent_or_reply_encoding():
+    cfg = dict(env={"T64_DENSE_ARCH": "s1"}, data=dict(packing=MEGATRON))
+    assert vocabulary(cfg) is None and vocabulary(cfg, compass=True) == COMPASS
+    cfg.update(study="s1-reply", variant="compass-turns",
+               data=dict(packing=COMPASS_TURNS, tokenizer="compass", tokenizer_sha256=COMPASS.sha256))
+    assert vocabulary(cfg, compass=True) == COMPASS
+    cfg["data"]["tokenizer_sha256"] = VOCABS["klm4k"].sha256
+    with pytest.raises(ValueError):
+        vocabulary(cfg, compass=True)
+    cfg["data"]["tokenizer_sha256"] = COMPASS.sha256
+    cfg["env"]["T64_VOCAB_SIZE"] = "4100"
+    with pytest.raises(ValueError):
+        vocabulary(cfg, compass=True)
+
+
+@pytest.mark.parametrize("bases, longest, cap", [(8, 92, 36), (16, 89, 39)])
+def test_native_panel_budget_is_shared_and_includes_the_stop(bases, longest, cap):
+    rows = [dict(id=str(i), base=b, assignment=a, order=o, subject=s, role=r,
+                 prompt=f"prompt {i}", answer=("oak", "cedar")[r] if s == a ^ r else None)
+            for i, (b, a, o, s, r) in enumerate(product(range(bases), *([range(2)] * 4)))]
+    payload = b"\n".join(json.dumps(r).encode() for r in rows)
+
+    def generate(prompts, cap):
+        assert prompts == [r["prompt"] for r in rows] and cap == 128 - longest
+        return [dict(text="x", tokens=[1] * (cap - 1), stop=0, reason="eos") for _ in rows]
+
+    lm = SimpleNamespace(first_line=generate, tok_encode=lambda s: range(longest if s == "prompt 3" else 40))
+    result = transfer_answers(lm, payload, digest(payload), fit_cap=True)
+    assert result["cap"] == cap and result["generated"] == bases * 16
+    assert max(r["length"] + r["prompt_tokens"] for r in result["records"]) == 128
+    lm.tok_encode = lambda _: range(128)
+    with pytest.raises(ValueError, match="128"):
+        transfer_answers(lm, payload, digest(payload), fit_cap=True)
 
 
 def test_mixed_updates_balance_the_questions_and_preserve_held_names():

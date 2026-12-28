@@ -7,11 +7,14 @@ import re
 import numpy as np
 
 from n1stack.manifest import file_sha256
-from . import CONTEXT
+from . import CONTEXT, VOCAB
+from .corpus import TOKENIZER_SHA
+from .megatron import PACKING as MEGATRON
 
 PACKING = "s1-matched-v1"
 EVIDENCE = "s1-evidence-v1"
 SHORT_TURNS = "s1-short-turns-v1"
+COMPASS_TURNS = "s1-compass-turns-v1"
 ENGLISH_PANELS = {
     "primary": (1, 0, "a9cc05003f463381494bebe860b17a9083aa0c104b29bbc19351631362efc846"),
     "held": (2, 1, "171d3eb3762de04ddba1f157054c460ae9ae850e6dcae5d4efb54e1f146222e6"),
@@ -28,6 +31,7 @@ class Vocabulary:
     pad: int = 0
 
 
+COMPASS = Vocabulary(TOKENIZER_SHA, VOCAB, eos=0, lf=199, pad=VOCAB)
 VOCABS = {
     "klm4k": Vocabulary("ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a",
                        4100, 2, 201, bos=1),
@@ -36,9 +40,17 @@ VOCABS = {
 }
 
 
-def vocabulary(resolved):
+def vocabulary(resolved, *, compass=False):
     """The data identity, trainer and native scorer must select the same vocabulary."""
     info, env = resolved["data"], resolved["env"]
+    if compass and info.get("packing") in (MEGATRON, COMPASS_TURNS):
+        if env.get("T64_DENSE_ARCH") != "s1" or "T64_VOCAB_SIZE" in env:
+            raise ValueError("Expected the original S1 vocabulary")
+        if info["packing"] == COMPASS_TURNS and (
+                resolved.get("study") != "s1-reply" or resolved.get("variant") != "compass-turns"
+                or info.get("tokenizer") != "compass" or info.get("tokenizer_sha256") != COMPASS.sha256):
+            raise ValueError("Expected native S1 reply turns")
+        return COMPASS
     if info.get("packing") in (EVIDENCE, SHORT_TURNS):
         variant = "evidence" if info["packing"] == EVIDENCE else "short-turns"
         if (resolved.get("study") != "s1-reply" or resolved.get("variant") != variant
