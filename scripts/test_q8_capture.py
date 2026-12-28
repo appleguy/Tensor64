@@ -1872,7 +1872,6 @@ class Capture(unittest.TestCase):
         self.root = Path(directory.name)
         self.images = {"idle": b"synthetic idle", "reduce": b"T64STATUS1T64WORK1reduce",
                        "v6-value-decode": b"T64STATUS1T64WORK1v6-value-decode",
-                       "haidass-vocab-pipeline": b"T64STATUS1T64WORK1haidass-vocab-pipeline",
                        "sd": b"T64STATUS1T64WORK1sd",
                        "phase": b"T64STATUS1T64WORK1phase",
                        "cadence": b"T64STATUS1T64WORK1cadence",
@@ -2012,22 +2011,6 @@ class Capture(unittest.TestCase):
         self.assertFalse(self.link.synced)
         with patch.object(runner, "V6Z_FAILED_LOG", raw.hex()):
             data = self.invoke("idle", start="v6-value-decode", rejected_guest=failed, output=IDLE)
-        self.assertEqual(data["sram_after"], data["expected_sram"])
-        self.assertEqual(json.loads(failed.read_text())["status"], "failed")
-
-    def test_hvp_boot_audit_failure_is_idle_only(self):
-        guest = "haidass-vocab-pipeline"
-        raw = (b"HVP,AUDIT,bands=9,dots=18432,scores=1152,raw_bad=0,score_bad=0,"
-               b"band_bad=0,act_bad=0,guard_bad=0,winner=1138,ok=0\n"
-               b"HVP,END,mode=image_c,cases=8,errors=1,restored=1\n")
-        with self.assertRaisesRegex(ValueError, "wrong or unsuccessful guest terminal"):
-            self.invoke(guest, output=raw)
-        failed = self.out/"capture.json"
-        with self.assertRaisesRegex(ValueError, "unexpected guest failure log"):
-            self.invoke("idle", start=guest, rejected_guest=failed, label="unreviewed")
-        self.assertFalse(self.link.synced)
-        with patch.object(runner, "HVP_FAILED_LOG", raw.hex()):
-            data = self.invoke("idle", start=guest, rejected_guest=failed, output=IDLE)
         self.assertEqual(data["sram_after"], data["expected_sram"])
         self.assertEqual(json.loads(failed.read_text())["status"], "failed")
 

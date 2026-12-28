@@ -78,7 +78,7 @@ IMAGES = {
     "haidass-consecutive-gate": (2572288, "932897a46683a8c7c0fa9fc8cf9d9db416228d64eb0dfb4598e864426b45770b"),
     "haidass-pi-reissue": (6324224, "78e642d9cd8b1324976679c658a2ecaba987c1ebb25c12da98b65761b4ab7b5f"),
     "haidass-vocab-window": (770048, "a0bf68b88df11a7b31065b6df63bc8c55b4534835658c720111999b829edc6f3"),
-    "haidass-vocab-pipeline": (1228800, "9fba905a250b609334e01424c5cd2a0d53604441c18b4822d562c54a35862a0a"),
+    "haidass-vocab-pipeline": (1228800, "e20c1ce08df73407ffe0f62abbc2189d6cffbf6d1b18d9c2715d7510bd8e6f06"),
     "v6-head-stream": (2867200, "dfc6cb37d8f82e69022ec07d5454801c26d97b8c1df4691b5754f48f6386e860"),
     "v6-head-signed-stream": (2867200, "eadabda3a2b201a4149d16d1feeb772cfe631f50966153f018bbfe059ef1dc93"),
     "v6-head-sd": (2867200, "32f7057950e8c29b04be7bc63e1c3eabe771380f877b61190e6803bb493635e3"),
@@ -467,7 +467,6 @@ RANGE_FAILED_LOG = "65cbce234c536c5ba88788301270a770fb9ecbeec4cf19ee208bff33fc9b
 V6P_ACCOUNTING_LOG = "e0828fc8f1de1babf4376958b8be71432b4815b188ef98405c00943fa0c0e9f6"
 V6H_FAILED_LOG = "0fadfbca78477b610936d56faa9dbdbe0d8cc5d54558d07faad8275c2ab98214"
 V6Z_FAILED_LOG = "382ef0bbb722ab8e0198daf071816090f965fd3c963a71a80bfa240269b2df27"
-HVP_FAILED_LOG = "8c54f915996545a1005e52b9d1f9f69eaf30f688750dc3f67a0d2ea54caf5afc"
 
 
 def reviewed_v6p(previous, raw, serial, mode):
@@ -520,15 +519,7 @@ def run(args, *, session, serial, revision, physical=False):
         # supplies a measurement. Use only to identify the resident for idle.
         previous = json.loads(rejected_guest.read_text())
         start = previous.get("target")
-        if start == "haidass-vocab-pipeline":
-            # The untimed audit ran at boot timing but required armed FAST
-            # evidence. Its restore verified idle, disarm and boot timing
-            # before returning false. Identify this resident for idle only.
-            wanted = HVP_FAILED_LOG
-            suffix = [b"HVP,AUDIT,bands=9,dots=18432,scores=1152,raw_bad=0,score_bad=0,"
-                      b"band_bad=0,act_bad=0,guard_bad=0,winner=1138,ok=0",
-                      b"HVP,END,mode=image_c,cases=8,errors=1,restored=1"]
-        elif start == "v6-value-decode":
+        if start == "v6-value-decode":
             # Each hand-scheduled case disagreed on 11 logits. The PI
             # guard and restore checks passed. Identify this resident only.
             wanted = V6Z_FAILED_LOG

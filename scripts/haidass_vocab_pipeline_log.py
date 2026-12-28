@@ -9,7 +9,7 @@ from sc64_trace import MASK
 
 END = "HVP,END,mode=image_c,cases=8,errors=0,restored=1"
 FALLBACK = END.replace("image_c", "fallback")
-BOOT = dict(build="hvp28r1", memory=8388608, schema=1, cases=8)
+BOOT = dict(build="hvp28r2", memory=8388608, schema=2, cases=8)
 PLAN = dict(arms="sppsspps", bands=9, ready=10, rows=128, k=512, band=66048, cart_delta=38666240)
 LANDING = (7284912, 7350960, 7417008, 6962928, 7028976, 7095024, 7161072, 7227120, 7293168, 7359216)
 BAND = "id band ready0 ready1 submit queued flush wait done inv f0 f1"
@@ -101,6 +101,21 @@ def sample(rows, i, arm, layout, window, previous):
     return dict(c, pi=pi, bands=bands, tail=tail, check=check, clear=wall-at(tail["ready1"]))
 
 
+def boot_handoff(rows, image, supported):
+    """The untimed audit uses boot timing and never enters a fast profile."""
+    r = row(rows, "AUDIT_RESTORE", "mode tuple pi_before pi_after armed fast trace pi_irq_before pi_irq_after ok")
+    if (r["mode"] != "boot" or r["tuple"] != image["boot"] or r["armed"] or r["ok"] != 1
+            or (r["pi_before"] | r["pi_after"]) & 15
+            or r["pi_irq_before"] not in (0, 1) or r["pi_irq_before"] != r["pi_irq_after"]):
+        raise ValueError("wrong HVP audit boot timing, PI status or IRQ restoration")
+    if supported:
+        if (r["fast"] >> 16, r["trace"] >> 16) != (0x5b00, 0x0800):
+            raise ValueError("wrong HVP audit endpoint state")
+    elif r["fast"] or r["trace"]:
+        raise ValueError("unexpected HVP fallback endpoint")
+    return r
+
+
 def verify(lines):
     rows = deque(lines)
     image, mode, supported = image_profile(rows, "HVP")
@@ -114,6 +129,7 @@ def verify(lines):
         p = profile(rows, "HVP", image, i)
         cases.append(sample(rows, i, arm, layout, p["window"], cases[-1]["wall1"] if cases else None))
         profiles.append(p)
+    handoff = boot_handoff(rows, image, supported)
     audit = row(rows, "AUDIT", "bands "+CHECK)
     if audit != dict(bands=9, dots=18432, scores=1152, **GOOD):
         raise ValueError("wrong HVP untimed full audit")
@@ -121,8 +137,9 @@ def verify(lines):
     if list(rows) != [terminal]:
         raise ValueError("incomplete or extra HVP records")
     return dict(image=image, mode=mode, boot=boot, plan=plan, cuts=layout, profiles=profiles,
-                cases=cases, audit=audit, warmup_ids=[0, 1], measured_ids=list(range(2, 8)),
+                cases=cases, audit_restore=handoff, audit=audit, warmup_ids=[0, 1], measured_ids=list(range(2, 8)),
                 terminal=terminal, timing_usable=supported, units="Count")
 
 
 # Author · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.241
+# HVP schema 2 · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.249
