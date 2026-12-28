@@ -19,6 +19,17 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_body_scale_contrasts(self):
+        from scripts.test_v6_body_scale import receipt,runner
+        from .v6_stream_price import body_scale
+        probe=runner.logs.verify("v6-body-scale",receipt())
+        r=body_scale(probe)
+        self.assertEqual(r["details"]["o"]["a_saved"]["pairs"][0]["ids"],[19,18])
+        self.assertEqual(r["clocks"]["k10b1"]["s"]["bytes"],28416)
+        probe["bands"]["k10b1"]["mask"]=0
+        with self.assertRaises(ValueError):
+            body_scale(probe)
+
     def test_two_row_post_prime_and_diag(self):
         from scripts.test_v6_paired_runs import pair,runner
         probe=runner.logs.verify("v6-prefill-pair",pair())

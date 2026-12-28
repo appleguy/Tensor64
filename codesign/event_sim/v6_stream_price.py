@@ -20,6 +20,7 @@ PINS = {
     "v6-scale-real": "5fe7b2053f8259f705dfd8fe08cc08c3d011826ea7fe070bc1f3211bf2afac0d",
     "v6-prefill-pair": "11a0d9fb95a9efea10f3935d29567de6e412bbda0bd0e33478f879cee7f7c531",
     "v6-signed-pi": "d4d6b6998131181966c34536ff28378b5647238d3d5f0516bb6674e77979cac4",
+    "v6-body-scale": "04a5986f8d0659a9893b50b2785f7b2e08501950f240b006de796fea84030302",
 }
 PAIRS = ((0,1),(3,2),(5,4),(6,7))
 
@@ -355,9 +356,55 @@ def signed_pi(r):
                       "Selection, repack, alpha prep, profile changes and case setup are outside wall.")
 
 
+def body_scale(r):
+    """V6D. Same preparation and dual banks, changing only the reducer."""
+    if (r["terminal"]!="V6D,END,mode=image_c,cases=24,errors=0,restored=1"
+            or len(r["cases"])!=24 or len(r["profiles"])!=24):
+        raise ValueError("require the complete V6D image")
+    terms=("issue","work","tail","total","prime","body","drain","epilogue")
+    details,metrics,clocks={},{},{}
+    for i,(shape,exceptions,mask) in enumerate((("q2b10",2,0x010100),("k10b1",8,0x030101),("o",0,0))):
+        rows=r["cases"][8*i:8*i+8]
+        band=r["bands"][shape]
+        if (band["exceptions"],band["mask"])!=(exceptions,mask):
+            raise ValueError("uncalibrated body band")
+        for j,(c,(scale,arm)) in enumerate(zip(rows,"wi si sa wa wa sa si wi".split(),strict=True)):
+            if ((c["id"],c["shape"],c["scale"],c["bank"],c["arm"],c["warm"],c["bytes"])
+                    !=(8*i+j,shape,scale,"d",arm,int(j!=0),28416 if arm=="a" else 0)
+                    or not c["check"]["ok"] or c["tiles"]!=24
+                    or c["check"]["raw"]!=384 or c["check"]["logits"]!=64
+                    or sum(c[k] for k in terms[4:])!=c["work"]
+                    or c["work"]+c["issue"]+c["tail"]!=c["total"]
+                    or (c["stamp"]["end"]-c["stamp"]["start"])%2**32!=c["total"]):
+                raise ValueError("body scale sample mismatch")
+        item=details[shape]=dict(cases=rows,prep=r["preparation"][shape],band=band)
+        clocks[shape]={}
+        for scale,pairs in (("w",((3,0),(4,7))),("s",((2,1),(5,6)))):
+            d=item[scale+"_active_minus_idle"]=deltas(rows,terms,pairs,skip=0)
+            clock=clocks[shape][scale]=dict(idle=median(rows[j]["work"] for _,j in pairs),
+                    active=median(rows[j]["work"] for j,_ in pairs),bytes=28416,
+                    work_delta=d["median"]["work"],
+                    busy_at_work_end=sum(bool(rows[j]["pi"]["last"]&3) for j,_ in pairs))
+            metrics.update({shape+"_"+scale+"_"+k:v for k,v in clock.items()})
+        for arm,pairs in (("i",((0,1),(7,6))),("a",((3,2),(4,5)))):
+            d=item[arm+"_saved"]=deltas(rows,terms,pairs,skip=0)
+            metrics.update({shape+"_"+arm+"_saved_"+k:v for k,v in d["median"].items()})
+            metrics[shape+"_"+arm+"_wins"]=sum(p["total"]>0 for p in d["pairs"])
+            if arm=="i":
+                metrics[shape+"_i_return_saved_work"]=d["pairs"][1]["work"]
+    return dict(details=details,metrics=metrics,clocks=clocks,
+                estimator="Two pairs per band and PI state, including first whole-decoder touch. "
+                          "Return contrast reported separately. Positive savings favor selective.",
+                scope="Dual Q4 64 x 768. Full IEEE versus tile mask and exact exceptions. "
+                      "Work includes SP drain. Issue and PI join paid once by the caller. "
+                      "Input quantization, repack, profile and first setup are outside these walls.")
+
+
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-prefill-pair":
+    if mode=="v6-body-scale":
+        result=body_scale(r)
+    elif mode=="v6-prefill-pair":
         result=prefill_pair(r)
     elif mode=="v6-signed-pi":
         result=signed_pi(r)

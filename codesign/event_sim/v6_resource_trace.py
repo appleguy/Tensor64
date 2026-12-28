@@ -1,0 +1,149 @@
+"""Translate a native V6C expert trace into causal display intervals without repricing."""
+from collections import defaultdict
+import gzip
+import json
+from pathlib import Path
+from argparse import ArgumentParser
+
+
+def detail(layer,row,offset,spans,waits):
+    """Retain wait dependencies, physical owners and observed, rather than predicted, releases."""
+    index=row["layer"]
+    if (layer["layer"]!=index or layer["count"]+row["controller_count"]!=row["expert_count"]
+            or layer["controller_count"]!=row["controller_count"] or layer["keys"]!=row["keys"]
+            or layer["early_jobs"]!=row["early_jobs"] or layer["first_early"]!=row["cursor"]
+            or layer["terminal_window"]!=row["terminal_window"]):
+        raise ValueError("expert trace and price disagree")
+    def emit(start,end,resource,label):
+        if not 0<=start<=end<=layer["count"]:
+            raise ValueError(("event outside expert envelope",label,start,end))
+        if end>start:
+            spans.append([offset+start,offset+end,[resource],f"L{index} {label}"])
+    def blocked(start,end,resource,task,dependency,cause,release,confidence,**fields):
+        if end>start:
+            waits.append(dict(start=offset+start,end=offset+end,resource=resource,task=f"L{index} {task}",
+                              state="blocked",blocked_by=dependency,cause=cause,release=offset+release,
+                              confidence=confidence,**fields))
+    demand=layer["demand_jobs"]
+    polls=layer["head_reads"]
+    groups={}
+    for wait in layer["wait_groups"]:
+        need=layer["first_demand"]+wait["need"]
+        job=demand[wait["need"]-1]
+        seen=polls[wait["first_read"]:wait["stop_read"]]
+        if (job["head"]!=need or job["service"][1]!=wait["raw_end"] or not seen
+                or seen[-1]["head"]<need or any(p["head"]>=need for p in seen[:-1])):
+            raise ValueError("observed release does not match the waiting band")
+        for sample in seen:
+            groups[sample["start"]]=(wait,need,seen[-1]["end"])
+    for job in demand:
+        start,end=job["service"]
+        if start < job["published"]:
+            raise ValueError("demand before publication")
+        emit(start,end,"sd",f'HEAD {job["head"]} · expert {job["key"]} · {job["sectors"]} sectors')
+    ready={r["start"]:r["head"] for r in polls}
+    timeline=layer["events"]
+    window={p["issue"]:p for p in layer["pi"]}
+    previous=0
+    delay=0
+    for i,event in enumerate(timeline):
+        a,b=event["start"],event["end"]
+        args=event.get("args",[])
+        kind=event["kind"]
+        if kind=="consume":
+            band,shape=args if args else (event["band"],event["shape"])
+            emit(a,b,"consumer",f"rank {band//28} · {shape} · band {band} · CPU, RSP and SP DMA")
+            continue
+        if kind=="unattributed_host":
+            nxt=timeline[i+1]
+            if nxt["kind"]=="idle":
+                wait,need,observed=groups[b]
+                task=f'band {wait["band"]} needs HEAD {need}'
+                raw=wait["raw_end"]
+                visible=wait["visible_by"]
+                for lo,hi,dep,cause in ((a,min(b,raw),"sd","SD transfer pending"),
+                                       (max(a,raw),min(b,visible),"controller","HEAD visibility delay"),
+                                       (max(a,visible),b,"cpu","Next legal HEAD poll")):
+                    blocked(lo,hi,"cpu",task,dep,cause,observed,"model with observed poll gate",
+                            required_head=need,raw_end=offset+raw,visible_by=offset+visible)
+                delay+=b-a
+            else:
+                emit(a,b,"host_fixed","Unclassified host interval")
+        elif kind=="gate":
+            emit(a,b,"cpu",f"rank {args[0]} activation gate")
+        elif kind in ("sync","carry"):
+            part=window[a]
+            tag=f'B{part["band"]} · {part["size"]} B · {part["cart_owner"]} · slot {part["slot"]}'
+            if part["head"]<part["required_head"] or part["joined"]!=b or a<previous:
+                raise ValueError("PI owner, issue or ACK mismatch")
+            previous=b
+            if kind=="sync":
+                emit(a,b,"pi",tag+" · synchronous service including host")
+                blocked(a,b,"consumer",tag,"pi","Synchronous read must join before use",b,
+                        "service envelope includes issue and join",ack=part["ack"])
+            else:
+                _,_,_,lead,work=args
+                start,end=part["wire"]
+                emit(start,end,"pi",tag+" · prefetch")
+                emit(a,a+lead,"cpu","Issue "+tag)
+                finish=a+lead+work
+                if finish<end:
+                    blocked(finish,end,"cpu",tag,"pi","Consumer finished before PI",b,
+                            "modeled wire endpoint",ack=part["ack"])
+                emit(max(finish,end),b,"cpu",f'PI join · ACK {part["ack"]} B')
+        elif kind=="post":
+            emit(a,b,"cpu",f'Publish {args[1]} SD jobs')
+        elif kind.startswith("read_") or kind=="idle":
+            need=" / need "+str(groups[a][1]) if a in groups else ""
+            emit(a,b,"cpu",f"Observed HEAD {ready[a]}{need}")
+        elif kind!="end":
+            raise ValueError(f"unknown scheduler event {kind}")
+    if delay!=row["components"]["idle_wait"]:
+        raise ValueError(("HEAD wait mismatch",delay,row["components"]["idle_wait"]))
+
+
+def validate(trace):
+    lanes=defaultdict(list)
+    for a,b,resources,label in trace["spans"]:
+        for k in resources:
+            lanes[k].append((a,b,label))
+    for w in trace["waits"]:
+        if w["end"]>w["release"] or w["release"]>trace["ticks"]:
+            raise ValueError("invalid release")
+        lanes[w["resource"]].append((w["start"],w["end"],w["task"]))
+    for k,events in lanes.items():
+        cursor=0
+        for a,b,what in sorted(events):
+            if not cursor<=a<b<=trace["ticks"]:
+                raise ValueError(("conflicting lane",k,cursor,a,b,what))
+            cursor=b
+    return sorted(lanes)
+
+
+def export(result,arm):
+    trace=result["results"][arm]["trace"]
+    if (not trace["expert_detail"] or result["evidence"]!="SIM-CONDITIONAL"
+            or len(trace["layers"])!=12 or trace["id"]!="b01" or trace["step"]!=1):
+        raise ValueError("trace is not the joined Broad64 witness")
+    trace.update(model="TinyBrainBot V6 Think · V8 affine Q4_K_M + 12 Q8_0 V · FP16 KV",
+                 arm=arm,evidence=result["evidence"],origin="Count 0 at entry to decode after the first prediction",
+                 coverage_note="Broad64 b01, first subsequent prediction. Modeled timing with physical anchors. "
+                     "Each consumer groups CPU, RSP and SP DMA. Early SD includes gaps. Host, preparation "
+                     "and selection positions are estimates. Blank spans alone do not establish idle time.",
+                 resources=validate(trace))
+    return trace
+
+
+if __name__=="__main__":
+    parser=ArgumentParser(description=__doc__)
+    parser.add_argument("input",type=Path)
+    parser.add_argument("output",type=Path)
+    parser.add_argument("--arm",default="stable213/resident1/single")
+    args=parser.parse_args()
+    with gzip.open(args.input) as stream:
+        data=export(json.load(stream),args.arm)
+    args.output.write_text(json.dumps(data,separators=(",",":"),allow_nan=False)+"\n")
+    print(data["arm"],data["ticks"],len(data["spans"]),len(data["waits"]),data["resources"])
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24

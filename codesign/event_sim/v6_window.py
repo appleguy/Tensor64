@@ -48,7 +48,8 @@ def fragments(layer, *, tile_rows=64):
 
 
 def attention_program(layer, pi, *, host_qk=False, placement=None,
-                      slots=2, tile_rows=64, pinned=(), longer_first=False):
+                      slots=2, tile_rows=64, pinned=(), longer_first=False,
+                      physical_cuts=None):
     """Expose the actual transfer and activation dependencies for repricing.
 
     Pinned transfers retain dependency milestones, because replacing a cart
@@ -56,6 +57,15 @@ def attention_program(layer, pi, *, host_qk=False, placement=None,
     """
     source = body_plan(CONSOLE_CONTEXT, "image_c", W8_MMAC_S, slots=slots, tile_rows=tile_rows)
     cuts = dict(fragments(layer, tile_rows=tile_rows))
+    if physical_cuts is not None:
+        if placement is not None or cuts.keys() != physical_cuts.keys():
+            raise ValueError("a custom source needs every band and its own placement")
+        for pieces in physical_cuts.values():
+            if not pieces or any(a < 0 or a % 2 or n % 2 or not 0 < n <= 65536
+                                 or a//PI_PAGE_BYTES != (a+n-1)//PI_PAGE_BYTES
+                                 for a,n in pieces):
+                raise ValueError("invalid custom PI request")
+        cuts = physical_cuts
     pinned = frozenset(pinned)
     if not pinned <= cuts.keys():
         raise ValueError("unknown attention pin")
