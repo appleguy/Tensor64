@@ -1,0 +1,217 @@
+"""Off-path T1 training probe with packed causal attention.
+
+Use the public Transformers attention and mask interfaces. During a training
+forward each physical group receives its own contiguous document boundaries
+from the original CPU position plane. Held evaluation stays on ordinary SDPA.
+No data, optimizer, checkpoint, or production trainer files are changed.
+
+https://huggingface.co/docs/transformers/attention_interface
+https://github.com/pytorch/pytorch/blob/main/torch/nn/attention/varlen.py
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+import time
+import subprocess
+import types
+
+import numpy as np
+import torch
+from torch.nn.attention.varlen import varlen_attn
+import transformers
+from transformers import AttentionInterface
+from transformers.masking_utils import AttentionMaskInterface
+
+NAME = "t1_packed_varlen"
+TRAINER = "8c3866dc1a6164133986e6b8c161adf45fa443e2ef2672355c27c54d9af08671"
+MICRO = 4
+
+
+def layouts(positions, device, micro=MICRO):
+    """One transfer supplies query and key boundaries for every physical group."""
+    rows, width = positions.shape
+    if positions.device.type != "cpu" or rows % micro or not rows or not width:
+        raise ValueError("Need complete CPU position groups")
+    pos = positions.numpy()
+    if np.any(pos[:, 0]) or np.any((pos[:, 1:] != 0) & (np.diff(pos, axis=1) != 1)):
+        raise ValueError("Expected positions starting at zero and advancing by one or resetting")
+    groups = pos.reshape(-1, micro * width)
+    packed, spans = [], []
+    offset = 0
+    for group in groups:
+        cu = np.append(np.flatnonzero(group == 0), group.size)
+        packed.append(cu)
+        spans.append((offset, offset + len(cu), int(np.diff(cu).max())))
+        offset += len(cu)
+    data = torch.from_numpy(np.concatenate(packed).astype(np.int32)).to(device, non_blocking=True)
+    return [(data[begin:end], longest) for begin, end, longest in spans]
+
+
+def no_dense_mask(attention_mask=None, **kwargs):
+    if attention_mask is not None:
+        raise ValueError("T1 packed groups are unpadded")
+    return None
+
+
+def packed_attention(module, query, key, value, attention_mask, *, t1_layout=None,
+                     dropout=0., sliding_window=None, scaling=None, **kwargs):
+    if (not module.training or t1_layout is None or dropout or sliding_window is not None
+            or attention_mask is not None or scaling not in (None, query.size(-1) ** -.5)
+            or query.size(2) != key.size(2)):
+        raise ValueError("Expected unpadded full T1 train attention without a cache")
+    cu, longest = t1_layout
+    q, k, v = (x.transpose(1, 2).flatten(0, 1) for x in (query, key, value))
+    result = varlen_attn(q, k, v, cu, cu, longest, longest, window_size=(-1, 0), enable_gqa=True)
+    return result.view(query.size(0), query.size(2), query.size(1), query.size(3)), None
+
+
+def register():
+    AttentionInterface.register(NAME, packed_attention)
+    AttentionMaskInterface.register(NAME, no_dense_mask)
+
+
+class Packed(torch.nn.Module):
+    """Add the next layout to each unchanged call from T1.backward_batch."""
+
+    def __init__(self, model, plans):
+        super().__init__()
+        self.base = model
+        self.plans = plans
+        self.used = 0
+
+    def forward(self, ids, **kwargs):
+        plan = self.plans[self.used]
+        self.used += 1
+        return self.base(ids, t1_layout=plan, **kwargs)
+
+
+def isolate(model, sample, packed):
+    """Test one real inner boundary, outside input changes and localized dInput.
+
+    Use only the backbone. The auxiliary balance intentionally couples tokens.
+    """
+    device = next(model.parameters()).device
+    pos = sample[2]
+    inner = torch.nonzero(pos[:, 1:] == 0)
+    if not len(inner):
+        raise ValueError("Need a group with a document split")
+    row, cut = inner[0].tolist()
+    start = cut + 1
+    next_reset = torch.nonzero(pos[row, start + 1:] == 0).flatten()
+    length = int(next_reset[0]) + 1 if len(next_reset) else pos.size(1) - start
+    target = start + length // 2
+    keep = torch.zeros_like(pos, dtype=torch.bool)
+    keep[row, start:target + 1] = True
+    kw = dict(position_ids=pos.to(device, dtype=torch.int64), use_cache=False)
+    if packed:
+        kw["t1_layout"] = layouts(pos, device)[0]
+    old = sample[0].long()
+    changed = torch.where(keep, old, (old + 1) % model.config.vocab_size)
+    x = model.get_input_embeddings()(old.to(device)).detach().requires_grad_()
+    with torch.autocast(device.type, dtype=torch.bfloat16):
+        y = model.model(inputs_embeds=x, **kw).last_hidden_state[row, target]
+        with torch.no_grad():
+            z = model.model(changed.to(device), **kw).last_hidden_state[row, target]
+    dx, = torch.autograd.grad(y[0], x)
+    if not dx[row, start:target + 1].any() or not dx.isfinite().all():
+        raise RuntimeError("No usable input gradient")
+    dx[row, start:target + 1].zero_()
+    if dx.any() or not torch.equal(y, z):
+        raise RuntimeError(f"Cross-boundary influence at {row}/{start}/{target}, "
+                           f"hidden change {float((y.detach() - z).abs().max())}, "
+                           f"gradient {float(dx.abs().max())}")
+    return dict(row=row, start=start, target=target, outside_gradient=0, outside_change=0)
+
+
+def run_batch(t1, model, cpu, packed, opt=None, step=None):
+    """Synchronized time includes transfers, segmentation, loss and backward."""
+    model.zero_grad(set_to_none=True)
+    torch.cuda.synchronize()
+    torch.cuda.reset_peak_memory_stats()
+    begin = time.perf_counter()
+    batch = cpu.to("cuda", dtype=torch.int64)
+    net = Packed(model, layouts(cpu[2], batch.device)) if packed else model
+    if opt is None:
+        stats, _ = t1.backward_batch(net, batch, MICRO, True)
+        values = dict(loss=stats[0].item(), aux=stats[1].item())
+    else:
+        values = t1.train_step(net, opt, batch, step, micro=MICRO, layer_aux=True)
+    torch.cuda.synchronize()
+    seconds = time.perf_counter() - begin
+    if packed and net.used != len(net.plans):
+        raise RuntimeError("Unused segments")
+    if not all(math.isfinite(x) for x in values.values()):
+        raise RuntimeError("Nonfinite step")
+    return dict(**values, seconds=seconds, peak_bytes=torch.cuda.max_memory_allocated())
+
+
+def synthetic(t1, model, rows):
+    """Time a two-block T1 on random IDs with actual packing and balance groups."""
+    pos = torch.stack([torch.cat([torch.arange(n, dtype=torch.int32) for n in r])
+                       for r in rows])
+    if pos.shape != (128, 2048):
+        raise ValueError("Expected the full T1 step geometry")
+    ids = torch.randint(8, 16384, (128, 2048), dtype=torch.int32)
+    labels = ids.roll(-1, 1)
+    labels[:, :-1].masked_fill_(pos[:, 1:] == 0, 1)
+    labels[:, -1] = 1
+    cpu = torch.stack((ids, labels, pos))
+    sample = cpu[:, :MICRO]
+    isolation = {}
+    timers = {"sdpa": [], "varlen": []}
+    check = {}
+    for name in timers:
+        packed = name == "varlen"
+        model.set_attn_implementation(NAME if packed else "sdpa")
+        isolation[name] = isolate(model, sample, packed)
+        check[name] = run_batch(t1, model, sample, packed)
+        if not packed:
+            ref = [p.grad.cpu() for p in model.parameters()]
+        else:
+            check["gradient_relative_l2"] = t1.gradient_error(model, ref)
+            del ref
+    # Group timing preserves the measured distribution of full and split rows.
+    for i, part in enumerate(cpu.split(MICRO, dim=1)):
+        for name in list(timers)[::1 if i % 2 == 0 else -1]:
+            packed = name == "varlen"
+            model.set_attn_implementation(NAME if packed else "sdpa")
+            timers[name].append(run_batch(t1, model, part, packed))
+    model.set_attn_implementation("sdpa")
+    seconds = {name: sum(r["seconds"] for r in series) for name, series in timers.items()}
+    return dict(groups=32, segments=sum(map(len, rows)), targets=128*2048,
+                check=check, isolation=isolation, seconds=seconds,
+                reduction=1 - seconds["varlen"]/seconds["sdpa"],
+                max_ce_gap=max(abs(a["loss"] - b["loss"]) for a, b in zip(*timers.values())),
+                max_aux_gap=max(abs(a["aux"] - b["aux"]) for a, b in zip(*timers.values())),
+                trials=timers)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--trainer", type=Path, required=True)
+    parser.add_argument("--engine", type=Path, required=True)
+    parser.add_argument("--lengths", type=Path, required=True)
+    args = parser.parse_args()
+    t1 = types.ModuleType("experiments.t1")
+    raw = args.trainer.read_bytes()
+    if subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0] != TRAINER:
+        raise ValueError("Unexpected T1 trainer")
+    exec(compile(raw, "t1.py", "exec"), t1.__dict__)
+    build = t1.engine(args.engine)
+    register()
+    torch.manual_seed(t1.SEED)
+    model = build(False, "cpu", vocab_size=16384, bos_token_id=None)
+    model.config.pad_token_id = 0
+    spec = json.loads(t1.checked(args.lengths, "be2f1665a43805502804baba8982c06c77b745cc6acd5050dc599410b195126e"))
+    model.model.layers = model.model.layers[:2]
+    model.config.num_hidden_layers = 2
+    result = synthetic(t1, model.cuda(), spec["rows"])
+    print(json.dumps(dict(**result, device=torch.cuda.get_device_name(), torch=str(torch.__version__),
+                          transformers=transformers.__version__, layers=len(model.model.layers),
+                          packing_step=spec["step"], batch_sha256=spec["batch_sha256"],
+                          micro=MICRO, balance_rows=t1.MICRO, trainer=TRAINER), allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()
