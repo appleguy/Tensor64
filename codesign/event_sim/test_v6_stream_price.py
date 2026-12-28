@@ -19,6 +19,15 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_folded_hint(self):
+        from scripts.test_v6_router_hint_log import TARGET,runner,receipt
+        from .v6_stream_price import folded_hint
+        rows=runner.logs.verify(TARGET,receipt())
+        self.assertEqual(folded_hint(rows)["metrics"]["resident_11_bytes"],203808)
+        rows["cases"][3]["work"]+=1
+        with self.assertRaises(ValueError):
+            folded_hint(rows)
+
     def test_aligned_router(self):
         from scripts.test_v6_early_router_log import LAYOUT,runner,receipt
         from .v6_stream_price import early_router_panel

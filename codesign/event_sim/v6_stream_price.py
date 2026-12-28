@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "v6-router-hint": "93a53ed8b4337e799b8d0c9c989e997538c6d0374f733e80e09a5ee3e1636585",
     "v6-router-layout": "2c4c051a33559d165829048aec0888bc4952ddb602e63c32b18220aa4d2d5c41",
     "haidass-acc-family": "f3951e89be59eacd6c73a4843163ff29a9f4cf1758edfafd3f2f126e314b36ba",
     "v6-early-router": "c15553c338a6ba05a25e5dfea3b63b63798d2a587a17418dc48f7a5b1b1dec2f",
@@ -625,9 +626,44 @@ def early_router_panel(r,layout=False):
                       "invalidation, policy code and any shared-media contention.")
 
 
+def folded_hint(r):
+    """No FFN probabilities or true routing in the speculative V6J command."""
+    plan=r["plan"]
+    rows=r["cases"]
+    if (r["terminal"]!="V6J,END,cases=12,errors=0" or len(rows)!=12 or
+            tuple(plan[k] for k in ("rows","cols","k","wbytes","scale_bytes","act_bytes","code_bytes"))
+            !=(24,768,8,18432,96,1536,352)):
+        raise ValueError("wrong folded hint fixture")
+    edges=("start","act_end","setup_end","work_end","drain_end","end")
+    stages=("act","setup","work","drain","rank_count","wall")
+    metrics,clocks={},{}
+    for ix,name in enumerate(("regular","edge","zero")):
+        block=rows[4*ix:4*ix+4]
+        for j,row in enumerate(block):
+            st=row["stamp"]
+            t=[(st[k]-st["start"])%2**32 for k in edges]
+            if ((row["id"],row["fixture"],row["cold"])!=(4*ix+j,name,1)
+                    or any(a>=b for a,b in zip(t,t[1:])) or t[-1]>=2**31
+                    or [row[k] for k in stages]!=[b-a for a,b in zip(t,t[1:])]+[t[-1]]
+                    or row["check"]["ok"]!=1):
+                raise ValueError("changed V6J interval or rank")
+        panel=clocks[name]={k:median(c[k] for c in block) for k in stages}
+        metrics.update({f"{name}_{k}":v for k,v in panel.items()})
+        metrics[name+"_min"]=min(c["wall"] for c in block)
+        metrics[name+"_max"]=max(c["wall"] for c in block)
+    metrics["hint_11_layers_ms"]=11*clocks["regular"]["wall"]/C
+    metrics["resident_11_bytes"]=11*(plan["wbytes"]+plan["scale_bytes"])
+    return dict(cases=rows,clocks=clocks,metrics=metrics,plan=plan,cal=r["cal"],
+                estimator="All four calls per cold fixture. Price the regular median wall once.",
+                scope="A12 preparation, W8 RSP image setup, dot, drain and top eight. No live PI, "
+                      "SD, softmax, post router, or list construction inside this command.")
+
+
 def score(receipt):
     mode,r=validated(receipt)
-    if mode in ("v6-early-router","v6-router-layout"):
+    if mode=="v6-router-hint":
+        result=folded_hint(r)
+    elif mode in ("v6-early-router","v6-router-layout"):
         result=early_router_panel(r,layout=mode=="v6-router-layout")
     elif mode=="haidass-acc-family":
         result=haidass_family(r)
