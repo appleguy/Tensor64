@@ -16,6 +16,10 @@ class Wire:
 
 
 class Admission(unittest.TestCase):
+    def test_pins_r3_image(self):
+        self.assertEqual(runner.IMAGES["tinybrain-answer-overlap"],
+                         (409600, "06b2e5da1cbbb1baef9bc79c907d848095f5600d868ab4d9fb7b234bfa90bd93"))
+
     def test_requires_disabled_aliases(self):
         self.assertEqual(runner.overlap_admission(Wire({0: 0, 3: 0, 4: 0})),
                          {0: 0, 3: 0, 4: 0})

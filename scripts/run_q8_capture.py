@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-answer-overlap": (409600, "06b2e5da1cbbb1baef9bc79c907d848095f5600d868ab4d9fb7b234bfa90bd93"),
     "tinybrain-answer-q4": (393216, "8911be6b52a3b711b0b47b05a40c9d0f77617d63cdbfd2751fda82f1f2865af8"),
     "tinybrain-fast-close": (344064, "b722f74d20574f9885b3d54e919886117e8af898887dab78b69bc702131a8f4f"),
     "tinybrain-q4-bands": (278528, "13012e627f65026a34f5b04f4a876c8fda8cd7c39b9817d78cbe9f78187d14a9"),
@@ -383,6 +384,7 @@ class Wire:
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
                                    b"T64INV,END,", b"T64INV,FAIL,", b"TBA,END,", b"TBA,FAIL,",
                                    b"TBAF,END,", b"TBAF,FAIL,", b"TBAQ,END,", b"TBAQ,FAIL,",
+                                   b"TBAO,END,", b"TBAO,FAIL,",
                                    b"T64STG,END,", b"T64STG,FAIL,",
                                    b"T64STF,END,", b"T64STF,FAIL,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",
@@ -462,7 +464,7 @@ def overlap_admission(wire):
     """Read the live mapping before lending the two cart pages to TBAO."""
     values = {key: int.from_bytes(wire.exchange(b"c", key), "big") for key in (0, 3, 4)}
     if values[0] or values[3] & 1 or values[4]:
-        raise ValueError("overlap requires ROM mapping, no DD IPL and IS-Viewer disabled")
+        raise ValueError("overlap requires ROM mapping, DD registers and IS-Viewer disabled")
     return values
 
 
