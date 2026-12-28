@@ -45,6 +45,7 @@ def fast_adapter(original_source):
     stage=blob(STAGE,"tinybrain_stage_fast/profile.inc")
     stage=part(stage,"/* The accepted","static bool identify_fast") + part(
         stage,"static __attribute__((noinline,noclone)) bool staged_pi","static void print_fast")
+    stage=once(stage,"fast->mode.restored==boot","fast->mode.restored==profile_boot")
     return ('#include <cop0.h>\n' + include("policy.h") + enum + clock + stock +
             "#define count_read count\n" + profile +
             "struct stamps { uint32_t pi, join; };\n" + stage + include("transport.inc"))
