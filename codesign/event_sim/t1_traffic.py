@@ -129,7 +129,7 @@ def counters():
 
 
 def calc(prompt, predictions, routes, model, geometry, tile=32, cache_policy="lru",
-         final_row_only=False, traffic_only_beyond_cap=False):
+         final_row_only=False, traffic_only_beyond_cap=False, observe=None):
     """Consume token-major route rows, one 12x4 row per evaluated input position."""
     if (not prompt or not predictions
             or len(prompt) + len(predictions) > CAPACITY and not traffic_only_beyond_cap):
@@ -171,7 +171,7 @@ def calc(prompt, predictions, routes, model, geometry, tile=32, cache_policy="lr
         stage["pi_metadata_B"] += block.metadata * (block.rows - retained_bands * block.tile) // block.rows
         stage["pi_tiles"] += block.tiles - retained_bands
 
-    def step(tokens, slab, logit):
+    def step(tokens, slab, logit, later=0):
         stage = {}
         for key in ("embedding", "attention", "router_norm", "experts", "head"):
             stage[key] = counters()
@@ -199,6 +199,8 @@ def calc(prompt, predictions, routes, model, geometry, tile=32, cache_policy="lr
             blocks = model.expert(layer)
             payload = sum(b.payload for b in blocks)
             media = geometry["expert_media_B_by_layer"][layer]
+            resident = frozenset(cache) if observe and later else None
+            misses = [] if resident is not None else None
             for key, multiplicity in keys.items():
                 out["expert_accesses"] += 1
                 out["expert_route_references"] += multiplicity
@@ -215,12 +217,16 @@ def calc(prompt, predictions, routes, model, geometry, tile=32, cache_policy="lr
                     out["expert_hits"] += 1
                     cache.move_to_end(key)
                 else:
+                    if misses is not None:
+                        misses.append(key)
                     out["sd_B"] += media
                     if not first:
                         out["sd_repeat_B"] += media
                     out["sd_alignment_B"] += media - payload
                     out["sd_calls"] += -(-media // PAGE)
                     admit(key)
+            if resident is not None:
+                observe(later, layer, resident, tuple(misses), frozenset(cache))
             stage["experts"].update(out)
         if logit:
             charge(stage["router_norm"], model.norm)
@@ -237,7 +243,7 @@ def calc(prompt, predictions, routes, model, geometry, tile=32, cache_policy="lr
         stages[f"prefill:{start}"] = step(prompt[start:end], routes[start:end], end == len(prompt))
     for index in range(1, len(predictions)):
         route = len(prompt) + index - 1
-        stages[f"later:{index}"] = step(predictions[index-1:index], routes[route:route+1], True)
+        stages[f"later:{index}"] = step(predictions[index-1:index], routes[route:route+1], True, index)
     return stages
 
 
