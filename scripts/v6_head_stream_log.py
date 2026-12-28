@@ -4,6 +4,7 @@ from functools import partial
 
 from q8_pipe_log import check_profile
 from sc64_crossing_log import image_profile, read as parse
+from sc64_trace import fields, uint
 
 
 ORDER = "abbabaabtt"
@@ -13,6 +14,7 @@ PAGE, CAP, ROW = 131072, 65536, 630
 DRAM = 0x00600040
 CART = 0x100a0000
 ARMS = {"a":(13,128), "b":(16,104), "t":(1,72)}
+PROFILE = "mode boot data restored fast_on fast_end fast_off ok"
 read = partial(parse, prefix="V6H")
 
 
@@ -79,24 +81,53 @@ def sample(rows, i, arm):
     return c
 
 
-def verify(lines):
+def window(rows, image, scope, i):
+    """Check a single bracketing arm/restore, before its oracle or byte check."""
+    row = rows.popleft().split(",") if rows else []
+    data = fields(row[2:])
+    if (row[:2] != ["V6H", "PROFILE"] or data.get("scope") != scope
+            or set(data) != set(PROFILE.split()) | {"scope","id","window"}):
+        raise ValueError(f"missing or malformed V6H {scope} profile at {i}")
+    p = {k:v if k in ("scope","mode") else uint(v,32) for k,v in data.items()}
+    if p["id"] != i or not 0 < p["window"] < 2**31:
+        raise ValueError(f"wrong V6H {scope} profile id or duration at {i}")
+    check_profile(dict(p,**{"pass":i}),image,i)
+    return p
+
+
+def verify(lines, *, bounded=False):
     rows = deque(lines)
     image,mode,supported = image_profile(rows,"V6H")
     head = read(rows,"HEAD","schema rows tail_rows cart dram0 dram1 boot fast")
-    profile = read(rows,"PROFILE","mode boot data restored fast_on fast_end fast_off ok")
-    check_profile(dict(profile,**{"pass":0}),image,0)
-    if head != dict(schema=1,rows=1664,tail_rows=72,cart=CART,dram0=DRAM,
-                    dram1=DRAM+PAGE,boot=image["boot"],fast=profile["data"]):
+    if head != dict(schema=2 if bounded else 1,rows=1664,tail_rows=72,cart=CART,dram0=DRAM,
+                    dram1=DRAM+PAGE,boot=image["boot"],fast=image["tuned" if supported else "boot"]):
         raise ValueError("wrong V6H geometry or PI profile")
-    cases = [sample(rows,i,arm) for i,arm in enumerate(ORDER)]
+    if bounded:
+        profiles, cases = [], []
+        for i,arm in enumerate(ORDER):
+            p = window(rows,image,"case",i)
+            c = sample(rows,i,arm)
+            if p["window"] <= c["total"]:
+                raise ValueError(f"V6H profile does not enclose case {i}")
+            profiles.append(p)
+            cases.append(c)
+        # The guest traverses each source once, in A13, B16, tail order.
+        profiles.extend(window(rows,image,"transport",i)
+                        for i in range(sum(ARMS[a][0] for a in "abt")))
+        receipt = dict(profiles=profiles)
+    else:
+        profile = read(rows,"PROFILE",PROFILE)
+        check_profile(dict(profile,**{"pass":0}),image,0)
+        cases = [sample(rows,i,arm) for i,arm in enumerate(ORDER)]
+        receipt = dict(profile=profile)
     transport = read(rows,"TRANSPORT","bytes bad")
     if transport != dict(bytes=(2*1664+72)*ROW,bad=0):
         raise ValueError("V6H transport check failed")
     terminal = END if supported else FALLBACK
     if list(rows) != [terminal]:
         raise ValueError("missing or extra V6H results")
-    return dict(mode=mode,image=image,head=head,profile=profile,transport=transport,cases=cases,
-                terminal=terminal,timing_usable=supported,units="Count")
+    return dict(mode=mode,image=image,head=head,transport=transport,cases=cases,
+                terminal=terminal,timing_usable=supported,units="Count",**receipt)
 
 
-# Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.16
+# Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.16/.22

@@ -5,7 +5,7 @@ from scripts.test_q8_capture import runner
 import v6_head_stream_log as v
 
 
-def sample(physical=True):
+def sample(physical=True, *, bounded=False):
     rows = []
 
     def add(tag, **values):
@@ -17,14 +17,18 @@ def sample(physical=True):
     data = 0xf0028 if physical else boot
     add("IMAGE",mode=mode,boot=boot,tuned=0xf0028,fast_raw=off,
         trace_raw=0x08000000 if physical else 0,ok=1)
-    add("HEAD",schema=1,rows=1664,tail_rows=72,cart="0x100a0000",dram0="0x600040",
+    add("HEAD",schema=2 if bounded else 1,rows=1664,tail_rows=72,cart="0x100a0000",dram0="0x600040",
         dram1="0x620040",boot=boot,fast=data)
-    add("PROFILE",mode=mode,boot=boot,data=data,restored=boot,fast_on=active,
-        fast_end=active,fast_off=off,ok=1)
+    profile = dict(mode=mode,boot=boot,data=data,restored=boot,fast_on=active,
+                   fast_end=active,fast_off=off)
+    if not bounded:
+        add("PROFILE",**profile,ok=1)
     for i,arm in enumerate("abbabaabtt"):
         nb,n,commands = dict(a=(13,128,28),b=(16,104,16),t=(1,72,1))[arm]
         start = 100000*i-42
         total = 2000*nb+120*commands+500
+        if bounded:
+            add("PROFILE",scope="case",id=i,**profile,window=total+200,ok=1)
         add("CASE",id=i,arm=arm,rows=nb*n,bands=nb,bytes=nb*n*630,cmds=commands,prep=400,
             pi_open=20*commands,pi_join=100*commands,work=1800*nb,act=25*nb,drain=7*nb,
             select=200*nb,total=total,start=start%2**32,end=start+total)
@@ -34,6 +38,9 @@ def sample(physical=True):
                 wait0=100,sync=120*(p["cmds"]-1))
         add("CHECK",id=i,raw_bad=0,logit_bad=0,guard_bad=0,len_bad=0,
             argmax=31977 if arm=="t" else 1056,logit_bits="0x44aa8291" if arm=="t" else "0x44ee40c5",ok=1)
+    if bounded:
+        for i in range(30):
+            add("PROFILE",scope="transport",id=i,**profile,window=300+i,ok=1)
     add("TRANSPORT",bytes=2142000,bad=0)
     rows.append(v.END if physical else v.FALLBACK)
     return ("\n".join(rows)+"\n").encode()
@@ -81,4 +88,56 @@ class Head(unittest.TestCase):
             runner.logs.verify(self.fixture,good.replace(v.END.encode(),v.FALLBACK.encode()))
 
 
-# Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.16
+class BoundedHead(unittest.TestCase):
+    fixture = "v6-head-bounded"
+
+    def test_scopes(self):
+        for physical in (True,False):
+            result = runner.logs.verify(self.fixture,sample(physical,bounded=True))
+            self.assertEqual(result["timing_usable"],physical)
+            self.assertNotIn("profile",result)
+            self.assertEqual([(p["scope"],p["id"]) for p in result["profiles"]],
+                             [("case",i) for i in range(10)]+[("transport",i) for i in range(30)])
+            self.assertEqual([p["window"]-c["total"] for p,c in
+                              zip(result["profiles"],result["cases"])],[200]*10)
+            self.assertEqual(result["cases"],runner.logs.verify(Head.fixture,sample(physical))["cases"])
+
+    def test_schema_is_bound_to_target(self):
+        for fixture,bounded in ((self.fixture,False),(Head.fixture,True)):
+            data = sample(bounded=bounded)
+            for original in (True,False):
+                if not original:
+                    data = data.replace(b"schema=2",b"schema=1") if bounded else data.replace(b"schema=1",b"schema=2")
+                with self.assertRaises(ValueError):
+                    runner.logs.verify(fixture,data)
+
+    def test_profile_errors(self):
+        good = sample(bounded=True)
+        for a,b in ((b"scope=case,id=8,",b"scope=case,id=9,"),
+                    (b"scope=case,id=9,",b"scope=transport,id=9,"),
+                    (b"scope=transport,id=29,",b"scope=transport,id=28,"),
+                    (b"window=30060",b"window=29860"),
+                    (b"window=301,",b"window=0,"),(b"window=328,",b"window=2147483648,"),
+                    (b"window=329,ok=1",b"window=329,ok=0"),
+                    (b"window=329,ok=1",b"window=329,window=329,ok=1"),
+                    (b"restored=1\n",b"restored=0\n")):
+            with self.subTest(field=a):
+                self.assertIn(a,good)
+                with self.assertRaises(ValueError):
+                    runner.logs.verify(self.fixture,good.replace(a,b,1))
+        lines = good.splitlines(keepends=True)
+        for idx in (2, -3):
+            p = lines[idx]
+            self.assertTrue(p.startswith(b"V6H,PROFILE,"))
+            for key,x in ((b"mode",b"fallback"),(b"boot",b"0"),(b"data",b"0"),(b"restored",b"0"),
+                          (b"fast_on",b"0"),(b"fast_end",b"0x5b000000"),(b"fast_off",b"0x5b060000")):
+                prefix,_,tail = p.partition(key+b"=")
+                broken = prefix+key+b"="+x+b","+tail.partition(b",")[2]
+                with self.subTest(field=key,index=idx),self.assertRaises(ValueError):
+                    runner.logs.verify(self.fixture,good.replace(p,broken))
+            for replacement in (b"",p+p):
+                with self.assertRaises(ValueError):
+                    runner.logs.verify(self.fixture,good.replace(p,replacement))
+
+
+# Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.16/.22

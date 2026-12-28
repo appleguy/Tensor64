@@ -49,6 +49,7 @@ TERMINALS = {
     "v6-consumer-count": v6_consumer_pi_log.COUNT_END,
     "v6-consumer-stream": v6_consumer_stream_log.END,
     "v6-head-stream": v6_head_stream_log.END,
+    "v6-head-bounded": v6_head_stream_log.END,
     "issue": q8_issue_log.END,
     "packet": q8_issue_log.END,
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
@@ -170,7 +171,7 @@ CHECKS = (
 
 
 def terminals(fixture):
-    if fixture == "v6-head-stream":
+    if fixture in ("v6-head-stream", "v6-head-bounded"):
         return (v6_head_stream_log.END, v6_head_stream_log.FALLBACK)
     if fixture == "v6-consumer-count":
         return (v6_consumer_pi_log.COUNT_END, v6_consumer_pi_log.COUNT_FALLBACK)
@@ -270,8 +271,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_consumer_pi_log.verify(relevant, count_probe=True)
     if fixture == "v6-consumer-stream":
         return v6_consumer_stream_log.verify(relevant)
-    if fixture == "v6-head-stream":
-        return v6_head_stream_log.verify(relevant)
+    if fixture in ("v6-head-stream", "v6-head-bounded"):
+        return v6_head_stream_log.verify(relevant, bounded=fixture == "v6-head-bounded")
     if fixture == "packet-scope":
         return q8_scope_log.verify(relevant)
     if fixture in ("issue", "packet"):
