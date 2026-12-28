@@ -10,6 +10,8 @@ Start with [Decisions before experiments](../../../docs/TENSOR64_APM.md#decision
 
 Training Infra schedules GPU work. Training and evaluation on available GPUs need no separate approval. Preserve explicit holds. Follow the [project guide](../../../docs/TENSOR64_APM.md#active-work) for corpus jobs and teacher scoring. The project lead decides small, bounded tests. Ask the owner before large-scale bulk work. Data reviews matched English answers. Ask Console for a physical comparison when runtime or representation could change the model choice.
 
+Current evaluation priority (owner correction, 2026-12-27): balanced comparisons with competitors take priority. Multi-fact variants are targeted diagnostics only. The earlier Everyday and Facts comparisons below remain historical evidence; see `reporting/current.html#english` and `PLAN.md` in the workspace.
+
 1. Read the [production recipe](../../../trainer_longrun_qk/pkg-launch/workflow/production.md) and [review plan](../../../trainer_longrun_qk/pkg-launch/progress_review.md). Match the declared control export, panel, scorer, seed, data cursor, update size and LR horizon. Distinguish an 8,192-step health check from the first 32,768-step quality decision. A failed review can follow a valid save. Check the receipt before proposing a rerun.
 2. For native long317, use the checkpoint’s frozen code and resolved environment. Score all 317 prompts in order under the recorded BF16 protocol, then exclude rows 7, 273 and 274. For Compass 2K, report hit, nonempty EOS 0 or LF 199 before piece 40, and both for 96 Everyday and 218 factual items separately. Read gained and lost replies. An empty answer after a stock prefix can count as a stop. A wrong explanation can contain the expected word.
 3. Pair [stock ARC](../../../trainer_longrun_qk/pkg-launch/experiments/native_lm_eval.md) on item, prompt, target and literal choices. Record precision, batch size and split. Show raw and length-normalized accuracy. Compare public base and post-trained releases separately. Likelihood ranking does not test generated reasoning.
@@ -53,3 +55,4 @@ Author · tensor64-astra · Codex GPT-6 · thread 01a2a02d-188f-7072-8a40-56d58a
 
 Updated by tensor64-training-lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.11 / .34–36 / .38.1
 Updated by tensor64-knowledge · local DS4 High (OpenCode) · session ses_d46fefaf0ffeFgmUxmUWrUdkJL · R0438
+Updated by tensor64-knowledge · local DS4 High (OpenCode) · session ses_d46fefaf0ffeFgmUxmUWrUdkJL · trial-dlq.12.53.3.2
