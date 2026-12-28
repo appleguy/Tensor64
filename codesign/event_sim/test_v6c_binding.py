@@ -12,3 +12,12 @@ def test_packed_binding_preserves_band_bytes_and_release_guards():
             assert len(placement.releases)==7
             assert len(plan.rows)==112
             assert sum(n for _,parts in plan.rows for _,n,_,_ in parts)==4*plan.bundle_bytes
+
+
+def test_split_first_band_cannot_claim_whole_band_bridge():
+    _,slots=pack.slots('stable213')
+    split=next(a for a in slots if len(pack.rank_plan(288,111,(a,))[0][1])>1)
+    owners=((slots[0],),(split,),(slots[1],),(slots[2],))
+    _,plan=experts.v6c_transfers(288,owners)
+    assert len(plan.rows[28][1])>1
+    assert not experts.bridge_mask(plan,0)&1
