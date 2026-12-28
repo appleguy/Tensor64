@@ -115,6 +115,23 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual((row["minimum_rx_lead"], row["late"]), (-1, 1))
         self.assertEqual((row["band95_join"], row["band95_carry"]), (13, 1))
 
+    def test_prior_correction_must_be_attributed(self):
+        before = dict(start={}, posts=[], reads=[], pi=[], sd=[],
+                      end=dict.fromkeys("jobs requests words visits joins posts sd_bytes head "
+                                        "joined polls visible active_pi catchup".split(), 0))
+        same = dict(before, end=dict(before["end"], preserved_compute=0), idle=[])
+        reference = dict(observed={"case": before})
+        raw = dict(observed={"case": same})
+        out = dict(metrics={})
+        ledger_score.compare_prior(raw, out, reference)
+        self.assertEqual(out["metrics"]["prior_identical"], 1)
+        same["end"]["joined"] += 30
+        with self.assertRaisesRegex(ValueError, "unexplained"):
+            ledger_score.compare_prior(raw, out, reference)
+        same["end"]["preserved_compute"] = 30
+        ledger_score.compare_prior(raw, out, reference)
+        self.assertEqual(out["prior_effects"]["case"]["delta"]["joined"], 30)
+
     def test_reject_misordered_status(self):
         data = tiny()
         data["head_reads"][0]["head"] = data["head_reads"][1]["head"]

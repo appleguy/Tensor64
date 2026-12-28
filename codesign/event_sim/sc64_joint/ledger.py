@@ -197,6 +197,7 @@ def cli():
     parser.add_argument("--modes", choices=MODES.keys(), nargs="+", default=list(MODES))
     parser.add_argument("--run", action="store_true")
     parser.add_argument("--match", type=Path, help="compare reduced records with this control events.json")
+    parser.add_argument("--prior", type=Path, help="compare with legacy wait-group events.json")
     args = parser.parse_args()
     layers_all = layers(json.loads(args.trace.read_text()), args.bank)
     studies = [(args.build.resolve(), args.bank, layers_all[i], mode)
@@ -208,6 +209,9 @@ def cli():
         return
     from .ledger_score import score
     raw, summary = score(studies)
+    if args.prior:
+        from .ledger_score import compare_prior
+        compare_prior(raw, summary, json.loads(args.prior.read_text()))
     if args.match:
         reference = json.loads(args.match.read_text())["observed"]
         for name, observed in raw["observed"].items():

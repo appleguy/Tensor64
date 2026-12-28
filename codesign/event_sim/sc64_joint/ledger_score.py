@@ -138,6 +138,32 @@ def load(build, bank, layer, mode):
         raise ValueError("replay stimulus differs")
     return reduce_layer(layer, mode, text)
 
+def compare_prior(raw, summary, reference):
+    """Isolate the effect of honoring gates previously inside an optional wait."""
+    differences = {}
+    same = 0
+    for name, new in raw["observed"].items():
+        old = reference["observed"][name]
+        recover = new["end"]["preserved_compute"]
+        check(new["start"] == old["start"], "different stimulus origin")
+        for field in ("jobs", "requests", "words", "visits", "joins", "posts", "sd_bytes"):
+            check(new["end"][field] == old["end"][field], "different workload")
+        # Compare all previously recorded edges, excluding new instrumentation.
+        matched = all(new[field] == old[field] for field in ("posts", "reads", "pi"))
+        matched &= all({k: x[k] for k in y} == y for x, y in zip(new["sd"], old["sd"], strict=True))
+        matched &= all(new["end"][k] == v for k, v in old["end"].items())
+        if matched:
+            same += 1
+            continue
+        check(recover > 0, "unexplained change outside recovered waits")
+        differences[name] = dict(recovered=recover, delta={
+            k: new["end"][k]-old["end"][k] for k in
+            ("head", "joined", "polls", "visible", "active_pi", "catchup")})
+    summary["prior_effects"] = differences
+    summary["metrics"].update(prior_identical=same, prior_changed=len(differences),
+                              prior_recovered_ticks=sum(x["recovered"] for x in differences.values()))
+
+
 def score(studies):
     raw, cases, inputs, by_mode = {}, {}, {}, {}
     for args in studies:
