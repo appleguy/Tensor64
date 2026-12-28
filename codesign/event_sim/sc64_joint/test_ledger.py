@@ -7,6 +7,7 @@ from . import ledger_score
 from .advance import equal_work, edges
 from .rank_order import table_order, boundary, compare, ranges
 from .prefetch import owner, quiet, source_spans
+from .projection_control import deferred, demand
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import bind, ticks
@@ -187,6 +188,37 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(control.actions[1][2:7], (275,333,1,1,275))
         self.assertEqual(control.fragments, (layer.fragments[0],))
         self.assertEqual(control.actions[2][1], 0)
+
+        delayed = deferred(example, 526)
+        self.assertEqual([a[0] for a in delayed.actions], [3, 0, 2, 3])
+        self.assertEqual(delayed.fragments, example.fragments)
+        self.assertEqual(delayed.actions[0][2], 526)
+        self.assertEqual(delayed.reference[0], (525, 725))
+        self.assertEqual(delayed.actions[2][2:7], (275,333,1,1,275))
+        self.assertEqual(delayed.reference[2], (1500,1833))
+        with self.assertRaisesRegex(ValueError, "invalid projection"):
+            deferred(example, 10)
+
+    def test_cost_partition(self):
+        # Seven one-tick posts, mandatory idle prelude, optional wait, one
+        # direct poll, a catch-up period and a final six-tick PI operation.
+        z = (0,)*4
+        posts = [(0,k,0,1,0,1,0,*z) for k in range(8)]
+        actions = (*posts, (2,0,5,1,1,1,3,*z), (1,1,2,1,0,0,0,*z),
+                   (3,0,2,6,1,1,1,*z))
+        layer = replace(bind(tiny(), 0), actions=actions, period=(1,3))
+        data = dict(posts=[dict(action=i,start=i,end=i+1) for i in range(8)],
+                    idle=[dict(action=8,start=8,end=14,required=3)],
+                    reads=[dict(action=9,start=16,end=17,kind=1),
+                           dict(action=10,start=22,end=23,kind=4)],
+                    pi=[dict(action=10,rank=0,issue=23,launch=24,end=28,joined=29)])
+        row = demand(data, layer)
+        self.assertEqual([row[k] for k in ("wire","outside_wire","post","sample",
+                                              "wait","catchup","other","total")],
+                         [4, 2, 7, 1, 3, 4, 7, 28])
+        data["idle"][0]["required"] = 2
+        with self.assertRaisesRegex(ValueError, "unaccounted"):
+            demand(data, layer)
 
     def test_reject_misordered_status(self):
         data = tiny()

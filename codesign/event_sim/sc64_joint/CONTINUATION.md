@@ -140,6 +140,17 @@ Run the 25 MHz abort test in a compiled `--list25` directory. Keep the existing 
 PYTHONPATH=. python3 -B -m codesign.event_sim.sc64_joint.return_study "$LOG" "$PATHS" --safe25
 ```
 
+### Separate projection traffic from status and transfer time
+
+Run [projection_control.py](projection_control.py) against the expanded mixed and quiet records. Use a new output path. This schedules the same resident PI requests from their original first issue tick, postponing the initial list until the final resident join. It keeps the original post-to-poll budget after that delayed publication. Only the projection interval in each delayed run is a matched control. The delayed list, subsequent observed HEAD and ultimate expert ACK ensure that the control still completes. Their absolute completion time has no performance interpretation.
+
+```sh
+python3 -B -m "$P.projection_control" "$ROOT" "$B" "$EXTENDED/events.json" "$DEFERRED" --run
+python3 -B -m "$P.projection_control" "$ROOT" "$B" "$EXTENDED/events.json" "$DEFERRED"
+```
+
+The independent demand breakdown uses the original mixed records. Count every tick from the start of the first demand publication through the last joined expert byte. `outside_wire` is the interval inside the PI issue-to-join window before launch and after the last strobe, including any simulated work. `other` includes mandatory gaps and the non-skippable part of idle groups. `wait` is the remaining part of those groups. `catchup` includes the inter-read gap before each extra poll. `sample` includes the regularly scheduled reads. Each layer must sum exactly to its measured span. All durations use 100 MHz ticks.
+
 ## Observe a split PI transfer during a failed SD read
 
 Build with `--capacity decode --replay --follow --return-study --list25`. In the project checkout, run the shared driver on the native build. Set `$B` to its absolute build path. To compare the shorter buffer set `$SHORT` to a second build with `decode-short` in place of `decode`. Use a fresh path for the reference JSON. The repeat report contains only differing cases and all aggregate metrics. For an original-timing control, retain the same 14 KiB buffer and omit `--list25`. Run the same `--run` command on that build, then require the observed 25 MHz aperture using `--sample-ns 20` when reducing. The control still includes predecode and the same compact continuation code.
