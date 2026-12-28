@@ -10,7 +10,6 @@ import sys
 from types import ModuleType, SimpleNamespace
 
 import torch
-from tokenizers import Tokenizer
 
 STUDIO = "/Volumes/sNVM/workspaces/Tensor64"
 BASE_SOURCE = "424a78ba6e3b0287ba7a61398961bfc6c948e10b"
@@ -94,6 +93,7 @@ def validate(arm, step, expected, receipt, state):
 
 
 def english(lm):
+    from tokenizers import Tokenizer
     scorer = module("english_score", "pkg-launch/experiments/english_score.py",
                     "75ea369bf0b5fd9fd99866d6d4c3e027ee2a3aad997bac93fda2bea7d76ebeac")
     data = "/srv/wNVM/t64"
@@ -150,7 +150,18 @@ def save(folder, name, meta, result):
         output.write("\n")
 
 
+@torch.no_grad()
+def round_channel_gates(net, qat):
+    """Change only the 24 elementwise gate projections on the loaded CPU model."""
+    weights = [b.attention.gate_weight for b in net.dense]
+    if len(weights) != 24 or any(w.shape != (512, 512) or w.dtype != torch.float32 for w in weights):
+        raise ValueError("Expected all 24 original S5 channel gate matrices")
+    for weight in weights:
+        weight.copy_(qat.fake_w4(weight))
+
+
 def main():
+    from tokenizers import Tokenizer
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arm", required=True, choices=[*REFINEMENTS, *COMPASS])
     parser.add_argument("--step", required=True, type=int)
@@ -159,10 +170,14 @@ def main():
     codec = parser.add_mutually_exclusive_group()
     codec.add_argument("--lexical-w4", action="store_true")
     codec.add_argument("--lexical-w8", action="store_true")
+    codec.add_argument("--gate-w4", action="store_true",
+                       help="Round only S5 channel gate weights. Biases and KV are unchanged.")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check-cpu", action="store_true")
     mode.add_argument("--out", type=Path)
     args = parser.parse_args()
+    if args.gate_w4 and args.arm != "s5-channel":
+        parser.error("Gate-only W4 requires the unmodified s5-channel export")
     compass = args.arm in COMPASS
     if compass and (args.panel != "visitor32" or args.lexical_w4 or args.lexical_w8):
         parser.error("Compass uses the ordinary Visitor32 comparison only")
@@ -217,6 +232,11 @@ def main():
     if getattr(model, "VOCAB", net.embedding.num_embeddings) != vocab.size:
         raise ValueError("Native head and vocabulary disagree")
     net.load_state_dict(state.pop("model"), strict=True)
+    if args.gate_w4:
+        qat = module("l1.qat", "work/trainer_core/l1/qat.py",
+                     "9c78f349185b3e6ab1022a846c5ff5c24436dae1246506a777e2f9256d565a3c",
+                     "ac691e680abb26c074ba8a92358664cff98c3ef9")
+        round_channel_gates(net, qat)
     if args.lexical_w4 or args.lexical_w8:
         if args.export_sha256 != "b08fbff3a8ccc536f7d2d49eb18d34369997f92d7657ad6569b186fbf9204655":
             raise ValueError("The width-64 codec test requires frozen 787")
@@ -272,6 +292,8 @@ def main():
                 tokenizer_sha256=token_sha, manifest_sha256=state["data_sha"], precision="bf16")
     if compass:
         meta["data_digest"] = receipt["data_digest"]
+    if args.gate_w4:
+        meta["gate_codec"] = "w4-8x64-q15"
     if args.lexical_w4 or args.lexical_w8:
         meta["lexical_codec"] = "x5r-w4" if args.lexical_w4 else "n1-w8"
     if args.panel == "english":

@@ -152,6 +152,19 @@ if __name__ == "__main__":
                 group["lr"] = .0016 / 256
             opt.step()
             assert all(apart(p).all() and p.isfinite().all() for p in matrices)
+            if gates == 512:
+                import runpy
+                from experiments.stream_klm import round_channel_gates
+                qat = SimpleNamespace(**runpy.run_path(str(L1 / "qat.py")))
+                before = {k: p._version for k, p in net.named_parameters()}
+                reference = [qat.fake_w4(w.detach()) for w in matrices]
+                assert all(not torch.equal(w, r) for w, r in zip(matrices, reference))
+                round_channel_gates(net, qat)
+                changed = {k for k, p in net.named_parameters() if p._version != before[k]}
+                assert changed == {f"dense.{i}.attention.gate_weight" for i in range(24)}
+                assert all(torch.equal(w, r) for w, r in zip(matrices, reference))
+                with torch.no_grad():
+                    assert net(ids, seg, pos)[0][0][..., 2:v.size].isfinite().all()
         print(*initial)
         sys.exit()
     original = digest(body)
