@@ -1852,7 +1852,11 @@ class Transport(unittest.TestCase):
 
 class Capture(unittest.TestCase):
     def setUp(self):
-        directory = tempfile.TemporaryDirectory(prefix="q8-capture-test-", dir=Path.cwd())
+        # On Studio avoid sending synthetic ROM and USB fixtures through the
+        # shared checkout watchers. Other hosts retain a caller-owned path.
+        work = Path("/Volumes/sNVM/agent-work")
+        directory = tempfile.TemporaryDirectory(prefix="q8-capture-test-",
+                                                dir=work if work.is_dir() else Path.cwd())
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.images = {"idle": b"synthetic idle", "reduce": b"T64STATUS1T64WORK1reduce",
