@@ -1,4 +1,4 @@
-"""Bound a single ordered Q6 readout on the saved aligned-fused V8 witness."""
+"""Bound one ordered Q6 readout on a saved V8 witness."""
 from argparse import ArgumentParser
 from collections import Counter
 import json
@@ -109,7 +109,30 @@ def guarded_slots():
                 new_slots_required=0, new_reserved_bytes=0)
 
 
-def price(trace, panel):
+def strip_delta(steady, wire, bridge, saving):
+    """Replace only the work under a matched full successor and rejoin PI.
+
+    Exclude the 104→72 boundary and cold 72-row tail. The fixture does
+    not establish a new issue time, setup time or PI service for either.
+    """
+    total=Counter()
+    for s in steady:
+        service=wire*s["bytes"]/65520
+        available=s["lead"]+bridge
+        reduction=saving if s["bytes"]==65520 else 0
+        if s["work"]+bridge<=reduction:
+            raise ValueError("reduction exceeds available work")
+        total["matched"]+=int(s["bytes"]==65520)
+        total["gross"]+=reduction
+        before=max(0,service-available)
+        after=max(0,service-available+reduction)
+        total["exposed_before"]+=before
+        total["exposed_after"]+=after
+        total["net"]+=max(available,service)-max(available-reduction,service)
+    return dict(total)
+
+
+def price(trace, panel, pipeline=None):
     result = calendar(trace)
     steady = result.pop("steady")
     hz = result["hz"]
@@ -124,6 +147,14 @@ def price(trace, panel):
     rates = {"saved": first, "wide_disjoint_50": 65520*hz/50e6,
              "wide_shared_48_33": 65520*hz/48.33e6}
     trials = {}
+    if pipeline is not None:
+        from .v6_stream_price import PINS
+        if (pipeline["evidence"]!="MEASURED-PHYS" or pipeline["target"]!="v6-head-pipeline"
+                or pipeline["rom_zhash"]!=PINS[pipeline["target"]] or pipeline["hz"]!=hz):
+            raise ValueError("expected matched V6HP pin and clock")
+        paired=pipeline["paired"]["a"]
+        savings={"median":paired["median"]["work"],
+                 "min":paired["ranges"]["work"][0],"max":paired["ranges"]["work"][1]}
     for key, wire in rates.items():
         # Each scenario uses a matched-rate late-issue comparator.
         trials[key] = {site: {"lead_count": lead, "residual_count": max(0, wire-lead),
@@ -142,6 +173,21 @@ def price(trace, panel):
                                             total_wire_count=loss["wire"]+wire,
                                             recoverable_5000_count=loss["recoverable_5000"],
                                             recoverable_infinite_count=loss["recoverable_infinite"])
+        if pipeline is not None:
+            variants={}
+            for name,saving in savings.items():
+                change=strip_delta(steady,wire,bridge,saving)
+                if abs(change["exposed_before"]-loss["exposed"])>0.01:
+                    raise ValueError("inconsistent PI endpoint")
+                head=result["readout_count"]+len(steady)*bridge+wire-first+loss["exposed"]
+                combined=change["net"]+trials[key]["after_final_dn6"]["net_250_count"]
+                variants[name]=dict(**change,work_saved_per_match=saving,
+                                    signed_baseline_ms=head*1000/hz,
+                                    strip_only_ms=(head-change["net"])*1000/hz,
+                                    strip_saved_ms=change["net"]*1000/hz,
+                                    with_first_overlap_ms=(head-combined)*1000/hz,
+                                    combined_saved_ms=combined*1000/hz)
+            trials[key]["pipeline"]=variants
     result.update(placement=guarded_slots(), clocks=clocks, signed_bridge_per_full_count=bridge,
                   signed_head_count=result["readout_count"]+307*bridge,
                   optimistic_two_band_missing_count=max(0,2*first-(t["prep_end"]-t["last_expert_ack_end"])),
@@ -153,10 +199,19 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("panel", type=Path)
     parser.add_argument("trace", type=Path, nargs="+")
+    parser.add_argument("--pipeline", type=Path,help="V6HP physical score. Include matched work sensitivity.")
     args = parser.parse_args()
     panel = json.loads(args.panel.read_text())
-    print(json.dumps([price(json.loads(path.read_text()),panel) for path in args.trace],
-                     indent=2, sort_keys=True))
+    pipeline=json.loads(args.pipeline.read_text()) if args.pipeline else None
+    rows=[price(json.loads(path.read_text()),panel,pipeline) for path in args.trace]
+    if pipeline is not None:
+        metrics={f"{r['reader']}_{rate}_{variant}_{k}":v for r in rows for rate,t in r["trials"].items()
+                 for variant,values in t["pipeline"].items() for k,v in values.items()}
+        rows=dict(evidence="SIM-CONDITIONAL",rows=rows,metrics=metrics)
+    print(json.dumps(rows, indent=2, sort_keys=True))
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.100
 
 
 if __name__ == "__main__":

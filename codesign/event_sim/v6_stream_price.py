@@ -12,6 +12,8 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "v6-head-pipeline": "20120fec75aff7054cf6894ef5d15c137ee28a8108df144efccb3bac7777533d",
+    "v6-value-pipeline": "9062bd80f7394d7356710e4ad9ebe2a28ce5a46b09679cd9fa9157f0fde805e3",
     "haidass-prefix-panel": "e296fc3e9f27637f7ba3a99b1d05d9073f3094727b038948655bbdc8f0b204c6",
     "haidass-prefix-row": "d27865855978a53126146b78e89097d40a61a70e48791f165853a5e1f7461f63",
     "v6-value-ordered": "8b03f1b613d4caa0b893604a064a44f3cc771bc58776130bc523b06e856648dc",
@@ -452,9 +454,63 @@ def value_panel(r):
                       "resident band. No SP. PI samples at start and end do not locate the completion edge.")
 
 
-def value_multi_panel(r, *, decode=False, ordered=False):
+def head_pipeline(r):
+    """Pair the same signed head and LEN in neighboring orders."""
+    impls,arms="dppddppdpddppddp","iiiiaaaaaaaaiiii"
+    plan=r["plan"]
+    rows=r["cases"]
+    if (r["terminal"]!="V6HP,END,mode=image_c,cases=16,errors=0,restored=1"
+            or len(r["profiles"])!=16 or len(rows)!=16
+            or tuple(plan[k] for k in ("impl","arms","rows","tiles","cart","dram"))
+            !=(impls,arms,104,39,0x100a1000,0x00600040)):
+        raise ValueError("wrong V6HP profile or geometry")
+    terms=("issue","prime","body","drain","epilogue","work","tail","total","setup","imem")
+    marks=("start","work_start","prime_end","tail_start","sp_end","work_end","end")
+    for i,(c,impl,arm) in enumerate(zip(rows,impls,arms,strict=True)):
+        stamp=c["stamp"]
+        t=[(stamp[k]-stamp["start"])%2**32 for k in marks]
+        intervals=[y-x for x,y in zip(t,t[1:])]
+        if ((c["id"],c["shape"],c["scale"],c["impl"],c["arm"],c["warm"],c["bytes"],c["tiles"])
+                !=(i,"head6","signed",impl,arm,int(i>0),65520 if arm=="a" else 0,39)
+                or intervals!=[c[k] for k in (*terms[:5],"tail")] or min(intervals)<=0
+                or c["work"]!=t[5]-t[1] or c["total"]!=t[6] or t[6]>=2**31
+                or not 0<c["imem"]<c["setup"] or not c["check"]["ok"]
+                or (c["check"]["raw"],c["check"]["logits"])!=(312,104)
+                or c["pi"]["wr_len"]!=max(0,c["bytes"]-1)):
+            raise ValueError(f"inconsistent V6HP at {i}")
+    clocks,paired,metrics={},{},{}
+    for arm in "ia":
+        def ids(impl):
+            return [i for i,c in enumerate(rows) if c["arm"]==arm and c["impl"]==impl]
+        for impl in "dp":
+            indices=ids(impl)
+            clock=clocks[impl+arm]={k:median(rows[j][k] for j in indices) for k in terms}
+            clock["busy_at_work_end"]=sum(bool(rows[j]["pi"]["last"]&3) for j in indices)
+            metrics.update({impl+arm+"_"+k:v for k,v in clock.items()})
+        pairs=list(zip(ids("d"),ids("p"),strict=True))
+        if any(abs(a-b)!=1 for a,b in pairs):
+            raise ValueError("head pairs not adjacent")
+        d=paired[arm]=deltas(rows,terms,pairs,skip=int(arm=="i"))
+        metrics.update({arm+"_saved_"+k:v for k,v in d["median"].items()})
+        metrics[arm+"_wins"]=sum(x["total"]>0 for x in d["pairs"] if x["included"])
+        metrics[arm+"_saved_us"]=d["median"]["total"]*1e6/HZ
+    metrics["logits"]=sum(c["check"]["logits"] for c in rows)
+    metrics["raw"]=sum(c["check"]["raw"] for c in rows)
+    return dict(cases=rows,paired=paired,clocks=clocks,metrics=metrics,
+                estimator="Adjacent dual minus strip pairs, excluding only the first idle pair after boot.",
+                scope="Signed 104-row consumer with independent 65520-byte PI. IMEM is within external setup. "
+                      "Consumer segments sum to work and issue plus work plus tail equals total. "
+                      "The stream, output selection and last 72 rows require separate measurements.")
+
+
+def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False):
     """Mirrored comparisons within one linked layout and one transfer state."""
-    if ordered:
+    if pipeline:
+        prefix,impls="V6VP","cp"
+        order="ci pi ca pa pa ca pi ci".split()
+        contrasts=(("expand","c","p"),)
+        scope="Compiler pair vs SP FP32 expansion. IMEM and lookup setup included in work."
+    elif ordered:
         prefix,impls="V6Y","tcsn"
         order="ti ci si ni ta ca sa na na sa ca ta ni si ci ti".split()
         contrasts=(("compiler","t","c"),("spaced","t","s"),("signed","t","n"))
@@ -484,6 +540,14 @@ def value_multi_panel(r, *, decode=False, ordered=False):
                 or [c["issue"],c["work"],c["tail"]]!=[y-x for x,y in zip(edges,edges[1:])]
                 or edges[-1]!=c["total"] or any(x>=y for x,y in zip(edges,edges[1:]))):
             raise ValueError(f"changed {prefix} observation at {j}")
+        if pipeline:
+            sp=c["sp"]
+            enabled=impl=="p"
+            if ((sp["id"],sp["batches"],sp["in"],sp["out"],sp["code"],sp["lut"])
+                    !=(j,96*enabled,52224*enabled,196608*enabled,632*enabled,1024*enabled)
+                    or sp["guard_bad"] or sp["words_bad"] or sp["idle"]!=1
+                    or not 0<=sp["setup"]<c["work"] or bool(sp["setup"])!=enabled):
+                raise ValueError("wrong V6VP SP expansion")
     terms=("work","total","issue","tail")
     details,clocks,metrics={},{},{}
     def pairs(a,b):
@@ -820,7 +884,11 @@ def folded_hint(r):
 
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-router-hint":
+    if mode=="v6-head-pipeline":
+        result=head_pipeline(r)
+    elif mode=="v6-value-pipeline":
+        result=value_multi_panel(r,pipeline=True)
+    elif mode=="v6-router-hint":
         result=folded_hint(r)
     elif mode in ("v6-early-router","v6-router-layout"):
         result=early_router_panel(r,layout=mode=="v6-router-layout")

@@ -174,6 +174,29 @@ class Stream(unittest.TestCase):
         with self.assertRaises(ValueError):
             haidass_panel(runner.logs.verify(TARGET,receipt(False)))
 
+    def test_head_pipeline_pair_order_and_optional_overlap(self):
+        from scripts.test_v6_head_pipeline import receipt,runner,TARGET
+        from .v6_stream_price import head_pipeline
+        r=runner.logs.verify(TARGET,receipt())
+        score=head_pipeline(r)
+        self.assertEqual(score["metrics"]["logits"],1664)
+        self.assertEqual([p["ids"] for p in score["paired"]["a"]["pairs"]],[[4,5],[7,6],[9,8],[10,11]])
+        self.assertEqual(score["metrics"]["a_saved_total"],0)
+        r["cases"][6]["stamp"]["prime_end"]+=1
+        with self.assertRaises(ValueError):
+            head_pipeline(r)
+
+    def test_value_pipeline_setup_lives_in_work(self):
+        from scripts.test_v6_value_pipeline import receipt,runner,TARGET
+        from .v6_stream_price import value_multi_panel
+        r=runner.logs.verify(TARGET,receipt())
+        price=value_multi_panel(r,pipeline=True)
+        self.assertEqual(price["metrics"]["logits"],512)
+        self.assertEqual(price["clocks"]["p"]["active"],r["cases"][3]["work"])
+        r["cases"][1]["sp"]["out"]+=64
+        with self.assertRaises(ValueError):
+            value_multi_panel(r,pipeline=True)
+
     def test_ordered_value_pricing(self):
         from scripts.test_v6_value_q8 import receipt,runner
         from .v6_stream_price import value_panel
