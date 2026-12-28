@@ -736,8 +736,9 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,deco
     if decode_value:
         if reader!="body" or not panel4:
             raise ValueError("use ordered V with measured post-attention router")
+        layout="blocked" if decode_value in projection.VALUE_LAYOUTS else "physical"
         setup["projection_clock"]=projection.with_decode_value(
-            setup["projection_clock"],read(value/"exact/decode/ordered/physical/score.json"),decode_value)
+            setup["projection_clock"],read(value/"exact/decode/ordered"/layout/"score.json"),decode_value)
     forecast=root/("early/folded/proxy" if folded else "early/proxy")/f"early-{reader}.tsv"
     prior=read(admission)
     train=p.trial.inputs(base)
@@ -765,7 +766,8 @@ def main():
     ap.add_argument("--folded",action="store_true",help="folded W8 prefetch hints, actual router unchanged")
     ap.add_argument("--panel4",action="store_true",help="charge cold packed FP32 post-attention router")
     ap.add_argument("--workers",type=int,default=4)
-    ap.add_argument("--decode-value",choices=("t","c","s","n"),help="V6Y exact FP32 value implementation")
+    ap.add_argument("--decode-value",choices=("t","c","s","n","native","stripe32"),
+                    help="V6Y or V6VB exact FP32 value implementation")
     ap.add_argument("--kv-mode",choices=tuple(projection.position.MODES),help="V6PA rotary and matched reader")
     ap.add_argument("--smoke",action="store_true")
     ap.add_argument("--out",type=Path)

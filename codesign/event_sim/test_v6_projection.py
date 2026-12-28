@@ -85,6 +85,39 @@ class Schedule(TestCase):
         with self.assertRaises(ValueError):
             p.with_value_pair(fixture("a12"),obs)
 
+    def test_one_layout_for_both_phases(self):
+        def clock(cost,n):
+            return dict(idle=cost,active=cost+18,work_delta=18,bytes=p.V8,rows=n)
+        common=dict(evidence="MEASURED-PHYS",hz=46875000)
+        pf=dict(common,rom_zhash=PINS["v6-value-prompt"],
+                clocks=dict(t=clock(8000,1),b=clock(7400,1),m=clock(13000,2),s=clock(12000,2)))
+        dc=dict(common,rom_zhash=PINS["v6-value-block"],clocks=dict(c=clock(8200,1),b=clock(7300,1)))
+        host=dict(norm=15,rope_and_kv=7,router=33,residual_norm=20)
+        def run(cal,n):
+            return p.projection(cal,3,lambda size:(4,size//8,9),n,1,[7,6,4],host,emit=True)
+        for mode,one,two,decode in (("native",8000,13000,8200),("stripe32",7400,12000,7300)):
+            prompt=p.with_value_pair(fixture(),pf,mode)
+            single=p.with_decode_value(fixture(),dc,mode)
+            p.check_value_layout(prompt["prompt_value"],single["decode_value"])
+            for n in (1,2,3,32,43):
+                r=run(prompt,n)
+                self.assertEqual(r["wall"]["attn8"],4*((n//2)*two+(n%2)*one)+18*r["stats"]["v_paired"])
+                self.assertEqual(r["wall"]["v_scatter"],n*4*240)
+                self.assertEqual(r["stats"]["pi_bytes"],p.LAYER)
+            r=run(single,1)
+            self.assertEqual(r["wall"]["attn8"],4*decode+18*r["stats"]["v_paired"])
+            with self.assertRaises(ValueError):
+                p.check_value_layout(prompt["prompt_value"],None)
+            with self.assertRaises(ValueError):
+                p.check_value_layout(prompt["prompt_value"],dict(single["decode_value"],mode="c"))
+        with self.assertRaises(ValueError):
+            p.with_value_pair(fixture(),dc,"stripe32")
+        with self.assertRaises(ValueError):
+            p.with_decode_value(fixture(),pf,"native")
+        with self.assertRaises(ValueError):
+            p.check_value_layout(p.with_value_pair(fixture(),pf,"native")["prompt_value"],single["decode_value"])
+        p.check_value_layout(dict(mode="m"),dict(mode="c"))
+
     def test_physical_owners_and_pages(self):
         plan=p.plan()
         self.assertEqual(plan["starts"][0],0x1900000)

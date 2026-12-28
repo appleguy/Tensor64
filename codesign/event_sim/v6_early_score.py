@@ -111,6 +111,7 @@ def charge_fills(turns,prompts,fills):
 
 
 def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None,against=(),judgments=None):
+    from .v6_projection import check_value_layout
     tag,impl,grade_id=packet.ARMS[reader]
     grade=packet.judged(root.parents[4]/"broad64-20261227"/("v8-"+grade_id),reader)
     if judgments is not None:
@@ -138,6 +139,7 @@ def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None,again
         for name in dict.fromkeys(("fixed",*data["policies"])):
             donors=data["policies"][name]
             arm,dec,m=facts(donors[donor],donor)
+            check_value_layout(pf.get("prompt_value"),dec.get("decode_value"))
             if dec["lengths"]!=reference["lengths"] or m["pi_MB"]!=orig["pi_MB"]:
                 raise ValueError("changed histories or logical PI bytes")
             deltas=[]

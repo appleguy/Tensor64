@@ -157,34 +157,50 @@ def calibration(body, scale="s", value=None, impl=None, bases=None, *, long_firs
                 long_first=long_first,body_rom=body["rom_zhash"])
 
 
+VALUE_LAYOUTS = ("native", "stripe32")
+
+
 def with_decode_value(cal,obs,mode="c"):
     """Use an exact four-chain decode clock, leaving prompt and math identity intact."""
-    panel(obs,"v6-value-ordered")
-    if (cal["value"]!="t" or "prompt_value" in cal or mode not in ("t","c","s","n")
+    matched=mode in VALUE_LAYOUTS
+    panel(obs,"v6-value-block" if matched else "v6-value-ordered")
+    if (cal["value"]!="t" or "prompt_value" in cal or mode not in ("t","c","s","n",*VALUE_LAYOUTS)
             or obs.get("hz")!=46875000):
         raise ValueError("ordered single-input FP32 V required")
-    v=obs["clocks"][mode]
+    key={"native":"c","stripe32":"b"}.get(mode,mode)
+    v=obs["clocks"][key]
     if v["rows"]!=1 or v["bytes"]!=V8 or min(v["idle"],v["active"])<=0:
-        raise ValueError("wrong V6Y band")
+        raise ValueError("wrong ordered V band")
     return dict(cal,decode_value=dict(mode=mode,rom=obs["rom_zhash"],clock=v))
 
 
 def with_value_pair(cal,obs,mode="m",copy_MB_s=100):
     """Prefill-only clock. Both arms hold the next PI poll until both rows finish."""
-    panel(obs,"v6-value-multi")
-    if (cal["value"]!="t" or "decode_value" in cal or mode not in ("s","m") or copy_MB_s<0
+    matched=mode in VALUE_LAYOUTS
+    panel(obs,"v6-value-prompt" if matched else "v6-value-multi")
+    if (cal["value"]!="t" or "decode_value" in cal or mode not in ("s","m",*VALUE_LAYOUTS) or copy_MB_s<0
             or obs.get("hz")!=46875000):
         raise ValueError("paired prompt V requires the ordered FP32 reader")
-    for key,rows in (("t",1),(mode,2)):
+    single,pair={"native":("t","m"),"stripe32":("b","s")}.get(mode,("t",mode))
+    for key,rows in ((single,1),(pair,2)):
         c=obs["clocks"][key]
         if c["rows"]!=rows or c["bytes"]!=V8 or min(c["idle"],c["active"])<=0:
-            raise ValueError("incompatible V6U command")
+            raise ValueError("incompatible prompt V command")
     # Both control and candidate can scatter their final vectors from the
     # cache-disjoint slots. A zero rate requests the direct FP16 handoff
     # sensitivity, with conversion still charged once in rope_and_kv.
-    return dict(cal,prompt_value=dict(mode=mode,rom=obs["rom_zhash"],single=obs["clocks"]["t"],
-                     pair=obs["clocks"][mode],copy_MB_s=copy_MB_s,
+    return dict(cal,prompt_value=dict(mode=mode,rom=obs["rom_zhash"],single=obs["clocks"][single],
+                     pair=obs["clocks"][pair],copy_MB_s=copy_MB_s,
                      copy_count=ceil(512*46.875/copy_MB_s) if copy_MB_s else 0))
+
+
+def check_value_layout(prompt, decode):
+    """A single immutable V packet layout serves both phases of the request."""
+    left,right=((x or {}).get("mode") for x in (prompt,decode))
+    if left in VALUE_LAYOUTS or right in VALUE_LAYOUTS:
+        if (left!=right or prompt.get("rom")!=PINS["v6-value-prompt"]
+                or decode.get("rom")!=PINS["v6-value-block"]):
+            raise ValueError("mismatched prompt and decode V layouts")
 
 
 def color_pages(rows):

@@ -224,7 +224,8 @@ def export(result,arm):
               "c":"scalar FP32 inputs","t":"lookup FP32 inputs"}
         if result.get("decode_value"):
             variant=result["decode_value"]["mode"]
-            impl["t"]={"t":"table","c":"compiler pair","s":"spaced pair","n":"signed conversion"}[variant]+" · ordered FP32 inputs"
+            impl["t"]={"t":"table","c":"compiler pair","s":"spaced pair","n":"signed conversion",
+                       "native":"native compiler pair","stripe32":"32-row K-block stripes"}[variant]+" · ordered FP32 inputs"
             trace["decode_value"]=result["decode_value"]
         trace["model"]+=" · signed Q6 · expanded Q4 Q/K/O · V "+impl.get(p["value"],p["value"])
         if "kv_clock" in p:
