@@ -1,6 +1,7 @@
 """Exercise the real weight_mix code on small synthetic GGUF tensor records."""
 from enum import IntEnum
 import io
+import json
 from pathlib import Path
 import struct
 import sys
@@ -18,23 +19,32 @@ class Type(IntEnum):
     Q8_0 = 8
 
 
-def synthetic(kind):
+def synthetic(kind, one_value=False):
     """Build either source or the independent expected image, including offsets."""
     data = bytearray(1536)
-    data[:4] = b"GGUF"
+    data[:8] = b"GGUF\x03\x00\x00\x00"
     tensors = []
     for i in range(122):
         layer, slot = divmod(i, 10)
         is_v = slot == 4
         key = f"blk.{layer}.attn_v.weight" if is_v else f"other.{i}.weight"
-        use_q8 = kind == "Q8" or (kind == "V8" and is_v)
+        use_q8 = kind == "Q8" or (kind == "V8" and is_v and (not one_value or i == 4))
         dtype = Type.Q8_0 if use_q8 else (Type.Q6_K if slot == 0 else Type.Q4_K)
         size = {Type.Q4_K: 144, Type.Q6_K: 210, Type.Q8_0: 272}[dtype] * 16
+        shape = (4096,)
+        if one_value and i == 4:
+            shape = (768, 256)
+            size = {Type.Q4_K: 144, Type.Q8_0: 272}[dtype] * 3 * 256
         field = Record(offset=32 + i*12, parts=[Record(nbytes=4), Record(nbytes=8)])
         struct.pack_into("<IQ", data, field.offset, dtype, len(data) - 1536)
-        tensors.append(Record(name=key, shape=(4096,), n_elements=4096, field=field,
+        tensors.append(Record(name=key, shape=shape, n_elements=shape[0] * (256 if len(shape) == 2 else 1),
+                              field=field,
                               tensor_type=dtype, data_offset=len(data), n_bytes=size))
-        data.extend(bytes([i + 128*use_q8]) * size)
+        if one_value and i == 4 and use_q8:
+            for record in range(size // 34):
+                data.extend(struct.pack("<H", record) * 17)
+        else:
+            data.extend(bytes([i + 128*use_q8]) * size)
     return Record(data=data, data_offset=1536, alignment=32, tensors=tensors)
 
 
@@ -120,6 +130,37 @@ class ExportTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError, "byte 11"):
                 export.stream(fd, io.BytesIO())
         self.assertTrue(self.fs.image.closed)
+
+    def test_stripe32_cli_preserves_offsets_and_emits_manifest(self):
+        native = synthetic("V8", one_value=True)
+        expected = native.data
+        expected[:4] = b"V8S1"
+        at = native.tensors[4].data_offset
+        for band in range(4):
+            for start in (0, 32):
+                for group in range(24):
+                    for row in range(start, start + 32):
+                        original = (band * 64 + row) * 24 + group
+                        expected[at:at+34] = struct.pack("<H", original) * 17
+                        at += 34
+        sink, manifest = io.BytesIO(), io.StringIO()
+        with (patch.object(export, "IMAGE_BYTES", len(expected)),
+              patch.object(export, "VALUES", export.VALUES[:1]),
+              patch.object(Path, "resolve", lambda self, **_: self),
+              patch.dict(sys.modules, gguf=Record(GGUFReader=lambda kind, _: synthetic(kind, True))),
+              patch.object(sys, "stdout", Record(buffer=sink, isatty=lambda: False)),
+              patch.object(sys, "stderr", manifest)):
+            self.assertEqual(export.main(["Q4", "Q8", "--stripe32"]), 0)
+        self.assertEqual(sink.getvalue(), expected)
+        self.assertEqual(json.loads(manifest.getvalue()), dict(
+            magic="V8S1", layout="v8-v-q8_0-stripe32-v1", bytes=len(expected)))
+        self.assertFalse(hasattr(self.fs, "image"))
+
+    def test_tagged_publisher_rejects_unsupported_source_magic_before_output(self):
+        q4 = synthetic("Q4")
+        q4.data[:4] = b"V8S1"
+        with self.assertRaisesRegex(ValueError, "native GGUF"):
+            next(export.stripe32_segments(q4, synthetic("Q8")))
 
 
 if __name__ == "__main__":

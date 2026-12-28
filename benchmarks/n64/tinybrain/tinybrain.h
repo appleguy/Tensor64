@@ -26,8 +26,9 @@ static inline int tb_reply_budget(int prompt_tokens) {
     return prompt_tokens > 0 && prompt_tokens < TB_CONTEXT ? TB_CONTEXT - prompt_tokens : 0;
 }
 
-/* Supply the GGUF matching this build. Read exactly size bytes or return
- * nonzero. The callback must handle unaligned reads and destinations. */
+/* Supply the model matching this build. TB_V8 accepts native GGUF or V8S1
+ * (V-only stripe32). Read exactly size bytes or return nonzero. The
+ * callback must handle unaligned reads and destinations. */
 typedef int (*tb_reader)(uint32_t offset, void *dst, size_t size);
 int tb_init(tb_reader read_at);
 int tb_read(uint32_t offset, void *dst, size_t size);

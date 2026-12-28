@@ -1,4 +1,4 @@
-/* TinyBrainBot-360M-A75M-v6-Think, V8 mixed or publisher Q8_0 GGUF.
+/* TinyBrainBot-360M-A75M-v6-Think, V8 mixed or publisher Q8_0.
  * Portable reference path for the VR4300 and host. No heap, no model-sized
  * allocations. All offsets address one file via a synchronous reader. */
 #include "tinybrain.h"
@@ -13,7 +13,7 @@ enum {
     BAND = 128 * (D / GROUP) * BLOCK, SECTOR = 512, F32 = 0, Q8_0 = 8,
     Q4_K = 12, Q6_K = 14,
 #ifdef TB_V8
-    BODY_TYPE = Q4_K, TABLE_TYPE = Q6_K
+    BODY_TYPE = Q4_K, TABLE_TYPE = Q6_K, VALUE_STRIPE32 = -1
 #else
     BODY_TYPE = Q8_0, TABLE_TYPE = Q8_0
 #endif
@@ -30,6 +30,9 @@ static int down_type(int layer) {
 
 static int row_size(int type, int cols) {
     if (type == F32) return cols * 4;
+#ifdef TB_V8
+    if (type == VALUE_STRIPE32) type = Q8_0;
+#endif
     if (type == Q8_0) return cols / GROUP * BLOCK;
     return cols / 256 * (type == Q4_K ? 144 : 210);
 }
@@ -49,6 +52,9 @@ static uint8_t buffer[BAND + SECTOR] __attribute__((aligned(64)));
 static tb_reader reader;
 static const char *error;
 static int position, initialized;
+#ifdef TB_V8
+static int value_stripe32;
+#endif
 
 static int fail(const char *message) {
     if (!error) error = message;
@@ -133,7 +139,12 @@ static int tensor(uint32_t *addr, const char *name, int type, int cols, int rows
 static int bind_model(void) {
     static const char model_name[] = "TinyBrainBot-360M-A75M-v6-Think";
     if (tb_read(0, buffer, 1024)) return -1;
-    if (memcmp(buffer, "GGUF", 4) || u32(buffer+4) != 3 || u32(buffer+8) != 122 ||
+    int valid_magic = memcmp(buffer, "GGUF", 4) == 0;
+#ifdef TB_V8
+    const int has_stripe_magic = memcmp(buffer, "V8S1", 4) == 0;
+    valid_magic |= has_stripe_magic;
+#endif
+    if (!valid_magic || u32(buffer+4) != 3 || u32(buffer+8) != 122 ||
         u32(buffer+12) || u32(buffer+16) != 37 || u32(buffer+20) ||
         u32(buffer+130) != sizeof(model_name)-1 || u32(buffer+134) ||
         memcmp(buffer+138, model_name, sizeof(model_name)-1) ||
@@ -169,6 +180,9 @@ static int bind_model(void) {
         return fail("GGUF storage layout mismatch");
     if (tb_read(TB_GGUF_BYTES - 1, buffer, 1)) return -1;
     if (tb_vocab_init(VOCAB_OFFSET)) return fail("GGUF vocabulary error");
+#ifdef TB_V8
+    value_stripe32 = has_stripe_magic;
+#endif
     return 0;
 }
 
@@ -231,6 +245,8 @@ static inline float scale_of(const uint8_t *p) {
 #ifdef TB_V8
 #include "v8_blocks.h"
 #include "v8_affine.h"
+#include "v8_value_stripe32.h"
+static _Alignas(64) float value_lut[256];
 static tb_v8_input gate_input[TILE], down_input[TILE];
 #endif
 
@@ -287,6 +303,24 @@ struct matvec {
 #endif
 };
 
+#ifdef TB_V8
+_Static_assert((int)D == (int)TB_V8_V_COLS && KV % TB_V8_V_ROWS == 0
+               && BAND % TB_V8_V_BYTES == 0, "V stripe32 reader geometry");
+
+static void project_value_stripes(const uint8_t *data, const struct matvec *jobs,
+                                  int count, int base, int rows) {
+    for (int band = 0; band < rows; band += TB_V8_V_ROWS, data += TB_V8_V_BYTES) {
+        const int row = base + band;
+        int t = 0;
+        for (; t + 1 < count; t += 2)
+            tb_v8_value_two(data, value_lut, jobs[t].in, jobs[t+1].in,
+                            jobs[t].out + row, jobs[t+1].out + row);
+        if (t < count)
+            tb_v8_value_one(data, value_lut, jobs[t].in, jobs[t].out + row);
+    }
+}
+#endif
+
 /* A null destination is used only for the one-vector vocabulary scan. */
 static int project_as(uint32_t offset, int cols, int rows,
                       const struct matvec *jobs, int count, int type) {
@@ -332,6 +366,11 @@ static int project_as(uint32_t offset, int cols, int rows,
             if (tb_read(offset + retained, data + retained, span - retained))
                 return fail("Short projection band");
         }
+#ifdef TB_V8
+        if (type == VALUE_STRIPE32)
+            project_value_stripes(data + skip, jobs, count, base, n);
+        else
+#endif
         for (int j = 0; j < n; ++j) {
             const uint8_t *row = data + skip + j * stride;
             for (int t = 0; t < count; ++t) {
@@ -460,6 +499,11 @@ static int attention_rows(int layer, int count, int first) {
     for (int i = 0; i < count; ++i) jobs[i].out = tile[i].attn.k;
     if (project_as(l->k, D, KV, jobs, count, BODY_TYPE)) return -1;
     for (int i = 0; i < count; ++i) jobs[i].out = tile[i].attn.v;
+#ifdef TB_V8
+    if (value_stripe32) {
+        if (project_as(l->v, D, KV, jobs, count, VALUE_STRIPE32)) return -1;
+    } else
+#endif
     if (project_as(l->v, D, KV, jobs, count, Q8_0)) return -1;
     for (int i = 0; i < first; ++i) append_attention(layer, i, 0);
     if (first == count) return 0;
@@ -579,7 +623,13 @@ int tb_init(tb_reader read_at) {
     reader = read_at;
     initialized = 0;
     error = NULL;
+#ifdef TB_V8
+    value_stripe32 = 0;
+#endif
     if (bind_model()) return -1;
+#ifdef TB_V8
+    if (value_stripe32) tb_v8_value_lut(value_lut);
+#endif
     for (int i = 0; i < DIM / 2; ++i)
         frequency[i] = powf(10000.0f, -2.0f * i / DIM);
     initialized = 1;

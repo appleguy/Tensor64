@@ -32,7 +32,8 @@ $(BUILD_DIR)/tinybrain_v8.elf: $(V8_OBJS)
 $(BUILD_DIR)/v8_main.o: $(SOURCE_DIR)/main.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/prompts.h
 $(BUILD_DIR)/v8_sd_reader.o: $(SOURCE_DIR)/sd_reader.c $(SOURCE_DIR)/sd_reader.h $(SOURCE_DIR)/sectors.h
 $(BUILD_DIR)/v8_tinybrain.o: $(CORE_DIR)/tinybrain.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/vocab.h \
-                            $(CORE_DIR)/v8_blocks.h $(CORE_DIR)/v8_affine.h $(CORE_DIR)/v6_fp16_attention.h
+                            $(CORE_DIR)/v8_blocks.h $(CORE_DIR)/v8_affine.h $(CORE_DIR)/v6_fp16_attention.h \
+                            $(CORE_DIR)/v8_value_stripe32.h
 $(BUILD_DIR)/v8_vocab.o: $(CORE_DIR)/vocab.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/vocab.h
 $(V8_OBJS):
 	@mkdir -p $(dir $@)
