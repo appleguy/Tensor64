@@ -284,7 +284,7 @@ def preissue(previous, layer, method, pi, mix, projection_clock=None):
     if previous["layer"]+1 != layer:
         raise ValueError("predecessor lost")
     if projection_clock:
-        (part,)=projection.parts(layer,tuple(projection_clock["placement"]["virtual_bases"]))[0][2]
+        (part,)=projection.parts(layer,projection.addresses(projection_clock["placement"]))[0][2]
     else:
         (part,) = attention_cuts(layer,64)["qkv.0.pi"]
     fee = pi["launch"]+pi["join"]

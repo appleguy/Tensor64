@@ -348,7 +348,7 @@ def landing_hint(panel,proj,layer,role):
     """Return a single joined V6HL command at the matched fragment length."""
     if not role or not layer:
         return None
-    bases=tuple(proj["placement"]["virtual_bases"])
+    bases=projection.addresses(proj["placement"])
     if role in ("v","u"):
         split=len(next(s for kind,b,s in projection.parts(layer,bases) if kind=="v" and b==0))>1
         if role=="u" and not split:
@@ -638,7 +638,8 @@ def schedule(task):
                                        combine="original logical FP32 planes 0,1,2,3")
     if probe:
         decoded["row_checkpoint"]=dict(scope=probe,clock=data["split_clock"][CHECKPOINTS[probe][0]])
-    if case=="fixed" and "post_route" not in data["decode"]["projection_clock"]:
+    if (case=="fixed" and "post_route" not in data["decode"]["projection_clock"]
+            and "origins" not in data["decode"]["projection_clock"]["placement"]):
         target=data["reference"][KEY.format(donor)]
         actual=decoded["results"][KEY.format(donor)]["rows"]
         if actual!=target:
@@ -682,7 +683,8 @@ def execute(data,stream):
                 forecast_source=data["forecast_source"])
 
 
-def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,decode_value=None):
+def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,decode_value=None,
+           qkv_aligned=False):
     """Use exactly the readers and physical files in the three-arm comparison."""
     base=root.parents[3]
     weights=base.parent/"v6-weight-c128-20261227"
@@ -706,7 +708,7 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,deco
     setup.update(head_panel=read(root/"head/bounded/dual/score.json"),
                  signed_panel=read(packet/"active/score.json"),stream_panel=read(root/"banks/active/score.json"),
                  projection_clock=projection.calibration(read(root/"body/score.json"),"s",read(panel),impl,
-                                                         long_first=True))
+                                                         long_first=True,qkv_aligned=qkv_aligned))
     policies={configuration(c)[0] for c in cases}
     order_cal=None
     if any(schedule_parts(c)[1] for c in cases):
@@ -767,6 +769,7 @@ def main():
     ap.add_argument("--folded",action="store_true",help="folded W8 prefetch hints, actual router unchanged")
     ap.add_argument("--panel4",action="store_true",help="charge cold packed FP32 post-attention router")
     ap.add_argument("--workers",type=int,default=4)
+    ap.add_argument("--qkv-aligned",action="store_true",help="Page-align each QKV train and move O4–11")
     ap.add_argument("--decode-value",choices=("t","c","s","n",*projection.VALUE_LAYOUTS),
                     help="V6Y, V6VB or V6XP exact FP32 value implementation")
     ap.add_argument("--stripe-window",choices=("control","low"),
@@ -778,7 +781,8 @@ def main():
     if a.cost<0 or a.workers<1 or ("fixed" not in a.policies and not a.smoke):
         ap.error("use a nonnegative price, positive worker count and the fixed control")
     payload,control=inputs(a.root.resolve(),a.reader,a.cost,a.policies,a.workers,a.smoke,
-                           panel4=a.panel4,folded=a.folded,decode_value=a.decode_value)
+                           panel4=a.panel4,folded=a.folded,decode_value=a.decode_value,
+                           qkv_aligned=a.qkv_aligned)
     if a.kv_mode:
         opts=payload["decode"]
         opts["projection_clock"]=projection.position.install(opts["projection_clock"],a.root.resolve(),a.kv_mode)

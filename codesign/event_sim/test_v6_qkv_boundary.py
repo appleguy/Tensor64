@@ -1,6 +1,9 @@
 """QKV cart primitives and projection boundary tests without a benchmark tape."""
+import gzip
+import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from . import v6_qkv_boundary as boundary
 from . import v6_qkv_invalidate as inv
@@ -40,6 +43,70 @@ class TestQkvBoundary(unittest.TestCase):
             changed = dict(self.template, O0=[(0x1d02040, 0, inv.Q)])
             other = boundary.check_map(proposed, changed)
             self.assertFalse(any(r["common_translation"] for r in other["layers"]))
+
+    @staticmethod
+    def clock(aligned):
+        prep = {"prep":dict(act=20, setup=6)}
+        body = dict(evidence="MEASURED-PHYS",rom_zhash=proj.PINS["v6-body-scale"],
+                    details=dict(q2b10=prep,o=prep),
+                    clocks={k:dict(s=dict(bytes=inv.Q,idle=5000,work_delta=4))
+                            for k in ("q2b10","k10b1","o")})
+        return proj.calibration(body, long_first=True, qkv_aligned=aligned)
+
+    def test_shipped_placement_and_readers(self):
+        from . import v6_early_slates as e
+        from .v6_stream_price import hint_landing
+        from scripts.test_v6_hint_landing import TARGET, receipt, runner
+        panel = hint_landing(runner.logs.verify(TARGET, receipt()))
+        host = dict(norm=15,rope_and_kv=7,router=33,residual_norm=20)
+        pi = dict(launch=4,join=9,slope=1,after_length=0)
+        for aligned in (False, True):
+            cal = json.loads(json.dumps(self.clock(aligned), sort_keys=True))
+            placement = cal["placement"]
+            bases = proj.addresses(placement)
+            expected = boundary.aligned(relocate_l0=True) if aligned else boundary.current()
+            self.assertEqual(proj.plan(bases),placement)
+            if aligned:
+                self.assertEqual(placement["origins"],expected)
+                self.assertEqual(placement["k2"],expected[0]["K2"])
+            else:
+                self.assertNotIn("origins",placement)
+                self.assertEqual(bases,proj.mapping())
+            reads = moved = 0
+            for i, packet in enumerate(expected):
+                raw = proj.parts(i,bases)
+                self.assertEqual({boundary.key(k,b):p[0][0] for k,b,p in raw},packet)
+                hint = e.landing_hint(panel,cal,i,"v")
+                fragment = hint[0] if hint else None
+                if i:
+                    self.assertEqual(fragment[2:],raw[16][2][-1])
+                    moved += fragment[3]
+                    with patch.object(proj,"parts",wraps=proj.parts) as call:
+                        prev = dict(layer=i-1,terminal_window=inv.Q+13)
+                        self.assertEqual(e.joined.preissue(prev,i,"auto",pi,{},cal),("terminal",13))
+                        call.assert_called_once_with(i,bases)
+                # A prompt issues every packet once. Decode has Q0 and V0 prejoins after L0.
+                prompt = proj.projection(cal,i,lambda n:(4,n,9),2,2,[2]*3,host)
+                reads += prompt["stats"]["pi_reads"]
+                decode = proj.projection(cal,i,lambda n:(4,n,9),1,1,[1]*3,host,
+                                         slots=4,lift=bool(i),landing=fragment)
+                self.assertEqual(prompt["stats"]["pi_bytes"],proj.LAYER)
+                self.assertEqual(decode["stats"]["pi_bytes"]+decode["stats"]["landed_bytes"]
+                                 +bool(i)*inv.Q,proj.LAYER)
+            self.assertEqual(reads,458 if aligned else 472)
+            self.assertEqual(moved,11*inv.V if aligned else 7*inv.V+4*25600)
+
+    def test_runner_streams_dependencies(self):
+        from . import v6_resource_run as runner
+        cal = self.clock(True)
+        with patch.object(runner.subprocess,"run") as launch:
+            runner.remote("prefill",dict(projection_clock=cal),b"")
+        data = launch.call_args.kwargs["input"]
+        self.assertEqual(len(data)-8,int.from_bytes(data[:8],"little"))
+        payload = json.loads(gzip.decompress(data[8:]))
+        for module in (inv, proj, boundary):
+            self.assertIn(module.__name__,payload["modules"])
+        self.assertEqual(payload["inputs"]["projection_clock"]["placement"],cal["placement"])
 
     def test_cart_conflicts(self):
         for wrong in (proj.PROGRAM[0], proj.END - 512, proj.RETAIN_END - 512,

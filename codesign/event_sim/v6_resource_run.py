@@ -134,6 +134,7 @@ def main():
     parser.add_argument("--v-pair-impl",choices=("m","s","native","stripe32","scheduled"),default="m")
     parser.add_argument("--v-copy-rate",type=float,default=100,help="FP32 scatter MB/s, zero for direct append")
     parser.add_argument("--long-first", action="store_true", help="Issue the larger part of a cut band first")
+    parser.add_argument("--qkv-aligned", action="store_true", help="Page-align each QKV train and move O4–11")
     parser.add_argument("--signed", type=Path, help="V6X signed down activation and setup and prefill work")
     parser.add_argument("--signed-bank", choices=("s","d"), default="d")
     parser.add_argument("--pair", type=Path, help="Matched PI-idle V6M dual Q4 prompt pairs")
@@ -162,7 +163,7 @@ def main():
     packet = inputs(directory, args.job, line_rates=args.line_rates, paired=args.paired,
                     routes=args.routes, lengths=args.lengths)
     packet["reader"]=args.reader
-    if (args.value or args.long_first or args.reader in ("value","a12")) and not args.body:
+    if (args.value or args.long_first or args.qkv_aligned or args.reader in ("value","a12")) and not args.body:
         parser.error("ordered V or split issue needs a complete body plan")
     expected={"value":"rsp","a12":"a12"}.get(args.reader)
     if expected!=(args.impl if args.impl in ("rsp","a12") else None) or (expected and not args.value):
@@ -173,7 +174,7 @@ def main():
             parser.error("V6D requires its matching free body routes and V6B ledger")
         packet["projection_clock"]=calibration(read(args.body),args.scale,
                      read(args.value) if args.value else None,args.impl if args.value else None,
-                     long_first=args.long_first)
+                     long_first=args.long_first,qkv_aligned=args.qkv_aligned)
     if args.kv_mode:
         packet["projection_clock"]=position.install(packet.get("projection_clock"),directory,args.kv_mode)
     if args.v_pair:

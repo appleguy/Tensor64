@@ -7,6 +7,7 @@ lease on its own: the CPU must also perform its priced join.
 from collections import Counter
 from functools import lru_cache
 from math import ceil
+from operator import itemgetter
 
 from .pi_cuts import pi_cuts
 from .v6_stream_price import PINS
@@ -23,6 +24,8 @@ PAGE = 131072
 Q4 = 64*3*148
 V8 = 64*24*34
 ROWS = (("q",12), ("k",4), ("v",4), ("o",12))
+BANDS = tuple(f"{role.upper()}{i}" for role,n in ROWS for i in range(n))
+_band_addresses = itemgetter(*BANDS)
 LAYER = 28*Q4+4*V8
 SHAPES = {(2,"q",10):"q2b10",(10,"k",1):"k10b1"}
 PRIOR_V = 64*768//32*583//2
@@ -74,10 +77,18 @@ def mapping(start=START):
     return tuple(offsets)
 
 
+def addresses(placement):
+    """Hashable legacy starts or exact Q/K/V/O band origins after JSON transfer."""
+    if "origins" in placement:
+        return tuple(map(_band_addresses,placement["origins"]))
+    return tuple(placement["virtual_bases"])
+
+
 @lru_cache(None)
 def parts(layer, bases=mapping()):
     """No single LEN crosses a 128 KiB page or another owner's bytes."""
-    base=bases[layer]
+    explicit=isinstance(bases[layer],tuple)
+    base=bases[layer][0] if explicit else bases[layer]
     spans=[]
     for role,n in ROWS:
         size=V8 if role=="v" else Q4
@@ -85,7 +96,9 @@ def parts(layer, bases=mapping()):
             # Keep the controller resident. The bottom 14 bands move by
             # exactly four pages. K2 is the sole out-of-order whole band.
             source=base
-            if layer==0 and (role=="q" or role=="k" and band<2):
+            if explicit:
+                source=bases[layer][len(spans)]
+            elif layer==0 and (role=="q" or role=="k" and band<2):
                 source-=START-RETAIN_END
             elif layer==0 and role=="k" and band==2:
                 source=K2
@@ -95,14 +108,18 @@ def parts(layer, bases=mapping()):
                 raise ValueError("bad projection packet")
             spans.append((role,band,pieces))
             base+=size
-    if base!=bases[layer]+LAYER or len(spans[0][2])!=1:
+    if (not explicit and base!=bases[layer]+LAYER) or len(spans[0][2])!=1:
         raise ValueError("first Q is not a valid lifted band")
     return tuple(spans)
 
 
 def plan(bases=mapping()):
-    if (len(bases)!=12 or bases[0]<START or bases[-1]+LAYER>END or
-            any(b%512 for b in bases) or any(a+LAYER>b for a,b in zip(bases,bases[1:]))):
+    explicit=bool(bases) and isinstance(bases[0],tuple)
+    if explicit:
+        if len(bases)!=12 or any(len(row)!=len(BANDS) or any(a%64 for a in row) for row in bases):
+            raise ValueError("invalid per-band origins")
+    elif (len(bases)!=12 or bases[0]<START or bases[-1]+LAYER>END or
+          any(b%512 for b in bases) or any(a+LAYER>b for a,b in zip(bases,bases[1:]))):
         raise ValueError("bad body placement")
     counts=Counter()
     starts=[]
@@ -123,13 +140,21 @@ def plan(bases=mapping()):
             extents.append([lo,hi])
     if sum(b-a for a,b in extents)!=12*LAYER:
         raise ValueError("incomplete expanded layout")
-    return dict(starts=starts,virtual_bases=list(bases),extents=extents,
-                program=list(PROGRAM),k2=K2,end=extents[-1][1],bytes=12*LAYER,
+    return dict(starts=starts,virtual_bases=starts if explicit else list(bases),extents=extents,
+                program=list(PROGRAM),k2=bases[0][BANDS.index("K2")] if explicit else K2,
+                end=extents[-1][1],bytes=12*LAYER,
                 slack_after=END-extents[-1][1],requests=dict(counts),
-                holes=extents[-1][1]-starts[0]-(AFTER_PROGRAM-PROGRAM[0])-12*LAYER)
+                holes=extents[-1][1]-extents[0][0]-(AFTER_PROGRAM-PROGRAM[0])-12*LAYER,
+                **(dict(origins=[dict(zip(BANDS,row)) for row in bases]) if explicit else {}))
 
 
-def calibration(body, scale="s", value=None, impl=None, bases=None, *, long_first=False):
+def calibration(body, scale="s", value=None, impl=None, bases=None, *, long_first=False,
+                qkv_aligned=False):
+    if qkv_aligned:
+        if bases is not None:
+            raise ValueError("choose either custom bases or the aligned QKV map")
+        from .v6_qkv_boundary import aligned
+        bases=addresses(dict(origins=aligned(relocate_l0=True)))
     if scale not in ("s","w"):
         raise ValueError("unknown body precision")
     panel(body,"v6-body-scale")
@@ -259,7 +284,7 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
         long_first=cal.get("long_first",False)
     use_rsp=cal["value"] in ("rsp","a12")
     joint=cal.get("decode_value",{}).get("joint")
-    for role,band,pieces in parts(layer,tuple(cal["placement"]["virtual_bases"])):
+    for role,band,pieces in parts(layer,addresses(cal["placement"])):
         n=qrows if role in ("q","o") else rows
         if n:
             pieces=tuple(sorted(pieces,key=lambda x:-x[1])) if long_first else pieces
