@@ -1,8 +1,8 @@
 """Independent fixtures for a bounded V8 arithmetic comparison."""
 import unittest
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock, patch
 
-from weight_affine_review import parse_route, read_tsv, review_set, score_answers
+from weight_affine_review import parse_route, read_tsv, review_set, route_rows, score_answers
 
 
 def reply(text, stop=True, token=4):
@@ -14,6 +14,26 @@ def paired(native, affine, panel="open"):
 
 
 class AffineReview(unittest.TestCase):
+    def test_prompt_and_decode_positions(self):
+        directory = MagicMock()
+        single = ",".join(["19,3,0,13"] * 12)
+        prompt = ",".join([single] * 3)
+        source = directory.parent / "routes" / "routes.tsv"
+        source.read_text.return_value = "\n".join(
+            f"STEP\tq\t4\t{mode}\t{i}\t{token}\t{pred}\t{route}"
+            for mode in ("matched", "free")
+            for i, token, pred, route in ((0, 22, 4, prompt), (1, 4, 7, single))
+        )
+        answers = {key: reply("answer") for key in ("Rm-q", "Rf-q")}
+        steps = {(key, i): value for key in answers
+                 for i, value in enumerate(((4, prompt), (7, single)))}
+        with patch("weight_affine_review.BASE", ("q",)), \
+             patch("weight_affine_review.panel", return_value=({"q": {"prompt": [20, 21, 22]}}, {})), \
+             patch("weight_affine_review.read_tsv", return_value=(answers, steps, [(1, 1, 0, 0, 0)])):
+            _, counts = route_rows(directory)
+        for stage, expected in (("prefill", (1, 3, 36)), ("decode", (1, 1, 12))):
+            self.assertEqual(tuple(counts[stage + "_" + k] for k in ("steps", "tokens", "layers")), expected)
+
     def test_ordered_experts_validate_each_token(self):
         raw = ",".join(["19,3,0,13"] * 24)
         self.assertEqual(parse_route(raw, 2)[-1], (19, 3, 0, 13))

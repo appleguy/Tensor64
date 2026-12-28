@@ -154,16 +154,19 @@ def route_rows(directory):
                 counts["free_decode"] += len(consumed) - 1
             for i, token in enumerate([prompt[-1]] + consumed[:-1]):
                 pred, route = steps[key, i]
-                groups = parse_route(route, 1 if i else len(prompt))
+                positions = 1 if i else len(prompt)
+                groups = parse_route(route, positions)
                 lines.append(f"STEP\t{name}\t4\t{mode}\t{i}\t{token}\t{pred}\t{route}")
                 if mode != "matched":
                     continue
                 history, original_pred, raw = native[key, i]
                 assert history == token
                 stage = "decode" if i else "prefill"
+                # One next-ID comparison per invocation, 12 routing decisions per input token.
                 counts[stage + "_steps"] += 1
+                counts[stage + "_tokens"] += positions
                 counts[stage + "_next_changed"] += pred != original_pred
-                control = parse_route(raw, 1 if i else len(prompt))
+                control = parse_route(raw, positions)
                 for a, b in zip(control, groups, strict=True):
                     counts[stage + "_layers"] += 1
                     counts[stage + "_ordered"] += a != b
