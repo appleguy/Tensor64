@@ -18,13 +18,13 @@ HALF = [(width, rot, frame) for width in WIDTHS
 ORDER = HALF + HALF[::-1]
 
 
-def read(rows, tag, keys, name=None):
+def read(rows, tag, keys, name=None, *, family="WIDE"):
     row = engine._pop(rows).split(",")
     values = fields(row[2:])
-    if (row[:2] != ["WIDE", tag] or values.pop("case", None) != name
+    if (row[:2] != [family, tag] or values.pop("case", None) != name
             or set(values) != set(keys.split())):
-        raise ValueError(f"{name}: invalid WIDE {tag}")
-    return {k: v if k == "mode" else uint(v, 32) for k, v in values.items()}
+        raise ValueError(f"{name}: invalid {family} {tag}")
+    return {k: v if k in ("mode", "layout") else uint(v, 32) for k, v in values.items()}
 
 
 def verify(lines):
