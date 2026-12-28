@@ -28,4 +28,12 @@ Use `python3 -B space_evidence.py "$PARENT" --mock short decode-short --spi shor
 
 The model uses mock MCU transactions and generated data. A model update is a sequence of transactions against simulated configuration memory. The bench does not supply the deployed CIC image or run actual MCU firmware. No hardware, package generator or programmer participates.
 
+## SDRAM direction control
+
+Add `--dq-pads` to the PAR and simulator invocations for the same option. This replaces the single registered SDRAM data-bus output enable with sixteen identically clocked bits and a separate tri-state expression per pad. It is independent of `--follow`. The no-continuation comparison uses `--capacity decode-short --dq-pads --replay` in the simulator and `decode-short "$TAG" --dq-pads --start 33` in the PAR command. The continuation comparison adds `--follow --list25` to both, plus `--return-study` in the simulator.
+
+The register logic preserves active-high polarity, clock and the existing WRITE test. The simulator checks all bits against the registered SDRAM command on each falling core edge after startup. It cannot establish relative edge timing at the pads. Repeat the [variable traffic](TRAFFIC.md) and [live seam](CONTINUATION.md) studies for the respective controller. A Verilator pass does not show where the FPGA placed those registers.
+
+Run [sdram_pins.py](sdram_pins.py) on the native build host, passing `name=path/to/impl1` arguments. The script reads only the existing MAP and TRACE reports. Inspect `dq_io` for all 16 pins and `groups` for the read, control and DQ output deadlines. Each group retains its scored count and errors along with the ten reported worst paths. Only the listed paths can be individually attributed. The single worst path for a DQ group can switch from enable to data across builds. Compare the group margins and the route details together.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
