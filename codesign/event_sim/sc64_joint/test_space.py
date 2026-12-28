@@ -133,13 +133,31 @@ class TestSpace(unittest.TestCase):
               ((3,5,2),(8,5,3),(104,7,0),(4276,5,0),(4500,7,1))]
         result,summary=phases([(0,data)],rows,233,4)
         self.assertEqual(summary["span"],0)
-        self.assertEqual([(x["before"],x["inside"],x["tail"]) for x in result],[(92,10,224)])
+        self.assertEqual([(x["before"],x["inside"],x["tail"]) for x in result],[(97,10,224)])
         with self.assertRaisesRegex(ValueError,"wait"):
             phases([(0,data)],rows,233,6)
         with self.assertRaisesRegex(ValueError,"extra"):
             phases([(0,data)],rows+[rows[-1]],233,4)
         with self.assertRaisesRegex(ValueError,"retirement"):
             phases([(0,data)],rows[:-1],233,4)
+
+    def test_independent_phase_readback(self):
+        from .sd_phase_reader import direct
+        raw=[0x8000,0,0x4003,0x6005,0xe060,0x104c,0xf0e0,0x8001,0x62ff]
+        case=dict(mode=233,initial_status=0x880a,status=0x8808+len(raw),raw=raw,
+                  sectors=[2],markers=[0,0x62ff])
+        x,=direct(case)["jobs"]
+        self.assertEqual((x["dat_rise"],x["dma_rise"],x["rx_first"],x["dat_fall"],x["head"]),
+                         (3,8,104,4276,4500))
+        self.assertEqual((x["before"],x["inside"],x["tail"]),(97,10,224))
+        for bad in (dict(initial_status=0x8808),dict(mode=203),dict(status=0xc811),
+                    dict(status=0x8810),dict(markers=[0,1]),dict(sectors=[3]),
+                    dict(sectors=[2,2]),dict(sectors=[True]),dict(sectors=[]),
+                    dict(raw=raw[:-1],status=0x8810),dict(raw=raw[:2]+[0xa001,6]+raw[3:],status=0x8812),
+                    dict(raw=raw[:4]+[0xf060]+raw[5:]),
+                    dict(raw=raw+[0xdfff]*(0x1800-0x808-len(raw)),status=0xb800)):
+            with self.subTest(fields=list(bad)), self.assertRaises(ValueError):
+                direct(dict(case,**bad))
 
     def test_extended_delta_keeps_full_markers(self):
         raw=[dict(index=i,kind=kind,ticks=t,value=value) for i,(kind,t,value) in enumerate(

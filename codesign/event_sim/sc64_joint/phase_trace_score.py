@@ -25,8 +25,9 @@ def phases(frames,words,mode,gap):
         for x in b["sd"]:
             dat,dma,fall=terminal(x)
             active=[next(pins) for _ in range(2+len(fall))]
-            rise=active[1]["tick"]
-            expected=[(5,2,active[0]["tick"]),(5,3,rise),(7,0,x["rx_first"])]
+            # State 2 is DAT busy. State 3 adds read DMA after setup.
+            rise,dma_rise=active[0]["tick"],active[1]["tick"]
+            expected=[(5,2,rise),(5,3,dma_rise),(7,0,x["rx_first"])]
             expected.extend((5,z,t) for z,t in fall)
             expected.append((7,1,x["head"]))
             instants=[]
@@ -46,11 +47,11 @@ def phases(frames,words,mode,gap):
                   before+mandatory+inside==dat-rise and tail>0,
                   "unaccounted DAT wait or early list completion")
             end=instants[3 if dat<=dma else 4]
-            est_before=instants[2]-instants[1]-4
+            est_before=instants[2]-instants[0]-4
             est_inside=end-instants[2]+4-mandatory
             est_tail=instants[-1]-instants[-2]
             history.append(dict(layer=layer,job=x["n"],slot=x["slot"],sectors=x["sectors"],
-                                price=x["price"],rise=rise,rx_first=x["rx_first"],dat=dat,dma=dma,
+                                price=x["price"],rise=rise,dma_rise=dma_rise,rx_first=x["rx_first"],dat=dat,dma=dma,
                                 commit=x["commit"],retirement=x["head"],visible=x["visible"],
                                 before=before,framing=mandatory,inside=inside,tail=tail,
                                 trace_before=est_before,trace_inside=est_inside,trace_tail=est_tail,
@@ -73,6 +74,8 @@ def phases(frames,words,mode,gap):
         stats[k+"_sum"]=sum(x[k] for x in history)
     stats["sectors"]=sum(x["sectors"] for x in history)
     stats["framing_sum"]=sum(x["framing"] for x in history)
+    stats["setup_min"]=min(x["dma_rise"]-x["rise"] for x in history)
+    stats["setup_max"]=max(x["dma_rise"]-x["rise"] for x in history)
     stats["extra_min"]=min(x["extra"] for x in history)
     stats["extra_max"]=max(x["extra"] for x in history)
     return history,stats
