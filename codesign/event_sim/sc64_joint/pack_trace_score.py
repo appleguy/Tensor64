@@ -11,14 +11,18 @@ from .signed_handoff_score import timeline,consume,check_case
 from .window_trace_score import PAD
 
 
+BASE={0:0x800,11:0x800,203:0x804,233:0x808,235:0x806}
+
+
 def decode(mode,status,raw):
     """Read only complete records within the index returned before disarming."""
-    compact=mode==203
-    base=0x804 if compact else 0x800
+    diagnostic=mode in (233,235)
+    compact=mode==203 or diagnostic
+    base=BASE.get(mode,0)
     n=len(raw)
     full=base+n in ((0x17ff,0x1800) if compact else (0x1800,))
     expected=base+n+(0x8000 if mode else 0)+(0x2000 if full else 0)
-    check(mode in (0,11,203) and (mode or not raw) and base+n<=0x1800 and
+    check(mode in BASE and (mode or not raw) and base+n<=0x1800 and
           status==expected and all(0<=v<=65535 for v in raw),"bad trace status or extent")
     out=[]
     i=at=0
@@ -26,9 +30,11 @@ def decode(mode,status,raw):
         start=i
         tag=raw[i]>>13
         delta=raw[i]&8191
-        at+=delta
         i+=1
-        if compact and tag<4:
+        if diagnostic and tag==7:
+            kind,value=7,delta>>12
+            delta&=4095
+        elif compact and tag<4:
             kind,value=5,tag
         elif compact and tag==6:
             kind,value=0,0
@@ -37,6 +43,10 @@ def decode(mode,status,raw):
                   "unknown or partial trace record")
             kind,value=tag,raw[i]
             i+=1
+        if diagnostic and kind==5 and value in (16,17):
+            check(delta>=4096,"redundant long phase")
+            kind,value=7,value-16
+        at+=delta
         if kind==0:
             check(delta>=PAD and value==0,"short or malformed time pad")
         elif kind==5:
@@ -81,16 +91,22 @@ def reconcile(head,bus,rows,complete):
                 time15_min=len(events)+len(frames),bound=bound if complete else None)
 
 
-def reduce(text,mode,series,tr,windows):
-    check(text.splitlines().count("HANDOFF_OK")==text.splitlines().count("FRAME_OK")==1 and not any(
+def readback(text,mode):
+    check(text.splitlines().count("FRAME_OK")==1 and not any(
           bad in text for bad in ("FAIL","%Error","MODEL fifo overflow")),"invalid capture")
     close,=records(text,"PCLOSE","mode status first end base words".split())
     values=records(text,"PHALF",("i","value"))
-    check(close["mode"]==mode and close["base"]==(0x804 if mode==203 else 0x800) and
+    check(close["mode"]==mode and close["base"]==BASE.get(mode) and
           len(values)==close["words"] and all(i==r["i"] for i,r in enumerate(values)),
           "wrong recording or read order")
     raw=[x["value"] for x in values]
     rows,full=decode(mode,close["status"],raw)
+    return close,raw,rows,full
+
+
+def reduce(text,mode,series,tr,windows):
+    check(text.splitlines().count("HANDOFF_OK")==1,"incomplete signed handoff")
+    close,raw,rows,full=readback(text,mode)
     head,_,bus,layers=timeline(text,series,windows,tr,marked=True)
     first=head["start"]["origin"]
     end,=records(text,"FRETURN","at jobs cmds slot".split())
@@ -100,7 +116,8 @@ def reduce(text,mode,series,tr,windows):
           end["cmds"]==series.plan["start"]%64+2*jobs and
           end["slot"]==(jobs+series.plan["start"])%64 and full==(mode==11),
           "unexpected saturation, ring phase or capture endpoint")
-    stats=reconcile(head,bus,rows,mode==203)
+    ordinary=[x for x in rows if x["kind"]!=7]
+    stats=reconcile(head,bus,ordinary,mode in (203,235))
     used=consume(series,head,bus,windows)
     size=0x1800-close["base"]
     stats.update(words=len(raw),remaining=size-len(raw),full=int(full),jobs=jobs,
@@ -114,7 +131,9 @@ def reduce(text,mode,series,tr,windows):
                  sectors=sum(q["sectors"] for b in [head,*bus] for q in b["sd"]),
                  late_commit=sum(q["late_commit"] for b in [head,*bus] for q in b["sd"]),
                  marker_tail=close["end"]-end["at"])
-    if mode==203:
+    if mode in (203,235):
+        stats["events"]=len(rows)
+        stats["bound"]+=sum(x["width"] for x in rows if x["kind"]==7)
         # All markers after the arm are identical independent PI writes.
         # Compare deltas against completed strobes, ignoring their common offset.
         ends=[t for b in bus for t in (b["start"]["origin"],b["close"]["end"])]

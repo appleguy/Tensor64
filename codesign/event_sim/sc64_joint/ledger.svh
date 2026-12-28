@@ -114,6 +114,13 @@ task ledger_suite;
         card.paid < 0 || card.paid > 100 || (!follow_mode && card.paid))
         $fatal(1, "invalid ledger header");
     card.lat = 500; card.gap = 4; card.ncr = 5; GAPNS = 450;
+    // Controlled short-frame intervention. The paired generator removes
+    // the same card clocks from the command's initial delay.
+    if ($test$plusargs("DEFER_TO_GAPS")) begin
+        if (handoff_file || !frame_mode || frame_layers!=1 ||
+                !(capture inside {203,233,235})) $fatal(1,"expected an isolated phase capture");
+        card.gap=20;
+    end
     if (frame_index==0 && !handoff_file) begin
         rset(6,0); rset(16,3); n64_reset = 1; #5000; unlock(); arm(6);
         prior = cyc;
