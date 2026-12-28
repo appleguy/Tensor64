@@ -51,9 +51,48 @@ python3 -B -m unittest "$P.test_ledger"
 
 The `LRX` field is the first `rx_write` byte seen on a falling core edge. It excludes the card's physical start token. `LIDLE` counts each original wait group's iterations, including zero. When a status result already satisfies the next wait, the fixture still pays any standalone gate or consumer and the transition into it. The remaining transition into idle and its status samples may then disappear. For a wait that runs, preserve the original total gap through the first poll. Use the `--prior` option of `ledger` with an earlier events.json to identify changes and test that changed records had intervening work. This compares the old recorded fields while permitting the new observations. To compare two new runs use `--match`, which checks every observed field.
 
+## Test a rank-boundary handoff
+
+Set `A` to the paired A12 advance trace, `T` to the rank-order A12 prices-trace.json and `TABLE` to its table.json. Build a ledger fixture at or after `03d63dbc6`. The default modes price separate commands and 100%, 50% or 0% retained startup.
+
+```sh
+export PYTHONPATH=.
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.rank_order" "$A" "$T" "$TABLE" "$B" "$RANK" --run
+python3 -B -m "$P.rank_order" "$A" "$T" "$TABLE" "$B" "$RANK"
+```
+
+[rank_order.py](rank_order.py) decodes the base-five depth index with two bits per logical rank, validates the exported serving permutation and checks that reordering preserves SD ranges, PI file cuts, route keys and the post-join suffix. On the layer with a cross-rank adjacency it adds a third schedule. Only one request bit in the descriptor changes. The host passes `+BREAK_AFTER=j` for the original predecessor ordinal when continuation is otherwise enabled. This does not force a hardware decision. The reducer requires all preceding SD records to match and exactly one lost continuation. The lookup arm pays the selector once, outside the traced interval. CPU arithmetic and output placement remain assumptions.
+
+## Issue the actual early list during projection reads
+
+Use a ledger fixture at or after `8f41971cc` and set `ROOT` to the existing resource-limits tree with A12 control prices, retained owners, folded forecasts, and fixed and wide4 traces under early/folded/priced. Use the 14 KiB build and a fresh output directory. The normal command path is selected with the continuation hint clear.
+
+```sh
+export PYTHONPATH=.
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.prefetch" "$ROOT" "$B" "$OUT" --run
+python3 -B -m "$P.prefetch" "$ROOT" "$B" "$OUT"
+```
+
+[prefetch.py](prefetch.py) reconstructs b01 step 1 from the shared `wide_issue`, bank-pricing and native export functions. It checks every reconstructed layer against the saved expert interval and cursor. It uses the Q/K/V/O addresses in `v6_projection.parts`, verifies each length and offset against the published projection spans, and omits the first Q band when the trace already moved it outside the layer. It keeps the given issue, work and join envelopes. The actual wire can extend a join. The paired quiet arm removes these projection transfers and keeps the same planned output HEAD sampling time. Both pay the list publication, controller and preparation delays.
+
+`+EARLY=n` permits the additional initial publication. Body transfers use rank 4 and cannot contribute bytes to expert ACK. For the expert fragments, prefix flag 1 initializes only a previously resident source. Flag 2 means that the current early list must write the data on SDRAM before it can be consumed. Flag 0 denotes a demand destination. Every early destination starts with inverted data. A complete status observation through all n jobs gates the first demand post and all expert PI. No individual early completion releases a prefix. Layer zero is common to both forecasts and counted once in the raw records. Summary totals include it in each policy.
+
+To compare the aligned and fused policy, keep the original log location and use a fresh result directory. Rebuild the reader from the same b01 turn for each policy. The paired extension checks the common first layer, issues only the additional mixed and quiet layers, and uses all matching logs in the reduction.
+
+```sh
+python3 -B -m "$P.prefetch" "$ROOT" "$B" "$EXTENDED" --aligned --run
+python3 -B -m "$P.prefetch" "$ROOT" "$B" "$EXTENDED" --aligned
+```
+
+This requires the fold-and-fuse traces under early/folded/fuse. The pair shifts the first staged destination by 34 sectors and moves the job cuts to 222 and 225 sectors where the previous pair used 256 and 191. The comparison requires the same union of early source sectors, demand jobs and prices, reader cuts, seven demand publication fences, final expert bytes and ACKs. A physical PI boundary or unobserved early list still prevents combination.
+
+The early card stimulus converts each donor endpoint interval including gaps into an effective startup delay using the sector law above. The match is not independent validation of absolute card timing. Compare each early hardware HEAD with its paired quiet control, the first planned and actual status reads, and the earliest consumer join. A sum over these windows excludes other decoder work. No prediction, model arithmetic or firmware binary runs in this fixture.
+
 ## What is replayed
 
-The layer starts with its prefix bytes resident. Dummy CMD17s bring the real six-bit ring to the correct start slot before the modeled time origin. File sectors are relative to a hypothetical continuous packed file. A deterministic card pattern, driven through the DAT pins, is checked independently on DQ and AD. The original card and SDRAM behavioral models still supply the electrical abstraction. No MCU binary, CIC program or guest instructions execute here.
+The demand-only ledger starts with its prefix bytes resident. The prefetch study executes the supplied early fills first. Dummy CMD17s bring the real six-bit ring to the correct start slot before the modeled time origin. File sectors are relative to a hypothetical continuous packed file. A deterministic card pattern, driven through the DAT pins, is checked independently on DQ and AD. The original card and SDRAM behavioral models still supply the electrical abstraction. No MCU binary, CIC program or guest instructions execute here.
 
 The compiler recomputes each descriptor, PI piece and byte ownership fence from the shared V6C planner. The bus master keeps trace order and models guest work in elapsed time. Every publication uses actual ring writes and TAIL. Polls use both PI status halfwords. Each PI call joins at the later of its wire return plus modeled join cost and its original work envelope. A synchronous transfer has only a service envelope, so its precise LEN edge is unknown. The byte ACK advances only through joined pieces with no gap. Both the RTL fixture and Python reducer check each writer fence independently.
 

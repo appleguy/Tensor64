@@ -1,6 +1,6 @@
 # Image C resource and register-read experiments
 
-These options are offline transforms of the original eight-word design. They do not change a source tree in place. `stock` leaves it alone, `short` retires offsets 0x3000–0x37FF and stops the recorder at 2,048 events, and `quiet` returns zero trace status while leaving list disarm intact. `quiet-short` combines the two. `decode` selects MCU read data using a registered one-hot address. `decode-short` combines that with the shorter buffer.
+These options are offline transforms of the original eight-word design. They do not change a source tree in place. `stock` leaves it alone, `short` retires offsets 0x3000–0x37FF and stops the recorder at 2,048 events, and `quiet` returns zero trace status while leaving list disarm intact. `quiet-short` combines the two. `decode` selects MCU read data using a registered one-hot address. `decode-short` combines that with the shorter buffer. For a dedicated profile without the trace writer, `quiet-decode` and `quiet-decode-short` add the same predecode to the 14 and 12 KiB recorder-free transforms. Add `--dq-pads` independently on both the PAR and model builds.
 
 Use the project PAR-only worker and a fresh result tag. Run from this directory with `FIT` set to the workspace's Image C `fit-continuation.py`. The worker uses the pinned design and release inputs read-only, creates changed inputs and runs only through PAR. The start argument accepts 33 or 1. Either search has 32 entries, including skipped designs.
 
@@ -23,6 +23,8 @@ TMPDIR="$PWD" make -f Vtb_chip.mk -j4
 ./Vtb_chip +DIGEST=/dev/null +LIMIT=125000000 +JOINT +MODE=3
 ./Vtb_chip +DIGEST=/dev/null +LIMIT=125000000 +SDL
 ```
+
+For the quiet variants, run the recovery command with `+TRACE=0` and retain `+BUF=1`. The mock then tries to arm the absent recorder, confirms the zero response and tests that a former trace location remains writable. Use `+TRACE=1` for builds with a recorder.
 
 Use `python3 -B space_evidence.py "$PARENT" --mock short decode-short --spi short decode-short` on sibling build directories. The reader checks completion and explicit success records, compares register samples including wrap and the pin digest, and uses the shared joint decoder. It emits JSON for the console tracking entry point. Report timing qualification independently of whether a data collection run finished.
 
