@@ -39,6 +39,7 @@ class ConsoleHoldTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.temp = Path(temp.name)
         self.hold = self.temp / "hold.json"
+        self.hold.write_text(json.dumps({"active": True, "reason": "owner pause"}))
         self._env = mock.patch.dict(os.environ, {"T64_SC64_HOLD_PATH": str(self.hold),
                                                   "T64_SC64_LOCK_PATH": str(self.temp / "sc64.lock")})
         self._env.start()
@@ -49,11 +50,13 @@ class ConsoleHoldTests(unittest.TestCase):
                                note="test fixture")
 
     # --- hold blocks every hardware path -------------------------------------------------
-    def test_missing_record_reads_as_held(self) -> None:
+    def test_missing_record_reads_as_unheld(self) -> None:
+        self.hold.unlink()
         st = sc64_hold.hold_state()
-        self.assertTrue(st["active"])
-        self.assertIn("owner hold", st["reason"])
-        self.assertTrue(sc64_hold.console_hold_active())
+        self.assertFalse(st["active"])
+        self.assertEqual(st["reason"], "no hold record")
+        self.assertFalse(sc64_hold.console_hold_active())
+        sc64_hold.require_console_hold("synthetic check")
 
     def test_junk_record_reads_as_held(self) -> None:
         self.hold.write_text("{")

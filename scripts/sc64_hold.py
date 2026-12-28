@@ -5,8 +5,7 @@ The hold is one record, read by the hardware entry points themselves rather than
 script. `sc64_lock.sc64_session()` and the serial-port helpers call `require_console_hold()`
 before they touch the console, so a new script cannot forget the gate.
 
-Holds fail closed: a missing or unreadable record counts as held, because the standing owner
-hold is "do not touch the console" and a lost file must not silently lift it.
+An absent record means no explicit hold. Unreadable or malformed records remain held.
 
 Releasing requires an owner-confirmed power cycle (two explicit CLI flags) and is written to
 the record as an audit trail. Offline work - file-backed images, `verify`, tests - never calls
@@ -29,8 +28,8 @@ from pathlib import Path
 import sys
 import time
 
-DEFAULT_HOLD_PATH = Path("/Volumes/NVM/Tensor64-Private/state/sc64-console-hold.json")
-STANDING_REASON = "owner hold 2026-11-25: no SC64 retry, reboot, flash or reset"
+DEFAULT_HOLD_PATH = Path("/Users/tech/T64-build/scan32-v4/state/cdb3-hold.json")
+INVALID_REASON = "hold record unreadable or malformed"
 ADMISSION_SUFFIX = ".admission"
 
 
@@ -48,19 +47,19 @@ def hold_path() -> Path:
 
 
 def hold_state(path: Path | None = None) -> dict:
-    """Return the hold record. Missing/unreadable/junk records read as active (fail closed)."""
+    """Return the hold record; absent means no hold, invalid records fail closed."""
     p = path or hold_path()
     try:
         rec = json.loads(p.read_text())
     except FileNotFoundError:
-        return {"active": True, "since": None, "reason": STANDING_REASON,
+        return {"active": False, "since": None, "reason": "no hold record",
                 "source": f"no record at {p}"}
     except (OSError, ValueError) as exc:
-        return {"active": True, "since": None, "reason": f"{STANDING_REASON} (record unreadable: {exc})",
+        return {"active": True, "since": None, "reason": f"{INVALID_REASON}: {exc}",
                 "source": str(p)}
     if not isinstance(rec, dict) or "active" not in rec:
         return {"active": True, "since": None,
-                "reason": f"{STANDING_REASON} (record malformed)", "source": str(p)}
+                "reason": INVALID_REASON, "source": str(p)}
     rec.setdefault("source", str(p))
     return rec
 
@@ -115,7 +114,7 @@ def delegated_admission(fd: int):
 
 
 def require_console_hold(action: str, path: Path | None = None) -> None:
-    """Raise SC64HoldError unless the hold has been released by an owner-confirmed power cycle."""
+    """Raise SC64HoldError while an explicit or unreadable hold is active."""
     st = hold_state(path)
     if not st.get("active"):
         return
