@@ -75,6 +75,8 @@ def source(file):
         tb = capacity.bench(tb, option)
     start = "    task fburst("
     monitor = (HERE / "joint.svh").read_text()
+    if os.environ.get("SC64_FW_READ"):
+        monitor += "\n" + (HERE / "firmware_read.svh").read_text()
     if os.environ.get("SC64_DQ_PADS"):
         monitor += """
 always @(negedge clk) if (cyc>100) begin
@@ -105,6 +107,12 @@ end
             joint_suite();
             $finish;
         end else ''' + branch.lstrip())
+    if os.environ.get("SC64_FW_READ"):
+        call = '        if ($test$plusargs("JOINT")) begin'
+        tb = tail.change(tb, call, """        if ($test$plusargs("FWREAD")) begin
+            fw_suite();
+            $finish;
+        end else """ + call.lstrip())
     if replay:
         call = '        if ($test$plusargs("JOINT")) begin'
         tb = tail.change(tb, call, """        if ($test$plusargs("RP=")) begin
@@ -176,6 +184,13 @@ if __name__ == "__main__":
         os.environ["SC64_JOINT_VARIANTS"] = "0"
         os.environ.pop("SC64_SPACE", None)
         os.environ.pop("SC64_REPLAY", None)
+        os.environ.pop("SC64_FW_READ", None)
+        if "--firmware-read" in sys.argv:
+            if any(a in sys.argv for a in ("--variants", "--queues", "--continuation", "--replay",
+                                           "--row-study", "--capacity", "--address-plane", "--dq-pads")):
+                sys.exit("Firmware read fixture uses unmodified Image C")
+            sys.argv.remove("--firmware-read")
+            os.environ["SC64_FW_READ"] = "1"
         os.environ.pop("SC64_FOLLOW", None)
         os.environ.pop("SC64_ADDRESS", None)
         if "--address-plane" in sys.argv:

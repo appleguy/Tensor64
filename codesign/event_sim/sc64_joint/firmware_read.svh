@@ -1,0 +1,163 @@
+// Firmware-shaped SPI traffic for ordinary SC64 reads. No descriptor list.
+// The SPI master models register operations, not STM32 instruction timing.
+// Physical PI request timing, cache work, N64 CFG traffic and RDRAM joins
+// are outside these SD windows. Read all payloads back at the PI pins.
+bit fw_live, fw_sdram, fw_dma, fw_dat;
+int fw_ack, fw_last_ack, fw_last_store, fw_words, fw_rx, fw_last_rx;
+int fw_dma_end, fw_dat_end, fw_peak, fw_stop;
+int fw_seen;
+int fw_lat, fw_repeat;
+
+always @(posedge clk) if (fw_live) begin
+    if (dut.share || dut.sd_collect_inst.sel || dut.collect_pending ||
+        dut.sd_list_inst.on || dut.burst_take || dut.burst_request)
+        $fatal(1, "ordinary read entered descriptor/collector path");
+    if (dut.sd_dma_mem_bus.ack) begin
+        fw_ack++;
+        fw_last_ack = cyc;
+    end
+    if (dut.memory_bram_inst.we_hi[0] || dut.memory_bram_inst.we_lo[0]) begin
+        if (fw_sdram || !dut.memory_bram_inst.we_hi[0] || !dut.memory_bram_inst.we_lo[0] ||
+            dut.memory_bram_inst.waddr[12:1] != fw_words)
+            $fatal(1,"unexpected BRAM store at %d",fw_words);
+        fw_words++;
+        fw_last_store = cyc;
+    end
+end
+
+always @(negedge clk) if (fw_live) begin
+    if ({cs,ras,cas,we} == 4'b0100) begin
+        if (!fw_sdram || dqm || ram.x != (25'h1000000 + fw_words))
+            $fatal(1,"unexpected SDRAM store at %d (%h)",fw_words,ram.x);
+        fw_words++;
+        fw_last_store = cyc;
+    end
+    if (dut.sd_top_inst.sd_dat_inst.rx_write) begin
+        fw_rx++;
+        fw_last_rx = cyc;
+    end
+    if (dut.sd_dma_scb.busy) fw_dma=1;
+    else if (fw_dma && !fw_dma_end) fw_dma_end=cyc;
+    if (dut.sd_scb.dat_busy) fw_dat=1;
+    else if (fw_dat && !fw_dat_end) fw_dat_end=cyc;
+    if (j_rx_level>fw_peak) fw_peak=j_rx_level;
+    if (dut.sd_scb.clock_stop) fw_stop++;
+end
+
+task automatic fw_command(input int cmd, input int arg);
+    logic [31:0] scr;
+    rset(17,arg); rset(18,cmd);
+    do rget(16,scr); while (scr[2]);
+    if (cmd==12) do rget(16,scr); while (scr[4]);
+    // The release C routine discards CMD12's return. Record only clean stops here.
+    if (scr[3]) $fatal(1,"response error CMD%0d",cmd);
+endtask
+
+task automatic fw_pi(input int lba,input int count,input bit staged);
+    logic [15:0] value;
+    int pi_base;
+    pi_base = staged ? 32'h12000000 : 32'h1ffe0000;
+    for (int s=0;s<count;s++) begin
+        // Stock bench read/address clocks. One 512-byte page per address.
+        paddr(pi_base + s*512);
+        for (int i=0;i<512;i+=2) begin
+            rd=0; pc(19);
+            value={card.data(lba+s,i),card.data(lba+s,i+1)};
+            if (!dut.n64_top_inst.n64_pi_inst.ad_oe_mux || ad !== value)
+                $fatal(1,"PI data mismatch sector %0d byte %0d got %h expected %h",s,i,ad,value);
+            fw_seen++;
+            rd=1; pc(4);
+        end
+        aleh=1; pc(8);
+    end
+endtask
+
+task automatic fw_read(input int id,input int offset,input int lba,input int count,
+                       input bit staged,input bit fault);
+    logic [31:0] sr;
+    int start, returned, sync, stopped, reads, blocks0, cmds0, stops0, dst, finish;
+    int err;
+    if (count<1 || count>256 || (!staged && count>16)) $fatal(1,"geometry");
+    dst = staged ? 32'h02000000 : 32'h05000000;
+    fw_sdram=staged; fw_ack=0; fw_words=0; fw_dma=0; fw_dat=0; fw_rx=0;
+    fw_dma_end=0; fw_dat_end=0; fw_last_ack=0; fw_last_store=0; fw_last_rx=0;
+    fw_stop=0; fw_peak=0; fw_seen=0; reads=0;
+    if (fault) card.bad_crc=lba+count-1;
+    blocks0=card.blocks; cmds0=card.cmds; stops0=card.stops;
+    fw_live=1;
+    start=cyc;
+    rset(23,((count-1)<<4) | 5);
+    rset(24,dst); rset(25,count*512); rset(26,5);
+    fw_command(18,lba);
+    returned=cyc;
+    // sd_sync: DAT status precedes each DMA status read.
+    err=0;
+    forever begin
+        rget(23,sr); reads++;
+        if (!sr[12]) begin
+            if (sr[13]) begin
+                err=1;
+                rset(26,2);
+                do rget(26,sr); while (sr[3]);
+                rset(23,9);
+                break;
+            end
+            rget(26,sr);
+            if (!sr[3]) break;
+        end
+        if (cyc-start>5000000) $fatal(1,"missing SD sync %0d",id);
+    end
+    sync=cyc;
+    if (fault != err) $fatal(1,"mismatched DAT outcome %d",id);
+    fw_command(12,0);
+    stopped=cyc;
+    fw_live=0;
+    if (card.cmds-cmds0!=2 || card.stops-stops0!=1 || card.crcerr || card.illegal ||
+        !fw_dma_end || !fw_dat_end || ram.viol) $fatal(1,"incomplete read");
+    if (!fault) begin
+        if (fw_rx!=count*512 || fw_words!=count*256 || fw_ack!=fw_words ||
+            fw_last_store>sync || fw_dma_end>sync || fw_dat_end>sync)
+            $fatal(1,"bad drain %d %d %d %d %d",id,fw_words,fw_ack,fw_rx,fw_last_store-sync);
+        lba_[0]=lba; cnt_[0]=count;
+        if (lbad(dst,1)!=0) $fatal(1,"wrong landing bytes");
+        fw_pi(lba,count,staged);
+    end
+    finish=cyc;
+    $display("FW,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
+        id,offset,lba,count,staged,fault,returned-start,fw_last_rx-start,fw_last_store-start,
+        fw_last_ack-start,fw_dma_end-start,fw_dat_end-start,sync-start,stopped-start,finish-stopped,
+        reads,fw_rx,fw_words,fw_ack,fw_seen,fw_peak,fw_stop,card.blocks-blocks0,
+        card.cmds-cmds0,card.stops-stops0);
+endtask
+
+task automatic fw_suite();
+    int sizes[0:2];
+    int lba, left, n, rep, id, offset;
+    bit staged;
+    rset(6,0); rset(16,3); n64_reset=1; #5000; unlock();
+    if (!$value$plusargs("FWLAT=%d",fw_lat)) fw_lat=10000;
+    if (!$value$plusargs("FWREPS=%d",fw_repeat)) fw_repeat=4;
+    if (fw_lat<1 || fw_lat>100000 || fw_repeat<1 || fw_repeat>4) $fatal(1,"bad controls");
+    card.lat=fw_lat;
+    sizes[0]=204; sizes[1]=158; sizes[2]=25;
+    for (id=0;id<24;id++) begin
+        rep=(id%8)/2;
+        if (rep>=fw_repeat) continue;
+        staged = (id%8) inside {1,2,4,7};
+        lba=6888736 + rep*256; left=sizes[id/8]; offset=0;
+        while (left>0) begin
+            n=staged || left<=16 ? left : 16;
+            fw_read(id,offset,lba+offset,n,staged,0);
+            offset+=n; left-=n;
+        end
+    end
+    // Independent range and failure controls. A failed job must never feed PI.
+    fw_read(24,0,6888736,1,0,0);
+    fw_read(25,0,6888736,1,1,0);
+    fw_read(26,0,6888736,256,1,0);
+    fw_read(27,0,6888736,16,0,1);
+    fw_read(28,0,6888736,16,0,0);
+    fw_read(29,0,6888736,25,1,1);
+    fw_read(30,0,6888736,25,1,0);
+    $display("FW_OK,%0d,%0d,%0d,%0d,%0d",fw_lat,fw_repeat,card.cmds,card.stops,ram.viol);
+endtask
