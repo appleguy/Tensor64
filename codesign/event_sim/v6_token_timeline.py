@@ -146,6 +146,28 @@ def early(t, i, first, slate, routes, pins, transport, service, endpoints, extra
     return hot
 
 
+def _wait_polls(run, keys, first, base):
+    """Per idle read, from explicit solver groups. Count includes token origin."""
+    for wait in run["wait_groups"]:
+        band, need = wait["band"], wait["need"]
+        rank, local = divmod(band, BANDS)
+        reads = run["reads"][wait["first_read"]:wait["stop_read"]]
+        release, end, observed = reads[-1]
+        if observed < need:
+            raise ValueError("waiting band never observed its fence")
+        for attempt, (a, b, head) in enumerate(reads, 1):
+            sample = a+(b-a)//2
+            released = head >= need
+            if released != (sample >= wait["visible_by"]) or released != (attempt == len(reads)):
+                raise ValueError("inconsistent HEAD visibility or retry group")
+            yield dict(rank=rank, key=keys[rank], band=band, local_band=local,
+                       job=first+need-1, head_required=first+need,
+                       raw_end=base+wait["raw_end"], visible_by=base+wait["visible_by"],
+                       sample=base+sample, poll_end=base+b, head=first+head,
+                       attempt=attempt, attempts=len(reads), released=released,
+                       release_sample=base+release+(end-release)//2, release_end=base+end)
+
+
 def demand(t, i, keys, depths, first, mask, hot, service, clock, *, transport=None):
     base = t.now
     parent = dict(layer=i, model="range_host")
@@ -157,6 +179,7 @@ def demand(t, i, keys, depths, first, mask, hot, service, clock, *, transport=No
     starts, bands = geometry(depths,None)
     ends = list(accumulate(K144, initial=0))
     reads = iter(run["reads"])
+    waits = _wait_polls(run, keys, first, base)
     transfers = iter(run["pi"])
     posts = iter(zip(run["posts"], placed.releases, strict=True))
     ready = first
@@ -165,8 +188,13 @@ def demand(t, i, keys, depths, first, mask, hot, service, clock, *, transport=No
     last_raw = None
     pieces = []
     for kind, key, gap, cost in run["timeline"]:
-        if gap:
-            t.charge("demand_idle" if kind == "idle" else "host_gap", gap, before=kind, **parent)
+        if kind == "idle":
+            wait = next(waits)
+            if gap:
+                t.charge("demand_idle", gap, before=kind, head_before=ready, tail=sent,
+                         **wait, **parent)
+        elif gap:
+            t.charge("host_gap", gap, before=kind, **parent)
         lo, hi = t.now, t.now+cost
         if kind == "post":
             (band, cursor, count, head, ack, a, b), release = next(posts)
@@ -194,6 +222,9 @@ def demand(t, i, keys, depths, first, mask, hot, service, clock, *, transport=No
             a,b,h = next(reads)
             if (lo,hi)!=(base+a,base+b):
                 raise ValueError("read clock mismatch")
+            if kind == "idle" and (ready >= wait["head_required"] or
+                    (lo+cost//2,hi,first+h) != (wait["sample"],wait["poll_end"],wait["head"])):
+                raise ValueError("idle read does not match the solver wait")
             t.charge("demand_head", cost, reason=kind,head_before=ready,head=first+h,tail=sent,
                      sample=lo+cost//2, **parent)
             ready = first+h
@@ -222,6 +253,8 @@ def demand(t, i, keys, depths, first, mask, hot, service, clock, *, transport=No
             t.charge("expert_gate",cost,rank=key[0],name="SiLU(gate) * up",**parent)
         elif kind != "end" or cost:
             raise ValueError(f"unknown event {kind}")
+    if next(waits, None) is not None:
+        raise ValueError("unused solver wait")
     if t.now-base != run["ticks"] or sent!=ready or sent!=first+starts[-1]:
         raise ValueError("demand tail did not drain")
     for r, row in enumerate(hot):
@@ -423,15 +456,53 @@ def validate(run):
                 raise ValueError("incomplete PI coverage")
 
 
+WAIT_FIELDS = ("head_before", "tail", "rank", "key", "band", "local_band", "job",
+               "head_required", "raw_end", "visible_by", "sample", "poll_end", "head",
+               "attempt", "attempts", "released", "release_sample", "release_end")
+
+
+def head_waits(trace, archived):
+    """Sidecar for a frozen token. Permit only added demand_idle attributes."""
+    # Normalize tuples and numeric object keys without mutating either input.
+    original = json.loads(json.dumps(trace, allow_nan=False))
+    rows = {}
+    for name, run in original["runs"].items():
+        rows[name] = []
+        jobs = {(e["layer"], e["job"]):e for e in run["events"] if e["kind"] == "sd_service"}
+        for e in run["events"]:
+            if e["kind"] != "demand_idle":
+                continue
+            job = jobs[e["layer"], e["job"]]
+            if ((job["rank"], job["key"], job["end"], job["visible_by"]) !=
+                    (e["rank"], e["key"], e["raw_end"], e["visible_by"])
+                    or e["job"]+1 != e["head_required"]):
+                raise ValueError("blocking descriptor disagrees with service")
+            row = dict(layer=e["layer"], start=e["start"], end=e["end"])
+            row.update({k:e.pop(k) for k in WAIT_FIELDS})
+            rows[name].append(row)
+    if original != archived:
+        raise ValueError("replay differs from archive outside demand_idle enrichment")
+    return dict(schema=1, clock_hz=trace["clock_hz"], capture=trace["capture"],
+                units="Modeled token-relative Count. HEAD is absolute and exclusive.",
+                semantics="Join on layer, start, end. Attempts start at 1. A poll samples at its "
+                          "midpoint. release_sample is the first successful sample and release_end "
+                          "is its host return. No physical bus or CPU timestamps.",
+                runs=rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("evidence", type=Path, help="Image C specialist directory")
     parser.add_argument("selection",type=Path,help="one position exported with extract()")
+    parser.add_argument("--head-waits", type=Path, metavar="ARCHIVED_TIMELINE",
+                        help="emit only blocked-band metadata after exact replay comparison")
     args = parser.parse_args()
     selected = json.loads(args.selection.read_bytes())
     trace = build(args.evidence,selected)
     for run in trace["runs"].values():
         validate(run)
+    if args.head_waits:
+        trace = head_waits(trace, json.loads(args.head_waits.read_bytes()))
     json.dump(trace,sys.stdout,separators=(",",":"),allow_nan=False)
     print()
 

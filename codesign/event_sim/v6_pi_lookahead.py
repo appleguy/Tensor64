@@ -183,7 +183,9 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     Its ACK dependencies replace the fixed, shared scratch thresholds.
     idle_extra prices host work beyond the requested 50 us delay. idle_poll
     can price idle reads separately. By default, detailed traces perform
-    every read. Summary runs batch only provably unchanged HEAD samples.
+    every read. The wait_groups ledger indexes [first_read, stop_read) in
+    reads by the exact consumer band and its exclusive HEAD fence. Summary
+    runs batch only provably unchanged HEAD samples.
     An optional operation clock prices the two-slot guest's actual control
     flow, including gaps, normal and idle reads, and concurrent PI work.
     It supplies the full host cost, so no synthetic split-test fee is used.
@@ -279,6 +281,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         raise ValueError("the queue replaces the local piece-selection policy")
     now = ready = peak = sent = 0
     raw, posts, transfers, reads = [], [], [], []
+    wait_groups = [] if detail else None
     ack = [0]*TOP
     done = [0]*len(bands)
     holes = [{} for _ in range(TOP)]
@@ -499,6 +502,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     for i,(need,parts) in enumerate(bands):
         rank, local = divmod(i,BANDS)
         dispatch(i,rank)
+        if detail:
+            first_read = len(reads)
         while ready < need:
             if ready == sent:
                 raise ValueError("unpublished band")
@@ -532,6 +537,13 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             poll("idle",idle_poll)
             if redispatch:
                 dispatch(i,rank)
+        if detail and len(reads) > first_read:
+            # A successful sample may expose several jobs. The blocker is
+            # always need-1, not the newest job in the returned HEAD. Record
+            # only after release so none of this timing drives the schedule.
+            wait_groups.append(dict(band=i, need=need, first_read=first_read,
+                                    stop_read=len(reads), raw_end=raw[need-1],
+                                    visible_by=raw[need-1]+service.visibility))
         for k in range(len(parts)):
             if not (done[i] & (1 << k)):
                 piece(i,k)
@@ -647,7 +659,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         raise ValueError("nonterminal ownership")
     result = dict(ticks=now, jobs=sent, peak=peak, stats=dict(stats))
     if detail:
-        result.update(posts=posts, pi=transfers, reads=reads)
+        result.update(posts=posts, pi=transfers, reads=reads, wait_groups=wait_groups)
         if timeline is not None:
             result["timeline"] = timeline
         if placement is not None:
