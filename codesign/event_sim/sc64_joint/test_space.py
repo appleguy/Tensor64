@@ -11,6 +11,15 @@ from .space_evidence import hierarchy, paths, placements, saturation_lost
 
 
 class TestSpace(unittest.TestCase):
+    def test_memory_replay_keeps_all_signed_clocks(self):
+        from .memory_replay import compare
+        log = "FRETURN,10,509,1072,51\nHANDOFF_OK\n- /bench.sv:1: Verilog $finish"
+        self.assertEqual(compare(log, log.replace("sv:1", "sv:2")), 2)
+        with self.assertRaisesRegex(ValueError, "record 1"):
+            compare(log, log.replace(",10,", ",11,"))
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            compare(log, log.split("\n- ")[0])
+
     def test_frozen_residency(self):
         def layer(address, source):
             return SimpleNamespace(descriptors=((4096,2,10,500),),

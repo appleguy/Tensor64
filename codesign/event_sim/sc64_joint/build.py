@@ -10,6 +10,15 @@ from sc64_joint import capacity, queues  # noqa: E402
 
 original_source = tail.source
 
+# Independent W8 list. These options keep the general recorder and change only
+# local memory, MCU decode and (optionally) the PI reservation registers.
+RAM_LEDGER = ("stage-decode", "word-decode", "word-window-decode",
+              "stage-window-decode", "word-decode-short", "word-stage-decode-short")
+SIGNED_LEDGER = ("stock", "state-pack-decode-short", "state-pack-loss-decode-short",
+                 "state-phase-decode-short", *RAM_LEDGER)
+ORIGINAL_LEDGER = (*SIGNED_LEDGER, "state-decode", "state-decode-short",
+                   "state-window-decode-short", "state-time-decode-short")
+
 
 def source(file):
     option = os.environ.get("SC64_SPACE", "")
@@ -24,8 +33,8 @@ def source(file):
         if not chain and os.environ.get("SC64_ADDRESS") and file.name=="memory_sdram.sv":
             data = follow.extend(file.name,data,tail.change,address_plane=True)
         if original_list:
-            # Preserve the original SD / SDRAM logic with either recorder.
-            if option.startswith("state-"):
+            # Apply the same source edits as the selected PAR and mock build.
+            if option and option != "stock":
                 data = capacity.modify(file.name,data.decode(),option).encode()
             if os.environ.get("SC64_DQ_PADS"):
                 data = capacity.dq_pads(file.name,data,tail.change)
@@ -186,9 +195,8 @@ if __name__ == "__main__":
         os.environ.pop("SC64_STRIPS", None)
         if "--strips" in sys.argv:
             option = sys.argv[sys.argv.index("--capacity")+1] if "--capacity" in sys.argv else "stock"
-            if "--ledger" not in sys.argv or "--follow" in sys.argv or option not in (
-                    "stock","state-pack-decode-short","state-pack-loss-decode-short","state-phase-decode-short"):
-                sys.exit("Signed strips require the eight-word stock or packed SD ledger")
+            if "--ledger" not in sys.argv or "--follow" in sys.argv or option not in SIGNED_LEDGER:
+                sys.exit("Signed strips require the independent eight-word stock, local RAM or packed SD ledger")
             sys.argv.remove("--strips")
             os.environ["SC64_STRIPS"] = "1"
         os.environ.pop("SC64_LEDGER", None)
@@ -197,11 +205,9 @@ if __name__ == "__main__":
                 sys.exit("Ledger requires --replay")
             if "--follow" not in sys.argv:
                 option = sys.argv[sys.argv.index("--capacity")+1] if "--capacity" in sys.argv else "stock"
-                if option not in ("stock", "state-decode", "state-decode-short", "state-window-decode-short",
-                                   "state-time-decode-short", "state-pack-decode-short",
-                                   "state-pack-loss-decode-short","state-phase-decode-short") or (
+                if option not in ORIGINAL_LEDGER or (
                         option=="stock" and "SC64_DQ_PADS" in os.environ):
-                    sys.exit("Original list requires stock or the SD-state recorder")
+                    sys.exit("Original list requires stock, local RAM or the SD-state recorder")
             sys.argv.remove("--ledger")
             os.environ["SC64_LEDGER"] = "1"
         if "--follow" in sys.argv:
