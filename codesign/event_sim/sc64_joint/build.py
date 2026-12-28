@@ -32,14 +32,24 @@ def source(file):
         monitor = tail.change(monitor, "[4:0] j_fill", "[6:0] j_fill")
         monitor = tail.change(monitor, "[4:0] j_available", "[5:0] j_available")
         monitor = tail.change(monitor, "j_fill == 16", "j_fill == (dut.sd_collect_inst.deep ? 64 : 16)")
+    replay = os.environ.get("SC64_REPLAY") == "1"
+    if replay:
+        monitor += "\n" + (HERE / "replay.svh").read_text()
     tb = tail.change(tb, start, monitor + "\n" + start)
     check = "if (ad !== want_) nbad++;"
-    tb = tail.change(tb, check, "joint_sample(i); " + check)
+    observer = "rp_sample(i); " if replay else ""
+    tb = tail.change(tb, check, "joint_sample(i); " + observer + check)
     branch = '        if ($test$plusargs("SDL")) begin sd_tests();'
     tb = tail.change(tb, branch, '''        if ($test$plusargs("JOINT")) begin
             joint_suite();
             $finish;
         end else ''' + branch.lstrip())
+    if replay:
+        call = '        if ($test$plusargs("JOINT")) begin'
+        tb = tail.change(tb, call, """        if ($test$plusargs("RP=")) begin
+            replay_suite();
+            $finish;
+        end else """ + call.lstrip())
     return tb.encode()
 
 
@@ -53,6 +63,12 @@ if __name__ == "__main__":
         tail.HERE = HERE
         os.environ["SC64_JOINT_VARIANTS"] = "0"
         os.environ.pop("SC64_SPACE", None)
+        os.environ.pop("SC64_REPLAY", None)
+        if "--replay" in sys.argv:
+            if any(a in sys.argv for a in ("--variants", "--queues", "--continuation", "--row-study")):
+                sys.exit("Replay uses the original eight-word path")
+            sys.argv.remove("--replay")
+            os.environ["SC64_REPLAY"] = "1"
         if "--capacity" in sys.argv:
             idx = sys.argv.index("--capacity")
             option = sys.argv[idx + 1]
