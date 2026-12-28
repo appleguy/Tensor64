@@ -16,6 +16,7 @@ PINS = {
     "v6-head-bounded": "370c381988f6ee250005f73285f43a3eb5c2af76797979e2935b7f0421434856",
     "v6-head-scales": "aed57fd3730f22cfe63fd7765dbaf2a70054c64c1f8fb89719153721fe827f76",
     "v6-head-dual": "4b13d95a30baa23966f990162e6fdf959d610eacdc321a9eda6f6efe5621bb7a",
+    "v6-bank-pi": "c6dd9537be8700fa2f1264a15e7990296cc5f9bcd5630fa80f83bd586e1eabe0",
 }
 PAIRS = ((0,1),(3,2),(5,4),(6,7))
 
@@ -179,9 +180,63 @@ def dual_panel(r):
                       "SP completion wait exists only in dual and is included in work.")
 
 
+def active_panel(r):
+    """Compare matched SP banks within the four adjacent balanced blocks.
+
+    Only the consumer work moves into the calendar. 'tail' includes the
+    rest of the transfer and must not be added to a modeled PI wire.
+    """
+    if (r["terminal"]!="V6B,END,mode=image_c,cases=56,errors=0,restored=1"
+            or len(r["cases"])!=56 or len(r["profiles"])!=56
+            or not all(p["ok"] for p in r["profiles"])):
+        raise ValueError("incomplete matched PI/consumer panel")
+    details,clocks,metrics={},{},{}
+    terms=("issue","work","tail","total")
+    order="si sa da di di da sa si da di si sa sa si di da".split()
+    for shape,start,size in (("gate4",0,28416),("up4",16,28416),("dn4",32,18944),("dn6",48,26880)):
+        arms=order if shape!="dn6" else "si sa sa si sa si si sa".split()
+        sample=r["cases"][start:start+len(arms)]
+        for j,((bank,arm),c) in enumerate(zip(arms,sample,strict=True)):
+            if ((c["shape"],c["id"],c["arm"],c["bank"],c["bytes"],c["warm"])!=
+                    (shape,start+j,arm,bank,size if arm=="a" else 0,int(j!=0))
+                    or c["issue"]+c["work"]+c["tail"]!=c["total"] or not c["check"]["ok"]
+                    or c["prime"]+c["body"]+c["drain"]!=c["work"]):
+                raise ValueError("changed bytes, arm, or unclosed bank timing")
+        groups=4 if shape!="dn6" else 2
+        def pair(a,b):
+            return [(arms.index(a,j,j+groups),arms.index(b,j,j+groups))
+                    for j in range(0,len(arms),groups)]
+        item=details[shape]=dict(cases=sample,prep=r["preparation"][shape])
+        clocks[shape]={}
+        for bank in ("s","d") if groups==4 else ("s",):
+            pairs=pair(bank+"a",bank+"i")
+            work=item[bank+"_active_minus_idle"]=deltas(sample,terms,pairs,skip=0)
+            idle=median(sample[i]["work"] for _,i in pairs)
+            active=median(sample[i]["work"] for i,_ in pairs)
+            matches=sum(bool(sample[i]["pi"]["last"] & 1) for i,_ in pairs)
+            clocks[shape][bank]=dict(idle=idle,active=active,bytes=size,
+                                     work_delta=work["median"]["work"],busy_at_work_end=matches)
+            for field,value in clocks[shape][bank].items():
+                metrics[shape+"_"+bank+"_"+field]=value
+        if groups==4:
+            for arm in ("i","a"):
+                key=shape+"_"+arm+"_saved_"
+                p=item[arm+"_saved"]=deltas(sample,terms,pair("s"+arm,"d"+arm),skip=0)
+                for part in terms:
+                    metrics[key+part]=p["median"][part]
+                metrics[key+"wins"]=sum(x["total"]>0 for x in p["pairs"])
+    return dict(details=details,clocks=clocks,metrics=metrics,
+                estimator="Four balanced single minus dual differences per Q4 shape and PI condition. "
+                          "All pairs included, including the first case. One-arm Q6 control.",
+                scope="Synthetic packets. Consumer work includes SP drain, PI tail is separate. "
+                      "Only an exact concurrent shape and transfer length match earns the signed delta.")
+
+
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-head-dual":
+    if mode=="v6-bank-pi":
+        result=active_panel(r)
+    elif mode=="v6-head-dual":
         result=dual_panel(r)
     elif mode=="v6-consumer-stream":
         result=bank_panel(r)
