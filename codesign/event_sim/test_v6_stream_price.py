@@ -19,6 +19,18 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_aligned_router(self):
+        from scripts.test_v6_early_router_log import LAYOUT,runner,receipt
+        from .v6_stream_price import early_router_panel
+        obs=runner.logs.verify(LAYOUT,receipt(True))
+        data=early_router_panel(obs,layout=True)
+        self.assertEqual([p["ids"] for p in data["paired"]["regular"]["ae"]["pairs"]],
+                         [[0,2],[11,9],[12,14],[23,21]])
+        self.assertEqual(data["metrics"]["regular_bp_saved"],0)
+        obs["cases"][16]["k"]=8
+        with self.assertRaises(ValueError):
+            early_router_panel(obs,layout=True)
+
     def test_cold_early_router(self):
         from scripts.test_v6_early_router_log import runner,receipt,TARGET
         from .v6_stream_price import early_router_panel

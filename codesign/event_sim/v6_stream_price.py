@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "v6-router-layout": "2c4c051a33559d165829048aec0888bc4952ddb602e63c32b18220aa4d2d5c41",
     "haidass-acc-family": "f3951e89be59eacd6c73a4843163ff29a9f4cf1758edfafd3f2f126e314b36ba",
     "v6-early-router": "c15553c338a6ba05a25e5dfea3b63b63798d2a587a17418dc48f7a5b1b1dec2f",
     "haidass-acc": "d0ab7eb23e52f7e83e15a793bcc944a0eef0da907d530e98b8cdcb9972644b01",
@@ -570,35 +571,53 @@ def haidass_family(r):
                       "One placement per four-row command. No concurrent transfer timing.")
 
 
-def early_router_panel(r):
+def early_router_panel(r,layout=False):
     """All command inputs are cold, including the mirrored first pair."""
     rows=r["cases"]
-    if (r["terminal"]!="V6E,END,cases=24,errors=0" or len(rows)!=24
-            or r["plan"]["be_bytes"]!=76800 or r["plan"]["arms"]!="soosossopppp"):
-        raise ValueError("invalid V6E routing panel")
+    arms="arebsppsbera"*2 if layout else "soosossopppp"
+    early,post=("are","bsp") if layout else ("so","p")
+    target="V6L" if layout else "V6E"
+    n=len(arms)
+    if (r["terminal"]!=f"{target},END,cases={2*n},errors=0" or len(rows)!=2*n
+            or r["plan"]["weight_bytes" if layout else "be_bytes"]!=76800 or r["plan"]["arms"]!=arms):
+        raise ValueError("invalid routing panel")
     stages=("norm","scores","select","prob","wall")
     metrics,clocks,paired={},{},{}
     for j,fixture in enumerate(("regular","ties")):
-        group=rows[12*j:12*(j+1)]
+        group=rows[n*j:n*(j+1)]
         for i,(arm,row) in enumerate(zip(r["plan"]["arms"],group,strict=True)):
             stamp=row["stamp"]
             t=[(stamp[k]-stamp["start"])%2**32 for k in
                ("start","norm_end","scores_end","select_end","end")]
-            if ((row["id"],row["arm"],row["fixture"],row["cold"])!=(j*12+i,arm,fixture,1)
-                    or not 0<t[1]<t[2]<t[3]<=t[4]<2**31 or (t[3]<t[4])!=(arm=="p")
+            if ((row["id"],row["arm"],row["fixture"],row["cold"])!=(j*n+i,arm,fixture,1)
+                    or not 0<t[1]<t[2]<t[3]<=t[4]<2**31 or (t[3]<t[4])!=(arm in post)
+                    or row["k"]!=(4 if arm in post else 8)
                     or [row[k] for k in stages]!=[t[1],t[2]-t[1],t[3]-t[2],t[4]-t[3],t[4]]
                     or row["check"]["ok"]!=1):
                 raise ValueError("inconsistent router stamps or workload")
         clocks[fixture]={}
-        for arm in "sop":
+        for arm in early+post:
             panel=[c for c in group if c["arm"]==arm]
             d=clocks[fixture][arm]={k:median(c[k] for c in panel) for k in stages}
             metrics.update({fixture+"_"+arm+"_"+k:v for k,v in d.items()})
+        if layout:
+            paired[fixture]={}
+            for x,y in ("ar","ae","re","bs","bp","sp"):
+                indices=lambda symbol:[i for i,a in enumerate(arms) if a==symbol]
+                pairs=zip(indices(x),indices(y),strict=True)
+                d=paired[fixture][x+y]=deltas(group,stages,pairs,skip=0)
+                metrics[fixture+"_"+x+y+"_saved"]=d["median"]["wall"]
+                metrics[fixture+"_"+x+y+"_positive"]=sum(v["wall"]>0 for v in d["pairs"])
+            continue
         paired[fixture]=deltas(group,stages,PAIRS,skip=0)
         metrics[fixture+"_interleave_saved"]=paired[fixture]["median"]["wall"]
         metrics[fixture+"_positive_pairs"]=sum(x["wall"]>0 for x in paired[fixture]["pairs"])
-    metrics.update(hint_11_layers_ms=11*clocks["regular"]["o"]["wall"]/C,
-                   sequential_post_12_ms=12*clocks["regular"]["p"]["wall"]/C)
+    if layout:
+        for arm,loops in zip(early+post,(11,11,11,12,12,12),strict=True):
+            metrics[arm+"_layers_ms"]=loops*clocks["regular"][arm]["wall"]/C
+    else:
+        metrics.update(hint_11_layers_ms=11*clocks["regular"]["o"]["wall"]/C,
+                       sequential_post_12_ms=12*clocks["regular"]["p"]["wall"]/C)
     return dict(cases=rows,clocks=clocks,metrics=metrics,paired=paired,plan=r["plan"],cal=r["cal"],
                 estimator="All four cold samples per arm. No subtraction of stamp calibration.",
                 scope="FFN norm, resident big-endian 24 by 768 FP32 router, selection. Post arm also "
@@ -608,8 +627,8 @@ def early_router_panel(r):
 
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-early-router":
-        result=early_router_panel(r)
+    if mode in ("v6-early-router","v6-router-layout"):
+        result=early_router_panel(r,layout=mode=="v6-router-layout")
     elif mode=="haidass-acc-family":
         result=haidass_family(r)
     elif mode=="haidass-acc":
