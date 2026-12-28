@@ -10,18 +10,18 @@ SHAPES = dict(gup4=(64,768,2), dn4=(64,512,1), dn6=(64,512,1), head6=(128,768,1)
 STAGES = ("in","launch","reduce","wait","out")
 
 
-def read(rows, kind, names):
+def read(rows, kind, names, *, prefix="V6C"):
     if not rows:
         raise ValueError(f"missing consumer {kind}")
     row = rows.popleft().split(",")
     parsed = fields(row[2:])
-    if row[:2] != ["V6C",kind] or set(parsed) != set(names.split()):
+    if row[:2] != [prefix,kind] or set(parsed) != set(names.split()):
         raise ValueError(f"invalid consumer {kind} row")
-    return {k:v if k in ("arm","shape") else uint(v,32) for k,v in parsed.items()}
+    return {k:v if k in ("arm","shape","mode") else uint(v,32) for k,v in parsed.items()}
 
 
 def dimensions(name):
-    rows,cols,mats = SHAPES[name]
+    rows,cols,mats = (64,768,1) if name=="gate4" else SHAPES[name]
     q6 = name.endswith("6")
     slabs, outputs = cols//256, rows*mats
     tiles = slabs*outputs//8

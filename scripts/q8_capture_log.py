@@ -27,6 +27,7 @@ import sc64_issue_log  # noqa: E402
 import sol5_submit_log  # noqa: E402
 import v6_attention_log  # noqa: E402
 import v6_consumer_log  # noqa: E402
+import v6_consumer_pi_log  # noqa: E402
 import q8_window_log  # noqa: E402
 import q8_handoff_log  # noqa: E402
 import q8_issue_log  # noqa: E402
@@ -42,6 +43,7 @@ TERMINALS = {
     "sol5-submit": sol5_submit_log.END,
     "v6-attention": v6_attention_log.END,
     "v6-consumer": v6_consumer_log.END,
+    "v6-consumer-pi": v6_consumer_pi_log.END,
     "issue": q8_issue_log.END,
     "packet": q8_issue_log.END,
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
@@ -147,7 +149,7 @@ TERMINALS = {
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
-            "SUBMIT,", "ATTN,", "V6C,")
+            "SUBMIT,", "ATTN,", "V6C,", "V6P,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -163,6 +165,8 @@ CHECKS = (
 
 
 def terminals(fixture):
+    if fixture == "v6-consumer-pi":
+        return (v6_consumer_pi_log.END, v6_consumer_pi_log.FALLBACK)
     if fixture == "pi-issue":
         return (sc64_issue_log.END, sc64_issue_log.FALLBACK)
     if fixture == "pi-crossing":
@@ -251,6 +255,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_attention_log.verify(relevant)
     if fixture == "v6-consumer":
         return v6_consumer_log.verify(relevant)
+    if fixture == "v6-consumer-pi":
+        return v6_consumer_pi_log.verify(relevant)
     if fixture == "packet-scope":
         return q8_scope_log.verify(relevant)
     if fixture in ("issue", "packet"):

@@ -84,8 +84,8 @@ def transfers(rows, plan):
     return origin, parts
 
 
-def image_and_display(rows, prefix):
-    """Shared 320-wide profile for the two ordinary SDRAM PI fixtures."""
+def image_profile(rows, prefix):
+    """Check Image C before the PI profile is armed, or recognize the emulator."""
     image = read(rows, "IMAGE", "mode boot tuned fast_raw trace_raw ok", prefix=prefix)
     fast, trace = image["fast_raw"]>>16, image["trace_raw"]>>16
     supported = fast == 0x5b00 and trace == 0x0800
@@ -94,6 +94,12 @@ def image_and_display(rows, prefix):
             or (fast>>8 == 0x5b and (fast != 0x5b00 or trace & 0x8000))
             or (supported and image["boot"] != 0x03071240)):
         raise ValueError(f"inconsistent {prefix} initial signature or PI profile")
+    return image, mode, supported
+
+
+def image_and_display(rows, prefix):
+    """Shared 320-wide profile for the two ordinary SDRAM PI fixtures."""
+    image, mode, supported = image_profile(rows, prefix)
     vi = read(rows,"VI","control origin width v_start v_sync",prefix=prefix)
     if vi["control"] & 3 != 2 or vi["width"] != 320 or not 0 < vi["origin"] <= DRAM-2048-320*512*4:
         raise ValueError("unexpected display placement")
