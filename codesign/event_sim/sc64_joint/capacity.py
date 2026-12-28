@@ -227,6 +227,8 @@ def add_follow(plan, fpga, extend, phase=False, local_dq=False):
     """Compose the same command and SDRAM path as sc64_tail's pin model."""
     for name in ("sd/sd_scb.sv", "sd/sd_dat.sv", "sd/sd_top.sv", "top.sv",
                  "memory/memory_sdram.sv"):
+        if extend is None and name != "memory/memory_sdram.sv":
+            continue
         if name in plan:
             raise ValueError(f"conflicting edits to {name}")
         p = fpga / "rtl-e" / name
@@ -238,7 +240,9 @@ def add_follow(plan, fpga, extend, phase=False, local_dq=False):
             edits.append((old, new))
             return text.replace(old, new)
 
-        body = extend(p.name, p.read_bytes(), change, address_plane=True)
+        body = p.read_bytes()
+        if extend is not None:
+            body = extend(p.name, body, change, address_plane=True)
         if phase:
             body = sample25(p.name, body, change, shared=phase == 'shared')
         if local_dq:
@@ -253,8 +257,8 @@ def route(driver, option, tag, start, follow=False, phase=False, local_dq=False)
     fit = runpy.run_path(str(driver))
     fpga = fit["FPGA"]
     plan = build_plan(fpga, option)
-    if follow:
-        add_follow(plan, fpga, fit["extend"], phase=phase, local_dq=local_dq)
+    if follow or local_dq:
+        add_follow(plan, fpga, fit["extend"] if follow else None, phase=phase, local_dq=local_dq)
     # The project-local driver supplies the approved tool image and license mount.
     # Keep host configuration in that workspace, outside the public bench.
     config = ast.parse((fpga / "tool/flux_build.py").read_text())
@@ -284,6 +288,6 @@ if __name__ == "__main__":
     phase.add_argument("--list25", dest="phase", action="store_const", const="shared",
                        help="delay only shared list reads at 25 MHz")
     args = cli.parse_args()
-    if (args.phase or args.dq_pads) and not args.follow:
-        cli.error("phase and DQ experiments take the continuation address plane")
+    if args.phase and not args.follow:
+        cli.error("phase experiments use the continuation address plane")
     sys.exit(route(args.driver, args.option, args.tag, args.start, args.follow, args.phase, args.dq_pads))

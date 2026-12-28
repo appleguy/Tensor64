@@ -128,8 +128,6 @@ if __name__ == "__main__":
         os.environ.pop("SC64_FOLLOW", None)
         os.environ.pop("SC64_DQ_PADS", None)
         if "--dq-pads" in sys.argv:
-            if "--follow" not in sys.argv:
-                sys.exit("Select --follow for the DQ placement experiment")
             sys.argv.remove("--dq-pads")
             os.environ["SC64_DQ_PADS"] = "1"
         os.environ.pop("SC64_SAMPLE25", None)
