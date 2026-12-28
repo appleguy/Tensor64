@@ -48,6 +48,7 @@ IMAGES = {
     "v6-router-hint": (262144, "93a53ed8b4337e799b8d0c9c989e997538c6d0374f733e80e09a5ee3e1636585"),
     "haidass-acc-family": (278528, "f3951e89be59eacd6c73a4843163ff29a9f4cf1758edfafd3f2f126e314b36ba"),
     "haidass-acc-active": (1179648, "0f4a811e83796a1869bd91c348c14f86d2ed5f91ad77a89139d83e07063ef583"),
+    "haidass-prefix-row": (5767168, "d27865855978a53126146b78e89097d40a61a70e48791f165853a5e1f7461f63"),
     "v6-head-stream": (2867200, "dfc6cb37d8f82e69022ec07d5454801c26d97b8c1df4691b5754f48f6386e860"),
     "v6-head-bounded": (2867200, "370c381988f6ee250005f73285f43a3eb5c2af76797979e2935b7f0421434856"),
     "v6-head-scales": (2867200, "aed57fd3730f22cfe63fd7765dbaf2a70054c64c1f8fb89719153721fe827f76"),
@@ -336,6 +337,7 @@ class Wire:
                                    b"HAC,END,", b"HAC,FAIL,", b"V6E,END,", b"V6E,FAIL,",
                                    b"V6L,END,", b"V6L,FAIL,", b"V6J,END,", b"V6J,FAIL,",
                                    b"HAF,END,", b"HAF,FAIL,", b"HAP,END,", b"HAP,FAIL,",
+                                   b"HPR,END,", b"HPR,FAIL,",
                                    b"SAVE_DMA_COMPLETE,")):
                     raise ValueError("wrong or unsuccessful guest terminal")
             # Pay for received range rows only. A silent guest never gets
@@ -666,7 +668,8 @@ def run(args, *, session, serial, revision, physical=False):
         if target in ("v6-consumer-pi", "v6-consumer-count", "v6-head-stream", "v6-head-bounded",
                       "v6-head-scales", "v6-head-dual", "v6-bank-pi", "v6-signed-pi", "v6-body-scale",
                       "v6-value-q8", "v6-value-multi", "v6-value-decode", "v6-value-ordered",
-                      "v6-value-rsp", "v6-value-a12", "haidass-acc", "haidass-acc-active"):
+                      "v6-value-rsp", "v6-value-a12", "haidass-acc", "haidass-acc-active",
+                      "haidass-prefix-row"):
             receipt["result"]["timing_usable"] &= physical
         receipt.update(status="complete", evidence=mode + "-capture")
         checkpoint("done")

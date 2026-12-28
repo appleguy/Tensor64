@@ -1,38 +1,53 @@
-"""HAP joint poll receipts, including both orders, simultaneous observations and Count wrap."""
+"""HAP and HPR joint poll receipts, including both orders, simultaneous observations and Count wrap."""
 import unittest
 
 from scripts.test_q8_capture import runner, run_q8_mac
 from scripts.test_v6_paired_runs import packet
 
 TARGET = "haidass-acc-active"
+ROW_TARGET = "haidass-prefix-row"
 
 
-def receipt(image_c=True):
-    lines, emit = packet("HAP")
+def receipt(image_c=True, *, row=False):
+    lines, emit = packet("HPR" if row else "HAP")
     boot, tuned = 0x03071240, 0x000f0028
     mode = "image_c" if image_c else "fallback"
     on, off = (0x5b060000, 0x5b000000) if image_c else (0, 0)
     emit("IMAGE", mode=mode, boot=boot, tuned=tuned, fast_raw=off, trace_raw=0x08000000 if image_c else 0, ok=1)
-    emit("BOOT", build="hap28r1", memory=8388608, schema=1, cases=20)
+    emit("BOOT", build="hpr28r1" if row else "hap28r1", memory=8388608, schema=1, cases=20)
     order = "aAbBaABbAbaBbBAaBabA"
-    emit("PLAN", arms=order, rows=4, outputs=224, k=512, cart="0x1010e1c0", dram=6962928, next=7020720,
-         act=7507952, sums=7508976, out=7494640, pitch=26880, bytes=57792, sp_bytes=90176, requests=417)
+    if row:
+        emit("PLAN", arms=order, rows=4, outputs=224, k=512, cart="0x10576c00", dram=6962928, next=7078512,
+             act=7507952, sums=7508976, out=7494640, alt_act=4306736, alt_sums=4307760, alt_out=4293424,
+             pitch=26880, bytes=57792, pi_bytes=37888, sp_bytes=90176, requests=417)
+    else:
+        emit("PLAN", arms=order, rows=4, outputs=224, k=512, cart="0x1010e1c0", dram=6962928, next=7020720,
+             act=7507952, sums=7508976, out=7494640, pitch=26880, bytes=57792, sp_bytes=90176, requests=417)
     for i, code in enumerate(order):
         arm, active = code.lower(), int(code.isupper())
         pi1 = (120100, 51000, 120000, 120050)[i % 4] if active else 50
         sp1 = 120000
+        if row and i == 6:
+            pi1 = sp1 = 1000  # both finished by the first sample
         wall = max(pi1, sp1)+15
         emit("PROFILE", id=i, mode=mode, boot=boot, data=tuned if image_c else boot, restored=boot,
              fast_on=on, fast_end=on, fast_off=off, window=wall+200, ok=1)
-        emit("CASE", id=i, arm=arm, active=active, warmup=int(i < 4), imem=1616 if arm=="a" else 1856,
-             setup=800, pi=pi1 if active else 0, submit=30, wait=119020, total=119050,
+        emit("CASE", id=i, arm=arm, active=active, warmup=int(i < 4), imem=1856 if row or arm=="b" else 1616,
+             setup=800, pi=pi1 if active else 0, submit=30, wait=sp1-980, total=sp1-950,
              tail=max(0, pi1-sp1), wall=wall)
         # First active sample wraps between the two completions.
         t = 200000*(i-1)-80000
         stamps = dict(wall0=0, len0=40, len1=50, setup0=90, setup1=890, sp0=950, issued=980,
-                      pi_prev=pi1-50 if active else pi1, pi1=pi1, sp_prev=sp1-50, sp1=sp1, wall1=wall)
+                      pi_prev=max(980, pi1-50) if active else pi1, pi1=pi1,
+                      sp_prev=max(980, sp1-50), sp1=sp1, wall1=wall)
         emit("STAMP", id=i, **{k: (t+v) % 2**32 for k, v in stamps.items()})
-        emit("IO", id=i, wr_len=57791*active, first=active, at_sp=active, idle=8*active, before=3 if i else 1, after=3)
+        emit("IO", id=i, wr_len=(37887 if row else 57791)*active, first=active, at_sp=active,
+             idle=8*active, before=3 if i else 1, after=3)
+        if row:
+            # Polls every 50 Count from 1000 through both completions.
+            p, s = (pi1-1000)//50 if active else 0, (sp1-1000)//50
+            emit("POLL", id=i, samples=max(p, s)+1, pi_busy=p, sp_live=s, dma_busy=s//2,
+                 dma_full=min(2, s), pi_sp=min(p, s), pi_dma=min(p, s)//2)
         emit("CHECK", id=i, words=896, out_bad=0, carrier_bad=0, pi_bad=0,
              guard_bad=0, act_bad=0, dmem_bad=0, imem_bad=0, ok=1)
     emit("END", mode=mode, cases=20, errors=0, restored=1)
@@ -115,4 +130,50 @@ class Active(unittest.TestCase):
             wire.result(TARGET, 0)
 
 
+class PrefixRow(unittest.TestCase):
+    def test_placement_and_joint_polls(self):
+        self.assertEqual(runner.IMAGES[ROW_TARGET], (
+            5767168, "d27865855978a53126146b78e89097d40a61a70e48791f165853a5e1f7461f63"))
+        for image_c in (True, False):
+            raw = receipt(image_c, row=True)
+            wire = runner.Wire(None, None, ROW_TARGET)
+            wire.text.extend(raw)
+            result = wire.result(ROW_TARGET, 0)
+            self.assertEqual(result["timing_usable"], image_c)
+            self.assertEqual(result["warmup_ids"], list(range(4)))
+            self.assertEqual(result["measured_ids"], list(range(4, 20)))
+            cases = result["cases"]
+            self.assertEqual({c["imem"] for c in cases}, {1856})
+            self.assertEqual([c["io"]["wr_len"] for c in cases], [37887*c["active"] for c in cases])
+            self.assertEqual([c["poll"]["samples"] for c in cases[:4]], [2381, 2381, 2381, 2382])
+            self.assertEqual(cases[6]["poll"], dict(id=6, samples=1, pi_busy=0, sp_live=0,
+                                                     dma_busy=0, dma_full=0, pi_sp=0, pi_dma=0))
+            self.assertEqual(cases[1]["stamp"]["sp1"], 40000)
+            self.assertEqual(cases[3]["poll"]["pi_busy"], cases[3]["poll"]["sp_live"]+1)
+            self.assertEqual(cases[14]["poll"]["pi_busy"], cases[14]["poll"]["sp_live"])
+
+    def test_bad_placement_and_counters(self):
+        raw = receipt(row=True)
+        for src, dst in ((b"hpr28r1", b"hap28r1"), (b"alt_act=4306736", b"alt_act=7507952"),
+                         (b"next=7078512", b"next=7020720"), (b"pi_bytes=37888", b"pi_bytes=57792"),
+                         (b"wr_len=37887", b"wr_len=57791"), (b"imem=1856", b"imem=1616"),
+                         (b"POLL,id=0", b"POLL,id=1"), (b"samples=2381", b"samples=2380"),
+                         (b"pi_busy=0", b"pi_busy=1"), (b"pi_sp=1000", b"pi_sp=999"),
+                         (b"dma_full=2", b"dma_full=2381"), (b"pi_dma=500", b"pi_dma=1001"),
+                         (b"pi_dma=1190", b"pi_dma=1189"), (b"HPR,POLL,", b"HAP,POLL,"),
+                         (b"samples=2382,pi_busy=2381", b"samples=2383,pi_busy=2382"),
+                         (b"restored=1\n", b"restored=0\n"), (b"carrier_bad=0", b"carrier_bad=1")):
+            self.assertIn(src, raw)
+            with self.subTest(src=src), self.assertRaises(ValueError):
+                runner.logs.verify(ROW_TARGET, raw.replace(src, dst, 1))
+        for target, trace in ((TARGET, raw), (ROW_TARGET, receipt()), (ROW_TARGET, raw+raw)):
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                runner.logs.verify(target, trace)
+        wire = runner.Wire(None, None, ROW_TARGET)
+        wire.text.extend(b"HPR,FAIL,reason=pi\n")
+        with self.assertRaisesRegex(ValueError, "unsuccessful guest terminal"):
+            wire.result(ROW_TARGET, 0)
+
+
 # Author · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.75
+# HPR · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.89
