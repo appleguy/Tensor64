@@ -16,7 +16,7 @@ from .ledger import bind, check, run_layer, stem, ticks
 from .ledger_score import ERRORS, load
 
 
-def inputs(root):
+def inputs(root, *, aligned=False):
     def read(name):
         return json.loads((root / name).read_text())
     prefix = "consumer/expert/native/signed/value/a12/"
@@ -27,7 +27,7 @@ def inputs(root):
     check(ref["id"] == "b01" and ref["step"] == 1, "wrong first position")
     admission = read(prefix+"retain/admission.json")
     owner = e.allocation(admission["arena"])
-    valid = e.initial(owner, admission["results"][key]["turns"]["b01"])
+    initial_state = e.initial(owner, admission["results"][key]["turns"]["b01"])
     with (root / folder / "proxy/early-a12.tsv").open() as f:
         forecast = {}
         for row in csv.DictReader(f, delimiter="\t"):
@@ -40,9 +40,12 @@ def inputs(root):
                  signed=read(root.parents[3].parent /
                     "v6-weight-c128-20261227/reader/packet/active/score.json")["clocks"],
                  donors=upstream["donors"], range_ledger=upstream["ledger"]["range"])
-    detail = e.new_engine(clock, donor, True)
-    for policy in ("fixed", "wide4"):
-        trace = read(folder+"priced/trace-a12-"+policy+".json")
+    for policy in (("fixed", "wide4", "aligned-fused") if aligned else ("fixed", "wide4")):
+        # wide_issue installs new persistent pages in its live owner map.
+        valid = dict(initial_state)
+        release = e.release_for(policy)
+        detail = e.new_engine(clock, donor, True, release)
+        trace = read(folder+("fuse" if aligned else "priced")+"/trace-a12-"+policy+".json")
         check(trace["arm"] == e.KEY.format(donor)+"/"+policy and trace["id"] == "b01" and
               trace["step"] == 1 and trace["hz"] == 46875000 and
               trace["release"] == "d-prefix888-taper-v1", "wrong reader trace")
@@ -53,7 +56,7 @@ def inputs(root):
                 native = orig
             else:
                 initial, jobs, _, _ = e.wide_issue(i, cursor, valid, owner[1], forecast[i], 4,
-                                                  front=True)
+                                                  front=True, align=policy in e.ALIGNED)
                 keys = orig["keys"]
                 owners = tuple(tuple(initial[k]) for k in keys)
                 depths = tuple(map(len, owners))
@@ -61,12 +64,14 @@ def inputs(root):
                 down = e.DOWNS[i]
                 elapsed, terms, last, info = detail(down, depths, phase, 0, (0,)*4, owners, 0, 0)
                 native = e.broad.native_trace((elapsed, terms, last), info, down, e.SOURCES[i],
-                                              keys, depths, cursor, jobs, owners, release=e.RELEASE)
+                                              keys, depths, cursor, jobs, owners, release=release)
                 # The shared JSON exporter represents tuple-valued ABI fields as lists.
                 native = json.loads(json.dumps(native))
             check(native["first_early"] == cursor and
                   native["count"] == ref_layer["expert_end"]-ref_layer["expert"] and
-                  len(native["early_jobs"]) == len(ref_layer["early_endpoints"]), "clock mismatch")
+                  len(native["early_jobs"]) == len(ref_layer["early_endpoints"]),
+                  f"clock mismatch at {policy} L{i}, {native['count']} vs "
+                  f"{ref_layer['expert_end']-ref_layer['expert']}")
             cursor = native["first_demand"]+len(native["demand_jobs"])
             yield policy, i, native, ref_layer, trace
 
@@ -110,7 +115,7 @@ def owner(addr, size, source, resident, jobs):
 
 
 def prefetch(source, row, trace):
-    layer = bind(source, row["layer"], release_mode=e.RELEASE)
+    layer = bind(source, row["layer"], release_mode=e.release_for(trace["policy"]))
     jobs = source["early_jobs"]
     early = len(jobs)
     check(0 < early <= 8 and early+len(layer.descriptors) <= 44 and
@@ -181,15 +186,38 @@ def quiet(layer):
                    reference=(layer.reference[0], *layer.reference[n+1:]))
 
 
-def select(root, layers):
+def source_spans(pieces):
+    result = []
+    for start, length in sorted(pieces):
+        if result and result[-1][1] == start:
+            result[-1] = result[-1][0], start+length
+        else:
+            check(not result or result[-1][1] < start, "overlapping source bytes")
+            result.append((start, start+length))
+    return tuple(result)
+
+
+def check_recut(before, after):
+    def invariant(layer):
+        early = source_spans((lba, n) for _, n, lba, _ in layer.descriptors[:layer.early])
+        expert = source_spans((p[3], p[1]) for p in layer.fragments if p[4] != 4)
+        body = tuple(p for p in layer.fragments if p[4] == 4)
+        gates = [(a[1], *a[4:]) for a in layer.actions if a[0] == 0]
+        return (layer.early, layer.cursor, early, layer.descriptors[layer.early:], body, expert, gates)
+    check(invariant(before) == invariant(after), "recut changed data or authorization")
+
+
+def select(root, layers, *, aligned=False):
     studies = {}
-    for policy, i, src, row, trace in inputs(root):
+    for policy, i, src, row, trace in inputs(root, aligned=aligned):
         if i not in layers:
             continue
         live = prefetch(src, row, trace)
-        if not i and policy == "wide4":
+        if not i and policy != "fixed":
             check(live == studies["fixed_00"][0], "changed common initial layer")
             continue
+        if policy == "aligned-fused":
+            check_recut(studies[f"wide4_{i:02}"][0], live)
         duration = ticks(int(row["early_endpoints"][-1]-row["reader"]))
         studies[f"{policy}_{i:02}"] = (live, duration)
     return studies
@@ -220,6 +248,8 @@ def measure(data, layer, duration):
                 early_used=sum(p["size"] for p in warm),
                 early_pieces=len(warm), early_111=sum(x["sectors"]==111 for x in sd[:n]),
                 early_256=sum(x["sectors"]==256 for x in sd[:n]),
+                early_222=sum(x["sectors"]==222 for x in sd[:n]),
+                early_225=sum(x["sectors"]==225 for x in sd[:n]),
                 early_wrap=sum(x["slot"]==63 for x in sd[:n]),
                 early_rx=sd[n-1]["rx"]-first, early_head=head-first,
                 head_error=head-first-duration, poll_shift=fence["start"]-layer.reference[fence["action"]][0],
@@ -229,6 +259,9 @@ def measure(data, layer, duration):
                 body_bytes=sum(p["size"] for p in reader), body_requests=len(reader),
                 body_busy=sum(p["end"]-p["launch"] for p in reader),
                 expert_bytes=sum(p["size"] for p in expert), expert_requests=len(expert),
+                expert_busy=sum(p["end"]-p["launch"] for p in expert),
+                demand_window=end["joined"]-data["posts"][1]["start"],
+                final_ack=[max(p["ack"] for p in expert if p["rank"] == r) for r in range(4)],
                 demand_bytes=end["sd_bytes"]-writes, joined=end["joined"]-first,
                 final_head=end["head"]-first, min_fill=end["minimum"],
                 lost_fence=int(fence["seen"] < n))
@@ -250,13 +283,17 @@ def score(build, studies):
     metrics.update(cases=len(raw), pairs=len(rows))
     for k in ERRORS + ["words", "requests", "jobs", "posts", "joins", "wrap", "visits"]:
         metrics[k] = sum(x["end"][k] for x in raw.values())
-    for policy in ("fixed", "wide4"):
+    policies = ["fixed", "wide4"]
+    if any(k.startswith("aligned-fused_") for k in rows):
+        policies.append("aligned-fused")
+    for policy in policies:
         group = [v for k,v in rows.items() if k.startswith(policy+"_") or k=="fixed_00"]
         if not group:
             continue
         live = [w["mixed"] for w in group]
         for k in ("body_requests", "body_bytes", "early", "early_bytes", "early_used",
-                  "early_111", "early_256", "early_wrap", "early_pieces", "demand", "demand_bytes",
+                  "early_111", "early_256", "early_222", "early_225", "early_wrap", "early_pieces",
+                  "demand", "demand_bytes", "demand_window", "expert_busy", "joined",
                   "expert_bytes", "expert_requests", "lost_fence", "early_polls", "poll_shift"):
             metrics[policy+"_"+k] = sum(x[k] for x in live)
         for k in ("early_rx", "early_head", "visible", "joined"):
@@ -264,7 +301,19 @@ def score(build, studies):
             metrics[policy+"_abs_max_"+k] = max(abs(w["delta"][k]) for w in group)
         metrics[policy+"_minimum_margin"] = min(x["margin"] for x in live)
         metrics[policy+"_max_poll_shift"] = max(x["poll_shift"] for x in live)
-    return dict(observed=raw), dict(metrics=metrics, pairs=rows)
+    recut = {}
+    for tag, result in rows.items():
+        if tag.startswith("aligned-fused_"):
+            ref = rows[tag.replace("aligned-fused", "wide4")]["mixed"]
+            x = result["mixed"]
+            check(x["final_ack"] == ref["final_ack"] and x["expert_bytes"] == ref["expert_bytes"]
+                  and x["early_used"] == ref["early_used"], "changed byte delivery")
+            recut[tag] = {k: x[k]-ref[k] for k in ("expert_requests", "expert_busy", "early_head",
+                                                  "visible", "final_head", "joined", "demand_window")}
+    if recut:
+        for k in next(iter(recut.values())):
+            metrics["recut_delta_"+k] = sum(x[k] for x in recut.values())
+    return dict(observed=raw), dict(metrics=metrics, pairs=rows, recut=recut)
 
 
 def cli():
@@ -273,11 +322,15 @@ def cli():
         parser.add_argument(name, type=Path)
     parser.add_argument("--layers", nargs="+", type=int, choices=range(12), default=list(range(12)))
     parser.add_argument("--run", action="store_true")
+    parser.add_argument("--aligned", action="store_true",
+                        help="add aligned-fused to the existing fixed/wide4 native logs")
     args = parser.parse_args()
     build = args.build.resolve()
-    studies = select(args.root.resolve(), args.layers)
+    studies = select(args.root.resolve(), args.layers, aligned=args.aligned)
     if args.run:
-        work = [arg for k,(l,_) in studies.items() for label,arg in arguments(build,k,l)]
+        work = [arg for k,(layer,_) in studies.items()
+                if not args.aligned or k.startswith("aligned-fused_")
+                for _,arg in arguments(build,k,layer)]
         with ThreadPoolExecutor(max_workers=2) as pool:
             done = list(pool.map(lambda item: run_layer(*item), work))
         check(all(done), "incomplete prefetch replay")

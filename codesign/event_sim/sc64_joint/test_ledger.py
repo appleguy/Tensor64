@@ -6,7 +6,7 @@ from unittest.mock import patch
 from . import ledger_score
 from .advance import equal_work, edges
 from .rank_order import table_order, boundary, compare, ranges
-from .prefetch import owner, quiet
+from .prefetch import owner, quiet, source_spans
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import bind, ticks
@@ -158,6 +158,12 @@ class LedgerTests(unittest.TestCase):
         b = dict(a, joined=-10000)
         self.assertAlmostEqual(compare(a, b, 512)["net_us"], -100+512/46.875)
         self.assertEqual(compare(a, b, 0)["net_us"], -100)
+
+    def test_recut_preserves_sector_union(self):
+        self.assertEqual(source_spans([(111,256), (367,191)]),
+                         source_spans([(333,225), (111,222)]))
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            source_spans([(111,256), (365,191)])
 
     def test_early_bytes_have_one_source(self):
         jobs = [(1024,111,0), (2048,256,131072)]
