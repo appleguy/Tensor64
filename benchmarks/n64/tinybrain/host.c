@@ -81,12 +81,14 @@ static int generate(const char *name, const int *prompt, int count, int limit, i
 
 int main(int argc, char **argv) {
     const char *choice = argc > 2 ? argv[2] : "both";
-    int limit = argc > 3 ? atoi(argv[3]) : 256;
+    int limit = argc > 3 ? atoi(argv[3]) : TB_CONTEXT;
     int sky = !strcmp(choice, "sky") || !strcmp(choice, "both");
     int mirror = !strcmp(choice, "mirror") || !strcmp(choice, "both");
     int serial = argc == 5 && !strcmp(argv[4], "serial");
-    if (argc < 2 || argc > 4 + serial || !(sky || mirror) || limit <= 0 || limit > 256) {
-        fprintf(stderr, "Usage: %s MODEL.gguf [sky|mirror|both] [1..256] [serial]\n", argv[0]);
+    if (argc < 2 || argc > 4 + serial || !(sky || mirror) || limit <= 0 || limit > TB_CONTEXT) {
+        fprintf(stderr, "Usage: %s MODEL.gguf [sky|mirror|both] [1..%d] [serial]\n"
+                        "Replies are capped at %d minus the formatted prompt length.\n",
+                argv[0], TB_CONTEXT, TB_CONTEXT);
         return 2;
     }
     model = fopen(argv[1], "rb");

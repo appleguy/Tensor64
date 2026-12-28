@@ -131,6 +131,8 @@ struct prompt {
 
 static int run_prompt(struct prompt *p, int bits, int steps, int matched)
 {
+    if (steps > tb_reply_budget(p->count)) steps = tb_reply_budget(p->count);
+    if (!steps) return -1;
     tb_reset();
     memset(route_counts, 0, sizeof(route_counts));
     int input = p->tokens[p->count - 1];
@@ -206,7 +208,7 @@ int main(int argc, char **argv)
         memcpy(prompts[1].tokens, tb_mirror, sizeof(tb_mirror));
     }
     for (int i = 0; i < n; ++i)
-        if (prompts[i].count + steps - 1 > TB_CONTEXT) return 2;
+        if (!tb_reply_budget(prompts[i].count)) return 2;
 
     int fd = open(argv[1], O_RDONLY);
     if (fd < 0) { perror(argv[1]); return 1; }

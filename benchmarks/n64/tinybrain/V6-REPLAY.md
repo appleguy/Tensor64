@@ -4,8 +4,10 @@ Run the following from this folder on a host. Use the original publisher
 [Q8_0 file](https://huggingface.co/nkthebass/tinybrainbot-360m-a75m-v6-think/tree/97075ade5107b384c1587ae6365dc40ecb754d72).
 The probes consume one short label and whitespace-separated native prompt
 IDs per line on stdin. Use at least two independent prompts. The decoder
-is greedy and will stop at token 7, token 1, the context limit or 256 new
-tokens. The quantization probe requires room for the full requested budget.
+is greedy and stops at ID 7, ID 1 or the remaining reply budget. Each
+128-position window includes the complete formatted prompt, special tokens
+and generated IDs. The quantization probe caps its step count separately
+for each prompt. Other context lengths are for PC experiments only.
 
 ```sh
 cc -std=c11 -O3 -ffp-contract=off -fno-fast-math trace_v6.c vocab.c -lm -o tb-trace
@@ -13,10 +15,10 @@ cc -std=c11 -O3 -ffp-contract=off -fno-fast-math quant_probe.c vocab.c -lm -o tb
 cc -std=c11 -O2 -fsanitize=address,undefined test_quant_probe.c vocab.c -lm -o tb-test
 ./tb-test
 ./tb-trace "$MODEL" < prompts.txt > direct.tsv
-./tb-quant "$MODEL" 6 256 --stdin < prompts.txt > plain.tsv
-./tb-quant "$MODEL" 6 256 --stdin --weighted < prompts.txt > weighted.tsv
-./tb-quant "$MODEL" 6 256 --stdin --weighted --keep-down < prompts.txt > mixed.tsv
-./tb-quant "$MODEL" 7 256 --stdin --weighted --keep-down < prompts.txt > seven.tsv
+./tb-quant "$MODEL" 6 128 --stdin < prompts.txt > plain.tsv
+./tb-quant "$MODEL" 6 128 --stdin --weighted < prompts.txt > weighted.tsv
+./tb-quant "$MODEL" 6 128 --stdin --weighted --keep-down < prompts.txt > mixed.tsv
+./tb-quant "$MODEL" 7 128 --stdin --weighted --keep-down < prompts.txt > seven.tsv
 PYTHONPATH=../../.. python3 -m codesign.event_sim.tinybrain_v6 direct.tsv plain.tsv weighted.tsv mixed.tsv seven.tsv --deep
 ```
 
@@ -179,3 +181,5 @@ reconstruct local promotion counts.
 Author · tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-v35.4
 
 Band and head integration · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-v35.5 through trial-v35.7 and trial-v35.9
+
+128-position update · Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.20.1

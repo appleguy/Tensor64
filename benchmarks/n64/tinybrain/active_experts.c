@@ -57,7 +57,7 @@ static int read_ids(int *ids, int capacity) {
 
 static int run(const int *prompt, int count, const int *gold, int steps) {
     int input = prompt[count - 1];
-    for (int step = 0; step < steps && position < TB_CONTEXT; ++step) {
+    for (int step = 0; step < steps; ++step) {
         start_position = position;
         selections = bundles = 0;
         memset(seen, 0, sizeof(seen));
@@ -93,10 +93,12 @@ int main(int argc, char **argv) {
     if (policy != 2 && policy != 3 && policy != NATIVE && policy != MASS95) return 2;
     int matched = !strcmp(argv[3], "matched");
     if (!matched && strcmp(argv[3], "free")) return 2;
-    int prompt[TB_CONTEXT], gold[256];
+    int prompt[TB_CONTEXT], gold[TB_CONTEXT];
     int count = read_ids(prompt, TB_CONTEXT);
-    int steps = matched ? read_ids(gold, 256) : 256;
-    if (count < 1 || steps < 1 || (matched && count + steps - 1 > TB_CONTEXT)) return 2;
+    int limit = tb_reply_budget(count);
+    if (!limit) return 2;
+    int steps = matched ? read_ids(gold, limit) : limit;
+    if (steps < 1) return 2;
     model = fopen(argv[1], "rb");
     if (!model || fseek(model, 0, SEEK_END) || ftell(model) != TB_GGUF_BYTES || tb_init(read_card)) {
         fprintf(stderr, "Cannot bind original v6 GGUF: %s\n", tb_error());

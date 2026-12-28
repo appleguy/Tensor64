@@ -154,7 +154,9 @@ static int generate(const char *name, const int *ids, int n, FILE *trace,
 {
     tb_reset();
     int input = ids[n - 1];
-    for (int step = 0; step < 256 && position < TB_CONTEXT; ++step) {
+    const int limit = tb_reply_budget(n);
+    if (!limit) return -1;
+    for (int step = 0; step < limit; ++step) {
         int start = position;
         int native = step ? tb_step(input) : tb_prompt_step(ids, n);
         if (native < 0) return -1;

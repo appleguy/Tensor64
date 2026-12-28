@@ -25,7 +25,9 @@ static void observe(unsigned sectors) {
 static int trace(char *name, int *ids, int n) {
     tb_reset();
     int input = ids[n-1];
-    for (int step = 0; step < 256 && position < TB_CONTEXT; ++step) {
+    const int limit = tb_reply_budget(n);
+    if (!limit) return -1;
+    for (int step = 0; step < limit; ++step) {
         int start = position;
         bytes = transfer_bytes = 0;
         calls = transfers = 0;
