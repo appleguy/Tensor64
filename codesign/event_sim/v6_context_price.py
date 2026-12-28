@@ -1,4 +1,4 @@
-"""Ordered V6QX context sweep. All Count intervals belong to one measured wall.
+"""Ordered V6QX and V6QD context sweeps. Count intervals belong to one measured wall.
 
 Keep physical samples separate from any interpolation. The c34 control runs
 the original fixed-trip reader in the same image. The two diagnostics carry
@@ -15,19 +15,21 @@ FORWARD = [("t", n) for n in LIVE]
 FORWARD.insert(4, ("c", 34))
 LEAN = (FORWARD + FORWARD[::-1]) * 2
 DIAG = [("t", 34), ("t", 65)]
+DIST_FORWARD = [(d, n) for n in LIVE for d in "qr"]
+DIST_DIAG = [(d, n) for n in (34, 65) for d in "qr"]
 KEYS = ("total", "qkv", "after_qkv", "rotary_append_poll", "reader",
         "o_prep", "o_stream", "nonreader", "maintenance", "with_pre")
 
 
-def _verify(r):
-    plan = dict(layer=3, lives="/".join(map(str, LIVE)), passes=4, diag_first=len(LEAN),
+def _verify(r, tag, first, count):
+    plan = dict(layer=3, lives="/".join(map(str, LIVE)), passes=4, diag_first=first,
                 low=0x15d3e0, high=0x0b9420, qkv_lens=24, qkv_bytes=611328, o_lens=13, o_bytes=312576)
     if (not r.get("timing_usable") or r["mode"] != "image_c"
-            or r["terminal"] != "V6QX,END,mode=image_c,cases=46,errors=0,restored=1"
-            or r["plan"] != plan or r["boot"] != dict(build="v6qx28", memory=8388608, schema=1, cases=46)
-            or r["measured_ids"] != list(range(44)) or r["diagnostic_ids"] != [44, 45]
-            or len(r["cases"]) != 46 or r["preflight"] != dict(raw_words=384, raw_bad=0, guard_bad=0, ok=1)):
-        raise ValueError("expected complete V6QX layer 3 physical capture")
+            or r["terminal"] != f"{tag},END,mode=image_c,cases={count},errors=0,restored=1"
+            or r["plan"] != plan or r["boot"] != dict(build=tag.lower()+"28", memory=8388608, schema=1, cases=count)
+            or r["measured_ids"] != list(range(first)) or r["diagnostic_ids"] != list(range(first,count))
+            or len(r["cases"]) != count or r["preflight"] != dict(raw_words=384, raw_bad=0, guard_bad=0, ok=1)):
+        raise ValueError(f"expected complete {tag} layer 3 physical capture")
     lease = r["lease"]
     if (lease["land"] != span(lease["start"], lease["land_end"])
             or lease["scratch"] != span(lease["land_end"], lease["scratch_end"])
@@ -61,29 +63,47 @@ def _geometry(d):
             for p in d["qkv"]["pi"] + d["o_pi"]]
 
 
-def context(r):
+def context(r, *, distribution=False):
     """Score the physical result already decoded by v6_qkv_context_log."""
     from .v6_layer_window import middle
 
-    _verify(r)
+    tag = "V6QD" if distribution else "V6QX"
+    groups = "qr" if distribution else "tc"
+    forward, diagnostic = (DIST_FORWARD, DIST_DIAG) if distribution else (FORWARD, DIAG)
+    order = (forward + forward[::-1])*2
+    first = len(order)
+    _verify(r, tag, first, first+len(diagnostic))
     lease = r["lease"]
     rows = []
-    for i, (impl, live) in enumerate(LEAN + DIAG):
+    census = {}
+    for i, (group, live) in enumerate(order + diagnostic):
         c = r["cases"][i]
-        if (c["reader"], c["live"]) != (impl, live):
-            raise ValueError(f"wrong V6QX order at {i}")
-        s = observation(c, i, "r", diag_first=len(LEAN))
-        rows.append(dict(s, live=live, reader_impl=impl, pass_index=i//11 if i < len(LEAN) else None,
+        impl = "t" if distribution else group
+        if (c["reader"], c["live"]) != (impl, live) or (distribution and c["dist"] != group):
+            raise ValueError(f"wrong {tag} order at {i}")
+        s = observation(c, i, "r", diag_first=first)
+        if distribution:
+            s["dist"] = group
+            b = c["branch"]
+            intervals = {k:b[k] for k in ("terms","skip","zero","far","wide")}
+            key = group+str(live)
+            if (b["id"] != i or b["terms"] != 12*live or b["zero"] < 12 or
+                    not 0 <= b["wide"] <= b["far"] or b["skip"] < 0 or
+                    b["skip"]+b["zero"]+b["far"] > b["terms"] or
+                    (b["skip"] == 0) != (group == "r") or census.setdefault(key, intervals) != intervals):
+                raise ValueError(f"inconsistent off-clock softmax census at {i}")
+        rows.append(dict(s, live=live, reader_impl=impl, pass_index=i//len(forward) if i < first else None,
                          rotary_append_poll=s["rotary"]+s["append_poll"], nonreader=s["total"]-s["reader"]))
-    lean = rows[:len(LEAN)]
-    terms = [k for k in lean[0] if k not in ("id", "seed", "arm", "reader_impl", "live", "pass_index")]
+    lean = rows[:first]
+    terms = [k for k in lean[0] if k not in ("id", "seed", "arm", "reader_impl", "live", "pass_index","dist")]
     metrics = dict(lease_total=lease["total"], layer=3, bytes=923904, lens=37,
                    pre_lines=560, weight_lines=0, o_lines=96, lean=len(lean))
-    series, curves = {}, {"t": {}, "c": {}}
-    aligned = {"t": {}, "c": {}}
-    for impl, live in FORWARD:
+    series, curves = {}, {k:{} for k in groups}
+    aligned = {k:{} for k in groups}
+    group_key = "dist" if distribution else "reader_impl"
+    for impl, live in forward:
         name = impl + str(live)
-        visits = series[name] = [s for s in lean if (s["reader_impl"], s["live"]) == (impl, live)]
+        visits = series[name] = [s for s in lean if (s[group_key], s["live"]) == (impl, live)]
         cell = curves[impl][str(live)] = {k: median(s[k] for s in visits) for k in terms}
         aligned[impl][str(live)] = middle(visits, "r")
         for k in KEYS:
@@ -94,7 +114,12 @@ def context(r):
             cell[k+"_min"] = min(values)
             cell[k+"_max"] = max(values)
     pairs = {}
-    for a, b in (("c34", "t34"), ("t65", "t64"), ("t128", "t4")):
+    comparisons = [("c34", "t34"), ("t65", "t64"), ("t128", "t4")]
+    if distribution:
+        comparisons = [(f"r{n}",f"q{n}") for n in LIVE] + [("q65","q64"), ("r65","r64")]
+        for name, branch in census.items():
+            metrics.update({name+"_"+k:v for k,v in branch.items()})
+    for a, b in comparisons:
         key = a+"_minus_"+b
         pairs[key] = [dict(ids=[x["id"], y["id"]], seed=x["seed"], pass_index=x["pass_index"],
                            **{k: x[k]-y[k] for k in terms})
@@ -102,17 +127,20 @@ def context(r):
         for k in KEYS:
             metrics[key+"_"+k] = median(x[k] for x in pairs[key])
         metrics[key+"_total_ms"] = metrics[key+"_total"]/PER_MS
-    diag = {f"t{c['live']}": _diag(c) for c in r["cases"][len(LEAN):]}
-    if _geometry(diag["t34"]) != _geometry(diag["t65"]):
+    diag = {group+str(n):_diag(c) for (group,n),c in zip(diagnostic, r["cases"][first:], strict=True)}
+    if any(_geometry(d) != _geometry(next(iter(diag.values()))) for d in diag.values()):
         raise ValueError("different PI paths at 34 and 65")
     for name, d in diag.items():
         metrics.update({name+"_diag_"+k: v for k, v in d["joins"].items()})
         metrics[name+"_diag_o_busy"] = d["busy"]
         metrics[name+"_diag_qkv_busy"] = d["qkv"]["busy_joins"]
+    design = ("Both use dynamic reader t. q is the original synthetic distribution, r avoids skips. "
+              "Branch counts are off-clock and do not directly measure expf cost. " if distribution else
+              "All samples use maintenance arm r. Reader_impl c is fixed 34, t uses true length. ")
     return dict(metrics=metrics, samples=lean, curves=curves, middle=aligned, pairs=pairs, lease=lease,
-                diagnostic=diag, diagnostic_samples=rows[len(LEAN):],
+                diagnostic=diag, diagnostic_samples=rows[first:], **({"census":census} if distribution else {}),
                 scope=("Reduced L3. Four mirrored passes, median per term, paired signs left minus right. "
-                       "All samples use maintenance arm r. Reader_impl c is fixed 34, t uses true length. "
+                       + design +
                        "Middle preserves total by rounding cumulative boundaries of the central two walls. "
                        "One physical wall from joined Q0/V0 through O11. Append includes the checkpoint. "
                        "Setup, PRE and once-only lease are distinct. No interpolation or seam smoothing. "
@@ -159,3 +187,4 @@ if __name__ == "__main__":
 
 
 # Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.267
+# V6QD · Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.281

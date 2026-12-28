@@ -33,19 +33,25 @@ def middle(rows, arm):
     return out
 
 
-def context_curve(receipt):
+CURVES = {"context": ("v6-qkv-context", "t", "V6QX"),
+          "qd-control": ("v6-qkv-distribution", "q", "V6QD q"),
+          "qd-regular": ("v6-qkv-distribution", "r", "V6QD r")}
+
+
+def context_curve(receipt, mode="context"):
     """Piecewise-linear reader duration only. The 64→65 step is measured."""
-    if (receipt is None or receipt["target"]!="v6-qkv-context" or
-            receipt["rom_zhash"]!=PINS["v6-qkv-context"] or
+    target, group, label = CURVES[mode]
+    if (receipt is None or receipt["target"]!=target or
+            receipt["rom_zhash"]!=PINS[target] or
             receipt["evidence"]!="MEASURED-PHYS" or receipt["hz"]!=46875000):
-        raise ValueError("missing physical V6QX reader")
+        raise ValueError(f"missing physical {label} reader")
     from .v6_context_price import LIVE
-    rows=receipt["middle"]["t"]
+    rows=receipt["middle"][group]
     knots=[rows[str(n)]["reader"] for n in LIVE]
     curve=[None]*(LIVE[0]-1)
     for a,b,x,y in zip(LIVE[:-1],LIVE[1:],knots[:-1],knots[1:],strict=True):
         if min(x,y)<=0:
-            raise ValueError("invalid V6QX reader anchors")
+            raise ValueError(f"invalid {label} reader anchors")
         curve.extend(x+((i-a)*(y-x)+(b-a)//2)//(b-a) for i in range(a,b))
     return curve+[knots[-1]]
 
@@ -53,7 +59,7 @@ def context_curve(receipt):
 def install(cal, obs, arm, reader="point", context=None):
     from .v6_projection import addresses, parts
     concurrent=obs["target"]=="v6-qkv-concurrent"
-    if (arm not in (("r","c") if concurrent else ("f","r")) or reader not in ("point","ratio","context") or cal.get("owned")
+    if (arm not in (("r","c") if concurrent else ("f","r")) or reader not in ("point","ratio",*CURVES) or cal.get("owned")
             or cal.get("kv_clock",{}).get("mode")!="t" or cal.get("decode_value",{}).get("mode")!="scheduled"
             or cal["value"]!="t" or cal["scale"]!="s" or not cal.get("long_first")
             or "prompt_value" in cal or "joint" in cal["decode_value"]):
@@ -83,10 +89,10 @@ def install(cal, obs, arm, reader="point", context=None):
                      insert34=kv["insert"][33][3], cuts=transfer[3],
                      o_work=[x["work"] for x in d["o"]],
                      src=obs["rom_zhash"], prefix=d["o_pi"][:3])
-    if reader=="context":
+    if reader in CURVES:
         if arm=="f":
-            raise ValueError("V6QX uses reduced cache maintenance only")
-        reference.update(reader_curve=context_curve(context), reader_src=context["rom_zhash"])
+            raise ValueError("V6QX and V6QD use reduced cache maintenance only")
+        reference.update(reader_curve=context_curve(context,reader), reader_src=context["rom_zhash"])
     elif context is not None:
         raise ValueError("unexpected context curve")
     spans,wires=ow._pack(d["qkv"],lean["qkv"])
@@ -214,16 +220,16 @@ def play(owned, tasks, pi, now, wall, stats, mark, waits, emit, layer, pos, inse
     edge(1,price["rotary"]+price["append_poll"]+insert-price["insert34"],
          "rope_and_kv","rotate and split rounded append")
     reader=sum(shares)
-    if price["reader_mode"]=="context":
+    if price["reader_mode"] in CURVES:
         reader=price["reader_curve"][pos]
         if reader is None:
-            raise ValueError("V6QX starts at live 4")
+            raise ValueError("measured context starts at live 4")
     elif pos==33:
         reader=price["reader"]
     elif price["reader_mode"]=="ratio" and pos<64:
         reader=round(reader*price["reader"]/price["reader34"])
     if emit:
-        origin="V6QX " if price["reader_mode"]=="context" else prefix
+        origin=CURVES[price["reader_mode"]][2]+" " if price["reader_mode"] in CURVES else prefix
         mark(now,now+reader,("cpu",),origin+"paired attention · live "+str(pos+1))
     ticks=round(reader*shares[0]/sum(shares)),round(reader*shares[1]/sum(shares))
     wall.update(dict(zip(keys,(*ticks,reader-sum(ticks)),strict=True)))

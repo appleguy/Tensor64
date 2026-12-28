@@ -31,6 +31,38 @@ def play(cal,i=3,lift=False,pos=33,emit=True):
 
 
 class LayerWindow(TestCase):
+    def test_same_link_control_and_regular(self):
+        ctx=score(context_capture(distribution=True))
+        for group,base in (("q",100),("r",150)):
+            for live,row in ctx["middle"][group].items():
+                row["reader"]=base+int(live)+(20 if int(live)>64 else 0)
+        control=w.context_curve(ctx,"qd-control")
+        regular=w.context_curve(ctx,"qd-regular")
+        self.assertEqual(regular[:4],[None,None,None,154])
+        self.assertEqual(regular[63:65],[214,235])
+        self.assertEqual(regular[127],298)
+        self.assertTrue(all(y-x==50 for x,y in zip(control[3:],regular[3:])))
+        with self.assertRaisesRegex(ValueError,"physical V6QD"):
+            w.context_curve(score(context_capture()),"qd-control")
+        with self.assertRaisesRegex(ValueError,"physical V6QX"):
+            w.context_curve(ctx)
+        panel=concurrent_capture()
+        for row in panel["result"]["cases"][8:]:
+            for poll in row["pi"][:24]:
+                poll["status"]=8
+        obs=score(panel)
+        cal=fixture()
+        del cal["owned"]
+        for arm in ("c","r"):
+            q=w.install(cal,obs,arm,"qd-control",ctx)
+            r=w.install(cal,obs,arm,"qd-regular",ctx)
+            for pos in (3,33,63,64,72,127):
+                a,b=play(q,pos=pos),play(r,pos=pos)
+                self.assertEqual(b["count"]-a["count"],50)
+                self.assertEqual(a["stats"]["pi_reads"],b["stats"]["pi_reads"])
+                self.assertEqual(sum(b["wall"][k] for k in p.CLOCKS),regular[pos])
+                self.assertEqual(b["count"],play(r,pos=pos,emit=False)["count"])
+
     def test_context_replaces_reader_only(self):
         ctx=score(context_capture())
         for live, row in ctx["middle"]["t"].items():

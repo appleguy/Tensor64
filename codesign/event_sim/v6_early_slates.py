@@ -775,7 +775,8 @@ def main():
     ap.add_argument("--workers",type=int,default=4)
     ap.add_argument("--qkv-aligned",action="store_true",help="Page-align each QKV train and move O4–11")
     ap.add_argument("--qkv-window",choices=("f","r"),help="V6QO grouped ordered projection, full or reduced")
-    ap.add_argument("--qkv-layer",choices=("point","ratio","context"),help="Use the full ordered layer with live 34, low-context ratio, or V6QX dynamic reader costs")
+    ap.add_argument("--qkv-layer",choices=("point","ratio",*projection.v6_layer_window.CURVES),
+                    help="Use live 34, a low-context ratio, V6QX, or matched V6QD dynamic reader anchors")
     ap.add_argument("--qkv-concurrent",choices=("r","c"),help="Use matched V6QC serial or asynchronous Q4 wall")
     ap.add_argument("--decode-value",choices=("t","c","s","n",*projection.VALUE_LAYOUTS),
                     help="V6Y, V6VB or V6XP exact FP32 value implementation")
@@ -798,9 +799,10 @@ def main():
         obs=json.loads((a.root.resolve()/"body/value/exact/decode/ordered/qk/stripe/physical/color/physical/score.json").read_text())
         opts["projection_clock"]=projection.v6_k3_window.install(opts["projection_clock"],obs,a.stripe_window)
     context=None
-    if a.qkv_layer=="context":
-        rel="body/value/exact/decode/ordered/qk/stripe/physical/color/idle/train/scheduled/owned/ordered/context/physical/score.json"
-        context=json.loads((a.root.resolve()/rel).read_text())
+    if a.qkv_layer in projection.v6_layer_window.CURVES:
+        rel="body/value/exact/decode/ordered/qk/stripe/physical/color/idle/train/scheduled/owned/ordered/context"
+        sub="" if a.qkv_layer=="context" else "branch/matched"
+        context=json.loads((a.root.resolve()/rel/sub/"physical/score.json").read_text())
     if a.qkv_concurrent:
         if not a.qkv_aligned or a.qkv_window or not a.qkv_layer:
             ap.error("--qkv-concurrent requires --qkv-aligned and --qkv-layer, replaces --qkv-window")

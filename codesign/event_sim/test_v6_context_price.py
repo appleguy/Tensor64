@@ -2,17 +2,18 @@
 from copy import deepcopy
 import unittest
 
-from scripts.test_v6_qkv_context import TARGET, receipt, runner
+from scripts.test_v6_qkv_context import DISTRIBUTION, TARGET, receipt, runner
 from .v6_context_price import compare
 from .v6_kv_append_price import LIVE, TILE_ROM, TILE_TARGET
 from .v6_layer_window import PHASES
 from .v6_stream_price import PINS, score
 
 
-def capture(physical=True):
-    return dict(target=TARGET, state=TARGET, status="complete", evidence="physical-capture",
-                readback_verified=True, sram_before="test", sram_after="test", rom_zhash=PINS[TARGET],
-                result=runner.logs.verify(TARGET, receipt(physical, -2199975)))
+def capture(physical=True, *, distribution=False):
+    target = DISTRIBUTION if distribution else TARGET
+    return dict(target=target, state=target, status="complete", evidence="physical-capture",
+                readback_verified=True, sram_before="test", sram_after="test", rom_zhash=PINS[target],
+                result=runner.logs.verify(target, receipt(physical, -2199975, distribution=distribution)))
 
 
 class Context(unittest.TestCase):
@@ -63,6 +64,33 @@ class Context(unittest.TestCase):
         self.assertEqual(rows["65"]["minus_point"], -450)
         with self.assertRaises(ValueError):
             compare(s, dict(tiles, rom_zhash="not-the-tile-panel"), layer)
+
+    def test_distribution_pairs(self):
+        self.assertEqual(runner.IMAGES[DISTRIBUTION][1], PINS[DISTRIBUTION])
+        src = capture(distribution=True)
+        for c in src["result"]["cases"]:
+            if c["dist"] == "r":
+                delta = 0 if c["diag"] else c["live"]
+                c["phase"]["attention_end"] = (c["phase"]["attention_end"]+delta) % 2**32
+        s = score(src)
+        self.assertEqual(len(s["samples"]), 80)
+        self.assertEqual(set(s["diagnostic"]), {"q34", "r34", "q65", "r65"})
+        self.assertEqual([r["ids"] for r in s["pairs"]["r128_minus_q128"]],
+                         [[19,18], [20,21], [59,58], [60,61]])
+        self.assertEqual(s["metrics"]["r128_minus_q128_reader"], 128)
+        self.assertEqual(s["metrics"]["r34_minus_q34_nonreader"], -34)
+        self.assertEqual(s["metrics"]["r65_minus_q65_total"], 0)
+        self.assertEqual(s["metrics"]["q128_skip"], 894)
+        self.assertEqual(s["metrics"]["r128_skip"], 0)
+        for cells in s["middle"].values():
+            self.assertEqual(len(cells), 10)
+            for p in cells.values():
+                self.assertEqual(sum(p[k] for k in PHASES), p["total"])
+        src["result"]["cases"][1]["branch"]["skip"] = 1
+        with self.assertRaisesRegex(ValueError, "census"):
+            score(src)
+        with self.assertRaises(ValueError):
+            score(capture(False, distribution=True))
 
     def test_pair_sign_and_diag_exclusion(self):
         src = deepcopy(self.source)

@@ -92,6 +92,24 @@ def evaluate(root,controls,comparison="owned"):
                "V6QX replaces the reader term alone. Interpolate between measured live lengths "
                "with distinct 64 and 65 anchors. QK, softmax and AV shares remain estimates. "
                "Compare previous point calibration separately from concurrency.")
+    elif comparison=="distribution":
+        dirs={"previous":folder/"concurrent-c","synthetic":folder/"context-c",
+              "control":folder/"qd-c-control","serial":folder/"qd-r-regular","reduced":folder/"qd-c-regular"}
+        seq=("previous","synthetic","control","reduced")
+        samples=dict.fromkeys(dirs,12)
+        base=folder.parent/"owned/ordered"
+        qx=read(base/"context/physical/score.json")
+        qd=read(base/"context/branch/matched/physical/score.json")
+        anchors={"previous":("c","point"),"synthetic":("c","context",qx),
+                 "control":("c","qd-control",qd),"serial":("r","qd-regular",qd),
+                 "reduced":("c","qd-regular",qd)}
+        measured=read(base/"concurrent/physical/score.json")
+        scope=("V6QC through O11 with upload charged. Only paired attention uses V6QD q or r "
+               "reader durations, linearly interpolated at actual decode lengths. The q control "
+               "replays the V6QX distribution at the new link. The r fixture avoids skipped "
+               "exponentials. This changes time estimation, with all scored outputs held fixed. "
+               "Previous is the point clock. Serial isolates concurrency at r. Shares within the "
+               "reader and transfer beyond the measured layer are modeled.")
     else:
         raise ValueError("unknown ordered comparison")
     observation=read(folder.parent/"owned/score.json")
@@ -180,7 +198,7 @@ if __name__=="__main__":
     p.add_argument("root",type=Path)
     p.add_argument("controls",type=Path)
     p.add_argument("out",type=Path)
-    p.add_argument("--comparison",choices=("owned","layer","concurrent","context"),default="owned")
+    p.add_argument("--comparison",choices=("owned","layer","concurrent","context","distribution"),default="owned")
     a=p.parse_args()
     info=evaluate(a.root,a.controls,a.comparison)
     a.out.write_text(json.dumps(info,allow_nan=False,separators=(",",":"))+"\n")
