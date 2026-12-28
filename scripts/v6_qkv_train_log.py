@@ -118,8 +118,8 @@ def timeline(c, pi, qk, v):
         raise ValueError(f"V6QT landing or Count order at {c['id']}")
 
 
-def diagnostics(rows, prefix, case, schedule, *, after=()):
-    """Verify the common QKV train and any following output cuts in issue order."""
+def diagnostic_rows(rows, prefix, case, schedule, *, after=()):
+    """Check the common wire format and all packet addresses before ordering the clocks."""
     if not case["diag"]:
         return [], [], []
     i = case["id"]
@@ -135,7 +135,13 @@ def diagnostics(rows, prefix, case, schedule, *, after=()):
     v = [read(rows, "V", "id band lo hi work") for _ in range(4)]
     if any((x["id"], x["band"]) != (i, b) for b, x in enumerate(qk+v)):
         raise ValueError(f"wrong {prefix} diagnostic bands at {i}")
-    timeline(dict(case, arm=schedule), pi[:len(train)], qk, v)
+    return pi, qk, v
+
+
+def diagnostics(rows, prefix, case, schedule, *, after=()):
+    pi, qk, v = diagnostic_rows(rows, prefix, case, schedule, after=after)
+    if case["diag"]:
+        timeline(dict(case, arm=schedule), pi[:len(ORDERS[schedule])], qk, v)
     return pi, qk, v
 
 
@@ -182,3 +188,4 @@ def verify(lines, *, scheduled=False):
 # V6QTS · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.225
 # V6QO · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.231
 # V6QL · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.240
+# V6QC · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.254
