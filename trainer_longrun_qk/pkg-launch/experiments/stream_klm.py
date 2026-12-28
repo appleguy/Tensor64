@@ -174,6 +174,50 @@ def all_layers_full(model):
         model.histories = original
 
 
+@contextmanager
+def stored_kv(model, codec, quantizer):
+    """Round the actual KV read, including the current row. Never mutate first_value."""
+    if codec not in ("fp16", "kv8"):
+        raise ValueError(codec)
+    original = model.Attention._attend
+    stats = dict(kv_codec=codec, kv_reads=0, kv_lanes=0)
+    errors = None
+
+    def read(layer, q, k, v, z, mask, gqa, qat=None):
+        nonlocal errors
+        if (qat is not None or not gqa or k.shape != v.shape or k.shape[1::2] != (2, 64)
+                or q.shape[1] != 8 or k.dtype != v.dtype):
+            raise ValueError("Expected the native S5 8Q/2KV read")
+        if k.is_cuda and k.dtype != torch.bfloat16:
+            raise ValueError("Expected BF16 KV before storage")
+
+        def roundtrip(x):
+            # Preserve the read's input dtype and layout, including transposed V.
+            value = x.half() if codec == "fp16" else quantizer.fake_kv(x)
+            return torch.empty_like(x).copy_(value)
+
+        stored_k, stored_v = roundtrip(k), roundtrip(v)
+        # Count all full-prefix evaluations including padded lanes, not unique writes.
+        stats["kv_reads"] += 1
+        stats["kv_lanes"] += k.numel()
+        delta = torch.stack(((stored_k != k).sum(), (stored_v != v).sum(),
+                             (~torch.isfinite(stored_k)).sum(), (~torch.isfinite(stored_v)).sum()))
+        errors = delta if errors is None else errors + delta
+        return original(layer, q, stored_k, stored_v, z, mask, gqa)
+
+    model.Attention._attend = read
+    try:
+        yield stats
+    finally:
+        model.Attention._attend = original
+    if errors is None:
+        raise ValueError("No cache reads")
+    dk, dv, bad_k, bad_v = errors.tolist()
+    if bad_k or bad_v:
+        raise ValueError("Nonfinite cache after storage")
+    stats.update(k_changed=dk, v_changed=dv)
+
+
 def save(folder, name, meta, result):
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / (name + ".json")).open("x") as output:
@@ -202,12 +246,16 @@ def main():
     codec = parser.add_mutually_exclusive_group()
     codec.add_argument("--lexical-w4", action="store_true")
     codec.add_argument("--lexical-w8", action="store_true")
+    codec.add_argument("--span-cache", action="store_true",
+                       help="Compare FP16 and scaled signed KV8 on mixed-window S5 FullSpan.")
     codec.add_argument("--gate-w4", action="store_true",
                        help="Round only S5 channel gate weights. Biases and KV are unchanged.")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check-cpu", action="store_true")
     mode.add_argument("--out", type=Path)
     args = parser.parse_args()
+    if args.span_cache and (args.arm, args.step, args.panel) != ("s5-lex32", 8192, "span"):
+        parser.error("Use --span-cache with the 8192 S5 FullSpan panel")
     if args.gate_w4 and args.arm != "s5-channel":
         parser.error("Gate-only W4 requires the unmodified s5-channel export")
     span = args.panel in ("span", "span-choice")
@@ -265,10 +313,11 @@ def main():
     if getattr(model, "VOCAB", net.embedding.num_embeddings) != vocab.size:
         raise ValueError("Native head and vocabulary disagree")
     net.load_state_dict(state.pop("model"), strict=True)
-    if args.gate_w4:
+    if args.gate_w4 or args.span_cache:
         qat = module("l1.qat", "work/trainer_core/l1/qat.py",
                      "9c78f349185b3e6ab1022a846c5ff5c24436dae1246506a777e2f9256d565a3c",
                      "ac691e680abb26c074ba8a92358664cff98c3ef9")
+    if args.gate_w4:
         round_channel_gates(net, qat)
     if args.lexical_w4 or args.lexical_w8:
         if args.export_sha256 != "b08fbff3a8ccc536f7d2d49eb18d34369997f92d7657ad6569b186fbf9204655":
@@ -308,7 +357,16 @@ def main():
             return
         with torch.inference_mode():
             out = lm._logits([prompts[0]])
-            if span:
+            if args.span_cache:
+                for mode in ("fp16", "kv8"):
+                    with stored_kv(model, mode, qat) as info:
+                        x = lm._logits([prompts[0]])
+                    if (info["kv_reads"] != 24 or x.equal(out) or
+                            not torch.isfinite(x[..., vocab.eos:vocab.size]).all()):
+                        raise ValueError("Expected only KV storage to change the 24 reads")
+                    print(info)
+                torch.testing.assert_close(out, lm._logits([prompts[0]]), rtol=0, atol=0)
+            elif span:
                 with all_layers_full(model):
                     opened = lm._logits([prompts[0]])
                 torch.testing.assert_close(out[:, :96], opened[:, :96])
@@ -344,6 +402,14 @@ def main():
         with all_layers_full(model):
             save(args.out, "choice-full", dict(meta, attention_window="full"),
                  span_choice(lm, *parts["span"], choice.measure))
+    elif args.span_cache:
+        part, sha = parts["span"]
+        for mode in ("fp16", "kv8"):
+            with stored_kv(model, mode, qat) as info:
+                result = scorer.transfer_answers(lm, part, sha, cap=12)
+            if info["kv_reads"] % 24:
+                raise ValueError("Incomplete cache pass")
+            save(args.out, "span-" + mode, dict(meta, attention_window="mixed96", **info), result)
     elif args.panel == "span":
         part, sha = parts["span"]
         save(args.out, "span-mixed", dict(meta, attention_window="mixed96"),
