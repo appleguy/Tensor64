@@ -16,13 +16,20 @@ import sys
 OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
            "quiet-decode", "quiet-decode-short", "state-decode", "state-decode-short",
            "state-window-decode-short", "state-time-decode-short", "state-pack-decode-short",
-           "state-pack-loss-decode-short", "state-phase-decode-short", "stage-decode", "word-decode")
+           "state-pack-loss-decode-short", "state-phase-decode-short", "stage-decode", "word-decode",
+           "word-window-decode", "stage-window-decode")
 
 
 def edits(option):
     """Return exact, non-overlapping changes for each original Image C source."""
     if option not in OPTIONS:
         raise ValueError(option)
+    if option in ("word-window-decode","stage-window-decode"):
+        if __package__:
+            from .pi_window import window_edits
+        else:
+            from pi_window import window_edits
+        return {**edits(option.replace("-window","")),"n64/n64_pi.sv":window_edits()}
     if option == "state-phase-decode-short":
         if __package__:
             from .sd_phases import instrument
