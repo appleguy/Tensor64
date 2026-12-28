@@ -33,22 +33,27 @@ def cuts():
             off += n
 
 
-def sample(rows, i, arm, layout, window, previous):
+def sample(rows, i, arm, layout, window, previous, *, prefix="HVP"):
+    row = partial(read, prefix=prefix)
+    summed = prefix == "HVS"
     c = row(rows, "CASE", "id arm warmup wall0 wall1 wall")
 
     def at(t):
         return (t-c["wall0"]) & MASK
 
     wall = at(c["wall1"])
-    if ((c["id"], c["arm"], c["warmup"], c["wall"]) != (i, arm, int(i < 2), wall)
+    if ((c["id"], c["arm"], c["warmup"], c["wall"]) != (i, arm, int(i < (3 if summed else 2)), wall)
             or not 0 < wall < window < 2**31
             or previous is not None and not 0 < ((c["wall0"]-previous) & MASK) < 2**31):
         raise ValueError(f"wrong HVP case or wall at {i}")
     pi = [row(rows, "PI", PI) for _ in layout]
     bands = [row(rows, "BAND", BAND) for _ in range(9)]
     tail = row(rows, "TAIL", "id ready0 ready1")
-    check = row(rows, "CHECK", "id "+CHECK)
-    if tail["id"] != i or check != dict(id=i, dots=4096, scores=256, **GOOD):
+    check = row(rows, "CHECK", "id "+(CHECK.replace("dots ", "dots sums ") if summed else CHECK))
+    expected = dict(id=i, dots=0 if arm == "t" else 4096, scores=256, **GOOD)
+    if summed:
+        expected["sums"] = 256 if arm == "t" else 0
+    if tail["id"] != i or check != expected:
         raise ValueError(f"wrong HVP live planes, winner, landing or guard at {i}")
 
     # Both paths consume the same two raw planes. On p the previous fold
@@ -59,7 +64,7 @@ def sample(rows, i, arm, layout, window, previous):
         if (r["id"], r["band"]) != (i, b):
             raise ValueError(f"wrong HVP band at {i}/{b}")
         order += [r[k] for k in ("ready0", "ready1", "submit", "queued", "flush")]
-        if arm == "p" and b:
+        if arm != "s" and b:
             order += [bands[b-1]["f0"], bands[b-1]["f1"]]
         order += [r["wait"], r["done"], r["inv"]]
         if arm == "s" or b == 8:
@@ -101,9 +106,15 @@ def sample(rows, i, arm, layout, window, previous):
     return dict(c, pi=pi, bands=bands, tail=tail, check=check, clear=wall-at(tail["ready1"]))
 
 
-def boot_handoff(rows, image, supported):
+def boot_handoff(rows, image, supported, *, arm=None):
     """The untimed audit uses boot timing and never enters a fast profile."""
-    r = row(rows, "AUDIT_RESTORE", "mode tuple pi_before pi_after armed fast trace pi_irq_before pi_irq_after ok")
+    keys = "mode tuple pi_before pi_after armed fast trace pi_irq_before pi_irq_after ok"
+    if arm is not None:
+        r = read(rows, "AUDIT_RESTORE", "arm "+keys, prefix="HVS")
+        if r["arm"] != arm:
+            raise ValueError("wrong HVS audit arm order")
+    else:
+        r = row(rows, "AUDIT_RESTORE", keys)
     if (r["mode"] != "boot" or r["tuple"] != image["boot"] or r["armed"] or r["ok"] != 1
             or (r["pi_before"] | r["pi_after"]) & 15
             or r["pi_irq_before"] not in (0, 1) or r["pi_irq_before"] != r["pi_irq_after"]):
