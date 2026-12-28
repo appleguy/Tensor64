@@ -42,7 +42,8 @@ def templates(shapes=None, *, staging_bytes=1 << 20, pinned=False):
                 varying[f"{node}.rows"] = [ticks(n * PI_SETUP_US + n * aligned / PI_MB_S)
                                            for n in banks]
         baseline = {t.name: t.ticks for t in tasks}
-        assert len(varying) == 3 * shape.layers + 1
+        assert len(attention) == shape.layers - len(shape.delta_sites)
+        assert len(varying) == 3 * len(attention) + 1
         assert all(baseline[key] == values[-1] for key, values in varying.items())
         cases[name] = dict(tasks=[asdict(t) for t in tasks], varying=varying, attention=attention,
                            readout=[norm + ".", output + "."], rdram_bytes=info["rdram_bytes"])

@@ -37,6 +37,7 @@ class DenseShape:
     early_ffn: int | None = None
     kv_heads: int = KV_HEADS
     element_gate: bool = False
+    delta_sites: tuple[int, ...] = ()
 
     def __post_init__(self):
         if min(self.layers, self.ffn, self.lexical, self.vocab_rows, self.local_span) < 1:
@@ -49,6 +50,9 @@ class DenseShape:
             raise ValueError("positive early FFN width required")
         if self.kv_heads not in (2, 4, 8) or self.early_query_heads % self.kv_heads:
             raise ValueError("each KV head needs an equal, nonempty query group")
+        if len(set(self.delta_sites)) != len(self.delta_sites) or any(
+                type(i) is not int or not 0 < i < self.layers for i in self.delta_sites):
+            raise ValueError("unique delta sites after first-value producer required")
 
 
 def graph(architecture, context, *, dense=None):
@@ -60,7 +64,8 @@ def graph(architecture, context, *, dense=None):
     s1 = architecture == "S1"
     if dense is not None and not s1:
         raise ValueError("dense shape overrides require the S1 family")
-    visits = VISITS[architecture] if dense is None else ("attention",) * dense.layers
+    visits = VISITS[architecture] if dense is None else tuple(
+        "delta" if i in dense.delta_sites else "attention" for i in range(dense.layers))
     lexical_width = dense.lexical if dense else (64 if s1 else 32)
     vocab_rows = dense.vocab_rows if dense else VOCAB
     ffn_width = dense.ffn if dense else (1664 if s1 else 1792)
@@ -198,6 +203,7 @@ def graph(architecture, context, *, dense=None):
         heads = dense.early_query_heads if dense and visit < dense.layers // 2 else HEADS
         z = op("RMSNorm", name + ".norm1", WIDTH, hidden, weight(name + ".gain1", WIDTH))
         if kind == "delta":
+            heads = HEADS  # DeltaDense always produces a full-width mixer output.
             mixed = delta(name, z)
         else:
             period = 4 if s1 else 5
@@ -254,7 +260,7 @@ def footprint(architecture, context, *, dense=None):
                                  + prod(Matrix("down", WIDTH, EXPERT_WIDTH).tiles))
     inactive = VISITS[architecture].count("routed") * (EXPERTS - TOP_K) * expert_bundle
     kv = kv_positions * 2 * (HEAD_DIM + 2)
-    delta_visits = VISITS[architecture].count("delta")
+    delta_visits = sum(d["op"] == "GDN2RecurrentStep" for _, d in g.nodes(data=True))
     matrix = delta_visits * HEADS * HEAD_DIM * HEAD_DIM * 4
     conv = delta_visits * 3 * 3 * WIDTH * 2
     canon = 2 * sum(prod(meta["shape"]) for name, meta in g.graph["output_metadata"].items()
