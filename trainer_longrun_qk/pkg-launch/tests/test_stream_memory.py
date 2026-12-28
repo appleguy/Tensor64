@@ -2,10 +2,21 @@
 import unittest
 import torch
 
-from experiments.stream_klm import COMPASS_PACK, MEMORY, MEMORY_DATA, MEMORY_RUNS, memory_family, validate
+from experiments.stream_klm import (COMPASS_PACK, MEMORY, MEMORY_DATA, MEMORY_RUNS,
+                                    document_sums, memory_family, validate)
 
 
 class MemoryCheckpoints(unittest.TestCase):
+    def test_eos_once_and_padding_ignored(self):
+        logits = torch.zeros(2, 3, 2, dtype=torch.bfloat16)
+        labels = torch.tensor([[0, 0, 1], [1, 1, 0]])
+        mask = torch.tensor([[1, 0, 1], [1, 1, 0]])
+        nll, counts, eos_nll, eos_counts = document_sums(logits, labels, mask)
+        self.assertEqual(counts.tolist(), [2, 2])
+        self.assertEqual(eos_counts.tolist(), [1, 0])
+        self.assertEqual(eos_nll.tolist(), [nll[0].item()/2, 0])
+        self.assertAlmostEqual(nll.sum().item()/counts.sum().item(), 0.69314718, places=6)
+
     def test_checkpoint_identity(self):
         for arm, (_, step) in MEMORY.items():
             family = memory_family(arm)

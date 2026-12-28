@@ -70,6 +70,8 @@ COMPASS = {
 }
 COMPASS_PACK = "4a77eb0c4d31f6fca01a480942438484694db945be1e8afbe2f6978d508a604d"
 COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
+DOC128 = "/srv/wNVM/t64/score-4090-20261221/doc128.npy"
+DOC128_SHA = "3f67dee2aa6fedf923e06b4f5386b83ccc386b5584873a0e318494180e21c8cb"
 MIX = "d5d5340fa465adbd3fa6f04b44741cd2f661aeb6597eaa5a1f80926b91972999"
 PANELS = {
     "primary": (1, 0, "a9cc05003f463381494bebe860b17a9083aa0c104b29bbc19351631362efc846"),
@@ -331,7 +333,52 @@ def round_channel_gates(net, qat):
         weight.copy_(qat.fake_w4(weight))
 
 
-def load_checkpoint(arm, step, export_sha256, device):
+def document_sums(logits, labels, mask):
+    """Match score_docN.py. EOS is a subset of the live targets."""
+    loss = torch.nn.functional.cross_entropy(logits.float().flatten(0, 1), labels.flatten(),
+                                            reduction="none").view_as(labels).double() * mask
+    eos = labels.eq(0)
+    return (loss.sum(1), mask.sum(1), (loss * eos).sum(1), (mask * eos).sum(1))
+
+
+@torch.no_grad()
+def doc128(net, state, args, device):
+    """Score the pinned original 8,192 windows in order. Save only per-window sums."""
+    import numpy as np
+
+    rows = np.load(io.BytesIO(verify(read("wrx80", DOC128), DOC128_SHA)), allow_pickle=False)
+    if rows.shape != (8192, 5, 128) or rows[:, 4].sum() != 1048061:
+        raise ValueError("Unexpected Doc128 panel")
+    net.eval().to(device)
+    micro = 1 if args.check_cpu else 32
+    parts = []
+    for offset in range(0, 1 if args.check_cpu else len(rows), micro):
+        x, y, seg, pos, mask = torch.as_tensor(rows[offset:offset+micro], device=device, dtype=torch.long).unbind(1)
+        with torch.autocast("cuda", dtype=torch.bfloat16, enabled=device == "cuda"):
+            logits = net(x, seg, pos)[0]
+        parts.append(document_sums(logits, y, mask))
+        del logits
+    nll, count, end_nll, end_count = [torch.cat(a).cpu().numpy() for a in zip(*parts)]
+    if not np.isfinite(nll).all():
+        raise ValueError("Nonfinite document loss")
+    if args.check_cpu:
+        print(args.arm, "Doc128 CPU forward", rows.shape, int(count.sum()))
+        return
+    if count.sum() != 1048061 or end_count.sum() != 28:
+        raise ValueError("Unexpected live or EOS count")
+    meta = dict(arm=args.arm, run_id=state["run_id"], step=args.step, ckpt_sha256=args.export_sha256,
+                set_sha256=DOC128_SHA, width=128, windows=len(rows), micro=micro, targets=int(count.sum()),
+                eos_targets=int(end_count.sum()), mean_nll=float(nll.sum()/count.sum()),
+                mean_nll_no_eos=float((nll-end_nll).sum()/(count-end_count).sum()),
+                device=torch.cuda.get_device_name(), torch=str(torch.__version__), precision="bf16",
+                model_py=MEMORY_L1[memory_family(args.arm)][1]["model"])
+    args.out.mkdir(parents=True, exist_ok=True)
+    with (args.out / "doc128.npz").open("xb") as dest:
+        np.savez(dest, nll=nll, targets=count, eos_nll=end_nll, eos_targets=end_count, meta=json.dumps(meta))
+    print(json.dumps(meta))
+
+
+def load_checkpoint(arm, step, export_sha256, device, *, context=512):
     """Load the verified native model once for evaluation or an in-memory research fit."""
     from tokenizers import Tokenizer
 
@@ -347,6 +394,8 @@ def load_checkpoint(arm, step, export_sha256, device):
         if key.startswith("T64_"):
             del os.environ[key]
     os.environ.update({k: v for k, v in state["env"].items() if k.startswith("T64_")})
+    if context == 128 and arm in MEMORY:
+        os.environ["T64_CONTEXT"] = "128"
     for flag in ("FLEX_ATTN", "COMPILE_ATTN", "COMPILE_ROUTE", "COMPILE_TAIL", "COMPILE_VISIT", "ROUTE_ALL"):
         os.environ["T64_" + flag] = "0"
     os.environ["TORCH_COMPILE_DISABLE"] = "1"
@@ -384,7 +433,7 @@ def load_checkpoint(arm, step, export_sha256, device):
                     "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6",
                     "35f6b3c8866be2ca63b0721f698b01178d029a34")
     tok = Tokenizer.from_str(verify(token_bytes, token_sha).decode())
-    if (model.CONTEXT != 512 or tok.get_vocab_size() != vocab.size
+    if (model.CONTEXT != context or tok.get_vocab_size() != vocab.size
             or tok.decode([vocab.lf], skip_special_tokens=False) != "\n"):
         raise ValueError("Wrong native vocabulary or context")
     net = model.R1(gqa=True, grouped=device == "cuda", backend="torch")
@@ -399,7 +448,7 @@ def main():
     parser.add_argument("--arm", required=True, choices=[*REFINEMENTS, *COMPASS])
     parser.add_argument("--step", required=True, type=int)
     parser.add_argument("--export-sha256", required=True)
-    parser.add_argument("--panel", choices=("arc", "broad64", "visitor32", "prose64", "english", "attention",
+    parser.add_argument("--panel", choices=("arc", "broad64", "doc128", "visitor32", "prose64", "english", "attention",
                                             "span", "span-choice", "span-front", "span-short"),
                         default="visitor32")
     codec = parser.add_mutually_exclusive_group()
@@ -427,11 +476,16 @@ def main():
     placement = args.panel in ("span-front", "span-short")
     span = placement or args.panel in ("span", "span-choice")
     compass = args.arm in COMPASS
-    if compass and (args.panel not in ("visitor32", "broad64") or args.bare or args.lexical_w4 or args.lexical_w8):
-        parser.error("Compass uses the standard Visitor32 or Broad64 comparison")
+    documents = args.panel == "doc128"
+    if documents and args.arm not in MEMORY:
+        parser.error("Doc128 needs a native Compass product-key memory arm")
+    if compass and (args.panel not in ("visitor32", "broad64", "doc128") or args.bare or args.lexical_w4 or args.lexical_w8):
+        parser.error("Use a standard Compass comparison")
     device = "cpu" if args.check_cpu else "cuda"
     net, tok, vocab, native, model, state, receipt = load_checkpoint(
-        args.arm, args.step, args.export_sha256, device)
+        args.arm, args.step, args.export_sha256, device, context=128 if documents else 512)
+    if documents:
+        return doc128(net, state, args, device)
     token_sha = COMPASS_TOKENIZER if compass else TOKENIZER_SHA
     if args.gate_w4 or args.span_cache:
         qat = module("l1.qat", "work/trainer_core/l1/qat.py",
