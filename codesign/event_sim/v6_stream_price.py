@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "tinybrain-answer": "d8dc36260a886b4ffc9bb67f6bdbd8c1c775a9e7bd1c2abb1ad755dcbf6fd329",
     "v6-qkv-wide": "fc8dbc83507c6a97a3875821054df4d30e9ca6a965d169aeb8bfc68427c38dfc",
     "v6-qkv-reduce": "cc5443a0a35460041632b7bda06920551b94af3470c7f4bdd4648347448bf62a",
     "haidass-vocab-sum": "a707b0efe92cbf5b75d52cd0e6c82eeeb0810a375c6ebf9fca3ddbb571de1b9b",
@@ -1182,7 +1183,10 @@ def activation_panel(r):
 
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="haidass-vocab-pipeline":
+    if mode=="tinybrain-answer":
+        from .v6_answer_price import answer
+        result=answer(r)
+    elif mode=="haidass-vocab-pipeline":
         from .haidass_vocab_price import pipeline
         result=pipeline(r, PINS[mode])
     elif mode=="haidass-vocab-sum":
