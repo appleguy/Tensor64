@@ -34,13 +34,15 @@ def broad_requests(payload, *, bare=False):
 def broad_answers(lm, requests):
     """Save full base-model trajectories including whitespace and the stop decision."""
     outputs = lm.first_line(list(requests.values()), total=128, skip_blank_lines=True)
+    # All pieces containing LF in each pinned vocabulary, including merged pieces.
+    line_breaks = (199, 649, 1319, 1936, 1990) if lm.vocab.eos == 0 else (201, 917)
     records = []
     for (key, prompt), row in zip(requests.items(), outputs, strict=True):
         ids = row["tokens"] + ([] if row["stop"] is None else [row["stop"]])
         prefix = lm.tok_encode(prompt)
         if not ids or len(prefix) + len(ids) > 128 or (row["stop"] is None and len(prefix) + len(ids) != 128):
             raise ValueError("Invalid completion length")
-        first_lf = next((i for i, token in enumerate(ids, 1) if token in (201, 917)), None)
+        first_lf = next((i for i, token in enumerate(ids, 1) if token in line_breaks), None)
         records.append(dict(id=key, prompt_ids=prefix, ids=ids, text=row["text"], end=row["reason"],
                             terminal_id=row["stop"], first_lf=first_lf))
     return dict(generated=len(records), context=128, policy="greedy-eos-or-lf-after-content", records=records)

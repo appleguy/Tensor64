@@ -50,6 +50,13 @@ class BroadTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             lm.first_line(["3"*128], total=128)
 
+    def test_compass_content_id_201_and_merged_line_break(self):
+        lm = Scripted()
+        lm.vocab = SimpleNamespace(eos=0)
+        lm.first_line = lambda *a, **kw: [dict(tokens=[201, 917], stop=649, reason="lf", text="test")]
+        [row] = broad_answers(lm, {"b01": "3"})["records"]
+        self.assertEqual((row["first_lf"], row["terminal_id"], row["ids"]), (3, 649, [201, 917, 649]))
+
     def test_historical_first_line_behavior_still_stops_at_blank(self):
         a = Scripted().first_line(["3"], cap=40)[0]
         self.assertEqual((a["text"], a["stop"], a["tokens"]), ("", 201, []))
