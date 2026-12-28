@@ -32,7 +32,30 @@ def key(job):
     return 3
 
 
-def cut_mixer(task, profile, hz, parts, check):
+def reserve_cpu(jobs, readout, denominator):
+    """Reserve the host for all or the first half of each W4 service.
+
+    The timed RSP slice is split in place, ahead of every new dispatch.
+    The original completion name keeps all downstream reader fences.
+    Tied W8 and explicit launch costs are unchanged.
+    """
+    if denominator not in (1, 2):
+        raise ValueError("unsupported wait fraction")
+    for job in jobs:
+        if job.resources != ("rsp",) or job.name.startswith(tuple(readout)):
+            yield job
+            continue
+        assert job.name.split("@")[0].endswith(".rsp")
+        if denominator == 1:
+            yield replace(job, resources=("cpu", "rsp"))
+        else:
+            hold = replace(job, name=job.name+".hold", ticks=job.ticks//2,
+                           resources=("cpu", "rsp"))
+            yield hold
+            yield replace(job, depends_on=(hold.name,), ticks=job.ticks-hold.ticks)
+
+
+def cut_mixer(task, profile, parts, check):
     """Split only independent heads or columns, never a live erase reduction."""
     if parts == 1:
         yield task
@@ -98,8 +121,7 @@ def overlap_jobs(jobs, case, src, first, width, label, packet, parts, check, slo
                 ticks = ceil(ticks*1.1)
             task = replace(t, name=renamed(name,row), depends_on=tuple(deps), ticks=ticks)
             if name.endswith(".mixer"):
-                unchanged.extend(cut_mixer(task, packet["profiles"][label],
-                                           packet["tick_hz"], parts, check))
+                unchanged.extend(cut_mixer(task, packet["profiles"][label], parts, check))
             else:
                 unchanged.append(task)
     return sorted(unchanged, key=key)

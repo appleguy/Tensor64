@@ -115,3 +115,25 @@ class ScheduleTest(unittest.TestCase):
                 self.assertEqual(a[key], b[key])
             self.assertGreater(b["cpu_visit_overlap"],a["cpu_visit_overlap"])
             self.assertEqual(b["cpu"]-a["cpu"],0 if label=="s5" else 6*4*63*38)
+
+    def test_cpu_wait_preserves_service_and_reader_fences(self):
+        label = "fp32_low"
+        case = priced(self.packet,label,launch=112)
+        src = self.packet["cases"]["gdn2"]
+        for size in (1,4):
+            costs = {k:profile(src,case,k,1,size,True,self.packet,label)
+                     for k in ("stripes","poll_stripes","half_stripes","poll_batch","poll_rows")}
+            base = costs["stripes"]
+            for row in costs.values():
+                for field in ("body_rsp","rsp","wire","dispatches","pi_bytes","matrix_reads"):
+                    self.assertEqual(row[field],base[field])
+            blocked = costs["poll_stripes"]
+            self.assertEqual(blocked["cpu"]-base["cpu"],base["body_rsp"])
+            self.assertEqual(blocked["mixer_overlap"],0)
+            self.assertEqual(blocked["cpu_visit_overlap"],0)
+            diff = costs["half_stripes"]["cpu"]-base["cpu"]
+            self.assertLessEqual(2*diff,base["body_rsp"])
+            self.assertLessEqual(base["body_rsp"]-2*diff,base["body_calls"])
+            if size == 1:
+                self.assertEqual(costs["poll_rows"]["ticks"],blocked["ticks"])
+                self.assertEqual(costs["poll_batch"]["ticks"],blocked["ticks"])

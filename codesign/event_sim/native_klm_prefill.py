@@ -14,7 +14,7 @@ from multiprocessing import get_context
 import sys
 
 from .native_klm_hybrid import inputs as graph_inputs, priced, SITES
-from .native_klm_pipeline import visit_nodes, overlap_jobs, simultaneous
+from .native_klm_pipeline import visit_nodes, overlap_jobs, reserve_cpu, simultaneous
 from .resource_dag import schedule_tasks
 
 LABELS = ("s5", "fp32_low", "fp32_high")
@@ -28,8 +28,12 @@ CLOCKS = {"matched": (None, False, False), "dispatch": (112, True, False),
 # checkpoint and a simultaneous-service sensitivity.
 PIPE = {"rows": (1, 0, False), "heads": (8, 38, False),
         "stripes": (64, 38, False), "expensive": (64, 284, False),
-        "contended": (64, 38, True)}
-CLOCKS.update({k:(284 if k=="expensive" else 112, True, False) for k in PIPE})
+        "contended": (64, 38, True), "poll_rows": (1, 0, False),
+        "poll_stripes": (64, 38, False), "half_stripes": (64, 38, False)}
+# Denominator of CPU time held during each W4 slab, with fixed RSP service.
+BLOCKED = {"poll_batch": 1, "poll_rows": 1, "poll_stripes": 1,
+           "half_batch": 2, "half_stripes": 2}
+CLOCKS.update({k:(284 if k=="expensive" else 112, True, False) for k in PIPE | BLOCKED})
 LIMIT = 96  # Stop multistream KV appends at the shortest ring's end.
 
 
@@ -201,6 +205,8 @@ def profile(src, case, clock, first, width, final, packet, label=None):
         jobs.sort(key=lambda t: t.resources != ("rsp",))
     if clock in PIPE:
         jobs = overlap_jobs(jobs, case, src, first, width, label, packet, *PIPE[clock])
+    if clock in BLOCKED:
+        jobs = list(reserve_cpu(jobs, case["readout"], BLOCKED[clock]))
     pilot = {}
     if clock in PILOT:
         blocks = src["pilot"]
@@ -225,7 +231,7 @@ def profile(src, case, clock, first, width, final, packet, label=None):
         assert node+".av" in spans
     paid = Counter(stats)
     paid.update(pilot)
-    if clock in PIPE or clock in ("dispatch","high"):
+    if clock in PIPE or clock in BLOCKED or clock in ("dispatch","high"):
         paid.update(simultaneous(result.spans,src["visits"]))
     paid.update(ticks=result.makespan_ticks, dispatches=len(dispatch),
                 dispatch=sum(t.ticks for t in dispatch),
@@ -341,6 +347,7 @@ def run(packet, workers, clocks):
     return dict(evidence="SIM-UNVALIDATED", panel=panel, models=by_model,
                 clocks={r:CLOCKS[r] for r in clocks}, schedules=len(jobs),
                 pipelined={r:PIPE[r] for r in clocks if r in PIPE},
+                host_hold_fraction={r:1/BLOCKED[r] for r in clocks if r in BLOCKED},
                 tick_hz=packet["tick_hz"], pi_mb_s=packet["pi_mb_s"],
                 w4_mmac_s=packet["w4_mmac_s"], w8_mmac_s=packet["w8_mmac_s"],
                 strict=packet["strict"], capacity=packet["context"], staging=packet["staging_bytes"],
@@ -357,7 +364,7 @@ if __name__ == "__main__":
     modes.add_argument("--replay", action="store_true")
     cli.add_argument("--workers", type=int, default=1)
     cli.add_argument("--clocks", nargs="+", choices=tuple(CLOCKS),
-                     default=tuple(k for k in CLOCKS if k not in PIPE))
+                     default=tuple(k for k in CLOCKS if k not in PIPE and k not in BLOCKED))
     args = cli.parse_args()
     payload = json.load(sys.stdin)
     if not args.replay:
