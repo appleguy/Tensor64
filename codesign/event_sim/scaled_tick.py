@@ -11,7 +11,7 @@ from .gdn2_tick import cost
 from .projection_tick import (CAPACITIES, PI_MB_S, PI_SETUP_US, TICK_HZ,
                               W4_MMAC_S, W8_MMAC_S, Stage, lower)
 from .resource_dag import ScheduleError, Task, chrome_trace, schedule_tasks
-from .scaled_graph import DOMAIN, HEADS, HEAD_DIM, VOCAB, WIDTH, footprint, graph
+from .scaled_graph import DOMAIN, HEADS, HEAD_DIM, WIDTH, footprint, graph
 
 MIB = 1 << 20
 BASE_STAGING = 256 << 10  # already in footprint.other_rdram_budget_bytes
@@ -142,10 +142,11 @@ def _metrics(schedule):
                 pi_rsp_overlap_ms=_overlap(schedule, "pi", "rsp"), lower_bound_ms=floor)
 
 
-def compare(architecture, context, *, solver_seconds=0, trace=None):
+def compare(architecture, context, *, solver_seconds=0, trace=None, dense=None):
     """Search feasible staging allocations. Reuse the same graph and prices."""
-    g = graph(architecture, context)
-    memory = footprint(architecture, context)
+    g = graph(architecture, context, dense=dense)
+    memory = footprint(architecture, context, dense=dense)
+    head_bytes = g.nodes["value:vocab"]["shape"][0] * (WIDTH + 4)
     if memory["cart_image_budget_bytes"] > 64 * MIB:
         raise ValueError("cart overflow: requires an explicit SD placement and service model")
     options = []
@@ -153,7 +154,7 @@ def compare(architecture, context, *, solver_seconds=0, trace=None):
     for pinned in (False, True):
         for kib in (0, 256, 512, 1024, 2048, 3072):
             staging = kib << 10 or None
-            extra = (staging or BASE_STAGING) - BASE_STAGING + (VOCAB * (WIDTH + 4) if pinned else 0)
+            extra = (staging or BASE_STAGING) - BASE_STAGING + (head_bytes if pinned else 0)
             if memory["rdram_total_bytes"] + extra > 8 * MIB:
                 continue
             transfers = {} if trace is not None else None
