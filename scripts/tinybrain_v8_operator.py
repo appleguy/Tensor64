@@ -1,7 +1,8 @@
 """Transport for a single operator-owned placement. Import is side-effect free.
 
-Only HW calls place_after_grant following the owner decision, from Studio with
-the normal live reservation. Tests call exchange_with_mac on a loopback body.
+Only HW calls place_after_grant from Studio with the normal live reservation.
+Use python3 -B -m scripts.tinybrain_v8_operator for the separate answer
+capture and idle restore. All three operations use one reviewed Git tree.
 """
 import math
 import os
@@ -9,11 +10,25 @@ from pathlib import Path
 import shlex
 import subprocess
 import sys
-
-from scripts import run_q8_mac as loader
-from scripts import tinybrain_v8_stream as stream
+from types import ModuleType
 
 REVISION = "5a214ffbd625c503253077522770070517bf87b3"
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _pinned(name):
+    # The launcher owns the registry too. Reading only its dependencies from
+    # Git would still mix a newer working-tree SOURCES with the old revision.
+    rel = f"scripts/{name}.py"
+    code = subprocess.check_output(["git", "show", f"{REVISION}:{rel}"], cwd=ROOT)
+    module = ModuleType(f"_v8_{name}")
+    module.__file__ = str(ROOT / rel)
+    exec(compile(code, module.__file__, "exec"), vars(module))
+    return module
+
+
+loader = _pinned("run_q8_mac")
+stream = _pinned("tinybrain_v8_stream")
 EXPORTER = "ffbf92a16a2e1d03ef4c3f76503032519dcb937b"
 FLUX = ["fleet-ssh", "-C", "/mnt/d/t64", "flux"]
 PYTHON = "/mnt/d/t64/lmeval-20261226/venv/bin/python"
@@ -93,9 +108,6 @@ def place_after_grant(out, hold_timeout=3600):
     reservation = os.environ.get("T64_SC64_RESERVATION_NAME")
     if not reservation or os.environ.get("T64_SC64_SESSION_ACTIVE"):
         raise RuntimeError("use the HW reservation outside any existing device session")
-    subprocess.run(["git","diff","--exit-code","--quiet",REVISION,"--",
-                    "scripts/run_q8_mac.py","scripts/tinybrain_v8_stream.py"],
-                   cwd=loader.ROOT,check=True)
     environment = ["T64_SC64_HOLD_PATH="+loader.OPERATOR+"/state/cdb3-hold.json",
                    "T64_SC64_RESERVATION_NAME="+reservation]
     source = source_program()
@@ -103,4 +115,26 @@ def place_after_grant(out, hold_timeout=3600):
                              lambda: start_publisher(source),environment=environment)
 
 
-# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.330 / .339
+def answer(args):
+    """Same Mac CLI and reservation as run_q8_mac, using its pinned registry."""
+    if not args or args[0] not in ("capture", "restore", "replay"):
+        raise SystemExit("expected capture, restore or replay")
+    if args[0] != "restore" and args[1:2] not in (["tinybrain-answer"], ["tinybrain-answer-fast"]):
+        raise SystemExit("expected tinybrain-answer or tinybrain-answer-fast")
+    if args[0] == "replay" and "-" in args:
+        raise SystemExit("provide a log path on the Mac Pro")
+    if args[0] != "replay" and (not os.environ.get("T64_SC64_RESERVATION_NAME")
+                               or os.environ.get("T64_SC64_SESSION_ACTIVE")):
+        raise RuntimeError("use the HW reservation outside any existing device session")
+    pin = os.environ.get("T64_Q8_REVISION")
+    if pin and pin != REVISION:
+        raise ValueError(f"V8 runner requires {REVISION}")
+    return subprocess.run([*MAC, loader.remote_command(args)],
+                          input=loader.program(REVISION)).returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(answer(sys.argv[1:]))
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.282
