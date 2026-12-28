@@ -20,15 +20,15 @@ class ExpertCast(torch.nn.Module):
         return weight.bfloat16()
 
 
-def build(tiny, device):
+def build(tiny, device, *, vocab_size=32000, bos_token_id=0):
     config = MixtralConfig(
-        vocab_size=256 if tiny else 32000, hidden_size=128 if tiny else 768,
+        vocab_size=256 if tiny else vocab_size, hidden_size=128 if tiny else 768,
         intermediate_size=64 if tiny else 512, num_hidden_layers=2 if tiny else 12,
         num_attention_heads=2 if tiny else 12, num_key_value_heads=1 if tiny else 4,
         head_dim=64, num_local_experts=24, num_experts_per_tok=4,
         hidden_act="silu", rms_norm_eps=1e-5, rope_parameters={"rope_type": "default", "rope_theta": 10000.0},
         max_position_embeddings=2048, sliding_window=None, use_cache=False,
-        tie_word_embeddings=True, router_aux_loss_coef=0.01, bos_token_id=0, eos_token_id=1,
+        tie_word_embeddings=True, router_aux_loss_coef=0.01, bos_token_id=bos_token_id, eos_token_id=1,
         attn_implementation="sdpa", experts_implementation="grouped_mm",
     )
     model = MixtralForCausalLM(config).to(device).train()
@@ -89,6 +89,8 @@ def measure(tiny, micro):
         assert all(math.isfinite(v) for v in rec.values())
         print(json.dumps(rec), flush=True)
         records.append(rec)
+    allocated = 0 if tiny else torch.cuda.max_memory_allocated()
+    reserved = 0 if tiny else torch.cuda.max_memory_reserved()
     assert all(p.grad is not None for p in model.parameters())
     active = [int((p.grad.flatten(1).abs().amax(1) > 0).sum()) for p in model.parameters() if p.ndim == 3]
     assert len(active) == model.config.num_hidden_layers * 2
@@ -102,8 +104,7 @@ def measure(tiny, micro):
                 precision="BF16 matmuls, FP32 master and moments", warmup_updates=1, measured_updates=timed,
                 aux_weight=0.01, clip=1.0, records=records,
                 targets_s=timed * targets / sum(r["seconds"] for r in records[1:]),
-                max_allocated=0 if tiny else torch.cuda.max_memory_allocated(),
-                max_reserved=0 if tiny else torch.cuda.max_memory_reserved())
+                max_allocated=allocated, max_reserved=reserved)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,327 @@
+"""T1 full pretraining on decoded Compass documents with PyraLM's 16K tokenizer.
+
+The checkpoint owns the next unread document ordinal and offset in each source.
+No base weights, original token IDs, examples or lookahead buffers are persisted.
+"""
+import argparse
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+import json
+import math
+import os
+from pathlib import Path
+import struct
+import subprocess
+import time
+
+import numpy as np
+import torch
+from tokenizers import Tokenizer
+from torch.nn import functional as F
+
+ENGINE = "05367a9b33d7b11d573de7694b66abc797bdb1c529664215fba9c4afa5c8000f"
+PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
+MANIFEST = "4a77eb0c4d31f6fca01a480942438484694db945be1e8afbe2f6978d508a604d"
+SOURCE = Path("/srv/wNVM/t64/compass/mcore-c512-v1")
+COMPASS = Path("/srv/wNVM/t64/quality-panel-20261222/tokenizer.json")
+ROWS = {"fineweb": 58, "dclm": 48, "cosmopedia": 14, "finephrase": 8}
+HOLD = 512
+LENGTH = 2048
+MICRO = 2
+SEED = 20261227
+RECIPE = dict(name="T1", study="t1.pretraining.base", seed=SEED, origin="random",
+              source=MANIFEST, tokenizer=PYRA, vocab_size=16384, eos=1, bos=None, pad=0,
+              engine=ENGINE, rows=ROWS, held_docs_reserved=HOLD,
+              length=LENGTH, micro=MICRO, peak=8e-4, warmup=300, decay=4578, horizon=68240,
+              precision="bf16", betas=[0.9, 0.95], weight_decay=0.1, clip=1.0, aux=0.01,
+              pack="whole-doc-v1", parameters=371436288)
+
+
+def lr(step):
+    """Approximate the long WSD curve. A short stage never changes the horizon."""
+    if not 1 <= step <= RECIPE["horizon"]:
+        raise ValueError(step)
+    tail = (RECIPE["horizon"] - step) / RECIPE["decay"]
+    return RECIPE["peak"] * min(1., step / RECIPE["warmup"], tail)
+
+
+def digest(raw):
+    return subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0]
+
+
+def checked(path, expected):
+    raw = path.read_bytes()
+    if digest(raw) != expected:
+        raise ValueError(f"Changed input {path}")
+    return raw
+
+
+def engine(path):
+    scope = {"__name__": "experiments.v6_throughput"}
+    exec(compile(checked(path, ENGINE), "v6_throughput.py", "exec"), scope)
+    return scope["build"]
+
+
+class Documents:
+    """Megatron-Core IndexedDataset v1, one complete uint16 sequence per document."""
+
+    def __init__(self, name, index):
+        idx, data = SOURCE / (name + ".idx"), SOURCE / (name + ".bin")
+        with idx.open("rb") as f:
+            magic, version, dtype, count, n = struct.unpack("<9sQBQQ", f.read(34))
+        if (magic, version, dtype, count, n) != (b"MMIDIDX\0\0", 1, 8, index["documents"], index["documents"] + 1):
+            raise ValueError(f"Wrong document index for {name}")
+        self.length = np.memmap(idx, "<i4", "r", 34, (count,))
+        self.address = np.memmap(idx, "<i8", "r", 34 + 4 * count, (count,))
+        self.tokens = np.memmap(data, "<u2", "r")
+        if len(self.tokens) != index["tokens"]:
+            raise ValueError("Wrong size for " + name)
+        self.order = np.random.default_rng(SEED + list(ROWS).index(name)).permutation(count)
+
+    def __getitem__(self, i):
+        j = self.order[i]
+        first = self.address[j] // 2
+        tokens = self.tokens[first:first + self.length[j]]
+        if len(tokens) < 3 or tokens[-1] or not tokens[:-1].min() or tokens.max() >= 2048:
+            raise ValueError("Expected a complete Compass document")
+        return tokens[:-1].tolist()
+
+
+class Text:
+    def __init__(self, path):
+        data = json.loads(checked(SOURCE / "manifest.json", MANIFEST))
+        self.compass = Tokenizer.from_str(checked(COMPASS, data["tokenizer_sha256"]).decode())
+        self.pyra = Tokenizer.from_str(checked(path, PYRA).decode())
+        if self.pyra.get_vocab_size() != 16384 or self.pyra.token_to_id("<|endoftext|>") != 1:
+            raise ValueError("Wrong Pyra tokenizer")
+        self.docs = {k: Documents(k, data["indices"][k]) for k in ROWS}
+
+    def read(self, name, start, stop):
+        docs = self.docs[name]
+        bodies = self.compass.decode_batch([docs[i] for i in range(start, stop)], skip_special_tokens=False)
+        ids = self.pyra.encode_batch(bodies, add_special_tokens=False)
+        return [np.asarray(r.ids, dtype=np.int32) if "\ufffd" not in t else np.empty(0, np.int32)
+                for r, t in zip(ids, bodies, strict=True)]
+
+
+class Stream:
+    """Advance only on consumption. Chunk boundaries never inject an end token."""
+    def __init__(self, text, held=False, cursor=None):
+        self.text, self.held = text, held
+        self.queue = {k: deque() for k in ROWS}
+        self.cursor = {k: list(cursor[k]) if cursor else [0 if held else HOLD, 0, 0] for k in ROWS}
+
+    def take(self, name, size):
+        number, offset, skipped = self.cursor[name]
+        limit = HOLD if self.held else len(self.text.docs[name].order)
+        if not (0 if self.held else HOLD) <= number < limit:
+            raise ValueError("Cursor outside unique source documents")
+        buf = self.queue[name]
+        out = np.empty((3, size), dtype=np.int32)
+        at = 0
+        while at < size:
+            if not buf:
+                if number >= limit:
+                    raise ValueError("Exhausted fresh " + name)
+                buf.extend(self.text.read(name, number, min(number + 32, limit)))
+            doc = buf[0]
+            if len(doc) < 2 or doc.min() < 8 or doc.max() >= 16384:
+                if offset:
+                    raise ValueError("Invalid saved position")
+                number += 1
+                skipped += 1
+                buf.popleft()
+                continue
+            if not 0 <= offset < len(doc):
+                raise ValueError("Invalid document offset")
+            run = min(size - at, len(doc) - offset, LENGTH - at % LENGTH)
+            stop = offset + run
+            out[0, at:at + run] = doc[offset:stop]
+            out[1, at:at + run - 1] = doc[offset + 1:stop]
+            out[1, at + run - 1] = 1 if stop == len(doc) else doc[stop]
+            out[2, at:at + run] = np.arange(run)
+            at += run
+            offset = stop
+            if offset == len(doc):
+                number += 1
+                offset = 0
+                buf.popleft()
+        self.cursor[name] = [number, offset, skipped]
+        return out.reshape(3, -1, LENGTH)
+
+    def batch(self, step):
+        chunks = [self.take(k, (8 if self.held else v) * LENGTH) for k, v in ROWS.items()]
+        data = np.concatenate(chunks, axis=1)
+        if not self.held:
+            data = data[:, np.random.default_rng(SEED + step).permutation(128)]
+        # Contiguous arrays for transfers. No content in the saved stream cursor.
+        return (torch.from_numpy(np.ascontiguousarray(data)), {k: list(v) for k, v in self.cursor.items()})
+
+
+def metric_file(root, name, record):
+    with (root / name).open("x") as f:
+        json.dump(record, f, allow_nan=False, indent=2)
+        f.write("\n")
+
+
+def forward(model, batch):
+    x, y, pos = batch
+    # Transformers recognizes the reset position IDs and blocks attention between documents.
+    with torch.autocast(x.device.type, dtype=torch.bfloat16):
+        out = model(x, position_ids=pos, output_router_logits=True, use_cache=False)
+        ce = F.cross_entropy(out.logits.flatten(0, 1), y.flatten())
+    return ce, out.aux_loss, out.router_logits
+
+
+@torch.no_grad()
+def evaluate(model, held, step):
+    model.eval()
+    losses = []
+    counts = torch.zeros(len(model.model.layers), 24, dtype=torch.int64, device=held.device)
+    for b in held.split(MICRO, dim=1):
+        ce, _, routes = forward(model, b)
+        losses.append(ce)
+        route = torch.stack(routes).float().softmax(-1).topk(4, -1).indices.flatten(1)
+        counts.scatter_add_(1, route, torch.ones_like(route))
+    model.train()
+    n = held[0].numel()
+    if not (counts.sum(1) == n * 4).all():
+        raise RuntimeError("Invalid top-4 routing count")
+    by_domain = torch.stack(losses).reshape(4, -1).mean(1)
+    return dict(name="T1", step=step, targets=n, ce=by_domain.mean().item(),
+                by_domain=dict(zip(ROWS, by_domain.tolist())), active=(counts > 0).sum().item(),
+                min_routes=counts.min().item(), max_routes=counts.max().item(), routes=counts.tolist())
+
+def train_step(model, opt, batch, step):
+    opt.zero_grad(set_to_none=True)
+    for group in opt.param_groups:
+        group["lr"] = lr(step)
+    stats = torch.zeros(2, device=batch.device)
+    pieces = batch.split(MICRO, dim=1)
+    for part in pieces:
+        ce, aux, routes = forward(model, part)
+        ((ce + RECIPE["aux"] * aux) / len(pieces)).backward()
+        stats += torch.stack((ce.detach(), aux.detach())) / len(pieces)
+        del ce, aux, routes
+    norm = torch.nn.utils.clip_grad_norm_(model.parameters(), RECIPE["clip"], error_if_nonfinite=True)
+    opt.step()
+    return dict(step=step, lr=lr(step), loss=stats[0].item(), aux=stats[1].item(), grad_norm=norm.item(),
+                targets=batch[0].numel(), targets_seen=step * batch[0].numel())
+
+
+def checkpoint(root, step):
+    return root / f"step-{step:06d}.pt"
+
+
+def save(root, model, opt, step, cursor, held, first, next_digest):
+    dest = checkpoint(root, step)
+    if dest.exists():
+        raise FileExistsError(dest)
+    partial = dest.with_suffix(".writing")
+    state = dict(recipe=RECIPE, step=step, cursor=cursor, model=model.state_dict(),
+                 optimizer=opt.state_dict(), cpu_rng=torch.get_rng_state(), cuda_rng=torch.cuda.get_rng_state(),
+                 first=first, held=held, next_digest=next_digest, revision=os.getenv("T1_REVISION"),
+                 source_sha256=os.getenv("T1_SOURCE_SHA"), torch_version=str(torch.__version__))
+    with partial.open("xb") as f:
+        torch.save(state, f)
+        f.flush()
+        os.fsync(f.fileno())
+    partial.rename(dest)
+
+
+def restore(root, model, opt, step):
+    state = torch.load(checkpoint(root, step), map_location="cpu", mmap=True, weights_only=True)
+    if state["recipe"] != RECIPE or state["step"] != step:
+        raise ValueError("T1 checkpoint recipe or position changed")
+    model.load_state_dict(state["model"], strict=True)
+    opt.load_state_dict(state["optimizer"])
+    torch.set_rng_state(state["cpu_rng"])
+    torch.cuda.set_rng_state(state["cuda_rng"])
+    if (model.lm_head.weight is not model.model.embed_tokens.weight
+            or len(opt.state) != len(list(model.parameters()))
+            or any(int(v["step"]) != step for v in opt.state.values())):
+        raise RuntimeError("Incomplete optimizer or untied head")
+    return state["cursor"], state["first"], state["held"], state["next_digest"]
+
+
+def run(args):
+    root, start, stop = args.root, args.resume, args.until
+    if not 0 <= start < stop <= RECIPE["horizon"]:
+        raise ValueError("Invalid interval")
+    root.mkdir(parents=True, exist_ok=True)
+    trace = root / f"steps-{start:06d}-{stop:06d}.jsonl"
+    if trace.exists() or checkpoint(root, stop).exists():
+        raise FileExistsError("This stage already has output")
+    text = Text(args.tokenizer)
+    held, held_end = Stream(text, held=True).batch(0)
+    held_hash = digest(held.numpy().tobytes())
+    held = held.to("cuda", dtype=torch.int64)
+    build = engine(args.engine)
+    torch.manual_seed(SEED)
+    model = build(False, "cuda", vocab_size=16384, bos_token_id=None)
+    model.config.pad_token_id = 0
+    if sum(p.numel() for p in model.parameters()) != RECIPE["parameters"]:
+        raise RuntimeError("Wrong T1 size")
+    opt = torch.optim.AdamW(model.parameters(), lr=lr(1), betas=tuple(RECIPE["betas"]),
+                            weight_decay=RECIPE["weight_decay"], fused=True)
+    cursor, expected = None, None
+    if start:
+        cursor, first, before, expected = restore(root, model, opt, start)
+    else:
+        if opt.state:
+            raise RuntimeError("Expected empty AdamW state")
+        metric_file(root, "config.json", dict(recipe=RECIPE, model=model.config.to_dict(),
+                    source_sha256=os.getenv("T1_SOURCE_SHA"), revision=os.getenv("T1_REVISION"),
+                    held_sha256=held_hash, held_end=held_end, runtime=str(torch.__version__),
+                    device=torch.cuda.get_device_name(), job=os.getenv("SLURM_JOB_ID")))
+    stream = Stream(text, cursor=cursor)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(stream.batch, start + 1)
+        check = evaluate(model, held, start)
+        check["held_sha256"] = held_hash
+        if not start:
+            first = check
+            metric_file(root, "held-000000.json", check)
+        else:
+            if (before["held_sha256"] != held_hash or not math.isclose(check["ce"], before["ce"], abs_tol=2e-5)
+                    or check["routes"] != before["routes"] or not check["ce"] < first["ce"]):
+                raise RuntimeError(f"Inspect T1 reload before advancing: {first['ce']} {before['ce']} {check['ce']}")
+            metric_file(root, f"reload-{start:06d}.json", check)
+        print(f"T1 initial check step {start} CE {check['ce']:.6f}, active {check['active']}", flush=True)
+        with trace.open("x") as f:
+            for step in range(start + 1, stop + 1):
+                begin = time.perf_counter()
+                batch, cursor = pending.result()
+                signature = digest(batch.numpy().tobytes())
+                if step == start + 1 and expected and signature != expected:
+                    raise RuntimeError("Restored batch differs from saved next batch")
+                if step < stop or stop == 16:
+                    pending = pool.submit(stream.batch, step + 1)
+                inputs = batch.to("cuda", dtype=torch.int64)
+                ready = time.perf_counter()
+                rec = train_step(model, opt, inputs, step)
+                torch.cuda.synchronize()
+                end = time.perf_counter()
+                rec.update(seconds=end - begin, input_s=ready - begin, targets_s=rec["targets"] / (end - begin),
+                           batch_sha256=signature, cursor=cursor, peak_allocated=torch.cuda.max_memory_allocated(),
+                           peak_reserved=torch.cuda.max_memory_reserved())
+                line = json.dumps(rec, allow_nan=False)
+                print(line, file=f, flush=True)
+                print(line, flush=True)
+        next_digest = digest(pending.result()[0].numpy().tobytes()) if stop == 16 else None
+    opt.zero_grad(set_to_none=True)
+    now = evaluate(model, held, stop)
+    now["held_sha256"] = held_hash
+    save(root, model, opt, stop, cursor, now, first, next_digest)
+    metric_file(root, f"held-{stop:06d}.json", now)
+    print(f"T1 {stop} CE {now['ce']:.6f} vs step zero {first['ce']:.6f}, active {now['active']}", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--tokenizer", type=Path, required=True)
+    parser.add_argument("--engine", type=Path, required=True)
+    parser.add_argument("--until", type=int, required=True)
+    parser.add_argument("--resume", type=int, default=0)
+    run(parser.parse_args())
