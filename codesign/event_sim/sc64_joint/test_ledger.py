@@ -11,9 +11,10 @@ from .projection_control import deferred, demand
 from .staging_carry import split_boundaries, interaction
 from .staged import legacy, pack
 from .coalesce import merge, startup, tariff
+from .budget_frame_score import short_boundary
 
 from ..v6_packed_experts import v6c_transfers
-from .ledger import bind, ticks, run_layer
+from .ledger import Layer, bind, ticks, run_layer
 
 def tiny():
     owners = ((),)*4
@@ -59,6 +60,27 @@ def tiny():
 
 
 class LedgerTests(unittest.TestCase):
+    def test_returning_tail_needs_two_observed_heads(self):
+        def job(start, size, seen=0):
+            return dict(cart=pack.SCRATCH+512*start,lba=1000+start,sectors=size,
+                        slot=start%64,visible=seen)
+        def piece(i):
+            offset=555*512+i*28416
+            return dict(rank=0,offset=offset,size=28416,source=1000*512+offset,
+                        cart=pack.SCRATCH+offset,need=3+i,seen=3+i,ack=offset+28416,
+                        prefix=0,issue=10+i*8,joined=16+i*8)
+        bus=dict(sd=[job(111,256),job(367,188),job(555,81,8),job(636,139,17)],
+                 pi=[piece(-1),piece(0),piece(1)])
+        layer=Layer(1,40,0,0,(),(),(),(),(),early=2)
+        self.assertEqual(short_boundary(bus,layer,0)["second_ack"],340992)
+        bus["pi"][2]["seen"]=3
+        with self.assertRaisesRegex(ValueError,"observed HEAD"):
+            short_boundary(bus,layer,0)
+        bus["pi"][2]["seen"]=4
+        bus["sd"][2]["sectors"]=25
+        with self.assertRaisesRegex(ValueError,"extent"):
+            short_boundary(bus,layer,0)
+
     def test_early_retry_after_first_miss(self):
         polls=[[0,350,["cpu"],"L1 early HEAD 48 · pending"],
                [32328,32678,["cpu"],"L1 early HEAD 48 · pending"],

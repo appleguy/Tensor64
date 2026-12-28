@@ -270,4 +270,16 @@ python3 -B -m "$P.active_cut" "$ROOT" "$B"
 python3 -B -m "$P.active_cut_score" "$ROOT" "$B" "$HOT" "$OUT"
 ```
 
+### Paired attention and shortened temporary prefixes
+
+Use the stock eight-word [continuous fixture](SPACE.md) with the release recorder and no continuation. Supply the same resource-limits root and an unused output directory with the parent build already compiled. The generator reads the archived attention plans in `attention/append/budget/replay/tails`. Only the bounded native simulations run on the build host.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.budget_frame" "$ROOT" "$B"
+python3 -B -m "$P.budget_frame_score" "$ROOT" "$B" "$OUT"
+```
+
+[budget_frame.py](budget_frame.py) resolves each early 188 or 244 sector job against the original donor endpoint. A scheduled preparation after a miss requires the first HEAD to be pending. [budget_frame_score.py](budget_frame_score.py) checks both the 25-sector and 81-sector returns at the 636 checkpoint, actual PI provenance and ACK, all gate decisions and the complete PI-read recorder. It checks a prior ordinary status read when that read already authorizes an activation. The `step` field includes modeled quiet work and first publications, with fixture markers removed. `exposed` subtracts normalization from the raw early wait. Demand already reflects the move, so add only the raw wait when computing the full clock. Deltas are policy minus the Q4-only reference in 100 MHz clocks unless named Count or bytes.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
