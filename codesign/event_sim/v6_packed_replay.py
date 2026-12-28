@@ -36,6 +36,10 @@ class Arm:
     groups: bool=False
 
     def slots(self):
+        if px.extra_slots(self.mode):
+            if (self.width,self.stride,self.repack,self.ranked,self.groups)!=(108,108,True,True,True):
+                raise ValueError("retired pages need the original 213 whole-band layout")
+            return px.tail_slots(self.cap,self.mode)
         return px.bind_slots(self.cap,self.width,self.stride,repack=self.repack,
                              ranked=self.ranked,groups=self.groups)
 
@@ -52,6 +56,10 @@ ARMS={
     **{f"seven{cap}":Arm(cap,108,108,cap>138,mode="slots",groups=True)
        for cap in (124,138,193,213,219)},
     "seven_linear219":Arm(219,108,108,True,mode="bands",groups=True),
+    **{f"tail{cap}":Arm(cap,108,108,True,mode="tail",groups=True)
+       for cap in range(213,220)},
+    **{f"pocket{cap}":Arm(cap,108,108,True,mode="pocket",groups=True)
+       for cap in range(213,220)},
     **{f"{mode}{cap}":Arm(cap,108,stride,repack,mode=mode)
        for mode in ("bands","slots")
        for cap,stride,repack in ((0,256,False),(62,256,False),(124,128,False),(146,108,False),
@@ -216,9 +224,12 @@ def ownership(arm,tape,positions,sources):
     deferred=tape.get("deferred",())
     eligible=arm.cap+len(deferred)
     warm=px.warm(arm.width,arm.mode)
+    reserved=px.extra_slots(arm.mode)
+    px.check_writer(arm.mode,((addr,addr+warm[1]*SECTOR) for addr in slots),outstanding=0)
     fills=Counter()
     uses=Counter()
     result=[]
+    extra={"loads":Counter(),"uses":Counter(),"first":{}}
     for j,((f,step,base),(fold,s,layers)) in enumerate(zip(positions,tape["rows"],strict=True)):
         if (fold,s)!=(f,step) or len(layers)!=LAYERS:
             raise ValueError("wrong position")
@@ -281,11 +292,17 @@ def ownership(arm,tape,positions,sources):
                     raise ValueError("invalid admission")
                 seen[layer,k]=min_head
                 valid[layer,k]=mapping[layer,k]
+                if mapping[layer,k] in reserved:
+                    index=reserved.index(mapping[layer,k])
+                    extra["loads"][index]+=1
+                    extra["first"][f"{f}/{index}"]=[step,layer,k,min_head,head,logical]
                 updates+=1
                 fills[f,layer,k]+=1
             for k in keys:
                 if (layer,k) in seen:
                     uses[f,layer,k]+=1
+                    if mapping[layer,k] in reserved:
+                        extra["uses"][reserved.index(mapping[layer,k])]+=1
             owners=tuple(tuple(homes[k]) for k in keys)
             sequence.append((owners,jobs))
             cursor=first+8+40-sum(depth)
@@ -297,8 +314,11 @@ def ownership(arm,tape,positions,sources):
         result.append((sequence,(PATCH*deep,WRAP*wraps,tariff)))
     if any(n!=1 for n in fills.values()):
         raise ValueError("duplicate persistent fill")
-    return result,dict(fills=len(fills),no_use=sum(uses[k]==0 for k in fills),
-                       uses=sum(uses.values()),never_filled=len(tape["pins_by_fold"])*eligible-len(fills))
+    summary=dict(fills=len(fills),no_use=sum(uses[k]==0 for k in fills),
+                 uses=sum(uses.values()),never_filled=len(tape["pins_by_fold"])*eligible-len(fills))
+    if reserved:
+        summary["tail"]=extra
+    return result,summary
 
 
 def tariff_service(service,down,width,d,media,mode="native"):
@@ -341,7 +361,8 @@ EXTRA=("resident_bytes","warm_bridge","idle","polls","wire_delta","pi","three_pi
        "crossing","page_debit","sync_bytes","sync_service","sync_requests",
        "carried_bytes","carried_service","carried_requests","reentries","reentry_fee",
        "address_reads","address_cost","matched_second","second_cost",
-       "left_14336","left_1024","left_14848","left_1536")
+       "left_14336","left_1024","left_14848","left_1536","address_misses","miss_cost",
+       "descriptor_cost","cold_jobs")
 
 
 ISSUE=("legacy","direct","lookup","low","center","high","after","mean","tail")
@@ -397,7 +418,8 @@ def crossing_prices(shapes,edge):
 
 
 @cache
-def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy"):
+def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
+           miss_cost=0,descriptor_cost=0):
     data=STATE
     service=next(s for x in data["donors"] if (s:=trial.idle.prices(x,"phase")[0]).name==donor)
     timing=trial.fit(data["range_ledger"],continuous=True)
@@ -413,7 +435,7 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy"):
         return tariff_service(service,down,width,d,media,mode)
 
     @lru_cache(32000)
-    def run(down,d,phase,hits,shared,owners,indexed):
+    def run(down,d,phase,hits,shared,owners,indexed,misses):
         placement,plan=px.transfers(down,width,owners,hits,mode,shapes)
         mask=px.bridge_mask(plan,hits)
         original=trial.index(d)
@@ -440,9 +462,10 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy"):
                      placement=placement,packed=plan,redispatch=True,split=phase,
                      timing=timing,bridge=RankBridge(mask=mask) if mask else None,
                      resident=resident if hits else None,wire_delta=delta if any(shared) or shapes else None,
-                     reentry=reentry,inline=inline,issue_cost=calibration,indexed=indexed)
+                     reentry=reentry,inline=inline,issue_cost=calibration,indexed=indexed,
+                     misses=misses,miss_cost=miss_cost,descriptor_cost=descriptor_cost)
         stats=row["stats"]
-        stats.update(crossing=crossed,page_debit=page_cost)
+        stats.update(crossing=crossed,page_debit=page_cost,cold_jobs=row["jobs"])
         if (sum(stats.get(k,0) for k in TERMS)!=row["ticks"] or
                 stats.get("resident_bytes",0)!=hits.bit_count()*audit.LINE or
                 stats.get("warm_bridge",0)!=mask.bit_count()):
@@ -492,16 +515,39 @@ def early_margin(data,donor):
     return [earliest+min(r["slack"][i] for r in variants) for i in range(LAYERS)]
 
 
+def cold_mask(owners,slots,seen,scope):
+    """Counterfactual indexed-load stalls, never a measured hit prediction.
+
+    The 16-byte aligned array of 32-bit cart addresses holds four per line.
+    Resolve once per retained prefix in rank order, before its first PI.
+    """
+    mask=0
+    for rank,hot in enumerate(owners):
+        if not hot or hot[0] in px.SLATE:
+            continue
+        slot=slots[hot[0]]
+        line=slot//4
+        if (scope=="all" or (scope=="tail" and px.SCRATCH<=hot[0]<px.LIMIT)
+                or (scope in ("prompt","step") and line not in seen)):
+            mask|=1<<rank
+        seen.add(line)
+    return mask
+
+
 def score(spec):
     donor,name,media,policy,frame,order=spec[:6]
     reissue=spec[6] if len(spec)>6 else -1
     reentry=spec[7] if len(spec)>7 else None
     issue=spec[8] if len(spec)>8 else "legacy"
+    miss_scope,miss_cost=spec[9:11] if len(spec)>9 else (None,0)
+    descriptor_cost=spec[11] if len(spec)>11 else 0
     data=STATE
     arm=ARMS[name]
     refs,summary=bindings(arm)
     visits,cache_counts=tape_for(arm.cap,policy)
-    run=engine(donor,media,arm.width,order,arm.mode,reissue,reentry,issue)
+    run=engine(donor,media,arm.width,order,arm.mode,reissue,reentry,issue,miss_cost,descriptor_cost)
+    slot_id={a:j for j,a in enumerate(arm.slots())}
+    seen=set()
     kinds=audit.cs.kinds(data)
     minimum=early_margin(data,donor)
     service=data["early"][donor]
@@ -511,7 +557,9 @@ def score(spec):
     gains=[]
     hist=Counter()
     early=service["sd_raw_count"]
-    for (issued,fees),(_,layers) in zip(refs,visits,strict=True):
+    for pos,((issued,fees),(_,layers)) in enumerate(zip(refs,visits,strict=True)):
+        if data["positions"][pos][1]==1 or miss_scope=="step":
+            seen.clear()
         ticks=0
         counters=Counter()
         for i,d,origin,hits,lines,fee in layers:
@@ -528,7 +576,9 @@ def score(spec):
             # use the existing fixed addresses. Classify before canonicalizing.
             indexed=(sum(1<<r for r,hot in enumerate(owners) if hot and hot[0] not in px.SLATE)
                      if issue!="legacy" else 0)
-            total,parts,term=run(kinds[i],d,index,hits,shared,clock_equivalent(owners,arm.width),indexed)
+            misses=cold_mask(owners,slot_id,seen,miss_scope) if miss_scope else 0
+            total,parts,term=run(kinds[i],d,index,hits,shared,
+                                 clock_equivalent(owners,arm.width),indexed,misses)
             if i<LAYERS-1:
                 window=min(window,term)
                 hist[i+1,term]+=1
@@ -577,6 +627,12 @@ def evaluate(stream,data,args):
                         help="Skip intervening outer loop and HEAD during already-ready reads")
     parser.add_argument("--issue",nargs="+",choices=ISSUE,
                         help="Apply measured warm lookup and low-first two-owner marginal costs")
+    parser.add_argument("--miss-scope",choices=("prompt","step","all","tail"),nargs="+",
+                        help="Charge once per line at prompt/step, on every access, or on six tail slots")
+    parser.add_argument("--miss-count",type=int,nargs="+",
+                        help="Hypothetical *additional* Count per lookup miss, before first actual PI")
+    parser.add_argument("--descriptor-count",type=int,nargs="+",
+                        help="Additional Count per demand descriptor on the CPU before publication")
     opt=parser.parse_args(args)
     global STATE
     STATE=data
@@ -603,6 +659,16 @@ def evaluate(stream,data,args):
         if ("issue" not in data or not opt.inline or opt.reentry!=[0] or opt.order!=["low"]):
             parser.error("--issue requires issue27 evidence, --order low --inline --reentry 0")
         specs=[(*s,case) for s,case in product(specs,opt.issue)]
+    if opt.miss_scope or opt.miss_count:
+        if (not opt.miss_scope or not opt.miss_count or min(opt.miss_count)<0
+                or opt.issue!=["center"]):
+            parser.error("use --issue center with both miss scope and nonnegative Count")
+        specs=[(*s,scope,cost) for s,scope,cost in product(specs,opt.miss_scope,opt.miss_count)]
+    if opt.descriptor_count:
+        if min(opt.descriptor_count)<0 or opt.issue!=["center"]:
+            parser.error("use --issue center with a nonnegative --descriptor-count")
+        specs=[(*s,cost) if len(s)==11 else (*s,"none",0,cost)
+               for s,cost in product(specs,opt.descriptor_count)]
     with get_context("fork").Pool(opt.workers) as pool:
         results=dict(pool.map(score,specs,chunksize=1))
     initial=({} if opt.boot=="installed" else dict(boot=opt.boot,

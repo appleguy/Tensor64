@@ -29,7 +29,17 @@ LAYOUT = (0x019e7400, 0x02527400)
 # The tenth scratch page has room for 144 sectors only. Put the leading
 # 54-sector read there and let the final 210-sector Q6 job use page zero.
 SLOT = (9,1,2,3,4,5,6,7,8,0)
-MODES = ("native","bands","slots")
+MODES = ("native","bands","slots","tail","pocket")
+# Only explicit whole-band partitions can lend their retired bytes to
+# persistent reads. The old permutation writes here, including Q6-down jobs.
+DENSE_END = SCRATCH + 6*PI_PAGE_BYTES
+TAIL = tuple(DENSE_END + i*(PI_PAGE_BYTES//2) for i in range(6))
+# Reserve six 108-sector destinations at the start of page 6. Arrange
+# measured crossings last, with the first-band crossing at lowest priority.
+# The seventh position holds a regular 108-sector job. The last partial
+# page is long enough for one such job too. Every cold *band* is page safe.
+POCKET = tuple(DENSE_END+i*108*SECTOR for i in (0,1,3,5,4,2))
+POCKET_JOB = (0,458,54,9*PAGE,PAGE,6*PAGE+648,2*PAGE+54,3*PAGE,4*PAGE,5*PAGE)
 
 
 @cache
@@ -179,6 +189,49 @@ def bind_slots(cap,width,stride,*,repack=False,ranked=True,groups=False):
     return mapping
 
 
+def extra_slots(mode):
+    return {"tail":TAIL,"pocket":POCKET}.get(mode,())
+
+
+def tail_slots(cap,mode="tail"):
+    """Keep 69 starts and the 213 placements, then use retired sectors."""
+    if not 213<=cap<=219:
+        raise ValueError("tail plan extends the 213 layout")
+    mapping=bind_slots(213,108,108,repack=True,groups=True)
+    slots=extra_slots(mode)
+    end=108*SECTOR
+    if (mapping[:FIXED]!=tuple(PINS[:FIXED]) or len(slots)!=6
+            or max(offsets(down)[-1] for down in (288,420))>DENSE_END-SCRATCH
+            or any(a+end>b for a,b in pairwise(sorted(slots)))
+            or any(a<SCRATCH or a+end>LIMIT or a%SECTOR
+                   or any(a<hi and a+end>lo for lo,hi in scratch_ranges(mode)) for a in slots)):
+        raise ValueError("incompatible expert layout")
+    return mapping+slots[:cap-213]
+
+
+def scratch_ranges(mode):
+    if mode not in MODES:
+        raise ValueError("unknown scratch map")
+    if mode=="pocket":
+        return ((SCRATCH,DENSE_END),(DENSE_END+648*SECTOR,LIMIT))
+    return ((SCRATCH,DENSE_END if mode=="tail" else LIMIT),)
+
+
+def check_writer(mode, live, outstanding):
+    """Validate changing the SD scratch writer between whole plans.
+
+    A caller must drain pending reads and writes on the old map before
+    switching. It must also retire each conflicting cache entry. No
+    elapsed-time credit for switching is included in the fixed replays.
+    """
+    regions=scratch_ranges(mode)
+    if outstanding:
+        raise ValueError("old transfer still owns scratch")
+    for a,b in live:
+        if b<=a or any(a<hi and lo<b for lo,hi in regions):
+            raise ValueError("scratch writer overlaps a retained prefix")
+
+
 @dataclass(frozen=True)
 class Publication:
     rank: int
@@ -201,10 +254,18 @@ def scratch(down,width,depth,mode):
     jobs=[]
     for j,(a,b) in enumerate(pairwise(cold(down,width,depth,mode))):
         begin=SCRATCH+(SLOT[depth+j]*PI_PAGE_BYTES if mode=="slots" else a*SECTOR)
+        if mode=="pocket":
+            # Retain the offset in any leading partially warm job. Its
+            # untouched beginning can still have an older live reader.
+            k=depth+j
+            delta=a-cold(down,width,0,mode)[k]
+            begin=SCRATCH+(POCKET_JOB[k]+delta)*SECTOR
         size=(b-a)*SECTOR
-        if begin+size>LIMIT:
+        if not any(lo<=begin<begin+size<=hi for lo,hi in scratch_ranges(mode)):
             raise ValueError("job overlaps the end of scratch")
         jobs.append((begin,a*SECTOR,size))
+    if mode=="pocket" and any(a+n>b for (a,_,n),(b,_,_) in pairwise(sorted(jobs))):
+        raise ValueError("overlapping dense scratch writes")
     return tuple(jobs)
 
 
@@ -223,7 +284,7 @@ def release_plan(down,width,depths,mode="native"):
             need=(starts[rank]-(0 if left else 4)) if rank else 0
             groups.append(tuple(Claim(addr,n,rank,off) for addr,off,n in jobs[left:right]))
             calls.append((rank,left,right-left,need))
-    fences=compile_fences(groups,regions=((SCRATCH,LIMIT),))
+    fences=compile_fences(groups,regions=scratch_ranges(mode))
     releases=tuple(Publication(*call,fence,g) for call,fence,g in zip(calls,fences,groups,strict=True))
     return starts,Releases(depths,releases)
 
@@ -233,6 +294,11 @@ def rank_pieces(down,width,owners,hit=False,mode="native",reissue=False):
     """Reassemble each band from sector owners and absolute PI pages."""
     d=len(owners)
     hot=tuple(s*SECTOR for s in warm(width,mode)[:d+1])
+    for i,a in enumerate(owners):
+        stop=a+hot[i+1]-hot[i]
+        if a<LIMIT and stop>SCRATCH and not (
+                not i and a in extra_slots(mode) and stop==a+108*SECTOR):
+            raise ValueError("a retained prefix aliases live scratch")
     ends=tuple(s*SECTOR for s in cold(down,width,d,mode))
     jobs=scratch(down,width,d,mode)
     logical=tuple((d*PAGE+e)*SECTOR for e in ENDS[:11-d])
@@ -249,7 +315,7 @@ def rank_pieces(down,width,owners,hit=False,mode="native",reissue=False):
             if pos<d:
                 src=owners[pos]+x-hot[pos]
                 stop=min(hi,hot[pos+1])
-            elif mode=="slots":
+            elif mode in ("slots","pocket"):
                 addr,offset,n=jobs[bisect_right(ends,x)-1]
                 src=addr+x-offset
                 stop=min(hi,offset+n)

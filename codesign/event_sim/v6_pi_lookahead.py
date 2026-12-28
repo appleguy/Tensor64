@@ -172,7 +172,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
              redispatch=False, placement=None, fast_idle=None, idle_extra=0, idle_poll=None,
              timing=None, bridge=None, commands=None, transport=None, resident=None,
              wire_delta=None, packed=None, reentry=None, inline=False,
-             issue_cost=None, indexed=0):
+             issue_cost=None, indexed=0, misses=0, miss_cost=0, descriptor_cost=0):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -214,11 +214,19 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     It skips the intervening outer dispatch and HEAD sample only.
     issue_cost replaces the extra carry setup for matched two-owner shapes.
     indexed selects ranks that resolve a table entry at their first real PI.
+    misses selects the subset incurring a hypothetical extra address stall.
+    descriptor_cost charges extra address work per cold job before its TAIL.
     """
+    if (type(descriptor_cost) is not int or descriptor_cost<0 or
+            (descriptor_cost and packed is None)):
+        raise ValueError("invalid packed descriptor charge")
     if (type(indexed) is not int or not 0<=indexed<1<<TOP or
             any(indexed>>r & 1 and not d for r,d in enumerate(depths)) or
             (indexed and issue_cost is None)):
         raise ValueError("missing indexed prefix or lookup cost")
+    if (type(misses) is not int or misses<0 or misses & ~indexed or
+            type(miss_cost) is not int or miss_cost<0):
+        raise ValueError("invalid lookup miss charge")
     if issue_cost is not None and (not isinstance(issue_cost,InlineIssue) or
                                    not inline or reentry!=0):
         raise ValueError("issue calibration replaces the inline handoff")
@@ -312,7 +320,9 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         if timing is not None:
             enter("post")
             before = now
-            now += timing.post(index,n) + 350*(index == split)
+            now += timing.post(index,n) + 350*(index == split) + n*descriptor_cost
+            if descriptor_cost:
+                stats["descriptor_cost"] += n*descriptor_cost
             stats["publish"] += now-before
             if timeline is not None:
                 record("post",(index,n),before,now)
@@ -372,10 +382,14 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 raise ValueError("unexpected inline PI continuation")
             if payload and indexed & (1<<r):
                 indexed &= ~(1<<r)
-                now += issue_cost.lookup
-                stats["host_gap"] += issue_cost.lookup
+                miss = (misses>>r)&1
+                charge = issue_cost.lookup+miss*miss_cost
+                now += charge
+                stats["host_gap"] += charge
                 stats["address_reads"] += 1
-                stats["address_cost"] += issue_cost.lookup
+                stats["address_cost"] += charge
+                stats["address_misses"] += miss
+                stats["miss_cost"] += miss*miss_cost
             issue = now
             ticks = (0 if not payload else timing.wire[payload]
                      if payload in timing.wire else _price_pi(payload))

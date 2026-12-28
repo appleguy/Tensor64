@@ -5,7 +5,7 @@ from unittest import TestCase
 from . import v6_packed_experts as p
 from .test_v6_event_cost import synthetic_clock
 from .test_v6_search_adapter import model
-from .v6_packed_replay import (ARMS, clock_equivalent, tariff_service, crossing_prices,
+from .v6_packed_replay import (ARMS, clock_equivalent, cold_mask, tariff_service, crossing_prices,
                                deferred_slots, issue_prices)
 from .v6_packed_results import CLOCK, comparison, crossover
 from .v6_pi_lookahead import InlineIssue, Policy, RankBridge, carry_groups, geometry, simulate
@@ -62,6 +62,89 @@ class PackedExpertTest(TestCase):
                                 if j not in stale))
         with self.assertRaises(ValueError):
             deferred_slots(arm,"invalid")
+
+    def test_tail_write_regions_exclude_all_six_extra_owners(self):
+        original=ARMS["seven213"].slots()
+        self.assertEqual(len(original),282)
+        self.assertEqual(p.DENSE_END,0x2de0000)
+        self.assertEqual(p.SCRATCH+1494*512,0x2ddac00)
+        for mode in ("tail","pocket"):
+            family=[ARMS[mode+str(cap)] for cap in range(213,220)]
+            slots=family[-1].slots()
+            self.assertEqual(slots[:282],original)
+            self.assertEqual(len(slots),288)
+            self.assertEqual(slots[282:],p.extra_slots(mode))
+            for arm in family:
+                self.assertEqual(arm.slots(),slots[:arm.cap+69])
+                self.assertEqual(deferred_slots(arm,"existing"),())
+            live=[(a,a+108*SECTOR) for a in slots[282:]]
+            p.check_writer(mode,live,0)
+            for old in ("native","slots","bands"):
+                with self.assertRaises(ValueError):
+                    p.check_writer(old,live,0)
+                with self.assertRaises(ValueError):
+                    p.check_writer(old,[],1)
+                p.check_writer(old,[],0)
+                with self.assertRaises(ValueError):
+                    p.rank_pieces(420,108,(slots[-1],),False,old)
+            for down,d in product((288,420),range(5)):
+                jobs=p.scratch(down,108,d,mode)
+                self.assertTrue(all(a+n<=lo or hi<=a for lo,hi in live for a,_,n in jobs))
+                if mode=="tail":
+                    self.assertEqual(max(a+n for a,_,n in jobs),p.SCRATCH+p.offsets(down)[-1])
+                for start in slots[282:]:
+                    owners=(start,*p.SLATE[:3])[:d]
+                    rows=p.rank_pieces(down,108,owners,False,mode,False)
+                    for band,(head,pieces) in enumerate(rows):
+                        for addr,n,_,offset in pieces:
+                            if offset<p.warm(108,mode)[d]*SECTOR:
+                                continue
+                            self.assertTrue(any(base<=addr and addr+n<=base+size and
+                                                addr-base==offset-off
+                                                for base,off,size in jobs[:head]))
+                            if mode=="pocket":
+                                self.assertEqual(len(pieces),1)
+        with self.assertRaises(ValueError):
+            p.tail_slots(220)
+        with self.assertRaises(ValueError):
+            p.rank_pieces(420,108,(p.DENSE_END+512,),False,"tail")
+
+    def test_tail_reuse_preserves_observed_and_joined_fences(self):
+        for mode in ("tail","pocket"):
+            slots=p.extra_slots(mode)
+            d=(4,1,3,0)
+            owners=tuple((slots[r],*p.SLATE[2*r:2*r+3])[:n] for r,n in enumerate(d))
+            for down in (420,288):
+                pl,g=p.transfers(down,108,owners,0,mode,True)
+                sd=tariff_service(model().services["resident1"],down,108,d,0,mode)
+                args=dict(packed=g,placement=pl,timing=synthetic_clock(),redispatch=True,
+                          inline=True,reentry=0,issue_cost=InlineIssue({},3),indexed=7,
+                          detail=True,misses=3,miss_cost=128)
+                row=simulate(sd,d,Policy(),**args,descriptor_cost=16)
+                self.assertEqual(row["stats"]["descriptor_cost"],16*(40-sum(d)))
+                self.assertEqual(row["stats"]["address_cost"],3*3+2*128)
+                self.assertEqual(row["stats"]["miss_cost"],2*128)
+                self.assertEqual(row["stats"]["address_misses"],2)
+                for post,release in zip(row["posts"],pl.releases,strict=True):
+                    self.assertGreaterEqual(post[3],release.head)
+                    for r,minimum in release.fence:
+                        before=max((t["ack"] for t in row["pi"] if t["band"]//BANDS==r
+                                    and t["joined"]<=post[-2]),default=0)
+                        self.assertGreaterEqual(before,minimum)
+                with self.assertRaises(ValueError):
+                    simulate(sd,d,Policy(),**dict(args,misses=8))
+                with self.assertRaises(ValueError):
+                    simulate(sd,d,Policy(),**args,descriptor_cost=-1)
+
+    def test_address_line_scope(self):
+        ids={a:i for i,a in enumerate(ARMS["tail219"].slots())}
+        live=((p.TAIL[0],),(p.TAIL[1],),(p.TAIL[2],),(p.SLATE[1],))
+        seen=set()
+        self.assertEqual(cold_mask(live,ids,seen,"prompt"),5)
+        self.assertEqual(cold_mask(live,ids,seen,"prompt"),0)
+        self.assertEqual(cold_mask(live,ids,seen,"all"),7)
+        self.assertEqual(cold_mask(live,ids,seen,"tail"),7)
+        self.assertEqual(seen,{70,71})
 
     def test_durable_crossover_is_strict_and_charged_once(self):
         path=crossover([8,-3,-1,2],5)
