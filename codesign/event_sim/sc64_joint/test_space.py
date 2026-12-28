@@ -1,7 +1,7 @@
 """Small fabricated log cases for the offline placement and capacity readers."""
 import unittest
 
-from . import capacity, pinpaths
+from . import capacity, pinpaths, sdram_pins
 from .space_evidence import hierarchy, paths, placements
 
 
@@ -74,6 +74,27 @@ SUB MODULES
         self.assertIn(b"enable <= {16{(sdram_next_cmd == CMD_WRITE)}}", result)
         self.assertIn(b"enable[pad] ? sdram_dq_output[pad] : 1'bZ", result)
         self.assertEqual(capacity.dq_pads("sd_dat.sv", text, exact), text)
+
+    def test_sdram_uses_terminal_route_and_ignores_clock_fanout(self):
+        source = """   Source:    FF       Q          m/oe    (from clk +)
+   Destination:   Port   Pad   sdram_dq[0]
+   Data Path Delay:  6.501ns
+   Clock Path Delay: 1.222ns
+   Clock path pll to SLICE_5:
+ROUTE  999  1.222  pll to X clk
+       --------
+   Data path SLICE_5 to sdram_dq[0]:
+REG_DEL  ---  0.500 R to Q
+ROUTE 16  2.001 Q to T oe
+TDTS_DEL --- 4.000 T to PAD sdram_dq[0]
+        --------"""
+        row = sdram_pins.endpoint(source, "output", -0.101)
+        self.assertEqual((row["function"], row["fanout"], row["route_ns"]), ("enable", 16, 2.001))
+        self.assertEqual((row["slack_ns"], row["dest"]), (-0.101, "sdram_dq[0]"))
+        with self.assertRaises(ValueError):
+            sdram_pins.endpoint(source.replace("TDTS_DEL", "DQX_DEL"), "output", 1)
+        with self.assertRaises(ValueError):
+            sdram_pins.groups(source)
 
     def test_enable_is_not_output_data(self):
         sample = """  CLOCK_TO_OUT PORT "sd_dat[0]" CLKNET "clk"
