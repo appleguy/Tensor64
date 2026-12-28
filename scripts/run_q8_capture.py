@@ -458,6 +458,20 @@ def capture_terminal(target, result):
     return logs.terminals(target)[-1 if result.get("mode") == "fallback" else 0]
 
 
+def overlap_admission(wire):
+    """Read the live mapping before lending the two cart pages to TBAO."""
+    values = {key: int.from_bytes(wire.exchange(b"c", key), "big") for key in (0, 3, 4)}
+    if values[0] or values[3] & 1 or values[4]:
+        raise ValueError("overlap requires ROM mapping, no DD IPL and IS-Viewer disabled")
+    return values
+
+
+def overlap_operator():
+    if (os.environ.get("T64_SC64_HOLD_PATH") != "/Users/tech/T64-build/scan32-v4/state/cdb3-hold.json"
+            or not os.environ.get("T64_SC64_RESERVATION_NAME")):
+        raise ValueError("overlap requires the Mac operator hold path and named reservation")
+
+
 def transition(wire, start, target, image, receipt, checkpoint, timeout):
     """Exactly one warm transition from a verified resident image."""
     checkpoint("identify")
@@ -474,6 +488,9 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
     resume = "staged_receipt" in receipt or "silent_boot_receipt" in receipt
     if resume and (target != start or resident != image):
         raise ValueError("previously staged ROM readback mismatch")
+    if target == "tinybrain-answer-overlap":
+        checkpoint("overlap_config")
+        receipt["overlap_config"] = overlap_admission(wire)
     receipt["sram_before"] = wire.state()
     if receipt.get("expected_sram", receipt["sram_before"]) != receipt["sram_before"]:
         raise ValueError("SRAM changed since the previous operation")
@@ -793,6 +810,8 @@ def run(args, *, session, serial, revision, physical=False,
         if key in receipt and receipt[key] != value:
             raise ValueError(f"operator pin conflicts with preceding receipt: {key}")
         receipt[key] = value
+    if physical and "tinybrain-answer-overlap" in (start, target):
+        overlap_operator()
     image = load_image(target, args.rom)
     receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
                    rom_bytes=len(image), timeout_seconds=args.timeout)
