@@ -20,6 +20,13 @@ def stream(rows):
 
 
 class AnswerRegistry(unittest.TestCase):
+    def test_stream_digest_skips_catalog(self):
+        with patch.object(runner.subprocess, "run") as run:
+            run.return_value.stdout = b"a" * 64 + b"  -\n"
+            self.assertEqual(runner.digest(b"arbitrary bytes"), "a" * 64)
+            run.assert_called_once_with(["zhash", "--no-catalog", "-"], input=b"arbitrary bytes",
+                                        capture_output=True, timeout=60, check=True)
+
     def test_pins_and_deadlines(self):
         self.assertEqual(runner.IMAGES[FAST], (393216, "6708210d8ab80ddced9cc17055e28821b84fb3163c0d7c6d9a4af7e8d5cccd79"))
         self.assertNotEqual(runner.IMAGES[FAST], runner.IMAGES[ORIGINAL])

@@ -232,7 +232,9 @@ def utc():
 
 
 def digest(data):
-    output = subprocess.run(["zhash", "-"], input=data, capture_output=True,
+    # A byte stream has no catalog identity. Hash the supplied bytes directly
+    # so a stalled catalog cannot block a device handback.
+    output = subprocess.run(["zhash", "--no-catalog", "-"], input=data, capture_output=True,
                             timeout=60, check=True).stdout.split()
     if not output or not re.fullmatch(b"[a-f0-9]{64}", output[0]):
         raise ValueError("invalid zhash output")
@@ -677,8 +679,9 @@ def run(args, *, session, serial, revision, physical=False,
                 previous.get("serial") != args.serial or previous.get("readback_verified") is not True or
                 previous.get("rom_zhash") != IMAGES[start][1] or
                 not previous.get("firmware") or not previous.get("sram_before") or
-                not previous.get("error", "").startswith(
-                    "TimeoutExpired: Command '['zhash', '-']' timed out after ")):
+                not previous.get("error", "").startswith((
+                    "TimeoutExpired: Command '['zhash', '-']' timed out after ",
+                    "TimeoutExpired: Command '['zhash', '--no-catalog', '-']' timed out after "))):
             raise ValueError("expected a post-terminal SRAM digest timeout")
         raw = failed_verify.with_name("usb.log").read_bytes()
         replay = sd_answer(raw, start) if start in logs.ANSWER_ENDS else logs.verify(start, raw)
