@@ -33,7 +33,23 @@ python3 -B -m unittest codesign.event_sim.sc64_joint.test_ledger codesign.event_
 
 The single-rank matrix runs with or without a warm prefix, including the exact page seam, the rank D tail recut, and a two-prefix control with a one-sector discontinuity. `+FOLLOW=4` requests every boundary. The RTL independently checks publication, contiguity, high-half overflow and multiblock eligibility. `+RETAIN_PCT` prices an inherited latency at each actual handoff. The stop counter alone can no longer address this schedule. Read the relative descriptor ordinal instead.
 
-For the ledger, select layers and modes on both invocations with e.g. `--layers 0 1 6 --modes off free half paid`. Add `--match "$LAYERS/events.json"` to compare selected observations against a control during reduction. The default bank is `single`. The current solver trace exports the logical release only. The D recut belongs to the separate rank experiment.
+For the ledger, select layers and modes on both invocations with e.g. `--layers 0 1 6 --modes off free half paid`. Add `--match "$LAYERS/events.json"` to compare selected observations against a control during reduction. The default bank is `single`. The original b01 solver trace uses logical release. The single-rank matrix tests the D recut. For the newer A12 exporter use the paired driver below.
+
+## Replay paired earlier publication on A12
+
+Set `ADVANCE` to the paired trace from Sim's A12 advance exporter and `PAIRS` to a fresh evidence directory. Use the same 14 KiB ledger build. The planner is selected explicitly because the exporter's old key still ends in `d-complete`.
+
+```sh
+export PYTHONPATH=.
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.advance" "$ADVANCE" "$B" "$PAIRS" --run
+python3 -B -m "$P.advance" "$ADVANCE" "$B" "$PAIRS"
+python3 -B -m unittest "$P.test_ledger"
+```
+
+[advance.py](advance.py) selects layer 2 at the best whole position and layer 0 at the worst whole position for each resident donor. These witnesses are selected cases. Compare each advanced schedule with the original schedule of that same layer. The default three command modes leave continuation off, remove inherited startup latency or retain all of it. Compare job prices, ring position, source and destination, PI pieces and reader fences before issuing anything. Keep the guest's recorded carries. Separate rank D's first decoded RX byte, first SDRAM write, prior job's last decoded byte, and actual TAIL completion. A changed guest join can come from different idle polling or carry opportunities even with no detectable queue starvation.
+
+The `LRX` field is the first `rx_write` byte seen on a falling core edge. It excludes the card's physical start token. `LIDLE` counts each original wait group's iterations, including zero. When a status result already satisfies the next wait, the fixture still pays any standalone gate or consumer and the transition into it. The remaining transition into idle and its status samples may then disappear. For a wait that runs, preserve the original total gap through the first poll. Use the `--prior` option of `ledger` with an earlier events.json to identify changes and test that changed records had intervening work. This compares the old recorded fields while permitting the new observations. To compare two new runs use `--match`, which checks every observed field.
 
 ## What is replayed
 
@@ -41,7 +57,7 @@ The layer starts with its prefix bytes resident. Dummy CMD17s bring the real six
 
 The compiler recomputes each descriptor, PI piece and byte ownership fence from the shared V6C planner. The bus master keeps trace order and models guest work in elapsed time. Every publication uses actual ring writes and TAIL. Polls use both PI status halfwords. Each PI call joins at the later of its wire return plus modeled join cost and its original work envelope. A synchronous transfer has only a service envelope, so its precise LEN edge is unknown. The byte ACK advances only through joined pieces with no gap. Both the RTL fixture and Python reducer check each writer fence independently.
 
-The fixed control retains all scheduled idle reads. The off, free, half and paid modes replay the same wait groups with a fresh decision after each status read. Any missing HEAD at a later operation forces catch-up reads. The original consumer order, per-action gaps, recorded carries, warm owners and post order never change. This means that service improvements can be hidden or exposed differently by a scheduler that makes new decisions. A sum of times to final joined PI excludes later computation, early loads, prefill and controller costs.
+The fixed control retains all scheduled idle reads. The off, free, half and paid modes replay the same wait groups with a fresh decision after each status read. Any missing HEAD at a later operation forces catch-up reads. The original consumer order, gaps outside eliminated idle reads, recorded carries, warm owners and post order remain fixed. This means that service improvements can be hidden or exposed differently by a scheduler that makes new decisions. A sum of times to final joined PI excludes later computation, early loads, prefill and controller costs.
 
 Report 100 MHz ticks relative to each layer's start. The donor's DAT bracket sets an effective delay per command. Subtract 22,030 ns and 20,940 ns per subsequent sector from the elapsed bracket, then round to a 20 ns card clock. This imports the solver's effective command law, including its uncertainty. A single-rank intervention uses 17,508 clocks for all descriptors. Neither experiment measures a real card.
 
