@@ -39,7 +39,7 @@ for name in ("cart_card_rd_dram","sc_card_rd_dram","staged","main"):
     print(next(line for line in nm.splitlines() if line.endswith(" "+name)))
 
 for name in ("staged","main"):
-    instructions=[m[1:] for line in routine(name).splitlines()
+    instructions=[m.groups() for line in routine(name).splitlines()
                   if (m:=re.match(r"\s*[0-9a-f]+:\s+([0-9a-f]{8})\s+(.*)",line))]
     reads=[i for i,(word,op) in enumerate(instructions) if "mfc0" in op and "c0_count" in op]
     for i in reads:
