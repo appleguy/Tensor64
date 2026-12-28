@@ -42,6 +42,7 @@ import haidass_acc_log  # noqa: E402
 import v6_early_router_log  # noqa: E402
 import haidass_acc_family_log  # noqa: E402
 import haidass_acc_active_log  # noqa: E402
+import haidass_qkv_reuse_log  # noqa: E402
 import v6_head_stream_log  # noqa: E402
 import v6_head_signed_stream_log  # noqa: E402
 import q8_window_log  # noqa: E402
@@ -83,6 +84,7 @@ TERMINALS = {
     "haidass-acc-active": haidass_acc_active_log.END,
     "haidass-prefix-row": haidass_acc_active_log.ROW_END,
     "haidass-prefix-panel": haidass_acc_active_log.PANEL_END,
+    "haidass-qkv-reuse": haidass_qkv_reuse_log.END,
     "v6-head-stream": v6_head_stream_log.END,
     "v6-head-signed-stream": v6_head_signed_stream_log.END,
     "v6-head-bounded": v6_head_stream_log.END,
@@ -195,7 +197,7 @@ PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", 
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,", "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
             "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VP,", "V6R,", "V6A,", "HAC,", "V6E,", "V6L,", "V6J,",
-            "HAF,", "HAP,", "HPR,", "HPN,")
+            "HAF,", "HAP,", "HPR,", "HPN,", "HQR,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -213,6 +215,8 @@ CHECKS = (
 def terminals(fixture):
     if fixture == "haidass-prefix-panel":
         return (haidass_acc_active_log.PANEL_END, haidass_acc_active_log.PANEL_FALLBACK)
+    if fixture == "haidass-qkv-reuse":
+        return (haidass_qkv_reuse_log.END, haidass_qkv_reuse_log.FALLBACK)
     if fixture == "haidass-prefix-row":
         return (haidass_acc_active_log.ROW_END, haidass_acc_active_log.ROW_FALLBACK)
     if fixture == "haidass-acc-active":
@@ -391,6 +395,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return haidass_acc_active_log.verify(relevant, prefix_row=True)
     if fixture == "haidass-prefix-panel":
         return haidass_acc_active_log.verify_panel(relevant)
+    if fixture == "haidass-qkv-reuse":
+        return haidass_qkv_reuse_log.verify(relevant)
     if fixture in ("v6-head-stream", "v6-head-bounded"):
         return v6_head_stream_log.verify(relevant, bounded=fixture == "v6-head-bounded")
     if fixture == "v6-head-scales":

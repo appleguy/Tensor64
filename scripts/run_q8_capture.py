@@ -52,6 +52,7 @@ IMAGES = {
     "haidass-acc-active": (1179648, "0f4a811e83796a1869bd91c348c14f86d2ed5f91ad77a89139d83e07063ef583"),
     "haidass-prefix-row": (5767168, "d27865855978a53126146b78e89097d40a61a70e48791f165853a5e1f7461f63"),
     "haidass-prefix-panel": (5767168, "e296fc3e9f27637f7ba3a99b1d05d9073f3094727b038948655bbdc8f0b204c6"),
+    "haidass-qkv-reuse": (5898240, "2743135e375d564e6a52e05265dc152035e73b97bbab8d27a893017b5baa068c"),
     "v6-head-stream": (2867200, "dfc6cb37d8f82e69022ec07d5454801c26d97b8c1df4691b5754f48f6386e860"),
     "v6-head-signed-stream": (2867200, "eadabda3a2b201a4149d16d1feeb772cfe631f50966153f018bbfe059ef1dc93"),
     "v6-head-bounded": (2867200, "370c381988f6ee250005f73285f43a3eb5c2af76797979e2935b7f0421434856"),
@@ -345,6 +346,7 @@ class Wire:
                                    b"V6L,END,", b"V6L,FAIL,", b"V6J,END,", b"V6J,FAIL,",
                                    b"HAF,END,", b"HAF,FAIL,", b"HAP,END,", b"HAP,FAIL,",
                                    b"HPR,END,", b"HPR,FAIL,", b"HPN,END,", b"HPN,FAIL,",
+                                   b"HQR,END,", b"HQR,FAIL,",
                                    b"SAVE_DMA_COMPLETE,")):
                     raise ValueError("wrong or unsuccessful guest terminal")
             # Pay for received range rows only. A silent guest never gets
@@ -678,7 +680,7 @@ def run(args, *, session, serial, revision, physical=False):
                       "v6-value-q8", "v6-value-multi", "v6-value-decode", "v6-value-ordered",
                       "v6-value-pipeline",
                       "v6-value-rsp", "v6-value-a12", "haidass-acc", "haidass-acc-active",
-                      "haidass-prefix-row", "haidass-prefix-panel"):
+                      "haidass-prefix-row", "haidass-prefix-panel", "haidass-qkv-reuse"):
             receipt["result"]["timing_usable"] &= physical
         receipt.update(status="complete", evidence=mode + "-capture")
         checkpoint("done")

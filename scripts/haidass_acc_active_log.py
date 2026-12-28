@@ -28,16 +28,15 @@ PANEL_IMEM = dict(a=1856, b=1840, c=1840, d=1816)
 STAMPS = "wall0 len0 len1 setup0 setup1 sp0 issued pi_prev pi1 sp_prev sp1 wall1"
 
 
-def check_counts(case, stamp, window, previous, prefix="HAP"):
-    """Check raw Count deltas and that one sequence of joint polls can yield both observations."""
-    i = case["id"]
+def command_counts(i, active, stamp, window, previous, prefix):
+    """Derive durations from one command's ordered PI and SP observations."""
     t = [(stamp[k] - stamp["wall0"]) % 2**32 for k in STAMPS.split()]
     _, _, length, setup0, setup1, sp0, issued, pi_prev, pi1, sp_prev, sp1, end = t
     if (stamp["id"] != i or not all(x < y for x, y in zip(t[:6], t[1:7]))
             or not issued <= sp_prev < sp1 < end < window < 2**31
             or previous is not None and not 0 < (stamp["wall0"] - previous) % 2**32 < 2**31):
         raise ValueError(f"wrong {prefix} endpoint order or profile at {i}")
-    if case["active"]:
+    if active:
         # Each poll reads PI and SP status, then stamps both together. A
         # later completion must still have been busy at the earlier one.
         if (not issued <= pi_prev < pi1 < end
@@ -47,11 +46,25 @@ def check_counts(case, stamp, window, previous, prefix="HAP"):
             raise ValueError(f"impossible {prefix} paired observations at {i}")
     elif not pi_prev == pi1 == length:
         raise ValueError(f"unexpected {prefix} PI observation on idle arm at {i}")
-    if (case["setup"], case["pi"], case["submit"], case["wait"], case["total"],
-            case["tail"], case["wall"]) != (
-            setup1-setup0, pi1 if case["active"] else 0, issued-sp0, sp1-issued, sp1-sp0,
-            max(pi1-sp1, 0), end):
-        raise ValueError(f"{prefix} durations disagree with raw Count at {i}")
+    return dict(setup=setup1-setup0, pi=pi1 if active else 0, submit=issued-sp0,
+                wait=sp1-issued, total=sp1-sp0, tail=max(pi1-sp1, 0), wall=end)
+
+
+def check_counts(case, stamp, window, previous, prefix="HAP"):
+    expected = command_counts(case["id"], case["active"], stamp, window, previous, prefix)
+    if not expected.items() <= case.items():
+        raise ValueError(f"{prefix} durations disagree with raw Count at {case['id']}")
+
+
+def check_io(io, i, active, pi_bytes, prefix):
+    # Active requires PI DMA_BUSY and no error, regardless of IO_BUSY.
+    # On an idle arm the guest leaves the idle field equal to first.
+    mask = 5 if active else 7
+    if (io["id"] != i or io["wr_len"] != (pi_bytes-1 if active else 0)
+            or any(io[k] & mask != active for k in ("first", "at_sp")) or io["idle"] & 7
+            or (not active and io["idle"] != io["first"])
+            or io["before"] & 0xd != 1 or io["after"] & 0xf != 3):
+        raise ValueError(f"{prefix} PI or SP status failure at {i}")
 
 
 def check_polls(poll, case, stamp, prefix="HPR"):
@@ -117,14 +130,7 @@ def sample(rows, i, code, window, previous, prefix="HAP", warmups=4):
     stamp = read(rows, "STAMP", "id " + STAMPS, prefix)
     check_counts(case, stamp, window, previous, prefix)
     io = read(rows, "IO", "id wr_len first at_sp idle before after", prefix)
-    # Active requires PI DMA_BUSY and no error, regardless of IO_BUSY.
-    # On an idle arm the guest leaves the idle field equal to first.
-    mask = 5 if active else 7
-    if (io["id"] != i or io["wr_len"] != (pi_bytes-1 if active else 0)
-            or any(io[k] & mask != active for k in ("first", "at_sp")) or io["idle"] & 7
-            or (not active and io["idle"] != io["first"])
-            or io["before"] & 0xd != 1 or io["after"] & 0xf != 3):
-        raise ValueError(f"{prefix} PI or SP status failure at {i}")
+    check_io(io, i, active, pi_bytes, prefix)
     if prefix in ("HPR", "HPN"):
         poll = read(rows, "POLL", "id samples pi_busy sp_live dma_busy dma_full pi_sp pi_dma", prefix)
         check_polls(poll, case, stamp, prefix)
