@@ -4,7 +4,7 @@ import unittest
 from itertools import product
 
 from haidass_confirm import combined, load
-from haidass_support_review import blind, known, measure
+from haidass_support_review import EXAMPLE, blind, compare_example, known, measure
 from sentence_deletion import variants
 from sentence_review import CUE
 
@@ -28,6 +28,25 @@ def miniature():
 
 
 class SupportTest(unittest.TestCase):
+    def test_example_retains_the_calibrated_control_and_costs_twenty_tokens(self):
+        cue = CUE.removeprefix("Question: ")
+        body = "Sam reads. What does Sam do?"
+        original = answer("reads")
+        def single():
+            return {"x": dict(prompt=CUE+body+"\nAnswer:", arms=dict(
+                base=answer("eats"), calibrated=original))}
+        prompt = cue + EXAMPLE + body
+        sample = dict(id="x", prompt=prompt, prompt_ids=[2]*50, budget=40, mode="chatml",
+                      prefix="<|im_start|>user\n"+prompt+"<|im_end|>\n<|im_start|>assistant\n",
+                      ids=[5, 36801], text="reads<|im_end|>", terminal_id=36801, end="stop")
+        rows = single()
+        compare_example(rows, [sample])
+        self.assertIs(rows["x"]["arms"]["base"], original)
+        self.assertEqual(rows["x"]["arms"]["example"]["prompt"], 50)
+        for change in (dict(prompt_ids=[2]*49), dict(prompt=prompt+"?"), dict(id="y")):
+            with self.assertRaises(ValueError):
+                compare_example(single(), [{**sample, **change}])
+
     def test_confirmation_questions_and_wordings_are_independent(self):
         panels = []
         for b, a, o, s, r in product(range(8), *([range(2)] * 4)):

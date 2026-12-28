@@ -60,6 +60,27 @@ def add_runs(rows, original, variants):
             rows[k]["arms"][name] = item
 
 
+EXAMPLE = "Example: Jo has pears. Jo's fruit? Pears. Ed's fruit? Unknown. "
+
+
+def compare_example(rows, incoming):
+    """Limit the contrast to an inserted example and the existing calibrated control."""
+    cue = "Use only the passage. If the answer is missing, reply Unknown. "
+    prompts = {}
+    for k, r in rows.items():
+        original = r["prompt"].removeprefix("Question: ").removesuffix("\nAnswer:")
+        if not original.startswith(cue) or "calibrated" not in r["arms"]:
+            raise ValueError("Expected the original support cue and calibrated control")
+        prompts[k] = cue + EXAMPLE + original[len(cue):]
+    if [item["id"] for item in incoming] != list(rows):
+        raise ValueError("Different example panel")
+    for k, reply in dense(incoming, prompts, max_new=40).items():
+        control = rows[k]["arms"]["calibrated"]
+        if reply["prompt"] != control["prompt"] + 20 or reply["prompt"] + 40 > 128:
+            raise ValueError("Example changed prompt cost or available reply length")
+        rows[k]["arms"] = dict(base=control, example=reply)
+
+
 def collect(rows, raw):
     mixed, binding, floating, adapted = raw
     if len(mixed) != 128 or len(binding) != 128:
@@ -241,6 +262,8 @@ def main():
     p.add_argument("--deletion-grades", type=Path)
     p.add_argument("--extra", action="append", nargs=2, metavar=("MODEL", "RAW"))
     p.add_argument("--extra-grades", action="append", type=Path, default=[])
+    p.add_argument("--example", type=Path)
+    p.add_argument("--example-grades", type=Path)
     args = p.parse_args()
     panels = [json.loads(x) for x in args.panels.read_text().splitlines()]
     rows = read_panels(panels)
@@ -262,6 +285,12 @@ def main():
             raise ValueError("Duplicate arm")
         add_runs(rows, raw, {name: json.loads(Path(path).read_bytes())})
         extra = json.loads(args.extra_grades[i].read_bytes()) if i < len(args.extra_grades) else None
+        decisions = blind(rows, known(rows, decisions), extra)
+        if extra is None:
+            return
+    if args.example:
+        compare_example(rows, json.loads(args.example.read_bytes()))
+        extra = json.loads(args.example_grades.read_bytes()) if args.example_grades else None
         decisions = blind(rows, known(rows, decisions), extra)
         if extra is None:
             return
