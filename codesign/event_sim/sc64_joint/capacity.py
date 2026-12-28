@@ -70,6 +70,8 @@ def edits(option):
 def modify(name, text, option):
     for file, pairs in edits(option).items():
         if Path(file).name == name:
+            # Match Path.read_text() in the PAR worker for original CRLF files.
+            text = text.replace("\r\n", "\n")
             for old, new in pairs:
                 if text.count(old) != 1:
                     raise ValueError(f"{file}: unexpected anchor {old!r}")
