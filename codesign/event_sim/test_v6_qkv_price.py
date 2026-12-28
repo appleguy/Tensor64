@@ -11,6 +11,29 @@ def result(physical=True, hits=(1, 0)):
 
 
 class ProjectionPrice(unittest.TestCase):
+    def test_ownership_pays_the_preloads_separately(self):
+        from scripts.test_v6_qkv_owned import TARGET as owned, receipt as wire
+        from .v6_qkv_price import owned_panel
+        self.assertEqual(PINS[owned],runner.IMAGES[owned][1])
+        r=runner.logs.verify(owned,wire())
+        s=owned_panel(r)
+        self.assertEqual(s["lease"]["total"],120)
+        self.assertEqual(s["metrics"]["saved_total"],0)
+        self.assertEqual(s["metrics"]["saved_with_maintenance"],130)
+        self.assertEqual(s["metrics"]["saved_with_pre"],0)
+        self.assertEqual(s["metrics"]["wins_with_maintenance"],4)
+        self.assertEqual(s["metrics"]["f_lines"],10560)
+        self.assertEqual(s["metrics"]["r_lines"],0)
+        self.assertEqual(s["metrics"]["r_q"],20)
+        self.assertEqual(s["metrics"]["r_v"],50)
+        self.assertEqual(s["metrics"]["r_pi"],660)
+        self.assertEqual(s["metrics"]["r_gaps"],160)
+        with self.assertRaises(ValueError):
+            owned_panel(runner.logs.verify(owned,wire(False)))
+        r["cases"][2]["pre"]["q"]+=1
+        with self.assertRaises(ValueError):
+            owned_panel(r)
+
     def test_scheduled_pairs_and_independent_arm_groups(self):
         from scripts.test_v6_qkv_train import SCHEDULED
         self.assertEqual(PINS[SCHEDULED], runner.IMAGES[SCHEDULED][1])

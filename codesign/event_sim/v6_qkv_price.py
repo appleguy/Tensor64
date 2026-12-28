@@ -26,7 +26,7 @@ def _check(c, i, arm, diag):
         raise ValueError(f"inconsistent projection {i}")
 
 
-def diagnostic(case):
+def diagnostic(case, *, skip_lines=False):
     def tick(value):
         return (value - case["start"]) & MASK
 
@@ -45,7 +45,7 @@ def diagnostic(case):
         parts["open_len"] += b-a
         parts["busy_join_idle" if busy else "clear_join_idle"] += d-c
         parts["idle_clear"] += e-d
-        lines = 0 if band in seen else (3264 if 16 <= band < 20 else 48)
+        lines = 0 if skip_lines or band in seen else (3264 if 16 <= band < 20 else 48)
         seen.add(band)
         transfers.append(dict(seq=seq, band=band, offset=raw["off"], size=raw["bytes"],
                               src=raw["src"], dst=raw["dst"], ready=raw["ready"],
@@ -139,4 +139,65 @@ def panel(r, *, scheduled=False):
                       "Diagnostics are separate observations. Busy join to idle bounds the wait.")
 
 
-# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.219
+def owned_panel(r):
+    """One exclusive claim. PRE pays V and Q once even when PI is preissued."""
+    cases = r["cases"]
+    if (r["terminal"] != "V6QO,END,mode=image_c,cases=10,errors=0,restored=1"
+            or len(cases) != 10 or not r.get("timing_usable")
+            or r["diagnostic_ids"] != [8,9] or r["measured_ids"] != list(range(8))
+            or r["preflight"] != dict(raw_words=384, raw_bad=0, guard_bad=0, ok=1)):
+        raise ValueError("need complete physical V6QO and raw preflight")
+    lease = r["lease"]
+    if ((lease["land_lines"],lease["scratch_lines"]) != (14872,1536)
+            or lease["land"] + lease["scratch"] != lease["total"]
+            or lease["total"] != ((lease["scratch_end"] - lease["start"]) & MASK)):
+        raise ValueError("missing exclusive claim")
+    metrics = {"lease_"+k:lease[k] for k in ("land", "scratch", "total")}
+    metrics.update(bytes=NBYTES,lens=24)
+    lean, diag = [], {}
+    for i, arm in enumerate("frrfrffrfr"):
+        c = cases[i]
+        check = dict(c["check"])
+        pre = c["pre"]
+        if (c["arm"] != arm or c["out_ready"] != 1 or check.pop("o_meta_bad") != 0
+                or pre["id"] != i or pre["seed"] != int(i >= 4)
+                or (pre["v_lines"], pre["q_lines"], c["weight_lines"])
+                   != ((3264,48,10560) if arm=="f" else (512,48,0))
+                or pre["maintenance"] != pre["v"] + pre["q"]
+                or pre["total"] != pre["maintenance"] + pre["gaps"] + pre["pi"]
+                or any(pre[k] != ((pre[k+"_hi"]-pre[k+"_lo"]) & MASK) for k in ("v","q","pi"))):
+            raise ValueError(f"inconsistent ownership or cache charge {i}")
+        _check(dict(c,arm="t",v1_hit=0,v3_hit=0,check=check), i, "t", i>=8)
+        if i >= 8:
+            diag[arm] = diagnostic(c,skip_lines=arm=="r")
+        else:
+            lean.append(dict(id=i,arm=arm,seed=pre["seed"],total=c["total"],
+                             maintenance=pre["maintenance"],v=pre["v"],q=pre["q"],
+                             pi=pre["pi"],gaps=pre["gaps"],
+                             with_maintenance=c["total"]+pre["maintenance"],
+                             with_pre=c["total"]+pre["total"]))
+    terms = ("total","v","q","pi","gaps","maintenance","with_maintenance","with_pre")
+    for arm in "fr":
+        subset = [x for x in lean if x["arm"] == arm]
+        for k in terms:
+            metrics[arm+"_"+k] = median(x[k] for x in subset)
+        d = diag[arm]
+        metrics[arm+"_diag_total"] = d["total"]
+        metrics[arm+"_diag_busy"] = d["busy_joins"]
+        metrics[arm+"_lines"] = d["lines"]
+        metrics.update({arm+"_diag_"+k:v for k,v in d["parts"].items()})
+    pairs = [dict(ids=[a,b],seed=lean[a]["seed"],**{k:lean[a][k]-lean[b][k] for k in terms})
+             for a,b in PAIRS]
+    for k in terms:
+        metrics["saved_"+k] = median(x[k] for x in pairs)
+    for k in ("total","with_maintenance","with_pre"):
+        metrics["saved_"+k+"_ms"] = metrics["saved_"+k]/PER_MS
+        metrics["wins_"+k] = sum(x[k]>0 for x in pairs)
+        for seed in (0,1):
+            metrics[f"seed{seed}_saved_{k}"] = median(x[k] for x in pairs if x["seed"]==seed)
+    return dict(metrics=metrics,lease=lease,lean=lean,diag=diag,pairs=pairs,
+                scope="Scheduled grouped, same output handoff and 24 reads. PRE and one-time clean claim "
+                      "are outside CASE. When Q0/V0 PI are priced already, add only PRE maintenance.")
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.227
