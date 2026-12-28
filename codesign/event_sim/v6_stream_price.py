@@ -12,6 +12,8 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "haidass-qkv-reuse": "2743135e375d564e6a52e05265dc152035e73b97bbab8d27a893017b5baa068c",
+    "v6-head-signed-stream": "eadabda3a2b201a4149d16d1feeb772cfe631f50966153f018bbfe059ef1dc93",
     "v6-head-pipeline": "20120fec75aff7054cf6894ef5d15c137ee28a8108df144efccb3bac7777533d",
     "v6-value-pipeline": "9062bd80f7394d7356710e4ad9ebe2a28ce5a46b09679cd9fa9157f0fde805e3",
     "haidass-prefix-panel": "e296fc3e9f27637f7ba3a99b1d05d9073f3094727b038948655bbdc8f0b204c6",
@@ -882,9 +884,93 @@ def folded_hint(r):
                       "SD, softmax, post router, or list construction inside this command.")
 
 
+def qkv_reuse(r):
+    """HQR includes two leading PI reads, one optional conversion and all seven commands."""
+    rows=r["cases"]
+    if (r["terminal"]!="HQR,END,mode=image_c,cases=14,errors=0,restored=1"
+            or r["warmup_ids"]!=[0,1] or r["measured_ids"]!=list(range(2,14))
+            or len(r["profiles"])!=14 or not all(v["ok"] for v in r["profiles"])
+            or "".join(x["arm"] for x in rows)!="CDCDDCCDDCCDDC"
+            or sum(v["bytes"] for v in r["cuts"])!=396288):
+        raise ValueError("expected paired HQR matrix fixture")
+    for i,x in enumerate(rows):
+        if (x["id"]!=i or not x["check"]["ok"] or x["check"]["words"]!=6144
+                or (x["reformat"]>0)!=(x["arm"]=="D") or x["full"]!=x["ingress"]+x["charged"]
+                or x["charged"]<x["reformat"]+x["wall"] or len(x["reads"])!=2
+                or [s["slab"] for s in x["slabs"]]!=list(range(7))
+                or (x["full1"]-x["full0"])%2**32!=x["full"]):
+            raise ValueError("HQR missing full matrix or double-counted panel")
+    pairs=[(i,i+1) if rows[i]["arm"]=="C" else (i+1,i) for i in range(0,14,2)]
+    measured=deltas(rows,("ingress","reformat","wall","charged","full"),pairs)
+    metrics={"steady_pairs":6,"checked_words":14*6144,"PI_bytes_per_matrix":396288,
+             "paired_wins":sum(x["full"]>0 for x in measured["pairs"] if x["included"])}
+    for term,v in measured["median"].items():
+        metrics["saved_"+term]=v
+        metrics["saved_"+term+"_ms"]=v/C
+    details={}
+    for arm in ("C","D"):
+        cases=[x for x in rows if x["arm"]==arm]
+        details[arm]=dict(cases=cases)
+        for term in ("ingress","reformat","charged","wall","full"):
+            metrics[arm+"_"+term]=median(x[term] for x in cases[1:])
+        for j in range(7):
+            for term in ("wall","pi","wait","setup","tail"):
+                metrics[f"{arm}_slab{j}_{term}"]=median(x["slabs"][j][term] for x in cases[1:])
+    return dict(details=details,metrics=metrics,paired=measured,terminal=r["terminal"],
+                plan=r["plan"],cuts=r["cuts"],profiles=r["profiles"],
+                scope="Haidass Held single four-row QKV. Six wide commands and one narrow tail. "
+                      "C minus D includes the two initial PI reads and conversion on D only.")
+
+
+def signed_stream(r):
+    """Compare signed Q6 kernels under a real successor stream, including winner selection."""
+    rows=r["cases"]
+    if (r["terminal"]!="V6HS,END,mode=image_c,cases=10,errors=0,restored=1"
+            or "".join(x["arm"] for x in rows)!="bbbbbbbbtt"
+            or "".join(x["impl"] for x in rows)!="dppdpddpdd"
+            or len(r["profiles"])!=10 or len(r["transport_profiles"])!=17
+            or not all(p["ok"] for p in r["profiles"]+r["transport_profiles"])
+            or len(r["transport"])!=17 or any(t["bad"] for t in r["transport"])
+            or sum(t["bytes"] for t in r["transport"])!=1093680):
+        raise ValueError("incomplete signed Q6 stream controls")
+    for i,x in enumerate(rows):
+        bands=16 if i<8 else 1
+        target=(827,0x4297b2f6) if i<8 else (31934,0x42317f46)
+        check=x["check"]
+        if (x["id"]!=i or not check["ok"] or (check["argmax"],check["logit_bits"])!=target
+                or x["bands"]!=bands or x["cmds"]!=bands or x["rows"]!=(1664 if i<8 else 72)
+                or x["bytes"]!=630*x["rows"] or x["setup"]<x["imem"]
+                or (x["end"]-x["start"])%2**32!=x["total"]
+                or x["prime"]+x["body"]+x["drain"]!=x["work"]
+                or sum(x[k] for k in ("prep","pi_open","pi_join","work","select","residual"))!=x["total"]
+                or [s["b"] for s in x["samples"]]!=([0,1,15] if i<8 else [0])):
+            raise ValueError("invalid signed stream interval, winner or geometry")
+    paired=deltas(rows,("total","work","pi_join","pi_open","select","prep","prime","body","drain","residual"),
+                  PAIRS)
+    details={arm:dict(cases=[x for x in rows if x["arm"]==arm]) for arm in ("b","t")}
+    metrics=dict(logits=sum(x["rows"] for x in rows),steady_pairs=3,
+                 transport_bytes=1093680,changed_lanes=sum(t["alias_changed"] for t in r["transport"]),
+                 claim=r["init"]["claim"],all_wins=sum(x["total"]>0 for x in paired["pairs"]))
+    for term,v in paired["median"].items():
+        metrics["saved_"+term]=v
+        metrics["saved_"+term+"_ms"]=v/C
+    for arm,impl in (("b","p"),("b","d"),("t","d")):
+        group=[v for v in details[arm]["cases"] if v["impl"]==impl and v["id"]>=2]
+        for term in ("total","prep","work","imem","pi_open","pi_join","select"):
+            metrics[f"{arm}_{impl}_{term}"]=median(x[term] for x in group)
+    return dict(details=details,metrics=metrics,paired=paired,terminal=r["terminal"],
+                plan=r["plan"],claim=dict(count=r["init"]["claim"]),transport=r["transport"],
+                scope="Signed 16-band stream. All four adjacent d minus p pairs, first pair excluded "
+                      "from steady medians. Tail measured only on d. IMEM upload outside CASE.")
+
+
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-head-pipeline":
+    if mode=="haidass-qkv-reuse":
+        result=qkv_reuse(r)
+    elif mode=="v6-head-signed-stream":
+        result=signed_stream(r)
+    elif mode=="v6-head-pipeline":
         result=head_pipeline(r)
     elif mode=="v6-value-pipeline":
         result=value_multi_panel(r,pipeline=True)

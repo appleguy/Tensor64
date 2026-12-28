@@ -174,6 +174,30 @@ class Stream(unittest.TestCase):
         with self.assertRaises(ValueError):
             haidass_panel(runner.logs.verify(TARGET,receipt(False)))
 
+    def test_real_next_band_order_and_tail(self):
+        from scripts.test_v6_head_signed_stream import receipt,runner,TARGET
+        from .v6_stream_price import signed_stream
+        r=runner.logs.verify(TARGET,receipt())
+        p=signed_stream(r)
+        self.assertEqual([v["ids"] for v in p["paired"]["pairs"]],[[0,1],[3,2],[5,4],[6,7]])
+        self.assertEqual(p["metrics"]["logits"],13456)
+        self.assertEqual([x["impl"] for x in p["details"]["t"]["cases"]],["d","d"])
+        r["cases"][3]["residual"]+=1
+        with self.assertRaises(ValueError):
+            signed_stream(r)
+
+    def test_hqr_accounts_for_two_reads_and_one_pack(self):
+        from scripts.test_haidass_qkv_reuse_log import receipt,runner,TARGET
+        from .v6_stream_price import qkv_reuse
+        r=runner.logs.verify(TARGET,receipt())
+        p=qkv_reuse(r)
+        self.assertEqual(p["metrics"]["checked_words"],86016)
+        self.assertEqual([v["ids"] for v in p["paired"]["pairs"] if v["included"]],
+                         [[2,3],[5,4],[6,7],[9,8],[10,11],[13,12]])
+        r["cases"][2]["reformat"]=1
+        with self.assertRaises(ValueError):
+            qkv_reuse(r)
+
     def test_head_pipeline_pair_order_and_optional_overlap(self):
         from scripts.test_v6_head_pipeline import receipt,runner,TARGET
         from .v6_stream_price import head_pipeline
