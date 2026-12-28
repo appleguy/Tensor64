@@ -67,6 +67,7 @@ import v6_head_signed_stream_log  # noqa: E402
 import v6_head_sd_log  # noqa: E402
 import tinybrain_inventory_log  # noqa: E402
 import tinybrain_q4_bands_log
+import tinybrain_fast_close_log
 import tinybrain_staging_log  # noqa: E402
 import tinybrain_answer_log  # noqa: E402
 import q8_window_log  # noqa: E402
@@ -80,6 +81,7 @@ ANSWER_ENDS = {
 }
 
 TERMINALS = {
+    "tinybrain-fast-close": tinybrain_fast_close_log.END_PREFIX,
     "tinybrain-q4-bands": tinybrain_q4_bands_log.END,
     "tinybrain-inventory": tinybrain_inventory_log.TERMINALS[0],
     "tinybrain-paths": tinybrain_inventory_log.TERMINALS[0],
@@ -263,7 +265,7 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = (tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
+PREFIXES = (tinybrain_fast_close_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
             tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.PREFIX, tinybrain_answer_log.FAST_PREFIX,
             "Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
@@ -295,6 +297,8 @@ def terminals(fixture):
         return tinybrain_staging_log.FAST_TERMINALS
     if fixture in ("tinybrain-inventory", "tinybrain-paths"):
         return tinybrain_inventory_log.TERMINALS
+    if fixture == "tinybrain-fast-close":
+        return ()
     if fixture in ANSWER_ENDS:
         return ()  # No constant END. Length, generation and Count are observations.
     if fixture == "haidass-prefix-panel":
@@ -471,6 +475,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
     lines = text.splitlines()
     relevant = [line for line in lines if line.startswith(
         PREFIXES + ("STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
+    if fixture == "tinybrain-fast-close":
+        return tinybrain_fast_close_log.verify(relevant)
     if fixture == "tinybrain-answer":
         return tinybrain_answer_log.verify(relevant)
     if fixture == "tinybrain-answer-fast":

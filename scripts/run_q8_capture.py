@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-fast-close": (344064, "b722f74d20574f9885b3d54e919886117e8af898887dab78b69bc702131a8f4f"),
     "tinybrain-q4-bands": (278528, "13012e627f65026a34f5b04f4a876c8fda8cd7c39b9817d78cbe9f78187d14a9"),
     "tinybrain-paths": (294912, "46b5f7affcecb15965a285d2f35f0a95e30d4916293a9c7cc5a50e230dad6cf9"),
     "tinybrain-staging": (294912, "89326766856a1aa71bc28cdbc9446562ce87e9b94ad22b7751da31f3ed0bba5b"),
@@ -372,6 +373,8 @@ class Wire:
                 offset = end + 1
                 if row in terminals:
                     return logs.verify(fixture, self.text)
+                if fixture == "tinybrain-fast-close" and row.startswith(b"TBFC,END,"):
+                    return logs.verify(fixture, self.text)
                 if fixture in logs.ANSWER_ENDS and row.startswith(logs.ANSWER_ENDS[fixture].encode()):
                     return sd_answer(self.text, fixture)
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
@@ -447,7 +450,7 @@ def sd_answer(raw, fixture="tinybrain-answer"):
 
 
 def capture_terminal(target, result):
-    if target in logs.ANSWER_ENDS or target in ("pi-crossing", "tinybrain-inventory", "tinybrain-paths"):
+    if target in logs.ANSWER_ENDS or target in ("tinybrain-fast-close", "pi-crossing", "tinybrain-inventory", "tinybrain-paths"):
         return result["terminal"]
     return logs.terminals(target)[-1 if result.get("mode") == "fallback" else 0]
 
@@ -746,6 +749,8 @@ def run(args, *, session, serial, revision, physical=False,
         previous = json.loads(args.after.read_text())
         start = previous.get("target")
         accepted = logs.terminals(start) if start in IMAGES else ()
+        if start == "tinybrain-fast-close":
+            accepted = (logs.verify(start, args.after.with_name("usb.log").read_bytes())["terminal"],)
         if start in logs.ANSWER_ENDS:
             # The final Count and generated length vary with every execution.
             accepted = (sd_answer(args.after.with_name("usb.log").read_bytes(), start)["terminal"],)
