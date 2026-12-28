@@ -61,11 +61,20 @@ class NativeClock(PricedClock):
         return super().carry(band, size)
 
 
-def bank_prices(clocks, variant):
-    if variant not in ("single", "dual-q4"):
+def bank_prices(clocks, variant, *, signed=None):
+    """Select Q6 down clocks independently of the V6B Q4 reference."""
+    if variant not in ("single", "dual-q4", "signed-s", "signed-d"):
         raise ValueError("unknown V6C component clock")
-    entries = {down: tuple(clocks[k]["s" if variant == "single" or k == "dn6" else "d"]
-                           for k in shapes(down)*TOP) for down in (288, 420)}
+    selected = {kind: variants["d" if variant == "dual-q4" and kind != "dn6" else "s"]
+                for kind, variants in clocks.items()}
+    if variant.startswith("signed-"):
+        if signed is None:
+            raise ValueError("signed Q6 clocks are required")
+        entry = signed["dn6"][variant[-1]]
+        if entry["bytes"] != 26880:
+            raise ValueError("signed Q6 clock must match the 64×512 packet")
+        selected["dn6"] = entry
+    entries = {down: tuple(selected[k] for k in shapes(down)*TOP) for down in (288, 420)}
 
     def price(base, down):
         return NativeClock(base, entries[down])
@@ -78,11 +87,11 @@ def native_sources(kinds):
             for layer in range(LAYERS)]
 
 
-def native_trace(result, detail, down, source, keys, depths, cursor, early, owners):
+def native_trace(result, detail, down, source, keys, depths, cursor, early, owners, *, release="logical"):
     """Translate solver brackets into a layer-local absolute Count calendar."""
     count, _, terminal = result
     demand_base = cursor+len(early)
-    starts, releases = pack.release_plan(down, 111, depths)
+    starts, releases = pack.release_plan(down, 111, depths, release=release)
     demand = []
     posts = []
     for (band, sent, n, head, ack, start, end), release in zip(detail["posts"], releases, strict=True):
@@ -149,8 +158,6 @@ def calculate(data, positions, tapes, prompt_names, name, donor, *, consumer=Non
               native=False, trace=False, release="logical"):
     """Return per-layer expert clock and traffic; no body, cache or prefill."""
     p.STATE = data
-    if trace and release != "logical":
-        raise ValueError("existing trace export uses the original release calendar")
     arm = (NATIVE_ARMS if native else p.ARMS)[name]
     tape = tapes[str(arm.cap)]
     kinds = p.audit.cs.kinds(data)
@@ -202,7 +209,8 @@ def calculate(data, positions, tapes, prompt_names, name, donor, *, consumer=Non
                 if tuple(resolved) != (total, components, terminal):
                     raise ValueError("actual and canonical owner timing differ")
                 trace_layers.append(dict(layer=layer, controller_count=deep+fee, body_wrap_count=wrap,
-                    **native_trace(resolved,detail,kinds[layer],sources[layer],keys,d,cursor,jobs,owners)))
+                    **native_trace(resolved,detail,kinds[layer],sources[layer],keys,d,cursor,jobs,owners,
+                                   release=release)))
         if tuple(calculated)!=(patch,wraps,tariff):
             raise ValueError('per-layer controller fee does not sum')
     result = dict(arm=name,donor=donor,rows=rows,totals=dict(sums),admissions=admissions)

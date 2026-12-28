@@ -55,3 +55,19 @@ def test_native_clocks_use_physical_band_order_and_exact_piece():
     assert dual.carry(8, 99) == (1, 2, 21, 4)
     assert dual.carry(16, 100) == (1, 2, 21, 4)
     assert (dual.matched_carries, dual.unmatched_carries, dual.paired_work_delta) == (2, 1, 3)
+
+
+def test_signed_clocks_only_replace_q6_and_require_an_exact_fragment():
+    old = dict(idle=30,work_delta=5,bytes=26880)
+    clocks = {k: {"s":old} for k in ("gate4","up4","dn4","dn6")}
+    signed = {"dn6":{"s":dict(old,idle=31,work_delta=3),
+                     "d":dict(old,idle=25,work_delta=-2)}}
+    base = SimpleNamespace(carry=lambda band,size: (1,2,0,4))
+    for variant, bank in (("signed-s","s"),("signed-d","d")):
+        price = broad.bank_prices(clocks,variant,signed=signed)
+        assert price(base,288).consume == (30,)*112
+        clock = price(base,420)
+        assert clock.carry(15,26880) == (1,2,35,4)
+        expected = signed["dn6"][bank]
+        assert clock.carry(16,26880) == (1,2,expected["idle"]+expected["work_delta"],4)
+        assert clock.carry(16,26872) == (1,2,expected["idle"],4)
