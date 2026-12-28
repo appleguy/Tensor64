@@ -19,6 +19,19 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_v6u_counts_no_second_pi_or_setup(self):
+        from scripts.test_v6_value_q8 import runner,receipt
+        from .v6_stream_price import value_multi_panel
+        rows=runner.logs.verify("v6-value-multi",receipt(multi=True))
+        obs=value_multi_panel(rows)
+        self.assertEqual(obs["metrics"]["logits"],1536)
+        self.assertEqual(obs["clocks"]["m"]["rows"],2)
+        self.assertEqual(obs["clocks"]["m"]["idle"],450000)
+        self.assertEqual([d["ids"] for d in obs["details"]["prefill_a"]["pairs"]],[[10,11],[13,12]])
+        rows["cases"][15]["stamp"]["work_end"]-=1
+        with self.assertRaises(ValueError):
+            value_multi_panel(rows)
+
     def test_haidass_active(self):
         from scripts.test_haidass_acc_active_log import TARGET,receipt,runner
         from .v6_stream_price import haidass_active
