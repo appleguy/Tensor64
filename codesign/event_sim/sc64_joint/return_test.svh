@@ -104,7 +104,9 @@ task return_test;
     retry_mode=0;
     void'($value$plusargs("RETRY=%d", retry_mode));
     if (!(follow_mode inside {0,4})) $fatal(1,"unsupported selection");
-    rset(6,0); rset(16,3); n64_reset=1; #5000; unlock(); arm(6);
+    if ($test$plusargs("RX25") && (!$test$plusargs("WINDOW") || retry_mode))
+        $fatal(1,"RX25 needs WINDOW without retry");
+    rset(6,0); rset(16,$test$plusargs("RX25") ? 2 : 3); n64_reset=1; #5000; unlock(); arm(6);
     card.lat = 500;
     cnt_[0]=111; cnt_[1]=111;
     for (int t=0; t<16; t++) begin
@@ -130,6 +132,19 @@ task return_test;
                 5: first_delay=12338;
                 6: first_delay=14000;
                 default: first_delay=0;
+            endcase
+        end
+        // At 25 MHz the two RX enables can be checked on the same sectors.
+        if ($test$plusargs("RX25")) begin
+            case (t%8)
+                0: first_delay=0;
+                1: first_delay=6000;
+                2: first_delay=11999;
+                3: first_delay=12001;
+                4: first_delay=12338;
+                5: first_delay=21999;
+                6: first_delay=22001;
+                default: begin first_delay=11338; skew=1000; end
             endcase
         end
         dest = 'h02000000 + t*'h20000;

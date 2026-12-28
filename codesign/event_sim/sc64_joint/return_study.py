@@ -115,13 +115,36 @@ def retries(build):
     return dict(runs=runs, metrics=metrics)
 
 
-def compare(build, timing):
+def phase25(text, rows, edges):
+    """Verify a direct 25 MHz run with the same delayed card on each arm."""
+    grid = [(0, 0), (6000, 0), (11999, 0), (12001, 0),
+            (12338, 0), (21999, 0), (22001, 0), (11338, 1000)]
+    phases = records(text, "PHASE", ("sample", "mode", "period_ns", "age_ns"))
+    if len(rows) != 16 or not edges or [p["sample"] for p in phases] != list(range(16)):
+        raise ValueError("missing 25 MHz observations")
+    for i, (p, r) in enumerate(zip(phases, rows, strict=True)):
+        if (p["mode"] != 2 or p["period_ns"] != 40 or p["age_ns"] not in (20, 30)
+                or r["gap"] != (4 if i < 8 else 0)
+                or (r["extra_ps"], r["split_ps"]) != grid[i % 8]):
+            raise ValueError(("unexpected 25 MHz intervention", p, r))
+    age, = {r["age_ns"] for r in phases}
+    edges["phases"] = phases
+    return age
+
+
+def compare(build, timing, rx25=False):
     scenarios = []
     capture = {}
+    ages = set()
     for name, mode in (("off", 0), ("on", 4)):
         text = read_log(build/(name+".log"), "DATRETURN_OK")
         scenarios.append(parse(text, mode))
         capture[name] = edge_window(text, scenarios[-1])
+        if rx25:
+            ages.add(phase25(text, scenarios[-1], capture[name]))
+        elif any(row["mode"] != 3 for row in records(
+                text, "PHASE", ("sample", "mode", "period_ns", "age_ns"))):
+            raise ValueError("unexpected primary clock, use --rx25 for the 25 MHz grid")
     both = [r for scenario in scenarios for r in scenario]
     for x, y in zip(*scenarios, strict=True):
         if any(x[k] != y[k] for k in ("case", "gap", "extra_ps", "split_ps")):
@@ -136,6 +159,9 @@ def compare(build, timing):
                    differing=sum(a["head"] != b["head"] for a, b in zip(*scenarios)),
                    residue_ps=20000-clk-setup-14000,
                    reference_clk_ps=clk, reference_setup_ps=setup)
+    if rx25:
+        age, = ages
+        metrics.update(clock_mhz=25, sample_ns=age, residue_ps=age*1000-clk-setup-14000)
     if capture["on"] or capture["off"]:
         for name, rows in zip(("off", "on"), scenarios, strict=True):
             if not capture[name]:
@@ -154,7 +180,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
     parser.add_argument("timing", type=Path)
-    parser.add_argument("--retry", action="store_true")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--retry", action="store_true")
+    action.add_argument("--rx25", action="store_true")
     args = parser.parse_args()
-    result = retries(args.build) if args.retry else compare(args.build, json.loads(args.timing.read_text()))
+    result = retries(args.build) if args.retry else compare(args.build, json.loads(args.timing.read_text()), args.rx25)
     print(json.dumps(result, indent=2))
