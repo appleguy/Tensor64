@@ -1,16 +1,18 @@
 """Nested wall and SD-read attribution on synthetic native V8 captures."""
 import unittest
 
-from scripts.test_tinybrain_answer import receipt
-from scripts.tinybrain_answer_log import verify
+from scripts.test_tinybrain_answer import receipt, fast_receipt
+from scripts.tinybrain_answer_log import verify, verify_fast
+from .v6_answer_price import compare
 from .v6_stream_price import HZ, PINS, score
 
 
-def panel(*args, **kwargs):
-    target = "tinybrain-answer"
+def panel(*args, fast=False, **kwargs):
+    target = "tinybrain-answer-fast" if fast else "tinybrain-answer"
+    decode, sample = (verify_fast, fast_receipt) if fast else (verify, receipt)
     return dict(target=target, state=target, status="complete", evidence="physical-capture",
                 readback_verified=True, sram_before="a", sram_after="a", rom_zhash=PINS[target],
-                result=verify(receipt(*args, **kwargs)))
+                result=decode(sample(*args, **kwargs)))
 
 
 class NativeAnswer(unittest.TestCase):
@@ -47,4 +49,100 @@ class NativeAnswer(unittest.TestCase):
                 score(case)
 
 
+class FastAnswer(unittest.TestCase):
+    def test_two_views_of_same_reads(self):
+        out = score(panel(fast=True))
+        self.assertTrue(out["fast_used"] and out["fast_timing_usable"] and out["completed_sd_answer"])
+        self.assertEqual(out["handback"], dict(release=0,reopen=0,restored=1,
+                         fast=dict(available=1, restored=1, error=0, denied=0)))
+        n, f = out["reads"]["native"], out["reads"]["fast"]
+        self.assertEqual((n["calls"], n["bytes"], n["read_ticks"]), (10, 23*512, 62))
+        self.assertEqual((f["calls"], f["bytes"], f["read_ticks"]), (2007, 350040*512, 2**32+81))
+        for k in ("calls", "bytes", "sectors", "read_ticks"):
+            self.assertEqual(n[k]+f[k], sum(q[k] for q in out["phases"].values()))
+        self.assertEqual(out["metrics"]["read_ticks"], 2**32+143)
+        self.assertEqual(out["choices"][-1]["piece"]["ticks"], 0)
+        self.assertEqual(out["metrics"]["prompt_to_first_id_s"], (2**33+17)/HZ)
+        self.assertEqual(out["metrics"]["first_piece_s"], 8/HZ)
+
+    def test_pair_does_not_require_archived_path(self):
+        args = ((0,1234,1), (b"\0",b"\xff",b""))
+        a, b = panel(*args), panel(*args, fast=True)
+        # Shift a raw decision clock plus enclosing clocks to check the sign.
+        rows = fast_receipt(*args)
+        for i, line in enumerate(rows):
+            if line.startswith("TBAF,TOKEN,i=1,"):
+                rows[i] = line.replace("ticks=17,", "ticks=20,")
+            elif line.startswith("TBAF,PHASE,name=decode,"):
+                rows[i] = line.replace("ticks=34,", "ticks=37,")
+        for k in ("total","infer"):
+            before = b["result"]["end"][k]
+            rows[-1] = rows[-1].replace(f"{k}={before}", f"{k}={before+3}")
+        b["result"] = verify_fast(rows)
+        out = compare(a,b)
+        self.assertTrue(out["matched_fast_path"])
+        self.assertFalse(out["fast"]["reference"]["ids_equal"])
+        self.assertEqual(out["metrics"]["equal_prefix"], 3)
+        self.assertEqual(out["metrics"]["infer_delta_ticks"], -3)
+        self.assertEqual(out["metrics"]["total_delta_ticks"], -3)
+        self.assertEqual(out["decisions"][1]["decision"]["ticks"], -3)
+        self.assertEqual(out["phase_deltas"]["prefill"]["ticks"], 0)
+        self.assertEqual(out["phase_deltas"]["mount"]["read_ticks"], -6)
+
+    def test_first_difference_has_common_history(self):
+        b = panel((31928,21660,25,7),fast=True)
+        out = compare(panel(), b)
+        self.assertFalse(out["matched_fast_path"])
+        self.assertEqual(out["first_different_id"], 1)
+        self.assertEqual(out["metrics"]["same_bytes"], 1)
+        self.assertEqual(out["metrics"]["common_input_decisions"], 2)
+        self.assertIsNotNone(out["decisions"][1]["decision"])
+        self.assertIsNone(out["decisions"][1]["piece"])
+        self.assertIsNone(out["decisions"][2]["decision"])
+        self.assertNotIn("total_delta_ticks", out["metrics"])
+        self.assertEqual(list(out["phase_deltas"]), ["prefill"])
+        different_bytes = compare(panel(), panel(pieces=(b"B",b" hive",b"\n",b""),fast=True))
+        self.assertIsNone(different_bytes["first_different_id"])
+        self.assertFalse(different_bytes["matched_fast_path"])
+        self.assertTrue(different_bytes["decisions"][2]["same_input"])
+
+    def test_cap_and_unavailable(self):
+        args = ((25,)*105, (b"x",)*105)
+        a, b = panel(*args, reason="cap"), panel(*args, reason="cap", fast=True)
+        out = compare(a,b)
+        self.assertEqual((out["fast"]["metrics"]["cap"], out["metrics"]["both_stopped"]), (1, 0))
+        self.assertFalse(out["fast"]["completed_sd_answer"])
+        self.assertEqual(out["metrics"]["common_input_decisions"], 105)
+        immediate = score(panel((7,), (b"",), fast=True))
+        self.assertTrue(immediate["completed_sd_answer"])
+        self.assertEqual(immediate["metrics"]["later_decisions"], 0)
+        out = compare(panel(),panel(fast=True, available=False))
+        self.assertTrue(out["fast"]["completed_sd_answer"])
+        self.assertFalse(out["fast"]["fast_timing_usable"])
+        self.assertFalse(out["matched_fast_path"])
+        self.assertNotIn("total_delta_ticks", out["metrics"])
+
+    def test_reject_fallback_cross_pin_and_corrupt_meters(self):
+        with self.assertRaises(ValueError):
+            score(panel((), (), mode="unsupported", reason="mount", fast=True))
+        with self.assertRaises(ValueError):
+            compare(panel(fast=True),panel())
+        mutations = (lambda r:r["result"]["fast"].update(restored=0),
+                     lambda r:r["result"]["fast"].update(denied=1),
+                     lambda r:r["result"]["end"].update(reopen=-1),
+                     lambda r:r["result"].update(terminal="TBAF,END,mode=unsupported"),
+                     lambda r:r["result"]["reads"]["fast"].update(sd=10),
+                     lambda r:r["result"]["reads"]["native"].update(sectors=20),
+                     lambda r:r["result"]["reads"]["fast"].update(calls=2000),
+                     lambda r:r["result"]["prompt"]["ids"].pop(),
+                     lambda r:r.update(result=panel()["result"]),
+                     lambda r:r.update(rom_zhash=PINS["tinybrain-answer"]))
+        for change in mutations:
+            b = panel(fast=True)
+            change(b)
+            with self.assertRaises(ValueError):
+                score(b)
+
+
 # Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.282
+# FAST · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.327
