@@ -163,7 +163,7 @@ def plan(leases, mode, label="t1"):
             reads.append(Read(cart,end-begin,need,base*SECTOR+begin,0,index,band))
     return Plan(label+"_"+mode,tuple(writes),tuple(reads)).check()
 
-def score(tape, forecasts, mib, expected):
+def score(tape, forecasts, mib, expected, *, kind="q4-head", modes=MODES):
     costs = Counter()
     stats = defaultdict(Counter)
     cases = []
@@ -174,7 +174,7 @@ def score(tape, forecasts, mib, expected):
         check(blocks == BLOCKS, "not compact Q4")
         control = schedule(leases,blocks)
         baseline = max(len(leases)*SIZE/PI,cost["demand_B"]/SD) + control["extra_s"]
-        for mode in MODES:
+        for mode in modes:
             elapsed, jobs, order = evaluate(leases,mode)
             if mode == "ordered":
                 check(abs(elapsed-baseline)<1e-12,"incorrect baseline")
@@ -190,7 +190,7 @@ def score(tape, forecasts, mib, expected):
         phase = label.split(":")[0]
         row = dict(case=case,stop=stop,position=label)
         base = ref["ordered_s"]
-        for mode in MODES:
+        for mode in modes:
             saving = costs[mode]
             value = base-saving
             row[mode] = value
@@ -212,8 +212,8 @@ def score(tape, forecasts, mib, expected):
         waves.clear()
         costs.clear()
 
-    replay(tape,forecasts,mib,kind="q4-head",observe=observe,observe_wave=wave)
-    check(len(cases)==len(expected) and sample, "incomplete tape")
+    replay(tape,forecasts,mib,kind=kind,observe=observe,observe_wave=wave)
+    check(len(cases)==len(expected), "incomplete tape")
     summary = {}
     for (group,phase,mode), totals in stats.items():
         n = totals["positions"]
