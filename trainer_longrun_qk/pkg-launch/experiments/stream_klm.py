@@ -259,10 +259,10 @@ def stored_kv(model, codec, quantizer):
     stats.update(k_changed=dk, v_changed=dv)
 
 
-def save(folder, name, meta, result):
+def save(folder, name, meta, result, *, default=None):
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / (name + ".json")).open("x") as output:
-        json.dump(dict(**meta, **result), output, allow_nan=False, sort_keys=True)
+        json.dump(dict(**meta, **result), output, allow_nan=False, sort_keys=True, default=default)
         output.write("\n")
 
 
@@ -282,7 +282,7 @@ def main():
     parser.add_argument("--arm", required=True, choices=[*REFINEMENTS, *COMPASS])
     parser.add_argument("--step", required=True, type=int)
     parser.add_argument("--export-sha256", required=True)
-    parser.add_argument("--panel", choices=("broad64", "visitor32", "prose64", "english", "attention",
+    parser.add_argument("--panel", choices=("arc", "broad64", "visitor32", "prose64", "english", "attention",
                                             "span", "span-choice", "span-front", "span-short"),
                         default="visitor32")
     codec = parser.add_mutually_exclusive_group()
@@ -350,8 +350,8 @@ def main():
         token_bytes = read("flux", str(TOKENIZER))
         vocab = SimpleNamespace(size=4100, pad=0, bos=1, eos=2, lf=201)
     native = module("native_lm_eval", "pkg-launch/experiments/native_lm_eval.py",
-                    "64dbb773394e9428a5e61ab9804dee5682937ed3e3f4079205a389b5e4b517ec",
-                    "738c9aac7c0b5578f8afeb500fb0cfb443c34e96")
+                    "091c7d4e858bbe74a6b4d05c318d064cab52f952503d9b7b5f733de6dc6e34ff",
+                    "1b536337d60ad7aec6cd09f9c346170ae9950c9a")
     tok = Tokenizer.from_str(verify(token_bytes, token_sha).decode())
     if (model.CONTEXT != 512 or tok.get_vocab_size() != vocab.size
             or tok.decode([vocab.lf], skip_special_tokens=False) != "\n"):
@@ -381,9 +381,21 @@ def main():
                          batch_size=16, vocab=vocab, tokenizer_id="tensor64-" + token_sha)
     if args.binding_suffix:
         return s6_binding(lm, args.binding_suffix, args, state["run_id"])
-    if args.panel == "broad64":
+    if args.panel == "arc":
+        if args.check_cpu:
+            from lm_eval.api.instance import Instance
+            question = "Question: Which word names a color?\nAnswer:"
+            requests = [Instance("loglikelihood", {}, (question, item), i)
+                        for i, item in enumerate((" red", " stone"))]
+            scores = lm.loglikelihood(requests)
+            if len(scores) != 2 or not torch.isfinite(torch.tensor([s[0] for s in scores])).all():
+                raise ValueError("Expected two finite log likelihoods")
+            print(args.arm, state["progress"], "ARC likelihood preflight", scores)
+            return
+    elif args.panel == "broad64":
         requests = native.broad_requests(verify(read("studio", BROAD64), BROAD_SHA))
-        prompts = [lm.tok_encode(prompt) for prompt in requests.values()]
+        if args.check_cpu:
+            prompts = [lm.tok_encode(prompt) for prompt in requests.values()]
     elif args.panel == "english":
         scorer, panels, records, prompts = english(lm)
     else:
@@ -444,7 +456,10 @@ def main():
         meta["gate_codec"] = "w4-8x64-q15"
     if args.lexical_w4 or args.lexical_w8:
         meta["lexical_codec"] = "x5r-w4" if args.lexical_w4 else "n1-w8"
-    if args.panel == "broad64":
+    if args.panel == "arc":
+        # Use the native 512-token context and unchanged harness defaults.
+        save(args.out, "full", {"tensor64": meta}, native.stock_arc(lm), default=str)
+    elif args.panel == "broad64":
         save(args.out, "broad64", dict(meta, panel_sha256=BROAD_SHA), native.broad_answers(lm, requests))
     elif args.panel == "english":
         save(args.out, "bpb", meta, dict(held_sha256=HELD, **scorer.likelihood(lm, records)))
