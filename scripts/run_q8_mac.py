@@ -64,6 +64,7 @@ SOURCES = {
     "haidass_row_pair_log": "scripts/haidass_row_pair_log.py",
     "haidass_gate_sweep_log": "scripts/haidass_gate_sweep_log.py",
     "haidass_consecutive_gate_log": "scripts/haidass_consecutive_gate_log.py",
+    "haidass_pi_reissue_log": "scripts/haidass_pi_reissue_log.py",
     "v6_head_stream_log": "scripts/v6_head_stream_log.py",
     "v6_head_signed_stream_log": "scripts/v6_head_signed_stream_log.py",
     "v6_head_sd_log": "scripts/v6_head_sd_log.py",

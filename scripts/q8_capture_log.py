@@ -53,6 +53,7 @@ import haidass_qkv_reuse_log  # noqa: E402
 import haidass_row_pair_log  # noqa: E402
 import haidass_gate_sweep_log  # noqa: E402
 import haidass_consecutive_gate_log  # noqa: E402
+import haidass_pi_reissue_log  # noqa: E402
 import v6_head_stream_log  # noqa: E402
 import v6_head_signed_stream_log  # noqa: E402
 import v6_head_sd_log  # noqa: E402
@@ -113,6 +114,7 @@ TERMINALS = {
     "haidass-pair-active": haidass_row_pair_log.ACTIVE_END,
     "haidass-gate-sweep": haidass_gate_sweep_log.END,
     "haidass-consecutive-gate": haidass_consecutive_gate_log.END,
+    "haidass-pi-reissue": haidass_pi_reissue_log.END,
     "v6-head-stream": v6_head_stream_log.END,
     "v6-head-signed-stream": v6_head_signed_stream_log.END,
     "v6-head-sd": v6_head_sd_log.END,
@@ -228,7 +230,7 @@ PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", 
             "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
             "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VB,", "V6VT,", "V6VP,", "V6R,", "V6A,", "V6AD,", "V6CP,",
             "HAC,", "V6E,", "V6L,", "V6J,", "V6HL,", "V6LO,", "V6RT,", "V6KV,", "V6KC,", "V6G48,",
-            "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,", "HGS,", "HCG,")
+            "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,", "HGS,", "HCG,", "HPI,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -256,6 +258,8 @@ def terminals(fixture):
         return (haidass_gate_sweep_log.END, haidass_gate_sweep_log.FALLBACK)
     if fixture == "haidass-consecutive-gate":
         return (haidass_consecutive_gate_log.END, haidass_consecutive_gate_log.FALLBACK)
+    if fixture == "haidass-pi-reissue":
+        return (haidass_pi_reissue_log.END, haidass_pi_reissue_log.FALLBACK)
     if fixture == "haidass-prefix-row":
         return (haidass_acc_active_log.ROW_END, haidass_acc_active_log.ROW_FALLBACK)
     if fixture == "haidass-acc-active":
@@ -490,6 +494,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return haidass_gate_sweep_log.verify(relevant)
     if fixture == "haidass-consecutive-gate":
         return haidass_consecutive_gate_log.verify(relevant)
+    if fixture == "haidass-pi-reissue":
+        return haidass_pi_reissue_log.verify(relevant)
     if fixture in ("v6-head-stream", "v6-head-bounded"):
         return v6_head_stream_log.verify(relevant, bounded=fixture == "v6-head-bounded")
     if fixture == "v6-head-scales":
