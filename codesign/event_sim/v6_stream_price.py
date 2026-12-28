@@ -17,6 +17,7 @@ PINS = {
     "v6-head-scales": "aed57fd3730f22cfe63fd7765dbaf2a70054c64c1f8fb89719153721fe827f76",
     "v6-head-dual": "4b13d95a30baa23966f990162e6fdf959d610eacdc321a9eda6f6efe5621bb7a",
     "v6-bank-pi": "c6dd9537be8700fa2f1264a15e7990296cc5f9bcd5630fa80f83bd586e1eabe0",
+    "v6-scale-real": "5fe7b2053f8259f705dfd8fe08cc08c3d011826ea7fe070bc1f3211bf2afac0d",
 }
 PAIRS = ((0,1),(3,2),(5,4),(6,7))
 
@@ -232,9 +233,48 @@ def active_panel(r):
                       "Only an exact concurrent shape and transfer length match earns the signed delta.")
 
 
+def signed_panel(r):
+    """Paired Q6 half and signed coefficients on identical positive scales."""
+    rows=r["cases"]
+    if len(rows)!=20 or r["terminal"]!="V6Q,END,cases=20,errors=0":
+        raise ValueError("incomplete signed scale panel")
+    details,metrics={},{}
+    for start,shape,nrow,ncol in ((0,"dn6",64,512),(10,"head6",104,768)):
+        sample=[dict(row,id=row["case"]) for row in rows[start:start+10]]
+        controls=details[shape]=dict(cases=sample)
+        for j,(row,arm) in enumerate(zip(sample,"h1 i1 i2 h2 h2 i2 i1 h1 i1 i2".split(),strict=True)):
+            words=[row[k] for k in ("start","prime_end","tail_start","end")]
+            elapsed=[(b-a)&0xffffffff for a,b in zip(words,words[1:])]
+            check=row["check"]
+            expected=(start+j,shape,nrow,ncol,"half" if arm[0]=="h" else "fixed",int(arm[1]),int(j>=8))
+            if (tuple(row[k] for k in ("id","shape","rows","cols","mode","banks","edge"))!=expected
+                    or elapsed!=[row[k] for k in ("prime","body","tail")]
+                    or sum(elapsed)!=row["wall"] or row["tiles"]!=nrow*ncol//2048
+                    or check["logits"]!=nrow or check["raw"]!=8*row["tiles"]
+                    or any(check[k] for k in ("errors","guards","dmem","input"))):
+                raise ValueError("signed scale comparison lost its control")
+        for bank,pairs in ((1,((0,1),(7,6))),(2,((3,2),(4,5)))):
+            saved=deltas(sample,("prime","body","tail","wall"),pairs,skip=0)
+            fixed=[sample[i]["wall"] for _,i in pairs]
+            half=[sample[i]["wall"] for i,_ in pairs]
+            controls[str(bank)]=dict(half=half,fixed=fixed,saved=saved)
+            key=f"{shape}_b{bank}_"
+            metrics[key+"half_count"]=median(half)
+            metrics[key+"fixed_count"]=median(fixed)
+            metrics[key+"saved_count"]=saved["median"]["wall"]
+            metrics[key+"saved_without_first"]=saved["pairs"][-1]["wall"] if bank==1 else saved["median"]["wall"]
+            metrics[key+"edge_count"]=sample[7+bank]["wall"]
+    return dict(details=details,metrics=metrics,
+                estimator="Two mirrored pairs per shape/bank. First included, warm-only sensitivity separate.",
+                scope="Resident PI idle. Matched controls use positive normal factors only. "
+                      "Signed edge cases check correctness. Offline encoding and activation preparation excluded.")
+
+
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-bank-pi":
+    if mode=="v6-scale-real":
+        result=signed_panel(r)
+    elif mode=="v6-bank-pi":
         result=active_panel(r)
     elif mode=="v6-head-dual":
         result=dual_panel(r)
