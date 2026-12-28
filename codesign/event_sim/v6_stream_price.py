@@ -1,4 +1,4 @@
-"""Physical V6S SP bank and V6H Q6 output panels, before any model replay.
+"""Physical SP, PI and host component panels, before any model replay.
 
 All differences use the same generation, arm, and immediate neighbor. The
 preparation cost of a reusable input is outside the SP consumer. A V6H
@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "haidass-acc": "d0ab7eb23e52f7e83e15a793bcc944a0eef0da907d530e98b8cdcb9972644b01",
     "v6-consumer-stream": "41e21f55b7a88e78daa11bc0d5d13ff1b3412c764286727e08358c9b69887a25",
     "v6-head-bounded": "370c381988f6ee250005f73285f43a3eb5c2af76797979e2935b7f0421434856",
     "v6-head-scales": "aed57fd3730f22cfe63fd7765dbaf2a70054c64c1f8fb89719153721fe827f76",
@@ -488,9 +489,48 @@ def rsp_value_panel(r, *, a12=False):
                       "SP traffic. Activation per vector and IMEM per phase switch are outside work.")
 
 
+def haidass_panel(r):
+    """AB warmups, then two mirrored blocks. PI is complete before SP starts."""
+    rows = r["cases"]
+    if (r["terminal"]!="HAC,END,mode=image_c,cases=10,errors=0,restored=1"
+            or len(rows)!=10 or r["warmup_ids"]!=[0,1] or r["measured_ids"]!=list(range(2,10))
+            or r["plan"]["sp_bytes"]!=25856 or r["plan"]["bytes"]!=16512
+            or r["plan"]["requests"]!=122):
+        raise ValueError("invalid HAC receipt or transfer shapes")
+    terms = ("setup","pi","submit","wait","total")
+    for i,(arm,row) in enumerate(zip("ababbabaab",rows,strict=True)):
+        stamp=row["stamp"]
+        edges=("setup0","setup1","pi0","len0","len1","pi1","sp0","issued","sp1")
+        t=[(stamp[k]-stamp["setup0"])%2**32 for k in edges]
+        if (row["id"]!=i or arm!=row["arm"] or row["warmup"]!=int(i<2)
+                or any(a>=b for a,b in zip(t,t[1:])) or t[-1]>=2**31
+                or [row[k] for k in terms]!=[t[1],t[5]-t[2],t[7]-t[6],t[8]-t[7],t[8]-t[6]]
+                or row["check"]["ok"]!=1 or row["check"]["words"]!=256):
+            raise ValueError("HAC control, boundary or integer comparison changed")
+    clocks={arm:{k:median(c[k] for c in rows[2:] if c["arm"]==arm) for k in terms}
+            for arm in "ab"}
+    paired=deltas(rows,terms,[(0,1),(2,3),(5,4),(7,6),(8,9)])
+    prior={"a":42274,"b":34951}
+    gain=paired["median"]["total"]
+    metrics={f"{arm}_{k}_count":v for arm,d in clocks.items() for k,v in d.items()}
+    metrics.update({f"{arm}_minus_sim_count":clocks[arm]["total"]-prior[arm] for arm in prior})
+    metrics.update(saved_count=gain,saved_us=gain*1e6/HZ,
+                   saved_low_count=paired["ranges"]["total"][0],
+                   saved_high_count=paired["ranges"]["total"][1],
+                   positive_pairs=sum(p["total"]>0 for p in paired["pairs"] if p["included"]),
+                   words=sum(c["check"]["words"] for c in rows))
+    return dict(cases=rows,plan=r["plan"],clocks=clocks,paired=paired,metrics=metrics,
+                estimator="Steady medians per arm and paired A minus B, excluding the initial AB.",
+                scope="Haidass W4 four rows by 64 outputs at K512. Bare RSP command includes submit "
+                      "through BREAK and output drain. PI and IMEM setup outside. No active PI, "
+                      "long-K measurement or whole-request timing.")
+
+
 def score(receipt):
     mode,r=validated(receipt)
-    if mode in ("v6-value-rsp","v6-value-a12"):
+    if mode=="haidass-acc":
+        result=haidass_panel(r)
+    elif mode in ("v6-value-rsp","v6-value-a12"):
         result=rsp_value_panel(r,a12=mode=="v6-value-a12")
     elif mode=="v6-value-q8":
         result=value_panel(r)

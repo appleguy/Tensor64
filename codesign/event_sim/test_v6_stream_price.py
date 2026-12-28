@@ -19,6 +19,21 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_haidass_acc(self):
+        from scripts.test_haidass_acc_log import TARGET,receipt,runner
+        from .v6_stream_price import haidass_panel
+        rows=runner.logs.verify(TARGET,receipt())
+        h=haidass_panel(rows)
+        self.assertEqual([x["ids"] for x in h["paired"]["pairs"] if x["included"]],
+                         [[2,3],[5,4],[7,6],[8,9]])
+        self.assertEqual(h["clocks"]["b"]["total"],32132)
+        self.assertEqual(h["metrics"]["words"],2560)
+        rows["cases"][6]["stamp"]["sp0"]-=1
+        with self.assertRaises(ValueError):
+            haidass_panel(rows)
+        with self.assertRaises(ValueError):
+            haidass_panel(runner.logs.verify(TARGET,receipt(False)))
+
     def test_ordered_value_pricing(self):
         from scripts.test_v6_value_q8 import receipt,runner
         from .v6_stream_price import value_panel
