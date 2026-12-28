@@ -1,6 +1,7 @@
 #ifndef HAIDASS_VOCAB_PIPELINE_H
 #define HAIDASS_VOCAB_PIPELINE_H
 
+#include <stdbool.h>
 #include "window.h"
 
 enum {
@@ -44,6 +45,19 @@ static inline unsigned raw_addr(unsigned band)
 static inline unsigned score_addr(unsigned band)
 {
     return SCORE + (band % 2) * ROWS * 4;
+}
+
+typedef struct {
+    uint32_t tuple, pi_before, pi_after, fast, trace;
+    bool armed, irq_before, irq_after, reads_ok, ok;
+} boot_receipt;
+
+static inline bool boot_audit_ok(const boot_receipt *r, uint32_t boot, bool image_c)
+{
+    return !r->armed && r->tuple == boot && !((r->pi_before | r->pi_after) & 15u)
+        && r->irq_before == r->irq_after && r->reads_ok
+        && (image_c ? r->fast >> 16 == 0x5b00u && r->trace >> 16 == 0x0800u
+                    : r->fast == 0 && r->trace == 0);
 }
 
 #endif

@@ -250,9 +250,32 @@ static bool checks_ok(const check *v)
     return !(v->raw_bad | v->score_bad | v->band_bad | v->act_bad | v->guard_bad);
 }
 
+/* Audit never arms Image C. Observe its boot state without issuing any
+ * profile writes, then give PI IRQ ownership back exactly as acquired. */
+static __attribute__((noinline, noclone)) void leave_boot_audit(boot_receipt *r)
+{
+    r->armed = profile_arming;
+    r->tuple = t64_pi_read();
+    r->pi_before = *PI_STATUS;
+    r->irq_before = saved_pi_irq;
+    if (!owned || r->armed || r->tuple != profile_boot || (r->pi_before & 15u))
+        failure("audit_pi_before");
+    r->reads_ok = !profile_supported
+        || (profile_cart_read(PIPE_C_FAST, &r->fast)
+            && profile_cart_read(PIPE_C_TRACE, &r->trace));
+    r->pi_after = *PI_STATUS;
+    if ((r->pi_after & 15u) || t64_pi_read() != profile_boot)
+        failure("audit_pi_after");
+    set_PI_interrupt(saved_pi_irq);
+    MEMORY_BARRIER();
+    r->irq_after = (*(volatile uint32_t *)0xa430000cu & 0x10u) != 0;
+    owned = false;
+    r->ok = boot_audit_ok(r, profile_boot, profile_supported);
+}
+
 /* Sequential untimed audit uses the same functions and packet addresses.
  * Check each lease before reuse, including the final ready-only payload. */
-static check audit(void)
+static check audit(boot_receipt *handoff)
 {
     check v = {0};
     score_state real = {-FLT_MAX, 0}, ref = real;
@@ -274,7 +297,8 @@ static check audit(void)
     }
     v.winner = ref.winner;
     guard_check(&v);
-    v.ok = restore_profile() && checks_ok(&v) && real.winner == ref.winner;
+    leave_boot_audit(handoff);
+    v.ok = handoff->ok && checks_ok(&v) && real.winner == ref.winner;
     return v;
 }
 
@@ -356,7 +380,7 @@ static void report(unsigned i, const receipt *v)
 int main(void)
 {
     t64_crash_recovery_install();
-    t64_status_init("haidass_vocab_pipeline", "hvp28r1");
+    t64_status_init("haidass_vocab_pipeline", "hvp28r2");
     debug_init_isviewer();
     debug_init_usblog();
     t64_status_update(&(t64_status_data){.phase="Haidass pipeline"});
@@ -364,7 +388,7 @@ int main(void)
     gemv_w8_init();
     if (!pipe_profile_init())
         failure("profile_init");
-    debugf("HVP,BOOT,build=hvp28r1,memory=%u,schema=1,cases=8\n", (unsigned)get_memory_size());
+    debugf("HVP,BOOT,build=hvp28r2,memory=%u,schema=2,cases=8\n", (unsigned)get_memory_size());
     reserve();
     debugf("HVP,PLAN,arms=%s,bands=9,ready=10,rows=128,k=512,band=66048,cart_delta=%u\n",
         pipe_arms, CART_DELTA);
@@ -384,9 +408,15 @@ int main(void)
         restored &= sample.restored;
         report(i, &sample);
     }
-    check whole = audit();
+    boot_receipt handoff = {0};
+    check whole = audit(&handoff);
     whole.ok &= whole.winner == expected_winner;
     errors += !whole.ok;
+    restored &= handoff.ok;
+    debugf("HVP,AUDIT_RESTORE,mode=boot,tuple=0x%08x,pi_before=0x%08x,pi_after=0x%08x,armed=%u,fast=0x%08x,trace=0x%08x,pi_irq_before=%u,pi_irq_after=%u,ok=%u\n",
+        (unsigned)handoff.tuple, (unsigned)handoff.pi_before, (unsigned)handoff.pi_after,
+        handoff.armed, (unsigned)handoff.fast, (unsigned)handoff.trace,
+        handoff.irq_before, handoff.irq_after, handoff.ok);
     debugf("HVP,AUDIT,bands=9,dots=18432,scores=1152,raw_bad=%u,score_bad=%u,band_bad=%u,act_bad=%u,guard_bad=%u,winner=%u,ok=%u\n",
         whole.raw_bad, whole.score_bad, whole.band_bad, whole.act_bad, whole.guard_bad, whole.winner, whole.ok);
     t64_status_update(&(t64_status_data){.phase="Done",.verification=errors?"FAIL":"PASS"});

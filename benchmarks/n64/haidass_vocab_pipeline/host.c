@@ -8,8 +8,48 @@ static bool intersects(unsigned a, unsigned b)
     return landing[a] < landing[b] + BAND && landing[b] < landing[a] + BAND;
 }
 
+static void check_boot_handoff(void)
+{
+    const uint32_t boot = 0x03071240;
+    const boot_receipt fallback = {.tuple = boot, .reads_ok = true};
+    assert(boot_audit_ok(&fallback, boot, false));
+    assert(!boot_audit_ok(&fallback, boot, true));
+
+    const boot_receipt image = {.tuple = boot, .reads_ok = true,
+        .fast = 0x5b00001f, .trace = 0x08000000, .irq_before = true, .irq_after = true};
+    assert(boot_audit_ok(&image, boot, true));
+    assert(!boot_audit_ok(&image, boot, false));
+    boot_receipt bad = image;
+    bad.armed = true;
+    assert(!boot_audit_ok(&bad, boot, true));
+    bad = image;
+    bad.tuple = 0x000f0028;
+    assert(!boot_audit_ok(&bad, boot, true));
+    bad = image;
+    bad.fast = 0x5b06001f;
+    assert(!boot_audit_ok(&bad, boot, true));
+    bad = image;
+    bad.trace = 0x88000000;
+    assert(!boot_audit_ok(&bad, boot, true));
+    bad = image;
+    bad.irq_after = false;
+    assert(!boot_audit_ok(&bad, boot, true));
+    bad = image;
+    bad.reads_ok = false;
+    assert(!boot_audit_ok(&bad, boot, true));
+    for (unsigned bit = 1; bit <= 8; bit <<= 1) {
+        bad = image;
+        bad.pi_before = bit;
+        assert(!boot_audit_ok(&bad, boot, true));
+        bad = image;
+        bad.pi_after = bit;
+        assert(!boot_audit_ok(&bad, boot, true));
+    }
+}
+
 int main(void)
 {
+    check_boot_handoff();
     assert(strcmp(pipe_arms, "sppsspps") == 0);
     assert(raw_addr(0) == raw_addr(2) && raw_addr(1) == RAW + RAW_BYTES);
     assert(score_addr(0) == score_addr(2) && score_addr(1) == SCORE + 4 * ROWS);
@@ -81,6 +121,6 @@ int main(void)
         assert(memcmp(out, oracle, sizeof(out)) == 0);
     }
     assert(measured_winner == winner && measured_best == best);
-    printf("host bands=%u split_wires=%u ring=[%u,%u) winner=%u\n",
+    printf("host bands=%u split_wires=%u ring=[%u,%u) winner=%u boot_handoff=ok\n",
            PIPE_BANDS, PIPE_WIRES, RING_LO, RING_HI, winner);
 }

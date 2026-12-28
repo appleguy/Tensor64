@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-dest=${1:-/Volumes/NVM/T64-build/haidass-vocab-pipeline-20261228}
+dest=${1:-/Volumes/NVM/T64-build/haidass-vocab-pipeline-boot-audit-20261228}
 rom=haidass_vocab_pipeline.z64
 rules=$(python3 -B generate.py Makefile)
 build() {

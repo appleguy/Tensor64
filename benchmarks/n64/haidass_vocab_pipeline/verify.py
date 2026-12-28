@@ -18,7 +18,7 @@ def require(ok, what):
         raise ValueError(what)
 
 
-def timing_receipt(log, frozen):
+def timing_receipt(log, frozen, mode="fallback"):
     original = frozen["plans"]["held"]["bands"][:10]
     require(len(original) == 10 and original[0] == [39228000, 7284912, 0], "b39 preload")
     pieces = []
@@ -46,12 +46,19 @@ def timing_receipt(log, frozen):
         numbers(read(kind), **wanted, raw_bad=0, score_bad=0, band_bad=0,
                 act_bad=0, guard_bad=0, winner=1138, ok=1)
 
+    def endpoints(row, fast, trace):
+        observed = tuple(int(row[key], 0) for key, expected in (fast, trace))
+        wanted = (fast[1], trace[1])
+        require(tuple(word >> 16 for word in observed) == wanted if mode == "image_c"
+                else observed == (0, 0), "profile endpoint")
+
     image = read("IMAGE")
-    numbers(image, ok=1, tuned=0x000f0028, fast_raw=0, trace_raw=0)
-    require(image["mode"] == "fallback", "fallback")
+    numbers(image, ok=1, tuned=0x000f0028)
+    endpoints(image, ("fast_raw", 0x5b00), ("trace_raw", 0x0800))
+    require(image["mode"] == mode, "entry mode")
     boot = read("BOOT")
-    require(boot["build"] == "hvp28r1", "build")
-    numbers(boot, memory=8388608, schema=1, cases=8)
+    require(boot["build"] == "hvp28r2", "build")
+    numbers(boot, memory=8388608, schema=2, cases=8)
     plan = read("PLAN")
     require(plan["arms"] == ARMS, "arms")
     numbers(plan, bands=9, ready=10, rows=128, k=512, band=BAND, cart_delta=38666240)
@@ -61,9 +68,14 @@ def timing_receipt(log, frozen):
     wall = {c: [] for c in "sp"}
     for i, arm in enumerate(ARMS):
         p = read("PROFILE")
-        numbers(p, id=i, ok=1, fast_on=0, fast_end=0, fast_off=0)
-        require(p["mode"] == "fallback" and p["boot"] == p["data"] == p["restored"] ==
-                image["boot"], "profile")
+        numbers(p, id=i, ok=1)
+        require(p["mode"] == mode and p["boot"] == p["restored"] == image["boot"], "profile")
+        if mode == "image_c":
+            numbers(p, data=0x000f0028)
+            endpoints(p, ("fast_on", 0x5b06), ("fast_end", 0x5b06))
+            require(int(p["fast_off"], 0) >> 16 == 0x5b00, "active disarm")
+        else:
+            numbers(p, data=int(image["boot"], 0), fast_on=0, fast_end=0, fast_off=0)
         c = read("CASE")
         numbers(c, id=i, warmup=int(i < 2))
         require(c["arm"] == arm, "arm order")
@@ -123,12 +135,20 @@ def timing_receipt(log, frozen):
         oracle("CHECK", id=i, dots=4096, scores=256)
         if i >= 2:
             wall[arm].append(elapsed)
+    handback = read("AUDIT_RESTORE")
+    numbers(handback, tuple=int(image["boot"], 0), armed=0, ok=1)
+    endpoints(handback, ("fast", 0x5b00), ("trace", 0x0800))
+    irq_before, irq_after = (int(handback[k]) for k in ("pi_irq_before", "pi_irq_after"))
+    require(handback["mode"] == "boot" and irq_before in (0, 1) and irq_before == irq_after,
+            "audit PI interrupt handback")
+    require(not ((int(handback["pi_before"], 0) | int(handback["pi_after"], 0)) & 15),
+            "audit PI not idle and clear")
     oracle("AUDIT", bands=9, dots=18432, scores=1152)
     end = read("END")
-    require(end["mode"] == "fallback" and next(rows, None) is None, "terminal")
+    require(end["mode"] == mode and next(rows, None) is None, "terminal")
     numbers(end, cases=8, errors=0, restored=1)
-    return {"cases": 8, "max_hvp_chars": max(map(len, lines)), "physical_timing": False,
-            "warm_wall_medians_ares_only": {k: median(v) for k, v in wall.items()},
+    return {"cases": 8, "max_hvp_chars": max(map(len, lines)), "mode": mode,
+            "audit_handback": handback, "warm_wall_medians_count": {k: median(v) for k, v in wall.items()},
             "checked_timed_raw_words": 8 * 4096, "checked_timed_scores": 8 * 256,
             "audit_raw_words": 18432, "audit_scores": 1152, "pieces": pieces}
 
@@ -168,7 +188,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("build", "control", "frozen", "log"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--mode", choices=("fallback", "image_c"), default="fallback")
     args = parser.parse_args()
     print(json.dumps(dict(link=linked(args.build, args.control),
-                          ares=timing_receipt(args.log, json.loads(args.frozen.read_text()))),
+                          receipt=timing_receipt(args.log, json.loads(args.frozen.read_text()), args.mode)),
                      indent=2))
