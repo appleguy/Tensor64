@@ -401,7 +401,13 @@ static void softmax(float *p, int count) {
 #include "v6_fp16_attention.h"
 #endif
 
-static void attend(int layer, int t) {
+/* Only K and V from non-output positions in the final layer can affect a
+ * future prediction. Keep the full route and cache diagnostics intact. */
+#if defined(TB_V8) && !defined(TB_ALL_PROMPT_ROWS) && !defined(TB_ROUTE) && !defined(TB_CACHE_ATTENTION)
+#define TB_LAST_ONLY
+#endif
+
+static void append_attention(int layer, int t, int query) {
     const int pos = position + t;
     float *q = tile[t].attn.q, *k = tile[t].attn.k, *v = tile[t].attn.v;
     float *attended = tile[t].attn.attended;
@@ -409,7 +415,7 @@ static void attend(int layer, int t) {
         phase_cos[j] = cosf(pos * frequency[j]);
         phase_sin[j] = sinf(pos * frequency[j]);
     }
-    rotate(q, D);
+    if (query) rotate(q, D);
     rotate(k, KV);
 #ifdef TB_CACHE_ATTENTION
     if (TB_CACHE_ATTENTION(layer, pos, q, k, v, attended)) return;
@@ -419,6 +425,7 @@ static void attend(int layer, int t) {
             keys[layer][h][pos][i] = to_half(k[h * DIM + i]);
             values[layer][h][pos][i] = to_half(v[h * DIM + i]);
         }
+    if (!query) return;
 #if defined(TB_V8) && !defined(TB_SCALAR_ATTENTION)
     tb_v6_grouped(q, &keys[layer][0][0][0], &values[layer][0][0][0],
                   TB_CONTEXT, pos + 1, attended, scores);
@@ -441,23 +448,27 @@ static void attend(int layer, int t) {
 #endif
 }
 
-static int attention(int layer, int count) {
+static void attend(int layer, int t) { append_attention(layer, t, 1); }
+
+static int attention_rows(int layer, int count, int first) {
     const struct layer *l = &layers[layer];
     struct matvec jobs[TILE] = {0};
     if (norm(l->attn_norm, count)) return -1;
     for (int i = 0; i < count; ++i)
         jobs[i] = (struct matvec){.in=tile[i].x, .out=tile[i].attn.q};
-    if (project_as(l->q, D, D, jobs, count, BODY_TYPE)) return -1;
+    if (first < count && project_as(l->q, D, D, jobs+first, count-first, BODY_TYPE)) return -1;
     for (int i = 0; i < count; ++i) jobs[i].out = tile[i].attn.k;
     if (project_as(l->k, D, KV, jobs, count, BODY_TYPE)) return -1;
     for (int i = 0; i < count; ++i) jobs[i].out = tile[i].attn.v;
     if (project_as(l->v, D, KV, jobs, count, Q8_0)) return -1;
-    for (int i = 0; i < count; ++i) {
+    for (int i = 0; i < first; ++i) append_attention(layer, i, 0);
+    if (first == count) return 0;
+    for (int i = first; i < count; ++i) {
         attend(layer, i);
         jobs[i] = (struct matvec){.in=tile[i].attn.attended, .out=tile[i].attn.q};
     }
-    if (project_as(l->o, D, D, jobs, count, BODY_TYPE)) return -1;
-    for (int i = 0; i < count; ++i)
+    if (project_as(l->o, D, D, jobs+first, count-first, BODY_TYPE)) return -1;
+    for (int i = first; i < count; ++i)
         for (int j = 0; j < D; ++j) tile[i].residual[j] += tile[i].attn.q[j];
     return 0;
 }
@@ -591,14 +602,25 @@ static int forward(const int *ids, int count, int predict) {
         n = count < TILE ? count : TILE;
         for (int i = 0; i < n; ++i)
             if (embed(ids[i], tile[i].residual)) return -1;
-        for (int i = 0; i < LAYERS; ++i)
-            if (attention(i, n) || mix(i, n)) return -1;
+        for (int i = 0; i < LAYERS; ++i) {
+            int first = 0;
+#ifdef TB_LAST_ONLY
+            if (i == LAYERS-1) first = n - (predict && count == n);
+#endif
+            if (attention_rows(i, n, first)) return -1;
+            if (first == n) continue;
+            if (first)
+                memcpy(tile[0].residual, tile[first].residual, sizeof(tile[0].residual));
+            if (mix(i, n-first)) return -1;
+        }
         position += n;
         ids += n;
         count -= n;
     } while (count);
     if (!predict) return 0;
+#ifndef TB_LAST_ONLY
     if (n > 1) memcpy(tile[0].residual, tile[n-1].residual, sizeof(tile[0].residual));
+#endif
     if (norm(final_norm, 1)) return -1;
     const struct matvec scan = {.in=tile[0].x, .out=NULL};
     return project(table, D, TB_VOCAB, &scan, 1);

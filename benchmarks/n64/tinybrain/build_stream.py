@@ -13,7 +13,7 @@ import subprocess
 from active_experts import source
 
 
-OUT = Path("/Volumes/NVM/T64-build/tinybrain-v8-20261227")
+OUT = Path("/Volumes/NVM/T64-build/tinybrain-v8-query-20261227")
 SDK = "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain"
 
 # Use the no-copy ELF stripping recipe from ../v6_attention_v1. Leave the
