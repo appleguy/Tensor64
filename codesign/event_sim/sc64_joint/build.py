@@ -15,7 +15,8 @@ original_source = tail.source
 RAM_LEDGER = ("stage-decode", "word-decode", "word-window-decode",
               "stage-window-decode", "word-decode-short", "word-stage-decode-short",
               "word-adjacent-decode", "word-bytes-decode",
-              "word-pending-decode", "word-pending-decode-short")
+              "word-pending-decode", "word-pending-decode-short",
+              "word-pair-decode", "word-pair-decode-short")
 SIGNED_LEDGER = ("stock", "state-pack-decode-short", "state-pack-loss-decode-short",
                  "state-phase-decode-short", *RAM_LEDGER)
 ORIGINAL_LEDGER = (*SIGNED_LEDGER, "state-decode", "state-decode-short",
@@ -30,6 +31,9 @@ def source(file):
     original_list = ledger and not chain
     if file.name != "tb_chip.sv":
         data = original_source(file)
+        if file.name == "n64_cic.sv" and option.startswith("word-pair-"):
+            from sc64_joint.word_pair import model
+            data += model().encode()
         # The existing parallel decode has a per-cycle Verilator check.
         # Keep the card/list source untouched on this independent path.
         if not chain and os.environ.get("SC64_ADDRESS") and file.name=="memory_sdram.sv":

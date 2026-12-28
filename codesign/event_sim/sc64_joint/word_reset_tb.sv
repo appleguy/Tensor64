@@ -68,7 +68,9 @@ module tb_ram;
         if (phase==1) reset=1;
         held=dbus_cycle;
         if (pulse && phase==0) begin
+`ifndef CHECK_DIRECT_PAIR
             draining=1;
+`endif
             reset=0;
             #1;
             overlap=ibus_cycle;
@@ -80,7 +82,15 @@ module tb_ram;
         else if (phase==2) tick();
         if (gold.ram[target]!==expected ||
             trial.ram[target]!== (after_ack ? expected : prior)) $fatal(1,"changed during reset");
+`ifdef CHECK_DIRECT_PAIR
+        if (pulse && phase==0 && ibus_ack) begin
+            if (ibus_addr!==32'h80000000 || ibus_rdata!==(target==0 ? expected : 32'h800000b7))
+                $fatal(1,"wrong first fetch after interrupted store");
+            boots++;
+        end else
+`else
         if (pulse && phase==0 && ibus_ack) $fatal(1,"acknowledged unread word");
+`endif
         start(target==0 ? expected : 32'h800000b7);
         if (trial.ram[target]!== (after_ack ? expected : prior)) $fatal(1,"changed at restart");
         if (pulse) $display("PULSE,%0d,%0d,%0d,%0d,%0d",phase,mask,target,overlap,after_ack);
@@ -95,7 +105,10 @@ module tb_ram;
     endtask
     initial begin
         group(0,480);
-`ifdef CHECK_PENDING
+`ifdef CHECK_DIRECT_PAIR
+        group(1,480);
+        group(1,0);
+`elsif CHECK_PENDING
         group(1,480);
         group(1,0);
 `endif

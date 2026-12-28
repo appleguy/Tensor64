@@ -10,11 +10,12 @@ from .replay_score import records
 
 
 SEPARATE = ("word-adjacent-decode", "word-bytes-decode",
-            "word-pending-decode", "word-pending-decode-short")
+            "word-pending-decode", "word-pending-decode-short",
+            "word-pair-decode", "word-pair-decode-short")
 
 
 def wrapper(body,name):
-    mem=body.split("// CPU memory")[1].split("    initial begin")[0]
+    mem=body.split("// CPU memory")[1].split("// Bus controller")[0].split("    initial begin")[0]
     bus=body.split("// Bus controller")[1]
     ack=next(x for x in bus.splitlines() if "dbus_ack <=" in x)
     store=bus[bus.index("        if (dbus_cycle && dbus_write) begin"):bus.index("                2'b11: begin")]
@@ -41,7 +42,8 @@ def source(fpga,option,bench_file="word_ram_tb.sv"):
     path=rtl/"n64/n64_cic.sv"
     reference=path.read_text()
     target=modify(path.name,reference,option)
-    check(reference!=target and reference.count("$readmemh")==target.count("$readmemh")==1,
+    pair = option.startswith("word-pair-")
+    check(reference!=target and reference.count("$readmemh")==1 and target.count("$readmemh")==int(not pair),
           "expected a RAM-only change")
     core=reference.split("// SERV RISC-V CPU")[1].split("// CPU memory")[0]
     parts=[p.read_text() for p in sorted((rtl/"serv").glob("*.v"))]
@@ -49,7 +51,12 @@ def source(fpga,option,bench_file="word_ram_tb.sv"):
     bench=Path(__file__).with_name(bench_file).read_text()
     if option in SEPARATE:
         parts.append("`define CHECK_OTHER_WORD")
-    if option == "word-bytes-decode":
+    if pair:
+        from .word_pair import fixture, model
+        parts.append(model())
+        bench = fixture(bench)
+        parts.append("`define CHECK_DIRECT_PAIR")
+    if option == "word-bytes-decode" or pair:
         parts.append("`define CHECK_REQUEST_WRITE")
     if option.startswith("word-pending-"):
         parts.append("`define CHECK_PENDING")
@@ -70,7 +77,7 @@ def run(fpga,build,option):
           "missing test cases")
     if option in SEPARATE:
         probe, = records(text, "SEPARATE", ["other_word_reads"])
-        edges = 2 if option == "word-bytes-decode" else 1
+        edges = 2 if option == "word-bytes-decode" or option.startswith("word-pair-") else 1
         total = metrics["stores"] + sum(metrics[x] for x in ("sw", "sh", "sb"))
         check(probe["other_word_reads"] == edges * total, "unused read port not exercised")
         metrics.update(probe)

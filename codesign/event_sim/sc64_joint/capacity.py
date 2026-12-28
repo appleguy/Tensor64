@@ -19,13 +19,23 @@ OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
            "state-pack-loss-decode-short", "state-phase-decode-short", "stage-decode", "word-decode",
            "word-window-decode", "stage-window-decode", "word-decode-short",
            "word-stage-decode-short", "word-adjacent-decode", "word-bytes-decode",
-           "word-pending-decode", "word-pending-decode-short")
+           "word-pending-decode", "word-pending-decode-short",
+           "word-pair-decode", "word-pair-decode-short")
 
 
 def edits(option):
     """Return exact, non-overlapping changes for each original Image C source."""
     if option not in OPTIONS:
         raise ValueError(option)
+    if option.startswith("word-pair-"):
+        if __package__:
+            from . import word_pair
+        else:
+            import word_pair
+        plan = edits("decode-short" if option.endswith("-short") else "decode")
+        cpu = "n64/n64_cic.sv"
+        plan[cpu] = word_pair.edits(edits("word-decode")[cpu])
+        return plan
     if option in ("word-pending-decode", "word-pending-decode-short"):
         plan = edits("decode-short" if option.endswith("-short") else "decode")
         cpu = "n64/n64_cic.sv"
@@ -567,8 +577,15 @@ def route(driver, option, tag, start, follow=False, phase=False, local_dq=False,
     header = "from pathlib import Path\n" + "".join(
         f"{k} = {attrs[k]}\n" for k in ("HOME", "BASE", "PROJECT"))
     worker = f"dict(image={attrs['IMAGE']}, license={attrs['license_path']})"
-    program = (header + inspect.getsource(fit["route"])
-               + f"\nraise SystemExit(route({worker}, {plan!r}, {tag!r}, {start}))\n")
+    program = header + inspect.getsource(fit["route"]) + f"\nplan = {plan!r}\n"
+    if option.startswith("word-pair-"):
+        if __package__:
+            from . import word_pair
+        else:
+            import word_pair
+        program += inspect.getsource(word_pair.init_fields) + inspect.getsource(word_pair.native_init)
+        program += '\nnative_init(plan, Path("sw/cic/build/cic.mem"))\n'
+    program += f"\nraise SystemExit(route({worker}, plan, {tag!r}, {start}))\n"
     return subprocess.run(["fleet-ssh", "-C", fit["BASE"], "flux", "python3 -IB -"],
                           input=program, text=True).returncode
 

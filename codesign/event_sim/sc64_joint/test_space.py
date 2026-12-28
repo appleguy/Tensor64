@@ -341,6 +341,37 @@ class TestSpace(unittest.TestCase):
         self.assertNotIn("dbus_ack", rtl)
         self.assertIn("ram[ram_read_index]", rtl)
 
+    def test_pair_edges_and_enabled_lanes(self):
+        from . import word_pair
+        cpu = "n64/n64_cic.sv"
+        options = capacity.edits("word-pair-decode")
+        short = capacity.edits("word-pair-decode-short")
+        self.assertEqual(short, {**capacity.edits("decode-short"), cpu: options[cpu]})
+        text = "\n".join(value for _, value in options[cpu])
+        self.assertEqual(text.count("PDPW8KC #"), 2)
+        for i in range(4):
+            self.assertIn(f".BE{i%2}(dbus_wmask[{i}])", text)
+            for j in range(8):
+                lane = 9*(i%2)+j
+                self.assertIn(f".DI{lane}(dbus_wdata[{8*i+j}])", text)
+                self.assertIn(f".DO{(lane+9)%18}(ram_output[{8*i+j}])", text)
+        self.assertNotIn("dbus_ack", text)
+        self.assertIn("assign {DO17", word_pair.model())
+
+    def test_pair_init_uses_two_nine_bit_lanes(self):
+        from .word_pair import init_fields
+        words = [0x67452301] + [0]*14 + [0xffffffff, 0xaabbccdd] + [0]*494 + [0xfedcba98]
+        lo = init_fields(words, 0)
+        hi = init_fields(words, 1)
+        self.assertEqual(len(words), 512)
+        self.assertEqual(lo.count("INITVAL_"), 32)
+        self.assertIn('INITVAL_00("0x1FEFF' + '0'*70 + '04601")', lo)
+        self.assertIn('0CE45")', hi)
+        self.assertIn('198DD")', lo)
+        self.assertIn('INITVAL_1F("0x1FCDC' + '0'*75 + '")', hi)
+        with self.assertRaisesRegex(ValueError, "unsigned"):
+            init_fields(words + [0], 0)
+
     def test_short_ram_composition_preserves_addressing(self):
         short=capacity.edits("decode-short")
         one=capacity.edits("word-decode-short")
