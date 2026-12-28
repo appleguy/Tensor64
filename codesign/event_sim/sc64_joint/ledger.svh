@@ -60,6 +60,7 @@ task ledger_suite;
     int kind,item,gap,span,need,p,q,gate0,gate1,gate2,gate3;
     int start_at,wire_at,wire_end,first_stops,first_cmds;
     int prior,iteration,prefix,break_after,early_count;
+    bit demand_only;
     if (!$value$plusargs("LD=%s", fname)) $fatal(1,"missing layer");
     f = $fopen(fname,"r");
     if (!f) $fatal(1,"unreadable layer");
@@ -70,6 +71,9 @@ task ledger_suite;
     if (break_after < -1 || break_after>=rp_n-1 || (break_after>=0 && follow_mode!=4))
         $fatal(1,"invalid continuation control");
     if (!$value$plusargs("EARLY=%d",early_count)) early_count=0;
+    demand_only = $test$plusargs("DEMAND_ONLY");
+    if (demand_only && (early_count <= 0 || follow_mode != 4 || break_after >= 0))
+        $fatal(1,"demand-only hints need a live early list and no other overrides");
     if (early_count < 0 || early_count>8 || early_count>=rp_n)
         $fatal(1,"invalid number of early jobs");
     if (n != 7 || ld_primed < 0 || ld_primed > 63 || rp_n < 1 || rp_n > 44 ||
@@ -152,10 +156,11 @@ task ledger_suite;
                     ld_ack[1]<gate1 || ld_ack[2]<gate2 || ld_ack[3]<gate3)
                     $fatal(1,"premature publication %0d",item);
                 for (int j=item;j<item+p;j++) begin
-                    if (j==break_after) follow_mode=0;
+                    if (j==break_after || (demand_only && j<early_count)) follow_mode=0;
                     job(j,rp_base[j]);
-                    if (j==break_after) begin
-                        $display("LBREAK,%0d",j);
+                    if (j==break_after || (demand_only && j<early_count)) begin
+                        if (demand_only) $display("LNOHINT,%0d",j);
+                        else $display("LBREAK,%0d",j);
                         follow_mode=4;
                     end
                 end

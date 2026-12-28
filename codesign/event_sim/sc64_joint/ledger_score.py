@@ -14,7 +14,7 @@ END = ("end words wrong memory_bad missing_oe empty dq_bad viol map_bad badgroup
 ERRORS = "wrong memory_bad missing_oe empty dq_bad viol map_bad badgroup early".split()
 
 
-def reduce_layer(layer, mode, text, break_after=None):
+def reduce_layer(layer, mode, text, break_after=None, *, demand_only=False):
     check(text.splitlines().count("LEDGER_OK") == 1 and not any(
         k in text for k in ("FAIL", "%Error", "MODEL fifo overflow")), "invalid simulation")
     begin, = records(text, "LSTART", START)
@@ -106,6 +106,12 @@ def reduce_layer(layer, mode, text, break_after=None):
             timely += y["posted"] <= x["rx"]
     if not begin["mode"]:
         check(not events, "unrequested carry")
+    excluded = records(text, "LNOHINT", ("index",))
+    check(excluded == ([dict(index=i) for i in range(layer.early)] if demand_only else []),
+          "wrong suppressed early hints")
+    if demand_only:
+        check(layer.early and begin["mode"] == 4 and break_after is None and
+              not any(d["carried"] for d in sd[:layer.early]), "unexpected early continuation")
     breaks = records(text, "LBREAK", ("index",))
     check(breaks == ([] if break_after is None else [dict(index=break_after)]),
           "wrong hint override")
@@ -139,7 +145,7 @@ def reduce_layer(layer, mode, text, break_after=None):
     return dict(start=begin, posts=posts, reads=polls, pi=pi, sd=sd, idle=groups, end=result)
 
 
-def load(build, bank, layer, mode, break_after=None):
+def load(build, bank, layer, mode, break_after=None, *, demand_only=False):
     name = stem(bank, layer, mode)
     log = build/(name+".log")
     text = log.read_text() if log.exists() else ""
@@ -148,7 +154,7 @@ def load(build, bank, layer, mode, break_after=None):
                                         "cat "+shlex.quote(log.name)], text=True)
     if (build/(name+".layer")).read_text() != layer.render():
         raise ValueError("replay stimulus differs")
-    return reduce_layer(layer, mode, text, break_after)
+    return reduce_layer(layer, mode, text, break_after, demand_only=demand_only)
 
 def compare_prior(raw, summary, reference):
     """Isolate the effect of honoring gates previously inside an optional wait."""

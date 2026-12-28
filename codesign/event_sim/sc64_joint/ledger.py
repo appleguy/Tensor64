@@ -167,7 +167,10 @@ def stem(bank, layer, mode):
     return f"{bank}_{layer.number:02}_{mode}"
 
 
-def run_layer(build, bank, layer, mode, break_after=None):
+def run_layer(build, bank, layer, mode, break_after=None, *, demand_only=False):
+    if demand_only:
+        check(bank.startswith("demand_only_") and layer.early and MODES[mode][0] == 4 and
+              break_after is None, "invalid demand-only hint control")
     name = stem(bank, layer, mode)
     path = build/(name+".layer")
     if not path.exists():
@@ -179,6 +182,7 @@ def run_layer(build, bank, layer, mode, break_after=None):
     line = shlex.join(["./Vtb_chip", "+DIGEST=/dev/null", "+LIMIT=125000000",
                        "+LD="+path.name, f"+FOLLOW={follow}", f"+RETAIN_PCT={pct}"]
                       + (["+FIXED"] if fixed else [])
+                      + (["+DEMAND_ONLY"] if demand_only else [])
                       + ([f"+EARLY={layer.early}"] if layer.early else [])
                       + ([f"+BREAK_AFTER={break_after}"] if break_after is not None else []))
     log = name+".log"
