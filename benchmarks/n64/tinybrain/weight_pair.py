@@ -54,7 +54,7 @@ def execute(source_text, paths, data, workers, extra_fds=()):
         os.close(exe)
 
 
-def run_sweep(src, panel, workers, mixes=()):
+def run_sweep(src, panel, workers, mixes=(), routes=False):
     folder=Path("/mnt/d/t64/v6-weight-c128-20261227")
     paths={"Q8":MODEL, "Q4":MODEL.with_name(MODEL.name.replace("Q8_0","Q4_K_M")),
            "Q5":folder/"Q5_K_M.gguf","Q6":folder/"Q6_K.gguf",
@@ -71,6 +71,28 @@ def run_sweep(src, panel, workers, mixes=()):
     try:
         if mixes:
             paths,details,handles=mixed_models(paths,mixes)
+        if routes:
+            prompts, saved = accepted()
+            assert list(paths)==["Q8","V8"] and len(details["V8"]["swaps"])==12
+            data=""
+            for name in BASE:
+                prompt=prompts[name]["prompt_ids"]
+                steps=saved[name][:128-len(prompt)]
+                gold=[int(row[6]) for row in steps]
+                assert [int(row[5]) for row in steps]==[prompt[-1],*gold[:-1]]
+                data+=" ".join(map(str,[name,len(prompt),len(gold),*prompt,*gold]))+"\n"
+            raw=execute(src,["--routes",*paths.values()],data,workers,handles)
+            rows=raw.splitlines()
+            order={name:i for i,name in enumerate(BASE)}
+            assert {(r[1], r[2], r[3]) for r in map(str.split,rows)} == {
+                (name,b,m) for name in BASE for b in ("8","4") for m in ("matched","free")
+            }
+            for row in sorted(rows,key=lambda line:order[line.split("\t")[1]]):
+                _,name,bits,mode,i,token,pred,keys=row.split("\t")
+                if mode=="matched":
+                    assert token==saved[name][int(i)][5]
+                print(row)
+            return
         raw=execute(src,["--sweep",*paths.values()],data,workers,handles)
     finally:
         for fd in handles:
@@ -155,6 +177,7 @@ if __name__ == "__main__":
     import active_experts as shared
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test",action="store_true",help="compare Q8 with itself")
+    parser.add_argument("--routes", action="store_true", help="emit Q8 and V8 top-four routes on the capped native panel, matched and free")
     parser.add_argument("--sweep",type=Path,help="key, question, gold TSV for Q8/Q4/Q5/Q6/F16")
     parser.add_argument("--mix",nargs="+",help="mixed weight layouts from weight_mix.py (requires --sweep)")
     parser.add_argument("--workers",type=int,choices=range(1,6),default=3)
@@ -170,7 +193,11 @@ if __name__ == "__main__":
     prompts=dict(line.split("\t",1) for line in (root/"head_heldout.tsv").read_text().splitlines())
     src=(root/"weight_pair.cpp").read_text()
     payload=driver(shared.__file__)+"\n"+driver(__file__)+f"\nrun_pair({src!r},{prompts!r},{args.self_test})\n"
-    if args.sweep:
+    if args.routes:
+        if args.sweep or args.mix or args.self_test: parser.error("--routes uses a fixed panel and comparison")
+        payload=driver(shared.__file__)+"\n"+driver(__file__)+"\n"+driver(root/"weight_mix.py")
+        payload+=f"\nrun_sweep({src!r},{{}},{args.workers},['V8'],routes=True)\n"
+    elif args.sweep:
         lines=args.sweep.read_text().splitlines()
         panel={key:q for key,q,_ in (line.split("\t",2) for line in lines)}
         assert len(panel)==len(lines) and len(lines)>=args.workers
@@ -180,6 +207,6 @@ if __name__ == "__main__":
         payload+=f"\nrun_sweep({src!r},{panel!r},{args.workers},{args.mix!r})\n"
     elif args.mix:
         parser.error("use --mix with --sweep")
-    py="/mnt/d/t64/lmeval-20261226/venv/bin/python" if args.mix else "python3"
+    py="/mnt/d/t64/lmeval-20261226/venv/bin/python" if args.mix or args.routes else "python3"
     subprocess.run(["fleet-ssh","flux",py,"-B","-"],check=True,input=payload.encode())
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-dlq.12.45.21

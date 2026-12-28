@@ -1,5 +1,6 @@
 // CPU only. Compare two GGUF weight files on the same llama.cpp build.
 #include "llama.h"
+#include "ggml-backend.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -7,6 +8,7 @@
 #include <cstring>
 #include <iostream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -14,11 +16,37 @@ using IDs = std::vector<llama_token>;
 constexpr int cap = 128, vocab = 32000;
 static bool stop(int id) { return id == 7 || id == 1; }
 
+// Preserve token, layer, rank order even when top-k is a strided view of argsort.
+struct Routes {
+    std::vector<int32_t> ids;
+    void begin(int n) { ids.assign(n*12*4, -1); }
+    static bool collect(ggml_tensor *t, bool ask, void *opaque) {
+        int layer = -1;
+        if (std::sscanf(t->name, "ffn_moe_topk-%d", &layer) != 1 &&
+            std::sscanf(t->name, "ffn_moe_argsort-%d", &layer) != 1) return false;
+        if (ask) return true;
+        auto &ids = static_cast<Routes *>(opaque)->ids;
+        assert(t->type == GGML_TYPE_I32 && layer >= 0 && layer < 12);
+        assert(t->ne[0] >= 4 && t->nb[0] == sizeof(int32_t) && size_t(t->ne[1])*48 == ids.size());
+        for (int j=0; j<t->ne[1]; ++j) {
+            int32_t keys[4];
+            ggml_backend_tensor_get(t, keys, j*t->nb[1], sizeof(keys));
+            for (int k=0; k<4; ++k) {
+                auto &v = ids[j*48+layer*4+k];
+                assert(keys[k] >= 0 && keys[k] < 24 && (v == -1 || v == keys[k]));
+                v = keys[k];
+            }
+        }
+        return true;
+    }
+};
+
 struct Model {
     llama_model *model;
     llama_context *ctx;
     const llama_vocab *dictionary;
-    explicit Model(const char *file) {
+    Routes *routes;
+    explicit Model(const char *file, Routes *capture=nullptr) : routes(capture) {
         auto m = llama_model_default_params();
         m.n_gpu_layers = 0;
         model = llama_model_load_from_file(file, m);
@@ -31,6 +59,10 @@ struct Model {
         p.type_k = p.type_v = GGML_TYPE_F16;
         p.n_threads = p.n_threads_batch = 4;
         p.offload_kqv = false;
+        if (routes) {
+            p.cb_eval = Routes::collect;
+            p.cb_eval_user_data = routes;
+        }
         ctx = llama_init_from_model(model, p);
         assert(ctx);
     }
@@ -39,6 +71,13 @@ struct Model {
         if (past.empty()) llama_memory_clear(llama_get_memory(ctx), true);
         auto batch = past.empty() ? llama_batch_get_one(prompt.data(), int(prompt.size()))
                                   : llama_batch_get_one(&past.back(), 1);
+        int8_t all[cap];
+        if (routes) {
+            // Without every output the final layer can omit all but the last prompt row.
+            routes->begin(batch.n_tokens);
+            std::fill_n(all, batch.n_tokens, int8_t(1));
+            batch.logits = all;
+        }
         if (llama_decode(ctx, batch) != 0) std::abort();
         auto logits = llama_get_logits_ith(ctx, -1);
         if (!logits) std::abort();
@@ -57,6 +96,40 @@ struct Model {
 };
 
 static int top(const float *x) { return int(std::max_element(x, x+vocab)-x); }
+static int trace(const char *path, int bits, const std::string &inputs) {
+    std::istringstream data(inputs);
+    Routes captured;
+    Model model(path, &captured);
+    std::string name;
+    int n, m;
+    while (data >> name >> n >> m) {
+        if (n < 1 || m < 1 || n+m > cap) return 4;
+        IDs prompt(n), reference(m);
+        for (auto *seq : {&prompt, &reference})
+            for (auto &id : *seq) if (!(data >> id) || id < 0 || id >= vocab) return 5;
+        for (bool matched : {true,false}) {
+            IDs past;
+            const int limit = matched ? m : cap-n;
+            for (int i=0; i<limit; ++i) {
+                const int in = i ? past.back() : prompt.back();
+                const int prediction = top(model.step(prompt, past));
+                std::printf("STEP\t%s\t%d\t%s\t%d\t%d\t%d\t",name.c_str(),bits,
+                            matched ? "matched" : "free",i,in,prediction);
+                for (size_t j=0; j<captured.ids.size(); ++j) {
+                    if (captured.ids[j] < 0) {
+                        std::fprintf(stderr,"missing router at layer %zu\n",j%48/4);
+                        return 6;
+                    }
+                    std::printf("%s%d",j ? "," : "",captured.ids[j]);
+                }
+                std::putchar('\n');
+                past.push_back(matched ? reference[i] : prediction);
+                if (stop(past.back())) break;
+            }
+        }
+    }
+    return 0;
+}
 static double kl(const float *p, const float *q, int a, int b) {
     double u = 0, v = 0, t = 0;
     for (int i=0; i<vocab; ++i) {
@@ -129,6 +202,15 @@ static int sweep(int count, char **paths) {
     return 0;
 }
 int main(int argc, char **argv) {
+    if (argc==4 && std::strcmp(argv[1],"--routes")==0) {
+        llama_backend_init();
+        std::ostringstream data;
+        data << std::cin.rdbuf();
+        int result=trace(argv[2],8,data.str());
+        if (!result) result=trace(argv[3],4,data.str());
+        llama_backend_free();
+        return result;
+    }
     if (argc>=4 && std::strcmp(argv[1],"--sweep")==0) {
         llama_backend_init();
         int result=sweep(argc-2,argv+2);
