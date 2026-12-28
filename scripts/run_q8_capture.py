@@ -65,6 +65,7 @@ IMAGES = {
     "haidass-row-pair": (278528, "290e40526ac6025584bae260190922561c635fd12b79cdd994eb7ba2186cfc96"),
     "haidass-pair-active": (737280, "073f631c82c3369c3fbf3747cc7cce78a9c6e62e82b33554d1a970a698fbc0da"),
     "haidass-gate-sweep": (2572288, "6392d21170591324ba8ebbc2188f59c5c613ff57ab7a578f3849c7e5dc9d9c6e"),
+    "haidass-consecutive-gate": (2572288, "932897a46683a8c7c0fa9fc8cf9d9db416228d64eb0dfb4598e864426b45770b"),
     "v6-head-stream": (2867200, "dfc6cb37d8f82e69022ec07d5454801c26d97b8c1df4691b5754f48f6386e860"),
     "v6-head-signed-stream": (2867200, "eadabda3a2b201a4149d16d1feeb772cfe631f50966153f018bbfe059ef1dc93"),
     "v6-head-bounded": (2867200, "370c381988f6ee250005f73285f43a3eb5c2af76797979e2935b7f0421434856"),
@@ -370,6 +371,7 @@ class Wire:
                                    b"HRP,END,", b"HRP,FAIL,",
                                    b"HRA,END,", b"HRA,FAIL,",
                                    b"HGS,END,", b"HGS,FAIL,",
+                                   b"HCG,END,", b"HCG,FAIL,",
                                    b"SAVE_DMA_COMPLETE,")):
                     raise ValueError("wrong or unsuccessful guest terminal")
             # Pay for received range rows only. A silent guest never gets
@@ -707,7 +709,7 @@ def run(args, *, session, serial, revision, physical=False):
                       "v6-value-pipeline", "v6-value-block",
                       "v6-value-rsp", "v6-value-a12", "haidass-acc", "haidass-acc-active",
                       "haidass-prefix-row", "haidass-prefix-panel", "haidass-qkv-reuse", "haidass-row-pair",
-                      "haidass-pair-active", "haidass-gate-sweep"):
+                      "haidass-pair-active", "haidass-gate-sweep", "haidass-consecutive-gate"):
             receipt["result"]["timing_usable"] &= physical
         receipt.update(status="complete", evidence=mode + "-capture")
         checkpoint("done")
