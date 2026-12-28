@@ -18,13 +18,21 @@ OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
            "state-window-decode-short", "state-time-decode-short", "state-pack-decode-short",
            "state-pack-loss-decode-short", "state-phase-decode-short", "stage-decode", "word-decode",
            "word-window-decode", "stage-window-decode", "word-decode-short",
-           "word-stage-decode-short", "word-adjacent-decode", "word-bytes-decode")
+           "word-stage-decode-short", "word-adjacent-decode", "word-bytes-decode",
+           "word-pending-decode", "word-pending-decode-short")
 
 
 def edits(option):
     """Return exact, non-overlapping changes for each original Image C source."""
     if option not in OPTIONS:
         raise ValueError(option)
+    if option in ("word-pending-decode", "word-pending-decode-short"):
+        plan = edits("decode-short" if option.endswith("-short") else "decode")
+        cpu = "n64/n64_cic.sv"
+        (read, _), remove = edits("word-decode")[cpu]
+        pending = Path(__file__).with_name("word_pending.svh").read_text().rstrip()
+        plan[cpu] = [(read, pending), remove]
+        return plan
     if option == "word-bytes-decode":
         # Keep both write strobes of the reference bus. The output bus is
         # unobserved on a store, so the two ports can point at separate

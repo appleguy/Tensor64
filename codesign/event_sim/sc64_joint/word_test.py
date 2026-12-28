@@ -9,6 +9,10 @@ from .ledger import check
 from .replay_score import records
 
 
+SEPARATE = ("word-adjacent-decode", "word-bytes-decode",
+            "word-pending-decode", "word-pending-decode-short")
+
+
 def wrapper(body,name):
     mem=body.split("// CPU memory")[1].split("    initial begin")[0]
     bus=body.split("// Bus controller")[1]
@@ -43,10 +47,12 @@ def source(fpga,option,bench_file="word_ram_tb.sv"):
     parts=[p.read_text() for p in sorted((rtl/"serv").glob("*.v"))]
     parts.extend((wrapper(reference,"original_ram"),wrapper(target,"candidate_ram")))
     bench=Path(__file__).with_name(bench_file).read_text()
-    if option in ("word-adjacent-decode", "word-bytes-decode"):
+    if option in SEPARATE:
         parts.append("`define CHECK_OTHER_WORD")
     if option == "word-bytes-decode":
         parts.append("`define CHECK_REQUEST_WRITE")
+    if option.startswith("word-pending-"):
+        parts.append("`define CHECK_PENDING")
     parts.append(bench.replace("// LOCAL_CORE",core))
     check(not any("$readmem" in x for x in parts),"fixture must use only generated words")
     return "\n".join(parts)
@@ -62,7 +68,7 @@ def run(fpga,build,option):
     check(metrics["stores"]==512*16 and metrics["reads"]==metrics["stores"] and
           all(metrics[k]==n for k,n in dict(sw=32,sh=64,sb=128,lw=224,reboots=1).items()),
           "missing test cases")
-    if option in ("word-adjacent-decode", "word-bytes-decode"):
+    if option in SEPARATE:
         probe, = records(text, "SEPARATE", ["other_word_reads"])
         edges = 2 if option == "word-bytes-decode" else 1
         total = metrics["stores"] + sum(metrics[x] for x in ("sw", "sh", "sb"))

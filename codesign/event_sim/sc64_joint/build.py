@@ -14,7 +14,8 @@ original_source = tail.source
 # local memory, MCU decode and (optionally) the PI reservation registers.
 RAM_LEDGER = ("stage-decode", "word-decode", "word-window-decode",
               "stage-window-decode", "word-decode-short", "word-stage-decode-short",
-              "word-adjacent-decode", "word-bytes-decode")
+              "word-adjacent-decode", "word-bytes-decode",
+              "word-pending-decode", "word-pending-decode-short")
 SIGNED_LEDGER = ("stock", "state-pack-decode-short", "state-pack-loss-decode-short",
                  "state-phase-decode-short", *RAM_LEDGER)
 ORIGINAL_LEDGER = (*SIGNED_LEDGER, "state-decode", "state-decode-short",

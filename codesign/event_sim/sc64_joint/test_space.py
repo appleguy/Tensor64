@@ -298,6 +298,16 @@ class TestSpace(unittest.TestCase):
         self.assertIn("if (ram_store) ram[dbus_addr[10:2]] <= ram_merged", rtl)
         self.assertNotIn("if (!ram_store)", rtl)
 
+    def test_pending_write_is_independent_of_reset_and_buffer_size(self):
+        cpu = "n64/n64_cic.sv"
+        full = capacity.edits("word-pending-decode")
+        short = capacity.edits("word-pending-decode-short")
+        self.assertEqual(short, {**capacity.edits("decode-short"), cpu:full[cpu]})
+        text = full[cpu][0][1]
+        self.assertIn("ram[store_index] <= ram_merged", text)
+        self.assertIn("ibus_cycle && !ibus_ack && !ram_store", text)
+        self.assertIn("dbus_cycle && !dbus_ack && dbus_write", text)
+
     def test_separate_byte_writes_keep_the_request_edge(self):
         cpu = "n64/n64_cic.sv"
         source = "\n".join(a for a, _ in capacity.edits("word-decode")[cpu])
