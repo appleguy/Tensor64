@@ -458,11 +458,11 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
         return replace(plan, q6_setup=(plan.q6_setup or 0) if down == 420 else None)
 
     @lru_cache(32000)
-    def run(down,d,phase,hits,shared,owners,indexed,misses,short_rank=None):
+    def run(down,d,phase,hits,shared,owners,indexed,misses,short_ranks=()):
         local_timing=timing if consumer is None else consumer(timing,down)
-        if not native and short_rank is not None:
+        if not native and short_ranks:
             raise ValueError("a variable prefix needs native ownership")
-        bound=v6c.bind_staging(owners,release,short_rank) if native else release
+        bound=v6c.bind_staging(owners,release,short_ranks) if native else release
         service_now=channel(down,d,bound)
         if native:
             if hits or any(shared) or indexed or misses:

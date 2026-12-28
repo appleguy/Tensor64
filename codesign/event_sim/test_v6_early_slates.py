@@ -80,8 +80,8 @@ class Slates(unittest.TestCase):
         owners,jobs,_,slate=e.wide_issue(1,0,valid,{},range(8),front=True,align=True,
                                           edges=e.staging_edges("stage611"))
         before=[tuple(j) for j in jobs]
-        self.assertIsNone(e.trim_fourth(1,range(8),slate,jobs,58366))
-        self.assertEqual(e.trim_fourth(1,range(8),slate,jobs,58367),3)
+        self.assertEqual(e.trim_tails(1,range(8),slate,jobs,58366),())
+        self.assertEqual(e.trim_tails(1,range(8),slate,jobs,58367),(3,))
         self.assertEqual([tuple(j) for j in jobs[:-1]],before[:-1])
         src,n,addr=before[-1]
         self.assertEqual(jobs[-1],[src,n-56,addr])
@@ -89,7 +89,7 @@ class Slates(unittest.TestCase):
         # A different actual order neither moves address owners nor trims the
         # actual rank-four prefix by mistake. A miss has no cold compensation.
         order=tuple(tuple(owners[i]) for i in (3,0,2,1))
-        cut=pack.bind_staging(order,"stage611",0)
+        cut=pack.bind_staging(order,"stage611",(0,))
         self.assertEqual(cut.ends,(555,611,611,611))
         self.assertEqual(pack.bind_staging(order,"stage611").ends,(611,)*4)
         for line in (288,420):
@@ -101,9 +101,17 @@ class Slates(unittest.TestCase):
                 self.assertEqual(sum(n for _,pieces in reads for _,n,_,_ in pieces),
                                  pack.offsets(line)[-1])
         with self.assertRaises(ValueError):
-            pack.bind_staging(((),*order[1:]),"stage611",0)
+            pack.bind_staging(((),*order[1:]),"stage611",(0,))
         with self.assertRaises(ValueError):
-            pack.bind_staging(order,"finish12",0)
+            pack.bind_staging(order,"finish12",(0,))
+        for gap,round_up,target in ((0,True,()),(120000,False,(3,2)),
+                                    (120000,True,(3,2,1)),(300000,True,(3,2,1,0))):
+            jobs=list(before)
+            keys=e.trim_tails(1,range(8),slate,jobs,gap,4,round_up)
+            self.assertEqual(keys,target)
+            bound=pack.bind_staging(tuple(map(tuple,owners[:4])),"stage611",keys)
+            for i,stop in enumerate(bound.ends):
+                self.assertEqual(stop,111+jobs[2*i][1]+jobs[2*i+1][1])
 
     def test_handoff_requires_failed_head_and_preserves_sample_phase(self):
         from . import v6_resource_trace as tr

@@ -232,9 +232,9 @@ class StagedCut(NamedTuple):
     first_bands: int = 0
 
 
-def bind_staging(owners, release, short_rank=None):
+def bind_staging(owners, release, short_ranks=()):
     """Resolve temporary depth-four ownership before pricing a release."""
-    if short_rank is not None and (release!="stage611" or short_rank not in range(4)):
+    if short_ranks and (release!="stage611" or not set(short_ranks)<=set(range(4))):
         raise ValueError("only a live stage611 owner can shorten its last fill")
     if release not in STAGED:
         return release
@@ -242,13 +242,13 @@ def bind_staging(owners, release, short_rank=None):
         raise ValueError("expected four ranks")
     stops=[]
     for rank,hot in enumerate(owners):
-        final=STAGED["stage555"] if rank==short_rank else STAGED[release]
+        final=STAGED["stage555"] if rank in short_ranks else STAGED[release]
         if len(hot)==4 and SLATE[0]<=hot[-1]<SLATE[-1]+PI_PAGE_BYTES:
             if hot[-1]+(final-warm(111)[3])*SECTOR>SLATE[-1]+PI_PAGE_BYTES:
                 raise ValueError("staged extension exceeds arena")
             stops.append(final)
         else:
-            if rank==short_rank:
+            if rank in short_ranks:
                 raise ValueError("cannot shorten a fixed prefix or an unstaged key")
             stops.append(warm(111)[len(hot)])
     return StagedCut(tuple(stops),FIRST_CUT.get(release,0))

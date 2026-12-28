@@ -39,7 +39,9 @@ FUSED=("fused","aligned-fused",*p.v6c.STAGED)
 WIDE=("wide","wide3","wide4","tablewide","aligned","fused","aligned-fused",*p.v6c.STAGED)
 SLAB=256
 POOL=p.px.SLATE
-LIMITS={"trim611":(True,False),"handoff611":(False,True),"budget611":(True,True)}
+# Forecasts eligible for a shorter tail, work after a missed poll, round up.
+LIMITS={"trim611":(1,False,False),"handoff611":(0,True,False),"budget611":(1,True,False),
+        "cascade611":(4,False,False),"cascadehold611":(4,True,False),"fit611":(4,False,True)}
 ISOLATE={"probe4only611":288,"probe6only611":420,**dict.fromkeys(LIMITS,288)}
 TAIL=p.v6c.STAGED["stage611"]-p.v6c.STAGED["stage555"]
 RETRY_SLOTS=12
@@ -267,18 +269,24 @@ def pending_clock(decode,donor):
     return pending,svc
 
 
-def trim_fourth(layer,order,slate,jobs,pending):
-    """Shorten only a newly staged fourth prediction, without changing any address."""
-    key=order[3]
-    if pending<TAIL*SECTOR/p.RATE or (key,3) not in slate:
-        return None
-    end=SOURCES[layer]["bases_by_key"][key]+p.v6c.STAGED["stage611"]
-    pos,=[i for i,(src,n,_) in enumerate(jobs) if src+n==end]
-    src,n,addr=jobs[pos]
-    if n<=TAIL or not POOL[0]<=addr<POOL[-1]+SLAB*SECTOR:
-        raise ValueError("fourth prefix must end inside a temporary command")
-    jobs[pos]=[src,n-TAIL,addr]
-    return key
+def trim_tails(layer,order,slate,jobs,pending,limit=1,round_up=False):
+    """Reduce speculative suffixes in reverse prediction order, keeping all starts."""
+    short=[]
+    marginal=TAIL*SECTOR/p.RATE
+    for key in reversed(order[4-limit:4]):
+        if pending<=0 or (pending<marginal and not round_up):
+            break
+        if (key,3) not in slate:
+            continue
+        end=SOURCES[layer]["bases_by_key"][key]+p.v6c.STAGED["stage611"]
+        pos,=[i for i,(src,n,_) in enumerate(jobs) if src+n==end]
+        src,n,addr=jobs[pos]
+        if n<=TAIL or not POOL[0]<=addr<POOL[-1]+SLAB*SECTOR:
+            raise ValueError("prefix must end inside a temporary command")
+        jobs[pos]=[src,n-TAIL,addr]
+        pending-=marginal
+        short.append(key)
+    return tuple(short)
 
 
 def hint_parts(panel,price):
@@ -352,7 +360,7 @@ def visits(case,donor,names):
     prior=data["owner"]
     lazy=prior[1]
     prep,original_act=prep_plan(data["decode"],case)
-    trim,handoff=LIMITS.get(case,(False,False))
+    trim,handoff,round_up=LIMITS.get(case,(0,False,False))
     if trim or handoff:
         nominal,clock=pending_clock(data["decode"],DONORS[0])
         if handoff:
@@ -395,15 +403,15 @@ def visits(case,donor,names):
                 else:
                     slate=policy_order(chosen,early_k,pages,order)
                     initial_pages,early,admitted=issue(layer,cursor,valid,lazy,slate)
-                short=None
+                short=()
                 early_act,skip=original_act,0
                 visit_prep=prep
                 if layer and (trim or handoff):
                     gap=nominal(layer,live,rows[-1],early)
                     if trim:
-                        short=trim_fourth(layer,early_k,slate,early,gap)
-                        if short is not None:
-                            totals.update(shortened=1)
+                        short=trim_tails(layer,early_k,slate,early,gap,trim,round_up)
+                        if short:
+                            totals.update(shortened=len(short),short_lists=1)
                             gap=nominal(layer,live,rows[-1],early)
                     # The static list and live length permit the handoff. The first
                     # actual HEAD sample must then report an incomplete list.
@@ -417,22 +425,22 @@ def visits(case,donor,names):
                 if tuple(ref["keys"])!=keys:
                     raise ValueError("changed token route")
                 owners=tuple(tuple(initial_pages[k]) for k in keys)
-                short_rank=keys.index(short) if short in keys else None
-                if short_rank is not None:
-                    totals.update(short_hits=1)
-                bound=p.v6c.bind_staging(owners,release,short_rank)
+                short_ranks=tuple(i for i,k in enumerate(keys) if k in short)
+                if short_ranks:
+                    totals.update(short_hits=len(short_ranks))
+                bound=p.v6c.bind_staging(owners,release,short_ranks)
                 depths=tuple(map(len,owners))
                 first=cursor+len(early)
                 phase=p.splits(depths)[first%64]
                 down=DOWNS[layer]
-                args=down,depths,phase,0,(0,0,0,0),owners,0,0,short_rank
+                args=down,depths,phase,0,(0,0,0,0),owners,0,0,short_ranks
                 elapsed,terms,last=run(*args)
                 term_names=FIELDS+p.ACTIVATION_TERMS if down in active_down else FIELDS
                 fields=dict(zip(term_names,terms,strict=True))
                 if down in active_down:
                     projection_tag="dn4" if down==288 else "dn6"
                     totals.update({projection_tag+"_"+k:fields[k] for k in p.ACTIVATION_TERMS})
-                useful=sum(edges[q+1]-edges[q] for k,q in slate if k in keys)-TAIL*int(short_rank is not None)
+                useful=sum(edges[q+1]-edges[q] for k,q in slate if k in keys)-TAIL*len(short_ranks)
                 if case in p.v6c.STAGED:
                     prefix=sum(WARM[pages[k]] for k in keys)
                     if prefix+useful+fields["demand_sectors"]!=4*p.v6c.offsets(down)[-1]//SECTOR:
