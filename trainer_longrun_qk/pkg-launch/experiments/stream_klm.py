@@ -276,8 +276,66 @@ def round_channel_gates(net, qat):
         weight.copy_(qat.fake_w4(weight))
 
 
-def main():
+def load_checkpoint(arm, step, export_sha256, device):
+    """Load the verified native model once for evaluation or an in-memory research fit."""
     from tokenizers import Tokenizer
+
+    compass = arm in COMPASS
+    root = f"/srv/wNVM/t64/{COMPASS[arm][0]}" if compass else f"{RUNS}/{arm}"
+    stage = f"{root}/run/train{step}"
+    receipt = json.loads(read("wrx80", stage + "/receipt.json"))
+    raw = verify(read("wrx80", stage + "/export/model.pt"), export_sha256)
+    state = torch.load(io.BytesIO(raw), map_location="cpu", weights_only=True)
+    del raw
+    validate(arm, step, export_sha256, receipt, state)
+    for key in tuple(os.environ):
+        if key.startswith("T64_"):
+            del os.environ[key]
+    os.environ.update({k: v for k, v in state["env"].items() if k.startswith("T64_")})
+    for flag in ("FLEX_ATTN", "COMPILE_ATTN", "COMPILE_ROUTE", "COMPILE_TAIL", "COMPILE_VISIT", "ROUTE_ALL"):
+        os.environ["T64_" + flag] = "0"
+    os.environ["TORCH_COMPILE_DISABLE"] = "1"
+    l1 = sys.modules["l1"] = ModuleType("l1")
+    l1.__path__ = []
+    l1.recipe_flags = module("l1.recipe_flags", "work/trainer_core/l1/recipe_flags.py",
+                             "bb400d50fbc262e68fe7a11125490a064c35dbad8b26235f885ab4886ebc545d")
+    if compass:
+        model = module("l1.model", "work/trainer_core/l1/model.py",
+                       "51949f7c9d668c46437ef8cd97182bbc725b01c1417148e71fb851e4898be24c",
+                       "7afaa51e2076cd403153ae88803134a1bf7c4c30")
+        token_sha = COMPASS_TOKENIZER
+        token_bytes = read("wrx80", "/srv/wNVM/t64/quality-panel-20261222/tokenizer.json")
+        vocab = SimpleNamespace(size=2048, pad=2048, bos=None, eos=0, lf=199)
+    else:
+        if arm == "s5-gdn2":
+            model = module("l1.model", "work/trainer_core/l1/model.py",
+                           "148798096cfd200af94545db4b92ff97ab4313b69aa7a81924e747273846e24e",
+                           "ac691e680abb26c074ba8a92358664cff98c3ef9")
+        elif arm in ATTENTION_ARMS:
+            model = module("l1.model", "work/trainer_core/l1/model.py",
+                           "39286db5e837bce2ee46a3b2620132dceb667960c167daa85db9f1fe5fd43699",
+                           "958fe953ce3b3e70d0431076333a9b034f029c57")
+        else:
+            model = module("l1.model", "work/trainer_core/l1/model.py",
+                           "76438b632275593b953c4cb9094d80cbc58cc99069615153257affd1525ad6ab")
+        token_sha = TOKENIZER_SHA
+        token_bytes = read("flux", str(TOKENIZER))
+        vocab = SimpleNamespace(size=4100, pad=0, bos=1, eos=2, lf=201)
+    native = module("native_lm_eval", "pkg-launch/experiments/native_lm_eval.py",
+                    "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6",
+                    "35f6b3c8866be2ca63b0721f698b01178d029a34")
+    tok = Tokenizer.from_str(verify(token_bytes, token_sha).decode())
+    if (model.CONTEXT != 512 or tok.get_vocab_size() != vocab.size
+            or tok.decode([vocab.lf], skip_special_tokens=False) != "\n"):
+        raise ValueError("Wrong native vocabulary or context")
+    net = model.R1(gqa=True, grouped=device == "cuda", backend="torch")
+    if getattr(model, "VOCAB", net.embedding.num_embeddings) != vocab.size:
+        raise ValueError("Native head and vocabulary disagree")
+    net.load_state_dict(state.pop("model"), strict=True)
+    return net, tok, vocab, native, model, state, receipt
+
+
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arm", required=True, choices=[*REFINEMENTS, *COMPASS])
     parser.add_argument("--step", required=True, type=int)
@@ -312,58 +370,10 @@ def main():
     compass = args.arm in COMPASS
     if compass and (args.panel not in ("visitor32", "broad64") or args.bare or args.lexical_w4 or args.lexical_w8):
         parser.error("Compass uses the standard Visitor32 or Broad64 comparison")
-    root = f"/srv/wNVM/t64/{COMPASS[args.arm][0]}" if compass else f"{RUNS}/{args.arm}"
-    stage = f"{root}/run/train{args.step}"
-    receipt = json.loads(read("wrx80", stage + "/receipt.json"))
-    raw = verify(read("wrx80", stage + "/export/model.pt"), args.export_sha256)
-    state = torch.load(io.BytesIO(raw), map_location="cpu", weights_only=True)
-    del raw
-    validate(args.arm, args.step, args.export_sha256, receipt, state)
-    for key in tuple(os.environ):
-        if key.startswith("T64_"):
-            del os.environ[key]
-    os.environ.update({k: v for k, v in state["env"].items() if k.startswith("T64_")})
-    for flag in ("FLEX_ATTN", "COMPILE_ATTN", "COMPILE_ROUTE", "COMPILE_TAIL", "COMPILE_VISIT", "ROUTE_ALL"):
-        os.environ["T64_" + flag] = "0"
-    os.environ["TORCH_COMPILE_DISABLE"] = "1"
-    l1 = sys.modules["l1"] = ModuleType("l1")
-    l1.__path__ = []
-    l1.recipe_flags = module("l1.recipe_flags", "work/trainer_core/l1/recipe_flags.py",
-                             "bb400d50fbc262e68fe7a11125490a064c35dbad8b26235f885ab4886ebc545d")
-    if compass:
-        model = module("l1.model", "work/trainer_core/l1/model.py",
-                       "51949f7c9d668c46437ef8cd97182bbc725b01c1417148e71fb851e4898be24c",
-                       "7afaa51e2076cd403153ae88803134a1bf7c4c30")
-        token_sha = COMPASS_TOKENIZER
-        token_bytes = read("wrx80", "/srv/wNVM/t64/quality-panel-20261222/tokenizer.json")
-        vocab = SimpleNamespace(size=2048, pad=2048, bos=None, eos=0, lf=199)
-    else:
-        if args.arm == "s5-gdn2":
-            model = module("l1.model", "work/trainer_core/l1/model.py",
-                           "148798096cfd200af94545db4b92ff97ab4313b69aa7a81924e747273846e24e",
-                           "ac691e680abb26c074ba8a92358664cff98c3ef9")
-        elif args.arm in ATTENTION_ARMS:
-            model = module("l1.model", "work/trainer_core/l1/model.py",
-                           "39286db5e837bce2ee46a3b2620132dceb667960c167daa85db9f1fe5fd43699",
-                           "958fe953ce3b3e70d0431076333a9b034f029c57")
-        else:
-            model = module("l1.model", "work/trainer_core/l1/model.py",
-                           "76438b632275593b953c4cb9094d80cbc58cc99069615153257affd1525ad6ab")
-        token_sha = TOKENIZER_SHA
-        token_bytes = read("flux", str(TOKENIZER))
-        vocab = SimpleNamespace(size=4100, pad=0, bos=1, eos=2, lf=201)
-    native = module("native_lm_eval", "pkg-launch/experiments/native_lm_eval.py",
-                    "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6",
-                    "35f6b3c8866be2ca63b0721f698b01178d029a34")
-    tok = Tokenizer.from_str(verify(token_bytes, token_sha).decode())
-    if (model.CONTEXT != 512 or tok.get_vocab_size() != vocab.size
-            or tok.decode([vocab.lf], skip_special_tokens=False) != "\n"):
-        raise ValueError("Wrong native vocabulary or context")
     device = "cpu" if args.check_cpu else "cuda"
-    net = model.R1(gqa=True, grouped=device == "cuda", backend="torch")
-    if getattr(model, "VOCAB", net.embedding.num_embeddings) != vocab.size:
-        raise ValueError("Native head and vocabulary disagree")
-    net.load_state_dict(state.pop("model"), strict=True)
+    net, tok, vocab, native, model, state, receipt = load_checkpoint(
+        args.arm, args.step, args.export_sha256, device)
+    token_sha = COMPASS_TOKENIZER if compass else TOKENIZER_SHA
     if args.gate_w4 or args.span_cache:
         qat = module("l1.qat", "work/trainer_core/l1/qat.py",
                      "9c78f349185b3e6ab1022a846c5ff5c24436dae1246506a777e2f9256d565a3c",
