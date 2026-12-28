@@ -21,6 +21,8 @@ EXACT32_END = DECODE_END.replace("V6Z", "V6X32")
 EXACT32_FALLBACK = EXACT32_END.replace("image_c", "fallback")
 PROMPT_END = END.replace("V6V", "V6VT")
 PROMPT_FALLBACK = PROMPT_END.replace("image_c", "fallback")
+PAIR_END = END.replace("V6V", "V6XP")
+PAIR_FALLBACK = PAIR_END.replace("image_c", "fallback")
 ORDER = ("ci", "ti", "ta", "ca", "ca", "ta", "ti", "ci")
 PLAN = dict(arms="/".join(ORDER), repeats=2, rows=64, cols=768, bytes=64*24*34,
             cart=0x10081000, dram=0x00600040, cache="cold")
@@ -30,6 +32,8 @@ ORDERED_PLAN = dict(PLAN, arms="ti/ci/si/ni/ta/ca/sa/na/na/sa/ca/ta/ni/si/ci/ti"
 BLOCK_PLAN = dict(PLAN, arms="ci/pi/bi/ca/pa/ba/ba/pa/ca/bi/pi/ci", repeats=1)
 EXACT32_PLAN = dict(PLAN, arms="bi/si/si/bi/ba/sa/sa/ba/bi/si/si/bi", repeats=1)
 PROMPT_PLAN = dict(PLAN, arms="ti/bi/mi/si/ta/ba/ma/sa/sa/ma/ba/ta/si/mi/bi/ti", repeats=1)
+PAIR_PLAN = dict(PLAN, arms="bi/xi/si/pi/ba/xa/sa/pa/pa/sa/xa/ba/pi/si/xi/bi", repeats=1)
+PAIRED = {"V6U": "sm", "V6VT": "sm", "V6XP": "sp"}
 STRINGS = {"mode", "build", "arms", "cache", "impl", "arm"}
 
 
@@ -42,7 +46,7 @@ def read(rows, tag, keys, prefix="V6V"):
 
 
 def sample(rows, i, impl, arm, prefix="V6V", *, read_sp=None):
-    setup = read(rows, "SETUP", "id start cache_end profile_end", prefix) if prefix == "V6VT" else None
+    setup = read(rows, "SETUP", "id start cache_end profile_end", prefix) if prefix in ("V6VT", "V6XP") else None
     c = read(rows, "CASE", "id impl arm first bytes issue work tail total", prefix)
     identity = dict(id=i, impl=impl, arm=arm, first=int(i == 0), bytes=PLAN["bytes"] if arm == "a" else 0)
     if not identity.items() <= c.items():
@@ -66,8 +70,8 @@ def sample(rows, i, impl, arm, prefix="V6V", *, read_sp=None):
     if read_sp is not None:
         c["sp"] = read_sp(rows, c)
     check = read(rows, "CHECK", "id logits logit_bad guard_bad input_bad pi_bad ok", prefix)
-    # V6U and V6VT process paired prompts. V6Y and V6X32 s are single-vector.
-    logits = PLAN["rows"] * (2 if prefix in ("V6U", "V6VT") and impl in ("s", "m") else 1)
+    # Implementation letters are local to each guest. V6X32 s is a single vector.
+    logits = PLAN["rows"] * (2 if impl in PAIRED.get(prefix, "") else 1)
     if check != dict(id=i, logits=logits, logit_bad=0, guard_bad=0, input_bad=0, pi_bad=0, ok=1):
         raise ValueError(f"{prefix} oracle, guards or data failed at {i}")
     return dict(c, stamp=s, pi=pi, check=check)
@@ -97,6 +101,10 @@ def verify_exact32(lines):
 
 def verify_prompt(lines):
     return verify_plan(lines, "V6VT", "v6prm28", PROMPT_PLAN, PROMPT_END, PROMPT_FALLBACK)
+
+
+def verify_pair(lines):
+    return verify_plan(lines, "V6XP", "v6xpr28", PAIR_PLAN, PAIR_END, PAIR_FALLBACK)
 
 
 def verify_plan(lines, prefix, build, expected, end, fallback, *, read_sp=None):
@@ -131,3 +139,4 @@ def verify_plan(lines, prefix, build, expected, end, fallback, *, read_sp=None):
 # V6Y · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.86
 # V6VP · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.94
 # V6X32 · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.216
+# V6XP · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.225

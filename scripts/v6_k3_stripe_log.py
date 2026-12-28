@@ -34,7 +34,7 @@ def _read(rows, tag, keys, *, prefix):
     values = fields(row[2:])
     if row[:2] != [prefix, tag] or list(values) != keys.split():
         raise ValueError(f"missing or invalid {prefix} {tag}")
-    return {k: v if k in ("mode", "part", "arm", "arms", "build") else uint(v, 32)
+    return {k: v if k in ("mode", "part", "arm", "arms", "impl", "impls", "build") else uint(v, 32)
             for k, v in values.items()}
 
 

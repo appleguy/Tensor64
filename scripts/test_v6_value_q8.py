@@ -19,6 +19,7 @@ def receipt(physical=True, *, variant="V6V"):
         "V6VB": ("v6blk28", "ci/pi/bi/ca/pa/ba/ba/pa/ca/bi/pi/ci", 1),
         "V6X32": ("v6x3228", "bi/si/si/bi/ba/sa/sa/ba/bi/si/si/bi", 1),
         "V6VT": ("v6prm28", "ti/bi/mi/si/ta/ba/ma/sa/sa/ma/ba/ta/si/mi/bi/ti", 1),
+        "V6XP": ("v6xpr28", "bi/xi/si/pi/ba/xa/sa/pa/pa/sa/xa/ba/pi/si/xi/bi", 1),
     }[variant]
     cases = order.split("/") * repeats
     emit("BOOT", build=build, memory=8388608, schema=1, cases=len(cases))
@@ -29,7 +30,7 @@ def receipt(physical=True, *, variant="V6V"):
         emit("PROFILE", id=i, mode=mode, boot=boot, data=tuned if physical else boot, restored=boot,
              fast_on=on, fast_end=on, fast_off=off, window=451000, ok=1)
         t = i*500000-80
-        if variant == "V6VT":
+        if variant in ("V6VT", "V6XP"):
             emit("SETUP", id=i, start=(t-910)%2**32, cache_end=(t-310)%2**32, profile_end=(t-50)%2**32)
         emit("CASE", id=i, impl=impl, arm=arm, first=int(i == 0),
              bytes=52224*active, issue=120, work=450000, tail=180, total=450300)
@@ -37,7 +38,8 @@ def receipt(physical=True, *, variant="V6V"):
         pending = active and i%2
         emit("PI", id=i, len=65*active, len_end=85*active, first=active, last=pending, final=0, busy=active,
              busy_lo=450140 if pending else 105*active, idle_hi=450250*active)
-        emit("CHECK", id=i, logits=128 if variant in ("V6U", "V6VT") and impl in "ms" else 64,
+        pair = variant in ("V6U", "V6VT") and impl in "ms" or variant == "V6XP" and impl in "sp"
+        emit("CHECK", id=i, logits=128 if pair else 64,
              logit_bad=0, guard_bad=0, input_bad=0, pi_bad=0, ok=1)
     emit("END", mode=mode, cases=len(cases), errors=0, restored=1)
     return ("\n".join(lines)+"\n").encode()
@@ -119,6 +121,42 @@ class ValuePrompt(unittest.TestCase):
             self.assertIn(src, raw)
             with self.assertRaises(ValueError):
                 runner.logs.verify(self.fixture, raw.replace(src, dst, 1))
+
+
+class ValueExactPair(unittest.TestCase):
+    fixture = "v6-value-exact-pair"
+
+    def test_pair_replay(self):
+        self.assertEqual(runner.IMAGES[self.fixture], (
+            589824, "d1d77f5808154d10c4ab3fb8e2a7d71d75c7f862e8bae66012ef81ca0c44a0a3"))
+        for physical in (False, True):
+            wire = runner.Wire(None, None, self.fixture)
+            wire.text.extend(receipt(physical, variant="V6XP"))
+            r = wire.result(self.fixture, 0)
+            self.assertEqual(r["timing_usable"], physical)
+            self.assertEqual([c["first"] for c in r["cases"]], [1]+[0]*15)
+            self.assertEqual([c["bytes"] for c in r["cases"]], [0]*4+[52224]*8+[0]*4)
+            self.assertEqual([c["check"]["logits"] for c in r["cases"]],
+                             [64, 64, 128, 128]*2+[128, 128, 64, 64]*2)
+            for c in r["cases"]:
+                self.assertEqual([c["setup"][k] for k in ("cache", "profile", "gap")], [600, 260, 50])
+
+    def test_pair_invalid(self):
+        raw = receipt(variant="V6XP")
+        for src, dst in ((b"bi/xi", b"xi/bi"), (b"v6xpr28", b"v6prm28"),
+                         (b"impl=p,arm=i", b"impl=s,arm=i"), (b"first=1", b"first=0"),
+                         (b"SETUP,id=1", b"SETUP,id=0"), (b"cache_end=499610", b"cache_end=499910"),
+                         (b"CHECK,id=1,logits=64", b"CHECK,id=1,logits=128"),
+                         (b"CHECK,id=3,logits=128", b"CHECK,id=3,logits=64"),
+                         (b"V6XP,CHECK", b"V6X32,CHECK"), (b"V6XP,PI", b"V6VT,PI"),
+                         (b"pi_bad=0", b"pi_bad=1")):
+            self.assertIn(src, raw)
+            with self.subTest(src=src), self.assertRaises(ValueError):
+                runner.logs.verify(self.fixture, raw.replace(src, dst, 1))
+        wire = runner.Wire(None, None, self.fixture)
+        wire.text.extend(b"V6XP,FAIL,reason=oracle\n")
+        with self.assertRaisesRegex(ValueError, "unsuccessful guest terminal"):
+            wire.result(self.fixture, 0)
 
 
 class ValueBlock(unittest.TestCase):
@@ -310,3 +348,4 @@ class ValueOrdered(unittest.TestCase):
 # V6Z · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.84
 # V6Y · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.86
 # V6X32 · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.216
+# V6XP · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.225

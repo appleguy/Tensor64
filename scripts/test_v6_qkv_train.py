@@ -7,6 +7,7 @@ import v6_qkv_train_log as qt
 
 
 TARGET = "v6-qkv-train"
+SCHEDULED = "v6-qkv-train-scheduled"
 
 
 def diagnostic(emit, i, arm, start, hits):
@@ -40,25 +41,30 @@ def diagnostic(emit, i, arm, start, hits):
         emit("V", id=i, band=b, lo=tick(lo), hi=tick(hi), work=work)
 
 
-def receipt(physical=True, hits=(1, 0)):
-    lines, emit = packet("V6QT")
+def receipt(physical=True, hits=(1, 0), scheduled=False):
+    lines, emit = packet("V6QTS" if scheduled else "V6QT")
     boot, tuned = 0x03071240, 0x000f0028
     mode = "image_c" if physical else "fallback"
     off, on = (0x5b000000, 0x5b060000) if physical else (0, 0)
     emit("IMAGE", mode=mode, boot=boot, tuned=tuned, fast_raw=off, trace_raw=0x08000000 if physical else 0, ok=1)
-    emit("BOOT", build="v6qt28", memory=8388608, schema=1, cases=10)
-    emit("PLAN", arms="lttltlltlt", diag_first=8, layer=3, live=34, qk=16, v=4, groups=8, lens=24, bytes=611328)
-    for i, arm in enumerate("lttltlltlt"):
-        start = ((i-8)*50000-12000) % 2**32
+    arms = "llllllllttttttttlltt" if scheduled else "lttltlltlt"
+    diag = 16 if scheduled else 8
+    extra = {"impls": "bssbsbbsbssbsbbsbsbs"} if scheduled else {}
+    emit("BOOT", build="v6qts28" if scheduled else "v6qt28", memory=8388608, schema=1, cases=len(arms))
+    emit("PLAN", arms=arms, **extra, diag_first=diag, layer=3, live=34, qk=16, v=4, groups=8, lens=24, bytes=611328)
+    for i, arm in enumerate(arms):
+        start = ((i-diag)*50000-12000) % 2**32
         emit("PROFILE", id=i, mode=mode, boot=boot, data=tuned if physical else boot, restored=boot,
              fast_on=on, fast_end=on, fast_off=off, window=31000, ok=1)
-        a, b = hits if arm == "l" else (0, 0)
-        emit("CASE", id=i, arm=arm, diag=int(i>=8), start=start, end=(start+30000) % 2**32, lens=24,
+        impl = {"impl": extra["impls"][i]} if scheduled else {}
+        current = hits[::-1] if impl.get("impl") == "s" else hits
+        a, b = current if arm == "l" else (0, 0)
+        emit("CASE", id=i, arm=arm, **impl, diag=int(i>=diag), start=start, end=(start+30000) % 2**32, lens=24,
              bytes=611328, qk_mask="0xffff", v_mask=15, o_ready=1, v1_hit=a, v3_hit=b)
-        if i >= 8:
-            diagnostic(emit, i, arm, start, hits)
+        if i >= diag:
+            diagnostic(emit, i, arm, start, current)
         emit("CHECK", id=i, raw_bad=0, qk_bad=0, v_bad=0, bytes_bad=0, guard_bad=0, dmem_bad=0, ok=1)
-    emit("END", mode=mode, cases=10, errors=0, restored=1)
+    emit("END", mode=mode, cases=len(arms), errors=0, restored=1)
     return ("\n".join(lines)+"\n").encode()
 
 
@@ -92,6 +98,43 @@ class Train(unittest.TestCase):
                 self.assertEqual([x["total"] for x in r["cases"]], [30000]*10)
                 self.assertEqual([len(x["pi"]) for x in r["cases"]], [0]*8+[24, 24])
 
+    def test_scheduled_and_controls(self):
+        self.assertEqual(runner.IMAGES[SCHEDULED], (
+            1359872, "7d67fa8c1249c91dc6dd568244c916f78d73def7404fc8b5462ffe3e76963aec"))
+        for physical in (True, False):
+            raw = receipt(physical, scheduled=True)
+            self.assertEqual(len(raw.splitlines()), 240)
+            wire = runner.Wire(None, None, SCHEDULED)
+            wire.text.extend(raw)
+            r = wire.result(SCHEDULED, 0)
+            self.assertEqual(r["timing_usable"], physical)
+            self.assertEqual(r["measured_ids"], list(range(16)))
+            self.assertEqual(r["diagnostic_ids"], [16, 17, 18, 19])
+            self.assertEqual([c["arm"]+c["impl"] for c in r["cases"][16:]], ["lb", "ls", "tb", "ts"])
+            self.assertEqual([(c["v1_hit"], c["v3_hit"]) for c in r["cases"][16:18]], [(1, 0), (0, 1)])
+            self.assertEqual([len(c["pi"]) for c in r["cases"]], [0]*16 + [24]*4)
+            self.assertEqual([c["total"] for c in r["cases"]], [30000]*20)
+        with self.assertRaises(ValueError):
+            runner.logs.verify(TARGET, raw)
+        with self.assertRaises(ValueError):
+            runner.logs.verify(SCHEDULED, receipt())
+
+    def test_scheduled_invalid(self):
+        raw = receipt(scheduled=True)
+        for src, dst in ((b"v6qts28", b"v6qt28"), (b"impls=bssb", b"impls=sbsb"),
+                         (b"diag_first=16", b"diag_first=8"), (b"arm=l,impl=s", b"arm=l,impl=b"),
+                         (b"arm=t,impl=s", b"arm=l,impl=s"), (b"v_mask=15", b"v_mask=14"),
+                         (b"V6QTS,PI", b"V6QT,PI"), (b"PI,id=19,seq=5", b"PI,id=19,seq=4"),
+                         (b"V6QTS,QK,id=18", b"V6QTS,QK,id=17"), (b"work=350", b"work=450"),
+                         (b"v_bad=0", b"v_bad=1"), (b"restored=1\n", b"restored=0\n")):
+            self.assertIn(src, raw)
+            with self.subTest(src=src), self.assertRaises(ValueError):
+                runner.logs.verify(SCHEDULED, raw.replace(src, dst, 1))
+        wire = runner.Wire(None, None, SCHEDULED)
+        wire.text.extend(b"V6QTS,FAIL,reason=oracle\n")
+        with self.assertRaisesRegex(ValueError, "unsuccessful guest terminal"):
+            wire.result(SCHEDULED, 0)
+
     def test_invalid(self):
         raw = receipt()
         for src, dst in ((b"v6qt28", b"v6kvc28"), (b"layer=3", b"layer=4"),
@@ -115,3 +158,4 @@ class Train(unittest.TestCase):
 
 
 # Author · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.216
+# V6QTS · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.225
