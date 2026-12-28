@@ -99,16 +99,19 @@ def seam_control():
                 negative=1)
 
 
-def rank(down, slot, *, phase=0, pause=1000, serial=0):
+def rank(down, slot, *, phase=0, pause=1000, serial=0, rank_index=0, release="logical"):
     width, addresses = slots("stable213")
     hot = () if slot < 0 else (addresses[slot],)
-    jobs = tuple(Write(a, count, 7000+s) for a, s, count in scratch_jobs(down, width, len(hot)))
+    policy = dict(rank=rank_index, release=release)
+    jobs = tuple(Write(a, count, 7000+s)
+                 for a, s, count in scratch_jobs(down, width, len(hot), **policy))
     pieces = tuple(Read(a, size, need, 7000*SECTOR+x, 0, slot, band)
-                   for band, (need, parts) in enumerate(rank_plan(down, width, hot))
+                   for band, (need, parts) in enumerate(rank_plan(down, width, hot, **policy))
                    for a, size, _, x in parts)
     kind = "q4" if down == 288 else "q6"
     label = "cold" if slot < 0 else f"s{slot}"
-    return Plan(f"{kind}_{label}_p{phase}_w{pause}_s{serial}", jobs, pieces, pause, phase, serial)
+    suffix = "" if (rank_index, release) == (0, "logical") else f"_r{rank_index}_{release}"
+    return Plan(f"{kind}_{label}_p{phase}_w{pause}_s{serial}{suffix}", jobs, pieces, pause, phase, serial)
 
 
 def recorded_joint(data, chunk):

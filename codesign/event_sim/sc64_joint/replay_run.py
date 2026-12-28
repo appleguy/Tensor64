@@ -9,7 +9,7 @@ import subprocess
 from .traffic import plans
 
 
-def run(build, plan, costs=None):
+def run(build, plan, costs=None, *, follow=None):
     plan_name = plan.name + ".plan"
     log = plan.name + ".log"
     runline = shlex.join(["./Vtb_chip", "+DIGEST=/dev/null", "+LIMIT=125000000",
@@ -19,6 +19,11 @@ def run(build, plan, costs=None):
         if (build / schedule).read_text() != costs:
             raise ValueError("wrong card service schedule")
         runline += " " + shlex.quote("+COST=" + schedule)
+    if follow is not None:
+        enabled, retained = follow
+        if costs is None or enabled not in (0, 4) or retained not in range(101) or (not enabled and retained):
+            raise ValueError("invalid continuation stimulus")
+        runline += f" +FOLLOW={enabled} +RETAIN_PCT={retained}"
     if (build / plan_name).read_text() != plan.manifest():
         raise ValueError(f"wrong plan for {plan.name}")
     # Report the native file's completion marker even when an SMB reader

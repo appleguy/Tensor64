@@ -1,6 +1,7 @@
 """Small self-contained controls for the variable traffic chip fixture."""
 import unittest
 
+from .chains import read_chain, trials
 from .paced import card_costs, schedule
 from .replay_score import decode
 from .traffic import Plan, Read, Write, legacy, prefix, rank, seam_control
@@ -31,6 +32,22 @@ class TestTraffic(unittest.TestCase):
         self.assertEqual(len(q.reads), 114)
         self.assertEqual(sum(r.size for r in q.reads), 64*104448)
         self.assertEqual(sum(w.sectors for w in q.writes), 3*2448)
+
+    def test_native_releases(self):
+        for d, tail in ((288, [187, 148, 148, 74]), (420, [218, 210, 210, 105])):
+            base = rank(d, 125).check()
+            recut = rank(d, 125, rank_index=3, release="d-complete").check()
+            self.assertEqual([w.sectors for w in recut.writes[-4:]], tail)
+            self.assertEqual(base.writes[:-4], recut.writes[:-4])
+            self.assertEqual([r._replace(need=0) for r in base.reads],
+                             [r._replace(need=0) for r in recut.reads])
+            self.assertNotEqual(base.reads, recut.reads)
+        cases = list(trials())
+        self.assertEqual(len({p.name for _, p, _, _ in cases}), 48)
+        gap = cases[-1][1].writes
+        self.assertEqual(gap[0].lba+112, gap[1].lba)
+        with self.assertRaises(ValueError):
+            read_chain(base, "", (4, 50))
 
     def test_invalid_ownership(self):
         for r in (Read(0, 512, 0, 0), Read(0, 1536, 1, 0), Read(0, 512, 1, 512),
