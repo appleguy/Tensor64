@@ -26,7 +26,7 @@ static FATFS fs;
 static struct inv_scan scan;
 static bool available, attempted, ready, limited;
 static unsigned denied;
-static uint64_t deadline;
+static uint64_t deadline, next_status;
 static _Alignas(16) uint8_t bounce[INV_SECTOR*INV_BATCH];
 
 static bool wait_sc(uint32_t *result)
@@ -65,9 +65,14 @@ static bool sectors_read(void *ctx, uint32_t lba, unsigned count, void *dst)
         return false;
     uint8_t *out=dst;
     while (count) {
-        if (get_ticks_ms()>=deadline) {
+        const uint64_t now=get_ticks_ms();
+        if (now>=deadline) {
             limited=true;
             return false;
+        }
+        if (now>=next_status) {
+            next_status=now+1000;
+            t64_status_update(&(t64_status_data){.phase="VERIFY",.reason="READ ONLY"});
         }
         const unsigned take=count<INV_BATCH ? count : INV_BATCH;
         if (!sc_command('I',lba,0) || !sc_command('s',SC_BUFFER,take))
@@ -305,6 +310,11 @@ int main(void)
     t64_status_idle(NULL,ROM,T64_BUILD_SHA,ok ? "READ ONLY OK" : "INVENTORY FAILED");
     for (;;) {
         sc64aux_poll();
+        const uint64_t now=get_ticks_ms();
+        if (now>=next_status) {
+            next_status=now+1000;
+            t64_status_idle(NULL,ROM,T64_BUILD_SHA,ok ? "READ ONLY OK" : "INVENTORY FAILED");
+        }
         wait_ms(10);
     }
 }

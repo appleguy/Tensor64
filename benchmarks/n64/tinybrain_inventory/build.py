@@ -59,7 +59,7 @@ def run():
         make("host", content=source(UNITS["inventory"]) + source(HERE / "test_inventory.c"))
         return
 
-    mac("test", "!", "-e", ROM)
+    mac(f"test ! -e {ROM} || test -w {ROM}")
     paths = [str(p.name) for p in HERE.iterdir() if p.suffix in {".c", ".h", ".py"} or p.name == "Makefile"]
     rev = git("log", "-1", "--format=%H", "--", ".").strip()
     if git("status", "--porcelain", "--", *paths):
