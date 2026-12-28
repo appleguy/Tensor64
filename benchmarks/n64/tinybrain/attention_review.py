@@ -56,7 +56,8 @@ def public_pair(name, path, rows):
     elif name == "direct":
         items = direct({k: r["arms"]["v6"] for k, r in rows.items()}, affine(path))
     else:
-        prompts = {k: r["prompt"].removeprefix("Question: ").removesuffix("\nAnswer:")
+        prompts = {k: r["prompt"].removeprefix("Question: ").removesuffix("\nAnswer:").replace(
+                       "\nQuestion: ", " Question: ")
                    for k, r in rows.items()}
         items = dense(json.loads(path.read_bytes()), prompts)
     if items.keys() != rows.keys():
@@ -70,12 +71,24 @@ def public_pair(name, path, rows):
 
 def add_klm(name, paths, rows, panel):
     limit = 12 if panel == "span" else 40
-    if name == "klm-base":
+    if name in ("klm-base", "klm-suffix"):
         items = json.loads(paths[0].read_bytes())
         found = {r["id"]: r for r in items if r["id"] in rows}
         if found.keys() != rows.keys() or len({r["id"] for r in items}) != len(items):
             raise ValueError("Incomplete or duplicate public KLM replies")
-        answers = {k: public(dict(r, mode="base"), cap=limit) for k, r in found.items()}
+        answers = {}
+        for k, r in found.items():
+            if name == "klm-base":
+                rows[k]["klm_start"] = r["prompt_ids"], r["ids"]
+                answers[k] = public(dict(r, mode="base"), cap=limit)
+            else:
+                if (rows[k]["klm_start"] != (r["prompt_ids"], [201]) or r["ids"][:1] != [201]
+                        or r["saved_prefix_ids"] != 1 or not r["text"].startswith("\n")):
+                    raise ValueError("Suffix must start from the exact saved LF")
+                a = public(dict(r, mode="base", ids=r["ids"][1:], text=r["text"][1:]), cap=limit-1)
+                if a["generated"] + a["prompt"] + 1 > 128:
+                    raise ValueError("Suffix outside context")
+                answers[k] = dict(a, generated=a["generated"] + 1, header=1)
     else:
         answers = {}
         identity = None
@@ -189,7 +202,8 @@ def main():
         name, value = spec.split("=", 1)
         if name in next(iter(rows.values()))["arms"]:
             p.error("Duplicate model")
-        if name in ("haidass", "v6", "direct") and args.panel == "support":
+        if ((name in ("haidass", "v6", "direct") and args.panel == "support")
+                or (name == "haidass" and args.panel == "binding")):
             public_pair(name, Path(value), rows)
         else:
             add_klm(name, [Path(s) for s in value.split(",")], rows, args.panel)

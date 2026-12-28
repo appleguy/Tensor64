@@ -1,12 +1,42 @@
 """Synthetic grading and cost examples. No checkpoints or live prompt data."""
+import json
 import unittest
+from unittest.mock import Mock
 
-from attention_review import capped, results
+from attention_review import add_klm, capped, public_pair, results
 from haidass_support_review import known
 from klm_visitor_review import native, public, record, score
 
 
 class TestAttentionReview(unittest.TestCase):
+    def test_resumed_newline_is_kept_in_total_budget(self):
+        def score(name, obj):
+            path = Mock()
+            path.read_bytes.return_value = json.dumps([obj]).encode()
+            add_klm(name, [path], rows, "support")
+        rows = {"a": {"arms": {}}}
+        base = dict(id="a", prompt_ids=[10]*88, ids=[201], end="lf", text="\n", terminal_id=201)
+        score("klm-base", base)
+        suffix = dict(base, ids=[201, 24, 917], text="\nblue.\n", terminal_id=917, saved_prefix_ids=1)
+        score("klm-suffix", suffix)
+        answer = rows["a"]["arms"]["klm-suffix"]
+        self.assertEqual((answer["generated"], answer["text"], answer["header"]), (3, "blue.", 1))
+        for bad in (dict(suffix, prompt_ids=[4]*88), dict(suffix, ids=[28, 24, 917]),
+                    dict(suffix, ids=[201] + [24]*39 + [917])):
+            with self.assertRaises(ValueError):
+                score("klm-suffix", bad)
+
+    def test_haidass_binding_keeps_question_and_drops_only_outer_answer(self):
+        text = "Her cup is red. Question: Which color?"
+        rows = {"binding-0-x": {"prompt": text.replace(" Question:", "\nQuestion:") + "\nAnswer:", "arms": {}}}
+        entry = dict(id="binding-0-x", prompt=text, mode="chatml", prompt_ids=[9]*44,
+                     prefix=f"<|im_start|>user\n{text}<|im_end|>\n<|im_start|>assistant\n",
+                     budget=84, ids=[16, 36801], end="stop", terminal_id=36801, text="Red<|im_end|>")
+        file = Mock()
+        file.read_bytes.return_value = json.dumps([entry]).encode()
+        public_pair("haidass", file, rows)
+        self.assertEqual(rows["binding-0-x"]["arms"]["haidass"]["text"], "Red")
+
     def test_full_and_short_keep_misses_and_reprice_decisions(self):
         rows = {}
         for swap in (0, 1):
