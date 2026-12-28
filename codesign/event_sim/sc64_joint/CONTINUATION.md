@@ -294,4 +294,12 @@ python3 -B -m "$P.landing_frame_score" "$ROOT" "$B" "$OUT"
 
 [landing_frame.py](landing_frame.py) consumes the paired A12 landing archive, verifies every Q/K/V/O piece against its actual 128 KiB page cuts and places the last-consumer Q0 read and W8 call in their original intervals. It admits only the W8-owned piece as a prejoined reservation. Each remaining piece still issues on the body calendar. [landing_frame_score.py](landing_frame_score.py) checks the last PI beat and caller's join time before each list. Q0 must fit the previous consumer including lead and join for a zero spill. W8 must complete by the planned first status check. This tests a scheduled PI source, without a model of CPU caches, RSP contention or destination ownership in RDRAM. All clocks except the plan Count are 100 MHz. The table keeps each hint wall and scheduled interval once. Use `in_front` for the interval between the prior PI join and first list write after fixture markers are removed.
 
+### Compare retries at the same file sector after a shortened hint
+
+```sh
+python3 -B -m codesign.event_sim.sc64_joint.return_retry "$ROOT" "$B" "$OUT" --run
+```
+
+Use the continuous stock model and the same A12 landing archive. The [driver and scorer](return_retry.py) choose the descriptor separately for each schedule by the expert file address. Each run isolates a single layer with the original ring phase. Offset 555 changes from a sector in the last staging job to the first sector of demand. The earlier and later ACKs remain fixed. Delays run to the last joined PI and use each schedule’s clean layer as the reference. A retained payload order can cease to describe the planned guest if a retry changes the activation decision. Inspect `matched` before using a timing delta. The tests cover one-shot corruption and missing-data stimuli. They do not estimate error frequency.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25

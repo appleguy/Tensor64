@@ -88,4 +88,16 @@ python3 -B -m codesign.event_sim.sc64_joint.state_edges "$WINDOWS" "$FRAME" "$TA
 
 Use results from the independent Q4 layers, the unbroken Q4 frame and [paired attention frames](CONTINUATION.md). The [decoder](state_edges.py) uses fast-mode final-block edges, no continuation and no stopped clock. It consumes time-only entries between recorded states. A true same-cycle fall of both busy flags is a single change. Separate changes can share a 320 ns timestamp. Full frames also check the exact recorded sequence against the monitored input. The independent layers lack that monitor and use the original receive and collection strobes to infer the terminal edge. Lag fields are 100 MHz clocks after the last busy indication falls.
 
+### Long SD timestamps in the upper 8 KiB
+
+Use `state-time-decode-short --dq-pads` with PAR start 1 and the same capacity option and pads on the `--replay --ledger` build. Exercise the ordinary mock, cancel, recovery and joint modes as above. Then supply the two complete release controls from [frame.py](frame.py) and [landing_frame.py](landing_frame.py) as directories Q4 and LANDING.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.time_frame" "$ROOT" "$BUILD"
+python3 -B -m "$P.time_frame" "$ROOT" "$BUILD" --score "$Q4" "$LANDING" "$OUT"
+```
+
+[time_frame.py](time_frame.py) checks both 0x540B and 0x548B against the corresponding release PI, list and SDRAM events. The latter uses 15-bit elapsed times in units of 320 ns and starts at byte 0x1004. The initial zero marker must return status 0x8804. On the 16-bit header, bit 15 tags a marker with unrestricted value. When clear, the value is either the low four SD bits or 0x0010 for time only. Add the low 15 header bits for both. A time pad becomes due at 32752 ticks. A full or lost indication invalidates claims past the last captured record. Read the final index and flags before disarming. Do not free or change any captured buffer bytes before reading the records. An older recorder ignores this selection bit and must be recognized by its different initial index.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
