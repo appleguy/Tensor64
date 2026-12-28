@@ -160,7 +160,14 @@ def early_slots(polls, prep, name, need):
 
 
 def prefetch(source, row, trace, *, fallback_period=None):
-    layer = bind(source, row["layer"], release_mode=e.release_for(trace["policy"]),
+    policy = trace["policy"]
+    if "+" in policy or "__" in policy:
+        policy, _ = e.configuration(policy)
+    release = e.release_for(policy)
+    # Initial temporary homes need not be adjacent, even with four warm pages.
+    if not row["layer"] and release in e.p.v6c.STAGED:
+        release = "taper888-fused"
+    layer = bind(source, row["layer"], release_mode=release,
                  fallback_period=fallback_period)
     jobs = source["early_jobs"]
     early = len(jobs)

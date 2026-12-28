@@ -16,6 +16,13 @@ task automatic strip_suite;
         phase<0 || phase>=64 || count<0 || count>144 || rows<308 || rows>350 ||
         wall<1 || wall>100000000 || checks<0)
         $fatal(1,"invalid signed strip header");
+    // Initialize only the pre-existing decode data, before any simulated PI.
+    if ($value$plusargs("HANDOFF=%s",fname)) begin
+        handoff_file=$fopen(fname,"r");
+        if (!handoff_file) $fatal(1,"missing decode data");
+        frame_load(handoff_file);
+        handoff_phase=phase;
+    end
     // CMD17s place the empty queue at the inherited cursor without changing
     // the CMD18 stop index, resident signed head or stable213 destinations.
     card.lat=500; card.gap=4; card.ncr=5; GAPNS=450;
@@ -56,7 +63,7 @@ task automatic strip_suite;
     sent=0; observed=0; groups=0; reads=0; slip=0; bytes=0;
     nread=0; nbad=0; minfill=99;
     card.use_service=1;
-    rp_trace_begin(11);
+    if (!handoff_file) rp_trace_begin(11);
     rp_origin=cyc; rp_live=1; frame_mode=1;
     $display("SSTART,%0d,%0d,%0d,%0d,%0d",rp_origin,phase,count,wall,checks);
     for (ld_action=0;ld_action<rows;ld_action++) begin
@@ -132,6 +139,14 @@ task automatic strip_suite;
         dut.sd_dma_scb.busy || dut.sd_scb.dat_busy || dut.sd_scb.clock_stop ||
         dut.sd_list_inst.head!=((phase+count)&63))
         $fatal(1,"incomplete strip transaction");
+    if (handoff_file) begin
+        // No recorder, verification sweep, reset or rearming between stages.
+        frame_jobs=count;
+        handoff_tail=tail_ticks;
+        ledger_suite();
+        $display("HANDOFF_OK");
+        return;
+    end
     rp_trace_finish(11);
     // Read all filled bytes after the timed interval and capture are over.
     // Split exactly at each 128 KiB page edge. No extra TAIL or reset.

@@ -53,8 +53,8 @@ def backing(layers):
     return cold, hot
 
 
-def render(windows, after):
-    cold, hot = backing([x.layer for x in windows])
+def render(windows, after, *, initial=None):
+    cold, hot = backing([x.layer for x in windows]) if initial is None else initial
     rows = [(len(windows),len(cold),len(hot),after), *cold, *hot]
     result = [" ".join(map(str,r))+"\n" for r in rows]
     for x in windows:

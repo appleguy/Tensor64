@@ -49,7 +49,7 @@ class Layer:
 
 
 def carry_brackets(x, carried, preparation):
-    """Resolve host lead and join around either a normal carry or V6AD activation."""
+    """Recover the launch and final join cost around independent host work."""
     at, end = x["issue"], x["joined"]
     if x.get("overlap") == "activation":
         lo, hi = x["activation"]
@@ -59,6 +59,20 @@ def carry_brackets(x, carried, preparation):
               and (x["rank"],lo,hi) in preparation and at <= wire <= lo < hi <= end
               and wire < finish == x["finish"] <= end, "invalid activation brackets")
         return ticks(wire)-ticks(at),ticks(end)-ticks(max(hi,finish))
+    if "probe" in x or x.get("overlap") == "row_low":
+        wire, finish = x["wire"]
+        start, work = x["issue_span"]
+        join, stop = x["join_span"]
+        check(start == at <= wire <= work < join < stop == end and
+              wire < finish == x["finish"] <= join, "invalid row carry brackets")
+        if "probe" in x:
+            sample, read = x["probe"]
+            check(x["overlap"] == "high" and x["part"] == 1 and
+                  work < sample < read <= join and x["probe_idle"] == (finish <= sample)
+                  and (not x["probe_idle"] or read == join), "invalid row probe")
+        else:
+            check(x["part"] == 0, "wrong row suffix")
+        return ticks(wire)-ticks(at),ticks(end)-ticks(join)
     _, size, lead_to_len, lead, work = carried[at]
     check(size == x["size"] and x["wire"] == [at+lead_to_len,x["finish"]], "wrong carry")
     before = ticks(x["wire"][0])-ticks(at)

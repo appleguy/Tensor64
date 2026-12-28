@@ -66,16 +66,25 @@ task ledger_suite;
     bit demand_only;
     int capture;
     capture=-1;
-    frame_mode=$test$plusargs("FRAME");
+    frame_mode=handoff_file!=0 || $test$plusargs("FRAME");
+    if (handoff_file) capture=0;
     if ($value$plusargs("RAM_TRACE=%d",capture) && !(capture inside {0,11})
         && !(frame_mode && (capture==75 || capture==139))) $fatal(1,"invalid layer trace configuration");
     if (frame_mode && (capture<0 || follow_mode || $test$plusargs("FAIL_JOB=") ||
         $test$plusargs("FIXED"))) $fatal(1,"invalid frame controls");
-    if (!$value$plusargs("LD=%s", fname)) $fatal(1,"missing layer");
-    f = $fopen(fname,"r");
-    if (!f) $fatal(1,"unreadable layer");
-    frame_layers=1;
-    if (frame_mode) frame_load(f);
+    if (handoff_file) begin
+        if (capture || frame_after || frame_layers!=12 || card.cmds!=handoff_phase+2*frame_jobs)
+            $fatal(1,"invalid live handoff");
+        f=handoff_file;
+        tail_ticks=handoff_tail;
+        $display("FHANDOFF,%0d,%0d,%0d,%0d",cyc,frame_jobs,card.cmds,dut.sd_list_inst.head);
+    end else begin
+        if (!$value$plusargs("LD=%s", fname)) $fatal(1,"missing layer");
+        f = $fopen(fname,"r");
+        if (!f) $fatal(1,"unreadable layer");
+        frame_layers=1;
+        if (frame_mode) frame_load(f);
+    end
     for (frame_index=0; frame_index<frame_layers; frame_index++) begin
     if (frame_mode) begin
         if (rp_streak || rp_live || rp_in) $fatal(1,"unfinished previous layer");
@@ -105,7 +114,7 @@ task ledger_suite;
         card.paid < 0 || card.paid > 100 || (!follow_mode && card.paid))
         $fatal(1, "invalid ledger header");
     card.lat = 500; card.gap = 4; card.ncr = 5; GAPNS = 450;
-    if (frame_index==0) begin
+    if (frame_index==0 && !handoff_file) begin
         rset(6,0); rset(16,3); n64_reset = 1; #5000; unlock(); arm(6);
         prior = cyc;
         pw32(32'h1fff_0050, 32'h5353);
@@ -114,10 +123,10 @@ task ledger_suite;
     // Align the starting ring position via isolated, ordinary CMD17s.
     // With a leading list the cursor here is the start of that list.
     if (frame_mode) begin
-        if (ld_primed!=(frame_jobs&63) || dut.sd_list_inst.head!=ld_primed ||
+        if (ld_primed!=((frame_jobs+handoff_phase)&63) || dut.sd_list_inst.head!=ld_primed ||
             frame_jobs+rp_n>528 || card.stops!=frame_jobs)
             $fatal(1,"frame cursor lost");
-        if (!frame_index) frame_arm(capture);
+        if (!frame_index && !handoff_file) frame_arm(capture);
     end else if (ld_primed) begin
         for (int j=0;j<ld_primed;j++) begin
             lba_[j] = 800000+2*j; cnt_[j] = 1;
@@ -158,7 +167,7 @@ task ledger_suite;
     rr_arm();
     if (frame_mode) begin
         if (frame_quiet>0) #(10*frame_quiet);
-        pwr(32'h1fff_001e, 16'('h6201+2*frame_index));
+        if (!handoff_file) pwr(32'h1fff_001e, 16'('h6201+2*frame_index));
         $display("FOPEN,%0d,%0d,%0d",frame_index,frame_quiet,frame_jobs);
     end else if (capture>=0) rp_trace_begin(capture);
     card.use_service = 1;
@@ -262,13 +271,18 @@ task ledger_suite;
         dut.sd_scb.clock_stop || dut.sd_list_inst.carried) $fatal(1,"invalid layer completion");
     if (frame_mode) begin
         frame_jobs+=rp_n;
-        pwr(32'h1fff_001e, 16'('h6202+2*frame_index));
+        if (!handoff_file) pwr(32'h1fff_001e, 16'('h6202+2*frame_index));
         $display("FEND,%0d,%0d,%0d",frame_index,cyc,frame_jobs);
     end else if (capture>=0) rp_trace_finish(capture);
     if (frame_mode) $display("LEDGER_OK");
     end
     $fclose(f);
-    if (frame_mode) frame_read(capture);
+    if (handoff_file) begin
+        if (card.cmds!=handoff_phase+2*frame_jobs || card.stops!=frame_jobs ||
+            dut.sd_list_inst.head!=((handoff_phase+frame_jobs)&63))
+            $fatal(1,"incorrect handoff cursor");
+        $display("FRETURN,%0d,%0d,%0d,%0d",cyc,card.stops,card.cmds,dut.sd_list_inst.head);
+    end else if (frame_mode) frame_read(capture);
     pw32(32'h1fff_0050,0);
     arm(0);
     if (frame_mode) $display("FRAME_OK");

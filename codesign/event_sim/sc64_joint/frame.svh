@@ -2,6 +2,9 @@
 // The guest pays for markers. No activity on the memory model between
 // layers other than the actual controller and the PI master.
 bit frame_mode;
+// +HANDOFF passes the live ring from the signed first readout to decode.
+// Only the host-side file and stopwatch cross here. The DUT stays running.
+int handoff_file=0, handoff_phase=0, handoff_tail;
 int frame_layers, frame_index, frame_quiet, frame_after, frame_tail;
 int frame_first, frame_jobs=0;
 logic [3:0] frame_sd;
