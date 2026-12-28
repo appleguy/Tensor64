@@ -12,7 +12,7 @@ ARMS = ("native", "byte", "narrow", "wide", "key_only", "value_only",
 CACHE_KIB = (1536,816,816,816,1176,1176,816,792,816,864)
 
 
-def remote_kv(build, workers, test):
+def remote_kv(build, workers, test, selected):
     exe = compile_probe(build, sanitize=test)
     cmd = ["nice","-n","10",f"/proc/self/fd/{exe}"]
     try:
@@ -27,6 +27,8 @@ def remote_kv(build, workers, test):
             cases[name]=list(map(int,ids))
         if len(cases)!=23:
             raise ValueError("Unexpected prompt count")
+        if selected:
+            cases={name:cases[name] for name in selected}
 
         def one(name):
             prompt=cases[name]
@@ -40,11 +42,11 @@ def remote_kv(build, workers, test):
                 generated=list(map(int,free.split(',')))
                 if mode==0:
                     gold=generated
-                    assert len(gold)==129-len(prompt) or gold[-1] in STOP
+                    assert len(gold)==128-len(prompt) or gold[-1] in STOP
                     if name in saved:
-                        assert gold==[int(s[6]) for s in saved[name]][:129-len(prompt)]
+                        assert gold==[int(s[6]) for s in saved[name]][:128-len(prompt)]
                 assert int(index)==mode and len(gold)==len(matched)==int(steps)
-                assert len(generated)==129-len(prompt) or generated[-1] in STOP
+                assert len(generated)==128-len(prompt) or generated[-1] in STOP
                 diffs=[j for j,(a,b) in enumerate(zip(matched,gold)) if a!=b]
                 assert len(diffs)==int(changed) and (diffs or [-1])[0]==int(first)
                 assert (generated==gold)==(not diffs)
@@ -62,9 +64,23 @@ def remote_kv(build, workers, test):
         os.close(exe)
 
 
-def summarize_kv(path):
+def summarize_kv(path, replacement=None):
     panel=[json.loads(line) for line in path.read_text().splitlines()]
     assert len({r["name"] for r in panel})==len(panel)==23
+    if replacement:
+        new={r["name"]:r for r in map(json.loads,replacement.read_text().splitlines())}
+        for i,old in enumerate(panel):
+            room=128-len(old["prompt"])
+            if any(len(a["free"])>room for a in old["arms"].values()):
+                row=new.pop(old["name"])
+                assert row["prompt"]==old["prompt"]
+                for name,a in old["arms"].items():
+                    for key in ("forced","free"):
+                        assert a[key][:room]==row["arms"][name][key]
+                panel[i]=row
+        assert not new
+    assert all(len(r["prompt"])+max(len(a["free"]),len(a["forced"]))<=128
+               for r in panel for a in r["arms"].values())
     out={}
     for key,subset in [('original',panel[:7]),('other',panel[7:]),('all',panel)]:
         base=[r['arms']['native'] for r in subset]
@@ -90,14 +106,16 @@ def main():
     p.add_argument('--workers',type=int,default=8)
     p.add_argument('--self-test',action='store_true')
     p.add_argument('--summary',type=Path)
+    p.add_argument('--cases',nargs='+',help="score only these named prompts")
+    p.add_argument('--replacement',type=Path,help="strict reruns of any rows over the combined limit")
     args=p.parse_args()
     if args.summary:
-        return summarize_kv(args.summary)
+        return summarize_kv(args.summary,args.replacement)
     import active_experts as shared
     build='#define TB_CONTEXT 128\n'+shared.source('kv_probe.c',args.ref)+shared.source('vocab.c',args.ref)
     def driver(filename):
         return Path(filename).read_text().rsplit('\nif __name__ == "__main__":',1)[0]
-    payload=driver(shared.__file__)+'\n'+driver(__file__)+f'\nremote_kv({build!r},{args.workers},{args.self_test})\n'
+    payload=driver(shared.__file__)+'\n'+driver(__file__)+f'\nremote_kv({build!r},{args.workers},{args.self_test},{args.cases!r})\n'
     subprocess.run(["fleet-ssh","flux","python3","-B","-"],input=payload.encode(),check=True)
 
 

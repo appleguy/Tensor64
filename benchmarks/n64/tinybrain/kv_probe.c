@@ -149,7 +149,7 @@ static void piece(int id) {
 /* Free and forced prefixes are identical through the first disagreement.
  * When they disagree, finish the free suffix after the matched replay. */
 static void compare(const int *prompt, int n, int stop) {
-    int changed=0, first=-1, limit=TB_CONTEXT-n+1;
+    int changed=0, first=-1, limit=TB_CONTEXT-n;
     double total=0, worst=0;
     int ids[TB_CONTEXT];
     tb_reset();
@@ -217,9 +217,9 @@ int main(int argc,char **argv) {
     weights=mmap(NULL,st.st_size,PROT_READ,MAP_PRIVATE,fd,0);
     if(weights==MAP_FAILED || tb_init(mapped)) return 4;
     int n, prompt[TB_CONTEXT];
-    if(scanf("%d",&n)!=1 || n<1 || n>TB_CONTEXT) return 5;
+    if(scanf("%d",&n)!=1 || n<1 || n>=TB_CONTEXT) return 5;
     for(int i=0;i<n;i++) if(scanf("%d",prompt+i)!=1) return 5;
-    int stop=TB_CONTEXT-n+1;
+    int stop=TB_CONTEXT-n;
     for(int a=2;a<argc;a++) {
         mode=atoi(argv[a]);
         if (mode<0 || mode>GROUP16 || ((a==2)!=(mode==NATIVE))) return 6;
