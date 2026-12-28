@@ -43,10 +43,9 @@ def head_replay(case, resident, cached_cost=256, *, row_bytes=816, debit=0, cach
                 if not j and p["launch_lo"] < old_start:
                     old_fence = old_join
                 launch = fence + p["launch_lo"] - old_fence
-                if cached_ids is not None:
-                    if not j and previous_cached:
-                        launch = max(launch, compute_start)
-                    launch = max(launch, slot_end.get(band["slot"], 0))
+                if cached_ids is not None and not j and previous_cached:
+                    launch = max(launch, compute_start)
+                launch = max(launch, slot_end.get(band["slot"], 0))
                 if launch < last_join:
                     raise ValueError("packet PI reservation overlap")
                 payload = ceil(p["bytes"]*row_bytes/816)
