@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 
-OPTIONS = ("stock", "short", "quiet", "quiet-short")
+OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short")
 
 
 def edits(option):
@@ -38,9 +38,32 @@ def edits(option):
         files["memory/memory_bram.sv"] = [
             ("sel[2] = bram_page && (mem_bus.address[13:11] == 3'b110);", "sel[2] = 1'b0;"),
         ]
-        if option == "short":
+        if not option.startswith("quiet"):
             # Stop before starting an incomplete two-halfword event.
             files["n64/n64_profiler.sv"] = [("13'h1BFF", "13'h17FF"), ("13'h1C00", "13'h1800")]
+    if option.startswith("decode"):
+        # Decode the SPI byte already consumed on the same edge as reg_read.
+        # Subsequent reads in the frame use the incremented address. Neither
+        # the readback capture cycle nor the MCU-write/list arbitration moves.
+        registers = """MEM_ADDRESS MEM_SCR USB_SCR USB_DMA_ADDRESS USB_DMA_LENGTH
+            USB_DMA_SCR CFG_SCR CFG_DATA_0 CFG_DATA_1 CFG_CMD CFG_IDENTIFIER
+            FLASH_SCR RTC_SCR RTC_TIME_0 RTC_TIME_1 SD_SCR SD_ARG SD_CMD
+            SD_RSP_0 SD_RSP_1 SD_RSP_2 SD_RSP_3 SD_DAT SD_DMA_ADDRESS
+            SD_DMA_LENGTH SD_DMA_SCR VENDOR_SCR VENDOR_DATA DEBUG_0 DEBUG_1
+            CIC_0 CIC_1 AUX""".split()
+        changes = [("    // Register read logic", """    // Register read logic
+    logic [39:0] read_select;
+    wire [7:0] request_address = (phase == PHASE_ADDRESS) ? rdata : address;
+    always_ff @(posedge clk) begin
+        if (data_ready && cmd == CMD_REG_READ) begin
+            for (int i = 0; i < 40; i++)
+                read_select[i] <= (request_address == 8'(i));
+        end
+    end"""), ("            case (address)", "            unique0 case (1'b1)")]
+        changes.extend((f"                REG_{name}: begin\n                    reg_rdata <=",
+                        f"                read_select[REG_{name}]: begin\n                    reg_rdata <=")
+                       for name in registers)
+        files["mcu/mcu_top.sv"] = changes
     return files
 
 
@@ -58,6 +81,37 @@ def bench(text, option):
     """Adapt buffer limits in the existing mocked firmware and pin checks."""
     if option not in OPTIONS:
         raise ValueError(option)
+    # Compare each register to the corresponding word in a sequential read.
+    # Include holes, the first address after wrapping, and the SCv2 identifier.
+    anchor = '        son(); xb(0, g); xb(0, g); soff();'
+    if text.count(anchor) != 1:
+        raise ValueError("missing SPI ID test")
+    text = text.replace(anchor, """        if ($test$plusargs("READBACK")) begin
+            logic [31:0] single [0:255];
+            logic [31:0] chained;
+            int mismatches;
+            mismatches = 0;
+            rset(0, 32'h00123456);
+            for (int j = 0; j < 256; j++) rget(8'(j), single[j]);
+            ok("address retained", single[0] === 32'h00123456);
+            ok("SCv2", single[10] === 32'h53437632);
+            son(); xb(1, g); xb(0, g);
+            for (int j = 0; j <= 256; j++) begin
+                for (int n = 0; n < 4; n++) begin
+                    xb(0, g);
+                    chained[8*n +: 8] = g;
+                end
+                if (chained !== single[j & 255]) mismatches++;
+                if ((j == 11 || (j >= 27 && j <= 32) || (j >= 40 && j <= 255))
+                        && chained !== 0) mismatches++;
+                if (j < 40 || j == 256) $display("REG,%0d,%h,%h", j, single[j&255], chained);
+            end
+            soff();
+            ok("257 sequential reads match incl. zero holes and wrap", mismatches == 0);
+            $display("READBACK_DONE fails=%0d cycles=%0d digest=%h", fails, cyc, h);
+            $finish;
+        end
+""" + anchor)
     checks = []
     if option.endswith("short"):
         for old, new, count in [
