@@ -81,6 +81,17 @@ def evaluate(root,controls,comparison="owned"):
         scope=("V6QC serial and concurrent reduced transfer. Each autonomous layer pays the "
                "worker upload. O1..O11 recut and position differences remain simulated. "
                "Prior best V6QO and integrated V6QL preserve the identical prompt and expert jobs.")
+    elif comparison=="context":
+        dirs={"previous":folder/"concurrent-c","serial":folder/"context-r","reduced":folder/"context-c"}
+        seq=("previous","reduced")
+        samples=dict.fromkeys(dirs,12)
+        curve=read(folder.parent/"owned/ordered/context/physical/score.json")
+        anchors={"previous":("c","point"),"serial":("r","context",curve),"reduced":("c","context",curve)}
+        measured=read(folder.parent/"owned/ordered/concurrent/physical/score.json")
+        scope=("V6QC matched serial and concurrent through O11, one upload per worker layer. "
+               "V6QX replaces the reader term alone. Interpolate between measured live lengths "
+               "with distinct 64 and 65 anchors. QK, softmax and AV shares remain estimates. "
+               "Compare previous point calibration separately from concurrency.")
     else:
         raise ValueError("unknown ordered comparison")
     observation=read(folder.parent/"owned/score.json")
@@ -169,7 +180,7 @@ if __name__=="__main__":
     p.add_argument("root",type=Path)
     p.add_argument("controls",type=Path)
     p.add_argument("out",type=Path)
-    p.add_argument("--comparison",choices=("owned","layer","concurrent"),default="owned")
+    p.add_argument("--comparison",choices=("owned","layer","concurrent","context"),default="owned")
     a=p.parse_args()
     info=evaluate(a.root,a.controls,a.comparison)
     a.out.write_text(json.dumps(info,allow_nan=False,separators=(",",":"))+"\n")

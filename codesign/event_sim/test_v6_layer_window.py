@@ -6,6 +6,7 @@ from .test_v6_owned_window import request
 from .v6_layer_price import layer
 from .v6_resource_trace import validate
 from .test_v6_concurrent_price import capture as concurrent_capture
+from .test_v6_context_price import capture as context_capture
 from .v6_stream_price import score
 
 
@@ -30,6 +31,34 @@ def play(cal,i=3,lift=False,pos=33,emit=True):
 
 
 class LayerWindow(TestCase):
+    def test_context_replaces_reader_only(self):
+        ctx=score(context_capture())
+        for live, row in ctx["middle"]["t"].items():
+            t=int(live)
+            row["reader"]=400+3*t+(50 if t>64 else 0)
+        panel=concurrent_capture()
+        for row in panel["result"]["cases"][8:]:
+            for poll in row["pi"][:24]:
+                poll["status"]=8
+        obs=score(panel)
+        cal=fixture()
+        del cal["owned"]
+        for arm in ("c","r"):
+            clock=w.install(cal,obs,arm,"context",ctx)
+            point=w.install(cal,obs,arm)
+            for live in (4,31,33,34,48,63,64,65,66,87,127,128):
+                r=play(clock,pos=live-1)
+                origin=play(point,pos=live-1)
+                y=400+3*live+(50 if live>64 else 0)
+                self.assertEqual(sum(r["wall"][k] for k in p.CLOCKS),y)
+                self.assertEqual(r["count"]-origin["count"],y-sum(origin["wall"][k] for k in p.CLOCKS))
+                self.assertEqual(r["stats"]["pi_reads"],origin["stats"]["pi_reads"])
+                self.assertEqual(r["count"],play(clock,pos=live-1,emit=False)["count"])
+            with self.assertRaisesRegex(ValueError,"starts at live"):
+                play(clock,pos=2)
+            with self.assertRaisesRegex(ValueError,"physical V6QX"):
+                w.install(cal,obs,arm,"context",dict(ctx,evidence="fallback"))
+
     def test_async_workers(self):
         case=concurrent_capture(origin=2**32-456000)
         for row in case["result"]["cases"][8:]:
