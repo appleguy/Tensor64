@@ -46,6 +46,7 @@ SOURCES = {
     "v6_signed_pi_log": "scripts/v6_signed_pi_log.py",
     "v6_body_scale_log": "scripts/v6_body_scale_log.py",
     "v6_value_q8_log": "scripts/v6_value_q8_log.py",
+    "v6_value_rsp_log": "scripts/v6_value_rsp_log.py",
     "v6_head_stream_log": "scripts/v6_head_stream_log.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",
