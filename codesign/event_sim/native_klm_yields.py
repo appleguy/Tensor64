@@ -45,8 +45,9 @@ def group_steps(p, a, live, total_softmax, saving, tile):
                 yield (op,group,(i-1)*count,min(n,i*count),ticks,i<len(dots)-1)
 
 
-def interleave(p, src, live, saving, tile, check):
-    plain = policy(p, src, grouped=True, saving=saving, issue=False)
+def interleave(p, src, live, saving, tile, check, *, launch=112, plain=None):
+    if plain is None:
+        plain = policy(p, src, grouped=True, saving=saving, issue=False)
     jobs = []
     by_name = {t.name:t for t in plain["tasks"]}
     added = 0
@@ -74,7 +75,7 @@ def interleave(p, src, live, saving, tile, check):
         assert not any(costs.values())
     # All varying durations have now been fixed at the specified live row.
     c = host_case(dict(plain, tasks=jobs, varying={}), p["pi_setup"], per_head=False)
-    return with_rsp(c, priority=True), added
+    return with_rsp(c, launch=launch, priority=True), added
 
 
 def score(p, case, live, checks=0, tariff=0):
