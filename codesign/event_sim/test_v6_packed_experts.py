@@ -5,9 +5,10 @@ from unittest import TestCase
 from . import v6_packed_experts as p
 from .test_v6_event_cost import synthetic_clock
 from .test_v6_search_adapter import model
-from .v6_packed_replay import ARMS, clock_equivalent, tariff_service, crossing_prices, deferred_slots
+from .v6_packed_replay import (ARMS, clock_equivalent, tariff_service, crossing_prices,
+                               deferred_slots, issue_prices)
 from .v6_packed_results import CLOCK, comparison, crossover
-from .v6_pi_lookahead import Policy, RankBridge, carry_groups, geometry, simulate
+from .v6_pi_lookahead import InlineIssue, Policy, RankBridge, carry_groups, geometry, simulate
 from .v6_schedule import BANDS, SECTOR, TOP, PI_PAGE_BYTES
 
 
@@ -225,6 +226,76 @@ class PackedExpertTest(TestCase):
         self.assertTrue(all(sum(v)==62400 for v in groups.values()))
         with self.assertRaises(ValueError):
             trial(-1)
+
+    def test_issue_evidence_and_ineligible_shapes(self):
+        prices=dict(low=22.5,center=23.25,high=24)
+        flat=dict(n=64,mean=28,p95=70)
+        keys=["14336","1024","14848","1536"]
+        data=dict(view=dict(width=320),words=6193152,starts=1408,
+                  price=dict(lookup=dict(low=2.5,center=3,high=3),second=dict.fromkeys(keys,prices)),
+                  whole=dict(lookup=dict(all=dict(n=192,mean=9,p95=168))),
+                  by_left={k:dict(second=dict(all=flat)) for k in keys})
+        cost=issue_prices(data,"center")
+        self.assertEqual((cost.lookup,cost.second[27648,14336]),(3,23))
+        self.assertEqual(issue_prices(data,"direct").lookup,0)
+        self.assertEqual(issue_prices(data,"lookup").second,{})
+        self.assertEqual(issue_prices(data,"tail").second[27648,1024],70)
+        self.assertEqual(issue_prices(data,"mean").lookup,9)
+        def probe(a,b,first=0,n=14336):
+            parts=((a,n,0,0),(b,27648-n,n,n))
+            return cost.ports(parts,first,(73,109,62400,45))
+        self.assertEqual(probe(0,PI_PAGE_BYTES),((73,109,23),(0,0,45)))
+        self.assertIsNone(probe(0,PI_PAGE_BYTES,1))
+        self.assertIsNone(probe(0,14336))
+        self.assertIsNone(probe(0,2*PI_PAGE_BYTES-512))
+        self.assertIsNone(probe(PI_PAGE_BYTES-512,2*PI_PAGE_BYTES))
+        self.assertIsNone(probe(0,PI_PAGE_BYTES,n=512))
+        data["price"]["second"].pop("1024")
+        with self.assertRaises(ValueError):
+            issue_prices(data,"center")
+
+    def test_handoff_instead_of_extra_carry(self):
+        d=(1,1,1,1)
+        owners=tuple((addr,) for addr in p.SLATE[:4])
+        place,plan=p.transfers(420,136,owners,0,reissue=True)
+        service=tariff_service(model().services["resident1"],420,136,d,0)
+        clock=synthetic_clock()
+        cost=InlineIssue({(27648,14336):23},3)
+        def trial(cost,fee=0,indexed=15):
+            return simulate(service,d,Policy(),timing=clock,packed=plan,placement=place,
+                            detail=True,reentry=fee,inline=True,redispatch=True,
+                            issue_cost=cost,indexed=indexed)
+        calibrated=trial(cost)
+        old=trial(None,indexed=0)
+        self.assertEqual(calibrated["stats"]["address_reads"],4)
+        self.assertEqual(calibrated["stats"]["address_cost"],12)
+        self.assertEqual(calibrated["stats"]["matched_second"],4)
+        self.assertEqual(calibrated["stats"]["second_cost"],4*23)
+        self.assertEqual(calibrated["stats"]["work"],old["stats"]["work"])
+        self.assertEqual(calibrated["stats"]["carried_service"],old["stats"]["carried_service"])
+        self.assertEqual(calibrated["pi"][-1]["ack"],1494*512)
+        first,second=calibrated["pi"][2:4]
+        self.assertEqual(first["head"],second["head"])
+        self.assertEqual(first["joined"],second["issue"])
+        self.assertEqual(second["joined"]-first["issue"],109+62400+23+45)
+        self.assertEqual(old["pi"][3]["joined"]-old["pi"][2]["issue"],2*(109+45)+62400)
+        with self.assertRaises(ValueError):
+            trial(cost,fee=23)
+        with self.assertRaises(ValueError):
+            trial(None)
+        # A late first fragment must delay the next issue, and a long second
+        # transfer must still fence the consumer even with a cheap handoff.
+        clock.wire.update({14336:41000,13312:42000})
+        late=trial(cost)
+        a,b=late["pi"][2:4]
+        self.assertEqual(a["joined"],a["finish"]+23)
+        self.assertEqual(b["issue"],a["joined"])
+        self.assertEqual(b["joined"],b["finish"]+45)
+        self.assertEqual(b["joined"]-a["issue"],73+41000+23+42000+45)
+        # Pay the post-LEN sensitivity only where its work is exposed.
+        after=trial(InlineIssue(cost.second,3,True))
+        a,b=after["pi"][2:4]
+        self.assertEqual(b["joined"]-a["issue"],73+41000+42000+45)
 
     def test_terminal_and_published_writes(self):
         service=model().services["resident1"]

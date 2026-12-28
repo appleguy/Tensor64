@@ -20,7 +20,7 @@ from . import v6_lease_routes as leases, v6_prefix_depth as depth, v6_trace
 from .v6_cache_pins import rebind
 from .v6_cache_search import DONORS
 from .v6_cart_prefix import FIXED, WRAP, read, verify_geometry
-from .v6_pi_lookahead import Policy, RankBridge, simulate
+from .v6_pi_lookahead import InlineIssue, Policy, RankBridge, simulate
 from .v6_prefetch_table import PATCH
 from .v6_schedule import BANDS, BUNDLE, K144, SECTOR, LAYERS, MS, PAGE, TOP
 
@@ -87,6 +87,10 @@ def observations(root):
     score=folder/"packed/crossing/physical/score.json"
     if score.is_file():
         data["crossings"]=read(score)["shapes"]
+    issue=folder/"packed/issue/physical/score.json"
+    if issue.is_file():
+        measured=read(issue)
+        data["issue"]={k:measured[k] for k in ("price","whole","by_left","words","starts","view")}
     data["limits"]={}
     for donor,clock in product(DONORS,("donor","wide")):
         prices=body["donors"][donor][clock]["tight_plus1024"]
@@ -335,7 +339,39 @@ TERMS=("exposed","work","idle_wait","host_gap","publish","read_cost","gate_cost"
 EXTRA=("resident_bytes","warm_bridge","idle","polls","wire_delta","pi","three_piece",
        "split_first","split_second","split_third","lost_bridge","pi_bytes","demand_sectors",
        "crossing","page_debit","sync_bytes","sync_service","sync_requests",
-       "carried_bytes","carried_service","carried_requests","reentries","reentry_fee")
+       "carried_bytes","carried_service","carried_requests","reentries","reentry_fee",
+       "address_reads","address_cost","matched_second","second_cost",
+       "left_14336","left_1024","left_14848","left_1536")
+
+
+ISSUE=("legacy","direct","lookup","low","center","high","after","mean","tail")
+
+
+def issue_prices(measured,case):
+    """Transfer observed marginal charges only. Keep the two controls separable.
+
+    direct changes only the second launch. lookup changes only the address
+    source. Tail applies each pooled p95 on every operation as a stress test.
+    """
+    if case=="legacy":
+        return None
+    if (case not in ISSUE or measured["words"]!=6193152 or measured["starts"]!=1408 or
+            measured["view"]["width"]!=320):
+        raise ValueError("unrecognized issue27 calibration")
+    def price(record,stats,n):
+        if (stats["n"]!=n or not 0<=record["low"]<=record["center"]<=record["high"]):
+            raise ValueError("incomplete paired issue27 timing")
+        if case in ("mean","tail"):
+            return round(stats["mean" if case=="mean" else "p95"])
+        return round(record[case if case in ("low","high") else "center"])
+    raw=measured["price"]
+    lookup=price(raw["lookup"],measured["whole"]["lookup"]["all"],192)
+    second={(27648,int(k)):price(row,measured["by_left"][k]["second"]["all"],64)
+            for k,row in raw["second"].items()}
+    if set(second)!={(27648,n) for n in (14336,1024,14848,1536)}:
+        raise ValueError("unverified owner lengths")
+    return InlineIssue({} if case=="lookup" else second,0 if case=="direct" else lookup,
+                       case=="after")
 
 
 def crossing_prices(shapes,edge):
@@ -361,7 +397,7 @@ def crossing_prices(shapes,edge):
 
 
 @cache
-def engine(donor,media,width,order,mode,reissue,reentry=None):
+def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy"):
     data=STATE
     service=next(s for x in data["donors"] if (s:=trial.idle.prices(x,"phase")[0]).name==donor)
     timing=trial.fit(data["range_ledger"],continuous=True)
@@ -370,13 +406,14 @@ def engine(donor,media,width,order,mode,reissue,reentry=None):
     inline=isinstance(reentry,str)
     if inline:
         reentry=int(reentry.removeprefix("inline"))
+    calibration=issue_prices(data.get("issue"),issue)
 
     @cache
     def channel(down,d):
         return tariff_service(service,down,width,d,media,mode)
 
     @lru_cache(32000)
-    def run(down,d,phase,hits,shared,owners):
+    def run(down,d,phase,hits,shared,owners,indexed):
         placement,plan=px.transfers(down,width,owners,hits,mode,shapes)
         mask=px.bridge_mask(plan,hits)
         original=trial.index(d)
@@ -403,7 +440,7 @@ def engine(donor,media,width,order,mode,reissue,reentry=None):
                      placement=placement,packed=plan,redispatch=True,split=phase,
                      timing=timing,bridge=RankBridge(mask=mask) if mask else None,
                      resident=resident if hits else None,wire_delta=delta if any(shared) or shapes else None,
-                     reentry=reentry,inline=inline)
+                     reentry=reentry,inline=inline,issue_cost=calibration,indexed=indexed)
         stats=row["stats"]
         stats.update(crossing=crossed,page_debit=page_cost)
         if (sum(stats.get(k,0) for k in TERMS)!=row["ticks"] or
@@ -459,11 +496,12 @@ def score(spec):
     donor,name,media,policy,frame,order=spec[:6]
     reissue=spec[6] if len(spec)>6 else -1
     reentry=spec[7] if len(spec)>7 else None
+    issue=spec[8] if len(spec)>8 else "legacy"
     data=STATE
     arm=ARMS[name]
     refs,summary=bindings(arm)
     visits,cache_counts=tape_for(arm.cap,policy)
-    run=engine(donor,media,arm.width,order,arm.mode,reissue,reentry)
+    run=engine(donor,media,arm.width,order,arm.mode,reissue,reentry,issue)
     kinds=audit.cs.kinds(data)
     minimum=early_margin(data,donor)
     service=data["early"][donor]
@@ -486,7 +524,11 @@ def score(spec):
             margin=min(margin,minimum[i]-ceil(end*(100+media)/100))
             shared=tuple(a if frame and a and audit.overlap(a,audit.LINE,3) else 0 for a in lines)
             index=splits(d)[origin]
-            total,parts,term=run(kinds[i],d,index,hits,shared,clock_equivalent(owners,arm.width))
+            # Resolve only a retained first page. Temporary slate destinations
+            # use the existing fixed addresses. Classify before canonicalizing.
+            indexed=(sum(1<<r for r,hot in enumerate(owners) if hot and hot[0] not in px.SLATE)
+                     if issue!="legacy" else 0)
+            total,parts,term=run(kinds[i],d,index,hits,shared,clock_equivalent(owners,arm.width),indexed)
             if i<LAYERS-1:
                 window=min(window,term)
                 hist[i+1,term]+=1
@@ -533,6 +575,8 @@ def evaluate(stream,data,args):
                         help="Allow extra PI pieces on one consumer, with this additional Count per checkpoint")
     parser.add_argument("--inline",action="store_true",
                         help="Skip intervening outer loop and HEAD during already-ready reads")
+    parser.add_argument("--issue",nargs="+",choices=ISSUE,
+                        help="Apply measured warm lookup and low-first two-owner marginal costs")
     opt=parser.parse_args(args)
     global STATE
     STATE=data
@@ -555,10 +599,16 @@ def evaluate(stream,data,args):
         specs=[(*s,fee) if len(s)==7 else (*s,-1,fee) for s,fee in product(specs,fees)]
     elif opt.inline:
         parser.error("--inline requires --reentry")
+    if opt.issue:
+        if ("issue" not in data or not opt.inline or opt.reentry!=[0] or opt.order!=["low"]):
+            parser.error("--issue requires issue27 evidence, --order low --inline --reentry 0")
+        specs=[(*s,case) for s,case in product(specs,opt.issue)]
     with get_context("fork").Pool(opt.workers) as pool:
         results=dict(pool.map(score,specs,chunksize=1))
     initial=({} if opt.boot=="installed" else dict(boot=opt.boot,
              deferred={k:deferred_slots(ARMS[k],opt.boot) for k in opt.arms}))
+    if opt.issue:
+        initial["issue"]=data["issue"]["price"]
     print(json.dumps(dict(**initial,cohort=[row[:2] for row in data["positions"]],
                           prompts=data["prompts"],arms={k:dict(**vars(ARMS[k]),slots=ARMS[k].slots()) for k in opt.arms},
                           fields=["ticks","early_sectors","demand_sectors","pi_requests"],

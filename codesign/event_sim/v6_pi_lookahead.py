@@ -19,7 +19,7 @@ from .v6_cart_leases import repartition
 from .v6_depth_diagnosis import host_prior
 from .v6_horizon import setup
 from .v6_release_search import CONTROL, splits
-from .v6_schedule import (BANDS, BUNDLE, IDLE_COUNT, K144, LAYERS, MS, PAGE, RING_SLOTS,
+from .v6_schedule import (BANDS, BUNDLE, IDLE_COUNT, K144, LAYERS, MS, PAGE, PI_PAGE_BYTES, RING_SLOTS,
                           SECTOR, TOP, Service, _price_pi, profiles, summarize)
 
 
@@ -132,10 +132,47 @@ def carry_groups(parts, first, work):
         previous = group
 
 
+@dataclass(frozen=True)
+class InlineIssue:
+    """Incremental elapsed cost relative to a direct whole request.
+
+    The measured low-address transfer precedes the disjoint high-offset
+    owner. Neither physical piece may itself need page reissue. One shared
+    first launch and one final join survive, plus one handoff. Wire waits
+    are evaluated independently at each of the two work boundaries.
+    """
+    second: dict
+    lookup: int = 0
+    after_len: bool = False
+
+    def __post_init__(self):
+        if type(self.lookup) is not int or self.lookup < 0 or any(
+                type(fee) is not int or fee < 0 or not 0 < left < width
+                for (width,left),fee in self.second.items()):
+            raise ValueError("invalid incremental PI cost")
+
+    def ports(self, parts, first, carry):
+        if first or len(parts)!=2:
+            return None
+        (a,left,lo,x),(b,right,hi,y)=parts
+        fee=self.second.get((left+right,left))
+        if (fee is None or lo or hi!=left or y!=x+left or a is None or b is None
+                or not (a+left<b or b+right<a)
+                or a%PI_PAGE_BYTES+left>PI_PAGE_BYTES
+                or b%PI_PAGE_BYTES+right>PI_PAGE_BYTES):
+            return None
+        start,lead,_,join=carry
+        # No inner Count samples locate the increment. Place it on the
+        # critical path into the second LEN, or test it just after LEN.
+        return ((start,lead,0 if self.after_len else fee),
+                (0,fee if self.after_len else 0,join))
+
+
 def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, queue=None,
              redispatch=False, placement=None, fast_idle=None, idle_extra=0, idle_poll=None,
              timing=None, bridge=None, commands=None, transport=None, resident=None,
-             wire_delta=None, packed=None, reentry=None, inline=False):
+             wire_delta=None, packed=None, reentry=None, inline=False,
+             issue_cost=None, indexed=0):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -175,7 +212,16 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     on top of the modeled launch, join, status, and transition costs.
     inline keeps the entire already-admitted band inside one callback.
     It skips the intervening outer dispatch and HEAD sample only.
+    issue_cost replaces the extra carry setup for matched two-owner shapes.
+    indexed selects ranks that resolve a table entry at their first real PI.
     """
+    if (type(indexed) is not int or not 0<=indexed<1<<TOP or
+            any(indexed>>r & 1 and not d for r,d in enumerate(depths)) or
+            (indexed and issue_cost is None)):
+        raise ValueError("missing indexed prefix or lookup cost")
+    if issue_cost is not None and (not isinstance(issue_cost,InlineIssue) or
+                                   not inline or reentry!=0):
+        raise ValueError("issue calibration replaces the inline handoff")
     if inline and reentry is None:
         raise ValueError("inline carry requires grouped transfers")
     if reentry is not None and (packed is None or type(reentry) is not int or reentry < 0):
@@ -305,8 +351,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             raise ValueError("residency must cover a full piece or none")
         return hit
 
-    def piece(band, part, work=0, label="sync", *, share=None):
-        nonlocal now
+    def piece(band, part, work=0, label="sync", *, share=None, port=None):
+        nonlocal now, indexed
         need, parts = bands[band]
         addr, size, dest, offset = parts[part]
         r = band//BANDS
@@ -324,6 +370,12 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 enter("carry" if work else "sync")
             elif previous!="carry" or not work or share is None:
                 raise ValueError("unexpected inline PI continuation")
+            if payload and indexed & (1<<r):
+                indexed &= ~(1<<r)
+                now += issue_cost.lookup
+                stats["host_gap"] += issue_cost.lookup
+                stats["address_reads"] += 1
+                stats["address_cost"] += issue_cost.lookup
             issue = now
             ticks = (0 if not payload else timing.wire[payload]
                      if payload in timing.wire else _price_pi(payload))
@@ -344,6 +396,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                     to_len, lead, work, join = timing.carry(band-1,payload)
                     if share is not None:
                         work = share
+                    if port is not None:
+                        to_len, lead, join = port
                 finish = issue + to_len + ticks
                 now = max(issue + lead + work, finish) + join
                 stats["work"] += work
@@ -521,14 +575,22 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                         # every PI launch and join. Never dispatch or expose
                         # the partial band to a reader between checkpoints.
                         total = sum(p[1] for p in following)
-                        budget = timing.carry(i,total)[2]
+                        whole = timing.carry(i,total)
+                        budget = whole[2]
+                        ports = (issue_cost.ports(following,high,whole)
+                                 if issue_cost is not None else None)
+                        if ports is not None:
+                            stats["matched_second"] += 1
+                            stats["second_cost"] += ports[0][2]+ports[1][1]
+                            stats["left_"+str(following[0][1])] += 1
                         for j,(k,t) in enumerate(carry_groups(following,high,budget)):
                             if j:
                                 now += reentry
                                 stats["host_gap"] += reentry
                                 stats["reentries"] += 1
                                 stats["reentry_fee"] += reentry
-                            piece(nxt,k,t,"continuation" if j else "first",share=t)
+                            piece(nxt,k,t,"continuation" if j else "first",share=t,
+                                  port=ports[j] if ports is not None else None)
                     else:
                         piece(nxt,high,work,"rank" if cross else "high" if high else "first")
                 work = 0
@@ -567,7 +629,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         if now != sum(stats[k] for k in ("host_gap","publish","read_cost","work","exposed",
                                           "idle_wait","gate_cost")):
             raise ValueError("event prices do not close")
-    if ready != sent or sent != starts[-1] or ack != [end]*TOP or any(holes) or len(posts) != 7:
+    if indexed or ready != sent or sent != starts[-1] or ack != [end]*TOP or any(holes) or len(posts) != 7:
         raise ValueError("nonterminal ownership")
     result = dict(ticks=now, jobs=sent, peak=peak, stats=dict(stats))
     if detail:
