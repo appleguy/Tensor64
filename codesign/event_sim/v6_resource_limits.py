@@ -410,13 +410,8 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
         for w in detail["schedule"].get("waits",()):
             waits.append(dict(w,start=w["start"]+t,end=w["end"]+t,release=w["release"]+t))
         t+=detail["schedule"]["count"]
-        if detail["wait"]:
-            waits.append(dict(start=t,end=t+detail["wait"]+detail["poll"],resource="cpu",state="blocked",
-                              cause="Early list HEAD", blocked_by="sd",task=f"L{i} routing",
-                              required_head=row["cursor"]+njobs,visible_by=reader_start+detail["ready"],
-                              release=t+detail["wait"]+detail["poll"],confidence="modeled poll gate"))
-        block(detail["wait"],"cpu_wait",f"L{i} waiting for observed HEAD")
-        block(detail["poll"],"cpu",f"L{i} HEAD read")
+        t=trace_export.early_gate(i,t,reader_start+detail["raw"],reader_start+detail["ready"],
+                                  row["cursor"]+njobs,detail["poll"],IDLE_COUNT,detail["wait"],spans,waits)
         assert t-layer_start==detail["count"]
         block(terms["controller"],"host_fixed",f"L{i} controller and patch")
         block(terms["activation"]+terms["code"],"prep",f"L{i} activation and code costs grouped at entry")

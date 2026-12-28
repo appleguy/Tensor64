@@ -6,6 +6,34 @@ from pathlib import Path
 from argparse import ArgumentParser
 
 
+def early_gate(index, start, raw_end, visible, need, poll, idle, loss, spans, waits):
+    """Expand the exact poll schedule from v6_live_attention.observed."""
+    period=poll+idle
+    release=start+loss+poll
+    if poll<=0 or idle<0 or loss<0 or loss%period or raw_end>visible:
+        raise ValueError("invalid early HEAD calendar")
+    now=start
+    while now<release:
+        end=now+poll
+        success=now+poll//2>=visible
+        if success!=(end==release):
+            raise ValueError("early HEAD changed before the recorded poll")
+        state="ready" if success else "pending"
+        spans.append([now,end,["cpu"],f"L{index} early HEAD {need} · {state}"])
+        if success:
+            return end
+        now=end+idle
+        for a,b,dep,cause in ((end,min(now,raw_end),"sd","SD transfer pending"),
+                              (max(end,raw_end),min(now,visible),"controller","HEAD visibility delay"),
+                              (max(end,visible),now,"cpu","Next legal HEAD poll")):
+            if b>a:
+                waits.append(dict(start=a,end=b,resource="cpu",state="blocked",blocked_by=dep,
+                                  cause=cause,task=f"L{index} early list needs HEAD {need}",
+                                  required_head=need,raw_end=raw_end,visible_by=visible,release=release,
+                                  confidence="model with observed poll gate"))
+    raise ValueError("missing successful HEAD read")
+
+
 def detail(layer,row,offset,spans,waits):
     """Retain wait dependencies, physical owners and observed, rather than predicted, releases."""
     index=row["layer"]

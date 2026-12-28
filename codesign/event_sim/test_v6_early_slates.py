@@ -6,6 +6,21 @@ from . import v6_early_slates as e
 
 
 class Slates(unittest.TestCase):
+    def test_early_head_poll_cannot_also_be_blocked(self):
+        from . import v6_resource_trace as tr
+        from .v6_live_attention import observed
+        for visible in (1175,1176,3350,3521,8044):
+            spans,waits=[],[]
+            end,loss=observed(1000,visible,350,2344,0)
+            stop=tr.early_gate(1,1000,visible-90,visible,8,350,2344,loss,spans,waits)
+            self.assertEqual(stop,end)
+            self.assertEqual(tr.validate(dict(spans=spans,waits=waits,ticks=end)),["cpu"])
+            self.assertEqual(sum(b-a for a,b,_,_ in spans)+sum(w["end"]-w["start"] for w in waits),end-1000)
+            self.assertTrue(all(w["release"]==end for w in waits))
+            if visible==3350:
+                self.assertEqual([w["cause"] for w in waits],
+                                  ["SD transfer pending","HEAD visibility delay","Next legal HEAD poll"])
+
     def test_staged_suffix_does_not_extend_retained_four(self):
         pack=e.p.v6c
         for case,counts,last,ready in (("stage555",[222,222],555,10),("stage611",[256,244],611,11)):
