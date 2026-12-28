@@ -30,6 +30,8 @@ IMAGES = {
     "v6-consumer": (278528, "d3a041fbb3577b3d5a8274a05bc4c47ee93264d988d2e7b387c4d603306ee902"),
     "v6-consumer-pi": (606208, "6eca3bf7889e2c5aaf4b8d5eed6e1a40a1bad6dbcc4611e03cdc1b363e1182c0"),
     "v6-consumer-count": (606208, "cd229cbb22b9a9ea7304fe6db86d81218d27ceb1578e71061c86c881ad2d1d57"),
+    "v6-consumer-stream": (278528, "41e21f55b7a88e78daa11bc0d5d13ff1b3412c764286727e08358c9b69887a25"),
+    "v6-head-stream": (2867200, "dfc6cb37d8f82e69022ec07d5454801c26d97b8c1df4691b5754f48f6386e860"),
     "pi-placement": (0x480000, "fa8b4b14456f3f6a8cacfcb714e302954e956b83a8d34e84bf77ad10d21d6ead"),
     "pi-scanout": (0x480000, "12b899f6a4ba36b3f3787ffeedfc3938ba6b3494640fa2d2c224837988253b4e"),
     "pi-wide": (0x480000, "1ca2bfaaee3a129f07f208f9be90392701b4f608d318a23f9d8fd9fc2c78823e"),
@@ -306,6 +308,7 @@ class Wire:
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",
                                    b"SUBMIT,END,", b"ATTN,END,", b"V6C,END,", b"V6P,END,",
+                                   b"V6S,END,", b"V6H,END,",
                                    b"SAVE_DMA_COMPLETE,")):
                     raise ValueError("wrong or unsuccessful guest terminal")
             # Pay for received range rows only. A silent guest never gets
@@ -615,9 +618,9 @@ def run(args, *, session, serial, revision, physical=False):
                     link.resync()
                     transition(wire, start, target, image, receipt, checkpoint, args.timeout)
                 checkpoint("release")
-        if target in ("sol5-submit", "v6-attention", "v6-consumer"):
+        if target in ("sol5-submit", "v6-attention", "v6-consumer", "v6-consumer-stream"):
             receipt["result"]["timing_usable"] = physical
-        if target in ("v6-consumer-pi", "v6-consumer-count"):
+        if target in ("v6-consumer-pi", "v6-consumer-count", "v6-head-stream"):
             receipt["result"]["timing_usable"] &= physical
         receipt.update(status="complete", evidence=mode + "-capture")
         checkpoint("done")
