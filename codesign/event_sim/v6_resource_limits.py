@@ -293,16 +293,31 @@ def preissue(previous, layer, method, pi, mix, projection_clock=None):
     return "none",0
 
 
+def observe_list(end,ready,poll,idle,post,act,skip):
+    """Keep the first HEAD sample. On a miss, fit prep into its retry window."""
+    if not skip:
+        return live.observed(end+act,ready,poll,idle,post)
+    if skip<1 or act<=0 or skip*(idle+poll)<act+poll:
+        raise ValueError("invalid post-poll preparation")
+    if end+poll//2>=ready:
+        # A body timing sensitivity can make the list ready on its first read.
+        # Keep the moved work serial before TAIL on that counterfactual.
+        return end+poll+act+post,0
+    retry=skip*(poll+idle)
+    elapsed,lost=live.observed(end+retry,ready,poll,idle,post)
+    return elapsed,lost+retry-act
+
+
 def engine(pi, physical, service, endpoints, mix, projection_clock=None):
     program = reader_programs(pi,physical,projection_clock)
     policies=policies_for(projection_clock)
     q0=projection.Q4 if projection_clock else 27648
 
     @cache
-    def layer_case(n,phase,mode,lift,slots,tile,host,raw,early_act):
+    def layer_case(n,phase,mode,lift,slots,tile,host,raw,early_act,skip):
         body = program(phase,n,mode,lift,slots,tile,host)
         ready = raw+service.visibility
-        elapsed,lost = live.observed(body["count"]+early_act,ready,service.poll,IDLE_COUNT,service.post[0])
+        elapsed,lost = observe_list(body["count"],ready,service.poll,IDLE_COUNT,service.post[0],early_act,skip)
         return elapsed,lost,body
 
     @cache
@@ -322,17 +337,20 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
             wrap = row["body_wrap_count"]
             prediction = row.get("prediction_count",0)
             early_act = row.get("early_activation",0)
+            skip = row.get("skip_polls",0)
             if prediction<0:
                 raise ValueError("negative route hint cost")
             phase=i if projection_clock else i%2
             for key,(mode,method,slots,tile,bound) in policies.items():
                 action,extra = preissue(previous,i,method,pi,mix,projection_clock)
                 args = (phase,n,mode,action!="none",slots,tile,bound)
-                elapsed,loss,body = layer_case(n,phase,mode,action!="none",slots,tile,bound,raw,early_act)
+                elapsed,loss,body = layer_case(n,phase,mode,action!="none",slots,tile,bound,raw,early_act,skip)
                 choices[key] += prediction+elapsed+wrap+extra
                 choices[key+"_wait"] += loss
                 if key!="hybrid":
                     continue
+                if skip and body["count"]+service.poll//2>=raw+service.visibility:
+                    raise ValueError("cannot move gate prep on a ready first poll")
                 wall.update(body["terms"])
                 if early_act:
                     wall.update(activation=early_act)
@@ -424,9 +442,13 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
         for w in detail["schedule"].get("waits",()):
             waits.append(dict(w,start=w["start"]+t,end=w["end"]+t,release=w["release"]+t))
         t+=detail["schedule"]["count"]
-        block(row.get("early_activation",0),"prep",f"L{i} normalized expert input before first HEAD poll")
+        skip=row.get("skip_polls",0)
+        act=row.get("early_activation",0)
+        if not skip:
+            block(act,"prep",f"L{i} normalized expert input before first HEAD poll")
         t=trace_export.early_gate(i,t,reader_start+detail["raw"],reader_start+detail["ready"],
-                                  row["cursor"]+njobs,detail["poll"],IDLE_COUNT,detail["wait"],spans,waits)
+                                  row["cursor"]+njobs,detail["poll"],IDLE_COUNT,detail["wait"],spans,waits,
+                                  prep=act if skip else 0,skip=skip)
         assert t-layer_start==detail["count"]
         block(terms["controller"],"host_fixed",f"L{i} controller and patch")
         if "embedded_prep" not in row:

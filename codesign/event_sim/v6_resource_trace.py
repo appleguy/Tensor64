@@ -6,12 +6,15 @@ from pathlib import Path
 from argparse import ArgumentParser
 
 
-def early_gate(index, start, raw_end, visible, need, poll, idle, loss, spans, waits):
+def early_gate(index, start, raw_end, visible, need, poll, idle, loss, spans, waits,
+               *, prep=0, skip=0):
     """Expand the exact poll schedule from v6_live_attention.observed."""
     period=poll+idle
-    release=start+loss+poll
-    if poll<=0 or idle<0 or loss<0 or loss%period or raw_end>visible:
+    release=start+loss+prep+poll
+    if poll<=0 or idle<0 or loss<0 or (loss+prep)%period or raw_end>visible:
         raise ValueError("invalid early HEAD calendar")
+    if prep and (skip<=0 or skip*period<poll+prep or skip*period>loss+prep):
+        raise ValueError("activation does not fit inside the missed poll window")
     now=start
     while now<release:
         end=now+poll
@@ -22,7 +25,12 @@ def early_gate(index, start, raw_end, visible, need, poll, idle, loss, spans, wa
         spans.append([now,end,["cpu"],f"L{index} early HEAD {need} · {state}"])
         if success:
             return end
-        now=end+idle
+        if prep and now==start:
+            spans.append([end,end+prep,["prep"],f"L{index} normalized input after short HEAD"])
+            end+=prep
+            now=start+skip*period
+        else:
+            now=end+idle
         for a,b,dep,cause in ((end,min(now,raw_end),"sd","SD transfer pending"),
                               (max(end,raw_end),min(now,visible),"controller","HEAD visibility delay"),
                               (max(end,visible),now,"cpu","Next legal HEAD poll")):

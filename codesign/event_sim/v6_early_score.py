@@ -75,6 +75,9 @@ def facts(d,donor):
             if field in total:
                 metrics[field]=total[field]
                 metrics[field+"_per_step"]=total[field]/n
+    for term in ("shortened","short_hits","handoffs","prep_moved"):
+        if term in total:
+            metrics[term]=total[term]
     return arm,decoded,metrics
 
 

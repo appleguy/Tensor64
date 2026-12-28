@@ -75,6 +75,59 @@ class Slates(unittest.TestCase):
                 self.assertEqual([w["cause"] for w in waits],
                                   ["SD transfer pending","HEAD visibility delay","Next legal HEAD poll"])
 
+    def test_short_list_only_moves_the_forecast_tail(self):
+        valid={(1,k):(0x3000000+0x20000*k,) for k in range(4)}
+        owners,jobs,_,slate=e.wide_issue(1,0,valid,{},range(8),front=True,align=True,
+                                          edges=e.staging_edges("stage611"))
+        before=[tuple(j) for j in jobs]
+        self.assertIsNone(e.trim_fourth(1,range(8),slate,jobs,58366))
+        self.assertEqual(e.trim_fourth(1,range(8),slate,jobs,58367),3)
+        self.assertEqual([tuple(j) for j in jobs[:-1]],before[:-1])
+        src,n,addr=before[-1]
+        self.assertEqual(jobs[-1],[src,n-56,addr])
+        pack=e.p.v6c
+        # A different actual order neither moves address owners nor trims the
+        # actual rank-four prefix by mistake. A miss has no cold compensation.
+        order=tuple(tuple(owners[i]) for i in (3,0,2,1))
+        cut=pack.bind_staging(order,"stage611",0)
+        self.assertEqual(cut.ends,(555,611,611,611))
+        self.assertEqual(pack.bind_staging(order,"stage611").ends,(611,)*4)
+        for line in (288,420):
+            for i,start in enumerate(cut.ends):
+                edges,_=pack.demand_edges(line,111,4,i,cut)
+                self.assertEqual(edges[:2],(start,636))
+                reads=pack.rank_plan(line,111,order[i],rank=i,release=cut)
+                self.assertEqual(sum(head==0 for head,_ in reads),10 if i==0 else 11)
+                self.assertEqual(sum(n for _,pieces in reads for _,n,_,_ in pieces),
+                                 pack.offsets(line)[-1])
+        with self.assertRaises(ValueError):
+            pack.bind_staging(((),*order[1:]),"stage611",0)
+        with self.assertRaises(ValueError):
+            pack.bind_staging(order,"finish12",0)
+
+    def test_handoff_requires_failed_head_and_preserves_sample_phase(self):
+        from . import v6_resource_trace as tr
+        poll,idle,act=350,2344,29357
+        first=1000
+        period=poll+idle
+        for gap in (1,12*period,12*period+1,45*period):
+            ready=first+poll//2+gap
+            end,loss=e.joined.observe_list(first,ready,poll,idle,0,act,12)
+            self.assertEqual(end,first+max(12,(gap+period-1)//period)*period+poll)
+            self.assertEqual(loss,end-first-poll-act)
+            spans,waits=[],[]
+            stop=tr.early_gate(2,first,ready-200,ready,12,poll,idle,loss,spans,waits,prep=act,skip=12)
+            self.assertEqual(stop,end)
+            self.assertEqual(spans[1][:3],[first+poll,first+poll+act,["prep"]])
+            self.assertEqual(spans[2][0],first+12*period)
+            self.assertEqual(sum(b-a for a,b,_,_ in spans)+sum(w["end"]-w["start"] for w in waits),end-first)
+            self.assertTrue(all(w["release"]==end for w in waits))
+            tr.validate(dict(spans=spans,waits=waits,ticks=end))
+        self.assertEqual(e.joined.observe_list(first,first+poll//2,poll,idle,0,act,12),
+                         (first+poll+act,0))
+        with self.assertRaises(ValueError):
+            e.joined.observe_list(first,first+50000,poll,idle,0,act,11)
+
     def test_staged_suffix_does_not_extend_retained_four(self):
         pack=e.p.v6c
         for case,counts,last,ready in (("stage555",[222,222],555,10),("stage611",[256,244],611,11)):

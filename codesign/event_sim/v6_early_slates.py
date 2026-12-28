@@ -8,6 +8,7 @@ native command, byte-fence, PI and consumer calendars as the control.
 from argparse import ArgumentParser
 from collections import Counter
 import csv
+from dataclasses import replace
 from functools import cache
 import gzip
 from itertools import pairwise
@@ -38,7 +39,10 @@ FUSED=("fused","aligned-fused",*p.v6c.STAGED)
 WIDE=("wide","wide3","wide4","tablewide","aligned","fused","aligned-fused",*p.v6c.STAGED)
 SLAB=256
 POOL=p.px.SLATE
-ISOLATE={"probe4only611":288,"probe6only611":420}
+LIMITS={"trim611":(True,False),"handoff611":(False,True),"budget611":(True,True)}
+ISOLATE={"probe4only611":288,"probe6only611":420,**dict.fromkeys(LIMITS,288)}
+TAIL=p.v6c.STAGED["stage611"]-p.v6c.STAGED["stage555"]
+RETRY_SLOTS=12
 HOT_CASES=("hot611","carry611","probe611","cautious611",*ISOLATE)
 PREP_CASES=dict.fromkeys(("posted611","eager611",*HOT_CASES),"stage611")
 
@@ -243,6 +247,40 @@ def staging_edges(case):
     return (*WARM[:-1],p.v6c.STAGED.get(case,WARM[-1]))
 
 
+def pending_clock(decode,donor):
+    """Known layer, history length, previous Q0 and current descriptor sizes only."""
+    src=decode["discovery"]
+    pi=src["transport"][donor]
+    svc=joined.Service(**next(s for s in src["services"] if s["name"]==donor))
+    proj=decode["projection_clock"]
+    reader=joined.reader_programs(pi,decode["physical"],proj)
+    endpoints=decode["endpoints"][donor]
+
+    @cache
+    def raw(sizes):
+        return joined.raw_service(endpoints,[(0,s,0) for s in sizes])[-1]
+
+    def pending(layer,live,prev,jobs):
+        action,_=joined.preissue(prev,layer,"auto",pi,decode["mix"],proj)
+        count=reader(layer,live,"grouped",action!="none",2,"long",False)["count"]
+        return raw(tuple(n for _,n,_ in jobs))-count-svc.poll//2
+    return pending,svc
+
+
+def trim_fourth(layer,order,slate,jobs,pending):
+    """Shorten only a newly staged fourth prediction, without changing any address."""
+    key=order[3]
+    if pending<TAIL*SECTOR/p.RATE or (key,3) not in slate:
+        return None
+    end=SOURCES[layer]["bases_by_key"][key]+p.v6c.STAGED["stage611"]
+    pos,=[i for i,(src,n,_) in enumerate(jobs) if src+n==end]
+    src,n,addr=jobs[pos]
+    if n<=TAIL or not POOL[0]<=addr<POOL[-1]+SLAB*SECTOR:
+        raise ValueError("fourth prefix must end inside a temporary command")
+    jobs[pos]=[src,n-TAIL,addr]
+    return key
+
+
 def hint_parts(panel,price):
     """Use the two middle whole calls to estimate stage boundaries on their shared wall."""
     mode="v6-router-hint"
@@ -313,7 +351,15 @@ def visits(case,donor,names):
     base=data["archive"][ARM.format(donor)]
     prior=data["owner"]
     lazy=prior[1]
-    prep,early_act=prep_plan(data["decode"],case)
+    prep,original_act=prep_plan(data["decode"],case)
+    trim,handoff=LIMITS.get(case,(False,False))
+    if trim or handoff:
+        nominal,clock=pending_clock(data["decode"],DONORS[0])
+        if handoff:
+            actual,device=pending_clock(data["decode"],donor)
+            span=RETRY_SLOTS*(clock.poll+joined.IDLE_COUNT)
+            def prepared(down):
+                return replace(prep(down),normalized=0)
     active_down={d for d in (288,420) if prep and prep(d).activation_carry is not None}
     case=PREP_CASES.get(case,case)
     policy=release_for(case)
@@ -322,6 +368,8 @@ def visits(case,donor,names):
     first_release="taper888-fused" if case in p.v6c.STAGED else policy
     engines={r:(new_engine(data["physical"],donor,False,r,prep),new_engine(data["physical"],donor,True,r,prep))
              for r in {first_release,policy}}
+    if handoff:
+        ready_engines=tuple(new_engine(data["physical"],donor,detail,policy,prepared) for detail in (False,True))
     totals,rows,trace=Counter(),[],[]
     for name in names:
         valid=initial(prior,data["admission"][ARM.format(donor)]["turns"][name])
@@ -329,6 +377,7 @@ def visits(case,donor,names):
         cursor=0
         orders=data["selector"].causal(seq)
         for step,(hints,token) in enumerate(zip(orders,seq[1:],strict=True),1):
+            live=joined.live.live_length(seq[0].n_input,step)
             for layer,order in enumerate(hints):
                 tag=name,step,layer
                 ref=base["rows"][data["indices"][tag]]
@@ -346,27 +395,47 @@ def visits(case,donor,names):
                 else:
                     slate=policy_order(chosen,early_k,pages,order)
                     initial_pages,early,admitted=issue(layer,cursor,valid,lazy,slate)
+                short=None
+                early_act,skip=original_act,0
+                visit_prep=prep
+                if layer and (trim or handoff):
+                    gap=nominal(layer,live,rows[-1],early)
+                    if trim:
+                        short=trim_fourth(layer,early_k,slate,early,gap)
+                        if short is not None:
+                            totals.update(shortened=1)
+                            gap=nominal(layer,live,rows[-1],early)
+                    # The static list and live length permit the handoff. The first
+                    # actual HEAD sample must then report an incomplete list.
+                    if handoff and gap>=span and actual(layer,live,rows[-1],early)+device.visibility>0:
+                        run,detail=ready_engines
+                        visit_prep=prepared
+                        early_act,skip=prep(DOWNS[layer]).normalized,RETRY_SLOTS
+                        totals.update(handoffs=1,prep_moved=early_act)
                 # Data dependence stops here. No rank-dependent reordering of the math.
                 keys=token.layers[layer]
                 if tuple(ref["keys"])!=keys:
                     raise ValueError("changed token route")
                 owners=tuple(tuple(initial_pages[k]) for k in keys)
-                bound=p.v6c.bind_staging(owners,release)
+                short_rank=keys.index(short) if short in keys else None
+                if short_rank is not None:
+                    totals.update(short_hits=1)
+                bound=p.v6c.bind_staging(owners,release,short_rank)
                 depths=tuple(map(len,owners))
                 first=cursor+len(early)
                 phase=p.splits(depths)[first%64]
                 down=DOWNS[layer]
-                args=down,depths,phase,0,(0,0,0,0),owners,0,0
+                args=down,depths,phase,0,(0,0,0,0),owners,0,0,short_rank
                 elapsed,terms,last=run(*args)
                 term_names=FIELDS+p.ACTIVATION_TERMS if down in active_down else FIELDS
                 fields=dict(zip(term_names,terms,strict=True))
                 if down in active_down:
                     projection_tag="dn4" if down==288 else "dn6"
                     totals.update({projection_tag+"_"+k:fields[k] for k in p.ACTIVATION_TERMS})
+                useful=sum(edges[q+1]-edges[q] for k,q in slate if k in keys)-TAIL*int(short_rank is not None)
                 if case in p.v6c.STAGED:
-                    fresh=sum(edges[q+1]-edges[q] for k,q in slate if k in keys)
                     prefix=sum(WARM[pages[k]] for k in keys)
-                    if prefix+fresh+fields["demand_sectors"]!=4*p.v6c.offsets(down)[-1]//SECTOR:
+                    if prefix+useful+fields["demand_sectors"]!=4*p.v6c.offsets(down)[-1]//SECTOR:
                         raise ValueError("staged sector gap or duplicate demand")
                 checks=sum(q==0 for k,q in slate)
                 deep=sum(q>=2 for k,q in slate)
@@ -382,7 +451,9 @@ def visits(case,donor,names):
                     prediction_parts=data.get("hint_parts",()) if early_k else (),
                     demand_sector_edges=[p.v6c.demand_edges(down,111,d,r,bound)[0] for r,d in enumerate(depths)])
                 if prep is not None:
-                    plan=prep(down)
+                    plan=visit_prep(down)
+                    if skip:
+                        row["skip_polls"]=skip
                     row.update(early_activation=early_act,
                                embedded_prep=plan.normalized+4*plan.down_activation+fields.get("activation_prep_delta",0)+plan.q4_setup+
                                    (3*plan.q4_setup+4*plan.q6_setup if plan.q6_setup is not None else 0))
@@ -396,11 +467,10 @@ def visits(case,donor,names):
                     if (t,u,v)!=(elapsed,terms,last):
                         raise ValueError("trace changes expert clock")
                     native=broad.native_trace((t,u,v),info,down,SOURCES[layer],list(keys),depths,
-                                              cursor,early,owners,release=release)
+                                              cursor,early,owners,release=bound)
                     joined.trace_export.detail(dict(native,layer=layer,controller_count=fee),row,0,[],[])
                     trace.append(dict(layer=layer,controller_count=fee,body_wrap_count=wrap,**native))
                 rows.append(row)
-                useful=sum(edges[q+1]-edges[q] for k,q in slate if k in keys)
                 totals.update(early_jobs=len(early),early_used=useful,early_all=sum(j[1] for j in early),
                               page_count=len(slate),max_lists=int(len(early)==8),
                               demand=fields["demand_sectors"],warm=sum(depths),checks=checks,admissions=len(admitted),
