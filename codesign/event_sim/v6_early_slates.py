@@ -19,6 +19,7 @@ from pathlib import Path
 from . import v6_broad_experts as broad, v6_packed_replay as p
 from . import v6_resource_limits as joined, v6_resource_run as runner
 from . import v6_projection as projection, v6_trace, v6_service_order as service_order
+from . import v6_readout_fill as fill
 from .v6_pi_lookahead import ActivationCarry, ExpertPrep, SplitProbe
 from .v6_schedule import LAYERS, SECTOR, MS
 
@@ -56,9 +57,17 @@ PREP_CASES=dict.fromkeys(("posted611","eager611",*HOT_CASES),"stage611")
 CHECKPOINTS={"b106":("nominal",106),"row32":("nominal",None),"row32c":("cautious",None)}
 
 
+def schedule_parts(label):
+    """The first-readout selector is independent of decode and rank order."""
+    core,sep,mode=label.partition("__")
+    if sep and (mode not in ("phase",*fill.MODES[1:]) or core.split("+")[0].split(".")[0] not in ISOLATE):
+        raise ValueError("unknown first-readout schedule "+label)
+    return (*service_order.schedule(core),mode or "none")
+
+
 def configuration(label):
     """Distinguish a PI scheduling change from a change to the prefetch policy."""
-    base,arm=service_order.schedule(label)
+    base,arm,_=schedule_parts(label)
     name,sep,probe=base.partition("+")
     if arm and name not in ISOLATE:
         raise ValueError("rank pricing requires a staged control")
@@ -397,7 +406,22 @@ def same_layer(row,ref):
             raise ValueError(f"control mismatch at {row['id']}/{row['step']}/{row['layer']} {k}: {row[k]} vs {ref[k]}")
 
 
-def visits(case,donor,names,probe="",order_arm=""):
+def first_fills(data,donor,valid,mode,start):
+    """Drain a new list before granting any new ownership or reading the winner."""
+    decode=data["decode"]
+    service=joined.Service(**next(s for s in decode["discovery"]["services"] if s["name"]==donor))
+    plan=fill.select(data["owner"],valid,data["selector"],"none" if mode=="phase" else mode,cursor=start)
+    def price(**options):
+        return fill.charge(plan,decode["endpoints"][donor],service,**options)
+    cost=price()
+    # Only the readout wall changes. Every scenario drains the same list
+    # and leaves an identical phase, regardless of the final winner.
+    costs={"high":price(profile="high")["count"],
+           "stress":price(profile="high",work_scale=1.05,pi_scale=1.05,sd_scale=1.05)["count"]}
+    return plan,dict(cost,mode=mode,start=start,keys=plan.keys,jobs=plan.jobs,sensitivity=costs)
+
+
+def visits(case,donor,names,probe="",order_arm="",fill_mode="none"):
     """Use the unmodified true top four only after constructing each slate."""
     data=STATE
     base=data["archive"][ARM.format(donor)]
@@ -433,10 +457,16 @@ def visits(case,donor,names,probe="",order_arm=""):
     if handoff:
         ready_engines=tuple(new_engine(data["physical"],donor,detail,policy,prepared) for detail in (False,True))
     totals,rows,trace=Counter(),[],[]
+    fills={}
     for name in names:
-        valid=initial(prior,data["admission"][ARM.format(donor)]["turns"][name])
-        seq=data["scored"][name]
+        prompt=data["admission"][ARM.format(donor)]["turns"][name]
+        valid=initial(prior,prompt)
         cursor=0
+        if fill_mode!="none":
+            plan,fills[name]=first_fills(data,donor,valid,fill_mode,prompt["prefill"]["prefill_jobs"])
+            valid,cursor=plan.valid.copy(),plan.cursor
+            unused=set(plan.keys)
+        seq=data["scored"][name]
         orders=data["selector"].causal(seq)
         for step,(hints,token) in enumerate(zip(orders,seq[1:],strict=True),1):
             live=joined.live.live_length(seq[0].n_input,step)
@@ -481,6 +511,8 @@ def visits(case,donor,names,probe="",order_arm=""):
                 keys=token.layers[layer]
                 if tuple(ref["keys"])!=keys:
                     raise ValueError("changed token route")
+                if fill_mode!="none":
+                    unused.difference_update((layer,k) for k in keys)
                 logical=tuple(tuple(initial_pages[k]) for k in keys)
                 down=DOWNS[layer]
                 perm,extra,selector=service_order.bind(data.get("order_cal"),order_arm,down,logical)
@@ -566,7 +598,9 @@ def visits(case,donor,names,probe="",order_arm=""):
                               expert=row["expert_count"],prediction=row["prediction_count"],
                               cold_jobs=fields["cold_jobs"],pieces=fields["pi"],opportunities=len(keys))
                 cursor=first+40-sum(depths)
-    return dict(rows=rows,totals=dict(totals),trace=trace)
+        if fill_mode!="none":
+            fills[name]["unused"]=len(unused)
+    return dict(rows=rows,totals=dict(totals),trace=trace,fills=fills)
 
 def schedule(task):
     label,donor=task
@@ -575,8 +609,9 @@ def schedule(task):
     release=release_for(case)
     key=KEY.format(donor)+"/"+release
     names=data["names"]
-    order_arm=service_order.schedule(label)[1]
-    result=visits(case,donor,names,probe,order_arm)
+    _,order_arm,fill_mode=schedule_parts(label)
+    result=visits(case,donor,names,probe,order_arm,fill_mode)
+    fills=result.pop("fills")
     total=result["totals"]
     if data["smoke"]:
         return label,donor,dict(total=total)
@@ -596,6 +631,8 @@ def schedule(task):
         decoded["decode_value"]=decoded["projection"].pop("decode_value")
     decoded["reader"]=data["reader"]
     decoded["hint_policy"]=label
+    if fills:
+        decoded["first_fills"]=fills
     if order_arm:
         decoded["service_order"]=dict(pricing=order_arm, rates=data["order_cal"]["rates"],
                                        combine="original logical FP32 planes 0,1,2,3")
@@ -672,7 +709,7 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,deco
                                                          long_first=True))
     policies={configuration(c)[0] for c in cases}
     order_cal=None
-    if any(service_order.schedule(c)[1] for c in cases):
+    if any(schedule_parts(c)[1] for c in cases):
         fees=root/"attention/append/expert-join/logical/physical"
         order_cal=service_order.calibration(read(root/"consumer/expert/native/rank-order/table.json"),
             read(fees/"q4/score.json"), read(fees/"q6/score.json"))
@@ -723,7 +760,7 @@ def main():
     ap.add_argument("root",type=Path)
     ap.add_argument("reader",choices=("body","a12"))
     ap.add_argument("--policies",nargs="+",default=POLICIES,
-                    help="policy[+b106|+row32|+row32c][.lookup|.free|.indexed|.upper]")
+                    help="policy[+b106|+row32|+row32c][.lookup|.free|.indexed|.upper][__phase|__first8|__l0|__all]")
     ap.add_argument("--cost",type=int,required=True,help="extra Count per hint, serialized")
     ap.add_argument("--folded",action="store_true",help="folded W8 prefetch hints, actual router unchanged")
     ap.add_argument("--panel4",action="store_true",help="charge cold packed FP32 post-attention router")

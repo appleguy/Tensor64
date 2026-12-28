@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import unittest
 
 from . import v6_early_slates as early, v6_readout_fill as fill
+from . import v6_early_score, v6_signed_readout
 
 
 ENDPOINTS = (269517, 541122, 810837, 1077267, 1346802, 1619247, 1888902, 2155362)
@@ -32,6 +33,40 @@ class ReadoutFill(unittest.TestCase):
 
     def plan(self, mode, cursor=0):
         return fill.select(self.owner, self.valid, self.selector, mode, cursor)
+
+    def test_live_phase_including_unfilled_control(self):
+        service=dict(name="resident1",dat=(),gaps=(),consumer=(),gates=(),
+                     post=SERVICE.post,pi={},launch=1,join=1)
+        data=dict(owner=self.owner,selector=self.selector,
+                  decode=dict(discovery=dict(services=[service]),endpoints=dict(resident1=ENDPOINTS)))
+        for mode,n,wraps in (("phase",0,0),("first8",8,0),("l0",21,1),("all",107,2)):
+            label="ringvalue611+row32.lookup__"+mode
+            self.assertEqual(early.schedule_parts(label),("ringvalue611+row32","lookup",mode))
+            self.assertEqual(early.configuration(label),("ringvalue611","row32"))
+            plan,cost=early.first_fills(data,"resident1",self.valid,mode,1590)
+            self.assertEqual((cost["cursor"],plan.cursor,cost["wraps"]),(1590+n,1590+n,wraps))
+            self.assertEqual(cost["count"]>0,mode!="phase")
+            self.assertGreaterEqual(cost["sensitivity"]["stress"],cost["count"])
+        for label in ("fixed__all","ringvalue611__","ringvalue611__winner","ringvalue611__l0.lookup"):
+            with self.assertRaises(ValueError):
+                early.configuration(label)
+
+    def test_stop_at_zero_pays_once(self):
+        p=self.plan("first8",1590)
+        record=dict(fill.charge(p,ENDPOINTS,SERVICE),start=p.start,unused=8,jobs=p.jobs,
+                    sensitivity=dict(high=4100,stress=4600))
+        t=dict(id="case",prefill_ms=30,turn_ms=30,decode_ms=0,steps=0,generated=1)
+        prompts=dict(case=dict(staged=dict(counters=dict(sd_jobs=1590))))
+        m=v6_early_score.charge_fills([t],prompts,dict(case=record))
+        self.assertEqual(m["fill_unused"],8)
+        self.assertEqual(t["first_fill_bytes"],8*111*512)
+        self.assertAlmostEqual(t["turn_ms"],30+record["count"]/46875)
+        self.assertEqual(t["prefill_ms"],t["turn_ms"])
+        self.assertEqual(t["decode_ms"],0)
+        self.assertRaises(ValueError,v6_early_score.charge_fills,[t],prompts,dict(case=record))
+        self.assertRaises(ValueError,v6_signed_readout.replace_turn,t,{},dict(stats=dict(workload="dual")))
+        prompts["case"]["staged"]["counters"]["sd_jobs"]+=1
+        self.assertRaises(ValueError,v6_early_score.charge_fills,[dict(id="case")],prompts,dict(case=record))
 
     def test_noop_never_needs_a_winner_or_prior(self):
         plan = fill.select(None, self.valid, None, "none", 406)

@@ -23,6 +23,9 @@ def write(root,name,data):
 def replace_turn(turn,original,replacement):
     if turn["steps"]!=turn["generated"]-1 or turn["steps"]<0:
         raise ValueError("initial decision must be in prefill")
+    if turn.get("first_fill_bytes",0) and (replacement["stats"]["workload"]!="strips"
+            or replacement["count"]!=20416511):
+        raise ValueError("prefill posts require the calibrated signed 32K strips")
     slot=lambda arm:arm["stats"]["setup"]+arm["stats"]["resident_claim"]
     change=replacement["count"]-original["count"]
     initial=change+slot(replacement)-slot(original)
@@ -96,7 +99,12 @@ def main():
     for reader,data in source["arms"].items():
         trace=read(args.source/f"trace-{reader}-{args.policy}.json")
         results[reader]=dict(grade=data["grade"],donors={})
-        for arm in ("dual","strips"):
+        # Charged list service is specific to the predecessor-free strip
+        # windows. Neither the legacy nor dual clock includes those windows.
+        seeded=any(t.get("first_fill_bytes",0) for cases in data["results"].values()
+                   for t in cases[args.policy]["requests"]["full"]["turns"])
+        head_arms=("strips",) if seeded else ("dual","strips")
+        for arm in head_arms:
             out=replace_trace(trace,original,priced[arm])
             write(args.out,f"trace-{reader}-{arm}.json",out)
         for kind in args.against:
@@ -108,7 +116,7 @@ def main():
             per_arm={}
             for kind in ("fixed",*args.against,args.policy):
                 before=cases[kind]["requests"]["full"]["turns"]
-                for arm in (("dual","strips") if kind==args.policy else ("strips",)):
+                for arm in (head_arms if kind==args.policy else ("strips",)):
                     name=arm if kind==args.policy else kind
                     rows=[replace_turn(t,original,priced[arm]) for t in before]
                     score=packet.totals(rows,data["grade"])
@@ -118,10 +126,15 @@ def main():
                     values=dict(step_ms=score["step_ms"],mean_s=score["suite_s"]/len(rows),
                                 first_s=fmean(t["prefill_ms"] for t in rows)/1000,
                                 suite_s=score["suite_s"],**{j+"_s_per_full":v for j,v in score["seconds_per_complete"].items()})
+                    if "first_fills" in cases[kind]:
+                        m=cases[kind]["summary"]
+                        for k in ("high","stress"):
+                            values[k+"_s"]=values["mean_s"]+(m["fill_"+k+"_ms"]-m["fill_ms"])/1000
                     metrics.update({f"{reader}_{donor}_{name}_{k}":v for k,v in values.items()})
                     per_arm[name]=dict(summary=values,turns=rows)
             comparisons={}
-            for name in ("fixed","dual","legacy",*args.against):
+            controls=("fixed",) if seeded else ("fixed","dual","legacy")
+            for name in (*controls,*args.against):
                 before=full if name=="legacy" else per_arm[name]["turns"]
                 report=contrast(before,per_arm["strips"]["turns"],judgments["v6-"+reader]["cases"])
                 if name in args.against:

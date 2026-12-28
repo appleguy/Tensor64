@@ -82,6 +82,34 @@ def facts(d,donor):
     return arm,decoded,metrics
 
 
+def charge_fills(turns,prompts,fills):
+    """First prediction only. Even a stop at position zero pays for any posts."""
+    if set(fills)!={t["id"] for t in turns} or len(turns)!=len(fills):
+        raise ValueError("missing first-readout plans")
+    for t in turns:
+        row=fills[t["id"]]
+        n=len(row["jobs"])
+        count=row["count"]
+        if (row["start"]!=prompts[t["id"]]["staged"]["counters"]["sd_jobs"]
+                or row["cursor"]!=row["start"]+n or row["sectors"]!=111*n
+                or count!=sum(row["terms"].values()) or "first_fill_ms" in t):
+            raise ValueError("first readout starts at wrong ring phase or is already charged")
+        delta=count/MS
+        t.update(first_fill_ms=delta,first_fill_bytes=row["sectors"]*512,
+                 prefill_ms=t["prefill_ms"]+delta,turn_ms=t["turn_ms"]+delta)
+    values=list(fills.values())
+    return dict(fill_jobs=fmean(len(row["jobs"]) for row in values),
+                fill_unused=fmean(row["unused"] for row in values),
+                fill_ms=fmean(row["count"] for row in values)/MS,
+                fill_MB=fmean(row["sectors"] for row in values)*512/1e6,
+                fill_wraps=sum(row["wraps"] for row in values),
+                fill_polls=sum(row["polls"] for row in values),
+                fill_misses=sum(row["misses"] for row in values),
+                fill_drain_ms=fmean(row["drain"] for row in values)/MS,
+                fill_high_ms=fmean(row["sensitivity"]["high"] for row in values)/MS,
+                fill_stress_ms=fmean(row["sensitivity"]["stress"] for row in values)/MS)
+
+
 def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None,against=(),judgments=None):
     tag,impl,grade_id=packet.ARMS[reader]
     grade=packet.judged(root.parents[4]/"broad64-20261227"/("v8-"+grade_id),reader)
@@ -123,10 +151,15 @@ def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None,again
                      early_added_MB=m["early_MB"]-orig["early_MB"],gross_ms=fmean(deltas)+m["hint_ms"])
             m["break_even_count"]=m["gross_ms"]*MS/(12 if name=="all" else 11)
             batch_stats={}
-            for batch in ("full","32"):
+            # The archived retained ledger has the full prefill cursor.
+            # A tiled prompt can stop on a different descriptor phase.
+            fills=dec.get("first_fills")
+            for batch in (("full",) if fills else ("full","32")):
                 raw=bind(pf,dec,key,batch=batch)
                 turns=packet.charge(raw,pf["turns"][batch][donor],
                                     admission["results"][reader][donor][batch]["dual"]["turns"])
+                if fills:
+                    m.update(charge_fills(turns,pf["turns"][batch][donor],fills))
                 totals=packet.totals(turns,grade)
                 if abs(m["step_ms"]-totals["step_ms"])>.00001:
                     raise ValueError("steps missing from turn")
@@ -162,6 +195,9 @@ def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None,again
                                          "Mixed SP and CPU intervals stay on the consumer lane.")
                 (folder/f"trace-{reader}-{name}.json").write_text(json.dumps(t,separators=(",",":"),allow_nan=False)+"\n")
             cases[name]=dict(summary=m,requests=batch_stats,waits=packet.wait_split(arm["trace"]))
+            if fills:
+                cases[name]["first_fills"]=fills
+                m["fill_and_decode_MB"]=m["fill_MB"]+m["sd_MB"]*m["positions"]/len(fills)
             metrics.update({f"{reader}_{donor}_{name}_{k}":v for k,v in m.items()})
         for previous in dict.fromkeys(("fixed",*against)):
             before=cases[previous]["requests"]["full"]["turns"]
