@@ -3,6 +3,8 @@ from importlib.util import find_spec
 import unittest
 
 from .native_klm import HELD, MIB, PROPOSALS, RECIPES, ROWS, SAVE_START, study
+from .native_klm_curve import live_cost, replay, templates
+from .resource_dag import Task
 from .scaled_graph import graph
 from .scaled_tick import compare
 
@@ -69,6 +71,24 @@ class NativeKlmTest(unittest.TestCase):
             self.assertEqual(local[length], full[length])
         self.assertLess(local[96], full[96])
         self.assertEqual(full[128], self.cases["S6"]["streamed"]["ms"])
+
+    def test_live_replay_and_first_prediction(self):
+        inputs = templates()
+        for name, case in inputs["cases"].items():
+            self.assertEqual(self.cases[name]["streamed"]["rdram_bytes"], case["rdram_bytes"])
+            loaded = dict(case, tasks=[Task(**task) for task in case["tasks"]])
+            for length in (32, 128):
+                count, _ = live_cost(loaded, inputs["resources"], length)
+                self.assertAlmostEqual(count / 46875, self.cases[name]["live_ms"][length])
+            lookup, = (v for k, v in case["varying"].items() if k.endswith(".rows"))
+            self.assertEqual(lookup[0], 0)
+            self.assertLess(lookup[1], lookup[2])
+            self.assertLess(lookup[2], lookup[3])
+        tiny = replay(dict(inputs, context=2, cases={"S5": inputs["cases"]["S5"]}))["cases"]["S5"]
+        self.assertEqual(tiny["serial_prefill_ms"][1], tiny["decode_ms"][1])
+        self.assertAlmostEqual(tiny["serial_prefill_ms"][2],
+                               tiny["intermediate_ms"][1] + tiny["decode_ms"][2])
+        self.assertLess(tiny["intermediate_ms"][1], tiny["decode_ms"][1])
 
     def test_early_queries_leave_values_unchanged(self):
         g = graph("S1", 128, dense=PROPOSALS["S6_early4"])

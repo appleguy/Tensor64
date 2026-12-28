@@ -52,6 +52,13 @@ def routing_fences(g):
     return fences
 
 
+def attention_stages(span, heads, head_dim):
+    work = span * heads * head_dim
+    return [Stage("qk", "rsp", work / 14.804),
+            Stage("softmax", "cpu", 24 + span * heads / 4),
+            Stage("av", "rsp", work / 18.102)]
+
+
 def _stages(g, memory, pinned, mixer_ms):
     calls = {}
     # Rows reside contiguously in the cart. With 2-byte scales the worst
@@ -77,11 +84,7 @@ def _stages(g, memory, pinned, mixer_ms):
             calls[node] = [Stage("hash", "cpu", 80),
                            Stage("rows", "pi", banks * PI_SETUP_US + lookup_bytes / PI_MB_S)]
         elif op == "GroupedCausalAttention":
-            span = a["span"]
-            work = span * a["heads"] * a["head_dim"]
-            calls[node] = [Stage("qk", "rsp", work / 14.804),
-                           Stage("softmax", "cpu", 24 + span * a["heads"] / 4),
-                           Stage("av", "rsp", work / 18.102)]
+            calls[node] = attention_stages(a["span"], a["heads"], a["head_dim"])
         elif op == "SwiGLU":
             width = next(e["shape"][-1] for _, _, e in g.in_edges(node, data=True)
                          if e["slot"] == 0)
