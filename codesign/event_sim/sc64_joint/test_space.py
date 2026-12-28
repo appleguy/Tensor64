@@ -5,6 +5,7 @@ from . import capacity, pinpaths, sdram_pins
 from types import SimpleNamespace
 from .frame import backing
 from .frame_score import status, timeline
+from .time_frame import normalized, compare
 from .window_trace_score import PAD, concatenate, quiet
 from .space_evidence import hierarchy, paths, placements, saturation_lost
 
@@ -36,6 +37,22 @@ class TestSpace(unittest.TestCase):
         self.assertEqual(status("ordinary",dict(count=2048,mode=11,status=0xb800),short)["full"],1)
         with self.assertRaises(ValueError):
             status("ordinary",dict(count=2048,mode=11,status=0x9800),short)
+
+    def test_extended_delta_keeps_full_markers(self):
+        raw=[dict(index=i,kind=kind,ticks=t,value=value) for i,(kind,t,value) in enumerate(
+            ((4,9,0xffff),(3,8176,16),(7,10,16),(0,2,15),(1,50,0)))]
+        code=dict(count=5,status=0x880c,mode=139)
+        data=normalized(code,raw)
+        self.assertEqual([(x["kind"],x["ticks"],x["value"]) for x in data],
+                         [(4,9,65535),(0,32752,0),(4,24586,16),(5,2,15),(5,8242,0)])
+        self.assertEqual(compare(data,data)["exact"],4)
+        with self.assertRaisesRegex(ValueError,"arm"):
+            normalized(dict(code,status=0x880a),raw)
+        raw[1]["ticks"]=0
+        with self.assertRaisesRegex(ValueError,"pad"):
+            normalized(code,raw)
+        with self.assertRaisesRegex(ValueError,"drift"):
+            compare(data,[dict(data[0],ticks=12),*data[1:]])
 
     def test_opt_in_origin_only(self):
         original = capacity.edits("state-decode-short")
