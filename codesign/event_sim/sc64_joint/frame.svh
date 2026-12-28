@@ -4,7 +4,7 @@
 bit frame_mode;
 // +HANDOFF passes the live ring from the signed first readout to decode.
 // Only the host-side file and stopwatch cross here. The DUT stays running.
-int handoff_file=0, handoff_phase=0, handoff_tail;
+int handoff_file=0, handoff_phase=0, handoff_tail, handoff_mode=-1;
 int frame_layers, frame_index, frame_quiet, frame_after, frame_tail;
 int frame_first, frame_jobs=0;
 logic [3:0] frame_sd;
@@ -50,7 +50,7 @@ task automatic frame_arm(input int mode);
     pwr(32'h1ffe_0800, 16'h3553);
     pw32(32'h1fff_001c, 32'h5400_0000 | (mode<<16));
     prd(32'h1fff_001c, st);
-    if (st !== ((mode==75) ? 16'h8402 : mode==139 ? 16'h8804 : mode ? 16'h8802 : 16'h0800))
+    if (st !== ((mode==75) ? 16'h8402 : mode==139 ? 16'h8804 : mode==203 ? 16'h8806 : mode ? 16'h8802 : 16'h0800))
         $fatal(1,"unsupported frame arm %h",st);
     frame_first=cyc;
 endtask
@@ -83,4 +83,34 @@ task automatic frame_read(input int mode);
     prd(32'h1fff_001c, st);
     if (st!==16'h0800 || ram.viol || fails || card.stops!=frame_jobs ||
         card.cmds!=2*frame_jobs) $fatal(1,"frame did not close cleanly");
+endtask
+
+// Read every stored halfword through the unmodified PI buffer port.
+// No record-width assumption. Host decoding uses the negotiated mode.
+task automatic handoff_read;
+    logic [15:0] st,v;
+    int base,words;
+    pwr(32'h1fff_001e,16'h62ff);
+    frame_tail=cyc;
+    #1000;
+    prd(32'h1fff_001c,st);
+    pwr(32'h1fff_001c,16'h5400);
+    base=handoff_mode==203 ? 'h804 : 'h800;
+    words=int'(st[12:0])-base;
+    if (st[15]!=(handoff_mode!=0) || st[14] || words<0 ||
+        (handoff_mode==0 && st!==16'h0800) || base+words>'h1c00)
+        $fatal(1,"invalid handoff trace status %h",st);
+    $display("PCLOSE,%0d,%0d,%0d,%0d,%0d,%0d",handoff_mode,st,frame_first,frame_tail,base,words);
+    for (int i=0;i<words;i++) begin
+        prd(32'h1ffe_0000+2*(base+i),v);
+        $display("PHALF,%0d,%0d",i,v);
+    end
+    prd(32'h1ffe_07fe,v);
+    if (v!==16'ha197) $fatal(1,"trace lower guard overwritten");
+    prd(32'h1ffe_0800,v);
+    if (v!==16'h3553) $fatal(1,"trace lease crossed");
+    prd(32'h1fff_001c,st);
+    if (st!==16'h0800 || ram.viol || fails || card.stops!=frame_jobs ||
+        card.cmds!=handoff_phase+2*frame_jobs)
+        $fatal(1,"bad handoff readback");
 endtask

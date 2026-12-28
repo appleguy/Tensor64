@@ -177,8 +177,10 @@ if __name__ == "__main__":
             os.environ["SC64_RETURN"] = "1"
         os.environ.pop("SC64_STRIPS", None)
         if "--strips" in sys.argv:
-            if "--ledger" not in sys.argv or "--follow" in sys.argv or "--capacity" in sys.argv:
-                sys.exit("Signed strips require the original eight-word ledger")
+            option = sys.argv[sys.argv.index("--capacity")+1] if "--capacity" in sys.argv else "stock"
+            if "--ledger" not in sys.argv or "--follow" in sys.argv or option not in (
+                    "stock","state-pack-decode-short"):
+                sys.exit("Signed strips require the eight-word stock or packed SD ledger")
             sys.argv.remove("--strips")
             os.environ["SC64_STRIPS"] = "1"
         os.environ.pop("SC64_LEDGER", None)
@@ -188,7 +190,7 @@ if __name__ == "__main__":
             if "--follow" not in sys.argv:
                 option = sys.argv[sys.argv.index("--capacity")+1] if "--capacity" in sys.argv else "stock"
                 if option not in ("stock", "state-decode", "state-decode-short", "state-window-decode-short",
-                                   "state-time-decode-short") or (
+                                   "state-time-decode-short", "state-pack-decode-short") or (
                         option=="stock" and "SC64_DQ_PADS" in os.environ):
                     sys.exit("Original list requires stock or the SD-state recorder")
             sys.argv.remove("--ledger")

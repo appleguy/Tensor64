@@ -116,6 +116,12 @@ def mock(directory, variant):
                                "PASS opt-in lower guard", "PASS opt-in first marker",
                                "PASS opt-in last marker", "PASS opt-in disarm restores origin"])
                 results.update(extended_events=2560,extended_guard=2048)
+            if variant == "state-pack-decode-short":
+                expect.extend("PASS packed "+s for s in (
+                    "origin","one pad and marker","pad","odd marker header","arbitrary marker",
+                    "odd full","last odd marker","no partial pair","even full","last even marker",
+                    "lower guard","disarm origin","console reset"))
+                results.update(pack_halfwords=4092,pack_origin=0x1008,pack_odd_limit=4091)
             if variant == "state-time-decode-short":
                 expect.extend("PASS time15 "+s for s in (
                     "origin","exactly one pad","marker above 8191","arbitrary marker",

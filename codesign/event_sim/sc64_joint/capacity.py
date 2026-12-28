@@ -287,6 +287,48 @@ def bench(text, option):
         ok("time15 last marker", h16 === 16'd2046);
         prd(32'h1FFF_001C, st);
         ok("time15 disarm restores origin", st === 16'h0800);""")
+    if option == "state-pack-decode-short":
+        checks.append("""        pwr(32'h1FFE_1006, 16'h4477);
+        pwr(32'h1FFE_2FFE, 16'h9c4f);
+        pwr(32'h1FFF_001C, 16'h54CB);
+        prd(32'h1FFF_001C, st);
+        ok("packed origin", st === 16'h8804);
+        #3000000; pwr(32'h1FFF_001E, 16'hffff);
+        prd(32'h1FFF_001C, st);
+        ok("packed one pad and marker", st === 16'h8807);
+        pwr(32'h1FFF_001C, 16'h5400);
+        prd(32'h1FFE_1008, h16);
+        ok("packed pad", h16[15:13]==6 && h16[12:0]>=8176);
+        prd(32'h1FFE_100A, h16);
+        ok("packed odd marker header", h16[15:13]==4);
+        prd(32'h1FFE_100C, h16);
+        ok("packed arbitrary marker", h16 === 16'hffff);
+        pwr(32'h1FFF_001C, 16'h54CB);
+        #3000000;
+        for (int i=0; i<2100; i++) pwr(32'h1FFF_001E,16'(i));
+        prd(32'h1FFF_001C, st);
+        ok("packed odd full", st === 16'hB7FF);
+        pwr(32'h1FFF_001C, 16'h5400);
+        prd(32'h1FFE_2FFC, h16);
+        ok("packed last odd marker", h16 === 16'd2044);
+        prd(32'h1FFE_2FFE, h16);
+        ok("packed no partial pair", h16 === 16'h9c4f);
+        pwr(32'h1FFF_001C, 16'h54CB);
+        for (int i=0; i<2100; i++) pwr(32'h1FFF_001E,16'(i));
+        prd(32'h1FFF_001C, st);
+        ok("packed even full", st === 16'hB800);
+        pwr(32'h1FFF_001C, 16'h5400);
+        prd(32'h1FFE_2FFE, h16);
+        ok("packed last even marker", h16 === 16'd2045);
+        prd(32'h1FFE_1006, h16);
+        ok("packed lower guard", h16 === 16'h4477);
+        prd(32'h1FFF_001C, st);
+        ok("packed disarm origin", st === 16'h0800);
+        pw32(32'h1FFF_001C, 32'h54CB_3210);
+        n64_reset=0; #3000; n64_reset=1; #5000; unlock();
+        prd(32'h1FFF_001C, st);
+        ok("packed console reset", !st[15]);
+        pwr(32'h1FFF_001C, 16'h5400);""")
     if checks:
         before = '        void\'($value$plusargs("TRACE=%d", TRACE));'
         if text.count(before) != 1:

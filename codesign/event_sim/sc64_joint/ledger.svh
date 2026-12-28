@@ -167,7 +167,7 @@ task ledger_suite;
     rr_arm();
     if (frame_mode) begin
         if (frame_quiet>0) #(10*frame_quiet);
-        if (!handoff_file) pwr(32'h1fff_001e, 16'('h6201+2*frame_index));
+        if (!handoff_file || handoff_mode>=0) pwr(32'h1fff_001e, 16'('h6201+2*frame_index));
         $display("FOPEN,%0d,%0d,%0d",frame_index,frame_quiet,frame_jobs);
     end else if (capture>=0) rp_trace_begin(capture);
     card.use_service = 1;
@@ -271,7 +271,7 @@ task ledger_suite;
         dut.sd_scb.clock_stop || dut.sd_list_inst.carried) $fatal(1,"invalid layer completion");
     if (frame_mode) begin
         frame_jobs+=rp_n;
-        if (!handoff_file) pwr(32'h1fff_001e, 16'('h6202+2*frame_index));
+        if (!handoff_file || handoff_mode>=0) pwr(32'h1fff_001e, 16'('h6202+2*frame_index));
         $display("FEND,%0d,%0d,%0d",frame_index,cyc,frame_jobs);
     end else if (capture>=0) rp_trace_finish(capture);
     if (frame_mode) $display("LEDGER_OK");
@@ -282,6 +282,7 @@ task ledger_suite;
             dut.sd_list_inst.head!=((handoff_phase+frame_jobs)&63))
             $fatal(1,"incorrect handoff cursor");
         $display("FRETURN,%0d,%0d,%0d,%0d",cyc,card.stops,card.cmds,dut.sd_list_inst.head);
+        if (handoff_mode>=0) handoff_read();
     end else if (frame_mode) frame_read(capture);
     pw32(32'h1fff_0050,0);
     arm(0);
