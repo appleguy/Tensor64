@@ -57,18 +57,35 @@ PLAN = "ti/di/ta/da/da/ta/di/ti/si/mi/sa/ma/ma/sa/mi/si"
 def emit(kind):
     src = donor(kind)
     if kind not in ("guest", "host"):
-        return src.replace("v6-value-q8-20261227", "v6-value-multi-20261228").replace(
+        return src.replace("v6-value-q8-20261227", "v6-value-multi-cache-20261228").replace(
             "v6_value_q8", "v6_value_multi").replace("value_q8_host", "value_multi_host")
+    src = src.replace("static _Alignas(64) output_vector output;", "", 1)
     src = src.replace("static _Alignas(64) input_vector input;", """
 static _Alignas(64) struct {
     input_vector first;
-    uint8_t gap[4160 - sizeof(input_vector)];
+    float lookup[256];
     input_vector second;
+    output_vector first_output, second_output;
 } activation_pair;
-_Static_assert(offsetof(__typeof__(activation_pair),second) == 4160,"activation cache spacing");
+_Static_assert(offsetof(__typeof__(activation_pair),second) == 4224,"activation cache spacing");
 #define input activation_pair.first
 #define input2 activation_pair.second
+#define output activation_pair.first_output
+#define output2 activation_pair.second_output
+#define byte_float activation_pair.lookup
 """, 1)
+    lo = src.index("static _Alignas(64) const float byte_float[256]")
+    hi = src.index("\n};", lo) + len("\n};")
+    src = src[:lo] + src[hi:]
+    src = src.replace("int main(", """static void prepare_lookup(void)
+{
+    for (unsigned i=0; i<256; ++i)
+        byte_float[i] = (float)((int)i - (i >= 128 ? 256 : 0));
+}
+
+int main(""", 1)
+    src = src.replace("    prepare();", "    prepare_lookup();\n    prepare();")
+    src = src.replace("    for (unsigned i = 0; i < 256;", "    prepare_lookup();\n    for (unsigned i = 0; i < 256;", 1) if kind == "host" else src
     src = src.replace("static inline float dot_table(",
                       "static inline __attribute__((always_inline)) float dot_table(", 1)
     anchor = "int main("
@@ -100,6 +117,8 @@ _Static_assert(offsetof(__typeof__(activation_pair),second) == 4160,"activation 
                .replace("logits=64,logit_bad=", "logits=%u,logit_bad=")
                .replace("i,c.logits,c.guards", "i,i >= 8 ? 128u : 64u,c.logits,c.guards")
                .replace("ci/ti/ta/ca/ca/ta/ti/ci,repeats=2", PLAN+",repeats=1")
+               .replace("data_cache_hit_invalidate((void *)byte_float,",
+                        "data_cache_hit_writeback_invalidate((void *)byte_float,")
                .replace("V6V,", "V6U,").replace("v6val27", "v6multi28")
                .replace("v6_value_q8", "v6_value_multi"))
 

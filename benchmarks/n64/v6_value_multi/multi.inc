@@ -1,4 +1,3 @@
-static _Alignas(64) output_vector output2;
 static float expected2[ROWS];
 
 static float input2_word(unsigned i)
