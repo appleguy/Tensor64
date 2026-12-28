@@ -26,7 +26,7 @@ def _check(c, i, arm, diag):
         raise ValueError(f"inconsistent projection {i}")
 
 
-def diagnostic(case, *, skip_lines=False):
+def diagnostic(case, *, skip_lines=False, workers=()):
     def tick(value):
         return (value - case["start"]) & MASK
 
@@ -61,6 +61,20 @@ def diagnostic(case, *, skip_lines=False):
             raise ValueError("invalid projection consumer")
         (qks if i < 16 else values).append(dict(band=i, start=start, end=end, work=work))
         parts["qk_work" if i < 16 else "v_work"] += work
+    # The same CPU V interval was also inside the autonomous Q/K
+    # reservation. Its measured duration belongs only to V in the wall.
+    for worker in workers:
+        q=qks[worker["band"]]
+        value=values[worker["seg"]//6]
+        a,b=worker["work_lo"],worker["work_hi"]
+        if (not q["start"]==worker["start"]<a<b<worker["reduce_end"]==q["end"]
+                or not value["start"]<=a<b<=value["end"]):
+            raise ValueError("worker outside its Q/K and V windows")
+        q["exclusive"]=q["work"]-(b-a)
+        parts["qk_work"]-=b-a
+    if workers and any(sum(w["work"] for w in workers if w["seg"]//6==i)>v["work"]
+                       for i,v in enumerate(values)):
+        raise ValueError("overlapped more than the V work")
     parts["other"] = case["total"] - sum(parts.values())
     if parts["other"] < 0:
         raise ValueError("overlapping diagnostic attribution")
