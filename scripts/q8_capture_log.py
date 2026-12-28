@@ -77,6 +77,7 @@ TERMINALS = {
     "haidass-acc-family": haidass_acc_family_log.END,
     "haidass-acc-active": haidass_acc_active_log.END,
     "haidass-prefix-row": haidass_acc_active_log.ROW_END,
+    "haidass-prefix-panel": haidass_acc_active_log.PANEL_END,
     "v6-head-stream": v6_head_stream_log.END,
     "v6-head-bounded": v6_head_stream_log.END,
     "v6-head-scales": v6_head_stream_log.SCALES_END,
@@ -187,7 +188,8 @@ TERMINALS = {
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6C,", "V6P,", "V6S,", "V6H,", "V6B,", "V6Q,", "V6M,", "V6X,", "V6D,",
-            "V6V,", "V6U,", "V6Z,", "V6Y,", "V6R,", "V6A,", "HAC,", "V6E,", "V6L,", "V6J,", "HAF,", "HAP,", "HPR,")
+            "V6V,", "V6U,", "V6Z,", "V6Y,", "V6R,", "V6A,", "HAC,", "V6E,", "V6L,", "V6J,",
+            "HAF,", "HAP,", "HPR,", "HPN,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -203,6 +205,8 @@ CHECKS = (
 
 
 def terminals(fixture):
+    if fixture == "haidass-prefix-panel":
+        return (haidass_acc_active_log.PANEL_END, haidass_acc_active_log.PANEL_FALLBACK)
     if fixture == "haidass-prefix-row":
         return (haidass_acc_active_log.ROW_END, haidass_acc_active_log.ROW_FALLBACK)
     if fixture == "haidass-acc-active":
@@ -367,6 +371,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return haidass_acc_active_log.verify(relevant)
     if fixture == "haidass-prefix-row":
         return haidass_acc_active_log.verify(relevant, prefix_row=True)
+    if fixture == "haidass-prefix-panel":
+        return haidass_acc_active_log.verify_panel(relevant)
     if fixture in ("v6-head-stream", "v6-head-bounded"):
         return v6_head_stream_log.verify(relevant, bounded=fixture == "v6-head-bounded")
     if fixture == "v6-head-scales":

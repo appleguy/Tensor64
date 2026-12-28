@@ -1,4 +1,4 @@
-"""HAP and HPR joint poll receipts, including both orders, simultaneous observations and Count wrap."""
+"""HAP, HPR and HPN joint polls, placement, preparation and Count wrap."""
 import unittest
 
 from scripts.test_q8_capture import runner, run_q8_mac
@@ -6,17 +6,26 @@ from scripts.test_v6_paired_runs import packet
 
 TARGET = "haidass-acc-active"
 ROW_TARGET = "haidass-prefix-row"
+PANEL_TARGET = "haidass-prefix-panel"
 
 
-def receipt(image_c=True, *, row=False):
-    lines, emit = packet("HPR" if row else "HAP")
+def receipt(image_c=True, *, row=False, panel=False):
+    if panel:
+        prefix, build, order = "HPN", "hpn28r1", "aAbBcCdDabdcABDCBCADbcadcdbaCDBADACBdacb"
+    else:
+        prefix, build = ("HPR", "hpr28r1") if row else ("HAP", "hap28r1")
+        order = "aAbBaABbAbaBbBAaBabA"
+    lines, emit = packet(prefix)
     boot, tuned = 0x03071240, 0x000f0028
     mode = "image_c" if image_c else "fallback"
     on, off = (0x5b060000, 0x5b000000) if image_c else (0, 0)
     emit("IMAGE", mode=mode, boot=boot, tuned=tuned, fast_raw=off, trace_raw=0x08000000 if image_c else 0, ok=1)
-    emit("BOOT", build="hpr28r1" if row else "hap28r1", memory=8388608, schema=1, cases=20)
-    order = "aAbBaABbAbaBbBAaBabA"
-    if row:
+    emit("BOOT", build=build, memory=8388608, schema=1, cases=len(order))
+    if panel:
+        emit("PLAN", arms=order, rows=4, outputs=224, k=512, cart="0x10576c00", dram=6962928, next=7078512,
+             act=4306736, sums=4307760, out=4293424, pitch=26880, panel=4981872,
+             bytes=57792, pi_bytes=37888, sp_bytes=90176)
+    elif row:
         emit("PLAN", arms=order, rows=4, outputs=224, k=512, cart="0x10576c00", dram=6962928, next=7078512,
              act=7507952, sums=7508976, out=7494640, alt_act=4306736, alt_sums=4307760, alt_out=4293424,
              pitch=26880, bytes=57792, pi_bytes=37888, sp_bytes=90176, requests=417)
@@ -30,27 +39,38 @@ def receipt(image_c=True, *, row=False):
         if row and i == 6:
             pi1 = sp1 = 1000  # both finished by the first sample
         wall = max(pi1, sp1)+15
+        packed = int(panel and arm in "bd")
+        cost = 1536*packed
+        if panel:
+            imem = dict(a=1856, b=1840, c=1840, d=1816)[arm]
+            extra = dict(requests=417-168*packed-49*int(arm in "cd"))
+        else:
+            imem, extra = (1856 if row or arm=="b" else 1616), {}
         emit("PROFILE", id=i, mode=mode, boot=boot, data=tuned if image_c else boot, restored=boot,
-             fast_on=on, fast_end=on, fast_off=off, window=wall+200, ok=1)
-        emit("CASE", id=i, arm=arm, active=active, warmup=int(i < 4), imem=1856 if row or arm=="b" else 1616,
+             fast_on=on, fast_end=on, fast_off=off, window=wall+cost+200, ok=1)
+        emit("CASE", id=i, arm=arm, active=active, warmup=int(i < (8 if panel else 4)), imem=imem, **extra,
              setup=800, pi=pi1 if active else 0, submit=30, wait=sp1-980, total=sp1-950,
              tail=max(0, pi1-sp1), wall=wall)
-        # First active sample wraps between the two completions.
-        t = 200000*(i-1)-80000
+        # Wrap between completions on HAP/HPR and inside HPN's first pack.
+        t = 200000*(i-2)+300 if panel else 200000*(i-1)-80000
         stamps = dict(wall0=0, len0=40, len1=50, setup0=90, setup1=890, sp0=950, issued=980,
                       pi_prev=max(980, pi1-50) if active else pi1, pi1=pi1,
                       sp_prev=max(980, sp1-50), sp1=sp1, wall1=wall)
         emit("STAMP", id=i, **{k: (t+v) % 2**32 for k, v in stamps.items()})
-        emit("IO", id=i, wr_len=(37887 if row else 57791)*active, first=active, at_sp=active,
+        emit("IO", id=i, wr_len=(37887 if row or panel else 57791)*active, first=active, at_sp=active,
              idle=8*active, before=3 if i else 1, after=3)
-        if row:
+        if row or panel:
             # Polls every 50 Count from 1000 through both completions.
             p, s = (pi1-1000)//50 if active else 0, (sp1-1000)//50
             emit("POLL", id=i, samples=max(p, s)+1, pi_busy=p, sp_live=s, dma_busy=s//2,
                  dma_full=min(2, s), pi_sp=min(p, s), pi_dma=min(p, s)//2)
+        if panel:
+            emit("PACK", id=i, packed=packed, wide=int(arm in "cd"), bytes=4096*packed,
+                 pack0=(t-cost-17) % 2**32, pack1=(t-17) % 2**32, reformat=cost,
+                 charged=wall+cost+17, bad=0)
         emit("CHECK", id=i, words=896, out_bad=0, carrier_bad=0, pi_bad=0,
              guard_bad=0, act_bad=0, dmem_bad=0, imem_bad=0, ok=1)
-    emit("END", mode=mode, cases=20, errors=0, restored=1)
+    emit("END", mode=mode, cases=len(order), errors=0, restored=1)
     return ("\n".join(lines)+"\n").encode()
 
 
@@ -175,5 +195,52 @@ class PrefixRow(unittest.TestCase):
             wire.result(ROW_TARGET, 0)
 
 
+class PrefixPanel(unittest.TestCase):
+    def test_arms_and_pack_wrap(self):
+        self.assertEqual(runner.IMAGES[PANEL_TARGET], (
+            5767168, "e296fc3e9f27637f7ba3a99b1d05d9073f3094727b038948655bbdc8f0b204c6"))
+        for image_c in (True, False):
+            wire = runner.Wire(None, None, PANEL_TARGET)
+            wire.text.extend(receipt(image_c, panel=True))
+            result = wire.result(PANEL_TARGET, 0)
+            self.assertEqual(result["timing_usable"], image_c)
+            self.assertEqual(result["warmup_ids"], list(range(8)))
+            self.assertEqual(result["measured_ids"], list(range(8, 40)))
+            cases = result["cases"]
+            self.assertEqual([c["requests"] for c in cases[:8:2]], [417, 249, 368, 200])
+            self.assertEqual([c["pack"]["bytes"] for c in cases[:8:2]], [0, 4096, 0, 4096])
+            self.assertEqual(sum(c["active"] for c in cases), 20)
+            self.assertGreater(cases[2]["pack"]["pack0"], cases[2]["pack"]["pack1"])
+            for c in cases:
+                pack = c["pack"]
+                self.assertEqual(pack["charged"], c["wall"] + pack["reformat"] + 17)
+                self.assertEqual(pack["wide"], int(c["arm"] in "cd"))
+
+    def test_invalid_panel_or_charge(self):
+        raw = receipt(panel=True)
+        for src, dst in ((b"hpn28r1", b"hpr28r1"), (b"cases=40", b"cases=20"),
+                         (b"panel=4981872", b"panel=4981888"), (b"imem=1816", b"imem=1840"),
+                         (b"requests=249", b"requests=417"), (b"requests=368", b"requests=249"),
+                         (b"arm=d,active=1,warmup=1", b"arm=d,active=1,warmup=0"),
+                         (b"PACK,id=2", b"PACK,id=3"), (b"packed=1", b"packed=0"),
+                         (b"wide=1", b"wide=0"), (b"bytes=4096", b"bytes=0"),
+                         (b"pack1=283", b"pack1=300"), (b"reformat=1536", b"reformat=0"),
+                         (b"charged=121568", b"charged=121551"), (b"charged=120032", b"charged=120015"),
+                         (b"window=121751", b"window=121568"), (b",bad=0", b",bad=1"),
+                         (b"samples=2381", b"samples=2382"), (b"wr_len=37887", b"wr_len=57791"),
+                         (b"HPN,PACK,", b"HPR,PACK,"), (b"errors=0", b"errors=1")):
+            self.assertIn(src, raw)
+            with self.subTest(src=src), self.assertRaises(ValueError):
+                runner.logs.verify(PANEL_TARGET, raw.replace(src, dst, 1))
+        for target, trace in ((ROW_TARGET, raw), (PANEL_TARGET, receipt(row=True)), (PANEL_TARGET, raw[:-1])):
+            with self.assertRaises(ValueError):
+                runner.logs.verify(target, trace)
+        wire = runner.Wire(None, None, PANEL_TARGET)
+        wire.text.extend(b"HPN,FAIL,reason=profile\n")
+        with self.assertRaisesRegex(ValueError, "unsuccessful guest terminal"):
+            wire.result(PANEL_TARGET, 0)
+
+
 # Author · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.75
 # HPR · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.89
+# HPN · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.92
