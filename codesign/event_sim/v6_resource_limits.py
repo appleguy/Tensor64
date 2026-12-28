@@ -232,7 +232,7 @@ def reader_programs(pi,physical,body=None):
         terms=calendar["wall"]
         stats=calendar["stats"]
         return dict(count=calendar["count"],terms=terms,cpu=calendar["count"]-terms["pi_exposed"]-terms["body_other"],
-                    rsp=terms["attn4"]+(terms["attn8"] if body["value"] in ("rsp","a12") else 0),
+                    rsp=terms["attn4"]+stats["qk_adjust"]+(terms["attn8"] if body["value"] in ("rsp","a12") else 0),
                     pi=stats["pi_wire"],requests=stats["pi_reads"],
                     bytes=stats["pi_bytes"],spans=calendar["spans"],waits=calendar["waits"],
                     partial=stats["partial_body_overlap"],delta=stats["paired_body_delta"],

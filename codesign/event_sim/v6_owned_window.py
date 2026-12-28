@@ -35,16 +35,36 @@ def _pack(diag, target):
     def reserve(a, b, term, resources, name):
         spans.append((shift(a), shift(b), term, resources, name))
 
+    jobs = {w["seg"]:w for w in diag.get("workers",())}
+    per_band = {w["band"]:w for w in jobs.values()}
     for q in diag["qk"]:
         i = q["band"]
         label = ("Q" + str(i) if i < 12 else "K" + str(i-12)) + " · scheduled Q4"
-        reserve(q["start"], q["end"], "attn4", ("cpu","rsp"), label)
+        if not jobs:
+            reserve(q["start"], q["end"], "attn4", ("cpu","rsp"), label)
+            continue
+        job=per_band[i]
+        group=job["seg"]
+        # The worker has exclusive use of the SP until CPU observation.
+        # Its clear moment within this reservation is unobserved.
+        name=f"V{group//6} · {job['head_groups']} groups with {label}"
+        for lo,hi,term,roles,text in (
+                ("start","kick","attn4",("cpu","rsp"),label+" submit"),
+                ("kick","work_lo","attn4",("cpu","rsp"),label+" setup"),
+                ("work_lo","work_hi","attn8",("cpu","rsp"),name+" reserved"),
+                ("work_hi","join","attn4",("cpu","rsp"),label+" pre-join"),
+                ("join","done","attn4",("cpu","rsp"),label+" status observation"),
+                ("done","reduce_end","attn4",("cpu",),label+" ordered reduction")):
+            if shift(job[lo])!=shift(job[hi]):
+                reserve(job[lo],job[hi],term,roles,text)
     # V cycles within six issue→join windows are measured together. Allocate
     # proportionally and leave the remainder unknown. Never occupy a join.
     for j, v in enumerate(diag["v"]):
         group = diag["pi"][6*j:6*j+6]
-        space = sum(r["join"]-r["length_at"] for r in group)
-        if not 0 < v["work"] <= space:
+        disjoint = {k for k,w in jobs.items() if w["head_groups"]==8}
+        space = sum(r["join"]-r["length_at"] for r in group if r["seq"] not in disjoint)
+        remaining = v["work"]-sum(w["work"] for k,w in jobs.items() if k//6==j)
+        if not 0 < remaining <= space:
             raise ValueError("V work exceeds available intervals")
         done = allocated = 0
         for p in group:
@@ -58,8 +78,10 @@ def _pack(diag, target):
             reserve(a,b,"pi_host",("cpu","pi"),name+" issue incl cache")
             reserve(c,d,"pi_host",("cpu","pi"),name+" join through clear")
             wires.append((shift(b),shift(c),p["size"],name))
+            if p["seq"] in disjoint:
+                continue
             done += c-b
-            total = round(v["work"]*done/space)
+            total = round(remaining*done/space)
             width = total-allocated
             left = b + (c-b-width)//2
             reserve(left,left+width,"attn8",("cpu",),f"V{j} · ordered FP32 group {p['seq']%6+1}/6 estimated")
@@ -120,17 +142,20 @@ def play(owned, layer, pi, now, wall, stats, mark, emit):
     """Keep actual PI fences. Transfer the diagnostic attribution to the lean wall."""
     start = now
     extra = owned["scale_delta"][layer]
-    prefix = "V6QL " if "layer" in owned else "V6QO "
+    prefix = owned.get("prefix","V6QL " if "layer" in owned else "V6QO ")
     used = False
     for a,b,term,who,label in owned["spans"]:
         end=now+b-a
-        if (layer == 2 and label.startswith("Q10 ·")) or (layer==10 and label.startswith("K1 ·")):
+        if ((layer == 2 and label.startswith("Q10 ·")) or (layer==10 and label.startswith("K1 ·"))) and (
+                not owned.get("concurrent") or label.endswith("ordered reduction")):
             end+=extra
             label+=" · V6D scale mask estimate"
             used=True
         if emit:
             mark(now,end,who,prefix+label)
         wall[term]+=end-now
+        if owned.get("concurrent") and "rsp" in who:
+            stats["qk_reserved"]+=end-now
         now=end
     if now-start != owned["total"]+extra:
         raise ValueError("missing scale clock")
@@ -139,7 +164,8 @@ def play(owned, layer, pi, now, wall, stats, mark, emit):
     shift=0
     if used:
         shift=next(b for a,b,t,r,label in owned["spans"]
-                   if label.startswith("Q10 ·" if layer==2 else "K1 ·"))
+                   if label.startswith("Q10 ·" if layer==2 else "K1 ·") and
+                   (not owned.get("concurrent") or label.endswith("ordered reduction")))
     for a,b,n,label in owned["wires"]:
         left=start+a+(extra if used and a>=shift else 0)
         duration=min(b-a,pi(n)[1])
@@ -148,6 +174,8 @@ def play(owned, layer, pi, now, wall, stats, mark, emit):
         stats["pi_wire"]+=duration
         if emit:
             mark(left,left+duration,("pi",),prefix+label+" estimated transfer")
+    if owned.get("concurrent"):
+        stats["qk_adjust"]=stats["qk_reserved"]-wall["attn4"]
     stats.update(attn4_calls=16,attn8_calls=4,pi_reads=24,pi_bytes=611328,owned_windows=1)
     return now
 

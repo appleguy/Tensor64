@@ -35,12 +35,13 @@ def middle(rows, arm):
 
 def install(cal, obs, arm, reader="point"):
     from .v6_projection import addresses, parts
-    if (arm not in ("f","r") or reader not in ("point","ratio") or cal.get("owned")
+    concurrent=obs["target"]=="v6-qkv-concurrent"
+    if (arm not in (("r","c") if concurrent else ("f","r")) or reader not in ("point","ratio") or cal.get("owned")
             or cal.get("kv_clock",{}).get("mode")!="t" or cal.get("decode_value",{}).get("mode")!="scheduled"
             or cal["value"]!="t" or cal["scale"]!="s" or not cal.get("long_first")
             or "prompt_value" in cal or "joint" in cal["decode_value"]):
         raise ValueError("requires aligned scheduled V, paired attention and no other anchor")
-    if (obs["evidence"]!="MEASURED-PHYS" or obs["target"]!="v6-qkv-layer"
+    if (obs["evidence"]!="MEASURED-PHYS" or not (concurrent or obs["target"]=="v6-qkv-layer")
             or obs["rom_zhash"]!=PINS[obs["target"]] or obs["hz"]!=46875000
             or (obs["metrics"]["layer"],obs["metrics"]["live"])!=(3,34)):
         raise ValueError("wrong V6QL source")
@@ -72,6 +73,12 @@ def install(cal, obs, arm, reader="point"):
     owned=dict(arm=arm, match=match, lease=obs["lease"]["total"], scale_delta=delta,
                spans=spans,wires=wires,total=lean["qkv"],q=lean["q_tags"],v=lean["v_tags"],
                layer=reference)
+    if concurrent:
+        if (len(d["qkv"].get("workers",()))!=(16 if arm=="c" else 0) or
+                obs["ucode"]["bytes"]!=1376 or obs["ucode"]["total"]<=0):
+            raise ValueError("missing concurrent worker pricing")
+        owned.update(prefix="V6QC ",concurrent=arm=="c")
+        reference.update(upload=obs["ucode"]["total"] if arm=="c" else 0)
     return dict(cal,owned=owned)
 
 
@@ -139,6 +146,7 @@ def stream(cuts, price, full, pi):
 
 def play(owned, tasks, pi, now, wall, stats, mark, waits, emit, layer, pos, insert, shares, keys):
     price=owned["layer"]
+    prefix=owned.get("prefix","V6QL ")
     cuts=[[n for _,n in pieces] for role,b,pieces,_ in tasks[20:]]
     if len(cuts)!=12 or cuts[:4]!=[[ow.Q4]]*4 or any(sum(seq)!=ow.Q4 for seq in cuts):
         raise ValueError("unmatched first output cuts")
@@ -148,7 +156,7 @@ def play(owned, tasks, pi, now, wall, stats, mark, waits, emit, layer, pos, inse
         if ticks<0:
             raise ValueError("negative phase duration")
         if emit and ticks:
-            mark(now,now+ticks,who,"V6QL "+label)
+            mark(now,now+ticks,who,prefix+label)
         wall[term]+=ticks
         now+=ticks
 
@@ -178,7 +186,7 @@ def play(owned, tasks, pi, now, wall, stats, mark, waits, emit, layer, pos, inse
             pending=now+wire
             stats["pi_wire"]+=wire
             if emit:
-                mark(now,pending,("pi",),f"V6QL O{n+1} · slot {n+1} · estimated wire")
+                mark(now,pending,("pi",),prefix+f"O{n+1} · slot {n+1} · estimated wire")
     edge(0,price["handoff"],"body_other","QKV published")
     edge(1,price["rotary"]+price["append_poll"]+insert-price["insert34"],
          "rope_and_kv","rotate and split rounded append")
@@ -188,7 +196,7 @@ def play(owned, tasks, pi, now, wall, stats, mark, waits, emit, layer, pos, inse
     elif price["reader_mode"]=="ratio" and pos<64:
         reader=round(reader*price["reader"]/price["reader34"])
     if emit:
-        mark(now,now+reader,("cpu",),"V6QL paired attention · live "+str(pos+1))
+        mark(now,now+reader,("cpu",),prefix+"paired attention · live "+str(pos+1))
     ticks=round(reader*shares[0]/sum(shares)),round(reader*shares[1]/sum(shares))
     wall.update(dict(zip(keys,(*ticks,reader-sum(ticks)),strict=True)))
     now+=reader
@@ -220,7 +228,7 @@ def play(owned, tasks, pi, now, wall, stats, mark, waits, emit, layer, pos, inse
                                   task=f"L{layer} {label}",cause="Waiting for complete O input",
                                   release=at(successor[1]),confidence="estimated from matched O service"))
             else:
-                mark(lo,hi,who,"V6QL "+label+" · estimated")
+                mark(lo,hi,who,prefix+label+" · estimated")
     stats.update(pi_reads=sum(map(len,cuts[1:])),pi_bytes=11*ow.Q4,attn4_calls=12,
                  layer_windows=1,output_recut=raw-base,output_anchor=price["o_stream"]-base)
     now+=target

@@ -413,6 +413,8 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
     host_stage("norm",rows*host["norm"],"normalize")
     host_stage("body_setup",cal["setup"],"Q4 image setup")
     if layer_price:
+        if layer_price.get("upload"):
+            host_stage("body_setup",layer_price["upload"],"Q4 autonomous IMEM upload and fence")
         host_stage("body_prepare",layer_price["act"],"Q/K input, V copy and writeback")
         host_stage("body_setup",layer_price["const"],"Q4 constants and DMA fence")
     else:

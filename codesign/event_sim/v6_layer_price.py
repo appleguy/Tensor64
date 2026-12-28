@@ -16,11 +16,11 @@ def span(x, y):
     return d
 
 
-def observation(c, i, arm):
+def observation(c, i, arm, *, diag_first=8):
     t, p, s = c["phase"], c["pre"], c["setup"]
     full = arm == "f"
     if ((c["id"], t["id"], p["id"], s["id"], p["seed"], c["arm"], c["diag"])
-            != (i, i, i, i, int(i >= 4), arm, int(i >= 8))
+            != (i, i, i, i, int(i >= diag_first//2), arm, int(i >= diag_first))
             or (c["qkv_bytes"], c["o_bytes"], c["qkv_lens"], c["o_lens"])
             != (NBYTES, 11*28416, 24, 13)
             or (c["qk_mask"], c["v_mask"], c["o_mask"]) != (65535, 15, 4095)
@@ -28,7 +28,7 @@ def observation(c, i, arm):
             != ((48, 3264, 10560, 528) if full else (48, 512, 0, 96))
             or c["check"] != dict(id=i, raw_bad=0, qkv_bad=0, kv_bad=0, attn_bad=0,
                                   o_bad=0, bytes_bad=0, guard_bad=0, dmem_bad=0, ok=1)
-            or [len(c[k]) for k in ("pi", "qk", "v", "o")] != ([37, 16, 4, 12] if i >= 8 else [0]*4)):
+            or [len(c[k]) for k in ("pi", "qk", "v", "o")] != ([37, 16, 4, 12] if i >= diag_first else [0]*4)):
         raise ValueError(f"wrong V6QL ownership or correctness at {i}")
     slices = dict(qkv=span(c["start"], c["qkv_end"]), handoff=span(c["qkv_end"], t["rope"]),
                   rotary=span(t["rope"], t["append"]), append_poll=span(t["append"], t["attention"]),

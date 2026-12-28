@@ -70,6 +70,17 @@ def evaluate(root,controls,comparison="owned"):
         measured=read(folder.parent/"owned/ordered/physical/score.json")
         scope=("V6QL joined inputs through O11, relative recut estimates off L3, live 34 measured. "
                "The ratio arm is a sensitivity over live 1..64. No prompt or route change.")
+    elif comparison=="concurrent":
+        dirs={"previous":folder/"reduced","integrated":folder/"layer-r",
+              "serial":folder/"concurrent-r","reduced":folder/"concurrent-c"}
+        seq=("previous","integrated","serial","reduced")
+        samples=dict.fromkeys(dirs,12)
+        anchors={"integrated":("r","point"),"serial":("r","point"),"reduced":("c","point")}
+        measured=read(folder.parent/"owned/ordered/concurrent/physical/score.json")
+        integrated=read(folder.parent/"owned/ordered/physical/score.json")
+        scope=("V6QC serial and concurrent reduced transfer. Each autonomous layer pays the "
+               "worker upload. O1..O11 recut and position differences remain simulated. "
+               "Prior best V6QO and integrated V6QL preserve the identical prompt and expert jobs.")
     else:
         raise ValueError("unknown ordered comparison")
     observation=read(folder.parent/"owned/score.json")
@@ -96,7 +107,8 @@ def evaluate(root,controls,comparison="owned"):
                 cal=dict(decode["projection"],decode_value=decode["decode_value"])
                 actual=cal.pop("owned")
                 if name in anchors:
-                    expected=projection.v6_layer_window.install(cal,measured,*anchors[name])["owned"]
+                    panel=integrated if name=="integrated" else measured
+                    expected=projection.v6_layer_window.install(cal,panel,*anchors[name])["owned"]
                 else:
                     expected=projection.v6_owned_window.install(cal,observation,"f" if name=="full" else "r")["owned"]
                 if (json.dumps(expected,sort_keys=True)!=json.dumps(actual,sort_keys=True)
@@ -157,7 +169,7 @@ if __name__=="__main__":
     p.add_argument("root",type=Path)
     p.add_argument("controls",type=Path)
     p.add_argument("out",type=Path)
-    p.add_argument("--comparison",choices=("owned","layer"),default="owned")
+    p.add_argument("--comparison",choices=("owned","layer","concurrent"),default="owned")
     a=p.parse_args()
     info=evaluate(a.root,a.controls,a.comparison)
     a.out.write_text(json.dumps(info,allow_nan=False,separators=(",",":"))+"\n")

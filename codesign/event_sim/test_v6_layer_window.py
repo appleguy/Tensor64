@@ -5,6 +5,8 @@ from . import v6_projection as p, v6_layer_window as w
 from .test_v6_owned_window import request
 from .v6_layer_price import layer
 from .v6_resource_trace import validate
+from .test_v6_concurrent_price import capture as concurrent_capture
+from .v6_stream_price import score
 
 
 def fixture(mode="r", sensitivity="point", aligned=True):
@@ -28,6 +30,35 @@ def play(cal,i=3,lift=False,pos=33,emit=True):
 
 
 class LayerWindow(TestCase):
+    def test_async_workers(self):
+        case=concurrent_capture(origin=2**32-456000)
+        for row in case["result"]["cases"][8:]:
+            for poll in row["pi"][:24]:
+                poll["status"]=8
+        observed=score(case)
+        cal=fixture()
+        del cal["owned"]
+        serial=w.install(cal,observed,"r")
+        concurrent=w.install(cal,observed,"c")
+        for i in range(12):
+            s=play(serial,i)
+            c=play(concurrent,i)
+            self.assertEqual(c["wall"]["body_setup"]-s["wall"]["body_setup"],observed["ucode"]["total"])
+            # Q0 may still be arriving during the upload at this entry.
+            saved=s["wall"]["pi_exposed"]-c["wall"]["pi_exposed"]
+            # L0 alone prepays V0, unlike the eleven W8 landings.
+            prep=serial["owned"]["v"]-concurrent["owned"]["v"] if i==0 else 0
+            self.assertEqual(c["count"]-s["count"],observed["ucode"]["total"]-saved-prep)
+            self.assertEqual(play(concurrent,i,lift=True)["count"]-play(serial,i,lift=True)["count"],
+                             observed["ucode"]["total"]-prep)
+            self.assertEqual(c["stats"]["pi_bytes"],s["stats"]["pi_bytes"])
+            self.assertEqual(c["stats"]["pi_reads"],s["stats"]["pi_reads"])
+            self.assertEqual(sum(b-a for a,b,roles,label in c["spans"] if "rsp" in roles),
+                             c["stats"]["qk_adjust"]+c["wall"]["attn4"])
+            self.assertEqual(len([l for a,b,roles,l in c["spans"] if "reserved" in l]),16)
+        with self.assertRaisesRegex(ValueError,"all-joined"):
+            w.install(cal,score(concurrent_capture()),"c")
+
     def test_anchor_and_clock(self):
         for mode in ("r","f"):
             cal=fixture(mode)
