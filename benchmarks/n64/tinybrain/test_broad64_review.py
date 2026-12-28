@@ -19,6 +19,7 @@ class Broad64Test(unittest.TestCase):
         with patch("broad64_review.affine", return_value={"b01": item}):
             ref = read_arm("v6", None, rows, inputs)
             self.assertEqual(read_arm("v6-native", None, rows, inputs), ref)
+            self.assertEqual(read_arm("v6-value", None, rows, inputs), ref)
             item["input_ids"] = [18, 20]
             with self.assertRaisesRegex(ValueError, "V6 reader"):
                 read_arm("v6-packet", None, rows, inputs)
@@ -253,12 +254,13 @@ class Broad64Test(unittest.TestCase):
         yes = decode("s5", completion([9, 201], "x"))
         empty = decode("s5", completion([2], "", "eos"))
         names = ("s5", "base", "base-bare", "compass-parent", "compass-a", "compass-education",
-                 "s1", "s1-12288", "haidass-base-qa", "haidass-instruct-qa")
+                 "s1", "s1-12288", "haidass-base-qa", "haidass-instruct-qa",
+                 "v6", "v6-native", "v6-packet", "v6-body", "v6-value")
         arms = {name: {k: yes if k == f"b{i:02}" else empty for k in rows}
                 for i, name in enumerate(names, 1)}
         votes = {w: {(k, False, "x"): "F" for k in list(rows)[:len(names)]} for w in REVIEWERS}
         models = report(rows, arms, votes, "s5")["models"]
-        for i in (2, 4, 5, 7, 9):
+        for i in (2, 4, 5, 7, 9, 11, 12, 13, 14):
             model = models[names[i]]
             self.assertEqual(model["reference"], names[i-1])
             for v in model["reviewers"].values():

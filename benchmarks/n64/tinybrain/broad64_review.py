@@ -19,6 +19,8 @@ RUBRICS = "5f3b77ce2d666b447743d5bba6dde015e8c3b24064283e082610e476477edb05"
 TOKENIZER = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a"
 PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 PYRA_BREAKS = (206, 682, 3511, 4834, 6899, 10426, 14142, 16142)
+HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
+                  "v6-body": "v6-packet", "v6-value": "v6-body"}
 COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
 MEMORY = {"pkm-507": 229376, "pkm-507-next": 262144, "pkm-p1c": 32768}
 MEMORY_EXPORT = {
@@ -137,7 +139,7 @@ def read_arm(name, source, rows, inputs):
         name = name.removesuffix("-bare")
         if name not in ("base", "s5"):
             raise ValueError("Expected the S5 or KLM Base framing comparison")
-    if name in ("v6", "v6-native", "v6-packet", "v6-body"):
+    if name == "v6" or name in HOST_REFERENCE:
         items = affine(source)
         for key, item in items.items():
             if inputs.setdefault(("v6", False, key), item["input_ids"]) != item["input_ids"]:
@@ -286,8 +288,8 @@ def report(rows, arms, decisions, control):
             reference = "compass-a"
         if name in ("pkm-p1c", "pkm-507-next"):
             reference = "pkm-507"
-        if name in ("v6-native", "v6-packet", "v6-body"):
-            reference = {"v6-native": "v6", "v6-packet": "v6-native", "v6-body": "v6-packet"}[name]
+        if name in HOST_REFERENCE:
+            reference = HOST_REFERENCE[name]
         if reference not in arms:
             raise ValueError("Missing matched control " + reference)
         cases = {}
