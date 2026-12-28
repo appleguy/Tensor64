@@ -1,4 +1,5 @@
 """Checks fixed-prior dispatch without access to project route files."""
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import patch
 import pytest
@@ -7,7 +8,7 @@ from codesign.event_sim import v6_broad_experts as broad
 from codesign.event_sim import v6_packed_replay as p
 from codesign.event_sim.test_v6_event_cost import synthetic_clock
 from codesign.event_sim.test_v6_search_adapter import model
-from codesign.event_sim.v6_pi_lookahead import ExpertPrep
+from codesign.event_sim.v6_pi_lookahead import ActivationCarry, ExpertPrep
 
 
 class Fixed:
@@ -78,8 +79,9 @@ def test_signed_clocks_only_replace_q6_and_require_an_exact_fragment():
         assert clock.carry(16,26872) == (1,2,expected["idle"],4)
 
 
-def prep_replay(down, prep, *, detail=True):
+def prep_replay(down, prep, *, detail=True, dat_scale=1):
     service = model().services["resident1"]
+    service = replace(service, dat=tuple(round(t*dat_scale) for t in service.dat))
     state = dict(donors=(None,), range_ledger=None, masks=None)
     _, slots = broad.pack.slots("stable213")
     owners = ((slots[0],), (slots[77],), (), (slots[3],))
@@ -160,3 +162,45 @@ def test_free_q6_upload_still_requires_q4_reload():
     _, trace = prep_replay(420, ExpertPrep(q4_setup=7))
     assert [(span["kind"], span["rank"]) for span in trace["prep"]] == [
         ("q4_setup", rank) for rank in range(4)]
+
+
+@pytest.mark.parametrize(("down", "scale", "size"), [(288, 1.15, 18944), (420, 1.10, 26880)])
+def test_activation_carry_joins_before_setup_and_does_not_double_charge(down, scale, size):
+    quiet = ExpertPrep(down_activation=20_000, q6_setup=100 if down == 420 else 0)
+    candidate = replace(quiet, activation_carry=ActivationCarry(21_000, 74, 110, 50))
+    (elapsed, terms, terminal, _), trace = prep_replay(down, candidate, dat_scale=scale)
+    assert prep_replay(down, candidate, detail=False, dat_scale=scale) == (elapsed, terms, terminal)
+    assert terms[-2:] == (1, 1000)
+    [pi] = [piece for piece in trace["pi"] if piece["overlap"] == "activation"]
+    _, control = prep_replay(down, quiet, dat_scale=scale)
+    base_pi = next(piece for piece in control["pi"] if (piece["band"], piece["part"]) == (16, 0))
+    assert (pi["band"], pi["size"], pi["cart"], pi["dest"], pi["ack"]) == (
+        16, size, base_pi["cart"], base_pi["dest"], base_pi["ack"])
+    gate = next(e for e in trace["events"] if e["kind"] == "gate")
+    [prep] = [e for e in trace["prep"] if e["rank"] == 0 and e["kind"] == "down_activation"]
+    assert pi["issue"] >= gate["end"] and pi["head"] >= pi["required_head"]
+    assert pi["wire"] == [pi["issue"]+74, pi["finish"]]
+    assert pi["activation"] == [prep["start"], prep["end"]]
+    assert pi["issue_span"] == [pi["issue"], prep["start"]]
+    assert prep["end"]-prep["start"] == 21_000
+    assert pi["join_span"] == [max(pi["finish"], prep["end"]), pi["joined"]]
+    assert pi["joined"]-pi["join_span"][0] == 50
+    assert all(r["end"] <= pi["issue"] or r["start"] >= pi["joined"] for r in trace["head_reads"])
+    assert all(p["published"] <= pi["issue"] or p["issue"] >= pi["joined"] for p in trace["publications"])
+    if down == 420:
+        setup = next(e for e in trace["prep"] if e["rank"] == 0 and e["kind"] == "q6_setup")
+        assert setup["start"] == pi["joined"]
+    assert all(e["end"] <= prep["start"] or e["start"] >= prep["end"] for e in trace["events"])
+    assert sum(trace["timing"]["shares"].values()) == trace["timing"]["total"] == elapsed
+    assert trace["timing"]["shares"]["prep_down_activation"] == 81_000
+    assert sum(terms[:len(p.TERMS)]) == elapsed
+
+
+def test_activation_carry_already_joined_is_an_exact_noop():
+    quiet = ExpertPrep(down_activation=20_000)
+    trial = replace(quiet, activation_carry=ActivationCarry(30_000, 74, 110, 50))
+    a, before = prep_replay(288, quiet)
+    b, after = prep_replay(288, trial)
+    assert b[:3] == (a[0], a[1]+(0, 0), a[2])
+    assert before == after
+    assert all(p["overlap"] == "first" for p in after["pi"] if p["band"] % 28 == 16)

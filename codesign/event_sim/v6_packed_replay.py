@@ -519,6 +519,8 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
             stats["unmatched_carries"]=local_timing.unmatched_carries+stats.get("warm_bridge",0)
             stats["paired_work_delta"]=local_timing.paired_work_delta
             terms+=NATIVE_TERMS
+            if prep is not None and prep_for(down).activation_carry is not None:
+                terms+=ACTIVATION_TERMS
         result=(row["ticks"],tuple(stats.get(k,0) for k in terms),stats.get("terminal_window",0))
         if native and detail:
             row["demand_dat"]=[service_now.dat[rank*10+j]
@@ -529,6 +531,7 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
 
 
 NATIVE_TERMS=("matched_carries","unmatched_carries","paired_work_delta")
+ACTIVATION_TERMS=("activation","activation_prep_delta")
 
 
 def clock_equivalent(owners,width):

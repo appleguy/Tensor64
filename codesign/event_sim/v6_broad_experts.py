@@ -122,7 +122,7 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
             prep.append(dict(kind=kind.removeprefix("prep_"), rank=args[0], start=at, end=at+cost))
             at += cost
             continue
-        if kind in ("sync", "carry"):
+        if kind in ("sync", "carry", "activation_pi"):
             piece = next(pi)
             first = piece["band"]
             rank, local = divmod(first,BANDS)
@@ -140,6 +140,21 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
                 port["wire"] = [at+to_len, piece["finish"]]
                 events.append(dict(kind="consume", band=consumed, shape=names[consumed%BANDS],
                                    start=at+lead, end=at+lead+work))
+            elif kind == "activation_pi":
+                prep_rank, to_len, lead, active, join = args
+                active_start = at+lead
+                active_end = active_start+active
+                join_start = at+cost-join
+                prep.append(dict(kind="down_activation", rank=prep_rank,
+                                 start=active_start, end=active_end))
+                port.update(wire=[at+to_len, piece["finish"]],
+                            activation=[active_start, active_end],
+                            issue_span=[at, active_start], join_span=[join_start, at+cost])
+                for phase, start, end in (("pi_issue", at, active_start),
+                                          ("pi_wait", active_end, join_start),
+                                          ("pi_join", join_start, at+cost)):
+                    if start < end:
+                        events.append(dict(kind=phase, args=(first,piece["part"]), start=start, end=end))
             else:
                 port["wire"] = None
                 port["service_envelope"] = [at,piece["joined"]]
@@ -147,6 +162,9 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
                 raise ValueError("unsorted native PI trace")
             previous_end = piece["joined"]
             transfers.append(port)
+            if kind == "activation_pi":
+                at += cost
+                continue
         elif kind == "consume":
             args = (args[0], names[args[0]%BANDS])
         events.append(dict(kind=kind, args=args, start=at, end=at+cost))

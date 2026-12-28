@@ -34,6 +34,21 @@ class Policy:
 
 
 @dataclass(frozen=True)
+class ActivationCarry:
+    """Post-gate PI brackets and full activation Count with PI issued."""
+
+    active: int
+    to_len: int
+    lead: int
+    join: int
+
+    def __post_init__(self):
+        if (any(type(cost) is not int or cost < 0 for cost in vars(self).values())
+                or not self.active or self.to_len > self.lead):
+            raise ValueError("invalid activation carry calibration")
+
+
+@dataclass(frozen=True)
 class ExpertPrep:
     """Serial Count costs for one native layer (four ranks, one IMEM image)."""
 
@@ -41,6 +56,7 @@ class ExpertPrep:
     q4_setup: int = 0
     down_activation: int = 0
     q6_setup: int | None = None
+    activation_carry: ActivationCarry | None = None
 
     def __post_init__(self):
         costs = (self.normalized, self.q4_setup, self.down_activation)
@@ -48,6 +64,9 @@ class ExpertPrep:
             costs += (self.q6_setup,)
         if any(type(cost) is not int or cost < 0 for cost in costs):
             raise ValueError("expert prep costs must be nonnegative integer Count")
+        if self.activation_carry is not None and (
+                not isinstance(self.activation_carry, ActivationCarry) or not self.down_activation):
+            raise ValueError("activation carry needs a serial activation control")
 
 
 @dataclass(frozen=True)
@@ -239,6 +258,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     prep serializes activation and IMEM work on the packed event clock.
     The already-posted SD queue continues, but prep does not issue/read PI or
     status. Prep is included in host_gap, with its own detailed intervals.
+    An activation_carry can issue one already-observed first-down piece and
+    joins it before any setup, dispatch or poll.
     """
     if (type(descriptor_cost) is not int or descriptor_cost<0 or
             (descriptor_cost and packed is None)):
@@ -401,6 +422,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         need, parts = bands[band]
         addr, size, dest, offset = parts[part]
         r = band//BANDS
+        activation = label == "activation"
         if ready < need or done[band] & (1 << part):
             raise ValueError("unobserved or repeated PI")
         payload = size if transport is None else transport(band, offset, size)
@@ -412,7 +434,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             payload = 0
         if timing is not None:
             if not (inline and label=="continuation"):
-                enter("carry" if work else "sync")
+                enter("carry" if work and not activation else "sync")
             elif previous!="carry" or not work or share is None:
                 raise ValueError("unexpected inline PI continuation")
             if payload and indexed & (1<<r):
@@ -435,7 +457,11 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 ticks += adjustment
                 stats["wire_delta"] += adjustment
             if work:
-                if label == "rank":
+                if activation:
+                    to_len, lead, join = port
+                    stats["host_gap"] += work
+                    stats["activation_prep_delta"] += work-prep.down_activation
+                elif label == "rank":
                     if band % BANDS or part or len(parts) != 1 or offset or size != initial_bytes:
                         raise ValueError("expected one whole initial band")
                     to_len, lead, join = bridge.to_len, bridge.lead, bridge.join
@@ -449,7 +475,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                         to_len, lead, join = port
                 finish = issue + to_len + ticks
                 now = max(issue + lead + work, finish) + join
-                stats["work"] += work
+                if not activation:
+                    stats["work"] += work
             else:
                 finish = now = issue + ticks
             if packed is not None and payload:
@@ -486,11 +513,13 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             if resident is not None:
                 transfers[-1]["resident"] = not payload
             if timeline is not None:
-                if work:
+                if activation:
+                    record("activation_pi",(r,to_len,lead,work,join),issue,now)
+                elif work:
                     record("carry",(band-1,payload,to_len,lead,work),issue,now)
                 else:
                     record("sync",(payload,),issue,now)
-        if not (inline and share is not None and done[band] != (1<<len(parts))-1):
+        if not activation and not (inline and share is not None and done[band] != (1<<len(parts))-1):
             poll("join" if work else "pi")
 
     def slot_issue(i, work, gate):
@@ -536,13 +565,29 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         prepare("q4_setup", 0, prep.q4_setup)
     for i,(need,parts) in enumerate(bands):
         rank, local = divmod(i,BANDS)
+        activation_joined = False
         if prep is not None:
             if local == 0 and rank and prep.q6_setup is not None:
                 prepare("q4_setup", rank, prep.q4_setup)
             if local == 16:
-                prepare("down_activation", rank, prep.down_activation)
+                carry = prep.activation_carry
+                # Local 15 (including its gate and any carried first-down
+                # piece) has finished. The parity destination is now free.
+                if carry is not None and ready >= need:
+                    part = next((k for k, p in enumerate(parts)
+                                 if not done[i] & (1<<k) and p[3] == ack[rank]), None)
+                    if part is not None and (resident is None or not is_resident(i,part)):
+                        piece(i,part,carry.active,"activation",
+                              port=(carry.to_len,carry.lead,carry.join))
+                        activation_joined = True
+                if not activation_joined:
+                    prepare("down_activation", rank, prep.down_activation)
                 prepare("q6_setup", rank, prep.q6_setup or 0)
         dispatch(i,rank)
+        if activation_joined:
+            poll("pi")
+            if redispatch and done[i] != (1<<len(parts))-1:
+                dispatch(i,rank)
         if detail:
             first_read = len(reads)
         while ready < need:
