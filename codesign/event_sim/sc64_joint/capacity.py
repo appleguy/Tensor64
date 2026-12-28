@@ -59,7 +59,7 @@ def edits(option):
             for (int i = 0; i < 40; i++)
                 read_select[i] <= (request_address == 8'(i));
         end
-    end"""), ("            case (address)", "            unique0 case (1'b1)")]
+    end"""), ("            case (address)", "            case (1'b1) // synthesis parallel_case")]
         changes.extend((f"                REG_{name}: begin\n                    reg_rdata <=",
                         f"                read_select[REG_{name}]: begin\n                    reg_rdata <=")
                        for name in registers)
