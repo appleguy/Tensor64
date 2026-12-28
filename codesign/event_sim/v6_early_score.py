@@ -1,0 +1,141 @@
+"""Compare early SD lists on matched complete V6 Broad64 requests.
+
+Use only matched histories, unaltered post-attention routing, calibrated
+whole command times and original per-request prompt admission. All misses,
+changed admission and extra reads remain in the time and byte denominators.
+"""
+from argparse import ArgumentParser
+import json
+from pathlib import Path
+from statistics import fmean, median
+
+from . import v6_packet_turn as packet
+from .v6_resource_score import MS, read, bind, service
+from .v6_resource_trace import export
+
+DONORS=packet.DONORS
+
+
+def facts(d,donor):
+    decoded=d["decoded"]
+    total=d["total"]
+    key=f"retain38/{donor}/signed-d"
+    arm=decoded["results"][key]
+    rows=arm["rows"]
+    n=len(rows)
+    w=arm["wall_ms"]
+    reserve=service(arm)
+    if (abs(total["early_all"]-n*arm["means"]["early_sectors"])>.01 or
+            abs(total["demand"]-n*arm["means"]["demand_sectors"])>.01 or
+            abs(total["prediction"]-n*w.get("prediction",0)*MS)>.01 or
+            sum(row[3] for row in rows)!=round(n*MS*sum(w.values()))):
+        raise ValueError("count, traffic or predictor mismatch")
+    metrics=dict(positions=n,early_MB=total["early_all"]*512/n/1e6,demand_MB=total["demand"]*512/n/1e6,
+                 unused_MB=(total["early_all"]-total["early_used"])*512/n/1e6,
+                 sd_MB=reserve["sd_bytes"]/1e6,pi_MB=reserve["pi_bytes"]/1e6,
+                 warm_pages=total["warm"]/n,commands=total["early_jobs"]/n,
+                 demand_jobs=total["cold_jobs"]/n,pieces=total["pieces"]/n,admissions=total["admissions"]/n,
+                 useful_pct=100*total["early_used"]/total["early_all"],
+                 early_wait_ms=w["early_wait"],exposed_ms=w["expert_exposed"],idle_ms=w["expert_idle_wait"],
+                 hint_ms=w.get("prediction",0),route_ms=w["router"],step_ms=sum(w.values()),
+                 expert_ms=total["expert"]/n/MS,posts_ms=w["early_publish"],service_floor_ms=reserve["ideal_with_separate_head_ms"])
+    return arm,decoded,metrics
+
+
+def evaluate(root,folder,reader,*,prompt_dir=None,emit=()):
+    tag,impl,grade_id=packet.ARMS[reader]
+    grade=packet.judged(root.parents[4]/"broad64-20261227"/("v8-"+grade_id),reader)
+    prompt_dir=prompt_dir or folder
+    pf=read(prompt_dir/("prefill-"+tag+".json.gz"))
+    control=root/"prefill"/"retain"/"packet"/"dual"
+    if reader=="a12":
+        control=control/"a12"
+    admission=read(control/"price.json")
+    data=read(folder/(reader+".json.gz"))
+    if data["reader"]!=reader or data["smoke"] or not pf["last_only"] or not pf["advance"]:
+        raise ValueError("need a complete matched replay")
+    results={}
+    metrics={}
+    for donor in DONORS:
+        base,reference,orig=facts(data["policies"]["fixed"][donor],donor)
+        key=f"retain38/{donor}/signed-d"
+        if (admission["cohort"]!=[x["id"] for x in reference["lengths"]] or
+                reference["projection"]["value"]!=impl or not reference["projection"]["long_first"]):
+            raise ValueError("wrong cohort or precision")
+        cases={}
+        for name in dict.fromkeys(("fixed",*data["policies"])):
+            donors=data["policies"][name]
+            arm,dec,m=facts(donors[donor],donor)
+            if dec["lengths"]!=reference["lengths"] or m["pi_MB"]!=orig["pi_MB"]:
+                raise ValueError("changed histories or logical PI bytes")
+            deltas=[]
+            for a,b in zip(base["rows"],arm["rows"],strict=True):
+                if a[:3]!=b[:3]:
+                    raise ValueError("shifted step or live position")
+                deltas.append((a[3]-b[3])/MS)
+            m.update(saved_ms=fmean(deltas),median_saved_ms=median(deltas),
+                     wins=sum(z>0 for z in deltas),losses=sum(z<0 for z in deltas),
+                     sd_saved_MB=orig["sd_MB"]-m["sd_MB"],demand_saved_MB=orig["demand_MB"]-m["demand_MB"],
+                     early_added_MB=m["early_MB"]-orig["early_MB"],gross_ms=fmean(deltas)+m["hint_ms"])
+            m["break_even_count"]=m["gross_ms"]*MS/(12 if name=="all" else 11)
+            batch_stats={}
+            for batch in ("full","32"):
+                raw=bind(pf,dec,key,batch=batch)
+                turns=packet.charge(raw,pf["turns"][batch][donor],
+                                    admission["results"][reader][donor][batch]["dual"]["turns"])
+                totals=packet.totals(turns,grade)
+                if abs(m["step_ms"]-totals["step_ms"])>.00001:
+                    raise ValueError("steps missing from turn")
+                m[batch+"_mean_s"]=totals["suite_s"]/len(turns)
+                m[batch+"_first_s"]=fmean(t["prefill_ms"] for t in turns)/1000
+                for judge,v in totals["seconds_per_complete"].items():
+                    m[batch+"_"+judge+"_s_per_full"]=v
+                batch_stats[batch]=dict(suite_s=totals["suite_s"],turns=turns)
+            if name=="fixed":
+                baseline=batch_stats["full"]["turns"]
+            else:
+                before={t["id"]:t for t in baseline}
+                m["faster_turns"]=sum(t["turn_ms"]<before[t["id"]]["turn_ms"] for t in batch_stats["full"]["turns"])
+                m["saved_s_per_turn"]=fmean((before[t["id"]]["turn_ms"]-t["turn_ms"])/1000
+                                               for t in batch_stats["full"]["turns"])
+            if donor==DONORS[0] and name in emit:
+                t=export(dec,key)
+                t.update(arm=key+"/"+name,policy=name,forecast_source=data.get("forecast_source","fp32"))
+                t["coverage_note"]+=" Actual post router uses cold paired FP32 panels. Early hints affect only reads."
+                (folder/f"trace-{reader}-{name}.json").write_text(json.dumps(t,separators=(",",":"),allow_nan=False)+"\n")
+            cases[name]=dict(summary=m,requests=batch_stats,waits=packet.wait_split(arm["trace"]))
+            metrics.update({f"{reader}_{donor}_{name}_{k}":v for k,v in m.items()})
+        results[donor]=cases
+    return dict(reader=reader,grade=grade,hint_count=data["cost"],forecast=data.get("forecast_source"),
+                post=pf["projection"].get("post_route"),results=results,metrics=metrics)
+
+
+def main():
+    ap=ArgumentParser(description=__doc__)
+    ap.add_argument("root",type=Path)
+    ap.add_argument("folder",type=Path)
+    ap.add_argument("--prompts",type=Path)
+    ap.add_argument("--trace",nargs="*",default=())
+    ap.add_argument("--readers",nargs="+",default=["a12","body"])
+    args=ap.parse_args()
+    arms={}
+    metrics={}
+    for reader in args.readers:
+        result=evaluate(args.root.resolve(),args.folder,reader,prompt_dir=args.prompts,emit=args.trace)
+        metrics.update(result.pop("metrics"))
+        arms[reader]=result
+        for name,d in result["results"][DONORS[0]].items():
+            s=d["summary"]
+            print(reader,name,*(round(s[k],4) for k in
+                 ("step_ms","saved_ms","early_added_MB","demand_saved_MB","sd_saved_MB",
+                  "early_wait_ms","idle_ms","exposed_ms","full_mean_s")))
+    path=args.folder/"score.json"
+    path.write_text(json.dumps(dict(evidence="SIM-CONDITIONAL",arms=arms,metrics=metrics),
+                               separators=(",",":"),allow_nan=False)+"\n")
+
+
+if __name__=="__main__":
+    main()
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.74

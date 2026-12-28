@@ -168,11 +168,11 @@ def readout(pi,costs,paired,merge,rows=128,*,emit=False):
 
 
 def raw_service(endpoints,jobs):
-    """Preserve startup and gaps and replace payload only. Job keys are physical."""
-    if len(jobs)!=8 or len(endpoints)!=8:
-        raise ValueError("expected eight early descriptors")
+    """Price a prefix of the measured eight-job list at the actual sector sizes."""
+    if not 1<=len(jobs)<=8 or len(endpoints)!=8:
+        raise ValueError("expected one through eight early descriptors")
     t,prev,out = 0,0,[]
-    for end,(_,sectors,_) in zip(endpoints,jobs,strict=True):
+    for end,(_,sectors,_) in zip(endpoints[:len(jobs)],jobs,strict=True):
         if not 1 <= sectors <= 256 or end <= prev:
             raise ValueError("early list needs a source and an increasing service clock")
         t += max(1,end-prev-round((256-sectors)*SECTOR*MS/23027))
@@ -319,16 +319,21 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
             sizes = tuple(j[1] for j in row["early_jobs"])
             raw = arrival(sizes)
             wrap = row["body_wrap_count"]
+            prediction = row.get("prediction_count",0)
+            if prediction<0:
+                raise ValueError("negative route hint cost")
             phase=i if projection_clock else i%2
             for key,(mode,method,slots,tile,bound) in policies.items():
                 action,extra = preissue(previous,i,method,pi,mix,projection_clock)
                 args = (phase,n,mode,action!="none",slots,tile,bound)
                 elapsed,loss,body = layer_case(n,phase,mode,action!="none",slots,tile,bound,raw)
-                choices[key] += elapsed+wrap+extra
+                choices[key] += prediction+elapsed+wrap+extra
                 choices[key+"_wait"] += loss
                 if key!="hybrid":
                     continue
                 wall.update(body["terms"])
+                if prediction:
+                    wall.update(prediction=prediction)
                 wall.update(early_publish=service.post[0]+wrap,early_poll=service.poll,
                             early_wait=loss,preissue=extra)
                 counts.update(body_cpu=body["cpu"],body_rsp=body["rsp"],
@@ -344,7 +349,7 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
                     rich = program(*args,emit=True)
                     observed.append(dict(phase=i, ready=raw+service.visibility, raw=raw, reader=n,
                         action=action, extra=extra, post=service.post[0]+wrap, wait=loss,
-                        poll=service.poll, count=elapsed+wrap, schedule=rich, q0_bytes=q0,
+                        poll=service.poll, prediction=prediction, count=prediction+elapsed+wrap, schedule=rich, q0_bytes=q0,
                         edges=raw_service(endpoints,row["early_jobs"])))
             previous = row
         if sum(wall.values()) != choices["hybrid"]:
@@ -389,9 +394,11 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
     block(setup,"host_fixed","Other fixed work, placement unresolved")
     for i,(row,detail,terms) in enumerate(zip(rows,details,prices,strict=True)):
         layer_start=t
+        block(detail.get("prediction",0),"cpu",f"L{i} speculative router before attention")
         block(detail["post"],"cpu",f"L{i} list publication")
         reader_start=t
-        spans.append([t,t+detail["raw"],["sd_window"],f"L{i} eight SD jobs incl gaps"])
+        njobs=len(detail["edges"])
+        spans.append([t,t+detail["raw"],["sd_window"],f"L{i} {njobs} early SD jobs incl gaps"])
         spans.extend(shifted(detail["schedule"]["spans"],t))
         for w in detail["schedule"].get("waits",()):
             waits.append(dict(w,start=w["start"]+t,end=w["end"]+t,release=w["release"]+t))
@@ -399,7 +406,7 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
         if detail["wait"]:
             waits.append(dict(start=t,end=t+detail["wait"]+detail["poll"],resource="cpu",state="blocked",
                               cause="Early list HEAD", blocked_by="sd",task=f"L{i} routing",
-                              required_head=row["cursor"]+8,visible_by=reader_start+detail["ready"],
+                              required_head=row["cursor"]+njobs,visible_by=reader_start+detail["ready"],
                               release=t+detail["wait"]+detail["poll"],confidence="modeled poll gate"))
         block(detail["wait"],"cpu_wait",f"L{i} waiting for observed HEAD")
         block(detail["poll"],"cpu",f"L{i} HEAD read")

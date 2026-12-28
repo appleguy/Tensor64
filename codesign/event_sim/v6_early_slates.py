@@ -1,0 +1,445 @@
+"""Frozen-weight pre-attention SD scheduling on real V8 token histories.
+
+The speculative network never chooses an expert for inference. Rank order,
+stops, post-attention routing, arithmetic and prefix ownership come from
+the reference reader. Launches and all cold falls-through use the same
+native command, byte-fence, PI and consumer calendars as the control.
+"""
+from argparse import ArgumentParser
+from collections import Counter
+import csv
+from functools import cache
+import gzip
+from itertools import pairwise
+import json
+import multiprocessing
+from pathlib import Path
+
+from . import v6_broad_experts as broad, v6_packed_replay as p
+from . import v6_resource_limits as joined, v6_resource_run as runner
+from . import v6_projection as projection, v6_trace
+from .v6_schedule import LAYERS, SECTOR, MS
+
+POLICIES = ("fixed", "one", "two", "short1", "short2", "round", "front", "all")
+WARM = p.v6c.warm(111)
+DOWNS = tuple(420 if i in joined.DOWNS else 288 for i in range(LAYERS))
+SOURCES = broad.native_sources(DOWNS)
+FIELDS = p.TERMS + p.EXTRA + p.NATIVE_TERMS
+DONORS = ("resident1", "resident6")
+RELEASE = "taper888"
+KEY = "retain38/{}/signed-d"
+ARM = KEY + "/d-complete"
+
+# Each variable prefix maintains its existing logical K144 boundaries. Only
+# the SD cuts and their addresses change. PI still splits at owner/page ends.
+WIDE=("wide","wide3","wide4","tablewide")
+SLAB=256
+POOL=p.px.SLATE
+
+
+def pieces(layer,key,start,stop,lazy):
+    """Physical costs for a single expert in an at-most-eight-command list."""
+    cold=start==0 and stop>0 and (layer,key) in lazy
+    n=WARM[stop]-WARM[start+int(cold)]
+    return int(cold)+(n+SLAB-1)//SLAB
+
+
+def wide_issue(layer,cursor,valid,lazy,order,cap=4,*,front=False):
+    """Build a list using only forecasts, current valid owners and prefix lengths.
+
+    One temporary cart page per SD command, with contiguous runs cut at
+    page boundaries. A new persistent prefix always has its own command.
+    No consumer enters until the full list HEAD has been observed.
+    """
+    if cap not in (3,4) or len(set(order[:8]))!=8 or len(POOL)!=8:
+        raise ValueError("need eight ranked keys and physical pages")
+    if any(y-x!=SLAB*SECTOR for x,y in pairwise(POOL)):
+        raise ValueError("need contiguous staging")
+    initial=[list(valid.get((layer,k),())) for k in range(24)]
+    base=list(map(len,initial))
+    ends=base[:]
+    priority=order[:4]
+    count=0
+
+    def extend(k,target):
+        nonlocal count
+        while ends[k]<target:
+            prev=pieces(layer,k,base[k],ends[k],lazy)
+            new=pieces(layer,k,base[k],ends[k]+1,lazy)
+            if count+new-prev>8:
+                break
+            count+=new-prev
+            ends[k]+=1
+
+    for depth in ((cap,) if front else range(1,cap+1)):
+        for k in priority:
+            extend(k,depth)
+    # Use spare whole commands on later predictions. Do not replace a
+    # leading forecast when its first page is already committed.
+    for k in order[4:8]:
+        if count==8:
+            break
+        extend(k,min(cap,ends[k]+1))
+    if count<1:
+        raise ValueError("no eligible missing page")
+
+    jobs,admitted,pages=[],[],[]
+    for k in order[:8]:
+        a,b=base[k],ends[k]
+        pages.extend((k,q) for q in range(a,b))
+        origin=SOURCES[layer]["bases_by_key"][k]
+        if a==0 and b>0 and (layer,k) in lazy:
+            ix=len(jobs)
+            addr=lazy[layer,k]
+            jobs.append([origin,WARM[1],addr])
+            admitted.append(dict(slot=ix,key=k,required_head=cursor+ix+1,full_head=cursor+count))
+            initial[k].append(addr)
+            a=1
+        if a==b:
+            continue
+        start=WARM[a]
+        addr=POOL[len(jobs)]
+        for q in range(a,b):
+            initial[k].append(addr+(WARM[q]-start)*SECTOR)
+        for off in range(start,WARM[b],SLAB):
+            n=min(SLAB,WARM[b]-off)
+            jobs.append([origin+off,n,POOL[len(jobs)]])
+    spans=sorted((a,a+n*SECTOR) for _,n,a in jobs)
+    if (len(jobs)!=count or any(b>c for (_,b),(c,_) in pairwise(spans)) or
+            sum(n for _,n,_ in jobs)!=sum(WARM[q+1]-WARM[q] for k,q in pages)):
+        raise ValueError("invalid grouped writes")
+    for fill in admitted:
+        key=layer,fill["key"]
+        valid[key]=(lazy[key],)
+    return initial,jobs,admitted,pages
+
+
+def policy_order(policy, predicted, already, fallback):
+    """Generate at most eight hints. Only examine the top eight proxy ranks.
+
+    one/two replace at most one page per distinct forecast expert, then
+    spend the remainder on the untouched causal lookup. short1/short2
+    leave the rest of the list unissued. No overlapping page fills.
+    """
+    if policy not in POLICIES:
+        raise ValueError("unknown hint policy")
+    if policy=="fixed":
+        return p.depth.slate(fallback,already,4)[0]
+    if len(predicted)<8 or len(set(predicted[:8]))!=8:
+        raise ValueError("need eight distinct forecasts")
+    pages=list(already)
+    jobs=[]
+    def take(k):
+        if pages[k]<4 and len(jobs)<8:
+            jobs.append((k,pages[k]))
+            pages[k]+=1
+
+    if policy in ("one","two","short1","short2"):
+        limit=1 if policy in ("one","short1") else 2
+        for key in predicted[:8]:
+            take(key)
+            if len(jobs)==limit:
+                break
+        if policy.startswith("short") and jobs:
+            return jobs
+    else:
+        # Round robin to depth 3 or exhaust the first two keys first.
+        for end in (range(1,4) if policy!="front" else (3,)):
+            for k in predicted[:4]:
+                while pages[k]<end and len(jobs)<8:
+                    take(k)
+        for k in predicted[:8]:
+            take(k)
+    for k,page in fallback:
+        if len(jobs)==8:
+            break
+        if page==pages[k]:
+            take(k)
+    if len(jobs)!=8:
+        raise ValueError("lookup did not yield a complete slate")
+    return jobs
+
+
+def allocation(arena):
+    fixed={(l,k):a for l,k,a in arena["fixed_starts"]}
+    lazy={(l,k):a for l,k,a in arena["lazy_starts"]}
+    homes={(h["layer"],h["key"]):h for h in arena["gap_slots"]}
+    starts=tuple(fixed.values())+tuple(lazy.values())
+    if (starts!=p.v6c.slots("stable213")[1] or len(fixed)!=69 or len(lazy)!=213
+            or set(fixed)&set(lazy) or not set(homes)<=fixed.keys()):
+        raise ValueError("invalid stable slot map")
+    return fixed,lazy,homes
+
+
+def initial(owner,turn):
+    fixed,lazy,homes=owner
+    state={key:(a,) for key,a in fixed.items()}
+    for layer,key,depth in turn["seeded"]:
+        tag=layer,key
+        if tag in homes:
+            h=homes[tag]
+            if depth!=h["depth"] or WARM[depth]>h["sectors"]:
+                raise ValueError("natural prefix too short")
+            state[tag]=tuple(h["start"]+s*SECTOR for s in WARM[:depth])
+        else:
+            if depth!=1 or tag not in lazy:
+                raise ValueError("illegal seeded prefix")
+            state[tag]=(lazy[tag],)
+    return state
+
+
+def issue(layer,cursor,valid,lazy,slate):
+    """Only the observed end of the entire early list makes a fill reusable."""
+    initial=[list(valid.get((layer,k),())) for k in range(24)]
+    jobs,admitted=[],[]
+    for ix,(key,page) in enumerate(slate):
+        if page!=len(initial[key]) or page>=4:
+            raise ValueError("invalid or duplicate early page")
+        addr=p.px.SLATE[ix]
+        if page==0 and (layer,key) in lazy:
+            addr=lazy[layer,key]
+            admitted.append(dict(slot=ix,key=key,required_head=cursor+ix+1,full_head=cursor+len(slate)))
+        first=SOURCES[layer]["bases_by_key"][key]+WARM[page]
+        jobs.append([first,WARM[page+1]-WARM[page],addr])
+        initial[key].append(addr)
+    spans=sorted((a,a+n*SECTOR) for _,n,a in jobs)
+    if any(b>c for (_,b),(c,_) in pairwise(spans)):
+        raise ValueError("overlapping early writers")
+    # Joined decode explicitly stalls if the full list HEAD is late.
+    for fill in admitted:
+        tag=layer,fill["key"]
+        if tag in valid:
+            raise ValueError("duplicate lazy admission")
+        valid[tag]=(lazy[tag],)
+    return initial,jobs,admitted
+
+
+def new_engine(physical,donor,detail):
+    p.STATE=dict(donors=physical["donors"],range_ledger=physical["range_ledger"])
+    clock=broad.bank_prices(physical["active"],"signed-d",signed=physical["signed"])
+    return p.engine(donor,0,111,"long","native",-1,consumer=clock,detail=detail,
+                    native=True,release=RELEASE)
+
+
+def same_layer(row,ref):
+    for k in ("early_slate","early_jobs","depths","cursor","keys","admitted","expert_count",
+              "controller_count","body_wrap_count","terminal_window","terminal_eligible"):
+        if ref[k]!=row[k]:
+            raise ValueError(f"control mismatch at {row['id']}/{row['step']}/{row['layer']} {k}: {row[k]} vs {ref[k]}")
+
+
+def visits(case,donor,names):
+    """Use the unmodified true top four only after constructing each slate."""
+    data=STATE
+    base=data["archive"][ARM.format(donor)]
+    prior=data["owner"]
+    lazy=prior[1]
+    run=new_engine(data["physical"],donor,False)
+    detail=new_engine(data["physical"],donor,True)
+    totals,rows,trace=Counter(),[],[]
+    for name in names:
+        valid=initial(prior,data["admission"][ARM.format(donor)]["turns"][name])
+        seq=data["scored"][name]
+        cursor=0
+        orders=data["selector"].causal(seq)
+        for step,(hints,token) in enumerate(zip(orders,seq[1:],strict=True),1):
+            for layer,order in enumerate(hints):
+                tag=name,step,layer
+                ref=base["rows"][data["indices"][tag]]
+                pages=tuple(len(valid.get((layer,k),())) for k in range(24))
+                chosen=case if layer or case=="all" else "fixed"
+                early_k=data["ranks"][tag] if chosen not in ("fixed","tablewide") else ()
+                if chosen in WIDE:
+                    ranked=early_k or tuple(dict.fromkeys(k for k,q in order if q>=pages[k]))
+                    initial_pages,early,admitted,slate=wide_issue(
+                        layer,cursor,valid,lazy,ranked,3 if chosen=="wide3" else 4,front=chosen=="wide4")
+                else:
+                    slate=policy_order(chosen,early_k,pages,order)
+                    initial_pages,early,admitted=issue(layer,cursor,valid,lazy,slate)
+                # Data dependence stops here. No rank-dependent reordering of the math.
+                keys=token.layers[layer]
+                if tuple(ref["keys"])!=keys:
+                    raise ValueError("changed token route")
+                owners=tuple(tuple(initial_pages[k]) for k in keys)
+                depths=tuple(map(len,owners))
+                first=cursor+len(early)
+                phase=p.splits(depths)[first%64]
+                down=DOWNS[layer]
+                args=down,depths,phase,0,(0,0,0,0),owners,0,0
+                elapsed,terms,last=run(*args)
+                fields=dict(zip(FIELDS,terms,strict=True))
+                checks=sum(q==0 for k,q in slate)
+                deep=sum(q>=2 for k,q in slate)
+                fee=16*checks+128*len(admitted)+192*(step==1 and layer==0)+p.PATCH*deep
+                wrap=p.WRAP*(cursor%64+len(early)>64)
+                requirement=ref["terminal_required"]
+                row=dict(id=name,step=step,layer=layer,keys=list(keys),depths=list(depths),
+                    early_slate=[list(x) for x in slate],cursor=cursor,early_jobs=early,owners=owners,
+                    expert_count=elapsed+fee,body_wrap_count=wrap,terminal_window=last,
+                    terminal_required=requirement,terminal_eligible=(requirement is not None and last>=requirement),
+                    combine_count=ref["combine_count"],components=fields,controller_count=fee,admitted=admitted,
+                    prediction_count=data["cost"] if early_k else 0,
+                    demand_sector_edges=[p.v6c.demand_edges(down,111,d,r,RELEASE)[0] for r,d in enumerate(depths)])
+                if (sum(fields[k] for k in p.TERMS)!=elapsed or last!=ref["terminal_window"]
+                        or fields["pi_bytes"]!=ref["components"]["pi_bytes"]):
+                    raise ValueError("different terminal, PI payload or unbalanced clock")
+                if case=="fixed":
+                    same_layer(row,ref)
+                if tag[:2]==("b01",1):
+                    t,u,v,info=detail(*args)
+                    if (t,u,v)!=(elapsed,terms,last):
+                        raise ValueError("trace changes expert clock")
+                    native=broad.native_trace((t,u,v),info,down,SOURCES[layer],list(keys),depths,
+                                              cursor,early,owners,release=RELEASE)
+                    joined.trace_export.detail(dict(native,layer=layer,controller_count=fee),row,0,[],[])
+                    trace.append(dict(layer=layer,controller_count=fee,body_wrap_count=wrap,**native))
+                rows.append(row)
+                useful=sum(WARM[q+1]-WARM[q] for k,q in slate if k in keys)
+                totals.update(early_jobs=len(early),early_used=useful,early_all=sum(j[1] for j in early),
+                              page_count=len(slate),max_lists=int(len(early)==8),
+                              demand=fields["demand_sectors"],warm=sum(depths),checks=checks,admissions=len(admitted),
+                              phases=bool(early_k),delayed=fields["idle_wait"],exposed=fields["exposed"],
+                              expert=row["expert_count"],prediction=row["prediction_count"],
+                              cold_jobs=fields["cold_jobs"],pieces=fields["pi"],opportunities=len(keys))
+                cursor=first+40-sum(depths)
+    return dict(rows=rows,totals=dict(totals),trace=trace)
+
+def schedule(task):
+    case,donor=task
+    data=STATE
+    key=KEY.format(donor)+"/"+RELEASE
+    names=data["names"]
+    result=visits(case,donor,names)
+    total=result["totals"]
+    if data["smoke"]:
+        return case,donor,dict(total=total)
+    detail=dict(id="b01",step=1,route_source=data["path"],results={key:result.pop("trace")})
+    ledger=dict(schema="broad64-native-release-v1",release_variant="d-prefix888-taper-v1",pin_sectors=111,
+                cohort=names,training_prompts=data["training_prompts"],route_source=data["path"],
+                position_index=[r[:2] for r in data["decode"]["positions"]],
+                results={key:dict(result,arm="retain38",donor=donor)})
+    decoded=joined.replay(ledger,**data["decode"],detail=detail,release=RELEASE)
+    decoded["reader"]=data["reader"]
+    decoded["hint_policy"]=case
+    if case=="fixed" and "post_route" not in data["decode"]["projection_clock"]:
+        target=data["reference"][KEY.format(donor)]
+        actual=decoded["results"][KEY.format(donor)]["rows"]
+        if actual!=target:
+            j=next(i for i,(a,b) in enumerate(zip(actual,target,strict=True)) if a!=b)
+            raise ValueError(("control wall changed",j,actual[j],target[j]))
+    return case,donor,dict(total=total,decoded=decoded)
+
+
+def execute(data,stream):
+    """Run through the same in-memory resource runner on a compute host."""
+    global STATE
+    archive=json.load(gzip.GzipFile(fileobj=stream,mode="rb"))
+    if (archive["release_variant"]!="d-prefix888-taper-v1" or archive["route_source"]!=data["path"]):
+        raise ValueError("wrong control history")
+    scored=v6_trace.read_trace(data.pop("routes"))[0][4,"free"]
+    training=v6_trace.read_trace(data.pop("training"))[0][4,"matched"]
+    if (len(training)!=7 or set(training)&set(scored) or list(scored)!=archive["cohort"]
+            or len(scored)!=64 or set(training)!=set(archive["training_prompts"])):
+        raise ValueError("training/evaluation overlap or broken cohort")
+    ranks={}
+    for item in csv.DictReader(data.pop("forecast"),delimiter="\t"):
+        tag=(item["id"],int(item["step"]),int(item["layer"]))
+        order=tuple(map(int,item["predicted"].split(",")))
+        if sorted(order)!=list(range(24)) or tag in ranks:
+            raise ValueError("invalid or duplicate ranking")
+        ranks[tag]=order
+    indices={(k,s,i):j*12+i for j,(k,s) in enumerate(archive["position_index"]) for i in range(LAYERS)}
+    if ranks.keys()!=indices.keys() or len(indices)!=12*sum(len(seq)-1 for seq in scored.values()):
+        raise ValueError("incomplete pre-attention rankings")
+    names=["b01"] if data["smoke"] else list(scored)
+    admission=data.pop("retained")
+    STATE=dict(data,scored=scored,names=names,training_prompts=archive["training_prompts"],
+               archive=archive["results"],indices=indices,ranks=ranks,owner=allocation(admission["arena"]),
+               selector=p.depth.Tables(list(training.values()),data["weights"]),admission=admission["results"])
+    jobs=[(c,d) for c in data["cases"] for d in DONORS]
+    by_policy={case:dict() for case in data["cases"]}
+    with multiprocessing.get_context("fork").Pool(min(len(jobs),data["workers"])) as pool:
+        for case,donor,one in pool.imap_unordered(schedule,jobs):
+            by_policy[case][donor]=one
+    return dict(reader=data["reader"],cost=data["cost"],policies=by_policy,smoke=data["smoke"],
+                forecast_source=data["forecast_source"])
+
+
+def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False):
+    """Use exactly the readers and physical files in the three-arm comparison."""
+    base=root.parents[3]
+    weights=base.parent/"v6-weight-c128-20261227"
+    packet=weights/"reader/packet"
+    ret=root/"prefill/retain/packet"
+    value=root/"body/value"
+    if reader=="a12":
+        folder=packet/"parity/value/a12"
+        routes,lengths=folder/"routes.tsv",folder/"lengths.json"
+        archive=root/"consumer/expert/native/signed/value/a12"
+        baseline=archive/"taper888/prices.json.gz"
+        admission=archive/"retain/admission.json"
+        panel,impl,tag=value/"rsp/a12/score.json","a12","a12"
+    else:
+        routes,lengths=packet/"parity/body-routes.tsv",packet/"parity/body-lengths.json"
+        admission,baseline=ret/"admission.json",ret/"challenge/prices.json.gz"
+        panel,impl,tag=value/"score.json","t","long"
+    def read(pth):
+        return json.loads(pth.read_bytes())
+    setup=runner.inputs(root,"decode",paired=root/"consumer/count/score.json",routes=routes,lengths=lengths)
+    setup.update(head_panel=read(root/"head/bounded/dual/score.json"),
+                 signed_panel=read(packet/"active/score.json"),stream_panel=read(root/"banks/active/score.json"),
+                 projection_clock=projection.calibration(read(root/"body/score.json"),"s",read(panel),impl,
+                                                         long_first=True))
+    reference=json.loads(gzip.decompress((root/"decode/packet"/f"decode-{tag}.json.gz").read_bytes()))
+    if panel4:
+        setup["projection_clock"]=projection.with_router(
+            setup["projection_clock"],read(root/"early/packed/physical/score.json"))
+    forecast=root/("early/folded/proxy" if folded else "early/proxy")/f"early-{reader}.tsv"
+    prior=read(admission)
+    train=p.trial.inputs(base)
+    if prior["route_source"]!=str(routes):
+        raise ValueError("admission not tied to selected reader")
+    physical=dict(active=setup["stream_panel"]["clocks"],signed=setup["signed_panel"]["clocks"],
+                  donors=train["donors"],range_ledger=train["ledger"]["range"])
+    return dict(reader=reader,path=str(routes),routes=routes.read_text().splitlines(),
+                training=(weights/"routes/routes.tsv").read_text().splitlines(),
+                weights=read(root.parents[1]/"depth/search.json")["weights"],
+                forecast=forecast.read_text().splitlines(),forecast_source=str(forecast),
+                cases=cases,workers=workers,smoke=smoke,cost=cost,physical=physical,decode=setup,
+                retained=prior,reference={k:r["rows"] for k,r in reference["results"].items()}),baseline
+
+
+def main():
+    ap=ArgumentParser(description=__doc__)
+    ap.add_argument("root",type=Path)
+    ap.add_argument("reader",choices=("body","a12"))
+    ap.add_argument("--policies",nargs="+",choices=POLICIES+WIDE,default=POLICIES)
+    ap.add_argument("--cost",type=int,required=True,help="extra Count per hint, serialized")
+    ap.add_argument("--folded",action="store_true",help="folded W8 prefetch hints, actual router unchanged")
+    ap.add_argument("--panel4",action="store_true",help="charge cold packed FP32 post-attention router")
+    ap.add_argument("--workers",type=int,default=4)
+    ap.add_argument("--smoke",action="store_true")
+    ap.add_argument("--out",type=Path)
+    a=ap.parse_args()
+    if a.cost<0 or a.workers<1 or ("fixed" not in a.policies and not a.smoke):
+        ap.error("use a nonnegative price, positive worker count and the fixed control")
+    payload,control=inputs(a.root.resolve(),a.reader,a.cost,a.policies,a.workers,a.smoke,
+                           panel4=a.panel4,folded=a.folded)
+    content=runner.remote("early",payload,control.read_bytes())
+    result=json.loads(gzip.decompress(content))
+    if a.smoke:
+        print({k:v[DONORS[0]]["total"]["expert"] for k,v in result["policies"].items()})
+        return
+    if a.out is None:
+        ap.error("set --out for the matched ledgers")
+    a.out.parent.mkdir(parents=True,exist_ok=True)
+    a.out.write_bytes(content)
+    for k,by_donor in result["policies"].items():
+        print(k,*(round(by_donor[d]["decoded"]["summary"][KEY.format(d)]["hybrid"],5) for d in DONORS))
+
+
+if __name__=="__main__":
+    main()
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.74

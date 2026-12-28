@@ -219,7 +219,7 @@ def cold(down, width, depth, mode="logical"):
     return ends
 
 
-RELEASE_MODES = ("logical", "d-complete", "all-complete", "abc-prefix")
+RELEASE_MODES = ("logical", "d-complete", "all-complete", "abc-prefix", "taper888")
 
 
 @cache
@@ -228,7 +228,7 @@ def demand_edges(down, width, depth, rank, release="logical", mode="logical"):
     if release not in RELEASE_MODES or not 0 <= rank < 4:
         raise ValueError("invalid release policy or rank")
     original = cold(down,width,depth,mode)
-    if release == "logical" or (release == "d-complete" and rank != 3):
+    if release == "logical" or (release in ("d-complete", "taper888") and rank != 3):
         return original, offsets(down)[-1]
     if mode != "logical" or width != 111:
         raise ValueError("complete-band release requires native 111-sector packing")
@@ -244,10 +244,14 @@ def demand_edges(down, width, depth, rank, release="logical", mode="logical"):
         if tuple(new) == original:
             return original, offsets(down)[-1]
         return tuple(new), original[0]*SECTOR
-    new = (*original[:-4], *(edges[i] for i in (18,22,26,28)))
+    # The last expert has no successor. Publish through complete up band
+    # 16 (888 sectors), then shorten the final reads. release_plan uses
+    # these same physical edges to recompile every overlapping byte fence.
+    tails = ((16,21,25,27,28) if down==288 else (16,20,24,26,28)) if release=="taper888" else (18,22,26,28)
+    new = (*original[:-len(tails)], *(edges[i] for i in tails))
     if any(not 0 < b-a <= PAGE for a,b in pairwise(new)):
         raise ValueError("complete-band tail exceeds descriptor bounds")
-    return new, original[-5]*SECTOR
+    return new, original[-len(tails)-1]*SECTOR
 
 
 def scratch_jobs(down, width, depth, mode="logical", scratch=SCRATCH, *, rank=0, release="logical"):

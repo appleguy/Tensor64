@@ -33,6 +33,31 @@ def panel(data, target):
     return data
 
 
+def with_router(clock, data, arm="p"):
+    """Post-attention FFN norm + scores + top four + probabilities, once.
+
+    The host prior combined the residual add (160 us) and FFN norm
+    (215 us). Keep just that add. This does not price the distinct
+    pre-attention normalization or any speculative router invocation.
+    """
+    target=data["target"]
+    if (target,arm) not in {("v6-early-router","p"),("v6-router-layout","b"),
+                            ("v6-router-layout","s"),("v6-router-layout","p")}:
+        raise ValueError("need a physical post-attention arm")
+    calls=panel(data,target)["clocks"]["regular"][arm]
+    if calls["prob"]<=0 or calls["wall"]<=calls["scores"] or data["hz"]!=46875000:
+        raise ValueError("missing post-attention cost")
+    return dict(clock,post_route=dict(rom=data["rom_zhash"],arm=arm,router=round(calls["wall"]),
+                                     residual_norm=7500,scope="cold regular resident FP32 per row"))
+
+
+def route_host(clock,host):
+    if clock and "post_route" in clock:
+        stage=clock["post_route"]
+        return dict(host,router=stage["router"],residual_norm=stage["residual_norm"])
+    return host
+
+
 def mapping(start=START):
     """Pad only when the first Q band itself would straddle the page seam."""
     base=start
@@ -266,8 +291,11 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
         attend()
     if current or ready!=len(tasks):
         raise ValueError("stale projection lease")
-    cpu("residual_norm",qrows*host["residual_norm"],"residual and norm")
-    cpu("router",qrows*host["router"],"route")
+    host=route_host(cal,host)
+    cpu("residual_norm",qrows*host["residual_norm"],
+        "residual add" if "post_route" in cal else "residual and norm")
+    cpu("router",qrows*host["router"],
+        "FFN norm, scores, top four and probabilities" if "post_route" in cal else "route")
     stats["pi_hidden"]=stats["pi_wire"]-wall["pi_exposed"]
     if (sum(wall.values())!=now or stats["pi_hidden"]<0 or
             stats["pi_bytes"]!=sum(sum(y for _,y in p) for _,_,p,_ in tasks)-lift*Q4):

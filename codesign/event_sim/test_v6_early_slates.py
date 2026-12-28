@@ -1,0 +1,83 @@
+"""Control leakage, byte ownership and calibrated clocks for early prefetch."""
+from itertools import pairwise
+import unittest
+
+from . import v6_early_slates as e
+
+
+class Slates(unittest.TestCase):
+    def test_real_call_replaces_the_normalization_once(self):
+        t="v6-router-layout"
+        obs=dict(target=t,rom_zhash=e.joined.PINS[t],hz=46875000,evidence="MEASURED-PHYS",
+                 clocks={"regular":{"p":{"wall":244165.5,"scores":200000,"prob":800}}})
+        clock=e.projection.with_router({},obs)
+        before=dict(norm=10079,residual_norm=17579,router=112500)
+        after=e.projection.route_host(clock,before)
+        self.assertEqual(after,dict(norm=10079,residual_norm=7500,router=244166))
+        self.assertEqual(before["router"],112500)
+        with self.assertRaises(ValueError):
+            e.projection.with_router({},obs,"e")
+
+    def test_no_duplicate_missing_prefixes(self):
+        warm=[1,2,3,4]+[0]*20
+        order=list(range(24))
+        old=[(k,q) for q in range(4) for k in order]
+        self.assertEqual(e.policy_order("short2",order,warm,old),[(0,1),(1,2)])
+        for policy in ("fixed","one","two","round","front"):
+            jobs=e.policy_order(policy,order,warm,old)
+            self.assertEqual(len(jobs),8)
+            depths=warm[:]
+            for k,q in jobs:
+                self.assertEqual(q,depths[k])
+                depths[k]+=1
+        with self.assertRaises(ValueError):
+            e.policy_order("front",[1]*8,warm,old)
+
+    def test_grouped_jobs_reconstruct_logical_reads(self):
+        """Track every early sector back to its exact source and byte owner."""
+        order=list(range(24))
+        for front in (False,True):
+            for initial in ([0]*8,[1]*8,[1,0,4,2,1,0,2,3],[4,4,4,3,2,0,1,0]):
+                for layer in (0,1):
+                    valid={(layer,k):tuple(0x100000+0x80000*k+s*512 for s in e.WARM[:depth])
+                           for k,depth in enumerate(initial) if depth}
+                    lazy={(layer,k):0x2f00000+0x20000*k for k in (1,3,5)}
+                    before=dict(valid)
+                    owners,jobs,admit,pages=e.wide_issue(layer,62,valid,lazy,order,front=front)
+                    self.assertLessEqual(len(jobs),8)
+                    self.assertEqual(sum(n for _,n,_ in jobs),sum(e.WARM[q+1]-e.WARM[q] for _,q in pages))
+                    writes={}
+                    for src,n,addr in jobs:
+                        self.assertLessEqual(n,256)
+                        for s in range(n):
+                            dest=addr+512*s
+                            self.assertNotIn(dest,writes)
+                            writes[dest]=src+s
+                    for k,page in pages:
+                        off=owners[k][page]
+                        for s in range(e.WARM[page],e.WARM[page+1]):
+                            self.assertEqual(writes.pop(off+(s-e.WARM[page])*512),
+                                             e.SOURCES[layer]["bases_by_key"][k]+s)
+                    self.assertFalse(writes)
+                    self.assertEqual(len(valid),len(before)+len(admit))
+                    for h in admit:
+                        self.assertEqual(h["full_head"],62+len(jobs))
+                        self.assertEqual(valid[layer,h["key"]],(lazy[layer,h["key"]],))
+                    for rank,hot in enumerate(owners[:4]):
+                        for need,parts in e.p.v6c.rank_plan(e.DOWNS[layer],111,hot,rank=rank,release=e.RELEASE):
+                            self.assertTrue(all(a//131072==(a+n-1)//131072 and n<=65536 for a,n,_,_ in parts))
+                            self.assertTrue(all(x[3]+x[1]==y[3] for x,y in pairwise(parts)))
+
+    def test_wide_capacity_and_servicing(self):
+        fixed={(1,k):(0x3000000+0x20000*k,) for k in range(4)}
+        o,j,a,s=e.wide_issue(1,0,fixed,{},range(8))
+        self.assertEqual([len(v) for v in o[:4]],[4]*4)
+        self.assertEqual(len(s),12)
+        self.assertEqual([n for _,n,_ in j],[256,191]*4)
+        endpoints=list(range(300000,2400001,300000))
+        self.assertEqual(e.joined.raw_service(endpoints,j[:2]),e.joined.raw_service(endpoints,j)[:2])
+        with self.assertRaises(ValueError):
+            e.joined.raw_service(endpoints,j+j[:1])
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.74

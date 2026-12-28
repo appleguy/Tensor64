@@ -79,6 +79,9 @@ def inputs(directory, job, *, line_rates=False, paired=None, routes=None, length
 
 
 def execute(job, data, stream):
+    if job=="early":
+        from . import v6_early_slates
+        return v6_early_slates.execute(data,stream)
     reader = data.pop("reader","pc")
     if job == "prefill":
         result = prefill.broad64(**data, offline=True)
@@ -98,6 +101,9 @@ def remote(job, data, extra):
         filename = getattr(mod, "__file__", None)
         modules[name] = (hasattr(mod, "__path__"), Path(filename).read_text() if filename else None, filename)
     modules["codesign.event_sim.v6_resource_run"] = (False, Path(__file__).read_text(), __file__)
+    if job=="early":
+        early=Path(__file__).with_name("v6_early_slates.py")
+        modules["codesign.event_sim.v6_early_slates"]=(False,early.read_text(),str(early))
     cal = Path(sys.modules["codesign.tick_e2e.sp_dma_count_spin"].__file__).with_name(
         "sp_dma_count_spin_calibration.json")
     payload = gzip.compress(json.dumps(dict(modules=modules, job=job, inputs=data,
@@ -116,7 +122,7 @@ def main():
     parser.add_argument("--routes", type=Path, help="Free STEP routes for all 64 original prompt IDs")
     parser.add_argument("--lengths", type=Path, help="Corresponding generated lengths and stop reasons")
     parser.add_argument("--reader", choices=("pc","native","packet","body","value","a12"), default="pc")
-    parser.add_argument("--release", choices=("logical","d-complete"), default="logical")
+    parser.add_argument("--release", choices=("logical","d-complete","taper888"), default="logical")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--paired", type=Path)
     parser.add_argument("--active", type=Path, help="Paired V6B single and dual bank packet measurements")
@@ -130,6 +136,8 @@ def main():
     parser.add_argument("--pair", type=Path, help="Matched PI-idle V6M dual Q4 prompt pairs")
     parser.add_argument("--pair-mode", choices=("serial","reuse"), default="reuse")
     parser.add_argument("--head", type=Path, help="V6H dual stream with shared tied embedding mapping")
+    parser.add_argument("--router", type=Path, help="Measured regular cold FFN norm and actual top four")
+    parser.add_argument("--router-arm", choices=("b","s","p"),default="p")
     parser.add_argument("--detail", type=Path, help="Native expert b01 trace bound to the selected ledger")
     parser.add_argument("--bank", choices=("s","d"), default="s")
     parser.add_argument("--last-only", action="store_true", help="Retain all final K/V but only last query")
@@ -161,6 +169,11 @@ def main():
         packet["projection_clock"]=calibration(read(args.body),args.scale,
                      read(args.value) if args.value else None,args.impl if args.value else None,
                      long_first=args.long_first)
+    if args.router:
+        if not args.body:
+            parser.error("router calibration requires a packet projection clock")
+        from .v6_projection import with_router
+        packet["projection_clock"]=with_router(packet["projection_clock"],read(args.router),args.router_arm)
     if args.signed:
         if not args.active:
             parser.error("signed packets require the measured expert clock")
