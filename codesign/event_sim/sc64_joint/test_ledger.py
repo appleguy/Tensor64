@@ -19,6 +19,8 @@ from .budget_frame_score import short_boundary
 from .state_edges import terminal, explain
 from .return_retry import CRC, fault_at
 from .return_probe import branch
+from .strips import Strips
+from .strips_score import verify_pages
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import Layer, bind, ticks, run_layer
@@ -67,6 +69,21 @@ def tiny():
 
 
 class LedgerTests(unittest.TestCase):
+    def test_verified_split_follows_full_status(self):
+        cart=0x2839000
+        s=Strips(dict(cursor=64),(),((cart,512,100),),(),0)
+        end=dict(elapsed=99)
+        final=dict(readback=56832,pieces=2,seams=1,floor=3,slot=0,stops=1)
+        rows=[dict(index=0,offset=0,cart=cart,length=28672,start=101,end=201,floor=3),
+              dict(index=0,offset=28672,cart=cart+28672,length=28160,start=201,end=301,floor=4)]
+        verify_pages(s,rows,end,final)
+        self.assertEqual(rows[1]["source"],512*512+28672)
+        for bad in (dict(offset=28671),dict(cart=cart),dict(start=200),dict(floor=0)):
+            with self.assertRaisesRegex(ValueError,"wrong verification"):
+                verify_pages(s,[rows[0],dict(rows[1],**bad)],end,final)
+        with self.assertRaisesRegex(ValueError,"changed ring"):
+            verify_pages(s,rows,end,dict(final,slot=63))
+
     def test_recheck_replaces_only_gate_transition(self):
         native=dict(events=[dict(kind="gate",args=[0],end=150)],
                     pi=[dict(band=16,part=0,size=18944,required_head=52,
