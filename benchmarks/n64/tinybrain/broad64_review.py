@@ -132,8 +132,11 @@ def read_arm(name, source, rows, inputs):
         name = name.removesuffix("-bare")
         if name not in ("base", "s5"):
             raise ValueError("Expected the S5 or KLM Base framing comparison")
-    if name == "v6":
+    if name in ("v6", "v6-native", "v6-packet", "v6-body"):
         items = affine(source)
+        for key, item in items.items():
+            if inputs.setdefault(("v6", False, key), item["input_ids"]) != item["input_ids"]:
+                raise ValueError("Mismatched V6 reader input IDs")
         output = {k: check_count(dict(prompt=r["prompt"], generated=r["generated"], text=final(r),
                                       reasoning=r["reasoning"], header=0,
                                       reason="eos" if r["stop"] else "cap", first_lf=None))
@@ -271,6 +274,8 @@ def report(rows, arms, decisions, control):
             reference = "compass-parent"
         if name == "compass-education":
             reference = "compass-a"
+        if name in ("v6-native", "v6-packet", "v6-body"):
+            reference = {"v6-native": "v6", "v6-packet": "v6-native", "v6-body": "v6-packet"}[name]
         if reference not in arms:
             raise ValueError("Missing matched control " + reference)
         cases = {}

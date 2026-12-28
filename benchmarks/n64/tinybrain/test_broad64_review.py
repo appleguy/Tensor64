@@ -11,6 +11,18 @@ def completion(ids, text, end="lf", p=19):
 
 
 class Broad64Test(unittest.TestCase):
+    def test_v6_host_readers_retain_same_prompts(self):
+        from unittest.mock import patch
+
+        rows, inputs = {"b01": {"prompt": "request"}}, {}
+        item = dict(prompt=2, input_ids=[18, 19], generated=3, reasoning=0, stop=True, text="A pad")
+        with patch("broad64_review.affine", return_value={"b01": item}):
+            ref = read_arm("v6", None, rows, inputs)
+            self.assertEqual(read_arm("v6-native", None, rows, inputs), ref)
+            item["input_ids"] = [18, 20]
+            with self.assertRaisesRegex(ValueError, "V6 reader"):
+                read_arm("v6-packet", None, rows, inputs)
+
     def test_base_charges_first_blank_and_merged_stop(self):
         ids = [201, 12, 917]
         native = decode("s5", completion(ids, "\nword."))
