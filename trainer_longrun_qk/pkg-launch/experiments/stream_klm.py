@@ -3,6 +3,7 @@ import argparse
 from contextlib import contextmanager
 import io
 import json
+import linecache
 import os
 from pathlib import Path
 import subprocess
@@ -35,7 +36,34 @@ ATTENTION = {
     "binding-1": ("answers-data-20261225/klm_attention_binding.py", ("1",),
                   "0f27995d645d1ae182f24e8b80d99d599dd50cb1e67ab266583c8b2efa2a08e1"),
 }
+MEMORY = {
+    "pkm-507": ("engram-memrun-20261224/rows/mem", 229376),
+    "pkm-507-next": ("engram-memrun-20261224/rows/mem", 262144),
+    "pkm-p1c": ("p1c-trial-20261226/p1c", 32768),
+}
+MEMORY_RUNS = {
+    "mem": "54dcf44fc6f0b511afb75ba2d7fa47adb7b6014d09821f07a2055da8855b7236",
+    "p1c": "016cc907cb5f241185f72dd7ef9a0eab0e4bbd5ef7cc26f15b826485dbefacf0",
+}
+MEMORY_DATA = "6b244c75392bbad6614e7c668429989cb99bf4fd3c9ab189a41849bfcc17bb5c"
+# The two trained programs have distinct lookup implementations. Stream the
+# original L1 sources, including their matching GPU expert kernels, from WRX.
+MEMORY_L1 = {
+    "mem": ("engram-memrun-20261224/rows/mem/code/work/trainer_core/l1", {
+        "recipe_flags": "7fa5b565f2c64f3b9a5073951e48e5853b6170d44c0321206a21b0137a3393bb",
+        "pkm": "eaec89f89a3494c2fc11b723e63dcd5f88b802bee9859dab4bbced7ec4570fed",
+        "model": "39816e34da8aaa5ccca25f7e04ce684b43dd58650cae2144e46bb136bd78695c",
+        "ragged": "02dd51cd9ad60fb25693f160eec76b4d89b8a8565f70afcd3a29b6f153eef8cc",
+    }),
+    "p1c": ("p1c-trial-20261226/code/trainer_longrun_qk/work/trainer_core/l1", {
+        "recipe_flags": "bb400d50fbc262e68fe7a11125490a064c35dbad8b26235f885ab4886ebc545d",
+        "pkm": "f98fce4f8f27e8c3c67da00215a6edd917faeaabd280ee0fac44b6379649e1ca",
+        "model": "a7987f387d69a5f2719027b3aa0c066cd983cee2e9fe9547ef1ac0d4151aaecb",
+        "tiled": "ad799a566e2fd4138c9519b0b173dd512670493a6d55ce1c037888ff055cfc00",
+    }),
+}
 COMPASS = {
+    **MEMORY,
     "compass-parent": ("s1-slm-20261226/s1", 32768),
     "compass-a": ("s1-short-20261226/a", 34816),
     "compass-education": ("s1-short-20261226/educational-tail", 34816),
@@ -65,10 +93,10 @@ def verify(raw, expected):
     return raw
 
 
-def module(name, filename, sha, revision=BASE_SOURCE):
+def module(name, filename, sha, revision=BASE_SOURCE, *, host="studio"):
     # Use the same Python sources on both nodes. No repository mirror or export file.
     if Path(filename).is_absolute():  # external lexical codec
-        raw = read("studio", filename)
+        raw = read(host, filename)
     else:
         raw = subprocess.check_output(["ssh", "-oBatchMode=yes", "-oConnectTimeout=5",
                                        "-n", "studio", "git", "-C", STUDIO + "/repo", "show",
@@ -78,19 +106,46 @@ def module(name, filename, sha, revision=BASE_SOURCE):
     obj.__file__ = filename
     obj.__package__ = name.rpartition(".")[0]
     sys.modules[name] = obj
+    if name == "l1.ragged":
+        # Triton inspects Python source when wrapping its JIT functions.
+        linecache.cache[filename] = (len(src), None, src.decode().splitlines(True), filename)
     exec(compile(src, filename, "exec"), obj.__dict__)
     return obj
 
 
+def memory_family(arm):
+    return "p1c" if arm == "pkm-p1c" else "mem"
+
+
+def load_memory(l1, arm, device):
+    root, modules = MEMORY_L1[memory_family(arm)]
+    for name, sha in modules.items():
+        if device != "cuda" and name in ("ragged", "tiled"):
+            continue
+        filename = f"/srv/wNVM/t64/{root}/{name}.py"
+        setattr(l1, name, module("l1." + name, filename, sha, host="wrx80"))
+    return l1.model
+
+
 def validate(arm, step, expected, receipt, state):
     pack = COMPASS_PACK if arm in COMPASS else PACK
+    data = MIX if arm == "compass-education" else pack
+    if arm in MEMORY:
+        family = memory_family(arm)
+        if family == "mem":
+            data = MEMORY_DATA
+        if (state["run_id"] != MEMORY_RUNS[family]
+                or tuple(state["model"]["pkm.values"].shape) != (262144, 510)
+                or state["env"].get("T64_PKM") != "512"):
+            raise ValueError("Unexpected product-key memory run or bank")
     if arm in COMPASS and (step != COMPASS[arm][1] or
-            receipt["data_digest"] != (MIX if arm == "compass-education" else pack)):
+            receipt["data_digest"] != data):
         raise ValueError("Wrong Compass stage or training stream")
     if (receipt["step"] != step or state["progress"][1] != step
             or receipt["export_sha256"] != expected
             or any(receipt[k] != state[k] for k in ("run_id", "binding_sha", "graph_sha", "data_sha"))
-            or state["data_sha"] != pack or state["env"].get("T64_DENSE_ARCH") != "s1"
+            or state["data_sha"] != pack
+            or state["env"].get("T64_DENSE_ARCH") != (None if arm in MEMORY else "s1")
             or state["env"].get("T64_S1_REFINEMENT", "") != REFINEMENTS.get(arm, "")):
         raise ValueError("Wrong matched checkpoint, step, architecture or data")
 
@@ -297,12 +352,16 @@ def load_checkpoint(arm, step, export_sha256, device):
     os.environ["TORCH_COMPILE_DISABLE"] = "1"
     l1 = sys.modules["l1"] = ModuleType("l1")
     l1.__path__ = []
-    l1.recipe_flags = module("l1.recipe_flags", "work/trainer_core/l1/recipe_flags.py",
-                             "bb400d50fbc262e68fe7a11125490a064c35dbad8b26235f885ab4886ebc545d")
+    if arm not in MEMORY:
+        l1.recipe_flags = module("l1.recipe_flags", "work/trainer_core/l1/recipe_flags.py",
+                                 "bb400d50fbc262e68fe7a11125490a064c35dbad8b26235f885ab4886ebc545d")
     if compass:
-        model = module("l1.model", "work/trainer_core/l1/model.py",
-                       "51949f7c9d668c46437ef8cd97182bbc725b01c1417148e71fb851e4898be24c",
-                       "7afaa51e2076cd403153ae88803134a1bf7c4c30")
+        if arm in MEMORY:
+            model = load_memory(l1, arm, device)
+        else:
+            model = module("l1.model", "work/trainer_core/l1/model.py",
+                           "51949f7c9d668c46437ef8cd97182bbc725b01c1417148e71fb851e4898be24c",
+                           "7afaa51e2076cd403153ae88803134a1bf7c4c30")
         token_sha = COMPASS_TOKENIZER
         token_bytes = read("wrx80", "/srv/wNVM/t64/quality-panel-20261222/tokenizer.json")
         vocab = SimpleNamespace(size=2048, pad=2048, bos=None, eos=0, lf=199)
@@ -465,6 +524,9 @@ def main():
                 tokenizer_sha256=token_sha, manifest_sha256=state["data_sha"], precision="bf16")
     if compass:
         meta["data_digest"] = receipt["data_digest"]
+    if args.arm in MEMORY:
+        meta["memory_arm"] = args.arm
+        meta["memory_reads"] = 2 if args.arm == "pkm-p1c" else 3
     if args.gate_w4:
         meta["gate_codec"] = "w4-8x64-q15"
     if args.lexical_w4 or args.lexical_w8:
