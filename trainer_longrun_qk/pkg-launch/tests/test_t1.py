@@ -5,7 +5,8 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 
-from experiments.t1 import HOLD, LENGTH, Stream, layer_balance, lr, train_step
+from experiments.t1 import (HOLD, LAYER_RECIPE, LENGTH, RECIPE, ROWS, WIKI_ROWS,
+                            Stream, abnormal_loss, continuation_recipe, layer_balance, lr, train_step)
 
 
 class RouterTest(unittest.TestCase):
@@ -69,7 +70,44 @@ class RouterTest(unittest.TestCase):
         self.assertAlmostEqual(model.row.grad[4].item(), -grad, places=7)
 
 
+class ContinuationTest(unittest.TestCase):
+    def test_selected_router_survives_both_mixes_and_resume(self):
+        for source, router in ((RECIPE, "pooled"), (LAYER_RECIPE, "layer")):
+            for mix, rows in (("compass", ROWS), ("wiki16", WIKI_ROWS)):
+                recipe, original = continuation_recipe({"recipe": source}, mix, 256, True)
+                self.assertEqual(original, source)
+                self.assertEqual(recipe["router"], router)
+                self.assertEqual(recipe["rows"], rows)
+                self.assertEqual(sum(rows.values()), 128)
+                self.assertEqual(continuation_recipe({"recipe": recipe}, mix, 512, False),
+                                 (recipe, recipe))
+                with self.assertRaises(ValueError):
+                    continuation_recipe({"recipe": recipe},
+                                        "compass" if mix == "wiki16" else "wiki16", 512, False)
+
+    def test_alert_only_and_long_schedule(self):
+        self.assertFalse(abnormal_loss([5.] * 32, 5.7))
+        self.assertTrue(abnormal_loss([5.] * 32, 6.5))
+        self.assertLess(lr(257), lr(300))
+        self.assertEqual(lr(300), lr(8192))
+
+
 class StreamTest(unittest.TestCase):
+    def test_held_wiki_and_training_do_not_share_ranks(self):
+        class Text:
+            docs = {"wiki": SimpleNamespace(order=range(HOLD + 64))}
+
+            @staticmethod
+            def read(name, start, stop):
+                return [np.full(1024, 8 + i, np.int32) for i in range(start, stop)]
+
+        held = Stream(Text(), held=True, rows={"wiki": 8})
+        x, _ = held.batch(0)
+        self.assertEqual(x.shape, (3, 8, LENGTH))
+        self.assertLess(int(x[0].max()), HOLD + 8)
+        fresh = Stream(Text(), rows={"wiki": 16})
+        self.assertEqual(fresh.take("wiki", LENGTH)[0, 0, 0], HOLD + 8)
+
     def test_resume_inside_document_after_prefetch(self):
         long_doc = np.arange(8, 8 + LENGTH + 3, dtype=np.int32)
         short_doc = np.array([12, 13, 14], dtype=np.int32)

@@ -10,6 +10,7 @@ import json
 import math
 import os
 from pathlib import Path
+from statistics import median
 import struct
 import subprocess
 import time
@@ -25,6 +26,9 @@ MANIFEST = "4a77eb0c4d31f6fca01a480942438484694db945be1e8afbe2f6978d508a604d"
 SOURCE = Path("/srv/wNVM/t64/compass/mcore-c512-v1")
 COMPASS = Path("/srv/wNVM/t64/quality-panel-20261222/tokenizer.json")
 ROWS = {"fineweb": 58, "dclm": 48, "cosmopedia": 14, "finephrase": 8}
+WIKI = Path("/srv/wNVM/t64/longrun-data-20261223/finish-facts")
+WIKI_MANIFEST = "5ca6dd93e3fc1ae0861470246dfcde2a1a8fe5402875a7eefd553d5fb910e253"
+WIKI_ROWS = {"fineweb": 51, "dclm": 42, "cosmopedia": 12, "finephrase": 7, "wiki": 16}
 HOLD = 512
 LENGTH = 2048
 MICRO = 2
@@ -71,7 +75,8 @@ class Documents:
     """Megatron-Core IndexedDataset v1, one complete uint16 sequence per document."""
 
     def __init__(self, name, index):
-        idx, data = SOURCE / (name + ".idx"), SOURCE / (name + ".bin")
+        folder = WIKI if name == "wiki" else SOURCE
+        idx, data = folder / (name + ".idx"), folder / (name + ".bin")
         with idx.open("rb") as f:
             magic, version, dtype, count, n = struct.unpack("<9sQBQQ", f.read(34))
         if (magic, version, dtype, count, n) != (b"MMIDIDX\0\0", 1, 8, index["documents"], index["documents"] + 1):
@@ -81,7 +86,7 @@ class Documents:
         self.tokens = np.memmap(data, "<u2", "r")
         if len(self.tokens) != index["tokens"]:
             raise ValueError("Wrong size for " + name)
-        self.order = np.random.default_rng(SEED + list(ROWS).index(name)).permutation(count)
+        self.order = np.random.default_rng(SEED + list(WIKI_ROWS).index(name)).permutation(count)
 
     def __getitem__(self, i):
         j = self.order[i]
@@ -93,13 +98,16 @@ class Documents:
 
 
 class Text:
-    def __init__(self, path):
+    def __init__(self, path, *, wiki=False):
         data = json.loads(checked(SOURCE / "manifest.json", MANIFEST))
         self.compass = Tokenizer.from_str(checked(COMPASS, data["tokenizer_sha256"]).decode())
         self.pyra = Tokenizer.from_str(checked(path, PYRA).decode())
         if self.pyra.get_vocab_size() != 16384 or self.pyra.token_to_id("<|endoftext|>") != 1:
             raise ValueError("Wrong Pyra tokenizer")
         self.docs = {k: Documents(k, data["indices"][k]) for k in ROWS}
+        if wiki:
+            article_index = json.loads(checked(WIKI / "manifest-wiki.json", WIKI_MANIFEST))
+            self.docs["wiki"] = Documents("wiki", article_index)
 
     def read(self, name, start, stop):
         docs = self.docs[name]
@@ -111,10 +119,10 @@ class Text:
 
 class Stream:
     """Advance only on consumption. Chunk boundaries never inject an end token."""
-    def __init__(self, text, held=False, cursor=None):
-        self.text, self.held = text, held
-        self.queue = {k: deque() for k in ROWS}
-        self.cursor = {k: list(cursor[k]) if cursor else [0 if held else HOLD, 0, 0] for k in ROWS}
+    def __init__(self, text, held=False, cursor=None, *, rows=ROWS):
+        self.text, self.held, self.rows = text, held, rows
+        self.queue = {k: deque() for k in rows}
+        self.cursor = {k: list(cursor[k]) if cursor else [0 if held else HOLD, 0, 0] for k in rows}
 
     def take(self, name, size):
         number, offset, skipped = self.cursor[name]
@@ -155,7 +163,7 @@ class Stream:
         return out.reshape(3, -1, LENGTH)
 
     def batch(self, step):
-        chunks = [self.take(k, (8 if self.held else v) * LENGTH) for k, v in ROWS.items()]
+        chunks = [self.take(k, (8 if self.held else v) * LENGTH) for k, v in self.rows.items()]
         data = np.concatenate(chunks, axis=1)
         if not self.held:
             data = data[:, np.random.default_rng(SEED + step).permutation(128)]
@@ -164,9 +172,14 @@ class Stream:
 
 
 def metric_file(root, name, record):
-    with (root / name).open("x") as f:
-        json.dump(record, f, allow_nan=False, indent=2)
-        f.write("\n")
+    dest = root / name
+    if dest.exists():
+        if json.loads(dest.read_text()) == record:
+            return
+        raise FileExistsError(dest)
+    partial = dest.with_suffix(".json.writing")
+    partial.write_text(json.dumps(record, allow_nan=False, indent=2) + "\n")
+    partial.rename(dest)
 
 
 def forward(model, batch):
@@ -179,7 +192,7 @@ def forward(model, batch):
 
 
 @torch.no_grad()
-def evaluate(model, held, step):
+def evaluate(model, held, step, domains=ROWS):
     model.eval()
     losses = []
     counts = torch.zeros(len(model.model.layers), 24, dtype=torch.int64, device=held.device)
@@ -192,9 +205,9 @@ def evaluate(model, held, step):
     n = held[0].numel()
     if not (counts.sum(1) == n * 4).all():
         raise RuntimeError("Invalid top-4 routing count")
-    by_domain = torch.stack(losses).reshape(4, -1).mean(1)
+    by_domain = torch.stack(losses).reshape(len(domains), -1).mean(1)
     return dict(name="T1", step=step, targets=n, ce=by_domain.mean().item(),
-                by_domain=dict(zip(ROWS, by_domain.tolist())), active=(counts > 0).sum().item(),
+                by_domain=dict(zip(domains, by_domain.tolist())), active=(counts > 0).sum().item(),
                 min_routes=counts.min().item(), max_routes=counts.max().item(), routes=counts.tolist())
 
 
@@ -287,25 +300,63 @@ def restore(root, model, opt, step, *, recipe=RECIPE):
     return state["cursor"], state["first"], state["held"], state["next_digest"]
 
 
+def continuation_recipe(config, mix, start, fork):
+    """Inherit the selected router. The original four held domains never change."""
+    previous = config["recipe"]
+    if fork and start != 256:
+        raise ValueError("The source comparison starts at step 256")
+    layer = previous.get("aux_scope") == "mean-of-layers"
+    base = LAYER_RECIPE if layer else RECIPE
+    recipe = dict(base, study=f"t1.pretraining.{mix}", source_mix=mix, wiki_manifest=WIKI_MANIFEST,
+                  rows=WIKI_ROWS if mix == "wiki16" else ROWS, router="layer" if layer else "pooled")
+    if previous != (base if fork else recipe):
+        raise ValueError("Changed T1 parent or stream")
+    return recipe, previous
+
+
+def abnormal_loss(history, loss):
+    """Flag jumps for reporting only. Do not change the training schedule."""
+    if not math.isfinite(loss):
+        return True
+    return len(history) >= 8 and loss > median(history) * 1.25
+
+
 def run(args):
     root, start, stop = args.root, args.resume, args.until
     if not 0 <= start < stop <= RECIPE["horizon"]:
         raise ValueError("Invalid interval")
-    parent = args.parent_root
-    recipe = LAYER_RECIPE if args.layer_aux else RECIPE
-    if parent is not None:
-        if not args.layer_aux or start != LAYER_RECIPE["fork_step"] or parent.resolve() == root.resolve():
-            raise ValueError("Fork the layer comparison from step 16 into a separate root")
-    elif args.layer_aux and start <= LAYER_RECIPE["fork_step"]:
-        raise ValueError("Layer comparison needs --parent-root for step 16")
+    parent, mix = args.parent_root, args.source_mix
+    if parent is not None and parent.resolve() == root.resolve():
+        raise ValueError("Use --resume alone to continue in place")
+    if mix:
+        if args.layer_aux:
+            raise ValueError("The selected checkpoint determines the balance loss")
+        config = json.loads(((parent or root) / "config.json").read_text())
+        recipe, previous = continuation_recipe(config, mix, start, parent is not None)
+    else:
+        recipe = LAYER_RECIPE if args.layer_aux else RECIPE
+        previous = RECIPE if parent else recipe
+        if parent and (not args.layer_aux or start != LAYER_RECIPE["fork_step"]):
+            raise ValueError("Fork the layer comparison from step 16")
+        if not parent and args.layer_aux and start <= LAYER_RECIPE["fork_step"]:
+            raise ValueError("Layer comparison needs --parent-root for step 16")
+    layer_aux = recipe.get("aux_scope") == "mean-of-layers"
     root.mkdir(parents=True, exist_ok=True)
     trace = root / f"steps-{start:06d}-{stop:06d}.jsonl"
     if trace.exists() or checkpoint(root, stop).exists():
         raise FileExistsError("This stage already has output")
-    text = Text(args.tokenizer)
+
+    text = Text(args.tokenizer, wiki=bool(mix))
     held, held_end = Stream(text, held=True).batch(0)
     held_hash = digest(held.numpy().tobytes())
     held = held.to("cuda", dtype=torch.int64)
+    wiki_config = {}
+    if mix:
+        wiki, wiki_end = Stream(text, held=True, rows={"wiki": 8}).batch(0)
+        wiki_hash = digest(wiki.numpy().tobytes())
+        wiki = wiki.to("cuda", dtype=torch.int64)
+        wiki_config = dict(wiki_held_sha256=wiki_hash, wiki_held_end=wiki_end)
+
     build = engine(args.engine)
     torch.manual_seed(SEED)
     model = build(False, "cuda", vocab_size=16384, bos_token_id=None)
@@ -316,29 +367,44 @@ def run(args):
                             weight_decay=RECIPE["weight_decay"], fused=True)
     cursor, expected = None, None
     if start:
-        cursor, first, before, expected = restore(parent or root, model, opt, start,
-                                                  recipe=RECIPE if parent else recipe)
+        cursor, first, before, expected = restore(parent or root, model, opt, start, recipe=previous)
+        if parent and mix == "wiki16":
+            cursor["wiki"] = [HOLD, 0, 0]
     elif opt.state:
         raise RuntimeError("Expected empty AdamW state")
     if not start or parent:
-        lineage = dict(parent=str(checkpoint(parent, start)), parent_revision=PARENT_REVISION,
-                       parent_source_sha256=PARENT_SOURCE, first_batch=expected) if parent else {}
+        lineage = {}
+        if parent:
+            source = json.loads((parent / "config.json").read_text())
+            lineage = dict(parent=str(checkpoint(parent, start)), parent_revision=source["revision"],
+                           parent_source_sha256=source["source_sha256"], first_batch=expected)
         metric_file(root, "config.json", dict(recipe=recipe, model=model.config.to_dict(), **lineage,
                     source_sha256=os.getenv("T1_SOURCE_SHA"), revision=os.getenv("T1_REVISION"),
                     held_sha256=held_hash, held_end=held_end, runtime=str(torch.__version__),
-                    device=torch.cuda.get_device_name(), job=os.getenv("SLURM_JOB_ID")))
-    stream = Stream(text, cursor=cursor)
+                    device=torch.cuda.get_device_name(), job=os.getenv("SLURM_JOB_ID"), **wiki_config))
+
+    def measure(step):
+        held_result = evaluate(model, held, step)
+        held_result["held_sha256"] = held_hash
+        if mix:
+            extra = evaluate(model, wiki, step, ("wiki",))
+            extra["held_sha256"] = wiki_hash
+            held_result["wiki"] = extra
+        return held_result
+
+    stream = Stream(text, cursor=cursor, rows=recipe["rows"])
+    history = deque(maxlen=32)
     with ThreadPoolExecutor(max_workers=1) as pool:
         pending = pool.submit(stream.batch, start + 1)
-        check = evaluate(model, held, start)
-        check["held_sha256"] = held_hash
+        check = measure(start)
         if not start:
             first = check
             metric_file(root, "held-000000.json", check)
         else:
-            if (before["held_sha256"] != held_hash or not math.isclose(check["ce"], before["ce"], abs_tol=2e-5)
-                    or check["routes"] != before["routes"]):
-                raise RuntimeError(f"Inspect T1 reload before advancing: {first['ce']} {before['ce']} {check['ce']}")
+            for old, now in [(before, check)] + ([(before["wiki"], check["wiki"])] if "wiki" in before else []):
+                if (old["held_sha256"] != now["held_sha256"] or old["routes"] != now["routes"]
+                        or not math.isclose(old["ce"], now["ce"], abs_tol=2e-5)):
+                    raise RuntimeError(f"T1 reload differed at step {start}")
             metric_file(root, f"reload-{start:06d}.json", check)
         print(f"T1 initial check step {start} CE {check['ce']:.6f}, active {check['active']}", flush=True)
         with trace.open("x") as f:
@@ -348,26 +414,32 @@ def run(args):
                 signature = digest(batch.numpy().tobytes())
                 if step == start + 1 and expected and signature != expected:
                     raise RuntimeError("Restored batch differs from saved next batch")
-                if step < stop or stop == 16:
+                lookahead = step < stop or stop == 16 or (mix and step < RECIPE["horizon"])
+                if lookahead:
                     pending = pool.submit(stream.batch, step + 1)
                 inputs = batch.to("cuda", dtype=torch.int64)
                 ready = time.perf_counter()
-                rec = train_step(model, opt, inputs, step, layer_aux=args.layer_aux)
+                rec = train_step(model, opt, inputs, step, layer_aux=layer_aux)
                 torch.cuda.synchronize()
                 end = time.perf_counter()
                 rec.update(seconds=end - begin, input_s=ready - begin, targets_s=rec["targets"] / (end - begin),
                            batch_sha256=signature, cursor=cursor, peak_allocated=torch.cuda.max_memory_allocated(),
-                           peak_reserved=torch.cuda.max_memory_reserved())
+                           peak_reserved=torch.cuda.max_memory_reserved(),
+                           abnormal_loss=abnormal_loss(history, rec["loss"]))
+                history.append(rec["loss"])
                 line = json.dumps(rec, allow_nan=False)
                 print(line, file=f, flush=True)
                 print(line, flush=True)
-        next_digest = digest(pending.result()[0].numpy().tobytes()) if stop == 16 else None
-    opt.zero_grad(set_to_none=True)
-    now = evaluate(model, held, stop)
-    now["held_sha256"] = held_hash
-    save(root, model, opt, stop, cursor, now, first, next_digest, recipe=recipe)
-    metric_file(root, f"held-{stop:06d}.json", now)
-    print(f"T1 {stop} CE {now['ce']:.6f} vs step zero {first['ce']:.6f}, active {now['active']}", flush=True)
+                if step != stop and step % 256:
+                    continue
+                opt.zero_grad(set_to_none=True)
+                now = measure(step)
+                if step == stop or step % 512 == 0:
+                    following = digest(pending.result()[0].numpy().tobytes()) if lookahead else None
+                    save(root, model, opt, step, cursor, now, first, following, recipe=recipe)
+                metric_file(root, f"held-{step:06d}.json", now)
+                print(f"T1 {step} CE {now['ce']:.6f}, active {now['active']}, "
+                      f"held and save {time.perf_counter() - end:.2f}s", flush=True)
 
 
 if __name__ == "__main__":
@@ -379,4 +451,5 @@ if __name__ == "__main__":
     parser.add_argument("--resume", type=int, default=0)
     parser.add_argument("--layer-aux", action="store_true")
     parser.add_argument("--parent-root", type=Path)
+    parser.add_argument("--source-mix", choices=("compass", "wiki16"))
     run(parser.parse_args())
