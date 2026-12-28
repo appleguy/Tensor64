@@ -12,7 +12,7 @@ import torch
 from tokenizers import Tokenizer
 
 STUDIO = "/Volumes/sNVM/workspaces/Tensor64"
-TRAIN = STUDIO + "/repo/trainer_longrun_qk"
+BASE_SOURCE = "424a78ba6e3b0287ba7a61398961bfc6c948e10b"
 PANEL = (STUDIO + "/codesign/l1-20261211/cycle-12b-20261212/specialists/"
          "answers-data-20261225/VISITOR32-FRESH-20261227.tsv")
 RUNS = "/srv/wNVM/t64/s1-tokenizer-20261227"
@@ -20,7 +20,15 @@ TOKENIZER = Path("/mnt/d/t64/hf/hub/models--MinimaLabs--KLM-1.6/snapshots/"
                  "9290c15c1bcff3f72c23ed63d2d1305b6f1c46a6/tokenizer.json")
 TOKENIZER_SHA = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a"
 PACK = "428319ebc60e09e5fa75f615e3d05682ff0b68916b1a7c91de88ba61bbff9bcf"
-REFINEMENTS = {"klm4k": "", "s5-lex32": "s5-lex32", "s6-deep32": "s6-deep32"}
+REFINEMENTS = {"klm4k": "", "klm-continuation": "", "s5-lex32": "s5-lex32", "s6-deep32": "s6-deep32"}
+COMPASS = {
+    "compass-parent": ("s1-slm-20261226/s1", 32768),
+    "compass-a": ("s1-short-20261226/a", 34816),
+    "compass-education": ("s1-short-20261226/educational-tail", 34816),
+}
+COMPASS_PACK = "4a77eb0c4d31f6fca01a480942438484694db945be1e8afbe2f6978d508a604d"
+COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
+MIX = "d5d5340fa465adbd3fa6f04b44741cd2f661aeb6597eaa5a1f80926b91972999"
 PANELS = {
     "primary": (1, 0, "a9cc05003f463381494bebe860b17a9083aa0c104b29bbc19351631362efc846"),
     "held": (2, 1, "171d3eb3762de04ddba1f157054c460ae9ae850e6dcae5d4efb54e1f146222e6"),
@@ -41,9 +49,15 @@ def verify(raw, expected):
     return raw
 
 
-def module(name, filename, sha):
+def module(name, filename, sha, revision=BASE_SOURCE):
     # Use the same Python sources on both nodes. No repository mirror or export file.
-    src = verify(read("studio", str(Path(TRAIN) / filename)), sha)
+    if Path(filename).is_absolute():  # external lexical codec
+        raw = read("studio", filename)
+    else:
+        raw = subprocess.check_output(["ssh", "-oBatchMode=yes", "-oConnectTimeout=5",
+                                       "-n", "studio", "git", "-C", STUDIO + "/repo", "show",
+                                       f"{revision}:trainer_longrun_qk/{filename}"])
+    src = verify(raw, sha)
     obj = ModuleType(name)
     obj.__file__ = filename
     obj.__package__ = name.rpartition(".")[0]
@@ -53,11 +67,15 @@ def module(name, filename, sha):
 
 
 def validate(arm, step, expected, receipt, state):
+    pack = COMPASS_PACK if arm in COMPASS else PACK
+    if arm in COMPASS and (step != COMPASS[arm][1] or
+            receipt["data_digest"] != (MIX if arm == "compass-education" else pack)):
+        raise ValueError("Wrong Compass stage or training stream")
     if (receipt["step"] != step or state["progress"][1] != step
             or receipt["export_sha256"] != expected
             or any(receipt[k] != state[k] for k in ("run_id", "binding_sha", "graph_sha", "data_sha"))
-            or state["data_sha"] != PACK or state["env"].get("T64_DENSE_ARCH") != "s1"
-            or state["env"].get("T64_S1_REFINEMENT", "") != REFINEMENTS[arm]):
+            or state["data_sha"] != pack or state["env"].get("T64_DENSE_ARCH") != "s1"
+            or state["env"].get("T64_S1_REFINEMENT", "") != REFINEMENTS.get(arm, "")):
         raise ValueError("Wrong matched checkpoint, step, architecture or data")
 
 
@@ -88,7 +106,7 @@ def save(folder, name, meta, result):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--arm", required=True, choices=REFINEMENTS)
+    parser.add_argument("--arm", required=True, choices=[*REFINEMENTS, *COMPASS])
     parser.add_argument("--step", required=True, type=int)
     parser.add_argument("--export-sha256", required=True)
     parser.add_argument("--panel", choices=("visitor32", "english"), default="visitor32")
@@ -99,7 +117,11 @@ def main():
     mode.add_argument("--check-cpu", action="store_true")
     mode.add_argument("--out", type=Path)
     args = parser.parse_args()
-    stage = f"{RUNS}/{args.arm}/run/train{args.step}"
+    compass = args.arm in COMPASS
+    if compass and (args.panel != "visitor32" or args.lexical_w4 or args.lexical_w8):
+        parser.error("Compass uses the ordinary Visitor32 comparison only")
+    root = f"/srv/wNVM/t64/{COMPASS[args.arm][0]}" if compass else f"{RUNS}/{args.arm}"
+    stage = f"{root}/run/train{args.step}"
     receipt = json.loads(read("wrx80", stage + "/receipt.json"))
     raw = verify(read("wrx80", stage + "/export/model.pt"), args.export_sha256)
     state = torch.load(io.BytesIO(raw), map_location="cpu", weights_only=True)
@@ -116,17 +138,29 @@ def main():
     l1.__path__ = []
     l1.recipe_flags = module("l1.recipe_flags", "work/trainer_core/l1/recipe_flags.py",
                              "bb400d50fbc262e68fe7a11125490a064c35dbad8b26235f885ab4886ebc545d")
-    model = module("l1.model", "work/trainer_core/l1/model.py",
-                   "76438b632275593b953c4cb9094d80cbc58cc99069615153257affd1525ad6ab")
+    if compass:
+        model = module("l1.model", "work/trainer_core/l1/model.py",
+                       "51949f7c9d668c46437ef8cd97182bbc725b01c1417148e71fb851e4898be24c",
+                       "7afaa51e2076cd403153ae88803134a1bf7c4c30")
+        token_sha = COMPASS_TOKENIZER
+        token_bytes = read("wrx80", "/srv/wNVM/t64/quality-panel-20261222/tokenizer.json")
+        vocab = SimpleNamespace(size=2048, pad=2048, bos=None, eos=0, lf=199)
+    else:
+        model = module("l1.model", "work/trainer_core/l1/model.py",
+                       "76438b632275593b953c4cb9094d80cbc58cc99069615153257affd1525ad6ab")
+        token_sha = TOKENIZER_SHA
+        token_bytes = TOKENIZER.read_bytes()
+        vocab = SimpleNamespace(size=4100, pad=0, bos=1, eos=2, lf=201)
     native = module("native_lm_eval", "pkg-launch/experiments/native_lm_eval.py",
                     "5974464949f04ad18f3e46e1fea8a83524f17ff53764d27cb7a19b185a186e6d")
-    tok = Tokenizer.from_str(verify(TOKENIZER.read_bytes(), TOKENIZER_SHA).decode())
-    vocab = SimpleNamespace(size=4100, pad=0, bos=1, eos=2, lf=201)
-    if (model.CONTEXT != 512 or model.VOCAB != vocab.size or tok.get_vocab_size() != vocab.size
+    tok = Tokenizer.from_str(verify(token_bytes, token_sha).decode())
+    if (model.CONTEXT != 512 or tok.get_vocab_size() != vocab.size
             or tok.decode([vocab.lf], skip_special_tokens=False) != "\n"):
-        raise ValueError("Expected matched KLM map")
+        raise ValueError("Wrong native vocabulary or context")
     device = "cpu" if args.check_cpu else "cuda"
     net = model.R1(gqa=True, grouped=device == "cuda", backend="torch")
+    if getattr(model, "VOCAB", net.embedding.num_embeddings) != vocab.size:
+        raise ValueError("Native head and vocabulary disagree")
     net.load_state_dict(state.pop("model"), strict=True)
     if args.lexical_w4 or args.lexical_w8:
         if args.export_sha256 != "b08fbff3a8ccc536f7d2d49eb18d34369997f92d7657ad6569b186fbf9204655":
@@ -139,7 +173,7 @@ def main():
                           "a5926e3505e726306bf83558c9a6dd2db5a3be9d98ad64afe43418231490ed5a")
         hook.install(net)
     lm = native.NativeLM(net.to(device), tok, context=model.CONTEXT, device=device,
-                         batch_size=16, vocab=vocab, tokenizer_id="tensor64-" + TOKENIZER_SHA)
+                         batch_size=16, vocab=vocab, tokenizer_id="tensor64-" + token_sha)
     if args.panel == "english":
         scorer, panels, records, prompts = english(lm)
     else:
@@ -150,17 +184,19 @@ def main():
     if args.check_cpu:
         with torch.inference_mode():
             out = lm._logits([prompts[0]])
-        # Native logits retain the aligned table width. Only IDs 2..4099 are assignable.
-        usable = out[..., 2:vocab.size]
+        # Compass includes EOS 0. KLM masks its two leading reserved rows.
+        usable = out[..., vocab.eos:vocab.size]
         choices = out.argmax(-1)
         if (out.shape[-1] != net.embedding.num_embeddings or not torch.isfinite(usable).all()
-                or not ((choices >= 2) & (choices < vocab.size)).all()
+                or not ((choices >= vocab.eos) & (choices < vocab.size)).all()
                 or max(map(len, prompts)) + 40 > 128):
             raise ValueError("Invalid logits or prompt length")
         print(args.arm, state["progress"], out.shape, len(prompts), max(map(len, prompts)))
         return
     meta = dict(run_id=state["run_id"], step=args.step, export_sha256=args.export_sha256,
-                tokenizer_sha256=TOKENIZER_SHA, manifest_sha256=PACK, precision="bf16")
+                tokenizer_sha256=token_sha, manifest_sha256=state["data_sha"], precision="bf16")
+    if compass:
+        meta["data_digest"] = receipt["data_digest"]
     if args.lexical_w4 or args.lexical_w8:
         meta["lexical_codec"] = "x5r-w4" if args.lexical_w4 else "n1-w8"
     if args.panel == "english":
