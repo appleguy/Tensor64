@@ -8,7 +8,7 @@ import sys
 from typing import NamedTuple
 
 from .t1_causal import NATIVE_ZHASH, PI, SD
-from .t1_traffic import LAYERS, MIB, PAGE, SECTOR, calc, layout, model_geometry, pad
+from .t1_traffic import EXPERTS, LAYERS, MIB, PAGE, SECTOR, TOP_K, calc, layout, model_geometry, pad
 
 HEAD = 25e-6
 SETUP = 100e-6
@@ -34,26 +34,33 @@ class Pool:
         return None
 
 
-def placement(mib, fixed, sizes):
+def check_forecast_count(count):
+    if type(count) is not int or not 0 <= count <= TOP_K:
+        raise ValueError(f"forecast page or issue count must be in [0, {TOP_K}]")
+
+
+def placement(mib, fixed, sizes, *, forecast_pages=3):
+    check_forecast_count(forecast_pages)
     sizes = sorted(set(sizes))
     base = pad(fixed, PAGE)
-    # Three forecast prefixes, four independently live bypass prefixes and tails.
-    forecast = list(range(base, base+3*PAGE, PAGE))
-    bypass = [(base+(3+i)*PAGE, base+7*PAGE+i*(max(sizes)-PAGE)) for i in range(4)]
+    forecast_end = base + forecast_pages*PAGE
+    bypass_end = forecast_end + TOP_K*PAGE
+    forecast = list(range(base, forecast_end, PAGE))
+    bypass = [(forecast_end+i*PAGE, bypass_end+i*(max(sizes)-PAGE)) for i in range(TOP_K)]
     cursor = bypass[-1][1] + max(sizes)-PAGE
+    if cursor > mib*MIB:
+        raise ValueError("budget cannot hold the forecast and bypass leases")
     unit = sum(sizes)
-    groups = (mib*MIB-cursor)//unit
     prefix_base = pad(cursor, PAGE)
-    while prefix_base + groups*unit > mib*MIB:
-        groups -= 1
-    if groups < 1:
-        raise ValueError("budget cannot hold both pools")
+    groups = max(0, (mib*MIB-prefix_base)//unit)
     counts = {size: groups for size in sizes}
     remainder = mib*MIB-prefix_base-groups*unit
     for size in reversed(sizes):
         if remainder >= size:
             counts[size] += 1
             remainder -= size
+    if not any(counts.values()):
+        prefix_base = cursor
     prefix = prefix_base
     tail = prefix_base + sum(counts.values())*PAGE
     pools = {}
@@ -66,9 +73,9 @@ def placement(mib, fixed, sizes):
     return dict(pools=pools, forecast=forecast, bypass=bypass, end=tail,
                 slack_B=mib*MIB-tail, fixed_B=fixed, controls_alignment_B=prefix_base-cursor+base-fixed,
                 reserve_B=cursor-base, slots_by_size=counts,
-                regions=dict(fixed=[0,fixed], forecast=[base,base+3*PAGE],
-                             bypass_prefix=[base+3*PAGE,base+7*PAGE],
-                             bypass_tail=[base+7*PAGE,cursor],
+                regions=dict(fixed=[0,fixed], forecast=[base,forecast_end],
+                             bypass_prefix=[forecast_end,bypass_end],
+                             bypass_tail=[bypass_end,cursor],
                              permanent_prefix=[prefix_base,prefix],
                              permanent_tail=[prefix,tail]))
 
@@ -98,6 +105,8 @@ def grant_prefixes(posted, observed_head):
     """Bind the observed prefix of a local FIFO; keep later pages in flight."""
     if not 0 <= observed_head <= len(posted):
         raise ValueError("HEAD outside posted forecast group")
+    if len({key for key, _ in posted}) != len(posted) or len({p for _, p in posted}) != len(posted):
+        raise ValueError("forecast group has a duplicate key or destination")
     return dict(posted[:observed_head]), posted[observed_head:]
 
 
@@ -108,10 +117,14 @@ class Lease(NamedTuple):
     ready_B: int  # Hit, returned forecast prefix, or no data at wave entry.
 
 
-def serve(pool, counts, speculative, free, bypass, blocks, size, *, leases=None):
+def serve(pool, counts, speculative, free, bypass, blocks, size, *, leases=None,
+          forecast_pages=3):
     """Return costs for at most four live readers with no relocation."""
-    if len(counts)>4:
+    if len(counts)>TOP_K:
         raise ValueError("a demand wave may hold at most four expert leases")
+    pages = [*free, *speculative.values()]
+    if len(pages) != forecast_pages or len(set(pages)) != forecast_pages:
+        raise ValueError("forecast lease leak or alias at wave entry")
     out = Counter()
     out["issued_B"] = len(speculative)*PAGE
     out["forecast_grants"] = len(speculative)
@@ -149,7 +162,7 @@ def serve(pool, counts, speculative, free, bypass, blocks, size, *, leases=None)
             leases.append(Lease(key,prefix,tail,ready))
         out["pi_fragments"] += transfers(blocks,prefix,tail)
     free.extend(speculative.values())
-    if len(free) != 3 or len(set(free)) != 3:
+    if len(free) != forecast_pages or len(set(free)) != forecast_pages:
         raise ValueError("forecast lease leak")
     out["unused_B"] = out["issued_B"]-out["useful_B"]
     return out
@@ -174,15 +187,23 @@ def rdram_budget(model, ref):
 
 
 def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", observe=None,
-           *, observe_wave=None, pool_factory=Pool, forecast_limit=3):
-    if forecast_limit not in (1,2,3):
-        raise ValueError("forecast limit must fit the three leased pages")
+           *, observe_wave=None, pool_factory=Pool, forecast_limit=3, forecast_pages=None):
+    check_forecast_count(forecast_limit)
+    if forecast_pages is None:
+        forecast_pages = max(3, forecast_limit)
+    check_forecast_count(forecast_pages)
+    if enable and forecast_limit > forecast_pages:
+        raise ValueError("forecast issue count exceeds reserved prefix pages")
+    enable = enable and forecast_limit > 0
     m = layout(kind)
     ref = model_geometry(m,mib,3)
     mirror = ref["retained_head_B"]
     sizes = ref["expert_media_B_by_layer"]
     fixed_bytes = ref["fixed_media_B"]-(0 if mirrored else mirror)
-    geo = placement(mib,pad(fixed_bytes,SECTOR),sizes)
+    geo = placement(mib,pad(fixed_bytes,SECTOR),sizes,forecast_pages=forecast_pages)
+    bootstrap_base = geo["regions"]["forecast"][0]
+    if not mirrored and bootstrap_base + pad(mirror,SECTOR) > mib*MIB:
+        raise ValueError("temporary head bootstrap exceeds the cart arena")
     out = defaultdict(Counter)
     for case,pred in zip(tape["cases"],forecast["cases"],strict=True):
         p,a,r = (case[k] for k in ("prompt","predictions","routes"))
@@ -210,14 +231,18 @@ def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", obser
                     raise ValueError("native expert PI access set changed")
                 blocks = m.expert(layer)
                 wave_floor = 0.0
-                for start in range(0,len(count),4):
-                    wave = dict(list(count.items())[start:start+4])
+                for start in range(0,len(count),TOP_K):
+                    wave = dict(list(count.items())[start:start+TOP_K])
                     posted = []
                     paid = 0.0
                     if phase=="later" and enable:
                         window = sum(b.payload for b in m.attention)/PI
                         paid = SETUP
-                        for k in f[i-1][layer]:
+                        hints = f[i-1][layer]
+                        if (len(hints) != TOP_K or len(set(hints)) != TOP_K or
+                                any(type(k) is not int or not 0 <= k < EXPERTS for k in hints)):
+                            raise ValueError("forecast must be a unique in-range top-four")
+                        for k in hints:
                             key = layer,k
                             if key not in pool.live:
                                 if (len(posted)>=forecast_limit or not free or
@@ -231,7 +256,8 @@ def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", obser
                     if pending:
                         raise ValueError("forecast completion assumption violated")
                     leases = [] if observe_wave is not None else None
-                    cost = serve(pool,wave,spec,free,geo["bypass"],blocks,size,leases=leases)
+                    cost = serve(pool,wave,spec,free,geo["bypass"],blocks,size,leases=leases,
+                                 forecast_pages=forecast_pages)
                     if observe_wave is not None:
                         observe_wave(leases,blocks,cost,pools,free)
                     counters.update(cost)
@@ -261,8 +287,7 @@ def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", obser
                 startup=dict(sd_B=ref["fixed_media_B"],pi_B=mirror,
                              retained_suffix_in_shared_sector_B=pad(fixed_bytes,SECTOR)-fixed_bytes,
                              cart_temporary_alias=None if mirrored else
-                             [geo["regions"]["forecast"][0],
-                              geo["regions"]["forecast"][0]+pad(mirror,SECTOR)]),
+                             [bootstrap_base, bootstrap_base+pad(mirror,SECTOR)]),
                 cohorts={group:{phase:out[group,phase] for phase in ("prefill","later")}
                          for group in ("all","lf","cap")})
 
@@ -272,7 +297,14 @@ def main():
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--volume",action="store_true",help="compare compact tied formats against packed mixed")
     parser.add_argument("--positions",type=Path,help="write a gzip JSON per-position ledger for --volume")
+    parser.add_argument("--forecast-limit",type=int,default=3,choices=range(TOP_K+1),
+                        help="maximum prefixes posted per layer")
+    parser.add_argument("--forecast-pages",type=int,choices=range(TOP_K+1),
+                        help="explicit reservation, including zero (default: at least three)")
     args = parser.parse_args()
+    options = dict(forecast_limit=args.forecast_limit, forecast_pages=args.forecast_pages)
+    if args.forecast_pages is not None and args.forecast_limit > args.forecast_pages:
+        parser.error("--forecast-limit exceeds --forecast-pages")
     tape,forecast = (json.loads(sys.stdin.readline()) for _ in range(2))
     if forecast["native_zhash"]!=NATIVE_ZHASH or len(tape["cases"])!=64:
         raise ValueError("incorrect T1 tape")
@@ -286,13 +318,13 @@ def main():
                 def record(case,stop,position,counters):
                     rows.append(dict(case=case,stop=stop,position=position,**counters))
                 scenarios[name]=replay(tape,forecast,mib,kind=kind,
-                                       observe=record if args.positions else None)
+                                       observe=record if args.positions else None, **options)
                 if args.positions:
                     positions[name] = rows
         else:
             for mode in ("mirror","packed","packed-no-forecast"):
                 scenarios[f"{mib}-{mode}"]=replay(tape,forecast,mib,mirrored=mode=="mirror",
-                                                  enable=mode!="packed-no-forecast")
+                                                  enable=mode!="packed-no-forecast", **options)
     metrics = {}
     for name,arm in scenarios.items():
         for group,phases in arm["cohorts"].items():
