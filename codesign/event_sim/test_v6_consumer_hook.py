@@ -32,3 +32,9 @@ def test_down_family_selects_independent_prices():
     prices=ByDown(q4,q6)
     assert prices(Clock(),288).consume[0]==100
     assert prices(Clock(),420).consume[0]==130
+
+
+def test_active_delta_only_applies_to_matched_transfer_size():
+    c=Consumer((100,)*112,(7,)*112,(512,)*112)(Clock(),288)
+    assert c.carry(0,512)[2]==107
+    assert c.carry(0,256)[2]==100

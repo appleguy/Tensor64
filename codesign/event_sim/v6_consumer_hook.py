@@ -11,6 +11,7 @@ from .v6_schedule import BANDS, TOP
 class Consumer:
     idle: tuple
     busy_delta: tuple
+    matched_bytes: tuple = ()
 
     def __post_init__(self):
         if len(self.idle)!=BANDS*TOP or len(self.busy_delta)!=BANDS*TOP:
@@ -19,25 +20,28 @@ class Consumer:
             raise ValueError('idle work must be positive integer Count')
         if any(type(d)!=int or w+d<=0 for w,d in zip(self.idle,self.busy_delta,strict=True)):
             raise ValueError('active work must be positive integer Count')
+        if self.matched_bytes and len(self.matched_bytes)!=BANDS*TOP:
+            raise ValueError('need one matched byte size per band')
 
     def __call__(self,clock,down):
         if down not in (288,420):
             raise ValueError('unknown packed down geometry')
-        return PricedClock(clock,self.idle,self.busy_delta)
+        return PricedClock(clock,self.idle,self.busy_delta,self.matched_bytes)
 
 
 class PricedClock:
-    def __init__(self,base,idle,delta):
+    def __init__(self,base,idle,delta,matched):
         self.base=base
         self.consume=idle
         self.delta=delta
+        self.matched=matched
 
     def __getattr__(self,name):
         return getattr(self.base,name)
 
     def carry(self,band,n):
         start,lead,_,join=self.base.carry(band,n)
-        return start,lead,self.consume[band]+self.delta[band],join
+        return start,lead,self.consume[band]+(self.delta[band] if not self.matched or self.matched[band]==n else 0),join
 
 
 @dataclass(frozen=True)
