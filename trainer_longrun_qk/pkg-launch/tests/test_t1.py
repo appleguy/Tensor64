@@ -1,4 +1,6 @@
 """T1 router reduction and the document stream shared by the two runs."""
+import os
+import subprocess
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -7,7 +9,7 @@ import numpy as np
 import torch
 
 from experiments.t1 import (HOLD, LAYER_RECIPE, LENGTH, RECIPE, ROWS, SEED, WIKI_ROWS,
-                            Stream, abnormal_loss, batch_digest, continuation_recipe, grouped_balance,
+                            Stream, abnormal_loss, batch_digest, check_release, continuation_recipe, grouped_balance,
                             layer_balance, lr, train_step)
 
 
@@ -87,6 +89,31 @@ class RouterTest(unittest.TestCase):
 
 
 class ContinuationTest(unittest.TestCase):
+    @patch("experiments.t1.subprocess.run")
+    def test_managed_release_only_at_interior_save(self, run):
+        with patch.dict(os.environ, {"T1_CHECK_RELEASE": ""}):
+            self.assertFalse(check_release(6656, 8192))
+        with patch.dict(os.environ, {"T1_CHECK_RELEASE": "/path with spaces/check"}):
+            for step in (6400, 6912, 8192):
+                self.assertFalse(check_release(step, 8192))
+            run.assert_not_called()
+            run.return_value = subprocess.CompletedProcess([], 0, stdout=b"upgrade")
+            self.assertTrue(check_release(6656, 8192))
+            run.assert_called_once_with(["/path with spaces/check", "6656"], stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.PIPE, timeout=30, check=False)
+            self.assertTrue(check_release(7168, 8192))
+
+    @patch.dict(os.environ, {"T1_CHECK_RELEASE": "resolver"})
+    @patch("experiments.t1.subprocess.run")
+    def test_no_upgrade_on_check_failure_or_extra_output(self, run):
+        for rc, out in ((1, b"upgrade"), (75, b"upgrade"), (0, b""), (0, b"keep"),
+                        (0, b" upgrade"), (0, b"upgrade\nlog"), (0, b"upgrade\n")):
+            run.return_value = subprocess.CompletedProcess([], rc, stdout=out)
+            self.assertFalse(check_release(6656, 8192))
+        for exc in (FileNotFoundError(), PermissionError(), subprocess.TimeoutExpired("resolver", 30)):
+            run.side_effect = exc
+            self.assertFalse(check_release(6656, 8192))
+
     def test_selected_router_survives_both_mixes_and_resume(self):
         for source, router in ((RECIPE, "pooled"), (LAYER_RECIPE, "layer")):
             for mix, rows in (("compass", ROWS), ("wiki16", WIKI_ROWS)):

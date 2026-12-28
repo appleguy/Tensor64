@@ -474,6 +474,23 @@ def abnormal_loss(history, loss):
     return len(history) >= 8 and loss > median(history) * 1.25
 
 
+def check_release(step, stop):
+    """At an interior save only, let the managed launcher request a restart."""
+    command = os.environ.get("T1_CHECK_RELEASE")
+    if not command or step >= stop or step % 512:
+        return False
+    try:
+        result = subprocess.run([command, str(step)], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        print(f"T1 release check at {step} failed ({type(exc).__name__}), continuing", flush=True)
+        return False
+    if result.returncode:
+        print(f"T1 release check at {step} returned {result.returncode}, continuing", flush=True)
+        return False
+    return result.stdout == b"upgrade"
+
+
 def run(args):
     root, start, stop = args.root, args.resume, args.until
     if not 0 <= start < stop <= RECIPE["horizon"]:
@@ -632,6 +649,10 @@ def run(args):
                 metric_file(root, f"held-{step:06d}.json", now)
                 print(f"T1 {step} CE {now['ce']:.6f}, active {now['active']}, "
                       f"held and save {time.perf_counter() - end:.2f}s", flush=True)
+                if check_release(step, stop):
+                    # Returning unwinds the trace and prefetch pool before the process exits.
+                    print(f"T1 release available at checkpoint {step}, returning 75", flush=True)
+                    return 75
 
 
 if __name__ == "__main__":
@@ -651,4 +672,4 @@ if __name__ == "__main__":
                               help="Pinned t1_varlen.py for training only, keeping SDPA for held scoring")
     profile_args.add_argument("--profile-micro", action="store_true")
     profile_args.add_argument("--micro-from", type=Path)
-    run(parser.parse_args())
+    raise SystemExit(run(parser.parse_args()))
