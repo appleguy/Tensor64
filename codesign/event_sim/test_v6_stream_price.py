@@ -1,0 +1,48 @@
+"""Synthetic partitions plus rejection paths for the stream panels."""
+import unittest
+from .v6_stream_price import bank_panel,deltas,score
+
+
+def synthetic():
+    cases=[]
+    for name,arms in (("gate4","sddsdssd"),("dn4","sddsdssd"),("dn6","ssss")):
+        for j,arm in enumerate(arms):
+            i=len(cases)
+            body = (10 if arm=="s" else 6) + (15 if j==0 else 0)
+            start = 2**32-2
+            cases.append(dict(id=i,shape=name,arm=arm,warm=int(j==0),prime=2,body=body,
+                              tail=2,wall=4+body,tiles=8,launches=8,acts=1,
+                              stamp=dict(id=i,start=start,prime_end=0,tail_start=body,end=body+2),
+                              out=8,**{"in":32}))
+    return dict(cases=cases,terminal="V6S,END,cases=20,errors=0",
+                preparation=dict(gate4={},dn4={},dn6={}),dmem={})
+
+
+class Stream(unittest.TestCase):
+    def test_rollover_and_warm_pair(self):
+        r=bank_panel(synthetic())
+        self.assertEqual(r["bank_savings"], {"gate4":4,"dn4":4})
+        self.assertEqual(r["metrics"]["gate4_positive_pairs"],3)
+        self.assertFalse(r["details"]["dn4"]["pairs"][0]["included"])
+        self.assertEqual(r["details"]["gate4"]["pairs"][0]["wall"],19)
+
+    def test_changes_to_work_are_not_normalized_away(self):
+        for key in ("wall","tail","launches","out"):
+            r=synthetic()
+            r["cases"][3][key]+=1
+            with self.assertRaises(ValueError):
+                bank_panel(r)
+
+    def test_negative_and_positive_pair(self):
+        r=deltas([dict(id=i,total=v) for i,v in enumerate([10,13,4,8])],
+                 ("total",),[(0,1),(3,2)],0)
+        self.assertEqual(r["ranges"]["total"],[-3,4])
+        self.assertEqual(r["median"]["total"],.5)
+
+    def test_replay_excluded(self):
+        with self.assertRaises(ValueError):
+            score(dict(target="v6-consumer-stream",state="v6-consumer-stream",
+                       status="complete",result=synthetic(),evidence="offline-replay"))
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24

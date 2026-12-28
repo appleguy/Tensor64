@@ -1,0 +1,150 @@
+"""Physical V6S SP bank and V6H Q6 output panels, before any model replay.
+
+All differences use the same generation, arm, and immediate neighbor. The
+preparation cost of a reusable input is outside the SP consumer. A V6H
+stream includes its own preparation and first read. Neither observation
+identifies free CPU cycles or otherwise transferable PI service.
+"""
+import json
+from statistics import median
+import sys
+
+HZ = 46875000
+C = HZ / 1000
+PINS = {
+    "v6-consumer-stream": "41e21f55b7a88e78daa11bc0d5d13ff1b3412c764286727e08358c9b69887a25",
+    "v6-head-bounded": "370c381988f6ee250005f73285f43a3eb5c2af76797979e2935b7f0421434856",
+    "v6-head-scales": "aed57fd3730f22cfe63fd7765dbaf2a70054c64c1f8fb89719153721fe827f76",
+}
+PAIRS = ((0,1),(3,2),(5,4),(6,7))
+
+
+def validated(receipt):
+    mode = receipt.get("target")
+    r = receipt["result"]
+    if (mode not in PINS or receipt.get("state") != mode or receipt.get("status") != "complete"
+            or receipt.get("evidence") != "physical-capture" or not r.get("timing_usable")
+            or not receipt.get("readback_verified") or not receipt.get("sram_before")
+            or receipt.get("sram_before") != receipt.get("sram_after")
+            or receipt.get("rom_zhash") != PINS[mode]):
+        raise ValueError("expected a complete matched Image C physical receipt")
+    return mode,r
+
+
+def deltas(rows,terms,pairs,skip=1):
+    out = []
+    for i,(left,right) in enumerate(pairs):
+        a,b = rows[left],rows[right]
+        out.append(dict(ids=[a["id"],b["id"]], included=i>=skip,
+                        **{name:a[name]-b[name] for name in terms}))
+    steady = out[skip:]
+    return dict(pairs=out,
+                median={k:median(p[k] for p in steady) for k in terms},
+                all_median={k:median(p[k] for p in out) for k in terms},
+                ranges={k:[min(p[k] for p in steady),max(p[k] for p in steady)] for k in terms})
+
+
+def bank_panel(r):
+    rows = r["cases"]
+    if len(rows)!=20 or r["terminal"]!="V6S,END,cases=20,errors=0":
+        raise ValueError("incomplete SP bank panel")
+    by_shape,metrics,savings = {},{},{}
+    for name,first,arms in (("gate4",0,"sddsdssd"),("dn4",8,"sddsdssd"),("dn6",16,"ssss")):
+        panel=rows[first:first+len(arms)]
+        for j,(row,arm) in enumerate(zip(panel,arms,strict=True)):
+            stamp=row["stamp"]
+            ts=[stamp[k] for k in ("start","prime_end","tail_start","end")]
+            if (row["arm"]!=arm or row["shape"]!=name or row["id"]!=first+j
+                    or row["warm"]!=int(j==0) or stamp["id"]!=row["id"]
+                    or [row[k] for k in ("prime","body","tail")] !=
+                       [(b-a)%2**32 for a,b in zip(ts,ts[1:])]
+                    or row["wall"]!=(ts[-1]-ts[0])%2**32
+                    or sum(row[k] for k in ("prime","body","tail"))!=row["wall"]
+                    or any(row[k]!=panel[0][k] for k in ("in","out","tiles","launches","acts"))):
+                raise ValueError("invalid mirrored bank window")
+        item = by_shape[name] = dict(cases=panel,prep=r["preparation"][name])
+        for arm in sorted(set(arms)):
+            steady = [p["wall"] for p in panel[2 if len(panel)==8 else 1:] if p["arm"]==arm]
+            metrics[name+"_"+arm+"_median_count"] = median(steady)
+        if name!="dn6":
+            item.update(deltas(panel,("wall","prime","body","tail"),PAIRS))
+            gain = savings[name] = item["median"]["wall"]
+            metrics[name+"_saved_count"]=gain
+            metrics[name+"_saved_us"]=gain*1e6/HZ
+            metrics[name+"_positive_pairs"]=sum(p["wall"]>0 for p in item["pairs"] if p["included"])
+    return dict(details=by_shape,metrics=metrics,bank_savings=savings,dmem=r["dmem"],
+                estimator="Steady median single minus double across three pairs per Q4 shape. First pair separate.",
+                scope="Resident 64-row inputs, PI idle. No dual-bank Q6, PI contention, preparation or token timing.")
+
+
+def head_panel(r,scales):
+    rows = r["cases"]
+    count = 20 if scales else 10
+    if (r["terminal"]!=f"V6H,END,mode=image_c,cases={count},errors=0,restored=1"
+            or len(rows)!=count or len(r["profiles"])!=count+30 or r["transport"]["bad"]
+            or r["transport"]["bytes"]!=2142000):
+        raise ValueError("failed or incomplete Q6 panel")
+    groups={"whole":[]}
+    metrics={}
+    if scales:
+        if r["alias"]["bad"] or not r["alias"]["changed"]:
+            raise ValueError("stale scales")
+        groups["scales"]=[]
+        metrics.update(claim_count=r["claim"]["count"], alias_changed=r["alias"]["changed"])
+    for i,row in enumerate(rows):
+        n=i//2 if scales else i
+        profile=r["profiles"][i]
+        if (row["id"]!=i or row["arm"]!="abbabaabtt"[n]
+                or row["total"]!=(row["end"]-row["start"])%2**32 or not profile["ok"]
+                or profile["window"]<row["total"] or not row["check"]["ok"]):
+            raise ValueError("missing a valid Q6 measurement")
+        if row["arm"]!="t" and (row["rows"]!=1664 or row["bytes"]!=1048320):
+            raise ValueError("different Q6 comparison workloads")
+        if scales:
+            row=dict(row,cache_count=row["cache"]["cache_count"])
+            if row["cache_count"]>row["pi_open"]:
+                raise ValueError("duplicate cache work")
+        groups[row.get("policy","whole")].append(row)
+    panels={}
+    terms=("total","pi_open","pi_join","work","select","prep","residual")
+    if scales:
+        terms+=("cache_count",)
+    for name,group in groups.items():
+        # Eight ordered windows, no explicit warm-up. Preserve the first pair
+        # in the primary and omit it in the sensitivity.
+        pairs=((0,1),(3,2),(5,4),(6,7))
+        item=panels[name]=deltas(group,terms,pairs,skip=0)
+        item["without_first"]=deltas(group,terms,pairs)["median"]
+        item["cases"]=group
+        metrics[name+"_saved_1664_ms"]=item["median"]["total"]/C
+        metrics[name+"_positive_pairs"]=sum(p["total"]>0 for p in item["pairs"])
+        for arm in "abt":
+            part=[x for x in group if x["arm"]==arm]
+            metrics[f"{name}_{arm}_median_count"]=median(x["total"] for x in part)
+    cache={}
+    if scales:
+        for arm in "abt":
+            sample=[x for x in rows if x["arm"]==arm]
+            a=[x for x in groups["whole"] if x["arm"]==arm]
+            b=[x for x in groups["scales"] if x["arm"]==arm]
+            if any(abs(x["id"]-y["id"])!=1 for x,y in zip(a,b,strict=True)):
+                raise ValueError("unpaired maintenance observations")
+            cache[arm]=deltas(a+b,terms,[(i,i+len(a)) for i in range(len(a))],skip=0)
+            metrics[arm+"_cache_saved_ms"]=cache[arm]["median"]["total"]/C
+    return dict(details=panels,metrics=metrics,cache=cache,claim=r.get("claim"),alias=r.get("alias"),
+                transport=r["transport"],profiles=r["profiles"],
+                estimator="Paired whole elapsed Count, 128 minus 104 rows per band, four adjacent 1664-row pairs.",
+                scope="Physical equal-row readout with first PI, selection and final drain. Separate 72-row cold sample.")
+
+
+def score(receipt):
+    mode,r=validated(receipt)
+    result=bank_panel(r) if mode=="v6-consumer-stream" else head_panel(r,mode=="v6-head-scales")
+    return dict(evidence="MEASURED-PHYS",target=mode,rom_zhash=PINS[mode],hz=HZ,**result)
+
+
+if __name__=="__main__":
+    print(json.dumps(score(json.load(sys.stdin)),indent=2,allow_nan=False))
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24
