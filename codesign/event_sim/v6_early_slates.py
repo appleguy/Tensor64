@@ -32,7 +32,9 @@ ARM = KEY + "/d-complete"
 
 # Each variable prefix maintains its existing logical K144 boundaries. Only
 # the SD cuts and their addresses change. PI still splits at owner/page ends.
-WIDE=("wide","wide3","wide4","tablewide")
+ALIGNED=("aligned","aligned-fused")
+FUSED=("fused","aligned-fused")
+WIDE=("wide","wide3","wide4","tablewide","aligned","fused","aligned-fused")
 SLAB=256
 POOL=p.px.SLATE
 
@@ -44,7 +46,7 @@ def pieces(layer,key,start,stop,lazy):
     return int(cold)+(n+SLAB-1)//SLAB
 
 
-def wide_issue(layer,cursor,valid,lazy,order,cap=4,*,front=False):
+def wide_issue(layer,cursor,valid,lazy,order,cap=4,*,front=False,align=False):
     """Build a list using only forecasts, current valid owners and prefix lengths.
 
     One temporary cart page per SD command, with contiguous runs cut at
@@ -98,12 +100,24 @@ def wide_issue(layer,cursor,valid,lazy,order,cap=4,*,front=False):
         if a==b:
             continue
         start=WARM[a]
-        addr=POOL[len(jobs)]
+        pad=0
+        if align and WARM[b]-start>SLAB:
+            # Two 28,416 B Q4 bands are exactly 111 sectors. Start the
+            # first read late enough to land on a complete pair at the
+            # next physical page. Never spend another page or command.
+            end_pair=(start+SLAB)//111*111
+            space=(-(WARM[b]-start))%SLAB
+            if start+SLAB-end_pair<=space:
+                pad=start+SLAB-end_pair
+        addr=POOL[len(jobs)]+pad*SECTOR
         for q in range(a,b):
             initial[k].append(addr+(WARM[q]-start)*SECTOR)
-        for off in range(start,WARM[b],SLAB):
-            n=min(SLAB,WARM[b]-off)
-            jobs.append([origin+off,n,POOL[len(jobs)]])
+        off=start
+        while off<WARM[b]:
+            n=min(SLAB-pad,WARM[b]-off)
+            jobs.append([origin+off,n,POOL[len(jobs)]+pad*SECTOR])
+            pad=0
+            off+=n
     spans=sorted((a,a+n*SECTOR) for _,n,a in jobs)
     if (len(jobs)!=count or any(b>c for (_,b),(c,_) in pairwise(spans)) or
             sum(n for _,n,_ in jobs)!=sum(WARM[q+1]-WARM[q] for k,q in pages)):
@@ -214,11 +228,42 @@ def issue(layer,cursor,valid,lazy,slate):
     return initial,jobs,admitted
 
 
-def new_engine(physical,donor,detail):
+def release_for(case):
+    return "taper888-fused" if case in FUSED else RELEASE
+
+
+def hint_parts(panel,price):
+    """Use the two middle whole calls to estimate stage boundaries on their shared wall."""
+    mode="v6-router-hint"
+    if (panel["target"]!=mode or panel["rom_zhash"]!=joined.PINS[mode]
+            or panel["evidence"]!="MEASURED-PHYS" or panel["hz"]!=46875000):
+        raise ValueError("need a calibrated W8 hint")
+    a,b,c,d=sorted((r for r in panel["cases"] if r["fixture"]=="regular"),key=lambda r:r["wall"])
+    total=b["wall"]+c["wall"]
+    if total<=0 or total!=2*panel["clocks"]["regular"]["wall"]:
+        raise ValueError("wrong median hint")
+    elapsed=prev=0
+    parts=[]
+    for key,resource,text in (("act","cpu","prepare A12 input and write back"),
+                              ("setup","consumer","load RSP program"),
+                              ("work","consumer","RSP products and eight returns"),
+                              ("drain","consumer","final SP return"),
+                              ("rank_count","cpu","reduce and rank eight hints")):
+        elapsed+=b[key]+c[key]
+        end=round(elapsed*price/total)
+        if end>prev:
+            parts.append((end-prev,resource,text))
+        prev=end
+    if elapsed!=total or prev!=price:
+        raise ValueError("unbalanced hint")
+    return parts
+
+
+def new_engine(physical,donor,detail,release=RELEASE):
     p.STATE=dict(donors=physical["donors"],range_ledger=physical["range_ledger"])
     clock=broad.bank_prices(physical["active"],"signed-d",signed=physical["signed"])
     return p.engine(donor,0,111,"long","native",-1,consumer=clock,detail=detail,
-                    native=True,release=RELEASE)
+                    native=True,release=release)
 
 
 def same_layer(row,ref):
@@ -234,8 +279,9 @@ def visits(case,donor,names):
     base=data["archive"][ARM.format(donor)]
     prior=data["owner"]
     lazy=prior[1]
-    run=new_engine(data["physical"],donor,False)
-    detail=new_engine(data["physical"],donor,True)
+    release=release_for(case)
+    run=new_engine(data["physical"],donor,False,release)
+    detail=new_engine(data["physical"],donor,True,release)
     totals,rows,trace=Counter(),[],[]
     for name in names:
         valid=initial(prior,data["admission"][ARM.format(donor)]["turns"][name])
@@ -252,7 +298,8 @@ def visits(case,donor,names):
                 if chosen in WIDE:
                     ranked=early_k or tuple(dict.fromkeys(k for k,q in order if q>=pages[k]))
                     initial_pages,early,admitted,slate=wide_issue(
-                        layer,cursor,valid,lazy,ranked,3 if chosen=="wide3" else 4,front=chosen=="wide4")
+                        layer,cursor,valid,lazy,ranked,3 if chosen=="wide3" else 4,
+                        front=chosen in ("wide4",*ALIGNED,*FUSED),align=chosen in ALIGNED)
                 else:
                     slate=policy_order(chosen,early_k,pages,order)
                     initial_pages,early,admitted=issue(layer,cursor,valid,lazy,slate)
@@ -279,7 +326,8 @@ def visits(case,donor,names):
                     terminal_required=requirement,terminal_eligible=(requirement is not None and last>=requirement),
                     combine_count=ref["combine_count"],components=fields,controller_count=fee,admitted=admitted,
                     prediction_count=data["cost"] if early_k else 0,
-                    demand_sector_edges=[p.v6c.demand_edges(down,111,d,r,RELEASE)[0] for r,d in enumerate(depths)])
+                    prediction_parts=data.get("hint_parts",()) if early_k else (),
+                    demand_sector_edges=[p.v6c.demand_edges(down,111,d,r,release)[0] for r,d in enumerate(depths)])
                 if (sum(fields[k] for k in p.TERMS)!=elapsed or last!=ref["terminal_window"]
                         or fields["pi_bytes"]!=ref["components"]["pi_bytes"]):
                     raise ValueError("different terminal, PI payload or unbalanced clock")
@@ -290,7 +338,7 @@ def visits(case,donor,names):
                     if (t,u,v)!=(elapsed,terms,last):
                         raise ValueError("trace changes expert clock")
                     native=broad.native_trace((t,u,v),info,down,SOURCES[layer],list(keys),depths,
-                                              cursor,early,owners,release=RELEASE)
+                                              cursor,early,owners,release=release)
                     joined.trace_export.detail(dict(native,layer=layer,controller_count=fee),row,0,[],[])
                     trace.append(dict(layer=layer,controller_count=fee,body_wrap_count=wrap,**native))
                 rows.append(row)
@@ -307,7 +355,8 @@ def visits(case,donor,names):
 def schedule(task):
     case,donor=task
     data=STATE
-    key=KEY.format(donor)+"/"+RELEASE
+    release=release_for(case)
+    key=KEY.format(donor)+"/"+release
     names=data["names"]
     result=visits(case,donor,names)
     total=result["totals"]
@@ -318,7 +367,7 @@ def schedule(task):
                 cohort=names,training_prompts=data["training_prompts"],route_source=data["path"],
                 position_index=[r[:2] for r in data["decode"]["positions"]],
                 results={key:dict(result,arm="retain38",donor=donor)})
-    decoded=joined.replay(ledger,**data["decode"],detail=detail,release=RELEASE)
+    decoded=joined.replay(ledger,**data["decode"],detail=detail,release=release)
     decoded["reader"]=data["reader"]
     decoded["hint_policy"]=case
     if case=="fixed" and "post_route" not in data["decode"]["projection_clock"]:
@@ -405,6 +454,7 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False):
                 training=(weights/"routes/routes.tsv").read_text().splitlines(),
                 weights=read(root.parents[1]/"depth/search.json")["weights"],
                 forecast=forecast.read_text().splitlines(),forecast_source=str(forecast),
+                hint_parts=hint_parts(read(root/"early/folded/physical/score.json"),cost) if folded else (),
                 cases=cases,workers=workers,smoke=smoke,cost=cost,physical=physical,decode=setup,
                 retained=prior,reference={k:r["rows"] for k,r in reference["results"].items()}),baseline
 

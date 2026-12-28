@@ -102,6 +102,9 @@ def evaluate(root,folder,reader,*,prompt_dir=None,emit=()):
                 t=export(dec,key)
                 t.update(arm=key+"/"+name,policy=name,forecast_source=data.get("forecast_source","fp32"))
                 t["coverage_note"]+=" Actual post router uses cold paired FP32 panels. Early hints affect only reads."
+                if any("W8 prefetch only" in label for _,_,_,label in t["spans"]):
+                    t["coverage_note"]+=(" W8 hint stages use the two central physical calls by wall time. "
+                                         "Mixed SP and CPU intervals stay on the consumer lane.")
                 (folder/f"trace-{reader}-{name}.json").write_text(json.dumps(t,separators=(",",":"),allow_nan=False)+"\n")
             cases[name]=dict(summary=m,requests=batch_stats,waits=packet.wait_split(arm["trace"]))
             metrics.update({f"{reader}_{donor}_{name}_{k}":v for k,v in m.items()})

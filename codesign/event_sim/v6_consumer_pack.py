@@ -219,7 +219,7 @@ def cold(down, width, depth, mode="logical"):
     return ends
 
 
-RELEASE_MODES = ("logical", "d-complete", "all-complete", "abc-prefix", "taper888")
+RELEASE_MODES = ("logical", "d-complete", "all-complete", "abc-prefix", "taper888", "taper888-fused")
 
 
 @cache
@@ -227,6 +227,10 @@ def demand_edges(down, width, depth, rank, release="logical", mode="logical"):
     """Sector edges and the first byte whose HEAD uses the physical cuts."""
     if release not in RELEASE_MODES or not 0 <= rank < 4:
         raise ValueError("invalid release policy or rank")
+    if release == "taper888-fused":
+        # This is a PI operation after full list completion. All SD jobs
+        # and predecessor ACKs use the same byte boundaries as taper888.
+        return demand_edges(down,width,depth,rank,"taper888",mode)
     original = cold(down,width,depth,mode)
     if release == "logical" or (release in ("d-complete", "taper888") and rank != 3):
         return original, offsets(down)[-1]
@@ -260,7 +264,7 @@ def scratch_jobs(down, width, depth, mode="logical", scratch=SCRATCH, *, rank=0,
                  for a,b in pairwise(demand_edges(down,width,depth,rank,release,mode)[0]))
 
 
-def pi_bands(down, width, hot, scratch=SCRATCH, *, mode="logical"):
+def pi_bands(down, width, hot, scratch=SCRATCH, *, mode="logical", fuse_staging=False):
     """Each band: (cart byte, bytes, band destination offset, expert byte)."""
     depth = len(hot)
     if depth > 4 or scratch < 0 or scratch % SECTOR or any(a < 0 or a % SECTOR for a in hot):
@@ -282,7 +286,19 @@ def pi_bands(down, width, hot, scratch=SCRATCH, *, mode="logical"):
                 addr, stop = scratch+x, hi
             for a,n in pi_cuts(addr,stop-x,PI_PAGE_BYTES,cap=65536):
                 assert (a|n|(x-lo)) & 7 == 0
-                parts.append((a,n,x-lo,x))
+                # Only adjacencies of the same expert in fully published
+                # temporary pages are eligible. Persistent pins, scratch
+                # and a real PI page seam always remain separate.
+                if (fuse_staging and parts and p < depth and parts[-1][0]>=SLATE[0]
+                        and a+n<=SLATE[-1]+PI_PAGE_BYTES
+                        and parts[-1][0]+parts[-1][1]==a
+                        and parts[-1][0]//PI_PAGE_BYTES==(a+n-1)//PI_PAGE_BYTES
+                        and parts[-1][1]+n<=65536):
+                    start,size,dst,src=parts[-1]
+                    assert dst+size==x-lo and src+size==x
+                    parts[-1]=(start,size+n,dst,src)
+                else:
+                    parts.append((a,n,x-lo,x))
                 x += n
         rows.append(tuple(parts))
     return tuple(rows)
@@ -296,7 +312,8 @@ def rank_plan(down, width, hot, scratch=SCRATCH, *, mode="logical", rank=0, rele
     return tuple((max(bisect_left(physical,_sector(b)),
                       bisect_left(logical,old//SECTOR) if b <= recut else 0), parts)
                  for b,old,parts in zip(offsets(down)[1:],LOGICAL[1:],
-                                       pi_bands(down,width,hot,scratch,mode=mode),strict=True))
+                                       pi_bands(down,width,hot,scratch,mode=mode,
+                                                fuse_staging=release=="taper888-fused"),strict=True))
 
 
 class Publication(NamedTuple):

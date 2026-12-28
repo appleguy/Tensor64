@@ -6,6 +6,43 @@ from . import v6_early_slates as e
 
 
 class Slates(unittest.TestCase):
+    def test_stage_boundaries_follow_middle_calls_in_wall_order(self):
+        key="v6-router-hint"
+        c=[dict(fixture="regular",act=x,setup=3,work=9,drain=5,rank_count=7,wall=x+24)
+           for x in (200,40,20,1)]
+        price=dict(evidence="MEASURED-PHYS",target=key,hz=46875000,rom_zhash=e.joined.PINS[key],
+                   clocks=dict(regular=dict(wall=54)),cases=c)
+        parts=e.hint_parts(price,54)
+        self.assertEqual([p[:2] for p in parts],[(30,"cpu"),(3,"consumer"),(9,"consumer"),
+                                                  (5,"consumer"),(7,"cpu")])
+        c[1]["work"]+=1
+        with self.assertRaises(ValueError):
+            e.hint_parts(price,54)
+
+    def test_band_aligned_slate_and_full_head_merge(self):
+        # Resident depth 1. On each two-page extension only the true
+        # warm-to-cold transition remains split in the first 11 bands.
+        fixed={(1,k):(0x3000000+0x20000*k,) for k in range(4)}
+        ref=e.wide_issue(1,60,dict(fixed),{},range(8),front=True)
+        hot,jobs,admit,slate=e.wide_issue(1,60,dict(fixed),{},range(8),front=True,align=True)
+        self.assertEqual([n for _,n,_ in jobs],[222,225]*4)
+        self.assertEqual((admit,slate),ref[2:])
+        self.assertEqual([s+i for s,n,_ in jobs for i in range(n)],
+                         [s+i for s,n,_ in ref[1] for i in range(n)])
+        for down in (288,420):
+            for k in range(4):
+                plans=[e.p.v6c.rank_plan(down,111,hot[k],rank=k,release=rel)
+                       for rel in ("taper888","taper888-fused")]
+                self.assertEqual([len(v) for h,v in plans[1][:11]],[1]*10+[2])
+                self.assertEqual([h for h,v in plans[0]],[h for h,v in plans[1]])
+                for (_,orig),(_,fused) in zip(*plans,strict=True):
+                    # Compare expanded source, destination, and logical
+                    # positions for every sector-sized subpiece and tail.
+                    def expand(parts):
+                        return [(a+i,d+i,s+i) for a,n,d,s in parts for i in range(0,n,256)]
+                    self.assertEqual(expand(orig),expand(fused))
+                    self.assertTrue(all(a//131072==(a+n-1)//131072 and n<=65536 for a,n,_,_ in fused))
+
     def test_real_call_replaces_the_normalization_once(self):
         t="v6-router-layout"
         obs=dict(target=t,rom_zhash=e.joined.PINS[t],hz=46875000,evidence="MEASURED-PHYS",
@@ -36,19 +73,20 @@ class Slates(unittest.TestCase):
     def test_grouped_jobs_reconstruct_logical_reads(self):
         """Track every early sector back to its exact source and byte owner."""
         order=list(range(24))
-        for front in (False,True):
+        for front,align in ((False,False),(True,False),(True,True)):
             for initial in ([0]*8,[1]*8,[1,0,4,2,1,0,2,3],[4,4,4,3,2,0,1,0]):
                 for layer in (0,1):
                     valid={(layer,k):tuple(0x100000+0x80000*k+s*512 for s in e.WARM[:depth])
                            for k,depth in enumerate(initial) if depth}
                     lazy={(layer,k):0x2f00000+0x20000*k for k in (1,3,5)}
                     before=dict(valid)
-                    owners,jobs,admit,pages=e.wide_issue(layer,62,valid,lazy,order,front=front)
+                    owners,jobs,admit,pages=e.wide_issue(layer,62,valid,lazy,order,front=front,align=align)
                     self.assertLessEqual(len(jobs),8)
                     self.assertEqual(sum(n for _,n,_ in jobs),sum(e.WARM[q+1]-e.WARM[q] for _,q in pages))
                     writes={}
                     for src,n,addr in jobs:
                         self.assertLessEqual(n,256)
+                        self.assertEqual(addr//131072,(addr+512*n-1)//131072)
                         for s in range(n):
                             dest=addr+512*s
                             self.assertNotIn(dest,writes)

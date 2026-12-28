@@ -394,7 +394,14 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
     block(setup,"host_fixed","Other fixed work, placement unresolved")
     for i,(row,detail,terms) in enumerate(zip(rows,details,prices,strict=True)):
         layer_start=t
-        block(detail.get("prediction",0),"cpu",f"L{i} speculative router before attention")
+        prediction=detail.get("prediction",0)
+        if row.get("prediction_parts"):
+            if sum(n for n,_,_ in row["prediction_parts"])!=prediction:
+                raise ValueError("prediction detail does not match charged time")
+            for ticks,lane,label in row["prediction_parts"]:
+                block(ticks,lane,f"L{i} W8 prefetch only · {label}")
+        else:
+            block(prediction,"cpu",f"L{i} speculative router before attention")
         block(detail["post"],"cpu",f"L{i} list publication")
         reader_start=t
         njobs=len(detail["edges"])
