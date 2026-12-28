@@ -60,6 +60,42 @@ class RankBridgeTest(unittest.TestCase):
         self.assertEqual(p["joined"]-p["issue"],bridge.to_len+47900+bridge.join)
         self.assertEqual(r["stats"]["warm_bridge"],1)
 
+    def test_first_band_hit_displaces_carry(self):
+        d = (3,2,2,2)
+        def resident(i, offset, n):
+            return i == 28 and offset == 0 and n == 52224
+        result = self.replay(d, RankBridge(), resident=resident)
+        masked = self.replay(d, RankBridge(mask=6), resident=resident)
+        self.assertEqual(result["pi"], masked["pi"])
+        self.assertEqual(result["timeline"], masked["timeline"])
+        self.assertEqual(result["stats"]["bridge_resident"], 1)
+        self.assertEqual(result["stats"]["resident_bytes"], 52224)
+        self.assertEqual([p["band"] for p in result["pi"] if p["overlap"]=="rank"], [56,84])
+        hit, = [p for p in result["pi"] if p["resident"]]
+        self.assertEqual((hit["ack"], hit["wire_bytes"], hit["overlap"]), (102,0,"sync"))
+        self.assertGreaterEqual(hit["head"],hit["need"])
+        self.assertEqual(partition(result["timeline"])["total"],result["ticks"])
+
+    def test_placement_cost_can_be_hidden_or_break_a_carry(self):
+        d = (3,2,2,2)
+        def run(count):
+            return self.replay(d, RankBridge(mask=1),
+                wire_delta=lambda i,part,off,n,t: count if i==28 else 0)
+        normal, hidden, exposed = run(0),run(300),run(23000)
+        self.assertEqual(hidden["ticks"],normal["ticks"])
+        self.assertEqual(hidden["stats"]["wire_delta"],300)
+        self.assertEqual(hidden["reads"],normal["reads"])
+        self.assertGreater(exposed["ticks"],normal["ticks"])
+        self.assertEqual(exposed["ticks"],partition(exposed["timeline"])["total"])
+        with self.assertRaisesRegex(ValueError,"invalid service"):
+            run(-100000)
+        observed = []
+        def charge(band,part,offset,n,ticks):
+            observed.append(band)
+            return 0
+        self.replay(d,RankBridge(),resident=lambda band,*args: band==28,wire_delta=charge)
+        self.assertNotIn(28,observed)
+
     def test_malformed(self):
         for options in (dict(mask=8),dict(branch=-1),dict(lead=10),dict(join=1.5)):
             with self.assertRaises(ValueError):

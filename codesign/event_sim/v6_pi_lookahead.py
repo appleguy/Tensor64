@@ -102,7 +102,8 @@ def geometry(depths, slots, commands=None):
 
 def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, queue=None,
              redispatch=False, placement=None, fast_idle=None, idle_extra=0, idle_poll=None,
-             timing=None, bridge=None, commands=None, transport=None, resident=None):
+             timing=None, bridge=None, commands=None, transport=None, resident=None,
+             wire_delta=None):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -129,7 +130,12 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     resident(global_band, rank_sector, logical_bytes) is an optional proof
     of a full RDRAM hit. Drop only the wire and its concurrent contention,
     keeping the old CPU dispatch, event joins, HEAD reads and SD commands.
-    The caller must account for lookup, fills, lifetimes and replacements.
+    This predicate must be stable for the four-rank call. A resident first
+    band suppresses a rank crossing and takes its ordinary dispatch, retaining
+    the whole-band fence. The caller prices metadata and replacement.
+    wire_delta(band, part, offset_in_sectors, wire_bytes, wire_count) changes
+    service on the measured event clock before computing a carried join.
+    It never runs for a resident read. Charge only differences from the donor.
     """
     if commands is not None:
         if placement is not None or slots is not None or queue is not None:
@@ -139,8 +145,10 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             raise ValueError("one pair of prices per issued descriptor required")
     if bridge is not None and (not isinstance(bridge, RankBridge) or timing is None):
         raise ValueError("terminal carry requires the measured event clock")
-    if resident is not None and (timing is None or bridge is not None):
-        raise ValueError("residency requires the ordinary two-slot event clock")
+    if resident is not None and timing is None:
+        raise ValueError("residency requires the two-slot event clock")
+    if wire_delta is not None and timing is None:
+        raise ValueError("wire adjustment requires the two-slot event clock")
     if timing is not None:
         if (queue is not None or policy.rank or policy.gate or policy.checkpoint or
                 policy.test or idle_extra or idle_poll is not None):
@@ -236,6 +244,13 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 if timeline is not None:
                     record(previous,(),now-cost,now)
 
+    def is_resident(band, part):
+        _, size, _, offset = bands[band][1][part]
+        hit = resident(band, offset, size)
+        if type(hit) is not bool:
+            raise ValueError("residency must cover a full piece or none")
+        return hit
+
     def piece(band, part, work=0, label="sync"):
         nonlocal now
         need, parts = bands[band]
@@ -246,19 +261,21 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         payload = size if transport is None else transport(band, offset, size)
         if type(payload) is not int or payload <= 0:
             raise ValueError("expected a positive PI byte count")
-        if resident is not None:
-            hit = resident(band, offset, size)
-            if type(hit) is not bool:
-                raise ValueError("residency must cover a full piece or none")
-            if hit:
-                stats["resident_pieces"] += 1
-                stats["resident_bytes"] += payload
-                payload = 0
+        if resident is not None and is_resident(band, part):
+            stats["resident_pieces"] += 1
+            stats["resident_bytes"] += payload
+            payload = 0
         if timing is not None:
             enter("carry" if work else "sync")
             issue = now
             ticks = (0 if not payload else timing.wire[payload]
                      if payload in timing.wire else _price_pi(payload))
+            if wire_delta is not None and payload:
+                adjustment = wire_delta(band, part, offset, payload, ticks)
+                if type(adjustment) is not int or ticks + adjustment <= 0:
+                    raise ValueError("invalid service adjustment")
+                ticks += adjustment
+                stats["wire_delta"] += adjustment
             if work:
                 if label == "rank":
                     if band % BANDS or part or len(parts) != 1 or offset or size != 52224:
@@ -407,7 +424,9 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             stats["host_gap"] += bridge.branch
             stats["boundary_tests"] += 1
             if (bridge.mask >> rank) & 1:
-                if ready >= bands[nxt][0]:
+                if resident is not None and is_resident(nxt, 0):
+                    stats["bridge_resident"] += 1
+                elif ready >= bands[nxt][0]:
                     piece(nxt,0,work,"rank")
                     work = 0
                 else:

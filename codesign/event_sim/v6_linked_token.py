@@ -286,7 +286,8 @@ def substitute_trace(archived, layers, masks):
         row["mask"] = masks[trial.index(tuple(row["depths"]))]
     return actual
 
-def simulate(root, body_replay, *, cached_cost=256, mixed=None, slow=False, paired_positions=None, prompts=None, detail=True, compact_sd=True, tile_debit=0):
+def observations(root, *, with_routes=False):
+    """Read the donor clocks once, for local and in-memory replays alike."""
     read = json.loads
     data = trial.inputs(root)
     fixed = timeline.discovery.inputs(root)
@@ -294,6 +295,15 @@ def simulate(root, body_replay, *, cached_cost=256, mixed=None, slow=False, pair
     table = read((console/"search/event-cost/schedule.json").read_bytes())
     saved = read((console/"token/sim/timeline.json").read_bytes())
     head = read((root/"projection-issue-20261227/full/fixed/measured/comparison.json").read_bytes())
+    weights = leases.inputs(root)["weights"] if with_routes else None
+    return dict(data=data, fixed=fixed, table=table, saved=saved, head=head, weights=weights)
+
+
+def simulate(root, body_replay, *, cached_cost=256, mixed=None, slow=False, paired_positions=None, prompts=None, detail=True, compact_sd=True, tile_debit=0, inputs=None):
+    """A supplied observation bundle can be reused without changing its routes."""
+    raw = observations(root,with_routes=prompts is not None) if inputs is None else inputs
+    data = dict(raw["data"])
+    fixed,table,saved,head = (raw[k] for k in ("fixed","table","saved","head"))
     source = [case for case in head["cases"] if case["mode"]=="p" and case["ok"]]
     variants = ((0,"av_exit"),(1,"av_exit"),(2,"av_exit"),(1,"av_entry"),(2,"av_entry"))
     resident_counts = (0,16,24,30,36,38,39,44,45,46,47) if mixed else (0,16,24,30,36)
@@ -320,8 +330,7 @@ def simulate(root, body_replay, *, cached_cost=256, mixed=None, slow=False, pair
         archived_lengths[fold] = max(archived_lengths[fold],step)
     details = None
     if prompts is not None:
-        legacy = leases.inputs(root)
-        data["routes"],details = route_plan(prompts,legacy["weights"])
+        data["routes"],details = route_plan(prompts,raw["weights"])
         index = next(j for j,r in enumerate(data["routes"]) if r[:2]==[2, min(90,len(prompts[2])-1)])
     results, traces = {}, {}
     keep = [j for j,r in enumerate(data["routes"])
