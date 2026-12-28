@@ -188,15 +188,18 @@ def joined_source(paired, link=False):
     return core(result(units["tinybrain.o"]), paired), transport(result(units["answer.o"]), plan), plan, rdram, env
 
 
-def host(output, paired):
+def host(output, paired, trace_output=None):
+    from reader_trace import decode, verify
     code, raw, plan, rdram, env = joined_source(paired)
     impl = rdram.part(raw, "static int stage_begin", "/* This entry is called only")
     target = rdram.part(impl, "static uint64_t band_len_lo,", "enum source_kind")
     mock = own("mock.inc")
     start = mock.index("static bool band_dma_finish(void)")
     impl = once(impl, target, mock[:start] + "static bool band_dma_finish(void);\n") + mock[start:]
+    impl = probe_transport(impl)
+    code = probe_core(code)
     fixture = blob(RESIDENT, f"{RESIDENT_DIR}/test.c")
-    fixture = prepare_test(fixture)
+    fixture = probe_fixture(prepare_test(fixture))
     _, head, layers = plan.model_layout()
     _, layer = layers[0]
     dims = f'enum {{ H_AT={head}, ' + ", ".join(
@@ -216,7 +219,104 @@ def host(output, paired):
                     "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
                     "-Wl,-dead_strip", "-x", "c", "-", "-lm", "-o", str(output)],
                    input=body, text=True, check=True)
-    subprocess.run([str(output.resolve())], check=True)
+    result = subprocess.run([str(output.resolve())], check=True, text=True, stdout=subprocess.PIPE)
+    receipt, trace = decode(result.stdout)
+    print(receipt, end="")
+    verify(trace, HERE / "reader_callbacks.json")
+    if trace_output:
+        import json
+        trace_output.write_text(json.dumps(trace, separators=(",", ":")) + "\n")
+
+
+def probe_core(code):
+    # These anchors are injected after composition and only by host().
+    code = once(code, "static tb_reader reader;", """static tb_reader reader;
+static void probe_band_begin(uint32_t, int, int, int, uint32_t, unsigned, const void *);
+static void probe_reader(const char *);
+static void probe_carry(uint32_t, const void *, const void *);""")
+    code = once(code, "    const int stride = row_size(type, cols);",
+                "    const uint32_t probe_matrix = offset;\n    const int stride = row_size(type, cols);")
+    code = once(code, "        if (!hit) {\n            unsigned retained",
+                """        probe_band_begin(probe_matrix, type, base, n, offset, span, data);
+        if (!hit) {
+            unsigned retained""")
+    code = once(code, "if (boundary && boundary != data) tb_band_copy(data, boundary);",
+                """if (boundary && boundary != data) tb_band_copy(data, boundary);
+            if (boundary) probe_carry(offset / SECTOR, data, boundary);""")
+    code = once(code, "        const bool progressing", """        probe_reader("consumer_begin");
+        const bool progressing""")
+    code = once(code, "        if (progressing && tb_band_progress(true",
+                """        probe_reader("last_reader");
+        if (progressing && tb_band_progress(true""")
+    return once(code, "        projection_landing ^= 1u;",
+                """        probe_reader("band_end");
+        projection_landing ^= 1u;""")
+
+
+def probe_transport(impl):
+    impl = own("probe.inc") + impl
+    impl = once(impl, """    if (hit)
+        return 0;""", """    const unsigned id = probe_request_id(request.lba, request.count, request.dst);
+    probe_source(id, hit ? "resident_hit" : entry < RESIDENT_COUNT ? "resident_fill" : "scratch",
+                 next->cart);
+    if (hit)
+        return 0;""")
+    impl = once(impl, "    drain_pending = true;\n    return 0;",
+                '    probe_request_event("sd_issue", id);\n    drain_pending = true;\n    return 0;')
+    impl = once(impl, "    owner->state = CART_READY;", """    const struct ahead_request q = owner->request;
+    probe_sd_confirmed(probe_request_id(q.lba, q.count, q.dst), status);
+    owner->state = CART_READY;""")
+    impl = once(impl, "    if (!TB_RDRAM_OVERLAP || pending.state",
+                "    probe_checkpoint(terminal, paired_q4);\n    if (!TB_RDRAM_OVERLAP || pending.state")
+    impl = once(impl, "                pending.state = PI_OWNED;", """                const struct ahead_request q = pending.request;
+                probe_pi_issue(probe_request_id(q.lba, q.count, q.dst), mock_pi.cart,
+                               mock_pi.dst, mock_pi.bytes);
+                pending.state = PI_OWNED;""")
+    impl = once(impl, """    mock_pi_live = cached = false;
+    if (fail_pi)
+        return false;""", """    const unsigned id = probe_request_id(q.lba, q.count, q.dst);
+    if (fail_pi) {
+        mock_pi_live = cached = false;
+        return false;
+    }""")
+    return once(impl, "    memcpy(q.dst, src, mock_pi.bytes);",
+                """    memcpy(q.dst, src, mock_pi.bytes);
+    mock_pi_live = false;
+    probe_request_event("pi_complete", id);
+    cached = false;
+    probe_request_event("fast_restore", id);""")
+
+
+def probe_fixture(fixture):
+    fixture = once(fixture, "static int __real_cart_card_rd_dram(", """static void probe_source(unsigned, const char *, uint32_t);
+static unsigned probe_demand;
+static int __real_cart_card_rd_dram(""")
+    fixture = once(fixture, "    fill(dst,lba,count);",
+                   '    probe_source(probe_demand, "native", 0);\n    fill(dst,lba,count);')
+    fixture = once(fixture, "    const unsigned char *data=cart_bytes(addr,bytes);",
+                   '    probe_pi_issue(probe_demand, addr, dst, bytes);\n    const unsigned char *data=cart_bytes(addr,bytes);')
+    fixture = once(fixture, "    cached=false;\n    if (fail_pi) return false;",
+                   "    if (fail_pi) { cached=false; return false; }")
+    fixture = once(fixture, "    memcpy(dst,data,bytes);", """    memcpy(dst,data,bytes);
+    probe_request_event("pi_complete", probe_demand);
+    cached=false;
+    probe_request_event("fast_restore", probe_demand);""")
+    fixture = once(fixture, "    return measured_read(dst,lba,count,direct);",
+                   """    probe_callback(lba, count, dst, direct);
+    const int rc = measured_read(dst,lba,count,direct);
+    probe_callback_end(rc);
+    return rc;""")
+    fixture = once(fixture, "    assert(!attention_rows(0,n,0));", """    const bool capture_order = strcmp(label, "cold-prompt") == 0 ||
+                               strcmp(label, "warm-prompt") == 0;
+    if (capture_order) probe_start(label);
+    assert(!attention_rows(0,n,0));""")
+    fixture = once(fixture, "    const int best=project_as(H_AT,D,TB_VOCAB,&head,1,Q6_K);",
+                   """    const int best=project_as(H_AT,D,TB_VOCAB,&head,1,Q6_K);
+    if (capture_order) probe_end();""")
+    return once(fixture, "        assert(!expert(&layers[layer], 0, 1));",
+                """        if (arm) probe_start(q6 ? "expert-down6" : "expert-down4");
+        assert(!expert(&layers[layer], 0, 1));
+        if (arm) probe_end();""")
 
 
 def prepare_test(fixture):
@@ -297,11 +397,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, nargs="?")
     parser.add_argument("--link", action="store_true")
+    parser.add_argument("--trace", type=Path)
     parser.add_argument("--scalar", action="store_true")
     args = parser.parse_args()
+    if args.link and args.trace:
+        parser.error("--trace is host-only")
     if args.link:
         link()
     elif args.output:
-        host(args.output, not args.scalar)
+        host(args.output, not args.scalar, args.trace)
     else:
         parser.error("choose an output or --link")
