@@ -44,9 +44,13 @@ def main():
     parser.add_argument("--grades", type=Path)
     parser.add_argument("--history", type=Path, help="Replace calibrated arm with the Canon history trial")
     parser.add_argument("--history-grades", type=Path)
+    parser.add_argument("--without-ngram", type=Path, help="Compare removal against the history trial")
+    parser.add_argument("--without-ngram-grades", type=Path)
     args = parser.parse_args()
     if (args.history and not args.grades) or (args.history_grades and not args.history):
         parser.error("--history requires --grades and --history-grades requires --history")
+    if (args.without_ngram and not args.history_grades) or (args.without_ngram_grades and not args.without_ngram):
+        parser.error("The lexical bypass requires a graded history control")
     rows = load([json.loads(line) for line in args.evidence.read_text().splitlines()],
                 args.ordinary.read_text().splitlines())
     base = json.loads(args.base.read_bytes())
@@ -59,6 +63,12 @@ def main():
             del row["arms"]["calibrated"]
         add_runs(rows, base, dict(history=json.loads(args.history.read_bytes())))
         grades = json.loads(args.history_grades.read_bytes()) if args.history_grades else None
+        decisions.update(blind(rows, known(rows, decisions), grades))
+    if args.without_ngram:
+        for row in rows.values():
+            row["arms"] = dict(base=row["arms"]["history"])
+        add_runs(rows, base, dict(without_ngram=json.loads(args.without_ngram.read_bytes())))
+        grades = json.loads(args.without_ngram_grades.read_bytes()) if args.without_ngram_grades else None
         decisions = blind(rows, known(rows, decisions), grades)
     if grades is not None:
         print(json.dumps(combined(rows, decisions), indent=2))
