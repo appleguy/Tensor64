@@ -11,6 +11,29 @@ def completion(ids, text, end="lf", p=19):
 
 
 class Broad64Test(unittest.TestCase):
+    def test_recurrent_pair_matches_training_stream_and_uses_pyra(self):
+        import json
+        from unittest.mock import Mock
+        from broad64_review import PANEL, PYRA
+
+        source = Mock()
+        rows, inputs = {"b01": {}}, {}
+        state = dict(step=16384, phrases=False, config={"attention": "haidass"},
+                     train=list(range(128)), seed=123)
+        sample = dict(completion([37, 1], "word", "eos"), id="b01")
+        for arm in ("off", "on"):
+            state.update(arm=arm, pkm=arm == "on", path=arm+".pt")
+            raw = dict(checkpoint=state, panel_sha256=PANEL, tokenizer_sha256=PYRA, context=128,
+                       precision="bf16", generated=64, policy="greedy-eos-or-lf-after-content",
+                       records=[sample])
+            source.read_bytes.return_value = json.dumps(raw).encode()
+            result = read_arm("haidass-16384-"+arm, source, rows, inputs)
+            self.assertEqual(result["b01"]["text"], "word")
+        for bad in (dict(step=4096), dict(pkm=False), dict(seed=42), dict(train=list(reversed(range(128))))):
+            source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(state, **bad))).encode()
+            with self.assertRaisesRegex(ValueError, "Mismatched Haidass"):
+                read_arm("haidass-16384-on", source, rows, inputs)
+
     def test_v6_host_readers_retain_same_prompts(self):
         from unittest.mock import patch
 
