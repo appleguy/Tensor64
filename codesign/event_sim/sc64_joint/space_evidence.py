@@ -70,11 +70,13 @@ def route(impl):
 def mock(directory, variant):
     try:
         from .study import decode
+        from .run import read_log
     except ImportError:
         from study import decode
+        from run import read_log
     results = {}
     for test in ("recovery", "cancel"):
-        text = (directory / (test + ".log")).read_text()
+        text = read_log(directory / (test + ".log"), "chip bench fails=")
         done = re.search(r"chip bench fails=0 cycles=(\d+)", text)
         if not done or "PASS SDRAM timing violations 0" not in text or "FAIL" in text:
             raise ValueError(f"Failed or incomplete {variant}/{test}")
@@ -104,7 +106,7 @@ def mock(directory, variant):
         for mark in expect:
             if mark not in text:
                 raise ValueError(f"Missing {variant}/{test}: {mark}")
-    joint = decode((directory / "both64.log").read_text())
+    joint = decode(read_log(directory / "both64.log"))
     if not joint["valid"] or joint["config"]["mode"] != 3:
         raise ValueError(f"invalid pin control {variant}")
     results.update(pi_words=joint["pi"]["words"], pi_errors=joint["pi"]["bad"],
@@ -115,10 +117,14 @@ def mock(directory, variant):
 
 def compare_spi(root, variants):
     """Decode the optional +READBACK experiment, including reserved offsets."""
+    try:
+        from .run import read_log
+    except ImportError:
+        from run import read_log
     reference = None
     records = {}
     for variant in variants:
-        text = (root / variant / "readback.log").read_text()
+        text = read_log(root / variant / "readback.log", "READBACK_DONE")
         done = re.search(r"READBACK_DONE fails=0 cycles=(\d+) digest=(\w+)", text)
         regs = re.findall(r"^REG,(\d+),(\w+),(\w+)$", text, re.M)
         if (not done or "FAIL" in text or "PASS 257 sequential reads match" not in text

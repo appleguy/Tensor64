@@ -52,11 +52,11 @@ def matrix(variants=False, queues=False, windows=False):
                 yield f"{label}_{name}", f"+MODE=3 {args} {flags}"
 
 
-def read_log(log):
+def read_log(log, completed="JOINT_OK"):
     # SMB can briefly expose a stale length with a zero-filled tail immediately
     # after the native writer exits. Read on that host before calling it a loss.
     text = log.read_text() if log.exists() else ""
-    if "\x00" in text or not ("JOINT_OK" in text or "%Error" in text):
+    if "\x00" in text or not (completed in text or "%Error" in text):
         return subprocess.check_output(["fleet-ssh", "-C", str(log.parent), "mac.local",
                                         "cat " + shlex.quote(log.name)], text=True)
     return text
