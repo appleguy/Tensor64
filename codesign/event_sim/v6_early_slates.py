@@ -19,7 +19,7 @@ from pathlib import Path
 from . import v6_broad_experts as broad, v6_packed_replay as p
 from . import v6_resource_limits as joined, v6_resource_run as runner
 from . import v6_projection as projection, v6_trace
-from .v6_pi_lookahead import ActivationCarry, ExpertPrep
+from .v6_pi_lookahead import ActivationCarry, ExpertPrep, SplitProbe
 from .v6_schedule import LAYERS, SECTOR, MS
 
 POLICIES = ("fixed", "one", "two", "short1", "short2", "round", "front", "all")
@@ -53,6 +53,16 @@ TAIL=p.v6c.STAGED["stage611"]-p.v6c.STAGED["stage555"]
 RETRY_SLOTS=12
 HOT_CASES=("hot611","carry611","probe611","cautious611",*ISOLATE)
 PREP_CASES=dict.fromkeys(("posted611","eager611",*HOT_CASES),"stage611")
+CHECKPOINTS={"b106":("nominal",106),"row32":("nominal",None),"row32c":("cautious",None)}
+
+
+def configuration(label):
+    """Distinguish a PI scheduling change from a change to the prefetch policy."""
+    name,sep,probe=label.partition("+")
+    if name not in POLICIES+WIDE+tuple(PREP_CASES) or (
+            sep and (name not in LIMITS or probe not in CHECKPOINTS)):
+        raise ValueError("unknown schedule "+label)
+    return name,probe
 
 
 def pieces(layer,key,start,stop,lazy,edges=WARM):
@@ -370,11 +380,11 @@ def prep_plan(setup,case):
     return plans.__getitem__,early
 
 
-def new_engine(physical,donor,detail,release=RELEASE,prep=None):
+def new_engine(physical,donor,detail,release=RELEASE,prep=None,row_probe=None):
     p.STATE=dict(donors=physical["donors"],range_ledger=physical["range_ledger"])
     clock=broad.bank_prices(physical["active"],"signed-d",signed=physical["signed"])
     return p.engine(donor,0,111,"long","native",-1,consumer=clock,detail=detail,
-                    native=True,release=release,prep=prep)
+                    native=True,release=release,prep=prep,row_probe=row_probe)
 
 
 def same_layer(row,ref):
@@ -384,7 +394,7 @@ def same_layer(row,ref):
             raise ValueError(f"control mismatch at {row['id']}/{row['step']}/{row['layer']} {k}: {row[k]} vs {ref[k]}")
 
 
-def visits(case,donor,names):
+def visits(case,donor,names,probe=""):
     """Use the unmodified true top four only after constructing each slate."""
     data=STATE
     base=data["archive"][ARM.format(donor)]
@@ -410,6 +420,13 @@ def visits(case,donor,names):
     first_release="taper888-fused" if case in p.v6c.STAGED else policy
     engines={r:(new_engine(data["physical"],donor,False,r,prep),new_engine(data["physical"],donor,True,r,prep))
              for r in {first_release,policy}}
+    if probe:
+        if handoff:
+            raise ValueError("price the gate handoff separately")
+        style,band=CHECKPOINTS[probe]
+        checkpoint=SplitProbe(**data["split_clock"][style],band=band)
+        probe_engines={r:tuple(new_engine(data["physical"],donor,detail,r,prep,checkpoint)
+                              for detail in (False,True)) for r in engines}
     if handoff:
         ready_engines=tuple(new_engine(data["physical"],donor,detail,policy,prepared) for detail in (False,True))
     totals,rows,trace=Counter(),[],[]
@@ -426,7 +443,8 @@ def visits(case,donor,names):
                 pages=tuple(len(valid.get((layer,k),())) for k in range(24))
                 chosen=case if layer or case=="all" else "fixed"
                 release=policy if layer else first_release
-                run,detail=engines[release]
+                enabled=bool(probe) and DOWNS[layer]==420 and (probe!="b106" or layer==11)
+                run,detail=(probe_engines if enabled else engines)[release]
                 edges=staging_edges(chosen)
                 early_k=data["ranks"][tag] if chosen not in ("fixed","tablewide") else ()
                 if chosen in WIDE:
@@ -471,7 +489,11 @@ def visits(case,donor,names):
                 args=down,depths,phase,0,(0,0,0,0),owners,0,0,short_ranks
                 elapsed,terms,last=run(*args)
                 term_names=FIELDS+p.ACTIVATION_TERMS if down in active_down else FIELDS
+                if enabled:
+                    term_names+=p.ROW_PROBE_TERMS
                 fields=dict(zip(term_names,terms,strict=True))
+                if enabled:
+                    totals.update({k:fields[k] for k in p.ROW_PROBE_TERMS})
                 if down in active_down:
                     projection_tag="dn4" if down==288 else "dn6"
                     totals.update({projection_tag+"_"+k:fields[k] for k in p.ACTIVATION_TERMS})
@@ -530,15 +552,16 @@ def visits(case,donor,names):
     return dict(rows=rows,totals=dict(totals),trace=trace)
 
 def schedule(task):
-    case,donor=task
+    label,donor=task
+    case,probe=configuration(label)
     data=STATE
     release=release_for(case)
     key=KEY.format(donor)+"/"+release
     names=data["names"]
-    result=visits(case,donor,names)
+    result=visits(case,donor,names,probe)
     total=result["totals"]
     if data["smoke"]:
-        return case,donor,dict(total=total)
+        return label,donor,dict(total=total)
     detail=dict(id="b01",step=1,route_source=data["path"],results={key:result.pop("trace")})
     ledger=dict(schema="broad64-native-release-v1",release_variant="d-prefix888-taper-v1",pin_sectors=111,
                 cohort=names,training_prompts=data["training_prompts"],route_source=data["path"],
@@ -554,14 +577,16 @@ def schedule(task):
         decoded["projection"]=dict(decoded["projection"])
         decoded["decode_value"]=decoded["projection"].pop("decode_value")
     decoded["reader"]=data["reader"]
-    decoded["hint_policy"]=case
+    decoded["hint_policy"]=label
+    if probe:
+        decoded["row_checkpoint"]=dict(scope=probe,clock=data["split_clock"][CHECKPOINTS[probe][0]])
     if case=="fixed" and "post_route" not in data["decode"]["projection_clock"]:
         target=data["reference"][KEY.format(donor)]
         actual=decoded["results"][KEY.format(donor)]["rows"]
         if actual!=target:
             j=next(i for i,(a,b) in enumerate(zip(actual,target,strict=True)) if a!=b)
             raise ValueError(("control wall changed",j,actual[j],target[j]))
-    return case,donor,dict(total=total,decoded=decoded)
+    return label,donor,dict(total=total,decoded=decoded)
 
 
 def execute(data,stream):
@@ -624,14 +649,23 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,deco
                  signed_panel=read(packet/"active/score.json"),stream_panel=read(root/"banks/active/score.json"),
                  projection_clock=projection.calibration(read(root/"body/score.json"),"s",read(panel),impl,
                                                          long_first=True))
-    if set(cases).intersection(HOT_CASES):
+    policies={configuration(c)[0] for c in cases}
+    if policies.intersection(HOT_CASES):
         setup["activation_panel"]=read(root/"early/folded/slots/prep/carry/activation/score.json")
     land_panel=None
-    if set(cases).intersection(LANDINGS):
+    if policies.intersection(LANDINGS):
         if not folded:
             raise ValueError("landing controls require the W8 forecast")
         land_panel=projection.panel(read(root/"attention/append/landing/active/physical/score.json"),
                                     "v6-hint-landing")
+    split_clock=None
+    if any(configuration(c)[1] for c in cases):
+        from . import v6_split_price as cp
+        observed=read(root/"attention/append/expert-join/physical/score.json")
+        if (observed["target"]!=cp.TARGET or observed["rom_zhash"]!=cp.PIN
+                or observed["evidence"]!="MEASURED-PHYS" or observed["hz"]!=46875000):
+            raise ValueError("missing matched physical checkpoint")
+        split_clock=observed["clocks"]
     reference=json.loads(gzip.decompress((root/"decode/packet"/f"decode-{tag}.json.gz").read_bytes()))
     if panel4:
         setup["projection_clock"]=projection.with_router(
@@ -653,7 +687,8 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,deco
                 weights=read(root.parents[1]/"depth/search.json")["weights"],
                 forecast=forecast.read_text().splitlines(),forecast_source=str(forecast),
                 hint_parts=hint_parts(read(root/"early/folded/physical/score.json"),cost) if folded else (),
-                cases=cases,workers=workers,smoke=smoke,cost=cost,physical=physical,decode=setup,land_panel=land_panel,
+                cases=cases,workers=workers,smoke=smoke,cost=cost,physical=physical,decode=setup,
+                land_panel=land_panel,split_clock=split_clock,
                 retained=prior,reference={k:r["rows"] for k,r in reference["results"].items()}),baseline
 
 
@@ -661,7 +696,8 @@ def main():
     ap=ArgumentParser(description=__doc__)
     ap.add_argument("root",type=Path)
     ap.add_argument("reader",choices=("body","a12"))
-    ap.add_argument("--policies",nargs="+",choices=POLICIES+WIDE+tuple(PREP_CASES),default=POLICIES)
+    ap.add_argument("--policies",nargs="+",default=POLICIES,
+                    help="prefetch policies, optionally followed by +b106, +row32 or +row32c")
     ap.add_argument("--cost",type=int,required=True,help="extra Count per hint, serialized")
     ap.add_argument("--folded",action="store_true",help="folded W8 prefetch hints, actual router unchanged")
     ap.add_argument("--panel4",action="store_true",help="charge cold packed FP32 post-attention router")

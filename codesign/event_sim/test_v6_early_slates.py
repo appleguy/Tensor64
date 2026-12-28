@@ -6,6 +6,16 @@ from . import v6_early_slates as e
 
 
 class Slates(unittest.TestCase):
+    def test_probe_preserves_the_forecast_schedule(self):
+        self.assertEqual(e.configuration("fixed"), ("fixed",""))
+        self.assertEqual(e.configuration("ringvalue611+b106"), ("ringvalue611","b106"))
+        self.assertEqual(e.configuration("refit611+row32c"), ("refit611","row32c"))
+        self.assertEqual(e.CHECKPOINTS["row32"], ("nominal",None))
+        self.assertEqual(e.CHECKPOINTS["b106"], ("nominal",106))
+        for bad in ("fixed+row32", "refit611+", "fit611+b106+row32", "none"):
+            with self.assertRaises(ValueError):
+                e.configuration(bad)
+
     def test_landing_uses_joint_clock_and_no_hint_for_layer_zero(self):
         from scripts.test_v6_hint_landing import TARGET,receipt,runner
         from .v6_stream_price import hint_landing

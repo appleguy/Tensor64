@@ -75,7 +75,8 @@ def facts(d,donor):
             if field in total:
                 metrics[field]=total[field]
                 metrics[field+"_per_step"]=total[field]/n
-    for term in ("shortened","short_lists","short_hits","handoffs","prep_moved","landings","land_bytes"):
+    for term in ("shortened","short_lists","short_hits","handoffs","prep_moved","landings","land_bytes",
+                 "row_checks","row_hits"):
         if term in total:
             metrics[term]=total[term]
     return arm,decoded,metrics
@@ -144,6 +145,9 @@ def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None,again
             if donor==DONORS[0] and name in emit:
                 t=export(dec,key)
                 t.update(arm=key+"/"+name,policy=name,forecast_source=data.get("forecast_source","fp32"))
+                if "row_checkpoint" in dec:
+                    t["row_checkpoint"]=dec["row_checkpoint"]
+                    t["coverage_note"]+=" Row 32 statuses use modeled wire timing and measured callback costs."
                 if any("down input quantization" in label for _,_,_,label in t["spans"]):
                     t["coverage_note"]+=" Down conversion follows each gate. Preparation has no CPU/SP split."
                 t["coverage_note"]+=" Actual post router uses cold paired FP32 panels. Early hints affect only reads."

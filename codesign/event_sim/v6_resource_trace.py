@@ -87,7 +87,7 @@ def detail(layer,row,offset,spans,waits):
     ready={r["start"]:r["head"] for r in polls}
     timeline=layer["events"]
     window={p["issue"]:p for p in layer["pi"]}
-    overlap={(p["band"],p["part"]):p for p in layer["pi"] if p.get("overlap")=="activation"}
+    overlap={(p["band"],p["part"]):p for p in layer["pi"] if "issue_span" in p}
     previous=0
     delay=0
     for i,event in enumerate(timeline):
@@ -115,24 +115,35 @@ def detail(layer,row,offset,spans,waits):
                 emit(a,b,"host_fixed","Unclassified host interval")
         elif kind=="gate":
             emit(a,b,"cpu",f"rank {args[0]} activation gate")
+        elif kind=="pi_probe":
+            part=overlap[tuple(args)]
+            if part["probe"]!=[a,b] or part["probe_idle"]!=(part["wire"][1]<=a):
+                raise ValueError("invalid row 32 PI observation")
+            action="clear · issue low after join" if part["probe_idle"] else "busy · defer low"
+            emit(a,b,"cpu",f'B{part["band"]-1} row 32 · PI {action}')
         elif kind in ("pi_issue","pi_wait","pi_join"):
             part=overlap[tuple(args)]
-            tag=f'B{part["band"]} · {part["size"]} B · first down projection'
+            activation=part.get("overlap")=="activation"
+            purpose="first down projection" if activation else (
+                "high fragment" if "probe" in part else "low fragment after row 32")
+            tag=f'B{part["band"]} · {part["size"]} B · {purpose}'
             if kind=="pi_issue":
                 if (part["issue_span"]!=[a,b] or a<previous or part["head"]<part["required_head"]
-                        or part["issue"]!=a or part["activation"][0]!=b):
-                    raise ValueError("invalid first-down issue")
+                        or part["issue"]!=a or (activation and part["activation"][0]!=b)):
+                    raise ValueError("invalid concurrent PI issue")
                 previous=part["joined"]
                 emit(a,b,"cpu","Issue "+tag)
-                emit(*part["wire"],"pi",tag+" during activation preparation")
+                suffix=" during activation preparation" if activation else " during Q6"
+                emit(*part["wire"],"pi",tag+suffix)
             elif kind=="pi_wait":
-                if a!=part["activation"][1] or b!=part["wire"][1]:
-                    raise ValueError("first-down wire mismatch")
-                blocked(a,b,"cpu",tag,"pi","Activation ready before PI",part["joined"],
+                if (activation and a!=part["activation"][1]) or b!=part["wire"][1]:
+                    raise ValueError("concurrent PI wire mismatch")
+                cause="Activation ready before PI" if activation else "Q6 strip ready before PI"
+                blocked(a,b,"cpu",tag,"pi",cause,part["joined"],
                         "modeled wire endpoint",ack=part["ack"])
             else:
                 if part["join_span"]!=[a,b] or part["joined"]!=b:
-                    raise ValueError("invalid first-down join")
+                    raise ValueError("invalid concurrent PI join")
                 emit(a,b,"cpu",f'PI join · ACK {part["ack"]} B')
         elif kind in ("sync","carry"):
             part=window[a]

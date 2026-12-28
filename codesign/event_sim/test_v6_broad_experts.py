@@ -283,6 +283,16 @@ def test_row32_probe_keeps_ack_hole_and_consumer_budget(wire, hit):
            tuple(t[k] for k in ("head","required_head","ack","slot","dest","cart","size")) for t in baseline]
     assert high["ack"] == 642816 and low["ack"] == 669696
     assert high["probe_idle"] is hit
+    from .v6_resource_trace import detail,validate
+    row=dict(layer=11,keys=after["keys"],early_jobs=after["early_jobs"],cursor=after["first_early"],
+             terminal_window=b[2],expert_count=b[0],controller_count=0,
+             embedded_prep=sum(t["end"]-t["start"] for t in after["prep"]),
+             components=dict(zip(p.TERMS,b[1])))
+    spans,waits=[],[]
+    detail(dict(after,layer=11,controller_count=0),row,0,spans,waits)
+    validate(dict(ticks=b[0],spans=spans,waits=waits))
+    assert sum("row 32 · PI "+("clear" if hit else "busy") in s[-1] for s in spans)==1
+    assert sum("low fragment after row 32" in s[-1] and "pi" in s[2] for s in spans)==int(hit)
     assert high["probe"][0] == baseline[0]["issue"]+109+31_200
     assert high["probe"][1]-high["probe"][0] == plan.probe
     consumes = [e for e in after["events"] if e["kind"] == "consume" and e.get("args", ())[0:1] == (106,)]
