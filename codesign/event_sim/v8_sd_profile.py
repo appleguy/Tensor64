@@ -124,15 +124,23 @@ def totals(counts, clocks, choices):
             for rep in range(2)]
 
 
+def guest_arm(row):
+    """The .316 route runs on the file request before any bounce copy."""
+    return "fast" if row.kind == "direct" and 2 <= row.sectors <= 256 else "direct"
+
+
 def weighted(counts, clocks, choices):
-    orders = totals(counts, clocks, choices)
-    direct = totals(counts, clocks, selection(counts, "direct", 0))
+    return sum_paths({(n, choices[n]): q for n,q in counts.items()}, clocks)
+
+
+def sum_paths(paths, clocks):
+    orders = [sum(q*clocks[n][rep]["wall"][a] for (n,a),q in paths.items()) for rep in range(2)]
+    direct = [sum(q*clocks[n][rep]["wall"]["direct"] for (n,_),q in paths.items()) for rep in range(2)]
     commands = 0
     path_calls = Counter()
     path_sectors = Counter()
     components = Counter()
-    for n, q in counts.items():
-        arm = choices[n]
+    for (n, arm), q in paths.items():
         commands += q * ((n+15)//16 if arm == "direct" else 1)
         path_calls[arm] += q
         path_sectors[arm] += q*n
@@ -150,12 +158,14 @@ def weighted(counts, clocks, choices):
 
 def group(rows, clocks):
     counts = histogram(rows)
+    deployed = sum_paths(Counter((r.sectors, guest_arm(r)) for r in rows), clocks)
+    controls = {name: weighted(counts, clocks, selection(counts, *rule))
+                for name, rule in POLICIES.items()}
     return dict(calls=len(rows), sectors=sum(n*q for n,q in counts.items()),
                 transfer_bytes=SECTOR*sum(n*q for n,q in counts.items()),
                 file_calls=len({r.file_call for r in rows}), requested_bytes=sum(r.used for r in rows),
                 counts=dict(sorted(counts.items())), kind=dict(Counter(r.kind for r in rows)),
-                policy={name: weighted(counts, clocks, selection(counts, *rule))
-                        for name, rule in POLICIES.items()})
+                policy={"guest_316": deployed, **controls})
 
 
 def holdout(counts, clocks):
@@ -204,15 +214,15 @@ def placement(rows, widths):
         part = phase[i]
         part[0] += 1
         part[1] += row.sectors
-        if row.sectors >= 2:
+        if guest_arm(row) == "fast":
             part[2] += row.sectors
             p = widths[row.sectors]["mean_count"]
             part[3] += p["direct"]-p["fast"]
     return dict(fixture_mod256=EXTENT["lba"] % MODULUS,
-                columns=["calls","sectors","fast_ge2_sectors","fast_ge2_saved_count"],
+                columns=["calls","sectors","guest_316_sectors","guest_316_saved_count"],
                 by_hypothetical_base_mod256=phase,
                 ranges={key: [min(a), max(a)] for key,a in zip(
-                    ("calls","sectors","fast_ge2_sectors","fast_ge2_saved_count"),zip(*phase))})
+                    ("calls","sectors","guest_316_sectors","guest_316_saved_count"),zip(*phase))})
 
 
 def price(census, physical, tape, routes):
@@ -249,7 +259,7 @@ def price(census, physical, tape, routes):
             metrics[arm+"_"+order+"_seconds"] = obs["wall_by_order"][i]/HZ
             metrics[arm+"_"+order+"_saved_seconds"] = obs["saved_by_order"][i]/HZ
     for k, stage in summary.items():
-        for arm in ("direct","fast_ge2"):
+        for arm in ("direct","fast_ge2","guest_316"):
             metrics[k+"_"+arm+"_seconds"] = stage["policy"][arm]["seconds"]
     for train, test in hold["trained_on"].items():
         metrics[train+"_fast_cut"] = test["fast"]["selected_gt"]
@@ -267,14 +277,28 @@ def price(census, physical, tape, routes):
                    fast_ge2_over_gt16_seconds=policy["fast_gt16"]["seconds"]-recommended["seconds"],
                    fast_ge2_over_all_ms=1000*(policy["fast"]["seconds"]-recommended["seconds"]),
                    fast_ge2_extra_break_even_count=recommended["saved_seconds"]*HZ/recommended["path_calls"]["fast"])
+    guest = policy["guest_316"]
+    components = guest["component_mean_count"]
+    metrics.update(guest_316_fast_calls=guest["path_calls"]["fast"],
+                   guest_316_native_calls=guest["path_calls"]["direct"],
+                   guest_316_fast_sectors=guest["path_sectors"]["fast"],
+                   guest_316_native_sectors=guest["path_sectors"]["direct"],
+                   guest_316_profile_seconds=(components["fast_arm"]+components["fast_restore"])/HZ,
+                   guest_316_sd_wait_seconds=components["sd_wait"]/HZ,
+                   guest_316_pi_wait_seconds=components["pi_wait"]/HZ,
+                   guest_316_cache_seconds=components["publish_cache"]/HZ,
+                   guest_316_bounce_premium_ms=1000*(guest["seconds"]-recommended["seconds"]))
     return dict(work="trial-dlq.12.45.24.312", evidence="SIM-UNVALIDATED", hz=HZ,
+                primary="guest_316", rule="FAST only on direct model reads of 2..256 sectors. "
+                "Keep partial, bounce, singleton and unsupported calls native. Exclude mount.",
                 calibration=dict(pin=PIN, extent=EXTENT, orders=ORDERS, offsets=[0,256],
                                  case_id_columns=ARMS, policy_arm_above_sector_count=POLICIES),
                 prompt="b18", scope="Serialized model callbacks only. File-relative sectors. "
                 "No inference, mount, bounce copy, output formatting or physical placement claim.",
                 metrics=metrics, widths=widths, groups=summary, by_item=by_item,
                 placement=phases_by_base, holdout=hold,
-                ledger=dict(columns=Callback._fields, index_base=0, rows=rows))
+                ledger=dict(columns=(*Callback._fields, "guest_arm"), index_base=0,
+                            rows=[(*row, guest_arm(row)) for row in rows]))
 
 
 def main():

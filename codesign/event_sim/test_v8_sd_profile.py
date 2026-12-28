@@ -83,6 +83,19 @@ class ProfileReplay(unittest.TestCase):
         self.assertEqual(result["fsd"]["fast"]["saved_seconds"], (144-6)/p.HZ)
         self.assertEqual(result["dsf"]["staged"]["selected_gt"], 25)
 
+    def test_guest_preserves_bounces_even_at_a_supported_width(self):
+        def row(kind,n):
+            return p.Callback(0,0,"init","test",kind,0,n,0,n*512)
+        block = [row("bounce",14), row("direct",14), row("partial",1), row("direct",1)]
+        summary = p.group(block,p.observations(fixture()))["policy"]
+        guest = summary["guest_316"]
+        self.assertEqual(guest["path_calls"], {"direct":3,"fast":1})
+        self.assertEqual(guest["path_sectors"], {"direct":16,"fast":14})
+        self.assertEqual(guest["saved_by_order"], [12,12])
+        self.assertEqual(summary["fast_ge2"]["saved_by_order"], [24,24])
+        self.assertEqual(p.guest_arm(row("direct",256)), "fast")
+        self.assertEqual(p.guest_arm(row("direct",257)), "direct")
+
     def test_absolute_phase_is_unknown(self):
         clocks = p.observations(fixture())
         rows = [p.Callback(i,i,"init","test","direct",sector,n,sector*512,n*512)
