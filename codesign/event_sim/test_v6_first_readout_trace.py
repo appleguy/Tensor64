@@ -72,6 +72,57 @@ class FirstReadoutTrace(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.expand(dict(self.record("phase"), count=1))
 
+    @staticmethod
+    def panel():
+        # Minimal synthetic records, including a Count wrap in the unpriced gap.
+        metrics = dict(first_complete=4, observed_jobs=32, sd_bytes=4*8*111*512,
+                       group_cost=4498, max_group_cost=4908)
+        control = dict(id=6, arm="c", total=2000)
+        sd = dict(first_complete=True, polls=1, first_head=8, stage_hi=2**32-1200, post_lo=69)
+        active = dict(id=7, arm="s", total=2348, stage=1952, post=261, enter=78,
+                      exit=1859, first=1605, poll=254, sd=sd)
+        return dict(rom_zhash=PINS["v6-head-sd"], evidence="MEASURED-PHYS", hz=46875000,
+                    metrics=metrics, cases=[None]*6+[control, active])
+
+    def test_paired_wall_is_charged_once_and_never_added_to_phase(self):
+        tariff = trace.group_tariff(self.panel())
+        self.assertEqual((tariff["total"], tariff["excluded_stage_to_post"]), (4498, 1269))
+        phase = self.record("phase")
+        control = trace.calendar(self.head, phase, fixture.SERVICE, fixture.ENDPOINTS, tariff=tariff)
+        self.assertEqual(control["spans"], self.expand(phase)["spans"])
+        record = self.record("all")
+        t = trace.calendar(self.head, record, fixture.SERVICE, fixture.ENDPOINTS, tariff=tariff)
+        prior = self.expand(record)
+        self.assertEqual(t["fill_count"], 14*4498 + 3408 + 700 + 107*128)
+        self.assertEqual(t["ticks"]-prior["ticks"], 22484)
+        self.assertEqual(t["fill_terms"]["poll"], 14*254)
+        self.assertEqual(t["fill_terms"]["contention"], 14*348)
+        self.assertNotIn("publish", t["fill_terms"])
+        self.assertEqual(t["raw_sd"], prior["raw_sd"])
+        self.assertEqual(t["waits"], prior["waits"])
+        self.assertEqual(t["groups"][-1]["jobs"], 3)
+        for g, previous in zip(t["groups"], prior["groups"], strict=True):
+            self.assertEqual(g["end"]-g["posted"], previous["end"]-previous["posted"])
+            self.assertEqual(g["publish_start"]-g["stage_start"], 1952)
+            self.assertEqual(g["posted"]-g["publish_start"], 261)
+            self.assertEqual(g["enter_end"]-g["posted"], 78)
+            self.assertEqual(g["exit_start"]-g["contention_start"], 348)
+            self.assertEqual(g["poll_start"]-g["exit_start"], 1605)
+            self.assertEqual(g["observed"]-g["poll_start"], 254)
+            self.assertEqual(g["updates_end"]-g["observed"], 128*g["jobs"])
+            self.assertTrue(all(j["observed"] == g["observed"] for j in t["jobs"] if j["group"] == g["group"]))
+
+    def test_wrong_partial_or_double_poll_not_a_full_pair_price(self):
+        for field in ("total", "exit"):
+            panel = self.panel()
+            panel["cases"][7][field] += 254
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                trace.group_tariff(panel)
+        panel = self.panel()
+        panel["cases"][7]["sd"]["first_head"] = 7
+        with self.assertRaises(ValueError):
+            trace.group_tariff(panel)
+
 
 if __name__ == "__main__":
     unittest.main()
