@@ -63,6 +63,24 @@ class VisitorReview(unittest.TestCase):
             with self.assertRaises(ValueError):
                 combine(panel, {"one": {**a, "m-b": reply("No", n, False)}})
 
+    def test_reuse_across_weights_then_cache(self):
+        def answer(text):
+            return dict(prompt=4, generated=2, reasoning=0, header=0, text=text, stop=True)
+        panel = {"r-a": ("A", "x"), "r-b": ("B", "y")}
+        arms = {"fp": {"r-a": answer("x"), "r-b": answer("oops")}}
+        lookup = labels(combine(panel, arms), {"r-a": "A", "r-b": ""})
+        arms["low"] = {"r-a": answer("x"), "r-b": answer("y")}
+        lookup.update(labels(combine(panel, arms), {"r-b": "A"}, lookup))
+        arms["kv"] = {"r-a": answer("wrong"), "r-b": answer("y")}
+        rows = combine(panel, arms)
+        self.assertEqual([(k, text) for k, _, _, text, _ in blinded(rows, lookup)],
+                         [("r-a", "wrong")])
+        lookup.update(labels(rows, {"r-a": ""}, lookup))
+        stats = summarize(rows, lookup)
+        self.assertEqual(stats["contrasts"]["kv_vs_low"]["losses"], ["r-a"])
+        self.assertEqual(stats["low"]["both"], 1)
+        self.assertEqual(stats["kv"]["both"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

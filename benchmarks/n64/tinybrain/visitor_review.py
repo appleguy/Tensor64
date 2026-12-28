@@ -147,6 +147,8 @@ def main():
     parser.add_argument("--low-bit", type=Path)
     parser.add_argument("--direct", type=Path)
     parser.add_argument("--new-grades", type=Path)
+    parser.add_argument("--kv", type=Path, help="Compare a change in KV precision with --low-bit")
+    parser.add_argument("--kv-grades", type=Path)
     args = parser.parse_args()
     panel = {}
     for line in args.panel.read_text().splitlines():
@@ -168,14 +170,26 @@ def main():
         else:
             arms["low_bit"] = dense(json.loads(args.low_bit.read_bytes()), prompts)
         rows = combine(panel, arms)
-    if not prior or ((args.low_bit or args.direct) and not args.new_grades):
+    if args.new_grades:
+        if not (args.low_bit or args.direct):
+            parser.error("--new-grades requires a follow-up")
+        prior.update(labels(rows, json.loads(args.new_grades.read_bytes()), prior))
+    if args.kv:
+        if not (args.low_bit and args.new_grades):
+            parser.error("Reuse --low-bit with --new-grades before judging --kv")
+        arms["kv"] = dense(json.loads(args.kv.read_bytes()), prompts)
+        rows = combine(panel, arms)
+    if args.kv_grades:
+        if not args.kv:
+            parser.error("--kv-grades requires --kv")
+        prior.update(labels(rows, json.loads(args.kv_grades.read_bytes()), prior))
+    if (not prior or ((args.low_bit or args.direct) and not args.new_grades)
+            or (args.kv and not args.kv_grades)):
         for k, slot, stop, text, _ in blinded(rows, prior):
             if slot == "A":
                 print(k, *panel[k], sep="\t")
             print(slot, "stop" if stop else "limit", json.dumps(text, ensure_ascii=False), sep="\t")
         return
-    if args.new_grades:
-        prior.update(labels(rows, json.loads(args.new_grades.read_bytes()), prior))
     print(json.dumps(summarize(rows, prior), indent=2))
 
 
