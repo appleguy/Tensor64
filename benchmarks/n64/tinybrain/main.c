@@ -7,7 +7,11 @@
 #include "sd_reader.h"
 
 #ifndef TB_MODEL_PATH
+#ifdef TB_V8
+#define TB_MODEL_PATH "/T64/TB360V8.GGUF"
+#else
 #define TB_MODEL_PATH "/T64/TB360.GGUF"
+#endif
 #endif
 
 enum { EXPANDED_MEMORY = 8 * 1024 * 1024 };
@@ -46,7 +50,7 @@ static void decoder_failed(const char *stage)
     fail(stage, io ? io : tb_error());
 }
 
-static const char title[] = "TinyBrainBot 360M v6 Think (Q8_0)";
+static const char title[] = "TinyBrainBot 360M v6 Think (" TB_WEIGHT_LABEL ")";
 static const char sky_question[] = "Why is the sky blue?";
 static const char mirror_question[] =
     "Why does a bathroom mirror fog up after a hot shower? Explain it to a curious child.";

@@ -94,7 +94,8 @@ int main(int argc, char **argv) {
     model = fopen(argv[1], "rb");
     if (!model) { perror(argv[1]); return 1; }
     if (fseek(model, 0, SEEK_END) || ftell(model) != TB_GGUF_BYTES) {
-        fprintf(stderr, "Expected %u-byte TinyBrainBot v6 Think Q8_0 GGUF\n", TB_GGUF_BYTES);
+        fprintf(stderr, "Expected %u-byte TinyBrainBot v6 Think " TB_WEIGHT_LABEL " GGUF\n",
+                TB_GGUF_BYTES);
         fclose(model);
         return 1;
     }

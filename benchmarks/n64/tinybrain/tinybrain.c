@@ -1,4 +1,4 @@
-/* TinyBrainBot-360M-A75M-v6-Think, native publisher Q8_0 GGUF.
+/* TinyBrainBot-360M-A75M-v6-Think, V8 mixed or publisher Q8_0 GGUF.
  * Portable reference path for the VR4300 and host. No heap, no model-sized
  * allocations. All offsets address one file via a synchronous reader. */
 #include "tinybrain.h"
@@ -10,8 +10,29 @@
 enum {
     D = 768, LAYERS = 12, HEADS = 12, KV_HEADS = 4, DIM = 64, KV = KV_HEADS * DIM,
     EXPERTS = 24, SELECTED = 4, HIDDEN = 512, GROUP = 32, BLOCK = 34,
-    BAND = 128 * (D / GROUP) * BLOCK, SECTOR = 512, F32 = 0, Q8_0 = 8
+    BAND = 128 * (D / GROUP) * BLOCK, SECTOR = 512, F32 = 0, Q8_0 = 8,
+    Q4_K = 12, Q6_K = 14,
+#ifdef TB_V8
+    BODY_TYPE = Q4_K, TABLE_TYPE = Q6_K
+#else
+    BODY_TYPE = Q8_0, TABLE_TYPE = Q8_0
+#endif
 };
+
+static int down_type(int layer) {
+#ifdef TB_V8
+    return layer < 9 && layer % 3 ? Q4_K : Q6_K;
+#else
+    (void)layer;
+    return Q8_0;
+#endif
+}
+
+static int row_size(int type, int cols) {
+    if (type == F32) return cols * 4;
+    if (type == Q8_0) return cols / GROUP * BLOCK;
+    return cols / 256 * (type == Q4_K ? 144 : 210);
+}
 
 _Static_assert(TB_CONTEXT >= 1 && TB_CONTEXT <= 2048, "v6 context");
 _Static_assert(sizeof(float) == 4, "requires IEEE float32");
@@ -80,8 +101,8 @@ static uint16_t to_half(float x) {
     return sign | ((mag - 0x38000000u + 0xfffu + ((mag >> 13) & 1)) >> 13);
 }
 
-/* Bind the pinned publisher file. Match the full tensor directory so a
- * 260M, Q4, untied, or differently ordered image never runs as this model.
+/* Bind the selected file. Match the full tensor directory so a
+ * differently quantized, untied, or reordered image never runs as this model.
  * Only the GGUF v3 metadata and tensors of this revision are accepted. */
 enum { VOCAB_OFFSET = 909, DIRECTORY = 759477, DATA = 767200 };
 static unsigned cursor;
@@ -104,7 +125,7 @@ static int tensor(uint32_t *addr, const char *name, int type, int cols, int rows
         (rows && expect64(rows)) || (experts && expect64(experts)) ||
         expect32(type) || expect64(next_weight - DATA)) return -1;
     *addr = next_weight;
-    next_weight += (type == Q8_0 ? cols / GROUP * BLOCK : cols * 4)
+    next_weight += row_size(type, cols)
                    * (rows ? rows : 1) * (experts ? experts : 1);
     return 0;
 }
@@ -118,12 +139,12 @@ static int bind_model(void) {
         memcmp(buffer+138, model_name, sizeof(model_name)-1) ||
         memcmp(buffer+872, "tokenizer.ggml.tokens", 21) ||
         u32(buffer+VOCAB_OFFSET-8) != TB_VOCAB || u32(buffer+VOCAB_OFFSET-4))
-        return fail("Expected TinyBrainBot v6 Think Q8_0");
+        return fail("Expected TinyBrainBot v6 Think " TB_WEIGHT_LABEL);
     if (tb_read(DIRECTORY, buffer, DATA - DIRECTORY)) return -1;
     cursor = 0;
     next_weight = DATA;
     if (tensor(&final_norm, "output_norm.weight", F32, D, 0, 0) ||
-        tensor(&table, "token_embd.weight", Q8_0, D, TB_VOCAB, 0))
+        tensor(&table, "token_embd.weight", TABLE_TYPE, D, TB_VOCAB, 0))
         return fail("Unexpected embedding or output tensor");
     for (int i = 0; i < LAYERS; i++) {
         struct layer *l = &layers[i];
@@ -132,16 +153,16 @@ static int bind_model(void) {
     snprintf(name, sizeof(name), "blk.%d." key ".weight", i); \
     if (tensor(&l->field, name, type, cols, rows, experts)) return fail("Unexpected layer tensor"); \
 } while (0)
-        BIND(k, "attn_k", Q8_0, D, KV, 0);
+        BIND(k, "attn_k", BODY_TYPE, D, KV, 0);
         BIND(attn_norm, "attn_norm", F32, D, 0, 0);
-        BIND(o, "attn_output", Q8_0, D, D, 0);
-        BIND(q, "attn_q", Q8_0, D, D, 0);
+        BIND(o, "attn_output", BODY_TYPE, D, D, 0);
+        BIND(q, "attn_q", BODY_TYPE, D, D, 0);
         BIND(v, "attn_v", Q8_0, D, KV, 0);
-        BIND(down, "ffn_down_exps", Q8_0, HIDDEN, D, EXPERTS);
-        BIND(gate, "ffn_gate_exps", Q8_0, D, HIDDEN, EXPERTS);
+        BIND(down, "ffn_down_exps", down_type(i), HIDDEN, D, EXPERTS);
+        BIND(gate, "ffn_gate_exps", BODY_TYPE, D, HIDDEN, EXPERTS);
         BIND(router, "ffn_gate_inp", F32, D, EXPERTS, 0);
         BIND(ffn_norm, "ffn_norm", F32, D, 0, 0);
-        BIND(up, "ffn_up_exps", Q8_0, D, HIDDEN, EXPERTS);
+        BIND(up, "ffn_up_exps", BODY_TYPE, D, HIDDEN, EXPERTS);
 #undef BIND
     }
     if (next_weight != TB_GGUF_BYTES || (DIRECTORY + cursor + 31u) / 32u * 32u != DATA)
@@ -168,7 +189,7 @@ struct token_state {
             float gate[HIDDEN], up[HIDDEN];
             /* Shift the rank planes by one VR4300 D-cache line so rank 2
              * no longer aliases the residual at the same coordinate. */
-#if defined(TB_SHIFT_EXPERT_IDS) && TB_SHIFT_EXPERT_IDS
+#if (defined(TB_SHIFT_EXPERT_IDS) && TB_SHIFT_EXPERT_IDS) || defined(TB_V8)
             int ids[SELECTED];
             float result[SELECTED][D];
 #else
@@ -181,6 +202,9 @@ struct token_state {
 };
 static _Alignas(16) struct token_state tile[TILE];
 #ifdef TB_HEAD_CACHE
+#ifdef TB_V8
+#error The fixed 104448-byte head cache is specific to the Q8 control
+#endif
 /* Only the final vocabulary scan uses this cache. Its immutable suffix lasts
  * until the next model bind. Rows 1..31 belong to the prompt until the last
  * residual has moved to row 0. Each extent has room for its boundary sector. */
@@ -193,22 +217,37 @@ _Static_assert(TB_VOCAB == HEAD_BANDS * HEAD_ROWS && HEAD_BANDS == 250,
 _Static_assert((TILE - 1) * sizeof(tile[0]) >= REUSE_BANDS * BAND + SECTOR &&
                sizeof(tile[0]) % 16 == 0, "expired prompt rows must fit aligned reads");
 #endif
+#if defined(TB_V8) && !defined(TB_SCALAR_ATTENTION)
+static float scores[3 * TB_CONTEXT];
+#else
 static float scores[TB_CONTEXT];
+#endif
 static float phase_cos[DIM / 2], phase_sin[DIM / 2], frequency[DIM / 2];
 
 static inline float scale_of(const uint8_t *p) {
     return from_half(p[0] | (uint16_t)p[1] << 8);
 }
 
+#ifdef TB_V8
+#include "v8_blocks.h"
+#include "v8_affine.h"
+static tb_v8_input gate_input[TILE], down_input[TILE];
+#endif
+
 static int embed(int token, float *state) {
-    const int row = D / GROUP * BLOCK;
+    const int row = row_size(TABLE_TYPE, D);
     if (tb_read(table + token * row, buffer, row)) return -1;
+#ifdef TB_V8
+    for (int i = 0; i < D / 256; ++i)
+        tb_v8_decode_q6(buffer + 210 * i, state + 256 * i);
+#else
     for (int i = 0; i < D / GROUP; ++i) {
         const uint8_t *b = buffer + i * BLOCK;
         const float d = scale_of(b);
         for (int j = 0; j < GROUP; ++j)
             state[i * GROUP + j] = d * (int8_t)b[2 + j];
     }
+#endif
     return 0;
 }
 
@@ -240,16 +279,21 @@ static float dot(const uint8_t *row, const float *in, int cols) {
     }
     return sum;
 }
-struct matvec { const float *in; float *out; };
+struct matvec {
+    const float *in;
+    float *out;
+#ifdef TB_V8
+    const tb_v8_input *packed;
+#endif
+};
 
 /* A null destination is used only for the one-vector vocabulary scan. */
-static int project(uint32_t offset, int cols, int rows,
-                   const struct matvec *jobs, int count) {
-    const int stride = cols / GROUP * BLOCK;
-    /* A full band spans 204 sectors but starts inside one. Keep that
-     * boundary sector for the next band so each large read is aligned
-     * and contiguous. Never ask the backend for padding past EOF. */
-    const unsigned skip = offset % SECTOR;
+static int project_as(uint32_t offset, int cols, int rows,
+                      const struct matvec *jobs, int count, int type) {
+    const int stride = row_size(type, cols);
+    /* A packed band can end inside a sector. Retain that one sector and
+     * advance the byte and sector cursors independently, even on Q6_K. */
+    unsigned skip = offset % SECTOR;
     const uint8_t *boundary = NULL;
     offset -= skip;
 #ifdef TB_HEAD_CACHE
@@ -260,6 +304,9 @@ static int project(uint32_t offset, int cols, int rows,
     float maximum = 0;
     for (int base = 0; base < rows;) {
         int n = BAND / stride;
+#ifdef TB_V8
+        if (rows == TB_VOCAB) n = 128;
+#endif
         if (n > rows - base) n = rows - base;
         unsigned bytes = n * stride;
         unsigned span = (skip + bytes + SECTOR - 1) / SECTOR * SECTOR;
@@ -288,7 +335,17 @@ static int project(uint32_t offset, int cols, int rows,
         for (int j = 0; j < n; ++j) {
             const uint8_t *row = data + skip + j * stride;
             for (int t = 0; t < count; ++t) {
-                float y = dot(row, jobs[t].in, cols);
+                float y;
+#ifdef TB_V8
+                if (type == Q4_K && jobs[t].packed)
+                    y = tb_v8_affine(row, jobs[t].packed, cols);
+                else if (type == Q4_K)
+                    y = tb_v8_dot_q4(row, jobs[t].in, cols);
+                else if (type == Q6_K)
+                    y = tb_v8_dot_q6(row, jobs[t].in, cols);
+                else
+#endif
+                    y = dot(row, jobs[t].in, cols);
 #ifdef TB_CAPTURE_LOGIT
                 if (!jobs[t].out) TB_CAPTURE_LOGIT(base + j, y);
 #endif
@@ -299,14 +356,21 @@ static int project(uint32_t offset, int cols, int rows,
                 }
             }
         }
-        offset += bytes;
         base += n;
-        if (base < rows && skip) boundary = data + BAND;
+        const unsigned used = skip + bytes;
+        skip = used % SECTOR;
+        offset += used - skip;
+        boundary = base < rows && skip ? data + used - skip : NULL;
     }
 #ifdef TB_HEAD_CACHE
     if (head) suffix_ready = reuse_ready = 1;
 #endif
     return jobs[0].out ? 0 : best;
+}
+
+static int project(uint32_t offset, int cols, int rows,
+                   const struct matvec *jobs, int count) {
+    return project_as(offset, cols, rows, jobs, count, TABLE_TYPE);
 }
 
 static void rotate(float *z, int size) {
@@ -333,6 +397,10 @@ static void softmax(float *p, int count) {
     for (int i = 0; i < count; ++i) p[i] *= inv;
 }
 
+#if defined(TB_V8) && !defined(TB_SCALAR_ATTENTION)
+#include "v6_fp16_attention.h"
+#endif
+
 static void attend(int layer, int t) {
     const int pos = position + t;
     float *q = tile[t].attn.q, *k = tile[t].attn.k, *v = tile[t].attn.v;
@@ -351,6 +419,10 @@ static void attend(int layer, int t) {
             keys[layer][h][pos][i] = to_half(k[h * DIM + i]);
             values[layer][h][pos][i] = to_half(v[h * DIM + i]);
         }
+#if defined(TB_V8) && !defined(TB_SCALAR_ATTENTION)
+    tb_v6_grouped(q, &keys[layer][0][0][0], &values[layer][0][0][0],
+                  TB_CONTEXT, pos + 1, attended, scores);
+#else
     for (int h = 0; h < HEADS; ++h) {
         const int kv_head = h / (HEADS / KV_HEADS);
         for (int prior = 0; prior <= pos; ++prior) {
@@ -366,6 +438,7 @@ static void attend(int layer, int t) {
             for (int i = 0; i < DIM; ++i)
                 dst[i] += scores[prior] * from_half(values[layer][kv_head][prior][i]);
     }
+#endif
 }
 
 static int attention(int layer, int count) {
@@ -373,17 +446,17 @@ static int attention(int layer, int count) {
     struct matvec jobs[TILE] = {0};
     if (norm(l->attn_norm, count)) return -1;
     for (int i = 0; i < count; ++i)
-        jobs[i] = (struct matvec){tile[i].x, tile[i].attn.q};
-    if (project(l->q, D, D, jobs, count)) return -1;
+        jobs[i] = (struct matvec){.in=tile[i].x, .out=tile[i].attn.q};
+    if (project_as(l->q, D, D, jobs, count, BODY_TYPE)) return -1;
     for (int i = 0; i < count; ++i) jobs[i].out = tile[i].attn.k;
-    if (project(l->k, D, KV, jobs, count)) return -1;
+    if (project_as(l->k, D, KV, jobs, count, BODY_TYPE)) return -1;
     for (int i = 0; i < count; ++i) jobs[i].out = tile[i].attn.v;
-    if (project(l->v, D, KV, jobs, count)) return -1;
+    if (project_as(l->v, D, KV, jobs, count, Q8_0)) return -1;
     for (int i = 0; i < count; ++i) {
         attend(layer, i);
-        jobs[i] = (struct matvec){tile[i].attn.attended, tile[i].attn.q};
+        jobs[i] = (struct matvec){.in=tile[i].attn.attended, .out=tile[i].attn.q};
     }
-    if (project(l->o, D, D, jobs, count)) return -1;
+    if (project_as(l->o, D, D, jobs, count, BODY_TYPE)) return -1;
     for (int i = 0; i < count; ++i)
         for (int j = 0; j < D; ++j) tile[i].residual[j] += tile[i].attn.q[j];
     return 0;
@@ -419,15 +492,20 @@ static int expert(const struct layer *l, int e, int count) {
             if (tile[t].ffn.ids[r] != e) continue;
             active[n] = &tile[t];
             rank[n] = r;
-            jobs[n++] = (struct matvec){tile[t].x, tile[t].ffn.gate};
+            jobs[n] = (struct matvec){.in=tile[t].x, .out=tile[t].ffn.gate};
+#ifdef TB_V8
+            jobs[n].packed = &gate_input[t];
+#endif
+            ++n;
             break;
         }
     }
     if (!n) return 0;
-    uint32_t offset = e * (D * HIDDEN / GROUP * BLOCK);
-    if (project(l->gate + offset, D, HIDDEN, jobs, n)) return -1;
+    const int down = down_type((int)(l - layers));
+    const uint32_t offset = e * HIDDEN * row_size(BODY_TYPE, D);
+    if (project_as(l->gate + offset, D, HIDDEN, jobs, n, BODY_TYPE)) return -1;
     for (int i = 0; i < n; ++i) jobs[i].out = active[i]->ffn.up;
-    if (project(l->up + offset, D, HIDDEN, jobs, n)) return -1;
+    if (project_as(l->up + offset, D, HIDDEN, jobs, n, BODY_TYPE)) return -1;
     for (int j = 0; j < n; ++j) {
         float *gate = active[j]->ffn.gate, *up = active[j]->ffn.up;
         for (int i = 0; i < HIDDEN; ++i) {
@@ -436,9 +514,15 @@ static int expert(const struct layer *l, int e, int count) {
             float sigmoid = (a >= 0.0f ? 1.0f : t) / (1.0f + t);
             up[i] *= a * sigmoid;
         }
-        jobs[j] = (struct matvec){up, active[j]->ffn.result[rank[j]]};
+        jobs[j] = (struct matvec){.in=up, .out=active[j]->ffn.result[rank[j]]};
+#ifdef TB_V8
+        if (down == Q4_K) {
+            tb_v8_prepare(up, HIDDEN, &down_input[j]);
+            jobs[j].packed = &down_input[j];
+        }
+#endif
     }
-    return project(l->down + offset, HIDDEN, D, jobs, n);
+    return project_as(l->down + e * D * row_size(down, HIDDEN), HIDDEN, D, jobs, n, down);
 }
 
 static int mix(int layer, int count) {
@@ -446,6 +530,10 @@ static int mix(int layer, int count) {
     if (norm(l->ffn_norm, count) || tb_read(l->router, buffer, EXPERTS * D * 4)) return -1;
     for (int t = 0; t < count; ++t) {
         route(&tile[t]);
+#ifdef TB_V8
+        /* All four experts' gate/up pairs share this normalized input. */
+        tb_v8_prepare(tile[t].x, D, &gate_input[t]);
+#endif
 #ifdef TB_ROUTE
         TB_ROUTE(position + t, layer, tile[t].ffn.ids, tile[t].ffn.prob);
 #endif
@@ -512,7 +600,7 @@ static int forward(const int *ids, int count, int predict) {
     if (!predict) return 0;
     if (n > 1) memcpy(tile[0].residual, tile[n-1].residual, sizeof(tile[0].residual));
     if (norm(final_norm, 1)) return -1;
-    const struct matvec scan = {tile[0].x, NULL};
+    const struct matvec scan = {.in=tile[0].x, .out=NULL};
     return project(table, D, TB_VOCAB, &scan, 1);
 }
 

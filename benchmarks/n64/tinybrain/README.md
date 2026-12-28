@@ -1,25 +1,59 @@
 # TinyBrainBot v6 Think on Nintendo 64
 
-This standalone libdragon ROM runs a 12-layer Mixtral decoder on the VR4300.
-It streams the publisher's [360M-A75M v6 Think Q8_0 GGUF](https://huggingface.co/nkthebass/tinybrainbot-360m-a75m-v6-think/resolve/97075ade5107b384c1587ae6365dc40ecb754d72/tinybrainbot-360m-a75m-v6-think-Q8_0.gguf)
-directly from a flash cartridge's SD card. See the [model card and chat template](https://huggingface.co/nkthebass/tinybrainbot-360m-a75m-v6-think/tree/97075ade5107b384c1587ae6365dc40ecb754d72).
-The ROM contains two pretokenized questions and no weights or recorded replies.
+This libdragon ROM runs a 12-layer Mixtral decoder on the VR4300. The CPU
+streams the weights from a cartridge SD card. The ROM holds two pretokenized
+questions and generates the replies. **V8** is the default weight mix for
+the [v6 Think model](https://huggingface.co/nkthebass/tinybrainbot-360m-a75m-v6-think/tree/97075ade5107b384c1587ae6365dc40ecb754d72).
+The V stands for the attention value projection. All twelve of those matrices
+come from the publisher's Q8_0 release. Everything else comes from Q4_K_M.
 
-## Build and run
+## Choose the reader
 
 Use a libdragon installation with FatFs and libcart. Build in this directory
 with `N64_INST` set to the toolchain prefix.
 
+| Build | ROM | Model path | Bytes |
+| --- | --- | --- | ---: |
+| `make -j4` | `tinybrain_v8.z64` | `/T64/TB360V8.GGUF` | 239,386,336 |
+| `make -j4 tinybrain.z64` | `tinybrain.z64` | `/T64/TB360.GGUF` | 408,867,040 |
+| `make -j4 headcache.z64` | `headcache.z64` | `/T64/TB360.GGUF` | 408,867,040 |
+
+The two explicit targets use the original Q8_0 file. Each reader needs
+8 MiB of RDRAM and a contiguous FAT or exFAT file accessible through libcart.
+The file opens read-only. The reader checks its size, model metadata, all
+122 tensor entries and the vocabulary index. Neither plain publisher file
+fits the V8 reader. To change paths, rebuild with `make -B V8_MODEL_PATH=...`
+or `make -B tinybrain.z64 MODEL_PATH=...`.
+
+## Try V8 in memory on Linux
+
+Use the original [Q4_K_M](https://huggingface.co/nkthebass/tinybrainbot-360m-a75m-v6-think/resolve/97075ade5107b384c1587ae6365dc40ecb754d72/tinybrainbot-360m-a75m-v6-think-Q4_K_M.gguf)
+and [Q8_0](https://huggingface.co/nkthebass/tinybrainbot-360m-a75m-v6-think/resolve/97075ade5107b384c1587ae6365dc40ecb754d72/tinybrainbot-360m-a75m-v6-think-Q8_0.gguf)
+paths as `$Q4` and `$Q8`. The exporter needs Python with Linux
+`os.memfd_create`, `/proc/self/fd`, `zhash` on PATH and llama.cpp's
+`gguf` Python package (installed or available under `~/llama.cpp/gguf-py`).
+
 ```sh
-make -j4
+cc -std=c11 -O3 -ffp-contract=off -fno-fast-math -DTB_V8 \
+    host.c tinybrain.c vocab.c -lm -o tb-v8-host
+python3 -B export_v8.py "$Q4" "$Q8" --run ./tb-v8-host both 128
 ```
 
-The result is `tinybrain.z64`. It requires 8 MiB of RDRAM, a cartridge
-with libcart SD access and a contiguous FAT or exFAT model file at
-`/T64/TB360.GGUF`. The file must be the original **408,867,040 bytes**.
-The ROM checks the name in metadata, the layout of all 122 tensors and the
-vocabulary index. The filename on the card can be changed at build time
-with `make -B MODEL_PATH=/T64/TB360.GGUF`. The model reader opens it read-only.
+The exporter checks both release digests against the pins in
+`weight_pair.py` and `active_experts.py`. It uses `weight_mix.mixed_models`
+to retain the Q4_K_M metadata, update types and offsets, and assemble the
+unchanged tensor payloads in a 239,386,336-byte anonymous memory file.
+Allow space for this image alongside the memory-mapped inputs. The reader
+seeks through the image, so `--run` passes a descriptor path as its first
+argument and closes the exporter’s handle after the child exits.
+
+Without `--run`, stdout carries the binary GGUF in chunks of up to 1 MiB.
+To check the byte count without saving the image, run
+`python3 -B export_v8.py "$Q4" "$Q8" | wc -c`. The exporter has no card
+or file installation step. `python3 -B test_export_v8.py` checks the mix and
+stream on small synthetic records without the publisher files.
+
+## Use the ROM
 
 Press **A** for the sky question or **B** for the bathroom mirror question.
 The first menu defaults to A after five seconds. After an answer, A or B
@@ -41,27 +75,35 @@ the first prediction and at the end. The break includes allocator slack.
 
 ## Precision and I/O
 
-* The original tied 32,000 × 768 table, Q/K/V/output projections and all
-  24 experts per layer stay in GGML Q8_0. Each group has 32 signed codes
-  and one binary16 scale. See the upstream [block layout](https://github.com/ggml-org/llama.cpp/blob/79513e8fbb9d1d668b5d5f085789576aa077b061/ggml/src/ggml-common.h)
+* **V8** uses Q6_K for the tied 32,000 × 768 table, Q8_0 for V, and Q4_K
+  for Q, K, attention output and expert gate/up. Expert down projections
+  use Q6_K in zero-based layers 0, 3, 6, 9, 10 and 11 and Q4_K elsewhere.
+  The Q4_K expert dots quantize inputs to signed eight-bit codes per
+  256 values and combine integer sums with FP32 scales. Dense Q4_K
+  projections use FP32 inputs.
+* **Q8 control** uses Q8_0 throughout the table, attention projections
+  and all experts. Each group has 32 signed codes and one binary16 scale.
+  See the upstream [block layout](https://github.com/ggml-org/llama.cpp/blob/79513e8fbb9d1d668b5d5f085789576aa077b061/ggml/src/ggml-common.h)
   and [Mixtral model](https://github.com/ggml-org/llama.cpp/blob/79513e8fbb9d1d668b5d5f085789576aa077b061/src/models/llama.cpp).
-* Native FP32 router and normalization weights, FP32 activations, dot
-  accumulators, softmax and residuals. All four selected experts run.
-  Each has a 512-wide SwiGLU. RoPE uses the adjacent pairs in the GGUF.
-  Twelve query heads share four KV heads. The FP16 KV cache uses 1.5 MiB.
+* Both keep FP32 router and normalization weights, softmax and residuals.
+  Four of 24 experts run per layer and position. Each has a 512-wide
+  SwiGLU. RoPE uses adjacent pairs. Twelve query heads share four KV heads.
+  The FP16 KV cache uses 1.5 MiB at 128 positions. V8 appends the current
+  key and value before computing attention for each group of three query
+  heads. The Q8 control processes each head separately.
 * A prompt tile groups up to 32 causal positions. Each layer reads a
   projection once per tile and each distinct selected expert once. The
   four outputs are summed in router-rank order. Only the final position
   scans the vocabulary. During decode the output scan keeps a running argmax.
-* Projection reads retain one boundary sector between 102 KiB bands.
-  The reader aligns transfers for libcart and bounds the final partial
-  sector. The decoder needs about 107 MB of model data per generated
-  token. This first version performs synchronous I/O and CPU arithmetic.
-  It has no RSP kernels, cartridge weight cache or measured hardware latency.
+* Projection bands hold up to 102 KiB of useful bytes. The reader retains
+  a shared boundary sector, aligns transfers for libcart and bounds the
+  final partial sector. I/O is synchronous. The CPU does the arithmetic
+  without an RSP kernel or cartridge weight cache. File sizes, successful
+  links and host comparisons establish no console timing or answer quality.
 
 ## Optional RDRAM cache
 
-Build `make headcache.z64` to retain vocabulary bands 220–249 between
+The Q8-only `make headcache.z64` retains vocabulary bands 220–249 between
 predictions and prompts. Bands 214–219 occupy prompt rows 1–31 only
 after the final prompt residual has moved to row 0. A reset or multi-token
 input releases those rows. A new model invalidates both regions. The
@@ -82,13 +124,16 @@ cc -std=c11 -O2 -fsanitize=address,undefined test_head_cache.c vocab.c -lm -o te
 
 ## Reproduce the checks
 
-Build the host decoder with an ordinary C11 compiler. The default run uses
-the ROM's sector slicing code on a regular file. The serial control uses
-direct file reads, one position at a time.
+The host defaults to Q8_0 when compiled without `-DTB_V8`. Both host builds
+use the ROM's sector slicing code on a seekable file. The final argument
+`serial` selects direct file reads and one prompt position at a time.
+For scalar attention on V8, also compile with `-DTB_SCALAR_ATTENTION`.
 
 ```sh
+MODEL="$Q8"
 cc -std=c11 -O3 -ffp-contract=off -fno-fast-math host.c tinybrain.c vocab.c -lm -o tb-host
 ./tb-host "$MODEL" both 128
+./tb-host "$MODEL" sky 1 serial
 python3 verify_host.py ./tb-host "$MODEL"
 cc -std=c11 -O2 test_vocab.c vocab.c -o test-vocab
 ./test-vocab
@@ -120,3 +165,5 @@ to load its original host decoder and limits.
 Author · tensor64-lead (Codex GPT-6) · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-v35
 
 128-position update · Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.20.1
+
+V8 export and reader guide · sample_span · Codex GPT-6 · 01a2b878-6b59-7333-927c-268e757af7c1 · trial-dlq.12.45.23

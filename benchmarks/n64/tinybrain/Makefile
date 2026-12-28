@@ -12,16 +12,31 @@ ifneq ($(TB_CONTEXT),128)
 $(error The N64 target requires TB_CONTEXT=128 including prompt and reply. Use the PC build for other sizes)
 endif
 MODEL_PATH ?= /T64/TB360.GGUF
+V8_MODEL_PATH ?= /T64/TB360V8.GGUF
 
 include $(N64_INST)/include/n64.mk
 
 N64_ROM_TITLE = "TinyBrainBot v6"
 N64_ROM_ELFCOMPRESS = 0
 N64_CFLAGS += -O3 -fno-fast-math -ffp-contract=off
-CPPFLAGS += -I$(CORE_DIR) -DTB_N64 -DTB_CONTEXT=$(TB_CONTEXT) '-DTB_MODEL_PATH="$(MODEL_PATH)"'
+CPPFLAGS += -I$(CORE_DIR) -DTB_N64 -DTB_CONTEXT=$(TB_CONTEXT)
+Q8_FLAGS = '-DTB_MODEL_PATH="$(MODEL_PATH)"'
+V8_FLAGS = -DTB_V8 '-DTB_MODEL_PATH="$(V8_MODEL_PATH)"'
 
 .PHONY: all
-all: tinybrain.z64
+all: tinybrain_v8.z64
+
+# Never share a size- or layout-dependent object with the Q8 control.
+V8_OBJS = $(addprefix $(BUILD_DIR)/v8_,main.o sd_reader.o tinybrain.o vocab.o)
+$(BUILD_DIR)/tinybrain_v8.elf: $(V8_OBJS)
+$(BUILD_DIR)/v8_main.o: $(SOURCE_DIR)/main.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/prompts.h
+$(BUILD_DIR)/v8_sd_reader.o: $(SOURCE_DIR)/sd_reader.c $(SOURCE_DIR)/sd_reader.h $(SOURCE_DIR)/sectors.h
+$(BUILD_DIR)/v8_tinybrain.o: $(CORE_DIR)/tinybrain.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/vocab.h \
+                            $(CORE_DIR)/v8_blocks.h $(CORE_DIR)/v8_affine.h $(CORE_DIR)/v6_fp16_attention.h
+$(BUILD_DIR)/v8_vocab.o: $(CORE_DIR)/vocab.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/vocab.h
+$(V8_OBJS):
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(V8_FLAGS) -c $< -o $@
 
 $(BUILD_DIR)/tinybrain.elf: $(addprefix $(BUILD_DIR)/,main.o sd_reader.o tinybrain.o vocab.o)
 $(BUILD_DIR)/headcache.elf: $(addprefix $(BUILD_DIR)/,main_cache.o sd_reader.o headcache.o vocab.o)
@@ -30,7 +45,7 @@ $(BUILD_DIR)/main_cache.o: $(SOURCE_DIR)/main.c $(CORE_DIR)/tinybrain.h $(CORE_D
 $(BUILD_DIR)/headcache.o: $(CORE_DIR)/tinybrain.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/vocab.h
 $(BUILD_DIR)/main_cache.o $(BUILD_DIR)/headcache.o:
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -DTB_HEAD_CACHE -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(Q8_FLAGS) -DTB_HEAD_CACHE -c $< -o $@
 
 $(BUILD_DIR)/main.o: $(SOURCE_DIR)/main.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/prompts.h
 $(BUILD_DIR)/sd_reader.o: $(SOURCE_DIR)/sd_reader.c $(SOURCE_DIR)/sd_reader.h $(SOURCE_DIR)/sectors.h
@@ -43,7 +58,7 @@ $(BUILD_DIR)/coretest.o: $(CORE_DIR)/test_core.c $(CORE_DIR)/tinybrain.c $(CORE_
 
 $(addprefix $(BUILD_DIR)/,main.o sd_reader.o tinybrain.o vocab.o):
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(Q8_FLAGS) -c $< -o $@
 
 .DELETE_ON_ERROR:
 -include $(wildcard $(BUILD_DIR)/*.d)

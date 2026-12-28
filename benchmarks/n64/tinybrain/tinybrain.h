@@ -5,7 +5,13 @@
 #include <stdint.h>
 
 /* TinyBrainBot 360M-A75M v6 Think. Single decoder, one sequence. */
+#ifdef TB_V8
+#define TB_GGUF_BYTES 239386336u
+#define TB_WEIGHT_LABEL "V8 Q4_K_M + V Q8_0"
+#else
 #define TB_GGUF_BYTES 408867040u
+#define TB_WEIGHT_LABEL "Q8_0"
+#endif
 #ifndef TB_CONTEXT
 #define TB_CONTEXT 128
 #endif
@@ -20,7 +26,7 @@ static inline int tb_reply_budget(int prompt_tokens) {
     return prompt_tokens > 0 && prompt_tokens < TB_CONTEXT ? TB_CONTEXT - prompt_tokens : 0;
 }
 
-/* Supply the original, unmodified GGUF. Read exactly size bytes or return
+/* Supply the GGUF matching this build. Read exactly size bytes or return
  * nonzero. The callback must handle unaligned reads and destinations. */
 typedef int (*tb_reader)(uint32_t offset, void *dst, size_t size);
 int tb_init(tb_reader read_at);

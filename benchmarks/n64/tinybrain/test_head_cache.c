@@ -51,7 +51,7 @@ static void scan(int bands, int fault) {
     }
     assert(best == 250 - revision && emitted == TB_VOCAB);
     assert(calls == bands);
-    assert(received == bands * BAND + (table % SECTOR ? SECTOR : 0));
+    assert(received == (unsigned)bands * BAND + (table % SECTOR ? SECTOR : 0));
     assert(suffix_ready && reuse_ready);
 }
 
