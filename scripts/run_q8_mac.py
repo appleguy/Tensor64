@@ -55,6 +55,7 @@ SOURCES = {
     "v6_split_checkpoint_log": "scripts/v6_split_checkpoint_log.py",
     "v6_gate48_log": "scripts/v6_gate48_log.py",
     "v6_k3_stripe_log": "scripts/v6_k3_stripe_log.py",
+    "v6_qkv_train_log": "scripts/v6_qkv_train_log.py",
     "v6_logical_order_log": "scripts/v6_logical_order_log.py",
     "haidass_acc_log": "scripts/haidass_acc_log.py",
     "v6_early_router_log": "scripts/v6_early_router_log.py",
