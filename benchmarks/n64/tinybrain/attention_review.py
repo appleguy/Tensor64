@@ -1,0 +1,211 @@
+"""Review fresh attention prompts. Keep each input order and each grading round distinct.
+
+Supply the original JSONL question stream(s) followed by ordered --arm name=file
+arguments. A native two-order arm takes two comma-separated score files. Use
+--grades last-arm=path after each blind round. No model calls.
+"""
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+import subprocess
+
+from haidass_support_review import blind, known, measure
+from klm_visitor_review import public, record
+from visitor_review import affine, dense
+from weight_review import blinded, final
+
+PINS = {
+    "support": ("ac3f60ec6778f2064082086487007ffa4eaa6110f9896f480956bb384b807aa8",),
+    "binding": ("d347ada29fdaf40533ea96fc734bf0974b7ea97eed4faa5cda4c9d7ab4aa5c06",
+                "0f27995d645d1ae182f24e8b80d99d599dd50cb1e67ab266583c8b2efa2a08e1"),
+    "span": ("ed096993054a3ef3c5b9649be509edb3e359f7fd8359b0bf01ccd2941309380c",),
+}
+
+
+def questions(panel, sources):
+    rows = {}
+    for order, (source, sha) in enumerate(zip(sources, PINS[panel], strict=True)):
+        raw = source.read_bytes()
+        if subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0] != sha:
+            raise ValueError("Question stream mismatch")
+        for q in map(json.loads, raw.splitlines()):
+            key, who = q["id"], q["subject"]
+            if panel == "binding":
+                key = f"binding-{order}-{key}"
+                base, swap, pos = q["context"], q["swap"], order
+            else:
+                base, swap, pos = q["base"], q["assignment"], q["order"]
+            mixed = panel == "support"
+            axis = q["role"] if mixed else who
+            location = "near" if axis ^ pos else "far"
+            if key in rows or q.get("position", location) != location:
+                raise ValueError("Duplicate ID or inconsistent position")
+            rows[key] = dict(family="mixed" if mixed else "binding",
+                             qid=(base, who, axis) if mixed else (base, who),
+                             order=pos, assignment=swap, location=location,
+                             prompt=q["prompt"], answer=q["answer"], arms={})
+    if len(rows) != 128:
+        raise ValueError("Incomplete panel")
+    return rows
+
+
+def public_pair(name, path, rows):
+    if name == "v6":
+        items = affine(path)
+    else:
+        prompts = {k: r["prompt"].removeprefix("Question: ").removesuffix("\nAnswer:")
+                   for k, r in rows.items()}
+        items = dense(json.loads(path.read_bytes()), prompts)
+    if items.keys() != rows.keys():
+        raise ValueError("Incomplete publisher arm")
+    for k, a in items.items():
+        total = a["prompt"] + a["generated"]
+        if not 0 < a["generated"] or total > 128 or (not a["stop"] and total != 128):
+            raise ValueError("Invalid publisher limit")
+        rows[k]["arms"][name] = a
+
+
+def add_klm(name, paths, rows, panel):
+    limit = 12 if panel == "span" else 40
+    if name == "klm-base":
+        items = json.loads(paths[0].read_bytes())
+        found = {r["id"]: r for r in items if r["id"] in rows}
+        if found.keys() != rows.keys() or len({r["id"] for r in items}) != len(items):
+            raise ValueError("Incomplete or duplicate public KLM replies")
+        answers = {k: public(dict(r, mode="base")) for k, r in found.items()}
+    else:
+        answers = {}
+        identity = None
+        for order, file in enumerate(paths):
+            part = json.loads(file.read_bytes())
+            ids = tuple(part[k] for k in ("export_sha256", "tokenizer_sha256", "step", "precision"))
+            if identity is None:
+                identity = ids
+            if (ids != identity or part["precision"] != "bf16" or part["cap"] != limit
+                    or part["generated"] != len(part["records"])):
+                raise ValueError("Inconsistent native score")
+            if panel != "span" and part["panel_sha256"] != PINS[panel][order]:
+                raise ValueError("Mismatched native panel")
+            for r in part["records"]:
+                k = f"binding-{order}-" + r["id"] if panel == "binding" else r["id"]
+                end, length = r["reason"], r["length"]
+                if (k in answers or rows[k]["prompt"] != r["prompt"] or rows[k]["answer"] != r["answer"]
+                        or {None: "cap", 2: "eos", 201: "lf", 917: "lf"}[r["stop"]] != end
+                        or length != len(r["tokens"]) + (end != "cap")
+                        or not 0 < length <= limit or (end == "cap" and length != limit)):
+                    raise ValueError("Invalid prompt, answer or termination")
+                answers[k] = record(r["prompt_tokens"], length, end, r["text"])
+        if answers.keys() != rows.keys():
+            raise ValueError("Incomplete native score")
+    for k, a in answers.items():
+        row = rows[k]
+        if row.setdefault("klm_prompt", a["prompt"]) != a["prompt"]:
+            raise ValueError("Native and public KLM prompt lengths differ")
+        row["arms"][name] = a
+
+
+def position_counts(rows, decisions, name):
+    """On absent turns position means the same-relation distractor's position."""
+    counts = Counter()
+    visible_known = True
+    for k, r in rows.items():
+        a = r["arms"][name]
+        code = decisions[k, a["stop"], final(a)]
+        group = ("supported" if r["answer"] else "absent") + "_" + r["location"]
+        counts[group + "_n"] += 1
+        counts[group + "_" + code] += 1
+        counts["reasoning"] += a["reasoning"]
+        counts["visible"] += a["generated"] - a["reasoning"] - a["header"] - a["stop"]
+        counts["empty_stop"] += a["stop"] and not final(a)
+        counts["cap_only_reasoning"] += not a["stop"] and a["reasoning"] == a["generated"]
+        visible_known &= not a.get("truncated", False)
+        counts["cap_visible"] += not a["stop"] and bool(final(a))
+        counts["supported_wrong_claim"] += bool(r["answer"]) and code == "V"
+        counts["supported_other"] += bool(r["answer"]) and code == "E"
+        counts["supported_caps"] += bool(r["answer"]) and code == "T"
+    if not visible_known:
+        del counts["cap_visible"]
+    return dict(counts)
+
+
+def capped(rows, limit):
+    """Read a shorter budget from saved greedy continuations. Never grade cut text."""
+    result = {}
+    for k, r in rows.items():
+        arms = {}
+        for name, a in r["arms"].items():
+            if a["generated"] > limit:
+                a = dict(a, stop=False, generated=limit, text="", truncated=True,
+                         reasoning=min(a["reasoning"], limit))
+            arms[name] = a
+        result[k] = dict(r, arms=arms)
+    return result
+
+
+def results(rows, decisions, control):
+    models = list(next(iter(rows.values()))["arms"])
+    if control not in models:
+        raise ValueError("Unknown comparison control")
+    for r in rows.values():
+        arms = r["arms"]
+        r["arms"] = {control: arms[control], **arms}
+    family = next(iter(rows.values()))["family"]
+    stats = measure(rows, decisions, control=control)[family]
+    for name in models:
+        stats[name].update(position_counts(rows, decisions, name))
+    return stats
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("panel", choices=PINS)
+    p.add_argument("questions", type=Path, nargs="+")
+    p.add_argument("--arm", action="append", required=True)
+    p.add_argument("--grades", action="append", default=[])
+    p.add_argument("--control")
+    p.add_argument("--visible", metavar="MODEL", help="Separate diagnostic for capped visible fragments")
+    args = p.parse_args()
+    rows = questions(args.panel, args.questions)
+    rounds = dict(s.split("=", 1) for s in args.grades)
+    notes = {}
+    for spec in args.arm:
+        name, value = spec.split("=", 1)
+        if name in next(iter(rows.values()))["arms"]:
+            p.error("Duplicate model")
+        if name in ("haidass", "v6") and args.panel == "support":
+            public_pair(name, Path(value), rows)
+        else:
+            add_klm(name, [Path(s) for s in value.split(",")], rows, args.panel)
+        if args.visible:
+            if name != args.visible or len(args.arm) != 1:
+                p.error("Pass only the named model when reviewing fragments")
+            # Expose visible fragments separately. Never use these as stopped successes.
+            rows = {k: dict(r, arms={name: dict(a, stop=True)}) for k, r in rows.items()
+                    if not (a := r["arms"][name])["stop"] and final(a)}
+        notes = known(rows, notes)
+        if name in rounds:
+            grades = json.loads(Path(rounds.pop(name)).read_bytes())
+            notes = blind(rows, notes, grades)
+    if rounds:
+        p.error("Unused grade file")
+    if any(blinded(rows, notes)):
+        blind(rows, notes)
+        return
+    if args.visible:
+        result = Counter()
+        for k, r in rows.items():
+            group = "supported" if r["answer"] else "absent"
+            result[group + "_" + notes[k, True, final(r["arms"][args.visible])]] += 1
+        print(json.dumps(dict(result)))
+        return
+    control = args.control or args.arm[0].split("=", 1)[0]
+    result = {"native": results(rows, notes, control)}
+    if any(a["generated"] > 40 for r in rows.values() for a in r["arms"].values()):
+        short = capped(rows, 40)
+        result["first40"] = results(short, known(short, notes), control)
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()

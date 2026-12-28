@@ -142,7 +142,7 @@ def blind(rows, decisions, grades=None):
     return {**decisions, **extra}
 
 
-def measure(rows, decisions):
+def measure(rows, decisions, *, control="base"):
     out = {}
     names = list(next(iter(rows.values()))["arms"])
     for panel in ("mixed", "binding"):
@@ -198,15 +198,15 @@ def measure(rows, decisions):
                 keys = {k for k, r in subset.items() if bool(r["answer"]) == support}
                 if not keys:
                     continue
-                gains = (wins[model] - wins["base"]) & keys
-                losses = (wins["base"] - wins[model]) & keys
+                gains = (wins[model] - wins[control]) & keys
+                losses = (wins[control] - wins[model]) & keys
                 delta = Counter(rows[k]["qid"][0] for k in gains)
                 delta.subtract(rows[k]["qid"][0] for k in losses)
                 stats[model][label + "_gains"] = sorted(gains)
                 stats[model][label + "_losses"] = sorted(losses)
                 stats[model][label + "_paired_p"] = paired_pvalue(delta.values())
-            stats[model]["questions_gained"] = sorted(completed[model] - completed["base"])
-            stats[model]["questions_lost"] = sorted(completed["base"] - completed[model])
+            stats[model]["questions_gained"] = sorted(completed[model] - completed[control])
+            stats[model]["questions_lost"] = sorted(completed[control] - completed[model])
         out[panel] = stats
     return out
 
