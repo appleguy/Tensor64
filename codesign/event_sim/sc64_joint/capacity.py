@@ -1,0 +1,96 @@
+"""Offline Image C build options shared by the pin bench and the PAR-only worker.
+
+Use the existing local fit driver and its pinned native worker. No programmer,
+package builder, live-device helper or firmware update is used here.
+"""
+import argparse
+import ast
+import inspect
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import sys
+
+
+OPTIONS = ("stock", "short", "quiet", "quiet-short")
+
+
+def edits(option):
+    """Return exact, non-overlapping changes for each original Image C source."""
+    if option not in OPTIONS:
+        raise ValueError(option)
+    files = {}
+    if option.startswith("quiet"):
+        # Disconnect the trace writer, not trace_off (also the list disarm).
+        ports = {"status": "trace_status", "mem_write": "trace_write",
+                 "mem_address": "trace_address", "mem_wdata": "trace_wdata"}
+        files["n64/n64_top.sv"] = [
+            (f".{port}({net})", f".{port}()") for port, net in ports.items()
+        ] + [("    n64_trace n64_trace_inst (", """    assign trace_status = 16'b0;
+    assign trace_write = 1'b0;
+    assign trace_address = 13'b0;
+    assign trace_wdata = 16'b0;
+    n64_trace n64_trace_inst (""")]
+    if option.endswith("short"):
+        # Drop the 0x3000..0x37ff bank. The bus still acknowledges holes
+        # with zero data. The 0x2a00 SD init scratch stays addressable.
+        files["memory/memory_bram.sv"] = [
+            ("sel[2] = bram_page && (mem_bus.address[13:11] == 3'b110);", "sel[2] = 1'b0;"),
+        ]
+        if option == "short":
+            # Stop before starting an incomplete two-halfword event.
+            files["n64/n64_profiler.sv"] = [("13'h1BFF", "13'h17FF"), ("13'h1C00", "13'h1800")]
+    return files
+
+
+def modify(name, text, option):
+    for file, pairs in edits(option).items():
+        if Path(file).name == name:
+            for old, new in pairs:
+                if text.count(old) != 1:
+                    raise ValueError(f"{file}: unexpected anchor {old!r}")
+                text = text.replace(old, new)
+    return text
+
+
+def build_plan(fpga, option):
+    plan = {}
+    for rel, pairs in edits(option).items():
+        src = fpga / "rtl-e" / rel
+        modify(src.name, src.read_text(), option)
+        original = subprocess.check_output(["zhash", str(src)], text=True).split()[0]
+        plan[rel] = (original, pairs)
+    return plan
+
+
+def route(driver, option, tag, start):
+    """Use the existing native worker's read-only mounts, lock, and release profile."""
+    if not re.fullmatch(r"t64-space-[a-z0-9-]{1,37}", tag):
+        raise ValueError("expected a new t64-space- tag")
+    fit = runpy.run_path(str(driver))
+    fpga = fit["FPGA"]
+    plan = build_plan(fpga, option)
+    # The project-local driver supplies the approved tool image and license mount.
+    # Keep host configuration in that workspace, outside the public bench.
+    config = ast.parse((fpga / "tool/flux_build.py").read_text())
+    attrs = {a.targets[0].id: ast.unparse(a.value) for a in ast.walk(config)
+             if isinstance(a, ast.Assign) and isinstance(a.targets[0], ast.Name)
+             and a.targets[0].id in ("HOME", "BASE", "IMAGE", "PROJECT", "license_path")}
+    header = "from pathlib import Path\n" + "".join(
+        f"{k} = {attrs[k]}\n" for k in ("HOME", "BASE", "PROJECT"))
+    worker = f"dict(image={attrs['IMAGE']}, license={attrs['license_path']})"
+    program = (header + inspect.getsource(fit["route"])
+               + f"\nraise SystemExit(route({worker}, {plan!r}, {tag!r}, {start}))\n")
+    return subprocess.run(["fleet-ssh", "-C", fit["BASE"], "flux", "python3 -IB -"],
+                          input=program, text=True).returncode
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("driver", type=Path, help="existing local Image C fit-continuation.py")
+    cli.add_argument("option", choices=OPTIONS)
+    cli.add_argument("tag")
+    cli.add_argument("--start", choices=(1, 33), type=int, default=33)
+    args = cli.parse_args()
+    sys.exit(route(args.driver, args.option, args.tag, args.start))
