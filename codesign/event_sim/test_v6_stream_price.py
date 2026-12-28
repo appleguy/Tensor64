@@ -93,6 +93,26 @@ class Stream(unittest.TestCase):
         with self.assertRaises(ValueError):
             value_multi_panel(rows,prompt=True)
 
+    def test_exact32_idle_brackets_do_not_duplicate_active_measurements(self):
+        from scripts.test_v6_value_q8 import runner,receipt
+        from .v6_stream_price import value_multi_panel,PINS
+        mode="v6-value-exact32"
+        self.assertEqual(PINS[mode],runner.IMAGES[mode][1])
+        rows=runner.logs.verify(mode,receipt(variant="V6X32"))
+        obs=value_multi_panel(rows,exact32=True)
+        self.assertEqual(obs["metrics"]["logits"],768)
+        self.assertEqual(set(obs["clocks"]),set("bs"))
+        pairs=lambda tag:[p["ids"] for p in obs["details"][tag]["pairs"]]
+        self.assertEqual(pairs("scheduled_i"),[[0,1],[3,2],[8,9],[11,10]])
+        self.assertEqual(pairs("scheduled_a"),[[4,5],[7,6]])
+        self.assertEqual(pairs("b_active_minus_before"),[[4,0],[7,3]])
+        self.assertEqual(pairs("b_active_minus_after"),[[4,8],[7,11]])
+        for clock in obs["clocks"].values():
+            self.assertEqual(clock["work_delta"],clock["active"]-clock["idle"])
+        rows["cases"][6]["impl"]="b"
+        with self.assertRaises(ValueError):
+            value_multi_panel(rows,exact32=True)
+
     def test_v6vb_three_layouts_on_one_vector(self):
         from scripts.test_v6_value_q8 import runner,receipt
         from .v6_stream_price import value_multi_panel,PINS

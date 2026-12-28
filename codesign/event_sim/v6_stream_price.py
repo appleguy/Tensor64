@@ -25,6 +25,7 @@ PINS = {
     "haidass-prefix-row": "d27865855978a53126146b78e89097d40a61a70e48791f165853a5e1f7461f63",
     "v6-value-ordered": "8b03f1b613d4caa0b893604a064a44f3cc771bc58776130bc523b06e856648dc",
     "v6-value-block": "7576f4ba4271e2be39ad550fd4b7a80ad305970d40bf80e145d5cac32203585c",
+    "v6-value-exact32": "ec9d821b7aaa1ac8aa79484f55d5a2736bff64f4aed4228a869a7450931c126e",
     "v6-value-prompt": "1b983192034ea59076528c0a955dd67adab6368b05ea323c753e973cb7b90b12",
     "v6-value-decode": "c7d4e9f15a9886f076a4af1cd9a7ccec6ab73c9d0e638db3d51fe169b2b52c32",
     "v6-value-multi": "8ae597685813b99db66ceeea28c89687268e19c6025d0bd7a22de46694fca12c",
@@ -512,9 +513,15 @@ def head_pipeline(r):
                       "The stream, output selection and last 72 rows require separate measurements.")
 
 
-def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=False, prompt=False):
+def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=False, prompt=False,
+                      exact32=False):
     """Mirrored comparisons within one linked layout and one transfer state."""
-    if prompt:
+    if exact32:
+        prefix,impls="V6X32","bs"
+        order="bi si si bi ba sa sa ba bi si si bi".split()
+        contrasts=(("scheduled","b","s"),)
+        scope="One input, identical Stripe32. Compare compiler and explicitly scheduled four-chain loops."
+    elif prompt:
         prefix,impls="V6VT","tbms"
         order="ti bi mi si ta ba ma sa sa ma ba ta si mi bi ti".split()
         contrasts=(("single","t","b"),("paired","m","s"))
@@ -580,12 +587,24 @@ def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=F
     def pairs(a,b):
         return list(zip(*(tuple(i for i,c in enumerate(order) if c==name) for name in (a,b)),strict=True))
     for impl in impls:
-        ids=pairs(impl+"a",impl+"i")
-        delta=details[impl+"_active_minus_idle"]=deltas(rows,terms,ids,skip=0)
-        clock=clocks[impl]=dict(idle=median(rows[j]["work"] for _,j in ids),
-                               active=median(rows[j]["work"] for j,_ in ids),bytes=52224,
-                               work_delta=delta["median"]["work"],rows=inputs(impl),
-                               busy_at_work_end=sum(bool(rows[j]["pi"]["last"]&3) for j,_ in ids))
+        active=[i for i,key in enumerate(order) if key==impl+"a"]
+        idle=[i for i,key in enumerate(order) if key==impl+"i"]
+        a_work=median(rows[i]["work"] for i in active)
+        i_work=median(rows[i]["work"] for i in idle)
+        if exact32:
+            # The active block is bracketed by two idle blocks. Each active
+            # sample has two references. Never count those as four active runs.
+            added=a_work-i_work
+            for side,block in (("before",idle[:2]),("after",idle[2:])):
+                key=impl+"_active_minus_"+side
+                details[key]=deltas(rows,terms,zip(active,block,strict=True),skip=0)
+                metrics[key]=details[key]["median"]["work"]
+        else:
+            delta=details[impl+"_active_minus_idle"]=deltas(rows,terms,pairs(impl+"a",impl+"i"),skip=0)
+            added=delta["median"]["work"]
+        clock=clocks[impl]=dict(idle=i_work,active=a_work,bytes=52224,
+                               work_delta=added,rows=inputs(impl),
+                               busy_at_work_end=sum(bool(rows[j]["pi"]["last"]&3) for j in active))
         metrics.update({impl+"_"+k:v for k,v in clock.items()})
         metrics[impl+"_idle_mmac_s"]=clock["rows"]*64*768*HZ/clock["idle"]/1e6
         if prompt:
@@ -599,8 +618,10 @@ def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=F
             metrics[key+"_saved_us"]=d["median"]["total"]*1e6/HZ
             metrics[key+"_wins"]=sum(p["total"]>0 for p in d["pairs"])
     metrics["logits"]=sum(c["check"]["logits"] for c in rows)
-    return dict(cases=rows,details=details,clocks=clocks,metrics=metrics,
-                estimator="Two mirrored pairs per state, including the cold initial call. Control minus candidate.",
+    estimator=("Four idle and two active mirrored pairs, control minus scheduled. Active work median minus "
+               "pooled idle work median for each implementation. Initial call included." if exact32 else
+               "Two mirrored pairs per state, including the cold initial call. Control minus candidate.")
+    return dict(cases=rows,details=details,clocks=clocks,metrics=metrics,estimator=estimator,
                 scope=f"64 outputs by 768, Q8_0 with ordered FP32 sums. {scope} "
                       "Aligned cache-disjoint vectors, outputs and lookup. Only one PI during the entire call. "
                       "Use work once, overlap PI independently. No concurrent SD.")
@@ -1157,6 +1178,8 @@ def score(receipt):
         result=value_multi_panel(r,pipeline=True)
     elif mode=="v6-value-block":
         result=value_multi_panel(r,block=True)
+    elif mode=="v6-value-exact32":
+        result=value_multi_panel(r,exact32=True)
     elif mode=="v6-value-prompt":
         result=value_multi_panel(r,prompt=True)
     elif mode=="v6-router-hint":
