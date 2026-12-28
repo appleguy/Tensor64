@@ -27,6 +27,30 @@ def trial(lm):
     return measure(lm, ["first?", "last?"], ["x", "many"], [(0, 1)])[0]
 
 
+def test_span_choice_compares_both_questions_and_rejects_overflow():
+    import json
+    from experiments.stream_klm import span_choice
+
+    class Paired(Example):
+        def _loglikelihood_tokens(self, requests):
+            assert len(requests) == 4
+            assert [self.decode(q[2]) for q in requests] == [" x", " many"] * 2
+            return [(s, False) for s in self.logp]
+
+    rows = [dict(id=i, base=0, assignment=1, order=0, prompt="Facts\nQuestion: " + q,
+                 answer=a, foil=b, position=pos)
+            for i, (q, a, b, pos) in enumerate([("X?", "x", "many", "far"), ("Y?", "many", "x", "near")])]
+    lm = Paired([-1, -4, -2, -7])
+    def run():
+        return span_choice(lm, "\n".join(map(json.dumps, rows)), "test", measure)
+    result = run()
+    assert (result["scored"], result["continuations"]) == (2, 4)
+    assert [(r["own"], r["competing"]) for r in result["records"]] == [(-1, -4), (-7, -2)]
+    rows[0]["prompt"] += "x" * 120
+    with pytest.raises(ValueError, match="128-position"):
+        run()
+
+
 def test_balanced_assignment():
     ids = [i for pair in PAIRS for i in pair]
     assert len(ids) == len(set(ids)) == 86 and set(ids) <= set(range(219)) - {7}

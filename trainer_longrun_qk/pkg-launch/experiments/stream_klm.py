@@ -133,6 +133,32 @@ def transfer_panels(scorer, panel):
     return parts
 
 
+def span_choice(lm, payload, sha, measure):
+    """Rank the same two plain keys for both questions, without generating any text."""
+    rows = [json.loads(line) for line in payload.splitlines()]
+    pairs = {}
+    for i, row in enumerate(rows):
+        group = row["base"], row["assignment"], row["order"]
+        pairs.setdefault(group, []).append(i)
+    texts = [row["prompt"] for row in rows]
+    keys = [row["answer"] for row in rows]
+    for i, j in pairs.values():
+        if (keys[i] != rows[j]["foil"] or keys[j] != rows[i]["foil"]
+                or {rows[i]["position"], rows[j]["position"]} != {"near", "far"}
+                or texts[i].partition("\nQuestion:")[0] != texts[j].partition("\nQuestion:")[0]):
+            raise ValueError("Expected two questions about the same facts with opposite keys")
+        for k in (i, j):
+            if any(len(lm.tok_encode(texts[k] + " " + keys[n])) > 128 for n in (i, j)):
+                raise ValueError("Choice exceeds the 128-position limit")
+    records = []
+    for item in measure(lm, texts, keys, list(pairs.values())):
+        for n, idx in enumerate(item["ids"]):
+            row, scores = rows[idx], item["logp"][n]
+            records.append(dict(id=row["id"], position=row["position"],
+                                own=scores[n], competing=scores[1-n]))
+    return dict(panel_sha256=sha, scored=len(records), continuations=2*len(records), records=records)
+
+
 @contextmanager
 def all_layers_full(model):
     """Open the local window at evaluation only. Preserve causal and segment masks."""
@@ -171,7 +197,7 @@ def main():
     parser.add_argument("--arm", required=True, choices=[*REFINEMENTS, *COMPASS])
     parser.add_argument("--step", required=True, type=int)
     parser.add_argument("--export-sha256", required=True)
-    parser.add_argument("--panel", choices=("visitor32", "prose64", "english", "attention", "span"),
+    parser.add_argument("--panel", choices=("visitor32", "prose64", "english", "attention", "span", "span-choice"),
                         default="visitor32")
     codec = parser.add_mutually_exclusive_group()
     codec.add_argument("--lexical-w4", action="store_true")
@@ -184,6 +210,7 @@ def main():
     args = parser.parse_args()
     if args.gate_w4 and args.arm != "s5-channel":
         parser.error("Gate-only W4 requires the unmodified s5-channel export")
+    span = args.panel in ("span", "span-choice")
     compass = args.arm in COMPASS
     if compass and (args.panel != "visitor32" or args.lexical_w4 or args.lexical_w8):
         parser.error("Compass uses the ordinary Visitor32 comparison only")
@@ -261,7 +288,11 @@ def main():
         scorer = module("evidence_practice", "pkg-launch/experiments/evidence_practice.py",
                         "62c7798bea0e6938397a53d5b87567d2678a93a015c7c72d41c79aadb217c8f6",
                         "c2202db1a1ec76e793c2ed1d154543e19e72f679")
-        parts = transfer_panels(scorer, args.panel)
+        parts = transfer_panels(scorer, "span" if span else args.panel)
+        if args.panel == "span-choice":
+            choice = module("fact_assignment", "pkg-launch/experiments/fact_assignment.py",
+                            "fefdf39a8eed90856fcf41253f05822ef3c41e8ce3307a106e999d6bf757c527",
+                            "e2ef0f1dce82a5b500120ea6d2c2541a5083d1ac")
         if args.check_cpu:
             prompts = []
             for part, sha in parts.values():
@@ -271,20 +302,20 @@ def main():
     if args.check_cpu:
         if args.arm == "s5-gdn2":
             # The real packed delta kernel needs CUDA. Check the state and panel on CPU.
-            if max(map(len, prompts)) + (12 if args.panel == "span" else 40) > 128:
+            if max(map(len, prompts)) + (12 if span else 40) > 128:
                 raise ValueError("Prompt too long")
             print(args.arm, state["progress"], "FLA loaded, no CPU forward", len(prompts), max(map(len, prompts)))
             return
         with torch.inference_mode():
             out = lm._logits([prompts[0]])
-            if args.panel == "span":
+            if span:
                 with all_layers_full(model):
                     opened = lm._logits([prompts[0]])
                 torch.testing.assert_close(out[:, :96], opened[:, :96])
                 if (out[:, 96:].equal(opened[:, 96:]) or
                         not torch.isfinite(opened[..., vocab.eos:vocab.size]).all()):
                     raise ValueError("Expected a finite change beyond the local window")
-        cap = 12 if args.panel == "span" else 40
+        cap = 12 if span else 40
         # Compass includes EOS 0. KLM masks its two leading reserved rows.
         usable = out[..., vocab.eos:vocab.size]
         choices = out.argmax(-1)
@@ -307,6 +338,12 @@ def main():
         for name, texts in panels.items():
             save(args.out, name, meta, dict(panel_sha256=PANELS[name][2], cap=40,
                                             answers=scorer.answers(lm, texts)))
+    elif args.panel == "span-choice":
+        save(args.out, "choice-mixed", dict(meta, attention_window="mixed96"),
+             span_choice(lm, *parts["span"], choice.measure))
+        with all_layers_full(model):
+            save(args.out, "choice-full", dict(meta, attention_window="full"),
+                 span_choice(lm, *parts["span"], choice.measure))
     elif args.panel == "span":
         part, sha = parts["span"]
         save(args.out, "span-mixed", dict(meta, attention_window="mixed96"),
