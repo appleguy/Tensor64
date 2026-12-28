@@ -116,11 +116,13 @@ def transfer_panels(scorer, panel):
     """The two binding orders reuse IDs, so keep the orders in separate files."""
     if panel == "visitor32":
         return {"transfer": (verify(read("studio", PANEL), scorer.VISITOR32), scorer.VISITOR32)}
-    if panel in ("span", "span-front", "prose64"):
+    if panel in ("span", "span-front", "span-short", "prose64"):
         name, script, sha = {
             "span": ("span", "engram/paired-span-reader-20261227/klm_attention_fullspan.py", scorer.FULL_SPAN),
             "span-front": ("span", "engram/paired-span-reader-20261227/klm_attention_fullspan_front.py",
                            scorer.FRONT_SPAN),
+            "span-short": ("span", "engram/paired-span-reader-20261227/klm_attention_fullspan_short.py",
+                           scorer.SHORT_SPAN),
             "prose64": ("transfer", "answers-data-20261225/klm_english_transfer.py", PROSE64),
         }[panel]
         raw = subprocess.check_output(["ssh", "-oBatchMode=yes", "-oConnectTimeout=5",
@@ -279,7 +281,7 @@ def main():
     parser.add_argument("--step", required=True, type=int)
     parser.add_argument("--export-sha256", required=True)
     parser.add_argument("--panel", choices=("visitor32", "prose64", "english", "attention",
-                                            "span", "span-choice", "span-front"),
+                                            "span", "span-choice", "span-front", "span-short"),
                         default="visitor32")
     codec = parser.add_mutually_exclusive_group()
     codec.add_argument("--lexical-w4", action="store_true")
@@ -300,7 +302,8 @@ def main():
         parser.error("Use --span-cache with the 8192 S5 FullSpan panel")
     if args.gate_w4 and args.arm != "s5-channel":
         parser.error("Gate-only W4 requires the unmodified s5-channel export")
-    span = args.panel in ("span", "span-choice", "span-front")
+    placement = args.panel in ("span-front", "span-short")
+    span = placement or args.panel in ("span", "span-choice")
     compass = args.arm in COMPASS
     if compass and (args.panel != "visitor32" or args.lexical_w4 or args.lexical_w8):
         parser.error("Compass uses the ordinary Visitor32 comparison only")
@@ -379,10 +382,10 @@ def main():
         scorer, panels, records, prompts = english(lm)
     else:
         scorer = module("evidence_practice", "pkg-launch/experiments/evidence_practice.py",
-                        "9724b785ee7039d94609dc0bba1eb4ea611f0f34866ebb373a09d294daa68a1e",
-                        "d523216eb870e6e4892d17826f0c416e1125450a")
+                        "bb010d75facdec5fa6a96454e4619fa8e9ba68e39147aa326d412487d95fc4cd",
+                        "411c8e9b54fbb3ede269443900a83e50abd3e8c4")
         parts = transfer_panels(scorer, "span" if args.panel == "span-choice" else args.panel)
-        if args.panel in ("span-choice", "span-front"):
+        if args.panel == "span-choice" or placement:
             choice = module("fact_assignment", "pkg-launch/experiments/fact_assignment.py",
                             "fefdf39a8eed90856fcf41253f05822ef3c41e8ce3307a106e999d6bf757c527",
                             "e2ef0f1dce82a5b500120ea6d2c2541a5083d1ac")
@@ -410,7 +413,7 @@ def main():
                         raise ValueError("Expected only KV storage to change the 24 reads")
                     print(info)
                 torch.testing.assert_close(out, lm._logits([prompts[0]]), rtol=0, atol=0)
-            elif span and args.panel != "span-front":
+            elif span and not placement:
                 with all_layers_full(model):
                     opened = lm._logits([prompts[0]])
                 torch.testing.assert_close(out[:, :96], opened[:, :96])
@@ -440,12 +443,13 @@ def main():
         for name, texts in panels.items():
             save(args.out, name, meta, dict(panel_sha256=PANELS[name][2], cap=40,
                                             answers=scorer.answers(lm, texts)))
-    elif args.panel == "span-front":
+    elif placement:
         # Only the original mixed window. The intervening-text controls are saved.
         part, sha = parts["span"]
-        front = dict(meta, attention_window="mixed96", filler="front")
-        save(args.out, "span-front", front, scorer.transfer_answers(lm, part, sha, cap=12))
-        save(args.out, "choice-front", front, span_choice(lm, part, sha, choice.measure))
+        label = args.panel.removeprefix("span-")
+        treatment = dict(meta, attention_window="mixed96", filler="front" if label == "front" else "removed")
+        save(args.out, args.panel, treatment, scorer.transfer_answers(lm, part, sha, cap=12))
+        save(args.out, "choice-" + label, treatment, span_choice(lm, part, sha, choice.measure))
     elif args.panel == "span-choice":
         save(args.out, "choice-mixed", dict(meta, attention_window="mixed96"),
              span_choice(lm, *parts["span"], choice.measure))
