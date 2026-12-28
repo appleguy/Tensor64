@@ -72,12 +72,18 @@ import q8_window_log  # noqa: E402
 import q8_handoff_log  # noqa: E402
 import q8_issue_log  # noqa: E402
 
+# The terminal includes the free reply length and observed Count values.
+ANSWER_ENDS = {
+    "tinybrain-answer": tinybrain_answer_log.END_PREFIX,
+    "tinybrain-answer-fast": tinybrain_answer_log.FAST_END_PREFIX,
+}
+
 TERMINALS = {
     "tinybrain-inventory": tinybrain_inventory_log.TERMINALS[0],
     "tinybrain-paths": tinybrain_inventory_log.TERMINALS[0],
     "tinybrain-staging": tinybrain_staging_log.END,
     "tinybrain-stage-fast": tinybrain_staging_log.FAST_END,
-    "tinybrain-answer": tinybrain_answer_log.END_PREFIX,  # variable, verify the entire transcript
+    **ANSWER_ENDS,
     "joint": sc64_joint_log.END,
     "pi-placement": sc64_placement_log.END,
     "pi-scanout": sc64_placement_log.END,
@@ -256,7 +262,7 @@ TERMINALS = {
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
 PREFIXES = (tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
-            tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.PREFIX,
+            tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.PREFIX, tinybrain_answer_log.FAST_PREFIX,
             "Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,", "V6HD,",
@@ -287,7 +293,7 @@ def terminals(fixture):
         return tinybrain_staging_log.FAST_TERMINALS
     if fixture in ("tinybrain-inventory", "tinybrain-paths"):
         return tinybrain_inventory_log.TERMINALS
-    if fixture == "tinybrain-answer":
+    if fixture in ANSWER_ENDS:
         return ()  # No constant END. Length, generation and Count are observations.
     if fixture == "haidass-prefix-panel":
         return (haidass_acc_active_log.PANEL_END, haidass_acc_active_log.PANEL_FALLBACK)
@@ -465,6 +471,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
         PREFIXES + ("STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
     if fixture == "tinybrain-answer":
         return tinybrain_answer_log.verify(relevant)
+    if fixture == "tinybrain-answer-fast":
+        return tinybrain_answer_log.verify_fast(relevant)
     if fixture == "tinybrain-inventory":
         return tinybrain_inventory_log.verify(relevant, rejected=rejected_inventory)
     if fixture == "tinybrain-paths":

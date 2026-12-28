@@ -30,6 +30,7 @@ IMAGES = {
     "tinybrain-stage-fast": (294912, "bf44790bc24e7dcfba93e5a2585e6191212658c139b1844d31a4ff7aa54c33dd"),
     "tinybrain-inventory": (278528, "530ba1a93ace38136560e63a4439d433e510ed44297a759681054b78404ee9e9"),
     "tinybrain-answer": (393216, "d8dc36260a886b4ffc9bb67f6bdbd8c1c775a9e7bd1c2abb1ad755dcbf6fd329"),
+    "tinybrain-answer-fast": (393216, "6708210d8ab80ddced9cc17055e28821b84fb3163c0d7c6d9a4af7e8d5cccd79"),
     "sol5-submit": (278528, "e193b9de69cd892fd6c78aa8b8d65ac048113d570580a2493185c6afed3625b2"),
     "v6-attention": (278528, "69ca36a825431c8164c351fe3961359afbb086d411ae04ddd20fb49bf306a694"),
     "v6-attention-append": (294912, "b3006447b8957226347e5c07e48dc15668191a839830a99081e2f87ed3377194"),
@@ -370,10 +371,11 @@ class Wire:
                 offset = end + 1
                 if row in terminals:
                     return logs.verify(fixture, self.text)
-                if fixture == "tinybrain-answer" and row.startswith(b"TBA,END,"):
-                    return sd_answer(self.text)
+                if fixture in logs.ANSWER_ENDS and row.startswith(logs.ANSWER_ENDS[fixture].encode()):
+                    return sd_answer(self.text, fixture)
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
                                    b"T64INV,END,", b"T64INV,FAIL,", b"TBA,END,", b"TBA,FAIL,",
+                                   b"TBAF,END,", b"TBAF,FAIL,",
                                    b"T64STG,END,", b"T64STG,FAIL,",
                                    b"T64STF,END,", b"T64STF,FAIL,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",
@@ -435,16 +437,16 @@ class Wire:
                 raise ValueError("unexpected response during capture")
 
 
-def sd_answer(raw):
+def sd_answer(raw, fixture="tinybrain-answer"):
     """Host and absent-cart traces are eligible for offline replay only."""
-    result = logs.verify("tinybrain-answer", raw)
+    result = logs.verify(fixture, raw)
     if result["mode"] != "sd":
         raise ValueError("expected a completed answer guest on SD")
     return result
 
 
 def capture_terminal(target, result):
-    if target in ("pi-crossing", "tinybrain-inventory", "tinybrain-paths", "tinybrain-answer"):
+    if target in logs.ANSWER_ENDS or target in ("pi-crossing", "tinybrain-inventory", "tinybrain-paths"):
         return result["terminal"]
     return logs.terminals(target)[-1 if result.get("mode") == "fallback" else 0]
 
@@ -490,7 +492,7 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
     if receipt["sram_after"] != receipt["sram_before"]:
         raise ValueError("SRAM changed during run")
     # The state reads may also deliver debug packets queued after END.
-    receipt["result"] = sd_answer(wire.text) if target == "tinybrain-answer" else logs.verify(target, wire.text)
+    receipt["result"] = sd_answer(wire.text, target) if target in logs.ANSWER_ENDS else logs.verify(target, wire.text)
     receipt["terminal"] = capture_terminal(target, receipt["result"])
     receipt["state"] = target
 
@@ -639,7 +641,7 @@ def run(args, *, session, serial, revision, physical=False):
                     "TimeoutExpired: Command '['zhash', '-']' timed out after ")):
             raise ValueError("expected a post-terminal SRAM digest timeout")
         raw = failed_verify.with_name("usb.log").read_bytes()
-        replay = sd_answer(raw) if start == "tinybrain-answer" else logs.verify(start, raw)
+        replay = sd_answer(raw, start) if start in logs.ANSWER_ENDS else logs.verify(start, raw)
         receipt.update(verify_timeout_receipt=str(failed_verify),
                        replayed_terminal=capture_terminal(start, replay),
                        expected_sram=previous["sram_before"], expected_firmware=previous["firmware"])
@@ -724,9 +726,9 @@ def run(args, *, session, serial, revision, physical=False):
         previous = json.loads(args.after.read_text())
         start = previous.get("target")
         accepted = logs.terminals(start) if start in IMAGES else ()
-        if start == "tinybrain-answer":
+        if start in logs.ANSWER_ENDS:
             # The final Count and generated length vary with every execution.
-            accepted = (sd_answer(args.after.with_name("usb.log").read_bytes())["terminal"],)
+            accepted = (sd_answer(args.after.with_name("usb.log").read_bytes(), start)["terminal"],)
         if (start not in IMAGES or start in ("idle", target) or
                 previous.get("status") != "complete" or previous.get("state") != start or
                 previous.get("evidence") != mode + "-capture" or
@@ -773,9 +775,11 @@ def run(args, *, session, serial, revision, physical=False):
                     link.resync()
                     transition(wire, start, target, image, receipt, checkpoint, args.timeout)
                 checkpoint("release")
-        if target == "tinybrain-answer":
+        if target in logs.ANSWER_ENDS:
             receipt["result"]["completed_sd_answer"] &= physical
             receipt["result"]["timing_usable"] &= physical
+            if target == "tinybrain-answer-fast":
+                receipt["result"]["fast_timing_usable"] &= physical
         if target in ("sol5-submit", "v6-attention", "v6-attention-append", "v6-attention-tiles", "v6-position-append",
                       "v6-consumer", "v6-consumer-stream",
                       "v6-scale-real", "v6-prefill-pair", "v6-early-router", "v6-router-layout",
@@ -859,8 +863,9 @@ def main(argv=None, *, source_revision=None):
         command.add_argument("--timeout", type=int, choices=range(1, 1801), metavar="SECONDS", default=60)
     args = parser.parse_args(argv)
     # V6QX and V6QD run an untimed scalar oracle before each of 46 or 84 cases.
-    limit = {"tinybrain-answer": 1800, "sd-rank-watch": 480, "pi-scatter": 480, "v6-qkv-context": 480,
-             "v6-qkv-distribution": 600}.get(args.fixture, 300)
+    limit = 1800 if args.fixture in logs.ANSWER_ENDS else {
+        "sd-rank-watch": 480, "pi-scatter": 480, "v6-qkv-context": 480,
+        "v6-qkv-distribution": 600}.get(args.fixture, 300)
     if getattr(args, "timeout", 0) > limit:
         parser.error(f"deadline above {limit} seconds unavailable for {args.fixture}")
     if args.action == "replay":
