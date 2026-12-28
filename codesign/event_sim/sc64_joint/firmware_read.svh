@@ -72,6 +72,66 @@ task automatic fw_pi(input int lba,input int count,input bit staged);
     end
 endtask
 
+// DMA-shaped payload only. The RCP, cache and RDRAM are not simulated.
+// Match LAT/PWD/PGS/RLS, with optional idle between 128-byte RCP buffers.
+// PI register fields count cycles minus one. As in fburst, address release
+// takes one cycle before LAT and there are 14 other framing cycles per page.
+int fw_arm, fw_pause;
+task automatic fw_bus(input int id,input int offset,input int lba,input int count);
+    logic [31:0] state, pi_addr;
+    logic [15:0] value;
+    int lat, pwd, pgs, rls, pages, words, start, span, restore, ready, low;
+    bit fast;
+    fast = fw_arm==2;
+    case (fw_arm)
+        0: begin lat=5;  pwd=12; pgs=15; rls=2; pi_addr=32'h1ffe0000; end
+        1: begin lat=64; pwd=18; pgs=7;  rls=3; pi_addr=32'h12000000; end
+        2: begin lat=40; pwd=0;  pgs=15; rls=0; pi_addr=32'h12000000; end
+        default: $fatal(1,"unknown payload mode");
+    endcase
+    low=-1;
+    ready=cyc;
+    if (fast) begin
+        prd32(32'h1fff0040,state);
+        if (state[31:16]!==16'h5b00) $fatal(1,"FAST already active");
+        arm(6);
+        prd32(32'h1fff0040,state);
+        if (state!==32'h5b06001f) $fatal(1,"FAST arm %h",state);
+    end
+    start=cyc; pages=0;
+    for (int w=0;w<count*256;w+=words) begin
+        words=1<<(pgs+1);
+        if (words>count*256-w) words=count*256-w;
+        pages++;
+        aleh=1; alel=1; add=pi_addr[31:16]; adoe=1; pc(4);
+        aleh=0; add=pi_addr[15:0]; pc(4);
+        alel=0; #16 adoe=0; pc(lat);
+        for (int i=w;i<w+words;i++) begin
+            rd=0; #((pwd+1)*T-1);
+            value={card.data(lba+i/256,(i%256)*2),card.data(lba+i/256,(i%256)*2+1)};
+            if (dut.n64_top_inst.n64_pi_inst.fast_sel!==fast ||
+                !dut.n64_top_inst.n64_pi_inst.ad_oe_mux || ad!==value)
+                $fatal(1,"payload %0d arm %d word %0d got %h expected %h",id,fw_arm,i,ad,value);
+            fw_seen++;
+            #1 rd=1; pc(rls+1);
+            if (fw_pause && (i%64)==63 && i+1<count*256) pc(fw_pause);
+        end
+        pc(2); aleh=1; pc(4);
+        pi_addr+=words*2;
+    end
+    span=cyc-start; restore=cyc;
+    if (fast) begin
+        prd32(32'h1fff0040,state);
+        if (state[31:16]!==16'h5b06) $fatal(1,"lost FAST ownership");
+        low=state[4:0];
+        arm(0);
+        prd32(32'h1fff0040,state);
+        if (state!==32'h5b00001f) $fatal(1,"failed FAST off");
+    end
+    $display("FW_BUS,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
+        id,offset,fw_arm,lat,pwd,pgs,rls,pages,fw_pause,start-ready,span,cyc-restore,low,fw_seen);
+endtask
+
 task automatic fw_read(input int id,input int offset,input int lba,input int count,
                        input bit staged,input bit fault);
     logic [31:0] sr;
@@ -120,7 +180,8 @@ task automatic fw_read(input int id,input int offset,input int lba,input int cou
             $fatal(1,"bad drain %d %d %d %d %d",id,fw_words,fw_ack,fw_rx,fw_last_store-sync);
         lba_[0]=lba; cnt_[0]=count;
         if (lbad(dst,1)!=0) $fatal(1,"wrong landing bytes");
-        fw_pi(lba,count,staged);
+        if (fw_arm<0) fw_pi(lba,count,staged);
+        else fw_bus(id,offset,lba,count);
     end
     finish=cyc;
     $display("FW,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
@@ -130,19 +191,10 @@ task automatic fw_read(input int id,input int offset,input int lba,input int cou
         card.cmds-cmds0,card.stops-stops0);
 endtask
 
-task automatic fw_suite();
-    int sizes[0:2], more[0:10], gap, rate;
+task automatic fw_catalog();
+    int sizes[0:2], more[0:10];
     int lba, left, n, rep, id, offset;
     bit staged;
-    if (!$value$plusargs("FWCLK=%d",rate)) rate=3;
-    if (!$value$plusargs("FWGAP=%d",gap)) gap=10;
-    if ((rate!=2 && rate!=3) || gap<1 || gap>1500) $fatal(1,"invalid SD clock or gap");
-    card.gap=gap;
-    rset(6,0); rset(16,rate); n64_reset=1; #5000; unlock();
-    if (!$value$plusargs("FWLAT=%d",fw_lat)) fw_lat=10000;
-    if (!$value$plusargs("FWREPS=%d",fw_repeat)) fw_repeat=4;
-    if (fw_lat<1 || fw_lat>100000 || fw_repeat<1 || fw_repeat>4) $fatal(1,"bad controls");
-    card.lat=fw_lat;
     sizes[0]=204; sizes[1]=158; sizes[2]=25;
     for (id=0;id<24;id++) begin
         rep=(id%8)/2;
@@ -175,6 +227,39 @@ task automatic fw_suite();
             end
             fw_read(32+2*t,0,6888736,more[t],1,0);
         end
+    end
+endtask
+
+task automatic fw_suite();
+    int gap, rate;
+    int lba, left, n, rep, id, offset;
+    if (!$value$plusargs("FWCLK=%d",rate)) rate=3;
+    if (!$value$plusargs("FWGAP=%d",gap)) gap=10;
+    if ((rate!=2 && rate!=3) || gap<1 || gap>1500) $fatal(1,"invalid SD clock or gap");
+    card.gap=gap;
+    rset(6,0); rset(16,rate); n64_reset=1; #5000; unlock();
+    if (!$value$plusargs("FWLAT=%d",fw_lat)) fw_lat=10000;
+    if (!$value$plusargs("FWREPS=%d",fw_repeat)) fw_repeat=4;
+    if (fw_lat<1 || fw_lat>100000 || fw_repeat<1 || fw_repeat>4) $fatal(1,"bad controls");
+    card.lat=fw_lat;
+    if ($test$plusargs("FWTRIPLE")) begin
+        int widths[0:14];
+        widths='{1,2,5,8,13,14,20,25,38,143,157,158,203,204,205};
+        if (!$value$plusargs("FWPAUSE=%d",fw_pause)) fw_pause=0;
+        if (fw_pause<0 || fw_pause>128 || fw_repeat!=2) $fatal(1,"bad PI controls");
+        for (id=0;id<90;id++) begin
+            rep=(id/3)%2;
+            fw_arm=rep ? 2-id%3 : id%3;
+            lba=6888736+rep*256; left=widths[id/6]; offset=0;
+            while (left>0) begin
+                n=fw_arm!=0 || left<=16 ? left : 16;
+                fw_read(id,offset,lba+offset,n,fw_arm!=0,0);
+                offset+=n; left-=n;
+            end
+        end
+    end else begin
+        fw_arm=-1;
+        fw_catalog();
     end
     $display("FW_SETTINGS,%0d,%0d",rate,gap);
     $display("FW_OK,%0d,%0d,%0d,%0d,%0d",fw_lat,fw_repeat,card.cmds,card.stops,ram.viol);

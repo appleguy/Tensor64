@@ -59,8 +59,8 @@ def check_transfer(row, key):
 def parse(text, settings, reps, full):
     metadata, = records(text, "FW_OK", "lat reps commands stops violations".split())
     selected = records(text, "FW_SETTINGS", ["rate", "gap"])
-    if not full:
-        check(not selected, "expected original 24-case bench")
+    if not full and not selected:
+        # The initial 24-case bench used fixed rate and gap without metadata.
         selected = [dict(rate=3, gap=10)]
     mode, = selected
     check((metadata["lat"], mode["rate"], mode["gap"]) == settings and
