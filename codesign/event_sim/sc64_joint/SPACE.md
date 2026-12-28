@@ -215,4 +215,18 @@ At a CPU RAM store there is no simultaneous instruction fetch. On the acknowledg
 
 `word-bytes-decode` instead keeps the reference write enables on both edges. The unused read port is steered away on both. Use the same `word_test` option form. This fixture compares memory immediately after the first request as well as after ACK. The [MachXO2 memory guide, Table 7.8](https://www.latticesemi.com/api/document/download?id=39082#page=46) specifies independent read and write addresses and a high/low swap for 18-bit read data. The number of physical blocks depends on mapper inference. Compare both experiments at full buffer depth with `--address-plane --dq-pads` and PAR start 33. These are independent offline profiles. Neither changes the installed memory image.
 
+### What happens at an interrupted store
+
+[The reset bench](word_reset_tb.sv) runs the existing SERV controller with a generated five-instruction program and an original-array reference. Assert the core reset on the first sampled store request, the acknowledgment edge or the following edge, with all seven store masks used by the core. An instruction restart and data preservation are separate checks. These tests keep the system clock running. They do not model a physical PLL excursion, an N64 console reset or power loss.
+
+The `word-pending-decode` option registers address, mask and write data when the local memory sees a fresh request. [The pending write](word_pending.svh) survives synchronous core reset and drains on the next clock. A simultaneous first fetch is held until the normal instruction address reaches the read port. Test the long pulse and one-clock pulse separately. For one-clock pulses, also store into the first word of the generated program and check the returning fetch. The fixture stops that case at the fetch, before executing the replaced word.
+
+```sh
+python3 -B -m "$P.word_reset" "$FPGA" "$BUILD"
+python3 -B -m "$P.word_reset" "$FPGA" "$BUILD" --pending
+python3 -B -m "$P.word_test" "$FPGA" "$BUILD" --option word-pending-decode
+```
+
+The first command exercises the two ACK-only variants and the original-edge byte control. The other two commands cover the common pending implementation. Build `word-pending-decode` with `--address-plane --dq-pads` at 14 KiB, and `word-pending-decode-short` with `--dq-pads` at 12 KiB. Both native searches start at 33. Include `--replay --ledger --strips` for the bench and run both the four standard controls and the unmarked signed comparison on the resulting executable. The initialization reader understands the two full-word blocks and the four byte blocks. Its output counts cannot replace release qualification.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
