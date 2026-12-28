@@ -5,7 +5,9 @@ import unittest
 
 from .native_klm_curve import live_cost
 from .native_klm_hybrid import priced
+from .native_klm_pipeline import overlap_jobs
 from .native_klm_prefill import inputs, lower, pilot_terms, profile, split, workspace
+from .resource_dag import schedule_tasks
 
 
 class ChunkTest(unittest.TestCase):
@@ -77,3 +79,39 @@ class ScheduleTest(unittest.TestCase):
         self.assertEqual(src["allocation"]["free"]["32"],233184)
         with self.assertRaises(ValueError):
             list(lower(case,96,2,True,repeat=True))
+
+    def test_overlap_uses_only_resident_bytes_and_previous_history(self):
+        label = "fp32_low"
+        case = priced(self.packet,label,launch=112)
+        src = self.packet["cases"]["gdn2"]
+        jobs = list(lower(case,5,4,True,repeat=True))
+        streamed = overlap_jobs(jobs,case,src,5,4,label,self.packet,64,38,False)
+        by = {t.name:t for t in streamed}
+        signed = schedule_tasks(streamed,self.packet["resources"])
+        ends = {s.name:s for s in signed.spans}
+        self.assertEqual(sum(t.ticks for t in streamed)-sum(t.ticks for t in jobs),
+                         6*4*63*38)
+        self.assertEqual(sorted(t.name for t in streamed if "pi" in t.resources),
+                         sorted(t.name for t in jobs if "pi" in t.resources))
+        for t in streamed:
+            name = t.name
+            if name.endswith(".finish") and name.split(".")[0] in src["visits"]:
+                self.assertIn(name+"@7",by[name.removesuffix(".finish")+".rsp.dispatch"].depends_on)
+            if name.endswith(".KVAppend"):
+                same = src["visits"][name.split(".")[0]]
+                attn, = [x for x in case["attention"] if src["visits"][x] == same]
+                self.assertLessEqual(ends[attn+".av@7"].end, ends[name].start)
+            if name.endswith(".mixer"):
+                self.assertLessEqual(ends[name+"@7"].end, ends[name+".stripe0"].start)
+                self.assertLessEqual(ends[name+"@5"].end, ends[name+"@6.stripe0"].start)
+
+    def test_overlap_reuses_pi_and_does_not_change_compute(self):
+        for label in ("s5","fp32_low"):
+            case = priced(self.packet,label,launch=112)
+            src = self.packet["cases"]["s5" if label=="s5" else "gdn2"]
+            a,b = (profile(src,case,clock,1,4,True,self.packet,label)
+                   for clock in ("dispatch","stripes"))
+            for key in ("matrix_reads","pi_bytes","body_calls","dispatches","rsp","wire"):
+                self.assertEqual(a[key], b[key])
+            self.assertGreater(b["cpu_visit_overlap"],a["cpu_visit_overlap"])
+            self.assertEqual(b["cpu"]-a["cpu"],0 if label=="s5" else 6*4*63*38)

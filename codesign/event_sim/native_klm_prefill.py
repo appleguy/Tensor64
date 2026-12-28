@@ -14,6 +14,7 @@ from multiprocessing import get_context
 import sys
 
 from .native_klm_hybrid import inputs as graph_inputs, priced, SITES
+from .native_klm_pipeline import visit_nodes, overlap_jobs, simultaneous
 from .resource_dag import schedule_tasks
 
 LABELS = ("s5", "fp32_low", "fp32_high")
@@ -23,6 +24,12 @@ CLOCKS = {"matched": (None, False, False), "dispatch": (112, True, False),
           "high": (284, True, False), "resident_loop": (112, False, False),
           "cold_vectors": (112, True, True),
           "pilot_shared": (None, False, False), "pilot_reload": (None, False, False)}
+# CPU release count per recurrent step, extra cost of each internal
+# checkpoint and a simultaneous-service sensitivity.
+PIPE = {"rows": (1, 0, False), "heads": (8, 38, False),
+        "stripes": (64, 38, False), "expensive": (64, 284, False),
+        "contended": (64, 38, True)}
+CLOCKS.update({k:(284 if k=="expensive" else 112, True, False) for k in PIPE})
 LIMIT = 96  # Stop multistream KV appends at the shortest ring's end.
 
 
@@ -51,6 +58,7 @@ def inputs(doc):
         hybrid = name == "gdn2"
         shape = replace(RECIPES["S5"], delta_sites=SITES if hybrid else ())
         g = graph("S1", 128, dense=shape)
+        src["visits"] = visit_nodes(g)
         rows, blocks = {}, {}
         for node, info in g.nodes(data=True):
             if info["op"] == "Gemm":
@@ -183,7 +191,7 @@ def pilot_terms(clock, width):
                 pilot_sp_requests=19*groups if shared else 3*groups+16*width)
 
 
-def profile(src, case, clock, first, width, final, packet):
+def profile(src, case, clock, first, width, final, packet, label=None):
     launch, repeat, cold = CLOCKS[clock]
     spill = {key:ceil(rows*4*(1/38.7+1/22.04)*packet["tick_hz"]/1e6)
              for key,rows in src["projected_rows"].items()} if cold else {}
@@ -191,6 +199,8 @@ def profile(src, case, clock, first, width, final, packet):
     if repeat:
         # Preserve with_rsp's just-dispatched kernel priority.
         jobs.sort(key=lambda t: t.resources != ("rsp",))
+    if clock in PIPE:
+        jobs = overlap_jobs(jobs, case, src, first, width, label, packet, *PIPE[clock])
     pilot = {}
     if clock in PILOT:
         blocks = src["pilot"]
@@ -215,6 +225,8 @@ def profile(src, case, clock, first, width, final, packet):
         assert node+".av" in spans
     paid = Counter(stats)
     paid.update(pilot)
+    if clock in PIPE or clock in ("dispatch","high"):
+        paid.update(simultaneous(result.spans,src["visits"]))
     paid.update(ticks=result.makespan_ticks, dispatches=len(dispatch),
                 dispatch=sum(t.ticks for t in dispatch),
                 mixer=sum(t.ticks for t in jobs if ".mixer" in t.name),
@@ -241,7 +253,7 @@ def worker(job):
     label, clock, first, width, final = job
     src = _packet["cases"]["s5" if label == "s5" else "gdn2"]
     case = prepared(label, CLOCKS[clock][0])
-    return job, profile(src, case, clock, first, width, final, _packet)
+    return job, profile(src, case, clock, first, width, final, _packet, label)
 
 
 def required(panel):
@@ -275,9 +287,10 @@ def request(rows, p, n, size, hz):
                 matrix_wire_ms=cost["wire"]*ms, reservation_ms=cost["reservation"]*ms,
                 matrix_host_ms=cost["pi_issue_join"]*ms, dispatch_ms=cost["dispatch"]*ms,
                 spill_ms=cost["spill"]*ms, idle_rsp_ms=(cost["ticks"]-cost["rsp"])*ms,
+                **{k+"_ms":v*ms for k,v in cost.items() if k.endswith("_overlap")},
                 **{k:v for k,v in cost.items() if k not in {
                     "ticks","wire","reservation","pi_issue_join","cpu","pi","rsp",
-                    "body_rsp","dispatch","mixer","spill"}})
+                    "body_rsp","dispatch","mixer","spill","mixer_overlap","cpu_visit_overlap"}})
 
 
 def aggregate(panel, rows, hz):
@@ -290,7 +303,7 @@ def aggregate(panel, rows, hz):
             assert item["later_ms"] == ref["later_ms"]
             assert item["body_calls"] == ref["body_calls"]
             assert item["w4_reader_bytes"] == ref["w4_reader_bytes"]
-            assert item["mixer_ms"] == ref["mixer_ms"]
+            assert item["mixer_ms"] >= ref["mixer_ms"]
         mean = {k:sum(t[k] for t in records)/len(records) for k in records[0]}
         study[size] = dict(mean=mean, turns=records,
                            wins=sum(t["saved_ms"]>0 for t in records),
@@ -327,6 +340,7 @@ def run(packet, workers, clocks):
                            projected_elements=sum(data["projected_rows"].values()))
     return dict(evidence="SIM-UNVALIDATED", panel=panel, models=by_model,
                 clocks={r:CLOCKS[r] for r in clocks}, schedules=len(jobs),
+                pipelined={r:PIPE[r] for r in clocks if r in PIPE},
                 tick_hz=packet["tick_hz"], pi_mb_s=packet["pi_mb_s"],
                 w4_mmac_s=packet["w4_mmac_s"], w8_mmac_s=packet["w8_mmac_s"],
                 strict=packet["strict"], capacity=packet["context"], staging=packet["staging_bytes"],
@@ -342,7 +356,8 @@ if __name__ == "__main__":
     modes.add_argument("--prepare", action="store_true")
     modes.add_argument("--replay", action="store_true")
     cli.add_argument("--workers", type=int, default=1)
-    cli.add_argument("--clocks", nargs="+", choices=tuple(CLOCKS), default=tuple(CLOCKS))
+    cli.add_argument("--clocks", nargs="+", choices=tuple(CLOCKS),
+                     default=tuple(k for k in CLOCKS if k not in PIPE))
     args = cli.parse_args()
     payload = json.load(sys.stdin)
     if not args.replay:
