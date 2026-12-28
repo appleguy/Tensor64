@@ -12,6 +12,8 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "haidass-vocab-sum": "a707b0efe92cbf5b75d52cd0e6c82eeeb0810a375c6ebf9fca3ddbb571de1b9b",
+    "v6-qkv-context": "60379945eb0889a4f809ea80d9b7544f8721de4227814cd41d20474fd4d14823",
     "v6-qkv-concurrent": "5016466593cf627eb634e4aab79209216916d4d250d62c39416e69cdc508c0aa",
     "haidass-vocab-pipeline": "e20c1ce08df73407ffe0f62abbc2189d6cffbf6d1b18d9c2715d7510bd8e6f06",
     "v6-qkv-layer": "5bac7913f48cc0df8492099b4cffd22012c2383bc41731d5897fc7661b650051",
@@ -1180,6 +1182,12 @@ def score(receipt):
     if mode=="haidass-vocab-pipeline":
         from .haidass_vocab_price import pipeline
         result=pipeline(r, PINS[mode])
+    elif mode=="haidass-vocab-sum":
+        from .haidass_sum_price import summed
+        result=summed(r, PINS[mode])
+    elif mode=="v6-qkv-context":
+        from .v6_context_price import context
+        result=context(r)
     elif mode in ("v6-qkv-layer","v6-qkv-concurrent"):
         from .v6_layer_price import layer
         result=layer(r,concurrent=mode=="v6-qkv-concurrent")
