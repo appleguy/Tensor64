@@ -63,6 +63,41 @@ class Broad64Test(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decode(name, completion(tokens, "reply"))
 
+    def test_compact_arms_preserve_t1_control_and_tied_precision(self):
+        import json
+        from unittest.mock import Mock
+        from broad64_review import PANEL, PYRA
+
+        base = "t1-layer-compass-4096"
+        q6, q4 = base+"-q4k-q6k", base+"-q4k-q4k"
+        row = dict(completion([11, 206], "x"), first_lf=2, id="b01")
+        raw = dict(checkpoint=dict(router="layer", step=4096, source_mix="compass",
+                                   study="t1.pretraining.compass"),
+                   panel_sha256=PANEL, tokenizer_sha256=PYRA, context=128, precision="bf16",
+                   generated=64, policy="greedy-eos-or-lf-after-content", records=[row])
+        inputs, source = {}, Mock()
+
+        def read(name, **extra):
+            source.read_bytes.return_value = json.dumps(dict(raw, **extra)).encode()
+            return read_arm(name, source, {"b01": {}}, inputs)
+
+        original = read(base)
+        for key, tied in [(q6, "q6_K"), (q4, "q4_K")]:
+            self.assertEqual(read(key, compact_tied=tied), original)
+            for wrong in (base, q4 if key == q6 else q6):
+                with self.assertRaisesRegex(ValueError, "Wrong T1"):
+                    read(wrong, compact_tied=tied)
+            with self.assertRaisesRegex(ValueError, "Wrong T1"):
+                read(key)
+        with self.assertRaisesRegex(ValueError, "Wrong T1"):
+            read(q4, compact_tied="q5_K")
+        row["prompt_ids"] = [99, 100]
+        with self.assertRaisesRegex(ValueError, "Mismatched input"):
+            read(q4, compact_tied="q4_K")
+        raw["checkpoint"]["step"] = 6144
+        with self.assertRaisesRegex(ValueError, "Wrong T1"):
+            read(q4, compact_tied="q4_K")
+
     def test_compass_keeps_klm_control_numbers_as_text(self):
         row = decode("compass-parent", completion([2, 201, 917, 649], "blue"))
         self.assertEqual((row["generated"], row["first_lf"], row["reason"]), (4, 4, "lf"))
