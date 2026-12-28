@@ -20,7 +20,18 @@ TOKENIZER = Path("/mnt/d/t64/hf/hub/models--MinimaLabs--KLM-1.6/snapshots/"
                  "9290c15c1bcff3f72c23ed63d2d1305b6f1c46a6/tokenizer.json")
 TOKENIZER_SHA = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a"
 PACK = "428319ebc60e09e5fa75f615e3d05682ff0b68916b1a7c91de88ba61bbff9bcf"
-REFINEMENTS = {"klm4k": "", "klm-continuation": "", "s5-lex32": "s5-lex32", "s6-deep32": "s6-deep32"}
+ATTENTION_ARMS = ("s5-kv4", "s5-channel")
+REFINEMENTS = {"klm4k": "", "klm-continuation": "",
+               **{name: name for name in ("s5-lex32", "s6-deep32", *ATTENTION_ARMS)}}
+SPECIALISTS = STUDIO + "/codesign/l1-20261211/cycle-12b-20261212/specialists/"
+ATTENTION = {
+    "support": ("engram/paired-span-reader-20261227/klm_support_attention128.py", (),
+                "ac3f60ec6778f2064082086487007ffa4eaa6110f9896f480956bb384b807aa8"),
+    "binding-0": ("answers-data-20261225/klm_attention_binding.py", ("0",),
+                  "d347ada29fdaf40533ea96fc734bf0974b7ea97eed4faa5cda4c9d7ab4aa5c06"),
+    "binding-1": ("answers-data-20261225/klm_attention_binding.py", ("1",),
+                  "0f27995d645d1ae182f24e8b80d99d599dd50cb1e67ab266583c8b2efa2a08e1"),
+}
 COMPASS = {
     "compass-parent": ("s1-slm-20261226/s1", 32768),
     "compass-a": ("s1-short-20261226/a", 34816),
@@ -97,6 +108,18 @@ def english(lm):
     return scorer, panels, records, prompts
 
 
+def transfer_panels(scorer, panel):
+    """The two binding orders reuse IDs, so keep the orders in separate files."""
+    if panel == "visitor32":
+        return {"transfer": (verify(read("studio", PANEL), scorer.VISITOR32), scorer.VISITOR32)}
+    parts = {}
+    for name, (script, args, sha) in ATTENTION.items():
+        raw = subprocess.check_output(["ssh", "-oBatchMode=yes", "-oConnectTimeout=5",
+                                       "-n", "studio", "python3", "-B", SPECIALISTS + script, *args])
+        parts[name] = (verify(raw, sha), sha)
+    return parts
+
+
 def save(folder, name, meta, result):
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / (name + ".json")).open("x") as output:
@@ -109,7 +132,7 @@ def main():
     parser.add_argument("--arm", required=True, choices=[*REFINEMENTS, *COMPASS])
     parser.add_argument("--step", required=True, type=int)
     parser.add_argument("--export-sha256", required=True)
-    parser.add_argument("--panel", choices=("visitor32", "english"), default="visitor32")
+    parser.add_argument("--panel", choices=("visitor32", "english", "attention"), default="visitor32")
     codec = parser.add_mutually_exclusive_group()
     codec.add_argument("--lexical-w4", action="store_true")
     codec.add_argument("--lexical-w8", action="store_true")
@@ -146,8 +169,13 @@ def main():
         token_bytes = read("wrx80", "/srv/wNVM/t64/quality-panel-20261222/tokenizer.json")
         vocab = SimpleNamespace(size=2048, pad=2048, bos=None, eos=0, lf=199)
     else:
-        model = module("l1.model", "work/trainer_core/l1/model.py",
-                       "76438b632275593b953c4cb9094d80cbc58cc99069615153257affd1525ad6ab")
+        if args.arm in ATTENTION_ARMS:
+            model = module("l1.model", "work/trainer_core/l1/model.py",
+                           "39286db5e837bce2ee46a3b2620132dceb667960c167daa85db9f1fe5fd43699",
+                           "958fe953ce3b3e70d0431076333a9b034f029c57")
+        else:
+            model = module("l1.model", "work/trainer_core/l1/model.py",
+                           "76438b632275593b953c4cb9094d80cbc58cc99069615153257affd1525ad6ab")
         token_sha = TOKENIZER_SHA
         token_bytes = TOKENIZER.read_bytes()
         vocab = SimpleNamespace(size=4100, pad=0, bos=1, eos=2, lf=201)
@@ -179,8 +207,13 @@ def main():
     else:
         scorer = module("evidence_practice", "pkg-launch/experiments/evidence_practice.py",
                         "fab00e1e3c5f6119e17b54413d49bf5135c7812f41adebd77066791090556b4d")
-        panel = verify(read("studio", PANEL), scorer.VISITOR32)
-        prompts = [lm.tok_encode(r["prompt"]) for r in scorer.visitor_prompts(panel)]
+        parts = transfer_panels(scorer, args.panel)
+        if args.check_cpu:
+            prompts = []
+            for part, sha in parts.values():
+                rows = (scorer.visitor_prompts(part) if sha == scorer.VISITOR32
+                        else [json.loads(line) for line in part.splitlines()])
+                prompts.extend(lm.tok_encode(r["prompt"]) for r in rows)
     if args.check_cpu:
         with torch.inference_mode():
             out = lm._logits([prompts[0]])
@@ -205,7 +238,8 @@ def main():
             save(args.out, name, meta, dict(panel_sha256=PANELS[name][2], cap=40,
                                             answers=scorer.answers(lm, texts)))
     else:
-        save(args.out, "transfer", meta, scorer.transfer_answers(lm, panel, scorer.VISITOR32))
+        for name, (part, sha) in parts.items():
+            save(args.out, name, meta, scorer.transfer_answers(lm, part, sha))
 
 
 if __name__ == "__main__":
