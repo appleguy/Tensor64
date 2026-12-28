@@ -174,7 +174,7 @@ def rdram_budget(model, ref):
 
 
 def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", observe=None,
-           *, observe_wave=None):
+           *, observe_wave=None, pool_factory=Pool):
     m = layout(kind)
     ref = model_geometry(m,mib,3)
     mirror = ref["retained_head_B"]
@@ -188,7 +188,7 @@ def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", obser
         if case["case"] != pred["case"] or len(f) != len(a)-1:
             raise ValueError("position binding mismatch")
         fixed = calc(p,a,r,m,ref,cache_policy="frequent-rows",final_row_only=True)
-        pools = {size: Pool(slots) for size,slots in geo["pools"].items()}
+        pools = {size: pool_factory(slots) for size,slots in geo["pools"].items()}
         free = list(geo["forecast"])
         for label,stage in fixed.items():
             phase,idx = label.split(":")
