@@ -107,13 +107,40 @@ task automatic rp_observe(input int target);
     end
 endtask
 
+task automatic rp_trace_begin(input int rp_capture);
+    // Both controls issue the same number of PI writes. Only the
+    // recorder mode changes. 0x0b is the mixed-service guest's setting.
+    pw32(32'h1fff_001c, rp_capture ? 32'h540b_0000 : 32'h5400_0000);
+    pwr(32'h1fff_001e, 16'h6201);
+endtask
+
+task automatic rp_trace_finish(input int rp_capture);
+    logic [15:0] rp_status, rp_code, rp_value;
+    // Freeze and read back the real buffer through PI after scored work.
+    pwr(32'h1fff_001e, 16'h6202);
+    #1000;
+    prd(32'h1fff_001c, rp_status);
+    pwr(32'h1fff_001c, 16'h5400);
+    if (rp_status[15] != (rp_capture != 0) || rp_status[14:13] || rp_status[0] ||
+        rp_status[12:0] < 13'h0800 || rp_status[12:0] > 13'h1c00)
+        $fatal(1,"invalid or truncated capture %h",rp_status);
+    $display("TRSTATUS,%0d,%0d",rp_capture,rp_status);
+    for (int i=0; i<(int'(rp_status[12:0])-'h800)/2; i++) begin
+        prd(32'h1ffe_1000 + i*4, rp_code);
+        prd(32'h1ffe_1002 + i*4, rp_value);
+        $display("TRWORD,%0d,%0d,%0d,%0d",i,rp_code[15:13],rp_code[12:0],rp_value);
+    end
+    prd(32'h1fff_001c,rp_status);
+    if (rp_status !== 16'h0800 || fails || ram.viol)
+        $fatal(1,"recorder did not disarm cleanly %h",rp_status);
+endtask
+
 task replay_suite;
     string manifest, service_file;
     int f, n, start_pi, done_pi, before_poll, wrong0, total_bytes;
     int phase, bad_sd, bad_reads, bad_drive, empty, expected, wrong_case;
     int final_tick, serial, cost, until_tick, poll_floor;
     int rp_capture;
-    logic [15:0] rp_status, rp_code, rp_value;
     rp_capture = -1;
     if ($value$plusargs("RAM_TRACE=%d", rp_capture) && !(rp_capture inside {0,11}))
         $fatal(1,"unused trace configuration");
@@ -173,12 +200,7 @@ task replay_suite;
     rset(6, 0); rset(16, 3); n64_reset = 1; #5000; unlock(); arm(6);
     pw32(32'h1fff_0050, 32'h5353);
     for (int i=0; i<rp_n; i++) job(i,rp_base[i]);
-    // Both controls issue the same number of PI writes. Only the
-    // recorder mode changes. 0x0b is the mixed-service guest's setting.
-    if (rp_capture >= 0) begin
-        pw32(32'h1fff_001c, rp_capture ? 32'h540b_0000 : 32'h5400_0000);
-        pwr(32'h1fff_001e, 16'h6201);
-    end
+    if (rp_capture >= 0) rp_trace_begin(rp_capture);
     if (phase) #(phase*10);
     pw32(32'h1fff_0054, rp_n);
     rp_origin = cyc; rp_live = 1;
@@ -226,25 +248,7 @@ task replay_suite;
         dut.sd_list_inst.error || dut.collect_pending || dut.sd_dma_scb.busy || dut.sd_scb.dat_busy ||
         (!wrong_case && (rp_wrong || nbad)) || (wrong_case && (!rp_wrong || !nbad)))
         $fatal(1, "replay integrity mismatch");
-    // Freeze and read back the real buffer through PI after scored work.
-    if (rp_capture >= 0) begin
-        pwr(32'h1fff_001e, 16'h6202);
-        #1000;
-        prd(32'h1fff_001c, rp_status);
-        pwr(32'h1fff_001c, 16'h5400);
-        if (rp_status[15] != (rp_capture != 0) || rp_status[14:13] || rp_status[0] ||
-            rp_status[12:0] < 13'h0800 || rp_status[12:0] > 13'h1c00)
-            $fatal(1,"invalid or truncated capture %h",rp_status);
-        $display("TRSTATUS,%0d,%0d",rp_capture,rp_status);
-        for (int i=0; i<(int'(rp_status[12:0])-'h800)/2; i++) begin
-            prd(32'h1ffe_1000 + i*4, rp_code);
-            prd(32'h1ffe_1002 + i*4, rp_value);
-            $display("TRWORD,%0d,%0d,%0d,%0d",i,rp_code[15:13],rp_code[12:0],rp_value);
-        end
-        prd(32'h1fff_001c,rp_status);
-        if (rp_status !== 16'h0800 || fails || ram.viol)
-            $fatal(1,"recorder did not disarm cleanly %h",rp_status);
-    end
+    if (rp_capture >= 0) rp_trace_finish(rp_capture);
     pw32(32'h1fff_0050, 0);
     arm(0);
     $display("REPLAY_OK");

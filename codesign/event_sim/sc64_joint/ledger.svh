@@ -64,6 +64,10 @@ task ledger_suite;
     int start_at,wire_at,wire_end,first_stops,first_cmds;
     int prior,iteration,prefix,break_after,early_count,early_period;
     bit demand_only;
+    int capture;
+    capture=-1;
+    if ($value$plusargs("RAM_TRACE=%d",capture) && !(capture inside {0,11}))
+        $fatal(1,"invalid layer trace configuration");
     if (!$value$plusargs("LD=%s", fname)) $fatal(1,"missing layer");
     f = $fopen(fname,"r");
     if (!f) $fatal(1,"unreadable layer");
@@ -132,6 +136,7 @@ task ledger_suite;
             for (int k=0;k<rp_bytes[i];k+=2) ram.mem[(rp_addr[i]+k)/2]=rp_pattern(rp_src[i]+k);
     end
     rr_arm();
+    if (capture>=0) rp_trace_begin(capture);
     card.use_service = 1;
     nread=0; nbad=0; minfill=99; rp_origin=cyc; rp_live=1;
     $display("LSTART,%0d,%0d,%0d,%0d,%0d,%0d,%0d",rp_origin,ld_primed,rp_n,rp_count,
@@ -228,6 +233,7 @@ task ledger_suite;
         card.cmds-first_cmds != 2*(card.stops-first_stops) ||
         dut.sd_list_inst.error || dut.collect_pending || dut.sd_dma_scb.busy || dut.sd_scb.dat_busy ||
         dut.sd_scb.clock_stop || dut.sd_list_inst.carried) $fatal(1,"invalid layer completion");
+    if (capture>=0) rp_trace_finish(capture);
     pw32(32'h1fff_0050,0);
     arm(0);
     $display("LEDGER_OK");

@@ -196,8 +196,12 @@ def stem(bank, layer, mode):
     return f"{bank}_{layer.number:02}_{mode}"
 
 
-def run_layer(build, bank, layer, mode, break_after=None, *, demand_only=False, fault=None):
+def run_layer(build, bank, layer, mode, break_after=None, *, demand_only=False, fault=None, capture=None):
     inject = []
+    if capture is not None:
+        check(capture in (0,11) and bank.startswith(f"trace{capture}_") and fault is None
+              and mode=="off", "invalid trace control")
+        inject=[f"+RAM_TRACE={capture}"]
     if fault is not None:
         job, sector, kind = fault
         check(bank.startswith("repair_") and mode=="off" and break_after is None and not demand_only

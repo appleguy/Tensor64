@@ -16,10 +16,15 @@ def source(file):
     chain = os.environ.get("SC64_FOLLOW") == "1"
     timed_return = os.environ.get("SC64_RETURN") == "1"
     ledger = os.environ.get("SC64_LEDGER") == "1"
-    stock = ledger and not chain
+    original_list = ledger and not chain
     if file.name != "tb_chip.sv":
         data = original_source(file)
-        if stock:
+        if original_list:
+            # Preserve the original SD / SDRAM logic with either recorder.
+            if option.startswith("state-"):
+                data = capacity.modify(file.name,data.decode(),option).encode()
+            if os.environ.get("SC64_DQ_PADS"):
+                data = capacity.dq_pads(file.name,data,tail.change)
             # CMD17 ring priming generates no stops. With no carried
             # commands, service[stops] is exactly the descriptor ordinal.
             if file.name == "sd_model.sv":
@@ -82,7 +87,7 @@ end
             replay_suite();
             $finish;
         end else """ + call.lstrip())
-    if stock:
+    if original_list:
         tb = tail.change(tb, '    task job(input int e,', """    int follow_mode = 0;
     int joins = 0;
     initial void'($value$plusargs("FOLLOW=%d", follow_mode));
@@ -164,9 +169,11 @@ if __name__ == "__main__":
         if "--ledger" in sys.argv:
             if "--replay" not in sys.argv:
                 sys.exit("Ledger requires --replay")
-            if "--follow" not in sys.argv and ("SC64_DQ_PADS" in os.environ
-                    or ("--capacity" in sys.argv and sys.argv[sys.argv.index("--capacity")+1] != "stock")):
-                sys.exit("Original ledger uses stock gateware")
+            if "--follow" not in sys.argv:
+                option = sys.argv[sys.argv.index("--capacity")+1] if "--capacity" in sys.argv else "stock"
+                if option not in ("stock", "state-decode", "state-decode-short") or (
+                        option=="stock" and "SC64_DQ_PADS" in os.environ):
+                    sys.exit("Original list requires stock or the SD-state recorder")
             sys.argv.remove("--ledger")
             os.environ["SC64_LEDGER"] = "1"
         if "--follow" in sys.argv:
