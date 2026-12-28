@@ -81,7 +81,10 @@ def main():
     for name in ("prior","panel","source","controls","out"):
         parser.add_argument(name,type=Path)
     parser.add_argument("--policy",default="posted611")
+    parser.add_argument("--against",nargs="+",default=(),help="rebase other schedules on identical signed strips")
     args=parser.parse_args()
+    if set(args.against)&{"fixed","legacy","strips","dual",args.policy}:
+        parser.error("choose distinct predecessor schedules")
     prior,panel=read(args.prior),read(args.panel)
     heads,metrics=calibrate(prior,panel)
     priced=heads["32000"]
@@ -96,14 +99,17 @@ def main():
         for arm in ("dual","strips"):
             out=replace_trace(trace,original,priced[arm])
             write(args.out,f"trace-{reader}-{arm}.json",out)
+        for kind in args.against:
+            alt=read(args.source/f"trace-{reader}-{kind}.json")
+            write(args.out,f"trace-{reader}-{kind}.json",replace_trace(alt,original,priced["strips"]))
         for donor,cases in data["results"].items():
             base=cases[args.policy]
             full=base["requests"]["full"]["turns"]
             per_arm={}
-            for kind in ("fixed",args.policy):
+            for kind in ("fixed",*args.against,args.policy):
                 before=cases[kind]["requests"]["full"]["turns"]
-                for arm in (("strips",) if kind=="fixed" else ("dual","strips")):
-                    name="fixed" if kind=="fixed" else arm
+                for arm in (("dual","strips") if kind==args.policy else ("strips",)):
+                    name=arm if kind==args.policy else kind
                     rows=[replace_turn(t,original,priced[arm]) for t in before]
                     score=packet.totals(rows,data["grade"])
                     expected=cases[kind]["summary"]["step_ms"]+priced[arm]["ms"]-original["ms"]
@@ -115,9 +121,13 @@ def main():
                     metrics.update({f"{reader}_{donor}_{name}_{k}":v for k,v in values.items()})
                     per_arm[name]=dict(summary=values,turns=rows)
             comparisons={}
-            for name,before in (("fixed",per_arm["fixed"]["turns"]),("dual",per_arm["dual"]["turns"]),
-                                ("legacy",full)):
+            for name in ("fixed","dual","legacy",*args.against):
+                before=full if name=="legacy" else per_arm[name]["turns"]
                 report=contrast(before,per_arm["strips"]["turns"],judgments["v6-"+reader]["cases"])
+                if name in args.against:
+                    matched=base["contrasts"].get(name)
+                    if matched and abs(report["summary"]["mean_ms"]-matched["summary"]["mean_ms"])>1e-6:
+                        raise ValueError("common terminal substitution changed the matched gain")
                 comparisons[name]=report
                 metrics.update({f"{reader}_{donor}_vs_{name}_{k}":v for k,v in report["summary"].items()})
             results[reader]["donors"][donor]=dict(arms=per_arm,contrasts=comparisons)
