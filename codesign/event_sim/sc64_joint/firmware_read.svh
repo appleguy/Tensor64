@@ -4,6 +4,7 @@
 // SD windows. The optional FWJOIN fixture defers payload PI to the CFG reply.
 bit fw_stage_only, fw_pairing;
 int fw_pi_slot, fw_sd_slot, fw_payload_words, fw_payload_at;
+int fw_pi_bias=0;
 bit fw_live, fw_sdram, fw_dma, fw_dat;
 int fw_ack, fw_last_ack, fw_last_store, fw_words, fw_rx, fw_last_rx;
 int fw_dma_end, fw_dat_end, fw_peak, fw_stop;
@@ -150,7 +151,7 @@ task automatic fw_bus(input int id,input int offset,input int lba,input int coun
         2: begin lat=40; pwd=0;  pgs=15; rls=0; pi_addr=32'h12000000; end
         default: $fatal(1,"unknown payload mode");
     endcase
-    if (fast) pi_addr+=fw_pi_slot*131072;
+    if (fast) pi_addr+=fw_pi_slot*131072+fw_pi_bias;
     fw_payload_words=0;
     low=-1;
     ready=cyc;
@@ -316,7 +317,9 @@ task automatic fw_suite();
     if (!$value$plusargs("FWREPS=%d",fw_repeat)) fw_repeat=4;
     if (fw_lat<1 || fw_lat>100000 || fw_repeat<1 || fw_repeat>4) $fatal(1,"bad controls");
     card.lat=fw_lat;
-    if ($test$plusargs("FWCANCEL")) begin
+    if ($test$plusargs("FWREADER=")) begin
+        fr_suite();
+    end else if ($test$plusargs("FWCANCEL")) begin
         fa_suite();
     end else if ($test$plusargs("FWPAIR=")) begin
         fw_pair_suite();
