@@ -102,6 +102,8 @@ def decode(name, text):
                 or bool(status & (1<<30)) != failure or (a["fault"] >= 0) != failure
                 or (failure and not a["tail"] < a["fault"] <= a["idle"])
                 or (not failure and a["bad_dq"]) or a["commands"] != 2*a["stops"]
+                or a["visits"] != 3552*(a["stops"]+a["joins"])
+                or a["stops"]+a["joins"] != a["retired"]-retired+int(failure)
                 or (a["joins"] and (index or not cfg["hint"]))
                 or phase != dict(sample=index, mode=mode, period=40 if mode==2 else 20,
                                  age=30 if mode==2 else 20)):
@@ -140,7 +142,8 @@ def decode(name, text):
     if (used != len(writes) or emitted != len(reads) or end["wrong"] or end["bad"]
             or ack != end["words"]*2 or ack != end["ack"] or retired != end["retired"]
             or emitted != end["pieces"] or (len(attempts)==1 and retired<2)
-            or bool(end["transitions"]) != (cfg["ps"] > 8000)):
+            or bool(end["transitions"]) != (cfg["ps"] > 8000)
+            or (attempts[0]["retired"] > 0 and attempts[0]["pi_writes"] == 0)):
         raise ValueError("bad consumer total")
     return dict(config=cfg, attempts=attempts, pi=reads, sd=writes,
                 switches=switches, phases=phases, end=end)

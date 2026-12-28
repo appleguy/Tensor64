@@ -73,4 +73,32 @@ A rejected descriptor may already have written bad data. The expected negative c
 PYTHONPATH=. python3 -B -m unittest codesign.event_sim.sc64_joint.test_return codesign.event_sim.sc64_joint.test_space
 ```
 
+## Limit the timing change to shared lists
+
+Use `--list25` in place of `--sample25` for both the simulator and PAR-only driver. This latches the selection at DAT read start. A normal MCU command or a nonsharing list retains the original sample. Keep `--return-study` on the simulator. For retry logs, add `+STOPFIRST` to each invocation and `--stop-first` to the retry reducer to check that SD clock is off before each selection and restore. This models the controller's SPI clock setter, with a test-only host deciding when to retry.
+
+Run the 25 MHz abort test in a compiled `--list25` directory. Keep the existing 50 MHz disarm controls as a separate run. For the new control, the reducer expects one observation per shared read, locked MCU read and nonsharing rearm, in that order.
+
+```sh
+./Vtb_chip +DIGEST=/dev/null +LIMIT=125000000 +FOLLOW=4 +SAFE_TEST +SAFE25 > "$LOG/safe25.log"
+# In the analysis checkout
+PYTHONPATH=. python3 -B -m codesign.event_sim.sc64_joint.return_study "$LOG" "$PATHS" --safe25
+```
+
+## Observe a split PI transfer during a failed SD read
+
+Build with `--capacity decode --replay --follow --return-study --list25`. In the project checkout, run the shared driver on the native build. Set `$B` to its absolute build path. To compare the shorter buffer set `$SHORT` to a second build with `decode-short` in place of `decode`. Use a fresh path for the reference JSON. The repeat report contains only differing cases and all aggregate metrics.
+
+```sh
+export PYTHONPATH=.
+P=codesign.event_sim.sc64_joint.seam
+python3 -B -m "$P" "$B" --run
+python3 -B -m "$P" "$B" > "$REFERENCE"
+python3 -B -m "$P" "$SHORT" --run
+python3 -B -m "$P" "$SHORT" --match "$REFERENCE"
+python3 -B -m unittest codesign.event_sim.sc64_joint.test_seam
+```
+
+[seam.py](seam.py) builds two fills from the stable213 plan and runs 17 fixed cases. The actual address cuts are retained. Their pairing, synthetic physical contiguity, request order and 17,508-clock per-command charge are experimental controls. The card drive can be delayed for all reads or split by DAT0 from the second job onward. The extra delay persists across any retry. `SEAMTRY.pi_writes` counts SDRAM writes during a PI read burst. `SEAMSD.dma` and `commit` are last DMA ACK and last write, `head` is retirement, and `poll` and `visible` bound the successful read of HEAD. A negative observation was absent. `SEAMPI.ack` advances only after an entire PI piece has returned. It is a bus completion proxy, without a guest-side join. The new attempt's raw HEAD is local to the republished list. The normalized `seen` and `retired` fields include retained work. A second failure stays in error without consuming a speculative suffix.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
