@@ -197,6 +197,27 @@ def test_activation_carry_joins_before_setup_and_does_not_double_charge(down, sc
     assert sum(terms[:len(p.TERMS)]) == elapsed
 
 
+def test_first_down_requires_the_measured_payload_and_observed_head():
+    from codesign.event_sim.v6_resource_trace import detail, validate
+    for down,scale,width in ((288,1.59,18944),(420,1.35,26880)):
+        port=ActivationCarry(21_000,74,110,50,gate_check=True,measured_bytes=width)
+        plan=ExpertPrep(down_activation=20_000,q6_setup=100 if down==420 else 0,
+                          activation_carry=port)
+        (elapsed,terms,last,_),trace=prep_replay(down,plan,dat_scale=scale)
+        assert terms[-2:]==(3,2)
+        wrong=replace(plan,activation_carry=replace(port,measured_bytes=width-16))
+        rejected,_=prep_replay(down,wrong,dat_scale=scale)
+        assert rejected[1][-4:]==(0,0,0,0)
+        row=dict(layer=0,keys=trace["keys"],early_jobs=trace["early_jobs"],cursor=trace["first_early"],
+                 terminal_window=last,expert_count=elapsed,controller_count=0,
+                 embedded_prep=sum(t["end"]-t["start"] for t in trace["prep"]),
+                 components=dict(zip(p.TERMS,terms)))
+        spans,waits=[],[]
+        detail(dict(trace,layer=0,controller_count=0),row,0,spans,waits)
+        validate(dict(ticks=elapsed,spans=spans,waits=waits))
+        assert sum("before down activation" in t[3] for t in spans)==3
+
+
 def test_activation_carry_already_joined_is_an_exact_noop():
     quiet = ExpertPrep(down_activation=20_000)
     trial = replace(quiet, activation_carry=ActivationCarry(30_000, 74, 110, 50, gate_check=True))

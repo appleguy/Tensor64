@@ -42,12 +42,15 @@ class ActivationCarry:
     lead: int
     join: int
     gate_check: bool = False
+    measured_bytes: int | None = None
 
     def __post_init__(self):
         if (any(type(cost) is not int or cost < 0 for cost in
                 (self.active, self.to_len, self.lead, self.join))
                 or not self.active or self.to_len > self.lead
-                or type(self.gate_check) is not bool):
+                or type(self.gate_check) is not bool
+                or (self.measured_bytes is not None and
+                    (type(self.measured_bytes) is not int or self.measured_bytes <= 0))):
             raise ValueError("invalid activation carry calibration")
 
 
@@ -582,7 +585,9 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 if carry is not None and (ready >= need or (carry.gate_check and need <= sent)):
                     part = next((k for k, p in enumerate(parts)
                                  if not done[i] & (1<<k) and p[3] == ack[rank]), None)
-                    if part is not None and (resident is None or not is_resident(i,part)):
+                    if (part is not None and (resident is None or not is_resident(i,part))
+                            and (carry.measured_bytes is None or
+                                 (len(parts)==1 and parts[part][1]==carry.measured_bytes and transport is None))):
                         if ready < need:
                             stats["gate_checks"] += 1
                             poll(gate_need=need)

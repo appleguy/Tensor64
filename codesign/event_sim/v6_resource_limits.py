@@ -378,6 +378,7 @@ def layer_price(row,i,position,costs):
     parts={"expert_"+k:c[k] for k in TERMS}
     if "embedded_prep" in row:
         early=row["early_activation"]
+        prep+=c.get("activation_prep_delta",0)
         if (early not in (0,costs["gate4_act"]) or row["embedded_prep"]!=prep+switches-early
                 or parts["expert_host_gap"]<row["embedded_prep"]):
             raise ValueError("expert input or IMEM price disagrees with physical clocks")
@@ -528,7 +529,7 @@ def one_arm(result,positions,discovery,endpoints,physical,costs,paired,mix,fixed
 
 def replay(ledger,*,physical,costs,discovery,line_rates,positions,lengths,endpoints,fixed,mix,
            paired=None,stream_panel=None,head_panel=None,detail=None,release="logical",
-           projection_clock=None,signed_panel=None):
+           projection_clock=None,signed_panel=None,activation_panel=None):
     policies=policies_for(projection_clock)
     if signed_panel:
         projection.panel(signed_panel,"v6-signed-pi")
@@ -589,6 +590,12 @@ def replay(ledger,*,physical,costs,discovery,line_rates,positions,lengths,endpoi
         if signed_panel and key.split("/")[-1] in ("signed-s","signed-d"):
             prep=signed_panel["details"]["dn6/signed"]["prep"]
             rates=dict(costs,dn6_setup=prep["setup"],dn6_act=prep["act"])
+        if activation_panel:
+            if (activation_panel["rom_zhash"]!=PINS["v6-activation-carry"]
+                    or activation_panel["evidence"]!="MEASURED-PHYS"
+                    or not stream_panel or not signed_panel or key.split("/")[-1]!="signed-d"):
+                raise ValueError("V6AD requires matched signed down packets")
+            rates=dict(rates,**{dn+"_act":activation_panel["clocks"][dn]["serial"] for dn in ("dn4","dn6")})
         results[key] = one_arm(result,positions,discovery,endpoints,physical,rates,paired,mix,fixed,
                                line_rates,trace,head_panel,engines[d],policies)
         results[key]["dn6_prep"]={k:rates[k] for k in ("dn6_setup","dn6_act")}

@@ -19,6 +19,22 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_activation_order_keeps_only_matched_steady_ports(self):
+        from scripts.test_v6_activation_carry import TARGET,receipt,runner
+        from .v6_stream_price import activation_panel,PINS
+        self.assertEqual(PINS[TARGET],runner.IMAGES[TARGET][1])
+        rows=runner.logs.verify(TARGET,receipt())
+        obs=activation_panel(rows)
+        self.assertEqual(obs["clocks"]["dn4"]["carry"],dict(to_len=40,lead=70,active=600,join=35))
+        self.assertEqual(obs["clocks"]["dn6"]["cautious"],dict(to_len=50,lead=80,active=600,join=95))
+        self.assertEqual([x["ids"] for x in obs["details"]["dn6"]["pairs"] if x["included"]],
+                         [[11,10],[12,13],[15,14]])
+        rows["cases"][12]["bytes"]=18944
+        with self.assertRaises(ValueError):
+            activation_panel(rows)
+        with self.assertRaises(ValueError):
+            activation_panel(runner.logs.verify(TARGET,receipt(False)))
+
     def test_v6y_spaced_is_one_input(self):
         from scripts.test_v6_value_q8 import runner,receipt
         from .v6_stream_price import value_multi_panel,PINS

@@ -13,6 +13,9 @@ class Slates(unittest.TestCase):
         setup=dict(stream_panel=dict(details=dict(gate4=dict(prep=gate),dn4=dict(prep=down))),
                    signed_panel=dict(details={"dn6/signed":dict(prep=signed)}))
         rates=dict(gate4_act=100,gup4_act=777,gate4_setup=9,dn4_act=66,dn6_act=81,dn6_setup=12,combine=15)
+        port=dict(active=70,to_len=20,lead=29,join=31)
+        setup["activation_panel"]=dict(clocks={dn:dict(serial=price,bytes=n,carry=port,cautious=port)
+                                                for dn,price,n in (("dn4",66,18944),("dn6",81,26880))})
         for policy in e.PREP_CASES:
             get,early=e.prep_plan(setup,policy)
             self.assertEqual(e.release_for(policy),"stage611")
@@ -24,6 +27,10 @@ class Slates(unittest.TestCase):
                 i=e.DOWNS.index(down)
                 position="x",1,3,45,[(1,2,3,4)]*12
                 parts=dict.fromkeys(e.p.TERMS,0)
+                if plan.activation_carry:
+                    self.assertEqual(plan.activation_carry.gate_check,policy!="carry611")
+                    parts["activation_prep_delta"]=port["active"]-plan.down_activation
+                    activation+=parts["activation_prep_delta"]
                 embedded=activation+code-early
                 parts.update(host_gap=embedded+32)
                 row=dict(id="x",step=1,layer=i,keys=[1,2,3,4],components=parts,expert_count=embedded+35,

@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "v6-activation-carry": "106137c38e3847bb51493b9857a387b33ca899d5364daf2ad33063fcc56e1269",
     "haidass-qkv-reuse": "2743135e375d564e6a52e05265dc152035e73b97bbab8d27a893017b5baa068c",
     "v6-head-signed-stream": "eadabda3a2b201a4149d16d1feeb772cfe631f50966153f018bbfe059ef1dc93",
     "v6-head-pipeline": "20120fec75aff7054cf6894ef5d15c137ee28a8108df144efccb3bac7777533d",
@@ -964,9 +965,49 @@ def signed_stream(r):
                       "from steady medians. Tail measured only on d. IMEM upload outside CASE.")
 
 
+def activation_panel(r):
+    """V6AD brackets only. Keep the complete wall contrast separate from reusable ports."""
+    cases=r["cases"]
+    if (r["terminal"]!="V6AD,END,mode=image_c,cases=16,errors=0,restored=1"
+            or len(cases)!=16 or r["warmup_ids"]!=[0,1,8,9]):
+        raise ValueError("need both measured V6AD panels")
+    metrics,details,clocks={},{},{}
+    for start,shape,n in ((0,4,18944),(8,6,26880)):
+        tag="dn"+str(shape)
+        rows=cases[start:start+8]
+        for j,(row,arm) in enumerate(zip(rows,"saassaas",strict=True)):
+            if ((row["id"],row["shape"],row["arm"],row["warm"],row["bytes"],row["wr_len"])
+                    !=(start+j,shape,arm,int(j>=2),n,n-1) or not row["check"]["ok"]
+                    or row["wall"]!=row["offsets"]["end"] or row["join"]!=row["wait"]+row["clear"]):
+                raise ValueError("wrong V6AD pairing, width or closure")
+        pairs=((0,1),(3,2),(4,5),(7,6))
+        paired=deltas(rows,("wall","prep","wait","clear","to_len"),pairs)
+        s=[rows[i] for i,j in pairs[1:]]
+        a=[rows[j] for i,j in pairs[1:]]
+        def med(field):
+            return median(x[field] for x in a)
+        timing=dict(active=med("prep"),to_len=med("to_len"),lead=med("lead"),join=med("clear"))
+        entry=median(x["offsets"]["issue_start"] for x in a)
+        # Pessimistic sensitivity. Charge the entry and the entire first status
+        # observation outside the donor wire, even when some can be hidden.
+        extra=med("pre_poll")+median(x["wait"] if not x["join_busy"] else 0 for x in a)
+        cautious=dict(timing,to_len=timing["to_len"]+entry,lead=timing["lead"]+entry,
+                      join=timing["join"]+extra)
+        serial=median(x["prep"] for x in s)
+        clocks[tag]=dict(serial=serial,bytes=n,carry=timing,cautious=cautious)
+        details[tag]=dict(paired,entry=entry,extra=extra,observed=a,serial=s)
+        metrics.update({tag+"_"+k:v for k,v in dict(timing,serial=serial,
+            active_busy=sum(x["join_busy"] for x in a),wait=med("wait"),
+            saved_count=paired["median"]["wall"],saved_ms=paired["median"]["wall"]/C,
+            wins=sum(x["wall"]>0 for x in paired["pairs"][1:])).items()})
+    return dict(metrics=metrics,clocks=clocks,details=details)
+
+
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="haidass-qkv-reuse":
+    if mode=="v6-activation-carry":
+        result=activation_panel(r)
+    elif mode=="haidass-qkv-reuse":
         result=qkv_reuse(r)
     elif mode=="v6-head-signed-stream":
         result=signed_stream(r)

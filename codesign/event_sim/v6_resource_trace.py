@@ -79,6 +79,7 @@ def detail(layer,row,offset,spans,waits):
     ready={r["start"]:r["head"] for r in polls}
     timeline=layer["events"]
     window={p["issue"]:p for p in layer["pi"]}
+    overlap={(p["band"],p["part"]):p for p in layer["pi"] if p.get("overlap")=="activation"}
     previous=0
     delay=0
     for i,event in enumerate(timeline):
@@ -106,6 +107,25 @@ def detail(layer,row,offset,spans,waits):
                 emit(a,b,"host_fixed","Unclassified host interval")
         elif kind=="gate":
             emit(a,b,"cpu",f"rank {args[0]} activation gate")
+        elif kind in ("pi_issue","pi_wait","pi_join"):
+            part=overlap[tuple(args)]
+            tag=f'B{part["band"]} · {part["size"]} B · first down projection'
+            if kind=="pi_issue":
+                if (part["issue_span"]!=[a,b] or a<previous or part["head"]<part["required_head"]
+                        or part["issue"]!=a or part["activation"][0]!=b):
+                    raise ValueError("invalid first-down issue")
+                previous=part["joined"]
+                emit(a,b,"cpu","Issue "+tag)
+                emit(*part["wire"],"pi",tag+" during activation preparation")
+            elif kind=="pi_wait":
+                if a!=part["activation"][1] or b!=part["wire"][1]:
+                    raise ValueError("first-down wire mismatch")
+                blocked(a,b,"cpu",tag,"pi","Activation ready before PI",part["joined"],
+                        "modeled wire endpoint",ack=part["ack"])
+            else:
+                if part["join_span"]!=[a,b] or part["joined"]!=b:
+                    raise ValueError("invalid first-down join")
+                emit(a,b,"cpu",f'PI join · ACK {part["ack"]} B')
         elif kind in ("sync","carry"):
             part=window[a]
             tag=f'B{part["band"]} · {part["size"]} B · {part["cart_owner"]} · slot {part["slot"]}'
@@ -130,6 +150,8 @@ def detail(layer,row,offset,spans,waits):
             emit(a,b,"cpu",f'Publish {args[1]} SD jobs')
         elif kind.startswith("read_") or kind=="idle":
             need=" / need "+str(groups[a][1]) if a in groups else ""
+            if kind=="read_gate":
+                need=f' / need {event["required_head"]} before down activation'
             emit(a,b,"cpu",f"Observed HEAD {ready[a]}{need}")
         elif kind!="end":
             raise ValueError(f"unknown scheduler event {kind}")

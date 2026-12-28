@@ -69,6 +69,12 @@ def facts(d,donor):
                  expert_ms=sum(v for k,v in w.items() if k.startswith("expert_"))+w["controller"],
                  activation_ms=w["activation"],image_ms=w["code"],posts_ms=w["early_publish"],
                  service_floor_ms=reserve["ideal_with_separate_head_ms"])
+    for tag in ("dn4","dn6"):
+        for term in ("activation","gate_checks","gate_ready","activation_prep_delta"):
+            field=tag+"_"+term
+            if field in total:
+                metrics[field]=total[field]
+                metrics[field+"_per_step"]=total[field]/n
     return arm,decoded,metrics
 
 

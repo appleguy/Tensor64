@@ -18,7 +18,7 @@ from pathlib import Path
 from . import v6_broad_experts as broad, v6_packed_replay as p
 from . import v6_resource_limits as joined, v6_resource_run as runner
 from . import v6_projection as projection, v6_trace
-from .v6_pi_lookahead import ExpertPrep
+from .v6_pi_lookahead import ActivationCarry, ExpertPrep
 from .v6_schedule import LAYERS, SECTOR, MS
 
 POLICIES = ("fixed", "one", "two", "short1", "short2", "round", "front", "all")
@@ -38,7 +38,8 @@ FUSED=("fused","aligned-fused",*p.v6c.STAGED)
 WIDE=("wide","wide3","wide4","tablewide","aligned","fused","aligned-fused",*p.v6c.STAGED)
 SLAB=256
 POOL=p.px.SLATE
-PREP_CASES={"posted611":"stage611","eager611":"stage611"}
+HOT_CASES=("hot611","carry611","probe611","cautious611")
+PREP_CASES=dict.fromkeys(("posted611","eager611",*HOT_CASES),"stage611")
 
 
 def pieces(layer,key,start,stop,lazy,edges=WARM):
@@ -276,9 +277,18 @@ def prep_plan(setup,case):
     gate=active["gate4"]["prep"]
     signed=setup["signed_panel"]["details"]["dn6/signed"]["prep"]
     early=gate["act"] if case=="eager611" else 0
-    plans={down:ExpertPrep(normalized=gate["act"]-early,q4_setup=gate["setup"],
-                           down_activation=dn["act"],q6_setup=dn["setup"] if down==420 else None)
-           for down,dn in ((288,active["dn4"]["prep"]),(420,signed))}
+    plans={}
+    for down,dn in ((288,active["dn4"]["prep"]),(420,signed)):
+        serial,port=dn["act"],None
+        if case in HOT_CASES:
+            clock=setup["activation_panel"]["clocks"]["dn4" if down==288 else "dn6"]
+            serial=clock["serial"]
+            if case!="hot611":
+                port=ActivationCarry(**clock["cautious" if case=="cautious611" else "carry"],
+                                     gate_check=case!="carry611",measured_bytes=clock["bytes"])
+        plans[down]=ExpertPrep(normalized=gate["act"]-early,q4_setup=gate["setup"],
+                               down_activation=serial,q6_setup=dn["setup"] if down==420 else None,
+                               activation_carry=port)
     return plans.__getitem__,early
 
 
@@ -303,6 +313,8 @@ def visits(case,donor,names):
     prior=data["owner"]
     lazy=prior[1]
     prep,early_act=prep_plan(data["decode"],case)
+    with_port=prep is not None and prep(288).activation_carry is not None
+    term_names=FIELDS+p.ACTIVATION_TERMS if with_port else FIELDS
     case=PREP_CASES.get(case,case)
     policy=release_for(case)
     # Layer zero retains the original single-page job cuts. Its temporary
@@ -346,7 +358,10 @@ def visits(case,donor,names):
                 down=DOWNS[layer]
                 args=down,depths,phase,0,(0,0,0,0),owners,0,0
                 elapsed,terms,last=run(*args)
-                fields=dict(zip(FIELDS,terms,strict=True))
+                fields=dict(zip(term_names,terms,strict=True))
+                if with_port:
+                    projection_tag="dn4" if down==288 else "dn6"
+                    totals.update({projection_tag+"_"+k:fields[k] for k in p.ACTIVATION_TERMS})
                 if case in p.v6c.STAGED:
                     fresh=sum(edges[q+1]-edges[q] for k,q in slate if k in keys)
                     prefix=sum(WARM[pages[k]] for k in keys)
@@ -368,7 +383,7 @@ def visits(case,donor,names):
                 if prep is not None:
                     plan=prep(down)
                     row.update(early_activation=early_act,
-                               embedded_prep=plan.normalized+4*plan.down_activation+plan.q4_setup+
+                               embedded_prep=plan.normalized+4*plan.down_activation+fields.get("activation_prep_delta",0)+plan.q4_setup+
                                    (3*plan.q4_setup+4*plan.q6_setup if plan.q6_setup is not None else 0))
                 if (sum(fields[k] for k in p.TERMS)!=elapsed or last!=ref["terminal_window"]
                         or fields["pi_bytes"]!=ref["components"]["pi_bytes"]):
@@ -409,7 +424,10 @@ def schedule(task):
                 cohort=names,training_prompts=data["training_prompts"],route_source=data["path"],
                 position_index=[r[:2] for r in data["decode"]["positions"]],
                 results={key:dict(result,arm="retain38",donor=donor)})
-    decoded=joined.replay(ledger,**data["decode"],detail=detail,release=release)
+    options=dict(data["decode"])
+    if case not in HOT_CASES:
+        options.pop("activation_panel",None)
+    decoded=joined.replay(ledger,**options,detail=detail,release=release)
     if "decode_value" in decoded["projection"]:
         # Match common layout and numerics exactly. Keep the stage-specific
         # call in a separate field, just like prompt_value in the prefill.
@@ -486,6 +504,8 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,deco
                  signed_panel=read(packet/"active/score.json"),stream_panel=read(root/"banks/active/score.json"),
                  projection_clock=projection.calibration(read(root/"body/score.json"),"s",read(panel),impl,
                                                          long_first=True))
+    if set(cases).intersection(HOT_CASES):
+        setup["activation_panel"]=read(root/"early/folded/slots/prep/carry/activation/score.json")
     reference=json.loads(gzip.decompress((root/"decode/packet"/f"decode-{tag}.json.gz").read_bytes()))
     if panel4:
         setup["projection_clock"]=projection.with_router(
