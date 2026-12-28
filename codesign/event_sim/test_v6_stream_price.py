@@ -30,6 +30,20 @@ class Stream(unittest.TestCase):
         with self.assertRaises(ValueError):
             early_router_panel(obs)
 
+    def test_haidass_family(self):
+        from scripts.test_haidass_acc_family_log import TARGET,receipt,runner
+        from .v6_stream_price import haidass_family
+        rows=runner.logs.verify(TARGET,receipt())
+        panel=haidass_family(rows)
+        self.assertEqual(panel["metrics"]["words"],19200)
+        for i,s in enumerate("wml"):
+            pairs=panel["paired"][s]["pairs"]
+            self.assertEqual([x["included"] for x in pairs],[False,True,True,True,True])
+            self.assertEqual(pairs[-1]["ids"],[10*i+8,10*i+9])
+        rows["cases"][13]["io"]["pi0"]|=1
+        with self.assertRaises(ValueError):
+            haidass_family(rows)
+
     def test_haidass_acc(self):
         from scripts.test_haidass_acc_log import TARGET,receipt,runner
         from .v6_stream_price import haidass_panel

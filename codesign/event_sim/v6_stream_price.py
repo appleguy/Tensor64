@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "haidass-acc-family": "f3951e89be59eacd6c73a4843163ff29a9f4cf1758edfafd3f2f126e314b36ba",
     "v6-early-router": "c15553c338a6ba05a25e5dfea3b63b63798d2a587a17418dc48f7a5b1b1dec2f",
     "haidass-acc": "d0ab7eb23e52f7e83e15a793bcc944a0eef0da907d530e98b8cdcb9972644b01",
     "v6-consumer-stream": "41e21f55b7a88e78daa11bc0d5d13ff1b3412c764286727e08358c9b69887a25",
@@ -527,6 +528,48 @@ def haidass_panel(r):
                       "long-K measurement or whole-request timing.")
 
 
+def haidass_family(r):
+    """Only use commands with the same input, output, placement and PI scope."""
+    rows=r["cases"]
+    warm=[0,1,10,11,20,21]
+    if (r["terminal"]!="HAF,END,shapes=3,cases=30,errors=0,pi_idle=1"
+            or len(rows)!=30 or r["warmup_ids"]!=warm
+            or r["measured_ids"]!=[i for i in range(30) if i not in warm]):
+        raise ValueError("incomplete HAF panel")
+    shapes=(("w",512,224,90176,417),("m",512,192,77312,358),("l",1664,64,81728,338))
+    terms=("setup","submit","wait","total")
+    clocks,paired,metrics={},{},{}
+    for idx,(plan,shape) in enumerate(zip(r["plans"],shapes,strict=True)):
+        name,k,n,sp,requests=shape
+        if (tuple(plan[h] for h in ("shape","k","outputs","sp_bytes","requests"))!=shape
+                or plan["rows"]!=4 or plan["bytes"]!=k*n*129//256):
+            raise ValueError("changed HAF workload")
+        block=rows[10*idx:10*idx+10]
+        for j,(arm,c) in enumerate(zip("ababbabaab",block,strict=True)):
+            st=c["stamp"]
+            t=[(st[h]-st["setup0"])%2**32 for h in ("setup0","setup1","sp0","issued","sp1")]
+            if (c["id"]!=10*idx+j or c["shape"]!=name or c["arm"]!=arm or c["warmup"]!=int(j<2)
+                    or any(a>=b for a,b in zip(t,t[1:])) or t[-1]>=2**31
+                    or [c[h] for h in terms]!=[t[1],t[3]-t[2],t[4]-t[3],t[4]-t[2]]
+                    or (c["io"]["pi0"]|c["io"]["pi1"])&3
+                    or c["check"]["ok"]!=1 or c["check"]["words"]!=n*4):
+                raise ValueError("bad HAF command, interval or PI observation")
+        clocks[name]={arm:{h:median(c[h] for c in block[2:] if c["arm"]==arm) for h in terms}
+                      for arm in "ab"}
+        d=paired[name]=deltas(block,terms,[(0,1),(2,3),(5,4),(7,6),(8,9)])
+        gain=d["median"]["total"]
+        metrics.update({f"{name}_{arm}_{h}_count":v for arm,dct in clocks[name].items()
+                        for h,v in dct.items()})
+        metrics.update({name+"_saved_count":gain,name+"_saved_us":gain*1e6/HZ,
+                        name+"_positive_pairs":sum(p["total"]>0 for p in d["pairs"] if p["included"]),
+                        name+"_saved_low":d["ranges"]["total"][0],name+"_saved_high":d["ranges"]["total"][1]})
+    metrics["words"]=sum(c["check"]["words"] for c in rows)
+    return dict(cases=rows,plans=r["plans"],clocks=clocks,paired=paired,metrics=metrics,
+                estimator="Each shape has one initial AB pair then ABBA BAAB. Report paired A minus B.",
+                scope="SP submit through drain with PI idle at both boundaries. IMEM setup separate. "
+                      "One placement per four-row command. No concurrent transfer timing.")
+
+
 def early_router_panel(r):
     """All command inputs are cold, including the mirrored first pair."""
     rows=r["cases"]
@@ -567,6 +610,8 @@ def score(receipt):
     mode,r=validated(receipt)
     if mode=="v6-early-router":
         result=early_router_panel(r)
+    elif mode=="haidass-acc-family":
+        result=haidass_family(r)
     elif mode=="haidass-acc":
         result=haidass_panel(r)
     elif mode in ("v6-value-rsp","v6-value-a12"):
