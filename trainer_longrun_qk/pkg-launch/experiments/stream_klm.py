@@ -25,6 +25,8 @@ PROSE64 = "2ab5545e1fa8296b8195bc11004cb41f9dc9bfd345f312a2dcaf20d8858e3636"
 REFINEMENTS = {"klm4k": "", "klm-continuation": "",
                **{name: name for name in ("s5-lex32", "s6-deep32", "s5-gdn2", *ATTENTION_ARMS)}}
 SPECIALISTS = STUDIO + "/codesign/l1-20261211/cycle-12b-20261212/specialists/"
+BROAD64 = SPECIALISTS + "answers-data-20261225/broad64-20261227/prompts.tsv"
+BROAD_SHA = "feae57b39377328591fba1be622feb326451a7bceca81fc51fb6e8da3105c99c"
 ATTENTION = {
     "support": ("engram/paired-span-reader-20261227/klm_support_attention128.py", (),
                 "ac3f60ec6778f2064082086487007ffa4eaa6110f9896f480956bb384b807aa8"),
@@ -280,7 +282,7 @@ def main():
     parser.add_argument("--arm", required=True, choices=[*REFINEMENTS, *COMPASS])
     parser.add_argument("--step", required=True, type=int)
     parser.add_argument("--export-sha256", required=True)
-    parser.add_argument("--panel", choices=("visitor32", "prose64", "english", "attention",
+    parser.add_argument("--panel", choices=("broad64", "visitor32", "prose64", "english", "attention",
                                             "span", "span-choice", "span-front", "span-short"),
                         default="visitor32")
     codec = parser.add_mutually_exclusive_group()
@@ -348,7 +350,8 @@ def main():
         token_bytes = read("flux", str(TOKENIZER))
         vocab = SimpleNamespace(size=4100, pad=0, bos=1, eos=2, lf=201)
     native = module("native_lm_eval", "pkg-launch/experiments/native_lm_eval.py",
-                    "5974464949f04ad18f3e46e1fea8a83524f17ff53764d27cb7a19b185a186e6d")
+                    "64dbb773394e9428a5e61ab9804dee5682937ed3e3f4079205a389b5e4b517ec",
+                    "738c9aac7c0b5578f8afeb500fb0cfb443c34e96")
     tok = Tokenizer.from_str(verify(token_bytes, token_sha).decode())
     if (model.CONTEXT != 512 or tok.get_vocab_size() != vocab.size
             or tok.decode([vocab.lf], skip_special_tokens=False) != "\n"):
@@ -378,7 +381,10 @@ def main():
                          batch_size=16, vocab=vocab, tokenizer_id="tensor64-" + token_sha)
     if args.binding_suffix:
         return s6_binding(lm, args.binding_suffix, args, state["run_id"])
-    if args.panel == "english":
+    if args.panel == "broad64":
+        requests = native.broad_requests(verify(read("studio", BROAD64), BROAD_SHA))
+        prompts = [lm.tok_encode(prompt) for prompt in requests.values()]
+    elif args.panel == "english":
         scorer, panels, records, prompts = english(lm)
     else:
         scorer = module("evidence_practice", "pkg-launch/experiments/evidence_practice.py",
@@ -398,7 +404,7 @@ def main():
     if args.check_cpu:
         if args.arm == "s5-gdn2":
             # The real packed delta kernel needs CUDA. Check the state and panel on CPU.
-            if max(map(len, prompts)) + (12 if span else 40) > 128:
+            if max(map(len, prompts)) + (1 if args.panel == "broad64" else 12 if span else 40) > 128:
                 raise ValueError("Prompt too long")
             print(args.arm, state["progress"], "FLA loaded, no CPU forward", len(prompts), max(map(len, prompts)))
             return
@@ -420,7 +426,7 @@ def main():
                 if (out[:, 96:].equal(opened[:, 96:]) or
                         not torch.isfinite(opened[..., vocab.eos:vocab.size]).all()):
                     raise ValueError("Expected a finite change beyond the local window")
-        cap = 12 if span else 40
+        cap = 1 if args.panel == "broad64" else 12 if span else 40
         # Compass includes EOS 0. KLM masks its two leading reserved rows.
         usable = out[..., vocab.eos:vocab.size]
         choices = out.argmax(-1)
@@ -438,7 +444,9 @@ def main():
         meta["gate_codec"] = "w4-8x64-q15"
     if args.lexical_w4 or args.lexical_w8:
         meta["lexical_codec"] = "x5r-w4" if args.lexical_w4 else "n1-w8"
-    if args.panel == "english":
+    if args.panel == "broad64":
+        save(args.out, "broad64", dict(meta, panel_sha256=BROAD_SHA), native.broad_answers(lm, requests))
+    elif args.panel == "english":
         save(args.out, "bpb", meta, dict(held_sha256=HELD, **scorer.likelihood(lm, records)))
         for name, texts in panels.items():
             save(args.out, name, meta, dict(panel_sha256=PANELS[name][2], cap=40,
