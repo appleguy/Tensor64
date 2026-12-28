@@ -166,7 +166,7 @@ def stem(bank, layer, mode):
     return f"{bank}_{layer.number:02}_{mode}"
 
 
-def run_layer(build, bank, layer, mode):
+def run_layer(build, bank, layer, mode, break_after=None):
     name = stem(bank, layer, mode)
     path = build/(name+".layer")
     if not path.exists():
@@ -177,7 +177,8 @@ def run_layer(build, bank, layer, mode):
     follow, pct, fixed = MODES[mode]
     line = shlex.join(["./Vtb_chip", "+DIGEST=/dev/null", "+LIMIT=125000000",
                        "+LD="+path.name, f"+FOLLOW={follow}", f"+RETAIN_PCT={pct}"]
-                      + (["+FIXED"] if fixed else []))
+                      + (["+FIXED"] if fixed else [])
+                      + ([f"+BREAK_AFTER={break_after}"] if break_after is not None else []))
     log = name+".log"
     cmd = (f"ulimit -c 0; set -C; if test ! -f {log}; then {line} >{log} 2>&1 || exit 1; fi; "
            f"awk '/^LEDGER_OK$/ {{ok++}} /^LEND,/ {{done++}} "

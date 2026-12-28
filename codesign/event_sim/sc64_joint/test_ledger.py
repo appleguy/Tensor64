@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from . import ledger_score
 from .advance import equal_work, edges
+from .rank_order import table_order, boundary, compare, ranges
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import bind, ticks
@@ -131,6 +132,31 @@ class LedgerTests(unittest.TestCase):
         same["end"]["preserved_compute"] = 30
         ledger_score.compare_prior(raw, out, reference)
         self.assertEqual(out["prior_effects"]["case"]["delta"]["joined"], 30)
+
+    def test_table_packing_and_order(self):
+        entries = [228]*625
+        entries[2*125+4*25+3*5] = 1 | (3 << 4) | (2 << 6)
+        self.assertEqual(table_order(entries, [2, 4, 3, 0]), [1, 0, 3, 2])
+        self.assertEqual(table_order(entries, [3, 0, 2, 1]), [0, 1, 2, 3])
+        entries[0] = 0
+        with self.assertRaisesRegex(ValueError, "permutation"):
+            table_order(entries, [0]*4)
+
+    def test_rank_boundary_and_byte_union(self):
+        jobs = [dict(rank=r, file_sector=s, sectors=n) for r,s,n in
+                ((0, 300, 55), (0, 355, 22), (1, 377, 88), (2, 550, 44))]
+        self.assertEqual(boundary(dict(demand_jobs=jobs)), [1])
+        layer = bind(tiny(), 0)
+        records = tuple((0,j["sectors"],j["file_sector"],1) for j in jobs)
+        self.assertEqual(ranges(replace(layer, descriptors=records[::-1])), [(300,465), (550,594)])
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            ranges(replace(layer, descriptors=records+records[:1]))
+
+    def test_fee_once(self):
+        a = dict.fromkeys("joined head visible active_pi stops joins blocked catchup polls sd_bytes".split(), 0)
+        b = dict(a, joined=-10000)
+        self.assertAlmostEqual(compare(a, b, 512)["net_us"], -100+512/46.875)
+        self.assertEqual(compare(a, b, 0)["net_us"], -100)
 
     def test_reject_misordered_status(self):
         data = tiny()

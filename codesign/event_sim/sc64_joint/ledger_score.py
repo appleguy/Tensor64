@@ -14,7 +14,7 @@ END = ("end words wrong memory_bad missing_oe empty dq_bad viol map_bad badgroup
 ERRORS = "wrong memory_bad missing_oe empty dq_bad viol map_bad badgroup early".split()
 
 
-def reduce_layer(layer, mode, text):
+def reduce_layer(layer, mode, text, break_after=None):
     check(text.splitlines().count("LEDGER_OK") == 1 and not any(
         k in text for k in ("FAIL", "%Error", "MODEL fifo overflow")), "invalid simulation")
     begin, = records(text, "LSTART", START)
@@ -100,6 +100,12 @@ def reduce_layer(layer, mode, text):
             timely += y["posted"] <= x["rx"]
     if not begin["mode"]:
         check(not events, "unrequested carry")
+    breaks = records(text, "LBREAK", ("index",))
+    check(breaks == ([] if break_after is None else [dict(index=break_after)]),
+          "wrong hint override")
+    if break_after is not None:
+        check(begin["mode"]==4 and 0 <= break_after < len(sd)-1 and
+              not sd[break_after]["carried"], "overridden hint was carried")
     # Verify that every released status and PI transaction followed its
     # actual publication. A first HEAD sample can legitimately skip entries.
     for p in pi:
@@ -127,7 +133,7 @@ def reduce_layer(layer, mode, text):
     return dict(start=begin, posts=posts, reads=polls, pi=pi, sd=sd, idle=groups, end=result)
 
 
-def load(build, bank, layer, mode):
+def load(build, bank, layer, mode, break_after=None):
     name = stem(bank, layer, mode)
     log = build/(name+".log")
     text = log.read_text() if log.exists() else ""
@@ -136,7 +142,7 @@ def load(build, bank, layer, mode):
                                         "cat "+shlex.quote(log.name)], text=True)
     if (build/(name+".layer")).read_text() != layer.render():
         raise ValueError("replay stimulus differs")
-    return reduce_layer(layer, mode, text)
+    return reduce_layer(layer, mode, text, break_after)
 
 def compare_prior(raw, summary, reference):
     """Isolate the effect of honoring gates previously inside an optional wait."""

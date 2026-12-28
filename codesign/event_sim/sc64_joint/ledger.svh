@@ -59,12 +59,16 @@ task ledger_suite;
     int f,n,events,bundle,delay,price,expected,total,tail_ticks;
     int kind,item,gap,span,need,p,q,gate0,gate1,gate2,gate3;
     int start_at,wire_at,wire_end,first_stops,first_cmds;
-    int prior,iteration,prefix;
+    int prior,iteration,prefix,break_after;
     if (!$value$plusargs("LD=%s", fname)) $fatal(1,"missing layer");
     f = $fopen(fname,"r");
     if (!f) $fatal(1,"unreadable layer");
     n = $fscanf(f,"%d %d %d %d %d %d %d",ld_primed,rp_n,rp_count,events,bundle,ld_poll_width,ld_interval);
     ld_fixed = $test$plusargs("FIXED");
+    // Suppress the hint on just one predecessor in a matched pair.
+    if (!$value$plusargs("BREAK_AFTER=%d",break_after)) break_after=-1;
+    if (break_after < -1 || break_after>=rp_n-1 || (break_after>=0 && follow_mode!=4))
+        $fatal(1,"invalid continuation control");
     if (n != 7 || ld_primed < 0 || ld_primed > 63 || rp_n < 1 || rp_n > 44 ||
         rp_count < 1 || rp_count > RP_MAX || events < rp_count || events > 20000 ||
         ld_interval < 1 || ld_poll_width < 1 || !(follow_mode inside {0,4}) ||
@@ -141,7 +145,14 @@ task ledger_suite;
                 if (ld_sent != item || p<1 || item+p>rp_n || ld_ack[0]<gate0 ||
                     ld_ack[1]<gate1 || ld_ack[2]<gate2 || ld_ack[3]<gate3)
                     $fatal(1,"premature publication %0d",item);
-                for (int j=item;j<item+p;j++) job(j,rp_base[j]);
+                for (int j=item;j<item+p;j++) begin
+                    if (j==break_after) follow_mode=0;
+                    job(j,rp_base[j]);
+                    if (j==break_after) begin
+                        $display("LBREAK,%0d",j);
+                        follow_mode=4;
+                    end
+                end
                 ld_until(start_at+span-tail_ticks);
                 ld_sent+=p;
                 pw32(32'h1fff_0054,(ld_sent+rp_ring_origin)&63);
