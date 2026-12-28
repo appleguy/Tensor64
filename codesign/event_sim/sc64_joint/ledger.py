@@ -46,13 +46,13 @@ class Layer:
         return "".join(" ".join(map(str, row))+"\n" for row in rows)
 
 
-def bind(layer, number):
+def bind(layer, number, *, release_mode="logical"):
     cursor = layer["first_demand"]
     pi, jobs, posts = (layer[k] for k in ("pi", "demand_jobs", "publications"))
     bundle = sum(p["size"] for p in pi if not p["rank"])
     down, = [d for d in (288, 420) if offsets(d)[-1] == bundle]
     owners = tuple(map(tuple, layer["prefix_owners"]))
-    placement, plan = v6c_transfers(down, owners)
+    placement, plan = v6c_transfers(down, owners, release=release_mode)
     check(tuple(layer["depths"]) == tuple(map(len, owners)), "wrong prefix owners")
     source = [min(p["file_byte_offset"] for p in pi if p["rank"] == r) for r in range(4)]
     check(not any(b % 512 for b in source), "misaligned expert")

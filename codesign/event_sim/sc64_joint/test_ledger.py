@@ -1,8 +1,10 @@
 """Synthetic calendar checks. No guest, physical trace or external files."""
+from dataclasses import replace
 import unittest
 from unittest.mock import patch
 
 from . import ledger_score
+from .advance import equal_work, edges
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import bind, ticks
@@ -80,6 +82,28 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(raw["layers"][2]["counts"], layer.counts)
         self.assertEqual(summary["metrics"]["cases"], 2)
         self.assertEqual(summary["metrics"]["half_delta_joined"], 0)
+
+    def test_matched_work(self):
+        layer = bind(tiny(), 0)
+        equal_work(layer, replace(layer, counts=layer.counts+1))
+        first = layer.actions[0]
+        with self.assertRaisesRegex(ValueError, "publication fence"):
+            equal_work(layer, replace(layer, actions=((*first[:-1], 128), *layer.actions[1:])))
+        with self.assertRaisesRegex(ValueError, "changed bytes"):
+            equal_work(layer, replace(layer, descriptors=layer.descriptors[1:]))
+
+    def test_first_write_is_separate_from_prior_rx(self):
+        src = dict(demand_jobs=[dict(rank=i) for i in range(4)], count=123,
+                   pi=[dict(band=95, part=0, wire=[5, 9])])
+        case = dict(sd=[dict(first=100*i+10, rx=100*i+85, posted=p)
+                        for i, p in enumerate([0, 74, 186, 251])],
+                    pi=[dict(joined=13)], end=dict.fromkeys(
+                        "joined head visible active_pi joins blocked polls catchup".split(), 0))
+        row = edges(src, case)
+        self.assertEqual((row["D_first_write"], row["D_lead"], row["D_prior_rx_lead"]),
+                         (310, 59, 34))
+        self.assertEqual((row["minimum_rx_lead"], row["late"]), (-1, 1))
+        self.assertEqual((row["band95_join"], row["band95_carry"]), (13, 1))
 
     def test_reject_misordered_status(self):
         data = tiny()
