@@ -53,6 +53,7 @@ import haidass_gate_sweep_log  # noqa: E402
 import haidass_consecutive_gate_log  # noqa: E402
 import v6_head_stream_log  # noqa: E402
 import v6_head_signed_stream_log  # noqa: E402
+import v6_head_sd_log  # noqa: E402
 import q8_window_log  # noqa: E402
 import q8_handoff_log  # noqa: E402
 import q8_issue_log  # noqa: E402
@@ -109,6 +110,7 @@ TERMINALS = {
     "haidass-consecutive-gate": haidass_consecutive_gate_log.END,
     "v6-head-stream": v6_head_stream_log.END,
     "v6-head-signed-stream": v6_head_signed_stream_log.END,
+    "v6-head-sd": v6_head_sd_log.END,
     "v6-head-bounded": v6_head_stream_log.END,
     "v6-head-scales": v6_head_stream_log.SCALES_END,
     "v6-head-dual": v6_head_stream_log.DUAL_END,
@@ -217,7 +219,7 @@ TERMINALS = {
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
-            "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,",
+            "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,", "V6HD,",
             "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
             "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VB,", "V6VT,", "V6VP,", "V6R,", "V6A,", "V6AD,", "V6CP,",
             "HAC,", "V6E,", "V6L,", "V6J,", "V6HL,", "V6LO,", "V6RT,",
@@ -279,6 +281,8 @@ def terminals(fixture):
         return (v6_head_pipeline_log.END, v6_head_pipeline_log.FALLBACK)
     if fixture == "v6-head-signed-stream":
         return (v6_head_signed_stream_log.END, v6_head_signed_stream_log.FALLBACK)
+    if fixture == "v6-head-sd":
+        return (v6_head_sd_log.END, v6_head_sd_log.FALLBACK)
     if fixture == "v6-signed-pi":
         return (v6_signed_pi_log.END, v6_signed_pi_log.FALLBACK)
     if fixture == "v6-bank-pi":
@@ -419,6 +423,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_head_pipeline_log.verify(relevant)
     if fixture == "v6-head-signed-stream":
         return v6_head_signed_stream_log.verify(relevant)
+    if fixture == "v6-head-sd":
+        return v6_head_sd_log.verify(relevant)
     if fixture == "v6-signed-pi":
         return v6_signed_pi_log.verify(relevant)
     if fixture == "v6-body-scale":
