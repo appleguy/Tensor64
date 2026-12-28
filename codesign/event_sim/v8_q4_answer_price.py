@@ -45,6 +45,8 @@ def compare_serial(whole, serial, serial_idle, overlap, overlap_idle):
     for field in ("layout", "config", "traffic", "edges"):
         if serial_transport[field] != scheduled["transport"][field]:
             raise ValueError(f"serial and overlapped staging differ in {field}")
+    if serial_transport["idle"]["boot"] != scheduled["transport"]["idle"]["boot"]:
+        raise ValueError("serial and overlapped PI profiles differ")
     if any(not pair["metrics"]["same_callback_totals"] for pair in (staged, scheduled)):
         raise ValueError("logical callback traffic differs across arms")
     effects = ("total_saved_s", "all_read_saved_s", "outside_read_saved_s", "prefill_wall_saved_s",
