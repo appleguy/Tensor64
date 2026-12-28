@@ -25,6 +25,8 @@ def source(file):
             data = queues.instrument(file.name, data, tail.change)
         if chain:
             data = follow.extend(file.name, data, tail.change, address_plane=True)
+        if os.environ.get("SC64_SAMPLE25") == "1":
+            data = capacity.sample25(file.name, data, tail.change)
         if timed_return and file.name == "sd_model.sv":
             data = tail.change(data.decode(), "assign dat = doe ? d : 4'hz;",
                                (HERE / "return_model.svh").read_text()).encode()
@@ -68,6 +70,9 @@ def source(file):
         if timed_return:
             tb = tail.change(tb, "    task share_tests;",
                              (HERE / "return_test.svh").read_text()+"\n    task share_tests;")
+            if os.environ.get("SC64_SAMPLE25") == "1":
+                tb = tail.change(tb, "wire sample_now = dut.sd_top_inst.sd_clk_rising;",
+                                 "wire sample_now = dut.sd_top_inst.sd_dat_inst.rx_sample;")
             tb = tail.change(tb, 'if ($test$plusargs("RP=")) begin', """if ($test$plusargs("RETURNS")) begin
             return_test();
             $finish;
@@ -95,6 +100,12 @@ if __name__ == "__main__":
         os.environ.pop("SC64_SPACE", None)
         os.environ.pop("SC64_REPLAY", None)
         os.environ.pop("SC64_FOLLOW", None)
+        os.environ.pop("SC64_SAMPLE25", None)
+        if "--sample25" in sys.argv:
+            if "--follow" not in sys.argv:
+                sys.exit("Select --follow for the 25 MHz receive study")
+            sys.argv.remove("--sample25")
+            os.environ["SC64_SAMPLE25"] = "1"
         os.environ.pop("SC64_RETURN", None)
         if "--return-study" in sys.argv:
             if "--follow" not in sys.argv:

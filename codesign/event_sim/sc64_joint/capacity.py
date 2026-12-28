@@ -161,7 +161,33 @@ def build_plan(fpga, option):
     return plan
 
 
-def add_follow(plan, fpga, extend):
+def sample25(name, data, change):
+    """Delay only the receive-state enable one core cycle at 25 MHz."""
+    if name == "sd_scb.sv":
+        return change(data.decode(), "    modport dat (",
+                      "    modport dat (\n        input clock_mode,").encode()
+    if name != "sd_dat.sv":
+        return data
+    text = change(data.decode(), "    // DAT state", """    // DAT state
+    logic previous_rise;
+    always_ff @(posedge clk) previous_rise <= sd_clk_rising;
+    wire rx_sample = (sd_scb.clock_mode == 2'd2) ? previous_rise : sd_clk_rising;""")
+    # Modify RX_WAIT and RX in both next-state and data-shift blocks.
+    # Keep transmission, response token, CRC engine and command edges.
+    anchors = re.findall(r"^ +STATE_RX(?:_WAIT)?: begin(?:(?!^ +STATE_).)*?if \(sd_clk_rising\) begin",
+                         text, re.M | re.S)
+    if len(anchors) != 4:
+        raise ValueError("unexpected read sampling sites")
+    for old in anchors:
+        # Include the following action in case the same label occurs in
+        # both process blocks with an identical whitespace suffix.
+        at = text.index(old)
+        block = text[at:text.index("\n", at+len(old)+1)]
+        text = change(text, block, block.replace("if (sd_clk_rising)", "if (rx_sample)"))
+    return text.encode()
+
+
+def add_follow(plan, fpga, extend, phase=False):
     """Compose the same command and SDRAM path as sc64_tail's pin model."""
     for name in ("sd/sd_scb.sv", "sd/sd_dat.sv", "sd/sd_top.sv", "top.sv",
                  "memory/memory_sdram.sv"):
@@ -176,11 +202,13 @@ def add_follow(plan, fpga, extend):
             edits.append((old, new))
             return text.replace(old, new)
 
-        extend(p.name, p.read_bytes(), change, address_plane=True)
+        body = extend(p.name, p.read_bytes(), change, address_plane=True)
+        if phase:
+            sample25(p.name, body, change)
         plan[name] = subprocess.check_output(["zhash", str(p)], text=True).split()[0], edits
 
 
-def route(driver, option, tag, start, follow=False):
+def route(driver, option, tag, start, follow=False, phase=False):
     """Use the existing native worker's read-only mounts, lock, and release profile."""
     if not re.fullmatch(r"t64-space-[a-z0-9-]{1,37}", tag):
         raise ValueError("expected a new t64-space- tag")
@@ -188,7 +216,7 @@ def route(driver, option, tag, start, follow=False):
     fpga = fit["FPGA"]
     plan = build_plan(fpga, option)
     if follow:
-        add_follow(plan, fpga, fit["extend"])
+        add_follow(plan, fpga, fit["extend"], phase=phase)
     # The project-local driver supplies the approved tool image and license mount.
     # Keep host configuration in that workspace, outside the public bench.
     config = ast.parse((fpga / "tool/flux_build.py").read_text())
@@ -211,5 +239,8 @@ if __name__ == "__main__":
     cli.add_argument("tag")
     cli.add_argument("--start", choices=(1, 33), type=int, default=33)
     cli.add_argument("--follow", action="store_true", help="compose compact read continuation")
+    cli.add_argument("--sample25", action="store_true", help="test later 25 MHz receive sampling")
     args = cli.parse_args()
-    sys.exit(route(args.driver, args.option, args.tag, args.start, args.follow))
+    if args.sample25 and not args.follow:
+        cli.error("--sample25 tests the continuation recovery path")
+    sys.exit(route(args.driver, args.option, args.tag, args.start, args.follow, args.sample25))

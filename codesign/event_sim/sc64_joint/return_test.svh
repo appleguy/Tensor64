@@ -1,3 +1,21 @@
+// Measure the phase of the actual registered DAT sample. At a coincident
+// rising SD clock, the old card value belongs to the preceding edge.
+time sample_latest, sample_earlier;
+int sample_record = -1, sample_logged;
+wire sample_now = dut.sd_top_inst.sd_clk_rising;
+always @(posedge sd_clk) begin
+    sample_earlier = sample_latest;
+    sample_latest = $time;
+end
+always @(negedge clk) begin
+    if (sample_record>=0 && !sample_logged && sample_now &&
+        dut.sd_top_inst.sd_dat_inst.state==2 && dut.sd_top_inst.sd_dat_inst.counter==512) begin
+        sample_logged=1;
+        $display("PHASE,%0d,%0d,%0d,%0d",sample_record,dut.sd_scb.clock_mode,
+            sample_latest-sample_earlier,($time-5)-(($time-5)>sample_latest ? sample_latest : sample_earlier));
+    end
+end
+
 // Observe each edge around one rearmed block without driving any state.
 int edge_case = -1, edge_dest, edge_start, edge_count, edge_bad, edge_first;
 bit edge_live;
@@ -52,6 +70,7 @@ task automatic return_retry(input int t, input int dest, input int retired, inpu
     arm(6);
     pw32(32'h1fff_0050,32'h5353);
     prior=cyc;
+    sample_record=100+t; sample_logged=0;
     jobs(low,count);
     lwait(180000); #20000;
     do prd32(32'h1fff_0050,ls); while (ls[15]);
@@ -122,6 +141,7 @@ task return_test;
         old=card.delay_events;
         card.delay_ps=first_delay; card.skew_ps=skew;
         pw32(32'h1fff_0050, 32'h5353);
+        sample_record=t; sample_logged=0;
         jobs(dest,2);
         lwait(180000); #20000;
         if (edge_live) begin

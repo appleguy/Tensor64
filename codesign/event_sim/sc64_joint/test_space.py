@@ -33,6 +33,22 @@ SUB MODULES
        SLIC 2 1.0"""
         self.assertEqual(hierarchy(sample)["top/foo"], {"SLIC": 16.25, "EBR": 3})
 
+    def test_phase_option_only_moves_rx(self):
+        def exact(body, old, new):
+            self.assertEqual(body.count(old), 1)
+            return body.replace(old, new)
+        labels = ["RX_WAIT", "RX", "TX_STATUS_WAIT", "TX_STATUS", "RX_WAIT", "RX"]
+        text = "    // DAT state\n" + "".join(
+            f"    STATE_{key}: begin\n        if (sd_clk_rising) begin\n            step={i};\n"
+            for i, key in enumerate(labels))
+        result = capacity.sample25("sd_dat.sv", text.encode(), exact).decode()
+        self.assertEqual(result.count("if (rx_sample)"), 4)
+        self.assertEqual(result.count("if (sd_clk_rising)"), 2)
+        self.assertIn("clock_mode == 2'd2", result)
+        self.assertEqual(capacity.sample25("sd_cmd.sv", b"unaltered", exact), b"unaltered")
+        with self.assertRaises(ValueError):
+            capacity.sample25("sd_dat.sv", text.replace("STATE_RX:", "STATE_X:").encode(), exact)
+
     def test_enable_is_not_output_data(self):
         sample = """  CLOCK_TO_OUT PORT "sd_dat[0]" CLKNET "clk"
 Report:    6.000ns delay U to sd_dat[0]

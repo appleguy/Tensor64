@@ -75,6 +75,20 @@ def retries(build):
             if not cases:
                 raise ValueError("missing retry stimulus")
             runs[key] = dict(source=source, retry=rows)
+            phases = records(text, "PHASE", ("sample", "mode", "period_ns", "age_ns"))
+            if phases:
+                initial = [r for r in phases if r["sample"] < 100]
+                suffix = [r for r in phases if r["sample"] >= 100]
+                if ([r["sample"] for r in initial] != list(range(16))
+                        or [r["sample"]-100 for r in suffix] != [r["case"] for r in rows]
+                        or any(r["mode"] != 3 or r["period_ns"] != 20 for r in initial)
+                        or any(r["mode"] != mode or r["period_ns"] != (40 if mode == 2 else 20)
+                               for r in suffix)):
+                    raise ValueError("unexpected receive phase")
+                runs[key]["phases"] = phases
+                for label, group in (("main", initial), ("retry", suffix)):
+                    age, = {r["age_ns"] for r in group}
+                    metrics[key+"_"+label+"_age_ns"] = age
             for old, r in zip(cases, rows, strict=True):
                 if (old["case"] != r["case"] or mode != r["mode"] or old["head"] != r["kept"]
                         or old["extra_ps"] != r["delay_ps"] or r["kept"] + r["count"] != 2
@@ -88,9 +102,16 @@ def retries(build):
                 metrics["wrong_accepted"] += r["bad_retired"]+r["bad_pi"]
             metrics[key+"_ok"] = sum(not r["error"] for r in rows)
             metrics[key+"_faults"] = sum(r["error"] for r in rows)
+    # BUSY can deassert between two software observations. Count transitions
+    # until the observation, but do not use that count as a stimulus ID.
+    changes = []
     for name in ("off", "on"):
-        if runs[name+"2"]["source"] != runs[name+"3"]["source"]:
-            raise ValueError("different primary trials before retry")
+        for a, b in zip(runs[name+"2"]["source"], runs[name+"3"]["source"], strict=True):
+            if any(a[k] != b[k] for k in a if k != "transitions"):
+                raise ValueError(("different primary response before retry", a, b))
+            changes.append(abs(a["transitions"]-b["transitions"]))
+    metrics.update(transition_count_changes=sum(x != 0 for x in changes),
+                   max_transition_count_delta=max(changes))
     return dict(runs=runs, metrics=metrics)
 
 
