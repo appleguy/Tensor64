@@ -21,6 +21,7 @@ TOKENIZER = Path("/mnt/d/t64/hf/hub/models--MinimaLabs--KLM-1.6/snapshots/"
 TOKENIZER_SHA = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a"
 PACK = "428319ebc60e09e5fa75f615e3d05682ff0b68916b1a7c91de88ba61bbff9bcf"
 ATTENTION_ARMS = ("s5-kv4", "s5-channel")
+PROSE64 = "2ab5545e1fa8296b8195bc11004cb41f9dc9bfd345f312a2dcaf20d8858e3636"
 REFINEMENTS = {"klm4k": "", "klm-continuation": "",
                **{name: name for name in ("s5-lex32", "s6-deep32", "s5-gdn2", *ATTENTION_ARMS)}}
 SPECIALISTS = STUDIO + "/codesign/l1-20261211/cycle-12b-20261212/specialists/"
@@ -115,11 +116,15 @@ def transfer_panels(scorer, panel):
     """The two binding orders reuse IDs, so keep the orders in separate files."""
     if panel == "visitor32":
         return {"transfer": (verify(read("studio", PANEL), scorer.VISITOR32), scorer.VISITOR32)}
-    if panel == "span":
-        driver = SPECIALISTS + "engram/paired-span-reader-20261227/klm_attention_fullspan.py"
+    if panel in ("span", "prose64"):
+        name, script, sha = (
+            ("span", "engram/paired-span-reader-20261227/klm_attention_fullspan.py", scorer.FULL_SPAN)
+            if panel == "span" else
+            ("transfer", "answers-data-20261225/klm_english_transfer.py", PROSE64)
+        )
         raw = subprocess.check_output(["ssh", "-oBatchMode=yes", "-oConnectTimeout=5",
-                                       "-n", "studio", "python3", "-B", driver])
-        return {"span": (verify(raw, scorer.FULL_SPAN), scorer.FULL_SPAN)}
+                                       "-n", "studio", "python3", "-B", SPECIALISTS + script])
+        return {name: (verify(raw, sha), sha)}
     parts = {}
     for name, (script, args, sha) in ATTENTION.items():
         raw = subprocess.check_output(["ssh", "-oBatchMode=yes", "-oConnectTimeout=5",
@@ -166,7 +171,8 @@ def main():
     parser.add_argument("--arm", required=True, choices=[*REFINEMENTS, *COMPASS])
     parser.add_argument("--step", required=True, type=int)
     parser.add_argument("--export-sha256", required=True)
-    parser.add_argument("--panel", choices=("visitor32", "english", "attention", "span"), default="visitor32")
+    parser.add_argument("--panel", choices=("visitor32", "prose64", "english", "attention", "span"),
+                        default="visitor32")
     codec = parser.add_mutually_exclusive_group()
     codec.add_argument("--lexical-w4", action="store_true")
     codec.add_argument("--lexical-w8", action="store_true")
