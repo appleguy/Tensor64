@@ -8,7 +8,7 @@ from codesign.event_sim import v6_broad_experts as broad
 from codesign.event_sim import v6_packed_replay as p
 from codesign.event_sim.test_v6_event_cost import synthetic_clock
 from codesign.event_sim.test_v6_search_adapter import model
-from codesign.event_sim.v6_pi_lookahead import ActivationCarry, ExpertPrep, SplitProbe
+from codesign.event_sim.v6_pi_lookahead import ActivationCarry, ExpertPrep, Gate48Probe, SplitProbe
 
 
 class Fixed:
@@ -314,3 +314,66 @@ def test_row32_probe_is_disabled_for_q4_or_unmatched_band():
         check, new = prep_replay(down, None, row_probe=SplitProbe(120, 35, 70, 55, band))
         assert check[:3] == (base[0], base[1]+(0, 0), base[2])
         assert old == new
+
+
+@pytest.mark.parametrize("prefix_wire,hit", [(10_000, True), (50_000, False)])
+def test_gate48_preserves_ack_and_pays_segmentation_on_busy(prefix_wire, hit):
+    probe = Gate48Probe(120, 35, 70, 55, segment=225)
+    row32 = SplitProbe(120, 35, 70, 55)
+    backing = p.simulate
+    transfers = p.px.v6c_transfers
+
+    def replay(gate48, detail=True, row_probe=row32, *, first_size=17408):
+        def bind(*args, **kwargs):
+            placement, packed = transfers(*args, **kwargs)
+            rows = list(packed.rows)
+            need, pieces = rows[90]
+            origin = pieces[0][3]
+            page = 0x37e0000
+            rows[90] = need, (
+                (page-first_size, first_size, 0, origin),
+                (page, 28416-first_size, first_size, origin+first_size),
+            )
+            return placement, replace(packed, rows=tuple(rows))
+
+        def simulate(*args, **kwargs):
+            kwargs["timing"].wire[17408] = prefix_wire
+            return backing(*args, **kwargs, gate48_probe=gate48)
+
+        with (patch.object(p.px, "v6c_transfers", side_effect=bind),
+              patch.object(p, "simulate", side_effect=simulate)):
+            return prep_replay(420, ExpertPrep(down_activation=20_000, q6_setup=100),
+                               detail=detail, dat_scale=.01, row_probe=row_probe)
+
+    a, before = replay(None)
+    b, after = replay(probe)
+    raw = b[3]
+    stats = raw["stats"]
+    [check] = raw["gate48"]
+    assert (stats["gate48_checks"], stats["gate48_hits"], stats["gate48_segment_cost"]) == (1, int(hit), 225)
+    assert stats["row_checks"] == a[3]["stats"]["row_checks"] == 1
+    assert sum(b[1][:len(p.TERMS)]) == b[0] == sum(after["timing"]["shares"].values())
+    assert replay(probe, detail=False) == b[:3]
+    assert (check["consumer"], check["band"], check["slot"], check["idle"]) == (89, 90, 0, hit)
+    assert check["probe"][1]-check["probe"][0] == 120
+    assert check["segment"][1]-check["segment"][0] == 225
+    prefix, suffix = [piece for piece in after["pi"] if piece["band"] == 90]
+    identity = ("band","part","cart","size","dest","slot","ack","required_head")
+    assert [tuple(piece[k] for k in identity) for piece in after["pi"]] == [
+        tuple(piece[k] for k in identity) for piece in before["pi"]]
+    assert (prefix["ack"], suffix["ack"]) == (187904, 198912)
+    assert all(piece["head"] >= piece["required_head"] for piece in after["pi"])
+    assert suffix["issue"] >= prefix["joined"]
+    [work] = [event for event in before["events"] if event.get("band") == 89]
+    assert check["probe"][0] == work["start"]+61_100*3//4
+    if hit:
+        assert suffix["overlap"] == "row_suffix" and suffix["issue"] == prefix["joined"]
+        assert not any(prefix["issue"] < read["start"] < suffix["joined"] for read in after["head_reads"])
+        assert not any(prefix["issue"] < post["issue"] < suffix["joined"] for post in after["publications"])
+    else:
+        assert suffix["overlap"] == "sync"
+        assert b[0]-a[0] == 345
+    c, old = replay(None, first_size=17392)
+    d, unmatched = replay(probe, first_size=17392)
+    assert d[:3] == c[:3]
+    assert unmatched == old and d[3]["gate48"] == []

@@ -86,6 +86,38 @@ class SplitProbe:
 
 
 @dataclass(frozen=True)
+class Gate48Probe:
+    """One nonwaiting row-48 checkpoint, with all fees in Count."""
+
+    probe: int
+    suffix_to_len: int
+    suffix_lead: int
+    suffix_join: int
+    segment: int
+    band: int | None = 89
+    first_work: int | None = None
+
+    def __post_init__(self):
+        costs = (self.probe, self.suffix_to_len, self.suffix_lead, self.suffix_join, self.segment)
+        if (any(type(n) is not int or n < 0 for n in costs)
+                or self.suffix_to_len > self.suffix_lead
+                or (self.first_work is not None and
+                    (type(self.first_work) is not int or self.first_work <= 0))
+                or (self.band is not None and (type(self.band) is not int or
+                    not 0 <= self.band < TOP*BANDS or self.band % BANDS >= 7))):
+            raise ValueError("invalid gate4 row-48 probe")
+
+    def matches(self, consumed, parts):
+        if ((self.band is not None and consumed != self.band)
+                or not 0 <= consumed % BANDS < 7 or len(parts) != 2):
+            return False
+        prefix, suffix = parts
+        return (prefix[1:3] == (17408, 0) and suffix[1:3] == (11008, 17408)
+                and prefix[0]+prefix[1] == suffix[0] and suffix[0] % PI_PAGE_BYTES == 0
+                and prefix[3]+prefix[1] == suffix[3])
+
+
+@dataclass(frozen=True)
 class ExpertPrep:
     """Serial Count costs for one native layer (four ranks, one IMEM image)."""
 
@@ -246,7 +278,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
              timing=None, bridge=None, commands=None, transport=None, resident=None,
              wire_delta=None, packed=None, reentry=None, inline=False,
              issue_cost=None, indexed=0, misses=0, miss_cost=0, descriptor_cost=0,
-             prep=None, row_probe=None, read_head=None):
+             prep=None, row_probe=None, read_head=None, gate48_probe=None):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -304,6 +336,12 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     next observed relative HEAD or return None to resume modeled reads.
     The caller owns the finite observation stream and its correspondence
     to the simulated bus operations. The DAT tariff stays unchanged.
+
+    gate48_probe checks the already-issued gate4 prefix at row 48. A clear
+    sample joins that prefix and launches the unchanged suffix. A busy sample
+    resumes the consumer and leaves the suffix to the ordinary sync path.
+    The segment fee is paid on either outcome, separate from the probe fee.
+    first_work replaces the default three-quarter share of the same consumer.
     """
     if read_head is not None and (not detail or fast_idle or not callable(read_head)):
         raise ValueError("observed HEAD needs individual detailed reads")
@@ -337,6 +375,9 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     if row_probe is not None and (not isinstance(row_probe, SplitProbe) or packed is None
                                   or timing is None or reentry is not None or resident is not None):
         raise ValueError("row probe requires the ordinary nonresident packed carry")
+    if gate48_probe is not None and (not isinstance(gate48_probe, Gate48Probe) or packed is None
+                                    or timing is None or reentry is not None or resident is not None):
+        raise ValueError("gate48 probe requires the ordinary nonresident packed carry")
     if prep is not None and (not isinstance(prep, ExpertPrep) or packed is None or timing is None):
         raise ValueError("expert prep requires the packed event clock")
     if wire_delta is not None and timing is None:
@@ -383,6 +424,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     timeline = [] if detail and timing is not None else None
     last = 0
     row_poll_band = None
+    gate48 = [] if detail and gate48_probe is not None else None
 
     def record(event, key, lo, hi):
         """Same partition as v6_event_cost.observations."""
@@ -557,35 +599,65 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                     if port is not None:
                         to_len, lead, join = port
                 finish = issue + to_len + ticks
-                if (row_probe is not None and label == "high" and not done[band]
-                        and row_probe.matches(band-1,parts) and ack[r] == parts[0][3]):
-                    first = work//2 if row_probe.first_work is None else row_probe.first_work
+                checkpoint = None
+                gate_checkpoint = False
+                if not done[band] and ack[r] == parts[0][3]:
+                    if row_probe is not None and label == "high" and row_probe.matches(band-1,parts):
+                        checkpoint = row_probe
+                    elif (gate48_probe is not None and label == "first" and part == 0
+                          and gate48_probe.matches(band-1,parts)):
+                        checkpoint = gate48_probe
+                        gate_checkpoint = True
+                if checkpoint is not None:
+                    if gate_checkpoint:
+                        default_first = work*3//4
+                        segment = checkpoint.segment
+                        next_part = 1
+                        next_port = checkpoint.suffix_to_len, checkpoint.suffix_lead, checkpoint.suffix_join
+                    else:
+                        default_first = work//2
+                        segment = 0
+                        next_part = 0
+                        next_port = checkpoint.low_to_len, checkpoint.low_lead, checkpoint.low_join
+                    first = default_first if checkpoint.first_work is None else checkpoint.first_work
                     if not 0 < first < work:
                         raise ValueError("row probe must leave an original consumer suffix")
                     sample = issue+lead+first
                     hit = finish <= sample
                     tail = 0 if hit else work-first
-                    now = max(sample+row_probe.probe+tail,finish)+join
-                    stats.update(row_checks=1,row_hits=int(hit),host_gap=row_probe.probe,
-                                 work=work,high=1,carried_bytes=payload,carried_service=ticks,
+                    checkpoint_cost = checkpoint.probe+segment
+                    now = max(sample+checkpoint_cost+tail,finish)+join
+                    if gate_checkpoint:
+                        stats.update(gate48_checks=1,gate48_hits=int(hit),
+                                     gate48_probe_cost=checkpoint.probe,gate48_segment_cost=segment)
+                        if gate48 is not None:
+                            gate48.append(dict(consumer=band-1, band=band, slot=band%count, head=ready,
+                                               probe=(sample,sample+checkpoint.probe), idle=hit,
+                                               segment=(sample+checkpoint.probe,sample+checkpoint_cost)))
+                    else:
+                        stats.update(row_checks=1,row_hits=int(hit))
+                    stats.update({label: 1})
+                    stats.update(host_gap=checkpoint_cost,
+                                 work=work,carried_bytes=payload,carried_service=ticks,
                                  carried_requests=1)
-                    stats["exposed"] += now-issue-first-tail-row_probe.probe
+                    stats["exposed"] += now-issue-first-tail-checkpoint_cost
                     retire(band,part,issue,finish,label,payload)
                     if timeline is not None:
-                        record("row_pi",(band-1,to_len,lead,first,row_probe.probe,tail,join,True,hit),
+                        record("row_pi",(band-1,to_len,lead,first,checkpoint_cost,tail,join,True,hit),
                                issue,now)
                     if hit:
-                        _, low, _, low_offset = parts[0]
-                        low_ticks = wire(band,0,low_offset,low)
+                        _, suffix, _, suffix_offset = parts[next_part]
+                        next_to_len, next_lead, next_join = next_port
+                        next_ticks = wire(band,next_part,suffix_offset,suffix)
                         issue = now
-                        finish = issue+row_probe.low_to_len+low_ticks
-                        now = max(issue+row_probe.low_lead+work-first,finish)+row_probe.low_join
-                        stats.update(carried_bytes=low,carried_service=low_ticks,carried_requests=1,
+                        finish = issue+next_to_len+next_ticks
+                        now = max(issue+next_lead+work-first,finish)+next_join
+                        stats.update(carried_bytes=suffix,carried_service=next_ticks,carried_requests=1,
                                      exposed=now-issue-(work-first))
-                        retire(band,0,issue,finish,"row_low",low)
+                        retire(band,next_part,issue,finish,"row_suffix" if gate_checkpoint else "row_low",suffix)
                         if timeline is not None:
-                            record("row_pi",(band-1,row_probe.low_to_len,row_probe.low_lead,
-                                             work-first,0,0,row_probe.low_join,False,True),issue,now)
+                            record("row_pi",(band-1,next_to_len,next_lead,
+                                             work-first,0,0,next_join,False,True),issue,now)
                         row_poll_band = band
                     poll("join")
                     return
@@ -858,6 +930,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             result["timeline"] = timeline
         if prep is not None:
             result["prep_enabled"] = True
+        if gate48 is not None:
+            result["gate48"] = gate48
         if placement is not None:
             result.update(placement=asdict(placement), raw=raw)
     return result
