@@ -31,7 +31,7 @@ def cases(root, build, prior):
         head, frame, original = files(prior, d, m)
         check(head.read_text() == series.render() and frame.read_text() == program(series, windows),
               "different signed input")
-        yield (d, 0, series, tr, windows, head, frame, files(build, d, m)[2]), m, original
+        yield (d, None, series, tr, windows, head, frame, build / f"unmarked_{d}_{m}.log"), m, original
 
 
 def score(items):

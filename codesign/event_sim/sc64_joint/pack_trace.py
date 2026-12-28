@@ -23,10 +23,18 @@ def cases(root,build,prior):
             yield d,mode,s,tr,windows,head,frame,build/f"pack_{d}_{mode}.log"
 
 
+def command(head, frame, mode):
+    # Even CAPTURE=0 performs the frame-arm transaction and shifts refresh.
+    args = ["./Vtb_chip", "+DIGEST=/dev/null", "+LIMIT=300000000",
+            "+STRIPS=" + str(head), "+HANDOFF=" + str(frame)]
+    if mode is not None:
+        args.append(f"+CAPTURE={mode}")
+    return shlex.join(args)
+
+
 def execute(case):
     d,mode,_,_,_,head,frame,log=case
-    line=shlex.join(["./Vtb_chip","+DIGEST=/dev/null","+LIMIT=300000000",
-                     "+STRIPS="+str(head),"+HANDOFF="+str(frame),f"+CAPTURE={mode}"])
+    line=command(head, frame, mode)
     cmd=(f"ulimit -c 0; set -C; if test ! -f {log.name}; then {line} >{log.name} 2>&1 || exit 1; fi; "
          f"awk '/^LEDGER_OK$/ {{n++}} /^HANDOFF_OK$/ {{ok++}} "
          f"END {{exit !(n==12 && ok==1)}}' {log.name}")

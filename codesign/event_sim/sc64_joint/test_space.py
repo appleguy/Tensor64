@@ -11,6 +11,13 @@ from .space_evidence import hierarchy, paths, placements, saturation_lost
 
 
 class TestSpace(unittest.TestCase):
+    def test_unmarked_handoff_omits_the_frame_arm(self):
+        from .pack_trace import command
+        unmarked = command("head", "frame", None)
+        self.assertNotIn("CAPTURE", unmarked)
+        self.assertEqual(command("head", "frame", 0), unmarked + " +CAPTURE=0")
+        self.assertEqual(command("head", "frame", 203), unmarked + " +CAPTURE=203")
+
     def test_memory_replay_keeps_all_signed_clocks(self):
         from .memory_replay import compare
         log = "FRETURN,10,509,1072,51\nHANDOFF_OK\n- /bench.sv:1: Verilog $finish"
