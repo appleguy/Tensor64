@@ -53,13 +53,24 @@ def receipt(physical=True, busy=False):
     return ("\n".join(rows)+"\n").encode()
 
 
-def decode(raw):
-    wire = runner.Wire(None, None, TARGET)
+def decode(raw, target=TARGET):
+    wire = runner.Wire(None, None, target)
     wire.text.extend(raw)
-    return wire.result(TARGET, 0)
+    return wire.result(target, 0)
 
 
 class K3Stripe(unittest.TestCase):
+    def test_relocated_loop_preserves_protocol_but_not_identity(self):
+        for mode in (True, False):
+            old = receipt(mode)
+            new = old.replace(b"V6KV,", b"V6KC,").replace(b"v6kvs28", b"v6kvc28")
+            self.assertEqual(decode(new, "v6-k3-color")["cases"], decode(old)["cases"])
+            for data, target in ((old, "v6-k3-color"), (new, TARGET),
+                                 (new.replace(b"v6kvc28", b"v6kvs28"), "v6-k3-color"),
+                                 (new.replace(b"V6KC,PI,", b"V6KV,PI,", 1), "v6-k3-color")):
+                with self.assertRaises(ValueError):
+                    decode(data, target)
+
     def test_joint_fallback_and_wrap(self):
         self.assertEqual(runner.IMAGES[TARGET], (966656, "b6dffa2756d7d719f147a7f7bc3a1e63cde8321c84bb3c03e7cb0b5720b0998d"))
         for physical in (True, False):

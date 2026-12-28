@@ -1,5 +1,6 @@
-"""V6KV matched K3 and split V1 service under two ordered V0 stripes."""
+"""V6KV and V6KC matched K3 and split V1 service under two ordered V0 stripes."""
 from collections import deque
+from functools import partial
 
 from q8_pipe_log import check_profile
 from sc64_crossing_log import image_profile
@@ -10,6 +11,9 @@ PLAN = dict(arms="cpllpcpcllcp", rows=64, cols=768, seam=32, k_bytes=28416, v_by
 BOOT = dict(build="v6kvs28", memory=8388608, schema=1, cases=len(PLAN["arms"]))
 END = f"V6KV,END,mode=image_c,cases={BOOT['cases']},errors=0,restored=1"
 FALLBACK = END.replace("image_c", "fallback")
+COLOR_BOOT = dict(BOOT, build="v6kvc28")
+COLOR_END = END.replace("V6KV,", "V6KC,")
+COLOR_FALLBACK = FALLBACK.replace("V6KV,", "V6KC,")
 # Cart page offsets match b01, step 1, layer 3. V1 high arrives first.
 PACKETS = {
     "k2": (0x100c1200, 0x27df00, 28416),
@@ -25,11 +29,11 @@ CHECK = "id kraw_bad kout_bad vout_bad bytes_bad guard_bad dmem_bad ok"
 PROFILE = "id mode boot data restored fast_on fast_end fast_off window ok"
 
 
-def read(rows, tag, keys):
+def _read(rows, tag, keys, *, prefix):
     row = rows.popleft().split(",") if rows else []
     values = fields(row[2:])
-    if row[:2] != ["V6KV", tag] or list(values) != keys.split():
-        raise ValueError(f"missing or invalid V6KV {tag}")
+    if row[:2] != [prefix, tag] or list(values) != keys.split():
+        raise ValueError(f"missing or invalid {prefix} {tag}")
     return {k: v if k in ("mode", "part", "arm", "arms", "build") else uint(v, 32)
             for k, v in values.items()}
 
@@ -75,12 +79,14 @@ def timeline(c, pi, window):
     return elapsed[-1]
 
 
-def verify(lines):
+def verify(lines, *, color=False):
+    prefix = "V6KC" if color else "V6KV"
+    read = partial(_read, prefix=prefix)
     rows = deque(lines)
-    image, mode, supported = image_profile(rows, "V6KV")
+    image, mode, supported = image_profile(rows, prefix)
     boot, plan = read(rows, "BOOT", " ".join(BOOT)), read(rows, "PLAN", " ".join(PLAN))
-    if boot != BOOT or plan != PLAN:
-        raise ValueError("wrong V6KV plan or build")
+    if boot != (COLOR_BOOT if color else BOOT) or plan != PLAN:
+        raise ValueError(f"wrong {prefix} plan or build")
     geometry = {}
     for part, (src, dst, size) in PACKETS.items():
         point = read(rows, "GEOM", "part src dst bytes wr_len")
@@ -103,7 +109,8 @@ def verify(lines):
             raise ValueError(f"V6KV arithmetic or landing failure at {i}")
         cases.append(dict(c, pi=pi, check=check, total=timeline(c, pi, p["window"])))
         profiles.append(p)
-    terminal = END if supported else FALLBACK
+    end, fallback = (COLOR_END, COLOR_FALLBACK) if color else (END, FALLBACK)
+    terminal = end if supported else fallback
     if list(rows) != [terminal]:
         raise ValueError("incomplete or extra V6KV records")
     return dict(image=image, mode=mode, boot=boot, plan=plan, geometry=geometry,

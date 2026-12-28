@@ -21,6 +21,8 @@ finally:
 ROM = "b6dffa2756d7d719f147a7f7bc3a1e63cde8321c84bb3c03e7cb0b5720b0998d"
 ROM_BYTES = 966656
 TARGET = "v6-k3-stripe"
+COLOR_TARGET = "v6-k3-color"
+COLOR_ROM = "0c096a3597037f2b82d401d24843fbfdf1d21731c6139a8c9d0921b0bda455b2"
 HZ = 46_875_000
 ORDER = "cpllpcpcllcp"
 PI = ("k3", "v1h", "v1l")
@@ -36,19 +38,22 @@ def require(ok, message):
 
 def validate(capture):
     x = capture["result"]
-    require(capture.get("rom_zhash") == ROM and capture.get("rom_bytes") == ROM_BYTES
-            and capture.get("target") == capture.get("state") == TARGET
+    color = capture.get("target") == COLOR_TARGET
+    target, pin, boot, terminal = ((COLOR_TARGET, COLOR_ROM, guest.COLOR_BOOT, guest.COLOR_END)
+                                   if color else (TARGET, ROM, guest.BOOT, guest.END))
+    require(capture.get("rom_zhash") == pin and capture.get("rom_bytes") == ROM_BYTES
+            and capture.get("target") == capture.get("state") == target
             and capture.get("evidence") == "physical-capture" and capture.get("action") == "capture"
             and capture.get("status") == "complete" and capture.get("phase") == "done"
             and capture.get("readback_verified") and capture.get("sram_before")
             and capture["sram_before"] == capture.get("sram_after"), "expected the accepted physical V6KV capture")
-    require(x["terminal"] == capture["terminal"] == guest.END and x["timing_usable"] and x["units"] == "Count"
+    require(x["terminal"] == capture["terminal"] == terminal and x["timing_usable"] and x["units"] == "Count"
             and x["mode"] == x["image"]["mode"] == "image_c" and x["image"]["ok"] == 1
             and x["image"]["boot"] == 0x03071240 and x["image"]["tuned"] == 0x000f0028
             and x["image"]["fast_raw"] >> 16 == 0x5b00 and x["image"]["trace_raw"] >> 16 == 0x0800,
             "wrong V6KV image")
     geom = {k:dict(part=k, src=src, dst=dst, bytes=n, wr_len=n-1) for k,(src,dst,n) in guest.PACKETS.items()}
-    require(x["boot"] == guest.BOOT and x["plan"] == guest.PLAN and x["plan"]["arms"] == ORDER
+    require(x["boot"] == boot and x["plan"] == guest.PLAN and x["plan"]["arms"] == ORDER
             and x["geometry"] == geom and x["warmup_ids"] == list(range(3))
             and x["measured_ids"] == list(range(3,12)) and len(x["profiles"]) == len(x["cases"]) == 12,
             "wrong V6KV layout or population")
@@ -177,7 +182,8 @@ def score(capture, trace=None):
         metrics.update({tag+k:data[k] for k in ("wins","losses","ties")})
         metrics.update({tag+k+"_total":data[k]["total"] for k in ("min","max","fmean","all_median")})
         metrics[tag+"saved_ms"] = data["median"]["total"]*1000/HZ
-    report = dict(evidence="MEASURED-PHYS", units="Count", hz=HZ, target=TARGET, rom_zhash=ROM,
+    report = dict(evidence="MEASURED-PHYS", units="Count", hz=HZ, target=capture["target"],
+                  rom_zhash=capture["rom_zhash"],
                   terminal=result["terminal"], geometry=result["geometry"], plan=result["plan"],
                   revision=capture["revision"], firmware=capture["firmware"], cases=rows, arms=arms,
                   paired=paired, metrics=metrics, additive=ADDITIVE,

@@ -5,6 +5,20 @@ from . import v6_k3_stripe_price as price
 from scripts.test_v6_k3_stripe import decode, receipt
 
 
+class Relocated(unittest.TestCase):
+    def test_measurements_are_bound_to_the_code_placement(self):
+        case = fixture()
+        raw = receipt().replace(b"V6KV,", b"V6KC,").replace(b"v6kvs28", b"v6kvc28")
+        result = decode(raw, price.COLOR_TARGET)
+        case.update(result=result, terminal=result["terminal"], target=price.COLOR_TARGET, state=price.COLOR_TARGET)
+        with self.assertRaises(ValueError):
+            price.score(case)
+        case["rom_zhash"] = price.COLOR_ROM
+        data = price.score(case)
+        self.assertEqual((data["target"], data["rom_zhash"]), (price.COLOR_TARGET, price.COLOR_ROM))
+        self.assertEqual(data["paired"], price.score(fixture())["paired"])
+
+
 def fixture(busy=False):
     result = decode(receipt(busy=busy))
     return dict(action="capture", status="complete", phase="done", evidence="physical-capture",
