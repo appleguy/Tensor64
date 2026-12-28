@@ -28,6 +28,25 @@ typedef struct {
 static receipt result;
 static uint8_t expected[FULL];
 static void *heap_owner;
+static bool boot_owned;
+
+static bool restore_boot(void)
+{
+    if (!boot_owned)
+        return true;
+    bool clean = profile_pi_idle() && t64_pi_read()==profile_boot && !profile_arming;
+    if (!clean) {
+        profile_reset_pi();
+        pipe_profile_recover();
+    }
+    if (!profile_pi_idle() || t64_pi_read()!=profile_boot || profile_arming)
+        for (;;) {}
+    *PI_STATUS = 2;
+    MEMORY_BARRIER();
+    set_PI_interrupt(saved_pi_irq);
+    boot_owned = false;
+    return clean;
+}
 
 static inline void *cached(unsigned address)
 {
@@ -217,6 +236,7 @@ static int16_t *prepare(receipt *v, enum format f, bool refine)
     profile = (pipe_profile){0};
     saved_pi_irq = (*(volatile uint32_t *)0xa430000cu & 0x10u) != 0;
     set_PI_interrupt(0);
+    boot_owned = true;
     /* Boot operations have a separate unarmed validation. Timed recovery
        owns the FAST proof only after profile entry. */
     data_cache_hit_writeback_invalidate(cached(RING_LO-GUARD),RING_HI-RING_LO+2*GUARD);
@@ -237,9 +257,8 @@ static int16_t *prepare(receipt *v, enum format f, bool refine)
     band_span *b = v->b;
     rspq_syncpoint_t fence = submit(NATIVE,9,b);
     join_rsp(NULL,NATIVE,9,fence,b);
-    if (!profile_pi_idle() || t64_pi_read()!=profile_boot || profile_arming)
+    if (!restore_boot())
         failure("boot_return");
-    set_PI_interrupt(saved_pi_irq);
     return act;
 }
 

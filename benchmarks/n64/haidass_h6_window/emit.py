@@ -15,7 +15,13 @@ def support():
     text = probe.emit("guest")
     start = text.index('#line 1 "crash_recovery.h"')
     stop = text.index("typedef struct {\n    unsigned begin, len0", start)
-    return text[start:stop].replace("HVS,", "H6W,")
+    span = text[start:stop].replace("HVS,", "H6W,")
+    hook = '    restore_profile();\n    debugf("H6W,FAIL,'
+    if span.count(hook) != 1:
+        raise ValueError("changed donor failure hook")
+    return "static bool restore_boot(void);\n" + span.replace(
+        hook, '    restore_boot();\n' + hook
+    )
 
 
 def source(name):

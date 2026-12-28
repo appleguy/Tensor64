@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-dest=/Volumes/NVM/T64-build/haidass-h6-window-20261228-r1
+dest=/Volumes/NVM/T64-build/haidass-h6-window-20261228-r2
 rom=haidass_h6_window.z64
 rules=$(python3 -B emit.py Makefile)
 fleet-ssh -C /Volumes/NVM/T64-build mac.local mkdir -p "$dest/obj"
