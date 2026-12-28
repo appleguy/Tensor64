@@ -30,4 +30,16 @@ The `unsplit125` case should fail at its first wrapped word. Only that planned e
 
 See [continuation and receive timing](CONTINUATION.md) for the four-rank ledger, controlled adjacent CMD18 reads, late DAT injection, error retirement, and safe suffix retries in the pin model.
 
+## Signed readout with 111-sector one-time fills
+
+Use the original eight-word path. Generate a fresh bench with `--generate-only --replay --ledger --strips` and build it on the native model host as in [README](README.md). No capacity, continuation or receive changes are selected. From the repository root use the same resource-limits root as [the earlier frames](CONTINUATION.md).
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.strips" "$ROOT" "$B" --run
+python3 -B -m "$P.strips_score" "$ROOT" "$B" "$OUT"
+```
+
+[strips.py](strips.py) uses the integrated b01 admission, ordered and A12 signed strip exports and the original eight-job donor clocks. Both exports must bind to the same physical actions on this witness. The inherited empty queue is advanced to the supplied phase with CMD17s before capture. [The chip task](strips.svh) runs 308 PI calls, a post after the cold call and a poll every 16 full bands while a list is live. It requires the final returned HEAD before crediting ownership. A pending nominal observation invalidates this no-deferral schedule. Future experiments with deferrals must actually rebind the successor clocks. The verification sweep splits each 111-sector region on PI page boundaries and runs after capture. [The reducer](strips_score.py) accounts for every control interval and any spill including the common first transfer. Times are 100 MHz ticks except `count`, in Count at 46.875 MHz. PI pin strobes have fixed pacing. No CPU or SP contention or actual card service is inferred from them.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
