@@ -165,8 +165,16 @@ struct token_state {
     union {
         struct { float q[D], k[KV], v[KV], attended[D]; } attn;
         struct {
-            float gate[HIDDEN], up[HIDDEN], result[SELECTED][D];
+            float gate[HIDDEN], up[HIDDEN];
+            /* Shift the rank planes by one VR4300 D-cache line so rank 2
+             * no longer aliases the residual at the same coordinate. */
+#if defined(TB_SHIFT_EXPERT_IDS) && TB_SHIFT_EXPERT_IDS
             int ids[SELECTED];
+            float result[SELECTED][D];
+#else
+            float result[SELECTED][D];
+            int ids[SELECTED];
+#endif
             float prob[SELECTED];
         } ffn;
     };
