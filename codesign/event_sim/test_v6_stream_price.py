@@ -19,6 +19,17 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_ordered_value_pricing(self):
+        from scripts.test_v6_value_q8 import receipt,runner
+        from .v6_stream_price import value_panel
+        data=runner.logs.verify("v6-value-q8",receipt())
+        p=value_panel(data)
+        self.assertEqual(p["details"]["a_saved"]["pairs"][1]["ids"],[4,5])
+        self.assertEqual(p["clocks"]["t"]["bytes"],52224)
+        data["cases"][6]["impl"]="c"
+        with self.assertRaises(ValueError):
+            value_panel(data)
+
     def test_body_scale_contrasts(self):
         from scripts.test_v6_body_scale import receipt,runner
         from .v6_stream_price import body_scale
@@ -50,6 +61,18 @@ class Stream(unittest.TestCase):
         probe["cases"][1]["epilogue"]+=1
         with self.assertRaises(ValueError):
             signed_pi(probe)
+
+    def test_rsp_value_charges_work_once(self):
+        from .v6_stream_price import rsp_value_panel
+        from scripts.test_v6_value_rsp import receipt,runner,TARGET
+        r=runner.logs.verify(TARGET,receipt())
+        score=rsp_value_panel(r)
+        self.assertEqual(score["details"]["edge"]["pairs"][0]["ids"],[9,8])
+        self.assertFalse(score["details"]["regular"]["pairs"][0]["included"])
+        self.assertEqual(score["clocks"]["edge"]["act"],r["prep"]["edge"]["act"])
+        r["cases"][3]["stamp"]["work_start"]+=1
+        with self.assertRaises(ValueError):
+            rsp_value_panel(r)
 
     def test_rollover_and_warm_pair(self):
         r=bank_panel(synthetic())

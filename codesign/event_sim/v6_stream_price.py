@@ -21,6 +21,8 @@ PINS = {
     "v6-prefill-pair": "11a0d9fb95a9efea10f3935d29567de6e412bbda0bd0e33478f879cee7f7c531",
     "v6-signed-pi": "d4d6b6998131181966c34536ff28378b5647238d3d5f0516bb6674e77979cac4",
     "v6-body-scale": "04a5986f8d0659a9893b50b2785f7b2e08501950f240b006de796fea84030302",
+    "v6-value-q8": "7801eeab49a3a0ec5c43e628d0423b0e69a0743eec213e75b292f0e176bf340b",
+    "v6-value-rsp": "806a69067847fb7faca8e5a3d00b9a8319d9cbae52727a8fe2a5c71c635b110b",
 }
 PAIRS = ((0,1),(3,2),(5,4),(6,7))
 
@@ -400,9 +402,96 @@ def body_scale(r):
                       "Input quantization, repack, profile and first setup are outside these walls.")
 
 
+def value_panel(r):
+    if (r["terminal"]!="V6V,END,mode=image_c,cases=16,errors=0,restored=1"
+            or len(r["cases"])!=16 or len(r["profiles"])!=16):
+        raise ValueError("require complete V6V")
+    rows=r["cases"]
+    arms="ci ti ta ca ca ta ti ci".split()*2
+    for j,(c,(impl,arm)) in enumerate(zip(rows,arms,strict=True)):
+        if ((c["id"],c["impl"],c["arm"],c["bytes"],c["first"])!=
+                (j,impl,arm,52224 if arm=="a" else 0,int(j==0))
+                or not c["check"]["ok"] or c["check"]["logits"]!=64
+                or sum(c[k] for k in ("issue","work","tail"))!=c["total"]
+                or (c["stamp"]["end"]-c["stamp"]["start"])%2**32!=c["total"]):
+            raise ValueError("wrong V8 value case")
+    def pairs(a,b):
+        return [(arms.index(a,i,i+4),arms.index(b,i,i+4)) for i in range(0,16,4)]
+    details,clocks,metrics={},{},{}
+    terms=("work","issue","tail","total")
+    for impl in ("c","t"):
+        ids=pairs(impl+"a",impl+"i")
+        d=details[impl+"_active_minus_idle"]=deltas(rows,terms,ids,skip=0)
+        clock=clocks[impl]=dict(idle=median(rows[j]["work"] for _,j in ids),
+                active=median(rows[j]["work"] for j,_ in ids),bytes=52224,
+                work_delta=d["median"]["work"],
+                busy_at_work_end=sum(bool(rows[j]["pi"]["last"]&3) for j,_ in ids))
+        metrics.update({impl+"_"+k:v for k,v in clock.items()})
+        metrics[impl+"_idle_mmac_s"]=64*768*HZ/clock["idle"]/1e6
+        metrics[impl+"_idle_48_ms"]=48*clock["idle"]/C
+    for arm in ("i","a"):
+        d=details[arm+"_saved"]=deltas(rows,terms,pairs("c"+arm,"t"+arm),skip=0)
+        metrics.update({arm+"_saved_"+k:v for k,v in d["median"].items()})
+        metrics[arm+"_wins"]=sum(p["total"]>0 for p in d["pairs"])
+        metrics[arm+"_saved_work_48_ms"]=48*d["median"]["work"]/C
+    return dict(cases=rows,details=details,metrics=metrics,clocks=clocks,
+                estimator="Two CI TI TA CA CA TA TI CI repeats. Four paired contrasts per state.",
+                scope="64 by 768 native Q8_0 with FP32 inputs. Same four ordered sums. Cache-cold "
+                      "resident band. No SP. PI samples at start and end do not locate the completion edge.")
+
+
+def rsp_value_panel(r):
+    """Matched active minus idle work only. Retain the first pair for the cold check."""
+    if (r["terminal"]!="V6R,END,mode=image_c,cases=16,errors=0,restored=1"
+            or len(r["cases"])!=16 or len(r["profiles"])!=16):
+        raise ValueError("require complete V6R")
+    rows=r["cases"]
+    details,clocks,metrics={},{},{}
+    for index,name in enumerate(("regular","edge")):
+        prep=r["prep"][name]
+        if prep["code_bytes"]!=352 or min(prep["act"],prep["setup"])<=0:
+            raise ValueError("unknown Q8 activation or kernel cost")
+        group=rows[8*index:8*index+8]
+        for j,(a,c) in enumerate(zip("iaaiaiia",group,strict=True)):
+            n=52224 if a=="a" else 0
+            ck=c["check"]
+            stamp=c["stamp"]
+            times=[stamp[k] for k in ("start","work_start","work_end","end")]
+            if ((c["id"],c["fixture"],c["arm"],c["bytes"],c["first"])!=
+                    (8*index+j,name,a,n,int(j==0))
+                    or (ck["ok"],ck["dots"],ck["logits"])!=(1,1536,64)
+                    or any(ck[k] for k in ("dot_bad","logit_bad","guard_bad","pi_bad","input_bad"))
+                    or c["pi"]["wr_len"]!=max(0,n-1)
+                    or any((hi-lo)%2**32!=c[t] for t,lo,hi in
+                           zip(("issue","work","tail"),times,times[1:]))
+                    or sum(c[k] for k in ("issue","work","tail"))!=c["total"]):
+                raise ValueError("bad RSP V closure or identity")
+        pairs=[(a,i) for i,a in PAIRS]
+        d=details[name]=deltas(group,("work","issue","tail","total"),pairs)
+        active=[group[a] for a,_ in pairs[1:]]
+        clocks[name]=dict(idle=median(group[i]["work"] for _,i in pairs[1:]),
+                          active=median(c["work"] for c in active),bytes=52224,
+                          work_delta=d["median"]["work"],
+                          busy_at_work_end=sum(bool(c["pi"]["last"]&3) for c in active),
+                          act=prep["act"],setup=prep["setup"])
+        clock=clocks[name]
+        metrics.update({name+"_"+k:v for k,v in clock.items()})
+        metrics[name+"_idle_mmac_s"]=64*768*HZ/clock["idle"]/1e6
+        metrics[name+"_idle_48_ms"]=48*clock["idle"]/C
+        metrics[name+"_activation_12_ms"]=12*clock["act"]/C
+    return dict(cases=rows,details=details,metrics=metrics,clocks=clocks,
+                estimator="IAAI AI IA per fixture. Omit only the cold pair from steady medians.",
+                scope="Q8_0 weights, group-32 Q8 input and ordered FP32 reduction. Work includes "
+                      "SP traffic. Activation per vector and IMEM per phase switch are outside work.")
+
+
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-body-scale":
+    if mode=="v6-value-rsp":
+        result=rsp_value_panel(r)
+    elif mode=="v6-value-q8":
+        result=value_panel(r)
+    elif mode=="v6-body-scale":
         result=body_scale(r)
     elif mode=="v6-prefill-pair":
         result=prefill_pair(r)
