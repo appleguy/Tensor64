@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "haidass-prefix-row": "d27865855978a53126146b78e89097d40a61a70e48791f165853a5e1f7461f63",
     "v6-value-ordered": "8b03f1b613d4caa0b893604a064a44f3cc771bc58776130bc523b06e856648dc",
     "v6-value-decode": "c7d4e9f15a9886f076a4af1cd9a7ccec6ab73c9d0e638db3d51fe169b2b52c32",
     "v6-value-multi": "8ae597685813b99db66ceeea28c89687268e19c6025d0bd7a22de46694fca12c",
@@ -636,15 +637,19 @@ def haidass_family(r):
                       "One placement per four-row command. No concurrent transfer timing.")
 
 
-def haidass_active(r):
-    """A/B are accelerated with PI active, a/b are the same commands PI idle."""
+def haidass_active(r,*,placement=False):
+    """Uppercase marks PI on. Placement compares two addresses with the same kernel."""
     plan=r["plan"]
     order="aAbBaABbAbaBbBAaBabA"
-    if (r["terminal"]!="HAP,END,mode=image_c,cases=20,errors=0,restored=1"
+    prefix="HPR" if placement else "HAP"
+    if (r["terminal"]!=prefix+",END,mode=image_c,cases=20,errors=0,restored=1"
             or r["warmup_ids"]!=list(range(4)) or r["measured_ids"]!=list(range(4,20))
             or tuple(plan[k] for k in ("arms","rows","outputs","k","bytes","sp_bytes","requests"))
                 !=(order,4,224,512,57792,90176,417)):
-        raise ValueError("wrong HAP command or mode")
+        raise ValueError(f"wrong {prefix} command or mode")
+    if placement and tuple(plan[k] for k in ("act","sums","out","alt_act","alt_sums","alt_out","pitch","next","pi_bytes"))!=(
+            7507952,7508976,7494640,4306736,4307760,4293424,26880,7078512,37888):
+        raise ValueError("wrong HPR locations or PI tail")
     terms=("setup","pi","submit","wait","total","tail","wall")
     more=("start_to_sp","after_setup","sp_done","join_end","after_join","pi_width","sp_width")
     rows=[]
@@ -663,7 +668,9 @@ def haidass_active(r):
                 or [c[h] for h in terms]!=[t["setup1"]-t["setup0"],pi,t["issued"]-t["sp0"],
                     sp-t["issued"],sp-t["sp0"],end-sp,t["wall1"]]
                 or c["check"]["ok"]!=1 or c["check"]["words"]!=896):
-            raise ValueError(f"inconsistent HAP timing or verification at {i}")
+            raise ValueError(f"inconsistent {prefix} timing or verification at {i}")
+        if placement and (c["imem"]!=1856 or c["poll"]["id"]!=i or c["poll"]["samples"]<=0):
+            raise ValueError("unpaired HPR program or samples")
         rows.append(dict(c,code=code,start_to_sp=t["sp0"],after_setup=t["sp0"]-t["setup1"],
                          sp_done=sp,join_end=end,after_join=t["wall1"]-end,
                          pi_width=t["pi1"]-t["pi_prev"],sp_width=sp-t["sp_prev"]))
@@ -675,9 +682,17 @@ def haidass_active(r):
     metrics.update({f"{k}_delta_{h}_count":v for k,d in paired.items() for h,v in d["median"].items()})
     metrics["words"]=sum(c["check"]["words"] for c in rows)
     metrics["pi_complete_before_sp_steady"]=sum(c["pi"]<c["sp_done"] for c in rows[4:] if c["active"])
+    if placement:
+        for k,positions in ids.items():
+            for kind in ("samples","pi_busy","sp_live","dma_busy","dma_full","pi_sp","pi_dma"):
+                metrics[k+"_observations_"+kind]=sum(rows[i]["poll"][kind] for i in positions)
+        scope=("Identical 1856 B program. B changes the four row addresses; active PI fetches 37888 B. "
+               "Joint status samples count observations only. They do not measure stall duration.")
+    else:
+        scope="One 4x512x224 SP command with or without an adjacent 57792-byte PI read."
     return dict(cases=rows,plan=plan,clocks=clocks,paired=paired,metrics=metrics,
                 estimator="Omit the four initial commands. Pair by occurrence per balanced round, left minus right.",
-                scope="One 4x512x224 SP command with or without an adjacent 57792-byte PI read. "
+                scope=scope+" "
                       "Wall to observed joint completion includes IMEM setup. PI and SP observations "
                       "overlap. No SD traffic. Poll widths bound detection, not free CPU time.")
 
@@ -775,8 +790,8 @@ def score(receipt):
         result=folded_hint(r)
     elif mode in ("v6-early-router","v6-router-layout"):
         result=early_router_panel(r,layout=mode=="v6-router-layout")
-    elif mode=="haidass-acc-active":
-        result=haidass_active(r)
+    elif mode in ("haidass-acc-active","haidass-prefix-row"):
+        result=haidass_active(r,placement=mode=="haidass-prefix-row")
     elif mode=="haidass-acc-family":
         result=haidass_family(r)
     elif mode=="haidass-acc":

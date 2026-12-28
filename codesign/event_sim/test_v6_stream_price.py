@@ -65,6 +65,20 @@ class Stream(unittest.TestCase):
         with self.assertRaises(ValueError):
             value_multi_panel(rows,decode=True)
 
+    def test_haidass_placement_steady_samples(self):
+        from scripts.test_haidass_acc_active_log import ROW_TARGET,receipt,runner
+        from .v6_stream_price import haidass_active
+        rows=runner.logs.verify(ROW_TARGET,receipt(row=True))
+        panel=haidass_active(rows,placement=True)
+        self.assertEqual(panel["metrics"]["words"],17920)
+        self.assertEqual(panel["metrics"]["b_observations_pi_busy"],0)
+        self.assertEqual(panel["cases"][6]["tail"],0)
+        self.assertEqual([p["ids"] for p in panel["paired"]["AB"]["pairs"]],
+                         [[5,6],[8,11],[14,13],[19,16]])
+        rows["plan"]["pi_bytes"]=57792
+        with self.assertRaises(ValueError):
+            haidass_active(rows,placement=True)
+
     def test_haidass_active(self):
         from scripts.test_haidass_acc_active_log import TARGET,receipt,runner
         from .v6_stream_price import haidass_active
