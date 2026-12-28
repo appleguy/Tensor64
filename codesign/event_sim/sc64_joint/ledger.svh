@@ -11,6 +11,8 @@ task automatic ld_until(input int target_tick);
     if (delta > 0) #(10*delta);
 endtask
 
+// INSERT_REPAIR_TASKS
+
 task automatic ld_poll(input int kind, input int span);
     int launch, next_head, returned;
     launch = cyc-rp_origin;
@@ -18,7 +20,8 @@ task automatic ld_poll(input int kind, input int span);
     returned = cyc-rp_origin;
     rp_polls++;
     next_head = (ls[21:16]-rp_ring_origin)&63;
-    if (ls[30:28] || !ls[31] || next_head < rp_seen || next_head > ld_sent ||
+    if (ls[30] && rr_job>=0) rr_restart(launch,span,returned,next_head);
+    else if (ls[30:28] || !ls[31] || next_head < rp_seen || next_head > ld_sent ||
             ls[5:0] != ((ld_sent+rp_ring_origin)&63) || rp_polls > 100000)
         $fatal(1,"invalid observed ledger status %h", ls);
     ld_until(launch+span);
@@ -128,6 +131,7 @@ task ledger_suite;
         if (prefix == 1)
             for (int k=0;k<rp_bytes[i];k+=2) ram.mem[(rp_addr[i]+k)/2]=rp_pattern(rp_src[i]+k);
     end
+    rr_arm();
     card.use_service = 1;
     nread=0; nbad=0; minfill=99; rp_origin=cyc; rp_live=1;
     $display("LSTART,%0d,%0d,%0d,%0d,%0d,%0d,%0d",rp_origin,ld_primed,rp_n,rp_count,
@@ -146,7 +150,7 @@ task ledger_suite;
                 if (early_period && ld_posted == 1) begin
                     // Round each early launch from its Count offset. The
                     // subsequent demand loop has its own polling period.
-                    ld_until(start_at+gap+int'((64'd32*iteration*early_period+7)/15));
+                    ld_until(start_at+gap+rr_early_pause+int'((64'd32*iteration*early_period+7)/15));
                 end else begin
                     delay = iteration ? ld_interval : gap-q;
                     if (delay) #(10*delay);
@@ -220,7 +224,8 @@ task ledger_suite;
         rp_rx_job != rp_n || rp_ac_job != rp_n || rp_visits*16 != total || nread*2 != expected ||
         rp_oe || rp_underflow || card.illegal || card.crcerr || rp_wrong || nbad ||
         ld_sent != rp_n || ld_reads != rp_count || ld_posted != (early_count ? 8 : 7) ||
-        card.stops-first_stops+joins != rp_n || card.cmds-first_cmds != 2*(card.stops-first_stops) ||
+        rr_done!=(rr_job>=0) || card.stops-first_stops+joins != rp_n+rr_done ||
+        card.cmds-first_cmds != 2*(card.stops-first_stops) ||
         dut.sd_list_inst.error || dut.collect_pending || dut.sd_dma_scb.busy || dut.sd_scb.dat_busy ||
         dut.sd_scb.clock_stop || dut.sd_list_inst.carried) $fatal(1,"invalid layer completion");
     pw32(32'h1fff_0050,0);

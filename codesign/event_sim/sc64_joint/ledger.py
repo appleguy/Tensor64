@@ -170,7 +170,14 @@ def stem(bank, layer, mode):
     return f"{bank}_{layer.number:02}_{mode}"
 
 
-def run_layer(build, bank, layer, mode, break_after=None, *, demand_only=False):
+def run_layer(build, bank, layer, mode, break_after=None, *, demand_only=False, fault=None):
+    inject = []
+    if fault is not None:
+        job, sector, kind = fault
+        check(bank.startswith("repair_") and mode=="off" and break_after is None and not demand_only
+              and 0<=job<len(layer.descriptors)<44 and 0<=sector<layer.descriptors[job][1]
+              and kind in (0,1,2) and (not sector or kind!=1), "invalid card fault")
+        inject = [f"+FAIL_JOB={job}",f"+FAIL_SECTOR={sector}",f"+FAIL_KIND={kind}"]
     if demand_only:
         check(bank.startswith("demand_only_") and layer.early and MODES[mode][0] == 4 and
               break_after is None, "invalid demand-only hint control")
@@ -184,7 +191,7 @@ def run_layer(build, bank, layer, mode, break_after=None, *, demand_only=False):
     follow, pct, fixed = MODES[mode]
     line = shlex.join(["./Vtb_chip", "+DIGEST=/dev/null", "+LIMIT=125000000",
                        "+LD="+path.name, f"+FOLLOW={follow}", f"+RETAIN_PCT={pct}"]
-                      + (["+FIXED"] if fixed else [])
+                      + inject + (["+FIXED"] if fixed else [])
                       + (["+DEMAND_ONLY"] if demand_only else [])
                       + ([f"+EARLY={layer.early}"] if layer.early else [])
                       + ([f"+EARLY_PERIOD={layer.early_period}"] if layer.early_period else [])

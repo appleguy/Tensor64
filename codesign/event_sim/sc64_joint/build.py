@@ -64,7 +64,9 @@ end
     if replay:
         monitor += "\n" + (HERE / "replay.svh").read_text()
     if ledger:
-        monitor += "\n" + (HERE / "ledger.svh").read_text()
+        ledger_text = (HERE / "ledger.svh").read_text()
+        monitor += "\n" + tail.change(ledger_text, "// INSERT_REPAIR_TASKS",
+                                       (HERE / "repair.svh").read_text())
     tb = tail.change(tb, start, monitor + "\n" + start)
     check = "if (ad !== want_) nbad++;"
     observer = "rp_sample(i); " if replay else ""
