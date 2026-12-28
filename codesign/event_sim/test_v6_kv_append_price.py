@@ -1,4 +1,4 @@
-"""Synthetic V6KA records with wrap, asymmetric controls and a discontinuity at 65."""
+"""Synthetic V6KA/V6KT panels with wrap, asymmetric controls and a seam at 65."""
 import json
 import subprocess
 import sys
@@ -7,19 +7,25 @@ import unittest
 from . import v6_kv_append_price as ka
 
 
-def receipt():
+def receipt(tiles=False):
+    if tiles:
+        target, rom, build, tag = ka.TILE_TARGET, ka.TILE_ROM, "v6kt28", "V6KT"
+        orders, diag_order = (("reader","fttftfft"),("bridge","iffi")), "ift"
+        costs = {"i": 0, "f": 0, "t": -10}
+    else:
+        target, rom, build, tag = ka.TARGET, ka.ROM, "v6ka28", "V6KA"
+        orders, diag_order = (("main","hffhfhhf"),("unroll","huuh")), "hfu"
+        costs = {"h": 0, "f": -10, "u": 20}
     cases, brackets = [], []
     for n in (4, 8, 16, 32, 64, 65, 96, 127, 128):
         brackets.append(dict(live=n, pre_min=1, pre_max=3, post_min=2, post_max=4))
-        for mode, arms in (("main","hffhfhhf"), ("unroll","huuh"),
-                           ("diag","hfu" if n in (64,65,128) else "")):
+        for mode, arms in (*orders, ("diag",diag_order if n in (64,65,128) else "")):
             for rep, arm in enumerate(arms):
                 diag = mode == "diag"
                 wall = (1000 + n + rep + (100 if n >= 65 else 0)
-                        + (80 if mode == "unroll" else 0) + 3000*diag
-                        + {"h":0, "f":-10, "u":20}[arm])
-                append = 20 if arm == "h" else 27
-                gap = 2 if arm == "h" else 3
+                        + (80 if mode in ("unroll","bridge") else 0) + 3000*diag + costs[arm])
+                append = {"h": 20, "i": 37}.get(arm, 27)
+                gap = 2 if arm in ("h","i") else 3
                 a = 2**32-22
                 b = (a+append) % 2**32
                 c = (b+gap) % 2**32
@@ -27,11 +33,11 @@ def receipt():
                                   append_end=b, start=c, end=c+wall, append=append, gap=gap,
                                   wall=wall, total=append+gap+wall, groups=4*diag, qk=700*diag,
                                   soft=100*diag, av=500*diag, kv_bad=0, out_bad=0))
-    return dict(status="complete", evidence="physical-capture", target=ka.TARGET,
-                state=ka.TARGET, rom_zhash=ka.ROM, readback_verified=True,
+    return dict(status="complete", evidence="physical-capture", target=target,
+                state=target, rom_zhash=rom, readback_verified=True,
                 sram_before="same", sram_after="same",
-                result=dict(boot=dict(count_hz=46875000, build="v6ka28"), timing_usable=True,
-                            cases=cases, brackets=brackets, terminal="V6KA,END,cases=117,errors=0"))
+                result=dict(boot=dict(count_hz=46875000, build=build), timing_usable=True,
+                            cases=cases, brackets=brackets, terminal=f"{tag},END,cases=117,errors=0"))
 
 
 class TestAppendPrice(unittest.TestCase):
@@ -58,6 +64,35 @@ class TestAppendPrice(unittest.TestCase):
         with self.assertRaises(ValueError):
             ka.interpolate(x,"g",4)
 
+    def test_tile_f_control_is_local_to_each_group(self):
+        x = ka.score(receipt(tiles=True))
+        self.assertEqual(set(x["curves"]), set("fti"))
+        reader = x["paired"]["reader"]["4"]
+        bridge = x["paired"]["bridge"]["4"]
+        self.assertEqual(reader["means"]["f"]["wall"],1007.5)
+        self.assertEqual(bridge["means"]["f"]["wall"],1085.5)
+        self.assertEqual(x["curves"]["f"]["4"]["wall"],1007.5)
+        self.assertEqual(x["curves"]["i"]["4"]["wall"],1085.5)
+        self.assertEqual(reader["saved"],dict(append=0, gap=0, wall=10, total=10))
+        self.assertEqual(bridge["saved"],dict(append=10, gap=-1, wall=0, total=9))
+        self.assertEqual([p["f_rep"] for p in reader["differences"]],[0,3,5,6])
+        self.assertEqual([p["i_rep"] for p in bridge["differences"]],[0,3])
+        self.assertEqual([p["wall"] for p in bridge["differences"]],[-1,1])
+        self.assertEqual(x["metrics"]["reader_pairs"],36)
+        self.assertEqual(x["metrics"]["bridge_pairs"],18)
+        self.assertEqual(list(x["diag"]["65"]),list("ift"))
+        self.assertEqual([ka.interpolate(x,"t",n) for n in (64,65)],[1058,1159])
+        with self.assertRaises(ValueError):
+            ka.interpolate(x,"h",65)
+
+    def test_tiles_reject_wrong_pin_and_mode(self):
+        r = receipt(tiles=True)
+        with self.assertRaises(ValueError):
+            ka.score(dict(r,rom_zhash=ka.ROM))
+        r["result"]["cases"][8]["mode"] = "reader"
+        with self.assertRaises(ValueError):
+            ka.score(r)
+
     def test_rejects_invalid_data(self):
         for field, val in (("evidence","emulator"), ("status","failed"),
                            ("rom_zhash","wrong"), ("sram_after","changed")):
@@ -78,14 +113,15 @@ class TestAppendPrice(unittest.TestCase):
             ka.score(r)
 
     def test_cli(self):
-        r = receipt()
-        run = subprocess.run([sys.executable, "-B", "-m", ka.__name__], text=True,
-                             input=json.dumps(r), capture_output=True, check=True)
-        self.assertEqual(json.loads(run.stdout),ka.score(r))
+        for tiles in (False,True):
+            r = receipt(tiles)
+            run = subprocess.run([sys.executable, "-B", "-m", ka.__name__], text=True,
+                                 input=json.dumps(r), capture_output=True, check=True)
+            self.assertEqual(json.loads(run.stdout),ka.score(r))
 
 
 if __name__ == "__main__":
     unittest.main()
 
 
-# paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.123
+# paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.123 and .126
