@@ -15,7 +15,8 @@ import sys
 
 OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
            "quiet-decode", "quiet-decode-short", "state-decode", "state-decode-short",
-           "state-window-decode-short", "state-time-decode-short", "state-pack-decode-short")
+           "state-window-decode-short", "state-time-decode-short", "state-pack-decode-short",
+           "state-pack-loss-decode-short")
 
 
 def edits(option):
@@ -79,7 +80,7 @@ def edits(option):
             index <= (wdata[7:0] == 8'h8B) ? 13'h0802 : 13'h0800;"""),
             ("ticks <= 13'd0;", "ticks <= 15'd0;"),
         ])
-    if option == "state-pack-decode-short":
+    if option in ("state-pack-decode-short","state-pack-loss-decode-short"):
         # One 16-bit word for normal SD levels and pads. Keep complete
         # marker and exceptional SD values in legacy two-word entries.
         files["n64/n64_profiler.sv"].extend([
@@ -102,6 +103,19 @@ def edits(option):
              """            packed_sd <= (wdata[7:0] == 8'hCB);
             index <= (wdata[7:0] == 8'hCB) ? 13'h0804 : 13'h0800;"""),
         ])
+    if option == "state-pack-loss-decode-short":
+        # A sampled input changes again before the writer could consume
+        # it. Report exactly that transition, not mere writer contention.
+        # A waiting marker outranks a pending SD update. Record overrun
+        # separately from full, which already invalidates a capture.
+        files["n64/n64_profiler.sv"].append(("        if (on && marker_write) begin",
+             """        if (packed_sd && on && !full) begin
+            if ((sd_now != sd_last) && (sd != sd_now) && (!take || marker_pending))
+                lost <= 1'b1;
+            if (marker_write && marker_pending && !take) lost <= 1'b1;
+            if (tick && (&ticks) && !take) lost <= 1'b1;
+        end
+        if (on && marker_write) begin"""))
     if "decode" in option.split("-"):
         # Decode the SPI byte already consumed on the same edge as reg_read.
         # Subsequent reads in the frame use the incremented address. Neither
@@ -287,7 +301,7 @@ def bench(text, option):
         ok("time15 last marker", h16 === 16'd2046);
         prd(32'h1FFF_001C, st);
         ok("time15 disarm restores origin", st === 16'h0800);""")
-    if option == "state-pack-decode-short":
+    if option in ("state-pack-decode-short","state-pack-loss-decode-short"):
         checks.append("""        pwr(32'h1FFE_1006, 16'h4477);
         pwr(32'h1FFE_2FFE, 16'h9c4f);
         pwr(32'h1FFF_001C, 16'h54CB);
