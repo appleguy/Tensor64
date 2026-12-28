@@ -97,7 +97,9 @@ def main():
     parser.add_argument("--transfer", type=Path, help="Short prose JSONL file or pipe")
     parser.add_argument("--transfer-sha256")
     parser.add_argument("--transfer-only", action="store_true", help="Skip previously scored English and held text")
-    parser.add_argument("--fit-readouts", action="store_true", help="Compare two small readouts on a frozen export")
+    fit = parser.add_mutually_exclusive_group()
+    fit.add_argument("--fit-readouts", action="store_true", help="Compare two small readouts on a frozen export")
+    fit.add_argument("--fit-support", action="store_true", help="Fit a frozen-state answerability probe")
     args = parser.parse_args()
     if bool(args.panels) != bool(args.compass):
         parser.error("Use --panels and --compass together")
@@ -107,11 +109,11 @@ def main():
         parser.error("Use --transfer and --transfer-sha256 together, separately from ARC")
     if args.transfer_only and (not args.transfer or args.panels):
         parser.error("Use --transfer-only with a transfer stream and no other panels")
-    if args.fit_readouts and not args.transfer_only:
-        parser.error("Use --fit-readouts only with --transfer-only")
+    if (args.fit_readouts or args.fit_support) and not args.transfer_only:
+        parser.error("Use frozen readouts only with --transfer-only")
     arm = check_arm(args.arm)
     recipe = arm["resolved"]
-    vocab = vocabulary(recipe, compass=args.transfer_only and not args.fit_readouts)
+    vocab = vocabulary(recipe, compass=args.transfer_only and not (args.fit_readouts or args.fit_support))
     export = args.stage / "export/model.pt"
     receipt = json.loads((args.stage / "receipt.json").read_bytes())
     if (not vocab or receipt["binding_sha"] != arm["binding_sha"]
@@ -121,6 +123,11 @@ def main():
                 tokenizer_sha256=vocab.sha256, manifest_sha256=recipe["data_sha"], precision="bf16")
     tokenizer = sys.stdin.buffer.read() if args.tokenizer == "-" else args.tokenizer
     lm = NativeLM.from_export(args.arm, args.l1, export, tokenizer, batch_size=16, compass=vocab == COMPASS)
+    if args.fit_support:
+        from experiments.support_probe import compare
+        result = compare(lm, args.transfer.read_bytes(), args.transfer_sha256)
+        atomic_json(args.out / "support.json", dict(**meta, **result))
+        return
     if args.fit_readouts:
         from experiments.span_readout import compare
         result = compare(lm, args.transfer.read_bytes(), args.transfer_sha256)
