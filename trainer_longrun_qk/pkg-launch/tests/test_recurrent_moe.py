@@ -42,6 +42,7 @@ class RecurrentMoETest(unittest.TestCase):
 
     def test_attention_layouts_are_causal_and_reset_safe_with_gradients(self):
         layouts = [replace(self.cfg, attention="haidass", kv_heads=4),
+                   replace(self.cfg, attention="haidass", kv_heads=4, pkm_query_half_layernorm=True),
                    replace(self.cfg, q_heads=6, kv_heads=2)]
         for cfg in layouts:
             with self.subTest(cfg=cfg):
@@ -165,6 +166,40 @@ class RecurrentMoETest(unittest.TestCase):
         expected, expected_ids = all_pairs.flatten(-2).topk(pkm.picks)
         torch.testing.assert_close(score, expected)
         torch.testing.assert_close(ids, expected_ids)
+
+    def test_product_key_query_half_layernorm(self):
+        cfg = replace(self.cfg, attention="haidass", kv_heads=4)
+        torch.manual_seed(112)
+        control = RecurrentMoE(cfg, lexical_hash=True, pkm=True)
+        torch.manual_seed(112)
+        treated = RecurrentMoE(replace(cfg, pkm_query_half_layernorm=True),
+                              lexical_hash=True, pkm=True)
+        self.assertEqual(control.state_dict().keys(), treated.state_dict().keys())
+        for name, value in control.state_dict().items():
+            torch.testing.assert_close(value, treated.state_dict()[name], rtol=0, atol=0)
+
+        x = torch.randn(2, 3, cfg.width)
+        pkm = treated.pkm
+        with torch.autocast("cpu", dtype=torch.bfloat16):
+            projected = pkm.query(pkm.query_norm(x)).unflatten(-1, (cfg.pkm_heads, 2, cfg.half_dim))
+            with patch.object(pkm, "select", wraps=pkm.select) as select:
+                read = pkm.read(x)
+        actual = select.call_args.args[0]
+        self.assertEqual(projected.dtype, torch.bfloat16)
+        self.assertEqual(actual.dtype, torch.float32)
+        projected = projected.float()
+        centered = projected - projected.mean(-1, keepdim=True)
+        expected = centered * (centered.square().mean(-1, keepdim=True) + 1e-5).rsqrt()
+        torch.testing.assert_close(actual, expected)
+        with patch.object(control.pkm, "select", wraps=control.pkm.select) as select:
+            with torch.autocast("cpu", dtype=torch.bfloat16):
+                control.pkm.read(x)
+        torch.testing.assert_close(select.call_args.args[0], projected.to(torch.bfloat16))
+
+        pkm.inject(x, read).square().mean().backward()
+        for param in (pkm.query.weight, pkm.keys, pkm.gate.weight):
+            self.assertTrue(torch.isfinite(param.grad).all())
+            self.assertGreater(param.grad.abs().sum().item(), 0)
 
     @torch.no_grad()
     def test_causal_reset_isolation_and_switches(self):

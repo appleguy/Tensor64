@@ -30,6 +30,7 @@ class Config:
     value_width: int = 510
     attention: str = "haidass"
     max_seq_len: int = 512  # PC reference limit.
+    pkm_query_half_layernorm: bool = False
 
     @classmethod
     def haidass(cls, **changes):
@@ -271,6 +272,7 @@ class ProductMemory(nn.Module):
         super().__init__()
         self.heads, self.half_dim = cfg.pkm_heads, cfg.half_dim
         self.size, self.picks = cfg.half_keys, cfg.picks
+        self.query_half_layernorm = cfg.pkm_query_half_layernorm
         self.query_norm = norm(cfg.width)
         self.query = nn.Linear(cfg.width, self.heads * 2 * self.half_dim, bias=False)
         self.keys = nn.Parameter(torch.randn(self.heads, 2, self.size, self.half_dim) * self.half_dim ** -.5)
@@ -290,6 +292,8 @@ class ProductMemory(nn.Module):
 
     def read(self, x):
         query = self.query(self.query_norm(x)).unflatten(-1, (self.heads, 2, self.half_dim))
+        if self.query_half_layernorm:
+            query = F.layer_norm(query.float(), (self.half_dim,), eps=1e-5)
         scores, rows = self.select(query)
         # Full-sequence reference gather: B*T*heads*picks*value_width elements.
         # At T=128 and B=1 this is 7.97 MiB in FP32, before weighted products
