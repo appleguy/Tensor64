@@ -14,6 +14,7 @@ original_source = tail.source
 def source(file):
     option = os.environ.get("SC64_SPACE", "")
     chain = os.environ.get("SC64_FOLLOW") == "1"
+    timed_return = os.environ.get("SC64_RETURN") == "1"
     if file.name != "tb_chip.sv":
         data = original_source(file)
         if option:
@@ -22,7 +23,12 @@ def source(file):
             data = row_study.instrument(file.name, data, tail.change)
         if os.environ.get("SC64_JOINT_VARIANTS") == "2":
             data = queues.instrument(file.name, data, tail.change)
-        return follow.extend(file.name, data, tail.change, address_plane=True) if chain else data
+        if chain:
+            data = follow.extend(file.name, data, tail.change, address_plane=True)
+        if timed_return and file.name == "sd_model.sv":
+            data = tail.change(data.decode(), "assign dat = doe ? d : 4'hz;",
+                               (HERE / "return_model.svh").read_text()).encode()
+        return data
     # Preserve all fburst pin assignments, delays, and data checks.
     tb = original_source(file).decode() if chain else file.read_text()
     if option:
@@ -59,6 +65,13 @@ def source(file):
                          """    $display("RCHAIN,%0d,%0d,%0d,%0d,%0d",card.cmds,card.stops,joins,follow_mode,card.paid);
     if (card.use_service && (card.stops + joins != rp_n || card.cmds != 2*card.stops))""")
         tb = follow.extend(file.name, tb.encode(), tail.change, address_plane=True).decode()
+        if timed_return:
+            tb = tail.change(tb, "    task share_tests;",
+                             (HERE / "return_test.svh").read_text()+"\n    task share_tests;")
+            tb = tail.change(tb, 'if ($test$plusargs("RP=")) begin', """if ($test$plusargs("RETURNS")) begin
+            return_test();
+            $finish;
+        end else if ($test$plusargs("RP=")) begin""")
         if ledger:
             tb = tail.change(tb, ".job(dut.sd_list_inst.head)", ".job(rp_rel_head)")
             tb = tail.change(tb, "32'h1FFF_0800 + 16*e;", "32'h1FFF_0800 + 16*((rp_ring_origin+e)&63);")
@@ -82,6 +95,12 @@ if __name__ == "__main__":
         os.environ.pop("SC64_SPACE", None)
         os.environ.pop("SC64_REPLAY", None)
         os.environ.pop("SC64_FOLLOW", None)
+        os.environ.pop("SC64_RETURN", None)
+        if "--return-study" in sys.argv:
+            if "--follow" not in sys.argv:
+                sys.exit("Return delay study requires --follow")
+            sys.argv.remove("--return-study")
+            os.environ["SC64_RETURN"] = "1"
         os.environ.pop("SC64_LEDGER", None)
         if "--ledger" in sys.argv:
             if "--follow" not in sys.argv:
