@@ -37,8 +37,10 @@ def cli():
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ("root","build"):
         parser.add_argument(name,type=Path)
+    parser.add_argument("--tags",nargs="+",help="run only these named fault stimuli")
     args=parser.parse_args()
-    cases=list(trials(args.root.resolve()))
+    cases=[case for case in trials(args.root.resolve()) if not args.tags or case[0] in args.tags]
+    check(cases and (not args.tags or set(args.tags)=={x[0] for x in cases}),"unknown fault stimulus")
     def run(case):
         tag,layer,fault=case
         return run_layer(args.build.resolve(),"repair_"+tag,layer,"off",fault=fault)

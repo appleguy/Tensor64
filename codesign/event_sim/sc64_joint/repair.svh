@@ -2,6 +2,16 @@
 // and drain authorize recovery. Internal taps below are assertions.
 int rr_job, rr_sector, rr_kind;
 int rr_done, rr_extra, rr_early_pause;
+bit rr_pending_data;
+
+// A multi-block card can already offer the next block before CMD12.
+// Only arm the missing-data injection after the preceding stop, so
+// that speculative block cannot consume a fault for a later command.
+always @(negedge clk) if (rr_pending_data && card.stops==rr_job) begin
+    card.no_data=lba_[rr_job]+rr_sector;
+    rr_pending_data=0;
+    $display("LINJECT,%0d,%0d,%0d",rr_job,card.stops,card.no_data);
+end
 
 task automatic rr_arm;
     rr_done=0; rr_extra=0; rr_early_pause=0;
@@ -16,7 +26,7 @@ task automatic rr_arm;
         case (rr_kind)
             0: card.bad_crc=lba_[rr_job]+rr_sector;
             1: card.no_resp=lba_[rr_job];
-            2: card.no_data=lba_[rr_job]+rr_sector;
+            2: rr_pending_data=1;
         endcase
     end
 endtask

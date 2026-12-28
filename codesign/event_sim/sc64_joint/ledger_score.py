@@ -14,7 +14,41 @@ END = ("end words wrong memory_bad missing_oe empty dq_bad viol map_bad badgroup
 ERRORS = "wrong memory_bad missing_oe empty dq_bad viol map_bad badgroup early".split()
 
 
-def reduce_layer(layer, mode, text, break_after=None, *, demand_only=False):
+RETRY = ("action job sector reason old_origin slot kept tail prior_seen launch snapshot drain "
+         "reposted received accepted written errors extra early_pause ack0 ack1 ack2 ack3 reads origin").split()
+
+
+def recovery(layer, fault, rows, polls, pi):
+    if fault is None:
+        check(not rows,"unexpected retry")
+        return
+    x, = rows
+    j, sector, reason = fault
+    check((x["job"],x["sector"],x["reason"]) == fault and 0 <= sector < layer.descriptors[j][1]
+          and (x["old_origin"],x["slot"],x["kept"],x["origin"]) ==
+              (layer.cursor%64,(layer.cursor+j)%64,j,(-j)%64)
+          and j < x["tail"] <= len(layer.descriptors), "wrong retry boundary")
+    sample, = [p for p in polls if p["start"] == x["launch"]]
+    check((sample["action"],sample["seen"],sample["returned"],sample["end"],sample["tail"]) ==
+          (x["action"],j,x["drain"],x["reposted"],x["tail"]) and
+          x["launch"] < x["snapshot"] <= x["drain"] < x["reposted"] and
+          x["written"]%16 == 0 and
+          0<=x["written"]<=x["accepted"]<=x["received"]<=512*layer.descriptors[j][1] and
+          x["errors"] == int(reason==0 and x["written"]>sector*512+250) and
+          x["early_pause"] == (x["extra"] if j<layer.early else 0),
+          "incomplete error handling")
+    seen = max((r["seen"] for r in polls if r["end"]<=x["launch"]), default=0)
+    past = [p for p in pi if p["joined"] <= x["launch"]]
+    check(seen == x["prior_seen"] <= j and len(past)==x["reads"] and
+          all(p["joined"]<=x["launch"] or p["issue"]>=x["reposted"] for p in pi),
+          "PI across restart")
+    for r in range(4):
+        before=max((p["ack"] for p in past if p["rank"]==r),default=0)
+        check(x[f"ack{r}"]==before,"noncontiguous ACK at restart")
+    return x
+
+
+def reduce_layer(layer, mode, text, break_after=None, *, demand_only=False, fault=None):
     check(text.splitlines().count("LEDGER_OK") == 1 and not any(
         k in text for k in ("FAIL", "%Error", "MODEL fifo overflow")), "invalid simulation")
     begin, = records(text, "LSTART", START)
@@ -28,6 +62,7 @@ def reduce_layer(layer, mode, text, break_after=None, *, demand_only=False):
     events = records(text, "FOLLOW_JOIN", ("slot", "edge"))
     groups = records(text, "LIDLE", ("action", "start", "required", "iterations", "end"))
     first_rx = records(text, "LRX", ("index", "rx_first"))
+    retries = records(text, "LRETRY", RETRY)
     waits = [(i, a) for i, a in enumerate(layer.actions) if a[0] == 2]
     for event, (i, a) in zip(groups, waits, strict=True):
         reads = [x for x in polls if x["action"] == i and x["kind"] == 2]
@@ -39,9 +74,13 @@ def reduce_layer(layer, mode, text, break_after=None, *, demand_only=False):
                any(x["seen"] >= a[4] and x["end"] <= stop for x in polls)),
               "missing computation or status in wait group")
         if layer.early_period and event is groups[0]:
-            check(all(r["start"] == reads[0]["start"] + ticks(k*layer.early_period)
-                      and r["end"] == r["start"]+a[3] for k, r in enumerate(reads)),
-                  "wrong early poll cadence")
+            pause = 0
+            for k, r in enumerate(reads):
+                check(r["start"] == reads[0]["start"]+ticks(k*layer.early_period)+pause,
+                      "wrong early poll cadence")
+                extra = sum(x["early_pause"] for x in retries if x["launch"]==r["start"])
+                check(r["end"] == r["start"]+a[3]+extra, "wrong early poll width")
+                pause += extra
     for i, (r, d) in enumerate(zip(first_rx, sd, strict=True)):
         check(i == r["index"] and 0 <= r["rx_first"] <= d["first"], "invalid first RX")
         d["rx_first"] = r["rx_first"]
@@ -55,7 +94,7 @@ def reduce_layer(layer, mode, text, break_after=None, *, demand_only=False):
           end["words"]*2 == 4*layer.bundle+projection_bytes and
           end["posts"] == len(posts) == 7+bool(layer.early) and
           end["polls"] == len(polls) and end["joins"] == len(events) and
-          end["stops"]+len(events) == len(sd) and end["cmds"] == 2*end["stops"] and
+          end["stops"]+len(events) == len(sd)+len(retries) and end["cmds"] == 2*end["stops"] and
           all(end[k] == 0 for k in ERRORS), "missing data or completion")
     for i, (p, r) in enumerate(zip(pi, layer.fragments, strict=True)):
         addr, size, need, source, rank, offset, ack, prefix = r
@@ -68,6 +107,7 @@ def reduce_layer(layer, mode, text, break_after=None, *, demand_only=False):
         p.update(rank=rank, offset=offset, need=need, source=source, prefix=prefix,
                  launch_age=p["first"]-p["launch"],
                  join_delta=p["joined"]-layer.reference[p["action"]][1])
+    retry = recovery(layer, fault, retries, polls, pi)
     # Use only completed bus observations, independently of internal HEAD.
     visibility = []
     for x in polls:
@@ -87,13 +127,18 @@ def reduce_layer(layer, mode, text, break_after=None, *, demand_only=False):
             check(actual == x[f"ack{r}"] >= gate, "published before contiguous ACK")
         posted.extend([x["end"]]*count)
     check(len(posted) == len(sd), "unposted command")
+    if retry:
+        for j in range(retry["kept"],retry["tail"]):
+            check(posted[j] <= retry["launch"], "republished an unissued entry")
+            posted[j] = retry["reposted"]
     for i, (d, row) in enumerate(zip(layer.descriptors, sd, strict=True)):
         prior = sd[i-1]["head"] if i else 0
         check((row["n"], row["cart"], row["sectors"]) == (i, d[0], d[1])
               and max(prior, posted[i]) <= row["rx_first"] <= row["first"] <= row["rx"] <= row["ack"]
               <= row["commit"] <= row["head"] <= row["visible"]
               and (row["poll"], row["visible"]) == visibility[i], "SD commit or HEAD order")
-        row.update(lba=d[2], price=d[3], posted=posted[i], slot=(i+begin["ring"])%64,
+        origin = retry["origin"] if retry and i>=retry["kept"] else begin["ring"]
+        row.update(lba=d[2], price=d[3], posted=posted[i], slot=(i+origin)%64,
                    commit_to_head=row["head"]-row["commit"],
                    head_to_visible=row["visible"]-row["head"], carried=0)
     for event in events:
@@ -146,10 +191,13 @@ def reduce_layer(layer, mode, text, break_after=None, *, demand_only=False):
                   shortest=min(p["size"] for p in pi), cursor=layer.cursor)
     result["preserved_compute"] = sum(g["required"] for g in groups if not g["iterations"])
     result["skipped_groups"] = sum(not g["iterations"] for g in groups)
-    return dict(start=begin, posts=posts, reads=polls, pi=pi, sd=sd, idle=groups, end=result)
+    data = dict(start=begin, posts=posts, reads=polls, pi=pi, sd=sd, idle=groups, end=result)
+    if retry:
+        data["retry"]=retry
+    return data
 
 
-def load(build, bank, layer, mode, break_after=None, *, demand_only=False):
+def load(build, bank, layer, mode, break_after=None, *, demand_only=False, fault=None):
     name = stem(bank, layer, mode)
     log = build/(name+".log")
     text = log.read_text() if log.exists() else ""
@@ -158,7 +206,7 @@ def load(build, bank, layer, mode, break_after=None, *, demand_only=False):
                                         "cat "+shlex.quote(log.name)], text=True)
     if (build/(name+".layer")).read_text() != layer.render():
         raise ValueError("replay stimulus differs")
-    return reduce_layer(layer, mode, text, break_after, demand_only=demand_only)
+    return reduce_layer(layer, mode, text, break_after, demand_only=demand_only, fault=fault)
 
 def compare_prior(raw, summary, reference):
     """Isolate the effect of honoring gates previously inside an optional wait."""
