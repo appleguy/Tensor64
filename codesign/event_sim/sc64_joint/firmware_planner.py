@@ -187,7 +187,7 @@ def assessment(inputs):
     return evaluate(source, budget, cart["manifest"], donor)
 
 
-def remote(values):
+def remote(values, entry=None):
     """Invoke the same assessment through the shared in-memory runner."""
     import base64
     import gzip
@@ -201,8 +201,8 @@ def remote(values):
             filename = getattr(mod, "__file__", None)
             modules[name] = (hasattr(mod, "__path__"), Path(filename).read_text() if filename else None,
                              filename)
-    name = "codesign.event_sim.sc64_joint.firmware_planner"
-    modules[name] = (False, Path(__file__).read_text(), __file__)
+    name, filename = entry or (__spec__.name, __file__)
+    modules[name] = (False, Path(filename).read_text(), filename)
     cal = Path(sys.modules["codesign.tick_e2e.sp_dma_count_spin"].__file__).with_name(
         "sp_dma_count_spin_calibration.json")
     payload = gzip.compress(json.dumps(dict(modules=modules, inputs=values,
