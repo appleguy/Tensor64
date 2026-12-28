@@ -43,14 +43,31 @@ def attach(attention):
     return proxy
 
 
+def bypass_ngram(body):
+    """The publisher uses insert=-1 when this module is absent."""
+    if (body.ngram is None or tuple(body.ngram.table.shape) != (234376, 64)
+            or tuple(body.ngram.proj.shape) != (512, 64)
+            or body.config.ngram_insert_after != 2):
+        raise ValueError("Unexpected lexical insertion")
+    body.ngram = None
+
+
 def main():
     sys.path.insert(0, "/mnt/d/t64/public-slm-20261226/ordinary-haidass-w4w8-128")
     import evalw4
     import kv128
     layers = []
+    no_lexical = "--without-ngram" in sys.argv
+    if no_lexical:
+        sys.argv.remove("--without-ngram")
 
     def install(model, tied, calib=None):
         info = evalw4.quantize(model, tied, calib)
+        if no_lexical:
+            bypass_ngram(model.model)
+            info.update(ngram_bypass=True, ngram_w8_elements=0,
+                        w4_elements=info["w4_elements"] - 512 * 64,
+                        w4_matrices=info["w4_matrices"] - 1)
         for layer in model.model.layers:
             attn = layer.self_attn
             if tuple(attn.canon.shape) != (1536, 3) or attn.canon.dtype != torch.float32:

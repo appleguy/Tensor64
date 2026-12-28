@@ -3,13 +3,13 @@ import unittest
 import torch
 import torch.nn.functional as F
 
-from haidass_canon import attach
+from haidass_canon import attach, bypass_ngram
 
 
 class Attention(torch.nn.Module):
     def __init__(self):
         super().__init__()
-        self.canon = torch.tensor([[.075, .27, .55], [-.42, .63, .045]])
+        self.register_buffer("canon", torch.tensor([[.075, .27, .55], [-.42, .63, .045]]))
 
     def forward(self, raw, m1, m2):
         w = self.canon
@@ -19,6 +19,22 @@ class Attention(torch.nn.Module):
 
 
 class History(unittest.TestCase):
+    def test_only_lexical_insert_disabled(self):
+        from types import SimpleNamespace
+        body = torch.nn.Module()
+        body.config = SimpleNamespace(ngram_insert_after=2)
+        body.ngram = torch.nn.Module()
+        body.ngram.table = torch.nn.Parameter(torch.empty(234376, 64, device="meta"))
+        body.ngram.proj = torch.nn.Parameter(torch.empty(512, 64, device="meta"))
+        body.attention = Attention()
+        canon = body.attention.canon
+        bypass_ngram(body)
+        self.assertIsNone(body.ngram)
+        self.assertIs(body.attention.canon, canon)
+        self.assertEqual(list(body.state_dict()), ["attention.canon"])
+        with self.assertRaises(ValueError):
+            bypass_ngram(body)
+
     def test_both_prior_rows_only(self):
         x = torch.tensor([[[.3334,2.567], [.4021,-.7859], [.00352,4.4567],
                            [.12345,7.655], [1.02025,.68022], [-.887,8.455]]])
