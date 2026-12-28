@@ -15,6 +15,7 @@ LEASE=PAYLOAD+2*GUARD
 # The two executable layouts intentionally alias. They never execute together.
 SP4={"act0":(0x10,528),"act1":(0x230,528),"w0":(0x640,1152),"w1":(0xad0,1152),
      "out0":(0x460,64),"out1":(0x4b0,64),"const":(0xfa0,16),"config":(0xfc0,16)}
+SPV={"weights":(0,2048),"activations":(0x800,512),"slices":(0xa00,256)}
 SP6={"w0":(0,1664),"w1":(0x680,1664),"act0":(0xd00,288),"act1":(0xe20,288),
      "out0":(0xf40,32),"out1":(0xf60,32),"guard0":(0xf80,32),"const":(0xfa0,32),
      "config":(0xfc0,16),"guard1":(0xfd0,48)}
@@ -33,9 +34,25 @@ def disjoint(bounds,cap):
 def dmem(owner,*,sp_halted,dma_idle,outputs_retired):
     if not (sp_halted and dma_idle and outputs_retired):
         raise ValueError("RSP image or bank is still live")
-    table={"dual_q4":SP4,"dual_q6":SP6}[owner]
+    table={"dual_q4":SP4,"dual_q6":SP6,"value":SPV}[owner]
     spans=disjoint(table,4096)
     return dict(allocated=sum(y-x for x,y,_ in spans),spans=spans)
+
+
+def value_phase(workspace):
+    """After K, retire Q4 reductions, then reuse its per-row prep and slice arena.
+
+    Three 512-byte strips plus 24 FP32 scales per row. Reduce each 256-byte
+    return before reuse. Gating, attention output and the head are later phases.
+    """
+    space=workspace["extra"]
+    rows=workspace["allocated_rows"]
+    required={"act":rows*(1536+24*4),"results":256+64*4}
+    if any(required[k]>space[k] for k in required) or space["pi_second"]<52224:
+        raise ValueError("value inputs or results exceed their phase lease")
+    return dict(rows=rows,required=required,sp=dmem("value",sp_halted=True,dma_idle=True,
+                outputs_retired=True),order=["QK","value","attention","O"],
+                note="Q4 and value consumers must release SP and RDRAM outputs before reuse.")
 
 
 def frame_plan(head_base,loads):
