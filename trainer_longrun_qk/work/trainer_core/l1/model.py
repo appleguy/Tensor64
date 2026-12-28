@@ -44,8 +44,12 @@ VOCAB = int(os.environ.get("T64_VOCAB_SIZE", "2048"))
 if VOCAB != 2048 and (DENSE_ARCH != "s1" or VOCAB not in (4100, 16384)):
     raise ValueError("Alternate vocabularies require native S1 with 4100 or 16384 assigned IDs")
 S1_REFINEMENT = os.environ.get("T64_S1_REFINEMENT", "")
-if S1_REFINEMENT and (VOCAB == 2048 or S1_REFINEMENT not in ("lexical-v13", "block-attnres")):
-    raise ValueError("Select one matched S1 refinement: lexical-v13 or block-attnres")
+COMPACT_KLM = S1_REFINEMENT in ("s5-lex32", "s6-deep32")
+if COMPACT_KLM:
+    if VOCAB != 4100 or RF.ENGRAM_WIDTH != 32:
+        raise ValueError("S5/S6 require KLM 4K and 32 values per lexical row")
+elif S1_REFINEMENT and (VOCAB == 2048 or S1_REFINEMENT not in ("lexical-v13", "block-attnres")):
+    raise ValueError("Unknown or incompatible S1 refinement")
 if not SCALED_GQA and DENSE_ARCH not in ("", "h1", "k1", "s2"):
     raise ValueError("Unknown T64_DENSE_ARCH")
 P1_READ_SITES = (3, 7)
@@ -335,15 +339,25 @@ class Engram(nn.Module):
         super().__init__()
         # A row holds `width` values for the first read, then (T64_ENGRAM_SITE2=own) 32 more for the second.
         width = self.width = RF.ENGRAM_WIDTH
-        stored = width + (32 if RF.ENGRAM_SITE2 == "own" else 0)
+        # Draw the original KLM table and projections before narrowing them.
+        # This preserves the RNG stream for every shared transformer weight.
+        initial = 64 if COMPACT_KLM else width
+        stored = initial + (32 if RF.ENGRAM_SITE2 == "own" else 0)
         table = HostRows if RF.ENGRAM_HOST else nn.Embedding
         self.rows = table(sum(BANKS), stored, sparse=True)
         nn.init.normal_(self.rows.weight, std=.02)
         if RF.ENGRAM_HOST:
             self.rows.hostify(RF.ENGRAM_HOST_ROWS)
         self.filter = nn.Parameter(torch.zeros(4, 8 * width))
-        self.key = linear(WIDTH, 8 * width)
-        self.value = linear(WIDTH, 8 * width, std=.003)
+        self.key = linear(WIDTH, 8 * initial)
+        self.value = linear(WIDTH, 8 * initial, std=.003)
+        if COMPACT_KLM:
+            self.rows = nn.Embedding.from_pretrained(
+                self.rows.weight.detach()[:, :width].contiguous(), freeze=False, sparse=True)
+            for layer in (self.key, self.value):
+                columns = layer.weight.detach().view(WIDTH, 8, initial)[:, :, :width]
+                layer.weight = nn.Parameter(columns.contiguous().view(WIDTH, 8 * width))
+                layer.in_features = 8 * width
 
     def forward(self, x, ids, pos, qat=None):
         keys, present = ngram_keys(ids, pos)
@@ -892,6 +906,8 @@ class R1(nn.Module):
 
     def _init_dense(self):
         lexical = (64, 15, 14) if SCALED_GQA else (32, 15, 14) if DENSE_ARCH == "s2" else (32, 16, 15)
+        if COMPACT_KLM:
+            lexical = (32, 15, 14)
         if (self.backend != "torch" or self.qat is not None or M1 or P1 or HOLD or KEEP or HIST
                 or RF.DS or RF.PKM or RF.ENGRAM_HOST or RF.ENGRAM_SITE2
                 or (RF.ENGRAM_WIDTH, RF.ENGRAM_O3_BITS, RF.ENGRAM_O4_BITS) != lexical
@@ -901,6 +917,18 @@ class R1(nn.Module):
         if SCALED_GQA:
             # Draw the same stem, first middle and exit weights for all three arms.
             blocks = [ScaledDense(1664, canon=True, reuse_value=i > 0) for i in range(24)]
+            if S1_REFINEMENT == "s6-deep32":
+                # Keep the same 24 attention initializations and corresponding
+                # SwiGLU channels. Reinvest the remaining budget in eight blocks.
+                hidden = 1152
+                for block in blocks:
+                    for layer in (block.ffn.gate, block.ffn.up):
+                        layer.weight = nn.Parameter(layer.weight.detach()[:hidden].clone())
+                        layer.out_features = hidden
+                    down = block.ffn.down
+                    down.weight = nn.Parameter(down.weight.detach()[:, :hidden].contiguous())
+                    down.in_features = hidden
+                blocks.extend(ScaledDense(hidden, canon=True, reuse_value=True) for _ in range(8))
             if DENSE_ARCH == "s4":
                 blocks[20:20] = [ScaledDense(1664, canon=True, reuse_value=True) for _ in range(16)]
             self.dense = nn.ModuleList(blocks)

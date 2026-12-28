@@ -22,6 +22,20 @@ def test_matched_s1_initialization_and_loss():
     assert len(set(digests)) == 1 and len(digests[0]) == 64
 
 
+def test_compact_klm_matched_draws():
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(PACKAGE), os.environ.get("PYTHONPATH", "")]))
+    runs = {}
+    for variant in ("", "s5-lex32", "s6-deep32"):
+        out = subprocess.check_output([sys.executable, "-B", __file__, "klm4k", variant, "compact"],
+                                      env=env, cwd=PACKAGE, text=True)
+        runs[variant] = out.splitlines()[-1].split()
+    # S5 keeps all body weights. S6 keeps the common 24 attention blocks,
+    # the first 1,152 SwiGLU channels, and the same reduced lexical rows.
+    assert runs[""][0] == runs["s5-lex32"][0]
+    assert len({r[1] for r in runs.values()}) == 1
+    assert len({r[2] for r in runs.values()}) == 3
+
+
 if __name__ == "__main__":
     import torch
     from training.fit import load_trainer
@@ -34,6 +48,8 @@ if __name__ == "__main__":
     torch.set_num_threads(1)
     if refinement:
         env["T64_S1_REFINEMENT"] = refinement
+    if refinement in ("s5-lex32", "s6-deep32"):
+        env["T64_ENGRAM_WIDTH"] = "32"
     lib = load_trainer(L1, env, cpu=True)
     torch.manual_seed(73)
     net = lib.model.R1(gqa=True, grouped=True)
@@ -64,6 +80,34 @@ if __name__ == "__main__":
             if k != "embedding.weight" and not k.startswith(("depth_queries.", "dense.12.attention.lexical_"))}
     def digest(state):
         return state_digest(SimpleNamespace(state_dict=lambda: state), SimpleNamespace(state_dict=dict))
+    if sys.argv[-1] == "compact":
+        layers, channels = (32, 1152) if refinement == "s6-deep32" else (24, 1664)
+        width = int(env["T64_ENGRAM_WIDTH"])
+        assert net.block_order == tuple(range(layers))
+        assert net.engram.rows.weight.shape == (294912, width)
+        assert net.engram.rows.weight.grad.coalesce().values().isfinite().all()
+        assert net.engram.rows.weight.grad.coalesce().values().any()
+        for block in net.dense:
+            assert block.ffn.gate.weight.shape == block.ffn.up.weight.shape == (channels, 512)
+            assert block.ffn.down.weight.shape == (512, channels)
+            assert block.ffn.down.weight.grad.isfinite().all() and block.ffn.down.weight.grad.any()
+        lib.train.optimizers(net)
+        common = {}
+        for k, t in net.state_dict().items():
+            if k.startswith("dense.") and int(k.split(".")[1]) >= 24:
+                continue
+            if k in ("attention_gain", "ffn_gain"):
+                t = t[:24]
+            elif k == "engram.rows.weight":
+                t = t[:, :32]
+            elif k.startswith("engram."):
+                t = t.unflatten(-1, (8, width))[..., :32]
+            elif ".ffn." in k:
+                t = t[:1152, :1152]
+            common[k] = t
+        print(digest({k:t for k,t in body.items() if not k.startswith("engram.")}),
+              digest(common), digest({"logits": logits}))
+        sys.exit()
     original = digest(body)
     if refinement:
         opt, _, _ = lib.train.optimizers(net)
