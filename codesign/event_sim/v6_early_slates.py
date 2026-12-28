@@ -60,7 +60,7 @@ def configuration(label):
     """Distinguish a PI scheduling change from a change to the prefetch policy."""
     name,sep,probe=label.partition("+")
     if name not in POLICIES+WIDE+tuple(PREP_CASES) or (
-            sep and (name not in LIMITS or probe not in CHECKPOINTS)):
+            sep and (name not in ISOLATE or probe not in CHECKPOINTS)):
         raise ValueError("unknown schedule "+label)
     return name,probe
 

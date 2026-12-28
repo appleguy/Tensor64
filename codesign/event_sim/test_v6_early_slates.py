@@ -8,6 +8,7 @@ from . import v6_early_slates as e
 class Slates(unittest.TestCase):
     def test_probe_preserves_the_forecast_schedule(self):
         self.assertEqual(e.configuration("fixed"), ("fixed",""))
+        self.assertEqual(e.configuration("probe4only611+b106"), ("probe4only611","b106"))
         self.assertEqual(e.configuration("ringvalue611+b106"), ("ringvalue611","b106"))
         self.assertEqual(e.configuration("refit611+row32c"), ("refit611","row32c"))
         self.assertEqual(e.CHECKPOINTS["row32"], ("nominal",None))
