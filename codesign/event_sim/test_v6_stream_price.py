@@ -197,6 +197,8 @@ class Stream(unittest.TestCase):
             self.assertEqual(strip["terms"]["image"],730)
             self.assertEqual(strip["stats"]["pi_bytes"],630*vocab)
             self.assertEqual(strip["stats"]["tail_sp_starts"],tail*3//8)
+            self.assertEqual(strip["stats"]["tiles"],vocab*3//8)
+            self.assertEqual(strip["stats"]["launches"],3*(vocab//104)+tail*3//8)
             validate(dict(ticks=strip["count"],spans=strip["spans"],waits=[]))
             for n in (0,1,60):
                 turn=dict(generated=n+1,steps=n,prefill_ms=200,decode_ms=n*100,turn_ms=200+n*100)

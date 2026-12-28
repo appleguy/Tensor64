@@ -154,6 +154,8 @@ def project(panel, banks="dual", vocab=VOCAB, base=1<<20, *, emit=False, setup_p
                      repeat_join=b["repeat"],first_join=b["first"],pair=pair,
                      full_sp_starts=(3 if banks=="strips" else 39)*(len(bands)-1),
                      tail_sp_starts=tail_rows*3//8)
+        stats["tiles"]=stats["launches"]
+        stats["launches"]=stats["full_sp_starts"]+stats["tail_sp_starts"]
         return dict(count=tick,ms=tick/MS,terms=dict(sums),stats=stats,spans=spans,
                     evidence="Signed V6HS stream projection. Dual tail, measured initial transfer once. "
                              "Image setup uses V6H constants and the signed IMEM difference. "
