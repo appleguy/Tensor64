@@ -10,7 +10,7 @@ Start with [Decisions before experiments](../../../docs/TENSOR64_APM.md#decision
 
 Training Infra schedules GPU work. Training and evaluation on available GPUs need no separate approval. Preserve explicit holds. Follow the [project guide](../../../docs/TENSOR64_APM.md#active-work) for corpus jobs and teacher scoring. The project lead decides small, bounded tests. Ask the owner before large-scale bulk work. Data reviews matched English answers. Ask Console for a physical comparison when runtime or representation could change the model choice.
 
-T1 (trial-dlq.12.56, 2026-12-27) is the new project model. Start from random weights with the V6 Base architecture and recipe on Tensor64 data; no publisher weights enter T1. Keep it distinct from the publisher V6 model and the V8 console weight mix. Earlier V5.1 continuation and Think adaptation proposals are superseded; see `PLAN.md` in the workspace.
+T1 (trial-dlq.12.56, 2026-12-27) is the new project model. Start from random weights with the V6 Base body and recipe on Tensor64 data, using the PyraLM 16K tokenizer and its tied 16,384-row table from step zero (371,436,288 parameters); this supersedes 32K for T1. No publisher weights enter T1. Keep it distinct from the publisher V6 model and the V8 console weight mix. Earlier V5.1 continuation and Think adaptation proposals are superseded; see `PLAN.md` in the workspace.
 
 Current evaluation priority (owner correction, 2026-12-27): balanced comparisons with competitors take priority. Multi-fact variants are targeted diagnostics only. The earlier Everyday and Facts comparisons below remain historical evidence; see `reporting/current.html#english` and `PLAN.md` in the workspace.
 
