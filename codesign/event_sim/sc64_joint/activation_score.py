@@ -9,11 +9,11 @@ from .ledger_score import ERRORS, load
 from .prep import e, job, prefetch
 
 
-def check_trace(native,layer,origin,trace,tag):
+def check_trace(native,layer,origin,trace,tag,donor="resident1"):
     i = layer.number
     row = trace["layers"][i]
     check((trace["policy"],trace["arm"],trace["id"],trace["step"],trace["hz"]) ==
-          (tag,e.KEY.format("resident1")+"/"+tag,"b01",1,46875000) and
+          (tag,e.KEY.format(donor)+"/"+tag,"b01",1,46875000) and
           row["expert_end"]-row["expert"]==native["count"] and
           prefetch.prefetch(native,row,trace,fallback_period=layer.period)==layer,
           "different A12 witness")
