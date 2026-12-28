@@ -20,7 +20,7 @@ from . import v6_lease_routes as leases, v6_prefix_depth as depth, v6_trace
 from .v6_cache_pins import rebind
 from .v6_cache_search import DONORS
 from .v6_cart_prefix import FIXED, WRAP, read, verify_geometry
-from .v6_pi_lookahead import InlineIssue, Policy, RankBridge, simulate
+from .v6_pi_lookahead import ExpertPrep, InlineIssue, Policy, RankBridge, simulate
 from .v6_prefetch_table import PATCH
 from .v6_schedule import BANDS, BUNDLE, K144, SECTOR, LAYERS, MS, PAGE, TOP
 
@@ -425,7 +425,11 @@ def crossing_prices(shapes,edge):
 
 @cache
 def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
-           miss_cost=0,descriptor_cost=0,consumer=None,detail=False,*,native=False,release="logical"):
+           miss_cost=0,descriptor_cost=0,consumer=None,detail=False,*,native=False,release="logical",
+           prep=None):
+    """Bind the native expert clock, optionally with an ExpertPrep or factory(down)."""
+    if prep is not None and (not native or not (isinstance(prep, ExpertPrep) or callable(prep))):
+        raise ValueError("expert prep requires native replay")
     data=STATE
     service=next(s for x in data["donors"] if (s:=trial.idle.prices(x,"phase")[0]).name==donor)
     timing=trial.fit(data["range_ledger"],continuous=True)
@@ -444,6 +448,14 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
     @cache
     def channel(down,d,bound):
         return tariff_service(service,down,width,d,media,mode,native=native,release=bound)
+
+    @cache
+    def prep_for(down):
+        plan = prep(down) if callable(prep) else prep
+        if not isinstance(plan, ExpertPrep) or (down != 420 and plan.q6_setup):
+            raise ValueError("expert prep must match the native down format")
+        # A zero-cost Q6 upload still changes the image and requires a reload.
+        return replace(plan, q6_setup=(plan.q6_setup or 0) if down == 420 else None)
 
     @lru_cache(32000)
     def run(down,d,phase,hits,shared,owners,indexed,misses):
@@ -482,7 +494,8 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
                      timing=local_timing,bridge=RankBridge(mask=mask) if mask else None,
                      resident=resident if hits else None,wire_delta=delta if any(shared) or shapes else None,
                      reentry=reentry,inline=inline,issue_cost=calibration,indexed=indexed,detail=detail,
-                     misses=misses,miss_cost=miss_cost,descriptor_cost=descriptor_cost)
+                     misses=misses,miss_cost=miss_cost,descriptor_cost=descriptor_cost,
+                     prep=prep_for(down) if prep is not None else None)
         stats=row["stats"]
         stats.update(crossing=crossed,page_debit=page_cost,cold_jobs=row["jobs"])
         if (sum(stats.get(k,0) for k in TERMS)!=row["ticks"] or

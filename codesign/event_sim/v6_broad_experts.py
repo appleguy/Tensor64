@@ -108,6 +108,7 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
                                service=[finish-detail["demand_dat"][j],finish],
                                visible=finish+detail["visibility"]))
     events = []
+    prep = []
     transfers = []
     pi = iter(detail["pi"])
     at = 0
@@ -117,6 +118,10 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
         at += gap
         if gap:
             events.append(dict(kind="unattributed_host", start=at-gap, end=at))
+        if kind.startswith("prep_"):
+            prep.append(dict(kind=kind.removeprefix("prep_"), rank=args[0], start=at, end=at+cost))
+            at += cost
+            continue
         if kind in ("sync", "carry"):
             piece = next(pi)
             first = piece["band"]
@@ -148,11 +153,22 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
         at += cost
     if at != count or next(pi, None) is not None or demand[-1]["head"] != demand_base+starts[-1]:
         raise ValueError("native event trace does not close")
-    return dict(count=count, terminal_window=terminal, keys=keys, depths=depths,
+    result = dict(count=count, terminal_window=terminal, keys=keys, depths=depths,
                 first_early=cursor, first_demand=demand_base, early_jobs=early,
                 prefix_owners=owners, demand_jobs=demand, publications=posts,
                 head_reads=[dict(start=a,end=b,head=demand_base+h) for a,b,h in detail["reads"]],
                 wait_groups=detail["wait_groups"], pi=transfers, events=events)
+    if detail.get("prep_enabled"):
+        shares = {k: detail["stats"].get(k, 0) for k in p.TERMS}
+        for span in prep:
+            cost = span["end"]-span["start"]
+            term = "prep_"+span["kind"]
+            shares[term] = shares.get(term, 0)+cost
+            shares["host_gap"] -= cost
+        if shares["host_gap"] < 0 or sum(shares.values()) != count:
+            raise ValueError("native prep trace does not close")
+        result.update(prep=prep, timing=dict(total=count, shares=shares))
+    return result
 
 
 def calculate(data, positions, tapes, prompt_names, name, donor, *, consumer=None,

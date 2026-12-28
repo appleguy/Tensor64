@@ -34,6 +34,23 @@ class Policy:
 
 
 @dataclass(frozen=True)
+class ExpertPrep:
+    """Serial Count costs for one native layer (four ranks, one IMEM image)."""
+
+    normalized: int = 0
+    q4_setup: int = 0
+    down_activation: int = 0
+    q6_setup: int | None = None
+
+    def __post_init__(self):
+        costs = (self.normalized, self.q4_setup, self.down_activation)
+        if self.q6_setup is not None:
+            costs += (self.q6_setup,)
+        if any(type(cost) is not int or cost < 0 for cost in costs):
+            raise ValueError("expert prep costs must be nonnegative integer Count")
+
+
+@dataclass(frozen=True)
 class RankBridge:
     """Incremental first-band PI over the preceding terminal Down consumer.
 
@@ -172,7 +189,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
              redispatch=False, placement=None, fast_idle=None, idle_extra=0, idle_poll=None,
              timing=None, bridge=None, commands=None, transport=None, resident=None,
              wire_delta=None, packed=None, reentry=None, inline=False,
-             issue_cost=None, indexed=0, misses=0, miss_cost=0, descriptor_cost=0):
+             issue_cost=None, indexed=0, misses=0, miss_cost=0, descriptor_cost=0,
+             prep=None):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -218,6 +236,9 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     indexed selects ranks that resolve a table entry at their first real PI.
     misses selects the subset incurring a hypothetical extra address stall.
     descriptor_cost charges extra address work per cold job before its TAIL.
+    prep serializes activation and IMEM work on the packed event clock.
+    The already-posted SD queue continues, but prep does not issue/read PI or
+    status. Prep is included in host_gap, with its own detailed intervals.
     """
     if (type(descriptor_cost) is not int or descriptor_cost<0 or
             (descriptor_cost and packed is None)):
@@ -246,6 +267,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         raise ValueError("terminal carry requires the measured event clock")
     if resident is not None and timing is None:
         raise ValueError("residency requires the two-slot event clock")
+    if prep is not None and (not isinstance(prep, ExpertPrep) or packed is None or timing is None):
+        raise ValueError("expert prep requires the packed event clock")
     if wire_delta is not None and timing is None:
         raise ValueError("wire adjustment requires the two-slot event clock")
     if timing is not None:
@@ -304,6 +327,15 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         now += cost
         previous = event
         stats["host_gap"] += cost
+
+    def prepare(kind, rank, cost):
+        nonlocal now
+        if cost:
+            start = now
+            now += cost
+            stats["host_gap"] += cost
+            if timeline is not None:
+                record("prep_"+kind, (rank,), start, now)
 
     def post(r, j, n, band):
         nonlocal now, peak, sent
@@ -499,8 +531,17 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 post(dest,n,4,i)
 
     post(0,0,starts[1],0)
+    if prep is not None:
+        prepare("normalized", 0, prep.normalized)
+        prepare("q4_setup", 0, prep.q4_setup)
     for i,(need,parts) in enumerate(bands):
         rank, local = divmod(i,BANDS)
+        if prep is not None:
+            if local == 0 and rank and prep.q6_setup is not None:
+                prepare("q4_setup", rank, prep.q4_setup)
+            if local == 16:
+                prepare("down_activation", rank, prep.down_activation)
+                prepare("q6_setup", rank, prep.q6_setup or 0)
         dispatch(i,rank)
         if detail:
             first_read = len(reads)
@@ -662,6 +703,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         result.update(posts=posts, pi=transfers, reads=reads, wait_groups=wait_groups)
         if timeline is not None:
             result["timeline"] = timeline
+        if prep is not None:
+            result["prep_enabled"] = True
         if placement is not None:
             result.update(placement=asdict(placement), raw=raw)
     return result

@@ -1,8 +1,13 @@
 """Checks fixed-prior dispatch without access to project route files."""
 from types import SimpleNamespace
 from unittest.mock import patch
+import pytest
+
 from codesign.event_sim import v6_broad_experts as broad
 from codesign.event_sim import v6_packed_replay as p
+from codesign.event_sim.test_v6_event_cost import synthetic_clock
+from codesign.event_sim.test_v6_search_adapter import model
+from codesign.event_sim.v6_pi_lookahead import ExpertPrep
 
 
 class Fixed:
@@ -71,3 +76,87 @@ def test_signed_clocks_only_replace_q6_and_require_an_exact_fragment():
         expected = signed["dn6"][bank]
         assert clock.carry(16,26880) == (1,2,expected["idle"]+expected["work_delta"],4)
         assert clock.carry(16,26872) == (1,2,expected["idle"],4)
+
+
+def prep_replay(down, prep, *, detail=True):
+    service = model().services["resident1"]
+    state = dict(donors=(None,), range_ledger=None, masks=None)
+    _, slots = broad.pack.slots("stable213")
+    owners = ((slots[0],), (slots[77],), (), (slots[3],))
+    clock = synthetic_clock()
+    panel = {kind: {"s": dict(idle=61_100, work_delta=0, bytes=28_416)}
+             for kind in ("gate4", "up4", "dn4", "dn6")}
+    with (patch.object(p, "STATE", state, create=True),
+          patch.object(p.trial.idle, "prices", return_value=(service,)),
+          patch.object(p.trial, "fit", return_value=clock)):
+        engine = p.engine("resident1", 0, 111, "long", "native", -1, native=True,
+                          prep=prep, detail=detail, release="d-complete",
+                          consumer=broad.bank_prices(panel, "single"))
+        result = engine(down, tuple(map(len, owners)), -1, 0, (0,)*4, owners, 0, 0)
+    if not detail:
+        return result
+    keys = (4, 5, 6, 7)
+    return result, broad.native_trace(result[:3], result[3], down, broad.native_sources((down,)*12)[0],
+                                      keys, tuple(map(len, owners)), 61, (), owners,
+                                      release="d-complete")
+
+
+@pytest.mark.parametrize("down", [288, 420])
+def test_prep_runs_between_real_dependencies(down):
+    def plan(kind):
+        return ExpertPrep(normalized=3_000_000, q4_setup=19, down_activation=23,
+                          q6_setup=29 if kind == 420 else 0)
+
+    control, before = prep_replay(down, None)
+    result, trace = prep_replay(down, plan)
+    assert result[:3] == prep_replay(down, plan(down), detail=False)
+    explicit_zero, _ = prep_replay(down, ExpertPrep())
+    assert explicit_zero[:3] == control[:3]
+    assert trace["keys"] == before["keys"] == (4, 5, 6, 7)
+    assert trace["demand_jobs"][0] == before["demand_jobs"][0]
+    assert trace["head_reads"][0]["head"] > before["head_reads"][0]["head"]
+    assert sorted((piece["cart"], piece["size"]) for piece in trace["pi"] if piece["band"] == 28) == [
+        (trace["prefix_owners"][1][0], 4096), (trace["prefix_owners"][1][0]+4096, 24320)]
+    assert trace["prep"][0]["start"] == trace["publications"][0]["published"]
+    assert [span["rank"] for span in trace["prep"] if span["kind"] == "q4_setup"] == (
+        list(range(4)) if down == 420 else [0])
+    for rank in range(4):
+        gate = next(e for e in trace["events"] if e["kind"] == "gate" and e["args"] == (rank,))
+        act = next(e for e in trace["prep"] if e["kind"] == "down_activation" and e["rank"] == rank)
+        assert act["start"] == gate["end"]
+        if down == 420:
+            code = next(e for e in trace["prep"] if e["kind"] == "q6_setup" and e["rank"] == rank)
+            assert code["start"] == act["end"]
+        kind = "dn6" if down == 420 else "dn4"
+        consume = next(e for e in trace["events"] if e["kind"] == "consume" and (
+            e["band"] if "band" in e else e["args"][0]) == 28*rank+16)
+        shape = consume["shape"] if "shape" in consume else consume["args"][1]
+        assert shape == kind
+        assert consume["start"] >= (code if down == 420 else act)["end"]
+    for span in trace["prep"]:
+        assert span["start"] < span["end"]
+        for event in trace["events"]:
+            assert event["end"] <= span["start"] or event["start"] >= span["end"]
+    assert trace["timing"]["total"] == sum(trace["timing"]["shares"].values()) == result[0]
+    assert sum(value for key, value in trace["timing"]["shares"].items() if key.startswith("prep_")) == (
+        3_000_000 + 4*23 + (4*19 + 4*29 if down == 420 else 19))
+    assert sum(result[1][:len(p.TERMS)]) == result[0]
+    assert trace["terminal_window"] == before["terminal_window"] > 0
+    joins = trace["pi"]
+    assert all(a["joined"] <= b["issue"] for a, b in zip(joins, joins[1:]))
+    assert all(piece["head"] >= piece["required_head"] for piece in joins)
+    for post in trace["publications"]:
+        assert post["head"] >= trace["first_demand"] + post["release"]["head"]
+        for rank, minimum in post["release"]["fence"]:
+            assert any(t["rank"] == rank and t["ack"] >= minimum and t["joined"] <= post["issue"]
+                       for t in joins)
+    for rank in range(4):
+        assert [piece for piece in joins if piece["rank"] == rank][-1]["ack"] == broad.pack.offsets(down)[-1]
+    assert [(p["tail_before"], p["tail_after"], p["release"]) for p in trace["publications"]] == [
+        (p["tail_before"], p["tail_after"], p["release"]) for p in before["publications"]]
+
+
+def test_free_q6_upload_still_requires_q4_reload():
+    _, trace = prep_replay(420, ExpertPrep(q4_setup=7))
+    assert [(span["kind"], span["rank"]) for span in trace["prep"]] == [
+        ("q4_setup", rank) for rank in range(4)]
