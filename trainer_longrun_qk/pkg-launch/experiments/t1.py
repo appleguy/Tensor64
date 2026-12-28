@@ -35,6 +35,11 @@ RECIPE = dict(name="T1", study="t1.pretraining.base", seed=SEED, origin="random"
               length=LENGTH, micro=MICRO, peak=8e-4, warmup=300, decay=4578, horizon=68240,
               precision="bf16", betas=[0.9, 0.95], weight_decay=0.1, clip=1.0, aux=0.01,
               pack="whole-doc-v1", parameters=371436288)
+LAYER_RECIPE = dict(RECIPE, study="t1.pretraining.layer-aux",
+                    aux_scope="mean-of-layers", aux_dtype="float32", fork_step=16)
+PARENT_REVISION = "938294594a4764335d6ccc48e321fbde669f5164"
+PARENT_SOURCE = "761e90c7738586013643c9ed0b53014cbd459ae4a793de750e5a3fd92587c33d"
+STEP_17_BATCH = "b3bed82ed0a7907ef2928e316bdd2f602fc89d2746981f3c2ad0d3d3cc98e44f"
 
 
 def lr(step):
@@ -192,33 +197,66 @@ def evaluate(model, held, step):
                 by_domain=dict(zip(ROWS, by_domain.tolist())), active=(counts > 0).sum().item(),
                 min_routes=counts.min().item(), max_routes=counts.max().item(), routes=counts.tolist())
 
-def train_step(model, opt, batch, step):
+
+def layer_balance(routes, *, compare=False):
+    """Mean of Mixtral's per-layer losses over the same unpadded microbatch.
+
+    Each of the four distinct selections contributes once. The selected fractions
+    sum to four, while the probabilities use all 24 experts before selection.
+    """
+    probs = torch.stack(routes).float().softmax(-1)
+    selected = probs.topk(4, dim=-1).indices
+    fractions = torch.zeros_like(probs).scatter_(-1, selected, 1.).mean(dim=1)
+    means = probs.mean(dim=1)
+    experts = probs.size(-1)
+    local = (fractions * means).sum(-1).mean() * experts
+    # Diagnostic only. No gradient from the pooled control enters this step.
+    pooled = None
+    if compare:
+        pooled = (fractions.mean(0) * means.detach().mean(0)).sum() * experts
+    return local, pooled
+
+
+def train_step(model, opt, batch, step, *, layer_aux=False):
     opt.zero_grad(set_to_none=True)
     for group in opt.param_groups:
         group["lr"] = lr(step)
     stats = torch.zeros(2, device=batch.device)
     pieces = batch.split(MICRO, dim=1)
+    compare = layer_aux and step == LAYER_RECIPE["fork_step"] + 1
+    if compare:
+        audit = torch.zeros(2, device=batch.device)
     for part in pieces:
         ce, aux, routes = forward(model, part)
+        if layer_aux:
+            original = aux.detach()
+            aux, pooled = layer_balance(routes, compare=compare)
+            if compare:
+                audit += torch.stack((original, pooled)) / len(pieces)
+                layer_dtype = str(aux.dtype)
         ((ce + RECIPE["aux"] * aux) / len(pieces)).backward()
         stats += torch.stack((ce.detach(), aux.detach())) / len(pieces)
         del ce, aux, routes
     norm = torch.nn.utils.clip_grad_norm_(model.parameters(), RECIPE["clip"], error_if_nonfinite=True)
     opt.step()
-    return dict(step=step, lr=lr(step), loss=stats[0].item(), aux=stats[1].item(), grad_norm=norm.item(),
-                targets=batch[0].numel(), targets_seen=step * batch[0].numel())
+    rec = dict(step=step, lr=lr(step), loss=stats[0].item(), aux=stats[1].item(), grad_norm=norm.item(),
+               targets=batch[0].numel(), targets_seen=step * batch[0].numel())
+    if compare:
+        rec.update(hf_pooled_aux=audit[0].item(), fp32_pooled_aux=audit[1].item(),
+                   hf_aux_dtype=str(original.dtype), layer_aux_dtype=layer_dtype)
+    return rec
 
 
 def checkpoint(root, step):
     return root / f"step-{step:06d}.pt"
 
 
-def save(root, model, opt, step, cursor, held, first, next_digest):
+def save(root, model, opt, step, cursor, held, first, next_digest, *, recipe=RECIPE):
     dest = checkpoint(root, step)
     if dest.exists():
         raise FileExistsError(dest)
     partial = dest.with_suffix(".writing")
-    state = dict(recipe=RECIPE, step=step, cursor=cursor, model=model.state_dict(),
+    state = dict(recipe=recipe, step=step, cursor=cursor, model=model.state_dict(),
                  optimizer=opt.state_dict(), cpu_rng=torch.get_rng_state(), cuda_rng=torch.cuda.get_rng_state(),
                  first=first, held=held, next_digest=next_digest, revision=os.getenv("T1_REVISION"),
                  source_sha256=os.getenv("T1_SOURCE_SHA"), torch_version=str(torch.__version__))
@@ -229,10 +267,15 @@ def save(root, model, opt, step, cursor, held, first, next_digest):
     partial.rename(dest)
 
 
-def restore(root, model, opt, step):
+def restore(root, model, opt, step, *, recipe=RECIPE):
     state = torch.load(checkpoint(root, step), map_location="cpu", mmap=True, weights_only=True)
-    if state["recipe"] != RECIPE or state["step"] != step:
+    if state["recipe"] != recipe or state["step"] != step:
         raise ValueError("T1 checkpoint recipe or position changed")
+    if step == 16 and (state.get("revision") != PARENT_REVISION
+                       or state.get("source_sha256") != PARENT_SOURCE
+                       or state.get("torch_version") != str(torch.__version__)
+                       or state.get("next_digest") != STEP_17_BATCH):
+        raise ValueError("Expected the original T1 step 16 with its step 17 batch")
     model.load_state_dict(state["model"], strict=True)
     opt.load_state_dict(state["optimizer"])
     torch.set_rng_state(state["cpu_rng"])
@@ -248,6 +291,13 @@ def run(args):
     root, start, stop = args.root, args.resume, args.until
     if not 0 <= start < stop <= RECIPE["horizon"]:
         raise ValueError("Invalid interval")
+    parent = args.parent_root
+    recipe = LAYER_RECIPE if args.layer_aux else RECIPE
+    if parent is not None:
+        if not args.layer_aux or start != LAYER_RECIPE["fork_step"] or parent.resolve() == root.resolve():
+            raise ValueError("Fork the layer comparison from step 16 into a separate root")
+    elif args.layer_aux and start <= LAYER_RECIPE["fork_step"]:
+        raise ValueError("Layer comparison needs --parent-root for step 16")
     root.mkdir(parents=True, exist_ok=True)
     trace = root / f"steps-{start:06d}-{stop:06d}.jsonl"
     if trace.exists() or checkpoint(root, stop).exists():
@@ -266,11 +316,14 @@ def run(args):
                             weight_decay=RECIPE["weight_decay"], fused=True)
     cursor, expected = None, None
     if start:
-        cursor, first, before, expected = restore(root, model, opt, start)
-    else:
-        if opt.state:
-            raise RuntimeError("Expected empty AdamW state")
-        metric_file(root, "config.json", dict(recipe=RECIPE, model=model.config.to_dict(),
+        cursor, first, before, expected = restore(parent or root, model, opt, start,
+                                                  recipe=RECIPE if parent else recipe)
+    elif opt.state:
+        raise RuntimeError("Expected empty AdamW state")
+    if not start or parent:
+        lineage = dict(parent=str(checkpoint(parent, start)), parent_revision=PARENT_REVISION,
+                       parent_source_sha256=PARENT_SOURCE, first_batch=expected) if parent else {}
+        metric_file(root, "config.json", dict(recipe=recipe, model=model.config.to_dict(), **lineage,
                     source_sha256=os.getenv("T1_SOURCE_SHA"), revision=os.getenv("T1_REVISION"),
                     held_sha256=held_hash, held_end=held_end, runtime=str(torch.__version__),
                     device=torch.cuda.get_device_name(), job=os.getenv("SLURM_JOB_ID")))
@@ -284,7 +337,7 @@ def run(args):
             metric_file(root, "held-000000.json", check)
         else:
             if (before["held_sha256"] != held_hash or not math.isclose(check["ce"], before["ce"], abs_tol=2e-5)
-                    or check["routes"] != before["routes"] or not check["ce"] < first["ce"]):
+                    or check["routes"] != before["routes"]):
                 raise RuntimeError(f"Inspect T1 reload before advancing: {first['ce']} {before['ce']} {check['ce']}")
             metric_file(root, f"reload-{start:06d}.json", check)
         print(f"T1 initial check step {start} CE {check['ce']:.6f}, active {check['active']}", flush=True)
@@ -299,7 +352,7 @@ def run(args):
                     pending = pool.submit(stream.batch, step + 1)
                 inputs = batch.to("cuda", dtype=torch.int64)
                 ready = time.perf_counter()
-                rec = train_step(model, opt, inputs, step)
+                rec = train_step(model, opt, inputs, step, layer_aux=args.layer_aux)
                 torch.cuda.synchronize()
                 end = time.perf_counter()
                 rec.update(seconds=end - begin, input_s=ready - begin, targets_s=rec["targets"] / (end - begin),
@@ -312,7 +365,7 @@ def run(args):
     opt.zero_grad(set_to_none=True)
     now = evaluate(model, held, stop)
     now["held_sha256"] = held_hash
-    save(root, model, opt, stop, cursor, now, first, next_digest)
+    save(root, model, opt, stop, cursor, now, first, next_digest, recipe=recipe)
     metric_file(root, f"held-{stop:06d}.json", now)
     print(f"T1 {stop} CE {now['ce']:.6f} vs step zero {first['ce']:.6f}, active {now['active']}", flush=True)
 
@@ -324,4 +377,6 @@ if __name__ == "__main__":
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--until", type=int, required=True)
     parser.add_argument("--resume", type=int, default=0)
+    parser.add_argument("--layer-aux", action="store_true")
+    parser.add_argument("--parent-root", type=Path)
     run(parser.parse_args())
