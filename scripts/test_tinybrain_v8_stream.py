@@ -2,11 +2,13 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import io
+import json
 import os
 import socket
 import struct
 import subprocess
 import sys
+from time import monotonic
 import unittest
 from unittest import mock
 
@@ -110,6 +112,80 @@ class StreamTests(unittest.TestCase):
                 with self.assertRaises(v8.StreamError):
                     client.receive(io.BytesIO(data), self.image)
             operation.assert_not_called()
+
+    def test_stalled_reader_restores_original_flags(self):
+        r, w = os.pipe()
+        with os.fdopen(r, "rb", buffering=0) as reader, os.fdopen(w, "wb"):
+            with self.assertRaisesRegex(v8.StreamError, "deadline"):
+                with v8._timed(reader, monotonic()+0.04) as stream:
+                    stream.read(1)
+            self.assertTrue(os.get_blocking(reader.fileno()))
+
+    def test_stalled_writer_stops_and_restores_flags(self):
+        r, w = os.pipe()
+        with os.fdopen(r, "rb"), os.fdopen(w, "wb", buffering=0) as writer:
+            with self.assertRaisesRegex(v8.StreamError, "deadline"):
+                with v8._timed(writer, monotonic()+0.04) as stream:
+                    v8._write(stream, b"X" * (4*v8.BLOCK))
+            self.assertTrue(os.get_blocking(writer.fileno()))
+
+    def test_stalled_receipt_is_reaped(self):
+        with subprocess.Popen([sys.executable, "-B", "-c", "import signal; signal.pause()"],
+                              stdout=subprocess.PIPE) as process:
+            with self.assertRaisesRegex(v8.StreamError, "handback unconfirmed"):
+                v8._complete(process, 0.05)
+            self.assertIsNotNone(process.returncode)
+
+    def test_receiver_failure_prevents_publisher(self):
+        publisher = mock.Mock()
+        cmd = "import sys; sys.stdin.buffer.read(3); sys.exit(1)"
+        with subprocess.Popen([sys.executable, "-B", "-c", cmd], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as client:
+            with self.assertRaisesRegex(v8.StreamError, "readiness"):
+                v8.exchange(client, b"abc", publisher, self.image)
+            self.assertEqual(client.returncode, 1)
+        publisher.assert_not_called()
+
+    def test_receiver_deadline_reaps_silent_producer_and_collects_status(self):
+        cmd = ("import sys; assert sys.stdin.buffer.read(3)==b'abc'; "
+               "print('T64-V8-READY',flush=True); assert not sys.stdin.buffer.read()")
+        children = []
+
+        def launch():
+            producer = subprocess.Popen([sys.executable, "-B", "-c",
+                                         "import signal; signal.pause()"], stdout=subprocess.PIPE)
+            children.append(producer)
+            return producer
+
+        with subprocess.Popen([sys.executable, "-B", "-c", cmd], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as client:
+            with self.assertRaisesRegex(v8.StreamError, "deadline"):
+                v8.exchange(client, b"abc", launch, self.image, stream_seconds=0.06)
+            self.assertEqual(client.returncode, 0)
+        self.assertIsNotNone(children[0].returncode)
+
+    def test_exchange_requires_verified_extent_and_idle(self):
+        img, data = fake_image(1007)
+        receipt = dict(bytes=img.size, zhash=img.zhash)
+        ack = dict(status="complete", board="verified-idle", target=v8.TARGET,
+                   media="content-and-extent-verified", extent=dict(sectors=2),
+                   bridge=dict(uploaded=receipt, readback=receipt))
+        cmd = ("import sys; assert sys.stdin.buffer.read(3)==b'abc'; "
+               "print('T64-V8-READY',flush=True); "
+               f"assert sys.stdin.buffer.read()=={data!r}; print(sys.argv[1])")
+        producer = f"import sys; sys.stdout.buffer.write({data!r})"
+        for bad in ({}, {"board":"unknown"}, {"extent":dict(sectors=1)}, {"bridge":{}}):
+            with self.subTest(bad=bad), subprocess.Popen(
+                    [sys.executable, "-B", "-c", cmd, json.dumps(dict(ack, **bad))],
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE) as client:
+                def run():
+                    return v8.exchange(client, b"abc", lambda: subprocess.Popen(
+                        [sys.executable, "-B", "-c", producer], stdout=subprocess.PIPE), img)
+                if bad:
+                    with self.assertRaises(v8.StreamError):
+                        run()
+                else:
+                    self.assertEqual(run()["publisher"], receipt)
 
     def test_download_requires_exact_stat_and_hash(self):
         @contextmanager
