@@ -32,7 +32,7 @@ def synthetic(kind, one_value=False):
         dtype = Type.Q8_0 if use_q8 else (Type.Q6_K if slot == 0 else Type.Q4_K)
         size = {Type.Q4_K: 144, Type.Q6_K: 210, Type.Q8_0: 272}[dtype] * 16
         shape = (4096,)
-        if one_value and i == 4:
+        if is_v:
             shape = (768, 256)
             size = {Type.Q4_K: 144, Type.Q8_0: 272}[dtype] * 3 * 256
         field = Record(offset=32 + i*12, parts=[Record(nbytes=4), Record(nbytes=8)])
@@ -77,7 +77,8 @@ class ExportTests(unittest.TestCase):
         self.enterContext(patch.object(export, "os", self.fs))
         self.enterContext(patch.object(weight_mix, "os", self.fs))
         self.enterContext(patch.object(sys, "path", sys.path[:]))
-        self.enterContext(patch.dict(sys.modules, gguf=Record(GGUFReader=synthetic)))
+        self.enterContext(patch.dict(sys.modules, gguf=Record(
+            GGUFReader=lambda kind, *_: synthetic(kind))))
         self.hashes = self.enterContext(patch.object(export.subprocess, "check_output",
                                                      side_effect=[export.Q4, export.BLOB]))
 
@@ -94,6 +95,54 @@ class ExportTests(unittest.TestCase):
             run.assert_called_once_with(["./reader", Path("/proc/self/fd/17"), "both", "128"],
                                         pass_fds=(17,))
         self.assertTrue(self.fs.image.closed)
+
+    def test_native_stream_matches_all_tensors_without_memfd(self):
+        class Narrow(io.BytesIO):
+            def write(self, block):
+                if len(block) > 4096:
+                    raise AssertionError("write exceeded the stream chunk")
+                return super().write(block[:127])
+
+        sink, stderr = Narrow(), io.StringIO()
+        with (patch.object(export, "STREAM_CHUNK", 4096),
+              patch.object(Path, "resolve", lambda self, **_: self),
+              patch.object(sys, "stdout", Record(buffer=sink, isatty=lambda: False)),
+              patch.object(sys, "stderr", stderr)):
+            self.assertEqual(export.main(["Q4", "Q8", "--stream-native"]), 0)
+        self.assertEqual(sink.getvalue(), self.expected)
+        self.assertEqual(stderr.getvalue(), "")
+        self.assertFalse(hasattr(self.fs, "image"))
+
+    def test_native_stream_aborts_on_sink_failure(self):
+        class ClosedPipe:
+            def write(self, _):
+                raise BrokenPipeError("synthetic sink failure")
+
+        stderr = io.StringIO()
+        with (patch.object(Path, "resolve", lambda self, **_: self),
+              patch.object(sys, "stdout", Record(buffer=ClosedPipe(), isatty=lambda: False)),
+              patch.object(sys, "stderr", stderr),
+              self.assertRaises(SystemExit) as caught):
+            export.main(["Q4", "Q8", "--stream-native"])
+        self.assertEqual(caught.exception.code, 1)
+        self.assertIn("synthetic sink failure", stderr.getvalue())
+        self.assertFalse(hasattr(self.fs, "image"))
+
+    def test_native_stream_and_reader_mode_are_incompatible(self):
+        stderr = io.StringIO()
+        with patch.object(sys, "stderr", stderr), self.assertRaises(SystemExit) as caught:
+            export.main(["Q4", "Q8", "--stream-native", "--run", "./reader"])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("not allowed with argument --stream-native", stderr.getvalue())
+        self.hashes.assert_not_called()
+
+    def test_native_stream_checks_layout_before_writing(self):
+        sink = io.BytesIO()
+        with (patch.object(Path, "resolve", lambda self, **_: self),
+              patch.object(export, "IMAGE_BYTES", len(self.expected) - 1),
+              self.assertRaisesRegex(ValueError, "image length")):
+            export.stream_values(Path("Q4"), Path("Q8"), sink, stripe32=False)
+        self.assertEqual(sink.getvalue(), b"")
 
     def test_bad_release_rejected_before_mix(self):
         self.hashes.side_effect = [export.Q4, "wrong"]

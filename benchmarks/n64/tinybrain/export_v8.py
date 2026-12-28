@@ -17,10 +17,11 @@ from weight_pair import Q4
 IMAGE_BYTES = 239_386_336
 VALUES = [f"blk.{i}.attn_v.weight" for i in range(12)]
 STRIPE_MAGIC = b"V8S1"
+STREAM_CHUNK = 1 << 20
 
 
-def stripe32_segments(q4, q8):
-    """Yield canonical offsets and bytes using only metadata and one packed band."""
+def value_segments(q4, q8, *, stripe32):
+    """Validate the layout before yielding metadata and source-backed views."""
     other = {tensor.name: tensor for tensor in q8.tensors}
     names = {tensor.name for tensor in q4.tensors}
     if (q4.alignment != 32 or len(q4.tensors) != 122 or len(names) != 122
@@ -29,7 +30,8 @@ def stripe32_segments(q4, q8):
     header = bytearray(q4.data[:q4.data_offset])
     if header[:8] != b"GGUF\x03\x00\x00\x00":
         raise ValueError("expected native GGUF v3 publisher metadata")
-    header[:4] = STRIPE_MAGIC
+    if stripe32:
+        header[:4] = STRIPE_MAGIC
     sources = memoryview(q4.data), memoryview(q8.data)
     jobs, swaps, cursor = [], [], 0
     for base in q4.tensors:
@@ -57,11 +59,16 @@ def stripe32_segments(q4, q8):
         raise ValueError("unexpected V8 tensor replacements or image length")
     yield 0, header
     for at, data, value in jobs:
-        if value:
+        if value and stripe32:
             for delta, packed in stripe.iter_packed_bands(data):
                 yield at + delta, packed
         else:
             yield at, data
+
+
+def stripe32_segments(q4, q8):
+    """Yield explicitly tagged stripe32 bytes, packing at most one band."""
+    return value_segments(q4, q8, stripe32=True)
 
 
 def write_segment(output, block):
@@ -73,7 +80,7 @@ def write_segment(output, block):
         pending = pending[count:]
 
 
-def stream_stripe32(q4, q8, output):
+def stream_values(q4, q8, output, *, stripe32):
     for path, pin in ((q4, Q4), (q8, BLOB)):
         digest = subprocess.check_output(["zhash", str(path.resolve(strict=True))],
                                          text=True).split()
@@ -82,10 +89,16 @@ def stream_stripe32(q4, q8, output):
     sys.path.insert(0, str(Path.home() / "llama.cpp/gguf-py"))
     from gguf import GGUFReader
 
-    for _, block in stripe32_segments(GGUFReader(str(q4), "r"),
-                                      GGUFReader(str(q8), "r")):
-        write_segment(output, block)
+    sources = GGUFReader(str(q4), "r"), GGUFReader(str(q8), "r")
+    for _, block in value_segments(*sources, stripe32=stripe32):
+        view = memoryview(block)
+        for start in range(0, len(view), STREAM_CHUNK):
+            write_segment(output, view[start:start + STREAM_CHUNK])
     output.flush()
+
+
+def stream_stripe32(q4, q8, output):
+    stream_values(q4, q8, output, stripe32=True)
 
 
 @contextmanager
@@ -117,7 +130,7 @@ def stream(fd, output):
     """Read from offset zero regardless of the descriptor's current position."""
     offset = 0
     while offset < IMAGE_BYTES:
-        block = os.pread(fd, min(1 << 20, IMAGE_BYTES - offset), offset)
+        block = os.pread(fd, min(STREAM_CHUNK, IMAGE_BYTES - offset), offset)
         if not block:
             raise OSError(f"short V8 image at byte {offset}")
         write_segment(output, block)
@@ -132,6 +145,8 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--run", nargs=argparse.REMAINDER,
                       help="run READER MODEL [ARGS...] with the native image as MODEL")
+    mode.add_argument("--stream-native", action="store_true",
+                      help="stream native GGUF directly from publisher tensor views")
     mode.add_argument("--stripe32", action="store_true",
                       help="stream V8S1 bytes and print a layout manifest to stderr")
     args = parser.parse_args(argv)
@@ -140,6 +155,9 @@ def main(argv=None):
     if args.run is None and sys.stdout.isatty():
         parser.error("pipe the binary image to a consumer or use --run")
     try:
+        if args.stream_native:
+            stream_values(args.q4, args.q8, sys.stdout.buffer, stripe32=False)
+            return 0
         if args.stripe32:
             stream_stripe32(args.q4, args.q8, sys.stdout.buffer)
             print(json.dumps(dict(magic=STRIPE_MAGIC.decode(), layout=stripe.LAYOUT,

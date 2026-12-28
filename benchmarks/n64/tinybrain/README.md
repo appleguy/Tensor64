@@ -53,6 +53,22 @@ To check the byte count without saving the image, run
 or file installation step. `python3 -B test_export_v8.py` checks the mix and
 stream on small synthetic records without the publisher files.
 
+Use `--stream-native` to emit the same native GGUF without assembling the
+image in an anonymous file. This mode verifies both publisher pins and
+validates the full output layout first, then writes the header and unchanged
+tensor bytes from the source mappings in chunks of up to 1 MiB. It needs the
+GGUF reader and `zhash`, and can run without Linux `memfd_create`.
+
+```sh
+set -o pipefail
+python3 -B export_v8.py "$Q4" "$Q8" --stream-native | zhash -
+```
+
+The stream is 239,386,336 bytes. Its zhash for the pinned inputs is
+`443144f66687c37b1ca8efe9a84718955bebccbe8b55a51cf8198251118e80b9`.
+`--stream-native`, `--run`, and `--stripe32` are separate modes. Only
+`--stripe32` writes the `V8S1` layout tag.
+
 ## Use the ROM
 
 Press **A** for the sky question or **B** for the bathroom mirror question.
