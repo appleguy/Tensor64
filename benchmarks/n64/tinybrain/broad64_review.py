@@ -19,7 +19,7 @@ RUBRICS = "5f3b77ce2d666b447743d5bba6dde015e8c3b24064283e082610e476477edb05"
 TOKENIZER = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a"
 PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 PYRA_BREAKS = (206, 682, 3511, 4834, 6899, 10426, 14142, 16142)
-T1_COMPACT = {"q6_K": "t1-layer-compass-4096-q4k-q6k", "q4_K": "t1-layer-compass-4096-q4k-q4k"}
+T1_COMPACT = {"q6_K": "q4k-q6k", "q4_K": "q4k-q4k"}
 HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
                   "v6-body": "v6-packet", "v6-value": "v6-body", "v6-a12": "v6-body"}
 COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
@@ -157,9 +157,10 @@ def read_arm(name, source, rows, inputs):
             router, mix, step = (checkpoint[k] for k in ("router", "source_mix", "step"))
             expected = f"t1-{router}-{mix}-{step}"
             if "compact_tied" in data:
-                if expected != "t1-layer-compass-4096" or data["compact_tied"] not in T1_COMPACT:
+                if (expected not in ("t1-layer-compass-4096", "t1-layer-compass-6144")
+                        or data["compact_tied"] not in T1_COMPACT):
                     raise ValueError("Wrong T1 compact weight comparison")
-                expected = T1_COMPACT[data["compact_tied"]]
+                expected += "-" + T1_COMPACT[data["compact_tied"]]
             if (router not in ("pooled", "layer") or mix not in ("compass", "wiki16")
                     or name != expected
                     or checkpoint["study"] != f"t1.pretraining.{mix}"
