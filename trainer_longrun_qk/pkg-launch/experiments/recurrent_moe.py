@@ -1,0 +1,263 @@
+"""Independent, full-sequence PyTorch reference for the two-pass routed body."""
+from dataclasses import dataclass
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+
+@dataclass(frozen=True)
+class Config:
+    vocab: int = 16384
+    width: int = 512
+    q_heads: int = 8
+    kv_heads: int = 2
+    head_dim: int = 64
+    dense_width: int = 1024
+    expert_width: int = 512
+    experts: int = 16
+    top: int = 4
+    lexical_rank: int = 32
+    bigrams: int = 65536
+    trigrams: int = 16384
+    pkm_heads: int = 4
+    half_keys: int = 512
+    half_dim: int = 64
+    picks: int = 8
+    value_width: int = 510
+
+
+def norm(width):
+    return nn.RMSNorm(width, eps=1e-5)
+
+
+class SwiGLU(nn.Module):
+    def __init__(self, width, hidden):
+        super().__init__()
+        self.gate_up = nn.Linear(width, hidden * 2, bias=False)
+        self.down = nn.Linear(hidden, width, bias=False)
+
+    def forward(self, x):
+        gate, up = self.gate_up(x).chunk(2, dim=-1)
+        return self.down(F.silu(gate) * up)
+
+
+class Attention(nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        self.head_dim = cfg.head_dim
+        self.q_heads, self.kv_heads = cfg.q_heads, cfg.kv_heads
+        self.q = nn.Linear(cfg.width, cfg.q_heads * cfg.head_dim, bias=False)
+        self.k = nn.Linear(cfg.width, cfg.kv_heads * cfg.head_dim, bias=False)
+        self.v = nn.Linear(cfg.width, cfg.kv_heads * cfg.head_dim, bias=False)
+        self.out = nn.Linear(cfg.q_heads * cfg.head_dim, cfg.width, bias=False)
+
+    def forward(self, x, mask, rope):
+        cos, sin = rope
+
+        def heads(proj, count):
+            return proj(x).unflatten(-1, (count, self.head_dim)).transpose(1, 2)
+
+        def rotate(t):
+            a, b = t.chunk(2, dim=-1)
+            return torch.cat((a * cos - b * sin, b * cos + a * sin), dim=-1).to(t.dtype)
+
+        q = rotate(heads(self.q, self.q_heads))
+        k = rotate(heads(self.k, self.kv_heads))
+        v = heads(self.v, self.kv_heads)
+        copies = self.q_heads // self.kv_heads
+        y = F.scaled_dot_product_attention(
+            q, k.repeat_interleave(copies, dim=1), v.repeat_interleave(copies, dim=1),
+            attn_mask=mask,
+        )
+        return self.out(y.transpose(1, 2).flatten(-2))
+
+
+class Block(nn.Module):
+    def __init__(self, cfg, *, routed):
+        super().__init__()
+        self.attn_norm = norm(cfg.width)
+        self.attn = Attention(cfg)
+        self.ffn_norm = norm(cfg.width)
+        self.top = cfg.top
+        if routed:
+            self.experts = nn.ModuleList(
+                SwiGLU(cfg.width, cfg.expert_width) for _ in range(cfg.experts)
+            )
+            self.routers = nn.ModuleList(nn.Linear(cfg.width, cfg.experts, bias=False) for _ in range(2))
+        else:
+            self.dense = SwiGLU(cfg.width, cfg.dense_width)
+
+    def forward(self, x, mask, rope, visit=None):
+        x = x + self.attn(self.attn_norm(x), mask, rope)
+        hidden = self.ffn_norm(x)
+        if visit is None:
+            return x + self.dense(hidden), None
+        probs = self.routers[visit](hidden).float().softmax(dim=-1)
+        weights, ids = probs.topk(self.top, dim=-1)
+        weights = weights / weights.sum(dim=-1, keepdim=True)
+        flat = hidden.flatten(0, 1)
+        indices = ids.flatten(0, 1)
+        weights = weights.flatten(0, 1)
+        result = torch.zeros_like(flat)
+        for i, expert in enumerate(self.experts):
+            rows, slots = torch.where(indices == i)
+            values = expert(flat[rows]) * weights[rows, slots, None].to(flat.dtype)
+            result = result.index_add(0, rows, values.to(result.dtype))
+
+        # T1 computes per-layer balance over consecutive two-row populations.
+        selected = torch.zeros_like(probs).scatter(-1, ids, 1.)
+        terms = [
+            (p.mean((0, 1)) * s.mean((0, 1))).sum() * probs.size(-1)
+            for p, s in zip(probs.split(2), selected.split(2), strict=True)
+        ]
+        return x + result.reshape_as(x), torch.stack(terms).mean()
+
+
+class LexicalMemory(nn.Module):
+    """Trainable rows for fixed unique token tuples supplied at construction."""
+
+    def __init__(self, cfg, bigrams, trigrams):
+        super().__init__()
+        self.vocab = cfg.vocab
+        for name, keys, count, order in (
+            ("bi", bigrams, cfg.bigrams, 2), ("tri", trigrams, cfg.trigrams, 3)
+        ):
+            keys = torch.as_tensor(keys)
+            if (keys.shape != (count, order) or keys.dtype != torch.long
+                    or ((keys < 0) | (keys >= cfg.vocab)).any()):
+                raise ValueError(f"Expected {count} valid int64 {order}-gram tuples")
+            code = keys[:, 0]
+            for col in range(1, order):
+                code = code * cfg.vocab + keys[:, col]
+            code = code.sort().values
+            if (code[1:] == code[:-1]).any():
+                raise ValueError(f"Duplicate {order}-gram")
+            self.register_buffer(name + "_keys", code)
+            setattr(self, name + "_values", nn.Embedding(count, cfg.lexical_rank))
+        self.up = nn.Linear(cfg.lexical_rank, cfg.width, bias=False)
+        self.gate = nn.Linear(cfg.width, cfg.lexical_rank, bias=False)
+        self.norm = norm(cfg.width)
+
+    @staticmethod
+    def lookup(query, valid, keys, values):
+        row = torch.searchsorted(keys, query).clamp_max(keys.numel() - 1)
+        return values(row) * ((keys[row] == query) & valid).unsqueeze(-1)
+
+    def rows(self, ids, positions):
+        prev = F.pad(ids[:, :-1], (1, 0))
+        prev2 = F.pad(prev[:, :-1], (1, 0))
+        bigram = prev * self.vocab + ids
+        trigram = prev2 * self.vocab ** 2 + bigram
+        return (
+            self.lookup(bigram, positions >= 1, self.bi_keys, self.bi_values)
+            + self.lookup(trigram, positions >= 2, self.tri_keys, self.tri_values)
+        )
+
+    def forward(self, x, ids, positions):
+        return self.up(self.rows(ids, positions) * torch.sigmoid(self.gate(self.norm(x))))
+
+
+class ProductMemory(nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        self.heads, self.half_dim = cfg.pkm_heads, cfg.half_dim
+        self.size, self.picks = cfg.half_keys, cfg.picks
+        self.query_norm = norm(cfg.width)
+        self.query = nn.Linear(cfg.width, self.heads * 2 * self.half_dim, bias=False)
+        self.keys = nn.Parameter(torch.randn(self.heads, 2, self.size, self.half_dim) * self.half_dim ** -.5)
+        self.values = nn.Embedding(self.size ** 2, cfg.value_width)
+        self.gate_norm = norm(cfg.width)
+        self.gate = nn.Linear(cfg.width, cfg.value_width, bias=False)
+        self.up = nn.Linear(cfg.value_width, cfg.width, bias=False)
+
+    def select(self, query):
+        scores = torch.einsum("...hsd,hsnd->...hsn", query.float(), self.keys.float())
+        best, half_ids = scores.topk(self.picks, dim=-1)
+        pair_scores = best[..., 0, :, None] + best[..., 1, None, :]
+        score, pair = pair_scores.flatten(-2).topk(self.picks, dim=-1)
+        left = half_ids[..., 0, :].gather(-1, pair // self.picks)
+        right = half_ids[..., 1, :].gather(-1, pair % self.picks)
+        return score, left * self.size + right
+
+    def read(self, x):
+        query = self.query(self.query_norm(x)).unflatten(-1, (self.heads, 2, self.half_dim))
+        scores, rows = self.select(query)
+        # Full-sequence reference gather: B*T*heads*picks*value_width elements.
+        # At T=128 and B=1 this is 7.97 MiB in FP32, before weighted products
+        # or autograd storage. A decode implementation can reduce a token at a time.
+        values = self.values(rows)
+        return (scores.softmax(-1).to(values.dtype).unsqueeze(-1) * values).sum(-2).mean(-2)
+
+    def inject(self, x, read):
+        return self.up(read * torch.sigmoid(self.gate(self.gate_norm(x))))
+
+
+class RecurrentMoE(nn.Module):
+    """Return (logits, unscaled router auxiliary loss, eight per-visit terms).
+
+    tokens and resets have shape [batch, time], without padding. A true reset
+    starts a new document. The first token of each row always starts one.
+    """
+
+    def __init__(self, cfg=Config(), *, lexical_keys=None, pkm=False):
+        super().__init__()
+        if (cfg.q_heads % cfg.kv_heads or cfg.head_dim % 2 or not 1 <= cfg.top <= cfg.experts
+                or not 1 <= cfg.picks <= cfg.half_keys or min(cfg.bigrams, cfg.trigrams) < 1):
+            raise ValueError("Invalid head, routing, or memory configuration")
+        self.embed = nn.Embedding(cfg.vocab, cfg.width)
+        nn.init.normal_(self.embed.weight, std=.02)
+        self.head = nn.Linear(cfg.width, cfg.vocab, bias=False)
+        self.head.weight = self.embed.weight
+        self.entry = Block(cfg, routed=False)
+        self.core = nn.ModuleList(Block(cfg, routed=True) for _ in range(4))
+        self.exit = Block(cfg, routed=False)
+        self.final_norm = norm(cfg.width)
+        self.pass_vectors = nn.Parameter(torch.zeros(2, cfg.width))
+        self.entry_gate_norm = norm(cfg.width)
+        self.entry_gate = nn.Linear(cfg.width, cfg.width, bias=False)
+        self.lexical = LexicalMemory(cfg, *lexical_keys) if lexical_keys is not None else None
+        self.pkm = ProductMemory(cfg) if pkm else None
+        self.register_buffer(
+            "rope_rates", 10000. ** (-torch.arange(0, cfg.head_dim, 2).float() / cfg.head_dim),
+            persistent=False,
+        )
+
+    def forward(self, tokens, resets=None, *, lexical=None, pkm=None):
+        lexical = self.lexical is not None if lexical is None else lexical
+        pkm = self.pkm is not None if pkm is None else pkm
+        if (lexical and self.lexical is None) or (pkm and self.pkm is None):
+            raise ValueError("Requested memory was not constructed")
+        if tokens.ndim != 2 or not tokens.numel() or tokens.dtype != torch.long:
+            raise ValueError("Expected nonempty [batch, time] int64 tokens")
+        if resets is None:
+            resets = torch.zeros_like(tokens, dtype=torch.bool)
+        if resets.shape != tokens.shape or resets.dtype != torch.bool:
+            raise ValueError("Expected boolean resets with the same shape as tokens")
+        index = torch.arange(tokens.size(1), device=tokens.device)
+        starts = torch.where(resets, index, 0).cummax(dim=-1).values
+        positions = index - starts
+        same_doc = starts.unsqueeze(-1) == starts.unsqueeze(-2)
+        mask = (same_doc & (index[:, None] >= index))[..., None, :, :]
+        angles = positions[:, None, :, None] * self.rope_rates.float()
+        rope = angles.cos(), angles.sin()
+
+        entry, _ = self.entry(self.embed(tokens), mask, rope)
+        if lexical:
+            entry = entry + self.lexical(entry, tokens, positions)
+        x = entry + self.pass_vectors[0]
+        aux = []
+        for block_index, block in enumerate(self.core):
+            x, term = block(x, mask, rope, visit=0)
+            aux.append(term)
+            if pkm and block_index == 1:
+                memory = self.pkm.read(x)
+        x = x + self.pass_vectors[1] + entry * torch.sigmoid(self.entry_gate(self.entry_gate_norm(x)))
+        if pkm:
+            x = x + self.pkm.inject(x, memory)
+        for block in self.core:
+            x, term = block(x, mask, rope, visit=1)
+            aux.append(term)
+        x, _ = self.exit(x, mask, rope)
+        terms = torch.stack(aux)
+        return self.head(self.final_norm(x)), terms.mean(), terms
