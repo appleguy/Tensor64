@@ -182,4 +182,29 @@ python3 -IB word_init.py "$IMPL" "$ORIGINAL_LOCAL_MEM"
 
 Supply each model build as `BUILD` in turn. The compare step reads the four completed logs on the build filesystem and excludes the simulator footer. For `word-decode` also supply the native impl1 directory and the unmodified local memory input to [the initialization reader](word_init.py). It compares the synthesized 18-bit and 14-bit fields and the output connections with the source words and unused tail. It emits counts only. The whole-chip simulation does not load the deployed program. The initialization counts depend on the mapping and differ from the release's expected layout. Keep release qualification and firmware unchanged.
 
+### Moving the PI flash reservation
+
+`word-window-decode` is the full 14 KiB `word-decode` profile with [four flash window registers](pi_window.py). It keeps the original SDRAM address and DQ logic. The ALE_H edge still reserves flash for the cart. One register per decoded window and an OR at the arbiter replace the reduction ahead of the single register. Check all 65,536 upper addresses with the 16 combinations of the enable bits. The [fixture](pi_window_tb.sv) also holds and clears the reservation. Run on an existing model build with the same source directory as above.
+
+```sh
+python3 -B -m "$P.pi_window_test" "$FPGA" "$WINDOW_BUILD"
+```
+
+### Smaller buffer with the original PI and SD event types
+
+`word-decode-short` adds only the full-width store to `decode-short`. `word-stage-decode-short` also shares the MCU staging block. Use `--dq-pads` on the model and native PAR, with no parallel address option for the initial comparison. Both profiles remove offsets 0x3000–0x37FF and keep 2,048 general event records. Use a directory name ending in `-short` beside the reference build named `dq-only-short` so the four-log comparison uses matching limits. Check the mapped initialization of every design that changes CPU memory, including those that fail timing.
+
+### Checking actual signed transfers with a different memory layout
+
+Use [the original signed readout and first decode](TRAFFIC.md) as `PRIOR`. Point `LIMITS` at the same resource-limits workspace. Keep the original generated inputs and unmarked logs there. Select the matching memory profile and pad flags on the new model. The following example checks the 14 KiB profile with parallel address selection and per-pin data enables. Use the project's build host to compile the generated makefile as above before invoking the replay.
+
+```sh
+TMPDIR="$BUILD" python3 -B build.py "$FPGA" "$BUILD" --generate-only \
+    --capacity word-decode --address-plane --dq-pads --replay --ledger --strips
+# After native compilation, from the repository root
+python3 -B -m "$P.memory_replay" "$LIMITS" "$BUILD" "$PRIOR" "$OUT/replay.json"
+```
+
+The [runner](memory_replay.py) checks the original input text against the current signed schedule, reads those inputs in place and compares all output lines through `HANDOFF_OK`. Only the simulator footer is excluded. It invokes the signed handoff scorer again for both service profiles, with and without permanent fills. This tests the surrounding live PI, SD, list and memory logic. The trace stays disarmed. The synthetic local-CPU test and the native initialization check cover different parts of the system. None establishes a physical boot.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
