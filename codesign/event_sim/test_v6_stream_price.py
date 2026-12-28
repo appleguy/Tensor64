@@ -19,6 +19,32 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_signed_sd_observed_and_unobserved_service(self):
+        from scripts.test_q8_capture import runner
+        from scripts.test_v6_head_sd_log import receipt
+        from .v6_stream_price import head_sd_panel,PINS
+        target="v6-head-sd"
+        self.assertEqual(PINS[target],runner.IMAGES[target][1])
+        def panel(physical=True):
+            return runner.logs.verify(target,("\n".join(receipt(physical))+"\n").encode())
+        r=panel()
+        measured=head_sd_panel(r)
+        self.assertEqual(measured["metrics"]["first_complete"],3)
+        self.assertEqual(measured["metrics"]["observed_jobs"],32)
+        self.assertEqual(measured["metrics"]["sd_bytes"],1818624)
+        self.assertEqual([p["ids"] for p in measured["details"]["pairs"]],[[1,0],[2,3],[4,5],[7,6]])
+        self.assertGreater(measured["cases"][1]["late"],0)
+        self.assertEqual(measured["cases"][2]["late"],0)
+        self.assertEqual(measured["metrics"]["added_late"],0)
+        self.assertEqual(measured["metrics"]["added_total"],0)
+        with self.assertRaises(ValueError):
+            head_sd_panel(panel(False))
+        for k in ("final_head","end_to_observed","stage"):
+            r=panel()
+            r["cases"][1]["sd"][k]-=1
+            with self.assertRaises(ValueError):
+                head_sd_panel(r)
+
     def test_hint_landing_preserves_pi_censoring_and_stage_wall(self):
         from scripts.test_v6_hint_landing import TARGET,receipt,runner
         from .v6_stream_price import hint_landing,PINS

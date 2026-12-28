@@ -18,6 +18,7 @@ PINS = {
     "v6-activation-carry": "106137c38e3847bb51493b9857a387b33ca899d5364daf2ad33063fcc56e1269",
     "haidass-qkv-reuse": "2743135e375d564e6a52e05265dc152035e73b97bbab8d27a893017b5baa068c",
     "v6-head-signed-stream": "eadabda3a2b201a4149d16d1feeb772cfe631f50966153f018bbfe059ef1dc93",
+    "v6-head-sd": "32f7057950e8c29b04be7bc63e1c3eabe771380f877b61190e6803bb493635e3",
     "v6-head-pipeline": "20120fec75aff7054cf6894ef5d15c137ee28a8108df144efccb3bac7777533d",
     "v6-value-pipeline": "9062bd80f7394d7356710e4ad9ebe2a28ce5a46b09679cd9fa9157f0fde805e3",
     "haidass-prefix-panel": "e296fc3e9f27637f7ba3a99b1d05d9073f3094727b038948655bbdc8f0b204c6",
@@ -992,6 +993,72 @@ def qkv_reuse(r):
                       "C minus D includes the two initial PI reads and conversion on D only.")
 
 
+def head_sd_panel(r):
+    """Price simultaneous SD at the signed strip boundary. Positive means added time."""
+    rows=r["cases"]
+    if (r["terminal"]!="V6HD,END,mode=image_c,cases=8,errors=0,restored=1"
+            or "".join(x["arm"] for x in rows)!="csscsccs"
+            or len(r["profiles"])!=8 or len(r["transport_profiles"])!=16
+            or not all(p["ok"] for p in r["profiles"]+r["transport_profiles"])
+            or len(r["transport"])!=16 or any(t["bad"] or t["bytes"]!=65520 for t in r["transport"])
+            or not r["extent"]["ok"] or r["extent"]["lba"]!=6888736):
+        raise ValueError("incomplete V6HD panel")
+    def ticks(a,b):
+        return (b-a)%2**32
+    priced=[]
+    for i,x in enumerate(rows):
+        check=x["check"]
+        n=8 if x["arm"]=="s" else 0
+        sd=x["sd"]
+        if (x["id"]!=i or x["impl"]!="p" or not check["ok"]
+                or (check["argmax"],check["logit_bits"])!=(827,0x4297b2f6)
+                or (x["bands"],x["cmds"],x["rows"],x["bytes"])!=(16,16,1664,1048320)
+                or ticks(x["start"],x["end"])!=x["total"]
+                or x["prime"]+x["body"]+x["drain"]!=x["work"]
+                or sum(x[k] for k in ("prep","pi_open","pi_join","work","select","residual"))!=x["total"]
+                or [s["b"] for s in x["samples"]]!=[0,1,15]):
+            raise ValueError("changed V6HD strip geometry or work")
+        if (sd["id"]!=i or not sd["ok"] or sd["sd_bad"] or sd["sd_guard"]
+                or sd["jobs"]!=n or sd["final_head"]!=n or not 0<=sd["first_head"]<=n
+                or (sd["polls"]==1)!=(sd["first_head"]==n)
+                or sd["stage"]!=ticks(sd["stage_lo"],sd["stage_hi"])
+                or sd["post"]!=ticks(sd["post_lo"],sd["post_hi"])
+                or sd["post_to_start"]!=ticks(sd["post_hi"],x["start"])
+                or sd["end_to_observed"]!=ticks(x["end"],sd["head_hi"])
+                or sd["post_to_observed"]!=sd["post"]+sd["post_to_start"]+x["total"]+sd["end_to_observed"]):
+            raise ValueError("missing full V6HD HEAD or changed phase boundaries")
+        priced.append(dict(x,stage=sd["stage"],post=sd["post"],enter=sd["post_to_start"],
+                           exit=sd["end_to_observed"],first=sd["end_to_first"],
+                           poll=ticks(sd["first_lo"],sd["first_hi"]),
+                           late=ticks(sd["first_hi"],sd["head_hi"]),
+                           observed=sd["post_to_observed"]))
+    # csscsccs. Each pair uses one real list and one zero-job list.
+    pairs=((1,0),(2,3),(4,5),(7,6))
+    parts=("total","work","pi_open","pi_join","select","prep","prime","body","drain",
+           "residual","stage","post","enter","exit","poll","late","observed")
+    contrast=deltas(priced,parts,pairs)
+    metrics=dict(logits=sum(x["rows"] for x in priced),sd_bytes=4*8*111*512,
+                 first_complete=sum(x["sd"]["first_complete"] for x in priced if x["arm"]=="s"),
+                 observed_jobs=sum(x["sd"]["final_head"] for x in priced),pi_bytes=8*1048320,
+                 steady_pairs=3)
+    for name,value in contrast["median"].items():
+        metrics["added_"+name]=value
+    for (active,control),delta in zip(pairs,contrast["pairs"],strict=True):
+        a=priced[active]
+        # Conservative transfer for a complete group. The matched strip
+        # delta already includes exposed PI. Never add PI to it again.
+        delta["group_cost"]=a["stage"]+a["post"]+a["enter"]+a["exit"]+delta["total"]
+    warm=contrast["pairs"][1:]
+    metrics.update(added_total_us=metrics["added_total"]*1e6/HZ,
+                   added_all_median=contrast["all_median"]["total"],
+                   group_cost=median(p["group_cost"] for p in warm),
+                   max_group_cost=max(p["group_cost"] for p in contrast["pairs"]),
+                   warm_min=contrast["ranges"]["total"][0],warm_max=contrast["ranges"]["total"][1])
+    return dict(cases=priced,details=contrast,metrics=metrics,extent=r["extent"],
+                estimator="Active minus idle. First adjacent pair separated. Full HEAD is left-censored at the first sample if already complete.",
+                scope="16 signed strips and one batch of eight SD jobs. Control posts zero jobs. Stage, post, transition and observed return charged separately.")
+
+
 def signed_stream(r):
     """Compare signed Q6 kernels under a real successor stream, including winner selection."""
     rows=r["cases"]
@@ -1082,6 +1149,8 @@ def score(receipt):
         result=qkv_reuse(r)
     elif mode=="v6-head-signed-stream":
         result=signed_stream(r)
+    elif mode=="v6-head-sd":
+        result=head_sd_panel(r)
     elif mode=="v6-head-pipeline":
         result=head_pipeline(r)
     elif mode=="v6-value-pipeline":
