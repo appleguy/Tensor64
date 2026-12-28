@@ -19,7 +19,7 @@ class ThirdTest(unittest.TestCase):
     def test_useful_and_wasted_holds(self):
         a = {("a","later:1"):(PAGE,0.,[self.two])}
         for useful in (0,1):
-            b = {("a","later:1"):(PAGE,HEAD,[self.three if useful else (self.two[0],3)])}
+            b = {("a","later:1"):(PAGE,(1-useful)*HEAD,[self.three if useful else (self.two[0],3)])}
             meta,rows = score(a,b,[("trial",self.profile,PI)])
             result = summarize(rows["trial","a"])
             self.assertEqual((result["posted"],result["useful"]),(1,useful))
@@ -45,7 +45,11 @@ class ThirdTest(unittest.TestCase):
             d["cases"][0]["routes"][2+i] = r
             h["cases"][0]["forecasts"][i] = r
         small,large = [observe_waves(d,h,48,"q4-head",n) for n in (2,3)]
+        _, rows = score(small,large,[("trial",self.profile,PI)])
+        self.assertEqual(rows["trial","b01"]["posted"],24)
+        self.assertEqual(rows["trial","b01"]["useful"],24)
         for key in small:
+            self.assertAlmostEqual(small[key][1],large[key][1])
             for before,after in zip(small[key][2],large[key][2],strict=True):
                 self.assertEqual(compare_waves(before,after),(1,1))
         with self.assertRaisesRegex(ValueError,"forecast limit"):

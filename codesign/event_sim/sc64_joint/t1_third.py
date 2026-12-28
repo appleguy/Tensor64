@@ -77,7 +77,8 @@ def score(left,right,cases):
         check(fixed==other,"changed fixed traffic")
         counts = [compare_waves(x,y) for x,y in zip(waves,full,strict=True)]
         posted,used = map(sum,zip(*counts))
-        check(abs(larger-fee-posted*HEAD)<1e-10,"inconsistent forecast fees")
+        # Each useful forecast replaces one demand job; only waste adds a fee.
+        check(abs(larger-fee-(posted-used)*HEAD)<1e-10,"inconsistent forecast fees")
         for tag,profile,pi in cases:
             t2,t3 = fixed/pi+fee,fixed/pi+larger
             spill = 0.
