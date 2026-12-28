@@ -18,6 +18,7 @@ PINS = {
     "v6-qkv-wide": "fc8dbc83507c6a97a3875821054df4d30e9ca6a965d169aeb8bfc68427c38dfc",
     "v6-qkv-reduce": "cc5443a0a35460041632b7bda06920551b94af3470c7f4bdd4648347448bf62a",
     "haidass-vocab-sum": "a707b0efe92cbf5b75d52cd0e6c82eeeb0810a375c6ebf9fca3ddbb571de1b9b",
+    "haidass-h6-window": "e44e770c3485307a7dff841f3494352fcb80ede387797c81715d4bd7415f04b1",
     "v6-qkv-context": "60379945eb0889a4f809ea80d9b7544f8721de4227814cd41d20474fd4d14823",
     "v6-qkv-distribution": "379bd71bf3981a7b7093b2f7bd8aedea864ed04863ed80fffe017aebfe82d84d",
     "v6-qkv-concurrent": "5016466593cf627eb634e4aab79209216916d4d250d62c39416e69cdc508c0aa",
@@ -1200,6 +1201,9 @@ def score(receipt):
     elif mode=="haidass-vocab-sum":
         from .haidass_sum_price import summed
         result=summed(r, PINS[mode])
+    elif mode=="haidass-h6-window":
+        from .haidass_h6_window_price import window
+        result=window(r, PINS[mode])
     elif mode in ("v6-qkv-context", "v6-qkv-distribution"):
         from .v6_context_price import context
         result=context(r, distribution=mode=="v6-qkv-distribution")
