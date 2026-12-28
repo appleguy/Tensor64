@@ -1,5 +1,6 @@
 """Exercise the real weight_mix code on small synthetic GGUF tensor records."""
 from enum import IntEnum
+import inspect
 import io
 import json
 from pathlib import Path
@@ -210,6 +211,15 @@ class ExportTests(unittest.TestCase):
         q4.data[:4] = b"V8S1"
         with self.assertRaisesRegex(ValueError, "native GGUF"):
             next(export.stripe32_segments(q4, synthetic("Q8")))
+
+    def test_stripe_segment_planner_can_be_streamed_as_standalone_source(self):
+        # The existing deployment verifier sends this one function to Flux.
+        remote = dict(IMAGE_BYTES=len(self.expected), VALUES=export.VALUES,
+                      STRIPE_MAGIC=export.STRIPE_MAGIC, stripe=export.stripe, struct=struct)
+        exec(inspect.getsource(export.stripe32_segments), remote)
+        segments = remote["stripe32_segments"](synthetic("Q4"), synthetic("Q8"))
+        self.assertEqual(next(segments)[1][:4], b"V8S1")
+        self.assertEqual(sum(len(data) for _, data in segments), len(self.expected) - 1536)
 
 
 if __name__ == "__main__":

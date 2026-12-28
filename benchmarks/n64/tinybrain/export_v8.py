@@ -20,8 +20,8 @@ STRIPE_MAGIC = b"V8S1"
 STREAM_CHUNK = 1 << 20
 
 
-def value_segments(q4, q8, *, stripe32):
-    """Validate the layout before yielding metadata and source-backed views."""
+def stripe32_segments(q4, q8, *, stripe32=True):
+    """Validate the layout, then yield native views or stripe32-packed V bands."""
     other = {tensor.name: tensor for tensor in q8.tensors}
     names = {tensor.name for tensor in q4.tensors}
     if (q4.alignment != 32 or len(q4.tensors) != 122 or len(names) != 122
@@ -66,11 +66,6 @@ def value_segments(q4, q8, *, stripe32):
             yield at, data
 
 
-def stripe32_segments(q4, q8):
-    """Yield explicitly tagged stripe32 bytes, packing at most one band."""
-    return value_segments(q4, q8, stripe32=True)
-
-
 def write_segment(output, block):
     pending = memoryview(block)
     while pending:
@@ -90,7 +85,7 @@ def stream_values(q4, q8, output, *, stripe32):
     from gguf import GGUFReader
 
     sources = GGUFReader(str(q4), "r"), GGUFReader(str(q8), "r")
-    for _, block in value_segments(*sources, stripe32=stripe32):
+    for _, block in stripe32_segments(*sources, stripe32=stripe32):
         view = memoryview(block)
         for start in range(0, len(view), STREAM_CHUNK):
             write_segment(output, view[start:start + STREAM_CHUNK])
