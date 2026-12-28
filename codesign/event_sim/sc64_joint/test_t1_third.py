@@ -52,5 +52,9 @@ class ThirdTest(unittest.TestCase):
             self.assertAlmostEqual(small[key][1],large[key][1])
             for before,after in zip(small[key][2],large[key][2],strict=True):
                 self.assertEqual(compare_waves(before,after),(1,1))
-        with self.assertRaisesRegex(ValueError,"forecast limit"):
-            observe_waves(d,h,48,"q4-head",4)
+        # The allocator also permits a fourth slot. It has different
+        # geometry and is outside this matched two-vs-three comparison.
+        four=observe_waves(d,h,48,"q4-head",4)
+        self.assertEqual(large.keys(),four.keys())
+        with self.assertRaisesRegex(ValueError,"must be in"):
+            observe_waves(d,h,48,"q4-head",5)
