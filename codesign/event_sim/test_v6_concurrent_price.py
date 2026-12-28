@@ -2,6 +2,7 @@
 from unittest import TestCase
 
 from scripts.test_v6_qkv_concurrent import receipt, TARGET, runner
+from scripts.test_v6_qkv_variants import receipt as variant_receipt
 from .v6_stream_price import PINS, score
 
 
@@ -12,6 +13,28 @@ def capture(origin=0):
 
 
 class Price(TestCase):
+    def test_two_concurrent_diagnostics(self):
+        for tag,target,candidate in (("V6QW","v6-qkv-wide","w"), ("V6QR","v6-qkv-reduce","r")):
+            with self.subTest(target=target):
+                checked=runner.logs.verify(target,variant_receipt(tag, origin=2**32-456000))
+                case=dict(capture(), target=target, state=target, result=checked,
+                          rom_zhash=PINS[target])
+                self.assertEqual(runner.IMAGES[target][1],PINS[target])
+                s=score(case)
+                self.assertNotIn("saved_after_upload",s["metrics"])
+                self.assertEqual(s["metrics"]["saved_total"],0)
+                for arm in ("c",candidate):
+                    q=s["diagnostic"][arm]["qkv"]
+                    self.assertEqual(sum(q["parts"].values()),q["total"])
+                    self.assertEqual(s["metrics"][arm+"_same_slot"],13)
+                    self.assertEqual(s["metrics"][arm+"_async_work"],160)
+                    self.assertEqual(q["parts"]["qk_work"],sum(b["work"] for b in q["qk"])-160)
+                for d in checked["cases"][8:]:
+                    last=d["async_rows"].pop()
+                    with self.assertRaisesRegex(ValueError,"raw returns"):
+                        score(case)
+                    d["async_rows"].append(last)
+
     def test_wrap_and_overlap(self):
         self.assertEqual(runner.IMAGES[TARGET][1],PINS[TARGET])
         for origin in (0,2**32-456000):

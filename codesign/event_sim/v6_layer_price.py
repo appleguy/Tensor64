@@ -58,10 +58,10 @@ def observation(c, i, arm, *, diag_first=8):
                 with_pre=total+p["total"], fixture_wall=fixture_wall)
 
 
-def raw_jobs(c):
+def raw_jobs(c,worker_arms):
     jobs=[]
     rows=c.get("async_rows",[])
-    if len(rows)!=(16 if c["arm"]=="c" else 0):
+    if len(rows)!=(16 if c["arm"] in worker_arms else 0):
         raise ValueError("wrong number of raw returns")
     segments=(0,2,3,4,8,9,10,11,12,15,16,17,19,21,22,23)
     for band,w in enumerate(rows):
@@ -81,8 +81,8 @@ def raw_jobs(c):
     return jobs
 
 
-def attribute(c):
-    workers=raw_jobs(c)
+def attribute(c,worker_arms=()):
+    workers=raw_jobs(c,worker_arms)
     qkv = diagnostic(dict(c, total=c["qkv"], pi=c["pi"][:24]),
                      skip_lines=c["arm"]!="f", workers=workers)
     if workers:
@@ -126,9 +126,16 @@ def attribute(c):
                 busy=sum(p["busy"] for p in pieces), after_qkv=c["after_qkv"])
 
 
-def layer(r, *, concurrent=False):
-    tag="V6QC" if concurrent else "V6QL"
-    arms="rccrcrrcrc" if concurrent else "frrfrffrfr"
+PROBES={
+    "layer":("V6QL","frrfrffrfr","", "Full minus reduced."),
+    "concurrent":("V6QC","rccrcrrcrc","c","Serial reduced minus concurrent reduced. V work inside each worker counted once. Upload separate."),
+    "wide":("V6QW","cwwcwccwcw","cw","Both concurrent. Two-output V minus four-output V."),
+    "reduce":("V6QR","crrcrccrcr","cr","Both concurrent. General reduction minus positive-normal reduction."),
+}
+
+
+def layer(r, *, variant="layer"):
+    tag,arms,worker_arms,note=PROBES[variant]
     if (not r.get("timing_usable") or r["terminal"]!=tag+",END,mode=image_c,cases=10,errors=0,restored=1"
             or r["measured_ids"]!=list(range(8)) or r["diagnostic_ids"]!=[8,9] or len(r["cases"])!=10
             or (r["plan"]["layer"], r["plan"]["live"]) != (3, 34)
@@ -143,10 +150,9 @@ def layer(r, *, concurrent=False):
     lean = rows[:8]
     terms = [k for k in lean[0] if k not in ("id","arm","seed")]
     metrics = dict(lease_total=lease["total"], bytes=NBYTES+11*28416, lens=37, layer=3, live=34)
-    diag = {c["arm"]: attribute(c) for c in r["cases"][8:]}
-    note="Full minus reduced."
+    diag = {c["arm"]: attribute(c,worker_arms) for c in r["cases"][8:]}
     extra={}
-    if concurrent:
+    if worker_arms:
         upload=r["ucode"]
         if (upload["bytes"]!=1376 or span(upload["lo"],upload["hi"])!=upload["total"]
                 or any(c["async_rows"] for c in r["cases"][:8])):
@@ -154,14 +160,15 @@ def layer(r, *, concurrent=False):
         def shape(d):
             return [(p["band"],p["src"],p["dst"],p["size"],p["offset"],p["ready"])
                     for p in d["qkv"]["pi"]+d["o_pi"]]
-        if shape(diag["r"])!=shape(diag["c"]):
+        if shape(diag[arms[0]])!=shape(diag[arms[1]]):
             raise ValueError("different PI orders")
-        workers=diag["c"]["qkv"]["workers"]
-        for k in ("submit","work","wait","reduce"):
-            metrics["async_"+k]=sum(w[k] for w in workers)
+        for arm in worker_arms:
+            workers=diag[arm]["qkv"]["workers"]
+            stem="" if len(worker_arms)==1 else arm+"_"
+            for k in ("submit","work","wait","reduce"):
+                metrics[stem+"async_"+k]=sum(w[k] for w in workers)
+            metrics[stem+"same_slot"]=sum(w["head_groups"]==2 for w in workers)
         metrics["upload"]=upload["total"]
-        metrics["same_slot"]=sum(w["head_groups"]==2 for w in workers)
-        note="Serial reduced minus concurrent reduced. V work inside each worker counted once. Upload separate."
         extra["ucode"]=upload
     for arm, d in diag.items():
         subset = [c for c in lean if c["arm"]==arm]
@@ -176,7 +183,7 @@ def layer(r, *, concurrent=False):
     for k in ("total","with_maintenance","with_pre","fixture_wall"):
         metrics["saved_"+k+"_ms"] = metrics["saved_"+k]/PER_MS
         metrics["wins_"+k] = sum(p[k]>0 for p in pairs)
-    if concurrent:
+    if len(worker_arms)==1:
         metrics["saved_after_upload"]=metrics["saved_total"]-metrics["upload"]
         metrics["saved_after_upload_ms"]=metrics["saved_after_upload"]/PER_MS
     return dict(lease=lease, metrics=metrics, samples=lean, pairs=pairs, diagnostic=diag, **extra,
