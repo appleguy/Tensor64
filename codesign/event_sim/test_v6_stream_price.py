@@ -19,6 +19,17 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_cold_early_router(self):
+        from scripts.test_v6_early_router_log import runner,receipt,TARGET
+        from .v6_stream_price import early_router_panel
+        obs=runner.logs.verify(TARGET,receipt())
+        data=early_router_panel(obs)
+        self.assertEqual(data["paired"]["regular"]["pairs"][0]["ids"],[0,1])
+        self.assertTrue(all(r["included"] for r in data["paired"]["ties"]["pairs"]))
+        obs["cases"][7]["prob"]=1
+        with self.assertRaises(ValueError):
+            early_router_panel(obs)
+
     def test_haidass_acc(self):
         from scripts.test_haidass_acc_log import TARGET,receipt,runner
         from .v6_stream_price import haidass_panel

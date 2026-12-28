@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "v6-early-router": "c15553c338a6ba05a25e5dfea3b63b63798d2a587a17418dc48f7a5b1b1dec2f",
     "haidass-acc": "d0ab7eb23e52f7e83e15a793bcc944a0eef0da907d530e98b8cdcb9972644b01",
     "v6-consumer-stream": "41e21f55b7a88e78daa11bc0d5d13ff1b3412c764286727e08358c9b69887a25",
     "v6-head-bounded": "370c381988f6ee250005f73285f43a3eb5c2af76797979e2935b7f0421434856",
@@ -526,9 +527,47 @@ def haidass_panel(r):
                       "long-K measurement or whole-request timing.")
 
 
+def early_router_panel(r):
+    """All command inputs are cold, including the mirrored first pair."""
+    rows=r["cases"]
+    if (r["terminal"]!="V6E,END,cases=24,errors=0" or len(rows)!=24
+            or r["plan"]["be_bytes"]!=76800 or r["plan"]["arms"]!="soosossopppp"):
+        raise ValueError("invalid V6E routing panel")
+    stages=("norm","scores","select","prob","wall")
+    metrics,clocks,paired={},{},{}
+    for j,fixture in enumerate(("regular","ties")):
+        group=rows[12*j:12*(j+1)]
+        for i,(arm,row) in enumerate(zip(r["plan"]["arms"],group,strict=True)):
+            stamp=row["stamp"]
+            t=[(stamp[k]-stamp["start"])%2**32 for k in
+               ("start","norm_end","scores_end","select_end","end")]
+            if ((row["id"],row["arm"],row["fixture"],row["cold"])!=(j*12+i,arm,fixture,1)
+                    or not 0<t[1]<t[2]<t[3]<=t[4]<2**31 or (t[3]<t[4])!=(arm=="p")
+                    or [row[k] for k in stages]!=[t[1],t[2]-t[1],t[3]-t[2],t[4]-t[3],t[4]]
+                    or row["check"]["ok"]!=1):
+                raise ValueError("inconsistent router stamps or workload")
+        clocks[fixture]={}
+        for arm in "sop":
+            panel=[c for c in group if c["arm"]==arm]
+            d=clocks[fixture][arm]={k:median(c[k] for c in panel) for k in stages}
+            metrics.update({fixture+"_"+arm+"_"+k:v for k,v in d.items()})
+        paired[fixture]=deltas(group,stages,PAIRS,skip=0)
+        metrics[fixture+"_interleave_saved"]=paired[fixture]["median"]["wall"]
+        metrics[fixture+"_positive_pairs"]=sum(x["wall"]>0 for x in paired[fixture]["pairs"])
+    metrics.update(hint_11_layers_ms=11*clocks["regular"]["o"]["wall"]/C,
+                   sequential_post_12_ms=12*clocks["regular"]["p"]["wall"]/C)
+    return dict(cases=rows,clocks=clocks,metrics=metrics,paired=paired,plan=r["plan"],cal=r["cal"],
+                estimator="All four cold samples per arm. No subtraction of stamp calibration.",
+                scope="FFN norm, resident big-endian 24 by 768 FP32 router, selection. Post arm also "
+                      "normalizes top-four probabilities. Excludes the attention residual addition, "
+                      "invalidation, policy code and any shared-media contention.")
+
+
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="haidass-acc":
+    if mode=="v6-early-router":
+        result=early_router_panel(r)
+    elif mode=="haidass-acc":
         result=haidass_panel(r)
     elif mode in ("v6-value-rsp","v6-value-a12"):
         result=rsp_value_panel(r,a12=mode=="v6-value-a12")
