@@ -9,8 +9,8 @@ FIELDS = "case mode gap extra_ps split_ps status head bad_retired bad_total join
 
 
 def parse(text, mode):
-    if text.splitlines().count("DATRETURN_OK") != 1 or any(
-            tag in text for tag in ("%Error", "FAIL", "MODEL fifo overflow")):
+    if (text.splitlines().count("DATRETURN_OK") != 1 or "%Error" in text
+            or any(line.startswith(("FAIL", "MODEL fifo overflow")) for line in text.splitlines())):
         raise ValueError("incomplete DAT intervention")
     rows = []
     for line in text.splitlines():
@@ -61,6 +61,39 @@ def edge_window(text, rows):
     return dict(data=data, first=first, writes=writes)
 
 
+def retries(build):
+    runs = {}
+    metrics = {"attempts": 0, "unretired_exposed": 0, "wrong_accepted": 0}
+    for mode in (3, 2):
+        for name, hint in (("off", 0), ("on", 4)):
+            key = f"{name}{mode}"
+            text = read_log(build/(key+".log"), "DATRETURN_OK")
+            source = parse(text, hint)
+            cases = [x for x in source if x["error"]]
+            rows = records(text, "DATRETRY", ("case mode kept count retried error bad_retired bad_all "
+                                             "commands stops readback bad_pi ticks delay_ps").split())
+            if not cases:
+                raise ValueError("missing retry stimulus")
+            runs[key] = dict(source=source, retry=rows)
+            for old, r in zip(cases, rows, strict=True):
+                if (old["case"] != r["case"] or mode != r["mode"] or old["head"] != r["kept"]
+                        or old["extra_ps"] != r["delay_ps"] or r["kept"] + r["count"] != 2
+                        or r["retried"] > r["count"] or r["commands"] != 2*r["stops"]
+                        or r["error"] != (r["retried"] != r["count"])
+                        or r["readback"] != (0 if r["error"] else 56832)
+                        or r["bad_pi"] or r["bad_retired"]):
+                    raise ValueError(("unsafe or mismatched retry", old, r))
+                metrics["attempts"] += 1
+                metrics["unretired_exposed"] += int(r["error"] and r["readback"])
+                metrics["wrong_accepted"] += r["bad_retired"]+r["bad_pi"]
+            metrics[key+"_ok"] = sum(not r["error"] for r in rows)
+            metrics[key+"_faults"] = sum(r["error"] for r in rows)
+    for name in ("off", "on"):
+        if runs[name+"2"]["source"] != runs[name+"3"]["source"]:
+            raise ValueError("different primary trials before retry")
+    return dict(runs=runs, metrics=metrics)
+
+
 def compare(build, timing):
     scenarios = []
     capture = {}
@@ -100,5 +133,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
     parser.add_argument("timing", type=Path)
+    parser.add_argument("--retry", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(compare(args.build, json.loads(args.timing.read_text())), indent=2))
+    result = retries(args.build) if args.retry else compare(args.build, json.loads(args.timing.read_text()))
+    print(json.dumps(result, indent=2))

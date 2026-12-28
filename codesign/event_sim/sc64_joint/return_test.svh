@@ -28,9 +28,62 @@ end
 
 // Exercise one contiguous pair both with and without a carry. Even
 // on a poisoned block, never advance HEAD past verified data.
+// Recovery runs only after an observed fault. Never treat speculative
+// writes after the exclusive HEAD as consumable, even if DMA is idle.
+task automatic return_retry(input int t, input int dest, input int retired, input int mode);
+    int saved_hint, saved_lba, prior, before_cmds, before_stops, before_joins;
+    int finished, retries, bad_prefix, bad_all, low, count;
+    logic [31:0] scr;
+    if (!(mode inside {2,3}) || !(retired inside {0,1})) $fatal(1,"bad retry setup");
+    do prd32(32'h1fff_0050,ls); while (ls[15]);
+    if (!ls[30] || ls[21:16]!=retired) $fatal(1,"moving abort");
+    saved_hint=follow_mode;
+    saved_lba=lba_[0];
+    low=dest+retired*111*512;
+    count=2-retired;
+    pw32(32'h1fff_0050,0); arm(0);
+    rset(16,mode);
+    rget(16,scr);
+    if (scr[1:0]!=mode) $fatal(1,"mode not written by MCU");
+    before_cmds=card.cmds; before_stops=card.stops; before_joins=joins;
+    // Preserve all injected card delays during this fresh list.
+    follow_mode=0;
+    if (retired) lba_[0]=lba_[1];
+    arm(6);
+    pw32(32'h1fff_0050,32'h5353);
+    prior=cyc;
+    jobs(low,count);
+    lwait(180000); #20000;
+    do prd32(32'h1fff_0050,ls); while (ls[15]);
+    finished=cyc-prior;
+    retries=ls[21:16];
+    lba_[0]=saved_lba;
+    bad_prefix=lbad(dest,retired+retries);
+    bad_all=lbad(dest,2);
+    if (bad_prefix || retries>count || ls[5:0]!=count ||
+        ls[30] != (retries!=count) || joins!=before_joins || !ls[31] ||
+        dut.sd_scb.clock_stop || dut.sd_scb.cmd_busy || dut.sd_scb.dat_busy ||
+        dut.sd_dma_scb.busy || dut.collect_pending || card.illegal || card.crcerr ||
+        card.delay_faults || ram.viol || fails) $fatal(1,"unsafe retry");
+    nread=0; nbad=0;
+    if (!ls[30]) begin
+        // Entire pair is inside one aligned 128 KiB page.
+        for (int k=0;k<2;k++) fburst(32'h1000_0000+dest+k*56832,28416,27.83,40,0);
+        if (bad_all || nbad || nread!=56832) $fatal(1,"post-retry PI data");
+    end
+    $display("DATRETRY,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
+         t,mode,retired,count,retries,ls[30],bad_prefix,bad_all,card.cmds-before_cmds,
+         card.stops-before_stops,nread,nbad,finished,card.delay_ps);
+    pw32(32'h1fff_0050,0); arm(0);
+    follow_mode=saved_hint;
+    rset(16,3); arm(6);
+endtask
+
 task return_test;
     int dest, badbytes, good, old, wrong;
-    int old_joins, old_stops, old_cmds, skew, first_delay;
+    int old_joins, old_stops, old_cmds, skew, first_delay, retry_mode;
+    retry_mode=0;
+    void'($value$plusargs("RETRY=%d", retry_mode));
     if (!(follow_mode inside {0,4})) $fatal(1,"unsupported selection");
     rset(6,0); rset(16,3); n64_reset=1; #5000; unlock(); arm(6);
     card.lat = 500;
@@ -87,7 +140,8 @@ task return_test;
             dut.sd_dma_scb.busy || dut.collect_pending || card.illegal || card.crcerr ||
             card.delay_faults || (first_delay && old==card.delay_events) || ram.viol || fails)
             $fatal(1,"unsafe handoff or bad delay model %0d",t);
-        pw32(32'h1fff_0050,0);
+        if (retry_mode && ls[30]) return_retry(t,dest,good,retry_mode);
+        else pw32(32'h1fff_0050,0);
         card.delay_ps=0; card.skew_ps=0;
     end
     arm(0);
