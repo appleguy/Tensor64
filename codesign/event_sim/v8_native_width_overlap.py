@@ -19,6 +19,16 @@ WORK = "trial-dlq.12.45.24.361"
 WIDTHS = {"unmerged": 1, "tails128": 1, "select128": 1, "wire256": 2}
 
 
+def width_pages(mode):
+    if mode in WIDTHS:
+        return WIDTHS[mode]
+    if isinstance(mode, str) and mode.startswith("pages-"):
+        value = int(mode[6:])
+        if value > 0:
+            return value
+    raise ValueError(f"unrecognized transfer grouping {mode}")
+
+
 @dataclass(frozen=True)
 class Batch:
     indexes: tuple
@@ -48,7 +58,7 @@ def batches(calls, transfers, mode):
         else:
             at = ids[0]
             groups = []
-            for group in partition([calls[i] for i in ids], WIDTHS[mode], "wire"):
+            for group in partition([calls[i] for i in ids], width_pages(mode), "wire"):
                 members = tuple(range(at, at+len(group)))
                 # Demand-only fallback unless a prior known consumer could
                 # cover the entire merged wait in both donor orders.

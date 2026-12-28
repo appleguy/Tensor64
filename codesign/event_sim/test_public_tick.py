@@ -84,6 +84,17 @@ class PublicCLITest(unittest.TestCase):
         return next(serialize([("fixture", graph, {"lookup": calls}, memory)]))
 
     @unittest.skipUnless(find_spec("networkx"), "prepared graph needs NetworkX")
+    def test_infeasible_geometries_are_reported_alongside_valid_ones(self):
+        rows = self.cli("--prepared", "--early-sd", "--slots", "2",
+                        "--slot-kib", "32", "128", "512",
+                        "--cart-kib", "300", "1024", data=self.fixture())
+        self.assertEqual({p["sd_bank_bytes"] for p in rows}, {128 << 10})
+        rejected = rows[0]["slot_plan"]["omitted_geometries"]
+        self.assertEqual({r["bank"] >> 10 for r in rejected if r["cart"] == 1024 << 10},
+                         {32, 512})
+        self.assertTrue(any(r["cart"] == 300 << 10 for r in rejected))
+
+    @unittest.skipUnless(find_spec("networkx"), "prepared graph needs NetworkX")
     def test_prepared_placement_and_named_controls(self):
         data = self.fixture()
         early = ("--prepared", "--early-sd", "--cart-kib", "1024", "--slot-kib", "128")

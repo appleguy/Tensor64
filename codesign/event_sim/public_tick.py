@@ -105,12 +105,15 @@ def slot_plan(uploads, *, fixed, lookup, stream_head, bank, cart_limit, job_byte
 
 
 def plans(g, stages, memory, rings=(256, 512, 1024), banks=(128, 256, 512), *,
-          slots=2, cart_limit=CART, skip_infeasible=False, early=None, all_slots=False):
+          slots=2, cart_limit=CART, skip_infeasible=False, early=None, all_slots=False,
+          omitted=None):
     """Integer slots retain direct replay. A sequence or None requests planning."""
     w8 = ["vocab"] if g.graph["head_bits"] == 8 else []
     for kib in rings:
         ring = kib << 10
         if memory.get("matrix_state_bits") == 16 and memory["rdram_bytes"] + ring > RAM:
+            if omitted is not None:
+                omitted.append(dict(cart=cart_limit, ring=ring, reason="RDRAM capacity"))
             continue  # evaluate FP16 retention only as an all-local alternative
         calls, layout = place_state(g, stages, memory, ring)
         uploads = {}
@@ -146,16 +149,28 @@ def plans(g, stages, memory, rings=(256, 512, 1024), banks=(128, 256, 512), *,
             for kib_bank in banks if image > cart_limit else (0,):
                 bank = kib_bank << 10
                 menu = None
+                geometry = dict(cart=cart_limit, ring=ring, bank=bank, streamed_head=stream)
+                if omitted is not None and bank and any(
+                        tr["size"] > bank for tr in uploads.values()
+                        if stream or tr["weight"] != "vocab"):
+                    omitted.append(dict(geometry, reason="slot smaller than projection slab"))
+                    continue
                 if early is not None or all_slots or not isinstance(slots, int):
                     menu = slot_plan(uploads, fixed=fixed, lookup=lookup, stream_head=stream,
                                      bank=bank, cart_limit=cart_limit, requested=slots,
                                      job_bytes=early.job_bytes if early else None, all_slots=all_slots)
+                    if omitted is not None and not menu["counts"]:
+                        omitted.append(dict(geometry, reason="no feasible depth", limits=menu["limits"],
+                                            rejected=menu["rejected"]))
                 for count in menu["counts"] if menu else (slots,):
                     transfers = {k: v.copy() for k, v in uploads.items()}
                     try:
                         placement = refills(transfers, image + lookup, bank, stream_head=stream,
                                             slots=count, cart_limit=cart_limit)
-                    except InsufficientCartCapacity:
+                    except InsufficientCartCapacity as error:
+                        if omitted is not None:
+                            omitted.append(dict(geometry, slots=count, reason=str(error)))
+                            continue
                         if not skip_infeasible:
                             raise
                         continue
@@ -186,12 +201,12 @@ def issue_program(g, tasks, layout, placement, mode):
 
 
 def compare_early(model, g, stages, memory, *, rings, banks, cart_limits, policy, slot_counts=None,
-                  all_slots=False):
+                  all_slots=False, omitted=None):
     """Reuse one lowered graph per cart/ring across the slot comparisons."""
     for cart_limit in cart_limits:
         for layout, (base, placement, transfers, _) in plans(
                 g, stages, memory, rings=rings, banks=banks, slots=slot_counts,
-                cart_limit=cart_limit, early=policy, all_slots=all_slots):
+                cart_limit=cart_limit, early=policy, all_slots=all_slots, omitted=omitted):
             slots = layout["slot_plan"]["slots"]
             # Keep aggregate timing controls even if the whole slabs do not
             # pack around the USB hole. Label those rows as unplaced.
@@ -388,9 +403,16 @@ def main(argv=None):
         results = []
         try:
             for data in rows:
+                omitted = []
                 points = list(compare_early(
                     *data, rings=args.ring_kib, banks=args.slot_kib, slot_counts=args.slots,
-                    cart_limits=[kib << 10 for kib in args.cart_kib], policy=policy, all_slots=args.all_slots))
+                    cart_limits=[kib << 10 for kib in args.cart_kib], policy=policy,
+                    all_slots=args.all_slots, omitted=omitted))
+                if not points:
+                    parser.error(f"no feasible placement for {data[0]}: {omitted[:2]}")
+                if omitted:
+                    for point in points:
+                        point["slot_plan"]["omitted_geometries"] = omitted
                 _mark_ties(points, lambda p: (p["cart_limit_bytes"], p["ring_bytes"],
                                                p["sd_bank_bytes"], p["streamed_head"]))
                 results.extend(points)

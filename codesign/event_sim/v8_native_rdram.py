@@ -78,7 +78,9 @@ class Chain:
         i = self.next_pi
         if self.pi is not None or i not in self.ready or len(self.rdram) >= self.landings:
             return
-        p = self.charges[self.calls[i].sectors][self.order]["charges"]["fast"]
+        call = self.calls[i]
+        key = (call.index, call.sectors)
+        p = self.charges[key if key in self.charges else call.sectors][self.order]["charges"]["fast"]
         wire = p["pi_wait"]*self.policy.wire_pct//100
         setup = p["publish_cache"]+p["fast_arm"]+p["pi_issue"]+p["pi_wait"]-wire
         self.now += setup

@@ -37,7 +37,8 @@ def _require(ok, why):
         raise ValueError(why)
 
 
-def verify(events, chunk, plan, budget, retained, addresses, transfers, sector=512):
+def verify(events, chunk, plan, budget, retained, addresses, transfers, sector=512,
+           pi_page=128*1024):
     """Sweep events in causal order. Do not sort ties by timestamp.
 
     A merged read has one SD source but a separate PI transfer per consumer.
@@ -93,6 +94,7 @@ def verify(events, chunk, plan, budget, retained, addresses, transfers, sector=5
         elif op != "carry_done":
             raise ValueError(f"unknown lease event {op}")
     ids = [c.index for c in chunk]
+    ordinal = {idx: i for i, idx in enumerate(ids)}
     _require(control is source is None and demand == starts == ends == ids
              and set(pos) == set(ids), "incomplete ordered replay")
     leases = []
@@ -150,6 +152,9 @@ def verify(events, chunk, plan, budget, retained, addresses, transfers, sector=5
                  "unbacked PI destination")
         leases.append((slot, Lease("ram", row["ram_acquire"], stop+1)))
         stats[role] += 1
+        # A wide grouped read can straddle several staging pages. PI is
+        # still charged one additional piece for every interior boundary.
+        stats["pi_pieces"] += 1 + ((cart % pi_page)+call.sectors*sector-1)//pi_page
         stats["pi_bytes"] += call.sectors*sector
         if role != "hit":
             stats["sd_bytes"] += call.sectors*sector
@@ -159,13 +164,16 @@ def verify(events, chunk, plan, budget, retained, addresses, transfers, sector=5
                                  sd_confirm=ticks[first].get("sd_confirm"))
     for head, members in readers.items():
         _require(head == members[0] and
-                 all(lookup[a].sector+lookup[a].sectors == lookup[b].sector
+                 all(ordinal[a]+1 == ordinal[b] and lookup[b].boundary == "within" and
+                     lookup[a].sector+lookup[a].sectors == lookup[b].sector
                      for a,b in zip(members, members[1:])), "noncontiguous command")
         if head in pages:
             _require(pos[head]["cart_acquire"] < pos[head]["sd_issue"] and
                      release.get(head, -1) > pos[members[-1]]["pi_join_restore"],
                      "cart page recycled before final PI handback")
             leases.append((pages[head], Lease("cart", pos[head]["cart_acquire"], release[head]+1)))
+        length = sum(lookup[key].sectors*sector for key in members)
+        stats["card_starts"] += (length+pi_page-1)//pi_page
     _require(pages.keys() == release.keys() and set(pages) <= set(readers)
              and set(readers) == {idx for idx in pos if "sd_issue" in pos[idx]},
              "orphaned page or SD command")

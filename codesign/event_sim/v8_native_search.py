@@ -5,16 +5,17 @@ module expands its implementation into plans and replays them with Tick's
 native lease calendar. No issue decision inspects a pending completion time.
 """
 from collections import Counter, defaultdict
+from bisect import bisect_left
 from dataclasses import asdict, dataclass, replace
 from itertools import product
 from time import perf_counter, process_time
 
-from .buffer_planning import Budget, check_coverage, disjoint, frontier, intervals, slots
-from . import buffer_timeline
+from .buffer_planning import Budget, check_coverage, disjoint, frontier, intervals, slots, widths
+from . import buffer_timeline, v8_native_holes as holes
 from .v8_native_buffers import MODES, PAGE, chains, projection_runs
 from .v8_native_combined import Transfer
 from .v8_native_rdram import Policy
-from .v8_native_width_overlap import GroupChain, Terms, batches
+from .v8_native_width_overlap import GroupChain, Terms, batches, width_pages
 from .v8_sd_answer import BAND, SECTOR, stages
 from .v8_sd_profile import HZ, ORDERS, callbacks, observations
 
@@ -104,12 +105,13 @@ class PlannedChain(GroupChain):
 
     def __init__(self, calls, clocks, retained, order, policy, plan, *,
                  mode="unmerged", terms=Terms(), transfers=None, steps=None, trace=None,
-                 prepared=None):
+                 prepared=None, legacy_carry=False):
         if (min(plan.ram, plan.cart, plan.burst, policy.cpu_speed) < 1 or
                 plan.issue not in ("demand", "drained", "next", "earliest") or
                 plan.pi not in ("demand", "local", "available") or plan.period < PREDICT):
             raise ValueError("invalid plan")
         self.plan = plan
+        self.legacy_carry = legacy_carry
         self.steps = steps or {}
         self.fixed = transfers or {}
         self.scratch = set()
@@ -208,18 +210,23 @@ class PlannedChain(GroupChain):
                                             self.live.pop(first)])
 
     def retained_cost(self, i, call):
-        if self.landings == 1 or not self.retained.get(call.index):
+        if not self.legacy_carry or not self.retained.get(call.index):
             return 0
         if self.detail is not None:
             self.detail.append([self.now+self.policy.retained, "carry_done", call.index])
+        self.stats["carry_copies"] += 1
         return self.policy.retained
 
     def demand(self, i):
         # A third landing can have PI outstanding for a later consumer.
         # The current request grants no free status check on that transfer.
         self.older_pi = self.pi is not None and self.pi[0] != i
-        if self.landings == 1 and self.retained.get(self.calls[i].index) and self.detail is not None:
-            self.detail.append([self.now, "carry_done", self.calls[i].index])
+        # Even one landing slides the previous tail to offset zero. With
+        # distinct landings the PI payload starts one sector past that copy.
+        if not self.legacy_carry and self.retained.get(self.calls[i].index):
+            self.now += self.policy.retained
+            self.stats.update(carry_copies=1, sector_copy_count=self.policy.retained)
+            self.event("carry_done", i)
         if self.older_pi:
             if i not in self.rdram or self.pi[0] <= i:
                 raise ValueError("out-of-order demand")
@@ -252,6 +259,9 @@ class PlannedChain(GroupChain):
 
     def checkpoints(self, call, work):
         count = self.steps.get(call.index, call.rows)
+        offsets = count if isinstance(count, tuple) else None
+        if offsets:
+            count = len(offsets)
         # A short successor may cost less than the probe itself. Never use
         # its current end time to decide this. Retain the unfiltered arm.
         if self.plan.skip_short and self.next_pi < len(self.calls):
@@ -275,12 +285,16 @@ class PlannedChain(GroupChain):
                 # Estimate the next useful consumer boundary. Use integer
                 # work elapsed and the other order, not the pending end tick.
                 until = self.predicted["pi" if self.pi else "sd"]-self.now
-                step = max(step+1, -(-(elapsed+until)*count//work))
+                if offsets:
+                    target = -(-(elapsed+until)*offsets[-1]//work)
+                    step = max(step+1, bisect_left(offsets, target)+1)
+                else:
+                    step = max(step+1, -(-(elapsed+until)*count//work))
             else:
                 step += self.plan.period
             if step >= count:
                 return
-            elapsed = work*step//count
+            elapsed = work*offsets[step-1]//offsets[-1] if offsets else work*step//count
             yield elapsed
 
     def run(self):
@@ -348,6 +362,7 @@ class Variant:
     policy: Policy = Policy()
     terms: Terms = Terms()
     physical_fences: bool = True
+    legacy_carry: bool = False
 
 
 @dataclass
@@ -375,14 +390,25 @@ def compile_program(source, budget, variant, transfers=None):
             for i, c in enumerate(chunk):
                 before = chunk[i-1] if i else None
                 count = steps.get(c.index, c.rows)
-                peak_steps = max(peak_steps, count)
-                if (c.sectors < 1 or c.rows < 1 or c.slots < 0 or count < 0 or
+                if isinstance(count, tuple):
+                    if not count or any(type(x) is not int or x <= y for x,y in zip(count,(0,)+count)):
+                        raise ValueError("invalid consumer progress")
+                    nsteps = len(count)
+                else:
+                    nsteps = count
+                peak_steps = max(peak_steps, nsteps)
+                if (c.sectors < 1 or c.rows < 1 or c.slots < 0 or nsteps < 0 or
                         c.sectors*SECTOR > budget.page_bytes or
                         c.sectors*SECTOR+source.retained.get(c.index, 0) > budget.landing_bytes):
                     raise ValueError("callback exceeds its actual landing")
                 kind = transfers.get(c.index)
+                # Equal wire and wall totals can still hide a different
+                # cache setup vs restore split. Never coalesce those jobs.
+                price = source.clocks.get((c.index,c.sectors),source.clocks.get(c.sectors,()))
+                split = tuple(rep["charges"]["fast"]["fast_restore"]+
+                              rep["charges"]["fast"]["tag_release"] for rep in price)
                 key.append((c.sectors, c.slots, c.rows, count, c.costs, c.boundary,
-                            source.retained.get(c.index, 0), kind,
+                            source.retained.get(c.index, 0), kind, split,
                             bool(i and before.sector+before.sectors == c.sector)))
             signature = tuple(key)
             if signature not in seen:
@@ -390,10 +416,14 @@ def compile_program(source, budget, variant, transfers=None):
             seen[signature][1] += 1
     if not seen:
         raise ValueError("no usable reader events")
-    if variant.merge == "wire256":
+    if width_pages(variant.merge)*PAGE_B > budget.page_bytes:
         raise ValueError("wider groups need explicit contiguous slots")
+    if variant.merge != "unmerged" and any(v % PAGE_B for v in budget.cart):
+        raise ValueError("misaligned SD staging slot")
     prepared = {group[0].index: tuple(batches(group, transfers, variant.merge))
                 for group, _ in seen.values()}
+    if any(g.sectors*SECTOR > budget.page_bytes for group in prepared.values() for g in group):
+        raise ValueError("SD acquisition too large for scratch")
     return Program(tuple(seen.values()), source, transfers, budget, variant,
                    max(1, peak_steps), longest, prepared)
 
@@ -419,7 +449,8 @@ def replay(program, plan, *, trace=None, reusable=None):
                 machine = PlannedChain(chunk, source.clocks, source.retained, order, v.policy,
                                        plan, mode=v.merge, terms=v.terms, transfers=program.transfers,
                                        steps=source.steps if v.physical_fences else {}, trace=trace,
-                                       prepared=program.batches[chunk[0].index])
+                                       prepared=program.batches[chunk[0].index],
+                                       legacy_carry=v.legacy_carry)
                 stats = machine.run()
                 if reusable is not None and not stats["cart_limited"]:
                     reusable[key] = stats
@@ -443,9 +474,13 @@ def summary(plan, orders):
         return sum(o[key] for o in orders)/len(orders)
     def peak(key):
         return max(o[key] for o in orders)
-    return dict(plan=asdict(plan), partial=avg("partial"), io=avg("io"), worst=max(
+    return dict(plan=asdict(plan), partial=avg("partial"), io=avg("io"),
+                samples=[o["partial"] for o in orders], worst=max(
         o["partial"] for o in orders), occupancy=avg("sd_occupied"), wire=avg("wire"),
         foreground=avg("foreground"), checks=avg("checks"), sd=avg("sd_bytes"),
+        pi_pieces=avg("pi_commands")+avg("pi_seams"), carries=avg("carry_copies"),
+        carry_ticks=avg("sector_copy_count"), seam_ticks=avg("seam_fee"),
+        service=avg("sd_service"), cpu_stretch=avg("cpu_stretch"),
         pi=avg("pi_bytes"), starts=avg("cmd18"), submissions=avg("sd_commands"),
         cart=plan.cart, ram=plan.ram, cart_peak=peak("cart_peak"),
         ram_peak=peak("rdram_peak"), busy=peak("cart_limited"), cpu=avg("work"),
@@ -515,7 +550,8 @@ def sweep(program, plan):
 
 
 OBJECTIVES = ("partial", "worst", "sd", "pi", "starts", "submissions", "occupancy",
-              "wire", "foreground", "cpu", "cart", "ram")
+              "wire", "foreground", "cpu", "cart", "ram", "pi_pieces", "checks", "cpu_stretch",
+              "service", "carry_ticks", "seam_ticks")
 
 
 def certify(program, plan, orders):
@@ -536,7 +572,8 @@ def certify(program, plan, orders):
                 events = []
                 machine = PlannedChain(chunk, source.clocks, source.retained, order, v.policy,
                                        plan, mode=v.merge, terms=v.terms, transfers=program.transfers,
-                                       steps=source.steps if v.physical_fences else {}, trace=events)
+                                       steps=source.steps if v.physical_fences else {}, trace=events,
+                                       legacy_carry=v.legacy_carry)
                 clocks = machine.run()
                 checked = buffer_timeline.verify(events, chunk, plan, program.budget, source.retained,
                                                  source.addresses, program.transfers, SECTOR)
@@ -562,7 +599,12 @@ def certify(program, plan, orders):
         total["work"] += source.other_work//v.policy.cpu_speed
         total["sd_bytes"] += source.bytes_outside
         total["pi_bytes"] += source.bytes_outside
+        if total["pi_pieces"] != reference["pi_commands"]+reference["pi_seams"]:
+            raise ValueError("PI pieces disagree with physical addresses")
+        if total["carries"] != reference.get("carry_copies", 0):
+            raise ValueError("retained sectors disagree with replay")
         for got, expected in (("work","work"), ("io","io"), ("pi_transfers","pi_commands"),
+                              ("card_starts","cmd18"),
                               ("commands","sd_commands"), ("pi_bytes","pi_bytes"),
                               ("sd_bytes","sd_bytes"), ("hit","resident_hits"), ("fill","cold_fill")):
             if total[got] != reference[expected]:
@@ -629,7 +671,20 @@ def rank(program, results, requested):
     selected = Plan(**pick["plan"])
     orders = replay(program, selected)
     witness = certify(program, selected, orders)
+    validation = []
+    if len(orders) == 2:
+        # Select a fixed policy on one donor and replay on the other.
+        # Exclude all rules that consulted the opposite timing order.
+        fixed = [x for x in rows if x["plan"]["period"] != PREDICT and not x["plan"]["skip_short"]]
+        for train in range(2):
+            winner = min(fixed, key=lambda x:(x["samples"][train], x["cart"], x["ram"]))
+            other = 1-train
+            validation.append(dict(train=train, test=other, plan=winner["plan"],
+                                   test_ticks=winner["samples"][other],
+                                   regret_ticks=winner["samples"][other]-
+                                   min(x["samples"][other] for x in fixed)))
     return dict(best=pick, orders=orders, placement=placement, witness=witness,
+                cross_order=validation,
                 allocations=best_by, pareto=frontier(rows, OBJECTIVES),
                 evaluated=len(rows), strategies=len(requested),
                 capacity_equivalents=sum(r.get("equivalent_through", r["cart"])-r["cart"]
@@ -655,7 +710,7 @@ def profiles(source, budget, *, manifest=(), merge="unmerged", terms=Terms(),
             raise ValueError("duplicate exact span in manifest")
         disjoint([(x, x+budget.page_bytes) for x in budget.cart]+[
             (a, a+n*SECTOR) for (_, n), a in locations.items()])
-        if any(a % SECTOR or a//budget.page_bytes != (a+n*SECTOR-1)//budget.page_bytes
+        if any(a % SECTOR or a//PAGE_B != (a+n*SECTOR-1)//PAGE_B
                for (_, n), a in locations.items()):
             raise ValueError("pin straddles a page")
         source = replace(source, addresses={c.index: locations[c.sector, c.sectors]
@@ -671,10 +726,33 @@ def profiles(source, budget, *, manifest=(), merge="unmerged", terms=Terms(),
         yield scope, compile_program(source, budget, variant, pins)
 
 
+def sizing(source):
+    """Probe a queue with no assumed one- or two-slot implementation limit.
+
+    These are address-free estimates. Use absolute hardware capacity only
+    for the pressure probe. A supplied map always replaces this heuristic.
+    """
+    span = max(len(c) for part in source.parts.values() for c in chains(part, "routed"))
+    cap = min(span,(64<<20)//PAGE_B)
+    lands = min(span,(8<<20)//(BAND+SECTOR))
+    loose = Budget(tuple(i*PAGE_B for i in range(cap)),
+                   tuple(i*(BAND+SECTOR) for i in range(lands)),PAGE_B,BAND+SECTOR,
+                   "sizing only, no placement supplied")
+    peaks = {"cart_peak":min(2,cap),"rdram_peak":min(2,lands)}
+    for _, p in profiles(source,loose):
+        # Also test bottleneck inversions. More staging can be useful
+        # precisely when the other side of the pipeline stays narrow.
+        for pages,ram in {(cap,lands),(cap,1),(cap,min(2,lands)),(1,lands)}:
+            for order in replay(p,Plan(pages,ram,1,True)):
+                for k in peaks:
+                    peaks[k] = max(peaks[k],order[k])
+    return replace(loose,cart=loose.cart[:peaks["cart_peak"]],ram=loose.ram[:peaks["rdram_peak"]])
+
+
 def normal(source, budget=None):
     """Always compare unit resources separately and together on an ordinary run."""
     if budget is None:
-        budget = Budget.size_only(PAGE_B, BAND+SECTOR, stages=3)
+        budget = sizing(source)
     outputs = {}
     for scope, program in profiles(source, budget):
         scores = search(program)
@@ -740,6 +818,78 @@ def evaluate(programs, workers=1, exhaustive=False, progress=False, through=None
     return dict(evidence="SIM-UNVALIDATED", metrics=metrics, profiles=scores)
 
 
+def layouts(census, tape, routes, scalar, cart, ram, source, budget):
+    """Enumerate contiguous widths and causal pin placements on one frozen map.
+
+    Vary the amount staged per command separately from the number of live
+    commands. A hole is useful only if a complete PI source fits. Pin picks
+    are made by the prompt's router, before seeing a decode prediction.
+    """
+    requests = list(stages(tape, routes, "b18", census["vocabulary"]))
+    rows = list(callbacks(requests))
+    work = holes.bands(requests, scalar)
+    space = holes.layout(cart)
+    pins = tuple(cart["manifest"])
+    fees = Terms(start_credit=round(HZ*250e-6), seam=round(HZ*25e-6))
+    blocked = Policy(sd_blocked=True)
+    layers = {b.layer for b in work.values() if b.phase == "prefill" and b.item == "gate"}
+
+    def make(name, pool, mode, extra=(), note=None):
+        scope, prog = next(profiles(source, pool, manifest=pins+tuple(extra),
+                                   merge=mode, scopes=("chain",), policy=blocked, terms=fees))
+        # Independently compare placement admission and the actual reader.
+        if extra:
+            expected = {i: (entry["offset"], i != entry["fill_callback"])
+                        for entry in extra for i in (entry["fill_callback"], *entry["hit_callbacks"])}
+            addresses = {entry["offset"] for entry in extra}
+            actual = {i: (a, prog.transfers[i].resident)
+                      for i, a in prog.reader.addresses.items() if a in addresses}
+            if actual != expected:
+                raise ValueError("pin demand differs from prompt admission")
+        info = dict(bank_B=pool.page_bytes, banks=len(pool.cart), allocations=len(extra),
+                    reserved_B=sum(x["sectors"]*SECTOR for x in extra),
+                    extra_pages=len(budget.cart)-len(pool.cart) if note else 0)
+        if note:
+            info.update(note)
+        return name, prog, info
+
+    for n, wide in widths(budget):
+        yield make(f"layout/bank/{n}", wide, f"pages-{n}")
+    for pool in holes.MODES:
+        for quota in range(1, len(layers)+1):
+            entry, _ = holes.plan(rows, work, space, pool, quota)
+            extra = entry["manifest"]
+            reduced = memory(dict(cart, manifest=(*pins, *extra)), ram)
+            if len(reduced.cart)+entry["whole_pages_used"] != len(budget.cart):
+                raise ValueError("pin packing changed free page accounting")
+            yield make(f"layout/{pool}/{quota}", reduced, "tails128", extra,
+                       dict(manifest=extra, hits=entry["total"]["hits"],
+                            avoided_SD_B=entry["total"]["sd_saved_B"]))
+
+
+def layout_comparison(scores, details):
+    """Retain byte/space/service wins even on a flat or losing elapsed result."""
+    rows = []
+    for name, spec in details.items():
+        if name not in scores:
+            continue
+        for point in scores[name]["pareto"]:
+            # Whole pages and occupied bytes matter independently. A tail can
+            # occupy the slack in a pinned page without spending a free page.
+            rows.append(dict(point, profile=name,
+                             cart_pages=point["cart"]*(spec["bank_B"]//PAGE_B)+spec["extra_pages"],
+                             cart_B=point["cart"]*spec["bank_B"]+spec["reserved_B"]))
+    if not rows:
+        return {}
+    objectives = tuple(k for k in OBJECTIVES if k != "cart")+("cart_B","cart_pages")
+    tradeoffs = frontier(rows, objectives)
+    return dict(layouts={k:v for k,v in details.items() if k in scores},
+                objectives=objectives, pareto=tradeoffs, fastest=tradeoffs[0],
+                basis="paired whole-band restricted chain, fixed resident pins, blocked SD during PI",
+                costs="250 us avoided startup, 25 us per PI split. No lookup or packer credit. "
+                      "Count occupied bytes and pages beyond the common fixed pins.")
+
+
 def assessment(inputs, workers=1, deep=False, progress=False, *, focus=None, through=None):
     """Replay priors separately from the causal search."""
     census, physical, tape, routes, scalar, cart, ram, reference, q4 = inputs
@@ -751,7 +901,8 @@ def assessment(inputs, workers=1, deep=False, progress=False, *, focus=None, thr
         for scope, program in profiles(source, budget, policy=policy, physical_fences=False):
             if label == "nominal" or scope == "chain":
                 prior = Plan(2, 2, 32, False)
-                frozen = summary(prior, replay(program, prior))
+                historical = replace(program, variant=replace(program.variant, legacy_carry=True))
+                frozen = summary(prior, replay(historical, prior))
                 stamp = {"nominal":"", "blocked":"_blocked", "fast_cpu_blocked":"_4x_cpu_blocked"}[label]
                 ref = reference["metrics"][f"{scope}_2_row32{stamp}_exposed_s"]
                 if abs(frozen["io"]/HZ - ref) > 1e-9:
@@ -777,6 +928,10 @@ def assessment(inputs, workers=1, deep=False, progress=False, *, focus=None, thr
                                                   manifest=cart["manifest"] if retain else (),
                                                   scopes=("chain","routed")):
                         programs[f"matched/{tag}/{scope}"] = program
+    placements = {}
+    for key, program, meta in layouts(census, tape, routes, scalar, cart, ram, timed, budget):
+        programs[key] = program
+        placements[key] = meta
     available = list(programs)
     if focus:
         check_coverage(programs, focus)
@@ -785,6 +940,7 @@ def assessment(inputs, workers=1, deep=False, progress=False, *, focus=None, thr
     out["search"] = dict(available=available, selected=list(programs),
                          all_periods=deep, dense_through=through)
     out["controls"] = controls
+    out["layout_comparison"] = layout_comparison(out["profiles"], placements)
     out["budget"] = asdict(budget)
     out["metrics"]["controls"] = len(controls)
     for key, score in out["profiles"].items():

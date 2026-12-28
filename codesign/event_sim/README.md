@@ -39,6 +39,51 @@ Each live buffer has a `lease` for [window search](buffer_search.py). Use one
 clock and origin for competing choices. Reprice any change in placement
 that alters service times. The peak applies to this schedule only.
 
+## Search a reader without choosing buffer counts
+
+Run `python3 -m codesign.event_sim stream < jobs.json` from the repository
+root. The following synthetic case takes 56 ticks with one page and one
+destination. Increasing either alone leaves 56 ticks. The joint choice
+takes 40 ticks. [CI exercises this exact entry](test_buffer_stream.py).
+
+```json
+{"schema":"tick-stream-v1","cart":[[0,262144]],"ram":[[0,1024]],
+ "sd_blocked":false,"check":0,"copy":1,"sd_tail":0,"jobs":[
+  {"sector":0,"sectors":1,"edge":null,"cpu":8,"checkpoints":[4],"prices":[[0,8,0,8,0]]},
+  {"sector":1,"sectors":1,"edge":"within","cpu":8,"checkpoints":[4],"prices":[[0,8,0,8,0]]},
+  {"sector":2,"sectors":1,"edge":"within","cpu":8,"checkpoints":[4],"prices":[[0,8,0,8,0]]}]}
+```
+
+* Give half-open byte ranges in separate address spaces. Optional
+  `cart_occupied` and `ram_occupied` subtract holds. Each cartridge page is
+  128 KiB. Each RAM landing fits the largest request including `retained`
+  (0 or 512 bytes). A hole may split a pool.
+* Use Count ticks throughout. Each job has one or two price samples in the
+  order SD submit, SD wait including the non-overlappable `sd_tail`, PI
+  setup, PI wire, restore. `check` prices each poll and `copy` the retained
+  sector move. `checkpoints` are cumulative ticks of useful CPU work
+  strictly inside `cpu`. An empty array forbids interior checks.
+* `edge` states when an address is knowable. Start at null. Use `within`
+  inside a projection, `between` for known successive matrices and
+  `routed` for an already selected expert. A new null breaks the chain.
+  Tick compares these three scopes separately. A hardware adapter must
+  uphold the corresponding address, ownership and progress assumptions.
+* The output includes a rechecked placement, timing by allocation and
+  the resource frontier. `--deep` tries every integral checkpoint period.
+  `--workers N` distributes scheduling strategies within one request.
+  This searches FIFO policies, with one SD and one PI engine, without
+  proving a global optimum over arbitrary instructions.
+
+The [native search](v8_native_search.py) runs through
+`python3 -m codesign.event_sim native --help`. Its nine inputs add the
+physical charge tables, layout, control and CPU data needed for the
+resident and wider bank comparisons. With no linked placement, ordinary
+V8 callers probe pressure and label the result sizing only. The integrated
+host also runs the [reader adapter](buffer_reader.py). Recheck it with
+`python3 -m codesign.event_sim reader trace.json`. Its event order provides
+no timing data. `public`, `packed` and `replay` forward to the corresponding
+graph, T1 and trace CLIs. A trace replay reproduces observations.
+
 ## Replay the v6 dense head and expert chains
 
 Use [resident history](image_c_sd_resident_history.py) to price the same

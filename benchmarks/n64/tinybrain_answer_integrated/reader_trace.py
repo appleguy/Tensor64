@@ -217,6 +217,19 @@ def verify(trace, contract):
     else:
         raise ValueError("callback reorder accepted despite unchanged demand multiset")
     print("TBI_READER_ORDER_OK early_release=reject callback_reorder=reject")
+    # Exercise Tick's allocator on every host replay even without --trace.
+    # These observations have no calibrated CPU clock.
+    import sys
+    root = str(Path(__file__).resolve().parents[3])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from codesign.event_sim.buffer_reader import bind
+    planning = bind(trace, checked)
+    print("TBI_READER_PLANNING_OK "
+          f"runs={len(planning['runs'])} cart={len(planning['cart_addresses'])} "
+          f"landings={len(planning['landings'])} "
+          f"menus={sum(m['strategies'] for m in planning['sizing'].values())} priced=0")
+    return planning
 
 
 if __name__ == "__main__":

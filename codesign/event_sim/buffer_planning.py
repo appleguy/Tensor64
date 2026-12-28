@@ -89,6 +89,37 @@ def intervals(rows, exhaustive=False):
     return tuple(sorted({0, maximum-1} | {1 << i for i in range((maximum-1).bit_length())}))
 
 
+def widen(budget, pages):
+    """Pack equal banks from actually adjacent free pages, preserving holes."""
+    if type(pages) is not int or pages < 1:
+        raise ValueError("invalid width")
+    if pages == 1:
+        return budget
+    width = pages*budget.page_bytes
+    spans = []
+    for begin in sorted(budget.cart):
+        end = begin+budget.page_bytes
+        if spans and spans[-1][1] == begin:
+            spans[-1] = (spans[-1][0], end)
+        else:
+            spans.append((begin, end))
+    banks = tuple(slots(spans, (), width, budget.page_bytes))
+    if not banks:
+        raise ValueError("no contiguous bank of that width")
+    return Budget(banks, budget.ram, width, budget.landing_bytes, budget.source)
+
+
+def widths(budget):
+    """All distinct integer page widths that physically fit, including one."""
+    for pages in range(1, len(budget.cart)+1):
+        try:
+            yield pages, widen(budget, pages)
+        except ValueError as error:
+            if str(error) != "no contiguous bank of that width":
+                raise
+            return
+
+
 def validate_leases(leases, budget):
     """Independent address sweep. Leases use order-stable half-open event IDs."""
     ends = {}
