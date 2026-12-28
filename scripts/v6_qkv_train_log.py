@@ -118,6 +118,26 @@ def timeline(c, pi, qk, v):
         raise ValueError(f"V6QT landing or Count order at {c['id']}")
 
 
+def diagnostics(rows, prefix, case, schedule):
+    """Read the same 24-cut schedule for baseline, scheduled and owned guests."""
+    if not case["diag"]:
+        return [], [], []
+    i = case["id"]
+    read = partial(_read, prefix=prefix)
+    pi = []
+    for packet in geometry(schedule):
+        part = read(rows, "PI", PI)
+        if part["id"] != i or not packet.items() <= part.items() or part["status"] & 4:
+            raise ValueError(f"wrong {prefix} cut or status at {i}/{packet['seq']}")
+        pi.append(part)
+    qk = [read(rows, "QK", "id band lo hi") for _ in range(16)]
+    v = [read(rows, "V", "id band lo hi work") for _ in range(4)]
+    if any((x["id"], x["band"]) != (i, b) for b, x in enumerate(qk+v)):
+        raise ValueError(f"wrong {prefix} diagnostic bands at {i}")
+    timeline(dict(case, arm=schedule), pi, qk, v)
+    return pi, qk, v
+
+
 def verify(lines, *, scheduled=False):
     prefix = "V6QTS" if scheduled else "V6QT"
     expected_boot, expected_plan = (SCHEDULED_BOOT, SCHEDULED_PLAN) if scheduled else (BOOT, PLAN)
@@ -142,18 +162,7 @@ def verify(lines, *, scheduled=False):
                 or not 0 < total < p["window"] < 2**31
                 or cases and not 0 < (c["start"]-cases[-1]["end"]) & MASK < 2**31):
             raise ValueError(f"wrong {prefix} case, masks, timing or prejoin at {i}")
-        pi, qk, v = [], [], []
-        if diag:
-            for packet in geometry(arm):
-                part = read(rows, "PI", PI)
-                if part["id"] != i or not packet.items() <= part.items() or part["status"] & 4:
-                    raise ValueError(f"wrong {prefix} cut or status at {i}/{packet['seq']}")
-                pi.append(part)
-            qk = [read(rows, "QK", "id band lo hi") for _ in range(16)]
-            v = [read(rows, "V", "id band lo hi work") for _ in range(4)]
-            if any((x["id"], x["band"]) != (i, b) for b, x in enumerate(qk+v)):
-                raise ValueError(f"wrong {prefix} diagnostic bands at {i}")
-            timeline(c, pi, qk, v)
+        pi, qk, v = diagnostics(rows, prefix, c, arm)
         check = read(rows, "CHECK", CHECK)
         if check != dict(id=i, raw_bad=0, qk_bad=0, v_bad=0, bytes_bad=0, guard_bad=0, dmem_bad=0, ok=1):
             raise ValueError(f"{prefix} output, transport or guard failure at {i}")
@@ -170,3 +179,4 @@ def verify(lines, *, scheduled=False):
 
 # Author · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.216
 # V6QTS · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.225
+# V6QO · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.231

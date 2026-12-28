@@ -45,6 +45,7 @@ import v6_split_checkpoint_log  # noqa: E402
 import v6_gate48_log  # noqa: E402
 import v6_k3_stripe_log  # noqa: E402
 import v6_qkv_train_log  # noqa: E402
+import v6_qkv_owned_log  # noqa: E402
 import v6_logical_order_log  # noqa: E402
 import haidass_acc_log  # noqa: E402
 import v6_early_router_log  # noqa: E402
@@ -87,6 +88,7 @@ TERMINALS = {
     "v6-k3-color": v6_k3_stripe_log.COLOR_END,
     "v6-qkv-train": v6_qkv_train_log.END,
     "v6-qkv-train-scheduled": v6_qkv_train_log.SCHEDULED_END,
+    "v6-qkv-owned": v6_qkv_owned_log.END,
     "v6-logical-order": v6_logical_order_log.END,
     "v6-rank-transition": v6_logical_order_log.RT_END,
     "v6-scale-real": v6_scale_real_log.END,
@@ -235,7 +237,7 @@ PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", 
             "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
             "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VB,", "V6X32,", "V6VT,", "V6XP,", "V6VP,", "V6R,", "V6A,",
             "V6AD,", "V6CP,", "HAC,", "V6E,", "V6L,", "V6J,", "V6HL,", "V6LO,", "V6RT,", "V6KV,", "V6KC,",
-            "V6QT,", "V6QTS,", "V6G48,",
+            "V6QT,", "V6QTS,", "V6QO,", "V6G48,",
             "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,", "HGS,", "HCG,", "HPI,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
@@ -320,6 +322,8 @@ def terminals(fixture):
         return (v6_qkv_train_log.END, v6_qkv_train_log.FALLBACK)
     if fixture == "v6-qkv-train-scheduled":
         return (v6_qkv_train_log.SCHEDULED_END, v6_qkv_train_log.SCHEDULED_FALLBACK)
+    if fixture == "v6-qkv-owned":
+        return (v6_qkv_owned_log.END, v6_qkv_owned_log.FALLBACK)
     if fixture == "v6-logical-order":
         return (v6_logical_order_log.END, v6_logical_order_log.FALLBACK)
     if fixture == "v6-rank-transition":
@@ -448,6 +452,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_k3_stripe_log.verify(relevant, color=fixture == "v6-k3-color")
     if fixture in ("v6-qkv-train", "v6-qkv-train-scheduled"):
         return v6_qkv_train_log.verify(relevant, scheduled=fixture == "v6-qkv-train-scheduled")
+    if fixture == "v6-qkv-owned":
+        return v6_qkv_owned_log.verify(relevant)
     if fixture in ("v6-logical-order", "v6-rank-transition"):
         return v6_logical_order_log.verify(relevant, transition=fixture == "v6-rank-transition")
     if fixture == "v6-scale-real":
