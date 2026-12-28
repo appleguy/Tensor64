@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import struct
 import sys
 import tempfile
@@ -1850,13 +1851,23 @@ class Transport(unittest.TestCase):
             self.assertNotIn("RESERVATION_NAME", run_q8_mac.remote_command(["capture"]))
 
 
+def fixture_parent():
+    """One short synthetic capture per directory. Leave 25 GiB free on Optane."""
+    optane = Path("/Volumes/Optane")
+    scratch = optane / "scratch/tensor64-console"
+    work = Path("/Volumes/sNVM/agent-work")
+    try:
+        # Even a large simulated receipt is much smaller than this 1 GiB margin.
+        if optane.is_mount() and scratch.is_dir() and shutil.disk_usage(scratch).free >= 26 << 30:
+            return scratch
+    except OSError:
+        pass
+    return work if work.is_dir() else Path.cwd()
+
+
 class Capture(unittest.TestCase):
     def setUp(self):
-        # On Studio avoid sending synthetic ROM and USB fixtures through the
-        # shared checkout watchers. Other hosts retain a caller-owned path.
-        work = Path("/Volumes/sNVM/agent-work")
-        directory = tempfile.TemporaryDirectory(prefix="q8-capture-test-",
-                                                dir=work if work.is_dir() else Path.cwd())
+        directory = tempfile.TemporaryDirectory(prefix="q8-capture-test-", dir=fixture_parent())
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.images = {"idle": b"synthetic idle", "reduce": b"T64STATUS1T64WORK1reduce",
@@ -1955,8 +1966,6 @@ class Capture(unittest.TestCase):
                        "dither": b"T64STATUS1T64WORK1dither",
                        "holdout": b"T64STATUS1T64WORK1holdout",
                        "select": b"T64STATUS1T64WORK1select", "pi": b"T64STATUS1T64WORK1pi"}
-        for key, data in self.images.items():
-            (self.root / key).write_bytes(data)
         # Synthetic fixtures use a transparent byte encoding in place of the
         # external digest command. No hardware code or lock is imported.
         images = {key: (len(data), data.hex()) for key, data in self.images.items()}
@@ -1969,15 +1978,27 @@ class Capture(unittest.TestCase):
                after=None, rejected=None, resume=None, silent=None, silent_idle=None,
                verify_timeout=None, handoff_layout=None, rejected_guest=None, serial="SC64TEST", label=None):
         self.out = self.root / ("case-" + (label or name))
+        # Materialize only this test's target. Keep any deliberately corrupted
+        # bytes a negative test supplied and the previously staged image intact.
+        rom = self.root / name
+        if not rom.exists():
+            rom.write_bytes(self.images[name])
         self.link = FakeLink(self.images[start], reducer() if output is None else output, fault)
         args = SimpleNamespace(fixture=name, action="restore" if name == "idle" else "capture",
-                               serial=serial, rom=self.root / name, timeout=2, after=after,
+                               serial=serial, rom=rom, timeout=2, after=after,
                                out=self.out, after_rejected_split=rejected, resume_staged=resume,
                                resume_silent_mixed=silent, after_silent_checkpoint=silent_idle,
                                after_verify_timeout=verify_timeout, after_handoff_layout=handoff_layout,
                                after_rejected_guest=rejected_guest)
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
+
+    def test_materialize_only_requested_rom(self):
+        self.assertEqual(list(self.root.iterdir()), [])
+        self.invoke()
+        self.assertEqual([p.name for p in self.root.iterdir() if p.is_file()], ["reduce"])
+        with patch("shutil.disk_usage", return_value=SimpleNamespace(free=25 << 30)):
+            self.assertNotIn("/Volumes/Optane/", str(fixture_parent()))
 
     def test_range_overflow_restores_without_accepting_timing(self):
         raw = b"SDOV,END,mode=image_c,cases=2,errors=1\n"
