@@ -3,6 +3,7 @@
 import unittest
 from itertools import product
 
+from haidass_confirm import combined, load
 from haidass_support_review import blind, known, measure
 from sentence_deletion import variants
 from sentence_review import CUE
@@ -27,6 +28,32 @@ def miniature():
 
 
 class SupportTest(unittest.TestCase):
+    def test_confirmation_questions_and_wordings_are_independent(self):
+        panels = []
+        for b, a, o, s, r in product(range(8), *([range(2)] * 4)):
+            key = f"support-confirm-{b:02d}-{a}-{o}-{s}-{r}"
+            panels.append(dict(id=key, base=b, assignment=a, order=o, subject=s, role=r,
+                               prompt=key, answer="blue" if s == a ^ r else None))
+        questions = [f"v32-e{i:02d}-{f}\tWhat?\taccepted" for i in range(16) for f in "ab"]
+        rows = load(panels, questions)
+        for k, row in rows.items():
+            def visible(text):
+                return dict(answer(text), reasoning=0)
+            row["arms"] = {"base": visible(row["answer"] or "Unknown"),
+                           "calibrated": visible(row["answer"] or "Unknown")}
+        rows["v32-e00-b"]["arms"]["calibrated"] = visible("Unknown")
+        stats = combined(rows, known(rows, {}))
+        self.assertEqual(stats["mixed"]["base"]["complete_situations"], 8)
+        self.assertEqual(stats["mixed"]["calibrated"]["switches"], 64)
+        self.assertEqual(stats["ordinary"]["calibrated"]["useful"], 31)
+        self.assertEqual(stats["ordinary"]["calibrated"]["both"], 15)
+        self.assertEqual(stats["ordinary"]["contrasts"]["calibrated_vs_base"]["losses"], ["e00-b"])
+        with self.assertRaises(ValueError):
+            load(panels, questions[:-1])
+        panels[1]["answer"] = "blue"
+        with self.assertRaises(ValueError):
+            load(panels, questions)
+
     def test_switch_requires_answer_and_decline_in_both_orders(self):
         rows = miniature()
         labels = known(rows, {})

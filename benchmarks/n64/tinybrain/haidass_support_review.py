@@ -16,15 +16,16 @@ from visitor_review import dense
 from weight_review import blinded, final, paired_pvalue
 
 
-def read_panels(panels):
+def read_panels(panels, *, confirm=False):
     rows = {}
-    if len(panels) != 256:
+    if len(panels) != (128 if confirm else 256):
         raise ValueError("Missing panel")
     for i, q in enumerate(panels):
         if i < 128:
             b, assignment, order, who, role = (
                 q[name] for name in ("base", "assignment", "order", "subject", "role"))
-            key = f"support-fresh-{b:02d}-{assignment}-{order}-{who}-{role}"
+            prefix = "support-confirm" if confirm else "support-fresh"
+            key = f"{prefix}-{b:02d}-{assignment}-{order}-{who}-{role}"
             if (key != q["id"] or (q["answer"] is not None) != (who == role ^ assignment)
                     or (16*b + 8*assignment + 4*order + 2*who + role) != i):
                 raise ValueError("Mixed assignment mismatch")
@@ -40,13 +41,14 @@ def read_panels(panels):
             qid = (b, who)
         rows[key] = dict(prompt=q["prompt"], answer=q["answer"], family=family, qid=qid,
                          order=order, assignment=assignment, arms={})
-    if len(rows) != 256:
+    if len(rows) != len(panels):
         raise ValueError("Duplicate key")
     return rows
 
 
 def add_runs(rows, original, variants):
-    expected = {k: r["prompt"].removeprefix("Question: ").removesuffix("\nAnswer:")
+    expected = {k: r["prompt"] if r["family"] == "ordinary" else
+                r["prompt"].removeprefix("Question: ").removesuffix("\nAnswer:")
                 for k, r in rows.items()}
     for name, data in variants.items():
         if [item["id"] for item in data] != list(rows):
@@ -124,6 +126,8 @@ def measure(rows, decisions):
     names = list(next(iter(rows.values()))["arms"])
     for panel in ("mixed", "binding"):
         subset = {k: r for k, r in rows.items() if r["family"] == panel}
+        if not subset:
+            continue
         wins, completed, stats = {}, {}, {}
         for model in names:
             groups = defaultdict(dict)
