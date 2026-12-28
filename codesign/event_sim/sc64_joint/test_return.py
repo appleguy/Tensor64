@@ -1,6 +1,6 @@
 """Small synthetic handoff and edge observations for the SD pin-study reader."""
 import unittest
-from .return_study import parse, phase25, edge_window
+from .return_study import clock_stops, edge_window, handoff_samples, parse, phase25
 
 
 class ReturnTest(unittest.TestCase):
@@ -26,6 +26,18 @@ class ReturnTest(unittest.TestCase):
     def test_missing_edges(self):
         with self.assertRaises(ValueError):
             edge_window("DATAEDGE," + ",".join(["0"]*19), parse("\n".join(self.lines), 4))
+
+    def test_clock_changes_and_mcu_handoff(self):
+        rows = [dict(case=1, mode=2)]
+        clocks = "DATCLOCK,1,0,2\nDATCLOCK,1,0,3"
+        self.assertEqual(len(clock_stops(clocks, rows)), 2)
+        with self.assertRaises(ValueError):
+            clock_stops(clocks.replace(",0,3", ",2,3"), rows)
+        phases = "\n".join(f"PHASE,{i},2,40,{30 if i % 3 == 0 else 20}" for i in range(192))
+        self.assertEqual(len(handoff_samples(phases)), 192)
+        for corrupt in (phases.replace(",20", ",30", 1), phases.replace(",30", ",20", 1)):
+            with self.assertRaises(ValueError):
+                handoff_samples(corrupt)
 
     def test_direct_clock_and_sample(self):
         grid = [0, 6000, 11999, 12001, 12338, 21999, 22001, 11338]

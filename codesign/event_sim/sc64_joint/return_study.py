@@ -61,7 +61,15 @@ def edge_window(text, rows):
     return dict(data=data, first=first, writes=writes)
 
 
-def retries(build):
+def clock_stops(text, rows):
+    clocks = records(text, "DATCLOCK", ("case", "off", "next"))
+    expected = [dict(case=r["case"], off=0, next=mode) for r in rows for mode in (r["mode"], 3)]
+    if not expected or clocks != expected:
+        raise ValueError("expected stopped SD clock before retry and restore")
+    return clocks
+
+
+def retries(build, stop_first=False):
     runs = {}
     metrics = {"attempts": 0, "unretired_exposed": 0, "wrong_accepted": 0}
     for mode in (3, 2):
@@ -75,6 +83,13 @@ def retries(build):
             if not cases:
                 raise ValueError("missing retry stimulus")
             runs[key] = dict(source=source, retry=rows)
+            if stop_first:
+                clocks = clock_stops(text, rows)
+                runs[key]["clocks"] = clocks
+                metrics[key+"_stops_before_change"] = len(clocks)
+            elif "DATCLOCK," in text:
+                raise ValueError("clock stops recorded, select --stop-first")
+
             phases = records(text, "PHASE", ("sample", "mode", "period_ns", "age_ns"))
             if phases:
                 initial = [r for r in phases if r["sample"] < 100]
@@ -113,6 +128,28 @@ def retries(build):
     metrics.update(transition_count_changes=sum(x != 0 for x in changes),
                    max_transition_count_delta=max(changes))
     return dict(runs=runs, metrics=metrics)
+
+
+def handoff_samples(text):
+    phases = records(text, "PHASE", ("sample", "mode", "period_ns", "age_ns"))
+    expected = [dict(sample=i, mode=2, period_ns=40, age_ns=(30, 20, 20)[i%3])
+                for i in range(64*3)]
+    if phases != expected:
+        raise ValueError("expected distinct shared, locked MCU and private-list phases")
+    return phases
+
+
+def safe25(build):
+    from ..sc64_tail.recovery import verify
+    raw = read_log(build/"safe25.log", "SAFE_CLEAN,64")
+    if "%Error" in raw or "FAIL" in raw or raw.splitlines().count("SAFE_CLEAN,64") != 1:
+        raise ValueError("failed recovery at 25 MHz")
+    report = verify(raw.splitlines())
+    phases = handoff_samples(raw)
+    report["phases"] = phases
+    report["metrics"].update(shared_age_ns=phases[0]["age_ns"], mcu_age_ns=phases[1]["age_ns"],
+                             unshared_age_ns=phases[2]["age_ns"], samples=len(phases))
+    return report
 
 
 def phase25(text, rows, edges):
@@ -183,6 +220,15 @@ if __name__ == "__main__":
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--retry", action="store_true")
     action.add_argument("--rx25", action="store_true")
+    action.add_argument("--safe25", action="store_true")
+    parser.add_argument("--stop-first", action="store_true")
     args = parser.parse_args()
-    result = retries(args.build) if args.retry else compare(args.build, json.loads(args.timing.read_text()), args.rx25)
+    if args.stop_first and not args.retry:
+        parser.error("--stop-first requires --retry")
+    if args.safe25:
+        result = safe25(args.build)
+    elif args.retry:
+        result = retries(args.build, args.stop_first)
+    else:
+        result = compare(args.build, json.loads(args.timing.read_text()), args.rx25)
     print(json.dumps(result, indent=2))
