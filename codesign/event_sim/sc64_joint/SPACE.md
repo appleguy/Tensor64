@@ -134,4 +134,28 @@ python3 -B -m "$P.sd_marker_bus" "$PROFILE" "$PACKED" "$FRAME" "$TAILS" > "$OUT/
 
 Supply the directories containing the [signed packed replay](pack_trace_score.py), [independent and continuous edge results](state_edges.py), Q4 frame and paired attention tails. [The timing join](sd_marker_timing.py) compares the two falling orders to the synthetic marker offsets. [PI occupancy](sd_marker_bus.py) checks whether a single serialized read already occupies every potentially conflicting marker strobe from the measured interval, with a clock on each side. An unresolved span only means the payload test was inconclusive. The fixture's deliberately aligned cases do not estimate a failure rate.
 
+### First byte and list retirement
+
+Select `state-phase-decode-short --dq-pads` on the same 100 MHz W8 list with `--replay --ledger --strips`. It keeps 0x540B and 0x54CB. See [sd_phases.py](sd_phases.py) for the two read-only probes. The following commands use the folders from the signed handoff and packed tests. `REFERENCE` is the loss-aware six-run event directory. Use separate result folders for the short paired experiment and the complete signed interval.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.phase_levels" "$FPGA" "$BUILD"
+python3 -B -m "$P.phase_trace" "$ROOT" "$BUILD" "$PRIOR"
+python3 -B -m "$P.phase_trace" "$ROOT" "$BUILD" "$PRIOR" --part defer
+python3 -B -m "$P.phase_trace_score" "$ROOT" "$BUILD" "$PAIR" --defer "$BUILD"
+python3 -B -m "$P.phase_trace_score" "$ROOT" "$BUILD" "$OUT" --full "$PRIOR" "$REFERENCE"
+```
+
+Use the same executable for both short cases with the current generator. The historical delayed case used a separate generated build with the extra bench switch. The FPGA transform is identical. The base control uses `card.gap=4`. The intervention moves 16 card clocks from the initial delay to each later boundary and selects gap 20. Compare each command's DAT rise and fall, final SDRAM commit, HEAD, PI transfer timing, byte ACK and buffer minimum. A changed buffer minimum alone can occur with identical bus transactions.
+
+| Arm including zero marker | Unit | Starting byte | Required first status |
+|---|---:|---:|---:|
+| 0x54E90000 | 10 ns | 0x1010 | 0x880A |
+| 0x54EB0000 | 320 ns | 0x100C | 0x8808 |
+
+Decode the existing packed types with two extensions. For type 7, bit 12 selects first byte (0) or retirement (1). The low 12 bits hold the delta. At 4,096 or more ticks, type 5 carries a 13-bit delta and a second word of 16 for first byte or 17 for retirement. Loss, full, markers, termination and buffer ownership follow 0x54CB. Refuse an unknown arm response. The scheme is designed for independent reads with no continuation. Arm during idle. A cancelled operation can have a first byte and no retirement.
+
+[The decoder](phase_trace_score.py) uses the first RX FIFO write after DAT starts. In the fast four-bit receive model the accepted token precedes that write by four core clocks. This is conditional on the receive mode, clean FIFO and no stopped clocks. The retirement event is a change of the low HEAD bit in the registered status after an active list state, with the list still on. This recognizes 63 → 0. It excludes idle reinitialization and a disabled list. The decoder checks every record against direct taps at the corresponding FIFO write and internal HEAD. It also compares with each returned status and consumer transfer. Neither event substitutes for guest ownership checks.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25

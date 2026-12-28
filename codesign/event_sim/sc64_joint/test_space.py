@@ -102,6 +102,45 @@ class TestSpace(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"unmatched"):
             active(dict(row,width=2),b)
 
+    def test_diagnostic_widths_and_arm(self):
+        from .pack_trace_score import decode
+        # Short delta type 7 uses bit 12 as the event. Long deltas use a
+        # normal two-word escape with a reserved value of 16 or 17.
+        stream=[0x8000,0x47ff,0xefff,0xf000,0xb000,16,0xbfff,17]
+        for mode,base in ((233,0x8808),(235,0x8806)):
+            r,full=decode(mode,base+len(stream),stream)
+            self.assertFalse(full)
+            self.assertEqual([(w["kind"],w["value"],w["ticks"]) for w in r],
+                             [(4,0x47ff,0),(7,0,4095),(7,1,0),(7,0,4096),(7,1,8191)])
+            for bad in ([0xb000],[0xafff,16],[0xb000,18]):
+                with self.assertRaises(ValueError):
+                    decode(mode,base+len(bad),bad)
+            with self.assertRaises(ValueError):
+                decode(mode,0x8804+len(stream),stream)
+        with self.assertRaises(ValueError):
+            decode(203,0x8805,[0xe000])
+
+    def test_first_byte_decomposition(self):
+        from .phase_trace_score import phases
+        # A fabricated 2-sector CMD18, first RX at 104. Two further SD
+        # clocks after token. The mandatory transfer and one 5-clock gap
+        # put DAT release at 4276. Equal busy falls give one combined edge.
+        pins=[dict(tick=t,value=v) for t,v in ((3,2),(8,3),(4276,0))]
+        job=dict(rx_first=104,rx=4242,ack=4274,commit=4282,head=4500,
+                 visible=4700,sectors=2,price=1,n=0,slot=63)
+        data=dict(start=dict(origin=0),sd=[job],pins=pins)
+        rows=[dict(at=at,kind=k,value=v,width=1) for at,k,v in
+              ((3,5,2),(8,5,3),(104,7,0),(4276,5,0),(4500,7,1))]
+        result,summary=phases([(0,data)],rows,233,4)
+        self.assertEqual(summary["span"],0)
+        self.assertEqual([(x["before"],x["inside"],x["tail"]) for x in result],[(92,10,224)])
+        with self.assertRaisesRegex(ValueError,"wait"):
+            phases([(0,data)],rows,233,6)
+        with self.assertRaisesRegex(ValueError,"extra"):
+            phases([(0,data)],rows+[rows[-1]],233,4)
+        with self.assertRaisesRegex(ValueError,"retirement"):
+            phases([(0,data)],rows[:-1],233,4)
+
     def test_extended_delta_keeps_full_markers(self):
         raw=[dict(index=i,kind=kind,ticks=t,value=value) for i,(kind,t,value) in enumerate(
             ((4,9,0xffff),(3,8176,16),(7,10,16),(0,2,15),(1,50,0)))]
