@@ -39,6 +39,11 @@ def check_forecast_count(count):
         raise ValueError(f"forecast page or issue count must be in [0, {TOP_K}]")
 
 
+def forecast_capacity(window):
+    """Largest complete 128 KiB prefix group the current donor can return."""
+    return sum(SETUP + n*(PAGE/SD+HEAD) <= window for n in range(1, TOP_K+1))
+
+
 def placement(mib, fixed, sizes, *, forecast_pages=3):
     check_forecast_count(forecast_pages)
     sizes = sorted(set(sizes))
@@ -204,6 +209,7 @@ def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", obser
     bootstrap_base = geo["regions"]["forecast"][0]
     if not mirrored and bootstrap_base + pad(mirror,SECTOR) > mib*MIB:
         raise ValueError("temporary head bootstrap exceeds the cart arena")
+    issue_cap = min(forecast_limit, forecast_capacity(sum(b.payload for b in m.attention)/PI))
     out = defaultdict(Counter)
     for case,pred in zip(tape["cases"],forecast["cases"],strict=True):
         p,a,r = (case[k] for k in ("prompt","predictions","routes"))
@@ -236,7 +242,6 @@ def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", obser
                     posted = []
                     paid = 0.0
                     if phase=="later" and enable:
-                        window = sum(b.payload for b in m.attention)/PI
                         paid = SETUP
                         hints = f[i-1][layer]
                         if (len(hints) != TOP_K or len(set(hints)) != TOP_K or
@@ -245,8 +250,7 @@ def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", obser
                         for k in hints:
                             key = layer,k
                             if key not in pool.live:
-                                if (len(posted)>=forecast_limit or not free or
-                                        (len(posted)+1)*(PAGE/SD+HEAD)+SETUP > window):
+                                if len(posted) >= issue_cap or not free:
                                     break
                                 posted.append((key,free.pop()))
                         paid += HEAD*len(posted)
@@ -297,19 +301,35 @@ def main():
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--volume",action="store_true",help="compare compact tied formats against packed mixed")
     parser.add_argument("--positions",type=Path,help="write a gzip JSON per-position ledger for --volume")
-    parser.add_argument("--forecast-limit",type=int,default=3,choices=range(TOP_K+1),
-                        help="maximum prefixes posted per layer")
+    parser.add_argument("--forecast-limit",type=int,choices=range(TOP_K+1),
+                        help="override discovery with this maximum (legacy default: 3)")
     parser.add_argument("--forecast-pages",type=int,choices=range(TOP_K+1),
-                        help="explicit reservation, including zero (default: at least three)")
+                        help="override discovery with this reservation, including zero")
     args = parser.parse_args()
-    options = dict(forecast_limit=args.forecast_limit, forecast_pages=args.forecast_pages)
-    if args.forecast_pages is not None and args.forecast_limit > args.forecast_pages:
+    explicit = args.forecast_limit is not None or args.forecast_pages is not None
+    limit = args.forecast_limit
+    if limit is None:
+        limit = 3 if args.forecast_pages is None else min(3, args.forecast_pages)
+    options = dict(forecast_limit=limit, forecast_pages=args.forecast_pages)
+    if args.forecast_pages is not None and limit > args.forecast_pages:
         parser.error("--forecast-limit exceeds --forecast-pages")
     tape,forecast = (json.loads(sys.stdin.readline()) for _ in range(2))
     if forecast["native_zhash"]!=NATIVE_ZHASH or len(tape["cases"])!=64:
         raise ValueError("incorrect T1 tape")
     scenarios = {}
+    plans = {}
     positions = {}
+
+    def plan(name, mib, kind="mixed", mirrored=False, observe=None):
+        if explicit:
+            return replay(tape, forecast, mib, kind=kind, mirrored=mirrored, observe=observe,
+                          **options), None
+        from .t1_forecast_pages import discover
+
+        plans[name], control, disabled = discover(tape, forecast, mib, kind, mirrored=mirrored,
+                                                  observe=observe)
+        return control, disabled
+
     for mib in (48,56):
         if args.volume:
             for kind in ("mixed","q4","q4-head"):
@@ -317,14 +337,14 @@ def main():
                 rows = []
                 def record(case,stop,position,counters):
                     rows.append(dict(case=case,stop=stop,position=position,**counters))
-                scenarios[name]=replay(tape,forecast,mib,kind=kind,
-                                       observe=record if args.positions else None, **options)
+                scenarios[name], _ = plan(name, mib, kind, observe=record if args.positions else None)
                 if args.positions:
                     positions[name] = rows
         else:
-            for mode in ("mirror","packed","packed-no-forecast"):
-                scenarios[f"{mib}-{mode}"]=replay(tape,forecast,mib,mirrored=mode=="mirror",
-                                                  enable=mode!="packed-no-forecast", **options)
+            scenarios[f"{mib}-mirror"], _ = plan(f"{mib}-mirror", mib, mirrored=True)
+            scenarios[f"{mib}-packed"], disabled = plan(f"{mib}-packed", mib)
+            scenarios[f"{mib}-packed-no-forecast"] = (
+                replay(tape, forecast, mib, enable=False, **options) if explicit else disabled)
     metrics = {}
     for name,arm in scenarios.items():
         for group,phases in arm["cohorts"].items():
@@ -337,7 +357,10 @@ def main():
                 if phase == "later":
                     row["causal_budget_s_per_position"] = 1.2-row["floor_s"]/row["positions"]
                     row["head_serial_budget_s_per_position"] = 1.2-row["head_serial_s"]/row["positions"]
-    args.output.write_text(json.dumps(dict(scenarios=scenarios,metrics=metrics),indent=2)+"\n")
+    result = dict(scenarios=scenarios, metrics=metrics)
+    if plans:
+        result["forecast_plans"] = plans
+    args.output.write_text(json.dumps(result,indent=2)+"\n")
     if args.positions:
         with gzip.open(args.positions,"wt") as file:
             json.dump(positions,file,separators=(",",":"))

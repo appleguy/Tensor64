@@ -6,18 +6,19 @@ from pathlib import Path
 import sys
 
 from .sc64_joint.t1_ordered import Arena, schedule
-from .t1_packed import HEAD, PAGE, PI, SD, SETUP, placement, replay
+from .t1_packed import HEAD, PAGE, PI, SD, SETUP, forecast_capacity, placement, replay
 from .t1_traffic import SECTOR, TOP_K, layout, model_geometry, pad
 
 
-def allocation(mib, kind, pages):
+def allocation(mib, kind, pages, *, mirrored=False):
     ref = model_geometry(layout(kind), mib, 3)
-    fixed = pad(ref["fixed_media_B"] - ref["retained_head_B"], SECTOR)
+    fixed = ref["fixed_media_B"] - (0 if mirrored else ref["retained_head_B"])
+    fixed = pad(fixed, SECTOR)
     return placement(mib, fixed, ref["expert_media_B_by_layer"], forecast_pages=pages)
 
 
-def run(tape, forecasts, mib, kind, limit, pages):
-    geo = allocation(mib, kind, pages)
+def run(tape, forecasts, mib, kind, limit, pages, *, mirrored=False, observe=None):
+    geo = allocation(mib, kind, pages, mirrored=mirrored)
     arena = Arena(geo)
     positions = []
     wave_cost = Counter()
@@ -34,6 +35,8 @@ def run(tape, forecasts, mib, kind, limit, pages):
         wave_cost["held_to_join"] += arena.joined(leases, size, pools, free)
 
     def record(case, stop, position, cost):
+        if observe is not None:
+            observe(case, stop, position, cost)
         row = Counter(cost)
         row.update(wave_cost)
         wave_cost.clear()
@@ -48,7 +51,7 @@ def run(tape, forecasts, mib, kind, limit, pages):
         positions.append((case, stop, position, row))
 
     result = replay(tape, forecasts, mib, kind=kind, observe=record, observe_wave=wave,
-                    forecast_limit=limit, forecast_pages=pages)
+                    forecast_limit=limit, forecast_pages=pages, mirrored=mirrored)
     return result, positions
 
 
@@ -73,6 +76,81 @@ def summarize(baseline, candidate):
             totals=counter, mean={key: value/counter["positions"]
                                   for key, value in counter.items() if counter["positions"]})
     return result
+
+
+def timing_key(geo, limit, capacity):
+    """Uniform page shifts cost the same under the current address-free rates."""
+    return (limit > 0, min(limit, capacity),
+            tuple((size, tuple(tail % PAGE for _, tail in slots))
+                  for size, slots in geo["pools"].items()),
+            tuple(tail % PAGE for _, tail in geo["bypass"]))
+
+
+def discovery_arms(mib, kind, *, mirrored=False):
+    """Enumerate valid placements before any trace work."""
+    window = sum(block.payload for block in layout(kind).attention)/PI
+    capacity = forecast_capacity(window)
+    invoked = [(3, 3), (0, 3)]
+    invoked.extend((issue, pages) for pages in range(TOP_K+1) for issue in range(pages+1)
+                   if (issue, pages) not in ((3, 3), (0, 3)))
+    candidates, rejected = {}, {}
+    for issue, pages in invoked:
+        name = f"issue{issue}_pages{pages}"
+        try:
+            geo = allocation(mib, kind, pages, mirrored=mirrored)
+        except ValueError as error:
+            rejected[name] = str(error)
+            continue
+        candidates[name] = (issue, pages, geo, timing_key(geo, issue, capacity))
+    return capacity, candidates, rejected
+
+
+def objective(candidate):
+    totals = candidate["cohorts"]["all"].values()
+    return (sum(phase["totals"]["ordered_s"] for phase in totals),
+            sum(phase["totals"]["sd_B"] for phase in totals),
+            sum(phase["totals"]["pi_B"] for phase in totals),
+            candidate["forecast_pages"],
+            -candidate["geometry"]["slack_B"],
+            *(-n for n in candidate["geometry"]["slots_by_size"].values()))
+
+
+def frontier(candidates):
+    values = {name: objective(candidate) for name, candidate in candidates.items()}
+    keep = [name for name, value in values.items() if not any(
+            other != value and all(a <= b for a, b in zip(other, value))
+            for other in values.values())]
+    return sorted(keep, key=values.__getitem__)
+
+
+def discover(tape, forecasts, mib, kind, *, mirrored=False, observe=None):
+    """Evaluate each distinct feasible timing once, while reporting every layout."""
+    capacity, arms, rejected = discovery_arms(mib, kind, mirrored=mirrored)
+    candidates, priced = {}, {}
+    control = disabled = baseline = None
+    for name, (issue, pages, geo, signature) in arms.items():
+        if signature in priced:
+            source = priced[signature]
+            cohorts = candidates[source]["cohorts"]
+        else:
+            result, positions = run(tape, forecasts, mib, kind, issue, pages, mirrored=mirrored,
+                                    observe=observe if (issue, pages) == (3, 3) else None)
+            if (issue, pages) == (3, 3):
+                control, baseline = result, positions
+            if (issue, pages) == (0, 3):
+                disabled = result
+            cohorts = summarize(baseline if baseline is not None else positions, positions)
+            priced[signature] = source = name
+        candidates[name] = dict(
+            forecast_limit=issue, forecast_pages=pages, usable_limit=min(issue, capacity),
+            priced_as=source,
+            geometry={k: v for k, v in geo.items() if k not in ("pools", "bypass", "forecast")},
+            cohorts=cohorts)
+    finalists = frontier(candidates)
+    result = dict(prefix_B=PAGE, bypass_packets=TOP_K, donor_issue_capacity=capacity,
+                  candidates=candidates, rejected=rejected, distinct_replays=len(priced),
+                  selected=finalists[0], frontier=finalists)
+    return result, control, disabled
 
 
 def compare(tape, forecasts, *, kind="q4-head", budgets=(48, 56)):
