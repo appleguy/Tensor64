@@ -246,7 +246,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
              timing=None, bridge=None, commands=None, transport=None, resident=None,
              wire_delta=None, packed=None, reentry=None, inline=False,
              issue_cost=None, indexed=0, misses=0, miss_cost=0, descriptor_cost=0,
-             prep=None, row_probe=None):
+             prep=None, row_probe=None, read_head=None):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -299,7 +299,14 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     joins it before any setup, dispatch or poll.
     Its optional gate_check makes one ordinary read at gate exit, using the
     fitted consume-read entry and sample bracket. It never waits to check.
+
+    In a detailed replay, read_head(reason, ready, sent) may supply the
+    next observed relative HEAD or return None to resume modeled reads.
+    The caller owns the finite observation stream and its correspondence
+    to the simulated bus operations. The DAT tariff stays unchanged.
     """
+    if read_head is not None and (not detail or fast_idle or not callable(read_head)):
+        raise ValueError("observed HEAD needs individual detailed reads")
     if (type(descriptor_cost) is not int or descriptor_cost<0 or
             (descriptor_cost and packed is None)):
         raise ValueError("invalid packed descriptor charge")
@@ -445,7 +452,13 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 else:
                     previous = "idle"
                 stats["read_cost"] += cost
-            ready = bisect_right(raw, now+cost//2-service.visibility, lo=ready)
+            observed = None if read_head is None else read_head(reason, ready, sent)
+            if observed is None:
+                ready = bisect_right(raw, now+cost//2-service.visibility, lo=ready)
+            elif type(observed) is int and ready <= observed <= sent:
+                ready = observed
+            else:
+                raise ValueError("observed HEAD outside published interval")
             now += cost
             stats["polls"] += 1
             if detail:
