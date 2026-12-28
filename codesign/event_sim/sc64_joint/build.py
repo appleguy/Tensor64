@@ -72,6 +72,10 @@ def source(file):
             tb = tail.change(tb, "    task share_tests;",
                              (HERE / "return_test.svh").read_text()+"\n    task share_tests;")
             tb = safe_phase(tb)
+            tb = tail.change(tb, "    task share_tests;",
+                             (HERE / "seam.svh").read_text()+"\n    task share_tests;")
+            anchor = "    card.lat = 17508; card.gap = 4; card.ncr = 5; GAPNS = 450;"
+            tb = tail.change(tb, anchor, '    if ($test$plusargs("SEAM")) begin seam_suite(); return; end\n'+anchor)
             if os.environ.get("SC64_SAMPLE25"):
                 tb = tail.change(tb, "wire sample_now = dut.sd_top_inst.sd_clk_rising;",
                                  "wire sample_now = dut.sd_top_inst.sd_dat_inst.rx_sample;")
