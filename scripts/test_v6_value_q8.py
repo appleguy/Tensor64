@@ -17,6 +17,7 @@ def receipt(physical=True, *, variant="V6V"):
         "V6Z": ("v6dec28", "ti/ci/hi/ta/ca/ha/ha/ca/ta/hi/ci/ti", 1),
         "V6Y": ("v6ord28", "ti/ci/si/ni/ta/ca/sa/na/na/sa/ca/ta/ni/si/ci/ti", 1),
         "V6VB": ("v6blk28", "ci/pi/bi/ca/pa/ba/ba/pa/ca/bi/pi/ci", 1),
+        "V6X32": ("v6x3228", "bi/si/si/bi/ba/sa/sa/ba/bi/si/si/bi", 1),
         "V6VT": ("v6prm28", "ti/bi/mi/si/ta/ba/ma/sa/sa/ma/ba/ta/si/mi/bi/ti", 1),
     }[variant]
     cases = order.split("/") * repeats
@@ -233,6 +234,40 @@ class ValueDecode(unittest.TestCase):
             wire.result(self.fixture, 0)
 
 
+class ValueExact32(unittest.TestCase):
+    fixture = "v6-value-exact32"
+
+    def test_single_vector(self):
+        self.assertEqual(runner.IMAGES[self.fixture], (
+            589824, "ec9d821b7aaa1ac8aa79484f55d5a2736bff64f4aed4228a869a7450931c126e"))
+        for physical in (False, True):
+            wire = runner.Wire(None, None, self.fixture)
+            wire.text.extend(receipt(physical, variant="V6X32"))
+            result = wire.result(self.fixture, 0)
+            self.assertEqual(result["timing_usable"], physical)
+            cases = result["cases"]
+            self.assertEqual("".join(c["impl"] for c in cases), "bssb"*3)
+            self.assertEqual([c["bytes"] for c in cases], [0]*4 + [52224]*4 + [0]*4)
+            self.assertEqual([c["id"] for c in cases if c["first"]], [0])
+            self.assertEqual([c["check"]["logits"] for c in cases], [64]*12)
+
+    def test_exact32_invalid(self):
+        raw = receipt(variant="V6X32")
+        for src, dst in ((b"v6x3228", b"v6blk28"), (b"bi/si/si", b"si/bi/si"),
+                         (b"impl=s,arm=a", b"impl=b,arm=a"), (b"first=1", b"first=0"),
+                         (b"CHECK,id=1,logits=64", b"CHECK,id=1,logits=128"),
+                         (b"work_start=40,", b"work_start=41,"),
+                         (b"busy_lo=450140", b"busy_lo=450000"), (b"guard_bad=0", b"guard_bad=1"),
+                         (b"V6X32,STAMP,", b"V6VB,STAMP,"), (b"restored=1\n", b"restored=0\n")):
+            self.assertIn(src, raw)
+            with self.subTest(src=src), self.assertRaises(ValueError):
+                runner.logs.verify(self.fixture, raw.replace(src, dst, 1))
+        wire = runner.Wire(None, None, self.fixture)
+        wire.text.extend(b"V6X32,FAIL,reason=profile\n")
+        with self.assertRaisesRegex(ValueError, "unsuccessful guest terminal"):
+            wire.result(self.fixture, 0)
+
+
 class ValueOrdered(unittest.TestCase):
     fixture = "v6-value-ordered"
 
@@ -274,3 +309,4 @@ class ValueOrdered(unittest.TestCase):
 # V6U · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.78
 # V6Z · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.84
 # V6Y · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.86
+# V6X32 · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.216

@@ -17,6 +17,8 @@ ORDERED_END = END.replace("V6V", "V6Y")
 ORDERED_FALLBACK = ORDERED_END.replace("image_c", "fallback")
 BLOCK_END = DECODE_END.replace("V6Z", "V6VB")
 BLOCK_FALLBACK = BLOCK_END.replace("image_c", "fallback")
+EXACT32_END = DECODE_END.replace("V6Z", "V6X32")
+EXACT32_FALLBACK = EXACT32_END.replace("image_c", "fallback")
 PROMPT_END = END.replace("V6V", "V6VT")
 PROMPT_FALLBACK = PROMPT_END.replace("image_c", "fallback")
 ORDER = ("ci", "ti", "ta", "ca", "ca", "ta", "ti", "ci")
@@ -26,6 +28,7 @@ MULTI_PLAN = dict(PLAN, arms="ti/di/ta/da/da/ta/di/ti/si/mi/sa/ma/ma/sa/mi/si", 
 DECODE_PLAN = dict(PLAN, arms="ti/ci/hi/ta/ca/ha/ha/ca/ta/hi/ci/ti", repeats=1)
 ORDERED_PLAN = dict(PLAN, arms="ti/ci/si/ni/ta/ca/sa/na/na/sa/ca/ta/ni/si/ci/ti", repeats=1)
 BLOCK_PLAN = dict(PLAN, arms="ci/pi/bi/ca/pa/ba/ba/pa/ca/bi/pi/ci", repeats=1)
+EXACT32_PLAN = dict(PLAN, arms="bi/si/si/bi/ba/sa/sa/ba/bi/si/si/bi", repeats=1)
 PROMPT_PLAN = dict(PLAN, arms="ti/bi/mi/si/ta/ba/ma/sa/sa/ma/ba/ta/si/mi/bi/ti", repeats=1)
 STRINGS = {"mode", "build", "arms", "cache", "impl", "arm"}
 
@@ -63,7 +66,7 @@ def sample(rows, i, impl, arm, prefix="V6V", *, read_sp=None):
     if read_sp is not None:
         c["sp"] = read_sp(rows, c)
     check = read(rows, "CHECK", "id logits logit_bad guard_bad input_bad pi_bad ok", prefix)
-    # V6U and V6VT process paired prompts. V6Y s schedules one vector's multiplies.
+    # V6U and V6VT process paired prompts. V6Y and V6X32 s are single-vector.
     logits = PLAN["rows"] * (2 if prefix in ("V6U", "V6VT") and impl in ("s", "m") else 1)
     if check != dict(id=i, logits=logits, logit_bad=0, guard_bad=0, input_bad=0, pi_bad=0, ok=1):
         raise ValueError(f"{prefix} oracle, guards or data failed at {i}")
@@ -86,6 +89,10 @@ def verify_ordered(lines):
 
 def verify_block(lines):
     return verify_plan(lines, "V6VB", "v6blk28", BLOCK_PLAN, BLOCK_END, BLOCK_FALLBACK)
+
+
+def verify_exact32(lines):
+    return verify_plan(lines, "V6X32", "v6x3228", EXACT32_PLAN, EXACT32_END, EXACT32_FALLBACK)
 
 
 def verify_prompt(lines):
@@ -123,3 +130,4 @@ def verify_plan(lines, prefix, build, expected, end, fallback, *, read_sp=None):
 # V6Z · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.84
 # V6Y · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.86
 # V6VP · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.94
+# V6X32 · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.216

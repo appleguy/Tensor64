@@ -96,6 +96,7 @@ TERMINALS = {
     "v6-value-decode": v6_value_q8_log.DECODE_END,
     "v6-value-ordered": v6_value_q8_log.ORDERED_END,
     "v6-value-block": v6_value_q8_log.BLOCK_END,
+    "v6-value-exact32": v6_value_q8_log.EXACT32_END,
     "v6-value-prompt": v6_value_q8_log.PROMPT_END,
     "v6-value-pipeline": v6_value_pipeline_log.END,
     "v6-value-rsp": v6_value_rsp_log.END,
@@ -228,7 +229,7 @@ PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", 
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,", "V6HD,",
             "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
-            "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VB,", "V6VT,", "V6VP,", "V6R,", "V6A,", "V6AD,", "V6CP,",
+            "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VB,", "V6X32,", "V6VT,", "V6VP,", "V6R,", "V6A,", "V6AD,", "V6CP,",
             "HAC,", "V6E,", "V6L,", "V6J,", "V6HL,", "V6LO,", "V6RT,", "V6KV,", "V6KC,", "V6G48,",
             "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,", "HGS,", "HCG,", "HPI,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
@@ -280,6 +281,8 @@ def terminals(fixture):
         return (v6_value_q8_log.ORDERED_END, v6_value_q8_log.ORDERED_FALLBACK)
     if fixture == "v6-value-block":
         return (v6_value_q8_log.BLOCK_END, v6_value_q8_log.BLOCK_FALLBACK)
+    if fixture == "v6-value-exact32":
+        return (v6_value_q8_log.EXACT32_END, v6_value_q8_log.EXACT32_FALLBACK)
     if fixture == "v6-value-prompt":
         return (v6_value_q8_log.PROMPT_END, v6_value_q8_log.PROMPT_FALLBACK)
     if fixture == "v6-value-pipeline":
@@ -458,6 +461,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_value_q8_log.verify_ordered(relevant)
     if fixture == "v6-value-block":
         return v6_value_q8_log.verify_block(relevant)
+    if fixture == "v6-value-exact32":
+        return v6_value_q8_log.verify_exact32(relevant)
     if fixture == "v6-value-prompt":
         return v6_value_q8_log.verify_prompt(relevant)
     if fixture == "v6-value-pipeline":
