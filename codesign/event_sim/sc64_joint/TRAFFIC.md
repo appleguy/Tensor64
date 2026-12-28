@@ -128,4 +128,33 @@ python3 -B -m codesign.event_sim.sc64_joint.firmware_phase "$BUILD" "$OUT/phases
 
 One 205-sector load per log, then 782 isolated FAST payloads of 52,480 halfwords apiece at the indicated refresh phases. `FWSHIFT` counts picoseconds after the falling edge. The [phase reduction](firmware_phase.py) expects the full set and compares live fill before /RD rises against the low five bits at the end of the DMA. The first word bypasses the next-word latch. Producer age measures simulated time since insertion of the next word, with no routing or pad delays. Command ages are in 100 MHz clocks, measured backward from each launch's shortest handoff.
 
+## Compact T1 lease and service replay
+
+The earlier [whole-slot scorer](t1_slots.py) uses a different capacity model. The following commands apply to the split prefix and sector-packed tail allocator in [t1_packed.py](../t1_packed.py). Keep the original tape files in place. The first two commands read the frozen BF16 routes and forecasts, one JSON object per line, from standard input. Set VOLUME to the directory containing the original compact score and position ledger. Use a fresh output directory per result.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.t1_ordered" "$VOLUME" "$ORDERED"
+python3 -B -m "$P.t1_stream" "$ORDERED" "$TAIL"
+```
+
+For the two natural comparisons supply four JSON lines in Q6 routes, Q6 forecasts, Q4 routes, Q4 forecasts order to each command. NATURAL is the unchanged [paired control](../t1_natural.py). PRICE is the earlier Type 5 pulse summary in price.json and TIMED is the [paced](paced.py) summary.json.
+
+```sh
+python3 -B -m "$P.t1_natural_stream" "$NATURAL/score.json" "$PAIRED"
+python3 -B -m "$P.t1_card" "$PAIRED/score.json" "$PRICE" "$TIMED" "$CARD/score.json"
+```
+
+The [ordered replay](t1_ordered.py) gates each actual PI fragment on the latest command covering its bytes. It prices the gap above the larger wire time. [Fixed service](t1_stream.py) keeps misses in native order, reads complete hits first and splits the last 272 sectors at 164. Use the original output slots for reduction. [Paired request costs](t1_natural_stream.py) preserve both stopping histories. [Card sensitivity](t1_card.py) holds incomplete forecast pages until their group completes and credits no continuation on the stock path.
+
+Use a stock native replay fixture for STOCK and a continuation-capable native replay fixture for CHAIN. These are offline Verilator builds. Only the second driver's `--run` step reads the four natural JSON lines on stdin. The first fixture tests fixed synthetic delays. The second tests the measured-size proxies, using synthetic source spacers between experts. Both require successful returned HEAD, correct address ownership and actual sampled data before accepting a trace.
+
+```sh
+python3 -B -m "$P.t1_stream_pins" "$TAIL/score.json" "$TIMED" "$STOCK" "$FIRST" --run
+python3 -B -m "$P.t1_stream_pins" "$TAIL/score.json" "$TIMED" "$STOCK" "$FIRST"
+python3 -B -m "$P.t1_card_pins" "$PAIRED/score.json" "$PRICE" "$TIMED" "$CHAIN" "$SECOND" --run
+python3 -B -m "$P.t1_card_pins" "$PAIRED/score.json" "$PRICE" "$TIMED" "$CHAIN" "$SECOND"
+python3 -B -m unittest "$P.test_t1_ordered" "$P.test_t1_stream" "$P.test_t1_natural_stream" "$P.test_t1_card"
+```
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
