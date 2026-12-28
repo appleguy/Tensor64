@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 
 from weight_affine_review import parse_route, read_tsv, review_set, route_rows, score_answers
+from weight_affine import read_requests
 
 
 def reply(text, stop=True, token=4):
@@ -14,6 +15,12 @@ def paired(native, affine, panel="open"):
 
 
 class AffineReview(unittest.TestCase):
+    def test_fresh_request_input_omits_rubric(self):
+        self.assertEqual(read_requests("T-1\tWhat's open?\tSecret label\n"), {"T-1": "What's open?"})
+        for bad in ("", "q\t?\n", "q\t?\t1\nq\t!\t2", "a b\t?\t1", "q\t\t1"):
+            with self.assertRaises(ValueError):
+                read_requests(bad)
+
     def test_prompt_and_decode_positions(self):
         directory = MagicMock()
         single = ",".join(["19,3,0,13"] * 12)

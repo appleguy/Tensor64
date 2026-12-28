@@ -186,25 +186,41 @@ static void test_terms() {
 int main(int argc,char **argv) {
     assert(argc==3);
     const bool probe=std::string(argv[2])=="probe";
+    const bool requests=std::string(argv[2])=="requests";
     llama_backend_init();
     test_terms();
     {
         Compare state(argv[1],probe || std::string(argv[2])=="observe" || std::string(argv[2])=="check");
         Model model(argv[1],&state,Compare::eval);
         std::string id;
-        int n,m;
-        while(std::cin>>id>>n>>m) {
-            assert(n>0 && n<cap && m>=0 && n+m<=cap);
-            IDs prompt(n), fixed(m);
-            for(auto *v : {&prompt,&fixed}) for (auto &i:*v) {
-                if (!(std::cin>>i) || i<0 || i>=vocab) return 3;
+        while(std::cin>>id) {
+            int n, m=0;
+            IDs prompt, fixed;
+            if (requests) {
+                std::string question;
+                if (std::cin.get()!='\t' || !std::getline(std::cin,question) || question.empty()) return 3;
+                const auto text=" <|user|>\n"+question+"\n<|end|>\n<|assistant|>\n";
+                prompt.resize(cap);
+                n=llama_tokenize(model.dictionary,text.data(),int(text.size()),prompt.data(),cap,false,true);
+                if (n<1 || n>=cap) return 4;
+                prompt.resize(n);
+                std::printf("PROMPT\t%s\t",id.c_str());
+                for (int j=0;j<n;++j) std::printf("%s%d",j?",":"",prompt[j]);
+                std::putchar('\n');
+            } else {
+                if (!(std::cin>>n>>m) || n<1 || n>=cap || m<0 || m>cap-n) return 3;
+                prompt.resize(n);
+                fixed.resize(m);
+                for(auto *v : {&prompt,&fixed}) for (auto &i:*v) {
+                    if (!(std::cin>>i) || i<0 || i>=vocab) return 3;
+                }
             }
             IDs past;
             const int count=probe ? 1 : (m ? m : cap-n);
             for(int i=0;i<count;++i) {
                 int predicted=top(model.step(prompt,past));
                 state.check();
-                if (id[0]=='R' || probe) {
+                if ((!requests && id[0]=='R') || probe) {
                     std::printf("STEP\t%s\t%d\t%d\t",id.c_str(),i,predicted);
                     for(size_t j=0;j<state.ids.size();++j) std::printf("%s%d",j?",":"",state.ids[j]);
                     std::putchar('\n');
@@ -216,6 +232,11 @@ int main(int argc,char **argv) {
             for (size_t j=0;j<past.size();++j) std::printf("%s%d",j?",":"",past[j]);
             std::putchar('\t');
             model.render(past); std::putchar('\n');
+            if (requests) {
+                std::printf("BYTES\t%s",id.c_str());
+                for (auto token:past) std::printf("\t%zu",stop(token) ? size_t(0) : model.piece(token).size());
+                std::putchar('\n');
+            }
         }
         std::printf("STAT\t%lu\t%lu\t%lu\t%.17g\t%.17g\n",state.vectors,state.outputs,
                     state.changed,state.squared,state.maximum);

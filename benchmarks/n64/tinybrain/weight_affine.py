@@ -9,6 +9,19 @@ import sys
 LLAMA_PIN = "79513e8fbb9d1d668b5d5f085789576aa077b061"
 
 
+def read_requests(source):
+    """Send only the unformatted user text. Rubrics never reach the model host."""
+    rows = {}
+    for line in source.splitlines():
+        key, prompt, _rubric = line.split("\t")
+        if key in rows or len(key.split()) != 1 or key.strip() != key or not prompt.strip():
+            raise ValueError("Expected a unique single-word ID and a nonempty prompt")
+        rows[key] = prompt
+    if not rows:
+        raise ValueError("Empty request set")
+    return rows
+
+
 def run_affine(src, job, panel, workers):
     """Uses the same llama.cpp build, GGUF layout and in-memory launcher as weight_pair."""
     llama = Path.home() / "llama.cpp"
@@ -25,8 +38,11 @@ def run_affine(src, job, panel, workers):
             panel["Rm-"+name] = (ids,gold)
             if job!="probe":
                 panel["Rf-"+name] = (ids,[])
-    data = "".join(" ".join(map(str,[key,len(ids),len(guide),*ids,*guide]))+"\n"
-                   for key,(ids,guide) in panel.items())
+    if job == "requests":
+        data = "".join(f"{key}\t{prompt}\n" for key, prompt in panel.items())
+    else:
+        data = "".join(" ".join(map(str,[key,len(ids),len(guide),*ids,*guide]))+"\n"
+                       for key,(ids,guide) in panel.items())
     paths, layouts, handles = mixed_models(paths, ["V8"])
     try:
         assert layouts["V8"]["swaps"] == [f"blk.{i}.attn_v.weight" for i in range(12)]
@@ -52,7 +68,8 @@ def launch(job, panel, workers):
 
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("job",choices=("probe","routes","observe","answers","check"))
+    parser.add_argument("job",choices=("probe","routes","observe","answers","check","requests"))
+    parser.add_argument("--panel",type=Path,help="Headerless TSV with ID, prompt and rubric")
     parser.add_argument("--workers",type=int,choices=range(1,5),default=3)
     parser.add_argument("--sweep",type=Path,help="Existing sweep.json with saved V8 outputs")
     parser.add_argument("--omit-seven",action="store_true",help="Reuse the free generations from routes")
@@ -62,7 +79,9 @@ if __name__ == "__main__":
         parser.error("The answer comparison requires a source sweep")
     if (args.job=="check") != bool(args.changes) or (args.omit_seven and not args.sweep):
         parser.error("Use --changes with check, --omit-seven with a sweep")
-    panel={}
+    if (args.job=="requests") != bool(args.panel):
+        parser.error("Use --panel with requests only")
+    panel=read_requests(args.panel.read_text(encoding="utf-8")) if args.panel else {}
     if args.sweep:
         from active_experts import BASE, BLOB
         from weight_pair import Q4
