@@ -505,6 +505,13 @@ SCATTER_FAILED_LOG = "ea6d070321b7155e7021d6f676c081ceafcd6361c6215e60bbfe1eca89
 RANGE_FAILED_LOG = "65cbce234c536c5ba88788301270a770fb9ecbeec4cf19ee208bff33fc9b2729"
 V6P_ACCOUNTING_LOG = "e0828fc8f1de1babf4376958b8be71432b4815b188ef98405c00943fa0c0e9f6"
 V6H_FAILED_LOG = "0fadfbca78477b610936d56faa9dbdbe0d8cc5d54558d07faad8275c2ab98214"
+TBFC_FAILED_LOG = "3f37c0c572a4d4978e78a20f19cbc6fa7ef55e93ed44eb8c56ebfa2d6b4fc9c5"
+TBFC_FAILED_END = [
+    b"TBFC,PI,at=reopen,tuple=0x020f0c05,status=0x0000000c,armed=0",
+    b"TBFC,OFF,sampled=0,raw=0x00000000,pi_after=0x0000000c,restored=0,error=0,denied=0",
+    b"TBFC,END,mode=sd,reason=checked,generated=0,positions=23,calls=2,sectors=3,"
+    b"release=0,reopen=0,restored=0,ok=0",
+]
 TBAF_FAILED_LOG = "8980b6dce1994f7fd60ba2e8373305ffcd3072f70a817a87f6954246cc7eb1cc"
 TBAF_FAILED_END = [
     b"TBAF,FAST,available=1,restored=0,error=0,denied=0",
@@ -573,6 +580,16 @@ def run(args, *, session, serial, revision, physical=False,
             wanted = previous.get("failed_log_zhash")
             if not wanted or previous.get("revision") != revision:
                 raise ValueError("expected the pinned rejected inventory runner")
+        elif start == "tinybrain-fast-close":
+            # The changed PI tuple prevented the endpoint read. Identify this
+            # resident for idle restoration only. No endpoint value was observed.
+            wanted = TBFC_FAILED_LOG
+            suffix = TBFC_FAILED_END
+            failure = "ValueError: TBFC failed observation or handback; preserve raw log"
+            if physical and previous.get("revision") != {
+                    "runner": "59dbc7b1e65bf54e2dcca7b3812f3af083f8e984",
+                    "transport": "118469f059ac72b1767b676163c447733f42d769"}:
+                raise ValueError("unexpected failed TBFC revision")
         elif start == "tinybrain-answer-fast":
             # The per-read fence checked drain, boot and disarm before return.
             # The separate observation after cart_init failed. Preserve failure

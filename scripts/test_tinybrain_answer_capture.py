@@ -69,6 +69,30 @@ class AnswerCapture(unittest.TestCase):
             self.images[guest] = image
             runner.IMAGES[guest] = (len(image), image.hex())
 
+    def test_unsampled_fast_close_is_recovery_only(self):
+        guest = "tinybrain-fast-close"
+        image = b"T64STATUS1T64WORK1" + guest.encode()
+        self.images[guest] = image
+        runner.IMAGES[guest] = (len(image), image.hex())
+        raw = stream([
+            "TBFC,BOOT,build=tbfc28,memory=8388608,boot=0x03071240,available=1",
+            "TBFC,PI,at=before,tuple=0x03071240,status=0x00000008,armed=0",
+            "TBFC,PI,at=exit,tuple=0x020f0c05,status=0x0000000c,armed=0",
+        ]) + b"\n".join(runner.TBFC_FAILED_END) + b"\n"
+        with self.assertRaisesRegex(ValueError, "TBFC failed observation"):
+            self.invoke(guest, output=raw)
+        failed = self.out / "capture.json"
+        with self.assertRaisesRegex(ValueError, "unexpected guest failure log"):
+            self.invoke("idle", start=guest, rejected_guest=failed, label="other")
+        self.assertFalse(self.link.synced)
+        with patch.object(runner, "TBFC_FAILED_LOG", raw.hex()):
+            with self.assertRaises(ValueError):
+                self.invoke("idle", start=guest, rejected_guest=failed, fault="resident", label="changed")
+            data = self.invoke("idle", start=guest, rejected_guest=failed, output=transport.IDLE)
+        self.assertEqual(data["sram_after"], data["expected_sram"])
+        self.assertEqual(data["state"], "idle")
+        self.assertEqual(json.loads(failed.read_text())["status"], "failed")
+
     def test_failed_final_fast_observation_is_recovery_only(self):
         raw = stream(fast_receipt()[:-2]) + b"\n".join(runner.TBAF_FAILED_END) + b"\n"
         with self.assertRaisesRegex(ValueError, "TBA invalid END or failed cleanup"):
