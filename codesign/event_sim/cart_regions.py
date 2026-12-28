@@ -74,6 +74,28 @@ def assign(layout, transfers, *, limit, slots):
                 pi_slabs=len(addresses), pi_page_crossings=splits, offsets=addresses)
 
 
+def placement(layout, transfers, *, limit, slots, offsets=False):
+    """Place the public graph's scalar prefix before the first 8-byte PI slab.
+
+    Preserve the saved byte counters for timing replay. Any alignment padding
+    consumes real low-pool space and receives no transfer or timing credit.
+    """
+    prefix = layout["image_bytes"] - layout["projection_bytes"]
+    if prefix < 0:
+        raise ValueError("negative cart prefix")
+    pad = -prefix % 8
+    aligned = dict(layout, image_bytes=layout["image_bytes"] + pad,
+                   cart_bytes=layout["cart_bytes"] + pad)
+    budget = dict(alignment_bytes=pad, placement_bytes=aligned["cart_bytes"])
+    try:
+        fit = assign(aligned, transfers, limit=limit, slots=slots)
+    except InsufficientCartCapacity as exc:
+        return dict(budget, bank_bytes=layout["sd_bank_bytes"], placed=False, reason=str(exc))
+    if not offsets:
+        del fit["offsets"]
+    return dict(budget, placed=True, **fit)
+
+
 def inspect(rows, *, offsets=False):
     """Map archived public_tick --early-sd output without rerunning its scheduler."""
     from .public_tick import describe, plans
@@ -100,14 +122,12 @@ def inspect(rows, *, offsets=False):
             raise ValueError("could not identify the original placement from its saved fields")
         summary = {k: row[k] for k in ("model", "revision", "context", "head_bits",
                    "cart_limit_bytes", "cart_bytes", "streamed_head", "slots", "ms")}
-        try:
-            fit = assign(*matches[0], limit=row["cart_limit_bytes"], slots=row["slots"])
-        except InsufficientCartCapacity as exc:
-            results.append(dict(summary, bank_bytes=bank, placed=False, reason=str(exc)))
-        else:
-            if not offsets:
-                del fit["offsets"]
-            results.append(dict(summary, placed=True, **fit))
+        fit = placement(*matches[0], limit=row["cart_limit_bytes"], slots=row["slots"], offsets=offsets)
+        if "slot_plan" in row:
+            for key, value in dict(fit, slots=row["slots"]).items():
+                if key != "offsets" and row["slot_plan"].get(key) != value:
+                    raise ValueError(f"saved cart placement differs at {key}")
+        results.append(dict(summary, **fit))
     return results
 
 

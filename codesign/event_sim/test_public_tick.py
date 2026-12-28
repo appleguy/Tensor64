@@ -1,15 +1,116 @@
 """Composition tests for graph, placement and full warm decode."""
 from importlib.util import find_spec
+import json
+from pathlib import Path
+import subprocess
+import sys
 import unittest
 
+from .cart_regions import SPLIT, USB
 from .cart_schedule import CART, RAM, RESOURCES, refills
-from .projection_tick import lower
+from .projection_tick import Stage, lower
 from .public_replay import recover
-from .public_tick import compare, describe, deserialize, issue_program, plans, serialize
+from .public_tick import compare, describe, deserialize, issue_program, plans, serialize, slot_plan
 from .resource_dag import schedule_tasks
 
 
-@unittest.skipUnless(find_spec("onnx"), "install ONNX")
+class PublicCLITest(unittest.TestCase):
+    def cli(self, *args, data="", error=None):
+        proc = subprocess.run([sys.executable, "-B", "-m", "codesign.event_sim.public_tick", *args],
+                              cwd=Path(__file__).resolve().parents[2], input=data,
+                              capture_output=True, text=True)
+        if error:
+            self.assertEqual(proc.returncode, 2, proc.stderr)
+            self.assertIn(error, proc.stderr)
+            self.assertFalse(proc.stdout)
+        else:
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            return json.loads(proc.stdout)
+
+    def test_options_are_never_silently_ignored(self):
+        self.cli("--slots", "1", "2", "3", "--slot-kib", "128", "--ring-kib", "256",
+                 "--sd-mb-s", "12", "--cart-kib", "57344", error="--early-sd to apply")
+        self.cli("--sd-no-overlap", error="--early-sd to apply --sd-no-overlap")
+        self.cli("--prepare", "--early-sd", error="placement rows only")
+        self.cli("--prepared", "--models", "smol", error="already select graphs")
+        self.cli("--extract", "--include-traces", error="before --extract")
+        self.cli("--extract", error="--extract requires --trace-dir")
+        self.cli("--extract", "--trace-dir", ".", data="[{}]", error="no trace to export")
+        self.cli("--early-sd", "--slots", "0", error="--slots must be in")
+        self.cli("--early-sd", "--sd-job-kib", "129", error="--sd-job-kib must be in")
+
+    def test_slots_follow_live_resources(self):
+        page = 128 << 10
+        uploads = {str(i): dict(size=page, weight="w", address_ready=None) for i in range(80)}
+        params = dict(fixed=0, lookup=0, stream_head=True, bank=page,
+                      cart_limit=SPLIT, job_bytes=page, requested=None)
+        menu = slot_plan(uploads, **params)
+        self.assertEqual(menu["counts"][-1], 63)
+        self.assertEqual(menu["counts"][:3], [1, 2, 3])
+        self.assertLessEqual(len(menu["counts"]), 5)
+        self.assertFalse(menu["exhaustive"])
+        params.update(job_bytes=page//4)
+        self.assertEqual(slot_plan(uploads, **params)["counts"][-1], 15)
+        params.update(fixed=USB-6*page, lookup=page)
+        self.assertEqual(slot_plan(uploads, **params)["counts"][-1], 5)
+        params.update(requested=[2, 4, 6])
+        named = slot_plan(uploads, **params)
+        self.assertEqual(named["counts"], [2, 4])
+        self.assertEqual(named["rejected"], {6: ["below_usb"]})
+
+    @staticmethod
+    def fixture():
+        """Nine synthetic 512-square projections. No ONNX or model file."""
+        import networkx as nx
+        graph = nx.DiGraph(format="onnx", revision="fixture", context=128, head_bits=4,
+                           outputs={"logits": ("p8", 0)})
+        graph.add_node("lookup", op="Gather", domain="")
+        prev = "lookup"
+        for i in range(9):
+            node, weight = f"p{i}", f"w{i}"
+            graph.add_node(weight, op="Initializer", shape=[512, 512],
+                           tensor=weight if i < 8 else "vocab")
+            graph.add_node(node, op="Gemm", attrs={"transB": 1}, domain="")
+            graph.add_edge(prev, node, shape=[1, 512], slot=0)
+            graph.add_edge(weight, node, slot=1)
+            prev = node
+        memory = dict(rdram_bytes=512 << 10, cart_fixed_bytes=(256 << 10)+4, lookup_pi_bytes=512)
+        return next(serialize([("fixture", graph, {"lookup": [Stage("read", "pi", 1)]}, memory)]))
+
+    @unittest.skipUnless(find_spec("networkx"), "prepared graph needs NetworkX")
+    def test_prepared_placement_and_named_controls(self):
+        data = self.fixture()
+        early = ("--prepared", "--early-sd", "--cart-kib", "1024", "--slot-kib", "128")
+        rows = self.cli(*early, data=data)
+        self.assertEqual([r["slots"] for r in rows if not r["streamed_head"]], [1, 2, 3, 4])
+        self.assertEqual([r["slots"] for r in rows if r["streamed_head"]], [1, 2, 3, 4, 5])
+        for row in rows:
+            self.assertTrue(row["slot_plan"]["placed"])
+            self.assertEqual(len(row["slot_plan"]["stage_bases"]), row["slots"])
+            self.assertLessEqual(row["peak_cart_slots"], row["slots"])
+            self.assertEqual(row["slot_plan"]["alignment_bytes"], 4)
+            self.assertEqual(row["slot_plan"]["placement_bytes"], row["cart_bytes"] + 4)
+            self.assertLessEqual(row["slot_plan"]["placement_bytes"], 1024 << 10)
+            self.assertEqual(row["reserved_staging_bytes"], row["slots"] * (128 << 10))
+        named = self.cli(*early, "--slots", "2", "4", "--ring-kib", "256", "--sd-release", "full",
+                         "--sd-no-overlap", "--sd-command-us", "0", data=data)
+        self.assertEqual([row["slots"] for row in named], [2, 4, 2, 4])
+        for row in named:
+            self.assertEqual(row["ring_bytes"], 256 << 10)
+            self.assertFalse(row["policy"]["prefix"])
+            self.assertFalse(row["policy"]["overlap"])
+            self.assertEqual(row["policy"]["command_us"], 0)
+            self.assertEqual(row["slot_plan"]["requested"], [2, 4])
+        self.cli(*early, "--slots", "6", data=data, error="no feasible placement")
+        resident, resident_split = self.cli("--prepared", "--early-sd", data=data)
+        self.assertEqual((resident["slots"], resident_split["slots"]), (0, 0))
+        self.cli("--prepared", "--early-sd", "--slots", "2", data=data, error="resident placements")
+        ordinary = self.cli("--prepared", data=data)
+        self.assertEqual({r["mode"] for r in ordinary}, {"isolated_serial", "concurrent"})
+        self.assertTrue(all("slot_plan" not in r for r in ordinary))
+
+
+@unittest.skipUnless(find_spec("onnx") and find_spec("networkx"), "install ONNX and NetworkX")
 class PublicScheduleTest(unittest.TestCase):
     def test_graph_coverage_and_abi_extensions(self):
         for model, count, rows, cols in (("smol", 211, 49152, 576), ("klm", 285, 4224, 512),
