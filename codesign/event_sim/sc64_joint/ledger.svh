@@ -1,7 +1,7 @@
 // A layer uses a real modulo-64 ring and four ranks sharing scratch space.
 // Only PI status reads and previously joined bytes can release more work.
 int ld_rank[0:RP_MAX-1], ld_off[0:RP_MAX-1], ld_want[0:RP_MAX-1];
-int ld_ack[0:3], ld_sent, ld_primed, ld_action, ld_reads, ld_catchup;
+int ld_ack[0:4], ld_sent, ld_primed, ld_action, ld_reads, ld_catchup;
 int ld_poll_width, ld_interval, ld_posted;
 bit ld_fixed;
 
@@ -59,7 +59,7 @@ task ledger_suite;
     int f,n,events,bundle,delay,price,expected,total,tail_ticks;
     int kind,item,gap,span,need,p,q,gate0,gate1,gate2,gate3;
     int start_at,wire_at,wire_end,first_stops,first_cmds;
-    int prior,iteration,prefix,break_after;
+    int prior,iteration,prefix,break_after,early_count;
     if (!$value$plusargs("LD=%s", fname)) $fatal(1,"missing layer");
     f = $fopen(fname,"r");
     if (!f) $fatal(1,"unreadable layer");
@@ -69,6 +69,9 @@ task ledger_suite;
     if (!$value$plusargs("BREAK_AFTER=%d",break_after)) break_after=-1;
     if (break_after < -1 || break_after>=rp_n-1 || (break_after>=0 && follow_mode!=4))
         $fatal(1,"invalid continuation control");
+    if (!$value$plusargs("EARLY=%d",early_count)) early_count=0;
+    if (early_count < 0 || early_count>8 || early_count>=rp_n)
+        $fatal(1,"invalid number of early jobs");
     if (n != 7 || ld_primed < 0 || ld_primed > 63 || rp_n < 1 || rp_n > 44 ||
         rp_count < 1 || rp_count > RP_MAX || events < rp_count || events > 20000 ||
         ld_interval < 1 || ld_poll_width < 1 || !(follow_mode inside {0,4}) ||
@@ -80,7 +83,7 @@ task ledger_suite;
     pw32(32'h1fff_0050, 32'h5353);
     tail_ticks = cyc-prior;
     // Align the starting ring position via isolated, ordinary CMD17s.
-    // This does not simulate the guest's earlier layer or the early fill.
+    // With a leading list the cursor here is the start of that list.
     if (ld_primed) begin
         for (int j=0;j<ld_primed;j++) begin
             lba_[j] = 800000+2*j; cnt_[j] = 1;
@@ -107,12 +110,15 @@ task ledger_suite;
     for (int i=0;i<rp_count;i++) begin
         n=$fscanf(f,"%d %d %d %d %d %d %d %d",rp_addr[i],rp_bytes[i],rp_need[i],rp_src[i],
                   ld_rank[i],ld_off[i],ld_want[i],prefix);
-        if (n != 8 || rp_need[i]<0 || rp_need[i]>rp_n || ld_rank[i]<0 || ld_rank[i]>3 ||
+        if (n != 8 || rp_need[i]<0 || rp_need[i]>rp_n || ld_rank[i]<0 || ld_rank[i]>4 ||
+                (ld_rank[i]==4 && (!early_count || rp_need[i] || prefix!=1)) ||
+                (ld_rank[i]<4 && rp_need[i]<early_count) || prefix<0 || prefix>2 ||
                 rp_bytes[i]<=0 || rp_bytes[i]%8 || rp_addr[i]%8 || rp_addr[i]<0 ||
                 rp_addr[i]+rp_bytes[i] > 'h4000000 || rp_addr[i]%131072+rp_bytes[i]>131072)
             $fatal(1,"invalid PI geometry %0d",i);
         expected += rp_bytes[i];
-        if (prefix)
+        // 0 = cold, 1 = previously resident, 2 = supplied by this early SD list.
+        if (prefix == 1)
             for (int k=0;k<rp_bytes[i];k+=2) ram.mem[(rp_addr[i]+k)/2]=rp_pattern(rp_src[i]+k);
     end
     card.use_service = 1;
@@ -170,7 +176,8 @@ task ledger_suite;
                 rp_in=0; wire_end=cyc-rp_origin;
                 ld_until(start_at+span);
                 ld_until(wire_end+q);
-                ld_join(item);
+                // Projection traffic owns no expert ACK bytes.
+                if (ld_rank[item] != 4) ld_join(item);
                 ld_reads++;
                 $display("LPI,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",ld_action,
                     item,rp_seen,start_at,wire_at,rp_first_tick,wire_end,cyc-rp_origin,rp_floor,
@@ -198,7 +205,7 @@ task ledger_suite;
         rp_tx != rp_n || rp_last_hw != rp_n || rp_byte || rp_rx_byte || rp_ac_byte ||
         rp_rx_job != rp_n || rp_ac_job != rp_n || rp_visits*16 != total || nread*2 != expected ||
         rp_oe || rp_underflow || card.illegal || card.crcerr || rp_wrong || nbad ||
-        ld_sent != rp_n || ld_reads != rp_count || ld_posted != 7 ||
+        ld_sent != rp_n || ld_reads != rp_count || ld_posted != (early_count ? 8 : 7) ||
         card.stops-first_stops+joins != rp_n || card.cmds-first_cmds != 2*(card.stops-first_stops) ||
         dut.sd_list_inst.error || dut.collect_pending || dut.sd_dma_scb.busy || dut.sd_scb.dat_busy ||
         dut.sd_scb.clock_stop || dut.sd_list_inst.carried) $fatal(1,"invalid layer completion");

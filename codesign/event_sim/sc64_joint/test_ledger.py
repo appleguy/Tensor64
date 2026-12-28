@@ -6,6 +6,7 @@ from unittest.mock import patch
 from . import ledger_score
 from .advance import equal_work, edges
 from .rank_order import table_order, boundary, compare, ranges
+from .prefetch import owner, quiet
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import bind, ticks
@@ -157,6 +158,29 @@ class LedgerTests(unittest.TestCase):
         b = dict(a, joined=-10000)
         self.assertAlmostEqual(compare(a, b, 512)["net_us"], -100+512/46.875)
         self.assertEqual(compare(a, b, 0)["net_us"], -100)
+
+    def test_early_bytes_have_one_source(self):
+        jobs = [(1024,111,0), (2048,256,131072)]
+        self.assertEqual(owner(256, 28160, 1024*512+256, 1, jobs), 2)
+        self.assertEqual(owner(300000, 128, 0, 1, jobs), 1)
+        self.assertEqual(owner(300000, 128, 0, 0, jobs), 0)
+        for start, addr, existing in [(256,1234,1), (56576,1024*512+56576,1), (0,1024*512,0)]:
+            with self.assertRaises(ValueError):
+                owner(start, 512, addr, existing, jobs)
+
+    def test_quiet_keeps_poll_deadline_and_expert_read(self):
+        layer = bind(tiny(), 2)
+        z = (0,)*4
+        body = (0, 128, 0, 0, 4, 0, 0, 1)
+        example = replace(layer, early=1, fragments=(body, layer.fragments[0]),
+                          actions=((0,0,0,500,0,1,0,*z), (3,0,25,200,0,0,0,*z),
+                                   (2,0,50,333,1,1,50,*z), (3,1,0,200,1,0,0,*z)),
+                          reference=((0,500), (525,725), (775,1108), (1108,1308)))
+        control = quiet(example)
+        self.assertEqual(control.reference[1], (775,1108))
+        self.assertEqual(control.actions[1][2:7], (275,333,1,1,275))
+        self.assertEqual(control.fragments, (layer.fragments[0],))
+        self.assertEqual(control.actions[2][1], 0)
 
     def test_reject_misordered_status(self):
         data = tiny()

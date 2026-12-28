@@ -41,9 +41,15 @@ def reduce_layer(layer, mode, text, break_after=None):
     for i, (r, d) in enumerate(zip(first_rx, sd, strict=True)):
         check(i == r["index"] and 0 <= r["rx_first"] <= d["first"], "invalid first RX")
         d["rx_first"] = r["rx_first"]
+    projection_bytes = sum(p[1] for p in layer.fragments if p[4] == 4)
+    if layer.early:
+        check(posts[0]["tail"] == layer.early and posts[1]["seen"] == layer.early and
+              all(p["seen"] == 0 and p["ack"] == 0 for p, f in zip(pi, layer.fragments)
+                  if f[4] == 4), "unfenced early publication")
     check(begin["requests"] == len(pi) and begin["jobs"] == len(sd) and
           end["visits"] == sum(w[1]*32 for w in layer.descriptors) and
-          end["words"]*2 == 4*layer.bundle and end["posts"] == len(posts) == 7 and
+          end["words"]*2 == 4*layer.bundle+projection_bytes and
+          end["posts"] == len(posts) == 7+bool(layer.early) and
           end["polls"] == len(polls) and end["joins"] == len(events) and
           end["stops"]+len(events) == len(sd) and end["cmds"] == 2*end["stops"] and
           all(end[k] == 0 for k in ERRORS), "missing data or completion")

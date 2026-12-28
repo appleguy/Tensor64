@@ -38,6 +38,7 @@ class Layer:
     fragments: tuple
     actions: tuple
     reference: tuple
+    early: int = 0
 
     def render(self):
         header = (self.cursor & 63, len(self.descriptors), len(self.fragments),
@@ -178,6 +179,7 @@ def run_layer(build, bank, layer, mode, break_after=None):
     line = shlex.join(["./Vtb_chip", "+DIGEST=/dev/null", "+LIMIT=125000000",
                        "+LD="+path.name, f"+FOLLOW={follow}", f"+RETAIN_PCT={pct}"]
                       + (["+FIXED"] if fixed else [])
+                      + ([f"+EARLY={layer.early}"] if layer.early else [])
                       + ([f"+BREAK_AFTER={break_after}"] if break_after is not None else []))
     log = name+".log"
     cmd = (f"ulimit -c 0; set -C; if test ! -f {log}; then {line} >{log} 2>&1 || exit 1; fi; "
