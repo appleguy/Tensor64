@@ -22,6 +22,7 @@ PINS = {
                 "0f27995d645d1ae182f24e8b80d99d599dd50cb1e67ab266583c8b2efa2a08e1"),
     "span": ("ed096993054a3ef3c5b9649be509edb3e359f7fd8359b0bf01ccd2941309380c",),
     "front": ("ead346793afa52b5d6b9d13aca2b6adb4d436de9926ff5f0f074d212cd2d9c5d",),
+    "short": ("be223b2c00f9fdea6605f598d8b74c12386ece2fd5b6f1b1b6e36cb6821cd3c2",),
 }
 
 
@@ -41,7 +42,7 @@ def questions(panel, sources):
             mixed = panel == "support"
             axis = q["role"] if mixed else who
             location = "near" if axis ^ pos else "far"
-            label = {"near": "later", "far": "earlier"}[location] if panel == "front" else location
+            label = {"near": "later", "far": "earlier"}[location] if panel in ("front", "short") else location
             if key in rows or q.get("position", label) != label:
                 raise ValueError("Duplicate ID or inconsistent position")
             rows[key] = dict(family="mixed" if mixed else "binding",
@@ -72,7 +73,7 @@ def public_pair(name, path, rows):
         rows[k]["arms"][name] = a
 
 
-def relocate(rows, front):
+def relocate(rows, front, *, remove=False):
     """Keep the same question, assignments and facts. Allow new token lengths."""
     if rows.keys() != front.keys():
         raise ValueError("Different relocation IDs")
@@ -80,11 +81,18 @@ def relocate(rows, front):
         before = rows[key]
         first, _, rest = before["prompt"].partition(". ")
         filler, _, second = rest.rpartition(". ")
-        if (not filler or after["prompt"] != f"{filler}. {first}. {second}"
+        expected = f"{first}. {second}" if remove else f"{filler}. {first}. {second}"
+        if (not filler or after["prompt"] != expected
                 or any(after[k] != before[k] for k in ("qid", "assignment", "order", "location", "answer"))):
             raise ValueError("Expected only the unchanged filler to move")
         after["arms"] = before["arms"]
     return front
+
+
+def placement_control(name):
+    if name.endswith("-short"):
+        return name.removesuffix("-short") + "-front"
+    return "klm-base" if name == "klm-base-front" else name.removesuffix("-front") + "-mixed"
 
 
 def placement_changes(rows, before, after):
@@ -102,15 +110,15 @@ def placement_changes(rows, before, after):
 
 
 def add_klm(name, paths, rows, panel):
-    limit = 12 if panel in ("span", "front") else 40
-    if name in ("klm-base", "klm-base-front", "klm-suffix"):
+    limit = 12 if panel in ("span", "front", "short") else 40
+    if name in ("klm-base", "klm-base-front", "klm-base-short", "klm-suffix"):
         items = json.loads(paths[0].read_bytes())
         found = {r["id"]: r for r in items if r["id"] in rows}
         if found.keys() != rows.keys() or len({r["id"] for r in items}) != len(items):
             raise ValueError("Incomplete or duplicate public KLM replies")
         answers = {}
         for k, r in found.items():
-            if name in ("klm-base", "klm-base-front"):
+            if name != "klm-suffix":
                 rows[k]["klm_start"] = r["prompt_ids"], r["ids"]
                 answers[k] = public(dict(r, mode="base"), cap=limit)
             else:
@@ -134,7 +142,7 @@ def add_klm(name, paths, rows, panel):
                 raise ValueError("Inconsistent native score")
             if part["panel_sha256"] != PINS[panel][order]:
                 raise ValueError("Mismatched native panel")
-            if panel in ("span", "front") and part["attention_window"] != ("full" if name.endswith("-full") else "mixed96"):
+            if limit == 12 and part["attention_window"] != ("full" if name.endswith("-full") else "mixed96"):
                 raise ValueError("Wrong span mask")
             for r in part["records"]:
                 k = f"binding-{order}-" + r["id"] if panel == "binding" else r["id"]
@@ -145,10 +153,10 @@ def add_klm(name, paths, rows, panel):
                         or not 0 < length <= limit or (end == "cap" and length != limit)):
                     raise ValueError("Invalid prompt, answer or termination")
                 answers[k] = record(r["prompt_tokens"], length, end, r["text"])
-                if panel == "span":
+                if limit == 12:
                     answers[k]["span_identity"] = ids
-                elif panel == "front":
-                    original = rows[k]["arms"].get(name.removesuffix("-front") + "-mixed", {})
+                if panel in ("front", "short"):
+                    original = rows[k]["arms"].get(placement_control(name), {})
                     if original.get("span_identity") != ids:
                         raise ValueError("Expected a matching mixed-window checkpoint before relocation")
         if answers.keys() != rows.keys():
@@ -190,7 +198,7 @@ def position_counts(rows, decisions, name):
             label = ("both" if positions["near"] and positions["far"] else
                      "near_only" if positions["near"] else "far_only" if positions["far"] else "neither")
             counts["location_pair_" + label] += 1
-    if name.endswith("-front"):
+    if name.endswith(("-front", "-short")):
         return {k.replace("far", "earlier").replace("near", "later"): v for k, v in counts.items()}
     return dict(counts)
 
@@ -226,9 +234,9 @@ def results(rows, decisions, control):
     before = claims(control)
     for name in models:
         stats[name].update(position_counts(rows, decisions, name))
-        if name.endswith("-front"):
+        if name.endswith(("-front", "-short")):
             # Shared blind rounds can contain multiple models. Compare each to its own original.
-            baseline = "klm-base" if name == "klm-base-front" else name.removesuffix("-front") + "-mixed"
+            baseline = placement_control(name)
             if baseline not in models:
                 raise ValueError("Missing original arm for " + name)
             stats[name]["placement_control"] = baseline
@@ -244,17 +252,19 @@ def results(rows, decisions, control):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("panel", choices=tuple(k for k in PINS if k != "front"))
+    p.add_argument("panel", choices=("support", "binding", "span"))
     p.add_argument("questions", type=Path, nargs="+")
     p.add_argument("--arm", action="append", required=True)
     p.add_argument("--grades", action="append", default=[])
     p.add_argument("--control")
     p.add_argument("--front-panel", type=Path, help="Append relocated arms named *-front after span controls")
+    p.add_argument("--short-panel", type=Path, help="Append *-short after the same model's *-front arm")
     price_option(p)
     p.add_argument("--visible", metavar="MODEL", help="Separate diagnostic for capped visible fragments")
     p.add_argument("--fragments", type=Path, help="Capped visible grades for the control, separate from stops")
     args = p.parse_args()
     rows = questions(args.panel, args.questions)
+    original = rows
     panel = args.panel
     rounds = dict(s.split("=", 1) for s in args.grades)
     notes = {}
@@ -267,8 +277,14 @@ def main():
                 p.error("Missing --front-panel")
             rows = relocate(rows, questions("front", [args.front_panel]))
             panel = "front"
-        if name.endswith("-front") != (panel == "front"):
-            p.error("List the original controls before the relocated arms")
+        if name.endswith("-short") and panel == "front":
+            if not args.short_panel:
+                p.error("Missing --short-panel")
+            # All arms share their answer dictionary, but prompt lengths are placement-specific.
+            rows = relocate(original, questions("short", [args.short_panel]), remove=True)
+            panel = "short"
+        if name.endswith("-front") != (panel == "front") or name.endswith("-short") != (panel == "short"):
+            p.error("List the original, front and short arms in order")
         if ((name in ("haidass", "v6", "direct") and args.panel == "support")
                 or (name == "haidass" and args.panel == "binding")):
             public_pair(name, Path(value), rows)

@@ -23,6 +23,10 @@ class TestAttentionReview(unittest.TestCase):
             relocate({1: before}, {1: dict(after, prompt=after["prompt"].replace("tea", "milk"))})
         with self.assertRaises(ValueError):
             relocate({1: before}, {1: dict(after, answer="tea")})
+        short = dict(after, prompt="A has rice. B has tea.\nQuestion: A?")
+        self.assertEqual(relocate({1: before}, {1: short}, remove=True)[1]["arms"], before["arms"])
+        with self.assertRaises(ValueError):
+            relocate({1: before}, {1: after}, remove=True)
 
     def test_fixed_value_and_true_assignment_are_distinct(self):
         rows = {}
@@ -53,6 +57,11 @@ class TestAttentionReview(unittest.TestCase):
         self.assertEqual(result["front"]["earlier"], 4)
         self.assertEqual(result["placement"]["earlier"]["gains"], 2)
         self.assertEqual(result["placement"]["earlier_minus_later_net"], 0)
+        short = dict(relocated, panel_sha256=PINS["short"][0])
+        shortened = compare_placement(rows, relocated, short, public=True, remove=True)
+        self.assertEqual(shortened["front"], shortened["short"])
+        with self.assertRaises(ValueError):
+            compare_placement(rows, control, short, public=True, remove=True)
         with self.assertRaises(ValueError):
             compare_placement(rows, control, relocated)
         with self.assertRaises(ValueError):
@@ -73,10 +82,12 @@ class TestAttentionReview(unittest.TestCase):
                     rows[who, swap, order] = dict(qid=(0, who), assignment=swap, order=order,
                                                  location=("far", "near")[who ^ order], family="binding",
                                                  answer="red", arms={"klm-base": good, "s5-mixed": bad,
-                                                 "klm-base-front": good, "s5-front": good})
+                                                 "klm-base-front": good, "s5-front": good, "s5-short": bad})
         r = results(rows, known(rows, {}), "klm-base")
         self.assertEqual(r["s5-front"]["placement"]["earlier"]["gains"], 4)
         self.assertEqual(r["klm-base-front"]["placement"]["earlier"]["gains"], 0)
+        self.assertEqual(r["s5-short"]["placement_control"], "s5-front")
+        self.assertEqual(r["s5-short"]["placement"]["later"]["losses"], 4)
 
     def test_live_price_counts_cap_and_stop_once(self):
         curve = {"decode_ms": {str(i): i for i in range(1, 129)},
