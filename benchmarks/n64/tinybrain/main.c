@@ -123,6 +123,9 @@ int main(void)
     console_render();
     debugf("TB_ROM,context=%d,prompts=%d/%d,bytes=%u\n",
            TB_CONTEXT, TB_PROMPT_COUNT, TB_MIRROR_COUNT, (unsigned)TB_GGUF_BYTES);
+#ifdef TB_HEAD_CACHE
+    debugf("TB_CACHE,head=220..249,after_prompt=214..219\n");
+#endif
     if (get_memory_size() < EXPANDED_MEMORY)
         fail("Memory", "An Expansion Pak is required");
     heap_sample("boot");

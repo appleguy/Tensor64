@@ -171,7 +171,20 @@ struct token_state {
         } ffn;
     };
 };
-static struct token_state tile[TILE];
+static _Alignas(16) struct token_state tile[TILE];
+#ifdef TB_HEAD_CACHE
+/* Only the final vocabulary scan uses this cache. Its immutable suffix lasts
+ * until the next model bind. Rows 1..31 belong to the prompt until the last
+ * residual has moved to row 0. Each extent has room for its boundary sector. */
+enum { HEAD_ROWS = 128, HEAD_BANDS = TB_VOCAB / HEAD_ROWS,
+       KEEP_BANDS = 30, REUSE_BANDS = 6 };
+static _Alignas(16) uint8_t suffix[KEEP_BANDS * BAND + SECTOR];
+static int suffix_ready, reuse_ready;
+_Static_assert(TB_VOCAB == HEAD_BANDS * HEAD_ROWS && HEAD_BANDS == 250,
+               "head layout changed");
+_Static_assert((TILE - 1) * sizeof(tile[0]) >= REUSE_BANDS * BAND + SECTOR &&
+               sizeof(tile[0]) % 16 == 0, "expired prompt rows must fit aligned reads");
+#endif
 static float scores[TB_CONTEXT];
 static float phase_cos[DIM / 2], phase_sin[DIM / 2], frequency[DIM / 2];
 
@@ -229,8 +242,12 @@ static int project(uint32_t offset, int cols, int rows,
      * boundary sector for the next band so each large read is aligned
      * and contiguous. Never ask the backend for padding past EOF. */
     const unsigned skip = offset % SECTOR;
-    unsigned retained = 0;
+    const uint8_t *boundary = NULL;
     offset -= skip;
+#ifdef TB_HEAD_CACHE
+    const int head = count == 1 && !jobs[0].out && cols == D &&
+                     rows == TB_VOCAB && offset + skip == table;
+#endif
     int best = -1;
     float maximum = 0;
     for (int base = 0; base < rows;) {
@@ -239,11 +256,29 @@ static int project(uint32_t offset, int cols, int rows,
         unsigned bytes = n * stride;
         unsigned span = (skip + bytes + SECTOR - 1) / SECTOR * SECTOR;
         if (span > TB_GGUF_BYTES - offset) span = TB_GGUF_BYTES - offset;
-        if (span < skip + bytes ||
-            tb_read(offset + retained, buffer + retained, span - retained))
-            return fail("Short projection band");
+        if (span < skip + bytes) return fail("Short projection band");
+        uint8_t *data = buffer;
+        int hit = 0;
+#ifdef TB_HEAD_CACHE
+        if (head && base >= (HEAD_BANDS - KEEP_BANDS - REUSE_BANDS) * HEAD_ROWS) {
+            int band = base / HEAD_ROWS - (HEAD_BANDS - KEEP_BANDS);
+            if (band >= 0) {
+                data = suffix + band * BAND;
+                hit = suffix_ready;
+            } else {
+                data = (uint8_t *)&tile + sizeof(tile[0]) + (band + REUSE_BANDS) * BAND;
+                hit = reuse_ready;
+            }
+        }
+#endif
+        if (!hit) {
+            unsigned retained = boundary ? SECTOR : 0;
+            if (boundary && boundary != data) memcpy(data, boundary, SECTOR);
+            if (tb_read(offset + retained, data + retained, span - retained))
+                return fail("Short projection band");
+        }
         for (int j = 0; j < n; ++j) {
-            const uint8_t *row = buffer + skip + j * stride;
+            const uint8_t *row = data + skip + j * stride;
             for (int t = 0; t < count; ++t) {
                 float y = dot(row, jobs[t].in, cols);
 #ifdef TB_CAPTURE_LOGIT
@@ -258,11 +293,11 @@ static int project(uint32_t offset, int cols, int rows,
         }
         offset += bytes;
         base += n;
-        if (base < rows && skip) {
-            retained = SECTOR;
-            memcpy(buffer, buffer + BAND, SECTOR);
-        }
+        if (base < rows && skip) boundary = data + BAND;
     }
+#ifdef TB_HEAD_CACHE
+    if (head) suffix_ready = reuse_ready = 1;
+#endif
     return jobs[0].out ? 0 : best;
 }
 
@@ -424,10 +459,16 @@ static int mix(int layer, int count) {
 void tb_reset(void) {
     /* All positions through the new cursor are written before use. */
     position = 0;
+#ifdef TB_HEAD_CACHE
+    reuse_ready = 0;
+#endif
     if (initialized) error = NULL;
 }
 
 int tb_init(tb_reader read_at) {
+#ifdef TB_HEAD_CACHE
+    suffix_ready = reuse_ready = 0;
+#endif
     reader = read_at;
     initialized = 0;
     error = NULL;
@@ -444,6 +485,9 @@ static int forward(const int *ids, int count, int predict) {
     if (!ids || count < 1) return fail("Invalid prompt");
     /* Predicting the next ID needs a position beyond the consumed input. */
     if (count > TB_CONTEXT - position - predict) return fail("Context exhausted");
+#ifdef TB_HEAD_CACHE
+    if (count > 1) reuse_ready = 0;
+#endif
     for (int i = 0; i < count; ++i)
         if (ids[i] < 0 || ids[i] >= TB_VOCAB) return fail("Invalid token ID");
     int n;

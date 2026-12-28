@@ -24,6 +24,13 @@ CPPFLAGS += -I$(CORE_DIR) -DTB_N64 -DTB_CONTEXT=$(TB_CONTEXT) '-DTB_MODEL_PATH="
 all: tinybrain.z64
 
 $(BUILD_DIR)/tinybrain.elf: $(addprefix $(BUILD_DIR)/,main.o sd_reader.o tinybrain.o vocab.o)
+$(BUILD_DIR)/headcache.elf: $(addprefix $(BUILD_DIR)/,main_cache.o sd_reader.o headcache.o vocab.o)
+
+$(BUILD_DIR)/main_cache.o: $(SOURCE_DIR)/main.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/prompts.h
+$(BUILD_DIR)/headcache.o: $(CORE_DIR)/tinybrain.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/vocab.h
+$(BUILD_DIR)/main_cache.o $(BUILD_DIR)/headcache.o:
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DTB_HEAD_CACHE -c $< -o $@
 
 $(BUILD_DIR)/main.o: $(SOURCE_DIR)/main.c $(CORE_DIR)/tinybrain.h $(CORE_DIR)/prompts.h
 $(BUILD_DIR)/sd_reader.o: $(SOURCE_DIR)/sd_reader.c $(SOURCE_DIR)/sd_reader.h $(SOURCE_DIR)/sectors.h

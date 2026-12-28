@@ -59,6 +59,27 @@ the first prediction and at the end. The break includes allocator slack.
   token. This first version performs synchronous I/O and CPU arithmetic.
   It has no RSP kernels, cartridge weight cache or measured hardware latency.
 
+## Optional RDRAM cache
+
+Build `make headcache.z64` to retain vocabulary bands 220–249 between
+predictions and prompts. Bands 214–219 occupy prompt rows 1–31 only
+after the final prompt residual has moved to row 0. A reset or multi-token
+input releases those rows. A new model invalidates both regions. The
+cold scan fills each region from the ordinary aligned reads. Each region
+reserves one extra sector for an unaligned table start. This layout
+does not use the cart cache or change the sequence of FP32 dots.
+
+The host command `python3 -B compare_head_cache.py` uses the pinned
+Flux model to compare both prompts in one process per build. It checks
+every generated ID, reply byte and sector delta. A separate synthetic
+reader tests both aligned and unaligned source offsets, all 32,000 logits
+and interrupted fills.
+
+```sh
+cc -std=c11 -O2 -fsanitize=address,undefined test_head_cache.c vocab.c -lm -o test-cache
+./test-cache
+```
+
 ## Reproduce the checks
 
 Build the host decoder with an ordinary C11 compiler. The default run uses
