@@ -97,6 +97,9 @@ struct Model {
 };
 
 static int top(const float *x) { return int(std::max_element(x, x+vocab)-x); }
+static inline std::string chat_prompt(const std::string &question) {
+    return " <|user|>\n"+question+"\n<|end|>\n<|assistant|>\n";
+}
 #ifndef T64_WEIGHT_MODEL_ONLY
 static int trace(const char *path, int bits, const std::string &inputs) {
     std::istringstream data(inputs);
@@ -160,7 +163,7 @@ static int sweep(int count, char **paths, const char *prefill = "") {
     std::string name, question;
     while (std::getline(std::cin, name, '\t') && std::getline(std::cin, question)) {
         // A supplied assistant prefix consumes prompt space, never generated IDs.
-        auto text=" <|user|>\n"+question+"\n<|end|>\n<|assistant|>\n"+prefill;
+        auto text=chat_prompt(question)+prefill;
         IDs prompt(cap);
         for (auto &m:models) {
             IDs ids(cap);

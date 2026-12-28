@@ -103,6 +103,8 @@ struct Compare : Routes {
         if (w->type==GGML_TYPE_Q6_K) { ++q6; return; }
         const auto it=weights.rows.find(w->name);
         assert(w->type==GGML_TYPE_Q4_K && it!=weights.rows.end());
+        int layer=-1;
+        assert(std::sscanf(w->name,"blk.%d.",&layer)==1 && layer>=0 && layer<12);
         if (!seen.insert(w->name).second) std::abort();
         ++calls;
         const int n=w->ne[0], m=w->ne[1], experts=which->ne[0], tokens=which->ne[1];
@@ -122,7 +124,7 @@ struct Compare : Routes {
             }
             for (int j=0; j<experts; ++j) {
                 const int e=((int32_t *)((char *)which->data + which->nb[1]*i))[j];
-                assert(e>=0 && e<24);
+                assert(e>=0 && e<24 && e==ids[i*48+4*layer+j]);
                 const auto *row=it->second+size_t(e)*m*(n/256);
                 auto *dst=(float *)((char *)out->data+out->nb[2]*i+out->nb[1]*j);
                 for (int r=0;r<m;++r) {
@@ -187,7 +189,8 @@ int main(int argc,char **argv) {
     assert(argc==3);
     const bool probe=std::string(argv[2])=="probe";
     const bool direct=std::string(argv[2])=="direct";
-    const bool requests=direct || std::string(argv[2])=="requests";
+    const bool routed=std::string(argv[2])=="request-routes";
+    const bool requests=direct || routed || std::string(argv[2])=="requests";
     llama_backend_init();
     test_terms();
     {
@@ -202,7 +205,7 @@ int main(int argc,char **argv) {
             if (requests) {
                 std::string question;
                 if (std::cin.get()!='\t' || !std::getline(std::cin,question) || question.empty()) return 3;
-                const auto text=" <|user|>\n"+question+"\n<|end|>\n<|assistant|>\n";
+                const auto text=chat_prompt(question);
                 prompt.resize(cap);
                 n=llama_tokenize(model.dictionary,text.data(),int(text.size()),prompt.data(),cap,false,true);
                 if (n<1 || n>=cap) return 4;
@@ -231,7 +234,7 @@ int main(int argc,char **argv) {
                         if (j!=think && logits[j]>logits[predicted]) predicted=j;
                 }
                 state.check();
-                if ((!requests && id[0]=='R') || probe) {
+                if (routed || (!requests && id[0]=='R') || probe) {
                     std::printf("STEP\t%s\t%d\t%d\t",id.c_str(),i,predicted);
                     for(size_t j=0;j<state.ids.size();++j) std::printf("%s%d",j?",":"",state.ids[j]);
                     std::putchar('\n');

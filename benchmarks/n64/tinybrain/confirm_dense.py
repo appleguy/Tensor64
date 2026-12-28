@@ -32,9 +32,9 @@ def join(directory, dense_rows):
     return result, questions, archived
 
 
-def compare(rows, decisions):
+def compare(rows, decisions, reference="v8", candidate="dense"):
     stats, correct = {}, {}
-    for model in ("v8", "dense"):
+    for model in (reference, candidate):
         metrics = Counter()
         correct[model] = good = set()
         for k, r in rows.items():
@@ -61,7 +61,7 @@ def compare(rows, decisions):
                 s[group + "_positions_per_useful"] = cost / hits if hits else None
             s[prefix + "_both"] = sum({k + "a", k + "b"} <= good for k in items)
         stats[model] = s
-    gains, losses = correct["dense"] - correct["v8"], correct["v8"] - correct["dense"]
+    gains, losses = correct[candidate] - correct[reference], correct[reference] - correct[candidate]
     deltas = Counter(k[:-1] for k in gains)
     deltas.subtract(k[:-1] for k in losses)
     stats.update(gains=sorted(gains), losses=sorted(losses), paired_p=paired_pvalue(deltas.values()))
