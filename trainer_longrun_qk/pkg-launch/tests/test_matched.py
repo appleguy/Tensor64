@@ -291,6 +291,24 @@ def test_prepare_health_then_append_at_real_ordinals(tmp_path):
     assert review["base_capacity"] == 2 * trained + reserved and review["repeated_rows"] == 0
     progress_review.check(repeat, 8192, 12288)
 
+    # At equal duration, both children take the untouched update 8193.
+    # Only the fresh child needs another 4,095 batches of materialized rows.
+    fresh = tmp_path / "fresh"
+    suffix = geometry(tmp_path / "fresh_rows", trained + reserved, (12288 - 8193) * 64,
+                      resolved["data_sha"])
+    atomic_json(fresh / "next.json", dict(repeated, matched=suffix))
+    longrun.prepare(parent / "arm", fresh / "next.json", fresh)
+    candidate = check_arm(fresh / "arm")["resolved"]
+    assert candidate["data"]["prefix"]["rows"] == trained + reserved
+    assert "repeat_rows" not in candidate["data"]
+    assert candidate["run_id"] != replay["run_id"]
+    assert candidate["lineage"] == replay["lineage"]
+    assert candidate["optimizer"] == replay["optimizer"]
+    assert learning_schedule(None, candidate) == learning_schedule(None, replay)
+    review = progress_review.decide(fresh, 8192)
+    assert review["decision"] == "continue" and review["base_capacity"] == 12288 * 64
+    progress_review.check(fresh, 8192, 12288)
+
 
 def test_resume_klm_pilot_on_same_text(tmp_path):
     from training.fit import learning_schedule
