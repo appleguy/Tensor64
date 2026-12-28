@@ -7,6 +7,15 @@ from .space_evidence import hierarchy, paths, placements, saturation_lost
 
 
 class TestSpace(unittest.TestCase):
+    def test_opt_in_origin_only(self):
+        original = capacity.edits("state-decode-short")
+        option = capacity.edits("state-window-decode-short")
+        changes = option["n64/n64_profiler.sv"]
+        old, new = changes.pop()
+        self.assertEqual(option, original)
+        self.assertIn("13'h0800",old)
+        self.assertIn("(wdata[7:0] == 8'h4B) ? 13'h0400 : 13'h0800",new)
+
     def test_capture_gap(self):
         self.assertEqual(quiet(0)["pads"], 0)
         self.assertEqual(quiet(PAD*15-1)["pads"], 0)

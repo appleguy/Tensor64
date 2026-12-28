@@ -171,7 +171,7 @@ if __name__ == "__main__":
                 sys.exit("Ledger requires --replay")
             if "--follow" not in sys.argv:
                 option = sys.argv[sys.argv.index("--capacity")+1] if "--capacity" in sys.argv else "stock"
-                if option not in ("stock", "state-decode", "state-decode-short") or (
+                if option not in ("stock", "state-decode", "state-decode-short", "state-window-decode-short") or (
                         option=="stock" and "SC64_DQ_PADS" in os.environ):
                     sys.exit("Original list requires stock or the SD-state recorder")
             sys.argv.remove("--ledger")

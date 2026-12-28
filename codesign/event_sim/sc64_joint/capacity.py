@@ -14,7 +14,8 @@ import sys
 
 
 OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
-           "quiet-decode", "quiet-decode-short", "state-decode", "state-decode-short")
+           "quiet-decode", "quiet-decode-short", "state-decode", "state-decode-short",
+           "state-window-decode-short")
 
 
 def edits(option):
@@ -53,6 +54,12 @@ def edits(option):
             on <= wdata[0] && !(wdata[4] || wdata[2]);"""),
             ("lost <= 1'b0;", "lost <= wdata[0] && (wdata[4] || wdata[2]);"),
         ])
+    if option == "state-window-decode-short":
+        # Only this explicit request leases another 2 KiB below 0x1000.
+        # Plain 0x540b, rejected PI controls, disarm and reset keep 0x0800.
+        files["n64/n64_profiler.sv"].append((
+            "            index <= 13'h0800;",
+            "            index <= (wdata[7:0] == 8'h4B) ? 13'h0400 : 13'h0800;"))
     if "decode" in option.split("-"):
         # Decode the SPI byte already consumed on the same edge as reg_read.
         # Subsequent reads in the frame use the incremented address. Neither
@@ -178,6 +185,30 @@ def bench(text, option):
             if text.count(old) != 1:
                 raise ValueError(f"unexpected trace stimulus {old!r}")
             text = text.replace(old, new)
+    if option == "state-window-decode-short":
+        checks.append("""        pwr(32'h1FFE_07FE, 16'ha950);
+        pwr(32'h1FFE_0800, 16'h2833);
+        pw32(32'h1FFF_001C, 32'h540B_0000);
+        prd(32'h1FFF_001C, st);
+        ok("legacy origin and initial marker", st === 16'h8802);
+        pwr(32'h1FFF_001C, 16'h5400);
+        prd(32'h1FFE_0800, h16);
+        ok("legacy leaves lower window alone", h16 === 16'h2833);
+        pwr(32'h1FFF_001C, 16'h544B);
+        prd(32'h1FFF_001C, st);
+        ok("opt-in origin", st === 16'h8400);
+        for (int i=0; i<2600; i++) pwr(32'h1FFF_001E, 16'(i));
+        prd(32'h1FFF_001C, st);
+        ok("opt-in full without loss", st === 16'hB800);
+        pwr(32'h1FFF_001C, 16'h5400);
+        prd(32'h1FFE_07FE, h16);
+        ok("opt-in lower guard", h16 === 16'ha950);
+        prd(32'h1FFE_0802, h16);
+        ok("opt-in first marker", h16 === 0);
+        prd(32'h1FFE_2FFE, h16);
+        ok("opt-in last marker", h16 === 16'd2559);
+        prd(32'h1FFF_001C, st);
+        ok("opt-in disarm restores origin", st === 16'h0800);""")
     if checks:
         before = '        void\'($value$plusargs("TRACE=%d", TRACE));'
         if text.count(before) != 1:
