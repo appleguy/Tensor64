@@ -54,7 +54,17 @@ def execute(source_text, paths, data, workers, extra_fds=(), cxx_flags=()):
         os.close(exe)
 
 
-def run_sweep(src, panel, workers, mixes=(), routes=False):
+def sweep_inputs(paths, mixes, prefill):
+    """Keep the original paired sweep unless continuing one layout from a fixed cue."""
+    if prefill is None:
+        return paths, ["--sweep", *paths.values()]
+    if len(mixes) != 1 or not prefill.strip() or "\x00" in prefill:
+        raise ValueError("A nonempty prefill requires a single mixed layout")
+    name, = mixes
+    return {name: paths[name]}, ["--mixed-prefill", prefill, paths[name]]
+
+
+def run_sweep(src, panel, workers, mixes=(), routes=False, prefill=None):
     folder=Path("/mnt/d/t64/v6-weight-c128-20261227")
     paths={"Q8":MODEL, "Q4":MODEL.with_name(MODEL.name.replace("Q8_0","Q4_K_M")),
            "Q5":folder/"Q5_K_M.gguf","Q6":folder/"Q6_K.gguf",
@@ -93,7 +103,8 @@ def run_sweep(src, panel, workers, mixes=(), routes=False):
                     assert token==saved[name][int(i)][5]
                 print(row)
             return
-        raw=execute(src,["--sweep",*paths.values()],data,workers,handles)
+        paths,argv = sweep_inputs(paths, mixes, prefill)
+        raw=execute(src,argv,data,workers,handles)
     finally:
         for fd in handles:
             os.close(fd)
@@ -118,9 +129,12 @@ def run_sweep(src, panel, workers, mixes=(), routes=False):
                          text=bytes.fromhex(t).decode("utf8","replace"))
         rows[key]=dict(question=panel[key],prompt=prompt,arms=arms)
     assert rows.keys()==panel.keys()
-    print(json.dumps(dict(llama=version,revision=REVISION,cache="f16/f16",cap=128,
-                          hashes=hashes,files={k:p.name if not details else k for k,p in paths.items()},
-                          layouts=details,rows={k:rows[k] for k in panel})))
+    result=dict(llama=version,revision=REVISION,cache="f16/f16",cap=128,
+                hashes=hashes,files={k:p.name if not details else k for k,p in paths.items()},
+                layouts=details,rows={k:rows[k] for k in panel})
+    if prefill is not None:
+        result["assistant_prefill"] = prefill
+    print(json.dumps(result))
 
 
 def run_pair(source_text, questions, check):
@@ -180,10 +194,16 @@ if __name__ == "__main__":
     parser.add_argument("--routes", action="store_true", help="emit Q8 and V8 top-four routes on the capped native panel, matched and free")
     parser.add_argument("--sweep",type=Path,help="key, question, gold TSV for Q8/Q4/Q5/Q6/F16")
     parser.add_argument("--mix",nargs="+",help="mixed weight layouts from weight_mix.py (requires --sweep)")
+    parser.add_argument("--mixed-prefill",help="Supply an assistant prefix for one --mix layout only. "
+                        "Prompt IDs include the prefix. Reply IDs and text contain just the continuation.")
     parser.add_argument("--workers",type=int,choices=range(1,6),default=3)
     parser.add_argument("--review",type=Path,help="show blinded final answers from a saved run")
     parser.add_argument("--key",action="store_true",help="unblind arm order after review")
     args=parser.parse_args()
+    if args.mixed_prefill is not None and (not args.sweep or len(args.mix or []) != 1
+                                          or args.routes or args.review or args.self_test
+                                          or not args.mixed_prefill.strip()):
+        parser.error("--mixed-prefill needs a nonempty cue, --sweep and exactly one --mix layout")
     if args.review:
         review(args.review,args.key)
         sys.exit()
@@ -204,7 +224,7 @@ if __name__ == "__main__":
         payload=driver(shared.__file__)+"\n"+driver(__file__)
         if args.mix:
             payload+="\n"+driver(root/"weight_mix.py")
-        payload+=f"\nrun_sweep({src!r},{panel!r},{args.workers},{args.mix!r})\n"
+        payload+=f"\nrun_sweep({src!r},{panel!r},{args.workers},{args.mix!r},prefill={args.mixed_prefill!r})\n"
     elif args.mix:
         parser.error("use --mix with --sweep")
     py="/mnt/d/t64/lmeval-20261226/venv/bin/python" if args.mix or args.routes else "python3"

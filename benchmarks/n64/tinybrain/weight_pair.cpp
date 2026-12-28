@@ -150,7 +150,7 @@ static void emit_ids(const IDs &ids) {
     std::putchar('\t');
 }
 // All arms see the very same Q8 trajectory before each gets its own free reply.
-static int sweep(int count, char **paths) {
+static int sweep(int count, char **paths, const char *prefill = "") {
     std::vector<std::unique_ptr<Model>> models;
     for (int i=0; i<count; ++i) {
         models.emplace_back(new Model(paths[i]));
@@ -159,7 +159,8 @@ static int sweep(int count, char **paths) {
     }
     std::string name, question;
     while (std::getline(std::cin, name, '\t') && std::getline(std::cin, question)) {
-        auto text=" <|user|>\n"+question+"\n<|end|>\n<|assistant|>\n";
+        // A supplied assistant prefix consumes prompt space, never generated IDs.
+        auto text=" <|user|>\n"+question+"\n<|end|>\n<|assistant|>\n"+prefill;
         IDs prompt(cap);
         for (auto &m:models) {
             IDs ids(cap);
@@ -204,6 +205,12 @@ static int sweep(int count, char **paths) {
     return 0;
 }
 int main(int argc, char **argv) {
+    if (argc==4 && std::strcmp(argv[1],"--mixed-prefill")==0) {
+        llama_backend_init();
+        int result=sweep(1,argv+3,argv[2]);
+        llama_backend_free();
+        return result;
+    }
     if (argc==4 && std::strcmp(argv[1],"--routes")==0) {
         llama_backend_init();
         std::ostringstream data;
