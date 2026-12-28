@@ -199,6 +199,13 @@ def export(result,arm):
             impl["t"]={"t":"table","c":"compiler pair","s":"spaced pair","n":"signed conversion"}[variant]+" · ordered FP32 inputs"
             trace["decode_value"]=result["decode_value"]
         trace["model"]+=" · signed Q6 · expanded Q4 Q/K/O · V "+impl.get(p["value"],p["value"])
+        if "kv_clock" in p:
+            kv=p["kv_clock"]
+            trace["kv_mode"]=kv["mode"]
+            trace["model"]+=" · "+{"r":"FP16 KV","h":"FP16 KV · shared RoPE",
+                "f":"expanded KV","s":"expanded KV · split stores","t":"expanded KV · paired attention"}[kv["mode"]]
+            trace["coverage_note"]+=(" RoPE includes insertion. One CPU reservation covers all grouped "
+                                     "attention operations. Internal stage durations are estimates.")
         trace["coverage_note"]+=(" Full-band CPU/RSP reservations include reduction and internal waits. "
                                 "Physical projection measurements constrain whole calls only.")
     return trace

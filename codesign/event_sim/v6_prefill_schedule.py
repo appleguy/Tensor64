@@ -756,7 +756,8 @@ def _turn(ids, program, reader, model, mode):
             p=model.cost
             host=dict(norm=p["norm"],rope_and_kv=p["rope_kv"],residual_norm=p["residual_norm"],router=p["router"])
             prices=[reader[stop][i]-reader[stop-live_rows][i] for i in range(3)]
-            proj=projection.projection(model.projection_clock,layer,model.pi,rows,live_rows,prices,host)
+            proj=projection.projection(model.projection_clock,layer,model.pi,rows,live_rows,prices,host,
+                                       start_pos=start)
             for term,ticks in proj["wall"].items():
                 c.charge({"softmax":"soft","rope_and_kv":"rope_kv"}.get(term,term),ticks)
             c.stats.update(proj["stats"])

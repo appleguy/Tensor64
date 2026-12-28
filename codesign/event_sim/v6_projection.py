@@ -10,6 +10,7 @@ from math import ceil
 
 from .pi_cuts import pi_cuts
 from .v6_stream_price import PINS
+from . import v6_position_price as position
 
 START = 0x01980000  # virtual origin for band phase, never an issued address
 RETAIN_END = 0x01900000
@@ -199,7 +200,7 @@ def color_pages(rows):
 
 
 def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=False,
-               emit=False, long_first=None, block_wire=False):
+               emit=False, long_first=None, block_wire=False, start_pos=None):
     """At most one issued PI. Poll only at CPU boundaries. Full bands fence reuse.
 
     During prefill each weight band serves all active rows. Q and O can
@@ -210,6 +211,9 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
         raise ValueError("invalid projection request")
     if (lift and not qrows) or (not qrows and any(attention)):
         raise ValueError("missing live query")
+    kv=cal.get("kv_clock")
+    if kv:
+        insert,attention=position.window(kv,layer,start_pos,rows,qrows)
     tasks=[]
     if long_first is None:
         long_first=cal.get("long_first",False)
@@ -288,6 +292,22 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
     host_stage("body_setup",cal["setup"],"Q4 image setup")
     host_stage("body_prepare",rows*cal["qk_act"],"shared Q/K preparation")
     def attend():
+        nonlocal now
+        if kv:
+            desc={"r":"per-layer phases · FP16","h":"shared phases · FP16",
+                  "f":"shared phases · expanded","s":"shared phases · split stores",
+                  "t":"shared phases · split stores"}[kv["mode"]]
+            host_stage("rope_and_kv",insert,"RoPE and rounded K/V · "+desc)
+            if qrows:
+                # Each measured call interleaves QK, softmax and AV by group.
+                # A diagnostic share is not a dispatch or an observed event.
+                dispatch()
+                end=now+sum(attention)
+                mark(now,end,("cpu",),"grouped attention · "+("paired" if kv["reader"]=="t" else "scalar"))
+                wall.update(dict(zip(CLOCKS,attention,strict=True)))
+                now=end
+                host_stage("body_prepare",qrows*cal["o_act"],"O preparation")
+            return
         host_stage("rope_and_kv",rows*host["rope_and_kv"],"RoPE and FP16 K/V append")
         for role,cost in zip(CLOCKS,attention):
             host_stage(role,cost,role)

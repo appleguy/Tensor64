@@ -149,6 +149,8 @@ def main():
     parser.add_argument("--first-down", action="store_true", help="Carry the initial down read across gating")
     parser.add_argument("--batch", action="append", choices=("1","8","16","32","full"))
     parser.add_argument("--line-rates", action="store_true")
+    from . import v6_position_price as position
+    parser.add_argument("--kv-mode",choices=tuple(position.MODES),help="V6PA rotary and matched reader")
     args = parser.parse_args()
     if (args.job == "decode") != bool(args.expert):
         parser.error("decode requires --expert, prefill does not use it")
@@ -172,6 +174,8 @@ def main():
         packet["projection_clock"]=calibration(read(args.body),args.scale,
                      read(args.value) if args.value else None,args.impl if args.value else None,
                      long_first=args.long_first)
+    if args.kv_mode:
+        packet["projection_clock"]=position.install(packet.get("projection_clock"),directory,args.kv_mode)
     if args.v_pair:
         if not (args.body and args.reader=="body" and args.job=="prefill" and args.value):
             parser.error("V6U only applies to ordered FP32 V prefill")

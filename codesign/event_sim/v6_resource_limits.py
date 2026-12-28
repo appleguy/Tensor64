@@ -225,7 +225,8 @@ def reader_programs(pi,physical,body=None):
         if tile not in (64,"long"):
             raise ValueError("physical V6D needs 64-row work")
         calendar=projection.projection(body,phase,transport,1,1,reader,host,
-                slots=slots,lift=lift,emit=emit,long_first=tile=="long",block_wire=cpu_bound)
+                slots=slots,lift=lift,emit=emit,long_first=tile=="long",block_wire=cpu_bound,
+                start_pos=n-1)
         terms=calendar["wall"]
         stats=calendar["stats"]
         return dict(count=calendar["count"],terms=terms,cpu=calendar["count"]-terms["pi_exposed"],

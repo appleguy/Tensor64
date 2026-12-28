@@ -542,6 +542,7 @@ def main():
     ap.add_argument("--panel4",action="store_true",help="charge cold packed FP32 post-attention router")
     ap.add_argument("--workers",type=int,default=4)
     ap.add_argument("--decode-value",choices=("t","c","s","n"),help="V6Y exact FP32 value implementation")
+    ap.add_argument("--kv-mode",choices=tuple(projection.position.MODES),help="V6PA rotary and matched reader")
     ap.add_argument("--smoke",action="store_true")
     ap.add_argument("--out",type=Path)
     a=ap.parse_args()
@@ -549,6 +550,9 @@ def main():
         ap.error("use a nonnegative price, positive worker count and the fixed control")
     payload,control=inputs(a.root.resolve(),a.reader,a.cost,a.policies,a.workers,a.smoke,
                            panel4=a.panel4,folded=a.folded,decode_value=a.decode_value)
+    if a.kv_mode:
+        opts=payload["decode"]
+        opts["projection_clock"]=projection.position.install(opts["projection_clock"],a.root.resolve(),a.kv_mode)
     content=runner.remote("early",payload,control.read_bytes())
     result=json.loads(gzip.decompress(content))
     if a.smoke:
