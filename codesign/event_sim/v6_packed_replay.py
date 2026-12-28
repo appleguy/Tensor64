@@ -15,7 +15,7 @@ from multiprocessing import get_context
 from statistics import fmean
 
 from . import v6_cache_audit as audit, v6_cache_map as display
-from . import v6_event_trial as trial, v6_packed_experts as px
+from . import v6_consumer_pack as v6c, v6_event_trial as trial, v6_packed_experts as px
 from . import v6_lease_routes as leases, v6_prefix_depth as depth, v6_trace
 from .v6_cache_pins import rebind
 from .v6_cache_search import DONORS
@@ -220,14 +220,17 @@ def extend_schedules(data,names,boot):
             data["schedules"][str(cap)]=selection(prompts,data["weights"],cap,deferred)
 
 
-def ownership(arm,tape,positions,sources):
+def ownership(arm,tape,positions,sources,*,native=False):
     """Redirect only an existing page-zero read and require the full-list HEAD."""
     slots=arm.slots()
     deferred=tape.get("deferred",())
     eligible=arm.cap+len(deferred)
-    warm=px.warm(arm.width,arm.mode)
+    warm=v6c.warm(arm.width) if native else px.warm(arm.width,arm.mode)
     reserved=px.extra_slots(arm.mode)
     px.check_writer(arm.mode,((addr,addr+warm[1]*SECTOR) for addr in slots),outstanding=0)
+    if native and (slots[:FIXED] != tuple(px.PINS[:FIXED]) or
+                   any(a+warm[1]*SECTOR>b for a,b in pairwise(sorted(slots)))):
+        raise ValueError("native placement changes legacy starts or overlaps")
     fills=Counter()
     uses=Counter()
     result=[]
@@ -323,10 +326,10 @@ def ownership(arm,tape,positions,sources):
     return result,summary
 
 
-def tariff_service(service,down,width,d,media,mode="native"):
+def tariff_service(service,down,width,d,media,mode="native",*,native=False):
     dat=list(service.dat)
     for rank,depth in enumerate(d):
-        cuts=px.cold(down,width,depth,mode)
+        cuts=v6c.cold(down,width,depth) if native else px.cold(down,width,depth,mode)
         for j,(lo,hi) in enumerate(pairwise(cuts)):
             k=10*rank+j
             actual=max(1,dat[k]-round((K144[j]-(hi-lo))*SECTOR/RATE))
@@ -421,7 +424,7 @@ def crossing_prices(shapes,edge):
 
 @cache
 def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
-           miss_cost=0,descriptor_cost=0,consumer=None,detail=False):
+           miss_cost=0,descriptor_cost=0,consumer=None,detail=False,*,native=False):
     data=STATE
     service=next(s for x in data["donors"] if (s:=trial.idle.prices(x,"phase")[0]).name==donor)
     timing=trial.fit(data["range_ledger"],continuous=True)
@@ -431,15 +434,23 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
     if inline:
         reentry=int(reentry.removeprefix("inline"))
     calibration=issue_prices(data.get("issue"),issue)
+    if native and (width != 111 or reentry is not None or reissue != -1):
+        raise ValueError("native runs require 111 sectors and explicit split joins")
+    warm=v6c.warm(width) if native else px.warm(width,mode)
 
     @cache
     def channel(down,d):
-        return tariff_service(service,down,width,d,media,mode)
+        return tariff_service(service,down,width,d,media,mode,native=native)
 
     @lru_cache(32000)
     def run(down,d,phase,hits,shared,owners,indexed,misses):
         local_timing=timing if consumer is None else consumer(timing,down)
-        placement,plan=px.transfers(down,width,owners,hits,mode,shapes)
+        if native:
+            if hits or any(shared) or indexed or misses:
+                raise ValueError("native replay does not price RDRAM placement or address cache")
+            placement,plan=px.v6c_transfers(down,owners)
+        else:
+            placement,plan=px.transfers(down,width,owners,hits,mode,shapes)
         mask=px.bridge_mask(plan,hits)
         original=trial.index(d)
         priority=data["masks"][original] if order=="saved" else (15 if order=="long" else 0)
@@ -479,13 +490,26 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
                 stats.get("carried_requests",0)+stats.get("sync_requests",0)!=stats["pi"]):
             raise ValueError("split byte or request count discrepancy")
         stats["three_piece"]=sum(len(parts)>2 for _,parts in plan.rows)
-        stats["demand_sectors"]=sum(plan.bundle_bytes//SECTOR-px.warm(width,mode)[depth] for depth in d)
+        stats["demand_sectors"]=sum(plan.bundle_bytes//SECTOR-warm[depth] for depth in d)
         for j,k in enumerate(("first","second","third")):
             stats["split_"+k]=sum(len(plan.rows[r*BANDS+j][1])>1 for r in range(TOP))
         stats["lost_bridge"]=sum(bool(d[r] and not (hits>>r)&1) for r in range(1,TOP))-mask.bit_count()
-        result=(row["ticks"],tuple(stats.get(k,0) for k in TERMS+EXTRA),stats.get("terminal_window",0))
+        terms=TERMS+EXTRA
+        if native:
+            stats["matched_carries"]=local_timing.matched_carries
+            stats["unmatched_carries"]=local_timing.unmatched_carries+stats.get("warm_bridge",0)
+            stats["paired_work_delta"]=local_timing.paired_work_delta
+            terms+=NATIVE_TERMS
+        result=(row["ticks"],tuple(stats.get(k,0) for k in terms),stats.get("terminal_window",0))
+        if native and detail:
+            row["demand_dat"]=[channel(down,d).dat[rank*10+j]
+                               for rank,depth in enumerate(d) for j in range(10-depth)]
+            row["visibility"]=channel(down,d).visibility
         return (*result,row) if detail else result
     return run
+
+
+NATIVE_TERMS=("matched_carries","unmatched_carries","paired_work_delta")
 
 
 def clock_equivalent(owners,width):

@@ -1,7 +1,10 @@
 """Frozen-prior Broad64 expert calendars, in native Count units."""
 from collections import Counter
+from dataclasses import asdict, dataclass
 from . import v6_packed_replay as p
-from .v6_schedule import LAYERS
+from . import v6_consumer_pack as pack
+from .v6_consumer_hook import PricedClock
+from .v6_schedule import BANDS, LAYERS, SECTOR, TOP
 
 
 def prepare(data, training, scored):
@@ -22,18 +25,146 @@ def prepare(data, training, scored):
     return positions, tapes
 
 
-def calculate(data, positions, tapes, prompt_names, name, donor, *, consumer=None):
+@dataclass(frozen=True)
+class NativeArm:
+    name: str
+    cap: int
+    width: int = 111
+    mode: str = "native"
+
+    def slots(self):
+        return pack.slots(self.name)[1]
+
+
+NATIVE_ARMS = {name: NativeArm(name, cap)
+               for name, cap in (("aligned62", 62), ("stable213", 213))}
+
+
+def shapes(down):
+    name = {288: "dn4", 420: "dn6"}[down]
+    return ("gate4",)*8 + ("up4",)*8 + (name,)*12
+
+
+class NativeClock(PricedClock):
+    def __init__(self, base, entries):
+        super().__init__(base, tuple(round(x["idle"]) for x in entries),
+                         tuple(round(x["work_delta"]) for x in entries),
+                         tuple(x["bytes"] for x in entries))
+        self.matched_carries = self.unmatched_carries = self.paired_work_delta = 0
+
+    def carry(self, band, size):
+        if size == self.matched[band]:
+            self.matched_carries += 1
+            self.paired_work_delta += self.delta[band]
+        else:
+            self.unmatched_carries += 1
+        return super().carry(band, size)
+
+
+def bank_prices(clocks, variant):
+    if variant not in ("single", "dual-q4"):
+        raise ValueError("unknown V6C component clock")
+    entries = {down: tuple(clocks[k]["s" if variant == "single" or k == "dn6" else "d"]
+                           for k in shapes(down)*TOP) for down in (288, 420)}
+
+    def price(base, down):
+        return NativeClock(base, entries[down])
+    return price
+
+
+def native_sources(kinds):
+    edges = pack.expert_directory(kinds)
+    return [{"layer": layer, "bases_by_key": edges[layer*24:(layer+1)*24]}
+            for layer in range(LAYERS)]
+
+
+def native_trace(result, detail, down, source, keys, depths, cursor, early, owners):
+    """Translate solver brackets into a layer-local absolute Count calendar."""
+    count, _, terminal = result
+    demand_base = cursor+len(early)
+    starts, releases = pack.release_plan(down, 111, depths)
+    demand = []
+    posts = []
+    for (band, sent, n, head, ack, start, end), release in zip(detail["posts"], releases, strict=True):
+        rank = release.rank
+        posts.append(dict(band=band, tail_before=demand_base+sent, tail_after=demand_base+sent+n,
+                          head=demand_base+head, predecessor_ack_bytes=ack, issue=start, published=end,
+                          release=dict(release._asdict(), claims=[asdict(c) for c in release.claims])))
+        for j, claim in enumerate(release.claims, sent):
+            finish = detail["raw"][j]
+            demand.append(dict(rank=rank, key=keys[rank], head=demand_base+j+1,
+                               file_sector=source["bases_by_key"][keys[rank]]+claim.offset//SECTOR,
+                               sectors=claim.size//SECTOR, cart=claim.address, published=end,
+                               service=[finish-detail["demand_dat"][j],finish],
+                               visible=finish+detail["visibility"]))
+    events = []
+    transfers = []
+    pi = iter(detail["pi"])
+    at = 0
+    previous_end = 0
+    names = shapes(down)
+    for kind, args, gap, cost in detail["timeline"]:
+        at += gap
+        if gap:
+            events.append(dict(kind="unattributed_host", start=at-gap, end=at))
+        if kind in ("sync", "carry"):
+            piece = next(pi)
+            first = piece["band"]
+            rank, local = divmod(first,BANDS)
+            origin = piece["cart"]
+            size = piece["size"]
+            hot = owners[rank]
+            hot_end = pack.warm(111)[len(hot)]*SECTOR
+            weight_offset = pack.offsets(down)[local]+piece["dest"]
+            port = dict(piece, rank=rank, key=keys[rank], cart_owner="prefix" if weight_offset < hot_end else "scratch",
+                        file_sector=source["bases_by_key"][keys[rank]]+weight_offset//SECTOR,
+                        file_byte_offset=source["bases_by_key"][keys[rank]]*SECTOR+weight_offset,
+                        ram_base=None, head=demand_base+piece["head"], required_head=demand_base+piece["need"])
+            if kind == "carry":
+                consumed, _, to_len, lead, work = args
+                port["wire"] = [at+to_len, piece["finish"]]
+                events.append(dict(kind="consume", band=consumed, shape=names[consumed%BANDS],
+                                   start=at+lead, end=at+lead+work))
+            else:
+                port["wire"] = None
+                port["service_envelope"] = [at,piece["joined"]]
+            if origin is None or size <= 0 or piece["issue"] < previous_end or piece["issue"] != at:
+                raise ValueError("unsorted native PI trace")
+            previous_end = piece["joined"]
+            transfers.append(port)
+        elif kind == "consume":
+            args = (args[0], names[args[0]%BANDS])
+        events.append(dict(kind=kind, args=args, start=at, end=at+cost))
+        at += cost
+    if at != count or next(pi, None) is not None or demand[-1]["head"] != demand_base+starts[-1]:
+        raise ValueError("native event trace does not close")
+    return dict(count=count, terminal_window=terminal, keys=keys, depths=depths,
+                first_early=cursor, first_demand=demand_base, early_jobs=early,
+                prefix_owners=owners, demand_jobs=demand, publications=posts,
+                head_reads=[dict(start=a,end=b,head=demand_base+h) for a,b,h in detail["reads"]],
+                wait_groups=detail["wait_groups"], pi=transfers, events=events)
+
+
+def calculate(data, positions, tapes, prompt_names, name, donor, *, consumer=None,
+              native=False, trace=False):
     """Return per-layer expert clock and traffic; no body, cache or prefill."""
     p.STATE = data
-    arm = p.ARMS[name]
+    arm = (NATIVE_ARMS if native else p.ARMS)[name]
     tape = tapes[str(arm.cap)]
-    refs, admissions = p.ownership(arm, tape, positions, data['sources'])
-    run = p.engine(donor, 0, arm.width, 'long', arm.mode, 'center', 'inline0',
-                   consumer=consumer)
     kinds = p.audit.cs.kinds(data)
+    sources = native_sources(kinds) if native else data['sources']
+    refs, admissions = p.ownership(arm, tape, positions, sources, native=native)
+
+    def runner(detail=False):
+        return p.engine(donor, 0, arm.width, 'long', arm.mode, -1 if native else 'center',
+                        None if native else 'inline0', consumer=consumer, detail=detail, native=native)
+
+    run = runner()
+    run_trace = runner(detail=True) if trace else None
     requirements = [max(data['limits'][donor+'/'+c]['required'][i] for c in ('wide','donor'))
                     for i in range(LAYERS)]
     rows=[]
+    trace_layers=[]
     sums=Counter()
     for j, ((seq, fees), (fold, step, layers)) in enumerate(zip(refs, tape['rows'], strict=True)):
         patch, wraps, tariff = fees
@@ -43,7 +174,7 @@ def calculate(data, positions, tapes, prompt_names, name, donor, *, consumer=Non
             phase=p.splits(d)[(cursor+8)%64]
             total, components, terminal = run(kinds[layer],d,phase,0,(0,0,0,0),
                                               p.clock_equivalent(owners,arm.width),0,0)
-            fields=dict(zip(p.TERMS+p.EXTRA,components,strict=True))
+            fields=dict(zip(p.TERMS+p.EXTRA+(p.NATIVE_TERMS if native else ()),components,strict=True))
             arrivals=tape['early_landing'][j][layer]
             page_checks=sum(page==0 for _,page in slate)
             fee=16*page_checks+128*len(arrivals)+(192 if step==1 and layer==0 else 0)
@@ -59,6 +190,17 @@ def calculate(data, positions, tapes, prompt_names, name, donor, *, consumer=Non
                 combine_count=22500,components=fields,controller_count=deep+fee,
                 admitted=[dict(slot=x[0],key=x[1],required_head=x[3],full_head=x[4]) for x in arrivals]))
             sums.update(fields); sums.update(expert_count=total+deep+fee,body_wrap_count=wrap)
+            if run_trace is not None and prompt_names[fold] == "b01" and step == 1:
+                *resolved, detail = run_trace(kinds[layer],d,phase,0,(0,0,0,0),owners,0,0)
+                if tuple(resolved) != (total, components, terminal):
+                    raise ValueError("actual and canonical owner timing differ")
+                trace_layers.append(dict(layer=layer, controller_count=deep+fee, body_wrap_count=wrap,
+                    **native_trace(resolved,detail,kinds[layer],sources[layer],keys,d,cursor,jobs,owners)))
         if tuple(calculated)!=(patch,wraps,tariff):
             raise ValueError('per-layer controller fee does not sum')
-    return dict(arm=name,donor=donor,rows=rows,totals=dict(sums),admissions=admissions)
+    result = dict(arm=name,donor=donor,rows=rows,totals=dict(sums),admissions=admissions)
+    if run_trace is not None:
+        if len(trace_layers) != LAYERS:
+            raise ValueError("missing b01 trace layers")
+        result["trace"] = trace_layers
+    return result
