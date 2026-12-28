@@ -114,6 +114,25 @@ python3 -B -m "$P.firmware_pi" "$BUILD" "$NATIVE_PROFILE_LOG" "$OUT/profile.json
 
 `B18_SCORE` must contain the original native histogram, including the 15 positive request sizes and transfer totals. `NATIVE_PROFILE_LOG` is an existing schema 2 guest capture accepted by [the shared reader](../../../scripts/tinybrain_staging_log.py). The [PI reduction](firmware_pi.py) compares the two staged pin spans to their respective guest wait intervals. It does not fit the direct PI component to a timer. The [SD reduction](firmware_read.py) tracks DAT and DMA completion, accepted writes, final storage edge and observed SPI status separately. SD window and PI pin times use 100 MHz ticks. Guest times use 46.875 MHz Count. None of the simulation commands accesses hardware.
 
+### Deferred ordinary command completion
+
+The same `--firmware-read` build supports [guest and MCU register traffic](firmware_join.svh) around a single staged CMD18. LOOKAHEAD is the [native overlap](../v8_native_overlap.py) score.json with the transition ledger. The [driver](firmware_join.py) selects the smallest preceding work window for each eligible within-projection width and the longest window overall. Each simulated sector number is the file-relative position used as an address on the synthetic card. The guest has no use of that sector as a physical address.
+
+```sh
+# Run from the repository root to create the input
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.firmware_join" "$LOOKAHEAD" "$BUILD"
+
+# Run in BUILD on the native build host
+./Vtb_chip +FWREAD +FWJOIN=join.txt +LIMIT=160000000 +DIGEST=/dev/null +FWLAT=10000 > join.log 2>&1
+
+# Run from the repository root to reduce the result
+python3 -B -m "$P.firmware_join" "$LOOKAHEAD" "$BUILD" "$OUT/pins.json"
+python3 -B -m unittest "$P.test_firmware_join" "$P.test_firmware_read" "$P.test_firmware_pi"
+```
+
+The stock MCU request bank sees the PI arguments. The test SPI master observes pending, drives the card and DMA registers and replies in controller order. The driver checks returned data, command identity, ordered completion, a colliding command, final-sector CRC, relocking and reuse after a new command. Model interrupts pulse the NMI or N64 reset pin. They do not power-cycle the cartridge. A successful reply from an earlier boot cannot authorize a new consumer. CPU instruction execution, recovery code, card mounting and the previous 512 bytes in RDRAM are outside this fixture.
+
 ### Refresh phase and /RD capture
 
 Use the same `--firmware-read` generator. From the native model directory run:
