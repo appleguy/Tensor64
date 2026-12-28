@@ -98,6 +98,7 @@ TERMINALS = {
     "v6-qkv-wide": v6_qkv_layer_log.WIDE_END,
     "v6-qkv-reduce": v6_qkv_layer_log.REDUCE_END,
     "v6-qkv-context": v6_qkv_context_log.END,
+    "v6-qkv-distribution": v6_qkv_context_log.DISTRIBUTION_END,
     "v6-qkv-concurrent": v6_qkv_layer_log.CONCURRENT_END,
     "v6-logical-order": v6_logical_order_log.END,
     "v6-rank-transition": v6_logical_order_log.RT_END,
@@ -250,7 +251,7 @@ PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", 
             "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
             "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VB,", "V6X32,", "V6VT,", "V6XP,", "V6VP,", "V6R,", "V6A,",
             "V6AD,", "V6CP,", "HAC,", "V6E,", "V6L,", "V6J,", "V6HL,", "V6LO,", "V6RT,", "V6KV,", "V6KC,",
-            "V6QT,", "V6QTS,", "V6QO,", "V6QL,", "V6QW,", "V6QR,", "V6QX,", "V6QC,", "V6G48,",
+            "V6QT,", "V6QTS,", "V6QO,", "V6QL,", "V6QW,", "V6QR,", "V6QX,", "V6QD,", "V6QC,", "V6G48,",
             "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,", "HGS,", "HCG,", "HPI,", "HVW,", "HVP,", "HVS,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
@@ -351,6 +352,8 @@ def terminals(fixture):
         return (v6_qkv_layer_log.REDUCE_END, v6_qkv_layer_log.REDUCE_FALLBACK)
     if fixture == "v6-qkv-context":
         return (v6_qkv_context_log.END, v6_qkv_context_log.FALLBACK)
+    if fixture == "v6-qkv-distribution":
+        return (v6_qkv_context_log.DISTRIBUTION_END, v6_qkv_context_log.DISTRIBUTION_FALLBACK)
     if fixture == "v6-qkv-concurrent":
         return (v6_qkv_layer_log.CONCURRENT_END, v6_qkv_layer_log.CONCURRENT_FALLBACK)
     if fixture == "v6-logical-order":
@@ -491,6 +494,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_qkv_layer_log.verify_variant(relevant, "V6QR")
     if fixture == "v6-qkv-context":
         return v6_qkv_context_log.verify(relevant)
+    if fixture == "v6-qkv-distribution":
+        return v6_qkv_context_log.verify(relevant, distribution=True)
     if fixture == "v6-qkv-concurrent":
         return v6_qkv_layer_log.verify(relevant, concurrent=True)
     if fixture in ("v6-logical-order", "v6-rank-transition"):

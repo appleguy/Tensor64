@@ -34,8 +34,8 @@ def _read(rows, tag, keys, *, prefix):
     values = fields(row[2:])
     if row[:2] != [prefix, tag] or list(values) != keys.split():
         raise ValueError(f"missing or invalid {prefix} {tag}")
-    return {k: v if k in ("mode", "part", "arm", "arms", "impl", "impls", "build", "lives", "reader") else uint(v, 32)
-            for k, v in values.items()}
+    strings = ("mode", "part", "arm", "arms", "impl", "impls", "build", "lives", "reader", "dist")
+    return {k: v if k in strings else uint(v, 32) for k, v in values.items()}
 
 
 def timeline(c, pi, window):

@@ -188,6 +188,8 @@ def sample(rows, i, arm, previous, window, prefix="V6QL", *, diag_first=8, seed=
             c["async_rows"] = [read(rows, "ASYNC", ASYNC) for _ in range(16)]
             concurrent_timeline(c, pi[:24], qk, v, c["async_rows"])
         output_timeline(c, phase, pi[24:], o)
+    if prefix == "V6QD":
+        c["branch"] = read(rows, "BRANCH", "id terms skip zero far wide")
     check = read(rows, "CHECK", CHECK)
     if check != dict(id=i, raw_bad=0, qkv_bad=0, kv_bad=0, attn_bad=0, o_bad=0, bytes_bad=0,
                      guard_bad=0, dmem_bad=0, ok=1):

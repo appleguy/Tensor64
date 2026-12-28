@@ -46,6 +46,7 @@ IMAGES = {
     "v6-qkv-wide": (8175616, "fc8dbc83507c6a97a3875821054df4d30e9ca6a965d169aeb8bfc68427c38dfc"),
     "v6-qkv-reduce": (8175616, "cc5443a0a35460041632b7bda06920551b94af3470c7f4bdd4648347448bf62a"),
     "v6-qkv-context": (8175616, "60379945eb0889a4f809ea80d9b7544f8721de4227814cd41d20474fd4d14823"),
+    "v6-qkv-distribution": (8175616, "379bd71bf3981a7b7093b2f7bd8aedea864ed04863ed80fffe017aebfe82d84d"),
     "v6-qkv-concurrent": (8175616, "5016466593cf627eb634e4aab79209216916d4d250d62c39416e69cdc508c0aa"),
     "v6-gate48": (671744, "0e4da18fdb0d9c5bf9910278c5cc1728afc666c38c13feb7a6fa8b049f401059"),
     "v6-logical-order": (1081344, "8e131d6138aff9ff317856e2a39b0388eb9f1c137405cb1e2c8ec24d05c91217"),
@@ -394,6 +395,7 @@ class Wire:
                                    b"V6QW,END,", b"V6QW,FAIL,",
                                    b"V6QR,END,", b"V6QR,FAIL,",
                                    b"V6QX,END,", b"V6QX,FAIL,",
+                                   b"V6QD,END,", b"V6QD,FAIL,",
                                    b"V6QC,END,", b"V6QC,FAIL,",
                                    b"V6LO,END,", b"V6LO,FAIL,", b"V6RT,END,", b"V6RT,FAIL,",
                                    b"HAC,END,", b"HAC,FAIL,", b"V6E,END,", b"V6E,FAIL,",
@@ -744,7 +746,7 @@ def run(args, *, session, serial, revision, physical=False):
                       "v6-activation-carry", "v6-hint-landing", "v6-split-checkpoint",
                       "v6-logical-order", "v6-rank-transition", "v6-k3-stripe", "v6-k3-color",
                       "v6-qkv-train", "v6-qkv-train-scheduled", "v6-qkv-owned", "v6-qkv-layer",
-                      "v6-qkv-wide", "v6-qkv-reduce", "v6-qkv-context",
+                      "v6-qkv-wide", "v6-qkv-reduce", "v6-qkv-context", "v6-qkv-distribution",
                       "v6-qkv-concurrent", "v6-gate48",
                       "v6-value-q8", "v6-value-multi", "v6-value-decode", "v6-value-ordered",
                       "v6-value-pipeline", "v6-value-block", "v6-value-exact32", "v6-value-prompt", "v6-value-exact-pair",
@@ -808,11 +810,13 @@ def main(argv=None, *, source_revision=None):
         command.add_argument("--serial", required=True)
         command.add_argument("--rom", required=True, type=Path)
         command.add_argument("--out", required=True, type=Path, help="new evidence directory")
-        command.add_argument("--timeout", type=int, choices=range(1, 481), metavar="SECONDS", default=60)
+        command.add_argument("--timeout", type=int, choices=range(1, 601), metavar="SECONDS", default=60)
     args = parser.parse_args(argv)
-    # V6QX runs an untimed scalar oracle before each of its 46 layer cases.
-    if getattr(args, "timeout", 0) > 300 and args.fixture not in ("sd-rank-watch", "pi-scatter", "v6-qkv-context"):
-        parser.error("deadline above 300 seconds only for rank-watch, projection scatter and QKV context")
+    # V6QX and V6QD run an untimed scalar oracle before each of 46 or 84 cases.
+    limit = {"sd-rank-watch": 480, "pi-scatter": 480, "v6-qkv-context": 480,
+             "v6-qkv-distribution": 600}.get(args.fixture, 300)
+    if getattr(args, "timeout", 0) > limit:
+        parser.error(f"deadline above {limit} seconds unavailable for {args.fixture}")
     if args.action == "replay":
         if args.rom:
             if args.fixture not in IMAGES:
