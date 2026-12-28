@@ -66,10 +66,19 @@ def main():
         raise ValueError("Expected the step 245760 checkpoint and its published digest")
     identity = json.loads((ROOT / "train262144/identity.json").read_bytes())["identity"]
     path = ROLLING / f"step-{step:08d}.ckpt"
-    if subprocess.check_output(["zhash", str(path)]).decode().split()[0] != marker["sha256"]:
-        raise ValueError("Recovery hash differs from marker")
-    state = inference_state(torch.load(path, map_location="cpu", mmap=True, weights_only=True),
-                            marker, identity)
+    # The trainer unlinks the previous rolling save after publishing the next
+    # marker. Hold this inode across both verification and the read-only mmap.
+    try:
+        source = path.open("rb")
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"Step {step} has rotated out of recovery") from exc
+    with source:
+        if subprocess.check_output(["zhash", "-"], stdin=source).decode().split()[0] != marker["sha256"]:
+            raise ValueError("Recovery hash differs from marker")
+        ckpt = torch.load(f"/proc/self/fd/{source.fileno()}", map_location="cpu",
+                          mmap=True, weights_only=True)
+        state = inference_state(ckpt, marker, identity)
+        del ckpt
     if args.audit:
         parent = torch.load(ROOT / "train229376/export/model.pt", map_location="cpu",
                             mmap=True, weights_only=True)
