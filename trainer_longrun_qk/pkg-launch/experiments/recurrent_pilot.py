@@ -45,11 +45,15 @@ def windows(batch, length):
     return x, y, reset
 
 
-def pair(ref, configs, pkm=True):
+def pair(ref, configs, pkm=True, phrases=True):
     models = []
     for cfg in configs:
         torch.manual_seed(SEED)
-        models.append(ref.RecurrentMoE(cfg, lexical_hash=True, pkm=pkm))
+        # PKM is initialized after the phrase tables. Keep its original RNG draws.
+        model = ref.RecurrentMoE(cfg, lexical_hash=True, pkm=pkm)
+        if not phrases:
+            model.lexical = None
+        models.append(model)
     a, b = models
     left = dict(a.named_parameters())
     right = dict(b.named_parameters())
@@ -173,6 +177,7 @@ def main():
     parser.add_argument("--batches", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--no-pkm", action="store_true")
+    parser.add_argument("--no-phrases", action="store_true")
     args = parser.parse_args()
     code = args.model.read_bytes()
     check(code, args.model_sha)
@@ -183,11 +188,11 @@ def main():
         raise FileExistsError(args.output)
     train, held = batches(args.batches.read_bytes())
     configs = [ref.Config.haidass(), ref.Config.v6()]
-    models, shared, distinct = pair(ref, configs, not args.no_pkm)
+    models, shared, distinct = pair(ref, configs, pkm=not args.no_pkm, phrases=not args.no_phrases)
     train, held = train.cuda(), held.cuda()
     result = dict(seed=SEED, device=torch.cuda.get_device_name(), torch=str(torch.__version__),
                   source=args.model_sha, train=TRAIN, held=HELD, pkm=not args.no_pkm,
-                  matched_parameters=shared, differing_tensors=distinct,
+                  phrases=not args.no_phrases, matched_parameters=shared, differing_tensors=distinct,
                   optimizer="FP32 fused AdamW .9/.95 wd .1 clip 1, linear warmup 16 to .0008",
                   precision="BF16 autocast", balance=.01, rows=4, micro=2, length=512, updates=128)
     for name, cfg in zip(("haidass", "v6"), configs, strict=True):
