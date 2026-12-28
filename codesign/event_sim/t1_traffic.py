@@ -101,7 +101,8 @@ def model_geometry(model, cart_mib, head_mib):
     fixed = sum(b.media for b in model.fixed)
     experts = [sum(b.media for b in model.expert(layer)) for layer in range(LAYERS)]
     pitch = pad(max(experts), PAGE)
-    room = cart_mib * MIB - fixed
+    cache_base = pad(fixed, PAGE)
+    room = cart_mib * MIB - cache_base
     if room < 0 or not 0 <= head_mib <= 3 or cart_mib > 56:
         raise ValueError("selected cart/RDRAM budget is outside the explicit deployment envelope")
     resident_bands = min(model.head.tiles, head_mib * MIB // (128 * model.head.row))
@@ -109,6 +110,7 @@ def model_geometry(model, cart_mib, head_mib):
                 full_model_metadata_B=sum(b.metadata for b in model.fixed)
                 + EXPERTS * sum(b.metadata for layer in range(LAYERS) for b in model.expert(layer)),
                 expert_media_B_by_layer=experts, cart_budget_B=cart_mib * MIB,
+                cart_fixed_to_cache_pad_B=cache_base - fixed,
                 cart_cache_pitch_B=pitch, cart_cache_slots=room // pitch,
                 cart_slack_B=room % pitch, retained_head_bands=resident_bands,
                 retained_head_B=resident_bands * 128 * model.head.row,
@@ -331,6 +333,15 @@ def console_prefix(cases):
     return clipped
 
 
+def suite_metrics(suite):
+    output = {}
+    for key, result in suite.items():
+        for phase, price_row in result["prices"].items():
+            for metric in ("sd_s", "pi_s", "router_first_floor_s"):
+                output[f"{key.replace('-', '_')}_{phase}_{metric}"] = price_row[metric]
+    return output
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("routes", type=Path, help="JSON object with a cases array")
@@ -369,7 +380,8 @@ def main():
                 c128_result = replay(c128_cases, **options)
                 del c128_result["requests"]
                 c128_suite[name] = c128_result
-        write_result(args.output, dict(source=source, scenarios=suite, c128_scenarios=c128_suite))
+        write_result(args.output, dict(schema="t1-traffic-v1", source=source, scenarios=suite,
+                                       c128_scenarios=c128_suite, metrics=suite_metrics(suite)))
         return
     result = replay(cases, kind=args.kind, cart_mib=args.cart_mib, head_mib=args.head_mib,
                     tile=args.prompt_tile, cache_policy=args.cache_policy, final_row_only=args.final_row_only)
