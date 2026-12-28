@@ -17,6 +17,7 @@ from .staged import legacy, pack
 from .coalesce import merge, startup, tariff
 from .budget_frame_score import short_boundary
 from .state_edges import terminal, explain
+from .return_retry import CRC, fault_at
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import Layer, bind, ticks, run_layer
@@ -65,6 +66,18 @@ def tiny():
 
 
 class LedgerTests(unittest.TestCase):
+    def test_fault_maps_by_file_sector(self):
+        for cut in (555,611):
+            descriptors=((0,cut-367,10367,0),(0,636-cut,10000+cut,0),(0,139,10636,0))
+            layer=Layer(1,0,0,0,(),descriptors,(),(),())
+            for sector in (554,555,610,611,635,636):
+                j=0 if sector<cut else (1 if sector<636 else 2)
+                self.assertEqual(fault_at(layer,10000,sector,CRC),
+                                 (j,sector-(367,cut,636)[j],CRC))
+            for missing_or_duplicate in (descriptors[:1],descriptors+descriptors[1:]):
+                with self.assertRaisesRegex(ValueError,"unique issued"):
+                    fault_at(replace(layer,descriptors=missing_or_duplicate),10000,635,CRC)
+
     def test_landed_suffix_billed_once(self):
         i=2
         _,_,a,n=projection.landing_part(i,projection.mapping(),"u")
