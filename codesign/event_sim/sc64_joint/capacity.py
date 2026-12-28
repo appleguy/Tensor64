@@ -16,7 +16,7 @@ import sys
 OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
            "quiet-decode", "quiet-decode-short", "state-decode", "state-decode-short",
            "state-window-decode-short", "state-time-decode-short", "state-pack-decode-short",
-           "state-pack-loss-decode-short", "state-phase-decode-short", "stage-decode")
+           "state-pack-loss-decode-short", "state-phase-decode-short", "stage-decode", "word-decode")
 
 
 def edits(option):
@@ -145,6 +145,21 @@ def edits(option):
                         f"                read_select[REG_{name}]: begin\n                    reg_rdata <=")
                        for name in registers)
         files["mcu/mcu_top.sv"] = changes
+    if option == "word-decode":
+        files["n64/n64_cic.sv"] = [
+            ("""    always_ff @(posedge clk) begin
+        ram_output <= ram[ram_addr];
+        ibus_ack <= ibus_cycle && !ibus_ack;
+    end""",Path(__file__).with_name("word_ram.svh").read_text().rstrip()),
+            ("""                2'b10: begin
+                    if (dbus_wmask[0]) ram[ram_addr][7:0] <= dbus_wdata[7:0];
+                    if (dbus_wmask[1]) ram[ram_addr][15:8] <= dbus_wdata[15:8];
+                    if (dbus_wmask[2]) ram[ram_addr][23:16] <= dbus_wdata[23:16];
+                    if (dbus_wmask[3]) ram[ram_addr][31:24] <= dbus_wdata[31:24];
+                end
+
+""", ""),
+        ]
     if option == "stage-decode":
         files["mcu/mcu_top.sv"].extend([
             ("    logic [8:0] mem_counter;",
