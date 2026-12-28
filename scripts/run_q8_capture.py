@@ -28,6 +28,7 @@ IMAGES = {
     "sol5-submit": (278528, "e193b9de69cd892fd6c78aa8b8d65ac048113d570580a2493185c6afed3625b2"),
     "v6-attention": (278528, "69ca36a825431c8164c351fe3961359afbb086d411ae04ddd20fb49bf306a694"),
     "v6-attention-append": (294912, "b3006447b8957226347e5c07e48dc15668191a839830a99081e2f87ed3377194"),
+    "v6-position-append": (294912, "d721d0ee2022c765d7ec2deec0d8263019e00948de09ca72131229c7805a5a5c"),
     "v6-consumer": (278528, "d3a041fbb3577b3d5a8274a05bc4c47ee93264d988d2e7b387c4d603306ee902"),
     "v6-consumer-pi": (606208, "6eca3bf7889e2c5aaf4b8d5eed6e1a40a1bad6dbcc4611e03cdc1b363e1182c0"),
     "v6-consumer-count": (606208, "cd229cbb22b9a9ea7304fe6db86d81218d27ceb1578e71061c86c881ad2d1d57"),
@@ -338,6 +339,7 @@ class Wire:
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",
                                    b"SUBMIT,END,", b"ATTN,END,", b"V6C,END,", b"V6P,END,",
                                    b"V6KA,END,", b"V6KA,FAIL,",
+                                   b"V6PA,END,", b"V6PA,FAIL,",
                                    b"V6S,END,", b"V6H,END,", b"V6B,END,", b"V6Q,END,",
                                    b"V6M,END,", b"V6X,END,", b"V6D,END,", b"V6V,END,",
                                    b"V6HP,END,", b"V6HP,FAIL,",
@@ -676,7 +678,8 @@ def run(args, *, session, serial, revision, physical=False):
                     link.resync()
                     transition(wire, start, target, image, receipt, checkpoint, args.timeout)
                 checkpoint("release")
-        if target in ("sol5-submit", "v6-attention", "v6-attention-append", "v6-consumer", "v6-consumer-stream",
+        if target in ("sol5-submit", "v6-attention", "v6-attention-append", "v6-position-append",
+                      "v6-consumer", "v6-consumer-stream",
                       "v6-scale-real", "v6-prefill-pair", "v6-early-router", "v6-router-layout",
                       "v6-router-hint", "haidass-acc-family"):
             receipt["result"]["timing_usable"] = physical
