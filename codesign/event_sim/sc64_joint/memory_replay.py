@@ -27,7 +27,7 @@ def compare(reference, candidate):
 def cases(root, build, prior):
     check(build != prior, "use an independent build")
     for d, m, series, tr, layers in schedules(root):
-        windows = bind(series, tr, layers)
+        windows = bind(series, tr, layers, d)
         head, frame, original = files(prior, d, m)
         check(head.read_text() == series.render() and frame.read_text() == program(series, windows),
               "different signed input")
