@@ -7,6 +7,7 @@ from .v6_qkv_boundary import aligned
 from .v6_qkv_price import owned_panel
 from .v6_resource_limits import preissue
 from .v6_resource_trace import validate
+from .v6_owned_calendar import propagation
 from .test_v6_projection import fixture
 
 
@@ -35,6 +36,17 @@ def play(cal,i,lift=False,slots=4,emit=True):
 
 
 class Windows(TestCase):
+    def test_early_poll_is_paid_and_different_expert_work_rejected(self):
+        old=dict(rows=[["b01",1,34,93750,0,0,0,17,11]],wall_ms={"qkv":2.0})
+        new=dict(rows=[["b01",1,34,46875,0,0,3125,17,11]],
+                 wall_ms={"qkv":43750/46875,"early_wait":3125/46875})
+        cost=propagation(old,new)
+        self.assertEqual(cost["saved_ms"],1)
+        self.assertAlmostEqual(cost["lost_to_wait_ms"],1/15)
+        new["rows"][0][-1]+=1
+        with self.assertRaisesRegex(ValueError,"expert"):
+            propagation(old,new)
+
     def test_map_and_chain(self):
         cal=request()
         self.assertEqual(cal["owned"]["match"],[True]*12)
