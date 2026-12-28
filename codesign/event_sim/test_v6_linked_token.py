@@ -42,8 +42,8 @@ class LinkedTokenTest(unittest.TestCase):
                         bytes=512,part=0,offset=0)
             bands.append(dict(band=i,slot=i%2,compute_lo=launch+10,
                               compute_hi=launch+20,compute=10,parts=[part]))
-        section = dict(total=49,bands=bands,kernel={"total":0},activation={"total":0},
-                       global={"total":0,"gap":0})
+        section = {"total":49,"bands":bands,"kernel":{"total":0},
+                   "activation":{"total":0},"global":{"total":0,"gap":0}}
         events = head_replay(section,0,cached_cost=3,cached_ids={1})["events"]
         consumers = {e["band"]:e for e in events if e["kind"]=="head_consumer"}
         pieces = [e for e in events if e["kind"]=="head_pi"]
