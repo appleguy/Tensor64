@@ -56,12 +56,16 @@ def primitive(bank):
     );"""
 
 
-def edits(original):
-    (read, _), remove = original
-    memory = """    wire ram_store = dbus_cycle && dbus_write && dbus_addr[31:30] == 2'b10;
+def pair_body():
+    return """    wire ram_store = dbus_cycle && dbus_write && dbus_addr[31:30] == 2'b10;
     wire [8:0] ram_read_index = ram_addr ^ {8'd0, ram_store};
     always_ff @(posedge clk) ibus_ack <= ibus_cycle && !ibus_ack;
 """ + "\n".join(primitive(k) for k in (0, 1))
+
+
+def edits(original):
+    (read, _), remove = original
+    memory = pair_body()
     init = """    initial begin
         $readmemh("../../../sw/cic/build/cic.mem", ram);
     end"""
