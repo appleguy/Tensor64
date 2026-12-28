@@ -62,6 +62,7 @@ TERMINALS = {
     "v6-body-scale": v6_body_scale_log.END,
     "v6-value-q8": v6_value_q8_log.END,
     "v6-value-rsp": v6_value_rsp_log.END,
+    "v6-value-a12": v6_value_rsp_log.A12_END,
     "v6-head-stream": v6_head_stream_log.END,
     "v6-head-bounded": v6_head_stream_log.END,
     "v6-head-scales": v6_head_stream_log.SCALES_END,
@@ -171,7 +172,7 @@ TERMINALS = {
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
-            "SUBMIT,", "ATTN,", "V6C,", "V6P,", "V6S,", "V6H,", "V6B,", "V6Q,", "V6M,", "V6X,", "V6D,", "V6V,", "V6R,")
+            "SUBMIT,", "ATTN,", "V6C,", "V6P,", "V6S,", "V6H,", "V6B,", "V6Q,", "V6M,", "V6X,", "V6D,", "V6V,", "V6R,", "V6A,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -187,6 +188,8 @@ CHECKS = (
 
 
 def terminals(fixture):
+    if fixture == "v6-value-a12":
+        return (v6_value_rsp_log.A12_END, v6_value_rsp_log.A12_FALLBACK)
     if fixture == "v6-value-rsp":
         return (v6_value_rsp_log.END, v6_value_rsp_log.FALLBACK)
     if fixture == "v6-value-q8":
@@ -315,6 +318,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_value_q8_log.verify(relevant)
     if fixture == "v6-value-rsp":
         return v6_value_rsp_log.verify(relevant)
+    if fixture == "v6-value-a12":
+        return v6_value_rsp_log.verify(relevant, a12=True)
     if fixture in ("v6-head-stream", "v6-head-bounded"):
         return v6_head_stream_log.verify(relevant, bounded=fixture == "v6-head-bounded")
     if fixture == "v6-head-scales":

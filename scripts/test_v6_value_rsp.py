@@ -61,6 +61,17 @@ class ValueRSP(unittest.TestCase):
                 self.assertEqual(row["issue"]+row["work"]+row["tail"], row["total"])
                 self.assertEqual(row["pi"]["wr_len"], max(0, row["bytes"]-1))
 
+    def test_a12_has_its_own_provenance(self):
+        name="v6-value-a12"
+        self.assertEqual(runner.IMAGES[name], (589824, "42766ff24166abad0aa7db447f0b1749ec2a5859a28f3d3d49d81aebc83f9e04"))
+        for physical in (False,True):
+            raw=receipt(physical).replace(b"V6R,",b"V6A,").replace(b"v6vrsp28",b"v6a12val")
+            self.assertEqual(runner.logs.verify(name,raw)["timing_usable"],physical)
+            for bad in (raw.replace(b"v6a12val",b"v6vrsp28"),receipt(physical),
+                        raw.replace(b"V6A,PI",b"V6R,PI",1)):
+                with self.assertRaises(ValueError):
+                    runner.logs.verify(name,bad)
+
     def test_reject_changed_arms_counts_or_oracles(self):
         raw = receipt()
         for src, dst in ((b"v6vrsp28", b"v6val27"), (b"schema=1", b"schema=2"), (b"cases=16", b"cases=15"),
