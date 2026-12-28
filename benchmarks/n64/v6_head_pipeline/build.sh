@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-build_dir=/Volumes/NVM/T64-build/v6-head-pipeline-20261228
+build_dir=/Volumes/NVM/T64-build/v6-head-pipeline-release-20261228
 rules=$(python3 -B emit.py rules)
 run() { fleet-ssh -C "$build_dir" mac.local "$@"; }
 build() {

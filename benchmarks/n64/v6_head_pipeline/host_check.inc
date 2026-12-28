@@ -16,6 +16,10 @@ static int strip_model(void)
                     return 1;
                 joined[tile-1] = true;
             }
+            if (tile == 4 || tile == 9)
+                for (unsigned released = 0; released < tile; ++released)
+                    if (!joined[released])
+                        return 1;
             output[bank] = tile;
         }
         if (output[0] != 12)

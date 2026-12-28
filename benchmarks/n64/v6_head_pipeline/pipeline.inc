@@ -23,12 +23,14 @@ static void launch_strip(unsigned slab)
     SP_DMEM[CONFIG_AT/4+3] = dual6.a[0];
     *SP_PC = 0;
     *SP_STATUS = SP_WSTATUS_CLEAR_HALT | SP_WSTATUS_CLEAR_BROKE |
-                 SP_WSTATUS_CLEAR_INTR_BREAK | SP_WSTATUS_CLEAR_INTR;
+                 SP_WSTATUS_CLEAR_INTR_BREAK | SP_WSTATUS_CLEAR_INTR |
+                 SP_WSTATUS_CLEAR_SIG0 | SP_WSTATUS_CLEAR_SIG1;
 }
 
-static void reduce_strip(shape p, unsigned slab)
+static void reduce_range(shape p, unsigned slab, unsigned begin, unsigned end)
 {
-    for (unsigned i = slab*STRIP_TILES; i < (slab+1)*STRIP_TILES; ++i) {
+    for (unsigned tile = begin; tile < end; ++tile) {
+        const unsigned i = slab*STRIP_TILES+tile;
         invalidate(&dual6,i);
         reduce(p,i);
     }
@@ -44,11 +46,17 @@ static __attribute__((noinline,noclone)) endpoints sweep_strips(shape p)
             prime_strip(slab);
         launch_strip(slab);
         if (slab)
-            reduce_strip(p,slab-1);
+            reduce_range(p,slab-1,0,STRIP_TILES);
+        if (slab == 2) {
+            wait_sp(SP_STATUS_SIG0,SP_STATUS_SIG0);
+            reduce_range(p,slab,0,4);
+            wait_sp(SP_STATUS_SIG1,SP_STATUS_SIG1);
+            reduce_range(p,slab,4,9);
+        }
         wait_sp(RSP_DONE | DMA_FLAGS,RSP_DONE);
     }
     const unsigned tail = STAMP(strip_tail);
-    reduce_strip(p,2);
+    reduce_range(p,2,9,STRIP_TILES);
     const unsigned end = STAMP(strip_end);
     MEMORY_BARRIER();
     return (endpoints){start,prime_end,tail,end};

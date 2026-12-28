@@ -42,6 +42,17 @@ pipeline_run:
     nop
     jal pipeline_join
     nop
+    /* At tile 4 the previous return (3) is joined, and at tile 9
+     * the previous return (8) is joined. Signal only completed prefixes. */
+    addiu t8, s4, -9
+    beqz t8, pipeline_signal
+    addiu t9, zero, SP_WSTATUS_SET_SIG0
+    addiu t8, s4, -4
+    bnez t8, pipeline_advance
+    addiu t9, zero, SP_WSTATUS_SET_SIG1
+pipeline_signal:
+    mtc0 t9, COP0_SP_STATUS
+pipeline_advance:
     addiu s4, s4, -1
     beqz s4, pipeline_final
     nop
