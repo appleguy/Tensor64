@@ -294,6 +294,25 @@ class LedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"live consumer"):
             merge(replace(base,actions=(*actions,watch)),60,"wire",card)
 
+    def test_error_after_wrap(self):
+        layer=replace(bind(tiny(),0),cursor=55,early=8)
+        failed=(9,0,0)
+        row=dict(job=9,sector=0,reason=0,old_origin=55,slot=0,kept=9,origin=55,
+                 tail=14,action=17,launch=200,snapshot=401,drain=605,reposted=2000,
+                 written=512,accepted=512,received=512,errors=1,extra=1400,
+                 early_pause=0,prior_seen=8,reads=1,ack0=111,ack1=0,ack2=0,ack3=0)
+        polls=[dict(start=1,end=101,seen=8),dict(start=200,end=2000,returned=605,
+                                                 action=17,seen=9,tail=14)]
+        pi=[dict(rank=0,issue=111,joined=160,ack=111)]
+        self.assertEqual(ledger_score.recovery(layer,failed,[row],polls,pi),row)
+        for change in (dict(slot=1),dict(kept=10),dict(written=511),dict(ack0=112),
+                       dict(errors=0),dict(origin=0)):
+            with self.assertRaises(ValueError):
+                ledger_score.recovery(layer,failed,[dict(row,**change)],polls,pi)
+        pi[0]["joined"]=300
+        with self.assertRaisesRegex(ValueError,"PI across restart"):
+            ledger_score.recovery(layer,failed,[row],polls,pi)
+
     def test_overlap_sign(self):
         self.assertEqual(interaction(100,90,80,79),
                          dict(software_off=-10, software_on=-1, overlap=9))

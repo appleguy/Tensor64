@@ -207,4 +207,15 @@ python3 -B -m codesign.event_sim.sc64_joint.coalesce_score "$ROOT" "$B" "$SLOTS/
 
 [coalesce.py](coalesce.py) only removes a HEAD when it has no consumer, the two jobs belong to one publication, their sources and destinations are consecutive, and the entire command fits. Recompute all later ring positions, HEADs and TAILs. Keep all previous ACK gates, PI requests and host budgets. A–C may merge 25 and 139 sectors. D's 25 and 252 exceed the limit. The input contains file sectors, so a real guest must first resolve a contiguous card extent. `tariff` applies the existing first-job byte-price adjustment. `matched` holds summed modeled DAT time to within half a latency clock. `wire` keeps only the first job's startup and ordinary per-sector costs. These isolate transport behavior and do not reprice host publication or wrap costs. The [scorer](coalesce_score.py) checks completed status and contiguous ACK against the unmodified stage611 observations.
 
+### Recover the first unretired job
+
+Build a fresh stock ledger binary as above. The card model already supports single-use CRC, no-response and missing-data faults. Set `SLOTS` to the stock A12 comparison and `MERGED` to the preceding 164-sector result. Run these on the new binary with a fresh `OUT`.
+
+```sh
+python3 -B -m codesign.event_sim.sc64_joint.repair "$ROOT" "$B"
+python3 -B -m codesign.event_sim.sc64_joint.repair_score "$ROOT" "$B" "$SLOTS/events.json" "$MERGED/events.json" "$OUT"
+```
+
+[repair.svh](repair.svh) keeps the card model, original RTL and all failed memory writes live. The stimulus waits for the preceding CMD12 before arming a missing-data sector. The preceding multiblock transaction could otherwise present that LBA while its stop command is being sent. Only returned status permits a retry. After error and idle, restart the shared list, check raw HEAD and TAIL zero, then republish the failing job and any remaining submitted jobs. The first new slot is zero. The normalized count adds the number of successful old jobs to the new HEAD. Keep acknowledged PI bytes and retain later publication fences. [repair_score.py](repair_score.py) compares each full no-fault log with its earlier reference and reports wasted writes separately from successful visits. A second error fails the experiment. Reissuing a whole failed job is an offline guest intervention. No implemented recovery policy in a deployed guest is inferred.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
