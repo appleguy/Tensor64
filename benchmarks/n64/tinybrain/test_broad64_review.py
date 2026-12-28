@@ -23,6 +23,14 @@ class Broad64Test(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decode("s5", completion(ids, content))
 
+    def test_compass_keeps_klm_control_numbers_as_text(self):
+        row = decode("compass-parent", completion([2, 201, 917, 649], "blue"))
+        self.assertEqual((row["generated"], row["first_lf"], row["reason"]), (4, 4, "lf"))
+        row = decode("compass-a", completion([1319, 0], "\n ", "eos"))
+        self.assertEqual((row["text"], row["generated"]), ("", 2))
+        with self.assertRaises(ValueError):
+            decode("compass-a", completion([2048, 0], "", "eos"))
+
     def test_chat_keeps_lines_and_charges_header(self):
         out = decode("haidass", completion([27179, 1938, 26, 9, 10, 36801],
                     "Final answer: x\ny<|im_end|>", "eos_or_eot", 122))
@@ -83,6 +91,25 @@ class Broad64Test(unittest.TestCase):
         source.read_bytes.return_value = json.dumps(data).encode()
         with self.assertRaises(ValueError):
             read_arm("s5-bare", source, req, inputs)
+
+    def test_paired_contrasts_have_their_own_control(self):
+        rows = {f"b{i+1:02}": dict(category=c) for i, c in enumerate(CATEGORIES*8)}
+        yes = decode("s5", completion([9, 201], "x"))
+        empty = decode("s5", completion([2], "", "eos"))
+        names = ("s5", "base", "base-bare", "compass-parent", "compass-a", "compass-education")
+        arms = {name: {k: yes if k == f"b{i:02}" else empty for k in rows}
+                for i, name in enumerate(names, 1)}
+        votes = {w: {(k, False, "x"): "F" for k in list(rows)[:6]} for w in REVIEWERS}
+        models = report(rows, arms, votes, "s5")["models"]
+        for i in (2, 4, 5):
+            model = models[names[i]]
+            self.assertEqual(model["reference"], names[i-1])
+            for v in model["reviewers"].values():
+                self.assertEqual(v["gains"], [f"b{i+1:02}"])
+                self.assertEqual(v["losses"], [f"b{i:02}"])
+        del arms["compass-a"]
+        with self.assertRaisesRegex(ValueError, "compass-a"):
+            report(rows, arms, votes, "s5")
 
     def test_all_categories_empty_misses_and_independent_gains(self):
         rows = {f"b{i+1:02}": dict(category=c) for i, c in enumerate(CATEGORIES*8)}

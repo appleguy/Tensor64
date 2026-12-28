@@ -17,6 +17,8 @@ from weight_review import final
 PANEL = "feae57b39377328591fba1be622feb326451a7bceca81fc51fb6e8da3105c99c"
 RUBRICS = "5f3b77ce2d666b447743d5bba6dde015e8c3b24064283e082610e476477edb05"
 TOKENIZER = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a"
+COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
+COMPASS = {"compass-parent": 32768, "compass-a": 34816, "compass-education": 34816}
 CATEGORIES = ("practical", "knowledge", "explain", "commonsense", "instructions", "messages", "creative", "text")
 PUBLIC = {"base": {2: "<eos>"}, "smol": {2: "<|im_end|>"},
           "haidass": {0: "<|endoftext|>", 36801: "<|im_end|>"}}
@@ -55,11 +57,13 @@ def decode(name, row):
         raise ValueError("Tagged reasoning needs a token-aware reader before blinding")
     base = name not in ("haidass", "smol")
     public = name in PUBLIC
-    endings = PUBLIC[name] if public else {2: "<eos>"}
+    compass = name in COMPASS
+    endings = PUBLIC[name] if public else {0 if compass else 2: "<eos>"}
     if not ids or any(t in endings for t in ids[:-1]):
         raise ValueError("Empty trajectory or early EOS")
-    if base and any(t < 2 or t >= 4100 for t in ids):
-        raise ValueError("Unassigned KLM completion ID")
+    lo, hi = (0, 2048) if compass else (2, 4100)
+    if base and any(t < lo or t >= hi for t in ids):
+        raise ValueError("Unassigned completion ID")
     reason = {"eos_or_eot": "eos", "context": "cap", "lf_after_content": "lf"}.get(row["end"], row["end"])
     if (reason not in ("eos", "lf", "cap") or (reason == "eos") != (ids[-1] in endings)
             or row["terminal_id"] != (None if reason == "cap" else ids[-1])):
@@ -76,11 +80,12 @@ def decode(name, row):
         text, header = text.removeprefix("Final answer:"), 3
     first_lf = None
     if base:
-        first_lf = next((i for i, t in enumerate(ids, 1) if t in (201, 917)), None)
+        breaks = (199, 649, 1319, 1936, 1990) if compass else (201, 917)
+        first_lf = next((i for i, t in enumerate(ids, 1) if t in breaks), None)
         if row.get("first_lf", first_lf) != first_lf:
             raise ValueError("First LF index differs")
         if reason == "lf":
-            if ids[-1] not in (201, 917) or not text.strip():
+            if ids[-1] not in breaks or not text.strip():
                 raise ValueError("Blank line credited as stop")
             if public:
                 if not text.endswith("\n"):
@@ -112,9 +117,10 @@ def read_arm(name, source, rows, inputs):
         if name not in PUBLIC:
             if (data.get("interface") == "base_request_lf") != bare:
                 raise ValueError("Native request framing differs from the requested comparison")
-            if (data["panel_sha256"] != PANEL or data["tokenizer_sha256"] != TOKENIZER
+            tokenizer = COMPASS_TOKENIZER if name in COMPASS else TOKENIZER
+            if (data["panel_sha256"] != PANEL or data["tokenizer_sha256"] != tokenizer
                     or data["context"] != 128 or data["generated"] != 64
-                    or data["step"] != 8192 or data["precision"] != "bf16"
+                    or data["step"] != COMPASS.get(name, 8192) or data["precision"] != "bf16"
                     or data["policy"] != "greedy-eos-or-lf-after-content"):
                 raise ValueError("Wrong native panel or stop policy")
             data = data["records"]
@@ -131,8 +137,8 @@ def read_arm(name, source, rows, inputs):
                 prefix = item["prompt_ids"]
                 if bare and prefix[-1] not in (201, 917):
                     raise ValueError("The bare request must end with LF")
-                if inputs.setdefault((bare, k), prefix) != prefix:
-                    raise ValueError("Mismatched KLM input IDs")
+                if inputs.setdefault((name in COMPASS, bare, k), prefix) != prefix:
+                    raise ValueError("Mismatched input IDs within one interface and tokenizer")
             output[k] = decode(name, item)
     if output.keys() != rows.keys():
         raise ValueError("Incomplete Broad64 arm")
@@ -201,6 +207,13 @@ def report(rows, arms, decisions, control):
         raise ValueError("Missing comparison arm or requests")
     results = {}
     for name, records in arms.items():
+        reference = name.removesuffix("-bare") if name.endswith("-bare") else control
+        if name == "compass-a":
+            reference = "compass-parent"
+        if name == "compass-education":
+            reference = "compass-a"
+        if reference not in arms:
+            raise ValueError("Missing matched control " + reference)
         cases = {}
         for key in rows:
             grades = {w: grade(key, records[key], decisions[w]) for w in REVIEWERS}
@@ -218,7 +231,7 @@ def report(rows, arms, decisions, control):
             floor = min(part["complete"] for part in categories.values())
             gains, losses = [], []
             for k in rows:
-                ref = grade(k, arms[control][k], decisions[w]) == "F"
+                ref = grade(k, arms[reference][k], decisions[w]) == "F"
                 current = cases[k]["grades"][w] == "F"
                 if ref != current:
                     (gains if current else losses).append(k)
@@ -229,7 +242,8 @@ def report(rows, arms, decisions, control):
                                 positions_per_complete=(counts["positions"]/total["complete"]
                                                         if total["complete"] else None))
         disagreements = [k for k, item in cases.items() if len(set(item["grades"].values())) > 1]
-        results[name] = dict(reviewers=reviewers, counts=counts, cases=cases, disagreements=disagreements)
+        results[name] = dict(reviewers=reviewers, counts=counts, cases=cases,
+                             disagreements=disagreements, reference=reference)
     return dict(panel=PANEL, rubrics=RUBRICS, context=128, control=control, requests=rows, models=results)
 
 
