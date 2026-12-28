@@ -29,6 +29,7 @@ SOURCES = {
     "q8_scope_log": "scripts/q8_scope_log.py",
     "q8_projection_log": "scripts/q8_projection_log.py",
     "q8_mixed_log": "scripts/q8_mixed_log.py",
+    "sc64_joint_log": "scripts/sc64_joint_log.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",
     "q8_issue_log": "scripts/q8_issue_log.py",

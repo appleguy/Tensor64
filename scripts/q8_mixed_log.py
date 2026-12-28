@@ -70,7 +70,7 @@ def _bank(rows, name):
     return dict(r, destinations=destinations, sectors_per_window=layout)
 
 
-def _activity(rows, name, number, jobs):
+def _activity(rows, name, number, jobs, *, profile=stream._watch_profile):
     c = _read(rows, "CASE", "pass start post_lo post_hi guest_done head_lo head_hi end total fast ok", name)
     pipe._duration(c)
     trace = _read(rows, "TRACE", "vi_in vi_out stable clear reg fast_sampled fast_ok dumped", name)
@@ -112,7 +112,7 @@ def _activity(rows, name, number, jobs):
                 observed_lo_ticks=lows, observed_ticks=highs, fast=c["fast"], watch=trace,
                 min_words=None if c["fast"] & 31 == 31 else c["fast"] & 31)
     item["trace"] = engine._trace(rows, marks, dict(trace, case=name, start=origin),
-                                  item, stream._watch_profile, control=0x0b)
+                                  item, profile, control=0x0b)
     return item
 
 

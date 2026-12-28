@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "joint": (0x480000, "509c94fda4b8b102c2cebef79efeb7ab6dd18b8f99e66510b1a2c1ce9932cd1a"),
     "issue": (376832, "4ac9244af3ff15869fe0fec27f86863f77d0deaa9f2658db046c27864cab47e7"),
     "packet": (376832, "c929f096ef7e1e2cfad028916ba6ec266d0867e64d98e5646e6ef6659d13f802"),
     "idle": (131072, "8d6d74d3ca20ffa012089ba9bd24532344062bde789c68ae52cb19bc3cc5dc66"),
@@ -292,7 +293,7 @@ class Wire:
                 if row in terminals:
                     return logs.verify(fixture, self.text)
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
-                                   b"SDOV,END,", b"SAVE_DMA_COMPLETE,")):
+                                   b"SDOV,END,", b"JOINT,END,", b"SAVE_DMA_COMPLETE,")):
                     raise ValueError("wrong or unsuccessful guest terminal")
             # Pay for received range rows only. A silent guest never gets
             # the worst-case transmission budget, even after a long stream.
