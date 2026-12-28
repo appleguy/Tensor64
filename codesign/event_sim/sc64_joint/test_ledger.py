@@ -18,6 +18,7 @@ from .coalesce import merge, startup, tariff
 from .budget_frame_score import short_boundary
 from .state_edges import terminal, explain
 from .return_retry import CRC, fault_at
+from .return_probe import branch
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import Layer, bind, ticks, run_layer
@@ -66,6 +67,23 @@ def tiny():
 
 
 class LedgerTests(unittest.TestCase):
+    def test_recheck_replaces_only_gate_transition(self):
+        native=dict(events=[dict(kind="gate",args=[0],end=150)],
+                    pi=[dict(band=16,part=0,size=18944,required_head=52,
+                             overlap="activation",issue=210)])
+        a=(1,7,0,100,0,0,0,0,0,0,0)
+        b=(3,1,348,260,12,17,45,0,0,0,0)
+        layer=Layer(1,40,0,0,(),(),(),(a,b),((0,100),(448,708)))
+        w=Window(layer,native,0,{3:dict(action=2)},0)
+        changed,j,cost=branch(w,(10,25,80))
+        self.assertEqual((j,cost,changed.gates[3]["action"]),(1,43,3))
+        self.assertEqual(changed.layer.actions[1][0],1)
+        self.assertEqual(changed.layer.actions[2][3:],b[3:])
+        self.assertEqual(changed.layer.reference[j],(341,373))
+        self.assertEqual(sum(q[2]+q[3] for q in changed.layer.actions),708+cost)
+        with self.assertRaisesRegex(ValueError,"positive cost"):
+            branch(w,(10,25,30))
+
     def test_fault_maps_by_file_sector(self):
         for cut in (555,611):
             descriptors=((0,cut-367,10367,0),(0,636-cut,10000+cut,0),(0,139,10636,0))
