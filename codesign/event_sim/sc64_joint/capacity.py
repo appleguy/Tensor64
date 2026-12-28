@@ -54,6 +54,47 @@ def modify(name, text, option):
     return text
 
 
+def bench(text, option):
+    """Adapt buffer limits in the existing mocked firmware and pin checks."""
+    if option not in OPTIONS:
+        raise ValueError(option)
+    checks = []
+    if option.endswith("short"):
+        for old, new, count in [
+            ("k < 14;", "k < 12;", 2), ("i < 14336;", "i < 12288;", 1),
+            ("buffer 14 KiB by", "buffer 12 KiB by", 2),
+            ("k < 10; k++) mwr", "k < 8; k++) mwr", 1),
+            ("16'hFC00", "16'hF800", 1), ("32'h0500_3400", "32'h0500_2C00", 2),
+        ]:
+            if text.count(old) != count:
+                raise ValueError(f"buffer test changed at {old!r}")
+            text = text.replace(old, new)
+        checks.append("""        pwr(32'h1ffe_2ffe, 16'habc1);
+        pwr(32'h1ffe_3000, 16'h55aa);
+        pwr(32'h1ffe_37fe, 16'ha55a);
+        prd(32'h1ffe_3000, h16);
+        ok("first retired halfword reads zero", h16 === 0);
+        prd(32'h1ffe_37fe, h16);
+        ok("last retired halfword reads zero", h16 === 0);
+        prd(32'h1ffe_2ffe, h16);
+        ok("last retained halfword survives", h16 === 16'habc1);""")
+    if option.startswith("quiet"):
+        checks.append("""        pwr(32'h1ffe_1000, 16'ha392);
+        pw32(32'h1fff_001c, 32'h541d_8281);
+        burst(32'h1012_3800, 64, 20, 30);
+        prd(32'h1fff_001c, st);
+        ok("absent recorder cannot arm", st === 0);
+        prd(32'h1ffe_1000, h16);
+        ok("former recorder range remains writable", h16 === 16'ha392);""")
+    if checks:
+        before = '        void\'($value$plusargs("TRACE=%d", TRACE));'
+        if text.count(before) != 1:
+            raise ValueError("missing trace test")
+        text = text.replace(before, "        if (BUF != 0) begin\n" +
+                            "\n".join(checks) + "\n        end\n" + before)
+    return "`define HAVE_KEEP\n" + text
+
+
 def build_plan(fpga, option):
     plan = {}
     for rel, pairs in edits(option).items():

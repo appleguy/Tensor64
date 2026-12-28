@@ -6,14 +6,17 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from sc64_tail import build as tail, row_study  # noqa: E402
-from sc64_joint import queues  # noqa: E402
+from sc64_joint import capacity, queues  # noqa: E402
 
 original_source = tail.source
 
 
 def source(file):
+    option = os.environ.get("SC64_SPACE", "")
     if file.name != "tb_chip.sv":
         data = original_source(file)
+        if option:
+            data = capacity.modify(file.name, data.decode(), option).encode()
         if os.environ.get("SC64_JOINT_VARIANTS") in ("1", "2"):
             data = row_study.instrument(file.name, data, tail.change)
         if os.environ.get("SC64_JOINT_VARIANTS") == "2":
@@ -21,6 +24,8 @@ def source(file):
         return data
     # Preserve all fburst pin assignments, delays, and data checks.
     tb = file.read_text()
+    if option:
+        tb = capacity.bench(tb, option)
     start = "    task fburst("
     monitor = (HERE / "joint.svh").read_text()
     if os.environ.get("SC64_JOINT_VARIANTS") == "2":
@@ -47,6 +52,15 @@ if __name__ == "__main__":
         # sc64_tail module has its normal location and unchanged input filters.
         tail.HERE = HERE
         os.environ["SC64_JOINT_VARIANTS"] = "0"
+        os.environ.pop("SC64_SPACE", None)
+        if "--capacity" in sys.argv:
+            idx = sys.argv.index("--capacity")
+            option = sys.argv[idx + 1]
+            if option not in capacity.OPTIONS or any(
+                    a in sys.argv for a in ("--variants", "--queues", "--continuation", "--row-study")):
+                sys.exit("Select one fixed Image C capacity option: " + ", ".join(capacity.OPTIONS))
+            os.environ["SC64_SPACE"] = option
+            del sys.argv[idx:idx + 2]
         if "--variants" in sys.argv:
             sys.argv.remove("--variants")
             os.environ["SC64_JOINT_VARIANTS"] = "1"
