@@ -76,7 +76,7 @@ def facts(d,donor):
                 metrics[field]=total[field]
                 metrics[field+"_per_step"]=total[field]/n
     for term in ("shortened","short_lists","short_hits","handoffs","prep_moved","landings","land_bytes",
-                 "row_checks","row_hits"):
+                 "row_checks","row_hits","order_layers","order_changed","order_fee","order_selector"):
         if term in total:
             metrics[term]=total[term]
     return arm,decoded,metrics
@@ -148,6 +148,9 @@ def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None,again
                 if "row_checkpoint" in dec:
                     t["row_checkpoint"]=dec["row_checkpoint"]
                     t["coverage_note"]+=" Row 32 statuses use modeled wire timing and measured callback costs."
+                if "service_order" in dec:
+                    t["service_order"]=dec["service_order"]
+                    t["coverage_note"]+=" Jobs use service rank. Direct logical outputs combine in rank order 0123. Lookup and plane fees grouped before demand."
                 if any("down input quantization" in label for _,_,_,label in t["spans"]):
                     t["coverage_note"]+=" Down conversion follows each gate. Preparation has no CPU/SP split."
                 t["coverage_note"]+=" Actual post router uses cold paired FP32 panels. Early hints affect only reads."

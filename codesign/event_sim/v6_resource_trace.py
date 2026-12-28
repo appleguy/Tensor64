@@ -45,6 +45,15 @@ def early_gate(index, start, raw_end, visible, need, poll, idle, loss, spans, wa
 def detail(layer,row,offset,spans,waits):
     """Retain wait dependencies, physical owners and observed, rather than predicted, releases."""
     index=row["layer"]
+    if "service_to_logical" in row:
+        perm=row["service_to_logical"]
+        if (sorted(perm)!=[0,1,2,3] or layer["service_to_logical"]!=perm
+                or row["logical_to_service"]!=[perm.index(i) for i in range(4)]
+                or [row["keys"][i] for i in perm]!=layer["service_keys"]
+                or row["service_keys"]!=layer["service_keys"]
+                or any(layer["service_keys"][p["rank"]]!=p["key"]
+                       for records in ("pi","demand_jobs") for p in layer[records])):
+            raise ValueError("service order changed the logical route")
     if (layer["layer"]!=index or layer["count"]+row["controller_count"]!=row["expert_count"]
             or layer["controller_count"]!=row["controller_count"] or layer["keys"]!=row["keys"]
             or layer["early_jobs"]!=row["early_jobs"] or layer["first_early"]!=row["cursor"]

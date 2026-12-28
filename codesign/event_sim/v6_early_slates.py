@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import v6_broad_experts as broad, v6_packed_replay as p
 from . import v6_resource_limits as joined, v6_resource_run as runner
-from . import v6_projection as projection, v6_trace
+from . import v6_projection as projection, v6_trace, v6_service_order as service_order
 from .v6_pi_lookahead import ActivationCarry, ExpertPrep, SplitProbe
 from .v6_schedule import LAYERS, SECTOR, MS
 
@@ -58,7 +58,10 @@ CHECKPOINTS={"b106":("nominal",106),"row32":("nominal",None),"row32c":("cautious
 
 def configuration(label):
     """Distinguish a PI scheduling change from a change to the prefetch policy."""
-    name,sep,probe=label.partition("+")
+    base,arm=service_order.schedule(label)
+    name,sep,probe=base.partition("+")
+    if arm and name not in ISOLATE:
+        raise ValueError("rank pricing requires a staged control")
     if name not in POLICIES+WIDE+tuple(PREP_CASES) or (
             sep and (name not in ISOLATE or probe not in CHECKPOINTS)):
         raise ValueError("unknown schedule "+label)
@@ -394,7 +397,7 @@ def same_layer(row,ref):
             raise ValueError(f"control mismatch at {row['id']}/{row['step']}/{row['layer']} {k}: {row[k]} vs {ref[k]}")
 
 
-def visits(case,donor,names,probe=""):
+def visits(case,donor,names,probe="",order_arm=""):
     """Use the unmodified true top four only after constructing each slate."""
     data=STATE
     base=data["archive"][ARM.format(donor)]
@@ -473,19 +476,26 @@ def visits(case,donor,names,probe=""):
                         visit_prep=prepared
                         early_act,skip=prep(DOWNS[layer]).normalized,RETRY_SLOTS
                         totals.update(handoffs=1,prep_moved=early_act)
-                # Data dependence stops here. No rank-dependent reordering of the math.
+                # Only now can we use the real top four. Rebind every source,
+                # cut and owner in service order. Keep the route in logical order.
                 keys=token.layers[layer]
                 if tuple(ref["keys"])!=keys:
                     raise ValueError("changed token route")
-                owners=tuple(tuple(initial_pages[k]) for k in keys)
-                short_ranks=tuple(i for i,k in enumerate(keys) if k in short)
+                logical=tuple(tuple(initial_pages[k]) for k in keys)
+                down=DOWNS[layer]
+                perm,extra,selector=service_order.bind(data.get("order_cal"),order_arm,down,logical)
+                served=[keys[i] for i in perm]
+                owners=tuple(logical[i] for i in perm)
+                short_ranks=tuple(i for i,k in enumerate(served) if k in short)
+                if order_arm:
+                    totals.update(order_layers=1,order_changed=int(perm!=service_order.IDENTITY),
+                                  order_fee=extra,order_selector=selector)
                 if short_ranks:
                     totals.update(short_hits=len(short_ranks))
                 bound=p.v6c.bind_staging(owners,release,short_ranks)
                 depths=tuple(map(len,owners))
                 first=cursor+len(early)
                 phase=p.splits(depths)[first%64]
-                down=DOWNS[layer]
                 args=down,depths,phase,0,(0,0,0,0),owners,0,0,short_ranks
                 elapsed,terms,last=run(*args)
                 term_names=FIELDS+p.ACTIVATION_TERMS if down in active_down else FIELDS
@@ -504,7 +514,7 @@ def visits(case,donor,names,probe=""):
                         raise ValueError("staged sector gap or duplicate demand")
                 checks=sum(q==0 for k,q in slate)
                 deep=sum(q>=2 for k,q in slate)
-                fee=16*checks+128*len(admitted)+192*(step==1 and layer==0)+p.PATCH*deep
+                fee=16*checks+128*len(admitted)+192*(step==1 and layer==0)+p.PATCH*deep+extra
                 wrap=p.WRAP*(cursor%64+len(early)>64)
                 requirement=ref["terminal_required"]
                 row=dict(id=name,step=step,layer=layer,keys=list(keys),depths=list(depths),
@@ -515,6 +525,10 @@ def visits(case,donor,names,probe=""):
                     prediction_count=data["cost"] if early_k else 0,
                     prediction_parts=data.get("hint_parts",()) if early_k else (),
                     demand_sector_edges=[p.v6c.demand_edges(down,111,d,r,bound)[0] for r,d in enumerate(depths)])
+                if order_arm:
+                    row.update(service_keys=served, service_to_logical=list(perm),
+                               logical_to_service=[perm.index(i) for i in range(4)],
+                               order_fee=extra, order_selector=selector)
                 if slots!=2:
                     row["body_slots"]=slots
                 if moves[layer]:
@@ -537,8 +551,11 @@ def visits(case,donor,names,probe=""):
                     t,u,v,info=detail(*args)
                     if (t,u,v)!=(elapsed,terms,last):
                         raise ValueError("trace changes expert clock")
-                    native=broad.native_trace((t,u,v),info,down,SOURCES[layer],list(keys),depths,
+                    native=broad.native_trace((t,u,v),info,down,SOURCES[layer],served,depths,
                                               cursor,early,owners,release=bound)
+                    if order_arm:
+                        native.update({k:row[k] for k in ("keys","service_keys","service_to_logical",
+                                       "logical_to_service","order_fee","order_selector")})
                     joined.trace_export.detail(dict(native,layer=layer,controller_count=fee),row,0,[],[])
                     trace.append(dict(layer=layer,controller_count=fee,body_wrap_count=wrap,**native))
                 rows.append(row)
@@ -558,7 +575,8 @@ def schedule(task):
     release=release_for(case)
     key=KEY.format(donor)+"/"+release
     names=data["names"]
-    result=visits(case,donor,names,probe)
+    order_arm=service_order.schedule(label)[1]
+    result=visits(case,donor,names,probe,order_arm)
     total=result["totals"]
     if data["smoke"]:
         return label,donor,dict(total=total)
@@ -578,6 +596,9 @@ def schedule(task):
         decoded["decode_value"]=decoded["projection"].pop("decode_value")
     decoded["reader"]=data["reader"]
     decoded["hint_policy"]=label
+    if order_arm:
+        decoded["service_order"]=dict(pricing=order_arm, rates=data["order_cal"]["rates"],
+                                       combine="original logical FP32 planes 0,1,2,3")
     if probe:
         decoded["row_checkpoint"]=dict(scope=probe,clock=data["split_clock"][CHECKPOINTS[probe][0]])
     if case=="fixed" and "post_route" not in data["decode"]["projection_clock"]:
@@ -650,6 +671,11 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,deco
                  projection_clock=projection.calibration(read(root/"body/score.json"),"s",read(panel),impl,
                                                          long_first=True))
     policies={configuration(c)[0] for c in cases}
+    order_cal=None
+    if any(service_order.schedule(c)[1] for c in cases):
+        fees=root/"attention/append/expert-join/logical/physical"
+        order_cal=service_order.calibration(read(root/"consumer/expert/native/rank-order/table.json"),
+            read(fees/"q4/score.json"), read(fees/"q6/score.json"))
     if policies.intersection(HOT_CASES):
         setup["activation_panel"]=read(root/"early/folded/slots/prep/carry/activation/score.json")
     land_panel=None
@@ -688,7 +714,7 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,deco
                 forecast=forecast.read_text().splitlines(),forecast_source=str(forecast),
                 hint_parts=hint_parts(read(root/"early/folded/physical/score.json"),cost) if folded else (),
                 cases=cases,workers=workers,smoke=smoke,cost=cost,physical=physical,decode=setup,
-                land_panel=land_panel,split_clock=split_clock,
+                land_panel=land_panel,split_clock=split_clock,order_cal=order_cal,
                 retained=prior,reference={k:r["rows"] for k,r in reference["results"].items()}),baseline
 
 
@@ -697,7 +723,7 @@ def main():
     ap.add_argument("root",type=Path)
     ap.add_argument("reader",choices=("body","a12"))
     ap.add_argument("--policies",nargs="+",default=POLICIES,
-                    help="prefetch policies, optionally followed by +b106, +row32 or +row32c")
+                    help="policy[+b106|+row32|+row32c][.lookup|.free|.indexed|.upper]")
     ap.add_argument("--cost",type=int,required=True,help="extra Count per hint, serialized")
     ap.add_argument("--folded",action="store_true",help="folded W8 prefetch hints, actual router unchanged")
     ap.add_argument("--panel4",action="store_true",help="charge cold packed FP32 post-attention router")

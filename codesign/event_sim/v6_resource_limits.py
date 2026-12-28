@@ -464,13 +464,21 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
                                   row["cursor"]+njobs,detail["poll"],IDLE_COUNT,detail["wait"],spans,waits,
                                   prep=act if skip else 0,skip=skip)
         assert t-layer_start==detail["count"]
-        block(terms["controller"],"host_fixed",f"L{i} controller and patch")
+        order_fee=row.get("order_fee",0)
+        block(terms["controller"]-order_fee,"host_fixed",f"L{i} controller and patch")
+        if "service_to_logical" in row:
+            slots="".join(map(str,row["service_to_logical"]))
+            block(row["order_selector"],"cpu",f"L{i} depth table · service order {slots}")
+            block(order_fee-row["order_selector"],"host_fixed",f"L{i} logical plane cost grouped at entry")
         if "embedded_prep" not in row:
             block(terms["activation"]+terms["code"],"prep",f"L{i} activation and code costs grouped at entry")
         expert = row["expert_count"]-terms["controller"]
         visit=dict(layer=i,start=layer_start,reader=reader_start,expert=t,expert_end=t+expert,
                    first_early=row["cursor"],early_endpoints=[reader_start+x for x in detail["edges"]])
         visits.append(visit)
+        if "service_to_logical" in row:
+            visit.update({k:row[k] for k in ("keys","service_keys","service_to_logical",
+                         "logical_to_service","order_fee","order_selector")})
         if expert_trace is not None:
             chunk = expert_trace[i]
             trace_export.detail(chunk,row,t,spans,waits)
@@ -488,7 +496,8 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
             elif method=="combine":
                 spans.append([t,t+next_["q0"],["pi_owner"],"Preload Q0 in combine"])
                 block(extra,"host_fixed",f"L{i} incremental joint work")
-        block(terms["combine"],"cpu",f"L{i} combine")
+        combine="combine in logical order 0123" if "service_to_logical" in row else "combine"
+        block(terms["combine"],"cpu",f"L{i} {combine}")
         visit["end"]=t
     readout_start=t
     spans.extend(shifted(read_plan["spans"],t))
