@@ -250,6 +250,16 @@ class TestSpace(unittest.TestCase):
             self.assertEqual(capacity.modify("memory_bram.sv","same",option),"same")
             self.assertEqual(capacity.modify("n64_profiler.sv","same",option),"same")
 
+    def test_hold_cell_counter_ignores_routes_and_other_memory(self):
+        from .word_init import output_registers
+        self.assertEqual(output_registers("""
+          (instance ram_output_ret_63 (viewRef PRIM (cellRef FD1S3AX (libraryRef LUCENT)))
+          (instance (rename ram_output_ret_0 "ram_output_ret[0]") (viewRef PRIM (cellRef FD1P3AX (libraryRef LUCENT)))
+          (instance ram_output_ret_1 (viewRef PRIM (cellRef ORCALUT4 (libraryRef LUCENT)))
+          (instance ram_output_2 (viewRef PRIM (cellRef FD1S3AX (libraryRef LUCENT)))
+          (portRef Q (instanceRef ram_output_ret_0))
+        """), 2)
+
     def test_separate_read_changes_only_the_unused_read_port(self):
         cpu = "n64/n64_cic.sv"
         source = "\n".join(a for a, _ in capacity.edits("word-decode")[cpu])

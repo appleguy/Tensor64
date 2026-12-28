@@ -10,7 +10,12 @@ def check(ok,reason):
         raise ValueError(reason)
 
 
-def inspect(impl,init):
+def output_registers(edi):
+    """Count only separately inferred FD cells named for the read hold."""
+    return len(re.findall(r'\(instance (?:\(rename )?ram_output_ret_\d+ [^\n]*\(cellRef FD\w+ ', edi))
+
+
+def inspect(impl,init,reference=None):
     edi=(impl/"sc64_impl1.edi").read_text(errors="replace")
     srr=(impl/"sc64_impl1.srr").read_text(errors="replace")
     mrp=(impl/"sc64_impl1.mrp").read_text(errors="replace")
@@ -45,10 +50,15 @@ def inspect(impl,init):
     errors=sum(a!=b for a,b in zip(expected,reconstructed))
     other=sum(v!=0 for v in reconstructed[len(rows):])
     check(errors==0 and other==0,f"mismatched source words {errors}, nonzero tail {other}")
-    return dict(metrics=dict(edif_fields=edi.count("(property INITVAL_"),
+    result = dict(metrics=dict(edif_fields=edi.count("(property INITVAL_"),
          mapped_bits=sum(widths.values()),connected_bits=len(outputs),
          init_fields=64,nonzero_fields=nonzero,source_words=len(rows),word_errors=errors,
          padding_words=512-len(rows),padding_errors=other),widths=widths)
+    if reference is not None:
+        prior = (reference / "sc64_impl1.edi").read_text(errors="replace")
+        result["metrics"].update(reference_read_hold_ff=output_registers(prior),
+                                 candidate_read_hold_ff=output_registers(edi))
+    return result
 
 
 if __name__=="__main__":
