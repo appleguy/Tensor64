@@ -27,21 +27,28 @@ def observed(c,p,diagnostic=False):
     c["unassigned"] = c["total"]-total
     if (not 0<total<=c["total"]<2**31 or c["unassigned"]>int(diagnostic)
             or not min(c["issue"],c["tail"],c["act"],c["drain"])
-            or c["act"]+c["drain"]>=c["work"] or p["id"]!=c["id"]):
+            or c["act"]+c["drain"]>=c["work"]):
         raise ValueError("wrong consumer accounting or identity")
+    check_pi(c,p,total,len_end="end")
+
+
+def check_pi(c,p,total,*,len_end):
+    """Validate the PI service bounds against the same issue and work clock."""
+    if p["id"] != c["id"]:
+        raise ValueError("wrong consumer PI identity")
     busy = (p["first"] | p["last"]) & 3
     if ((p["first"]|p["last"]|p["final"]) & 4 or p["final"]&3 or p["busy"]!=int(bool(busy))):
         raise ValueError("PI failure or incomplete drain")
     if not c["bytes"]:
-        if any(p[k] for k in ("len","end","busy","busy_lo","idle_hi")):
+        if any(p[k] for k in ("len",len_end,"busy","busy_lo","idle_hi")):
             raise ValueError("activity in idle control")
         return
-    if not (0<p["len"]<=p["end"]<=c["issue"] and p["end"]<=p["idle_hi"]<=total
+    if not (0<p["len"]<=p[len_end]<=c["issue"] and p[len_end]<=p["idle_hi"]<=total
             and p["busy_lo"]<p["idle_hi"]):
         raise ValueError("missing or unordered PI interval")
     end = c["issue"]+c["work"]
     if p["first"]&3:
-        if p["busy_lo"]<p["end"] or p["idle_hi"]<end:
+        if p["busy_lo"]<p[len_end] or p["idle_hi"]<end:
             raise ValueError("invalid PI completion after busy observation")
     elif p["busy_lo"] or p["idle_hi"]>c["issue"] or p["last"]&3:
         raise ValueError("unexpected later PI owner")

@@ -31,6 +31,7 @@ IMAGES = {
     "v6-consumer-pi": (606208, "6eca3bf7889e2c5aaf4b8d5eed6e1a40a1bad6dbcc4611e03cdc1b363e1182c0"),
     "v6-consumer-count": (606208, "cd229cbb22b9a9ea7304fe6db86d81218d27ceb1578e71061c86c881ad2d1d57"),
     "v6-consumer-stream": (278528, "41e21f55b7a88e78daa11bc0d5d13ff1b3412c764286727e08358c9b69887a25"),
+    "v6-bank-pi": (950272, "c6dd9537be8700fa2f1264a15e7990296cc5f9bcd5630fa80f83bd586e1eabe0"),
     "v6-head-stream": (2867200, "dfc6cb37d8f82e69022ec07d5454801c26d97b8c1df4691b5754f48f6386e860"),
     "v6-head-bounded": (2867200, "370c381988f6ee250005f73285f43a3eb5c2af76797979e2935b7f0421434856"),
     "v6-head-scales": (2867200, "aed57fd3730f22cfe63fd7765dbaf2a70054c64c1f8fb89719153721fe827f76"),
@@ -311,7 +312,7 @@ class Wire:
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",
                                    b"SUBMIT,END,", b"ATTN,END,", b"V6C,END,", b"V6P,END,",
-                                   b"V6S,END,", b"V6H,END,",
+                                   b"V6S,END,", b"V6H,END,", b"V6B,END,",
                                    b"SAVE_DMA_COMPLETE,")):
                     raise ValueError("wrong or unsuccessful guest terminal")
             # Pay for received range rows only. A silent guest never gets
@@ -632,7 +633,7 @@ def run(args, *, session, serial, revision, physical=False):
         if target in ("sol5-submit", "v6-attention", "v6-consumer", "v6-consumer-stream"):
             receipt["result"]["timing_usable"] = physical
         if target in ("v6-consumer-pi", "v6-consumer-count", "v6-head-stream", "v6-head-bounded",
-                      "v6-head-scales", "v6-head-dual"):
+                      "v6-head-scales", "v6-head-dual", "v6-bank-pi"):
             receipt["result"]["timing_usable"] &= physical
         receipt.update(status="complete", evidence=mode + "-capture")
         checkpoint("done")
