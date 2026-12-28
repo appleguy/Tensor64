@@ -1,0 +1,192 @@
+// A layer uses a real modulo-64 ring and four ranks sharing scratch space.
+// Only PI status reads and previously joined bytes can release more work.
+int ld_rank[0:RP_MAX-1], ld_off[0:RP_MAX-1], ld_want[0:RP_MAX-1];
+int ld_ack[0:3], ld_sent, ld_primed, ld_action, ld_reads, ld_catchup;
+int ld_poll_width, ld_interval, ld_posted;
+bit ld_fixed;
+
+task automatic ld_until(input int target_tick);
+    int delta;
+    delta = target_tick - (cyc-rp_origin);
+    if (delta > 0) #(10*delta);
+endtask
+
+task automatic ld_poll(input int kind, input int span);
+    int launch, next_head, returned;
+    launch = cyc-rp_origin;
+    prd32(32'h1fff_0050, ls);
+    returned = cyc-rp_origin;
+    rp_polls++;
+    next_head = (ls[21:16]-rp_ring_origin)&63;
+    if (ls[30:28] || !ls[31] || next_head < rp_seen || next_head > ld_sent ||
+            ls[5:0] != ((ld_sent+rp_ring_origin)&63) || rp_polls > 100000)
+        $fatal(1,"invalid observed ledger status %h", ls);
+    ld_until(launch+span);
+    while (rp_seen < next_head) begin
+        rp_visible[rp_seen] = cyc-rp_origin;
+        rp_poll_begin[rp_seen] = launch;
+        rp_seen++;
+    end
+    $display("LREAD,%0d,%0d,%0d,%0d,%0d,%0d,%0d",ld_action,kind,launch,returned,
+             cyc-rp_origin,rp_seen,ld_sent);
+endtask
+
+task automatic ld_require(input int need);
+    if (need > ld_sent) $fatal(1, "waiting for unpublished HEAD %0d", need);
+    while (rp_seen < need) begin
+        #(10*ld_interval);
+        ld_poll(4,ld_poll_width);
+        ld_catchup++;
+    end
+endtask
+
+task automatic ld_join(input int index);
+    int r, old;
+    r = ld_rank[index];
+    // High chunk may have joined before the low chunk of the same band.
+    do begin
+        old = ld_ack[r];
+        for (int j=0; j<=index; j++) begin
+            if (ld_rank[j] == r && ld_off[j] == ld_ack[r])
+                ld_ack[r] += rp_bytes[j];
+        end
+    end while (old != ld_ack[r]);
+    if (ld_ack[r] != ld_want[index]) $fatal(1,"noncontiguous joint ACK %0d",index);
+endtask
+
+task ledger_suite;
+    string fname;
+    int f,n,events,bundle,delay,price,expected,total,tail_ticks;
+    int kind,item,gap,span,need,p,q,gate0,gate1,gate2,gate3;
+    int start_at,wire_at,wire_end,first_stops,first_cmds;
+    int prior,iteration,prefix;
+    if (!$value$plusargs("LD=%s", fname)) $fatal(1,"missing layer");
+    f = $fopen(fname,"r");
+    if (!f) $fatal(1,"unreadable layer");
+    n = $fscanf(f,"%d %d %d %d %d %d %d",ld_primed,rp_n,rp_count,events,bundle,ld_poll_width,ld_interval);
+    ld_fixed = $test$plusargs("FIXED");
+    if (n != 7 || ld_primed < 0 || ld_primed > 63 || rp_n < 1 || rp_n > 44 ||
+        rp_count < 1 || rp_count > RP_MAX || events < rp_count || events > 20000 ||
+        ld_interval < 1 || ld_poll_width < 1 || !(follow_mode inside {0,4}) ||
+        card.paid < 0 || card.paid > 100 || (!follow_mode && card.paid))
+        $fatal(1, "invalid ledger header");
+    card.lat = 500; card.gap = 4; card.ncr = 5; GAPNS = 450;
+    rset(6,0); rset(16,3); n64_reset = 1; #5000; unlock(); arm(6);
+    prior = cyc;
+    pw32(32'h1fff_0050, 32'h5353);
+    tail_ticks = cyc-prior;
+    // Align the starting ring position via isolated, ordinary CMD17s.
+    // This does not simulate the guest's earlier layer or the early fill.
+    if (ld_primed) begin
+        for (int j=0;j<ld_primed;j++) begin
+            lba_[j] = 800000+2*j; cnt_[j] = 1;
+            job(j,32'h0010_0000 + 512*j);
+        end
+        pw32(32'h1fff_0054,ld_primed);
+        lwait(20000);
+        if (ls[30:28] || ls[15] || ls[21:16] != ld_primed || ls[5:0] != ld_primed ||
+                card.cmds != ld_primed || card.stops || joins) $fatal(1,"ring alignment failed");
+    end
+    rp_ring_origin = ld_primed;
+    first_cmds = card.cmds; first_stops = card.stops;
+    total = 0; expected = 0;
+    for (int i=0;i<rp_n;i++) begin
+        n=$fscanf(f,"%d %d %d %d",rp_base[i],cnt_[i],lba_[i],price);
+        if (n != 4 || cnt_[i] < 2 || cnt_[i] > 256 || price < 1 || price > 100000 ||
+                rp_base[i] % 512 || rp_base[i]<0 || rp_base[i]+512*cnt_[i] > 'h4000000)
+            $fatal(1,"invalid command %0d",i);
+        total += 512*cnt_[i];
+        card.service[i] = price;
+        for (int k=0;k<cnt_[i]*512;k+=2)
+            ram.mem[(rp_base[i]+k)/2] = ~rp_pattern(lba_[i]*512+k);
+    end
+    for (int i=0;i<rp_count;i++) begin
+        n=$fscanf(f,"%d %d %d %d %d %d %d %d",rp_addr[i],rp_bytes[i],rp_need[i],rp_src[i],
+                  ld_rank[i],ld_off[i],ld_want[i],prefix);
+        if (n != 8 || rp_need[i]<0 || rp_need[i]>rp_n || ld_rank[i]<0 || ld_rank[i]>3 ||
+                rp_bytes[i]<=0 || rp_bytes[i]%8 || rp_addr[i]%8 || rp_addr[i]<0 ||
+                rp_addr[i]+rp_bytes[i] > 'h4000000 || rp_addr[i]%131072+rp_bytes[i]>131072)
+            $fatal(1,"invalid PI geometry %0d",i);
+        expected += rp_bytes[i];
+        if (prefix)
+            for (int k=0;k<rp_bytes[i];k+=2) ram.mem[(rp_addr[i]+k)/2]=rp_pattern(rp_src[i]+k);
+    end
+    card.use_service = 1;
+    nread=0; nbad=0; minfill=99; rp_origin=cyc; rp_live=1;
+    $display("LSTART,%0d,%0d,%0d,%0d,%0d,%0d,%0d",rp_origin,ld_primed,rp_n,rp_count,
+             follow_mode,card.paid,ld_fixed);
+    for (ld_action=0;ld_action<events;ld_action++) begin
+        n=$fscanf(f,"%d %d %d %d %d %d %d %d %d %d %d",kind,item,gap,span,need,p,q,
+                  gate0,gate1,gate2,gate3);
+        if (n != 11 || gap<0 || span<1) $fatal(1,"invalid event %0d",ld_action);
+        if (kind == 2) begin
+            iteration=0;
+            if (need>ld_sent) $fatal(1,"idle loop on unpublished bytes");
+            while (ld_fixed ? (iteration<p) : (rp_seen<need)) begin
+                delay = iteration ? ld_interval : gap;
+                if (delay) #(10*delay);
+                ld_poll(2,span);
+                iteration++;
+            end
+        end else begin
+            if (gap) #(10*gap);
+            ld_require(need);
+            start_at=cyc-rp_origin;
+            case (kind)
+            0: begin
+                if (ld_sent != item || p<1 || item+p>rp_n || ld_ack[0]<gate0 ||
+                    ld_ack[1]<gate1 || ld_ack[2]<gate2 || ld_ack[3]<gate3)
+                    $fatal(1,"premature publication %0d",item);
+                for (int j=item;j<item+p;j++) job(j,rp_base[j]);
+                ld_until(start_at+span-tail_ticks);
+                ld_sent+=p;
+                pw32(32'h1fff_0054,(ld_sent+rp_ring_origin)&63);
+                ld_posted++;
+                $display("LPOST,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",ld_action,item,
+                        ld_sent,start_at,cyc-rp_origin,rp_seen,ld_ack[0],ld_ack[1],ld_ack[2],ld_ack[3]);
+            end
+            1: ld_poll(1,span);
+            3: begin
+                if (item != ld_reads || rp_need[item] != need) $fatal(1,"bad read ordinal");
+                ld_until(start_at+p);
+                wire_at=cyc-rp_origin;
+                rp_slot=item; rp_floor=99; rp_in=1;
+                fburst(32'h1000_0000+rp_addr[item],rp_bytes[item]/2,27.83,40,0);
+                rp_in=0; wire_end=cyc-rp_origin;
+                ld_until(start_at+span);
+                ld_until(wire_end+q);
+                ld_join(item);
+                ld_reads++;
+                $display("LPI,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",ld_action,
+                    item,rp_seen,start_at,wire_at,rp_first_tick,wire_end,cyc-rp_origin,rp_floor,
+                    ld_ack[ld_rank[item]],rp_addr[item],rp_bytes[item]);
+            end
+            default: $fatal(1,"unknown layer event");
+            endcase
+        end
+    end
+    $fclose(f);
+    ld_require(rp_n);
+    rp_live=0;
+    for (int r=0;r<4;r++) if (ld_ack[r] != bundle) $fatal(1,"incomplete rank %0d",r);
+    for (int i=0;i<rp_n;i++) begin
+        $display("RSD,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
+                i,rp_base[i],cnt_[i],rp_first[i],rp_rx[i],rp_ack[i],rp_end[i],
+                rp_post[i],rp_poll_begin[i],rp_visible[i]);
+    end
+    $display("LEND,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
+             cyc-rp_origin,nread,rp_wrong,nbad,rp_oe,rp_underflow,rp_dq_bad,ram.viol,rp_badaddr,
+             rp_badgroup,rp_early,rp_visits,rp_polls,ld_catchup,ld_posted,rp_stopped,rp_refresh,
+             card.cmds-first_cmds,card.stops-first_stops,joins,rp_under);
+    if (fails || rp_badaddr || rp_badgroup || rp_early || rp_dq_bad || ram.viol || rp_seen != rp_n ||
+        rp_tx != rp_n || rp_last_hw != rp_n || rp_byte || rp_rx_byte || rp_ac_byte ||
+        rp_rx_job != rp_n || rp_ac_job != rp_n || rp_visits*16 != total || nread*2 != expected ||
+        rp_oe || rp_underflow || card.illegal || card.crcerr || rp_wrong || nbad ||
+        ld_sent != rp_n || ld_reads != rp_count || ld_posted != 7 ||
+        card.stops-first_stops+joins != rp_n || card.cmds-first_cmds != 2*(card.stops-first_stops) ||
+        dut.sd_list_inst.error || dut.collect_pending || dut.sd_dma_scb.busy || dut.sd_scb.dat_busy ||
+        dut.sd_scb.clock_stop || dut.sd_list_inst.carried) $fatal(1,"invalid layer completion");
+    pw32(32'h1fff_0050,0);
+    arm(0);
+    $display("LEDGER_OK");
+endtask

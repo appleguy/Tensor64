@@ -11,6 +11,9 @@ int rp_early, rp_badaddr, rp_visits, rp_streak, rp_under, rp_badgroup;
 int rp_oe, rp_underflow, rp_wrong, rp_first_bad = -1, rp_first_tick, rp_floor;
 int rp_block, rp_full, rp_refresh, rp_read, rp_stopped, rp_poll_pause;
 bit rp_live, rp_in;
+int rp_ring_origin = 0;
+wire [5:0] rp_rel_head = dut.sd_list_inst.head - rp_ring_origin[5:0];
+int rp_dq_bad;
 
 function automatic [15:0] rp_pattern(input int source);
     // Source offsets are byte addresses in a synthetic card. All read pieces
@@ -62,6 +65,7 @@ always @(negedge clk) if (rp_live) begin
     if ({cs,ras,cas,we} == 4'b0100) begin
         if (rp_tx >= rp_n || ram.x != (rp_base[rp_tx]+rp_byte)/2 || dqm != 0)
             rp_badaddr++;
+        if (dq !== rp_pattern(lba_[rp_tx]*512+rp_byte)) rp_dq_bad++;
         if (rp_byte == 0) rp_first[rp_tx] = t;
         if (!rp_streak) rp_visits++;
         rp_streak++;
@@ -76,10 +80,10 @@ always @(negedge clk) if (rp_live) begin
         if (rp_streak != 8) rp_badgroup++;
         rp_streak = 0;
     end
-    if (dut.sd_list_inst.head != rp_last_hw) begin
-        if (dut.sd_list_inst.head != rp_last_hw+1 || rp_last_hw >= rp_tx) rp_early++;
+    if (rp_rel_head != rp_last_hw) begin
+        if (rp_rel_head != rp_last_hw+1 || rp_last_hw >= rp_tx) rp_early++;
         rp_post[rp_last_hw] = t;
-        rp_last_hw = dut.sd_list_inst.head;
+        rp_last_hw = rp_rel_head;
     end
 end
 
@@ -202,7 +206,7 @@ task replay_suite;
     $display("REND,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
         nread,rp_wrong,nbad,rp_first_bad,rp_oe,rp_underflow,rp_visits,rp_under,rp_block,rp_full,
         rp_refresh,rp_stopped,rp_polls,final_tick,cyc-rp_origin,bad_sd,ram.viol,rp_badaddr,rp_early,rp_badgroup);
-    if (fails || rp_badaddr || rp_early || rp_badgroup || bad_sd || ram.viol ||
+    if (fails || rp_badaddr || rp_early || rp_badgroup || rp_dq_bad || bad_sd || ram.viol ||
         rp_seen != rp_n || rp_tx != rp_n || rp_last_hw != rp_n || rp_byte || rp_rx_byte || rp_ac_byte ||
         rp_rx_job != rp_n || rp_ac_job != rp_n || rp_visits*16 != total_bytes ||
         nread*2 != expected || rp_oe || rp_underflow || card.illegal || card.crcerr ||

@@ -34,8 +34,11 @@ def source(file):
         monitor = tail.change(monitor, "[4:0] j_available", "[5:0] j_available")
         monitor = tail.change(monitor, "j_fill == 16", "j_fill == (dut.sd_collect_inst.deep ? 64 : 16)")
     replay = os.environ.get("SC64_REPLAY") == "1"
+    ledger = os.environ.get("SC64_LEDGER") == "1"
     if replay:
         monitor += "\n" + (HERE / "replay.svh").read_text()
+    if ledger:
+        monitor += "\n" + (HERE / "ledger.svh").read_text()
     tb = tail.change(tb, start, monitor + "\n" + start)
     check = "if (ad !== want_) nbad++;"
     observer = "rp_sample(i); " if replay else ""
@@ -55,7 +58,15 @@ def source(file):
         tb = tail.change(tb, '    if (card.use_service && card.stops != rp_n)',
                          """    $display("RCHAIN,%0d,%0d,%0d,%0d,%0d",card.cmds,card.stops,joins,follow_mode,card.paid);
     if (card.use_service && (card.stops + joins != rp_n || card.cmds != 2*card.stops))""")
-        return follow.extend(file.name, tb.encode(), tail.change, address_plane=True)
+        tb = follow.extend(file.name, tb.encode(), tail.change, address_plane=True).decode()
+        if ledger:
+            tb = tail.change(tb, ".job(dut.sd_list_inst.head)", ".job(rp_rel_head)")
+            tb = tail.change(tb, "32'h1FFF_0800 + 16*e;", "32'h1FFF_0800 + 16*((rp_ring_origin+e)&63);")
+            tb = tail.change(tb, 'if ($test$plusargs("RP=")) begin', """if ($test$plusargs("LD=")) begin
+            ledger_suite();
+            $finish;
+        end else if ($test$plusargs("RP=")) begin""")
+        return tb.encode()
     return tb.encode()
 
 
@@ -71,6 +82,12 @@ if __name__ == "__main__":
         os.environ.pop("SC64_SPACE", None)
         os.environ.pop("SC64_REPLAY", None)
         os.environ.pop("SC64_FOLLOW", None)
+        os.environ.pop("SC64_LEDGER", None)
+        if "--ledger" in sys.argv:
+            if "--follow" not in sys.argv:
+                sys.exit("Ledger replay requires --follow for conditioned service")
+            sys.argv.remove("--ledger")
+            os.environ["SC64_LEDGER"] = "1"
         if "--follow" in sys.argv:
             if "--replay" not in sys.argv:
                 sys.exit("Joint continuation requires --replay")
