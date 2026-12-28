@@ -372,6 +372,17 @@ class TestSpace(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsigned"):
             init_fields(words + [0], 0)
 
+    def test_direct_memory_matches_records_after_control_warning_only(self):
+        from .memory_replay import compare
+        message = "%Warning: ../../../sw/cic/build/cic.mem:0: $readmem file not found\n"
+        events = "PASS FPGA id 64\nHEAD,10,1\nHANDOFF_OK\n- /a.sv:1: Verilog $finish"
+        self.assertEqual(compare(message + events, events, True), 3)
+        for bad in (events, "more\n"+message+events, 2*message+events, message+events.replace("10", "11")):
+            with self.assertRaises(ValueError):
+                compare(bad, events, True)
+        with self.assertRaises(ValueError):
+            compare(message+events, events)
+
     def test_explicit_byte_pair_netlist(self):
         from .word_init import PAIR, geometry, pair_inputs
         rows = [f"-Contains EBR {name}:  TYPE= PDPW8KC,  Width= 16,  Depth_R= 512," for name in PAIR]

@@ -101,6 +101,14 @@ endmodule
 """
 
 
+def reference_lines(lines):
+    """Only the inferred-memory control has a simulation-only readmem call."""
+    warning = "%Warning: ../../../sw/cic/build/cic.mem:0: $readmem file not found"
+    if not lines or lines[0] != warning or lines.count(warning) != 1:
+        raise ValueError("expected exactly one original initialization warning")
+    return lines[1:]
+
+
 def fixture(bench):
     """Expose logical RAM to the existing test's preload and independent checker."""
     import re

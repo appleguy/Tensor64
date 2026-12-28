@@ -32,7 +32,7 @@ def run(fpga,build,option):
     return dict(metrics=result,profile=option)
 
 
-def compare_logs(root,option):
+def compare_logs(root,option,pair=False):
     """Only the Verilator footer contains host-dependent or source line data."""
     metrics={}
     for scenario in ("recovery","readback","cancel","both64"):
@@ -44,6 +44,10 @@ def compare_logs(root,option):
             return first.splitlines()
         origin=lines("dq-only-short" if option.endswith("-short") else "full-mcu")
         now=lines(option)
+        if pair:
+            from .word_pair import reference_lines
+            origin = reference_lines(origin)
+            metrics["control_init_warnings"] = metrics.get("control_init_warnings", 0) + 1
         check(origin==now,"control mismatch: "+scenario)
         metrics["equal_"+scenario+"_lines"]=len(now)
     return metrics
@@ -55,7 +59,8 @@ if __name__=="__main__":
     p.add_argument("build",type=Path)
     p.add_argument("--option",default="stage-decode")
     p.add_argument("--compare",action="store_true")
+    p.add_argument("--pair", action="store_true", help="Check reference-only memory-file warning")
     args=p.parse_args()
-    value=(dict(metrics=compare_logs(args.build.parent,args.build.name)) if args.compare
+    value=(dict(metrics=compare_logs(args.build.parent,args.build.name,args.pair)) if args.compare
            else run(args.fpga,args.build,args.option))
     print(json.dumps(value,indent=2))

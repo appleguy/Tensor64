@@ -12,7 +12,7 @@ from .signed_handoff import DONORS, MODES, bind, files, program, schedules
 from .signed_handoff_score import check_case
 
 
-def compare(reference, candidate):
+def compare(reference, candidate, pair=False):
     """Compare every model record up to the simulator's source-dependent footer."""
     def body(log):
         text, delimiter, tail = log.partition("\n- /")
@@ -21,6 +21,9 @@ def compare(reference, candidate):
         return text.splitlines()
 
     a, b = body(reference), body(candidate)
+    if pair:
+        from .word_pair import reference_lines
+        a = reference_lines(a)
     for index, (old, new) in enumerate(zip(a, b), 1):
         check(old == new, f"changed signed record {index}")
     check(len(a) == len(b), "record count changed")
@@ -38,11 +41,11 @@ def cases(root, build, prior, marked=False):
         yield (d, 0 if marked else None, series, tr, windows, head, frame, log), m, original
 
 
-def score(items):
+def score(items, pair=False):
     result = {}
     for (d, _, series, tr, windows, _, _, log), mode, original in items:
         text = read_log(log, "HANDOFF_OK")
-        count = compare(read_log(original, "HANDOFF_OK"), text)
+        count = compare(read_log(original, "HANDOFF_OK"), text, pair)
         row, _ = check_case(text, series, tr, windows)
         result[d + "_" + mode] = dict(row["metrics"], equal_lines=count, layers=len(row["layers"]))
     check(set(result) == {d + "_" + m for d in DONORS for m in MODES}, "missing signed schedule")
@@ -50,6 +53,8 @@ def score(items):
              "requests", "filled", "seams", "separate_25", "row_checks", "miss_reserved")
     metrics = {key: sum(r[key] for r in result.values()) for key in names}
     metrics.update({k + "_elapsed": v["elapsed"] for k, v in result.items()})
+    if pair:
+        metrics["handoff_control_init_warnings"] = len(result)
     return dict(metrics=dict(metrics, cases=len(result)), cases=result)
 
 
@@ -81,13 +86,16 @@ def cli():
         parser.add_argument(field, type=Path)
     parser.add_argument("--marked", type=Path, metavar="PACKED_BUILD",
                         help="Run the marked recorder-off control and compare the two filled schedules")
+    parser.add_argument("--pair", action="store_true", help="Check reference-only memory-file warning")
     args = parser.parse_args()
+    if args.marked and args.pair:
+        parser.error("direct memory comparison is unmarked")
     items = list(cases(args.root.resolve(), args.build.resolve(), args.prior.resolve(),
                        marked=args.marked is not None))
     with ThreadPoolExecutor(max_workers=4) as pool:
         success = list(pool.map(execute, [case for case, _, _ in items]))
     check(all(success), "local memory replay failed")
-    data = score_markers(items, args.marked) if args.marked else score(items)
+    data = score_markers(items, args.marked) if args.marked else score(items, args.pair)
     with args.out.open("x") as dest:
         json.dump(data, dest, indent=2)
         dest.write("\n")
