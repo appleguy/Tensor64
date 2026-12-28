@@ -1,4 +1,4 @@
-"""V6V, V6U, V6Z and V6Y cold-cache 64×768 Q8_0 value projections and simultaneous PI."""
+"""Cold-cache 64×768 Q8_0 value projections and simultaneous PI."""
 from collections import deque
 
 from q8_pipe_log import check_profile
@@ -15,12 +15,15 @@ DECODE_END = "V6Z,END,mode=image_c,cases=12,errors=0,restored=1"
 DECODE_FALLBACK = DECODE_END.replace("image_c", "fallback")
 ORDERED_END = END.replace("V6V", "V6Y")
 ORDERED_FALLBACK = ORDERED_END.replace("image_c", "fallback")
+BLOCK_END = DECODE_END.replace("V6Z", "V6VB")
+BLOCK_FALLBACK = BLOCK_END.replace("image_c", "fallback")
 ORDER = ("ci", "ti", "ta", "ca", "ca", "ta", "ti", "ci")
 PLAN = dict(arms="/".join(ORDER), repeats=2, rows=64, cols=768, bytes=64*24*34,
             cart=0x10081000, dram=0x00600040, cache="cold")
 MULTI_PLAN = dict(PLAN, arms="ti/di/ta/da/da/ta/di/ti/si/mi/sa/ma/ma/sa/mi/si", repeats=1)
 DECODE_PLAN = dict(PLAN, arms="ti/ci/hi/ta/ca/ha/ha/ca/ta/hi/ci/ti", repeats=1)
 ORDERED_PLAN = dict(PLAN, arms="ti/ci/si/ni/ta/ca/sa/na/na/sa/ca/ta/ni/si/ci/ti", repeats=1)
+BLOCK_PLAN = dict(PLAN, arms="ci/pi/bi/ca/pa/ba/ba/pa/ca/bi/pi/ci", repeats=1)
 STRINGS = {"mode", "build", "arms", "cache", "impl", "arm"}
 
 
@@ -69,6 +72,10 @@ def verify_decode(lines):
 
 def verify_ordered(lines):
     return verify_plan(lines, "V6Y", "v6ord28", ORDERED_PLAN, ORDERED_END, ORDERED_FALLBACK)
+
+
+def verify_block(lines):
+    return verify_plan(lines, "V6VB", "v6blk28", BLOCK_PLAN, BLOCK_END, BLOCK_FALLBACK)
 
 
 def verify_plan(lines, prefix, build, expected, end, fallback, *, read_sp=None):

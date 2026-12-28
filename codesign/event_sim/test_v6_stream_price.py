@@ -51,6 +51,22 @@ class Stream(unittest.TestCase):
         with self.assertRaises(ValueError):
             activation_panel(runner.logs.verify(TARGET,receipt(False)))
 
+    def test_v6vb_three_layouts_on_one_vector(self):
+        from scripts.test_v6_value_q8 import runner,receipt
+        from .v6_stream_price import value_multi_panel,PINS
+        mode="v6-value-block"
+        self.assertEqual(PINS[mode],runner.IMAGES[mode][1])
+        rows=runner.logs.verify(mode,receipt(variant="V6VB"))
+        obs=value_multi_panel(rows,block=True)
+        self.assertEqual(obs["metrics"]["logits"],768)
+        self.assertEqual(set(obs["clocks"]),set("cpb"))
+        self.assertTrue(all(c["rows"]==1 for c in obs["clocks"].values()))
+        self.assertEqual([d["ids"] for d in obs["details"]["stripe_a"]["pairs"]],[[3,5],[8,6]])
+        self.assertEqual([d["ids"] for d in obs["details"]["traversal_i"]["pairs"]],[[1,2],[10,9]])
+        rows["cases"][5]["check"]["logits"]=128
+        with self.assertRaises(ValueError):
+            value_multi_panel(rows,block=True)
+
     def test_v6y_spaced_is_one_input(self):
         from scripts.test_v6_value_q8 import runner,receipt
         from .v6_stream_price import value_multi_panel,PINS

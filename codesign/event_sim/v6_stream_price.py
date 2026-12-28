@@ -23,6 +23,7 @@ PINS = {
     "haidass-prefix-panel": "e296fc3e9f27637f7ba3a99b1d05d9073f3094727b038948655bbdc8f0b204c6",
     "haidass-prefix-row": "d27865855978a53126146b78e89097d40a61a70e48791f165853a5e1f7461f63",
     "v6-value-ordered": "8b03f1b613d4caa0b893604a064a44f3cc771bc58776130bc523b06e856648dc",
+    "v6-value-block": "7576f4ba4271e2be39ad550fd4b7a80ad305970d40bf80e145d5cac32203585c",
     "v6-value-decode": "c7d4e9f15a9886f076a4af1cd9a7ccec6ab73c9d0e638db3d51fe169b2b52c32",
     "v6-value-multi": "8ae597685813b99db66ceeea28c89687268e19c6025d0bd7a22de46694fca12c",
     "haidass-acc-active": "0f4a811e83796a1869bd91c348c14f86d2ed5f91ad77a89139d83e07063ef583",
@@ -509,9 +510,14 @@ def head_pipeline(r):
                       "The stream, output selection and last 72 rows require separate measurements.")
 
 
-def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False):
+def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=False):
     """Mirrored comparisons within one linked layout and one transfer state."""
-    if pipeline:
+    if block:
+        prefix,impls="V6VB","cpb"
+        order="ci pi bi ca pa ba ba pa ca bi pi ci".split()
+        contrasts=(("adjacent","c","p"),("stripe","c","b"),("traversal","p","b"))
+        scope="One FP32 input. Native, adjacent pairs and K-block traversal. Offline pack excluded."
+    elif pipeline:
         prefix,impls="V6VP","cp"
         order="ci pi ca pa pa ca pi ci".split()
         contrasts=(("expand","c","p"),)
@@ -1063,6 +1069,8 @@ def score(receipt):
         result=head_pipeline(r)
     elif mode=="v6-value-pipeline":
         result=value_multi_panel(r,pipeline=True)
+    elif mode=="v6-value-block":
+        result=value_multi_panel(r,block=True)
     elif mode=="v6-router-hint":
         result=folded_hint(r)
     elif mode in ("v6-early-router","v6-router-layout"):

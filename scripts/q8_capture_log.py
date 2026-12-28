@@ -87,6 +87,7 @@ TERMINALS = {
     "v6-value-multi": v6_value_q8_log.MULTI_END,
     "v6-value-decode": v6_value_q8_log.DECODE_END,
     "v6-value-ordered": v6_value_q8_log.ORDERED_END,
+    "v6-value-block": v6_value_q8_log.BLOCK_END,
     "v6-value-pipeline": v6_value_pipeline_log.END,
     "v6-value-rsp": v6_value_rsp_log.END,
     "v6-value-a12": v6_value_rsp_log.A12_END,
@@ -215,7 +216,7 @@ PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", 
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,",
             "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
-            "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VP,", "V6R,", "V6A,", "V6AD,", "V6CP,",
+            "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VB,", "V6VP,", "V6R,", "V6A,", "V6AD,", "V6CP,",
             "HAC,", "V6E,", "V6L,", "V6J,", "V6HL,", "V6LO,", "V6RT,",
             "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,", "HGS,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
@@ -261,6 +262,8 @@ def terminals(fixture):
         return (v6_value_q8_log.DECODE_END, v6_value_q8_log.DECODE_FALLBACK)
     if fixture == "v6-value-ordered":
         return (v6_value_q8_log.ORDERED_END, v6_value_q8_log.ORDERED_FALLBACK)
+    if fixture == "v6-value-block":
+        return (v6_value_q8_log.BLOCK_END, v6_value_q8_log.BLOCK_FALLBACK)
     if fixture == "v6-value-pipeline":
         return (v6_value_pipeline_log.END, v6_value_pipeline_log.FALLBACK)
     if fixture == "v6-body-scale":
@@ -421,6 +424,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_value_q8_log.verify_decode(relevant)
     if fixture == "v6-value-ordered":
         return v6_value_q8_log.verify_ordered(relevant)
+    if fixture == "v6-value-block":
+        return v6_value_q8_log.verify_block(relevant)
     if fixture == "v6-value-pipeline":
         return v6_value_pipeline_log.verify(relevant)
     if fixture == "v6-value-rsp":

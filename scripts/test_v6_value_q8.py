@@ -1,4 +1,4 @@
-"""Exercise V6V, V6U, V6Z and V6Y through the shared capture entry point without a console."""
+"""Exercise ordered Q8 value layouts through the shared capture entry point without a console."""
 import unittest
 
 from scripts.test_q8_capture import runner, run_q8_mac
@@ -16,6 +16,7 @@ def receipt(physical=True, *, variant="V6V"):
         "V6U": ("v6multi28", "ti/di/ta/da/da/ta/di/ti/si/mi/sa/ma/ma/sa/mi/si", 1),
         "V6Z": ("v6dec28", "ti/ci/hi/ta/ca/ha/ha/ca/ta/hi/ci/ti", 1),
         "V6Y": ("v6ord28", "ti/ci/si/ni/ta/ca/sa/na/na/sa/ca/ta/ni/si/ci/ti", 1),
+        "V6VB": ("v6blk28", "ci/pi/bi/ca/pa/ba/ba/pa/ca/bi/pi/ci", 1),
     }[variant]
     cases = order.split("/") * repeats
     emit("BOOT", build=build, memory=8388608, schema=1, cases=len(cases))
@@ -87,6 +88,34 @@ class ValueQ8(unittest.TestCase):
             key = (name+"_bad=").encode()
             with self.subTest(name=name), self.assertRaises(ValueError):
                 runner.logs.verify(self.fixture, raw.replace(key+b"0", key+b"1", 1))
+
+
+class ValueBlock(unittest.TestCase):
+    fixture = "v6-value-block"
+
+    def test_block_replay(self):
+        self.assertEqual(runner.IMAGES[self.fixture], (
+            589824, "7576f4ba4271e2be39ad550fd4b7a80ad305970d40bf80e145d5cac32203585c"))
+        for physical in (False, True):
+            raw = receipt(physical, variant="V6VB")
+            wire = runner.Wire(None, None, self.fixture)
+            wire.text.extend(raw.replace(b"\n", b"\r\n\0").rstrip(b"\0"))
+            result = wire.result(self.fixture, 0)
+            self.assertEqual(result["timing_usable"], physical)
+            self.assertEqual(len(result["profiles"]), 12)
+            for impl in "cpb":
+                cases = [c for c in result["cases"] if c["impl"] == impl]
+                self.assertEqual([c["bytes"] for c in cases], [0, 52224, 52224, 0])
+                self.assertEqual([c["check"]["logits"] for c in cases], [64]*4)
+
+    def test_block_invalid(self):
+        raw = receipt(variant="V6VB")
+        for src, dst in ((b"ci/pi/bi", b"ci/bi/pi"), (b"v6blk28", b"v6ord28"),
+                         (b"impl=b", b"impl=p"), (b"logits=64", b"logits=128"),
+                         (b"bytes=52224", b"bytes=52223"), (b"restored=1", b"restored=0")):
+            self.assertIn(src, raw)
+            with self.assertRaises(ValueError):
+                runner.logs.verify(self.fixture, raw.replace(src, dst, 1))
 
 
 class ValueMulti(unittest.TestCase):
