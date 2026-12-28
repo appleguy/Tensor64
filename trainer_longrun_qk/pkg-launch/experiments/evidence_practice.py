@@ -100,6 +100,7 @@ def check_support_pairs(rows):
 VISITOR32 = "a6c4c16d8f561e65376623c900b5db915a9bd08cc8a5243aab69cfba19f9cbcb"
 FULL_SPAN = "ed096993054a3ef3c5b9649be509edb3e359f7fd8359b0bf01ccd2941309380c"
 FRONT_SPAN = "ead346793afa52b5d6b9d13aca2b6adb4d436de9926ff5f0f074d212cd2d9c5d"
+SHORT_SPAN = "be223b2c00f9fdea6605f598d8b74c12386ece2fd5b6f1b1b6e36cb6821cd3c2"
 
 
 def visitor_prompts(payload):
@@ -123,8 +124,8 @@ def transfer_answers(lm, payload, expected, *, fit_cap=False, cap=None):
         rows = visitor_prompts(payload)
     else:
         rows = [json.loads(line) for line in payload.splitlines()]
-        if expected in (FULL_SPAN, FRONT_SPAN):
-            # Both positions are supported. Keep the same budget after moving the filler.
+        if expected in (FULL_SPAN, FRONT_SPAN, SHORT_SPAN):
+            # Both positions are supported. Keep the budget after moving or dropping the filler.
             if cap != 12:
                 raise ValueError("Use the common 12-token span limit")
         elif rows and "assignment" in rows[0]:

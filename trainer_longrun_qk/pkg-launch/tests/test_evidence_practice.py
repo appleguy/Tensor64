@@ -42,7 +42,9 @@ def test_short_turns_use_the_original_prompt_and_supervise_only_reply_and_stop()
             short_rows(Tokens(), invalid, digest(invalid))
 
 
-@pytest.mark.parametrize(("panel", "position"), [("FULL_SPAN", "near"), ("FRONT_SPAN", "earlier")])
+@pytest.mark.parametrize(("panel", "position"), [
+    ("FULL_SPAN", "near"), ("FRONT_SPAN", "earlier"), ("SHORT_SPAN", "later"),
+])
 def test_supported_long_span_is_not_a_missing_fact_pair(monkeypatch, panel, position):
     from experiments import evidence_practice as scorer
 
@@ -54,7 +56,8 @@ def test_supported_long_span_is_not_a_missing_fact_pair(monkeypatch, panel, posi
         assert prompts == ["where"] and cap == 12
         return [dict(text="here", tokens=[83], stop=2, reason="eos")]
 
-    lm = SimpleNamespace(tok_encode=lambda text: range(115), first_line=first_line)
+    length = 35 if panel == "SHORT_SPAN" else 115
+    lm = SimpleNamespace(tok_encode=lambda text: range(length), first_line=first_line)
     reply = transfer_answers(lm, payload, digest(payload), cap=12)["records"][0]
     assert reply["length"] == 2 and reply["position"] == position
     with pytest.raises(ValueError, match="12-token"):
