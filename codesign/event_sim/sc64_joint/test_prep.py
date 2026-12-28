@@ -4,6 +4,7 @@ from dataclasses import replace
 
 from .ledger import Layer, carry_brackets, ticks
 from .prep_probe import locate, probe
+from .activation_score import prior_launch
 from .prep_score import analyze
 from .idle_spacing import shorter, reduction
 from .idle_score import compare
@@ -45,6 +46,27 @@ class Gate(unittest.TestCase):
             compare(layer,short,log,dict(log,idle=[{"iterations":2}]))
         with self.assertRaisesRegex(ValueError,"required compute"):
             shorter(replace(layer,actions=(early,(*demand[:2],5000,*demand[3:]))),0)
+
+    def test_consume_read_can_already_authorize_carry(self):
+        base = minimal()
+        layer = replace(base,cursor=40,reference=((0,10),(ticks(5),ticks(10))))
+        prior = dict(start=5,end=10,head=52)
+        native = dict(head_reads=[prior])
+        sample = dict(start=18,returned=20,end=22,seen=12,action=1,kind=1)
+        sd = dict(head=17,visible=22)
+        def run(carry=True):
+            return prior_launch(layer,native,0,1,sample,sd,12,carry)
+        self.assertEqual(run()["predicted"],12)
+        with self.assertRaisesRegex(ValueError,"prior-read"):
+            run(False)
+        sample["seen"]=11
+        with self.assertRaisesRegex(ValueError,"prior-read"):
+            run()
+        prior["head"]=51
+        with self.assertRaisesRegex(ValueError,"prior-read"):
+            run(False)
+        sd["visible"]=29
+        self.assertEqual(run(False)["seen"],11)
 
     def test_activation_lead_and_join(self):
         packet = dict(overlap="activation",band=16,part=0,size=18944,rank=0,

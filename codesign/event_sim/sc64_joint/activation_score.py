@@ -37,6 +37,20 @@ def check_trace(native,layer,origin,trace,tag,donor="resident1"):
     return mapped
 
 
+def prior_launch(layer,native,origin,j,sample,sd,need,carried):
+    """A ready consume read can authorize a carry without another gate probe."""
+    start,end = layer.reference[j]
+    previous, = [x for x in native["head_reads"] if
+                 (origin+ticks(x["start"]),origin+ticks(x["end"]))==(start,end)]
+    expected = previous["head"]-layer.cursor
+    check(layer.actions[j][0]==1 and sample["action"]==j and sample["kind"]==1 and
+          (expected>=need)==carried==(sample["seen"]>=need)==(sd["visible"]<=sample["end"]),
+          "different prior-read activation decision")
+    return dict(predicted=expected,seen=sample["seen"],read=sample["start"],
+                returned=sample["returned"],complete=sample["end"],
+                obs_slack=sample["start"]-sd["head"])
+
+
 def observe(data,layer,native,origin,gates):
     rows = []
     for rank in range(4):
@@ -78,7 +92,7 @@ def observe(data,layer,native,origin,gates):
             j=max(k for k,t in enumerate(layer.reference) if t[1]<=origin+ticks(gate["start"]))
             sample, = [x for x in data["reads"] if x["action"]==j and x["kind"]==1]
             base=sample["end"]+origin+ticks(gate["end"])-layer.reference[j][1]
-            check(not carried and sample["seen"]<need,"new unchecked launch opportunity")
+            row.update(prior_launch(layer,native,origin,j,sample,sd,need,carried))
         ack=max((x["ack"] for x in data["pi"] if x["rank"]==rank and x["joined"]<=base),default=0)
         check(ack==888*512 and base<=first["issue"],"noncontiguous gate ACK")
         row.update(gate=base,gate_to_ack=first["joined"]-base,prior_ack=ack,
