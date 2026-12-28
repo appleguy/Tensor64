@@ -13,6 +13,8 @@ PREFIX = "TBA,"
 END_PREFIX = "TBA,END,"
 FAST_PREFIX = "TBAF,"
 FAST_END_PREFIX = "TBAF,END,"
+Q4_PREFIX = "TBAQ,"
+Q4_END_PREFIX = "TBAQ,END,"
 PROMPT = (31899, 4, 25, 3276, 692, 272, 22436, 17436, 859, 276, 2529, 764,
           272, 16345, 304, 18330, 2929, 31957, 25, 7, 25, 5, 25)
 BOOT = dict(build="tbans28", memory=8388608, context=128, prompt=len(PROMPT), model_bytes=239386336)
@@ -160,7 +162,7 @@ def _transport(rows, mode, phases, tokens):
     return dict(reads=reads, fast=state, fast_used=used, fast_timing_usable=mode == "sd" and used)
 
 
-def _verify(lines, profile):
+def _verify(lines, profile, *, prefix_override=None, build_override=None):
     """Consume exactly the TBA rows in order, including the dynamic END.
 
     A clean cap is a timed, truncated SD run. Host uses ns and file sectors.
@@ -171,7 +173,7 @@ def _verify(lines, profile):
     rows = deque(lines)
     if not rows:
         raise ValueError("TBA missing answer")
-    prefix = FAST_PREFIX if profile else PREFIX
+    prefix = prefix_override or (FAST_PREFIX if profile else PREFIX)
     terminal = rows.pop()
     end = _read(deque([terminal]), "END", END_FIELDS, prefix)
     mode, reason, generated = end["mode"], end["reason"], end["generated"]
@@ -188,6 +190,8 @@ def _verify(lines, profile):
 
     boot = _read(rows, "BOOT", "build memory context prompt model_bytes hz", prefix)
     expected = dict(FAST_BOOT if profile else BOOT, hz=46_875_000)
+    if build_override:
+        expected["build"] = build_override
     if mode == "host":
         expected.update(memory=0, hz=1_000_000_000)
     if boot != expected:
@@ -236,6 +240,11 @@ def _verify(lines, profile):
 def verify(lines):
     """Read the original TBA guest or host transcript."""
     return _verify(lines, False)
+
+
+def verify_q4(lines):
+    """Read the separate whole-band ordinary-SD answer fixture."""
+    return _verify(lines, False, prefix_override=Q4_PREFIX, build_override="tbaq28")
 
 
 def verify_fast(lines):

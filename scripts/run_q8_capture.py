@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-answer-q4": (393216, "8911be6b52a3b711b0b47b05a40c9d0f77617d63cdbfd2751fda82f1f2865af8"),
     "tinybrain-fast-close": (344064, "b722f74d20574f9885b3d54e919886117e8af898887dab78b69bc702131a8f4f"),
     "tinybrain-q4-bands": (278528, "13012e627f65026a34f5b04f4a876c8fda8cd7c39b9817d78cbe9f78187d14a9"),
     "tinybrain-paths": (294912, "46b5f7affcecb15965a285d2f35f0a95e30d4916293a9c7cc5a50e230dad6cf9"),
@@ -381,7 +382,7 @@ class Wire:
                     return sd_answer(self.text, fixture)
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
                                    b"T64INV,END,", b"T64INV,FAIL,", b"TBA,END,", b"TBA,FAIL,",
-                                   b"TBAF,END,", b"TBAF,FAIL,",
+                                   b"TBAF,END,", b"TBAF,FAIL,", b"TBAQ,END,", b"TBAQ,FAIL,",
                                    b"T64STG,END,", b"T64STG,FAIL,",
                                    b"T64STF,END,", b"T64STF,FAIL,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",

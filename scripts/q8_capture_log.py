@@ -78,6 +78,7 @@ import q8_issue_log  # noqa: E402
 ANSWER_ENDS = {
     "tinybrain-answer": tinybrain_answer_log.END_PREFIX,
     "tinybrain-answer-fast": tinybrain_answer_log.FAST_END_PREFIX,
+    "tinybrain-answer-q4": tinybrain_answer_log.Q4_END_PREFIX,
 }
 
 TERMINALS = {
@@ -266,7 +267,7 @@ TERMINALS = {
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
 PREFIXES = (tinybrain_fast_close_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
-            tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.PREFIX, tinybrain_answer_log.FAST_PREFIX,
+            tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.Q4_PREFIX, tinybrain_answer_log.PREFIX, tinybrain_answer_log.FAST_PREFIX,
             "Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,", "V6HD,",
@@ -481,6 +482,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
         return tinybrain_answer_log.verify(relevant)
     if fixture == "tinybrain-answer-fast":
         return tinybrain_answer_log.verify_fast(relevant)
+    if fixture == "tinybrain-answer-q4":
+        return tinybrain_answer_log.verify_q4(relevant)
     if fixture == "tinybrain-inventory":
         return tinybrain_inventory_log.verify(relevant, rejected=rejected_inventory)
     if fixture == "tinybrain-paths":
