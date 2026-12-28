@@ -14,6 +14,7 @@ from statistics import median
 import struct
 import subprocess
 import time
+from types import ModuleType
 
 import numpy as np
 import torch
@@ -21,6 +22,7 @@ from tokenizers import Tokenizer
 from torch.nn import functional as F
 
 ENGINE = "05367a9b33d7b11d573de7694b66abc797bdb1c529664215fba9c4afa5c8000f"
+VARLEN = "d157a8fbbf6ad327117b5a06adf0ef9dd455d533b5f2fc8fc2129abbfe9d10bd"
 PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 MANIFEST = "4a77eb0c4d31f6fca01a480942438484694db945be1e8afbe2f6978d508a604d"
 SOURCE = Path("/srv/wNVM/t64/compass/mcore-c512-v1")
@@ -69,6 +71,14 @@ def engine(path):
     scope = {"__name__": "experiments.v6_throughput"}
     exec(compile(checked(path, ENGINE), "v6_throughput.py", "exec"), scope)
     return scope["build"]
+
+
+def varlen_backend(path):
+    """Use the packed implementation tested by the paired step-4097 replay."""
+    backend = ModuleType("experiments.t1_varlen")
+    exec(compile(checked(path, VARLEN), "t1_varlen.py", "exec"), backend.__dict__)
+    backend.register()
+    return backend
 
 
 class Documents:
@@ -215,6 +225,28 @@ def evaluate(model, held, step, domains=ROWS):
     return dict(name="T1", step=step, targets=n, ce=by_domain.mean().item(),
                 by_domain=dict(zip(domains, by_domain.tolist())), active=(counts > 0).sum().item(),
                 min_routes=counts.min().item(), max_routes=counts.max().item(), routes=counts.tolist())
+
+
+def measure_held(model, step, held, held_hash, wiki=None, wiki_hash=None, *, backend=None):
+    """Always score both panels with the original SDPA path, including after resume."""
+    if backend:
+        model.set_attn_implementation("sdpa")
+    result = evaluate(model, held, step)
+    result["held_sha256"] = held_hash
+    if wiki is not None:
+        result["wiki"] = evaluate(model, wiki, step, ("wiki",))
+        result["wiki"]["held_sha256"] = wiki_hash
+    if backend:
+        model.set_attn_implementation(backend.NAME)
+    return result
+
+
+def prepare_batch(model, cpu, device, micro, backend):
+    """Wrap only this update. Optimizer, held evaluation and saves use the base model."""
+    inputs = cpu.to(device, dtype=torch.int64)
+    if backend:
+        model = backend.Packed(model, backend.layouts(cpu[2], inputs.device, micro))
+    return model, inputs
 
 
 def layer_balance(routes, *, compare=False):
@@ -371,7 +403,7 @@ def checkpoint(root, step):
     return root / f"step-{step:06d}.pt"
 
 
-def save(root, model, opt, step, cursor, held, first, next_digest, *, recipe=RECIPE):
+def save(root, model, opt, step, cursor, held, first, next_digest, *, recipe=RECIPE, backend=None):
     dest = checkpoint(root, step)
     if dest.exists():
         raise FileExistsError(dest)
@@ -380,6 +412,8 @@ def save(root, model, opt, step, cursor, held, first, next_digest, *, recipe=REC
                  optimizer=opt.state_dict(), cpu_rng=torch.get_rng_state(), cuda_rng=torch.cuda.get_rng_state(),
                  first=first, held=held, next_digest=next_digest, revision=os.getenv("T1_REVISION"),
                  source_sha256=os.getenv("T1_SOURCE_SHA"), torch_version=str(torch.__version__))
+    if backend:
+        state.update(train_attention=backend.NAME, varlen_sha256=VARLEN)
     with partial.open("xb") as f:
         torch.save(state, f)
         f.flush()
@@ -450,6 +484,9 @@ def run(args):
         if not parent and args.layer_aux and start <= LAYER_RECIPE["fork_step"]:
             raise ValueError("Layer comparison needs --parent-root for step 16")
     layer_aux = recipe.get("aux_scope") == "mean-of-layers"
+    backend = varlen_backend(args.varlen) if args.varlen else None
+    if backend and (not start or parent or mix != "compass" or not layer_aux):
+        raise ValueError("--varlen resumes the layer-balanced Compass training run in place")
     root.mkdir(parents=True, exist_ok=True)
     trace = root / f"steps-{start:06d}-{stop:06d}.jsonl"
     if args.recover:
@@ -470,6 +507,7 @@ def run(args):
     held_hash = digest(held.numpy().tobytes())
     held = held.to("cuda", dtype=torch.int64)
     wiki_config = {}
+    wiki = wiki_hash = None
     if mix:
         wiki, wiki_end = Stream(text, held=True, rows={"wiki": 8}).batch(0)
         wiki_hash = digest(wiki.numpy().tobytes())
@@ -487,6 +525,8 @@ def run(args):
     cursor, expected = None, None
     if start:
         cursor, first, before, expected = restore(parent or root, model, opt, start, recipe=previous)
+        if backend and not expected:
+            raise RuntimeError("Packed continuation requires the saved next-batch digest")
         if parent and mix == "wiki16":
             cursor["wiki"] = [HOLD, 0, 0]
     elif opt.state:
@@ -503,13 +543,7 @@ def run(args):
                     device=torch.cuda.get_device_name(), job=os.getenv("SLURM_JOB_ID"), **wiki_config))
 
     def measure(step):
-        held_result = evaluate(model, held, step)
-        held_result["held_sha256"] = held_hash
-        if mix:
-            extra = evaluate(model, wiki, step, ("wiki",))
-            extra["held_sha256"] = wiki_hash
-            held_result["wiki"] = extra
-        return held_result
+        return measure_held(model, step, held, held_hash, wiki, wiki_hash, backend=backend)
 
     stream = Stream(text, cursor=cursor, rows=recipe["rows"])
     history = deque(maxlen=32)
@@ -544,6 +578,10 @@ def run(args):
         elif args.micro_from:
             micro = json.loads(args.micro_from.read_text())["selected"]
             metric_file(root, "micro.json", dict(selected=micro, linked=str(args.micro_from)))
+        if backend:
+            if micro != backend.MICRO:
+                raise ValueError("Packed replay used four physical rows")
+            print(f"T1 training attention {backend.NAME} {VARLEN}, held sdpa", flush=True)
         print(f"T1 physical rows {micro}, router groups {MICRO}", flush=True)
         with trace.open("x") as f:
             for step in range(start + 1, stop + 1):
@@ -555,9 +593,13 @@ def run(args):
                 lookahead = step < stop or stop == 16 or (mix and step < RECIPE["horizon"])
                 if lookahead:
                     pending = pool.submit(stream.batch, step + 1)
-                inputs = batch.to("cuda", dtype=torch.int64)
+                net, inputs = prepare_batch(model, batch, "cuda", micro, backend)
                 ready = time.perf_counter()
-                rec = train_step(model, opt, inputs, step, layer_aux=layer_aux, micro=micro)
+                rec = train_step(net, opt, inputs, step, layer_aux=layer_aux, micro=micro)
+                if backend:
+                    if net.used != len(net.plans):
+                        raise RuntimeError("Unused packed attention layouts")
+                    rec["train_attention"] = backend.NAME
                 torch.cuda.synchronize()
                 end = time.perf_counter()
                 rec.update(seconds=end - begin, input_s=ready - begin, targets_s=rec["targets"] / (end - begin),
@@ -574,7 +616,7 @@ def run(args):
                 now = measure(step)
                 if step == stop or step % 512 == 0:
                     following = digest(pending.result()[0].numpy().tobytes()) if lookahead else None
-                    save(root, model, opt, step, cursor, now, first, following, recipe=recipe)
+                    save(root, model, opt, step, cursor, now, first, following, recipe=recipe, backend=backend)
                 metric_file(root, f"held-{step:06d}.json", now)
                 print(f"T1 {step} CE {now['ce']:.6f}, active {now['active']}, "
                       f"held and save {time.perf_counter() - end:.2f}s", flush=True)
@@ -593,6 +635,8 @@ if __name__ == "__main__":
     parser.add_argument("--recover", action="store_true",
                         help="Move an interrupted attempt aside after its Slurm allocation ends")
     profile_args = parser.add_mutually_exclusive_group()
+    profile_args.add_argument("--varlen", type=Path,
+                              help="Pinned t1_varlen.py for training only, keeping SDPA for held scoring")
     profile_args.add_argument("--profile-micro", action="store_true")
     profile_args.add_argument("--micro-from", type=Path)
     run(parser.parse_args())

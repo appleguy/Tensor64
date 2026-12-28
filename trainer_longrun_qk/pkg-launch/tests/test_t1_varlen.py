@@ -98,3 +98,42 @@ class VarlenTest(unittest.TestCase):
         a = t1.evaluate(model, self.batch, 0, domains=("one", "two"))
         self.assertEqual(a["targets"], self.pos.numel())
         self.assertEqual(dispatched.call_count, len(model.model.layers) * 6)
+
+    @patch("experiments.t1_varlen.varlen_attn", side_effect=reference)
+    def test_resume_and_periodic_held_switch(self, dispatched):
+        probe.register()
+        batch = torch.cat((self.batch, self.batch.flip(1)), dim=1).int()
+        model = build(True, "cpu", bos_token_id=None)
+        opt = torch.optim.AdamW(model.parameters(), lr=t1.lr(1), betas=tuple(t1.RECIPE["betas"]))
+        net, inputs = t1.prepare_batch(model, batch, "cpu", 4, None)
+        self.assertIs(net, model)
+        t1.train_step(net, opt, inputs, 1, layer_aux=True, micro=4)
+        held = t1.measure_held(model, 1, inputs, "held", inputs[:, :2], "wiki")
+        cursor = {"fineweb": [518, 13, 0]}
+        state = dict(recipe=t1.LAYER_RECIPE, step=1, cursor=cursor, model=model.state_dict(),
+                     optimizer=opt.state_dict(), held=held, first={}, next_digest="next",
+                     cpu_rng=torch.get_rng_state(), cuda_rng=torch.tensor([37]))
+
+        # Use the real strict restore without a GPU or a checkpoint on disk.
+        model = build(True, "cpu", bos_token_id=None)
+        opt = torch.optim.AdamW(model.parameters())
+        with patch.object(torch, "load", return_value=state), patch.object(torch.cuda, "set_rng_state") as rng:
+            restored = t1.restore(t1.SOURCE, model, opt, 1, recipe=state["recipe"])
+        rng.assert_called_once_with(state["cuda_rng"])
+        self.assertEqual(restored, (cursor, {}, held, "next"))
+        self.assertEqual(t1.measure_held(model, 1, inputs, "held", inputs[:, :2], "wiki",
+                                         backend=probe), held)
+        for step in (2, 3):
+            net, inputs = t1.prepare_batch(model, batch, "cpu", 4, probe)
+            with patch.object(t1, "layer_balance", wraps=t1.layer_balance) as balance:
+                row = t1.train_step(net, opt, inputs, step, layer_aux=True, micro=4)
+            self.assertEqual((row["targets"], row["lr"], net.used, balance.call_count),
+                             (64, t1.lr(step), 2, 4))
+            self.assertTrue(all(int(s["step"]) == step for s in opt.state.values()))
+            result = t1.measure_held(model, step, inputs, "held", inputs[:, :2], "wiki", backend=probe)
+            self.assertEqual((result["targets"], result["wiki"]["targets"]), (64, 16))
+            self.assertTrue(model.training)
+            self.assertEqual(model.config._attn_implementation, probe.NAME)
+            self.assertEqual(dispatched.call_count, (step - 1) * 2 * len(model.model.layers))
+        self.assertEqual(model.state_dict().keys(), state["model"].keys())
+        self.assertTrue(torch.equal(torch.get_rng_state(), state["cpu_rng"]))
