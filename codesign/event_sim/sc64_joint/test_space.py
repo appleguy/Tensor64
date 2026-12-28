@@ -6,6 +6,14 @@ from .space_evidence import hierarchy, paths, placements
 
 
 class TestSpace(unittest.TestCase):
+    def test_quiet_predecode_preserves_control_edits(self):
+        for suffix in ("", "-short"):
+            changes = capacity.edits("quiet-decode"+suffix)
+            expected = {**capacity.edits("quiet"+suffix), **capacity.edits("decode")}
+            self.assertEqual(changes, expected)
+            self.assertNotIn("n64/n64_profiler.sv", changes)
+            self.assertEqual("memory/memory_bram.sv" in changes, bool(suffix))
+
     def test_skip_is_not_a_failure_or_completion(self):
         p = placements("""5_3 * 0 0.012 0 0.1 0 0:05 Completed
 5_8 0 -0.030 3 0.1 0 15 Completed

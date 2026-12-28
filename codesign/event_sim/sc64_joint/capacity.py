@@ -13,7 +13,8 @@ import subprocess
 import sys
 
 
-OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short")
+OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
+           "quiet-decode", "quiet-decode-short")
 
 
 def edits(option):
@@ -41,7 +42,7 @@ def edits(option):
         if not option.startswith("quiet"):
             # Stop before starting an incomplete two-halfword event.
             files["n64/n64_profiler.sv"] = [("13'h1BFF", "13'h17FF"), ("13'h1C00", "13'h1800")]
-    if option.startswith("decode"):
+    if "decode" in option.split("-"):
         # Decode the SPI byte already consumed on the same edge as reg_read.
         # Subsequent reads in the frame use the incremented address. Neither
         # the readback capture cycle nor the MCU-write/list arbitration moves.
