@@ -76,6 +76,65 @@ endtask
 // Match LAT/PWD/PGS/RLS, with optional idle between 128-byte RCP buffers.
 // PI register fields count cycles minus one. As in fburst, address release
 // takes one cycle before LAT and there are 14 other framing cycles per page.
+// Phase replay for the native staged payload. Collect the actual producer
+// write time of each slot. /RD captures the NEXT halfword on its rising
+// edge. Checking only synchronized occupancy at the word's own sample can
+// miss a stale or coincident previous capture.
+int fw_target=-1, fw_shift;
+bit fw_track;
+int fw_ref_tick, fw_pre_tick, fw_act_tick, fw_pre_prev, fw_act_prev;
+int fw_ph_refs, fw_ph_acts, fw_ph_put, fw_ph_tag [0:15];
+int fw_at, fw_age_ref, fw_age_pre, fw_age_act, fw_prior_pre, fw_prior_act;
+int fw_ph_min, fw_ph_low;
+longint fw_ph_age, fw_ph_ps [0:15];
+
+always @(posedge clk) if (fw_track && dut.n64_top_inst.n64_pi_inst.fast_mem_write) begin
+    if (fw_ph_put[3:0]!==dut.n64_top_inst.n64_pi_inst.fast_wptr[3:0])
+        $fatal(1,"nonconsecutive PI producer");
+    fw_ph_tag[fw_ph_put[3:0]] <= fw_ph_put;
+    fw_ph_ps[fw_ph_put[3:0]] <= longint'($realtime*1000.0);
+    fw_ph_put++;
+end
+always @(negedge clk) if (fw_track) begin
+    case ({cs,ras,cas,we})
+        4'b0001: begin fw_ref_tick=cyc; fw_ph_refs++; end
+        4'b0010: begin fw_pre_prev=fw_pre_tick; fw_pre_tick=cyc; end
+        4'b0011: begin fw_act_prev=fw_act_tick; fw_act_tick=cyc; fw_ph_acts++; end
+        4'b0100: $fatal(1,"unexpected write during payload");
+        default: begin end
+    endcase
+    if (dut.share || dut.sd_list_inst.on || dut.sd_dma_scb.busy || dut.burst_request)
+        $fatal(1,"SD active during phase read");
+end
+
+task automatic fw_phase_start();
+    @(negedge clk);
+    while (j_rc!=fw_target) @(negedge clk);
+    #(fw_shift * 0.001);
+    if (j_rc!=fw_target) $fatal(1,"phase slip");
+    fw_ph_min=32; fw_ph_age=64'h7fff_ffff_ffff_ffff;
+    fw_ref_tick=-10000; fw_pre_tick=-10000; fw_act_tick=-10000;
+    fw_pre_prev=-10000; fw_act_prev=-10000;
+    fw_ph_refs=0; fw_ph_acts=0; fw_ph_put=0;
+    fw_track=1;
+endtask
+
+task automatic fw_phase_sample(input int i);
+    int slot;
+    longint age;
+    slot=(i+1)%16;
+    if (dut.n64_top_inst.n64_pi_inst.fast_rnext[3:0]!==slot[3:0] ||
+        fw_ph_tag[slot]!==i+1 || j_available<2 || j_available>16)
+        $fatal(1,"unavailable next word phase %0d index %0d fill %0d",fw_target,i+1,j_available);
+    age=longint'($realtime*1000.0)-fw_ph_ps[slot];
+    if (j_available<fw_ph_min) fw_ph_min=j_available;
+    if (age<fw_ph_age) begin
+        fw_ph_age=age; fw_at=i+1; fw_ph_low=j_available;
+        fw_age_ref=cyc-fw_ref_tick; fw_age_act=cyc-fw_act_tick; fw_age_pre=cyc-fw_pre_tick;
+        fw_prior_act=cyc-fw_act_prev; fw_prior_pre=cyc-fw_pre_prev;
+    end
+endtask
+
 int fw_arm, fw_pause;
 task automatic fw_bus(input int id,input int offset,input int lba,input int count);
     logic [31:0] state, pi_addr;
@@ -98,6 +157,7 @@ task automatic fw_bus(input int id,input int offset,input int lba,input int coun
         prd32(32'h1fff0040,state);
         if (state!==32'h5b06001f) $fatal(1,"FAST arm %h",state);
     end
+    if (fw_target>=0) fw_phase_start();
     start=cyc; pages=0;
     for (int w=0;w<count*256;w+=words) begin
         words=1<<(pgs+1);
@@ -113,12 +173,15 @@ task automatic fw_bus(input int id,input int offset,input int lba,input int coun
                 !dut.n64_top_inst.n64_pi_inst.ad_oe_mux || ad!==value)
                 $fatal(1,"payload %0d arm %d word %0d got %h expected %h",id,fw_arm,i,ad,value);
             fw_seen++;
-            #1 rd=1; pc(rls+1);
+            #1;
+            if (fw_track && i+1<count*256) fw_phase_sample(i);
+            rd=1; pc(rls+1);
             if (fw_pause && (i%64)==63 && i+1<count*256) pc(fw_pause);
         end
         pc(2); aleh=1; pc(4);
         pi_addr+=words*2;
     end
+    fw_track=0;
     span=cyc-start; restore=cyc;
     if (fast) begin
         prd32(32'h1fff0040,state);
@@ -128,6 +191,10 @@ task automatic fw_bus(input int id,input int offset,input int lba,input int coun
         prd32(32'h1fff0040,state);
         if (state!==32'h5b00001f) $fatal(1,"failed FAST off");
     end
+    if (fw_target>=0)
+        $display("FW_PHASE,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
+            id,fw_target,fw_shift,fw_pause,low,fw_ph_min,fw_ph_age,fw_at,fw_ph_low,fw_age_ref,
+            fw_age_pre,fw_age_act,fw_prior_pre,fw_prior_act,fw_ph_refs,fw_ph_acts);
     $display("FW_BUS,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
         id,offset,fw_arm,lat,pwd,pgs,rls,pages,fw_pause,start-ready,span,cyc-restore,low,fw_seen);
 endtask
@@ -242,7 +309,24 @@ task automatic fw_suite();
     if (!$value$plusargs("FWREPS=%d",fw_repeat)) fw_repeat=4;
     if (fw_lat<1 || fw_lat>100000 || fw_repeat<1 || fw_repeat>4) $fatal(1,"bad controls");
     card.lat=fw_lat;
-    if ($test$plusargs("FWTRIPLE")) begin
+    if ($test$plusargs("FWPHASE")) begin
+        int steps;
+        if (!$value$plusargs("FWPAUSE=%d",fw_pause)) fw_pause=28;
+        if (!$value$plusargs("FWSHIFT=%d",fw_shift)) fw_shift=1000;
+        if (!$value$plusargs("FWSTEPS=%d",steps)) steps=782;
+        if (steps<1 || steps>782 || fw_pause<0 || fw_pause>128 || fw_shift<1 || fw_shift>=5000)
+            $fatal(1,"invalid phase controls");
+        // Load once over ordinary firmware and validate the entire span at
+        // boot timing. Every following launch re-arms and restores mode 6.
+        fw_arm=1;
+        fw_read(0,0,6888736,205,1,0);
+        fw_arm=2;
+        for (int t=0;t<steps;t++) begin
+            fw_target=(t*782)/steps; fw_seen=0;
+            fw_bus(t+1,0,6888736,205);
+        end
+        $display("FW_PHASE_OK,%0d,%0d,%0d",steps,fw_shift,fw_pause);
+    end else if ($test$plusargs("FWTRIPLE")) begin
         int widths[0:14];
         widths='{1,2,5,8,13,14,20,25,38,143,157,158,203,204,205};
         if (!$value$plusargs("FWPAUSE=%d",fw_pause)) fw_pause=0;
