@@ -42,9 +42,20 @@ def affine(path):
                              if n >= end + len(b"</think>"))
         if b"<think>" in (raw if end < 0 else raw[end:]):
             reasoning = len(ids) - stop
-        result[key] = dict(prompt=len(prompts[key]), generated=len(ids), reasoning=reasoning,
+        result[key] = dict(prompt=len(prompts[key]), input_ids=prompts[key], first=ids[0],
+                           generated=len(ids), reasoning=reasoning,
                            header=0, stop=stop, text=raw.decode("utf8", "replace"))
     return result
+
+
+def direct(original, changed):
+    """Only initial think openers can change. Every other greedy answer is identical."""
+    if changed.keys() != {key for key, r in original.items() if r["first"] == 13}:
+        raise ValueError("Missing affected requests or included unchanged controls")
+    for key, r in changed.items():
+        if r["first"] == 13 or r["input_ids"] != original[key]["input_ids"]:
+            raise ValueError("Unmasked opener or altered prompt")
+    return {**original, **changed}
 
 
 def dense(rows, prompts):
@@ -134,6 +145,7 @@ def main():
     parser.add_argument("dense", type=Path)
     parser.add_argument("--grades", type=Path)
     parser.add_argument("--low-bit", type=Path)
+    parser.add_argument("--direct", type=Path)
     parser.add_argument("--new-grades", type=Path)
     args = parser.parse_args()
     panel = {}
@@ -146,12 +158,17 @@ def main():
     arms = dict(v8=affine(args.affine), haidass=dense(json.loads(args.dense.read_bytes()), prompts))
     rows = combine(panel, arms)
     prior = labels(rows, json.loads(args.grades.read_bytes())) if args.grades else None
-    if args.low_bit:
+    if args.direct and args.low_bit:
+        parser.error("Judge each new comparison against the same original answers separately")
+    if args.low_bit or args.direct:
         if not prior:
             parser.error("Provide original --grades to reuse identical answers")
-        arms["low_bit"] = dense(json.loads(args.low_bit.read_bytes()), prompts)
+        if args.direct:
+            arms["direct"] = direct(arms["v8"], affine(args.direct))
+        else:
+            arms["low_bit"] = dense(json.loads(args.low_bit.read_bytes()), prompts)
         rows = combine(panel, arms)
-    if not prior or (args.low_bit and not args.new_grades):
+    if not prior or ((args.low_bit or args.direct) and not args.new_grades):
         for k, slot, stop, text, _ in blinded(rows, prior):
             if slot == "A":
                 print(k, *panel[k], sep="\t")

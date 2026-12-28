@@ -38,7 +38,7 @@ def run_affine(src, job, panel, workers):
             panel["Rm-"+name] = (ids,gold)
             if job!="probe":
                 panel["Rf-"+name] = (ids,[])
-    if job == "requests":
+    if job in ("requests", "direct"):
         data = "".join(f"{key}\t{prompt}\n" for key, prompt in panel.items())
     else:
         data = "".join(" ".join(map(str,[key,len(ids),len(guide),*ids,*guide]))+"\n"
@@ -68,8 +68,9 @@ def launch(job, panel, workers):
 
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("job",choices=("probe","routes","observe","answers","check","requests"))
+    parser.add_argument("job",choices=("probe","routes","observe","answers","check","requests","direct"))
     parser.add_argument("--panel",type=Path,help="Headerless TSV with ID, prompt and rubric")
+    parser.add_argument("--original",type=Path,help="Free replies from requests, to select affected prompts")
     parser.add_argument("--workers",type=int,choices=range(1,5),default=3)
     parser.add_argument("--sweep",type=Path,help="Existing sweep.json with saved V8 outputs")
     parser.add_argument("--omit-seven",action="store_true",help="Reuse the free generations from routes")
@@ -79,9 +80,19 @@ if __name__ == "__main__":
         parser.error("The answer comparison requires a source sweep")
     if (args.job=="check") != bool(args.changes) or (args.omit_seven and not args.sweep):
         parser.error("Use --changes with check, --omit-seven with a sweep")
-    if (args.job=="requests") != bool(args.panel):
-        parser.error("Use --panel with requests only")
+    if (args.job in ("requests","direct")) != bool(args.panel):
+        parser.error("Use --panel with requests or direct")
+    if (args.job=="direct") != bool(args.original):
+        parser.error("Use --original with direct")
     panel=read_requests(args.panel.read_text(encoding="utf-8")) if args.panel else {}
+    if args.original:
+        from visitor_review import affine
+        saved = affine(args.original)
+        if saved.keys() != panel.keys():
+            parser.error("Mismatched original question IDs")
+        panel = {key:q for key,q in panel.items() if saved[key]["first"]==13}
+        if not panel:
+            parser.error("No affected prompts")
     if args.sweep:
         from active_experts import BASE, BLOB
         from weight_pair import Q4

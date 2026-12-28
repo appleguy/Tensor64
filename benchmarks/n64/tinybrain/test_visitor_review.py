@@ -2,11 +2,20 @@
 import unittest
 from unittest.mock import Mock
 
-from visitor_review import affine, combine, dense, summarize
+from visitor_review import affine, combine, dense, direct, summarize
 from weight_review import blinded, labels
 
 
 class VisitorReview(unittest.TestCase):
+    def test_only_affected_openers_with_identical_prompts(self):
+        a, b = dict(first=13, input_ids=[2, 3]), dict(first=8, input_ids=[3, 4])
+        old = {"X": a, "Y": b}
+        new = {"X": dict(a, first=9)}
+        self.assertEqual(direct(old, new), {**new, "Y": b})
+        for bad in ({}, {"X": a}, {"X": b}, {**new, "Y": b}):
+            with self.assertRaises(ValueError):
+                direct(old, bad)
+
     def test_affine_counts_reasoning_even_at_a_limit(self):
         source = Mock()
         a = b"<think>test</think>"

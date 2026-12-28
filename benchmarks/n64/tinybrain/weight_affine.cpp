@@ -186,12 +186,15 @@ static void test_terms() {
 int main(int argc,char **argv) {
     assert(argc==3);
     const bool probe=std::string(argv[2])=="probe";
-    const bool requests=std::string(argv[2])=="requests";
+    const bool direct=std::string(argv[2])=="direct";
+    const bool requests=direct || std::string(argv[2])=="requests";
     llama_backend_init();
     test_terms();
     {
         Compare state(argv[1],probe || std::string(argv[2])=="observe" || std::string(argv[2])=="check");
         Model model(argv[1],&state,Compare::eval);
+        constexpr int think=13;
+        if (direct && model.piece(think)!="<think>") return 5;
         std::string id;
         while(std::cin>>id) {
             int n, m=0;
@@ -218,7 +221,15 @@ int main(int argc,char **argv) {
             IDs past;
             const int count=probe ? 1 : (m ? m : cap-n);
             for(int i=0;i<count;++i) {
-                int predicted=top(model.step(prompt,past));
+                const float *logits=model.step(prompt,past);
+                int predicted=top(logits);
+                if (direct && i==0) {
+                    // Replay only affected prompts. No change to any later logits or to KV.
+                    if (predicted!=think) return 6;
+                    predicted=0;
+                    for (int j=1;j<vocab;++j)
+                        if (j!=think && logits[j]>logits[predicted]) predicted=j;
+                }
                 state.check();
                 if ((!requests && id[0]=='R') || probe) {
                     std::printf("STEP\t%s\t%d\t%d\t",id.c_str(),i,predicted);
