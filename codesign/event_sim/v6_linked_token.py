@@ -16,18 +16,25 @@ from .q8_packet_head import BYTES
 from .v6_schedule import MS, BANDS, K144, PAGE, Service, summarize
 
 
-def head_replay(case, resident, cached_cost=256, *, row_bytes=816, debit=0):
+def head_replay(case, resident, cached_cost=256, *, row_bytes=816, debit=0, cached_ids=None):
     """Replay a preceding-consumer launch milestone and a joined-band fence."""
     first_resident = len(case["bands"])-resident
     if not 0 <= resident <= len(case["bands"]):
         raise ValueError("resident head suffix outside projection")
+    if cached_ids is not None:
+        cached_ids = frozenset(cached_ids)
+        if cached_ids - {band["band"] for band in case["bands"]}:
+            raise ValueError("cached head band outside projection")
     end = compute_start = last_join = 0
     old_end = old_start = old_join = 0
+    previous_cached = False
+    slot_end = {}
     events = []
     for band in case["bands"]:
         i = band["band"]
         old_gate = max(old_end, band["parts"][-1]["join_hi"])
-        if i < first_resident:
+        cached = i >= first_resident if cached_ids is None else i in cached_ids
+        if not cached:
             for j, p in enumerate(band["parts"]):
                 old_fence = max(old_join, old_start) if not j else old_join
                 # First launches can precede the preceding compute start.
@@ -36,6 +43,10 @@ def head_replay(case, resident, cached_cost=256, *, row_bytes=816, debit=0):
                 if not j and p["launch_lo"] < old_start:
                     old_fence = old_join
                 launch = fence + p["launch_lo"] - old_fence
+                if cached_ids is not None:
+                    if not j and previous_cached:
+                        launch = max(launch, compute_start)
+                    launch = max(launch, slot_end.get(band["slot"], 0))
                 if launch < last_join:
                     raise ValueError("packet PI reservation overlap")
                 payload = ceil(p["bytes"]*row_bytes/816)
@@ -49,12 +60,16 @@ def head_replay(case, resident, cached_cost=256, *, row_bytes=816, debit=0):
         else:
             events.append(dict(kind="head_resident", band=i, start=end, end=end+cached_cost,
                                bytes=128*row_bytes, clock="fixed cache handoff sensitivity"))
-        ready = end+cached_cost if i>=first_resident else max(end,last_join)
+            old_join = band["parts"][-1]["join_hi"]
+        ready = end+cached_cost if cached else max(end,last_join)
         compute_start = ready + band["compute_lo"] - old_gate
         end = compute_start + band["compute"] + debit
         events.append(dict(kind="head_consumer", band=i, start=compute_start, end=end,
                            clock="measured aggregate consumer duration"))
         old_start, old_end = band["compute_lo"], band["compute_hi"]
+        if not cached:
+            slot_end[band["slot"]] = end
+        previous_cached = cached
     sweep = end+case["total"]-old_end
     fee = sum(case[k]["total"] for k in ("kernel","activation","global"))+case["global"]["gap"]
     return dict(count=sweep+fee, sweep=sweep, events=events)

@@ -29,3 +29,26 @@ class LinkedTokenTest(unittest.TestCase):
                    "global":{"total":0,"gap":0}}
         self.assertEqual(head_replay(section,0)["count"],22)
         self.assertEqual(head_replay(section,1,cached_cost=3)["count"],17)
+        self.assertEqual(head_replay(section,0,cached_ids=set()),head_replay(section,0))
+        self.assertEqual(head_replay(section,0,cached_cost=3,cached_ids={0}),
+                         head_replay(section,1,cached_cost=3))
+        with self.assertRaises(ValueError):
+            head_replay(section,0,cached_ids={1})
+
+    def test_scattered_cache_preserves_join_and_destination(self):
+        bands = []
+        for i, launch in enumerate((0, 9, 18, 27)):
+            part = dict(launch_lo=launch,join_lo=launch+1,join_hi=launch+8,
+                        bytes=512,part=0,offset=0)
+            bands.append(dict(band=i,slot=i%2,compute_lo=launch+10,
+                              compute_hi=launch+20,compute=10,parts=[part]))
+        section = dict(total=49,bands=bands,kernel={"total":0},activation={"total":0},
+                       global={"total":0,"gap":0})
+        events = head_replay(section,0,cached_cost=3,cached_ids={1})["events"]
+        consumers = {e["band"]:e for e in events if e["kind"]=="head_consumer"}
+        pieces = [e for e in events if e["kind"]=="head_pi"]
+        self.assertEqual([e["band"] for e in pieces],[0,2,3])
+        self.assertGreaterEqual(pieces[1]["start"],consumers[0]["end"])
+        self.assertGreaterEqual(pieces[1]["start"],consumers[1]["start"])
+        for piece in pieces:
+            self.assertLessEqual(piece["end"],consumers[piece["band"]]["start"])
