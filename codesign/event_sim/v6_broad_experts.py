@@ -91,7 +91,8 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
     """Translate solver brackets into a layer-local absolute Count calendar."""
     count, _, terminal = result
     demand_base = cursor+len(early)
-    starts, releases = pack.release_plan(down, 111, depths, release=release)
+    bound=pack.bind_staging(owners,release)
+    starts, releases = pack.release_plan(down, 111, depths, release=bound)
     demand = []
     posts = []
     for (band, sent, n, head, ack, start, end), release in zip(detail["posts"], releases, strict=True):
@@ -123,7 +124,7 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
             origin = piece["cart"]
             size = piece["size"]
             hot = owners[rank]
-            hot_end = pack.warm(111)[len(hot)]*SECTOR
+            hot_end = pack.demand_edges(down,111,len(hot),rank,bound)[0][0]*SECTOR
             weight_offset = pack.offsets(down)[local]+piece["dest"]
             port = dict(piece, rank=rank, key=keys[rank], cart_owner="prefix" if weight_offset < hot_end else "scratch",
                         file_sector=source["bases_by_key"][keys[rank]]+weight_offset//SECTOR,

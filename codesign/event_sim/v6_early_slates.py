@@ -32,21 +32,21 @@ ARM = KEY + "/d-complete"
 
 # Each variable prefix maintains its existing logical K144 boundaries. Only
 # the SD cuts and their addresses change. PI still splits at owner/page ends.
-ALIGNED=("aligned","aligned-fused")
-FUSED=("fused","aligned-fused")
-WIDE=("wide","wide3","wide4","tablewide","aligned","fused","aligned-fused")
+ALIGNED=("aligned","aligned-fused",*p.v6c.STAGED)
+FUSED=("fused","aligned-fused",*p.v6c.STAGED)
+WIDE=("wide","wide3","wide4","tablewide","aligned","fused","aligned-fused",*p.v6c.STAGED)
 SLAB=256
 POOL=p.px.SLATE
 
 
-def pieces(layer,key,start,stop,lazy):
+def pieces(layer,key,start,stop,lazy,edges=WARM):
     """Physical costs for a single expert in an at-most-eight-command list."""
     cold=start==0 and stop>0 and (layer,key) in lazy
-    n=WARM[stop]-WARM[start+int(cold)]
+    n=edges[stop]-edges[start+int(cold)]
     return int(cold)+(n+SLAB-1)//SLAB
 
 
-def wide_issue(layer,cursor,valid,lazy,order,cap=4,*,front=False,align=False):
+def wide_issue(layer,cursor,valid,lazy,order,cap=4,*,front=False,align=False,edges=WARM):
     """Build a list using only forecasts, current valid owners and prefix lengths.
 
     One temporary cart page per SD command, with contiguous runs cut at
@@ -66,8 +66,8 @@ def wide_issue(layer,cursor,valid,lazy,order,cap=4,*,front=False,align=False):
     def extend(k,target):
         nonlocal count
         while ends[k]<target:
-            prev=pieces(layer,k,base[k],ends[k],lazy)
-            new=pieces(layer,k,base[k],ends[k]+1,lazy)
+            prev=pieces(layer,k,base[k],ends[k],lazy,edges)
+            new=pieces(layer,k,base[k],ends[k]+1,lazy,edges)
             if count+new-prev>8:
                 break
             count+=new-prev
@@ -99,28 +99,28 @@ def wide_issue(layer,cursor,valid,lazy,order,cap=4,*,front=False,align=False):
             a=1
         if a==b:
             continue
-        start=WARM[a]
+        start=edges[a]
         pad=0
-        if align and WARM[b]-start>SLAB:
+        if align and edges[b]-start>SLAB:
             # Two 28,416 B Q4 bands are exactly 111 sectors. Start the
             # first read late enough to land on a complete pair at the
             # next physical page. Never spend another page or command.
             end_pair=(start+SLAB)//111*111
-            space=(-(WARM[b]-start))%SLAB
+            space=(-(edges[b]-start))%SLAB
             if start+SLAB-end_pair<=space:
                 pad=start+SLAB-end_pair
         addr=POOL[len(jobs)]+pad*SECTOR
         for q in range(a,b):
-            initial[k].append(addr+(WARM[q]-start)*SECTOR)
+            initial[k].append(addr+(edges[q]-start)*SECTOR)
         off=start
-        while off<WARM[b]:
-            n=min(SLAB-pad,WARM[b]-off)
+        while off<edges[b]:
+            n=min(SLAB-pad,edges[b]-off)
             jobs.append([origin+off,n,POOL[len(jobs)]+pad*SECTOR])
             pad=0
             off+=n
     spans=sorted((a,a+n*SECTOR) for _,n,a in jobs)
     if (len(jobs)!=count or any(b>c for (_,b),(c,_) in pairwise(spans)) or
-            sum(n for _,n,_ in jobs)!=sum(WARM[q+1]-WARM[q] for k,q in pages)):
+            sum(n for _,n,_ in jobs)!=sum(edges[q+1]-edges[q] for k,q in pages)):
         raise ValueError("invalid grouped writes")
     for fill in admitted:
         key=layer,fill["key"]
@@ -229,7 +229,13 @@ def issue(layer,cursor,valid,lazy,slate):
 
 
 def release_for(case):
+    if case in p.v6c.STAGED:
+        return case
     return "taper888-fused" if case in FUSED else RELEASE
+
+
+def staging_edges(case):
+    return (*WARM[:-1],p.v6c.STAGED.get(case,WARM[-1]))
 
 
 def hint_parts(panel,price):
@@ -279,9 +285,12 @@ def visits(case,donor,names):
     base=data["archive"][ARM.format(donor)]
     prior=data["owner"]
     lazy=prior[1]
-    release=release_for(case)
-    run=new_engine(data["physical"],donor,False,release)
-    detail=new_engine(data["physical"],donor,True,release)
+    policy=release_for(case)
+    # Layer zero retains the original single-page job cuts. Its temporary
+    # homes need not be adjacent, so do not extend their byte frontiers.
+    first_release="taper888-fused" if case in p.v6c.STAGED else policy
+    engines={r:(new_engine(data["physical"],donor,False,r),new_engine(data["physical"],donor,True,r))
+             for r in {first_release,policy}}
     totals,rows,trace=Counter(),[],[]
     for name in names:
         valid=initial(prior,data["admission"][ARM.format(donor)]["turns"][name])
@@ -294,12 +303,15 @@ def visits(case,donor,names):
                 ref=base["rows"][data["indices"][tag]]
                 pages=tuple(len(valid.get((layer,k),())) for k in range(24))
                 chosen=case if layer or case=="all" else "fixed"
+                release=policy if layer else first_release
+                run,detail=engines[release]
+                edges=staging_edges(chosen)
                 early_k=data["ranks"][tag] if chosen not in ("fixed","tablewide") else ()
                 if chosen in WIDE:
                     ranked=early_k or tuple(dict.fromkeys(k for k,q in order if q>=pages[k]))
                     initial_pages,early,admitted,slate=wide_issue(
                         layer,cursor,valid,lazy,ranked,3 if chosen=="wide3" else 4,
-                        front=chosen in ("wide4",*ALIGNED,*FUSED),align=chosen in ALIGNED)
+                        front=chosen in ("wide4",*ALIGNED,*FUSED),align=chosen in ALIGNED,edges=edges)
                 else:
                     slate=policy_order(chosen,early_k,pages,order)
                     initial_pages,early,admitted=issue(layer,cursor,valid,lazy,slate)
@@ -308,6 +320,7 @@ def visits(case,donor,names):
                 if tuple(ref["keys"])!=keys:
                     raise ValueError("changed token route")
                 owners=tuple(tuple(initial_pages[k]) for k in keys)
+                bound=p.v6c.bind_staging(owners,release)
                 depths=tuple(map(len,owners))
                 first=cursor+len(early)
                 phase=p.splits(depths)[first%64]
@@ -315,6 +328,11 @@ def visits(case,donor,names):
                 args=down,depths,phase,0,(0,0,0,0),owners,0,0
                 elapsed,terms,last=run(*args)
                 fields=dict(zip(FIELDS,terms,strict=True))
+                if case in p.v6c.STAGED:
+                    fresh=sum(edges[q+1]-edges[q] for k,q in slate if k in keys)
+                    prefix=sum(WARM[pages[k]] for k in keys)
+                    if prefix+fresh+fields["demand_sectors"]!=4*p.v6c.offsets(down)[-1]//SECTOR:
+                        raise ValueError("staged sector gap or duplicate demand")
                 checks=sum(q==0 for k,q in slate)
                 deep=sum(q>=2 for k,q in slate)
                 fee=16*checks+128*len(admitted)+192*(step==1 and layer==0)+p.PATCH*deep
@@ -327,7 +345,7 @@ def visits(case,donor,names):
                     combine_count=ref["combine_count"],components=fields,controller_count=fee,admitted=admitted,
                     prediction_count=data["cost"] if early_k else 0,
                     prediction_parts=data.get("hint_parts",()) if early_k else (),
-                    demand_sector_edges=[p.v6c.demand_edges(down,111,d,r,release)[0] for r,d in enumerate(depths)])
+                    demand_sector_edges=[p.v6c.demand_edges(down,111,d,r,bound)[0] for r,d in enumerate(depths)])
                 if (sum(fields[k] for k in p.TERMS)!=elapsed or last!=ref["terminal_window"]
                         or fields["pi_bytes"]!=ref["components"]["pi_bytes"]):
                     raise ValueError("different terminal, PI payload or unbalanced clock")
@@ -342,7 +360,7 @@ def visits(case,donor,names):
                     joined.trace_export.detail(dict(native,layer=layer,controller_count=fee),row,0,[],[])
                     trace.append(dict(layer=layer,controller_count=fee,body_wrap_count=wrap,**native))
                 rows.append(row)
-                useful=sum(WARM[q+1]-WARM[q] for k,q in slate if k in keys)
+                useful=sum(edges[q+1]-edges[q] for k,q in slate if k in keys)
                 totals.update(early_jobs=len(early),early_used=useful,early_all=sum(j[1] for j in early),
                               page_count=len(slate),max_lists=int(len(early)==8),
                               demand=fields["demand_sectors"],warm=sum(depths),checks=checks,admissions=len(admitted),

@@ -6,6 +6,44 @@ from . import v6_early_slates as e
 
 
 class Slates(unittest.TestCase):
+    def test_staged_suffix_does_not_extend_retained_four(self):
+        pack=e.p.v6c
+        for case,counts,last,ready in (("stage555",[222,222],555,10),("stage611",[256,244],611,11)):
+            edges=e.staging_edges(case)
+            valid={(1,k):(0x3000000+0x20000*k,) for k in range(4)}
+            hot,jobs,admit,pages=e.wide_issue(1,0,valid,{},range(8),front=True,align=True,edges=edges)
+            self.assertEqual([j[1] for j in jobs],counts*4)
+            self.assertEqual(len(pages),12)
+            self.assertFalse(admit)
+            stable=tuple(0x100000+s*512 for s in e.WARM[:-1])
+            owners=(stable,tuple(hot[1]),(),tuple(hot[3]))
+            bound=pack.bind_staging(owners,case)
+            self.assertEqual(bound.ends,(558,last,0,last))
+            for down in (288,420):
+                _,pubs=pack.release_plan(down,111,tuple(map(len,owners)),release=bound)
+                for rank,owner in enumerate(owners):
+                    plan=pack.rank_plan(down,111,owner,rank=rank,release=bound)
+                    limits=pack.demand_edges(down,111,len(owner),rank,bound)[0]
+                    self.assertEqual(limits[0],bound.ends[rank])
+                    self.assertEqual(sum(n==0 for n,_ in plan),[10,ready,0,ready][rank])
+                    claims=[c for p in pubs if p.rank==rank for c in p.claims]
+                    self.assertEqual([(c.offset,c.size) for c in claims],
+                                     [(a*512,(b-a)*512) for a,b in pairwise(limits)])
+                    pos=0
+                    for need,parts in plan:
+                        for addr,n,dst,src in parts:
+                            self.assertEqual(src,pos)
+                            self.assertEqual(addr//131072,(addr+n-1)//131072)
+                            if pos>=limits[0]*512:
+                                self.assertEqual(addr,pack.SCRATCH+pos)
+                                self.assertGreaterEqual(limits[need]*512,pos+n)
+                            elif rank in (1,3) and pos>=111*512:
+                                start=jobs[rank*2][2]
+                                self.assertEqual(addr,start+pos-111*512)
+                                self.assertLessEqual(pos+n,limits[0]*512)
+                            pos+=n
+                    self.assertEqual(pos,pack.offsets(down)[-1])
+
     def test_stage_boundaries_follow_middle_calls_in_wall_order(self):
         key="v6-router-hint"
         c=[dict(fixture="regular",act=x,setup=3,work=9,drain=5,rank_count=7,wall=x+24)

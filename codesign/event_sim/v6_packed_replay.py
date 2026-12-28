@@ -442,16 +442,18 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
     warm=v6c.warm(width) if native else px.warm(width,mode)
 
     @cache
-    def channel(down,d):
-        return tariff_service(service,down,width,d,media,mode,native=native,release=release)
+    def channel(down,d,bound):
+        return tariff_service(service,down,width,d,media,mode,native=native,release=bound)
 
     @lru_cache(32000)
     def run(down,d,phase,hits,shared,owners,indexed,misses):
         local_timing=timing if consumer is None else consumer(timing,down)
+        bound=v6c.bind_staging(owners,release) if native else release
+        service_now=channel(down,d,bound)
         if native:
             if hits or any(shared) or indexed or misses:
                 raise ValueError("native replay does not price RDRAM placement or address cache")
-            placement,plan=px.v6c_transfers(down,owners,release=release)
+            placement,plan=px.v6c_transfers(down,owners,release=bound)
         else:
             placement,plan=px.transfers(down,width,owners,hits,mode,shapes)
         mask=px.bridge_mask(plan,hits)
@@ -475,7 +477,7 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
                 return fee
             address=shared[i//BANDS]+plan.rows[i][1][part][2]
             return fee+round(display.FRACTION*audit.price(data["placement"],n)*audit.overlap(address,n,3))
-        row=simulate(channel(down,d),d,Policy(longer=True,rank_mask=priority),
+        row=simulate(service_now,d,Policy(longer=True,rank_mask=priority),
                      placement=placement,packed=plan,redispatch=True,split=phase,
                      timing=local_timing,bridge=RankBridge(mask=mask) if mask else None,
                      resident=resident if hits else None,wire_delta=delta if any(shared) or shapes else None,
@@ -493,7 +495,8 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
                 stats.get("carried_requests",0)+stats.get("sync_requests",0)!=stats["pi"]):
             raise ValueError("split byte or request count discrepancy")
         stats["three_piece"]=sum(len(parts)>2 for _,parts in plan.rows)
-        stats["demand_sectors"]=sum(plan.bundle_bytes//SECTOR-warm[depth] for depth in d)
+        ends=bound.ends if isinstance(bound,v6c.StagedCut) else tuple(warm[depth] for depth in d)
+        stats["demand_sectors"]=TOP*(plan.bundle_bytes//SECTOR)-sum(ends)
         for j,k in enumerate(("first","second","third")):
             stats["split_"+k]=sum(len(plan.rows[r*BANDS+j][1])>1 for r in range(TOP))
         stats["lost_bridge"]=sum(bool(d[r] and not (hits>>r)&1) for r in range(1,TOP))-mask.bit_count()
@@ -505,9 +508,9 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
             terms+=NATIVE_TERMS
         result=(row["ticks"],tuple(stats.get(k,0) for k in terms),stats.get("terminal_window",0))
         if native and detail:
-            row["demand_dat"]=[channel(down,d).dat[rank*10+j]
+            row["demand_dat"]=[service_now.dat[rank*10+j]
                                for rank,depth in enumerate(d) for j in range(10-depth)]
-            row["visibility"]=channel(down,d).visibility
+            row["visibility"]=service_now.visibility
         return (*result,row) if detail else result
     return run
 

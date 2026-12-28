@@ -221,10 +221,45 @@ def cold(down, width, depth, mode="logical"):
 
 RELEASE_MODES = ("logical", "d-complete", "all-complete", "abc-prefix", "taper888", "taper888-fused")
 
+# Only the last slice of an early fill is variable. A retained four-page
+# prefix has the original extent, even in the same rank list as a recut.
+STAGED = {"stage555":555, "stage611":611}
+
+
+class StagedCut(NamedTuple):
+    ends: tuple
+
+
+def bind_staging(owners, release):
+    """Resolve temporary depth-four ownership before pricing a release."""
+    if release not in STAGED:
+        return release
+    if len(owners)!=4:
+        raise ValueError("expected four ranks")
+    final=STAGED[release]
+    stops=[]
+    for hot in owners:
+        if len(hot)==4 and SLATE[0]<=hot[-1]<SLATE[-1]+PI_PAGE_BYTES:
+            if hot[-1]+(final-warm(111)[3])*SECTOR>SLATE[-1]+PI_PAGE_BYTES:
+                raise ValueError("staged extension exceeds arena")
+            stops.append(final)
+        else:
+            stops.append(warm(111)[len(hot)])
+    return StagedCut(tuple(stops))
+
 
 @cache
 def demand_edges(down, width, depth, rank, release="logical", mode="logical"):
     """Sector edges and the first byte whose HEAD uses the physical cuts."""
+    if isinstance(release,StagedCut):
+        regular,recut=demand_edges(down,width,depth,rank,"taper888",mode)
+        first=release.ends[rank]
+        if first==regular[0]:
+            return regular,recut
+        if (depth!=4 or width!=111 or first not in STAGED.values()
+                or not 0<regular[1]-first<=PAGE):
+            raise ValueError("invalid staged cut")
+        return (first,*regular[1:]),recut
     if release not in RELEASE_MODES or not 0 <= rank < 4:
         raise ValueError("invalid release policy or rank")
     if release == "taper888-fused":
@@ -264,12 +299,18 @@ def scratch_jobs(down, width, depth, mode="logical", scratch=SCRATCH, *, rank=0,
                  for a,b in pairwise(demand_edges(down,width,depth,rank,release,mode)[0]))
 
 
-def pi_bands(down, width, hot, scratch=SCRATCH, *, mode="logical", fuse_staging=False):
+def pi_bands(down, width, hot, scratch=SCRATCH, *, mode="logical", fuse_staging=False,
+             staged_end=None):
     """Each band: (cart byte, bytes, band destination offset, expert byte)."""
     depth = len(hot)
     if depth > 4 or scratch < 0 or scratch % SECTOR or any(a < 0 or a % SECTOR for a in hot):
         raise ValueError("invalid scratch or warm owner")
     owners = [s * SECTOR for s in warm(width, mode)[:depth+1]]
+    if staged_end is not None and owners[-1]!=staged_end*SECTOR:
+        if (depth!=4 or staged_end not in STAGED.values()
+                or not SLATE[0]<=hot[-1]<SLATE[-1]+PI_PAGE_BYTES):
+            raise ValueError("a retained prefix cannot change length")
+        owners[-1]=staged_end*SECTOR
     spans = [(a, a+y-x) for a,(x,y) in zip(hot,pairwise(owners),strict=True)]
     if (any(a < scratch + (LIMIT-SCRATCH) and end > scratch for a,end in spans) or
             any(end > b for (_,end),(b,_) in pairwise(sorted(spans)))):
@@ -309,11 +350,17 @@ def rank_plan(down, width, hot, scratch=SCRATCH, *, mode="logical", rank=0, rele
     d = len(hot)
     physical, recut = demand_edges(down,width,d,rank,release,mode)
     logical = tuple(d*PAGE+e for e in ENDS[:11-d])
-    return tuple((max(bisect_left(physical,_sector(b)),
+    # Full early HEAD is observed before demand. A complete eleventh band
+    # in the extended fill needs no cold HEAD, even though the old logical
+    # map used one. Partial bands still wait for every contributing byte.
+    staged=isinstance(release,StagedCut)
+    ready=physical[0]*SECTOR if staged and physical[0]!=warm(width,mode)[d] else 0
+    return tuple((0 if b<=ready else max(bisect_left(physical,_sector(b)),
                       bisect_left(logical,old//SECTOR) if b <= recut else 0), parts)
                  for b,old,parts in zip(offsets(down)[1:],LOGICAL[1:],
                                        pi_bands(down,width,hot,scratch,mode=mode,
-                                                fuse_staging=release=="taper888-fused"),strict=True))
+                                                staged_end=physical[0] if staged else None,
+                                                fuse_staging=staged or release=="taper888-fused"),strict=True))
 
 
 class Publication(NamedTuple):
