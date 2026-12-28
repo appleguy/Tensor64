@@ -1,5 +1,6 @@
 """Run the shared native scorers on Flux without staging exports or data."""
 import argparse
+from contextlib import contextmanager
 import io
 import json
 import os
@@ -112,12 +113,32 @@ def transfer_panels(scorer, panel):
     """The two binding orders reuse IDs, so keep the orders in separate files."""
     if panel == "visitor32":
         return {"transfer": (verify(read("studio", PANEL), scorer.VISITOR32), scorer.VISITOR32)}
+    if panel == "span":
+        driver = SPECIALISTS + "engram/paired-span-reader-20261227/klm_attention_fullspan.py"
+        raw = subprocess.check_output(["ssh", "-oBatchMode=yes", "-oConnectTimeout=5",
+                                       "-n", "studio", "python3", "-B", driver])
+        return {"span": (verify(raw, scorer.FULL_SPAN), scorer.FULL_SPAN)}
     parts = {}
     for name, (script, args, sha) in ATTENTION.items():
         raw = subprocess.check_output(["ssh", "-oBatchMode=yes", "-oConnectTimeout=5",
                                        "-n", "studio", "python3", "-B", SPECIALISTS + script, *args])
         parts[name] = (verify(raw, sha), sha)
     return parts
+
+
+@contextmanager
+def all_layers_full(model):
+    """Open the local window at evaluation only. Preserve causal and segment masks."""
+    original = model.histories
+
+    def full(segment, pos, window=0):
+        return original(segment, pos)
+
+    model.histories = full
+    try:
+        yield
+    finally:
+        model.histories = original
 
 
 def save(folder, name, meta, result):
@@ -132,7 +153,7 @@ def main():
     parser.add_argument("--arm", required=True, choices=[*REFINEMENTS, *COMPASS])
     parser.add_argument("--step", required=True, type=int)
     parser.add_argument("--export-sha256", required=True)
-    parser.add_argument("--panel", choices=("visitor32", "english", "attention"), default="visitor32")
+    parser.add_argument("--panel", choices=("visitor32", "english", "attention", "span"), default="visitor32")
     codec = parser.add_mutually_exclusive_group()
     codec.add_argument("--lexical-w4", action="store_true")
     codec.add_argument("--lexical-w8", action="store_true")
@@ -206,7 +227,8 @@ def main():
         scorer, panels, records, prompts = english(lm)
     else:
         scorer = module("evidence_practice", "pkg-launch/experiments/evidence_practice.py",
-                        "fab00e1e3c5f6119e17b54413d49bf5135c7812f41adebd77066791090556b4d")
+                        "62c7798bea0e6938397a53d5b87567d2678a93a015c7c72d41c79aadb217c8f6",
+                        "c2202db1a1ec76e793c2ed1d154543e19e72f679")
         parts = transfer_panels(scorer, args.panel)
         if args.check_cpu:
             prompts = []
@@ -217,12 +239,20 @@ def main():
     if args.check_cpu:
         with torch.inference_mode():
             out = lm._logits([prompts[0]])
+            if args.panel == "span":
+                with all_layers_full(model):
+                    opened = lm._logits([prompts[0]])
+                torch.testing.assert_close(out[:, :96], opened[:, :96])
+                if (out[:, 96:].equal(opened[:, 96:]) or
+                        not torch.isfinite(opened[..., vocab.eos:vocab.size]).all()):
+                    raise ValueError("Expected a finite change beyond the local window")
+        cap = 12 if args.panel == "span" else 40
         # Compass includes EOS 0. KLM masks its two leading reserved rows.
         usable = out[..., vocab.eos:vocab.size]
         choices = out.argmax(-1)
         if (out.shape[-1] != net.embedding.num_embeddings or not torch.isfinite(usable).all()
                 or not ((choices >= vocab.eos) & (choices < vocab.size)).all()
-                or max(map(len, prompts)) + 40 > 128):
+                or max(map(len, prompts)) + cap > 128):
             raise ValueError("Invalid logits or prompt length")
         print(args.arm, state["progress"], out.shape, len(prompts), max(map(len, prompts)))
         return
@@ -237,6 +267,13 @@ def main():
         for name, texts in panels.items():
             save(args.out, name, meta, dict(panel_sha256=PANELS[name][2], cap=40,
                                             answers=scorer.answers(lm, texts)))
+    elif args.panel == "span":
+        part, sha = parts["span"]
+        save(args.out, "span-mixed", dict(meta, attention_window="mixed96"),
+             scorer.transfer_answers(lm, part, sha, cap=12))
+        with all_layers_full(model):
+            save(args.out, "span-full", dict(meta, attention_window="full"),
+                 scorer.transfer_answers(lm, part, sha, cap=12))
     else:
         for name, (part, sha) in parts.items():
             save(args.out, name, meta, scorer.transfer_answers(lm, part, sha))
