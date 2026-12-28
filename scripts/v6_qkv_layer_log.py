@@ -1,4 +1,4 @@
-"""Check the V6QL and V6QC QKV handoffs through the last ordered O consumer."""
+"""Check the V6QL, V6QC, V6QW and V6QR ordered layer receipts."""
 from collections import deque
 from functools import partial
 
@@ -14,9 +14,21 @@ END = "V6QL,END,mode=image_c,cases=10,errors=0,restored=1"
 FALLBACK = END.replace("image_c", "fallback")
 CONCURRENT_END = END.replace("V6QL,", "V6QC,")
 CONCURRENT_FALLBACK = CONCURRENT_END.replace("image_c", "fallback")
+WIDE_END = END.replace("V6QL,", "V6QW,")
+WIDE_FALLBACK = WIDE_END.replace("image_c", "fallback")
+REDUCE_END = END.replace("V6QL,", "V6QR,")
+REDUCE_FALLBACK = REDUCE_END.replace("image_c", "fallback")
 BOOT = dict(build="v6ql28", memory=8388608, schema=1, cases=10)
 PLAN = dict(arms="frrfrffrfr", diag_first=8, layer=3, live=34, qkv_lens=24, qkv_bytes=611328,
             o_lens=13, o_bytes=312576)
+# The same letter r names the synchronous reference in V6QC and the
+# asynchronous reduction variant in V6QR. Bind the method to the build.
+VARIANTS = {
+    "V6QL": ("v6ql28", PLAN["arms"], "", END, FALLBACK),
+    "V6QC": ("v6qc28", "rccrcrrcrc", "c", CONCURRENT_END, CONCURRENT_FALLBACK),
+    "V6QW": ("v6qw28", "cwwcwccwcw", "cw", WIDE_END, WIDE_FALLBACK),
+    "V6QR": ("v6qr28", "crrcrccrcr", "cr", REDUCE_END, REDUCE_FALLBACK),
+}
 SETUP = "id act_lo act_hi const_lo const_hi phase_lo phase_hi"
 CASE = ("id arm diag start qkv_end end qkv_lens qkv_bytes o_lens o_bytes "
         "qk_mask v_mask o_mask weight_lines o_lines")
@@ -133,7 +145,8 @@ def output_timeline(c, phase, pieces, work):
         previous = clear
 
 
-def sample(rows, i, arm, previous, window, prefix="V6QL", *, diag_first=8, seed=None, extra=None):
+def sample(rows, i, arm, previous, window, prefix="V6QL", *, diag_first=8, seed=None, extra=None, worker_arms=""):
+    """Validate one layer, including any concurrent worker in the named arm."""
     read = partial(_read, prefix=prefix)
     full = arm == "f"
     pre = read(rows, "PRE", PRE)
@@ -164,14 +177,14 @@ def sample(rows, i, arm, previous, window, prefix="V6QL", *, diag_first=8, seed=
     if not offsets[-1] < window < 2**31 or any(a >= b for a, b in zip(offsets, offsets[1:])):
         raise ValueError(f"wrong V6QL phase or profile at {i}")
     c.update(total=offsets[-1], qkv=offsets[1], after_qkv=offsets[-1]-offsets[1])
-    parse = diagnostic_rows if arm == "c" else diagnostics
+    parse = diagnostic_rows if arm in worker_arms else diagnostics
     pi, qk, v = parse(rows, prefix, dict(c, end=c["qkv_end"]), "t", after=output_cuts())
     o = []
-    if prefix == "V6QC":
+    if worker_arms:
         c["async_rows"] = []
     if c["diag"]:
         o = [read(rows, "O", "id band lo hi") for _ in range(12)]
-        if arm == "c":
+        if arm in worker_arms:
             c["async_rows"] = [read(rows, "ASYNC", ASYNC) for _ in range(16)]
             concurrent_timeline(c, pi[:24], qk, v, c["async_rows"])
         output_timeline(c, phase, pi[24:], o)
@@ -183,20 +196,24 @@ def sample(rows, i, arm, previous, window, prefix="V6QL", *, diag_first=8, seed=
 
 
 def verify(lines, *, concurrent=False):
-    prefix = "V6QC" if concurrent else "V6QL"
+    return verify_variant(lines, "V6QC" if concurrent else "V6QL")
+
+
+def verify_variant(lines, prefix):
+    build, arms, workers, end, fallback = VARIANTS[prefix]
     read = partial(_read, prefix=prefix)
     rows = deque(lines)
     image, mode, supported = image_profile(rows, prefix)
     boot = read(rows, "BOOT", " ".join(BOOT))
     plan = read(rows, "PLAN", " ".join(PLAN))
-    expected_boot = dict(BOOT, build="v6qc28") if concurrent else BOOT
-    expected_plan = dict(PLAN, arms="rccrcrrcrc") if concurrent else PLAN
+    expected_boot = dict(BOOT, build=build)
+    expected_plan = dict(PLAN, arms=arms)
     if boot != expected_boot or plan != expected_plan:
         raise ValueError(f"wrong {prefix} build or plan")
     lease = claim(rows, prefix)
     previous = lease["scratch_end"]
     extra = {}
-    if concurrent:
+    if workers:
         u = read(rows, "UCODE", "lo hi bytes")
         u["total"] = (u["hi"]-u["lo"]) & MASK
         if not 0 < u["total"] < ((u["hi"]-previous) & MASK) < 2**31 or u["bytes"] != 1376:
@@ -210,10 +227,9 @@ def verify(lines, *, concurrent=False):
     for i, arm in enumerate(plan["arms"]):
         p = read(rows, "PROFILE", PROFILE)
         check_profile(dict(p, **{"pass": p["id"]}), image, i)
-        cases.append(sample(rows, i, arm, previous, p["window"], prefix))
+        cases.append(sample(rows, i, arm, previous, p["window"], prefix, worker_arms=workers))
         previous = cases[-1]["end"]
         profiles.append(p)
-    end, fallback = (CONCURRENT_END, CONCURRENT_FALLBACK) if concurrent else (END, FALLBACK)
     terminal = end if supported else fallback
     if list(rows) != [terminal]:
         raise ValueError(f"incomplete or extra {prefix} records")
@@ -224,3 +240,4 @@ def verify(lines, *, concurrent=False):
 
 # Author · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.240
 # V6QC · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.254
+# V6QW and V6QR · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.264
