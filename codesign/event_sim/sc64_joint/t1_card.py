@@ -77,8 +77,8 @@ def policies(price):
 
 
 @lru_cache(None)
-def service(profile, phase, cold, balanced, retained, pi=PI):
-    """Time for one independent miss with its unchanged physical PI cuts.
+def service(profile, phase, cold, balanced, retained, pi=PI, *, extra=False):
+    """Time for one independent miss, optionally holding a second prefix page.
 
     Continuation can only follow a previous read within this same demand.
     Never join different experts, or a forecast prefix to its future tail.
@@ -86,11 +86,14 @@ def service(profile, phase, cold, balanced, retained, pi=PI):
     elapsed = lag = 0.
     if cold:
         elapsed = lag = profile.seconds(LIMIT)
-    cursor = joins = 0
-    for n in SIMPLE if balanced else STOCK:
-        follow = retained is not None and (cursor>0 or cold)
+    check(not extra or (balanced and not cold),"extension without the first prefix")
+    first = cursor = LIMIT if extra else 0
+    joins = 0
+    for n in (SIMPLE if balanced else STOCK)[int(extra):]:
+        follow = retained is not None and (cursor>first or cold)
         elapsed += profile.seconds(n,retained if follow else 100)
-        lag = max(lag, elapsed - (LIMIT+starts(phase)[cursor])*SECTOR/pi)
+        begin = max(first,starts(phase)[cursor])
+        lag = max(lag, elapsed - (LIMIT+begin)*SECTOR/pi)
         joins += int(follow)
         cursor += n
     check(cursor+LIMIT==TOTAL,"missing tail")
@@ -109,7 +112,9 @@ def price_wave(leases, profile, mode, retained, forecasts, pi=PI):
         l = leases[index]
         if l.ready_B==SIZE:
             continue
-        duration, delay, links = service(profile,l.tail%PAGE,l.ready_B==0,mode=="both",retained,pi)
+        check(l.ready_B in (0,PAGE,2*PAGE),"invalid ready extent")
+        duration, delay, links = service(profile,l.tail%PAGE,l.ready_B==0,mode=="both",retained,pi,
+                                         extra=l.ready_B==2*PAGE)
         idle = max(idle,media+delay-rank*SIZE/pi)
         joins += links
         media += duration
