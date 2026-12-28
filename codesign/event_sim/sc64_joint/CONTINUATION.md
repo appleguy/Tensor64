@@ -87,7 +87,7 @@ PYTHONPATH=. python3 -B -m codesign.event_sim.sc64_joint.return_study "$LOG" "$P
 
 ## Observe a split PI transfer during a failed SD read
 
-Build with `--capacity decode --replay --follow --return-study --list25`. In the project checkout, run the shared driver on the native build. Set `$B` to its absolute build path. To compare the shorter buffer set `$SHORT` to a second build with `decode-short` in place of `decode`. Use a fresh path for the reference JSON. The repeat report contains only differing cases and all aggregate metrics.
+Build with `--capacity decode --replay --follow --return-study --list25`. In the project checkout, run the shared driver on the native build. Set `$B` to its absolute build path. To compare the shorter buffer set `$SHORT` to a second build with `decode-short` in place of `decode`. Use a fresh path for the reference JSON. The repeat report contains only differing cases and all aggregate metrics. For an original-timing control, retain the same 14 KiB buffer and omit `--list25`. Run the same `--run` command on that build, then require the observed 25 MHz aperture using `--sample-ns 20` when reducing. The control still includes predecode and the same compact continuation code.
 
 ```sh
 export PYTHONPATH=.

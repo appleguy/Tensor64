@@ -74,7 +74,7 @@ def validate_piece(spec, row, i, attempt, released, previous_ack, earliest):
     return row["ack"]
 
 
-def decode(name, text):
+def decode(name, text, sample_ns=30):
     if (text.splitlines().count("SEAM_OK") != 1 or "%Error" in text or "FAIL" in text
             or "MODEL fifo overflow" in text):
         raise ValueError("incomplete seam trial: "+name)
@@ -106,7 +106,7 @@ def decode(name, text):
                 or a["stops"]+a["joins"] != a["retired"]-retired+int(failure)
                 or (a["joins"] and (index or not cfg["hint"]))
                 or phase != dict(sample=index, mode=mode, period=40 if mode==2 else 20,
-                                 age=30 if mode==2 else 20)):
+                                 age=sample_ns if mode==2 else 20)):
             raise ValueError(("bad attempt", name, a, phase))
         a["status"] = f"{status:08x}"
         if index:
@@ -149,8 +149,9 @@ def decode(name, text):
                 switches=switches, phases=phases, end=end)
 
 
-def reduce_cases(build, reference=None):
-    cases = {name: decode(name, read_log(build/f"seam_{name}.log", "SEAM_OK")) for name in CASES}
+def reduce_cases(build, reference=None, sample_ns=30):
+    cases = {name: decode(name, read_log(build/f"seam_{name}.log", "SEAM_OK"), sample_ns)
+             for name in CASES}
     measurements = dict(cases=len(cases), retried=0, faults=0, recovered=0,
                         words=0, bad=0, short_reads=0)
     for name, data in cases.items():
@@ -185,6 +186,8 @@ if __name__ == "__main__":
     cli.add_argument("--run", action="store_true")
     cli.add_argument("--only", nargs="+", choices=CASES)
     cli.add_argument("--match", type=Path, help="retain only cases different from this baseline")
+    cli.add_argument("--sample-ns", type=int, choices=[20, 30], default=30,
+                     help="required observed sampling age at 25 MHz, 20 in the original control")
     args = cli.parse_args()
     if args.run:
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -192,4 +195,4 @@ if __name__ == "__main__":
         raise SystemExit(0 if all(ok) else 1)
     if args.only:
         cli.error("--only is for --run")
-    print(json.dumps(reduce_cases(args.build, args.match), indent=2))
+    print(json.dumps(reduce_cases(args.build, args.match, args.sample_ns), indent=2))
