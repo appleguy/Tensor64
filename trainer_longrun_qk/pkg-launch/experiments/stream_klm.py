@@ -310,8 +310,8 @@ def main():
     placement = args.panel in ("span-front", "span-short")
     span = placement or args.panel in ("span", "span-choice")
     compass = args.arm in COMPASS
-    if compass and (args.panel != "visitor32" or args.lexical_w4 or args.lexical_w8):
-        parser.error("Compass uses the ordinary Visitor32 comparison only")
+    if compass and (args.panel not in ("visitor32", "broad64") or args.bare or args.lexical_w4 or args.lexical_w8):
+        parser.error("Compass uses the standard Visitor32 or Broad64 comparison")
     root = f"/srv/wNVM/t64/{COMPASS[args.arm][0]}" if compass else f"{RUNS}/{args.arm}"
     stage = f"{root}/run/train{args.step}"
     receipt = json.loads(read("wrx80", stage + "/receipt.json"))
@@ -353,8 +353,8 @@ def main():
         token_bytes = read("flux", str(TOKENIZER))
         vocab = SimpleNamespace(size=4100, pad=0, bos=1, eos=2, lf=201)
     native = module("native_lm_eval", "pkg-launch/experiments/native_lm_eval.py",
-                    "9c06c20f9c9e0885199b55d05dfe212ec3a64c8c34d74d3f57da54e9dee8dd1a",
-                    "581427ecb131918c6ce3016b5d1415530e90bcaf")
+                    "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6",
+                    "35f6b3c8866be2ca63b0721f698b01178d029a34")
     tok = Tokenizer.from_str(verify(token_bytes, token_sha).decode())
     if (model.CONTEXT != 512 or tok.get_vocab_size() != vocab.size
             or tok.decode([vocab.lf], skip_special_tokens=False) != "\n"):
