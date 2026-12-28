@@ -21,6 +21,15 @@ module tb_ram;
     integer stores=0,reads=0,fetches=0,sw=0,sh=0,sb=0,lw=0,cycles=0,reboots=0;
     integer pc=0;
 
+`ifdef CHECK_OTHER_WORD
+    integer separate_reads=0;
+    always @(posedge clk) if (trial.ram_store) begin
+        if (ic || trial.ram_read_index !== (da[10:2] ^ 9'd1))
+            $fatal(1,"RAM port collision");
+        separate_reads++;
+    end
+`endif
+
     task automatic tick;
         @(negedge clk);
     endtask
@@ -115,6 +124,9 @@ module tb_ram;
         reboots++;
         $display("RAM,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
                  512,16,stores,reads,fetches,sw,sh,sb,lw,cycles,reboots);
+`ifdef CHECK_OTHER_WORD
+        $display("SEPARATE,%0d",separate_reads);
+`endif
         $display("WORD_OK");
         $finish;
     end

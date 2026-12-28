@@ -250,6 +250,17 @@ class TestSpace(unittest.TestCase):
             self.assertEqual(capacity.modify("memory_bram.sv","same",option),"same")
             self.assertEqual(capacity.modify("n64_profiler.sv","same",option),"same")
 
+    def test_separate_read_changes_only_the_unused_read_port(self):
+        cpu = "n64/n64_cic.sv"
+        source = "\n".join(a for a, _ in capacity.edits("word-decode")[cpu])
+        plan = capacity.edits("word-adjacent-decode")
+        self.assertEqual(plan["mcu/mcu_top.sv"], capacity.edits("decode")["mcu/mcu_top.sv"])
+        rtl = capacity.modify("n64_cic.sv", source, "word-adjacent-decode")
+        self.assertIn("ram_addr ^ {8'd0, ram_store}", rtl)
+        self.assertIn("ram_output <= ram[ram_read_index]", rtl)
+        self.assertIn("if (ram_store) ram[dbus_addr[10:2]] <= ram_merged", rtl)
+        self.assertNotIn("if (!ram_store)", rtl)
+
     def test_short_ram_composition_preserves_addressing(self):
         short=capacity.edits("decode-short")
         one=capacity.edits("word-decode-short")

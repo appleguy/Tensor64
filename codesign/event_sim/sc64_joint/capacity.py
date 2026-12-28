@@ -18,13 +18,28 @@ OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
            "state-window-decode-short", "state-time-decode-short", "state-pack-decode-short",
            "state-pack-loss-decode-short", "state-phase-decode-short", "stage-decode", "word-decode",
            "word-window-decode", "stage-window-decode", "word-decode-short",
-           "word-stage-decode-short")
+           "word-stage-decode-short", "word-adjacent-decode")
 
 
 def edits(option):
     """Return exact, non-overlapping changes for each original Image C source."""
     if option not in OPTIONS:
         raise ValueError(option)
+    if option == "word-adjacent-decode":
+        plan = edits("word-decode")
+        plan["n64/n64_cic.sv"].extend([
+            ("""    // on ACK. Instruction and data transactions do not overlap. Keep the
+    // read output stable on a store to avoid same-address RAM collision.""",
+             """    // on ACK. A write has no returned value and no simultaneous fetch.
+    // On that edge, point the unused read port at the other word of the
+    // aligned pair. The merged bytes still come from the preceding read."""),
+            ("""    always_ff @(posedge clk) begin
+        if (!ram_store) ram_output <= ram[ram_addr];""",
+             """    wire [8:0] ram_read_index = ram_addr ^ {8'd0, ram_store};
+    always_ff @(posedge clk) begin
+        ram_output <= ram[ram_read_index];"""),
+        ])
+        return plan
     if option in ("word-decode-short","word-stage-decode-short"):
         # These edits belong to separate modules. Keep the predecode only once.
         plan=edits("decode-short")

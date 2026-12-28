@@ -13,7 +13,8 @@ original_source = tail.source
 # Independent W8 list. These options keep the general recorder and change only
 # local memory, MCU decode and (optionally) the PI reservation registers.
 RAM_LEDGER = ("stage-decode", "word-decode", "word-window-decode",
-              "stage-window-decode", "word-decode-short", "word-stage-decode-short")
+              "stage-window-decode", "word-decode-short", "word-stage-decode-short",
+              "word-adjacent-decode")
 SIGNED_LEDGER = ("stock", "state-pack-decode-short", "state-pack-loss-decode-short",
                  "state-phase-decode-short", *RAM_LEDGER)
 ORIGINAL_LEDGER = (*SIGNED_LEDGER, "state-decode", "state-decode-short",
