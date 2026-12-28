@@ -238,6 +238,13 @@ class Broad64Test(unittest.TestCase):
                     records=[sample])
         source = Mock()
         inputs = {("compass", False, "b01"): sample["prompt_ids"]}
+        mid = dict(data, memory_arm="pkm-507-mid", step=245760, memory_reads=3, recovery_sha256="a"*64)
+        source.read_bytes.return_value = json.dumps(mid).encode()
+        self.assertEqual(read_arm("pkm-507-mid", source, req, inputs)["b01"]["generated"], 3)
+        for change in (dict(recovery_sha256=""), dict(export_sha256="a"*64), dict(step=262144)):
+            source.read_bytes.return_value = json.dumps({**mid, **change}).encode()
+            with self.assertRaises(ValueError):
+                read_arm("pkm-507-mid", source, req, inputs)
         for key, n, reads in (("pkm-507", 229376, 3), ("pkm-p1c", 32768, 2)):
             env = dict(data, memory_arm=key, step=n, memory_reads=reads, export_sha256=MEMORY_EXPORT[key])
             source.read_bytes.return_value = json.dumps(env).encode()

@@ -38,6 +38,7 @@ ATTENTION = {
 }
 MEMORY = {
     "pkm-507": ("engram-memrun-20261224/rows/mem", 229376),
+    "pkm-507-mid": ("engram-memrun-20261224/rows/mem", 245760),
     "pkm-507-next": ("engram-memrun-20261224/rows/mem", 262144),
     "pkm-p1c": ("p1c-trial-20261226/p1c", 32768),
 }
@@ -143,8 +144,12 @@ def validate(arm, step, expected, receipt, state):
     if arm in COMPASS and (step != COMPASS[arm][1] or
             receipt["data_digest"] != data):
         raise ValueError("Wrong Compass stage or training stream")
-    if (receipt["step"] != step or state["progress"][1] != step
-            or receipt["export_sha256"] != expected
+    if arm == "pkm-507-mid":
+        if not expected or state.get("recovery_sha256") != expected or "export_sha256" in receipt:
+            raise ValueError("Expected the 507 rolling checkpoint")
+    elif receipt["step"] != step or receipt["export_sha256"] != expected:
+        raise ValueError("Wrong completed export")
+    if (state["progress"][1] != step
             or any(receipt[k] != state[k] for k in ("run_id", "binding_sha", "graph_sha", "data_sha"))
             or state["data_sha"] != pack
             or state["env"].get("T64_DENSE_ARCH") != (None if arm in MEMORY else "s1")
@@ -366,7 +371,8 @@ def doc128(net, state, args, device):
         return
     if count.sum() != 1048061 or end_count.sum() != 28:
         raise ValueError("Unexpected live or EOS count")
-    meta = dict(arm=args.arm, run_id=state["run_id"], step=args.step, ckpt_sha256=args.export_sha256,
+    meta = dict(arm=args.arm, run_id=state["run_id"], step=args.step,
+                ckpt_sha256=args.export_sha256 or state["recovery_sha256"],
                 set_sha256=DOC128_SHA, width=128, windows=len(rows), micro=micro, targets=int(count.sum()),
                 eos_targets=int(end_count.sum()), mean_nll=float(nll.sum()/count.sum()),
                 mean_nll_no_eos=float((nll-end_nll).sum()/(count-end_count).sum()),
@@ -378,18 +384,23 @@ def doc128(net, state, args, device):
     print(json.dumps(meta))
 
 
-def load_checkpoint(arm, step, export_sha256, device, *, context=512):
+def load_checkpoint(arm, step, export_sha256, device, *, context=512,
+                    recovery=None, recovery_sha256=None):
     """Load the verified native model once for evaluation or an in-memory research fit."""
     from tokenizers import Tokenizer
 
     compass = arm in COMPASS
     root = f"/srv/wNVM/t64/{COMPASS[arm][0]}" if compass else f"{RUNS}/{arm}"
     stage = f"{root}/run/train{step}"
-    receipt = json.loads(read("wrx80", stage + "/receipt.json"))
-    raw = verify(read("wrx80", stage + "/export/model.pt"), export_sha256)
+    if arm == "pkm-507-mid":
+        receipt = json.loads(read("wrx80", root + "/run/train262144/identity.json"))["identity"]
+        raw = recovery.read_bytes()
+    else:
+        receipt = json.loads(read("wrx80", stage + "/receipt.json"))
+        raw = verify(read("wrx80", stage + "/export/model.pt"), export_sha256)
     state = torch.load(io.BytesIO(raw), map_location="cpu", weights_only=True)
     del raw
-    validate(arm, step, export_sha256, receipt, state)
+    validate(arm, step, export_sha256 or recovery_sha256, receipt, state)
     for key in tuple(os.environ):
         if key.startswith("T64_"):
             del os.environ[key]
@@ -447,7 +458,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arm", required=True, choices=[*REFINEMENTS, *COMPASS])
     parser.add_argument("--step", required=True, type=int)
-    parser.add_argument("--export-sha256", required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--export-sha256")
+    source.add_argument("--recovery-sha256")
+    parser.add_argument("--recovery", type=Path, help="Pipe from pkm_recovery.py --emit")
     parser.add_argument("--panel", choices=("arc", "broad64", "doc128", "visitor32", "prose64", "english", "attention",
                                             "span", "span-choice", "span-front", "span-short"),
                         default="visitor32")
@@ -465,6 +479,10 @@ def main():
     mode.add_argument("--check-cpu", action="store_true")
     mode.add_argument("--out", type=Path)
     args = parser.parse_args()
+    midpoint = args.arm == "pkm-507-mid"
+    if (midpoint != bool(args.recovery_sha256) or midpoint != bool(args.recovery)
+            or midpoint and (args.step != 245760 or args.panel not in ("broad64", "doc128"))):
+        parser.error("Use the 507 recovery pipe only for midpoint Broad64 and Doc128")
     if args.bare and args.panel != "broad64":
         parser.error("--bare applies only to Broad64")
     if args.binding_suffix and (args.arm, args.step, args.panel) != ("s6-deep32", 8192, "attention"):
@@ -483,7 +501,8 @@ def main():
         parser.error("Use a standard Compass comparison")
     device = "cpu" if args.check_cpu else "cuda"
     net, tok, vocab, native, model, state, receipt = load_checkpoint(
-        args.arm, args.step, args.export_sha256, device, context=128 if documents else 512)
+        args.arm, args.step, args.export_sha256, device, context=128 if documents else 512,
+        recovery=args.recovery, recovery_sha256=args.recovery_sha256)
     if documents:
         return doc128(net, state, args, device)
     token_sha = COMPASS_TOKENIZER if compass else TOKENIZER_SHA
@@ -581,6 +600,9 @@ def main():
     if args.arm in MEMORY:
         meta["memory_arm"] = args.arm
         meta["memory_reads"] = 2 if args.arm == "pkm-p1c" else 3
+    if midpoint:
+        del meta["export_sha256"]
+        meta["recovery_sha256"] = state["recovery_sha256"]
     if args.gate_w4:
         meta["gate_codec"] = "w4-8x64-q15"
     if args.lexical_w4 or args.lexical_w8:
