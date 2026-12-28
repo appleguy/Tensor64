@@ -24,8 +24,9 @@ S1_CONTINUATION = "703bf03b1109ece1492b72fb0a031a592be9ffa95b1ab5c958e3454cb9938
 S5_EXPORT = "c38beac2bca27ed08b3925b757b793e404afa353f282a90e049b9376dd843569"
 SHORT_TURNS = "3f47fdc53c4a1f4c8c0901446d276734e08655e37e00bde62cb4dec40b02aeae"
 CATEGORIES = ("practical", "knowledge", "explain", "commonsense", "instructions", "messages", "creative", "text")
+HAIDASS_QA = ("haidass-base-qa", "haidass-instruct-qa")
 PUBLIC = {"base": {2: "<eos>"}, "smol": {2: "<|im_end|>"},
-          "haidass": {0: "<|endoftext|>", 36801: "<|im_end|>"}}
+          **{name: {0: "<|endoftext|>", 36801: "<|im_end|>"} for name in ("haidass", *HAIDASS_QA)}}
 
 
 def read_panel(prompts, rubrics):
@@ -65,7 +66,7 @@ def decode(name, row):
     endings = PUBLIC[name] if public else {0 if compass else 2: "<eos>"}
     if not ids or any(t in endings for t in ids[:-1]):
         raise ValueError("Empty trajectory or early EOS")
-    lo, hi = (0, 2048) if compass else (2, 4100)
+    lo, hi = (0, 36864) if name in HAIDASS_QA else (0, 2048) if compass else (2, 4100)
     if base and any(t < lo or t >= hi for t in ids):
         raise ValueError("Unassigned completion ID")
     reason = {"eos_or_eot": "eos", "context": "cap", "lf_after_content": "lf"}.get(row["end"], row["end"])
@@ -77,13 +78,20 @@ def decode(name, row):
         if not text.endswith(end):
             raise ValueError("Missing decoded EOS")
         text = text.removesuffix(end)
-    header = 0
-    if name == "haidass" and ids[:3] == [27179, 1938, 26]:
-        if not text.startswith("Final answer:"):
-            raise ValueError("Wrong Haidass header")
-        text, header = text.removeprefix("Final answer:"), 3
     first_lf = None
-    if base:
+    if name in HAIDASS_QA:
+        # A Haidass token may end with one, two, or three LFs. Charge it once.
+        first_lf = row.get("first_lf")
+        if (first_lf is not None and not 1 <= first_lf <= len(ids)
+                or "first_lf" in row and ("\n" in text) != (first_lf is not None)):
+            raise ValueError("Wrong Haidass first LF")
+        if reason == "lf":
+            if not text.endswith("\n") or not text.strip():
+                raise ValueError("Expected an LF after answer content")
+            text = text.rstrip("\n")
+        if "\n" in text.lstrip():
+            raise ValueError("Generation continued beyond first substantive line")
+    elif base:
         breaks = (199, 649, 1319, 1936, 1990) if compass else (201, 917)
         first_lf = next((i for i, t in enumerate(ids, 1) if t in breaks), None)
         if row.get("first_lf", first_lf) != first_lf:
@@ -99,6 +107,11 @@ def decode(name, row):
             raise ValueError("Generation continued beyond first substantive line")
     elif reason == "lf":
         raise ValueError("Chat stops require the native turn end")
+    header = 0
+    if name in ("haidass", *HAIDASS_QA) and ids[:3] == [27179, 1938, 26]:
+        if not text.startswith("Final answer:"):
+            raise ValueError("Wrong Haidass header")
+        text, header = text.removeprefix("Final answer:"), 3
     return check_count(dict(prompt=len(prefix), generated=len(ids), text=text.strip(), header=header,
                             reasoning=0, reason=reason, first_lf=first_lf,
                             terminal_id=row["terminal_id"]))
@@ -151,7 +164,10 @@ def read_arm(name, source, rows, inputs):
             prefix = item["prompt_ids"]
             if bare and prefix[-1] not in (201, 917):
                 raise ValueError("The bare request must end with LF")
-            interface = name if name in ("haidass", "smol") else ("compass" if name in COMPASS else "klm")
+            if name in HAIDASS_QA:
+                interface = "haidass-qa"
+            else:
+                interface = name if name in ("haidass", "smol") else ("compass" if name in COMPASS else "klm")
             if inputs.setdefault((interface, bare, k), prefix) != prefix:
                 raise ValueError("Mismatched input IDs within one interface and tokenizer")
             output[k] = decode(name, item)
@@ -229,6 +245,8 @@ def report(rows, arms, decisions, control):
             reference = "s1"
         if name == "haidass-float":
             reference = "haidass"
+        if name in HAIDASS_QA:
+            reference = "haidass-base-qa"
         if name == "compass-a":
             reference = "compass-parent"
         if name == "compass-education":

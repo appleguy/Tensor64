@@ -60,6 +60,38 @@ class Broad64Test(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Mismatched input IDs"):
                 read_arm("haidass-float", source, req, inputs)
 
+    def test_haidass_qa_charges_merged_lines_and_the_full_vocabulary(self):
+        for name in ("haidass-base-qa", "haidass-instruct-qa"):
+            merged = dict(completion([460, 8942, 732], "\n\nx.\n\n", "lf_after_content"), first_lf=1)
+            row = decode(name, merged)
+            self.assertEqual((row["reason"], row["first_lf"], row["text"], row["generated"]),
+                             ("lf", 1, "x.", 3))
+            for token, end in ((0, "<|endoftext|>"), (36801, "<|im_end|>")):
+                out = decode(name, completion([27179, 1938, 26, 8573, token],
+                                              "Final answer: x" + end, "eos_or_eot"))
+                self.assertEqual((out["header"], out["text"], out["generated"]), (3, "x", 5))
+            for change in ({"first_lf": 4}, {"text": "\n\n"}, {"text": "x\ny\n"},
+                           {"text": "\nx"}, {"ids": [0, 732]}, {"ids": [36864, 732]}):
+                with self.assertRaises(ValueError):
+                    decode(name, {**merged, **change})
+
+    def test_haidass_qa_pins_only_the_two_completion_prefixes_together(self):
+        import json
+        from unittest.mock import Mock, patch
+
+        source, inputs = Mock(), {}
+        req = {"b01": {"prompt": "request"}}
+        sample = dict(completion([0], "<|endoftext|>", "eos_or_eot"), prompt_hash="test", id="b01")
+        with patch("broad64_review.subprocess.check_output", return_value=b"test -"):
+            source.read_bytes.return_value = json.dumps([sample]).encode()
+            ref = read_arm("haidass-base-qa", source, req, inputs)
+            self.assertEqual(read_arm("haidass-instruct-qa", source, req, inputs), ref)
+            sample["prompt_ids"][0] += 1
+            source.read_bytes.return_value = json.dumps([sample]).encode()
+            read_arm("haidass-float", source, req, inputs)
+            with self.assertRaisesRegex(ValueError, "Mismatched input IDs"):
+                read_arm("haidass-instruct-qa", source, req, inputs)
+
     def test_same_visible_text_different_stop(self):
         rows = {"b01": {}}
         stop = decode("s5", completion([9, 201], "x"))
@@ -159,12 +191,12 @@ class Broad64Test(unittest.TestCase):
         yes = decode("s5", completion([9, 201], "x"))
         empty = decode("s5", completion([2], "", "eos"))
         names = ("s5", "base", "base-bare", "compass-parent", "compass-a", "compass-education",
-                 "s1", "s1-12288")
+                 "s1", "s1-12288", "haidass-base-qa", "haidass-instruct-qa")
         arms = {name: {k: yes if k == f"b{i:02}" else empty for k in rows}
                 for i, name in enumerate(names, 1)}
         votes = {w: {(k, False, "x"): "F" for k in list(rows)[:len(names)]} for w in REVIEWERS}
         models = report(rows, arms, votes, "s5")["models"]
-        for i in (2, 4, 5, 7):
+        for i in (2, 4, 5, 7, 9):
             model = models[names[i]]
             self.assertEqual(model["reference"], names[i-1])
             for v in model["reviewers"].values():
