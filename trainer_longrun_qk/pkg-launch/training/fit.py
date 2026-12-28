@@ -378,6 +378,9 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
     if splice is not None:
         # The committed cursor is exclusive, including any inherited prefix.
         receipt["overlay_rows"] = int(data.overlay_positions.searchsorted(p["cursor"], side="left"))
+    if "educational_mix" in info:
+        receipt["educational_mix"] = dict(manifest_sha256=data_digest,
+                                         replaced_rows=sum(i < p["cursor"] for i in data.substitutions))
     if packing == matched.PACKING:
         receipt["matched"] = dict(tokenizer=info["tokenizer"], tokenizer_sha256=info["tokenizer_sha256"],
                                   files=data_facts["files"], stream_sha256=data_facts["stream_sha256"],

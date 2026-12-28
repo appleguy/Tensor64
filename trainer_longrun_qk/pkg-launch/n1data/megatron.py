@@ -119,18 +119,20 @@ def planes(sample):
 
 class MegatronRows:
     """Adapt native random access to the checkpoint's global row cursor."""
-    def __init__(self, dataset, rows):
+    def __init__(self, dataset, rows, *, substitutions=None):
         if not 0 < rows <= len(dataset):
             raise ValueError("requested more rows than the native index contains")
         self.dataset, self.rows = dataset, rows
+        self.substitutions = substitutions or {}
 
     def __len__(self):
         return self.rows
 
     def __getitem__(self, key):
         if not isinstance(key, slice):
-            return planes(self.dataset[range(self.rows)[key]])
+            i = range(self.rows)[key]
+            return planes(self.dataset[self.substitutions.get(i, i)])
         idx = range(self.rows)[key]
         if not idx:
             return np.empty((0,5,CONTEXT), dtype=np.int16)
-        return np.stack([planes(self.dataset[i]) for i in idx])
+        return np.stack([planes(self.dataset[self.substitutions.get(i, i)]) for i in idx])

@@ -219,7 +219,13 @@ def open_rows(directory, info, cache):
     names = list(SOURCES)+[k for k in EXTRAS if k in mix]
     dataset = build_dataset([directory/s for s in names], [mix[s] for s in names],
                             cache=cache, seed=info["random_seed"], options=checked_options(info["megatron"]))
-    return MegatronRows(dataset,sum(MIX.values()))
+    swaps = None
+    if "educational_mix" in info:
+        from .educational import substitutions
+        plan = info["educational_mix"]
+        swaps = substitutions(plan, base_sha=digest(directory / "manifest.json"),
+                              start=plan["start"], stop=plan["stop"], rows=sum(MIX.values()))
+    return MegatronRows(dataset, sum(MIX.values()), substitutions=swaps)
 
 
 if __name__ == "__main__" and "--extend" in sys.argv:

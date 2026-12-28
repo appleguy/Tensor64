@@ -37,9 +37,13 @@ class Recipe:
     micro_rows: int | None = None
     l1: str | None = None
     matched: dict | None = None
+    educational_mix: dict | None = None
     kd: dict | None = None
 
     def __post_init__(self):
+        if self.educational_mix is not None and (not self.parent_step or self.matched is not None
+                or self.finish is not None or self.kd is not None):
+            raise ValueError("Educational swaps require an independent Compass cooldown")
         if self.kd is not None:
             # Reuse the control's entire resolved recipe, including its WSD
             # horizon. Only the prefix, objective and run identity change.
@@ -140,6 +144,15 @@ class Recipe:
                 raise ValueError("A decay probe cannot cross a data change")
             if self.finish is not None:
                 self._attach_finish(result)
+            if self.educational_mix is not None:
+                from n1data.educational import substitutions
+                if (data["packing"] != "megatron-core-gpt-v1" or data["global_rows"] != 64
+                        or splice or "educational_mix" in data):
+                    raise ValueError("Expected the original native Compass stream")
+                start, stop = self.parent_step * 64, self.stop * 64
+                substitutions(self.educational_mix, base_sha=result["data_sha"], start=start,
+                              stop=stop, rows=result["updates"] * 64)
+                data["educational_mix"] = dict(self.educational_mix, start=start, stop=stop)
             lineage = dict(parent_step=self.parent_step, parent_run_id=arm["run_id"],
                 parent_resolved_sha=arm["resolved_sha"], parent_trainer_commit=result["model"]["commit"],
                 parent_checkpoint_sha256=sha256_file(stage / checkpoint(self.parent_step)))
@@ -267,6 +280,8 @@ def stage(root: Path, python: str, step: int, base: Path):
             args.extend(["--resume", str(parent / checkpoint(previous))])
         subprocess.run(args, env=env, check=True)
     digest = splice_digest(data["splice"]) if "splice" in data else resolved["data_sha"]
+    if "educational_mix" in data:
+        digest = data["educational_mix"]["manifest_sha256"]
     if validate_terminal_receipt(out, step=step, run_id=arm["run_id"], resolved_sha=arm["resolved_sha"],
                                  data_digest=digest) is None:
         raise RuntimeError(f"Invalid training receipt in {out}. Existing files preserved.")

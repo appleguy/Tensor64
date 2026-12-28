@@ -46,7 +46,9 @@ if "recipe" in config:
     rule prepare:
         input:
             recipe=str(recipe), resolved=str(base / "resolved.json"), graph=str(base / "model.keras.json"),
-            splice=[str(Path(plan.finish) / "splice.json")] if plan.finish else []
+            splice=[str(Path(plan.finish) / "splice.json")] if plan.finish else [],
+            row_map=[str(Path(plan.educational_mix["path"]) / name)
+                     for name in ("manifest.json", "pairs.u32le")] if plan.educational_mix else []
         output:
             "arm/resolved.json", "arm/model.keras.json", "next.sha256",
             [] if recipe == Path("next.json").resolve() else ["next.json"]

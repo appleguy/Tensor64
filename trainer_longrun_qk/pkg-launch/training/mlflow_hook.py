@@ -160,6 +160,9 @@ def start(args, arm: dict, resolved: dict, identity: dict, out: Path, stop: int,
     logger._t64_manifests = [str(f.resolve()) for f in (
         Path(args.arm_dir) / "resolved.json", _input_manifest(args, resolved), Path(out) / "identity.json"
     ) if f.is_file()]
+    mix = resolved.get("data", {}).get("educational_mix")
+    if mix:
+        logger._t64_manifests.append(str(Path(mix["path"]) / "manifest.json"))
     _mark(Path(out), logger.run_id, "not finished", manifests=logger._t64_manifests)
     try:                # tags only: Lightning sets them at creation, so a reattached run keeps the old job id without this
         c = logger.experiment
@@ -289,8 +292,13 @@ def _identity(c, run_id, args, arm, resolved, lineage, *, reattached=False) -> N
         qa = data.get("qa_overlay_sha256")
         from n1data.matched import PACKING as MATCHED
         matched = data.get("packing") == MATCHED
-        existing = c.get_run(run_id).inputs if (chat or qa or reply or matched) and reattached else None
+        mix = data.get("educational_mix")
+        existing = c.get_run(run_id).inputs if (chat or qa or reply or matched or mix) and reattached else None
         inputs = [(manifest, full, "Tensor64 N1 chat pack" if chat else Path(args.data).name)]
+        if mix:
+            tags["tensor64.educational_mix_sha256"] = mix["manifest_sha256"]
+            inputs.append((Path(mix["path"]) / "manifest.json", mix["manifest_sha256"],
+                           "Tensor64 Compass FineWeb to Cosmopedia row substitutions"))
         if matched:
             tags["tensor64.tokenizer"] = data["tokenizer"]
             tags["tensor64.tokenizer_sha256"] = data["tokenizer_sha256"]
@@ -352,11 +360,13 @@ def _reuse(run) -> str:
     if t.get("tensor64.offline") == "True":
         why.append("offline")
     why += [f"no {k}" for k in ("receipt_export_sha256", "data_sha", "manifest_sha256") if not t.get(f"tensor64.{k}")]
-    full = t.get("tensor64.manifest_sha256", "")
-    if not any(d.dataset.digest == full[:32] and {x.key: x.value for x in d.tags}.get("mlflow.data.context") == "training"
-               and {x.key: x.value for x in d.tags}.get("tensor64.manifest_sha256") == full
-               for d in (run.inputs.dataset_inputs if run.inputs else [])):
-        why.append("dataset input does not match manifest")
+    for key in ("manifest_sha256", "educational_mix_sha256"):
+        full = t.get("tensor64." + key)
+        if full and not any(d.dataset.digest == full[:32]
+                        and {x.key: x.value for x in d.tags}.get("mlflow.data.context") == "training"
+                        and {x.key: x.value for x in d.tags}.get("tensor64.manifest_sha256") == full
+                        for d in (run.inputs.dataset_inputs if run.inputs else [])):
+            why.append("dataset input does not match " + key.removesuffix("_sha256"))
     why += [f"no {k}" for k in ("graph_sha", "binding_sha", "resolved_sha", "seed") if not p.get(k)]
     return "excluded: " + ", ".join(why) if why else "verified"
 
@@ -388,8 +398,10 @@ def _publish_manifests(logger):
     sizes = {}
     for source in sources:
         f = Path(source)
-        sizes[f"manifest/{f.name}"] = f.stat().st_size
-        logger.experiment.log_artifact(logger.run_id, source, "manifest")
+        # Compass and its row substitutions each have their own manifest.json.
+        directory = "manifest/educational-mix" if f"manifest/{f.name}" in sizes else "manifest"
+        sizes[f"{directory}/{f.name}"] = f.stat().st_size
+        logger.experiment.log_artifact(logger.run_id, source, directory)
     publish(logger.experiment, logger.run_id, list(sizes), sizes=sizes)
 
 

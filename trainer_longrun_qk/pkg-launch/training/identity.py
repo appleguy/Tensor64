@@ -83,6 +83,15 @@ def check_data(data_dir: Path, resolved: dict, *, full_hash: bool = True) -> dic
         indexed.verify(Path(data_dir), manifest, deep=True)
         facts = dict(manifest_sha=manifest_sha, rows=manifest["rows"], full_hash=True,
                      train_sha=manifest_sha, packing=indexed.PACKING, version=indexed.VERSION)
+        if "educational_mix" in info:
+            from n1data.educational import substitutions
+            plan = info["educational_mix"]
+            if (splice is not None or plan["start"] != resolved["lineage"]["parent_step"] * 64
+                    or plan["stop"] != resolved["looks"][-1] * 64):
+                raise ValueError("Educational mix must match the declared parent and stop")
+            swaps = substitutions(plan, base_sha=manifest_sha, start=plan["start"],
+                                  stop=plan["stop"], rows=manifest["rows"])
+            facts.update(data_digest=plan["manifest_sha256"], replaced_rows=len(swaps))
         if splice is not None:
             overlay_rows, overlay_positions = load_overlay(splice, verify=True, mmap=True)
             validate_overlay(overlay_rows, overlay_positions, splice["start_row"], int(manifest["rows"]))
