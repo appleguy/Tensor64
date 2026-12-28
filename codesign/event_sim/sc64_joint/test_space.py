@@ -1,7 +1,7 @@
 """Small fabricated log cases for the offline placement and capacity readers."""
 import unittest
 
-from . import capacity
+from . import capacity, pinpaths
 from .space_evidence import hierarchy, paths, placements
 
 
@@ -32,6 +32,29 @@ class TestSpace(unittest.TestCase):
 SUB MODULES
        SLIC 2 1.0"""
         self.assertEqual(hierarchy(sample)["top/foo"], {"SLIC": 16.25, "EBR": 3})
+
+    def test_enable_is_not_output_data(self):
+        sample = """  CLOCK_TO_OUT PORT "sd_dat[0]" CLKNET "clk"
+Report:    6.000ns delay U to sd_dat[0]
+
+   Name Fanout Delay
+REG_DEL --- 1.000 X
+ROUTE 4 2.000 from to PADDT inst/sd_dat_oe
+TDTS_DEL --- 3.000 to sd_dat[0]
+        --------
+  CLOCK_TO_OUT PORT "sd_dat[0]" CLKNET "clk"
+Report:    3.000ns delay V to sd_dat[0]
+
+   Name Fanout Delay
+C2OUT_DEL --- 0.400 X
+ROUTE 1 0.200 from to IOLDO sd_dat_out0
+OP0PAD_DEL --- 2.400 to sd_dat[0]
+        --------"""
+        a, b = pinpaths.parse(sample)
+        self.assertEqual((a["function"], a["launch"], a["route_ns"]), ("enable", "sd_dat_oe", 2.0))
+        self.assertEqual((b["function"], b["launch"], b["route_ns"]), ("data", "sd_dat_out0", 0.2))
+        with self.assertRaises(ValueError):
+            pinpaths.parse(sample.replace("TDTS_DEL", "MYSTERY_DEL"))
 
     def test_short_recorder_and_address_holes(self):
         edits = capacity.edits("decode-short")
