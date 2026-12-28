@@ -196,6 +196,18 @@ python3 -B -m unittest codesign.event_sim.sc64_joint.test_ledger
 
 [staged_score.py](staged_score.py) traces the two early descriptors at offsets 111 and 367, the first two demand descriptors, and PI pieces around byte 312,832. The log’s relative HEAD counts completed jobs from the layer's early cursor. Add that cursor to recover the absolute count, then mask to six bits for the hardware register. ACK counts a contiguous prefix per expert. No clock measured here is a physical cartridge time.
 
+### Conditional continuation across the longer early fill
+
+Use the predecode plus follow ledger fixture described above. Set `SLOTS` to the stock 636 result, `B` to the native build directory for the follow variant and `OUT` to a new result directory.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.staged_hints" "$ROOT" "$B" "$SLOTS/events.json" "$OUT" --run
+python3 -B -m "$P.staged_hints" "$ROOT" "$B" "$SLOTS/events.json" "$OUT"
+```
+
+[staged_hints.py](staged_hints.py) requires the unhinted events to match the stock export. At each retained startup fraction, compare demand-only and all eligible joins under the same price, first on early-list observation and then on the last joined PI. File-sector adjacency is an explicit assumption.
+
 ### Single-publication 164-sector experiment
 
 Use the same stock binary. Set `SLOTS` to the preceding result directory and `OUT` to a fresh directory.
@@ -235,5 +247,17 @@ python3 -B -m "$P.activation_score" "$ROOT" "$B" "$HOT"
 [prep.py](prep.py) replays the A12 b01 posted and eager inputs against the original PI and SD byte sequence. Ordinary preparation stays in the mandatory part of the next wait group. [prep_probe.py](prep_probe.py) inserts only the gate-to-read entry and ordinary status read on pending first-down pieces. Serial prep and the downstream transitions stay fixed. [prep_score.py](prep_score.py) checks each actual prior ACK, returned status and idle decision. These two reports include the first TAIL publication in their absolute times.
 
 [activation.py](activation.py) uses [the paired guest planner](../v6_early_slates.py) with the measured V6AD component panel. Issue, activation, wire, and join brackets share one PI. The fixture closes ACK after both the nominal join and actual last beat plus join cost. [activation_score.py](activation_score.py) compares all regenerated inputs to the paired A12 traces under `early/folded/slots/prep/carry/activation/paired` and checks each planned branch against returned pin status. A disagreement invalidates the fixed branch replay. The runner coalesces only identical rendered fixtures within the same layer. The scorer checks all of them. Use `tail_to_end` for comparison to the earlier continuation windows.
+
+### Demand idle timing and shape isolation
+
+Use the stock fixture and the preceding matched `HOT` results. `OUT` is a fresh directory.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.idle_spacing" "$ROOT" "$B"
+python3 -B -m "$P.idle_score" "$ROOT" "$B" "$HOT" "$OUT"
+```
+
+[idle_spacing.py](idle_spacing.py) subtracts only the change in the explicit guest pause from the first and repeated demand waits. The initial early-list cadence, actual status read widths, mandatory gates, preparation and PI ownership stay fixed. [idle_score.py](idle_score.py) matches the separately exported Q4-only and Q6-only stimuli to their corresponding checked or serial layer before using a common log. Reuse requires equality of all rendered fixture inputs and actual branch decisions. Count extra status traffic and time through the final joined byte, including delays downstream.
 
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25

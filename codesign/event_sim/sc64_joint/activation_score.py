@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .activation import cases
+from .activation import cases, PAIRED
 from .ledger import check, ticks, stem
 from .ledger_score import ERRORS, load
 from .prep import e, job, prefetch
@@ -99,7 +99,7 @@ def observe(data,layer,native,origin,gates):
 def score(root,build):
     raw, layers, metrics, totals = {},{}, {},{}
     folder = root/"early/folded/slots/prep/carry/activation/paired"
-    traces = {tag:json.loads((folder/f"trace-a12-{tag}.json").read_text()) for tag in e.HOT_CASES}
+    traces = {tag:json.loads((folder/f"trace-a12-{tag}.json").read_text()) for tag in PAIRED}
     for tag,i,name,layer,native,origin in cases(root):
         gates=check_trace(native,layer,origin,traces[tag],tag)
         key = f"{name}_{i:02}"

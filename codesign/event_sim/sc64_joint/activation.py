@@ -6,9 +6,13 @@ from pathlib import Path
 from .prep import native_cases, e, check, run_layer, job
 
 
-def cases(root):
+PAIRED = ("hot611","carry611","probe611","cautious611")
+ISOLATED = ("hot611","probe611","probe4only611","probe6only611")
+
+
+def cases(root,policies=PAIRED):
     seen = {}
-    for tag,i,layer,native,origin,*_ in native_cases(root,e.HOT_CASES):
+    for tag,i,layer,native,origin,*_ in native_cases(root,policies):
         key = (i,layer.render())
         name = seen.setdefault(key,tag)
         if tag=="carry611":

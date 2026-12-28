@@ -6,6 +6,7 @@ from .ledger import Layer, carry_brackets, ticks
 from .prep_probe import locate, probe
 from .prep_score import analyze
 from .idle_spacing import shorter, reduction
+from .idle_score import compare
 
 
 def minimal():
@@ -34,6 +35,14 @@ class Gate(unittest.TestCase):
         self.assertEqual(short.actions[1][2],7000-reduction(0))
         self.assertEqual(short.actions[1][3:],demand[3:])
         self.assertEqual((reduction(0),reduction(25)),(4998,2500))
+        log = dict(posts=[dict(first=0,tail=3),dict(first=3,tail=10)],
+                   idle=[{"iterations":1}],pi=[],sd=[])
+        compare(layer,short,log,log)
+        broken = (*short.actions[1][:6],1199,*demand[7:])
+        with self.assertRaisesRegex(ValueError,"changed required work"):
+            compare(layer,replace(short,actions=(early,broken)),log,log)
+        with self.assertRaisesRegex(ValueError,"earlier service"):
+            compare(layer,short,log,dict(log,idle=[{"iterations":2}]))
         with self.assertRaisesRegex(ValueError,"required compute"):
             shorter(replace(layer,actions=(early,(*demand[:2],5000,*demand[3:]))),0)
 
