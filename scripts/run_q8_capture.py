@@ -465,6 +465,7 @@ RANGE_FAILED_LOG = "65cbce234c536c5ba88788301270a770fb9ecbeec4cf19ee208bff33fc9b
 V6P_ACCOUNTING_LOG = "e0828fc8f1de1babf4376958b8be71432b4815b188ef98405c00943fa0c0e9f6"
 V6H_FAILED_LOG = "0fadfbca78477b610936d56faa9dbdbe0d8cc5d54558d07faad8275c2ab98214"
 V6Z_FAILED_LOG = "382ef0bbb722ab8e0198daf071816090f965fd3c963a71a80bfa240269b2df27"
+HVP_FAILED_LOG = "8c54f915996545a1005e52b9d1f9f69eaf30f688750dc3f67a0d2ea54caf5afc"
 
 
 def reviewed_v6p(previous, raw, serial, mode):
@@ -517,7 +518,15 @@ def run(args, *, session, serial, revision, physical=False):
         # supplies a measurement. Use only to identify the resident for idle.
         previous = json.loads(rejected_guest.read_text())
         start = previous.get("target")
-        if start == "v6-value-decode":
+        if start == "haidass-vocab-pipeline":
+            # The untimed audit ran at boot timing but required armed FAST
+            # evidence. Its restore verified idle, disarm and boot timing
+            # before returning false. Identify this resident for idle only.
+            wanted = HVP_FAILED_LOG
+            suffix = [b"HVP,AUDIT,bands=9,dots=18432,scores=1152,raw_bad=0,score_bad=0,"
+                      b"band_bad=0,act_bad=0,guard_bad=0,winner=1138,ok=0",
+                      b"HVP,END,mode=image_c,cases=8,errors=1,restored=1"]
+        elif start == "v6-value-decode":
             # Each hand-scheduled case disagreed on 11 logits. The PI
             # guard and restore checks passed. Identify this resident only.
             wanted = V6Z_FAILED_LOG
