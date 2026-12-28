@@ -255,6 +255,7 @@ def score(data, visits, *, bridge, donor="resident1", media=0, vi_bank=None, dut
     """Compare to the unmodified ordinary demand calendar at matching SD pressure."""
     run = body_clock(donor,media)
     gains, cold, details = [],[],Counter()
+    base = []
     gates = Counter()
     per_fill = price(data["placement"],LINE)
     # Both slots are placed so that all payloads remain in their assigned bank.
@@ -265,9 +266,10 @@ def score(data, visits, *, bridge, donor="resident1", media=0, vi_bank=None, dut
         return round(per_fill*duty*(overlap(where,LINE,vi_bank)-LINE*donor_shared))
     regular = tuple(first_delta(x) for x in home)
     for initial,visit in visits:
-        win = 0
+        win = bare = 0
         for i,d,origin,hits,lines,fee in visit:
             old = run(i,d,origin,0,0,ZERO,NEUTRAL)
+            bare += old[0]
             mask = mask_for(d,hits) if bridge else 0
             shifts = tuple(0 if hits>>rank&1 else
                            first_delta(addr) if addr else regular[0] for rank,addr in enumerate(lines))
@@ -285,6 +287,7 @@ def score(data, visits, *, bridge, donor="resident1", media=0, vi_bank=None, dut
                         details["fill_shared_bytes"] += shared
                         details["partial_fills"] += int(0<shared<LINE)
         gains.append(win*MS)
+        base.append(bare)
         if initial:
             cold.append(win*MS)
     if sum(details[k] for k in TERMS[1:8])!=details["wall"]:
@@ -295,6 +298,8 @@ def score(data, visits, *, bridge, donor="resident1", media=0, vi_bank=None, dut
                  counters={k:v for k,v in details.items() if k not in TERMS[:9] and k!="control"})
     if include_rows:
         stats["positions_ms"] = gains
+        if data.get("absolute"):
+            stats["bare_count"] = base
     if gates:
         stats["terminal_histogram"]=[(*k,v) for k,v in sorted(gates.items())]
     return stats

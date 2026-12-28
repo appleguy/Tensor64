@@ -273,6 +273,34 @@ def memory(bounded):
     return layout, pages
 
 
+def prefix_memory(attention_extents, extension):
+    """Bind extra page-zero destinations only within released attention space.
+
+    The original 69 pins and eight transient slots retain their order. The
+    whole-expert slots describe an alternative use of that same memory.
+    """
+    layout, pages = memory(False)
+    start, end = layout["attention"]
+    live = sorted((int(lo), int(hi)) for lo, hi in attention_extents)
+    previous = start
+    for lo, hi in live:
+        if not previous <= lo < hi <= end:
+            raise ValueError("overlapping or out-of-bounds attention")
+        previous = hi
+    if not live:
+        raise ValueError("missing live attention")
+    extra = list(extension)
+    if len(set(extra)) != len(extra):
+        raise ValueError("duplicate pin")
+    for address in extra:
+        stop = address + PI_PAGE_BYTES
+        if (address % PI_PAGE_BYTES or address < start or stop > end or
+                any(address < hi and lo < stop for lo, hi in live)):
+            raise ValueError("pin conflicts with live data or needs outside padding")
+    fixed = {k: layout[k] for k in ("boot", "head", "cold_scratch", "usb", "save")}
+    return dict(fixed=fixed, attention=live, pins=pages[:-8] + extra, early=pages[-8:])
+
+
 def allocate(train, layout, pages, size):
     """Rank keys on other prompts. A two-page pin cannot straddle USB."""
     if size == BUNDLE:
