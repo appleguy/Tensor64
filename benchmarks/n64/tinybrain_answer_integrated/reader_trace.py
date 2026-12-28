@@ -228,7 +228,9 @@ def verify(trace, contract):
     print("TBI_READER_PLANNING_OK "
           f"runs={len(planning['runs'])} cart={len(planning['cart_addresses'])} "
           f"landings={len(planning['landings'])} "
-          f"menus={sum(m['strategies'] for m in planning['sizing'].values())} priced=0")
+          f"menus={sum(m['strategies'] for m in planning['sizing'].values())} "
+          f"earlier_sd_candidates={sum(len(v['possible_before_pi']) for v in planning['runs'].values())} "
+          "priced=0")
     return planning
 
 

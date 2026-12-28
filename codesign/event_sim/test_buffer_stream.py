@@ -8,7 +8,7 @@ import unittest
 
 from .buffer_planning import widths
 from .buffer_stream import compile_stream
-from .v8_native_search import PAGE_B, Plan, Variant, compile_program, replay, certify, search, sizing
+from .v8_native_search import PAGE_B, Plan, Variant, compile_program, normal, replay, certify, search, sizing
 
 
 def example():
@@ -28,6 +28,10 @@ class Stream(unittest.TestCase):
         guess = sizing(p.reader)
         self.assertEqual((len(guess.cart),len(guess.ram)),(5,6))
         self.assertEqual((len(p.budget.cart),len(p.budget.ram)),(2,2))
+        sizing_only = normal(p.reader)["profiles"]["chain"]["pressure"]
+        self.assertEqual(sizing_only["ram_counts"],[1,2,3,4,6])
+        self.assertEqual(sizing_only["cart_counts"],[1,2,3,4,5])
+        self.assertNotIn("pressure",normal(p.reader,p.budget)["profiles"]["chain"])
 
     def test_real_default(self):
         result = subprocess.run([sys.executable, "-B", "-m", "codesign.event_sim", "stream"],

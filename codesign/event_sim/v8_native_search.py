@@ -749,13 +749,42 @@ def sizing(source):
     return replace(loose,cart=loose.cart[:peaks["cart_peak"]],ram=loose.ram[:peaks["rdram_peak"]])
 
 
+def pressure_comparison(program, baseline):
+    """Probe large anonymous capacities without treating them as linked addresses."""
+    def sizes(count):
+        n = min(program.longest,count)
+        return sorted({n, *range(1,min(n,3)+1),
+                       *(1<<k for k in range(2,(n-1).bit_length()))})
+    pages = sizes(len(program.budget.cart))
+    lands = sizes(len(program.budget.ram))
+    incumbent = Plan(**baseline["best"]["plan"])
+    trials = []
+    for cart, ram in product(pages,lands):
+        policies = (replace(incumbent, cart=cart, ram=ram), Plan(cart,ram,1,True))
+        for plan in dict.fromkeys(policies):
+            trials.append(summary(plan, replay(program, plan)))
+    points = frontier(trials, OBJECTIVES)
+    choice = Plan(**points[0]["plan"])
+    return dict(basis="sizing pressure only, no allocation or execution credit",
+                cart_counts=pages, ram_counts=lands, evaluated=len(trials),
+                fastest=points[0], pareto=points,
+                witness=certify(program,choice,replay(program,choice)))
+
+
 def normal(source, budget=None):
     """Always compare unit resources separately and together on an ordinary run."""
+    pressure = None
     if budget is None:
-        budget = sizing(source)
+        pressure = sizing(source)
+        # The unplaced upper bound can consume the entire console. Fully
+        # tune the pipeline neighborhood, then probe both dimensions out to
+        # the pressure limit. A declared map always gets the full search.
+        budget = replace(pressure,cart=pressure.cart[:3],ram=pressure.ram[:2])
     outputs = {}
     for scope, program in profiles(source, budget):
         scores = search(program)
+        if pressure is not None:
+            scores["pressure"] = pressure_comparison(replace(program,budget=pressure),scores)
         outputs[scope] = scores
     return dict(evidence="SIM-UNVALIDATED", basis=budget.source,
                 simulated_alternatives=True, profiles=outputs,

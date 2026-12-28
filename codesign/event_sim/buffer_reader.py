@@ -43,6 +43,7 @@ def _observed(events, requests, slots, cells, pinned):
     last = {}
     leases = []
     jobs = []
+    opportunities = []
     for e in events:
         label, b = e["event"], e["band_id"]
         if label == "checkpoint":
@@ -115,6 +116,17 @@ def _observed(events, requests, slots, cells, pinned):
                     counts["before_prior_pi"] += 1
                 else:
                     counts["later_than_prior_pi"] += 1
+                    # A new plan may retain the succeeding descriptor at
+                    # reader entry. Only suggest preissue at a proven free
+                    # controller, with another cart source. This is never
+                    # permission to overwrite a live RDRAM destination.
+                    first = prior["callback_begin"]
+                    if (kind == "within" and first["file_sector"]+first["sectors"] == e["file_sector"]
+                            and prior["source"]["cart_addr"] != r["source"]["cart_addr"]
+                            and ("sd_confirmed" in prior or prior["source"]["kind"] == "resident_hit")):
+                        opportunities.append(dict(predecessor=prev["request"],request=req,
+                                                  before=prior["pi_issue"]["seq"],
+                                                  observed=r["sd_issue"]["seq"]))
         _require(not carry or kind == "within", "carry outside a matrix")
         counts["advanced_pi"] += r["pi_issue"]["seq"] < e["seq"]
         counts["carries"] += bool(carry)
@@ -129,7 +141,9 @@ def _observed(events, requests, slots, cells, pinned):
     budget = Budget(tuple(slots), tuple(i*(BAND+SECTOR) for i in range(len(cells))),
                     PAGE_B, BAND+SECTOR, "observed host spaces")
     peaks = validate_leases(leases, budget)
-    return dict(events=len(events), counters=dict(counts), peaks=peaks, jobs=jobs)
+    counts["preissue_candidates"] = len(opportunities)
+    return dict(events=len(events), counters=dict(counts), peaks=peaks, jobs=jobs,
+                possible_before_pi=opportunities)
 
 
 def fixture_points(run, record, paired):
