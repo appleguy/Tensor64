@@ -372,6 +372,29 @@ class TestSpace(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsigned"):
             init_fields(words + [0], 0)
 
+    def test_explicit_byte_pair_netlist(self):
+        from .word_init import PAIR, geometry, pair_inputs
+        rows = [f"-Contains EBR {name}:  TYPE= PDPW8KC,  Width= 16,  Depth_R= 512," for name in PAIR]
+        self.assertEqual(geometry("\n".join(rows)), (PAIR, {0:16, 1:16}))
+        ports = []
+        for bank, name in enumerate(PAIR):
+            def connect(pin, net):
+                ports.append(f'(net (rename n "{net}") (joined\n  (portRef {pin} (instanceRef {name}))\n))')
+            connect("CEW", "ram_store")
+            for lane in (0, 1):
+                index = 2*bank + lane
+                connect(f"BE{lane}", f"dbus_wmask[{index}]")
+                for j in range(8):
+                    connect(f"DI{9*lane+j}", f"dbus_wdata[{8*index+j}]")
+            for j in range(9):
+                connect(f"ADW{j}", f"dbus_addr[{j+2}]")
+                connect(f"ADR{4+j}", "ram_read_index[0]" if not j else f"ram_addr[{j}]")
+        edi = "\n".join(ports)
+        self.assertEqual(pair_inputs(edi), 74)
+        for port in ("dbus_wmask[2]", "dbus_addr[10]", "ram_read_index[0]", "dbus_wdata[7]"):
+            with self.assertRaisesRegex(ValueError, "unexpected port"):
+                pair_inputs(edi.replace(port, "missing"))
+
     def test_short_ram_composition_preserves_addressing(self):
         short=capacity.edits("decode-short")
         one=capacity.edits("word-decode-short")
