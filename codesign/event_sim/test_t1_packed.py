@@ -1,10 +1,27 @@
 import unittest
 
-from codesign.event_sim.t1_packed import PAGE, Pool, grant_prefixes, placement, serve
+from codesign.event_sim.t1_packed import PAGE, Pool, grant_prefixes, placement, rdram_budget, serve
 from codesign.event_sim.t1_traffic import layout, model_geometry
 
 
 class PackedTest(unittest.TestCase):
+    def test_compact_arenas_include_head_embedding_alias(self):
+        for kind, bands in (("q4",39),("q4-head",56)):
+            model = layout(kind)
+            ref = model_geometry(model,48,3)
+            with self.subTest(kind=kind):
+                size = ref["expert_media_B_by_layer"][0]
+                self.assertEqual(size,663552)
+                self.assertEqual(ref["retained_head_bands"],bands)
+                allocation = placement(48,ref["fixed_media_B"]-ref["retained_head_B"],[size]*12)
+                self.assertEqual(list(allocation["pools"]),[size])
+                self.assertGreaterEqual(allocation["slack_B"],0)
+                rdram = rdram_budget(model,ref)
+                regions = sorted(rdram["regions"].values())
+                self.assertTrue(all(a[1]<=b[0] for a,b in zip(regions,regions[1:])))
+                self.assertEqual(regions[-1][1],8*1024*1024)
+                self.assertEqual(rdram["regions"]["pi_landings"][0]%PAGE,0)
+
     def test_head_cannot_grant_pending_prefix(self):
         posted = [((0,1),PAGE),((0,3),2*PAGE)]
         self.assertEqual(grant_prefixes(posted,1),({(0,1):PAGE},posted[1:]))
