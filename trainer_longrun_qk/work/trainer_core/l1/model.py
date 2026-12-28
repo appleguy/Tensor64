@@ -44,7 +44,7 @@ VOCAB = int(os.environ.get("T64_VOCAB_SIZE", "2048"))
 if VOCAB != 2048 and (DENSE_ARCH != "s1" or VOCAB not in (4100, 16384)):
     raise ValueError("Alternate vocabularies require native S1 with 4100 or 16384 assigned IDs")
 S1_REFINEMENT = os.environ.get("T64_S1_REFINEMENT", "")
-COMPACT_KLM = S1_REFINEMENT in ("s5-lex32", "s6-deep32")
+COMPACT_KLM = S1_REFINEMENT in ("s5-lex32", "s6-deep32", "s5-kv4", "s5-channel")
 if COMPACT_KLM:
     if VOCAB != 4100 or RF.ENGRAM_WIDTH != 32:
         raise ValueError("S5/S6 require KLM 4K and 32 values per lexical row")
@@ -424,6 +424,8 @@ class Attention(nn.Module):
         weight = self.gate_weight if qat is None else qat.weight(self.gate_weight)
         with torch.autocast(device_type=z.device.type, enabled=False):
             gate = torch.sigmoid(F.linear(z.float(), weight.float(), self.gate_bias.float()))
+            if gate.shape[-1] == flat.shape[-1]:
+                return (flat.float() * gate).to(flat.dtype)
             return (flat.float().unflatten(-1, (-1, HEAD)) * gate.unsqueeze(-1)).flatten(-2).to(flat.dtype)
 
     def _qk_norm(self, x, gain):
@@ -728,6 +730,22 @@ class ScaledAttention(Attention):
         if reuse_value:
             self.value_gain = nn.Parameter(torch.zeros(2))
 
+    def split_kv_groups(self):
+        """Split each group of four queries into two independent pairs at the same initial K/V."""
+        for i, layer in enumerate((self.k, self.v), start=1):
+            w = layer.weight.detach().unflatten(0, (2, HEAD))
+            layer.weight = nn.Parameter(w.repeat_interleave(2, dim=0).flatten(0, 1))
+            layer.out_features = 4 * HEAD
+            taps = self.canon[i].detach().unflatten(1, (2, HEAD))
+            self.canon[i] = nn.Parameter(taps.repeat_interleave(2, dim=1).flatten(1))
+        if hasattr(self, "value_gain"):
+            self.value_gain = nn.Parameter(self.value_gain.detach().repeat_interleave(2))
+
+    def split_head_gates(self):
+        """Give every output channel its own sigmoid, initialized at its head's gate."""
+        self.gate_weight = nn.Parameter(self.gate_weight.detach().repeat_interleave(HEAD, dim=0))
+        self.gate_bias = nn.Parameter(self.gate_bias.detach().repeat_interleave(HEAD))
+
     def forward(self, z, geometry, history, first_value, lexical=None):
         mask, cos, sin = geometry
         projections = (self.q(z), self.k(z), self.v(z))
@@ -929,6 +947,13 @@ class R1(nn.Module):
                     down.weight = nn.Parameter(down.weight.detach()[:, :hidden].contiguous())
                     down.in_features = hidden
                 blocks.extend(ScaledDense(hidden, canon=True, reuse_value=True) for _ in range(8))
+            # Match all S5 random draws before changing the selected attention parameters.
+            if S1_REFINEMENT == "s5-kv4":
+                for block in blocks:
+                    block.attention.split_kv_groups()
+            elif S1_REFINEMENT == "s5-channel":
+                for block in blocks:
+                    block.attention.split_head_gates()
             if DENSE_ARCH == "s4":
                 blocks[20:20] = [ScaledDense(1664, canon=True, reuse_value=True) for _ in range(16)]
             self.dense = nn.ModuleList(blocks)

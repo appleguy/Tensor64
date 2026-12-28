@@ -25,15 +25,17 @@ def test_matched_s1_initialization_and_loss():
 def test_compact_klm_matched_draws():
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(PACKAGE), os.environ.get("PYTHONPATH", "")]))
     runs = {}
-    for variant in ("", "s5-lex32", "s6-deep32"):
+    for variant in ("", "s5-lex32", "s6-deep32", "s5-kv4", "s5-channel"):
         out = subprocess.check_output([sys.executable, "-B", __file__, "klm4k", variant, "compact"],
                                       env=env, cwd=PACKAGE, text=True)
         runs[variant] = out.splitlines()[-1].split()
     # S5 keeps all body weights. S6 keeps the common 24 attention blocks,
     # the first 1,152 SwiGLU channels, and the same reduced lexical rows.
     assert runs[""][0] == runs["s5-lex32"][0]
-    assert len({r[1] for r in runs.values()}) == 1
-    assert len({r[2] for r in runs.values()}) == 3
+    assert len({runs[v][1] for v in ("", "s5-lex32", "s6-deep32")}) == 1
+    assert len({runs[v][2] for v in ("", "s5-lex32", "s6-deep32")}) == 3
+    for variant in ("s5-kv4", "s5-channel"):
+        assert runs["s5-lex32"][3] == runs[variant][3]
 
 
 if __name__ == "__main__":
@@ -48,7 +50,7 @@ if __name__ == "__main__":
     torch.set_num_threads(1)
     if refinement:
         env["T64_S1_REFINEMENT"] = refinement
-    if refinement in ("s5-lex32", "s6-deep32"):
+    if refinement.startswith(("s5-", "s6-")):
         env["T64_ENGRAM_WIDTH"] = "32"
     lib = load_trainer(L1, env, cpu=True)
     torch.manual_seed(73)
@@ -81,17 +83,43 @@ if __name__ == "__main__":
     def digest(state):
         return state_digest(SimpleNamespace(state_dict=lambda: state), SimpleNamespace(state_dict=dict))
     if sys.argv[-1] == "compact":
-        layers, channels = (32, 1152) if refinement == "s6-deep32" else (24, 1664)
+        layers, channels = (32, 1152) if refinement.startswith("s6-") else (24, 1664)
+        kv = 4 if refinement == "s5-kv4" else 2
+        gates = 512 if refinement == "s5-channel" else 8
         width = int(env["T64_ENGRAM_WIDTH"])
         assert net.block_order == tuple(range(layers))
         assert net.engram.rows.weight.shape == (294912, width)
         assert net.engram.rows.weight.grad.coalesce().values().isfinite().all()
         assert net.engram.rows.weight.grad.coalesce().values().any()
-        for block in net.dense:
+        for i, block in enumerate(net.dense):
+            att = block.attention
+            assert att.q.out_features == att.o.in_features == 512
+            assert att.canon[0].shape == (3, 512)
+            assert att.k.out_features == att.v.out_features == kv * 64
+            assert att.canon[1].shape == att.canon[2].shape == (3, kv * 64)
+            if i:
+                assert att.value_gain.shape == (kv,)
+            assert att.gate_weight.shape == (gates, 512) and att.gate_bias.shape == (gates,)
+            for p in (att.q.weight, att.o.weight, att.gate_weight, att.gate_bias, att.canon[0]):
+                assert p.grad.isfinite().all() and p.grad.any()
             assert block.ffn.gate.weight.shape == block.ffn.up.weight.shape == (channels, 512)
             assert block.ffn.down.weight.shape == (512, channels)
             assert block.ffn.down.weight.grad.isfinite().all() and block.ffn.down.weight.grad.any()
-        lib.train.optimizers(net)
+        opt, _, optimized = lib.train.optimizers(net)
+        assert {id(p) for p in optimized} == {id(p) for p in net.parameters() if p is not net.engram.rows.weight}
+
+        # Recover the control's state by taking one member from each identical group.
+        retained = {}
+        for k, t in net.state_dict().items():
+            if kv == 4 and k.endswith(("attention.k.weight", "attention.v.weight")):
+                t = t.reshape(2, 2, 64, 512)[:, 0].reshape(128, 512)
+            elif kv == 4 and k.endswith(("attention.canon.1", "attention.canon.2")):
+                t = t.reshape(3, 2, 2, 64)[:, :, 0].reshape(3, 128)
+            elif kv == 4 and k.endswith("attention.value_gain"):
+                t = t[::2]
+            elif gates == 512 and k.endswith(("attention.gate_weight", "attention.gate_bias")):
+                t = t[::64]
+            retained[k] = t
         common = {}
         for k, t in net.state_dict().items():
             if k.startswith("dense.") and int(k.split(".")[1]) >= 24:
@@ -105,8 +133,26 @@ if __name__ == "__main__":
             elif ".ffn." in k:
                 t = t[:1152, :1152]
             common[k] = t
-        print(digest({k:t for k,t in body.items() if not k.startswith("engram.")}),
-              digest(common), digest({"logits": logits}))
+        initial = (digest({k:t for k,t in body.items() if not k.startswith("engram.")}),
+                   digest(common), digest({"logits": logits}), digest(retained))
+        if kv == 4 or gates == 512:
+            lib.model.S1_REFINEMENT = "s5-lex32"
+            torch.manual_seed(73)
+            with torch.no_grad():
+                control = lib.model.R1(gqa=True, grouped=True)
+                torch.testing.assert_close(control(ids, seg, pos)[0][0], logits, atol=2e-5, rtol=2e-5)
+                del control
+            def apart(t):
+                groups = t.reshape(2, 2, 64, 512) if kv == 4 else t.reshape(8, 64, 1, 512)
+                return (groups[:, 1:] - groups[:, :1]).abs().amax(dim=(1, 2, 3)) > 0
+            matrices = [p for b in net.dense for p in (
+                (b.attention.k.weight, b.attention.v.weight) if kv == 4 else (b.attention.gate_weight,))]
+            assert all(not apart(p).any() and apart(p.grad).all() for p in matrices)
+            for group in opt.param_groups:
+                group["lr"] = .0016 / 256
+            opt.step()
+            assert all(apart(p).all() and p.isfinite().all() for p in matrices)
+        print(*initial)
         sys.exit()
     original = digest(body)
     if refinement:
