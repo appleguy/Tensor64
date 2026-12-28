@@ -1,4 +1,4 @@
-"""Exercise V6V, V6U and V6Z through the shared capture entry point without a console."""
+"""Exercise V6V, V6U, V6Z and V6Y through the shared capture entry point without a console."""
 import unittest
 
 from scripts.test_q8_capture import runner, run_q8_mac
@@ -15,6 +15,7 @@ def receipt(physical=True, *, variant="V6V"):
         "V6V": ("v6val27", "ci/ti/ta/ca/ca/ta/ti/ci", 2),
         "V6U": ("v6multi28", "ti/di/ta/da/da/ta/di/ti/si/mi/sa/ma/ma/sa/mi/si", 1),
         "V6Z": ("v6dec28", "ti/ci/hi/ta/ca/ha/ha/ca/ta/hi/ci/ti", 1),
+        "V6Y": ("v6ord28", "ti/ci/si/ni/ta/ca/sa/na/na/sa/ca/ta/ni/si/ci/ti", 1),
     }[variant]
     cases = order.split("/") * repeats
     emit("BOOT", build=build, memory=8388608, schema=1, cases=len(cases))
@@ -173,6 +174,44 @@ class ValueDecode(unittest.TestCase):
             wire.result(self.fixture, 0)
 
 
+class ValueOrdered(unittest.TestCase):
+    fixture = "v6-value-ordered"
+
+    def test_ordered_replay(self):
+        self.assertEqual(runner.IMAGES[self.fixture], (
+            589824, "8b03f1b613d4caa0b893604a064a44f3cc771bc58776130bc523b06e856648dc"))
+        for physical in (False, True):
+            wire = runner.Wire(None, None, self.fixture)
+            wire.text.extend(receipt(physical, variant="V6Y"))
+            result = wire.result(self.fixture, 0)
+            self.assertEqual(result["timing_usable"], physical)
+            self.assertEqual(len(result["profiles"]), 16)
+            cases = result["cases"]
+            self.assertEqual([c["id"] for c in cases if c["first"]], [0])
+            self.assertEqual("".join(c["impl"] for c in cases), "tcsntcsnnsctnsct")
+            self.assertEqual([c["bytes"] for c in cases], [0]*4 + [52224]*8 + [0]*4)
+            self.assertEqual([c["check"]["logits"] for c in cases], [64]*16)
+
+    def test_ordered_invalid(self):
+        raw = receipt(variant="V6Y")
+        for src, dst in ((b"v6ord28", b"v6dec28"), (b"cases=16", b"cases=12"),
+                         (b"si/ni", b"ni/si"), (b"impl=s", b"impl=h"), (b"impl=n,arm=a", b"impl=n,arm=i"),
+                         (b"CHECK,id=6,logits=64", b"CHECK,id=6,logits=128"),
+                         (b"CHECK,id=13,logits=64", b"CHECK,id=13,logits=128"),
+                         (b"logit_bad=0", b"logit_bad=11"), (b"work_start=40,", b"work_start=41,"),
+                         (b"len_end=85", b"len_end=121"), (b"V6Y,STAMP,", b"V6Z,STAMP,"),
+                         (b"V6Y,END,", b"V6U,END,"), (b"errors=0", b"errors=4")):
+            self.assertIn(src, raw)
+            with self.subTest(src=src), self.assertRaises(ValueError):
+                runner.logs.verify(self.fixture, raw.replace(src, dst, 1))
+        for line in (b"V6Y,FAIL,reason=profile\n", b"V6Z,END,mode=image_c,cases=12,errors=4,restored=1\n"):
+            wire = runner.Wire(None, None, self.fixture)
+            wire.text.extend(line)
+            with self.assertRaisesRegex(ValueError, "unsuccessful guest terminal"):
+                wire.result(self.fixture, 0)
+
+
 # Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.45
 # V6U · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.78
 # V6Z · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.84
+# V6Y · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.86

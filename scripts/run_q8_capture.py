@@ -39,6 +39,7 @@ IMAGES = {
     "v6-value-q8": (589824, "7801eeab49a3a0ec5c43e628d0423b0e69a0743eec213e75b292f0e176bf340b"),
     "v6-value-multi": (589824, "8ae597685813b99db66ceeea28c89687268e19c6025d0bd7a22de46694fca12c"),
     "v6-value-decode": (589824, "c7d4e9f15a9886f076a4af1cd9a7ccec6ab73c9d0e638db3d51fe169b2b52c32"),
+    "v6-value-ordered": (589824, "8b03f1b613d4caa0b893604a064a44f3cc771bc58776130bc523b06e856648dc"),
     "v6-value-rsp": (589824, "806a69067847fb7faca8e5a3d00b9a8319d9cbae52727a8fe2a5c71c635b110b"),
     "v6-value-a12": (589824, "42766ff24166abad0aa7db447f0b1749ec2a5859a28f3d3d49d81aebc83f9e04"),
     "haidass-acc": (6029312, "d0ab7eb23e52f7e83e15a793bcc944a0eef0da907d530e98b8cdcb9972644b01"),
@@ -330,6 +331,7 @@ class Wire:
                                    b"V6S,END,", b"V6H,END,", b"V6B,END,", b"V6Q,END,",
                                    b"V6M,END,", b"V6X,END,", b"V6D,END,", b"V6V,END,",
                                    b"V6U,END,", b"V6U,FAIL,", b"V6Z,END,", b"V6Z,FAIL,",
+                                   b"V6Y,END,", b"V6Y,FAIL,",
                                    b"V6R,END,", b"V6R,FAIL,", b"V6A,END,", b"V6A,FAIL,",
                                    b"HAC,END,", b"HAC,FAIL,", b"V6E,END,", b"V6E,FAIL,",
                                    b"V6L,END,", b"V6L,FAIL,", b"V6J,END,", b"V6J,FAIL,",
@@ -663,8 +665,8 @@ def run(args, *, session, serial, revision, physical=False):
             receipt["result"]["timing_usable"] = physical
         if target in ("v6-consumer-pi", "v6-consumer-count", "v6-head-stream", "v6-head-bounded",
                       "v6-head-scales", "v6-head-dual", "v6-bank-pi", "v6-signed-pi", "v6-body-scale",
-                      "v6-value-q8", "v6-value-multi", "v6-value-decode", "v6-value-rsp", "v6-value-a12",
-                      "haidass-acc", "haidass-acc-active"):
+                      "v6-value-q8", "v6-value-multi", "v6-value-decode", "v6-value-ordered",
+                      "v6-value-rsp", "v6-value-a12", "haidass-acc", "haidass-acc-active"):
             receipt["result"]["timing_usable"] &= physical
         receipt.update(status="complete", evidence=mode + "-capture")
         checkpoint("done")

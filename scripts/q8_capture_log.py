@@ -67,6 +67,7 @@ TERMINALS = {
     "v6-value-q8": v6_value_q8_log.END,
     "v6-value-multi": v6_value_q8_log.MULTI_END,
     "v6-value-decode": v6_value_q8_log.DECODE_END,
+    "v6-value-ordered": v6_value_q8_log.ORDERED_END,
     "v6-value-rsp": v6_value_rsp_log.END,
     "v6-value-a12": v6_value_rsp_log.A12_END,
     "haidass-acc": haidass_acc_log.END,
@@ -185,7 +186,7 @@ TERMINALS = {
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6C,", "V6P,", "V6S,", "V6H,", "V6B,", "V6Q,", "V6M,", "V6X,", "V6D,",
-            "V6V,", "V6U,", "V6Z,", "V6R,", "V6A,", "HAC,", "V6E,", "V6L,", "V6J,", "HAF,", "HAP,")
+            "V6V,", "V6U,", "V6Z,", "V6Y,", "V6R,", "V6A,", "HAC,", "V6E,", "V6L,", "V6J,", "HAF,", "HAP,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -215,6 +216,8 @@ def terminals(fixture):
         return (v6_value_q8_log.MULTI_END, v6_value_q8_log.MULTI_FALLBACK)
     if fixture == "v6-value-decode":
         return (v6_value_q8_log.DECODE_END, v6_value_q8_log.DECODE_FALLBACK)
+    if fixture == "v6-value-ordered":
+        return (v6_value_q8_log.ORDERED_END, v6_value_q8_log.ORDERED_FALLBACK)
     if fixture == "v6-body-scale":
         return (v6_body_scale_log.END, v6_body_scale_log.FALLBACK)
     if fixture == "v6-signed-pi":
@@ -341,6 +344,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_value_q8_log.verify(relevant, multi=True)
     if fixture == "v6-value-decode":
         return v6_value_q8_log.verify_decode(relevant)
+    if fixture == "v6-value-ordered":
+        return v6_value_q8_log.verify_ordered(relevant)
     if fixture == "v6-value-rsp":
         return v6_value_rsp_log.verify(relevant)
     if fixture == "v6-value-a12":

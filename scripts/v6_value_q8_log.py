@@ -1,4 +1,4 @@
-"""V6V, V6U and V6Z cold-cache 64×768 Q8_0 value projections and simultaneous PI."""
+"""V6V, V6U, V6Z and V6Y cold-cache 64×768 Q8_0 value projections and simultaneous PI."""
 from collections import deque
 
 from q8_pipe_log import check_profile
@@ -13,11 +13,14 @@ MULTI_END = END.replace("V6V", "V6U")
 MULTI_FALLBACK = MULTI_END.replace("image_c", "fallback")
 DECODE_END = "V6Z,END,mode=image_c,cases=12,errors=0,restored=1"
 DECODE_FALLBACK = DECODE_END.replace("image_c", "fallback")
+ORDERED_END = END.replace("V6V", "V6Y")
+ORDERED_FALLBACK = ORDERED_END.replace("image_c", "fallback")
 ORDER = ("ci", "ti", "ta", "ca", "ca", "ta", "ti", "ci")
 PLAN = dict(arms="/".join(ORDER), repeats=2, rows=64, cols=768, bytes=64*24*34,
             cart=0x10081000, dram=0x00600040, cache="cold")
 MULTI_PLAN = dict(PLAN, arms="ti/di/ta/da/da/ta/di/ti/si/mi/sa/ma/ma/sa/mi/si", repeats=1)
 DECODE_PLAN = dict(PLAN, arms="ti/ci/hi/ta/ca/ha/ha/ca/ta/hi/ci/ti", repeats=1)
+ORDERED_PLAN = dict(PLAN, arms="ti/ci/si/ni/ta/ca/sa/na/na/sa/ca/ta/ni/si/ci/ti", repeats=1)
 STRINGS = {"mode", "build", "arms", "cache", "impl", "arm"}
 
 
@@ -45,8 +48,8 @@ def sample(rows, i, impl, arm, prefix="V6V"):
     if not pi["last"] & 3 and pi["last"] != pi["final"]:
         raise ValueError(f"wrong {prefix} terminal status at {i}")
     check = read(rows, "CHECK", "id logits logit_bad guard_bad input_bad pi_bad ok", prefix)
-    # d groups two output rows of one vector. Only s and m use two vectors.
-    logits = PLAN["rows"] * (2 if impl in ("s", "m") else 1)
+    # Only V6U s/m process two vectors. V6Y s schedules one vector's multiplies.
+    logits = PLAN["rows"] * (2 if prefix == "V6U" and impl in ("s", "m") else 1)
     if check != dict(id=i, logits=logits, logit_bad=0, guard_bad=0, input_bad=0, pi_bad=0, ok=1):
         raise ValueError(f"{prefix} oracle, guards or data failed at {i}")
     return dict(c, stamp=s, pi=pi, check=check)
@@ -60,6 +63,10 @@ def verify(lines, *, multi=False):
 
 def verify_decode(lines):
     return _verify(lines, "V6Z", "v6dec28", DECODE_PLAN, DECODE_END, DECODE_FALLBACK)
+
+
+def verify_ordered(lines):
+    return _verify(lines, "V6Y", "v6ord28", ORDERED_PLAN, ORDERED_END, ORDERED_FALLBACK)
 
 
 def _verify(lines, prefix, build, expected, end, fallback):
@@ -91,3 +98,4 @@ def _verify(lines, prefix, build, expected, end, fallback):
 # Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.45
 # V6U · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.78
 # V6Z · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.84
+# V6Y · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.86
