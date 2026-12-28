@@ -1,6 +1,6 @@
 import unittest
 
-from codesign.event_sim.t1_traffic import layout, model_geometry, replay
+from codesign.event_sim.t1_traffic import console_prefix, layout, model_geometry, replay
 
 
 def route(experts=(0, 1, 2, 3)):
@@ -26,7 +26,8 @@ class TrafficTest(unittest.TestCase):
     def test_prefill_first_answer_and_local_dedup(self):
         result = replay([case([4, 7, 9], [21, 1], [route()] * 4)], kind="mixed", tile=2)
         pos = result["requests"][0]["positions"]
-        self.assertEqual(result["cohort"], dict(requests=1, prompt_ids=3, later=1, predictions=2))
+        self.assertEqual(result["cohort"], dict(requests=1, prompt_ids=3, later=1,
+                                               predictions=2, beyond_c128=0))
         self.assertEqual(pos["prefill:0"]["head"]["pi_B"], 0)
         self.assertEqual(pos["prefill:2"]["head"]["pi_B"], 16_384 * 630)
         self.assertEqual(pos["later:1"]["embedding"]["pi_B"], 630)
@@ -64,6 +65,15 @@ class TrafficTest(unittest.TestCase):
                         case([4], [1], [route((1, 1, 2, 3))])):
             with self.assertRaises(ValueError):
                 replay([fixture], kind="mixed")
+
+    def test_saved_tail_is_separate_from_console_prefix(self):
+        tape = [case([4] * 127, [8, 1], [route()] * 128)]
+        shadow = replay(tape, kind="mixed", traffic_only_beyond_cap=True)
+        deployment = replay(console_prefix(tape), kind="mixed")
+        self.assertEqual(shadow["cohort"]["beyond_c128"], 1)
+        self.assertEqual(shadow["cohort"]["later"], 1)
+        self.assertEqual(deployment["cohort"]["later"], 0)
+        self.assertEqual(shadow["prices"]["prefill"], deployment["prices"]["prefill"])
 
 
 if __name__ == "__main__":

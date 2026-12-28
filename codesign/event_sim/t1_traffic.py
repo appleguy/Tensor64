@@ -118,13 +118,15 @@ def model_geometry(model, cart_mib, head_mib):
 def counters():
     return Counter({name: 0 for name in (
         "pi_B", "pi_metadata_B", "pi_tiles", "sd_B", "sd_compulsory_B",
-        "sd_alignment_B", "sd_calls", "expert_accesses", "expert_hits", "sd_distinct_B")})
+        "sd_alignment_B", "sd_calls", "expert_accesses", "expert_hits", "sd_distinct_B",
+        "sd_repeat_B", "expert_route_references", "expert_dedup_PI_B")})
 
 
 def calc(prompt, predictions, routes, model, geometry, tile=32, cache_policy="lru",
-         final_row_only=False):
+         final_row_only=False, traffic_only_beyond_cap=False):
     """Consume token-major route rows, one 12x4 row per evaluated input position."""
-    if not prompt or not predictions or len(prompt) + len(predictions) > CAPACITY:
+    if (not prompt or not predictions
+            or len(prompt) + len(predictions) > CAPACITY and not traffic_only_beyond_cap):
         raise ValueError("request violates 128-total-position cap")
     if len(routes) != len(prompt) + len(predictions) - 1 or tile < 1:
         raise ValueError("route row count does not match prefill plus later inputs")
@@ -188,15 +190,18 @@ def calc(prompt, predictions, routes, model, geometry, tile=32, cache_policy="lr
             # schedule each distinct expert once, retaining the original sum order.
             rows = slab[-1:] if final_row_only and layer == LAYERS - 1 else slab
             keys = Counter((layer, expert) for row in rows for expert in row[layer])
+            blocks = model.expert(layer)
+            payload = sum(b.payload for b in blocks)
+            media = geometry["expert_media_B_by_layer"][layer]
             for key, multiplicity in keys.items():
                 out["expert_accesses"] += 1
+                out["expert_route_references"] += multiplicity
+                out["expert_dedup_PI_B"] += (multiplicity - 1) * payload
                 visits[key] += multiplicity if cache_policy == "frequent-rows" else 1
-                blocks = model.expert(layer)
                 for block in blocks:
                     charge(out, block)
-                payload = sum(b.payload for b in blocks)
-                media = geometry["expert_media_B_by_layer"][layer]
-                if key not in seen:
+                first = key not in seen
+                if first:
                     out["sd_compulsory_B"] += payload
                     out["sd_distinct_B"] += media
                     seen.add(key)
@@ -205,6 +210,8 @@ def calc(prompt, predictions, routes, model, geometry, tile=32, cache_policy="lr
                     cache.move_to_end(key)
                 else:
                     out["sd_B"] += media
+                    if not first:
+                        out["sd_repeat_B"] += media
                     out["sd_alignment_B"] += media - payload
                     out["sd_calls"] += -(-media // PAGE)
                     admit(key)
@@ -271,7 +278,7 @@ def price(stages, positions, ledger, phase):
 
 
 def replay(cases, *, kind, cart_mib=48, head_mib=0, tile=32, cache_policy="lru",
-           final_row_only=False):
+           final_row_only=False, traffic_only_beyond_cap=False):
     model = layout(kind)
     geometry = model_geometry(model, cart_mib, head_mib)
     ledger = []
@@ -284,13 +291,15 @@ def replay(cases, *, kind, cart_mib=48, head_mib=0, tile=32, cache_policy="lru",
         ledger.append(dict(case=name, prompt_ids=len(prompt), predictions=len(predictions),
                            stop=case.get("stop"), positions=calc(
                                prompt, predictions, case["routes"], model, geometry, tile,
-                               cache_policy, final_row_only)))
+                               cache_policy, final_row_only, traffic_only_beyond_cap)))
     n_later = sum(row["predictions"] - 1 for row in ledger)
     stages = totals(ledger)
     return dict(layout=kind, geometry=geometry, prompt_tile=tile, cache_policy=cache_policy,
                 final_row_only=final_row_only, clocks=CLOCKS,
                 cohort=dict(requests=len(ledger), prompt_ids=sum(r["prompt_ids"] for r in ledger),
-                            later=n_later, predictions=n_later + len(ledger)),
+                            later=n_later, predictions=n_later + len(ledger),
+                            beyond_c128=sum(max(0, r["prompt_ids"] + r["predictions"] - CAPACITY)
+                                            for r in ledger)),
                 cold_fixed=dict(sd_B=geometry["fixed_media_B"],
                                 additional_pi_B=geometry["retained_head_B"],
                                 managed_bytes_only=True),
@@ -309,6 +318,19 @@ def write_result(path, result):
         path.write_text(json.dumps(result, separators=(",", ":")) + "\n")
 
 
+def console_prefix(cases):
+    clipped = []
+    for case in cases:
+        count = CAPACITY - len(case["prompt"])
+        if count < 1:
+            raise ValueError(f"{case['case']} does not leave room for one prediction")
+        if len(case["predictions"]) > count:
+            case = dict(case, predictions=case["predictions"][:count],
+                        routes=case["routes"][:CAPACITY - 1], stop="c128")
+        clipped.append(case)
+    return clipped
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("routes", type=Path, help="JSON object with a cases array")
@@ -322,20 +344,34 @@ def main():
     parser.add_argument("--summary-only", action="store_true")
     parser.add_argument("--suite-ledger", type=Path,
                         help="write detailed mixed candidate here and suite summary to --output")
+    parser.add_argument("--broad64-step4096", action="store_true",
+                        help="require the saved T1 step 4096 workload counts")
     args = parser.parse_args()
     data = json.loads(args.routes.read_text())
+    cases = data["cases"]
+    if args.broad64_step4096:
+        counts = (len(cases), sum(len(case["prompt"]) for case in cases),
+                  sum(len(case["predictions"]) for case in cases))
+        if counts != (64, 1648, 1666):
+            raise ValueError(f"unexpected T1 step 4096 workload: {counts}")
     source = str(args.routes.resolve())
     if args.suite_ledger:
         suite = {}
+        c128_suite = {}
+        c128_cases = console_prefix(cases)
         for name, options in SCENARIOS.items():
-            result = replay(data["cases"], **options)
+            result = replay(cases, **options, traffic_only_beyond_cap=True)
             if name == "mixed-warm":
                 write_result(args.suite_ledger, dict(source=source, **result))
             del result["requests"]
             suite[name] = result
-        write_result(args.output, dict(source=source, scenarios=suite))
+            if result["cohort"]["beyond_c128"]:
+                c128_result = replay(c128_cases, **options)
+                del c128_result["requests"]
+                c128_suite[name] = c128_result
+        write_result(args.output, dict(source=source, scenarios=suite, c128_scenarios=c128_suite))
         return
-    result = replay(data["cases"], kind=args.kind, cart_mib=args.cart_mib, head_mib=args.head_mib,
+    result = replay(cases, kind=args.kind, cart_mib=args.cart_mib, head_mib=args.head_mib,
                     tile=args.prompt_tile, cache_policy=args.cache_policy, final_row_only=args.final_row_only)
     result["source"] = source
     if args.summary_only:
