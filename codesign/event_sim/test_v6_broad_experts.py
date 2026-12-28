@@ -86,6 +86,7 @@ def prep_replay(down, prep, *, detail=True, dat_scale=1):
     _, slots = broad.pack.slots("stable213")
     owners = ((slots[0],), (slots[77],), (), (slots[3],))
     clock = synthetic_clock()
+    clock.gaps["gate", "read_consume"] = 37
     panel = {kind: {"s": dict(idle=61_100, work_delta=0, bytes=28_416)}
              for kind in ("gate4", "up4", "dn4", "dn6")}
     with (patch.object(p, "STATE", state, create=True),
@@ -170,7 +171,7 @@ def test_activation_carry_joins_before_setup_and_does_not_double_charge(down, sc
     candidate = replace(quiet, activation_carry=ActivationCarry(21_000, 74, 110, 50))
     (elapsed, terms, terminal, _), trace = prep_replay(down, candidate, dat_scale=scale)
     assert prep_replay(down, candidate, detail=False, dat_scale=scale) == (elapsed, terms, terminal)
-    assert terms[-2:] == (1, 1000)
+    assert terms[-4:] == (1, 1000, 0, 0)
     [pi] = [piece for piece in trace["pi"] if piece["overlap"] == "activation"]
     _, control = prep_replay(down, quiet, dat_scale=scale)
     base_pi = next(piece for piece in control["pi"] if (piece["band"], piece["part"]) == (16, 0))
@@ -198,9 +199,45 @@ def test_activation_carry_joins_before_setup_and_does_not_double_charge(down, sc
 
 def test_activation_carry_already_joined_is_an_exact_noop():
     quiet = ExpertPrep(down_activation=20_000)
-    trial = replace(quiet, activation_carry=ActivationCarry(30_000, 74, 110, 50))
+    trial = replace(quiet, activation_carry=ActivationCarry(30_000, 74, 110, 50, gate_check=True))
     a, before = prep_replay(288, quiet)
     b, after = prep_replay(288, trial)
-    assert b[:3] == (a[0], a[1]+(0, 0), a[2])
+    assert b[:3] == (a[0], a[1]+(0, 0, 0, 0), a[2])
     assert before == after
     assert all(p["overlap"] == "first" for p in after["pi"] if p["band"] % 28 == 16)
+
+
+@pytest.mark.parametrize(("down", "scale"), [(288, 1.59), (420, 1.35)])
+def test_gate_check_does_one_fitted_read_and_obeys_the_sample(down, scale):
+    carry = ActivationCarry(21_000, 74, 110, 50)
+    fallback = ExpertPrep(down_activation=20_000, q6_setup=100 if down == 420 else 0,
+                          activation_carry=carry)
+    trial = replace(fallback, activation_carry=replace(carry, gate_check=True))
+    a, before = prep_replay(down, fallback, dat_scale=scale)
+    b, trace = prep_replay(down, trial, dat_scale=scale)
+    assert before["demand_jobs"][0] == trace["demand_jobs"][0]
+    assert a[1][-2:] == (0, 0)
+    assert b[1][-2:] == (3, 2)
+    gates = [e for e in trace["events"] if e["kind"] == "gate"]
+    checks = [e for e in trace["events"] if e["kind"] == "read_gate"]
+    assert len(checks) == b[1][-2]
+    first = {e["rank"]: e for e in trace["prep"] if e["kind"] == "down_activation"}
+    for sample in checks:
+        start, end = sample["start"], sample["end"]
+        gate = next(e for e in gates if e["end"] == start-37)
+        rank = gate["args"][0]
+        assert end-start == 192 and sample["clock"] == "read_consume"
+        [read] = [r for r in trace["head_reads"] if (r["start"],r["end"]) == (start,end)]
+        need = sample["required_head"]
+        prior = [r for r in trace["head_reads"] if r["end"] <= start]
+        assert prior[-1]["head"] < need
+        assert any(p["published"] <= start and p["tail_after"] >= need for p in trace["publications"])
+        issued = [p for p in trace["pi"] if p["rank"] == rank and p["overlap"] == "activation"]
+        if read["head"] >= need:
+            [piece] = issued
+            assert piece["head"] == read["head"] and piece["issue"] >= end
+        else:
+            assert not issued
+            assert first[rank]["start"] == end
+    assert sum(trace["timing"]["shares"].values()) == trace["timing"]["total"] == b[0]
+    assert prep_replay(down, trial, detail=False, dat_scale=scale) == b[:3]

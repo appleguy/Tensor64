@@ -167,7 +167,10 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
                 continue
         elif kind == "consume":
             args = (args[0], names[args[0]%BANDS])
-        events.append(dict(kind=kind, args=args, start=at, end=at+cost))
+        event = dict(kind=kind, args=args, start=at, end=at+cost)
+        if kind == "read_gate":
+            event.update(required_head=demand_base+args[0], clock="read_consume")
+        events.append(event)
         at += cost
     if at != count or next(pi, None) is not None or demand[-1]["head"] != demand_base+starts[-1]:
         raise ValueError("native event trace does not close")

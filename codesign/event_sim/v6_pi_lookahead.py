@@ -41,10 +41,13 @@ class ActivationCarry:
     to_len: int
     lead: int
     join: int
+    gate_check: bool = False
 
     def __post_init__(self):
-        if (any(type(cost) is not int or cost < 0 for cost in vars(self).values())
-                or not self.active or self.to_len > self.lead):
+        if (any(type(cost) is not int or cost < 0 for cost in
+                (self.active, self.to_len, self.lead, self.join))
+                or not self.active or self.to_len > self.lead
+                or type(self.gate_check) is not bool):
             raise ValueError("invalid activation carry calibration")
 
 
@@ -260,6 +263,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     status. Prep is included in host_gap, with its own detailed intervals.
     An activation_carry can issue one already-observed first-down piece and
     joins it before any setup, dispatch or poll.
+    Its optional gate_check makes one ordinary read at gate exit, using the
+    fitted consume-read entry and sample bracket. It never waits to check.
     """
     if (type(descriptor_cost) is not int or descriptor_cost<0 or
             (descriptor_cost and packed is None)):
@@ -392,7 +397,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             begin = max(now, raw[-1]+service.gaps[k]) if raw else now
             raw.append(begin+service.dat[k])
 
-    def poll(reason="consume", cost=service.poll):
+    def poll(reason="consume", cost=service.poll, *, gate_need=None):
         nonlocal ready, now, previous
         if ready < sent:
             if timing is not None:
@@ -408,7 +413,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             if detail:
                 reads.append((now-cost, now, ready))
                 if timeline is not None:
-                    record(previous,(),now-cost,now)
+                    event, key = (previous, ()) if gate_need is None else ("read_gate", (gate_need,))
+                    record(event,key,now-cost,now)
 
     def is_resident(band, part):
         _, size, _, offset = bands[band][1][part]
@@ -573,13 +579,18 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 carry = prep.activation_carry
                 # Local 15 (including its gate and any carried first-down
                 # piece) has finished. The parity destination is now free.
-                if carry is not None and ready >= need:
+                if carry is not None and (ready >= need or (carry.gate_check and need <= sent)):
                     part = next((k for k, p in enumerate(parts)
                                  if not done[i] & (1<<k) and p[3] == ack[rank]), None)
                     if part is not None and (resident is None or not is_resident(i,part)):
-                        piece(i,part,carry.active,"activation",
-                              port=(carry.to_len,carry.lead,carry.join))
-                        activation_joined = True
+                        if ready < need:
+                            stats["gate_checks"] += 1
+                            poll(gate_need=need)
+                            stats["gate_ready"] += ready >= need
+                        if ready >= need:
+                            piece(i,part,carry.active,"activation",
+                                  port=(carry.to_len,carry.lead,carry.join))
+                            activation_joined = True
                 if not activation_joined:
                     prepare("down_activation", rank, prep.down_activation)
                 prepare("q6_setup", rank, prep.q6_setup or 0)

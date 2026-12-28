@@ -531,7 +531,7 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
 
 
 NATIVE_TERMS=("matched_carries","unmatched_carries","paired_work_delta")
-ACTIVATION_TERMS=("activation","activation_prep_delta")
+ACTIVATION_TERMS=("activation","activation_prep_delta","gate_checks","gate_ready")
 
 
 def clock_equivalent(owners,width):
