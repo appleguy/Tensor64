@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "tinybrain-stage-fast": "bf44790bc24e7dcfba93e5a2585e6191212658c139b1844d31a4ff7aa54c33dd",
     "tinybrain-staging": "89326766856a1aa71bc28cdbc9446562ce87e9b94ad22b7751da31f3ed0bba5b",
     "tinybrain-answer": "d8dc36260a886b4ffc9bb67f6bdbd8c1c775a9e7bd1c2abb1ad755dcbf6fd329",
     "v6-qkv-wide": "fc8dbc83507c6a97a3875821054df4d30e9ca6a965d169aeb8bfc68427c38dfc",
@@ -1187,6 +1188,9 @@ def score(receipt):
     if mode=="tinybrain-staging":
         from .v8_stage_price import staging
         result=staging(r)
+    elif mode=="tinybrain-stage-fast":
+        from .v8_stage_price import staging_fast
+        result=staging_fast(r)
     elif mode=="tinybrain-answer":
         from .v6_answer_price import answer
         result=answer(r)

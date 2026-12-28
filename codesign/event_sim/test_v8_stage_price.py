@@ -1,8 +1,8 @@
 """Tests use made-up paired timestamps, including unsigned Count wrap."""
 import unittest
 
-from scripts.test_tinybrain_staging import receipt
-from scripts.tinybrain_staging_log import verify
+from scripts.test_tinybrain_staging import fast_receipt, receipt
+from scripts.tinybrain_staging_log import verify, verify_fast
 from .v6_stream_price import PINS, score
 
 
@@ -39,4 +39,40 @@ class StagingPrice(unittest.TestCase):
             score(panel(False))
 
 
-# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.303
+def profiled(native=True):
+    fixture = "tinybrain-stage-fast"
+    return dict(panel(), target=fixture, state=fixture, rom_zhash=PINS[fixture],
+                result=verify_fast(fast_receipt(native)))
+
+
+class ProfilePrice(unittest.TestCase):
+    def test_full_triplets(self):
+        data = score(profiled())
+        self.assertEqual(len(data["shapes"]), 15)
+        for shape in data["shapes"].values():
+            self.assertEqual([t["saved_fast"] for t in shape["triplets"]], [140, -80])
+            self.assertEqual(shape["profile_cost_count"], 68 + 72)
+            self.assertEqual(shape["pi_wait_saved_count"], 225 - 106)
+            self.assertEqual(shape["staged_minus_fast_count"], -12.5)
+            self.assertEqual(shape["fast_wins"], 1)
+
+    def test_profile_rejects_mismatch(self):
+        for key in ("lba", "total", "off"):
+            p = profiled()
+            p["result"]["cases"][2][key] += 1
+            with self.assertRaises(ValueError):
+                score(p)
+        for key, nested in (("intervals", "fast_arm"), ("fast", "restored")):
+            p = profiled()
+            p["result"]["cases"][2][key][nested] += 1
+            with self.assertRaises(ValueError):
+                score(p)
+        p = profiled()
+        p["result"]["triplets"][1]["saved_fast"] += 1
+        with self.assertRaises(ValueError):
+            score(p)
+        with self.assertRaises(ValueError):
+            score(profiled(False))
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.303 / .312

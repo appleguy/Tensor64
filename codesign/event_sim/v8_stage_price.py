@@ -46,4 +46,53 @@ def staging(r):
                       "No model or scalar inference in this run.")
 
 
-# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.303
+def staging_fast(r):
+    """Two mirrored triplets per size, including all profile transitions."""
+    from scripts import tinybrain_staging_log as decoder
+
+    if (r["mode"] != "native" or r["units"] != "Count" or r["terminal"] != decoder.FAST_END
+            or r["boot"] != decoder.FAST_BOOT or r["image"]["mode"] != "image_c"
+            or r["extent"] != decoder.EXTENT or r["cal"] != decoder.FAST_CAL
+            or r["plan"] != decoder.FAST_PLAN or len(r["cases"]) != 90 or len(r["triplets"]) != 30):
+        raise ValueError("expected complete matched FAST staging panel")
+    shapes, metrics = {}, {}
+    for group, n in enumerate(decoder.FAST_WIDTHS):
+        triplets = r["triplets"][2*group:2*group+2]
+        staged, fast = [], []
+        for rep, triplet in enumerate(triplets):
+            index = group*6 + rep*3
+            cases = r["cases"][index:index+3]
+            for j, x in enumerate(cases):
+                if ((x["id"], x["arm"], x["n"], x["off"], x["rep"], x["lba"], x["bytes"],
+                     x["check"]["ok"], x["total"]) !=
+                    (index+j, decoder.FAST_ARMS[3*rep+j], n, 256*rep, rep, 6888736+256*rep,
+                     512*n, 1, (x["end"]-x["start"]) & 0xffffffff)):
+                    raise ValueError("unmatched triplet location, order or elapsed time")
+                if x["arm"] == "d":
+                    continue
+                f = x.get("fast")
+                if x["arm"] == "f" and (not f or f["restored"] != r["boot"]["boot"]
+                        or f["off"] >> 16 != 0x5b00 or f["ok"] != 1):
+                    raise ValueError("missing FAST handback")
+                if decoder._partition(x, x["stage"], f) != x["intervals"]:
+                    raise ValueError("inconsistent interval attribution")
+                (fast if x["arm"] == "f" else staged).append(x["intervals"])
+            if triplet != decoder._triplet(*cases):
+                raise ValueError("triplet does not match raw clocks")
+        fields = ("direct", "staged", "fast", "saved", "saved_fast", "staged_minus_fast")
+        m = {k+"_count": median(t[k] for t in triplets) for k in fields}
+        m.update(fast_wins=sum(t["saved_fast"] > 0 for t in triplets),
+                 staged_wins=sum(t["saved"] > 0 for t in triplets),
+                 pi_wait_saved_count=median(s["pi_wait"]-f["pi_wait"] for s,f in zip(staged, fast)),
+                 profile_cost_count=median(f["fast_arm"]+f["fast_restore"] for f in fast))
+        shapes[str(n)] = dict(triplets=triplets, staged_intervals=staged, fast_intervals=fast, **m)
+        metrics.update({f"s{n}_{k}":v for k,v in m.items()})
+    for term in ("direct", "staged", "fast", "saved", "saved_fast", "staged_minus_fast"):
+        metrics[term+"_ms"] = sum(x[term] for x in r["triplets"])/C
+    return dict(metrics=metrics, shapes=shapes, extent=r["extent"], cal=r["cal"], image=r["image"],
+                scope="Two triplets per size. Offset 0 is d/s/f, 256 is f/s/d. Order and location "
+                      "are confounded. Positive saved_fast is direct minus complete FAST wall. "
+                      "Direct clocks include internal libcart profile changes. No model inference.")
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.303 / .312
