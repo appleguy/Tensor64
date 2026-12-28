@@ -85,15 +85,34 @@ def inputs(root, *, aligned=False, slots=False, first=False):
             yield policy, i, native, ref_layer, trace
 
 
+def landing(trace,i):
+    """At most one complete physical PI fragment moves into the W8 hint."""
+    held=[s for s in trace["spans"] if s[2]==["pi_owner"] and
+          s[3].startswith(f"L{i} ") and s[3].endswith("W8 issue through clear")]
+    if not held:
+        return None
+    (start,end,_,label), = held
+    parts = e.projection.parts(i)
+    candidates = [(r,b,a,n) for r,b,p in parts for a,n in p if
+                  label==f"L{i} {r.upper()}{b} {n} B · 0x{a:x} · W8 issue through clear"]
+    check(i and len(candidates)==1 and start<end, "W8 requires one exact projection fragment")
+    role,band,addr,size=candidates[0]
+    check((role,band)!=("q",0),"W8 reuses Q0")
+    return start,end,role,band,addr,size
+
+
 def projection(trace, row):
     """Resolve the issued Q/K/V/O cuts, including larger fragment first and lifted Q0."""
     i = row["layer"]
     reader = row["reader"]
     spans = [x for x in trace["spans"] if "pi" in x[2] and reader <= x[0] < row["expert"]]
     all_pieces = []
+    moved = landing(trace,i)
     for role, band, pieces in e.projection.parts(i):
         base = min(a for a, _ in pieces)
         for ordinal, (a, n) in enumerate(sorted(pieces, key=lambda piece: -piece[1])):
+            if moved and moved[2:]==(role,band,a,n):
+                continue
             tag = f"L{i} {role.upper()}{band} part {ordinal+1}/{len(pieces)}"
             all_pieces.append((tag, a-base, a, n))
     skip = len(all_pieces)-len(spans)//3

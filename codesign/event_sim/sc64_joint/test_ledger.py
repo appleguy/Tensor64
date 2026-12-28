@@ -6,7 +6,10 @@ from unittest.mock import patch
 from . import ledger_score
 from .advance import equal_work, edges
 from .rank_order import table_order, boundary, compare, ranges
-from .prefetch import owner, quiet, source_spans, early_slots
+from .prefetch import owner, quiet, source_spans, early_slots, landing
+from .landing_frame import reserve
+from .. import v6_projection as projection
+from .frame import Window
 from .projection_control import deferred, demand
 from .staging_carry import split_boundaries, interaction
 from .staged import legacy, pack
@@ -61,6 +64,32 @@ def tiny():
 
 
 class LedgerTests(unittest.TestCase):
+    def test_landed_suffix_billed_once(self):
+        i=2
+        _,_,a,n=projection.landing_part(i,projection.mapping(),"u")
+        moved=[10,510,["pi_owner"],f"L2 V0 {n} B · 0x{a:x} · W8 issue through clear"]
+        trace=dict(layers=[{},{},{"start":10}],spans=[moved,
+            [10,14,["cpu"],"L2 W8 prefetch only · body PI length write"],
+            [14,490,["cpu"],"L2 W8 prefetch only · rank"],
+            [490,505,["cpu"],"L2 W8 prefetch only · PI status through idle"],
+            [505,510,["cpu"],"L2 W8 prefetch only · PI clear and leave"],
+            [510,550,["cpu"],"L2 list publication"]])
+        fragments=tuple((b,k,0,b,4,0,0,1) for _,_,parts in projection.parts(i)
+                        for b,k in parts if (b,k)!=(a,n))
+        layer=Layer(i,40,0,0,(),(),fragments,
+                    ((0,0,0,80,0,8,0,0,0,0,0),(3,0,0,60,0,1,3,0,0,0,0)),
+                    ((0,80),(80,140)),early=8)
+        window=Window(layer,{},90,{},ticks(510))
+        full=reserve(window,0,trace)
+        self.assertEqual((full.quiet,full.layer.actions[2][1]),(ticks(10),1))
+        self.assertEqual(full.layer.fragments[0][:2],(a,25600))
+        self.assertIn((a-26624,26624),[(f[0],f[1]) for f in full.layer.fragments])
+        with self.assertRaisesRegex(ValueError,"duplicated"):
+            reserve(replace(window,layer=full.layer),0,trace)
+        moved[3]=moved[3].replace("25600","52224")
+        with self.assertRaisesRegex(ValueError,"one exact"):
+            landing(trace,i)
+
     def test_merged_flag_fall_and_timestamp_tie(self):
         job=dict(rx=100,ack=132,commit=164,head=350,visible=401,n=0,slot=0,sectors=111)
         self.assertEqual(terminal(job),(134,134,[(0,134)]))

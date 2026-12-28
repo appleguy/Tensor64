@@ -53,11 +53,11 @@ def native(engine,source,i,release,jobs,ranks):
     return json.loads(json.dumps(dict(result,short_ranks=ranks)))
 
 
-def programs(root, donors=DONORS, policies=POLICIES):
+def programs(root, donors=DONORS, policies=POLICIES, *, folder=None):
     admission(root)
     def read(path):
         return json.loads(path.read_text())
-    folder = root/"attention/append/budget/replay/tails"
+    folder = folder or root/"attention/append/budget/replay/tails"
     with gzip.open(folder/"a12.json.gz","rt") as f:
         packed=json.load(f)["policies"]
     basis=[(src,prefetch.prefetch(src,row,t))
@@ -115,21 +115,20 @@ def programs(root, donors=DONORS, policies=POLICIES):
             yield donor,policy,windows,ticks(int(tail)),tr
 
 
-def arguments(doc,reduce=False):
+def arguments(doc,reduce=False,policies=POLICIES):
     parser=argparse.ArgumentParser(description=doc)
     for name in ("root","build",*(("out",) if reduce else ())):
         parser.add_argument(name,type=Path)
     parser.add_argument("--donors",nargs="+",choices=DONORS,default=DONORS)
-    parser.add_argument("--policies",nargs="+",choices=POLICIES,default=POLICIES)
+    parser.add_argument("--policies",nargs="+",choices=policies,default=policies)
     return parser.parse_args()
 
 
-def cli():
-    args=arguments(__doc__)
+def run(args,generate,prefix=""):
     build=args.build.resolve()
     tasks=[]
-    for donor,policy,windows,tail,_ in programs(args.root.resolve(),args.donors,args.policies):
-        name=f"{donor}_{policy}"
+    for donor,policy,windows,tail,_ in generate(args.root.resolve(),args.donors,args.policies):
+        name=f"{prefix}{donor}_{policy}"
         text=render(windows,tail)
         source,_=files(build,name,11)
         if not source.exists():
@@ -140,6 +139,10 @@ def cli():
     with ThreadPoolExecutor(max_workers=4) as pool:
         ok=list(pool.map(lambda x:execute(*x),tasks))
     check(all(ok),"invalid frame log")
+
+
+def cli():
+    run(arguments(__doc__),programs)
 
 
 if __name__=="__main__":
