@@ -22,7 +22,7 @@ def read(rows, tag, keys, name=None):
     return {k: v if k in ("mode", "phase") else uint(v, 32) for k, v in values.items()}
 
 
-def verify(lines):
+def verify(lines, *, high_frame=False):
     rows = deque(lines)
     image = read(rows, "IMAGE", "mode boot tuned fast_raw trace_raw ok")
     if (image["mode"] != "image_c" or image["boot"] != 0x03071240
@@ -50,9 +50,15 @@ def verify(lines):
         first, end = (view["v_start"] >> 16) & 1023, view["v_start"] & 1023
         target = first+48 if phase == "A" else end+58
         target += target & 1
+        if high_frame:
+            # Keep the new bank-four experiment distinct from the old guest.
+            frame_ok = (dram == 0x58000 and view["origin"] == 0x480000
+                        and dram + joint.TOTAL + 2*2048 <= view["origin"])
+        else:
+            frame_ok = 0 < view["origin"] <= dram-2048-320*256
         if ((view["control"] & 0x43) != 2 or view["width"] != 320
                 or view["y_scale"] & 4095 != 1024 or end-first != 256
-                or not 0 < view["origin"] <= dram-2048-320*256
+                or not frame_ok
                 or not target == view["target"] < view["v_sync"] <= 1024):
             raise ValueError("VI display or guard configuration")
         t = read(rows, "TIME", "pre_lo pre_line pre_hi post_lo post_line post_hi origin_end v_start_end", name)

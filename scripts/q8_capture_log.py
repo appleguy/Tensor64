@@ -27,6 +27,7 @@ import q8_issue_log  # noqa: E402
 TERMINALS = {
     "joint": sc64_joint_log.END,
     "pi-placement": sc64_placement_log.END,
+    "pi-scanout": sc64_placement_log.END,
     "issue": q8_issue_log.END,
     "packet": q8_issue_log.END,
     "pack": "Q8,END,pass=1,errors=0",  # Offline comparison only.
@@ -215,6 +216,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return sc64_joint_log.verify(relevant)
     if fixture == "pi-placement":
         return sc64_placement_log.verify(relevant)
+    if fixture == "pi-scanout":
+        return sc64_placement_log.verify(relevant, high_frame=True)
     if fixture == "packet-scope":
         return q8_scope_log.verify(relevant)
     if fixture in ("issue", "packet"):

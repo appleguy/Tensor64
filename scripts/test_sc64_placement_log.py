@@ -49,6 +49,17 @@ class Placement(unittest.TestCase):
             self.assertEqual(pi[0]["dram"],0x58000+c["mask"])
             self.assertEqual(pi[len(pi)//2]["dram"],0x258000-c["mask"])
 
+    def test_independent_scanout(self):
+        low = synthetic()
+        high = low.replace(b"0x43000", b"0x480000")
+        result = runner.logs.verify("pi-scanout", high)
+        self.assertEqual([c["view"]["origin"] for c in result["cases"]], [0x480000]*16)
+        for name, raw in (("pi-placement",high), ("pi-scanout",low),
+                          ("pi-scanout",high.replace(b"0x480000",b"0x458000")),
+                          ("pi-scanout",high.replace(b"0x58000",b"0x58800"))):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                runner.logs.verify(name,raw)
+
     def test_contradictions(self):
         raw = synthetic()
         for a,b in ((b"pre_line=194",b"pre_line=460"),(b"mask=2097152",b"mask=0"),
