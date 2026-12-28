@@ -236,7 +236,9 @@ def reader_programs(pi,physical,body=None):
                     pi=stats["pi_wire"],requests=stats["pi_reads"],
                     bytes=stats["pi_bytes"],spans=calendar["spans"],waits=calendar["waits"],
                     partial=stats["partial_body_overlap"],delta=stats["paired_body_delta"],
-                    joint_kv=stats["joint_kv"],owned_windows=stats["owned_windows"])
+                    joint_kv=stats["joint_kv"],owned_windows=stats["owned_windows"],
+                    **{k:stats[k] for k in ("layer_windows","output_recut","output_anchor")
+                       if stats["layer_windows"]})
     return packed
 
 
@@ -384,6 +386,9 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
                     counts["joint_kv"] += body["joint_kv"]
                 if body.get("owned_windows"):
                     counts["owned_windows"]+=1
+                    if body.get("layer_windows"):
+                        for k in ("layer_windows","output_recut","output_anchor"):
+                            counts[k]+=body[k]
                     if counts["owned_windows"]==1 and row["step"]==1:
                         counts["owned_lease"]=owned["lease"]
                 if detail:

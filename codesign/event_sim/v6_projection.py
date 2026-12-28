@@ -13,7 +13,7 @@ from .pi_cuts import pi_cuts
 from .v6_stream_price import PINS
 from . import v6_position_price as position
 from . import v6_k3_window
-from . import v6_owned_window
+from . import v6_owned_window, v6_layer_window
 
 START = 0x01980000  # virtual origin for band phase, never an issued address
 RETAIN_END = 0x01900000
@@ -293,6 +293,7 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
     wall=Counter()
     stats=Counter()
     owned=v6_owned_window.enabled(cal,layer,slots,long_first,block_wire,landing)
+    layer_price=owned and owned.get("layer")
     if owned and (rows!=1 or qrows!=1 or use_rsp or joint or
                   (landing and tasks[16][2]!=((landing[2],landing[3]),))):
         raise ValueError("wrong input or V0 landing for owned projection")
@@ -411,7 +412,11 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
             cpu("weight_tags",owned["q"],"Q0 · 48 metadata lines before PI")
     host_stage("norm",rows*host["norm"],"normalize")
     host_stage("body_setup",cal["setup"],"Q4 image setup")
-    host_stage("body_prepare",rows*cal["qk_act"],"shared Q/K preparation")
+    if layer_price:
+        host_stage("body_prepare",layer_price["act"],"Q/K input, V copy and writeback")
+        host_stage("body_setup",layer_price["const"],"Q4 constants and DMA fence")
+    else:
+        host_stage("body_prepare",rows*cal["qk_act"],"shared Q/K preparation")
     def attend():
         nonlocal now
         if kv:
@@ -455,6 +460,11 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
             if current is not None or ready!=1 or issued!=1 or k:
                 raise ValueError("only Q0 and V0 may be live at grouped entry")
             now=v6_owned_window.play(owned,layer,pi,now,wall,stats,mark,emit)
+            if layer_price:
+                now=v6_layer_window.play(owned,tasks,pi,now,wall,stats,mark,waits,emit,
+                                         layer,start_pos,insert,attention,CLOCKS)
+                first=ready=issued=len(tasks)
+                continue
             first=20
             ready=issued=21
             continue

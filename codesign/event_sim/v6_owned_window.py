@@ -120,6 +120,7 @@ def play(owned, layer, pi, now, wall, stats, mark, emit):
     """Keep actual PI fences. Transfer the diagnostic attribution to the lean wall."""
     start = now
     extra = owned["scale_delta"][layer]
+    prefix = "V6QL " if "layer" in owned else "V6QO "
     used = False
     for a,b,term,who,label in owned["spans"]:
         end=now+b-a
@@ -128,7 +129,7 @@ def play(owned, layer, pi, now, wall, stats, mark, emit):
             label+=" · V6D scale mask estimate"
             used=True
         if emit:
-            mark(now,end,who,"V6QO "+label)
+            mark(now,end,who,prefix+label)
         wall[term]+=end-now
         now=end
     if now-start != owned["total"]+extra:
@@ -146,7 +147,7 @@ def play(owned, layer, pi, now, wall, stats, mark, emit):
             raise ValueError("bad grouped PI interval")
         stats["pi_wire"]+=duration
         if emit:
-            mark(left,left+duration,("pi",),"V6QO "+label+" estimated transfer")
+            mark(left,left+duration,("pi",),prefix+label+" estimated transfer")
     stats.update(attn4_calls=16,attn8_calls=4,pi_reads=24,pi_bytes=611328,owned_windows=1)
     return now
 

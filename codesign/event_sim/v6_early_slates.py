@@ -775,6 +775,7 @@ def main():
     ap.add_argument("--workers",type=int,default=4)
     ap.add_argument("--qkv-aligned",action="store_true",help="Page-align each QKV train and move O4–11")
     ap.add_argument("--qkv-window",choices=("f","r"),help="V6QO grouped ordered projection, full or reduced")
+    ap.add_argument("--qkv-layer",choices=("point","ratio"),help="Use V6QL through O11 with measured live 34 or a low-context scaling sensitivity")
     ap.add_argument("--decode-value",choices=("t","c","s","n",*projection.VALUE_LAYOUTS),
                     help="V6Y, V6VB or V6XP exact FP32 value implementation")
     ap.add_argument("--stripe-window",choices=("control","low"),
@@ -795,7 +796,14 @@ def main():
         opts=payload["decode"]
         obs=json.loads((a.root.resolve()/"body/value/exact/decode/ordered/qk/stripe/physical/color/physical/score.json").read_text())
         opts["projection_clock"]=projection.v6_k3_window.install(opts["projection_clock"],obs,a.stripe_window)
-    if a.qkv_window:
+    if a.qkv_layer:
+        if not a.qkv_window or not a.qkv_aligned:
+            ap.error("--qkv-layer requires --qkv-aligned and --qkv-window")
+        opts=payload["decode"]
+        rel="body/value/exact/decode/ordered/qk/stripe/physical/color/idle/train/scheduled/owned/ordered/physical/score.json"
+        obs=json.loads((a.root.resolve()/rel).read_text())
+        opts["projection_clock"]=projection.v6_layer_window.install(opts["projection_clock"],obs,a.qkv_window,a.qkv_layer)
+    elif a.qkv_window:
         opts=payload["decode"]
         rel="body/value/exact/decode/ordered/qk/stripe/physical/color/idle/train/scheduled/owned/score.json"
         obs=json.loads((a.root.resolve()/rel).read_text())

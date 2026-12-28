@@ -1,0 +1,75 @@
+"""Calibrate the ordered projection from joined Q0/V0 through the final O."""
+from unittest import TestCase
+from scripts.test_v6_qkv_layer import TARGET, receipt, runner
+from . import v6_projection as p, v6_layer_window as w
+from .test_v6_owned_window import request
+from .v6_layer_price import layer
+from .v6_resource_trace import validate
+
+
+def fixture(mode="r", sensitivity="point", aligned=True):
+    raw=receipt(early=True).replace(b",status=1,",b",status=8,")
+    obs=dict(layer(runner.logs.verify(TARGET,raw)),hz=46875000,target=TARGET,
+             rom_zhash=p.PINS[TARGET],evidence="MEASURED-PHYS")
+    cal=request(aligned)
+    del cal["owned"]
+    cal["kv_clock"]=dict(mode="t",reader="t",attention=[[50,120,80] for _ in range(128)],
+                         insert=[[500+pos+int(i==0)*20 for i in range(12)] for pos in range(128)])
+    return w.install(cal,obs,mode,sensitivity)
+
+
+def play(cal,i=3,lift=False,pos=33,emit=True):
+    loc=p.landing_part(i,p.addresses(cal["placement"]),"v") if i else None
+    result=p.projection(cal,i,lambda n:(2,n//400,2),1,1,[1]*3,
+            dict(norm=15,rope_and_kv=7,router=33,residual_norm=20),
+            slots=4,lift=lift,emit=emit,landing=loc,start_pos=pos)
+    validate(dict(result,ticks=result["count"]))
+    return result
+
+
+class LayerWindow(TestCase):
+    def test_anchor_and_clock(self):
+        for mode in ("r","f"):
+            cal=fixture(mode)
+            price=cal["owned"]["layer"]
+            self.assertEqual(price["total"],44000)
+            for i in range(12):
+                for lift in (False,True) if i else (False,):
+                    result=play(cal,i,lift)
+                    stats=result["stats"]
+                    self.assertEqual((stats["layer_windows"],stats["attn4_calls"],stats["attn8_calls"]),(1,28,4))
+                    self.assertEqual(stats["pi_bytes"]+stats["landed_bytes"]+p.Q4*lift,p.LAYER)
+                    self.assertEqual(stats["pi_reads"]+lift+bool(i),
+                        sum(len(x[2]) for x in p.parts(i,p.addresses(cal["placement"]))))
+                    self.assertEqual(result["count"],play(cal,i,lift,emit=False)["count"])
+                    self.assertEqual(result["count"],sum(result["wall"].values()))
+                    if i==3:
+                        self.assertEqual(stats["output_recut"],0)
+                        self.assertEqual(sum(result["wall"][k] for k in p.CLOCKS),200)
+                        if lift:
+                            self.assertEqual(result["count"],price["total"]+price["act"]+
+                                price["const"]+cal["setup"]+15+33+20)
+
+    def test_reader_costs_and_position(self):
+        point,ratio=fixture(),fixture(sensitivity="ratio")
+        for pos in (28,33,47,63,64,127):
+            a,b=play(point,pos=pos),play(ratio,pos=pos)
+            self.assertEqual(a["count"]-b["count"],50 if pos<64 and pos!=33 else 0)
+            self.assertEqual(a["stats"]["pi_bytes"],b["stats"]["pi_bytes"])
+        with self.assertRaisesRegex(ValueError,"unsupported QKV"):
+            fixture(aligned=False)
+
+    def test_output_fragments_cannot_publish_early(self):
+        price=fixture()["owned"]["layer"]
+        _,events=w.stream(price["cuts"],price,False,lambda n:(5,n//32,10))
+        tags=[label for a,b,t,label,who in events if t=="weight_tags"]
+        self.assertEqual(len(tags),2)
+        for i in range(4,12):
+            joins=[b for a,b,t,label,who in events if label.startswith(f"O{i} part ") and label.endswith(" join")]
+            begin=next(a for a,b,t,label,who in events if label.startswith(f"O{i} ·"))
+            self.assertEqual(len(joins),len(price["cuts"][i]))
+            self.assertLessEqual(max(joins),begin)
+        self.assertTrue(any(t=="pi_exposed" for a,b,t,label,who in events))
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.247
