@@ -223,11 +223,13 @@ RELEASE_MODES = ("logical", "d-complete", "all-complete", "abc-prefix", "taper88
 
 # Only the last slice of an early fill is variable. A retained four-page
 # prefix has the original extent, even in the same rank list as a recut.
-STAGED = {"stage555":555, "stage611":611}
+FIRST_CUT = {"finish12":12,"finish13":13}
+STAGED = {"stage555":555, "stage611":611, **dict.fromkeys(FIRST_CUT,611)}
 
 
 class StagedCut(NamedTuple):
     ends: tuple
+    first_bands: int = 0
 
 
 def bind_staging(owners, release):
@@ -245,7 +247,7 @@ def bind_staging(owners, release):
             stops.append(final)
         else:
             stops.append(warm(111)[len(hot)])
-    return StagedCut(tuple(stops))
+    return StagedCut(tuple(stops),FIRST_CUT.get(release,0))
 
 
 @cache
@@ -259,6 +261,17 @@ def demand_edges(down, width, depth, rank, release="logical", mode="logical"):
         if (depth!=4 or width!=111 or first not in STAGED.values()
                 or not 0<regular[1]-first<=PAGE):
             raise ValueError("invalid staged cut")
+        if release.first_bands:
+            # A 611-sector prefix contains just 256 B of band 12.
+            # Move only the first cold boundary. The two adjacent jobs
+            # cover precisely the old union. Subsequent fees and guards
+            # are unchanged, including the four-job downstream tail.
+            if first!=611 or release.first_bands not in FIRST_CUT.values():
+                raise ValueError("invalid first-band closure")
+            stop=_sector(offsets(down)[release.first_bands])
+            if not (0<stop-first<=PAGE and 0<regular[2]-stop<=PAGE):
+                raise ValueError("invalid physical first boundary")
+            return (first,stop,*regular[2:]),recut
         return (first,*regular[1:]),recut
     if release not in RELEASE_MODES or not 0 <= rank < 4:
         raise ValueError("invalid release policy or rank")
@@ -355,8 +368,11 @@ def rank_plan(down, width, hot, scratch=SCRATCH, *, mode="logical", rank=0, rele
     # map used one. Partial bands still wait for every contributing byte.
     staged=isinstance(release,StagedCut)
     ready=physical[0]*SECTOR if staged and physical[0]!=warm(width,mode)[d] else 0
+    # For the changed first job HEAD+1 proves every byte through the
+    # new stop. The old K144 floor at 1168 would delay band 12 to HEAD+2.
+    first_ready=physical[1]*SECTOR if ready and release.first_bands else 0
     return tuple((0 if b<=ready else max(bisect_left(physical,_sector(b)),
-                      bisect_left(logical,old//SECTOR) if b <= recut else 0), parts)
+                      bisect_left(logical,old//SECTOR) if first_ready<b<=recut else 0), parts)
                  for b,old,parts in zip(offsets(down)[1:],LOGICAL[1:],
                                        pi_bands(down,width,hot,scratch,mode=mode,
                                                 staged_end=physical[0] if staged else None,

@@ -6,6 +6,21 @@ from . import v6_early_slates as e
 
 
 class Slates(unittest.TestCase):
+    def test_matched_request_losses_include_full_credit(self):
+        from .v6_early_score import contrast
+        before=[dict(id=str(i),prompt=3,generated=5,steps=4,reason="eos",turn_ms=200) for i in range(3)]
+        after=[dict(t,turn_ms=201-i) for i,t in enumerate(before)]
+        grades={t["id"]:dict(t,grades=dict(data="F",engram="P")) for t in before}
+        paired=contrast(before,after[::-1],grades)
+        self.assertEqual(paired["slower_ids"],["0"])
+        self.assertEqual(paired["summary"]["data_full_slower"],1)
+        self.assertEqual(paired["summary"]["engram_full_slower"],0)
+        self.assertEqual(paired["summary"]["tied"],1)
+        self.assertEqual(paired["summary"]["faster"],1)
+        after[2]["steps"]+=1
+        with self.assertRaises(ValueError):
+            contrast(before,after,grades)
+
     def test_early_head_poll_cannot_also_be_blocked(self):
         from . import v6_resource_trace as tr
         from .v6_live_attention import observed
@@ -58,6 +73,32 @@ class Slates(unittest.TestCase):
                                 self.assertLessEqual(pos+n,limits[0]*512)
                             pos+=n
                     self.assertEqual(pos,pack.offsets(down)[-1])
+
+    def test_physical_first_cold_job_closes_only_complete_bands(self):
+        pack=e.p.v6c
+        valid={(1,k):(0x3000000+0x20000*k,) for k in range(4)}
+        hot,_,_,_=e.wide_issue(1,0,valid,{},range(8),front=True,align=True,
+                               edges=e.staging_edges("stage611"))
+        owners=tuple(tuple(hot[k]) for k in range(4))
+        old=pack.bind_staging(owners,"stage611")
+        for case,stop,done in (("finish12",666,12),("finish13",722,13)):
+            new=pack.bind_staging(owners,case)
+            for down in (288,420):
+                _,pub=pack.release_plan(down,111,(4,4,4,4),release=new)
+                for rank,owner in enumerate(owners):
+                    before=pack.rank_plan(down,111,owner,rank=rank,release=old)
+                    after=pack.rank_plan(down,111,owner,rank=rank,release=new)
+                    edges=pack.demand_edges(down,111,4,rank,new)[0]
+                    self.assertEqual(edges[:2],(611,stop))
+                    self.assertEqual(edges[2:],pack.demand_edges(down,111,4,rank,old)[0][2:])
+                    self.assertEqual([ps for _,ps in before],[ps for _,ps in after])
+                    self.assertEqual([n for n,_ in after[:done]],[0]*11+[1]*(done-11))
+                    self.assertEqual(before[done:],after[done:])
+                    self.assertGreater(after[done][0],1)
+                    self.assertEqual([(x.offset,x.size) for p in pub if p.rank==rank for x in p.claims],
+                                     [(a*512,(b-a)*512) for a,b in pairwise(edges)])
+                    for (need,_),end in zip(after,pack.offsets(down)[1:],strict=True):
+                        self.assertLessEqual(end,edges[need]*512)
 
     def test_stage_boundaries_follow_middle_calls_in_wall_order(self):
         key="v6-router-hint"

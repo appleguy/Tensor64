@@ -16,6 +16,34 @@ from .v6_resource_trace import export
 DONORS=packet.DONORS
 
 
+def contrast(before,after,judgments=None):
+    """Pair by request after replay. Grades never enter policy selection."""
+    original={t["id"]:t for t in before}
+    if (not original or len(original)!=len(before) or len(before)!=len(after)
+            or original.keys()!={t["id"] for t in after}
+            or judgments is not None and original.keys()!=judgments.keys()):
+        raise ValueError("unmatched turn cohort")
+    gains={}
+    for row in after:
+        name=row["id"]
+        old=original[name]
+        identity=("prompt","generated","steps","reason")
+        if (any(old[k]!=row[k] for k in identity)
+                or judgments is not None and any(old[k]!=judgments[name][k] for k in ("prompt","generated","reason"))):
+            raise ValueError("different histories "+name)
+        gains[name]=old["turn_ms"]-row["turn_ms"]
+    losses=[k for k,v in gains.items() if v<0]
+    result=dict(faster=sum(x>0 for x in gains.values()),slower=len(losses),
+                tied=sum(x==0 for x in gains.values()),mean_ms=fmean(gains.values()),
+                median_ms=median(gains.values()),worst_ms=min(gains.values()),best_ms=max(gains.values()))
+    if judgments is not None:
+        for judge in packet.JUDGES:
+            full=[k for k in gains if judgments[k]["grades"][judge]=="F"]
+            result[judge+"_full_slower"]=sum(gains[k]<0 for k in full)
+            result[judge+"_full_faster"]=sum(gains[k]>0 for k in full)
+    return dict(summary=result,turn_saved_ms=gains,slower_ids=losses)
+
+
 def facts(d,donor):
     decoded=d["decoded"]
     total=d["total"]
@@ -42,9 +70,13 @@ def facts(d,donor):
     return arm,decoded,metrics
 
 
-def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None):
+def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None,against=(),judgments=None):
     tag,impl,grade_id=packet.ARMS[reader]
     grade=packet.judged(root.parents[4]/"broad64-20261227"/("v8-"+grade_id),reader)
+    if judgments is not None:
+        for judge in packet.JUDGES:
+            if sum(item["grades"][judge]=="F" for item in judgments.values())!=grade["judges"][judge]["complete"]:
+                raise ValueError("inconsistent blind grades")
     prompt_dir=prompt_dir or folder
     pf=read(body_prompt if reader=="body" and body_prompt else prompt_dir/("prefill-"+tag+".json.gz"))
     control=root/"prefill"/"retain"/"packet"/"dual"
@@ -108,6 +140,15 @@ def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None):
                 (folder/f"trace-{reader}-{name}.json").write_text(json.dumps(t,separators=(",",":"),allow_nan=False)+"\n")
             cases[name]=dict(summary=m,requests=batch_stats,waits=packet.wait_split(arm["trace"]))
             metrics.update({f"{reader}_{donor}_{name}_{k}":v for k,v in m.items()})
+        for previous in dict.fromkeys(("fixed",*against)):
+            before=cases[previous]["requests"]["full"]["turns"]
+            for name,case in cases.items():
+                if name==previous or name=="fixed":
+                    continue
+                report=contrast(before,case["requests"]["full"]["turns"],judgments)
+                case.setdefault("contrasts",{})[previous]=report
+                metrics.update({f"{reader}_{donor}_{name}_vs_{previous}_{k}":v
+                                for k,v in report["summary"].items()})
         results[donor]=cases
     return dict(reader=reader,grade=grade,hint_count=data["cost"],forecast=data.get("forecast_source"),
                 prompt_value=pf.get("prompt_value"),decode_value=reference.get("decode_value"),
@@ -121,13 +162,17 @@ def main():
     ap.add_argument("--prompts",type=Path)
     ap.add_argument("--body-prompt",type=Path,help="ordered FP32 V prefill ledger")
     ap.add_argument("--trace",nargs="*",default=())
+    ap.add_argument("--against",nargs="+",default=(),help="additional matched predecessor policies")
+    ap.add_argument("--controls",type=Path,help="Join saved host grades only after policies finish")
     ap.add_argument("--readers",nargs="+",default=["a12","body"])
     args=ap.parse_args()
+    controls=read(args.controls)["models"] if args.controls else None
     arms={}
     metrics={}
     for reader in args.readers:
         result=evaluate(args.root.resolve(),args.folder,reader,prompt_dir=args.prompts,emit=args.trace,
-                        body_prompt=args.body_prompt)
+                        body_prompt=args.body_prompt,against=args.against,
+                        judgments=controls["v6-"+reader]["cases"] if controls else None)
         metrics.update(result.pop("metrics"))
         arms[reader]=result
         for name,d in result["results"][DONORS[0]].items():
