@@ -4,7 +4,8 @@ Every rank's cold suffix is contiguous at its own physical base. Moving by
 whole 128 KiB pages preserves both PI cuts and DAT command sizes. Prefix and
 tail writes can have different release requirements, even for one rank.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import lru_cache
 from itertools import accumulate
 
 from .cart_leases import Claim, compile_fences
@@ -103,6 +104,42 @@ def place(depths, cold, capacity, *, guard=True, cuts=(6, 6, 6), hot=None):
     releases = tuple(Publication(*c, fence, g[0])
                      for c, fence, g in zip(commands, deps, groups, strict=True))
     return Placement(depths, cold, hot, capacity, releases)
+
+
+@lru_cache(None)
+def repartition(depths, commands):
+    """Rebuild range HEAD predicates without changing the byte claims.
+
+    Rank A is published in full. B/C/D keep the exact sector-1424 and
+    sector-2448 cuts. The outgoing rank's exclusive HEAD must cover the
+    corresponding byte range even when that takes more or fewer jobs.
+    """
+    if len(commands) != TOP:
+        raise ValueError("four ordered descriptor lists required")
+    p = place(depths, depths, PAGES, guard="range")
+    prefix = []
+    for d, jobs in zip(depths, commands, strict=True):
+        if not jobs or any(type(n) is not int or not 1 <= n <= PAGE for n in jobs):
+            raise ValueError("SD job outside 1..256 sectors")
+        ends = tuple(accumulate(jobs, initial=d*PAGE))
+        if ends[-1] != BUNDLE or ENDS[6] not in ends:
+            raise ValueError("changed publication ranges")
+        prefix.append(ends.index(ENDS[6]))
+    starts = tuple(accumulate(map(len, commands), initial=0))
+    posts = []
+    for release in p.releases:
+        r = release.rank
+        first = prefix[r] if release.first else 0
+        if not r:
+            head, stop = 0, len(commands[r])
+        elif first:
+            head, stop = starts[r], len(commands[r])
+        else:
+            head, stop = starts[r-1]+prefix[r-1], prefix[r]
+        if sum(commands[r][first:stop]) != release.claim.size:
+            raise ValueError("lease size changed")
+        posts.append(replace(release, first=first, jobs=stop-first, head=head))
+    return replace(p, releases=tuple(posts))
 
 
 # Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.11.19

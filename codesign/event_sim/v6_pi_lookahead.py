@@ -4,7 +4,7 @@ All policies retain band order, whole-band observation and the 6/6/6
 publication cuts. Relative Count starts after observation of all early jobs.
 The optional row checkpoint is a priced sensitivity, not measured hardware.
 """
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from dataclasses import asdict, dataclass
 from functools import lru_cache
@@ -15,6 +15,7 @@ from statistics import mean
 from . import v6_prefix_depth as depth
 from . import v6_decision_impact as impact
 from .cart_leases import cleared
+from .v6_cart_leases import repartition
 from .v6_depth_diagnosis import host_prior
 from .v6_horizon import setup
 from .v6_release_search import CONTROL, splits
@@ -68,15 +69,18 @@ POLICIES = {
 
 
 @lru_cache(None)
-def geometry(depths, slots):
+def geometry(depths, slots, commands=None):
     if slots is None:
         slots = depth.bases(depths)
     if tuple(map(len, slots)) != depths or len({a for row in slots for a in row}) != sum(depths):
         raise ValueError("invalid hot placement")
-    starts = tuple(accumulate((len(K144)-d for d in depths), initial=0))
+    counts = (len(K144)-d for d in depths) if commands is None else map(len, commands)
+    starts = tuple(accumulate(counts, initial=0))
     rows = []
     for r, pages in enumerate(slots):
         offset = 0
+        if commands is not None:
+            ends = tuple(accumulate(commands[r], initial=depths[r]*PAGE))
         for band in depth.bands(pages):
             fence = band[-1][-1]
             pieces, dest = [], 0
@@ -86,6 +90,10 @@ def geometry(depths, slots):
                 offset += size//SECTOR
             if dest > 52224 or len(pieces) > 2:
                 raise ValueError("invalid slot or PI cut")
+            if commands is not None:
+                # HEAD is exclusive. Require all sectors through the far end
+                # of the whole band, including a possible cold second piece.
+                fence = bisect_left(ends, offset)
             rows.append((starts[r]+fence if fence else 0, tuple(pieces)))
         if offset != BUNDLE:
             raise ValueError("wrong expert bytes")
@@ -94,7 +102,7 @@ def geometry(depths, slots):
 
 def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, queue=None,
              redispatch=False, placement=None, fast_idle=None, idle_extra=0, idle_poll=None,
-             timing=None, bridge=None):
+             timing=None, bridge=None, commands=None, transport=None, resident=None):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -111,9 +119,28 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     It supplies the full host cost, so no synthetic split-test fee is used.
     bridge is a separate priced, opt-in rank crossing on this clock. There
     is no speculative read and there is no publication during the carry.
+    commands supplies one tuple of SD lengths per rank in logical order.
+    In this mode DAT and gap prices cover issued commands consecutively,
+    and the shared scratch map uses sector-based range releases.
+    transport(global_band, rank_sector, logical_bytes) can supply an
+    alternate PI byte count for a fixed logical fragment. It affects wire
+    time and carry contention only. Addresses, HEAD and ACK remain logical.
+    This is a sensitivity, not a physical packed layout or a decode price.
+    resident(global_band, rank_sector, logical_bytes) is an optional proof
+    of a full RDRAM hit. Drop only the wire and its concurrent contention,
+    keeping the old CPU dispatch, event joins, HEAD reads and SD commands.
+    The caller must account for lookup, fills, lifetimes and replacements.
     """
+    if commands is not None:
+        if placement is not None or slots is not None or queue is not None:
+            raise ValueError("descriptor replay owns the range placement")
+        placement = repartition(depths, commands)
+        if sum(map(len, commands)) != len(service.dat) or len(service.dat) != len(service.gaps):
+            raise ValueError("one pair of prices per issued descriptor required")
     if bridge is not None and (not isinstance(bridge, RankBridge) or timing is None):
         raise ValueError("terminal carry requires the measured event clock")
+    if resident is not None and (timing is None or bridge is not None):
+        raise ValueError("residency requires the ordinary two-slot event clock")
     if timing is not None:
         if (queue is not None or policy.rank or policy.gate or policy.checkpoint or
                 policy.test or idle_extra or idle_poll is not None):
@@ -130,7 +157,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     period = wait + idle_poll
     if placement is not None and (placement.depths != depths or slots is not None):
         raise ValueError("a placement must own all source addresses")
-    starts, bands = geometry(depths, slots)
+    starts, bands = geometry(depths, slots, commands)
     count = 2 if queue is None else queue.slots
     if queue is not None and (count < 2 or policy != Policy()):
         raise ValueError("the queue replaces the local piece-selection policy")
@@ -163,7 +190,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         nonlocal now, peak, sent
         before = now
         last = starts[r-1] + min(8, starts[r]-starts[r-1]) if r else 0
-        upto = depths[r]*PAGE + sum(K144[:j+n])
+        lengths = K144 if commands is None else commands[r]
+        upto = depths[r]*PAGE + sum(lengths[:j+n])
         index = len(posts)
         if placement is None:
             permitted = ready >= last and (not r or ack[r-1] >= upto)
@@ -185,7 +213,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         posts.append((band, sent, n, ready, ack[r-1] if r else 0, before, now))
         sent += n
         peak = max(peak, sent-ready)
-        for k in range(10*r+j, 10*r+j+n):
+        source = 10*r+j if commands is None else starts[r]+j
+        for k in range(source, source+n):
             begin = max(now, raw[-1]+service.gaps[k]) if raw else now
             raw.append(begin+service.dat[k])
 
@@ -214,10 +243,22 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         r = band//BANDS
         if ready < need or done[band] & (1 << part):
             raise ValueError("unobserved or repeated PI")
+        payload = size if transport is None else transport(band, offset, size)
+        if type(payload) is not int or payload <= 0:
+            raise ValueError("expected a positive PI byte count")
+        if resident is not None:
+            hit = resident(band, offset, size)
+            if type(hit) is not bool:
+                raise ValueError("residency must cover a full piece or none")
+            if hit:
+                stats["resident_pieces"] += 1
+                stats["resident_bytes"] += payload
+                payload = 0
         if timing is not None:
             enter("carry" if work else "sync")
             issue = now
-            ticks = timing.wire[size] if size in timing.wire else _price_pi(size)
+            ticks = (0 if not payload else timing.wire[payload]
+                     if payload in timing.wire else _price_pi(payload))
             if work:
                 if label == "rank":
                     if band % BANDS or part or len(parts) != 1 or offset or size != 52224:
@@ -226,7 +267,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                     work = timing.consume[band-1] + bridge.extra_work
                     stats["cold_bridge" if need else "warm_bridge"] += 1
                 else:
-                    to_len, lead, work, join = timing.carry(band-1,size)
+                    to_len, lead, work, join = timing.carry(band-1,payload)
                 finish = issue + to_len + ticks
                 now = max(issue + lead + work, finish) + join
                 stats["work"] += work
@@ -236,7 +277,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             issue = now
             if work:
                 now += service.launch
-            ticks = service.pi[size] if size in service.pi else _price_pi(size)
+            ticks = service.pi[payload] if payload in service.pi else _price_pi(payload)
             finish = now + ticks
             now += max(work,ticks) + (service.join if work else 0)
         if work:
@@ -256,11 +297,15 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             transfers.append(dict(band=band, part=part, slot=band%count, dest=dest,
                                   cart=addr, size=size, need=need, head=ready, issue=issue,
                                   finish=finish, joined=now, ack=ack[r], overlap=label))
+            if transport is not None or resident is not None:
+                transfers[-1]["wire_bytes"] = payload
+            if resident is not None:
+                transfers[-1]["resident"] = not payload
             if timeline is not None:
                 if work:
-                    record("carry",(band-1,size,to_len,lead,work),issue,now)
+                    record("carry",(band-1,payload,to_len,lead,work),issue,now)
                 else:
-                    record("sync",(size,),issue,now)
+                    record("sync",(payload,),issue,now)
         poll("join" if work else "pi")
 
     def slot_issue(i, work, gate):
@@ -300,7 +345,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             if sent == starts[dest]+n and ack[prior] == BUNDLE:
                 post(dest,n,4,i)
 
-    post(0,0,10-depths[0],0)
+    post(0,0,starts[1],0)
     for i,(need,parts) in enumerate(bands):
         rank, local = divmod(i,BANDS)
         dispatch(i,rank)
