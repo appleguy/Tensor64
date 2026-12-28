@@ -101,8 +101,8 @@ def inspect(rows, *, offsets=False):
     from .public_tick import describe, plans
     graphs, results = {}, []
     for row in rows:
-        if row["scheduler"] != "bounded_early_sd":
-            raise ValueError("expected public_tick --early-sd rows")
+        if row.get("scheduler") != "bounded_early_sd":
+            raise ValueError("cart maps require public_tick --early-sd rows with bounded geometry")
         key = row["model"], row["context"], row["head_bits"]
         if key not in graphs:
             graphs[key] = [describe(*key)]

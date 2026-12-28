@@ -3,6 +3,10 @@
 For installations without ONNX on the scheduling host, pipe --prepare into
 --prepared. The serialized inputs contain shapes, prices and no weights.
 
+Ordinary runs test the two-slot control and its neighbors using the original
+aggregate 64 MiB model. Use --all-slots to exhaust the derived depth range
+in either comparison. Narrow --models, --contexts and --heads for large runs.
+
 Use --early-sd --models smol --contexts 128 --heads 8 to compare staging
 counts and sizes at fixed compute and PI order. --cart-kib is the total
 usable cart budget including the program. The early mode samples the feasible
@@ -61,38 +65,48 @@ def deserialize(lines):
                {n: [Stage(**s) for s in seq] for n, seq in stages.items()}, memory)
 
 
-def slot_plan(uploads, *, fixed, lookup, stream_head, bank, cart_limit, job_bytes, requested):
-    """Bound live cart slots before scheduling. Every slot may need a full descriptor list."""
+def slot_plan(uploads, *, fixed, lookup, stream_head, bank, cart_limit, job_bytes, requested,
+              all_slots=False):
+    """Bound slots under either the aggregate or the descriptor-based cart model."""
     if isinstance(requested, int):
         requested = (requested,)
+    if all_slots and requested is not None:
+        raise ValueError("choose explicit counts or all slots")
     if not bank:
         return dict(mode="resident", counts=[0], limits={}, requested=requested, rejected={}, exhaustive=True)
-    if not 512 <= job_bytes <= 128 << 10 or job_bytes % 512:
+    if job_bytes is not None and (not 512 <= job_bytes <= 128 << 10 or job_bytes % 512):
         raise ValueError("invalid SD descriptor size")
     # Only cold-capable slabs can pay for extra staging by leaving the cart.
     locked = 0 if stream_head else sum(t["size"] for t in uploads.values() if t["weight"] == "vocab")
     room = cart_limit - fixed - lookup - locked
-    low = min(cart_limit, USB) - fixed - lookup
     groups = sum(1 for _ in _clusters(uploads, bank, stream_head))
-    limits = dict(cart=max(0, room // bank), below_usb=max(0, low // bank),
-                  descriptors=63 // ceil(bank / job_bytes), groups=groups)
+    limits = dict(cart=max(0, room // bank), groups=groups)
+    if job_bytes is not None:
+        # The ordinary whole-refill model has no descriptor ring or USB hole.
+        low = min(cart_limit, USB) - fixed - lookup
+        limits.update(below_usb=max(0, low // bank), descriptors=63 // ceil(bank / job_bytes))
     upper = min(limits.values())
-    if requested is None:
+    if all_slots:
+        mode, trials = "all", range(1, upper + 1)
+    elif requested is not None:
+        mode, trials = "explicit", requested
+    elif job_bytes is None:
+        mode, trials = "neighbors", (1, 2, 3)
+    else:
         # Keep historical controls, one interior point and the constrained
         # endpoint. Bound work independently of cart size and checkpoint.
+        mode = "sampled"
         trials = range(1, upper + 1) if upper <= 5 else (1, 2, 3, isqrt(3 * upper), upper)
-    else:
-        trials = requested
     counts = sorted({n for n in trials if 1 <= n <= upper})
     rejected = {n: [key for key, limit in limits.items() if n > limit]
                 for n in requested or () if n > upper}
-    return dict(mode="sampled" if requested is None else "explicit", counts=counts,
+    return dict(mode=mode, counts=counts,
                 limits=limits, requested=requested, rejected=rejected, exhaustive=len(counts) == upper)
 
 
 def plans(g, stages, memory, rings=(256, 512, 1024), banks=(128, 256, 512), *,
-          slots=2, cart_limit=CART, skip_infeasible=False, early=None):
-    """Enumerate buffer placements in KiB. Prices include full token readout."""
+          slots=2, cart_limit=CART, skip_infeasible=False, early=None, all_slots=False):
+    """Integer slots retain direct replay. A sequence or None requests planning."""
     w8 = ["vocab"] if g.graph["head_bits"] == 8 else []
     for kib in rings:
         ring = kib << 10
@@ -131,9 +145,11 @@ def plans(g, stages, memory, rings=(256, 512, 1024), banks=(128, 256, 512), *,
                 lookup += 512 * bursts
             for kib_bank in banks if image > cart_limit else (0,):
                 bank = kib_bank << 10
-                menu = None if early is None else slot_plan(
-                    uploads, fixed=fixed, lookup=lookup, stream_head=stream, bank=bank,
-                    cart_limit=cart_limit, job_bytes=early.job_bytes, requested=slots)
+                menu = None
+                if early is not None or all_slots or not isinstance(slots, int):
+                    menu = slot_plan(uploads, fixed=fixed, lookup=lookup, stream_head=stream,
+                                     bank=bank, cart_limit=cart_limit, requested=slots,
+                                     job_bytes=early.job_bytes if early else None, all_slots=all_slots)
                 for count in menu["counts"] if menu else (slots,):
                     transfers = {k: v.copy() for k, v in uploads.items()}
                     try:
@@ -169,12 +185,13 @@ def issue_program(g, tasks, layout, placement, mode):
     yield from issue(_embedding_program(g, tasks, layout, SD_MODES[mode]), placement, mode)
 
 
-def compare_early(model, g, stages, memory, *, rings, banks, cart_limits, policy, slot_counts=None):
+def compare_early(model, g, stages, memory, *, rings, banks, cart_limits, policy, slot_counts=None,
+                  all_slots=False):
     """Reuse one lowered graph per cart/ring across the slot comparisons."""
     for cart_limit in cart_limits:
         for layout, (base, placement, transfers, _) in plans(
                 g, stages, memory, rings=rings, banks=banks, slots=slot_counts,
-                cart_limit=cart_limit, early=policy):
+                cart_limit=cart_limit, early=policy, all_slots=all_slots):
             slots = layout["slot_plan"]["slots"]
             # Keep aggregate timing controls even if the whole slabs do not
             # pack around the USB hole. Label those rows as unplaced.
@@ -219,26 +236,73 @@ def _trace(model, g, result, transfers):
     return trace
 
 
-def compare(model, g, stages, memory, *, modes=tuple(SD_MODES), traces=False, **sizes):
-    best, options = {}, {m: [] for m in modes}
-    for layout, (base, placement, transfers, info) in plans(g, stages, memory, **sizes):
+RANK_BY = ("ms", "sd_bytes", "pi_bytes", "reserved_staging_bytes", "rdram_bytes", "cart_bytes")
+
+
+def _savings(control, choice):
+    """Positive means less time or space than the historical geometry."""
+    return {key: control[key] - choice[key] for key in (*RANK_BY, "slots", "sd_refills")}
+
+
+def _mark_ties(points, geometry):
+    """Expose resource changes on elapsed ties against the matched two-slot point."""
+    peers = {geometry(p): p for p in points if p["slots"] == 2}
+    for point in points:
+        peer = peers.get(geometry(point))
+        if peer and point["slots"] != 2 and point["ms"] == peer["ms"]:
+            point["equal_time_savings"] = _savings(peer, point)
+
+
+def compare(model, g, stages, memory, *, modes=tuple(SD_MODES), traces=False,
+            slots=None, all_slots=False, cart_limit=CART, **sizes):
+    """Compare actual whole refills and preserve the original two-slot winner."""
+    best, controls, menus = {}, {}, []
+    options = {mode: [] for mode in modes}
+    counts = (slots,) if isinstance(slots, int) else slots
+    for layout, (base, placement, transfers, info) in plans(
+            g, stages, memory, slots=counts, all_slots=all_slots, cart_limit=cart_limit, **sizes):
+        # Store the depth set once per geometry even in exhaustive runs.
+        menu = layout.pop("slot_plan")
+        count = menu.pop("slots")
+        if count == menu["counts"][0]:
+            menus.append(dict(menu, ring_bytes=layout["ring_bytes"], sd_bank_bytes=layout["sd_bank_bytes"],
+                              streamed_head=layout["streamed_head"]))
+        layout.update(slots=count, reserved_staging_bytes=count * layout["sd_bank_bytes"],
+                      slot_menu=len(menus) - 1)
         for mode in modes:
             tasks = list(issue_program(g, base, layout, placement, mode))
             plan = schedule_tasks(tasks, RESOURCES)
             service = {k: v * MS for k, v in plan.resource_busy_ticks.items()}
             floor = max(plan.dependency_lower_bound_ticks * MS, *service.values())
             ms = plan.makespan_ticks * MS
-            options[mode].append(dict(ms=ms, lower_bound_ms=floor, **layout))
-            if mode not in best or ms < best[mode][0]["ms"]:
-                selected = dict(model=model, revision=g.graph["revision"], evidence=plan.evidence,
-                                context=g.graph["context"], head_bits=g.graph["head_bits"], mode=mode,
-                                state_bits=memory.get("matrix_state_bits"), memory=memory,
-                                cuts=info["operator_cuts"], unpriced=info["unpriced_operator_cuts"],
-                                tasks=len(tasks), resource_ms=service, **options[mode][-1])
-                best[mode] = selected, plan, transfers
+            point = dict(ms=ms, lower_bound_ms=floor, **layout)
+            options[mode].append(point)
+            selected = dict(model=model, revision=g.graph["revision"], evidence=plan.evidence,
+                            context=g.graph["context"], head_bits=g.graph["head_bits"], mode=mode,
+                            state_bits=memory.get("matrix_state_bits"), memory=memory,
+                            cuts=info["operator_cuts"], unpriced=info["unpriced_operator_cuts"],
+                            capacity_model="aggregate_only", cart_limit_bytes=cart_limit,
+                            tasks=len(tasks), resource_ms=service, **point)
+            # The historical selection broke elapsed ties by enumeration order.
+            if count in (0, 2) and (mode not in controls or ms < controls[mode]["ms"]):
+                controls[mode] = selected
+            rank = tuple(point[k] for k in RANK_BY)
+            if mode not in best or rank < best[mode][0]:
+                best[mode] = rank, selected, plan, transfers
     for mode in modes:
-        row, plan, transfers = best[mode]
+        if mode not in best:
+            raise ValueError("no feasible whole-refill placement")
+        _, selected, plan, transfers = best[mode]
+        control = controls.get(mode)
+        # Keep the reference independently replayable, even if it wins.
+        row = dict(selected)
         row["placements"] = options[mode]
+        _mark_ties(options[mode], lambda point: point["slot_menu"])
+        if control is not None:
+            control = dict(control, placements=[p for p in options[mode] if p["slots"] in (0, 2)])
+        row["slot_search"] = dict(menus=menus, exhaustive=all(m["exhaustive"] for m in menus),
+                                  rank_by=list(RANK_BY), control=control,
+                                  savings=_savings(control, row) if control else None)
         if traces and (row["context"], row["head_bits"], mode) == (384, 8, "concurrent") and row["state_bits"] != 16:
             row["trace"] = _trace(model, g, plan, transfers)
         yield row
@@ -257,6 +321,8 @@ def main(argv=None):
     stream.add_argument("--prepared", action="store_true", help="read priced graphs on stdin")
     stream.add_argument("--extract", action="store_true", help="extract traces from a streamed run")
     parser.add_argument("--early-sd", action="store_true", help="compare independent SD and PI staging")
+    parser.add_argument("--all-slots", action="store_true",
+                        help="test every resource-bounded depth in the selected comparison")
     early = parser.add_argument_group("Placement and service options (require --early-sd)")
     early.add_argument("--slots", nargs="+", type=int, help="exact slot counts instead of resource-derived samples")
     early.add_argument("--slot-kib", nargs="+", type=int)
@@ -277,6 +343,8 @@ def main(argv=None):
                     sd_mb_s=SD_MODES["concurrent"], sd_command_us=204, sd_publish_us=0,
                     sd_observe_us=0, sd_visibility_us=0, sd_no_overlap=False)
     supplied = {name for name in defaults if getattr(args, name) is not None}
+    if args.all_slots and (args.prepare or args.extract or args.slots is not None):
+        parser.error("--all-slots requires scheduling and cannot be combined with --slots")
     if supplied and not args.early_sd:
         flags = ", ".join("--" + k.replace("_", "-") for k in sorted(supplied))
         parser.error(f"choose --early-sd to apply {flags}")
@@ -317,19 +385,30 @@ def main(argv=None):
                          rate=args.sd_mb_s, command_us=args.sd_command_us, publish_us=args.sd_publish_us,
                          observe_us=args.sd_observe_us, visibility_us=args.sd_visibility_us,
                          overlap=not args.sd_no_overlap)
+        results = []
         try:
-            results = [row for data in rows for row in compare_early(
-                *data, rings=args.ring_kib, banks=args.slot_kib, slot_counts=args.slots,
-                cart_limits=[kib << 10 for kib in args.cart_kib], policy=policy)]
+            for data in rows:
+                points = list(compare_early(
+                    *data, rings=args.ring_kib, banks=args.slot_kib, slot_counts=args.slots,
+                    cart_limits=[kib << 10 for kib in args.cart_kib], policy=policy, all_slots=args.all_slots))
+                _mark_ties(points, lambda p: (p["cart_limit_bytes"], p["ring_bytes"],
+                                               p["sd_bank_bytes"], p["streamed_head"]))
+                results.extend(points)
         except ValueError as exc:
             parser.error(str(exc))
         if not results:
             parser.error("no feasible placement within cart, RDRAM and 63-descriptor limits")
-        if supplied - {"cart_kib", "ring_kib"} and not any(row["slots"] for row in results):
+        if (args.all_slots or supplied - {"cart_kib", "ring_kib"}) and not any(row["slots"] for row in results):
             parser.error("staging options do not apply to the selected resident placements")
     else:
-        results = (json.load(sys.stdin) if args.extract else
-                   [row for data in rows for row in compare(*data, traces=args.include_traces or args.trace_dir)])
+        try:
+            results = (json.load(sys.stdin) if args.extract else
+                       [row for data in rows for row in compare(
+                           *data, traces=args.include_traces or args.trace_dir, all_slots=args.all_slots)])
+        except ValueError as exc:
+            parser.error(str(exc))
+        if args.all_slots and results and not any(row["slots"] for row in results):
+            parser.error("--all-slots does not apply to the selected resident placements")
     if not results:
         parser.error("empty simulation")
     if (args.trace_dir or args.include_traces) and not any("trace" in row for row in results):

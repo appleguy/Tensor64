@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import sys
 
-from .cart_schedule import RESOURCES
+from .cart_schedule import CART, RESOURCES
 from .public_tick import MS, describe, issue_program, plans
 from .resource_dag import ScheduleError, Task, schedule_tasks
 from .tinybrain_replay import classify_cases
@@ -26,10 +26,19 @@ def recover(row, records=None):
         tasks = [Task(s.name, s.end - s.start, s.resources, s.dependencies) for s in schedule.spans]
     else:
         graph, calls, memory = describe(model, ctx, bits, row["state_bits"] or 32)
+        # Original whole-refill outputs used two banks whenever weights spilled.
+        bank = row["sd_bank_bytes"]
+        count = row.get("slots", 2 if bank else 0)
+        if (type(count) is not int or count < 0 or bool(count) != bool(bank) or
+                row.get("reserved_staging_bytes", count * bank) != count * bank):
+            raise ValueError("replayed slot count differs from reserved staging")
         alternatives = plans(graph, calls, memory, rings=[row["ring_bytes"] >> 10],
-                             banks=[row["sd_bank_bytes"] >> 10])
-        layout, (base, placement, _, _) = next(
-            p for p in alternatives if p[0]["streamed_head"] == row["streamed_head"])
+                             slots=count, cart_limit=row.get("cart_limit_bytes", CART),
+                             banks=[bank >> 10], skip_infeasible=True)
+        match = next((p for p in alternatives if p[0]["streamed_head"] == row["streamed_head"]), None)
+        if match is None:
+            raise ValueError("replayed placement is infeasible")
+        layout, (base, placement, _, _) = match
         if any(row[k] != v for k, v in layout.items()):
             raise ValueError("replayed placement differs from selected Tick result")
         tasks = list(issue_program(graph, base, layout, placement, mode))
@@ -45,6 +54,9 @@ def check(row, records, seconds):
     tasks, plan = recover(row, records)
     bound = max(plan.dependency_lower_bound_ticks, *plan.resource_busy_ticks.values())
     report = {k: row[k] for k in ("model", "context", "head_bits", "mode", "ms", "evidence")}
+    if row["model"] != "tiny":
+        report.update({k: row[k] for k in ("capacity_model", "cart_limit_bytes", "slots",
+                                         "reserved_staging_bytes") if k in row})
     if row.get("policy"):
         report.update(policy=row["policy"], recorded_step=row["p50_index"])
     report.update(tasks=len(tasks), tick_bound_ms=bound * MS, solver_seconds=seconds)
