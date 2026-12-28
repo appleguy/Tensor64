@@ -321,6 +321,10 @@ static void project_value_stripes(const uint8_t *data, const struct matvec *jobs
 }
 #endif
 
+#if defined(TB_PROJECT_AHEAD) && !defined(TB_HEAD_CACHE)
+extern int tb_project_ahead(tb_reader source, uint32_t offset, void *dst, size_t size);
+#endif
+
 /* A null destination is used only for the one-vector vocabulary scan. */
 static int project_as(uint32_t offset, int cols, int rows,
                       const struct matvec *jobs, int count, int type) {
@@ -366,6 +370,26 @@ static int project_as(uint32_t offset, int cols, int rows,
             if (tb_read(offset + retained, data + retained, span - retained))
                 return fail("Short projection band");
         }
+#if defined(TB_PROJECT_AHEAD) && !defined(TB_HEAD_CACHE)
+        if (n < rows - base) {
+            int next_rows = BAND / stride;
+#ifdef TB_V8
+            if (rows == TB_VOCAB) next_rows = 128;
+#endif
+            if (next_rows > rows - base - n) next_rows = rows - base - n;
+            unsigned tail = (skip + bytes) % SECTOR;
+            unsigned next_offset = offset + skip + bytes - tail;
+            unsigned next_span = (tail + next_rows * stride + SECTOR - 1) / SECTOR * SECTOR;
+            unsigned retained = tail ? SECTOR : 0;
+            /* Only a complete next read. Keep this band (including its trailing
+             * sector) untouched until the ordinary next iteration consumes it. */
+            if (next_span > retained && next_offset <= TB_GGUF_BYTES &&
+                next_span <= TB_GGUF_BYTES - next_offset &&
+                tb_project_ahead(reader, next_offset + retained, data + retained,
+                                 next_span - retained))
+                return fail("Projection lookahead failed");
+        }
+#endif
 #ifdef TB_V8
         if (type == VALUE_STRIPE32)
             project_value_stripes(data + skip, jobs, count, base, n);
