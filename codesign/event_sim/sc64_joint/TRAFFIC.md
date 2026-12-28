@@ -78,7 +78,7 @@ python3 -B -m codesign.event_sim.sc64_joint.signed_boundary "$PRIOR/events.json"
 
 ## Ordinary SC64 reads and staged payloads
 
-Use [the firmware-shaped master](firmware_read.svh) with the original Image C top. This exercises explicit SPI register writes and status polls on the chip model. It does not run a software image. The master asserts that every transfer bypasses the descriptor collector. Use a fresh directory for generation. Compile and run the commands below on the native build machine, using the build and scratch convention in [README](README.md).
+Use [the firmware-shaped master](firmware_read.svh) with the original Image C top. This exercises explicit SPI register writes and status polls on the chip model. It does not run a software image. Ordinary reads assert that each transfer bypasses the descriptor collector. Opt-in list modes below exercise the collector explicitly. Use a fresh directory for generation. Compile and run the commands below on the native build machine, using the build and scratch convention in [README](README.md).
 
 ```sh
 python3 -B codesign/event_sim/sc64_joint/build.py "$FPGA" "$BUILD" --generate-only --firmware-read
@@ -132,6 +132,59 @@ python3 -B -m unittest "$P.test_firmware_join" "$P.test_firmware_read" "$P.test_
 ```
 
 The stock MCU request bank sees the PI arguments. The test SPI master observes pending, drives the card and DMA registers and replies in controller order. The driver checks returned data, command identity, ordered completion, a colliding command, final-sector CRC, relocking and reuse after a new command. Model interrupts pulse the NMI or N64 reset pin. They do not power-cycle the cartridge. A successful reply from an earlier boot cannot authorize a new consumer. CPU instruction execution, recovery code, card mounting and the previous 512 bytes in RDRAM are outside this fixture.
+
+### Two cart pages and two RDRAM destinations
+
+Use the same `--firmware-read` build. These are relative paths in a fresh tracking output and shared native build directory. From the repository root, give CENSUS the b18 native counts, PHYSICAL the staged FAST score, TAPE and ROUTES the original TSV streams, and SCALAR the projection windows. DEFERRED is the prior `firmware_join` pins JSON. STREAM and RDRAM are [one](../v8_native_buffers.py) and [two](../v8_native_rdram.py) landing scores. LOOKAHEAD supplies the retained-sector map. Here and below use absolute file arguments. Follow the normal experiment launcher and record runs in MLflow.
+
+```sh
+P=codesign.event_sim.sc64_joint
+set -- "$CENSUS" "$PHYSICAL" "$TAPE" "$ROUTES" "$SCALAR"
+python3 -B -m "$P.firmware_pair" "$@" "$DEFERRED" "$BUILD"
+# On the native host in BUILD
+./Vtb_chip +FWREAD +FWPAIR=pair.txt +LIMIT=300000000 +DIGEST=/dev/null +FWLAT=25462 > pair.log 2>&1
+# From the repository root
+mkdir "$BUILD/band" "$OUT/ordinary" "$OUT/shared" "$OUT/plain"
+python3 -B -m "$P.firmware_pair_score" "$@" "$DEFERRED" "$BUILD" "$STREAM" "$OUT/pins.json"
+python3 -B -m "$P.firmware_rdram" "$@" "$LOOKAHEAD" "$OUT/pins.json" "$BUILD/band"
+# On the native host in BUILD
+./Vtb_chip +FWREAD +FWPAIR=band/pair.txt +LIMIT=300000000 +DIGEST=/dev/null +FWLAT=25462 > band.log 2>&1
+./Vtb_chip +FWREAD +FWPAIR=pair.txt +FWLIST=1 +LIMIT=300000000 +DIGEST=/dev/null +FWLAT=25462 > shared.log 2>&1
+./Vtb_chip +FWREAD +FWPAIR=band/pair.txt +FWLIST=1 +LIMIT=300000000 +DIGEST=/dev/null +FWLAT=25462 > shared-band.log 2>&1
+# From the repository root
+python3 -B -m "$P.firmware_rdram_score" "$@" "$LOOKAHEAD" "$OUT/pins.json" "$RDRAM" "$BUILD/band.log" "$OUT/ordinary"
+python3 -B -m "$P.firmware_list" "$@" "$LOOKAHEAD" "$STREAM" "$RDRAM" "$OUT/pins.json" "$OUT/ordinary/score.json" "$BUILD/shared.log" "$BUILD/shared-band.log" "$OUT/shared" --share 1 --extend "$BUILD/more"
+# On the native host in BUILD if --extend produced a manifest
+./Vtb_chip +FWREAD +FWPAIR=more/pair.txt +FWLIST=1 +LIMIT=300000000 +DIGEST=/dev/null +FWLAT=25462 > more.log 2>&1
+# From the repository root
+python3 -B -m "$P.firmware_list" "$@" "$LOOKAHEAD" "$STREAM" "$RDRAM" "$OUT/pins.json" "$OUT/ordinary/score.json" "$BUILD/shared.log" "$BUILD/shared-band.log" "$OUT/shared" --share 1 --extra-log "$BUILD/more.log"
+python3 -B -m "$P.firmware_list_fee" "$@" "$LOOKAHEAD" "$OUT/shared/score.json" "$OUT/ordinary/score.json" "$HEAD_SD" "$OUT/fees.json"
+```
+
+The first five positional arguments are shared by the Python commands. Use the same repository shell for those steps. The [pair driver](firmware_pair.svh) compares a serial control with immediate and measured-offset reads. [Active interference](firmware_rdram.py) changes pending SD duration only. A new pending age requires its own pin observation. Both scorers accept `--extend DIR` to prepare new offsets and repeated `--extra-log FILE` to price them in order. Repeat the list commands with `+FWLIST=0` and `--share 0` for unshared controls, using separate plain logs and output, omitting the extra log if no new offsets appear. For short-start cases use 1,000 or 10,000 throughout the pin commands and pass `--lat` to `firmware_pair_score`. HEAD_SD is the measured `v6-head-sd` score with four active groups. Its prices are sensitivity inputs to a different reader. All speed changes are conditional.
+
+### List cancellation and ordered host traces
+
+```sh
+# In BUILD on the native host
+./Vtb_chip +FWREAD +FWCANCEL +FAFIRST=0 +FALAST=12 +FWLAT=25462 +LIMIT=160000000 +DIGEST=/dev/null > faults.log 2>&1
+./Vtb_chip +FWREAD +FWCANCEL +FAFIRST=13 +FALAST=29 +FWLAT=25462 +LIMIT=160000000 +DIGEST=/dev/null > reentry.log 2>&1
+# From the repository root
+python3 -B -m "$P.firmware_cancel" "$OUT/recovery.json" "$BUILD/faults.log" "$BUILD/reentry.log"
+python3 -B -m "$P.firmware_reader" "$TRACE" "$PHYSICAL" "$BUILD/recorded0.txt"
+python3 -B -m "$P.firmware_reader" "$TRACE" "$PHYSICAL" "$BUILD/ahead0.txt" --ahead
+# In BUILD on the native host
+for plan in recorded0 ahead0; do
+    for mode in 0 1; do
+        ./Vtb_chip +FWREAD "+FWREADER=$plan.txt" "+FWLIST=$mode" +LIMIT=310000000 +DIGEST=/dev/null +FWLAT=25462 > "$plan-$mode.log" 2>&1 || exit 1
+    done
+done
+# From the repository root
+python3 -B -m "$P.firmware_reader_score" "$TRACE" "$PHYSICAL" "$BUILD" "$OUT/reader.json"
+python3 -B -m unittest "$P.test_firmware_pair" "$P.test_firmware_rdram" "$P.test_firmware_list" "$P.test_firmware_list_fee" "$P.test_firmware_cancel" "$P.test_firmware_reader"
+```
+
+[Cancellation](firmware_cancel.svh) rejects failed or stale jobs and exercises a new boot mapping handoff before PI. [The ordered adapter](firmware_reader.py) validates TRACE against the frozen [host contract](../../../benchmarks/n64/tinybrain_answer_integrated/reader_trace.py). Recorded order and the optional one-band-earlier SD issue both keep exact cart byte addresses. Only the SD descriptor may move ahead of the preceding PI, within one matrix and across disjoint spans. Readiness, PI, restore, retained carries and consumers stay in trace order. A completed host checkpoint has no measured CPU time. [The timing report](firmware_reader_score.py) compares the raw pin window and an equal-PI-lead view, with no credit for unmeasured arithmetic, opaque native callbacks or exact card behavior.
 
 ### Refresh phase and /RD capture
 
