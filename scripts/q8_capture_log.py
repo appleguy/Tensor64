@@ -75,6 +75,7 @@ TERMINALS = {
     "tinybrain-inventory": tinybrain_inventory_log.TERMINALS[0],
     "tinybrain-paths": tinybrain_inventory_log.TERMINALS[0],
     "tinybrain-staging": tinybrain_staging_log.END,
+    "tinybrain-stage-fast": tinybrain_staging_log.FAST_END,
     "tinybrain-answer": tinybrain_answer_log.END_PREFIX,  # variable, verify the entire transcript
     "joint": sc64_joint_log.END,
     "pi-placement": sc64_placement_log.END,
@@ -252,7 +253,8 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = (tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX, tinybrain_answer_log.PREFIX,
+PREFIXES = (tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
+            tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.PREFIX,
             "Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,", "V6HD,",
@@ -278,6 +280,8 @@ CHECKS = (
 def terminals(fixture):
     if fixture == "tinybrain-staging":
         return tinybrain_staging_log.TERMINALS
+    if fixture == "tinybrain-stage-fast":
+        return tinybrain_staging_log.FAST_TERMINALS
     if fixture in ("tinybrain-inventory", "tinybrain-paths"):
         return tinybrain_inventory_log.TERMINALS
     if fixture == "tinybrain-answer":
@@ -464,6 +468,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
         raise ValueError("missing or incorrect terminal")
     if fixture == "tinybrain-staging":
         return tinybrain_staging_log.verify(relevant)
+    if fixture == "tinybrain-stage-fast":
+        return tinybrain_staging_log.verify_fast(relevant)
     if fixture == "joint":
         return sc64_joint_log.verify(relevant)
     if fixture == "pi-placement":
