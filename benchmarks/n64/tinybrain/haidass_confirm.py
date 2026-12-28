@@ -1,4 +1,4 @@
-"""Blind two fresh W4 scores on disjoint evidence and unscripted requests.
+"""Blind matched W4 scores on disjoint evidence and unscripted requests.
 
 Use GDVE labels in displayed order, as in haidass_support_review. For the
 32 ordinary items, assess the rubric instead of checking an extractive key.
@@ -42,7 +42,11 @@ def main():
     for name in ("evidence", "ordinary", "base", "calibrated"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--grades", type=Path)
+    parser.add_argument("--history", type=Path, help="Replace calibrated arm with the Canon history trial")
+    parser.add_argument("--history-grades", type=Path)
     args = parser.parse_args()
+    if (args.history and not args.grades) or (args.history_grades and not args.history):
+        parser.error("--history requires --grades and --history-grades requires --history")
     rows = load([json.loads(line) for line in args.evidence.read_text().splitlines()],
                 args.ordinary.read_text().splitlines())
     base = json.loads(args.base.read_bytes())
@@ -50,6 +54,12 @@ def main():
     add_runs(rows, base, dict(base=base, calibrated=calibrated))
     grades = json.loads(args.grades.read_bytes()) if args.grades else None
     decisions = blind(rows, known(rows, {}), grades)
+    if args.history:
+        for row in rows.values():
+            del row["arms"]["calibrated"]
+        add_runs(rows, base, dict(history=json.loads(args.history.read_bytes())))
+        grades = json.loads(args.history_grades.read_bytes()) if args.history_grades else None
+        decisions = blind(rows, known(rows, decisions), grades)
     if grades is not None:
         print(json.dumps(combined(rows, decisions), indent=2))
 
