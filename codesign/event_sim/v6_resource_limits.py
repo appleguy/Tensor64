@@ -231,11 +231,12 @@ def reader_programs(pi,physical,body=None):
                 start_pos=n-1,landing=landing)
         terms=calendar["wall"]
         stats=calendar["stats"]
-        return dict(count=calendar["count"],terms=terms,cpu=calendar["count"]-terms["pi_exposed"],
+        return dict(count=calendar["count"],terms=terms,cpu=calendar["count"]-terms["pi_exposed"]-terms["body_other"],
                     rsp=terms["attn4"]+(terms["attn8"] if body["value"] in ("rsp","a12") else 0),
                     pi=stats["pi_wire"],requests=stats["pi_reads"],
                     bytes=stats["pi_bytes"],spans=calendar["spans"],waits=calendar["waits"],
-                    partial=stats["partial_body_overlap"],delta=stats["paired_body_delta"])
+                    partial=stats["partial_body_overlap"],delta=stats["paired_body_delta"],
+                    joint_kv=stats["joint_kv"])
     return packed
 
 
@@ -377,6 +378,8 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
                 if projection_clock and body["bytes"]+int(action!="none")*q0+moved!=projection.LAYER:
                     raise ValueError("preissue did not preserve body bytes")
                 counts["lift_"+action] += 1
+                if body.get("joint_kv"):
+                    counts["joint_kv"] += body["joint_kv"]
                 if detail:
                     rich = program(*args,emit=True,landing=landing)
                     observed.append(dict(phase=i, ready=raw+service.visibility, raw=raw, reader=n,

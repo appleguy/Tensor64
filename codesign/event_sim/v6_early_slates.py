@@ -768,6 +768,8 @@ def main():
     ap.add_argument("--workers",type=int,default=4)
     ap.add_argument("--decode-value",choices=("t","c","s","n","native","stripe32"),
                     help="V6Y or V6VB exact FP32 value implementation")
+    ap.add_argument("--stripe-window",choices=("control","low"),
+                    help="V6KC joined K2/K3/V0/V1 interval on matching prelanded four-slot placements")
     ap.add_argument("--kv-mode",choices=tuple(projection.position.MODES),help="V6PA rotary and matched reader")
     ap.add_argument("--smoke",action="store_true")
     ap.add_argument("--out",type=Path)
@@ -779,6 +781,10 @@ def main():
     if a.kv_mode:
         opts=payload["decode"]
         opts["projection_clock"]=projection.position.install(opts["projection_clock"],a.root.resolve(),a.kv_mode)
+    if a.stripe_window:
+        opts=payload["decode"]
+        obs=json.loads((a.root.resolve()/"body/value/exact/decode/ordered/qk/stripe/physical/color/physical/score.json").read_text())
+        opts["projection_clock"]=projection.v6_k3_window.install(opts["projection_clock"],obs,a.stripe_window)
     content=runner.remote("early",payload,control.read_bytes())
     result=json.loads(gzip.decompress(content))
     if a.smoke:

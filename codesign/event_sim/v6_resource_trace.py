@@ -227,6 +227,13 @@ def export(result,arm):
             impl["t"]={"t":"table","c":"compiler pair","s":"spaced pair","n":"signed conversion",
                        "native":"native compiler pair","stripe32":"32-row K-block stripes"}[variant]+" · ordered FP32 inputs"
             trace["decode_value"]=result["decode_value"]
+            if result["decode_value"].get("joint") and any(
+                    "K3 and V1 joint exit" in label for _, _, _, label in trace["spans"]):
+                joint=result["decode_value"]["joint"]
+                trace["model"]+=" · V6KC "+("V1 suffix at row 32" if joint["arm"]=="l" else "serial V1 suffix")
+                trace["coverage_note"]+=(" V6KC uses the whole measured K2-ready to V1-joined envelope "
+                    "only where V0 is ready and all source cuts match. PI completion inside it is estimated "
+                    "within the status observations. Intervals between Count brackets remain unassigned.")
         trace["model"]+=" · signed Q6 · expanded Q4 Q/K/O · V "+impl.get(p["value"],p["value"])
         if "kv_clock" in p:
             kv=p["kv_clock"]

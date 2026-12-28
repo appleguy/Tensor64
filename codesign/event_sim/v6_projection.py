@@ -11,6 +11,7 @@ from math import ceil
 from .pi_cuts import pi_cuts
 from .v6_stream_price import PINS
 from . import v6_position_price as position
+from . import v6_k3_window
 
 START = 0x01980000  # virtual origin for band phase, never an issued address
 RETAIN_END = 0x01900000
@@ -251,6 +252,7 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
     if long_first is None:
         long_first=cal.get("long_first",False)
     use_rsp=cal["value"] in ("rsp","a12")
+    joint=cal.get("decode_value",{}).get("joint")
     for role,band,pieces in parts(layer,tuple(cal["placement"]["virtual_bases"])):
         n=qrows if role in ("q","o") else rows
         if n:
@@ -363,6 +365,8 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
         if qrows:
             host_stage("body_prepare",qrows*cal["o_act"],"O preparation")
     for i,(role,band,pieces,n) in enumerate(tasks):
+        if i<first:  # K3 and V0 were included in the preceding joint interval.
+            continue
         if role=="o" and band==0:
             attend()
             if use_rsp:
@@ -377,6 +381,12 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
                     break
                 raise ValueError("blocked without an issuable source")
             join()
+        if (joint and current is None and ready==issued==i+1 and k==0
+                and v6_k3_window.eligible(tasks,i,landing,slots,block_wire)):
+            now=v6_k3_window.play(joint,pi,now,wall,stats,mark,waits,layer,emit)
+            first=i+3  # Next consumer is V1. Both halves joined inside play().
+            ready=issued=i+4
+            continue
         key="v" if role=="v" else SHAPES.get((layer,role,band),"o")
         clock=cal["clocks"][key]
         if role=="v" and "decode_value" in cal:
