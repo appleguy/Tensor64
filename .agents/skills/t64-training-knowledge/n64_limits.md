@@ -1,6 +1,6 @@
 # CDB console limits · October 2026
 
-This snapshot records October’s memory allocations, timing model, context goals and build assumptions. The 512 MB SD allocation was a project budget. For N1, use [the current shape and measurements](SKILL.md).
+This snapshot records October’s memory allocations, timing model, context goals and build assumptions. The 512 MB SD allocation was a project budget. For N1, use [the current shape and measurements](SKILL.md). Current console rule (R0438, 2026-12-27): every on-console model test and deployment uses 128 tokens total, including the formatted prompt and reply; other context sizes are PC experiments only. The October 256-token hot KV target and context notes below remain historical.
 
 Hardware: NEC VR4300 CPU, RSP vector unit (INT4 GEMV kernels), 8 MiB RDRAM (Expansion Pak), SummerCart64 with 64 MiB SDRAM
 streamed over the PI bus, SD card (512 MB budget) read through the cart. Decode is one token at a time, context 128, never
@@ -38,3 +38,4 @@ reference implementation (`docs/USER_REQUIREMENTS.md`, October 12/13 overrides).
 - Before an arm is adopted: a streaming ROM of that exact shape, a frozen simulator prediction, and a strict console PASS.
 
 Author · tensor64-astra · Codex GPT-6 · thread 01a2a02d-188f-7072-8a40-56d58a46bc11
+Updated by tensor64-knowledge · local DS4 High (OpenCode) · session ses_d46fefaf0ffeFgmUxmUWrUdkJL · R0438

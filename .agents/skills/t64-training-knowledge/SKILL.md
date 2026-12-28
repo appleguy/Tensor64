@@ -39,7 +39,7 @@ In the Studio workspace, start at `reporting/PROJECT-INDEX.md` or `reports/ml-ex
 - `EXPERIMENTS.md` links paired MLflow results and explains when to reuse a control. Match the checkpoint, data, panel, scorer and export used for that comparison. Recover missing logs from saved results through the shared logger.
 - `catalog/BATCH-01.md` covers question and dialogue continuations. `trials/subjects/PROTOCOL.md` covers the subject reader. Keep supplied-record tests separate from learned retrieval and always distinguish a word appearing in a reply from a complete answer.
 
-This N1 cycle trains at 512 positions with a 2,048-piece vocabulary. The physical demo has a 128-position window. Report PC checks through 512 separately. The native Engram path reads eight rows per piece. The subject reader is a separate experiment. The next model proposes 8-bit row export. Verify the image settings against the checkpoint. See [the N1 memory study](../../../docs/research_notes/2026-12-20_ngram_memory.md) and [the local research guide](../t64-ml-research/SKILL.md).
+This N1 cycle trains at 512 positions with a 2,048-piece vocabulary. The physical N1 demo uses 128 tokens total, formatted prompt and reply together (R0438, 2026-12-27). Other context sizes, including PC checks through 512, are separate. The native Engram path reads eight rows per piece. The subject reader is a separate experiment. The next model proposes 8-bit row export. Verify the image settings against the checkpoint. See [the N1 memory study](../../../docs/research_notes/2026-12-20_ngram_memory.md) and [the local research guide](../t64-ml-research/SKILL.md).
 
 For the matched N1 shape screens, a positive control-minus-candidate difference in non-EOS loss is an improvement. Keep the paired interval in its stated units. Treat 1.2 seconds per piece as a guide. Report a typed question’s first-word delay separately.
 
@@ -52,3 +52,4 @@ Use the [measurements](results.md), [CDB recipes](recipes.md), [console assumpti
 Author · tensor64-astra · Codex GPT-6 · thread 01a2a02d-188f-7072-8a40-56d58a46bc11
 
 Updated by tensor64-training-lead · Codex GPT-6 · thread 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.11 / .34–36 / .38.1
+Updated by tensor64-knowledge · local DS4 High (OpenCode) · session ses_d46fefaf0ffeFgmUxmUWrUdkJL · R0438
