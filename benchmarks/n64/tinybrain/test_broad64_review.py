@@ -92,6 +92,28 @@ class Broad64Test(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_arm("s5-bare", source, req, inputs)
 
+    def test_answer_pass_uses_child_step_and_exact_parent(self):
+        import json
+        from unittest.mock import Mock
+        from broad64_review import PANEL, TOKENIZER, SHORT_TURNS, S5_EXPORT
+
+        req = {"b01": {"prompt": "request"}}
+        sample = dict(completion([9, 201], "x"), id="b01")
+        data = dict(panel_sha256=PANEL, tokenizer_sha256=TOKENIZER, step=16, generated=64,
+                    context=128, precision="bf16", policy="greedy-eos-or-lf-after-content",
+                    mode="treatment", study="s5.english.short128", manifest_sha256=SHORT_TURNS,
+                    parent_export_sha256=S5_EXPORT, parent_step=8192, records=[sample])
+        source = Mock()
+        source.read_bytes.return_value = json.dumps(data).encode()
+        self.assertEqual(read_arm("s5-short128", source, req, {})["b01"]["text"], "x")
+        with self.assertRaises(ValueError):
+            read_arm("s5", source, req, {})
+        for k, v in (("step", 8192), ("parent_step", 16), ("manifest_sha256", "wrong"),
+                     ("parent_export_sha256", "different"), ("mode", "preflight")):
+            source.read_bytes.return_value = json.dumps({**data, k: v}).encode()
+            with self.assertRaises(ValueError):
+                read_arm("s5-short128", source, req, {})
+
     def test_paired_contrasts_have_their_own_control(self):
         rows = {f"b{i+1:02}": dict(category=c) for i, c in enumerate(CATEGORIES*8)}
         yes = decode("s5", completion([9, 201], "x"))
