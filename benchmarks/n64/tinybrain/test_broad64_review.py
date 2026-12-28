@@ -23,6 +23,32 @@ class Broad64Test(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decode("s5", completion(ids, content))
 
+    def test_t1_pyra_keeps_leading_blank_and_distinguishes_same_step(self):
+        import json
+        from unittest.mock import Mock
+        from broad64_review import PANEL, PYRA, PYRA_BREAKS
+
+        name = "t1-layer-compass-1024"
+        sample = dict(completion([682, 16383, 3511], "\n\nword"), first_lf=1, id="b01")
+        raw = dict(checkpoint=dict(router="layer", step=1024, source_mix="compass",
+                                   study="t1.pretraining.compass"),
+                   panel_sha256=PANEL, tokenizer_sha256=PYRA, context=128, precision="bf16",
+                   generated=64, policy="greedy-eos-or-lf-after-content", records=[sample])
+        source = Mock()
+        source.read_bytes.return_value = json.dumps(raw).encode()
+        inputs, rows = {}, {"b01": {"prompt": "request"}}
+        result = read_arm(name, source, rows, inputs)["b01"]
+        self.assertEqual((result["text"], result["generated"], result["first_lf"]), ("word", 3, 1))
+        for alternate in ("t1-pooled-compass-1024", "t1-layer-wiki16-1024", "t1-layer-compass-2048"):
+            with self.assertRaisesRegex(ValueError, "Wrong T1"):
+                read_arm(alternate, source, rows, inputs)
+        for token in PYRA_BREAKS:
+            self.assertEqual(decode(name, completion([201, 2, token], "reply"))["first_lf"], 3)
+        self.assertEqual(decode(name, completion([1], "", "eos"))["text"], "")
+        for tokens in ([1, 206], [16384, 206], [12, 201]):
+            with self.assertRaises(ValueError):
+                decode(name, completion(tokens, "reply"))
+
     def test_compass_keeps_klm_control_numbers_as_text(self):
         row = decode("compass-parent", completion([2, 201, 917, 649], "blue"))
         self.assertEqual((row["generated"], row["first_lf"], row["reason"]), (4, 4, "lf"))

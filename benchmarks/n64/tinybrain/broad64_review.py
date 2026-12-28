@@ -17,6 +17,8 @@ from weight_review import final
 PANEL = "feae57b39377328591fba1be622feb326451a7bceca81fc51fb6e8da3105c99c"
 RUBRICS = "5f3b77ce2d666b447743d5bba6dde015e8c3b24064283e082610e476477edb05"
 TOKENIZER = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a"
+PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
+PYRA_BREAKS = (206, 682, 3511, 4834, 6899, 10426, 14142, 16142)
 COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
 COMPASS = {"compass-parent": 32768, "compass-a": 34816, "compass-education": 34816}
 NATIVE_STEPS = {**COMPASS, "s5-short128": 16, "s1-12288": 12288}
@@ -63,10 +65,13 @@ def decode(name, row):
     base = name not in ("haidass", "smol")
     public = name in PUBLIC
     compass = name in COMPASS
-    endings = PUBLIC[name] if public else {0 if compass else 2: "<eos>"}
+    pyra = name.startswith("t1-")
+    endings = PUBLIC[name] if public else {1 if pyra else 0 if compass else 2: "<eos>"}
     if not ids or any(t in endings for t in ids[:-1]):
         raise ValueError("Empty trajectory or early EOS")
     lo, hi = (0, 36864) if name in HAIDASS_QA else (0, 2048) if compass else (2, 4100)
+    if pyra:
+        lo, hi = 0, 16384
     if base and any(t < lo or t >= hi for t in ids):
         raise ValueError("Unassigned completion ID")
     reason = {"eos_or_eot": "eos", "context": "cap", "lf_after_content": "lf"}.get(row["end"], row["end"])
@@ -93,6 +98,8 @@ def decode(name, row):
             raise ValueError("Generation continued beyond first substantive line")
     elif base:
         breaks = (199, 649, 1319, 1936, 1990) if compass else (201, 917)
+        if pyra:
+            breaks = PYRA_BREAKS
         first_lf = next((i for i, t in enumerate(ids, 1) if t in breaks), None)
         if row.get("first_lf", first_lf) != first_lf:
             raise ValueError("First LF index differs")
@@ -133,7 +140,18 @@ def read_arm(name, source, rows, inputs):
                   for k, r in items.items()}
     else:
         data = json.loads(source.read_bytes())
-        if name not in PUBLIC:
+        if name.startswith("t1-"):
+            checkpoint = data["checkpoint"]
+            router, mix, step = (checkpoint[k] for k in ("router", "source_mix", "step"))
+            if (router not in ("pooled", "layer") or mix not in ("compass", "wiki16")
+                    or name != f"t1-{router}-{mix}-{step}"
+                    or checkpoint["study"] != f"t1.pretraining.{mix}"
+                    or data["panel_sha256"] != PANEL or data["tokenizer_sha256"] != PYRA
+                    or data["context"] != 128 or data["generated"] != 64 or data["precision"] != "bf16"
+                    or data["policy"] != "greedy-eos-or-lf-after-content"):
+                raise ValueError("Wrong T1 checkpoint, panel or stop policy")
+            data = data["records"]
+        elif name not in PUBLIC:
             if (data.get("interface") == "base_request_lf") != bare:
                 raise ValueError("Native request framing differs from the requested comparison")
             tokenizer = COMPASS_TOKENIZER if name in COMPASS else TOKENIZER
@@ -164,7 +182,9 @@ def read_arm(name, source, rows, inputs):
             prefix = item["prompt_ids"]
             if bare and prefix[-1] not in (201, 917):
                 raise ValueError("The bare request must end with LF")
-            if name in HAIDASS_QA:
+            if name.startswith("t1-"):
+                interface = "pyra"
+            elif name in HAIDASS_QA:
                 interface = "haidass-qa"
             else:
                 interface = name if name in ("haidass", "smol") else ("compass" if name in COMPASS else "klm")
