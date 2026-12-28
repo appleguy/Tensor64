@@ -47,9 +47,9 @@ def fragments(layer, *, tile_rows=64):
         raise ValueError("attention overflow")
 
 
-def attention(layer, pi, *, host_qk=False, placement=None, phase_count=0,
-              slots=2, tile_rows=64, pinned=(), longer_first=False):
-    """Replay PI and activation dependencies with explicit staging geometry.
+def attention_program(layer, pi, *, host_qk=False, placement=None,
+                      slots=2, tile_rows=64, pinned=(), longer_first=False):
+    """Expose the actual transfer and activation dependencies for repricing.
 
     Pinned transfers retain dependency milestones, because replacing a cart
     read with a resident pointer must not reorder the numerical consumers.
@@ -94,6 +94,15 @@ def attention(layer, pi, *, host_qk=False, placement=None, phase_count=0,
                 row.update(slot=band%2, ram=placement.slots[band%2]+offset)
                 wire_jobs[name+".wire"] = row
             manifest.append(row)
+    return stages+actors, manifest, wire_jobs
+
+
+def attention(layer, pi, *, host_qk=False, placement=None, phase_count=0,
+              slots=2, tile_rows=64, pinned=(), longer_first=False):
+    """Replay PI and activation dependencies with explicit staging geometry."""
+    tasks, manifest, wire_jobs = attention_program(
+        layer, pi, host_qk=host_qk, placement=placement, slots=slots,
+        tile_rows=tile_rows, pinned=pinned, longer_first=longer_first)
     # PI setup precedes norm at t=0. A join blocked by CPU work cannot
     # release its buffer, and the next PI is chained to the preceding join.
     def issue_ticks(task, start):
@@ -107,7 +116,7 @@ def attention(layer, pi, *, host_qk=False, placement=None, phase_count=0,
         row.update(phase_count=at, extra=ticks-task.ticks)
         return ticks
 
-    plan = schedule_tasks(stages+actors, CAP, issue_ticks=issue_ticks if wire_jobs else None)
+    plan = schedule_tasks(tasks, CAP, issue_ticks=issue_ticks if wire_jobs else None)
     by_name = {s.name: s for s in plan.spans}
     for row in manifest:
         start, wire, end = (by_name[row["name"]+".start"], by_name[row["name"]+".wire"],

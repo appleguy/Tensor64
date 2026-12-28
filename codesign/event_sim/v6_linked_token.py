@@ -113,6 +113,19 @@ def body_window(service, plan, w, endpoints, stress, *, detailed=False):
     overlap = sum(max(0,min(b,raw)-max(a,slip)) for a,b in busy["pi"])
     return plan["end"]+w["post"]+service.poll+drain*idle+ceil(overlap*pressure)
 
+def attention_transport(pi, i, layer):
+    """Use the same logical PI pieces and per-role packed slopes in every replay."""
+    if layer is None:
+        return pi
+    rates = {}
+    for key, parts in window.fragments(i):
+        name, row, _ = key.split(".")
+        row = int(row)
+        role = "o" if name == "out" else "q" if row < 768 else "k" if row < 1024 else "v"
+        rates.update({a: pi["slope"]*layer[role]/816 for a, _ in parts})
+    return dict(pi, wire_rates=rates)
+
+
 def attention_prices(data, body_replay, variants, mixed=None, compound=True):
     prices = {}
     for donor in data["services"]:
@@ -125,13 +138,7 @@ def attention_prices(data, body_replay, variants, mixed=None, compound=True):
             endpoints, transport = original, pi
             if mixed is not None:
                 layer = mixed[i]
-                rates = {}
-                for key,parts in window.fragments(i):
-                    name_,row,_ = key.split(".")
-                    row = int(row)
-                    role = "o" if name_=="out" else "q" if row<768 else "k" if row<1024 else "v"
-                    rates.update({a:pi["slope"]*layer[role]/816 for a,_ in parts})
-                transport = dict(pi,wire_rates=rates)
+                transport = attention_transport(pi, i, layer)
                 if compound:
                     payload = mean(media_sectors(i*256,256,layer)*512 for i in range(4))
                     credit = round((131072-payload)/(23027*MS))
