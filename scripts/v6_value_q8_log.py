@@ -32,7 +32,7 @@ def read(rows, tag, keys, prefix="V6V"):
     return {k: v if k in STRINGS else uint(v, 32) for k, v in data.items()}
 
 
-def sample(rows, i, impl, arm, prefix="V6V"):
+def sample(rows, i, impl, arm, prefix="V6V", *, read_sp=None):
     c = read(rows, "CASE", "id impl arm first bytes issue work tail total", prefix)
     identity = dict(id=i, impl=impl, arm=arm, first=int(i == 0), bytes=PLAN["bytes"] if arm == "a" else 0)
     if not identity.items() <= c.items():
@@ -47,6 +47,8 @@ def sample(rows, i, impl, arm, prefix="V6V"):
     check_pi(c, pi, end, len_end="len_end")
     if not pi["last"] & 3 and pi["last"] != pi["final"]:
         raise ValueError(f"wrong {prefix} terminal status at {i}")
+    if read_sp is not None:
+        c["sp"] = read_sp(rows, c)
     check = read(rows, "CHECK", "id logits logit_bad guard_bad input_bad pi_bad ok", prefix)
     # Only V6U s/m process two vectors. V6Y s schedules one vector's multiplies.
     logits = PLAN["rows"] * (2 if prefix == "V6U" and impl in ("s", "m") else 1)
@@ -57,19 +59,19 @@ def sample(rows, i, impl, arm, prefix="V6V"):
 
 def verify(lines, *, multi=False):
     if multi:
-        return _verify(lines, "V6U", "v6multi28", MULTI_PLAN, MULTI_END, MULTI_FALLBACK)
-    return _verify(lines, "V6V", "v6val27", PLAN, END, FALLBACK)
+        return verify_plan(lines, "V6U", "v6multi28", MULTI_PLAN, MULTI_END, MULTI_FALLBACK)
+    return verify_plan(lines, "V6V", "v6val27", PLAN, END, FALLBACK)
 
 
 def verify_decode(lines):
-    return _verify(lines, "V6Z", "v6dec28", DECODE_PLAN, DECODE_END, DECODE_FALLBACK)
+    return verify_plan(lines, "V6Z", "v6dec28", DECODE_PLAN, DECODE_END, DECODE_FALLBACK)
 
 
 def verify_ordered(lines):
-    return _verify(lines, "V6Y", "v6ord28", ORDERED_PLAN, ORDERED_END, ORDERED_FALLBACK)
+    return verify_plan(lines, "V6Y", "v6ord28", ORDERED_PLAN, ORDERED_END, ORDERED_FALLBACK)
 
 
-def _verify(lines, prefix, build, expected, end, fallback):
+def verify_plan(lines, prefix, build, expected, end, fallback, *, read_sp=None):
     rows = deque(lines)
     image, mode, supported = image_profile(rows, prefix)
     boot = read(rows, "BOOT", "build memory schema cases", prefix)
@@ -83,7 +85,7 @@ def _verify(lines, prefix, build, expected, end, fallback):
     for i, (impl, arm) in enumerate(order):
         p = read(rows, "PROFILE", "id mode boot data restored fast_on fast_end fast_off window ok", prefix)
         check_profile(dict(p, **{"pass": i}), image, i)
-        c = sample(rows, i, impl, arm, prefix)
+        c = sample(rows, i, impl, arm, prefix, read_sp=read_sp)
         if p["id"] != i or not c["total"] < p["window"] < 2**31:
             raise ValueError(f"wrong {prefix} profile or timing window at {i}")
         profiles.append(p)
@@ -99,3 +101,4 @@ def _verify(lines, prefix, build, expected, end, fallback):
 # V6U · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.78
 # V6Z · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.84
 # V6Y · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.86
+# V6VP · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.94
