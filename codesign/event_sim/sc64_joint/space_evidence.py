@@ -113,10 +113,32 @@ def mock(directory, variant):
     return results
 
 
+def compare_spi(root, variants):
+    """Decode the optional +READBACK experiment, including reserved offsets."""
+    reference = None
+    records = {}
+    for variant in variants:
+        text = (root / variant / "readback.log").read_text()
+        done = re.search(r"READBACK_DONE fails=0 cycles=(\d+) digest=(\w+)", text)
+        regs = re.findall(r"^REG,(\d+),(\w+),(\w+)$", text, re.M)
+        if (not done or "FAIL" in text or "PASS 257 sequential reads match" not in text
+                or [int(i) for i, _, _ in regs] != [*range(40), 256]
+                or any(a != b for _, a, b in regs)):
+            raise ValueError(f"Bad readback in {variant}")
+        signature = (regs, done[1], done[2])
+        if reference is not None and signature != reference:
+            raise ValueError("SPI response or pin digest changed")
+        reference = signature
+        records[variant] = dict(cycles=int(done[1]), digest=done[2],
+                                individual=256, sequential=257, errors=0)
+    return records
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--mock", nargs="+", metavar="VARIANT")
+    parser.add_argument("--spi", nargs="+", metavar="VARIANT")
     args = parser.parse_args()
     if args.mock:
         data = {v: mock(args.directory/v, v) for v in args.mock}
@@ -124,4 +146,8 @@ if __name__ == "__main__":
                                           for v, info in data.items() for k, val in info.items()})
     else:
         out = route(args.directory)
+    if args.spi:
+        out["spi"] = compare_spi(args.directory, args.spi)
+        out["metrics"].update(spi_variants=len(out["spi"]), spi_individual=256,
+                              spi_sequential=257, spi_errors=0)
     print(json.dumps(out, indent=2))
