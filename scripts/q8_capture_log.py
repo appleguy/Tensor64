@@ -73,6 +73,7 @@ import q8_issue_log  # noqa: E402
 
 TERMINALS = {
     "tinybrain-inventory": tinybrain_inventory_log.TERMINALS[0],
+    "tinybrain-paths": tinybrain_inventory_log.TERMINALS[0],
     "tinybrain-staging": tinybrain_staging_log.END,
     "tinybrain-answer": tinybrain_answer_log.END_PREFIX,  # variable, verify the entire transcript
     "joint": sc64_joint_log.END,
@@ -277,7 +278,7 @@ CHECKS = (
 def terminals(fixture):
     if fixture == "tinybrain-staging":
         return tinybrain_staging_log.TERMINALS
-    if fixture == "tinybrain-inventory":
+    if fixture in ("tinybrain-inventory", "tinybrain-paths"):
         return tinybrain_inventory_log.TERMINALS
     if fixture == "tinybrain-answer":
         return ()  # No constant END. Length, generation and Count are observations.
@@ -443,7 +444,7 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
     """Check an entire text trace. A terminal alone is insufficient."""
     if diagnose_splits and fixture not in ("reduce", "padded", "break"):
         raise ValueError("split diagnosis requires the reducer fixture")
-    if rejected_inventory and fixture != "tinybrain-inventory":
+    if rejected_inventory and fixture not in ("tinybrain-inventory", "tinybrain-paths"):
         raise ValueError("expected a rejected inventory")
     text = unpad(data).decode("utf-8", errors="replace")
     if any(marker in text for marker in FAULTS):
@@ -457,6 +458,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
         return tinybrain_answer_log.verify(relevant)
     if fixture == "tinybrain-inventory":
         return tinybrain_inventory_log.verify(relevant, rejected=rejected_inventory)
+    if fixture == "tinybrain-paths":
+        return tinybrain_inventory_log.verify(relevant, rejected=rejected_inventory, paths=True)
     if not relevant or relevant[-1] not in terminals(fixture):
         raise ValueError("missing or incorrect terminal")
     if fixture == "tinybrain-staging":

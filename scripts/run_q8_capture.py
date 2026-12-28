@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-paths": (294912, "46b5f7affcecb15965a285d2f35f0a95e30d4916293a9c7cc5a50e230dad6cf9"),
     "tinybrain-staging": (294912, "89326766856a1aa71bc28cdbc9446562ce87e9b94ad22b7751da31f3ed0bba5b"),
     "tinybrain-inventory": (278528, "530ba1a93ace38136560e63a4439d433e510ed44297a759681054b78404ee9e9"),
     "tinybrain-answer": (393216, "d8dc36260a886b4ffc9bb67f6bdbd8c1c775a9e7bd1c2abb1ad755dcbf6fd329"),
@@ -439,7 +440,7 @@ def sd_answer(raw):
 
 
 def capture_terminal(target, result):
-    if target in ("pi-crossing", "tinybrain-inventory", "tinybrain-answer"):
+    if target in ("pi-crossing", "tinybrain-inventory", "tinybrain-paths", "tinybrain-answer"):
         return result["terminal"]
     return logs.terminals(target)[-1 if result.get("mode") == "fallback" else 0]
 
@@ -547,7 +548,7 @@ def run(args, *, session, serial, revision, physical=False):
         # supplies a measurement. Use only to identify the resident for idle.
         previous = json.loads(rejected_guest.read_text())
         start = previous.get("target")
-        if start == "tinybrain-inventory":
+        if start in ("tinybrain-inventory", "tinybrain-paths"):
             # The unsuccessful scan is never accepted as a directory listing.
             # Bind its complete, released terminal and exact USB to the failed
             # capture. Only a separate explicit idle transition can follow.
@@ -588,7 +589,7 @@ def run(args, *, session, serial, revision, physical=False):
         raw = rejected_guest.with_name("usb.log").read_bytes()
         if digest(raw) != wanted:
             raise ValueError("unexpected guest failure log")
-        if start == "tinybrain-inventory":
+        if start in ("tinybrain-inventory", "tinybrain-paths"):
             rejected = logs.verify(start, raw, rejected_inventory=True)
             receipt["rejected_inventory_terminal"] = rejected["terminal"]
         elif raw.splitlines()[-len(suffix):] != suffix:
@@ -797,7 +798,7 @@ def run(args, *, session, serial, revision, physical=False):
     except BaseException as exc:
         receipt.update(status="failed", state="unverified" if wire is None else "unresolved",
                        error=f"{type(exc).__name__}: {exc}")
-        if (target == "tinybrain-inventory" and wire is not None and receipt["phase"] == "capture"
+        if (target in ("tinybrain-inventory", "tinybrain-paths") and wire is not None and receipt["phase"] == "capture"
                 and receipt["error"] == "ValueError: wrong or unsuccessful guest terminal"):
             receipt["failed_log_zhash"] = digest(bytes(wire.text))
         checkpoint(receipt["phase"])
