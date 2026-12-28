@@ -132,16 +132,39 @@ class Broad64Test(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read_arm("s5-short128", source, req, {})
 
+    def test_s1_duration_uses_the_12288_export_and_the_same_requests(self):
+        import json
+        from unittest.mock import Mock
+        from broad64_review import PANEL, TOKENIZER, S1_CONTINUATION
+
+        req = {"b01": {"prompt": "request"}}
+        sample = dict(completion([9, 201], "x"), id="b01")
+        data = dict(panel_sha256=PANEL, tokenizer_sha256=TOKENIZER, step=12288, generated=64,
+                    context=128, precision="bf16", policy="greedy-eos-or-lf-after-content",
+                    export_sha256=S1_CONTINUATION, records=[sample])
+        source = Mock()
+        source.read_bytes.return_value = json.dumps(data).encode()
+        inputs = {("klm", False, "b01"): sample["prompt_ids"]}
+        self.assertEqual(read_arm("s1-12288", source, req, inputs)["b01"]["text"], "x")
+        with self.assertRaises(ValueError):
+            read_arm("s1", source, req, inputs)
+        for key, value in (("step", 8192), ("export_sha256", "other"),
+                           ("records", [dict(sample, prompt_ids=[8, 9])])):
+            source.read_bytes.return_value = json.dumps({**data, key: value}).encode()
+            with self.assertRaises(ValueError):
+                read_arm("s1-12288", source, req, inputs)
+
     def test_paired_contrasts_have_their_own_control(self):
         rows = {f"b{i+1:02}": dict(category=c) for i, c in enumerate(CATEGORIES*8)}
         yes = decode("s5", completion([9, 201], "x"))
         empty = decode("s5", completion([2], "", "eos"))
-        names = ("s5", "base", "base-bare", "compass-parent", "compass-a", "compass-education")
+        names = ("s5", "base", "base-bare", "compass-parent", "compass-a", "compass-education",
+                 "s1", "s1-12288")
         arms = {name: {k: yes if k == f"b{i:02}" else empty for k in rows}
                 for i, name in enumerate(names, 1)}
-        votes = {w: {(k, False, "x"): "F" for k in list(rows)[:6]} for w in REVIEWERS}
+        votes = {w: {(k, False, "x"): "F" for k in list(rows)[:len(names)]} for w in REVIEWERS}
         models = report(rows, arms, votes, "s5")["models"]
-        for i in (2, 4, 5):
+        for i in (2, 4, 5, 7):
             model = models[names[i]]
             self.assertEqual(model["reference"], names[i-1])
             for v in model["reviewers"].values():
