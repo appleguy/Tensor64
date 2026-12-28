@@ -146,13 +146,13 @@ def early(t, i, first, slate, routes, pins, transport, service, endpoints, extra
     return hot
 
 
-def demand(t, i, keys, depths, first, mask, hot, service, clock):
+def demand(t, i, keys, depths, first, mask, hot, service, clock, *, transport=None):
     base = t.now
     parent = dict(layer=i, model="range_host")
     spec = trial.task(depths, mask, "range", trial.idle.phase_cuts(depths)[first%64])
     spec["placement"] = trial.place(depths, depths, 10, guard="range", hot=[
         [(x-depth.SCRATCH)//PI_PAGE_BYTES for _, x in sorted(row.items())] for row in hot])
-    run = trial.simulate(service, **spec, timing=clock, detail=True)
+    run = trial.simulate(service, **spec, timing=clock, detail=True, transport=transport)
     placed = spec["placement"]
     starts, bands = geometry(depths,None)
     ends = list(accumulate(K144, initial=0))
@@ -210,7 +210,8 @@ def demand(t, i, keys, depths, first, mask, hot, service, clock):
                     weight_sector=offset,file_sector=sector(i,keys[r],offset), rdram=None,
                     rdram_slot_offset=p["dest"], wire_start=lo+(key[2] if kind=="carry" else 0),
                     wire_end=base+p["finish"],head=ready,head_required=first+p["need"],
-                    ack_sectors=p["ack"],overlap=p["overlap"],**parent)
+                    ack_sectors=p["ack"],overlap=p["overlap"],
+                    **({"wire_bytes":p["wire_bytes"]} if transport is not None else {}),**parent)
             t.event("ack",hi,hi,rank=r,sectors=p["ack"],band=p["band"],part=p["part"],**parent)
             if kind == "carry":
                 consumer(t,key[0],keys,lo+key[3],lo+key[3]+key[4],parent)
