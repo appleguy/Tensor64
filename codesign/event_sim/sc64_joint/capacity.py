@@ -16,7 +16,7 @@ import sys
 OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
            "quiet-decode", "quiet-decode-short", "state-decode", "state-decode-short",
            "state-window-decode-short", "state-time-decode-short", "state-pack-decode-short",
-           "state-pack-loss-decode-short", "state-phase-decode-short")
+           "state-pack-loss-decode-short", "state-phase-decode-short", "stage-decode")
 
 
 def edits(option):
@@ -145,6 +145,29 @@ def edits(option):
                         f"                read_select[REG_{name}]: begin\n                    reg_rdata <=")
                        for name in registers)
         files["mcu/mcu_top.sv"] = changes
+    if option == "stage-decode":
+        files["mcu/mcu_top.sv"].extend([
+            ("    logic [8:0] mem_counter;",
+             "    logic [8:0] mem_counter;\n\n" + Path(__file__).with_name("stage.svh").read_text()),
+            ("""            if (mem_read) begin
+                mem_rdata <= mem_buffer[{address, mem_word_select}];
+            end
+
+            if (mem_write) begin
+                mem_buffer[{address, mem_word_select}] <= mem_wdata;
+            end
+
+""", ""),
+            ("""                if (!mem_bus.request) begin
+                    mem_bus.request <= 1'b1;
+                    mem_bus.wdata <= mem_buffer[mem_counter];""",
+             """                if (!mem_bus.request && !(mem_read && mem_bus.write)) begin
+                    mem_bus.request <= 1'b1;"""),
+            ("""                    if (!mem_bus.write) begin
+                        mem_buffer[mem_counter] <= mem_bus.rdata;
+                    end
+""", ""),
+        ])
     return files
 
 
