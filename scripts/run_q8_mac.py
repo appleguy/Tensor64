@@ -54,6 +54,7 @@ SOURCES = {
     "haidass_acc_family_log": "scripts/haidass_acc_family_log.py",
     "haidass_acc_active_log": "scripts/haidass_acc_active_log.py",
     "v6_head_stream_log": "scripts/v6_head_stream_log.py",
+    "v6_head_signed_stream_log": "scripts/v6_head_signed_stream_log.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",
     "q8_issue_log": "scripts/q8_issue_log.py",
