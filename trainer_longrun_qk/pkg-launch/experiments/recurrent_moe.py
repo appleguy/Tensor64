@@ -20,6 +20,8 @@ class Config:
     lexical_rank: int = 32
     bigrams: int = 65536
     trigrams: int = 16384
+    hash_rows: int = 32768
+    hash_rank: int = 64
     pkm_heads: int = 4
     half_keys: int = 512
     half_dim: int = 64
@@ -158,6 +160,51 @@ class LexicalMemory(nn.Module):
         return self.up(self.rows(ids, positions) * torch.sigmoid(self.gate(self.norm(x))))
 
 
+class HashedLexicalMemory(nn.Module):
+    """Two bigram heads followed by two trigram heads, each with its own table."""
+
+    # Fixed affine hashes over a prime field, then reduce to the table size.
+    # Coefficients apply to tokens from newest to oldest; the first is an offset.
+    PRIME = 2_147_483_647
+    HASHES = (
+        (2, (1_157_779_125, 374_557_139, 2_014_035_799)),
+        (2, (915_675_187, 1_477_260_311, 619_782_431)),
+        (3, (1_755_725_051, 957_211_261, 1_892_438_213, 413_589_743)),
+        (3, (808_042_903, 1_290_415_007, 598_745_273, 1_063_688_561)),
+    )
+
+    def __init__(self, cfg):
+        super().__init__()
+        if min(cfg.hash_rows, cfg.hash_rank) < 1:
+            raise ValueError("Invalid hashed lexical table shape")
+        self.size = cfg.hash_rows
+        self.rank = cfg.hash_rank
+        self.tables = nn.ModuleList(nn.Embedding(self.size, self.rank) for _ in self.HASHES)
+        width = len(self.HASHES) * self.rank
+        self.up = nn.Linear(width, cfg.width, bias=False)
+        self.gate = nn.Linear(cfg.width, width, bias=False)
+        self.norm = norm(cfg.width)
+
+    def rows(self, ids, positions):
+        prev = F.pad(ids[:, :-1], (1, 0))
+        prev2 = F.pad(prev[:, :-1], (1, 0))
+        history = ids, prev, prev2
+        heads = []
+        for table, (order, coefficients) in zip(self.tables, self.HASHES, strict=True):
+            valid = positions >= order - 1
+            code = coefficients[0] + sum(
+                coeff * token[valid]
+                for coeff, token in zip(coefficients[1:], history[:order], strict=True)
+            )
+            # Look up only surviving tuples. Token ID zero is a valid tuple member.
+            values = table(code.remainder(self.PRIME).remainder(self.size))
+            heads.append(values.new_zeros((*ids.shape, self.rank)).index_put((valid,), values))
+        return torch.cat(heads, dim=-1)
+
+    def forward(self, x, ids, positions):
+        return self.up(self.rows(ids, positions) * torch.sigmoid(self.gate(self.norm(x))))
+
+
 class ProductMemory(nn.Module):
     def __init__(self, cfg):
         super().__init__()
@@ -200,7 +247,7 @@ class RecurrentMoE(nn.Module):
     starts a new document. The first token of each row always starts one.
     """
 
-    def __init__(self, cfg=Config(), *, lexical_keys=None, pkm=False):
+    def __init__(self, cfg=Config(), *, lexical_keys=None, lexical_hash=False, pkm=False):
         super().__init__()
         if (cfg.q_heads % cfg.kv_heads or cfg.head_dim % 2 or not 1 <= cfg.top <= cfg.experts
                 or not 1 <= cfg.picks <= cfg.half_keys or min(cfg.bigrams, cfg.trigrams) < 1):
@@ -216,7 +263,13 @@ class RecurrentMoE(nn.Module):
         self.pass_vectors = nn.Parameter(torch.zeros(2, cfg.width))
         self.entry_gate_norm = norm(cfg.width)
         self.entry_gate = nn.Linear(cfg.width, cfg.width, bias=False)
-        self.lexical = LexicalMemory(cfg, *lexical_keys) if lexical_keys is not None else None
+        if lexical_hash and lexical_keys is not None:
+            raise ValueError("Choose exact or hashed lexical memory")
+        self.lexical = None
+        if lexical_hash:
+            self.lexical = HashedLexicalMemory(cfg)
+        elif lexical_keys is not None:
+            self.lexical = LexicalMemory(cfg, *lexical_keys)
         self.pkm = ProductMemory(cfg) if pkm else None
         self.register_buffer(
             "rope_rates", 10000. ** (-torch.arange(0, cfg.head_dim, 2).float() / cfg.head_dim),
