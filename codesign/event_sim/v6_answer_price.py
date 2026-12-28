@@ -128,6 +128,22 @@ def answer(r, *, fast=False):
     for name,row in phases.items():
         for field in COUNTERS + ("seconds", "read_seconds", "other_seconds"):
             metrics[name+"_"+field] = row[field]
+    # The printout has durations only, so do not allocate the outer/loop
+    # overhead to specific decisions. Bound cold latency with both gaps.
+    model = [phases[k] for k in ("init", "prefill", "decode", "piece")]
+    metrics.update(model_read_calls=sum(p["calls"] for p in model),
+                   model_read_bytes=sum(p["bytes"] for p in model),
+                   model_read_s=sum(p["read_ticks"] for p in model)/HZ,
+                   outside_read_s=(wall-metrics["read_ticks"])/HZ,
+                   unassigned_s=(gap+outer)/HZ)
+    elapsed = phases["mount"]["ticks"] + phases["init"]["ticks"]
+    for row in choices:
+        d, p = row["decision"], row["piece"]
+        elapsed += d["ticks"]
+        row["from_mount_to_id_s"] = [elapsed/HZ, (elapsed+gap+outer)/HZ]
+        elapsed += p["ticks"]
+        row["from_mount_to_piece_s"] = [elapsed/HZ, (elapsed+gap+outer)/HZ]
+    metrics["cold_first_id_min_s"], metrics["cold_first_id_max_s"] = choices[0]["from_mount_to_id_s"]
     return dict(metrics=metrics, prompt=r["prompt"], choices=choices, phases=phases,
                 reads=reads, handback=handback, completed_sd_answer=stop, fast_used=used,
                 fast_timing_usable=used, ids=r["ids"],
@@ -183,6 +199,13 @@ def compare(stock, fast):
                        read_calls_delta=a["metrics"]["read_calls"]-b["metrics"]["read_calls"],
                        read_bytes_delta=a["metrics"]["read_bytes"]-b["metrics"]["read_bytes"],
                        read_delta_ticks=a["metrics"]["read_ticks"]-b["metrics"]["read_ticks"])
+        metrics["total_saved_s"] = metrics["total_delta_ticks"]/HZ
+        metrics["read_saved_s"] = metrics["read_delta_ticks"]/HZ
+        metrics["outside_read_saved_s"] = (metrics["total_delta_ticks"]-metrics["read_delta_ticks"])/HZ
+        metrics["model_read_saved_s"] = a["metrics"]["model_read_s"]-b["metrics"]["model_read_s"]
+        for d in decisions:
+            for label, field in (("decision", "ticks"), ("read", "read_ticks"), ("other", "other_ticks")):
+                metrics[f"id{d['i']}_{label}_saved_s"] = d["decision"][field]/HZ
     return dict(stock=a, fast=b, metrics=metrics, matched_fast_path=matched,
                 first_different_id=None if ids_equal else prefix, decisions=decisions,
                 phase_deltas=phases if matched else {"prefill":phases["prefill"]},
@@ -192,10 +215,61 @@ def compare(stock, fast):
                       "separately. A matched cap compares truncated runs only.")
 
 
+def calibration(pair, projection):
+    """Compare model callbacks only, on a matched scored path and traffic."""
+    if (projection["prompt"] != "b18" or projection["hz"] != HZ
+            or projection["primary"] != "guest_316"):
+        raise ValueError("expected the b18 .316 size projection")
+    if not pair["matched_fast_path"] or not pair["metrics"]["both_stopped"]:
+        return dict(eligible=False, reason="missing matched FAST replies through stop")
+    groups = projection["groups"]
+    comparison = {}
+    for arm, policy in (("stock", "direct"), ("fast", "guest_316")):
+        run = pair[arm]
+        if not run["reference"]["ids_equal"] or not run["reference"]["bytes_equal"]:
+            return dict(eligible=False, reason="off the archived b18 path")
+        fast = run["reads"]["fast"]
+        by_arm = groups["all"]["policy"][policy]
+        if (fast["calls"] != by_arm["path_calls"].get("fast", 0)
+                or fast["sectors"] != by_arm["path_sectors"].get("fast", 0)):
+            return dict(eligible=False, reason=f"{arm} FAST eligibility differs")
+        rows = {"init": run["phases"]["init"]}
+        for i, choice in enumerate(run["choices"]):
+            rows[f"decode{i}" if i else "prefill"] = choice["decision"]
+            if choice["token"] not in STOP:
+                rows[f"piece{i}"] = choice["piece"]
+        rows["all"] = {k: sum(row[k] for row in rows.values())
+                       for k in ("calls", "sectors", "read_ticks")}
+        comparison[arm] = {}
+        for key, row in rows.items():
+            donor = groups[key]
+            if any(row[k] != donor[k] for k in ("calls", "sectors")):
+                return dict(eligible=False, reason=f"{arm} {key} traffic differs")
+            predicted = donor["policy"][policy]["seconds"]
+            measured = row["read_ticks"]/HZ
+            comparison[arm][key] = dict(projected_s=predicted, measured_s=measured,
+                                        residual_s=measured-predicted)
+    return dict(eligible=True, **comparison,
+                scope="Synchronous model reads only. Same stage totals do not establish "
+                      "identical physical locations, command order or individual widths.")
+
+
 if __name__ == "__main__":
+    import argparse
     import json
+    from pathlib import Path
     import sys
-    print(json.dumps(compare(*json.load(sys.stdin)), indent=2, allow_nan=False))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--projection", type=Path, help="optional .312 score for matched model reads")
+    parser.add_argument("--html", type=Path, help="interactive per-decision resource report")
+    args = parser.parse_args()
+    pair = compare(*json.load(sys.stdin))
+    if args.projection:
+        pair["calibration"] = calibration(pair, json.loads(args.projection.read_text()))
+    if args.html:
+        from .v6_answer_report import render
+        args.html.write_text(render(pair))
+    print(json.dumps(pair, indent=2, allow_nan=False))
 
 
 # Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.282

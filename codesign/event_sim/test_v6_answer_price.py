@@ -3,7 +3,8 @@ import unittest
 
 from scripts.test_tinybrain_answer import receipt, fast_receipt
 from scripts.tinybrain_answer_log import verify, verify_fast
-from .v6_answer_price import compare
+from .v6_answer_price import calibration, compare
+from .v6_answer_report import render
 from .v6_stream_price import HZ, PINS, score
 
 
@@ -50,6 +51,45 @@ class NativeAnswer(unittest.TestCase):
 
 
 class FastAnswer(unittest.TestCase):
+    def test_report_keeps_nested_intervals_and_unassigned_gaps(self):
+        data = compare(panel(), panel(fast=True))
+        for run in (data["stock"], data["fast"]):
+            low, high = run["choices"][0]["from_mount_to_id_s"]
+            self.assertEqual(low, (11+101+2**33+17)/HZ)
+            self.assertEqual(high, (11+101+2**33+17+7)/HZ)
+            self.assertEqual(run["choices"][-1]["from_mount_to_id_s"][1],
+                             (run["total_ticks"]-13)/HZ)
+            self.assertEqual(run["metrics"]["model_read_calls"], 2016)
+        self.assertEqual(data["metrics"]["total_saved_s"], 0)
+        self.assertEqual(data["metrics"]["outside_read_saved_s"], 6/HZ)
+        self.assertEqual(data["metrics"]["read_saved_s"], -6/HZ)
+        self.assertEqual(data["metrics"]["model_read_saved_s"], 0)
+        self.assertIn("Decode 3", render(data))
+        mismatch = compare(panel(), panel((7,), (b"",), fast=True))
+        self.assertIn("unmatched history", render(mismatch))
+        self.assertIn("unavailable", render(mismatch))
+
+    def test_projection_checks_stage_traffic_and_fast_use(self):
+        pair = compare(panel(), panel(fast=True))
+        arms = pair["fast"]["reads"]["fast"]
+        policy = {"direct": dict(path_calls={}, path_sectors={}, seconds=1),
+                  "guest_316": dict(path_calls={"fast":arms["calls"]},
+                                    path_sectors={"fast":arms["sectors"]}, seconds=0.5)}
+        def group(calls, sectors):
+            return dict(calls=calls, sectors=sectors, policy=policy)
+        groups = dict(init=group(3,32), prefill=group(2001,350000), all=group(2016,350062))
+        for i in range(3):
+            groups[f"decode{i+1}"] = group(3,9)
+            groups[f"piece{i}"] = group(1,1)
+        p = dict(hz=HZ, prompt="b18", primary="guest_316", groups=groups)
+        pair["calibration"] = calibration(pair, p)
+        self.assertTrue(pair["calibration"]["eligible"])
+        self.assertIn("measured minus projected", render(pair))
+        groups["decode1"]["sectors"] += 1
+        groups["decode2"]["sectors"] -= 1
+        self.assertFalse(calibration(pair, p)["eligible"])
+        self.assertFalse(calibration(compare(panel(), panel(fast=True,available=False)), p)["eligible"])
+
     def test_two_views_of_same_reads(self):
         out = score(panel(fast=True))
         self.assertTrue(out["fast_used"] and out["fast_timing_usable"] and out["completed_sd_answer"])
