@@ -1,4 +1,4 @@
-"""Run the shared Visitor32 scorer on Flux without staging native exports or data."""
+"""Run the shared native scorers on Flux without staging exports or data."""
 import argparse
 import io
 import json
@@ -21,6 +21,13 @@ TOKENIZER = Path("/mnt/d/t64/hf/hub/models--MinimaLabs--KLM-1.6/snapshots/"
 TOKENIZER_SHA = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a"
 PACK = "428319ebc60e09e5fa75f615e3d05682ff0b68916b1a7c91de88ba61bbff9bcf"
 REFINEMENTS = {"klm4k": "", "s5-lex32": "s5-lex32", "s6-deep32": "s6-deep32"}
+PANELS = {
+    "primary": (1, 0, "a9cc05003f463381494bebe860b17a9083aa0c104b29bbc19351631362efc846"),
+    "held": (2, 1, "171d3eb3762de04ddba1f157054c460ae9ae850e6dcae5d4efb54e1f146222e6"),
+}
+HELD = "2a7b504735ad943431eaac3c6460a2478623237dc84e891e73e0aff2205777fa"
+LEXICAL = (STUDIO + "/codesign/l1-20261211/cycle-12b-20261212/specialists/"
+           "engram/paired-span-reader-20261227/klm_lexical_w4.py")
 
 
 def read(host, filename):
@@ -36,7 +43,7 @@ def verify(raw, expected):
 
 def module(name, filename, sha):
     # Use the same Python sources on both nodes. No repository mirror or export file.
-    src = verify(read("studio", TRAIN + "/" + filename), sha)
+    src = verify(read("studio", str(Path(TRAIN) / filename)), sha)
     obj = ModuleType(name)
     obj.__file__ = filename
     obj.__package__ = name.rpartition(".")[0]
@@ -54,11 +61,40 @@ def validate(arm, step, expected, receipt, state):
         raise ValueError("Wrong matched checkpoint, step, architecture or data")
 
 
+def english(lm):
+    scorer = module("english_score", "pkg-launch/experiments/english_score.py",
+                    "75ea369bf0b5fd9fd99866d6d4c3e027ee2a3aad997bac93fda2bea7d76ebeac")
+    data = "/srv/wNVM/t64"
+    decoder = Tokenizer.from_str(verify(read("wrx80", data + "/quality-panel-20261222/tokenizer.json"),
+        "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9").decode())
+    streams = {key: read("wrx80", data + f"/n1-float-slm-20261226/{key}.gen.txt").decode()
+               for key in ("reword", "q98")}
+    panels = {name: scorer.decoded_prompts(streams, decoder, selection)
+              for name, selection in PANELS.items()}
+    raw = verify(read("wrx80", RUNS + "/pack/held.jsonl"), HELD)
+    records = [json.loads(line) for line in raw.splitlines()]
+    prompts = [lm.tok_encode(text) for texts in panels.values() for text in texts]
+    if len(records) != 128 or any(not p or len(p) + 40 > 128 for p in prompts):
+        raise ValueError("Wrong held rows or oversized English prompts")
+    return scorer, panels, records, prompts
+
+
+def save(folder, name, meta, result):
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / (name + ".json")).open("x") as output:
+        json.dump(dict(**meta, **result), output, allow_nan=False, sort_keys=True)
+        output.write("\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arm", required=True, choices=REFINEMENTS)
     parser.add_argument("--step", required=True, type=int)
     parser.add_argument("--export-sha256", required=True)
+    parser.add_argument("--panel", choices=("visitor32", "english"), default="visitor32")
+    codec = parser.add_mutually_exclusive_group()
+    codec.add_argument("--lexical-w4", action="store_true")
+    codec.add_argument("--lexical-w8", action="store_true")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check-cpu", action="store_true")
     mode.add_argument("--out", type=Path)
@@ -83,9 +119,7 @@ def main():
     model = module("l1.model", "work/trainer_core/l1/model.py",
                    "76438b632275593b953c4cb9094d80cbc58cc99069615153257affd1525ad6ab")
     native = module("native_lm_eval", "pkg-launch/experiments/native_lm_eval.py",
-                    "bf69d27d30de3dcae733a57fd1fb8a5b16c361efae6838aad576d361faaf8037")
-    scorer = module("evidence_practice", "pkg-launch/experiments/evidence_practice.py",
-                    "fab00e1e3c5f6119e17b54413d49bf5135c7812f41adebd77066791090556b4d")
+                    "5974464949f04ad18f3e46e1fea8a83524f17ff53764d27cb7a19b185a186e6d")
     tok = Tokenizer.from_str(verify(TOKENIZER.read_bytes(), TOKENIZER_SHA).decode())
     vocab = SimpleNamespace(size=4100, pad=0, bos=1, eos=2, lf=201)
     if (model.CONTEXT != 512 or model.VOCAB != vocab.size or tok.get_vocab_size() != vocab.size
@@ -94,11 +128,26 @@ def main():
     device = "cpu" if args.check_cpu else "cuda"
     net = model.R1(gqa=True, grouped=device == "cuda", backend="torch")
     net.load_state_dict(state.pop("model"), strict=True)
+    if args.lexical_w4 or args.lexical_w8:
+        if args.export_sha256 != "b08fbff3a8ccc536f7d2d49eb18d34369997f92d7657ad6569b186fbf9204655":
+            raise ValueError("The width-64 codec test requires frozen 787")
+        if args.lexical_w4:
+            hook = module("klm_lexical_w4", LEXICAL,
+                          "ebc9f10d42ba54aabf4a85d4f606c79c07240dd24be647e7242da9a0604ba49f")
+        else:
+            hook = module("klm_lexical_w8", LEXICAL.replace("_w4.py", "_w8.py"),
+                          "a5926e3505e726306bf83558c9a6dd2db5a3be9d98ad64afe43418231490ed5a")
+        hook.install(net)
     lm = native.NativeLM(net.to(device), tok, context=model.CONTEXT, device=device,
                          batch_size=16, vocab=vocab, tokenizer_id="tensor64-" + TOKENIZER_SHA)
-    panel = verify(read("studio", PANEL), scorer.VISITOR32)
-    if args.check_cpu:
+    if args.panel == "english":
+        scorer, panels, records, prompts = english(lm)
+    else:
+        scorer = module("evidence_practice", "pkg-launch/experiments/evidence_practice.py",
+                        "fab00e1e3c5f6119e17b54413d49bf5135c7812f41adebd77066791090556b4d")
+        panel = verify(read("studio", PANEL), scorer.VISITOR32)
         prompts = [lm.tok_encode(r["prompt"]) for r in scorer.visitor_prompts(panel)]
+    if args.check_cpu:
         with torch.inference_mode():
             out = lm._logits([prompts[0]])
         # Native logits retain the aligned table width. Only IDs 2..4099 are assignable.
@@ -110,13 +159,17 @@ def main():
             raise ValueError("Invalid logits or prompt length")
         print(args.arm, state["progress"], out.shape, len(prompts), max(map(len, prompts)))
         return
-    result = scorer.transfer_answers(lm, panel, scorer.VISITOR32)
-    result.update(run_id=state["run_id"], step=args.step, export_sha256=args.export_sha256,
-                  tokenizer_sha256=TOKENIZER_SHA, manifest_sha256=PACK, precision="bf16")
-    args.out.mkdir(parents=True, exist_ok=True)
-    with (args.out / "transfer.json").open("x") as output:
-        json.dump(result, output, allow_nan=False, sort_keys=True)
-        output.write("\n")
+    meta = dict(run_id=state["run_id"], step=args.step, export_sha256=args.export_sha256,
+                tokenizer_sha256=TOKENIZER_SHA, manifest_sha256=PACK, precision="bf16")
+    if args.lexical_w4 or args.lexical_w8:
+        meta["lexical_codec"] = "x5r-w4" if args.lexical_w4 else "n1-w8"
+    if args.panel == "english":
+        save(args.out, "bpb", meta, dict(held_sha256=HELD, **scorer.likelihood(lm, records)))
+        for name, texts in panels.items():
+            save(args.out, name, meta, dict(panel_sha256=PANELS[name][2], cap=40,
+                                            answers=scorer.answers(lm, texts)))
+    else:
+        save(args.out, "transfer", meta, scorer.transfer_answers(lm, panel, scorer.VISITOR32))
 
 
 if __name__ == "__main__":

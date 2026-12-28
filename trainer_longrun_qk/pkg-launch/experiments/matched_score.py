@@ -1,14 +1,13 @@
 """Score a matched S1 export on frozen continuations and answer panels or stock ARC."""
 import argparse
 import json
-import math
 from pathlib import Path
-import subprocess
 import sys
 import time
 
 from tokenizers import Tokenizer
 
+from experiments.english_score import answers, decoded_prompts, likelihood
 from experiments.native_lm_eval import NativeLM
 from n1data.corpus import TOKENIZER_SHA
 from n1data.matched import COMPASS, ENGLISH_PANELS as PANELS, SHORT_TURNS, vocabulary
@@ -17,63 +16,10 @@ from training.identity import atomic_json, atomic_write, check_arm
 
 
 def prompts(folder, compass, panel):
-    """Recover the same plain strings from the old prompt-only ID files, in order."""
-    reword, everyday, digest = PANELS[panel]
-    ids = []
-    for name, stride, start in (("reword", 3, reword), ("q98", 5, everyday)):
-        for line in (folder / f"{name}.gen.txt").read_text().splitlines()[start::stride]:
-            _, size, *tokens = map(int, line.split())
-            if len(tokens) != size:
-                raise ValueError("Prompt token count differs")
-            ids.append(tokens)
-    packed = "".join(f"40 {len(row)} {' '.join(map(str, row))}\n" for row in ids).encode()
-    if len(ids) != 317 or subprocess.check_output(["zhash", "-"], input=packed).decode().split()[0] != digest:
-        raise ValueError(f"Wrong {panel} prompt selection or order")
     if file_sha256(compass) != TOKENIZER_SHA:
         raise ValueError("Expected the Compass prompt tokenizer")
-    decoder = Tokenizer.from_file(str(compass))
-    return [decoder.decode(row, skip_special_tokens=False) for row in ids]
-
-
-def answers(lm, texts):
-    replies = lm.first_line(texts, cap=40)
-    for i, row in enumerate(replies):
-        row.update(id=i, length=len(row["tokens"]) + int(row["stop"] is not None))
-    return replies
-
-
-def likelihood(lm, records, *, timing=None):
-    """Sum conditional bits over the exact continuation bytes. Do not score the context or EOS."""
-    requests, rows = [], []
-    for record in records:
-        context, continuation = record["context"], record["continuation"]
-        prefix = lm.tok_encode(context)
-        joined = lm.tok_encode(context + continuation)
-        tail = joined[len(prefix):]
-        if not prefix or not tail or joined[:len(prefix)] != prefix or len(joined) - 1 > lm.max_length:
-            raise ValueError("A held context is empty, split inside a token or would require truncation")
-        if lm.tokenizer.decode(joined, skip_special_tokens=False) != context + continuation:
-            raise ValueError("Held text did not round-trip")
-        requests.append((None, prefix, tail))
-        rows.append(dict(doc=record["doc"], start=record["start"], end=record["end"],
-                         bytes=len(continuation.encode("utf-8")), pieces=len(tail)))
-    if timing is None:
-        scores = lm._loglikelihood_tokens(requests)
-    else:
-        # Read the identical batches once. Python scalars from the adapter synchronize CUDA.
-        scores = []
-        for first in range(0, len(requests), lm.batch_size):
-            batch = requests[first:first + lm.batch_size]
-            start = time.perf_counter()
-            scores.extend(lm._loglikelihood_tokens(batch))
-            elapsed = time.perf_counter() - start
-            if first:  # Keep the first batch in the score, out of the warm timings.
-                timing.append(dict(first=first, count=len(batch), seconds=elapsed,
-                                   bytes=sum(r["bytes"] for r in rows[first:first + len(batch)])))
-    for row, (logp, _) in zip(rows, scores, strict=True):
-        row["bits"] = -logp / math.log(2)
-    size = sum(row["bytes"] for row in rows)
-    return dict(records=rows, bytes=size, bits_per_byte=math.fsum(row["bits"] for row in rows) / size)
+    streams = {name: (folder / f"{name}.gen.txt").read_text() for name in ("reword", "q98")}
+    return decoded_prompts(streams, Tokenizer.from_file(str(compass)), PANELS[panel])
 
 
 def stock_arc(lm):

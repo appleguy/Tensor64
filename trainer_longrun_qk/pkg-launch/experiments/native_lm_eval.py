@@ -61,8 +61,10 @@ class NativeLM(TemplateLM):
         model = lib.model.R1(gqa=True, grouped=dev.type == "cuda", backend="torch")
         # Original S1 ties its 2048-row embedding directly to the output.
         # Later S1 versions declare usable IDs separately from aligned rows.
-        if vocab and getattr(lib.model, "VOCAB", model.embedding.num_embeddings) != vocab.size:
-            raise ValueError("Native model vocabulary differs from the matched tokenizer")
+        if vocab:
+            assigned = lib.model.VOCAB if hasattr(lib.model, "VOCAB") else model.embedding.num_embeddings
+            if assigned != vocab.size:
+                raise ValueError("Native model vocabulary differs from the matched tokenizer")
         model.load_state_dict(state["model"], strict=True)
         return cls(model.to(dev), tok, context=context, device=dev, batch_size=batch_size,
                    tokenizer_id=f"tensor64-{sha}", vocab=vocab)
