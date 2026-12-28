@@ -37,6 +37,7 @@ SOURCES = {
     "sc64_issue_log": "scripts/sc64_issue_log.py",
     "sol5_submit_log": "scripts/sol5_submit_log.py",
     "v6_attention_log": "scripts/v6_attention_log.py",
+    "v6_consumer_log": "scripts/v6_consumer_log.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",
     "q8_issue_log": "scripts/q8_issue_log.py",

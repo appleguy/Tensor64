@@ -27,6 +27,7 @@ import q8_capture_log as logs  # noqa: E402
 IMAGES = {
     "sol5-submit": (278528, "e193b9de69cd892fd6c78aa8b8d65ac048113d570580a2493185c6afed3625b2"),
     "v6-attention": (278528, "69ca36a825431c8164c351fe3961359afbb086d411ae04ddd20fb49bf306a694"),
+    "v6-consumer": (278528, "d3a041fbb3577b3d5a8274a05bc4c47ee93264d988d2e7b387c4d603306ee902"),
     "pi-placement": (0x480000, "fa8b4b14456f3f6a8cacfcb714e302954e956b83a8d34e84bf77ad10d21d6ead"),
     "pi-scanout": (0x480000, "12b899f6a4ba36b3f3787ffeedfc3938ba6b3494640fa2d2c224837988253b4e"),
     "pi-wide": (0x480000, "1ca2bfaaee3a129f07f208f9be90392701b4f608d318a23f9d8fd9fc2c78823e"),
@@ -302,7 +303,7 @@ class Wire:
                     return logs.verify(fixture, self.text)
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",
-                                   b"SUBMIT,END,", b"ATTN,END,", b"SAVE_DMA_COMPLETE,")):
+                                   b"SUBMIT,END,", b"ATTN,END,", b"V6C,END,", b"SAVE_DMA_COMPLETE,")):
                     raise ValueError("wrong or unsuccessful guest terminal")
             # Pay for received range rows only. A silent guest never gets
             # the worst-case transmission budget, even after a long stream.
@@ -578,7 +579,7 @@ def run(args, *, session, serial, revision, physical=False):
                     link.resync()
                     transition(wire, start, target, image, receipt, checkpoint, args.timeout)
                 checkpoint("release")
-        if target in ("sol5-submit", "v6-attention"):
+        if target in ("sol5-submit", "v6-attention", "v6-consumer"):
             receipt["result"]["timing_usable"] = physical
         receipt.update(status="complete", evidence=mode + "-capture")
         checkpoint("done")
