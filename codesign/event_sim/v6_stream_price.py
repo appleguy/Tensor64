@@ -12,6 +12,8 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "v6-logical-order": "8e131d6138aff9ff317856e2a39b0388eb9f1c137405cb1e2c8ec24d05c91217",
+    "v6-rank-transition": "2fe90e449b4d44dfdc54d39ddf932191dd35f87b52e348b9ba3af17d89fa88f1",
     "v6-hint-landing": "573b694c0ad1b5aa460d39bcc94977fa3d4b1c39d8e15d09c9f20e96b1509d02",
     "v6-activation-carry": "106137c38e3847bb51493b9857a387b33ca899d5364daf2ad33063fcc56e1269",
     "haidass-qkv-reuse": "2743135e375d564e6a52e05265dc152035e73b97bbab8d27a893017b5baa068c",
