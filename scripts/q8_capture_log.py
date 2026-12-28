@@ -66,6 +66,7 @@ import v6_head_stream_log  # noqa: E402
 import v6_head_signed_stream_log  # noqa: E402
 import v6_head_sd_log  # noqa: E402
 import tinybrain_inventory_log  # noqa: E402
+import tinybrain_q4_bands_log
 import tinybrain_staging_log  # noqa: E402
 import tinybrain_answer_log  # noqa: E402
 import q8_window_log  # noqa: E402
@@ -79,6 +80,7 @@ ANSWER_ENDS = {
 }
 
 TERMINALS = {
+    "tinybrain-q4-bands": tinybrain_q4_bands_log.END,
     "tinybrain-inventory": tinybrain_inventory_log.TERMINALS[0],
     "tinybrain-paths": tinybrain_inventory_log.TERMINALS[0],
     "tinybrain-staging": tinybrain_staging_log.END,
@@ -261,7 +263,7 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = (tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
+PREFIXES = (tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
             tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.PREFIX, tinybrain_answer_log.FAST_PREFIX,
             "Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
@@ -479,6 +481,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
         return tinybrain_inventory_log.verify(relevant, rejected=rejected_inventory, paths=True)
     if not relevant or relevant[-1] not in terminals(fixture):
         raise ValueError("missing or incorrect terminal")
+    if fixture == "tinybrain-q4-bands":
+        return tinybrain_q4_bands_log.verify(relevant)
     if fixture == "tinybrain-staging":
         return tinybrain_staging_log.verify(relevant)
     if fixture == "tinybrain-stage-fast":

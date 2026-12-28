@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-q4-bands": (278528, "13012e627f65026a34f5b04f4a876c8fda8cd7c39b9817d78cbe9f78187d14a9"),
     "tinybrain-paths": (294912, "46b5f7affcecb15965a285d2f35f0a95e30d4916293a9c7cc5a50e230dad6cf9"),
     "tinybrain-staging": (294912, "89326766856a1aa71bc28cdbc9446562ce87e9b94ad22b7751da31f3ed0bba5b"),
     "tinybrain-stage-fast": (294912, "bf44790bc24e7dcfba93e5a2585e6191212658c139b1844d31a4ff7aa54c33dd"),
@@ -792,7 +793,7 @@ def run(args, *, session, serial, revision, physical=False,
                       "v6-scale-real", "v6-prefill-pair", "v6-early-router", "v6-router-layout",
                       "v6-router-hint", "haidass-acc-family"):
             receipt["result"]["timing_usable"] = physical
-        if target in ("tinybrain-staging", "tinybrain-stage-fast", "v6-consumer-pi", "v6-consumer-count",
+        if target in ("tinybrain-q4-bands", "tinybrain-staging", "tinybrain-stage-fast", "v6-consumer-pi", "v6-consumer-count",
                       "v6-head-stream", "v6-head-bounded",
                       "v6-head-scales", "v6-head-dual", "v6-bank-pi", "v6-signed-pi", "v6-body-scale",
                       "v6-head-pipeline", "v6-head-signed-stream", "v6-head-sd",
