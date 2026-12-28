@@ -102,8 +102,24 @@ def bind(resolved, spec, parent_step=None):
             raise ValueError("Expected join_contiguous=true or the default independent members")
         data["join_contiguous"] = True
     start = 0
-    if parent_step is not None:
-        if (vocabulary(resolved) != VOCABS[key] or info.get("prefix")
+    if "repeat_once" in spec:
+        # Keep the parent's next batch byte-for-byte. Then expose only the
+        # previously trained rows once more, in their original order.
+        physical = record["rows"]
+        batch = data["global_rows"]
+        used = physical - batch
+        if (spec["repeat_once"] is not True or not parent_step or used <= 0
+                or resolved["data_sha"] != spec["manifest_sha256"]
+                or vocabulary(resolved) != VOCABS[key] or info.get("prefix")
+                or data["path"] != info["path"] or record.get("prefix_sha256") is not None
+                or info.get("join_contiguous") != data.get("join_contiguous")
+                or (info.get("repeat_rows", parent_step * batch) != used)
+                or not used <= parent_step * batch < resolved["looks"][-1] * batch
+                or resolved["looks"][-1] * batch > 2 * used):
+            raise ValueError("Replay needs the unchanged parent pack, one reserved batch and at most two passes")
+        data["repeat_rows"] = used
+    elif parent_step is not None:
+        if (vocabulary(resolved) != VOCABS[key] or info.get("prefix") or info.get("repeat_rows")
                 or info.get("join_contiguous") != data.get("join_contiguous")
                 or record.get("prefix_sha256") != resolved["data_sha"]):
             raise ValueError("Expected a continuation of the same tokenizer and prefix")
@@ -114,7 +130,7 @@ def bind(resolved, spec, parent_step=None):
         data["prefix"] = dict(path=info["path"], manifest_sha256=resolved["data_sha"], rows=start)
     elif record.get("prefix_sha256") is not None:
         raise ValueError("A suffix requires its pinned parent")
-    total = start + record["rows"]
+    total = start + record["rows"] + data.get("repeat_rows", 0)
     if record.get("start_row") != start or total % data["global_rows"]:
         raise ValueError("Matched rows must continue at the next complete batch")
     if total < resolved["looks"][-1] * data["global_rows"]:
@@ -154,6 +170,13 @@ def verify(folder, resolved):
                 raise ValueError(f"Matched array differs from manifest: {name}")
         rows += rec["rows"]
         previous, source = part["manifest_sha256"], rec["source_sha256"]
+    if "repeat_rows" in info:
+        used = info["repeat_rows"]
+        if (not ce or prefix or not resolved.get("lineage") or type(used) is not int
+                or used != rows - info["global_rows"] or used <= 0
+                or not used <= resolved["lineage"]["parent_step"] * info["global_rows"]
+                < resolved["looks"][-1] * info["global_rows"] <= 2 * used):
+            raise ValueError("Replay exceeds the pinned training rows or lacks a matched parent")
     return dict(manifest_sha=previous, train_sha=rec["files"][f"{key}.ids.npy"], rows=rows,
                 full_hash=True, packing=PACKING, tokenizer_sha256=VOCABS[key].sha256,
                 files=rec["files"], stream_sha256=rec["stream_sha256"])
@@ -161,7 +184,7 @@ def verify(folder, resolved):
 
 class MatchedRows:
     """Map only IDs and offsets. Expand the requested rows to the native five planes."""
-    def __init__(self, folder, key, rows, prefix=None, *, join_contiguous=False):
+    def __init__(self, folder, key, rows, prefix=None, *, join_contiguous=False, repeat_rows=0):
         def read(name, dtype, shape):
             a = np.load(Path(folder) / name, mmap_mode="r", allow_pickle=False)
             if a.dtype != np.dtype(dtype) or a.shape != shape or not a.flags.c_contiguous:
@@ -169,6 +192,9 @@ class MatchedRows:
             return a
 
         self.vocab = VOCABS[key]
+        if not 0 <= repeat_rows < rows or (prefix and repeat_rows):
+            raise ValueError("Replay must stay inside the original training rows")
+        self.repeat_rows = repeat_rows
         self.prefix = (MatchedRows(prefix["path"], key, prefix["rows"], join_contiguous=join_contiguous)
                        if prefix else None)
         self.start = len(self.prefix) if prefix else 0
@@ -186,12 +212,17 @@ class MatchedRows:
         self.lengths = read(f"{key}.lengths.npy", "<u2", (members,))
 
     def __len__(self):
-        return self.start + len(self.ids)
+        return self.start + len(self.ids) + self.repeat_rows
 
     def __getitem__(self, key):
         if not isinstance(key, slice) or key.step not in (None, 1):
             raise ValueError("Read contiguous matched batches in order")
         lo, hi, _ = key.indices(len(self))
+        if self.repeat_rows and hi > len(self.ids):
+            split = len(self.ids)
+            if lo >= split:
+                return self[lo - split:hi - split]
+            return np.concatenate((self[lo:split], self[:hi - split]))
         if lo < self.start:
             if hi <= self.start:
                 return self.prefix[lo:hi]

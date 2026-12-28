@@ -183,6 +183,38 @@ def test_no_relabel_or_cursor_change(tmp_path):
         matched.MatchedRows(suffix["path"], "klm4k", 192, dict(path=spec["path"], rows=128))
 
 
+def test_replay_preserves_boundary_then_revisits_only_trained_rows(tmp_path):
+    spec = pack(tmp_path / "prefix", rows=192)
+    parent = arm(tmp_path / "arm", spec)["resolved"]
+    spec.update(tokenizer="klm4k", repeat_once=True)
+    parent["looks"] = [2, 4]
+    for wrong in (dict(tokenizer="pyra16k"), dict(join_contiguous=True), dict(repeat_once=1)):
+        with pytest.raises(ValueError, match="Replay"):
+            matched.bind(parent, {**spec, **wrong}, 2)
+    for parent_step in (None, 1, 3):
+        with pytest.raises(ValueError, match="Replay"):
+            matched.bind(parent, spec, parent_step)
+    parent["looks"] = [2, 5]
+    with pytest.raises(ValueError, match="Replay"):
+        matched.bind(parent, spec, 2)
+    parent["looks"] = [2, 4]
+    matched.bind(parent, spec, 2)
+    parent["lineage"] = dict(parent_step=2)
+    folder = tmp_path / "prefix"
+    facts = check_data(folder, parent)
+    base = matched.MatchedRows(folder, "klm4k", facts["rows"])
+    replay = matched.MatchedRows(folder, "klm4k", facts["rows"], repeat_rows=parent["data"]["repeat_rows"])
+    assert len(base) == 192 and len(replay) == 320
+    np.testing.assert_array_equal(replay[128:192], base[128:192])
+    np.testing.assert_array_equal(replay[192:256], base[:64])
+    np.testing.assert_array_equal(replay[256:320], base[64:128])
+    np.testing.assert_array_equal(replay[175:201], np.concatenate((base[175:], base[:9])))
+    assert not len(replay[320:])
+    parent["data"]["repeat_rows"] = 192
+    with pytest.raises(ValueError, match="Replay"):
+        check_data(folder, parent)
+
+
 def test_prepare_health_then_append_at_real_ordinals(tmp_path):
     """Exercise recipe and receipt resolution at full scale with manifests only."""
     from training.fit import learning_schedule
@@ -245,6 +277,19 @@ def test_prepare_health_then_append_at_real_ordinals(tmp_path):
     review = progress_review.decide(child, 8192)
     assert review["decision"] == "continue" and review["base_capacity"] == 32768 * 64
     progress_review.check(child, 8192, 32768)
+    repeat = tmp_path / "repeat"
+    repeated = dict(second, looks=[8192, 12288], stop=12288, review=dict(plan, max_steps=12288),
+                    matched=dict(first["matched"], repeat_once=True))
+    atomic_json(repeat / "next.json", repeated)
+    longrun.prepare(parent / "arm", repeat / "next.json", repeat)
+    replay = check_arm(repeat / "arm")["resolved"]
+    assert replay["data"]["repeat_rows"] == trained
+    assert replay["run_id"] != resolved["run_id"] and replay["env"] == resolved["env"]
+    assert learning_schedule(None, resolved) == learning_schedule(None, replay)
+    review = progress_review.decide(repeat, 8192)
+    assert review["decision"] == "continue" and review["physical_rows"] == trained + reserved
+    assert review["base_capacity"] == 2 * trained + reserved and review["repeated_rows"] == 0
+    progress_review.check(repeat, 8192, 12288)
 
 
 def test_resume_klm_pilot_on_same_text(tmp_path):

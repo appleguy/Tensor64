@@ -171,6 +171,11 @@ def review(root, step):
         rows = read(Path(data["path"]) / "manifest.json")["rows"]
         if data.get("prefix"):
             rows += data["prefix"]["rows"]
+        if data.get("repeat_rows"):
+            if data["repeat_rows"] != rows - data["global_rows"] or data.get("prefix"):
+                raise ValueError("Unexpected replay extent")
+            result.update(physical_rows=rows, repeated_rows=max(0, cursor - rows))
+            rows += data["repeat_rows"]
         if cursor > rows or (next_step and next_step * data["global_rows"] > rows):
             raise ValueError("Base stream exhausted before planned stop")
         splice = data.get("splice") or {}

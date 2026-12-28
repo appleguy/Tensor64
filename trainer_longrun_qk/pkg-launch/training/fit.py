@@ -300,7 +300,8 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
         data = chat.rows
     elif packing == matched.PACKING:
         data = matched.MatchedRows(base_dir, info["tokenizer"], data_facts["rows"], info.get("prefix"),
-                                   join_contiguous=info.get("join_contiguous", False))
+                                   join_contiguous=info.get("join_contiguous", False),
+                                   repeat_rows=info.get("repeat_rows", 0))
     elif info.get("packing") == indexed.PACKING:
         # One private native index per training invocation. A stale cache cannot
         # silently change the sequence after restart.
@@ -384,6 +385,9 @@ def run(args, *, chat=None, callbacks=(), diagnostic_updates=None) -> dict | Non
                                   next_batch_sha256=module.next_batch_digest(p["cursor"]))
         if info.get("join_contiguous"):
             receipt["matched"]["join_contiguous"] = True
+        if info.get("repeat_rows"):
+            receipt["matched"].update(physical_rows=data_facts["rows"],
+                                      repeated_rows=max(0, int(p["cursor"]) - data_facts["rows"]))
     if chat is not None:
         receipt.update(panel_sha256=resolved["data"]["panel_sha256"], mlflow_run_id=tracker.run_id)
     if reply:
