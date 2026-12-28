@@ -5,6 +5,7 @@ from dataclasses import replace
 from .ledger import Layer, carry_brackets, ticks
 from .prep_probe import locate, probe
 from .prep_score import analyze
+from .idle_spacing import shorter, reduction
 
 
 def minimal():
@@ -20,6 +21,22 @@ def minimal():
 
 
 class Gate(unittest.TestCase):
+    def test_trim_idle_only(self):
+        base = minimal()
+        early = (2,0,40,10,3,1,40,0,0,0,0)
+        demand = (2,1,7000,333,10,2,1200,0,0,0,0)
+        layer = replace(base,period=(333,6370),early=3,early_period=2694,
+                        actions=(early,demand))
+        self.assertIs(shorter(layer,50),layer)
+        short = shorter(layer,0)
+        self.assertEqual(short.actions[0],early)
+        self.assertEqual(short.period,(333,6370-reduction(0)))
+        self.assertEqual(short.actions[1][2],7000-reduction(0))
+        self.assertEqual(short.actions[1][3:],demand[3:])
+        self.assertEqual((reduction(0),reduction(25)),(4998,2500))
+        with self.assertRaisesRegex(ValueError,"required compute"):
+            shorter(replace(layer,actions=(early,(*demand[:2],5000,*demand[3:]))),0)
+
     def test_activation_lead_and_join(self):
         packet = dict(overlap="activation",band=16,part=0,size=18944,rank=0,
                       issue_span=[100,115],activation=[115,230],join_span=[240,255],
