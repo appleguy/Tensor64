@@ -122,7 +122,7 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
             prep.append(dict(kind=kind.removeprefix("prep_"), rank=args[0], start=at, end=at+cost))
             at += cost
             continue
-        if kind in ("sync", "carry", "activation_pi"):
+        if kind in ("sync", "carry", "activation_pi", "row_pi"):
             piece = next(pi)
             first = piece["band"]
             rank, local = divmod(first,BANDS)
@@ -155,6 +155,25 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
                                           ("pi_join", join_start, at+cost)):
                     if start < end:
                         events.append(dict(kind=phase, args=(first,piece["part"]), start=start, end=end))
+            elif kind == "row_pi":
+                consumed, to_len, lead, first_work, probe, tail, join, high, hit = args
+                work_start = at+lead
+                sample = work_start+first_work
+                work_end = sample+probe+tail
+                join_start = at+cost-join
+                port.update(wire=[at+to_len,piece["finish"]], issue_span=[at,work_start],
+                            join_span=[join_start,at+cost])
+                if high:
+                    port.update(probe=[sample,sample+probe], probe_idle=hit)
+                for phase, start, end in (("pi_issue",at,work_start),
+                                          ("consume",work_start,sample),
+                                          ("pi_probe",sample,sample+probe),
+                                          ("consume",sample+probe,work_end),
+                                          ("pi_wait",work_end,join_start),
+                                          ("pi_join",join_start,at+cost)):
+                    if start < end:
+                        key = (consumed,names[consumed%BANDS]) if phase == "consume" else (first,piece["part"])
+                        events.append(dict(kind=phase,args=key,start=start,end=end))
             else:
                 port["wire"] = None
                 port["service_envelope"] = [at,piece["joined"]]
@@ -162,7 +181,7 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
                 raise ValueError("unsorted native PI trace")
             previous_end = piece["joined"]
             transfers.append(port)
-            if kind == "activation_pi":
+            if kind in ("activation_pi", "row_pi"):
                 at += cost
                 continue
         elif kind == "consume":

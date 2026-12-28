@@ -8,7 +8,7 @@ from codesign.event_sim import v6_broad_experts as broad
 from codesign.event_sim import v6_packed_replay as p
 from codesign.event_sim.test_v6_event_cost import synthetic_clock
 from codesign.event_sim.test_v6_search_adapter import model
-from codesign.event_sim.v6_pi_lookahead import ActivationCarry, ExpertPrep
+from codesign.event_sim.v6_pi_lookahead import ActivationCarry, ExpertPrep, SplitProbe
 
 
 class Fixed:
@@ -79,13 +79,15 @@ def test_signed_clocks_only_replace_q6_and_require_an_exact_fragment():
         assert clock.carry(16,26872) == (1,2,expected["idle"],4)
 
 
-def prep_replay(down, prep, *, detail=True, dat_scale=1):
+def prep_replay(down, prep, *, detail=True, dat_scale=1, row_probe=None, high_wire=None):
     service = model().services["resident1"]
     service = replace(service, dat=tuple(round(t*dat_scale) for t in service.dat))
     state = dict(donors=(None,), range_ledger=None, masks=None)
     _, slots = broad.pack.slots("stable213")
     owners = ((slots[0],), (slots[77],), (), (slots[3],))
     clock = synthetic_clock()
+    if high_wire is not None:
+        clock.wire[14336] = high_wire
     clock.gaps["gate", "read_consume"] = 37
     panel = {kind: {"s": dict(idle=61_100, work_delta=0, bytes=28_416)}
              for kind in ("gate4", "up4", "dn4", "dn6")}
@@ -93,7 +95,7 @@ def prep_replay(down, prep, *, detail=True, dat_scale=1):
           patch.object(p.trial.idle, "prices", return_value=(service,)),
           patch.object(p.trial, "fit", return_value=clock)):
         engine = p.engine("resident1", 0, 111, "long", "native", -1, native=True,
-                          prep=prep, detail=detail, release="d-complete",
+                          prep=prep, detail=detail, release="d-complete", row_probe=row_probe,
                           consumer=broad.bank_prices(panel, "single"))
         result = engine(down, tuple(map(len, owners)), -1, 0, (0,)*4, owners, 0, 0)
     if not detail:
@@ -262,3 +264,43 @@ def test_gate_check_does_one_fitted_read_and_obeys_the_sample(down, scale):
             assert first[rank]["start"] == end
     assert sum(trace["timing"]["shares"].values()) == trace["timing"]["total"] == b[0]
     assert prep_replay(down, trial, detail=False, dat_scale=scale) == b[:3]
+
+
+@pytest.mark.parametrize(("wire", "hit"), [(13_125, True), (40_000, False)])
+def test_row32_probe_keeps_ack_hole_and_consumer_budget(wire, hit):
+    prep = ExpertPrep(down_activation=20_000, q6_setup=100)
+    plan = SplitProbe(120, 35, 70, 55, first_work=31_200)
+    a, before = prep_replay(420, prep, high_wire=wire)
+    b, after = prep_replay(420, prep, high_wire=wire, row_probe=plan)
+    assert b[1][-2:] == (1, int(hit))
+    assert sum(b[1][:len(p.TERMS)]) == b[0]
+    assert sum(after["timing"]["shares"].values()) == b[0]
+    assert prep_replay(420, prep, detail=False, high_wire=wire, row_probe=plan) == b[:3]
+    high, low = [t for t in after["pi"] if t["band"] == 107]
+    baseline = [t for t in before["pi"] if t["band"] == 107]
+    assert [tuple(t[k] for k in ("head","required_head","ack","slot","dest","cart","size"))
+            for t in (high,low)] == [
+           tuple(t[k] for k in ("head","required_head","ack","slot","dest","cart","size")) for t in baseline]
+    assert high["ack"] == 642816 and low["ack"] == 669696
+    assert high["probe_idle"] is hit
+    assert high["probe"][0] == baseline[0]["issue"]+109+31_200
+    assert high["probe"][1]-high["probe"][0] == plan.probe
+    consumes = [e for e in after["events"] if e["kind"] == "consume" and e.get("args", ())[0:1] == (106,)]
+    consumes += [e for e in after["events"] if e.get("band") == 106]
+    assert sum(e["end"]-e["start"] for e in consumes) == 61_100
+    if hit:
+        assert low["overlap"] == "row_low" and low["issue"] == high["joined"]
+        assert low["join_span"][1] == low["joined"]
+        assert not any(high["issue"] < p["start"] < low["joined"] for p in after["head_reads"])
+        assert not any(high["issue"] < p["published"] < low["joined"] for p in after["publications"])
+    else:
+        assert low["overlap"] == "sync"
+        assert b[0]-a[0] == plan.probe
+
+
+def test_row32_probe_is_disabled_for_q4_or_unmatched_band():
+    for down, band in ((288, None), (420, 105)):
+        base, old = prep_replay(down, None)
+        check, new = prep_replay(down, None, row_probe=SplitProbe(120, 35, 70, 55, band))
+        assert check[:3] == (base[0], base[1]+(0, 0), base[2])
+        assert old == new

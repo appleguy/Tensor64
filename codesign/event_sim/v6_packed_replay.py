@@ -20,7 +20,7 @@ from . import v6_lease_routes as leases, v6_prefix_depth as depth, v6_trace
 from .v6_cache_pins import rebind
 from .v6_cache_search import DONORS
 from .v6_cart_prefix import FIXED, WRAP, read, verify_geometry
-from .v6_pi_lookahead import ExpertPrep, InlineIssue, Policy, RankBridge, simulate
+from .v6_pi_lookahead import ExpertPrep, InlineIssue, Policy, RankBridge, SplitProbe, simulate
 from .v6_prefetch_table import PATCH
 from .v6_schedule import BANDS, BUNDLE, K144, SECTOR, LAYERS, MS, PAGE, TOP
 
@@ -426,10 +426,12 @@ def crossing_prices(shapes,edge):
 @cache
 def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
            miss_cost=0,descriptor_cost=0,consumer=None,detail=False,*,native=False,release="logical",
-           prep=None):
+           prep=None,row_probe=None):
     """Bind the native expert clock, optionally with an ExpertPrep or factory(down)."""
     if prep is not None and (not native or not (isinstance(prep, ExpertPrep) or callable(prep))):
         raise ValueError("expert prep requires native replay")
+    if row_probe is not None and (not native or not isinstance(row_probe, SplitProbe)):
+        raise ValueError("row probe requires native replay")
     data=STATE
     service=next(s for x in data["donors"] if (s:=trial.idle.prices(x,"phase")[0]).name==donor)
     timing=trial.fit(data["range_ledger"],continuous=True)
@@ -497,7 +499,8 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
                      resident=resident if hits else None,wire_delta=delta if any(shared) or shapes else None,
                      reentry=reentry,inline=inline,issue_cost=calibration,indexed=indexed,detail=detail,
                      misses=misses,miss_cost=miss_cost,descriptor_cost=descriptor_cost,
-                     prep=prep_for(down) if prep is not None else None)
+                     prep=prep_for(down) if prep is not None else None,
+                     row_probe=row_probe if down == 420 else None)
         stats=row["stats"]
         stats.update(crossing=crossed,page_debit=page_cost,cold_jobs=row["jobs"])
         if (sum(stats.get(k,0) for k in TERMS)!=row["ticks"] or
@@ -523,6 +526,8 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
             terms+=NATIVE_TERMS
             if prep is not None and prep_for(down).activation_carry is not None:
                 terms+=ACTIVATION_TERMS
+            if row_probe is not None:
+                terms+=ROW_PROBE_TERMS
         result=(row["ticks"],tuple(stats.get(k,0) for k in terms),stats.get("terminal_window",0))
         if native and detail:
             row["demand_dat"]=[service_now.dat[rank*10+j]
@@ -534,6 +539,7 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
 
 NATIVE_TERMS=("matched_carries","unmatched_carries","paired_work_delta")
 ACTIVATION_TERMS=("activation","activation_prep_delta","gate_checks","gate_ready")
+ROW_PROBE_TERMS=("row_checks","row_hits")
 
 
 def clock_equivalent(owners,width):

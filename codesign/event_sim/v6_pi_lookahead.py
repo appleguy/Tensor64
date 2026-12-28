@@ -55,6 +55,37 @@ class ActivationCarry:
 
 
 @dataclass(frozen=True)
+class SplitProbe:
+    """One nonwaiting status probe at row 32 of a carried dn6 seam."""
+
+    probe: int
+    low_to_len: int
+    low_lead: int
+    low_join: int
+    band: int | None = 106
+    first_work: int | None = None
+
+    def __post_init__(self):
+        if (any(type(n) is not int or n < 0 for n in
+                (self.probe, self.low_to_len, self.low_lead, self.low_join))
+                or self.low_to_len > self.low_lead
+                or (self.first_work is not None and
+                    (type(self.first_work) is not int or self.first_work <= 0))
+                or (self.band is not None and (type(self.band) is not int or
+                    not 16 <= self.band % BANDS < BANDS-1 or not 0 <= self.band < TOP*BANDS))):
+            raise ValueError("invalid native split probe")
+
+    def matches(self, consumed, parts):
+        if ((self.band is not None and consumed != self.band)
+                or not 16 <= consumed % BANDS < BANDS-1 or len(parts) != 2):
+            return False
+        low, high = parts
+        return (low[1:3] == (12544, 0) and high[1:3] == (14336, 12544)
+                and low[0]+low[1] == high[0] and high[0] % PI_PAGE_BYTES == 0
+                and low[3]+low[1] == high[3])
+
+
+@dataclass(frozen=True)
 class ExpertPrep:
     """Serial Count costs for one native layer (four ranks, one IMEM image)."""
 
@@ -215,7 +246,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
              timing=None, bridge=None, commands=None, transport=None, resident=None,
              wire_delta=None, packed=None, reentry=None, inline=False,
              issue_cost=None, indexed=0, misses=0, miss_cost=0, descriptor_cost=0,
-             prep=None):
+             prep=None, row_probe=None):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -296,6 +327,9 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         raise ValueError("terminal carry requires the measured event clock")
     if resident is not None and timing is None:
         raise ValueError("residency requires the two-slot event clock")
+    if row_probe is not None and (not isinstance(row_probe, SplitProbe) or packed is None
+                                  or timing is None or reentry is not None or resident is not None):
+        raise ValueError("row probe requires the ordinary nonresident packed carry")
     if prep is not None and (not isinstance(prep, ExpertPrep) or packed is None or timing is None):
         raise ValueError("expert prep requires the packed event clock")
     if wire_delta is not None and timing is None:
@@ -341,6 +375,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     previous = "begin"
     timeline = [] if detail and timing is not None else None
     last = 0
+    row_poll_band = None
 
     def record(event, key, lo, hi):
         """Same partition as v6_event_cost.observations."""
@@ -426,8 +461,41 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             raise ValueError("residency must cover a full piece or none")
         return hit
 
+    def retire(band, part, issue, finish, label, payload):
+        need, parts = bands[band]
+        addr, size, dest, offset = parts[part]
+        r = band//BANDS
+        done[band] |= 1 << part
+        # A joined high piece leaves the low hole in the contiguous ACK.
+        if offset < ack[r] or offset in holes[r]:
+            raise ValueError("overlapping joined fragments")
+        holes[r][offset] = offset+size//unit
+        while ack[r] in holes[r]:
+            ack[r] = holes[r].pop(ack[r])
+        if detail:
+            if placement is not None and packed is None:
+                addr = placement.address(r, offset)
+            transfers.append(dict(band=band, part=part, slot=band%count, dest=dest,
+                                  cart=addr, size=size, need=need, head=ready, issue=issue,
+                                  finish=finish, joined=now, ack=ack[r], overlap=label))
+            if transport is not None or resident is not None:
+                transfers[-1]["wire_bytes"] = payload
+            if resident is not None:
+                transfers[-1]["resident"] = not payload
+
+    def wire(band, part, offset, payload):
+        ticks = (0 if not payload else timing.wire[payload]
+                 if payload in timing.wire else _price_pi(payload))
+        if wire_delta is not None and payload:
+            adjustment = wire_delta(band, part, offset, payload, ticks)
+            if type(adjustment) is not int or ticks + adjustment <= 0:
+                raise ValueError("invalid service adjustment")
+            ticks += adjustment
+            stats["wire_delta"] += adjustment
+        return ticks
+
     def piece(band, part, work=0, label="sync", *, share=None, port=None):
-        nonlocal now, indexed
+        nonlocal now, indexed, row_poll_band
         need, parts = bands[band]
         addr, size, dest, offset = parts[part]
         r = band//BANDS
@@ -457,14 +525,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 stats["address_misses"] += miss
                 stats["miss_cost"] += miss*miss_cost
             issue = now
-            ticks = (0 if not payload else timing.wire[payload]
-                     if payload in timing.wire else _price_pi(payload))
-            if wire_delta is not None and payload:
-                adjustment = wire_delta(band, part, offset, payload, ticks)
-                if type(adjustment) is not int or ticks + adjustment <= 0:
-                    raise ValueError("invalid service adjustment")
-                ticks += adjustment
-                stats["wire_delta"] += adjustment
+            ticks = wire(band, part, offset, payload)
             if work:
                 if activation:
                     to_len, lead, join = port
@@ -483,6 +544,38 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                     if port is not None:
                         to_len, lead, join = port
                 finish = issue + to_len + ticks
+                if (row_probe is not None and label == "high" and not done[band]
+                        and row_probe.matches(band-1,parts) and ack[r] == parts[0][3]):
+                    first = work//2 if row_probe.first_work is None else row_probe.first_work
+                    if not 0 < first < work:
+                        raise ValueError("row probe must leave an original consumer suffix")
+                    sample = issue+lead+first
+                    hit = finish <= sample
+                    tail = 0 if hit else work-first
+                    now = max(sample+row_probe.probe+tail,finish)+join
+                    stats.update(row_checks=1,row_hits=int(hit),host_gap=row_probe.probe,
+                                 work=work,high=1,carried_bytes=payload,carried_service=ticks,
+                                 carried_requests=1)
+                    stats["exposed"] += now-issue-first-tail-row_probe.probe
+                    retire(band,part,issue,finish,label,payload)
+                    if timeline is not None:
+                        record("row_pi",(band-1,to_len,lead,first,row_probe.probe,tail,join,True,hit),
+                               issue,now)
+                    if hit:
+                        _, low, _, low_offset = parts[0]
+                        low_ticks = wire(band,0,low_offset,low)
+                        issue = now
+                        finish = issue+row_probe.low_to_len+low_ticks
+                        now = max(issue+row_probe.low_lead+work-first,finish)+row_probe.low_join
+                        stats.update(carried_bytes=low,carried_service=low_ticks,carried_requests=1,
+                                     exposed=now-issue-(work-first))
+                        retire(band,0,issue,finish,"row_low",low)
+                        if timeline is not None:
+                            record("row_pi",(band-1,row_probe.low_to_len,row_probe.low_lead,
+                                             work-first,0,0,row_probe.low_join,False,True),issue,now)
+                        row_poll_band = band
+                    poll("join")
+                    return
                 now = max(issue + lead + work, finish) + join
                 if not activation:
                     stats["work"] += work
@@ -503,24 +596,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         if work:
             stats[label] += 1
         stats["exposed"] += now-issue-work
-        done[band] |= 1 << part
-        # Completed later fragments are not a release credit. Reconnect
-        # every contiguous interval only when the first missing byte joins.
-        if offset < ack[r] or offset in holes[r]:
-            raise ValueError("overlapping joined fragments")
-        holes[r][offset] = offset+size//unit
-        while ack[r] in holes[r]:
-            ack[r] = holes[r].pop(ack[r])
+        retire(band,part,issue,finish,label,payload)
         if detail:
-            if placement is not None and packed is None:
-                addr = placement.address(r, offset)
-            transfers.append(dict(band=band, part=part, slot=band%count, dest=dest,
-                                  cart=addr, size=size, need=need, head=ready, issue=issue,
-                                  finish=finish, joined=now, ack=ack[r], overlap=label))
-            if transport is not None or resident is not None:
-                transfers[-1]["wire_bytes"] = payload
-            if resident is not None:
-                transfers[-1]["resident"] = not payload
             if timeline is not None:
                 if activation:
                     record("activation_pi",(r,to_len,lead,work,join),issue,now)
@@ -600,6 +677,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                     prepare("down_activation", rank, prep.down_activation)
                 prepare("q6_setup", rank, prep.q6_setup or 0)
         dispatch(i,rank)
+        if i == row_poll_band:
+            poll("pi")
         if activation_joined:
             poll("pi")
             if redispatch and done[i] != (1<<len(parts))-1:
