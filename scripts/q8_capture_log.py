@@ -88,6 +88,7 @@ TERMINALS = {
     "v6-early-router": v6_early_router_log.END,
     "v6-router-layout": v6_early_router_log.LAYOUT_END,
     "v6-router-hint": v6_early_router_log.HINT_END,
+    "v6-hint-landing": v6_early_router_log.LANDING_END,
     "haidass-acc-family": haidass_acc_family_log.END,
     "haidass-acc-active": haidass_acc_active_log.END,
     "haidass-prefix-row": haidass_acc_active_log.ROW_END,
@@ -207,7 +208,7 @@ PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", 
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,",
             "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
-            "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VP,", "V6R,", "V6A,", "V6AD,", "HAC,", "V6E,", "V6L,", "V6J,",
+            "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VP,", "V6R,", "V6A,", "V6AD,", "HAC,", "V6E,", "V6L,", "V6J,", "V6HL,",
             "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
@@ -264,6 +265,8 @@ def terminals(fixture):
         return (v6_bank_pi_log.END, v6_bank_pi_log.FALLBACK)
     if fixture == "v6-activation-carry":
         return (v6_activation_carry_log.END, v6_activation_carry_log.FALLBACK)
+    if fixture == "v6-hint-landing":
+        return (v6_early_router_log.LANDING_END, v6_early_router_log.LANDING_FALLBACK)
     if fixture == "v6-head-dual":
         return (v6_head_stream_log.DUAL_END, v6_head_stream_log.DUAL_FALLBACK)
     if fixture == "v6-head-scales":
@@ -412,6 +415,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_early_router_log.verify(relevant, layout=True)
     if fixture == "v6-router-hint":
         return v6_early_router_log.verify_hint(relevant)
+    if fixture == "v6-hint-landing":
+        return v6_early_router_log.verify_landing(relevant)
     if fixture == "haidass-acc-family":
         return haidass_acc_family_log.verify(relevant)
     if fixture == "haidass-acc-active":
