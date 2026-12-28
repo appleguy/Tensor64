@@ -1,5 +1,6 @@
 """Independent, full-sequence PyTorch reference for the two-pass routed body."""
 from dataclasses import dataclass, replace
+from operator import index as integer_index
 
 import torch
 from torch import nn
@@ -28,7 +29,7 @@ class Config:
     picks: int = 8
     value_width: int = 510
     attention: str = "haidass"
-    max_seq_len: int = 512  # PC reference limit. Console prompt + reply is 128.
+    max_seq_len: int = 512  # PC reference limit.
 
     @classmethod
     def haidass(cls, **changes):
@@ -41,6 +42,14 @@ class Config:
     @classmethod
     def plain(cls, **changes):
         return replace(cls(kv_heads=2, attention="plain"), **changes)
+
+    @classmethod
+    def console(cls, layout="haidass"):
+        """Select an attention layout with a fixed 128-token prompt-plus-reply cap."""
+        profiles = {"haidass": cls.haidass, "v6": cls.v6, "plain": cls.plain}
+        if layout not in profiles:
+            raise ValueError(f"Unknown console attention layout: {layout!r}")
+        return profiles[layout](max_seq_len=128)
 
 
 def norm(width):
@@ -331,6 +340,26 @@ class RecurrentMoE(nn.Module):
             "rope_rates", 10000. ** (-torch.arange(0, rope_dim, 2).float() / rope_dim),
             persistent=False,
         )
+
+    def generation_budget(self, prompt_ids, max_new_ids=None):
+        """Validate the formatted prompt length and return the allowed decode steps.
+
+        A scorer must call this before decoding and charge every emitted ID,
+        including a stop ID or the final prediction it never feeds back.
+        With no requested cap, return all remaining positions.
+        """
+        prompt_ids = integer_index(prompt_ids)
+        if not 1 <= prompt_ids <= self.max_seq_len:
+            raise ValueError(f"Prompt must contain 1 to {self.max_seq_len} IDs")
+        remaining = self.max_seq_len - prompt_ids
+        if max_new_ids is None:
+            return remaining
+        max_new_ids = integer_index(max_new_ids)
+        if max_new_ids < 0:
+            raise ValueError("Requested generation cannot be negative")
+        if max_new_ids > remaining:
+            raise ValueError(f"Requested generation exceeds the remaining {remaining} IDs")
+        return max_new_ids
 
     def forward(self, tokens, resets=None, *, lexical=None, pkm=None):
         lexical = self.lexical is not None if lexical is None else lexical
