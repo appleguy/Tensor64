@@ -26,6 +26,7 @@ import sc64_crossing_log  # noqa: E402
 import sc64_issue_log  # noqa: E402
 import sol5_submit_log  # noqa: E402
 import v6_attention_log  # noqa: E402
+import v6_attention_append_log  # noqa: E402
 import v6_consumer_log  # noqa: E402
 import v6_consumer_pi_log  # noqa: E402
 import v6_consumer_stream_log  # noqa: E402
@@ -60,6 +61,7 @@ TERMINALS = {
     "pi-issue": sc64_issue_log.END,
     "sol5-submit": sol5_submit_log.END,
     "v6-attention": v6_attention_log.END,
+    "v6-attention-append": v6_attention_append_log.END,
     "v6-consumer": v6_consumer_log.END,
     "v6-consumer-pi": v6_consumer_pi_log.END,
     "v6-consumer-count": v6_consumer_pi_log.COUNT_END,
@@ -197,7 +199,7 @@ TERMINALS = {
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
-            "SUBMIT,", "ATTN,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,", "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
+            "SUBMIT,", "ATTN,", "V6KA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,", "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
             "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VP,", "V6R,", "V6A,", "V6AD,", "HAC,", "V6E,", "V6L,", "V6J,",
             "HAF,", "HAP,", "HPR,", "HPN,", "HQR,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
@@ -347,6 +349,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return sol5_submit_log.verify(relevant)
     if fixture == "v6-attention":
         return v6_attention_log.verify(relevant)
+    if fixture == "v6-attention-append":
+        return v6_attention_append_log.verify(relevant)
     if fixture == "v6-consumer":
         return v6_consumer_log.verify(relevant)
     if fixture == "v6-consumer-pi":
