@@ -58,7 +58,8 @@ def float_update(state, q, k, value, log_decay, erase, write):
     return read, next_state
 
 
-def decode(inputs, signals, weights, lengths, *, state_dtype=np.float32, ring_dtype=np.float32, frac=None):
+def decode(inputs, signals, weights, lengths, *, state_dtype=np.float32, ring_dtype=np.float32,
+           frac=None, update=float_update):
     """Replay the post-projection mixer, restarting both caches at each document."""
     taps, a_log, dt_bias, gain = weights
     outputs, final, clips = [], [], Counter()
@@ -77,8 +78,8 @@ def decode(inputs, signals, weights, lengths, *, state_dtype=np.float32, ring_dt
             log_decay = -np.exp(a_log)[:, None] * np.logaddexp(0, f + dt_bias)
             args = (unit(q), unit(k), v, log_decay, sigmoid(b), sigmoid(w))
             if frac is None:
-                read, state = float_update(state, *args)
-                state = state.astype(state_dtype)
+                read, state = update(state, *args)
+                state = state.astype(state_dtype, copy=False)
             else:
                 read, state = fixed_update(state, *args, frac, clips)
             norm = read / np.sqrt(np.mean(read * read, axis=-1, keepdims=True) + 1e-5)

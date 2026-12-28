@@ -4,9 +4,23 @@ import unittest
 import numpy as np
 
 from .gdn2_tick import SHAPE, STATE_SHAPE, cost, decode, fixed_update, fixture, float_update
+from .native_klm_state import in_place
 
 
 class Gdn2TickTest(unittest.TestCase):
+    def test_stripes_update_the_original_buffer_after_erase(self):
+        r = np.random.default_rng(913)
+        q,k,v = r.uniform(-0.15,0.15,(3,*SHAPE)).astype(np.float32)
+        erase,write,decay = r.uniform(0,1,(3,*SHAPE)).astype(np.float32)
+        for dtype in (np.float32,np.float16):
+            state = r.uniform(-1,1,STATE_SHAPE).astype(dtype)
+            inputs = (state,q,k,v,-decay,erase,write)
+            ref,new = float_update(*inputs)
+            got,updated = in_place(*inputs)
+            self.assertIs(updated,state)
+            np.testing.assert_allclose(got,ref,atol=1e-6)
+            np.testing.assert_allclose(updated,new.astype(dtype),atol=1e-6)
+
     def test_erase_reads_decayed_state_and_write_uses_ungated_key(self):
         state = np.zeros(STATE_SHAPE, dtype=np.float32)
         state[0, 0, 0] = 0.5
