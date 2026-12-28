@@ -32,6 +32,38 @@ def receipt(physical=True):
     return rows + ["T64STG,END,mode=native,cases=24,errors=0,unmount=0,release=0,denied=0,restored=1"]
 
 
+def fast_receipt(physical=True):
+    """A mirrored test only. Model one wrap inside FAST restoration."""
+    rows = ["T64STF,BOOT,build=89b91831,schema=2,boot=0x03071240,cart=0x12000000,span=131072"]
+    if physical:
+        rows.extend(("T64STF,IMAGE,mode=image_c,boot=0x03071240,tuned=0x000f0028,fast=0x5b001234,ok=1",
+                     "T64STF,EXTENT,file_sector=4896,lba=6888736,sectors=2048,ok=1"))
+    else:
+        rows.append("T64STF,IMAGE,mode=fallback,boot=0x03071240,tuned=0x000f0028,fast=0x00000000,ok=1")
+    rows.extend(("T64STF,PLAN,arms=dsffsd,pairs=2,cases=90",
+                 "T64STF,CAL,native_chunks=162,payload_bytes=3674112"))
+    if not physical:
+        return rows + ["T64STF,FALLBACK,n=15,bad=0,guard=0,ok=1",
+                       "T64STF,END,mode=fallback,cases=0,errors=0,unmount=0,release=2,denied=0,restored=1"]
+    for shape, n in enumerate((1, 2, 5, 8, 13, 14, 20, 25, 38, 143, 157, 158, 203, 204, 205)):
+        for j, arm in enumerate("dsffsd"):
+            i, rep = shape * 6 + j, j // 3
+            start = (i * 1000 - 2550) % 2**32
+            total = {"d": (820, 610), "s": (720, 625), "f": (680, 690)}[arm][rep]
+            end = (start + total) % 2**32
+            rows.append(f"T64STF,CASE,id={i},arm={arm},n={n},off={rep*256},rep={rep},start={start},end={end}")
+            if arm != "d":
+                times = (5, 25, 45, 300, 345, 440, 546) if arm == "f" else (5, 25, 45, 300, 345, 375, 600)
+                stamps = ",".join(f"{key}={(start+t) % 2**32}" for key, t in zip(
+                    ("meta", "set", "issued", "done", "cache", "pi", "join"), times))
+                rows.append(f"T64STF,STAGE,id={i},{stamps},sr=0x00000073,tag={i+1}")
+            if arm == "f":
+                rows.append(f"T64STF,FAST,id={i},ready={(start+413) % 2**32},restore={(start+618) % 2**32},"
+                            "data=0x000f0028,restored=0x03071240,on=0x5b060011,end=0x5b060022,off=0x5b000033,ok=1")
+            rows.append(f"T64STF,CHECK,id={i},bad=0,ram=0,cart=0,tail=0,pair=0,pi=1,ok=1")
+    return rows + ["T64STF,END,mode=native,cases=90,errors=0,unmount=0,release=0,denied=0,restored=1"]
+
+
 class StagingTests(unittest.TestCase):
     def test_native(self):
         r = stage.verify(iter(receipt()))
@@ -61,13 +93,77 @@ class StagingTests(unittest.TestCase):
         self.assertEqual((r["cases"], r["pairs"]), ([], []))
         self.assertEqual(r["fallback"]["n"], 3)
 
-    def _reject_edits(self, rows, edits):
+    def _reject_edits(self, rows, edits, decoder=stage.verify):
         transcript = "\n".join(rows)
         for old, new in edits:
             with self.subTest(old=old, new=new):
                 self.assertIn(old, transcript)
                 with self.assertRaises(ValueError):
-                    stage.verify(transcript.replace(old, new, 1).splitlines())
+                    decoder(transcript.replace(old, new, 1).splitlines())
+
+    def test_fast_triplets(self):
+        r = stage.verify_fast(iter(fast_receipt()))
+        self.assertTrue(r["timing_usable"])
+        self.assertEqual((r["mode"], r["terminal"]), ("native", stage.FAST_END))
+        self.assertEqual(len(r["cases"]), 90)
+        self.assertEqual(len(r["triplets"]), 30)
+        self.assertEqual(sum(c["bytes"] for c in r["cases"]), 3674112)
+        self.assertEqual([t["saved"] for t in r["triplets"]], [100, -15] * 15)
+        self.assertEqual([t["saved_fast"] for t in r["triplets"]], [140, -80] * 15)
+        self.assertEqual([t["staged_minus_fast"] for t in r["triplets"]], [40, -65] * 15)
+        self.assertEqual(r["triplets"][-1]["fast_id"], 87)
+        self.assertEqual(r["cases"][2]["fast"]["restore"], 68)
+        self.assertEqual(r["cases"][2]["intervals"], dict(
+            tag_setup=5, sector_set=20, sd_issue=20, sd_wait=255, publish_cache=45,
+            fast_arm=68, pi_issue=27, pi_wait=106, fast_restore=72, tag_release=62))
+        for c in r["cases"]:
+            self.assertEqual(c["fast"] is not None, c["arm"] == "f")
+            if c["arm"] != "d":
+                self.assertEqual(c["total"], sum(c["intervals"].values()))
+                self.assertEqual("fast_restore" in c["intervals"], c["arm"] == "f")
+
+    def test_fast_failures(self):
+        self._reject_edits(fast_receipt(), [
+            ("89b91831", "06007f1a"), ("schema=2", "schema=1"),
+            ("mode=image_c", "mode=unsupported"), ("mode=image_c", "mode=fallback"),
+            ("image_c,boot=0x03071240", "image_c,boot=0x03071241"),
+            ("tuned=0x000f0028", "tuned=0x000e0028"), ("fast=0x5b001234", "fast=0x5b061234"),
+            ("0x5b001234,ok=1", "0x5b001234,ok=0"),
+            ("lba=6888736", "lba=6888737"), ("T64STF,EXTENT", "T64STG,EXTENT"),
+            ("dsffsd", "dsfdsf"), ("162,payload", "163,payload"), ("3674112", "3674113"),
+            (",n=205,", ",n=204,"), ("off=256", "off=512"), ("arm=f", "arm=s"),
+            ("sr=0x00000073", "sr=0x40000073"), ("tag=3", "tag=2"),
+            ("FAST,id=2,", "FAST,id=3,"), ("FAST,id=2,", "CHECK,id=2,"),
+            ("ready=4294967159", "ready=4294967091"), ("ready=4294967159", "ready=4294967187"),
+            ("restore=68,", "restore=4294967292,"), ("restore=68,", "restore=131,"),
+            ("data=0x000f0028", "data=0x03071240"), ("restored=0x03071240", "restored=0x000f0028"),
+            ("on=0x5b060011", "on=0x5b000011"), ("end=0x5b060022", "end=0x5b000022"),
+            ("off=0x5b000033", "off=0x5b060033"), ("0x5b000033,ok=1", "0x5b000033,ok=0"),
+            ("CHECK,id=2,bad=0", "CHECK,id=2,bad=1"), ("pair=0", "pair=1"),
+            ("END,mode=native", "END,mode=fallback"), ("release=0", "release=2"),
+            ("unmount=0", "unmount=1"), ("denied=0", "denied=1"), ("restored=1", "restored=0"),
+        ], stage.verify_fast)
+
+    def test_fast_ares_and_mixed(self):
+        f, r = fast_receipt(False), fast_receipt()
+        ares = stage.verify_fast(f)
+        self.assertEqual((ares["terminal"], ares["fallback"]["n"]), (stage.FAST_FALLBACK, 15))
+        self.assertFalse(ares["timing_usable"])
+        self.assertEqual((ares["cases"], ares["triplets"]), ([], []))
+        self._reject_edits(f, [
+            ("n=15", "n=3"), ("guard=0", "guard=1"), ("release=2", "release=0"),
+            ("fast=0x00000000", "fast=0x00000001"), ("fallback", "image_c"),
+        ], stage.verify_fast)
+        missing = next(i for i, row in enumerate(r) if row.startswith("T64STF,FAST,"))
+        for bad in (r[:missing] + r[missing+1:], r[:missing] + r[missing-1:],
+                    r[:5] + [r[missing]] + r[5:], r[:-1] + f[-1:],
+                    r[:-1] + ["T64STF,ERROR,stage=profile", stage.FAST_END],
+                    r + r[-1:], r[:-1], receipt(), receipt(False)):
+            with self.assertRaises(ValueError):
+                stage.verify_fast(bad)
+        for bad in (r, f):
+            with self.assertRaises(ValueError):
+                stage.verify(bad)
 
     def test_pin_order_and_scope(self):
         self._reject_edits(receipt(), [
