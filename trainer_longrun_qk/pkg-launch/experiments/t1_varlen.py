@@ -114,11 +114,13 @@ def isolate(model, sample, packed):
     changed = torch.where(keep, old, (old + 1) % model.config.vocab_size)
     calls = []
     observations = []
+    capture = True
 
     def record(module, args, keys, out):
         if isinstance(out, tuple):
             # Attention before each MoE. Record the actual rotary inputs and mask.
-            calls.append((module, keys))
+            if capture:
+                calls.append((module, dict(keys, hidden_states=keys["hidden_states"].detach())))
             out = out[0]
         observations.append(out[row, target].detach().clone())
 
@@ -127,36 +129,40 @@ def isolate(model, sample, packed):
              for layer in model.model.layers]
     hooks.append(first.mlp.register_forward_hook(record, with_kwargs=True))
     try:
-        with torch.autocast(device.type, dtype=torch.bfloat16):
-            x = model.get_input_embeddings()(old.to(device)).detach().requires_grad_()
-            y = model.model(inputs_embeds=x, **kw).last_hidden_state[row, target]
-            inputs = calls[:]
-            seen = len(observations)
-            with torch.no_grad():
-                z = model.model(changed.to(device), **kw).last_hidden_state[row, target]
+        def response(ids):
+            with torch.autocast(device.type, dtype=torch.bfloat16):
+                x = model.get_input_embeddings()(ids.to(device)).detach().requires_grad_()
+                y = model.model(inputs_embeds=x, **kw).last_hidden_state[row, target]
+            return y, x
+
+        y, x = response(old)
+        seen = len(observations)
+        capture = False
+        dx, = torch.autograd.grad(y[0], x)
+        y = y.detach()
+        repeat = response(old)[0].detach()
+        z = response(changed)[0].detach()
     finally:
         for h in hooks:
             h.remove()
-    dx, = torch.autograd.grad(y[0], x)
     if not dx[row, start:target + 1].any() or not dx.isfinite().all():
         raise RuntimeError("No usable input gradient")
     dx[row, start:target + 1].zero_()
-    if dx.any() or not torch.equal(observations[0], observations[seen]):
+    if dx.any() or not torch.equal(observations[0], observations[2 * seen]):
         raise RuntimeError("Cross-boundary influence at first attention or full input gradient")
-    if len(inputs) != len(model.model.layers):
+    if len(calls) != len(model.model.layers):
         raise RuntimeError("Missing attention observations")
 
     # Changing unrelated tokens can change the row counts of the routed
     # GEMMs. Probe each attention layer directly, keeping its visible inputs
     # fixed, rather than attributing downstream arithmetic drift to attention.
     visible = keep.to(device).unsqueeze(-1)
-    for attn, keys in inputs:
+    for attn, keys in calls:
         h = keys["hidden_states"].detach().requires_grad_()
-        other = torch.where(visible, h.detach(), -h.detach())
+        other = torch.where(visible, h.detach(), -h.detach()).requires_grad_()
         with torch.autocast(device.type, dtype=torch.bfloat16):
             a = attn(**dict(keys, hidden_states=h))[0][row, target]
-            with torch.no_grad():
-                b = attn(**dict(keys, hidden_states=other))[0][row, target]
+            b = attn(**dict(keys, hidden_states=other))[0][row, target]
         grad, = torch.autograd.grad(a[0], h)
         if not torch.equal(a, b) or not grad[row, start:target + 1].any():
             raise RuntimeError("Attention forward leaked or gradient was absent")
@@ -164,8 +170,9 @@ def isolate(model, sample, packed):
         if grad.any():
             raise RuntimeError("Attention gradient crossed a boundary")
     return dict(row=row, start=start, target=target, outside_gradient=0, attention_change=0,
-                layers=len(inputs), first_moe_delta=float((observations[1]-observations[seen+1]).abs().max()),
-                final_delta=float((y.detach()-z).abs().max()))
+                layers=len(calls), first_moe_delta=float((observations[1]-observations[2*seen+1]).abs().max()),
+                first_moe_repeat=float((observations[1]-observations[seen+1]).abs().max()),
+                final_repeat=float((y-repeat).abs().max()), final_delta=float((y-z).abs().max()))
 
 
 def run_batch(t1, model, cpu, packed, opt=None, step=None):
@@ -282,12 +289,20 @@ def replay(t1, model, root, tokenizer, start):
                             weight_decay=recipe["weight_decay"], fused=True)
     summaries = {}
     reference = {}
+    sample = next(p for p in cpu.split(MICRO, dim=1) if (p[2, :, 1:] == 0).any())
     for packed in (False, True):
         name = "varlen" if packed else "sdpa"
-        model.set_attn_implementation(NAME if packed else "sdpa")
+        model.set_attn_implementation("sdpa")
         t1.restore(root, model, opt, start, recipe=recipe)
-        # Warm both layouts on the same groups without advancing the optimizer.
-        run_batch(t1, model, cpu[:, :MICRO], packed)
+        baseline = t1.evaluate(model, held, start)
+        if (baseline["routes"] != state["held"]["routes"]
+                or not math.isclose(baseline["ce"], state["held"]["ce"], abs_tol=2e-5)):
+            raise RuntimeError("Restored SDPA held scores changed")
+        model.set_attn_implementation(NAME if packed else "sdpa")
+        # Warm the same kernels, including clipping and fused AdamW, on four
+        # rows only. Discard these states and restore the committed step.
+        isolation = isolate(model, sample, packed)
+        run_batch(t1, model, sample, packed, opt, start + 1)
         model.zero_grad(set_to_none=True)
         cursor, _, _, expected = t1.restore(root, model, opt, start, recipe=recipe)
         if (cursor != state["cursor"] or signature != expected
@@ -295,6 +310,7 @@ def replay(t1, model, root, tokenizer, start):
                 or not torch.equal(torch.cuda.get_rng_state(), state["cuda_rng"])):
             raise RuntimeError("Different starting cursor or random state")
         row = run_batch(t1, model, cpu, packed, opt, start + 1)
+        row["isolation"] = isolation
         if (row["targets"] != 262144 or row["lr"] != t1.lr(start + 1)
                 or any(int(s["step"]) != start + 1 for s in opt.state.values())):
             raise RuntimeError("Incomplete update")
@@ -316,7 +332,7 @@ def replay(t1, model, root, tokenizer, start):
     baseline, candidate = summaries.values()
     return dict(step=start + 1, groups=32, segments=int((cpu[2] == 0).sum()),
                 targets=262144, batch_sha256=signature, checkpoint=str(t1.checkpoint(root, start)),
-                reader_seconds=reader, updates=summaries, identical_rng=True,
+                reader_seconds=reader, updates=summaries, identical_rng=True, warmup_rows=MICRO,
                 clipped_gradient_relative_l2=grad_delta, update_relative_l2=move_delta,
                 held_ce_delta=candidate["held"]["ce"] - baseline["held"]["ce"],
                 loss_delta=candidate["loss"] - baseline["loss"],
