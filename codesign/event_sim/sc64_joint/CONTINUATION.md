@@ -302,4 +302,10 @@ python3 -B -m codesign.event_sim.sc64_joint.return_retry "$ROOT" "$B" "$OUT" --r
 
 Use the continuous stock model and the same A12 landing archive. The [driver and scorer](return_retry.py) choose the descriptor separately for each schedule by the expert file address. Each run isolates a single layer with the original ring phase. Offset 555 changes from a sector in the last staging job to the first sector of demand. The earlier and later ACKs remain fixed. Delays run to the last joined PI and use each schedule’s clean layer as the reference. A retained payload order can cease to describe the planned guest if a retry changes the activation decision. Inspect `matched` before using a timing delta. The tests cover one-shot corruption and missing-data stimuli. They do not estimate error frequency.
 
+For changed prior-read Q4 decisions, pass the completed retry output as PRIOR. The [gate replay](return_probe.py) requires the same observed history through the decision point and a successful explicit check before the carried PI. It reuses the transition clock from another Q4 gate on this reader. The measured difference includes subsequent changes in polling.
+
+```sh
+python3 -B -m codesign.event_sim.sc64_joint.return_probe "$ROOT" "$B" "$PRIOR" "$OUT" --run
+```
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25

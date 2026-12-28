@@ -75,6 +75,8 @@ end
         ledger_text = (HERE / "ledger.svh").read_text()
         monitor += "\n" + tail.change(ledger_text, "// INSERT_REPAIR_TASKS",
                                        (HERE / "repair.svh").read_text())
+    if os.environ.get("SC64_STRIPS"):
+        monitor += "\n" + (HERE / "strips.svh").read_text()
     tb = tail.change(tb, start, monitor + "\n" + start)
     check = "if (ad !== want_) nbad++;"
     observer = "rp_sample(i); " if replay else ""
@@ -125,6 +127,11 @@ end
             ledger_suite();
             $finish;
         end else if ($test$plusargs("RP=")) begin""")
+    if os.environ.get("SC64_STRIPS"):
+        tb = tail.change(tb, 'if ($test$plusargs("LD=")) begin', """if ($test$plusargs("STRIPS=")) begin
+            strip_suite();
+            $finish;
+        end else if ($test$plusargs("LD=")) begin""")
     return tb.encode()
 
 
@@ -168,6 +175,12 @@ if __name__ == "__main__":
                 sys.exit("Return delay study requires --follow")
             sys.argv.remove("--return-study")
             os.environ["SC64_RETURN"] = "1"
+        os.environ.pop("SC64_STRIPS", None)
+        if "--strips" in sys.argv:
+            if "--ledger" not in sys.argv or "--follow" in sys.argv or "--capacity" in sys.argv:
+                sys.exit("Signed strips require the original eight-word ledger")
+            sys.argv.remove("--strips")
+            os.environ["SC64_STRIPS"] = "1"
         os.environ.pop("SC64_LEDGER", None)
         if "--ledger" in sys.argv:
             if "--replay" not in sys.argv:
