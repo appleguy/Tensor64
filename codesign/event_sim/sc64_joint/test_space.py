@@ -18,6 +18,20 @@ class TestSpace(unittest.TestCase):
         self.assertEqual(command("head", "frame", 0), unmarked + " +CAPTURE=0")
         self.assertEqual(command("head", "frame", 203), unmarked + " +CAPTURE=203")
 
+    def test_first_access_separates_arrival_and_consumption(self):
+        from .signed_boundary import first_access
+        read = dict(rank=1, prefix=0, offset=111*512, source=111*512, cart=100,
+                    size=28416, ack=1332*512, seen=1, need=1, issue=20, launch=21, joined=36)
+        a = dict(lba=111,cart=100,slot=63,sectors=107,ack=10,commit=13,idle=12,head=16,visible=18)
+        b = dict(lba=218,cart=500,slot=0,sectors=139,ack=23,commit=29,idle=30,head=32,visible=34)
+        frame = dict(pi=[read],sd=[a,b])
+        item = first_access(frame,1)
+        self.assertEqual((item["first_alone"],item["launched_before_next"],item["joined_before_next"]),
+                         (1,1,0))
+        self.assertEqual(item["commit_lead"],-8)
+        with self.assertRaisesRegex(ValueError,"required status"):
+            first_access(dict(frame,pi=[dict(read,size=60000)]),1)
+
     def test_memory_replay_keeps_all_signed_clocks(self):
         from .memory_replay import compare
         log = "FRETURN,10,509,1072,51\nHANDOFF_OK\n- /bench.sv:1: Verilog $finish"
