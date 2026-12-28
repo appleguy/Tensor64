@@ -369,6 +369,31 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
 
 SCATTER_FAILED_LOG = "ea6d070321b7155e7021d6f676c081ceafcd6361c6215e60bbfe1eca89779192"
 RANGE_FAILED_LOG = "65cbce234c536c5ba88788301270a770fb9ecbeec4cf19ee208bff33fc9b2729"
+V6P_ACCOUNTING_LOG = "e0828fc8f1de1babf4376958b8be71432b4815b188ef98405c00943fa0c0e9f6"
+
+
+def reviewed_v6p(previous, raw, serial, mode):
+    """Identify the resident only. Do not amend the rejected timing receipt."""
+    start = "v6-consumer-pi"
+    if (previous.get("action") != "capture" or previous.get("target") != start
+            or previous.get("start") != "idle" or previous.get("status") != "failed"
+            or previous.get("state") != "unresolved" or previous.get("phase") != "capture"
+            or previous.get("evidence") != mode+"-attempt" or previous.get("serial") != serial
+            or previous.get("readback_verified") is not True or not previous.get("sram_before")
+            or previous.get("sram_after") or not previous.get("firmware")
+            or (previous.get("rom_bytes"),previous.get("rom_zhash")) != IMAGES[start]
+            or previous.get("error") != "ValueError: wrong consumer accounting or identity"
+            or digest(raw) != V6P_ACCOUNTING_LOG):
+        raise ValueError("expected reviewed V6P accounting failure")
+    lines = logs.unpad(raw).decode("utf-8",errors="replace").splitlines()
+    diagnostic = logs.v6_consumer_pi_log.verify([r for r in lines if r.startswith("V6P,")],
+                                               diagnostic=True)
+    residual = [c["unassigned"] for c in diagnostic["cases"]]
+    if (diagnostic["mode"] != "image_c" or diagnostic["timing_usable"]
+            or residual != [0,0,0,1,0,1,1,1,0,1,1,1,1,0,0,1]):
+        raise ValueError("unexpected V6P residuals or profile")
+    return dict(rejected_residuals=residual, failed_log_zhash=V6P_ACCOUNTING_LOG,
+                expected_sram=previous["sram_before"], expected_firmware=previous["firmware"])
 
 
 def run(args, *, session, serial, revision, physical=False):
@@ -383,7 +408,15 @@ def run(args, *, session, serial, revision, physical=False):
     failed_verify = getattr(args, "after_verify_timeout", None)
     rejected_layout = getattr(args, "after_handoff_layout", None)
     rejected_guest = getattr(args, "after_rejected_guest", None)
-    if rejected_guest:
+    rejected_consumer = getattr(args, "after_consumer_accounting", None)
+    if rejected_consumer:
+        if target != "idle" or args.action != "restore":
+            raise ValueError("the reviewed V6P receipt is for idle restoration only")
+        start = "v6-consumer-pi"
+        receipt.update(rejected_consumer=str(rejected_consumer), **reviewed_v6p(
+            json.loads(rejected_consumer.read_text()),
+            rejected_consumer.with_name("usb.log").read_bytes(),args.serial,mode))
+    elif rejected_guest:
         # s1 cleared its recorder. r43_1 stopped at HEAD 34 of 41 with event
         # overflow, disarmed and completed its landing checks. Neither log
         # supplies a measurement. Use only to identify the resident for idle.
@@ -627,6 +660,8 @@ def main(argv=None, *, source_revision=None):
                                help="reviewed empty mixed-PI or checkpoint timeout, recheck and boot in place")
         else:
             command.set_defaults(resume_silent_mixed=None)
+            prior.add_argument("--after-consumer-accounting", type=Path,
+                               help="idle only after the reviewed V6P accounting rejection")
             prior.add_argument("--after-rejected-guest", "--after-scatter-watch", type=Path,
                                help="idle only after a specific reviewed and disarmed guest failure")
             prior.add_argument("--after-handoff-layout", type=Path,

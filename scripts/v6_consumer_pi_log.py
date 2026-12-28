@@ -17,9 +17,11 @@ IDLE = 0x972a1dc5
 read = partial(parse,prefix="V6P")
 
 
-def observed(c,p):
+def observed(c,p,diagnostic=False):
     total = c["issue"] + c["work"] + c["tail"]
-    if (not 0<total==c["total"]<2**31 or not min(c["issue"],c["tail"],c["act"],c["drain"])
+    c["unassigned"] = c["total"]-total
+    if (not 0<total<=c["total"]<2**31 or c["unassigned"]>int(diagnostic)
+            or not min(c["issue"],c["tail"],c["act"],c["drain"])
             or c["act"]+c["drain"]>=c["work"] or p["id"]!=c["id"]):
         raise ValueError("wrong consumer accounting or identity")
     busy = (p["first"] | p["last"]) & 3
@@ -42,7 +44,7 @@ def observed(c,p):
         raise ValueError("terminal service bracket contradicts consumer")
 
 
-def verify(lines):
+def verify(lines, *, diagnostic=False):
     rows = deque(lines)
     if len(rows)<2 or rows.popleft()!=BOOT or rows.popleft()!=PLAN:
         raise ValueError("wrong v6pi27 build or geometry")
@@ -67,7 +69,7 @@ def verify(lines):
             if not dict(case,id=i,arm=arm,bytes=count).items() <= c.items():
                 raise ValueError("wrong arm, geometry or order")
             c["pi"] = read(rows,"PI","id len end first last final busy busy_lo idle_hi")
-            observed(c,c["pi"])
+            observed(c,c["pi"],diagnostic)
             q = read(rows,"CHECK","id raw logits guards words bad before after digest ok")
             expected = dict(check,id=i,words=16384,bad=0,before=0,after=0,digest=digest if count else IDLE)
             del expected["errors"]
@@ -78,7 +80,7 @@ def verify(lines):
     if list(rows)!=[terminal]:
         raise ValueError("unmatched consumer PI terminal")
     return dict(boot=BOOT,mode=mode,image=image,preparation=preparation,profiles=profiles,
-                cases=cases,terminal=terminal,timing_usable=supported,units="Count")
+                cases=cases,terminal=terminal,timing_usable=supported and not diagnostic,units="Count")
 
 
 # Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24
