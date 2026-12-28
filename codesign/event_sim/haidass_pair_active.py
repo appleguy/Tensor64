@@ -148,7 +148,7 @@ def swap_charge(restore_both,pack,group_price):
 
 
 def split_end(plan,ends):
-    """Keep both post-return panel changes CPU-only in the occupancy view."""
+    """Only c restoration is CPU-only. HRP d conversion launches the RSP."""
     if not ends:return plan
     spans=[]
     for s in plan.spans:
@@ -215,9 +215,10 @@ def actions(mode,arm,ref,active):
             need(previous not in replacements,"overlapping conversion")
             # Convert after g0+1 on this slab, immediately before the launch.
             # Restore the old c layout after the final d return, before release.
+            # Retain the combined CPU and RSP reservation through HRP d's
+            # setup and completion loop. Only c's restoration uses CPU alone.
             replacements[previous]=cost[previous]+make
             replacements[name]+=refresh
-            restore[previous]=make
             restore[name]=refresh
             charges["make_d"]+=make
             charges["restore_c"]+=refresh

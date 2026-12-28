@@ -1,5 +1,7 @@
 """Synthetic two-site HRA timing, trigger and coverage tests."""
+from types import SimpleNamespace as NS
 import unittest
+from unittest.mock import patch
 from . import haidass_pair_active as replay
 from . import haidass_pair_active_price as price
 
@@ -108,6 +110,19 @@ class ActiveCalendar(unittest.TestCase):
             self.assertTrue(replay.eligible("length",classify(group=4)))
             for kwargs in (dict(age=1),dict(lead=80),dict(pack=True),dict(size=512)):
                 self.assertIsNone(classify(**kwargs))
+
+    def test_only_restoring_c_leaves_rsp_unreserved(self):
+        ref=dict(marks={"g0@x":NS(end=11),"launch":NS(start=11)},
+                 costs={"g0@x":11,"g2@x":19,"launch":79,"wire":21})
+        site=dict(match=(0,"direct"),launch="launch",wire="wire",pack=False,age=0)
+        rates=[dict(D=dict(launch=55,wire=10,run=80,wall=135,setup=9,wait=70,tail=0))]
+        h=NS(PRICES={"conversion":{"old":1700}})
+        with patch.dict(vars(replay),H=h,RATES=rates,PREP=dict(d=600,c=3400)):
+            prices,_,solo,_,cost=replay.actions("switch","c",ref,{"g2@x":site})
+        self.assertEqual(prices["g0@x"],11+600)
+        self.assertEqual(prices["g2@x"],80+1700)
+        self.assertEqual(solo,{"g2@x":1700})
+        self.assertEqual((cost["make_d"],cost["restore_c"]),(600,1700))
 
     def test_both_panel_changes(self):
         prep=dict(d=600,c=3400)
