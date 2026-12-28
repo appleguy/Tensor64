@@ -28,4 +28,6 @@ The runner makes up to two concurrent native calls. An unchanged plan may reuse 
 
 The `unsplit125` case should fail at its first wrapped word. Only that planned error counts as a successful negative control. The main study reports no delivered throughput on it. Passing model data does not assert physical timing or actual host ACK behavior. `summary.json` contains the reduced data and metrics for the project's console tracking entry point.
 
+See [continuation and receive timing](CONTINUATION.md) for the four-rank ledger, controlled adjacent CMD18 reads, late DAT injection, error retirement, and safe suffix retries in the pin model.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25

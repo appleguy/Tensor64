@@ -45,4 +45,32 @@ The fixed control retains all scheduled idle reads. The off, free, half and paid
 
 Report 100 MHz ticks relative to each layer's start. The donor's DAT bracket sets an effective delay per command. Subtract 22,030 ns and 20,940 ns per subsequent sector from the elapsed bracket, then round to a 20 ns card clock. This imports the solver's effective command law, including its uncertainty. A single-rank intervention uses 17,508 clocks for all descriptors. Neither experiment measures a real card.
 
+## Isolate the SD receive edge
+
+Use the same build procedure with `--capacity decode --replay --follow --return-study` for the original RX enable. Add `--sample25` only for the one-tick-later 25 MHz RX_WAIT/RX experiment. With PAR, add `--follow --sample25` to the `decode` study. Keep a fresh build directory per compiled variant. The original eight halfword SDRAM visits, clock targets, command path and TX sampling are unchanged.
+
+Run [pinpaths.py](pinpaths.py) on the native host with `name=path/to/sc64_impl1.twr` operands. Include a `full-chain=...` operand for the original 14 KiB compact continuation route. Save stdout to `$PATHS` on the analysis host. The reader distinguishes pad enable from data by the last arc and counts each MAXDELAY preference once. Its delay maxima lack board-level constraints. The reader of the DAT experiments takes that reference route's clock output and input setup, and a 14 ns example card delay for illustrative arithmetic.
+
+Run the binary in its native build directory. The optional flags below are separate interventions. Use a fresh log directory `$LOG` for each pair of arms and an absolute path for it.
+
+```sh
+set -C
+./Vtb_chip +DIGEST=/dev/null +LIMIT=125000000 +RETURNS +FOLLOW=0 > "$LOG/off.log"
+./Vtb_chip +DIGEST=/dev/null +LIMIT=125000000 +RETURNS +FOLLOW=4 > "$LOG/on.log"
+# In the analysis checkout
+PYTHONPATH=. python3 -B -m codesign.event_sim.sc64_joint.return_study "$LOG" "$PATHS"
+```
+
+The default schedule has 16 cases per hint arm, two contiguous 111-sector jobs per case, and four or zero idle card clocks. The delays are **total digital return times**, including the 8 ns model delay. A data-dependent pair of delays uses the low bit of the whole outgoing DAT nibble as selector. It does not simulate individual lane skew or metastability.
+
+- Add `+WINDOW` to both commands for a matched-LBA edge capture. This records 96 core samples at the first hold, and compares every DQ write to the next destination. Use the same reducer.
+- Add both `+WINDOW +RX25` for direct 25 MHz reads. Append `--rx25` to the reducer. The 25 MHz grid brackets both 20 and 30 ns and checks a steady-state stored sample against the SD rising edge.
+- For recovery, omit WINDOW and RX25. Run the pair twice in one log directory, adding `+RETRY=3` and then `+RETRY=2`. Use log names `off3.log`, `on3.log`, `off2.log` and `on2.log`. Append `--retry` to the reducer. Each primary run is at 50 MHz. The mode selects the retry clock. The test observes idle, clears and disarms the list, reissues only unretired jobs, preserves the delayed drive and reads back both destinations over PI only after successful retirement.
+
+A rejected descriptor may already have written bad data. The expected negative control has a sticky error, a stationary retirement boundary and zero bad bytes in the retired prefix. A raw write or a DMA acknowledgment does not release ownership. The clock change here is an explicit mock MCU operation. This fixture does not implement that policy in firmware.
+
+```sh
+PYTHONPATH=. python3 -B -m unittest codesign.event_sim.sc64_joint.test_return codesign.event_sim.sc64_joint.test_space
+```
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
