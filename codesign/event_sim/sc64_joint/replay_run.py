@@ -9,11 +9,15 @@ import subprocess
 from .traffic import plans
 
 
-def run(build, plan, costs=None, *, follow=None):
+def run(build, plan, costs=None, *, follow=None, capture=None):
     plan_name = plan.name + ".plan"
     log = plan.name + ".log"
     runline = shlex.join(["./Vtb_chip", "+DIGEST=/dev/null", "+LIMIT=125000000",
                           "+RP=" + plan_name])
+    if capture is not None:
+        if capture not in (0,11) or not plan.name.endswith(f"_capture{capture}"):
+            raise ValueError("require a separate trace log for each RAM capture")
+        runline += f" +RAM_TRACE={capture}"
     if costs is not None:
         schedule = plan.name + ".cost"
         if (build / schedule).read_text() != costs:
