@@ -163,4 +163,23 @@ Decode the existing packed types with two extensions. For type 7, bit 12 selects
 
 All returned times use 100 MHz clocks. State 2 asserts DAT busy. State 3 adds DMA. From the first registered byte subtract four clocks to locate the accepted token. Subtract the DAT rise time from this point for `before`. Subtract the token time and `2 × (1042 × sectors − 1)` from DAT fall for `inside`. Subtract the later of the DAT and DMA falls from list retirement for `tail`. The first interval includes controller setup. The second aggregates all gaps and cannot locate a single stall. The last includes any outstanding collector work. The three quantities exclude polling time.
 
+## Keeping the complete 14 KiB buffer while changing embedded RAM geometry
+
+Both options begin at `decode`. The default SDRAM address and enables provide the control. The second placement for each uses `--address-plane --dq-pads` together on PAR and the model. Start PAR at 33. Keep the independent 8-word engine, complete PI recorder and default clock. Build the four mock logs as at the top of this file. Name the reference directory `full-mcu`. Put new builds alongside that directory and give each a distinct name.
+
+`stage-decode` uses [a 512 × 16 shared staging RAM](stage.svh) with a single read and a single write per core clock. SPI and the memory DMA can access different words during the same command. The fixture drives conflicts directly with an independent halfword scoreboard. SPI reads take precedence over bus launch. Bus commits take precedence over a conflicting SPI write. Global reset discards an incomplete operation. Host software still needs exclusive access to each word it actively modifies.
+
+`word-decode` keeps the original staging array. It uses [a full-word update](word_ram.svh) in the 512-word CPU memory. The first request clock reads the prior word, the registered ACK clock stores the selected byte lanes merged with the unchanged bytes. This relies on a stable request through ACK and the absence of an overlapping instruction fetch. The fixture drives all address and mask combinations and then runs the actual SERV core with a small fabricated program. Its instructions do not access peripheral registers.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.stage_test" "$FPGA" "$STAGE_BUILD"
+python3 -B -m "$P.word_test" "$FPGA" "$WORD_BUILD"
+python3 -B -m "$P.stage_test" "$FPGA" "$BUILD" --compare
+# On the native PAR host
+python3 -IB word_init.py "$IMPL" "$ORIGINAL_LOCAL_MEM"
+```
+
+Supply each model build as `BUILD` in turn. The compare step reads the four completed logs on the build filesystem and excludes the simulator footer. For `word-decode` also supply the native impl1 directory and the unmodified local memory input to [the initialization reader](word_init.py). It compares the synthesized 18-bit and 14-bit fields and the output connections with the source words and unused tail. It emits counts only. The whole-chip simulation does not load the deployed program. The initialization counts depend on the mapping and differ from the release's expected layout. Keep release qualification and firmware unchanged.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
