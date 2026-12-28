@@ -17,6 +17,11 @@ within the same authorized setup. If one case is blocked, check whether
 another useful case fits the current scope. Surface the specific blocker.
 An idle lock snapshot says nothing about permission or long-run utilization.
 
+Current console model rule (R0438, 2026-12-27): every on-console model test
+and deployment uses **128 tokens total**, counting the formatted prompt,
+special tokens, reasoning, reply and stop; other context sizes are PC-only.
+See [SPEC](../../../SPEC.md).
+
 Console owns integration. Sim supplies a prediction before results, and the
 kernel writer supplies the exact linked workload and numerical oracle.
 Only the designated hardware operator handles the reservation, device,
@@ -140,3 +145,5 @@ is a legacy exception, not permission to add more.
   replay needs original full-matrix tiling (296d6377). Preserve the original failure and raw SRAM; re-verify into a
   separate derived directory with the exact corrected input recorded. A derived PASS does not create a new capture
   or additional replication. See `docs/research_notes/2026-10-22_codesign_cutover_triage_v1.md`.
+
+Updated by tensor64-knowledge · local DS4 High (OpenCode) · session ses_d46fefaf0ffeFgmUxmUWrUdkJL · R0438
