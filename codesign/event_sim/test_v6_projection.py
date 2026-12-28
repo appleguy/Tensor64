@@ -1,0 +1,102 @@
+"""Ownership, hidden work and A8/A12 calibration coverage."""
+from unittest import TestCase
+from . import v6_projection as p
+from .v6_stream_price import PINS
+
+
+def fixture(impl="t"):
+    body={"evidence":"MEASURED-PHYS","rom_zhash":PINS["v6-body-scale"]}
+    body["details"]={k:{"prep":dict(act=20,setup=6)} for k in ("q2b10","k10b1","o")}
+    body["clocks"]={k:{"s":dict(bytes=p.Q4,idle=5000,work_delta=4)} for k in body["details"]}
+    rsp=impl in ("rsp","a12")
+    target=impl if rsp else "q8"
+    v=dict(idle=8090,work_delta=18,bytes=p.V8,act=19,setup=7)
+    cal=dict(evidence="MEASURED-PHYS",rom_zhash=PINS["v6-value-"+target],
+             clocks={"regular" if rsp else impl:v})
+    return p.calibration(body,value=cal,impl=impl)
+
+
+def calendar(layer=0,n=1,l=1,impl="t",**options):
+    host=dict(norm=15,rope_and_kv=7,router=33,residual_norm=20)
+    return p.projection(fixture(impl),layer,lambda size:(4,size//8,9),
+            n,l,[7*l,6*l,4*l],host,emit=True,**options)
+
+
+class Schedule(TestCase):
+    def test_physical_owners_and_pages(self):
+        plan=p.plan()
+        self.assertEqual(plan["starts"][0],0x1900000)
+        self.assertEqual(plan["requests"],dict(q=172,k=60,v=68,o=172))
+        self.assertEqual(p.parts(0)[14][2],((0x2500000,p.Q4),))
+        intervals=[]
+        for layer in range(12):
+            for role,b,parts in p.parts(layer):
+                size=p.V8 if role=="v" else p.Q4
+                self.assertEqual(sum(k for _,k in parts),size)
+                self.assertEqual(parts[0][0]+size,parts[-1][0]+parts[-1][1])
+                for a,k in parts:
+                    self.assertLessEqual(k,65536)
+                    self.assertEqual(a//p.PAGE,(a+k-1)//p.PAGE)
+                    self.assertGreaterEqual(a,p.RETAIN_END)
+                    self.assertTrue(a+k<=p.PROGRAM[0] or a>=p.AFTER_PROGRAM)
+                    self.assertLessEqual(a+k,p.END)
+                    intervals.append((a,a+k))
+        intervals.sort()
+        self.assertTrue(all(a[1]<=b[0] for a,b in zip(intervals,intervals[1:])))
+        self.assertEqual(sum(hi-lo for lo,hi in plan["extents"]),12054528)
+        bad=list(p.mapping())
+        bad[-1]+=4096
+        with self.assertRaises(ValueError):
+            p.plan(tuple(bad))
+
+    def test_single_active_read_and_tiled_join(self):
+        for slots in range(1,5):
+            for ordered in (False,True):
+                for lift in (False,True):
+                    v=calendar(layer=2,n=4,l=1,slots=slots,lift=lift,long_first=ordered)
+                    self.assertEqual(v["count"],sum(v["wall"].values()))
+                    s=v["stats"]
+                    self.assertEqual(s["pi_bytes"],p.LAYER-lift*p.Q4)
+                    self.assertEqual(s["attn4_calls"],40)
+                    self.assertEqual(s["attn8_calls"],16)
+                    self.assertEqual(s["pi_wire"],v["wall"]["pi_exposed"]+s["pi_hidden"])
+                    for who in ("cpu","rsp","pi"):
+                        busy=sorted((a,b) for a,b,resources,_ in v["spans"] if who in resources)
+                        self.assertTrue(all(a[1]<=b[0] for a,b in zip(busy,busy[1:])))
+                    if slots==1:
+                        # Host normalization and reader work may overlap a
+                        # first fill. The single slot cannot carry a consumer.
+                        self.assertEqual(s["paired_body_delta"],0)
+                        self.assertEqual(s["partial_body_overlap"],0)
+                    self.assertEqual(v["wall"]["attn8"],16*8090+s["v_paired"]*18)
+                    self.assertLessEqual(s["v_paired"],3)
+
+    def test_last_query_still_appends_every_kv(self):
+        a=calendar(layer=11,n=32,l=0,impl="a12")
+        self.assertEqual(a["stats"]["pi_bytes"],4*(p.Q4+p.V8))
+        self.assertEqual(a["wall"]["rope_and_kv"],7*32)
+        self.assertEqual(a["wall"]["body_prepare"],(19+20)*32)
+        self.assertEqual(a["wall"]["body_setup"],6+7)
+        self.assertEqual(a["wall"]["router"],0)
+        self.assertEqual(a["wall"]["av"],0)
+        with self.assertRaises(ValueError):
+            calendar(l=0,lift=True)
+
+    def test_input_preparation_is_per_vector_and_switch_per_phase(self):
+        for impl in ("rsp","a12","t"):
+            a=calendar(layer=10,n=21,l=21,impl=impl)
+            r=impl!="t"
+            self.assertEqual(a["wall"]["body_prepare"],21*(40+r*19))
+            self.assertEqual(a["wall"]["body_setup"],6+r*13)
+            self.assertEqual(a["stats"]["attn8_calls"],21*4)
+            self.assertEqual(a["stats"]["attn4_calls"],21*28)
+            self.assertEqual(a["stats"]["pi_bytes"],p.LAYER)
+            self.assertIn("K1", " ".join(i[3] for i in a["spans"]))
+            self.assertEqual(sum("rsp" in resources and " V" in label
+                                for _,_,resources,label in a["spans"]),r*84)
+        serial=calendar(block_wire=True)
+        self.assertEqual(serial["stats"]["paired_body_delta"],0)
+        self.assertEqual(serial["stats"]["pi_hidden"],0)
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24

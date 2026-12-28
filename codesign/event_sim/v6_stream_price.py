@@ -23,6 +23,7 @@ PINS = {
     "v6-body-scale": "04a5986f8d0659a9893b50b2785f7b2e08501950f240b006de796fea84030302",
     "v6-value-q8": "7801eeab49a3a0ec5c43e628d0423b0e69a0743eec213e75b292f0e176bf340b",
     "v6-value-rsp": "806a69067847fb7faca8e5a3d00b9a8319d9cbae52727a8fe2a5c71c635b110b",
+    "v6-value-a12": "42766ff24166abad0aa7db447f0b1749ec2a5859a28f3d3d49d81aebc83f9e04",
 }
 PAIRS = ((0,1),(3,2),(5,4),(6,7))
 
@@ -440,11 +441,13 @@ def value_panel(r):
                       "resident band. No SP. PI samples at start and end do not locate the completion edge.")
 
 
-def rsp_value_panel(r):
+def rsp_value_panel(r, *, a12=False):
     """Matched active minus idle work only. Retain the first pair for the cold check."""
-    if (r["terminal"]!="V6R,END,mode=image_c,cases=16,errors=0,restored=1"
+    prefix,expected=("V6A","v6a12val") if a12 else ("V6R","v6vrsp28")
+    if (r["terminal"]!=prefix+",END,mode=image_c,cases=16,errors=0,restored=1"
+            or r["boot"]["build"]!=expected
             or len(r["cases"])!=16 or len(r["profiles"])!=16):
-        raise ValueError("require complete V6R")
+        raise ValueError("require complete "+prefix)
     rows=r["cases"]
     details,clocks,metrics={},{},{}
     for index,name in enumerate(("regular","edge")):
@@ -480,15 +483,15 @@ def rsp_value_panel(r):
         metrics[name+"_idle_48_ms"]=48*clock["idle"]/C
         metrics[name+"_activation_12_ms"]=12*clock["act"]/C
     return dict(cases=rows,details=details,metrics=metrics,clocks=clocks,
-                estimator="IAAI AI IA per fixture. Omit only the cold pair from steady medians.",
-                scope="Q8_0 weights, group-32 Q8 input and ordered FP32 reduction. Work includes "
+                estimator="IAAI AIIA per fixture. Omit only the cold pair from steady medians.",
+                scope="Q8_0 weights, group-32 "+("A12" if a12 else "A8")+" input and ordered FP32 reduction. Work includes "
                       "SP traffic. Activation per vector and IMEM per phase switch are outside work.")
 
 
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-value-rsp":
-        result=rsp_value_panel(r)
+    if mode in ("v6-value-rsp","v6-value-a12"):
+        result=rsp_value_panel(r,a12=mode=="v6-value-a12")
     elif mode=="v6-value-q8":
         result=value_panel(r)
     elif mode=="v6-body-scale":

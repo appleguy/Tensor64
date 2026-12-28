@@ -31,6 +31,7 @@ from .v6_consumer_pair import N as PAIRED_LENGTHS
 from .v6_packed_experts import LAYOUT
 from .v6_weight_layout import PAGE, SECTOR, ceil_bytes
 from .v6_runtime_memory import ownership
+from . import v6_projection as projection
 
 MS = TICK_HZ // 1000
 BATCHES = (*traffic.BATCHES, "full")
@@ -104,8 +105,7 @@ def workspace(rows):
 
 
 def _bands(bundle, offline, gate_layout):
-    # Only affine expert Q4 uses the expanded layout. Q/K/O retain native
-    # matrices and FP32 inputs. Q6 transpose retains its original byte count.
+    # Expert bands only. Projection packets are handled by the body calendar.
     block = 148 if offline else 144
     dn6 = bundle == 764928
     if not dn6 and bundle != 663552:
@@ -366,7 +366,26 @@ class _Clock:
                     self.stats["extra_carries"] += 1
                     self.stats["extra_hidden"] += min(unit*rows+delta, self.m.pi(size)[1])
                 index += 1
-            self.charge(role, unit*rows)
+            # V6M is an idle-PI, two-row invocation with a single prime and
+            # drain. Finish any carried read first, including the join. Do
+            # not count rows preceding that fence as a reusable idle pair.
+            pair=self.m.pair_clocks.get(role)
+            if pair and rows>=2:
+                first=min(rows,max(1,ceil((self.m.pi(size)[1]-delta)/unit))) if carried else 0
+                pairs=(rows-first)//2
+                if pairs:
+                    if carried and first*unit+delta<self.m.pi(size)[1]:
+                        raise ValueError("paired consumer launched before PI join")
+                    self.stats[role+"_idle_pairs"]+=pairs
+                    self.stats["pair_weight_bytes_saved"]+=pair["removed"]*pairs
+                    self.stats["pair_wall_delta"]+=pairs*(pair["price"]-2*unit)
+                    self.charge(role,pair["price"]*pairs)
+                    rows_charged=rows-2*pairs
+                else:
+                    rows_charged=rows
+            else:
+                rows_charged=rows
+            self.charge(role, unit*rows_charged)
             count -= rows
             if expert:
                 self.poll("join" if carried else "consume")
@@ -412,7 +431,8 @@ class _Model:
 
     def __init__(self, discovery, donor, costs, offline, line_rates, paired, gate_layout,
                  bank_savings=None, first_down=False, stream_panel=None, head_panel=None,
-                 bank="d", last_only=False, advance=False):
+                 bank="d", last_only=False, advance=False, *, projection_clock=None,
+                 signed_panel=None, signed_bank="d", pair_panel=None, pair_mode="reuse"):
         service = next(d for d in discovery["services"] if d["name"] == donor)
         self.gaps, self.reads = discovery["gaps"], discovery["reads"]
         self.visibility = service["visibility"]
@@ -423,6 +443,8 @@ class _Model:
         self.paired = dict(paired["clocks"]) if paired else {}
         self.last_only = last_only
         self.advance = advance
+        self.projection_clock=projection_clock
+        self.pair_clocks={}
         self.stream_bank = bank if stream_panel else None
         self.head = tied.project(head_panel, base=CART["head"][0]) if head_panel else None
         if self.head and (not offline or self.head["stats"]["end"] > CART["head"][1]):
@@ -472,6 +494,21 @@ class _Model:
                 if name != "up4":
                     self.cost[("gup4" if name == "gate4" else name)+"_act"] = setup["act"]
             self.traffic["up4"] = self.traffic["gate4"]
+        if signed_panel:
+            if not stream_panel or signed_bank not in ("s","d"):
+                raise ValueError("signed down clocks require the packet plan")
+            projection.panel(signed_panel,"v6-signed-pi")
+            sample=signed_panel["clocks"]["dn6"][signed_bank]
+            prep=signed_panel["details"]["dn6/signed"]["prep"]
+            self.cost.update(dn6=round(sample["idle"]),dn6_act=prep["act"],dn6_setup=prep["setup"])
+            self.paired["dn6"]=dict(sample,work_delta=round(sample["work_delta"]))
+        if pair_panel:
+            projection.panel(pair_panel,"v6-prefill-pair")
+            if not stream_panel or bank!="d" or pair_mode not in ("serial","reuse"):
+                raise ValueError("two-row priming needs two Q4 banks")
+            for role in ("gate4","up4","dn4"):
+                self.pair_clocks[role]=dict(price=pair_panel["clocks"][role][pair_mode],
+                        removed=pair_panel["metrics"][role+"_weight_bytes_removed"] if pair_mode=="reuse" else 0)
         self.reuse_head = "dn6" in costs and "head6" in costs
         self.repack = Counter() if offline else Counter(
             {role:self.cost[role+"_repack"] for role in ROLES})
@@ -630,6 +667,16 @@ def _resources(c):
                   cpu_control=sum(w[k] for k in ("pi_host", "publish", "poll", "host_gap",
                                                    "idle_wait", "idle_read")),
                   mixed_projection=w["attn4"]+w["attn8"], paired_delta=w["paired_work_delta"])
+    if c.m.projection_clock:
+        out["cpu_body"]+=w["body_prepare"]+w["body_setup"]
+        out["rsp_launches"]+=s["attn4_calls"]*24
+        out["sp_in_bytes"]+=s["attn4_calls"]*(24*1152+3*528)
+        out["sp_out_bytes"]+=s["attn4_calls"]*24*64
+        if c.m.projection_clock["value"] in ("rsp","a12"):
+            out["rsp_launches"]+=s["attn8_calls"]*24
+            out["sp_in_bytes"]+=s["attn8_calls"]*(24*2048+3*512)
+            out["sp_out_bytes"]+=s["attn8_calls"]*24*256
+    out["sp_in_bytes"]-=s["pair_weight_bytes_saved"]
     for role in (c.m.gate, "up4", "dn4", "dn6", "head6"):
         calls = s[role+"_calls"]
         if role=="head6" and c.m.head:
@@ -705,11 +752,20 @@ def _turn(ids, program, reader, model, mode):
                     c.stats["embedding_reads"] += 1
                 c.charge("embed", model.cost["embed"])
         live_rows = sum(counts)//TOP
-        before, after = model.dense(layer, rows, mode == "staged", live_rows)
-        include(before)
-        for i, term in enumerate(("qk", "soft", "av")):
-            c.charge(term, reader[stop][i]-reader[stop-live_rows][i])
-        include(after)
+        if model.projection_clock:
+            p=model.cost
+            host=dict(norm=p["norm"],rope_and_kv=p["rope_kv"],residual_norm=p["residual_norm"],router=p["router"])
+            prices=[reader[stop][i]-reader[stop-live_rows][i] for i in range(3)]
+            proj=projection.projection(model.projection_clock,layer,model.pi,rows,live_rows,prices,host)
+            for term,ticks in proj["wall"].items():
+                c.charge({"softmax":"soft","rope_and_kv":"rope_kv"}.get(term,term),ticks)
+            c.stats.update(proj["stats"])
+        else:
+            before, after = model.dense(layer, rows, mode == "staged", live_rows)
+            include(before)
+            for i, term in enumerate(("qk", "soft", "av")):
+                c.charge(term, reader[stop][i]-reader[stop-live_rows][i])
+            include(after)
         if counts:
             include(model.experts(bands, counts, cursor % 64, mode))
         cursor += 6*len(counts)
@@ -719,10 +775,11 @@ def _turn(ids, program, reader, model, mode):
     c.stats["inflight_max"] = peak
     rows = len(ids)
     tiles = len(program)//LAYERS
-    expected = 5040*rows + 11796480*tiles + c.stats["sd_bytes"] + 20160000
+    body_bytes=projection.LAYER*LAYERS if model.projection_clock else 11796480
+    expected = 5040*rows + body_bytes*tiles + c.stats["sd_bytes"] + 20160000
     visits = rows*LAYERS
     if model.last_only:
-        expected -= (tiles-1)*12*55296
+        expected -= (tiles-1)*12*(2*projection.Q4 if model.projection_clock else 55296)
         visits -= rows-1
     expected_bands = model.head["stats"]["requests"] if model.head else HEAD_BANDS
     if (c.now != sum(c.wall.values()) or c.stats["pi_bytes"] != expected
@@ -760,14 +817,14 @@ def _summary(rows):
 
 def _run(prompts, routes, layout, physical, costs, discovery, batches, donors,
          offline, line_rates, paired, gate_layout, bank_savings, first_down,
-         stream_panel=None, head_panel=None, bank="d", last_only=False, advance=False):
+         stream_panel=None, head_panel=None, bank="d", last_only=False, advance=False, **options):
     max_rows = max(map(len, prompts.values()))
     reader = _reader(physical, max_rows)
     if gate_layout is None:
         gate_layout = "gate16" if offline and paired else "pair8"
     modes = (*MODES, "staged") if paired else MODES
     models = {d:_Model(discovery, d, costs, offline, line_rates, paired, gate_layout,
-                       bank_savings, first_down, stream_panel, head_panel, bank, last_only, advance)
+                       bank_savings, first_down, stream_panel, head_panel, bank, last_only, advance, **options)
               for d in donors}
     summary, turns, memory = {}, {}, {}
     for batch in batches:
@@ -788,7 +845,8 @@ def _run(prompts, routes, layout, physical, costs, discovery, batches, donors,
             panel = turns[key][donor].values()
             summary[key][donor] = {mode:_summary([r[mode] for r in panel]) for mode in modes}
     result = dict(evidence="SIM-CONDITIONAL", hz=TICK_HZ, offline=offline,
-                cart=dict(attention=LAYOUT, prefill_slots=SCRATCH_SPANS),
+                cart=dict(attention=options["projection_clock"]["placement"] if options.get("projection_clock")
+                          else LAYOUT, prefill_slots=SCRATCH_SPANS),
                 gate_layout=gate_layout, paired=bool(paired),
                 paired_rom=paired.get("rom_zhash") if paired else None,
                 line_rates=line_rates, memory=memory, summary=summary, turns=turns,
@@ -815,6 +873,16 @@ def _run(prompts, routes, layout, physical, costs, discovery, batches, donors,
         result["head"] = models[donors[0]].head
         result["limits"].append("Projected 104-row stream includes winner and all PI. PI wire and hidden counters exclude that stream.")
     result["last_only"] = last_only
+    result["projection"]=options.get("projection_clock")
+    if result["projection"]:
+        result["limits"].append("Exact Q4 V6D band clocks and ordered V "+result["projection"]["value"]+
+                                ". At unmatched lengths apply no active delta. CPU dispatch held through consumer.")
+    if options.get("signed_panel"):
+        result["signed_rom"]=options["signed_panel"]["rom_zhash"]
+        result["signed_bank"]=options.get("signed_bank","d")
+    if options.get("pair_panel"):
+        result["pair_rom"]=options["pair_panel"]["rom_zhash"]
+        result["pair_mode"]=options.get("pair_mode","reuse")
     result["advance"] = advance
     if bank_savings:
         result["bank_savings"] = dict(bank_savings)
@@ -832,17 +900,17 @@ def _run(prompts, routes, layout, physical, costs, discovery, batches, donors,
 def schedule(prompt_ids, groups, layout, physical, costs, *, discovery,
              batch=32, donors=DONORS, offline=False, line_rates=False, paired=None,
              gate_layout=None, bank_savings=None, first_down=False, stream_panel=None,
-             head_panel=None, bank="d", last_only=False, advance=False):
+             head_panel=None, bank="d", last_only=False, advance=False, **options):
     """Single prompt. Same schema as broad64 with the single turn named prompt."""
     return _run({"prompt":prompt_ids}, {"prompt":groups}, layout, physical, costs,
                 discovery, (batch,), donors, offline, line_rates, paired, gate_layout,
-                bank_savings, first_down, stream_panel, head_panel, bank, last_only, advance)
+                bank_savings, first_down, stream_panel, head_panel, bank, last_only, advance, **options)
 
 
 def broad64(tape, trace, layout, physical, costs, *, discovery, batches=BATCHES,
             donors=DONORS, offline=False, line_rates=False, paired=None, gate_layout=None,
             bank_savings=None, first_down=False, stream_panel=None, head_panel=None,
-            bank="d", last_only=False, advance=False):
+            bank="d", last_only=False, advance=False, **options):
     """Text streams as in v6_prefill_traffic. Pass the attention score and V6C costs.
 
     offline=True stores expert Q4 at 148 bytes, pretransposes Q6 and removes
@@ -858,7 +926,7 @@ def broad64(tape, trace, layout, physical, costs, *, discovery, batches=BATCHES,
         raise ValueError("expected all 64 Broad64 turns")
     return _run(prompts, traffic.read_step_zero(trace, prompts), layout, physical,
                 costs, discovery, batches, donors, offline, line_rates, paired, gate_layout,
-                bank_savings, first_down, stream_panel, head_panel, bank, last_only, advance)
+                bank_savings, first_down, stream_panel, head_panel, bank, last_only, advance, **options)
 
 
 # Author · sd_recovery · Codex GPT-6 · 01a2b64e-7ed9-7473-a979-2f4342a0c472 · trial-dlq.12.45.24.4

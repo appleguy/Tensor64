@@ -38,6 +38,8 @@ def bind(prefill,decode,key,*,batch="32",policy="staged",deltas=None):
     lengths=decode["lengths"]
     names=[v["id"] for v in lengths]
     if (prefill.get("reader","pc") != decode.get("reader","pc")
+            or prefill.get("projection")!=decode.get("projection")
+            or prefill.get("signed_rom")!=decode.get("signed_rom")
             or len(names)!=64 or len(set(names))!=64 or set(prompts)!=set(names)
             or prefill["stream_rom"]!=decode["stream_rom"] or not prefill["head"]
             or prefill["head"]["count"]!=arm["heads"]["104"]["count"]
@@ -93,7 +95,7 @@ def summarize(turns):
 def service(arm):
     """Resource floors conditional on fixed bytes and specified sustained rates."""
     means=arm["means"]
-    pi=11796480+5040+means["pi_bytes"]+arm["heads"]["104"]["stats"]["pi_bytes"]
+    pi=means.get("body_bytes",11796480)+5040+means["pi_bytes"]+arm["heads"]["104"]["stats"]["pi_bytes"]
     sd=512*(means["demand_sectors"]+means["early_sectors"])
     result=dict(pi_bytes=pi,sd_bytes=sd)
     for name,b,rate in (("pi",pi,51.10),("sd",sd,23.11)):

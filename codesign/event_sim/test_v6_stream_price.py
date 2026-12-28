@@ -70,6 +70,12 @@ class Stream(unittest.TestCase):
         self.assertEqual(score["details"]["edge"]["pairs"][0]["ids"],[9,8])
         self.assertFalse(score["details"]["regular"]["pairs"][0]["included"])
         self.assertEqual(score["clocks"]["edge"]["act"],r["prep"]["edge"]["act"])
+        with self.assertRaises(ValueError):
+            rsp_value_panel(r,a12=True)
+        a12=receipt().replace(b"V6R,",b"V6A,").replace(b"v6vrsp28",b"v6a12val")
+        alt=rsp_value_panel(runner.logs.verify("v6-value-a12",a12),a12=True)
+        self.assertEqual(alt["metrics"],score["metrics"])
+        self.assertIn("A12",alt["scope"])
         r["cases"][3]["stamp"]["work_start"]+=1
         with self.assertRaises(ValueError):
             rsp_value_panel(r)

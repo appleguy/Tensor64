@@ -115,11 +115,20 @@ def main():
     parser.add_argument("--expert", type=Path)
     parser.add_argument("--routes", type=Path, help="Free STEP routes for all 64 original prompt IDs")
     parser.add_argument("--lengths", type=Path, help="Corresponding generated lengths and stop reasons")
-    parser.add_argument("--reader", choices=("pc","native","packet","body"), default="pc")
+    parser.add_argument("--reader", choices=("pc","native","packet","body","value","a12"), default="pc")
     parser.add_argument("--release", choices=("logical","d-complete"), default="logical")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--paired", type=Path)
     parser.add_argument("--active", type=Path, help="Paired V6B single and dual bank packet measurements")
+    parser.add_argument("--body", type=Path, help="Use V6D expanded Q/K/O with ordered V")
+    parser.add_argument("--scale", choices=("w","s"), default="s")
+    parser.add_argument("--value", type=Path, help="Matched V6V, V6R or V6A work and PI samples")
+    parser.add_argument("--impl", choices=("c","t","rsp","a12"), default="t")
+    parser.add_argument("--long-first", action="store_true", help="Issue the larger part of a cut band first")
+    parser.add_argument("--signed", type=Path, help="V6X signed down activation and setup and prefill work")
+    parser.add_argument("--signed-bank", choices=("s","d"), default="d")
+    parser.add_argument("--pair", type=Path, help="Matched PI-idle V6M dual Q4 prompt pairs")
+    parser.add_argument("--pair-mode", choices=("serial","reuse"), default="reuse")
     parser.add_argument("--head", type=Path, help="V6H dual stream with shared tied embedding mapping")
     parser.add_argument("--detail", type=Path, help="Native expert b01 trace bound to the selected ledger")
     parser.add_argument("--bank", choices=("s","d"), default="s")
@@ -140,6 +149,28 @@ def main():
     packet = inputs(directory, args.job, line_rates=args.line_rates, paired=args.paired,
                     routes=args.routes, lengths=args.lengths)
     packet["reader"]=args.reader
+    if (args.value or args.long_first or args.reader in ("value","a12")) and not args.body:
+        parser.error("ordered V or split issue needs a complete body plan")
+    expected={"value":"rsp","a12":"a12"}.get(args.reader)
+    if expected!=(args.impl if args.impl in ("rsp","a12") else None) or (expected and not args.value):
+        parser.error("RSP V needs its own clock and activation routes")
+    if args.body:
+        from .v6_projection import calibration
+        if args.reader not in ("body","value","a12") or not args.active:
+            parser.error("V6D requires its matching free body routes and V6B ledger")
+        packet["projection_clock"]=calibration(read(args.body),args.scale,
+                     read(args.value) if args.value else None,args.impl if args.value else None,
+                     long_first=args.long_first)
+    if args.signed:
+        if not args.active:
+            parser.error("signed packets require the measured expert clock")
+        packet["signed_panel"]=read(args.signed)
+        if args.job=="prefill":
+            packet["signed_bank"]=args.signed_bank
+    if args.pair:
+        if args.job!="prefill" or args.bank!="d":
+            parser.error("choose PI-idle row pairing for a dual-bank prompt")
+        packet.update(pair_panel=read(args.pair),pair_mode=args.pair_mode)
     if args.job=="decode":
         packet["release"]=args.release
     if (args.banks or args.first_down or args.batch or args.last_only or args.advance) and args.job!="prefill":

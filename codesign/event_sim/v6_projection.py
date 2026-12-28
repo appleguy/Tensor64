@@ -1,0 +1,278 @@
+"""Physical ownership and a common causal clock for V8 Q4_K Q/K/O and Q8_0 V.
+
+An input vector is prepared once for Q and K, once again after attention
+for O. V sees the normalized FP32 input. A ready time never retires a PI
+lease on its own: the CPU must also perform its priced join.
+"""
+from collections import Counter
+from functools import lru_cache
+from math import ceil
+
+from .pi_cuts import pi_cuts
+from .v6_stream_price import PINS
+
+START = 0x01980000  # virtual origin for band phase, never an issued address
+RETAIN_END = 0x01900000
+PROGRAM = (0x01967000,0x019E7000)
+AFTER_PROGRAM = 0x019E7400
+K2 = 0x02500000
+END = 0x02530000
+PAGE = 131072
+Q4 = 64*3*148
+V8 = 64*24*34
+ROWS = (("q",12), ("k",4), ("v",4), ("o",12))
+LAYER = 28*Q4+4*V8
+SHAPES = {(2,"q",10):"q2b10",(10,"k",1):"k10b1"}
+PRIOR_V = 64*768//32*583//2
+CLOCKS = ("qk","softmax","av")
+
+
+def panel(data, target):
+    if data.get("rom_zhash")!=PINS[target] or data.get("evidence")!="MEASURED-PHYS":
+        raise ValueError("expected physical "+target)
+    return data
+
+
+def mapping(start=START):
+    """Pad only when the first Q band itself would straddle the page seam."""
+    base=start
+    offsets=[]
+    for _ in range(12):
+        if base%PAGE+Q4>PAGE:
+            base+=PAGE-base%PAGE
+        offsets.append(base)
+        base+=LAYER
+    if start < START or start%512 or base>END:
+        raise ValueError("expanded body crosses retention, guard or prefix ownership")
+    return tuple(offsets)
+
+
+@lru_cache(None)
+def parts(layer, bases=mapping()):
+    """No single LEN crosses a 128 KiB page or another owner's bytes."""
+    base=bases[layer]
+    spans=[]
+    for role,n in ROWS:
+        size=V8 if role=="v" else Q4
+        for band in range(n):
+            # Keep the controller resident. The bottom 14 bands move by
+            # exactly four pages. K2 is the sole out-of-order whole band.
+            source=base
+            if layer==0 and (role=="q" or role=="k" and band<2):
+                source-=START-RETAIN_END
+            elif layer==0 and role=="k" and band==2:
+                source=K2
+            pieces=tuple(pi_cuts(source,size,PAGE,cap=65536))
+            if (sum(k for _,k in pieces)!=size or any(a%8 or k%8 or
+                        a//PAGE!=(a+k-1)//PAGE for a,k in pieces)):
+                raise ValueError("bad projection packet")
+            spans.append((role,band,pieces))
+            base+=size
+    if base!=bases[layer]+LAYER or len(spans[0][2])!=1:
+        raise ValueError("first Q is not a valid lifted band")
+    return tuple(spans)
+
+
+def plan(bases=mapping()):
+    if (len(bases)!=12 or bases[0]<START or bases[-1]+LAYER>END or
+            any(b%512 for b in bases) or any(a+LAYER>b for a,b in zip(bases,bases[1:]))):
+        raise ValueError("bad body placement")
+    counts=Counter()
+    starts=[]
+    intervals=[]
+    for layer in range(12):
+        starts.append(parts(layer,bases)[0][2][0][0])
+        for role,_,pieces in parts(layer,bases):
+            counts[role]+=len(pieces)
+            intervals.extend((a,a+n) for a,n in pieces)
+    extents=[]
+    for lo,hi in sorted(intervals):
+        if (lo<RETAIN_END or hi>END or lo<AFTER_PROGRAM and hi>PROGRAM[0] or
+                extents and lo<extents[-1][1]):
+            raise ValueError("overlap with another packet, program, retained or lazy prefix")
+        if extents and lo==extents[-1][1]:
+            extents[-1][1]=hi
+        else:
+            extents.append([lo,hi])
+    if sum(b-a for a,b in extents)!=12*LAYER:
+        raise ValueError("incomplete expanded layout")
+    return dict(starts=starts,virtual_bases=list(bases),extents=extents,
+                program=list(PROGRAM),k2=K2,end=extents[-1][1],bytes=12*LAYER,
+                slack_after=END-extents[-1][1],requests=dict(counts),
+                holes=extents[-1][1]-starts[0]-(AFTER_PROGRAM-PROGRAM[0])-12*LAYER)
+
+
+def calibration(body, scale="s", value=None, impl=None, bases=None, *, long_first=False):
+    if scale not in ("s","w"):
+        raise ValueError("unknown body precision")
+    panel(body,"v6-body-scale")
+    clocks={k:dict(body["clocks"][k][scale]) for k in ("q2b10","k10b1","o")}
+    prep=body["details"]
+    # Cold-start serial service at the linked per-group prior. No measured
+    # transfer delta is applied to V unless its exact reader is selected.
+    v=dict(idle=PRIOR_V, work_delta=0, bytes=V8)
+    if value is not None:
+        if impl in ("rsp","a12"):
+            panel(value,"v6-value-"+impl)
+            v=dict(value["clocks"]["regular"])
+        else:
+            panel(value,"v6-value-q8")
+            v=dict(value["clocks"][impl])
+    elif impl is not None:
+        raise ValueError("missing V calibration")
+    clocks["v"]=v
+    for name,clock in clocks.items():
+        if clock["bytes"]!=(V8 if name=="v" else Q4):
+            raise ValueError("wrong matched issue length")
+    return dict(clocks=clocks,scale=scale,setup=prep["q2b10"]["prep"]["setup"],
+                qk_act=prep["q2b10"]["prep"]["act"],o_act=prep["o"]["prep"]["act"],
+                placement=plan(mapping() if bases is None else tuple(bases)),
+                value=impl or "linked-583",value_rom=value and value["rom_zhash"],
+                long_first=long_first,body_rom=body["rom_zhash"])
+
+
+def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=False,
+               emit=False, long_first=None, block_wire=False):
+    """At most one issued PI. Poll only at CPU boundaries. Full bands fence reuse.
+
+    During prefill each weight band serves all active rows. Q and O can
+    skip non-final rows of the last layer, while K and V always serve all.
+    An unmatched partial carry transfers no measured interference credit.
+    """
+    if not 1<=slots<=4 or not 0<=qrows<=rows or rows<1 or len(attention)!=3:
+        raise ValueError("invalid projection request")
+    if (lift and not qrows) or (not qrows and any(attention)):
+        raise ValueError("missing live query")
+    tasks=[]
+    if long_first is None:
+        long_first=cal.get("long_first",False)
+    use_rsp=cal["value"] in ("rsp","a12")
+    for role,band,pieces in parts(layer,tuple(cal["placement"]["virtual_bases"])):
+        n=qrows if role in ("q","o") else rows
+        if n:
+            pieces=tuple(sorted(pieces,key=lambda x:-x[1])) if long_first else pieces
+            tasks.append((role,band,pieces,n))
+    wall=Counter()
+    stats=Counter()
+    spans=[]
+    waits=[]
+    now=0
+    # next piece to issue and number of fully joined bands
+    first=0
+    issued=ready=int(lift)
+    current=None
+    k=0
+    def mark(a,b,who,label):
+        if emit and b>a:
+            spans.append([a,b,list(who),f"L{layer} {label}"])
+    def cpu(term,ticks,label,who=("cpu",)):
+        nonlocal now
+        if not ticks:
+            return
+        wall[term]+=ticks
+        mark(now,now+ticks,who,label)
+        now+=ticks
+    def issue():
+        nonlocal issued,current,k
+        if current is not None or issued>=len(tasks) or issued>=first+slots:
+            return
+        role,b,seq,_=tasks[issued]
+        a,n=seq[k]
+        lead,wire,join=pi(n)
+        offset=a-min(src for src,_ in seq)
+        name=f"{role.upper()}{b} part {k+1}/{len(seq)} · slot {issued%slots}+{offset} · {n} B"
+        cpu("pi_host",lead,name+" issue",("cpu","pi"))
+        current=(now,now+wire,join,n,name,issued)
+        mark(now,now+wire,("pi",),name+" transfer")
+        stats["pi_wire"]+=wire
+        stats["pi_reads"]+=1
+        stats["pi_bytes"]+=n
+        k+=1
+        if k==len(seq):
+            issued+=1
+            k=0
+    def join():
+        nonlocal current,now,ready
+        _,end,fee,n,name,index=current
+        if now<end:
+            if emit:
+                waits.append(dict(start=now,end=end,resource="cpu",state="blocked",blocked_by="pi",
+                        task=f"L{layer} {name}",cause="Outstanding source read",release=end+fee,
+                        confidence="modeled issue and observed join gate"))
+            wall["pi_exposed"]+=end-now
+            now=end
+        cpu("pi_host",fee,name+" join",("cpu","pi"))
+        if index!=ready:
+            raise ValueError("noncontiguous PI release")
+        if issued>index:
+            ready+=1
+        current=None
+    def dispatch():
+        if current is not None and current[1]<=now:
+            join()
+        issue()
+        if current is not None and block_wire:
+            join()
+    def host_stage(term,cost,label):
+        if cost:
+            dispatch()
+            cpu(term,cost,label)
+    host_stage("norm",rows*host["norm"],"normalize")
+    host_stage("body_setup",cal["setup"],"Q4 image setup")
+    host_stage("body_prepare",rows*cal["qk_act"],"shared Q/K preparation")
+    def attend():
+        host_stage("rope_and_kv",rows*host["rope_and_kv"],"RoPE and FP16 K/V append")
+        for role,cost in zip(CLOCKS,attention):
+            host_stage(role,cost,role)
+        if qrows:
+            host_stage("body_prepare",qrows*cal["o_act"],"O preparation")
+    for i,(role,band,pieces,n) in enumerate(tasks):
+        if role=="o" and band==0:
+            attend()
+            if use_rsp:
+                host_stage("body_setup",cal["setup"],"restore Q4 for O")
+        if use_rsp and role=="v" and band==0:
+            host_stage("body_setup",cal["clocks"]["v"]["setup"],"Q8 image setup")
+            host_stage("body_prepare",rows*cal["clocks"]["v"]["act"],"prepare grouped V inputs")
+        while ready<=i:
+            issue()
+            if current is None:
+                raise ValueError("blocked without an issuable source")
+            join()
+        key="v" if role=="v" else SHAPES.get((layer,role,band),"o")
+        clock=cal["clocks"][key]
+        unit=round(clock["idle"])
+        stats["attn8_calls" if role=="v" else "attn4_calls"]+=n
+        for r in range(n):
+            dispatch()
+            cost=unit
+            if current and current[1]>now:
+                if current[0]==now and current[3]==clock["bytes"]:
+                    cost+=round(clock["work_delta"])
+                    stats[key+"_paired"]+=1
+                    stats["paired_body_delta"]+=cost-unit
+                else:
+                    stats["partial_body_overlap"]+=1
+            note=f"{role.upper()}{band} × row {r} · slot {i%slots}"
+            if role=="v" and use_rsp:
+                cpu("attn8",cost,note+(" A12" if cal["value"]=="a12" else " A8")+
+                    " activation and FP32 reduce",("cpu","rsp"))
+            elif role=="v":
+                cpu("attn8",cost,note+" ordered FP32")
+            else:
+                cpu("attn4",cost,note+" exact Q4",("cpu","rsp"))
+        first=i+1
+    if not qrows:
+        attend()
+    if current or ready!=len(tasks):
+        raise ValueError("stale projection lease")
+    cpu("residual_norm",qrows*host["residual_norm"],"residual and norm")
+    cpu("router",qrows*host["router"],"route")
+    stats["pi_hidden"]=stats["pi_wire"]-wall["pi_exposed"]
+    if (sum(wall.values())!=now or stats["pi_hidden"]<0 or
+            stats["pi_bytes"]!=sum(sum(y for _,y in p) for _,_,p,_ in tasks)-lift*Q4):
+        raise ValueError("projection calendar does not close")
+    return dict(count=now,wall=wall,stats=stats,spans=spans,waits=waits)
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24

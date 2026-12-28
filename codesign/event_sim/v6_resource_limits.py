@@ -14,6 +14,7 @@ from statistics import fmean
 
 from . import v6_consumer_pack as packet, v6_discovery, v6_live_attention as live
 from . import v6_trace, v6_window as windows, v6_tied as tied, v6_resource_trace as trace_export
+from . import v6_projection as projection
 from .v6_stream_price import PINS
 from .pi_cuts import pi_cuts
 from .resource_dag import schedule_tasks
@@ -180,7 +181,7 @@ def raw_service(endpoints,jobs):
     return out
 
 
-def reader_programs(pi,physical):
+def reader_programs(pi,physical,body=None):
     """Create reusable calendars keyed by address phase and live length."""
     @cache
     def tasks(phase,slots,tile,lift,cpu_bound):
@@ -211,7 +212,28 @@ def reader_programs(pi,physical):
         return dict(count=s.makespan_ticks,terms=terms,cpu=resources["cpu"],rsp=resources["rsp"],
                     pi=sum(t.end-t.start for t in cuts),requests=requests,
                     spans=[[t.start,t.end,list(t.resources),t.name] for t in s.spans if t.end>t.start] if emit else [])
-    return program
+    if not body:
+        return program
+    host={name:ceil(us*MS/1000) for name,us in
+          (("norm",215),("rope_and_kv",180),("residual_norm",375),("router",2400))}
+    def transport(n):
+        return pi["launch"],wire(pi,n),pi["join"]
+    @cache
+    def packed(phase,n,mode="grouped",lift=False,slots=2,tile=64,cpu_bound=False,emit=False):
+        clocks=live.clocks(dict(attention=physical,hz=TICK_HZ),mode,n)
+        reader=[clocks[k][0] for k in projection.CLOCKS]
+        if tile not in (64,"long"):
+            raise ValueError("physical V6D needs 64-row work")
+        calendar=projection.projection(body,phase,transport,1,1,reader,host,
+                slots=slots,lift=lift,emit=emit,long_first=tile=="long",block_wire=cpu_bound)
+        terms=calendar["wall"]
+        stats=calendar["stats"]
+        return dict(count=calendar["count"],terms=terms,cpu=calendar["count"]-terms["pi_exposed"],
+                    rsp=terms["attn4"]+(terms["attn8"] if body["value"] in ("rsp","a12") else 0),
+                    pi=stats["pi_wire"],requests=stats["pi_reads"],
+                    bytes=stats["pi_bytes"],spans=calendar["spans"],waits=calendar["waits"],
+                    partial=stats["partial_body_overlap"],delta=stats["paired_body_delta"])
+    return packed
 
 
 # All policies use the same routes, calendar ownership and exact carried bytes.
@@ -230,7 +252,24 @@ POLICIES = {
 }
 
 
-def preissue(previous, layer, method, pi, mix):
+PACKET_POLICIES = {k:v for k,v in POLICIES.items()
+                   if k not in ("wide","small","combine","host_bound")}
+PACKET_POLICIES.update(one=("grouped","auto",1,64,False),
+                       long_first=("grouped","auto",2,"long",False),
+                       blocking=("grouped","auto",2,64,True))
+
+
+def policies_for(clock):
+    if not clock:
+        return POLICIES
+    if not clock.get("long_first"):
+        return PACKET_POLICIES
+    return {name if name!="long_first" else "in_order":
+            (mode,method,slots,"long" if tile==64 else 64,bound)
+            for name,(mode,method,slots,tile,bound) in PACKET_POLICIES.items()}
+
+
+def preissue(previous, layer, method, pi, mix, projection_clock=None):
     """Issue a full Q0 only when the previous layer observed HEAD and retired all PI.
 
     Price once in the preceding consumer or combine. Shifting this cost into
@@ -240,19 +279,23 @@ def preissue(previous, layer, method, pi, mix):
         return "none",0
     if previous["layer"]+1 != layer:
         raise ValueError("predecessor lost")
-    (part,) = attention_cuts(layer,64)["qkv.0.pi"]
-    assert part[1] == 27648
+    if projection_clock:
+        (part,)=projection.parts(layer,tuple(projection_clock["placement"]["virtual_bases"]))[0][2]
+    else:
+        (part,) = attention_cuts(layer,64)["qkv.0.pi"]
     fee = pi["launch"]+pi["join"]
     if method in ("auto","terminal") and previous["terminal_window"] >= fee+wire(pi,part[1]):
         return "terminal",fee
-    if method in ("auto","combine"):
+    if not projection_clock and method in ("auto","combine"):
         # Measured simultaneous wall already includes PI setup and drain.
         return "combine",mix["27648"]["joint"]["median"]-mix["cpu"]["median"]
     return "none",0
 
 
-def engine(pi, physical, service, endpoints, mix):
-    program = reader_programs(pi,physical)
+def engine(pi, physical, service, endpoints, mix, projection_clock=None):
+    program = reader_programs(pi,physical,projection_clock)
+    policies=policies_for(projection_clock)
+    q0=projection.Q4 if projection_clock else 27648
 
     @cache
     def layer_case(n,phase,mode,lift,slots,tile,host,raw):
@@ -276,10 +319,11 @@ def engine(pi, physical, service, endpoints, mix):
             sizes = tuple(j[1] for j in row["early_jobs"])
             raw = arrival(sizes)
             wrap = row["body_wrap_count"]
-            for key,(mode,method,slots,tile,bound) in POLICIES.items():
-                action,extra = preissue(previous,i,method,pi,mix)
-                args = (i%2,n,mode,action!="none",slots,tile,bound)
-                elapsed,loss,body = layer_case(n,i%2,mode,action!="none",slots,tile,bound,raw)
+            phase=i if projection_clock else i%2
+            for key,(mode,method,slots,tile,bound) in policies.items():
+                action,extra = preissue(previous,i,method,pi,mix,projection_clock)
+                args = (phase,n,mode,action!="none",slots,tile,bound)
+                elapsed,loss,body = layer_case(n,phase,mode,action!="none",slots,tile,bound,raw)
                 choices[key] += elapsed+wrap+extra
                 choices[key+"_wait"] += loss
                 if key!="hybrid":
@@ -288,15 +332,19 @@ def engine(pi, physical, service, endpoints, mix):
                 wall.update(early_publish=service.post[0]+wrap,early_poll=service.poll,
                             early_wait=loss,preissue=extra)
                 counts.update(body_cpu=body["cpu"],body_rsp=body["rsp"],
-                              body_wire=body["pi"]+int(action!="none")*wire(pi,27648),
+                              body_wire=body["pi"]+int(action!="none")*wire(pi,q0),
                               body_requests=body["requests"]+int(action!="none"),
+                              body_bytes=projection.LAYER if projection_clock else 983040,
+                              partial_body_overlap=body.get("partial",0),paired_body_delta=body.get("delta",0),
                               early_sectors=sum(sizes),early_span=raw,early_waits=int(loss>0))
+                if projection_clock and body["bytes"]+int(action!="none")*q0!=projection.LAYER:
+                    raise ValueError("preissue did not preserve body bytes")
                 counts["lift_"+action] += 1
                 if detail:
                     rich = program(*args,emit=True)
                     observed.append(dict(phase=i, ready=raw+service.visibility, raw=raw, reader=n,
                         action=action, extra=extra, post=service.post[0]+wrap, wait=loss,
-                        poll=service.poll, count=elapsed+wrap, schedule=rich,
+                        poll=service.poll, count=elapsed+wrap, schedule=rich, q0_bytes=q0,
                         edges=raw_service(endpoints,row["early_jobs"])))
             previous = row
         if sum(wall.values()) != choices["hybrid"]:
@@ -345,6 +393,8 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
         reader_start=t
         spans.append([t,t+detail["raw"],["sd_window"],f"L{i} eight SD jobs incl gaps"])
         spans.extend(shifted(detail["schedule"]["spans"],t))
+        for w in detail["schedule"].get("waits",()):
+            waits.append(dict(w,start=w["start"]+t,end=w["end"]+t,release=w["release"]+t))
         t+=detail["schedule"]["count"]
         if detail["wait"]:
             waits.append(dict(start=t,end=t+detail["wait"]+detail["poll"],resource="cpu",state="blocked",
@@ -389,7 +439,7 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
 
 
 def one_arm(result,positions,discovery,endpoints,physical,costs,paired,mix,fixed,
-            line_rates=False,expert_trace=None,head_panel=None,compute=None):
+            line_rates=False,expert_trace=None,head_panel=None,compute=None,policies=POLICIES):
     d = result["donor"]
     service = Service(**next(s for s in discovery["services"] if s["name"]==d))
     pi = dict(discovery["transport"][d])
@@ -427,7 +477,7 @@ def one_arm(result,positions,discovery,endpoints,physical,costs,paired,mix,fixed
             emb[w]=sum(pi["launch"]+wire(pi,size)+pi["join"] for _,size in pieces)
         terms.update(embedding=emb[width],fixed=common,readout=heads[width]["count"])
         reference=sum(terms.values())
-        local = {k:reference+options[k]-options["hybrid"] for k in POLICIES}
+        local = {k:reference+options[k]-options["hybrid"] for k in policies}
         for w in heads:
             local["page"+str(w)] = reference+heads[w]["count"]-heads[width]["count"]+emb[w]-emb[width]
         local["ordinary_scalar_gap"] = options["scalar"]-options["ordinary"]
@@ -435,7 +485,7 @@ def one_arm(result,positions,discovery,endpoints,physical,costs,paired,mix,fixed
         local.update({k:options[k] for k in options if k.endswith("_wait")})
         if show:
             for r in detail:
-                r["q0"]=pi["launch"]+wire(pi,27648)+pi["join"]
+                r["q0"]=pi["launch"]+wire(pi,r["q0_bytes"])+pi["join"]
             trace=trace_point(position,span,prices,common+emb[width],heads[width],detail,expert_trace)
             if trace["ticks"] != reference:
                 raise ValueError("whole-position trace mismatch")
@@ -454,7 +504,11 @@ def one_arm(result,positions,discovery,endpoints,physical,costs,paired,mix,fixed
 
 
 def replay(ledger,*,physical,costs,discovery,line_rates,positions,lengths,endpoints,fixed,mix,
-           paired=None,stream_panel=None,head_panel=None,detail=None,release="logical"):
+           paired=None,stream_panel=None,head_panel=None,detail=None,release="logical",
+           projection_clock=None,signed_panel=None):
+    policies=policies_for(projection_clock)
+    if signed_panel:
+        projection.panel(signed_panel,"v6-signed-pi")
     legacy = ledger.get("schema") == "v6c-old-byte-sensitivity-v1"
     cohort = [x["id"] for x in lengths]
     if ledger.get("schema") == "broad64-native-release-v1":
@@ -506,10 +560,15 @@ def replay(ledger,*,physical,costs,discovery,line_rates,positions,lengths,endpoi
             pi=dict(discovery["transport"][d])
             if line_rates:
                 pi["slope"]=MS/51100
-            engines[d]=engine(pi,physical,s,endpoints[d],mix)
+            engines[d]=engine(pi,physical,s,endpoints[d],mix,projection_clock)
         trace=detail["results"].get(key) if detail else None
-        results[key] = one_arm(result,positions,discovery,endpoints,physical,costs,paired,mix,fixed,
-                               line_rates,trace,head_panel,engines[d])
+        rates=costs
+        if signed_panel and key.split("/")[-1] in ("signed-s","signed-d"):
+            prep=signed_panel["details"]["dn6/signed"]["prep"]
+            rates=dict(costs,dn6_setup=prep["setup"],dn6_act=prep["act"])
+        results[key] = one_arm(result,positions,discovery,endpoints,physical,rates,paired,mix,fixed,
+                               line_rates,trace,head_panel,engines[d],policies)
+        results[key]["dn6_prep"]={k:rates[k] for k in ("dn6_setup","dn6_act")}
     metrics = dict(positions=len(positions),requests=len(lengths),decisions=sum(x["generated"] for x in lengths),
                    prompt_ids=sum(x["prompt"] for x in lengths))
     for key,arm in results.items():
@@ -518,11 +577,16 @@ def replay(ledger,*,physical,costs,discovery,line_rates,positions,lengths,endpoi
                 summary={k:v["policies_ms"] for k,v in results.items()},
                 fields=["id","step","live","count","page104","ordinary","early_wait","expert_wait","expert_pi"],
                 source=ledger.get("schema"),release=release,lengths=lengths,results=results,metrics=metrics,
-                fixed=fixed,paired=bool(paired),operators=POLICIES,costs=costs,line_rates=line_rates,
+                fixed=fixed,paired=bool(paired),operators=policies,costs=costs,line_rates=line_rates,
+                projection=projection_clock,release_variant=ledger.get("release_variant",release),
+                signed_rom=signed_panel and signed_panel["rom_zhash"],
                 stream_rom=stream_panel and stream_panel["rom_zhash"],head_rom=head_panel and head_panel["rom_zhash"],
                 limitations=[
                     "Conditional packet math. The CPU reader and PC scorer are distinct quality checks.",
-                    "Native Q4 Q/K/O and Q8 V use the matrix rate proxy. host_bound reserves CPU throughout.",
+                    ("Q4 packet Q/K/O use physical V6D. Ordered V is "+projection_clock["value"]+
+                     ". Simultaneous CPU and RSP reservations include unclassified work. Partial carries use idle clocks."
+                     if projection_clock else
+                     "Native Q4 Q/K/O and Q8 V use the matrix rate proxy. host_bound reserves CPU throughout."),
                     "One exposed host read after the early list. No HEAD knowledge before its visibility.",
                     "Post-append physical attention replaces all twelve softmax calls and both reader stages.",
                     "Activation conversion, combine, image switch and fixed controls are each counted once.",

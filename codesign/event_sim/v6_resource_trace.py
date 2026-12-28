@@ -125,12 +125,21 @@ def export(result,arm):
     if (not trace["expert_detail"] or result["evidence"]!="SIM-CONDITIONAL"
             or len(trace["layers"])!=12 or trace["id"]!="b01" or trace["step"]!=1):
         raise ValueError("trace is not the joined Broad64 witness")
+    reader=result.get("reader","pc")
     trace.update(model="TinyBrainBot V6 Think · V8 affine Q4_K_M + 12 Q8_0 V · FP16 KV",
+                 reader=reader,release=result.get("release_variant",result.get("release")),
                  arm=arm,evidence=result["evidence"],origin="Count 0 at entry to decode after the first prediction",
                  coverage_note="Broad64 b01, first subsequent prediction. Modeled timing with physical anchors. "
                      "Each consumer groups CPU, RSP and SP DMA. Early SD includes gaps. Host, preparation "
                      "and selection positions are estimates. Blank spans alone do not establish idle time.",
                  resources=validate(trace))
+    if result.get("projection"):
+        p=result["projection"]
+        impl={"rsp":"RSP with A8 inputs","a12":"RSP with A12 inputs",
+              "c":"scalar FP32 inputs","t":"lookup FP32 inputs"}
+        trace["model"]+=" · signed Q6 · expanded Q4 Q/K/O · V "+impl.get(p["value"],p["value"])
+        trace["coverage_note"]+=(" Full-band CPU/RSP reservations include reduction and internal waits. "
+                                "Physical projection measurements constrain whole calls only.")
     return trace
 
 
