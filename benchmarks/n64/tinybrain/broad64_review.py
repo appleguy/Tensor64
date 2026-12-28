@@ -103,6 +103,8 @@ def decode(name, row):
 
 
 def read_arm(name, source, rows, inputs):
+    if name == "haidass-float":
+        name = "haidass"
     bare = name.endswith("-bare")
     if bare:
         name = name.removesuffix("-bare")
@@ -142,12 +144,12 @@ def read_arm(name, source, rows, inputs):
                 digest = subprocess.check_output(["zhash", "-"], input=rows[k]["prompt"].encode())
                 if item["prompt_hash"] != digest.decode().split()[0]:
                     raise ValueError("Public model received a different request")
-            if name not in ("haidass", "smol"):
-                prefix = item["prompt_ids"]
-                if bare and prefix[-1] not in (201, 917):
-                    raise ValueError("The bare request must end with LF")
-                if inputs.setdefault((name in COMPASS, bare, k), prefix) != prefix:
-                    raise ValueError("Mismatched input IDs within one interface and tokenizer")
+            prefix = item["prompt_ids"]
+            if bare and prefix[-1] not in (201, 917):
+                raise ValueError("The bare request must end with LF")
+            interface = name if name in ("haidass", "smol") else ("compass" if name in COMPASS else "klm")
+            if inputs.setdefault((interface, bare, k), prefix) != prefix:
+                raise ValueError("Mismatched input IDs within one interface and tokenizer")
             output[k] = decode(name, item)
     if output.keys() != rows.keys():
         raise ValueError("Incomplete Broad64 arm")
@@ -219,6 +221,8 @@ def report(rows, arms, decisions, control):
         reference = name.removesuffix("-bare") if name.endswith("-bare") else control
         if name == "s5-short128":
             reference = "s5"
+        if name == "haidass-float":
+            reference = "haidass"
         if name == "compass-a":
             reference = "compass-parent"
         if name == "compass-education":

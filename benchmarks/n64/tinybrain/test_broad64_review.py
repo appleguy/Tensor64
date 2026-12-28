@@ -42,6 +42,24 @@ class Broad64Test(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decode("smol", completion([77], "z", "context", p))
 
+    def test_haidass_precision_pair_shares_the_complete_template(self):
+        import json
+        from unittest.mock import Mock, patch
+
+        source, inputs = Mock(), {}
+        req = {"b01": {"prompt": "request"}}
+        sample = dict(completion([27179, 1938, 26, 22, 36801], "Final answer: x<|im_end|>",
+                                 "eos_or_eot"), prompt_hash="test", id="b01")
+        with patch("broad64_review.subprocess.check_output", return_value=b"test -"):
+            source.read_bytes.return_value = json.dumps([sample]).encode()
+            ref = read_arm("haidass", source, req, inputs)
+            self.assertEqual(read_arm("haidass-float", source, req, inputs), ref)
+            self.assertEqual(ref["b01"]["text"], "x")
+            sample["prompt_ids"][0] += 1
+            source.read_bytes.return_value = json.dumps([sample]).encode()
+            with self.assertRaisesRegex(ValueError, "Mismatched input IDs"):
+                read_arm("haidass-float", source, req, inputs)
+
     def test_same_visible_text_different_stop(self):
         rows = {"b01": {}}
         stop = decode("s5", completion([9, 201], "x"))
