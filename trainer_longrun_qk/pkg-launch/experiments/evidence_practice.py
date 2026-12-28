@@ -78,14 +78,35 @@ def panel_id(rows):
     return digest(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode())
 
 
+def check_support_pairs(rows):
+    """Each subject and relation must switch support when the facts change owners."""
+    axes = ("base", "assignment", "order", "subject", "role")
+    cells = {tuple(row[k] for k in axes): row["answer"] for row in rows}
+    if (len(cells) != len(rows) or len({r["id"] for r in rows}) != len(rows)
+            or len({r["prompt"] for r in rows}) != len(rows)
+            or cells.keys() != set(product(range(16), range(2), range(2), range(2), range(2)))):
+        raise ValueError("Expected 16 complete sets of distinct support questions")
+    for (base, assignment, order, subject, role), answer in cells.items():
+        other = cells[base, assignment ^ 1, order, subject, role]
+        if ((answer is None) == (other is None)
+                or (answer is None) == (cells[base, assignment, order, subject, role ^ 1] is None)
+                or answer != cells[base, assignment, order ^ 1, subject, role]
+                or answer != cells[base, assignment ^ 1, order, subject ^ 1, role]
+                or (answer is not None and (not answer.strip() or answer.strip().casefold() == "unknown"))):
+            raise ValueError("Expected a stable answer under reversal and a support switch across assignments")
+
+
 def transfer_answers(lm, payload, expected):
-    """Greedy answers with a fixed 40-token cap on short, paired prose questions."""
+    """Greedy answers to paired prose questions, including the missing-evidence panel."""
     if digest(payload) != expected:
         raise ValueError("Wrong prose transfer stream")
     rows = [json.loads(line) for line in payload.splitlines()]
-    cells = {(row["context"], row["subject"], row["swap"]) for row in rows}
-    if len(rows) != 64 or cells != set(product(range(16), range(2), range(2))):
-        raise ValueError("Expected both questions under both assignments for 16 contexts")
+    if rows and "assignment" in rows[0]:
+        check_support_pairs(rows)
+    else:
+        cells = {(row["context"], row["subject"], row["swap"]) for row in rows}
+        if len(rows) != 64 or cells != set(product(range(16), range(2), range(2))):
+            raise ValueError("Expected both questions under both assignments for 16 contexts")
     prompts = [row["prompt"] for row in rows]
     sizes = [len(lm.tok_encode(prompt)) for prompt in prompts]
     if any(not size or size + 40 > 128 for size in sizes):

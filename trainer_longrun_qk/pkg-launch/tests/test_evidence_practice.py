@@ -1,4 +1,5 @@
 from collections import Counter
+from itertools import product
 import json
 from types import SimpleNamespace
 
@@ -57,6 +58,38 @@ def test_prose_transfer_counts_terminal_and_holds_out_answers():
     lm.tok_encode = lambda text: range(89)
     with pytest.raises(ValueError, match="128"):
         transfer_answers(lm, payload, digest(payload))
+
+
+def test_same_passage_supports_only_two_of_four_questions():
+    rows = []
+    for b, assignment, order, subject, role in product(range(16), range(2), range(2), range(2), range(2)):
+        i = len(rows)
+        answer = ("cedar", "oak")[role] if subject == role ^ assignment else None
+        rows.append(dict(id=str(i), base=b, assignment=assignment, order=order, subject=subject,
+                         role=role, prompt=f"read {i}", answer=answer))
+
+    class Model:
+        def tok_encode(self, text):
+            return range(88)
+
+        def first_line(self, prompts, cap):
+            assert prompts == [f"read {i}" for i in range(256)] and cap == 40
+            return [dict(text="Unknown", tokens=[11], stop=2, reason="eos") for _ in prompts]
+
+    def score(data):
+        payload = b"\n".join(json.dumps(r).encode() for r in data)
+        return transfer_answers(Model(), payload, digest(payload))
+
+    result = score(rows)
+    assert result["generated"] == 256
+    assert sum(r["answer"] is None for r in result["records"]) == 128
+    assert all(r["length"] == 2 and r["text"] == "Unknown" for r in result["records"])
+    for change in (dict(answer=None), dict(answer="elm"), dict(answer="Unknown"),
+                   dict(prompt="read 1"), dict(id="1"), dict(subject=1)):
+        with pytest.raises(ValueError):
+            score([dict(rows[0], **change), *rows[1:]])
+    with pytest.raises(ValueError):
+        score(rows[:-1])
 
 
 def test_mixed_updates_balance_the_questions_and_preserve_held_names():
