@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
+from live_cost import add_prices, price_option
 from visitor_review import summarize
 from weight_review import blinded, labels, final
 
@@ -85,6 +86,7 @@ def score(rows, known):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("panel", type=Path)
+    price_option(parser)
     parser.add_argument("--arm", action="append", required=True, help="name=path in grading order")
     parser.add_argument("--grades", action="append", default=[], help="last-arm=grades.json per round")
     args = parser.parse_args()
@@ -131,7 +133,9 @@ def main():
     if any(blinded(eligible(rows), known)):
         review(rows, known)
     else:
-        print(json.dumps(score(rows, known), indent=2))
+        stats = score(rows, known)
+        add_prices(rows, stats, args.price)
+        print(json.dumps(stats, indent=2))
 
 
 if __name__ == "__main__":

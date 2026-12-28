@@ -5,10 +5,26 @@ from unittest.mock import Mock
 
 from attention_review import add_klm, capped, public_pair, results
 from haidass_support_review import known
+from live_cost import workload
 from klm_visitor_review import native, public, record, score
 
 
 class TestAttentionReview(unittest.TestCase):
+    def test_live_price_counts_cap_and_stop_once(self):
+        curve = {"decode_ms": {str(i): i for i in range(1, 129)},
+                 "serial_prefill_ms": {"125": 452, "6": 8, "127": 508}}
+        # One immediate stop, one failed cap and a stopped hit.
+        arms = [record(127, 1, "lf", ""), record(125, 3, "cap", ""), record(6, 2, "eos", "x")]
+        cost = workload(arms, curve, 1)
+        self.assertEqual(cost["live_max"], 127)
+        self.assertEqual(cost["post_prefill_steps"], 3)
+        self.assertEqual(cost["serial_prefill_ms"], 968)
+        self.assertEqual(cost["decode_ms_per_useful"], 126 + 127 + 7)
+        self.assertEqual(cost["serial_ms_per_useful"], 1228)
+        self.assertIsNone(workload(arms, curve, 0)["serial_ms_per_useful"])
+        with self.assertRaises(ValueError):
+            workload([dict(prompt=127, generated=2)], curve, 0)
+
     def test_resumed_newline_is_kept_in_total_budget(self):
         def score(name, obj):
             path = Mock()
@@ -51,6 +67,7 @@ class TestAttentionReview(unittest.TestCase):
         full = results(rows, notes, "ctrl")
         self.assertEqual(full["model"]["switches"], 2)
         self.assertEqual(full["model"]["complete_questions"], 1)
+        self.assertEqual(full["model"]["location_pair_both"], 1)
         self.assertEqual(full["model"]["total_per_useful"], 212)
         self.assertEqual(full["ctrl"]["absent_far_V"], 1)
         self.assertEqual(len(full["model"]["declines_gains"]), 2)

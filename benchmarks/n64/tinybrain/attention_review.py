@@ -12,6 +12,7 @@ import subprocess
 
 from haidass_support_review import blind, known, measure
 from klm_visitor_review import public, record
+from live_cost import add_prices, price_option
 from visitor_review import affine, dense, direct
 from weight_review import blinded, final
 
@@ -125,6 +126,7 @@ def add_klm(name, paths, rows, panel):
 def position_counts(rows, decisions, name):
     """On absent turns position means the same-relation distractor's position."""
     counts = Counter()
+    paired = {}
     visible_known = True
     for k, r in rows.items():
         a = r["arms"][name]
@@ -132,6 +134,9 @@ def position_counts(rows, decisions, name):
         group = ("supported" if r["answer"] else "absent") + "_" + r["location"]
         counts[group + "_n"] += 1
         counts[group + "_" + code] += 1
+        if r["answer"]:
+            key = (r["qid"], r["assignment"])
+            paired.setdefault(key, {})[r["location"]] = code == "G"
         counts["reasoning"] += a["reasoning"]
         counts["visible"] += a["generated"] - a["reasoning"] - a["header"] - a["stop"]
         counts["empty_stop"] += a["stop"] and not final(a)
@@ -143,6 +148,11 @@ def position_counts(rows, decisions, name):
         counts["supported_caps"] += bool(r["answer"]) and code == "T"
     if not visible_known:
         del counts["cap_visible"]
+    for positions in paired.values():
+        if len(positions) == 2:
+            label = ("both" if positions["near"] and positions["far"] else
+                     "near_only" if positions["near"] else "far_only" if positions["far"] else "neither")
+            counts["location_pair_" + label] += 1
     return dict(counts)
 
 
@@ -192,6 +202,7 @@ def main():
     p.add_argument("--arm", action="append", required=True)
     p.add_argument("--grades", action="append", default=[])
     p.add_argument("--control")
+    price_option(p)
     p.add_argument("--visible", metavar="MODEL", help="Separate diagnostic for capped visible fragments")
     p.add_argument("--fragments", type=Path, help="Capped visible grades for the control, separate from stops")
     args = p.parse_args()
@@ -231,6 +242,7 @@ def main():
         return
     control = args.control or args.arm[0].split("=", 1)[0]
     result = {"native": results(rows, notes, control)}
+    add_prices(rows, result["native"], args.price)
     if args.fragments:
         fragments = {k: dict(r, arms={control: dict(a, stop=True)}) for k, r in rows.items()
                      if not (a := r["arms"][control])["stop"] and final(a)}
@@ -245,6 +257,7 @@ def main():
     if any(a["generated"] > 40 for r in rows.values() for a in r["arms"].values()):
         short = capped(rows, 40)
         result["first40"] = results(short, known(short, notes), control)
+        add_prices(short, result["first40"], args.price)
     print(json.dumps(result, indent=2))
 
 
