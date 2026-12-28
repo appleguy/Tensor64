@@ -58,9 +58,11 @@ class NativeLM(TemplateLM):
         context = recipe["data"]["context"]
         if lib.model.CONTEXT != context:
             raise ValueError("Resolved context differs from the native model")
-        if vocab and lib.model.VOCAB != vocab.size:
-            raise ValueError("Native model vocabulary differs from the matched tokenizer")
         model = lib.model.R1(gqa=True, grouped=dev.type == "cuda", backend="torch")
+        # Original S1 ties its 2048-row embedding directly to the output.
+        # Later S1 versions declare usable IDs separately from aligned rows.
+        if vocab and getattr(lib.model, "VOCAB", model.embedding.num_embeddings) != vocab.size:
+            raise ValueError("Native model vocabulary differs from the matched tokenizer")
         model.load_state_dict(state["model"], strict=True)
         return cls(model.to(dev), tok, context=context, device=dev, batch_size=batch_size,
                    tokenizer_id=f"tensor64-{sha}", vocab=vocab)
