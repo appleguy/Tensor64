@@ -421,7 +421,7 @@ def crossing_prices(shapes,edge):
 
 @cache
 def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
-           miss_cost=0,descriptor_cost=0):
+           miss_cost=0,descriptor_cost=0,consumer=None):
     data=STATE
     service=next(s for x in data["donors"] if (s:=trial.idle.prices(x,"phase")[0]).name==donor)
     timing=trial.fit(data["range_ledger"],continuous=True)
@@ -438,6 +438,7 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
 
     @lru_cache(32000)
     def run(down,d,phase,hits,shared,owners,indexed,misses):
+        local_timing=timing if consumer is None else consumer(timing,down)
         placement,plan=px.transfers(down,width,owners,hits,mode,shapes)
         mask=px.bridge_mask(plan,hits)
         original=trial.index(d)
@@ -462,7 +463,7 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
             return fee+round(display.FRACTION*audit.price(data["placement"],n)*audit.overlap(address,n,3))
         row=simulate(channel(down,d),d,Policy(longer=True,rank_mask=priority),
                      placement=placement,packed=plan,redispatch=True,split=phase,
-                     timing=timing,bridge=RankBridge(mask=mask) if mask else None,
+                     timing=local_timing,bridge=RankBridge(mask=mask) if mask else None,
                      resident=resident if hits else None,wire_delta=delta if any(shared) or shapes else None,
                      reentry=reentry,inline=inline,issue_cost=calibration,indexed=indexed,
                      misses=misses,miss_cost=miss_cost,descriptor_cost=descriptor_cost)
