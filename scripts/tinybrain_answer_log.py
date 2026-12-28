@@ -15,6 +15,8 @@ FAST_PREFIX = "TBAF,"
 FAST_END_PREFIX = "TBAF,END,"
 Q4_PREFIX = "TBAQ,"
 Q4_END_PREFIX = "TBAQ,END,"
+OVERLAP_PREFIX = "TBAO,"
+OVERLAP_END_PREFIX = "TBAO,END,"
 PROMPT = (31899, 4, 25, 3276, 692, 272, 22436, 17436, 859, 276, 2529, 764,
           272, 16345, 304, 18330, 2929, 31957, 25, 7, 25, 5, 25)
 BOOT = dict(build="tbans28", memory=8388608, context=128, prompt=len(PROMPT), model_bytes=239386336)
@@ -51,8 +53,13 @@ def _read(rows, tag, fields, prefix=PREFIX):
         k, sep, value = field.partition("=")
         if k != key or not sep or not value:
             raise ValueError(f"TBA wrong {tag} field {key}")
-        if k in ("arm", "build", "name", "ids", "hex", "mode", "reason") or (tag == "PROMPT" and k == "id"):
+        if k in ("arm", "build", "name", "ids", "hex", "mode", "reason", "kind") or (tag == "PROMPT" and k == "id"):
             item[k] = value
+        elif prefix == OVERLAP_PREFIX and (tag == "CONFIG" or
+                (tag, k) in (("MAP", "scratch"), ("IDLE", "boot"), ("IDLE", "terminal"))):
+            if not re.fullmatch(r"0x[0-9a-f]{8}", value):
+                raise ValueError(f"TBAO invalid hex field {k}")
+            item[k] = int(value, 16)
         else:
             item[k] = _number(value, signed=k in ("release", "reopen"))
     return item
@@ -162,6 +169,51 @@ def _transport(rows, mode, phases, tokens):
     return dict(reads=reads, fast=state, fast_used=used, fast_timing_usable=mode == "sd" and used)
 
 
+def _overlap(rows, mode, phases):
+    prefix = OVERLAP_PREFIX
+    layout = _read(rows, "MAP", "scratch page guard max enabled", prefix)
+    config = _read(rows, "CONFIG", "rom dd isv", prefix)
+    traffic = _read(rows, "IO", "model sectors sdk sdk_sectors sd sd_sectors pi pi_bytes", prefix)
+    edges = {}
+    for kind in ("local", "matrix", "expert"):
+        edge = _read(rows, "EDGE", "kind offers sd pi", prefix)
+        if edge.pop("kind") != kind:
+            raise ValueError("TBAO invalid edge order")
+        edges[kind] = edge
+    waits = _read(rows, "WAIT", "sd_polls pi_polls work tail drain", prefix)
+    idle = _read(rows, "IDLE", "checked boot terminal guards idle error denied", prefix)
+    transport = dict(layout=layout, config=config, traffic=traffic,
+                     edges=edges, waits=waits, idle=idle)
+    if mode == "sd":
+        validate_overlap(transport, phases)
+    return dict(overlap=transport)
+
+
+def validate_overlap(transport, phases):
+    """Require a closed r3 transport ledger before admitting physical timing."""
+    layout, config, traffic, edges, waits, idle = (
+        transport[key] for key in ("layout", "config", "traffic", "edges", "waits", "idle")
+    )
+    model = _sum([phases[k] for k in ("init", "prefill", "decode", "piece")])
+    if layout != dict(scratch=0x02000000, page=131072, guard=512, max=254, enabled=1):
+        raise ValueError("TBAO unexpected scratch map")
+    if (config != dict(rom=0, dd=0, isv=0) or idle["checked"] != 1 or idle["guards"] != 1
+            or idle["idle"] != 1 or idle["boot"] != idle["terminal"] or idle["error"] or idle["denied"]):
+        raise ValueError("TBAO invalid configuration or failed teardown")
+    if (traffic["model"] != model["calls"] or traffic["sectors"] != model["sectors"]
+            or traffic["sdk"]+traffic["sd"] != traffic["model"]
+            or traffic["sdk_sectors"]+traffic["sd_sectors"] != traffic["sectors"]
+            or traffic["pi"] != traffic["sd"] or traffic["pi_bytes"] != 512*traffic["sd_sectors"]
+            or any(not traffic[c] <= traffic[s] for c, s in
+                   (("sdk", "sdk_sectors"), ("sd", "sd_sectors")))
+            or traffic["sd_sectors"] > layout["max"]*traffic["sd"]
+            or any(sum(e[k] for e in edges.values()) != traffic[k] for k in ("sd", "pi"))):
+        raise ValueError("TBAO inconsistent logical or staged traffic")
+    if waits["drain"] > phases["cleanup"]["ticks"] or (
+            waits["work"]+waits["tail"] > phases["prefill"]["ticks"]+phases["decode"]["ticks"]):
+        raise ValueError("TBAO wait clocks exceed enclosing phases")
+
+
 def _verify(lines, profile, *, prefix_override=None, build_override=None):
     """Consume exactly the TBA rows in order, including the dynamic END.
 
@@ -224,6 +276,8 @@ def _verify(lines, profile, *, prefix_override=None, build_override=None):
         tokens.append(token)
     clock = _read(rows, "CLOCK", "samples min sum format", prefix)
     transport = _transport(rows, mode, phases, tokens) if profile else {}
+    if prefix == OVERLAP_PREFIX:
+        transport = _overlap(rows, mode, phases)
     if rows or clock["samples"] != 64 or clock["sum"] < clock["samples"] * clock["min"]:
         raise ValueError("TBA extra rows or invalid meter calibration")
     ids = [tok["id"] for tok in tokens]
@@ -247,12 +301,19 @@ def verify_q4(lines):
     return _verify(lines, False, prefix_override=Q4_PREFIX, build_override="tbaq28")
 
 
+def verify_overlap(lines):
+    """Decode the guarded ordinary-SD r3 overlap guest."""
+    return _verify(lines, False, prefix_override=OVERLAP_PREFIX, build_override="tbao28")
+
+
 def verify_fast(lines):
     """Read the TBAF guest with both direct FAST and native read meters."""
     return _verify(lines, True)
 
 
 if __name__ == "__main__":
-    rows = [line for line in sys.stdin.read().splitlines() if line.startswith((PREFIX, FAST_PREFIX))]
-    decoder = verify_fast if rows and rows[0].startswith(FAST_PREFIX) else verify
-    print(json.dumps(decoder(rows), indent=2))
+    decoders = {PREFIX: verify, FAST_PREFIX: verify_fast,
+                Q4_PREFIX: verify_q4, OVERLAP_PREFIX: verify_overlap}
+    rows = [line for line in sys.stdin.read().splitlines() if line.startswith(tuple(decoders))]
+    prefix = rows[0].partition(",")[0] + "," if rows else PREFIX
+    print(json.dumps(decoders[prefix](rows), indent=2))

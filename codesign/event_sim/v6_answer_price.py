@@ -52,7 +52,7 @@ def _reads(r, phases, fast):
     return arms, used
 
 
-def answer(r, *, fast=False, whole_band=False):
+def answer(r, *, fast=False, whole_band=False, overlap=False):
     """Score a decoded, provenance-checked physical b18 answer or explicit cap."""
     end, boot = r["end"], r["boot"]
     stop = end["reason"] == "stop"
@@ -64,6 +64,9 @@ def answer(r, *, fast=False, whole_band=False):
             raise ValueError("whole-band fixture uses ordinary SD")
         expected = dict(decoder.BOOT, build="tbaq28")
         terminal = decoder.Q4_END_PREFIX
+    if overlap:
+        expected = dict(decoder.BOOT, build="tbao28")
+        terminal = decoder.OVERLAP_END_PREFIX
     terminal += ",".join(f"{k}={end[k]}" for k in decoder.END_FIELDS.split())
     if (r["mode"] != "sd" or end["mode"] != "sd" or r["units"] != "Count"
             or terminal != r["terminal"]
@@ -73,6 +76,8 @@ def answer(r, *, fast=False, whole_band=False):
             or len(r["tokens"]) != n or end["positions"] != 23+n or boot != dict(expected, hz=HZ)
             or r["prompt"] != dict(id="b18", ids=list(decoder.PROMPT))):
         raise ValueError("expected a timed V8 SD run with the matching b18 fixture")
+    if overlap:
+        decoder.validate_overlap(r["overlap"], r["phases"])
     phases = {name: meter(r["phases"][name]) for name in REPORT}
     reads, used = _reads(r, phases, fast)
     handback = {k:end[k] for k in ("release","reopen","restored")}

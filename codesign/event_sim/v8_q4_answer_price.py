@@ -10,22 +10,49 @@ FORECAST = {"geometry_matched_s": 8.721, "shape_projected_s": 65.687}
 
 
 def compare(stock, whole, idle):
-    if (stock["target"], whole["target"]) != ("tinybrain-answer", "tinybrain-answer-q4"):
-        raise ValueError("expected stock TBA followed by ordinary-SD TBAQ")
+    return _compare(stock, whole, idle, targets=("tinybrain-answer", "tinybrain-answer-q4"),
+                    forecast=FORECAST)
+
+
+def compare_overlap(whole, overlap, idle):
+    pair = _compare(whole, overlap, idle, targets=("tinybrain-answer-q4", "tinybrain-answer-overlap"),
+                    forecast={})
+    transport = overlap["result"]["overlap"]
+    pair["control"] = pair.pop("stock")
+    pair["candidate"] = pair.pop("whole_band")
+    pair["transport"] = transport
+    metrics = pair["metrics"]
+    for name, group in transport["edges"].items():
+        metrics.update({f"edge_{name}_{key}": value for key, value in group.items()})
+    for key, value in transport["waits"].items():
+        if key in ("work", "tail", "drain"):
+            metrics[f"progress_{key}_s"] = value/HZ
+        else:
+            metrics[key] = value
+    metrics.update({f"candidate_{key}": value for key, value in transport["traffic"].items()})
+    pair["scope"] = ("Whole-band control minus overlap candidate. Read clocks are foreground callback "
+                     "brackets, with different transport coverage across arms. Progress, tail and "
+                     "drain are nested in wall. No DAT, PI occupancy or hidden-service estimate.")
+    return pair
+
+
+def _compare(stock, whole, idle, *, targets, forecast):
+    if (stock["target"], whole["target"]) != targets:
+        raise ValueError("unexpected answer fixture pair")
     if (whole["action"] != "capture" or whole["terminal"] != whole["result"]["terminal"]
             or idle["target"] != "idle" or idle["action"] != "restore"
             or idle["status"] != "complete" or idle["evidence"] != "physical-capture"
             or idle["terminal"] != "SAVE_DMA_COMPLETE,DONE" or not idle["result"]["idle"]
             or not idle["readback_verified"] or idle["sram_before"] != whole["sram_after"]
             or idle["sram_after"] != idle["sram_before"]):
-        raise ValueError("expected verified TBAQ capture followed by verified idle")
+        raise ValueError("expected verified candidate capture followed by verified idle")
 
     a, b = score(stock), score(whole)
     if (a["prompt"] != b["prompt"] or a["ids"] != b["ids"]
             or not all(run["completed_sd_answer"] and run["reference"]["ids_equal"]
                        and run["reference"]["bytes_equal"] for run in (a, b))
             or [r["output_hex"] for r in a["choices"]] != [r["output_hex"] for r in b["choices"]]):
-        raise ValueError("stock and TBAQ must match the archived path through natural stop")
+        raise ValueError("both arms must match the archived path through natural stop")
 
     phases = {key: _delta(row, b["phases"][key]) for key, row in a["phases"].items()}
     decisions = [{key: _delta(x[key], y[key]) for key in ("decision", "piece")}
@@ -43,7 +70,7 @@ def compare(stock, whole, idle):
         outside_read_saved_s=(wall-reads)/HZ,
         same_callback_totals=int(all(map(traffic_matches, phases.values()))
                                  and all(traffic_matches(row) for d in decisions for row in d.values())),
-        **FORECAST,
+        **forecast,
     )
     for name, row in phases.items():
         for key in ("ticks", "read_ticks", "other_ticks"):
@@ -55,7 +82,7 @@ def compare(stock, whole, idle):
         for kind, delta in row.items():
             for key, label in (("ticks", "wall"), ("read_ticks", "read"), ("other_ticks", "other")):
                 metrics[f"id{index}_{kind}_{label}_saved_s"] = delta[key]/HZ
-    for name, predicted in FORECAST.items():
+    for name, predicted in forecast.items():
         metrics[f"prefill_outside_read_minus_{name}"] = phases["prefill"]["other_ticks"]/HZ-predicted
     return dict(stock=a, whole_band=b, idle=idle["terminal"], hz=HZ, phase_deltas=phases,
                 decision_deltas=decisions, metrics=metrics,
@@ -65,4 +92,9 @@ def compare(stock, whole, idle):
 
 
 if __name__ == "__main__":
-    print(json.dumps(compare(*json.load(sys.stdin)), indent=2, allow_nan=False))
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--overlap", action="store_true", help="compare the TBAQ control to TBAO r3")
+    args = parser.parse_args()
+    scorer = compare_overlap if args.overlap else compare
+    print(json.dumps(scorer(*json.load(sys.stdin)), indent=2, allow_nan=False))
