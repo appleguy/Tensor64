@@ -111,13 +111,15 @@ def install(cal, obs, arm, reader="point", context=None):
     return dict(cal,owned=owned)
 
 
-def stream(cuts, price, full, pi):
+def stream(cuts, price, full, pi, *, checkpoints=1, probe_cost=256):
     """Run O0..O11 after the first three future reads have joined.
 
     The outstanding request can be sampled between calls. A busy sample
     before a non-dependent consumer never waits. The next available band
     cannot overwrite an input while it is still in use.
     """
+    if checkpoints not in (1, 2, 4, 8) or probe_cost < 0:
+        raise ValueError("invalid O checkpoint schedule")
     now=0
     spans=[]
     ready=4
@@ -166,7 +168,14 @@ def stream(cuts, price, full, pi):
                 raise ValueError("missing output lease")
             poll(i, True)
         poll(i,False)
-        add(work,"attn4",f"O{i} · zero then Q4 · slot {i%4}",("cpu","rsp"))
+        label=f"O{i} · zero then Q4 · slot {i%4}"
+        for j in range(checkpoints):
+            if j and active and head and head[0]<i+4:
+                # Same four slots. The in-flight consumer still owns i.
+                add(probe_cost,"pi_host",f"O{i} probe",("cpu",))
+                poll(i,False)
+            add(work*(j+1)//checkpoints-work*j//checkpoints, "attn4",
+                label if not j else f"O{i} continue · slot {i%4}",("cpu","rsp"))
         launch(i+1)
     if head or active or ready!=12:
         raise ValueError("incomplete output stream")
@@ -239,7 +248,8 @@ def play(owned, tasks, pi, now, wall, stats, mark, waits, emit, layer, pos, inse
     edge(3,price["prep_poll"],"pi_host","pre-O dispatch")
 
     base,_=stream(price["cuts"],price,owned["arm"]=="f",pi)
-    raw,events=stream(cuts,price,owned["arm"]=="f",pi)
+    raw,events=stream(cuts,price,owned["arm"]=="f",pi,
+                      checkpoints=owned.get("o_checkpoints",1),probe_cost=owned.get("o_probe_cost",256))
     # Translate only the difference due to cuts. The same factor maps
     # every cumulative boundary into the lean elapsed observation.
     target=price["o_stream"]+raw-base

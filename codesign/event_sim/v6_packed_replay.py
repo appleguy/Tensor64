@@ -460,7 +460,7 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
         return replace(plan, q6_setup=(plan.q6_setup or 0) if down == 420 else None)
 
     @lru_cache(32000)
-    def run(down,d,phase,hits,shared,owners,indexed,misses,short_ranks=()):
+    def run(down,d,phase,hits,shared,owners,indexed,misses,short_ranks=(),*,problem=False):
         local_timing=timing if consumer is None else consumer(timing,down)
         if not native and short_ranks:
             raise ValueError("a variable prefix needs native ownership")
@@ -493,7 +493,7 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
                 return fee
             address=shared[i//BANDS]+plan.rows[i][1][part][2]
             return fee+round(display.FRACTION*audit.price(data["placement"],n)*audit.overlap(address,n,3))
-        row=simulate(service_now,d,Policy(longer=True,rank_mask=priority),
+        opts=dict(
                      placement=placement,packed=plan,redispatch=True,split=phase,
                      timing=local_timing,bridge=RankBridge(mask=mask) if mask else None,
                      resident=resident if hits else None,wire_delta=delta if any(shared) or shapes else None,
@@ -501,6 +501,10 @@ def engine(donor,media,width,order,mode,reissue,reentry=None,issue="legacy",
                      misses=misses,miss_cost=miss_cost,descriptor_cost=descriptor_cost,
                      prep=prep_for(down) if prep is not None else None,
                      row_probe=row_probe if down == 420 else None)
+        policy=Policy(longer=True,rank_mask=priority)
+        if problem:
+            return service_now,d,policy,opts
+        row=simulate(service_now,d,policy,**opts)
         stats=row["stats"]
         stats.update(crossing=crossed,page_debit=page_cost,cold_jobs=row["jobs"])
         if (sum(stats.get(k,0) for k in TERMS)!=row["ticks"] or

@@ -152,10 +152,12 @@ class RankBridge:
     to_len: int = 63
     lead: int = 155
     join: int = 507
+    first_fragment: int = 0
 
     def __post_init__(self):
         if (any(type(v) is not int or v < 0 for v in vars(self).values())
-                or self.mask >= 1 << (TOP-1) or self.to_len > self.lead):
+                or self.mask >= 1 << (TOP-1) or self.to_len > self.lead
+                or self.first_fragment > 1):
             raise ValueError("invalid terminal carry calibration")
 
 
@@ -278,7 +280,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
              timing=None, bridge=None, commands=None, transport=None, resident=None,
              wire_delta=None, packed=None, reentry=None, inline=False,
              issue_cost=None, indexed=0, misses=0, miss_cost=0, descriptor_cost=0,
-             prep=None, row_probe=None, read_head=None, gate48_probe=None):
+             prep=None, row_probe=None, read_head=None, gate48_probe=None, idle_pause=IDLE_COUNT,
+             input_bridge=None):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -370,6 +373,9 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             raise ValueError("one pair of prices per issued descriptor required")
     if bridge is not None and (not isinstance(bridge, RankBridge) or timing is None):
         raise ValueError("terminal carry requires the measured event clock")
+    if input_bridge is not None and (not isinstance(input_bridge, RankBridge) or not prep
+                                     or timing is None or packed is None or resident is not None):
+        raise ValueError("input bridge needs a priced packed first band")
     if resident is not None and timing is None:
         raise ValueError("residency requires the two-slot event clock")
     if row_probe is not None and (not isinstance(row_probe, SplitProbe) or packed is None
@@ -394,7 +400,9 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         idle_poll = service.poll
     if type(idle_extra) is not int or idle_extra < 0 or type(idle_poll) is not int or idle_poll < 0:
         raise ValueError("invalid idle polling costs")
-    wait = IDLE_COUNT + idle_extra
+    if type(idle_pause) is not int or idle_pause <= 0:
+        raise ValueError("positive idle pause required")
+    wait = idle_pause + idle_extra
     period = wait + idle_poll
     if placement is not None and (placement.depths != depths or slots is not None):
         raise ValueError("a placement must own all source addresses")
@@ -554,7 +562,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         need, parts = bands[band]
         addr, size, dest, offset = parts[part]
         r = band//BANDS
-        activation = label == "activation"
+        activation = label in ("activation", "input")
         if ready < need or done[band] & (1 << part):
             raise ValueError("unobserved or repeated PI")
         payload = size if transport is None else transport(band, offset, size)
@@ -585,9 +593,14 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 if activation:
                     to_len, lead, join = port
                     stats["host_gap"] += work
-                    stats["activation_prep_delta"] += work-prep.down_activation
+                    if label == "activation":
+                        stats["activation_prep_delta"] += work-prep.down_activation
                 elif label == "rank":
-                    if band % BANDS or part or len(parts) != 1 or offset or size != initial_bytes:
+                    # Optional split-entry experiment. Keep the complete band
+                    # HEAD guard, carry only part zero, retire its own ACK and
+                    # require the ordinary join of all other parts before use.
+                    if (band % BANDS or part or offset or
+                            (not bridge.first_fragment and (len(parts) != 1 or size != initial_bytes))):
                         raise ValueError("expected one whole initial band")
                     to_len, lead, join = bridge.to_len, bridge.lead, bridge.join
                     work = timing.consume[band-1] + bridge.extra_work
@@ -685,7 +698,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         if detail:
             if timeline is not None:
                 if activation:
-                    record("activation_pi",(r,to_len,lead,work,join),issue,now)
+                    record("input_pi" if label=="input" else "activation_pi",
+                           (r,to_len,lead,work,join),issue,now)
                 elif work:
                     record("carry",(band-1,payload,to_len,lead,work),issue,now)
                 else:
@@ -732,7 +746,13 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
 
     post(0,0,starts[1],0)
     if prep is not None:
-        prepare("normalized", 0, prep.normalized)
+        # Only a known warm prefix can start at entry. Never peek at raw SD
+        # progress. Finish PI before the Q4 upload or any new command access.
+        if input_bridge and prep.normalized and bands[0][0] == 0:
+            b = input_bridge
+            piece(0, 0, prep.normalized, "input", port=(b.to_len, b.lead, b.join))
+        else:
+            prepare("normalized", 0, prep.normalized)
         prepare("q4_setup", 0, prep.q4_setup)
     for i,(need,parts) in enumerate(bands):
         rank, local = divmod(i,BANDS)
@@ -773,7 +793,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         while ready < need:
             if ready == sent:
                 raise ValueError("unpublished band")
-            delay = wait if timing is None else timing.gap(previous,"idle")
+            delay = wait if timing is None else max(0, timing.gap(previous,"idle")+idle_pause-IDLE_COUNT)
             if fast_idle and delay == wait:
                 # No PI or consumer is active here. With HEAD and joins
                 # unchanged dispatch cannot do anything new. Stop at the

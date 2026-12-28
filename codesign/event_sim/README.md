@@ -121,6 +121,46 @@ The separate native planner records foreground and overlapping ticks plus
 denied issue attempts by phase in each selected plan's replay witness.
 Attempt counts identify constraints and do not measure stall duration.
 
+## Search one V6 token
+
+Use the calibrated c128 resource-limits directory with the ordered body,
+signed strips and Broad64 routes. From the Studio checkout run
+
+```sh
+python3 -B -m codesign.event_sim token "$ROOT" --id b01 --step 1 --workers 6 --out "$OUT"
+python3 -B -m codesign.event_sim.v6_token_report "$OUT"
+```
+
+The first command runs on X570 and creates a standalone `index.html`. The
+second only redraws saved results. Step 1 is the first prediction after
+prefill. Earlier steps replay to reconstruct state. Select any later step
+on the tape, including a terminal choice. No terminal is fed back. Use a
+different output directory for each position. `--quick` takes a smaller grid.
+On a second full grid pass `--reference /path/to/first/score.json` to the
+report command to price the first choice without retuning for that token.
+
+One fixed policy governs all twelve layers. The default crosses original
+or depth-table service order, all four rank priority bits, three boundary
+bits plus the inherited bridge rule, fragment grouping, five polling
+delays and both activation and entry overlap switches. Grouped carries
+pay 512 Count per new piece, with or without an intervening HEAD read.
+First-gate overlap transfers the modeled rank issue and join fees to a
+known warm source during normalization. Split-rank entry retains the
+complete source boundary. O probes use equal work slices, 256 Count
+each and a separate 512 Count sensitivity. A full replay checks the
+selected combination, including earlier SD availability and terminal
+leases. Candidate clocks require console tests.
+
+`trace.json` and `best.json` work with `gaps`. `score.json` keeps the
+isolated wins, removal costs, wait regressions, resource frontiers and
+independent sensitivities. `grid.json.gz` keeps all positions within the
+token by layer, order and plan, in Count except explicit bytes and counts.
+Transfer sensitivities reduce expert SD or PI service by 10%, remove
+visibility delay or reduce nonterminal expert consumer work by 10%, in
+all combinations. They keep the source cuts and all observation checks.
+The output probe is independent. Unknown startup and mixed RSP work
+remain unresolved. A per-token minimum is an offline comparison.
+
 ## Replay the v6 dense head and expert chains
 
 Use [resident history](image_c_sd_resident_history.py) to price the same

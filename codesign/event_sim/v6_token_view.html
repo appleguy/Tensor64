@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V6 · Token inspector</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f7fa;color:#1b2939;font:15px/1.5 system-ui,sans-serif;margin:0}
+main{max-width:1140px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:29px;letter-spacing:-1px;margin:8px 0}h2{font-size:18px;margin:0 0 8px}
+section{background:white;border:1px solid #dce3eb;border-radius:12px;padding:17px;margin-top:18px}
+p,footer,small{color:#526578}p{margin:6px 0 10px}small{font-size:13px}
+b{color:#00675c}strong{font-weight:600}button,select,input{font:inherit;color:inherit;padding:6px 10px;background:white;border:1px solid #b9c8d8;border-radius:7px;max-width:100%}
+button{cursor:pointer}button:hover,button[aria-pressed=true]{background:#e3f4f1;border-color:#188578}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:6px;text-align:right;border-bottom:1px solid #e8edf2}
+td:first-child,th:first-child{text-align:left}th{font-weight:550;color:#526578}th:not(:first-child){white-space:nowrap}
+.wrap{overflow:auto;max-height:425px}thead{position:sticky;top:0;background:white}.loss{color:#aa4128}.gain{color:#077364}
+#plot{display:block;width:100%;height:180px;cursor:crosshair;touch-action:pan-y}
+#read{min-height:45px}#events td:last-child{text-align:left;min-width:200px}footer{padding:16px 0;font-size:12px}
+@media(max-width:610px){main{padding:12px}header{display:block}h1{font-size:23px}section{padding:10px}table{font-size:12px}td,th{padding:5px 3px}}
+</style>
+<main>
+<header><small>Tensor64 &nbsp; / &nbsp; V6 console &nbsp; / &nbsp; Conditional simulation</small><small id="run"></small></header>
+<h1 id="title"></h1><div id="summary"></div>
+<section><h2>Execution timeline</h2>
+<nav id="tabs"></nav>
+<nav><select id="arm" aria-label="Policy"><option value="1">Selected schedule</option><option value="0">Control</option></select>
+<button id="plus">Zoom in</button><button id="minus">Zoom out</button><button id="left">← Earlier</button><button id="right">Later →</button><button id="reset">Reset</button></nav>
+<canvas id="plot" aria-label="CPU, PI, SD, consumer and wait intervals"></canvas>
+<div id="read"></div>
+<p>Click a point to center and zoom. Mixed spans include CPU, RSP and SP DMA. Empty space means no observed reservation. Times are in milliseconds from token start.</p>
+<nav><input id="search" placeholder="Filter by band, HEAD, job…" aria-label="Filter events"><label><input type="checkbox" id="waitonly"> Waits only</label></nav>
+<div id="events" class="wrap"></div><small id="count"></small>
+</section>
+<section><h2>What blocked progress</h2><p id="scope"></p><div class="wrap" id="causes"></div>
+<p>Positive savings free time. A longer wait can accompany less work elsewhere. The rows below subdivide synchronous PI time and can overlap SD.</p>
+<div class="wrap" id="sync"></div></section>
+<section><h2>How the search addresses each wait</h2><div class="wrap" id="coverage"></div><p id="entry"></p></section>
+<section><h2>Isolated changes and interactions</h2><p>Single shows the best change to one control setting. Removal shows what the selected schedule loses if that setting returns to its original value. Both use the entire token.</p>
+<div class="wrap" id="axes"></div></section>
+<section><h2>Headroom even when elapsed time rises</h2>
+<p>Each row minimizes a different cost across expert schedules. Token elapsed includes the original O checks. These alternatives need separate testing and cannot be added together.</p>
+<div class="wrap" id="minimum"></div></section>
+<section><h2>Where faster hardware or code could help</h2>
+<p>Replayed with 10% less service for each named expert resource or immediate HEAD visibility. The last expert consumer stays fixed. These scenarios are separate from the schedule search.</p>
+<div class="wrap" id="whatif"></div><p id="head"></p></section>
+<footer>Tensor64 Console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24</footer>
+</main>
+<script>
+const [r,...arms]=/* TOKEN_DATA */;
+const $=s=>document.getElementById(s),fmt=x=>x.toFixed(3),color=x=>'<span class="'+(x<0?'loss':'gain')+'">'+fmt(x)+'</span>';
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function table(k,h,rows){$(k).innerHTML='<table><thead><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+const m=r.metrics;
+table('coverage',['Dependency','Tested options'],Object.entries(r.coverage).map(([name,action])=>[esc(name),esc(action.replaceAll('_',' '))]));
+if(r.opening.eligible)$('entry').textContent='Overlapping the first output read with vector preparation could save up to '+fmt(r.opening.upper_ms)+' ms. Compatibility needs hardware verification. A 10% shorter first V transfer saves '+fmt(r.entry_ms[1])+' ms in its own replay.';
+$('run').textContent=m.plans.toLocaleString()+' policies · '+m.layer_trials.toLocaleString()+' layer trials';
+$('title').textContent=r.id+'  /  Decode step '+r.step+'  /  '+r.live+' live positions';
+$('summary').innerHTML=fmt(m.control_ms)+' → '+fmt(m.winner_ms)+' ms &nbsp; <b>'+fmt(m.saved_ms)+' ms saved</b> · one schedule across all layers';
+if('fixed_ms' in m)$('summary').innerHTML+='<p>Frozen reference schedule · '+fmt(m.fixed_ms)+' ms · '+fmt(m.fixed_saved_ms)+' ms saved</p>';
+let tab=-1,lo,hi,t,events,visible,sc;
+function compare(k,a,b){
+ const names=[...new Set([...Object.keys(a),...Object.keys(b)])].sort((x,y)=>(a[y]||0)-(a[x]||0));
+ table(k,['Cause','Control','Selected','Saved ms'],names.map(x=>[esc(x.replaceAll('_',' ')),fmt(a[x]||0),fmt(b[x]||0),color((a[x]||0)-(b[x]||0))]))
+}
+function region(x){return tab<0?[0,x.ticks]:tab===12?[x.readout_start,x.ticks]:[x.layers[tab].start,x.layers[tab].end]}
+function reset(){
+ t=arms[+$('arm').value];sc=t.hz/1000;[lo,hi]=region(t);
+ events=t.spans.map(([a,b,u,l])=>[a,b,u.join('/'),l]).concat(t.waits.map(w=>[w.start,w.end,'wait',w.task+' · '+w.cause+' · '+w.blocked_by+' · release '+fmt(w.release/sc)+' ms'+(w.pi_piece?' · '+w.pi_piece.source+' → slot '+w.pi_piece.slot+' · HEAD '+w.pi_piece.head+'/'+w.pi_piece.required_head:'')])).sort((x,y)=>x[0]-y[0]);
+ const stats=arms.map(x=>tab<0?x.attribution.totals:tab===12?x.attribution.phases.readout:x.attribution.layers[tab]);
+ compare('causes',...stats.map(x=>x.wait_cause));
+ compare('sync',...arms.map(x=>{const by={};for(const q of x.attribution.synchronous_pi.by_gate?Object.entries(x.attribution.synchronous_pi.by_gate):[])by[q[0]]=q[1].ms;return by}));
+ $('scope').textContent=(tab<0?'Whole token':tab===12?'Readout':'Layer '+tab+' · logical experts '+t.layers[tab].keys.join(', '))+' · '+arms.map(x=>{const [a,b]=region(x);return fmt((b-a)/sc)}).join(' → ')+' ms. Synchronous PI breakdown covers the full token.';
+ [...$('tabs').children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===tab+1)));paint()
+}
+for(let i=-1;i<=12;i++){const b=document.createElement('button');b.textContent=i<0?'Token':i===12?'Readout':'L'+i;b.onclick=()=>{tab=i;reset()};$('tabs').append(b)}
+function listing(){
+ const q=$('search').value.toLowerCase();
+ const a=visible.filter(x=>(!$('waitonly').checked||x[2]==='wait')&&(x[2]+' '+x[3]).toLowerCase().includes(q));
+ table('events',['Start','Length','Owner','Event'],a.slice(0,250).map(([a,b,u,l])=>[fmt(a/sc),fmt((b-a)/sc),esc(u),esc(l)]));
+ $('count').textContent='Showing '+Math.min(250,a.length)+' of '+a.length+' intersecting events. Zoom or filter to narrow.'
+}
+function paint(){
+ visible=events.filter(([a,b])=>b>lo&&a<hi);
+ const c=$('plot'),w=c.clientWidth,d=window.devicePixelRatio||1,ctx=c.getContext('2d');
+ c.width=w*d;c.height=180*d;ctx.scale(d,d);ctx.font='12px system-ui';
+ const lanes=['CPU','PI','SD','Mixed','Wait'],palette=['#4b6da6','#00887a','#9b6ab6','#415260','#e97a45'];
+ const x=v=>74+(v-lo)/(hi-lo)*(w-80);
+ lanes.forEach((k,j)=>{ctx.fillStyle='#354969';ctx.fillText(k,0,20+j*30);ctx.fillStyle='#eff3f8';ctx.fillRect(74,6+j*30,w-80,19)});
+ for(const [a,b,u] of visible)for(const unit of u.split('/')){
+ const j=unit==='wait'?4:unit.startsWith('sd')?2:unit.startsWith('pi')?1:['consumer','expert','rsp'].includes(unit)?3:0;
+ ctx.fillStyle=palette[j];ctx.fillRect(x(Math.max(a,lo)),6+j*30,Math.max(.7,x(Math.min(b,hi))-x(Math.max(a,lo))),19)}
+ ctx.fillStyle='#354969';ctx.fillText(fmt(lo/sc),74,167);ctx.textAlign='right';ctx.fillText(fmt(hi/sc)+' ms',w-6,167);
+ $('read').textContent=fmt((hi-lo)/sc)+' ms visible';listing()
+}
+function move(f,p){const [a,b]=region(t),size=Math.min(b-a,Math.max(64,(hi-lo)*f));lo=Math.max(a,Math.min(b-size,lo+(hi-lo)*p-size/2));hi=lo+size;paint()}
+$('plus').onclick=()=>move(.35,.5);$('minus').onclick=()=>move(3,.5);$('left').onclick=()=>move(1,-.3);$('right').onclick=()=>move(1,1.3);
+$('reset').onclick=reset;$('arm').onchange=reset;$('search').oninput=listing;$('waitonly').onchange=listing;
+function pos(e){return Math.max(0,Math.min(1,(e.offsetX-74)/($('plot').clientWidth-80)))}
+$('plot').onclick=e=>move(.2,pos(e));$('plot').onmousemove=e=>{let at=lo+(hi-lo)*pos(e);$('read').textContent=fmt(at/sc)+' ms · '+visible.filter(([a,b])=>at>=a&&at<b).map(x=>x[3]).join(' / ')};
+table('axes',['Setting','Selected','Single ms','Removal ms'],Object.entries(r.isolated).map(([name,x])=>[name.replaceAll('_',' '),esc(x.selected),color(x.single_ms),color(x.remove_ms)]));
+table('whatif',['Change','Saved on control','Saved on selected'],Object.entries(r.sensitivity.control).filter(([k])=>k!=='reference').map(([k,x])=>[k.replaceAll('+',' + '),color(x.saved_ms),color(r.sensitivity.selected[k].saved_ms)]));
+const a=r.output.results;$('head').textContent='Separately, the signed output projection saves '+fmt(a.pi.wall_saved_ms)+' ms with shorter PI, '+fmt(a.consumer.wall_saved_ms)+' ms with shorter compute and '+fmt(a.both.wall_saved_ms)+' ms together.';
+table('minimum',['Cost','Control','Minimum','Token ms'],Object.entries(r.resource_minima).map(([k,x])=>[k.replaceAll('_',' ')+' ('+x.unit+')',fmt(x.baseline),fmt(x.minimum),fmt(x.wall_ms)]));
+window.onresize=paint;reset()
+</script></html>

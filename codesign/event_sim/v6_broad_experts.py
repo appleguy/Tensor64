@@ -122,7 +122,7 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
             prep.append(dict(kind=kind.removeprefix("prep_"), rank=args[0], start=at, end=at+cost))
             at += cost
             continue
-        if kind in ("sync", "carry", "activation_pi", "row_pi"):
+        if kind in ("sync", "carry", "activation_pi", "input_pi", "row_pi"):
             piece = next(pi)
             first = piece["band"]
             rank, local = divmod(first,BANDS)
@@ -140,12 +140,12 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
                 port["wire"] = [at+to_len, piece["finish"]]
                 events.append(dict(kind="consume", band=consumed, shape=names[consumed%BANDS],
                                    start=at+lead, end=at+lead+work))
-            elif kind == "activation_pi":
+            elif kind in ("activation_pi", "input_pi"):
                 prep_rank, to_len, lead, active, join = args
                 active_start = at+lead
                 active_end = active_start+active
                 join_start = at+cost-join
-                prep.append(dict(kind="down_activation", rank=prep_rank,
+                prep.append(dict(kind="normalized" if kind=="input_pi" else "down_activation", rank=prep_rank,
                                  start=active_start, end=active_end))
                 port.update(wire=[at+to_len, piece["finish"]],
                             activation=[active_start, active_end],
@@ -181,7 +181,7 @@ def native_trace(result, detail, down, source, keys, depths, cursor, early, owne
                 raise ValueError("unsorted native PI trace")
             previous_end = piece["joined"]
             transfers.append(port)
-            if kind in ("activation_pi", "row_pi"):
+            if kind in ("activation_pi", "input_pi", "row_pi"):
                 at += cost
                 continue
         elif kind == "consume":

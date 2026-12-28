@@ -396,6 +396,10 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
             cpu("weight_tags",owned["v"],"V0 · clean-tag maintenance")
             ((a,n),)=tasks[16][2]
             lead,wire,fee=pi(n)
+            # Optional service sensitivity for the first V0 only. It cannot
+            # issue into unresolved token setup or overlap the prior token.
+            if "entry_wire_pct" in owned:
+                wire=round(wire*owned["entry_wire_pct"]/100)
             cpu("pi_host",lead,"V0 private entry issue",("cpu","pi"))
             mark(now,now+wire,("pi",),"V0 private entry transfer")
             if emit:

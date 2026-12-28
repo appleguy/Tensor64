@@ -79,6 +79,9 @@ def inputs(directory, job, *, line_rates=False, paired=None, routes=None, length
 
 
 def execute(job, data, stream):
+    if job=="token":
+        from . import v6_token_search
+        return v6_token_search.execute(data,stream)
     if job=="early":
         from . import v6_early_slates
         return v6_early_slates.execute(data,stream)

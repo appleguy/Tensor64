@@ -493,6 +493,8 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
         visit=dict(layer=i,start=layer_start,reader=reader_start,expert=t,expert_end=t+expert,
                    first_early=row["cursor"],early_endpoints=[reader_start+x for x in detail["edges"]])
         visits.append(visit)
+        if "keys" in row:
+            visit["keys"]=row["keys"]
         if "service_to_logical" in row:
             visit.update({k:row[k] for k in ("keys","service_keys","service_to_logical",
                          "logical_to_service","order_fee","order_selector")})

@@ -6,7 +6,7 @@ import sys
 
 COMMANDS = dict(stream="buffer_stream", native="v8_native_search",
                 public="public_tick", packed="t1_packed", replay="cli",
-                gaps="v6_attribution")
+                gaps="v6_attribution", token="v6_token_search")
 
 
 def main():

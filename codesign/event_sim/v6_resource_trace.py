@@ -136,8 +136,8 @@ def detail(layer,row,offset,spans,waits):
             emit(a,b,"cpu",f'B{part["band"]-1} row 32 · PI {action}')
         elif kind in ("pi_issue","pi_wait","pi_join"):
             part=overlap[tuple(args)]
-            activation=part.get("overlap")=="activation"
-            purpose="first down projection" if activation else (
+            activation=part.get("overlap") in ("activation", "input")
+            purpose="first gate projection" if part.get("overlap")=="input" else "first down projection" if activation else (
                 "high fragment" if "probe" in part else "low fragment after row 32")
             tag=f'B{part["band"]} · {part["size"]} B · {purpose}'
             if kind=="pi_issue":

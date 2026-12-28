@@ -425,7 +425,7 @@ def first_fills(data,donor,valid,mode,start):
     return plan,dict(cost,mode=mode,start=start,keys=plan.keys,jobs=plan.jobs,sensitivity=costs)
 
 
-def visits(case,donor,names,probe="",order_arm="",fill_mode="none"):
+def visits(case,donor,names,probe="",order_arm="",fill_mode="none",*,target=None,capture=None):
     """Use the unmodified true top four only after constructing each slate."""
     data=STATE
     base=data["archive"][ARM.format(donor)]
@@ -583,7 +583,9 @@ def visits(case,donor,names,probe="",order_arm="",fill_mode="none"):
                     raise ValueError("different terminal, PI payload or unbalanced clock")
                 if case=="fixed":
                     same_layer(row,ref)
-                if tag[:2]==("b01",1):
+                if tag[:2]==(target or ("b01",1)):
+                    if capture is not None:
+                        capture.append((detail(*args,problem=True), bound))
                     t,u,v,info=detail(*args)
                     if (t,u,v)!=(elapsed,terms,last):
                         raise ValueError("trace changes expert clock")
@@ -602,6 +604,8 @@ def visits(case,donor,names,probe="",order_arm="",fill_mode="none"):
                               expert=row["expert_count"],prediction=row["prediction_count"],
                               cold_jobs=fields["cold_jobs"],pieces=fields["pi"],opportunities=len(keys))
                 cursor=first+40-sum(depths)
+            if target==(name,step):
+                break
         if fill_mode!="none":
             fills[name]["unused"]=len(unused)
     return dict(rows=rows,totals=dict(totals),trace=trace,fills=fills)
@@ -652,7 +656,7 @@ def schedule(task):
     return label,donor,dict(total=total,decoded=decoded)
 
 
-def execute(data,stream):
+def initialize(data,stream):
     """Run through the same in-memory resource runner on a compute host."""
     global STATE
     archive=json.load(gzip.GzipFile(fileobj=stream,mode="rb"))
@@ -678,6 +682,10 @@ def execute(data,stream):
     STATE=dict(data,scored=scored,names=names,training_prompts=archive["training_prompts"],
                archive=archive["results"],indices=indices,ranks=ranks,owner=allocation(admission["arena"]),
                selector=p.depth.Tables(list(training.values()),data["weights"]),admission=admission["results"])
+
+
+def execute(data,stream):
+    initialize(data,stream)
     jobs=[(c,d) for c in data["cases"] for d in DONORS]
     by_policy={case:dict() for case in data["cases"]}
     with multiprocessing.get_context("fork").Pool(min(len(jobs),data["workers"])) as pool:
