@@ -18,6 +18,8 @@ PINS = {
     "v6-head-dual": "4b13d95a30baa23966f990162e6fdf959d610eacdc321a9eda6f6efe5621bb7a",
     "v6-bank-pi": "c6dd9537be8700fa2f1264a15e7990296cc5f9bcd5630fa80f83bd586e1eabe0",
     "v6-scale-real": "5fe7b2053f8259f705dfd8fe08cc08c3d011826ea7fe070bc1f3211bf2afac0d",
+    "v6-prefill-pair": "11a0d9fb95a9efea10f3935d29567de6e412bbda0bd0e33478f879cee7f7c531",
+    "v6-signed-pi": "d4d6b6998131181966c34536ff28378b5647238d3d5f0516bb6674e77979cac4",
 }
 PAIRS = ((0,1),(3,2),(5,4),(6,7))
 
@@ -270,9 +272,96 @@ def signed_panel(r):
                       "Signed edge cases check correctness. Offline encoding and activation preparation excluded.")
 
 
+def prefill_pair(r):
+    if len(r["cases"])!=18 or r["terminal"]!="V6M,END,cases=18,errors=0":
+        raise ValueError("incomplete pair panel")
+    details,metrics,clocks={},{},{}
+    for i,name in enumerate(("gate4","up4","dn4")):
+        rows=r["cases"][6*i:6*i+6]
+        tiles=32 if name=="dn4" else 48
+        for j,(c,arm) in enumerate(zip(rows,"srrssr",strict=True)):
+            if ((c["id"],c["arm"],c["diag"],c["shape"],c["weights"],c["tiles"],c["acts"],c["returns"])
+                    !=(6*i+j,arm,int(j>=4),name,tiles if arm=="s" else tiles//2,tiles,tiles//8,tiles)
+                    or c["prime"]+c["body"]+c["tail"] != c["wall"]
+                    or (c["end"]-c["start"])%2**32 != c["wall"]
+                    or any(c["check"][k] for k in ("errors","rd","dm","input"))):
+                raise ValueError("invalid V6M case")
+        measured=deltas(rows,("wall","prime","body","tail"),((0,1),(3,2)))
+        diagnostics={k:rows[4]["wait"][k]-rows[5]["wait"][k]
+                     for k in ("full","join","full_n","join_n")}
+        diagnostics["wall"]=rows[4]["wall"]-rows[5]["wall"]
+        clocks[name]={"serial":rows[3]["wall"],"reuse":rows[2]["wall"],
+                      "cold_serial":rows[0]["wall"],"first_reuse":rows[1]["wall"]}
+        details[name]=dict(cases=rows,serial_minus_reuse=measured,diagnostics=diagnostics)
+        metrics.update({name+"_steady_saved":measured["median"]["wall"],
+                        name+"_both_saved":measured["all_median"]["wall"],
+                        name+"_weight_bytes_removed":tiles//2*1152,
+                        **{name+"_diag_saved_"+k:v for k,v in diagnostics.items()}})
+    return dict(details=details,metrics=metrics,clocks=clocks,
+                estimator="Serial minus shared. One lean post-prime pair per shape, both pairs also reported.",
+                scope="PI idle, two distinct resident rows per call. Diagnostic checks perturb the wall. "
+                      "Do not charge their observed waits or extrapolate over concurrent transfers.")
+
+
+def signed_pi(r):
+    if (r["terminal"]!="V6X,END,mode=image_c,cases=48,errors=0,restored=1"
+            or len(r["cases"])!=48 or len(r["profiles"])!=48):
+        raise ValueError("require all four signed PI panels")
+    terms=("issue","work","tail","total","prime","body","drain","epilogue")
+    details,metrics,clocks={},{},{}
+    for key,start,size in (("dn6/signed",0,26880),("head6/signed",16,65520),
+                           ("head6/fixedpos",32,65520),("head6/legacypos",40,65520)):
+        name,scale=key.split("/")
+        label=name if start<32 else scale
+        arms=("si sa da di di da sa si da di si sa sa si di da" if start<32 else
+              "di da da di da di di da").split()
+        rows=r["cases"][start:start+len(arms)]
+        for j,(c,(bank,arm)) in enumerate(zip(rows,arms,strict=True)):
+            if ((c["id"],c["shape"],c["scale"],c["bank"],c["arm"],c["warm"],c["bytes"])
+                    != (start+j,name,scale,bank,arm,int(j!=0),size if arm=="a" else 0)
+                    or not c["check"]["ok"] or c["pi"]["wr_len"]!=max(0,c["bytes"]-1)
+                    or sum(c[k] for k in terms[4:])!=c["work"]
+                    or c["work"]+c["issue"]+c["tail"]!=c["total"]
+                    or (c["stamp"]["end"]-c["stamp"]["start"])%2**32!=c["total"]):
+                raise ValueError("signed control mismatch")
+        n=len(arms)//4
+        def pairs(x,y):
+            return [(arms.index(x,j,j+n),arms.index(y,j,j+n)) for j in range(0,len(arms),n)]
+        item=details[key]=dict(cases=rows,prep=r["preparation"][key])
+        clocks[label]={}
+        for bank in ("s","d") if start<32 else ("d",):
+            ids=pairs(bank+"a",bank+"i")
+            d=item[bank+"_active_minus_idle"]=deltas(rows,terms,ids,skip=0)
+            b=clocks[label][bank]=dict(idle=median(rows[j]["work"] for _,j in ids),
+                     active=median(rows[j]["work"] for j,_ in ids),bytes=size,
+                     work_delta=d["median"]["work"],
+                     busy_at_work_end=sum(bool(rows[j]["pi"]["last"]&3) for j,_ in ids))
+            metrics.update({label+"_"+bank+"_"+k:v for k,v in b.items()})
+        if start<32:
+            for arm in ("i","a"):
+                d=item[arm+"_saved"]=deltas(rows,terms,pairs("s"+arm,"d"+arm),skip=0)
+                metrics.update({label+"_"+arm+"_saved_"+k:v for k,v in d["median"].items()})
+                metrics[label+"_"+arm+"_wins"]=sum(p["total"]>0 for p in d["pairs"])
+    bridge={}
+    for arm in ("i","a"):
+        ids=[(i,i+8) for i in range(32,40) if r["cases"][i]["arm"]==arm]
+        d=bridge[arm]=deltas(r["cases"],terms,ids,skip=0)
+        metrics.update({"fixed_minus_legacy_"+arm+"_"+k:v for k,v in d["median"].items()})
+    return dict(details=details,metrics=metrics,clocks=clocks,fixed_minus_legacy=bridge,
+                estimator="Four paired contrasts with balanced order per bank and PI state. "
+                          "Bridge pairs use the same data and page phase in separate groups.",
+                scope="Prepared resident Q6. Work includes its SP drain. Tail includes actual PI join. "
+                      "Only matched work deltas can replace a consumer inside a calendar. "
+                      "Selection, repack, alpha prep, profile changes and case setup are outside wall.")
+
+
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-scale-real":
+    if mode=="v6-prefill-pair":
+        result=prefill_pair(r)
+    elif mode=="v6-signed-pi":
+        result=signed_pi(r)
+    elif mode=="v6-scale-real":
         result=signed_panel(r)
     elif mode=="v6-bank-pi":
         result=active_panel(r)

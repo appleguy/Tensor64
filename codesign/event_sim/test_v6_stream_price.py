@@ -1,6 +1,6 @@
 """Synthetic partitions plus rejection paths for the stream panels."""
 import unittest
-from .v6_stream_price import bank_panel,deltas,score
+from .v6_stream_price import bank_panel,deltas,score,prefill_pair,signed_pi
 
 
 def synthetic():
@@ -19,6 +19,27 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_two_row_post_prime_and_diag(self):
+        from scripts.test_v6_paired_runs import pair,runner
+        probe=runner.logs.verify("v6-prefill-pair",pair())
+        r=prefill_pair(probe)
+        self.assertEqual(r["metrics"]["gate4_steady_saved"],0)
+        self.assertEqual(r["metrics"]["dn4_weight_bytes_removed"],18432)
+        probe["cases"][1]["weights"]*=2
+        with self.assertRaises(ValueError):
+            prefill_pair(probe)
+
+    def test_signed_pi_work_plus_join(self):
+        from scripts.test_v6_paired_runs import signed,runner
+        probe=runner.logs.verify("v6-signed-pi",signed())
+        r=signed_pi(probe)
+        self.assertEqual(r["metrics"]["dn6_d_busy_at_work_end"],4)
+        self.assertEqual(r["metrics"]["head6_a_saved_total"],0)
+        self.assertEqual(r["fixed_minus_legacy"]["i"]["pairs"][0]["ids"],[32,40])
+        probe["cases"][1]["epilogue"]+=1
+        with self.assertRaises(ValueError):
+            signed_pi(probe)
+
     def test_rollover_and_warm_pair(self):
         r=bank_panel(synthetic())
         self.assertEqual(r["bank_savings"], {"gate4":4,"dn4":4})
