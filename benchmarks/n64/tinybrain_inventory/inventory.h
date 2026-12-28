@@ -39,5 +39,6 @@ enum inv_rc inv_map_file(struct inv_scan *s, uint32_t first, uint64_t bytes,
                          bool no_fat_chain, struct inv_map *out);
 enum inv_rc inv_free_space(struct inv_scan *s, struct inv_free *out);
 bool inv_model_name(const char *name);
+bool inv_candidate(const char *name, uint64_t bytes, bool root);
 
 #endif

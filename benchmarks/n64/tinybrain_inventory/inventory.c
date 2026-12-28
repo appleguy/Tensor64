@@ -296,3 +296,26 @@ bool inv_model_name(const char *name)
     }
     return true;
 }
+
+static bool begins(const char *name, const char *prefix)
+{
+    while (*prefix) {
+        unsigned c=(unsigned char)*name++;
+        if (c>='A' && c<='Z')
+            c+='a'-'A';
+        if (c!=(unsigned)*prefix++)
+            return false;
+    }
+    return true;
+}
+
+/* Only report named project candidates at root. Inside project directories
+   include any file with an accepted image length even if renamed. */
+bool inv_candidate(const char *name, uint64_t bytes, bool root)
+{
+    if (root && !begins(name,"tinybrain") && !begins(name,"tb360") &&
+        !begins(name,"t64") && !begins(name,"tensor64") && !begins(name,"haidass"))
+        return false;
+    return inv_model_name(name) || bytes==INV_TARGET ||
+        bytes==UINT32_C(408867040) || bytes==UINT32_C(238510816);
+}

@@ -148,6 +148,13 @@ int main(void)
            inv_model_name("TB360V~1.GGU"));
     assert(!inv_model_name(".gguf") && !inv_model_name("CARD.SAV") &&
            !inv_model_name("TB360.GGUF.bak"));
+    assert(inv_candidate("tb360V~1.ggu",32,true));
+    assert(inv_candidate("TinyBrain.v8",INV_TARGET,true));
+    assert(!inv_candidate("other.gguf",INV_TARGET,true));
+    assert(!inv_candidate("T64.txt",12,true));
+    assert(inv_candidate("unknown.bank",408867040,false));
+    assert(inv_candidate("weights",238510816,false));
+    assert(!inv_candidate("weights",239386335,false));
     printf("T64INV_HOST geometry=pass fat32=pass exfat=pass mapping=pass bounds=pass sectors=%u\n",
            f.reads+x.reads);
 }

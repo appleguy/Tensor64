@@ -177,13 +177,16 @@ static void print_name(unsigned id, const char *name, uint64_t bytes)
     } while (*name);
 }
 
-static enum inv_rc report_map(unsigned id, const FILINFO *info, enum inv_rc geo)
+static enum inv_rc report_map(unsigned id, const FILINFO *info, enum inv_rc geo,
+                              const char *directory)
 {
     struct inv_map map={0};
     enum inv_rc rc=geo;
     if (geo==INV_OK) {
-        char path[sizeof(info->fname)+6];
-        snprintf(path,sizeof(path),"/T64/%s",info->fname);
+        char path[sizeof(info->fname)+32];
+        int len=snprintf(path,sizeof(path),"%s/%s",directory,info->fname);
+        if (len<0 || (size_t)len>=sizeof(path))
+            return INV_LIMIT;
         FIL file;
         if (f_open(&file,path,FA_READ)!=FR_OK) {
             rc=limited ? INV_LIMIT : INV_READ;
@@ -209,14 +212,16 @@ static enum inv_rc report_map(unsigned id, const FILINFO *info, enum inv_rc geo)
     return rc;
 }
 
-static FRESULT list_models(enum inv_rc geo, unsigned *files, unsigned *maps)
+static FRESULT list_dir(enum inv_rc geo, unsigned *files, unsigned *maps,
+                        const char *directory, bool *present)
 {
     DIR dir;
-    FRESULT rc=f_opendir(&dir,"/T64");
-    if (rc==FR_NO_PATH || rc==FR_NO_FILE)
+    FRESULT rc=f_opendir(&dir,directory[0] ? directory : "/");
+    if (directory[0] && (rc==FR_NO_PATH || rc==FR_NO_FILE))
         return FR_OK;
     if (rc!=FR_OK)
         return rc;
+    *present=true;
     for (unsigned i=0;;++i) {
         FILINFO info;
         rc=f_readdir(&dir,&info);
@@ -226,7 +231,7 @@ static FRESULT list_models(enum inv_rc geo, unsigned *files, unsigned *maps)
             rc=FR_NOT_ENOUGH_CORE;
             break;
         }
-        if ((info.fattrib&AM_DIR) || !inv_model_name(info.fname))
+        if ((info.fattrib&AM_DIR) || !inv_candidate(info.fname,info.fsize,!directory[0]))
             continue;
         if (*files==MAX_FILES) {
             rc=FR_NOT_ENOUGH_CORE;
@@ -234,10 +239,26 @@ static FRESULT list_models(enum inv_rc geo, unsigned *files, unsigned *maps)
         }
         const unsigned id=(*files)++;
         print_name(id,info.fname,info.fsize);
-        *maps+=report_map(id,&info,geo)!=INV_OK;
+        *maps+=report_map(id,&info,geo,directory)!=INV_OK;
     }
     const FRESULT close=f_closedir(&dir);
     return rc==FR_OK ? close : rc;
+}
+
+static FRESULT list_models(enum inv_rc geo, unsigned *files, unsigned *maps)
+{
+    /* /t64 and /T64 address the same exFAT directory. No recursive walk. */
+    static const char *const dirs[]={"","/T64","/Tensor64","/t64n1","/TinyBrain","/Haidass"};
+    for (unsigned i=0;i<sizeof(dirs)/sizeof(dirs[0]);++i) {
+        unsigned first=*files;
+        bool present=false;
+        FRESULT rc=list_dir(geo,files,maps,dirs[i],&present);
+        debugf("T64INV,DIR,id=%u,present=%u,first=%u,count=%u,rc=%u\n",
+               i,(unsigned)present,first,*files-first,(unsigned)rc);
+        if (rc!=FR_OK)
+            return rc;
+    }
+    return FR_OK;
 }
 
 static enum inv_rc geometry(void)

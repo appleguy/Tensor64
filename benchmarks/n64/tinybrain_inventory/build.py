@@ -7,7 +7,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 N64 = HERE.parent
 SHARED = "ad566a565cc10d0fec47a926f68a676d14959262"
-PIN = "/Volumes/NVM/T64-build/tinybrain-inventory-20261228"
+PIN = "/Volumes/NVM/T64-build/tinybrain-paths-20261228"
 ROM = "tinybrain_inventory.z64"
 SDK = "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain"
 UNITS = {
