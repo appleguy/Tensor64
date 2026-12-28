@@ -25,6 +25,8 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-inventory": (278528, "530ba1a93ace38136560e63a4439d433e510ed44297a759681054b78404ee9e9"),
+    "tinybrain-answer": (393216, "d8dc36260a886b4ffc9bb67f6bdbd8c1c775a9e7bd1c2abb1ad755dcbf6fd329"),
     "sol5-submit": (278528, "e193b9de69cd892fd6c78aa8b8d65ac048113d570580a2493185c6afed3625b2"),
     "v6-attention": (278528, "69ca36a825431c8164c351fe3961359afbb086d411ae04ddd20fb49bf306a694"),
     "v6-attention-append": (294912, "b3006447b8957226347e5c07e48dc15668191a839830a99081e2f87ed3377194"),
@@ -364,7 +366,10 @@ class Wire:
                 offset = end + 1
                 if row in terminals:
                     return logs.verify(fixture, self.text)
+                if fixture == "tinybrain-answer" and row.startswith(b"TBA,END,"):
+                    return sd_answer(self.text)
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
+                                   b"T64INV,END,", b"T64INV,FAIL,", b"TBA,END,", b"TBA,FAIL,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",
                                    b"SUBMIT,END,", b"ATTN,END,", b"V6C,END,", b"V6P,END,",
                                    b"V6KA,END,", b"V6KA,FAIL,",
@@ -423,6 +428,20 @@ class Wire:
                 raise ValueError("unexpected response during capture")
 
 
+def sd_answer(raw):
+    """Host and absent-cart traces are eligible for offline replay only."""
+    result = logs.verify("tinybrain-answer", raw)
+    if result["mode"] != "sd":
+        raise ValueError("expected a completed answer guest on SD")
+    return result
+
+
+def capture_terminal(target, result):
+    if target in ("pi-crossing", "tinybrain-inventory", "tinybrain-answer"):
+        return result["terminal"]
+    return logs.terminals(target)[-1 if result.get("mode") == "fallback" else 0]
+
+
 def transition(wire, start, target, image, receipt, checkpoint, timeout):
     """Exactly one warm transition from a verified resident image."""
     checkpoint("identify")
@@ -464,13 +483,8 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
     if receipt["sram_after"] != receipt["sram_before"]:
         raise ValueError("SRAM changed during run")
     # The state reads may also deliver debug packets queued after END.
-    receipt["result"] = logs.verify(target, wire.text)
-    receipt["terminal"] = logs.terminals(target)[
-        -1 if receipt["result"].get("mode") == "fallback" else 0]
-    if target == "pi-crossing":
-        # Preserve the exact outcome when a completed negative byte test
-        # has an intact transport and can return to idle normally.
-        receipt["terminal"] = receipt["result"]["terminal"]
+    receipt["result"] = sd_answer(wire.text) if target == "tinybrain-answer" else logs.verify(target, wire.text)
+    receipt["terminal"] = capture_terminal(target, receipt["result"])
     receipt["state"] = target
 
 
@@ -531,7 +545,14 @@ def run(args, *, session, serial, revision, physical=False):
         # supplies a measurement. Use only to identify the resident for idle.
         previous = json.loads(rejected_guest.read_text())
         start = previous.get("target")
-        if start == "v6-value-decode":
+        if start == "tinybrain-inventory":
+            # The unsuccessful scan is never accepted as a directory listing.
+            # Bind its complete, released terminal and exact USB to the failed
+            # capture. Only a separate explicit idle transition can follow.
+            wanted = previous.get("failed_log_zhash")
+            if not wanted or previous.get("revision") != revision:
+                raise ValueError("expected the pinned rejected inventory runner")
+        elif start == "v6-value-decode":
             # Each hand-scheduled case disagreed on 11 logits. The PI
             # guard and restore checks passed. Identify this resident only.
             wanted = V6Z_FAILED_LOG
@@ -563,7 +584,12 @@ def run(args, *, session, serial, revision, physical=False):
                 or previous.get("sram_after")):
             raise ValueError("expected the reviewed guest failure")
         raw = rejected_guest.with_name("usb.log").read_bytes()
-        if digest(raw) != wanted or raw.splitlines()[-len(suffix):] != suffix:
+        if digest(raw) != wanted:
+            raise ValueError("unexpected guest failure log")
+        if start == "tinybrain-inventory":
+            rejected = logs.verify(start, raw, rejected_inventory=True)
+            receipt["rejected_inventory_terminal"] = rejected["terminal"]
+        elif raw.splitlines()[-len(suffix):] != suffix:
             raise ValueError("unexpected guest failure log")
         receipt.update(failed_guest_receipt=str(rejected_guest), failed_log_zhash=wanted,
                        expected_sram=previous["sram_before"], expected_firmware=previous["firmware"])
@@ -605,9 +631,10 @@ def run(args, *, session, serial, revision, physical=False):
                 not previous.get("error", "").startswith(
                     "TimeoutExpired: Command '['zhash', '-']' timed out after ")):
             raise ValueError("expected a post-terminal SRAM digest timeout")
-        replay = logs.verify(start, failed_verify.with_name("usb.log").read_bytes())
+        raw = failed_verify.with_name("usb.log").read_bytes()
+        replay = sd_answer(raw) if start == "tinybrain-answer" else logs.verify(start, raw)
         receipt.update(verify_timeout_receipt=str(failed_verify),
-                       replayed_terminal=logs.terminals(start)[-1 if replay.get("mode") == "fallback" else 0],
+                       replayed_terminal=capture_terminal(start, replay),
                        expected_sram=previous["sram_before"], expected_firmware=previous["firmware"])
     elif args.resume_silent_mixed or silent_idle:
         # The mixed-phase and checkpoint boots had verified bytes and two
@@ -689,12 +716,16 @@ def run(args, *, session, serial, revision, physical=False):
     elif args.after:
         previous = json.loads(args.after.read_text())
         start = previous.get("target")
+        accepted = logs.terminals(start) if start in IMAGES else ()
+        if start == "tinybrain-answer":
+            # The final Count and generated length vary with every execution.
+            accepted = (sd_answer(args.after.with_name("usb.log").read_bytes())["terminal"],)
         if (start not in IMAGES or start in ("idle", target) or
                 previous.get("status") != "complete" or previous.get("state") != start or
                 previous.get("evidence") != mode + "-capture" or
                 previous.get("serial") != args.serial or
                 previous.get("rom_zhash") != IMAGES[start][1] or
-                previous.get("terminal") not in logs.terminals(start) or
+                previous.get("terminal") not in accepted or
                 not previous.get("sram_before") or
                 previous["sram_before"] != previous.get("sram_after")):
             raise ValueError("previous receipt does not establish a successful matching run")
@@ -735,6 +766,9 @@ def run(args, *, session, serial, revision, physical=False):
                     link.resync()
                     transition(wire, start, target, image, receipt, checkpoint, args.timeout)
                 checkpoint("release")
+        if target == "tinybrain-answer":
+            receipt["result"]["completed_sd_answer"] &= physical
+            receipt["result"]["timing_usable"] &= physical
         if target in ("sol5-submit", "v6-attention", "v6-attention-append", "v6-attention-tiles", "v6-position-append",
                       "v6-consumer", "v6-consumer-stream",
                       "v6-scale-real", "v6-prefill-pair", "v6-early-router", "v6-router-layout",
@@ -760,6 +794,9 @@ def run(args, *, session, serial, revision, physical=False):
     except BaseException as exc:
         receipt.update(status="failed", state="unverified" if wire is None else "unresolved",
                        error=f"{type(exc).__name__}: {exc}")
+        if (target == "tinybrain-inventory" and wire is not None and receipt["phase"] == "capture"
+                and receipt["error"] == "ValueError: wrong or unsuccessful guest terminal"):
+            receipt["failed_log_zhash"] = digest(bytes(wire.text))
         checkpoint(receipt["phase"])
         raise
     finally:
@@ -810,10 +847,10 @@ def main(argv=None, *, source_revision=None):
         command.add_argument("--serial", required=True)
         command.add_argument("--rom", required=True, type=Path)
         command.add_argument("--out", required=True, type=Path, help="new evidence directory")
-        command.add_argument("--timeout", type=int, choices=range(1, 601), metavar="SECONDS", default=60)
+        command.add_argument("--timeout", type=int, choices=range(1, 1801), metavar="SECONDS", default=60)
     args = parser.parse_args(argv)
     # V6QX and V6QD run an untimed scalar oracle before each of 46 or 84 cases.
-    limit = {"sd-rank-watch": 480, "pi-scatter": 480, "v6-qkv-context": 480,
+    limit = {"tinybrain-answer": 1800, "sd-rank-watch": 480, "pi-scatter": 480, "v6-qkv-context": 480,
              "v6-qkv-distribution": 600}.get(args.fixture, 300)
     if getattr(args, "timeout", 0) > limit:
         parser.error(f"deadline above {limit} seconds unavailable for {args.fixture}")

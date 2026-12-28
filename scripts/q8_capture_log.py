@@ -64,11 +64,15 @@ import haidass_vocab_sum_log  # noqa: E402
 import v6_head_stream_log  # noqa: E402
 import v6_head_signed_stream_log  # noqa: E402
 import v6_head_sd_log  # noqa: E402
+import tinybrain_inventory_log  # noqa: E402
+import tinybrain_answer_log  # noqa: E402
 import q8_window_log  # noqa: E402
 import q8_handoff_log  # noqa: E402
 import q8_issue_log  # noqa: E402
 
 TERMINALS = {
+    "tinybrain-inventory": tinybrain_inventory_log.TERMINALS[0],
+    "tinybrain-answer": tinybrain_answer_log.END_PREFIX,  # variable, verify the entire transcript
     "joint": sc64_joint_log.END,
     "pi-placement": sc64_placement_log.END,
     "pi-scanout": sc64_placement_log.END,
@@ -245,7 +249,8 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
+PREFIXES = (tinybrain_inventory_log.PREFIX, tinybrain_answer_log.PREFIX,
+            "Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,", "V6HD,",
             "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
@@ -268,6 +273,10 @@ CHECKS = (
 
 
 def terminals(fixture):
+    if fixture == "tinybrain-inventory":
+        return tinybrain_inventory_log.TERMINALS
+    if fixture == "tinybrain-answer":
+        return ()  # No constant END. Length, generation and Count are observations.
     if fixture == "haidass-prefix-panel":
         return (haidass_acc_active_log.PANEL_END, haidass_acc_active_log.PANEL_FALLBACK)
     if fixture == "haidass-qkv-reuse":
@@ -426,10 +435,12 @@ def unpad(data):
     return re.sub(rb"(?<=\n)\x00+", b"", data)
 
 
-def verify(fixture, data, *, diagnose_splits=False):
+def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
     """Check an entire text trace. A terminal alone is insufficient."""
     if diagnose_splits and fixture not in ("reduce", "padded", "break"):
         raise ValueError("split diagnosis requires the reducer fixture")
+    if rejected_inventory and fixture != "tinybrain-inventory":
+        raise ValueError("expected a rejected inventory")
     text = unpad(data).decode("utf-8", errors="replace")
     if any(marker in text for marker in FAULTS):
         raise ValueError("guest fault in log")
@@ -438,6 +449,10 @@ def verify(fixture, data, *, diagnose_splits=False):
     lines = text.splitlines()
     relevant = [line for line in lines if line.startswith(
         PREFIXES + ("STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
+    if fixture == "tinybrain-answer":
+        return tinybrain_answer_log.verify(relevant)
+    if fixture == "tinybrain-inventory":
+        return tinybrain_inventory_log.verify(relevant, rejected=rejected_inventory)
     if not relevant or relevant[-1] not in terminals(fixture):
         raise ValueError("missing or incorrect terminal")
     if fixture == "joint":
