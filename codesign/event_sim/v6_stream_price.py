@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "v6-hint-landing": "573b694c0ad1b5aa460d39bcc94977fa3d4b1c39d8e15d09c9f20e96b1509d02",
     "v6-activation-carry": "106137c38e3847bb51493b9857a387b33ca899d5364daf2ad33063fcc56e1269",
     "haidass-qkv-reuse": "2743135e375d564e6a52e05265dc152035e73b97bbab8d27a893017b5baa068c",
     "v6-head-signed-stream": "eadabda3a2b201a4149d16d1feeb772cfe631f50966153f018bbfe059ef1dc93",
@@ -852,6 +853,49 @@ def early_router_panel(r,layout=False):
                       "invalidation, policy code and any shared-media contention.")
 
 
+def hint_landing(r):
+    """Price the entire W8 call and one PI lifetime. Never infer a clear edge."""
+    rows=r["cases"]
+    if (r["terminal"]!="V6HL,END,mode=image_c,cases=18,errors=0,restored=1"
+            or len(rows)!=18 or r["plan"]["arms"]!="isoosi"):
+        raise ValueError("expected matched physical V6HL")
+    clocks,details,metrics={},{},{}
+    stages=("issue","pre_hint","act","setup","work","drain","rank_count","pre_join","join","clear")
+    for j,(kind,n) in enumerate((("v",52224),("u",25600),("q",28416))):
+        group=rows[6*j:6*j+6]
+        for i,(arm,x) in enumerate(zip("isoosi",group,strict=True)):
+            if ((x["id"],x["shape"],x["arm"],x["bytes"])!=(j*6+i,kind,arm,n if arm!="i" else 0)
+                    or x["hint"]!=sum(x[k] for k in stages[2:7])
+                    or x["wall"]!=sum(x[k] for k in stages)
+                    or x["pi_lower"]>x["pi_upper"] or not x["check"]["ok"]):
+                raise ValueError("unbalanced landing receipt")
+        paired=deltas(group,("wall","hint","join","act","work"),((1,2),(4,3)),skip=0)
+        obs=group[2:4]
+        idle=[x for x in group if x["arm"]=="i" and not x["first"]]
+        def med(key,xs=obs):
+            return median(x[key] for x in xs)
+        # Round cumulative boundaries, never each sub-interval independently.
+        prev=0
+        elapsed=0
+        partition={}
+        for key in stages:
+            elapsed+=med(key)
+            partition[key]=round(elapsed)-prev
+            prev=round(elapsed)
+        if prev!=round(med("wall")):
+            raise ValueError("concurrent window failed closure")
+        clocks[kind]=dict(wall=prev,bytes=n,parts=partition,
+                          slow=max(x["wall"] for x in obs),fast=min(x["wall"] for x in obs))
+        details[kind]=dict(paired,observations=group)
+        metrics.update({kind+"_"+key:value for key,value in dict(
+            overlap=med("wall"),serial=med("wall",group[1:5:3]),idle=med("wall",idle),
+            hint=med("hint"),hint_extra=med("hint")-med("hint",idle),
+            first_busy=sum(x["join_busy"] for x in obs),observed_join=med("join"),
+            saved=paired["median"]["wall"],saved_ms=paired["median"]["wall"]/C,
+            wins=sum(x["wall"]>0 for x in paired["pairs"]),**partition).items()})
+    return dict(clocks=clocks,details=details,metrics=metrics)
+
+
 def folded_hint(r):
     """No FFN probabilities or true routing in the speculative V6J command."""
     plan=r["plan"]
@@ -1005,7 +1049,9 @@ def activation_panel(r):
 
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-activation-carry":
+    if mode=="v6-hint-landing":
+        result=hint_landing(r)
+    elif mode=="v6-activation-carry":
         result=activation_panel(r)
     elif mode=="haidass-qkv-reuse":
         result=qkv_reuse(r)

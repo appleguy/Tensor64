@@ -19,6 +19,22 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_hint_landing_preserves_pi_censoring_and_stage_wall(self):
+        from scripts.test_v6_hint_landing import TARGET,receipt,runner
+        from .v6_stream_price import hint_landing,PINS
+        self.assertEqual(PINS[TARGET],runner.IMAGES[TARGET][1])
+        r=runner.logs.verify(TARGET,receipt())
+        price=hint_landing(r)
+        for shape in "vuq":
+            clock=price["clocks"][shape]
+            self.assertEqual(sum(clock["parts"].values()),clock["wall"])
+            self.assertEqual(price["metrics"][shape+"_first_busy"],1)
+            self.assertEqual(price["details"][shape]["observations"][2]["pi_lower"],0)
+            self.assertEqual(price["metrics"][shape+"_saved"],30)
+        r["cases"][3]["act"]+=1
+        with self.assertRaises(ValueError):
+            hint_landing(r)
+
     def test_activation_order_keeps_only_matched_steady_ports(self):
         from scripts.test_v6_activation_carry import TARGET,receipt,runner
         from .v6_stream_price import activation_panel,PINS
