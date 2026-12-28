@@ -257,6 +257,18 @@ class TestSpace(unittest.TestCase):
             self.assertEqual(capacity.modify("memory_bram.sv","same",option),"same")
             self.assertEqual(capacity.modify("n64_profiler.sv","same",option),"same")
 
+    def test_store_reset_counts_only_each_legal_mask_and_edge(self):
+        from .word_reset import score
+        text = "".join(f"RESET,{phase},{mask},{int(phase>0)},0,{int(phase>0)}\n"
+                       for phase in range(3) for mask in (15, 3, 12, 1, 2, 4, 8))
+        text += "RESTART,1000,42\nRESET_OK\n"
+        self.assertEqual(score(text)["metrics"]["at_request_committed"], 0)
+        self.assertEqual(score(text)["metrics"]["at_ack_committed"], 7)
+        with self.assertRaisesRegex(ValueError, "masks"):
+            score(text.replace("0,15,", "0,12,"))
+        with self.assertRaisesRegex(ValueError, "lost data"):
+            score(text.replace("1,15,1,0,1", "1,15,1,0,0"))
+
     def test_ram_output_pin_names_and_alias_consistency(self):
         from .word_init import output_pins
         for name in ("ram_o", "ram_output"):

@@ -32,7 +32,7 @@ endmodule
 """
 
 
-def source(fpga,option):
+def source(fpga,option,bench_file="word_ram_tb.sv"):
     rtl=fpga/"rtl-e"
     path=rtl/"n64/n64_cic.sv"
     reference=path.read_text()
@@ -42,7 +42,7 @@ def source(fpga,option):
     core=reference.split("// SERV RISC-V CPU")[1].split("// CPU memory")[0]
     parts=[p.read_text() for p in sorted((rtl/"serv").glob("*.v"))]
     parts.extend((wrapper(reference,"original_ram"),wrapper(target,"candidate_ram")))
-    bench=Path(__file__).with_name("word_ram_tb.sv").read_text()
+    bench=Path(__file__).with_name(bench_file).read_text()
     if option in ("word-adjacent-decode", "word-bytes-decode"):
         parts.append("`define CHECK_OTHER_WORD")
     if option == "word-bytes-decode":
