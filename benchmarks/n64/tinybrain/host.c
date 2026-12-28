@@ -54,6 +54,7 @@ static int generate(const char *name, const int *prompt, int count, int limit, i
     if (serial)
         for (int i = 0; i + 1 < count; ++i)
             if (tb_prefill(prompt[i])) return -1;
+    if (limit > tb_reply_budget(count)) limit = tb_reply_budget(count);
     int input = prompt[count - 1];
     for (int n = 0; n < limit; ++n) {
         int token = n || serial ? tb_step(input) : tb_prompt_step(prompt, count);

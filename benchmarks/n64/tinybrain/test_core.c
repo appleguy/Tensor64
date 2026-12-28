@@ -5,6 +5,7 @@
 #include <libdragon.h>
 #endif
 #include "tinybrain.c"
+#include "prompts.h"
 
 #define CHECK(cond) do { if (!(cond)) return __LINE__; } while (0)
 enum {
@@ -32,7 +33,7 @@ static int synthetic(uint32_t offset, void *dst, size_t size) {
         CHECK(size == EXPERTS * D * 4);
 #ifdef TB_N64_TEST
         static int routers;
-        debugf("TB_TEST,router,%d/%d\n", ++routers, 3 * LAYERS);
+        debugf("TB_TEST,router,%d/%d\n", ++routers, 5 * LAYERS);
 #endif
         for (int i = 0; i < SELECTED; ++i)
             p[active[i]*D*4+3] = 0x3c + i;
@@ -68,6 +69,11 @@ static int synthetic(uint32_t offset, void *dst, size_t size) {
 }
 
 static int test_core(void) {
+    CHECK(tb_reply_budget(0) == 0 && tb_reply_budget(-1) == 0);
+    CHECK(tb_reply_budget(TB_CONTEXT - 1) == 1);
+    CHECK(tb_reply_budget(TB_CONTEXT) == 0 && tb_reply_budget(TB_CONTEXT + 1) == 0);
+    CHECK(tb_reply_budget(TB_PROMPT_COUNT) + TB_PROMPT_COUNT == TB_CONTEXT);
+    CHECK(tb_reply_budget(TB_MIRROR_COUNT) + TB_MIRROR_COUNT == TB_CONTEXT);
     for (unsigned h = 0; h <= 0xffff; ++h)
         if ((h & 0x7c00) != 0x7c00) CHECK(to_half(from_half(h)) == h);
     CHECK(to_half(1.00048828125f) == 0x3c00);
@@ -93,6 +99,8 @@ static int test_core(void) {
     CHECK(tb_prompt_step(NULL, 1) < 0);
     tb_reset();
     const int prompt[] = { 10, 11 };
+    CHECK(tb_prompt_step(prompt, TB_CONTEXT) < 0);
+    tb_reset();
     CHECK(tb_prompt_step(prompt, TB_CONTEXT + 1) < 0);
     tb_reset();
     CHECK(tb_prompt_step(prompt, 2) == 12345);
@@ -112,6 +120,17 @@ static int test_core(void) {
     CHECK(tb_prefill(10) == 0);
     CHECK(tb_step(11) == 12345);
     CHECK(!memcmp(batched, tile[0].residual, sizeof(batched)));
+    tb_reset();
+    position = TB_CONTEXT - 2;
+    CHECK(tb_step(11) == 12345);
+    CHECK(position == TB_CONTEXT - 1);
+    CHECK(tb_step(11) < 0 && position == TB_CONTEXT - 1);
+    tb_reset();
+    position = TB_CONTEXT - 1;
+    CHECK(tb_prefill(11) == 0 && position == TB_CONTEXT);
+    CHECK(tb_prefill(11) < 0);
+    tb_reset();
+    CHECK(position == 0);
     return 0;
 }
 

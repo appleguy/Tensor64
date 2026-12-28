@@ -442,7 +442,8 @@ int tb_init(tb_reader read_at) {
 static int forward(const int *ids, int count, int predict) {
     if (!initialized || error) return fail("Decoder not ready");
     if (!ids || count < 1) return fail("Invalid prompt");
-    if (count > TB_CONTEXT - position) return fail("Context exhausted");
+    /* Predicting the next ID needs a position beyond the consumed input. */
+    if (count > TB_CONTEXT - position - predict) return fail("Context exhausted");
     for (int i = 0; i < count; ++i)
         if (ids[i] < 0 || ids[i] >= TB_VOCAB) return fail("Invalid token ID");
     int n;

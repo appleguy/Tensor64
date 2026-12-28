@@ -24,7 +24,7 @@ def pieces(model):
 
 
 def run(args, serial):
-    command = [str(args.host.resolve()), str(args.model), "both", "256"]
+    command = [str(args.host.resolve()), str(args.model), "both", "128"]
     if serial:
         command.append("serial")
     result = subprocess.run(command, capture_output=True)
@@ -53,6 +53,9 @@ def main():
         report["reference_gguf_sha256"] = oracle["gguf_sha256"]
         refs = {tuple(r["prompt_ids"]): r for r in oracle["results"]}
     tiled, stdout = run(args, False)
+    for name, rows in tiled.items():
+        if len(rows["prompt"]) + len(rows["step"]) > 128:
+            raise ValueError(f"{name} exceeds the configured prompt and reply budget")
     serial, other = run(args, True)
     if stdout != other:
         raise ValueError("Serial and tiled text differ")

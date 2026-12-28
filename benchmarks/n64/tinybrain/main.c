@@ -1,5 +1,6 @@
 #include <libdragon.h>
 #include <stdio.h>
+#include <unistd.h>
 
 #include "tinybrain.h"
 #include "prompts.h"
@@ -9,16 +10,23 @@
 #define TB_MODEL_PATH "/T64/TB360.GGUF"
 #endif
 
-enum { MAX_NEW_TOKENS = 256, EXPANDED_MEMORY = 8 * 1024 * 1024 };
-_Static_assert(TB_PROMPT_COUNT > 0, "The demo needs a native prompt");
-_Static_assert(TB_PROMPT_COUNT + MAX_NEW_TOKENS - 1 <= TB_CONTEXT &&
-               TB_MIRROR_COUNT + MAX_NEW_TOKENS - 1 <= TB_CONTEXT,
-               "The built-in prompt and reply must fit the decoder context");
+enum { EXPANDED_MEMORY = 8 * 1024 * 1024 };
+_Static_assert(TB_CONTEXT == 128, "N64 uses 128 total positions");
+_Static_assert(TB_PROMPT_COUNT > 0 && TB_PROMPT_COUNT < TB_CONTEXT &&
+               TB_MIRROR_COUNT > 0 && TB_MIRROR_COUNT < TB_CONTEXT,
+               "Each formatted prompt must leave room for a reply");
 
 static void idle(void)
 {
     for (;;)
         wait_ms(20);
+}
+
+/* The heap break includes allocator slack. Sample outside the timed step. */
+static void heap_sample(const char *stage)
+{
+    debugf("TB_HEAP,%s,base=0x%08x,brk=0x%08x\n", stage,
+           (unsigned)(uintptr_t)HEAP_START_ADDR, (unsigned)(uintptr_t)sbrk(0));
 }
 
 static void fail(const char *stage, const char *detail)
@@ -74,7 +82,9 @@ static void generate(int mirror)
     int token = -1;
     unsigned generated = 0;
     const char *stop = "token limit";
-    for (; generated < MAX_NEW_TOKENS; ++generated) {
+    const unsigned limit = tb_reply_budget(count);
+    debugf("TB_BUDGET,prompt=%d,reply=%u\n", count, limit);
+    for (; generated < limit; ++generated) {
         uint64_t start = get_ticks();
         token = generated ? tb_step(token) : tb_prompt_step(ids, count);
         uint64_t ticks = get_ticks() - start;
@@ -82,6 +92,7 @@ static void generate(int mirror)
             decoder_failed("Decode");
         debugf("TB_TOKEN,%u,%d,%llu\n", generated, token, (unsigned long long)ticks);
         if (!generated) {
+            heap_sample("first");
             console_clear();
             printf("%s\n%s\n\n", title, question);
         }
@@ -100,6 +111,7 @@ static void generate(int mirror)
     printf("\n\n[%u tokens, %s]\n", generated, stop);
     console_render();
     debugf("TB_DONE,%u,%s\n", generated, stop);
+    heap_sample("done");
 }
 
 int main(void)
@@ -113,6 +125,7 @@ int main(void)
            TB_CONTEXT, TB_PROMPT_COUNT, TB_MIRROR_COUNT, (unsigned)TB_GGUF_BYTES);
     if (get_memory_size() < EXPANDED_MEMORY)
         fail("Memory", "An Expansion Pak is required");
+    heap_sample("boot");
     if (tb_sd_open(TB_MODEL_PATH, TB_GGUF_BYTES) != 0)
         fail("SD", tb_sd_error());
     puts("Reading model metadata...");
@@ -120,6 +133,7 @@ int main(void)
     if (tb_init(tb_sd_read_at) != 0)
         decoder_failed("Model init");
     joypad_init();
+    heap_sample("ready");
     generate(choose_prompt(1));
     for (;;)
         generate(choose_prompt(0));

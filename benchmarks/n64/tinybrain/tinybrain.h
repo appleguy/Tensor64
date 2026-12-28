@@ -7,10 +7,18 @@
 /* TinyBrainBot 360M-A75M v6 Think. Single decoder, one sequence. */
 #define TB_GGUF_BYTES 408867040u
 #ifndef TB_CONTEXT
-#define TB_CONTEXT 384
+#define TB_CONTEXT 128
+#endif
+#if (defined(TB_N64) || defined(TB_N64_TEST) || defined(__mips__)) && TB_CONTEXT != 128
+#error N64 TinyBrain requires 128 total tokens
 #endif
 #define TB_VOCAB 32000
 #define TB_IS_STOP(t) ((t) == 7 || (t) == 1)
+
+/* A prediction counts even if the terminal ID is never fed back. */
+static inline int tb_reply_budget(int prompt_tokens) {
+    return prompt_tokens > 0 && prompt_tokens < TB_CONTEXT ? TB_CONTEXT - prompt_tokens : 0;
+}
 
 /* Supply the original, unmodified GGUF. Read exactly size bytes or return
  * nonzero. The callback must handle unaligned reads and destinations. */
