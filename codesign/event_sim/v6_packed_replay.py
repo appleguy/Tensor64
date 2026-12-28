@@ -112,11 +112,13 @@ def observations(root):
     return data
 
 
-def selection(prompts,weights,cap,deferred=()):
-    """Generate additional capacities using the original held-out selector.
+def selection(prompts,weights,cap,deferred=(), *, predictor=None):
+    """Generate capacities with held-out selection or a supplied fixed predictor.
 
     No prospective destination is treated as populated before the original
-    eight-job observation. Keep the logical IDs until physical binding.
+    eight-job observation. Keep the logical IDs until physical binding. A
+    supplied predictor must have been trained independently of the scored
+    prompts; this function does not fit it or validate its provenance.
     """
     if not 0<=cap<=LAYERS*24-FIXED:
         raise ValueError("unsupported number of extra keys")
@@ -125,7 +127,7 @@ def selection(prompts,weights,cap,deferred=()):
     tape=dict(rows=[],pins_by_fold=[],eligible_slot_by_fold=[],early_landing=[],
               prior_fill_consumers=[],controller_inputs=[])
     for fold,seq in enumerate(prompts):
-        tables=leases.fit(prompts,fold,weights)
+        tables=leases.fit(prompts,fold,weights) if predictor is None else predictor
         ranked=tables.programs.order[:FIXED+cap]
         if len(ranked)!=FIXED+cap or any(k%2 for i,k in ranked):
             raise ValueError("missing or non-prefix selection")
