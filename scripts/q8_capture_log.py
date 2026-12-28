@@ -39,6 +39,7 @@ import v6_value_rsp_log  # noqa: E402
 import haidass_acc_log  # noqa: E402
 import v6_early_router_log  # noqa: E402
 import haidass_acc_family_log  # noqa: E402
+import haidass_acc_active_log  # noqa: E402
 import v6_head_stream_log  # noqa: E402
 import q8_window_log  # noqa: E402
 import q8_handoff_log  # noqa: E402
@@ -71,6 +72,7 @@ TERMINALS = {
     "v6-router-layout": v6_early_router_log.LAYOUT_END,
     "v6-router-hint": v6_early_router_log.HINT_END,
     "haidass-acc-family": haidass_acc_family_log.END,
+    "haidass-acc-active": haidass_acc_active_log.END,
     "v6-head-stream": v6_head_stream_log.END,
     "v6-head-bounded": v6_head_stream_log.END,
     "v6-head-scales": v6_head_stream_log.SCALES_END,
@@ -181,7 +183,7 @@ TERMINALS = {
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
             "SUBMIT,", "ATTN,", "V6C,", "V6P,", "V6S,", "V6H,", "V6B,", "V6Q,", "V6M,", "V6X,", "V6D,",
-            "V6V,", "V6R,", "V6A,", "HAC,", "V6E,", "V6L,", "V6J,", "HAF,")
+            "V6V,", "V6R,", "V6A,", "HAC,", "V6E,", "V6L,", "V6J,", "HAF,", "HAP,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -197,6 +199,8 @@ CHECKS = (
 
 
 def terminals(fixture):
+    if fixture == "haidass-acc-active":
+        return (haidass_acc_active_log.END, haidass_acc_active_log.FALLBACK)
     if fixture == "haidass-acc":
         return (haidass_acc_log.END, haidass_acc_log.FALLBACK)
     if fixture == "v6-value-a12":
@@ -341,6 +345,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_early_router_log.verify_hint(relevant)
     if fixture == "haidass-acc-family":
         return haidass_acc_family_log.verify(relevant)
+    if fixture == "haidass-acc-active":
+        return haidass_acc_active_log.verify(relevant)
     if fixture in ("v6-head-stream", "v6-head-bounded"):
         return v6_head_stream_log.verify(relevant, bounded=fixture == "v6-head-bounded")
     if fixture == "v6-head-scales":
