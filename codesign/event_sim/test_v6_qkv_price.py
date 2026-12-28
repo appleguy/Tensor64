@@ -11,6 +11,46 @@ def result(physical=True, hits=(1, 0)):
 
 
 class ProjectionPrice(unittest.TestCase):
+    def test_scheduled_pairs_and_independent_arm_groups(self):
+        from scripts.test_v6_qkv_train import SCHEDULED
+        self.assertEqual(PINS[SCHEDULED], runner.IMAGES[SCHEDULED][1])
+        r = runner.logs.verify(SCHEDULED, receipt(scheduled=True))
+        for c in r["cases"][:16]:
+            cost = 200*(c["arm"] == "t") + 300*(c["impl"] == "s")
+            c["total"] -= cost
+            c["end"] = (c["end"] - cost) & 0xffffffff
+            if c["id"] == 1:
+                c["v1_hit"] = 1
+        s = panel(r, scheduled=True)
+        self.assertEqual(set(s["pairs"]), {"lb_ls", "tb_ts"})
+        self.assertEqual(set(s["diag"]), {"lb", "tb", "ls", "ts"})
+        self.assertEqual(s["pairs"]["tb_ts"][1]["ids"], [11, 10])
+        self.assertEqual(s["metrics"]["lb_ls_saved"], 300)
+        self.assertEqual(s["metrics"]["tb_ts_saved"], 300)
+        self.assertEqual(s["metrics"]["ls_ts_medians_saved"], 200)
+        self.assertEqual(s["metrics"]["lb_ts_medians_saved"], 500)
+        self.assertEqual(s["metrics"]["ls_v1_hits"], 1)
+        self.assertEqual(s["metrics"]["ls_v3_hits"], 4)
+        self.assertEqual(s["metrics"]["lb_v1_hits"], 4)
+        r["cases"][16]["impl"] = "s"
+        with self.assertRaises(ValueError):
+            panel(r, scheduled=True)
+
+    def test_scheduled_prompt_split(self):
+        from scripts.test_v6_value_q8 import receipt as values
+        from .v6_stream_price import value_multi_panel
+        name = "v6-value-exact-pair"
+        self.assertEqual(PINS[name], runner.IMAGES[name][1])
+        r = runner.logs.verify(name, values(variant="V6XP"))
+        s = value_multi_panel(r, exact_pair=True)
+        self.assertEqual(s["metrics"]["logits"], 1536)
+        self.assertEqual([s["clocks"][i]["rows"] for i in "bxsp"], [1, 1, 2, 2])
+        self.assertEqual([p["ids"] for p in s["details"]["paired_a"]["pairs"]],
+                         [[6, 7], [9, 8]])
+        r["cases"][3]["check"]["logits"] = 64
+        with self.assertRaises(ValueError):
+            value_multi_panel(r, exact_pair=True)
+
     def test_matched_pairs_and_rollover(self):
         r = result()
         self.assertEqual(PINS[TARGET], runner.IMAGES[TARGET][1])

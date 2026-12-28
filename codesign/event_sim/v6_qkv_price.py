@@ -83,17 +83,34 @@ def _compare(cases, pairs, name, metrics):
     return row
 
 
-def panel(r):
+def panel(r, *, scheduled=False):
     cases = r["cases"]
-    if (r["terminal"] != "V6QT,END,mode=image_c,cases=10,errors=0,restored=1"
-            or not r.get("timing_usable") or len(cases) != 10
-            or r["diagnostic_ids"] != [8, 9] or r["measured_ids"] != list(range(8))):
-        raise ValueError("expected full physical V6QT capture")
-    for i, arm in enumerate("lttltlltlt"):
-        _check(cases[i], i, arm, i >= 8)
-    profiles = {"l": (0, 3, 5, 6, 8), "t": (1, 2, 4, 7, 9)}
+    if scheduled:
+        prefix = "V6QTS"
+        arms, impls = "llllllllttttttttlltt", "bssbsbbsbssbsbbsbsbs"
+        contrasts = {"lb_ls": PAIRS, "tb_ts": tuple((a+8, b+8) for a, b in PAIRS)}
+        # Physical order is all l followed by all t. Across these two
+        # groups report differences of medians, not adjacent pairs.
+        across = ("lb_tb", "ls_ts", "lb_ts")
+    else:
+        prefix = "V6QT"
+        arms, impls = "lttltlltlt", [""]*10
+        contrasts = {"l_t": PAIRS}
+        across = ()
+    n = len(arms)
+    cut = n*4//5
+    if (r["terminal"] != f"{prefix},END,mode=image_c,cases={n},errors=0,restored=1"
+            or not r.get("timing_usable") or len(cases) != n
+            or r["diagnostic_ids"] != list(range(cut, n)) or r["measured_ids"] != list(range(cut))):
+        raise ValueError(f"expected full physical {prefix} capture")
+    profiles = {}
+    for i, (arm, impl) in enumerate(zip(arms, impls, strict=True)):
+        _check(cases[i], i, arm, i >= cut)
+        if cases[i].get("impl", "") != impl:
+            raise ValueError("unexpected projection implementation")
+        profiles.setdefault(arm+impl, []).append(i)
     metrics = dict(bytes=NBYTES, lens=24)
-    pairs = {"l_t": _compare(cases, PAIRS, "l_t", metrics)}
+    pairs = {name: _compare(cases, p, name, metrics) for name, p in contrasts.items()}
     diag = {}
     for arm, indices in profiles.items():
         rows = [cases[i] for i in indices[:-1]]
@@ -105,12 +122,17 @@ def panel(r):
                      v3_hits=sum(c["v3_hit"] for c in rows))
         metrics.update({arm+"_"+k: v for k, v in terms.items()})
         metrics.update({arm+"_diag_"+k: v for k, v in d["parts"].items()})
-    for a, b in (name.split("_") for name in pairs):
+    for name in across:
+        a, b = name.split("_")
+        diff = metrics[a+"_total"] - metrics[b+"_total"]
+        metrics[name+"_medians_saved"] = diff
+        metrics[name+"_medians_saved_ms"] = diff/PER_MS
+    for a, b in (name.split("_") for name in (*pairs, *across)):
         x, y = diag[a], diag[b]
         for k in TERMS:
             metrics[f"{a}_{b}_diag_{k}"] = x["parts"][k] - y["parts"][k]
         metrics[f"{a}_{b}_diag_total"] = x["total"] - y["total"]
-    lean = [{k: c[k] for k in ("id", "arm", "total", "v1_hit", "v3_hit")}
+    lean = [{k: c[k] for k in ("id", "arm", "impl", "total", "v1_hit", "v3_hit") if k in c}
             for c in cases if not c["diag"]]
     return dict(metrics=metrics, pairs=pairs, lean=lean, diag=diag,
                 scope="Q0 and V0 joined to Q,K,V outputs stored and O0 joined. Synthetic layer 3. "

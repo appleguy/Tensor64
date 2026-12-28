@@ -12,6 +12,8 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "v6-qkv-train-scheduled": "7d67fa8c1249c91dc6dd568244c916f78d73def7404fc8b5462ffe3e76963aec",
+    "v6-value-exact-pair": "d1d77f5808154d10c4ab3fb8e2a7d71d75c7f862e8bae66012ef81ca0c44a0a3",
     "v6-qkv-train": "492df3f2fefc1cca837201069f13a3dcf7c6e3aedd47d32752dbcec4166dfbf2",
     "v6-logical-order": "8e131d6138aff9ff317856e2a39b0388eb9f1c137405cb1e2c8ec24d05c91217",
     "v6-rank-transition": "2fe90e449b4d44dfdc54d39ddf932191dd35f87b52e348b9ba3af17d89fa88f1",
@@ -515,9 +517,14 @@ def head_pipeline(r):
 
 
 def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=False, prompt=False,
-                      exact32=False):
+                      exact32=False, exact_pair=False):
     """Mirrored comparisons within one linked layout and one transfer state."""
-    if exact32:
+    if exact_pair:
+        prefix,impls="V6XP","bxsp"
+        order="bi xi si pi ba xa sa pa pa sa xa ba pi si xi bi".split()
+        contrasts=(("single","b","x"),("paired","s","p"))
+        scope="One shared Stripe32 layout. Scheduled versus blocked with one and two inputs."
+    elif exact32:
         prefix,impls="V6X32","bs"
         order="bi si si bi ba sa sa ba bi si si bi".split()
         contrasts=(("scheduled","b","s"),)
@@ -557,6 +564,8 @@ def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=F
             or len(r["profiles"])!=len(order) or len(rows)!=len(order)):
         raise ValueError(f"incomplete {prefix} panel")
     def inputs(impl):
+        if exact_pair:
+            return 2 if impl in "sp" else 1
         return 2 if prefix in ("V6U","V6VT") and impl in "sm" else 1
     for j,(c,(impl,arm)) in enumerate(zip(rows,order,strict=True)):
         st=c["stamp"]
@@ -567,14 +576,14 @@ def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=F
                 or [c["issue"],c["work"],c["tail"]]!=[y-x for x,y in zip(edges,edges[1:])]
                 or edges[-1]!=c["total"] or any(x>=y for x,y in zip(edges,edges[1:]))):
             raise ValueError(f"changed {prefix} observation at {j}")
-        if prompt:
+        if prompt or exact_pair:
             setup=c["setup"]
             ends=[(v-setup["start"])%2**32 for v in
                   (setup["start"],setup["cache_end"],setup["profile_end"],st["start"])]
             if (setup["id"]!=j or not 0<ends[1]<ends[2]<=ends[3]<2**31
                     or [setup[k] for k in ("cache","profile","gap")]!=
                        [b-a for a,b in zip(ends,ends[1:])]):
-                raise ValueError("invalid V6VT setup attribution")
+                raise ValueError(f"invalid {prefix} setup attribution")
         if pipeline:
             sp=c["sp"]
             enabled=impl=="p"
@@ -608,7 +617,7 @@ def value_multi_panel(r, *, decode=False, ordered=False, pipeline=False, block=F
                                busy_at_work_end=sum(bool(rows[j]["pi"]["last"]&3) for j in active))
         metrics.update({impl+"_"+k:v for k,v in clock.items()})
         metrics[impl+"_idle_mmac_s"]=clock["rows"]*64*768*HZ/clock["idle"]/1e6
-        if prompt:
+        if prompt or exact_pair:
             for part in ("cache","profile","gap"):
                 metrics[impl+"_setup_"+part]=median(c["setup"][part] for c in rows if c["impl"]==impl)
     for name,a,b in contrasts:
@@ -1163,9 +1172,9 @@ def activation_panel(r):
 
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-qkv-train":
+    if mode in ("v6-qkv-train", "v6-qkv-train-scheduled"):
         from .v6_qkv_price import panel
-        result=panel(r)
+        result=panel(r, scheduled=mode.endswith("-scheduled"))
     elif mode=="v6-hint-landing":
         result=hint_landing(r)
     elif mode=="v6-activation-carry":
@@ -1184,6 +1193,8 @@ def score(receipt):
         result=value_multi_panel(r,block=True)
     elif mode=="v6-value-exact32":
         result=value_multi_panel(r,exact32=True)
+    elif mode=="v6-value-exact-pair":
+        result=value_multi_panel(r,exact_pair=True)
     elif mode=="v6-value-prompt":
         result=value_multi_panel(r,prompt=True)
     elif mode=="v6-router-hint":
