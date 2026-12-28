@@ -1,0 +1,347 @@
+"""Replay native T1 routes against explicit console file and residency assumptions."""
+
+import argparse
+from collections import Counter, OrderedDict
+from dataclasses import dataclass
+import gzip
+import json
+from pathlib import Path
+
+from .v8_sd_answer import SECTOR
+
+LAYERS, WIDTH, INNER, EXPERTS, TOP_K, VOCAB = 12, 768, 512, 24, 4, 16384
+PAGE = 128 * 1024
+MIB = 1024 * 1024
+CAPACITY = 128
+# Bytes per 256 coefficients, represented as (codes, scales and other metadata).
+FORMATS = {"q4": (128, 16), "affine4": (128, 20), "q6": (192, 18), "q8": (256, 16)}
+CLOCKS = {"sd_list_Bps": 22_774_000, "sd_dat_Bps": 23_027_000,
+          "pi_Bps": 50_000_000, "pi_fast_Bps": 51_200_000}
+SCENARIOS = {
+    "q8-lru": dict(kind="q8"),
+    "mixed-lru": dict(kind="mixed"),
+    "mixed-frequent": dict(kind="mixed", cache_policy="frequent"),
+    "mixed-frequent-rows": dict(kind="mixed", cache_policy="frequent-rows"),
+    "mixed-warm": dict(kind="mixed", cache_policy="frequent-rows", head_mib=3, final_row_only=True),
+    "mixed-warm-56": dict(kind="mixed", cache_policy="frequent-rows", head_mib=3,
+                          final_row_only=True, cart_mib=56),
+    "q4-warm": dict(kind="q4", cache_policy="frequent-rows", head_mib=3, final_row_only=True),
+    "q4-head-warm": dict(kind="q4-head", cache_policy="frequent-rows", head_mib=3, final_row_only=True),
+}
+
+
+def pad(size, alignment):
+    return -(-size // alignment) * alignment
+
+
+@dataclass(frozen=True)
+class Block:
+    name: str
+    rows: int
+    cols: int
+    fmt: str
+    tile: int = 64
+
+    @property
+    def row(self):
+        return self.cols * 4 if self.fmt == "f32" else self.cols // 256 * sum(FORMATS[self.fmt])
+
+    @property
+    def payload(self):
+        return self.rows * self.row
+
+    @property
+    def media(self):
+        return pad(self.payload, SECTOR)
+
+    @property
+    def metadata(self):
+        return 0 if self.fmt == "f32" else self.rows * (self.cols // 256) * FORMATS[self.fmt][1]
+
+    @property
+    def tiles(self):
+        return -(-self.rows // self.tile)
+
+
+@dataclass(frozen=True)
+class Layout:
+    kind: str
+    attention: tuple
+    head: Block
+    gate: Block
+    up: Block
+    down: tuple
+    router: Block = Block("router", EXPERTS, WIDTH, "f32")
+    norm: Block = Block("norm", 1, WIDTH, "f32")
+
+    def expert(self, layer):
+        return self.gate, self.up, self.down[layer]
+
+    @property
+    def fixed(self):
+        return (self.head, self.norm) + (self.attention + (self.router, self.norm, self.norm)) * LAYERS
+
+
+def layout(kind):
+    if kind not in ("q8", "mixed", "q4", "q4-head"):
+        raise ValueError(f"unknown layout {kind}")
+    q8 = kind == "q8"
+    attn = "q8" if q8 else "q4"
+    value = "q8" if kind in ("q8", "mixed") else "q4"
+    expert = "q8" if q8 else "affine4" if kind == "mixed" else "q4"
+    down = tuple(Block("down", WIDTH, INNER, "q6" if kind == "mixed" and l in {0, 3, 6, 9, 10, 11}
+                       else expert) for l in range(LAYERS))
+    head = Block("head", VOCAB, WIDTH, "q8" if q8 else "q4" if kind == "q4-head" else "q6", 128)
+    return Layout(kind, (Block("q", WIDTH, WIDTH, attn), Block("k", 256, WIDTH, attn),
+                         Block("v", 256, WIDTH, value), Block("o", WIDTH, WIDTH, attn)),
+                  head, Block("gate", INNER, WIDTH, expert), Block("up", INNER, WIDTH, expert), down)
+
+
+def model_geometry(model, cart_mib, head_mib):
+    fixed = sum(b.media for b in model.fixed)
+    experts = [sum(b.media for b in model.expert(layer)) for layer in range(LAYERS)]
+    pitch = pad(max(experts), PAGE)
+    room = cart_mib * MIB - fixed
+    if room < 0 or not 0 <= head_mib <= 3 or cart_mib > 56:
+        raise ValueError("selected cart/RDRAM budget is outside the explicit deployment envelope")
+    resident_bands = min(model.head.tiles, head_mib * MIB // (128 * model.head.row))
+    return dict(fixed_media_B=fixed, full_model_media_B=fixed + EXPERTS * sum(experts),
+                full_model_metadata_B=sum(b.metadata for b in model.fixed)
+                + EXPERTS * sum(b.metadata for layer in range(LAYERS) for b in model.expert(layer)),
+                expert_media_B_by_layer=experts, cart_budget_B=cart_mib * MIB,
+                cart_cache_pitch_B=pitch, cart_cache_slots=room // pitch,
+                cart_slack_B=room % pitch, retained_head_bands=resident_bands,
+                retained_head_B=resident_bands * 128 * model.head.row,
+                fp16_kv_B=2 * LAYERS * CAPACITY * 256 * 2)
+
+
+def counters():
+    return Counter({name: 0 for name in (
+        "pi_B", "pi_metadata_B", "pi_tiles", "sd_B", "sd_compulsory_B",
+        "sd_alignment_B", "sd_calls", "expert_accesses", "expert_hits", "sd_distinct_B")})
+
+
+def calc(prompt, predictions, routes, model, geometry, tile=32, cache_policy="lru",
+         final_row_only=False):
+    """Consume token-major route rows, one 12x4 row per evaluated input position."""
+    if not prompt or not predictions or len(prompt) + len(predictions) > CAPACITY:
+        raise ValueError("request violates 128-total-position cap")
+    if len(routes) != len(prompt) + len(predictions) - 1 or tile < 1:
+        raise ValueError("route row count does not match prefill plus later inputs")
+    if any(not isinstance(x, int) or not 0 <= x < VOCAB for x in (*prompt, *predictions)):
+        raise ValueError("invalid Pyra token ID")
+    if 1 in predictions[:-1]:
+        raise ValueError("route tape evaluates after EOS")
+    stages = {}
+    cache = OrderedDict()
+    visits = Counter()
+    seen = set()
+    slots = geometry["cart_cache_slots"]
+    first_resident_id = VOCAB - geometry["retained_head_bands"] * model.head.tile
+    if cache_policy not in ("lru", "frequent", "frequent-rows"):
+        raise ValueError("unknown cart admission policy")
+
+    def admit(key):
+        if not slots:
+            return
+        if len(cache) == slots:
+            if cache_policy == "lru":
+                cache.popitem(last=False)
+            else:
+                # Retain the incumbent on a tie. Counts are prompt-local and
+                # include only routes already consumed through this request.
+                def value(item):
+                    return visits[item] * geometry["expert_media_B_by_layer"][item[0]]
+                victim = min(cache, key=value)
+                if value(key) <= value(victim):
+                    return
+                del cache[victim]
+        cache[key] = None
+
+    def charge(stage, block, retained_bands=0):
+        stage["pi_B"] += block.payload - retained_bands * block.tile * block.row
+        stage["pi_metadata_B"] += block.metadata * (block.rows - retained_bands * block.tile) // block.rows
+        stage["pi_tiles"] += block.tiles - retained_bands
+
+    def step(tokens, slab, logit):
+        stage = {}
+        for key in ("embedding", "attention", "router_norm", "experts", "head"):
+            stage[key] = counters()
+        stage["expert_layers"] = []
+        for token in dict.fromkeys(tokens):
+            if token < first_resident_id:
+                charge(stage["embedding"], Block("embedding", 1, WIDTH, model.head.fmt))
+        for layer in range(LAYERS):
+            out = counters()
+            stage["expert_layers"].append(out)
+            only_kv = final_row_only and layer == LAYERS - 1 and not logit
+            for block in model.attention:
+                if only_kv and block.name in ("q", "o"):
+                    continue
+                charge(stage["attention"], block)
+            charge(stage["router_norm"], model.norm)
+            if only_kv:
+                continue
+            for block in (model.router, model.norm):
+                charge(stage["router_norm"], block)
+            # Full attention retains its original order. After routing this tile,
+            # schedule each distinct expert once, retaining the original sum order.
+            rows = slab[-1:] if final_row_only and layer == LAYERS - 1 else slab
+            keys = Counter((layer, expert) for row in rows for expert in row[layer])
+            for key, multiplicity in keys.items():
+                out["expert_accesses"] += 1
+                visits[key] += multiplicity if cache_policy == "frequent-rows" else 1
+                blocks = model.expert(layer)
+                for block in blocks:
+                    charge(out, block)
+                payload = sum(b.payload for b in blocks)
+                media = geometry["expert_media_B_by_layer"][layer]
+                if key not in seen:
+                    out["sd_compulsory_B"] += payload
+                    out["sd_distinct_B"] += media
+                    seen.add(key)
+                if key in cache:
+                    out["expert_hits"] += 1
+                    cache.move_to_end(key)
+                else:
+                    out["sd_B"] += media
+                    out["sd_alignment_B"] += media - payload
+                    out["sd_calls"] += -(-media // PAGE)
+                    admit(key)
+            stage["experts"].update(out)
+        if logit:
+            charge(stage["router_norm"], model.norm)
+            charge(stage["head"], model.head, geometry["retained_head_bands"])
+        return stage
+
+    for i, route in enumerate(routes):
+        if len(route) != LAYERS or any(len(g) != TOP_K or len(set(g)) != TOP_K
+                                       or any(not isinstance(x, int) or not 0 <= x < EXPERTS for x in g)
+                                       for g in route):
+            raise ValueError(f"invalid 12 by 4 top-k route row {i}")
+    for start in range(0, len(prompt), tile):
+        end = min(start + tile, len(prompt))
+        stages[f"prefill:{start}"] = step(prompt[start:end], routes[start:end], end == len(prompt))
+    for index in range(1, len(predictions)):
+        route = len(prompt) + index - 1
+        stages[f"later:{index}"] = step(predictions[index-1:index], routes[route:route+1], True)
+    return stages
+
+
+def totals(rows):
+    all_stages = {}
+    for row in rows:
+        for phase, stage in row["positions"].items():
+            summary = all_stages.setdefault(phase.split(":")[0], {})
+            for name, terms in stage.items():
+                if name == "expert_layers":
+                    continue
+                summary.setdefault(name, counters()).update(terms)
+    return all_stages
+
+
+def phase_floor(stage, pi_hz, sd_hz):
+    """Transport floor of the router-first schedule with no cross-phase prefetch."""
+    fixed_pi = sum(stage[key]["pi_B"] for key in ("embedding", "attention", "router_norm", "head"))
+    return fixed_pi / pi_hz + sum(
+        max(layer["pi_B"] / pi_hz, layer["sd_B"] / sd_hz)
+        for layer in stage["expert_layers"])
+
+
+def price(stages, positions, ledger, phase):
+    terms = counters()
+    for stage in stages.values():
+        terms.update(stage)
+    sd = terms["sd_B"] / CLOCKS["sd_list_Bps"] / positions
+    pi = terms["pi_B"] / CLOCKS["pi_Bps"] / positions
+    selected = [stage for row in ledger for key, stage in row["positions"].items()
+                if key.split(":")[0] == phase]
+    floor = sum(phase_floor(stage, CLOCKS["pi_Bps"], CLOCKS["sd_list_Bps"])
+                for stage in selected) / positions
+    fast_floor = sum(phase_floor(stage, CLOCKS["pi_fast_Bps"], CLOCKS["sd_dat_Bps"])
+                     for stage in selected) / positions
+    return dict(positions=positions, sd_s=sd, pi_s=pi, perfect_overlap_s=max(sd, pi),
+                router_first_floor_s=floor, router_first_budget_s=1.2-floor,
+                router_first_fast_floor_s=fast_floor,
+                serialized_s=sd + pi, perfect_overlap_budget_s=1.2 - max(sd, pi),
+                serialized_budget_s=1.2-sd-pi, sd_required_Bps=terms["sd_B"]/positions/1.2,
+                pi_required_Bps=terms["pi_B"]/positions/1.2,
+                sd_dat_s=terms["sd_B"]/positions/CLOCKS["sd_dat_Bps"],
+                pi_fast_s=terms["pi_B"]/positions/CLOCKS["pi_fast_Bps"], totals=terms)
+
+
+def replay(cases, *, kind, cart_mib=48, head_mib=0, tile=32, cache_policy="lru",
+           final_row_only=False):
+    model = layout(kind)
+    geometry = model_geometry(model, cart_mib, head_mib)
+    ledger = []
+    names = set()
+    for case in cases:
+        name, prompt, predictions = (case[k] for k in ("case", "prompt", "predictions"))
+        if name in names:
+            raise ValueError(f"duplicated request {name}")
+        names.add(name)
+        ledger.append(dict(case=name, prompt_ids=len(prompt), predictions=len(predictions),
+                           stop=case.get("stop"), positions=calc(
+                               prompt, predictions, case["routes"], model, geometry, tile,
+                               cache_policy, final_row_only)))
+    n_later = sum(row["predictions"] - 1 for row in ledger)
+    stages = totals(ledger)
+    return dict(layout=kind, geometry=geometry, prompt_tile=tile, cache_policy=cache_policy,
+                final_row_only=final_row_only, clocks=CLOCKS,
+                cohort=dict(requests=len(ledger), prompt_ids=sum(r["prompt_ids"] for r in ledger),
+                            later=n_later, predictions=n_later + len(ledger)),
+                cold_fixed=dict(sd_B=geometry["fixed_media_B"],
+                                additional_pi_B=geometry["retained_head_B"],
+                                managed_bytes_only=True),
+                stages=stages, prices={phase: price(stage, len(ledger) if phase == "prefill" else n_later,
+                                                   ledger, phase)
+                                      for phase, stage in stages.items()},
+                requests=ledger)
+
+
+def write_result(path, result):
+    if path.suffix == ".gz":
+        with gzip.open(path, "wt") as handle:
+            json.dump(result, handle, separators=(",", ":"))
+            handle.write("\n")
+    else:
+        path.write_text(json.dumps(result, separators=(",", ":")) + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("routes", type=Path, help="JSON object with a cases array")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--kind", choices=("q8", "mixed", "q4", "q4-head"), default="mixed")
+    parser.add_argument("--cart-mib", type=int, default=48)
+    parser.add_argument("--head-mib", type=int, default=0)
+    parser.add_argument("--prompt-tile", type=int, default=32)
+    parser.add_argument("--cache-policy", choices=("lru", "frequent", "frequent-rows"), default="lru")
+    parser.add_argument("--final-row-only", action="store_true")
+    parser.add_argument("--summary-only", action="store_true")
+    parser.add_argument("--suite-ledger", type=Path,
+                        help="write detailed mixed candidate here and suite summary to --output")
+    args = parser.parse_args()
+    data = json.loads(args.routes.read_text())
+    source = str(args.routes.resolve())
+    if args.suite_ledger:
+        suite = {}
+        for name, options in SCENARIOS.items():
+            result = replay(data["cases"], **options)
+            if name == "mixed-warm":
+                write_result(args.suite_ledger, dict(source=source, **result))
+            del result["requests"]
+            suite[name] = result
+        write_result(args.output, dict(source=source, scenarios=suite))
+        return
+    result = replay(data["cases"], kind=args.kind, cart_mib=args.cart_mib, head_mib=args.head_mib,
+                    tile=args.prompt_tile, cache_policy=args.cache_policy, final_row_only=args.final_row_only)
+    result["source"] = source
+    if args.summary_only:
+        del result["requests"]
+    write_result(args.output, result)
+
+
+if __name__ == "__main__":
+    main()
