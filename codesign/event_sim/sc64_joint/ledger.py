@@ -73,7 +73,7 @@ def bind(layer, number, *, release_mode="logical", fallback_period=None):
     bundle = sum(p["size"] for p in pi if not p["rank"])
     down, = [d for d in (288, 420) if offsets(d)[-1] == bundle]
     owners = tuple(map(tuple, layer["prefix_owners"]))
-    bound = bind_staging(owners, release_mode)
+    bound = bind_staging(owners, release_mode, tuple(layer.get("short_ranks", ())))
     ends = bound.ends if isinstance(bound, StagedCut) else tuple(warm(111)[len(h)] for h in owners)
     placement, plan = v6c_transfers(down, owners, release=bound)
     check(tuple(layer["depths"]) == tuple(map(len, owners)), "wrong prefix owners")

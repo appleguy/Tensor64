@@ -123,6 +123,23 @@ def owner(addr, size, source, resident, jobs):
     return 2
 
 
+def early_slots(polls, prep, name, need):
+    """The first miss can consume a normalized-input span before retrying."""
+    skip = 0
+    if prep:
+        (span,) = prep
+        check(len(polls)>1 and span[0]==polls[0][1] and span[2]==["prep"] and
+              span[0]<span[1]<=polls[1][0],"prep did not follow a pending HEAD")
+        skip = e.RETRY_SLOTS-1
+    for k,(a,b,_,label) in enumerate(polls):
+        tag = "ready" if k==len(polls)-1 else "pending"
+        slot = k+skip if k else 0
+        check((b-a,a-polls[0][0],label)==
+              (350,slot*2694,f"{name} early HEAD {need} · {tag}"),
+              "wrong early read group")
+    return skip
+
+
 def prefetch(source, row, trace, *, fallback_period=None):
     layer = bind(source, row["layer"], release_mode=e.release_for(trace["policy"]),
                  fallback_period=fallback_period)
@@ -133,14 +150,11 @@ def prefetch(source, row, trace, *, fallback_period=None):
     name = "L"+str(row["layer"])
     post, = [x for x in trace["spans"] if x[3] == name+" list publication"]
     polls = [x for x in trace["spans"] if x[3].startswith(name+" early HEAD ")]
-    early_period = 0
+    early_period = skip = 0
     if polls:
         early_period = 2694
-        for k, (a, b, _, label) in enumerate(polls):
-            tag = "ready" if k == len(polls)-1 else "pending"
-            check((b-a, a-polls[0][0], label) ==
-                  (350, k*early_period, f"{name} early HEAD {layer.cursor} · {tag}"),
-                  "wrong early read group")
+        prep = [x for x in trace["spans"] if x[3]==name+" normalized input after short HEAD"]
+        skip = early_slots(polls, prep, name, layer.cursor)
     else:
         poll, = [x for x in trace["spans"] if x[3] == name+" HEAD read"]
         polls = [poll]
@@ -173,7 +187,8 @@ def prefetch(source, row, trace, *, fallback_period=None):
     gap = tick(poll[0])-reference[-1][1]
     check(gap >= 0, "poll before projection drain")
     span = ticks(350) if early_period else tick(poll[1])-tick(poll[0])
-    actions.append((2, 0, gap, span, early, len(polls), gap, *gate))
+    # Item names extra slots after the first miss only in this early group.
+    actions.append((2, skip, gap, span, early, len(polls), gap, *gate))
     reference.append((tick(poll[0]), tick(poll_end)))
     for a, n, need, src, rank, off, ack, resident in layer.fragments:
         state = owner(a, n, src, resident, jobs)

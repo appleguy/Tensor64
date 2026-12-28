@@ -6,7 +6,7 @@ from unittest.mock import patch
 from . import ledger_score
 from .advance import equal_work, edges
 from .rank_order import table_order, boundary, compare, ranges
-from .prefetch import owner, quiet, source_spans
+from .prefetch import owner, quiet, source_spans, early_slots
 from .projection_control import deferred, demand
 from .staging_carry import split_boundaries, interaction
 from .staged import legacy, pack
@@ -59,6 +59,20 @@ def tiny():
 
 
 class LedgerTests(unittest.TestCase):
+    def test_early_retry_after_first_miss(self):
+        polls=[[0,350,["cpu"],"L1 early HEAD 48 · pending"],
+               [32328,32678,["cpu"],"L1 early HEAD 48 · pending"],
+               [35022,35372,["cpu"],"L1 early HEAD 48 · ready"]]
+        prep=[[350,29707,["prep"],"L1 normalized input after short HEAD"]]
+        self.assertEqual(early_slots(polls,prep,"L1",48),11)
+        self.assertEqual(early_slots(polls[1:],[],"L1",48),0)
+        with self.assertRaisesRegex(ValueError,"read group"):
+            early_slots(polls,[],"L1",48)
+        with self.assertRaisesRegex(ValueError,"pending HEAD"):
+            early_slots(polls[:1],prep,"L1",48)
+        with self.assertRaisesRegex(ValueError,"pending HEAD"):
+            early_slots(polls,[[350,32329,["prep"],prep[0][3]]],"L1",48)
+
     def test_exact_cadence(self):
         self.assertEqual(ticks(46875), 100000)
         layer = bind(tiny(), 0)

@@ -179,7 +179,11 @@ task ledger_suite;
                 if (early_period && ld_posted == 1) begin
                     // Round each early launch from its Count offset. The
                     // subsequent demand loop has its own polling period.
-                    ld_until(start_at+gap+rr_early_pause+int'((64'd32*iteration*early_period+7)/15));
+                    // The optional first-miss preparation occupies whole
+                    // scheduled slots. A ready first read never pays for it.
+                    if (item<0 || item>100) $fatal(1,"invalid early retry slots");
+                    ld_until(start_at+gap+rr_early_pause+
+                        int'((64'd32*(iteration+(iteration ? item : 0))*early_period+7)/15));
                 end else begin
                     delay = iteration ? ld_interval : gap-q;
                     if (delay) #(10*delay);

@@ -75,8 +75,12 @@ def reduce_layer(layer, mode, text, break_after=None, *, demand_only=False, faul
               "missing computation or status in wait group")
         if layer.early_period and event is groups[0]:
             pause = 0
+            if a[1]:
+                check(reads and reads[0]["seen"]<layer.early,
+                      "planned preparation skipped because first HEAD was ready")
             for k, r in enumerate(reads):
-                check(r["start"] == reads[0]["start"]+ticks(k*layer.early_period)+pause,
+                slot = k+a[1] if k else 0
+                check(r["start"] == reads[0]["start"]+ticks(slot*layer.early_period)+pause,
                       "wrong early poll cadence")
                 extra = sum(x["early_pause"] for x in retries if x["launch"]==r["start"])
                 check(r["end"] == r["start"]+a[3]+extra, "wrong early poll width")
