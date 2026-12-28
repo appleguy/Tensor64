@@ -182,6 +182,28 @@ class Stream(unittest.TestCase):
         self.assertEqual([v["ids"] for v in p["paired"]["pairs"]],[[0,1],[3,2],[5,4],[6,7]])
         self.assertEqual(p["metrics"]["logits"],13456)
         self.assertEqual([x["impl"] for x in p["details"]["t"]["cases"]],["d","d"])
+        from .v6_tied import project
+        from .v6_stream_price import PINS
+        from .v6_signed_readout import replace_turn
+        from .v6_resource_trace import validate
+        setup=dict(rom_zhash=PINS["v6-head-dual"],evidence="MEASURED-PHYS",init=dict(setup=500))
+        # Synthetic receipt from the shared runner tests, never persisted as evidence.
+        panel=dict(p,rom_zhash=PINS[TARGET],evidence="MEASURED-PHYS")
+        for vocab,tail in ((32000,72),(16384,56)):
+            dual=project(panel,"dual",vocab,emit=True,setup_panel=setup)
+            strip=project(panel,"strips",vocab,emit=True,setup_panel=setup)
+            self.assertEqual(strip["stats"]["tail"],tail)
+            self.assertEqual(strip["count"]-dual["count"],230)
+            self.assertEqual(strip["terms"]["image"],730)
+            self.assertEqual(strip["stats"]["pi_bytes"],630*vocab)
+            self.assertEqual(strip["stats"]["tail_sp_starts"],tail*3//8)
+            validate(dict(ticks=strip["count"],spans=strip["spans"],waits=[]))
+            for n in (0,1,60):
+                turn=dict(generated=n+1,steps=n,prefill_ms=200,decode_ms=n*100,turn_ms=200+n*100)
+                billed=replace_turn(turn,dual,strip)
+                self.assertAlmostEqual(billed["turn_ms"]-turn["turn_ms"],230*(n+1)/46875)
+        with self.assertRaises(ValueError):
+            project(panel,"strips")
         r["cases"][3]["residual"]+=1
         with self.assertRaises(ValueError):
             signed_stream(r)
