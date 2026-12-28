@@ -6,10 +6,33 @@ from unittest.mock import Mock
 from attention_review import add_klm, capped, public_pair, results
 from haidass_support_review import known
 from live_cost import workload
+from span_choice_review import summarize as choice_summary
 from klm_visitor_review import native, public, record, score
 
 
 class TestAttentionReview(unittest.TestCase):
+    def test_fixed_value_and_true_assignment_are_distinct(self):
+        rows = {}
+        for swap in (0, 1):
+            for order in (0, 1):
+                for who in (0, 1):
+                    rows[swap, order, who] = dict(qid=(0, who), order=order, assignment=swap,
+                                                 answer=("rice", "beans")[swap ^ who],
+                                                 location=("far", "near")[who ^ order])
+        scores = [dict(id=k, position=v["location"], own=-1, competing=-2) for k, v in rows.items()]
+        good = choice_summary(rows, scores)
+        self.assertEqual((good["both_questions"], good["both_assignments"], good["complete_situations"]),
+                         (4, 4, 1))
+        for s in scores:
+            if rows[s["id"]]["answer"] == "beans":
+                s.update(own=-2, competing=-1)
+        fixed = choice_summary(rows, scores)
+        self.assertEqual((fixed["near"], fixed["far"], fixed["same_key_all_eight"]), (2, 2, 1))
+        self.assertEqual((fixed["both_questions"], fixed["question_shift"], fixed["both_assignments"]),
+                         (0, 0, 0))
+        with self.assertRaises(ValueError):
+            choice_summary(rows, scores[:-1])
+
     def test_live_price_counts_cap_and_stop_once(self):
         curve = {"decode_ms": {str(i): i for i in range(1, 129)},
                  "serial_prefill_ms": {"125": 452, "6": 8, "127": 508}}
