@@ -72,6 +72,7 @@ SOURCES = {
     "haidass_vocab_window_log": "scripts/haidass_vocab_window_log.py",
     "haidass_vocab_pipeline_log": "scripts/haidass_vocab_pipeline_log.py",
     "haidass_vocab_sum_log": "scripts/haidass_vocab_sum_log.py",
+    "haidass_h6_window_log": "scripts/haidass_h6_window_log.py",
     "v6_head_stream_log": "scripts/v6_head_stream_log.py",
     "v6_head_signed_stream_log": "scripts/v6_head_signed_stream_log.py",
     "v6_head_sd_log": "scripts/v6_head_sd_log.py",

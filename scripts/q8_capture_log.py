@@ -61,6 +61,7 @@ import haidass_pi_reissue_log  # noqa: E402
 import haidass_vocab_window_log  # noqa: E402
 import haidass_vocab_pipeline_log  # noqa: E402
 import haidass_vocab_sum_log  # noqa: E402
+import haidass_h6_window_log  # noqa: E402
 import v6_head_stream_log  # noqa: E402
 import v6_head_signed_stream_log  # noqa: E402
 import v6_head_sd_log  # noqa: E402
@@ -144,6 +145,7 @@ TERMINALS = {
     "haidass-vocab-window": haidass_vocab_window_log.END,
     "haidass-vocab-pipeline": haidass_vocab_pipeline_log.END,
     "haidass-vocab-sum": haidass_vocab_sum_log.END,
+    "haidass-h6-window": haidass_h6_window_log.END,
     "v6-head-stream": v6_head_stream_log.END,
     "v6-head-signed-stream": v6_head_signed_stream_log.END,
     "v6-head-sd": v6_head_sd_log.END,
@@ -262,7 +264,8 @@ PREFIXES = (tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
             "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VB,", "V6X32,", "V6VT,", "V6XP,", "V6VP,", "V6R,", "V6A,",
             "V6AD,", "V6CP,", "HAC,", "V6E,", "V6L,", "V6J,", "V6HL,", "V6LO,", "V6RT,", "V6KV,", "V6KC,",
             "V6QT,", "V6QTS,", "V6QO,", "V6QL,", "V6QW,", "V6QR,", "V6QX,", "V6QD,", "V6QC,", "V6G48,",
-            "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,", "HGS,", "HCG,", "HPI,", "HVW,", "HVP,", "HVS,")
+            "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,", "HGS,", "HCG,", "HPI,", "HVW,", "HVP,", "HVS,",
+            haidass_h6_window_log.PREFIX)
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -306,6 +309,8 @@ def terminals(fixture):
         return (haidass_vocab_pipeline_log.END, haidass_vocab_pipeline_log.FALLBACK)
     if fixture == "haidass-vocab-sum":
         return (haidass_vocab_sum_log.END, haidass_vocab_sum_log.FALLBACK)
+    if fixture == "haidass-h6-window":
+        return haidass_h6_window_log.TERMINALS
     if fixture == "haidass-prefix-row":
         return (haidass_acc_active_log.ROW_END, haidass_acc_active_log.ROW_FALLBACK)
     if fixture == "haidass-acc-active":
@@ -602,6 +607,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
         return haidass_vocab_pipeline_log.verify(relevant)
     if fixture == "haidass-vocab-sum":
         return haidass_vocab_sum_log.verify(relevant)
+    if fixture == "haidass-h6-window":
+        return haidass_h6_window_log.verify(relevant)
     if fixture in ("v6-head-stream", "v6-head-bounded"):
         return v6_head_stream_log.verify(relevant, bounded=fixture == "v6-head-bounded")
     if fixture == "v6-head-scales":
