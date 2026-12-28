@@ -257,6 +257,14 @@ class TestSpace(unittest.TestCase):
             self.assertEqual(capacity.modify("memory_bram.sv","same",option),"same")
             self.assertEqual(capacity.modify("n64_profiler.sv","same",option),"same")
 
+    def test_ram_output_pin_names_and_alias_consistency(self):
+        from .word_init import output_pins
+        for name in ("ram_o", "ram_output"):
+            net = f'(net (rename {name}_24 "{name}[24]") (joined\n (portRef DO15 (instanceRef ram_ram_0_1)))'
+            self.assertEqual(output_pins(net), [(24, 1, 15)])
+            self.assertEqual(output_pins(net.replace("[24]", "[25]")), [])
+            self.assertEqual(output_pins(net.replace("DO15", "DI15")), [])
+
     def test_hold_cell_counter_ignores_routes_and_other_memory(self):
         from .word_init import output_registers
         self.assertEqual(output_registers("""

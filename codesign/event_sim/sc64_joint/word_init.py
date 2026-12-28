@@ -15,6 +15,18 @@ def output_registers(edi):
     return len(re.findall(r'\(instance (?:\(rename )?ram_output_ret_\d+ [^\n]*\(cellRef FD\w+ ', edi))
 
 
+def output_pins(edi):
+    """Follow both the held RAM net and the direct synchronous output."""
+    net = (r'\(net \(rename (?P<name>ram_o(?:utput)?)_(?P<bit>\d+) '
+           r'"(?P=name)\[(?P=bit)\]"\) \(joined(?P<ports>[^\n]*(?:\n[^\n]*)?)')
+    outputs = []
+    for match in re.finditer(net, edi):
+        pin = re.search(r'\(portRef DO(\d+) \(instanceRef ram_ram_0_([01])\)\)', match["ports"])
+        if pin:
+            outputs.append((int(match["bit"]), int(pin[2]), int(pin[1])))
+    return sorted(outputs)
+
+
 def inspect(impl,init,reference=None):
     edi=(impl/"sc64_impl1.edi").read_text(errors="replace")
     srr=(impl/"sc64_impl1.srr").read_text(errors="replace")
@@ -40,12 +52,8 @@ def inspect(impl,init,reference=None):
         lane=[(slices[i//16]>>(20*(i%16))) & ((1<<18)-1) for i in range(512)]
         lane_bits.append((k,width,lane))
     # Check the EDIF spelling of each output connection independently.
-    outputs=[]
-    for match in re.finditer(r'\(net \(rename ram_o_(\d+) "ram_o\[\d+\]"\) \(joined([^\n]*(?:\n[^\n]*)?)',edi):
-        pin=re.search(r'\(portRef DO(\d+) \(instanceRef ram_ram_0_([01])\)\)',match[2])
-        if pin:
-            outputs.append((int(match[1]),int(pin[2]),int(pin[1])))
-    check(sorted(outputs)==[(i,i//18,(i+9)%18) for i in range(32)],"output pin mapping changed")
+    outputs = output_pins(edi)
+    check(outputs==[(i,i//18,(i+9)%18) for i in range(32)],"output pin mapping changed")
     reconstructed=[sum((v[i]&((1<<w)-1))<<(18*k) for k,w,v in lane_bits) for i in range(512)]
     errors=sum(a!=b for a,b in zip(expected,reconstructed))
     other=sum(v!=0 for v in reconstructed[len(rows):])
