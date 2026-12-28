@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from codesign.event_sim.t1_forecast_pages import (
-    allocation, discover, discovery_arms, frontier, replay_selected, run,
+    allocation, compare, discover, discovery_arms, frontier, replay_selected, run,
 )
 from codesign.event_sim.t1_packed import NATIVE_ZHASH, PAGE, grant_prefixes, main, placement, replay
 from codesign.event_sim.t1_traffic import LAYERS, MIB
@@ -21,6 +21,12 @@ def tapes():
 
 
 class ForecastPagesTest(unittest.TestCase):
+    def test_standalone_comparison_covers_packed_menu(self):
+        results = compare(*tapes(), budgets=(48,))
+        self.assertEqual(set(results["sizes"][48]),
+                         {f"issue{i}_pages{p}" for p in range(5) for i in range(p+1)})
+        self.assertFalse(results["rejected"][48])
+
     def test_one_issued_with_one_page_and_extra_resident(self):
         tape, forecast = tapes()
         held, before = run(tape, forecast, 48, "q4-head", 1, 3)

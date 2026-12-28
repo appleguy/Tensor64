@@ -16,6 +16,17 @@ from .resource_dag import schedule_tasks
 
 
 class PublicCLITest(unittest.TestCase):
+    def test_replay_keeps_each_state_width(self):
+        from . import public_replay
+        rows = [dict(context=384, head_bits=8, mode="concurrent", state_bits=b) for b in (16, 32)]
+        for flags, expected in (([], rows), (["--state-bits", "16"], rows[:1])):
+            with patch.object(sys, "argv", ["replay", "fixture", *flags]), \
+                    patch.object(Path, "read_text", return_value=json.dumps(rows)), \
+                    patch.object(public_replay, "check", side_effect=lambda row, *_: row), \
+                    patch("builtins.print") as emit:
+                public_replay.main()
+                emit.assert_called_once_with(json.dumps(expected))
+
     def cli(self, *args, data="", error=None):
         proc = subprocess.run([sys.executable, "-B", "-m", "codesign.event_sim.public_tick", *args],
                               cwd=Path(__file__).resolve().parents[2], input=data,

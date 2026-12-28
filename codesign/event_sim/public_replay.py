@@ -55,7 +55,7 @@ def check(row, records, seconds):
     bound = max(plan.dependency_lower_bound_ticks, *plan.resource_busy_ticks.values())
     report = {k: row[k] for k in ("model", "context", "head_bits", "mode", "ms", "evidence")}
     if row["model"] != "tiny":
-        report.update({k: row[k] for k in ("capacity_model", "cart_limit_bytes", "slots",
+        report.update({k: row[k] for k in ("state_bits", "capacity_model", "cart_limit_bytes", "slots",
                                          "reserved_staging_bytes") if k in row})
     if row.get("policy"):
         report.update(policy=row["policy"], recorded_step=row["p50_index"])
@@ -80,6 +80,8 @@ def main():
     parser.add_argument("--seconds", type=float, default=1.)
     parser.add_argument("--context", type=int, default=384)
     parser.add_argument("--head", type=int, default=8)
+    parser.add_argument("--state-bits", type=int, choices=(16, 32),
+                        help="select one recurrent state width (default includes both)")
     parser.add_argument("--mode", default="concurrent")
     args = parser.parse_args()
     records = None
@@ -88,7 +90,8 @@ def main():
             records = json.load(stream)["records"]
     desired = (args.context, args.head, args.mode)
     selected = [r for f in args.results for r in json.loads(f.read_text())
-                if (r["context"], r["head_bits"], r["mode"]) == desired and r.get("state_bits") != 16]
+                if (r["context"], r["head_bits"], r["mode"]) == desired
+                and (args.state_bits is None or r.get("state_bits") == args.state_bits)]
     if not selected:
         raise ValueError("no matching results")
     print(json.dumps([check(r, records, args.seconds) for r in selected]))

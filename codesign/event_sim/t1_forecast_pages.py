@@ -187,18 +187,18 @@ def replay_selected(tape, forecasts, mib, kind, selection, *, mirrored=False):
 
 def compare(tape, forecasts, *, kind="q4-head", budgets=(48, 56)):
     window = sum(block.payload for block in layout(kind).attention)/PI
-    arms = tuple(dict.fromkeys((limit, pages) for limit in range(TOP_K+1)
-                               for pages in (max(3, limit), limit))) + ((3, 4),)
     result = dict(kind=kind, SD_Bps=SD, PI_Bps=PI, attention_window_s=window,
                   first_prefix_group_s=[0] + [SETUP + n*(PAGE/SD+HEAD) for n in range(1, TOP_K+1)],
-                  sizes={}, metrics={})
+                  sizes={}, metrics={}, rejected={})
     for mib in budgets:
+        # Keep this standalone comparison on the packed entry's placement
+        # menu. Replay each geometry here for its exact startup record.
+        _, arms, result["rejected"][mib] = discovery_arms(mib, kind)
         control, original = run(tape, forecasts, mib, kind, 3, 3)
         entry = result["sizes"][mib] = {}
-        for limit, pages in arms:
+        for name, (limit, pages, _, _) in arms.items():
             current, positions = ((control, original) if (limit, pages) == (3, 3)
                                   else run(tape, forecasts, mib, kind, limit, pages))
-            name = f"issue{limit}_pages{pages}"
             cohorts = summarize(original, positions)
             entry[name] = dict(geometry=current["geometry"], startup=current["startup"], cohorts=cohorts)
             for group, phases in cohorts.items():
