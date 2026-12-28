@@ -1,0 +1,56 @@
+"""Build a timed Image C joint pin bench with the existing sc64_tail generator."""
+import os
+from pathlib import Path
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from sc64_tail import build as tail, row_study  # noqa: E402
+from sc64_joint import queues  # noqa: E402
+
+original_source = tail.source
+
+
+def source(file):
+    if file.name != "tb_chip.sv":
+        data = original_source(file)
+        if os.environ.get("SC64_JOINT_VARIANTS") in ("1", "2"):
+            data = row_study.instrument(file.name, data, tail.change)
+        if os.environ.get("SC64_JOINT_VARIANTS") == "2":
+            data = queues.instrument(file.name, data, tail.change)
+        return data
+    # Preserve all fburst pin assignments, delays, and data checks.
+    tb = file.read_text()
+    start = "    task fburst("
+    monitor = (HERE / "joint.svh").read_text()
+    if os.environ.get("SC64_JOINT_VARIANTS") == "2":
+        monitor = tail.change(monitor, "[4:0] j_fill", "[6:0] j_fill")
+        monitor = tail.change(monitor, "[4:0] j_available", "[5:0] j_available")
+        monitor = tail.change(monitor, "j_fill == 16", "j_fill == (dut.sd_collect_inst.deep ? 64 : 16)")
+    tb = tail.change(tb, start, monitor + "\n" + start)
+    check = "if (ad !== want_) nbad++;"
+    tb = tail.change(tb, check, "joint_sample(i); " + check)
+    branch = '        if ($test$plusargs("SDL")) begin sd_tests();'
+    tb = tail.change(tb, branch, '''        if ($test$plusargs("JOINT")) begin
+            joint_suite();
+            $finish;
+        end else ''' + branch.lstrip())
+    return tb.encode()
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--filter"]:
+        tail.source = source
+        tail.filter_inputs()
+    else:
+        # Only the filter executable path is redirected. In the child, the
+        # sc64_tail module has its normal location and unchanged input filters.
+        tail.HERE = HERE
+        os.environ["SC64_JOINT_VARIANTS"] = "0"
+        if "--variants" in sys.argv:
+            sys.argv.remove("--variants")
+            os.environ["SC64_JOINT_VARIANTS"] = "1"
+        if "--queues" in sys.argv:
+            sys.argv.remove("--queues")
+            os.environ["SC64_JOINT_VARIANTS"] = "2"
+        tail.main()
