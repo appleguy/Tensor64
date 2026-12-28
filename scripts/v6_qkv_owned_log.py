@@ -20,10 +20,10 @@ CHECK = "id raw_bad qk_bad v_bad bytes_bad guard_bad dmem_bad o_meta_bad ok"
 read = partial(_read, prefix="V6QO")
 
 
-def claim(rows, prefix="V6QO"):
+def claim(rows, prefix="V6QO", *, extra=""):
     # The lease is paid once for five guarded landings and 24 KiB of
     # scratch. Its brackets do not include heap allocation or preflight.
-    x = _read(rows, "LEASE", LEASE, prefix=prefix)
+    x = _read(rows, "LEASE", f"{LEASE} {extra}", prefix=prefix)
     land = (x["land_end"]-x["start"]) & MASK
     total = (x["scratch_end"]-x["start"]) & MASK
     lines = (28416+4*52224+10*64)//16, (0x5f4000-0x5ee000)//16
@@ -32,12 +32,14 @@ def claim(rows, prefix="V6QO"):
     return dict(x, land=land, scratch=total-land, total=total)
 
 
-def preload(x, i, full, previous, start, prefix="V6QO"):
+def preload(x, i, full, previous, start, prefix="V6QO", *, seed=None):
     # PRE prints Q before V, but executes V maintenance first. PI includes
     # both V0 and Q0. The two status samples are taken just after launch.
     order = [previous, x["v_lo"], x["v_hi"], x["q_lo"], x["q_hi"], x["pi_lo"], x["pi_hi"], start]
     offsets = [(t-previous) & MASK for t in order]
-    if ((x["id"], x["seed"], x["q_lines"], x["v_lines"]) != (i, int(i >= 4), 48, 3264 if full else 512)
+    if seed is None:
+        seed = int(i >= 4)
+    if ((x["id"], x["seed"], x["q_lines"], x["v_lines"]) != (i, seed, 48, 3264 if full else 512)
             or (x["q_status"] | x["v_status"]) & 4 or offsets[-1] >= 2**31
             or any(a >= b for a, b in zip(offsets, offsets[1:]))):
         raise ValueError(f"wrong {prefix} maintenance or preload at {i}")

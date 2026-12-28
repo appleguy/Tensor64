@@ -58,6 +58,7 @@ SOURCES = {
     "v6_qkv_train_log": "scripts/v6_qkv_train_log.py",
     "v6_qkv_owned_log": "scripts/v6_qkv_owned_log.py",
     "v6_qkv_layer_log": "scripts/v6_qkv_layer_log.py",
+    "v6_qkv_context_log": "scripts/v6_qkv_context_log.py",
     "v6_logical_order_log": "scripts/v6_logical_order_log.py",
     "haidass_acc_log": "scripts/haidass_acc_log.py",
     "v6_early_router_log": "scripts/v6_early_router_log.py",

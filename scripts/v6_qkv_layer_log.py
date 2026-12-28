@@ -133,18 +133,20 @@ def output_timeline(c, phase, pieces, work):
         previous = clear
 
 
-def sample(rows, i, arm, previous, window, prefix="V6QL"):
+def sample(rows, i, arm, previous, window, prefix="V6QL", *, diag_first=8, seed=None, extra=None):
     read = partial(_read, prefix=prefix)
     full = arm == "f"
     pre = read(rows, "PRE", PRE)
     setup = read(rows, "SETUP", SETUP)
-    c = read(rows, "CASE", CASE)
+    c = read(rows, "CASE", CASE + (" " + " ".join(extra) if extra else ""))
     phase = read(rows, "PHASE", PHASE)
-    expected = dict(id=i, arm=arm, diag=int(i >= PLAN["diag_first"]), qkv_lens=24, qkv_bytes=611328,
+    expected = dict(id=i, arm=arm, diag=int(i >= diag_first), qkv_lens=24, qkv_bytes=611328,
                     o_lens=13, o_bytes=312576, qk_mask=65535, v_mask=15, o_mask=4095,
                     weight_lines=10560 if full else 0, o_lines=528 if full else 96)
+    if extra:
+        expected.update(extra)
     if not expected.items() <= c.items() or setup["id"] != i or phase["id"] != i:
-        raise ValueError(f"wrong V6QL case or ownership at {i}")
+        raise ValueError(f"wrong {prefix} case or ownership at {i}")
     # The print order differs from execution. First prepare X, build
     # rotary phases, then submit the constants before V0 maintenance.
     stamps = [previous, setup["act_lo"], setup["act_hi"], setup["phase_lo"],
@@ -152,7 +154,7 @@ def sample(rows, i, arm, previous, window, prefix="V6QL"):
     offsets = [(t-previous) & MASK for t in stamps]
     if offsets[-1] >= 2**31 or any(a >= b for a, b in zip(offsets, offsets[1:])):
         raise ValueError(f"wrong V6QL setup order at {i}")
-    pre = preload(pre, i, full, setup["const_hi"], c["start"], prefix)
+    pre = preload(pre, i, full, setup["const_hi"], c["start"], prefix, seed=seed)
     for key in ("act", "const", "phase"):
         setup[key] = (setup[key+"_hi"]-setup[key+"_lo"]) & MASK
     # PHASE starts and ends are Count stamps. In particular append to
