@@ -100,10 +100,42 @@ def geometry(depths, slots, commands=None):
     return starts, tuple(rows)
 
 
+@dataclass(frozen=True)
+class PackedTransfers:
+    """Band-major byte coordinates for an already-bound K144 release plan.
+
+    One row per band holds (exclusive required HEAD, PI pieces). A piece
+    names (cart byte, bytes, destination offset, expert byte offset).
+    The visibility fence still covers the entire band before first issue.
+    """
+    starts: tuple
+    rows: tuple
+    bundle_bytes: int
+    initial_bytes: int
+
+
+def carry_groups(parts, first, work):
+    """Split *one* consumer over up to eight static, eight-row checkpoints.
+
+    Choose all cuts from lengths alone. Joining a late DMA delays the rest
+    of this consumer, never increases the amount of compute available.
+    """
+    if not 1 < len(parts) <= 8 or work < 8 or not 0 <= first < len(parts):
+        raise ValueError("unsupported grouped carry")
+    order = [first] + [i for i in range(len(parts)) if i != first]
+    total = sum(x[1] for x in parts)
+    issued = previous = 0
+    for index, k in enumerate(order):
+        issued += parts[k][1]
+        group = min(9-len(parts)+index, max(previous+1, (8*issued+total//2)//total))
+        yield k, work*group//8-work*previous//8
+        previous = group
+
+
 def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, queue=None,
              redispatch=False, placement=None, fast_idle=None, idle_extra=0, idle_poll=None,
              timing=None, bridge=None, commands=None, transport=None, resident=None,
-             wire_delta=None):
+             wire_delta=None, packed=None, reentry=None, inline=False):
     """One PI at a time. A carry is always joined before the next dispatch.
 
     ready is the last fully observed HEAD. ACK is local to each reader and
@@ -136,7 +168,18 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     wire_delta(band, part, offset_in_sectors, wire_bytes, wire_count) changes
     service on the measured event clock before computing a carried join.
     It never runs for a resident read. Charge only differences from the donor.
+    packed provides the actual PI pieces and requires a matching placement.
+    Its ACK fences, transfer offsets and callback offsets are all in bytes.
+    The number and order of jobs per rank remain those of K144.
+    reentry enables grouped carries, charging a per-checkpoint CPU fee
+    on top of the modeled launch, join, status, and transition costs.
+    inline keeps the entire already-admitted band inside one callback.
+    It skips the intervening outer dispatch and HEAD sample only.
     """
+    if inline and reentry is None:
+        raise ValueError("inline carry requires grouped transfers")
+    if reentry is not None and (packed is None or type(reentry) is not int or reentry < 0):
+        raise ValueError("grouped carries need packed transfers and a nonnegative fee")
     if commands is not None:
         if placement is not None or slots is not None or queue is not None:
             raise ValueError("descriptor replay owns the range placement")
@@ -165,7 +208,18 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
     period = wait + idle_poll
     if placement is not None and (placement.depths != depths or slots is not None):
         raise ValueError("a placement must own all source addresses")
-    starts, bands = geometry(depths, slots, commands)
+    if packed is None:
+        starts, bands = geometry(depths, slots, commands)
+        unit, end, initial_bytes = SECTOR, BUNDLE, 52224
+    else:
+        if (placement is None or timing is None or commands is not None or
+                transport is not None or policy.checkpoint or queue is not None):
+            raise ValueError("packed transfers require the physical two-slot release plan")
+        starts, bands = packed.starts, packed.rows
+        if (len(bands) != BANDS*TOP or
+                starts != tuple(accumulate((len(K144)-d for d in depths), initial=0))):
+            raise ValueError("unexpected packed request or publication count")
+        unit, end, initial_bytes = 1, packed.bundle_bytes, packed.initial_bytes
     count = 2 if queue is None else queue.slots
     if queue is not None and (count < 2 or policy != Policy()):
         raise ValueError("the queue replaces the local piece-selection policy")
@@ -251,7 +305,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             raise ValueError("residency must cover a full piece or none")
         return hit
 
-    def piece(band, part, work=0, label="sync"):
+    def piece(band, part, work=0, label="sync", *, share=None):
         nonlocal now
         need, parts = bands[band]
         addr, size, dest, offset = parts[part]
@@ -266,7 +320,10 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
             stats["resident_bytes"] += payload
             payload = 0
         if timing is not None:
-            enter("carry" if work else "sync")
+            if not (inline and label=="continuation"):
+                enter("carry" if work else "sync")
+            elif previous!="carry" or not work or share is None:
+                raise ValueError("unexpected inline PI continuation")
             issue = now
             ticks = (0 if not payload else timing.wire[payload]
                      if payload in timing.wire else _price_pi(payload))
@@ -278,18 +335,25 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 stats["wire_delta"] += adjustment
             if work:
                 if label == "rank":
-                    if band % BANDS or part or len(parts) != 1 or offset or size != 52224:
+                    if band % BANDS or part or len(parts) != 1 or offset or size != initial_bytes:
                         raise ValueError("expected one whole initial band")
                     to_len, lead, join = bridge.to_len, bridge.lead, bridge.join
                     work = timing.consume[band-1] + bridge.extra_work
                     stats["cold_bridge" if need else "warm_bridge"] += 1
                 else:
                     to_len, lead, work, join = timing.carry(band-1,payload)
+                    if share is not None:
+                        work = share
                 finish = issue + to_len + ticks
                 now = max(issue + lead + work, finish) + join
                 stats["work"] += work
             else:
                 finish = now = issue + ticks
+            if packed is not None and payload:
+                category = "carried" if work else "sync"
+                stats[category+"_bytes"] += payload
+                stats[category+"_service"] += ticks
+                stats[category+"_requests"] += 1
         else:
             issue = now
             if work:
@@ -305,11 +369,11 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         # every contiguous interval only when the first missing byte joins.
         if offset < ack[r] or offset in holes[r]:
             raise ValueError("overlapping joined fragments")
-        holes[r][offset] = offset+size//SECTOR
+        holes[r][offset] = offset+size//unit
         while ack[r] in holes[r]:
             ack[r] = holes[r].pop(ack[r])
         if detail:
-            if placement is not None:
+            if placement is not None and packed is None:
                 addr = placement.address(r, offset)
             transfers.append(dict(band=band, part=part, slot=band%count, dest=dest,
                                   cart=addr, size=size, need=need, head=ready, issue=issue,
@@ -323,7 +387,8 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                     record("carry",(band-1,payload,to_len,lead,work),issue,now)
                 else:
                     record("sync",(payload,),issue,now)
-        poll("join" if work else "pi")
+        if not (inline and share is not None and done[band] != (1<<len(parts))-1):
+            poll("join" if work else "pi")
 
     def slot_issue(i, work, gate):
         nonlocal now
@@ -406,7 +471,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                 # upper carry can leave a hole that this low piece closes.
                 if redispatch and done[i] != (1 << len(parts))-1:
                     dispatch(i,rank)
-        if ack[rank] < parts[-1][3] + parts[-1][1]//SECTOR:
+        if ack[rank] < parts[-1][3] + parts[-1][1]//unit:
             raise ValueError("unauthorized consumer")
         work = service.consumer[i]
         if queue is not None:
@@ -433,7 +498,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                     stats["bridge_blocked"] += 1
         elif nxt < len(bands) and (not cross or policy.rank):
             required, following = bands[nxt]
-            split_band = len(following) == 2
+            split_band = len(following) > 1
             longer = policy.longer and (policy.rank_mask >> rank) & 1
             if cross or (split_band and (longer or policy.checkpoint)):
                 now += policy.test
@@ -449,14 +514,33 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
                     now += policy.checkpoint
                     piece(nxt,1,work-first,"second")
                 else:
-                    high = int(split_band and longer and following[1][1] > following[0][1])
-                    piece(nxt,high,work,"rank" if cross else "high" if high else "first")
+                    high = (max(range(len(following)),key=lambda j:following[j][1])
+                            if split_band and longer else 0)
+                    if reentry is not None and split_band and not cross:
+                        # Same alternate slot, same required HEAD. Pay for
+                        # every PI launch and join. Never dispatch or expose
+                        # the partial band to a reader between checkpoints.
+                        total = sum(p[1] for p in following)
+                        budget = timing.carry(i,total)[2]
+                        for j,(k,t) in enumerate(carry_groups(following,high,budget)):
+                            if j:
+                                now += reentry
+                                stats["host_gap"] += reentry
+                                stats["reentries"] += 1
+                                stats["reentry_fee"] += reentry
+                            piece(nxt,k,t,"continuation" if j else "first",share=t)
+                    else:
+                        piece(nxt,high,work,"rank" if cross else "high" if high else "first")
                 work = 0
         if work:
             if timing is not None:
                 enter("consume")
                 work = timing.consume[i]
                 stats["work"] += work
+                if packed is not None and i == len(bands)-1 and ready == sent == starts[-1]:
+                    # All writes observed and all PI pieces joined. The final
+                    # consume has no later rank, gate, or outstanding read.
+                    stats["terminal_window"] = work
             now += work
             if timeline is not None:
                 record("consume",(i,),now-work,now)
@@ -483,7 +567,7 @@ def simulate(service, depths, policy, *, split=-1, slots=None, detail=False, que
         if now != sum(stats[k] for k in ("host_gap","publish","read_cost","work","exposed",
                                           "idle_wait","gate_cost")):
             raise ValueError("event prices do not close")
-    if ready != sent or sent != starts[-1] or ack != [BUNDLE]*TOP or any(holes) or len(posts) != 7:
+    if ready != sent or sent != starts[-1] or ack != [end]*TOP or any(holes) or len(posts) != 7:
         raise ValueError("nonterminal ownership")
     result = dict(ticks=now, jobs=sent, peak=peak, stats=dict(stats))
     if detail:
