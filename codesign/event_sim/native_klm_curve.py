@@ -8,9 +8,9 @@ import sys
 from .resource_dag import Task, schedule_tasks
 
 
-def templates(shapes=None):
+def templates(shapes=None, *, staging_bytes=1 << 20, pinned=False):
     """Resolve the ONNX graph once. Only attention and lexical presence vary."""
-    from .native_klm import CONTEXT, MIB, RECIPES, PROPOSALS, graph, footprint
+    from .native_klm import CONTEXT, RECIPES, PROPOSALS, graph, footprint
     from .projection_tick import CAPACITIES, PI_MB_S, PI_SETUP_US, TICK_HZ
     from .scaled_tick import attention_stages, program
 
@@ -23,7 +23,7 @@ def templates(shapes=None):
     for name, shape in shapes.items():
         g = graph("S1", CONTEXT, dense=shape)
         mem = footprint("S1", CONTEXT, dense=shape)
-        tasks, info = program(g, mem, staging_bytes=MIB)
+        tasks, info = program(g, mem, staging_bytes=staging_bytes, pinned=pinned)
         output, _ = g.graph["outputs"]["logits"]
         norm, = (p for p in g.predecessors(output) if g.nodes[p]["op"] == "RMSNorm")
         varying, attention = {}, {}
@@ -46,7 +46,8 @@ def templates(shapes=None):
         assert all(baseline[key] == values[-1] for key, values in varying.items())
         cases[name] = dict(tasks=[asdict(t) for t in tasks], varying=varying, attention=attention,
                            readout=[norm + ".", output + "."], rdram_bytes=info["rdram_bytes"])
-    return dict(context=CONTEXT, tick_hz=TICK_HZ, resources=CAPACITIES, cases=cases)
+    return dict(context=CONTEXT, tick_hz=TICK_HZ, resources=CAPACITIES, cases=cases,
+                staging_bytes=staging_bytes, pinned=pinned)
 
 
 def live_cost(case, resources, live):
@@ -77,7 +78,7 @@ def replay(packet):
             elapsed += intermediate
         rows[name] = dict(decode_ms=decode, serial_prefill_ms=prefill,
                           intermediate_ms=body, rdram_bytes=case["rdram_bytes"])
-    return dict(evidence="SIM-UNVALIDATED", capacity=context, staging_bytes=1 << 20,
+    return dict(evidence="SIM-UNVALIDATED", capacity=context, staging_bytes=packet.get("staging_bytes", 1 << 20),
                 live="Number of input IDs through the row being processed, inclusive.",
                 prefill="Serial rows, shared KV. Reload body per row, readout on final row only.",
                 decode="For prompt P and N predicted IDs including stop, sum P+1 through P+N-1.",

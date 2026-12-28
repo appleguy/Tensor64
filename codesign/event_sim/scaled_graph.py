@@ -34,6 +34,9 @@ class DenseShape:
     vocab_rows: int
     local_span: int = LOCAL_SPAN
     early_query_heads: int = HEADS
+    early_ffn: int | None = None
+    kv_heads: int = KV_HEADS
+    element_gate: bool = False
 
     def __post_init__(self):
         if min(self.layers, self.ffn, self.lexical, self.vocab_rows, self.local_span) < 1:
@@ -42,6 +45,10 @@ class DenseShape:
             raise ValueError("expected complete four-block groups and 128-row output bands")
         if self.early_query_heads not in (4, HEADS):
             raise ValueError("expected four or eight 64-wide queries for the two KV heads")
+        if self.early_ffn is not None and self.early_ffn <= 0:
+            raise ValueError("positive early FFN width required")
+        if self.kv_heads not in (2, 4, 8) or self.early_query_heads % self.kv_heads:
+            raise ValueError("each KV head needs an equal, nonempty query group")
 
 
 def graph(architecture, context, *, dense=None):
@@ -58,6 +65,8 @@ def graph(architecture, context, *, dense=None):
     vocab_rows = dense.vocab_rows if dense else VOCAB
     ffn_width = dense.ffn if dense else (1664 if s1 else 1792)
     local_span = dense.local_span if dense else LOCAL_SPAN
+    kv_heads = dense.kv_heads if dense else KV_HEADS
+    kv_width = kv_heads * HEAD_DIM
     token, doc = "token", "doc_and_previous_ids"
     inputs = [h.make_tensor_value_info(token, T.INT64, [1]),
               h.make_tensor_value_info(doc, T.INT64, [1, 5])]
@@ -108,7 +117,7 @@ def graph(architecture, context, *, dense=None):
 
     def attention(name, z, first_value, span, heads):
         query_width = heads * HEAD_DIM
-        widths = (query_width, KV_WIDTH, KV_WIDTH)
+        widths = (query_width, kv_width, kv_width)
         projections = []
         for channel, width in zip(("q", "k", "v"), widths):
             p = name + "." + channel
@@ -122,17 +131,22 @@ def graph(architecture, context, *, dense=None):
             projections.append(x)
         q, k, v = projections
         q = op("QKNormRoPE", name + ".rot_q", query_width, q, doc, weight(name + ".q_gain", HEAD_DIM))
-        k = op("QKNormRoPE", name + ".rot_k", KV_WIDTH, k, doc, weight(name + ".k_gain", HEAD_DIM))
+        k = op("QKNormRoPE", name + ".rot_k", kv_width, k, doc, weight(name + ".k_gain", HEAD_DIM))
         if s1 and first_value is not None:
-            v = op("ReusedValue", name + ".reuse_v", KV_WIDTH, v, first_value,
-                   weight(name + ".value_gain", KV_HEADS), kv_heads=KV_HEADS, head_dim=HEAD_DIM)
-        prior, present = state(name + ".kv", [2, KV_HEADS, span, HEAD_DIM])
-        geometry = dict(span=span, heads=heads, kv_heads=KV_HEADS, head_dim=HEAD_DIM)
+            v = op("ReusedValue", name + ".reuse_v", kv_width, v, first_value,
+                   weight(name + ".value_gain", kv_heads), kv_heads=kv_heads, head_dim=HEAD_DIM)
+        prior, present = state(name + ".kv", [2, kv_heads, span, HEAD_DIM])
+        geometry = dict(span=span, heads=heads, kv_heads=kv_heads, head_dim=HEAD_DIM)
         append("KVAppend", present, prior, k, v, doc, **geometry)
         read = op("GroupedCausalAttention", name + ".attn", query_width, q, present, doc, **geometry)
-        gated = op("HeadGate", name + ".gated", query_width, read, z,
-                   weight(name + ".head_gate", heads, WIDTH), weight(name + ".head_bias", heads),
-                   heads=heads, head_dim=HEAD_DIM)
+        if dense and dense.element_gate:
+            gate = project(name + ".gate", z, WIDTH, query_width)
+            gated = op("SigmoidGate", name + ".gated", query_width, read, gate,
+                       weight(name + ".element_bias", query_width))
+        else:
+            gated = op("HeadGate", name + ".gated", query_width, read, z,
+                       weight(name + ".head_gate", heads, WIDTH), weight(name + ".head_bias", heads),
+                       heads=heads, head_dim=HEAD_DIM)
         return gated, v
 
     def delta(name, z):
@@ -194,7 +208,9 @@ def graph(architecture, context, *, dense=None):
         update = project(name + ".o", mixed, heads * HEAD_DIM, WIDTH)
         residual = op("Add", name + ".attn_add", WIDTH, hidden, update, domain="")
         z = op("RMSNorm", name + ".norm2", WIDTH, residual, weight(name + ".gain2", WIDTH))
-        change = moe(name, z) if kind == "routed" else swiglu(name + ".ffn", z, ffn_width)
+        width = (dense.early_ffn if dense and dense.early_ffn and visit < dense.layers // 2
+                 else ffn_width)
+        change = moe(name, z) if kind == "routed" else swiglu(name + ".ffn", z, width)
         hidden = op("Add", name + ".ffn_add", WIDTH, residual, change, domain="")
         if visit == 1:
             hidden = lexical(hidden)
@@ -219,10 +235,13 @@ def footprint(architecture, context, *, dense=None):
     mib = 1 << 20
     packed = {}
     small = 0
-    spans = []
+    kv_positions = 0
+    first_width = 0
     for node, data in g.nodes(data=True):
         if data["op"] == "GroupedCausalAttention":
-            spans.append(data["attrs"]["span"])
+            kv_positions += data["attrs"]["span"] * data["attrs"]["kv_heads"]
+            if not first_width:
+                first_width = data["attrs"]["kv_heads"] * data["attrs"]["head_dim"]
         if data["op"] == "Initializer" and data["tensor"] != "lexical.rows":
             if not any(g.nodes[user]["op"] == "Gemm" for user in g.successors(node)):
                 small += 4 * prod(data["shape"])
@@ -234,13 +253,13 @@ def footprint(architecture, context, *, dense=None):
     expert_bundle = TILE_BYTES * (2 * prod(Matrix("gate/up", EXPERT_WIDTH, WIDTH).tiles)
                                  + prod(Matrix("down", WIDTH, EXPERT_WIDTH).tiles))
     inactive = VISITS[architecture].count("routed") * (EXPERTS - TOP_K) * expert_bundle
-    kv = sum(spans) * 2 * KV_HEADS * (HEAD_DIM + 2)
+    kv = kv_positions * 2 * (HEAD_DIM + 2)
     delta_visits = VISITS[architecture].count("delta")
     matrix = delta_visits * HEADS * HEAD_DIM * HEAD_DIM * 4
     conv = delta_visits * 3 * 3 * WIDTH * 2
     canon = 2 * sum(prod(meta["shape"]) for name, meta in g.graph["output_metadata"].items()
                     if name.endswith("_canon.present"))
-    first_value = KV_WIDTH * 2 if canon else 0
+    first_value = first_width * 2 if canon else 0
     lexical_ring = 3 * BANKS * lexical_width * 2
     lexical_table = LEXICAL_ROWS * (lexical_width + 2)
     # Same runtime, 640-wide buffers, staging and working allowances as H1/K1.
@@ -251,7 +270,7 @@ def footprint(architecture, context, *, dense=None):
         "architecture": architecture, "context": context, "trainer_revision": g.graph["trainer_revision"],
         "projection_bytes": projected, "inactive_expert_bytes": inactive,
         "small_resident_parameters_fp32_bytes": small,
-        "kv_int8_fp16_scales_bytes": kv, "kv_bf16_bytes": sum(spans) * 2 * KV_WIDTH * 2,
+        "kv_int8_fp16_scales_bytes": kv, "kv_bf16_bytes": kv_positions * 2 * HEAD_DIM * 2,
         "gdn_fp32_matrix_bytes": matrix, "gdn_fp16_short_conv_bytes": conv,
         "canon_fp16_ring_bytes": canon, "first_value_fp16_live_bytes": first_value,
         "lexical_fp16_ring_bytes": lexical_ring, "lexical_w8_fp16_scale_table_bytes": lexical_table,

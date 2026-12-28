@@ -22,6 +22,7 @@ MS = 1000 / TICK_HZ
 CPU_US = {
     "RMSNorm": 125, "CausalProjection": 30, "QKNormRoPE": 60,
     "KVAppend": 60, "ReusedValue": 30, "HeadGate": 975,
+    "SigmoidGate": 315,  # klm_tick: post-projection CPU gate proxy, bias folded in
     "CausalLexicalFilter": 215, "LexicalGatedResidual": 215,
     "MoERouter": 975 + 80, "RoutedCombine": 3 * 80,
 }
