@@ -23,6 +23,9 @@ from .strips import Strips
 from .strips_score import verify_pages
 from .signed_handoff import homes
 from .signed_handoff_score import probes,pin_edges
+from .read_feedback import Feed
+from ..v6_pi_lookahead import Policy,simulate
+from ..test_v6_search_adapter import model
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import Layer, bind, ticks, run_layer, carry_brackets
@@ -71,6 +74,28 @@ def tiny():
 
 
 class LedgerTests(unittest.TestCase):
+    def test_external_head_replay(self):
+        args=model().services["resident1"],(0,)*4,Policy()
+        reference=simulate(*args,detail=True)
+        def identity(reason,ready,sent):
+            return None
+        self.assertEqual(simulate(*args,detail=True,read_head=identity),reference)
+        for bad in (lambda _,r,s:s+1,lambda _,r,s:r-1,lambda _,r,s:True):
+            with self.assertRaisesRegex(ValueError,"outside published"):
+                simulate(*args,detail=True,read_head=bad)
+        with self.assertRaisesRegex(ValueError,"individual"):
+            simulate(*args,read_head=identity)
+        with self.assertRaisesRegex(ValueError,"individual"):
+            simulate(*args,detail=True,fast_idle=True,read_head=identity)
+        feed=Feed([("idle",6,2)],resume=True)
+        with self.assertRaisesRegex(ValueError,"path changed"):
+            feed("idle",0,7)
+        self.assertEqual(feed("idle",0,6),2)
+        self.assertIsNone(feed("idle",2,6))
+        feed.complete()
+        with self.assertRaisesRegex(ValueError,"missing"):
+            Feed([])("idle",2,6)
+
     def test_fill_never_seeded_over_scratch(self):
         base=0x2600000
         s=Strips({"start":1590},(),((base,432,100),),((0x100000,65520),),10)

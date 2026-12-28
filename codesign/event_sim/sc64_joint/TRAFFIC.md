@@ -56,4 +56,14 @@ python3 -B -m "$P.signed_handoff_score" "$ROOT" "$B" "$OUT"
 
 [The reduction](signed_handoff_score.py) matches initial data, per-key expert bytes, complete projection traffic, ordered readout groups, returned status, real ACK fences and the two ring phases. It checks PI availability at the scheduled row probe against the observed end of the bus transaction. The PI length-write, status and consumer budgets come from the guest model. A busy decision that would change the schedule invalidates that pairing. SD edges come from the simulation monitor, independent of the optional in-cartridge recorder. The later readout and generation tail fall outside this interval.
 
+## Returned HEAD feedback
+
+Use the same native build directory and the signed handoff output as `$PRIOR`. [The replay](read_feedback.py) reconstructs the exact guest schedule, supplies the observed non-idle responses through the first missing dependency, then runs the revised command list from the beginning on the same pins. The nominal idle widths stay unchanged while the live bench determines how many polls are necessary. Final verification supplies every demand read, including all idle responses, to the detailed guest simulator. It checks the sequence of operations and each publication, PI decision, observed HEAD and ACK. The newer output contains the changed log only. Unchanged cases use the original events.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.read_feedback" "$ROOT" "$PRIOR" "$B" --run
+python3 -B -m "$P.read_feedback" "$ROOT" "$PRIOR" "$B" --score "$OUT"
+```
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
