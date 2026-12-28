@@ -386,6 +386,11 @@ def schedule(task):
                 position_index=[r[:2] for r in data["decode"]["positions"]],
                 results={key:dict(result,arm="retain38",donor=donor)})
     decoded=joined.replay(ledger,**data["decode"],detail=detail,release=release)
+    if "decode_value" in decoded["projection"]:
+        # Match common layout and numerics exactly. Keep the stage-specific
+        # call in a separate field, just like prompt_value in the prefill.
+        decoded["projection"]=dict(decoded["projection"])
+        decoded["decode_value"]=decoded["projection"].pop("decode_value")
     decoded["reader"]=data["reader"]
     decoded["hint_policy"]=case
     if case=="fixed" and "post_route" not in data["decode"]["projection_clock"]:
@@ -432,7 +437,7 @@ def execute(data,stream):
                 forecast_source=data["forecast_source"])
 
 
-def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False):
+def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,decode_value=None):
     """Use exactly the readers and physical files in the three-arm comparison."""
     base=root.parents[3]
     weights=base.parent/"v6-weight-c128-20261227"
@@ -461,6 +466,11 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False):
     if panel4:
         setup["projection_clock"]=projection.with_router(
             setup["projection_clock"],read(root/"early/packed/physical/score.json"))
+    if decode_value:
+        if reader!="body" or not panel4:
+            raise ValueError("use ordered V with measured post-attention router")
+        setup["projection_clock"]=projection.with_decode_value(
+            setup["projection_clock"],read(value/"exact/decode/ordered/physical/score.json"),decode_value)
     forecast=root/("early/folded/proxy" if folded else "early/proxy")/f"early-{reader}.tsv"
     prior=read(admission)
     train=p.trial.inputs(base)
@@ -486,13 +496,14 @@ def main():
     ap.add_argument("--folded",action="store_true",help="folded W8 prefetch hints, actual router unchanged")
     ap.add_argument("--panel4",action="store_true",help="charge cold packed FP32 post-attention router")
     ap.add_argument("--workers",type=int,default=4)
+    ap.add_argument("--decode-value",choices=("t","c","s","n"),help="V6Y exact FP32 value implementation")
     ap.add_argument("--smoke",action="store_true")
     ap.add_argument("--out",type=Path)
     a=ap.parse_args()
     if a.cost<0 or a.workers<1 or ("fixed" not in a.policies and not a.smoke):
         ap.error("use a nonnegative price, positive worker count and the fixed control")
     payload,control=inputs(a.root.resolve(),a.reader,a.cost,a.policies,a.workers,a.smoke,
-                           panel4=a.panel4,folded=a.folded)
+                           panel4=a.panel4,folded=a.folded,decode_value=a.decode_value)
     content=runner.remote("early",payload,control.read_bytes())
     result=json.loads(gzip.decompress(content))
     if a.smoke:

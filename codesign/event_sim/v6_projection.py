@@ -156,10 +156,22 @@ def calibration(body, scale="s", value=None, impl=None, bases=None, *, long_firs
                 long_first=long_first,body_rom=body["rom_zhash"])
 
 
+def with_decode_value(cal,obs,mode="c"):
+    """Use an exact four-chain decode clock, leaving prompt and math identity intact."""
+    panel(obs,"v6-value-ordered")
+    if (cal["value"]!="t" or "prompt_value" in cal or mode not in ("t","c","s","n")
+            or obs.get("hz")!=46875000):
+        raise ValueError("ordered single-input FP32 V required")
+    v=obs["clocks"][mode]
+    if v["rows"]!=1 or v["bytes"]!=V8 or min(v["idle"],v["active"])<=0:
+        raise ValueError("wrong V6Y band")
+    return dict(cal,decode_value=dict(mode=mode,rom=obs["rom_zhash"],clock=v))
+
+
 def with_value_pair(cal,obs,mode="m",copy_MB_s=100):
     """Prefill-only clock. Both arms hold the next PI poll until both rows finish."""
     panel(obs,"v6-value-multi")
-    if (cal["value"]!="t" or mode not in ("s","m") or copy_MB_s<0
+    if (cal["value"]!="t" or "decode_value" in cal or mode not in ("s","m") or copy_MB_s<0
             or obs.get("hz")!=46875000):
         raise ValueError("paired prompt V requires the ordered FP32 reader")
     for key,rows in (("t",1),(mode,2)):
@@ -296,6 +308,10 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
             join()
         key="v" if role=="v" else SHAPES.get((layer,role,band),"o")
         clock=cal["clocks"][key]
+        if role=="v" and "decode_value" in cal:
+            if n!=1:
+                raise ValueError("decode clock cannot price a prompt sweep")
+            clock=cal["decode_value"]["clock"]
         stats["attn8_calls" if role=="v" else "attn4_calls"]+=n
         paired=cal.get("prompt_value") if role=="v" else None
         for r in range(0,n,2 if paired else 1):

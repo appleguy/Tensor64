@@ -165,6 +165,10 @@ def export(result,arm):
         p=result["projection"]
         impl={"rsp":"RSP with A8 inputs","a12":"RSP with A12 inputs",
               "c":"scalar FP32 inputs","t":"lookup FP32 inputs"}
+        if result.get("decode_value"):
+            variant=result["decode_value"]["mode"]
+            impl["t"]={"t":"table","c":"compiler pair","s":"spaced pair","n":"signed conversion"}[variant]+" · ordered FP32 inputs"
+            trace["decode_value"]=result["decode_value"]
         trace["model"]+=" · signed Q6 · expanded Q4 Q/K/O · V "+impl.get(p["value"],p["value"])
         trace["coverage_note"]+=(" Full-band CPU/RSP reservations include reduction and internal waits. "
                                 "Physical projection measurements constrain whole calls only.")

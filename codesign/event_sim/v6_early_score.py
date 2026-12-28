@@ -42,11 +42,11 @@ def facts(d,donor):
     return arm,decoded,metrics
 
 
-def evaluate(root,folder,reader,*,prompt_dir=None,emit=()):
+def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None):
     tag,impl,grade_id=packet.ARMS[reader]
     grade=packet.judged(root.parents[4]/"broad64-20261227"/("v8-"+grade_id),reader)
     prompt_dir=prompt_dir or folder
-    pf=read(prompt_dir/("prefill-"+tag+".json.gz"))
+    pf=read(body_prompt if reader=="body" and body_prompt else prompt_dir/("prefill-"+tag+".json.gz"))
     control=root/"prefill"/"retain"/"packet"/"dual"
     if reader=="a12":
         control=control/"a12"
@@ -110,6 +110,7 @@ def evaluate(root,folder,reader,*,prompt_dir=None,emit=()):
             metrics.update({f"{reader}_{donor}_{name}_{k}":v for k,v in m.items()})
         results[donor]=cases
     return dict(reader=reader,grade=grade,hint_count=data["cost"],forecast=data.get("forecast_source"),
+                prompt_value=pf.get("prompt_value"),decode_value=reference.get("decode_value"),
                 post=pf["projection"].get("post_route"),results=results,metrics=metrics)
 
 
@@ -118,13 +119,15 @@ def main():
     ap.add_argument("root",type=Path)
     ap.add_argument("folder",type=Path)
     ap.add_argument("--prompts",type=Path)
+    ap.add_argument("--body-prompt",type=Path,help="ordered FP32 V prefill ledger")
     ap.add_argument("--trace",nargs="*",default=())
     ap.add_argument("--readers",nargs="+",default=["a12","body"])
     args=ap.parse_args()
     arms={}
     metrics={}
     for reader in args.readers:
-        result=evaluate(args.root.resolve(),args.folder,reader,prompt_dir=args.prompts,emit=args.trace)
+        result=evaluate(args.root.resolve(),args.folder,reader,prompt_dir=args.prompts,emit=args.trace,
+                        body_prompt=args.body_prompt)
         metrics.update(result.pop("metrics"))
         arms[reader]=result
         for name,d in result["results"][DONORS[0]].items():

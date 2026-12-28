@@ -23,6 +23,22 @@ def calendar(layer=0,n=1,l=1,impl="t",**options):
 
 
 class Schedule(TestCase):
+    def test_decode_keeps_common_clock_and_replaces_one_vector_per_band(self):
+        cal=fixture()
+        v=dict(idle=120000,active=120018,work_delta=18,bytes=p.V8,rows=1)
+        obs=dict(evidence="MEASURED-PHYS",rom_zhash=PINS["v6-value-ordered"],hz=46875000,clocks=dict(c=v))
+        adjusted=p.with_decode_value(cal,obs)
+        self.assertEqual(adjusted["clocks"],cal["clocks"])
+        host=dict(norm=15,rope_and_kv=7,router=33,residual_norm=20)
+        def run(n):
+            return p.projection(adjusted,3,lambda size:(4,size//8,9),n,1,[7,6,4],host,emit=True)
+        r=run(1)
+        self.assertEqual(r["wall"]["attn8"],4*120000+18*r["stats"].get("v_paired",0))
+        with self.assertRaises(ValueError):
+            run(2)
+        with self.assertRaises(ValueError):
+            p.with_decode_value(fixture("a12"),obs)
+
     def test_prefill_pair_dispatch_and_odd_tail(self):
         v=dict(idle=8090,active=8108,work_delta=18,bytes=p.V8,rows=1)
         obs=dict(evidence="MEASURED-PHYS",rom_zhash=PINS["v6-value-multi"],hz=46875000,
