@@ -156,6 +156,36 @@ def calibration(body, scale="s", value=None, impl=None, bases=None, *, long_firs
                 long_first=long_first,body_rom=body["rom_zhash"])
 
 
+def with_value_pair(cal,obs,mode="m",copy_MB_s=100):
+    """Prefill-only clock. Both arms hold the next PI poll until both rows finish."""
+    panel(obs,"v6-value-multi")
+    if (cal["value"]!="t" or mode not in ("s","m") or copy_MB_s<0
+            or obs.get("hz")!=46875000):
+        raise ValueError("paired prompt V requires the ordered FP32 reader")
+    for key,rows in (("t",1),(mode,2)):
+        c=obs["clocks"][key]
+        if c["rows"]!=rows or c["bytes"]!=V8 or min(c["idle"],c["active"])<=0:
+            raise ValueError("incompatible V6U command")
+    # Both control and candidate can scatter their final vectors from the
+    # cache-disjoint slots. A zero rate requests the direct FP16 handoff
+    # sensitivity, with conversion still charged once in rope_and_kv.
+    return dict(cal,prompt_value=dict(mode=mode,rom=obs["rom_zhash"],single=obs["clocks"]["t"],
+                     pair=obs["clocks"][mode],copy_MB_s=copy_MB_s,
+                     copy_count=ceil(512*46.875/copy_MB_s) if copy_MB_s else 0))
+
+
+def color_pages(rows):
+    """22 pages plus one alignment allowance at the 43-row prompt maximum."""
+    pairs=(rows+1)//2
+    if not 0<rows<=128:
+        raise ValueError("invalid colored workspace")
+    # Offset 0x1ec0 modulo 8192, with one shared LUT in the first page.
+    regions=((64,3072),(0xc80,1024),(0x10c0,3072),(0x1d40,256),(0x1ec0,256))
+    if not all(a+n<=b for (a,n),(b,_) in zip(regions,regions[1:])) or sum(regions[-1])>8192:
+        raise ValueError("overlapping V inputs and returns")
+    return dict(pairs=pairs,bytes=(pairs+1)*8192,period=8192,phase=0x1ec0,regions=regions)
+
+
 def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=False,
                emit=False, long_first=None, block_wire=False):
     """At most one issued PI. Poll only at CPU boundaries. Full bands fence reuse.
@@ -266,9 +296,14 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
             join()
         key="v" if role=="v" else SHAPES.get((layer,role,band),"o")
         clock=cal["clocks"][key]
-        unit=round(clock["idle"])
         stats["attn8_calls" if role=="v" else "attn4_calls"]+=n
-        for r in range(n):
+        paired=cal.get("prompt_value") if role=="v" else None
+        for r in range(0,n,2 if paired else 1):
+            quantity=2 if paired and r+1<n else 1
+            if paired:
+                clock=paired["pair" if quantity==2 else "single"]
+                stats["v_pairs" if quantity==2 else "v_singles"]+=1
+            unit=round(clock["idle"])
             dispatch()
             cost=unit
             if current and current[1]>now:
@@ -283,7 +318,12 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
                 cpu("attn8",cost,note+(" A12" if cal["value"]=="a12" else " A8")+
                     " activation and FP32 reduce",("cpu","rsp"))
             elif role=="v":
-                cpu("attn8",cost,note+" ordered FP32")
+                cpu("attn8",cost,note+(" and next · ordered FP32" if quantity==2 else " ordered FP32"))
+                if paired:
+                    # Do not insert a poll, extra SD credit or another
+                    # half conversion between pairs.
+                    cpu("v_scatter",quantity*paired["copy_count"],note+" preserve FP32 output")
+                    stats["v_scatter_bytes"]+=quantity*512 if paired["copy_count"] else 0
             else:
                 cpu("attn4",cost,note+" exact Q4",("cpu","rsp"))
         first=i+1

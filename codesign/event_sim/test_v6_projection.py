@@ -23,6 +23,26 @@ def calendar(layer=0,n=1,l=1,impl="t",**options):
 
 
 class Schedule(TestCase):
+    def test_prefill_pair_dispatch_and_odd_tail(self):
+        v=dict(idle=8090,active=8108,work_delta=18,bytes=p.V8,rows=1)
+        obs=dict(evidence="MEASURED-PHYS",rom_zhash=PINS["v6-value-multi"],hz=46875000,
+                 clocks=dict(t=v,m=dict(v,rows=2,idle=13000,active=13018)))
+        cal=p.with_value_pair(fixture(),obs)
+        host=dict(norm=15,rope_and_kv=7,router=33,residual_norm=20)
+        for n in (1,2,3,32,43):
+            run=p.projection(cal,3,lambda size:(4,size//8,9),n,1,[7,6,4],host,emit=True)
+            stats=run["stats"]
+            self.assertEqual(stats["pi_bytes"],p.LAYER)
+            self.assertEqual(stats["attn8_calls"],4*n)
+            self.assertEqual(stats["v_pairs"],4*(n//2))
+            self.assertEqual(stats["v_singles"],4*(n%2))
+            self.assertEqual(run["wall"]["v_scatter"],4*n*240)
+            self.assertEqual(run["wall"]["attn8"],4*((n//2)*13000+(n%2)*8090)+18*stats["v_paired"])
+            self.assertEqual(run["count"],sum(run["wall"].values()))
+        self.assertEqual(p.color_pages(43)["bytes"],188416)
+        with self.assertRaises(ValueError):
+            p.with_value_pair(fixture("a12"),obs)
+
     def test_physical_owners_and_pages(self):
         plan=p.plan()
         self.assertEqual(plan["starts"][0],0x1900000)

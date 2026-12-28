@@ -668,7 +668,7 @@ def _resources(c):
                                                    "idle_wait", "idle_read")),
                   mixed_projection=w["attn4"]+w["attn8"], paired_delta=w["paired_work_delta"])
     if c.m.projection_clock:
-        out["cpu_body"]+=w["body_prepare"]+w["body_setup"]
+        out["cpu_body"]+=w["body_prepare"]+w["body_setup"]+w["v_scatter"]
         out["rsp_launches"]+=s["attn4_calls"]*24
         out["sp_in_bytes"]+=s["attn4_calls"]*(24*1152+3*528)
         out["sp_out_bytes"]+=s["attn4_calls"]*24*64
@@ -830,6 +830,14 @@ def _run(prompts, routes, layout, physical, costs, discovery, batches, donors,
     for batch in batches:
         key = str(batch)
         memory[key] = workspace(max_rows if batch == "full" else min(max_rows, batch))
+        if (options.get("projection_clock") or {}).get("prompt_value"):
+            budget=memory[key]
+            colors=projection.color_pages(max_rows if batch=="full" else min(max_rows,batch))
+            budget["value_colors"]=colors
+            budget["extra"]["value_pages"]=colors["bytes"]
+            budget["added_bytes"]+=colors["bytes"]
+            budget["extra_free"]-=colors["bytes"]
+            budget["fits"]=budget["extra_free"]>=0
         if not memory[key]["fits"]:
             raise ValueError(f"insufficient recovered workspace for {batch}")
         if head_panel:
@@ -873,7 +881,13 @@ def _run(prompts, routes, layout, physical, costs, discovery, batches, donors,
         result["head"] = models[donors[0]].head
         result["limits"].append("Projected 104-row stream includes winner and all PI. PI wire and hidden counters exclude that stream.")
     result["last_only"] = last_only
-    result["projection"]=options.get("projection_clock")
+    clock=options.get("projection_clock")
+    if clock and "prompt_value" in clock:
+        # Compare the common decode path and report prefill-only work next
+        # to the prompt schedule. The guided and fixed arms share this debit.
+        clock=dict(clock)
+        result["prompt_value"]=clock.pop("prompt_value")
+    result["projection"]=clock
     if result["projection"]:
         result["limits"].append("Exact Q4 V6D band clocks and ordered V "+result["projection"]["value"]+
                                 ". At unmatched lengths apply no active delta. CPU dispatch held through consumer.")

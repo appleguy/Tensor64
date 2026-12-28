@@ -130,6 +130,9 @@ def main():
     parser.add_argument("--scale", choices=("w","s"), default="s")
     parser.add_argument("--value", type=Path, help="Matched V6V, V6R or V6A work and PI samples")
     parser.add_argument("--impl", choices=("c","t","rsp","a12"), default="t")
+    parser.add_argument("--v-pair",type=Path,help="V6U prefill-only FP32 launch and copy clocks")
+    parser.add_argument("--v-pair-impl",choices=("m","s"),default="m")
+    parser.add_argument("--v-copy-rate",type=float,default=100,help="FP32 scatter MB/s, zero for direct append")
     parser.add_argument("--long-first", action="store_true", help="Issue the larger part of a cut band first")
     parser.add_argument("--signed", type=Path, help="V6X signed down activation and setup and prefill work")
     parser.add_argument("--signed-bank", choices=("s","d"), default="d")
@@ -169,6 +172,12 @@ def main():
         packet["projection_clock"]=calibration(read(args.body),args.scale,
                      read(args.value) if args.value else None,args.impl if args.value else None,
                      long_first=args.long_first)
+    if args.v_pair:
+        if not (args.body and args.reader=="body" and args.job=="prefill" and args.value):
+            parser.error("V6U only applies to ordered FP32 V prefill")
+        from .v6_projection import with_value_pair
+        packet["projection_clock"]=with_value_pair(packet["projection_clock"],read(args.v_pair),
+                                                  args.v_pair_impl,args.v_copy_rate)
     if args.router:
         if not args.body:
             parser.error("router calibration requires a packet projection clock")
