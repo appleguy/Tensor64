@@ -52,46 +52,58 @@ def decode(name,prompt,ordinary,raw):
     return lengths,"\n".join(steps)+"\n"
 
 
-def evaluate(default,full,prompts):
+def evaluate(default,full,prompts,body=None):
     from concurrent.futures import ThreadPoolExecutor
     q4=MODEL.with_name(MODEL.name.replace("Q8_0","Q4_K_M"))
     with v8_image(q4,MODEL) as (image,fd):
         a,b=compile_probe(default),compile_probe(full)
+        descriptor=() if body is None else (body(image),)
+        arms=(("packet",1),("native",0)) if body is None else (("body",1),)
         try:
             with ThreadPoolExecutor(max_workers=4) as pool:
-                for arm,flag in (("packet",1),("native",0)):
+                for arm,flag in arms:
                     def worker(entry):
                         name,prompt=entry
                         data=" ".join(map(str,[len(prompt),*prompt])).encode()
                         def invoke(exe):
                             return subprocess.check_output(
-                                ["nice","-n","10",f"/proc/self/fd/{exe}",str(image),str(flag)],
-                                input=data,pass_fds=(exe,fd))
+                                ["nice","-n","10",f"/proc/self/fd/{exe}",str(image),str(flag),*map(str,descriptor)],
+                                input=data,pass_fds=(exe,fd,*descriptor))
                         return decode(name,prompt,invoke(a),invoke(b))
                     rows=list(pool.map(worker,prompts.items()))
                     print(json.dumps([arm,rows]),flush=True)
         finally:
             os.close(a)
             os.close(b)
+            for d in descriptor:
+                os.close(d)
 
 
-def wire(prompts):
+def wire(prompts,transform=None,extra=""):
+    def program(full):
+        code=build(free=True,full=full)
+        return code if transform is None else transform(code)
+    body="None" if transform is None else "pack_body"
     return ("import json,os,struct,subprocess,sys\nfrom pathlib import Path\n"
             "from contextlib import contextmanager\nfrom itertools import accumulate\n"
             "from types import SimpleNamespace\n"
             +f"IMAGE_BYTES={IMAGE_BYTES}\nVALUES={VALUES!r}\nMODEL=Path({str(MODEL)!r})\n"
             +f"BLOB={BLOB!r}\nQ4={Q4!r}\nLAYOUTS={LAYOUTS!r}\n"
             +"\n".join(inspect.getsource(f) for f in (compile_probe,mixed_models,v8_image,affine,decode,evaluate))
-            +f"\nevaluate({build(free=True)!r},{build(free=True,full=True)!r},{prompts!r})\n")
+            +f"\n{extra}\nevaluate({program(False)!r},{program(True)!r},{prompts!r},{body})\n")
 
 
 def check(rows,prompts):
-    from codesign.event_sim.v6_trace import read_trace
     tape="".join(trace for _,trace in rows)
+    return tape,validate(tape,[r for r,_ in rows],prompts)
+
+
+def validate(tape,lengths,prompts):
+    from codesign.event_sim.v6_trace import read_trace
     routed=read_trace(tape.splitlines())[0][4,"free"]
-    if list(routed)!=list(prompts) or [r["id"] for r,_ in rows]!=list(prompts):
+    if list(routed)!=list(prompts) or [r["id"] for r in lengths]!=list(prompts):
         raise ValueError("prompt identity mismatch")
-    for row,_ in rows:
+    for row in lengths:
         seq=routed[row["id"]]
         prompt=prompts[row["id"]]
         n,p=len(seq),len(prompt)
@@ -100,7 +112,7 @@ def check(rows,prompts):
             or seq[0].n_input!=p or p+n>128 or (not stop and p+n!=128)
             or stop!=(row["reason"]=="eos") or not 0<=row["reasoning"]<=n-stop):
             raise ValueError("inconsistent trajectory")
-    return tape,routed
+    return routed
 
 
 def describe(rows):

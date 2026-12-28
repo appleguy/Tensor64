@@ -1,12 +1,15 @@
 """Small synthetic checks for the matched arithmetic observer."""
 import unittest
 import json
+import subprocess
 import struct
 import sys
 
 import numpy as np
 from v6_packet_parity import HERE,aggregate,build,compare,decision,saved_differences,unpack
 from v6_packet_parity_free import alignment,check,decode,describe
+from v6_packet_parity_bytes import render
+from v6_packet_parity_body import body_reader,first_routes,packet_encoder
 
 
 def fixture():
@@ -129,6 +132,60 @@ class Free(unittest.TestCase):
     def test_full_prefill_observer(self):
         self.assertIn("#define TB_ALL_PROMPT_ROWS",build(free=True,full=True))
         self.assertNotIn("#define TB_ALL_PROMPT_ROWS",build(free=True))
+
+    def test_saved_token_boundaries(self):
+        prompts={"r":(2,3)}
+        ids={"r":(13,21,14,4,7)}
+        pieces={13:b"<think>",21:b"\x00",14:b"</think>",4:b"\n",7:b""}
+        lengths=[dict(id="r",prompt=2,generated=5,reasoning=3,reason="eos")]
+        text=render(prompts,ids,pieces,lengths)
+        self.assertIn("OUT\tr\t13,21,14,4,7\t",text)
+        self.assertTrue(text.endswith("BYTES\tr\t7\t1\t8\t1\t0\n"))
+        with self.assertRaises(ValueError):
+            render(prompts,ids,{**pieces,7:b"stop"},lengths)
+
+    def test_body_slot_and_order(self):
+        prog=body_reader(build(free=True))
+        subprocess.run(["cc","-std=c11","-x","c","-fsyntax-only","-"],input=prog,text=True,check=True)
+        self.assertIn("body_checks!=3*LAYERS",prog)
+        self.assertIn("if (type == Q4_K && !jobs[0].packed)",prog)
+        self.assertIn("q.d[s]*(pos - neg)",prog)
+        self.assertIn("return from_half(bits)",prog)
+        self.assertNotIn("y = tb_v8_dot_q4(row, jobs[t].in, cols);",prog)
+        # One complete synthetic 64-row band via the shared encoder.
+        namespace={}
+        exec(packet_encoder(),namespace)
+        data=namespace["encode_band"]("gate4",bytes((108,3,0,4)+140*(0,))*192)
+        self.assertEqual(len(data),28416)
+        self.assertEqual(data[1152:1154],b"\x03\x6c")
+        self.assertEqual(data[-2:],b"\x04\x00")
+
+    def test_stage_first_and_divergence_cut(self):
+        prompt=(2,3,4)
+        ordinary,raw=self.response(prompt,[(8,b"a"),(9,b"b"),(7,b"")])
+        left=decode("r",prompt,ordinary,raw)
+        cursor=len(ordinary)
+        data=bytearray(raw)
+        # Prefill runs layer-major within a block. A difference on row 1,
+        # layer 0 is encountered before one on row 0, layer 4.
+        for off in (4,11,12,24+3):
+            struct.pack_into("<4i",data,cursor+9+off*16,1,3,2,5)
+        cursor+=9+36*16
+        struct.pack_into("<i",data,cursor,12)
+        struct.pack_into("<4i",data,cursor+9,1,3,2,0)
+        # Ignore this row after winners diverge.
+        struct.pack_into("<4i",data,cursor+9+12*16+8,1,3,2,6)
+        right=decode("r",prompt,ordinary,data)
+        x,a=check([left],{"r":prompt})
+        y,b=check([right],{"r":prompt})
+        totals,records=first_routes(x,y,a,b)
+        self.assertEqual(records["r"]["prefill"]["sets"],[1,0])
+        self.assertEqual(records["r"]["omitted"]["sets"],[0,11])
+        self.assertEqual(records["r"]["first"]["sets"],[0,3])
+        self.assertEqual(records["r"]["decode"]["ordered"],[1,0])
+        self.assertIsNone(records["r"]["decode"]["sets"])
+        self.assertEqual(totals["decode"]["layers"],12)
+        self.assertEqual(records["r"]["first_changed_prediction"],1)
 
 
 # Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.23.2
