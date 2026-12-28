@@ -6,6 +6,7 @@ int rp_post[0:63], rp_visible[0:63], rp_poll_begin[0:63];
 int rp_addr[0:RP_MAX-1], rp_bytes[0:RP_MAX-1], rp_need[0:RP_MAX-1];
 int rp_src[0:RP_MAX-1], rp_delay[0:RP_MAX-1];
 int rp_n, rp_count, rp_slot, rp_origin, rp_seen, rp_polls, rp_last_hw;
+int rp_rx_first[0:63];
 int rp_tx, rp_byte, rp_ac_job, rp_ac_byte, rp_rx_job, rp_rx_byte;
 int rp_early, rp_badaddr, rp_visits, rp_streak, rp_under, rp_badgroup;
 int rp_oe, rp_underflow, rp_wrong, rp_first_bad = -1, rp_first_tick, rp_floor;
@@ -48,6 +49,7 @@ always @(negedge clk) if (rp_live) begin
     int t;
     t = cyc-rp_origin;
     if (dut.sd_top_inst.sd_dat_inst.rx_write) begin
+        if (!rp_rx_byte) rp_rx_first[rp_rx_job] = t;
         rp_rx_byte++;
         if (rp_rx_byte == cnt_[rp_rx_job]*512) begin
             rp_rx[rp_rx_job] = t;

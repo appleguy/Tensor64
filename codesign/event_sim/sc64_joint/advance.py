@@ -46,10 +46,12 @@ def edges(src, case):
     jobs = src["demand_jobs"]
     data = {k: case["end"][k] for k in
             ("joined", "head", "visible", "active_pi", "joins", "blocked", "polls", "catchup")}
+    data["preserved_compute"] = case["end"]["preserved_compute"]
     for r, name in enumerate("ABCD"):
         first = next(i for i, job in enumerate(jobs) if job["rank"] == r)
         d = sd[first]
         data[name+"_posted"] = d["posted"]
+        data[name+"_first_rx"] = d["rx_first"]
         data[name+"_first_write"] = d["first"]
         data[name+"_lead"] = d["first"] - d["posted"]
         if first:
@@ -79,7 +81,7 @@ def score(build, pairs, modes):
             left, right = rows
             delta = {k: right[k]-left[k] for k in left}
             paired.setdefault(tag, {})[mode] = dict(frozen=left, advanced=right, delta=delta)
-            for k in ("D_first_write", "band95_join", "joined", "head", "active_pi"):
+            for k in ("D_first_rx", "D_first_write", "band95_join", "joined", "head", "active_pi"):
                 metrics[f"{tag}_{mode}_delta_{k}"] = delta[k]
     metrics["cases"] = len(raw)
     for k in ERRORS + ["words", "requests", "jobs", "posts", "joins", "wrap", "visits"]:

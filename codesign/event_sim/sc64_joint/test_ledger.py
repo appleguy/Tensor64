@@ -83,6 +83,16 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(summary["metrics"]["cases"], 2)
         self.assertEqual(summary["metrics"]["half_delta_joined"], 0)
 
+    def test_idle_keeps_gate_and_transition(self):
+        data = tiny()
+        prior = data["publications"][0]["published"]
+        data["events"].append(dict(kind="gate", start=prior+526, end=prior+72396))
+        layer = bind(data, 0)
+        waits = [a for a in layer.actions if a[0] == 2]
+        self.assertEqual(waits[0][6], ticks(prior+72396)-ticks(prior))
+        self.assertTrue(0 < waits[0][6] < waits[0][2])
+        self.assertEqual(waits[1][6], 0)
+
     def test_matched_work(self):
         layer = bind(tiny(), 0)
         equal_work(layer, replace(layer, counts=layer.counts+1))
@@ -95,10 +105,10 @@ class LedgerTests(unittest.TestCase):
     def test_first_write_is_separate_from_prior_rx(self):
         src = dict(demand_jobs=[dict(rank=i) for i in range(4)], count=123,
                    pi=[dict(band=95, part=0, wire=[5, 9])])
-        case = dict(sd=[dict(first=100*i+10, rx=100*i+85, posted=p)
+        case = dict(sd=[dict(first=100*i+10, rx_first=100*i+1, rx=100*i+85, posted=p)
                         for i, p in enumerate([0, 74, 186, 251])],
                     pi=[dict(joined=13)], end=dict.fromkeys(
-                        "joined head visible active_pi joins blocked polls catchup".split(), 0))
+                        "joined head visible active_pi joins blocked polls catchup preserved_compute".split(), 0))
         row = edges(src, case)
         self.assertEqual((row["D_first_write"], row["D_lead"], row["D_prior_rx_lead"]),
                          (310, 59, 34))

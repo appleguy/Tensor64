@@ -128,11 +128,19 @@ def bind(layer, number, *, release_mode="logical"):
     # Preserve the measured cadence by rounding its *period*, not both
     # parts independently. A final partial tick can shift one decision.
     period = ticks(width), ticks(width+gap)-ticks(width)
+    compute = [(e["start"], e["end"]) for e in layer["events"]
+               if e["kind"] in ("consume", "gate")]
     actions, reference = [], []
     prior = 0
     for start, end, kind, item, need, p, q, gates in sorted(events):
         check(start >= prior and end > start, "overlap in guest's ordered bus operations")
         span = period[0] if kind == 2 else ticks(end)-ticks(start)
+        if kind == 2:
+            # The gap can include a standalone gate and its incoming host
+            # transition. Only the last transition into idle is optional.
+            through = max((hi for lo, hi in compute if prior <= lo < hi <= start),
+                          default=prior)
+            q = ticks(through)-ticks(prior)
         if kind == 0:
             for r, gate in enumerate(gates):
                 joined = max((x["ack"] for x in pi if x["rank"] == r and x["joined"] <= start),

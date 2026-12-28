@@ -26,6 +26,21 @@ def reduce_layer(layer, mode, text):
     posts = records(text, "LPOST", POST)
     polls = records(text, "LREAD", READ)
     events = records(text, "FOLLOW_JOIN", ("slot", "edge"))
+    groups = records(text, "LIDLE", ("action", "start", "required", "iterations", "end"))
+    first_rx = records(text, "LRX", ("index", "rx_first"))
+    waits = [(i, a) for i, a in enumerate(layer.actions) if a[0] == 2]
+    for event, (i, a) in zip(groups, waits, strict=True):
+        reads = [x for x in polls if x["action"] == i and x["kind"] == 2]
+        stop = reads[-1]["end"] if reads else event["start"]+a[6]
+        check((event["action"], event["required"], event["iterations"], event["end"]) ==
+              (i, a[6], len(reads), stop) and 0 <= a[6] <= a[2] and
+              (not reads or reads[0]["start"] == event["start"]+a[2]) and
+              (len(reads) == a[5] if begin["fixed"] else
+               any(x["seen"] >= a[4] and x["end"] <= stop for x in polls)),
+              "missing computation or status in wait group")
+    for i, (r, d) in enumerate(zip(first_rx, sd, strict=True)):
+        check(i == r["index"] and 0 <= r["rx_first"] <= d["first"], "invalid first RX")
+        d["rx_first"] = r["rx_first"]
     check(begin["requests"] == len(pi) and begin["jobs"] == len(sd) and
           end["visits"] == sum(w[1]*32 for w in layer.descriptors) and
           end["words"]*2 == 4*layer.bundle and end["posts"] == len(posts) == 7 and
@@ -65,7 +80,7 @@ def reduce_layer(layer, mode, text):
     for i, (d, row) in enumerate(zip(layer.descriptors, sd, strict=True)):
         prior = sd[i-1]["head"] if i else 0
         check((row["n"], row["cart"], row["sectors"]) == (i, d[0], d[1])
-              and max(prior, posted[i]) <= row["first"] <= row["rx"] <= row["ack"]
+              and max(prior, posted[i]) <= row["rx_first"] <= row["first"] <= row["rx"] <= row["ack"]
               <= row["commit"] <= row["head"] <= row["visible"]
               and (row["poll"], row["visible"]) == visibility[i], "SD commit or HEAD order")
         row.update(lba=d[2], price=d[3], posted=posted[i], slot=(i+begin["ring"])%64,
@@ -107,7 +122,9 @@ def reduce_layer(layer, mode, text):
                   sd_bytes=sum(x["sectors"]*512 for x in sd),
                   shortest_cold=min(p["size"] for p in pi if not p["prefix"]),
                   shortest=min(p["size"] for p in pi), cursor=layer.cursor)
-    return dict(start=begin, posts=posts, reads=polls, pi=pi, sd=sd, end=result)
+    result["preserved_compute"] = sum(g["required"] for g in groups if not g["iterations"])
+    result["skipped_groups"] = sum(not g["iterations"] for g in groups)
+    return dict(start=begin, posts=posts, reads=polls, pi=pi, sd=sd, idle=groups, end=result)
 
 
 def load(build, bank, layer, mode):

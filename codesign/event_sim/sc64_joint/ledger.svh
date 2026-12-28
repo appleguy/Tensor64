@@ -121,13 +121,17 @@ task ledger_suite;
         if (n != 11 || gap<0 || span<1) $fatal(1,"invalid event %0d",ld_action);
         if (kind == 2) begin
             iteration=0;
-            if (need>ld_sent) $fatal(1,"idle loop on unpublished bytes");
+            if (need>ld_sent || q<0 || q>gap) $fatal(1,"invalid idle dependency");
+            // HEAD can remove an idle poll, never a preceding CPU gate.
+            start_at=cyc-rp_origin;
+            if (q) #(10*q);
             while (ld_fixed ? (iteration<p) : (rp_seen<need)) begin
-                delay = iteration ? ld_interval : gap;
+                delay = iteration ? ld_interval : gap-q;
                 if (delay) #(10*delay);
                 ld_poll(2,span);
                 iteration++;
             end
+            $display("LIDLE,%0d,%0d,%0d,%0d,%0d",ld_action,start_at,q,iteration,cyc-rp_origin);
         end else begin
             if (gap) #(10*gap);
             ld_require(need);
@@ -170,6 +174,7 @@ task ledger_suite;
     rp_live=0;
     for (int r=0;r<4;r++) if (ld_ack[r] != bundle) $fatal(1,"incomplete rank %0d",r);
     for (int i=0;i<rp_n;i++) begin
+        $display("LRX,%0d,%0d",i,rp_rx_first[i]);
         $display("RSD,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
                 i,rp_base[i],cnt_[i],rp_first[i],rp_rx[i],rp_ack[i],rp_end[i],
                 rp_post[i],rp_poll_begin[i],rp_visible[i]);
