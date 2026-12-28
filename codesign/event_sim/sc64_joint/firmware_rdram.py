@@ -5,18 +5,15 @@ and release schedule. Change only the timing of the pending SD completion
 when the previous page starts a measured FAST drain.
 """
 import argparse
-from collections import Counter, defaultdict
+from collections import Counter
 import json
 from pathlib import Path
-from statistics import mean
 
 from ..v8_native_buffers import chains, projection_runs
 from ..v8_native_rdram import Chain, Policy
-from ..v8_sd_profile import HZ, ORDERS, observations
+from ..v8_sd_profile import ORDERS, observations
 from .firmware_pair import lead, shape, ticks, write_manifest
-from .firmware_pair_score import parse
 from .ledger import check
-from .run import read_log
 
 
 def load(paths,reference):
