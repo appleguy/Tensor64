@@ -2,10 +2,33 @@
 import unittest
 
 from . import capacity, pinpaths, sdram_pins
+from .window_trace_score import PAD, concatenate, quiet
 from .space_evidence import hierarchy, paths, placements, saturation_lost
 
 
 class TestSpace(unittest.TestCase):
+    def test_capture_gap(self):
+        self.assertEqual(quiet(0)["pads"], 0)
+        self.assertEqual(quiet(PAD*15-1)["pads"], 0)
+        self.assertEqual(quiet(PAD*15), dict(count=PAD*15, low=0, pads=1, high=1))
+        self.assertEqual(quiet(PAD*15+16)["low"], 1)
+        with self.assertRaises(ValueError):
+            quiet(-1)
+
+    def test_capture_joins(self):
+        span = PAD*15
+        rows = [dict(open=span, close=span+15, events=7, states=4, slow_ticks=1),
+                dict(open=span*2+32, close=span*2+47, events=7, states=4, slow_ticks=1)]
+        result = concatenate(rows, 4*span+47)["totals"]
+        self.assertEqual([r["cumulative"] for r in rows], [7,14])
+        self.assertEqual(result["active"], 13)
+        self.assertEqual(result["window_pads"], 14)
+        self.assertEqual(result["step_pads"], 18)
+        self.assertEqual(result["step_bound"], 18)
+        self.assertEqual(result["first_full_2048"], -1)
+        with self.assertRaises(ValueError):
+            concatenate(rows[::-1],4*span+47)
+
     def test_full_status_independent_of_event_loss(self):
         check = "PASS trace stops when full, status "
         for size, code in ((12, "800"), (14, "c00")):

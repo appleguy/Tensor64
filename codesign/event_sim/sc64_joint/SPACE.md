@@ -54,4 +54,16 @@ python3 -B -m "$P" "$JOINT" "$OUT" "$STOCK" "$FULL" "$SHORT"
 
 [state_trace.py](state_trace.py) pairs `+RAM_TRACE=0` with `+RAM_TRACE=11`. Both arms send the same number of control writes before TAIL. After the last PI and observed SD HEAD they close with the same marker, read status, disable capture and read back the recorded pairs of halfwords using PI. The recorder's SD nibble reports DAT error, stopped clock, DAT busy and receive DMA busy from high bit to low. Preserve zero-delta events when two edges fit in one timestamp interval. Each trace must match the reference. The off and on arms must also match on scored bus events before the readback. This is a model of the register protocol under synthetic data, without a guest CPU or a physical card.
 
+### Q4-only b01 layer windows
+
+Add `--ledger` to all three `--replay` builds above. Use the isolated A12 results under `ROOT/early/folded/slots/prep/carry/activation`. Set `ROOT` to the resource-limits directory. Run from the repository root.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.window_trace" "$ROOT" "$STOCK" "$FULL" "$SHORT"
+python3 -B -m "$P.window_trace_score" "$ROOT" "$STOCK" "$FULL" "$SHORT" "$OUT"
+```
+
+The [window runner](window_trace.py) replays each of twelve layers independently after ring alignment. The fixture disarms and reads through PI after the last joined bytes. [Window scoring](window_trace_score.py) checks all bus events against the matched recorder-off control and every trace word against the release capture. Keep simultaneous DAT and DMA falls and zero-delta samples. In the joined estimate, retain the active windows exactly and substitute scheduled quiet gaps for repeated initializations. Assume a single initial marker, two per layer and a final step marker. The slow 320 ns time-only pad threshold is 8,176 ticks. The combined projection does not observe a continuously armed device.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
