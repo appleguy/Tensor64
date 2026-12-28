@@ -46,6 +46,14 @@ def contrast(before,after,judgments=None):
 
 def facts(d,donor):
     decoded=d["decoded"]
+    # The extra grouped timing applies to one-row decode only. Keep all
+    # common geometry and arithmetic fields in the prompt equality check.
+    if "owned" in decoded.get("projection",{}):
+        shared=dict(decoded["projection"])
+        owned=shared.pop("owned")
+        if decoded["decode_value"]["mode"]!="scheduled":
+            raise ValueError("a grouped clock requires the matching V implementation")
+        decoded=dict(decoded,projection=shared,owned=owned)
     total=d["total"]
     key=f"retain38/{donor}/signed-d"
     arm=decoded["results"][key]

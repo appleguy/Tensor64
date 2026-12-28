@@ -236,7 +236,7 @@ def reader_programs(pi,physical,body=None):
                     pi=stats["pi_wire"],requests=stats["pi_reads"],
                     bytes=stats["pi_bytes"],spans=calendar["spans"],waits=calendar["waits"],
                     partial=stats["partial_body_overlap"],delta=stats["paired_body_delta"],
-                    joint_kv=stats["joint_kv"])
+                    joint_kv=stats["joint_kv"],owned_windows=stats["owned_windows"])
     return packed
 
 
@@ -273,7 +273,7 @@ def policies_for(clock):
             for name,(mode,method,slots,tile,bound) in PACKET_POLICIES.items()}
 
 
-def preissue(previous, layer, method, pi, mix, projection_clock=None):
+def preissue(previous, layer, method, pi, mix, projection_clock=None, cache_cost=0):
     """Issue a full Q0 only when the previous layer observed HEAD and retired all PI.
 
     Price once in the preceding consumer or combine. Shifting this cost into
@@ -287,7 +287,7 @@ def preissue(previous, layer, method, pi, mix, projection_clock=None):
         (part,)=projection.parts(layer,projection.addresses(projection_clock["placement"]))[0][2]
     else:
         (part,) = attention_cuts(layer,64)["qkv.0.pi"]
-    fee = pi["launch"]+pi["join"]
+    fee = pi["launch"]+pi["join"]+cache_cost
     if method in ("auto","terminal") and previous["terminal_window"] >= fee+wire(pi,part[1]):
         return "terminal",fee
     if not projection_clock and method in ("auto","combine"):
@@ -351,9 +351,11 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
                 raise ValueError("negative route hint cost")
             phase=i if projection_clock else i%2
             for key,(mode,method,slots,tile,bound) in policies.items():
-                action,extra = preissue(previous,i,method,pi,mix,projection_clock)
                 if key=="hybrid":
                     slots=row.get("body_slots",slots)
+                owned=projection.v6_owned_window.enabled(projection_clock or {},i,slots,tile=="long",bound,landing)
+                fee=owned["q"] if owned else 0
+                action,extra = preissue(previous,i,method,pi,mix,projection_clock,fee)
                 args = (phase,n,mode,action!="none",slots,tile,bound)
                 elapsed,loss,body = layer_case(n,phase,mode,action!="none",slots,tile,bound,raw,early_act,skip,landing)
                 choices[key] += prediction+elapsed+wrap+extra
@@ -380,10 +382,15 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
                 counts["lift_"+action] += 1
                 if body.get("joint_kv"):
                     counts["joint_kv"] += body["joint_kv"]
+                if body.get("owned_windows"):
+                    counts["owned_windows"]+=1
+                    if counts["owned_windows"]==1 and row["step"]==1:
+                        counts["owned_lease"]=owned["lease"]
                 if detail:
                     rich = program(*args,emit=True,landing=landing)
                     observed.append(dict(phase=i, ready=raw+service.visibility, raw=raw, reader=n,
-                        action=action, extra=extra, post=service.post[0]+wrap, wait=loss,
+                        action=action, extra=extra, cache_fee=fee if action=="terminal" else 0,
+                        post=service.post[0]+wrap, wait=loss,
                         poll=service.poll, prediction=prediction, count=prediction+elapsed+wrap, schedule=rich, q0_bytes=q0,
                         edges=raw_service(endpoints,row["early_jobs"])))
             previous = row
@@ -442,7 +449,9 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
         prediction=detail.get("prediction",0)
         if row.get("landing"):
             role,band,src,size=row["landing"]
-            spans.append([t,t+prediction,["pi_owner"],
+            lead=next((cost for cost,_,label in row.get("prediction_parts",())
+                       if label=="V0 clean-tag maintenance before LEN"),0)
+            spans.append([t+lead,t+prediction,["pi_owner"],
                           f"L{i} {role.upper()}{band} {size} B · 0x{src:x} · W8 issue through clear"])
         if row.get("prediction_parts"):
             if sum(n for n,_,_ in row["prediction_parts"])!=prediction:
@@ -493,9 +502,10 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
             extra=next_["extra"]
             method=next_["action"]
             if method=="terminal":
-                start=t-row["terminal_window"]
+                start=t-row["terminal_window"]+next_.get("cache_fee",0)
                 spans.append([start,start+next_["q0"],["pi_owner"],"Preload Q0 in last consumer"])
-                block(extra,"cpu",f"L{i} terminal issue and join fee")
+                block(extra,"cpu",f"L{i} terminal cache, issue and join fee" if next_.get("cache_fee")
+                      else f"L{i} terminal issue and join fee")
             elif method=="combine":
                 spans.append([t,t+next_["q0"],["pi_owner"],"Preload Q0 in combine"])
                 block(extra,"host_fixed",f"L{i} incremental joint work")
@@ -544,6 +554,9 @@ def one_arm(result,positions,discovery,endpoints,physical,costs,paired,mix,fixed
             prices.append(price)
             resources.update(row["components"])
         common = sum(fixed.values())
+        lease=resources.get("owned_lease",0)
+        if lease:
+            terms["owned_lease"]=lease
         emb = {}
         for w in heads:
             pieces=embedding(token,w)
@@ -559,7 +572,7 @@ def one_arm(result,positions,discovery,endpoints,physical,costs,paired,mix,fixed
         if show:
             for r in detail:
                 r["q0"]=pi["launch"]+wire(pi,r["q0_bytes"])+pi["join"]
-            trace=trace_point(position,span,prices,common+emb[width],heads[width],detail,expert_trace)
+            trace=trace_point(position,span,prices,common+emb[width]+lease,heads[width],detail,expert_trace)
             if trace["ticks"] != reference:
                 raise ValueError("whole-position trace mismatch")
         total.update(terms)

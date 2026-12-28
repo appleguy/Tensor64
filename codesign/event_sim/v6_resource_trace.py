@@ -235,6 +235,14 @@ def export(result,arm):
                 trace["coverage_note"]+=(" V6KC uses the whole measured K2-ready to V1-joined envelope "
                     "only where V0 is ready and all source cuts match. PI completion inside it is estimated "
                     "within the status observations. Intervals between Count brackets remain unassigned.")
+        if result.get("owned") and any(" V6QO " in s[3] for s in trace["spans"]):
+            owned=result["owned"]
+            trace["owned"]={key:owned[key] for key in ("arm","match","lease","total","scale_delta")}
+            trace["model"]+=" · grouped QKV · "+("reduced" if owned["arm"]=="r" else "full")+" cache maintenance"
+            trace["coverage_note"]+=(" V6QO times the grouped window between Q0/V0 and O0 joins. "
+                "Diagnostic intervals are rescaled to the lean median. V work is apportioned within the "
+                "six transfers per band. Wire ends are estimates bounded by idle samples. "
+                "Unassigned gaps do not establish free time.")
         trace["model"]+=" · signed Q6 · expanded Q4 Q/K/O · V "+impl.get(p["value"],p["value"])
         if "kv_clock" in p:
             kv=p["kv_clock"]

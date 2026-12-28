@@ -13,6 +13,7 @@ from .pi_cuts import pi_cuts
 from .v6_stream_price import PINS
 from . import v6_position_price as position
 from . import v6_k3_window
+from . import v6_owned_window
 
 START = 0x01980000  # virtual origin for band phase, never an issued address
 RETAIN_END = 0x01900000
@@ -291,6 +292,10 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
             tasks.append((role,band,pieces,n))
     wall=Counter()
     stats=Counter()
+    owned=v6_owned_window.enabled(cal,layer,slots,long_first,block_wire,landing)
+    if owned and (rows!=1 or qrows!=1 or use_rsp or joint or
+                  (landing and tasks[16][2]!=((landing[2],landing[3]),))):
+        raise ValueError("wrong input or V0 landing for owned projection")
     if landing and (rows!=1 or qrows!=1 or not layer):
         raise ValueError("W8 landing requires an eligible decode layer")
     spans=[]
@@ -323,8 +328,13 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
         nonlocal issued,current,k,ready
         if current is not None or issued>=len(tasks) or issued>=first+slots:
             return
+        if owned and first==0 and issued:
+            # First post-entry LEN is the V1 high piece in the grouped loop.
+            return
         role,b,seq,_=tasks[issued]
         a,n=seq[k]
+        if owned and not k and role=="o" and (owned["arm"]=="f" or b in (4,8)):
+            cpu("weight_tags",owned["q"],f"O{b} · 48 metadata lines at Q0 rate")
         if landing==(role,b,a,n):
             # A whole prejoined band takes its normal dispatch opportunity.
             # Do not give the next band a free early issue as well.
@@ -378,6 +388,27 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
         if cost:
             dispatch()
             cpu(term,cost,label)
+    if owned:
+        if not layer:
+            # No W8 issue here. Explicitly buy the V0 entry and keep it
+            # joined in the private slot before doing ordinary Q0 work.
+            cpu("weight_tags",owned["v"],"V0 · clean-tag maintenance")
+            ((a,n),)=tasks[16][2]
+            lead,wire,fee=pi(n)
+            cpu("pi_host",lead,"V0 private entry issue",("cpu","pi"))
+            mark(now,now+wire,("pi",),"V0 private entry transfer")
+            if emit:
+                waits.append(dict(start=now,end=now+wire,resource="cpu",state="blocked",blocked_by="pi",
+                                   task="L0 V0 entry",cause="No preceding W8",release=now+wire+fee,
+                                   confidence="modeled serialized preload"))
+            now+=wire
+            wall["pi_exposed"]+=wire
+            stats.update(pi_reads=1,pi_bytes=n,pi_wire=wire)
+            cpu("pi_host",fee,"V0 private entry join",("cpu","pi"))
+        else:
+            stats["landed_bytes"]+=landing[3]
+        if not lift:
+            cpu("weight_tags",owned["q"],"Q0 · 48 metadata lines before PI")
     host_stage("norm",rows*host["norm"],"normalize")
     host_stage("body_setup",cal["setup"],"Q4 image setup")
     host_stage("body_prepare",rows*cal["qk_act"],"shared Q/K preparation")
@@ -420,6 +451,13 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
                     break
                 raise ValueError("blocked without an issuable source")
             join()
+        if owned and i==0:
+            if current is not None or ready!=1 or issued!=1 or k:
+                raise ValueError("only Q0 and V0 may be live at grouped entry")
+            now=v6_owned_window.play(owned,layer,pi,now,wall,stats,mark,emit)
+            first=20
+            ready=issued=21
+            continue
         if (joint and current is None and ready==issued==i+1 and k==0
                 and v6_k3_window.eligible(tasks,i,landing,slots,block_wire)):
             now=v6_k3_window.play(joint,pi,now,wall,stats,mark,waits,layer,emit)

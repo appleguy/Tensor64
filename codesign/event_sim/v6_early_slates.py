@@ -291,7 +291,8 @@ def pending_clock(decode,donor,slots=2):
         return joined.raw_service(endpoints,[(0,s,0) for s in sizes])[-1]
 
     def pending(layer,live,prev,jobs,landing=None):
-        action,_=joined.preissue(prev,layer,"auto",pi,decode["mix"],proj)
+        price=projection.v6_owned_window.enabled(proj,layer,slots,True,False,landing)
+        action,_=joined.preissue(prev,layer,"auto",pi,decode["mix"],proj,price["q"] if price else 0)
         count=reader(layer,live,"grouped",action!="none",slots,"long",False,landing=landing)["count"]
         return raw(tuple(n for _,n,_ in jobs))-count-svc.poll//2
     return pending,svc
@@ -366,7 +367,10 @@ def landing_hint(panel,proj,layer,role):
         ("clear","cpu","PI clear and leave")) if parts[k]>0]
     if clock["bytes"]!=fragment[3] or sum(t for t,_,_ in rows)!=clock["wall"]:
         raise ValueError("W8 PI window must close on its exact fragment")
-    return fragment,clock["wall"],rows
+    owned=projection.v6_owned_window.enabled(proj,layer,4,True,False,fragment)
+    if owned:
+        rows.insert(0,(owned["v"],"cpu","V0 clean-tag maintenance before LEN"))
+    return fragment,sum(row[0] for row in rows),rows
 
 
 def prep_plan(setup,case):
@@ -770,6 +774,7 @@ def main():
     ap.add_argument("--panel4",action="store_true",help="charge cold packed FP32 post-attention router")
     ap.add_argument("--workers",type=int,default=4)
     ap.add_argument("--qkv-aligned",action="store_true",help="Page-align each QKV train and move O4–11")
+    ap.add_argument("--qkv-window",choices=("f","r"),help="V6QO grouped ordered projection, full or reduced")
     ap.add_argument("--decode-value",choices=("t","c","s","n",*projection.VALUE_LAYOUTS),
                     help="V6Y, V6VB or V6XP exact FP32 value implementation")
     ap.add_argument("--stripe-window",choices=("control","low"),
@@ -790,6 +795,11 @@ def main():
         opts=payload["decode"]
         obs=json.loads((a.root.resolve()/"body/value/exact/decode/ordered/qk/stripe/physical/color/physical/score.json").read_text())
         opts["projection_clock"]=projection.v6_k3_window.install(opts["projection_clock"],obs,a.stripe_window)
+    if a.qkv_window:
+        opts=payload["decode"]
+        rel="body/value/exact/decode/ordered/qk/stripe/physical/color/idle/train/scheduled/owned/score.json"
+        obs=json.loads((a.root.resolve()/rel).read_text())
+        opts["projection_clock"]=projection.v6_owned_window.install(opts["projection_clock"],obs,a.qkv_window)
     content=runner.remote("early",payload,control.read_bytes())
     result=json.loads(gzip.decompress(content))
     if a.smoke:
