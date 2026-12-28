@@ -1,4 +1,4 @@
-"""Run the shared native scorers on Flux without staging exports or data."""
+"""Run native scorers near an available accelerator without staging exports or data."""
 import argparse
 from contextlib import contextmanager
 import io
@@ -23,7 +23,7 @@ TOKENIZER_SHA = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91
 PACK = "428319ebc60e09e5fa75f615e3d05682ff0b68916b1a7c91de88ba61bbff9bcf"
 ATTENTION_ARMS = ("s5-kv4", "s5-channel")
 REFINEMENTS = {"klm4k": "", "klm-continuation": "",
-               **{name: name for name in ("s5-lex32", "s6-deep32", *ATTENTION_ARMS)}}
+               **{name: name for name in ("s5-lex32", "s6-deep32", "s5-gdn2", *ATTENTION_ARMS)}}
 SPECIALISTS = STUDIO + "/codesign/l1-20261211/cycle-12b-20261212/specialists/"
 ATTENTION = {
     "support": ("engram/paired-span-reader-20261227/klm_support_attention128.py", (),
@@ -51,6 +51,8 @@ LEXICAL = (STUDIO + "/codesign/l1-20261211/cycle-12b-20261212/specialists/"
 
 
 def read(host, filename):
+    if host == os.uname().nodename.split(".")[0]:
+        return Path(filename).read_bytes()
     return subprocess.check_output(["ssh", "-oBatchMode=yes", "-oConnectTimeout=5",
                                     "-n", host, "cat", filename])
 
@@ -190,7 +192,11 @@ def main():
         token_bytes = read("wrx80", "/srv/wNVM/t64/quality-panel-20261222/tokenizer.json")
         vocab = SimpleNamespace(size=2048, pad=2048, bos=None, eos=0, lf=199)
     else:
-        if args.arm in ATTENTION_ARMS:
+        if args.arm == "s5-gdn2":
+            model = module("l1.model", "work/trainer_core/l1/model.py",
+                           "148798096cfd200af94545db4b92ff97ab4313b69aa7a81924e747273846e24e",
+                           "ac691e680abb26c074ba8a92358664cff98c3ef9")
+        elif args.arm in ATTENTION_ARMS:
             model = module("l1.model", "work/trainer_core/l1/model.py",
                            "39286db5e837bce2ee46a3b2620132dceb667960c167daa85db9f1fe5fd43699",
                            "958fe953ce3b3e70d0431076333a9b034f029c57")
@@ -198,7 +204,7 @@ def main():
             model = module("l1.model", "work/trainer_core/l1/model.py",
                            "76438b632275593b953c4cb9094d80cbc58cc99069615153257affd1525ad6ab")
         token_sha = TOKENIZER_SHA
-        token_bytes = TOKENIZER.read_bytes()
+        token_bytes = read("flux", str(TOKENIZER))
         vocab = SimpleNamespace(size=4100, pad=0, bos=1, eos=2, lf=201)
     native = module("native_lm_eval", "pkg-launch/experiments/native_lm_eval.py",
                     "5974464949f04ad18f3e46e1fea8a83524f17ff53764d27cb7a19b185a186e6d")
@@ -237,6 +243,12 @@ def main():
                         else [json.loads(line) for line in part.splitlines()])
                 prompts.extend(lm.tok_encode(r["prompt"]) for r in rows)
     if args.check_cpu:
+        if args.arm == "s5-gdn2":
+            # The real packed delta kernel needs CUDA. Check the state and panel on CPU.
+            if max(map(len, prompts)) + (12 if args.panel == "span" else 40) > 128:
+                raise ValueError("Prompt too long")
+            print(args.arm, state["progress"], "FLA loaded, no CPU forward", len(prompts), max(map(len, prompts)))
+            return
         with torch.inference_mode():
             out = lm._logits([prompts[0]])
             if args.panel == "span":
