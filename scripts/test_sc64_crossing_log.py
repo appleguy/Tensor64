@@ -49,6 +49,19 @@ def verify(raw):
 
 
 class Crossing(unittest.TestCase):
+    def test_compare(self):
+        from codesign.event_sim.sc64_pi_crossing import compare
+        result, metrics = compare(verify(fixture()))
+        self.assertEqual(len(result["rows"]),36)
+        self.assertEqual(metrics["checked_words"],760320)
+        self.assertEqual(metrics["crossing_extra_count"],0)
+        self.assertEqual(metrics["split_extra_elapsed_count"],85)
+        self.assertEqual(metrics["split_slower"],36)
+        self.assertEqual(result["pooled"]["cross_minus_plain"]["median_interval"],[-19,19])
+        for case in (fixture(wrong=True), fixture(fallback=True), fixture(immediate=True)):
+            with self.assertRaises(ValueError):
+                compare(verify(case))
+
     def test_wrapped_receipt(self):
         result = verify(fixture())
         self.assertTrue(result["crossing_verified"])
