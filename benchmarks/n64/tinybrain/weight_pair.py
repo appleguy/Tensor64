@@ -28,7 +28,7 @@ def review(path, key=False):
             print(label,end,repr(text))
 
 
-def execute(source_text, paths, data, workers, extra_fds=()):
+def execute(source_text, paths, data, workers, extra_fds=(), cxx_flags=()):
     """Compile once on the CPU host, then partition independent questions across workers."""
     from concurrent.futures import ThreadPoolExecutor
     llama = Path.home() / "llama.cpp"
@@ -37,7 +37,7 @@ def execute(source_text, paths, data, workers, extra_fds=()):
     op,ep = f"/proc/self/fd/{obj}",f"/proc/self/fd/{exe}"
     try:
         subprocess.run(["g++","-std=c++17","-O3","-Wall","-Wno-deprecated-declarations",
-                        "-pipe",f"-I{llama}/include",f"-I{llama}/ggml/include",
+                        "-pipe",f"-I{llama}/include",f"-I{llama}/ggml/include",*cxx_flags,
                         "-x","c++","-","-c","-o",op],pass_fds=(obj,),
                        input=source_text.encode(),check=True)
         subprocess.run(["g++",op,f"-L{lib}",f"-Wl,-rpath,{lib}","-lllama","-lggml","-lggml-base",

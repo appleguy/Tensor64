@@ -46,7 +46,8 @@ struct Model {
     llama_context *ctx;
     const llama_vocab *dictionary;
     Routes *routes;
-    explicit Model(const char *file, Routes *capture=nullptr) : routes(capture) {
+    explicit Model(const char *file, Routes *capture=nullptr,
+                   ggml_backend_sched_eval_callback observe=Routes::collect) : routes(capture) {
         auto m = llama_model_default_params();
         m.n_gpu_layers = 0;
         model = llama_model_load_from_file(file, m);
@@ -60,7 +61,7 @@ struct Model {
         p.n_threads = p.n_threads_batch = 4;
         p.offload_kqv = false;
         if (routes) {
-            p.cb_eval = Routes::collect;
+            p.cb_eval = observe;
             p.cb_eval_user_data = routes;
         }
         ctx = llama_init_from_model(model, p);
@@ -96,6 +97,7 @@ struct Model {
 };
 
 static int top(const float *x) { return int(std::max_element(x, x+vocab)-x); }
+#ifndef T64_WEIGHT_MODEL_ONLY
 static int trace(const char *path, int bits, const std::string &inputs) {
     std::istringstream data(inputs);
     Routes captured;
@@ -258,4 +260,5 @@ int main(int argc, char **argv) {
     }
     llama_backend_free();
 }
+#endif
 // tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-dlq.12.45.21

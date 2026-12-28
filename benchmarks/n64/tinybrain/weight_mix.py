@@ -33,7 +33,7 @@ LAYOUTS = {
 def mixed_models(paths, names):
     sys.path.insert(0,str(Path.home()/"llama.cpp/gguf-py"))
     from gguf import GGUFReader
-    readers={k:GGUFReader(str(paths[k])) for k in ("Q4","Q8","F16","Q6")}
+    readers={k:GGUFReader(str(paths[k])) for k in ("Q4","Q8","F16","Q6") if k in paths}
     tensors={k:{t.name:t for t in r.tensors} for k,r in readers.items()}
     ref=readers["Q4"]
     assert len(ref.tensors)==122 and ref.alignment==32
