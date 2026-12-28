@@ -59,6 +59,12 @@ def signed():
 
 
 class PairedRuns(unittest.TestCase):
+    def test_streamed_decoders(self):
+        from scripts.run_q8_mac import SOURCES
+        modules = list(SOURCES)
+        for name in ("v6_signed_pi_log","v6_prefill_pair_log"):
+            self.assertLess(modules.index(name),modules.index("q8_capture_log"))
+
     def reject(self, fixture, data, changes):
         for before,after in changes:
             self.assertIn(before,data)
