@@ -28,9 +28,11 @@ def region(base, size):
     return range(base // inv.LINE * inv.LINE, base + size, inv.LINE)
 
 
-def evict(tags, addresses):
+def invalidate(tags, addresses):
     for address in addresses:
-        tags.tags[inv.index(address)] = None
+        i = inv.index(address)
+        if tags.tags[i] == address:
+            tags.tags[i] = None
 
 
 def reader_indices(layer, live, *, auxiliaries=True):
@@ -132,8 +134,10 @@ def before_reader(rows, arm, prior=None, *, lifted=False):
     if prior is not None:
         tags.tags = prior.tags.copy()
     q0 = inv.LIFT if lifted else inv.SLOTS[0]
-    evict(tags, inv.lines(q0, "q4"))
-    evict(tags, region(inv.SLOTS[4], inv.CACHE))
+    pre = {0: frozenset(inv.lines(q0, "q4")),
+           16: frozenset(region(inv.SLOTS[4], inv.CACHE))}
+    for addresses in pre.values():
+        invalidate(tags, addresses)
     owners = {q0: 0, inv.SLOTS[4]: 16}
     complete = {0, 16}
     pending = 0
@@ -147,7 +151,9 @@ def before_reader(rows, arm, prior=None, *, lifted=False):
                      region(base + group * inv.GROUP, groups * inv.GROUP))
         # Repeated groups of one V owner use the same generation. Different
         # read segments do not share lines, so a same-address hit is stale.
-        if tags.consume(addresses):
+        # A hit-invalidate excludes only these exact addresses. An unknown
+        # tag at the same index can still hit a different later landing.
+        if set(tags.consume(addresses)).difference(pre.get(band, ())):
             raise ValueError(f"stale QKV weight at {NAMES[band]}")
         if group is None or group + groups == 48:
             del owners[base]
@@ -202,7 +208,7 @@ def output_masks(before, indices, *, kept=(4, 8)):
         base = inv.SLOTS[i % 4]
         ordered = inv.lines(base, "q4")
         if i in kept:
-            evict(tags, ordered)
+            invalidate(tags, ordered)
         # No credit for O raw/activation/stack traffic. Any such traffic
         # outside the landing can only shrink this conservative result.
         needed = tags.consume(ordered)

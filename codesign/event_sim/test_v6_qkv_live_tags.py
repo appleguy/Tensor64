@@ -53,6 +53,12 @@ class TestQkvLiveTags(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overwrites live QKV"):
             t.before_reader(rows, "r")
 
+    def test_hit_invalidation_does_not_evict_other_physical_tag(self):
+        tags = t.inv.Tags()
+        tags.consume([0])
+        t.invalidate(tags, [t.inv.CACHE])
+        self.assertEqual(tags.consume([0]), [0])
+
     def test_split_owner_requires_full_join(self):
         rows = [(band, off, n, ready and band != 17) for band, off, n, ready in self.rows]
         with self.assertRaisesRegex(ValueError, "before exclusive complete"):
