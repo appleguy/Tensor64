@@ -3,6 +3,7 @@ import unittest
 
 from scripts.test_sc64_joint_log import runner
 import sc64_issue_log as issue
+from codesign.event_sim.sc64_pi_issue import score
 
 
 def sample(fallback=False):
@@ -61,6 +62,31 @@ class IssueLogTest(unittest.TestCase):
         self.assertEqual(len(result["cases"]),44)
         with self.assertRaises(ValueError):
             verify(raw.replace(b"reason=boot_timing",b"reason=unsupported",1))
+        with self.assertRaises(ValueError):
+            score(result)
+
+    def test_matched_elapsed_uses_one_compute_budget(self):
+        data=verify(sample())
+        result,metrics=score(data)
+        self.assertEqual(result["price"]["lookup"],dict(low=5,center=5,high=5))
+        self.assertEqual(metrics["extra_issue_count"],65)
+        self.assertEqual(metrics["inline_wins"],256)
+        self.assertEqual(metrics["inline_saved_1024_count"],8860)
+        data["cases"][8]["arm"]["cart1"]+=8
+        with self.assertRaises(ValueError):
+            score(data)
+
+    def test_extreme_sample_retained(self):
+        data=verify(sample())
+        row=data["cases"][2]["samples"][1]
+        row["count"]+=100
+        row["hi"]+=100
+        result,_=score(data)
+        self.assertEqual(result["whole"]["lookup"]["all"]["max"],105)
+        self.assertEqual(result["whole"]["lookup"]["center"],5)
+        data["cases"][0]["samples"].pop()
+        with self.assertRaises(ValueError):
+            score(data)
 
     def test_fail_closed(self):
         raw=sample()
