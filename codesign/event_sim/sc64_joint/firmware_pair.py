@@ -4,19 +4,14 @@ The only moving cost is the extra time from launching the next SD read
 before draining the previous page over PI. Both endpoints stay unchanged.
 """
 import argparse
-from collections import Counter, defaultdict
-from dataclasses import replace
+from collections import Counter
 import json
 from pathlib import Path
-from statistics import mean, median
+from statistics import median
 
 from ..v8_native_buffers import STEPS, chains, projection_runs, simulate
-from ..v8_sd_profile import HZ, ORDERS, observations
-from .firmware_pi import BUS, check_bus
-from .firmware_read import FIELDS
+from ..v8_sd_profile import ORDERS, observations
 from .ledger import check
-from .replay_score import records
-from .run import read_log
 
 PAIR = ("case slot lba sectors old_lba old_sectors delay done started ended "
         "pi_ticks acks stores rx pause blocked errors peak").split()
