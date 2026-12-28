@@ -34,6 +34,7 @@ IMAGES = {
     "v6-head-stream": (2867200, "dfc6cb37d8f82e69022ec07d5454801c26d97b8c1df4691b5754f48f6386e860"),
     "v6-head-bounded": (2867200, "370c381988f6ee250005f73285f43a3eb5c2af76797979e2935b7f0421434856"),
     "v6-head-scales": (2867200, "aed57fd3730f22cfe63fd7765dbaf2a70054c64c1f8fb89719153721fe827f76"),
+    "v6-head-dual": (2867200, "4b13d95a30baa23966f990162e6fdf959d610eacdc321a9eda6f6efe5621bb7a"),
     "pi-placement": (0x480000, "fa8b4b14456f3f6a8cacfcb714e302954e956b83a8d34e84bf77ad10d21d6ead"),
     "pi-scanout": (0x480000, "12b899f6a4ba36b3f3787ffeedfc3938ba6b3494640fa2d2c224837988253b4e"),
     "pi-wide": (0x480000, "1ca2bfaaee3a129f07f208f9be90392701b4f608d318a23f9d8fd9fc2c78823e"),
@@ -631,7 +632,7 @@ def run(args, *, session, serial, revision, physical=False):
         if target in ("sol5-submit", "v6-attention", "v6-consumer", "v6-consumer-stream"):
             receipt["result"]["timing_usable"] = physical
         if target in ("v6-consumer-pi", "v6-consumer-count", "v6-head-stream", "v6-head-bounded",
-                      "v6-head-scales"):
+                      "v6-head-scales", "v6-head-dual"):
             receipt["result"]["timing_usable"] &= physical
         receipt.update(status="complete", evidence=mode + "-capture")
         checkpoint("done")

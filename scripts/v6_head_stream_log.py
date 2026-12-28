@@ -11,11 +11,13 @@ END = "V6H,END,mode=image_c,cases=10,errors=0,restored=1"
 FALLBACK = END.replace("image_c", "fallback")
 SCALES_END = END.replace("cases=10", "cases=20")
 SCALES_FALLBACK = SCALES_END.replace("image_c", "fallback")
+DUAL_END = END.replace("cases=10", "cases=16")
+DUAL_FALLBACK = DUAL_END.replace("image_c", "fallback")
 PAGE, CAP, ROW = 131072, 65536, 630
 TILE, GUARD = 1680, 64
 DRAM = 0x00600040
 CART = 0x100a0000
-ARMS = {"a":(13,128), "b":(16,104), "t":(1,72)}
+ARMS = {"a":(13,128), "b":(16,104), "t":(1,72), "c":(1,104)}
 PROFILE = "mode boot data restored fast_on fast_end fast_off ok"
 
 
@@ -24,7 +26,7 @@ def read(rows, tag, keys):
     data = fields(row[2:])
     if row[:2] != ["V6H",tag] or set(data) != set(keys.split()):
         raise ValueError(f"missing or malformed V6H {tag}")
-    return {k:v if k in ("arm","mode","scope","policy") else uint(v,32) for k,v in data.items()}
+    return {k:v if k in ("arm","mode","scope","policy","sp") else uint(v,32) for k,v in data.items()}
 
 
 def layout(arm, b):
@@ -32,7 +34,7 @@ def layout(arm, b):
     size = ARMS[arm][1]*ROW
     if arm == "a":
         source = CART+b*size
-    elif arm == "b":
+    elif arm in ("b","c"):
         source = CART+8*PAGE+b//2*PAGE+(b%2)*size
     else:
         source = CART+16*PAGE+104*ROW
@@ -60,14 +62,34 @@ def band(rows, i, expected):
     return r
 
 
-def sample(rows, i, arm, policy=None):
+def sp_timing(rows, case):
+    p = read(rows,"SP","id seed wait drain wait_valid running")
+    guard = read(rows,"GUARD","id bad")
+    dual = case["sp"] == "dual"
+    # Seed includes the first activation, and the drain repeats CASE.drain.
+    # The single-bank path emits no separate join timing.
+    if (p["id"] != case["id"] or p["drain"] != case["drain"] or not p["seed"]
+            or p["seed"] + p["wait"] + p["drain"] >= case["work"]
+            or p["wait_valid"] != dual or bool(p["wait"]) != dual):
+        raise ValueError("invalid V6H SP timing or wait attribution")
+    # Per band: n-1 next weights, n-1 previous outputs, two later
+    # activations. The final output is read only after observing HALT.
+    max_running = 2 * (case["bytes"] // TILE) if dual else 0
+    if p["running"] > max_running or guard != dict(id=case["id"],bad=0):
+        raise ValueError("invalid V6H SP DMA observation count or DMEM guard")
+    case.update(sp_time=p,guard=guard)
+
+
+def sample(rows, i, arm, policy=None, sp=None):
     nb, width = ARMS[arm]
     plan = [layout(arm,b) for b in range(nb)]
     keys = "id arm rows bands bytes cmds prep pi_open pi_join work act drain select total start end"
-    c = read(rows,"CASE",keys + (" policy" if policy else ""))
+    c = read(rows,"CASE",keys + (" policy" if policy else "") + (" sp" if sp else ""))
     expected = dict(id=i,arm=arm,rows=nb*width,bands=nb,bytes=nb*width*ROW,cmds=sum(p["cmds"] for p in plan))
     if policy:
         expected["policy"] = policy
+    if sp:
+        expected["sp"] = sp
     if (not expected.items() <= c.items() or not 0 < c["total"] < 2**31
             or (c["end"]-c["start"]) % 2**32 != c["total"]):
         raise ValueError(f"wrong V6H shape, order or raw endpoint at {i}")
@@ -82,6 +104,8 @@ def sample(rows, i, arm, policy=None):
         if (cache["id"],cache["lines"]) != (i,lines) or not 0 < cache["cache_count"] < c["pi_open"]:
             raise ValueError(f"invalid V6H cache lines or issue subset at {i}")
         c["cache"] = cache
+    if sp:
+        sp_timing(rows,c)
     samples = [band(rows,i,p) for p in plan if p["b"] in (0,1,nb-1)]
     for key in ("join","work","act","drain","select"):
         observed = sum(p[key] for p in samples)
@@ -92,7 +116,7 @@ def sample(rows, i, arm, policy=None):
     if extra_open + (cache["cache_count"] if policy else 0) >= c["pi_open"]:
         raise ValueError(f"V6H sampled reopens exhaust the issue budget at {i}")
     c["samples"] = samples
-    argmax, bits = (31977,0x44aa8291) if arm=="t" else (1056,0x44ee40c5)
+    argmax, bits = {"t":(31977,0x44aa8291), "c":(88,0x44950cfa)}.get(arm,(1056,0x44ee40c5))
     check = read(rows,"CHECK","id raw_bad logit_bad guard_bad len_bad argmax logit_bits ok")
     if check != dict(id=i,raw_bad=0,logit_bad=0,guard_bad=0,len_bad=0,argmax=argmax,logit_bits=bits,ok=1):
         raise ValueError(f"failed V6H oracle, DMA or parity guard at {i}")
@@ -109,28 +133,38 @@ def window(rows, image, scope, i):
     return p
 
 
-def verify(lines, *, bounded=False, scales=False):
+def verify(lines, *, bounded=False, scales=False, dual=False):
     rows = deque(lines)
     image,mode,supported = image_profile(rows,"V6H")
     head = read(rows,"HEAD","schema rows tail_rows cart dram0 dram1 boot fast")
-    schema = 3 if scales else 2 if bounded else 1
+    schema = 4 if dual else 3 if scales else 2 if bounded else 1
     if head != dict(schema=schema,rows=1664,tail_rows=72,cart=CART,dram0=DRAM,
                     dram1=DRAM+PAGE,boot=image["boot"],fast=image["tuned" if supported else "boot"]):
         raise ValueError("wrong V6H geometry or PI profile")
     receipt = {}
-    order = [(arm,None) for arm in ORDER]
-    if scales:
+    if dual:
+        init = read(rows,"INIT","setup guard")
+        if not all(0 < t < 2**31 for t in init.values()):
+            raise ValueError("invalid V6H SP initialization cost")
+        receipt["init"] = init
+    if schema >= 3:
         claim = read(rows,"CLAIM","start end count bytes")
         if (claim["bytes"] != 2*(128*ROW+2*GUARD) or not 0 < claim["count"] < 2**31
                 or (claim["end"]-claim["start"]) % 2**32 != claim["count"]):
             raise ValueError("invalid V6H one-time cache claim")
         receipt["claim"] = claim
-        order = [(arm,("whole","scales")[(i+j)%2]) for i,arm in enumerate(ORDER) for j in (0,1)]
-    if bounded or scales:
+    if dual:
+        order = [(arm,"scales","single" if sp=="s" else "dual")
+                 for arm,sp in zip("bbbbbbbbttttcccc","sddsdssdsddssdds")]
+    elif scales:
+        order = [(arm,("whole","scales")[(i+j)%2],None) for i,arm in enumerate(ORDER) for j in (0,1)]
+    else:
+        order = [(arm,None,None) for arm in ORDER]
+    if schema >= 2:
         profiles, cases = [], []
-        for i,(arm,policy) in enumerate(order):
+        for i,(arm,policy,sp) in enumerate(order):
             p = window(rows,image,"case",i)
-            c = sample(rows,i,arm,policy)
+            c = sample(rows,i,arm,policy,sp)
             if p["window"] <= c["total"]:
                 raise ValueError(f"V6H profile does not enclose case {i}")
             profiles.append(p)
@@ -147,12 +181,15 @@ def verify(lines, *, bounded=False, scales=False):
     transport = read(rows,"TRANSPORT","bytes bad")
     if transport != dict(bytes=(2*1664+72)*ROW,bad=0):
         raise ValueError("V6H transport check failed")
-    if scales:
+    if schema >= 3:
         alias = read(rows,"ALIAS","tiles changed bad")
         if (alias["tiles"] != transport["bytes"]//TILE or alias["bad"]
                 or not 0 < alias["changed"] <= alias["tiles"]):
             raise ValueError("failed or vacuous V6H scale alias check")
         receipt["alias"] = alias
+    if dual:
+        terminal = DUAL_END if supported else DUAL_FALLBACK
+    elif scales:
         terminal = SCALES_END if supported else SCALES_FALLBACK
     else:
         terminal = END if supported else FALLBACK
@@ -162,4 +199,4 @@ def verify(lines, *, bounded=False, scales=False):
                 terminal=terminal,timing_usable=supported,units="Count",**receipt)
 
 
-# Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.16/.22/.23
+# Author · paired_capture · Codex GPT-6 · 01a2bb5d-14c9-7f92-932d-752994d74ae0 · trial-dlq.12.45.24.16/.22/.23/.30
