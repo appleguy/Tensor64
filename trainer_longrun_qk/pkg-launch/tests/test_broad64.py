@@ -57,6 +57,7 @@ class BroadTests(unittest.TestCase):
     def test_no_rubrics_or_truncation(self):
         payload = "".join(f"b{i:02d}\tPlease write {i}.\n" for i in range(1, 65)).encode()
         self.assertEqual(broad_requests(payload)["b02"], "Question: Please write 2.\nAnswer:")
+        self.assertEqual(broad_requests(payload, bare=True)["b02"], "Please write 2.\n")
         for bad in [payload + b"b65\tMore\n", payload.replace(b"b01", b"b02"),
                     payload.replace(b"write", b"write\tlabel")]:
             with self.assertRaises(ValueError):

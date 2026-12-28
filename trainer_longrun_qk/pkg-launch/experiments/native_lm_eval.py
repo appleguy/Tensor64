@@ -19,13 +19,15 @@ def stock_arc(lm):
     return result
 
 
-def broad_requests(payload):
+def broad_requests(payload, *, bare=False):
     """Only opaque IDs and user text cross the inference boundary."""
     rows = [line.split("\t") for line in payload.decode("utf-8").splitlines()]
     if any(len(row) != 2 or not row[1].strip() for row in rows):
         raise ValueError("Expected an ID and an unmodified request, without rubrics")
     if [key for key, _ in rows] != [f"b{i:02d}" for i in range(1, 65)]:
         raise ValueError("Expected the ordered 64 requests")
+    if bare:
+        return {key: request + "\n" for key, request in rows}
     return {key: "Question: " + request + "\nAnswer:" for key, request in rows}
 
 
