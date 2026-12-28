@@ -11,15 +11,9 @@ from tokenizers import Tokenizer
 
 from experiments.native_lm_eval import NativeLM
 from n1data.corpus import TOKENIZER_SHA
-from n1data.matched import vocabulary
+from n1data.matched import ENGLISH_PANELS as PANELS, SHORT_TURNS, vocabulary
 from n1stack.manifest import file_sha256
 from training.identity import atomic_json, atomic_write, check_arm
-
-
-PANELS = {
-    "primary": (1, 0, "a9cc05003f463381494bebe860b17a9083aa0c104b29bbc19351631362efc846"),
-    "held": (2, 1, "171d3eb3762de04ddba1f157054c460ae9ae850e6dcae5d4efb54e1f146222e6"),
-}
 
 
 def prompts(folder, compass, panel):
@@ -100,11 +94,18 @@ def main():
         parser.add_argument("--" + name, type=Path, required=name not in ("panels", "compass"))
     parser.add_argument("--tokenizer", required=True, help="Pinned tokenizer.json, or - for a byte stream")
     parser.add_argument("--arc-only", action="store_true", help="Score ARC Easy and Challenge instead of held text")
+    parser.add_argument("--transfer", type=Path, help="Short prose JSONL file or pipe")
+    parser.add_argument("--transfer-sha256")
+    parser.add_argument("--transfer-only", action="store_true", help="Skip previously scored English and held text")
     args = parser.parse_args()
     if bool(args.panels) != bool(args.compass):
         parser.error("Use --panels and --compass together")
     if args.arc_only and args.panels:
         parser.error("ARC is a separate evaluation from the answer panels")
+    if bool(args.transfer) != bool(args.transfer_sha256) or args.arc_only and args.transfer:
+        parser.error("Use --transfer and --transfer-sha256 together, separately from ARC")
+    if args.transfer_only and (not args.transfer or args.panels):
+        parser.error("Use --transfer-only with a transfer stream and no other panels")
     arm = check_arm(args.arm)
     recipe = arm["resolved"]
     vocab = vocabulary(recipe)
@@ -122,10 +123,25 @@ def main():
         result["tensor64"] = meta
         atomic_write(args.out / "full.json", json.dumps(result, default=str, allow_nan=False).encode())
         return
-    root = Path(recipe["data"]["path"])
+    if args.transfer:
+        from experiments.evidence_practice import transfer_answers
+        result = transfer_answers(lm, args.transfer.read_bytes(), args.transfer_sha256)
+        atomic_json(args.out / "transfer.json", dict(**meta, **result))
+        if args.transfer_only:
+            return
+    data = recipe["data"]
+    if data["packing"] == SHORT_TURNS:
+        from experiments.evidence_practice import panel_id
+        if receipt["panel_sha256"] != panel_id(PANELS):
+            raise ValueError("English panels differ from the short finish")
+        meta["training_manifest_sha256"] = recipe["data_sha"]
+        meta["manifest_sha256"] = data["eval_manifest_sha256"]
+        root = Path(data["eval_path"])
+    else:
+        root = Path(data["path"])
     source = json.loads((root / "source.json").read_bytes())
     held = root / "held.jsonl"
-    if source["manifest_sha256"] != recipe["data_sha"] or file_sha256(held) != source["held_sha256"]:
+    if source["manifest_sha256"] != meta["manifest_sha256"] or file_sha256(held) != source["held_sha256"]:
         raise ValueError("Held cases do not belong to this pack")
     records = [json.loads(line) for line in held.read_text().splitlines()]
     if len(records) != 128:

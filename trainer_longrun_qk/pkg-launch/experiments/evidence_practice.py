@@ -78,6 +78,26 @@ def panel_id(rows):
     return digest(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode())
 
 
+def transfer_answers(lm, payload, expected):
+    """Greedy answers with a fixed 40-token cap on short, paired prose questions."""
+    if digest(payload) != expected:
+        raise ValueError("Wrong prose transfer stream")
+    rows = [json.loads(line) for line in payload.splitlines()]
+    cells = {(row["context"], row["subject"], row["swap"]) for row in rows}
+    if len(rows) != 64 or cells != set(product(range(16), range(2), range(2))):
+        raise ValueError("Expected both questions under both assignments for 16 contexts")
+    prompts = [row["prompt"] for row in rows]
+    sizes = [len(lm.tok_encode(prompt)) for prompt in prompts]
+    if any(not size or size + 40 > 128 for size in sizes):
+        raise ValueError("Prompt and full reply must fit 128 tokens")
+    replies = lm.first_line(prompts, cap=40)
+    records = []
+    for row, size, reply in zip(rows, sizes, replies, strict=True):
+        length = len(reply["tokens"]) + int(reply["stop"] is not None)
+        records.append(dict(**row, **reply, prompt_tokens=size, length=length))
+    return dict(panel_sha256=expected, generated=len(records), cap=40, records=records)
+
+
 def held_answers(lm):
     from experiments.matched_score import answers
     rows = list(examples(held=True))

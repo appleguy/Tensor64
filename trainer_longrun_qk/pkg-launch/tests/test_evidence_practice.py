@@ -1,12 +1,62 @@
 from collections import Counter
+import json
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from experiments.evidence_practice import FRAMES, NAMES, examples
-from n1data.matched import EVIDENCE, VOCABS, vocabulary
-from training.evidence import mixed_examples, practice_rows
+from experiments.evidence_practice import FRAMES, NAMES, digest, examples, transfer_answers
+from n1data.matched import EVIDENCE, SHORT_TURNS, VOCABS, vocabulary
+from training.evidence import mixed_examples, practice_rows, short_rows
+
+
+def test_short_turns_use_the_original_prompt_and_supervise_only_reply_and_stop():
+    class Tokens:
+        def encode(self, text, add_special_tokens):
+            return SimpleNamespace(ids=[ord(c) for c in text])
+
+        def decode(self, ids, skip_special_tokens):
+            return "".join(map(chr, ids))
+
+    def stream(n, answer):
+        return b"\n".join(json.dumps(dict(prompt=f"Question: Pick {i}\nAnswer:", reply=answer)).encode()
+                          for i in range(n))
+
+    payload = stream(8, " Oak")
+    planes, facts = short_rows(Tokens(), payload, digest(payload))
+    assert facts["reply_targets"] == 40 and facts["eos_targets"] == 8
+    x, y, seg, pos, mask = planes[0]
+    assert y[mask == 1].tolist() == [32, 79, 97, 107, 2]
+    assert x[mask == 1].tolist() == [58, 32, 79, 97, 107]
+    assert facts["max_positions"] == len("Question: Pick 0\nAnswer: Oak") + 1
+    assert np.all(seg[mask == 1] == 0)
+    with pytest.raises(ValueError, match="stream"):
+        short_rows(Tokens(), payload, "different")
+    for invalid in (stream(7, " Oak"), stream(8, " "), stream(8, " X" * 80)):
+        with pytest.raises(ValueError):
+            short_rows(Tokens(), invalid, digest(invalid))
+
+
+def test_prose_transfer_counts_terminal_and_holds_out_answers():
+    payload = b"\n".join(json.dumps(dict(context=i // 4, subject=(i // 2) % 2, swap=i % 2,
+                                         id=str(i), prompt=f"read {i}", answer="oak", foil="pine")).encode()
+                         for i in range(64))
+
+    class Model:
+        def tok_encode(self, text):
+            return range(88)
+
+        def first_line(self, prompts, cap):
+            assert cap == 40 and prompts == [f"read {i}" for i in range(64)]
+            return [dict(text="elm", tokens=[83, 4], stop=2, reason="eos") for _ in prompts]
+
+    lm = Model()
+    result = transfer_answers(lm, payload, digest(payload))
+    assert result["generated"] == 64 and result["records"][0]["id"] == "0"
+    assert all(r["length"] == 3 and r["prompt_tokens"] == 88 for r in result["records"])
+    lm.tok_encode = lambda text: range(89)
+    with pytest.raises(ValueError, match="128"):
+        transfer_answers(lm, payload, digest(payload))
 
 
 def test_mixed_updates_balance_the_questions_and_preserve_held_names():
@@ -124,6 +174,10 @@ def test_protect_vocabulary_boundary():
                data=dict(packing=EVIDENCE, tokenizer="klm4k", tokenizer_sha256=klm.sha256),
                env=dict(T64_DENSE_ARCH="s1", T64_VOCAB_SIZE=str(klm.size)))
     assert vocabulary(cfg) == klm
+    short = dict(cfg, variant="short-turns", data=dict(cfg["data"], packing=SHORT_TURNS))
+    assert vocabulary(short) == klm
+    with pytest.raises(ValueError):
+        vocabulary(dict(short, variant="evidence"))
     for bad in (dict(cfg, variant="qa2"), dict(cfg, study="n1-compass"),
                 dict(cfg, data=dict(cfg["data"], tokenizer="pyra16k")),
                 dict(cfg, env=dict(cfg["env"], T64_VOCAB_SIZE="2048"))):

@@ -11,6 +11,11 @@ from . import CONTEXT
 
 PACKING = "s1-matched-v1"
 EVIDENCE = "s1-evidence-v1"
+SHORT_TURNS = "s1-short-turns-v1"
+ENGLISH_PANELS = {
+    "primary": (1, 0, "a9cc05003f463381494bebe860b17a9083aa0c104b29bbc19351631362efc846"),
+    "held": (2, 1, "171d3eb3762de04ddba1f157054c460ae9ae850e6dcae5d4efb54e1f146222e6"),
+}
 
 
 @dataclass(frozen=True)
@@ -34,10 +39,11 @@ VOCABS = {
 def vocabulary(resolved):
     """The data identity, trainer and native scorer must select the same vocabulary."""
     info, env = resolved["data"], resolved["env"]
-    if info.get("packing") == EVIDENCE:
-        if (resolved.get("study") != "s1-reply" or resolved.get("variant") != "evidence"
+    if info.get("packing") in (EVIDENCE, SHORT_TURNS):
+        variant = "evidence" if info["packing"] == EVIDENCE else "short-turns"
+        if (resolved.get("study") != "s1-reply" or resolved.get("variant") != variant
                 or info.get("tokenizer") != "klm4k"):
-            raise ValueError("Evidence practice requires the KLM reply study")
+            raise ValueError("KLM reply packing and study must agree")
     elif info.get("packing") != PACKING:
         if "T64_VOCAB_SIZE" in env:
             raise ValueError("Alternate S1 vocabulary requires matched data")
