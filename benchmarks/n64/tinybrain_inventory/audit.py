@@ -27,8 +27,7 @@ forbidden={"disk_write","disk_read","disk_initialize","f_getfree","f_write","f_m
 assert not symbols&forbidden,symbols&forbidden
 
 def routine(name):
-    return re.search(rf"^[0-9a-f]+ <{name}>:
-(.*?)(?=^[0-9a-f]+ <|\Z)",
+    return re.search(rf"^[0-9a-f]+ <{name}>:\n(.*?)(?=^[0-9a-f]+ <|\Z)",
                      listing,re.M|re.S)[1]
 
 for name in ("__wrap_disk_write","__wrap_disk_ioctl"):
