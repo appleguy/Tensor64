@@ -246,6 +246,22 @@ def doc_scores(stream, net, rows):
                 mean_nll_no_eos=(nll - eos_nll) / (count - eos_count))
 
 
+def load_doc_checkpoint(stream):
+    # Doc128 uses the raw native network and never constructs an lm-eval adapter.
+    load_module = stream.module
+
+    def doc_module(name, filename, *args, **kwargs):
+        if (name, filename) == ("native_lm_eval", "pkg-launch/experiments/native_lm_eval.py"):
+            return None
+        return load_module(name, filename, *args, **kwargs)
+
+    stream.module = doc_module
+    try:
+        return stream.load_checkpoint("pkm-507-next", 262144, EXPORT, "cuda", context=128)
+    finally:
+        stream.module = load_module
+
+
 def compass(args):
     import numpy as np
 
@@ -259,7 +275,7 @@ def compass(args):
                    allow_pickle=False)
     if rows.shape != (8192, 5, 128) or rows[:, 4].sum() != control["targets"]:
         raise ValueError("Unexpected Doc128 windows")
-    net, _, _, _, _, state, _ = stream.load_checkpoint("pkm-507-next", 262144, EXPORT, "cuda", context=128)
+    net, _, _, _, _, state, _ = load_doc_checkpoint(stream)
     net.eval().cuda()
     bank = net.pkm
     pkm = sys.modules[type(bank).__module__]
