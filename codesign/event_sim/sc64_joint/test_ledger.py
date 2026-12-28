@@ -9,6 +9,7 @@ from .rank_order import table_order, boundary, compare, ranges
 from .prefetch import owner, quiet, source_spans
 from .projection_control import deferred, demand
 from .staging_carry import split_boundaries, interaction
+from .staged import legacy, pack
 
 from ..v6_packed_experts import v6c_transfers
 from .ledger import bind, ticks, run_layer
@@ -241,6 +242,29 @@ class LedgerTests(unittest.TestCase):
                                  ("same_log","half",replace(layer,early=8))]:
             with self.assertRaisesRegex(ValueError,"invalid demand-only"):
                 run_layer(None,name,entry,arm,demand_only=True)
+
+    def test_endpoints_only_change_temporary_prefix(self):
+        hot = (0, pack.SLATE[0], pack.SLATE[0]+168*512, pack.SLATE[1]+51*512)
+        for mode, stop, head in (("stage611",636,2), ("finish12",666,1), ("finish13",722,1)):
+            bound = pack.bind_staging((hot,(0,1,2,3),(),hot), mode)
+            self.assertEqual(bound.ends,(611,558,0,611))
+            self.assertEqual(pack.demand_edges(288,111,4,0,bound)[0][:3],(611,stop,775))
+            self.assertEqual(pack.demand_edges(288,111,4,1,bound)[0][:3],(558,636,775))
+            a = pack.rank_plan(288,111,hot,rank=0,release=bound)
+            self.assertEqual([a[10][0],a[11][0]], [0,head])
+            self.assertEqual([p[1] for p in a[11][1]], [256,28160])
+
+    def test_guard_preserves_d_and_all_work(self):
+        base = bind(tiny(),0)
+        pieces = tuple((0,n,10,0,r,o,ack,0) for r in (0,3)
+                       for n,o,ack in ((28160,312832,312576),(256,312576,340992)))
+        reads = tuple((3,i,0,1,9,0,0,0,0,0,0) for i in range(4))
+        new = replace(base,fragments=tuple((*p[:2],9,*p[3:]) for p in pieces),actions=reads)
+        old = legacy(new,replace(base,fragments=pieces))
+        self.assertEqual([p[2] for p in old.fragments],[10,10,9,9])
+        self.assertEqual([a[4] for a in old.actions],[10,10,9,9])
+        with self.assertRaisesRegex(ValueError,"HEAD intervention"):
+            legacy(new,replace(base,fragments=(pieces[0][:5]+(0,0,0),*pieces[1:])))
 
     def test_overlap_sign(self):
         self.assertEqual(interaction(100,90,80,79),

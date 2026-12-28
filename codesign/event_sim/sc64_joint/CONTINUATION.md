@@ -178,4 +178,22 @@ python3 -B -m unittest codesign.event_sim.sc64_joint.test_seam
 
 [seam.py](seam.py) builds two fills from the stable213 plan and runs 17 fixed cases. The actual address cuts are retained. Their pairing, synthetic physical contiguity, request order and 17,508-clock per-command charge are experimental controls. The card drive can be delayed for all reads or split by DAT0 from the second job onward. The extra delay persists across any retry. `SEAMTRY.pi_writes` counts SDRAM writes during a PI read burst. `SEAMSD.dma` and `commit` are last DMA ACK and last write, `head` is retirement, and `poll` and `visible` bound the successful read of HEAD. A negative observation was absent. `SEAMPI.ack` advances only after an entire PI piece has returned. It is a bus completion proxy, without a guest-side join. The new attempt's raw HEAD is local to the republished list. The normalized `seen` and `retired` fields include retained work. A second failure stays in error without consuming a speculative suffix.
 
+## Fixed-address 611-sector A12 witness
+
+Use the original release RTL without any continuation logic. The generator preserves the existing simulator's named-wire substitution, supplies card delays by stop number and restricts the ledger to the unhinted modes. Keep `B` distinct from a continuation build. With `ROOT` the resource-limits directory and `OUT` a fresh results directory, run from the repository root.
+
+```sh
+P=codesign/event_sim/sc64_joint
+mkdir "$B"
+TMPDIR="$B" python3 -B "$P/build.py" "$FPGA" "$B" --generate-only --capacity stock --replay --ledger
+# Build on the native machine in B as above. Back in the repository run
+python3 -B -m codesign.event_sim.sc64_joint.staged "$ROOT" "$B"
+python3 -B -m codesign.event_sim.sc64_joint.staged_score "$ROOT" "$B" "$OUT"
+python3 -B -m unittest codesign.event_sim.sc64_joint.test_ledger
+```
+
+[staged.py](staged.py) reconstructs the two `early/folded/slots` schedules and their `first` successors. `ready666` and `ready722` are `finish12` and `finish13`. `legacy666` restores the previous A–C HEAD requirements on the same first 666-sector endpoint. D already used a physical boundary there. One initial layer is shared. Keep the original demand polling interval. Launch successive early reads at 2,694 Count from start to start, charging 350 Count apiece. Poll the actual status register until all eight entries are observed.
+
+[staged_score.py](staged_score.py) traces the two early descriptors at offsets 111 and 367, the first two demand descriptors, and PI pieces around byte 312,832. The log’s relative HEAD counts completed jobs from the layer's early cursor. Add that cursor to recover the absolute count, then mask to six bits for the hardware register. ACK counts a contiguous prefix per expert. No clock measured here is a physical cartridge time.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25

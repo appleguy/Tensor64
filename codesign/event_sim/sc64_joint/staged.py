@@ -6,12 +6,10 @@ any Verilator tasks start. Follow hints are forbidden.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
 
 from .. import v6_consumer_pack as pack
-from .. import v6_early_slates as e
 from . import prefetch
 from .ledger import check, run_layer, ticks
 
@@ -21,36 +19,25 @@ NEW = "stage611"
 CUTS = {"legacy666": (666, False), "ready666": (666, True), "ready722": (722, True)}
 
 
-def cut(edges, recut, end, ready):
-    check(edges[0] == 611 and edges[1] == 636 and 611 < end < edges[2] and
-          end-611 <= 256 and edges[2]-end <= 256, "invalid first endpoint")
-    return (611, end, *edges[2:]), 611*512 if ready else recut
+def legacy(layer, base):
+    """Retain A–C's logical guard on the twelfth band at physical end 666.
 
-
-@contextmanager
-def endpoint(end, ready):
-    """A process-local substitution in the shared planner, tariff and exporter.
-
-    Use the actual downstream command generator and byte-fence compiler.
-    A complete staging slot belongs to a temporary owner, never a pin.
+    Keep D's original physical rule. No other action, delay, endpoint,
+    polling group, release fence or consumer order changes.
     """
-    original = pack.demand_edges
-
-    def alternate(down, width, depth, rank, release="logical", mode="logical"):
-        edges, recut = original(down, width, depth, rank, release, mode)
-        if isinstance(release, pack.StagedCut) and release.ends[rank] == 611:
-            check(depth == 4 and width == 111, "wrong override target")
-            return cut(edges, recut, end, ready)
-        return edges, recut
-
-    # No concurrent calls to the planner. The engine cache owns local
-    # service, command and calendar caches keyed by the original policy.
-    e.p.engine.cache_clear()
-    try:
-        with patch.object(pack, "demand_edges", alternate):
-            yield
-    finally:
-        e.p.engine.cache_clear()
+    old, actions, fragments = {}, [], []
+    for i, (p,q) in enumerate(zip(layer.fragments,base.fragments,strict=True)):
+        if p[4] < 3 and p[2] != q[2]:
+            check(p[5] in (312576,312832) and p[2]+1 == q[2] and
+                  p[:2]+p[3:] == q[:2]+q[3:], "unexpected HEAD intervention")
+            old[i] = q[2]
+            p = q
+        fragments.append(p)
+    for a in layer.actions:
+        if a[0] == 3 and a[1] in old:
+            a = (*a[:4],old[a[1]],*a[5:])
+        actions.append(a)
+    return replace(layer,fragments=tuple(fragments),actions=tuple(actions))
 
 
 def invariant(layer):
@@ -96,15 +83,17 @@ def bind_cases(root, policies):
                   prefetch.source_spans((p[3],p[1]) for p in previous.fragments if p[4] != 4),
                   "changed workload")
         tasks[policy,i] = layer, duration
-    for policy in policies:
-        if policy not in CUTS:
-            continue
-        with endpoint(*CUTS[policy]):
-            for _, i, source, row, trace in prefetch.inputs(root, slots=True, recut=True):
-                layer = prefetch.prefetch(source, row, trace)
-                match(baseline[i], layer, CUTS[policy][0])
-                if i:
-                    tasks[policy,i] = layer, tasks[NEW,i][1]
+    if set(policies).intersection(CUTS):
+        for policy, i, source, row, trace in prefetch.inputs(root, first=True):
+            layer = prefetch.prefetch(source, row, trace)
+            if not i or policy == NEW:
+                check(layer == baseline[i], "mismatched first-cut control")
+                continue
+            tag = {"finish12":"ready666", "finish13":"ready722"}[policy]
+            match(baseline[i], layer, CUTS[tag][0])
+            tasks[tag,i] = layer, tasks[NEW,i][1]
+            if tag == "ready666":
+                tasks["legacy666",i] = legacy(layer,baseline[i]), tasks[NEW,i][1]
     return {(tag,i): value for (tag,i),value in tasks.items() if tag in policies}
 
 

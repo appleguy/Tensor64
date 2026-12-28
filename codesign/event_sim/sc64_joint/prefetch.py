@@ -16,7 +16,7 @@ from .ledger import bind, check, run_layer, stem, ticks
 from .ledger_score import ERRORS, load
 
 
-def inputs(root, *, aligned=False, slots=False, recut=False):
+def inputs(root, *, aligned=False, slots=False, first=False):
     def read(name):
         return json.loads((root / name).read_text())
     prefix = "consumer/expert/native/signed/value/a12/"
@@ -44,7 +44,10 @@ def inputs(root, *, aligned=False, slots=False, recut=False):
     group = "fuse" if aligned else "priced"
     if slots:
         group = "slots"
-        policies = ("stage611",) if recut else ("aligned-fused", "stage611")
+        policies = ("aligned-fused", "stage611")
+    if first:
+        group = "slots/first"
+        policies = ("stage611", "finish12", "finish13")
     for policy in policies:
         # wide_issue installs new persistent pages in its live owner map.
         valid = dict(initial_state)
@@ -74,7 +77,7 @@ def inputs(root, *, aligned=False, slots=False, recut=False):
                 # The shared JSON exporter represents tuple-valued ABI fields as lists.
                 native = json.loads(json.dumps(native))
             check(native["first_early"] == cursor and
-                  (recut or native["count"] == ref_layer["expert_end"]-ref_layer["expert"]) and
+                  native["count"] == ref_layer["expert_end"]-ref_layer["expert"] and
                   len(native["early_jobs"]) == len(ref_layer["early_endpoints"]),
                   f"clock mismatch at {policy} L{i}, {native['count']} vs "
                   f"{ref_layer['expert_end']-ref_layer['expert']}")
