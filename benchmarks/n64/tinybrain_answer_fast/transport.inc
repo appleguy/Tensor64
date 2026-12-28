@@ -65,7 +65,10 @@ static __attribute__((noinline,noclone)) int staged_model_read(void *dst, uint32
 
 static void transport_cleanup_begin(void)
 {
-    if (fast_error == FAST_SD) {
+    if (fast_error == FAST_PREFLIGHT && fast_available) {
+        uint32_t raw;
+        cleanup_blocked = !fast_off(&raw);
+    } else if (fast_error == FAST_SD) {
         uint32_t status;
         /* Preserve unmount on failure. Avoid the SDK's unbounded exit wait if
            the controller still owns the failed request. */

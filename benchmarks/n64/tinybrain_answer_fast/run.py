@@ -107,6 +107,8 @@ def donor():
                "--wrap=disk_ioctl --wrap=cart_card_wr_dram --wrap=cart_card_wr_cart")
     code=once(code,'rules = (HERE / "Makefile").read_text()', f"rules = {rules!r}")
     code=once(code,'data=source(unit)', 'data=variant_source(unit)')
+    code=once(code,'mac("test", "!", "-e", "tinybrain_answer.z64")',
+              f'mac("sh", "-ec", "test ! -e {ROM} || test -w {ROM}")')
     code=code.replace("/Volumes/NVM/T64-build/tinybrain-answer-20261228",PIN)
     code=code.replace("tinybrain_answer.z64",ROM)
     code=code.replace('"build/tinybrain_answer.elf"', '"build/tinybrain_answer_fast.elf"')
