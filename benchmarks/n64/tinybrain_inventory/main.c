@@ -20,7 +20,7 @@ enum {
 };
 
 _Static_assert(FF_MIN_SS==INV_SECTOR && FF_MAX_SS==INV_SECTOR &&
-               FS_FAT32==INV_FAT32 && FS_EXFAT==INV_EXFAT,"FatFs ABI");
+               FS_FAT32==INV_FAT32 && FS_EXFAT==INV_EXFAT && UINT_MAX==UINT32_MAX,"FatFs ABI");
 
 static FATFS fs;
 static struct inv_scan scan;
@@ -197,10 +197,10 @@ static enum inv_rc report_map(unsigned id, const FILINFO *info, enum inv_rc geo)
         map.count=0;
     for (unsigned i=0;i<map.count;++i) {
         debugf("T64INV,EXT,id=%u,i=%u,lba=%u,sectors=%u\n",id,i,
-               map.extent[i].lba,map.extent[i].sectors);
+               (unsigned)map.extent[i].lba,(unsigned)map.extent[i].sectors);
     }
     debugf("T64INV,MAP,id=%u,rc=%u,extents=%u,base=%u,contig=%u\n",
-           id,rc,map.count,map.count ? map.extent[0].lba : 0,map.count==1);
+           id,rc,(unsigned)map.count,map.count ? (unsigned)map.extent[0].lba : 0,map.count==1);
     return rc;
 }
 
@@ -260,7 +260,7 @@ int main(void)
     t64_status_update(&(t64_status_data){.phase="VERIFY",.reason="READ ONLY"});
     wait_ms(2000);
 
-    debugf("T64INV,BEGIN,build=%s,target=%u\n",T64_BUILD_SHA,INV_TARGET);
+    debugf("T64INV,BEGIN,build=%s,target=%u\n",T64_BUILD_SHA,(unsigned)INV_TARGET);
     FRESULT mount=FR_NOT_READY, list=FR_NOT_READY;
     enum inv_rc geo=INV_READ, free_rc=INV_READ;
     struct inv_free space={0};
@@ -276,7 +276,7 @@ int main(void)
     if (mount==FR_OK)
         geo=geometry();
     debugf("T64INV,FS,rc=%u,type=%u,spc=%u,sector=512,clusters=%u,vol=%llu,heap=%llu\n",
-           mount,fs.fs_type,fs.csize,fs.n_fatent>=2 ? fs.n_fatent-2 : 0,
+           mount,fs.fs_type,fs.csize,fs.n_fatent>=2 ? (unsigned)(fs.n_fatent-2) : 0,
            (unsigned long long)fs.volbase,(unsigned long long)fs.database);
 
     if (mount==FR_OK)
@@ -293,7 +293,7 @@ int main(void)
     const unsigned release=attempted ? (sc_command('i',0,0) ? 0 : 1) : 2;
     ready=false;
     debugf("T64INV,FREE,rc=%u,free=%u,max=%u,lba=%u,need=%u,fits=%u\n",
-           free_rc,space.free,space.max,space.lba,space.need,
+           free_rc,(unsigned)space.free,(unsigned)space.max,(unsigned)space.lba,(unsigned)space.need,
            free_rc==INV_OK && space.max>=space.need);
 
     const bool ok=mount==FR_OK && list==FR_OK && maps==0 && free_rc==INV_OK &&
