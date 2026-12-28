@@ -430,11 +430,11 @@ def dq_pads(name, data, change):
     return text.encode()
 
 
-def add_follow(plan, fpga, extend, phase=False, local_dq=False):
+def add_follow(plan, fpga, extend, phase=False, local_dq=False, *, address_only=False):
     """Compose the same command and SDRAM path as sc64_tail's pin model."""
     for name in ("sd/sd_scb.sv", "sd/sd_dat.sv", "sd/sd_top.sv", "top.sv",
                  "memory/memory_sdram.sv"):
-        if extend is None and name != "memory/memory_sdram.sv":
+        if (extend is None or address_only) and name != "memory/memory_sdram.sv":
             continue
         if name in plan:
             raise ValueError(f"conflicting edits to {name}")
@@ -457,15 +457,16 @@ def add_follow(plan, fpga, extend, phase=False, local_dq=False):
         plan[name] = subprocess.check_output(["zhash", str(p)], text=True).split()[0], edits
 
 
-def route(driver, option, tag, start, follow=False, phase=False, local_dq=False):
+def route(driver, option, tag, start, follow=False, phase=False, local_dq=False, address=False):
     """Use the existing native worker's read-only mounts, lock, and release profile."""
     if not re.fullmatch(r"t64-space-[a-z0-9-]{1,37}", tag):
         raise ValueError("expected a new t64-space- tag")
     fit = runpy.run_path(str(driver))
     fpga = fit["FPGA"]
     plan = build_plan(fpga, option)
-    if follow or local_dq:
-        add_follow(plan, fpga, fit["extend"] if follow else None, phase=phase, local_dq=local_dq)
+    if follow or local_dq or address:
+        add_follow(plan, fpga, fit["extend"] if follow or address else None,
+                   phase=phase, local_dq=local_dq, address_only=address and not follow)
     # The project-local driver supplies the approved tool image and license mount.
     # Keep host configuration in that workspace, outside the public bench.
     config = ast.parse((fpga / "tool/flux_build.py").read_text())
@@ -489,6 +490,8 @@ if __name__ == "__main__":
     cli.add_argument("--start", choices=(1, 33), type=int, default=33)
     cli.add_argument("--follow", action="store_true", help="compose compact read continuation")
     cli.add_argument("--dq-pads", action="store_true", help="factor SDRAM enables by pin")
+    cli.add_argument("--address-plane", action="store_true",
+                     help="parallel SDRAM address decode independent of continuation")
     phase = cli.add_mutually_exclusive_group()
     phase.add_argument("--sample25", dest="phase", action="store_const", const="all",
                        help="test later 25 MHz receive sampling")
@@ -497,4 +500,5 @@ if __name__ == "__main__":
     args = cli.parse_args()
     if args.phase and not args.follow:
         cli.error("phase experiments use the continuation address plane")
-    sys.exit(route(args.driver, args.option, args.tag, args.start, args.follow, args.phase, args.dq_pads))
+    sys.exit(route(args.driver, args.option, args.tag, args.start, args.follow, args.phase,
+                   args.dq_pads, args.address_plane))

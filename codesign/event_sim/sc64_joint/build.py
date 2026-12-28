@@ -19,6 +19,10 @@ def source(file):
     original_list = ledger and not chain
     if file.name != "tb_chip.sv":
         data = original_source(file)
+        # The existing parallel decode has a per-cycle Verilator check.
+        # Keep the card/list source untouched on this independent path.
+        if not chain and os.environ.get("SC64_ADDRESS") and file.name=="memory_sdram.sv":
+            data = follow.extend(file.name,data,tail.change,address_plane=True)
         if original_list:
             # Preserve the original SD / SDRAM logic with either recorder.
             if option.startswith("state-"):
@@ -158,6 +162,10 @@ if __name__ == "__main__":
         os.environ.pop("SC64_SPACE", None)
         os.environ.pop("SC64_REPLAY", None)
         os.environ.pop("SC64_FOLLOW", None)
+        os.environ.pop("SC64_ADDRESS", None)
+        if "--address-plane" in sys.argv:
+            sys.argv.remove("--address-plane")
+            os.environ["SC64_ADDRESS"] = "1"
         os.environ.pop("SC64_DQ_PADS", None)
         if "--dq-pads" in sys.argv:
             sys.argv.remove("--dq-pads")
