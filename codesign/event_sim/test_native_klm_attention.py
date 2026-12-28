@@ -7,7 +7,9 @@ from .native_klm import RECIPES
 from .native_klm_attention import policy, prepare
 from .native_klm_controller import gate_storage, pieces, spill_case, spill_layout, with_rsp
 from .native_klm_curve import live_cost
+from .native_klm_fp16 import dot_ticks
 from .native_klm_margin import witness
+from .native_klm_yields import group_steps, interleave
 from .scaled_graph import graph
 
 
@@ -125,3 +127,44 @@ class AttentionTest(unittest.TestCase):
             expected = 1152 if i < 12 else 1664
             self.assertEqual(g.nodes[name+".ffn.down.weight"]["shape"], [512,expected])
             self.assertEqual(g.nodes[name+".q.weight"]["shape"], [512,512])
+
+    def test_tiled_history_order_and_cost(self):
+        p = self.control
+        for kv in (2, 4, 8):
+            src = p["cases"][f"kv{kv}_1024"]
+            for span in (96, 128):
+                a = next(a for a in src["attention"].values() if a["span"] == span)
+                for live in (1, 3, 32, 77, 96, 97, 127, 128):
+                    n = min(live, span)
+                    steps = list(group_steps(p, a, live, 1713, 10, 16))
+                    totals = tuple(sum(t for op, _, _, _, t, _ in steps if op == kind)
+                                   for kind in ("qk", "av", "softmax"))
+                    self.assertEqual(totals, (*dot_ticks(p, a, n, saved_decode=10), 1713))
+                    self.assertEqual(sum(s[-1] for s in steps), 2*kv*((n-1)//16))
+                    for head in range(8):
+                        order = []
+                        for op, group, lo, hi, t, more in steps:
+                            if op == "softmax":
+                                if group == head:
+                                    order.append("softmax")
+                            elif head//(8//kv) == group:
+                                self.assertGreater(t, 0)
+                                if more:
+                                    self.assertEqual(hi % 2, 0)
+                                order.extend((op, j) for j in range(lo, hi))
+                        expected = [("qk", j) for j in range(n)] + ["softmax"]
+                        self.assertEqual(order, expected + [("av", j) for j in range(n)])
+                with self.assertRaises(ValueError):
+                    list(group_steps(p, a, 77, 1713, 10, 15))
+
+    def test_checkpoints_only_add_host_cost(self):
+        p = self.control
+        src = p["cases"]["kv2_1024"]
+        base = with_rsp(policy(p, src, grouped=True, saving=10), priority=True)
+        orig = witness(p, base, 77)["service_ms"]
+        case, n = interleave(p, src, 77, 10, 16, 112)
+        tiled = witness(p, case, 77)["service_ms"]
+        self.assertEqual(n, 24*2*2*4)
+        self.assertAlmostEqual(tiled["cpu"]-orig["cpu"], n*112*1000/p["tick_hz"])
+        for key in ("pi", "rsp"):
+            self.assertEqual(tiled[key], orig[key])
