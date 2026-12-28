@@ -41,6 +41,7 @@ SOURCES = {
     "v6_consumer_pi_log": "scripts/v6_consumer_pi_log.py",
     "v6_consumer_stream_log": "scripts/v6_consumer_stream_log.py",
     "v6_bank_pi_log": "scripts/v6_bank_pi_log.py",
+    "v6_scale_real_log": "scripts/v6_scale_real_log.py",
     "v6_head_stream_log": "scripts/v6_head_stream_log.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",

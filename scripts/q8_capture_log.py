@@ -30,6 +30,7 @@ import v6_consumer_log  # noqa: E402
 import v6_consumer_pi_log  # noqa: E402
 import v6_consumer_stream_log  # noqa: E402
 import v6_bank_pi_log  # noqa: E402
+import v6_scale_real_log  # noqa: E402
 import v6_head_stream_log  # noqa: E402
 import q8_window_log  # noqa: E402
 import q8_handoff_log  # noqa: E402
@@ -50,6 +51,7 @@ TERMINALS = {
     "v6-consumer-count": v6_consumer_pi_log.COUNT_END,
     "v6-consumer-stream": v6_consumer_stream_log.END,
     "v6-bank-pi": v6_bank_pi_log.END,
+    "v6-scale-real": v6_scale_real_log.END,
     "v6-head-stream": v6_head_stream_log.END,
     "v6-head-bounded": v6_head_stream_log.END,
     "v6-head-scales": v6_head_stream_log.SCALES_END,
@@ -159,7 +161,7 @@ TERMINALS = {
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
-            "SUBMIT,", "ATTN,", "V6C,", "V6P,", "V6S,", "V6H,", "V6B,")
+            "SUBMIT,", "ATTN,", "V6C,", "V6P,", "V6S,", "V6H,", "V6B,", "V6Q,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -283,6 +285,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_consumer_stream_log.verify(relevant)
     if fixture == "v6-bank-pi":
         return v6_bank_pi_log.verify(relevant)
+    if fixture == "v6-scale-real":
+        return v6_scale_real_log.verify(relevant)
     if fixture in ("v6-head-stream", "v6-head-bounded"):
         return v6_head_stream_log.verify(relevant, bounded=fixture == "v6-head-bounded")
     if fixture == "v6-head-scales":

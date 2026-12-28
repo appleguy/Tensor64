@@ -19,14 +19,14 @@ DMEM = {
 read = partial(parse, prefix="V6S")
 
 
-def placement(rows, kind):
+def placement(rows, kind, *, prefix="V6S", placements=DMEM):
     row = rows.popleft().split(",") if rows else []
     parsed = fields(row[2:])
-    if (row[:2] != ["V6S", "DMEM"] or parsed.pop("kind", None) != kind
+    if (row[:2] != [prefix, "DMEM"] or parsed.pop("kind", None) != kind
             or set(parsed) != set(DMEM_FIELDS)):
-        raise ValueError("missing or malformed V6S placement")
+        raise ValueError(f"missing or malformed {prefix} placement")
     result = {k:uint(v, 32) for k,v in parsed.items()}
-    if tuple(result[k] for k in DMEM_FIELDS) != DMEM[kind]:
+    if tuple(result[k] for k in DMEM_FIELDS) != placements[kind]:
         raise ValueError(f"unexpected DMEM placement for {kind}")
     return result
 
