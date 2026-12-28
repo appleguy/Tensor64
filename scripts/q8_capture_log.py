@@ -64,6 +64,7 @@ TERMINALS = {
     "sol5-submit": sol5_submit_log.END,
     "v6-attention": v6_attention_log.END,
     "v6-attention-append": v6_attention_append_log.END,
+    "v6-attention-tiles": v6_attention_append_log.TILES_END,
     "v6-position-append": v6_position_append_log.END,
     "v6-consumer": v6_consumer_log.END,
     "v6-consumer-pi": v6_consumer_pi_log.END,
@@ -203,7 +204,8 @@ TERMINALS = {
 }
 PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
             "PI,", "SDOV,", "MIX,", "PROJ,", "JOINT,", "PLACE,", "WIDE,", "COMB,", "CROSS,", "ISSUE,",
-            "SUBMIT,", "ATTN,", "V6KA,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,", "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
+            "SUBMIT,", "ATTN,", "V6KA,", "V6KT,", "V6PA,", "V6C,", "V6P,", "V6S,", "V6H,", "V6HS,",
+            "V6B,", "V6Q,", "V6M,", "V6X,", "V6HP,", "V6D,",
             "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VP,", "V6R,", "V6A,", "V6AD,", "HAC,", "V6E,", "V6L,", "V6J,",
             "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
@@ -357,6 +359,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return v6_attention_log.verify(relevant)
     if fixture == "v6-attention-append":
         return v6_attention_append_log.verify(relevant)
+    if fixture == "v6-attention-tiles":
+        return v6_attention_append_log.verify_tiles(relevant)
     if fixture == "v6-position-append":
         return v6_position_append_log.verify(relevant)
     if fixture == "v6-consumer":
