@@ -286,6 +286,7 @@ def main():
                                             "span", "span-choice", "span-front", "span-short"),
                         default="visitor32")
     codec = parser.add_mutually_exclusive_group()
+    codec.add_argument("--bare", action="store_true", help="Only the request and an LF on Broad64")
     codec.add_argument("--lexical-w4", action="store_true")
     codec.add_argument("--lexical-w8", action="store_true")
     codec.add_argument("--binding-suffix", type=Path, metavar="SAVED",
@@ -298,6 +299,8 @@ def main():
     mode.add_argument("--check-cpu", action="store_true")
     mode.add_argument("--out", type=Path)
     args = parser.parse_args()
+    if args.bare and args.panel != "broad64":
+        parser.error("--bare applies only to Broad64")
     if args.binding_suffix and (args.arm, args.step, args.panel) != ("s6-deep32", 8192, "attention"):
         parser.error("Use --binding-suffix with the 8192 S6 attention panel")
     if args.span_cache and (args.arm, args.step, args.panel) != ("s5-lex32", 8192, "span"):
@@ -350,8 +353,8 @@ def main():
         token_bytes = read("flux", str(TOKENIZER))
         vocab = SimpleNamespace(size=4100, pad=0, bos=1, eos=2, lf=201)
     native = module("native_lm_eval", "pkg-launch/experiments/native_lm_eval.py",
-                    "091c7d4e858bbe74a6b4d05c318d064cab52f952503d9b7b5f733de6dc6e34ff",
-                    "1b536337d60ad7aec6cd09f9c346170ae9950c9a")
+                    "9c06c20f9c9e0885199b55d05dfe212ec3a64c8c34d74d3f57da54e9dee8dd1a",
+                    "581427ecb131918c6ce3016b5d1415530e90bcaf")
     tok = Tokenizer.from_str(verify(token_bytes, token_sha).decode())
     if (model.CONTEXT != 512 or tok.get_vocab_size() != vocab.size
             or tok.decode([vocab.lf], skip_special_tokens=False) != "\n"):
@@ -393,7 +396,7 @@ def main():
             print(args.arm, state["progress"], "ARC likelihood preflight", scores)
             return
     elif args.panel == "broad64":
-        requests = native.broad_requests(verify(read("studio", BROAD64), BROAD_SHA))
+        requests = native.broad_requests(verify(read("studio", BROAD64), BROAD_SHA), bare=args.bare)
         if args.check_cpu:
             prompts = [lm.tok_encode(prompt) for prompt in requests.values()]
     elif args.panel == "english":
@@ -460,7 +463,10 @@ def main():
         # Use the native 512-token context and unchanged harness defaults.
         save(args.out, "full", {"tensor64": meta}, native.stock_arc(lm), default=str)
     elif args.panel == "broad64":
-        save(args.out, "broad64", dict(meta, panel_sha256=BROAD_SHA), native.broad_answers(lm, requests))
+        if args.bare:
+            meta["interface"] = "base_request_lf"
+        save(args.out, "broad64-bare" if args.bare else "broad64",
+             dict(meta, panel_sha256=BROAD_SHA), native.broad_answers(lm, requests))
     elif args.panel == "english":
         save(args.out, "bpb", meta, dict(held_sha256=HELD, **scorer.likelihood(lm, records)))
         for name, texts in panels.items():
