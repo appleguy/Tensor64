@@ -5,7 +5,10 @@ from urllib.parse import unquote_to_bytes
 
 
 BUILD = "f8fc23e7"
+PATHS_BUILD = "1513a2dc"
+DIRECTORIES = ("/", "/T64", "/Tensor64", "/t64n1", "/TinyBrain", "/Haidass")
 TARGET = 239386336
+MODEL_SIZES = (TARGET, 408867040, 238510816)
 SECTOR = 512
 MAX_FILES = 32
 MAX_EXTENTS = 64
@@ -35,7 +38,7 @@ def _read(rows, tag, keys):
     return result
 
 
-def _name(rows, entry):
+def _name(rows, entry, paths):
     chunks = [entry["name"]]
     while rows and rows[0].startswith("T64INV,NAME,"):
         row = _read(rows, "NAME", "id part text")
@@ -48,11 +51,13 @@ def _name(rows, entry):
     encoded = "".join(chunks)
     raw = unquote_to_bytes(encoded)
     stem, _, extension = raw.rpartition(b".")
-    if (not stem or len(raw) > 255 or extension.lower() not in (b"gguf", b"ggu")
+    named = bool(stem) and extension.lower() in (b"gguf", b"ggu")
+    if (not raw or raw in (b".", b"..") or len(raw) > 255
+            or not (named or (paths and entry["bytes"] in MODEL_SIZES))
             or any(c < 32 or c in b"/\\" for c in raw)):
         raise ValueError("expected a /T64 model basename")
     # FF_LFN_UNICODE=2. A .GGU short name may hide a .GGUF long name.
-    kind = "gguf" if extension.lower() == b"gguf" else "ggu_candidate"
+    kind = ("gguf" if extension.lower() == b"gguf" else "ggu_candidate") if named else "size_match"
     entry.update(name=raw.decode("utf-8"), name_encoded=encoded, name_kind=kind)
 
 
@@ -65,11 +70,11 @@ def _span(fs, lba, sectors):
     return first, limit
 
 
-def _file(rows, index, fs, spans):
+def _file(rows, index, fs, spans, paths):
     entry = _read(rows, "FILE", "id name bytes")
     if entry["id"] != index or index >= MAX_FILES:
         raise ValueError("unexpected T64INV file index")
-    _name(rows, entry)
+    _name(rows, entry, paths)
     extents = []
     while rows and rows[0].startswith("T64INV,EXT,"):
         e = _read(rows, "EXT", "id i lba sectors")
@@ -94,11 +99,11 @@ def _file(rows, index, fs, spans):
     return entry
 
 
-def verify(lines, *, rejected=False):
+def verify(lines, *, rejected=False, paths=False):
     """A failed inventory can identify a dismounted, released guest for idle only."""
     rows = deque(lines)
     begin = _read(rows, "BEGIN", "build target")
-    if begin != dict(build=BUILD, target=TARGET):
+    if begin != dict(build=PATHS_BUILD if paths else BUILD, target=TARGET):
         raise ValueError("wrong T64INV build or target")
     fs = _read(rows, "FS", "rc type spc sector clusters vol heap")
     spc = fs["spc"]
@@ -108,14 +113,35 @@ def verify(lines, *, rejected=False):
                  or (fs["type"] == 4 and 0 < fs["clusters"] <= 0xfffffff5 and spc <= 65536))
     geometry = (not fs["rc"] and supported and spc and not spc & (spc - 1)
                 and fs["heap"] > fs["vol"] and fs["heap"] + fs["clusters"] * spc <= 1 << 32)
-    files, spans = [], []
-    while rows and rows[0].startswith("T64INV,FILE,"):
-        if fs["rc"] or not spc:
-            raise ValueError("file list without a mounted volume")
-        files.append(_file(rows, len(files), fs, spans))
+    files, spans, directories = [], [], []
+    for i, path in enumerate(DIRECTORIES if paths else ("/T64",)):
+        if fs["rc"]:
+            break
+        first = len(files)
+        while rows and rows[0].startswith("T64INV,FILE,"):
+            if not spc:
+                raise ValueError("file list without a mounted volume")
+            entry = _file(rows, len(files), fs, spans, paths)
+            if paths:
+                if not i and not entry["name"].lower().startswith(
+                        ("tb360", "tinybrain", "t64", "tensor64", "haidass")):
+                    raise ValueError("unexpected root candidate")
+                entry["path"] = path.rstrip("/") + "/" + entry["name"]
+            files.append(entry)
+        if paths:
+            record = _read(rows, "DIR", "id present first count rc")
+            if (record["id"] != i or record["first"] != first or record["count"] != len(files)-first
+                    or record["rc"] > 19 or record["present"] > 1
+                    or (not record["present"] and (record["count"] or (not i and not record["rc"])))):
+                raise ValueError("inconsistent project directory listing")
+            directories.append(dict(record, path=path))
+            if record["rc"]:
+                break
     free = _read(rows, "FREE", "rc free max lba need fits")
     terminal = rows[0] if rows else None
     end = _read(rows, "END", "list files maps free_rc unmount release denied ok")
+    if paths and not fs["rc"] and end["list"] != directories[-1]["rc"]:
+        raise ValueError("directory failure hidden in terminal")
     failed = sum(f["map"]["rc"] != 0 for f in files)
     ok = int(not (fs["rc"] or end["list"] or failed or free["rc"]))
     if (rows or end["list"] > 19 or free["rc"] > 4 or end != dict(
@@ -147,8 +173,10 @@ def verify(lines, *, rejected=False):
         raise ValueError("failed or incomplete T64INV inventory")
     free.update(free_bytes=free["free"] * cluster_bytes, max_bytes=free["max"] * cluster_bytes)
     exact = sum(f["name_kind"] == "gguf" for f in files)
-    listing = "gguf" if exact else "alias_only" if files else "empty"
+    possible = any(f["name_kind"] == "size_match" for f in files)
+    listing = "gguf" if exact else "size_candidate" if possible else "alias_only" if files else "empty"
     return dict(begin=begin, fs=fs, files=files, free=free, end=end, terminal=terminal,
+                **({"directories": directories} if paths else {}),
                 listing=listing, names_complete=exact == len(files),
                 inventory_usable=True, timing_usable=False)
 
