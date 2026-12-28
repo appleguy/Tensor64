@@ -8,6 +8,7 @@ from .advance import equal_work, edges
 from .rank_order import table_order, boundary, compare, ranges
 from .prefetch import owner, quiet, source_spans, early_slots, landing
 from .landing_frame import reserve
+from .landing_frame_score import claims
 from .. import v6_projection as projection
 from .frame import Window
 from .projection_control import deferred, demand
@@ -84,6 +85,16 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual((full.quiet,full.layer.actions[2][1]),(ticks(10),1))
         self.assertEqual(full.layer.fragments[0][:2],(a,25600))
         self.assertIn((a-26624,26624),[(f[0],f[1]) for f in full.layer.fragments])
+        def observe(late):
+            pi=[dict(rank=4,action=j,cart=b,source=b,size=k,ack=0,seen=0,need=0,
+                     issue=2000,joined=2100) for j,(b,k,*_) in enumerate(full.layer.fragments)]
+            end=ticks(500)+max(0,late)
+            pi[0].update(issue=0,launch=ticks(4),end=ticks(480)+late,joined=end,minimum=2)
+            data=dict(pi=pi,posts=[dict(start=end,end=end+80,action=1)],reads=[dict(start=2400)])
+            result,=claims(data,full)
+            return result
+        self.assertEqual(observe(-30)["slack"],30)
+        self.assertEqual(observe(4)["spill"],4)
         with self.assertRaisesRegex(ValueError,"duplicated"):
             reserve(replace(window,layer=full.layer),0,trace)
         moved[3]=moved[3].replace("25600","52224")

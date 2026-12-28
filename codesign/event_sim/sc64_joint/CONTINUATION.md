@@ -282,4 +282,16 @@ python3 -B -m "$P.budget_frame_score" "$ROOT" "$B" "$OUT"
 
 [budget_frame.py](budget_frame.py) resolves each early 188 or 244 sector job against the original donor endpoint. A scheduled preparation after a miss requires the first HEAD to be pending. [budget_frame_score.py](budget_frame_score.py) checks both the 25-sector and 81-sector returns at the 636 checkpoint, actual PI provenance and ACK, all gate decisions and the complete PI-read recorder. It checks a prior ordinary status read when that read already authorizes an activation. The `step` field includes modeled quiet work and first publications, with fixture markers removed. `exposed` subtracts normalization from the raw early wait. Demand already reflects the move, so add only the raw wait when computing the full clock. Deltas are policy minus the Q4-only reference in 100 MHz clocks unless named Count or bytes.
 
+### Count the reserved PI calls before list publication
+
+The original paired comparison leaves the five lifted Q0 calls inside the scheduled interval between layers. To exercise them as physical transactions in the same fixture and test router overlap, run the following on the stock continuous build.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.landing_frame" "$ROOT" "$B"
+python3 -B -m "$P.landing_frame_score" "$ROOT" "$B" "$OUT"
+```
+
+[landing_frame.py](landing_frame.py) consumes the paired A12 landing archive, verifies every Q/K/V/O piece against its actual 128 KiB page cuts and places the last-consumer Q0 read and W8 call in their original intervals. It admits only the W8-owned piece as a prejoined reservation. Each remaining piece still issues on the body calendar. [landing_frame_score.py](landing_frame_score.py) checks the last PI beat and caller's join time before each list. Q0 must fit the previous consumer including lead and join for a zero spill. W8 must complete by the planned first status check. This tests a scheduled PI source, without a model of CPU caches, RSP contention or destination ownership in RDRAM. All clocks except the plan Count are 100 MHz. The table keeps each hint wall and scheduled interval once. Use `in_front` for the interval between the prior PI join and first list write after fixture markers are removed.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25

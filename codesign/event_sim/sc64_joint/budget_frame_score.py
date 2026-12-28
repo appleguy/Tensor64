@@ -94,7 +94,8 @@ def layer_score(bus,w,tr):
                   early_wait=terminal["visible"]-first["end"],
                   exposed=terminal["visible"]-first["end"]-moved,
                   gap=demand_post["start"]-terminal["visible"],
-                  pre_demand=demand_post["start"]-start,publication=start,
+                  pre_demand=demand_post["start"]-start,publication=start-post["start"],
+                  prepost=post["start"],
                   demand=parts["total"],joined=end["joined"]-start,
                   initial_wait=sum(r["planned"] for r in waits),
                   observed_wait=sum(r["actual"] for r in waits),
@@ -128,7 +129,7 @@ def frame(bus,close,words,windows,after,tr):
                  marker_tail=close["end"]-bus[-1]["close"]["end"]-after,after=after,
                  span=close["end"]-close["first"],planned_count=int(tr["ticks"]))
     stats["planned"]=ticks(stats["planned_count"])
-    stats["step"]=stats["publication"]+stats["joined"]+stats["quiet"]+after
+    stats["step"]=stats["prepost"]+stats["publication"]+stats["joined"]+stats["quiet"]+after
     stats["slip"]=stats["step"]-stats["planned"]
     check(stats["step"]+stats["markers"]+stats["marker_tail"]==stats["span"] and
           stats["trace_dma"]==stats["trace_dat"]==stats["jobs"] and
