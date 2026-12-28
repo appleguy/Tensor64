@@ -1,0 +1,79 @@
+"""Prompt batching must preserve all histories and every last-reader lease."""
+from importlib.util import find_spec
+import json
+import unittest
+
+from .native_klm_curve import live_cost
+from .native_klm_hybrid import priced
+from .native_klm_prefill import inputs, lower, pilot_terms, profile, split, workspace
+
+
+class ChunkTest(unittest.TestCase):
+    def test_prefix_ends_before_overwriting_local_slots(self):
+        self.assertEqual(list(split(51,32)), [(1,32,False), (33,19,True)])
+        self.assertEqual(list(split(98,32))[-3:], [(65,32,False),(97,1,False),(98,1,True)])
+        for length in range(1,129):
+            chunks = list(split(length,16))
+            self.assertEqual(sum(n for _,n,_ in chunks), length)
+            self.assertEqual(sum(last for _,_,last in chunks), 1)
+        self.assertEqual(workspace(False)["stride"], 20480)
+        self.assertEqual(workspace(True)["stride"], 22528)
+
+    def test_pilot_count_includes_sp(self):
+        self.assertEqual(pilot_terms("pilot_shared",8),
+                         dict(pilot_count=72796,pilot_groups=1,pilot_sp_bytes=17728,
+                              pilot_sp_requests=19))
+        p = pilot_terms("pilot_reload",13)
+        self.assertEqual(p["pilot_count"],83704+43014+12385)
+        self.assertEqual(p["pilot_sp_requests"], 3*3+16*13)
+
+
+@unittest.skipUnless(find_spec("onnx"), "install ONNX")
+class ScheduleTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        doc = dict(records=[dict(id="short",prompt_tokens=9,length=4,stop=2,
+                                 reason="eos",token_count=3)])
+        cls.packet = json.loads(json.dumps(inputs(doc)))
+
+    def test_one_row_reproduces_both_outputs(self):
+        for label in ("s5", "fp32_low", "fp32_high"):
+            for clock, launch in (("matched",None), ("dispatch",112)):
+                case = priced(self.packet,label,launch=launch)
+                src = self.packet["cases"]["s5" if label=="s5" else "gdn2"]
+                for pos in (1,51,128):
+                    target = live_cost(case,self.packet["resources"],pos)
+                    for last, value in zip((True,False),target):
+                        result = profile(src,case,clock,pos,1,last,self.packet)
+                        self.assertEqual(result["ticks"],value)
+                        self.assertEqual(result["w8_pi"],(4224*516 if last else 0))
+                        self.assertEqual(result["lexical_pi"],0 if pos==1 else 320)
+
+    def test_chunk_uses_one_slab_and_one_causal_update_per_input(self):
+        case = priced(self.packet,"fp32_low",launch=112)
+        tasks = list(lower(case,1,4,True,repeat=True))
+        by = {t.name:t for t in tasks}
+        self.assertEqual(len(by),len(tasks))
+        attn = next(iter(case["attention"]))
+        self.assertEqual(by[attn+".qk.part0@2"].depends_on,(attn+".av@1",))
+        self.assertEqual(by[attn+".qk.part0"].depends_on,(attn+".av@3",))
+        self.assertEqual(sum(".mixer" in name for name in by),24)
+        mix = next(t.name for t in tasks if t.name.endswith(".mixer"))
+        self.assertEqual(by[mix].depends_on,(mix+"@3",))
+        first = next(t.name.removesuffix(".pi.wire") for t in tasks
+                     if t.name.endswith(".pi.wire") and not t.name.startswith(tuple(case["readout"])))
+        self.assertEqual(by[first+".finish"].depends_on[0], first+".rsp")
+        self.assertEqual(by[first+".rsp.dispatch"].depends_on,(first+".rsp@3",))
+        self.assertTrue(any(first+".finish" in t.depends_on for t in tasks
+                            if t.name.endswith(".pi.issue")))
+        src = self.packet["cases"]["gdn2"]
+        cost = profile(src,case,"dispatch",1,4,True,self.packet)
+        self.assertEqual(cost["lexical_pi"],(0+1+4+8)*40)
+        self.assertEqual(cost["pi_bytes"],44322632-4424+4*4104+13*40)
+        self.assertEqual(cost["dispatches"],4*856+33)
+        self.assertEqual(cost["body_calls"],4*856)
+        self.assertEqual(cost["matrix_reads"],889)
+        self.assertGreater(cost["reservation"],cost["wire"])
+        self.assertEqual(src["allocation"]["free"]["32"],233184)
+        with self.assertRaises(ValueError):
+            list(lower(case,96,2,True,repeat=True))
