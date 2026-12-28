@@ -1,0 +1,120 @@
+"""Price the ordered projection from prejoined Q0/V0 to the O0 fence.
+
+Use only lean cases for elapsed. Each diagnostic PI duration spans the
+caller's open through its post-join clear. The interior LEN-to-join
+interval can contain useful work. It cannot identify physical wire end.
+"""
+from statistics import median
+
+MASK = 2**32 - 1
+PER_MS = 46875
+NBYTES = 16 * 28416 + 3 * 52224
+PAIRS = ((0, 1), (3, 2), (5, 4), (6, 7))
+TERMS = ("open_len", "busy_join_idle", "clear_join_idle", "idle_clear",
+         "qk_work", "v_work", "other")
+
+
+def _check(c, i, arm, diag):
+    if (c["id"] != i or c["arm"] != arm or c["diag"] != int(diag)
+            or (c["qk_mask"], c["v_mask"], c["o_ready"]) != (65535, 15, 1)
+            or c["lens"] != 24 or c["bytes"] != NBYTES
+            or any(c[k] not in range(1 + (arm == "l")) for k in ("v1_hit", "v3_hit"))
+            or not 0 < c["total"] == ((c["end"] - c["start"]) & MASK) < 2**31
+            or c["check"] != dict(id=i, raw_bad=0, qk_bad=0, v_bad=0, bytes_bad=0,
+                                  guard_bad=0, dmem_bad=0, ok=1)
+            or [len(c[k]) for k in ("pi", "qk", "v")] != ([24, 16, 4] if diag else [0]*3)):
+        raise ValueError(f"inconsistent projection {i}")
+
+
+def diagnostic(case):
+    def tick(value):
+        return (value - case["start"]) & MASK
+
+    parts = dict.fromkeys(TERMS, 0)
+    transfers, qks, values = [], [], []
+    seen = set()
+    last = 0
+    for seq, raw in enumerate(case["pi"]):
+        a, b, c, d, e = (tick(raw[k]) for k in ("open", "len", "join", "idle", "clear"))
+        band = raw["band"]
+        if (not last <= a < b < c < d < e <= case["total"] or raw["seq"] != seq
+                or raw["wr"] + 1 != raw["bytes"] or raw["status"] & 4):
+            raise ValueError("impossible PI diagnostic")
+        last = e
+        busy = bool(raw["status"] & 3)
+        parts["open_len"] += b-a
+        parts["busy_join_idle" if busy else "clear_join_idle"] += d-c
+        parts["idle_clear"] += e-d
+        lines = 0 if band in seen else (3264 if 16 <= band < 20 else 48)
+        seen.add(band)
+        transfers.append(dict(seq=seq, band=band, offset=raw["off"], size=raw["bytes"],
+                              src=raw["src"], dst=raw["dst"], ready=raw["ready"],
+                              open=a, length_at=b, join=c, idle=d, clear=e,
+                              busy=int(busy), cache_lines=lines))
+    if (sum(p["size"] for p in transfers) != NBYTES or seen != set(range(1, 21)) - {16}
+            or sum(p["ready"] for p in transfers) != 19):
+        raise ValueError("wrong projection payload or incomplete band")
+    for i, raw in enumerate(case["qk"] + case["v"]):
+        start, end = tick(raw["lo"]), tick(raw["hi"])
+        work = end-start if i < 16 else raw["work"]
+        if not (raw["band"] == i and start < end <= case["total"] and 0 < work <= end-start):
+            raise ValueError("invalid projection consumer")
+        (qks if i < 16 else values).append(dict(band=i, start=start, end=end, work=work))
+        parts["qk_work" if i < 16 else "v_work"] += work
+    parts["other"] = case["total"] - sum(parts.values())
+    if parts["other"] < 0:
+        raise ValueError("overlapping diagnostic attribution")
+    return dict(id=case["id"], total=case["total"], pi=transfers, qk=qks, v=values,
+                parts=parts, busy_joins=sum(p["busy"] for p in transfers),
+                lines=sum(p["cache_lines"] for p in transfers))
+
+
+def _compare(cases, pairs, name, metrics):
+    row = []
+    for left, right in pairs:
+        a, b = cases[left], cases[right]
+        row.append(dict(ids=[left, right], saved=a["total"] - b["total"]))
+    values = [p["saved"] for p in row]
+    for key, value in dict(saved=median(values), saved_ms=median(values)/PER_MS,
+                           wins=sum(x > 0 for x in values), losses=sum(x < 0 for x in values),
+                           saved_min=min(values), saved_max=max(values),
+                           saved_after_first=median(values[1:])).items():
+        metrics[name + "_" + key] = value
+    return row
+
+
+def panel(r):
+    cases = r["cases"]
+    if (r["terminal"] != "V6QT,END,mode=image_c,cases=10,errors=0,restored=1"
+            or not r.get("timing_usable") or len(cases) != 10
+            or r["diagnostic_ids"] != [8, 9] or r["measured_ids"] != list(range(8))):
+        raise ValueError("expected full physical V6QT capture")
+    for i, arm in enumerate("lttltlltlt"):
+        _check(cases[i], i, arm, i >= 8)
+    profiles = {"l": (0, 3, 5, 6, 8), "t": (1, 2, 4, 7, 9)}
+    metrics = dict(bytes=NBYTES, lens=24)
+    pairs = {"l_t": _compare(cases, PAIRS, "l_t", metrics)}
+    diag = {}
+    for arm, indices in profiles.items():
+        rows = [cases[i] for i in indices[:-1]]
+        diag[arm] = d = diagnostic(cases[indices[-1]])
+        lean = median(c["total"] for c in rows)
+        terms = dict(total=lean, ms=lean/PER_MS, diag_total=d["total"],
+                     diag_minus_lean=d["total"]-lean, diag_busy=d["busy_joins"],
+                     cache_lines=d["lines"], v1_hits=sum(c["v1_hit"] for c in rows),
+                     v3_hits=sum(c["v3_hit"] for c in rows))
+        metrics.update({arm+"_"+k: v for k, v in terms.items()})
+        metrics.update({arm+"_diag_"+k: v for k, v in d["parts"].items()})
+    for a, b in (name.split("_") for name in pairs):
+        x, y = diag[a], diag[b]
+        for k in TERMS:
+            metrics[f"{a}_{b}_diag_{k}"] = x["parts"][k] - y["parts"][k]
+        metrics[f"{a}_{b}_diag_total"] = x["total"] - y["total"]
+    lean = [{k: c[k] for k in ("id", "arm", "total", "v1_hit", "v3_hit")}
+            for c in cases if not c["diag"]]
+    return dict(metrics=metrics, pairs=pairs, lean=lean, diag=diag,
+                scope="Q0 and V0 joined to Q,K,V outputs stored and O0 joined. Synthetic layer 3. "
+                      "Diagnostics are separate observations. Busy join to idle bounds the wait.")
+
+
+# Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.24.219

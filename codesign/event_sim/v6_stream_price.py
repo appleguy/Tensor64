@@ -12,6 +12,7 @@ import sys
 HZ = 46875000
 C = HZ / 1000
 PINS = {
+    "v6-qkv-train": "492df3f2fefc1cca837201069f13a3dcf7c6e3aedd47d32752dbcec4166dfbf2",
     "v6-logical-order": "8e131d6138aff9ff317856e2a39b0388eb9f1c137405cb1e2c8ec24d05c91217",
     "v6-rank-transition": "2fe90e449b4d44dfdc54d39ddf932191dd35f87b52e348b9ba3af17d89fa88f1",
     "v6-hint-landing": "573b694c0ad1b5aa460d39bcc94977fa3d4b1c39d8e15d09c9f20e96b1509d02",
@@ -1162,7 +1163,10 @@ def activation_panel(r):
 
 def score(receipt):
     mode,r=validated(receipt)
-    if mode=="v6-hint-landing":
+    if mode=="v6-qkv-train":
+        from .v6_qkv_price import panel
+        result=panel(r)
+    elif mode=="v6-hint-landing":
         result=hint_landing(r)
     elif mode=="v6-activation-carry":
         result=activation_panel(r)
