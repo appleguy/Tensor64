@@ -43,8 +43,10 @@ def source(fpga,option):
     parts=[p.read_text() for p in sorted((rtl/"serv").glob("*.v"))]
     parts.extend((wrapper(reference,"original_ram"),wrapper(target,"candidate_ram")))
     bench=Path(__file__).with_name("word_ram_tb.sv").read_text()
-    if option == "word-adjacent-decode":
+    if option in ("word-adjacent-decode", "word-bytes-decode"):
         parts.append("`define CHECK_OTHER_WORD")
+    if option == "word-bytes-decode":
+        parts.append("`define CHECK_REQUEST_WRITE")
     parts.append(bench.replace("// LOCAL_CORE",core))
     check(not any("$readmem" in x for x in parts),"fixture must use only generated words")
     return "\n".join(parts)
@@ -60,10 +62,11 @@ def run(fpga,build,option):
     check(metrics["stores"]==512*16 and metrics["reads"]==metrics["stores"] and
           all(metrics[k]==n for k,n in dict(sw=32,sh=64,sb=128,lw=224,reboots=1).items()),
           "missing test cases")
-    if option == "word-adjacent-decode":
+    if option in ("word-adjacent-decode", "word-bytes-decode"):
         probe, = records(text, "SEPARATE", ["other_word_reads"])
-        check(probe["other_word_reads"] == metrics["stores"] + sum(metrics[x] for x in ("sw", "sh", "sb")),
-              "unused read port not exercised")
+        edges = 2 if option == "word-bytes-decode" else 1
+        total = metrics["stores"] + sum(metrics[x] for x in ("sw", "sh", "sb"))
+        check(probe["other_word_reads"] == edges * total, "unused read port not exercised")
         metrics.update(probe)
     return dict(metrics=metrics,option=option)
 

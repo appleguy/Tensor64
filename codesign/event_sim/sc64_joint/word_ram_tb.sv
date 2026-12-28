@@ -37,6 +37,10 @@ module tb_ram;
         ma=32'h80000000+idx*4;md=1;mw=write;msel=mask;mdata=v;
         tick();
         if (dack!==1 || dbus_ack!==1) $fatal(1,"missing ACK");
+`ifdef CHECK_REQUEST_WRITE
+        if (write && gold.ram[idx]!==trial.ram[idx])
+            $fatal(1,"different memory after request at %d mask=%h",idx,mask);
+`endif
         if (!write && (dr!==expected[idx] || dbus_rdata!==expected[idx]))
             $fatal(1,"wrong read at %d mask=%h",idx,mask);
         tick();md=0;
