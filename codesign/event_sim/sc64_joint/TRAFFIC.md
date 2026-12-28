@@ -76,4 +76,42 @@ python3 -B -m codesign.event_sim.sc64_joint.signed_boundary "$PRIOR/events.json"
 
 [The reducer](signed_boundary.py) follows the fixed SD sources and cart destinations through all 192 rank starts. It compares launch and join to the second commit separately from guest observation. No command length or guest timing changes in this analysis.
 
+## Ordinary SC64 reads and staged payloads
+
+Use [the firmware-shaped master](firmware_read.svh) with the original Image C top. This exercises explicit SPI register writes and status polls on the chip model. It does not run a software image. The master asserts that every transfer bypasses the descriptor collector. Use a fresh directory for generation. Compile and run the commands below on the native build machine, using the build and scratch convention in [README](README.md).
+
+```sh
+python3 -B codesign/event_sim/sc64_joint/build.py "$FPGA" "$BUILD" --generate-only --firmware-read
+
+# Run in BUILD on the native build host
+export TMPDIR="$PWD"
+make -f Vtb_chip.mk -j4
+./Vtb_chip +FWREAD +LIMIT=240000000 +DIGEST=/dev/null +FWLAT=10000 +FWREPS=4 > nominal.log 2>&1
+```
+
+The nominal runner matches the 24 schema 1 cases plus seven controls, including two bad final CRCs followed by clean retries. Repeat with `+FWREPS=1 +FWALL` for the complete width catalog, setting all three parameters as listed. Leave `+FWALL` off for the nominal case. These two modes use an identical conservative PI bus as a data oracle. Only compare SD times in them.
+
+| Log | FWLAT | FWCLK | FWGAP |
+|---|---:|---:|---:|
+| base.log | 10000 | 3 | 10 |
+| low.log | 1000 | 3 | 10 |
+| high.log | 20000 | 3 | 10 |
+| slow.log | 5000 | 2 | 10 |
+| gaps.log | 10000 | 3 | 1024 |
+
+The profile mode matches all 90 schema 2 cases, including both orders and offsets. Source halfwords derive from the synthetic card. A direct DMA starts at `0x1ffe0000` per 16-sector chunk. Both staged transfers start at `0x12000000`. FAST PIO entry and exit occur at stock timing. The fixture samples payload data 1 ns before each modeled rising edge of /RD. It records the low five bits at FAST exit. Pauses are in PI clocks and occur between 128-byte groups. The pause models service cost, without an RCP or RDRAM model.
+
+```sh
+./Vtb_chip +FWREAD +LIMIT=360000000 +DIGEST=/dev/null +FWLAT=10000 +FWREPS=2 +FWTRIPLE +FWPAUSE=0  > payload0.log 2>&1
+./Vtb_chip +FWREAD +LIMIT=360000000 +DIGEST=/dev/null +FWLAT=10000 +FWREPS=2 +FWTRIPLE +FWPAUSE=28 > payload28.log 2>&1
+
+# From the repository root
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.firmware_read" "$BUILD" "$OUT/nominal.json"
+python3 -B -m "$P.firmware_read" "$BUILD" "$OUT/catalog.json" --score "$B18_SCORE"
+python3 -B -m "$P.firmware_pi" "$BUILD" "$NATIVE_PROFILE_LOG" "$OUT/profile.json"
+```
+
+`B18_SCORE` must contain the original native histogram, including the 15 positive request sizes and transfer totals. `NATIVE_PROFILE_LOG` is an existing schema 2 guest capture accepted by [the shared reader](../../../scripts/tinybrain_staging_log.py). The [PI reduction](firmware_pi.py) compares the two staged pin spans to their respective guest wait intervals. It does not fit the direct PI component to a timer. The [SD reduction](firmware_read.py) tracks DAT and DMA completion, accepted writes, final storage edge and observed SPI status separately. SD window and PI pin times use 100 MHz ticks. Guest times use 46.875 MHz Count. None of the simulation commands accesses hardware.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
