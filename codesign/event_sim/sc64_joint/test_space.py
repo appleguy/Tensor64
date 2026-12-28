@@ -277,6 +277,16 @@ class TestSpace(unittest.TestCase):
             self.assertEqual(output_pins(net.replace("[24]", "[25]")), [])
             self.assertEqual(output_pins(net.replace("DO15", "DI15")), [])
 
+    def test_byte_array_geometry_and_pin_order(self):
+        from .word_init import BYTES, geometry, output_pins
+        rows = [f"-Contains EBR {name}:  TYPE= PDPW8KC,  Width= 8,  Depth_R= 512,"
+                for name in BYTES]
+        self.assertEqual(geometry("\n".join(rows)), (BYTES, dict.fromkeys(range(4), 8)))
+        with self.assertRaisesRegex(ValueError, "geometry"):
+            geometry("\n".join(rows[:-1]))
+        net = '(net (rename ram_output_31 "ram_output[31]") (joined\n (portRef DO16 (instanceRef ram_3_ram_3_0_0)))'
+        self.assertEqual(output_pins(net, BYTES), [(31, 3, 16)])
+
     def test_hold_cell_counter_ignores_routes_and_other_memory(self):
         from .word_init import output_registers
         self.assertEqual(output_registers("""
