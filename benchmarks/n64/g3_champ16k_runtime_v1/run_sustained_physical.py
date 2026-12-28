@@ -122,6 +122,10 @@ def main():
     ap.add_argument('--edge-timer', choices=('off','on'), help='SRAM boot control for an edge-trace ROM')
     ap.add_argument('--edge-capture', choices=('off','on'), default='on', help='gate edge observations in an edge-trace ROM')
     a = ap.parse_args()
+    if not a.dry_run:
+        ap.error('legacy G3 sustained requires 256 positions and is PC-only. '
+                 'Physical console models require 128 total positions. '
+                 'Use --dry-run for offline preflight.')
     build, out = a.build.resolve(), a.output.resolve()
     meta = json.loads((build/'manifest.json').read_text())
     synthetic = meta.get('g3_runtime', {}).get('synthetic', True)

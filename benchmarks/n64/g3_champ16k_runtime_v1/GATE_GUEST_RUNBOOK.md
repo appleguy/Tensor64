@@ -1,4 +1,12 @@
-# Gate-guest build and console run (trained export, T75 sampler)
+# Historical G3 gate-guest recipe (trained export, T75 sampler)
+
+**PC only.** The retained sustained build requires `--ctx 256` with a
+128-token prompt and 128 output records. Current console model tests and
+deployment require a built capacity of 128 positions total, including the fully
+formatted prompt, special tokens and generated reply. Preserve the 256-position
+recipe for host and Ares replay. Substituting `--ctx 128` would violate the legacy
+builder contract. The physical runner accepts `--dry-run` for offline preflight
+and rejects live execution before acquiring a console session.
 
 Recipe behind `working/t64_gate_guest_fast_dev_g1-*/` (Tensor64-Private). Verified against
 `scripts/build_g3_stream_decoder_v1.py`, `run_sustained_physical.py --help`, and the retained
@@ -62,7 +70,9 @@ bank file as `rows` in the sustained build). Its stdout lines (`idx in out crc*5
 the lane used is not in any tracked script; if the replay output does not match that 7-column format,
 ask whoever owns `stage_t75.host()` before trusting a comparison.
 
-## 3b. Put a new bank on the SD card (verified 2026-11-12, b-vi34)
+## 3b. Historical SD bank preparation (2026-11-12, b-vi34)
+
+The following records the original device procedure for provenance only.
 
 Under `sc64_session`: upload a status-marked `sd_release` ROM (build `sd_release/` with
 `make BUILD_DIR=...`), run `sc64deployer debug` until `G3_SD_RELEASE,init=0,release=0,reopen=0`, then
@@ -72,7 +82,11 @@ about console power: feed `y` on stdin or it hangs. Next build `sd_file_verify/`
 `G3_SD_EXTENT` lines into `bank_extents.json`; those extents feed `--g3-sd-extents` in step 1.
 Use `--g3-sustained --g3-physical --g3-t75` (NOT `--g3-sustained-host`, which gives a ROM with no extents and greedy-q6).
 
-## 4. Console run (through sc64_session only)
+## 4. Historical console invocation (archived)
+
+This command records the original invocation. For PC preflight, add `--dry-run`
+and `--hold-timeout 2100` to satisfy the retained timeout validation, and provide
+the retained local artifacts. Use sections 2 and 3 for replay.
 
 ```sh
 python3 benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py \
@@ -92,7 +106,7 @@ The ROM must carry `T64STATUS1` (guard `require_rom_status`); builds from this s
   `sol11_bank.bin` hash differs, so re-derive `bank_extents.json` and the bank sha256.
 - Chat-template prompt: only the 128 ids matter to the builder; the template is applied by the tokenizer upstream.
 
-## SD input-row card image (G3_INPUT_SD, --g3-rows-on-sd)
+## Historical SD input-row layout (G3_INPUT_SD, --g3-rows-on-sd)
 Raw sectors, no filesystem: sol11 bank at LBA 8192 (SD_BASE), g3_rows at LBA 1048576 (G3_SD_ROWS_LBA), row r at byte r*ROW_BYTES (D640 340 B, D512 272 B; rows straddle sectors).
 Rows file: `<build>/build/obj/g3_rows_sd_lba.bin`. Image: `python3 sd_rows_card.py image ROWS OUT.img [--bank sol11_bank.bin]` (sparse, byte 0 = LBA 0), verify with `sd_rows_card.py verify ROWS OUT.img`.
-Physical card (whole disk id from `diskutil list external physical`; unmount first): `sudo python3 sd_rows_card.py device ROWS /dev/rdiskN --yes [--bank BANK]`, then `sudo python3 sd_rows_card.py verify ROWS /dev/rdiskN`. Writes only the bank/rows sectors; a card holding the SC64 ExFAT partition keeps its filesystem only if those LBAs are outside it, so use a card dedicated to this layout.
+Use a local image for archival replay. The original physical setup used a dedicated raw-sector layout.
