@@ -18,6 +18,7 @@ from pathlib import Path
 from . import v6_broad_experts as broad, v6_packed_replay as p
 from . import v6_resource_limits as joined, v6_resource_run as runner
 from . import v6_projection as projection, v6_trace
+from .v6_pi_lookahead import ExpertPrep
 from .v6_schedule import LAYERS, SECTOR, MS
 
 POLICIES = ("fixed", "one", "two", "short1", "short2", "round", "front", "all")
@@ -37,6 +38,7 @@ FUSED=("fused","aligned-fused",*p.v6c.STAGED)
 WIDE=("wide","wide3","wide4","tablewide","aligned","fused","aligned-fused",*p.v6c.STAGED)
 SLAB=256
 POOL=p.px.SLATE
+PREP_CASES={"posted611":"stage611","eager611":"stage611"}
 
 
 def pieces(layer,key,start,stop,lazy,edges=WARM):
@@ -229,6 +231,7 @@ def issue(layer,cursor,valid,lazy,slate):
 
 
 def release_for(case):
+    case=PREP_CASES.get(case,case)
     if case in p.v6c.STAGED:
         return case
     return "taper888-fused" if case in FUSED else RELEASE
@@ -265,11 +268,25 @@ def hint_parts(panel,price):
     return parts
 
 
-def new_engine(physical,donor,detail,release=RELEASE):
+def prep_plan(setup,case):
+    """Schedule exactly the same measured input and image costs as layer_price."""
+    if case not in PREP_CASES:
+        return None,0
+    active=setup["stream_panel"]["details"]
+    gate=active["gate4"]["prep"]
+    signed=setup["signed_panel"]["details"]["dn6/signed"]["prep"]
+    early=gate["act"] if case=="eager611" else 0
+    plans={down:ExpertPrep(normalized=gate["act"]-early,q4_setup=gate["setup"],
+                           down_activation=dn["act"],q6_setup=dn["setup"] if down==420 else None)
+           for down,dn in ((288,active["dn4"]["prep"]),(420,signed))}
+    return plans.__getitem__,early
+
+
+def new_engine(physical,donor,detail,release=RELEASE,prep=None):
     p.STATE=dict(donors=physical["donors"],range_ledger=physical["range_ledger"])
     clock=broad.bank_prices(physical["active"],"signed-d",signed=physical["signed"])
     return p.engine(donor,0,111,"long","native",-1,consumer=clock,detail=detail,
-                    native=True,release=release)
+                    native=True,release=release,prep=prep)
 
 
 def same_layer(row,ref):
@@ -285,11 +302,13 @@ def visits(case,donor,names):
     base=data["archive"][ARM.format(donor)]
     prior=data["owner"]
     lazy=prior[1]
+    prep,early_act=prep_plan(data["decode"],case)
+    case=PREP_CASES.get(case,case)
     policy=release_for(case)
     # Layer zero retains the original single-page job cuts. Its temporary
     # homes need not be adjacent, so do not extend their byte frontiers.
     first_release="taper888-fused" if case in p.v6c.STAGED else policy
-    engines={r:(new_engine(data["physical"],donor,False,r),new_engine(data["physical"],donor,True,r))
+    engines={r:(new_engine(data["physical"],donor,False,r,prep),new_engine(data["physical"],donor,True,r,prep))
              for r in {first_release,policy}}
     totals,rows,trace=Counter(),[],[]
     for name in names:
@@ -346,6 +365,11 @@ def visits(case,donor,names):
                     prediction_count=data["cost"] if early_k else 0,
                     prediction_parts=data.get("hint_parts",()) if early_k else (),
                     demand_sector_edges=[p.v6c.demand_edges(down,111,d,r,bound)[0] for r,d in enumerate(depths)])
+                if prep is not None:
+                    plan=prep(down)
+                    row.update(early_activation=early_act,
+                               embedded_prep=plan.normalized+4*plan.down_activation+plan.q4_setup+
+                                   (3*plan.q4_setup+4*plan.q6_setup if plan.q6_setup is not None else 0))
                 if (sum(fields[k] for k in p.TERMS)!=elapsed or last!=ref["terminal_window"]
                         or fields["pi_bytes"]!=ref["components"]["pi_bytes"]):
                     raise ValueError("different terminal, PI payload or unbalanced clock")
@@ -491,7 +515,7 @@ def main():
     ap=ArgumentParser(description=__doc__)
     ap.add_argument("root",type=Path)
     ap.add_argument("reader",choices=("body","a12"))
-    ap.add_argument("--policies",nargs="+",choices=POLICIES+WIDE,default=POLICIES)
+    ap.add_argument("--policies",nargs="+",choices=POLICIES+WIDE+tuple(PREP_CASES),default=POLICIES)
     ap.add_argument("--cost",type=int,required=True,help="extra Count per hint, serialized")
     ap.add_argument("--folded",action="store_true",help="folded W8 prefetch hints, actual router unchanged")
     ap.add_argument("--panel4",action="store_true",help="charge cold packed FP32 post-attention router")

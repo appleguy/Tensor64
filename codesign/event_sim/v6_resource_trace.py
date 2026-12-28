@@ -52,6 +52,13 @@ def detail(layer,row,offset,spans,waits):
             waits.append(dict(start=offset+start,end=offset+end,resource=resource,task=f"L{index} {task}",
                               state="blocked",blocked_by=dependency,cause=cause,release=offset+release,
                               confidence=confidence,**fields))
+    prep=layer.get("prep",[])
+    if sum(x["end"]-x["start"] for x in prep)!=row.get("embedded_prep",0):
+        raise ValueError("rank preparation missing or counted twice")
+    labels={"normalized":"normalized input quantization","down_activation":"down input quantization",
+            "q4_setup":"load Q4 IMEM","q6_setup":"load Q6 IMEM"}
+    for event in prep:
+        emit(event["start"],event["end"],"prep",f'rank {event["rank"]} · {labels[event["kind"]]}')
     demand=layer["demand_jobs"]
     polls=layer["head_reads"]
     groups={}

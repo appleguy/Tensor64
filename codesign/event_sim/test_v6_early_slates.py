@@ -6,6 +6,36 @@ from . import v6_early_slates as e
 
 
 class Slates(unittest.TestCase):
+    def test_prep_is_paid_once_per_input_and_image_change(self):
+        gate=dict(act=100,setup=9)
+        down=dict(act=66,setup=19)
+        signed=dict(act=81,setup=12)
+        setup=dict(stream_panel=dict(details=dict(gate4=dict(prep=gate),dn4=dict(prep=down))),
+                   signed_panel=dict(details={"dn6/signed":dict(prep=signed)}))
+        rates=dict(gate4_act=100,gup4_act=777,gate4_setup=9,dn4_act=66,dn6_act=81,dn6_setup=12,combine=15)
+        for policy in e.PREP_CASES:
+            get,early=e.prep_plan(setup,policy)
+            self.assertEqual(e.release_for(policy),"stage611")
+            self.assertEqual(early,100 if policy=="eager611" else 0)
+            for down,activation,code in ((288,364,9),(420,424,84)):
+                plan=get(down)
+                self.assertEqual(plan.normalized+early+4*plan.down_activation,activation)
+                self.assertEqual(plan.q6_setup,12 if down==420 else None)
+                i=e.DOWNS.index(down)
+                position="x",1,3,45,[(1,2,3,4)]*12
+                parts=dict.fromkeys(e.p.TERMS,0)
+                embedded=activation+code-early
+                parts.update(host_gap=embedded+32)
+                row=dict(id="x",step=1,layer=i,keys=[1,2,3,4],components=parts,expert_count=embedded+35,
+                         controller_count=3,early_activation=early,embedded_prep=embedded)
+                terms=e.joined.layer_price(row,i,position,rates)
+                self.assertEqual(terms["expert_host_gap"],32)
+                self.assertEqual(terms["activation"]+early,activation)
+                self.assertEqual(terms["code"],code)
+                self.assertEqual(sum(terms.values())+early,activation+code+50)
+                with self.assertRaises(ValueError):
+                    e.joined.layer_price(dict(row,embedded_prep=embedded+1),i,position,rates)
+
     def test_matched_request_losses_include_full_credit(self):
         from .v6_early_score import contrast
         before=[dict(id=str(i),prompt=3,generated=5,steps=4,reason="eos",turn_ms=200) for i in range(3)]

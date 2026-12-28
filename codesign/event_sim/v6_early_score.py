@@ -66,7 +66,9 @@ def facts(d,donor):
                  useful_pct=100*total["early_used"]/total["early_all"],
                  early_wait_ms=w["early_wait"],exposed_ms=w["expert_exposed"],idle_ms=w["expert_idle_wait"],
                  hint_ms=w.get("prediction",0),route_ms=w["router"],step_ms=sum(w.values()),
-                 expert_ms=total["expert"]/n/MS,posts_ms=w["early_publish"],service_floor_ms=reserve["ideal_with_separate_head_ms"])
+                 expert_ms=sum(v for k,v in w.items() if k.startswith("expert_"))+w["controller"],
+                 activation_ms=w["activation"],image_ms=w["code"],posts_ms=w["early_publish"],
+                 service_floor_ms=reserve["ideal_with_separate_head_ms"])
     return arm,decoded,metrics
 
 
@@ -133,6 +135,8 @@ def evaluate(root,folder,reader,*,prompt_dir=None,emit=(),body_prompt=None,again
             if donor==DONORS[0] and name in emit:
                 t=export(dec,key)
                 t.update(arm=key+"/"+name,policy=name,forecast_source=data.get("forecast_source","fp32"))
+                if any("down input quantization" in label for _,_,_,label in t["spans"]):
+                    t["coverage_note"]+=" Down conversion follows each gate. Preparation has no CPU/SP split."
                 t["coverage_note"]+=" Actual post router uses cold paired FP32 panels. Early hints affect only reads."
                 if any("W8 prefetch only" in label for _,_,_,label in t["spans"]):
                     t["coverage_note"]+=(" W8 hint stages use the two central physical calls by wall time. "

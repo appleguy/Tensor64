@@ -298,10 +298,10 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
     q0=projection.Q4 if projection_clock else 27648
 
     @cache
-    def layer_case(n,phase,mode,lift,slots,tile,host,raw):
+    def layer_case(n,phase,mode,lift,slots,tile,host,raw,early_act):
         body = program(phase,n,mode,lift,slots,tile,host)
         ready = raw+service.visibility
-        elapsed,lost = live.observed(body["count"],ready,service.poll,IDLE_COUNT,service.post[0])
+        elapsed,lost = live.observed(body["count"]+early_act,ready,service.poll,IDLE_COUNT,service.post[0])
         return elapsed,lost,body
 
     @cache
@@ -320,18 +320,21 @@ def engine(pi, physical, service, endpoints, mix, projection_clock=None):
             raw = arrival(sizes)
             wrap = row["body_wrap_count"]
             prediction = row.get("prediction_count",0)
+            early_act = row.get("early_activation",0)
             if prediction<0:
                 raise ValueError("negative route hint cost")
             phase=i if projection_clock else i%2
             for key,(mode,method,slots,tile,bound) in policies.items():
                 action,extra = preissue(previous,i,method,pi,mix,projection_clock)
                 args = (phase,n,mode,action!="none",slots,tile,bound)
-                elapsed,loss,body = layer_case(n,phase,mode,action!="none",slots,tile,bound,raw)
+                elapsed,loss,body = layer_case(n,phase,mode,action!="none",slots,tile,bound,raw,early_act)
                 choices[key] += prediction+elapsed+wrap+extra
                 choices[key+"_wait"] += loss
                 if key!="hybrid":
                     continue
                 wall.update(body["terms"])
+                if early_act:
+                    wall.update(activation=early_act)
                 if prediction:
                     wall.update(prediction=prediction)
                 wall.update(early_publish=service.post[0]+wrap,early_poll=service.poll,
@@ -372,8 +375,17 @@ def layer_price(row,i,position,costs):
     setup = costs["gate4_setup"] if "gate4_setup" in costs else costs["gup4_setup"]
     switches = 4*(setup+costs["dn6_setup"]) if dn=="dn6" else setup
     prep = costs.get("gate4_act",costs["gup4_act"])+4*costs[dn+"_act"]
-    return dict(**{"expert_"+k:c[k] for k in TERMS}, controller=row["controller_count"],
-                activation=prep, code=switches, combine=costs["combine"])
+    parts={"expert_"+k:c[k] for k in TERMS}
+    if "embedded_prep" in row:
+        early=row["early_activation"]
+        if (early not in (0,costs["gate4_act"]) or row["embedded_prep"]!=prep+switches-early
+                or parts["expert_host_gap"]<row["embedded_prep"]):
+            raise ValueError("expert input or IMEM price disagrees with physical clocks")
+        parts["expert_host_gap"]-=row["embedded_prep"]
+        prep-=early
+    elif row.get("early_activation"):
+        raise ValueError("early activation requires rank-local preparation")
+    return dict(**parts, controller=row["controller_count"],activation=prep,code=switches,combine=costs["combine"])
 
 
 def shifted(spans,start):
@@ -410,11 +422,13 @@ def trace_point(position,rows,prices,setup,read_plan,details,expert_trace):
         for w in detail["schedule"].get("waits",()):
             waits.append(dict(w,start=w["start"]+t,end=w["end"]+t,release=w["release"]+t))
         t+=detail["schedule"]["count"]
+        block(row.get("early_activation",0),"prep",f"L{i} normalized expert input before first HEAD poll")
         t=trace_export.early_gate(i,t,reader_start+detail["raw"],reader_start+detail["ready"],
                                   row["cursor"]+njobs,detail["poll"],IDLE_COUNT,detail["wait"],spans,waits)
         assert t-layer_start==detail["count"]
         block(terms["controller"],"host_fixed",f"L{i} controller and patch")
-        block(terms["activation"]+terms["code"],"prep",f"L{i} activation and code costs grouped at entry")
+        if "embedded_prep" not in row:
+            block(terms["activation"]+terms["code"],"prep",f"L{i} activation and code costs grouped at entry")
         expert = row["expert_count"]-terms["controller"]
         visit=dict(layer=i,start=layer_start,reader=reader_start,expert=t,expert_end=t+expert,
                    first_early=row["cursor"],early_endpoints=[reader_start+x for x in detail["edges"]])
