@@ -1,7 +1,8 @@
 // Firmware-shaped SPI traffic for ordinary SC64 reads. No descriptor list.
 // The SPI master models register operations, not STM32 instruction timing.
-// Physical PI request timing, cache work, N64 CFG traffic and RDRAM joins
-// are outside these SD windows. Read all payloads back at the PI pins.
+// Physical PI request timing, cache work and RDRAM joins are outside these
+// SD windows. The optional FWJOIN fixture defers payload PI to the CFG reply.
+bit fw_stage_only;
 bit fw_live, fw_sdram, fw_dma, fw_dat;
 int fw_ack, fw_last_ack, fw_last_store, fw_words, fw_rx, fw_last_rx;
 int fw_dma_end, fw_dat_end, fw_peak, fw_stop;
@@ -247,8 +248,10 @@ task automatic fw_read(input int id,input int offset,input int lba,input int cou
             $fatal(1,"bad drain %d %d %d %d %d",id,fw_words,fw_ack,fw_rx,fw_last_store-sync);
         lba_[0]=lba; cnt_[0]=count;
         if (lbad(dst,1)!=0) $fatal(1,"wrong landing bytes");
-        if (fw_arm<0) fw_pi(lba,count,staged);
-        else fw_bus(id,offset,lba,count);
+        if (!fw_stage_only) begin
+            if (fw_arm<0) fw_pi(lba,count,staged);
+            else fw_bus(id,offset,lba,count);
+        end
     end
     finish=cyc;
     $display("FW,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
@@ -309,7 +312,9 @@ task automatic fw_suite();
     if (!$value$plusargs("FWREPS=%d",fw_repeat)) fw_repeat=4;
     if (fw_lat<1 || fw_lat>100000 || fw_repeat<1 || fw_repeat>4) $fatal(1,"bad controls");
     card.lat=fw_lat;
-    if ($test$plusargs("FWPHASE")) begin
+    if ($test$plusargs("FWJOIN=")) begin
+        fw_join_suite();
+    end else if ($test$plusargs("FWPHASE")) begin
         int steps;
         if (!$value$plusargs("FWPAUSE=%d",fw_pause)) fw_pause=28;
         if (!$value$plusargs("FWSHIFT=%d",fw_shift)) fw_shift=1000;
