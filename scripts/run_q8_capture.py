@@ -41,6 +41,7 @@ IMAGES = {
     "v6-value-a12": (589824, "42766ff24166abad0aa7db447f0b1749ec2a5859a28f3d3d49d81aebc83f9e04"),
     "haidass-acc": (6029312, "d0ab7eb23e52f7e83e15a793bcc944a0eef0da907d530e98b8cdcb9972644b01"),
     "v6-early-router": (262144, "c15553c338a6ba05a25e5dfea3b63b63798d2a587a17418dc48f7a5b1b1dec2f"),
+    "haidass-acc-family": (278528, "f3951e89be59eacd6c73a4843163ff29a9f4cf1758edfafd3f2f126e314b36ba"),
     "v6-head-stream": (2867200, "dfc6cb37d8f82e69022ec07d5454801c26d97b8c1df4691b5754f48f6386e860"),
     "v6-head-bounded": (2867200, "370c381988f6ee250005f73285f43a3eb5c2af76797979e2935b7f0421434856"),
     "v6-head-scales": (2867200, "aed57fd3730f22cfe63fd7765dbaf2a70054c64c1f8fb89719153721fe827f76"),
@@ -324,7 +325,8 @@ class Wire:
                                    b"V6S,END,", b"V6H,END,", b"V6B,END,", b"V6Q,END,",
                                    b"V6M,END,", b"V6X,END,", b"V6D,END,", b"V6V,END,",
                                    b"V6R,END,", b"V6R,FAIL,", b"V6A,END,", b"V6A,FAIL,",
-                                   b"HAC,END,", b"HAC,FAIL,", b"V6E,END,", b"V6E,FAIL,", b"SAVE_DMA_COMPLETE,")):
+                                   b"HAC,END,", b"HAC,FAIL,", b"V6E,END,", b"V6E,FAIL,",
+                                   b"HAF,END,", b"HAF,FAIL,", b"SAVE_DMA_COMPLETE,")):
                     raise ValueError("wrong or unsuccessful guest terminal")
             # Pay for received range rows only. A silent guest never gets
             # the worst-case transmission budget, even after a long stream.
@@ -642,7 +644,7 @@ def run(args, *, session, serial, revision, physical=False):
                     transition(wire, start, target, image, receipt, checkpoint, args.timeout)
                 checkpoint("release")
         if target in ("sol5-submit", "v6-attention", "v6-consumer", "v6-consumer-stream",
-                      "v6-scale-real", "v6-prefill-pair", "v6-early-router"):
+                      "v6-scale-real", "v6-prefill-pair", "v6-early-router", "haidass-acc-family"):
             receipt["result"]["timing_usable"] = physical
         if target in ("v6-consumer-pi", "v6-consumer-count", "v6-head-stream", "v6-head-bounded",
                       "v6-head-scales", "v6-head-dual", "v6-bank-pi", "v6-signed-pi", "v6-body-scale",

@@ -49,6 +49,7 @@ SOURCES = {
     "v6_value_rsp_log": "scripts/v6_value_rsp_log.py",
     "haidass_acc_log": "scripts/haidass_acc_log.py",
     "v6_early_router_log": "scripts/v6_early_router_log.py",
+    "haidass_acc_family_log": "scripts/haidass_acc_family_log.py",
     "v6_head_stream_log": "scripts/v6_head_stream_log.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",
