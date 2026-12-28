@@ -96,6 +96,7 @@ def main():
     parser.add_argument("--arc-only", action="store_true", help="Score ARC Easy and Challenge instead of held text")
     parser.add_argument("--transfer", type=Path, help="Short prose JSONL file or pipe")
     parser.add_argument("--transfer-sha256")
+    parser.add_argument("--transfer-cap", type=int, help="Keep the original reply budget for edited prompts")
     parser.add_argument("--transfer-only", action="store_true", help="Skip previously scored English and held text")
     fit = parser.add_mutually_exclusive_group()
     fit.add_argument("--fit-readouts", action="store_true", help="Compare two small readouts on a frozen export")
@@ -111,6 +112,8 @@ def main():
         parser.error("Use --transfer-only with a transfer stream and no other panels")
     if (args.fit_readouts or args.fit_support) and not args.transfer_only:
         parser.error("Use frozen readouts only with --transfer-only")
+    if args.transfer_cap is not None and (not args.transfer_only or args.fit_readouts or args.fit_support):
+        parser.error("Use --transfer-cap only for a standalone generation panel")
     arm = check_arm(args.arm)
     recipe = arm["resolved"]
     vocab = vocabulary(recipe, compass=args.transfer_only and not (args.fit_readouts or args.fit_support))
@@ -141,7 +144,7 @@ def main():
     if args.transfer:
         from experiments.evidence_practice import transfer_answers
         result = transfer_answers(lm, args.transfer.read_bytes(), args.transfer_sha256,
-                                  fit_cap=vocab == COMPASS)
+                                  fit_cap=vocab == COMPASS, cap=args.transfer_cap)
         atomic_json(args.out / "transfer.json", dict(**meta, **result))
         if args.transfer_only:
             return

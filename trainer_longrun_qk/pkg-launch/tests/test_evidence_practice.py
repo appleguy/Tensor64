@@ -126,6 +126,12 @@ def test_native_panel_budget_is_shared_and_includes_the_stop(bases, longest, cap
     result = transfer_answers(lm, payload, digest(payload), fit_cap=True)
     assert result["cap"] == cap and result["generated"] == bases * 16
     assert max(r["length"] + r["prompt_tokens"] for r in result["records"]) == 128
+    with pytest.raises(ValueError, match="128"):
+        transfer_answers(lm, payload, digest(payload), fit_cap=True, cap=cap + 1)
+    lm.tok_encode = lambda _: range(65)
+    shorter = transfer_answers(lm, payload, digest(payload), fit_cap=True, cap=cap)
+    assert shorter["cap"] == cap
+    assert all(r["length"] == cap and r["prompt_tokens"] == 65 for r in shorter["records"])
     lm.tok_encode = lambda _: range(128)
     with pytest.raises(ValueError, match="128"):
         transfer_answers(lm, payload, digest(payload), fit_cap=True)

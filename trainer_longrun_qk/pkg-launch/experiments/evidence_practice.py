@@ -97,7 +97,7 @@ def check_support_pairs(rows):
             raise ValueError("Expected a stable answer under reversal and a support switch across assignments")
 
 
-def transfer_answers(lm, payload, expected, *, fit_cap=False):
+def transfer_answers(lm, payload, expected, *, fit_cap=False, cap=None):
     """Greedy answers to paired prose questions, including the missing-evidence panel."""
     if digest(payload) != expected:
         raise ValueError("Wrong prose transfer stream")
@@ -111,8 +111,9 @@ def transfer_answers(lm, payload, expected, *, fit_cap=False):
     prompts = [row["prompt"] for row in rows]
     sizes = [len(lm.tok_encode(prompt)) for prompt in prompts]
     # One common reply budget across the panel, independent of model outputs.
-    cap = min(40, 128 - max(sizes)) if fit_cap else 40
-    if cap < 1 or any(not size or size + cap > 128 for size in sizes):
+    if cap is None:
+        cap = min(40, 128 - max(sizes)) if fit_cap else 40
+    if not 1 <= cap <= 40 or any(not size or size + cap > 128 for size in sizes):
         raise ValueError("Prompt and full reply must fit 128 tokens")
     replies = lm.first_line(prompts, cap=cap)
     records = []
