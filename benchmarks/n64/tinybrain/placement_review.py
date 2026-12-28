@@ -107,7 +107,7 @@ def add_dense(rows, raw):
         rows[k]["arms"]["dense_" + test] = item
 
 
-def measure(rows, decisions):
+def measure(rows, decisions, contrasts_to_score=None):
     """Group repeated questions by situation, never by generation slot."""
     stats, wins, complete, contrasts = {}, {}, {}, {}
     for model in next(iter(rows.values()))["arms"]:
@@ -162,15 +162,19 @@ def measure(rows, decisions):
             base_losses=sorted(complete[control]-complete[model]),
             paired_p=paired_pvalue([ds[c] for c in contexts]))
 
-    for order in ("last", "first"):
-        changes("first_" + order, "last_" + order)
-        changes(order + "_first", order + "_last")
-    if "dense_first" in stats:
-        changes("dense_first", "dense_last")
-    if "grouped_last" in stats:
-        changes("grouped_last", "last_last")
-        changes("crossed_last", "grouped_last")
-        changes("crossed_last", "last_last")
+    if contrasts_to_score is None:
+        contrasts_to_score = [
+            ("first_last", "last_last"), ("last_first", "last_last"),
+            ("first_first", "last_first"), ("first_first", "first_last"),
+        ]
+        if "dense_first" in stats:
+            contrasts_to_score.append(("dense_first", "dense_last"))
+        if "grouped_last" in stats:
+            contrasts_to_score.extend([("grouped_last", "last_last"),
+                                       ("crossed_last", "grouped_last"),
+                                       ("crossed_last", "last_last")])
+    for model, control in contrasts_to_score:
+        changes(model, control)
     return {"stats": stats, "contrasts": contrasts}
 
 

@@ -5,6 +5,7 @@ from itertools import product
 
 from confirm_dense import compare
 from placement_review import BINDING, EXPORTS, PANELS, measure, obvious, read_native
+from sentence_review import CUE, render, sentences
 from visitor_review import dense
 
 
@@ -86,6 +87,29 @@ class PlacementTest(unittest.TestCase):
         for change in (dict(prompt_ids=[1]*89), dict(ids=[2]*40+[36801]), dict(budget=39)):
             with self.assertRaises(ValueError):
                 dense([dict(row, **change)], {"a": "Q"}, max_new=40)
+
+
+class SentenceTest(unittest.TestCase):
+    def test_reader_sees_selected_sentence_in_supplied_order(self):
+        a, b = "Pia has blue ink.", "Lea has red ink."
+        for order in (0, 1):
+            x, y = (a, b) if not order else (b, a)
+            options, q = sentences(CUE + f"{x} {y} What does Pia have?\nAnswer:")
+            self.assertEqual(q, "What does Pia have?")
+            for i in (0, 1):
+                out = render(dict(text=f" {i + 1}", stop=True), options, order)
+                self.assertTrue(out["valid"])
+                self.assertEqual(out["text"], (x, y)[i])
+                self.assertEqual(out["right"], out["text"] == a)
+
+    def test_no_inferred_or_unstopped_index(self):
+        for value, stopped in (("1.", True), ("2", False), ("0", True), ("1 or 2", True)):
+            out = render(dict(text=value, stop=stopped), ("A.", "B."), 0)
+            self.assertEqual((out["text"], out["valid"], out["right"]), ("", False, False))
+
+    def test_refuse_more_than_two_sentences(self):
+        with self.assertRaises(ValueError):
+            sentences(CUE + "A. B. C. Which one?\nAnswer:")
 
 
 class ConfirmTest(unittest.TestCase):
