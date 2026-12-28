@@ -68,7 +68,7 @@ task ledger_suite;
     capture=-1;
     frame_mode=$test$plusargs("FRAME");
     if ($value$plusargs("RAM_TRACE=%d",capture) && !(capture inside {0,11})
-        && !(frame_mode && capture==75)) $fatal(1,"invalid layer trace configuration");
+        && !(frame_mode && (capture==75 || capture==139))) $fatal(1,"invalid layer trace configuration");
     if (frame_mode && (capture<0 || follow_mode || $test$plusargs("FAIL_JOB=") ||
         $test$plusargs("FIXED"))) $fatal(1,"invalid frame controls");
     if (!$value$plusargs("LD=%s", fname)) $fatal(1,"missing layer");

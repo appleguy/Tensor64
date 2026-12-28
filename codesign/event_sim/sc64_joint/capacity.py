@@ -15,7 +15,7 @@ import sys
 
 OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
            "quiet-decode", "quiet-decode-short", "state-decode", "state-decode-short",
-           "state-window-decode-short")
+           "state-window-decode-short", "state-time-decode-short")
 
 
 def edits(option):
@@ -60,6 +60,25 @@ def edits(option):
         files["n64/n64_profiler.sv"].append((
             "            index <= 13'h0800;",
             "            index <= (wdata[7:0] == 8'h4B) ? 13'h0400 : 13'h0800;"))
+    if option == "state-time-decode-short":
+        # 0x548b is opt-in. Its first slot is left untouched so the caller
+        # can distinguish this decoder from one that ignores control bit 7.
+        files["n64/n64_profiler.sv"].extend([
+            ("logic [12:0] ticks;", "logic [14:0] ticks;\n    logic time15;"),
+            ("wire time_due = &ticks[12:4];",
+             "wire time_due = (&ticks[12:4]) && (!time15 || (&ticks[14:13]));"),
+            ("ticks <= ticks + 13'd1;", "ticks <= ticks + 15'd1;"),
+            ("ticks <= {12'd0, tick};", "ticks <= {14'd0, tick};"),
+            ("{pi_type, ticks}", "{pi_type, ticks[12:0]}"),
+            ("{3'd4, ticks}", "time15 ? {1'b1, ticks} : {3'd4, ticks[12:0]}"),
+            ("{3'd5, ticks}", "time15 ? {1'b0, ticks} : {3'd5, ticks[12:0]}"),
+            ("{3'd0, ticks}", "time15 ? {1'b0, ticks} : {3'd0, ticks[12:0]}"),
+            ("value <= 16'd0;", "value <= time15 ? 16'h0010 : 16'd0;"),
+            ("            index <= 13'h0800;",
+             """            time15 <= (wdata[7:0] == 8'h8B);
+            index <= (wdata[7:0] == 8'h8B) ? 13'h0802 : 13'h0800;"""),
+            ("ticks <= 13'd0;", "ticks <= 15'd0;"),
+        ])
     if "decode" in option.split("-"):
         # Decode the SPI byte already consumed on the same edge as reg_read.
         # Subsequent reads in the frame use the incremented address. Neither
@@ -209,6 +228,42 @@ def bench(text, option):
         ok("opt-in last marker", h16 === 16'd2559);
         prd(32'h1FFF_001C, st);
         ok("opt-in disarm restores origin", st === 16'h0800);""")
+    if option == "state-time-decode-short":
+        checks.append("""        pwr(32'h1FFE_1000, 16'ha950);
+        pwr(32'h1FFE_1002, 16'h28aa);
+        pwr(32'h1FFF_001C, 16'h548B);
+        prd(32'h1FFF_001C, st);
+        ok("time15 origin", st === 16'h8802);
+        #3000000; pwr(32'h1FFF_001E, 16'hffff);
+        #11000000; pwr(32'h1FFF_001E, 16'h0010);
+        prd(32'h1FFF_001C, st);
+        ok("time15 exactly one pad", st === 16'h8808);
+        pwr(32'h1FFF_001C, 16'h5400);
+        prd(32'h1FFE_1004, h16);
+        ok("time15 marker above 8191", h16[15] && h16[14:0]>8191 && h16[14:0]<16384);
+        prd(32'h1FFE_1006, h16);
+        ok("time15 arbitrary marker", h16 === 16'hffff);
+        prd(32'h1FFE_1008, h16);
+        ok("time15 pad delta", !h16[15] && h16[14:0]>=32752);
+        prd(32'h1FFE_100A, h16);
+        ok("time15 pad token", h16 === 16'h0010);
+        prd(32'h1FFE_100C, h16);
+        ok("time15 marker flag", h16[15]);
+        prd(32'h1FFE_100E, h16);
+        ok("time15 marker equals pad token", h16 === 16'h0010);
+        pwr(32'h1FFF_001C, 16'h548B);
+        for (int i=0; i<2100; i++) pwr(32'h1FFF_001E, 16'(i));
+        prd(32'h1FFF_001C, st);
+        ok("time15 full", st === 16'hB800);
+        pwr(32'h1FFF_001C, 16'h5400);
+        prd(32'h1FFE_1000, h16);
+        ok("time15 header guard", h16 === 16'ha950);
+        prd(32'h1FFE_1002, h16);
+        ok("time15 value guard", h16 === 16'h28aa);
+        prd(32'h1FFE_2FFE, h16);
+        ok("time15 last marker", h16 === 16'd2046);
+        prd(32'h1FFF_001C, st);
+        ok("time15 disarm restores origin", st === 16'h0800);""")
     if checks:
         before = '        void\'($value$plusargs("TRACE=%d", TRACE));'
         if text.count(before) != 1:

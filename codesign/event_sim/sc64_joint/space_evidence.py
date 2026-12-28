@@ -116,6 +116,12 @@ def mock(directory, variant):
                                "PASS opt-in lower guard", "PASS opt-in first marker",
                                "PASS opt-in last marker", "PASS opt-in disarm restores origin"])
                 results.update(extended_events=2560,extended_guard=2048)
+            if variant == "state-time-decode-short":
+                expect.extend("PASS time15 "+s for s in (
+                    "origin","exactly one pad","marker above 8191","arbitrary marker",
+                    "pad delta","pad token","marker flag","marker equals pad token",
+                    "full","header guard","value guard","last marker","disarm restores origin"))
+                results.update(time15_events=2047,time15_origin=0x1004)
             results.update(buffer_kib=kb, verified_pages=300,
                            trace_events=0 if variant.startswith("quiet") else (kb-4)*256)
         else:
