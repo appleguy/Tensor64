@@ -1,0 +1,268 @@
+"""Blind Broad64 generation traces and account for all 128 positions.
+
+Each --round LAST_ARM=prefix names a completed round in the frozen --arm order.
+The same stopped reply on the same item carries its earlier grade forward.
+"""
+import argparse
+from collections import Counter
+import io
+import json
+from pathlib import Path
+import random
+import subprocess
+
+from visitor_review import affine
+from weight_review import final
+
+PANEL = "feae57b39377328591fba1be622feb326451a7bceca81fc51fb6e8da3105c99c"
+RUBRICS = "5f3b77ce2d666b447743d5bba6dde015e8c3b24064283e082610e476477edb05"
+TOKENIZER = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a"
+CATEGORIES = ("practical", "knowledge", "explain", "commonsense", "instructions", "messages", "creative", "text")
+PUBLIC = {"base": {2: "<eos>"}, "smol": {2: "<|im_end|>"},
+          "haidass": {0: "<|endoftext|>", 36801: "<|im_end|>"}}
+
+
+def read_panel(prompts, rubrics):
+    def sheet(path, pin):
+        raw = path.read_bytes()
+        if subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0] != pin:
+            raise ValueError("Changed Broad64 sheet")
+        return [s.split("\t") for s in raw.decode().splitlines()]
+    rows = {}
+    for i, ((k, prompt), (label, category, full, partial)) in enumerate(zip(
+            sheet(prompts, PANEL), sheet(rubrics, RUBRICS), strict=True), 1):
+        if k != label or k != f"b{i:02d}":
+            raise ValueError("Prompt and rubric differ")
+        rows[k] = dict(prompt=prompt, category=category, full=full, partial=partial)
+    if Counter(r["category"] for r in rows.values()) != Counter({k: 8 for k in CATEGORIES}):
+        raise ValueError("Expected eight requests per category")
+    return rows
+
+
+def check_count(r):
+    p, n = r["prompt"], r["generated"]
+    if (min(p, n) < 1 or p+n > 128 or (r["reason"] == "cap" and p+n != 128)
+            or r["reasoning"] + r["header"] + (r["reason"] != "cap") > n):
+        raise ValueError("Invalid generated or context count")
+    return r
+
+
+def decode(name, row):
+    """Normalize terminal metadata. The cap is separate from the visible answer."""
+    ids, prefix, text = row["ids"], row["prompt_ids"], row["text"]
+    # Only the V6 reader has the byte boundaries to count tagged reasoning.
+    if "<think>" in text or "</think>" in text:
+        raise ValueError("Tagged reasoning needs a token-aware reader before blinding")
+    base = name not in ("haidass", "smol")
+    public = name in PUBLIC
+    endings = PUBLIC[name] if public else {2: "<eos>"}
+    if not ids or any(t in endings for t in ids[:-1]):
+        raise ValueError("Empty trajectory or early EOS")
+    if base and any(t < 2 or t >= 4100 for t in ids):
+        raise ValueError("Unassigned KLM completion ID")
+    reason = {"eos_or_eot": "eos", "context": "cap", "lf_after_content": "lf"}.get(row["end"], row["end"])
+    if (reason not in ("eos", "lf", "cap") or (reason == "eos") != (ids[-1] in endings)
+            or row["terminal_id"] != (None if reason == "cap" else ids[-1])):
+        raise ValueError("Wrong terminal ID")
+    if public and reason == "eos":
+        end = endings[ids[-1]]
+        if not text.endswith(end):
+            raise ValueError("Missing decoded EOS")
+        text = text.removesuffix(end)
+    header = 0
+    if name == "haidass" and ids[:3] == [27179, 1938, 26]:
+        if not text.startswith("Final answer:"):
+            raise ValueError("Wrong Haidass header")
+        text, header = text.removeprefix("Final answer:"), 3
+    first_lf = None
+    if base:
+        first_lf = next((i for i, t in enumerate(ids, 1) if t in (201, 917)), None)
+        if row.get("first_lf", first_lf) != first_lf:
+            raise ValueError("First LF index differs")
+        if reason == "lf":
+            if ids[-1] not in (201, 917) or not text.strip():
+                raise ValueError("Blank line credited as stop")
+            if public:
+                if not text.endswith("\n"):
+                    raise ValueError("Expected terminal newline")
+                text = text[:-1]
+        if "\n" in text.lstrip():
+            raise ValueError("Generation continued beyond first substantive line")
+    elif reason == "lf":
+        raise ValueError("Chat stops require the native turn end")
+    return check_count(dict(prompt=len(prefix), generated=len(ids), text=text.strip(), header=header,
+                            reasoning=0, reason=reason, first_lf=first_lf,
+                            terminal_id=row["terminal_id"]))
+
+
+def read_arm(name, source, rows, inputs):
+    if name == "v6":
+        items = affine(source)
+        output = {k: check_count(dict(prompt=r["prompt"], generated=r["generated"], text=final(r),
+                                      reasoning=r["reasoning"], header=0,
+                                      reason="eos" if r["stop"] else "cap", first_lf=None))
+                  for k, r in items.items()}
+    else:
+        data = json.loads(source.read_bytes())
+        if name not in PUBLIC:
+            if (data["panel_sha256"] != PANEL or data["tokenizer_sha256"] != TOKENIZER
+                    or data["context"] != 128 or data["generated"] != 64
+                    or data["step"] != 8192 or data["precision"] != "bf16"
+                    or data["policy"] != "greedy-eos-or-lf-after-content"):
+                raise ValueError("Wrong native panel or stop policy")
+            data = data["records"]
+        output = {}
+        for item in data:
+            k = item["id"]
+            if k in output or k not in rows:
+                raise ValueError("Duplicate or unexpected ID")
+            if name in PUBLIC:
+                digest = subprocess.check_output(["zhash", "-"], input=rows[k]["prompt"].encode())
+                if item["prompt_hash"] != digest.decode().split()[0]:
+                    raise ValueError("Public model received a different request")
+            if name not in ("haidass", "smol") and inputs.setdefault(k, item["prompt_ids"]) != item["prompt_ids"]:
+                raise ValueError("Mismatched KLM input IDs")
+            output[k] = decode(name, item)
+    if output.keys() != rows.keys():
+        raise ValueError("Incomplete Broad64 arm")
+    return output
+
+
+def alternatives(rows, arms, known):
+    rng = random.Random(38023 + len(arms))
+    for key in rows:
+        unique = {}
+        for arm, records in arms.items():
+            item = records[key]
+            signature = (key, item["reason"] == "cap", item["text"])
+            if item["text"] and signature not in known:
+                unique.setdefault(signature, []).append(arm)
+        group = list(unique)
+        rng.shuffle(group)
+        if group:
+            yield key, group
+
+
+def apply_round(rows, arms, decisions, grades):
+    batches = dict(alternatives(rows, arms, decisions))
+    if grades.keys() != batches.keys():
+        raise ValueError("Grade IDs do not match the shown alternatives")
+    for key, group in batches.items():
+        for signature, grade in zip(group, grades[key], strict=True):
+            if grade not in "FPUE" or (grade == "F" and signature[1]):
+                raise ValueError("Only stopped replies can earn full credit: " + key)
+            decisions[signature] = grade
+
+
+def sheet(rows, groups):
+    output = io.StringIO()
+    for key, group in groups:
+        q = rows[key]
+        print(key, q["category"], q["prompt"], q["full"], q["partial"], sep="\t", file=output)
+        for i, (_, capped, text) in enumerate(group):
+            print(chr(65+i), "cap" if capped else "stop", json.dumps(text, ensure_ascii=False),
+                  sep="\t", file=output)
+    return output.getvalue()
+
+
+def verify_sheet(rows, arms, known, original):
+    if sheet(rows, alternatives(rows, arms, known)).encode() != original:
+        raise ValueError("Arm order or answers differ from the reviewed sheet")
+
+
+def grade(key, item, decisions):
+    return decisions[key, item["reason"] == "cap", item["text"]] if item["text"] else "E"
+
+
+REVIEWERS = ("data", "engram")
+
+
+def tally(cases, reviewer, keys):
+    counts = Counter(cases[k]["grades"][reviewer] for k in keys)
+    return dict(n=len(keys), complete=counts["F"], partial=counts["P"], unsupported=counts["U"],
+                other=counts["E"], capped=sum(cases[k]["reason"] == "cap" for k in keys),
+                empty=sum(not cases[k]["text"] for k in keys))
+
+
+def report(rows, arms, decisions, control):
+    """One vote per prompt, including misses. Counts for caps cut across grade codes."""
+    if control not in arms or not rows:
+        raise ValueError("Missing comparison arm or requests")
+    results = {}
+    for name, records in arms.items():
+        cases = {}
+        for key in rows:
+            grades = {w: grade(key, records[key], decisions[w]) for w in REVIEWERS}
+            cases[key] = dict(records[key], grades=grades)
+        counts = {k: sum(item[k] for item in cases.values())
+                  for k in ("prompt", "generated", "reasoning", "header")}
+        counts["positions"] = counts["prompt"] + counts["generated"]
+        counts["endings"] = dict(Counter(item["reason"] for item in cases.values()))
+        counts["leading_lf"] = sum(item["first_lf"] == 1 for item in cases.values())
+        reviewers = {}
+        for w in REVIEWERS:
+            total = tally(cases, w, list(rows))
+            categories = {c: tally(cases, w, [k for k, q in rows.items() if q["category"] == c])
+                          for c in CATEGORIES}
+            floor = min(part["complete"] for part in categories.values())
+            gains, losses = [], []
+            for k in rows:
+                ref = grade(k, arms[control][k], decisions[w]) == "F"
+                current = cases[k]["grades"][w] == "F"
+                if ref != current:
+                    (gains if current else losses).append(k)
+            reviewers[w] = dict(total, by_category=categories, gains=gains, losses=losses,
+                                floor=floor, floor_categories=[c for c, part in categories.items()
+                                                               if part["complete"] == floor],
+                                equal_mean=total["complete"]/len(rows),
+                                positions_per_complete=(counts["positions"]/total["complete"]
+                                                        if total["complete"] else None))
+        disagreements = [k for k, item in cases.items() if len(set(item["grades"].values())) > 1]
+        results[name] = dict(reviewers=reviewers, counts=counts, cases=cases, disagreements=disagreements)
+    return dict(panel=PANEL, rubrics=RUBRICS, context=128, control=control, requests=rows, models=results)
+
+
+def pairs(values):
+    out = {}
+    for arg in values:
+        name, path = arg.split("=", 1)
+        if not name or name in out:
+            raise ValueError("Duplicate or missing arm")
+        out[name] = Path(path)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("prompts", type=Path)
+    ap.add_argument("rubrics", type=Path)
+    ap.add_argument("--arm", action="append", required=True, help="NAME=raw result in frozen order")
+    ap.add_argument("--round", action="append", default=[], help="LAST_ARM=prefix for -data.json and -engram.json")
+    ap.add_argument("--control", default="s5")
+    ap.add_argument("--blind", action="store_true", help="Show ungraded replies only")
+    args = ap.parse_args()
+    rows = read_panel(args.prompts, args.rubrics)
+    sources, rounds = pairs(args.arm), pairs(args.round)
+    if not rounds.keys() <= sources.keys():
+        ap.error("A review round references a missing arm")
+    inputs, arms = {}, {}
+    decisions = {w: {} for w in REVIEWERS}
+    for name, source in sources.items():
+        arms[name] = read_arm(name, source, rows, inputs)
+        if name in rounds:
+            verify_sheet(rows, arms, decisions["data"], Path(f"{rounds[name]}.tsv").read_bytes())
+            for w in REVIEWERS:
+                path = Path(f"{rounds[name]}-{w}.json")
+                apply_round(rows, arms, decisions[w], json.loads(path.read_text()))
+    unseen = dict(alternatives(rows, arms, decisions["data"]))
+    if args.blind:
+        print(sheet(rows, unseen.items()), end="")
+    elif unseen:
+        ap.error(f"{len(unseen)} requests have ungraded replies")
+    else:
+        print(json.dumps(report(rows, arms, decisions, args.control), ensure_ascii=False, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()
+

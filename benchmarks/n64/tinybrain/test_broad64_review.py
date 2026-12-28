@@ -1,0 +1,82 @@
+"""Small invented trajectories for the Broad64 reducer."""
+import unittest
+
+from broad64_review import (CATEGORIES, REVIEWERS, alternatives, apply_round,
+                            decode, pairs, report, sheet, verify_sheet)
+
+
+def completion(ids, text, end="lf", p=19):
+    return dict(ids=ids, text=text, end=end, prompt_ids=[18]*p,
+                terminal_id=None if end in ("context", "cap") else ids[-1])
+
+
+class Broad64Test(unittest.TestCase):
+    def test_base_charges_first_blank_and_merged_stop(self):
+        ids = [201, 12, 917]
+        native = decode("s5", completion(ids, "\nword."))
+        public = decode("base", completion(ids, "\nword.\n", "lf_after_content"))
+        self.assertEqual(native, public)
+        self.assertEqual((native["text"], native["first_lf"], native["generated"]), ("word.", 1, 3))
+        self.assertEqual(decode("base", completion([2], "<eos>", "eos_or_eot"))["text"], "")
+        for ids, content in [([201], " "), ([201, 12, 201], "yes\nno"),
+                             ([0, 201], "<pad>"), ([2, 201], "x")]:
+            with self.assertRaises(ValueError):
+                decode("s5", completion(ids, content))
+
+    def test_chat_keeps_lines_and_charges_header(self):
+        out = decode("haidass", completion([27179, 1938, 26, 9, 10, 36801],
+                    "Final answer: x\ny<|im_end|>", "eos_or_eot", 122))
+        self.assertEqual((out["reason"], out["header"], out["generated"], out["text"]),
+                         ("eos", 3, 6, "x\ny"))
+        with self.assertRaises(ValueError):
+            decode("smol", completion([201], "something"))
+        for p in (126, 128):
+            with self.assertRaises(ValueError):
+                decode("smol", completion([77], "z", "context", p))
+
+    def test_same_visible_text_different_stop(self):
+        rows = {"b01": {}}
+        stop = decode("s5", completion([9, 201], "x"))
+        cap = decode("smol", completion([9], "x", "context", 127))
+        d = {}
+        arms = {"s5": {"b01": stop}}
+        apply_round(rows, arms, d, {"b01": "F"})
+        arms["v6"] = arms["s5"]
+        self.assertEqual(list(alternatives(rows, arms, d)), [])
+        arms["smol"] = {"b01": cap}
+        with self.assertRaises(ValueError):
+            apply_round(rows, arms, d, {"b01": "F"})
+        apply_round(rows, arms, d, {"b01": "P"})
+        self.assertEqual(len(d), 2)
+
+    def test_frozen_sheet_prevents_remapping(self):
+        rows = {"b01": dict(category="knowledge", prompt="q", full="x", partial="y")}
+        arms = {a: {"b01": decode(a, completion([12, 201], a))} for a in ("s1", "s5")}
+        original = sheet(rows, alternatives(rows, arms, {})).encode()
+        verify_sheet(rows, arms, {}, original)
+        with self.assertRaises(ValueError):
+            verify_sheet(rows, dict(reversed(arms.items())), {}, original)
+        with self.assertRaises(ValueError):
+            decode("smol", completion([9, 2], "<think>example</think>x<|im_end|>", "eos_or_eot"))
+
+    def test_all_categories_empty_misses_and_independent_gains(self):
+        rows = {f"b{i+1:02}": dict(category=c) for i, c in enumerate(CATEGORIES*8)}
+        answer = decode("s5", completion([9, 201], "x"))
+        empty = decode("s5", completion([2], "", "eos"))
+        arms = {"s5": {k: answer if k != "b01" else empty for k in rows},
+                "s1": {k: empty if k == "b02" else answer for k in rows}}
+        votes = {w: {} for w in REVIEWERS}
+        for w in REVIEWERS:
+            apply_round(rows, arms, votes[w], {k: "P" if k == "b01" and w == "data" else "F" for k in rows})
+        out = report(rows, arms, votes, "s5")["models"]["s1"]
+        self.assertEqual(out["disagreements"], ["b01"])
+        d, e = (out["reviewers"][w] for w in REVIEWERS)
+        self.assertEqual((d["complete"], d["empty"], d["floor"], d["equal_mean"]), (62, 1, 7, 62/64))
+        self.assertEqual((d["gains"], e["gains"], e["losses"]), ([], ["b01"], ["b02"]))
+        self.assertEqual(out["counts"]["positions"], 64*21-1)
+        with self.assertRaises(ValueError):
+            pairs(["s5=file1", "s5=file2"])
+
+
+if __name__ == "__main__":
+    unittest.main()
