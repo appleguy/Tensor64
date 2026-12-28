@@ -146,7 +146,7 @@ def decode(name, text):
                 switches=switches, phases=phases, end=end)
 
 
-def reduce_cases(build):
+def reduce_cases(build, reference=None):
     cases = {name: decode(name, read_log(build/f"seam_{name}.log", "SEAM_OK")) for name in CASES}
     measurements = dict(cases=len(cases), retried=0, faults=0, recovered=0,
                         words=0, bad=0, short_reads=0)
@@ -165,6 +165,14 @@ def reduce_cases(build):
         measurements[name+"_primary_pi_writes"] = tries[0]["pi_writes"]
         if len(tries)==2:
             measurements[name+"_fault_to_tail"] = tries[1]["tail"]-tries[0]["fault"]
+    if reference is not None:
+        source = json.loads(reference.read_text())["cases"]
+        if cases.keys() != source.keys():
+            raise ValueError("different comparison cases")
+        changed = [name for name in cases if cases[name] != source[name]]
+        measurements["different_cases"] = len(changed)
+        return dict(metrics=measurements, comparison=reference.parent.name,
+                    cases={name: cases[name] for name in changed})
     return dict(metrics=measurements, cases=cases)
 
 
@@ -173,6 +181,7 @@ if __name__ == "__main__":
     cli.add_argument("build", type=Path)
     cli.add_argument("--run", action="store_true")
     cli.add_argument("--only", nargs="+", choices=CASES)
+    cli.add_argument("--match", type=Path, help="retain only cases different from this baseline")
     args = cli.parse_args()
     if args.run:
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -180,4 +189,4 @@ if __name__ == "__main__":
         raise SystemExit(0 if all(ok) else 1)
     if args.only:
         cli.error("--only is for --run")
-    print(json.dumps(reduce_cases(args.build), indent=2))
+    print(json.dumps(reduce_cases(args.build, args.match), indent=2))
