@@ -57,6 +57,7 @@ import haidass_gate_sweep_log  # noqa: E402
 import haidass_consecutive_gate_log  # noqa: E402
 import haidass_pi_reissue_log  # noqa: E402
 import haidass_vocab_window_log  # noqa: E402
+import haidass_vocab_pipeline_log  # noqa: E402
 import v6_head_stream_log  # noqa: E402
 import v6_head_signed_stream_log  # noqa: E402
 import v6_head_sd_log  # noqa: E402
@@ -124,6 +125,7 @@ TERMINALS = {
     "haidass-consecutive-gate": haidass_consecutive_gate_log.END,
     "haidass-pi-reissue": haidass_pi_reissue_log.END,
     "haidass-vocab-window": haidass_vocab_window_log.END,
+    "haidass-vocab-pipeline": haidass_vocab_pipeline_log.END,
     "v6-head-stream": v6_head_stream_log.END,
     "v6-head-signed-stream": v6_head_signed_stream_log.END,
     "v6-head-sd": v6_head_sd_log.END,
@@ -240,7 +242,7 @@ PREFIXES = ("Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", 
             "V6V,", "V6U,", "V6Z,", "V6Y,", "V6VB,", "V6X32,", "V6VT,", "V6XP,", "V6VP,", "V6R,", "V6A,",
             "V6AD,", "V6CP,", "HAC,", "V6E,", "V6L,", "V6J,", "V6HL,", "V6LO,", "V6RT,", "V6KV,", "V6KC,",
             "V6QT,", "V6QTS,", "V6QO,", "V6G48,",
-            "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,", "HGS,", "HCG,", "HPI,", "HVW,")
+            "HAF,", "HAP,", "HPR,", "HPN,", "HQR,", "HRP,", "HRA,", "HGS,", "HCG,", "HPI,", "HVW,", "HVP,")
 FAULTS = ("T64BENCH,CRASH", "TENSOR64 CPU EXCEPTION", "RSP EXCEPTION",
           "T64BENCH,ASSERT", "CRASH_AUTO_REBOOT")
 CHECKS = (
@@ -272,6 +274,8 @@ def terminals(fixture):
         return (haidass_pi_reissue_log.END, haidass_pi_reissue_log.FALLBACK)
     if fixture == "haidass-vocab-window":
         return (haidass_vocab_window_log.END, haidass_vocab_window_log.FALLBACK)
+    if fixture == "haidass-vocab-pipeline":
+        return (haidass_vocab_pipeline_log.END, haidass_vocab_pipeline_log.FALLBACK)
     if fixture == "haidass-prefix-row":
         return (haidass_acc_active_log.ROW_END, haidass_acc_active_log.ROW_FALLBACK)
     if fixture == "haidass-acc-active":
@@ -528,6 +532,8 @@ def verify(fixture, data, *, diagnose_splits=False):
         return haidass_pi_reissue_log.verify(relevant)
     if fixture == "haidass-vocab-window":
         return haidass_vocab_window_log.verify(relevant)
+    if fixture == "haidass-vocab-pipeline":
+        return haidass_vocab_pipeline_log.verify(relevant)
     if fixture in ("v6-head-stream", "v6-head-bounded"):
         return v6_head_stream_log.verify(relevant, bounded=fixture == "v6-head-bounded")
     if fixture == "v6-head-scales":
