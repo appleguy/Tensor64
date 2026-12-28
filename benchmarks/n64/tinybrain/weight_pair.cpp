@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -73,7 +74,67 @@ static void emit_ids(const IDs &ids) {
     for (size_t i=0; i<ids.size(); ++i) std::printf("%s%d", i?",":"", ids[i]);
     std::putchar('\t');
 }
+// All arms see the very same Q8 trajectory before each gets its own free reply.
+static int sweep(int count, char **paths) {
+    std::vector<std::unique_ptr<Model>> models;
+    for (int i=0; i<count; ++i) {
+        models.emplace_back(new Model(paths[i]));
+        if (i) for (int id=0; id<vocab; ++id)
+            if (models[0]->piece(id) != models[i]->piece(id)) return 3;
+    }
+    std::string name, question;
+    while (std::getline(std::cin, name, '\t') && std::getline(std::cin, question)) {
+        auto text=" <|user|>\n"+question+"\n<|end|>\n<|assistant|>\n";
+        IDs prompt(cap);
+        for (auto &m:models) {
+            IDs ids(cap);
+            const int n=llama_tokenize(m->dictionary,text.data(),text.size(),ids.data(),cap,false,true);
+            if (n<1 || n>=cap) return 4;
+            ids.resize(n);
+            if (m==models.front()) prompt=ids;
+            else if (ids!=prompt) return 5;
+        }
+        IDs past;
+        std::vector<IDs> forced(count);
+        std::vector<double> divergence(count);
+        while (past.size()+prompt.size()<cap) {
+            const float *p=models.front()->step(prompt,past);
+            int a=top(p);
+            forced[0].push_back(a);
+            for (int i=1;i<count;++i) {
+                const float *q=models[i]->step(prompt,past);
+                int b=top(q);
+                forced[i].push_back(b);
+                divergence[i]+=kl(p,q,a,b);
+            }
+            past.push_back(a);
+            if (stop(a)) break;
+        }
+        std::printf("%s\t",name.c_str());
+        emit_ids(prompt);
+        for (int i=0;i<count;++i) {
+            IDs reply;
+            if (forced[i]==past) reply=past;
+            else while (prompt.size()+reply.size()<cap) {
+                reply.push_back(top(models[i]->step(prompt,reply)));
+                if (stop(reply.back())) break;
+            }
+            std::printf("%.12g\t",divergence[i]);
+            emit_ids(forced[i]); emit_ids(reply);
+            models[i]->render(reply);
+            std::putchar(i==count-1?'\n':'\t');
+        }
+        std::fflush(stdout);
+    }
+    return 0;
+}
 int main(int argc, char **argv) {
+    if (argc>=4 && std::strcmp(argv[1],"--sweep")==0) {
+        llama_backend_init();
+        int result=sweep(argc-2,argv+2);
+        llama_backend_free();
+        return result;
+    }
     if (argc != 3) return 2;
     llama_backend_init();
     {

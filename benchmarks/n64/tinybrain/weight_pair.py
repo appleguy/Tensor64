@@ -1,4 +1,4 @@
-"""Paired V6 Q8_0 and Q4_K_M greedy evaluation. Reuse active_experts inputs on Flux."""
+"""Paired V6 greedy evaluation and optional multi-precision PC comparison on Flux."""
 import argparse
 import json
 import os
@@ -28,9 +28,81 @@ def review(path, key=False):
             print(label,end,repr(text))
 
 
-def run_pair(source_text, questions, check):
+def execute(source_text, paths, data, workers, extra_fds=()):
+    """Compile once on the CPU host, then partition independent questions across workers."""
+    from concurrent.futures import ThreadPoolExecutor
     llama = Path.home() / "llama.cpp"
     lib = llama / "build/bin"
+    obj,exe = os.memfd_create("pair.o"),os.memfd_create("pair")
+    op,ep = f"/proc/self/fd/{obj}",f"/proc/self/fd/{exe}"
+    try:
+        subprocess.run(["g++","-std=c++17","-O3","-Wall","-Wno-deprecated-declarations",
+                        "-pipe",f"-I{llama}/include",f"-I{llama}/ggml/include",
+                        "-x","c++","-","-c","-o",op],pass_fds=(obj,),
+                       input=source_text.encode(),check=True)
+        subprocess.run(["g++",op,f"-L{lib}",f"-Wl,-rpath,{lib}","-lllama","-lggml","-lggml-base",
+                        "-o",ep],pass_fds=(obj,exe),check=True)
+        env = dict(os.environ,CUDA_VISIBLE_DEVICES="",OMP_NUM_THREADS="4",LD_LIBRARY_PATH=str(lib))
+        def shard(i):
+            rows = data.splitlines(keepends=True)[i::workers]
+            return subprocess.check_output(["nice","-n","10",ep,*paths],input="".join(rows),
+                                           text=True,pass_fds=(exe,*extra_fds),env=env)
+        with ThreadPoolExecutor(workers) as pool:
+            return "".join(pool.map(shard,range(workers)))
+    finally:
+        os.close(obj)
+        os.close(exe)
+
+
+def run_sweep(src, panel, workers, mixes=()):
+    folder=Path("/mnt/d/t64/v6-weight-c128-20261227")
+    paths={"Q8":MODEL, "Q4":MODEL.with_name(MODEL.name.replace("Q8_0","Q4_K_M")),
+           "Q5":folder/"Q5_K_M.gguf","Q6":folder/"Q6_K.gguf",
+           "F16":MODEL.with_name(MODEL.name.replace("Q8_0","F16"))}
+    hashes={k:subprocess.check_output(["zhash",p],text=True).split()[0] for k,p in paths.items()}
+    assert hashes==dict(Q8=BLOB,Q4=Q4,
+        F16="560fefef1957b50e65232a82e7d275c84137bfe0904d6952bfd5a303689c4954",
+        Q5="7eb1d93d02e58a7edf8645df8380d0b5e99730cd9e9e8d11df177c3f267b5f95",
+        Q6="05c62de362ab35860f8eb9f340cdf67707401f4415374dfca4205adbee20770d"),hashes
+    assert [p.stat().st_size for p in paths.values()]==[408867040,238510816,276113984,316065344,768106720]
+    version=subprocess.check_output(["git","-C",Path.home()/"llama.cpp","rev-parse","HEAD"],text=True).strip()
+    data="".join(f"{key}\t{question}\n" for key,question in panel.items())
+    details,handles={},[]
+    try:
+        if mixes:
+            paths,details,handles=mixed_models(paths,mixes)
+        raw=execute(src,["--sweep",*paths.values()],data,workers,handles)
+    finally:
+        for fd in handles:
+            os.close(fd)
+    rows={}
+    def ids(s): return list(map(int,s.split(",")))
+    for line in raw.splitlines():
+        key,prefix,*parts=line.split("\t")
+        assert key in panel and key not in rows and len(parts)==4*len(paths)
+        prompt=ids(prefix)
+        arms={}
+        for i,k in enumerate(paths):
+            d,x,y,t=parts[4*i:4*i+4]
+            fixed,reply=ids(x),ids(y)
+            assert len(prompt)+len(reply)<=128 and not any(v in STOP for v in reply[:-1])
+            assert reply[-1] in STOP or len(prompt)+len(reply)==128
+            control=arms["Q8"]["ids"] if i else reply
+            assert len(fixed)==len(control)
+            changes=[j for j,(a,b) in enumerate(zip(control,fixed)) if a!=b]
+            assert (fixed==control)==(reply==control)
+            if changes: assert reply[:changes[0]+1]==fixed[:changes[0]+1]
+            arms[k]=dict(ids=reply,forced=fixed,changed=changes,kl_sum=float(d),stop=reply[-1] in STOP,
+                         text=bytes.fromhex(t).decode("utf8","replace"))
+        rows[key]=dict(question=panel[key],prompt=prompt,arms=arms)
+    assert rows.keys()==panel.keys()
+    print(json.dumps(dict(llama=version,revision=REVISION,cache="f16/f16",cap=128,
+                          hashes=hashes,files={k:p.name if not details else k for k,p in paths.items()},
+                          layouts=details,rows={k:rows[k] for k in panel})))
+
+
+def run_pair(source_text, questions, check):
+    llama = Path.home() / "llama.cpp"
     version = subprocess.check_output(["git","-C",llama,"rev-parse","HEAD"],text=True).strip()
     alt = MODEL.with_name(MODEL.name.replace("Q8_0", "Q4_K_M"))
     if alt.resolve(strict=True).name != Q4 or alt.stat().st_size != 238510816:
@@ -45,21 +117,7 @@ def run_pair(source_text, questions, check):
         panel = {key:panel[key] for key in ("S01","S03")}
     data = "".join(f"{key} {len(ids)} "+ " ".join(map(str,ids))+"\n"
                    for key,(ids,_) in panel.items())
-    obj,exe = os.memfd_create("pair.o"),os.memfd_create("pair")
-    op,ep = f"/proc/self/fd/{obj}",f"/proc/self/fd/{exe}"
-    try:
-        subprocess.run(["g++","-std=c++17","-O3","-Wall","-Wno-deprecated-declarations",
-                        "-pipe",f"-I{llama}/include",f"-I{llama}/ggml/include",
-                        "-x","c++","-","-c","-o",op],pass_fds=(obj,),
-                       input=source_text.encode(),check=True)
-        subprocess.run(["g++",op,f"-L{lib}",f"-Wl,-rpath,{lib}","-lllama","-lggml","-lggml-base",
-                        "-o",ep],pass_fds=(obj,exe),check=True)
-        env = dict(os.environ,CUDA_VISIBLE_DEVICES="",OMP_NUM_THREADS="4",LD_LIBRARY_PATH=str(lib))
-        raw = subprocess.check_output(["nice","-n","10",ep,MODEL,MODEL if check else alt],
-                                    input=data,text=True,pass_fds=(exe,),env=env)
-    finally:
-        os.close(obj)
-        os.close(exe)
+    raw=execute(source_text,[MODEL,MODEL if check else alt],data,1)
     rows = {}
     for line in raw.splitlines():
         key,kl,peak,x,y,z,left,right = line.split("\t")
@@ -97,6 +155,9 @@ if __name__ == "__main__":
     import active_experts as shared
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test",action="store_true",help="compare Q8 with itself")
+    parser.add_argument("--sweep",type=Path,help="key, question, gold TSV for Q8/Q4/Q5/Q6/F16")
+    parser.add_argument("--mix",nargs="+",help="mixed weight layouts from weight_mix.py (requires --sweep)")
+    parser.add_argument("--workers",type=int,choices=range(1,6),default=3)
     parser.add_argument("--review",type=Path,help="show blinded final answers from a saved run")
     parser.add_argument("--key",action="store_true",help="unblind arm order after review")
     args=parser.parse_args()
@@ -109,5 +170,16 @@ if __name__ == "__main__":
     prompts=dict(line.split("\t",1) for line in (root/"head_heldout.tsv").read_text().splitlines())
     src=(root/"weight_pair.cpp").read_text()
     payload=driver(shared.__file__)+"\n"+driver(__file__)+f"\nrun_pair({src!r},{prompts!r},{args.self_test})\n"
-    subprocess.run(["fleet-ssh","flux","python3","-B","-"],check=True,input=payload.encode())
+    if args.sweep:
+        lines=args.sweep.read_text().splitlines()
+        panel={key:q for key,q,_ in (line.split("\t",2) for line in lines)}
+        assert len(panel)==len(lines) and len(lines)>=args.workers
+        payload=driver(shared.__file__)+"\n"+driver(__file__)
+        if args.mix:
+            payload+="\n"+driver(root/"weight_mix.py")
+        payload+=f"\nrun_sweep({src!r},{panel!r},{args.workers},{args.mix!r})\n"
+    elif args.mix:
+        parser.error("use --mix with --sweep")
+    py="/mnt/d/t64/lmeval-20261226/venv/bin/python" if args.mix else "python3"
+    subprocess.run(["fleet-ssh","flux",py,"-B","-"],check=True,input=payload.encode())
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-dlq.12.45.21
