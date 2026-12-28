@@ -359,6 +359,18 @@ def transfers(down,width,owners,hits,mode="native",reissue=False):
     return placement,PackedTransfers(starts,tuple(rows),offsets(down)[-1],27648)
 
 
+def v6c_transfers(down,owners):
+    """Bind V6C byte fences and PI fragments without changing old geometry."""
+    from . import v6_consumer_pack as v6c
+    depths=tuple(map(len,owners))
+    starts,releases=v6c.release_plan(down,111,depths)
+    rows=[]
+    for rank,hot in enumerate(owners):
+        for head,parts in v6c.rank_plan(down,111,hot):
+            rows.append((starts[rank]+head if head else 0,parts))
+    return Releases(depths,releases),PackedTransfers(starts,tuple(rows),v6c.offsets(down)[-1],v6c.GATE)
+
+
 def bridge_mask(plan,hits):
     return sum(1<<(r-1) for r in range(1,TOP)
                if not (hits>>r)&1 and not plan.rows[r*BANDS][0]
