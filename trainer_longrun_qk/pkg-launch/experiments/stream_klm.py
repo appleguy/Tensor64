@@ -133,6 +133,42 @@ def transfer_panels(scorer, panel):
     return parts
 
 
+def resume_initial_lf(lm, records, *, cap=40, check_only=False):
+    """Use one saved leading line break as whitespace. Charge it to the original budget."""
+    pending = []
+    for row in records:
+        if (row["reason"], row["stop"], row["length"]) != ("lf", 201, 1):
+            continue
+        prefix = lm.tok_encode(row["prompt"])
+        text = row["prompt"] + "\n"
+        if (row["tokens"] or row["text"] or len(prefix) != row["prompt_tokens"]
+                or len(prefix) + cap > 128 or lm.tok_encode(text) != prefix + [201]):
+            raise ValueError("First-line continuation must exactly extend the saved IDs")
+        pending.append((row, text))
+    if pending and not check_only:
+        replies = lm.first_line([text for _, text in pending], cap=cap-1)
+        for (row, _), reply in zip(pending, replies, strict=True):
+            tokens = [201, *reply["tokens"]]
+            length = len(tokens) + int(reply["stop"] is not None)
+            row.update(reply, tokens=tokens, length=length, text="\n" + reply["text"])
+    return len(pending)
+
+
+def s6_binding(lm, folder, args, run_id):
+    for name, pin in (
+        ("binding-0", "c3b9cf371e5f453779c189db247b9efb1c746501ee96d9639943735a0d781f8a"),
+        ("binding-1", "6781d87fb7bdcf3af1f2dad3f8780703243099f57cdf9c56518f0245ccdcfdd8"),
+    ):
+        prior = json.loads(verify((folder / (name + ".json")).read_bytes(), pin))
+        if (prior["run_id"] != run_id or prior["export_sha256"] != args.export_sha256
+                or prior["panel_sha256"] != ATTENTION[name][2] or prior["cap"] != 40):
+            raise ValueError("Wrong saved S6 output")
+        resumed = resume_initial_lf(lm, prior["records"], check_only=args.check_cpu)
+        print(name, resumed, "initial LF")
+        if not args.check_cpu:
+            save(args.out, name, dict(resumed_initial_lf=resumed, parent_output_sha256=pin), prior)
+
+
 def span_choice(lm, payload, sha, measure):
     """Rank the same two plain keys for both questions, without generating any text."""
     rows = [json.loads(line) for line in payload.splitlines()]
@@ -246,6 +282,8 @@ def main():
     codec = parser.add_mutually_exclusive_group()
     codec.add_argument("--lexical-w4", action="store_true")
     codec.add_argument("--lexical-w8", action="store_true")
+    codec.add_argument("--binding-suffix", type=Path, metavar="SAVED",
+                       help="Resume only S6's initial LF on the two binding orders from 1043.")
     codec.add_argument("--span-cache", action="store_true",
                        help="Compare FP16 and scaled signed KV8 on mixed-window S5 FullSpan.")
     codec.add_argument("--gate-w4", action="store_true",
@@ -254,6 +292,8 @@ def main():
     mode.add_argument("--check-cpu", action="store_true")
     mode.add_argument("--out", type=Path)
     args = parser.parse_args()
+    if args.binding_suffix and (args.arm, args.step, args.panel) != ("s6-deep32", 8192, "attention"):
+        parser.error("Use --binding-suffix with the 8192 S6 attention panel")
     if args.span_cache and (args.arm, args.step, args.panel) != ("s5-lex32", 8192, "span"):
         parser.error("Use --span-cache with the 8192 S5 FullSpan panel")
     if args.gate_w4 and args.arm != "s5-channel":
@@ -331,6 +371,8 @@ def main():
         hook.install(net)
     lm = native.NativeLM(net.to(device), tok, context=model.CONTEXT, device=device,
                          batch_size=16, vocab=vocab, tokenizer_id="tensor64-" + token_sha)
+    if args.binding_suffix:
+        return s6_binding(lm, args.binding_suffix, args, state["run_id"])
     if args.panel == "english":
         scorer, panels, records, prompts = english(lm)
     else:
