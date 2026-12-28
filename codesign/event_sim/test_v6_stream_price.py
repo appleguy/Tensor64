@@ -19,6 +19,21 @@ def synthetic():
 
 
 class Stream(unittest.TestCase):
+    def test_v6y_spaced_is_one_input(self):
+        from scripts.test_v6_value_q8 import runner,receipt
+        from .v6_stream_price import value_multi_panel,PINS
+        mode="v6-value-ordered"
+        self.assertEqual(PINS[mode],runner.IMAGES[mode][1])
+        rows=runner.logs.verify(mode,receipt(variant="V6Y"))
+        obs=value_multi_panel(rows,ordered=True)
+        self.assertEqual(obs["metrics"]["logits"],1024)
+        self.assertEqual(obs["clocks"]["s"]["rows"],1)
+        self.assertEqual([d["ids"] for d in obs["details"]["signed_a"]["pairs"]],[[4,7],[11,8]])
+        self.assertEqual([d["ids"] for d in obs["details"]["spaced_i"]["pairs"]],[[0,2],[15,13]])
+        rows["cases"][13]["check"]["logits"]=128
+        with self.assertRaises(ValueError):
+            value_multi_panel(rows,ordered=True)
+
     def test_v6u_counts_no_second_pi_or_setup(self):
         from scripts.test_v6_value_q8 import runner,receipt
         from .v6_stream_price import value_multi_panel
