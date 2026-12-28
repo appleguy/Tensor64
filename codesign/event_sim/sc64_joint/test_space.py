@@ -2,11 +2,41 @@
 import unittest
 
 from . import capacity, pinpaths, sdram_pins
+from types import SimpleNamespace
+from .frame import backing
+from .frame_score import status, timeline
 from .window_trace_score import PAD, concatenate, quiet
 from .space_evidence import hierarchy, paths, placements, saturation_lost
 
 
 class TestSpace(unittest.TestCase):
+    def test_frozen_residency(self):
+        def layer(address, source):
+            return SimpleNamespace(descriptors=((4096,2,10,500),),
+                fragments=((address,32,0,source,0,0,32,1),))
+        a, b = layer(0,20),layer(16,36)
+        self.assertEqual(backing([a,b]), ([(4096,1024,5120)],[(0,32,20),(16,32,36)]))
+        with self.assertRaisesRegex(ValueError,"inconsistent"):
+            backing([a,layer(16,20)])
+        with self.assertRaisesRegex(ValueError,"overlaps"):
+            backing([a,layer(4090,20)])
+
+    def test_trace_limits_and_alignment(self):
+        words=[dict(index=i,kind=kind,ticks=dt,value=v) for i,(kind,dt,v) in enumerate((
+            (4,3,0),(4,2,0x6201),(5,1,3),(5,0,0),(4,1,0x6202),(4,2,0x62ff)))]
+        close=dict(count=6,mode=75,status=0x840c)
+        self.assertEqual(status("extended",close,words)["remaining"],2554)
+        bus=[dict(pins=[dict(at=200,value=3),dict(at=230,value=0)])]
+        self.assertEqual(timeline(bus,words)[1],30)
+        with self.assertRaisesRegex(ValueError,"missed"):
+            timeline(bus,words[:2]+words[3:])
+        with self.assertRaisesRegex(ValueError,"status|lost"):
+            status("extended",dict(close,status=0xc40c),words)
+        short=[dict(index=i,kind=4,ticks=5,value=i) for i in range(2048)]
+        self.assertEqual(status("ordinary",dict(count=2048,mode=11,status=0xb800),short)["full"],1)
+        with self.assertRaises(ValueError):
+            status("ordinary",dict(count=2048,mode=11,status=0x9800),short)
+
     def test_opt_in_origin_only(self):
         original = capacity.edits("state-decode-short")
         option = capacity.edits("state-window-decode-short")

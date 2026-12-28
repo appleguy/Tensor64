@@ -66,4 +66,18 @@ python3 -B -m "$P.window_trace_score" "$ROOT" "$STOCK" "$FULL" "$SHORT" "$OUT"
 
 The [window runner](window_trace.py) replays each of twelve layers independently after ring alignment. The fixture disarms and reads through PI after the last joined bytes. [Window scoring](window_trace_score.py) checks all bus events against the matched recorder-off control and every trace word against the release capture. Keep simultaneous DAT and DMA falls and zero-delta samples. In the joined estimate, retain the active windows exactly and substitute scheduled quiet gaps for repeated initializations. Assume a single initial marker, two per layer and a final step marker. The slow 320 ns time-only pad threshold is 8,176 ticks. The combined projection does not observe a continuously armed device.
 
+### Continuous recording without rearming the ring
+
+Use `--capacity stock --replay --ledger` and, in a second build, `--capacity state-window-decode-short --dq-pads --replay --ledger`. The latter is an offline option with the same short buffer, SD-only recorder, predecode and DQ selection. It changes the recorder start only on the exact control `0x544b`. That control reserves offsets 0x0800–0x2fff until the records are read. It conflicts with any CPU, MCU or USB user of those bytes. The ordinary `0x540b` still starts at 0x1000. End the trace with `0x5400` after reading the count and flags. Check the origin before accepting an extended capture. The release ignores this new mode bit.
+
+Run [frame.py](frame.py) from the repository root using the same resource-limits root as the earlier Q4-only windows and two distinct absolute model paths. The test uses markers and a synthetic, static resident data set. It loads all of that data once before any TAIL, rejects overlapping writer and resident ranges and advances the live modulo-64 list. The card's effective service start is indexed by absolute stop count. No DUT state is reset between layers. The only resets between layers are local test counters.
+
+```sh
+P=codesign.event_sim.sc64_joint
+python3 -B -m "$P.frame" "$ROOT" "$STOCK" "$WINDOW"
+python3 -B -m "$P.frame_score" "$ROOT" "$STOCK" "$WINDOW" "$OUT"
+```
+
+[frame_score.py](frame_score.py) checks completed descriptor visibility, contiguous ACK and every simulated read against the generated source. It requires identical data-path observations in four runs and checks the complete capture against the ordered SD pin-state inputs. A full short capture must match the exact leading records. The final marker and full flag are independent of the lost flag. The capture interval spans returned status after arming through the last marker. Its per-layer markers add cycles. Unmodeled CPU and attention intervals between windows are represented as idle card and PI time. The bench does not execute the actual guest, load the deployed CIC image or exercise real USB.
+
 Author · Tensor64 FPGA · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.25
