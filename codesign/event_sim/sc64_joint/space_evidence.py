@@ -95,6 +95,10 @@ def mock(directory, variant):
             else:
                 expect.extend(["PASS lower 4 KiB untouched, 0 bad", "PASS trace stops when full, status "
                                + ("f800" if kb == 12 else "fc00"), "PASS console reset turns it off"])
+            if variant.startswith("state-"):
+                expect.extend(["PASS unsupported PI burst rejected", "PASS unsupported PI gap rejected",
+                               "PASS trace off clears rejection", "PASS state trace has no PI events"])
+                results["rejected_pi_modes"] = 2
             results.update(buffer_kib=kb, verified_pages=300,
                            trace_events=0 if variant.startswith("quiet") else (kb-4)*256)
         else:

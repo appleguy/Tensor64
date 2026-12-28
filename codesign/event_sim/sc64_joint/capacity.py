@@ -14,7 +14,7 @@ import sys
 
 
 OPTIONS = ("stock", "short", "quiet", "quiet-short", "decode", "decode-short",
-           "quiet-decode", "quiet-decode-short")
+           "quiet-decode", "quiet-decode-short", "state-decode", "state-decode-short")
 
 
 def edits(option):
@@ -42,6 +42,17 @@ def edits(option):
         if not option.startswith("quiet"):
             # Stop before starting an incomplete two-halfword event.
             files["n64/n64_profiler.sv"] = [("13'h1BFF", "13'h17FF"), ("13'h1C00", "13'h1800")]
+    if option.startswith("state-"):
+        # Preserve native marker and SD records. Refuse requests that need PI
+        # detail so clients cannot take a partial capture for a complete one.
+        files.setdefault("n64/n64_profiler.sv", []).extend([
+            ("wire pi_event = on && ((burst_on && (latch || burst_end)) || (rd && gap_hit));",
+             "wire pi_event = 1'b0;\n    assign {wide, burst_on, gap_on} = 3'b0;"),
+            ("{wide, burst_on, sd_on, gap_on, slow, on} <= wdata[5:0];", """sd_on <= wdata[3];
+            slow <= wdata[1];
+            on <= wdata[0] && !(wdata[4] || wdata[2]);"""),
+            ("lost <= 1'b0;", "lost <= wdata[0] && (wdata[4] || wdata[2]);"),
+        ])
     if "decode" in option.split("-"):
         # Decode the SPI byte already consumed on the same edge as reg_read.
         # Subsequent reads in the frame use the incremented address. Neither
@@ -143,6 +154,30 @@ def bench(text, option):
         ok("absent recorder cannot arm", st === 0);
         prd(32'h1ffe_1000, h16);
         ok("former recorder range remains writable", h16 === 16'ha392);""")
+    if option.startswith("state-"):
+        # Use the 10 ns timer for the short marker test and the 320 ns
+        # resolution of the guest's 0x0b control for the saturation test.
+        checks.append("""        pw32(32'h1FFF_001C, 32'h5411_0000);
+        prd(32'h1FFF_001C, st);
+        ok("unsupported PI burst rejected", st === 16'h4800);
+        pw32(32'h1FFF_001C, 32'h5405_0000);
+        prd(32'h1FFF_001C, st);
+        ok("unsupported PI gap rejected", st === 16'h4800);
+        pwr(32'h1FFF_001C, 16'h5400);
+        prd(32'h1FFF_001C, st);
+        ok("trace off clears rejection", st === 16'h0800);""")
+        for old, new in [
+            ("32'h541D_0000); pwr(", "32'h5409_0000); pwr("),
+            ("lastgap >= 53 && lastgap <= 56 && lastend == 64",
+             "typ[1] == 0 && typ[2] == 0 && typ[3] == 0"),
+            ("trace gap of 34 PI clocks reads %0d clocks (54 expected), 128 halfword burst end reads %0d",
+             "state trace has no PI events, gap %0d end %0d"),
+            ("32'h541D_0000); for (int i = 0; i < 1400; i++) burst(32'h1000_0000 + i*64, 8, -1, 0);",
+             "32'h540B_0000); for (int i = 0; i < 2600; i++) pwr(32'h1FFF_001E, 16'(i));"),
+        ]:
+            if text.count(old) != 1:
+                raise ValueError(f"unexpected trace stimulus {old!r}")
+            text = text.replace(old, new)
     if checks:
         before = '        void\'($value$plusargs("TRACE=%d", TRACE));'
         if text.count(before) != 1:

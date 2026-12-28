@@ -6,6 +6,18 @@ from .space_evidence import hierarchy, paths, placements
 
 
 class TestSpace(unittest.TestCase):
+    def test_state_trace_preserves_writer_and_disarm(self):
+        for suffix in ("", "-short"):
+            changes = capacity.edits("state-decode"+suffix)
+            self.assertNotIn("n64/n64_top.sv", changes)
+            self.assertEqual("memory/memory_bram.sv" in changes, bool(suffix))
+            trace = changes["n64/n64_profiler.sv"]
+            self.assertEqual(("13'h1C00", "13'h1800") in trace, bool(suffix))
+            applied = "\n".join(new for old, new in trace)
+            self.assertIn("wire pi_event = 1'b0;", applied)
+            self.assertIn("sd_on <= wdata[3];", applied)
+            self.assertIn("lost <= wdata[0] && (wdata[4] || wdata[2]);", applied)
+
     def test_quiet_predecode_preserves_control_edits(self):
         for suffix in ("", "-short"):
             changes = capacity.edits("quiet-decode"+suffix)
