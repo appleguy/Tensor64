@@ -10,6 +10,7 @@ from experiments.v6_throughput import build
 
 
 def reference(q, k, v, cu, cu_k, longest, longest_k, *, window_size, enable_gqa):
+    assert q.dtype == k.dtype == v.dtype == torch.bfloat16
     assert cu is cu_k and longest == longest_k == int(cu.diff().max())
     assert window_size == (-1, 0) and enable_gqa
     pieces = []

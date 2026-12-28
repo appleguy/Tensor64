@@ -61,7 +61,11 @@ def packed_attention(module, query, key, value, attention_mask, *, t1_layout=Non
             or query.size(2) != key.size(2)):
         raise ValueError("Expected unpadded full T1 train attention without a cache")
     cu, longest = t1_layout
-    q, k, v = (x.transpose(1, 2).flatten(0, 1) for x in (query, key, value))
+    # RoPE promotes Q/K to FP32 on this stack. SDPA autocasts its arguments,
+    # but the custom varlen operator dispatches the received dtypes directly.
+    if value.dtype != torch.bfloat16:
+        raise ValueError("T1 expects BF16 attention under autocast")
+    q, k, v = (x.to(value.dtype).transpose(1, 2).flatten(0, 1) for x in (query, key, value))
     result = varlen_attn(q, k, v, cu, cu, longest, longest, window_size=(-1, 0), enable_gqa=True)
     return result.view(query.size(0), query.size(2), query.size(1), query.size(3)), None
 
