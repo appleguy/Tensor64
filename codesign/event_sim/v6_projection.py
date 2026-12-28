@@ -158,17 +158,18 @@ def calibration(body, scale="s", value=None, impl=None, bases=None, *, long_firs
                 long_first=long_first,body_rom=body["rom_zhash"])
 
 
-VALUE_LAYOUTS = ("native", "stripe32")
+VALUE_LAYOUTS = ("native", "stripe32", "scheduled")
 
 
 def with_decode_value(cal,obs,mode="c"):
     """Use an exact four-chain decode clock, leaving prompt and math identity intact."""
     matched=mode in VALUE_LAYOUTS
-    panel(obs,"v6-value-block" if matched else "v6-value-ordered")
+    panel(obs,"v6-value-exact-pair" if mode=="scheduled" else
+          "v6-value-block" if matched else "v6-value-ordered")
     if (cal["value"]!="t" or "prompt_value" in cal or mode not in ("t","c","s","n",*VALUE_LAYOUTS)
             or obs.get("hz")!=46875000):
         raise ValueError("ordered single-input FP32 V required")
-    key={"native":"c","stripe32":"b"}.get(mode,mode)
+    key={"native":"c","stripe32":"b","scheduled":"x"}.get(mode,mode)
     v=obs["clocks"][key]
     if v["rows"]!=1 or v["bytes"]!=V8 or min(v["idle"],v["active"])<=0:
         raise ValueError("wrong ordered V band")
@@ -178,11 +179,12 @@ def with_decode_value(cal,obs,mode="c"):
 def with_value_pair(cal,obs,mode="m",copy_MB_s=100):
     """Prefill-only clock. Both arms hold the next PI poll until both rows finish."""
     matched=mode in VALUE_LAYOUTS
-    panel(obs,"v6-value-prompt" if matched else "v6-value-multi")
+    panel(obs,"v6-value-exact-pair" if mode=="scheduled" else
+          "v6-value-prompt" if matched else "v6-value-multi")
     if (cal["value"]!="t" or "decode_value" in cal or mode not in ("s","m",*VALUE_LAYOUTS) or copy_MB_s<0
             or obs.get("hz")!=46875000):
         raise ValueError("paired prompt V requires the ordered FP32 reader")
-    single,pair={"native":("t","m"),"stripe32":("b","s")}.get(mode,("t",mode))
+    single,pair={"native":("t","m"),"stripe32":("b","s"),"scheduled":("x","p")}.get(mode,("t",mode))
     for key,rows in ((single,1),(pair,2)):
         c=obs["clocks"][key]
         if c["rows"]!=rows or c["bytes"]!=V8 or min(c["idle"],c["active"])<=0:
@@ -198,6 +200,10 @@ def with_value_pair(cal,obs,mode="m",copy_MB_s=100):
 def check_value_layout(prompt, decode):
     """A single immutable V packet layout serves both phases of the request."""
     left,right=((x or {}).get("mode") for x in (prompt,decode))
+    if left==right=="scheduled":
+        if prompt.get("rom")!=PINS["v6-value-exact-pair"] or decode.get("rom")!=prompt.get("rom"):
+            raise ValueError("mismatched scheduled V clocks")
+        return
     if left in VALUE_LAYOUTS or right in VALUE_LAYOUTS:
         if (left!=right or prompt.get("rom")!=PINS["v6-value-prompt"]
                 or decode.get("rom")!=PINS["v6-value-block"]):
@@ -273,6 +279,14 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
     def mark(a,b,who,label):
         if emit and b>a:
             spans.append([a,b,list(who),f"L{layer} {label}"])
+    def location(i,role,b):
+        if slots==4 and (role,b)==("v",0):
+            # Landing 0 only has 28,416 B. A whole V0 or its remaining
+            # low piece uses the separate 52,224-byte V buffer.
+            return "reserved landing 0x641f00"
+        if landing and (role,b)==landing[:2]:
+            return "reserved landing"
+        return f"slot {i%slots}"
     def cpu(term,ticks,label,who=("cpu",)):
         nonlocal now
         if not ticks:
@@ -297,7 +311,7 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
             return
         lead,wire,join=pi(n)
         offset=a-min(src for src,_ in seq)
-        name=f"{role.upper()}{b} part {k+1}/{len(seq)} · slot {issued%slots}+{offset} · {n} B"
+        name=f"{role.upper()}{b} part {k+1}/{len(seq)} · {location(issued,role,b)}+{offset} · {n} B"
         cpu("pi_host",lead,name+" issue",("cpu","pi"))
         current=(now,now+wire,join,n,name,issued)
         mark(now,now+wire,("pi",),name+" transfer")
@@ -410,7 +424,7 @@ def projection(cal, layer, pi, rows, qrows, attention, host, *, slots=2, lift=Fa
                     stats["paired_body_delta"]+=cost-unit
                 else:
                     stats["partial_body_overlap"]+=1
-            slot="reserved landing" if landing and (role,band)==landing[:2] else f"slot {i%slots}"
+            slot=location(i,role,band)
             note=f"{role.upper()}{band} × row {r} · {slot}"
             if role=="v" and use_rsp:
                 cpu("attn8",cost,note+(" A12" if cal["value"]=="a12" else " A8")+

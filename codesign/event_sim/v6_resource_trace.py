@@ -225,7 +225,8 @@ def export(result,arm):
         if result.get("decode_value"):
             variant=result["decode_value"]["mode"]
             impl["t"]={"t":"table","c":"compiler pair","s":"spaced pair","n":"signed conversion",
-                       "native":"native compiler pair","stripe32":"32-row K-block stripes"}[variant]+" · ordered FP32 inputs"
+                       "native":"native compiler pair","stripe32":"32-row K-block stripes",
+                       "scheduled":"scheduled 32-row K-block stripes"}[variant]+" · ordered FP32 inputs"
             trace["decode_value"]=result["decode_value"]
             if result["decode_value"].get("joint") and any(
                     "K3 and V1 joint exit" in label for _, _, _, label in trace["spans"]):

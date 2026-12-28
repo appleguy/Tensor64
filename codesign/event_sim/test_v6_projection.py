@@ -23,6 +23,28 @@ def calendar(layer=0,n=1,l=1,impl="t",**options):
 
 
 class Schedule(TestCase):
+    def test_v0_lands_in_full_capacity_slot_even_without_a_hint(self):
+        for layer, landing in ((0,None), (2,p.landing_part(2,p.mapping(),"u")),
+                               (3,p.landing_part(3,p.mapping(),"v"))):
+            result=calendar(layer,slots=4,long_first=True,landing=landing)
+            labels=[name for *_,name in result["spans"] if " V0 " in name]
+            self.assertTrue(labels)
+            self.assertTrue(all("reserved landing 0x641f00" in name for name in labels))
+
+    def test_scheduled_prompt_and_decode(self):
+        panel=dict(evidence="MEASURED-PHYS",rom_zhash=PINS["v6-value-exact-pair"],
+                   hz=46875000,clocks={k:dict(bytes=p.V8,rows=n,idle=1000*n,
+                                               active=1000*n+20,work_delta=20)
+                                        for k,n in (("x",1),("p",2))})
+        pair=p.with_value_pair(fixture(),panel,"scheduled")["prompt_value"]
+        one=p.with_decode_value(fixture(),panel,"scheduled")["decode_value"]
+        self.assertEqual(one["clock"],pair["single"])
+        self.assertEqual(pair["pair"]["rows"],2)
+        p.check_value_layout(pair,one)
+        for bad in (dict(one,mode="native"),dict(one,rom=PINS["v6-value-block"])):
+            with self.assertRaises(ValueError):
+                p.check_value_layout(pair,bad)
+
     def test_hint_moves_one_exact_fragment_without_moving_q0(self):
         for layer,kind,n in ((1,"v",52224),(2,"u",25600),(4,"q",28416),(6,"q",28416)):
             mark=p.landing_part(layer,p.mapping(),kind)

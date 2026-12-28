@@ -736,7 +736,8 @@ def inputs(root,reader,cost,cases,workers,smoke,*,panel4=False,folded=False,deco
     if decode_value:
         if reader!="body" or not panel4:
             raise ValueError("use ordered V with measured post-attention router")
-        layout="blocked" if decode_value in projection.VALUE_LAYOUTS else "physical"
+        layout=("blocked/exact32/pair" if decode_value=="scheduled" else
+                "blocked" if decode_value in projection.VALUE_LAYOUTS else "physical")
         setup["projection_clock"]=projection.with_decode_value(
             setup["projection_clock"],read(value/"exact/decode/ordered"/layout/"score.json"),decode_value)
     forecast=root/("early/folded/proxy" if folded else "early/proxy")/f"early-{reader}.tsv"
@@ -766,8 +767,8 @@ def main():
     ap.add_argument("--folded",action="store_true",help="folded W8 prefetch hints, actual router unchanged")
     ap.add_argument("--panel4",action="store_true",help="charge cold packed FP32 post-attention router")
     ap.add_argument("--workers",type=int,default=4)
-    ap.add_argument("--decode-value",choices=("t","c","s","n","native","stripe32"),
-                    help="V6Y or V6VB exact FP32 value implementation")
+    ap.add_argument("--decode-value",choices=("t","c","s","n",*projection.VALUE_LAYOUTS),
+                    help="V6Y, V6VB or V6XP exact FP32 value implementation")
     ap.add_argument("--stripe-window",choices=("control","low"),
                     help="V6KC joined K2/K3/V0/V1 interval on matching prelanded four-slot placements")
     ap.add_argument("--kv-mode",choices=tuple(projection.position.MODES),help="V6PA rotary and matched reader")
