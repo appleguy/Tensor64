@@ -1,0 +1,143 @@
+diff --git a/benchmarks/n64/tinybrain/tinybrain.c b/benchmarks/n64/tinybrain/tinybrain.c
+index ff2908af4..730a8c306 100644
+--- a/benchmarks/n64/tinybrain/tinybrain.c
++++ b/benchmarks/n64/tinybrain/tinybrain.c
+@@ -325,9 +325,67 @@ static void project_value_stripes(const uint8_t *data, const struct matvec *jobs
+ extern int tb_project_ahead(tb_reader source, uint32_t offset, void *dst, size_t size);
+ #endif
+
++#if defined(TB_PROJECT_DUAL) && !defined(TB_HEAD_CACHE)
++struct projection {
++    uint32_t offset;
++    int cols, rows, type;
++};
++extern int tb_project_dual(tb_reader source, uint32_t offset, void *dst, size_t size,
++                           uint32_t next_offset, void *next_dst, size_t next_size);
++
++static int projection_band_rows(int stride, int rows) {
++#ifdef TB_V8
++    if (rows == TB_VOCAB) return 128;
++#else
++    (void)rows;
++#endif
++    return BAND / stride;
++}
++
++static int plan_successor(uint32_t offset, unsigned skip, unsigned bytes, unsigned retained,
++                          uint8_t *data, unsigned span, int base, int n,
++                          struct projection current, struct projection after) {
++    struct projection next = after;
++    unsigned next_retained = 0;
++    if (n < current.rows - base) {
++        next = current;
++        next.rows -= base + n;
++        next.offset = offset + skip + bytes;
++        next_retained = next.offset % SECTOR ? SECTOR : 0;
++    }
++    unsigned next_span = 0;
++    unsigned next_offset = 0;
++    if (next.rows) {
++        const unsigned skew = next.offset % SECTOR;
++        next_offset = next.offset - skew;
++        const int stride = row_size(next.type, next.cols);
++        const int band = projection_band_rows(stride, n < current.rows - base ?
++                                              current.rows : next.rows);
++        const int rows = next.rows < band ? next.rows : band;
++        next_span = (skew + rows * stride + SECTOR - 1) / SECTOR * SECTOR;
++        if (next_offset > TB_GGUF_BYTES || next_span > TB_GGUF_BYTES - next_offset ||
++            next_span <= next_retained)
++            next_span = next_retained;
++    }
++    return tb_project_dual(reader, offset + retained, data + retained, span - retained,
++                           next_offset + next_retained, buffer + next_retained,
++                           next_span - next_retained);
++}
++#define PROJECT_AFTER(offset, cols, rows, jobs, count, type, after, ac, ar, at) \
++    project_as_chain(offset, cols, rows, jobs, count, type, (struct projection){after, ac, ar, at})
++#else
++#define PROJECT_AFTER(offset, cols, rows, jobs, count, type, after, ac, ar, at) \
++    project_as(offset, cols, rows, jobs, count, type)
++#endif
++
+ /* A null destination is used only for the one-vector vocabulary scan. */
++#if defined(TB_PROJECT_DUAL) && !defined(TB_HEAD_CACHE)
++static int project_as_chain(uint32_t offset, int cols, int rows, const struct matvec *jobs,
++                            int count, int type, struct projection after) {
++#else
+ static int project_as(uint32_t offset, int cols, int rows,
+                       const struct matvec *jobs, int count, int type) {
++#endif
+     const int stride = row_size(type, cols);
+     /* A packed band can end inside a sector. Retain that one sector and
+      * advance the byte and sector cursors independently, even on Q6_K. */
+@@ -367,6 +425,11 @@ static int project_as(uint32_t offset, int cols, int rows,
+         if (!hit) {
+             unsigned retained = boundary ? SECTOR : 0;
+             if (boundary && boundary != data) memcpy(data, boundary, SECTOR);
++#if defined(TB_PROJECT_DUAL) && !defined(TB_HEAD_CACHE)
++            if (plan_successor(offset, skip, bytes, retained, data, span, base, n,
++                               (struct projection){offset, cols, rows, type}, after))
++                return fail("Projection successor plan failed");
++#endif
+             if (tb_read(offset + retained, data + retained, span - retained))
+                 return fail("Short projection band");
+         }
+@@ -431,6 +494,13 @@ static int project_as(uint32_t offset, int cols, int rows,
+     return jobs[0].out ? 0 : best;
+ }
+
++#if defined(TB_PROJECT_DUAL) && !defined(TB_HEAD_CACHE)
++static int project_as(uint32_t offset, int cols, int rows,
++                      const struct matvec *jobs, int count, int type) {
++    return project_as_chain(offset, cols, rows, jobs, count, type, (struct projection){0});
++}
++#endif
++
+ static int project(uint32_t offset, int cols, int rows,
+                    const struct matvec *jobs, int count) {
+     return project_as(offset, cols, rows, jobs, count, TABLE_TYPE);
+@@ -519,16 +589,26 @@ static int attention_rows(int layer, int count, int first) {
+     if (norm(l->attn_norm, count)) return -1;
+     for (int i = 0; i < count; ++i)
+         jobs[i] = (struct matvec){.in=tile[i].x, .out=tile[i].attn.q};
+-    if (first < count && project_as(l->q, D, D, jobs+first, count-first, BODY_TYPE)) return -1;
++    if (first < count && PROJECT_AFTER(l->q, D, D, jobs+first, count-first, BODY_TYPE,
++                                       l->k, D, KV, BODY_TYPE)) return -1;
+     for (int i = 0; i < count; ++i) jobs[i].out = tile[i].attn.k;
+-    if (project_as(l->k, D, KV, jobs, count, BODY_TYPE)) return -1;
++#ifdef TB_V8
++#define V_PROJECTION_TYPE (value_stripe32 ? VALUE_STRIPE32 : Q8_0)
++#else
++#define V_PROJECTION_TYPE Q8_0
++#endif
++    if (PROJECT_AFTER(l->k, D, KV, jobs, count, BODY_TYPE, l->v, D, KV,
++                      V_PROJECTION_TYPE)) return -1;
++#undef V_PROJECTION_TYPE
+     for (int i = 0; i < count; ++i) jobs[i].out = tile[i].attn.v;
+ #ifdef TB_V8
+     if (value_stripe32) {
+-        if (project_as(l->v, D, KV, jobs, count, VALUE_STRIPE32)) return -1;
++        if (PROJECT_AFTER(l->v, D, KV, jobs, count, VALUE_STRIPE32,
++                          l->o, D, first < count ? D : 0, BODY_TYPE)) return -1;
+     } else
+ #endif
+-    if (project_as(l->v, D, KV, jobs, count, Q8_0)) return -1;
++    if (PROJECT_AFTER(l->v, D, KV, jobs, count, Q8_0,
++                      l->o, D, first < count ? D : 0, BODY_TYPE)) return -1;
+     for (int i = 0; i < first; ++i) append_attention(layer, i, 0);
+     if (first == count) return 0;
+     for (int i = first; i < count; ++i) {
+@@ -582,9 +662,11 @@ static int expert(const struct layer *l, int e, int count) {
+     if (!n) return 0;
+     const int down = down_type((int)(l - layers));
+     const uint32_t offset = e * HIDDEN * row_size(BODY_TYPE, D);
+-    if (project_as(l->gate + offset, D, HIDDEN, jobs, n, BODY_TYPE)) return -1;
++    if (PROJECT_AFTER(l->gate + offset, D, HIDDEN, jobs, n, BODY_TYPE,
++                      l->up + offset, D, HIDDEN, BODY_TYPE)) return -1;
+     for (int i = 0; i < n; ++i) jobs[i].out = active[i]->ffn.up;
+-    if (project_as(l->up + offset, D, HIDDEN, jobs, n, BODY_TYPE)) return -1;
++    if (PROJECT_AFTER(l->up + offset, D, HIDDEN, jobs, n, BODY_TYPE,
++                      l->down + e * D * row_size(down, HIDDEN), HIDDEN, D, down)) return -1;
+     for (int j = 0; j < n; ++j) {
+         float *gate = active[j]->ffn.gate, *up = active[j]->ffn.up;
+         for (int i = 0; i < HIDDEN; ++i) {
