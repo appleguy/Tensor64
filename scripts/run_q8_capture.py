@@ -35,6 +35,7 @@ IMAGES = {
     "v6-scale-real": (278528, "5fe7b2053f8259f705dfd8fe08cc08c3d011826ea7fe070bc1f3211bf2afac0d"),
     "v6-prefill-pair": (278528, "11a0d9fb95a9efea10f3935d29567de6e412bbda0bd0e33478f879cee7f7c531"),
     "v6-signed-pi": (999424, "d4d6b6998131181966c34536ff28378b5647238d3d5f0516bb6674e77979cac4"),
+    "v6-head-pipeline": (999424, "20120fec75aff7054cf6894ef5d15c137ee28a8108df144efccb3bac7777533d"),
     "v6-body-scale": (557056, "04a5986f8d0659a9893b50b2785f7b2e08501950f240b006de796fea84030302"),
     "v6-value-q8": (589824, "7801eeab49a3a0ec5c43e628d0423b0e69a0743eec213e75b292f0e176bf340b"),
     "v6-value-multi": (589824, "8ae597685813b99db66ceeea28c89687268e19c6025d0bd7a22de46694fca12c"),
@@ -332,6 +333,7 @@ class Wire:
                                    b"SUBMIT,END,", b"ATTN,END,", b"V6C,END,", b"V6P,END,",
                                    b"V6S,END,", b"V6H,END,", b"V6B,END,", b"V6Q,END,",
                                    b"V6M,END,", b"V6X,END,", b"V6D,END,", b"V6V,END,",
+                                   b"V6HP,END,", b"V6HP,FAIL,",
                                    b"V6U,END,", b"V6U,FAIL,", b"V6Z,END,", b"V6Z,FAIL,",
                                    b"V6Y,END,", b"V6Y,FAIL,",
                                    b"V6R,END,", b"V6R,FAIL,", b"V6A,END,", b"V6A,FAIL,",
@@ -668,6 +670,7 @@ def run(args, *, session, serial, revision, physical=False):
             receipt["result"]["timing_usable"] = physical
         if target in ("v6-consumer-pi", "v6-consumer-count", "v6-head-stream", "v6-head-bounded",
                       "v6-head-scales", "v6-head-dual", "v6-bank-pi", "v6-signed-pi", "v6-body-scale",
+                      "v6-head-pipeline",
                       "v6-value-q8", "v6-value-multi", "v6-value-decode", "v6-value-ordered",
                       "v6-value-rsp", "v6-value-a12", "haidass-acc", "haidass-acc-active",
                       "haidass-prefix-row", "haidass-prefix-panel"):
