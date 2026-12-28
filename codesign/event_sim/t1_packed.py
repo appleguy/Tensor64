@@ -5,6 +5,7 @@ import gzip
 import json
 from pathlib import Path
 import sys
+from typing import NamedTuple
 
 from .t1_causal import NATIVE_ZHASH, PI, SD
 from .t1_traffic import LAYERS, MIB, PAGE, SECTOR, calc, layout, model_geometry, pad
@@ -100,7 +101,14 @@ def grant_prefixes(posted, observed_head):
     return dict(posted[:observed_head]), posted[observed_head:]
 
 
-def serve(pool, counts, speculative, free, bypass, blocks, size):
+class Lease(NamedTuple):
+    key: tuple
+    prefix: int
+    tail: int
+    ready_B: int  # Hit, returned forecast prefix, or no data at wave entry.
+
+
+def serve(pool, counts, speculative, free, bypass, blocks, size, *, leases=None):
     """Return costs for at most four live readers with no relocation."""
     if len(counts)>4:
         raise ValueError("a demand wave may hold at most four expert leases")
@@ -113,6 +121,8 @@ def serve(pool, counts, speculative, free, bypass, blocks, size):
         pool.visits[key] += n
         target = pool.choose(key,protected)
         early = speculative.pop(key,None)
+        if leases is not None:
+            ready = size if key in pool.live else (PAGE if early is not None else 0)
         if key in pool.live:
             prefix,tail = target
             out["hits"] += 1
@@ -135,6 +145,8 @@ def serve(pool, counts, speculative, free, bypass, blocks, size):
                 out["bypass"] += 1
                 if early is not None:
                     free.append(early)
+        if leases is not None:
+            leases.append(Lease(key,prefix,tail,ready))
         out["pi_fragments"] += transfers(blocks,prefix,tail)
     free.extend(speculative.values())
     if len(free) != 3 or len(set(free)) != 3:
@@ -161,7 +173,8 @@ def rdram_budget(model, ref):
                 alignment_B=8*MIB-end-sum(terms.values()), bytes=terms)
 
 
-def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", observe=None):
+def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", observe=None,
+           *, observe_wave=None):
     m = layout(kind)
     ref = model_geometry(m,mib,3)
     mirror = ref["retained_head_B"]
@@ -214,7 +227,10 @@ def replay(tape, forecast, mib, mirrored=False, enable=True, kind="mixed", obser
                     spec, pending = grant_prefixes(posted,len(posted))
                     if pending:
                         raise ValueError("forecast completion assumption violated")
-                    cost = serve(pool,wave,spec,free,geo["bypass"],blocks,size)
+                    leases = [] if observe_wave is not None else None
+                    cost = serve(pool,wave,spec,free,geo["bypass"],blocks,size,leases=leases)
+                    if observe_wave is not None:
+                        observe_wave(leases,blocks,cost,pools,free)
                     counters.update(cost)
                     wire = len(wave)*size/PI
                     media = cost["demand_B"]/SD
