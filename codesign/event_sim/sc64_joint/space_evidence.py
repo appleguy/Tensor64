@@ -80,7 +80,7 @@ def mock(directory, variant):
             raise ValueError(f"Failed or incomplete {variant}/{test}")
         results[test + "_ticks"] = int(done[1])
         if test == "recovery":
-            kb = 12 if variant.endswith("short") else 14
+            kb = 12 if "short" in variant.split("-") else 14
             expect = ["PASS FPGA id 64", "PASS package read back by SPI, 0 bad",
                       "PASS vendor update: 300 pages verified, 0 bad",
                       "PASS backup: USB DMA out 4096 bytes, 0 bad",
