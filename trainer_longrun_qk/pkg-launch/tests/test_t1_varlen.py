@@ -41,6 +41,16 @@ class VarlenTest(unittest.TestCase):
             probe.no_dense_mask(attention_mask=planes)
 
     @patch("experiments.t1_varlen.varlen_attn", side_effect=reference)
+    def test_single_token_document_then_row_boundary(self, dispatched):
+        probe.register()
+        model = build(True, "cpu", bos_token_id=None)
+        self.batch[2, 0] = torch.tensor([0, 1, 2, 3, 4, 5, 6, 0])
+        for backend in ("sdpa", probe.NAME):
+            model.set_attn_implementation(backend)
+            result = probe.isolate(model, self.batch, backend == probe.NAME)
+            self.assertEqual((result["row"], result["start"], result["target"]), (0, 7, 7))
+
+    @patch("experiments.t1_varlen.varlen_attn", side_effect=reference)
     def test_dispatch_loss_balance_and_gradients(self, dispatched):
         probe.register()
         model = build(True, "cpu", bos_token_id=None)
@@ -53,10 +63,10 @@ class VarlenTest(unittest.TestCase):
         packed = probe.Packed(model, probe.layouts(self.pos, "cpu"))
         new, _ = t1.backward_batch(packed, self.batch, 4, True)
         self.assertEqual(packed.used, 1)
-        self.assertEqual(dispatched.call_count, len(model.model.layers) * 3)
+        self.assertEqual(dispatched.call_count, len(model.model.layers) * 5)
         torch.testing.assert_close(new, stats, rtol=.02, atol=.002)
         self.assertLess(t1.gradient_error(model, ref), .06)
         model.set_attn_implementation("sdpa")
         a = t1.evaluate(model, self.batch, 0, domains=("one", "two"))
         self.assertEqual(a["targets"], self.pos.numel())
-        self.assertEqual(dispatched.call_count, len(model.model.layers) * 3)
+        self.assertEqual(dispatched.call_count, len(model.model.layers) * 5)

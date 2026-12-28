@@ -108,20 +108,60 @@ def isolate(model, sample, packed):
         kw["t1_layout"] = layouts(pos, device)[0]
     old = sample[0].long()
     changed = torch.where(keep, old, (old + 1) % model.config.vocab_size)
-    x = model.get_input_embeddings()(old.to(device)).detach().requires_grad_()
-    with torch.autocast(device.type, dtype=torch.bfloat16):
-        y = model.model(inputs_embeds=x, **kw).last_hidden_state[row, target]
-        with torch.no_grad():
-            z = model.model(changed.to(device), **kw).last_hidden_state[row, target]
+    calls = []
+    observations = []
+
+    def record(module, args, keys, out):
+        if isinstance(out, tuple):
+            # Attention before each MoE. Record the actual rotary inputs and mask.
+            calls.append((module, keys))
+            out = out[0]
+        observations.append(out[row, target].detach().clone())
+
+    first = model.model.layers[0]
+    hooks = [layer.self_attn.register_forward_hook(record, with_kwargs=True)
+             for layer in model.model.layers]
+    hooks.append(first.mlp.register_forward_hook(record, with_kwargs=True))
+    try:
+        with torch.autocast(device.type, dtype=torch.bfloat16):
+            x = model.get_input_embeddings()(old.to(device)).detach().requires_grad_()
+            y = model.model(inputs_embeds=x, **kw).last_hidden_state[row, target]
+            inputs = calls[:]
+            seen = len(observations)
+            with torch.no_grad():
+                z = model.model(changed.to(device), **kw).last_hidden_state[row, target]
+    finally:
+        for h in hooks:
+            h.remove()
     dx, = torch.autograd.grad(y[0], x)
     if not dx[row, start:target + 1].any() or not dx.isfinite().all():
         raise RuntimeError("No usable input gradient")
     dx[row, start:target + 1].zero_()
-    if dx.any() or not torch.equal(y, z):
-        raise RuntimeError(f"Cross-boundary influence at {row}/{start}/{target}, "
-                           f"hidden change {float((y.detach() - z).abs().max())}, "
-                           f"gradient {float(dx.abs().max())}")
-    return dict(row=row, start=start, target=target, outside_gradient=0, outside_change=0)
+    if dx.any() or not torch.equal(observations[0], observations[seen]):
+        raise RuntimeError("Cross-boundary influence at first attention or full input gradient")
+    if len(inputs) != len(model.model.layers):
+        raise RuntimeError("Missing attention observations")
+
+    # Changing unrelated tokens can change the row counts of the routed
+    # GEMMs. Probe each attention layer directly, keeping its visible inputs
+    # fixed, rather than attributing downstream arithmetic drift to attention.
+    visible = keep.to(device).unsqueeze(-1)
+    for attn, keys in inputs:
+        h = keys["hidden_states"].detach().requires_grad_()
+        other = torch.where(visible, h.detach(), -h.detach())
+        with torch.autocast(device.type, dtype=torch.bfloat16):
+            a = attn(**dict(keys, hidden_states=h))[0][row, target]
+            with torch.no_grad():
+                b = attn(**dict(keys, hidden_states=other))[0][row, target]
+        grad, = torch.autograd.grad(a[0], h)
+        if not torch.equal(a, b) or not grad[row, start:target + 1].any():
+            raise RuntimeError("Attention forward leaked or gradient was absent")
+        grad[row, start:target + 1].zero_()
+        if grad.any():
+            raise RuntimeError("Attention gradient crossed a boundary")
+    return dict(row=row, start=start, target=target, outside_gradient=0, attention_change=0,
+                layers=len(inputs), first_moe_delta=float((observations[1]-observations[seen+1]).abs().max()),
+                final_delta=float((y.detach()-z).abs().max()))
 
 
 def run_batch(t1, model, cpu, packed, opt=None, step=None):
@@ -171,14 +211,20 @@ def synthetic(t1, model, rows):
         else:
             check["gradient_relative_l2"] = t1.gradient_error(model, ref)
             del ref
-    # Group timing preserves the measured distribution of full and split rows.
-    for i, part in enumerate(cpu.split(MICRO, dim=1)):
-        for name in list(timers)[::1 if i % 2 == 0 else -1]:
+    # One transfer, one set of plans and 32 accumulated backwards per arm.
+    for order in (("sdpa", "varlen"), ("varlen", "sdpa")):
+        for name in order:
             packed = name == "varlen"
             model.set_attn_implementation(NAME if packed else "sdpa")
-            timers[name].append(run_batch(t1, model, part, packed))
+            timers[name].append(run_batch(t1, model, cpu, packed))
+            if order[0] == "sdpa":
+                if not packed:
+                    ref = [p.grad.cpu() for p in model.parameters()]
+                else:
+                    check["accumulated_gradient_relative_l2"] = t1.gradient_error(model, ref)
+                    del ref
     model.set_attn_implementation("sdpa")
-    seconds = {name: sum(r["seconds"] for r in series) for name, series in timers.items()}
+    seconds = {name: sum(r["seconds"] for r in series)/len(series) for name, series in timers.items()}
     return dict(groups=32, segments=sum(map(len, rows)), targets=128*2048,
                 check=check, isolation=isolation, seconds=seconds,
                 reduction=1 - seconds["varlen"]/seconds["sdpa"],
