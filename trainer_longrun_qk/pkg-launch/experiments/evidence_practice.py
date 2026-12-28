@@ -97,17 +97,36 @@ def check_support_pairs(rows):
             raise ValueError("Expected a stable answer under reversal and a support switch across assignments")
 
 
+VISITOR32 = "a6c4c16d8f561e65376623c900b5db915a9bd08cc8a5243aab69cfba19f9cbcb"
+
+
+def visitor_prompts(payload):
+    """Native single-turn framing. Rubrics stay outside model inputs and output records."""
+    rows = []
+    for line in payload.decode("utf-8").splitlines():
+        key, question, _rubric = line.split("\t")
+        rows.append(dict(id=key, prompt=f"Question: {question}\nAnswer:"))
+    if (len(rows) != 32 or len({r["id"] for r in rows}) != 32
+            or any((a["id"][-2:], b["id"]) != ("-a", a["id"][:-1]+"b")
+                   for a,b in zip(rows[::2], rows[1::2]))):
+        raise ValueError("Expected 16 pairs of ordinary requests")
+    return rows
+
+
 def transfer_answers(lm, payload, expected, *, fit_cap=False, cap=None):
-    """Greedy answers to paired prose questions, including the missing-evidence panel."""
+    """Greedy answers to paired prose, missing evidence or frozen ordinary requests."""
     if digest(payload) != expected:
         raise ValueError("Wrong prose transfer stream")
-    rows = [json.loads(line) for line in payload.splitlines()]
-    if rows and "assignment" in rows[0]:
-        check_support_pairs(rows)
+    if expected == VISITOR32:
+        rows = visitor_prompts(payload)
     else:
-        cells = {(row["context"], row["subject"], row["swap"]) for row in rows}
-        if len(rows) != 64 or cells != set(product(range(16), range(2), range(2))):
-            raise ValueError("Expected both questions under both assignments for 16 contexts")
+        rows = [json.loads(line) for line in payload.splitlines()]
+        if rows and "assignment" in rows[0]:
+            check_support_pairs(rows)
+        else:
+            cells = {(row["context"], row["subject"], row["swap"]) for row in rows}
+            if len(rows) != 64 or cells != set(product(range(16), range(2), range(2))):
+                raise ValueError("Expected both questions under both assignments for 16 contexts")
     prompts = [row["prompt"] for row in rows]
     sizes = [len(lm.tok_encode(prompt)) for prompt in prompts]
     # One common reply budget across the panel, independent of model outputs.

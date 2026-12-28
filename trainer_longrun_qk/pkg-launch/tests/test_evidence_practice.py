@@ -64,6 +64,29 @@ def test_prose_transfer_counts_terminal_and_holds_out_answers():
         transfer_answers(lm, payload, digest(payload))
 
 
+def test_ordinary_request_pairs():
+    from unittest.mock import patch
+    from experiments import evidence_practice as panel
+    payload = "".join(f"v32-e{i:02d}-{s}\tWrite it {i}{s}.\tprivate rubric\n"
+                      for i in range(16) for s in "ab").encode()
+
+    class Model:
+        def tok_encode(self, text):
+            return range(21)
+
+        def first_line(self, prompts, cap):
+            assert cap == 40 and prompts == [f"Question: Write it {i}{s}.\nAnswer:"
+                                            for i in range(16) for s in "ab"]
+            return [dict(text="reply", tokens=[7], stop=2, reason="eos") for _ in prompts]
+
+    with patch.object(panel, "VISITOR32", digest(payload)):
+        result = transfer_answers(Model(), payload, digest(payload))
+    assert result["generated"] == 32 and "rubric" not in json.dumps(result)
+    assert result["records"][0]["id"] == "v32-e00-a"
+    with pytest.raises(ValueError, match="pairs"):
+        panel.visitor_prompts(payload.replace(b"e00-a", b"e00-b"))
+
+
 def test_same_passage_supports_only_two_of_four_questions():
     rows = []
     for b, assignment, order, subject, role in product(range(16), range(2), range(2), range(2), range(2)):
