@@ -50,19 +50,35 @@ def _slice(directory, name):
     return data,signed,native
 
 
-def evaluate(root,controls):
+def evaluate(root,controls,comparison="owned"):
     color=root/"body/value/exact/decode/ordered/qk/stripe/physical/color"
     folder=color/"idle/train/scheduled/calendar"
-    dirs={"previous":color/"calendar/low",
-          **{k:folder/k for k in ("scheduled","phase3","aligned","full","reduced")}}
+    anchors={}
+    if comparison=="owned":
+        dirs={"previous":color/"calendar/low",
+              **{k:folder/k for k in ("scheduled","phase3","aligned","full","reduced")}}
+        seq=("previous","scheduled","aligned","full","reduced")
+        samples={"phase3":3,"full":12,"reduced":12}
+        scope=("V6QO through O0 join only. O tag fees from Q0 maintenance, exact masks from V6D. "
+               "Q4 constants, profile switches and complete layer contention remain to validate.")
+    elif comparison=="layer":
+        dirs={"previous":folder/"reduced","full":folder/"layer-f","reduced":folder/"layer-r",
+              "ratio":folder/"layer-ratio"}
+        seq=("previous","full","reduced")
+        samples=dict.fromkeys(dirs,12)
+        anchors={"full":("f","point"),"reduced":("r","point"),"ratio":("r","ratio")}
+        measured=read(folder.parent/"owned/ordered/physical/score.json")
+        scope=("V6QL joined inputs through O11, relative recut estimates off L3, live 34 measured. "
+               "The ratio arm is a sensitivity over live 1..64. No prompt or route change.")
+    else:
+        raise ValueError("unknown ordered comparison")
     observation=read(folder.parent/"owned/score.json")
     fees=group_costs(read(root/"attention/append/readout-idle/integrated/contention/score.json"))
     judgments=read(controls)["models"]["v6-body"]["cases"]
     grade=None
     ledgers={d:{} for d in ("resident1","resident6")}
-    samples={"phase3":3,"full":12,"reduced":12}
     for name,directory in dirs.items():
-        data,signed,native=_slice(directory,name)
+        data,signed,native=_slice(directory,name if comparison=="owned" else "scheduled")
         grade=grade or signed["grade"]
         for donor,record in ledgers.items():
             this=native[donor]
@@ -73,12 +89,16 @@ def evaluate(root,controls):
             if (signed["grade"]!=grade or prior and decode["lengths"]!=prior["lengths"]
                     or stats.get("owned_windows",0)!=samples.get(name,0)
                     or stats["body_bytes"] != 12*projection.LAYER
-                    or stats["body_requests"] != (458 if name in ("aligned","full","reduced") else 472)):
+                    or stats.get("layer_windows",0)!=(12 if name in anchors else 0)
+                    or stats["body_requests"] != (458 if anchors or name in ("aligned","full","reduced") else 472)):
                 raise ValueError("different physical layout or cohort for "+name)
             if name in samples:
                 cal=dict(decode["projection"],decode_value=decode["decode_value"])
                 actual=cal.pop("owned")
-                expected=projection.v6_owned_window.install(cal,observation,"f" if name=="full" else "r")["owned"]
+                if name in anchors:
+                    expected=projection.v6_layer_window.install(cal,measured,*anchors[name])["owned"]
+                else:
+                    expected=projection.v6_owned_window.install(cal,observation,"f" if name=="full" else "r")["owned"]
                 if (json.dumps(expected,sort_keys=True)!=json.dumps(actual,sort_keys=True)
                         or round(stats["owned_lease"]*len(body["rows"]))!=
                            sum(r[1]==1 for r in body["rows"])*actual["lease"]):
@@ -94,7 +114,8 @@ def evaluate(root,controls):
                 wall_ms=body["wall_ms"], turns=turns, fills=fills,
                 traffic={k:arm["summary"][k] for k in (*TRAFFIC,*WALL,"land_bytes","hint_ms")},
                 waits=arm["waits"], slots={k:stats.get(k,0) for k in
-                    ("body_requests","body_bytes","owned_windows","lift_terminal","owned_lease")})
+                    ("body_requests","body_bytes","owned_windows","lift_terminal","owned_lease",
+                     "layer_windows","output_recut","output_anchor") if k in stats})
             if name=="reduced":
                 for label,turns in (("fixed",rows["fixed"]["turns"]),("phase",rows[PHASE]["turns"]),
                                     ("stress",[adjust(t,fills[t["id"]],fees[1]) for t in rows["strips"]["turns"]])):
@@ -121,7 +142,6 @@ def evaluate(root,controls):
                 detail[name]=dict(prop,prompt_saved_ms=prompt)
                 if any(abs(prop["term_savings_ms"].get(k,0))>1e-6 for k in ("expert_work","expert_exposed","expert_idle_wait")):
                     raise ValueError("expert work changed")
-        seq=("previous","scheduled","aligned","full","reduced")
         stages={a+"_to_"+b:contrast(records[a]["turns"],records[b]["turns"],judgments)["summary"]
                 for a,b in zip(seq,seq[1:])}
         metrics.update({f"{donor}_{k}_ms":v["mean_ms"] for k,v in stages.items()})
@@ -129,9 +149,7 @@ def evaluate(root,controls):
             turns=new["turns"],comparators={name:{k:records[name][k] for k in ("traffic","waits","slots")}
                                            for name in dirs})
     return dict(evidence="SIM-CONDITIONAL",grade=grade,policy=ALL,fees=fees,results=results,
-                metrics=metrics,scope="Ordered FP32 V, live per-request replay. Clean lease once after prompt retirement. "
-                "V6QO through O0 join only. O tag fees from Q0 maintenance, exact masks from V6D. "
-                "Q4 constants, profile switches and complete layer contention remain to validate.")
+                metrics=metrics,scope="Ordered FP32 V, live per-request replay. Clean lease once after prompt retirement. "+scope)
 
 
 if __name__=="__main__":
@@ -139,8 +157,9 @@ if __name__=="__main__":
     p.add_argument("root",type=Path)
     p.add_argument("controls",type=Path)
     p.add_argument("out",type=Path)
+    p.add_argument("--comparison",choices=("owned","layer"),default="owned")
     a=p.parse_args()
-    info=evaluate(a.root,a.controls)
+    info=evaluate(a.root,a.controls,a.comparison)
     a.out.write_text(json.dumps(info,allow_nan=False,separators=(",",":"))+"\n")
     for donor, row in info["results"].items():
         print(donor,{k:round(v["mean_s"],5) for k,v in row["summary"].items()})
