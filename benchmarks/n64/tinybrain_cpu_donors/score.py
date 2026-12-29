@@ -14,6 +14,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sd-probe": "a0ce8d32bf640f85db840e1ee49203229759dab45d52ecee29d6a7ff9966ef36",
     "staged-native": "f7bd0ed8d6618530f8312825a810538e241ab7b3fb192b0a48baa25c3f3f94e8",
     "staged-direct": "f32a379f70a9ea88ff73ea8089055ebd326a3278d4abb8fb10c2bd08941215f7",
     "staged-whole": "2975eda6e611c0874aa5fbc6e9bc8f061b157e6c46ad87eabb0189d214b13717",
@@ -134,6 +135,27 @@ def capture(name, *, date="20261228", capture_dir=None, idle_dir=None):
     return dict(rom=c["rom_zhash"], runner=c["revision"]["runner"], usb=usb,
                 inputs=[hw+"/usb.log", hw+"/capture.json", idle+"/capture.json"],
                 start=c["started_utc"], idle=d["terminal"], result=decoded)
+
+
+
+def sd_probe():
+    c = capture("sd-probe", date="20261229")
+    result = c["result"]
+    metrics = {"passing_mask": result["passed"], "passing_phases": result["passed"].bit_count(),
+               "compared_jobs": result["state"]["calls"], "recoveries": result["recoveries"]}
+    rows = [("control", result["control"]),
+            *((f"phase_{p['p']}", p) for p in result["phases"]),
+            ("recovery", result["recovery"])]
+    for name, row in rows:
+        for field in ("posted", "compared", "bad", "timeout", "diff"):
+            metrics[f"{name}_{field}"] = row[field]
+        for rail in ("sd", "pi"):
+            elapsed = row[rail] / result["hz"]
+            metrics[f"{name}_{rail}_s"] = elapsed
+            if row["compared"] and not (row["bad"] or row["timeout"] or row["diff"]):
+                metrics[f"{name}_{rail}_MB_s"] = row["compared"] * 65536 / elapsed / 1e6
+    return dict(captures={"sd_probe": c}, hz=result["hz"], metrics=metrics,
+                unknown=["Phase failure mechanism", "PI/SD concurrency performance"])
 
 
 def staged_native(name="staged-native"):
@@ -1523,6 +1545,7 @@ if __name__ == "__main__":
                 "sync-router": lambda: fanout("sync-router"),
                 "sync-direct": lambda: fanout("sync-direct"),
                 "sync-weights": lambda: fanout("sync-weights"),
+                "sd-probe": sd_probe,
                 "staged-native": staged_native,
                 "staged-direct": lambda: staged_native("staged-direct"),
                 "staged-compare": compare_native,
