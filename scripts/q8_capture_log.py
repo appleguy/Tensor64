@@ -99,6 +99,7 @@ CHECKPOINTS = {
 TERMINALS = {
     "tinybrain-affine-usb": AFFINE_USB_END,
     "tinybrain-packed-timed": "TBPT,END,cases=18,runs=5,bad=0,drain=1",
+    "tinybrain-packed-overlap": "TBPO,END,cases=18,runs=4,bad=0,drain=1",
     "tinybrain-pi-tight": "V6PT,END,mode=boot,cases=32,errors=0,restored=1",
     "tinybrain-pi-packed": "V6PK,END,mode=boot,cases=32,errors=0,restored=1",
     **{name: f"{tag},END,mode=boot,cases=10,errors=0,restored=1"
@@ -287,7 +288,7 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = ("V6GP,", "V6OP,", "V6PT,", "V6PK,", "TBPT,", tinybrain_token_trace_log.PREFIX, tinybrain_fast_close_log.PREFIX, tinybrain_sd_trace_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
+PREFIXES = ("V6GP,", "V6OP,", "V6PT,", "V6PK,", "TBPT,", "TBPO,", tinybrain_token_trace_log.PREFIX, tinybrain_fast_close_log.PREFIX, tinybrain_sd_trace_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
             tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.OVERLAP_PREFIX,
             tinybrain_answer_log.SERIAL_PREFIX, tinybrain_answer_log.Q4_PREFIX, tinybrain_answer_log.PREFIX, tinybrain_answer_log.FAST_PREFIX,
             "Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
@@ -520,6 +521,9 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         return validate(relevant, physical=physical)
     if fixture == "tinybrain-packed-timed":
         validate = _validator("tinybrain_packed_timed_log", "tinybrain_packed_timed/check_receipt.py")
+        return validate(relevant, physical=physical)
+    if fixture == "tinybrain-packed-overlap":
+        validate = _validator("tinybrain_packed_overlap_log", "tinybrain_packed_timed/overlap_receipt.py")
         return validate(relevant, physical=physical)
     if fixture == "tinybrain-affine-usb":
         validate = _validator("tinybrain_affine_usb_log", "tinybrain_affine_usb/validate_receipt.py")
