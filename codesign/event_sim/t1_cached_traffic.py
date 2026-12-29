@@ -46,14 +46,20 @@ def embedding_bytes(tokens, layout):
     return {"valid_bytes": len(tokens)*3*tile, "padded_bytes": sectors*512}
 
 
+def declared_fanout(trace):
+    """Read the exporter identity. Legacy T1 exports used four experts."""
+    fanout = trace.get("adaptation", {}).get("fanout", 4)
+    if type(fanout) is not int or fanout not in (2, 3, 4):
+        raise ValueError("T1 fanout must be two, three or four")
+    return fanout
+
+
 def replay(trace):
     layout = trace["candidate_layout"]
     if (layout["sector_bytes"], layout["embedding"]["tiles_per_row"]) != (512, 3):
         raise ValueError("unexpected sector or slab geometry")
     storage_width = kv_storage_width(trace)
-    fanout = trace.get("adaptation", {}).get("fanout", 4)
-    if type(fanout) is not int or fanout not in (2, 3, 4):
-        raise ValueError("T1 fanout must be two, three or four")
+    fanout = declared_fanout(trace)
     body = {role: packet_bytes(groups)
             for scope in ("per_layer", "per_expert") for role, groups in layout[scope].items()}
     body["head"] = packet_bytes(layout["head"])
