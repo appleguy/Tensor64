@@ -205,6 +205,18 @@ class TestChildLikelihood(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "12288 parent"):
             likelihood.child_path(self.args)
 
+    def test_wiki8_requires_its_own_base_checkpoint(self):
+        self.args.branch = "wiki8"
+        with self.assertRaisesRegex(ValueError, "without a bound reply child"):
+            likelihood.child_path(self.args)
+        self.args.child = self.args.reply_arm = self.args.reply_input = self.args.reply_input_pin = None
+        recipe = dict(self.parent_state["recipe"], study="t1.mix.wiki8", source_mix="wiki8",
+                      branch="wiki8", parent_branch="steady")
+        self.assertEqual(self.invoke(dict(self.parent_state, recipe=recipe))["source_mix"], "wiki8")
+        for change in (dict(branch="control"), dict(parent_branch="cool"), dict(source_mix="compass")):
+            with self.assertRaisesRegex(ValueError, "Unexpected T1 mix endpoint"):
+                self.invoke(dict(self.parent_state, recipe=dict(recipe, **change)))
+
     def test_span_forks_are_disambiguated_by_recipe_at_equal_context(self):
         self.args.step = 12800
         self.args.child = self.args.reply_arm = self.args.reply_input = self.args.reply_input_pin = None

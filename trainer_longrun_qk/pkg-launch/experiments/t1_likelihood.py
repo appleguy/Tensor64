@@ -17,7 +17,7 @@ from experiments.t1_arc_free import (
 
 PANELS = {"arc_easy": 2376, "arc_challenge": 1172, "hellaswag": 10042, "piqa": 1838}
 TRAIN_SPANS = {"span128": 128, "span2048": 2048}
-ARMS = {12288: ("control",), 12800: tuple(TRAIN_SPANS), 15872: ("span2048",)}
+ARMS = {12288: ("control", "wiki8"), 12800: tuple(TRAIN_SPANS), 15872: ("span2048",)}
 ARC_TASKS = ("arc_easy", "arc_challenge")
 SHORT_ARMS = ("short", "short-kd")
 CHAT_PARENT = MIX_PARENTS[12288][:2]
@@ -62,6 +62,8 @@ def child_path(args):
         if any(value is not None for value in (arm, plan, pair_pin, clean_pin, quarter_pin)):
             raise ValueError("Reply binding requires --child")
         return None
+    if getattr(args, "branch", None) == "wiki8":
+        raise ValueError("Wiki8 is a base checkpoint without a bound reply child")
     if arm in SHORT_ARMS:
         if args.step != 12288 or any(v is not None for v in (plan, pair_pin, clean_pin, quarter_pin)):
             raise ValueError("Short QA2 scoring requires the 12288 parent without chat inputs")
@@ -73,14 +75,15 @@ def child_path(args):
 
 
 def endpoint(step, branch=None):
-    """Only a unique endpoint can be selected by step alone."""
+    """Retain the original 12288 control default. Wiki8 is explicitly selected."""
     arms = ARMS[step]
-    if branch is None and len(arms) == 1:
+    if branch is None and (step == 12288 or len(arms) == 1):
         branch = arms[0]
     if branch not in arms:
         raise ValueError(f"Step {step} requires --branch from {arms}")
     identity = dict(study=f"t1.mix.{branch}", branch=branch,
-                    parent_branch="steady" if branch == "control" else "control")
+                    parent_branch="steady" if step == 12288 else "control",
+                    source_mix="wiki8" if branch == "wiki8" else "compass")
     if branch in TRAIN_SPANS:
         identity["train_span"] = TRAIN_SPANS[branch]
     return identity
@@ -98,7 +101,7 @@ def load(args, engine=None):
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True, mmap=True)
     recipe = state["recipe"]
     expected = dict(name="T1", origin="random", engine=ENGINE, tokenizer=PYRA, vocab_size=16384,
-                    length=2048, pad=0, eos=1, bos=None, router="layer", source_mix="compass",
+                    length=2048, pad=0, eos=1, bos=None, router="layer",
                     **arm)
     if state["step"] != args.step or any(k not in recipe or recipe[k] != v for k, v in expected.items()):
         raise ValueError("Unexpected T1 mix endpoint")
@@ -170,7 +173,7 @@ def main(engine=None):
     for key in ("tokenizer", "checkpoint"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--step", type=int, required=True, choices=ARMS)
-    parser.add_argument("--branch", choices=("control", *TRAIN_SPANS),
+    parser.add_argument("--branch", choices=("control", "wiki8", *TRAIN_SPANS),
                         help="Required at step 12800. Both branches use a 2048-token evaluation context.")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--tasks", nargs="+", choices=PANELS)
