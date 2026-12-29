@@ -7,7 +7,7 @@ except ModuleNotFoundError:
     three=run_path(str(Path(__file__).with_name("three_receipt.py")))["validate"]
 
 
-def validate(lines, *, physical=True, extra_hits=0):
+def validate(lines, *, physical=True, prompt=23, extra_hits=0):
     if isinstance(lines,str):
         lines=lines.splitlines()
     rows=[s.strip() for s in lines if s.startswith("TBRH,")]
@@ -31,7 +31,7 @@ def validate(lines, *, physical=True, extra_hits=0):
         if row!=f"TBRH,RES,i={i},"+",".join(f"{k}={v}" for k,v in x.items()):
             raise ValueError("TBRH incomplete head coverage")
         records.append(x)
-    result=three(base,sd_hits=extra_hits+sum(x["hits"] for x in records))
+    result=three(base, prompt=prompt, sd_hits=extra_hits+sum(x["hits"] for x in records))
     for p,x in zip(result["phases"],records,strict=True):
         head=p["operators"]["head"]
         if (x["fills"]+x["hits"]!=head["chunks"] or

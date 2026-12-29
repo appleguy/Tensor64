@@ -11,7 +11,7 @@ HALF=(0,3,6,9,10,11)
 FIELDS="fills hits bypass fill_bytes hit_bytes bypass_bytes".split()
 
 
-def validate(lines, *, physical=True):
+def validate(lines, *, physical=True, prompt=23):
     if isinstance(lines,str):
         lines=lines.splitlines()
     rows=[s.strip() for s in lines if s.startswith("TBRX,")]
@@ -54,7 +54,7 @@ def validate(lines, *, physical=True):
         if row.startswith("TBRX,OP,") and ",op=0," in row and (
             not phases or len(phases[-1]["used"])!=(12 if len(phases)>1 else 0)):
             raise ValueError("TBRX incomplete layer masks")
-    result=attention(base,extra_hits=sum(x["hits"] for x in phases))
+    result=attention(base, prompt=prompt, extra_hits=sum(x["hits"] for x in phases))
     for i,(p,x) in enumerate(zip(result["phases"],phases,strict=True)):
         expected=dict.fromkeys(FIELDS,0)
         d4=d6=0

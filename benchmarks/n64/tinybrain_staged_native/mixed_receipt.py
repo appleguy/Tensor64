@@ -2,7 +2,7 @@
 END = "TBMG,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True, direct=False, projection=None, series=None, grouped=False, sd_hits=0):
+def validate(lines, *, physical=True, prompt=23, direct=False, projection=None, series=None, grouped=False, sd_hits=0):
     tag = "TBMD" if direct else "TBMG"
     end = END.replace("TBMG",tag)
     if isinstance(lines, str):
@@ -61,7 +61,7 @@ def validate(lines, *, physical=True, direct=False, projection=None, series=None
             raise ValueError("TBMG transfer envelope")
         batches = mix["batches"]
         j = min(i,2)
-        if (mix["exec"] != (0,12,12)[j] or mix["projects"] != (0,254*64,12*64)[j]
+        if (mix["exec"] != (0,12,12)[j] or mix["projects"] != (0,(11*prompt+1)*64,12*64)[j]
                 or not (0,48,48)[j] <= batches <= (0,268,48)[j]
                 or mix["drains"] != batches or mix["packets"] != batches*16
                 or bool(mix["wb"]) != (bool(i) and not direct) or mix["packets"] >= p["calls"]
@@ -73,11 +73,13 @@ def validate(lines, *, physical=True, direct=False, projection=None, series=None
         if ids["prefill"] != ids["input"] or max(ids["input"],ids["next"]) >= 32000:
             raise ValueError("TBMG token dependency")
     else:
-        ids = record("IDS","prefill steps stop t1 t2 t3 setup finish total")
-        outputs = [ids["prefill"],ids["t1"],ids["t2"],ids["t3"]]
-        if (series not in range(4) or ids["steps"]!=series or max(outputs)>=32000 or
+        cap = 11 if prompt == 25 else 3
+        names = [f"t{n+1}" for n in range(cap)]
+        ids = record("IDS","prefill steps stop "+" ".join(names)+" setup finish total")
+        outputs = [ids["prefill"]]+[ids[k] for k in names]
+        if (series not in range(cap+1) or ids["steps"]!=series or max(outputs)>=32000 or
                 any(outputs[series+1:]) or any(t in (1,7) for t in outputs[:series]) or
-                ids["stop"]!=int(outputs[series] in (1,7)) or (series<3 and not ids["stop"])):
+                ids["stop"]!=int(outputs[series] in (1,7)) or (series<cap and not ids["stop"])):
             raise ValueError("TBM3 stopping rule")
         for i,p in enumerate(phases[2:]):
             p.update(input=outputs[i], output=outputs[i+1])

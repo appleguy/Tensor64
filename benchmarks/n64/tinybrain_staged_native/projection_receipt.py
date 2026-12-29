@@ -10,7 +10,7 @@ FIELDS = "i heads scans done d4 d6 djobs attn ajobs drains".split()
 END = "TBMH,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True, all_roles=False, series=None, grouped=False, sd_hits=0):
+def validate(lines, *, physical=True, prompt=23, all_roles=False, series=None, grouped=False, sd_hits=0):
     tag = "TBMA" if all_roles else "TBMH"
     build = tag.lower()+"28"
     if isinstance(lines, str):
@@ -38,8 +38,8 @@ def validate(lines, *, physical=True, all_roles=False, series=None, grouped=Fals
             raise ValueError("Q6 strip tail, scans or drain")
         attention = 384 if i and all_roles else 0
         # Last prefill layer uses all K/V, but only final Q/O.
-        jobs = (0, 11*32*23+8*23+24, 384)[min(i,2)] if all_roles else 0
-        downs = (0,254*4*12,12*4*12)[min(i,2)] if all_roles else 0
+        jobs = (0, 11*32*prompt+8*prompt+24, 384)[min(i,2)] if all_roles else 0
+        downs = (0,(11*prompt+1)*4*12,12*4*12)[min(i,2)] if all_roles else 0
         if x["attn"]!=attention or x["ajobs"]!=jobs or x["djobs"]!=downs:
             raise ValueError("attention/down coverage")
         if not downs and (x["d4"] or x["d6"] or x["drains"]):
@@ -54,7 +54,7 @@ def validate(lines, *, physical=True, all_roles=False, series=None, grouped=Fals
         stats.append(x)
     if len(stats)!=count:
         raise ValueError("missing projections")
-    result = trace(base, projection=extra, series=series, grouped=grouped, sd_hits=sd_hits)
+    result = trace(base, prompt=prompt, projection=extra, series=series, grouped=grouped, sd_hits=sd_hits)
     for i,(p,x) in enumerate(zip(result["phases"],stats)):
         if all_roles and i:
             if (x["d4"]+x["d6"]!=12*p["mix"]["batches"] or
