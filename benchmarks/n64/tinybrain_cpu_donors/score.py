@@ -13,6 +13,7 @@ HZ = 46875000
 ROMS = {
     "cpu-core": "5a32a4501055f73a9a46a89dc0a227feb7c186c55b07f78dd72549140ec570a9",
     "cpu-live": "2215f80ac5281b1c42f8beb6cb2269bacf947aa12182031ca8ff46d699b12bf3",
+    "packed-cache": "66689b27b2dc84c2c7d947505b6e7b282f81a5fa28f08b280f9f77ede184428c",
     "packed-dependent": "e55414166dace4b2e7e53f80908bd909797da9b663523d585fc18f5ed6b9c66c",
 }
 
@@ -79,24 +80,37 @@ def account(run):
                 post_project_busy=sum(w["busy_after_release"] > 0 for w in waits[1:]))
 
 
-def pipeline():
-    c = capture("packed-dependent")
-    arms = [account(r) for r in c["result"]["runs"]]
-    metrics = dict(bytes_per_arm=241920, rows_per_arm=384)
-    for label, ids in (("serial", (0, 3)), ("pipe", (1, 2))):
+def compare(runs, control, change):
+    arms = [account(r) for r in runs]
+    metrics = dict(bytes_per_arm=sum(b["n"] for b in runs[0]["bands"]))
+    for label, ids in ((control, (0, 3)), (change, (1, 2))):
         for key in ("wall", "fill", "follow_poll", "busy_lower", "issue_upper", "post_project_busy"):
             metrics[label+"_"+key] = mean(arms[i][key] for i in ids)
         for key in arms[0]["foreground"]:
             metrics[label+"_"+key] = mean(arms[i]["foreground"][key] for i in ids)
     for key in ("wall", "fill", "follow_poll", *arms[0]["foreground"]):
-        metrics["saved_"+key] = metrics["serial_"+key]-metrics["pipe_"+key]
-    for s, p in ((0, 1), (3, 2)):
-        metrics[f"saved_wall_{s}_{p}"] = arms[s]["wall"]-arms[p]["wall"]
+        metrics["saved_"+key] = metrics[control+"_"+key]-metrics[change+"_"+key]
+    for base, variant in ((0, 1), (3, 2)):
+        metrics[f"saved_wall_{base}_{variant}"] = arms[base]["wall"]-arms[variant]["wall"]
+    return arms, metrics
+
+
+def pipeline():
+    c = capture("packed-dependent")
+    arms, metrics = compare(c["result"]["runs"], "serial", "pipe")
+    metrics["rows_per_arm"] = 384
     return dict(captures={"dependent": c}, hz=HZ, arms=arms, metrics=metrics)
+
+
+def cache():
+    c = capture("packed-cache")
+    arms, metrics = compare(c["result"]["runs"], "full", "selective")
+    metrics["rows_per_arm"] = 7 * 104 + 72
+    return dict(captures={"cache": c}, hz=HZ, arms=arms, metrics=metrics)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("which", choices=("cpu", "pipeline"))
+    parser.add_argument("which", choices=("cpu", "pipeline", "cache"))
     args = parser.parse_args()
     print(json.dumps(cpu() if args.which == "cpu" else pipeline(), indent=2))
