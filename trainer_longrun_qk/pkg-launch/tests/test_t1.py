@@ -15,21 +15,25 @@ from experiments.t1 import (HOLD, LAYER_RECIPE, LENGTH, RECIPE, ROWS, SEED, WIKI
 
 
 class ScheduleTest(unittest.TestCase):
-    def test_mix_uses_steady_parent_and_stays_on_same_schedule(self):
+    def test_mix_uses_selected_parent_and_stays_on_same_schedule(self):
         base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
-        steady, cool = [branch_recipe({"recipe": base}, a, 8192, 8704, True)[0]
-                        for a in ("steady", "cool")]
-        for arm, rows in (("control", ROWS), ("wiki8", WIKI_EIGHT)):
-            child, previous = branch_recipe({"recipe": steady}, arm, 10240, 10752, True)
-            self.assertEqual(previous, steady)
-            self.assertEqual(child["rows"], rows)
-            self.assertEqual(sum(rows.values()), 128)
-            self.assertEqual(lr(12288, arm), 8e-4)
-            self.assertEqual(branch_recipe({"recipe": child}, arm, 10752, 11264, False), (child, child))
-            for parent, start, stop, fork in [(cool,10240,10752,True), (steady,10752,11264,False),
-                                               (child,12288,12800,False)]:
-                with self.assertRaises(ValueError):
-                    branch_recipe({"recipe": parent}, arm, start, stop, fork)
+        for parent in ("steady", "cool"):
+            source, _ = branch_recipe({"recipe": base}, parent, 8192, 8704, True)
+            for arm, rows in (("control", ROWS), ("wiki8", WIKI_EIGHT)):
+                child, previous = branch_recipe({"recipe": source}, arm, 10240, 10752, True)
+                self.assertEqual(previous, source)
+                self.assertEqual(child["parent_branch"], parent)
+                self.assertEqual(child["schedule"], "constant")
+                self.assertEqual(child["rows"], rows)
+                self.assertEqual(sum(rows.values()), 128)
+                self.assertEqual(lr(10241, arm), 8e-4)
+                self.assertEqual(lr(12288, arm), 8e-4)
+                self.assertEqual(branch_recipe({"recipe": child}, arm, 10752, 11264, False), (child, child))
+                wrong = dict(source, schedule="wrong")
+                for prior, start, stop, fork in [(wrong,10240,10752,True), (source,10752,11264,False),
+                                                  (child,12288,12800,False), (base,10240,10752,True)]:
+                    with self.assertRaises(ValueError):
+                        branch_recipe({"recipe": prior}, arm, start, stop, fork)
 
     def test_wiki_swap_matches_other_120_rows_and_resumes(self):
         class Text:

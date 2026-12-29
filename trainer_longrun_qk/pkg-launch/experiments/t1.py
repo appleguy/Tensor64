@@ -530,12 +530,17 @@ def branch_recipe(config, branch, start, stop, fork):
         if not BRANCH_END <= start < stop <= MIX_END or fork != (start == BRANCH_END):
             raise ValueError("Invalid T1 mix interval")
         base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
-        steady, _ = branch_recipe({"recipe": base}, "steady", BRANCH_START, BRANCH_END, True)
-        recipe = dict(steady, study=f"t1.mix.{branch}", branch=branch,
-                      schedule_start=BRANCH_END, schedule_end=MIX_END, parent_branch="steady")
+        parent = config["recipe"].get("branch" if fork else "parent_branch")
+        if parent not in ("steady", "cool"):
+            raise ValueError("Unknown T1 mix parent")
+        source, _ = branch_recipe({"recipe": base}, parent, BRANCH_START, BRANCH_END, True)
+        # The paired mix experiment uses the same rate from either endpoint.
+        # A cooled parent restarts at peak with its saved AdamW moments.
+        recipe = dict(source, study=f"t1.mix.{branch}", branch=branch, schedule="constant",
+                      schedule_start=BRANCH_END, schedule_end=MIX_END, parent_branch=parent)
         if branch == "wiki8":
             recipe.update(source_mix="wiki8", rows=WIKI_EIGHT, substitution="last-four-per-web-before-shuffle")
-        if config["recipe"] != (steady if fork else recipe):
+        if config["recipe"] != (source if fork else recipe):
             raise ValueError("Wrong T1 mix parent")
         return recipe, config["recipe"]
     if (branch not in ("steady", "cool") or not BRANCH_START <= start < stop <= BRANCH_END
