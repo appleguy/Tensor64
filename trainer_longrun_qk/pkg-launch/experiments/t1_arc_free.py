@@ -313,7 +313,7 @@ def adapt(args, state, model, tok, native, device):
             test = torch.zeros((*x.shape, 16384), requires_grad=True)
             reply_ce(test, y, target)[0].backward()
             assert not test.grad[y == -100].any() and (test.grad[..., 1][y == 1] < 0).all()
-            print("Matched job 1248, synthetic teacher targets", len(target), flush=True)
+            print("Synthetic teacher targets", len(target), "parent step", args.step, flush=True)
         with torch.no_grad(), torch.autocast("cpu", dtype=torch.bfloat16):
             logits, aux, _ = net(train[0][0][:1])
             assert logits.shape[-1] == 16384 and torch.isfinite(aux)
