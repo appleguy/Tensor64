@@ -65,6 +65,7 @@ class Observation(unittest.TestCase):
                 (observe.Q6SCHED_FIXTURE, observe.Q6SCHED_ROM, 0x700),
                 (observe.Q6EQUAL_FIXTURE, observe.Q6EQUAL_ROM, 0x700),
                 (observe.IMEM_DMA_FIXTURE, observe.IMEM_DMA_ROM, 0x700),
+                (observe.IMEM_PAIR_FIXTURE, observe.IMEM_PAIR_ROM, 0x700),
                 (observe.PHASE800_FIXTURE, observe.PHASE800_ROM, 0x800)):
             with self.subTest(fixture=fixture):
                 self.assertEqual(observe.validate(active, rom_zhash=pin, fixture=fixture),
@@ -73,6 +74,10 @@ class Observation(unittest.TestCase):
                     observe.validate(active, rom_zhash=observe.BOTH_ROM, fixture=fixture)
                 with self.assertRaises(ValueError):
                     observe.validate(active, rom_zhash=pin, fixture=None)
+        with self.assertRaises(ValueError):
+            observe.validate(active, rom_zhash=observe.IMEM_PAIR_ROM, fixture=observe.IMEM_DMA_FIXTURE)
+        with self.assertRaises(ValueError):
+            observe.validate(active, rom_zhash=observe.IMEM_DMA_ROM, fixture=observe.IMEM_PAIR_FIXTURE)
         for pin in (observe.QI_ROM, observe.SD_ROM, observe.BOTH_ROM):
             with self.subTest(pin=pin):
                 self.assertEqual(observe.validate(active, rom_zhash=pin), dict(result, rom_zhash=pin))
