@@ -70,12 +70,26 @@ def compatible(tables, context):
     """Only a target explicitly offering both receive rates can choose between them."""
     offered = context["sd_profile"]
     supported = ("ordinary", "step5r2-phase4") if offered == "auto" else (offered,)
-    rows = []
+    rows, seeds = [], []
     for table in tables:
         profile = table["context"]["sd_profile"]
-        if profile in supported and table["context"] == dict(context, sd_profile=profile):
+        if profile not in supported:
+            continue
+        # Reuse legal feature choices across relinks of the same workload.
+        # Prior timings and address assignments never transfer to a new link.
+        source = table["context"]
+        if source == dict(context, sd_profile=profile):
             rows.extend(dict(row, sd_profile=profile) for row in table["programs"])
-    return dict(context=context, programs=rows)
+        if source == dict(context, sd_profile=profile, symbols=source.get("symbols"),
+                          observed=source.get("observed")):
+            best = select(table, context=source, forced=False)
+            if best:
+                seeds.append(dict(best, sd_profile=profile))
+    result = dict(context=context, programs=rows)
+    if seeds:
+        row = min(seeds, key=rank)
+        result["seed"] = {k: row[k] for k in ("ring_issue", "q4s_backing", "sd_profile")}
+    return result
 
 
 def solve(producer, *, table, context, options, out, **kwargs):
@@ -102,10 +116,16 @@ def solve(producer, *, table, context, options, out, **kwargs):
                                         timing_status="pending_link")
             return files, audit
         rejected.append(candidate["rom"])
+    seed = table.get("seed") if table and table["context"] == context else None
+    if seed:
+        # A single-axis experiment leaves the other compatible features on.
+        seed = {k: v for k, v in seed.items() if k == "sd_profile" or options.get(k, "auto") == "auto"}
+        options = dict(options, **seed)
     files, audit = run(out / "modeled" if rejected else out, options)
     reason = ("forced option" if forced else "generated inputs changed" if rejected else
               "no measurement table" if not table else "no matching build context")
-    audit["measurement"] = dict(applied=False, reason=reason, rejected=rejected, context=context)
+    audit["measurement"] = dict(applied=False, reason=reason, rejected=rejected, context=context,
+                                seed=seed, timing_status="unmeasured")
     return files, audit
 
 

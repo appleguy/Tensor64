@@ -44,6 +44,30 @@ class Ranking(unittest.TestCase):
         for change in (dict(position=99),dict(symbols="other"),dict(observed=False),dict(split_cache=True)):
             self.assertFalse(m.compatible(tables, dict(context, **change))["programs"])
 
+    def test_new_link_carries_features_without_claiming_timing(self):
+        tables = json.loads((Path(m.__file__).parent / "development/v6/measurements.json").read_text())
+        for profile, target in (("ordinary","ordinary"), ("auto","step5r2-phase4")):
+            changed = dict(tables[0]["context"], sd_profile=profile, symbols="new", observed=False)
+            menu = m.compatible(tables, changed)
+            self.assertFalse(menu["programs"])
+            called = []
+            def producer(out, options):
+                called.append(options)
+                return {}, {}
+            _, report = m.solve(producer, table=menu, context=changed, out=Path("."),
+                                options={"sd_profile":profile})
+            self.assertEqual(called, [dict(sd_profile=target, ring_issue="lookahead", q4s_backing="qi")])
+            self.assertFalse(report["measurement"]["applied"])
+            self.assertNotIn("reference", report["measurement"])
+            self.assertEqual(report["measurement"]["timing_status"], "unmeasured")
+            for override in (dict(ring_issue="serial"), dict(q4s_backing="q")):
+                _, report = m.solve(producer, table=menu, context=changed, out=Path("."),
+                                    options=dict(sd_profile=profile, **override))
+                self.assertEqual(called[-1], dict(called[0], **override))
+                self.assertFalse(report["measurement"]["applied"])
+            for key in (dict(position=42),dict(split_cache=True),dict(sd_profile="other")):
+                self.assertNotIn("seed", m.compatible(tables,dict(changed,**key)))
+
     def test_default_matches_fastest_reproducible_plan(self):
         root = Path(m.__file__).parent / "development/v6"
         spec = json.loads((root/"tinybrain-search.json").read_text())

@@ -7,21 +7,30 @@ T64_DEV := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../tinybrain_staged_nat
 T64_SEARCH ?= $(dir $(T64_DEV))development/v6/tinybrain-search.json
 T64_CONTROL := $(dir $(T64_DEV))development/v6/control.json
 PLAN_FLAGS = $(if $(filter 1,$(T64_OBSERVE)),--observe,$(if $(filter 0,$(T64_OBSERVE)),--no-observe)) $(if $(filter 1,$(T64_SPLIT_CACHE)),--planned-split-cache)
-CONTROL_FLAGS = $(if $(T64_PLAN),,$(if $(filter ordinary,$(T64_SD_PROFILE))$(filter 0,$(T64_OBSERVE)),--bundle "$(T64_CONTROL)"))
+CONTROL_FLAGS = $(if $(T64_PLAN),,$(if $(filter ordinary,$(T64_SD_PROFILE)),--bundle "$(T64_CONTROL)"))
 .PHONY: all planned check-plan replan scout-plan solve-link
 all: planned
+REPLAN_FLAGS = $(strip $(filter 0,$(T64_OBSERVE)) $(filter 1,$(T64_SPLIT_CACHE)) $(T64_RING_ISSUE) $(T64_Q4S))
+ifneq ($(if $(T64_PLAN),,$(REPLAN_FLAGS)),)
+# A change to the generated code can move the program and landing addresses.
+planned:
+	$(MAKE) solve-link T64_PLAN_OUT="$(if $(T64_PLAN_OUT),$(abspath $(T64_PLAN_OUT)),$(CURDIR)/build/plan-$$(date +%Y%m%d-%H%M%S)-$$$$)"
+else
 planned:
 	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
+endif
 check-plan:
 	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) --check
 replan:
 	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) --produce "$(T64_SEARCH)" --plan-out "$(T64_PLAN_OUT)" $(if $(T64_LINK),--link "$(T64_LINK)") $(if $(T64_RING_ISSUE),--ring-issue "$(T64_RING_ISSUE)") $(if $(T64_Q4S),--q4s-backing "$(T64_Q4S)") $(if $(T64_SD_PROFILE),--sd-profile "$(T64_SD_PROFILE)") --check
 scout-plan:
-	$(PYTHON) -B "$(T64_DEV)" --bundle "$(T64_CONTROL)" $(if $(filter 0,$(T64_OBSERVE)),--no-observe,--observe) $(if $(filter 1,$(T64_SPLIT_CACHE)),--planned-split-cache) --scout "$(T64_LINK)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
+	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) --scout "$(T64_LINK)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
 solve-link:
 	@test -n "$(T64_PLAN_OUT)" || { echo "Set T64_PLAN_OUT to a new directory"; exit 1; }
+	mkdir -p "$(dir $(abspath $(T64_PLAN_OUT)))"
 	mkdir "$(T64_PLAN_OUT)"
-	$(MAKE) scout-plan T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_OUTPUT=
+	$(MAKE) replan T64_LINK= T64_PLAN_OUT="$(abspath $(T64_PLAN_OUT))/seed"
+	$(MAKE) scout-plan T64_PLAN="$(abspath $(T64_PLAN_OUT))/seed/bundle.json" T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_OUTPUT=
 	$(MAKE) replan T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_PLAN_OUT="$(abspath $(T64_PLAN_OUT))/solve"
 	$(MAKE) planned T64_PLAN="$(abspath $(T64_PLAN_OUT))/solve/bundle.json"
 

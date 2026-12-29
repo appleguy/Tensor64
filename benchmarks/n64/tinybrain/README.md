@@ -31,7 +31,10 @@ The [measured choices](../tinybrain_staged_native/development/v6/measurements.js
 cover one question. The planner tries compatible measurements in order, skipping
 changed plans, then uses modeled prices if none match. For a measured candidate
 the SDK writes `build/measurement.json` on the build host. A different linked
-image makes the timing stale.
+image makes the timing stale. Changing the linked symbols or turning off
+observation preserves compatible issue and kernel options as an unmeasured
+starting point. `make T64_OBSERVE=0` automatically re-solves and relinks.
+Use `T64_PLAN_OUT` to select a fresh directory outside the default `build/`.
 The [deployment binding](../tinybrain_staged_native/v6_decision_inputs.json)
 specifies ordered startup reads, including repeated vocabulary blocks.
 
