@@ -45,13 +45,14 @@ def bind_expert_bands(entries, *, image, sector_lba):
 
 
 def solve_wave(demand, routes, *, decision, layer, grants, price, carry=(),
-               policy=Policy(), budget=Budget(), shared_bus=True):
+               policy=Policy(), budget=Budget(), shared_bus=True, planner=None):
     """Schedule an already observed layer wave in the caller's actual issue order.
 
     demand is an ordered iterable of ExpertBand records from this image.
     routes maps absolute positions to rank-order expert IDs. price(operation,
     record, consumer) supplies Count quantities. For a subset replay the
     caller defines the boundary explicitly by supplying only that subset.
+    An optional planner uses the joint residency plan_decision contract.
     """
     entry, fence, boundary = (f"{decision}.{name}" for name in ("entry", "route_observed", "done"))
     events = [Event(entry, "wave.entry", (), (), decision),
@@ -80,9 +81,11 @@ def solve_wave(demand, routes, *, decision, layer, grants, price, carry=(),
                                 price("sd", record, None), price("pi", record, None),
                                 price("join", record, None)))
     events.append(Event(boundary, "wave.done", (previous,), (), decision))
-    result = plan_decision(Graph(tuple(events), complete=True), prices, requests, grants,
-                           entry=entry, boundary=boundary, decision=decision, known=(fence,),
-                           carry=carry, policy=policy, budget=budget, shared_bus=shared_bus)
+    if planner is None:
+        planner = plan_decision
+    result = planner(Graph(tuple(events), complete=True), prices, requests, grants,
+                     entry=entry, boundary=boundary, decision=decision, known=(fence,),
+                     carry=carry, policy=policy, budget=budget, shared_bus=shared_bus)
     return result, {**result.bindings, **bindings}
 
 
