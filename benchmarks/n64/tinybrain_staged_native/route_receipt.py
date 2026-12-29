@@ -10,7 +10,7 @@ except ModuleNotFoundError:
 END="TBJR,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True):
+def validate(lines, *, physical=True, grouped=False):
     if isinstance(lines,str):
         lines=lines.splitlines()
     rows=[s.strip() for s in lines if s.startswith("TBJR,")]
@@ -21,7 +21,7 @@ def validate(lines, *, physical=True):
         raise ValueError("TBJR coverage")
     base=[row.replace("TBJR,","TBMA,",1).replace("build=tbjr28,","build=tbma28,")
           for row in rows[:50]+rows[-3:]]
-    result=projection(base,all_roles=True)
+    result=projection(base,all_roles=True,grouped=grouped)
     routes=[]
     batches=[0,0,0]
     for j,line in enumerate(rows[50:-3]):
