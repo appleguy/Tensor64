@@ -119,6 +119,8 @@ def run(programs, prompts):
     quant.argtypes = (ct.c_void_p, ct.c_void_p, ct.c_int64)
     quant.restype = None
     for down, src in enumerate(programs):
+        if src is None:
+            continue
         fd = os.memfd_create("four-rank")
         exe = compile_probe(src)
         try:
@@ -137,8 +139,13 @@ def run(programs, prompts):
             os.close(fd)
 
 
-def program(prompts, *, tied_reader=None):
-    programs = [build(False), build(True)] if tied_reader is None else [tied_reader]
+def program(prompts, *, tied_reader=None, combined_reader=None):
+    if combined_reader is not None:
+        if tied_reader is not None:
+            raise ValueError("Select only one custom reader")
+        programs = [None, combined_reader]
+    else:
+        programs = [build(False), build(True)] if tied_reader is None else [tied_reader]
     constants = dict(IMAGE_BYTES=IMAGE_BYTES, LIB=LIB, LIB_PIN=LIB_PIN, VALUES=VALUES, TIED=TIED,
                      DOWN=DOWN, Q4=Q4, F16_BLOB=F16_BLOB, BLOB=BLOB)
     return ("import json,os,subprocess,sys,struct\nfrom pathlib import Path\n"

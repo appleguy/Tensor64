@@ -47,6 +47,7 @@ LEAN_COMPACT.update({f"{name}-{suffix}": (name, kind)
                      for kind, suffix in T1_COMPACT.items()})
 LEAN_ARMS.update({name: LEAN_ARMS[base] for name, (base, _) in LEAN_COMPACT.items()})
 HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
+                  "v8-q4-both-decode-3": "v8-q4-both",
                   "v6-body": "v6-packet", "v6-value": "v6-body", "v6-a12": "v6-body",
                   "v8-decode-3": "v6-native", "v8-decode-2": "v6-native",
                   "v8-q4-tied": "v6-native", "v8-q4-both": "v6-native", "v8-tbat": "v6-native",
