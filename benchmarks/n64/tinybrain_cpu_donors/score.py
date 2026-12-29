@@ -485,12 +485,15 @@ def compare_joint_cache():
 
 def compare_joint_trace():
     sys.path.insert(0, str(ROOT))
-    from codesign.event_sim.v8_joint_trace_attribution import score_receipt
+    from codesign.event_sim.v8_joint_trace_attribution import phase_ledger, score_receipt
 
     baseline = staged_three("joint-attention-active", date="20261229")
     traced = staged_three("joint-trace", date="20261229")
     pair = compare_resident_scores(baseline, traced, "traced", mode_status_mask=0x1f)
     pair["trace"] = score_receipt(scored_result(traced))
+    pair["baseline_phase_ledger"] = [
+        phase_ledger(phase) for phase in scored_result(baseline)["phases"]
+    ]
     pair["comparison_scope"] = (
         "TBJA captured on earlier Image C; TBJT uses guarded 76e37241. "
         "Timing deltas include the guest and gateware changes. The probe is not subtracted."

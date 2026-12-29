@@ -6,6 +6,11 @@ from codesign.tick_e2e.event_ir import Event, Graph
 
 CPU_WORK = {"CPU_SETUP", "CPU_ISSUE", "CPU_REDUCE", "CPU_FOLD", "CACHE_WBINV"}
 CPU_WAIT = {"CPU_SP_WAIT", "CPU_DMA_WAIT", "CPU_PI_WAIT"}
+WAIT_FOR = {
+    "CPU_SP_WAIT": {"SP_LAUNCH_TO_OBSERVED_HALT"},
+    "CPU_DMA_WAIT": {"SP_DMA_IN", "SP_DMA_OUT"},
+    "CPU_PI_WAIT": {"PI_ISSUE_TO_OBSERVED_IDLE"},
+}
 DEVICE_ENVELOPES = {
     "SP_LAUNCH_TO_OBSERVED_HALT": "sp_core",
     "SP_DMA_IN": "sp_dma",
@@ -21,8 +26,59 @@ def score_receipt(result):
     if len(result["phases"]) < 4:
         return None
     phase = result["phases"][3]
-    return score_trace(phase["trace"], phase["tcache"], phase["tmeta"],
-                       phase_ticks=phase["ticks"])
+    score = score_trace(phase["trace"], phase["tcache"], phase["tmeta"],
+                        phase_ticks=phase["ticks"])
+    score["phases"] = [phase_ledger(p) for p in result["phases"]]
+    score["operator_sample"] = operator_sample(phase, score)
+    return score
+
+
+def phase_ledger(phase):
+    """Keep aggregate scopes nested and never infer rail occupancy from totals."""
+    operators = {}
+    for name, op in phase["operators"].items():
+        residual = op["reader"] - op["rail"] - op["copy"]
+        if residual < 0 or not 0 <= op["reader"] <= op["wall"]:
+            raise ValueError(f"invalid nested operator clocks: {name}")
+        operators[name] = dict(op, reader_other_ticks=residual,
+                               outside_reader_ticks=op["wall"] - op["reader"])
+    if (sum(op["wall"] for op in operators.values()) != phase["ticks"]
+            or sum(op["rail"] for op in operators.values()) != sum(phase["rail"].values())):
+        raise ValueError("phase clock partition does not close")
+    return dict(i=phase["i"], input=phase.get("input"), output=phase.get("output"),
+                wall_ticks=phase["ticks"], sd_bytes=phase["sd_bytes"], pi_bytes=phase["pi_bytes"],
+                operators=operators, reader_rail_ticks=phase["rail"])
+
+
+def operator_sample(phase, score):
+    """Intersect sampled observations with each exclusive operator window."""
+    names = tuple(phase["operators"])
+    resources = score["sample"]["resources"]
+    output = {name: {
+        rail: dict.fromkeys(data["ticks"], 0) for rail, data in resources.items()
+    } for name in names}
+    for owner in score["context"]:
+        if owner["kind"] != "OP":
+            continue
+        for rail, data in resources.items():
+            ticks = output[names[owner["role"]]][rail]
+            for cell in data["intervals"]:
+                duration = min(owner["end"], cell["end"]) - max(owner["start"], cell["start"])
+                if duration > 0:
+                    ticks[cell["attribution"]["state"]] += duration
+    for name, rails in output.items():
+        if any(sum(ticks.values()) != phase["operators"][name]["wall"] for ticks in rails.values()):
+            raise ValueError(f"sample does not partition operator: {name}")
+    return output
+
+
+def observed_union(observations):
+    """Union CPU annotations and device envelopes without double counting."""
+    total = end = 0
+    for start, stop in sorted((row["start"], row["end"]) for row in observations):
+        total += max(0, stop - max(start, end))
+        end = max(end, stop)
+    return total
 
 
 def score_trace(rows, cache, meta, *, phase_ticks):
@@ -32,6 +88,7 @@ def score_trace(rows, cache, meta, *, phase_ticks):
         raise ValueError("incomplete or foreign joint trace")
     events, observations = [], []
     completion = {}
+    wait_predecessors = {}
     context = []
     for index, row in enumerate(rows):
         start, end, kind = row["start"], row["end"], row["kind"]
@@ -54,9 +111,26 @@ def score_trace(rows, cache, meta, *, phase_ticks):
             info["count"] += 1
             info["done_at_first_poll"] += row["done"]
         key = str(index)
-        events.append(Event(key, kind, (), (rail,), "TBJT Count", service_ref=kind))
-        observations.append(dict(event_id=key, resource=rail, kind=signal, start=start, end=end))
+        pred = None
+        if kind in CPU_WAIT:
+            device = rows[index - 1]
+            identity = ("role", "layer", "job", "part", "slot", "bytes", "end", "done")
+            if (not index or device["kind"] not in WAIT_FOR[kind] or device["start"] > start
+                    or any(device[k] != row[k] for k in identity)):
+                raise ValueError("TBJT wait has no matching device predecessor")
+            pred = str(index - 1)
+            wait_predecessors[key] = dict(predecessor=pred, device=device["kind"],
+                                          start=start, end=end, role=ROLES[row["role"]],
+                                          layer=row["layer"], job=row["job"], part=row["part"],
+                                          slot=row["slot"], done_at_first_poll=bool(row["done"]))
+        events.append(Event(key, kind, (pred,) if pred else (), (rail,), "TBJT Count",
+                            service_ref=kind))
+        observations.append(dict(event_id=key, resource=rail, kind=signal, start=start, end=end,
+                                 predecessor=pred, cause=device["kind"] if pred else None))
 
+    # SD has phase totals in the receipt, but no timestamped rail observations.
+    events.append(Event("sd.unobserved", "sd_unobserved", (), ("sd",), "TBJT Count",
+                        service_ref="sd_unobserved"))
     breakdown = attribute(Graph(tuple(events)), observations=observations,
                             window=(0, phase_ticks), clock="tbjt_phase_count")
     for spans in breakdown["resources"].values():
@@ -64,11 +138,15 @@ def score_trace(rows, cache, meta, *, phase_ticks):
                for span in spans["intervals"]):
             raise ValueError("joint trace CPU work and exposed wait overlap")
 
+    annotated = observed_union(observations)
     return {
         "sample": breakdown,
         "context": context,
         "cpu_work_ticks": breakdown["resources"].get("cpu", {}).get("ticks", {}).get("work", 0),
         "cpu_exposed_wait_ticks": breakdown["resources"].get("cpu", {}).get("explicit_wait", 0),
+        "wait_predecessors": wait_predecessors,
+        "annotation_union_ticks": annotated,
+        "unannotated_ticks": phase_ticks - annotated,
         "device_completion_envelopes": completion,
         "overlap_evidence": "CPU work and launch-to-observed-completion envelopes",
         "cache_by_role_landing": [dict(row, role_name=ROLES[row["role"]]) for row in cache],
