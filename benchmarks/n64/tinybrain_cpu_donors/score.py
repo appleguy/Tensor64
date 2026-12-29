@@ -18,6 +18,8 @@ ROMS = {
     "staged-mixed": "22fc296027b8ea32d10e2fb62ee49a959b325f4da782d9a3c04e45a28e0fb8fb",
     "staged-mixed-direct": "22502b634db39ba99b921e3555d366d087d45f12a54a913cffd3a87102ee380f",
     "staged-mixed-trace": "d2a36792a14fdf8f53f7c15dbb91af56c7d21e355c2ab0b58c2dc5035f880f29",
+    "staged-mixed-head": "25e9c68d6b5d15deaf9a3e331acefa4ab42d126fefeae729e4170005299fbfa7",
+    "staged-mixed-all": "548c9e7adf79a03e883c30e91a6f9486bd147c3dba862c9360fa076d1c74834f",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
     "staged-share": "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083",
     "staged-use": "c4b75d9e71b5ac73522a98a728ace425b5741a810334cf48fb497f4a1b9a3b57",
@@ -113,6 +115,17 @@ def staged_native(name="staged-native"):
             m["packed_valid_bytes"] = mix["packets"]*28416
             m["native_media_bytes"] = volume - m["packed_media_bytes"]
             m["shared_packet_reads_avoided"] = mix["projects"]-mix["packets"]
+            if x := phase.get("projection"):
+                m.update({"projection_"+k:v for k,v in x.items()})
+                extra = x["head_bytes"] + x["attention_bytes"] + x["down_bytes"]
+                m["packed_media_bytes"] += extra
+                # 307 strips with 16 B pad, final strip with 208 B,
+                # 336 Q4 attention and each Q6 down band with 256 B.
+                padding = x["done"]*5120 + (336*256 if x["attn"] else 0) + 256*x["d6"]
+                m["packed_valid_bytes"] += extra - padding
+                m["native_media_bytes"] -= extra
+                m["shared_packet_reads_avoided"] += (x["ajobs"] - x["attn"] +
+                                                      x["djobs"] - x["d4"] - x["d6"])
         metrics.update({label+"_"+k:v for k,v in m.items()})
     return dict(captures={name:c}, hz=HZ, metrics=metrics, arms=arms,
                 unknown="Other includes CPU copies, decoder and unbracketed work. "
@@ -146,8 +159,7 @@ def operator_costs(phase):
     return metrics
 
 
-def staged_trace():
-    name = "staged-mixed-trace"
+def staged_trace(name="staged-mixed-trace"):
     result = staged_native(name)
     phases = result["captures"][name]["result"]["phases"]
     for label,phase in zip(("init", "prefill", "step"), phases, strict=True):
@@ -1106,6 +1118,8 @@ if __name__ == "__main__":
                 "staged-mixed-direct": lambda: staged_native("staged-mixed-direct"),
                 "staged-packet-compare": lambda: compare_native(mixed=True),
                 "staged-mixed-trace": staged_trace,
+                "staged-mixed-head": lambda: staged_trace("staged-mixed-head"),
+                "staged-mixed-all": lambda: staged_trace("staged-mixed-all"),
                 "staged-gate": staged_gate,
                 "staged-share": lambda: staged_list("staged-share"),
                 "staged-use": lambda: staged_list("staged-use"),

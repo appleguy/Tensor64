@@ -21,6 +21,21 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_projection_transport(self):
+        import sys
+        from pathlib import Path
+        guest = Path(__file__).resolve().parents[1] / "tinybrain_staged_native"
+        with patch.object(sys, "path", [str(guest), *sys.path]):
+            from test_projection_receipt import sample, validate
+            fixture = validate(sample(True), all_roles=True)
+        with patch.object(score, "capture", return_value={"result": fixture}):
+            m = score.staged_trace("staged-mixed-all")["metrics"]
+        media = (768*28672 + 307*65536 + 45568 + 336*28672 + 48*52224
+                 + 288*(18944+27136))
+        self.assertEqual(m["step_packed_media_bytes"], media)
+        self.assertEqual(m["step_packed_valid_bytes"], media-5120-(768+336+288)*256)
+        self.assertEqual(m["step_shared_packet_reads_avoided"], 0)
+
     def test_nested_reader_reconciles_once(self):
         op = dict(wall=200, reader=150, rail=100, copy=40, sd=60, pi=30,
                   reads=1, chunks=2, sectors=145)
