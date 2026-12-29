@@ -8,11 +8,16 @@ HERE, BASE = timed.HERE, timed.BASE
 NAME = "tinybrain_packed_dependent"
 BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-dependent-r2-20261228"
 END = "TBPD,END,cases=4,runs=4,bad=0,drain=1"
-CACHE = "--cache" in sys.argv
+CONTROL = "--control" in sys.argv
+CACHE = "--cache" in sys.argv or CONTROL
 if CACHE:
     NAME = "tinybrain_packed_cache"
     BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-cache-20261228"
     END = "TBCI,END,cases=8,runs=4,bad=0,drain=1"
+if CONTROL:
+    NAME = "tinybrain_packed_control"
+    BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-control-20261228"
+    END = "TBCT,END,cases=8,runs=8,bad=0,drain=1"
 LENGTH = 504000 if CACHE else 241920
 
 
@@ -79,7 +84,11 @@ int main(void)
         ("pipe=%u", "selective=%u"), ("cases=4,runs=4", "cases=8,runs=4"),
     ]:
         guest = timed.replace(guest, old, new)
-    return guest.replace("TBPD,", "TBCI,").replace("tbpd28", "tbci28")
+    guest = guest.replace("TBPD,", "TBCI,").replace("tbpd28", "tbci28")
+    if CONTROL:
+        from control import instrument
+        return instrument(guest)
+    return guest
 
 
 def build(base):
@@ -99,7 +108,7 @@ def build(base):
 """)
     rules = rules.replace("PACKET_BLOCKS", str(LENGTH//96))
     if CACHE:
-        rules = rules.replace("T64 Packed Dependent", "T64 Packed Cache")
+        rules = rules.replace("T64 Packed Dependent", "T64 Packed Control" if CONTROL else "T64 Packed Cache")
 
     def make(target, data=""):
         base.mac(BUILD, "bash", "-ec",
@@ -125,7 +134,7 @@ def ares(base):
               .replace("/Volumes/NVM/T64-build/v6-k3-stripe-20261228", BUILD)
               .replace("v6_k3_stripe", NAME)
               .replace("V6KV,END,mode=fallback,cases=12,errors=0,restored=1", END)
-              .replace("V6KV,", "TBCI," if CACHE else "TBPD,"))
+              .replace("V6KV,", END[:5]))
     subprocess.run(["bash", "-ec", script], check=True)
 
 
