@@ -8,6 +8,12 @@ HERE, BASE = timed.HERE, timed.BASE
 NAME = "tinybrain_packed_dependent"
 BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-dependent-r2-20261228"
 END = "TBPD,END,cases=4,runs=4,bad=0,drain=1"
+CACHE = "--cache" in sys.argv
+if CACHE:
+    NAME = "tinybrain_packed_cache"
+    BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-cache-20261228"
+    END = "TBCI,END,cases=8,runs=4,bad=0,drain=1"
+LENGTH = 504000 if CACHE else 241920
 
 
 def fixture(base, host):
@@ -30,8 +36,11 @@ static const uint8_t *produce(unsigned i)
     return trailers(p,TB_PK_Q6_HALF);
 }
 """
+    if CACHE:
+        src = timed.replace(src, "row + 5 * slab", "row + 5 * slab + band")
+        src = timed.replace(src, "i==3 ? 72", "i==7 ? 72")
     if host:
-        return src + """
+        producer = """
 int main(void)
 {
     for (unsigned i=0;i<4;++i) {
@@ -41,6 +50,7 @@ int main(void)
     return fflush(stdout)!=0;
 }
 """
+        return src + (producer.replace("i<4;", "i<8;") if CACHE else producer)
     checks = base.source(BASE/"check.c")
     begin = checks.index("        for (unsigned row = 0; row < p.rows; ++row)", checks.index("static unsigned run_case("))
     fold = checks[begin:checks.index("\n    }\n    for (unsigned j", begin)]
@@ -51,15 +61,32 @@ int main(void)
     finish = (finish.replace("    unsigned final=timing_tuple();", "    restore_pi();\n    unsigned final=timing_tuple();")
               .replace("TBPT,", "TBPD,").replace("tbpt28", "tbpd28")
               .replace("cases=18,runs=5", "cases=4,runs=4"))
-    return "#define TB_PK_N64_CHECK\n"+src+count+(HERE/"dependent.inc").read_text().replace(
+    guest = "#define TB_PK_N64_CHECK\n"+src+count+(HERE/"dependent.inc").read_text().replace(
         "/* FOLD */", fold).replace("/* FINISH */",finish)
+    if not CACHE:
+        return guest
+    for old, new in [
+        ("N=4, CAP=", "N=8, CAP="),
+        ("    data_cache_hit_writeback_invalidate(data,bytes(i));", "    maintain(data,i);"),
+        ("static void post(", (HERE/"cache.inc").read_text()+"\nstatic void post("),
+        ("const bool early=piped(k);", "const bool early=true;\n    selective=piped(k);"),
+        ("const uint8_t *packet=produce(i+2);", """data_cache_hit_invalidate(slots[i].data,CAP);
+        const uint8_t *packet=produce(i+6);"""),
+        ("packet,bytes(i+2)", "packet,bytes(i+6)"),
+        ("data+bytes(3),produce(1)+bytes(3),CAP-bytes(3)", "data+bytes(7),produce(5)+bytes(7),CAP-bytes(7)"),
+        ("start of band 1", "start of band 5"),
+        ("tinybrain_packed_dependent", NAME), ("Packed dependent", "Packed cache"),
+        ("pipe=%u", "selective=%u"), ("cases=4,runs=4", "cases=8,runs=4"),
+    ]:
+        guest = timed.replace(guest, old, new)
+    return guest.replace("TBPD,", "TBCI,").replace("tbpd28", "tbci28")
 
 
 def build(base):
     base.mac("/Volumes/NVM/T64-build", "mkdir", "-p", BUILD+"/obj")
     base.mac(BUILD, "test", "!", "-e", NAME+".z64")
     base.mac(BUILD, 'export TMPDIR="$PWD/obj"; clang -std=c11 -O2 -x c - -o obj/producer && '
-             './obj/producer >obj/packets.bin && test "$(wc -c <obj/packets.bin)" -eq 241920 && '
+             f'./obj/producer >obj/packets.bin && test "$(wc -c <obj/packets.bin)" -eq {LENGTH} && '
              'zhash obj/packets.bin', data=fixture(base, True))
     rules = ((BASE/"Makefile").read_text().replace(BASE.name, NAME)
              .replace("T64 Packed Kernels", "T64 Packed Dependent"))
@@ -68,8 +95,11 @@ def build(base):
 	$(N64_OBJCOPY) --strip-all $< $<.stripped
 	$(N64_ELFCOMPRESS) -o obj -c $(N64_ROM_ELFCOMPRESS) $<.stripped
 	$(N64_TOOL) $(N64_TOOLFLAGS) --toc --output $@ --align 256 $<.stripped --align 8 $<.sym --align 524288 obj/packets.bin
-	dd if=$@ bs=384 skip=1376 count=630 2>/dev/null | cmp obj/packets.bin -
+	dd if=$@ bs=96 skip=5504 count=PACKET_BLOCKS 2>/dev/null | cmp obj/packets.bin -
 """)
+    rules = rules.replace("PACKET_BLOCKS", str(LENGTH//96))
+    if CACHE:
+        rules = rules.replace("T64 Packed Dependent", "T64 Packed Cache")
 
     def make(target, data=""):
         base.mac(BUILD, "bash", "-ec",
@@ -95,7 +125,7 @@ def ares(base):
               .replace("/Volumes/NVM/T64-build/v6-k3-stripe-20261228", BUILD)
               .replace("v6_k3_stripe", NAME)
               .replace("V6KV,END,mode=fallback,cases=12,errors=0,restored=1", END)
-              .replace("V6KV,", "TBPD,"))
+              .replace("V6KV,", "TBCI," if CACHE else "TBPD,"))
     subprocess.run(["bash", "-ec", script], check=True)
 
 
