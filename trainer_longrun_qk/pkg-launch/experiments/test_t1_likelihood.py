@@ -1,5 +1,7 @@
 """CPU checks with invented tokens and logits. No data downloads."""
+import json
 from pathlib import Path
+import subprocess
 import sys
 from types import SimpleNamespace
 import unittest
@@ -10,6 +12,7 @@ from tokenizers import Tokenizer
 from tokenizers.models import WordLevel
 from tokenizers.pre_tokenizers import Whitespace
 
+from experiments import t1_arc_free as reply
 from experiments import t1_likelihood as likelihood
 from experiments.t1_arc_free import CHAT_PLAN, chat_identity
 from experiments.t1_likelihood import T1LM
@@ -84,7 +87,10 @@ class TestChildLikelihood(unittest.TestCase):
         return identity
 
     def child_state(self, **changes):
-        adaptation = chat_identity(self.args.reply_arm, self.args.reply_input_pin)
+        if self.args.reply_arm == reply.CLEAN_ARM:
+            adaptation = reply.clean_identity(self.args.clean_stream_pin, self.args.reply_input_pin)
+        else:
+            adaptation = chat_identity(self.args.reply_arm, self.args.reply_input_pin)
         adaptation.update(changes)
         return dict(adaptation=adaptation, model={"weight": "child"},
                     parent=dict(step=self.args.step, revision=self.parent_state["revision"],
@@ -104,6 +110,22 @@ class TestChildLikelihood(unittest.TestCase):
                                                         adaptation=child["adaptation"]))
                 self.assertEqual(self.model.load_state_dict.call_args_list[-1].args, (child["model"],))
                 self.assertTrue(self.model.load_state_dict.call_args_list[-1].kwargs["strict"])
+
+    def test_clean_child_stock_binding(self):
+        self.args.reply_arm = reply.CLEAN_ARM
+        self.args.reply_input = reply.CLEAN_PLAN
+        self.args.clean_stream_pin = "a" * 64
+        self.args.reply_input_pin = "b" * 64
+        child = self.child_state()
+        identity = self.invoke(self.parent_state, child)
+        self.assertEqual(identity["parent"]["step"], 12288)
+        self.assertEqual(identity["child"]["adaptation"], child["adaptation"])
+        self.args.clean_stream_pin = "c" * 64
+        with self.assertRaisesRegex(ValueError, "Paired child input differs"):
+            self.invoke(self.parent_state, child)
+        self.args.clean_stream_pin = None
+        with self.assertRaisesRegex(ValueError, "clean-stream-pin"):
+            likelihood.child_path(self.args)
 
     def test_parent_only_keeps_existing_identity(self):
         self.args.child = self.args.reply_arm = self.args.reply_input = self.args.reply_input_pin = None
@@ -144,13 +166,17 @@ class TestChildLikelihood(unittest.TestCase):
     def test_stock_arc_cli_defaults_and_parent_only_cli(self):
         common = ["score", "--step", "12288", "--checkpoint", "parent.pt",
                   "--tokenizer", "tokenizer", "--smoke"]
-        reply = ["--child", "reply.pt", "--reply-arm", self.args.reply_arm,
+        chat_flags = ["--child", "reply.pt", "--reply-arm", self.args.reply_arm,
                  "--reply-input", self.args.reply_input, "--reply-input-pin", self.args.reply_input_pin]
+        clean = ["--child", "clean/reply.pt", "--reply-arm", reply.CLEAN_ARM,
+                 "--reply-input", reply.CLEAN_PLAN, "--clean-stream-pin", "a" * 64,
+                 "--reply-input-pin", "b" * 64]
         panels = ["piqa", "hellaswag"]
         cases = (
             (common, list(likelihood.PANELS)),
-            (common + reply, list(likelihood.ARC_TASKS)),
-            (common + reply + ["--tasks", *panels], panels),
+            (common + chat_flags, list(likelihood.ARC_TASKS)),
+            (common + chat_flags + ["--tasks", *panels], panels),
+            (common + clean + ["--tasks", *panels], panels),
         )
         for flags, tasks in cases:
             with self.subTest(tasks=tasks), patch.object(sys, "argv", flags):
@@ -159,6 +185,89 @@ class TestChildLikelihood(unittest.TestCase):
                       patch.object(likelihood, "smoke"), patch("builtins.print")):
                     likelihood.main(self.engine)
                 self.assertEqual(load.call_args.args[0].tasks, tasks)
+
+
+class TestCleanFit(unittest.TestCase):
+    def setUp(self):
+        lengths = [41] * 483 + [40] * 183
+        self.chat = [dict(prompt=[10, i + 32], reply=[20] * (n - 1) + [1])
+                     for i, n in enumerate(lengths)]
+        self.slots = list(range(60)) + [665]
+        self.clean = [dict(row) for row in self.chat]
+        for i in self.slots:
+            self.clean[i]["reply"] = [21] + self.chat[i]["reply"][1:]
+        self.groups = []
+        self.trainer = SimpleNamespace(
+            BATCH=8, SEED=181218, PEAK_LR=.00016, digest=self.digest,
+            encode_turn=lambda tok, prompt, reply: (prompt, reply), collate=self.collate,
+        )
+        self.args = SimpleNamespace(fit=reply.CLEAN_ARM, chat="chat", clean="clean",
+                                    clean_stream_pin=None, reply_input_pin=None)
+
+    @staticmethod
+    def digest(data):
+        raw = subprocess.check_output(["zhash", "-"], input=data)
+        return raw.decode().split()[0]
+
+    def collate(self, group):
+        self.groups.append(group)
+        labels = sum(len(target) for _, target in group)
+        width = max(len(prompt) + len(target) - 1 for prompt, target in group)
+        return (SimpleNamespace(numel=lambda: width * len(group)),
+                SimpleNamespace(ne=lambda _: SimpleNamespace(sum=lambda: labels)))
+
+    def run_fit(self, stream_pin=None):
+        chat, clean = ("\n".join(map(json.dumps, rows)).encode() for rows in (self.chat, self.clean))
+        self.args.clean_stream_pin = stream_pin or self.digest(clean)
+
+        def checked(path, expected):
+            if path == "chat":
+                self.assertEqual(expected, reply.PUBLIC_CHAT)
+                return chat
+            self.assertEqual(path, "clean")
+            if expected != self.digest(clean):
+                raise ValueError("Unexpected clean-selection stream")
+            return clean
+
+        with patch.object(reply, "checked", side_effect=checked):
+            return reply.chat_training_data(self.args, self.trainer, None)
+
+    def test_fit_preserves_every_slot_and_update_budget(self):
+        train, recipe = self.run_fit()
+        update_targets = [sum(len(row["reply"]) for row in self.chat[i:i + 8]) for i in range(0, 666, 8)]
+        self.assertEqual([len(batch) for batch in self.groups], [8] * 83 + [2])
+        self.assertEqual(len(train), 84)
+        self.assertEqual(recipe["replacement_slots"], self.slots)
+        self.assertEqual(recipe["update_targets"], update_targets)
+        self.assertEqual(recipe["targets"], 27123)
+        self.assertEqual([turn for batch in self.groups for turn in batch],
+                         [(row["prompt"], row["reply"]) for row in self.clean])
+        clean_pin = self.args.clean_stream_pin
+        binding = dict(clean_stream=clean_pin, replacement_slots=self.slots, update_targets=update_targets)
+        self.assertEqual(recipe["input_binding"], dict(
+            name=reply.CLEAN_PLAN, clean_stream=clean_pin, public_chat=reply.PUBLIC_CHAT,
+            replacements=61, pairing=self.digest(json.dumps(binding, separators=(",", ":")).encode()),
+        ))
+
+    def test_fit_rejects_wrong_stream_and_pairing_pins(self):
+        with self.assertRaisesRegex(ValueError, "Unexpected clean-selection stream"):
+            self.run_fit("f" * 64)
+        self.args.reply_input_pin = "f" * 64
+        with self.assertRaisesRegex(ValueError, "Pairing differs"):
+            self.run_fit()
+        self.assertEqual(self.groups, [])
+
+    def test_fit_rejects_length_exchanges_even_within_an_update(self):
+        self.clean[0]["reply"].append(1)
+        self.clean[1]["reply"].pop()
+        with self.assertRaisesRegex(ValueError, r"slot's reply\+EOS length"):
+            self.run_fit()
+        self.assertEqual(self.groups, [])
+
+    def test_fit_rejects_wrong_changed_slot_count(self):
+        self.clean[5] = self.chat[5]
+        with self.assertRaisesRegex(ValueError, "61 changed"):
+            self.run_fit()
 
 
 class TestPairedFlips(unittest.TestCase):

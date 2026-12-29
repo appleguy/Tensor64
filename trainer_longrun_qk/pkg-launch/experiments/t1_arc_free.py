@@ -26,6 +26,10 @@ PUBLIC_CHAT = "c71bdc0bbe2e591303f1780071749eff66447b4c146c88fa124ff7f8c0d399fa"
 CHAT_PLAN = "t1-public-chat-qa2-v1"
 CHAT_ARMS = {"public-chat": PUBLIC_CHAT, "matched-qa2": QA2}
 CHAT_COUNTS = (666, 27123, 84)
+CLEAN_ARM = "clean-selection"
+CLEAN_PLAN = "t1-public-chat-clean-v1"
+CLEAN_REPLACEMENTS = 61
+REPLY_PLANS = dict.fromkeys(CHAT_ARMS, CHAT_PLAN) | {CLEAN_ARM: CLEAN_PLAN}
 QA2_ROWS = 8261
 OPEN_THINK = "5ebef64e171704c81d2de9f1b8014fb3c807ace345ef0820e1f522ce2f4b8d9f"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
@@ -88,6 +92,20 @@ def support(lm, rows, prompts, prefixes, preflight):
     return dict(records=records, counts=counts, explanations=replies)
 
 
+def check_reply_input(arm, plan, pair_pin, clean_pin, *, scoring=False):
+    if plan != REPLY_PLANS.get(arm):
+        raise ValueError("Paired child requires its matching arm and named reply input")
+    if scoring and not pair_pin:
+        raise ValueError("Paired scoring requires --reply-input-pin")
+    if pair_pin is not None and (arm not in REPLY_PLANS or not re.fullmatch(r"[0-9a-f]{64}", pair_pin)):
+        raise ValueError("--reply-input-pin requires a paired arm and a lowercase zhash")
+    if arm == CLEAN_ARM:
+        if not clean_pin or not re.fullmatch(r"[0-9a-f]{64}", clean_pin):
+            raise ValueError("Clean selection requires --clean-stream-pin with a lowercase zhash")
+    elif clean_pin is not None:
+        raise ValueError("--clean-stream-pin requires the clean-selection arm")
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--step", type=int, choices=[6144, 8192, 12288], required=True)
@@ -98,16 +116,18 @@ def main():
     study.add_argument("--compact", action="store_true")
     study.add_argument("--everyday", type=Path, help="Pinned common Everyday96 scorer")
     legacy_fit = ("short", "short-kd", "uniform", "uniform-kd", "full", "ot-short", "ot-base")
-    study.add_argument("--fit", choices=(*legacy_fit, *CHAT_ARMS))
+    study.add_argument("--fit", choices=(*legacy_fit, *REPLY_PLANS))
     cli.add_argument("--init", type=Path)
     study.add_argument("--child", type=Path)
     cli.add_argument("--adapted", type=Path, help="T1 reply checkpoint for Everyday")
     cli.add_argument("--qa", type=Path)
     cli.add_argument("--trainer", type=Path)
-    cli.add_argument("--chat", type=Path, help="Pinned short public-chat JSONL stream for either paired fit")
-    cli.add_argument("--reply-input", choices=(CHAT_PLAN,), help="Named paired reply inputs")
+    cli.add_argument("--chat", type=Path, help="Pinned short public-chat JSONL stream for paired fits")
+    cli.add_argument("--clean", type=Path, help="Clean-selection JSONL in original chat slot order")
+    cli.add_argument("--clean-stream-pin", help="Expected zhash of the clean-selection JSONL")
+    cli.add_argument("--reply-input", choices=(CHAT_PLAN, CLEAN_PLAN), help="Named paired reply inputs")
     cli.add_argument("--reply-input-pin", help="Expected pairing zhash, required when scoring")
-    cli.add_argument("--reply-arm", choices=CHAT_ARMS, help="Expected paired child arm when scoring")
+    cli.add_argument("--reply-arm", choices=REPLY_PLANS, help="Expected paired child arm when scoring")
     for key in ("codec", "ggml", "broad", "base"):
         cli.add_argument("--" + key, type=Path)
     for key in ("engine", "checkpoint", "tokenizer", "panel", "native"):
@@ -126,25 +146,26 @@ def main():
         cli.error("--adapted requires --everyday")
     if (args.fit or args.child or args.adapted) and args.step not in (6144, 12288):
         cli.error("Reply comparison uses the 6144 or 12288 parent")
-    paired_arm = args.fit if args.fit in CHAT_ARMS else args.reply_arm
+    paired_arm = args.fit if args.fit in REPLY_PLANS else args.reply_arm
     if args.reply_arm and not (args.child or args.adapted):
         cli.error("--reply-arm requires --child or --adapted")
-    if bool(paired_arm) != bool(args.reply_input):
-        cli.error("Paired fit or scoring requires --reply-input")
-    if args.reply_arm and not args.reply_input_pin:
-        cli.error("Paired scoring requires --reply-input-pin")
-    if args.reply_input_pin and (not paired_arm or not re.fullmatch(r"[0-9a-f]{64}", args.reply_input_pin)):
-        cli.error("--reply-input-pin requires a paired arm and a lowercase zhash")
-    if bool(args.chat) != (args.fit in CHAT_ARMS):
+    try:
+        check_reply_input(paired_arm, args.reply_input, args.reply_input_pin, args.clean_stream_pin,
+                          scoring=args.reply_arm is not None)
+    except ValueError as exc:
+        cli.error(str(exc))
+    if bool(args.chat) != (args.fit in REPLY_PLANS):
         cli.error("--chat is required only for paired fits")
+    if bool(args.clean) != (args.fit == CLEAN_ARM):
+        cli.error("--clean is required only for clean-selection fits")
     if paired_arm and args.step != 12288:
-        cli.error("Public chat and matched QA2 require the 12288 parent")
-    if args.step == 12288 and args.fit not in (None, "short", "short-kd", "uniform", "uniform-kd", *CHAT_ARMS):
+        cli.error("Paired reply scoring and fitting require the 12288 parent")
+    if args.step == 12288 and args.fit not in (None, "short", "short-kd", "uniform", "uniform-kd", *REPLY_PLANS):
         cli.error("The 12288 comparison supports short, uniform and paired chat arms")
     if args.fit in ("uniform", "uniform-kd") and args.step != 12288:
         cli.error("Uniform comparison uses the 12288 parent")
-    if args.fit and not (args.qa and args.trainer):
-        cli.error("--fit requires --qa and --trainer")
+    if args.fit and not (args.trainer and (args.qa or args.fit == CLEAN_ARM)):
+        cli.error("--fit requires --trainer and the recipe's source stream")
     if (args.fit == "ot-short") != bool(args.init):
         cli.error("--init is required only for ot-short")
     engine = source(args.engine, "v6_throughput", ENGINE)
@@ -301,39 +322,75 @@ def chat_identity(arm, pair_pin):
                 input_binding=dict(name=CHAT_PLAN, public_chat=PUBLIC_CHAT, qa2=QA2, pairing=pair_pin))
 
 
-def chat_training_data(args, trainer, tok):
-    def encode(path, pin):
-        return [trainer.encode_turn(tok, **json.loads(line))
-                for line in checked(path, pin).splitlines()]
+def clean_identity(stream_pin, pair_pin):
+    turns, targets, updates = CHAT_COUNTS
+    return dict(arm=CLEAN_ARM, stream=stream_pin, turns=turns, targets=targets,
+                updates=updates, trainer=TRAINER,
+                input_binding=dict(name=CLEAN_PLAN, public_chat=PUBLIC_CHAT, clean_stream=stream_pin,
+                                   replacements=CLEAN_REPLACEMENTS, pairing=pair_pin))
 
-    chat, qa2 = encode(args.chat, PUBLIC_CHAT), encode(args.qa, QA2)
+
+def chat_training_data(args, trainer, tok):
+    def read_rows(path, pin):
+        return [json.loads(line) for line in checked(path, pin).splitlines()]
+
+    def encode(rows):
+        return [trainer.encode_turn(tok, **row) for row in rows]
+
+    def groups(turns):
+        # Consecutive source slots share update boundaries across arms.
+        return [turns[i:i + trainer.BATCH] for i in range(0, len(turns), trainer.BATCH)]
+
+    def target_counts(batches):
+        return [sum(len(reply) for _, reply in group) for group in batches]
+
+    chat_rows = read_rows(args.chat, PUBLIC_CHAT)
+    chat = encode(chat_rows)
     n, targets, updates = CHAT_COUNTS
     if len(chat) != n or sum(len(reply) for _, reply in chat) != targets:
         raise ValueError("Unexpected public-chat stream counts")
-    if any(not 2 <= len(reply) <= 64 for _, reply in chat) or len(qa2) != QA2_ROWS:
+    if any(not 2 <= len(reply) <= 64 for _, reply in chat):
         raise ValueError("Unexpected paired source dimensions")
-    selected = match_chat_turns(chat, qa2)
-    control = [qa2[i] for i in selected]
-    # Restore emitter order and preserve corresponding rows and update boundaries.
-    def groups(turns):
-        return [turns[i:i + trainer.BATCH] for i in range(0, len(turns), trainer.BATCH)]
+    chat_batches = groups(chat)
+    chat_targets = target_counts(chat_batches)
 
-    paired = {arm: groups(turns) for arm, turns in (("public-chat", chat), ("matched-qa2", control))}
-    chat_targets, qa2_targets = (
-        [sum(len(reply) for _, reply in group) for group in batches] for batches in paired.values()
-    )
-    if chat_targets != qa2_targets or len(chat_targets) != updates:
+    clean = args.fit == CLEAN_ARM
+    if clean:
+        clean_rows = read_rows(args.clean, args.clean_stream_pin)
+        if len(clean_rows) != n:
+            raise ValueError("Expected full clean-selection stream")
+        slots = [i for i, (original, replacement) in enumerate(zip(chat_rows, clean_rows, strict=True))
+                 if original != replacement]
+        if len(slots) != CLEAN_REPLACEMENTS:
+            raise ValueError("Expected 61 changed public-chat slots")
+        control = encode(clean_rows)
+        if any(len(old_reply) != len(new_reply) for (_, old_reply), (_, new_reply)
+               in zip(chat, control, strict=True)):
+            raise ValueError("Clean selection changed a slot's reply+EOS length")
+        pairing = dict(clean_stream=args.clean_stream_pin, replacement_slots=slots, update_targets=chat_targets)
+    else:
+        qa2 = encode(read_rows(args.qa, QA2))
+        if len(qa2) != QA2_ROWS:
+            raise ValueError("Unexpected paired source dimensions")
+        selected = match_chat_turns(chat, qa2)
+        control = [qa2[i] for i in selected]
+        pairing = dict(qa2_rows=selected, update_targets=chat_targets)
+
+    control_batches = groups(control)
+    if len(chat_targets) != updates or target_counts(control_batches) != chat_targets:
         raise ValueError("Paired update target counts differ")
-    pairing = dict(qa2_rows=selected, update_targets=chat_targets)
     pair_pin = trainer.digest(json.dumps(pairing, separators=(",", ":")).encode())
     if args.reply_input_pin is not None and args.reply_input_pin != pair_pin:
         raise ValueError("Pairing differs from the expected zhash")
 
-    batches = paired[args.fit]
+    batches = chat_batches if args.fit == "public-chat" else control_batches
     train = [trainer.collate(group) for group in batches]
     if [int(y.ne(-100).sum()) for _, y in train] != chat_targets:
         raise ValueError("Collated labels differ from the paired target counts")
-    recipe = chat_identity(args.fit, pair_pin)
+    if clean:
+        recipe = dict(clean_identity(args.clean_stream_pin, pair_pin), replacement_slots=slots)
+    else:
+        recipe = chat_identity(args.fit, pair_pin)
     recipe.update(update_targets=chat_targets, batch_size=trainer.BATCH, seed=trainer.SEED,
                   peak_lr=trainer.PEAK_LR, warmup=16, schedule="cosine-to-10pct",
                   optimizer="fresh-adamw", betas=[.9, .95], weight_decay=.1,
@@ -355,7 +412,7 @@ def adapt(args, state, model, tok, native, device):
     if args.init:
         initial = load_child(args, state, lm, {}, args.init)
         assert initial["arm"] == "short"
-    paired = args.fit in CHAT_ARMS
+    paired = args.fit in REPLY_PLANS
     if paired:
         train, recipe = chat_training_data(args, trainer, tok)
     elif ot:
@@ -524,10 +581,13 @@ def load_child(args, state, lm, report, path):
     assert child["parent"] == dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
                                    engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
     expected_arm = getattr(args, "reply_arm", None)
-    if arm in CHAT_ARMS:
-        if args.step != 12288 or expected_arm != arm or args.reply_input != CHAT_PLAN:
+    if arm in REPLY_PLANS:
+        if args.step != 12288 or expected_arm != arm:
             raise ValueError("Paired child requires its matching arm and pinned reply input")
-        expected = chat_identity(expected_arm, args.reply_input_pin)
+        clean_pin = getattr(args, "clean_stream_pin", None)
+        check_reply_input(arm, args.reply_input, args.reply_input_pin, clean_pin, scoring=True)
+        expected = (clean_identity(clean_pin, args.reply_input_pin) if arm == CLEAN_ARM
+                    else chat_identity(arm, args.reply_input_pin))
         if any(recipe.get(key) != value for key, value in expected.items()):
             raise ValueError("Paired child input differs from the pinned reply input")
     else:
@@ -540,7 +600,7 @@ def load_child(args, state, lm, report, path):
         assert recipe["stream"] == OPEN_THINK and recipe["source_range"] == [0, 4096]
         assert recipe["turns"] == 4096 and recipe["updates"] == 512
         assert (recipe.get("initial_recipe", {}).get("arm") == "short") == (arm == "ot-short")
-    elif arm not in CHAT_ARMS:
+    elif arm not in REPLY_PLANS:
         assert recipe["stream"] == QA2
         assert (recipe["turns"], recipe["targets"], recipe["updates"]) == {
             "uniform": (2596, 119714, 325), "uniform-kd": (2596, 119714, 325),
