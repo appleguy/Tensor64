@@ -45,6 +45,12 @@ def partition(check, requests):
             edges[lo][GROUPS[span]] += 1
             edges[hi][GROUPS[span]] -= 1
             totals[span] += hi - lo
+    return dict(wall_count=end - origin, origin_count=origin, span_count=dict(totals),
+                exclusive_count=exclusive(edges), requests=rows,
+                staged_bytes=sum(row["sectors"] * 512 for row in rows))
+
+
+def exclusive(edges):
     active, bins = Counter(), Counter()
     last = 0
     for tick, delta in sorted(edges.items()):
@@ -53,9 +59,7 @@ def partition(check, requests):
             bins[labels] += tick - last
         active.update(delta)
         last = tick
-    return dict(wall_count=end - origin, origin_count=origin, span_count=dict(totals),
-                exclusive_count=dict(bins), requests=rows,
-                staged_bytes=sum(row["sectors"] * 512 for row in rows))
+    return dict(bins)
 
 
 def floor_counts(nbytes, hz, rate):
@@ -107,6 +111,95 @@ def timeline(aggregate, trace, decision_id=21661, *, pi_bps=50_000_000, sd_bps=2
     )
 
 
+def rate_cases(sd_bytes, pi_bytes, hz):
+    """Price conditional payload occupancy without counting concurrent service twice."""
+    cases = {}
+    for name, sd, pi in (("owner", 20_000_000, 50_000_000),
+                         ("joint_profile6", 23_106_000, 51_100_000)):
+        sd_count, pi_count = floor_counts(sd_bytes, hz, sd), floor_counts(pi_bytes, hz, pi)
+        cases[name] = dict(sd_count=sd_count, pi_count=pi_count,
+                           ideal_joint_count=max(sd_count, pi_count),
+                           serial_count=sd_count + pi_count,
+                           sd_bytes_per_second=sd, pi_bytes_per_second=pi)
+    return cases
+
+
+def token_timeline(aggregate, capture):
+    """Reconcile the first live decode on one observed clock and the separate r3 control."""
+    trace = capture["token_trace"]
+    stamp = trace["trace"]
+    if trace["schema"] != "tbtp-observed-v1" or not trace["waits"]["complete"]:
+        raise ValueError("no complete physical token trace")
+    hz = aggregate["hz"]
+    if hz != capture["boot"]["hz"] or capture["ids"] != aggregate["workload"]["predictions"]:
+        raise ValueError("token trace/control identity or clock mismatch")
+    index = stamp["step"]
+    control = aggregate["arms"]["overlap"]["decisions"][index]
+    meter = capture["tokens"][index]
+    if control["id"] != stamp["output"] or meter["id"] != stamp["output"]:
+        raise ValueError("token trace chose another control decision")
+    origin, stop = stamp["lo"], stamp["hi"]
+    edges = defaultdict(Counter, {0: Counter(), stop - origin: Counter()})
+    observed = Counter()
+    bytes_by_rail = Counter(dict(staged=0, sdk=0))
+    calls_by_rail = Counter(dict(staged=0, sdk=0))
+    rows = []
+
+    def include(label, lo, hi):
+        if not origin <= lo <= hi <= stop:
+            raise ValueError(f"{label} interval outside decision")
+        observed[label] += hi - lo
+        if lo != hi:
+            edges[lo - origin][label] += 1
+            edges[hi - origin][label] -= 1
+
+    for row in trace["requests"]:
+        ticks = row["ticks"]
+        use = row["use"]
+        rail = "sdk" if row["rail"] else "staged"
+        bytes_by_rail[rail] += row["sectors"] * 512
+        calls_by_rail[rail] += 1
+        if rail == "sdk":
+            include("sdk_call", ticks["lo"], ticks["hi"])
+        else:
+            include("sd_window", ticks["sd_lo"], ticks["sd_result"])
+            include("pi_window", ticks["pi_lo"], ticks["pi_join"])
+            include("cart_lease", ticks["sd_lo"], ticks["pi_join"])
+            include("rdram_lease", ticks["pi_lo"], use["last"])
+        if use["lo"]:
+            include("cpu_use", use["lo"], use["hi"])
+            include("retained_tail", use["hi"], use["last"])
+        rows.append(dict(
+            row, offset_counts={k: v - origin for k, v in ticks.items()},
+            use_offsets={k: v - origin if v else None for k, v in use.items()},
+        ))
+
+    # Lease occupancy overlaps work and cannot be a bucket in the wall partition.
+    wall_edges = {tick: Counter({k: n for k, n in delta.items() if not k.endswith("_lease")})
+                  for tick, delta in edges.items()}
+    bands = exclusive(wall_edges)
+    phases = [dict(row, lo_offset=row["lo"] - origin, hi_offset=row["hi"] - origin)
+              for row in trace["core"]]
+    staged = bytes_by_rail["staged"]
+    out = dict(
+        schema="tick-native-decode-resource-timeline-v1", hz=hz, decision=stamp,
+        r3_control=control, instrumented_callback_meter=meter, sense=trace["sense"],
+        core_phases=phases, requests=rows, waits=trace["waits"],
+        exclusive_count=bands, observed_window_count=dict(observed),
+        bytes_by_rail=dict(bytes_by_rail), calls_by_rail=dict(calls_by_rail),
+        staged_payload_floors=rate_cases(staged, staged, hz),
+        modeled_48_mib_residency={
+            "conditional_grant": [0x00800000, 0x03800000], "scratch_pages": 2,
+            "calls_sd": 570, "calls_pi": 964, "sd_bytes": 35_339_264, "pi_bytes": 67_320_832,
+            "payload_floors": rate_cases(35_339_264, 67_320_832, hz),
+            "scope": "Saved .348 b18 decode1 census, no residency in the instrumented guest.",
+        },
+        logical_all_bytes_sensitivity=rate_cases(meter["sectors"] * 512, meter["sectors"] * 512, hz),
+        unknown_count=dict.fromkeys(UNSENSED) | {"rsp": 0},
+    )
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("aggregate", type=Path)
@@ -114,6 +207,7 @@ def main():
     parser.add_argument("--usb-log", type=Path, help="independently verify the original raw log")
     parser.add_argument("--idle-recovery", type=Path, help="separate exact-log recovery receipt")
     parser.add_argument("--decision", type=int, default=21661)
+    parser.add_argument("--token", action="store_true", help="read a TBTP live token capture instead")
     args = parser.parse_args()
     with args.aggregate.open() as aggregate, args.trace_capture.open() as trace:
         capture = json.load(trace)
@@ -121,9 +215,12 @@ def main():
         if args.usb_log:
             from scripts.q8_capture_log import verify
 
-            if verify("tinybrain-sd-trace", args.usb_log.read_bytes()) != decoded:
-                raise ValueError("original TBTR log disagrees with receipt")
-        result = timeline(json.load(aggregate), decoded, args.decision)
+            fixture = "tinybrain-token-trace" if args.token else "tinybrain-sd-trace"
+            replayed = verify(fixture, args.usb_log.read_bytes())
+            if replayed != decoded:
+                raise ValueError("original trace log disagrees with receipt")
+        reference = json.load(aggregate)
+        result = token_timeline(reference, decoded) if args.token else timeline(reference, decoded, args.decision)
     result["capture_status"] = capture.get("status")
     result["raw_log_replayed"] = args.usb_log is not None
     if args.idle_recovery:
