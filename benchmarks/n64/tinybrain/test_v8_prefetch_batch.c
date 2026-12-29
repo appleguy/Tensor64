@@ -55,7 +55,10 @@ static bool prepare(void *ctx, void *dst, uint32_t n, const struct v8a_band *b, 
     ((unsigned char *)dst)[VALID] = 0xaf;
     return true;
 }
-static const struct v8a_ops ops = {lookup,sd,done,pi,done,prepare};
+static const struct v8a_ops ops = {
+    .lookup=lookup, .sd_issue=sd, .sd_poll=done,
+    .pi_issue=pi, .pi_poll=done, .prepare=prepare
+};
 
 /* The synchronous executor opens just the next edge, even with two slots. */
 static bool acquire(void *ctx, const struct v8x_batch *batch, const struct v8x_op *op,
