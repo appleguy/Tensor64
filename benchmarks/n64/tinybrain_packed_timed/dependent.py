@@ -10,7 +10,8 @@ BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-dependent-r2-20261228"
 END = "TBPD,END,cases=4,runs=4,bad=0,drain=1"
 RATE = "--rate" in sys.argv
 CONTROL = "--control" in sys.argv or RATE
-GATE = "--gate" in sys.argv
+PREPARE = "--prepare" in sys.argv
+GATE = "--gate" in sys.argv or PREPARE
 MAXIMUM = "--max" in sys.argv
 CACHE = "--cache" in sys.argv or CONTROL or MAXIMUM
 if CACHE:
@@ -42,6 +43,10 @@ if GATE:
     BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-gate-20261228"
     END = "TBGE,END,cases=4,runs=8,bad=0,drain=1"
     LENGTH = 2*131072+56*512
+if PREPARE:
+    NAME = "tinybrain_packed_prepare"
+    BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-prepare-20261228"
+    END = "TBAP,END,cases=2,runs=4,bad=0,drain=1"
 
 
 def fixture(base, host):
@@ -152,6 +157,10 @@ def gate_fixture(src, host):
         "FINISH":finish,
     }.items():
         body = timed.replace(body, "/* "+token+" */", fragment)
+    if PREPARE:
+        body = ("#define TB_EARLY_PREPARE\n" + body.replace("TBGE,", "TBAP,")
+                .replace("tbge28", "tbap28").replace("tinybrain_packed_gate", NAME)
+                .replace("Packed gate", "Packed prepare").replace("cases=4,runs=8", "cases=2,runs=4"))
     return "#define TB_PK_N64_CHECK\n"+common+body
 
 
@@ -172,7 +181,7 @@ def build(base):
 """)
     rules = rules.replace("PACKET_BLOCKS", str(LENGTH//32))
     if GATE:
-        rules = rules.replace("T64 Packed Dependent", "T64 Packed Gate")
+        rules = rules.replace("T64 Packed Dependent", "T64 Packed Prepare" if PREPARE else "T64 Packed Gate")
     if MAXIMUM:
         rules = rules.replace("T64 Packed Dependent", "T64 Packed Max")
     if RATE:

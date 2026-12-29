@@ -24,7 +24,14 @@ int main(void)
 }
 #else
 #include <rsp.h>
+#ifdef TB_EARLY_PREPARE
+enum { TIMED_CASES=4 };
+static unsigned mode(unsigned k) { (void)k; return 3; }
+static bool under_pi(unsigned k) { return k==1 || k==2; }
+#else
 enum { TIMED_CASES=8 };
+static unsigned mode(unsigned k) { return k<4?k:7-k; }
+#endif
 static unsigned used,boot_tuple;
 static bool irq_saved,irq_enabled;
 static _Alignas(64) struct {
@@ -32,7 +39,6 @@ static _Alignas(64) struct {
     uint8_t data[BOTH];
     uint32_t high[16];
 } landing;
-static unsigned mode(unsigned k) { return k<4?k:7-k; }
 static unsigned source(unsigned m,unsigned i) { return 0x10081000u+(m?1+i:0)*PITCH; }
 static unsigned bytes(unsigned m) { return m?HALF_BYTES:BOTH; }
 /* CLOCKS */
@@ -40,6 +46,9 @@ static unsigned bytes(unsigned m) { return m?HALF_BYTES:BOTH; }
 typedef struct {
     band_time b[2];
     unsigned prep,ready,drain,end;
+#ifdef TB_EARLY_PREPARE
+    unsigned begin,done;
+#endif
 } trial_record;
 static trial_record logbook[TIMED_CASES];
 /* RESTORE */
@@ -49,6 +58,9 @@ static void emit(void)
     for (unsigned k=0;k<used;++k) {
         unsigned m=mode(k);
         trial_record *r=&logbook[k];
+#ifdef TB_EARLY_PREPARE
+        debugf("TBAP,ACT,k=%u,early=%u,begin=%u,done=%u\n",k,(unsigned)under_pi(k),r->begin,r->done);
+#endif
         debugf("TBGE,RUN,k=%u,mode=%u,prep=%u,ready=%u,drain=%u,end=%u\n",
             k,m,r->prep,r->ready,r->drain,r->end);
         for (unsigned i=0;i<(m?2u:1u);++i) {
@@ -83,6 +95,15 @@ static void consume(unsigned m,unsigned i,band_time *b,unsigned start)
     b->release=tbpt_count()-start;
 }
 
+#ifdef TB_EARLY_PREPARE
+static void activate(trial_record *r,unsigned start)
+{
+    r->begin=tbpt_count()-start;
+    if (!tb_pk_prepare(&prepared,TB_PK_Q4,inputs[0],768)) finish_guest(1);
+    r->done=tbpt_count()-start;
+}
+#endif
+
 static void trial(unsigned k,const uint8_t *both)
 {
     const unsigned m=mode(k);
@@ -96,7 +117,13 @@ static void trial(unsigned k,const uint8_t *both)
     r->prep=tbpt_count()-start;
     data_cache_hit_writeback_invalidate(landing.data,BOTH);
     r->ready=tbpt_count()-start;
+#ifdef TB_EARLY_PREPARE
+    if (!under_pi(k)) activate(r,start);
+#endif
     issue(m,0,b,start);
+#ifdef TB_EARLY_PREPARE
+    if (under_pi(k)) activate(r,start);
+#endif
     join(b,start);
     if (m==1 || m==3) issue(m,1,b+1,start);
     if (m==1) join(b+1,start);
@@ -131,7 +158,9 @@ int main(void)
     if (boot_tuple!=0x03071240u || (*PI_STATUS&7u)) finish_guest(1);
     const uint8_t *both=pack_gate();
     reference(shapes[0]);
+#ifndef TB_EARLY_PREPARE
     if (!tb_pk_prepare(&prepared,TB_PK_Q4,inputs[0],768)) finish_guest(1);
+#endif
     irq_enabled=(*(volatile uint32_t *)0xa430000cu & 0x10u)!=0;
     set_PI_interrupt(0);
     irq_saved=true;
