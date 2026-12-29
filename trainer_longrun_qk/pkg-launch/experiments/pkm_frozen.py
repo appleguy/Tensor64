@@ -1,7 +1,7 @@
 """Frozen native, bypass, and permuted value-bank comparisons for Haidass and 507."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import asdict
 import io
 from itertools import combinations
@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 from types import ModuleType
+from unittest.mock import patch
 
 import torch
 
@@ -354,19 +355,64 @@ def compass(args):
                 search_sites=pkm.RF.PKM_AT, gate="SiLU; sigmoid component reported separately")
 
 
+def compass_broad64_subsets(stream, output):
+    """Run exactly the three requested masks through the 1116 Broad64 entry point."""
+    cases = {"late": (3,), "early-late": (1, 3), "empty": ()}
+    load_checkpoint, save = stream.load_checkpoint, stream.save
+    argv = ["stream_klm.py", "--arm", "pkm-507-next", "--step", "262144",
+            "--export-sha256", EXPORT, "--panel", "broad64", "--out", str(output)]
+
+    def load(*args, **kwargs):
+        loaded = load_checkpoint(*args, **kwargs)
+        net, _, _, native, _, _, _ = loaded
+        bank = net.pkm
+        flags = sys.modules[type(bank).__module__].RF
+        if (not flags.PKM_BN or not flags.PKM_GATE or flags.PKM_SHUFFLE
+                or bank.searches != 3 or tuple(flags.PKM_AT) != ((1, 4), (6, 9), (11, 14))):
+            raise ValueError("Expected the three trained 507 PKM sites with BN and gating")
+        broad_answers = native.broad_answers
+
+        def masked_answers(lm, requests):
+            if lm.model is not net or bank.training or list(requests) != [
+                f"b{i:02d}" for i in range(1, 65)
+            ]:
+                raise ValueError("Expected the frozen Broad64 questions with native PKM in eval mode")
+            results = {}
+            for name, sites in cases.items():
+                with compass_subset(bank, tuple(site - 1 for site in sites)):
+                    results[name] = broad_answers(lm, requests)
+            return results
+
+        stack.enter_context(patch.object(native, "broad_answers", masked_answers))
+        return loaded
+
+    def save_subsets(folder, name, meta, results):
+        for label, sites in cases.items():
+            save(folder / label, name, dict(meta, active_sites=list(sites)), results[label])
+
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(stream, "load_checkpoint", load))
+        stack.enter_context(patch.object(stream, "save", save_subsets))
+        stack.enter_context(patch.object(sys, "argv", argv))
+        stream.main()
+
+
 @torch.no_grad()
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
     for name, keys in (("haidass", ("model", "pilot", "held", "parent", "continuation")),
                        ("compass", ("stream", "control")),
-                       ("compass-subsets", ("stream", "control", "endpoints"))):
+                       ("compass-subsets", ("stream", "control", "endpoints")),
+                       ("compass-broad64-subsets", ("stream",))):
         mode = modes.add_parser(name)
         for key in (*keys, "output"):
             mode.add_argument("--" + key, type=Path, required=True)
     args = parser.parse_args()
     if args.output.exists():
         raise FileExistsError(args.output)
+    if args.mode == "compass-broad64-subsets":
+        return compass_broad64_subsets(module(args.stream, "stream_klm", STREAM), args.output)
     start = time.monotonic()
     result = (haidass if args.mode == "haidass" else compass)(args)
     with args.output.open("x") as dst:
