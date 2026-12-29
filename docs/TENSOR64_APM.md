@@ -25,6 +25,7 @@ Lead sets priorities and owns the decision. ML challenges the design, states wha
 ## Active work
 
 - **Lead** follows the live objective and workspace cursor. The active experiment stack is `codesign/l1-20261211/lead/stack-20261219` relative to the Tensor64 workspace. Use the assigned checkout for edits and confirm the active revision before relying on evidence.
+- **Console’s primary goal** is to restore and extend the unified memory planner across model architectures (owner, Dec 28). Use the same plan for simulation and the live reader so its choices determine what stays resident, where each buffer lives and when transfers start and finish.
 - **ML and training infrastructure** coordinate active runs, scoring, and GPU queue changes through the ML seat. Use [training names](TRAINING_NAMES.md) and [training evidence](../.agents/skills/t64-training-knowledge/SKILL.md). Verify data, graph, checkpoint, and scorer identity, matched controls, and restart behavior. Ask the owner before large-scale bulk workloads such as large corpus builds or teacher-scoring runs. The project lead can decide small, bounded tests. Use the existing queue and preserve explicit holds.
 - **SC64 and hardware** follow the [console sharing protocol](infra/SC64_DEVICE_SHARING_PROTOCOL.md) and [mandatory research and evidence skills](AGENT_REFERENCE_DETAIL.md). Respect console ownership and the SC64 lock. Distinguish physical measurements, host or emulator results, simulation, and projections.
 
