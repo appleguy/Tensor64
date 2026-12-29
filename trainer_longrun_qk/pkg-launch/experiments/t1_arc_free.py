@@ -179,10 +179,11 @@ def online_teacher(device):
         ("modeling_pyralm_next", "6f35aaa0ba0bbea4e107d49ee765e264d72c8ba3556a4ef00c4e05c8ff9a64e8"),
     ):
         module = ModuleType(package + "." + name)
-        module.__file__ = name + ".py"
+        # Streamed modules have no file for Transformers to inspect for kernel dispatch.
+        filename = name + ".py"
         module.__package__ = package
         sys.modules[module.__name__] = module
-        exec(compile(fetch(module.__file__, pin), module.__file__, "exec"), module.__dict__)
+        exec(compile(fetch(filename, pin), filename, "exec"), module.__dict__)
     model = module.PyraLMNextForCausalLM(module.PyraLMNextConfig.from_dict(cfg))
     weights = load(fetch("model.safetensors", TEACHER["weights"]))
     assert model.config.tie_word_embeddings and "lm_head.weight" not in weights
