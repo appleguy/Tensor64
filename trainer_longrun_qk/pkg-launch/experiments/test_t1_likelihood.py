@@ -113,6 +113,29 @@ class TestChildLikelihood(unittest.TestCase):
                 self.assertEqual(self.model.load_state_dict.call_args_list[-1].args, (child["model"],))
                 self.assertTrue(self.model.load_state_dict.call_args_list[-1].kwargs["strict"])
 
+    def test_later_matched_qa2_parent(self):
+        self.args.step = 15872
+        self.args.checkpoint = Path("parent/step-015872.pt")
+        self.args.reply_arm = "matched-qa2"
+        rev, pin, _ = reply.MIX_PARENTS[self.args.step]
+        self.parent_state.update(step=self.args.step, revision=rev, source_sha256=pin)
+        self.parent_state["recipe"].update(study="t1.mix.span2048", branch="span2048",
+                                           parent_branch="control", train_span=2048)
+        child = self.child_state()
+        ident = self.invoke(self.parent_state, child)
+        self.assertEqual(ident["parent"]["step"], 15872)
+        self.assertEqual(ident["child"]["updates"], 84)
+        for key, value in (("train_span", 128), ("parent_branch", "steady"), ("branch", "control")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                reply.check_mix_parent(dict(self.parent_state, recipe=dict(
+                    self.parent_state["recipe"], **{key: value})), 15872)
+        with self.assertRaisesRegex(ValueError, "Unexpected 15872"):
+            self.invoke(dict(self.parent_state, source_sha256=likelihood.CHAT_PARENT[1]), child)
+        with patch.object(self.args, "reply_input_pin", "a"*64), self.assertRaises(ValueError):
+            likelihood.child_path(self.args)
+        with patch.object(self.args, "reply_arm", "short"), self.assertRaises(ValueError):
+            likelihood.child_path(self.args)
+
     def test_clean_child_stock_binding(self):
         self.args.reply_arm = reply.CLEAN_ARM
         self.args.reply_input = reply.CLEAN_PLAN

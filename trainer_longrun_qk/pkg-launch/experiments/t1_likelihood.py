@@ -12,7 +12,7 @@ from tokenizers import Tokenizer
 from experiments import native_lm_eval as native
 from experiments.t1_arc_free import (
     CHAT_ARC_PAIRING, CHAT_ARMS, ENGINE, NATIVE, PYRA, REPLY_PLANS,
-    check_reply_input, checked, load_child, source,
+    MIX_PARENTS, check_mix_parent, check_reply_input, checked, load_child, paired_endpoint, source,
 )
 
 PANELS = {"arc_easy": 2376, "arc_challenge": 1172, "hellaswag": 10042, "piqa": 1838}
@@ -20,10 +20,7 @@ TRAIN_SPANS = {"span128": 128, "span2048": 2048}
 ARMS = {12288: ("control",), 12800: tuple(TRAIN_SPANS), 15872: ("span2048",)}
 ARC_TASKS = ("arc_easy", "arc_challenge")
 SHORT_ARMS = ("short", "short-kd")
-CHAT_PARENT = (
-    "2954333547532260d7872e32926e73685b9ffb25",
-    "e798141aa658633964d963d68da1fc79b5ce9fc48c2444b024e8a7ffe3c6689b",
-)
+CHAT_PARENT = MIX_PARENTS[12288][:2]
 
 
 class CausalForward(torch.nn.Module):
@@ -69,8 +66,8 @@ def child_path(args):
         if args.step != 12288 or any(v is not None for v in (plan, pair_pin, clean_pin, quarter_pin)):
             raise ValueError("Short QA2 scoring requires the 12288 parent without chat inputs")
         return child
-    if args.step != 12288 or arm not in REPLY_PLANS or (arm in CHAT_ARMS and pair_pin != CHAT_ARC_PAIRING):
-        raise ValueError("Child stock scoring requires the verified 12288 parent, paired arm and exact reply input pin")
+    if not paired_endpoint(args.step, arm, pair_pin) or (arm in CHAT_ARMS and pair_pin != CHAT_ARC_PAIRING):
+        raise ValueError("Use the verified 12288 parent or 15872 matched QA2 with the exact reply input pin")
     check_reply_input(arm, plan, pair_pin, clean_pin, quarter_pin=quarter_pin, scoring=True)
     return child
 
@@ -105,8 +102,8 @@ def load(args, engine=None):
                     **arm)
     if state["step"] != args.step or any(k not in recipe or recipe[k] != v for k, v in expected.items()):
         raise ValueError("Unexpected T1 mix endpoint")
-    if child is not None and (state["revision"], state["source_sha256"]) != CHAT_PARENT:
-        raise ValueError("Unexpected 12288 control parent for paired child")
+    if child is not None:
+        check_mix_parent(state, args.step)
     device = "cpu" if args.smoke else "cuda"
     model = engine.build(False, device, vocab_size=16384, bos_token_id=None)
     model.config.pad_token_id = 0

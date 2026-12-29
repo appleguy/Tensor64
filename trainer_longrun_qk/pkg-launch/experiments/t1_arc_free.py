@@ -42,7 +42,29 @@ CONTROL = {
     6144: "5c59810d6edd3bfacb76a93ebbefa47bc02050df873586feff4c3e95aae4f69b",
     8192: "0de5bfa05b4e8f77ad5499981995fac51d3b8eaead30c358a6e562e8a3b28e46",
     12288: "16e6ce130c39d5d7356d13caadd3fcea574b0cd078f0cfcd868866d8ab83b023",
+    15872: "f5f187e5a31038febe0be7791ff7f9b047c17b197ca8810068ec6bb11d058aa1",
 }
+MIX_PARENTS = {
+    12288: ("2954333547532260d7872e32926e73685b9ffb25",
+            "e798141aa658633964d963d68da1fc79b5ce9fc48c2444b024e8a7ffe3c6689b",
+            dict(branch="control", parent_branch="steady")),
+    15872: ("54215f92bd387daba198502e7d86028caa246485",
+            "a0d79963508ac42bf53905c33bdddb23bc6bb2f2c60fb66d99970ee6abe5efc5",
+            dict(branch="span2048", parent_branch="control", train_span=2048)),
+}
+
+
+def check_mix_parent(state, step):
+    revision, source_pin, branch = MIX_PARENTS[step]
+    expected = dict(study="t1.mix." + branch["branch"], **branch)
+    if (state["step"] != step or state["revision"] != revision or state["source_sha256"] != source_pin
+            or any(state["recipe"].get(k) != v for k, v in expected.items())):
+        raise ValueError(f"Unexpected {step} {branch['branch']} parent")
+
+
+def paired_endpoint(step, arm, pairing):
+    return ((step == 12288 and arm in REPLY_PLANS) or
+            (step == 15872 and arm == "matched-qa2" and pairing == CHAT_ARC_PAIRING))
 
 
 def checked(path, expected):
@@ -118,7 +140,7 @@ def check_reply_input(arm, plan, pair_pin, clean_pin, *, quarter_pin=None, scori
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--step", type=int, choices=[6144, 8192, 12288], required=True)
+    cli.add_argument("--step", type=int, choices=CONTROL, required=True)
     cli.add_argument("--fanout", type=int, choices=(2, 3, 4), default=4)
     cli.add_argument("--profile", choices=("early4", "late4"))
     study = cli.add_mutually_exclusive_group()
@@ -156,8 +178,8 @@ def main():
         cli.error("--compact requires --codec, --ggml, --broad and --base")
     if args.adapted and not args.everyday:
         cli.error("--adapted requires --everyday")
-    if (args.fit or args.child or args.adapted) and args.step not in (6144, 12288):
-        cli.error("Reply comparison uses the 6144 or 12288 parent")
+    if (args.fit or args.child or args.adapted) and args.step != 6144 and args.step not in MIX_PARENTS:
+        cli.error("Reply comparison requires a supported parent")
     paired_arm = args.fit if args.fit in REPLY_PLANS else args.reply_arm
     if args.reply_arm and not (args.child or args.adapted):
         cli.error("--reply-arm requires --child or --adapted")
@@ -172,8 +194,8 @@ def main():
         cli.error("--clean is required only for clean-selection fits")
     if bool(args.quarter) != (args.fit == QUARTER_ARM):
         cli.error("--quarter is required only for qa2-public-quarter fits")
-    if paired_arm and args.step != 12288:
-        cli.error("Paired reply scoring and fitting require the 12288 parent")
+    if (paired_arm or args.step == 15872) and not paired_endpoint(args.step, paired_arm, args.reply_input_pin):
+        cli.error("Use the 12288 paired parent or the 15872 matched-qa2 arm with the original pairing")
     if args.step == 12288 and args.fit not in (None, "short", "short-kd", "uniform", "uniform-kd", *REPLY_PLANS):
         cli.error("The 12288 comparison supports short, uniform and paired chat arms")
     if args.fit in ("uniform", "uniform-kd") and args.step != 12288:
@@ -187,15 +209,14 @@ def main():
     tok = Tokenizer.from_str(checked(args.tokenizer, PYRA).decode())
     state = torch.load(args.checkpoint, map_location="cpu", mmap=True, weights_only=True)
     recipe = state["recipe"]
-    expected_study = "t1.mix.control" if args.step == 12288 else "t1.pretraining.compass"
-    if (state["step"] != args.step or recipe["study"] != expected_study
+    if args.step in MIX_PARENTS:
+        check_mix_parent(state, args.step)
+    elif recipe["study"] != "t1.pretraining.compass":
+        raise ValueError("Wrong T1 pretraining study")
+    if (state["step"] != args.step
             or recipe["name"] != "T1" or recipe["origin"] != "random"
             or recipe["engine"] != ENGINE or recipe["tokenizer"] != PYRA or recipe["vocab_size"] != 16384):
         raise ValueError("Wrong T1 checkpoint")
-    if args.step == 12288 and (state["revision"] != "2954333547532260d7872e32926e73685b9ffb25"
-            or state["source_sha256"] != "e798141aa658633964d963d68da1fc79b5ce9fc48c2444b024e8a7ffe3c6689b"
-            or recipe.get("branch") != "control" or recipe.get("parent_branch") != "steady"):
-        raise ValueError("Wrong 12288 control continuation")
     device = "cpu" if args.preflight else "cuda"
     model = engine.build(False, device, vocab_size=16384, bos_token_id=None).eval()
     model.config.pad_token_id = 0
@@ -638,7 +659,7 @@ def load_child(args, state, lm, report, path):
                                    engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
     expected_arm = getattr(args, "reply_arm", None)
     if arm in REPLY_PLANS:
-        if args.step != 12288 or expected_arm != arm:
+        if expected_arm != arm or not paired_endpoint(args.step, arm, args.reply_input_pin):
             raise ValueError("Paired child requires its matching arm and pinned reply input")
         clean_pin = getattr(args, "clean_stream_pin", None)
         quarter_pin = getattr(args, "quarter_stream_pin", None)
@@ -685,7 +706,7 @@ def load_child(args, state, lm, report, path):
 def child_eval(args, state, report, lm, rows, prompts, ids, tok):
     base = source(args.base, "broad64", "274a763b650d46c50762f13b03b5cd6421bc716a6d3e3ce47856be0ea493b9d5")
     original = json.loads(checked(args.broad, CONTROL[args.step]))
-    if args.step == 12288:
+    if args.step in MIX_PARENTS:
         assert all(original["checkpoint"][k] == state[v] for k, v in
                    (("step", "step"), ("revision", "revision"), ("source_sha256", "source_sha256")))
     else:
