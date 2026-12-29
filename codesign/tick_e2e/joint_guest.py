@@ -1,0 +1,236 @@
+"""Bounded joint schedule and action lowering for an admitted ordered workload."""
+from dataclasses import dataclass, replace
+from codesign.tick_e2e import joint_residency as jr, horizon_residency as hz
+from codesign.tick_e2e import layer_serial as serial
+from codesign.tick_e2e.cpsat import ScheduleResult
+from codesign.tick_e2e.event_ir import Event
+from codesign.tick_e2e.workload import ModelWorkload
+
+
+@dataclass(frozen=True)
+class Wave:
+    model: ModelWorkload
+    requests: tuple
+    grants: dict
+    carry: tuple
+    policy: jr.Policy
+    # Request IDs eligible to start during their predecessor's consumer.
+    eligible: frozenset
+    setup: dict
+    entry: str = "entry"
+    boundary: str = "done"
+    known: tuple = ("route",)
+
+
+def slot(grant, address, size):
+    for i, (lo, hi) in enumerate(grant.windows):
+        if lo <= address and address+size <= hi and i < 255 and grant.permits(address, size):
+            return i
+    raise ValueError("missing live slot")
+
+
+def candidate(wave, keep, incoming, fixed, ahead):
+    """Reopen one adjacent transfer and its destination at each consumer."""
+    base = wave.model.graph
+    decision = wave.model.identity
+    built = jr._build(base, wave.model.event_prices, wave.requests, wave.entry,
+                      wave.boundary, wave.known, incoming, keep, decision, True, wave.policy.groups)
+    if not built:
+        return None
+    graph, prices, allocations, transfers, evictions, groups = built
+    seed = jr._assign(allocations, wave.grants, incoming, fixed, 0, 1)
+    if seed is None:
+        return None
+    # A catalog slot can contain several immutable offsets, a mutable slot
+    # has one payload base. Never collapse unrelated retained bands to a slot.
+    mutable = set()
+    catalog = set()
+    for r in seed:
+        if r.space != "cart":
+            continue
+        grant = wave.grants["cart"]
+        index = slot(grant,r.address,r.size)
+        if r.incoming and r.retained:
+            catalog.add(index)
+        else:
+            if r.address != grant.windows[index][0]:
+                return None
+            mutable.add(index)
+    if mutable & catalog:
+        return None
+    placed = {r.id:r for r in seed}
+    events = {e.id:e for e in graph.events}
+    ram = wave.grants["rdram"]
+
+    def after(name, *deps):
+        event = events[name]
+        events[name] = replace(event, prerequisites=jr._distinct((*event.prerequisites,*deps)))
+
+    previous = None
+    for t in transfers:
+        ids = t.events
+        dest = placed[t.ram]
+        fill = t.mode == "fill"
+        overlap = bool(previous and ahead and t.id in wave.eligible)
+        options = [lo for lo, hi in ram.windows if ram.permits(lo, dest.size)]
+        if not options:
+            return None
+        if overlap and not fill:
+            other = placed[previous.ram].address
+            options = [addr for addr in options if addr != other] or options
+            overlap = options[0] != other
+        addr = options[0]
+        placed[t.ram] = replace(dest, address=addr, range=ram.bounds(addr,dest.size))
+        first = ids["sd_issue" if fill else "pi_issue"]
+        deps = list(events[first].prerequisites)
+        if fill:
+            deps.extend(r.release for r in seed if r.space=="cart" and r.incoming
+                        and not r.retained and r.address==placed[t.cart].address)
+        if previous:
+            prior = previous.events
+            deps.append(prior["ram_ready"])
+            if overlap:
+                after(ids["sd_ready" if fill else "pi_join"], prior["ram_release"])
+                after(previous.consumers[0], t.id+".post")
+            else:
+                deps.append(prior["ram_release"])
+        post = t.id+".post"
+        price = wave.setup.get(t.id)
+        if post in events:
+            raise ValueError("duplicate launch event")
+        events[post] = Event(post, "controller.submit", jr._distinct(deps),
+                             ("cpu",) if price else (), decision, post if price else None)
+        if price:
+            prices[post] = price
+        after(first, post)
+        previous = t
+    graph = replace(graph, events=tuple(events.values()))
+    placements = tuple(placed.values())
+    witness = serial._serial_replay(graph, prices, placements, decision)
+    end = max(v.end for v in witness.values())
+    result = ScheduleResult("EARLY_VERIFIED" if ahead else "SERIAL_VERIFIED",
+                            witness, end, None, False)
+    return serial._assemble(graph, prices, witness, result, transfers, placements,
+                            evictions, groups, decision, wave.policy, wave.grants, wave.carry)
+
+
+def plan(wave, budget=jr.Budget(), *, refine=True):
+    if (not wave.requests or len(wave.requests)>65535 or
+            len({r.band.id for r in wave.requests}) != len(wave.requests) or
+            any(r.space != "cart" or not r.ready_event or not r.lease for r in wave.carry)
+            or wave.policy.mode not in ("online","fixed") or
+            any(space != "cart" for space in wave.policy.retain_spaces) or
+            any(space != "cart" for space,_ in wave.policy.keep)):
+        raise ValueError("requires unique requests, cart retention and acknowledged carry")
+    model = wave.model
+    catalog, incoming, fixed = jr._input(model.graph, model.event_prices, wave.requests,
+        wave.grants, wave.entry, wave.boundary, set(wave.known), wave.carry, wave.policy, budget)
+    ids = {r.id for r in wave.requests}
+    if (not wave.eligible <= ids or set(wave.setup)!=ids or
+            any(q.unit!="cp0_tick" or q.value<=0 for q in wave.setup.values()) or
+            any(g.guard_before or g.guard_after or len(g.windows)>255 for g in wave.grants.values())):
+        raise ValueError("supply payload-only slot windows and positive launch costs")
+    consumers = [use for r in wave.requests for use in r.consumers]
+    if (not set(model.event_prices)<=set(consumers) or
+            any(model.event_prices[k].value<=0 for k in consumers) or
+            set(e.id for e in model.graph.events) !=
+            {wave.entry,wave.boundary,*wave.known,*consumers}):
+        raise ValueError("admit a single ordered batch including final consumer costs")
+    # Action v1 represents one ordered chain with no intervening unmodeled
+    # work. A launch that would need a later consumer is outside this wave.
+    events = {e.id:e for e in model.graph.events}
+    if (len(consumers)!=len(set(consumers)) or
+            any(r.known_after not in wave.known for r in wave.requests) or
+            any(events[k].prerequisites != (last,) for last,k in zip(consumers,consumers[1:])) or
+            not set(events[consumers[0]].prerequisites) <= {wave.entry,*wave.known}):
+        raise ValueError("requires an admitted ordered consumer chain")
+    protected = {("cart",r.band.id) for r in wave.requests} & incoming.keys()
+    choices = jr._goals(wave.policy,catalog,incoming,wave.requests)
+    masks = [frozenset(next(choices))]
+    if wave.policy.mode == "online":
+        masks.extend(hz._neighborhood(wave.policy,catalog,incoming,wave.requests,budget))
+        masks.append(frozenset())
+    observed = dict(wave.policy.observed)
+    best = incumbent = None
+    audit = []
+    for mask in dict.fromkeys(masks):
+        if not protected <= mask:
+            continue
+        for early in (False,True):
+            p = candidate(wave,mask,incoming,fixed,early)
+            if p is None:
+                break
+            if incumbent is None:
+                incumbent = p
+            score = (p.result.makespan, p.traffic.sd_bytes,
+                     -sum(observed.get(b,0) for _,b in mask), -len(mask))
+            audit.append((p.result.status,score))
+            if best is None or score < best[0]:
+                best = score,p
+    if best is None:
+        raise jr.SearchIncomplete("no verified serial incumbent in neighborhood")
+    selected = best[1]
+    status = "SKIPPED"
+    if refine:
+        solved = hz._solve(selected.graph, {}, event_prices=selected.event_prices,
+                           time_limit_seconds=budget.seconds_per_candidate,
+                           warm_start_witness=selected.witness)
+        status = solved.status
+        if solved.witness and solved.makespan < selected.result.makespan:
+            trial = replace(selected, result=replace(solved,placement=selected.result.placement))
+            try:
+                hz.verify_plan(trial,wave.grants,carry=wave.carry)
+            except ValueError:
+                status = "REJECTED_REUSE"
+            else:
+                selected = trial
+    selected = replace(selected,candidates_tried=len(audit),candidates_unknown=int(status=="UNKNOWN"))
+    return selected, incumbent, dict(attempts=audit,solver=status)
+
+
+def emit(wave, plan):
+    hz.verify_plan(plan,wave.grants,carry=wave.carry)
+    if plan.decision != wave.model.identity or len(plan.transfers)!=len(wave.requests):
+        raise ValueError("stale wave")
+    placed = {r.id:r for r in plan.reservations}
+    rows = []
+    for i,t in enumerate(plan.transfers):
+        if t.band != wave.requests[i].band or t.id != wave.requests[i].id:
+            raise ValueError("stale transfer")
+        if t.consumers != wave.requests[i].consumers:
+            raise ValueError("changed fanout")
+        cart, ram = placed[t.cart], placed[t.ram]
+        c = slot(wave.grants["cart"],cart.address,cart.size)
+        d = slot(wave.grants["rdram"],ram.address,ram.size)
+
+        def action(name, event, priority):
+            rows.append((plan.witness[event].start, priority, i, name, c, d))
+
+        if t.mode == "fill":
+            action("SD_ISSUE",t.id+".post",3)
+            action("SD_READY",t.events["sd_ready"],1)
+        action("PI_ISSUE",t.events["pi_issue"] if t.mode=="fill" else t.id+".post",3)
+        action("PI_JOIN_RESTORE",t.events["pi_join"],2)
+        action("USE",t.consumers[0],4)
+        action("RELEASE",t.events["ram_release"],0)
+        if cart.retained and not cart.incoming:
+            action("KEEP",plan.decision+".commit",5)
+    for r in placed.values():
+        if r.incoming and not r.retained:
+            c = slot(wave.grants["cart"],r.address,r.size)
+            target = next((i for i,t in enumerate(plan.transfers)
+                           if t.mode=="fill" and placed[t.cart].address==r.address),0)
+            rows.append((plan.witness[r.release].start,0,target,"EVICT",c,0))
+    ordered = [(i,op,c,d) for _,_,i,op,c,d in sorted(rows)]
+    if [i for i,op,_,_ in ordered if op=="USE"] != list(range(len(plan.transfers))):
+        raise ValueError("consumer order changed")
+    return ordered
+
+
+def array(name, rows):
+    lines = ["static const struct jg_action "+name+"[] = {"]
+    lines.extend(f"    {{{i}, JG_{op}, {cart}, {ram}, 0}}," for i,op,cart,ram in rows)
+    return "\n".join([*lines, "};", ""])
+
+
+# Author · packed-executor · Codex GPT-6.3 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79
