@@ -359,7 +359,8 @@ def main():
         cfg, identity, native = reply_endpoint(args, lean, scorer, ref, state, reference)
     else:
         cfg, identity, native = endpoint(args, lean, scorer, base, ref, state, reference)
-    with torch.device("meta" if args.preflight else "cpu"):
+    # Cache preflight uses the non-persistent RoPE buffer, which is absent from state_dict.
+    with torch.device("meta" if args.preflight and not args.profile else "cpu"):
         net = scorer.model_for_scoring(ref, cfg, False)
     net.load_state_dict(state["model"], strict=True, assign=args.preflight)
     net.head.weight = net.embed.weight
