@@ -552,6 +552,17 @@ def main(*, source_passes=(), link_checks=()):
             import joint_route_cpu
             source_passes += (joint_route_cpu.apply,)
             target += "_rpair"
+        if args.whole_schedule:
+            handoffs = json.loads(args.whole_schedule.read_text()).get("matrix_handoffs")
+            if handoffs is not None:
+                import joint_handoff_v6, resident_cuts_v6
+                if not args.strict_tickets or not args.token_waves or not args.observe:
+                    parser.error("resident handoff requires the observed strict controller")
+                resident_cuts_v6.validate(json.loads(args.token_waves.read_text()),handoffs)
+                def handoff(unit, data):
+                    return joint_handoff_v6.apply(unit,data,handoffs)
+                source_passes += (handoff,)
+                target += "_xh"
         if source_passes:
             lowered = adapt
             def adapt(unit, data):

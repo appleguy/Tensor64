@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from collections import Counter
 from dataclasses import replace
-from codesign.tick_e2e import joint_guest, joint_ring, whole_policy, whole_token
+from codesign.tick_e2e import joint_guest, joint_ring, whole_policy, whole_token, resident_handoff
 from codesign.tick_e2e.verify_schedule import Interval
 from codesign.tick_e2e import token_cpsat as cp
 from decision_remote import remote
@@ -52,7 +52,7 @@ def homes(dense):
     return options,option(selected)
 
 
-def _solve(token, edges, layouts, initial, seconds):
+def _solve(token, edges, layouts, initial, seconds, cuts=()):
     # Identical shapes share one decision regardless of admitted identity or
     # rank. A prompt with no misses in a layer uses the same compiled rule.
     shape = {}
@@ -65,11 +65,12 @@ def _solve(token, edges, layouts, initial, seconds):
         if sig != shape.setdefault(key,sig):
             raise ValueError("inconsistent bypass shape")
     edges = tuple(replace(e,key=(shape[e.key[0]],e.key[1])) for e in edges)
-    s = cp.solve(token,edges,layouts=layouts,original=initial,seconds=seconds)
+    s = cp.solve(token,edges+cuts,layouts=layouts,original=initial,seconds=seconds)
     masks = {}
     for group,sig in shape.items():
         masks[group] = sorted(i for (key,i),active in s.choices.items() if key == sig and active)
     return dict(status=s.status, ticks=s.ticks, control=s.baseline, lower_bound=s.lower_bound,
+                opened=[k for (kind,k),chosen in s.choices.items() if kind=="handoff" and chosen],
                 gap=s.gap, selected_layout=[(a,b) for _,a,b in s.layout.windows],
                 address_count=len(s.addresses), decisions=len(s.choices), early_masks=masks,
                 stamps=[(s.witness[e.id].start,s.witness[e.id].end) for e in token.model.graph.events])
@@ -98,14 +99,26 @@ def complete_masks(groups, selected):
     return masks,retained
 
 
-def search(config, bundle, *, seconds=15, runner=remote):
+def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
+    from resident_cuts_v6 import opportunities
+    if handoffs not in (None,"control","solve"):
+        raise ValueError("unknown handoff choice")
     waves = {}
     token = project(config, bundle, on_wave=waves.__setitem__)
     edges = tuple(issue_edges(token, waves))
     files = json.loads(bundle.read_text())["inputs"]
     dense = json.loads((bundle.parent/files["token-waves"]).read_text())
     layouts,initial = homes(dense)
-    result = runner(_solve,token,edges,layouts,initial,seconds)
+    available = opportunities(token,dense) if handoffs=="solve" else {}
+    offered, cuts = resident_handoff.bind(token,available)
+    result = runner(_solve,offered,edges,layouts,initial,seconds,cuts)
+    if handoffs:
+        result["handoffs"] = [available[name] for name in result["opened"]]
+        result["handoff_incumbent"] = result["control"]
+        result["control"] = token.verify(token.witness)
+    def replay(streams):
+        joined = whole_token.join(streams,after=token.after,sp_dma=token.sp_dma)
+        return resident_handoff.bind(joined,available,active=result["opened"])[0]
     source = bundle.parent/files["whole-schedule"]
     result["early_masks"],result["unobserved_shapes"] = complete_masks(
         json.loads(source.read_text())["groups"],result["early_masks"])
@@ -131,7 +144,7 @@ def search(config, bundle, *, seconds=15, runner=remote):
             if [list(row) for row in joint_guest.emit(w,issued)] != rows:
                 raise ValueError("CP-SAT and controller issue orders differ")
         streams.append((name,p,owner))
-    emitted = whole_token.join(streams,after=token.after,sp_dma=token.sp_dma)
+    emitted = replay(streams)
     if emitted.verify(actual)!=result["ticks"]:
         raise ValueError("lowered token does not admit solver witness")
     # A feasible time-limited solution can leave gaps. The controller runs
@@ -148,11 +161,11 @@ def search(config, bundle, *, seconds=15, runner=remote):
                             (r["role"],r["valid_bytes"],r["pi_bytes"]) for r in group["requests"]) == sig:
                         result["early_masks"][group["id"]] = sorted(
                             joint_ring.advanced_ordinals(group["actions"]))
-    emitted = whole_token.join(streams,after=token.after,sp_dma=token.sp_dma)
+    emitted = replay(streams)
     ticks = emitted.verify(emitted.witness)
     if not result["lower_bound"] <= ticks <= result["ticks"]:
         raise ValueError("lowered controller outside certified interval")
-    for switch in edges:
+    for switch in edges+cuts:
         for arm,issue in switch.launch:
             if emitted.witness[arm].end != emitted.witness[issue].start:
                 raise ValueError("controller delayed automatic launch")
@@ -172,12 +185,13 @@ def search(config, bundle, *, seconds=15, runner=remote):
     result.update(events=len(token.model.graph.events),reservations=len(token.reservations),
                   resources=Counter(r for e in token.model.graph.events for r in e.resources),
                   waves=len(token.cuts),unpriced_fences=len(token.markers),layouts=len(layouts),
-                  application_count=len(edges),
-                  scope="admitted warm token, closed drains, fixed traffic and FIFO resources, inclusive SP")
+                  application_count=len(edges)+len(cuts),
+                  scope="admitted warm token, fixed traffic and FIFO resources, inclusive SP",
+                  offered_boundaries=len(cuts))
     return result
 
 
-def lower(config, bundle, inputs, timed, audit, *, seconds, out=None):
+def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=None):
     """Emit controller tables in a new directory or refine a fresh search."""
     from token_mixed import calibrated
     from whole_queue_v6 import compile_credit
@@ -191,11 +205,13 @@ def lower(config, bundle, inputs, timed, audit, *, seconds, out=None):
     if out is None and any(paths[k].parent != root.resolve() for k in outputs):
         raise ValueError("refinement requires private generated plan tables")
     policy,whole,mixed = (json.loads(paths[k].read_text()) for k in outputs)
-    report = search(config,bundle,seconds=seconds)
+    report = search(config,bundle,seconds=seconds,handoffs=handoffs)
     layout = tuple(map(tuple,whole["layout"]))
     if tuple(map(tuple,report["selected_layout"])) != layout:
         raise ValueError("new layout requires dense rebinding")
     groups = {g["id"]:g for g in whole["groups"]}
+    if handoffs:
+        whole["matrix_handoffs"] = report["handoffs"]
     depth = int(audit["candidate"].split("/")[-1])
     masks = report["early_masks"]
     old = {k:groups[k]["actions"] for k in masks}
@@ -225,7 +241,7 @@ def lower(config, bundle, inputs, timed, audit, *, seconds, out=None):
     return report
 
 
-def refine(config, bundle, out, seconds):
+def refine(config, bundle, out, seconds, handoffs=None):
     """Reoptimize issue order against an existing physical search, keeping its layout."""
     from token_inputs import TokenInputs
     from planner_build import options
@@ -235,7 +251,7 @@ def refine(config, bundle, out, seconds):
     timed = config.parent/spec["timed"]
     inp = TokenInputs.deployed(timed,config.parent/spec["lane"],routes=(),
                               landing_count=2,offsets=None,binding=config.parent/spec["binding"])
-    return lower(config,bundle,inp,timed,audit,seconds=seconds,out=out)
+    return lower(config,bundle,inp,timed,audit,seconds=seconds,out=out,handoffs=handoffs)
 
 
 if __name__ == "__main__":
@@ -246,11 +262,12 @@ if __name__ == "__main__":
     parser.add_argument("output",type=Path)
     parser.add_argument("--seconds",type=float,default=15)
     parser.add_argument("--refine",action="store_true",help="emit a new derived build bundle")
+    parser.add_argument("--handoffs",choices=("control","solve"))
     args = parser.parse_args()
     if args.refine:
-        result = refine(args.config,args.bundle,args.output,args.seconds)
+        result = refine(args.config,args.bundle,args.output,args.seconds,args.handoffs)
     else:
-        result = search(args.config,args.bundle,seconds=args.seconds)
+        result = search(args.config,args.bundle,seconds=args.seconds,handoffs=args.handoffs)
         with args.output.open("x") as stream:
             json.dump(result,stream)
     del result["stamps"]
