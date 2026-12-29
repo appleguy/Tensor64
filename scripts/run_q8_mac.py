@@ -97,6 +97,7 @@ SOURCES = {
     "tinybrain_staged_mixed_direct_log": "benchmarks/n64/tinybrain_staged_native/mixed_direct_receipt.py",
     "tinybrain_staged_mixed_trace_log": "benchmarks/n64/tinybrain_staged_native/mixed_trace_receipt.py",
     "tinybrain_staged_mixed_head_log": "benchmarks/n64/tinybrain_staged_native/projection_receipt.py",
+    "tinybrain_staged_mixed_all_log": "benchmarks/n64/tinybrain_staged_native/all_receipt.py",
     "tinybrain_packed_waits_log": "benchmarks/n64/tinybrain_packed_timed/wait_receipt.py",
     "tinybrain_packed_gate_log": "benchmarks/n64/tinybrain_packed_timed/gate_receipt.py",
     "tinybrain_packed_prepare_log": "benchmarks/n64/tinybrain_packed_timed/prepare_receipt.py",
