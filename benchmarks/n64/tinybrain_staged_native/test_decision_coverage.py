@@ -21,6 +21,15 @@ class ObservedTraffic(unittest.TestCase):
         self.idle = dict(common, result=dict(idle=True), action="restore",
                          terminal="SAVE_DMA_COMPLETE,DONE")
 
+    def test_rolling_issue_cannot_be_relabeled(self):
+        from decision_coverage import observed, LOOKAHEAD_ROM
+        self.capture["rom_zhash"] = LOOKAHEAD_ROM
+        with self.assertRaises(ValueError):
+            observed(self.doc, self.capture, self.idle)
+        self.result["rom_zhash"] = LOOKAHEAD_ROM
+        with self.assertRaisesRegex(ValueError, "rolling PI"):
+            observed(self.doc, self.capture, self.idle)
+
     def test_observed_fills_and_imem(self):
         from decision_coverage import observed
         report = observed(self.doc, self.capture, self.idle)

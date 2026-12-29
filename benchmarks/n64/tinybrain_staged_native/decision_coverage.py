@@ -11,7 +11,9 @@ from pathlib import Path
 
 from codesign.tick_e2e.coverage import traffic_partition
 from placement_coverage import phase_totals
-from plan_observation import OBSERVED_ROM
+from plan_observation import LOOKAHEAD_ROM, OBSERVED_ROM
+
+OBSERVATIONS = {OBSERVED_ROM: False, LOOKAHEAD_ROM: True}
 
 
 # Paired controls use the same branch structure. An unknown link could issue
@@ -101,7 +103,7 @@ def phase_rows(doc, p, waves, *, measured=False):
 def report(doc, capture):
     result = capture['result']
     rom = result['rom_zhash']
-    measured = rom == OBSERVED_ROM
+    measured = rom in OBSERVATIONS
     if measured and (not result['strict_tickets'] or not result['split'] or
                      result['lifecycle_events'] != 17):
         raise ValueError('missing observed schedule or lifecycle')
@@ -132,6 +134,14 @@ def report(doc, capture):
                            imem_bytes=None, sp_dma_bytes=None))
         if measured:
             detail[-1]['issued'] = p['issued']
+            if i:
+                ring, pi = p["ring"], p["rpi"]
+                batches, rem = divmod(ring["posted"], 28)
+                expected_early = 26 * batches if OBSERVATIONS[rom] else 0
+                if (rem or pi["early"] != expected_early or
+                        pi["slot0"] + pi["slot1"] != ring["pi"]):
+                    raise ValueError("rolling PI actions differ from linked schedule")
+                detail[-1]["rolling_pi"] = pi
             if imem:
                 # Measured uploads times verified linked image lengths. This
                 # excludes constants and data DMAs. Never use as an SP total.
@@ -144,7 +154,7 @@ def report(doc, capture):
 
 def observed(doc, capture, idle):
     """Pair one completed capture with its independent restoration."""
-    if (capture['rom_zhash'] != OBSERVED_ROM or capture['result']['rom_zhash'] != OBSERVED_ROM or
+    if (capture['rom_zhash'] not in OBSERVATIONS or capture['result']['rom_zhash'] != capture['rom_zhash'] or
             capture['action'] != 'capture' or idle['action'] != 'restore' or
             capture['serial'] != idle['serial'] or not idle['result']['idle'] or
             capture['terminal'] != capture['result']['terminal'] or
