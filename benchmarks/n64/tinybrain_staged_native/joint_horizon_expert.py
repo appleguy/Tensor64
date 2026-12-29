@@ -75,6 +75,10 @@ static void packet_ready(""")
     if mixed:
         # The rolling adapter owns the one executor permission dispatch.
         checks = checks[:checks.index("unsigned v8x_planned_ram")] + checks[checks.index("static void jvx_begin("):]
+        checks = edit(checks, "jv_begin(kind,rows,count,packets,2);",
+                              "jv_begin(kind,rows,count,packets,JVR_PI_RAMS);")
+        data = edit(data, "return MR_SP_JOINED && (ram==tbmd_packet() || ram==hp_second);",
+                          "return MR_SP_JOINED && (ram==tbmd_packet() || (JVR_PI_RAMS==2 && ram==hp_second));")
     data = edit(data, "static bool jv_bind(", tables+checks+"\nstatic bool jv_bind(")
     data = edit(data, "    if (!mr_wave.active || mr_wave.layer!=jv.layer || jv.expert>=MR_EMPTY ||\n"
                       "        mr_wave.slot_by_expert[jv.expert]<mr_wave.count || a->ram)",

@@ -94,7 +94,7 @@ def load(source, arm, description):
     return "\n".join(tables) + "\n"
 
 
-def apply(unit, data, arm, tables, controller, *, mixed=False):
+def apply(unit, data, arm, tables, controller, *, mixed=False, rams=None):
     if unit.name == "v8_executor.c":
         data = edit(data, "static enum v8x_result check_op(",
             """extern unsigned v8x_planned_ram(const struct v8x_batch *,const struct v8x_op *,unsigned);
@@ -129,8 +129,14 @@ static enum v8x_result check_op(unsigned ram,""")
         new = new[:start]+"""    unsigned layer=mr_wave.layer;
     jv_begin(JV_RING,mx_bypass_roll[layer].rows,mx_bypass_roll[layer].n,MRD_PACKETS,JVR_PI_RAMS);
 """+new[stop:]
+    count = (1 if arm == "fallback" else 2) if rams is None else rams
+    if mixed and rams is not None:
+        new = edit(new, "((a|b)&63u) ||\n        !(a+65536u<=b || b+65536u<=a)",
+                   "(a&63u) || (JVR_PI_RAMS==2 && ((b&63u) ||\n        !(a+65536u<=b || b+65536u<=a)))")
+        new = edit(new, "    ram[1]=(struct v8a_ram){.addr=hp_second,.capacity=65536u};",
+                   "    if (JVR_PI_RAMS==2) ram[1]=(struct v8a_ram){.addr=hp_second,.capacity=65536u};")
     data = edit(data, old, new)
-    data = f"#define JVR_PI_RAMS {1 if arm == 'fallback' else 2}u\n"+data
+    data = f"#define JVR_PI_RAMS {count}u\n"+data
     anchor = "static int jv_step(void *ctx,const struct jg_action *a)\n{"
     data = edit(data, anchor, anchor+"\n    if (jv.kind==JV_RING) return jvr_step(a);")
     data = edit(data, "    if (jv.kind==JV_RING) return jvr_step(a);\n    unsigned lba=0,",

@@ -10,7 +10,8 @@ static uint64_t jvs_bytes;
 static void jvs_begin(void)
 {
     if (!MR_SP_JOINED || jv.kind) v8c_retain(&controller,232);
-    v8c_roll_begin_pi(&controller,tbmd_packet(),V8R_SIZE,hp_second,V8R_SIZE);
+    v8c_roll_begin_pi(&controller,tbmd_packet(),V8R_SIZE,
+                      JVR_PI_RAMS==2 ? hp_second : NULL,JVR_PI_RAMS==2 ? V8R_SIZE : 0);
 }
 
 static void jvs_boundary(void)

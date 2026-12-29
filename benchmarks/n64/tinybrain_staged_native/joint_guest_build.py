@@ -173,13 +173,19 @@ def main():
                         if args.precision_plan else None)
             if position:
                 cfg["actions"] = precision.action_source(cfg["actions"],position.actions)
+        mixed_doc = json.loads(args.mixed_issue_plan.read_text()) if args.mixed_issue_plan else None
         if args.token_waves:
             if not args.precision_plan or args.attention_arm != "early":
                 parser.error("placed token requires checked precision homes and active attention")
             import joint_token_v8 as token
             token_plan = token.load(args.token_waves, cfg["description"], position,
-                                    cfg["actions"], attention_source)
+                                    cfg["actions"], attention_source,
+                                    memory=mixed_doc.get("memory") if mixed_doc else None)
+            if token_plan.memory is not None and mixed_doc is None:
+                parser.error("explicit decision memory requires the mixed reader")
             cfg["actions"] = token.head_source(cfg["actions"], token_plan)
+        if args.precision_plan and position.memory is not None and not args.token_waves:
+            parser.error("explicit decision memory requires checked dense waves")
         adapt = partial(variant, **cfg)
         state = ()
         if args.placement:
@@ -315,7 +321,7 @@ def main():
             import joint_ring_v8 as roll
             import joint_horizon_expert as expert
             program = json.loads(args.imem_plan.read_text())
-            mixed = mixed_issue_v8.load(json.loads(args.mixed_issue_plan.read_text()),
+            mixed = mixed_issue_v8.load(mixed_doc,
                                         cfg["description"], token_plan, args.mixed_issue_choice,
                                         program.get("program",program)["q4s_mask"])
             controller = args.roll_controller.read_text()
@@ -323,7 +329,13 @@ def main():
             base_mixed = adapt
             def adapt(unit, data, *, control=controller):
                 emitted = expert.apply(unit, base_mixed(unit, data), mixed.expert, "early", mixed=True)
-                return roll_pi.apply(unit, emitted, "early", mixed.bypass, control, mixed=True)
+                memory = token_plan.memory
+                emitted = roll_pi.apply(unit, emitted, "early", mixed.bypass, control, mixed=True,
+                                        rams=memory.count if memory else None)
+                if memory is not None:
+                    import joint_decision_v8 as decision
+                    emitted = decision.apply(unit, emitted, memory)
+                return emitted
             target = "tinybrain_joint_mixed_issue"
         if args.roll_pi_arm or args.roll_pi_actions:
             if (not args.roll_pi_arm or not args.roll_pi_actions or not args.roll_controller or
@@ -396,6 +408,12 @@ def main():
             def adapt(unit, data):
                 return session.apply(unit, base_session(unit, data), lifecycle)
             target += "_session"
+        if args.mixed_issue_plan and token_plan.memory is not None:
+            import joint_decision_v8 as decision
+            base_decision = adapt
+            def adapt(unit, data):
+                return decision.identity(unit, base_decision(unit, data), bool(args.session_plan))
+            target += "_decision"
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
         if args.imem_plan or args.rolling_cache_strip:
@@ -407,7 +425,8 @@ def main():
             print("linked program backings", backings)
         if precision_mode:
             nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
-            linked = precision.verify_link(nm,None if args.mixed_link_scout else position)
+            linked = precision.verify_link(nm,None if args.mixed_link_scout else position,
+                                           scout_offset=position.offset if args.mixed_link_scout and position else 0)
             if args.token_waves and not args.mixed_link_scout:
                 token_plan.verify_link(linked)
             print("precision linked spans", linked)

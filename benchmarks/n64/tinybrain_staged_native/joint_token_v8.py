@@ -25,33 +25,50 @@ class Wave:
 class Token:
     layout: tuple
     waves: tuple
+    memory: object = None
 
     def verify_link(self, spans):
         actual = tuple((int(spans[name][0], 16), int(spans[name][0], 16) + CAPACITY)
-                       for name in ("buffer", "hp_second"))
-        if actual != self.layout or int(spans["buffer"][1], 16) < actual[0][1]:
+                       for name in ("buffer", "hp_second")[:len(self.layout)])
+        if actual != self.layout or any(
+                int(spans[name][1], 16) < bounds[1]
+                for name, bounds in zip(("buffer", "hp_second"), actual)):
             raise ValueError("placed token landing addresses differ from the linked image")
 
 
-def load(path, description, position, head, attention):
+def load(path, description, position, head, attention, *, memory=None):
     if not description or not position or not attention:
         raise ValueError("placed token requires the deployed model, checked link and attention")
-    return bind(json.loads(path.read_text()), description, position, head, attention)
+    return bind(json.loads(path.read_text()), description, position, head, attention, memory=memory)
 
 
-def bind(doc, description, position, head, attention):
+def bind(doc, description, position, head, attention, *, memory=None):
     raw_layout = doc.get("layout")
-    if (not isinstance(raw_layout, list) or len(raw_layout) != 2 or
-        any(not isinstance(span, list) or len(span) != 2 or
-            any(type(x) is not int for x in span) for span in raw_layout)):
-        raise ValueError("placed token requires two concrete landing ranges")
-    layout = tuple(tuple(span) for span in raw_layout)
-    primary, secondary = layout
-    if (secondary != position.landing or
-        any(lo < 0x80000000 or hi > 0x80800000 or lo % 64 or hi-lo != CAPACITY
-            for lo, hi in layout) or
-        not (primary[1] <= secondary[0] or secondary[1] <= primary[0])):
-        raise ValueError("placed token landings must be aligned, exclusive and match precision")
+    plan_memory = doc.get("memory")
+    if memory is not None and plan_memory is not None and memory != plan_memory:
+        raise ValueError("mixed decision and dense waves declare different memory")
+    memory = plan_memory if memory is None else memory
+    precision_memory = getattr(position, "memory", None)
+    if precision_memory is not None:
+        if memory is not None and precision_memory != memory:
+            raise ValueError("precision and dense decision declare different memory")
+        memory = precision_memory
+    if memory is not None:
+        from joint_decision_v8 import Memory
+        memory = Memory.bind(memory, raw_layout, position)
+        layout = memory.layout
+    else:
+        if (not isinstance(raw_layout, list) or len(raw_layout) != 2 or
+            any(not isinstance(span, list) or len(span) != 2 or
+                any(type(x) is not int for x in span) for span in raw_layout)):
+            raise ValueError("placed token requires two concrete landing ranges")
+        layout = tuple(tuple(span) for span in raw_layout)
+        primary, secondary = layout
+        if (secondary != position.landing or
+            any(lo < 0x80000000 or hi > 0x80800000 or lo % 64 or hi-lo != CAPACITY
+                for lo, hi in layout) or
+            not (primary[1] <= secondary[0] or secondary[1] <= primary[0])):
+            raise ValueError("placed token landings must be aligned, exclusive and match precision")
 
     expected = [(layer, role) for layer in range(description["layers"]) for role in ROLES]
     expected.append((-1, "head"))
@@ -61,14 +78,18 @@ def bind(doc, description, position, head, attention):
     result = []
     # The deployed adapter owns these resident cart apertures.  They are not
     # RDRAM destinations. Descriptors must agree with the ordinary callbacks.
-    attention_cart = 0x12200800
-    head_cart = 0x10800800
+    if memory is None:
+        # Historical contract for the pinned TBMS/TBMC inputs.
+        attention_cart, head_cart = 0x12200800, 0x10800800
+    else:
+        attention_cart = memory.cart["attention_cart"][0]
+        head_cart = memory.cart["head_cart"][0]
     for raw, (layer, role) in zip(waves, expected, strict=True):
         name = f"placed token {layer}/{role}"
         if not isinstance(raw, dict) or (raw.get("layer"), raw.get("role")) != (layer, role):
             raise ValueError(f"{name}: missing, duplicated or out-of-order matrix")
         template, table = (head, "jg_head_two") if layer == -1 else (attention, f"jg_{role}_early")
-        rows = warm_rows(raw.get("actions"), template, table)
+        rows = warm_rows(raw.get("actions"), template, table, rams=len(layout))
         if layer == -1:
             model = description["head"]
             source = head_cart
@@ -90,10 +111,15 @@ def bind(doc, description, position, head, attention):
                 raise ValueError(f"{name}: packet {index} differs from deployed manifest/cart geometry")
             keys.append(want)
             source += item["padded_bytes"]
+        if memory is not None:
+            aperture = memory.cart["head_cart" if layer == -1 else "attention_cart"]
+            if source>aperture[1] or (layer in (-1, description["layers"]-1)
+                                      and role in ("o", "head") and source!=aperture[1]):
+                raise ValueError(f"{name}: packets do not fit the admitted cart aperture")
         if layer != -1:
             attention_cart = source
         result.append(Wave(layer, role, rows, tuple(keys)))
-    return Token(layout, tuple(result))
+    return Token(layout, tuple(result), memory)
 
 
 def head_source(source, plan):

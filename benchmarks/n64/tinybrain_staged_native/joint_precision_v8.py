@@ -47,6 +47,7 @@ class Precision:
     actions: tuple
     q_actions: tuple
     other_actions: tuple = ()
+    memory: object = None
 
     @property
     def offset(self):
@@ -72,20 +73,25 @@ def bind_plan(doc, source, attention):
             (base^ (end-1))>>20==0):
         raise ValueError("precision landing exceeds the aligned same-bank envelope")
     unsupported = set(doc) - {"schema","model","revision","image","status","candidate",
-                              "q4","q8","homes","actions"}
+                              "q4","q8","homes","actions","memory"}
     unsupported -= {role+"_actions" for role in ATTENTION_ROLES}
     if unsupported:
         raise ValueError("unsupported precision fields: " + ", ".join(sorted(unsupported)))
-    rows = warm_rows(doc["actions"],source,ACTION_NAME)
+    memory = doc.get("memory")
+    if memory is not None and (not isinstance(memory, dict) or
+            type(memory.get("landing_count")) is not int or memory["landing_count"] not in (1, 2)):
+        raise ValueError("invalid precision memory declaration")
+    rams = memory["landing_count"] if memory else 2
+    rows = warm_rows(doc["actions"],source,ACTION_NAME,rams=rams)
     overrides = {}
     for role in ATTENTION_ROLES:
         key = role+"_actions"
         if key in doc:
             if attention is None:
                 raise ValueError(f"warm {role.upper()} plan requires the early-attention table binding")
-            overrides[role] = warm_rows(doc[key],attention,f"jg_{role}_early")
+            overrides[role] = warm_rows(doc[key],attention,f"jg_{role}_early",rams=rams)
     q = overrides.pop("q", ())
-    return Precision((base,end),(start,stop),rows,q,tuple(overrides.items()))
+    return Precision((base,end),(start,stop),rows,q,tuple(overrides.items()),memory)
 
 
 def attention_source(source, plan):
@@ -95,7 +101,7 @@ def attention_source(source, plan):
     return source
 
 
-def warm_rows(raw, source, name):
+def warm_rows(raw, source, name, *, rams=2):
     """Check the bounded reader contract, including its single joined payload."""
     template = actions_from(source,name)
     count = sum(row[1]=="USE" for row in template)
@@ -105,7 +111,7 @@ def warm_rows(raw, source, name):
     for row in raw:
         if (not isinstance(row,list) or len(row)!=4 or
             any(type(row[i]) is not int for i in (0,2,3)) or not isinstance(row[1],str) or
-            row[1] not in OPCODES or row[0] not in range(count) or row[2]!=0 or row[3] not in (0,1)):
+            row[1] not in OPCODES or row[0] not in range(count) or row[2]!=0 or row[3] not in range(rams)):
             raise ValueError(f"{name}: unsupported resident PI request, opcode or slot")
         rows.append(tuple(row))
 
@@ -171,11 +177,12 @@ def symbols(nm):
     return result
 
 
-def verify_link(nm, plan):
+def verify_link(nm, plan, *, scout_offset=0):
     found = symbols(nm)
     arena,landing = found[ARENA], found[LANDING]
     if plan is None:
-        if landing != (arena[0],arena[0]+CAPACITY):
+        start=arena[0]+scout_offset
+        if landing != (start,start+CAPACITY) or landing[1]>arena[1]:
             raise ValueError("scout landing is outside its linked envelope")
     elif (arena,landing)!=(plan.arena,plan.landing):
         raise ValueError("linked precision envelope or landing differs from the checked candidate")

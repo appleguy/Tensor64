@@ -32,20 +32,22 @@ def load(doc, description, token, choice, program_mask):
         checked = {}
         for stream, size in (("bypass", count), ("gate", gates), ("down", count-gates)):
             both = {}
-            for arm in ("control", "selected"):
+            explicit = getattr(token, "memory", None) is not None
+            rams = len(layout) if explicit else 2
+            for arm in ((choice,) if explicit else ("control", "selected")):
                 key = f"mixed_{stream}_{layer['layer']}_{arm}"
                 raw = row[stream][arm]
                 actions = tuple(map(tuple, raw))
                 if stream == "bypass":
-                    rolling.check(actions, size, key, 2, gates)
+                    rolling.check(actions, size, key, rams, gates)
                 else:
                     template = precision.action_source(
                         f"static const struct jg_action {key}[] = {{\n}};", actions, key)
-                    actions = precision.warm_rows(raw, template, key)
+                    actions = precision.warm_rows(raw, template, key, rams=rams)
                     if len(actions) != 4*size:
                         raise ValueError(f"{key}: incomplete resident stream")
                 both[arm] = actions
-            if footprint(both["control"]) != footprint(both["selected"]):
+            if not explicit and footprint(both["control"]) != footprint(both["selected"]):
                 raise ValueError(f"{stream}: the matched arms change transfer slots")
             checked[stream] = both[choice]
         bypass.setdefault("roll", []).append(checked["bypass"])
