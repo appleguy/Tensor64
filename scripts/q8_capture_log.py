@@ -366,6 +366,7 @@ STAGED_SERIES_TAGS = {
     "tinybrain-staged-three": "TBM3",
     "tinybrain-staged-resident": "TBRH",
     "tinybrain-staged-resident-attention": "TBRQ",
+    "tinybrain-staged-resident-expert": "TBRX",
 }
 
 
@@ -567,9 +568,12 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     if not text.endswith("\n"):
         raise ValueError("incomplete final line")
     lines = text.splitlines()
-    relevant = [line for line in lines if line.startswith(
+    relevant_prefixes = (
         PREFIXES + ("TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,", "TBLW,", "TBLP,",
-                    "TBLQ,", "TBLU,", "TBLV,", "TBNV,", "TBND,", "TBMG,", "TBMD,", "TBMT,", "TBMH,", "TBMA,", "TBM3,", "TBJR,", "TBRH,", "TBRQ,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
+                    "TBLQ,", "TBLU,", "TBLV,", "TBNV,", "TBND,", "TBMG,", "TBMD,", "TBMT,", "TBMH,", "TBMA,", "TBJR,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,")
+        + tuple(tag + "," for tag in STAGED_SERIES_TAGS.values())
+    )
+    relevant = [line for line in lines if line.startswith(relevant_prefixes)]
     if fixture in CHECKPOINTS:
         _, module, source = CHECKPOINTS[fixture]
         return _validator(module, "v6_grouped_checkpoint/" + source)(relevant, physical=physical)
@@ -655,11 +659,15 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             validate = _validator("tinybrain_staged_mixed_all_log", "tinybrain_staged_native/all_receipt.py")
         if fixture in STAGED_SERIES_TAGS:
             validate = _validator("tinybrain_staged_three_log", "tinybrain_staged_native/three_receipt.py")
-        if fixture in ("tinybrain-staged-resident", "tinybrain-staged-resident-attention"):
+        if fixture in ("tinybrain-staged-resident", "tinybrain-staged-resident-attention",
+                       "tinybrain-staged-resident-expert"):
             validate = _validator("tinybrain_staged_resident_log", "tinybrain_staged_native/resident_receipt.py")
-        if fixture == "tinybrain-staged-resident-attention":
+        if fixture in ("tinybrain-staged-resident-attention", "tinybrain-staged-resident-expert"):
             validate = _validator("tinybrain_staged_resident_attention_log",
                                   "tinybrain_staged_native/resident_attention_receipt.py")
+        if fixture == "tinybrain-staged-resident-expert":
+            validate = _validator("tinybrain_staged_resident_expert_log",
+                                  "tinybrain_staged_native/resident_expert_receipt.py")
         if fixture == "tinybrain-staged-route":
             validate = _validator("tinybrain_staged_route_log", "tinybrain_staged_native/route_receipt.py")
         return validate(relevant, physical=physical)
