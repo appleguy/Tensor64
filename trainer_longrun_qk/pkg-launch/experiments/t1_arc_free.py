@@ -653,8 +653,8 @@ def load_child(args, state, lm, report, path):
         if any(recipe.get(key) != value for key, value in expected.items()):
             raise ValueError("Paired child input differs from the pinned reply input")
     else:
-        if expected_arm:
-            raise ValueError("Expected a paired child for this reply input")
+        if expected_arm is not None and expected_arm != arm:
+            raise ValueError("Unexpected reply arm for this checkpoint")
         assert recipe["trainer"] == (UNIFORM_TRAINER if arm in ("uniform", "uniform-kd") else TRAINER)
         expected_root = f"t1-12288-{arm}-20261229" if args.step == 12288 else f"t1-6144-{arm}-20261228"
         assert path.parent.name == expected_root
@@ -671,6 +671,8 @@ def load_child(args, state, lm, report, path):
             control_arm = "uniform" if arm == "uniform-kd" else "short"
             assert recipe["teacher"] == (dict(TEACHER, control_job=f"t1-12288-{control_arm}-20261229")
                                          if args.step == 12288 else TEACHER)
+        elif "teacher" in recipe:
+            raise ValueError("Unexpected teacher in hard-label checkpoint")
     opt = child["optimizer"]["state"]
     assert len(opt) == len(list(lm.model.parameters()))
     assert all(int(v["step"]) == recipe["updates"] for v in opt.values())

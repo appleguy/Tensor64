@@ -155,6 +155,33 @@ class TestChildLikelihood(unittest.TestCase):
         self.assertNotIn("child", identity)
         self.model.load_state_dict.assert_called_once_with(self.parent_state["model"], strict=True)
 
+    def test_short_qa2_uses_saved_adaptation_and_rejects_cross_swaps(self):
+        child = self.child_state()
+        self.args.reply_arm = "short"
+        with self.assertRaisesRegex(ValueError, "without chat inputs"):
+            likelihood.child_path(self.args)
+        self.args.reply_input = self.args.reply_input_pin = None
+        for arm, other in (("short", "short-kd"), ("short-kd", "short")):
+            self.args.child = Path(f"t1-12288-{arm}-20261229/reply.pt")
+            recipe = dict(arm=arm, stream=reply.QA2, trainer=reply.TRAINER,
+                          turns=2596, targets=34204, updates=325)
+            if arm == "short-kd":
+                recipe["teacher"] = dict(reply.TEACHER, control_job="t1-12288-short-20261229")
+            child["adaptation"] = recipe
+            child["optimizer"]["state"][0]["step"] = 325
+            self.args.reply_arm = arm
+            identity = self.invoke(self.parent_state, child)
+            self.assertEqual(identity["child"]["adaptation"], recipe)
+            if arm == "short":
+                with self.assertRaisesRegex(ValueError, "Unexpected teacher"):
+                    self.invoke(self.parent_state, dict(child, adaptation=dict(recipe, teacher=reply.TEACHER)))
+            self.args.reply_arm = other
+            with self.assertRaisesRegex(ValueError, "Unexpected reply arm"):
+                self.invoke(self.parent_state, child)
+        self.args.step = 12800
+        with self.assertRaisesRegex(ValueError, "12288 parent"):
+            likelihood.child_path(self.args)
+
     def test_span_forks_are_disambiguated_by_recipe_at_equal_context(self):
         self.args.step = 12800
         self.args.child = self.args.reply_arm = self.args.reply_input = self.args.reply_input_pin = None

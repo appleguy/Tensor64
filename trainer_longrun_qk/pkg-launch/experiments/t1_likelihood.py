@@ -19,6 +19,7 @@ PANELS = {"arc_easy": 2376, "arc_challenge": 1172, "hellaswag": 10042, "piqa": 1
 TRAIN_SPANS = {"span128": 128, "span2048": 2048}
 ARMS = {12288: ("control",), 12800: tuple(TRAIN_SPANS), 15872: ("span2048",)}
 ARC_TASKS = ("arc_easy", "arc_challenge")
+SHORT_ARMS = ("short", "short-kd")
 CHAT_PARENT = (
     "2954333547532260d7872e32926e73685b9ffb25",
     "e798141aa658633964d963d68da1fc79b5ce9fc48c2444b024e8a7ffe3c6689b",
@@ -64,6 +65,10 @@ def child_path(args):
         if any(value is not None for value in (arm, plan, pair_pin, clean_pin, quarter_pin)):
             raise ValueError("Reply binding requires --child")
         return None
+    if arm in SHORT_ARMS:
+        if args.step != 12288 or any(v is not None for v in (plan, pair_pin, clean_pin, quarter_pin)):
+            raise ValueError("Short QA2 scoring requires the 12288 parent without chat inputs")
+        return child
     if args.step != 12288 or arm not in REPLY_PLANS or (arm in CHAT_ARMS and pair_pin != CHAT_ARC_PAIRING):
         raise ValueError("Child stock scoring requires the verified 12288 parent, paired arm and exact reply input pin")
     check_reply_input(arm, plan, pair_pin, clean_pin, quarter_pin=quarter_pin, scoring=True)
@@ -172,8 +177,8 @@ def main(engine=None):
                         help="Required at step 12800. Both branches use a 2048-token evaluation context.")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--tasks", nargs="+", choices=PANELS)
-    parser.add_argument("--child", type=Path, help="Paired chat reply.pt; --checkpoint remains the parent")
-    parser.add_argument("--reply-arm", choices=REPLY_PLANS)
+    parser.add_argument("--child", type=Path, help="Adapted reply.pt. --checkpoint remains the parent")
+    parser.add_argument("--reply-arm", choices=(*REPLY_PLANS, *SHORT_ARMS))
     parser.add_argument("--reply-input", choices=dict.fromkeys(REPLY_PLANS.values()))
     parser.add_argument("--reply-input-pin")
     parser.add_argument("--clean-stream-pin")
