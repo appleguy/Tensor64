@@ -12,7 +12,7 @@ def generate(m):
     if m.get('schema') != 'tensor64-packed-v8-v1' or m.get('sector_bytes') != 512 or m.get('tied_embedding_head') != 'token_embd.weight':
         raise ValueError('wrong manifest schema')
     end = 0
-    ids, found = set(), {}
+    ids, found, raw = set(), {}, {}
     for x in m['extents']:
         name, expert, start = x['name'], x['expert'], x['row_start']
         expected_id = f"{name}:{expert if expert is not None else '-'}:{start}"
@@ -25,6 +25,23 @@ def generate(m):
         end = o+n
         if end > m['image_bytes']:
             raise ValueError('extent out of bounds')
+        rawrole = None
+        if name == 'gguf_metadata': rawrole, rawlayer, cols, rows = 4, 0, v, 1
+        elif name == 'output_norm.weight': rawrole, rawlayer, cols, rows = 0, 0, 768, 1
+        elif name.startswith('blk.'):
+            parts = name.split('.')
+            rawroles = {'attn_norm':1, 'ffn_norm':2, 'ffn_gate_inp':3}
+            if len(parts) == 4 and parts[1].isdigit() and parts[2] in rawroles and parts[3] == 'weight':
+                rawrole, rawlayer, cols = rawroles[parts[2]], int(parts[1]), 768
+                rows = 24 if rawrole == 3 else 1
+        if rawrole is not None:
+            key = (rawlayer, rawrole)
+            if (rawlayer >= 12 or expert is not None or start != 0 or x['cols'] != cols
+                    or x['rows'] != rows or x['format'] != 'gguf-native-le-v1'
+                    or (rawrole != 4 and v != cols*rows*4) or key in raw):
+                raise ValueError('invalid raw extent')
+            raw[key] = (o//512,v,n,cols,rows)
+            continue
         if name == 'token_embd.weight':
             layer, role, ex, total, width, band, fmt = 0,0,0,32000,768,104,2
             if expert is not None: raise ValueError('head expert')
@@ -58,11 +75,15 @@ def generate(m):
             for ex in range(24 if role>=5 else 1):
                 expected.update((layer,role,ex,s) for s in range(0,total,64))
     if found.keys()!=expected: raise ValueError('missing or extra bands')
+    raw_expected = {(0,0),(0,4)} | {(layer,role) for layer in range(12) for role in (1,2,3)}
+    if raw.keys() != raw_expected: raise ValueError('missing or extra raw extents')
     entries=[]
     for (layer,role,ex,start),(sector,v,n,cols,rows,fmt) in sorted(found.items()):
         key=(layer<<24)|(role<<20)|(ex<<12)|start
         entries.append(f'{{{key}u,{sector}u,{v}u,{n}u,{cols}u,{rows}u,{fmt}u}}')
-    return HEADER.replace('/* ENTRIES */',',\n'.join(entries))
+    raw_entries = [f'{{{layer}u,{role}u,{sector}u,{v}u,{n}u,{cols}u,{rows}u}}'
+                   for (layer,role),(sector,v,n,cols,rows) in sorted(raw.items())]
+    return HEADER.replace('/* ENTRIES */',',\n'.join(entries)).replace('/* RAW ENTRIES */',',\n'.join(raw_entries))
 
 HEADER = r'''/* Generated from tensor64-packed-v8-v1.
  * sector is image-relative; payload_in_sector is relative to that sector.
@@ -77,12 +98,30 @@ HEADER = r'''/* Generated from tensor64-packed-v8-v1.
 #include <stdint.h>
 #include <stddef.h>
 enum v8_role { V8_HEAD,V8_ATTN_Q,V8_ATTN_K,V8_ATTN_V,V8_ATTN_O,V8_GATE,V8_UP,V8_DOWN };
-enum v8_format { V8_Q4=1,V8_Q6_HALF=2,V8_Q8_V6R=3 };
+enum v8_format { V8_Q4=1,V8_Q6_HALF=2,V8_Q8_V6R=3,V8_RAW_LE=4 };
+enum v8_raw_role { V8_OUTPUT_NORM,V8_ATTN_NORM,V8_FFN_NORM,V8_ROUTER,V8_METADATA };
 struct v8_band { uint32_t sector; uint16_t payload_in_sector,cols,rows; uint32_t valid_bytes,padded_bytes; uint8_t format; };
 struct v8_entry { uint32_t key,sector,valid,padded; uint16_t cols,rows; uint8_t format; };
 static const struct v8_entry v8_entries[] = {
 /* ENTRIES */
 };
+struct v8_raw_entry { unsigned layer,role; uint32_t sector,valid,padded,cols,rows; };
+static const struct v8_raw_entry v8_raw_entries[] = {
+/* RAW ENTRIES */
+};
+/* Output norm and metadata require layer 0. Metadata is original GGUF
+ * header: its tensor directory offsets do not describe the packed image.
+ * Its byte count may exceed uint16; use valid_bytes rather than cols. */
+static int v8_raw_lookup(unsigned layer, enum v8_raw_role role, struct v8_band *out) {
+ if(!out || layer>=12 || (unsigned)role>V8_METADATA || ((role==V8_OUTPUT_NORM || role==V8_METADATA) && layer)) return -1;
+ for(size_t i=0;i<sizeof(v8_raw_entries)/sizeof(v8_raw_entries[0]);i++) {
+  const struct v8_raw_entry *e=&v8_raw_entries[i];
+  if(e->layer==layer && e->role==(unsigned)role) {
+   *out=(struct v8_band){e->sector,0,e->cols>65535?0:(uint16_t)e->cols,(uint16_t)e->rows,e->valid,e->padded,V8_RAW_LE}; return 0;
+  }
+ }
+ return -1;
+}
 static int v8_lookup(unsigned layer, enum v8_role role, unsigned expert, unsigned row_start, struct v8_band *out) {
  if (!out || layer>=12 || (unsigned)role>7 || expert>=24 || row_start>=32000 || (role==V8_HEAD && (layer || expert)) || (role>V8_HEAD && role<V8_GATE && expert)) return -1;
  uint32_t key=(layer<<24)|((unsigned)role<<20)|(expert<<12)|row_start;

@@ -19,6 +19,14 @@ int main(void) {
  assert(v8_lookup(0,V8_GATE,0,1,&a));
  assert(v8_lookup(0,V8_HEAD,0,31999,&a));
  assert(v8_embedding(32000,0,&a,&offset,&lane));
+ for(unsigned l=0;l<12;l++) for(unsigned r=V8_ATTN_NORM;r<=V8_ROUTER;r++) {
+  assert(!v8_raw_lookup(l,(enum v8_raw_role)r,&a));
+  assert(a.format==V8_RAW_LE && a.valid_bytes==(r==V8_ROUTER?73728u:3072u));
+ }
+ assert(!v8_raw_lookup(0,V8_OUTPUT_NORM,&a) && a.valid_bytes==3072);
+ assert(!v8_raw_lookup(0,V8_METADATA,&a) && a.valid_bytes>65535 && a.cols==0);
+ assert(v8_raw_lookup(1,V8_OUTPUT_NORM,&a));
+ assert(v8_raw_lookup(12,V8_ROUTER,&a));
  return 0;
 }
 /* Author · codex-01a2bfbb-732b-7bc3-84a3-044559a411e2 · Codex GPT-6 · trial-dlq.12.45.24 */
