@@ -1,5 +1,6 @@
 """Export a conditional DS4 cart map and staged replay for packed b18."""
 import argparse
+from bisect import bisect_right
 from collections import defaultdict
 import json
 from pathlib import Path
@@ -201,16 +202,27 @@ def media_prices(traffic):
 
 
 def independent_schedule(requests, sd_rate):
-    """Replay exported joins with immediate consumer release and unchanged PI service."""
+    """Price posted SD with PI-idle issue/poll and immediate consumer release."""
     events = {}
     ends = {}
+    pi_starts = []
+    pi_ends = []
+
+    def pi_idle(time):
+        index = bisect_right(pi_starts, time) - 1
+        if index >= 0 and pi_starts[index] < time < pi_ends[index]:
+            return pi_ends[index]
+        return time
+
     for row in requests:
         op = row["op_id"]
         if row["sd_bytes"]:
-            start = max(events.get(dep, 0) for dep in row["sd_issue_after"])
-            events[op + ".sd_ready"] = start + row["sd_bytes"] / sd_rate
+            start = pi_idle(max(events.get(dep, 0) for dep in row["sd_issue_after"]))
+            events[op + ".sd_ready"] = pi_idle(start + row["sd_bytes"] / sd_rate)
         start = max(events.get(dep, 0) for dep in row["pi_issue_after"])
         done = start + row["pi_bytes"] * 27498 / 28416 / 46875000
+        pi_starts.append(start)
+        pi_ends.append(done)
         events[op + ".pi_join"] = done
         events[op + ".release"] = max(events[dep] for dep in row["use_after"])
         ends[row["phase"]] = events[op + ".release"]
