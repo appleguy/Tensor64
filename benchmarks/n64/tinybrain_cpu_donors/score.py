@@ -12,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-bound": "29f4674b778d154a258995be67bebef9c70d1f3af9ea86281a2172b993df2826",
     "sync-landing": "88581189518bdccdf1efc581b3cba0d8b0eb59a96d5d59d1267bec3ccb43f482",
     "sync-lease": "70d8cf45f69466dc8119ec2292bc4eb477c7c60ba01601fdfb77548c61d4f81f",
     "sync-fold": "9093ee3473afeba87c056a3444a656217f2d884551098ee4237277738b551029",
@@ -441,9 +442,30 @@ def landing_arm(run):
     return dict(wall=run["end"],foreground=parts,stats=stats,bounds=bounds)
 
 
+def bound_arm(run):
+    ops,drains = run["ops"],run["drains"]
+    parts = dict(prepare=run["prepare"],bind=run["bind"]-run["prepare"],
+                 validate_to_first_copy=ops[0]["copy"]-run["bind"],
+                 copy_writeback=sum(o["ready"]-o["copy"] for o in ops),
+                 project=sum(o["leave"]-o["enter"] for o in ops),
+                 release=sum(o["release"]-o["leave"] for o in ops),
+                 drain=sum(d["halt"]-d["begin"] for d in drains),
+                 down_boundary=sum(d["down"]-d["halt"] for d in drains))
+    parts["other"] = run["end"]-sum(parts.values())
+    if min(parts.values())<0:
+        raise ValueError("bound foreground overlap")
+    stats = dict(**parts,wall=run["end"],execute=run["end"]-run["bind"],
+                 without_copy=run["end"]-parts["copy_writeback"],
+                 prepares=1,projects=len(ops),drains=len(drains),pi_bytes=0,
+                 sd_bytes=0,copy_bytes=len(ops)*28672,lookups=run["checks"])
+    return dict(wall=run["end"],foreground=parts,stats=stats)
+
+
 def fanout(name):
     c = capture(name)
     account_arm = landing_arm if name in ("sync-landing","sync-lease") else fanout_arm
+    if name=="sync-bound":
+        account_arm = bound_arm
     arms = [account_arm(r) for r in c["result"]["runs"]]
     metrics = {}
     for key in arms[0]["stats"]:
@@ -452,6 +474,10 @@ def fanout(name):
         metrics["saved_"+key] = metrics["base_"+key]-metrics["variant_"+key]
     for a,b in ((0,1),(3,2)):
         metrics[f"saved_wall_{a}_{b}"] = arms[a]["wall"]-arms[b]["wall"]
+    if name=="sync-bound":
+        return dict(captures={name:c},hz=HZ,arms=arms,metrics=metrics,
+                    unknown=["SP vs CPU time inside projection", "cache and bus contention",
+                             "down arithmetic, route selection and transport outside fixture"])
     metrics["pi_saved_low"] = metrics["base_lower"]-metrics["variant_upper"]
     metrics["pi_saved_high"] = metrics["base_upper"]-metrics["variant_lower"]
     return dict(captures={name:c},hz=HZ,arms=arms,metrics=metrics,
@@ -781,6 +807,7 @@ if __name__ == "__main__":
                 "sync-pairs": lambda: fanout("sync-pairs"),
                 "sync-fold": lambda: fanout("sync-fold"),
                 "sync-landing": lambda: fanout("sync-landing"),
+                "sync-bound": lambda: fanout("sync-bound"),
                 "sync-lease": lambda: fanout("sync-lease"),
                 "sync-reacquire": lambda: fanout("sync-reacquire"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,

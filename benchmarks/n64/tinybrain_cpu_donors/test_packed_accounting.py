@@ -21,6 +21,17 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_live_bind_charges_copy_with_no_payload_pi(self):
+        run = dict(prepare=4,bind=9,checks=128,end=60,
+                   ops=[dict(copy=17,ready=27,enter=28,leave=45,release=47)],
+                   drains=[dict(begin=48,halt=53,down=55)])
+        arm = score.bound_arm(run)
+        self.assertEqual(sum(arm["foreground"].values()),60)
+        self.assertEqual(arm["stats"]["execute"],51)
+        self.assertEqual(arm["stats"]["without_copy"],50)
+        self.assertEqual(arm["stats"]["copy_bytes"],28672)
+        self.assertEqual(arm["stats"]["pi_bytes"],0)
+
     def test_landing_poll_excludes_preceding_use_even_when_idle_is_observed_late(self):
         bands = []
         for j in range(16):
