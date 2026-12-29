@@ -12,6 +12,8 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-landing": "88581189518bdccdf1efc581b3cba0d8b0eb59a96d5d59d1267bec3ccb43f482",
+    "sync-lease": "70d8cf45f69466dc8119ec2292bc4eb477c7c60ba01601fdfb77548c61d4f81f",
     "sync-fold": "9093ee3473afeba87c056a3444a656217f2d884551098ee4237277738b551029",
     "sync-order": "53bb4c3e51af933fc890be2c9c6af983b5ac09d60a5d2f69d27e95773c67386e",
     "sync-pairs": "1fb1f906ed30d3e7bcc663c70c5c2ba142efe171510273ec9ae0e19b14f24284",
@@ -388,9 +390,61 @@ def fanout_arm(run):
                 addressed_lines=lines,bounds=bounds,**details)
 
 
+def landing_arm(run):
+    """Separate active polling from time away doing useful work on the previous band."""
+    bands = run["bands"]
+    parts = dict(first_prepare=run["one"], second_prepare=run["ready"]-run["one"],
+                 drain=run["end"]-run["drain"],lookup=0,cache=0,launch=0,poll=0,ack=0,
+                 first_project=0,second_project=0,release=0,activation=0)
+    bounds = []
+    for j,b in enumerate(bands):
+        p = b["pi"]
+        parts["lookup"] += p["prep"]-p["lookup"]
+        parts["cache"] += p["issue"]-p["prep"]
+        parts["launch"] += p["first"]-p["issue"]
+        parts["poll"] += p["idle"]-p["resume"]
+        parts["ack"] += p["join"]-p["idle"]
+        parts["first_project"] += b["b"]-b["a"]
+        parts["second_project"] += b["d"]-b["c"]
+        parts["release"] += b["release"]-b["d"]
+        parts["activation"] += b["end"]-b["begin"]
+        intervals = []
+        if j and run["early"]:
+            prev = bands[j-1]
+            intervals = [(prev["a"],prev["b"]),(prev["c"],prev["d"])]
+            if prev["end"]:
+                intervals.append((prev["begin"],prev["end"]))
+
+        def covered(stop):
+            return sum(max(0,min(stop,hi)-max(lo,p["post"])) for lo,hi in intervals)
+
+        bounds.append(dict(j=j,lower=p["last"]-p["post"],upper=p["idle"]-p["issue"],
+                           post_to_idle=p["idle"]-p["post"],unknown_edge=p["idle"]-p["last"],
+                           busy_on_return=int(p["last"]>=p["resume"]),
+                           overlap_low=covered(p["last"]),overlap_high=covered(p["idle"]),
+                           wait=p["idle"]-p["resume"],cache=p["issue"]-p["prep"],
+                           lines=48 if run["selective"] and j>=2 else p["n"]//16))
+    parts["other"] = run["end"]-sum(parts.values())
+    if min(parts.values())<0:
+        raise ValueError("landing foreground overlap")
+    stats = dict(**parts,wall=run["end"],reads=len(bands),projects=2*len(bands),
+                 pi_bytes=sum(b["pi"]["n"] for b in bands),slots=1+run["early"],
+                 first_fill=bands[0]["pi"]["join"]-run["ready"],
+                 first_poll=bounds[0]["wait"],later_poll=parts["poll"]-bounds[0]["wait"],
+                 last_tail=run["end"]-bands[-1]["pi"]["join"],
+                 first_two_cache=sum(p["cache"] for p in bounds[:2]),
+                 reuse_cache=sum(p["cache"] for p in bounds[2:]),
+                 first_ready=bands[1]["end"],all_ready=bands[-1]["end"])
+    for key in ("lower","upper","post_to_idle","unknown_edge","busy_on_return",
+                "overlap_low","overlap_high","lines"):
+        stats[key] = sum(p[key] for p in bounds)
+    return dict(wall=run["end"],foreground=parts,stats=stats,bounds=bounds)
+
+
 def fanout(name):
     c = capture(name)
-    arms = [fanout_arm(r) for r in c["result"]["runs"]]
+    account_arm = landing_arm if name in ("sync-landing","sync-lease") else fanout_arm
+    arms = [account_arm(r) for r in c["result"]["runs"]]
     metrics = {}
     for key in arms[0]["stats"]:
         for label,ids in (("base",(0,3)),("variant",(1,2))):
@@ -726,6 +780,8 @@ if __name__ == "__main__":
                 "sync-order": lambda: fanout("sync-order"),
                 "sync-pairs": lambda: fanout("sync-pairs"),
                 "sync-fold": lambda: fanout("sync-fold"),
+                "sync-landing": lambda: fanout("sync-landing"),
+                "sync-lease": lambda: fanout("sync-lease"),
                 "sync-reacquire": lambda: fanout("sync-reacquire"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
                 "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True),

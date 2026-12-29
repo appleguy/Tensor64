@@ -21,6 +21,27 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_landing_poll_excludes_preceding_use_even_when_idle_is_observed_late(self):
+        bands = []
+        for j in range(16):
+            t = 10+j*100
+            p = dict(n=28416,lookup=t,prep=t+2,issue=t+6,post=t+7,first=t+8,
+                     resume=t+75 if j else t+9,last=t+89,idle=t+90,join=t+92)
+            bands.append(dict(pi=p,a=t+110,b=t+120,c=t+122,d=t+142,release=t+145,
+                              begin=t+150 if j%2 else 0,end=t+160 if j%2 else 0))
+        run = dict(early=1,selective=1,bands=bands,one=3,ready=6,drain=1675,end=1680)
+        arm = score.landing_arm(run)
+        self.assertEqual(sum(arm["foreground"].values()),1680)
+        self.assertEqual(arm["stats"]["poll"],81+15*15)
+        self.assertEqual(arm["stats"]["lines"],2*1776+14*48)
+        self.assertEqual(arm["stats"]["overlap_low"],15*30+7*10)
+        self.assertEqual(arm["stats"]["busy_on_return"],16)
+        bands[2]["pi"]["last"] = 217
+        arm = score.landing_arm(run)
+        self.assertEqual(arm["bounds"][2]["overlap_low"],0)
+        self.assertEqual(arm["bounds"][2]["overlap_high"],40)
+        self.assertEqual(arm["stats"]["busy_on_return"],15)
+
     def test_gate_orders(self):
         calls = []
         for j in range(32):
