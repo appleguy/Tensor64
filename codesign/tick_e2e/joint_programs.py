@@ -9,19 +9,20 @@ from dataclasses import replace
 from .joint_homes import Program, page_actions
 
 
-def choose_program(name, windows, pages, requests):
+def choose_program(name, windows, pages, requests, *, prepaid=False):
     """Minimize serialized loads + compute exactly for this linked layout.
 
     No transport overlap credit here. Pass the resulting Program for each
     link to joint_homes.select to compare full timed schedules. None means
     the wave already supplies the same compute price for every option.
     """
+    # Inclusive per-call calibration already contains the page loads.
     base = Program(name, tuple(windows), tuple(pages), ())
     slots = {w.name: i for i, w in enumerate(base.windows)}
     slot = {p.name: slots[p.window] for p in base.pages}
     # Use the same measured halted-load calibration as the guest planner.
     cold = replace(base, uses=(tuple(slot),))
-    price = {r["id"]: r["ticks"] for r in page_actions(cold)}
+    price = {r["id"]: 0 if prepaid else r["ticks"] for r in page_actions(cold)}
     frontier = {(None,) * len(slots): (0, 0)}
     history = []
     explicit = None
@@ -65,7 +66,7 @@ def choose_program(name, windows, pages, requests):
             compute.append(ticks)
     chosen = replace(base, uses=tuple(reversed(uses)), compute=tuple(reversed(compute)))
     events = page_actions(chosen)
-    actual = sum(chosen.compute) + sum(e["ticks"] for e in events), sum(e["load"] for e in events)
+    actual = sum(chosen.compute) + (0 if prepaid else sum(e["ticks"] for e in events)), sum(e["load"] for e in events)
     if expected != actual:
         raise ValueError("IMEM action replay mismatch")
     return chosen

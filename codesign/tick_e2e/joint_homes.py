@@ -47,6 +47,7 @@ class Program:
     # One tuple per ordered request. Each element is a safe-point page ID.
     uses: tuple
     compute: tuple = ()
+    drains: tuple = ()  # (request ordinal before which to invalidate, window)
 
 
 def catalog(program):
@@ -73,7 +74,13 @@ def page_actions(program, resident_pages=()):
     catalog(program)
     pages = {p.name:p for p in program.pages}
     resident, costs, rows = dict(resident_pages), {}, []
+    if any(not 0<=i<=len(program.uses) or w not in {x.name for x in program.windows}
+           for i,w in program.drains):
+        raise ValueError("invalid program drain")
     for i,sequence in enumerate(program.uses):
+        for ordinal,window in program.drains:
+            if ordinal==i:
+                resident.pop(window,None)
         for name in sequence:
             p = pages[name]
             load = resident.get(p.window)!=name

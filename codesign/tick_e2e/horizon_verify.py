@@ -19,11 +19,25 @@ def verify(stages,result,prefix=None):
     epochs=[]
     for step,(w,p,d),early in zip(stages,result.waves,selected["issues"],strict=True):
         windows=tuple(w.grants["rdram"].windows)
-        if ((early and not step.allow_early) or windows!=state.layout or windows not in [tuple(y) for _,y in step.precision.layouts]
+        if step.fixed_home:
+            h,=(h for h in step.homes if h.name==step.fixed_home)
+            (a,b),=windows
+            if (windows!=tuple(step.wave.grants["rdram"].windows) or h.space!="rdram" or h.kind!="data"
+                    or not h.choices[0]<=a<b<=h.choices[0]+h.size or w.carry or p.next_carry
+                    or any(a<y and x<b for x,y in state.layout) or w.eligible or early or session
+                    or w.ring or p.traffic.sd_calls!=len(w.requests)):
+                raise ValueError("changed staging home")
+            for lo,hi in w.grants["cart"].windows:
+                if (any(lo<y and x<hi for x,y,*_ in sources) or
+                        any(lo<y and x<hi for space,x,y in step.exclusions if space=="cart")):
+                    raise ValueError("staging source conflict")
+        elif windows!=state.layout:
+            raise ValueError("changed link")
+        if ((early and not step.allow_early) or state.layout not in [tuple(y) for _,y in step.precision.layouts]
                 or w.requests!=step.wave.requests or w.carry!=step.wave.carry
                 or w.grants["cart"]!=step.wave.grants["cart"]
                 or w.eligible!=(step.wave.eligible if early else frozenset())
-                or emit(w,p)!=d["actions"] or (p.traffic.sd_calls and not w.ring)):
+                or emit(w,p)!=d["actions"] or (p.traffic.sd_calls and not w.ring and not step.fixed_home)):
             raise ValueError("changed action, route, or grant")
         if w.ring:
             if (not step.wave.ring or w.ring.first!=(session[1] if session else 0)
@@ -52,12 +66,20 @@ def verify(stages,result,prefix=None):
         if (program.name,tuple(program.windows),tuple(program.pages),homes)!=state.image:
             raise ValueError("changed executable")
         by_name={x.name:x.window for x in program.pages}
-        for visit in d["visits"]:
-            key=visit["id"]
-            slot=by_name[key]
-            if (pages.get(slot)==key)==visit["load"]:
-                raise ValueError("unverified code page")
-            pages[slot]=key
+        stream=iter(d["visits"])
+        for n,sequence in enumerate((*program.uses,())):
+            for cut,window in program.drains:
+                if cut==n:
+                    pages.pop(window,None)
+            for key in sequence:
+                visit=next(stream,None)
+                slot=by_name[key]
+                if (not visit or visit["id"]!=key or visit["request"]!=n or
+                        (pages.get(slot)==key)==visit["load"]):
+                    raise ValueError("unverified code page")
+                pages[slot]=key
+        if next(stream,None) is not None:
+            raise ValueError("unexpected code visit")
         for c in w.carry:
             g=w.grants["cart"]
             size=c.band.sd_bytes or c.band.pi_bytes
@@ -94,6 +116,32 @@ def verify(stages,result,prefix=None):
             if any(a.lo<b.hi and b.lo<a.hi for b in active[i+1:]):
                 raise ValueError("two outstanding writers")
         offset+=p.result.makespan
+        if session and step.after:
+            raise ValueError("handoff with open session")
+        for f in step.after:
+            if f.duration<=0 or not f.name:
+                raise ValueError("invalid handoff")
+            for key in f.finish:
+                value,=(x for x in active if x.key==key)
+                if value.users!=(f.name,):
+                    raise ValueError("premature fence handback")
+                active.remove(value)
+            for a in f.trace:
+                if (not 0<=a.begin<a.end<=f.duration or
+                        a.op not in {"I","R","W","flush","invalidate","wb"}):
+                    raise ValueError("invalid CPU operation")
+                if a.op in {"W","flush","invalidate"} and any(
+                        max(a.address,x.lo)<min(a.address+a.size,x.hi) for x in active):
+                    raise ValueError("write before fence handback")
+                accesses.append(replace(a,begin=a.begin+offset,end=a.end+offset))
+            for x in f.publish:
+                if (not x.users or len(set(x.users))!=len(x.users) or
+                        any(x.key==y.key or max(x.lo,y.lo)<min(x.hi,y.hi) for y in active)
+                        or not any(h.space=="rdram" and h.choices[0]<=x.lo<x.hi<=h.choices[0]+h.size
+                                   for h in step.homes)):
+                    raise ValueError("invalid handoff span")
+                active.append(x)
+            offset+=f.duration
     if (session or state.session or
             (any(epochs) and tuple(epochs)!=selected.get("sessions"))):
         raise ValueError("missing shutdown or changed session")

@@ -20,6 +20,16 @@ class Hold:
 
 
 @dataclass(frozen=True)
+class Fence:
+    """Closed-guest CPU work. Access times are relative to this interval."""
+    name: str
+    duration: int
+    trace: tuple = ()
+    finish: tuple = ()   # keys with this operation as sole remaining user
+    publish: tuple = ()  # output holds
+
+
+@dataclass(frozen=True)
 class Stage:
     wave: object
     homes: tuple
@@ -31,6 +41,8 @@ class Stage:
     prepaid: bool = False
     allow_early: bool = True     # False keeps matched serial placements only
     continue_after: bool = False  # next admitted group permits an open controller
+    after: tuple = ()    # ordered Fence operations after guest release
+    fixed_home: str = ""  # closed, transient staging in an existing data home
 
 
 @dataclass(frozen=True)
@@ -118,6 +130,13 @@ def _advance(step,program,candidate,prev):
                 raise Conflict("LIST storage overlaps retained catalog")
         if not w.ring.close:
             session=(ident,w.ring.first+len(w.requests))
+    elif step.fixed_home:
+        if (opened or w.carry or w.eligible or p.next_carry or p.traffic.sd_calls!=len(w.requests)):
+            raise ValueError("fixed staging must be transient and closed")
+        for a,b in w.grants["cart"].windows:
+            if (any(a<hi and lo<b for space,lo,hi in step.exclusions if space=="cart")
+                    or prev and any(a<hi and lo<b for lo,hi,*_ in prev.catalog)):
+                raise Conflict("staging overlaps retained storage")
     elif opened or p.traffic.sd_calls or any(t.mode=="fill" for t in p.transfers):
         raise ValueError("horizon requires acknowledged catalog sources")
     if any(a.end>r["wall"] for a in tape):
@@ -135,6 +154,32 @@ def _advance(step,program,candidate,prev):
     if {(r.band,r.address) for r in p.next_carry}!={(r.band,r.address) for r in w.carry}:
         raise ValueError("horizon requires unchanged catalog through handback")
     pending=_carry(step,w,p,prev.pending if prev else (),tape)
+    elapsed=r["wall"]
+    if session and step.after:
+        raise Conflict("cannot insert closed-guest work inside a session")
+    for f in step.after:
+        if (f.duration<=0 or not f.name or any(a.end>f.duration or a.begin<0 for a in f.trace)
+                or any(a.op not in ("R","W","I","wb","flush","invalidate") for a in f.trace)):
+            raise ValueError("invalid fence interval")
+        live={x.key:x for x in pending}
+        for key in f.finish:
+            if key not in live or live.pop(key).users!=(f.name,):
+                raise ValueError("missing final fence user")
+        for a in f.trace:
+            if a.op in ("W","flush","invalidate") and any(
+                    a.address<x.hi and x.lo<a.address+a.size for x in live.values()):
+                raise Conflict("fence clobbers live output")
+        for x in f.publish:
+            if (x.key in live or not x.users or len(set(x.users))!=len(x.users) or
+                    not any(h.space=="rdram" and h.choices[0]<=x.lo<x.hi<=h.choices[0]+h.size
+                            for h in step.homes)):
+                raise ValueError("invalid fence output")
+            if any(x.lo<y.hi and y.lo<x.hi for y in live.values()):
+                raise Conflict("overlapping fence outputs")
+            live[x.key]=x
+        pending=tuple(live.values())
+        tape+=tuple(replace(a,begin=a.begin+elapsed,end=a.end+elapsed) for a in f.trace)
+        elapsed+=f.duration
     tags=dict(prev.tags) if prev else {}
     rows=dict(prev.rows) if prev else {}
     cost=Counter(dict(prev.metrics)) if prev else Counter()
@@ -142,21 +187,29 @@ def _advance(step,program,candidate,prev):
     cost.update(jp.metrics(step.precision.geometry,tape,cache=tags,rows=rows))
     pages=dict(prev.pages) if prev else {}
     by_id={x.name:x.window for x in program.pages}
+    drains=iter(sorted(program.drains))
+    drain=next(drains,None)
     for visit in d["visits"]:
+        while drain and drain[0]<=visit["request"]:
+            pages.pop(drain[1],None)
+            drain=next(drains,None)
         k=visit["id"]
         window=by_id[k]
         if visit["load"]!=(pages.get(window)!=k):
             raise ValueError("inconsistent IMEM carry")
         pages[window]=k
+    while drain:
+        pages.pop(drain[1],None)
+        drain=next(drains,None)
     offset=prev.elapsed if prev else 0
     shifted=tuple(replace(a,begin=a.begin+offset,end=a.end+offset) for a in tape)
     return Boundary(step.precision.geometry,tuple(r["windows"]),_link(step,program),
                     tuple(pages.items()),tuple(tags.items()),tuple(rows.items()),pending,
-                    tuple(catalog),offset+r["wall"],tuple(cost.items()),
+                    tuple(catalog),offset+elapsed,tuple(cost.items()),
                     (prev.tape if prev else ())+shifted,session)
 
 
-def select_horizon(stages,*,prefix=None,limit=128):
+def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False):
     """Select one joint table row using the existing precision CP-SAT objective.
 
     Input is the known sequence only. All stages share one complete link and
@@ -172,10 +225,16 @@ def select_horizon(stages,*,prefix=None,limit=128):
         w=s.wave
         if (s.precision.geometry!=spec.geometry or s.precision.prices!=spec.prices or
                 w.policy.mode!="fixed" or not w.requests or
-                (not w.ring and {r.band.id for r in w.requests}!={c.band.id for c in w.carry}) or
+                (s.fixed_home and (w.ring or w.eligible or w.carry or s.allow_early or
+                    w.policy.keep or s.continue_after or len(w.grants["rdram"].windows)!=1)) or
+                (not w.ring and not s.fixed_home and {r.band.id for r in w.requests}!={c.band.id for c in w.carry}) or
                 (w.ring and (w.ring.first or not w.ring.close or w.carry)) or
                 any(r.known_after not in w.known for r in w.requests)):
             raise ValueError("inconsistent hardware or unadmitted request")
+    # Restrict enumeration to issue profiles the caller can lower. The
+    # actual issue edges are still selected and checked by guest.plan.
+    if any(len(o)!=len(steps) or any(type(b)!=bool for b in o) for o in orders):
+        raise ValueError("invalid issue profile")
     memo={}
     def paths(i,prev,parts,root=None):
         if i==len(steps):
@@ -198,22 +257,44 @@ def select_horizon(stages,*,prefix=None,limit=128):
                     modes=[replace(step.wave.ring,first=first)]
                     if step.continue_after and i+1<len(steps) and steps[i+1].wave.ring:
                         modes.append(replace(modes[0],close=False))
+                        if continuous:
+                            modes=modes[-1:]
                 for ring in modes:
                     key=(i,tuple(windows),n,pages,ring)
                     if key not in memo:
                         single=replace(step.precision,layouts=((label,windows),))
-                        memo[key]=jp.variants(replace(step.wave,ring=ring),step.homes,(program,),single,limit=1,
-                                exclusions=step.exclusions,prepaid=step.prepaid,resident_pages=pages)
+                        homes,blocked=step.homes,step.exclusions
+                        if step.fixed_home:
+                            # This home participates in the static link, but is not an
+                            # alternative packed destination. Charge its exact sublease.
+                            parent,=(h for h in homes if h.name==step.fixed_home and
+                                     h.space=="rdram" and h.kind=="data" and len(h.choices)==1)
+                            local=tuple(step.wave.grants["rdram"].windows)
+                            lo=parent.choices[0]
+                            if any(lo<b and a<lo+parent.size for a,b in windows):
+                                raise Conflict("linked staging alias")
+                            single=replace(single,envelopes=((lo,lo+parent.size),),
+                                           layouts=((label,local),),guards=((0,0),))
+                            homes=tuple(h for h in homes if h!=parent)
+                            blocked=tuple(blocked)+tuple(("rdram",a,b) for a,b in windows)
+                        variants=jp.variants(replace(step.wave,ring=ring),homes,(program,),single,limit=1,
+                                exclusions=blocked,prepaid=step.prepaid,resident_pages=pages)
+                        memo[key]=[(w,p,d,dict(row,windows=windows),trace)
+                                   for w,p,d,row,trace in variants]
                     for c in (reversed(memo[key]) if ring else memo[key]):
                         if not step.allow_early and c[3]["early"]:
                             continue
+                        if orders:
+                            issues=tuple(x[3]["early"] for x in parts)+(c[3]["early"],)
+                            if not any(tuple(o[:i+1])==issues for o in orders):
+                                continue
                         try:
                             new=_advance(step,program,c,prev)
                         except Conflict:
                             continue
                         # Permission is not an event. E.g. one destination or no
                         # eligible edge produces the identical checked transition.
-                        transition=(new,c[2]["actions"])
+                        transition=(new,c[2]["actions"],c[3]["early"] if orders else None)
                         if transition in seen:
                             continue
                         seen.append(transition)
