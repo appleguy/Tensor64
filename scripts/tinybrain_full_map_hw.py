@@ -16,7 +16,7 @@ def run(out):
     out = Path(out)
     who = os.environ.get("T64_SC64_RESERVATION_NAME")
     mapper = Path('/Users/tech/T64-build/sc64-map-full-20261228/sc64-map-band')
-    if not who or not out.is_absolute() or Path.cwd().resolve() != hw.OPERATOR:
+    if not who or not out.is_absolute() or Path.cwd().resolve() != hw.OPERATOR.resolve():
         raise ValueError('expected Mac operator directory and reservation')
     if not any(r['who'] == who for r in sc64_lock.live_reservations()):
         raise ValueError('reservation is not live')
