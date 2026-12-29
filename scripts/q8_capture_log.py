@@ -371,6 +371,7 @@ STAGED_SERIES_TAGS = {
     "tinybrain-staged-three": "TBM3",
     "tinybrain-staged-resident": "TBRH",
     "tinybrain-staged-resident-attention": "TBRQ",
+    "tinybrain-live-resident": "TBLC",
     "tinybrain-staged-resident-expert": "TBRX",
     "tinybrain-staged-resident-frequency": "TBRF",
     "tinybrain-staged-resident-sigmoid": "TBRS",
@@ -680,12 +681,16 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
                                        "tinybrain-staged-resident-follow",
                                        "tinybrain-planned-resident",
                                        *RESIDENT_B10_TAGS)
-        attention_residency = expert_residency or fixture == "tinybrain-staged-resident-attention"
+        attention_residency = expert_residency or fixture in (
+            "tinybrain-staged-resident-attention", "tinybrain-live-resident")
         if attention_residency or fixture == "tinybrain-staged-resident":
             validate = _validator("tinybrain_staged_resident_log", "tinybrain_staged_native/resident_receipt.py")
         if attention_residency:
             validate = _validator("tinybrain_staged_resident_attention_log",
                                   "tinybrain_staged_native/resident_attention_receipt.py")
+        if fixture == "tinybrain-live-resident":
+            validate = _validator("tinybrain_live_resident_log",
+                                  "tinybrain_staged_native/live_resident_receipt.py")
         if expert_residency:
             validate = _validator("tinybrain_staged_resident_expert_log",
                                   "tinybrain_staged_native/resident_expert_receipt.py")
