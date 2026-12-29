@@ -5,6 +5,24 @@ from experiments.t1_compact_routes import HalfStorage, Routes, SAVED, candidate_
 
 
 class TestRoutes(unittest.TestCase):
+    def test_trained_width_must_match_saved_recipe_and_real_expert_inputs(self):
+        control = dict(adaptation=dict(arm="short", updates=325), comparator_zhash=SAVED)
+        for k in (2, 3):
+            child = dict(model={}, parent={}, adaptation=dict(control["adaptation"], fanout=k))
+            self.assertIs(short_weights(child, {}, control, fanout=k), child["model"])
+            with self.assertRaises(ValueError):
+                short_weights(child, {}, control, fanout=5-k)
+            for width in (k, 4):
+                observer = Routes({"a": [1]}, cached=True, fanout=k)
+                for layer in range(12):
+                    observer.hook(layer)(None, (None, torch.arange(width).reshape(1, width)))
+                if width != k:
+                    with self.assertRaises(ValueError):
+                        observer.collect([[1]], [2])
+                else:
+                    observer.collect([[1]], [2])
+                    self.assertEqual(observer.positions["a"][0][0], list(range(k)))
+
     def test_half_storage_widens_reads_and_counts_changed_values(self):
         from transformers import MixtralConfig
         audit = {}

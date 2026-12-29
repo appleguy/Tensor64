@@ -45,10 +45,13 @@ def candidate_layout(table):
                 embedding=dict(tiles_per_row=3, tile_bytes=tile, shared_with="head"))
 
 
-def short_weights(child, parent, saved, arm="short"):
+def short_weights(child, parent, saved, arm="short", fanout=4):
     recipe = child["adaptation"]
+    expected = dict(saved["adaptation"])
+    if fanout != 4:
+        expected["fanout"] = fanout
     if (child["parent"] != parent or saved["comparator_zhash"] != SAVED
-            or json.loads(json.dumps(recipe)) != saved["adaptation"]
+            or json.loads(json.dumps(recipe)) != expected
             or recipe["arm"] != arm or recipe["updates"] != 325):
         raise ValueError(f"{arm} child must match its saved answer run and 1323 parent")
     return child["model"]
@@ -57,8 +60,9 @@ def short_weights(child, parent, saved, arm="short"):
 class Routes:
     """Record the actual top-k argument consumed by each expert module."""
 
-    def __init__(self, prompts, cached=False):
+    def __init__(self, prompts, cached=False, fanout=4):
         self.cached = cached
+        self.fanout = fanout
         self.decisions = {}
         self.names = {tuple(ids): name for name, ids in prompts.items()}
         if len(self.names) != len(prompts):
@@ -82,9 +86,9 @@ class Routes:
             raise ValueError("Missing expert call")
         ranks = torch.stack([self.layers[i] for i in range(12)], dim=1)
         self.layers.clear()
-        if ranks.shape != (n*p, 12, 4):
+        if ranks.shape != (n*p, 12, self.fanout):
             raise ValueError("Unexpected top-k tensor")
-        ranks = ranks.reshape(n, p, 12, 4).cpu()
+        ranks = ranks.reshape(n, p, 12, self.fanout).cpu()
         if ranks.min() < 0 or ranks.max() >= 24:
             raise ValueError("Invalid expert ID")
         for row, token, current in zip(rows, tokens, ranks, strict=True):
@@ -225,7 +229,7 @@ class Incremental:
 
 
 def score(model, base, tok, prompts, cached=False, kv_fp16=False):
-    routes = Routes(prompts, cached)
+    routes = Routes(prompts, cached, model.config.num_experts_per_tok)
     decoder = Incremental(kv_fp16) if cached else None
 
     @torch.inference_mode()
@@ -264,9 +268,12 @@ def main():
     parser.add_argument("--adapted", type=Path)
     parser.add_argument("--cached", action="store_true")
     parser.add_argument("--kv-fp16", action="store_true")
+    parser.add_argument("--fanout", type=int, choices=(2, 3, 4), default=4)
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
+    if args.fanout != 4 and (args.arm != "short" or not args.kv_fp16):
+        parser.error("Reduced fanout requires the hard short FP16 cache comparison")
     if args.kv_fp16 and not args.cached:
         parser.error("--kv-fp16 requires --cached")
     if args.cached and args.arm not in CACHED_TABLE:
@@ -298,19 +305,31 @@ def main():
         raise ValueError("Not the 1323 checkpoint and panel")
     model = engine["build"](False, args.device, vocab_size=16384, bos_token_id=None).eval()
     model.config.pad_token_id = 0
-    if args.adapted:
+    if args.fanout != 4:
+        model.config.num_experts_per_tok = model.num_experts_per_tok = args.fanout
+        for layer in model.model.layers:
+            layer.mlp.gate.top_k = layer.mlp.top_k = args.fanout
+    if args.adapted and not (args.preflight and args.fanout != 4 and not args.adapted.exists()):
         parent = dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
                       engine=base["ENGINE"], tokenizer=base["PYRA"], checkpoint=str(args.checkpoint))
         del state
         child = torch.load(args.adapted, map_location="cpu", weights_only=True, mmap=True)
-        model.load_state_dict(short_weights(child, parent, saved, args.arm), strict=True)
+        model.load_state_dict(short_weights(child, parent, saved, args.arm, args.fanout), strict=True)
         del child
     else:
         model.load_state_dict(state["model"], strict=True)
         del state
     _, tied = weights["selected"](model)
     if args.preflight:
-        Routes(prompts)
+        observer = Routes(prompts, args.cached, args.fanout)
+        if args.fanout != 4:
+            with ExitStack() as hooks, torch.inference_mode():
+                for i, layer in enumerate(model.model.layers):
+                    hooks.callback(layer.mlp.experts.register_forward_pre_hook(observer.hook(i)).remove)
+                row = next(iter(prompts.values()))
+                tokens, before = Incremental(True).forward(model, [row], "cpu")
+                observer.collect([row], tokens, before)
+            print("checked fanout", args.fanout, "using", "child" if args.adapted.exists() else "parent only")
         for kind in kinds:
             codec.roundtrip(tied[:1], kind)
         print(json.dumps(dict(step=args.step, prompts=len(prompts), layers=len(model.model.layers))))
@@ -332,7 +351,10 @@ def main():
                       policy=saved["policy"], quantization=quant, compact_tied=kind.replace("_k", "_K"),
                       quant_seconds=quant_seconds, decode_seconds=time.monotonic()-start)
         if args.adapted:
-            result.update(adaptation=saved["adaptation"], comparator_zhash=comparator)
+            recipe = dict(saved["adaptation"])
+            if args.fanout != 4:
+                recipe["fanout"] = args.fanout
+            result.update(adaptation=recipe, comparator_zhash=comparator)
         with (args.output / f"{kind}-tied.json").open("x") as f:
             json.dump(result, f, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         print(kind, result["generated"], result.get("route_changed_rows", "cached"), flush=True)
