@@ -1,4 +1,4 @@
-"""Replay only saved option-free ARC prompts with the shared table encoded in Q4_K."""
+"""Replay saved option-free ARC prompts with Q4_K tied weights and optional Q4_K downs."""
 import argparse
 import inspect
 import json
@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
 """
 
 
-def score(cpp, wire, revision):
+def score(cpp, wire, revision, down=False):
     import ctypes as ct
     llama = Path.home() / "llama.cpp"
     if subprocess.check_output(["git", "-C", llama, "rev-parse", "HEAD"], text=True).strip() != revision:
@@ -49,7 +49,7 @@ def score(cpp, wire, revision):
     quant.restype = None
     fd = os.memfd_create("v8-arc-q4")
     try:
-        assemble(fd, sources, quant, False)
+        assemble(fd, sources, quant, down)
         print(execute(cpp, [f"/proc/self/fd/{fd}"], wire, 1, (fd,)), end="")
     finally:
         os.close(fd)
@@ -58,6 +58,8 @@ def score(cpp, wire, revision):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Path)
+    parser.add_argument("--down", action="store_true",
+                        help="Also encode the six Q6_K expert down tensors from the F16 master")
     args = parser.parse_args()
     if subprocess.check_output(["zhash", args.reference], text=True).split()[0] != CONTROL:
         raise ValueError("Use the frozen 32-item V8 reference")
@@ -72,7 +74,7 @@ def main():
     code += f"MODEL=Path({str(q4.MODEL)!r})\n"
     code += "".join(f"{key}={getattr(q4, key)!r}\n" for key in names)
     code += "\n".join(inspect.getsource(f) for f in (execute, q4.size, q4.assemble, score))
-    code += f"\nscore({cpp!r}, {wire!r}, {ref['llama_revision']!r})\n"
+    code += f"\nscore({cpp!r}, {wire!r}, {ref['llama_revision']!r}, {args.down!r})\n"
     raw = subprocess.check_output(["fleet-ssh", "flux", "/mnt/d/t64/lmeval-20261226/venv/bin/python",
                                    "-B", "-"], input=code.encode()).decode()
     cases = []
@@ -83,9 +85,12 @@ def main():
         assert kind == "free" and p == r["free"]["prompt_ids"] and len(ids)+len(p) <= 128
         cases.append(dict(id=r["id"], free=dict(stop=stop, prompt_ids=p, generated_ids=ids,
                                                 text=bytes.fromhex(body).decode(errors="replace"), text_hex=body)))
-    print(json.dumps(dict(reference=CONTROL, engine=ref["llama_revision"], table="Q4_K",
-                          library=q4.LIB_PIN, master=q4.F16_BLOB, expert_count=4, kv="F16", context=128,
-                          panel_zhash=ref["panel_zhash"], cases=cases)))
+    result = dict(reference=CONTROL, engine=ref["llama_revision"], table="Q4_K",
+                  library=q4.LIB_PIN, master=q4.F16_BLOB, expert_count=4, kv="F16", context=128,
+                  panel_zhash=ref["panel_zhash"], cases=cases)
+    if args.down:
+        result.update(down_q4_from_master=q4.DOWN, image_bytes=q4.size(True))
+    print(json.dumps(result))
 
 
 if __name__ == "__main__":
