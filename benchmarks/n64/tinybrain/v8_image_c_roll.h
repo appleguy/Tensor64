@@ -22,12 +22,26 @@ struct v8c_roll_page {
     uint32_t key,lba,sectors,seq;
     bool ready;
 };
+#ifdef V8C_ROLL_PREFETCH
+/* The guest validates each live manifest entry. The controller binds a
+ * nonzero ticket to an exact extent, guarded page and private RAM base.
+ * A restored PI frees the page. Only a consumer release frees the RAM. */
+struct v8c_roll_grant {
+    void *base;
+    uint32_t bytes,key;
+};
+#endif
 struct v8c_roll_state {
     struct v8_image_c *owner;
     struct v8c_roll_page pages[4];
     void *ram;
     uint32_t guard[4][2],epoch,posted,head,joined,pending_page;
     uint64_t setup,publish,wait,close,settle;
+#ifdef V8C_ROLL_PREFETCH
+    struct v8c_roll_grant grant[2];
+    uint32_t issued,busy;
+    uint64_t span,pi_wait;
+#endif
 };
 static struct v8c_roll_state v8c_roll;
 
@@ -45,11 +59,31 @@ static inline void v8c_roll_check(struct v8_image_c *c)
     v8c_ahead_check(c);
 }
 
+#ifdef V8C_ROLL_PREFETCH
+static inline bool v8c_roll_valid_ram(void *base,uint32_t bytes)
+{
+    return base && bytes && bytes<=V8C_MAX*512u && !(bytes&15u) &&
+        v8c_landing(base,bytes);
+}
+
+/* Pass NULL,0 for a single landing. Grants stay fixed across batches. */
+static inline void v8c_roll_begin_pi(struct v8_image_c *c,void *a,uint32_t na,
+                                     void *b,uint32_t nb)
+#else
 static inline void v8c_roll_begin(struct v8_image_c *c)
+#endif
 {
     uint32_t start=v8c_clock();
     if (v8c_roll.owner) v8c_retain(v8c_roll.owner,250);
     v8c_roll=(struct v8c_roll_state){.owner=c,.epoch=c->epoch};
+#ifdef V8C_ROLL_PREFETCH
+    uintptr_t x=(uintptr_t)a,y=(uintptr_t)b;
+    if (!v8c_roll_valid_ram(a,na) || (!b && nb) ||
+        (b && (!v8c_roll_valid_ram(b,nb) || (x<=y ? y-x<na : x-y<nb))))
+        v8c_retain(c,250);
+    v8c_roll.grant[0]=(struct v8c_roll_grant){a,na,0};
+    v8c_roll.grant[1]=(struct v8c_roll_grant){b,nb,0};
+#endif
     v8c_roll_check(c);
     if (v8c_peek(c,V8C_MODE)>>16!=0x5b00 || (v8c_peek(c,V8C_LIST)&(V8R_ON|V8R_BUSY)))
         v8c_retain(c,251);
@@ -87,11 +121,20 @@ static inline void v8c_roll_observe(struct v8_image_c *c,uint32_t need,bool drai
 static inline void v8c_roll_submit(struct v8_image_c *c,uint32_t key,uint32_t lba,
                                    uint32_t sectors,unsigned page)
 {
-    uint32_t t=v8c_clock(),seq=v8c_roll.posted,band=key&255u;
+    uint32_t t=v8c_clock(),seq=v8c_roll.posted;
     v8c_roll_check(c);
+#ifdef V8C_ROLL_PREFETCH
+    /* Page ownership comes from the checked action stream. Batches need
+     * not be multiples of four. The physical aperture still bounds DMA. */
+    if (!key || page>=4 || v8c_roll.pages[page].key || seq-v8c_roll.joined>=4 ||
+        key==v8c_roll.grant[0].key || key==v8c_roll.grant[1].key ||
+        !sectors || sectors>V8R_SIZE/512u ||
+#else
+    uint32_t band=key&255u;
     if (page!=(seq&3u) || v8c_roll.pages[page].key || seq-v8c_roll.joined>=4 ||
         !(key>>24) || (key>>24)>4 || ((key>>16)&255u)>=12 || ((key>>8)&255u)>=24 ||
         band>=28 || (band<16 ? sectors!=56 : (sectors!=37 && sectors!=53)) ||
+#endif
         lba<V8C_PACKED_FIRST || !v8c_admitted(lba,sectors))
         v8c_retain(c,253);
     for (unsigned i=0;i<4;i++) if (v8c_roll.pages[i].key==key) v8c_retain(c,253);
@@ -115,7 +158,11 @@ static inline struct v8c_roll_page *v8c_roll_match(struct v8_image_c *c,uint32_t
 {
     if (!key || page>=4 || v8c_roll.owner!=c) v8c_retain(c,254);
     struct v8c_roll_page *p=&v8c_roll.pages[page];
-    if (p->key!=key || p->lba!=lba || p->sectors!=sectors || (p->seq&3u)!=page)
+    if (p->key!=key || p->lba!=lba || p->sectors!=sectors
+#ifndef V8C_ROLL_PREFETCH
+        || (p->seq&3u)!=page
+#endif
+        )
         v8c_retain(c,254);
     return p;
 }
@@ -139,8 +186,15 @@ static inline void v8c_roll_start(struct v8_image_c *c,uint32_t key,uint32_t lba
 {
     v8c_roll_check(c);
     struct v8c_roll_page *p=v8c_roll_match(c,key,lba,sectors,page);
+#ifdef V8C_ROLL_PREFETCH
+    struct v8c_roll_grant *g=&v8c_roll.grant[ram!=v8c_roll.grant[0].base];
+    if (!p->ready || !ram || g->base!=ram || g->key || sectors*512u>g->bytes)
+        v8c_retain(c,255);
+    g->key=key;
+#else
     if (!p->ready || ram!=V8C_ROLL_RAM || !v8c_landing(ram,sectors*512u))
         v8c_retain(c,255);
+#endif
     uint32_t t=v8c_clock();
     data_cache_hit_writeback_invalidate(ram,sectors*512u);
     uint32_t clean=v8c_clock();
@@ -156,6 +210,9 @@ static inline void v8c_roll_start(struct v8_image_c *c,uint32_t key,uint32_t lba
     dma_read_raw_async(ram,v8c_roll_source(page),sectors*512u);
     c->first_pi=*PI_STATUS;
     if ((c->first_pi&5u)!=1u) v8c_retain(c,255);
+#ifdef V8C_ROLL_PREFETCH
+    v8c_roll.issued=issued;
+#endif
     c->cache_ticks+=clean-t;
     c->arm_ticks+=issued-clean;
     c->pi_ticks+=v8c_clock()-issued;
@@ -165,6 +222,9 @@ static inline void v8c_roll_join(struct v8_image_c *c,uint32_t key,uint32_t lba,
                                  uint32_t sectors,unsigned page,void *ram)
 {
     uint32_t t=v8c_clock();
+#ifdef V8C_ROLL_PREFETCH
+    uint32_t status_at_join=*PI_STATUS;
+#endif
     struct v8c_roll_page *p=v8c_roll_match(c,key,lba,sectors,page);
     if (!v8c_roll_pending() || v8c_roll.pending_page!=page || v8c_roll.ram!=ram ||
         !p->ready || v8c_tuple()!=V8C_PWD0) v8c_retain(c,256);
@@ -179,6 +239,13 @@ static inline void v8c_roll_join(struct v8_image_c *c,uint32_t key,uint32_t lba,
     c->last_mode=v8c_peek(c,V8C_MODE);
     if (c->last_mode>>16!=0x5b06) v8c_retain(c,256);
     v8c_roll_observe(c,p->seq+1,false);
+#ifdef V8C_ROLL_PREFETCH
+    /* span includes intervening compute. Only exposed wait is added to
+     * pi_ticks here, as in the one-landing controller. */
+    v8c_roll.span+=idle-v8c_roll.issued;
+    v8c_roll.pi_wait+=idle-t;
+    v8c_roll.busy+=status_at_join&1u;
+#endif
     ++c->calls;
     ++c->restored;
     c->sectors+=sectors;
@@ -190,10 +257,26 @@ static inline void v8c_roll_join(struct v8_image_c *c,uint32_t key,uint32_t lba,
     c->restore_ticks+=v8c_clock()-joined;
 }
 
+#ifdef V8C_ROLL_PREFETCH
+/* Caller has joined all SP DMA and completed the final CPU fold. This
+ * operation touches RAM only, including while another PI is in flight. */
+static inline void v8c_roll_release(struct v8_image_c *c,uint32_t key,void *ram)
+{
+    struct v8c_roll_grant *g=&v8c_roll.grant[ram!=v8c_roll.grant[0].base];
+    if (v8c_roll.owner!=c || !key || !ram || ram!=g->base || g->key!=key ||
+        ram==v8c_roll.ram || c->failure)
+        v8c_retain(v8c_roll.owner ? v8c_roll.owner : c,258);
+    g->key=0;
+}
+#endif
+
 static inline void v8c_roll_finish(struct v8_image_c *c)
 {
     uint32_t t=v8c_clock();
     v8c_roll_check(c);
+#ifdef V8C_ROLL_PREFETCH
+    if (v8c_roll.grant[0].key || v8c_roll.grant[1].key) v8c_retain(c,257);
+#endif
     if (v8c_roll.joined!=v8c_roll.posted) v8c_retain(c,257);
     v8c_roll_observe(c,v8c_roll.posted,true);
     v8c_poke(c,V8C_LIST,0);
