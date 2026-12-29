@@ -15,6 +15,9 @@ LEAN = "f4dfb8a674dc2fc62c87bbc42eb38665761ce86d3c661272ed8bf3269ca6a145"
 LEAN_LATE = "1ed32118b9609919ac32f73a338e3c21ea1f06da766ad4b285b71d3b755c9fbe"
 REPLY_TRAINER = "721592e2212baf3d7baf585849b6866ccf33569920bab5b1a7503d0b2c8b5949"
 HAIDASS_REPLY_TRAINER = "e24a0b4b4c0db65a84f356d6fcf43ab4d49655c5766ff17d6ad6d21208afc223"
+SHORT_REPLY_TRAINER = "432870874f9d7cd56270d8d94bf17250ec7307a658b32418bd5a411e6bd56757"
+STEADY_REPLY_TRAINER = "a8f6576759f9d779c15cdad53f1ecdc3fe15f6f97756fe91c5ce921c3ce8d75e"
+STEADY_PARENT = "af3c7a73d6e014d871220779a215058b0bbe8c9448de2abee2065231501e470e"
 COMPACT = "e2be5ae6c488bf77acd68ab2444f4aec21b8ea840e602a7fdd9346b4d44b0ef0"
 WRX_GGML = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
 KINDS = ("q6_k", "q4_k")
@@ -247,21 +250,37 @@ def endpoint(args, lean, scorer, base, ref, state, reference):
     return cfg, identity, native
 
 
-def reply_endpoint(args, lean, scorer, ref, state, reference):
+def reply_endpoint(args, lean, scorer, base, ref, state, reference):
     original = args.arm == "haidass"
     trainer_sha = HAIDASS_REPLY_TRAINER if original else REPLY_TRAINER
     short = getattr(args, "short_reply", False)
     if short:
-        trainer_sha = "432870874f9d7cd56270d8d94bf17250ec7307a658b32418bd5a411e6bd56757"
+        trainer_sha = SHORT_REPLY_TRAINER
     profile = getattr(args, "profile", None)
     if profile:
         trainer_sha = "8e4d37cac22c5b429781b2ec0f49b9955b1a04a51a6de44e3c9d05a6f366800d"
+    if args.step == 32768:
+        trainer_sha = {
+            "full": SHORT_REPLY_TRAINER, "k3": STEADY_REPLY_TRAINER,
+        }[profile]
     trainer = scorer.pinned_module(args.reply_trainer, "lean_reply", trainer_sha)
     parent_raw = args.parent.read_bytes()
-    _, (cfg,) = lean.pair_layouts(ref, "flux", args.arm, 16384)
+    _, (cfg,) = lean.pair_layouts(ref, "flux", args.arm, args.step)
     identity = state["parent_identity"]
     parent_sha = trainer.digest(parent_raw)
-    if original:
+    parent_checkpoint = args.parent.with_name("off.pt" if original else "h12kv4.pt")
+    if args.step == 32768:
+        parent_checkpoint = args.reply_base
+        raw = parent_checkpoint.with_name("result.json").read_bytes()
+        parent_sha = trainer.digest(raw)
+        if parent_sha != STEADY_PARENT:
+            raise ValueError("Expected the steady Flux 1194 parent")
+        parent_state = torch.load(parent_checkpoint, map_location="cpu", weights_only=True, mmap=True)
+        checked_identity = lean.late_identity(parent_state, cfg, "flux", args.arm, json.loads(raw),
+                                              reference["common"], parent_raw, base.checked)
+        if identity != checked_identity:
+            raise ValueError("QA2 child does not match the steady parent")
+    elif original:
         if parent_sha != lean.CONTINUATION or identity != dict(reference["common"], pkm=False):
             raise ValueError("Wrong 1135 Flux Haidass off parent for QA2")
     else:
@@ -277,13 +296,12 @@ def reply_endpoint(args, lean, scorer, ref, state, reference):
     if short:
         expected.update(turns=2596, targets=34204, updates=325, max_reply_including_eos=24)
     if profile == "k3":
-        # The uniform checkpoint predates the per-block profile metadata.
+        # Uniform fanout is recorded without a per-block profile.
         expected.update(fanout=3)
-    elif profile:
+    elif profile and profile != "full":
         expected.update(profile=profile, fanout=3, layer_fanout=list(trainer.PROFILES[profile])*2)
-    parent_checkpoint = "off.pt" if original else "h12kv4.pt"
-    metadata = dict(host="flux", arm=args.arm, parent=str(args.parent.with_name(parent_checkpoint)),
-                    parent_result=parent_sha, parent_step=16384, adaptation=recipe)
+    metadata = dict(host="flux", arm=args.arm, parent=str(parent_checkpoint),
+                    parent_result=parent_sha, parent_step=args.step, adaptation=recipe)
     if (any(state[key] != value or report[key] != value for key, value in metadata.items())
             or recipe != dict(expected, router_padding=recipe["router_padding"])
             or len(report["step_ce_aux_norm"]) != expected["updates"]):
@@ -309,10 +327,11 @@ def main():
     parser.add_argument("--host", choices=("flux", "wrx80"), default="flux")
     parser.add_argument("--step", type=int, choices=(16384, 32768), default=16384)
     parser.add_argument("--parent", type=Path, help="Matched 16384 result.json for a continuation")
+    parser.add_argument("--reply-base", type=Path, help="Original steady 32768 checkpoint for QA2 reply.pt")
     parser.add_argument("--reply-trainer", type=Path, help="Pinned layout-specific QA2 trainer for reply.pt")
     parser.add_argument("--short-reply", action="store_true", help="Use the 325-update QA2 short-answer checkpoint")
     parser.add_argument("--kv-int8", action="store_true", help="Only 1282 Q4/Q4 Broad64 with int8 K and V")
-    parser.add_argument("--profile", choices=("late4", "p2334", "k3", "early4"))
+    parser.add_argument("--profile", choices=("late4", "p2334", "k3", "early4", "full"))
     parser.add_argument("--tied", choices=KINDS)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
@@ -324,10 +343,18 @@ def main():
         parser.error("--kv-int8 requires the Flux 8/8 short child")
     if args.short_reply and not args.reply_trainer:
         parser.error("--short-reply requires --reply-trainer")
+    late_reply = args.step == 32768 and args.reply_trainer is not None
+    if (args.reply_base is not None) != late_reply:
+        parser.error("--reply-base is required only for the 32768 QA2 child")
     if args.reply_trainer:
-        if (args.host != "flux" or args.arm not in ("haidass", "h12kv4")
-                or args.step != 16384 or args.parent is None):
-            parser.error("QA2 requires the matching Flux 16384 parent receipt")
+        if args.host != "flux" or args.arm not in ("haidass", "h12kv4") or args.parent is None:
+            parser.error("QA2 requires the matching Flux 16384 ancestor receipt")
+        if late_reply and (
+            args.profile not in ("k3", "full") or args.tied != "q6_k"
+        ):
+            parser.error("32768 QA2 requires a cached k3 or full Q6 profile")
+        if args.profile == "full" and not late_reply:
+            parser.error("The cached full profile requires the steady 32768 QA2 child")
     elif args.step == 32768:
         if (args.host, args.arm) not in LATE_ENDPOINTS or args.parent is None:
             parser.error("Select a supported 32768 host and arm with --parent")
@@ -359,7 +386,7 @@ def main():
     reference = json.loads(base.checked(args.reference.read_bytes(), lean.CONTINUATION))
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True, mmap=True)
     if args.reply_trainer:
-        cfg, identity, native = reply_endpoint(args, lean, scorer, ref, state, reference)
+        cfg, identity, native = reply_endpoint(args, lean, scorer, base, ref, state, reference)
     else:
         cfg, identity, native = endpoint(args, lean, scorer, base, ref, state, reference)
     # Cache preflight uses the non-persistent RoPE buffer, which is absent from state_dict.
@@ -370,7 +397,7 @@ def main():
     if (args.step == 32768 or args.reply_trainer) and len(state["optimizer"]["state"]) != len(list(net.parameters())):
         raise ValueError("Optimizer state does not cover every model parameter")
     adaptation = state["adaptation"] if args.reply_trainer else None
-    if args.profile:
+    if args.profile and args.profile != "full":
         widths = [adaptation["fanout"]] * 4 if args.profile == "k3" else adaptation["layer_fanout"][:4]
         for block, width in zip(net.core, widths, strict=True):
             block.top = width
