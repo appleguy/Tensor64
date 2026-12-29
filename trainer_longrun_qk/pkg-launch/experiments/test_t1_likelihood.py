@@ -198,6 +198,20 @@ class TestChildLikelihood(unittest.TestCase):
                 reply.main()
             adapt.assert_called_once()
 
+    def test_13824_evaluate_validates_parent_before_opening_reader(self):
+        self.span_parent("span128")
+        with patch.object(reply, "reader") as reader:
+            with patch.object(self.args, "branch", "span2048"), self.assertRaisesRegex(
+                    ValueError, "differs from --branch"):
+                reply.evaluate(self.args, self.parent_state, None, self.tok, None, "cpu")
+            with self.assertRaisesRegex(ValueError, "Unexpected 13824"):
+                reply.evaluate(self.args, dict(self.parent_state, source_sha256="bad"),
+                               None, self.tok, None, "cpu")
+            self.args.base, self.args.broad = Path("base"), None
+            with self.assertRaisesRegex(ValueError, "--child requires --base and --broad"):
+                reply.evaluate(self.args, self.parent_state, None, self.tok, None, "cpu")
+            reader.assert_not_called()
+
     def test_13824_child_uses_only_selected_broad64_comparator(self):
         self.span_parent("span2048")
         self.args.base, self.args.broad, self.args.output = map(Path, ("base", "broad", "output"))

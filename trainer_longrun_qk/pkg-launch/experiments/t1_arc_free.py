@@ -94,6 +94,12 @@ def check_mix_parent(state, step):
         raise ValueError(f"Unexpected {step} {expected['branch']} parent")
 
 
+def check_span_parent(state, branch):
+    check_mix_parent(state, SPAN_STEP)
+    if state["recipe"]["branch"] != branch:
+        raise ValueError(f"Checkpoint branch {state['recipe']['branch']} differs from --branch {branch}")
+
+
 def paired_endpoint(step, arm, pairing):
     return ((step == 12288 and arm in REPLY_PLANS) or
             (step in (SPAN_STEP, 15872) and arm == "matched-qa2" and pairing == CHAT_ARC_PAIRING))
@@ -251,10 +257,10 @@ def main():
     tok = Tokenizer.from_str(checked(args.tokenizer, PYRA).decode())
     state = torch.load(args.checkpoint, map_location="cpu", mmap=True, weights_only=True)
     recipe = state["recipe"]
-    if mix_parent:
+    if args.step == SPAN_STEP:
+        check_span_parent(state, args.branch)
+    elif mix_parent:
         check_mix_parent(state, args.step)
-        if args.step == SPAN_STEP and recipe["branch"] != args.branch:
-            raise ValueError(f"Checkpoint branch {recipe['branch']} differs from --branch {args.branch}")
     elif recipe["study"] != "t1.pretraining.compass":
         raise ValueError("Wrong T1 pretraining study")
     if (state["step"] != args.step
@@ -730,6 +736,10 @@ def reader(native, model, tok, device):
 
 @torch.inference_mode()
 def evaluate(args, state, model, tok, native, device):
+    if args.step == SPAN_STEP:
+        check_span_parent(state, getattr(args, "branch", None))
+    if args.child and (args.base is None or args.broad is None):
+        raise ValueError("--child requires --base and --broad")
     lm = reader(native, model, tok, device)
     report = dict(step=args.step, checkpoint=str(args.checkpoint), revision=state["revision"],
                   engine=ENGINE, native=NATIVE, tokenizer=PYRA, context=128,
