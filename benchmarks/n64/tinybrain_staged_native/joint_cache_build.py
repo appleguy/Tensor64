@@ -61,6 +61,11 @@ def native(data, arm):
     tag, mode = ARMS[arm]
     data = ordinary_clock(data).replace("TBJA",tag).replace("tbja29",tag.lower()+"29")
     data = edit(data,"tinybrain_joint_attention_active","tinybrain_cache_"+arm)
+    return cache_hooks(data, mode)
+
+
+def cache_hooks(data, mode):
+    """Apply the same cache brackets and bins to an already named guest."""
     data = edit(data,"static inline int v8c_hp_start(",DECL + """
 static unsigned dc_split_code,dc_split_ticks;
 static inline int v8c_hp_start(""")

@@ -24,6 +24,11 @@ def validate(lines, *, physical=True, indexed):
         raise ValueError(f"{tag} needs DCACHE after ATPI")
     result = validate_attention(rows[:first]+rows[end:], physical=physical, active=True,
                                 tag=tag, build=build)
+    return bind_cache(result, rows[first:end], tag, indexed)
+
+
+def bind_cache(result, rows, tag, indexed):
+    first, end = 0, len(rows)
     if end-first != 3*len(result["phases"]):
         raise ValueError(f"{tag} missing or extra cache bins")
     for p in result["phases"]:
