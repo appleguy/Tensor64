@@ -84,6 +84,25 @@ class RetentionTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     evaluate(t, BINDING, GRANT, control())
 
+    def test_same_mean_different_layer_widths(self):
+        with TemporaryDirectory(dir=Path.cwd()) as work:
+            header = Path(work) / "placement.inc"
+            t = trace()
+            emitted = []
+            for widths in ([2, 4] * 6, [4, 2] * 6):
+                t["adaptation"] = dict(layer_fanout=widths, fanout=3)
+                t["routes"]["a"] = [[list(range(n)) for n in widths] for _ in range(2)]
+                d = evaluate(t, BINDING, GRANT, control(), header=header)
+                self.assertEqual(tuple(widths), d["layer_fanout"])
+                self.assertEqual((d["mean_fanout"], d["top_k"]), (3, 4))
+                self.assertEqual(d["planned"]["prefill_sd"], 36*686080)
+                self.check_header(header, d["planned"], t)
+                emitted.append(header.read_text())
+            self.assertNotEqual(*emitted)
+            t["adaptation"]["layer_fanout"] = [3]*12
+            with self.assertRaises(ValueError):
+                evaluate(t, BINDING, GRANT, control())
+
     @staticmethod
     def check_header(header, result, source=None):
         """Exercise the emitted slot address functions and the guest fanout policy.
@@ -133,7 +152,11 @@ int main(void) {
             unsigned hits = 0, sd = 0, pi = 0;
             for (unsigned t = 0; t < (step ? 1 : prompt); ++t)
                 for (unsigned layer = 0; layer < MRP_LAYERS; ++layer)
+#ifdef MRP_LAYER_FANOUT
+                    for (unsigned rank = 0; rank < mr_fanout[layer]; ++rank) {
+#else
                     for (unsigned rank = 0; rank < TOPK; ++rank) {
+#endif
                         unsigned e = next();
                         assert(e < NEXPERTS);
                         ++fan[layer][e];

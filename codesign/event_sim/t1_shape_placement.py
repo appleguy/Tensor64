@@ -15,7 +15,7 @@ from codesign.tick_e2e import shape_placement, window_pack
 from codesign.tick_e2e.joint_residency import Band
 from codesign.tick_e2e.model_description import Packet
 from codesign.tick_e2e.rank_values import marginal_values, prompt_order
-from .t1_cached_traffic import declared_fanout, replay
+from .t1_cached_traffic import declared_fanout, declared_layer_fanout, replay
 from .t1_traffic import EXPERTS, INNER, LAYERS, SECTOR, WIDTH
 from .v8_packed_schedule import TILES
 
@@ -26,9 +26,9 @@ def describe(trace, binding):
     if layout["sector_bytes"] != SECTOR or set(layout["per_expert"]) != {"gate", "up", "down"}:
         raise ValueError("expected the T1 gated expert layout")
     identity = f"projected:{trace['comparator_zhash']}:{trace['compact_tied']}"
-    fanout = declared_fanout(trace)
+    widths = declared_layer_fanout(trace)
     doc = dict(schema="tick-model-v1", architecture="T1", image=identity,
-               layers=LAYERS, experts=EXPERTS, top_k=fanout)
+               layers=LAYERS, experts=EXPERTS, top_k=max(widths))
     groups = []
     for layer in range(LAYERS):
         packets, offset = [], 0
@@ -53,7 +53,21 @@ def describe(trace, binding):
             if row != rows:
                 raise ValueError("missing or excess expert rows")
         groups.append((layer, "t1-expert", offset, packets))
-    return shape_placement.describe(doc, groups, {i: binding for i in range(LAYERS)})
+    model = shape_placement.describe(doc, groups, {i: binding for i in range(LAYERS)})
+    for spec in model["expert_layers"]:
+        spec["top_k"] = widths[spec["layer"]]
+    return model
+
+
+def emit_header(header, reader, model):
+    """Give a variable-width consumer the actual route lengths, in layer order."""
+    source = layout_c(reader)
+    widths = [spec["top_k"] for spec in model["expert_layers"]]
+    if len(set(widths)) > 1:
+        source += "\n#define MRP_LAYER_FANOUT 1\n"
+        source += "static const unsigned mr_fanout[MRP_LAYERS] = {"
+        source += ", ".join(map(str, widths)) + "};\n"
+    header.write_text(source)
 
 
 def reserve_dense(layout, layers, binding, scenario):
@@ -182,7 +196,7 @@ def score_disjoint(trace, cases, model, grant, seed, calibration, scoring, heade
     if len(reader.slots) != len(seed["slots"]):
         raise ValueError("retained capacity changed in equal-budget solve")
     if header is not None:
-        header.write_text(layout_c(reader))
+        emit_header(header, reader, model)
     result = account(trace, {k: cases[k] for k in scoring}, model, reader)
     return dict(calibration=calibration, values=values, status=audit["status"], **result)
 
@@ -209,7 +223,10 @@ def evaluate(trace, binding, grant, control, *, header=None, crossfit=False):
     results = {k: dict(status=status, **account(trace, cases, model, reader))
                for k, (reader, status, _) in choices.items()}
     if header is not None:
-        header.write_text(layout_c(choices["planned"][0]))
+        emit_header(header, choices["planned"][0], model)
+    if "layer_fanout" in trace.get("adaptation", {}):
+        results["layer_fanout"] = declared_layer_fanout(trace)
+        results["mean_fanout"] = declared_fanout(trace)
     if crossfit:
         names = sorted(cases)
         split = len(names) // 2
