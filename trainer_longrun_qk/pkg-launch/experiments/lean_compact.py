@@ -261,7 +261,7 @@ def reply_endpoint(args, lean, scorer, base, ref, state, reference):
         trainer_sha = "8e4d37cac22c5b429781b2ec0f49b9955b1a04a51a6de44e3c9d05a6f366800d"
     if args.step == 32768:
         trainer_sha = {
-            "full": SHORT_REPLY_TRAINER, "k3": STEADY_REPLY_TRAINER,
+            "full": SHORT_REPLY_TRAINER, "k3": STEADY_REPLY_TRAINER, "late4": STEADY_REPLY_TRAINER,
         }[profile]
     trainer = scorer.pinned_module(args.reply_trainer, "lean_reply", trainer_sha)
     parent_raw = args.parent.read_bytes()
@@ -350,9 +350,9 @@ def main():
         if args.host != "flux" or args.arm not in ("haidass", "h12kv4") or args.parent is None:
             parser.error("QA2 requires the matching Flux 16384 ancestor receipt")
         if late_reply and (
-            args.profile not in ("k3", "full") or args.tied != "q6_k"
+            args.profile not in ("k3", "full", "late4") or args.tied != "q6_k"
         ):
-            parser.error("32768 QA2 requires a cached k3 or full Q6 profile")
+            parser.error("32768 QA2 requires a cached k3, full or late4 Q6 profile")
         if args.profile == "full" and not late_reply:
             parser.error("The cached full profile requires the steady 32768 QA2 child")
     elif args.step == 32768:
