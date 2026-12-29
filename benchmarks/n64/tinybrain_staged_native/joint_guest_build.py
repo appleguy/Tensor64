@@ -528,7 +528,18 @@ def main(*, source_passes=(), link_checks=()):
                         raise TypeError(f"source pass for {unit.name} must return source text")
                 return data
         build.NAME = target
-        build.build(mixed=True, adapt=adapt)
+        import os
+        link_inputs = None
+        if bank := os.environ.get("T64_STEP5_BANK"):
+            if (bank not in ("2","3") or not args.observe or args.operator_costs
+                    or not args.precision_plan or not args.whole_schedule
+                    or not handback or lifecycle.get("sd_receive") != session.FAST_SD):
+                parser.error("bank splice requires observed step5r2, bank 2 or 3")
+            from bank_link import splice, redirect, verify
+            proposal, lines = splice(int(bank))
+            link_inputs = partial(redirect, lines=lines)
+            link_checks += (partial(verify, layout=proposal, offset=position.offset),)
+        build.build(mixed=True, adapt=adapt, link_inputs=link_inputs)
         nm = None
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols

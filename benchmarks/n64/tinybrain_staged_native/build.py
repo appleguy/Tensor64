@@ -38,7 +38,7 @@ def source(path):
     return re.sub(r'^#include "([^"]+)"$',include,body,flags=re.M)+"\n"
 
 
-def build(*, direct=False, whole=False, mixed=False, adapt=None):
+def build(*, direct=False, whole=False, mixed=False, adapt=None, link_inputs=None):
     remote("mkdir","-p",MAC+"/build",directory=str(Path(MAC).parent))
     def mac(*args, **kwargs):
         remote(*args,directory=MAC,**kwargs)
@@ -75,8 +75,11 @@ $(OBJECTS):
         rules+=donor[donor.index("DONOR ="):donor.index("tinybrain_packed_kernels.z64:")]
         rules+=".PHONY: embed\n"+donor[donor.index("\nembed:"):donor.index("\nhost:")].replace("obj/embed.o","build/embed.o")+"\n"
     def make(*args, data=None):
-        mac("env","N64_INST="+SDK,"TMPDIR="+MAC+"/build","bash","-ec",
-            'rules="$1"; shift; gmake -f <(printf "%s\\n" "$rules") "$@"',"staged",rules,*args,data=data)
+        cmd = ("env","N64_INST="+SDK,"TMPDIR="+MAC+"/build","bash","-ec",
+               'rules="$1"; shift; gmake -f <(printf "%s\\n" "$rules") "$@"',"staged",rules,*args)
+        if link_inputs is not None and args[-1] == NAME+".z64":
+            cmd = link_inputs(cmd, SDK)
+        mac(*cmd, data=data)
     inputs=[HERE/"native.c",CORE/"v8_staged_file.c",CORE/"tinybrain.c",CORE/"vocab.c",
             N64/"common/t64_status.c",N64/"sc64aux.c",N64/"crash_recovery.c"]
     skip=[]
