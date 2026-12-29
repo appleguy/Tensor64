@@ -12,7 +12,7 @@ FIELDS = "i op wall reader copy rail sd pi reads chunks sectors".split()
 END = "TBMT,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True):
+def validate(lines, *, physical=True, projection=None):
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TBMT,")]
@@ -38,7 +38,7 @@ def validate(lines, *, physical=True):
             windows.append(w)
         else:
             ordinary.append(row.replace("TBMT,", "TBMD,", 1).replace("build=tbmt28", "build=tbmd28"))
-    result = _validate(ordinary, direct=True)
+    result = _validate(ordinary, direct=True, projection=projection)
     if len(windows) != 3*len(OPS):
         raise ValueError("TBMT missing operator")
     for i,p in enumerate(result["phases"]):

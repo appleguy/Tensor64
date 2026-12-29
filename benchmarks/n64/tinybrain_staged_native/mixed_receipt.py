@@ -2,7 +2,7 @@
 END = "TBMG,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True, direct=False):
+def validate(lines, *, physical=True, direct=False, projection=None):
     tag = "TBMD" if direct else "TBMG"
     end = END.replace("TBMG",tag)
     if isinstance(lines, str):
@@ -44,24 +44,25 @@ def validate(lines, *, physical=True, direct=False):
         mix = record("MIX","i exec batches packets projects drains wb")
         landed = 0
         if direct:
+            extra, backing = projection[i] if projection else (0, 0)
             d = record("LAND","i packets")
-            if d["i"] != i or d["packets"] != mix["packets"] or mix["wb"]:
+            if d["i"] != i or d["packets"] != mix["packets"]+extra or mix["wb"]:
                 raise ValueError("TBMD incoherent direct grant or packet copy")
             landed = d["packets"]
-            p.update(direct_bytes=landed*28672,direct_calls=landed)
+            p.update(direct_bytes=mix["packets"]*28672+backing,direct_calls=landed)
         if (p["i"] != i or rail.pop("i") != i or mix.pop("i") != i or min(rail.values()) <= 0
                 or sum(rail.values())+mix["wb"] > p["ticks"]):
             raise ValueError("TBMG phase clocks")
         if (not 0 < p["copies"] == p["calls"]-landed or
                 not p["calls"] <= p["sectors"] <= 128*p["calls"] or
-                not p["copies"] <= p["bytes"] <= 512*p["sectors"]-landed*28672):
+                not p["copies"] <= p["bytes"] <= 512*p["sectors"]-p.get("direct_bytes",0)):
             raise ValueError("TBMG transfer envelope")
         batches = mix["batches"]
         if (mix["exec"] != (0,12,12)[i] or mix["projects"] != (0,254*64,12*64)[i]
                 or not (0,48,48)[i] <= batches <= (0,268,48)[i]
                 or mix["drains"] != batches or mix["packets"] != batches*16
                 or bool(mix["wb"]) != (bool(i) and not direct) or mix["packets"] >= p["calls"]
-                or (mix["packets"]-landed)*28672 >= p["bytes"]):
+                or (not direct and mix["packets"]*28672 >= p["bytes"])):
             raise ValueError("TBMG live execution, fanout or drain")
         phases.append(dict(**p,rail=rail,mix=mix))
     ids = record("IDS","prefill input next setup finish total")

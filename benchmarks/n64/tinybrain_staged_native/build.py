@@ -83,7 +83,9 @@ $(OBJECTS):
     if mixed:
         inputs.extend([CORE/"v8_executor.c",CORE/"v8_live_bind.c",CORE/"v8x_trace.c",
                        kernel/"packed_kernels.c"])
-        make("embed",data=source(kernel/"embed.S"))
+        assembly = kernel/"embed.S"
+        data = source(assembly)
+        make("embed",data=adapt(assembly,data) if adapt else data)
         skip.extend(("-o","build/embed.o"))
     for unit in inputs:
         obj="build/"+("status" if unit.name=="t64_status.c" else unit.stem)+".o"
