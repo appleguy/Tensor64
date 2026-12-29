@@ -8,6 +8,15 @@ from experiments import recurrent_moe as ref
 
 
 class AnswerOnly(unittest.TestCase):
+    def test_uniform_indices(self):
+        ids = reply.uniform_indices(8261, 2596)
+        self.assertEqual(ids, sorted(set(ids)))
+        self.assertEqual(len(ids), 2596)
+        self.assertTrue(0 <= ids[0] < ids[-1] < 8261)
+        self.assertEqual(ids, reply.uniform_indices(8261, 2596))
+        with self.assertRaises(ValueError):
+            reply.training_data(None, b"", short=True, uniform=True)
+
     def test_parent_pins(self):
         from unittest.mock import Mock
         lean, prior, check = Mock(), Mock(), Mock()
