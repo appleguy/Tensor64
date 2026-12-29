@@ -93,7 +93,7 @@ def summarize(rows, scores, answers):
     for row, gen in zip(rows, answers, strict=True):
         options = row["choices"]
         key = row["key"]
-        rec = dict(id=row["id"], other=row["other"], key=key, answer=gen)
+        rec = dict(id=row["id"], other_id=row["other"], key=key, answer=gen)
         for condition in ("own", "other"):
             lp = [x[0] for x in scores[pos:pos + len(options)]]
             pos += len(options)
