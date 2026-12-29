@@ -1,5 +1,6 @@
 /* Host backend for reusable, relocated Tick action templates. Included after n1.h. */
 #include "joint_guest_consumer.h"
+#include "n1_live_geometry.h"
 
 /* LIVE_TABLES */
 
@@ -12,7 +13,8 @@ struct live_read {
     bool sd;
 };
 
-static uint8_t live_arena[LIVE_RAM_BYTES];
+static uint8_t *live_arena;
+static unsigned live_weight_high;
 static uint8_t live_sector[512];
 static unsigned live_next_site, live_rank=N1_TOPK;
 static int live_layer;
@@ -32,6 +34,36 @@ static void live_require(bool allowed, const char *message)
     if (!allowed) {
         fprintf(stderr,"live N1: %s\n",message);
         abort();
+    }
+}
+
+#define LIVE_ABI_ASSERT(name, size, alignment) \
+    _Static_assert(LIVE_##name##_SIZE==(size) && LIVE_##name%(alignment)==0 \
+                   && LIVE_RAM_ALIGNMENT%(alignment)==0,"live host ABI changed: " #name);
+N1_LIVE_CPU_REGIONS(LIVE_ABI_ASSERT)
+#undef LIVE_ABI_ASSERT
+
+static void live_memory_init(void)
+{
+    void *memory=NULL;
+    live_require(!posix_memalign(&memory,LIVE_RAM_ALIGNMENT,LIVE_RAM_BYTES),"arena allocation failed");
+    live_arena=memory;
+    memset(live_arena,0,LIVE_RAM_BYTES);
+    for (unsigned i=0;i<sizeof(live_regions)/sizeof(*live_regions);++i) {
+        const struct live_region *r=live_regions+i;
+        memset(live_arena+r->base-LIVE_GUARD,0xa5,LIVE_GUARD);
+        memset(live_arena+r->base+r->size,0xa5,LIVE_GUARD);
+        printf("LIVE_MEMORY,%s,%u,%u\n",r->name,r->base,r->size);
+    }
+}
+
+static void live_memory_check(void)
+{
+    for (unsigned i=0;i<sizeof(live_regions)/sizeof(*live_regions);++i) {
+        const struct live_region *r=live_regions+i;
+        for (unsigned j=0;j<LIVE_GUARD;++j)
+            live_require(live_arena[r->base-LIVE_GUARD+j]==0xa5
+                         && live_arena[r->base+r->size+j]==0xa5,"changed arena guard");
     }
 }
 
@@ -88,6 +120,8 @@ static int live_step(void *arg, const struct jg_action *action)
         return JG_DONE;
     case JG_PI_ISSUE:
         memcpy(landing,io->sd ? live_sector+f->source : cart+f->source,f->size);
+        printf("LIVE_PI,%u,%u,%u,%u\n",io->sd,io->base,
+               (unsigned)(landing-live_arena),f->size);
         return JG_DONE;
     case JG_PI_JOIN_RESTORE:
     case JG_RELEASE:
@@ -157,6 +191,14 @@ static const struct live_template *live_bind(struct live_read *io,unsigned sourc
 static void live_cart(void *dst,unsigned source,unsigned size)
 {
     const struct live_range *r=live_catalog(source,size);
+    uintptr_t begin=(uintptr_t)(live_arena+LIVE_weights), p=(uintptr_t)dst;
+    bool in_weights=p>=begin && p-begin<=LIVE_weights_SIZE;
+    if (in_weights) {
+        unsigned offset=(unsigned)(p-begin);
+        live_require(size<=LIVE_weights_SIZE-offset,"weight destination exceeds arena extent");
+        if (offset+size>live_weight_high) live_weight_high=offset+size;
+    }
+    live_require(r->layer<0 || in_weights,"expert destination outside weight staging");
     if (r->layer<0) {
         struct live_read io={.dst=dst};
         const struct live_template *plan=live_bind(&io,source,size,false);

@@ -16,6 +16,7 @@ static void traced(const char *name, uint32_t crc);
 #ifdef N1_LIVE_ROUTES
 static void live_route(int layer, int site, const int16_t *ids);
 #define N1_ROUTE(layer, site, ids) live_route(layer, site, ids)
+#define N1_HOST_ACTIVATION
 #endif
 #define N1_TOKEN
 #define N1_SITE(i) (live_site=(i))
@@ -246,16 +247,30 @@ int main(int argc, char **argv)
 {
     assert(argc>=3 && argc<=N1_WIN+2);
     size_t resident_bytes, input_cart_bytes;
+#ifdef N1_LIVE_ROUTES
+    live_memory_init();
+    uint8_t *const resident=live_arena+LIVE_resident;
+    n1_state *const state=(n1_state *)(live_arena+LIVE_state);
+    n1_kvb *const kv=(n1_kvb *)(live_arena+LIVE_kv);
+    float *const logits=(float *)(live_arena+LIVE_logits);
+    n1_buf=live_arena+LIVE_weights;
+    n1_m=live_arena+LIVE_activation;
+#else
     uint8_t resident[N1_RESIDENT_BYTES] N1_A16;
+    static n1_state state_storage;
+    n1_state *const state=&state_storage;
+    static n1_kvb kv[N1_WIN/16*N1_KVN];
+    static float logits[2048] N1_A16;
+    n1_buf=malloc(700000);
+    assert(n1_buf);
+#endif
     const uint8_t *res=image(argv[1],"resident.bin",&resident_bytes);
-    assert(resident_bytes==sizeof(resident));
-    memcpy(resident,res,sizeof(resident));
+    assert(resident_bytes==N1_RESIDENT_BYTES);
+    memcpy(resident,res,resident_bytes);
     munmap((void *)res,resident_bytes);
     n1_res=resident;
     cart=image(argv[1],"cart.bin",&input_cart_bytes);
     rows=image(argv[1],"engram_rows.bin",&rows_bytes);
-    n1_buf=malloc(700000);
-    assert(n1_buf);
 #ifdef N1_FULL_HOST
     assert(input_cart_bytes==CART_BYTES && rows_bytes==ROW_FILE_BYTES);
     assert((unsigned)(argc-2)==TOKEN_COUNT);
@@ -269,10 +284,7 @@ int main(int argc, char **argv)
     live_require(cart_bytes==LIVE_CART_BYTES && rows_bytes==LIVE_ROW_FILE_BYTES,
                  "wrong image extent");
 #endif
-    static n1_state state;
-    static n1_kvb kv[N1_WIN/16*N1_KVN];
-    static float logits[2048] N1_A16;
-    n1_kv_init(state.kv,N1_KVN,kv);
+    n1_kv_init(state->kv,N1_KVN,kv);
     for (position=0;position<(unsigned)(argc-2);++position) {
         char *end;
         long id=strtol(argv[position+2],&end,10);
@@ -284,10 +296,11 @@ int main(int argc, char **argv)
         live_next_site=0;
 #endif
         live_site=99;
-        int next=n1_step(&state,(int)id,logits);
+        int next=n1_step(state,(int)id,logits);
         assert(!n1_err);
 #ifdef N1_LIVE_ROUTES
         live_require(live_next_site==N1_SITES && live_rank==N1_TOPK,"unfinished route visits");
+        live_memory_check();
 #endif
         printf("T,%u,%d,%08" PRIx32 "\n",position,next,n1_crcf(logits,2048));
         printf("Y,%u",position);
@@ -306,7 +319,12 @@ int main(int argc, char **argv)
     assert(read_index==sizeof(reads)/sizeof(*reads) && row_index==ROW_COUNT);
     free(arena);
 #endif
+#ifdef N1_LIVE_ROUTES
+    printf("LIVE_WEIGHT_HIGH,%u\n",live_weight_high);
+    free(live_arena);
+#else
     free(n1_buf);
+#endif
     munmap((void *)cart,input_cart_bytes);
     munmap((void *)rows,rows_bytes);
 }

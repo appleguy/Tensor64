@@ -209,7 +209,12 @@ static float n1_peak(const float *x, int n) { float a = 0; for (int i = 0; i < n
 /* The work arrays, placed for the 8 KiB direct-mapped data cache: what is used together lies at different offsets in 8 KiB, and arrays that are never needed at the same time share memory.
  * 0x0000 x: the state   0x0800 Z: the normalised vector of the moment (z, u1, u2, ts, av, xr, first part of q)   0x1000 T: the sum before it (t, r, kr, rest of q)   0x1800, then every 0x2000: RSP results, 0x1200 each
  * in the gaps: 0x2c00 w   0x3000 a, mid, s   0x5000 route.q, c   0x7000 wq, x1   0x9000 sums   0x9800 pout   0xb000 dots */
-static uint8_t n1_m[0xc000] __attribute__((aligned(0x2000)));
+enum { N1_ACTIVATION_BYTES=0xc000, N1_ACTIVATION_ALIGNMENT=0x2000 };
+#ifdef N1_HOST_ACTIVATION
+static uint8_t *n1_m;
+#else
+static uint8_t n1_m[N1_ACTIVATION_BYTES] __attribute__((aligned(N1_ACTIVATION_ALIGNMENT)));
+#endif
 #define N1_MF(o) ((float *)(n1_m + (o)))
 #define N1_MH(o) ((int16_t *)(n1_m + (o)))
 /* Results are written eight at a time to whole cache lines. N1_OWN takes the two lines without reading them from RAM first; every byte must then be written, so such arrays are aligned to 16 */
