@@ -21,6 +21,21 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_native_long_prefill(self):
+        rail = dict(select=1, sd=20, cache=3, arm=4, pi=10, join=5, restore=6)
+        phases = [dict(ticks=n, calls=1, sectors=2, bytes=1010, rail=rail)
+                  for n in (100, (1<<32)+200, 300)]
+        ids = dict(prefill=7, input=7, next=11, setup=2, finish=3, total=(1<<32)+605)
+        with patch.object(score, "capture", return_value=dict(result=dict(ids=ids, phases=phases))):
+            s = score.staged_native()
+        self.assertEqual(s["arms"][1]["other"], (1<<32)+151)
+        m = s["metrics"]
+        self.assertEqual((m["step_sd_bytes"], m["step_pi_bytes"], m["step_sector_excess_bytes"]),
+                         (1024, 1024, 14))
+        self.assertEqual(m["step_output"], 11)
+        self.assertEqual(m["step_pi_observed_MBps"], 4800)
+        self.assertAlmostEqual(m["total_s"], sum(p["ticks"] for p in phases)/score.HZ + 5/score.HZ)
+
     def test_pair_residual_and_cold_fill(self):
         def pi(t):
             return dict(enter=t, issue=t+1, post=t+2, last=t+5, idle=t+6,
