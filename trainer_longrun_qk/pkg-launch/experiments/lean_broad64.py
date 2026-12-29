@@ -1,4 +1,4 @@
-"""Compare a matched lean Flux pair through the frozen 1136 Broad64 scorer."""
+"""Compare matched lean checkpoints through the frozen 1136 Broad64 scorer."""
 
 import argparse
 from dataclasses import asdict
@@ -16,6 +16,7 @@ SCORER = "45db95f01216bb59a09a121cf6a00d911976972f70d235639b5d95afbbf2a093"
 REFERENCE = "c1207bff51354cdc78e698527ad0fc6d51249f95d0c791815f9fd47c57e71093"
 HELD = "2e8cfaf7ea49edbed53fbd189ee7651999b1cbf70807834bca1867f04332f3d2"
 STEP = 4096
+SEEDS = {"flux": 181218, "wrx80": 181219}
 
 
 def scorer_module(path):
@@ -28,25 +29,39 @@ def scorer_module(path):
     return scorer
 
 
-def paired_identity(scorer, baseline, candidate, configs):
+def paired_identity(scorer, baseline, candidate, configs, host):
     identities = [state["identity"] for state in (baseline, candidate)]
     for state, cfg, identity in zip((baseline, candidate), configs, identities, strict=True):
         if state["step"] != STEP:
             raise ValueError(f"Expected lean step {STEP}, found {state['step']}")
-        if (identity["config"] != asdict(cfg) or identity["seed"] != 181218
+        if (identity["config"] != asdict(cfg) or identity["seed"] != SEEDS[host]
                 or identity["pkm"] is not False or identity["phrases"] is not False
                 or identity["model_sha"] != scorer.MODEL or identity["pilot_sha"] != scorer.PILOT
                 or identity["stream_revision"] != scorer.SOURCE or identity["held"] != HELD
                 or not identity["cursor_after_4096"]
                 or len(identity["train"]) != 32 or len(set(identity["train"])) != 32):
-            raise ValueError("Expected the matched lean Flux training identity")
+            raise ValueError(f"Expected the matched lean {host} training identity")
     left, right = identities
-    if (right["reference_sha"], right["reference_job"], right["host"]) != (REFERENCE, 1131, "flux"):
-        raise ValueError("Expected the Flux candidate bound to the 1131 reference")
-    differences = [key for key in left if key != "config" and right.get(key) != left[key]]
+    if (right["reference_sha"], right["reference_job"], right["host"]) != (REFERENCE, 1131, host):
+        raise ValueError(f"Expected the {host} candidate bound to the 1131 reference")
+    fields = left.keys() - {"config"}
+    if host == "wrx80":
+        if (left["reference_sha"], left["reference_job"], left["host"]) != (REFERENCE, 1131, host):
+            raise ValueError("Expected the matched WRX control bound to the 1131 reference")
+        fields = (left.keys() | right.keys()) - {"config", "matched_parameters", "differing_tensors"}
+    differences = sorted(key for key in fields if key not in left or key not in right or right[key] != left[key])
     if differences:
         raise ValueError(f"Matched training identity differs in {differences}")
     return identities
+
+
+def pair_layouts(ref, host, layout):
+    configs = {"haidass": ref.Config.haidass(), "v6": ref.Config.v6(),
+               "h8kv4": ref.Config.haidass(q_heads=8, kv_heads=4),
+               "h12kv4": ref.Config.haidass(q_heads=12, kv_heads=4)}
+    control = "v6" if (host, layout) == ("wrx80", "h12kv4") else "haidass"
+    labels = (control, layout)
+    return labels, tuple(configs[label] for label in labels)
 
 
 def main():
@@ -54,9 +69,12 @@ def main():
     for key in ("scorer", "base-eval", "model", "tokenizer", "prompts", "baseline", "candidate"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--layout", choices=("v6", "h8kv4", "h12kv4"), default="v6")
+    parser.add_argument("--host", choices=SEEDS, default="flux")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
+    if (args.host, args.layout) == ("wrx80", "v6"):
+        parser.error("WRX compares h12kv4 against V6 or h8kv4 against Haidass")
     if not args.preflight and (args.output is None or args.output.exists()):
         parser.error("Scoring requires a new --output directory")
 
@@ -67,12 +85,10 @@ def main():
     if tok.get_vocab_size() != 16384 or tok.token_to_id("<|endoftext|>") != 1:
         raise ValueError("Invalid Pyra tokenizer")
     prompts = base.render(args.prompts.read_bytes(), tok)
-    configs = (ref.Config.haidass(), ref.Config.v6() if args.layout == "v6" else
-               ref.Config.haidass(q_heads=8 if args.layout == "h8kv4" else 12, kv_heads=4))
+    labels, configs = pair_layouts(ref, args.host, args.layout)
     checkpoints = (args.baseline, args.candidate)
     states = [torch.load(p, map_location="cpu", weights_only=True, mmap=True) for p in checkpoints]
-    identities = paired_identity(scorer, *states, configs)
-    labels = ("haidass", args.layout)
+    identities = paired_identity(scorer, *states, configs, args.host)
     if args.preflight:
         counts = {}
         for label, cfg, state in zip(labels, configs, states, strict=True):
