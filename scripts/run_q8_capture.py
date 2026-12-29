@@ -439,6 +439,7 @@ class Wire:
                                    b"TBAF,END,", b"TBAF,FAIL,", b"TBAQ,END,", b"TBAQ,FAIL,",
                                    b"TBAO,END,", b"TBAO,FAIL,", b"TBAZ,END,", b"TBAZ,FAIL,",
                                    b"TBTR,END,", b"TBTR,FAIL,", b"TBTP,END,", b"TBTP,FAIL,", b"TBPT,END,", b"TBPT,FAIL,", b"TBPO,END,", b"TBPO,FAIL,", b"TBPD,END,", b"TBPD,FAIL,", b"TBCI,END,", b"TBCI,FAIL,", b"TBCT,END,", b"TBCT,FAIL,", b"TBR4,END,", b"TBR4,FAIL,", b"TBWS,END,", b"TBWS,FAIL,", b"TBGE,END,", b"TBGE,FAIL,", b"TBAP,END,", b"TBAP,FAIL,", b"TBEX,END,", b"TBEX,FAIL,", b"TBES,END,", b"TBES,FAIL,", b"TBSI,END,", b"TBSI,FAIL,", b"TBXI,END,", b"TBXI,FAIL,", b"TBSG,END,", b"TBSG,FAIL,", b"TBSH,END,", b"TBSH,FAIL,", b"TBSV,END,", b"TBSV,FAIL,", b"TBSW,END,", b"TBSW,FAIL,", b"TBSD,END,", b"TBSD,FAIL,", b"TBSE,END,", b"TBSE,FAIL,", b"TBST,END,", b"TBST,FAIL,", b"TBSC,END,", b"TBSC,FAIL,", b"TBFO,END,", b"TBFO,FAIL,", b"TBRA,END,", b"TBRA,FAIL,", b"TBGP,END,", b"TBGP,FAIL,", b"TBGO,END,", b"TBGO,FAIL,", b"TBGI,END,", b"TBGI,FAIL,", b"TBMX,END,", b"TBMX,FAIL,", b"TBAT,END,", b"TBAT,FAIL,", b"TBCC,END,", b"TBCC,FAIL,", b"TBCL,END,", b"TBCL,FAIL,", b"V6GP,END,", b"V6GP,FAIL,", b"V6OP,END,", b"V6OP,FAIL,", b"V6PT,END,", b"V6PT,FAIL,", b"V6PK,END,", b"V6PK,FAIL,",
+                                   b"TBNV,END,", b"TBNV,FAIL,",
                                    b"T64STG,END,", b"T64STG,FAIL,",
                                    b"T64STF,END,", b"T64STF,FAIL,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",
