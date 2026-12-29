@@ -21,6 +21,19 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_pair_residual_and_cold_fill(self):
+        def pi(t):
+            return dict(enter=t, issue=t+1, post=t+2, last=t+5, idle=t+6,
+                        join=t+7, boot=t+8, before=t+9, project=t+19)
+        def sd(post, observe, end):
+            return dict(publish=post-1, posted=post, observe=observe, head=end, reads=2, raw=0x8000)
+        row = dict(run=dict(start=10, cache=11, arm=12, drain=83, stop=85, settled=98, checked=110),
+                   gate=dict(sd=sd(15,16,30), pi=pi(33)), up=dict(sd=sd(32,53,60), pi=pi(61)))
+        a = score.pair_arm(row, 8)
+        self.assertEqual((a["up_head_wait"], a["up_head_age"], a["turn"]), (7,28,28))
+        self.assertEqual((a["priced"], a["post_through_use"], a["wall"]), (65,68,73))
+        self.assertEqual((a["inclusive"], a["cycle"]), (100,102))
+
     def test_head_delay_is_not_exposed_wait(self):
         r = dict(start=10, cache=14, arm=16, publish=19, posted=20, enter=21,
                  issue=23, post=24, last=55, idle=60, join=61, boot=64)

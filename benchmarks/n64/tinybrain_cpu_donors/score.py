@@ -12,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
     "staged-share": "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083",
     "staged-use": "c4b75d9e71b5ac73522a98a728ace425b5741a810334cf48fb497f4a1b9a3b57",
     "staged-gate": "91582c69ebb405323817b113f2c309feb974d125a4da2fd205cd5c658fe9d3fb",
@@ -158,6 +159,60 @@ def staged_list(name):
     return dict(captures={name:c}, hz=HZ, metrics=metrics, arms=arms,
                 unknown=["wire overlap", "HEAD before first poll", "SP and SDRAM busy cycles",
                          "control dispatch within phase brackets", "post-terminal USB time"])
+
+
+def pair_arm(row, previous):
+    r, g, u = row["run"], row["gate"], row["up"]
+    gs, gp, us, up = g["sd"], g["pi"], u["sd"], u["pi"]
+    # Only active polls go in the foreground sum. HEAD age can contain
+    # an entire gate transfer and projection on the earlier-use path.
+    parts = dict(cache=r["cache"]-r["start"], arm=r["arm"]-r["cache"],
+                 descriptor=gs["publish"]-r["arm"], drain=r["drain"]-up["project"])
+    spans = {}
+    for label, s, p in (("gate_",gs,gp), ("up_",us,up)):
+        for key, v in dict(publish=s["posted"]-s["publish"], head_wait=s["head"]-s["observe"],
+                           tune=p["issue"]-p["enter"], launch=p["post"]-p["issue"],
+                           pi_wait=p["idle"]-p["post"], ack=p["join"]-p["idle"],
+                           restore=p["boot"]-p["join"], project=p["project"]-p["before"]).items():
+            parts[label+key] = v
+        spans[label+"pi_lower"] = p["last"]-p["post"]
+        spans[label+"pi_upper"] = p["idle"]-p["issue"]
+        spans[label+"first_busy"] = int(bool(s["raw"] & 0x8000))
+        spans[label+"head_age"] = s["head"]-s["posted"]
+        spans[label+"head_reads"] = s["reads"]
+    wall = r["drain"]-r["start"]
+    parts["gaps"] = wall-sum(parts.values())
+    if min(parts.values()) < 0:
+        raise ValueError("overlapping gate/up phases")
+    turn = max(us["head"],gp["project"])-us["posted"]
+    tail = r["drain"]-up["enter"]
+    return dict(**parts, **spans, wall=wall, turn=turn, tail=tail,
+                priced=spans["gate_head_age"]+turn+tail,
+                post_through_use=r["drain"]-gs["posted"], stop=r["stop"]-r["drain"],
+                settle=r["settled"]-r["stop"], audit=r["checked"]-r["settled"],
+                inclusive=r["checked"]-r["start"], prefill=r["start"]-previous,
+                cycle=r["checked"]-previous)
+
+
+def staged_pair():
+    c = capture("staged-pair")
+    result = c["result"]
+    media = result["media"]
+    previous = media["setup"]
+    arms = []
+    for row in result["runs"]:
+        arms.append(pair_arm(row, previous))
+        previous = row["run"]["checked"]
+    metrics = dict(sd_bytes=57344, pi_bytes=56832, setup=media["setup"],
+                   finish=media["finish"], release_checks=media["finish"]-previous)
+    for key in arms[0]:
+        a, b, c2, d = [arm[key] for arm in arms]
+        metrics["base_"+key] = (a+d)/2
+        metrics["changed_"+key] = (b+c2)/2
+        metrics["saved_"+key] = (a+d-b-c2)/2
+    return dict(captures={"staged-pair":c}, hz=HZ, metrics=metrics, arms=arms,
+                unknown=["DAT edges", "PI wire completion", "HEAD before first poll",
+                         "SP and SDRAM active cycles", "USB handback time"])
 
 
 def cpu():
@@ -928,6 +983,7 @@ if __name__ == "__main__":
                 "staged-gate": staged_gate,
                 "staged-share": lambda: staged_list("staged-share"),
                 "staged-use": lambda: staged_list("staged-use"),
+                "staged-pair": staged_pair,
                 "sync-lease": lambda: fanout("sync-lease"),
                 "sync-reacquire": lambda: fanout("sync-reacquire"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
