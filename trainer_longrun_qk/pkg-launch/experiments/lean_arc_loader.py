@@ -35,6 +35,9 @@ LATE_PARENT_SHA = "af3c7a73d6e014d871220779a215058b0bbe8c9448de2abee2065231501e4
 LATE_COMPACT_SHA = "8323cb324db2a786450bc99c76220779035ec36c800ef26cdbd585d5773435d9"
 LATE_REPLY_SHA = "432870874f9d7cd56270d8d94bf17250ec7307a658b32418bd5a411e6bd56757"
 LATE_REPLIES = {1283: ("full", 9), 1284: ("short", 10)}
+UNIFORM_REPLIES = {1289: (16384, 9), 1290: (32768, 10)}
+UNIFORM_REPLY_SHA = "42f92d45ed177974433af304bfa6bf570d3f99c9515de841669eed0ad9b22902"
+GROUPED_PARENT_SHA = "c24217daecb2afc9b6adfcbeec76fb927af476dd163be29c3eda5fce2909aa9f"
 
 
 def fd(number):
@@ -113,20 +116,30 @@ def wrx_identity(arm, checkpoint, is_reply, state, compact, lean, scorer, ref, r
 
 
 def late_identity(job, checkpoint, state, compact, lean, scorer, ref, reference):
-    checked(LATE_PARENT.with_name("result.json").read_bytes(), LATE_PARENT_SHA)
+    uniform = job in UNIFORM_REPLIES
+    if uniform:
+        step, reply_fd = UNIFORM_REPLIES[job]
+        mode, trainer_sha = "uniform", UNIFORM_REPLY_SHA
+    else:
+        step = 32768
+        if job != 1194:
+            mode, reply_fd = LATE_REPLIES[job]
+            trainer_sha = LATE_REPLY_SHA
+    parent_path, parent_sha = ((LATE_PARENT, LATE_PARENT_SHA) if step == 32768
+                               else (GROUPED / "h12kv4.pt", GROUPED_PARENT_SHA))
+    checked(parent_path.with_name("result.json").read_bytes(), parent_sha)
     parent = state if job == 1194 else torch.load(
-        LATE_PARENT, map_location="cpu", weights_only=True, mmap=True)
-    args = SimpleNamespace(arm="h12kv4", host="flux", step=32768, checkpoint=LATE_PARENT,
+        parent_path, map_location="cpu", weights_only=True, mmap=True)
+    args = SimpleNamespace(arm="h12kv4", host="flux", step=step, checkpoint=parent_path,
                            parent=GROUPED / "result.json")
     cfg, identity, _ = compact.endpoint(args, lean, scorer, SimpleNamespace(checked=checked),
                                         ref, parent, reference)
     del parent
     if job == 1194:
-        return cfg, dict(identity, parent_result=LATE_PARENT_SHA)
+        return cfg, dict(identity, parent_result=parent_sha)
 
-    mode, reply_fd = LATE_REPLIES[job]
     trainer = scorer.pinned_module(SimpleNamespace(read_bytes=lambda: reply_source(reply_fd)),
-                                   "lean_reply", LATE_REPLY_SHA)
+                                   "lean_reply", trainer_sha)
     recipe = state["adaptation"]
     expected = dict(stream=trainer.QA2, turns=8261, targets=379141, updates=1033,
                     batch_size=trainer.BATCH, seed=trainer.SEED, peak_lr=trainer.PEAK_LR,
@@ -135,8 +148,14 @@ def late_identity(job, checkpoint, state, compact, lean, scorer, ref, reference)
                     passes=1, labels="answer-and-eos", router_padding=recipe["router_padding"])
     if mode == "short":
         expected.update(turns=2596, targets=34204, updates=325, max_reply_including_eos=24)
-    metadata = dict(host="flux", arm="h12kv4", parent=str(LATE_PARENT),
-                    parent_result=LATE_PARENT_SHA, parent_step=32768, adaptation=expected)
+    if uniform:
+        indices = trainer.uniform_indices(8261, 2596)
+        expected.update(turns=2596, targets=119714, updates=325,
+                        selection="uniform-without-replacement", population=8261,
+                        indices_sha256=trainer.digest(",".join(map(str, indices)).encode()),
+                        short_overlap=815)
+    metadata = dict(host="flux", arm="h12kv4", parent=str(parent_path),
+                    parent_result=parent_sha, parent_step=step, adaptation=expected)
     report = json.loads(checkpoint.with_name("result.json").read_bytes())
     optimizer = state["optimizer"]
     slots, groups = optimizer["state"], optimizer["param_groups"]
@@ -145,8 +164,8 @@ def late_identity(job, checkpoint, state, compact, lean, scorer, ref, reference)
             or len(report["step_ce_aux_norm"]) != expected["updates"]
             or len(groups) != 1 or not slots or set(groups[0]["params"]) != slots.keys()
             or any(slot["step"].item() != expected["updates"] for slot in slots.values())):
-        raise ValueError("Wrong Flux 32768 QA2 state, recipe or optimizer")
-    return cfg, dict(identity, parent_result=LATE_PARENT_SHA, reply_updates=expected["updates"])
+        raise ValueError("Wrong Flux QA2 state, recipe or optimizer")
+    return cfg, dict(identity, parent_result=parent_sha, reply_updates=expected["updates"])
 
 
 def load(job, device="cuda:0"):
@@ -155,7 +174,12 @@ def load(job, device="cuda:0"):
     wrx = job in WRX_JOBS
     late = job == 1194 or job in LATE_REPLIES
     step = 32768 if late else 16384
-    if late:
+    uniform = job in UNIFORM_REPLIES
+    if uniform:
+        arm, is_reply = "h12kv4", True
+        step, _ = UNIFORM_REPLIES[job]
+        checkpoint = FLUX / f"h12kv4-lean-uniform-{step}-20261228/reply.pt"
+    elif late:
         arm = "h12kv4"
         is_reply = job != 1194
         checkpoint = (FLUX / f"h12kv4-lean-{LATE_REPLIES[job][0]}-reply-32768-20261228/reply.pt"
@@ -167,10 +191,10 @@ def load(job, device="cuda:0"):
     else:
         arm, checkpoint, parent, reply_fd = CHECKPOINTS[job]
         is_reply = reply_fd is not None
-    compact, lean, scorer, ref = sources(True) if late else sources()
+    compact, lean, scorer, ref = sources(True) if late or uniform else sources()
     reference = reference_receipt(wrx, lean.CONTINUATION)
     state = torch.load(checkpoint, map_location="cpu", weights_only=True, mmap=True)
-    if late:
+    if late or uniform:
         cfg, identity = late_identity(job, checkpoint, state, compact, lean, scorer, ref, reference)
     elif wrx:
         cfg, identity = wrx_identity(arm, checkpoint, is_reply, state, compact, lean, scorer, ref,
