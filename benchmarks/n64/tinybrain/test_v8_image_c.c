@@ -1,0 +1,177 @@
+/* Offline register model for the native staged backend and file adapter.
+ * Link with v8_staged_file.c. All file contents are generated in memory. */
+#include <assert.h>
+#include <setjmp.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <string.h>
+#include "v8_staged_file.h"
+
+#define V8C_HOST_TEST
+#define MEMORY_BARRIER() ((void)0)
+#define C0_INTERRUPT_CART 0x800u
+#define C0_STATUS() (cart_irq ? C0_INTERRUPT_CART : 0u)
+#define TICKS_FROM_MS(n) ((unsigned)(n)*4u)
+#define PI_STATUS (&pi_status)
+struct v8_image_c;
+static uint32_t v8c_clock(void);
+static uint32_t v8c_tuple(void);
+static uint32_t v8c_read(uint32_t);
+static void v8c_write(uint32_t,uint32_t);
+static void v8c_tune(uint32_t);
+static bool v8c_pi_enabled(void);
+static bool v8c_landing(void *,uint32_t);
+static _Noreturn void v8c_retain(struct v8_image_c *,uint32_t);
+static int sc64aux_ready(void) { return 1; }
+static uint32_t sc64aux_pi_reset_count(void) { return 0; }
+static void data_cache_hit_writeback_invalidate(void *,unsigned);
+static void dma_read_raw_async(void *,unsigned,unsigned);
+static bool cart_irq, pi_irq;
+static uint32_t pi_status;
+static void set_CART_interrupt(bool v) { cart_irq=v; }
+static void set_PI_interrupt(bool v) { pi_irq=v; }
+#include "v8_image_c.h"
+
+static struct v8_image_c ctx;
+static _Alignas(64) uint8_t landing[65536];
+static uint8_t out[70000];
+static uint32_t tuple, mode, arg0, arg1, sector, staged, posted, consumed, ticks;
+static bool lock, clean, status_error;
+static enum { NORMAL, BAD_INIT, BAD_SD, NO_ARM, NO_BUSY, PI_ERROR, STUCK,
+              NO_RESTORE, NO_RELEASE, NO_DISARM } fault;
+static jmp_buf retained;
+
+static uint32_t v8c_clock(void) {
+    ++ticks;
+    if (pi_status==2) pi_status=0;
+    if (pi_status==1 && fault!=STUCK) pi_status=8;
+    return ticks;
+}
+static uint32_t v8c_tuple(void) { return tuple; }
+static bool v8c_pi_enabled(void) { return pi_irq; }
+static bool v8c_landing(void *dst,uint32_t n) { return dst==landing && n<=sizeof landing; }
+static _Noreturn void v8c_retain(struct v8_image_c *c,uint32_t code) {
+    assert(!c->quiesced);
+    longjmp(retained,(int)code);
+}
+static void v8c_tune(uint32_t v) {
+    assert(!cart_irq && !pi_irq && !(pi_status&7));
+    assert(mode==0x5b06 || (v==V8C_BOOT && tuple==V8C_BOOT && fault==NO_ARM));
+    if (v!=V8C_BOOT || fault!=NO_RESTORE) tuple=v;
+}
+static uint32_t v8c_read(uint32_t a) {
+    assert(tuple==V8C_BOOT && !cart_irq && !pi_irq);
+    switch(a) {
+    case V8C_CMD: return status_error ? 0x40000000u : 0;
+    case V8C_ARG1: return arg1;
+    case V8C_MODE: return mode<<16;
+    case V8C_LIST: return 0;
+    default: assert(a==V8C_CART-4 || a==V8C_CART+65536); return 0xa55a;
+    }
+}
+static void v8c_write(uint32_t a,uint32_t v) {
+    assert(tuple==V8C_BOOT && !cart_irq && !pi_irq);
+    if (a==V8C_MODE) {
+        assert(v==0x53430006 || v==0x53430000);
+        if ((v&6) && fault!=NO_ARM) mode=0x5b06;
+        if (!(v&6) && fault!=NO_DISARM) mode=0x5b00;
+    } else if (a==V8C_ARG0) arg0=v;
+    else if (a==V8C_ARG1) arg1=v;
+    else {
+        assert(a==V8C_CMD && mode==0x5b00);
+        status_error=false;
+        switch(v) {
+        case 'c': arg1=arg0==1 ? 4 : 0; break;
+        case 'i':
+            if (arg1==1) { lock=true; status_error=fault==BAD_INIT; }
+            else if (arg1==2) { assert(lock); arg1=15; }
+            else { assert(arg1==0 && lock); status_error=fault==NO_RELEASE; lock=status_error; }
+            break;
+        case 'I': assert(lock && !staged); sector=arg0; break;
+        case 's':
+            assert(lock && arg0==V8C_CART && sector>=V8C_FIRST && sector+arg1<=V8C_FIRST+V8C_COUNT);
+            ++posted;
+            if (fault==BAD_SD) status_error=true;
+            else staged=arg1;
+            break;
+        default: assert(false);
+        }
+    }
+}
+static void data_cache_hit_writeback_invalidate(void *p,unsigned n) {
+    assert(p==landing && n==staged*512 && !clean);
+    clean=true;
+}
+static uint8_t pattern(uint32_t pos) { return (uint8_t)((pos*17u)^(pos>>9)); }
+static void dma_read_raw_async(void *p,unsigned src,unsigned n) {
+    assert(lock && clean && src==V8C_CART && p==landing && n==staged*512 &&
+           tuple==V8C_PWD0 && mode==0x5b06 && !cart_irq && !pi_irq);
+    for (unsigned i=0;i<n;i++) landing[i]=pattern((sector-V8C_FIRST)*512+i);
+    ++consumed;
+    staged=0;
+    clean=false;
+    pi_status=fault==PI_ERROR ? 4 : fault==NO_BUSY ? 0 : 1;
+}
+static void reset_mock(unsigned scenario) {
+    memset(&ctx,0,sizeof ctx);
+    mode=0x5b00;
+    tuple=V8C_BOOT;
+    fault=scenario;
+    cart_irq=pi_irq=true;
+    lock=clean=status_error=false;
+    pi_status=posted=consumed=staged=0;
+}
+static void transfer(uint32_t start,size_t n) {
+    memset(out,0xea,sizeof out);
+    assert(!v8_staged_read_at(start,out+1,n));
+    assert(out[0]==0xea && out[1+n]==0xea);
+    for (size_t i=0;i<n;i++) assert(out[1+i]==pattern(start+i));
+}
+static void test_read(void) {
+    reset_mock(NORMAL);
+    struct v8_staged_extent span={0,V8C_FIRST,V8C_COUNT};
+    struct v8_staged_file f={.file_bytes=239386336,.extents=&span,.extent_count=1,
+        .scratch=landing,.scratch_bytes=sizeof landing,.max_sectors=128,
+        .context=&ctx,.read_sectors=v8_image_c_read_sectors};
+    assert(!v8_image_c_begin(&ctx) && !v8_staged_bind(&f));
+    transfer(0,1024);
+    transfer(511,67501);
+    transfer(239386335,1);
+    assert(sector==16135775 && consumed==4 && posted==4 && ctx.calls==4);
+    assert(v8_staged_read_at(239386335,out,2));
+    assert(!v8_image_c_finish(&ctx) && ctx.quiesced && !v8_staged_unbind(ctx.quiesced));
+    assert(!lock && tuple==V8C_BOOT && mode==0x5b00 && pi_irq && cart_irq);
+}
+static void failure(unsigned which,unsigned expected) {
+    reset_mock(which);
+    int reason=setjmp(retained);
+    if (reason) {
+        assert(reason==(int)expected && !ctx.quiesced && !cart_irq && !pi_irq);
+        return;
+    }
+    if (!v8_image_c_begin(&ctx)) {
+        int rc=v8_image_c_read_sectors(&ctx,V8C_FIRST,1,landing);
+        if (!expected) {
+            assert(rc && v8_image_c_read_sectors(&ctx,V8C_FIRST,1,landing));
+            assert(posted==1);
+        }
+    }
+    int done=v8_image_c_finish(&ctx);
+    assert(!expected && done && ctx.quiesced && !lock && pi_irq && cart_irq);
+}
+int main(void) {
+    test_read();
+    for (unsigned i=0;i<4;i++) {
+        reset_mock(NORMAL);
+        assert(!v8_image_c_begin(&ctx));
+        assert(v8_image_c_read_sectors(&ctx,i==0?V8C_FIRST-1:i==1?V8C_FIRST+V8C_COUNT:V8C_FIRST,
+                                       i==2?129:1,i==3?landing+1:landing));
+        assert(!posted && v8_image_c_finish(&ctx) && ctx.quiesced);
+    }
+    failure(BAD_INIT,0); failure(BAD_SD,0); failure(NO_ARM,0); failure(NO_BUSY,0);
+    failure(PI_ERROR,113); failure(STUCK,101); failure(NO_RESTORE,108);
+    failure(NO_RELEASE,111); failure(NO_DISARM,109);
+    puts("PASS native adapter, aligned staging, EOF, split, mapping bounds, drained and retained faults");
+}
+/* Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.24 */
