@@ -12,13 +12,15 @@ VALUE = "--value" in sys.argv
 DOWN = "--down" in sys.argv
 REACQUIRE = "--reacquire" in sys.argv
 PROFILE = "--profile" in sys.argv
-FANOUT = "--fanout" in sys.argv or REACQUIRE or PROFILE
+ORDER = "--order" in sys.argv
+FANOUT = "--fanout" in sys.argv or REACQUIRE or PROFILE or ORDER
 SELECT = "--select" in sys.argv
 TRIM = "--trim" in sys.argv or SELECT
 CHAIN = "--expert" in sys.argv or TRIM
-if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT))>1 or (PROFILE and REACQUIRE):
+if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT))>1 or sum((PROFILE,REACQUIRE,ORDER))>1:
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
+    ("TBGO","order",16,16*28672) if ORDER else
     ("TBGP","profile",16,16*28672) if PROFILE else
     ("TBRA","reacquire",16,16*28672) if REACQUIRE else
     ("TBFO","fanout",16,16*28672) if FANOUT else
@@ -88,6 +90,7 @@ def fixture(base, host):
         return src + body.split("/* DEVICE */")[0] + "\n#endif\n"
     if FANOUT:
         src += "#define REACQUIRE "+str(int(REACQUIRE))+"\n"
+        src += "#define POSITION_CONTROL "+str(int(ORDER))+"\n"
         body = body.split("/* DEVICE */")[0] + (HERE/"fanout.inc").read_text()
     if subprocess.check_output(["zhash", str(LOOKUP)], text=True).split()[0] != LOOKUP_ID:
         raise ValueError("use the measured publisher lookup")
@@ -106,7 +109,8 @@ def fixture(base, host):
         gate = reader[pos:reader.index("    } else\n#endif",pos)]
         gate = replace(gate,"(unsigned)(l - layers)","layer")
         gate = replace(gate,"tb_pk_project(","clock_project(")
-        gate = replace(gate,"                float *out = kind ?","""                if (i && !shared && v8_read_band(packed_reader, packed_base, packed_size,
+        if not ORDER:
+            gate = replace(gate,"                float *out = kind ?","""                if (i && !shared && v8_read_band(packed_reader, packed_base, packed_size,
                                                    &band, buffer, sizeof buffer, &payload))
                         return -1;
                     float *out = kind ?""")

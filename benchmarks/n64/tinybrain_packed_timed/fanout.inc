@@ -20,6 +20,10 @@ static struct {
 static unsigned logical(unsigned i) { return (i<8?93772+i*56:104674+(i-8)*56)*512; }
 static unsigned source(unsigned i) { return 0x10081000u+i*CAP; }
 static bool variant(unsigned k) { return k==1 || k==2; }
+static unsigned band_at(unsigned j,bool share)
+{
+    return POSITION_CONTROL && !share ? j%N : j/2;
+}
 static void emit(void)
 {
     for (unsigned k=0;k<used;++k) {
@@ -31,7 +35,8 @@ static void emit(void)
             band_time *b=&runs[k].t[j];
             if (b->join)
                 debugf("TBPT,PI,k=%u,j=%u,offset=%u,src=0x%08x,dst=0x%08x,n=%u,prep=%u,issue=%u,post=%u,first=%u,last=%u,idle=%u,join=%u,polls=%u,raw=%u,final=%u\n",
-                       k,j,logical(j/2),source(j/2),(unsigned)PhysicalAddr(landing.data),LENGTH,
+                       k,j,logical(band_at(j,variant(k))),source(band_at(j,variant(k))),
+                       (unsigned)PhysicalAddr(landing.data),LENGTH,
                        b->prep,b->issue,b->post,b->first,b->last,b->idle,b->join,b->polls,b->raw,b->final);
             debugf("TBPT,USE,k=%u,j=%u,enter=%u,leave=%u,release=%u\n",
                    k,j,b->enter,b->leave,b->release);
@@ -57,17 +62,18 @@ static void read_slot(unsigned i,unsigned n,band_time *b)
 }
 static int packed_reader(uint32_t offset,void *dst,size_t n)
 {
+    unsigned i=band_at(event,shared);
     if (event>=EVENTS || (shared && event%2) || dst!=landing.data ||
-        offset!=logical(event/2) || n!=LENGTH || (*PI_STATUS&7u)) return -1;
+        offset!=logical(i) || n!=LENGTH || (*PI_STATUS&7u)) return -1;
     band_time *b=&runs[used].t[event];
     if (b->join) return -1;
-    read_slot(event/2,n,b);
+    read_slot(i,n,b);
     return 0;
 }
 static bool clock_project(struct tb_pk_sp *owner,const struct tb_pk_input *input,
                           const void *payload,size_t n,unsigned rows,float *dst)
 {
-    unsigned i=event/2,token=event%2;
+    unsigned i=band_at(event,shared),token=POSITION_CONTROL&&!shared ? event/N : event%2;
     if (event>=EVENTS || owner!=&sp || input!=&packed_gate_input[token] ||
         payload!=landing.data || n!=28416 || rows!=64 ||
         dst!=(i<8?outputs[token].ffn.gate:outputs[token].ffn.up)+64*(i%8) ||
@@ -97,11 +103,11 @@ static void legacy_write(void)
 #define buffer landing.data
 #define packed_sp sp
 #define fail(reason) (-1)
-static int project_both(void)
+static int project_batch(unsigned first,int n)
 {
     const unsigned packed_base=0,packed_size=245781504,layer=1,e=3;
-    const int n=2,token_index[2]={0,1};
-    struct position *active[2]={outputs,outputs+1};
+    const int token_index[2]={(int)first,1};
+    struct position *active[2]={outputs+first,outputs+1};
     /* GATE */
     return 0;
 }
@@ -143,7 +149,13 @@ static void trial(unsigned k)
     runs[k].one=tbpt_count()-start;
     if (!tb_pk_prepare(&packed_gate_input[1],TB_PK_Q4,vector[1],D)) finish_guest(1);
     runs[k].ready=tbpt_count()-start;
-    if (project_both()) finish_guest(1);
+    if (POSITION_CONTROL && !shared) {
+        if (project_batch(0,1)) finish_guest(1);
+        runs[k].begin=runs[k].drain;
+        runs[k].finish=tbpt_count()-start;
+        if (sp.loaded || sp.failed || event!=N || (*PI_STATUS&7u)) finish_guest(1);
+        if (project_batch(1,1)) finish_guest(1);
+    } else if (project_batch(0,2)) finish_guest(1);
     runs[k].end=tbpt_count()-start;
     if (event!=EVENTS || sp.loaded || sp.failed || timing_tuple()!=boot_tuple ||
         resets!=sc64aux_pi_reset_count() || (*PI_STATUS&7u)) finish_guest(1);

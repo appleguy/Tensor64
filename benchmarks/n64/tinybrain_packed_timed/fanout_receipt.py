@@ -1,13 +1,15 @@
 """Validate two ordered projections per band and exclusive PI landing ownership."""
 
 
-def validate(lines, *, physical=True, reacquire=False, profile=False):
+def validate(lines, *, physical=True, reacquire=False, profile=False, order=False):
     if isinstance(lines,str):
         lines = lines.splitlines()
     tag, dst, n = ("TBRA",0x6b200,28416) if reacquire else ("TBFO",0x6b140,28672)
+    if sum((reacquire,profile,order))>1:
+        raise ValueError("distinct fixtures")
+    if order:
+        tag, dst = "TBGO",0x6ba80
     if profile:
-        if reacquire:
-            raise ValueError("distinct fixtures")
         tag, dst = "TBGP",0x6b640
     rows = [s.strip() for s in lines if s.startswith(tag+",")]
     boot = f"{tag},BOOT,build={tag.lower()}28,aux={int(physical)},boot=0x03071240,final=0x03071240,drain=1"
@@ -36,22 +38,25 @@ def validate(lines, *, physical=True, reacquire=False, profile=False):
                     or not w["arm"]+r["end"]+w["restore"]<=w["total"]<46875000):
                 raise ValueError("TBGP profile, restore or time")
             r["window"] = w
+        position_major = order and not shared
+        if order:
+            r["position_major"] = position_major
         if ((r["k"],r["shared"],r["selective"],r["x"],r["y"])!=
                 (k,shared,selective,0x3f248ccf,0xacb2660a)
                 or not 0<r["one"]<r["ready"]<r["drain"]<r["end"]
-                or not reacquire and (r["begin"] or r["finish"])):
+                or not (reacquire or position_major) and (r["begin"] or r["finish"])):
             raise ValueError(tag+" policy, preparation or outputs")
         prev = r["ready"]
         calls = []
         for j in range(32):
-            if reacquire and j==16:
+            if (reacquire or position_major) and j==16:
                 if not prev<=r["begin"]<r["finish"]:
-                    raise ValueError(tag+" intervening writer")
+                    raise ValueError(tag+" intervening writer or drain")
                 prev = r["finish"]
             pi = None
             if not shared or j%2==0:
                 pi = row("PI","k j offset src dst n prep issue post first last idle join polls raw final")
-                i = j//2
+                i = j%16 if position_major else j//2
                 sector = 93772+i*56 if i<8 else 104674+(i-8)*56
                 if ((pi["k"],pi["j"],pi["offset"],pi["src"],pi["dst"],pi["n"])!=
                         (k,j,sector*512,0x10081000+i*28672,dst,n)
