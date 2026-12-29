@@ -51,6 +51,9 @@ def replay(trace):
     if (layout["sector_bytes"], layout["embedding"]["tiles_per_row"]) != (512, 3):
         raise ValueError("unexpected sector or slab geometry")
     storage_width = kv_storage_width(trace)
+    fanout = trace.get("adaptation", {}).get("fanout", 4)
+    if type(fanout) is not int or fanout not in (2, 3, 4):
+        raise ValueError("T1 fanout must be two, three or four")
     body = {role: packet_bytes(groups)
             for scope in ("per_layer", "per_expert") for role, groups in layout[scope].items()}
     body["head"] = packet_bytes(layout["head"])
@@ -74,7 +77,8 @@ def replay(trace):
                 raise ValueError(f"{name} token or cache continuity mismatch")
             window = rows[start:end]
             if any(len(layers) != 12 or any(
-                len(rank) != 4 or len(set(rank)) != 4 or not all(0 <= e < 24 for e in rank)
+                len(rank) != fanout or len(set(rank)) != fanout
+                or not all(type(e) is int and 0 <= e < 24 for e in rank)
                 for rank in layers
             ) for layers in window):
                 raise ValueError(f"{name} invalid T1 route")
