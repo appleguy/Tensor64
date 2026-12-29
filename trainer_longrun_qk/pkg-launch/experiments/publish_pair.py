@@ -4,13 +4,27 @@ import json
 from pathlib import Path
 
 
+def metric_key(name):
+    """Match the MLflow spelling used for 1145 without changing report labels."""
+    return name.replace("+", "_plus_")
+
+
+def collect_metrics(points):
+    expected = {}
+    for point, value in points:
+        if point in expected:
+            raise ValueError(f"Duplicate metric at {point}")
+        expected[point] = value
+    return expected
+
+
 def scalars(obj, prefix):
     for key, value in obj.items():
         name = f"{prefix}.{key}"
         if isinstance(value, dict):
             yield from scalars(value, name)
         elif isinstance(value, (int, float)):
-            yield name, float(value)
+            yield metric_key(name), float(value)
 
 
 def measurements(report):
@@ -37,7 +51,7 @@ def association_metrics(report):
         for form, values in result["summary"].items():
             for key, value in values.items():
                 number = len(value) if isinstance(value, list) else float(value)
-                yield (f"association.{arm}.{form}.{key}", report["step"]), number
+                yield (metric_key(f"association.{arm}.{form}.{key}"), report["step"]), number
 
 
 def publish(client, run_id, job, root, end_ms, write, association_fd=None):
@@ -51,7 +65,7 @@ def publish(client, run_id, job, root, end_ms, write, association_fd=None):
     if association_fd is None:
         files = [root / "result.json", root / "metrics.jsonl"]
         report = json.loads(files[0].read_bytes())
-        expected = dict(measurements(report))
+        expected = collect_metrics(measurements(report))
         source_bytes = {p.name: p.read_bytes() for p in files}
     else:
         import subprocess
@@ -61,7 +75,7 @@ def publish(client, run_id, job, root, end_ms, write, association_fd=None):
         digest = subprocess.check_output(["zhash", str(dest / "result.json")]).decode().split()[0]
         if str(report["job"]) != job or digest != report["source_result"]:
             raise ValueError("Association does not belong to this training run")
-        expected = dict(association_metrics(report))
+        expected = collect_metrics(association_metrics(report))
         source_bytes = {"association.json": raw}
     if not expected:
         raise ValueError("Missing paired metrics")
