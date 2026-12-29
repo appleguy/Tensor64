@@ -1,0 +1,74 @@
+"""Synchronous packed reader with full manifest lookup and compact synthetic ROM."""
+from pathlib import Path
+import subprocess
+import sys
+
+import expert
+from expert import dep
+from run import HERE, BASE, replace, donor
+
+HEAD = "--head" in sys.argv
+TAG = "TBSH" if HEAD else "TBSG"
+dep.NAME = "tinybrain_sync_"+("head" if HEAD else "gate")
+dep.BUILD = "/Volumes/NVM/T64-build/"+dep.NAME.replace("_","-")+"-20261228"
+dep.END = TAG+f",END,cases={8 if HEAD else 16},runs=4,bad=0,drain=1"
+dep.LENGTH = 7*65536+45568 if HEAD else 16*28672
+LOOKUP = Path("/Volumes/sNVM/agent-work/v8_lookup_generated.h")
+LOOKUP_ID = "a252c6b17340ad5032a066a5769344b7724c0efa47ef9baab6a6352afc5955f0"
+BAND_PIN = "69ebbe8ee"
+GATE_PIN = "PENDING"
+
+
+def original(pin, name):
+    return subprocess.check_output(["git", "show", f"{pin}:benchmarks/n64/tinybrain/{name}"],
+                                   cwd=HERE, text=True)
+
+
+def fixture(base, host):
+    src = expert.fixture(base, host).split("#define DOWN_HALF")[0]
+    body = (HERE/"sync_reader.inc").read_text()
+    src += "\n#define HEAD_CASE "+str(int(HEAD))+"\n"
+    if host:
+        return src + body.split("/* DEVICE */")[0] + "\n#endif\n"
+    if subprocess.check_output(["zhash", str(LOOKUP)], text=True).split()[0] != LOOKUP_ID:
+        raise ValueError("use the measured publisher lookup")
+    band = original(BAND_PIN,"v8_band_reader.h")
+    # Use a full-backing policy by default. The alternative narrows only
+    # the transfer, never the range validation or the sector address.
+    band = replace(band, '#include "v8_lookup_generated.h"', LOOKUP.read_text())
+    band = replace(band, "buffer, band->padded_bytes))", """buffer,
+            compact && !band->payload_in_sector ? band->valid_bytes : band->padded_bytes))""")
+    gate = ""
+    if not HEAD:
+        gate = original(GATE_PIN,"v8_gate_path.h")
+        gate = replace(gate, '#include "v8_band_reader.h"', "")
+        gate = replace(gate, '#include "../tinybrain_packed_kernels/packed_kernels.h"', "")
+        gate = replace(gate, "tb_pk_project(", "project_clocked(")
+        gate = replace(gate, "tb_pk_drain(", "drain_clocked(")
+    dep_src = (HERE/"dependent.inc").read_text()
+    timed = (HERE/"timed.inc").read_text()
+
+    def part(s,a,b):
+        start=s.index(a)
+        return s[start:s.index(b,start)]
+
+    clocks = part(timed, "static inline unsigned tbpt_count", "static void finish_guest")
+    clocks += part(dep_src,"typedef struct {","static struct {")
+    clocks += part(dep_src,"static void restore_pi(", "static void emit(")
+    finish = part(timed,"static void finish_guest","    for (unsigned i=0;i<used;")
+    finish += "    emit();\n"+part(timed,"    if (bad)\n","static bool timed_prepare")
+    finish = replace(finish,"    unsigned final=timing_tuple();","    restore_pi();\n    unsigned final=timing_tuple();")
+    finish = replace(finish, "TBPT,END,cases=18,runs=5,bad=0,drain=1",dep.END)
+    finish += part(dep_src,"static void observe(","static void post(")
+    finish += part(dep_src,"static void join(","static void setup(")
+    main = dep_src[dep_src.index("int main(void)"):]
+    main = main.replace("tinybrain_packed_dependent",dep.NAME).replace("tbpd28",TAG.lower()+"28")
+    main = main.replace("Packed dependent","Sync head" if HEAD else "Sync gate")
+    for key, value in (("READER",band),("GATE",gate),("CLOCKS",clocks),("FINISH",finish),("MAIN",main)):
+        body = replace(body,"/* "+key+" */",value)
+    return src+body.replace("TBPT,",TAG+",").replace("tbpt28",TAG.lower()+"28")
+
+
+if __name__ == "__main__":
+    dep.fixture = fixture
+    {"build":dep.build,"ares":dep.ares,"guest":lambda b:print(fixture(b,False))}[sys.argv[1]](donor())
