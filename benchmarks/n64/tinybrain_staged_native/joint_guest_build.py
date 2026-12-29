@@ -108,6 +108,7 @@ def configuration(args):
 
 
 def options(parser):
+    parser.add_argument("--operator-costs", action="store_true")
     parser.add_argument("--observe", action="store_true")
     parser.add_argument("--reference-rom", help="report if this build reproduces a measured ROM")
     parser.add_argument("--lifecycle", type=Path)
@@ -511,6 +512,12 @@ def main(*, source_passes=(), link_checks=()):
             import joint_observe
             source_passes += (joint_observe.apply,)
             target += "_observed"
+        if args.operator_costs:
+            if not args.observe or not args.imem_plan:
+                parser.error("operator costs require observations and an IMEM plan")
+            import joint_operator_cost
+            source_passes += (joint_operator_cost.apply,)
+            target += "_cost"
         if source_passes:
             lowered = adapt
             def adapt(unit, data):
