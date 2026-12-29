@@ -44,6 +44,10 @@ class InputsTest(unittest.TestCase):
         self.assertEqual(envelopes[1], (1024, 1408))
         shifted = dict(nm, hp_second=(1152, 1408))
         self.assertEqual(inp.landings(shifted), (envelopes, layouts))
+        auto = replace(inp, offsets=None)
+        self.assertEqual(auto.landings(nm), auto.landings(shifted))
+        self.assertEqual([x[1][1][0] for x in auto.landings(nm)[1]], [1024, 1088, 1152])
+        self.assertEqual(len(replace(auto, landing_count=1).landings(nm)[1]), 1)
         with self.assertRaises(ValueError):
             inp.landings(dict(nm, hp_second=(960, 1216)))
         self.assertEqual(inp.memory(layouts[1][1])['native_cart'], [4096, 6144])

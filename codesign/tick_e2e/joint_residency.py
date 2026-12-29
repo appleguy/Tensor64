@@ -108,6 +108,31 @@ class Grant:
     def bounds(self, address, size):
         return (address - self.guard_before, address + size + self.guard_after)
 
+    def gaps(self):
+        """Free half-open intervals. An allocation cannot span adjacent grants."""
+        exclusions = sorted(self.exclusions)
+        for start, end in self.windows:
+            cursor = start
+            for lo, hi in exclusions:
+                if hi <= cursor:
+                    continue
+                if lo >= end:
+                    break
+                if cursor < lo:
+                    yield cursor, lo
+                cursor = max(cursor, hi)
+            if cursor < end:
+                yield cursor, end
+
+    def addresses(self, size):
+        """Yield legal aligned payload starts, including the last exact fit."""
+        if type(size) is not int or size <= 0:
+            raise ValueError("invalid payload size")
+        for lo, hi in self.gaps():
+            first = lo + self.guard_before
+            first += (-first) % self.align
+            yield from range(first, hi - self.guard_after - size + 1, self.align)
+
     def permits(self, address, size):
         lo, hi = self.bounds(address, size)
         return (type(address) is int and address % self.align == 0

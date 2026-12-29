@@ -79,6 +79,16 @@ def eviction_case():
 
 
 class JointResidencyTests(unittest.TestCase):
+    def test_aligned_addresses_match_independent_permission_check(self):
+        grant = jr.Grant(((3, 100), (100, 144), (180, 253)),
+                         ((201, 206), (1, 8), (47, 51), (132, 189)),
+                         align=7, guard_before=3, guard_after=2)
+        for size in (1, 10, 24, 39, 90):
+            self.assertEqual(list(grant.addresses(size)),
+                             [x for x in range(254) if grant.permits(x, size)])
+        with self.assertRaises(ValueError):
+            list(grant.addresses(0))
+
     @classmethod
     def setUpClass(cls):
         cls.arms = two_decisions()

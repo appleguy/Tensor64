@@ -44,21 +44,6 @@ def _neighborhood(policy, catalog, incoming, requests, budget):
                 break
 
 
-def _gaps(grant):
-    for start, end in grant.windows:
-        cursor = start
-        for lo, hi in sorted(grant.exclusions):
-            if hi <= cursor:
-                continue
-            if lo >= end:
-                break
-            if cursor < lo:
-                yield cursor, lo
-            cursor = max(cursor, hi)
-        if cursor < end:
-            yield cursor, end
-
-
 def _domains(allocations, grants, incoming, fixed):
     # The same offset translates every rectangle within a space. The solver
     # address denotes the payload, while its rectangle includes both guards.
@@ -70,7 +55,7 @@ def _domains(allocations, grants, incoming, fixed):
         origin = origins[a.space]
         lo_bias, hi_bias = g.guard_before, a.size + g.guard_after
         spans = tuple((origin + start + lo_bias, origin + end - hi_bias)
-                      for start, end in _gaps(g) if start + lo_bias + hi_bias <= end)
+                      for start, end in g.gaps() if start + lo_bias + hi_bias <= end)
         key = (a.space, a.band.id)
         pin = incoming[key].address if a.incoming else fixed.get(key) if a.retained else None
         if pin is not None:

@@ -22,10 +22,12 @@ def select(steps,nm,model):
     return Token.export(SimpleNamespace(nm=nm),steps,result,'decision',write=False)
 
 
-def run(timed,lane,out,link=LINK,strip=False,*,check=False,inputs=None):
+def run(timed,lane,out,link=LINK,strip=False,*,check=False,inputs=None,all_offsets=False):
     one=strip=='single'
     inp=inputs if inputs is not None else TokenInputs.deployed(
         timed,lane,offsets=(0,) if one else (0,0x700),landing_count=1 if one else 2)
+    if all_offsets:
+        inp=replace(inp,offsets=None)
     t=Complete(timed,lane,Symbols(link),inputs=inp)
     mask,clocks=calibrated(timed) if strip else (0,{})
     steps=[]
@@ -62,5 +64,8 @@ if __name__=='__main__':
     check='--check' in args
     if check:
         args.remove('--check')
-    run(*map(Path,sys.argv[1:4]),*args,check=check)
+    all_offsets='--all-offsets' in args
+    if all_offsets:
+        args.remove('--all-offsets')
+    run(*map(Path,sys.argv[1:4]),*args,check=check,all_offsets=all_offsets)
 # Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79.1

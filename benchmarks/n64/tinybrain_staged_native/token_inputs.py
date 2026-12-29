@@ -26,7 +26,7 @@ class TokenInputs:
     attention_cart: tuple
     head_cart: tuple
     native_cart: tuple
-    offsets: tuple = (0,)
+    offsets: tuple | None = (0,)  # None searches every aligned start in the linked arena.
     landing_count: int = 2
     scratch_guards: tuple = (64, 64)
     prompt_phase: int = 1
@@ -57,7 +57,7 @@ class TokenInputs:
                    read('planned-resident/SIM-PHYSICAL-DEMAND.json'), native,
                    lane/'placement.json', (0x12200800, 0x12d94800),
                    (0x10800800, 0x11b3ba00), (0x12000200, 0x12010200),
-                   tuple(offsets), landing_count)
+                   None if offsets is None else tuple(offsets), landing_count)
 
     def memory(self, layout):
         if len(layout) != self.landing_count:
@@ -100,8 +100,7 @@ class TokenInputs:
 
     def landings(self, nm):
         """Only expose addresses inside the linked, active landing grants."""
-        if (type(self.landing_count) != int or self.landing_count not in (1, 2)
-                or not self.offsets or len(set(self.offsets)) != len(self.offsets)):
+        if type(self.landing_count) != int or self.landing_count not in (1, 2):
             raise ValueError('invalid PI landing choices')
         arena = nm['jp_landing_arena']
         base, end = nm['hp_second']
@@ -112,14 +111,21 @@ class TokenInputs:
                 or end > arena[1] or (start < arena[1] and arena[0] < primary[1])):
             raise ValueError('invalid linked PI landings')
         if self.landing_count == 1:
-            if self.offsets != (0,):
+            if self.offsets not in (None, (0,)):
                 raise ValueError('no offset is available for a single primary landing')
             return (primary,), (('primary', (primary,)),)
+        from codesign.tick_e2e.joint_residency import Grant
+        grant = Grant((arena,), align=64, guard_before=0, guard_after=0)
+        offsets = self.offsets
+        if offsets is None:
+            offsets = tuple(addr-arena[0] for addr in grant.addresses(size))
+        if not offsets or any(type(x) is not int for x in offsets) or len(set(offsets)) != len(offsets):
+            raise ValueError('invalid PI landing choices')
         layouts = []
-        for x in self.offsets:
+        for x in offsets:
             # Positions are relative to the containing arena, including after
             # the linker has moved hp_second to a previously selected position.
-            if type(x) != int or x < 0 or (arena[0]+x) % 64 or arena[0]+x+size > arena[1]:
+            if not grant.permits(arena[0]+x, size):
                 raise ValueError('secondary landing escapes linked grant')
             layouts.append((f'hp+{x:#x}', (primary, (arena[0]+x, arena[0]+x+size))))
         return (primary, arena), tuple(layouts)
