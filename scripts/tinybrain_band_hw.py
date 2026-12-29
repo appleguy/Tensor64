@@ -21,7 +21,7 @@ def run(out, hold_timeout=3600):
 
     out = Path(out)
     who = os.environ.get("T64_SC64_RESERVATION_NAME")
-    if (sys.platform != "darwin" or Path.cwd().resolve() != hw.OPERATOR or not out.is_absolute()
+    if (sys.platform != "darwin" or Path.cwd().resolve() != hw.OPERATOR.resolve() or not out.is_absolute()
             or sc64_hold.hold_path() != hw.HOLD or not who
             or os.environ.get("T64_SC64_SESSION_ACTIVE") or os.environ.get("T64_LEASE_PRIORITY")):
         raise ValueError("expected Mac operator checkout, hold and fresh named reservation")
