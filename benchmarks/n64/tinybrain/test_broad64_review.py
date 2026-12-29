@@ -122,6 +122,16 @@ class Broad64Test(unittest.TestCase):
                                  labels="answer-and-eos", passes=1, seed=181218)
         state.update(reply_updates=1033, parent_result="original")
         check_lean(name+"-qa2", raw, inputs)
+        short = dict(raw, checkpoint=dict(state, reply_updates=325),
+                     adaptation=dict(raw["adaptation"], turns=2596, targets=34204, updates=325,
+                                     max_reply_including_eos=24))
+        check_lean(name+"-short", short, inputs)
+        with self.assertRaises(ValueError):
+            check_lean(name+"-short", raw, inputs)
+        with self.assertRaises(ValueError):
+            check_lean(name+"-qa2", short, inputs)
+        with self.assertRaises(ValueError):
+            check_lean(name+"-short", dict(short, checkpoint=dict(short["checkpoint"], parent_result="other")), inputs)
         with self.assertRaises(ValueError):
             check_lean(name, raw, inputs)
         with self.assertRaises(ValueError):
