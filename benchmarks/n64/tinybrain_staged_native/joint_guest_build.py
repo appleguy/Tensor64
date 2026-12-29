@@ -107,6 +107,9 @@ def options(parser):
     parser.add_argument("--abi", type=Path, required=True)
     parser.add_argument("--model-bounds", action="store_true")
     parser.add_argument("--model-description", type=Path)
+    precision = parser.add_mutually_exclusive_group()
+    precision.add_argument("--precision-plan", type=Path)
+    precision.add_argument("--precision-scout", action="store_true")
     parser.add_argument("--actions", type=Path, required=True)
     parser.add_argument("--head-grants", type=int, choices=(1, 2), required=True)
     parser.add_argument("--placement", type=Path)
@@ -136,6 +139,17 @@ def main():
         cfg = configuration(args)
         adapt = partial(variant, **cfg)
         target = TARGET
+        precision_mode = args.precision_plan or args.precision_scout
+        if precision_mode:
+            if args.head_grants!=2 or args.homes:
+                parser.error("precision requires two landing slots and a fresh linked envelope")
+            import joint_precision_v8 as precision
+            attention_source = (args.attention_actions.read_text()
+                                if args.attention_arm=="early" and args.attention_actions else None)
+            position = (precision.load(args.precision_plan,cfg["actions"],attention_source)
+                        if args.precision_plan else None)
+            if position:
+                cfg["actions"] = precision.action_source(cfg["actions"],position.actions)
         state = ()
         if args.placement:
             from joint_placement_v8 import TARGET as target
@@ -201,6 +215,8 @@ def main():
                 parser.error("attention pair requires the b18 fixed placement and two shared head landings")
             import joint_attention_v8 as attention
             actions = args.attention_actions.read_text()
+            if precision_mode and position:
+                actions = precision.action_source(actions,position.q_actions,"jg_q_early")
             base_attention = adapt
             def adapt(unit, data):
                 return attention.apply(unit, base_attention(unit, data), actions, args.attention_arm)
@@ -232,7 +248,16 @@ def main():
             base_model = adapt
             def adapt(unit, data):
                 return bind_v8(unit, base_model(unit, data))
+        if precision_mode:
+            base_precision = adapt
+            def adapt(unit, data):
+                return precision.apply(unit,base_precision(unit,data),position)
+            target += "_precision"
+        build.NAME = target
         build.build(mixed=True, adapt=adapt)
+        if precision_mode:
+            nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
+            print("precision linked spans",precision.verify_link(nm,position))
         if args.attention_arm:
             nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
             spans = attention.verify_link(nm, args.attention_witness)

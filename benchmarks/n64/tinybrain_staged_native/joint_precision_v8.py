@@ -1,0 +1,130 @@
+"""Bind a checked joint head landing to the existing ordinary reader."""
+
+from dataclasses import dataclass
+import json
+import re
+
+from active_experts import REVISION
+from planned_resident_build import PACKED_HASH
+from resident_frequency_build import edit
+
+ARENA = "jp_landing_arena"
+LANDING = "hp_second"
+CAPACITY = 0x10000
+ALIGNMENT = 0x800
+MAX_OFFSET = 0x840
+EXTENT = CAPACITY + MAX_OFFSET
+ACTION_NAME = "jg_head_two"
+OPCODES = {"PI_ISSUE", "PI_JOIN_RESTORE", "USE", "RELEASE"}
+
+
+def stream(source, name):
+    pattern = r"(static const struct jg_action " + name + r"\[\]\s*=\s*\{)(.*?)(\n\};)"
+    match = re.search(pattern,source,re.S)
+    if not match:
+        raise ValueError(f"precision requires the warm {name} stream")
+    return match
+
+
+def actions_from(source, name):
+    match = stream(source,name)
+    rows = []
+    for request,op,cart,ram,flags in re.findall(
+            r"\{\s*(\d+),\s*JG_(\w+),\s*(\d+),\s*(\d+),\s*(\d+)\s*\}",match[2]):
+        if int(flags):
+            raise ValueError("unexpected head action flags")
+        rows.append((int(request),op,int(cart),int(ram)))
+    if len(rows)*2!=match[2].count("{")+match[2].count("}"):
+        raise ValueError("unexpected head action syntax")
+    return rows
+
+
+@dataclass(frozen=True)
+class Precision:
+    arena: tuple
+    landing: tuple
+    actions: tuple
+    q_actions: tuple
+
+    @property
+    def offset(self):
+        return self.landing[0]-self.arena[0]
+
+
+def load(path, source, attention):
+    doc = json.loads(path.read_text())
+    identity = doc.get("schema"),doc.get("model"),doc.get("image"),doc.get("status")
+    if identity!=("tick-precision-v1","V6",PACKED_HASH,"link_candidate") or doc.get("revision")!=REVISION:
+        raise ValueError("precision candidate must bind the V6 release and deployed packed image")
+    homes = doc["homes"]
+    if set(homes)!={ARENA,LANDING}:
+        raise ValueError("precision requires exactly the linked envelope and landing")
+    base,end = homes[ARENA]
+    start,stop = homes[LANDING]
+    if not (0x80000400<=base<=start<stop<=end<=0x80800000 and
+            base%ALIGNMENT==0 and end-base==EXTENT and
+            stop-start==CAPACITY and start%64==0 and
+            (base^ (end-1))>>20==0):
+        raise ValueError("precision landing exceeds the aligned same-bank envelope")
+    rows = tuple(map(tuple,doc["actions"]))
+    current = tuple(actions_from(source,ACTION_NAME))
+    # This first conversion isolates the home. Keep the verified action
+    # order and slot uses strictly equal in both linked arms.
+    if not current or rows!=current or any(r[1] not in OPCODES for r in rows):
+        raise ValueError("precision must reproduce the checked warm head action order")
+    q = tuple(map(tuple,doc.get("q_actions",())))
+    if q and (attention is None or q!=tuple(actions_from(attention,"jg_q_early"))):
+        raise ValueError("precision must reproduce the checked warm Q action order")
+    return Precision((base,end),(start,stop),rows,q)
+
+
+def action_source(source, rows, name=ACTION_NAME):
+    if not rows:
+        return source
+    match = stream(source,name)
+    body = "".join(f"\n    {{{req},JG_{op},{cart},{ram},0}}," for req,op,cart,ram in rows)
+    return source[:match.start(2)]+body+source[match.end(2):]
+
+
+def apply(unit, source, plan):
+    if unit.name!="native.c":
+        return source
+    offset = 0 if plan is None else plan.offset
+    return edit(source,"static _Alignas(64) uint8_t hp_second[65536];",f"""
+static _Alignas({ALIGNMENT}) uint8_t {ARENA}[{EXTENT}] __attribute__((used));
+extern uint8_t {LANDING}[{CAPACITY}];
+__asm__(".globl {LANDING}\\n"
+        ".type {LANDING}, @object\\n"
+        ".set {LANDING}, {ARENA} + {offset}\\n"
+        ".size {LANDING}, {CAPACITY}\\n");
+""")
+
+
+def symbols(nm):
+    result = {}
+    for line in nm.splitlines():
+        match = re.fullmatch(r"([0-9a-f]+) ([0-9a-f]+) [bBdD] (\w+)",line)
+        if match:
+            start,size,name = match.groups()
+            result[name] = (int(start,16),int(start,16)+int(size,16))
+    return result
+
+
+def verify_link(nm, plan):
+    found = symbols(nm)
+    arena,landing = found[ARENA], found[LANDING]
+    if plan is None:
+        if landing != (arena[0],arena[0]+CAPACITY):
+            raise ValueError("scout landing is outside its linked envelope")
+    elif (arena,landing)!=(plan.arena,plan.landing):
+        raise ValueError("linked precision envelope or landing differs from the checked candidate")
+    lo,hi = arena
+    if hi-lo!=EXTENT or lo%ALIGNMENT or (lo^(hi-1))>>20:
+        raise ValueError("linked precision envelope crosses its RDRAM bank")
+    for name,(start,end) in found.items():
+        if name not in (ARENA,LANDING) and lo<end and start<hi:
+            raise ValueError(f"linked precision envelope overlaps {name}")
+    return {name:[hex(p) for p in found[name]] for name in (ARENA,LANDING,"buffer")}
+
+
+# Author · packed-lowering · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1
