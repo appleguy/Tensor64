@@ -50,41 +50,53 @@ def units():
         yield unit.stem+'.o', src
 
 
-def evaluate(prompts, out):
+def evaluate(prompts, out, *, trace_hook=None):
     flags = '-std=c11 -O2 -fno-fast-math -ffp-contract=off -DTB_V8 -DTB_CONTEXT=128 ' \
             '-DTB_PACKED_GATE -DTB_PACKED_EXECUTOR -DTB_PK_HOST_TEST -DTB_PK_ENABLE_Q8 -DALL_ROLES'
     # Keep the original sector protocol and two in-place images. Each prompt
     # starts a fresh decoder process with its own buffers and KV.
     header, body = hp.reader().split('with subprocess.Popen',1)
+    # Trace records share stdout with sector requests. Drain both immediately
+    # so a large prefill cannot fill a separate undrained pipe.
+    if trace_hook:
+        body = body.replace("        off,n=map(int,line.split())", """        if line.startswith(b'@'):
+            trace.append(list(map(int,line[1:].split())))
+            continue
+        off,n=map(int,line.split())""")
     code = header + """
 import json, concurrent.futures
 def run_one(item):
     key, ids = item
+    trace = []
     with subprocess.Popen(['./panel',*map(str,ids)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE) as run:
 """ + '\n'.join('    '+line for line in body.splitlines()[1:-1]) + """
         result=run.stderr.read()
         if run.wait(): raise RuntimeError((key,result))
-        return key,list(map(int,result.split()))
+        row = key,list(map(int,result.split()))
+        return (*row,trace) if trace else row
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
     for result in pool.map(run_one, """ + repr(list(prompts.items())) + """):
         print(json.dumps(result),flush=True)
 """
     compile(code, '<panel>', 'exec')
     objs = []
-    hp.flux('mkdir',WORK,directory='/mnt/d/t64')
+    work = WORK + ('-routes' if trace_hook else '')
+    hp.flux('mkdir',work,directory='/mnt/d/t64')
     try:
         for obj, src in units():
+            if trace_hook and obj == 'tinybrain.o':
+                src = trace_hook(src)
             objs.append(obj)
-            hp.flux('env','TMPDIR='+WORK,'gcc',*flags.split(),'-pipe','-x','c','-c','-','-o',obj,
-                    data=src,directory=WORK)
-        hp.flux('env','TMPDIR='+WORK,'gcc',*objs,'-lm','-o','panel',directory=WORK)
-        subprocess.run(['fleet-ssh','-C',WORK,'flux','nice','-n','10','env',
+            hp.flux('env','TMPDIR='+work,'gcc',*flags.split(),'-pipe','-x','c','-c','-','-o',obj,
+                    data=src,directory=work)
+        hp.flux('env','TMPDIR='+work,'gcc',*objs,'-lm','-o','panel',directory=work)
+        return subprocess.run(['fleet-ssh','-C',work,'flux','nice','-n','10','env',
                         'PYTHONPATH=/home/tech/llama.cpp/gguf-py',hp.PY,'-B','-'],
-                       input=code,text=True,stdout=out,check=True)
+                       input=code,text=True,stdout=out,check=True).stdout
     finally:
-        hp.flux('rm','-f','--','panel',*objs,directory=WORK)
-        hp.flux('rmdir',WORK,directory='/mnt/d/t64')
+        hp.flux('rm','-f','--','panel',*objs,directory=work)
+        hp.flux('rmdir',work,directory='/mnt/d/t64')
 
 
 def read(path, prompts):
