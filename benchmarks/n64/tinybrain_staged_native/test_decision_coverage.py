@@ -22,7 +22,8 @@ class ObservedTraffic(unittest.TestCase):
                          terminal="SAVE_DMA_COMPLETE,DONE")
 
     def test_rolling_issue_cannot_be_relabeled(self):
-        from decision_coverage import observed, LOOKAHEAD_ROM
+        from decision_coverage import observed
+        from plan_observation import LOOKAHEAD_ROM
         self.capture["rom_zhash"] = LOOKAHEAD_ROM
         with self.assertRaises(ValueError):
             observed(self.doc, self.capture, self.idle)

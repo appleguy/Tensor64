@@ -5,6 +5,7 @@ the order actually issued. A hit reuses code and constants, not live output.
 The load ticks are diagnostic when the caller prices inclusive QSTRIP.
 """
 from pathlib import Path
+import subprocess
 
 Q4_ROLES = ("q", "k", "o", "gate", "up", "down_q4")
 FIXED = {"v": "q8", "down_q6": "q6"}
@@ -22,20 +23,60 @@ IMAGES = {
 CONSTANTS = {"q4": 16, "q4s": 16, "q6": 32, "strip": 32}
 
 
-def verify_link(sections, symbols, root):
+Q4S_ARTIFACTS = {
+    "q": (IMAGES["q4s"][3], "929282fec91d0be9bde4177e20d97d8c99c9eafdd797a388fc16afbc24151860"),
+    "qi": ("tinybrain-q4-issue-20261229/obj/q4i.bin",
+           "54fb37a6c9fa483e5139db6bf638974c54c4e39c89e6843e5e0354e8a107eaca"),
+}
+
+
+def q4s_choice(program):
+    variant = program.get("q4s_backing", "q")
+    if not isinstance(variant, str) or variant not in Q4S_ARTIFACTS:
+        raise ValueError("unknown Q4S backing")
+    digest = program.get("q4s_zhash")
+    if (variant == "qi" or "q4s_zhash" in program) and digest != Q4S_ARTIFACTS[variant][1]:
+        raise ValueError("incorrect Q4S backing hash")
+    return variant, digest
+
+
+def linked_image(sections, symbols, name):
+    size, pc, tag, _ = IMAGES[name]
+    prefix = "tb_pk_" + name
+    start = symbols[prefix + "_start"][0]
+    end = symbols[prefix + "_end"][0]
+    if start & 7 or end-start != size or not 0x80000000 <= start < end <= 0x80800000:
+        raise ValueError("invalid backing for " + name)
+    blobs = [data[start-addr:end-addr] for addr, length, data in sections.values()
+             if data is not None and addr <= start < end <= addr+length]
+    if len(blobs) != 1 or len(blobs[0]) != size:
+        raise ValueError("missing or ambiguous linked instructions for " + name)
+    return dict(start=start, end=end, pc=pc, tag=tag), blobs[0]
+
+
+def verify_q4s(sections, symbols, root, program):
+    variant, digest = q4s_choice(program)
+    found, embedded = linked_image(sections, symbols, "q4s")
+    donor = (Path(root) / Q4S_ARTIFACTS[variant][0]).read_bytes()
+    if donor != embedded:
+        raise ValueError("linked instructions differ for Q4S " + variant)
+    if digest is not None:
+        result = subprocess.check_output(["zhash", "-"], input=embedded).decode().split()
+        if not result or result[0] != digest:
+            raise ValueError("linked Q4S hash differs for " + variant)
+    return found
+
+
+def verify_link(sections, symbols, root, *, program=None):
     """Use joint_state_link.image on the SDK host. Compare embedded bytes in place."""
     result = {}
-    for name, (size, pc, tag, binary) in IMAGES.items():
-        prefix = "tb_pk_" + name
-        start = symbols[prefix + "_start"][0]
-        end = symbols[prefix + "_end"][0]
-        if start & 7 or end-start != size or not 0x80000000 <= start < end <= 0x80800000:
-            raise ValueError("invalid backing for " + name)
-        blobs = [data[start-addr:end-addr] for addr, length, data in sections.values()
-                 if data is not None and addr <= start < end <= addr+length]
-        if len(blobs) != 1 or blobs[0] != (Path(root) / binary).read_bytes():
-            raise ValueError("linked instructions differ for " + name)
-        result[name] = dict(start=start, end=end, pc=pc, tag=tag)
+    for name, (_, _, _, binary) in IMAGES.items():
+        if name == "q4s":
+            result[name] = verify_q4s(sections, symbols, root, program or {})
+        else:
+            result[name], embedded = linked_image(sections, symbols, name)
+            if embedded != (Path(root) / binary).read_bytes():
+                raise ValueError("linked instructions differ for " + name)
     for name, size in (("q4_constants", 16), ("q6_constants", 32)):
         base, length = symbols[name]
         if base & 7 or length != size:

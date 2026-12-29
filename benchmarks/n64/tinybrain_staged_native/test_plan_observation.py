@@ -52,6 +52,10 @@ class Observation(unittest.TestCase):
         active = "\n".join(rows) + "\n"
         result = observe.validate(active, rom_zhash=observe.LOOKAHEAD_ROM)
         self.assertEqual(result["phases"][1]["rpi"]["early"], 26 * 118)
+        qi = observe.validate(active, rom_zhash=observe.QI_ROM)
+        self.assertEqual(qi, dict(result, rom_zhash=observe.QI_ROM))
+        with self.assertRaises(ValueError):
+            observe.validate(serial, rom_zhash=observe.QI_ROM)
         with self.assertRaises(ValueError):
             observe.validate(serial, rom_zhash=observe.LOOKAHEAD_ROM)
         with self.assertRaises(ValueError):

@@ -431,6 +431,8 @@ def main(*, source_passes=(), link_checks=()):
                 return imem.apply(unit, base_imem(unit, data), imem_plan,
                                   strip_linked=args.rolling_cache_strip)
             target += "_imem"
+            if imem_plan.q4s_backing=="qi":
+                target += "_qi"
         if args.rolling_cache_strip or args.imem_plan:
             if not args.checked_lookup:
                 parser.error("new rolling cache and IMEM guests require --checked-lookup")
@@ -525,6 +527,8 @@ def main(*, source_passes=(), link_checks=()):
             if args.imem_plan and not args.mixed_link_scout and imem_plan.link is not None and imem_plan.link != backings:
                 raise ValueError("the linked IMEM backings differ from the bound plan")
             print("linked program backings", backings)
+            if args.imem_plan:
+                imem.verify_backing(imem_plan, build.remote, args.output, target)
         if precision_mode:
             nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
             linked = precision.verify_link(nm,None if args.mixed_link_scout else position,

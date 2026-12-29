@@ -1,8 +1,12 @@
 """Join post-handback counters with the live fill masks and selected program."""
 import re
 
+QI_ROM = "021d64243db437e1750df9f906bc6c27c8121139664a8372709038c094fc63ea"
 LOOKAHEAD_ROM = "1453bdca92785bbeabbcf834b4bcd3659551737d769d2e21b7c7f66819be33cb"
 OBSERVED_ROM = "b77c539bb27c010a0fdd49b6e049828844de568aae1376f609a27875e3389c7b"
+
+
+ROLLING_EARLY = {OBSERVED_ROM: False, LOOKAHEAD_ROM: True, QI_ROM: True}
 
 
 def _parse(line, kind, fields):
@@ -90,7 +94,7 @@ def _join(lines, events, decode, dense, experts):
 
 def validate(lines, *, physical=True, rom_zhash):
     """Streamed scorer for the measured build. No plan files required on the host."""
-    if rom_zhash not in (OBSERVED_ROM, LOOKAHEAD_ROM):
+    if rom_zhash not in ROLLING_EARLY:
         raise ValueError("TBDS observation requires the observed ROM")
     try:
         from tinybrain_joint_whole_v6_log import _split
@@ -101,7 +105,7 @@ def validate(lines, *, physical=True, rom_zhash):
     # These counts apply to this link only. Tests derive them from the selected
     # schedule and verify the streaming decoder against generic reconcile().
     return _join(lines, 17, lambda rows: _split(
-        rows, physical, rom_zhash, early_pi=rom_zhash == LOOKAHEAD_ROM),
+        rows, physical, rom_zhash, early_pi=ROLLING_EARLY[rom_zhash]),
                  (692, 581), dict.fromkeys(range(12), (28, 24)))
 
 

@@ -144,6 +144,29 @@ def _select(steps,profiles,args):
     return wp.seal(steps,profiles,**args)
 
 
+def _q4s_plan(source, options, out):
+    """Bind a single image for all tag-8 calls. Preserve the calibrated role mask."""
+    document = read(source)
+    plan = document.get("program",document)
+    initial,_ = pages.q4s_choice(plan)  # Validate even if a new image was requested.
+    name = options.get("q4s_backing",initial)
+    if not isinstance(name,str) or name not in pages.Q4S_ARTIFACTS:
+        raise ValueError("invalid Q4S selection")
+    if name=="qi" and not plan["q4s_mask"]:
+        raise ValueError("no Q4S roles selected")
+    digest = pages.Q4S_ARTIFACTS[name][1]
+    if options.get("q4s_zhash",digest)!=digest:
+        raise ValueError("Q4S option and catalog disagree")
+    identity = dict(q4s_backing=name,q4s_zhash=digest)
+    if ("q4s_backing" in options or "q4s_zhash" in options) and (
+            any(plan.get(k)!=v for k,v in identity.items())):
+        plan.update(identity)
+        source = out/"selected-program.json"
+        v6.save(source,document)
+    identity["q4s_zhash"] = plan.get("q4s_zhash")
+    return source,plan["q4s_mask"],identity
+
+
 def produce(*, inputs, link, timed, lane, score, out, options):
     """Return (planner_build input paths, JSON audit). Only the link envelope is mutable."""
     import joint_placement_v8 as placement
@@ -159,7 +182,11 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     doc = v6.v.desc.load_description(files["model-description"])
     if inputs.description!=doc or inputs.landing_count!=2:
         raise ValueError("requires the mixed two-landing model and matching catalog")
+    out.mkdir(parents=True,exist_ok=True)
+    files["imem-plan"],program_mask,q4s = _q4s_plan(files["imem-plan"],opts,out)
     program = imem.load(files["imem-plan"],doc)
+    if (program.q4s_backing,program.q4s_zhash)!=(q4s["q4s_backing"],q4s["q4s_zhash"]):
+        raise ValueError("reader did not bind the selected Q4S image")
     backings = {k:list(v) for k,v in imem.verify_symbols(link.read_text()).items()}
     if program.link!=backings or session.load(files["session-plan"],doc)["lifetime"]!="handback":
         raise ValueError("different linked program or controller lifecycle")
@@ -172,11 +199,10 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     if seconds<0 or type(opts.get("lock",False))!=bool:
         raise ValueError("invalid selector settings")
     mask,clocks = v6.calibrated(timed)
-    if mask!=read(files["imem-plan"]).get("program",read(files["imem-plan"]))["q4s_mask"]:
+    if mask!=program_mask:
         raise ValueError("mismatched calibrated kernel selection")
     base, = read(score)["baseline"]["captures"].values()
     nm = v6.hv.pv.link(link)
-    out.mkdir(parents=True,exist_ok=True)
     docs = _dense(inp,link,timed,lane,clocks,seconds)
     dense = docs["decision_waves"]
     layout = dense["layout"]
@@ -239,6 +265,7 @@ def produce(*, inputs, link, timed, lane, score, out, options):
                    relink=tuple(layout[1])!=nm["hp_second"],position=position)
     # Occupancy is unknown before prefill. Keep capacity sensitivity separate.
     details.update(placement_rule=rule,expert_split=enabled,ring_issue=opts.get("ring_issue","auto"),**expert)
+    details.update(q4s, q4s_price_basis="q")
     return {k:v.resolve() for k,v in files.items()},details
 
 

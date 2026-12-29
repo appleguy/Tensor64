@@ -6,8 +6,11 @@ from pathlib import Path
 import re
 
 from down_pages_build import strip_unit
-from linked_pages_v8 import FIXED, IMAGES, Q4_ROLES, dmem, replay
+from linked_pages_v8 import FIXED, IMAGES, Q4_ROLES, Q4S_ARTIFACTS, dmem, q4s_choice, replay
+
 from resident_frequency_build import edit
+
+BUILD_ROOT = "/Volumes/NVM/T64-build"
 
 HERE = Path(__file__).resolve().parent
 IDS = dict(q4=1, q6=2, strip=3, q8=4, head=5, q4s=8)
@@ -51,6 +54,8 @@ def verify_symbols(nm):
 class Binding:
     pages: tuple
     link: dict | None
+    q4s_backing: str = "q"
+    q4s_zhash: str | None = None
 
 
 def deployed_epochs(description):
@@ -69,6 +74,7 @@ def load(path, description):
     doc = json.loads(path.read_text())
     if "program" in doc:
         doc = doc["program"]
+    backing, digest = q4s_choice(doc)
     mask = doc["q4s_mask"]
     epochs = tuple(tuple(tuple(row) for row in epoch) for epoch in doc["epochs"])
     if epochs != tuple(deployed_epochs(description)):
@@ -102,7 +108,19 @@ def load(path, description):
         dmem(chosen[role], 512 if role.startswith("down_") else 768)
     dmem("strip",768)
     dmem("head",832)
-    return Binding(tuple(chosen[r] for r in ROLES[:-1]), link)
+    return Binding(tuple(chosen[r] for r in ROLES[:-1]), link, backing, digest)
+
+
+def verify_backing(binding, remote, folder, target):
+    if binding.q4s_zhash is None:
+        return
+    program = dict(q4s_backing=binding.q4s_backing, q4s_zhash=binding.q4s_zhash)
+    elf_reader = (HERE/"joint_state_link.py").read_text().split("\ndef main(", 1)[0]
+    check = (HERE/"linked_pages_v8.py").read_text() + "\n" + elf_reader
+    check += (f"\nprint(verify_q4s(*image('.', {target!r}), {BUILD_ROOT!r}, {program!r}))\n")
+    print("linked Q4S backing", binding.q4s_backing,
+          remote("python3", "-B", "-", directory=folder, data=check, capture=True).strip())
+
 
 
 def role_bind(data):
@@ -183,6 +201,11 @@ def apply(unit, data, binding, *, strip_linked):
         return native(data,binding)
     if not strip_linked:
         data = strip_unit(unit,data,"scale")
+    if unit.name=="embed.S" and binding.q4s_backing=="qi":
+        donor = Path(BUILD_ROOT)/Q4S_ARTIFACTS["q"][0]
+        chosen = Path(BUILD_ROOT)/Q4S_ARTIFACTS["qi"][0]
+        data = edit(data, f'#define TB_PK_Q4S_BIN "{donor}"',
+                          f'#define TB_PK_Q4S_BIN "{chosen}"')
     if unit.name=="packed_kernels.c":
         return kernel(data)
     return data
