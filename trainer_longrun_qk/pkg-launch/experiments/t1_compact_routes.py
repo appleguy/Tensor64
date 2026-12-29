@@ -1,4 +1,4 @@
-"""Score the 12,288 T1 parent or its short-answer child with two tied tables."""
+"""Score the 12,288 T1 parent or either short-answer child with two tied tables."""
 import argparse
 from contextlib import ExitStack
 import json
@@ -14,14 +14,19 @@ CODEC = "e2be5ae6c488bf77acd68ab2444f4aec21b8ea840e602a7fdd9346b4d44b0ef0"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
 SAVED = "16e6ce130c39d5d7356d13caadd3fcea574b0cd078f0cfcd868866d8ab83b023"
 SHORT_SAVED = "c57b52eb646881d004e07a3ec95cd98011667a9716e0fce7d01f2d0e69132bea"
+COMPARATORS = {
+    "control": SAVED,
+    "short": SHORT_SAVED,
+    "short-kd": "b25cb1479fb26eb60d5f78bee7d18b8b328619a996fabeb5ae6f0c7bed1210fa",
+}
 
 
-def short_weights(child, parent, saved):
+def short_weights(child, parent, saved, arm="short"):
     recipe = child["adaptation"]
     if (child["parent"] != parent or saved["comparator_zhash"] != SAVED
             or json.loads(json.dumps(recipe)) != saved["adaptation"]
-            or recipe["arm"] != "short" or recipe["updates"] != 325):
-        raise ValueError("Short child must match the 1331 answer run and 1323 parent")
+            or recipe["arm"] != arm or recipe["updates"] != 325):
+        raise ValueError(f"{arm} child must match its saved answer run and 1323 parent")
     return child["model"]
 
 
@@ -113,13 +118,13 @@ def main():
     for key in ("base", "engine", "codec", "checkpoint", "saved", "output", "tokenizer", "prompts", "ggml"):
         parser.add_argument("--" + key, required=True, type=Path)
     parser.add_argument("--step", type=int, choices=[12288], required=True)
-    parser.add_argument("--arm", choices=["control", "short"], required=True)
+    parser.add_argument("--arm", choices=COMPARATORS, required=True)
     parser.add_argument("--adapted", type=Path)
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
-    if (args.arm == "short") != (args.adapted is not None):
-        parser.error("Only the short arm requires --adapted")
+    if (args.arm != "control") != (args.adapted is not None):
+        parser.error("Supply --adapted only for short and short-kd, where it is required")
     if args.device != ("cpu" if args.preflight else "cuda") or args.output.exists():
         parser.error("Use CPU for preflight, CUDA for scoring and a fresh output directory")
 
@@ -134,7 +139,8 @@ def main():
     engine = weights["load_source"](args.engine, base["ENGINE"], "engine")
     tok = Tokenizer.from_str(base["checked"](args.tokenizer.read_bytes(), base["PYRA"]).decode())
     prompts = base["render"](args.prompts.read_bytes(), tok)
-    saved = json.loads(base["checked"](args.saved.read_bytes(), SHORT_SAVED if args.adapted else SAVED))
+    comparator = COMPARATORS[args.arm]
+    saved = json.loads(base["checked"](args.saved.read_bytes(), comparator))
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True, mmap=True)
     identity = base["checkpoint_identity"](state)
     if (identity != saved["checkpoint"] or identity["step"] != args.step
@@ -148,7 +154,7 @@ def main():
                       engine=base["ENGINE"], tokenizer=base["PYRA"], checkpoint=str(args.checkpoint))
         del state
         child = torch.load(args.adapted, map_location="cpu", weights_only=True, mmap=True)
-        model.load_state_dict(short_weights(child, parent, saved), strict=True)
+        model.load_state_dict(short_weights(child, parent, saved, args.arm), strict=True)
         del child
     else:
         model.load_state_dict(state["model"], strict=True)
@@ -175,7 +181,7 @@ def main():
                       policy=saved["policy"], quantization=quant, compact_tied=kind.replace("_k", "_K"),
                       quant_seconds=quant_seconds, decode_seconds=time.monotonic()-start)
         if args.adapted:
-            result.update(adaptation=saved["adaptation"], comparator_zhash=SHORT_SAVED)
+            result.update(adaptation=saved["adaptation"], comparator_zhash=comparator)
         with (args.output / f"{kind}-tied.json").open("x") as f:
             json.dump(result, f, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         print(kind, result["generated"], result["route_changed_rows"], flush=True)

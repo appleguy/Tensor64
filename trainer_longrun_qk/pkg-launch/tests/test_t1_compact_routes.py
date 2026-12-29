@@ -5,6 +5,18 @@ from experiments.t1_compact_routes import Routes, SAVED, short_weights
 
 
 class TestRoutes(unittest.TestCase):
+    def test_teacher_requires_its_own_arm_and_recipe(self):
+        parent = {"step": 12288}
+        recipe = dict(arm="short-kd", updates=325, teacher={"weight": 0.3})
+        child = dict(parent=parent, adaptation=recipe, model={"weight": 1})
+        saved = dict(adaptation=recipe, comparator_zhash=SAVED)
+        self.assertIs(short_weights(child, parent, saved, "short-kd"), child["model"])
+        with self.assertRaises(ValueError):
+            short_weights(child, parent, saved, "short")
+        with self.assertRaises(ValueError):
+            other = dict(recipe, teacher={"weight": 0.5})
+            short_weights(dict(child, adaptation=other), parent, saved, "short-kd")
+
     def test_short_child_matches_parent_and_saved_adaptation(self):
         parent = {"step": 12288}
         recipe = dict(arm="short", updates=325, betas=(0.9, 0.95))
