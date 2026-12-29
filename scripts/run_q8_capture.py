@@ -387,6 +387,9 @@ class Wire:
                     return logs.verify(fixture, self.text)
                 if fixture in logs.ANSWER_ENDS and row.startswith(logs.ANSWER_ENDS[fixture].encode()):
                     return sd_answer(self.text, fixture)
+                if fixture == "tinybrain-affine-usb" and row.startswith(b"TBAQ,END,"):
+                    # This fixture reports SP idle after its case summary.
+                    continue
                 if row.startswith((b"Q8,END,", b"Q8_SELECT,END,", b"Q8PI,END,",
                                    b"T64INV,END,", b"T64INV,FAIL,", b"TBA,END,", b"TBA,FAIL,",
                                    b"TBAF,END,", b"TBAF,FAIL,", b"TBAQ,END,", b"TBAQ,FAIL,",

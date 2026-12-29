@@ -1808,6 +1808,17 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
 
 
 class Transport(unittest.TestCase):
+    def test_affine_usb_waits_for_idle_after_end(self):
+        wire = runner.Wire(None, io.BytesIO())
+        wire.text.extend(b"TBAQ,END,cases=24,bad=0\n")
+        def receive_idle(_deadline):
+            wire.text.extend(b"TBAQ,IDLE,sp=0x00000003,idle=1,bad=0\n")
+        with patch.object(wire, "frame", side_effect=receive_idle) as frame, \
+                patch.object(runner.logs, "verify", return_value={"ok": True}) as verify:
+            self.assertEqual(wire.result("tinybrain-affine-usb", 100), {"ok": True})
+            frame.assert_called_once()
+            self.assertIn(b"TBAQ,IDLE,", verify.call_args.args[1])
+
     def test_long_range_trace_budget_only_credits_live_progress(self):
         wire = runner.Wire(None, io.BytesIO(), "sd-range")
         wire.listening = True
