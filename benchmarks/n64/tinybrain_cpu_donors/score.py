@@ -12,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-expert": "36c3b380fb93f9486f48083ec2b46cbef3ddf514ccd2c7f01b94005fdd7c5f69",
     "sync-swiglu": "f28d75d2811f8417c19ad18ee66fcfa079719b3b05be68a38fdeb204b46f2c16",
     "sync-down": "64876a66d597938fbd828fa2c59b6569da9b582c69f865b38fe7c56e9360621b",
     "sync-value": "eb6d9589dc086f7e89cb8beb3044f383b07a8bda3a698fb4db47ff170c4bd258",
@@ -219,6 +220,41 @@ def swiglu():
     return dict(captures={"sync-swiglu":c}, hz=HZ, arms=rows, metrics=metrics,
                 unknown=["launch to observed halt vs SP busy", "reload inside down projection",
                          "PI contention absent", "model frequency of rejection and quality effect"])
+
+
+def sync_expert():
+    c = capture("sync-expert")
+    runs = c["result"]["runs"]
+    arms, metrics = compare(runs,"cpu","rsp")
+    for arm,run in zip(arms,runs,strict=True):
+        a, bands, f = run["activation"], run["bands"], arm["foreground"]
+        extra = dict(prepare=run["ready"], gate_drain=a["gate_end"]-a["gate_drain"],
+                     activation=a["activated"]-a["act"], down_prepare=a["down"]-a["activated"])
+        f["other"] -= sum(extra.values())
+        f.update(extra)
+        if min(f.values())<0 or sum(f.values())!=arm["wall"]:
+            raise ValueError("selected expert attribution")
+        details = dict(**extra, other=f["other"], first_down=bands[16]["leave"]-bands[16]["enter"],
+                       through_gate=a["gate_end"], act_to_ready=a["down"]-a["act"],
+                       after_ready=run["end"]-a["down"], post_to_idle=sum(b["idle"]-b["post"] for b in bands))
+        for name,group in (("gate",bands[:8]),("up",bands[8:16]),("down",bands[16:])):
+            for key,start,stop in (("project","enter","leave"), ("cache","prep","issue"),
+                                   ("post_to_idle","post","idle")):
+                details[name+"_"+key] = sum(b[stop]-b[start] for b in group)
+        arm["details"] = details
+        arm.pop("post_project_busy")
+    for label,ids in (("cpu",(0,3)),("rsp",(1,2))):
+        del metrics[label+"_post_project_busy"]
+        for key in arms[0]["details"]:
+            metrics[label+"_"+key] = mean(arms[i]["details"][key] for i in ids)
+    for key in arms[0]["details"]:
+        metrics["saved_"+key] = metrics["cpu_"+key]-metrics["rsp_"+key]
+    metrics["valid_bytes"] = 16*28416+12*26880
+    metrics["changed_outputs"] = runs[1]["activation"]["diff"]
+    metrics["max_abs"] = struct.unpack(">f",struct.pack(">I",runs[1]["activation"]["peak"]))[0]
+    return dict(captures={"sync-expert":c}, hz=HZ, arms=arms, metrics=metrics,
+                unknown=["PI wire edge", "SP wait and image loads inside activation and projection",
+                         "lookup and dispatch split", "RDRAM arbitration", "model quality"])
 
 
 def pipeline():
@@ -533,6 +569,7 @@ if __name__ == "__main__":
                 "sync-value": sync_value,
                 "sync-down": lambda: synchronous("sync-down"),
                 "sync-swiglu": swiglu,
+                "sync-expert": sync_expert,
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
                 "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True),
                 "expert": lambda: control("expert"), "expert-half": lambda: control("expert-half"),
