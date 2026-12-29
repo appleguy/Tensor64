@@ -84,6 +84,7 @@ SOURCES = {
     "tinybrain_sd_trace_log": "scripts/tinybrain_sd_trace_log.py",
     "tinybrain_token_trace_log": "scripts/tinybrain_token_trace_log.py",
     "v6_grouped_checkpoint_log": "benchmarks/n64/v6_grouped_checkpoint/check_receipt.py",
+    "v6_output_checkpoint_log": "benchmarks/n64/v6_grouped_checkpoint/output/v6_output_checkpoint_log.py",
     "tinybrain_pi_tight_log": "benchmarks/n64/tinybrain_pi_tight/check_receipt.py",
     "tinybrain_affine_usb_log": "benchmarks/n64/tinybrain_affine_usb/validate_receipt.py",
     "q8_window_log": "scripts/q8_window_log.py",
