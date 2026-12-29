@@ -22,7 +22,7 @@ def validate(lines, *, physical=True, active):
     return validate_attention(lines, physical=physical, active=active, tag=tag, build=build)
 
 
-def validate_attention(lines, *, physical, active, tag, build, listed=False):
+def validate_attention(lines, *, physical, active, tag, build, listed=False, landings=2):
     """Validate a primary-placement guest with the registered attention schedule."""
     if isinstance(lines, str):
         lines = lines.splitlines()
@@ -33,7 +33,7 @@ def validate_attention(lines, *, physical, active, tag, build, listed=False):
             or not rows[end].startswith(f"{tag},IDS,")):
         raise ValueError(f"{tag} needs ATPI rows between JOINT and IDS")
     result = validate_placed(rows[:first]+rows[end:], physical=physical, tag=tag, build=build,
-                             pin=PLACE_PIN, exchange=(), listed=listed)
+                             pin=PLACE_PIN, exchange=(), listed=listed, head_grants=landings)
     phases = result["phases"][1:]
     if end-first != len(phases):
         raise ValueError(f"{tag} missing or extra ATPI phase")
@@ -49,8 +49,10 @@ def validate_attention(lines, *, physical, active, tag, build, listed=False):
         # The cold fill path remains in OP3 and contributes no ATPI actions.
         hits = resident["hits"]
         matrices = 48 if i > 1 else 0
-        expected = (i, matrices, hits, hits-matrices if active else 0, hits, hits,
-                    hits, hits//2, hits//2, resident["hit_bytes"])
+        alternate = hits//2 if landings == 2 else 0
+        overlap = hits-matrices if active and landings == 2 else 0
+        expected = (i, matrices, hits, overlap, hits, hits, hits,
+                    hits-alternate, alternate, resident["hit_bytes"])
         if values[:-2] != expected or op["reads"] != 384 or op["copy"]:
             raise ValueError(f"{tag} phase {i} attention schedule or demand mismatch")
         wait, span = values[-2:]

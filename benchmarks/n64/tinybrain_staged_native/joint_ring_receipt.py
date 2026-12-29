@@ -43,7 +43,7 @@ def validate_pi(lines, *, physical=True, active=True):
     return _validate(lines, physical, "TBR1" if active else "TBR0", "54425250", True, active)
 
 
-def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=False):
+def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=False, landings=2):
     if isinstance(lines,str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -54,7 +54,7 @@ def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=F
     if not 2 < start < end or not rows[start-1].startswith(tag+",ATPI,"):
         raise ValueError(f"{tag} needs RING after ATPI")
     result = validate_attention(rows[2:start]+rows[end:], physical=physical, active=True,
-                                tag=tag, build=tag.lower()+"29", listed=True)
+                                tag=tag, build=tag.lower()+"29", listed=True, landings=landings)
     phases = result["phases"][1:]
     stride = 1 if early_pi is None else 2
     if end-start != stride*len(phases):
@@ -89,19 +89,20 @@ def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=F
             raise ValueError(f"{tag} phase {p['i']} LIST accounting mismatch")
         p["ring"] = dict(zip(FIELDS,values),session_lengths=lengths)
         if early_pi is not None:
-            _check_pi(tag,p,rows[j+1],early_pi)
+            _check_pi(tag,p,rows[j+1],early_pi,landings)
     return result
 
 
-def _check_pi(tag,p,row,active):
+def _check_pi(tag,p,row,active,landings=2):
     m = PI_ROW.fullmatch(row[5:]) if row.startswith(tag+",") else None
     if not m:
         raise ValueError(f"{tag} malformed RPI")
     values = tuple(map(int,m.groups()))
     n = p["ring"]["posted"]
-    # Each bypass batch alternates two landings, restarting at the down cut.
+    # Two-grant batches restart at the down cut. Single-grant PI stays serial.
+    alternate = n//2 if landings == 2 else 0
     early = 26*(n//28) if active else 0
-    if values[:4] != (p["i"],n//2,n//2,early):
+    if values[:4] != (p["i"],n-alternate,alternate,early):
         raise ValueError(f"{tag} phase {p['i']} PI schedule mismatch")
     use,release,join,span,wait,ready = values[4:]
     # Only non-prefetched transfers can reach join without a preceding sample.

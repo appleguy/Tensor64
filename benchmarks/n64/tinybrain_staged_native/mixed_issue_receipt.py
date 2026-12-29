@@ -34,12 +34,18 @@ def _read(rows, name):
     return data
 
 
-def _cache(p):
+def _cache(p, landings=2):
     """Count previous occupants. Scratch invalidates only the primary history."""
     i = p["i"]
     if not i:
         return [(0,)*7, (0,)*7]
     exp = p["resident_expert"]
+    if landings == 1:
+        # Native scratch clears the previous shape after each layer's O and
+        # last down, and before the first projection. No secondary carry.
+        primary = (25, 16*p["mix"]["batches"]+336-12,
+                   p["projection"]["d4"]-6, p["projection"]["d6"]-6, 48, 307, 0)
+        return [primary, (0,)*7]
     # Cold fills stay on primary. All bypass and warm hits alternate.
     halves = [0, 0]
     for layer, (used, fill) in enumerate(zip(exp["used"], exp["fill"])):
@@ -59,9 +65,9 @@ def _cache(p):
     return [primary, secondary]
 
 
-def _traffic(p):
+def _traffic(p, landings=2):
     secondary = size = 0
-    if p["i"]:
+    if p["i"] and landings == 2:
         e = p["resident_expert"]
         secondary = (e["hits"]+e["bypass"])//2
         size = (e["hit_bytes"]+e["bypass_bytes"])//2
@@ -124,11 +130,11 @@ def _program(waves, prefill):
     return counts, drains, f"{digest:08x}"
 
 
-def _bind(result, rows, active):
+def _bind(result, rows, active, *, landings=2):
     phases = result["phases"]
     for p in phases:
         p["dcache"] = []
-        for slot, (calls, size) in enumerate(_traffic(p)):
+        for slot, (calls, size) in enumerate(_traffic(p, landings)):
             b = _read(rows, "DCACHE")
             if ((b["i"], b["slot"], b["calls"], b["bytes"]) != (p["i"], slot, calls, size)
                     or (not calls and b["ticks"]) or (slot == 2 and b["indexed"])):
@@ -138,7 +144,7 @@ def _bind(result, rows, active):
             raise ValueError("DCACHE phase clocks")
     for p in phases:
         p["scale"] = []
-        for slot, counts in enumerate(_cache(p)):
+        for slot, counts in enumerate(_cache(p, landings)):
             s = _read(rows, "SCALE")
             b = p["dcache"][slot]
             if (tuple(s.values()) != (p["i"], slot, *counts) or
@@ -168,8 +174,9 @@ def _bind(result, rows, active):
         n = sum(hits)
         half = sum(hits[j] for j in HALF)
         total = 28*n
+        alternate = 14*n if landings == 2 else 0
         expected = (p["i"], total, 26*n if active else 0, total, total, total,
-                    14*n, 14*n, exp["hit_bytes"], 16*n, 12*(n-half), 12*half)
+                    total-alternate, alternate, exp["hit_bytes"], 16*n, 12*(n-half), 12*half)
         if tuple(x.values()) != expected:
             raise ValueError("XPI resident schedule")
         p["xpi"] = x
