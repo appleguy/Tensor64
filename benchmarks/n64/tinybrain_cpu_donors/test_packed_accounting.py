@@ -1,0 +1,64 @@
+"""Synthetic foreground clocks. Keep overlapping claims out of wall sums."""
+import unittest
+from unittest.mock import patch
+
+if __package__:
+    from . import score
+else:
+    import score
+
+
+def example(deferred):
+    # Both arms have exactly equal wall. Moving the first scan makes the
+    # second PI poll longer, and the last scan stays outside its projection.
+    return dict(pipe=1, deferred=deferred, drain=132, end=135, bands=[
+        dict(prep=1, issue=3, post=4, first=5, last=35, idle=40, join=42,
+             enter=49, leave=67, release=68,
+             scan=dict(lo=103, hi=110) if deferred else dict(lo=69, hi=76)),
+        dict(prep=43, issue=45, post=46, first=47, last=95, idle=98, join=99,
+             enter=100, leave=120, release=121, scan=dict(lo=123, hi=130)),
+    ])
+
+
+class TestAccounting(unittest.TestCase):
+    def test_serial_and_deferred_conserve_wall(self):
+        serial, early = [score.scan_arm(example(x)) for x in (False, True)]
+        for arm in (serial, early):
+            m = arm["foreground"]
+            self.assertEqual(sum(m.values()), 135)
+            self.assertEqual(m["scan_prior"], 7)
+            self.assertEqual(m["scan_final"], 7)
+            self.assertEqual(m["poll"], sum(w["blocked"] for w in arm["waits"]))
+        self.assertEqual(early["follow_poll"]-serial["follow_poll"], 8)
+        self.assertEqual(serial["foreground"]["project"]-early["foreground"]["project"], 7)
+        self.assertEqual(serial["project_inclusive"], early["project_inclusive"])
+        self.assertEqual(serial["prior_outside_project"], 7)
+        self.assertEqual(early["prior_outside_project"], 0)
+
+    def test_gate_reissue_gap_includes_work_once(self):
+        runs = []
+        for mode in (0, 1, 2, 3, 3, 2, 1, 0):
+            first = dict(issue=5, post=6, first=7, last=40, idle=42, join=43,
+                         enter=44, leave=55, release=56)
+            second = dict(issue=44, post=45, first=46, last=79, idle=80, join=81,
+                          enter=82, leave=93, release=94)
+            if mode == 1:
+                first.update(enter=82, leave=88, release=89)
+                second.update(enter=90)
+            elif mode == 2:
+                second.update(issue=57, post=58, first=59)
+            elif mode == 3:
+                first.update(enter=47)
+            runs.append(dict(mode=mode, parts=[first, second] if mode else [first],
+                             prep=1, ready=4, drain=95 if mode else 57, end=97 if mode else 59))
+        with patch.object(score, "capture", return_value={"result": {"runs": runs}}):
+            m = score.gate()["metrics"]
+        self.assertEqual(m["serial_join_to_reissue"], 14)
+        self.assertEqual(m["early_join_to_reissue"], 1)
+        self.assertEqual(m["early_poll"], 35+24)
+        self.assertEqual(m["early_busy_after_gate"], 1)
+        self.assertEqual(m["serial_minus_early_wall"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
