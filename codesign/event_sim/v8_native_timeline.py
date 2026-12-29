@@ -192,6 +192,10 @@ def token_timeline(aggregate, capture):
     for phase in phases:
         phase["exclusive_count"] = dict(by_phase[f"phase:{phase['id']}"])
     staged = bytes_by_rail["staged"]
+    bracket_rates = {}
+    for label, rail in (("sd_window", "staged"), ("pi_window", "staged"), ("sdk_call", "sdk")):
+        clocks = sum(n for key, n in bins.items() if label in key.split("+"))
+        bracket_rates[label] = bytes_by_rail[rail] * hz / clocks if clocks else None
     out = dict(
         schema="tick-native-decode-resource-timeline-v1", hz=hz, decision=stamp,
         r3_control=control, instrumented_callback_meter=meter, sense=trace["sense"],
@@ -201,6 +205,15 @@ def token_timeline(aggregate, capture):
         },
         outside_core_count=dict(by_phase["outside_core"]),
         bytes_by_rail=dict(bytes_by_rail), calls_by_rail=dict(calls_by_rail),
+        bracket_bytes_per_second=bracket_rates,
+        attribution_scope={
+            "exclusive_count": "Combinations of observed brackets, not a breakdown of backend occupancy.",
+            "unmarked": "No included bracket; may contain useful compute, synchronization, or other work.",
+            "cart_lease_and_rdram_lease": "Gross lease occupation across requests; not elapsed.",
+            "progress_and_tail": "Guest host accounting; may nest in observed brackets.",
+            "sdk_call": "Opaque combined SDK bracket; no inner SD/PI samples.",
+            "joint_profile6": "Separate disjoint-stream physical donor; not measured stock token service.",
+        },
         staged_payload_floors=rate_cases(staged, staged, hz),
         modeled_48_mib_residency={
             "conditional_grant": [0x00800000, 0x03800000], "scratch_pages": 2,
