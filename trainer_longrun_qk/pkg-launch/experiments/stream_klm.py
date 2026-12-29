@@ -42,6 +42,8 @@ MEMORY = {
     "pkm-507-next": ("engram-memrun-20261224/rows/mem", 262144),
     "pkm-507-264192": ("engram-memrun-20261224/rows/mem", 264192),
     "pkm-507-266240": ("engram-memrun-20261224/rows/mem", 266240),
+    "pkm-507-values-264192": ("engram-memrun-20261224/rows/mem/pkm-value-lr15625", 264192),
+    "pkm-507-values-266240": ("engram-memrun-20261224/rows/mem/pkm-value-lr15625", 266240),
     "pkm-507-294912": ("engram-memrun-20261224/rows/mem", 294912),
     "pkm-p1c": ("p1c-trial-20261226/p1c", 32768),
 }
@@ -140,6 +142,9 @@ def validate(arm, step, expected, receipt, state):
         family = memory_family(arm)
         if family == "mem":
             data = MEMORY_DATA
+            value_mult = 0.15625 if arm.startswith("pkm-507-values-") else None
+            if any(x.get("pkm_values_lr_mult") != value_mult for x in (receipt, state)):
+                raise ValueError("Wrong 507 semantic value learning rate")
         if (state["run_id"] != MEMORY_RUNS[family]
                 or tuple(state["model"]["pkm.values"].shape) != (262144, 510)
                 or state["env"].get("T64_PKM") != "512"):

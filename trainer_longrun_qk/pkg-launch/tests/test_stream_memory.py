@@ -51,6 +51,8 @@ class MemoryCheckpoints(unittest.TestCase):
     def test_checkpoint_identity(self):
         for step in (264192, 266240):
             self.assertEqual(MEMORY[f"pkm-507-{step}"], (MEMORY["pkm-507"][0], step))
+            self.assertEqual(MEMORY[f"pkm-507-values-{step}"],
+                             (MEMORY["pkm-507"][0] + "/pkm-value-lr15625", step))
         self.assertEqual(MEMORY["pkm-507-294912"], (MEMORY["pkm-507"][0], 294912))
         for arm, (_, step) in MEMORY.items():
             family = memory_family(arm)
@@ -61,6 +63,12 @@ class MemoryCheckpoints(unittest.TestCase):
                          model={"pkm.values": torch.empty((262144, 510), device="meta")})
             if arm == "pkm-507-mid":
                 state["recovery_sha256"] = receipt.pop("export_sha256")
+            if arm.startswith("pkm-507-values-"):
+                receipt["pkm_values_lr_mult"] = state["pkm_values_lr_mult"] = 0.15625
+                with self.assertRaisesRegex(ValueError, "semantic value"):
+                    validate(f"pkm-507-{step}", step, "export", receipt, state)
+                with self.assertRaisesRegex(ValueError, "semantic value"):
+                    validate(arm, step, "export", receipt, dict(state, pkm_values_lr_mult=0.625))
             validate(arm, step, "export", receipt, state)
             with self.assertRaises(ValueError):
                 validate(arm, step, "other", receipt, state)

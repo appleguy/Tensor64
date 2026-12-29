@@ -625,6 +625,7 @@ class Broad64Test(unittest.TestCase):
                 read_arm("pkm-507-mid", source, req, inputs)
         for key, n, reads in (("pkm-507", 229376, 3), ("pkm-p1c", 32768, 2),
                               ("pkm-507-264192", 264192, 3), ("pkm-507-266240", 266240, 3),
+                              ("pkm-507-values-264192", 264192, 3), ("pkm-507-values-266240", 266240, 3),
                               ("pkm-507-next", 262144, 3), ("pkm-507-294912", 294912, 3)):
             env = dict(data, memory_arm=key, step=n, memory_reads=reads,
                        export_sha256=MEMORY_EXPORT.get(key, "a"*64))
