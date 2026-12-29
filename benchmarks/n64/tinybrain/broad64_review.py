@@ -24,6 +24,10 @@ T1_MIX = {
     "t1-steady-10240": ("layer", "compass", 10240, "t1.compass.steady"),
     "t1-control-12288": ("layer", "compass", 12288, "t1.mix.control"),
     "t1-wiki8-12288": ("layer", "wiki8", 12288, "t1.mix.wiki8"),
+    "t1-span2048-12800": ("layer", "compass", 12800, "t1.mix.span2048"),
+    "t1-span128-12800": ("layer", "compass", 12800, "t1.mix.span128"),
+    "t1-dose8-12800": ("layer", "wiki8", 12800, "t1.mix.dose8"),
+    "t1-dose16-12800": ("layer", "wiki8+8", 12800, "t1.mix.dose16"),
 }
 HAIDASS_PAIR = {"haidass-16384-off": "off", "haidass-16384-on": "on"}
 HAIDASS_COOL = {f"haidass-32768-cool-{arm}": arm for arm in ("off", "on")}

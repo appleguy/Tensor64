@@ -9,6 +9,10 @@ ARMS = {
     "steady": ("t1.compass.steady", "compass", 10240),
     "control": ("t1.mix.control", "compass", 12288),
     "wiki8": ("t1.mix.wiki8", "wiki8", 12288),
+    "span2048": ("t1.mix.span2048", "compass", 12800),
+    "span128": ("t1.mix.span128", "compass", 12800),
+    "dose8": ("t1.mix.dose8", "wiki8", 12800),
+    "dose16": ("t1.mix.dose16", "wiki8+8", 12800),
 }
 
 
@@ -27,7 +31,7 @@ def main():
     mode.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
     study, mix, step = ARMS[args.arm]
-    if args.smoke and args.arm != "steady" and args.step == 11776:
+    if args.smoke and step == 12288 and args.step == 11776:
         step = 11776
     if args.step != step or (args.smoke and args.device != "cpu"):
         parser.error("Wrong endpoint step or smoke device")

@@ -352,7 +352,11 @@ class Broad64Test(unittest.TestCase):
         inputs = {}
         for arm, step, mix, study in (("steady", 10240, "compass", "t1.compass.steady"),
                                       ("control", 12288, "compass", "t1.mix.control"),
-                                      ("wiki8", 12288, "wiki8", "t1.mix.wiki8")):
+                                      ("wiki8", 12288, "wiki8", "t1.mix.wiki8"),
+                                      ("span2048", 12800, "compass", "t1.mix.span2048"),
+                                      ("span128", 12800, "compass", "t1.mix.span128"),
+                                      ("dose8", 12800, "wiki8", "t1.mix.dose8"),
+                                      ("dose16", 12800, "wiki8+8", "t1.mix.dose16")):
             name = f"t1-{arm}-{step}"
             state = dict(router="layer", step=step, source_mix=mix, study=study)
             raw = dict(checkpoint=state, panel_sha256=PANEL, tokenizer_sha256=PYRA,
