@@ -14,6 +14,7 @@ from tokenizers import Tokenizer
 LEAN = "f4dfb8a674dc2fc62c87bbc42eb38665761ce86d3c661272ed8bf3269ca6a145"
 LEAN_LATE = "1ed32118b9609919ac32f73a338e3c21ea1f06da766ad4b285b71d3b755c9fbe"
 REPLY_TRAINER = "721592e2212baf3d7baf585849b6866ccf33569920bab5b1a7503d0b2c8b5949"
+HAIDASS_REPLY_TRAINER = "e24a0b4b4c0db65a84f356d6fcf43ab4d49655c5766ff17d6ad6d21208afc223"
 COMPACT = "e2be5ae6c488bf77acd68ab2444f4aec21b8ea840e602a7fdd9346b4d44b0ef0"
 WRX_GGML = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
 KINDS = ("q6_k", "q4_k")
@@ -66,13 +67,19 @@ def endpoint(args, lean, scorer, base, ref, state, reference):
 
 
 def reply_endpoint(args, lean, scorer, ref, state, reference):
-    trainer = scorer.pinned_module(args.reply_trainer, "lean_reply", REPLY_TRAINER)
+    original = args.arm == "haidass"
+    trainer_sha = HAIDASS_REPLY_TRAINER if original else REPLY_TRAINER
+    trainer = scorer.pinned_module(args.reply_trainer, "lean_reply", trainer_sha)
     parent_raw = args.parent.read_bytes()
-    parent = json.loads(parent_raw)
-    cfg = ref.Config.haidass(q_heads=12, kv_heads=4)
+    _, (cfg,) = lean.pair_layouts(ref, "flux", args.arm, 16384)
     identity = state["parent_identity"]
-    lean.continuation_identity(dict(step=16384, identity=identity), cfg, "flux", "h12kv4",
-                               parent, reference["common"])
+    parent_sha = trainer.digest(parent_raw)
+    if original:
+        if parent_sha != lean.CONTINUATION or identity != dict(reference["common"], pkm=False):
+            raise ValueError("Wrong 1135 Flux Haidass off parent for QA2")
+    else:
+        lean.continuation_identity(dict(step=16384, identity=identity), cfg, "flux", args.arm,
+                                   json.loads(parent_raw), reference["common"])
     report = json.loads(args.checkpoint.with_name("result.json").read_bytes())
     recipe = state["adaptation"]
     expected = dict(stream=trainer.QA2, turns=8261, targets=379141, updates=1033,
@@ -80,12 +87,13 @@ def reply_endpoint(args, lean, scorer, ref, state, reference):
                     warmup=16, schedule="cosine-to-10pct", optimizer="fresh-adamw", betas=[.9, .95],
                     weight_decay=.1, clip=1., balance=.01, context=128, passes=1,
                     labels="answer-and-eos")
-    metadata = dict(host="flux", arm="h12kv4", parent=str(args.parent.with_name("h12kv4.pt")),
-                    parent_result=trainer.digest(parent_raw), parent_step=16384, adaptation=recipe)
+    parent_checkpoint = "off.pt" if original else "h12kv4.pt"
+    metadata = dict(host="flux", arm=args.arm, parent=str(args.parent.with_name(parent_checkpoint)),
+                    parent_result=parent_sha, parent_step=16384, adaptation=recipe)
     if (any(state[key] != value or report[key] != value for key, value in metadata.items())
             or recipe != dict(expected, router_padding=recipe["router_padding"])
             or len(report["step_ce_aux_norm"]) != expected["updates"]):
-        raise ValueError("Expected the completed 1204 reply continuation")
+        raise ValueError("Expected a completed matched Flux QA2 continuation")
     optimizer = state["optimizer"]
     slots = optimizer["state"]
     groups = optimizer["param_groups"]
@@ -107,13 +115,14 @@ def main():
     parser.add_argument("--host", choices=("flux", "wrx80"), default="flux")
     parser.add_argument("--step", type=int, choices=(16384, 32768), default=16384)
     parser.add_argument("--parent", type=Path, help="Matched 16384 result.json for a continuation")
-    parser.add_argument("--reply-trainer", type=Path, help="Pinned 1204 trainer source for reply.pt")
+    parser.add_argument("--reply-trainer", type=Path, help="Pinned layout-specific QA2 trainer for reply.pt")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
     if args.reply_trainer:
-        if (args.host, args.arm, args.step) != ("flux", "h12kv4", 16384) or args.parent is None:
-            parser.error("QA2 requires the Flux 16384 h12kv4 parent receipt")
+        if (args.host != "flux" or args.arm not in ("haidass", "h12kv4")
+                or args.step != 16384 or args.parent is None):
+            parser.error("QA2 requires the matching Flux 16384 parent receipt")
     elif args.step == 32768:
         if (args.host, args.arm) not in LATE_ENDPOINTS or args.parent is None:
             parser.error("Select a supported 32768 host and arm with --parent")
