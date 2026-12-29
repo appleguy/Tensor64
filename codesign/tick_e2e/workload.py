@@ -3,12 +3,14 @@ from collections import defaultdict
 from dataclasses import asdict, replace
 import json
 
+from .attribution import attribute_workload
 from .codec import dumps
 from .replay import Span, replay
 from .verify_schedule import verify_schedule
 
 
-def run(graph, event_prices, *, identity, bindings=None, choices=None, witness=None):
+def run(graph, event_prices, *, identity, bindings=None, choices=None, witness=None,
+        resource_attribution=False):
     """Return a planner witness with modeled waits and adapter-supplied bindings.
 
     A binding may describe backing bytes/offsets, a consumer or a placement
@@ -52,7 +54,7 @@ def run(graph, event_prices, *, identity, bindings=None, choices=None, witness=N
             group["service_ticks"] += span.end - span.start
             last_end[event.id] = span.end
         timeline.append({**asdict(span), "binding": bindings.get(span.event_id)})
-    return {
+    result = {
         "schema": "t64.tick.workload-result.v1", "identity": identity,
         "evidence": "modeled", "clock": "cp0_tick", "ticks_per_second": 46_875_000,
         "timing_source": "greedy_replay" if witness is None else "verified_solver_witness",
@@ -61,6 +63,9 @@ def run(graph, event_prices, *, identity, bindings=None, choices=None, witness=N
         "choices": choices, "timeline": timeline, "attribution": dict(totals),
         "makespan_ticks": max((span.end for span in spans), default=0),
     }
+    if resource_attribution:
+        result["resource_attribution"] = attribute_workload(result)
+    return result
 
 
 # Author · tensor64-sim · Codex GPT-6 · 01a2b8a5-5b30-79f3-b083-9d908115000d

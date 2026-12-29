@@ -6,7 +6,7 @@ from codesign.tick_e2e.workload import run
 import tick as n1_tick
 
 
-def simulate(plan, *, identity):
+def simulate(plan, *, identity, resource_attribution=False):
     machine, tasks = n1_tick.tasks(plan)
     events = []
     prices = {}
@@ -32,7 +32,8 @@ def simulate(plan, *, identity):
         events.append(Event(task.name, operation, task.depends_on, task.resources,
                             identity, operation, size))
         prices[task.name] = Quantity(ticks, "cp0_tick", "n1_calibrated_model", identity)
-    return run(Graph(tuple(events), complete=True), prices, identity=identity, bindings=bindings)
+    return run(Graph(tuple(events), complete=True), prices, identity=identity,
+               bindings=bindings, resource_attribution=resource_attribution)
 
 
 # Author · tensor64-sim · Codex GPT-6 · 01a2b8a5-5b30-79f3-b083-9d908115000d

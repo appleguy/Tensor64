@@ -19,7 +19,9 @@ def join(ps):
 
 class Shape:
     def __init__(s, path=f"{HERE}/data/manifest-cart.json"):
-        s.manifest = json.load(open(path)); s.cart = s.manifest["cart"]; g = {}
+        with open(path) as stream:
+            s.manifest = json.load(stream)
+        s.cart = s.manifest["cart"]; g = {}
         for k, (a, n) in s.cart.items():
             p, _, t = k.rpartition("."); g.setdefault(p if t.isdigit() else k, []).append((a, n))
         s.groups = g; s.obj = {}
@@ -56,7 +58,8 @@ class Shape:
 
 def expert_addresses():
     import re
-    t = open(f"{HERE}/data/expert_map.h").read(); rows = re.findall(r"\{([\d u,]+)\}", t)
+    with open(f"{HERE}/data/expert_map.h") as stream:
+        rows = re.findall(r"\{([\d u,]+)\}", stream.read())
     at = [[int(x) for x in re.findall(r"\d+", r)] for r in rows]; assert len(at) == 5 and all(len(r) == 256 for r in at)
     flat = sorted(x for r in at for x in r); return dict(at=at, bytes=min(b - a for a, b in zip(flat, flat[1:])))
 
@@ -71,4 +74,6 @@ def transfers(o, piece=True, page=131072):
         out.extend(pi_cuts(a, n, page, stride=unit, origin=o.pieces[0][0]))
     return out
 
-def routes(): return json.load(open(f"{HERE}/data/routes.json"))
+def routes():
+    with open(f"{HERE}/data/routes.json") as stream:
+        return json.load(stream)
