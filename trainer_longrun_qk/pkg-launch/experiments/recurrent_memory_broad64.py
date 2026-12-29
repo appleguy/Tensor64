@@ -18,7 +18,9 @@ PROFILE_SOURCE = "8e4d37cac22c5b429781b2ec0f49b9955b1a04a51a6de44e3c9d05a6f36680
 PARENT = "bf57594551693871b0e05db43aed2607423bd0f82298cb0597b57e7a4e4432d5"
 FRESH = "1163c7c1280663f1b74748b74c72a2f35fad354b2e0d2887da260a8a878b508c"
 STREAM = "f40a75b61e49c8a4ffd4ab6ac91e47151ac02f31c5029913d37715dc5e42dbc9"
-STEP = 36864
+PARENT_STEP = 32768
+LOCAL_STEP = 4096
+CUMULATIVE_STEP = PARENT_STEP + LOCAL_STEP
 PROFILE = [2, 2, 4, 4] * 2
 
 
@@ -34,17 +36,17 @@ def scorer_module(path):
 
 def identity_for(state, arm, cfg, fresh):
     identity = state["identity"]
-    if (state["step"] != STEP or identity["pkm"] is not (arm == "on")
+    if (state["step"] != LOCAL_STEP or identity["pkm"] is not (arm == "on")
             or identity["phrases"] is not False or identity["seed"] != 181219
             or identity["held"] != fresh["held"] or identity["model_sha"] != MODEL
             or identity["train"] != fresh["train"] or identity["stream"] != STREAM
-            or identity["parent_job"] != 1191 or identity["parent_step"] != 32768
+            or identity["parent_job"] != 1191 or identity["parent_step"] != PARENT_STEP
             or identity["parent_result"] != PARENT or identity["profile"] != "late4"
             or identity["layer_fanout"] != PROFILE or identity["reply_sha"] != PROFILE_SOURCE
             or identity["cursor_after_32768"] != fresh["start"]
             or identity["cursor_after_36864"] != fresh["end"]
             or identity["config"] != asdict(cfg)
-            or state["reports"][-1]["step"] != STEP
+            or state["reports"][-1]["step"] != LOCAL_STEP
             or state["reports"][-1]["arm"] != arm):
         raise ValueError(f"Unexpected {arm} checkpoint identity")
     return identity
@@ -107,7 +109,8 @@ def main():
                 net.load_state_dict(states[arm][1], strict=True, assign=True)
                 net.head.weight = net.embed.weight
             params[arm] = sum(p.numel() for p in net.parameters())
-        print(json.dumps(dict(step=STEP, profile=PROFILE, context=base.CONTEXT, parameters=params,
+        print(json.dumps(dict(step=LOCAL_STEP, parent_step=PARENT_STEP, cumulative_step=CUMULATIVE_STEP,
+                              profile=PROFILE, context=base.CONTEXT, parameters=params,
                               prompts=len(prompts), min_prompt=min(map(len, prompts.values())),
                               max_prompt=max(map(len, prompts.values())), checked_states=bool(states))))
         return
@@ -124,7 +127,8 @@ def main():
         for label, pkm in variants:
             started = time.monotonic()
             records = scorer.score(torch, base, net, tok, prompts, pkm, "cuda:0")
-            envelope = dict(checkpoint=dict(identity, step=STEP, path=str(path), arm=arm,
+            envelope = dict(checkpoint=dict(identity, step=LOCAL_STEP, cumulative_step=CUMULATIVE_STEP,
+                                            path=str(path), arm=arm,
                                             layer_fanout=PROFILE),
                             panel_sha256=base.PROMPTS, tokenizer_sha256=base.PYRA, precision="bf16",
                             context=base.CONTEXT, generated=len(records), records=records,
