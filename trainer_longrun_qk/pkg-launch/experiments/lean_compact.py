@@ -1,4 +1,4 @@
-"""Flux BF16 evaluation of reference GGML-rounded lean 16384 checkpoints."""
+"""BF16 evaluation of reference GGML-rounded lean continuation checkpoints."""
 
 import argparse
 import json
@@ -12,8 +12,11 @@ from tokenizers import Tokenizer
 
 
 LEAN = "f4dfb8a674dc2fc62c87bbc42eb38665761ce86d3c661272ed8bf3269ca6a145"
+LEAN_LATE = "1ed32118b9609919ac32f73a338e3c21ea1f06da766ad4b285b71d3b755c9fbe"
 COMPACT = "e2be5ae6c488bf77acd68ab2444f4aec21b8ea840e602a7fdd9346b4d44b0ef0"
+WRX_GGML = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
 KINDS = ("q6_k", "q4_k")
+LATE_ENDPOINTS = {("flux", "h12kv4"), ("wrx80", "haidass"), ("wrx80", "h12kv4")}
 
 
 def selected(net):
@@ -39,20 +42,51 @@ def roundtrip(weights, codec, kind):
         weight.copy_(codec.roundtrip(weight, kind))
 
 
+def endpoint(args, lean, scorer, base, ref, state, reference):
+    if args.arm == "off":
+        cfg = ref.Config.haidass()
+        identity = scorer.checkpoint_identity(state, cfg, "off")
+        if identity != dict(reference["common"], pkm=False):
+            raise ValueError("Wrong 1135 off checkpoint")
+        report = reference
+    else:
+        _, (cfg,) = lean.pair_layouts(ref, args.host, args.arm, args.step)
+        report = json.loads(args.checkpoint.with_name("result.json").read_bytes())
+        if args.step == 32768:
+            identity = lean.late_identity(state, cfg, args.host, args.arm, report,
+                                          reference["common"], args.parent.read_bytes(), base.checked)
+        else:
+            identity = lean.continuation_identity(state, cfg, args.host, args.arm, report, reference["common"])
+    record = report[args.arm][-1]
+    native = record["held"]["128"]
+    if record["step"] != args.step or native["targets"] != 65536 or native["context"] != 128:
+        raise ValueError("Wrong saved native held metrics")
+    return cfg, identity, native
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("scorer", "lean", "compact", "base-eval", "model", "pilot", "tokenizer",
                 "prompts", "ggml", "held-batch", "reference", "checkpoint"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--arm", choices=("off", "h12kv4"), required=True)
+    parser.add_argument("--arm", choices=("off", "haidass", "h12kv4"), required=True)
+    parser.add_argument("--host", choices=("flux", "wrx80"), default="flux")
+    parser.add_argument("--step", type=int, choices=(16384, 32768), default=16384)
+    parser.add_argument("--parent", type=Path, help="Matched 16384 result.json for step 32768")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
+    if args.step == 32768:
+        if (args.host, args.arm) not in LATE_ENDPOINTS or args.parent is None:
+            parser.error("Select a supported 32768 host and arm with --parent")
+    elif args.host != "flux" or args.arm == "haidass" or args.parent is not None:
+        parser.error("Step 16384 supports Flux off and h12kv4")
     if not args.preflight and (args.output is None or args.output.exists()):
         parser.error("Scoring requires a new --output directory")
 
     raw = args.lean.read_bytes()
-    if check_output(["zhash", "-"], input=raw).decode().split()[0] != LEAN:
+    expected = LEAN_LATE if args.step == 32768 else LEAN
+    if check_output(["zhash", "-"], input=raw).decode().split()[0] != expected:
         raise ValueError("Wrong lean endpoint evaluator")
     lean = ModuleType("lean_broad64")
     exec(compile(raw, str(args.lean), "exec"), lean.__dict__)
@@ -61,6 +95,8 @@ def main():
     ref = scorer.pinned_module(args.model, "recurrent_moe", scorer.MODEL)
     pilot = scorer.pinned_module(args.pilot, "recurrent_pilot", scorer.PILOT)
     compact = scorer.pinned_module(args.compact, "compact_eval", COMPACT)
+    if args.host == "wrx80":
+        compact.LIB = WRX_GGML
     codec = compact.ReferenceCodec(args.ggml)
     tok = Tokenizer.from_str(base.checked(args.tokenizer.read_bytes(), base.PYRA).decode())
     if tok.get_vocab_size() != 16384 or tok.token_to_id("<|endoftext|>") != 1:
@@ -70,30 +106,20 @@ def main():
                             dtype=torch.int32).reshape(3, 32, 2048)
     reference = json.loads(base.checked(args.reference.read_bytes(), lean.CONTINUATION))
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True, mmap=True)
-    if args.arm == "off":
-        cfg = ref.Config.haidass()
-        identity = scorer.checkpoint_identity(state, cfg, "off")
-        if identity != dict(reference["common"], pkm=False):
-            raise ValueError("Wrong 1135 off checkpoint")
-        report = reference
-    else:
-        cfg = ref.Config.haidass(q_heads=12, kv_heads=4)
-        report = json.loads(args.checkpoint.with_name("result.json").read_bytes())
-        identity = lean.continuation_identity(state, cfg, "flux", args.arm, report, reference["common"])
-    native = report[args.arm][-1]["held"]["128"]
-    if report[args.arm][-1]["step"] != 16384 or native["targets"] != 65536 or native["context"] != 128:
-        raise ValueError("Wrong saved native held metrics")
+    cfg, identity, native = endpoint(args, lean, scorer, base, ref, state, reference)
     with torch.device("meta" if args.preflight else "cpu"):
         net = scorer.model_for_scoring(ref, cfg, False)
     net.load_state_dict(state["model"], strict=True, assign=args.preflight)
     net.head.weight = net.embed.weight
+    if args.step == 32768 and len(state["optimizer"]["state"]) != len(list(net.parameters())):
+        raise ValueError("Optimizer state does not cover every model parameter")
     attention, ffn, tied = selected(net)
     body_bytes = sum(w.numel() for w in attention + ffn) // 256 * compact.BLOCK_BYTES["q4_k"]
     if args.preflight:
         probe = torch.linspace(-1, 1, 512).reshape(1, 512)
         for kind in KINDS:
             assert not torch.equal(probe, codec.roundtrip(probe, kind))
-        print(json.dumps(dict(arm=args.arm, prompts=len(prompts), context=128, targets=native["targets"],
+        print(json.dumps(dict(arm=args.arm, step=args.step, prompts=len(prompts), context=128, targets=native["targets"],
                               attention_matrices=len(attention), ffn_matrices=len(ffn),
                               body_compact_bytes=body_bytes)))
         return
@@ -122,7 +148,7 @@ def main():
         net.eval()
         start = time.monotonic()
         records = scorer.score(torch, base, net, tok, prompts, False, "cuda:0")
-        envelope = dict(checkpoint=dict(identity, step=16384, path=str(args.checkpoint), arm=args.arm),
+        envelope = dict(checkpoint=dict(identity, step=args.step, path=str(args.checkpoint), arm=args.arm),
                         panel_sha256=base.PROMPTS, tokenizer_sha256=base.PYRA, precision="bf16",
                         generated=len(records), context=base.CONTEXT, records=records,
                         policy="greedy-eos-or-lf-after-content", compact_tied=label, compact_body="q4_K",
