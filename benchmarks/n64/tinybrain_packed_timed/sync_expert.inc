@@ -2,6 +2,9 @@
  * Neither arm anticipates another selection. Validate every down row
  * against its own activation after the paid interval. */
 static float source_vector[768], cpu_output[768];
+#if TRIM_CASE
+static float padded_output[2][768],padded_activation[2][512];
+#endif
 static void setup(void)
 {
     for (unsigned i=0;i<N;++i) {
@@ -21,7 +24,8 @@ static void setup(void)
 }
 static void trial(unsigned k)
 {
-    bool rsp=k==1 || k==2;
+    bool rsp=rsp_arm(k);
+    compact=short_arm(k);
     index_now=0;
     memset(&landing,0xa5,sizeof landing);
     memset(&output,0xa5,sizeof output);
@@ -67,6 +71,14 @@ static void trial(unsigned k)
         if (memcmp(expected,output.y+64*i,256)) finish_guest(1);
     }
     if (!k) memcpy(cpu_output,y,sizeof cpu_output);
+#if TRIM_CASE
+    /* The first occurrence of each activation path uses padded reads. */
+    if (k==0 || k==2) {
+        memcpy(padded_output[rsp],y,sizeof cpu_output);
+        memcpy(padded_activation[rsp],up,sizeof padded_activation[0]);
+    } else if (memcmp(padded_output[rsp],y,sizeof cpu_output) ||
+               memcmp(padded_activation[rsp],up,sizeof padded_activation[0])) finish_guest(1);
+#endif
     for (unsigned j=0;j<768;++j) {
         if (!isfinite(y[j])) finish_guest(1);
         runs[k].witness=runs[k].witness*33u+bits(y[j]);

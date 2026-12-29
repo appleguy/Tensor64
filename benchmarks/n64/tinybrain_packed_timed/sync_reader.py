@@ -10,10 +10,12 @@ from run import HERE, BASE, replace, donor
 HEAD = "--head" in sys.argv
 VALUE = "--value" in sys.argv
 DOWN = "--down" in sys.argv
-CHAIN = "--expert" in sys.argv
+TRIM = "--trim" in sys.argv
+CHAIN = "--expert" in sys.argv or TRIM
 if sum((VALUE,HEAD,DOWN,CHAIN))>1:
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
+    ("TBST","trim",28,16*28672+12*27136) if TRIM else
     ("TBSE","expert",28,16*28672+12*27136) if CHAIN else
     ("TBSD","down",12,12*27136) if DOWN else
     ("TBSV","value",4,4*52224) if VALUE else
@@ -21,7 +23,7 @@ TAG, role, count, dep.LENGTH = (
     ("TBSG","gate",16,16*28672))
 dep.NAME = "tinybrain_sync_"+role
 dep.BUILD = "/Volumes/NVM/T64-build/"+dep.NAME.replace("_","-")+"-20261228"
-dep.END = TAG+f",END,cases={count},runs=4,bad=0,drain=1"
+dep.END = TAG+f",END,cases={count},runs={8 if TRIM else 4},bad=0,drain=1"
 LOOKUP = Path("/Volumes/sNVM/agent-work/v8_lookup_generated.h")
 LOOKUP_ID = "a252c6b17340ad5032a066a5769344b7724c0efa47ef9baab6a6352afc5955f0"
 BAND_PIN = "69ebbe8ee"
@@ -69,6 +71,7 @@ def fixture(base, host):
     src += "#define VALUE_CASE "+str(int(VALUE))+"\n"
     src += "#define DOWN_CASE "+str(int(DOWN))+"\n"
     src += "#define EXPERT_CASE "+str(int(CHAIN))+"\n"
+    src += "#define TRIM_CASE "+str(int(TRIM))+"\n"
     if VALUE:
         src += value_source(base)
     if host:
@@ -91,7 +94,7 @@ def fixture(base, host):
         src += base.source(BASE/"swiglu.h")
         src += whole[whole.index("static void activate("):whole.index("/* Independent native-row")]
         body = replace(body, "/* EXPERT */", (HERE/"sync_expert.inc").read_text())
-    if role in ("gate","expert"):
+    if role == "gate" or CHAIN:
         # The pre-integration helper is still under review by Console.
         gate = (HERE.parent/"tinybrain/v8_gate_path.h").read_text()
         if subprocess.check_output(["zhash","-"], input=gate, text=True).split()[0] != GATE_ID:

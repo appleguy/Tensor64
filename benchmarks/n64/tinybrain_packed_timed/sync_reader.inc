@@ -1,6 +1,8 @@
 /* Selected gate/up, the last eight head bands, a value matrix or down. */
 #if EXPERT_CASE
-enum { N=28, CAP=28672, WIDTH=64, COUNT=1792, TIMED_CASES=4 };
+enum { N=28, CAP=28672, WIDTH=64, COUNT=1792, TIMED_CASES=TRIM_CASE?8:4 };
+static bool rsp_arm(unsigned k) { return TRIM_CASE ? k>=2 && k<=5 : k==1 || k==2; }
+static bool short_arm(unsigned k) { return TRIM_CASE && (k==1 || k==3 || k==4 || k==6); }
 static unsigned rows_at(unsigned i) { (void)i; return WIDTH; }
 static unsigned valid_at(unsigned i) { return i<16?28416:26880; }
 static unsigned padded_at(unsigned i) { return i<16?28672:27136; }
@@ -81,11 +83,13 @@ static unsigned source(unsigned i)
 static void emit(void)
 {
     for (unsigned k=0;k<used;++k) {
-        bool trim=!EXPERT_CASE && !VALUE_CASE && (k==1 || k==2);
 #if EXPERT_CASE
+        bool trim=short_arm(k);
         debugf("TBPT,ACT,k=%u,rsp=%u,gate_drain=%u,gate_end=%u,act=%u,activated=%u,down=%u,mid=%u,ax=0x%08x,diff=%u,peak=0x%08x\n",
-               k,(unsigned)(k==1||k==2),runs[k].gate_drain,runs[k].gate_end,runs[k].act,runs[k].activated,
+               k,(unsigned)rsp_arm(k),runs[k].gate_drain,runs[k].gate_end,runs[k].act,runs[k].activated,
                runs[k].down,runs[k].mid,runs[k].actword,runs[k].diff,runs[k].peak);
+#else
+        bool trim=!VALUE_CASE && (k==1 || k==2);
 #endif
         debugf("TBPT,RUN,k=%u,compact=%u,ready=%u,drain=%u,end=%u,best=%u,witness=0x%08x\n",
                k,(unsigned)trim,runs[k].ready,runs[k].drain,runs[k].end,runs[k].best,runs[k].witness);

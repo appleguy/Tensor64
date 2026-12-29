@@ -1,28 +1,30 @@
 """Boot ROM selected expert. The first drain ends gate ownership."""
-def validate(lines, *, physical=True):
+def validate(lines, *, physical=True, trim=False):
     if isinstance(lines,str):
         lines = lines.splitlines()
-    rows = [line.strip() for line in lines if line.startswith("TBSE,")]
-    boot = f"TBSE,BOOT,build=tbse28,aux={int(physical)},boot=0x03071240,final=0x03071240,drain=1"
-    end = "TBSE,END,cases=28,runs=4,bad=0,drain=1"
-    if len(rows)!=122 or rows[0]!=boot or rows[-1]!=end:
+    tag, count, dst = ("TBST",8,0x713c0) if trim else ("TBSE",4,0x6d100)
+    rows = [line.strip() for line in lines if line.startswith(tag+",")]
+    boot = f"{tag},BOOT,build={tag.lower()}28,aux={int(physical)},boot=0x03071240,final=0x03071240,drain=1"
+    end = f"{tag},END,cases=28,runs={count},bad=0,drain=1"
+    if len(rows)!=2+30*count or rows[0]!=boot or rows[-1]!=end:
         raise ValueError("TBSE boot, rows or terminal")
     it = iter(rows[1:-1])
 
     def row(kind,names):
         values = next(it).split(",")
-        if values[:2]!=["TBSE",kind] or [p.partition("=")[0] for p in values[2:]]!=names.split():
+        if values[:2]!=[tag,kind] or [p.partition("=")[0] for p in values[2:]]!=names.split():
             raise ValueError("TBSE schema")
         return {k:int(v.partition("=")[2],0) for k,v in zip(names.split(),values[2:])}
 
     runs = []
-    for k in range(4):
+    for k in range(count):
         a = row("ACT","k rsp gate_drain gate_end act activated down mid ax diff peak")
         r = row("RUN","k compact ready drain end best witness")
-        rsp = k in (1,2)
+        rsp = 2<=k<=5 if trim else k in (1,2)
+        compact = trim and k in (1,3,4,6)
         expected = ((6,0x12a1da92,768,0x39194000,0x543545f0) if rsp else
                     (0,0xbc5d5e5a,0,0,0xbac73ea1))
-        if ((a["k"],a["rsp"],r["k"],r["compact"],r["best"])!=(k,rsp,k,0,0) or
+        if ((a["k"],a["rsp"],r["k"],r["compact"],r["best"])!=(k,rsp,k,compact,0) or
                 (a["mid"],a["ax"],a["diff"],a["peak"],r["witness"])!=expected):
             raise ValueError("TBSE order, image or numerical results")
         if not (0<r["ready"]<a["gate_drain"]<a["gate_end"]<=a["act"]<a["activated"]
@@ -34,8 +36,9 @@ def validate(lines, *, physical=True):
         for i in range(28):
             b = row("BAND","k i offset src dst n prep issue post first last idle join enter leave release polls raw final")
             sector = 58136+i*56 if i<8 else 69038+(i-8)*56 if i<16 else 42872+(i-16)*53
-            n = 28672 if i<16 else 27136
-            if (b["k"],b["i"],b["offset"],b["src"],b["dst"],b["n"])!=(k,i,sector*512,src,0x6d100,n):
+            pitch = 28672 if i<16 else 27136
+            n = pitch-256*compact
+            if (b["k"],b["i"],b["offset"],b["src"],b["dst"],b["n"])!=(k,i,sector*512,src,dst,n):
                 raise ValueError("TBSE extent")
             if i==16:
                 previous = a["down"]
@@ -47,7 +50,7 @@ def validate(lines, *, physical=True):
                     or not 2 <= b["polls"] <= b["idle"]-b["post"]):
                 raise ValueError("TBSE PI or consumer lifetime")
             previous = b["release"]
-            src += n
+            src += pitch
             bands.append(b)
         runs.append(dict(**r, bands=bands, activation=a, pipe=0))
     return dict(physical=physical, terminal=end, hz=46875000, runs=runs)
