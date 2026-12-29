@@ -1,8 +1,11 @@
 """T1 first-line replies on 32 fixed, screened ARC-Easy validation questions."""
 import argparse
 import json
+import math
 from pathlib import Path
 import subprocess
+import sys
+import time
 from types import ModuleType, SimpleNamespace
 
 import torch
@@ -83,7 +86,7 @@ def main():
     study.add_argument("--support", action="store_true")
     study.add_argument("--compact", action="store_true")
     study.add_argument("--everyday", type=Path, help="Pinned common Everyday96 scorer")
-    study.add_argument("--fit", choices=["short", "full", "ot-short", "ot-base"])
+    study.add_argument("--fit", choices=["short", "short-kd", "full", "ot-short", "ot-base"])
     cli.add_argument("--init", type=Path)
     study.add_argument("--child", type=Path)
     cli.add_argument("--adapted", type=Path, help="T1 reply checkpoint for Everyday")
@@ -145,6 +148,81 @@ class ResponseModel(torch.nn.Module):
         return out.logits, balance, None
 
 
+TEACHER = dict(model="EmotionMachine/PyraLM-100M", revision="3e718b7d2d6ea32dbd0d7d8abbca540c0864ecf7",
+               weights="76770738ad9aa8318a4b54aa2db2a82c11ef86a2fa2318228c0f203db58736a2",
+               tokenizer=PYRA, temperature=1., weight=.3, vocab=16384, precision="fp32",
+               capture="DistillKit OnlineSignalSource 59573b8b", control_job=1248)
+
+
+def online_teacher(device):
+    """Use the resident snapshot in memory. Only the student enters the optimizer."""
+    from distillkit import signals
+    from safetensors.torch import load
+
+    checked(Path(signals.__file__), "c1ed0e54478e4a45f68baf240decfb73026fdbd4ef0cef6e9ea48c74b6855306")
+    root = "/mnt/d/t64/hf/hub/models--EmotionMachine--PyraLM-100M/snapshots/" + TEACHER["revision"]
+
+    def fetch(filename, pin):
+        data = subprocess.check_output(["ssh", "-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+                                        "flux", "cat", root + "/" + filename])
+        if subprocess.check_output(["zhash", "-"], input=data).decode().split()[0] != pin:
+            raise ValueError(f"Unexpected Pyra teacher file {filename}")
+        return data
+
+    cfg = json.loads(fetch("config.json", "0bbb51839d848d917b64e64345edffa57677a3c92740cc6dbf3533f50e2d9554"))
+    assert [cfg[k] for k in ("pad_token_id", "eos_token_id", "vocab_size")] == [0, 1, 16384]
+    package = "_t1_pyra"
+    sys.modules[package] = ModuleType(package)
+    for name, pin in (
+        ("configuration_pyralm_next", "52eaed5ba408d68736b331fbbfd4440138c110a3978b710ed406162447a8dd8a"),
+        ("attention", "6102a462c2ac4e1917910c01be9b84aa87d21354a5ec65ca36932ff684ca6e70"),
+        ("modeling_pyralm_next", "6f35aaa0ba0bbea4e107d49ee765e264d72c8ba3556a4ef00c4e05c8ff9a64e8"),
+    ):
+        module = ModuleType(package + "." + name)
+        module.__file__ = name + ".py"
+        module.__package__ = package
+        sys.modules[module.__name__] = module
+        exec(compile(fetch(module.__file__, pin), module.__file__, "exec"), module.__dict__)
+    model = module.PyraLMNextForCausalLM(module.PyraLMNextConfig.from_dict(cfg))
+    weights = load(fetch("model.safetensors", TEACHER["weights"]))
+    assert model.config.tie_word_embeddings and "lm_head.weight" not in weights
+    model.tie_weights()
+    assert model.lm_head.weight is model.model.embed_tokens.weight
+    weights["lm_head.weight"] = weights["model.embed_tokens.weight"]
+    model.load_state_dict(weights, strict=True)
+    model.set_attention_backend("dense")
+    return signals.OnlineSignalSource(model.float().eval().to(device), 16384, teacher_kwargs={"use_cache": False})
+
+
+def reply_ce(logits, y, target):
+    active = logits[y != -100].float()
+    assert active.shape == target.shape and not target.requires_grad
+    hard = torch.nn.functional.cross_entropy(active, y[y != -100])
+    soft = torch.nn.functional.cross_entropy(active, target)
+    return .7 * hard + .3 * soft, hard, soft
+
+
+def teacher_step(net, optimizer, x, y, step, count, trainer, teacher, measurements):
+    # Same schedule, precision, route penalty and clipping as e21d2578f lean_reply.update.
+    assert count == 325
+    progress = max(0, step - 16) / (count - 16)
+    optimizer.param_groups[0]["lr"] = trainer.PEAK_LR * min(1, step / 16) * (.55 + .45 * math.cos(math.pi * progress))
+    optimizer.zero_grad(set_to_none=True)
+    start, end = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+    start.record()
+    with torch.no_grad():
+        target = teacher.get_signal({"input_ids": x}).logits[y != -100].float().softmax(-1)
+    end.record()
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        logits, aux, _ = net(x)
+    loss, hard, soft = reply_ce(logits, y, target)
+    (loss + .01 * aux).backward()
+    norm = torch.nn.utils.clip_grad_norm_(net.parameters(), 1., error_if_nonfinite=True)
+    optimizer.step()
+    measurements.append((start, end, torch.stack([hard.detach(), soft.detach()]), len(target)))
+    return torch.stack([loss.detach(), aux.detach(), norm])
+
+
 def adapt(args, state, model, tok, native, device):
     rows = json.loads(checked(args.panel, PANEL))
     lm = reader(native, model, tok, device)
@@ -171,7 +249,7 @@ def adapt(args, state, model, tok, native, device):
             recipe.update(initial_checkpoint=str(args.init), initial_recipe=initial)
     else:
         train, recipe = trainer.training_data(tok, raw)
-        if args.fit == "short":
+        if args.fit in ("short", "short-kd"):
             # Use complete turns only. Never teach EOS at an artificial cutoff.
             turns = [trainer.encode_turn(tok, **json.loads(line)) for line in raw.splitlines()]
             turns = [(p, r) for p, r in turns if len(r) <= 24]
@@ -186,12 +264,24 @@ def adapt(args, state, model, tok, native, device):
     parent = dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
                   engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
     net = ResponseModel(model)
+    kd = args.fit == "short-kd"
+    if kd:
+        baseline = json.loads((args.checkpoint.parent.parent / "t1-6144-short-20261228/result.json").read_bytes())
+        assert baseline["parent"] == parent and baseline["adaptation"] == dict(recipe, arm="short")
+        recipe["teacher"] = TEACHER
+        start = time.monotonic()
+        teacher = online_teacher(device)
+        load_seconds = time.monotonic() - start
+        measurements = []
     torch.manual_seed(recipe["seed"])
     periodic = []
     update = trainer.update
 
     def with_validation(net, optimizer, x, y, step, count):
-        metrics = update(net, optimizer, x, y, step, count)
+        if kd:
+            metrics = teacher_step(net, optimizer, x, y, step, count, trainer, teacher, measurements)
+        else:
+            metrics = update(net, optimizer, x, y, step, count)
         if step in (128, 325, 650, 975) and step < count:
             model.eval()
             with torch.inference_mode():
@@ -203,12 +293,25 @@ def adapt(args, state, model, tok, native, device):
 
     trainer.update = with_validation
     if args.preflight:
+        if kd:
+            x = torch.tensor([[71, 120, 801, 77, 0], [78, 58, 47, 98, 202]])
+            y = torch.tensor([[-100, -100, 77, 1, -100], [-100, 47, 98, 202, 1]])
+            target = teacher.get_signal({"input_ids": x}).logits[y != -100].float().softmax(-1)
+            test = torch.zeros((*x.shape, 16384), requires_grad=True)
+            reply_ce(test, y, target)[0].backward()
+            assert not test.grad[y == -100].any() and (test.grad[..., 1][y == 1] < 0).all()
+            print("Matched job 1248, synthetic teacher targets", len(target), flush=True)
         with torch.no_grad(), torch.autocast("cpu", dtype=torch.bfloat16):
             logits, aux, _ = net(train[0][0][:1])
             assert logits.shape[-1] == 16384 and torch.isfinite(aux)
         return
     args.output.mkdir(exist_ok=True)
     optimizer, logs = trainer.fit(net, train)
+    if kd:
+        assert len(measurements) == 325 and sum(n for _, _, _, n in measurements) == 34204
+        logs.update(teacher_load_seconds=load_seconds,
+                    teacher_seconds=sum(a.elapsed_time(b) for a, b, _, _ in measurements) / 1000.,
+                    step_hard_soft=torch.stack([pair for _, _, pair, _ in measurements]).tolist())
     assert len(logs["step_ce_aux_norm"]) == recipe["updates"]
     report = dict(parent=parent, adaptation=recipe)
     with (args.output / "reply.pt").open("xb") as f:
@@ -282,7 +385,9 @@ def load_child(args, state, lm, report, path):
     else:
         assert recipe["stream"] == QA2
         assert (recipe["turns"], recipe["targets"], recipe["updates"]) == {
-            "short": (2596, 34204, 325), "full": (8261, 379141, 1033)}[arm]
+            "short": (2596, 34204, 325), "short-kd": (2596, 34204, 325), "full": (8261, 379141, 1033)}[arm]
+        if arm == "short-kd":
+            assert recipe["teacher"] == TEACHER
     opt = child["optimizer"]["state"]
     assert len(opt) == len(list(lm.model.parameters()))
     assert all(int(v["step"]) == recipe["updates"] for v in opt.values())
