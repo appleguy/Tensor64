@@ -84,6 +84,7 @@ IMAGES = {
     "tinybrain-live-resident": (589824, "0d1150dedf935643e6cee3d6dcc722547bb1d5bc3e9587092a9832377452a48a"),
     "tinybrain-live-cold": (589824, "21e7b886778ad4acc8ecaebb67c757d71c2214cd78f9d17d708b6d08436b847e"),
     "tinybrain-live-slots": (589824, "b669d564fb233967ad21eaf630b7f83057532eb4b6e417e960ca55f09820bcc4"),
+    "tinybrain-fixed-slots": (589824, "16d81098240bde190760f35541c6b9a605e442ce254d6e57f5a0189384ec7308"),
     "tinybrain-compiled-resident": (589824, "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc"),
     "tinybrain-staged-resident-b10": (589824, "680f41c4b12aaaa5262a9488d6ed33fbfb83e370cbcfc9727656abedf4511bb7"),
     "tinybrain-staged-resident-b10-frequency": (589824, "d7e3dd1dcc39540f66ae8a6314008e31a80bd6a1a7bc0c747a7680c40329542a"),
@@ -572,7 +573,7 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
     resume = "staged_receipt" in receipt or "silent_boot_receipt" in receipt
     if resume and (target != start or resident != image):
         raise ValueError("previously staged ROM readback mismatch")
-    if target in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use", "tinybrain-staged-pair", "tinybrain-staged-native", "tinybrain-staged-direct", "tinybrain-staged-mixed", "tinybrain-staged-mixed-direct", "tinybrain-staged-mixed-trace", "tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all", "tinybrain-staged-three", "tinybrain-staged-route", "tinybrain-staged-resident", "tinybrain-staged-resident-attention", "tinybrain-staged-resident-expert", "tinybrain-staged-resident-frequency", "tinybrain-staged-resident-sigmoid", "tinybrain-planned-resident", "tinybrain-live-resident", "tinybrain-live-cold", "tinybrain-live-slots", "tinybrain-compiled-resident", "tinybrain-staged-resident-b10", "tinybrain-staged-resident-b10-frequency"):
+    if target in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use", "tinybrain-staged-pair", "tinybrain-staged-native", "tinybrain-staged-direct", "tinybrain-staged-mixed", "tinybrain-staged-mixed-direct", "tinybrain-staged-mixed-trace", "tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all", "tinybrain-staged-three", "tinybrain-staged-route", "tinybrain-staged-resident", "tinybrain-staged-resident-attention", "tinybrain-staged-resident-expert", "tinybrain-staged-resident-frequency", "tinybrain-staged-resident-sigmoid", "tinybrain-planned-resident", "tinybrain-live-resident", "tinybrain-live-cold", "tinybrain-live-slots", "tinybrain-fixed-slots", "tinybrain-compiled-resident", "tinybrain-staged-resident-b10", "tinybrain-staged-resident-b10-frequency"):
         checkpoint("overlap_config")
         receipt["overlap_config"] = overlap_admission(wire)
     receipt["sram_before"] = wire.state()
@@ -916,7 +917,7 @@ def run(args, *, session, serial, revision, physical=False,
         if key in receipt and receipt[key] != value:
             raise ValueError(f"operator pin conflicts with preceding receipt: {key}")
         receipt[key] = value
-    if physical and any(name in (start, target) for name in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use", "tinybrain-staged-pair", "tinybrain-staged-native", "tinybrain-staged-direct", "tinybrain-staged-mixed", "tinybrain-staged-mixed-direct", "tinybrain-staged-mixed-trace", "tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all", "tinybrain-staged-three", "tinybrain-staged-route", "tinybrain-staged-resident", "tinybrain-staged-resident-attention", "tinybrain-staged-resident-expert", "tinybrain-staged-resident-frequency", "tinybrain-staged-resident-sigmoid", "tinybrain-planned-resident", "tinybrain-live-resident", "tinybrain-live-cold", "tinybrain-live-slots", "tinybrain-compiled-resident", "tinybrain-staged-resident-b10", "tinybrain-staged-resident-b10-frequency")):
+    if physical and any(name in (start, target) for name in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use", "tinybrain-staged-pair", "tinybrain-staged-native", "tinybrain-staged-direct", "tinybrain-staged-mixed", "tinybrain-staged-mixed-direct", "tinybrain-staged-mixed-trace", "tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all", "tinybrain-staged-three", "tinybrain-staged-route", "tinybrain-staged-resident", "tinybrain-staged-resident-attention", "tinybrain-staged-resident-expert", "tinybrain-staged-resident-frequency", "tinybrain-staged-resident-sigmoid", "tinybrain-planned-resident", "tinybrain-live-resident", "tinybrain-live-cold", "tinybrain-live-slots", "tinybrain-fixed-slots", "tinybrain-compiled-resident", "tinybrain-staged-resident-b10", "tinybrain-staged-resident-b10-frequency")):
         overlap_operator()
     image = load_image(target, args.rom)
     receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
@@ -1060,6 +1061,7 @@ def main(argv=None, *, source_revision=None):
         "tinybrain-live-resident": 28800,
         "tinybrain-live-cold": 28800,
         "tinybrain-live-slots": 28800,
+        "tinybrain-fixed-slots": 28800,
         "tinybrain-compiled-resident": 28800,
         "tinybrain-staged-resident-b10": 28800,
         "tinybrain-staged-resident-b10-frequency": 28800,
