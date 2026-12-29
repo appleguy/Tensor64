@@ -590,7 +590,20 @@ def verify_plan(plan, grants, *, carry=()):
     leases = {f"{r.region}@{r.generation}": r for r in graph.leases}
     events = {e.id: e for e in graph.events}
     placed = {r.id: r for r in plan.reservations}
-    received = {(r.space, r.band): (r.address, r.lease, r.ready_event) for r in carry}
+    received = {}
+    for r in carry:
+        key = (r.space, r.band)
+        if key in received:
+            raise ValueError("duplicate incoming carry")
+        grant = grants.get(r.space)
+        if grant is None or (r.guarded_range is not None and
+                r.guarded_range != grant.bounds(r.address, _band_size(r.space, r.band))):
+            raise ValueError("incoming guarded range changed")
+        received[key] = (r.address, r.lease, r.ready_event)
+    outgoing = {(r.space, r.band): (r.address, r.lease, r.ready_event, r.guarded_range)
+                for r in plan.next_carry}
+    if len(outgoing) != len(plan.next_carry):
+        raise ValueError("duplicate outgoing carry")
     incoming, retained = {}, {}
     evicted = set()
     ready_by_id = _published_ready(plan.groups)
@@ -627,8 +640,7 @@ def verify_plan(plan, grants, *, carry=()):
                 raise ValueError("retained reservation has a premature release")
             retained[(r.space, r.band)] = (
                 r.address, r.id, ready_by_id.get(r.id, r.ready), r.range)
-    if (incoming != received or retained != {(r.space, r.band): (r.address, r.lease, r.ready_event, r.guarded_range)
-                            for r in plan.next_carry}
+    if (incoming != received or retained != outgoing
             or evicted != set(plan.evictions) or _traffic(plan.transfers) != plan.traffic):
         raise ValueError("carry or transfer accounting mismatch")
     for t in plan.transfers:

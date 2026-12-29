@@ -135,6 +135,17 @@ class JointResidencyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid physical reservation"):
             jr.verify_plan(replace(old, reservations=(tampered, *old.reservations[1:])), GRANTS)
 
+    def test_verifier_checks_carry_before_and_after_the_wave(self):
+        first, second = self.arms["online"]
+        carried = first.next_carry
+        changed = replace(carried[0], guarded_range=(0, 1))
+        with self.assertRaisesRegex(ValueError, "guarded range"):
+            jr.verify_plan(second, GRANTS, carry=(changed, *carried[1:]))
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            jr.verify_plan(second, GRANTS, carry=(*carried, carried[0]))
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            jr.verify_plan(replace(first, next_carry=(*carried, carried[0])), GRANTS)
+
     def test_observation_and_atomic_group(self):
         with self.assertRaisesRegex(ValueError, "unobserved"):
             decision("unseen", (A,), jr.Policy(), known=())
