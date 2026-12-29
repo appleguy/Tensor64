@@ -38,6 +38,32 @@ def event_order(deps, witness):
     return order
 
 
+def serial_pi_order(order, deps, transfers):
+    """Finish each synchronous PI transfer before any other callback or guard read."""
+    joins = {}
+    for t in transfers:
+        if t["mode"] == "ram_hit":
+            continue
+        issue, join = t["events"]["pi_issue"], t["events"]["pi_join"]
+        check(issue in deps[join] and issue not in joins, "invalid PI pair")
+        joins[issue] = join
+    deferred = set(joins.values())
+    check(len(deferred) == len(joins) and not deferred.intersection(joins), "ambiguous PI pair")
+    result = []
+    for event in order:
+        if event in deferred:
+            continue
+        result.append(event)
+        if event in joins:
+            result.append(joins[event])
+    # A schedule with a required operation inside a transfer cannot run on
+    # this controller. Moving the join earlier must preserve every edge.
+    index = {event: i for i, event in enumerate(result)}
+    check(index.keys() == deps.keys() and all(index[p] < index[e]
+          for e, parents in deps.items() for p in parents), "PI join cannot be serialized")
+    return result
+
+
 def band_c(b):
     fields = ("layer", "expert", "row", "file_offset", "lba", "sd_sectors",
               "pi_bytes", "valid_bytes", "pi_offset")
@@ -55,7 +81,7 @@ def lower(payload, symbol, *, replay_only=True):
     check(re.fullmatch(r"[a-zA-Z_]\w*", symbol, re.ASCII), "invalid C symbol")
     check(payload["schema"] == SCHEMA and payload["evidence"] == "modeled", "wrong wave schema")
     deps = payload["prerequisites"]
-    order = event_order(deps, payload["witness"])
+    order = serial_pi_order(event_order(deps, payload["witness"]), deps, payload["transfers"])
     ordinal = {event: i for i, event in enumerate(order)}
     decision = payload["decision"]
     commit = decision + ".commit"

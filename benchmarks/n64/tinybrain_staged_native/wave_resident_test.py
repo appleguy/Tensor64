@@ -13,7 +13,7 @@ from codesign.tick_e2e.test_joint_residency import GRANTS, ticks
 from codesign.event_sim.v8_resident_wave import bind_expert_bands, solve_wave
 from mixed_build import deployed_lookup
 from planned_resident_build import PACKED_HASH, PACKED_LBA, PACKED_SECTORS, manifest_entries
-from wave_resident_build import band_c, lower, lower_observed
+from wave_resident_build import band_c, lower, lower_observed, serial_pi_order
 
 HERE = Path(__file__).resolve().parent
 
@@ -216,9 +216,21 @@ def main():
         raise AssertionError("accepted missing release before reuse")
 
     # Also exercise the online hit/miss descriptor through the JSON entry.
-    subprocess.run([sys.executable, "-B", str(HERE / "wave_resident_build.py"),
-                    str(args.fixtures / "two_decisions.json"), "--arm", "online"],
-                   stdout=subprocess.DEVNULL, check=True)
+    emitted = subprocess.check_output([sys.executable, "-B", str(HERE / "wave_resident_build.py"),
+                    str(args.fixtures / "two_decisions.json"), "--arm", "online"], text=True)
+    ops = [line.split(",")[1:] for line in emitted.splitlines() if ",WR_" in line]
+    assert sum(op == "WR_PI" for op, *_ in ops) == 4
+    for i, (op, *rest) in enumerate(ops):
+        if op == "WR_PI":
+            assert ops[i + 1] == ["WR_JOIN", *rest]
+    try:
+        serial_pi_order(["issue", "other", "join"],
+                        {"issue": (), "other": ("issue",), "join": ("issue", "other")},
+                        [{"mode": "fill", "events": {"pi_issue": "issue", "pi_join": "join"}}])
+    except ValueError as error:
+        assert "cannot be serialized" in str(error)
+    else:
+        raise AssertionError("accepted a required callback between PI issue and join")
     v8_start, v8_follow, grants, observed = deployed(json.loads(args.routes.read_text()),
                                                     args.lookup.read_text() if args.lookup else deployed_lookup())
 
