@@ -1,0 +1,52 @@
+"""Emit a standalone stdin program from the pinned shared experiments. No staging."""
+import argparse
+from pathlib import Path
+import subprocess
+
+PINS = {
+    "native_lm_eval": "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6",
+    "t1_arc_free": "de14fd1e28042ff0d1e7cd9353dbe5b4ea5e64261bdb17e31bdeb89596ae41d8",
+    "t1_likelihood": "afa724f8b198dd0fd865fb4eb7a2ded3294b11f5de0b63500e8ac3efb3f36c2b",
+    "v6_throughput": "05367a9b33d7b11d573de7694b66abc797bdb1c529664215fba9c4afa5c8000f",
+    "test_t1_likelihood": "7d8b813e68b535c2ba7679f59e73a53e4a5a9d46e8586a871144c4ea85303a7d",
+}
+
+BOOT = """
+import subprocess, sys, types
+pkg = sys.modules['experiments'] = types.ModuleType('experiments')
+pkg.__path__ = []
+for name, (raw, pin) in payload.items():
+    if subprocess.check_output(['zhash', '-'], input=raw).decode().split()[0] != pin:
+        raise ValueError('Unexpected source: ' + name)
+    key = 'experiments.' + name
+    module = sys.modules[key] = types.ModuleType(key)
+    setattr(pkg, name, module)
+    exec(compile(raw, key, 'exec'), module.__dict__)
+if 'test_t1_likelihood' in payload:
+    import unittest
+    unittest.main(module=pkg.test_t1_likelihood, verbosity=2)
+else:
+    pkg.t1_likelihood.main(pkg.v6_throughput)
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("experiments", type=Path)
+    parser.add_argument("--test", action="store_true")
+    args = parser.parse_args()
+    payload = {}
+    for name, pin in PINS.items():
+        if name == ("v6_throughput" if args.test else "test_t1_likelihood"):
+            continue
+        root = Path(__file__).parent if name.endswith("t1_likelihood") else args.experiments
+        raw = (root / (name + ".py")).read_bytes()
+        if subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0] != pin:
+            raise ValueError("Unexpected source: " + name)
+        payload[name] = raw, pin
+    print("payload =", repr(payload))
+    print(BOOT)
+
+
+if __name__ == "__main__":
+    main()
