@@ -1,4 +1,9 @@
 import unittest
+import os
+from pathlib import Path
+import subprocess
+
+from test_sd_probe import PROBE
 from sd_probe_receipt import END, NO_CART, validate
 
 
@@ -62,5 +67,52 @@ class TestReceipt(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate(bad)
 
+
+    def test_guest_output(self):
+        """Drive the real formatter and handback with the controller mock."""
+        here = Path(__file__).resolve().parent
+        folder = Path(os.environ.get("T64_TEST_DIR", here))
+        exe = folder/f"sd-probe-{os.getpid()}"
+        self.addCleanup(exe.unlink, missing_ok=True)
+        common = (here/"expert_list_model.c").read_text().split('#include "packed_kernels.h"')[0]
+        common = common.replace("n==28672","n<=1048576")
+        mock = PROBE.split("static void run(void)")[0]
+        mock = mock.replace("p==payload","p==probe_payload").replace("static struct v8s_sweep report;", "")
+        guest = (here/"sd_probe.c").read_text().split('#define TAG ',1)[1]
+        stub = """
+static void *probe_payload;
+#define TICKS_PER_SECOND 46875000u
+#define SP_WSTATUS_SET_HALT 1
+#define SP_WSTATUS_CLEAR_INTR 0
+#define t64_crash_recovery_install() ((void)0)
+#define t64_status_init(...) ((void)0)
+#define t64_status_update(...) ((void)0)
+#define t64_status_idle(...) exit(0)
+#define debug_init_isviewer() ((void)0)
+#define debug_init_usblog() ((void)0)
+#define sc64aux_poll() abort()
+#define wait_ms(n) (++irq_count)
+#define sc64aux_irq_count() irq_count
+#define sc64aux_last_message() 0x54425a50u
+"""
+        program = common+stub+mock+"#define TAG "+guest.replace("int main(void)", "int guest(void)")
+        program += """
+int main(int argc,char **argv) {
+    fault=atoi(argv[1]); expected_rate=1; probe_payload=ram.payload;
+    if (setjmp(failed)) abort();
+    return guest();
+}
+"""
+        subprocess.run(["cc","-std=c11","-Werror","-x","c","-I",str(here.parent/"tinybrain"),
+                        "-o",str(exe),"-"],check=True,input=program,text=True,
+                       env=dict(os.environ,TMPDIR=str(folder)))
+        for fault in (0,1,2,3,4,9,12):
+            raw = subprocess.check_output([str(exe),str(fault)],text=True)
+            if fault in (1,9,12):
+                self.assertIn("TBZP,FAIL,",raw)
+                with self.assertRaises(ValueError):
+                    validate(raw)
+            else:
+                self.assertEqual(validate(raw)["passed"],247 if fault else 255)
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1
