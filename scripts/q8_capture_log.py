@@ -388,6 +388,11 @@ JOINT_B10_TAGS = {
     "tinybrain-joint-b10-moved": "TBJM",
 }
 
+JOINT_ATTENTION_TAGS = {
+    "tinybrain-joint-attention-active": "TBJA",
+    "tinybrain-joint-attention-serial": "TBJQ",
+}
+
 STAGED_SERIES_TAGS = {
     "tinybrain-staged-three": "TBM3",
     "tinybrain-staged-resident": "TBRH",
@@ -402,6 +407,7 @@ STAGED_SERIES_TAGS = {
     "tinybrain-joint-carry": "TBJC",
     **JOINT_FILL_TAGS,
     **JOINT_B10_TAGS,
+    **JOINT_ATTENTION_TAGS,
     "tinybrain-ahead-active": "TBAH",
     "tinybrain-ahead-serial": "TBAS",
     **DOWN_AHEAD_TAGS,
@@ -723,7 +729,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         joint_b10 = fixture in JOINT_B10_TAGS
         joint_fill = joint_b10 or fixture in JOINT_FILL_TAGS
         joint_carry = joint_fill or fixture == "tinybrain-joint-carry"
-        joint_placement = joint_homes or joint_carry or fixture == "tinybrain-joint-placement"
+        joint_attention = fixture in JOINT_ATTENTION_TAGS
+        joint_placement = joint_attention or joint_homes or joint_carry or fixture == "tinybrain-joint-placement"
         joint_guest = joint_placement or fixture == "tinybrain-joint-guest"
         fixed_slots = ahead or joint_guest or fixture == "tinybrain-fixed-slots"
         attention_residency = expert_residency or fixed_slots or fixture in (
@@ -751,6 +758,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         if joint_placement:
             validate = _validator("tinybrain_joint_placement_log",
                                   "tinybrain_staged_native/joint_placement_receipt.py")
+        if joint_attention:
+            validate = _validator("tinybrain_joint_attention_log",
+                                  "tinybrain_staged_native/joint_attention_receipt.py")
+            return validate(relevant, physical=physical, active=JOINT_ATTENTION_TAGS[fixture] == "TBJA")
         if joint_homes:
             validate = _validator("tinybrain_joint_homes_log",
                                   "tinybrain_staged_native/joint_homes_receipt.py")

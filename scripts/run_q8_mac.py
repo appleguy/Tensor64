@@ -105,6 +105,7 @@ SOURCES = {
     "tinybrain_fixed_slots_log": "benchmarks/n64/tinybrain_staged_native/fixed_slots_receipt.py",
     "tinybrain_joint_guest_log": "benchmarks/n64/tinybrain_staged_native/joint_receipt.py",
     "tinybrain_joint_placement_log": "benchmarks/n64/tinybrain_staged_native/joint_placement_receipt.py",
+    "tinybrain_joint_attention_log": "benchmarks/n64/tinybrain_staged_native/joint_attention_receipt.py",
     "tinybrain_joint_homes_log": "benchmarks/n64/tinybrain_staged_native/joint_homes_receipt.py",
     "tinybrain_joint_carry_log": "benchmarks/n64/tinybrain_staged_native/joint_carry_receipt.py",
     "tinybrain_joint_fill_log": "benchmarks/n64/tinybrain_staged_native/joint_fill_receipt.py",
