@@ -21,6 +21,16 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_head_delay_is_not_exposed_wait(self):
+        r = dict(start=10, cache=14, arm=16, publish=19, posted=20, enter=21,
+                 issue=23, post=24, last=55, idle=60, join=61, boot=64)
+        u = dict(observe=84, head=89, before=65, project=80, drain=83, end=90,
+                 stop=95, settled=108, checked=115)
+        row = dict(run=r, use=u, bus=dict(first=0x88008001, reads=4))
+        a = score.list_arm(row, 1)
+        self.assertEqual((a["list_to_head"], a["head_wait"], a["wall"]), (69, 5, 80))
+        self.assertEqual((a["cycle"], a["inclusive"], a["gaps"]), (114,105,4))
+
     def test_staged_observations_are_nested(self):
         r = dict(sd=dict(setup=20, init=25, config=30, select=31, ready=46, cache=50),
                  pi=dict(issue=57, post=60, first=63, last=80, idle=85, join=87, polls=5),

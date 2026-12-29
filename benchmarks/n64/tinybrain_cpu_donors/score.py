@@ -12,6 +12,8 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "staged-share": "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083",
+    "staged-use": "c4b75d9e71b5ac73522a98a728ace425b5741a810334cf48fb497f4a1b9a3b57",
     "staged-gate": "91582c69ebb405323817b113f2c309feb974d125a4da2fd205cd5c658fe9d3fb",
     "sync-weights": "7931bf67d317d81cd41eced86cff07adb7ff4975bc29b663183cfb6b3a47c0ff",
     "sync-router": "bd168501b917592fe2b770033b431591a9b0481ea58311ee409719cb20216cfa",
@@ -106,6 +108,56 @@ def staged_gate():
                 arms=[dict(wall=u["verify"], phases=parts)],
                 unknown=["DAT and PI wire edges", "SP occupancy", "setup preflight vs prepare",
                          "USB reporting and independent idle outside the timed window"])
+
+
+def list_arm(row, previous):
+    r, u, b = row["run"], row["use"], row["bus"]
+    # HEAD after other work is a late observation. Only the actual poll
+    # interval counts as exposed wait. Service envelopes are non-additive.
+    parts = dict(cache=r["cache"]-r["start"], arm=r["arm"]-r["cache"],
+                 descriptor=r["publish"]-r["arm"], publish=r["posted"]-r["publish"],
+                 tune=r["issue"]-r["enter"], launch=r["post"]-r["issue"],
+                 pi_wait=r["idle"]-r["post"], ack=r["join"]-r["idle"],
+                 restore=r["boot"]-r["join"], head_wait=u["head"]-u["observe"],
+                 project=u["project"]-u["before"], drain=u["drain"]-u["project"])
+    wall = u["end"]-r["start"]
+    parts["gaps"] = wall-sum(parts.values())
+    if min(parts.values()) < 0:
+        raise ValueError("overlapping foreground work")
+    return dict(**parts, wall=wall, prefill=r["start"]-previous,
+                list_to_head=u["head"]-r["posted"], head_reads=b["reads"],
+                first_busy=int(bool(b["first"] & 0x8000)),
+                pi_lower=r["last"]-r["post"], pi_upper=r["idle"]-r["issue"],
+                through_joins=max(u["head"], r["join"])-r["posted"],
+                post_through_use=u["end"]-r["posted"], stop=u["stop"]-u["end"],
+                settle=u["settled"]-u["stop"], audit=u["checked"]-u["settled"],
+                inclusive=u["checked"]-r["start"], cycle=u["checked"]-previous)
+
+
+def staged_list(name):
+    c = capture(name)
+    result = c["result"]
+    media = result["media"]
+    previous = media["setup"]
+    arms = []
+    for row in result["runs"]:
+        arms.append(list_arm(row, previous))
+        previous = row["use"]["checked"]
+    metrics = dict(sd_bytes=28672, pi_bytes=28416, setup=media["setup"],
+                   finish=media["finish"], release_checks=media["finish"]-previous)
+    for key in arms[0]:
+        a, b, c2, d = [arm[key] for arm in arms]
+        metrics["base_"+key] = (a+d)/2
+        metrics["changed_"+key] = (b+c2)/2
+        metrics["saved_"+key] = (a+d-b-c2)/2
+    for label in ("base", "changed"):
+        for edge, bound in (("upper", "low"), ("lower", "high")):
+            duration = metrics[label+"_pi_"+edge]
+            if duration:
+                metrics[label+"_pi_MBps_"+bound] = 28416*HZ/duration/1e6
+    return dict(captures={name:c}, hz=HZ, metrics=metrics, arms=arms,
+                unknown=["wire overlap", "HEAD before first poll", "SP and SDRAM busy cycles",
+                         "control dispatch within phase brackets", "post-terminal USB time"])
 
 
 def cpu():
@@ -874,6 +926,8 @@ if __name__ == "__main__":
                 "sync-direct": lambda: fanout("sync-direct"),
                 "sync-weights": lambda: fanout("sync-weights"),
                 "staged-gate": staged_gate,
+                "staged-share": lambda: staged_list("staged-share"),
+                "staged-use": lambda: staged_list("staged-use"),
                 "sync-lease": lambda: fanout("sync-lease"),
                 "sync-reacquire": lambda: fanout("sync-reacquire"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
