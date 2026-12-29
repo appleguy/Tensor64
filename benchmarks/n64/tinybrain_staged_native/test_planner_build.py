@@ -85,6 +85,26 @@ class DevelopmentTest(unittest.TestCase):
         self.docs[0]['selection']['index'] = -1
         self.assertRaisesRegex(ValueError, 'feasible', entry.reconcile, *self.docs)
 
+    def test_native_file_identity(self):
+        from types import SimpleNamespace
+        import joint_lifecycle
+        inputs = json.loads(entry.DEFAULT.read_text())["inputs"]
+        paths = {name: entry.DEFAULT.parent / path for name, path in inputs.items()}
+        whole = self.docs[1]
+        def bind():
+            return joint_lifecycle.select(paths["lifecycle"], model_description=paths["model-description"],
+                                          whole_schedule=SimpleNamespace(read_text=lambda: json.dumps(whole)),
+                                          mixed_issue_plan=paths["mixed-issue-plan"])
+        bind()
+        native = [g for g in whole["groups"] if g["kind"] == "native"]
+        req = next(g for g in native if g["relocation"] == "fixed")["requests"][0]
+        req["lba"] += 1
+        self.assertRaisesRegex(ValueError, "native LBA", bind)
+        req["lba"] -= 1
+        window = next(g for g in native if g["relocation"] == "window")
+        window["rows"] = 100000
+        self.assertRaisesRegex(ValueError, "exceeds the backing", bind)
+
     def test_action_order(self):
         self.docs[2]['waves'][0]['actions'].reverse()
         self.assertRaisesRegex(ValueError, 'action order', entry.reconcile, *self.docs)

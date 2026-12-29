@@ -47,8 +47,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         from token_inputs import TokenInputs
         bind = TokenInputs.deployed
     # No prompt answers or routes are passed to the offline selector.
+    source = {'binding': resolve(spec['binding'])} if 'binding' in spec else {}
     inputs = bind(paths['timed'], paths['lane'], routes=(), landing_count=2,
-                  offsets=None if offsets is None else tuple(offsets))
+                  offsets=None if offsets is None else tuple(offsets), **source)
     if link:
         import planned_session
         out.mkdir(parents=True)

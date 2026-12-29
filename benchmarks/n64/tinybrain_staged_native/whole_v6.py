@@ -23,21 +23,13 @@ def native(inp, nm, depth, init_phase):
     cap = min(depth, scratch[1]-scratch[0], inp.native_cart[1]-inp.native_cart[0])
     lba, = {x['lba']-x['file_sector'] for x in jobs}
     identity = dict(doc,image=f"{hv.pv.REVISION}:native-LBA-{lba}")
-    # Existing V6 mixed loader constants, external to the planner. No measured
-    # bootstrap transfer prices. Unit placeholders enforce strict order only.
-    init = []
-    for label,start,n in (("header",0,1024),("directory",759477,767200-759477),
-                          ("tail",239386336-1,1)):
-        init.append(dict(jobs[0],object=label,role=label,layer=None,file_offset=start,
-                         valid_bytes=n,sectors=(start%unit+n+unit-1)//unit,
-                         ticks=dict(sd=1,pi=1,copy=1,reader_other=2,after_copy_operator=0)))
-    block = 4096   # deployed vocab.c BLOCK_BYTES
-    for j in range(init_phase["calls"]-len(init)):
-        init.append(dict(init[0],object=f"vocab.{j}",role="vocab",file_offset=j*block,
-                         valid_bytes=block,sectors=block//unit))
-    if (sum(x["sectors"]*unit for x in init)!=init_phase["pi_bytes"] or
-            sum(x["valid_bytes"] for x in init)!=init_phase["bytes"]):
-        raise ValueError("unverified bootstrap schedule")
+    # Unit placeholders enforce order only. Bootstrap service is uncalibrated.
+    init = [dict(jobs[0], object=name, role=role, layer=None, file_offset=start,
+                 valid_bytes=n, sectors=count,
+                 ticks=dict(sd=1,pi=1,copy=1,reader_other=2,after_copy_operator=0))
+            for name, role, start, n, count in inp.startup_reads(init_phase)]
+    if {x["object"] for x in init}.intersection(x["object"] for x in jobs):
+        raise ValueError("startup read aliases a decoder request")
     for call, parts in groupby(init+jobs,lambda x:x["object"]):
         chunks = list(parts)
         x = chunks[0]
@@ -190,16 +182,27 @@ def dense_remote(inp, layout, clocks, timed, lane):
 
 
 def compact(groups):
-    vocab = [g for g in groups if g["role"]=="vocab"]
-    first = vocab[0]
-    for i,g in enumerate(vocab):
-        if (g["file_offset"]!=i*first["call_bytes"] or g["call_bytes"]!=first["call_bytes"]
-                or g["actions"]!=first["actions"] or len(g["requests"])!=1):
-            raise ValueError("not a strided scan")
-    req = dict(first["requests"][0],lba=None,skip=None,sectors=None,pi_bytes=None,
-               chooser=dict(first["requests"][0]["chooser"],source="window"))
-    window = dict(first,relocation="window",rows=len(vocab),requests=[req])
-    return [window if g is first else g for g in groups if g["role"]!="vocab" or g is first]
+    """Represent contiguous equal-size startup reads by a single bounded window."""
+    result = []
+    for _, run in groupby(groups, key=lambda g: g["role"]):
+        scan = list(run)
+        first = scan[0]
+        if len(scan) == 1 or any(
+                not g["bootstrap"] or g["relocation"] != "fixed" or
+                g["file_offset"] != first["file_offset"] + i * first["call_bytes"] or
+                g["call_bytes"] != first["call_bytes"] or g["actions"] != first["actions"] or
+                len(g["requests"]) != 1 for i, g in enumerate(scan)):
+            result.extend(scan)
+            continue
+        packet = first["requests"][0]
+        if any(g["requests"][0][k] != packet[k] for g in scan
+               for k in ("cart", "ram", "valid_bytes", "offset")):
+            result.extend(scan)
+            continue
+        req = dict(packet, lba=None, skip=None, sectors=None, pi_bytes=None,
+                   chooser=dict(packet["chooser"], source="window"))
+        result.append(dict(first, relocation="window", rows=len(scan), requests=[req]))
+    return result
 
 
 def save(p, doc):

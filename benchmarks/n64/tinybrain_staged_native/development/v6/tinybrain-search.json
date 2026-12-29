@@ -1,6 +1,7 @@
 {
   "schema": "tinybrain-search-v1",
   "adapter": "mixed-v6",
+  "binding": "../../v6_decision_inputs.json",
   "history": {
     "required": 128,
     "budget": 1572864,

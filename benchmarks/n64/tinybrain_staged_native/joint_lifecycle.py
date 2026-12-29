@@ -136,8 +136,21 @@ def select(path, *, model_description, whole_schedule, mixed_issue_plan):
     cart, cart_end = mixed["memory"]["native_cart"]
     if not 0 < capacity <= cart_end-cart or capacity % description["sector_bytes"]:
         raise ValueError("lifecycle scratch exceeds the native transfer grant")
-    scratch, _ = native_source((g for g in whole["groups"] if g["kind"] == "native"), capacity, cart)
-    return load(path, description, (scratch, capacity), mixed["layout"])
+    groups = [g for g in whole["groups"] if g["kind"] == "native"]
+    scratch, _ = native_source(groups, capacity, cart)
+    plan = load(path, description, (scratch, capacity), mixed["layout"])
+    backing = plan.files["native"]
+    _, first, _ = backing.extents[0]
+    for group in groups:
+        start = group["file_offset"]
+        rows = 1 if group["relocation"] == "fixed" else group["rows"]
+        if start + rows * group["call_bytes"] > backing.bytes:
+            raise ValueError(f"{group['id']}: native read exceeds the backing file")
+        for packet in group["requests"]:
+            if (packet["lba"] is not None and
+                    packet["lba"] != first + (start + packet["offset"]) // plan.sector):
+                raise ValueError(f"{group['id']}: native LBA differs from the backing file")
+    return plan
 
 
 def verify_link(nm, plan):

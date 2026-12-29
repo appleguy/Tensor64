@@ -83,6 +83,38 @@ class TokenInputs:
     scratch_guards: tuple = (64, 64)
     prompt_phase: int = 1
     incumbent: dict | None = None
+    native_layout: dict | None = None
+
+    def startup_reads(self, phase):
+        """Expand the loader's ordered spans independently of the calibration trace."""
+        if self.native_layout is None:
+            raise ValueError("missing native startup layout")
+        unit = self.description["sector_bytes"]
+        size = self.native_layout["image_bytes"]
+        if any(type(x) is not int or x <= 0 for x in (size, unit)):
+            raise ValueError("invalid native image geometry")
+        reads = []
+        names = set()
+        for span in self.native_layout["startup"]:
+            role, start, n = span["role"], span["offset"], span["bytes"]
+            repeat = span.get("repeat", 1)
+            if (not isinstance(role, str) or not role or role == "embed" or
+                    any(type(x) is not int for x in (start, n, repeat)) or
+                    start < 0 or min(n, repeat) < 1 or start + n * repeat > size or
+                    repeat > phase["calls"] - len(reads)):
+                raise ValueError("invalid native startup span")
+            for i in range(repeat):
+                name = f"{role}.{i}" if "repeat" in span else role
+                if name in names:
+                    raise ValueError("duplicate native startup read")
+                names.add(name)
+                offset = start + n * i
+                sectors = (offset % unit + n + unit - 1) // unit
+                reads.append((name, role, offset, n, sectors))
+        if (len(reads) != phase["calls"] or sum(r[3] for r in reads) != phase["bytes"] or
+                sum(r[4] for r in reads) * unit != phase["pi_bytes"]):
+            raise ValueError("unverified bootstrap schedule")
+        return tuple(reads)
 
     def timing(self, layouts, *, sensitivity_only=False):
         """The comparison applies only to an existing layout on this image."""
@@ -124,7 +156,7 @@ class TokenInputs:
                    read('physical'), native, lane/spec['placement'],
                    spans['attention'], spans['head'], spans['native'],
                    None if offsets is None else tuple(offsets), landing_count,
-                   incumbent=spec.get('incumbent'))
+                   incumbent=spec.get('incumbent'), native_layout=spec.get('native_layout'))
 
     def memory(self, layout):
         if len(layout) != self.landing_count:

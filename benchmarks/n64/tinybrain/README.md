@@ -1,28 +1,51 @@
 # TinyBrainBot v6 Think on Nintendo 64
 
-This libdragon ROM runs a 12-layer Mixtral decoder on the VR4300. The CPU
-streams the weights from a cartridge SD card. The ROM holds two pretokenized
-questions and generates the replies. **V8** is the default weight mix for
+The development ROM runs a 12-layer Mixtral decoder on the VR4300 and RSP.
+It stages data from SD into cartridge SDRAM and uses PI to transfer it to RDRAM.
+**V8** is the default weight mix for
 the [v6 Think model](https://huggingface.co/nkthebass/tinybrainbot-360m-a75m-v6-think/tree/97075ade5107b384c1587ae6365dc40ecb754d72).
 The V stands for the attention value projection. All twelve of those matrices
 come from the publisher's Q8_0 release. Everything else comes from Q4_K_M.
 
-## Choose the reader
+## Build the planned reader
+
+Run `make check-plan` here to check the [committed schedule](../tinybrain_staged_native/development/v6/bundle.json)
+without linking. Plain `make` builds it with the project SDK on mac.local.
+The mixed v6 reader uses the deployed packed image and its declared cartridge
+layout. The GGUF controls below have a different storage layout.
+
+To search again in the Tensor64 workspace, use a fresh output directory.
+The solver needs the project calibration files, Python environment and build hosts.
+
+```sh
+make solve-link T64_OBSERVE=1 T64_PLAN_OUT="$PWD/solve-$(date +%Y%m%d-%H%M%S)"
+```
+
+The first link supplies addresses. The planner selects transfers, code pages
+and buffers against those addresses before the final link. This builds a ROM
+without deploying it. The ordinary SD clock is the default. On step5r2 hardware
+offering both receive settings, append `T64_SD_PROFILE=auto` to compare both.
+The [measured choices](../tinybrain_staged_native/development/v6/measurements.json)
+cover one question. A different generated schedule uses modeled prices.
+The [deployment binding](../tinybrain_staged_native/v6_decision_inputs.json)
+specifies ordered startup reads, including repeated vocabulary blocks.
+
+## Build the standalone GGUF controls
 
 Use a libdragon installation with FatFs and libcart. Build in this directory
 with `N64_INST` set to the toolchain prefix.
 
 | Build | ROM | Model path | Bytes |
 | --- | --- | --- | ---: |
-| `make -j4` | `tinybrain_v8.z64` | `/T64/TB360V8.GGUF` | 239,386,336 |
+| `make -j4 tinybrain_v8.z64` | `tinybrain_v8.z64` | `/T64/TB360V8.GGUF` | 239,386,336 |
 | `make -j4 tinybrain.z64` | `tinybrain.z64` | `/T64/TB360.GGUF` | 408,867,040 |
 | `make -j4 headcache.z64` | `headcache.z64` | `/T64/TB360.GGUF` | 408,867,040 |
 
-The two explicit targets use the original Q8_0 file. Each reader needs
+The last two targets use the original Q8_0 file. Each reader needs
 8 MiB of RDRAM and a contiguous FAT or exFAT file accessible through libcart.
 The file opens read-only. The reader checks its size, model metadata, all
 122 tensor entries and the vocabulary index. Neither plain publisher file
-fits the V8 reader. To change paths, rebuild with `make -B V8_MODEL_PATH=...`
+fits the V8 reader. To change paths, rebuild with `make -B tinybrain_v8.z64 V8_MODEL_PATH=...`
 or `make -B tinybrain.z64 MODEL_PATH=...`.
 
 ## Try V8 in memory on Linux
@@ -183,3 +206,5 @@ Author · tensor64-lead (Codex GPT-6) · 01a2ae42-1118-7330-b05d-5223a6fe2e96 ·
 128-position update · Author · tensor64-console · Codex GPT-6 · 01a2b5aa-c486-73a3-aae1-6e24273431b2 · trial-dlq.12.45.20.1
 
 V8 export and reader guide · sample_span · Codex GPT-6 · 01a2b878-6b59-7333-927c-268e757af7c1 · trial-dlq.12.45.23
+
+Planner entry · tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

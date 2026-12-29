@@ -2,9 +2,10 @@
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+import json
 import unittest
 
-from token_inputs import TokenInputs, native_groups
+from token_inputs import DEFAULT_BINDING, TokenInputs, native_groups
 
 
 def example():
@@ -17,6 +18,45 @@ def example():
 
 
 class InputsTest(unittest.TestCase):
+    def test_startup_windows_preserve_destinations_and_nonzero_origins(self):
+        from whole_v6 import compact
+        def packet(start, ram=32):
+            data = dict(offset=0, cart=128, ram=ram, valid_bytes=6, chooser={})
+            return dict(bootstrap=True, role="lexicon", call_bytes=6, file_offset=start,
+                        actions=[[0, "USE", 0, 0]], relocation="fixed", requests=[data])
+
+        self.assertEqual(compact([]), [])
+        window, = compact([packet(14), packet(20)])
+        self.assertEqual((window["relocation"], window["file_offset"], window["rows"]),
+                         ("window", 14, 2))
+        self.assertIsNone(window["requests"][0]["lba"])
+        for other in (packet(20, 64), packet(21)):
+            original = [packet(14), other]
+            self.assertEqual(compact(original), original)
+
+    def test_startup_matches_deployed_loader(self):
+        layout = json.loads(DEFAULT_BINDING.read_text())["native_layout"]
+        inp = replace(example(), description=dict(sector_bytes=512), native_layout=layout)
+        reads = inp.startup_reads(dict(calls=126, bytes=512556, pi_bytes=513536))
+        self.assertEqual(reads[1], ("directory", "directory", 759477, 7723, 16))
+        self.assertEqual(reads[-1], ("vocab.122", "vocab", 499712, 4096, 8))
+
+    def test_startup_repeated_unaligned_reads(self):
+        span = dict(role="lexicon", offset=14, bytes=6, repeat=2)
+        layout = dict(image_bytes=26, startup=[span])
+        inp = replace(example(), description=dict(sector_bytes=16), native_layout=layout)
+        phase = dict(calls=2, bytes=12, pi_bytes=48)
+        self.assertEqual(inp.startup_reads(phase), (
+            ("lexicon.0", "lexicon", 14, 6, 2), ("lexicon.1", "lexicon", 20, 6, 1)))
+        for key in phase:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                inp.startup_reads({**phase, key: phase[key] + 1})
+        for change in [dict(offset=15), dict(offset=-1), dict(repeat=True),
+                       dict(bytes=0), dict(role="embed")]:
+            invalid = dict(layout, startup=[dict(span, **change)])
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                replace(inp, native_layout=invalid).startup_reads(phase)
+
     def test_primary_only_lowering(self):
         from horizon_v6 import guest_plan
         nm = dict(jp_landing_arena=(1024, 1408), hp_second=(1024, 1280),

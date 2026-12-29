@@ -1,6 +1,15 @@
 {
   "routes": "staged-route/SIM-ROUTES.json",
   "native": "fixed-slots/JOINT-RING-NATIVE-CHUNKS.json",
+  "native_layout": {
+    "image_bytes": 239386336,
+    "startup": [
+      {"role": "header", "offset": 0, "bytes": 1024},
+      {"role": "directory", "offset": 759477, "bytes": 7723},
+      {"role": "tail", "offset": 239386335, "bytes": 1},
+      {"role": "vocab", "offset": 0, "bytes": 4096, "repeat": 123}
+    ]
+  },
   "physical": "planned-resident/SIM-PHYSICAL-DEMAND.json",
   "service": "fixed-slots/DOWN-ACTIVE-SCORE.json",
   "attention": "fixed-slots/JOINT-ATTENTION-SCORE.json",
