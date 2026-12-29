@@ -420,6 +420,7 @@ STAGED_SERIES_TAGS = {
     **JOINT_B10_TAGS,
     **JOINT_ATTENTION_TAGS,
     **JOINT_PAGES_TAGS,
+    "tinybrain-joint-trace": "TBJT",
     "tinybrain-ahead-active": "TBAH",
     "tinybrain-ahead-serial": "TBAS",
     **DOWN_AHEAD_TAGS,
@@ -742,7 +743,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         joint_fill = joint_b10 or fixture in JOINT_FILL_TAGS
         joint_carry = joint_fill or fixture == "tinybrain-joint-carry"
         joint_pages = fixture in JOINT_PAGES_TAGS
-        joint_attention = joint_pages or fixture in JOINT_ATTENTION_TAGS
+        joint_trace = fixture == "tinybrain-joint-trace"
+        joint_attention = joint_pages or joint_trace or fixture in JOINT_ATTENTION_TAGS
         joint_placement = joint_attention or joint_homes or joint_carry or fixture == "tinybrain-joint-placement"
         joint_guest = joint_placement or fixture == "tinybrain-joint-guest"
         fixed_slots = ahead or joint_guest or fixture == "tinybrain-fixed-slots"
@@ -774,6 +776,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         if joint_attention:
             validate = _validator("tinybrain_joint_attention_log",
                                   "tinybrain_staged_native/joint_attention_receipt.py")
+            if joint_trace:
+                validate = _validator("tinybrain_joint_trace_log",
+                                      "tinybrain_staged_native/joint_trace_receipt.py")
+                return validate(relevant, physical=physical)
             if joint_pages:
                 validate = _validator("tinybrain_joint_pages_log",
                                       "tinybrain_staged_native/joint_pages_receipt.py")
