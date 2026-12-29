@@ -131,6 +131,10 @@ class Broad64Test(unittest.TestCase):
             compact = dict(raw, compact_body="q4_K", compact_tied=f"q{bits}_K",
                            body_compact_bytes=33619968, tied_compact_bytes=size)
             check_lean(child, compact, inputs)
+            off = dict(state, arm="haidass", config=dict(state["config"], q_heads=8, kv_heads=8))
+            check_lean(child.replace("h12kv4", "haidass"), dict(compact, checkpoint=off), inputs)
+            with self.assertRaises(ValueError):
+                check_lean(child, dict(compact, checkpoint=off), inputs)
             with self.assertRaises(ValueError):
                 check_lean(child, dict(compact, checkpoint=dict(state, parent_result="wrong")), inputs)
             with self.assertRaises(ValueError):
