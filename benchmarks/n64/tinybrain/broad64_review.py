@@ -22,6 +22,8 @@ PYRA_BREAKS = (206, 682, 3511, 4834, 6899, 10426, 14142, 16142)
 T1_COMPACT = {"q6_K": "q4k-q6k", "q4_K": "q4k-q4k"}
 HAIDASS_PAIR = {"haidass-16384-off": "off", "haidass-16384-on": "on"}
 HAIDASS_COOL = {f"haidass-32768-cool-{arm}": arm for arm in ("off", "on")}
+MEMORY_CONTROLS = {f"haidass-32768-cool-{k}": k for k in ("bypass", "permuted")}
+HAIDASS_COOL.update({k: "on" for k in MEMORY_CONTROLS})
 HAIDASS_PAIR.update(HAIDASS_COOL)
 LEAN_LAYOUTS = {"haidass": ("haidass", 8, 8), "v6": ("plain", 12, 4),
                 "h12kv4": ("haidass", 12, 4), "h8kv4": ("haidass", 8, 4)}
@@ -249,6 +251,10 @@ def read_arm(name, source, rows, inputs):
         elif name in HAIDASS_PAIR:
             state = data["checkpoint"]
             arm = HAIDASS_PAIR[name]
+            control = MEMORY_CONTROLS.get(name)
+            permutation = dict(seed=181218, rows=262144, fixed_points=0) if control == "permuted" else None
+            if data.get("memory_control") != control or data.get("permutation") != permutation:
+                raise ValueError("Wrong Haidass memory control")
             step = 32768 if name in HAIDASS_COOL else 16384
             common = {k: v for k, v in state.items() if k not in ("arm", "path", "pkm")}
             if step == 32768 and (not state.get("cursor_after_32768") or state.get("cooldown") !=

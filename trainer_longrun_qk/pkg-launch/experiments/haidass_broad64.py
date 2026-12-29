@@ -54,6 +54,22 @@ def model_for_scoring(ref, cfg, pkm):
     return model
 
 
+def permute_values(torch, net, seed=181218):
+    """Reassign complete value rows, leaving no row at its original address."""
+    table = net.pkm.values.weight
+    if len(table) < 2:
+        raise ValueError("Expected at least two memory rows")
+    rng = torch.Generator(device="cpu").manual_seed(seed)
+    index = torch.arange(len(table))
+    while True:
+        order = torch.randperm(len(table), generator=rng)
+        if not (order == index).any():
+            break
+    with torch.no_grad():
+        table.copy_(table.index_select(0, order.to(table.device)))
+    return dict(seed=seed, rows=len(table), fixed_points=0)
+
+
 def score(torch, base, net, tok, prompts, pkm, device):
     @torch.inference_mode()
     def predict(rows):
@@ -72,9 +88,12 @@ def main():
     parser.add_argument("--root", type=Path, help="Existing directory containing the selected checkpoints")
     parser.add_argument("--output", type=Path, help="New directory for the selected answer files")
     parser.add_argument("--cool-arm", choices=("off", "on"), help="Score one completed cooldown")
+    parser.add_argument("--memory-control", choices=("bypass", "permuted"))
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--preflight", action="store_true", help="Check sources and render without loading or scoring checkpoints")
     args = parser.parse_args()
+    if args.memory_control and args.cool_arm != "on":
+        parser.error("Memory controls require the trained 32768 on checkpoint")
     arms = (args.cool_arm,) if args.cool_arm else ("off", "on")
     step = 32768 if args.cool_arm else STEP
     if not args.preflight and (args.root is None or args.output is None):
@@ -90,7 +109,7 @@ def main():
     if tok.get_vocab_size() != 16384 or tok.token_to_id("<|endoftext|>") != 1:
         raise ValueError("Invalid Pyra tokenizer")
     prompts = base.render(args.prompts.read_bytes(), tok)
-    if args.preflight:
+    if args.preflight and not args.memory_control:
         with torch.device("meta"):
             counts = {arm: sum(p.numel() for p in model_for_scoring(ref, cfg, arm == "on").parameters())
                       for arm in arms}
@@ -112,22 +131,35 @@ def main():
         common = identity
         states[arm] = (checkpoint, identity, state["model"])
 
+    if args.preflight:
+        with torch.device("meta"):
+            net = model_for_scoring(ref, cfg, True)
+        net.load_state_dict(state["model"], strict=True, assign=True)
+        print(json.dumps(dict(rows=len(prompts), step=step, control=args.memory_control,
+                              value_rows=len(net.pkm.values.weight))))
+        return
     args.output.mkdir()
     for arm, (checkpoint, identity, weights) in states.items():
         started = time.monotonic()
         net = model_for_scoring(ref, cfg, identity["pkm"])
         net.load_state_dict(weights, strict=True)
+        extra = {}
+        if args.memory_control:
+            extra["memory_control"] = args.memory_control
+            if args.memory_control == "permuted":
+                extra["permutation"] = permute_values(torch, net)
         net.to(args.device).eval()
         net.head.weight = net.embed.weight
         torch.cuda.synchronize(args.device)
         load_seconds = time.monotonic() - started
         started = time.monotonic()
-        records = score(torch, base, net, tok, prompts, identity["pkm"], args.device)
+        use_memory = identity["pkm"] and args.memory_control != "bypass"
+        records = score(torch, base, net, tok, prompts, use_memory, args.device)
         envelope = dict(checkpoint=dict(identity, step=step, path=str(checkpoint), arm=arm),
                         panel_sha256=base.PROMPTS, tokenizer_sha256=base.PYRA, precision="bf16",
                         generated=len(records), context=base.CONTEXT,
                         policy="greedy-eos-or-lf-after-content", records=records,
-                        load_seconds=load_seconds, decode_seconds=time.monotonic() - started)
+                        load_seconds=load_seconds, decode_seconds=time.monotonic() - started, **extra)
         with (args.output / (arm + ".json")).open("x") as out:
             json.dump(envelope, out, ensure_ascii=False, allow_nan=False)
         del net
