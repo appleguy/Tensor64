@@ -52,6 +52,34 @@ def load_model(assoc, ref, host, name, path):
     return net.eval()
 
 
+def extension_reader(assoc, reader, ref, host, label, path, tokenizer, reference, preflight):
+    """Only the three new 16384 arms. Flux 8/8 is already scored in 1143 and 1180."""
+    _, digest = assoc.ENDPOINTS[16384]
+    control = json.loads(assoc.checked(reference.read_bytes(), digest))["common"]
+    raw = (path.parent / "result.json").read_bytes()
+    result = json.loads(raw)
+    common = result["common"]
+    cfg = ref.Config(**result["configs"][label])
+    state = torch.load(path, map_location="cpu", mmap=True, weights_only=True)
+    matched = ("train", "held", "cursor_after_4096", "cursor_after_16384", "optimizer",
+               "model_sha", "pilot_sha", "stream_revision", "precision", "micro", "train_length")
+    if (result["reference_result"] != digest or result["parent_result"] != RESULTS[host][label]
+            or common["host"] != host or common["seed"] != (181219 if host == "wrx80" else 181218)
+            or common["pkm"] or common["phrases"] or common["model_sha"] != MODEL
+            or any(common[k] != control[k] for k in matched)
+            or (cfg.q_heads, cfg.kv_heads) != ((8, 8) if label == "haidass" else (12, 4))
+            or state["identity"] != dict(common, config=asdict(cfg))
+            or state["step"] != 16384 or [r["step"] for r in result[label][-2:]] != [8192, 16384]):
+        raise ValueError("Expected the matched lean extension")
+    net = ref.RecurrentMoE(cfg, pkm=False).eval()
+    net.load_state_dict(state["model"], strict=True, assign=True)
+    if not preflight:
+        net.cuda()
+    net.head.weight = net.embed.weight
+    pin = subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0]
+    return reader(net, tokenizer, False), 16384, pin
+
+
 def transfer_reader(assoc, reader, ref, t1, label, path, tokenizer, preflight):
     state = torch.load(path, map_location="cpu", mmap=True, weights_only=True)
     if t1:
@@ -155,16 +183,22 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--t1", type=Path)
+    parser.add_argument("--reference", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--statements", action="store_true")
     mode.add_argument("--extract", action="store_true")
     mode.add_argument("--transfer", action="store_true")
+    mode.add_argument("--extension", action="store_true")
     args = parser.parse_args()
     inputs = dict(item.split("=", 1) for item in args.arm)
     allowed = set(RESULTS[args.host])
     if args.statements or args.extract:
         allowed.add("haidass")
-    if args.transfer:
+    if args.extension:
+        allowed = {"h12kv4", "haidass"} if args.host == "wrx80" else {"h12kv4"}
+        if not args.reference or args.t1 or len(args.arm) != 1:
+            parser.error("Extension requires one lean arm and the 1135 reference")
+    elif args.transfer:
         if (args.host == "wrx80") != bool(args.t1):
             parser.error("WRX transfer requires the 1137 T1 adapter, Flux uses 1135")
         allowed = {"6144", "8192"} if args.t1 else {"off", "on"}
@@ -196,13 +230,20 @@ def main():
     arms = {}
     step = 4096
     for name, source in inputs.items():
-        if args.transfer:
-            reader, step, pin = transfer_reader(assoc, Reader, ref, t1, name, Path(source), tokenizer,
-                                                args.preflight)
+        if args.transfer or args.extension:
+            if args.extension:
+                reader, step, pin = extension_reader(assoc, Reader, ref, args.host, name, Path(source),
+                                                     tokenizer, args.reference, args.preflight)
+            else:
+                reader, step, pin = transfer_reader(assoc, Reader, ref, t1, name, Path(source), tokenizer,
+                                                    args.preflight)
             if args.preflight:
                 print(name, step, reader.pkm, pin, flush=True)
             else:
                 arm = dict(checkpoint=source, source_identity=pin, summary={})
+                if args.extension:
+                    arm["bare"] = assoc.score(reader, measure, facts)
+                    arm["summary"].update({"bare." + k: v for k, v in assoc.summarize(arm["bare"]).items()})
                 for kind in ("statement", "extract"):
                     rows, summary = supplied(reader, assoc, measure, facts, kind == "extract")
                     arm[kind] = rows
@@ -235,7 +276,7 @@ def main():
                   precision="BF16, FP32 log-softmax", arms=arms)
     args.output.mkdir()
     filename = "extract.json" if args.extract else "statement.json" if args.statements else "association.json"
-    if args.transfer:
+    if args.transfer or args.extension:
         filename = "transfer.json"
     with (args.output / filename).open("x") as out:
         json.dump(report, out, allow_nan=False)
