@@ -107,6 +107,8 @@ TERMINALS = {
     "tinybrain-packed-waits": "TBWS,END,cases=18,runs=5,bad=0,drain=1",
     "tinybrain-packed-gate": "TBGE,END,cases=4,runs=8,bad=0,drain=1",
     "tinybrain-packed-prepare": "TBAP,END,cases=2,runs=4,bad=0,drain=1",
+    "tinybrain-packed-expert": "TBEX,END,cases=29,runs=8,bad=0,drain=1",
+    "tinybrain-packed-expert-half": "TBES,END,cases=29,runs=8,bad=0,drain=1",
     "tinybrain-packed-max": "TBMX,END,cases=8,runs=8,bad=0,drain=1",
     "tinybrain-packed-attention-timed": "TBAT,END,cases=2,runs=4,bad=0,drain=1",
     "tinybrain-cpu-core": "TBCC,END,cases=13,runs=5,bad=0,drain=1",
@@ -299,7 +301,7 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = ("V6GP,", "V6OP,", "V6PT,", "V6PK,", "TBPT,", "TBPO,", "TBPD,", "TBCI,", "TBCT,", "TBR4,", "TBWS,", "TBGE,", "TBAP,", "TBMX,", "TBAT,", "TBCC,", "TBCL,",
+PREFIXES = ("V6GP,", "V6OP,", "V6PT,", "V6PK,", "TBPT,", "TBPO,", "TBPD,", "TBCI,", "TBCT,", "TBR4,", "TBWS,", "TBGE,", "TBAP,", "TBEX,", "TBES,", "TBMX,", "TBAT,", "TBCC,", "TBCL,",
             tinybrain_token_trace_log.PREFIX, tinybrain_fast_close_log.PREFIX, tinybrain_sd_trace_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
             tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.OVERLAP_PREFIX,
             tinybrain_answer_log.SERIAL_PREFIX, tinybrain_answer_log.Q4_PREFIX, tinybrain_answer_log.PREFIX, tinybrain_answer_log.FAST_PREFIX,
@@ -558,6 +560,9 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     if fixture == "tinybrain-packed-prepare":
         validate = _validator("tinybrain_packed_prepare_log", "tinybrain_packed_timed/prepare_receipt.py")
         return validate(relevant, physical=physical)
+    if fixture in ("tinybrain-packed-expert", "tinybrain-packed-expert-half"):
+        validate = _validator("tinybrain_packed_expert_log", "tinybrain_packed_timed/expert_receipt.py")
+        return validate(relevant, physical=physical, half=fixture == "tinybrain-packed-expert-half")
     if fixture == "tinybrain-packed-max":
         validate = _validator("tinybrain_packed_max_log", "tinybrain_packed_timed/max_receipt.py")
         return validate(relevant, physical=physical)
