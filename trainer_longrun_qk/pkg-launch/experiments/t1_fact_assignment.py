@@ -1,4 +1,4 @@
-"""Compare job 1310 and its matched-QA2 1424 child on the frozen fact panel."""
+"""Compare the matched QA2 or training span pair on the frozen fact panel."""
 import argparse
 import csv
 import io
@@ -12,6 +12,10 @@ FORMS = {"primary": "reworded", "held": "held"}
 ORDERS = ("bare", "own", "ab", "ba")
 CONTEXT = 128
 CAP = 40
+# Infra receipts t1-mix-{span128,span2048}-12800-20261229 share this driver
+# and the same retained job 1310 parent at step 12288.
+SPAN_DRIVER = ("08e0f4ddbd2f2e0f5b12dcc5548f055724ea3d41",
+               "df399bfff16144d7f4e6f92b0787d75054201a74634c1923025d2d787a01d5bf")
 
 
 def read_facts(path, measure, checked):
@@ -125,19 +129,31 @@ def run(args, measure, shared, facts, engine=None):
     # bytes against PYRA on both loads, even with a non-seekable source.
     tokenizer = args.tokenizer.read_bytes()
     source = SimpleNamespace(read_bytes=lambda: tokenizer)
-    for name, job in (("stock", 1310), ("matched_qa2", 1424)):
-        control = job == 1310
-        bound = SimpleNamespace(**dict(vars(args), step=12288, tokenizer=source,
-                                       child=None if control else args.child,
-                                       reply_arm=None if control else "matched-qa2",
-                                       reply_input=None if control else "t1-public-chat-qa2-v1",
-                                       reply_input_pin=None if control else shared.CHAT_ARC_PAIRING))
+    span_checkpoint = getattr(args, "span2048", None)
+    if span_checkpoint is not None:
+        arms = (
+            ("span128", 1326, dict(step=12800, branch="span128", checkpoint=args.checkpoint)),
+            ("span2048", 1327, dict(step=12800, branch="span2048", checkpoint=span_checkpoint)),
+        )
+    else:
+        arms = (
+            ("stock", 1310, dict(step=12288, child=None)),
+            ("matched_qa2", 1424, dict(step=12288, child=args.child, reply_arm="matched-qa2",
+                                      reply_input="t1-public-chat-qa2-v1",
+                                      reply_input_pin=shared.CHAT_ARC_PAIRING)),
+        )
+    for name, job, binding in arms:
+        bound = SimpleNamespace(**(vars(args) | binding | dict(tokenizer=source)))
         lm, identity = shared.load(bound, engine)
-        parent = identity if control else identity["parent"]
-        if (parent["revision"], parent["source"]) != shared.CHAT_PARENT:
-            raise ValueError("Expected the verified job 1310 checkpoint")
-        if not control and parent != results["stock"]["identity"]:
-            raise ValueError("Stock and matched QA2 must use the identical parent identity")
+        if span_checkpoint is not None:
+            if (identity["revision"], identity["source"]) != SPAN_DRIVER:
+                raise ValueError(f"Unexpected {name} checkpoint driver")
+        else:
+            parent = identity if name == "stock" else identity["parent"]
+            if (parent["revision"], parent["source"]) != shared.CHAT_PARENT:
+                raise ValueError("Expected the verified job 1310 checkpoint")
+            if name == "matched_qa2" and parent != results["stock"]["identity"]:
+                raise ValueError("Stock and matched QA2 must use the identical parent identity")
         if args.smoke:
             lm.max_length = CONTEXT - 1
             shared.smoke(lm)
@@ -154,10 +170,12 @@ def run(args, measure, shared, facts, engine=None):
         else:
             output = score(lm, facts, measure)
             results[name] = dict(output, job=job, identity=identity, summary=summarize(output))
+        if span_checkpoint is not None:
+            results[name].update(parent_job=1310, parent_step=12288)
         del lm
     if args.smoke:
         return dict(arms=results, facts=measure.FACTS_SHA, cpu_smoke="passed")
-    a, b = results["stock"], results["matched_qa2"]
+    a, b = results.values()
     for before, after in zip(a["cases"], b["cases"], strict=True):
         if any(before[k] != after[k] for k in ("form", "order", "id", "pair")):
             raise ValueError("Arms differ in fact case identity")
@@ -168,8 +186,13 @@ def run(args, measure, shared, facts, engine=None):
 
 def main(engine=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("checkpoint", "child", "tokenizer", "facts"):
+    parser.add_argument("--checkpoint", type=Path, required=True,
+                        help="Stock step 12288 or span128 step 12800 with --span2048")
+    for name in ("tokenizer", "facts"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    pair = parser.add_mutually_exclusive_group(required=True)
+    pair.add_argument("--child", type=Path, help="Matched QA2 child from stock step 12288")
+    pair.add_argument("--span2048", type=Path, help="Span2048 step 12800 paired with span128")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")
     mode.add_argument("--output", type=Path)

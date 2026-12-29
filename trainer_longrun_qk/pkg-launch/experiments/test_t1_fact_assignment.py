@@ -109,6 +109,47 @@ class FactScorerTest(unittest.TestCase):
         self.assertEqual([(m.scored, m.generated) for m in models], [(24, 2), (24, 2)])
         self.assertNotIn("changes", result)
 
+    def test_span_binding_and_lineage_in_score_and_smoke(self):
+        for smoke in (False, True):
+            with self.subTest(smoke=smoke):
+                args = SimpleNamespace(child=None, checkpoint=Path("span128/step-012800.pt"),
+                                       span2048=Path("span2048/step-012800.pt"), smoke=smoke,
+                                       tokenizer=Mock(read_bytes=Mock(side_effect=[b"pyra"])))
+                models = (MockLM(0), MockLM(1))
+                revision, source = adapter.SPAN_DRIVER
+                identity = dict(step=12800, revision=revision, source=source, parent_branch="control")
+                shared = SimpleNamespace(load=Mock(side_effect=[
+                    (models[0], dict(identity, branch="span128", train_span=128)),
+                    (models[1], dict(identity, branch="span2048", train_span=2048)),
+                ]), smoke=Mock())
+                result = adapter.run(args, measure, shared, self.facts)
+                args.tokenizer.read_bytes.assert_called_once_with()
+                for call, path, branch in zip(shared.load.call_args_list,
+                                              (args.checkpoint, args.span2048),
+                                              ("span128", "span2048"), strict=True):
+                    bound = call.args[0]
+                    self.assertEqual((bound.step, bound.checkpoint, bound.branch), (12800, path, branch))
+                    self.assertEqual(bound.tokenizer.read_bytes(), b"pyra")
+                    self.assertIsNone(bound.child)
+                    self.assertEqual(bound.smoke, smoke)
+                arms = result["arms"].values()
+                self.assertEqual([(a["job"], a["parent_job"], a["parent_step"]) for a in arms],
+                                 [(1326, 1310, 12288), (1327, 1310, 12288)])
+                budget = (24, 2) if smoke else (1376, 516)
+                self.assertEqual([(m.scored, m.generated) for m in models], [budget] * 2)
+                self.assertEqual(shared.smoke.call_count, 2 if smoke else 0)
+                if not smoke:
+                    self.assertEqual(len(result["changes"]["both_orders"]["strict"]["gained"]), 344)
+
+    def test_span_rejects_wrong_checkpoint_driver(self):
+        args = SimpleNamespace(child=None, checkpoint=Path("span128/step-012800.pt"),
+                               span2048=Path("span2048/step-012800.pt"), smoke=True,
+                               tokenizer=Mock(read_bytes=Mock(return_value=b"pyra")))
+        shared = SimpleNamespace(load=Mock(return_value=(MockLM(0), dict(revision="other", source="other"))))
+        with self.assertRaisesRegex(ValueError, "Unexpected span128 checkpoint driver"):
+            adapter.run(args, measure, shared, self.facts)
+        shared.load.assert_called_once()
+
     def test_exact_and_mentions_are_separate(self):
         self.assertTrue(adapter.extraction("The value is red.", "red", "blue")["own_only"])
         self.assertFalse(adapter.extraction("The value is red.", "red", "blue")["exact"])

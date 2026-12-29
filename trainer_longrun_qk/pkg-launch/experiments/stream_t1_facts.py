@@ -5,7 +5,7 @@ import runpy
 import subprocess
 
 MEASURE = "fefdf39a8eed90856fcf41253f05822ef3c41e8ce3307a106e999d6bf757c527"
-ADAPTER = "91cf8335e81dde9347671c8727b774d1943158adec054d6794cf81c287ea5a70"
+ADAPTER = "a9c01d5ab6c6f781cf68d2e2afd257a9754c3d584708858bdc0ff123d2881169"
 
 
 def main():
