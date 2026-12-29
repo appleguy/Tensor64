@@ -61,6 +61,16 @@ class Observation(unittest.TestCase):
                     observe.validate(active, rom_zhash=other, fixture=fixture)
                 with self.assertRaises(ValueError):
                     observe.validate(serial, rom_zhash=pin, fixture=fixture)
+        for fixture, pin, offset in (
+                (observe.Q6SCHED_FIXTURE, observe.Q6SCHED_ROM, 0x700),
+                (observe.PHASE800_FIXTURE, observe.PHASE800_ROM, 0x800)):
+            with self.subTest(fixture=fixture):
+                self.assertEqual(observe.validate(active, rom_zhash=pin, fixture=fixture),
+                                 dict(result, rom_zhash=pin, offset=offset))
+                with self.assertRaises(ValueError):
+                    observe.validate(active, rom_zhash=observe.BOTH_ROM, fixture=fixture)
+                with self.assertRaises(ValueError):
+                    observe.validate(active, rom_zhash=pin, fixture=None)
         for pin in (observe.QI_ROM, observe.SD_ROM, observe.BOTH_ROM):
             with self.subTest(pin=pin):
                 self.assertEqual(observe.validate(active, rom_zhash=pin), dict(result, rom_zhash=pin))

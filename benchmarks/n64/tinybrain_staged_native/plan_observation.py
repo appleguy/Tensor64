@@ -1,6 +1,9 @@
 """Join post-handback counters with the live fill masks and selected program."""
 import re
 
+PHASE800_FIXTURE = "tinybrain-joint-whole-v6-phase800"
+PHASE800_ROM = "208f18a6e8495f72a6c9594c28050d44b83d9818d8b197be3c849d37d58ac0ce"
+
 Q6SCHED_FIXTURE = "tinybrain-joint-whole-v6-q6sched"
 Q6SCHED_ROM = "4f9d10be36c4a930b83d917f55ec53b3b829efd560e843691f2223e3fe9a430a"
 
@@ -113,6 +116,10 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if fixture != Q6SCHED_FIXTURE or rom_zhash != Q6SCHED_ROM:
             raise ValueError("scheduled Q6 fixture and linked ROM disagree")
         early_pi, offset = True, 0x700
+    elif fixture == PHASE800_FIXTURE or rom_zhash == PHASE800_ROM:
+        if fixture != PHASE800_FIXTURE or rom_zhash != PHASE800_ROM:
+            raise ValueError("phase800 fixture and linked ROM disagree")
+        early_pi, offset = True, 0x800
     elif rom_zhash in ROLLING_EARLY:
         early_pi, offset = ROLLING_EARLY[rom_zhash], 0x700
     else:
