@@ -40,6 +40,20 @@ class TestRoutes(unittest.TestCase):
                     observer.collect([[1]], [2])
                     self.assertEqual(observer.positions["a"][0][0], list(range(k)))
 
+    def test_teacher_uses_the_matching_36_visit_hard_control(self):
+        saved = dict(adaptation=dict(arm="short-kd", updates=325, teacher={}), comparator_zhash=SAVED)
+        for profile, control in ((None, "k3"), ("early4", "early4")):
+            recipe = dict(saved["adaptation"], fanout=3,
+                          teacher=dict(control_job=f"t1-12288-short-{control}-20261229"))
+            if profile:
+                recipe.update(profile=profile, layer_fanout=[4]*6 + [2]*6)
+            child = dict(model={}, parent={}, adaptation=recipe)
+            self.assertIs(short_weights(child, {}, saved, "short-kd", 3, profile), child["model"])
+            other = "k3" if profile else "early4"
+            recipe["teacher"]["control_job"] = f"t1-12288-short-{other}-20261229"
+            with self.assertRaises(ValueError):
+                short_weights(child, {}, saved, "short-kd", 3, profile)
+
     def test_half_storage_widens_reads_and_counts_changed_values(self):
         from transformers import MixtralConfig
         audit = {}

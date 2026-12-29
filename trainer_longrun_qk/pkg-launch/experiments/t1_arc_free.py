@@ -104,8 +104,8 @@ def main():
     mode.add_argument("--output", type=Path)
     mode.add_argument("--preflight", action="store_true")
     args = cli.parse_args()
-    if args.profile and (args.fanout != 3 or args.fit != "short"):
-        cli.error("Layer profiles use the mean-three hard short recipe")
+    if args.profile and (args.fanout != 3 or args.fit not in ("short", "short-kd")):
+        cli.error("Layer profiles use the mean-three short recipe")
     if args.fanout != 4 and (args.step != 12288 or args.fit not in ("short", "short-kd")):
         cli.error("Reduced fanout uses the 12288 short fits")
     if args.compact and None in (args.codec, args.ggml, args.broad, args.base):
@@ -302,7 +302,7 @@ def adapt(args, state, model, tok, native, device):
         if args.profile:
             reference = args.checkpoint.parent.parent / "t1-12288-short-k3-20261229/result.json"
             fixed = json.loads(reference.read_bytes())
-            if fixed["parent"] != parent or fixed["adaptation"] != json.loads(json.dumps(recipe)):
+            if fixed["parent"] != parent or fixed["adaptation"] != json.loads(json.dumps(dict(recipe, arm="short"))):
                 raise ValueError("The reference must match 1362 before redistributing its experts")
             recipe.update(profile=args.profile, layer_fanout=[l.mlp.gate.top_k for l in model.model.layers])
     print(recipe, flush=True)
@@ -310,7 +310,8 @@ def adapt(args, state, model, tok, native, device):
     kd = args.fit in ("short-kd", "uniform-kd")
     if kd:
         baseline_arm = "uniform" if uniform else "short"
-        suffix = "" if args.fanout == 4 else f"-k{args.fanout}"
+        width_label = args.profile or f"k{args.fanout}"
+        suffix = "" if args.fanout == 4 else f"-{width_label}"
         control = f"t1-12288-{baseline_arm}{suffix}-20261229"
         baseline_path = (Path(f"/srv/wNVM/t64/{control}/result.json") if args.step == 12288
                          else args.checkpoint.parent.parent / "t1-6144-short-20261228/result.json")
