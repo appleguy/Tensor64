@@ -12,13 +12,14 @@ FIELDS = "i op wall reader copy rail sd pi reads chunks sectors".split()
 END = "TBMT,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True, projection=None):
+def validate(lines, *, physical=True, projection=None, series=None):
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TBMT,")]
     if not physical and rows == ["TBMT,NO_CART,issued=0"]:
         return dict(physical=False, terminal=rows[0], issued=0)
-    if (not physical or len(rows) != 50 or rows[-1] != END or
+    count = 3 if series is None else 2+series
+    if (not physical or len(rows) != 5+15*count or rows[-1] != END or
             not rows[0].startswith("TBMT,MEDIA,build=tbmt28,")):
         raise ValueError("TBMT incomplete trace or build")
     ordinary = []
@@ -38,8 +39,8 @@ def validate(lines, *, physical=True, projection=None):
             windows.append(w)
         else:
             ordinary.append(row.replace("TBMT,", "TBMD,", 1).replace("build=tbmt28", "build=tbmd28"))
-    result = _validate(ordinary, direct=True, projection=projection)
-    if len(windows) != 3*len(OPS):
+    result = _validate(ordinary, direct=True, projection=projection, series=series)
+    if len(windows) != count*len(OPS):
         raise ValueError("TBMT missing operator")
     for i,p in enumerate(result["phases"]):
         ops = dict(zip(OPS, windows[i*len(OPS):(i+1)*len(OPS)], strict=True))

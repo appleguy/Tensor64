@@ -10,7 +10,7 @@ FIELDS = "i heads scans done d4 d6 djobs attn ajobs drains".split()
 END = "TBMH,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True, all_roles=False):
+def validate(lines, *, physical=True, all_roles=False, series=None):
     tag = "TBMA" if all_roles else "TBMH"
     build = tag.lower()+"28"
     if isinstance(lines, str):
@@ -18,7 +18,8 @@ def validate(lines, *, physical=True, all_roles=False):
     rows = [s.strip() for s in lines if s.startswith(tag+",")]
     if not physical and rows == [tag+",NO_CART,issued=0"]:
         return dict(physical=False, terminal=rows[0], issued=0)
-    if (not physical or len(rows)!=53 or rows[-1]!=END.replace("TBMH",tag)
+    count = 3 if series is None else 2+series
+    if (not physical or len(rows)!=5+16*count or rows[-1]!=END.replace("TBMH",tag)
             or not rows[0].startswith(tag+",MEDIA,build="+build+",")):
         raise ValueError(tag+" coverage or terminal")
     base, stats, extra = [], [], []
@@ -31,19 +32,19 @@ def validate(lines, *, physical=True, all_roles=False):
             raise ValueError("projection schema")
         x = {k:int(v) for k,_,v in parts}
         i = len(stats)
-        if i>2 or x.pop("i")!=i or min(x.values())<0 or max(x.values())>2**32-1:
+        if i>=count or x.pop("i")!=i or min(x.values())<0 or max(x.values())>2**32-1:
             raise ValueError("projection phase")
         if (x["heads"],x["scans"],x["done"]) != ((308,39,1) if i else (0,0,0)):
             raise ValueError("Q6 strip tail, scans or drain")
         attention = 384 if i and all_roles else 0
         # Last prefill layer uses all K/V, but only final Q/O.
-        jobs = (0, 11*32*23+8*23+24, 384)[i] if all_roles else 0
-        downs = (0,254*4*12,12*4*12)[i] if all_roles else 0
+        jobs = (0, 11*32*23+8*23+24, 384)[min(i,2)] if all_roles else 0
+        downs = (0,254*4*12,12*4*12)[min(i,2)] if all_roles else 0
         if x["attn"]!=attention or x["ajobs"]!=jobs or x["djobs"]!=downs:
             raise ValueError("attention/down coverage")
         if not downs and (x["d4"] or x["d6"] or x["drains"]):
             raise ValueError("unexpected projection")
-        if i==2 and downs and (x["d4"],x["d6"])!=(288,288):
+        if i>=2 and downs and (x["d4"],x["d6"])!=(288,288):
             raise ValueError("wrong down formats")
         x["head_bytes"] = 307*65536+45568 if i else 0
         x["down_bytes"] = x["d4"]*18944+x["d6"]*27136
@@ -51,9 +52,9 @@ def validate(lines, *, physical=True, all_roles=False):
         extra.append((x["heads"]+x["d4"]+x["d6"]+attention,
                       x["head_bytes"]+x["down_bytes"]+x["attention_bytes"]))
         stats.append(x)
-    if len(stats)!=3:
+    if len(stats)!=count:
         raise ValueError("missing projections")
-    result = trace(base, projection=extra)
+    result = trace(base, projection=extra, series=series)
     for i,(p,x) in enumerate(zip(result["phases"],stats)):
         if all_roles and i:
             if (x["d4"]+x["d6"]!=12*p["mix"]["batches"] or

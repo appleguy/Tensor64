@@ -10,12 +10,14 @@ static int project_matrix(unsigned layer,enum v8_role role,unsigned expert_id,
     const unsigned format=half ? V8_Q6_HALF : role==V8_ATTN_V ? V8_Q8_V6R : V8_Q4;
     const enum tb_pk_format f=half ? TB_PK_Q6_HALF : role==V8_ATTN_V ? TB_PK_Q8_A12 : TB_PK_Q4;
     const unsigned bytes=tb_pk_band_bytes(f,cols,64);
-    if (!count || first>=count || count>TILE || !bytes) goto fault;
+    if (!count || first>count || count>TILE || !bytes ||
+        (first==count && role!=V8_ATTN_Q)) goto fault;
     /* Prepare Q for all inputs once, including K-only positions. */
     if (role!=V8_ATTN_K) {
         for (unsigned i=role==V8_ATTN_Q ? 0 : first;i<count;i++)
             if (!tb_pk_prepare(&projection_input[i],f,jobs[i].in,cols)) goto fault;
     }
+    if (first==count) return 0; /* K consumes the prepared inputs next. */
     for (unsigned row=0;row<rows;row+=64) {
         const void *packet=fetch_projection(layer,role,expert_id,row,64,cols,format);
         if (!packet) goto fault;

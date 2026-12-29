@@ -2,7 +2,7 @@
 END = "TBMG,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True, direct=False, projection=None):
+def validate(lines, *, physical=True, direct=False, projection=None, series=None):
     tag = "TBMD" if direct else "TBMG"
     end = END.replace("TBMG",tag)
     if isinstance(lines, str):
@@ -10,7 +10,8 @@ def validate(lines, *, physical=True, direct=False, projection=None):
     rows = [s.strip() for s in lines if s.startswith(tag+",")]
     if not physical and rows == [tag+",NO_CART,issued=0"]:
         return dict(physical=False, terminal=rows[0], issued=0)
-    if not physical or len(rows) != (17 if direct else 14) or rows[-1] != end:
+    count = 3 if series is None else 2+series
+    if not physical or len(rows) != 5+count*(4 if direct else 3) or rows[-1] != end:
         raise ValueError("TBMG missing rows or unsuccessful terminal")
     it = iter(rows)
 
@@ -38,7 +39,7 @@ def validate(lines, *, physical=True, direct=False, projection=None):
             b != dict(lba=16136448,n=480042,size=245781504,paired=1)):
         raise ValueError("TBMG allocations, SD, config or AUX")
     phases = []
-    for i in range(3):
+    for i in range(count):
         p = record("PHASE","i ticks calls sectors copies bytes")
         rail = record("RAIL","i select sd cache arm pi join restore")
         mix = record("MIX","i exec batches packets projects drains wb")
@@ -58,16 +59,28 @@ def validate(lines, *, physical=True, direct=False, projection=None):
                 not p["copies"] <= p["bytes"] <= 512*p["sectors"]-p.get("direct_bytes",0)):
             raise ValueError("TBMG transfer envelope")
         batches = mix["batches"]
-        if (mix["exec"] != (0,12,12)[i] or mix["projects"] != (0,254*64,12*64)[i]
-                or not (0,48,48)[i] <= batches <= (0,268,48)[i]
+        j = min(i,2)
+        if (mix["exec"] != (0,12,12)[j] or mix["projects"] != (0,254*64,12*64)[j]
+                or not (0,48,48)[j] <= batches <= (0,268,48)[j]
                 or mix["drains"] != batches or mix["packets"] != batches*16
                 or bool(mix["wb"]) != (bool(i) and not direct) or mix["packets"] >= p["calls"]
                 or (not direct and mix["packets"]*28672 >= p["bytes"])):
             raise ValueError("TBMG live execution, fanout or drain")
         phases.append(dict(**p,rail=rail,mix=mix))
-    ids = record("IDS","prefill input next setup finish total")
-    if (ids["prefill"] != ids["input"] or max(ids["input"],ids["next"]) >= 32000 or
-            ids["total"] != ids["setup"] + sum(p["ticks"] for p in phases) + ids["finish"]):
+    if series is None:
+        ids = record("IDS","prefill input next setup finish total")
+        if ids["prefill"] != ids["input"] or max(ids["input"],ids["next"]) >= 32000:
+            raise ValueError("TBMG token dependency")
+    else:
+        ids = record("IDS","prefill steps stop t1 t2 t3 setup finish total")
+        outputs = [ids["prefill"],ids["t1"],ids["t2"],ids["t3"]]
+        if (series not in range(4) or ids["steps"]!=series or max(outputs)>=32000 or
+                any(outputs[series+1:]) or any(t in (1,7) for t in outputs[:series]) or
+                ids["stop"]!=int(outputs[series] in (1,7)) or (series<3 and not ids["stop"])):
+            raise ValueError("TBM3 stopping rule")
+        for i,p in enumerate(phases[2:]):
+            p.update(input=outputs[i], output=outputs[i+1])
+    if ids["total"] != ids["setup"] + sum(p["ticks"] for p in phases) + ids["finish"]:
         raise ValueError("TBMG token dependency or wall")
     state = record("STATE","calls stages arms restores mode boot quiesced error")
     calls = sum(p["calls"] for p in phases)
