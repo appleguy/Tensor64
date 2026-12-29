@@ -2,25 +2,27 @@
 END = "TBMG,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True):
+def validate(lines, *, physical=True, direct=False):
+    tag = "TBMD" if direct else "TBMG"
+    end = END.replace("TBMG",tag)
     if isinstance(lines, str):
         lines = lines.splitlines()
-    rows = [s.strip() for s in lines if s.startswith("TBMG,")]
-    if not physical and rows == ["TBMG,NO_CART,issued=0"]:
+    rows = [s.strip() for s in lines if s.startswith(tag+",")]
+    if not physical and rows == [tag+",NO_CART,issued=0"]:
         return dict(physical=False, terminal=rows[0], issued=0)
-    if not physical or len(rows) != 14 or rows[-1] != END:
+    if not physical or len(rows) != (17 if direct else 14) or rows[-1] != end:
         raise ValueError("TBMG missing rows or unsuccessful terminal")
     it = iter(rows)
 
     def record(kind, keys):
         row = next(it).split(",")
-        if row[:2] != ["TBMG",kind] or [x.partition("=")[0] for x in row[2:]] != keys.split():
+        if row[:2] != [tag,kind] or [x.partition("=")[0] for x in row[2:]] != keys.split():
             raise ValueError("TBMG malformed "+kind)
         d = {}
         for x in row[2:]:
             key, value = x.split("=")
             if key == "build":
-                if value != "tbmg28":
+                if value != tag.lower()+"28":
                     raise ValueError("TBMG build")
                 d[key] = value
             else:
@@ -40,19 +42,26 @@ def validate(lines, *, physical=True):
         p = record("PHASE","i ticks calls sectors copies bytes")
         rail = record("RAIL","i select sd cache arm pi join restore")
         mix = record("MIX","i exec batches packets projects drains wb")
+        landed = 0
+        if direct:
+            d = record("LAND","i packets")
+            if d["i"] != i or d["packets"] != mix["packets"] or mix["wb"]:
+                raise ValueError("TBMD incoherent direct grant or packet copy")
+            landed = d["packets"]
+            p.update(direct_bytes=landed*28672,direct_calls=landed)
         if (p["i"] != i or rail.pop("i") != i or mix.pop("i") != i or min(rail.values()) <= 0
                 or sum(rail.values())+mix["wb"] > p["ticks"]):
             raise ValueError("TBMG phase clocks")
-        if (not 0 < p["copies"] == p["calls"] or
+        if (not 0 < p["copies"] == p["calls"]-landed or
                 not p["calls"] <= p["sectors"] <= 128*p["calls"] or
-                not p["calls"] <= p["bytes"] <= 512*p["sectors"]):
+                not p["copies"] <= p["bytes"] <= 512*p["sectors"]-landed*28672):
             raise ValueError("TBMG transfer envelope")
         batches = mix["batches"]
         if (mix["exec"] != (0,12,12)[i] or mix["projects"] != (0,254*64,12*64)[i]
                 or not (0,48,48)[i] <= batches <= (0,268,48)[i]
                 or mix["drains"] != batches or mix["packets"] != batches*16
-                or bool(mix["wb"]) != bool(i) or mix["packets"] >= p["calls"]
-                or mix["packets"]*28672 >= p["bytes"]):
+                or bool(mix["wb"]) != (bool(i) and not direct) or mix["packets"] >= p["calls"]
+                or (mix["packets"]-landed)*28672 >= p["bytes"]):
             raise ValueError("TBMG live execution, fanout or drain")
         phases.append(dict(**p,rail=rail,mix=mix))
     ids = record("IDS","prefill input next setup finish total")
@@ -65,7 +74,7 @@ def validate(lines, *, physical=True):
             (state["mode"] >> 16,state["boot"],state["quiesced"],state["error"]) !=
             (0x5b06,0x03071240,1,0)):
         raise ValueError("TBMG handback")
-    return dict(physical=True,terminal=END,hz=46875000,media=m,packed=b,phases=phases,
+    return dict(physical=True,terminal=end,hz=46875000,media=m,packed=b,phases=phases,
                 ids=ids,state=state)
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.24

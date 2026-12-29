@@ -35,6 +35,17 @@ class Receipt(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(s)
 
+    def test_packed_only(self):
+        s = example().replace("TBMG","TBMD").replace("tbmg28","tbmd28")
+        for i,n in enumerate((0,2400,768)):
+            s = s.replace(f"copies={n+2},bytes={n*28672+1023}", "copies=2,bytes=1023")
+            s = s.replace(f"wb={i}\n",f"wb=0\nTBMD,LAND,i={i},packets={n}\n")
+        self.assertEqual(validate(s,direct=True)["phases"][2]["direct_bytes"],22020096)
+        for bad in (s.replace("LAND,i=2,packets=768","LAND,i=2,packets=767"),
+                    s.replace("wb=0","wb=1"), s.replace("copies=2,","copies=3,")):
+            with self.assertRaises(ValueError):
+                validate(bad,direct=True)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -38,7 +38,7 @@ def source(path):
     return re.sub(r'^#include "([^"]+)"$',include,body,flags=re.M)+"\n"
 
 
-def build(*, direct=False, whole=False, mixed=False):
+def build(*, direct=False, whole=False, mixed=False, adapt=None):
     remote("mkdir","-p",MAC+"/build",directory=str(Path(MAC).parent))
     def mac(*args, **kwargs):
         remote(*args,directory=MAC,**kwargs)
@@ -88,6 +88,8 @@ $(OBJECTS):
     for unit in inputs:
         obj="build/"+("status" if unit.name=="t64_status.c" else unit.stem)+".o"
         data=source(unit)
+        if adapt:
+            data=adapt(unit,data)
         if direct and unit.name=="tinybrain.c":
             data += (HERE/"direct_grant.inc").read_text()
         make(obj,data=data)
