@@ -9,6 +9,10 @@ from codesign.tick_e2e.imem_paging import Window
 from codesign.tick_e2e.joint_guest import array
 from codesign.tick_e2e.joint_homes import Home,Page,Program,select
 from homes_g3 import fixture
+from homes_v8 import program
+from codesign.tick_e2e.joint_programs import choose_program
+from codesign.tick_e2e.joint_homes import page_actions
+from itertools import product
 
 
 def reject(fn):
@@ -83,8 +87,24 @@ def main(include,out):
     home = Home("word",0x80003000,4,(0x80003000,0x80003010),16)
     other = Home("other",0x80005000,4,(0x80005000,),16)
     kwargs = dict(pairs=(("d","word","other",True),))
+    # The first request is cheaper on A in isolation. Using B for the
+    # first two calls avoids an extra upload, then a large advantage wins A.
+    costs = ((100, 115), (612, 100), (100, 612), (100, 115))
+    choices = [[((p,), n) for p,n in zip(("a","b"),row)] for row in costs]
+    mixed = choose_program("mixed", windows, (a,b), choices)
+    assert mixed.uses == (("b",), ("b",), ("a",), ("a",))
+    def ticks(p):
+        return sum(p.compute)+sum(row["ticks"] for row in page_actions(p))
+    assert ticks(mixed) == min(ticks(replace(one,uses=tuple(x[0] for x in rows),
+                                  compute=tuple(x[1] for x in rows))) for rows in product(*choices))
+    reject(lambda:choose_program("bad",windows,(a,b),[[(("absent",),1)]]))
+    reject(lambda:choose_program("bad",windows,(a,b),[[(("a",),1),(("b",),None)]]))
+    reject(lambda:choose_program("bad",windows,(a,b),[[(("a",),0)]]))
+    head = page_actions(program(308))
+    assert [e["id"] for e in head if e["load"]] == ["head","strip"]
+    assert sum(e["id"]=="head" for e in head) == 40  # initialization and 39 scans
     with TemporaryDirectory(dir=out) as td:
-        for options,expected in (((one,),4),((one,two),2)):
+        for options,expected in (((one,),4),((one,two),2),((mixed,),2)):
             r,_ = select(wave,(home,other),options,**kwargs)
             assert r["homes"][0]["address"]==0x80003010
             print(r["program"],r["candidates"],flush=True)

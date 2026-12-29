@@ -8,6 +8,7 @@ from codesign.tick_e2e.imem_paging import Window
 from codesign.tick_e2e import joint_residency as jr
 from codesign.tick_e2e.joint_guest import Wave, array
 from codesign.tick_e2e.joint_homes import Program, Page, select
+from codesign.tick_e2e.joint_programs import choose_program
 from joint_v8 import ticks, grant, workload
 from homes_v8 import save
 
@@ -42,7 +43,9 @@ def programs(layout):
 def main(layout,out):
     wave = fixture()
     generic,specialized = programs(json.loads(layout.read_text()))
-    for stem,options in (("homes_g3",(specialized,)),("homes_g3_generic",(specialized,generic))):
+    choice = choose_program("per-call", generic.windows, generic.pages,
+                            (((s, None), (g, None)) for s, g in zip(specialized.uses, generic.uses)))
+    for stem,options in (("homes_g3",(specialized,)),("homes_g3_generic",(specialized,choice))):
         r,p = select(wave,(),options)
         trace = [x["id"] for x in r["visits"]]
         loads = [x["load"] for x in r["visits"]]

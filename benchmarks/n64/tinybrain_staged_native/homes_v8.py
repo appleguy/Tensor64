@@ -7,7 +7,8 @@ from codesign.tick_e2e.imem_paging import Window
 from codesign.tick_e2e.joint_guest import array
 import joint_v8
 from joint_v8 import head,grant
-from codesign.tick_e2e.joint_homes import Home,Page,Program,select,catalog
+from codesign.tick_e2e.joint_homes import Home,Page,select,catalog
+from codesign.tick_e2e.joint_programs import choose_program
 
 OLD = 0x8007e24c
 PAGES = (("q4",512,0),("q6",672,32),("strip",928,0),("q8",352,0),("head",536,2048))
@@ -30,7 +31,9 @@ def program(count):
         if (i+1)%8==0 or i+1==count:
             calls += ("head",)
         visits.append(calls)
-    return Program("v8",windows,pages,tuple(visits))
+    # This link offers exactly one implementation per call. The wave price
+    # includes compute. Never substitute a numerically different projection.
+    return choose_program("v8", windows, pages, (((v, None),) for v in visits))
 
 
 def linked(text):
