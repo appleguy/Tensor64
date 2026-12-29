@@ -69,6 +69,9 @@ def endpoint(args, lean, scorer, base, ref, state, reference):
 def reply_endpoint(args, lean, scorer, ref, state, reference):
     original = args.arm == "haidass"
     trainer_sha = HAIDASS_REPLY_TRAINER if original else REPLY_TRAINER
+    short = getattr(args, "short_reply", False)
+    if short:
+        trainer_sha = "432870874f9d7cd56270d8d94bf17250ec7307a658b32418bd5a411e6bd56757"
     trainer = scorer.pinned_module(args.reply_trainer, "lean_reply", trainer_sha)
     parent_raw = args.parent.read_bytes()
     _, (cfg,) = lean.pair_layouts(ref, "flux", args.arm, 16384)
@@ -87,6 +90,8 @@ def reply_endpoint(args, lean, scorer, ref, state, reference):
                     warmup=16, schedule="cosine-to-10pct", optimizer="fresh-adamw", betas=[.9, .95],
                     weight_decay=.1, clip=1., balance=.01, context=128, passes=1,
                     labels="answer-and-eos")
+    if short:
+        expected.update(turns=2596, targets=34204, updates=325, max_reply_including_eos=24)
     parent_checkpoint = "off.pt" if original else "h12kv4.pt"
     metadata = dict(host="flux", arm=args.arm, parent=str(args.parent.with_name(parent_checkpoint)),
                     parent_result=parent_sha, parent_step=16384, adaptation=recipe)

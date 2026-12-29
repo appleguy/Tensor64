@@ -119,6 +119,9 @@ def summarize(rows, scores, answers):
 
 def checkpoints(args, loader, device):
     jobs = JOBS[args.host][args.arm]
+    if args.short_reply:
+        yield "short", loader.load(loader.SHORT_JOBS[args.arm], device=device)
+        return
     if not args.compact_reply:
         for label, job in zip(("parent", "reply"), jobs, strict=True):
             yield label, loader.load(job, device=device)
@@ -206,6 +209,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--host", choices=JOBS, default="flux")
     p.add_argument("--arm", choices=JOBS["flux"], required=True)
+    p.add_argument("--short-reply", action="store_true")
     p.add_argument("--compact-reply", action="store_true")
     p.add_argument("--explain", action="store_true")
     p.add_argument("--control", type=Path)
@@ -220,6 +224,8 @@ def main():
     mode.add_argument("--preflight", action="store_true")
     mode.add_argument("--output", type=Path)
     args = p.parse_args()
+    if args.short_reply and (args.host != "flux" or not args.everyday or args.compact_reply or args.explain):
+        p.error("Short reply scoring requires native Flux Everyday")
     native = module(args.native, "native_lm_eval")
     loader = module(args.loader, "lean_arc_loader")
     lm = reader(native, Tokenizer.from_str(checked(args.tokenizer, PYRA).decode()))

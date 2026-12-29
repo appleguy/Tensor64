@@ -19,7 +19,10 @@ WRX_PARENTS = {
 }
 WRX_JOBS = {1182: ("h12kv4", False), 1183: ("haidass", False),
             1205: ("h12kv4", True), 1206: ("haidass", True)}
+SHORT_JOBS = {"haidass": 1261, "h12kv4": 1262}
 CHECKPOINTS = {
+    1261: ("haidass", FLUX / "haidass-lean-short-20261228/reply.pt", ORIGINAL, 10),
+    1262: ("h12kv4", FLUX / "h12kv4-lean-short-20261228/reply.pt", GROUPED, 9),
     1135: ("off", ORIGINAL / "off.pt", None, None),
     1181: ("h12kv4", GROUPED / "h12kv4.pt", None, None),
     1204: ("h12kv4", FLUX / "h12kv4-lean-reply-20261228/reply.pt", GROUPED, 9),
@@ -36,7 +39,7 @@ def sources():
     path = fd(5)
     raw = path.read_bytes()
     if check_output(["zhash", "-"], input=raw).decode().split()[0] != (
-        "4078124920d84dd6bb374e8d5f6aae394a29dcb09aae7c5bbbbd9ebd97e76b00"
+        "b6a90c65bcf0eab1e9d03da48d978112b83494533f55f06c273583bbc8d3f2bd"
     ):
         raise ValueError("Wrong compact endpoint validator")
     compact = ModuleType("lean_compact")
@@ -120,6 +123,7 @@ def load(job, device="cuda:0"):
     else:
         args = SimpleNamespace(arm=arm, host="flux", step=16384, checkpoint=checkpoint)
         if is_reply:
+            args.short_reply = job in SHORT_JOBS.values()
             args.parent = parent / "result.json"
             args.reply_trainer = SimpleNamespace(read_bytes=lambda: reply_source(reply_fd))
             cfg, identity, _ = compact.reply_endpoint(args, lean, scorer, ref, state, reference)
