@@ -10,6 +10,7 @@ from run import HERE, BASE, replace, donor
 
 HEAD = "--head" in sys.argv
 BOUND = "--bound" in sys.argv
+ROUTER = "--router" in sys.argv
 VALUE = "--value" in sys.argv
 DOWN = "--down" in sys.argv
 REACQUIRE = "--reacquire" in sys.argv
@@ -23,9 +24,10 @@ FANOUT = "--fanout" in sys.argv or REACQUIRE or PROFILE or ORDER or PAIRS
 SELECT = "--select" in sys.argv
 TRIM = "--trim" in sys.argv or SELECT
 CHAIN = "--expert" in sys.argv or TRIM
-if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT,LANDING,BOUND))>1 or sum((PROFILE,REACQUIRE,ORDER,PAIRS))>1:
+if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT,LANDING,BOUND,ROUTER))>1 or sum((PROFILE,REACQUIRE,ORDER,PAIRS))>1:
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
+    ("TBLR","router",24,0) if ROUTER else
     ("TBLB","bound",64,0) if BOUND else
     ("TBGC","lease",16,16*28672) if LEASE else
     ("TBGL","landing",16,16*28672) if LANDING else
@@ -219,6 +221,14 @@ def fixture(base, host):
         start=s.index(a)
         return s[start:s.index(b,start)]
 
+    if ROUTER:
+        for name in ("router.c","router.h","router.S","router_embed.S"):
+            if subprocess.check_output(["git","show",f"71e70f174:benchmarks/n64/{BASE.name}/{name}"],
+                                       cwd=HERE) != (BASE/name).read_bytes():
+                raise ValueError("router revision changed: "+name)
+        src += "#define TB_PK_RT_CLOCK\n"+base.source(BASE/"router.h")
+        band = ""
+        body = body.split("/* DEVICE */")[0] + (HERE/"router.inc").read_text()
     if BOUND:
         body = body.split("/* DEVICE */")[0] + (HERE/"bound.inc").read_text()
         gate = linked_orders()
@@ -275,5 +285,5 @@ def fixture(base, host):
 
 if __name__ == "__main__":
     dep.fixture = fixture
-    {"build":lambda b:dep.build(b,swiglu=CHAIN,compute_only=BOUND),"ares":dep.ares,
+    {"build":lambda b:dep.build(b,swiglu=CHAIN,compute_only=BOUND or ROUTER,router=ROUTER),"ares":dep.ares,
      "guest":lambda b:print(fixture(b,False))}[sys.argv[1]](donor())

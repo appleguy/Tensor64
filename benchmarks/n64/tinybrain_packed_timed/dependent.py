@@ -164,7 +164,7 @@ def gate_fixture(src, host):
     return "#define TB_PK_N64_CHECK\n"+common+body
 
 
-def build(base, *, swiglu=False, compute_only=False):
+def build(base, *, swiglu=False, compute_only=False, router=False):
     base.mac("/Volumes/NVM/T64-build", "mkdir", "-p", BUILD+"/obj")
     base.mac(BUILD, "test", "!", "-e", NAME+".z64")
     if not compute_only:
@@ -195,6 +195,8 @@ def build(base, *, swiglu=False, compute_only=False):
 
     if swiglu:
         rules += timed.swiglu_rules(base)
+    if router:
+        rules += timed.swiglu_rules(base).replace("swiglu","router")
 
     def make(target, data=""):
         base.mac(BUILD, "bash", "-ec",
@@ -208,6 +210,10 @@ def build(base, *, swiglu=False, compute_only=False):
         make("swiglu", (BASE/"swiglu.S").read_text())
         embed += '\n#define TB_PK_SW_BIN "obj/swiglu.bin"\n' + (BASE/"swiglu_embed.S").read_text()
         kernels = base.source(BASE/"swiglu.c")
+    if router:
+        make("router", (BASE/"router.S").read_text())
+        embed += '\n#define TB_PK_RT_BIN "obj/router.bin"\n' + (BASE/"router_embed.S").read_text()
+        kernels = "#define TB_PK_RT_CLOCK\n"+base.source(BASE/"router.c")
     make("kernels", ordered_max.kernel(kernels) if MAXIMUM else kernels)
     make("check", fixture(base, False))
     make("embed", embed)
