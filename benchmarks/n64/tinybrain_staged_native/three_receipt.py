@@ -8,7 +8,7 @@ except ModuleNotFoundError:
     projection = run_path(str(Path(__file__).with_name("projection_receipt.py")))["validate"]
 
 
-def validate(lines, *, physical=True):
+def validate(lines, *, physical=True, sd_hits=0):
     if isinstance(lines, str):
         lines=lines.splitlines()
     rows=[s.strip() for s in lines if s.startswith("TBM3,")]
@@ -23,7 +23,7 @@ def validate(lines, *, physical=True):
     base=[row.replace("TBM3,","TBMA,",1).replace("build=tbm328,","build=tbma28,")
           for row in rows[:-1]]
     base.append("TBMA,END,prompt=23,steps=1,bad=0,drain=1,release=1")
-    result=projection(base,all_roles=True,series=steps)
+    result=projection(base,all_roles=True,series=steps, sd_hits=sd_hits)
     if result["ids"]["stop"]!=stop:
         raise ValueError("TBM3 stop mismatch")
     result["media"]["build"]="tbm328"

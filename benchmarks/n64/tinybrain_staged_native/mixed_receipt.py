@@ -2,7 +2,7 @@
 END = "TBMG,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True, direct=False, projection=None, series=None):
+def validate(lines, *, physical=True, direct=False, projection=None, series=None, grouped=False, sd_hits=0):
     tag = "TBMD" if direct else "TBMG"
     end = END.replace("TBMG",tag)
     if isinstance(lines, str):
@@ -50,13 +50,14 @@ def validate(lines, *, physical=True, direct=False, projection=None, series=None
             if d["i"] != i or d["packets"] != mix["packets"]+extra or mix["wb"]:
                 raise ValueError("TBMD incoherent direct grant or packet copy")
             landed = d["packets"]
-            p.update(direct_bytes=mix["packets"]*28672+backing,direct_calls=landed)
+            p.update(direct_bytes=mix["packets"]*(28416 if grouped else 28672)+backing,direct_calls=landed)
         if (p["i"] != i or rail.pop("i") != i or mix.pop("i") != i or min(rail.values()) <= 0
                 or sum(rail.values())+mix["wb"] > p["ticks"]):
             raise ValueError("TBMG phase clocks")
         if (not 0 < p["copies"] == p["calls"]-landed or
                 not p["calls"] <= p["sectors"] <= 128*p["calls"] or
-                not p["copies"] <= p["bytes"] <= 512*p["sectors"]-p.get("direct_bytes",0)):
+                not p["copies"] <= p["bytes"] <= 512*p["sectors"]-p.get("direct_bytes",0)
+                -(256*mix["packets"] if grouped else 0)):
             raise ValueError("TBMG transfer envelope")
         batches = mix["batches"]
         j = min(i,2)
@@ -84,7 +85,10 @@ def validate(lines, *, physical=True, direct=False, projection=None, series=None
         raise ValueError("TBMG token dependency or wall")
     state = record("STATE","calls stages arms restores mode boot quiesced error")
     calls = sum(p["calls"] for p in phases)
-    if (any(state[k] != calls for k in ("calls","stages","arms","restores")) or
+    if grouped:
+        calls -= sum(p["mix"]["packets"] for p in phases)
+    if (state["stages"] + sd_hits != calls or
+            any(state[k] != calls for k in ("calls","arms","restores")) or
             (state["mode"] >> 16,state["boot"],state["quiesced"],state["error"]) !=
             (0x5b06,0x03071240,1,0)):
         raise ValueError("TBMG handback")
