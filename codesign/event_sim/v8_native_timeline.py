@@ -174,18 +174,32 @@ def token_timeline(aggregate, capture):
             use_offsets={k: v - origin if v else None for k, v in use.items()},
         ))
 
+    phases = [dict(row, lo_offset=row["lo"] - origin, hi_offset=row["hi"] - origin)
+              for row in trace["core"]]
+    for phase in phases:
+        include(f"phase:{phase['id']}", phase["lo"], phase["hi"])
     # Lease occupancy overlaps work and cannot be a bucket in the wall partition.
     wall_edges = {tick: Counter({k: n for k, n in delta.items() if not k.endswith("_lease")})
                   for tick, delta in edges.items()}
-    bands = exclusive(wall_edges)
-    phases = [dict(row, lo_offset=row["lo"] - origin, hi_offset=row["hi"] - origin)
-              for row in trace["core"]]
+    bins = Counter()
+    by_phase = defaultdict(Counter)
+    for name, counts in exclusive(wall_edges).items():
+        labels = [] if name == "unmarked" else name.split("+")
+        phase = next((label for label in labels if label.startswith("phase:")), "outside_core")
+        active = "+".join(label for label in labels if label != phase) or "unmarked"
+        bins[active] += counts
+        by_phase[phase][active] += counts
+    for phase in phases:
+        phase["exclusive_count"] = dict(by_phase[f"phase:{phase['id']}"])
     staged = bytes_by_rail["staged"]
     out = dict(
         schema="tick-native-decode-resource-timeline-v1", hz=hz, decision=stamp,
         r3_control=control, instrumented_callback_meter=meter, sense=trace["sense"],
         core_phases=phases, requests=rows, waits=trace["waits"],
-        exclusive_count=bands, observed_window_count=dict(observed),
+        exclusive_count=dict(bins), observed_window_count={
+            k: n for k, n in observed.items() if not k.startswith("phase:")
+        },
+        outside_core_count=dict(by_phase["outside_core"]),
         bytes_by_rail=dict(bytes_by_rail), calls_by_rail=dict(calls_by_rail),
         staged_payload_floors=rate_cases(staged, staged, hz),
         modeled_48_mib_residency={
