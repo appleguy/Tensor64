@@ -86,6 +86,48 @@ class Ranking(unittest.TestCase):
         self.assertFalse(drift["timing_applicable"])
         self.assertEqual(drift["measurement_status"], "stale")
 
+    def test_measured_control_isolated_from_model(self):
+        calls = []
+        def produce(out, options):
+            calls.append(options)
+            return {}, {}
+        self.slow["plan"] = m.exported_plan({})
+        model = {"scope": "partial"}
+        _, audit = m.solve(produce, table=self.table, context=self.context,
+                            out=Path("."), options={"issue_model":model})
+        self.assertEqual(audit["measurement"]["reference"], self.slow)
+        self.assertEqual(calls, [dict(ring_issue="lookahead", q4s_backing="qi"),
+                                 dict(ring_issue="serial")])
+
+    def test_relink_prices_implementation_and_keeps_unknown_incumbent(self):
+        import planner_producer as producer
+        source = Path(m.__file__).parent / "development/v6/linked-program.json"
+        table = dict(context=self.context, programs=[],
+                     seed=dict(q4s_backing="qi", ring_issue="lookahead"))
+        prices = {digest: dict(rsp_cycles=100, sd_ticks=0, pi_ticks=0, other_ticks=0)
+                  for _,digest in producer.pages.Q4S_ARTIFACTS.values()}
+        variant = prices[producer.pages.Q4S_ARTIFACTS["qi"][1]]
+        model = dict(scope="one wave", q4s_mask=63, images=prices)
+        def produce(out, options):
+            path, _, result = producer._q4s_plan(source, options, out)
+            self.assertEqual(producer.pages.q4s_choice(producer.read(path))[0],
+                             result["q4s_backing"])
+            return {}, result
+        def run(**options):
+            with tempfile.TemporaryDirectory(dir=Path(m.__file__).parent) as tmp:
+                _, audit = m.solve(produce, table=table, context=self.context,
+                                   out=Path(tmp), options=dict(issue_model=model, **options))
+                self.assertFalse(audit["measurement"]["applied"])
+                return audit["q4s_backing"]
+        self.assertEqual(run(), "qi")
+        variant.update(pi_ticks=1)
+        self.assertEqual(run(), "q")
+        self.assertEqual(run(q4s_backing="qi"), "qi")
+        variant.update(pi_ticks=None)
+        self.assertEqual(run(), "qi")
+        model["q4s_mask"] = 1
+        self.assertEqual(run(), "qi")
+
     def test_drift_reprices_with_normal_solver(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("T64_TEST_DIR", Path(__file__).parent)) as temp:
             out = Path(temp)

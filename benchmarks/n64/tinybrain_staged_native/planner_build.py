@@ -13,7 +13,7 @@ DEFAULT = HERE / 'development' / 'v6' / 'bundle.json'
 
 
 def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None, q4s_backing=None, sd_profile=None,
-            observe=None, split_cache=False):
+            observe=None, split_cache=False, issue_model=None):
     """Run the selected planners, then reconcile the actual generated inputs before link."""
     config, out = config.resolve(), out.resolve()
     spec = json.loads(config.read_text())
@@ -30,6 +30,8 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         params['ring_issue'] = ring_issue
     if q4s_backing is not None:
         params['q4s_backing'] = q4s_backing
+    if issue_model is not None:
+        params['issue_model'] = json.loads(issue_model.read_text())
     if sd_profile is not None:
         params['sd_profile'] = sd_profile
     def resolve(path):
@@ -298,13 +300,15 @@ def main():
                         help='auto offers both clocks on step5r2 hardware, otherwise use the selected profile')
     parser.add_argument('--q4s-backing', choices=('q', 'qi'),
                         help='bind one Q4 strip implementation to every use of the shared tag')
+    parser.add_argument('--issue-model', type=Path,
+                        help='price linked implementations when there is no matching measurement')
     parser.add_argument('--ring-issue', choices=('auto','serial','lookahead'),
                         help='restrict the miss issue search for a matched measurement')
     parser.add_argument('--planned-split-cache', action='store_true',
                         help='execute generated cache actions at split PI transfer boundaries')
     parser.add_argument('--output', type=Path, help='new SDK build directory on mac.local')
     args = parser.parse_args()
-    if (args.link or args.ring_issue or args.q4s_backing or args.sd_profile) and not args.produce:
+    if (args.link or args.ring_issue or args.q4s_backing or args.sd_profile or args.issue_model) and not args.produce:
         parser.error('link, issue, SD and Q4S overrides require a new solve')
     if args.scout and (args.check or args.produce or args.scout.exists()):
         parser.error('scout requires a bundle and a fresh output path')
@@ -314,7 +318,7 @@ def main():
     try:
         bundle = produce(args.produce, args.plan_out, link=args.link,
                          ring_issue=args.ring_issue, q4s_backing=args.q4s_backing,
-                         sd_profile=args.sd_profile, observe=args.observe,
+                         sd_profile=args.sd_profile, observe=args.observe, issue_model=args.issue_model,
                          split_cache=args.planned_split_cache) if args.produce else args.bundle.resolve()
         summary, flags = options(bundle)
         document = json.loads(bundle.read_text())

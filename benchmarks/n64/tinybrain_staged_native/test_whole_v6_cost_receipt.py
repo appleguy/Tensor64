@@ -53,3 +53,17 @@ class WholeV6Cost(unittest.TestCase):
     def test_reject_wrong_rom(self):
         with self.assertRaisesRegex(ValueError, "instrumented ROM"):
             cost.validate(sample(), rom_zhash=cost.BOTH_ROM)
+
+    def test_inclusive_issue_cost(self):
+        from issue_cost import cost_options, Q4S_ARTIFACTS
+        receipt = cost.validate(sample(), rom_zhash=cost.COST_ROM)
+        options, audit = cost_options(receipt, {})
+        by_image = options["issue_model"]["images"]
+        qi = by_image[Q4S_ARTIFACTS["qi"][1]]
+        self.assertEqual(sum(qi[k] for k in ("kernel_ticks", "pi_ticks", "sd_ticks", "other_ticks")),
+                         sum(p["ticks"] for p in receipt["phases"][2:]))
+        self.assertEqual(audit["roles"]["gate"]["physical_fold_overlap"], (0, 3))
+        self.assertIsNone(by_image[Q4S_ARTIFACTS["q"][1]]["kernel_ticks"])
+        receipt["ids"]["stop"] = 0
+        with self.assertRaisesRegex(ValueError, "through STOP"):
+            cost_options(receipt, {})

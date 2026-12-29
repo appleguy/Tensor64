@@ -149,6 +149,21 @@ def _q4s_plan(source, options, out):
     document = read(source)
     plan = document.get("program",document)
     initial,_ = pages.q4s_choice(plan)  # Validate even if a new image was requested.
+    issue = None
+    model = options.get("issue_model")
+    if (model is not None and plan["q4s_mask"] and "q4s_backing" not in options
+            and "q4s_zhash" not in options):
+        from codesign.tick_e2e.issue_choice import choose_image
+        catalog = {k: v[1] for k, v in pages.Q4S_ARTIFACTS.items()}
+        selected = options.get("issue_incumbent", initial)
+        if not isinstance(selected, str) or selected not in catalog:
+            raise ValueError("invalid Q4S incumbent")
+        if model["q4s_mask"] == plan["q4s_mask"]:
+            windows, linked = pages.layout()
+            slot, = (p for p in linked if p.name == "q4s")
+            selected, issue = choose_image(windows, slot, catalog, selected, model)
+        if selected != initial:
+            options = dict(options, q4s_backing=selected)
     name = options.get("q4s_backing",initial)
     if not isinstance(name,str) or name not in pages.Q4S_ARTIFACTS:
         raise ValueError("invalid Q4S selection")
@@ -164,6 +179,8 @@ def _q4s_plan(source, options, out):
         source = out/"selected-program.json"
         v6.save(source,document)
     identity["q4s_zhash"] = plan.get("q4s_zhash")
+    if issue is not None:
+        identity["issue_choice"] = issue
     return source,plan["q4s_mask"],identity
 
 

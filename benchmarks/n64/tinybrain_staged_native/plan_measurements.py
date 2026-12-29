@@ -105,6 +105,10 @@ def solve(producer, *, table, context, options, out, **kwargs):
     rows = sorted(table["programs"], key=rank) if selected else []
     for i, candidate in enumerate(rows):
         params = dict(options, ring_issue=candidate["ring_issue"])
+        # Reconstruct the measured candidate unchanged. The control may
+        # encode its original backing by omission in the input document.
+        params.pop("issue_model", None)
+        params.pop("issue_incumbent", None)
         if "sd_profile" in candidate:
             params["sd_profile"] = candidate["sd_profile"]
         if candidate["q4s_backing"] != "q":
@@ -120,7 +124,10 @@ def solve(producer, *, table, context, options, out, **kwargs):
     if seed:
         # A single-axis experiment leaves the other compatible features on.
         seed = {k: v for k, v in seed.items() if k == "sd_profile" or options.get(k, "auto") == "auto"}
-        options = dict(options, **seed)
+        features = dict(seed)
+        if options.get("issue_model") is not None and "q4s_backing" in features:
+            features["issue_incumbent"] = features.pop("q4s_backing")
+        options = dict(options, **features)
     files, audit = run(out / "modeled" if rejected else out, options)
     reason = ("forced option" if forced else "generated inputs changed" if rejected else
               "no measurement table" if not table else "no matching build context")
