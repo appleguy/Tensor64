@@ -1,6 +1,12 @@
 #include "packed_kernels.h"
 
+#include <float.h>
 #include <string.h>
+
+#ifndef TB_PK_HOST_TEST
+#include <libdragon.h>
+#include <rsp.h>
+#endif
 
 #include "../common/t64_q6_scale.h"
 
@@ -42,8 +48,61 @@ static inline float scale_of(const uint8_t *bytes)
 
 #include "../tinybrain/v8_affine.h"
 
+#ifdef TB_PK_ENABLE_Q8
+static bool is_q8(enum tb_pk_format format)
+{
+    return format == TB_PK_Q8_A12 || format == TB_PK_Q8_A8;
+}
+
+/* V6A/V6R share the same halfword lanes. Keep both FP32 divisions and
+ * round half away from zero. The V8 affine signed-peak rule does not apply. */
+static bool prepare_q8(struct tb_pk_input *input, enum tb_pk_format format, const float *x)
+{
+    const int limit = format == TB_PK_Q8_A12 ? 2047 : 127;
+    for (unsigned g = 0; g < 24; ++g, x += 32) {
+        uint32_t peak_bits = 0;
+        for (unsigned c = 0; c < 32; ++c) {
+            uint32_t magnitude;
+            memcpy(&magnitude, x + c, sizeof magnitude);
+            magnitude &= UINT32_C(0x7fffffff);
+            if (magnitude >= UINT32_C(0x7f800000) ||
+                (magnitude && magnitude < UINT32_C(0x00800000)))
+                return false;
+            if (magnitude > peak_bits)
+                peak_bits = magnitude;
+        }
+        float peak;
+        memcpy(&peak, &peak_bits, sizeof peak);
+        if (peak_bits && peak < FLT_MIN * (float)limit)
+            return false;
+        const float scale = peak / (float)limit;
+        input->act.q8.scale[g] = scale;
+        int16_t *dst = input->act.q8.code[g / 8] + (g % 8) * 32;
+        if (!peak_bits) {
+            memset(dst, 0, 32 * sizeof *dst);
+            continue;
+        }
+        for (unsigned c = 0; c < 32; ++c) {
+            const float units = x[c] / scale;
+            int code = (int)(units + (units < 0.0f ? -0.5f : 0.5f));
+            dst[c] = (int16_t)(code < -limit ? -limit : code > limit ? limit : code);
+        }
+    }
+#ifndef TB_PK_HOST_TEST
+    data_cache_hit_writeback(input->act.q8.code, sizeof input->act.q8.code);
+#endif
+    input->format = format;
+    input->cols = 768;
+    return true;
+}
+#endif
+
 size_t tb_pk_band_bytes(enum tb_pk_format format, unsigned cols, unsigned rows)
 {
+#ifdef TB_PK_ENABLE_Q8
+    if (is_q8(format))
+        return cols == 768 && rows == 64 ? 24 * TB_PK_Q8_TILE : 0;
+#endif
     if ((cols != 512 && cols != 768) || !rows || rows > TB_PK_MAX_ROWS ||
         rows % TB_PK_LANES ||
         (format != TB_PK_Q4 && format != TB_PK_Q6_HALF && format != TB_PK_Q6_FIXED))
@@ -58,6 +117,10 @@ bool tb_pk_prepare(struct tb_pk_input *prepared, enum tb_pk_format format,
     if (!prepared)
         return false;
     prepared->cols = 0;
+#ifdef TB_PK_ENABLE_Q8
+    if (is_q8(format))
+        return vector && cols == 768 && prepare_q8(prepared, format, vector);
+#endif
     if (!vector || !tb_pk_band_bytes(format, cols, TB_PK_LANES))
         return false;
     for (unsigned slab = 0; slab < cols / 256; ++slab) {
@@ -141,9 +204,6 @@ extern void tb_pk_audit_tile(const uint16_t *raw, bool q4);
 extern void tb_pk_test_tile(const struct tb_pk_input *input, unsigned slab,
                             const uint8_t *packet, uint16_t *raw);
 #else
-#include <libdragon.h>
-#include <rsp.h>
-
 extern const uint8_t tb_pk_q4_start[], tb_pk_q4_end[];
 extern const uint8_t tb_pk_q6_start[], tb_pk_q6_end[];
 static const _Alignas(16) uint16_t q4_constants[8] = {0x0f00, 16, 256, 1};
@@ -185,19 +245,31 @@ static bool transfer(unsigned address, const void *ram, unsigned bytes, bool rec
     return wait_sp(DMA_MASK, 0);
 }
 
-static bool upload_code(struct tb_pk_sp *sp, unsigned id, bool q4,
+enum { CODE_Q4 = 1, CODE_Q6, CODE_STRIP, CODE_Q8 };
+
+static bool upload_code(struct tb_pk_sp *sp, unsigned id,
                         const uint8_t *start, const uint8_t *end)
 {
     if (sp->loaded == id)
         return true;
     size_t bytes = (uintptr_t)end - (uintptr_t)start;
-    if (!bytes || bytes > 4096 || (bytes & 7) ||
-        !transfer(0x1000, start, bytes, false) ||
-        !transfer(0xfa0, q4 ? q4_constants : q6_constants,
+    if (!bytes || bytes > 4096 || (bytes & 7) || ((uintptr_t)start & 7) ||
+        !transfer(0x1000, start, bytes, false))
+        return false;
+    const bool q4 = id == CODE_Q4;
+    if (id != CODE_Q8 && !transfer(0xfa0, q4 ? q4_constants : q6_constants,
                   q4 ? sizeof q4_constants : sizeof q6_constants, false))
         return false;
     sp->loaded = id;
     return true;
+}
+
+static void start_tile(unsigned pc)
+{
+    *SP_PC = pc;
+    MEMORY_BARRIER();
+    *SP_STATUS = SP_WSTATUS_CLEAR_HALT | SP_WSTATUS_CLEAR_BROKE |
+                 SP_WSTATUS_CLEAR_INTR_BREAK | SP_WSTATUS_CLEAR_INTR;
 }
 
 static bool launch_tile(bool q4, const uint8_t *packet, unsigned bytes)
@@ -209,16 +281,102 @@ static bool launch_tile(bool q4, const uint8_t *packet, unsigned bytes)
     SP_DMEM[CONFIG / 4 + 1] = weight;
     SP_DMEM[CONFIG / 4 + 2] = q4 ? 0xe00 : 0xf60;
     SP_DMEM[CONFIG / 4 + 3] = q4 ? 8 : 16;
-    *SP_PC = q4 ? 0 : 0x20;
-    MEMORY_BARRIER();
-    *SP_STATUS = SP_WSTATUS_CLEAR_HALT | SP_WSTATUS_CLEAR_BROKE |
-                 SP_WSTATUS_CLEAR_INTR_BREAK | SP_WSTATUS_CLEAR_INTR;
+    start_tile(q4 ? 0 : 0x20);
     return true;
 }
 
 /* Exclusive owner writes back and invalidates this area before its first
  * SP return. Static storage survives a timeout with DMA still in flight. */
+#ifdef TB_PK_ENABLE_Q8
+static _Alignas(16) uint16_t raw[128];
+#else
 static _Alignas(16) uint16_t raw[32];
+#endif
+#endif
+
+#ifdef TB_PK_ENABLE_Q8
+enum { V_ACT = 0x800, V_RETURN = 0xa00, V_WEIGHT_BYTES = 2048, V_RAW_BYTES = 256 };
+_Static_assert(V_WEIGHT_BYTES == V_ACT && V_ACT + TB_PK_Q8_ACT == V_RETURN &&
+               V_RETURN + V_RAW_BYTES <= 4096 && TB_PK_Q8_TILE == V_WEIGHT_BYTES + 128,
+               "V6R DMEM and packet");
+_Static_assert(32 * 128 * 2047 <= INT32_MAX / 256, "scaled signed LPV dot");
+
+static void fold_q8(const float *scale, const uint8_t *meta, const uint16_t *words, float *out)
+{
+    for (unsigned g = 0; g < 8; ++g, meta += 16, words += 16) {
+        for (unsigned lane = 0; lane < 8; ++lane) {
+            /* LPV + VMUDH/VMADH leave dot * 2^24 in the accumulator.
+             * HI and MD together contain the signed dot times 256. */
+            const int32_t dot = 256 * signed_half(words[lane]) + (words[8 + lane] >> 8);
+            const float combined = scale[g] * scale_of(meta + 2 * lane);
+            const float term = (float)dot * combined;
+            out[lane] += term;
+        }
+    }
+}
+
+#ifdef TB_PK_HOST_TEST
+static void model_q8(const int16_t *x, const uint8_t *weights, uint16_t *words)
+{
+    for (unsigned g = 0; g < 8; ++g, weights += 256, x += 32, words += 16) {
+        for (unsigned lane = 0; lane < 8; ++lane) {
+            int32_t dot = 0;
+            for (unsigned c = 0; c < 32; ++c)
+                dot += ((int)(weights[8 * c + lane] ^ 128) - 128) * x[c];
+            const uint32_t slices = (uint32_t)dot << 8;
+            words[lane] = (uint16_t)(slices >> 16);
+            words[8 + lane] = (uint16_t)slices;
+        }
+    }
+}
+#else
+extern const uint8_t tb_pk_q8_start[], tb_pk_q8_end[];
+#endif
+
+#ifdef TB_PK_AUDIT
+extern void tb_pk_audit_q8(const uint16_t *words, unsigned tile);
+#endif
+
+static bool project_q8(struct tb_pk_sp *sp, const struct tb_pk_input *input,
+                       const uint8_t *packet, float *out)
+{
+#ifdef TB_PK_HOST_TEST
+    (void)sp;
+    uint16_t raw[V_RAW_BYTES / 2];
+#else
+    if (!upload_code(sp, CODE_Q8, tb_pk_q8_start, tb_pk_q8_end))
+        return false;
+    data_cache_hit_writeback_invalidate(raw, V_RAW_BYTES);
+#endif
+    memset(out, 0, 64 * sizeof *out);
+    for (unsigned i = 0; i < 24; ++i, packet += TB_PK_Q8_TILE) {
+        const int16_t *x = input->act.q8.code[i / 8];
+#ifndef TB_PK_HOST_TEST
+        if ((i % 8 == 0 && !transfer(V_ACT, x, TB_PK_Q8_ACT, false)) ||
+            !transfer(0, packet, V_WEIGHT_BYTES, false))
+            return false;
+        start_tile(0);
+#endif
+        /* Only the host reads the trailer. Keep it and the prior SP
+         * return live across the next launch, including slab changes. */
+        if (i)
+            fold_q8(input->act.q8.scale + ((i - 1) / 8) * 8,
+                    packet - (TB_PK_Q8_TILE - V_WEIGHT_BYTES), raw, out + ((i - 1) % 8) * 8);
+#ifdef TB_PK_HOST_TEST
+        model_q8(x, packet, raw);
+#else
+        const unsigned done = SP_STATUS_HALTED | SP_STATUS_BROKE;
+        if (!wait_sp(done, done) || !transfer(V_RETURN, raw, V_RAW_BYTES, true))
+            return false;
+        data_cache_hit_invalidate(raw, V_RAW_BYTES);
+#endif
+#ifdef TB_PK_AUDIT
+        tb_pk_audit_q8(raw, i);
+#endif
+    }
+    fold_q8(input->act.q8.scale + 16, packet - (TB_PK_Q8_TILE - V_WEIGHT_BYTES), raw, out + 56);
+    return true;
+}
 #endif
 
 bool tb_pk_project(struct tb_pk_sp *sp, const struct tb_pk_input *input,
@@ -229,6 +387,14 @@ bool tb_pk_project(struct tb_pk_sp *sp, const struct tb_pk_input *input,
         bytes != tb_pk_band_bytes(input->format, input->cols, rows))
         return false;
 
+#ifdef TB_PK_ENABLE_Q8
+    if (is_q8(input->format)) {
+        if (project_q8(sp, input, packet, out))
+            return true;
+        sp->failed = true;
+        return false;
+    }
+#endif
     const bool q4 = input->format == TB_PK_Q4;
     const unsigned tile = q4 ? TB_PK_Q4_TILE : TB_PK_Q6_TILE;
     const unsigned payload = q4 ? 1152 : 1664;
@@ -238,10 +404,10 @@ bool tb_pk_project(struct tb_pk_sp *sp, const struct tb_pk_input *input,
 #ifdef TB_PK_HOST_TEST
     uint16_t raw[32];
 #else
-    if (!upload_code(sp, q4 ? 1 : 2, q4, q4 ? tb_pk_q4_start : tb_pk_q6_start,
+    if (!upload_code(sp, q4 ? CODE_Q4 : CODE_Q6, q4 ? tb_pk_q4_start : tb_pk_q6_start,
                      q4 ? tb_pk_q4_end : tb_pk_q6_end))
         goto fault;
-    data_cache_hit_writeback_invalidate(raw, sizeof raw);
+    data_cache_hit_writeback_invalidate(raw, 64);
 #endif
     memset(out, 0, rows * sizeof *out);
     for (unsigned slab = 0; slab < input->cols / 256; ++slab) {
@@ -334,7 +500,7 @@ bool tb_pk_project_q6_strip(struct tb_pk_sp *sp, const struct tb_pk_input *input
         return false;
     const unsigned tiles = rows / TB_PK_LANES;
     const uint8_t *source = packet;
-    if (!upload_code(sp, 3, false, tb_pk_strip_start, tb_pk_strip_end))
+    if (!upload_code(sp, CODE_STRIP, tb_pk_strip_start, tb_pk_strip_end))
         goto fault;
     data_cache_hit_writeback_invalidate(strip_raw, sizeof strip_raw);
     memset(out, 0, rows * sizeof *out);

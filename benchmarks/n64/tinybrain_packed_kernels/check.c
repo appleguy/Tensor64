@@ -10,6 +10,9 @@
 
 #ifdef TB_PK_N64_CHECK
 #include <libdragon.h>
+#include "../crash_recovery.h"
+#include "../common/t64_status.h"
+#include "../sc64aux.h"
 #endif
 
 static _Alignas(16) struct {
@@ -145,37 +148,60 @@ static unsigned run_case(shape p, enum tb_pk_format format, project_fn project)
     return bad;
 }
 
+#ifdef TB_PK_ENABLE_Q8
+#include "check_q8.inc"
+#endif
+
 int main(void)
 {
 #ifdef TB_PK_N64_CHECK
+    t64_crash_recovery_install();
+    t64_status_init("tinybrain_packed_kernels", "tbpkq8");
     debug_init_isviewer();
 #endif
-    unsigned errors = 0;
+    unsigned errors = 0, cases = 0;
     for (unsigned i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
         const shape p = shapes[i];
         errors += run_case(p, p.q6 ? TB_PK_Q6_HALF : TB_PK_Q4, tb_pk_project);
         if (p.q6)
             errors += run_case(p, TB_PK_Q6_FIXED, tb_pk_project);
+        cases += p.q6 ? 2 : 1;
+#ifdef TB_PK_ENABLE_Q8
+        /* Ensure Q4 -> Q8 -> Q4 and Q6 -> Q8 -> Q6 both reload IMEM. */
+        if (i == 0 || i == 2) {
+            errors += check_q8(i == 0 ? TB_PK_Q8_A12 : TB_PK_Q8_A8);
+            cases += 2;
+        }
+#endif
     }
     const shape head104 = {"head104", 104, 3, 1, true};
     const shape tail72 = {"tail72", 72, 3, 1, true};
     errors += run_case(head104, TB_PK_Q6_FIXED, tb_pk_project);
     errors += run_case(tail72, TB_PK_Q6_HALF, tb_pk_project);
+    cases += 2;
 #ifdef TB_PK_ENABLE_STRIP
     errors += run_case(head104, TB_PK_Q6_FIXED, tb_pk_project_q6_strip);
     errors += run_case(tail72, TB_PK_Q6_HALF, tb_pk_project_q6_strip);
     errors += run_case(head104, TB_PK_Q6_HALF, tb_pk_project);
+    cases += 3;
+#endif
+#ifndef TB_PK_ENABLE_Q8
+    errors += tb_pk_band_bytes(TB_PK_Q8_A12, 768, 64) != 0;
+    errors += tb_pk_prepare(&prepared, TB_PK_Q8_A8, inputs[0], 768);
 #endif
     errors += !tb_pk_drain(&sp);
     errors += tb_pk_band_bytes(TB_PK_Q6_HALF, 768, 104) != 65520;
     errors += tb_pk_band_bytes(TB_PK_Q6_HALF, 768, 72) != 45360;
     errors += tb_pk_band_bytes(TB_PK_Q6_HALF, 768, 73) != 0;
 #ifdef TB_PK_N64_CHECK
-    debugf("TBPK,END,cases=11,bad=%u\n", errors);
-    for (;;)
-        wait_ms(10);
+    t64_status_update(&(t64_status_data){.phase="Done",.verification=errors ? "FAIL" : "PASS"});
+    debugf("TBPK,END,cases=%u,bad=%u\n", cases, errors);
+    for (;;) {
+        sc64aux_poll();
+        wait_ms(1);
+    }
 #else
-    printf("TBPK,END,cases=8,bad=%u\n", errors);
+    printf("TBPK,END,cases=%u,bad=%u\n", cases, errors);
 #endif
     return errors != 0;
 }
