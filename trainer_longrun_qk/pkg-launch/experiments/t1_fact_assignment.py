@@ -4,6 +4,7 @@ import csv
 import io
 from importlib.metadata import version
 import json
+import math
 from pathlib import Path
 import re
 from types import SimpleNamespace
@@ -12,6 +13,7 @@ FORMS = {"primary": "reworded", "held": "held"}
 ORDERS = ("bare", "own", "ab", "ba")
 CONTEXT = 128
 CAP = 40
+BINDING_PANEL = "bc931687374e759ad988b6d01e09fa0e3d409589d2428376f9e44cb041919ff7"
 # Infra receipts t1-mix-{span128,span2048}-12800-20261229 share this driver
 # and the same retained job 1310 parent at step 12288.
 SPAN_DRIVER = ("08e0f4ddbd2f2e0f5b12dcc5548f055724ea3d41",
@@ -123,13 +125,105 @@ def compare(base, child, a, b):
     return changes
 
 
-def run(args, measure, shared, facts, engine=None):
+def binding_cases(panel):
+    rows = [dict(row, order=order) for order in (0, 1) for row in panel.examples(order)]
+    keys = {(r["context"], r["subject"], r["swap"], r["order"]) for r in rows}
+    expected = {(i, subject, swap, order) for i in range(16)
+                for subject in (0, 1) for swap in (0, 1) for order in (0, 1)}
+    if len(rows) != len(expected) or keys != expected:
+        raise ValueError("Expected the complete held binding panel")
+    return rows
+
+
+def binding_request(lm, text, prefix, answer):
+    joined = text + " " + answer
+    ids = lm.tok_encode(joined)
+    target = ids[len(prefix):]
+    if (not target or ids[:len(prefix)] != prefix or len(ids) > CONTEXT
+            or lm.tokenizer.decode(ids, skip_special_tokens=False) != joined):
+        raise ValueError("Binding answer lacks an exact, untruncated continuation")
+    return None, prefix, target
+
+
+def binding_summary(cases):
+    subjects = [(context, subject) for context in range(16) for subject in (0, 1)
+                if all(c["margin"] > 0 for c in cases if (c["context"], c["subject"]) == (context, subject))]
+    contexts = [i for i in range(16) if (i, 0) in subjects and (i, 1) in subjects]
+    return dict(cases=len(cases), strict=sum(c["margin"] > 0 for c in cases),
+                ties=sum(c["margin"] == 0 for c in cases),
+                exact=sum(c["exact"] for c in cases), own_only=sum(c["own_only"] for c in cases),
+                complete_subjects=subjects, complete_situations=contexts)
+
+
+def score_binding(lm, rows, smoke=False):
+    lm.max_length = CONTEXT - 1
+    prompts = [r["prompt"] for r in rows]
+    prefixes = [lm.tok_encode(text) for text in prompts]
+    longest = max(map(len, prefixes))
+    if not min(map(len, prefixes)) or longest + CAP > CONTEXT:
+        raise ValueError("Binding prompt and first line exceed the 128-token budget")
+    requests = []
+    for row, text, prefix in zip(rows, prompts, prefixes, strict=True):
+        own, foil = (binding_request(lm, text, prefix, row[key]) for key in ("answer", "foil"))
+        if own[2] == foil[2]:
+            raise ValueError("Binding answers require two distinct candidate sequences")
+        requests.extend((own, foil))
+    if smoke:
+        longest_idx = max(range(len(rows)), key=lambda i: len(prefixes[i]))
+        requests = requests[longest_idx * 2:longest_idx * 2 + 2]
+        prompts = [prompts[longest_idx]]
+        prefixes = [prefixes[longest_idx]]
+        rows = [rows[longest_idx]]
+    likelihoods = [lp for lp, _ in lm._loglikelihood_tokens(requests)]
+    if len(likelihoods) != len(requests) or not all(map(math.isfinite, likelihoods)):
+        raise ValueError("Missing or non-finite binding likelihood")
+    cap = 1 if smoke else CAP
+    replies = lm.first_line(prompts, cap=cap)
+    cases = []
+    for i, (row, prefix, reply) in enumerate(zip(rows, prefixes, replies, strict=True)):
+        length = len(reply["tokens"]) + int(reply["stop"] is not None)
+        if not 1 <= length <= cap or len(prefix) + length > CONTEXT:
+            raise ValueError("Binding first line violates the cap")
+        own, foil = likelihoods[2 * i:2 * i + 2]
+        cases.append(dict(row, answer_logp=own, foil_logp=foil, margin=own - foil,
+                          first_line=reply, length=length,
+                          **extraction(reply["text"], row["answer"], row["foil"])))
+    result = dict(likelihoods=len(likelihoods), generated=len(replies), longest_prompt=longest)
+    if not smoke:
+        result.update(cases=cases, summary=binding_summary(cases))
+    return result
+
+
+def compare_binding(base, target):
+    def key(case):
+        return case["id"], case["order"]
+
+    old, new = base["cases"], target["cases"]
+    if [key(c) for c in old] != [key(c) for c in new]:
+        raise ValueError("Arms differ in binding case identity")
+    changes = {}
+    for field in ("strict", "exact", "own_only"):
+        def passes(rows):
+            return {key(c) for c in rows if (c["margin"] > 0 if field == "strict" else c[field])}
+
+        a, b = passes(old), passes(new)
+        changes[field] = dict(gained=sorted(b - a), lost=sorted(a - b))
+    for field in ("complete_subjects", "complete_situations"):
+        a, b = set(base["summary"][field]), set(target["summary"][field])
+        changes[field] = dict(gained=sorted(b - a), lost=sorted(a - b))
+    return changes
+
+
+def run(args, measure, shared, facts, engine=None, *, binding_panel=None):
     results = {}
     # Launcher descriptors can be pipes. The shared loader verifies the same
     # bytes against PYRA on both loads, even with a non-seekable source.
     tokenizer = args.tokenizer.read_bytes()
     source = SimpleNamespace(read_bytes=lambda: tokenizer)
     span_checkpoint = getattr(args, "span2048", None)
+    binding_rows = binding_cases(binding_panel) if binding_panel is not None else None
+    if binding_rows is not None and span_checkpoint is None:
+        raise ValueError("The binding panel requires --span2048")
     if span_checkpoint is not None:
         arms = (
             ("span128", 1326, dict(step=12800, branch="span128", checkpoint=args.checkpoint)),
@@ -154,7 +248,13 @@ def run(args, measure, shared, facts, engine=None):
                 raise ValueError("Expected the verified job 1310 checkpoint")
             if name == "matched_qa2" and parent != results["stock"]["identity"]:
                 raise ValueError("Stock and matched QA2 must use the identical parent identity")
-        if args.smoke:
+        if binding_rows is not None:
+            if args.smoke:
+                lm.max_length = CONTEXT - 1
+                shared.smoke(lm)
+            output = score_binding(lm, binding_rows, smoke=args.smoke)
+            results[name] = dict(output, job=job, identity=identity)
+        elif args.smoke:
             lm.max_length = CONTEXT - 1
             shared.smoke(lm)
             for field in FORMS.values():
@@ -173,6 +273,12 @@ def run(args, measure, shared, facts, engine=None):
         if span_checkpoint is not None:
             results[name].update(parent_job=1310, parent_step=12288)
         del lm
+    if binding_rows is not None:
+        result = dict(arms=results, binding_panel=BINDING_PANEL, context=CONTEXT, first_line_cap=CAP)
+        if args.smoke:
+            return dict(result, cpu_smoke="passed")
+        return dict(result, changes=compare_binding(*results.values()),
+                    precision="CUDA BF16 autocast, FP32 log-softmax")
     if args.smoke:
         return dict(arms=results, facts=measure.FACTS_SHA, cpu_smoke="passed")
     a, b = results.values()
@@ -184,12 +290,14 @@ def run(args, measure, shared, facts, engine=None):
                 context=CONTEXT, first_line_cap=CAP)
 
 
-def main(engine=None):
+def main(engine=None, binding_panel=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", type=Path, required=True,
                         help="Stock step 12288 or span128 step 12800 with --span2048")
-    for name in ("tokenizer", "facts"):
-        parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--tokenizer", type=Path, required=True)
+    panel = parser.add_mutually_exclusive_group(required=True)
+    panel.add_argument("--facts", type=Path)
+    panel.add_argument("--binding-panel", action="store_true", help="Use the bundled Engram panel")
     pair = parser.add_mutually_exclusive_group(required=True)
     pair.add_argument("--child", type=Path, help="Matched QA2 child from stock step 12288")
     pair.add_argument("--span2048", type=Path, help="Span2048 step 12800 paired with span128")
@@ -200,6 +308,8 @@ def main(engine=None):
         parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--batch-size", type=int, default=16)
     args = parser.parse_args()
+    if args.binding_panel and (binding_panel is None or args.span2048 is None):
+        parser.error("--binding-panel requires a bundled Engram panel and --span2048")
     if args.output and args.output.exists():
         parser.error("Supply a fresh result path")
     if version("lm_eval") != "0.4.12":
@@ -208,8 +318,9 @@ def main(engine=None):
     from experiments import fact_assignment as measure
     from experiments import t1_arc_free, t1_likelihood as shared
 
-    facts = read_facts(args.facts, measure, t1_arc_free.checked)
-    report = run(args, measure, shared, facts, engine)
+    facts = None if args.binding_panel else read_facts(args.facts, measure, t1_arc_free.checked)
+    report = run(args, measure, shared, facts, engine,
+                 binding_panel=binding_panel if args.binding_panel else None)
     if args.smoke:
         print(json.dumps(report, allow_nan=False))
         return

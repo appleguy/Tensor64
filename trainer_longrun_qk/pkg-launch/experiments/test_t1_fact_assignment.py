@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[4]
 EXPERIMENTS = Path(__file__).resolve().parent
 FACTS = (ROOT / "codesign/l1-20261211/cycle-12b-20261212/specialists"
          / "quality/reword-20261222/facts.tsv")
+BINDING = (ROOT / "codesign/l1-20261211/cycle-12b-20261212/specialists"
+           / "engram/paired-span-reader-20261227/klm_binding_transfer.py")
 spec = importlib.util.spec_from_file_location("fact_assignment", EXPERIMENTS / "fact_assignment.py")
 measure = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(measure)
@@ -149,6 +151,48 @@ class FactScorerTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unexpected span128 checkpoint driver"):
             adapter.run(args, measure, shared, self.facts)
         shared.load.assert_called_once()
+
+    @unittest.skipUnless(BINDING.is_file(), "Original Engram fixture is outside the checkout")
+    def test_binding_panel_retains_cue_and_all_swaps_and_orders(self):
+        fixture = importlib.util.spec_from_file_location("klm_binding_transfer", BINDING)
+        panel = importlib.util.module_from_spec(fixture)
+        fixture.loader.exec_module(panel)
+        rows = adapter.binding_cases(panel)
+        self.assertEqual(rows, [dict(r, order=o) for o in (0, 1) for r in panel.examples(o)])
+        self.assertEqual(len(rows), 128)
+        for first, reversed_order in zip(rows[:64], rows[64:], strict=True):
+            self.assertEqual(first["id"], reversed_order["id"])
+            self.assertEqual(first["answer"], reversed_order["answer"])
+            self.assertNotEqual(first["prompt"], reversed_order["prompt"])
+            self.assertIn(panel.CUE, reversed_order["prompt"])
+        for smoke in (False, True):
+            model = MockLM(0)
+            # Correct answer is always the first continuation in each pair.
+            model._loglikelihood_tokens = Mock(side_effect=lambda req: [
+                (-1.0 if i % 2 == 0 else -2.0, False) for i in range(len(req))])
+            result = adapter.score_binding(model, rows, smoke)
+            self.assertEqual((result["likelihoods"], result["generated"]),
+                             (2, 1) if smoke else (256, 128))
+            self.assertLessEqual(result["longest_prompt"] + 40, 128)
+            requests = model._loglikelihood_tokens.call_args.args[0]
+            for own, foil in zip(requests[::2], requests[1::2], strict=True):
+                self.assertEqual(own[1], foil[1])
+                self.assertNotEqual(own[2], foil[2])
+            if not smoke:
+                self.assertEqual(len(result["summary"]["complete_subjects"]), 32)
+                self.assertEqual(len(result["summary"]["complete_situations"]), 16)
+                cases = result["cases"]
+                altered = [dict(c, margin=0.0) if i == 0 else c for i, c in enumerate(cases)]
+                changes = adapter.compare_binding(result, dict(cases=altered,
+                                                  summary=adapter.binding_summary(altered)))
+                self.assertEqual(changes["strict"]["lost"], [(rows[0]["id"], 0)])
+                self.assertEqual(changes["complete_subjects"]["lost"], [(0, 0)])
+                self.assertEqual(changes["complete_situations"]["lost"], [0])
+
+    def test_binding_rejects_token_prefix_drift(self):
+        model = MockLM(0)
+        with self.assertRaisesRegex(ValueError, "exact, untruncated"):
+            adapter.binding_request(model, "Question?\nAnswer:", [12345], "own")
 
     def test_exact_and_mentions_are_separate(self):
         self.assertTrue(adapter.extraction("The value is red.", "red", "blue")["own_only"])

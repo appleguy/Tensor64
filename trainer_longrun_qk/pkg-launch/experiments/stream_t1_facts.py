@@ -5,12 +5,14 @@ import runpy
 import subprocess
 
 MEASURE = "fefdf39a8eed90856fcf41253f05822ef3c41e8ce3307a106e999d6bf757c527"
-ADAPTER = "a9c01d5ab6c6f781cf68d2e2afd257a9754c3d584708858bdc0ff123d2881169"
+BINDING_PANEL = "bc931687374e759ad988b6d01e09fa0e3d409589d2428376f9e44cb041919ff7"
+ADAPTER = "1f1f743d8d77eee0b1f0ae358f96cb6bddc96e7212b33387686853f278a7b4ce"
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("experiments", type=Path)
+    cli.add_argument("--binding-panel", type=Path, help="Bundle the original Engram panel source")
     args = cli.parse_args()
     driver = runpy.run_path(str(args.experiments / "stream_t1.py"))
     pins = {name: pin for name, pin in driver["PINS"].items() if name != "test_t1_likelihood"}
@@ -22,12 +24,20 @@ def main():
         if subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0] != pin:
             raise ValueError("Unexpected source: " + name)
         payload[name] = raw, pin
+    if args.binding_panel is not None:
+        raw = args.binding_panel.read_bytes()
+        if subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0] != BINDING_PANEL:
+            raise ValueError("Unexpected Engram panel source")
+        payload["klm_binding_transfer"] = raw, BINDING_PANEL
     boot = driver["BOOT"]
     entry = "pkg.t1_likelihood.main(pkg.v6_throughput)"
     if boot.count(entry) != 1:
         raise ValueError("Unexpected shared T1 stdin entry")
     print("payload =", repr(payload))
-    print(boot.replace(entry, "pkg.t1_fact_assignment.main(pkg.v6_throughput)"))
+    target = "pkg.t1_fact_assignment.main(pkg.v6_throughput)"
+    if args.binding_panel is not None:
+        target = "pkg.t1_fact_assignment.main(pkg.v6_throughput, pkg.klm_binding_transfer)"
+    print(boot.replace(entry, target))
 
 
 if __name__ == "__main__":
