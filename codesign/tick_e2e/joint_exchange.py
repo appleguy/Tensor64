@@ -13,6 +13,8 @@ class Exchange:
     fee: int           # additional exposed ticks per replacement
     fill_eligible: frozenset = frozenset()
     protected: frozenset = frozenset()
+    # For matched schedule comparisons. Never override an occupied owner.
+    locked_slot: int | None = None
 
 
 def price_exchange(wave, x, budget, refine):
@@ -39,6 +41,10 @@ def price_exchange(wave, x, budget, refine):
                        != (r.band.sd_bytes,r.band.pi_bytes,r.band.image)
                        for b,r in zip(group,wave.requests))):
             raise ValueError("incompatible group or partial publication")
+    lock = x.locked_slot
+    if lock is not None and (type(lock)!=int or not 0<=lock<len(x.owners)
+                             or lock in x.protected):
+        raise ValueError("locked owner unavailable")
     groups = (*x.owners,ids)
     baseline = replace(wave,policy=replace(wave.policy,groups=groups))
     fixed,serial,audit = guest.plan(baseline,budget,refine=refine)
@@ -46,7 +52,9 @@ def price_exchange(wave, x, budget, refine):
     trials = []
     unknown = fixed.candidates_unknown
     selected = (0,-1,fixed,baseline)
-    for i,group in enumerate(x.owners[:budget.max_candidates]):
+    indices = (lock,) if lock is not None else range(min(len(x.owners),budget.max_candidates))
+    for i in indices:
+        group = x.owners[i]
         if i in x.protected:
             continue
         # Pay controller bookkeeping on the first exposed post. A serial
@@ -59,14 +67,14 @@ def price_exchange(wave, x, budget, refine):
         policy = jr.Policy(mode="fixed",keep=keep,groups=groups,fixed_addresses=addresses)
         trial = replace(wave,policy=policy,eligible=x.fill_eligible,setup=setup)
         try:
-            filled,_,_ = guest.plan(trial,budget,refine=refine)
+            filled,fill_serial,_ = guest.plan(trial,budget,refine=refine)
         except jr.SearchIncomplete:
             unknown += 1
             continue
         # Bind the actual output receipts to a conditional same-service hit.
         # Its only use is a marginal continuation price. Never emit it as
         # authorization to transfer in a subsequent wave.
-        repeat = replace(trial,carry=filled.next_carry,setup=wave.setup,
+        repeat = replace(trial,carry=filled.next_carry,setup=wave.setup,eligible=frozenset(),
                          model=replace(wave.model,identity=wave.model.identity+".repeat"))
         hit,_,_ = guest.plan(repeat,budget,refine=refine)
         if hit.traffic.sd_bytes or len(filled.evictions)!=len(ids):
@@ -75,13 +83,18 @@ def price_exchange(wave, x, budget, refine):
         saved = base-hit.result.makespan
         delta = x.denominator*(filled.result.makespan-base)+(x.old_value[i]-x.new_value)*saved
         trials.append(dict(slot=i,fill=filled.result.makespan,hit=hit.result.makespan,
+                           serial_fill=fill_serial.result.makespan,
                            delta=delta,addresses=[a for _,_,a in addresses]))
-        if delta<selected[0]:
+        if lock is not None:
+            serial = fill_serial
+        if lock is not None or delta<selected[0]:
             selected = delta,i,filled,trial
+    if lock is not None and selected[1]!=lock:
+        raise jr.SearchIncomplete("locked exchange has no verified plan")
     delta,index,best,bound = selected
     return (replace(best,candidates_unknown=unknown),serial,
             dict(incumbent=audit,base=base,trials=trials,chosen=index,delta=delta,
-                 bounded=len(x.owners)>budget.max_candidates or unknown>0,
+                 bounded=(lock is None and len(x.owners)>budget.max_candidates) or unknown>0,
                  selected_wave=bound))
 
 # Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79

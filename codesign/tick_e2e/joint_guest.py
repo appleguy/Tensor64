@@ -129,8 +129,10 @@ def candidate(wave, keep, incoming, fixed, ahead, *, choices=None):
         first = ids["sd_issue" if fill else "pi_issue"]
         deps = list(events[first].prerequisites)
         if fill:
+            # A group eviction is atomic at the guest boundary. All old
+            # subleases must retire before the first retained overwrite.
             deps.extend(r.release for r in seed if r.space=="cart" and r.incoming
-                        and not r.retained and r.address==placed[t.cart].address)
+                        and not r.retained and (not previous or r.address==placed[t.cart].address))
         if previous:
             prior = previous.events
             deps.append(prior["ram_ready"])
