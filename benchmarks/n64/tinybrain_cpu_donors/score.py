@@ -42,6 +42,7 @@ ROMS = {
     "joint-guest": "394294ae13177e5c2ddd18755029007803ab7a596ee8ab49a4524daf1247f67d",
     "joint-placement": "53e6f9ff1d6f76adab2e4c375c2177efad133e65f018dc8aa5b0f6afd6363604",
     "joint-homes": "05fcaf406e7ceda7d262ee84ac31f536fed4533cb160e7601f7a73a4e55c0385",
+    "joint-carry": "9986795ef64f37d33e8b68eaee24882ed2442166f5142d6265783a542154e28f",
     "compiled-resident": "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc",
     "planned-resident": "046da212cfa0f44d6456cd38da54baf9fae21d681e1a384f116e8d3472ace8a5",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
@@ -267,6 +268,47 @@ def compare_resident(candidate, label, *, reference="staged-resident-frequency",
     return dict(baseline=baseline, phases=phases, matched=matched, run_mismatches=run_mismatches,
                 **{label: comparison},
                 author="tensor64-sim · Codex GPT-6 · 01a2b8a5-5b30-79f3-b083-9d908115000d")
+
+
+def compare_carry():
+    fixed = "joint-guest"
+    candidate = "joint-carry"
+    baseline = staged_three(fixed, date="20261229")
+    carry = staged_three(candidate, date="20261229")
+    old = baseline["captures"][fixed]["result"]
+    new = carry["captures"][candidate]["result"]
+    decision_keys = ("prefill", "steps", "stop", "t1", "t2", "t3")
+    same_decisions = all(old["ids"][key] == new["ids"][key] for key in decision_keys)
+    def demand(result):
+        return [(w["phase"], w["layer"], w["quota"], w["fanout"]) for w in result["waves"]]
+    same_demand = demand(old) == demand(new)
+    phases = []
+    same_operands = ("input", "output", "calls", "sectors", "pi_bytes", "mix", "projection")
+    for a, b in zip(old["phases"], new["phases"]):
+        keys = ("fills", "hits", "bypass", "fill_bytes", "hit_bytes", "bypass_bytes")
+        old_expert, new_expert = (phase.get("resident_expert", {}) for phase in (a, b))
+        old_cost, new_cost = operator_costs(a), operator_costs(b)
+        replacements = sum(
+            previous != 24 and current != previous
+            for wave in new["waves"] if wave["phase"] == b["i"]
+            for previous, current in zip(wave["prior"], wave["next"], strict=True)
+        )
+        phases.append(dict(
+            phase=b["i"], replacements=replacements,
+            mismatch=[key for key in same_operands if a.get(key) != b.get(key)],
+            delta_s=(b["ticks"]-a["ticks"])/HZ,
+            sd_calls_delta=b["sd_calls"]-a["sd_calls"], sd_bytes_delta=b["sd_bytes"]-a["sd_bytes"],
+            expert_delta={k: new_expert.get(k, 0)-old_expert.get(k, 0) for k in keys},
+            joint_delta={k: v-a["joint"][k] for k, v in b.get("joint", {}).items() if k != "i"},
+            clock_delta_s={k: new_cost[k]-v for k, v in old_cost.items() if k.endswith("_s")},
+        ))
+    matched = (same_decisions and same_demand and len(old["phases"]) == len(new["phases"])
+               and not any(p["mismatch"] for p in phases))
+    deltas = {key: carry["metrics"][key]-baseline["metrics"][key]
+              for key in ("prefill_s", "decode_mean_s", "total_s") if key in carry["metrics"]
+              and key in baseline["metrics"]} if matched else {}
+    return dict(baseline=baseline, carry=carry, phases=phases, same_decisions=same_decisions,
+                same_demand=same_demand, matched=matched, deltas=deltas)
 
 
 def compare_native(whole=False, *, mixed=False):
@@ -1237,6 +1279,7 @@ if __name__ == "__main__":
                 "joint-placement": lambda: staged_three("joint-placement", date="20261229"),
                 "joint-homes": lambda: compare_resident(
                     "joint-homes", "homes", reference="joint-placement", date="20261229"),
+                "joint-carry": compare_carry,
                 "compiled-resident": lambda: staged_three("compiled-resident"),
                 "planned-resident-compare": lambda: compare_resident("planned-resident", "planned"),
                 "staged-resident-sigmoid-compare": lambda: compare_resident(
