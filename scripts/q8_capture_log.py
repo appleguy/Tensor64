@@ -68,6 +68,7 @@ import v6_head_sd_log  # noqa: E402
 import tinybrain_inventory_log  # noqa: E402
 import tinybrain_q4_bands_log
 import tinybrain_fast_close_log
+import tinybrain_sd_trace_log
 import tinybrain_staging_log  # noqa: E402
 import tinybrain_answer_log  # noqa: E402
 import q8_window_log  # noqa: E402
@@ -81,6 +82,7 @@ ANSWER_ENDS = {
     "tinybrain-answer-q4": tinybrain_answer_log.Q4_END_PREFIX,
     "tinybrain-answer-overlap": tinybrain_answer_log.OVERLAP_END_PREFIX,
     "tinybrain-answer-serial": tinybrain_answer_log.SERIAL_END_PREFIX,
+    "tinybrain-sd-trace": tinybrain_sd_trace_log.END_PREFIX,
 }
 
 TERMINALS = {
@@ -268,7 +270,7 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = (tinybrain_fast_close_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
+PREFIXES = (tinybrain_fast_close_log.PREFIX, tinybrain_sd_trace_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
             tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.OVERLAP_PREFIX,
             tinybrain_answer_log.SERIAL_PREFIX, tinybrain_answer_log.Q4_PREFIX, tinybrain_answer_log.PREFIX, tinybrain_answer_log.FAST_PREFIX,
             "Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
@@ -487,6 +489,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
         return tinybrain_answer_log.verify_fast(relevant)
     if fixture == "tinybrain-answer-overlap":
         return tinybrain_answer_log.verify_overlap(relevant)
+    if fixture == "tinybrain-sd-trace":
+        return tinybrain_sd_trace_log.verify(relevant)
     if fixture == "tinybrain-answer-serial":
         return tinybrain_answer_log.verify_serial(relevant)
     if fixture == "tinybrain-answer-q4":
