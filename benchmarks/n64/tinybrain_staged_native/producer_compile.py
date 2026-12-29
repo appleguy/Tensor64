@@ -1,0 +1,151 @@
+"""Compile the bounded ordinary gate-r0 selector against deployed V8 and Tick."""
+import argparse
+import json
+from pathlib import Path
+import sys
+
+from codesign.event_sim.v8_resident_wave import bind_expert_bands, solve_wave
+from codesign.tick_e2e import horizon_residency as horizon
+from codesign.tick_e2e import joint_residency as jr
+from codesign.tick_e2e.inventory import Quantity
+from mixed_build import deployed_lookup
+from planned_resident_build import PACKED_HASH, PACKED_LBA, PACKED_SECTORS, manifest_entries
+
+LAYERS, EXPERTS, POSITIONS = 12, 24, 32
+# Diagnostic addresses only. No address in the emitted policy authorizes I/O.
+GRANTS = {
+    "cart": jr.Grant(((0x101007FC, 0x10107804),), align=512),
+    "rdram": jr.Grant(((0x802E96C0, 0x802F96C0),), align=64,
+                      guard_before=0, guard_after=0),
+}
+BUDGET = jr.Budget(max_candidates=3, seconds_per_candidate=1.0)
+
+
+def catalog():
+    def lba(sector, sectors):
+        if not 0 <= sector < sector + sectors <= PACKED_SECTORS:
+            raise ValueError("gate outside deployed packed extent")
+        return PACKED_LBA + sector
+
+    full = bind_expert_bands(manifest_entries(deployed_lookup()), image=PACKED_HASH, sector_lba=lba)
+    gates = {}
+    for layer in range(LAYERS):
+        for expert in range(EXPERTS):
+            (row,) = [r for r in full[layer, expert] if r.band.role == "gate" and r.band.row == 0]
+            b = row.band
+            if (row.rows, row.cols, row.format, b.sd_sectors, b.pi_bytes,
+                    b.valid_bytes, b.pi_offset) != (64, 768, "q4", 56, 28672, 28416, 0):
+                raise ValueError(f"unsupported resident shape {b.id}")
+            gates[layer, expert] = row
+    if len({r.band.lba for r in gates.values()}) != len(gates):
+        raise ValueError("duplicate resident band LBA")
+    return gates
+
+
+def price(op, record, consumer):
+    value = {"sd": 80, "pi": 12, "join": 1, "project": 5}[op]
+    return Quantity(value, "cp0_tick", "synthetic", "producer same-shape diagnostic")
+
+
+def checked_action(record, routes, *, tag, carry=(), price_feed=price, planner=horizon.plan_decision):
+    """Certify the single selected band while an independent reader owns all other work."""
+    plan, bindings = solve_wave(
+        (record,), routes, decision=tag, layer=record.band.layer,
+        grants=GRANTS, price=price_feed, carry=carry, planner=planner, budget=BUDGET,
+        policy=jr.Policy(mode="fixed", keep=(("cart", record.band.id),)))
+    horizon.verify_plan(plan, GRANTS, carry=carry)
+    transfer, = plan.transfers
+    events = transfer.events
+    if plan.witness[events["pi_issue"]].end != plan.witness[events["pi_join"]].start:
+        raise ValueError("ordinary synchronous PI join would have been split")
+    return plan, bindings
+
+
+def fanout(routes):
+    counts = [0] * EXPERTS
+    for choices in routes.values():
+        if len(choices) != 4 or len(set(choices)) != 4 or any(
+                type(e) is not int or not 0 <= e < EXPERTS for e in choices):
+            raise ValueError("invalid current four-expert route")
+        for expert in choices:
+            counts[expert] += 1
+    return counts
+
+
+def choose(fan, ready, prefer_hit):
+    return max((i for i in range(EXPERTS) if fan[i]),
+               key=lambda i: (fan[i], prefer_hit and i == ready, -i), default=EXPERTS)
+
+
+def summary(plan):
+    transfer, = plan.transfers
+    return {"band": transfer.band.id, "mode": transfer.mode, "ticks": plan.result.makespan,
+            "optimal": plan.result.optimal, "sd_bytes": plan.traffic.sd_bytes,
+            "pi_bytes": plan.traffic.pi_bytes, "evicts": bool(plan.evictions)}
+
+
+def compile_tie(gates):
+    a, b = (gates[1, e] for e in (2, 11))
+    cases = []
+    for n in (1, POSITIONS):
+        # Both candidates are tied on fanout, and all positions retain four routes.
+        routes = {i: (2, 11, 4, 6) for i in range(n)}
+        seed, _ = checked_action(a, routes, tag=f"seed{n}")
+        hit, _ = checked_action(a, routes, tag=f"hit{n}", carry=seed.next_carry)
+        replace, _ = checked_action(b, routes, tag=f"replace{n}", carry=seed.next_carry)
+        if not all(p.result.optimal for p in (seed, hit, replace)):
+            raise ValueError("tie-class Tick solve did not certify its timing optimum")
+        if hit.traffic.sd_bytes or replace.traffic.sd_bytes != b.band.sd_bytes or not replace.evictions:
+            raise ValueError("unexpected hit/replace behavior")
+        cases.append({"fanout": n, "cold": summary(seed), "prefer_hit":
+                      (hit.result.makespan, hit.traffic.sd_bytes) <
+                      (replace.result.makespan, replace.traffic.sd_bytes),
+                      "hit": summary(hit), "replace": summary(replace)})
+    if len({case["prefer_hit"] for case in cases}) != 1:
+        raise ValueError("tie class varies with fanout")
+    return cases[0]["prefer_hit"], cases
+
+
+def render_policy(prefer_hit):
+    return f"""/* Generated by producer_compile.py from checked Tick tie cases.
+ * The caller confirms the same layer, exact LBA, carry, grants and joins. */
+static inline unsigned lr_policy_choose(const unsigned fan[24], unsigned ready_expert)
+{{
+    unsigned best = 24;
+    for (unsigned i = 0; i < 24; ++i) {{
+        if (!fan[i]) continue;
+        if (best == 24 || fan[i] > fan[best] ||
+            ({int(prefer_hit)} && fan[i] == fan[best] && ready_expert == i))
+            best = i;
+    }}
+    return best;
+}}
+"""
+
+
+def render_manifest(gates):
+    rows = [", ".join(f"{gates[l, e].band.lba}u" for e in range(EXPERTS))
+            for l in range(LAYERS)]
+    return (f"/* Deployed packed image {PACKED_HASH}. Comparison data only. */\n"
+            "static const unsigned producer_gate_lba[12][24] = {\n"
+            + "".join(f"    {{ {row} }},\n" for row in rows) + "};\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest-out", type=Path)
+    parser.add_argument("--evidence-out", type=Path)
+    args = parser.parse_args()
+    gates = catalog()
+    prefer_hit, cases = compile_tie(gates)
+    if args.manifest_out:
+        args.manifest_out.write_text(render_manifest(gates))
+    if args.evidence_out:
+        args.evidence_out.write_text(json.dumps(cases, indent=2) + "\n")
+    sys.stdout.write(render_policy(prefer_hit))
+
+
+if __name__ == "__main__":
+    main()
+
+# Author · packed-executor · Codex GPT-6.2 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79
