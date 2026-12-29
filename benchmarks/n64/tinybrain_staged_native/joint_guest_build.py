@@ -110,6 +110,10 @@ def options(parser):
     precision = parser.add_mutually_exclusive_group()
     precision.add_argument("--precision-plan", type=Path)
     precision.add_argument("--precision-scout", action="store_true")
+    parser.add_argument("--token-waves", type=Path,
+                        help="complete placed resident Q/K/V/O and head schedule")
+    parser.add_argument("--rolling-cache-strip", action="store_true",
+                        help="opt in to FPGA rolling cache and Q4 strip hooks")
     parser.add_argument("--actions", type=Path, required=True)
     parser.add_argument("--head-grants", type=int, choices=(1, 2), required=True)
     parser.add_argument("--placement", type=Path)
@@ -145,7 +149,6 @@ def main():
         parser.error("build requires a fresh --output directly under " + head.down.ahead.BASE)
     try:
         cfg = configuration(args)
-        adapt = partial(variant, **cfg)
         target = TARGET
         precision_mode = args.precision_plan or args.precision_scout
         if precision_mode:
@@ -158,6 +161,14 @@ def main():
                         if args.precision_plan else None)
             if position:
                 cfg["actions"] = precision.action_source(cfg["actions"],position.actions)
+        if args.token_waves:
+            if not args.precision_plan or args.attention_arm != "early":
+                parser.error("placed token requires checked precision homes and active attention")
+            import joint_token_v8 as token
+            token_plan = token.load(args.token_waves, cfg["description"], position,
+                                    cfg["actions"], attention_source)
+            cfg["actions"] = token.head_source(cfg["actions"], token_plan)
+        adapt = partial(variant, **cfg)
         state = ()
         if args.placement:
             from joint_placement_v8 import TARGET as target
@@ -226,9 +237,14 @@ def main():
             if precision_mode and position:
                 actions = precision.attention_source(actions,position)
             base_attention = adapt
-            def adapt(unit, data):
-                return attention.apply(unit, base_attention(unit, data), actions, args.attention_arm)
+            def adapt(unit, data, *, tables=actions):
+                return attention.apply(unit, base_attention(unit, data), tables, args.attention_arm)
             target = attention.ARMS[args.attention_arm][2]
+        if args.token_waves:
+            base_token = adapt
+            def adapt(unit, data):
+                return token.apply(unit, base_token(unit, data), token_plan)
+            target += "_token"
         page_args = (args.pages_arm, args.pages_actions, args.pages_controller, args.pages_witness)
         if args.timed_pages and not all(page_args):
             parser.error("--timed-pages requires a page schedule")
@@ -271,8 +287,8 @@ def main():
             import joint_horizon_expert as expert
             expert_rows = expert.load(args.expert_actions,args.expert_arm,precision)
             base_expert = adapt
-            def adapt(unit, data):
-                return expert.apply(unit,base_expert(unit,data),expert_rows,args.expert_arm)
+            def adapt(unit, data, *, rows=expert_rows):
+                return expert.apply(unit,base_expert(unit,data),rows,args.expert_arm)
             target += "_expert"
         if args.roll_pi_arm or args.roll_pi_actions:
             if (not args.roll_pi_arm or not args.roll_pi_actions or not args.roll_controller or
@@ -285,8 +301,8 @@ def main():
             controller=args.roll_controller.read_text()
             print("LIST PI link candidates",roll.check_cart(controller,cfg["placement"]))
             base_roll_pi=adapt
-            def adapt(unit, data):
-                return roll_pi.apply(unit,base_roll_pi(unit,data),args.roll_pi_arm,tables,controller)
+            def adapt(unit, data, *, rows=tables, control=controller):
+                return roll_pi.apply(unit,base_roll_pi(unit,data),args.roll_pi_arm,rows,control)
             target="tinybrain_joint_ring_pi_"+args.roll_pi_arm
         roll_args=(args.roll_arm,args.roll_actions,args.roll_controller if not args.roll_pi_arm else None)
         if any(roll_args):
@@ -298,14 +314,26 @@ def main():
             controller=args.roll_controller.read_text()
             print("LIST link candidates",roll.check_cart(controller,cfg["placement"]))
             base_roll=adapt
-            def adapt(unit, data):
-                return roll.apply(unit,base_roll(unit,data),args.roll_arm,tables,controller)
+            def adapt(unit, data, *, rows=tables, control=controller):
+                return roll.apply(unit,base_roll(unit,data),args.roll_arm,rows,control)
             target += "_roll"
+        if args.rolling_cache_strip:
+            if not (args.roll_arm or args.roll_pi_arm):
+                parser.error("rolling cache/strip hooks require a rolling controller")
+            import joint_ring_cache
+            base_cache = adapt
+            def adapt(unit, data):
+                return joint_ring_cache.apply(unit, base_cache(unit, data),
+                    lookup=build.EXTRA["v8_lookup_generated.h"], phases=5, scale=True, strip=True)
+            target += "_cache_strip"
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
         if precision_mode:
             nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
-            print("precision linked spans",precision.verify_link(nm,position))
+            linked = precision.verify_link(nm,position)
+            if args.token_waves:
+                token_plan.verify_link(linked)
+            print("precision linked spans", linked)
         if args.attention_arm:
             nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
             spans = attention.verify_link(nm, args.attention_witness)

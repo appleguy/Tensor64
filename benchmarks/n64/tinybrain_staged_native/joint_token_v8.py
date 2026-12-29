@@ -1,0 +1,159 @@
+"""Bind placed warm resident waves to the existing joint guest reader."""
+
+from dataclasses import dataclass
+import json
+
+from joint_precision_v8 import CAPACITY, action_source, warm_rows
+from resident_frequency_build import edit
+
+ROLES = ("q", "k", "v", "o")
+
+
+@dataclass(frozen=True)
+class Wave:
+    layer: int
+    role: str
+    rows: tuple
+    packets: tuple
+
+    @property
+    def name(self):
+        return "head" if self.layer == -1 else f"{self.role}_{self.layer}"
+
+
+@dataclass(frozen=True)
+class Token:
+    layout: tuple
+    waves: tuple
+
+    def verify_link(self, spans):
+        actual = tuple((int(spans[name][0], 16), int(spans[name][0], 16) + CAPACITY)
+                       for name in ("buffer", "hp_second"))
+        if actual != self.layout or int(spans["buffer"][1], 16) < actual[0][1]:
+            raise ValueError("placed token landing addresses differ from the linked image")
+
+
+def load(path, description, position, head, attention):
+    if not description or not position or not attention:
+        raise ValueError("placed token requires the deployed model, checked link and attention")
+    return bind(json.loads(path.read_text()), description, position, head, attention)
+
+
+def bind(doc, description, position, head, attention):
+    raw_layout = doc.get("layout")
+    if (not isinstance(raw_layout, list) or len(raw_layout) != 2 or
+        any(not isinstance(span, list) or len(span) != 2 or
+            any(type(x) is not int for x in span) for span in raw_layout)):
+        raise ValueError("placed token requires two concrete landing ranges")
+    layout = tuple(tuple(span) for span in raw_layout)
+    primary, secondary = layout
+    if (secondary != position.landing or
+        any(lo < 0x80000000 or hi > 0x80800000 or lo % 64 or hi-lo != CAPACITY
+            for lo, hi in layout) or
+        not (primary[1] <= secondary[0] or secondary[1] <= primary[0])):
+        raise ValueError("placed token landings must be aligned, exclusive and match precision")
+
+    expected = [(layer, role) for layer in range(description["layers"]) for role in ROLES]
+    expected.append((-1, "head"))
+    waves = doc.get("waves")
+    if not isinstance(waves, list) or len(waves) != len(expected):
+        raise ValueError("placed token must cover all Q/K/V/O matrices and the head")
+    result = []
+    # The deployed adapter owns these resident cart apertures.  They are not
+    # RDRAM destinations. Descriptors must agree with the ordinary callbacks.
+    attention_cart = 0x12200800
+    head_cart = 0x10800800
+    for raw, (layer, role) in zip(waves, expected, strict=True):
+        name = f"placed token {layer}/{role}"
+        if not isinstance(raw, dict) or (raw.get("layer"), raw.get("role")) != (layer, role):
+            raise ValueError(f"{name}: missing, duplicated or out-of-order matrix")
+        template, table = (head, "jg_head_two") if layer == -1 else (attention, f"jg_{role}_early")
+        rows = warm_rows(raw.get("actions"), template, table)
+        if layer == -1:
+            model = description["head"]
+            source = head_cart
+        else:
+            shape = description["attention"][layer][role]
+            model = [dict(shape, row=i*shape["rows"],
+                          lba=shape["first_lba"]+i*shape["padded_bytes"]//description["sector_bytes"])
+                     for i in range(shape["bands"])]
+            source = attention_cart
+        packets = raw.get("packets")
+        if not isinstance(packets, list) or len(packets) != len(model) or len(rows) != 4*len(model):
+            raise ValueError(f"{name}: wrong action/packet count for deployed model")
+        keys = []
+        for index, (packet, item) in enumerate(zip(packets, model, strict=True)):
+            want = (item["lba"], source, item["padded_bytes"],
+                    item["valid_bytes"], item["row"], item["rows"])
+            fields = ("lba", "source", "bytes", "valid", "row", "rows")
+            if not isinstance(packet, dict) or tuple(packet.get(k) for k in fields) != want:
+                raise ValueError(f"{name}: packet {index} differs from deployed manifest/cart geometry")
+            keys.append(want)
+            source += item["padded_bytes"]
+        if layer != -1:
+            attention_cart = source
+        result.append(Wave(layer, role, rows, tuple(keys)))
+    return Token(layout, tuple(result))
+
+
+def head_source(source, plan):
+    return action_source(source, plan.waves[-1].rows)
+
+
+def apply(unit, data, plan):
+    if unit.name != "native.c":
+        return data
+    declarations = [
+        "struct jvt_packet { unsigned lba, source, bytes; };",
+        "struct jvt_visit { const struct jg_action *rows; size_t length, requests;"
+        " const struct jvt_packet *packets; };",
+    ]
+    for wave in plan.waves:
+        if wave.layer != -1:
+            rows = "\n".join(f"    {{{i},JG_{op},{cart},{ram},0}}," for i, op, cart, ram in wave.rows)
+            declarations.append(f"static const struct jg_action jvt_{wave.name}_ops[]={{\n{rows}\n}};")
+        packets = "\n".join(f"    {{{lba}u,{source:#x}u,{size}u}},"
+                            for lba, source, size, _, _, _ in wave.packets)
+        declarations.append(f"static const struct jvt_packet jvt_{wave.name}_keys[]={{\n{packets}\n}};")
+    declarations.append("static const struct jvt_visit jvt_attention[][4]={")
+    for layer in range((len(plan.waves)-1)//len(ROLES)):
+        declarations.append("    {")
+        for role in ROLES:
+            tag = f"jvt_{role}_{layer}"
+            declarations.append(f"        {{{tag}_ops, JV_LEN({tag}_ops), JV_LEN({tag}_keys), {tag}_keys}},")
+        declarations.append("    },")
+    declarations.append("};")
+    declarations.append("""static bool jvt_key(unsigned kind, unsigned layer, unsigned role, unsigned req,
+                    unsigned lba, unsigned sectors, unsigned source)
+{
+    const struct jvt_packet *p;
+    if (kind==JV_HEAD) {
+        if (req>=JV_LEN(jvt_head_keys)) return false;
+        p=&jvt_head_keys[req];
+    } else if (kind==JV_ATTN) {
+        const struct jvt_visit *visit=&jvt_attention[layer][role];
+        if (req>=visit->requests) return false;
+        p=&visit->packets[req];
+    } else return true;
+    return lba==p->lba && source==p->source && sectors==p->bytes/512u;
+}""")
+    data = edit(data, "bool jva_open(", "\n".join(declarations)+"\n\nbool jva_open(")
+    data = edit(data, "role>=JV_LEN(jva_actions) || layer>=RQ_BANDS/32",
+                "role>=JV_LEN(*jvt_attention) || layer>=JV_LEN(jvt_attention)")
+    data = edit(data, """    unsigned mode=jva_early;
+    if (mode>1) v8c_retain(&controller,232);
+    const __typeof__(**jva_actions) *plan=&jva_actions[role][mode];""",
+                """    const struct jvt_visit *plan=&jvt_attention[layer][role];
+    if (plan->requests!=requests) v8c_retain(&controller,232);""")
+    data = edit(data, "static int jv_step(", """static bool jvt_key(unsigned,unsigned,unsigned,unsigned,unsigned,unsigned,unsigned);
+
+static int jv_step(""")
+    data = edit(data, "    if (head) source=hp_cart(a->request);",
+                """    if (head) source=hp_cart(a->request);
+    if ((a->opcode==JG_PI_ISSUE || a->opcode==JG_PI_JOIN_RESTORE) &&
+        !jvt_key(jv.kind,jv.layer,jva_role,a->request,lba,sectors,source))
+        return JG_BAD;""")
+    return data
+
+
+# Author · packed-lowering · Codex GPT-6 · 01a2c091-1523-7861-bdc8-8104ecd2c174 · trial-r79.1
