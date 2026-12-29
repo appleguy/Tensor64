@@ -11,10 +11,14 @@ from .v8_packed_schedule import SECTOR
 EXPERT = {"gate", "up", "down"}
 
 
-def geometry(request, q4_head):
+def geometry(request, q4_head, q4_down=False):
     e = request["extent"]
     tied = request["stage"] in {"embedding", "head"}
-    if q4_head and tied:
+    converted = (q4_head and tied) or (
+        q4_down and request["stage"] == "down"
+        and e["format"] == "v6c-q6-k-slab8-be-half-v1"
+    )
+    if converted:
         valid = e["valid_bytes"] // 1680 * 1184
         backing = rounded(valid, SECTOR)
     else:
@@ -30,7 +34,8 @@ def geometry(request, q4_head):
     return len(offsets)*tile, len(sectors)*SECTOR, backing
 
 
-def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False, capacity=48*MIB):
+def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
+           q4_down=False, capacity=48*MIB):
     """Place whole bands. Admit a fresh expert only at its prefill router."""
     if policy not in {"none", "count", "recent"} or {ranks, prefill_ranks} - {2, 3, 4}:
         raise ValueError("unknown packed residency scenario")
@@ -58,8 +63,8 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False, capacit
         key = layer, expert
         if stage in EXPERT and expert not in scores[phase, layer]:
             continue
-        valid, sector, backing = geometry(request, q4_head)
-        # A hypothetical head format keeps the baseline identity, using virtual
+        valid, sector, backing = geometry(request, q4_head, q4_down)
+        # A hypothetical format keeps the baseline identity, using virtual
         # cart placement only. It does not reuse baseline LBAs for reads.
         span = SimpleNamespace(file_sector=request["extent"]["offset"]//SECTOR,
                                sectors=backing//SECTOR)
@@ -129,7 +134,8 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False, capacit
     for stats in totals.values():
         stats["byte_hit_fraction"] = stats["hit_sector_bytes"]/stats["uncached_sector_bytes"]
     return dict(policy=policy, ranks=ranks, prefill_ranks=prefill_ranks,
-                hypothetical_q4_head=q4_head, capacity=capacity,
+                hypothetical_q4_head=q4_head, hypothetical_q4_down=q4_down,
+                capacity=capacity,
                 scratch=2*PAGE, dense_backing_bytes=sum(n*SECTOR for _, n in dense),
                 dense_end=dense_end, expert_base=expert_base, expert_slot_bytes=slot,
                 expert_slots=slots, slack_bytes=slack, admissions=events,
@@ -146,6 +152,7 @@ def evaluate(schedule):
         "top3_decode_only": replay(schedule, policy="count", ranks=3),
         "top2_decode_only": replay(schedule, policy="count", ranks=2),
         "q4_head_count": replay(schedule, policy="count", q4_head=True),
+        "q4_head_down_count": replay(schedule, policy="count", q4_head=True, q4_down=True),
     }
 
 
