@@ -155,6 +155,38 @@ class TestChildLikelihood(unittest.TestCase):
         self.assertNotIn("child", identity)
         self.model.load_state_dict.assert_called_once_with(self.parent_state["model"], strict=True)
 
+    def test_span_forks_are_disambiguated_by_recipe_at_equal_context(self):
+        self.args.step = 12800
+        self.args.child = self.args.reply_arm = self.args.reply_input = self.args.reply_input_pin = None
+        with self.assertRaisesRegex(ValueError, "--branch"):
+            self.invoke(self.parent_state)
+        for span, other in ((128, 2048), (2048, 128)):
+            arm = f"span{span}"
+            recipe = dict(self.parent_state["recipe"], branch=arm, study=f"t1.mix.{arm}",
+                          train_span=span, parent_branch="control")
+            state = dict(self.parent_state, step=12800, recipe=recipe)
+            self.args.branch = arm
+            result = self.invoke(state)
+            self.assertEqual((result["branch"], result["train_span"], result["length"]),
+                             (arm, span, 2048))
+            for change in ({"train_span": other}, {"parent_branch": "steady"},
+                           {"study": f"t1.mix.span{other}"}, {"length": 128}):
+                with self.assertRaisesRegex(ValueError, "Unexpected T1 mix endpoint"):
+                    self.invoke(dict(state, recipe=dict(recipe, **change)))
+            self.args.branch = f"span{other}"
+            with self.assertRaisesRegex(ValueError, "Unexpected T1 mix endpoint"):
+                self.invoke(state)
+
+    def test_unique_endpoints_and_reply_restriction(self):
+        self.assertEqual(likelihood.endpoint(15872)["train_span"], 2048)
+        self.assertEqual(likelihood.endpoint(12288)["branch"], "control")
+        for step in (12288, 15872):
+            with self.assertRaisesRegex(ValueError, "--branch"):
+                likelihood.endpoint(step, "span128")
+        self.args.step, self.args.branch = 12800, "span128"
+        with self.assertRaisesRegex(ValueError, "verified 12288 parent"):
+            self.invoke(self.parent_state)
+
     def test_rejects_wrong_cli_pin_or_parent_revision(self):
         pin = self.args.reply_input_pin
         self.args.reply_input_pin = "0" * 64
