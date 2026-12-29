@@ -8,11 +8,11 @@ T64_SEARCH ?= $(dir $(T64_DEV))development/v6/tinybrain-search.json
 T64_CONTROL := $(dir $(T64_DEV))development/v6/control.json
 PLAN_FLAGS = $(if $(filter 1,$(T64_OBSERVE)),--observe,$(if $(filter 0,$(T64_OBSERVE)),--no-observe)) $(if $(filter 1,$(T64_SPLIT_CACHE)),--planned-split-cache) $(if $(filter 1,$(T64_OPERATOR_COSTS)),--operator-costs)
 CONTROL_FLAGS = $(if $(T64_PLAN),,$(if $(filter ordinary,$(T64_SD_PROFILE)),--bundle "$(T64_CONTROL)"))
-PLAN_FLAGS += $(if $(filter 1,$(T64_SD_EXPOSURE)),--sd-exposure)
+PLAN_FLAGS += $(if $(filter 1,$(T64_SD_EXPOSURE)),--sd-exposure) $(if $(filter 1,$(T64_CONTROLLER_COSTS)),--controller-costs)
 .PHONY: all planned check-plan replan scout-plan solve-link
 all: planned
 REPLAN_FLAGS = $(strip $(filter 0,$(T64_OBSERVE)) $(filter 1,$(T64_SPLIT_CACHE)) $(T64_RING_ISSUE) $(T64_Q4S) $(T64_HEAD_STRIP) $(T64_ISSUE_MODEL) $(filter 1,$(T64_OPERATOR_COSTS)) $(T64_STEP5_BANK) $(T64_STEP5_OFFSET))
-REPLAN_FLAGS += $(filter 1,$(T64_SD_EXPOSURE))
+REPLAN_FLAGS += $(filter 1,$(T64_SD_EXPOSURE) $(T64_CONTROLLER_COSTS))
 ifneq ($(if $(T64_PLAN),,$(strip $(REPLAN_FLAGS))),)
 # A change to the generated code can move the program and landing addresses.
 planned:

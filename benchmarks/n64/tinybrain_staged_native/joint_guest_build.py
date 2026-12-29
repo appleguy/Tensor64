@@ -109,6 +109,7 @@ def configuration(args):
 
 def options(parser):
     parser.add_argument("--operator-costs", action="store_true")
+    parser.add_argument("--controller-costs", action="store_true")
     parser.add_argument("--sd-exposure", action="store_true")
     parser.add_argument("--observe", action="store_true")
     parser.add_argument("--reference-rom", help="report if this build reproduces a measured ROM")
@@ -190,6 +191,8 @@ def main(*, source_passes=(), link_checks=()):
         parser.error("only the provisional scout may override the plan's head strip")
     if args.observe and not (args.lifecycle and args.split_schedule and args.strict_tickets):
         parser.error("observations require the strict split lifecycle")
+    if args.controller_costs:
+        args.operator_costs = True
     if args.sd_exposure and (not args.observe or args.operator_costs):
         parser.error("SD exposure requires a separate observed session")
     if args.scout_map and (not args.mixed_link_scout or args.scout_map.exists()):
@@ -534,6 +537,10 @@ def main(*, source_passes=(), link_checks=()):
             import joint_operator_cost
             source_passes += (joint_operator_cost.apply,)
             target += "_cost"
+            if args.controller_costs:
+                import joint_controller_cost
+                source_passes += (joint_controller_cost.apply,)
+                target += "_cpu"
         if source_passes:
             lowered = adapt
             def adapt(unit, data):

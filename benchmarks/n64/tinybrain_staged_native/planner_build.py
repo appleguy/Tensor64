@@ -327,6 +327,8 @@ def main():
     parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
     parser.add_argument('--sd-exposure', action='store_true',
                         help='group charged SD waits by first observed readiness and consumer')
+    parser.add_argument('--controller-costs', action='store_true',
+                        help='include native copy, transfer, PI poll and routing windows')
     parser.add_argument('--operator-costs', action='store_true',
                         help='record kernel and KV Count windows on an observed IMEM plan')
     parser.add_argument('--observe', action=argparse.BooleanOptionalAction, default=None,
@@ -368,6 +370,9 @@ def main():
             if not {'--split-schedule', '--lifecycle'} <= set(flags):
                 raise ValueError('observations require split transfers and a bound lifecycle')
             flags.append('--observe')
+        if args.controller_costs:
+            args.operator_costs = True
+            flags.append('--controller-costs')
         if args.sd_exposure:
             if not observe or args.operator_costs:
                 raise ValueError('SD exposure requires a separate observed session')

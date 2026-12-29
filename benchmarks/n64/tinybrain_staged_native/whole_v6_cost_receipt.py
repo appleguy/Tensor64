@@ -9,6 +9,7 @@ except ModuleNotFoundError:
     BOTH_ROM, _parse, validate_plan = (_plan[k] for k in ("BOTH_ROM", "_parse", "validate"))
 
 
+CONTROLLER_ROM = "59686a506880819409e0600d6b2eaa58bdfd9c5b0ffddc03fbb54120395d5e62"
 COST_ROM = "0be3c4a9aca80aafc62232d93ce556291a36e9001577d6e398d2aa4fe5b33f3e"
 
 
@@ -49,7 +50,83 @@ def partition(row):
     return buckets
 
 
+
+CPU_FIELDS = "i op n bytes cb routes dot sel joins pending poll busy"
+
+
+def controller_windows(phase, rows):
+    """Split native reader, route and exposed PI intervals without double counting."""
+    operators = phase["operators"]
+    result = {}
+    previous = -1
+    for row in rows:
+        idx = row["op"]
+        if not previous < idx < len(operators):
+            raise ValueError("CPU operator order")
+        previous = idx
+        name = tuple(operators)[idx]
+        w = operators[name]
+        if (row["i"] != phase["i"] or row["joins"] != w["chunks"] or
+                row["pending"] > row["joins"] or row["busy"] > row["poll"] or
+                row["poll"] > w["pi"] or (not row["pending"] and row["busy"]) or
+                (row["pending"] == row["joins"] and row["busy"] != row["poll"])):
+            raise ValueError("CPU payload PI joins disagree with operator")
+        native = name in ("rest", "embed", "norms", "router")
+        if (row["n"] != (w["chunks"] if native else 0) or
+                not row["n"] <= row["bytes"] <= w["sectors"]*512 or
+                bool(row["n"]) != bool(row["bytes"]) or
+                (native and row["cb"] < w["rail"]) or
+                (not native and (row["cb"] or w["copy"]))):
+            raise ValueError("CPU fragment count or callback interval")
+        if (row["routes"] and name != "router" or
+                not row["routes"] and (row["dot"] or row["sel"]) or
+                not row["routes"] and not row["joins"]):
+            raise ValueError("CPU route ownership")
+        # Poll windows include at least one STATUS read. Busy means the
+        # first idle check found a busy bit. This is not device service.
+        parts = dict(sd=w["sd"], pi_busy_poll=row["busy"],
+                     pi_ready_check=row["poll"]-row["busy"],
+                     pi_other=w["pi"]-row["poll"],
+                     other_transport=w["rail"]-w["sd"]-w["pi"],
+                     callback_other=row["cb"]-w["rail"] if native else 0,
+                     copy=w["copy"],
+                     reader_other=w["reader"]-w["copy"]-(row["cb"] if native else w["rail"]),
+                     route_dot=row["dot"], route_select=row["sel"],
+                     outside_other=w["wall"]-w["reader"]-row["dot"]-row["sel"])
+        if min(parts.values()) < 0 or sum(parts.values()) != w["wall"]:
+            raise ValueError("CPU nested clocks exceed operator wall")
+        result[name] = dict(row, disjoint=parts)
+    for key, total in (("n", "copies"), ("bytes", "bytes"), ("joins", "calls")):
+        if sum(r[key] for r in result.values()) != phase[total]:
+            raise ValueError(f"CPU {key} disagree with phase")
+    return result
+
+
+def _with_controller(lines, physical, rom_zhash):
+    rows = lines.splitlines() if isinstance(lines, str) else lines
+    rows = [s.strip() for s in rows if s.startswith("TB") and s[4:5] == ","]
+    stop = next((i for i, s in enumerate(rows) if s.startswith("TBDS,PLAN_DONE,")), -1)
+    start = stop
+    while start > 0 and rows[start-1].startswith("TBDS,CPU,"):
+        start -= 1
+    if start <= 0 or start == stop or not rows[start-1].startswith("TBDS,SESSION,"):
+        raise ValueError("CPU rows must follow the session")
+    result = validate(rows[:start] + rows[stop:], physical=physical, rom_zhash=COST_ROM)
+    cpu = [_parse(s, "CPU", CPU_FIELDS) for s in rows[start:stop]]
+    pos = 0
+    for phase in result["phases"]:
+        begin = pos
+        while pos < len(cpu) and cpu[pos]["i"] == phase["i"]:
+            pos += 1
+        phase["controller"] = controller_windows(phase, cpu[begin:pos])
+    if pos != len(cpu):
+        raise ValueError("CPU phase order")
+    return dict(result, rom_zhash=rom_zhash)
+
+
 def validate(lines, *, physical=True, rom_zhash):
+    if rom_zhash == CONTROLLER_ROM:
+        return _with_controller(lines, physical, rom_zhash)
     if rom_zhash != COST_ROM:
         raise ValueError("TBDS COST requires the checked instrumented ROM")
     if isinstance(lines, str):
