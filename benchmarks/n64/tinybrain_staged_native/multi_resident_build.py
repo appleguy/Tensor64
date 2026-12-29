@@ -15,6 +15,7 @@ from resident_frequency_build import frequency, configure, check_lookup, edit
 
 HERE = Path(__file__).resolve().parent
 NAME = "tinybrain_live_slots"
+PINNED = "tinybrain_fixed_slots"
 QUOTAS = (3, 3, 3, 3, 2, 2, 3, 2, 2, 3, 3, 3)
 HALF = (0, 3, 6, 9, 10, 11)
 EXCLUSIONS = ((0x108007FC, 0x11B3BA04), (0x120001FC, 0x12010204),
@@ -72,7 +73,7 @@ static const uint8_t mr_start[13]={{{indices}}};
 """
 
 
-def variant(unit, data, *, layout, policy):
+def variant(unit, data, *, layout, policy, pinned=False):
     data = frequency(unit, data)
     if unit.name == "tinybrain.c":
         marker = "            s->residual[i] += sum;\n        }\n    }\n    return 0;\n}"
@@ -115,8 +116,14 @@ def variant(unit, data, *, layout, policy):
     data = data[:i] + data[end:]
     marker = "for (unsigned j=0;j<end;++j) report(j);"
     data = edit(data, marker, marker + "\n    if (!bad && controller.quiesced) mr_report(end-1);")
-    return (data.replace("TBRF,", "TBLS,").replace('"TBRF"', '"TBLS"')
-            .replace('"tbrf28"', '"tbls28"').replace('"tinybrain_staged_resident_frequency"', f'"{NAME}"'))
+    if pinned:
+        data = edit(data, "    mr_choose(fan,mr_wave.prior,mr_wave.next_id,count);",
+                    "    if (rh.phase==1) mr_choose(fan,mr_wave.prior,mr_wave.next_id,count);")
+        data = data.replace("TBLS,WAVE,", "TBLF,WAVE,")
+    tag, build_id, target = ("TBLF", "tblf28", PINNED) if pinned else ("TBLS", "tbls28", NAME)
+    return (data.replace("TBRF,", f"{tag},").replace('"TBRF"', f'"{tag}"')
+            .replace('"tbrf28"', f'"{build_id}"')
+            .replace('"tinybrain_staged_resident_frequency"', f'"{target}"'))
 
 
 def main():
@@ -125,6 +132,7 @@ def main():
     parser.add_argument("--policy", type=Path)
     parser.add_argument("--producer-evidence", type=Path, help="read only the checked producer geometry")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--pinned", action="store_true", help="retain initial prefill pins through handback")
     args = parser.parse_args()
     if (args.action == "build") != bool(args.output) or (
         args.output and args.output.parent != Path("/Volumes/NVM/T64-build")
@@ -143,12 +151,12 @@ def main():
         policy = args.policy.read_text()
         if "static inline void mr_choose(" not in policy:
             raise ValueError("missing producer mr_choose ABI")
-        adapt = partial(variant, layout=layout, policy=policy)
+        adapt = partial(variant, layout=layout, policy=policy, pinned=args.pinned)
         native = build.HERE / "native.c"
         if args.action == "emit":
             sys.stdout.write(adapt(native, build.source(native)))
         else:
-            build.MAC, build.NAME = str(args.output), NAME
+            build.MAC, build.NAME = str(args.output), PINNED if args.pinned else NAME
             build.build(mixed=True, adapt=adapt)
     except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"multi resident: {error}\n")
