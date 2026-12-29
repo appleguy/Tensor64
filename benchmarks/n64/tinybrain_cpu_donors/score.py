@@ -28,6 +28,7 @@ ROMS = {
     "staged-resident-frequency": "efe40f8c5d7ef241dbf153e0af042e8fdd5eea1ee9df21f993e80f8da20e518d",
     "staged-resident-sigmoid": "a1a4b892bbd65e5bb2e25dc4b4e6edc9ad543fe9d6c69e07a51b4fa38bf65953",
     "live-resident": "0d1150dedf935643e6cee3d6dcc722547bb1d5bc3e9587092a9832377452a48a",
+    "compiled-resident": "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc",
     "planned-resident": "046da212cfa0f44d6456cd38da54baf9fae21d681e1a384f116e8d3472ace8a5",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
     "staged-share": "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083",
@@ -1205,6 +1206,7 @@ if __name__ == "__main__":
                 "staged-resident-expert": lambda: staged_three("staged-resident-expert"),
                 "staged-resident-frequency": lambda: staged_three("staged-resident-frequency"),
                 "live-resident": lambda: staged_three("live-resident"),
+                "compiled-resident": lambda: staged_three("compiled-resident"),
                 "planned-resident-compare": lambda: compare_frequency_resident("planned-resident", "planned"),
                 "staged-resident-sigmoid-compare": lambda: compare_frequency_resident(
                     "staged-resident-sigmoid", "sigmoid"),
