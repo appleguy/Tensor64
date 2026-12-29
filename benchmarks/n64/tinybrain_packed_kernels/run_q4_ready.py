@@ -13,7 +13,7 @@ finally:
     sys.path[:] = _path
 
 base, HERE, edit = qs.base, qs.HERE, qs.edit
-base.BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-q4-ready-20261229"
+base.BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-q4-ready-paired-20261229"
 qs.runner.RULES += "".join(qs.runner.attention.RULES.replace("attention", a)
                            for a in ("q4d", "q4r"))
 
@@ -58,7 +58,7 @@ def diagnostic(k):
 def checks():
     # Extend the existing host and ISViewer entry entirely in memory.
     src = qs.checks()
-    pos = src.index("#ifdef TB_PK_N64_CHECK\nstatic const project_fn lean_arms[]")
+    pos = src.index("static unsigned qs_bad_calls(")
     end = src.index("int main(void)", pos)
     return (src[:pos]+base.source(HERE/"check_q4_ready.inc")+"\n"+src[end:])
 

@@ -4,6 +4,40 @@ static const project_fn qr_arms[]={
     tb_pk_project_q4_strip,tb_pk_project_q4_dot,tb_pk_project_q4_ready
 };
 
+/* Exercise signed P outside the range where integer to binary32 is
+ * exact. Odd lanes subtract one nibble so rounding is observable. */
+static const uint8_t *qr_extreme(unsigned slabs)
+{
+    const uint8_t *p=qs_prepare(slabs,2);
+    if (!p) return NULL;
+    memset(expected,0,sizeof expected);
+    for (unsigned s=0;s<slabs;++s) {
+        const int sign=s==1?-1:1;
+        for (unsigned j=0;j<256;++j) inputs[s][j]=(float)(j && s==1 ? -sign:sign);
+        /* The first signed maximum always maps to -127. */
+        int sum=s==1 ? 254*127 : -256*127;
+        for (unsigned t=8*s;t<8*s+8;++t) {
+            uint8_t *w=packed.q4[t].bytes;
+            memset(w,255,1024);
+            memset(w+1024,63,128);
+            for (unsigned l=0;l<8;++l) {
+                if (l&1) w[l]=254;
+                int dot=63*(15*sum+127*(int)(l&1)), min=63*sum;
+                oracle[t][0][l]=dot;
+                oracle[t][1][l]=min;
+                unsigned row=8*(t%8)+l;
+                float pos=half_reference(outer(row,s))*(float)dot;
+                float neg=half_reference(minimum(row,s))*(float)min;
+                expected[row]+=(1.0f/(-127*sign))*(pos-neg);
+            }
+        }
+    }
+#ifdef TB_PK_N64_CHECK
+    data_cache_hit_writeback(packed.q4,slabs*8*1184);
+#endif
+    return tb_pk_prepare(&prepared,TB_PK_Q4,inputs[0],256*slabs)?p:NULL;
+}
+
 static unsigned qr_bits(void)
 {
     const uint8_t *p=qs_prepare(3,0);
@@ -110,8 +144,8 @@ static unsigned qs_checks(void)
     unsigned bad=0;
     for (unsigned slabs=2;slabs<=3 && !bad;++slabs) {
         const unsigned n=slabs*8*1184;
-        for (unsigned test=0;test<4 && !bad;++test) {
-            const uint8_t *p=qs_prepare(slabs,test);
+        for (unsigned test=0;test<5 && !bad;++test) {
+            const uint8_t *p=test==4 ? qr_extreme(slabs) : qs_prepare(slabs,test);
             if (!p) return 1;
             /* Change code without a manual loaded-tag reset. Check the
              * control again after the ready path to test both directions. */
