@@ -32,7 +32,7 @@ def main():
     mode.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
     study, mix, step = ARMS[args.arm]
-    if args.arm == "span2048" and args.step in range(step, 15872 + 1, 512):
+    if args.arm in ("span128", "span2048") and args.step in range(step, 15872 + 1, 512):
         step = args.step
     if args.smoke and step == 12288 and args.step == 11776:
         step = 11776

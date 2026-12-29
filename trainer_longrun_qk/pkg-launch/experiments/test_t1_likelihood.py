@@ -218,26 +218,30 @@ class TestChildLikelihood(unittest.TestCase):
                 self.invoke(dict(self.parent_state, recipe=dict(recipe, **change)))
 
     def test_span_forks_are_disambiguated_by_recipe_at_equal_context(self):
-        self.args.step = 12800
         self.args.child = self.args.reply_arm = self.args.reply_input = self.args.reply_input_pin = None
-        with self.assertRaisesRegex(ValueError, "--branch"):
-            self.invoke(self.parent_state)
-        for span, other in ((128, 2048), (2048, 128)):
-            arm = f"span{span}"
-            recipe = dict(self.parent_state["recipe"], branch=arm, study=f"t1.mix.{arm}",
-                          train_span=span, parent_branch="control")
-            state = dict(self.parent_state, step=12800, recipe=recipe)
-            self.args.branch = arm
-            result = self.invoke(state)
-            self.assertEqual((result["branch"], result["train_span"], result["length"]),
-                             (arm, span, 2048))
-            for change in ({"train_span": other}, {"parent_branch": "steady"},
-                           {"study": f"t1.mix.span{other}"}, {"length": 128}):
-                with self.assertRaisesRegex(ValueError, "Unexpected T1 mix endpoint"):
-                    self.invoke(dict(state, recipe=dict(recipe, **change)))
-            self.args.branch = f"span{other}"
-            with self.assertRaisesRegex(ValueError, "Unexpected T1 mix endpoint"):
-                self.invoke(state)
+        for step in (12800, 13824):
+            self.args.step, self.args.branch = step, None
+            with self.subTest(step=step), self.assertRaisesRegex(ValueError, "--branch"):
+                self.invoke(self.parent_state)
+            for span, other in ((128, 2048), (2048, 128)):
+                with self.subTest(step=step, span=span):
+                    arm = f"span{span}"
+                    recipe = dict(self.parent_state["recipe"], branch=arm, study=f"t1.mix.{arm}",
+                                  train_span=span, parent_branch="control")
+                    state = dict(self.parent_state, step=step, recipe=recipe)
+                    self.args.branch = arm
+                    result = self.invoke(state)
+                    self.assertEqual((result["step"], result["branch"], result["train_span"], result["length"]),
+                                     (step, arm, span, 2048))
+                    for change in ({"train_span": other}, {"parent_branch": "steady"},
+                                   {"study": f"t1.mix.span{other}"}, {"length": 128}):
+                        with self.assertRaisesRegex(ValueError, "Unexpected T1 mix endpoint"):
+                            self.invoke(dict(state, recipe=dict(recipe, **change)))
+                    with self.assertRaisesRegex(ValueError, "Unexpected T1 mix endpoint"):
+                        self.invoke(dict(state, step=step - 512))
+                    self.args.branch = f"span{other}"
+                    with self.assertRaisesRegex(ValueError, "Unexpected T1 mix endpoint"):
+                        self.invoke(state)
 
     def test_unique_endpoints_and_reply_restriction(self):
         self.assertEqual(likelihood.endpoint(15872)["train_span"], 2048)
@@ -245,9 +249,10 @@ class TestChildLikelihood(unittest.TestCase):
         for step in (12288, 15872):
             with self.assertRaisesRegex(ValueError, "--branch"):
                 likelihood.endpoint(step, "span128")
-        self.args.step, self.args.branch = 12800, "span128"
-        with self.assertRaisesRegex(ValueError, "verified 12288 parent"):
-            self.invoke(self.parent_state)
+        for step in (12800, 13824):
+            self.args.step, self.args.branch = step, "span128"
+            with self.subTest(step=step), self.assertRaisesRegex(ValueError, "verified 12288 parent"):
+                self.invoke(self.parent_state)
 
     def test_rejects_wrong_cli_pin_or_parent_revision(self):
         pin = self.args.reply_input_pin
@@ -303,6 +308,21 @@ class TestChildLikelihood(unittest.TestCase):
                       patch.object(likelihood, "smoke"), patch("builtins.print")):
                     likelihood.main(self.engine)
                 self.assertEqual(load.call_args.args[0].tasks, tasks)
+
+    def test_span13824_cli_uses_the_same_four_public_tasks(self):
+        tasks = ["arc_easy", "arc_challenge", "hellaswag", "piqa"]
+        for step in ("12800", "13824"):
+            for arm in ("span128", "span2048"):
+                argv = ["score", "--step", step, "--branch", arm, "--checkpoint", "base.pt",
+                        "--tokenizer", "tokenizer", "--smoke"]
+                with (self.subTest(step=step, arm=arm), patch.object(sys, "argv", argv),
+                      patch.object(likelihood, "version", return_value="0.4.12"),
+                      patch.object(likelihood, "load", return_value=(object(), {})) as load,
+                      patch.object(likelihood, "smoke"), patch("builtins.print")):
+                    likelihood.main(self.engine)
+                args = load.call_args.args[0]
+                self.assertEqual((args.step, args.branch, args.tasks, args.batch_size),
+                                 (int(step), arm, tasks, 4))
 
 
 class TestCleanFit(unittest.TestCase):

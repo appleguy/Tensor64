@@ -17,7 +17,12 @@ from experiments.t1_arc_free import (
 
 PANELS = {"arc_easy": 2376, "arc_challenge": 1172, "hellaswag": 10042, "piqa": 1838}
 TRAIN_SPANS = {"span128": 128, "span2048": 2048}
-ARMS = {12288: ("control", "wiki8"), 12800: tuple(TRAIN_SPANS), 15872: ("span2048",)}
+ARMS = {
+    12288: ("control", "wiki8"),
+    12800: tuple(TRAIN_SPANS),
+    13824: tuple(TRAIN_SPANS),
+    15872: ("span2048",),
+}
 ARC_TASKS = ("arc_easy", "arc_challenge")
 SHORT_ARMS = ("short", "short-kd")
 CHAT_PARENT = MIX_PARENTS[12288][:2]
@@ -174,7 +179,7 @@ def main(engine=None):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--step", type=int, required=True, choices=ARMS)
     parser.add_argument("--branch", choices=("control", "wiki8", *TRAIN_SPANS),
-                        help="Required at step 12800. Both branches use a 2048-token evaluation context.")
+                        help="Required at steps 12800 and 13824. Both span arms use a 2048-token evaluation context.")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--tasks", nargs="+", choices=PANELS)
     parser.add_argument("--child", type=Path, help="Adapted reply.pt. --checkpoint remains the parent")
