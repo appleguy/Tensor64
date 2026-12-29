@@ -1,4 +1,4 @@
-"""Replay the 112 deployed B18 L10 bands with a verified ordinary incumbent."""
+"""Replay deployed V8 expert bands with a verified ordinary incumbent."""
 import argparse
 from collections import defaultdict
 from fractions import Fraction
@@ -15,13 +15,15 @@ from codesign.tick_e2e.workload import run
 
 
 
-def admit(physical, routes):
+def admit_layer(physical, routes, layer):
+    """Build one observed layer using aggregate first-decode service prices."""
     phase = physical["phases"][2]
     routed, = [r for r in routes["positions"] if
-               (r["phase"], r["layer"], r["position"]) == (2, 10, 23)]
+               (r["phase"], r["layer"], r["position"]) == (2, layer, 23)]
     ranks = {expert: rank for rank, expert in enumerate(routed["ids"])}
-    rows = [b for b in phase["expert_demand_unordered"] if b["id"].startswith("v8.l10.")]
-    assert len(rows) == 112 and set(ranks) == {6, 7, 19, 20}
+    rows = [b for b in phase["expert_demand_unordered"] if b["id"].startswith(f"v8.l{layer}.")]
+    if len(ranks) != 4 or len(rows) != 28 * len(ranks):
+        raise ValueError(f"incomplete deployed demand for layer {layer}")
     model = "TBRF first decode aggregate operator clocks prorated within role"
     image = "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b"
     rail = phase["rail_count"]
@@ -57,7 +59,7 @@ def admit(physical, routes):
                 prices[activate] = cost(Fraction(operators["activation"]["count"]["outside"], 48))
                 previous = activate
             r = by_key[role, row]
-            b = jr.Band(r["id"], image, 10, expert, role, row, r["offset"],
+            b = jr.Band(r["id"], image, layer, expert, role, row, r["offset"],
                         r["lba"], r["padded"] // 512, r["padded"], r["valid"])
             assert b.lba == 16136448 + b.file_offset // 512
             op = operators["down" if role == "down" else "gate"]
@@ -71,9 +73,18 @@ def admit(physical, routes):
             info[use] = {"position": 23, "rank": ranks[expert], "expert": expert}
             previous = use
             own.append(b.id)
-        if expert != 6:
-            groups.append(tuple(own))
+        groups.append(tuple(own))
     events.append(ev("done", "layer.done", (previous,)))
+    counts = defaultdict(int)
+    for r in routes["positions"]:
+        if r["phase"] == 1 and r["layer"] == layer:
+            for expert in r["ids"]:
+                counts[expert] += 1
+    return Graph(tuple(events), complete=True), prices, reqs, tuple(groups), counts, info
+
+
+def admit(physical, routes):
+    graph, prices, reqs, groups, counts, info = admit_layer(physical, routes, 10)
     old = reqs[0].band
     assert old.id == "v8.l10.e6.gate.r0"
     # TBLC candidate layer-10 slot and one diagnostic free continuation arena
@@ -86,20 +97,15 @@ def admit(physical, routes):
               "rdram": jr.Grant(((0x802E7140, 0x802F7140),), align=64,
                                 guard_before=0, guard_after=0)}
     common = dict(entry="entry", boundary="done", decision="L10", known=("route",), carry=carry)
-    counts = defaultdict(int)
-    for r in routes["positions"]:
-        if r["phase"] == 1 and r["layer"] == 10:
-            for expert in r["ids"]:
-                counts[expert] += 1
     observed = tuple((r.band.id, counts[r.band.expert]) for r in reqs)
     control = jr.Policy(mode="fixed", keep=(("cart", old.id),))
-    online = jr.Policy(groups=tuple(groups), observed=observed, max_resident_units=2)
-    return Graph(tuple(events), complete=True), prices, reqs, grants, common, control, online, info
+    online = jr.Policy(groups=groups[1:], observed=observed, max_resident_units=2)
+    return graph, prices, reqs, grants, common, control, online, info
 
 
-def evaluate(plan, grants, carry, info):
+def evaluate(plan, grants, carry, info, *, identity="b18.first_decode.L10"):
     hz.verify_plan(plan, grants, carry=carry)
-    workload = run(plan.graph, plan.event_prices, identity="b18.first_decode.L10",
+    workload = run(plan.graph, plan.event_prices, identity=identity,
                    bindings={**plan.bindings, **info}, witness=plan.witness)
     rail = defaultdict(lambda: {"ticks": 0, "calls": 0})
     for row in workload["timeline"]:
@@ -126,14 +132,75 @@ def evaluate(plan, grants, carry, info):
             "rail": dict(rail), "operations": workload["attribution"]}
 
 
+def replay_layers(physical, routes, layers, grants, *, carry=(), retain_current=False):
+    """Carry checked residency across admitted waves without inspecting later routes.
+
+    The retention control keeps one whole expert from the current wave, chosen
+    by prefill fanout and then expert ID. Passing a new keep set explicitly
+    evicts the prior wave's resident data.
+    """
+    reports = []
+    recorded = {row["id"]: row for row in physical["phases"][2]["expert_demand_unordered"]}
+    for layer in layers:
+        base, prices, requests, groups, counts, info = admit_layer(physical, routes, layer)
+        expert_by_band = {r.band.id: r.band.expert for r in requests}
+        keep = ()
+        if retain_current:
+            selected = min(groups, key=lambda group: (
+                -counts[expert_by_band[group[0]]], expert_by_band[group[0]]))
+            keep = tuple(("cart", band) for band in selected)
+        policy = jr.Policy(mode="fixed", keep=keep, groups=groups)
+        plan = hz.plan_serial_decision(
+            base, prices, requests, grants, entry="entry", boundary="done",
+            decision=f"L{layer}", known=("route",), carry=carry, policy=policy, refine=False,
+        )
+        report = evaluate(plan, grants, carry, info, identity=f"b18.first_decode.L{layer}")
+        payload = plan.to_dict()
+        recorded_hits = [r.band for r in requests if recorded[r.band.id]["resident"]]
+        reports.append({
+            "layer": layer, "incoming_bands": len(carry),
+            "evictions": payload["evictions"], "next_carry": payload["next_carry"], **report,
+            "tbrf_accounting": {
+                "cart_hits": len(recorded_hits),
+                "sd_calls": len(requests) - len(recorded_hits),
+                "sd_bytes": sum(r.band.sd_bytes for r in requests)
+                - sum(b.sd_bytes for b in recorded_hits),
+                "pi_calls": len(requests),
+                "pi_bytes": sum(r.band.pi_bytes for r in requests),
+            },
+        })
+        carry = plan.next_carry
+    return reports
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("demand", type=Path)
     parser.add_argument("routes", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--seconds", type=float, default=0.20)
+    parser.add_argument("--all-layers", action="store_true",
+                        help="replay just the first decode expert waves over layers 0–11")
     args = parser.parse_args()
     physical, routes = (json.loads(p.read_text()) for p in (args.demand, args.routes))
+    if args.all_layers:
+        grants = {
+            "cart": jr.Grant(((0x01B40000, 0x01D40000),), align=512),
+            "rdram": jr.Grant(((0x802E7140, 0x802F7140),), align=64,
+                              guard_before=0, guard_after=0),
+        }
+        result = {
+            "scope": "first decode expert waves, empty entry, conditional addresses",
+            "scratch": replay_layers(physical, routes, range(12), grants),
+            "retain_current": replay_layers(physical, routes, range(12), grants,
+                                            retain_current=True),
+        }
+        data = json.dumps(result, separators=(",", ":")) + "\n"
+        if args.out:
+            args.out.write_text(data)
+        else:
+            print(data, end="")
+        return
     base, prices, reqs, grants, common, control, online, info = admit(physical, routes)
     budget = jr.Budget(max_candidates=3, seconds_per_candidate=args.seconds)
     report, plans = {}, {}
