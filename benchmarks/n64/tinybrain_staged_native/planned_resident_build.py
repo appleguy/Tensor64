@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 import build
+from generate_v8_lookup import band_key
 from resident_frequency_build import check_lookup, configure, edit, frequency
 
 HERE = Path(__file__).resolve().parent
@@ -65,7 +66,7 @@ def manifest_entries(header):
 
 
 def check_band(band, layer, expert, role, row, entries, previous):
-    key = layer << 24 | ROLES[role] << 20 | expert << 12 | row
+    key = band_key(layer, ROLES[role], expert, row)
     sector, valid, padded, cols, rows, fmt = entries[key]
     band_id = f"v8.l{layer}.e{expert}.{role}.r{row}"
     fill = f"{band_id}.fill"

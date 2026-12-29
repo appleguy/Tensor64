@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 
 import build
+from generate_v8_lookup import band_key
 from mixed_build import configure
 from planned_resident_build import manifest_entries
 from resident_expert_build import expert_map
@@ -27,7 +28,7 @@ def program(wrap=False,roll=False):
     entries=manifest_entries(build.EXTRA["v8_lookup_generated.h"])
     for r,base in ((5,93324),(6,104226)):
         for i in range(8):
-            if entries[1<<24 | r<<20 | 2<<12 | i*64]!=(base+56*i,28416,28672,768,64,1):
+            if entries[band_key(1,r,2,i*64)]!=(base+56*i,28416,28672,768,64,1):
                 raise ValueError("expert LBA or packet geometry changed")
     aux=(build.HERE/"resident_follow_aux.inc").read_text().replace(
         "54425247","54425734" if roll else "54425738" if wrap else "5442454c")

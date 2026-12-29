@@ -8,6 +8,31 @@ FORMATS = {'v6c-q4-k-slab8-be-half-v1':1, 'v6c-q6-k-slab8-be-half-v1':2,
            'v6r-q8-64x768-slab8-le-half-v1':3}
 
 
+def band_key(layer, role, expert, row):
+    """V8's tied head borrows the expert field for its vocabulary rows."""
+    if any(type(x) is not int for x in (layer, role, expert, row)):
+        raise ValueError("integer V8 band fields required")
+    if not (0 <= layer < 256 and 0 <= role < 16 and 0 <= expert < 256):
+        raise ValueError("V8 layer, role or expert exceeds key width")
+    if role == 0 and (layer or expert):
+        raise ValueError("the tied head has no layer or expert")
+    bits = 12 if role else 20
+    if not 0 <= row < 1 << bits:
+        raise ValueError(f"V8 role {role} row {row} exceeds {bits}-bit row field")
+    return layer << 24 | role << 20 | expert << 12 | row
+
+
+def band_fields(key):
+    if type(key) is not int or not 0 <= key < 1 << 32:
+        raise ValueError("expected a 32-bit V8 band key")
+    layer, role = key >> 24, key >> 20 & 15
+    if role:
+        return layer, role, key >> 12 & 255, key & 4095
+    if layer:
+        raise ValueError("the tied head has no layer")
+    return 0, 0, 0, key & ((1 << 20) - 1)
+
+
 def generate(m):
     if m.get('schema') != 'tensor64-packed-v8-v1' or m.get('sector_bytes') != 512 or m.get('tied_embedding_head') != 'token_embd.weight':
         raise ValueError('wrong manifest schema')
@@ -83,7 +108,7 @@ def generate(m):
     if raw.keys() != raw_expected: raise ValueError('missing or extra raw extents')
     entries=[]
     for (layer,role,ex,start),(sector,v,n,cols,rows,fmt) in sorted(found.items()):
-        key=(layer<<24)|(role<<20)|(ex<<12)|start
+        key=band_key(layer,role,ex,start)
         entries.append(f'{{{key}u,{sector}u,{v}u,{n}u,{cols}u,{rows}u,{fmt}u}}')
     raw_entries = [f'{{{layer}u,{role}u,{sector}u,{v}u,{n}u,{cols}u,{rows}u}}'
                    for (layer,role),(sector,v,n,cols,rows) in sorted(raw.items())]
@@ -127,7 +152,7 @@ static int v8_raw_lookup(unsigned layer, enum v8_raw_role role, struct v8_band *
  return -1;
 }
 static int v8_lookup(unsigned layer, enum v8_role role, unsigned expert, unsigned row_start, struct v8_band *out) {
- if (!out || layer>=12 || (unsigned)role>7 || expert>=24 || row_start>=32000 || (role==V8_HEAD && (layer || expert)) || (role>V8_HEAD && role<V8_GATE && expert)) return -1;
+ if (!out || layer>=12 || (unsigned)role>7 || expert>=24 || row_start>=(role==V8_HEAD ? 32000u : 4096u) || (role==V8_HEAD && (layer || expert)) || (role>V8_HEAD && role<V8_GATE && expert)) return -1;
  uint32_t key=(layer<<24)|((unsigned)role<<20)|(expert<<12)|row_start;
  size_t lo=0,hi=sizeof(v8_entries)/sizeof(v8_entries[0]);
  while(lo<hi) {size_t mid=lo+(hi-lo)/2; if(v8_entries[mid].key<key) lo=mid+1; else hi=mid;}

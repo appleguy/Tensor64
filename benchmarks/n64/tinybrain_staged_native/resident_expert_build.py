@@ -2,6 +2,7 @@
 import re
 import sys
 import build
+from generate_v8_lookup import band_key
 from resident_attention_build import attention, configure, check_lookup, edit
 
 WINDOWS=((0x100000,0x800000,9),(0x1b40000,0x2000000,6),
@@ -26,13 +27,13 @@ def expert_map():
         bases=[]
         half=layer in (0,3,6,9,10,11)
         for role in (5,6,7):
-            start=by_key[layer<<24 | role<<20][0]
+            start=by_key[band_key(layer,role,0,0)][0]
             bands=12 if role==7 else 8
             shape=(28416,28672,768,1) if role!=7 else (
                 (26880,27136,512,2) if half else (18944,18944,512,1))
             for expert in range(24):
                 for j in range(bands):
-                    fields=by_key[layer<<24 | role<<20 | expert<<12 | j*64]
+                    fields=by_key[band_key(layer,role,expert,j*64)]
                     if fields!=(start+(expert*bands+j)*shape[1]//512,*shape):
                         raise ValueError("expert lookup mismatch")
             bases.append(start+16136448)

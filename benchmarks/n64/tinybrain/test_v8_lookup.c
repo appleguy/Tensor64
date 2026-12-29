@@ -27,6 +27,11 @@ int main(void) {
 #endif
  assert(v8_lookup(0,V8_GATE,24,0,&a));
  assert(v8_lookup(0,V8_GATE,0,1,&a));
+ /* Rows beyond bit 11 used to select a different expert's valid packet. */
+ assert(!v8_lookup(0,V8_GATE,1,0,&a));
+ assert(v8_lookup(0,V8_GATE,0,4096,&b));
+ assert(v8_lookup(0,V8_DOWN,1,4096+64,&b));
+ assert(!v8_lookup(0,V8_HEAD,0,104*40,&a));
  assert(v8_lookup(0,V8_HEAD,0,31999,&a));
  assert(v8_embedding(32000,0,&a,&offset,&lane));
  for(unsigned l=0;l<12;l++) for(unsigned r=V8_ATTN_NORM;r<=V8_ROUTER;r++) {

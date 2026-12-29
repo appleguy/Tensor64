@@ -6,6 +6,7 @@ import json
 import sys
 
 from mixed_build import deployed_lookup
+from generate_v8_lookup import band_fields
 from planned_resident_build import PACKED_HASH, PACKED_LBA, PACKED_SECTORS, ROLES, manifest_entries
 
 SECTOR = 512
@@ -22,9 +23,7 @@ def project(entries, *, split=False):
     """Reduce affine tables only after checking every backing packet."""
     groups = defaultdict(list)
     for key, fields in sorted(entries.items()):
-        layer, kind, expert, row = key >> 24, key >> 20 & 15, key >> 12 & 255, key & 4095
-        if kind == 0:  # the tied head uses the full low row field
-            expert, row = 0, key & ((1 << 20) - 1)
+        layer, kind, expert, row = band_fields(key)
         sector, valid, padded, cols, rows, fmt = fields
         check(0 < valid <= padded and padded % SECTOR == 0 and
               0 <= sector < sector + padded // SECTOR <= PACKED_SECTORS, "packed extent")
