@@ -49,8 +49,17 @@ cli += '''
 ''' + base[base.index("fn main()"):]
 module = json.dumps(str(source/"src/sc64/mod.rs"))
 extension = json.dumps(str(scratch/"sc64_scratch.rs"))
+mapper = sys.stdin.read()
+if sys.argv[1:] == ["--up"]:
+    mapper = mapper.replace("3fa4a83810c44d89cef73b3d54e7d0aaad56da1571ebe6facf8bee2fea76d01b",
+                            "54e6b1f74c22166aac69bbf134442ee1a336d2fe401b1beec9593be5c90f41af")
+    cli = cli.replace("(245781504,93324)", "(245781504,104226)")
+    if "54e6b1f74c22166a" not in mapper or "104226" not in cli:
+        raise ValueError("missing up-band identity")
+elif sys.argv[1:]:
+    raise ValueError("expected --up or no arguments")
 entry.write_text(f"mod sc64 {{ include!({module}); include!({extension}); }}\n"
-                 +head+driver+sys.stdin.read()+cli)
+                 +head+driver+mapper+cli)
 subprocess.run(["cargo","rustc","--offline","--locked","--bin","sc64deployer","--",
                 "-A","dead_code",f"--emit=link={area/'sc64-map-band'}"],cwd=source,
                env={**os.environ,"CARGO_TARGET_DIR":str(area/"target"),
