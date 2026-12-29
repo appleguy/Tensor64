@@ -1,0 +1,58 @@
+"""Evaluate only the fixed 1134 prefix on the two frozen Flux QA2 children."""
+import argparse
+import json
+from pathlib import Path
+import time
+import types
+
+import torch
+from tokenizers import Tokenizer
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("loader", "tokenizer", "prompts", "example", "base-eval"):
+        parser.add_argument("--" + key, type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--preflight", action="store_true")
+    mode.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    loader = types.ModuleType("lean_arc_loader")
+    exec(compile(args.loader.read_bytes(), "lean_arc_loader.py", "exec"), loader.__dict__)
+    _, _, scorer, *_ = loader.sources()
+    base = scorer.pinned_module(args.base_eval, "t1_broad64_eval", scorer.BASE)
+    demo = scorer.pinned_module(args.example, "broad64_t1_example",
+                                "57f954a940437b993fbce74b9af23c3dd645dc360fb71a956176195c31a7dbb4")
+    tok = Tokenizer.from_str(base.checked(args.tokenizer.read_bytes(), base.PYRA).decode())
+    plain = base.render(args.prompts.read_bytes(), tok)
+    prompts = demo.example_prompts(tok, plain)
+    prefix = tok.encode(demo.PREFIX, add_special_tokens=False).ids
+    if args.output:
+        args.output.mkdir(exist_ok=False)
+    for job, arm in ((1210, "haidass"), (1204, "h12kv4")):
+        net, identity = loader.load(job, device="cpu" if args.preflight else "cuda:0")
+        root = Path(identity["path"]).parent
+        control = json.loads((root / "broad64.json").read_bytes())
+        checkpoint = control["checkpoint"]
+        for key in ("path", "parent_result", "reply_updates", "seed", "step", "train", "held"):
+            if identity[key] != checkpoint[key]:
+                raise ValueError(f"Different control {key} for {job}")
+        if len(plain) != 64 or plain != {r["id"]: r["prompt_ids"] for r in control["records"]}:
+            raise ValueError("Plain input mismatch")
+        if control["adaptation"]["updates"] != 1033 or control["context"] != 128:
+            raise ValueError("Unexpected control recipe")
+        print(job, arm, len(prompts), len(prefix), max(map(len, prompts.values())), flush=True)
+        if args.output:
+            start = time.monotonic()
+            records = scorer.score(torch, base, net, tok, prompts, False, "cuda:0")
+            report = dict(control, diagnostic="lean.qa2.example", prefix=demo.PREFIX,
+                          prefix_ids=prefix, source_job=job, decode_seconds=time.monotonic() - start,
+                          generated=len(records), records=records)
+            (args.output / (arm + ".json")).write_text(json.dumps(report) + "\n")
+        del net
+
+
+if __name__ == "__main__":
+    main()
+
+# Tensor64 Training Lead · Codex GPT-6 · 01a2ac1e-73f2-7923-acfc-75a2f169345a · trial-dlq.12.53.3
