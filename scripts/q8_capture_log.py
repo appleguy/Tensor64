@@ -424,6 +424,11 @@ DOWN_PAGES_TAGS = {
     "tinybrain-down-pages-early": "TBDE",
 }
 
+DOWN_CACHE_TAGS = {
+    "tinybrain-down-cache-range": "TBDK",
+    "tinybrain-down-cache-index": "TBDX",
+}
+
 SCALE_CACHE_TAGS = {
     "tinybrain-down-cache-whole": "TBZI",
     "tinybrain-down-cache-scale": "TBZT",
@@ -454,6 +459,7 @@ STAGED_SERIES_TAGS = {
     **JOINT_CACHE_TAGS,
     **JOINT_PAGES_TAGS,
     **DOWN_PAGES_TAGS,
+    **DOWN_CACHE_TAGS,
     **SCALE_CACHE_TAGS,
     **JOINT_STRIP_TAGS,
     "tinybrain-joint-trace": "TBJT",
@@ -786,7 +792,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         joint_carry = joint_fill or fixture == "tinybrain-joint-carry"
         joint_strip = fixture in JOINT_STRIP_TAGS
         scale_cache = fixture in SCALE_CACHE_TAGS
-        down_pages = joint_strip or scale_cache or fixture in DOWN_PAGES_TAGS
+        down_cache = fixture in DOWN_CACHE_TAGS
+        down_pages = joint_strip or scale_cache or down_cache or fixture in DOWN_PAGES_TAGS
         joint_pages = down_pages or fixture in JOINT_PAGES_TAGS
         joint_trace = fixture == "tinybrain-joint-trace"
         joint_cache = fixture in JOINT_CACHE_TAGS
@@ -847,11 +854,14 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
                 if down_pages:
                     validate = _validator("tinybrain_down_pages_log",
                                           "tinybrain_staged_native/down_pages_receipt.py")
-                    if scale_cache:
+                    if down_cache or scale_cache:
                         _validator("tinybrain_joint_cache_log",
                                    "tinybrain_staged_native/joint_cache_receipt.py")
-                        _validator("tinybrain_down_cache_log",
-                                   "tinybrain_staged_native/down_cache_receipt.py")
+                        validate = _validator("tinybrain_down_cache_log",
+                                              "tinybrain_staged_native/down_cache_receipt.py")
+                        if down_cache:
+                            return validate(relevant, physical=physical,
+                                            indexed=DOWN_CACHE_TAGS[fixture] == "TBDX")
                         validate = _validator("tinybrain_scale_cache_log",
                                               "tinybrain_staged_native/scale_cache_receipt.py")
                         return validate(relevant, physical=physical, scale=SCALE_CACHE_TAGS[fixture] == "TBZT")
