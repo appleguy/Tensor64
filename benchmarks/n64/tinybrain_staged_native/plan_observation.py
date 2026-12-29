@@ -1,6 +1,9 @@
 """Join post-handback counters with the live fill masks and selected program."""
 import re
 
+Q6SCHED_FIXTURE = "tinybrain-joint-whole-v6-q6sched"
+Q6SCHED_ROM = "4f9d10be36c4a930b83d917f55ec53b3b829efd560e843691f2223e3fe9a430a"
+
 BOTH_ROM = "9c41b9073ac2ce82e16a4ee58ae33d5d88cd840b7b2227405688a360f73b695d"
 SD_ROM = "d769498105fce7fb7e1ade12ddc72a62dda7afc75f694088b68d5d071238fc9a"
 QI_ROM = "021d64243db437e1750df9f906bc6c27c8121139664a8372709038c094fc63ea"
@@ -106,6 +109,10 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if rom_zhash != BANK_ROMS[fixture]:
             raise ValueError("bank fixture and linked ROM disagree")
         early_pi, offset = True, 0
+    elif fixture == Q6SCHED_FIXTURE or rom_zhash == Q6SCHED_ROM:
+        if fixture != Q6SCHED_FIXTURE or rom_zhash != Q6SCHED_ROM:
+            raise ValueError("scheduled Q6 fixture and linked ROM disagree")
+        early_pi, offset = True, 0x700
     elif rom_zhash in ROLLING_EARLY:
         early_pi, offset = ROLLING_EARLY[rom_zhash], 0x700
     else:

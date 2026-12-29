@@ -32,6 +32,7 @@ IMAGES = {
     "tinybrain-joint-whole-v6-sd": (737280, "d769498105fce7fb7e1ade12ddc72a62dda7afc75f694088b68d5d071238fc9a"),
     "tinybrain-joint-whole-v6-both": (737280, "9c41b9073ac2ce82e16a4ee58ae33d5d88cd840b7b2227405688a360f73b695d"),
     "tinybrain-joint-whole-v6-cost": (737280, "0be3c4a9aca80aafc62232d93ce556291a36e9001577d6e398d2aa4fe5b33f3e"),
+    "tinybrain-joint-whole-v6-q6sched": (737280, "4f9d10be36c4a930b83d917f55ec53b3b829efd560e843691f2223e3fe9a430a"),
     "tinybrain-joint-whole-v6-bank2": (737280, "8b5fe5de6f1dfa39b0761e4d6e64492a6e5a4a0543c436f61795439a7970475e"),
     "tinybrain-joint-whole-v6-bank3": (737280, "a616d5e8caa8aabd4efb69bd4b2ce3440d3ce8254629a163364178519e4bf048"),
     "tinybrain-joint-whole-v6-observed": (737280, "b77c539bb27c010a0fdd49b6e049828844de568aae1376f609a27875e3389c7b"),
@@ -391,7 +392,7 @@ def load_image(fixture, path):
     return image
 
 
-DECISION_FIXTURES = frozenset(("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-decision-domain-280", "tinybrain-joint-decision-domain-700", "tinybrain-joint-whole-v6", "tinybrain-joint-whole-v6-cold", "tinybrain-joint-whole-v6-strict", "tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead", "tinybrain-joint-whole-v6-qi", "tinybrain-joint-whole-v6-sd", "tinybrain-joint-whole-v6-both", "tinybrain-joint-whole-v6-cost", "tinybrain-joint-whole-v6-bank2", "tinybrain-joint-whole-v6-bank3"))
+DECISION_FIXTURES = frozenset(("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-decision-domain-280", "tinybrain-joint-decision-domain-700", "tinybrain-joint-whole-v6", "tinybrain-joint-whole-v6-cold", "tinybrain-joint-whole-v6-strict", "tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead", "tinybrain-joint-whole-v6-qi", "tinybrain-joint-whole-v6-sd", "tinybrain-joint-whole-v6-both", "tinybrain-joint-whole-v6-cost", "tinybrain-joint-whole-v6-bank2", "tinybrain-joint-whole-v6-bank3", "tinybrain-joint-whole-v6-q6sched"))
 
 
 def verify_log(fixture, data, *, rom_zhash=None, **kwargs):
@@ -519,7 +520,7 @@ class Wire:
         if fixture == "tinybrain-sd-concurrent":
             ready = b"TBZC,READY,aux=54425a43"
             aux = 0x54425a43
-        elif fixture in ("tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead", "tinybrain-joint-whole-v6-qi", "tinybrain-joint-whole-v6-sd", "tinybrain-joint-whole-v6-both", "tinybrain-joint-whole-v6-cost", "tinybrain-joint-whole-v6-bank2", "tinybrain-joint-whole-v6-bank3"):
+        elif fixture in ("tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead", "tinybrain-joint-whole-v6-qi", "tinybrain-joint-whole-v6-sd", "tinybrain-joint-whole-v6-both", "tinybrain-joint-whole-v6-cost", "tinybrain-joint-whole-v6-bank2", "tinybrain-joint-whole-v6-bank3", "tinybrain-joint-whole-v6-q6sched"):
             ready = b"TBDS,READY,aux=54424453"
             aux = 0x54424453
         elif fixture in DECISION_FIXTURES:
@@ -552,9 +553,9 @@ class Wire:
                     return verify_log(fixture, self.text, rom_zhash=rom_zhash)
                 if fixture in DECISION_FIXTURES and row.startswith(b"TBDL,FAIL,"):
                     raise ValueError("unsuccessful decision guest terminal")
-                if fixture in ("tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead", "tinybrain-joint-whole-v6-qi", "tinybrain-joint-whole-v6-sd", "tinybrain-joint-whole-v6-both", "tinybrain-joint-whole-v6-cost", "tinybrain-joint-whole-v6-bank2", "tinybrain-joint-whole-v6-bank3") and row.startswith(b"TBDS,END,"):
+                if fixture in ("tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead", "tinybrain-joint-whole-v6-qi", "tinybrain-joint-whole-v6-sd", "tinybrain-joint-whole-v6-both", "tinybrain-joint-whole-v6-cost", "tinybrain-joint-whole-v6-bank2", "tinybrain-joint-whole-v6-bank3", "tinybrain-joint-whole-v6-q6sched") and row.startswith(b"TBDS,END,"):
                     return verify_log(fixture, self.text, rom_zhash=rom_zhash)
-                if fixture in ("tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead", "tinybrain-joint-whole-v6-qi", "tinybrain-joint-whole-v6-sd", "tinybrain-joint-whole-v6-both", "tinybrain-joint-whole-v6-cost", "tinybrain-joint-whole-v6-bank2", "tinybrain-joint-whole-v6-bank3") and row.startswith(b"TBDS,FAIL,"):
+                if fixture in ("tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead", "tinybrain-joint-whole-v6-qi", "tinybrain-joint-whole-v6-sd", "tinybrain-joint-whole-v6-both", "tinybrain-joint-whole-v6-cost", "tinybrain-joint-whole-v6-bank2", "tinybrain-joint-whole-v6-bank3", "tinybrain-joint-whole-v6-q6sched") and row.startswith(b"TBDS,FAIL,"):
                     raise ValueError("unsuccessful split decision guest terminal")
                 if fixture == "tinybrain-sd-probe" and row.startswith(b"TBZP,FAIL,"):
                     raise ValueError("unsuccessful SD probe terminal")
@@ -1192,6 +1193,7 @@ def main(argv=None, *, source_revision=None):
         "tinybrain-joint-whole-v6-sd": 28800,
         "tinybrain-joint-whole-v6-both": 28800,
         "tinybrain-joint-whole-v6-cost": 28800,
+        "tinybrain-joint-whole-v6-q6sched": 28800,
         "tinybrain-joint-whole-v6-bank2": 28800,
         "tinybrain-joint-whole-v6-bank3": 28800,
         "tinybrain-joint-whole-v6-observed": 28800,
