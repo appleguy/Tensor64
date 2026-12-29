@@ -33,7 +33,10 @@ def emit(enabled, observed=False):
         args.append("--planned-split-cache")
     if observed:
         args.append("--observe")
+    # Stop at native.c. The host emitter has no SDK binaries for the selected
+    # Q4 and strip programs. test_q6_strip_binding covers the assembler path.
     with patch.object(sys, "argv", args), patch.object(guest.build, "remote", remote), \
+         patch("joint_imem_v8.assemble_payload"), \
          patch.dict(guest.build.EXTRA, clear=True), redirect_stdout(io.StringIO()):
         try:
             guest.main()
