@@ -11,6 +11,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "packed-max": "e56b0046df13d2addc20eb6734ff4a11a205dc5a6b7bfe4ca22578cb2c88e08d",
     "packed-gate": "5f3ac3d176e9eb69387bc22e499fb8625ac177e058d30dbef1be0864569e7c16",
     "packed-waits": "2514f38063202da021cec3ccdd6e3ca6cf62d69a62d2179735b1bb0202474e89",
     "packed-control": "23b4f92b051bd42a775562195b25b37e590c1487cf65a01542da4d817cd86af9",
@@ -215,9 +216,61 @@ def gate():
     return dict(captures={"gate": c}, hz=HZ, arms=arms, metrics=metrics)
 
 
+def scan_arm(r):
+    arm = account(r)
+    charges = arm["foreground"]
+    bands = r["bands"]
+    times = [b["scan"]["hi"]-b["scan"]["lo"] for b in bands]
+    # account() initially prices through the next PI observation from release.
+    # Serial selection occupies the beginning of that interval. A deferred
+    # selection sits inside the next project instead, and may overlap SP.
+    dispatch = 0
+    if r["deferred"]:
+        charges["project"] -= sum(times[:-1])
+    else:
+        for i in range(1, len(bands)):
+            prev, b = bands[i-1], bands[i]
+            done = prev["scan"]["hi"]
+            dispatch += prev["scan"]["lo"]-prev["release"]
+            arm["waits"][i].update(blocked=b["idle"]-done,
+                                  busy_after_release=max(0, b["last"]-done))
+        charges["poll"] -= dispatch+sum(times[:-1])
+    charges["scan_prior"] = sum(times[:-1])
+    charges["scan_final"] = times[-1]
+    charges["scan_dispatch"] = dispatch+bands[-1]["scan"]["lo"]-bands[-1]["release"]
+    charges["other"] -= times[-1]+bands[-1]["scan"]["lo"]-bands[-1]["release"]
+    if min(charges.values()) < 0 or sum(charges.values()) != r["end"]:
+        raise ValueError("TBMX scan overlaps consumer accounting")
+    arm.update(follow_poll=sum(w["blocked"] for w in arm["waits"][1:]),
+               post_project_busy=sum(w["busy_after_release"] > 0 for w in arm["waits"][1:]),
+               project_inclusive=sum(b["leave"]-b["enter"] for b in bands),
+               prior_outside_project=0 if r["deferred"] else sum(times[:-1]),
+               scan_ticks=times)
+    return arm
+
+
+def ordered_max():
+    c = capture("packed-max")
+    arms = [scan_arm(r) for r in c["result"]["runs"]]
+    metrics = dict(bytes_per_arm=504000, rows_per_arm=800)
+    for tape, start in (("tie", 0), ("tail", 4)):
+        for key in ("wall", "follow_poll", "project_inclusive", "prior_outside_project",
+                    "busy_lower", "issue_upper", "post_project_busy", *arms[0]["foreground"]):
+            values = [a["foreground"][key] if key in a["foreground"] else a[key]
+                      for a in arms[start:start+4]]
+            serial, deferred = mean(values[::3]), mean(values[1:3])
+            metrics[tape+"_serial_"+key] = serial
+            metrics[tape+"_deferred_"+key] = deferred
+            metrics[tape+"_saved_"+key] = serial-deferred
+        for i, j in ((start, start+1), (start+3, start+2)):
+            metrics[f"saved_wall_{i}_{j}"] = arms[i]["wall"]-arms[j]["wall"]
+    return dict(captures={"max": c}, hz=HZ, arms=arms, metrics=metrics)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control, "waits": waits, "gate": gate}
+    handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control,
+                "waits": waits, "gate": gate, "max": ordered_max}
     parser.add_argument("which", choices=handlers)
     args = parser.parse_args()
     print(json.dumps(handlers[args.which](), indent=2))
