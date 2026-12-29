@@ -14,6 +14,8 @@ PANEL = "ab4b021a68b44cefc1e5b8afe81dd9c0deb3fbad408fdb3bc7c6ac5f5befea30"
 NATIVE = "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6"
 CODEC = "e2be5ae6c488bf77acd68ab2444f4aec21b8ea840e602a7fdd9346b4d44b0ef0"
 ENGLISH = "20023721c86a59dcc33e77d13346f504af9ac5f00b830a569c630709fd9f759f"
+TRAINER = "721592e2212baf3d7baf585849b6866ccf33569920bab5b1a7503d0b2c8b5949"
+QA2 = "daed17fa507f2d51a5e22896d3a863991f2f6a45fecf63504115f0aa7c5bf4c4"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
 CONTROL = {
     6144: "5c59810d6edd3bfacb76a93ebbefa47bc02050df873586feff4c3e95aae4f69b",
@@ -73,7 +75,6 @@ def support(lm, rows, prompts, prefixes, preflight):
     return dict(records=records, counts=counts, explanations=replies)
 
 
-@torch.inference_mode()
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--step", type=int, choices=[6144, 8192], required=True)
@@ -81,6 +82,10 @@ def main():
     study.add_argument("--support", action="store_true")
     study.add_argument("--compact", action="store_true")
     study.add_argument("--everyday", type=Path, help="Pinned common Everyday96 scorer")
+    study.add_argument("--fit", choices=["short", "full"])
+    study.add_argument("--child", type=Path)
+    cli.add_argument("--qa", type=Path)
+    cli.add_argument("--trainer", type=Path)
     for key in ("codec", "ggml", "broad", "base"):
         cli.add_argument("--" + key, type=Path)
     for key in ("engine", "checkpoint", "tokenizer", "panel", "native"):
@@ -91,6 +96,10 @@ def main():
     args = cli.parse_args()
     if args.compact and None in (args.codec, args.ggml, args.broad, args.base):
         cli.error("--compact requires --codec, --ggml, --broad and --base")
+    if (args.fit or args.child) and args.step != 6144:
+        cli.error("Reply comparison uses the 6144 parent")
+    if args.fit and not (args.qa and args.trainer):
+        cli.error("--fit requires --qa and --trainer")
     engine = source(args.engine, "v6_throughput", ENGINE)
     native = source(args.native, "native_lm_eval", NATIVE)
     tok = Tokenizer.from_str(checked(args.tokenizer, PYRA).decode())
@@ -105,6 +114,67 @@ def main():
     model.config.pad_token_id = 0
     model.load_state_dict(state["model"], strict=True)
     assert model.lm_head.weight is model.model.embed_tokens.weight
+    if args.fit:
+        adapt(args, state, model, tok)
+    else:
+        evaluate(args, state, model, tok, native, device)
+
+
+class ResponseModel(torch.nn.Module):
+    """T1 layer-wise load balancing on non-padding positions only."""
+
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+
+    def forward(self, x):
+        out = self.model(x, use_cache=False, output_router_logits=True)
+        probs = torch.stack(out.router_logits).reshape(12, -1, 24).float().softmax(-1)
+        mask = x.reshape(1, -1, 1).ne(0).float()
+        mask = mask / mask.sum()
+        selected = probs.topk(4, dim=-1).indices
+        counts = torch.zeros_like(probs).scatter_(-1, selected, 1.)
+        balance = ((counts * mask).sum(1) * (probs * mask).sum(1)).sum(-1).mean() * 24
+        return out.logits, balance, None
+
+
+def adapt(args, state, model, tok):
+    checked(args.panel, PANEL)  # Consume the wrapper's frozen evaluation stream without fitting on it.
+    trainer = source(args.trainer, "lean_reply", TRAINER)
+    raw = checked(args.qa, QA2)
+    train, recipe = trainer.training_data(tok, raw)
+    if args.fit == "short":
+        # Use complete turns only. Never teach EOS at an artificial cutoff.
+        turns = [trainer.encode_turn(tok, **json.loads(line)) for line in raw.splitlines()]
+        turns = [(p, r) for p, r in turns if len(r) <= 24]
+        train = trainer.batches(turns)
+        recipe.update(turns=len(turns), targets=sum(len(r) for p, r in turns), updates=len(train),
+                      router_padding=sum(x.numel() for x, _ in train)
+                      - sum(len(p) + len(r) - 1 for p, r in turns))
+    recipe.update(arm=args.fit, max_targets=24 if args.fit == "short" else None,
+                  router="per-layer-unpadded", trainer=TRAINER)
+    print(recipe, flush=True)
+    parent = dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
+                  engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
+    net = ResponseModel(model)
+    torch.manual_seed(recipe["seed"])
+    if args.preflight:
+        with torch.no_grad(), torch.autocast("cpu", dtype=torch.bfloat16):
+            logits, aux, _ = net(train[0][0][:1])
+            assert logits.shape[-1] == 16384 and torch.isfinite(aux)
+        return
+    args.output.mkdir(exist_ok=True)
+    optimizer, logs = trainer.fit(net, train)
+    assert len(logs["step_ce_aux_norm"]) == recipe["updates"]
+    report = dict(parent=parent, adaptation=recipe)
+    with (args.output / "reply.pt").open("xb") as f:
+        torch.save(dict(report, model=model.state_dict(), optimizer=optimizer.state_dict()), f)
+    with (args.output / "result.json").open("x") as f:
+        json.dump(dict(report, training=logs), f, allow_nan=False)
+
+
+@torch.inference_mode()
+def evaluate(args, state, model, tok, native, device):
 
     class Reader(native.NativeLM):
         def _logits(self, inputs):
@@ -131,6 +201,9 @@ def main():
         raise ValueError("Invalid prompt length")
     print(args.step, len(prompts), max(map(len, ids)), flush=True)
     report["panel"] = PANEL
+    if args.child:
+        child_eval(args, state, report, lm, rows, prompts, ids, tok)
+        return
     if args.compact:
         compact(args, state, report, lm, rows, prompts, ids, tok)
         return
@@ -142,6 +215,47 @@ def main():
     if args.preflight:
         return
     write_report(args.output, dict(report, **free(lm, rows, prompts, ids)))
+
+
+def child_eval(args, state, report, lm, rows, prompts, ids, tok):
+    base = source(args.base, "broad64", "274a763b650d46c50762f13b03b5cd6421bc716a6d3e3ce47856be0ea493b9d5")
+    original = json.loads(checked(args.broad, CONTROL[args.step]))
+    assert original["checkpoint"] == base.checkpoint_identity(state)
+    child = torch.load(args.child, map_location="cpu", mmap=True, weights_only=True)
+    recipe = child["adaptation"]
+    arm = recipe["arm"]
+    assert child["parent"] == dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
+                                   engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
+    assert recipe["stream"] == QA2 and recipe["trainer"] == TRAINER
+    assert args.child.parent.name == f"t1-6144-{arm}-20261228"
+    assert (recipe["turns"], recipe["targets"], recipe["updates"]) == {
+        "short": (2596, 34204, 325), "full": (8261, 379141, 1033)}[arm]
+    opt = child["optimizer"]["state"]
+    assert len(opt) == len(list(lm.model.parameters()))
+    assert all(int(v["step"]) == recipe["updates"] for v in opt.values())
+    lm.model.load_state_dict(child["model"], strict=True)
+    assert lm.model.lm_head.weight is lm.model.model.embed_tokens.weight
+    if args.preflight:
+        return
+
+    def predict(batch):
+        inputs = torch.tensor(batch, dtype=torch.long, device=lm.device)
+        with torch.autocast("cuda", dtype=torch.bfloat16):
+            return lm.model(inputs, use_cache=False, logits_to_keep=1).logits[:, -1].argmax(-1).tolist()
+
+    broad = {r["id"]: r["prompt_ids"] for r in original["records"]}
+    records = base.generate(tok, broad, predict)
+    out = dict(checkpoint=original["checkpoint"], panel_sha256=base.PROMPTS, tokenizer_sha256=PYRA,
+               precision="bf16", generated=len(records), context=128, records=records,
+               policy=original["policy"], comparator_zhash=CONTROL[args.step], adaptation=recipe)
+    args.output.mkdir(exist_ok=True)
+    with (args.output / "broad64.json").open("x") as f:
+        json.dump(out, f, allow_nan=False)
+    result = free(lm, rows, prompts, ids)
+    result["counts"]["broad_caps"] = sum(r["end"] == "cap" for r in records)
+    result["counts"]["broad_generated"] = sum(len(r["ids"]) for r in records)
+    report.update(parent_step=args.step, step=recipe["updates"], adaptation=recipe, child=str(args.child))
+    write_report(args.output, dict(report, **result))
 
 
 def everyday(args, lm, report):
