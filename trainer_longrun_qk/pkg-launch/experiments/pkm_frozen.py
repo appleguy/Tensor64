@@ -4,6 +4,7 @@ import argparse
 from contextlib import contextmanager
 from dataclasses import asdict
 import io
+from itertools import combinations
 import json
 from pathlib import Path
 import subprocess
@@ -181,6 +182,37 @@ def compass_intervention(bank, mode):
             pkm.RF.PKM_SHUFFLE = False
 
 
+@contextmanager
+def compass_subset(bank, enabled):
+    """Mask only the padded residual addend at a frozen PKM search site."""
+    pkm = sys.modules[type(bank).__module__]
+    forward, functional = bank.forward, pkm.F
+    search_slot = None
+
+    class Functionals:
+        def __getattr__(self, name):
+            return getattr(functional, name)
+
+        def pad(self, read, *args, **kwargs):
+            addend = functional.pad(read, *args, **kwargs)
+            return addend if search_slot in enabled else torch.zeros_like(addend)
+
+    def forward_with_mask(x, live, onto=None, search=0):
+        nonlocal search_slot
+        search_slot = search
+        try:
+            return forward(x, live, onto=onto, search=search)
+        finally:
+            search_slot = None
+
+    bank.forward, pkm.F = forward_with_mask, Functionals()
+    try:
+        yield
+    finally:
+        del bank.forward
+        pkm.F = functional
+
+
 def haidass(args):
     ref = module(args.model, "recurrent_moe", MODEL)
     pilot = module(args.pilot, "recurrent_pilot", PILOT)
@@ -275,12 +307,40 @@ def compass(args):
                    allow_pickle=False)
     if rows.shape != (8192, 5, 128) or rows[:, 4].sum() != control["targets"]:
         raise ValueError("Unexpected Doc128 windows")
-    net, _, _, _, _, state, _ = load_doc_checkpoint(stream)
+    subsets = args.mode == "compass-subsets"
+    if subsets:
+        endpoints = json.loads(args.endpoints.read_bytes())
+        if (endpoints["step"] != 262144 or endpoints["checkpoint_sha256"] != EXPORT
+                or endpoints["held_sha256"] != stream.DOC128_SHA
+                or endpoints["precision"] != "bf16 autocast"
+                or endpoints["saved_native"] != control
+                or any(endpoints["cases"][case]["targets"] != control["targets"]
+                       or endpoints["cases"][case]["eos_targets"] != control["eos_targets"]
+                       for case in ("native", "bypass"))):
+            raise ValueError("Wrong saved 1141 endpoints")
+        loaded = stream.load_checkpoint("pkm-507-next", 262144, EXPORT, "cuda", context=128)
+    else:
+        loaded = load_doc_checkpoint(stream)
+    net, _, _, _, _, state, _ = loaded
     net.eval().cuda()
     bank = net.pkm
     pkm = sys.modules[type(bank).__module__]
     if not pkm.RF.PKM_BN or not pkm.RF.PKM_GATE or pkm.RF.PKM_SHUFFLE or bank.searches != 3:
         raise ValueError("Expected three native gated reads with saved BN")
+    if subsets:
+        sites = [list(site) for site in pkm.RF.PKM_AT]
+        if endpoints["run_id"] != state["run_id"] or endpoints["search_sites"] != sites:
+            raise ValueError("Wrong saved 1141 run or search sites")
+        runs = []
+        for size in (1, 2):
+            for enabled in combinations(range(bank.searches), size):
+                with compass_subset(bank, enabled):
+                    scores = doc_scores(stream, net, rows)
+                runs.append(dict(active_sites=[i + 1 for i in enabled], **scores))
+        return dict(reference_job=1141, step=262144, run_id=state["run_id"], checkpoint_sha256=EXPORT,
+                    held_sha256=stream.DOC128_SHA, windows=len(rows), micro=32, search_sites=sites,
+                    saved_endpoints={case: endpoints["cases"][case] for case in ("native", "bypass")},
+                    subsets=runs)
     with compass_meter(bank) as meters:
         native = doc_scores(stream, net, rows)
     runs = dict(native=native)
@@ -299,7 +359,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
     for name, keys in (("haidass", ("model", "pilot", "held", "parent", "continuation")),
-                       ("compass", ("stream", "control"))):
+                       ("compass", ("stream", "control")),
+                       ("compass-subsets", ("stream", "control", "endpoints"))):
         mode = modes.add_parser(name)
         for key in (*keys, "output"):
             mode.add_argument("--" + key, type=Path, required=True)
@@ -309,7 +370,9 @@ def main():
     start = time.monotonic()
     result = (haidass if args.mode == "haidass" else compass)(args)
     with args.output.open("x") as dst:
-        json.dump(dict(result, permutation_seed=SEED, precision="bf16 autocast",
+        if args.mode != "compass-subsets":
+            result["permutation_seed"] = SEED
+        json.dump(dict(result, precision="bf16 autocast",
                        seconds=time.monotonic()-start), dst, allow_nan=False)
         dst.write("\n")
 
