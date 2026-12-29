@@ -222,8 +222,8 @@ def run(args, measure, shared, facts, engine=None, *, binding_panel=None):
     source = SimpleNamespace(read_bytes=lambda: tokenizer)
     span_checkpoint = getattr(args, "span2048", None)
     binding_rows = binding_cases(binding_panel) if binding_panel is not None else None
-    if binding_rows is not None and span_checkpoint is None:
-        raise ValueError("The binding panel requires --span2048")
+    if span_checkpoint is None and args.child is None:
+        raise ValueError("Pair the stock checkpoint with its matched QA2 child")
     if span_checkpoint is not None:
         arms = (
             ("span128", 1326, dict(step=12800, branch="span128", checkpoint=args.checkpoint)),
@@ -308,8 +308,8 @@ def main(engine=None, binding_panel=None):
         parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--batch-size", type=int, default=16)
     args = parser.parse_args()
-    if args.binding_panel and (binding_panel is None or args.span2048 is None):
-        parser.error("--binding-panel requires a bundled Engram panel and --span2048")
+    if args.binding_panel and binding_panel is None:
+        parser.error("--binding-panel requires a bundled Engram panel")
     if args.output and args.output.exists():
         parser.error("Supply a fresh result path")
     if version("lm_eval") != "0.4.12":

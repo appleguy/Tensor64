@@ -189,6 +189,33 @@ class FactScorerTest(unittest.TestCase):
                 self.assertEqual(changes["complete_subjects"]["lost"], [(0, 0)])
                 self.assertEqual(changes["complete_situations"]["lost"], [0])
 
+    @unittest.skipUnless(BINDING.is_file(), "Original Engram fixture is outside the checkout")
+    def test_binding_on_matched_child_and_parent(self):
+        fixture = importlib.util.spec_from_file_location("klm_binding_transfer", BINDING)
+        panel = importlib.util.module_from_spec(fixture)
+        fixture.loader.exec_module(panel)
+        parent = dict(revision="base", source="fixed", step=12288)
+        for smoke in (True, False):
+            args = SimpleNamespace(child=Path("reply.pt"), checkpoint=Path("step-012288.pt"),
+                                   span2048=None, smoke=smoke,
+                                   tokenizer=Mock(read_bytes=Mock(side_effect=[b"pyra"])))
+            shared = SimpleNamespace(CHAT_PARENT=("base", "fixed"), CHAT_ARC_PAIRING="pairing",
+                                     load=Mock(side_effect=[(MockLM(0), parent),
+                                                            (MockLM(1), dict(parent=parent))]),
+                                     smoke=Mock())
+            result = adapter.run(args, measure, shared, None, binding_panel=panel)
+            self.assertEqual(list(result["arms"]), ["stock", "matched_qa2"])
+            self.assertEqual([r["job"] for r in result["arms"].values()], [1310, 1424])
+            for row in result["arms"].values():
+                self.assertEqual((row["likelihoods"], row["generated"]),
+                                 (2, 1) if smoke else (256, 128))
+            self.assertEqual("changes" in result, not smoke)
+            self.assertEqual(shared.load.call_args.args[0].reply_input_pin, "pairing")
+        args.tokenizer.read_bytes.side_effect = [b"pyra"]
+        shared.load.side_effect = [(MockLM(0), parent), (MockLM(1), dict(parent=dict(parent, step=12800)))]
+        with self.assertRaisesRegex(ValueError, "identical parent"):
+            adapter.run(args, measure, shared, None, binding_panel=panel)
+
     def test_binding_rejects_token_prefix_drift(self):
         model = MockLM(0)
         with self.assertRaisesRegex(ValueError, "exact, untruncated"):
