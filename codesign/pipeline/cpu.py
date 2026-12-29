@@ -37,6 +37,7 @@ class CPUResult:
     memory_service: tuple[dict, ...]
     stages: tuple[str, ...] = ("IC", "RF", "EX", "DC", "WB")
     evidence: str = "SIM / UNCLEAN / uncalibrated"
+    cache_lines: tuple[dict, ...] = ()
 
 
 @dataclass
@@ -69,7 +70,8 @@ def _validate(trace):
                 raise ValueError("executed trace disagrees with branch outcome/annul")
 
 
-def simulate_cpu(instructions, parameters=CPUParameters(), *, warm_i=(), warm_d=(), max_cycles=2_000_000):
+def simulate_cpu(instructions, parameters=CPUParameters(), *, warm_i=(), warm_d=(), max_cycles=2_000_000,
+                 trace_memory=False):
     trace = tuple(instructions)
     _validate(trace)
     icache = DirectMappedCache(16384, 32)
@@ -78,29 +80,48 @@ def simulate_cpu(instructions, parameters=CPUParameters(), *, warm_i=(), warm_d=
         icache.access(address)
     for address in warm_d:
         dcache.access(address)
-    count = {k: 0 for k in ("i_fills", "d_fills", "dirty_evictions", "load_use", "multicycle", "cache_writebacks", "cache_invalidations")}
+    count = {k: 0 for k in ("i_fills", "d_fills", "dirty_evictions", "load_use", "multicycle", "cache_writebacks", "cache_invalidations", "fpu_use")}
     slots = [None] * 5
     ready = {}
-    occupancy, service = [], []
+    occupancy, service, cache_lines = [], [], []
+    fpu_writers = set()
     bus_free = 0
     issued = retired = cycle = 0
 
-    def reserve(now, duration, owner):
+    def transfer(address, size, direction):
+        # Resolve direct segments and preserve low physical fixture addresses.
+        physical = (address & 0x1fffffff if 0x80000000 <= address < 0xc0000000
+                    else address if address < 0x20000000 else None)
+        return dict(address=address, physical=physical, size=size, direction=direction)
+
+    def line(f, owner, address, width, hit):
+        if trace_memory:
+            cache_lines.append(dict(cycle=cycle, index=f.index, pc=trace[f.index].pc,
+                                    owner=owner, address=address & -width, size=width, hit=hit))
+
+    def reserve(now, duration, owner, f, transfers):
         nonlocal bus_free
-        if not duration:
-            return 0
-        start = max(now, bus_free)
-        bus_free = start + duration
-        service.append({"request": now, "start": start, "end": bus_free, "owner": owner})
-        return bus_free - now
+        start = max(now, bus_free) if duration else now
+        end = start + duration
+        if duration:
+            bus_free = end
+        entry = dict(request=now, start=start, end=end, owner=owner)
+        if trace_memory:
+            entry.update(index=f.index, pc=trace[f.index].pc, transfers=transfers)
+        if duration or trace_memory:
+            service.append(entry)
+        return end - now
 
     def latency(stage, f):
         op = trace[f.index]
         if stage == 1:
             # RF is where the vendor I-cache-busy interlock is detected.
-            if not icache.access(op.pc).hit:
+            hit = icache.access(op.pc).hit
+            line(f, "I", op.pc, icache.line_bytes, hit)
+            if not hit:
                 count["i_fills"] += 1
-                return 1 + reserve(cycle, parameters.i_fill.point, "I-fill")
+                return 1 + reserve(cycle, parameters.i_fill.point, "I-fill", f,
+                                   (transfer(op.pc & -icache.line_bytes, icache.line_bytes, "read"),))
         if stage == 2:
             if op.kind in {"mult", "dmult", "div", "ddiv"}:
                 # SCO-145 C03: table durations include the normal issue cycle.
@@ -115,17 +136,31 @@ def simulate_cpu(instructions, parameters=CPUParameters(), *, warm_i=(), warm_d=
                 if op.kind == "cache_wb":
                     n = dcache.writeback(op.address, op.size)
                     count["cache_writebacks"] += n
-                    return 1 + parameters.cache_op.point + reserve(cycle, n * parameters.writeback.point, "cache-writeback")
+                    if n:
+                        return 1 + parameters.cache_op.point + reserve(
+                            cycle, n * parameters.writeback.point, "cache-writeback", f,
+                            (transfer(op.address & -dcache.line_bytes, dcache.line_bytes, "write"),))
+                    return 1 + parameters.cache_op.point
                 count["cache_invalidations"] += dcache.invalidate(op.address, op.size)[0]
                 return 1 + parameters.cache_op.point
             if op.kind in {"load", "store"}:
                 uncached = not op.cached or 0xA0000000 <= op.address <= 0xBFFFFFFF
                 if uncached:
-                    return 1 + reserve(cycle, parameters.uncached.point, "uncached")
+                    direction = "read" if op.kind == "load" else "write"
+                    return 1 + reserve(cycle, parameters.uncached.point, "uncached", f,
+                                       (transfer(op.address, op.size, direction),))
                 result = dcache.access(op.address, op.kind == "store")
                 count["d_fills"] += result.line_fills
                 count["dirty_evictions"] += result.dirty_evictions
-                return 1 + reserve(cycle, result.line_fills * parameters.d_fill.point + result.dirty_evictions * parameters.writeback.point, "D-fill/writeback")
+                line(f, "D-" + op.kind, op.address, dcache.line_bytes, result.hit)
+                if result.hit:
+                    return 1
+                transfers = []
+                if result.dirty_victim_address is not None:
+                    transfers.append(transfer(result.dirty_victim_address, dcache.line_bytes, "write"))
+                transfers.append(transfer(op.address & -dcache.line_bytes, dcache.line_bytes, "read"))
+                duration = parameters.d_fill.point + result.dirty_evictions * parameters.writeback.point
+                return 1 + reserve(cycle, duration, "D-fill/writeback", f, tuple(transfers))
         return 1
 
     while issued < len(trace) or any(x is not None for x in slots):
@@ -163,9 +198,11 @@ def simulate_cpu(instructions, parameters=CPUParameters(), *, warm_i=(), warm_d=
                 f.remaining[stage] -= 1
                 continue
             op = trace[f.index]
-            if stage == 1 and any(ready.get(r, 0) > cycle+1 for r in op.reads if r != "zero"):
-                count["load_use"] += 1
-                continue
+            if stage == 1:
+                blocked = {r for r in op.reads if r != "zero" and ready.get(r, 0) > cycle+1}
+                if blocked:
+                    count["fpu_use" if blocked & fpu_writers else "load_use"] += 1
+                    continue
             if stage == 4:
                 slots[stage] = None
                 retired += 1
@@ -174,10 +211,15 @@ def simulate_cpu(instructions, parameters=CPUParameters(), *, warm_i=(), warm_d=
                     for reg in op.writes:
                         if reg != "zero":
                             ready[reg] = inf
+                            fpu_writers.discard(reg)
+                            if op.kind == "fpu":
+                                fpu_writers.add(reg)
                 if stage == 2 and op.kind != "load" or stage == 3 and op.kind == "load":
                     for reg in op.writes:
                         if reg != "zero":
-                            ready[reg] = cycle+1
+                            # NEC §7.6/table 7-14: COP1 ALU has no EX-to-RF bypass.
+                            ready[reg] = cycle + 1 + (op.kind == "fpu")
                 slots[stage+1], slots[stage] = f, None
         cycle += 1
-    return CPUResult(cycle, retired, tuple(occupancy), count, tuple(service))
+    return CPUResult(cycle, retired, tuple(occupancy), count, tuple(service),
+                     cache_lines=tuple(cache_lines))

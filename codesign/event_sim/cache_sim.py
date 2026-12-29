@@ -38,6 +38,7 @@ class AccessResult:
     line_fills: int = 0
     clean_misses: int = 0
     dirty_evictions: int = 0
+    dirty_victim_address: int | None = None
 
 
 @dataclass
@@ -112,6 +113,8 @@ class DirectMappedCache:
             line_fills=1,
             clean_misses=0 if evicted_dirty else 1,
             dirty_evictions=1 if evicted_dirty else 0,
+            dirty_victim_address=(current.tag * self.set_count + index) * self.line_bytes
+            if evicted_dirty else None,
         )
 
     def writeback(self, start: int, size: int) -> int:

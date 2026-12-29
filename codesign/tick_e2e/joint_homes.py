@@ -122,8 +122,18 @@ def conflicts(homes, addresses, pairs, line_bytes, sets, views=()):
 
 
 def select(wave, homes, programs, *, pairs=(), line_bytes=16, sets=512,
-           exclusions=(), limit=128, prepaid=False, views=(), layouts=(), precision=None, resident_pages=()):
+           exclusions=(), limit=128, prepaid=False, views=(), layouts=(), precision=None, resident_pages=(),
+           occupied=None):
     """Enumerate legal linked variants. Never synthesize a movable code address."""
+    if occupied is not None:
+        # Opt in explicitly. The original precision-only path keeps its ABI.
+        from .joint_physical import select as select_physical
+        if precision is None:
+            raise ValueError("physical placement requires Precision envelopes")
+        _,plan,detail=select_physical(wave, homes, programs, precision, occupied=occupied,
+            pairs=pairs, line_bytes=line_bytes, sets=sets, exclusions=exclusions,
+            limit=limit, prepaid=prepaid, views=views, layouts=layouts, resident_pages=resident_pages)
+        return detail,plan
     if precision is not None:
         from .joint_precision import optimize
         return optimize(wave, homes, programs, precision, pairs=pairs, line_bytes=line_bytes,
@@ -219,7 +229,9 @@ def select(wave, homes, programs, *, pairs=(), line_bytes=16, sets=512,
     return dict(program=program.name,score=score,serial=serial.result.makespan,
                 candidates=trials,bounded=next(alternatives,None) is not None,
                 homes=[dict(id=h.name,space=h.space,existing=h.existing,
-                            address=addr[h.name],size=h.size) for h in homes],
+                            address=addr[h.name],size=h.size,
+                            **(dict(birth=h.birth,release=h.release) if h.birth or h.release else {}))
+                       for h in homes],
                 conflicts=edges,pages=catalog(program),visits=actions,
                 prepaid=prepaid,actions=rows,uses=uses),plan
 
