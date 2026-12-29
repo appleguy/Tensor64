@@ -317,7 +317,7 @@ class Wire:
         if image is not None:
             if code != b"M" or arg or not 0 < size == len(image) <= ROM_LIMIT:
                 raise ValueError("invalid ROM window")
-        elif code not in (b"v", b"V", b"c", b"m", b"X"):
+        elif code not in (b"v", b"V", b"c", b"m", b"X", b"?"):
             raise ValueError("unsupported SC64 request")
         command = b"CMD" + code + struct.pack(">II", arg, size)
         # The serial fallback has taken 18.9 s per 180 KB on the console
@@ -345,7 +345,7 @@ class Wire:
                 echo = True
             else:
                 raise ValueError("missing or incorrect AUX echo")
-        length = {b"v": 4, b"V": 8, b"c": 4, b"m": size}.get(code, 0)
+        length = {b"v": 4, b"V": 8, b"c": 4, b"m": size, b"?": 8}.get(code, 0)
         if len(reply) != length:
             raise ValueError(f"wrong reply length for {code!r}")
         return reply

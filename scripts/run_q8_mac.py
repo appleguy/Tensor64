@@ -109,9 +109,11 @@ for name, rel, source in {sources!r}:
 """.encode()
 
 
-def program(revision, *, committed=True):
-    return module_program(revision, committed=committed) + (
-        f"sys.modules['run_q8_capture'].main(source_revision={revision!r})\n".encode()
+def program(revision, *, committed=True, cold=False):
+    extra = {"sc64_cold_idle": "scripts/sc64_cold_idle.py"} if cold else None
+    return module_program(revision, committed=committed, extra_sources=extra) + (
+        ("sys.modules['sc64_cold_idle'].main()\n" if cold else
+         f"sys.modules['run_q8_capture'].main(source_revision={revision!r})\n").encode()
     )
 
 
@@ -126,8 +128,8 @@ def remote_command(args):
 
 
 def main(args):
-    if not args or args[0] not in ("replay", "capture", "restore"):
-        raise SystemExit("expected replay, capture, or restore (see run_q8_capture.py --help)")
+    if not args or args[0] not in ("replay", "capture", "restore", "cold-restore"):
+        raise SystemExit("expected replay, capture, restore, or cold-restore")
     if args[0] == "replay" and "-" in args:
         raise SystemExit("provide a log path on the Mac Pro")
     pin = os.environ.get("T64_Q8_REVISION")
@@ -139,8 +141,9 @@ def main(args):
         # one Git tree so a concurrent edit cannot mix two source versions.
         subprocess.run(["git", "diff", "--exit-code", "--quiet", revision, "--",
                         "scripts/run_q8_mac.py"], cwd=ROOT, check=True)
-    return subprocess.run(["fleet-ssh", "-C", OPERATOR, "mac.local", remote_command(args)],
-                          input=program(revision, committed=committed)).returncode
+    cold = args[0] == "cold-restore"
+    return subprocess.run(["fleet-ssh", "-C", OPERATOR, "mac.local", remote_command(args[1:] if cold else args)],
+                          input=program(revision, committed=committed, cold=cold)).returncode
 
 
 if __name__ == "__main__":
