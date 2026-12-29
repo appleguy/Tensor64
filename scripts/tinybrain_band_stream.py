@@ -1,0 +1,35 @@
+"""Stream one verified packed gate band inside an HW-owned SC64 session.
+
+The caller owns the reservation, SD release, scratch lease, device identity,
+and final idle handback. This module does not open an operator session.
+"""
+import sys
+from time import monotonic
+
+if "tinybrain_v8_stream" in sys.modules:
+    stream = sys.modules["tinybrain_v8_stream"]
+else:
+    from scripts import tinybrain_v8_stream as stream
+
+
+TARGET = "/T64/TB28GATE.BIN"
+BAND = stream.Image(28672, "3fa4a83810c44d89cef73b3d54e7d0aaad56da1571ebe6facf8bee2fea76d01b", b"")
+
+
+def receive(argv_prefix, *, source=None, ready=None, deadline=None):
+    """Create a new file and check its exact size and full readback digest.
+
+    Invoke only within the current exclusive operator session, after the SD
+    lock is released and the scratch region is leased. Failures may leave a
+    partial file; this function never deletes or retries it.
+    """
+    if len(argv_prefix) != 3 or argv_prefix[1] != "--port":
+        raise ValueError("expected the pinned helper and operator port")
+    receiver = stream.NewFile(lambda: list(argv_prefix), answer=b"y\n",
+                              deadline=deadline or monotonic() + stream.TRANSFER_SECONDS,
+                              target=TARGET)
+    return receiver.receive(source if source is not None else sys.stdin.buffer,
+                            image=BAND, ready=ready)
+
+
+# Author: tensor64-hw, Codex GPT-6, session 01a2b8a5-0c9c-7ba2-bf14-55eac02f9eb0.

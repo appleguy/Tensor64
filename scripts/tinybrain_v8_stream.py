@@ -203,10 +203,11 @@ class NewFile:
     command() supplies the pinned executable and connection arguments inside
     the operator's active session, or a fresh loopback server per test call.
     """
-    def __init__(self, command, *, answer, deadline=None):
+    def __init__(self, command, *, answer, deadline=None, target=TARGET):
         self.command = command
         self.answer = answer
         self.deadline = deadline
+        self.target = target
 
     def stat(self, path, expected, *, absent=False):
         p = subprocess.run([*self.command(), "stat", path], input=self.answer,
@@ -223,7 +224,7 @@ class NewFile:
         r, w = os.pipe()
         child, local = (r, w) if upload else (w, r)
         descriptor = f"/dev/fd/{child}"
-        paths = [descriptor, TARGET] if upload else [TARGET, descriptor]
+        paths = [descriptor, self.target] if upload else [self.target, descriptor]
         with os.fdopen(local, "wb" if upload else "rb", buffering=0) as stream:
             try:
                 p = subprocess.Popen([*args, direction, *paths, str(size)], pass_fds=(child,),
@@ -261,7 +262,7 @@ class NewFile:
         """Write one new image. Verification here covers content, not allocation."""
         begin = monotonic()
         self.stat(DIRECTORY, rb"present kind=dir bytes=[0-9]+\n")
-        self.stat(TARGET, None, absent=True)
+        self.stat(self.target, None, absent=True)
         with _timed(source, self.deadline) as incoming:
             _remaining(self.deadline)
             if ready is not None:
@@ -274,12 +275,12 @@ class NewFile:
                 sent = _pump(incoming, image, output, first=first, deadline=self.deadline)
         uploaded = monotonic()
         # The dedicated download supports prefix reads. Require exact size first.
-        self.stat(TARGET, f"present kind=file bytes={image.size}\n".encode())
+        self.stat(self.target, f"present kind=file bytes={image.size}\n".encode())
         with self.pipe("download", image.size) as reader:
             checked = _pump(reader, image, deadline=self.deadline)
         end = monotonic()
         _remaining(self.deadline)
-        return {"target": TARGET, "uploaded": sent, "readback": checked,
+        return {"target": self.target, "uploaded": sent, "readback": checked,
                 "precheck_s": checked_at-begin, "upload_s": uploaded-checked_at,
                 "verify_s": end-uploaded}
 
