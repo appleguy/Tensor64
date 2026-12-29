@@ -30,25 +30,34 @@ CHECKPOINTS = {
 }
 
 
+LATE_PARENT = FLUX / "h12kv4-lean-32768-20261228/h12kv4.pt"
+LATE_PARENT_SHA = "af3c7a73d6e014d871220779a215058b0bbe8c9448de2abee2065231501e470e"
+LATE_COMPACT_SHA = "8323cb324db2a786450bc99c76220779035ec36c800ef26cdbd585d5773435d9"
+LATE_REPLY_SHA = "432870874f9d7cd56270d8d94bf17250ec7307a658b32418bd5a411e6bd56757"
+LATE_REPLIES = {1283: ("full", 9), 1284: ("short", 10)}
+
+
 def fd(number):
     return Path(f"/dev/fd/{number}")
 
 
+def checked(raw, expected):
+    if check_output(["zhash", "-"], input=raw).decode().split()[0] != expected:
+        raise ValueError(f"Source or receipt digest does not match {expected}")
+    return raw
+
+
 @cache
-def sources():
+def sources(late=False):
     path = fd(5)
-    raw = path.read_bytes()
-    if check_output(["zhash", "-"], input=raw).decode().split()[0] != (
-        "b6a90c65bcf0eab1e9d03da48d978112b83494533f55f06c273583bbc8d3f2bd"
-    ):
-        raise ValueError("Wrong compact endpoint validator")
+    expected = (LATE_COMPACT_SHA if late else
+                "b6a90c65bcf0eab1e9d03da48d978112b83494533f55f06c273583bbc8d3f2bd")
+    raw = checked(path.read_bytes(), expected)
     compact = ModuleType("lean_compact")
     exec(compile(raw, str(path), "exec"), compact.__dict__)
     lean = ModuleType("lean_broad64")
     path = fd(6)
-    raw = path.read_bytes()
-    if check_output(["zhash", "-"], input=raw).decode().split()[0] != compact.LEAN:
-        raise ValueError("Wrong lean checkpoint evaluator")
+    raw = checked(path.read_bytes(), compact.LEAN_LATE if late else compact.LEAN)
     exec(compile(raw, str(path), "exec"), lean.__dict__)
     scorer = lean.scorer_module(fd(7))
     ref = scorer.pinned_module(fd(8), "recurrent_moe", scorer.MODEL)
@@ -103,21 +112,67 @@ def wrx_identity(arm, checkpoint, is_reply, state, compact, lean, scorer, ref, r
     return cfg, dict(identity, parent_result=parent_sha, reply_updates=expected["updates"])
 
 
+def late_identity(job, checkpoint, state, compact, lean, scorer, ref, reference):
+    checked(LATE_PARENT.with_name("result.json").read_bytes(), LATE_PARENT_SHA)
+    parent = state if job == 1194 else torch.load(
+        LATE_PARENT, map_location="cpu", weights_only=True, mmap=True)
+    args = SimpleNamespace(arm="h12kv4", host="flux", step=32768, checkpoint=LATE_PARENT,
+                           parent=GROUPED / "result.json")
+    cfg, identity, _ = compact.endpoint(args, lean, scorer, SimpleNamespace(checked=checked),
+                                        ref, parent, reference)
+    del parent
+    if job == 1194:
+        return cfg, dict(identity, parent_result=LATE_PARENT_SHA)
+
+    mode, reply_fd = LATE_REPLIES[job]
+    trainer = scorer.pinned_module(SimpleNamespace(read_bytes=lambda: reply_source(reply_fd)),
+                                   "lean_reply", LATE_REPLY_SHA)
+    recipe = state["adaptation"]
+    expected = dict(stream=trainer.QA2, turns=8261, targets=379141, updates=1033,
+                    batch_size=trainer.BATCH, seed=trainer.SEED, peak_lr=trainer.PEAK_LR,
+                    warmup=16, schedule="cosine-to-10pct", optimizer="fresh-adamw",
+                    betas=[.9, .95], weight_decay=.1, clip=1., balance=.01, context=128,
+                    passes=1, labels="answer-and-eos", router_padding=recipe["router_padding"])
+    if mode == "short":
+        expected.update(turns=2596, targets=34204, updates=325, max_reply_including_eos=24)
+    metadata = dict(host="flux", arm="h12kv4", parent=str(LATE_PARENT),
+                    parent_result=LATE_PARENT_SHA, parent_step=32768, adaptation=expected)
+    report = json.loads(checkpoint.with_name("result.json").read_bytes())
+    optimizer = state["optimizer"]
+    slots, groups = optimizer["state"], optimizer["param_groups"]
+    if (state["parent_identity"] != identity
+            or any(state[key] != value or report[key] != value for key, value in metadata.items())
+            or len(report["step_ce_aux_norm"]) != expected["updates"]
+            or len(groups) != 1 or not slots or set(groups[0]["params"]) != slots.keys()
+            or any(slot["step"].item() != expected["updates"] for slot in slots.values())):
+        raise ValueError("Wrong Flux 32768 QA2 state, recipe or optimizer")
+    return cfg, dict(identity, parent_result=LATE_PARENT_SHA, reply_updates=expected["updates"])
+
+
 def load(job, device="cuda:0"):
     """Return the native eval model and checkpoint identity; no forward pass."""
     job = int(job)
     wrx = job in WRX_JOBS
-    if wrx:
+    late = job == 1194 or job in LATE_REPLIES
+    step = 32768 if late else 16384
+    if late:
+        arm = "h12kv4"
+        is_reply = job != 1194
+        checkpoint = (FLUX / f"h12kv4-lean-{LATE_REPLIES[job][0]}-reply-32768-20261228/reply.pt"
+                      if is_reply else LATE_PARENT)
+    elif wrx:
         arm, is_reply = WRX_JOBS[job]
         checkpoint = (WRX / f"{arm}-lean-reply-20261228/reply.pt" if is_reply else
                       WRX / f"{arm}-lean-16384-20261228/{arm}.pt")
     else:
         arm, checkpoint, parent, reply_fd = CHECKPOINTS[job]
         is_reply = reply_fd is not None
-    compact, lean, scorer, ref = sources()
+    compact, lean, scorer, ref = sources(late)
     reference = reference_receipt(wrx, lean.CONTINUATION)
     state = torch.load(checkpoint, map_location="cpu", weights_only=True, mmap=True)
-    if wrx:
+    if late:
+        cfg, identity = late_identity(job, checkpoint, state, compact, lean, scorer, ref, reference)
+    elif wrx:
         cfg, identity = wrx_identity(arm, checkpoint, is_reply, state, compact, lean, scorer, ref,
                                      reference)
     else:
@@ -135,9 +190,9 @@ def load(job, device="cuda:0"):
         raise ValueError("Saved embedding and output weights differ")
     net.load_state_dict(state["model"], strict=True, assign=True)
     net.head.weight = net.embed.weight
-    if is_reply and len(state["optimizer"]["state"]) != len(list(net.parameters())):
-        raise ValueError("Reply optimizer does not cover every parameter")
+    if (is_reply or late) and len(state["optimizer"]["state"]) != len(list(net.parameters())):
+        raise ValueError("Optimizer does not cover every parameter")
     del state
     net.to(device).eval()
     net.head.weight = net.embed.weight
-    return net, dict(identity, job=job, path=str(checkpoint), arm=arm, step=16384)
+    return net, dict(identity, job=job, path=str(checkpoint), arm=arm, step=step)
