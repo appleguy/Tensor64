@@ -12,6 +12,8 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-trim": "b1710040e6a8d7bfbfa87e6e584b105011fddae535f2040173a854347443db58",
+    "sync-select": "1b37fe5602a27b28f99b8c599bd987db5e39b7de9d0326e074e4f938fca8674c",
     "sync-expert": "36c3b380fb93f9486f48083ec2b46cbef3ddf514ccd2c7f01b94005fdd7c5f69",
     "sync-swiglu": "f28d75d2811f8417c19ad18ee66fcfa079719b3b05be68a38fdeb204b46f2c16",
     "sync-down": "64876a66d597938fbd828fa2c59b6569da9b582c69f865b38fe7c56e9360621b",
@@ -225,6 +227,17 @@ def swiglu():
 def sync_expert():
     c = capture("sync-expert")
     runs = c["result"]["runs"]
+    arms,metrics = expert_panel(runs)
+    return dict(captures={"sync-expert":c}, hz=HZ, arms=arms, metrics=metrics,
+                unknown=EXPERT_UNKNOWN)
+
+
+EXPERT_UNKNOWN = ["PI wire edge", "SP wait and image loads inside activation and projection",
+                  "lookup and dispatch split", "RDRAM arbitration", "model quality"]
+
+
+def expert_panel(runs):
+    """One transport choice in CPU, RSP, RSP, CPU order."""
     arms, metrics = compare(runs,"cpu","rsp")
     for arm,run in zip(arms,runs,strict=True):
         a, bands, f = run["activation"], run["bands"], arm["foreground"]
@@ -252,9 +265,48 @@ def sync_expert():
     metrics["valid_bytes"] = 16*28416+12*26880
     metrics["changed_outputs"] = runs[1]["activation"]["diff"]
     metrics["max_abs"] = struct.unpack(">f",struct.pack(">I",runs[1]["activation"]["peak"]))[0]
-    return dict(captures={"sync-expert":c}, hz=HZ, arms=arms, metrics=metrics,
-                unknown=["PI wire edge", "SP wait and image loads inside activation and projection",
-                         "lookup and dispatch split", "RDRAM arbitration", "model quality"])
+    return arms, metrics
+
+
+def expert_cross(name):
+    c = capture(name)
+    runs = c["result"]["runs"]
+    selective = name=="sync-select"
+    labels = ("full","selective") if selective else ("padded","valid")
+    cells, metrics = {}, {}
+    arms = [None]*8
+    for label,ids in zip(labels,((0,2,5,7),(1,3,4,6)),strict=True):
+        panel,stats = expert_panel([runs[i] for i in ids])
+        cells[label] = stats
+        for i,arm in zip(ids,panel,strict=True):
+            bands = runs[i]["bands"]
+            arm["lines"] = ([28416//16]+[48]*15+[16]*12 if runs[i].get("selective")
+                            else [b["n"]//16 for b in bands])
+            arm["cache_fees"] = [b["issue"]-b["prep"] for b in bands]
+            arms[i] = arm
+        metrics[label+"_bytes"] = stats["bytes_per_arm"]
+        metrics[label+"_lines"] = sum(panel[0]["lines"])
+        metrics[label+"_activation_policy_saved_wall"] = stats["saved_wall"]
+        for policy in ("cpu","rsp"):
+            for field in ("wall","cache","post_to_idle","busy_lower","issue_upper",
+                          "activation","project","poll","act_to_ready"):
+                key = policy+"_"+field
+                metrics[label+"_"+key] = stats[key]
+    base, change = labels
+    for key,val in cells[base].items():
+        if key.startswith(("cpu_","rsp_")):
+            metrics[key+"_saved"] = val-cells[change][key]
+    for i,j in ((0,1),(7,6),(2,3),(5,4),(0,3),(7,4)):
+        metrics[f"saved_wall_{i}_{j}"] = arms[i]["wall"]-arms[j]["wall"]
+    metrics.update(saved_bytes=metrics[base+"_bytes"]-metrics[change+"_bytes"],
+                   saved_lines=metrics[base+"_lines"]-metrics[change+"_lines"],
+                   combined_saved_wall=cells[base]["cpu_wall"]-cells[change]["rsp_wall"],
+                   changed_outputs=cells[base]["changed_outputs"], max_abs=cells[base]["max_abs"])
+    for policy in ("cpu","rsp"):
+        metrics[policy+"_pi_saved_low"] = cells[base][policy+"_busy_lower"]-cells[change][policy+"_issue_upper"]
+        metrics[policy+"_pi_saved_high"] = cells[base][policy+"_issue_upper"]-cells[change][policy+"_busy_lower"]
+    return dict(captures={name:c}, hz=HZ, arms=arms, cells=cells, metrics=metrics,
+                unknown=EXPERT_UNKNOWN)
 
 
 def pipeline():
@@ -570,6 +622,8 @@ if __name__ == "__main__":
                 "sync-down": lambda: synchronous("sync-down"),
                 "sync-swiglu": swiglu,
                 "sync-expert": sync_expert,
+                "sync-trim": lambda: expert_cross("sync-trim"),
+                "sync-select": lambda: expert_cross("sync-select"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
                 "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True),
                 "expert": lambda: control("expert"), "expert-half": lambda: control("expert-half"),
