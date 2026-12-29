@@ -75,6 +75,17 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
         raise ValueError("historical prompt does not establish selected owners")
     clocks = calibrated(timed)[1]
     groups = {g["id"]: g for g in policy["groups"]}
+    schedule = read(bundle.parent/files["whole-schedule"])
+    rolling = schedule.get("rolling_pages")
+    if rolling is not None:
+        from cart_pages_v6 import page_spans, placement, bind_wave
+        plan = placement(bundle.parent/files["placement"], description=inp.description)
+        windows = page_spans(plan,rolling)
+        for key,g in groups.items():
+            if key.endswith(".bypass") and any(
+                    g["requests"][i]["cart"] != rolling[page]
+                    for i,op,page,_ in g["actions"] if op == "USE"):
+                raise ValueError("template and rolling page disagree")
     streams, after, admission = [], {}, {}
     native_rows = iter((g, i, r) for node in policy["sequence"] if "call" in node
                        for g in (groups[node["call"]],) if g["kind"] == "native"
@@ -107,6 +118,8 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
             if w.ring:
                 w = replace(w, ring=replace(w.ring, managed=True, close=False, first=first,
                                             depth=session["selected"]["credits"]))
+                if rolling is not None:
+                    w = bind_wave(w, windows)
                 first += len(w.requests)
         if on_wave is not None:
             on_wave(name, w)
@@ -151,7 +164,6 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
     base = whole_token.join(streams, after=after, advance=advance, sp_dma=sp_dma)
     if not use_handoffs:
         return base
-    schedule = read(bundle.parent/files["whole-schedule"])
     if "matrix_handoffs" not in schedule:
         return base
     if advance:

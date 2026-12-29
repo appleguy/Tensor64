@@ -1,6 +1,7 @@
 """Link the joint action consumer through the existing ordinary V8 build chain."""
 
 import argparse
+import os
 from joint_pages_v8 import options as page_options
 import json
 from functools import partial
@@ -388,12 +389,16 @@ def main(*, source_passes=(), link_checks=()):
                 if "v8c_roll_split_submit(" not in controller:
                     parser.error("split schedule requires the split LIST controller")
                 controller = split.controller(controller)
-            pages, descriptors = roll.check_cart(controller,cfg["placement"])
+            schedule = json.loads(args.whole_schedule.read_text()) if args.whole_schedule else {}
+            addresses = schedule.get("rolling_pages")
+            if args.mixed_link_scout and os.environ.get("T64_SCOUT_PAGES") == "1":
+                addresses = [a+4 for a,b in roll.check_cart(controller,cfg["placement"])[0]]
+            controller, pages, descriptors = roll.lower_pages(controller, cfg["placement"], addresses)
             print("LIST PI link candidates", (pages, descriptors))
             if args.whole_schedule:
                 import joint_whole_schedule as whole
                 native_rows, mixed_doc, native_scratch, native_capacity = whole.load(
-                    json.loads(args.whole_schedule.read_text()), mixed_doc, cfg["description"], pages)
+                    schedule, mixed_doc, cfg["description"], pages)
             mixed = mixed_issue_v8.load(mixed_doc,
                                         cfg["description"], token_plan, args.mixed_issue_choice,
                                         program.get("program",program)["q4s_mask"])
@@ -584,7 +589,6 @@ def main(*, source_passes=(), link_checks=()):
                         raise TypeError(f"source pass for {unit.name} must return source text")
                 return data
         build.NAME = target
-        import os
         link_inputs = None
         if "T64_STEP5_OFFSET" in os.environ or os.environ.get("T64_STEP5_BANK"):
             if (not handback or lifecycle.get("sd_receive") != session.FAST_SD

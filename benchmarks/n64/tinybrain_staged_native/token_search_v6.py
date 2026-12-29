@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 from collections import Counter
-from dataclasses import replace
+from dataclasses import asdict, replace
 from codesign.tick_e2e import joint_guest, joint_ring, whole_policy, whole_token, resident_handoff
 from codesign.tick_e2e.verify_schedule import Interval
 from codesign.tick_e2e import token_cpsat as cp
@@ -104,6 +104,7 @@ def _solve(token, edges, layouts, initial, seconds, cuts=(), trial=None):
                 fitted_trial=trial if residuals else None,
                 opened=[k for (kind,k),chosen in s.choices.items() if kind=="handoff" and chosen],
                 gap=s.gap, selected_layout=[(a,b) for _,a,b in s.layout.windows],
+                rolling_pages=s.layout.rolling,
                 address_count=len(s.addresses), decisions=len(s.choices), early_masks=masks,
                 stamps=[(s.witness[e.id].start,s.witness[e.id].end) for e in token.model.graph.events])
 
@@ -131,7 +132,7 @@ def complete_masks(groups, selected):
     return masks,retained
 
 
-def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
+def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_policy=None):
     from resident_cuts_v6 import opportunities
     if handoffs not in (None,"control","solve","attention","attention-control"):
         raise ValueError("unknown handoff choice")
@@ -139,12 +140,20 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
     doc = json.loads(bundle.read_text())
     files = doc["inputs"]
     source = bundle.parent/files["whole-schedule"]
-    if "matrix_handoffs" in json.loads(source.read_text()) and handoffs is None:
+    schedule = json.loads(source.read_text())
+    if "rolling_pages" in schedule and cart_policy is None:
+        raise ValueError("reselect cart policy for a compiled rolling bundle")
+    if "matrix_handoffs" in schedule and handoffs is None:
         raise ValueError("reselect solve or control for a compiled handoff bundle")
     token = project(config, bundle, on_wave=waves.__setitem__, use_handoffs=False)
     edges = tuple(issue_edges(token, waves))
     dense = json.loads((bundle.parent/files["token-waves"]).read_text())
     layouts,initial = homes(dense)
+    if cart_policy:
+        import cart_pages_v6 as cart
+        layouts,initial,windows,scores,order = cart.domains(
+            cart_policy,json.loads(config.read_text()),schedule,token,waves,layouts,initial,
+            bundle.parent/files["placement"], json.loads((bundle.parent/files["model-description"]).read_text()))
     available = opportunities(token,dense) if handoffs in ("solve","attention","attention-control") else {}
     if handoffs != "attention":
         available = {name:row for name,row in available.items() if row[2] != 3}
@@ -159,6 +168,10 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
     if not trial or any(trial[k] != v for k,v in context.items()):
         trial = None
     result = runner(_solve,offered,edges,layouts,initial,seconds,cuts,trial)
+    if cart_policy:
+        pages = tuple(result["rolling_pages"])
+        result.update(cart_score=asdict(scores[pages]),cart_order=order,
+                      cart_alternatives=[dict(pages=p,**asdict(s)) for p,s in scores.items()])
     if handoffs:
         result["handoffs"] = [available[name] for name in result["opened"]]
         result["handoff_incumbent"] = result["control"]
@@ -179,6 +192,8 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
         if w.ring:
             key = f"experts.{p.transfers[0].band.layer}.bypass"
             original = p
+            if cart_policy:
+                w = cart.bind_wave(w,windows[pages])
             p,rows = whole_policy.solve_wave(w,early_mask=result["early_masks"][key])
             sig = tuple((t.band.role,t.band.valid_bytes,t.band.pi_bytes) for t in p.transfers)
             equivalent[sig] = equivalent.get(sig,True) and p.result.makespan == original.result.makespan
@@ -200,7 +215,7 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
     for i,(name,p,owner) in enumerate(token.streams):
         if waves[name].ring:
             sig = tuple((t.band.role,t.band.valid_bytes,t.band.pi_bytes) for t in p.transfers)
-            if equivalent[sig] and not result["fitted_trial"]:
+            if equivalent[sig] and not result["fitted_trial"] and not cart_policy:
                 streams[i] = name,p,owner
                 for group in groups.values():
                     if group["id"].endswith(".bypass") and tuple(
@@ -240,11 +255,11 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
     return result
 
 
-def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=None):
+def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=None, cart_policy=None):
     """Emit controller tables in a new directory or refine a fresh search."""
     from token_mixed import calibrated
     from whole_queue_v6 import compile_credit
-    from joint_ring_v8 import check_cart
+    from joint_ring_v8 import lower_pages
     from joint_placement_v8 import load as placement
     import joint_whole_schedule
     root = bundle.parent
@@ -254,7 +269,7 @@ def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=N
     if out is None and any(paths[k].parent != root.resolve() for k in outputs):
         raise ValueError("refinement requires private generated plan tables")
     policy,whole,mixed = (json.loads(paths[k].read_text()) for k in outputs)
-    report = search(config,bundle,seconds=seconds,handoffs=handoffs)
+    report = search(config,bundle,seconds=seconds,handoffs=handoffs,cart_policy=cart_policy)
     layout = tuple(map(tuple,whole["layout"]))
     if tuple(map(tuple,report["selected_layout"])) != layout:
         raise ValueError("new layout requires dense rebinding")
@@ -269,9 +284,14 @@ def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=N
     masks = report["early_masks"]
     old = {k:groups[k]["actions"] for k in masks}
     compile_credit(inputs,layout,calibrated(timed)[1],groups,depth,early_masks=masks)
+    if cart_policy:
+        from cart_pages_v6 import bind_groups
+        whole["rolling_pages"] = report["rolling_pages"]
+        bind_groups(groups,report["rolling_pages"],report["cart_order"],report["cart_score"])
     policy["groups"] = [groups[g["id"]] if g["id"] in masks else g for g in policy["groups"]]
     controller = Path(__file__).resolve().parent.parent/"tinybrain"/"v8_image_c_roll.h"
-    cart,_ = check_cart(controller.read_text(),placement(paths["placement"],description=inputs.description))
+    _, cart,_ = lower_pages(controller.read_text(),placement(paths["placement"],description=inputs.description),
+                           whole.get("rolling_pages"))
     _,document,_,_ = joint_whole_schedule.load(whole,mixed,inputs.description,cart)
     report["changed"] = [k for k in masks if old[k] != groups[k]["actions"]]
     if out is not None:
@@ -294,7 +314,7 @@ def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=N
     return report
 
 
-def refine(config, bundle, out, seconds, handoffs=None):
+def refine(config, bundle, out, seconds, handoffs=None, cart_policy=None):
     """Reoptimize issue order against an existing physical search, keeping its layout."""
     from token_inputs import TokenInputs
     from planner_build import options
@@ -304,7 +324,7 @@ def refine(config, bundle, out, seconds, handoffs=None):
     timed = config.parent/spec["timed"]
     inp = TokenInputs.deployed(timed,config.parent/spec["lane"],routes=(),
                               landing_count=2,offsets=None,binding=config.parent/spec["binding"])
-    return lower(config,bundle,inp,timed,audit,seconds=seconds,out=out,handoffs=handoffs)
+    return lower(config,bundle,inp,timed,audit,seconds=seconds,out=out,handoffs=handoffs,cart_policy=cart_policy)
 
 
 if __name__ == "__main__":
@@ -315,12 +335,13 @@ if __name__ == "__main__":
     parser.add_argument("output",type=Path)
     parser.add_argument("--seconds",type=float,default=15)
     parser.add_argument("--refine",action="store_true",help="emit a new derived build bundle")
+    parser.add_argument("--cart-policy",choices=("control","solve"))
     parser.add_argument("--handoffs",choices=("control","solve","attention","attention-control"))
     args = parser.parse_args()
     if args.refine:
-        result = refine(args.config,args.bundle,args.output,args.seconds,args.handoffs)
+        result = refine(args.config,args.bundle,args.output,args.seconds,args.handoffs,args.cart_policy)
     else:
-        result = search(args.config,args.bundle,seconds=args.seconds,handoffs=args.handoffs)
+        result = search(args.config,args.bundle,seconds=args.seconds,handoffs=args.handoffs,cart_policy=args.cart_policy)
         with args.output.open("x") as stream:
             json.dump(result,stream)
     del result["stamps"]

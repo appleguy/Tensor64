@@ -28,6 +28,7 @@ class Switch:
 class Layout:
     windows: tuple  # (space, low, high) for each physical home
     penalty: int = 0  # tie break only, never charged twice as service
+    rolling: tuple = ()  # logical page ID -> source, validated by the transport
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,10 @@ def _homes(reservations, original, layouts):
     if original not in layouts:
         raise ValueError("missing incumbent layout")
     for option in layouts:
+        if (len(option.rolling) != len(original.rolling) or
+                len(set(option.rolling)) != len(option.rolling) or
+                any(type(a) is not int or a < 0 for a in option.rolling)):
+            raise ValueError("inconsistent rolling page domain")
         if type(option.penalty) is not int:
             raise ValueError("layout price must be integral")
         seen = set(fixed)
@@ -185,6 +190,13 @@ def solve(token, switches=(), *, layouts=(Layout(()),), original=None, seconds=1
         m.add_element(loc,values,base)
         m.add_hint(base,addr)
         bases.append(base)
+    page_vars = []
+    for i, addr in enumerate(original.rolling):
+        values = [l.rolling[i] for l in layouts]
+        base = m.new_int_var(min(values),max(values),"page_"+str(i))
+        m.add_element(loc,values,base)
+        m.add_hint(base,addr)
+        page_vars.append(base)
     price = [x.penalty for x in layouts]
     delta = m.new_int_var(min(price),max(price),"layout-cost")
     m.add_element(loc,price,delta)
@@ -211,6 +223,8 @@ def solve(token, switches=(), *, layouts=(Layout(()),), original=None, seconds=1
     if status in (cp_model.OPTIMAL,cp_model.FEASIBLE):
         picked = {k:solver.boolean_value(b) for k,b in bits.items()}
         layout = layouts[solver.value(loc)]
+        if tuple(solver.value(a) for a in page_vars) != layout.rolling:
+            raise ValueError("inconsistent rolling addresses")
         addresses = {k:solver.value(bases[i])+off for k,(i,off) in movable.items()}
         witness = {k:Interval(solver.value(starts[k]),solver.value(ends[k])) for k in starts}
         ticks = solver.value(wall)
