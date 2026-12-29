@@ -20,7 +20,6 @@ FRESH = "1163c7c1280663f1b74748b74c72a2f35fad354b2e0d2887da260a8a878b508c"
 STREAM = "f40a75b61e49c8a4ffd4ab6ac91e47151ac02f31c5029913d37715dc5e42dbc9"
 PARENT_STEP = 32768
 LOCAL_STEP = 4096
-CUMULATIVE_STEP = PARENT_STEP + LOCAL_STEP
 PROFILE = [2, 2, 4, 4] * 2
 
 
@@ -65,6 +64,25 @@ def scoring_net(scorer, ref, reply, cfg, pkm, weights=None):
     return net
 
 
+def continued_parent(state, path, arm):
+    report = json.loads(path.with_name("result.json").read_bytes())
+    identity = state["identity"]
+    old_train, fresh_train = identity["train"][:32], identity["train"][32:]
+    end = identity["cursor_after_8192"]
+    start = identity["cursor_after_36864"]
+    if (state["step"] != 8192 or identity != report["common"]
+            or state["reports"] != report[arm]
+            or state["reports"][-1]["step"] != 8192 or state["reports"][-1]["arm"] != arm
+            or (report["first_batch"], report["last_batch"]) != (289, 320)
+            or len(fresh_train) != 32 or len(set(fresh_train) - set(old_train)) != 32
+            or end.keys() != start.keys() or any(end[d][0] <= start[d][0] for d in start)):
+        raise ValueError("Unexpected completed continuation")
+    original = {k: v for k, v in identity.items() if k != "cursor_after_8192"}
+    original["train"] = old_train
+    return dict(step=LOCAL_STEP, identity=original,
+                reports=[r for r in state["reports"] if r["step"] <= LOCAL_STEP])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("scorer", "base-eval", "model", "reply", "tokenizer", "prompts",
@@ -81,16 +99,25 @@ def main():
                            help="Score the late PKM checkpoint with 4x value learning rate and its bypass")
     companion.add_argument("--both-only", action="store_true",
                            help="Score the shared-bank early+late checkpoint and its bypass")
+    companion.add_argument("--off-only", action="store_true",
+                           help="Score only the no-memory continuation")
+    parser.add_argument("--continued", action="store_true", help="Score the completed batch 320 endpoint")
     parser.add_argument("--preflight", action="store_true",
                         help="Render prompts and validate model/profile shapes without generation")
     args = parser.parse_args()
     on_only = args.late_only or args.zero_only or args.fast_only or args.both_only
     if on_only and args.off is not None:
         parser.error("Companion evaluation uses only --on")
-    if not on_only and (args.off is None) != (args.on is None):
+    if args.off_only and (not args.continued or args.on is not None):
+        parser.error("--off-only requires --continued and uses only --off")
+    if args.continued and not (args.off_only or on_only):
+        parser.error("Select the continuation arm explicitly")
+    if not (on_only or args.off_only) and (args.off is None) != (args.on is None):
         parser.error("Checkpoint checks require both --off and --on")
-    if not args.preflight and (args.on is None or args.output is None):
+    checkpoint = args.off if args.off_only else args.on
+    if not args.preflight and (checkpoint is None or args.output is None):
         parser.error("Scoring requires checkpoint input and --output")
+    step = 8192 if args.continued else LOCAL_STEP
 
     scorer = scorer_module(args.scorer)
     base = scorer.pinned_module(args.base_eval, "t1_broad64_eval", scorer.BASE)
@@ -112,15 +139,19 @@ def main():
         cfg = replace(cfg, pkm_placement=placement)
     if args.both_only:
         cfg = replace(cfg, pkm_heads=4, picks=4)
-    checkpoints = {"on": args.on} if on_only else {"off": args.off, "on": args.on}
+    checkpoints = {}
+    if not on_only:
+        checkpoints["off"] = args.off
+    if not args.off_only:
+        checkpoints["on"] = args.on
     states = {}
-    if args.on:
+    if checkpoint is not None:
         for arm, path in checkpoints.items():
             state = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
-            identity = identity_for(state, arm, cfg, fresh, zero_only=args.zero_only,
-                                    fast_only=args.fast_only)
-            states[arm] = (identity, state["model"])
-        if not on_only and states["on"][0] != dict(states["off"][0], pkm=True):
+            original = continued_parent(state, path, arm) if args.continued else state
+            identity_for(original, arm, cfg, fresh, zero_only=args.zero_only, fast_only=args.fast_only)
+            states[arm] = (state["identity"], state["model"])
+        if not (on_only or args.off_only) and states["on"][0] != dict(states["off"][0], pkm=True):
             raise ValueError("Checkpoint identities differ beyond PKM")
     if args.preflight:
         params = {}
@@ -131,7 +162,7 @@ def main():
                 net.load_state_dict(states[arm][1], strict=True, assign=True)
                 net.head.weight = net.embed.weight
             params[arm] = sum(p.numel() for p in net.parameters())
-        print(json.dumps(dict(step=LOCAL_STEP, parent_step=PARENT_STEP, cumulative_step=CUMULATIVE_STEP,
+        print(json.dumps(dict(step=step, parent_step=PARENT_STEP, cumulative_step=PARENT_STEP + step,
                               profile=PROFILE, pkm_placement=cfg.pkm_placement,
                               pkm_heads=cfg.pkm_heads, picks=cfg.picks,
                               context=base.CONTEXT, parameters=params,
@@ -151,7 +182,7 @@ def main():
         for label, pkm in variants:
             started = time.monotonic()
             records = scorer.score(torch, base, net, tok, prompts, pkm, "cuda:0")
-            envelope = dict(checkpoint=dict(identity, step=LOCAL_STEP, cumulative_step=CUMULATIVE_STEP,
+            envelope = dict(checkpoint=dict(identity, step=step, cumulative_step=PARENT_STEP + step,
                                             path=str(path), arm=arm,
                                             layer_fanout=PROFILE),
                             panel_sha256=base.PROMPTS, tokenizer_sha256=base.PYRA, precision="bf16",
