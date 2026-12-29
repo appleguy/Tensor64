@@ -342,6 +342,33 @@ class Broad64Test(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decode(name, completion(tokens, "reply"))
 
+    def test_t1_mix_preserves_study_and_parent_identity(self):
+        import json
+        from unittest.mock import Mock
+        from broad64_review import PANEL, PYRA
+
+        rows = {"b01": {"prompt": "request"}}
+        source = Mock()
+        inputs = {}
+        for arm, step, mix, study in (("steady", 10240, "compass", "t1.compass.steady"),
+                                      ("control", 12288, "compass", "t1.mix.control"),
+                                      ("wiki8", 12288, "wiki8", "t1.mix.wiki8")):
+            name = f"t1-{arm}-{step}"
+            state = dict(router="layer", step=step, source_mix=mix, study=study)
+            raw = dict(checkpoint=state, panel_sha256=PANEL, tokenizer_sha256=PYRA,
+                       context=128, precision="bf16", generated=64, policy="greedy-eos-or-lf-after-content",
+                       records=[dict(completion([201, 2, 206], "reply"), first_lf=3, id="b01")])
+            source.read_bytes.return_value = json.dumps(raw).encode()
+            self.assertEqual(read_arm(name, source, rows, inputs)["b01"]["text"], "reply")
+            for wrong in (dict(step=step-512), dict(study="t1.pretraining.compass"),
+                          dict(router="pooled"), dict(source_mix="wiki16")):
+                source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(state, **wrong))).encode()
+                with self.assertRaisesRegex(ValueError, "Wrong T1"):
+                    read_arm(name, source, rows, inputs)
+            source.read_bytes.return_value = json.dumps(dict(raw, adaptation={"arm": "short"})).encode()
+            with self.assertRaisesRegex(ValueError, "Wrong T1"):
+                read_arm(name, source, rows, inputs)
+
     def test_guidance_is_never_the_plain_t1_arm(self):
         import json
         from unittest.mock import Mock

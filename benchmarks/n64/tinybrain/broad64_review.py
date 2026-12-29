@@ -20,6 +20,11 @@ TOKENIZER = "ae751ad0bb6c5ace7056bddc8ed00246cf7477583f0ac6b8217fb5f61deac91a"
 PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 PYRA_BREAKS = (206, 682, 3511, 4834, 6899, 10426, 14142, 16142)
 T1_COMPACT = {"q6_K": "q4k-q6k", "q4_K": "q4k-q4k"}
+T1_MIX = {
+    "t1-steady-10240": ("layer", "compass", 10240, "t1.compass.steady"),
+    "t1-control-12288": ("layer", "compass", 12288, "t1.mix.control"),
+    "t1-wiki8-12288": ("layer", "wiki8", 12288, "t1.mix.wiki8"),
+}
 HAIDASS_PAIR = {"haidass-16384-off": "off", "haidass-16384-on": "on"}
 HAIDASS_COOL = {f"haidass-32768-cool-{arm}": arm for arm in ("off", "on")}
 HAIDASS_EARLY = "haidass-32768-cool-early"
@@ -340,9 +345,13 @@ def read_arm(name, source, rows, inputs):
                         or data["compact_tied"] not in T1_COMPACT):
                     raise ValueError("Wrong T1 compact weight comparison")
                 expected += "-" + T1_COMPACT[data["compact_tied"]]
-            if (router not in ("pooled", "layer") or mix not in ("compass", "wiki16")
-                    or name != expected
-                    or checkpoint["study"] != f"t1.pretraining.{mix}"
+            if name in T1_MIX:
+                valid = ((router, mix, step, checkpoint["study"]) == T1_MIX[name]
+                         and "adaptation" not in data)
+            else:
+                valid = (router in ("pooled", "layer") and mix in ("compass", "wiki16")
+                         and name == expected and checkpoint["study"] == f"t1.pretraining.{mix}")
+            if (not valid
                     or data["panel_sha256"] != PANEL or data["tokenizer_sha256"] != PYRA
                     or data["context"] != 128 or data["generated"] != 64 or data["precision"] != "bf16"
                     or data["policy"] != "greedy-eos-or-lf-after-content"):
