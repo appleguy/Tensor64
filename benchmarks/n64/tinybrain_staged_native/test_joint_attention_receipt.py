@@ -1,14 +1,18 @@
 """Synthetic b18 ATPI arms over the fixed placement control."""
 import unittest
 
-from joint_attention_receipt import validate
-from test_joint_placement_receipt import sample as placed
+from joint_attention_receipt import PLACE_PIN, validate
+from test_joint_carry_receipt import layout
+from test_joint_receipt import sample as fixed
+from test_joint_placement_receipt import sample as diagnostic
 
 
 def sample(tokens=(31928, 21661, 25, 7), *, active):
     tag = "TBJA" if active else "TBJQ"
-    raw = placed(tokens).replace("TBJP,", tag+",").replace("tbjp29", tag.lower()+"29")
+    raw = fixed(tokens).replace("TBJG,", tag+",").replace("tbjg28", tag.lower()+"29")
     rows = raw.splitlines()
+    first = next(i for i, row in enumerate(rows) if ",WAVE," in row)
+    rows[first:first] = [tag+row[4:] for row in layout()]
     for i in range(1, len(tokens)+1):
         warm = int(i > 1)
         rows.insert(-3, f"{tag},ATPI,i={i},matrices={48*warm},pi={384*warm},"
@@ -24,11 +28,22 @@ class TestJointAttention(unittest.TestCase):
             a, b = [validate(sample(tokens, active=x), active=x) for x in (True, False)]
             self.assertEqual(a["waves"], b["waves"])
             self.assertEqual(a["placement"], b["placement"])
+            self.assertEqual(a["placement"]["pin"], PLACE_PIN)
+            self.assertEqual(a["placement"]["quotas"], [3,3,3,3,2,2,3,2,2,3,3,3])
             for i, (early, serial) in enumerate(zip(a["phases"], b["phases"])):
                 if i:
                     self.assertEqual(early["atpi"].pop("overlap"), 336 if i>1 else 0)
                     self.assertEqual(serial["atpi"].pop("overlap"), 0)
                 self.assertEqual(early, serial)
+
+    def test_reject_diagnostic_even_with_matching_waves(self):
+        for active in (True, False):
+            raw = sample(active=active)
+            tag = raw[:4]
+            other = diagnostic().replace("TBJP,", tag+",").replace("tbjp29", tag.lower()+"29")
+            other = other[:other.index(tag+",IDS,")] + raw[raw.index(tag+",ATPI,"):]
+            with self.assertRaisesRegex(ValueError, "registered placement"):
+                validate(other, active=active)
 
     def test_bad_arms_and_windows(self):
         for active in (True, False):

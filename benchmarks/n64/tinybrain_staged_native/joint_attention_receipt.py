@@ -1,4 +1,4 @@
-"""TBJA and TBJQ use TBJP fixed slots and two resident attention landings."""
+"""TBJA and TBJQ use primary fixed slots and two resident attention landings."""
 import re
 
 try:
@@ -9,6 +9,9 @@ except ModuleNotFoundError:
     validate_placed = run_path(str(Path(__file__).with_name("joint_placement_receipt.py")))["validate_placed"]
 
 
+# Both links emit placement.json with the original fixed policy. The TBJP
+# diagnostic default instead moves a Q4 slot from layer 2 to layer 4.
+PLACE_PIN = "4f7b33b460d80efc6c91247aa91dc00bf5baf25158146604218d5232e9fd49ef"
 FIELDS = ("i", "matrices", "pi", "overlap", "join", "use", "release",
           "slot0", "slot1", "bytes", "wait", "span")
 ATPI = re.compile("ATPI" + "".join(f",{key}=([0-9]+)" for key in FIELDS))
@@ -24,7 +27,8 @@ def validate(lines, *, physical=True, active):
     if (not 0 < first < end or not rows[first-1].startswith(f"{tag},JOINT,")
             or not rows[end].startswith(f"{tag},IDS,")):
         raise ValueError(f"{tag} needs ATPI rows between JOINT and IDS")
-    result = validate_placed(rows[:first]+rows[end:], physical=physical, tag=tag, build=build)
+    result = validate_placed(rows[:first]+rows[end:], physical=physical, tag=tag, build=build,
+                             pin=PLACE_PIN, exchange=())
     phases = result["phases"][1:]
     if end-first != len(phases):
         raise ValueError(f"{tag} missing or extra ATPI phase")
