@@ -11,6 +11,7 @@
 #endif
 #ifdef TB_PACKED_EXECUTOR
 #include "v8_live_bind.h"
+#include "v8x_trace.h"
 #endif
 
 enum {
@@ -658,6 +659,22 @@ static int expert(const struct layer *l, int e, int count) {
 
 #ifdef TB_PACKED_EXECUTOR
 static struct v8x_storage exec_storage;
+static struct v8x_template exec_order = {{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15}};
+static struct v8xt *exec_trace;
+int tb_packed_executor_configure(const uint8_t order[16], struct v8xt *trace) {
+    if (!order) return -1;
+    unsigned seen = 0;
+    for (unsigned i = 0; i < 16; ++i) {
+        if (order[i] >= 16 || (seen & (1u << order[i]))) return -1;
+        unsigned band = order[i];
+        if ((band % 8 && !(seen & (1u << (band - 1)))) ||
+            (band >= 8 && !(seen & (1u << (band - 8))))) return -1;
+        seen |= 1u << order[i];
+    }
+    memcpy(exec_order.band, order, 16);
+    exec_trace = trace;
+    return 0;
+}
 static struct v8a_route exec_routes[TILE];
 static uint32_t exec_positions[TILE];
 static bool exec_lookup(void *ctx, unsigned layer, enum v8a_role role, unsigned expert_id, unsigned row, struct v8a_band *out) {
@@ -720,8 +737,6 @@ static int mix(int layer, int count) {
     }
 #ifdef TB_PACKED_EXECUTOR
     if (packed_reader) {
-        struct v8x_template order;
-        for (unsigned i = 0; i < V8X_BANDS; ++i) order.band[i] = i;
         for (int t = 0; t < count; ++t) {
             exec_routes[t].layer = layer; exec_positions[t] = position + t;
             for (int r = 0; r < SELECTED; ++r) exec_routes[t].expert[r] = tile[t].ffn.ids[r];
@@ -731,9 +746,9 @@ static int mix(int layer, int count) {
         struct v8x_grant grant = {&ram, NULL, 1, 0, packed_size, false};
         struct v8x_callbacks cb = {exec_lookup, exec_read, exec_project, exec_release, exec_drain, exec_down};
         struct v8x_plan plan;
-        enum v8x_result rc = v8x_bind_live(&plan, &exec_storage, &order, &live, &grant, 0, (struct v8x_first_ids){1,1,1,1}, &cb, (void *)l);
+        enum v8x_result rc = v8x_bind_live(&plan, &exec_storage, &exec_order, &live, &grant, 0, (struct v8x_first_ids){1,1,1,1}, &cb, (void *)l);
         if (rc == V8X_OK) {
-            rc = v8x_execute(&plan, &live, &grant, &cb, (void *)l);
+            rc = exec_trace ? v8xt_execute(exec_trace, &plan, &live, &grant, &cb, (void *)l) : v8x_execute(&plan, &live, &grant, &cb, (void *)l);
             if (rc != V8X_OK) { tb_pk_drain(&packed_sp); return fail("packed executor failed"); }
         } else {
             for (int e = 0; e < EXPERTS; ++e) if (expert(l, e, count)) return -1;

@@ -33,6 +33,10 @@ typedef int (*tb_reader)(uint32_t offset, void *dst, size_t size);
 #ifdef TB_PACKED_GATE
 int tb_packed_gate_configure(tb_reader read_at, uint32_t base, uint32_t size);
 #endif
+#ifdef TB_PACKED_EXECUTOR
+struct v8xt;
+int tb_packed_executor_configure(const uint8_t order[16], struct v8xt *trace);
+#endif
 int tb_init(tb_reader read_at);
 int tb_read(uint32_t offset, void *dst, size_t size);
 void tb_reset(void);
