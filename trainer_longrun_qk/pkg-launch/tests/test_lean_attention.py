@@ -9,6 +9,25 @@ from experiments import recurrent_pilot as pilot
 
 
 class AttentionControls(unittest.TestCase):
+    def test_grouped_only(self):
+        self.addCleanup(setattr, pilot, "SEED", pilot.SEED)
+        for q in (8, 12):
+            configs = study.layouts(ref, q, vocab=32, width=16, head_dim=4, dense_width=24,
+                                    expert_width=12, experts=4, top=2, hash_rows=37, hash_rank=4)
+            for host in study.SEEDS:
+                models, _, diff = study.matched(ref, pilot, configs, host)
+                name = f"h{q}kv4"
+                self.assertEqual(list(models), [name])
+                self.assertTrue(all(".attn." in k for k in diff))
+                net = models[name]
+                tokens = torch.randint(1, 32, (2, 12))
+                resets = torch.zeros_like(tokens, dtype=torch.bool)
+                resets[:, 6] = True
+                logits, aux, _ = net(tokens, resets)
+                (logits.float().square().mean() + aux).backward()
+                self.assertTrue(torch.isfinite(net.entry.attn.qkv.weight.grad).all())
+                torch.testing.assert_close(logits[:, 6:], net(tokens[:, 6:])[0], atol=2e-5, rtol=2e-5)
+
     def test_seed_and_phrase_alignment(self):
         self.addCleanup(setattr, pilot, "SEED", pilot.SEED)
         small = dict(vocab=32, width=16, head_dim=4, dense_width=24, expert_width=12,

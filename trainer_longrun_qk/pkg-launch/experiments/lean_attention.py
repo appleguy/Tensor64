@@ -27,10 +27,23 @@ def matched(ref, pilot, configs, host, phrases=False, flux_haidass=False):
     if any((net.lexical is not None) != phrases or net.pkm is not None for net in nets):
         raise ValueError("Unexpected memory configuration")
     models = dict(zip(configs, nets, strict=True))
-    if host == "flux":
+    if "v6" not in models:
+        if phrases or flux_haidass:
+            raise ValueError("Grouped comparisons require lean Haidass")
+        del models["haidass"]
+    elif host == "flux":
         # Always initialize the pair in pilot order, then train only the requested arm.
         del models["v6" if flux_haidass else "haidass"]
     return models, shared, distinct
+
+
+def layouts(ref, grouped=None, **dimensions):
+    configs = {"haidass": ref.Config.haidass(**dimensions)}
+    if grouped is None:
+        configs["v6"] = ref.Config.v6(**dimensions)
+    else:
+        configs[f"h{grouped}kv4"] = ref.Config.haidass(q_heads=grouped, kv_heads=4, **dimensions)
+    return configs
 
 
 def main():
@@ -40,6 +53,7 @@ def main():
     parser.add_argument("--host", choices=SEEDS, required=True)
     parser.add_argument("--phrases", action="store_true", help="Keep the 1128 lexical tables")
     parser.add_argument("--flux-haidass", action="store_true", help="Run only the Flux phrase Haidass control")
+    parser.add_argument("--grouped", type=int, choices=(8, 12), help="Train just this four-KV Haidass layout")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     source = args.pair.read_bytes()
@@ -53,7 +67,7 @@ def main():
     pilot.check(raw, REFERENCE)
     base = json.loads(raw)["common"]
     train, held, hashes, cursor = pair.stream(args.batches.read_bytes(), pilot)
-    configs = {"haidass": ref.Config.haidass(), "v6": ref.Config.v6()}
+    configs = layouts(ref, args.grouped)
     runtime = dict(torch=str(torch.__version__), device=torch.cuda.get_device_name())
     expected = dict(base, model_sha=pair.MODEL, pilot_sha=pair.PILOT, stream_revision=pair.SOURCE,
                     train=hashes, held=pilot.HELD, cursor_after_4096=cursor, seed=pilot.SEED,
