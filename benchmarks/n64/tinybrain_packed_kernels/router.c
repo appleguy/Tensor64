@@ -1,0 +1,198 @@
+/* Opt-in combined bare-SP translation unit, sharing one IMEM owner. */
+#if defined(TB_PK_RT_WITH_SWIGLU)
+#include "swiglu.c"
+#elif defined(TB_PK_RT_WITH_ATTENTION)
+#include "attention.c"
+#else
+#include "packed_kernels.c"
+#endif
+#include "router.h"
+
+_Static_assert(sizeof(struct tb_pk_router) == 36912, "W16 and 24 row shifts");
+_Static_assert(2LL*768*32767*32767 < (1LL << 41), "48-bit VMACF");
+_Static_assert(sizeof(float) == 4 && FLT_MANT_DIG == 24, "binary32");
+
+static _Alignas(16) int16_t rt_act[768];
+static _Alignas(16) float rt_out[24];
+
+typedef uint32_t rt_word __attribute__((__may_alias__));
+static uint32_t rt_le(const uint8_t *p)
+{
+    return (uint32_t)p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
+}
+
+static float rt_float(uint32_t u)
+{
+    float f;
+    memcpy(&f, &u, sizeof f);
+    return f;
+}
+
+void tb_pk_router_cpu(const uint8_t *le, const float *x, float *scores)
+{
+    for (unsigned r = 0; r < 24; ++r) {
+        float y = 0;
+        for (unsigned i = 0; i < 768; ++i, le += 4)
+            y += x[i] * rt_float(rt_le(le));
+        scores[r] = y;
+    }
+}
+
+/* Unsigned magnitude bits. No FPU access before ruling out subnormals,
+ * infinities, NaNs and unsupported dynamic range. */
+static bool rt_valid(uint32_t m)
+{
+    return !m || (m >= 0x2d800000u && m <= 0x477fe000u);
+}
+
+static int rt_step(uint32_t peak)
+{
+    /* Rounding a normalized significand >= 2 - 2^-15 would yield
+     * 32768. Carry the top 256 mantissas into the next binade. */
+    return peak ? (int)((peak + 256) >> 23) - 141 : 0;
+}
+
+static float rt_bias(int shift)
+{
+    /* ulp(1.5 * 2^(23+shift)) == 2^shift, low 16 bits zero. */
+    return rt_float(((uint32_t)(150 + shift) << 23) | 0x400000);
+}
+
+static int16_t rt_quant(float x, float bias)
+{
+    const float biased = x + bias;
+    uint32_t u;
+    memcpy(&u, &biased, sizeof u);
+    return (int16_t)signed_half(u & 65535u);
+}
+
+bool tb_pk_router_pack(struct tb_pk_router *dst, const uint8_t *le)
+{
+    if (!dst) return false;
+    dst->step[0] = 2; /* invalid until every row is ready */
+    if (!le) return false;
+    int first = 0;
+    for (unsigned r = 0; r < 24; ++r, le += 3072) {
+        uint32_t peak = 0;
+        for (unsigned i = 0; i < 768; ++i) {
+            uint32_t m = rt_le(le + i*4) & 0x7fffffffu;
+            if (!rt_valid(m)) return false;
+            if (peak < m) peak = m;
+        }
+        int s = rt_step(peak);
+        if (r) dst->step[r] = s;
+        else first = s;
+        float bias = rt_bias(s);
+        for (unsigned i = 0; i < 768; ++i)
+            dst->w[r/8][i][r%8] = rt_quant(rt_float(rt_le(le + i*4)), bias);
+    }
+    dst->step[0] = first;
+#ifndef TB_PK_HOST_TEST
+    data_cache_hit_writeback(dst, sizeof *dst);
+#endif
+    return true;
+}
+
+#ifdef TB_PK_HOST_TEST
+static int64_t rt_host_dot[24];
+static void rt_model(const struct tb_pk_router *matrix, int s)
+{
+    for (unsigned r = 0; r < 24; ++r) {
+        int64_t dot = 0;
+        for (unsigned i = 0; i < 768; ++i)
+            dot += rt_act[i] * (int)matrix->w[r/8][i][r%8];
+        rt_host_dot[r] = dot;
+        rt_out[r] = (float)dot * rt_float((uint32_t)(127 + s + matrix->step[r]) << 23);
+    }
+}
+#else
+extern const uint8_t tb_pk_rt_start[], tb_pk_rt_end[];
+enum { CODE_ROUTER = CODE_Q8 + 3 };
+#endif
+
+#ifdef TB_PK_RT_AUDIT
+int64_t tb_pk_router_dot(unsigned r)
+{
+    if (r >= 24) return 0;
+#ifdef TB_PK_HOST_TEST
+    return rt_host_dot[r];
+#else
+    unsigned loc = (0xe90 + (r/8)*48)/4 + (r%8)/2;
+    unsigned shift = r%2 ? 0 : 16;
+    int64_t hi = signed_half((SP_DMEM[loc] >> shift) & 65535u);
+    unsigned mid = (SP_DMEM[loc+4] >> shift) & 65535u;
+    unsigned lo = (SP_DMEM[loc+8] >> shift) & 65535u;
+    return ((hi*65536 + mid)*65536 + lo)/2;
+#endif
+}
+#endif
+
+#if defined(TB_PK_RT_CLOCK) && !defined(TB_PK_HOST_TEST)
+struct tb_pk_rt_stamps tb_pk_rt_times;
+#define RT_MARK(f) (tb_pk_rt_times.f = pk_count())
+#else
+#define RT_MARK(f) ((void)0)
+#endif
+
+enum tb_pk_rt_result tb_pk_router_scores(struct tb_pk_sp *sp,
+    const struct tb_pk_router *matrix, const float *x, float *scores)
+{
+    RT_MARK(start);
+    if (!sp || sp->failed || !x || !scores || x == scores)
+        return TB_PK_RT_ERROR;
+    if (!matrix) return TB_PK_RT_CPU;
+    for (unsigned r = 0; r < 24; ++r)
+        if (matrix->step[r] < -50 || matrix->step[r] > 1)
+            return TB_PK_RT_CPU;
+
+    uint32_t peak = 0;
+    for (unsigned i = 0; i < 768; ++i) {
+        uint32_t m = *(const rt_word *)(x + i) & 0x7fffffffu;
+        if (!rt_valid(m)) return TB_PK_RT_CPU;
+        if (peak < m) peak = m;
+    }
+    int shift = rt_step(peak);
+    float bias = rt_bias(shift);
+    for (unsigned i = 0; i < 768; ++i)
+        rt_act[i] = rt_quant(x[i], bias);
+    RT_MARK(prepared);
+#ifdef TB_PK_HOST_TEST
+    rt_model(matrix, shift);
+#else
+    if (sp->loaded != CODE_ROUTER) {
+        size_t n = (uintptr_t)tb_pk_rt_end - (uintptr_t)tb_pk_rt_start;
+        if (!n || n > 4096 || (n & 7) || ((uintptr_t)tb_pk_rt_start & 7) ||
+            !transfer(0x1000, tb_pk_rt_start, n, false))
+            goto fault;
+        sp->loaded = CODE_ROUTER;
+    }
+    RT_MARK(loaded);
+    data_cache_hit_writeback(rt_act, sizeof rt_act);
+    data_cache_hit_invalidate(rt_out, sizeof rt_out);
+    if (!transfer(0, rt_act, sizeof rt_act, false) ||
+        !transfer(0xe00, matrix->step, sizeof matrix->step, false))
+        goto fault;
+    SP_DMEM[CONFIG/4] = PhysicalAddr(matrix->w);
+    SP_DMEM[CONFIG/4 + 1] = 173 + shift;
+    RT_MARK(staged);
+    start_tile(0);
+    RT_MARK(launched);
+    const unsigned done = SP_STATUS_HALTED | SP_STATUS_BROKE;
+    if (!wait_sp(done | DMA_MASK, done))
+        goto fault;
+    RT_MARK(halted);
+    if (!transfer(0xe30, rt_out, sizeof rt_out, true))
+        goto fault;
+    data_cache_hit_invalidate(rt_out, sizeof rt_out);
+    RT_MARK(returned);
+#endif
+    memcpy(scores, rt_out, sizeof rt_out);
+    RT_MARK(end);
+    return TB_PK_RT_OK;
+#ifndef TB_PK_HOST_TEST
+fault:
+    sp->failed = true;
+    return TB_PK_RT_ERROR;
+#endif
+}
+#undef RT_MARK
