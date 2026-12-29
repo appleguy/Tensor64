@@ -140,6 +140,10 @@ static unsigned experiment(const source *s, record *r, bool overlap)
         if (ok && overlap) ok=head_done(s,r);
     }
     r->shared_end=stamp();
+    /* Image C can fetch on an OFF edge with HEAD != TAIL. Never
+     * cancel a partial ring. In particular retain on error or timeout. */
+    unsigned drained=ON|(s->jobs<<16)|s->jobs;
+    if (!ok || r->raw!=drained || peek(LIST)!=drained) retain(143);
     trial stop={0};
     stop_list(&stop);
     ok=ok && (peek(FAST)>>16)==0x5b06;

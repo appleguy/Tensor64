@@ -251,11 +251,44 @@ def study(schedule, manifest):
     return result
 
 
+def service(arms):
+    """Price bytes at fixed rates only. No overlap credited to the schedule."""
+    prices = {}
+    for name,plan in arms.items():
+        phases = plan["phases"]
+        warm = sum((Counter(v) for k,v in phases.items() if k.startswith("decode")), Counter())
+        warm["max_ring"] = max(v["max_ring"] for k,v in phases.items() if k.startswith("decode"))
+        times = {}
+        for stage,v in [*phases.items(), ("warm_total",warm)]:
+            times[stage] = dict(sd_native_s=v["sd_B"]/18.042e6, sd_target_s=v["sd_B"]/20e6,
+                                sd_long_s=v["sd_B"]/23.106e6, pi_s=v["pi_B"]/50.822e6,
+                                sd_required_MBps=v["sd_B"]/1.2e6 if stage.startswith("decode") else None)
+        n = sum(k.startswith("decode") for k in phases)
+        prices[name] = dict(warm=dict(warm), service=times, decisions=n,
+                            required_sd_MBps=warm["sd_B"]/n/1.2e6,
+                            required_pi_MBps=warm["pi_B"]/n/1.2e6)
+    fixed,now = prices["fixed"],prices["halves"]
+    saved = fixed["warm"]["sd_B"]-now["warm"]["sd_B"]
+    extra_cold = arms["halves"]["phases"]["prefill"]["sd_jobs"]-arms["fixed"]["phases"]["prefill"]["sd_jobs"]
+    extra_pi = (now["warm"]["pi_jobs"]-fixed["warm"]["pi_jobs"]
+                + arms["halves"]["phases"]["prefill"]["pi_jobs"]
+                - arms["fixed"]["phases"]["prefill"]["pi_jobs"])
+    return dict(arms=prices, saved_sd_B=saved, warm_service_saved_s=saved/18.042e6,
+                incremental_cold_sd_jobs=extra_cold, incremental_all_pi_jobs=extra_pi,
+                sensitivity_s=extra_cold*325e-6+extra_pi*25e-6)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("schedule", type=Path)
-    parser.add_argument("manifest", type=Path)
+    parser.add_argument("--price", type=Path, help="price a completed scatter JSON")
+    parser.add_argument("schedule", type=Path, nargs="?")
+    parser.add_argument("manifest", type=Path, nargs="?")
     args = parser.parse_args()
+    if args.price:
+        print(json.dumps(service(json.loads(args.price.read_text())),indent=2))
+        return
+    if not args.schedule or not args.manifest:
+        parser.error("supply SCHEDULE MAP or --price SCATTER")
     print(json.dumps(study(json.loads(args.schedule.read_text()),
                            json.loads(args.manifest.read_text())),indent=2))
 

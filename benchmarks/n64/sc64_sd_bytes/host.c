@@ -2,6 +2,7 @@
  * include below, then compile on the analysis host. No PI timing model. */
 #include <assert.h>
 #include <stdint.h>
+#include <setjmp.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,7 +14,9 @@ static unsigned desc[12], fault, ticks, mode, jobs, polls, opened, staged, relea
 static uint8_t gate[205*512], router[146*512], cart[262144];
 #define TICKS_FROM_MS(ms) ((ms)*10u)
 static unsigned stamp(void) { return ++ticks; }
-static void retain(unsigned why) { fprintf(stderr,"retain %u\n",why); abort(); }
+static jmp_buf held;
+static unsigned rc;
+static void retain(unsigned why) { rc=why; longjmp(held,1); }
 static bool mapping(unsigned *v) { *v=0; return true; }
 static bool command_sc(unsigned c,unsigned x,unsigned y) {
     assert(c=='i' && !x && !opened && !mode);
@@ -23,7 +26,11 @@ static bool command_sc(unsigned c,unsigned x,unsigned y) {
 static void data_cache_hit_writeback_invalidate(void *p,unsigned n) { (void)p; (void)n; }
 static void arm(void) { assert(!mode); mode=6; }
 static void disarm(void) { assert(mode==6 && !opened); mode=0; }
-static void stop_list(trial *t) { (void)t; jobs=opened=0; }
+static void stop_list(trial *t) {
+    (void)t;
+    assert(jobs && polls>=3 && fault!=2 && fault!=3 && fault!=7);
+    jobs=opened=0;
+}
 static bool stage_sd(unsigned lba,unsigned dst,unsigned n) {
     bool large=lba>=15864053;
     unsigned offset=lba-(large?15864053:15736517);
@@ -60,6 +67,7 @@ static unsigned peek(unsigned addr) {
         if(!opened) return 0;
         if(!jobs) return ON;
         if(fault==2) return ON|0x10000000|jobs;
+        if(fault==7 && polls>2) return ON|BUSY|jobs;
         if(fault==3 || polls++<2) return ON|BUSY|jobs;
         return ON|(jobs<<16)|jobs;
     }
@@ -83,15 +91,17 @@ static bool payload(trial *t,void *dst,unsigned src,unsigned n) {
 int main(void) {
     assert(fread(gate,1,sizeof gate,stdin)==sizeof gate);
     assert(fread(router,1,sizeof router,stdin)==sizeof router);
-    const unsigned expected[]={0,24,23,23,24,24,23};
+    const unsigned expected[]={0,24,143,143,24,24,23,143};
     for(fault=0;fault<sizeof expected/sizeof *expected;fault++){
         memset(runs,0,sizeof runs);
         memset(cart,0,sizeof cart);
-        release=staged=0;
-        unsigned rc=execute();
+        release=staged=mode=opened=jobs=0;
+        if(!setjmp(held)) rc=execute();
         printf("mock fault=%u bad=%u expected=%u lists=%u release=%u\n",
                fault,rc,expected[fault],staged,release);
-        assert(rc==expected[fault] && release==1 && !mode && !opened && !jobs);
+        assert(rc==expected[fault]);
+        if(rc==143) assert(!release && mode && opened && jobs);
+        else assert(release==1 && !mode && !opened && !jobs);
         if(!fault) {
             assert(staged==8);
             for(unsigned i=0;i<8;++i) {

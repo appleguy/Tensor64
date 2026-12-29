@@ -246,6 +246,8 @@ def main():
     cli.add_argument("--cap", type=int, default=128)
     cli.add_argument("--verify-scatter", help="manifest JSON path or text, verify without a codec sweep")
     args = cli.parse_args()
+    if not 1 <= args.cap <= 256:
+        cli.error("choose 1 to 256 sectors")
     schedule = json.loads(args.schedule if args.schedule.startswith("{") else Path(args.schedule).read_text())
     spec = args.verify_scatter
     lease = json.loads(spec if spec.startswith("{") else Path(spec).read_text()) if spec else None
