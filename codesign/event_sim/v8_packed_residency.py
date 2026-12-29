@@ -35,7 +35,7 @@ def geometry(request, q4_head, q4_down=False):
 
 
 def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
-           q4_down=False, capacity=48*MIB):
+           q4_down=False, capacity=48*MIB, on_request=None):
     """Place whole bands. Admit a fresh expert only at its prefill router."""
     if policy not in {"none", "count", "recent"} or {ranks, prefill_ranks} - {2, 3, 4}:
         raise ValueError("unknown packed residency scenario")
@@ -69,7 +69,7 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
         span = SimpleNamespace(file_sector=request["extent"]["offset"]//SECTOR,
                                sectors=backing//SECTOR)
         band = span.file_sector, span.sectors
-        rows.append((phase, stage, key, band, valid, sector))
+        rows.append((request, phase, stage, key, band, valid, sector))
         if stage not in EXPERT:
             dense[band] = span
         elif phase == "prefill":
@@ -95,7 +95,8 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
     events = []
     totals = defaultdict(Counter)
     previous = None
-    for phase, stage, key, band, valid, sector in rows:
+    for request, phase, stage, key, band, valid, sector in rows:
+        evicted = None
         if stage in EXPERT and phase == "prefill" and key != previous and slots:
             layer, expert = key
             count, last = scores[phase, layer][expert]
@@ -110,6 +111,7 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
                 else:
                     _, address = live.pop(victim)
                     ready_experts.difference_update(packing[victim][0])
+                    evicted = victim
             if address is not None:
                 live[key] = score, address
                 events.append(dict(layer=layer, expert=expert, victim=victim, address=address,
@@ -117,6 +119,14 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
             previous = key
 
         hit = band in (ready_experts if stage in EXPERT else ready_dense)
+        if on_request is not None:
+            if stage in EXPERT:
+                address = live[key][1] + packing[key][0][band] if key in live else None
+            else:
+                address = dense_map[band]
+                if stage == "embedding" and not hit:
+                    address = None
+            on_request(request, hit, address, evicted)
         stats = totals[phase]
         stats["pi_valid_bytes"] += valid
         stats["uncached_sector_bytes"] += sector
