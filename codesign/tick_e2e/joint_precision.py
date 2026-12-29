@@ -43,6 +43,16 @@ class Precision:
     # Padding around a live landing, outside its payload.
     guards: tuple
 
+    def with_hot(self, contacts):
+        """Add disjoint CPU contacts per candidate. Base contacts win time ties."""
+        from .hot_memory import resolved
+
+        def combined(wave, plan, detail):
+            yield from self.trace(wave, plan, detail)
+            yield from resolved(contacts(wave, plan, detail), plan.result.makespan)
+
+        return replace(self, trace=combined)
+
 
 def split(g,a):
     """Rows in ascending byte order. Affine streaming time is a sensitivity."""
