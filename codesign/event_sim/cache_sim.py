@@ -96,6 +96,14 @@ class DirectMappedCache:
     def index(self, address: int) -> int:
         return (address >> self._line_shift) & self._set_mask
 
+    def occupant(self, index: int) -> tuple[int, bool] | None:
+        """Read one modeled set without changing its contents."""
+        line = self._lines[index]
+        if line is None:
+            return None
+        address = (line.tag * self.set_count + index) * self.line_bytes
+        return address, line.dirty
+
     def access(self, address: int, write: bool = False) -> AccessResult:
         line_number = address >> self._line_shift
         index = line_number & self._set_mask

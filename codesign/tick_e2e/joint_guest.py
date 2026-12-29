@@ -5,7 +5,7 @@ from codesign.tick_e2e import joint_residency as jr, horizon_residency as hz
 from codesign.tick_e2e import layer_serial as serial
 from codesign.tick_e2e.cpsat import ScheduleResult
 from codesign.tick_e2e.event_ir import Event
-from codesign.tick_e2e import joint_pages, joint_assembly, joint_ring
+from codesign.tick_e2e import joint_pages, joint_assembly, joint_ring, joint_cache
 from codesign.tick_e2e.workload import ModelWorkload
 
 
@@ -25,6 +25,7 @@ class Wave:
     pages: joint_pages.Pages | None = None
     assembly: joint_assembly.Assembly | None = None
     ring: joint_ring.Ring | None = None
+    cache: joint_cache.WaveCache | None = None
 
 
 def slot(grant, address, size):
@@ -183,6 +184,22 @@ def candidate(wave, keep, incoming, fixed, ahead, *, choices=None, advance=False
                             evictions, groups, decision, wave.policy, wave.grants, wave.carry)
 
 
+def _bind_cache(wave, result):
+    if wave.cache is None or result is None:
+        return result
+    cache_plan = joint_cache.bind_wave(wave, result, emit(wave, result))
+    return replace(result, cache_plan=cache_plan)
+
+
+def emit_cache(wave, result):
+    """Recheck the cache sidecar before lowering it alongside guest actions."""
+    if result.cache_plan is None or wave.cache is None:
+        raise ValueError("wave has no planned cache actions")
+    if _bind_cache(wave, result).cache_plan != result.cache_plan:
+        raise ValueError("stale cache sidecar")
+    return result.cache_plan
+
+
 def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
     if exchange is not None:
         from .joint_exchange import price_exchange
@@ -232,6 +249,15 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
     observed = dict(wave.policy.observed)
     best = incumbent = None
     audit = []
+    cache_rejections = []
+
+    def admitted(spec, result):
+        try:
+            return _bind_cache(spec, result)
+        except joint_cache.Conflict as error:
+            cache_rejections.append(str(error))
+            return None
+
     for mask in dict.fromkeys(masks):
         if not protected <= mask:
             continue
@@ -245,6 +271,9 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
             p = candidate(wave,mask,incoming,fixed,early,advance=advance)
             if p is None:
                 break
+            p = admitted(wave, p)
+            if p is None:
+                continue
             if incumbent is None:
                 incumbent = p
             score = (p.result.makespan, p.traffic.sd_bytes,
@@ -254,7 +283,7 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
                 best = score,p
         if wave.ring and wave.ring.split_pi and incumbent is not None:
             for label,variant in joint_ring.alternatives(wave,incumbent):
-                trial=candidate(variant,mask,incoming,fixed,bool(variant.eligible))
+                trial=admitted(wave,candidate(variant,mask,incoming,fixed,bool(variant.eligible)))
                 if trial is None:
                     continue
                 emit(wave,trial)
@@ -263,18 +292,20 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
                 if score<best[0] or (label=="ONE" and score==best[0]):
                     best=score,trial
     if best is None:
-        raise jr.SearchIncomplete("no verified serial incumbent in neighborhood")
+        reason = f": {cache_rejections[0]}" if cache_rejections else ""
+        raise jr.SearchIncomplete("no verified serial incumbent in neighborhood" + reason)
     selected = best[1]
     landing_status = "SKIPPED"
     if (wave.policy.mode == "fixed" and len(protected) == len(wave.requests)
             and wave.eligible and len(wave.grants["rdram"].windows) > 1):
         landing_status, decisions = _resident_choices(wave, budget.seconds_per_candidate)
         if decisions is not None:
-            trial = candidate(wave,masks[0],incoming,fixed,True,choices=decisions)
-            score = (trial.result.makespan, *best[0][1:])
-            audit.append((trial.result.status,score))
-            if score <= best[0]:
-                selected = trial
+            trial = admitted(wave, candidate(wave,masks[0],incoming,fixed,True,choices=decisions))
+            if trial is not None:
+                score = (trial.result.makespan, *best[0][1:])
+                audit.append((trial.result.status,score))
+                if score <= best[0]:
+                    selected = trial
     selection = selected.result.status
     status = "SKIPPED"
     if refine:
@@ -291,15 +322,22 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
             except ValueError:
                 status = "REJECTED_REUSE"
             else:
-                selected = trial
+                trial = admitted(wave, trial)
+                if trial is not None:
+                    selected = trial
+                else:
+                    status = "REJECTED_CACHE_OWNERSHIP"
     selected = replace(selected,candidates_tried=len(audit),
                        candidates_unknown=(status,landing_status).count("UNKNOWN"))
     if wave.pages is not None:
         joint_pages.verify(wave,selected)
     if wave.assembly or wave.ring:
         emit(wave,selected)
-    return selected, incumbent, dict(attempts=audit, solver=status,
-                                     landing_solver=landing_status, selection=selection)
+    details = dict(attempts=audit, solver=status, landing_solver=landing_status,
+                   selection=selection)
+    if wave.cache is not None:
+        details["cache_rejections"] = tuple(cache_rejections)
+    return selected, incumbent, details
 
 
 def matched_serial(wave, selected, budget=jr.Budget()):
@@ -318,7 +356,7 @@ def matched_serial(wave, selected, budget=jr.Budget()):
     if result is None:
         raise jr.SearchIncomplete("no matched serial landing")
     emit(control,result)
-    return result
+    return _bind_cache(control, result)
 
 
 def emit(wave, plan):

@@ -5,6 +5,8 @@ from itertools import chain
 from math import isfinite
 from typing import Mapping
 
+from .joint_cache import Plan as CachePlan
+
 from codesign.tick_e2e.cpsat import ScheduleResult, solve
 from codesign.tick_e2e.event_ir import Event, Graph, Lease
 from codesign.tick_e2e.inventory import Quantity
@@ -236,6 +238,7 @@ class PlanResult:
     traffic: Traffic
     candidates_tried: int
     candidates_unknown: int = 0
+    cache_plan: CachePlan | None = None
 
     @property
     def witness(self):
@@ -243,6 +246,7 @@ class PlanResult:
 
     def to_dict(self):
         return {
+            **({"cache_plan": asdict(self.cache_plan)} if self.cache_plan is not None else {}),
             "schema": _SCHEMA, "decision": self.decision, "policy": self.policy,
             "evidence": "modeled", "transfers": [asdict(t) for t in self.transfers],
             "reservations": [asdict(r) for r in self.reservations],
