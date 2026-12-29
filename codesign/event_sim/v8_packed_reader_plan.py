@@ -106,21 +106,24 @@ def parse_observed_tsv(text, operation_ids):
     return dict(header, events=events)
 
 
-def join_observed_waits(plan, receipt):
+def join_observed_waits(plan, receipt, *, issue_order=None):
     """Attach actual wait brackets. A missing or incomplete stamp is not zero wait."""
     if receipt["schema"] != "tick-packed-events-v1" or receipt["source"] != "observed":
         raise ValueError("expected an observed packed event receipt")
     request_order = [row["op_id"] for expert in plan["experts"] for row in expert["requests"]]
+    if issue_order is not None and sorted(issue_order) != sorted(request_order):
+        raise ValueError("candidate order must contain every original request exactly once")
     op_ids = {"route_and_prepare", "combine", *request_order}
     for expert in plan["experts"]:
         op_ids.update(row["op_id"] for row in expert["gate_drains"])
         op_ids.add(expert["completion"])
     complete = receipt["complete"] and not receipt["lost"]
-    if receipt.get("plan_id") == plan["order"]:
+    if issue_order is not None or receipt.get("plan_id") == plan["order"]:
+        expected = request_order if issue_order is None else issue_order
         fixture_requests = [event["op_id"] for event in receipt["events"]
                             if (event.get("rail"), event["event"]) == ("fixture", "issue")]
-        if fixture_requests and (fixture_requests != request_order[:len(fixture_requests)]
-                                 or (complete and len(fixture_requests) != len(request_order))):
+        if fixture_requests and (fixture_requests != expected[:len(fixture_requests)]
+                                 or (complete and len(fixture_requests) != len(expected))):
             raise ValueError("fixture issue order differs from the reader plan or operation map")
     pending = {}
     intervals = []
@@ -160,6 +163,7 @@ def main():
     parser.add_argument("--position-major", action="store_true")
     parser.add_argument("--receipt", type=Path, help="Observed JSON or TSV for this layer and gate plan")
     parser.add_argument("--operation-ids", type=Path, help="TSV numeric-to-plan operation ID mapping as JSON")
+    parser.add_argument("--candidate-order", type=Path, help="Validate fixture issues against the solver order JSON")
     args = parser.parse_args()
     manifest = json.load(sys.stdin) if args.manifest == "-" else json.loads(Path(args.manifest).read_text())
     plan = export_gate_plan(manifest, args.layer,
@@ -168,7 +172,8 @@ def main():
         text = args.receipt.read_text()
         receipt = (parse_observed_tsv(text, json.loads(args.operation_ids.read_text()))
                    if args.operation_ids else json.loads(text))
-        plan = join_observed_waits(plan, receipt)
+        issue_order = json.loads(args.candidate_order.read_text())["issue_order"] if args.candidate_order else None
+        plan = join_observed_waits(plan, receipt, issue_order=issue_order)
     print(json.dumps(plan, indent=2))
 
 
