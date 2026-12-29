@@ -445,6 +445,7 @@ JOINT_WHOLE_V6_QI_FIXTURE = "tinybrain-joint-whole-v6-qi"
 JOINT_WHOLE_V6_SD_FIXTURE = "tinybrain-joint-whole-v6-sd"
 JOINT_WHOLE_V6_BOTH_FIXTURE = "tinybrain-joint-whole-v6-both"
 JOINT_WHOLE_V6_COST_FIXTURE = "tinybrain-joint-whole-v6-cost"
+JOINT_WHOLE_V6_CONTROLLER_COST_FIXTURE = "tinybrain-joint-whole-v6-controller-cost"
 JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        JOINT_WHOLE_V6_LOOKAHEAD_FIXTURE,
                                        JOINT_WHOLE_V6_QI_FIXTURE,
@@ -464,7 +465,8 @@ JOINT_STAGE_AUX_TAGS = (JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
                         | dict.fromkeys((JOINT_WHOLE_V6_SPLIT_FIXTURE,
                                          JOINT_WHOLE_V6_REBOUND_FIXTURE,
                                          *JOINT_WHOLE_V6_OBSERVATION_FIXTURES,
-                                         JOINT_WHOLE_V6_COST_FIXTURE), "TBDS"))
+                                         JOINT_WHOLE_V6_COST_FIXTURE,
+                                         JOINT_WHOLE_V6_CONTROLLER_COST_FIXTURE), "TBDS"))
 SD_PROBE_TAGS = {"tinybrain-sd-probe": "TBZP", "tinybrain-sd-concurrent": "TBZC"}
 JOINT_FRESH_AUX_TAGS = JOINT_STAGE_AUX_TAGS | SD_PROBE_TAGS | {"tinybrain-q4-issue": "TBQI"}
 
@@ -779,10 +781,13 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         validate = _validator("tinybrain_sd_probe_log",
                               "tinybrain_staged_native/sd_probe_receipt.py")
         return validate(relevant, physical=physical)
-    if fixture == JOINT_WHOLE_V6_COST_FIXTURE:
+    if fixture in (JOINT_WHOLE_V6_COST_FIXTURE, JOINT_WHOLE_V6_CONTROLLER_COST_FIXTURE):
         validate = _validator("tinybrain_whole_v6_cost_log",
                               "tinybrain_staged_native/whole_v6_cost_receipt.py")
-        return validate(relevant, physical=physical, rom_zhash=rom_zhash)
+        result = validate(relevant, physical=physical, rom_zhash=rom_zhash)
+        if ("controller" in result["phases"][0]) != (fixture == JOINT_WHOLE_V6_CONTROLLER_COST_FIXTURE):
+            raise ValueError("COST fixture and linked ROM disagree")
+        return result
     if fixture in JOINT_WHOLE_V6_OBSERVATION_FIXTURES:
         validate = _validator("tinybrain_plan_observation_log",
                               "tinybrain_staged_native/plan_observation.py")
