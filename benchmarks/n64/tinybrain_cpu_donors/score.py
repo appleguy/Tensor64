@@ -12,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "packed-prepare": "7f2071153a85eb5dfc2db9e673f601a3d0125fb3f4be9f0d4df54f4eae8d9b43",
     "packed-rate": "26c223ac941f76f54336ae63f68db2914d848d3b5e7b864dbbfbcc84d7857984",
     "packed-attention-timed": "6e58794f4a740a046d6fd1acf57fc4e9c35c5f6251e3a5f8f1b06c5d5b9719f7",
     "packed-max": "e56b0046df13d2addc20eb6734ff4a11a205dc5a6b7bfe4ca22578cb2c88e08d",
@@ -182,15 +183,20 @@ def waits():
     return dict(captures={"waits": c}, hz=HZ, cases=cases, metrics=metrics)
 
 
-def gate():
-    c = capture("packed-gate")
+def gate(prepare=False):
+    c = capture("packed-prepare" if prepare else "packed-gate")
     arms = []
     for r in c["result"]["runs"]:
         parts = r["parts"]
         charges = dict(cache=r["ready"]-r["prep"], launch=0, poll=0, ack=0,
                        project=0, release=0, drain=r["end"]-r["drain"])
+        if prepare:
+            act = r["activation"]
+            charges["activation"] = act["done"]-act["begin"]
         for i, b in enumerate(parts):
             ready = parts[0]["release"] if i and r["mode"] == 3 else b["first"]
+            if prepare and not i and act["early"]:
+                ready = act["done"]
             charges["launch"] += b["first"]-b["issue"]
             charges["poll"] += b["idle"]-ready
             charges["ack"] += b["join"]-b["idle"]
@@ -206,6 +212,21 @@ def gate():
                          pi_span=parts[-1]["join"]-a["issue"],
                          join_to_reissue=parts[1]["issue"]-a["join"] if r["mode"] else 0,
                          busy_after_gate=int(r["mode"] == 3 and parts[1]["last"] >= a["release"])))
+        if prepare:
+            arms[-1].update(gate_poll=a["idle"]-(act["done"] if act["early"] else a["first"]),
+                            up_poll=parts[1]["idle"]-a["release"],
+                            busy_after_activation=int(act["early"] and a["last"] >= act["done"]),
+                            gate_to_join=a["join"]-a["issue"])
+    if prepare:
+        metrics = dict(valid_bytes=56832, separate_sectors=112)
+        for key in arms[0]:
+            before, during = [mean(arms[i][key] for i in pair) for pair in ((0,3),(1,2))]
+            metrics["before_"+key] = before
+            metrics["during_"+key] = during
+            metrics["saved_"+key] = before-during
+        for i,j in ((0,1),(3,2)):
+            metrics[f"saved_wall_{i}_{j}"] = arms[i]["wall"]-arms[j]["wall"]
+        return dict(captures={"prepare":c}, hz=HZ, arms=arms, metrics=metrics)
     modes = ("paired", "back_to_back", "serial", "early")
     metrics = dict(valid_bytes=56832, paired_sectors=111, separate_sectors=112)
     for i, mode in enumerate(modes):
@@ -311,7 +332,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control,
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
-                "rate": lambda: control("rate")}
+                "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True)}
     parser.add_argument("which", choices=handlers)
     args = parser.parse_args()
     print(json.dumps(handlers[args.which](), indent=2))
