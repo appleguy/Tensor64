@@ -12,6 +12,8 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-router": "bd168501b917592fe2b770033b431591a9b0481ea58311ee409719cb20216cfa",
+    "sync-direct": "b68a056515d76d10f5b24ae3d3ac4cad18d2661c561f268933695ce760512c13",
     "sync-bound": "29f4674b778d154a258995be67bebef9c70d1f3af9ea86281a2172b993df2826",
     "sync-landing": "88581189518bdccdf1efc581b3cba0d8b0eb59a96d5d59d1267bec3ccb43f482",
     "sync-lease": "70d8cf45f69466dc8119ec2292bc4eb477c7c60ba01601fdfb77548c61d4f81f",
@@ -457,15 +459,31 @@ def bound_arm(run):
     stats = dict(**parts,wall=run["end"],execute=run["end"]-run["bind"],
                  without_copy=run["end"]-parts["copy_writeback"],
                  prepares=1,projects=len(ops),drains=len(drains),pi_bytes=0,
-                 sd_bytes=0,copy_bytes=len(ops)*28672,lookups=run["checks"])
+                 sd_bytes=0,copy_bytes=0 if run.get("direct") else len(ops)*28672,lookups=run["checks"])
+    if "direct" in run:
+        stats["acquire"] = parts.pop("copy_writeback")
+        parts["acquire"] = stats["acquire"]
+        del stats["copy_writeback"],stats["without_copy"]
+    return dict(wall=run["end"],foreground=parts,stats=stats)
+
+
+def router_arm(run):
+    parts = dict(route=run["route"],project=run["project"]-run["route"],
+                 drain=run["end"]-run["project"])
+    if min(parts.values())<0 or sum(run["sp"].values())>parts["route"]:
+        raise ValueError("router brackets overlap")
+    stats = dict(**parts,wall=run["end"],pi_bytes=0,sd_bytes=0,
+                 **{"router_"+k:v for k,v in run["sp"].items()})
     return dict(wall=run["end"],foreground=parts,stats=stats)
 
 
 def fanout(name):
     c = capture(name)
     account_arm = landing_arm if name in ("sync-landing","sync-lease") else fanout_arm
-    if name=="sync-bound":
+    if name in ("sync-bound","sync-direct"):
         account_arm = bound_arm
+    if name=="sync-router":
+        account_arm = router_arm
     arms = [account_arm(r) for r in c["result"]["runs"]]
     metrics = {}
     for key in arms[0]["stats"]:
@@ -474,7 +492,16 @@ def fanout(name):
         metrics["saved_"+key] = metrics["base_"+key]-metrics["variant_"+key]
     for a,b in ((0,1),(3,2)):
         metrics[f"saved_wall_{a}_{b}"] = arms[a]["wall"]-arms[b]["wall"]
-    if name=="sync-bound":
+    if name=="sync-router":
+        pack=c["result"]["pack"]
+        metrics.update(pack_once=pack["count"],source_bytes=pack["source"],packed_bytes=pack["packed"],
+                       saved_first=metrics["saved_wall"]-pack["count"])
+        if metrics["saved_wall"]>0:
+            metrics["break_even_uses"]=pack["count"]/metrics["saved_wall"]
+        return dict(captures={name:c},hz=HZ,arms=arms,metrics=metrics,
+                    unknown=["SP active cycles within wait", "cache and bus contention",
+                             "selection, softmax and live router error outside fixture"])
+    if name in ("sync-bound","sync-direct"):
         return dict(captures={name:c},hz=HZ,arms=arms,metrics=metrics,
                     unknown=["SP vs CPU time inside projection", "cache and bus contention",
                              "down arithmetic, route selection and transport outside fixture"])
@@ -808,6 +835,8 @@ if __name__ == "__main__":
                 "sync-fold": lambda: fanout("sync-fold"),
                 "sync-landing": lambda: fanout("sync-landing"),
                 "sync-bound": lambda: fanout("sync-bound"),
+                "sync-router": lambda: fanout("sync-router"),
+                "sync-direct": lambda: fanout("sync-direct"),
                 "sync-lease": lambda: fanout("sync-lease"),
                 "sync-reacquire": lambda: fanout("sync-reacquire"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,

@@ -21,6 +21,24 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_router_switch_does_not_add_nested_phases(self):
+        run = dict(route=29,project=51,end=54,sp=dict(prep=7,wait=11))
+        arm = score.router_arm(run)
+        self.assertEqual(sum(arm["foreground"].values()),54)
+        self.assertEqual(arm["stats"]["project"],22)
+        self.assertEqual(arm["stats"]["router_wait"],11)
+        with self.assertRaises(ValueError):
+            score.router_arm(dict(run,route=17))
+
+    def test_direct_no_copy_still_charges_ready_interval(self):
+        run = dict(prepare=4,bind=9,checks=128,end=60,direct=1,
+                   ops=[dict(copy=17,ready=19,enter=28,leave=45,release=47)],
+                   drains=[dict(begin=48,halt=53,down=55)])
+        arm = score.bound_arm(run)
+        self.assertEqual(sum(arm["foreground"].values()),60)
+        self.assertEqual(arm["stats"]["acquire"],2)
+        self.assertEqual(arm["stats"]["copy_bytes"],0)
+
     def test_live_bind_charges_copy_with_no_payload_pi(self):
         run = dict(prepare=4,bind=9,checks=128,end=60,
                    ops=[dict(copy=17,ready=27,enter=28,leave=45,release=47)],
