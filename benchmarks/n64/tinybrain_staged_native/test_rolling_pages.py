@@ -27,6 +27,40 @@ def policy(end=0x107c0004):
 
 
 class TestPages(unittest.TestCase):
+    def test_solver_and_scout_can_lose_every_standard_page(self):
+        import json
+        from cart_pages_v6 import bounds, candidates, page_spans, place_requests
+        spec = json.loads((HERE/"development/v6/tinybrain-search.json").read_text())["rolling_domain"]
+        spec["grants"] = guarded(OUTSIDE)
+        result, seed = candidates(policy(),spec,())
+        self.assertTrue(result.complete)
+        self.assertEqual(len(result.layouts),24)
+        self.assertCountEqual(seed,OUTSIDE)
+        for row in result.layouts:
+            page_spans(policy(),row.pages,bounds(spec))
+        group = {"requests":[{"cart":p} for p in BASE],
+                 "actions":[(i,"USE",i,0) for i in range(4)]}
+        place_requests({"experts.0.bypass":group},seed)
+        self.assertEqual(tuple(r["cart"] for r in group["requests"]),seed)
+        with self.assertRaisesRegex(ValueError,"outside available space"):
+            candidates(policy(),spec,(),control=True)
+        spec["reservations"].append(guarded(OUTSIDE)[0])
+        with self.assertRaisesRegex(ValueError,"no guarded layout"):
+            candidates(policy(),spec,())
+
+    def test_controller_and_search_share_bank_and_native_boundaries(self):
+        import json
+        from cart_pages_v6 import bounds, candidates, page_spans
+        spec = json.loads((HERE/"development/v6/tinybrain-search.json").read_text())["rolling_domain"]
+        spec.update(grants=[(0x12ff0000,0x13010000), (0x12000000,0x12020000),
+                            (0x13800000,0x13900000)],reservations=[])
+        ranked,_ = candidates(policy(),spec,())
+        self.assertTrue(ranked.complete)
+        self.assertTrue(any(0x13000000 <= p for l in ranked.layouts for p in l.pages))
+        for layout in ranked.layouts:
+            page_spans(policy(),layout.pages,bounds(spec))
+            self.assertTrue(all(p<0x13800000 for p in layout.pages))
+
     def test_ranges(self):
         self.assertEqual(lower_pages(HEADER, policy()), (HEADER, *check_cart(HEADER, policy())))
         for pages in (BASE, ALT):

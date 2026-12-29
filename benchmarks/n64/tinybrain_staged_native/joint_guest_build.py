@@ -396,9 +396,11 @@ def main(*, source_passes=(), link_checks=()):
             if args.scout_pages:
                 if not args.mixed_link_scout:
                     parser.error("page sizing requires a scout")
-                from cart_pages_v6 import bounds
-                domain = bounds(json.loads(args.scout_pages.read_text())["rolling_domain"])
-                addresses = [a+4 for a,b in roll.check_cart(controller,cfg["placement"])[0]]
+                from cart_pages_v6 import bounds, candidates, place_requests
+                spec = json.loads(args.scout_pages.read_text())["rolling_domain"]
+                domain = bounds(spec)
+                _,addresses = candidates(cfg["placement"],spec,(),addresses)
+                place_requests({g["id"]:g for g in schedule.get("groups",())},addresses)
             controller, pages, descriptors = roll.lower_pages(controller, cfg["placement"], addresses, **domain)
             print("LIST PI link candidates", (pages, descriptors))
             if args.whole_schedule:

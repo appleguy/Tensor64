@@ -118,14 +118,37 @@ def _ranges(rows, name):
         yield tuple(pair)
 
 
+def rolling_space(placement, *, grants=DEFAULT_GRANTS, reservations=()):
+    """Intersect caller grants with the device map used for expert placement.
+
+    Split at banks and both native guard words. Whole pages may use the
+    drained native landing but may never straddle either end of it.
+    """
+    from planned_resident_build import CART, WINDOWS
+    grants = tuple(_ranges(grants, "grant"))
+    if any(a < CART or b > CART+0x4000000 for a,b in grants):
+        raise ValueError("rolling grant outside cartridge SDRAM")
+    device = (DEDICATED,) + tuple((CART+a, CART+b) for a,b in WINDOWS)
+    free = []
+    for lo,hi in grants:
+        for left,right in device:
+            start,stop = max(lo,left),min(hi,right)
+            while start < stop:
+                end = min(stop, ((start >> 24)+1) << 24)
+                free.append((start,end))
+                start = end
+    excluded = (tuple(_ranges(reservations, "reservation")) +
+                tuple(s.allocation for s in placement.slots) +
+                ((NATIVE[0]-4,NATIVE[0]),(NATIVE[1],NATIVE[1]+4)))
+    return free, excluded
+
+
 def lower_pages(controller, placement, rolling_pages=None, *, grants=DEFAULT_GRANTS, reservations=()):
     """Bind four guarded PI pages within the caller's windows and outside reservations.
 
     Grants include the guards. Reservations further restrict rolling placement.
     Native scratch may reuse an entire guarded page after a drained prefix.
     """
-    from planned_resident_build import CART, WINDOWS
-
     stock, descriptors = check_cart(controller, placement)
     standard = tuple(lo+4 for lo, _ in stock)
     if standard != (0x12000800, 0x12008800, 0x12010800, 0x12018800) or any(
@@ -135,17 +158,11 @@ def lower_pages(controller, placement, rolling_pages=None, *, grants=DEFAULT_GRA
     if (not isinstance(pages, (list, tuple)) or len(pages) != 4 or
             any(type(p) is not int or p % 2048 for p in pages)):
         raise ValueError("expected four 2048-byte aligned rolling PI addresses")
-    grants = tuple(_ranges(grants, "grant"))
-    if any(a < CART or b > CART+0x4000000 for a,b in grants):
-        raise ValueError("rolling grant outside cartridge SDRAM")
-    excluded = tuple(_ranges(reservations, "reservation")) + tuple(s.allocation for s in placement.slots)
-    # The existing expert windows omit boot, head, QKVO and USB/save. Keep
-    # dedicated scratch separate even if a supplied grant spans a boundary.
-    allowed = (DEDICATED,) + tuple((CART+a, CART+b) for a,b in WINDOWS)
+    allowed, excluded = rolling_space(placement, grants=grants, reservations=reservations)
     intervals = [(p-4, p+0x7004) for p in pages]
     overlay = []
     for i, (lo, hi) in enumerate(intervals):
-        if not all(any(a <= lo and hi <= b for a,b in ranges) for ranges in (allowed, grants)):
+        if not any(a <= lo and hi <= b for a,b in allowed):
             raise ValueError("guarded rolling page outside a single allowed grant")
         if lo >> 24 != (hi-1) >> 24:
             raise ValueError("guarded rolling page crosses a bank")

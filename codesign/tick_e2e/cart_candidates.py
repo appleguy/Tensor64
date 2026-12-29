@@ -74,7 +74,7 @@ def rank_layouts(
     excluded: Iterable[Interval],
     shapes: Sequence[PageShape],
     bank_for: Callable[[int], Hashable],
-    original: Sequence[int],
+    original: Sequence[int] | None = None,
     max_nodes: int = 20_000,
     bank_bytes: int | None = None,
 ) -> LayoutSearch:
@@ -84,7 +84,7 @@ def rank_layouts(
     remove bytes from those grants. Consecutive shapes specify logical page IDs.
     Each attempted aligned placement costs a search node, including candidates
     rejected for overlap. A capped search ranks only its explored layouts, and
-    always includes the legal original. Controller eligibility and modeled
+    includes the legal original if supplied. Controller eligibility and modeled
     makespan are separate caller constraints.
 
     With bank_bytes, enumerate bank sequences, not all byte permutations.
@@ -94,8 +94,8 @@ def rank_layouts(
     """
     groups = tuple(groups)
     shapes = tuple(shapes)
-    original = tuple(original)
-    if not shapes or len(shapes) != len(original):
+    original = None if original is None else tuple(original)
+    if not shapes or (original is not None and len(shapes) != len(original)):
         raise ValueError("logical page shapes and original layout must have the same positive length")
     if type(max_nodes) is not int or max_nodes < 1:
         raise ValueError("positive search node limit required")
@@ -107,7 +107,7 @@ def rank_layouts(
             raise ValueError("split grants at bank boundaries before reducing layouts")
 
     initial = []
-    for page, shape in zip(original, shapes, strict=True):
+    for page, shape in zip(original or (), shapes):
         if type(page) is not int or page < 0 or page % shape.alignment:
             raise ValueError("original page start violates alignment")
         span = shape.guarded(page)
@@ -161,7 +161,8 @@ def rank_layouts(
                     break
         return True
 
-    publish(original)
+    if original is not None:
+        publish(original)
     complete = visit((), ())
     ranked = tuple(sorted(layouts.values(), key=lambda row: (row.score.tie_break, row.pages)))
     return LayoutSearch(ranked, nodes, complete)

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from codesign.tick_e2e.cart_pending import score_pending
 from codesign.tick_e2e.cart_candidates import PageShape, rank_layouts
-from joint_ring_v8 import lower_pages
+from joint_ring_v8 import lower_pages, rolling_space
 from joint_placement_v8 import load as placement
 
 
@@ -39,6 +39,30 @@ def bind_wave(w, windows):
                    ring=replace(w.ring,aperture=aperture))
 
 
+def candidates(plan, domain, groups, previous=None, *, control=False):
+    """Use a previous layout as a hint only while its guards are still free."""
+    shape = PageShape(**domain["shape"])
+    stock = page_spans(plan,None)
+    incumbent = tuple(a for a,b in stock) if previous is None else tuple(previous)
+    if (domain["bank_bytes"] != 1 << 24 or shape.guard_before != 4 or shape.guard_after != 4
+            or shape.alignment != 2048 or any(hi-lo != shape.payload_bytes for lo,hi in stock)):
+        raise ValueError("image and planner disagree on rolling geometry")
+    free,excluded = rolling_space(plan,**bounds(domain))
+    if not control:
+        for address in incumbent:
+            lo,hi = shape.guarded(address)
+            if (not any(a <= lo and hi <= b for a,b in free) or
+                    any(lo < b and a < hi for a,b in excluded)):
+                incumbent = None
+                break
+    ranked = rank_layouts(groups, free=free,
+                          excluded=excluded, shapes=(shape,)*len(stock), bank_for=bank,
+                          original=incumbent, bank_bytes=domain["bank_bytes"])
+    if not ranked.layouts:
+        raise ValueError("no guarded layout fits" if ranked.complete else "page search budget exhausted")
+    return ranked,incumbent or ranked.layouts[0].pages
+
+
 def domains(policy, spec, schedule, token, waves, choices, initial, path, description):
     """Cross feasible RAM layouts with eligible controller mappings."""
     if policy not in ("control","solve"):
@@ -48,16 +72,8 @@ def domains(policy, spec, schedule, token, waves, choices, initial, path, descri
     groups = {g["id"]:g for g in schedule["groups"]}
     plan = placement(path,description=description)
     domain = spec["rolling_domain"]
-    shape = PageShape(**domain["shape"])
-    stock = page_spans(plan,None)
-    incumbent = tuple(schedule.get("rolling_pages",[a for a,b in stock]))
-    if (domain["bank_bytes"] != 1 << 24 or shape.guard_before != 4 or shape.guard_after != 4
-            or shape.alignment != 2048 or any(hi-lo != shape.payload_bytes for lo,hi in stock)):
-        raise ValueError("image and planner disagree on rolling geometry")
-    excluded = [*domain["reservations"], *(s.allocation for s in plan.slots)]
-    ranked = rank_layouts((groups[name] for name in order), free=domain["grants"],
-                          excluded=excluded, shapes=(shape,)*len(stock), bank_for=bank,
-                          original=incumbent, bank_bytes=domain["bank_bytes"])
+    ranked,incumbent = candidates(plan,domain,(groups[name] for name in order),
+                                  schedule.get("rolling_pages"),control=policy=="control")
     scores = {r.pages:r.score for r in ranked.layouts if policy == "solve" or r.pages == incumbent}
     windows = {pages:page_spans(plan,pages,bounds(domain)) for pages in scores}
     # A bank match is exposure, not a measured delay. Rank it only after
@@ -72,13 +88,17 @@ def domains(policy, spec, schedule, token, waves, choices, initial, path, descri
     return combined,option(initial,incumbent),windows,scores,order,ranked.complete
 
 
-def bind_groups(groups, pages, order, expected):
+def place_requests(groups, pages):
     """Update every template, including expert shapes absent from this route."""
     for name,group in groups.items():
         if name.endswith(".bypass"):
             for i,op,page,_ in group["actions"]:
                 if op == "USE":
                     group["requests"][i]["cart"] = pages[page]
+
+
+def bind_groups(groups, pages, order, expected):
+    place_requests(groups, pages)
     actual = score_pending((groups[name] for name in order),pages,bank)
     if asdict(actual) != expected:
         raise ValueError("compiled issue order changed rolling exposure")
