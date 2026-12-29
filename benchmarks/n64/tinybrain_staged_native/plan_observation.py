@@ -94,9 +94,21 @@ def _join(lines, events, decode, dense, experts):
     return result
 
 
-def validate(lines, *, physical=True, rom_zhash):
+BANK_ROMS = {
+    "tinybrain-joint-whole-v6-bank2": "8b5fe5de6f1dfa39b0761e4d6e64492a6e5a4a0543c436f61795439a7970475e",
+    "tinybrain-joint-whole-v6-bank3": "a616d5e8caa8aabd4efb69bd4b2ce3440d3ce8254629a163364178519e4bf048",
+}
+
+
+def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
-    if rom_zhash not in ROLLING_EARLY:
+    if fixture in BANK_ROMS:
+        if rom_zhash != BANK_ROMS[fixture]:
+            raise ValueError("bank fixture and linked ROM disagree")
+        early_pi, offset = True, 0
+    elif rom_zhash in ROLLING_EARLY:
+        early_pi, offset = ROLLING_EARLY[rom_zhash], 0x700
+    else:
         raise ValueError("TBDS observation requires the observed ROM")
     try:
         from tinybrain_joint_whole_v6_log import _split
@@ -107,7 +119,7 @@ def validate(lines, *, physical=True, rom_zhash):
     # These counts apply to this link only. Tests derive them from the selected
     # schedule and verify the streaming decoder against generic reconcile().
     return _join(lines, 17, lambda rows: _split(
-        rows, physical, rom_zhash, early_pi=ROLLING_EARLY[rom_zhash]),
+        rows, physical, rom_zhash, early_pi=early_pi, offset=offset),
                  (692, 581), dict.fromkeys(range(12), (28, 24)))
 
 

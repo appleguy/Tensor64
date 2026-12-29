@@ -52,6 +52,15 @@ class Observation(unittest.TestCase):
         active = "\n".join(rows) + "\n"
         result = observe.validate(active, rom_zhash=observe.LOOKAHEAD_ROM)
         self.assertEqual(result["phases"][1]["rpi"]["early"], 26 * 118)
+        for fixture, pin in observe.BANK_ROMS.items():
+            with self.subTest(fixture=fixture):
+                bank = observe.validate(active, rom_zhash=pin, fixture=fixture)
+                self.assertEqual(bank, dict(result, rom_zhash=pin, offset=0))
+                other, = set(observe.BANK_ROMS.values()) - {pin}
+                with self.assertRaises(ValueError):
+                    observe.validate(active, rom_zhash=other, fixture=fixture)
+                with self.assertRaises(ValueError):
+                    observe.validate(serial, rom_zhash=pin, fixture=fixture)
         for pin in (observe.QI_ROM, observe.SD_ROM, observe.BOTH_ROM):
             with self.subTest(pin=pin):
                 self.assertEqual(observe.validate(active, rom_zhash=pin), dict(result, rom_zhash=pin))

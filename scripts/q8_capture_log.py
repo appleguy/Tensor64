@@ -449,7 +449,9 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        JOINT_WHOLE_V6_LOOKAHEAD_FIXTURE,
                                        JOINT_WHOLE_V6_QI_FIXTURE,
                                        JOINT_WHOLE_V6_SD_FIXTURE,
-                                       JOINT_WHOLE_V6_BOTH_FIXTURE)
+                                       JOINT_WHOLE_V6_BOTH_FIXTURE,
+                                       "tinybrain-joint-whole-v6-bank2",
+                                       "tinybrain-joint-whole-v6-bank3")
 JOINT_WHOLE_V6_FIXTURES = (JOINT_WHOLE_V6_FIXTURE, JOINT_WHOLE_V6_COLD_FIXTURE,
                            JOINT_WHOLE_V6_STRICT_FIXTURE)
 JOINT_STAGE_AUX_TAGS = (JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
@@ -780,7 +782,7 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     if fixture in JOINT_WHOLE_V6_OBSERVATION_FIXTURES:
         validate = _validator("tinybrain_plan_observation_log",
                               "tinybrain_staged_native/plan_observation.py")
-        return validate(relevant, physical=physical, rom_zhash=rom_zhash)
+        return validate(relevant, physical=physical, rom_zhash=rom_zhash, fixture=fixture)
     if fixture in (JOINT_WHOLE_V6_SPLIT_FIXTURE, JOINT_WHOLE_V6_REBOUND_FIXTURE):
         entry = "validate_rebound" if fixture == JOINT_WHOLE_V6_REBOUND_FIXTURE else "validate_split"
         validate = _validator("tinybrain_joint_whole_v6_log",
