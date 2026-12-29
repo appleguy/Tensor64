@@ -1,5 +1,6 @@
 """One answer-only pass on screened short English turns from a lean checkpoint."""
 import argparse
+from dataclasses import replace
 import json
 import math
 from pathlib import Path
@@ -191,6 +192,8 @@ def main():
                         help="Use a 32768 checkpoint, checking its earlier 16384 result.json")
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--fanout", type=int, choices=(2, 3),
+                        help="Use this expert fanout for Flux 12/4 short QA2 from step 16384")
     parser.add_argument("--cool", action="store_true",
                         help="Require the Flux 12/4 parent cooled linearly to zero at 32768")
     mode = parser.add_mutually_exclusive_group()
@@ -199,6 +202,11 @@ def main():
     mode.add_argument("--uniform", action="store_true",
                       help="Sample 2596 complete turns without replacement at the short update budget")
     args = parser.parse_args()
+    if args.fanout is not None and (
+        (args.host, args.arm) != ("flux", "h12kv4")
+        or args.prior_result is not None or not args.short
+    ):
+        parser.error("--fanout requires --short and the Flux h12kv4 16384 parent")
     if args.cool and (args.prior_result is None or (args.host, args.arm) != ("flux", "h12kv4")):
         parser.error("--cool requires Flux h12kv4 and --prior-result")
     if args.root.exists():
@@ -235,6 +243,9 @@ def main():
     else:
         identity = parent_identity(lean, state, cfg, args.host, args.arm, json.loads(report),
                                    reference, args.prior_result, base.checked, cool=args.cool)
+    if args.fanout is not None:
+        cfg = replace(cfg, top=args.fanout)
+        recipe["fanout"] = cfg.top
     with torch.device("meta" if args.preflight else "cpu"):
         net = scorer.model_for_scoring(ref, cfg, False)
     net.load_state_dict(state["model"], strict=True, assign=args.preflight)
