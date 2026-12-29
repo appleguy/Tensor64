@@ -121,9 +121,12 @@ def main():
     parser.add_argument("--step", type=int, choices=(16384, 32768), default=16384)
     parser.add_argument("--parent", type=Path, help="Matched 16384 result.json for a continuation")
     parser.add_argument("--reply-trainer", type=Path, help="Pinned layout-specific QA2 trainer for reply.pt")
+    parser.add_argument("--short-reply", action="store_true", help="Use the 325-update QA2 short-answer checkpoint")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
+    if args.short_reply and not args.reply_trainer:
+        parser.error("--short-reply requires --reply-trainer")
     if args.reply_trainer:
         if (args.host != "flux" or args.arm not in ("haidass", "h12kv4")
                 or args.step != 16384 or args.parent is None):
@@ -177,6 +180,7 @@ def main():
         for kind in KINDS:
             assert not torch.equal(probe, codec.roundtrip(probe, kind))
         print(json.dumps(dict(arm=args.arm, step=args.step, prompts=len(prompts), context=128, targets=native["targets"],
+                              reply_updates=identity.get("reply_updates"),
                               attention_matrices=len(attention), ffn_matrices=len(ffn),
                               body_compact_bytes=body_bytes)))
         return
