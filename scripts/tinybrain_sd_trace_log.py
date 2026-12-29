@@ -11,7 +11,7 @@ PREFIX = "TBTR,"
 END_PREFIX = "TBTR,END,"
 HZ = 46_875_000
 EVENTS = ("sd_lo", "sd_hi", "sd_result", "pi_lo", "pi_hi", "pi_idle", "pi_join",
-          "use_lo", "use_hi")
+          "use_lo", "use_hi", "last_use")
 MASK = (1 << len(EVENTS)) - 1
 EDGES = ("local", "matrix", "expert")
 IDENTITY = ("lba", "sectors", "cart", "dram", "edge")
@@ -73,9 +73,10 @@ def _ownership(requests, check):
     carries = dict.fromkeys(EDGES, 0)
     cart_release = {}
     prev = None
+    live_landings = []
     for req in requests:
         t = req["ticks"]
-        if t["sd_lo"] < check["lo"] or t["use_hi"] > check["hi"]:
+        if t["sd_lo"] < check["lo"] or t["last_use"] > check["hi"]:
             raise ValueError("TBTR request outside arm")
         if t["sd_lo"] < cart_release.get(req["cart"], 0):
             raise ValueError("TBTR cart source reused before PI handback")
@@ -88,10 +89,11 @@ def _ownership(requests, check):
                 raise ValueError("TBTR concurrent ownership violation")
             if t["sd_hi"] < p["use_hi"]:
                 carries[EDGES[req["edge"]]] += 1
-            if (t["pi_lo"] < p["use_hi"]
-                    and req["dram"] < prev["dram"] + prev["sectors"] * 512
-                    and prev["dram"] < req["dram"] + req["sectors"] * 512):
-                raise ValueError("TBTR PI landing overlaps a live payload")
+        live_landings = [r for r in live_landings if r["ticks"]["last_use"] > t["pi_lo"]]
+        if any(req["dram"] < r["dram"] + r["sectors"] * 512
+               and r["dram"] < req["dram"] + req["sectors"] * 512 for r in live_landings):
+            raise ValueError("TBTR PI landing overlaps a live payload")
+        live_landings.append(req)
         prev = req
     if any(check[key] != count or check["arm"] == 0 and count
            for key, count in carries.items()):

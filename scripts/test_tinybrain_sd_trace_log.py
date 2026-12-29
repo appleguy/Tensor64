@@ -18,8 +18,8 @@ def receipt():
             cart = 0x12000200 + (i % 2) * 0x20000
             dram = 0x200000 + (i % 2) * 0x20000
             yield (f"TBTR,REQ,arm={arm},id={i},lba={100+10*i},sectors=10,cart=0x{cart:08x},"
-                   f"dram=0x{dram:08x},edge={i},sd=0x00000000,pi=1,mask=511")
-            for kind, t in zip(EVENTS, ticks, strict=True):
+                   f"dram=0x{dram:08x},edge={i},sd=0x00000000,pi=1,mask=1023")
+            for kind, t in zip(EVENTS, (*ticks, ticks[-1] + (i == 0)), strict=True):
                 yield f"TBTR,EVENT,arm={arm},id={i},kind={kind},t={base+t}"
         yield (f"TBTR,CHECK,arm={arm},lo={base},hi={base+70},requests=3,"
                f"lost=0,local=0,matrix={arm},expert={arm},rc=0")
@@ -42,6 +42,7 @@ class TraceReceipt(unittest.TestCase):
             ("arm=1,lo=100,hi=170,requests=3,lost=0", "arm=1,lo=100,hi=170,requests=3,lost=1"),
             ("matrix=1,expert=1", "matrix=1,expert=0"),
             ("arm=1,id=2,kind=sd_lo,t=124", "arm=1,id=2,kind=sd_lo,t=103"),
+            ("id=0,kind=last_use,t=123", "id=0,kind=last_use,t=134"),
             ("restored=1,ok=1", "restored=0,ok=0"),
         ):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
