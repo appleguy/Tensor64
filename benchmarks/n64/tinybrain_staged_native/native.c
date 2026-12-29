@@ -8,6 +8,26 @@
 #include "v8_staged_file.h"
 #include "v8_image_c.h"
 
+#ifdef TB_NATIVE_DIRECT
+#define TAG "TBND"
+#define TARGET "tinybrain_staged_direct"
+#define BUILD "tbnd28"
+extern void *tbnd_buffer(size_t *);
+static uint64_t landed;
+static unsigned direct_calls;
+static void account_direct(void *context,void *dst,size_t bytes)
+{
+    (void)context;
+    (void)dst;
+    landed+=bytes;
+    ++direct_calls;
+    (void)get_ticks();
+}
+#else
+#define TAG "TBNV"
+#define TARGET "tinybrain_staged_native"
+#define BUILD "tbnv28"
+#endif
 static const int prompt[]={
     31899,4,25,3276,692,272,22436,17436,859,276,2529,764,272,
     16345,304,18330,2929,31957,25,7,25,5,25
@@ -38,6 +58,10 @@ static const struct v8_staged_file file={
 typedef struct {
     uint64_t tick, bytes;
     unsigned count;
+#ifdef TB_NATIVE_DIRECT
+    uint64_t landed;
+    unsigned directs;
+#endif
     struct v8_image_c c;
 } counter;
 static counter mark[4];
@@ -45,26 +69,34 @@ static counter mark[4];
 static void sample(unsigned i)
 {
     mark[i]=(counter){.tick=get_ticks(), .bytes=copied, .count=copies, .c=controller};
+#ifdef TB_NATIVE_DIRECT
+    mark[i].landed=landed;
+    mark[i].directs=direct_calls;
+#endif
 }
 #define DELTA(field) ((unsigned long long)(b->c.field-a->c.field))
 static void report(unsigned i)
 {
     const counter *a=mark+i,*b=a+1;
-    debugf("TBNV,PHASE,i=%u,ticks=%llu,calls=%u,sectors=%u,copies=%u,bytes=%llu\n",i,
+    debugf(TAG ",PHASE,i=%u,ticks=%llu,calls=%u,sectors=%u,copies=%u,bytes=%llu\n",i,
         (unsigned long long)(b->tick-a->tick),(unsigned)(b->c.calls-a->c.calls),(unsigned)(b->c.sectors-a->c.sectors),
         b->count-a->count,(unsigned long long)(b->bytes-a->bytes));
-    debugf("TBNV,RAIL,i=%u,select=%llu,sd=%llu,cache=%llu,arm=%llu,pi=%llu,join=%llu,restore=%llu\n",
+#ifdef TB_NATIVE_DIRECT
+    debugf(TAG ",DIRECT,i=%u,calls=%u,bytes=%llu\n",i,b->directs-a->directs,
+           (unsigned long long)(b->landed-a->landed));
+#endif
+    debugf(TAG ",RAIL,i=%u,select=%llu,sd=%llu,cache=%llu,arm=%llu,pi=%llu,join=%llu,restore=%llu\n",
         i,DELTA(select_ticks),DELTA(sd_ticks),DELTA(cache_ticks),DELTA(arm_ticks),
         DELTA(pi_ticks),DELTA(join_ticks),DELTA(restore_ticks));
 }
 int main(void)
 {
     t64_crash_recovery_install();
-    t64_status_init("tinybrain_staged_native","tbnv28");
+    t64_status_init(TARGET,BUILD);
     debug_init_isviewer();
     debug_init_usblog();
     if (!sc64aux_ready()) {
-        debugf("TBNV,NO_CART,issued=0\n");
+        debugf(TAG ",NO_CART,issued=0\n");
         for (;;) { sc64aux_poll(); wait_ms(1); }
     }
     *SP_STATUS=SP_WSTATUS_SET_HALT|SP_WSTATUS_CLEAR_INTR;
@@ -75,7 +107,13 @@ int main(void)
     bool bound=false;
     uint64_t begin=get_ticks();
     if (v8_image_c_begin(&controller)) bad=1;
+#ifdef TB_NATIVE_DIRECT
+    struct v8_staged_grant grant={.direct_ready=account_direct};
+    grant.base=tbnd_buffer(&grant.bytes);
+    if (!bad && !(bound=v8_staged_bind_direct(&file,&grant)==0)) bad=2;
+#else
     if (!bad && !(bound=v8_staged_bind(&file)==0)) bad=2;
+#endif
     sample(0);
     if (!bad && tb_init(v8_staged_read_at)) bad=3;
     if (!bad) tb_reset();
@@ -98,20 +136,20 @@ int main(void)
     for (unsigned j=0;j<16;++j)
         if (scratch.lo[j]!=0xa5a5a5a5u || scratch.hi[j]!=0xa5a5a5a5u) bad=8;
     uint64_t finish=get_ticks();
-    debugf("TBNV,MEDIA,build=tbnv28,lba=%u,n=%u,size=%u,flags=%u,c1=%u,init=%u,after=%u,aux=%u\n",
+    debugf(TAG ",MEDIA,build=" BUILD ",lba=%u,n=%u,size=%u,flags=%u,c1=%u,init=%u,after=%u,aux=%u\n",
         V8C_FIRST,V8C_COUNT,TB_GGUF_BYTES,(unsigned)controller.flags,(unsigned)controller.cfg_before,
         (unsigned)controller.cfg_init,(unsigned)controller.cfg_end,(unsigned)sc64aux_ready());
     for (unsigned j=0;j<3;++j) report(j);
-    debugf("TBNV,IDS,prefill=%d,input=%d,next=%d,setup=%llu,finish=%llu,total=%llu\n",first,first,next,
+    debugf(TAG ",IDS,prefill=%d,input=%d,next=%d,setup=%llu,finish=%llu,total=%llu\n",first,first,next,
         (unsigned long long)(mark[0].tick-begin),(unsigned long long)(finish-mark[3].tick),
         (unsigned long long)(finish-begin));
-    debugf("TBNV,STATE,calls=%u,stages=%u,arms=%u,restores=%u,mode=0x%08x,boot=0x%08x,quiesced=%u,error=%u\n",
+    debugf(TAG ",STATE,calls=%u,stages=%u,arms=%u,restores=%u,mode=0x%08x,boot=0x%08x,quiesced=%u,error=%u\n",
         (unsigned)controller.calls,(unsigned)controller.stages,(unsigned)controller.armed,
         (unsigned)controller.restored,(unsigned)controller.last_mode,
         (unsigned)v8c_tuple(),(unsigned)controller.quiesced,(unsigned)controller.failure);
-    if (bad) debugf("TBNV,FAIL,reason=%u,raw=%u\n",bad,(unsigned)controller.last_pi);
-    else debugf("TBNV,END,prompt=23,steps=1,bad=0,drain=1,release=1\n");
-    t64_status_idle(NULL,"tinybrain_staged_native","tbnv28",bad?"FAILED":"DONE");
+    if (bad) debugf(TAG ",FAIL,reason=%u,raw=%u\n",bad,(unsigned)controller.last_pi);
+    else debugf(TAG ",END,prompt=23,steps=1,bad=0,drain=1,release=1\n");
+    t64_status_idle(NULL,TARGET,BUILD,bad?"FAILED":"DONE");
     for (;;) { sc64aux_poll(); wait_ms(1); }
 }
 /* Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.24 */

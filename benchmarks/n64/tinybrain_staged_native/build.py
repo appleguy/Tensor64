@@ -32,16 +32,18 @@ def source(path):
     return re.sub(r'^#include "([^"]+)"$',include,body,flags=re.M)+"\n"
 
 
-def build():
+def build(*, direct=False):
     remote("mkdir","-p",MAC+"/build",directory=str(Path(MAC).parent))
     def mac(*args, **kwargs):
         remote(*args,directory=MAC,**kwargs)
     mac("test","!","-e",NAME+".z64")
     rules=(N64/"tinybrain_answer/Makefile").read_text().replace("tinybrain_answer",NAME)
-    rules=rules.replace("TinyBrain Native Answer","TinyBrain Staged Native")
+    rules=rules.replace("TinyBrain Native Answer","TinyBrain Direct" if direct else "TinyBrain Staged Native")
+    if direct:
+        rules=rules.replace("OBJECTS =", "CPPFLAGS += -DTB_NATIVE_DIRECT\nOBJECTS =", 1)
     rules=rules[:rules.index("OBJECTS =")] + """
 OBJECTS = $(addprefix build/,native.o v8_staged_file.o tinybrain.o vocab.o status.o sc64aux.o crash_recovery.o)
-build/tinybrain_staged_native.elf: $(OBJECTS)
+build/""" + NAME + """.elf: $(OBJECTS)
 .PHONY: $(OBJECTS)
 $(OBJECTS):
 	$(N64_CC) $(CPPFLAGS) $(N64_CFLAGS) -fstack-usage -pipe -x c -c - -o $@
@@ -60,17 +62,20 @@ $(OBJECTS):
     skip=[]
     for unit in inputs:
         obj="build/"+("status" if unit.name=="t64_status.c" else unit.stem)+".o"
-        make(obj,data=source(unit))
+        data=source(unit)
+        if direct and unit.name=="tinybrain.c":
+            data += (HERE/"direct_grant.inc").read_text()
+        make(obj,data=data)
         skip.extend(("-o",obj))
     make(*skip,NAME+".z64")
 
 
-def ares():
+def ares(tag="TBNV"):
     script=(N64/"v6_k3_stripe/ares.sh").read_text().replace(
         "/Volumes/NVM/T64-build/v6-k3-stripe-20261228",MAC).replace("v6_k3_stripe",NAME)
     script=script.replace("V6KV,END,mode=fallback,cases=12,errors=0,restored=1","TBNV,NO_CART,issued=0")
     script=script.replace("V6KV,END,","TBNV,NO_CART,").replace("V6KV,","TBNV,")
-    subprocess.run(["bash","-ec",script],check=True)
+    subprocess.run(["bash","-ec",script.replace("TBNV",tag)],check=True)
 
 
 if __name__=="__main__":
