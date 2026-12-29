@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 TARGET = "tinybrain_joint_guest"
 
 
-def variant(unit, data, *, abi, actions, grants, **cfg):
+def variant(unit, data, *, abi, actions, grants, placement=None, selector=None, replay_phases=4, **cfg):
     data = head.variant(unit, data, **cfg)
     if unit.name == "tinybrain.c":
         data = edit(data, "extern void da_begin(unsigned,unsigned,unsigned,unsigned,const void *);\n"
@@ -65,15 +65,29 @@ static bool aa_release(void *,const struct v8x_op *);
     data = data[:first]+consumer+"\n"+actions+"\n"+adapter+"\n"+runtime+"\n"+data[end:]
     data = edit(data, "        aa_report(end-1);\n        da_report(end-1);\n        hp_report(end-1);",
                 "        jv_report(end-1);")
-    return (data.replace("TBPH,", "TBJG,").replace('"TBPH"', '"TBJG"')
+    data = (data.replace("TBPH,", "TBJG,").replace('"TBPH"', '"TBJG"')
             .replace('"tbph28"', '"tbjg28"')
             .replace('"tinybrain_head_pi_active"', f'"{TARGET}"'))
+
+    if placement is not None:
+        from joint_placement_v8 import apply
+        return apply(data, placement, selector, replay_phases=replay_phases)
+    return data
 
 
 def configuration(args):
     args.head_mode = "active"
-    return dict(head.configuration(args), abi=args.abi.read_text(), actions=args.actions.read_text(),
-                grants=args.head_grants)
+    cfg = dict(head.configuration(args), abi=args.abi.read_text(), actions=args.actions.read_text(),
+               grants=args.head_grants)
+    if bool(args.placement) != bool(args.placement_policy):
+        raise ValueError("placement and placement-policy must be supplied together")
+    if args.placement:
+        from joint_placement_v8 import load
+        selector = args.placement_policy.read_text()
+        if "static inline void mr_choose(" not in selector:
+            raise ValueError("placement-policy lacks the producer selector")
+        cfg.update(placement=load(args.placement), selector=selector)
+    return cfg
 
 
 def options(parser):
@@ -81,6 +95,8 @@ def options(parser):
     parser.add_argument("--abi", type=Path, required=True)
     parser.add_argument("--actions", type=Path, required=True)
     parser.add_argument("--head-grants", type=int, choices=(1, 2), required=True)
+    parser.add_argument("--placement", type=Path)
+    parser.add_argument("--placement-policy", type=Path)
 
 
 def main():
@@ -92,7 +108,10 @@ def main():
         parser.error("build requires a fresh --output directly under " + head.down.ahead.BASE)
     try:
         adapt = partial(variant, **configuration(args))
-        build.MAC, build.NAME = str(args.output), TARGET
+        target = TARGET
+        if args.placement:
+            from joint_placement_v8 import TARGET as target
+        build.MAC, build.NAME = str(args.output), target
         build.build(mixed=True, adapt=adapt)
     except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"joint guest: {error}")

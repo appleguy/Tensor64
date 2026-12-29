@@ -64,7 +64,7 @@ static bool v8c_ahead_poll(struct v8_image_c *c) { (void)c; assert(false); retur
                        stubs+ready+adapter+fixture+head+output+main)
 
 
-def emitted_sd(native, feed):
+def emitted_sd(native, feed, phases=4, *, fault=True):
     mock = ahead.mock_source(native)
     # Keep the actual delayed command/status mock. The comparison below
     # records complete request keys instead of the earlier AHEAD pair probe.
@@ -119,6 +119,14 @@ static bool down(void *ctx,const struct v8x_batch *batch)
 #endif
 }
 """
+    if phases != 4:
+        body = edit(body, "phase<=4", f"phase<={phases}")
+        body = edit(body, "routes[23]", "routes[V8X_TILE]")
+        body = edit(body, "positions[23]", "positions[V8X_TILE]")
+        body = edit(body, "mr_report(4)", f"mr_report({phases})")
+        body = edit(body, "jv_report(4)", f"jv_report({phases})")
+    if not fault:
+        body = body[:body.index("    reset_mock(NORMAL);", body.index("SD_SUCCESS"))] + "#endif\n}\n"
     # Current operation remains physically joined while a next SD ticket can
     # read into cart. Gate SD uses original read callback; down uses the real
     # generated native reader with the bound per-band lookup fixture.
