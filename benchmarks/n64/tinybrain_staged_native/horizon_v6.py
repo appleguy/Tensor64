@@ -32,7 +32,7 @@ def attention_stages(timed,lane,nm,*,offsets=(0,704,1792),dirty=0):
     ordered=pv.av.catalog()
     score=json.loads((timed/"fixed-slots/JOINT-ATTENTION-SCORE.json").read_text())
     phase=score["serial"]["captures"]["joint-attention-serial"]["result"]["phases"][3]
-    prices=pv.av.prices(phase,ordered,pv.av.project_ticks(timed))
+    prices=pv.resident_attention_prices(phase,ordered,pv.av.project_ticks(timed),sample[-1])
     matrix=ordered[1]
     k=pv.av.wave(matrix,prices[len(q.requests):len(q.requests)+len(matrix)],spec.layouts[0][1])
     assert all(r.band.role=="k" for r in k.requests)
