@@ -72,6 +72,9 @@ static uint32_t n1_crcs(const int16_t *x, int n) { uint32_t c = ~0u; for (int i 
 #ifndef N1_TRACE
 #define N1_TRACE(name, crc) ((void)0)
 #endif
+#ifndef N1_ROUTE
+#define N1_ROUTE(layer, site, ids) ((void)0)
+#endif
 #ifndef N1_SITE
 #define N1_SITE(i) ((void)0)           /* core visit 0..N1_SITES-1; dense -2, -1, N1_SITES; whole-token values 99 */
 #endif
@@ -740,7 +743,7 @@ static void n1_choose(int16_t *ids, int16_t *mq, int L, int site, float *s) {
 #ifndef N1_RSP
     memcpy(n1_like, pick, N1_PICKS * sizeof *pick);
 #endif
-    N1_T1(1); N1_TRACE("route.ids", n1_crcs(ids, N1_TOPK)); N1_TRACE("route.mix", n1_crcs(mq, N1_TOPK));
+    N1_T1(1); N1_ROUTE(L, site, ids); N1_TRACE("route.ids", n1_crcs(ids, N1_TOPK)); N1_TRACE("route.mix", n1_crcs(mq, N1_TOPK));
 }
 /* ---- one core visit, in place. kv: this visit's 128-entry cache.
  * The order of the products keeps the RSP busy: whatever does not depend on the main chain runs while the CPU prepares the chain's next operand */

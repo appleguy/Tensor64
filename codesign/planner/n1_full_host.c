@@ -13,6 +13,10 @@
 static int live_site;
 static unsigned position;
 static void traced(const char *name, uint32_t crc);
+#ifdef N1_LIVE_ROUTES
+static void live_route(int layer, int site, const int16_t *ids);
+#define N1_ROUTE(layer, site, ids) live_route(layer, site, ids)
+#endif
 #define N1_TOKEN
 #define N1_SITE(i) (live_site=(i))
 #define N1_TRACE(name, crc) traced(name, crc)
@@ -23,6 +27,10 @@ static size_t rows_bytes;
 #ifndef N1_FULL_HOST
 static const uint8_t *cart;
 static size_t cart_bytes;
+#endif
+
+#ifdef N1_LIVE_ROUTES
+#include "n1_live_host.c"
 #endif
 
 #ifdef N1_FULL_HOST
@@ -117,6 +125,10 @@ static void traced(const char *name, uint32_t crc)
         rank=0;
     }
 #endif
+#ifdef N1_LIVE_ROUTES
+    if (!strcmp(name,"out") && live_site>=0 && live_site<N1_SITES)
+        live_visit_end();
+#endif
     printf("X,%u,%d,%s,%08" PRIx32 "\n",position,live_site,name,crc);
 }
 
@@ -124,6 +136,8 @@ static void n1_read(void *dst, uint32_t source, uint32_t bytes)
 {
 #ifdef N1_FULL_HOST
     read_bound(dst,source,bytes);
+#elif defined(N1_LIVE_ROUTES)
+    live_cart(dst,source,bytes);
 #else
     assert(source<=cart_bytes && bytes<=cart_bytes-source);
     memcpy(dst,cart+source,bytes);
@@ -205,6 +219,8 @@ static void n1_row(uint8_t *dst, uint32_t row)
     assert(source<=rows_bytes && N1_ROW_BYTES<=rows_bytes-source);
 #ifdef N1_FULL_HOST
     read_row_bound(dst,row,source);
+#elif defined(N1_LIVE_ROUTES)
+    live_row(dst,row,source);
 #else
     memcpy(dst,rows+source,N1_ROW_BYTES);
 #endif
@@ -249,6 +265,10 @@ int main(int argc, char **argv)
 #else
     cart_bytes=input_cart_bytes;
 #endif
+#ifdef N1_LIVE_ROUTES
+    live_require(cart_bytes==LIVE_CART_BYTES && rows_bytes==LIVE_ROW_FILE_BYTES,
+                 "wrong image extent");
+#endif
     static n1_state state;
     static n1_kvb kv[N1_WIN/16*N1_KVN];
     static float logits[2048] N1_A16;
@@ -260,9 +280,15 @@ int main(int argc, char **argv)
 #ifdef N1_FULL_HOST
         assert(id==tokens[position]);
 #endif
+#ifdef N1_LIVE_ROUTES
+        live_next_site=0;
+#endif
         live_site=99;
         int next=n1_step(&state,(int)id,logits);
         assert(!n1_err);
+#ifdef N1_LIVE_ROUTES
+        live_require(live_next_site==N1_SITES && live_rank==N1_TOPK,"unfinished route visits");
+#endif
         printf("T,%u,%d,%08" PRIx32 "\n",position,next,n1_crcf(logits,2048));
         printf("Y,%u",position);
         for (unsigned i=0;i<2048;++i) {
