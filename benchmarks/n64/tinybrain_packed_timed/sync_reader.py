@@ -29,6 +29,7 @@ dep.END = TAG+f",END,cases={count},runs={8 if TRIM else 4},bad=0,drain=1"
 LOOKUP = Path("/Volumes/sNVM/agent-work/v8_lookup_generated.h")
 LOOKUP_ID = "a252c6b17340ad5032a066a5769344b7724c0efa47ef9baab6a6352afc5955f0"
 BAND_PIN = "69ebbe8ee"
+GATE_PIN = "07ffca77d709855f88a267441a9991d4c2a6ea31"
 GATE_ID = "df0bb1bad6b7f0e4cc06d42c723ae741fc818326067ba9db9dc8a159dc3d1dba"
 
 
@@ -98,8 +99,8 @@ def fixture(base, host):
         src += whole[whole.index("static void activate("):whole.index("/* Independent native-row")]
         body = replace(body, "/* EXPERT */", (HERE/"sync_expert.inc").read_text())
     if role == "gate" or CHAIN:
-        # The pre-integration helper is still under review by Console.
-        gate = (HERE.parent/"tinybrain/v8_gate_path.h").read_text()
+        # Published after the captures, byte-identical to the measured helper.
+        gate = original(GATE_PIN,"v8_gate_path.h")
         if subprocess.check_output(["zhash","-"], input=gate, text=True).split()[0] != GATE_ID:
             raise ValueError("use the measured gate helper")
         gate = replace(gate, '#include "v8_band_reader.h"', "")
