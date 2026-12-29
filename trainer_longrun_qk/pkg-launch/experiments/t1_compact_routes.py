@@ -45,9 +45,15 @@ def candidate_layout(table):
                 embedding=dict(tiles_per_row=3, tile_bytes=tile, shared_with="head"))
 
 
-def short_weights(child, parent, saved, arm="short", fanout=4):
+def profile_widths(profile):
+    return {"early4": [4]*6 + [2]*6, "late4": [2]*6 + [4]*6}[profile]
+
+
+def short_weights(child, parent, saved, arm="short", fanout=4, profile=None):
     recipe = child["adaptation"]
     expected = dict(saved["adaptation"])
+    if profile:
+        expected.update(profile=profile, layer_fanout=profile_widths(profile))
     if fanout != 4:
         expected["fanout"] = fanout
         if arm == "short-kd":
@@ -62,9 +68,12 @@ def short_weights(child, parent, saved, arm="short", fanout=4):
 class Routes:
     """Record the actual top-k argument consumed by each expert module."""
 
-    def __init__(self, prompts, cached=False, fanout=4):
+    def __init__(self, prompts, cached=False, fanout=4, profile=None):
         self.cached = cached
         self.fanout = fanout
+        self.widths = profile_widths(profile) if profile else [fanout] * 12
+        if sum(self.widths) != 12*fanout or (profile and not cached):
+            raise ValueError("Layer profile requires matched-budget cached scoring")
         self.decisions = {}
         self.names = {tuple(ids): name for name, ids in prompts.items()}
         if len(self.names) != len(prompts):
@@ -86,13 +95,19 @@ class Routes:
         n, p = len(rows), len(rows[0]) - before
         if set(self.layers) != set(range(12)):
             raise ValueError("Missing expert call")
-        ranks = torch.stack([self.layers[i] for i in range(12)], dim=1)
-        self.layers.clear()
-        if ranks.shape != (n*p, 12, self.fanout):
+        if any(self.layers[i].shape != (n*p, k) for i,k in enumerate(self.widths)):
             raise ValueError("Unexpected top-k tensor")
-        ranks = ranks.reshape(n, p, 12, self.fanout).cpu()
+        ranks = torch.cat([self.layers[i] for i in range(12)], dim=1).view(n,p,-1).cpu()
+        self.layers.clear()
         if ranks.min() < 0 or ranks.max() >= 24:
             raise ValueError("Invalid expert ID")
+        # No dummy expert IDs. Cached positions contain exactly the ranks consumed.
+        if self.cached:
+            layers = [layer.tolist() for layer in ranks.split(self.widths, dim=-1)]
+            ranks = [[list(pos) for pos in zip(*batch, strict=True)]
+                     for batch in zip(*layers, strict=True)]
+        else:
+            ranks = ranks.view(n, p, 12, self.fanout)
         for row, token, current in zip(rows, tokens, ranks, strict=True):
             key = tuple(row)
             name = self.pending.pop(key, None)
@@ -100,13 +115,13 @@ class Routes:
                 name = self.names[key]
                 if name in self.positions:
                     raise ValueError("Repeated prefill")
-                self.positions[name] = current.tolist()
+                self.positions[name] = current if self.cached else current.tolist()
                 self.drift[name] = [0]
                 self.decisions[name] = []
             elif self.cached:
                 if p != 1 or before != len(self.positions[name]):
                     raise ValueError("Invalid incremental route position")
-                self.positions[name].append(current[0].tolist())
+                self.positions[name].append(current[0])
             else:
                 # Count changed (position, layer) rank vectors vs previous forward.
                 changed = (current[:-1] != self.previous[name]).any(-1)
@@ -230,8 +245,8 @@ class Incremental:
         return tokens, before
 
 
-def score(model, base, tok, prompts, cached=False, kv_fp16=False):
-    routes = Routes(prompts, cached, model.config.num_experts_per_tok)
+def score(model, base, tok, prompts, cached=False, kv_fp16=False, profile=None):
+    routes = Routes(prompts, cached, model.config.num_experts_per_tok, profile)
     decoder = Incremental(kv_fp16) if cached else None
 
     @torch.inference_mode()
@@ -271,9 +286,12 @@ def main():
     parser.add_argument("--cached", action="store_true")
     parser.add_argument("--kv-fp16", action="store_true")
     parser.add_argument("--fanout", type=int, choices=(2, 3, 4), default=4)
+    parser.add_argument("--profile", choices=("early4", "late4"))
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
+    if args.profile and (args.arm != "short" or args.fanout != 3):
+        parser.error("Layer profiles require the mean-three hard short recipe")
     if args.fanout != 4 and not args.kv_fp16:
         parser.error("Reduced fanout requires the FP16 cache comparison")
     if args.kv_fp16 and not args.cached:
@@ -310,14 +328,15 @@ def main():
     model.config.pad_token_id = 0
     if args.fanout != 4:
         model.config.num_experts_per_tok = model.num_experts_per_tok = args.fanout
-        for layer in model.model.layers:
-            layer.mlp.gate.top_k = layer.mlp.top_k = args.fanout
+        widths = profile_widths(args.profile) if args.profile else [args.fanout]*12
+        for layer, width in zip(model.model.layers, widths, strict=True):
+            layer.mlp.gate.top_k = layer.mlp.top_k = width
     if args.adapted and not (args.preflight and args.fanout != 4 and not args.adapted.exists()):
         parent = dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
                       engine=base["ENGINE"], tokenizer=base["PYRA"], checkpoint=str(args.checkpoint))
         del state
         child = torch.load(args.adapted, map_location="cpu", weights_only=True, mmap=True)
-        model.load_state_dict(short_weights(child, parent, saved, args.arm, args.fanout), strict=True)
+        model.load_state_dict(short_weights(child, parent, saved, args.arm, args.fanout, args.profile), strict=True)
         recipe = child["adaptation"]
         del child
     else:
@@ -325,7 +344,7 @@ def main():
         del state
     _, tied = weights["selected"](model)
     if args.preflight:
-        observer = Routes(prompts, args.cached, args.fanout)
+        observer = Routes(prompts, args.cached, args.fanout, args.profile)
         if args.fanout != 4:
             with ExitStack() as hooks, torch.inference_mode():
                 for i, layer in enumerate(model.model.layers):
@@ -347,7 +366,7 @@ def main():
         torch.cuda.synchronize()
         quant_seconds = time.monotonic() - start
         start = time.monotonic()
-        result = score(model, base, tok, prompts, args.cached, args.kv_fp16)
+        result = score(model, base, tok, prompts, args.cached, args.kv_fp16, args.profile)
         if args.cached:
             result["candidate_layout"] = candidate_layout(kind)
         result.update(checkpoint=identity, panel_sha256=base["PROMPTS"], tokenizer_sha256=base["PYRA"],

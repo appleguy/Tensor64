@@ -5,6 +5,23 @@ from experiments.t1_compact_routes import HalfStorage, Routes, SAVED, candidate_
 
 
 class TestRoutes(unittest.TestCase):
+    def test_mirrored_profiles_export_the_actual_lengths_through_decode(self):
+        for profile, widths in (("early4", [4]*6+[2]*6), ("late4", [2]*6+[4]*6)):
+            obs = Routes({"a":[1,2],"b":[3,4]}, True, 3, profile)
+            for i, k in enumerate(widths):
+                obs.hook(i)(None, (None, torch.arange(k).repeat(4,1)+i))
+            obs.collect([[1,2],[3,4]], [1,5])
+            for i, k in enumerate(widths):
+                obs.hook(i)(None, (None, torch.arange(k).repeat(1,1)+i+1))
+            obs.collect([[3,4,5]], [6], before=2)
+            self.assertEqual(obs.positions["a"][0], [list(range(i,i+k)) for i,k in enumerate(widths)])
+            self.assertEqual(obs.positions["b"][2], [list(range(i+1,i+1+k)) for i,k in enumerate(widths)])
+            wrong = Routes({"a":[1]}, True, 3, profile)
+            for i, k in enumerate(reversed(widths)):
+                wrong.hook(i)(None, (None, torch.arange(k).repeat(1,1)))
+            with self.assertRaises(ValueError):
+                wrong.collect([[1]], [2])
+
     def test_trained_width_must_match_saved_recipe_and_real_expert_inputs(self):
         control = dict(adaptation=dict(arm="short", updates=325), comparator_zhash=SAVED)
         for k in (2, 3):
