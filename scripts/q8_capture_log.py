@@ -127,6 +127,7 @@ TERMINALS = {
     "tinybrain-staged-gate": "TBLP,END,sectors=56,bytes=28416,rows=64,bad=0,drain=1,release=1",
     "tinybrain-staged-share": "TBLQ,END,runs=4,sectors=56,bytes=28416,rows=64,bad=0,drain=1,release=1",
     "tinybrain-staged-use": "TBLU,END,runs=4,sectors=56,bytes=28416,rows=64,bad=0,drain=1,release=1",
+    "tinybrain-staged-pair": "TBLV,END,runs=4,sectors=112,bytes=56832,rows=128,bad=0,drain=1,release=1",
     "tinybrain-sync-router": "TBLR,END,cases=24,runs=4,bad=0,drain=1",
     "tinybrain-sync-lease": "TBGC,END,cases=16,runs=4,bad=0,drain=1",
     "tinybrain-sync-swiglu": "TBSW,END,cases=4,runs=4,bad=0,drain=1",
@@ -549,7 +550,7 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     lines = text.splitlines()
     relevant = [line for line in lines if line.startswith(
         PREFIXES + ("TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,", "TBLW,", "TBLP,",
-                    "TBLQ,", "TBLU,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
+                    "TBLQ,", "TBLU,", "TBLV,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
     if fixture in CHECKPOINTS:
         _, module, source = CHECKPOINTS[fixture]
         return _validator(module, "v6_grouped_checkpoint/" + source)(relevant, physical=physical)
@@ -620,6 +621,9 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     if fixture in {"tinybrain-staged-share", "tinybrain-staged-use"}:
         validate = _validator("tinybrain_share_log", "tinybrain_packed_timed/share_receipt.py")
         return validate(relevant, physical=physical, consumer=fixture == "tinybrain-staged-use")
+    if fixture == "tinybrain-staged-pair":
+        validate = _validator("tinybrain_pair_log", "tinybrain_packed_timed/pair_receipt.py")
+        return validate(relevant, physical=physical)
     if fixture == "tinybrain-sync-weights":
         _validator("tinybrain_bound_log", "tinybrain_packed_timed/bound_receipt.py")
         validate = _validator("tinybrain_weights_log", "tinybrain_packed_timed/weights_receipt.py")
