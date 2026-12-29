@@ -76,6 +76,7 @@ IMAGES = {
     "tinybrain-staged-mixed-all": (589824, "548c9e7adf79a03e883c30e91a6f9486bd147c3dba862c9360fa076d1c74834f"),
     "tinybrain-staged-three": (589824, "aef3f1459a99d216011c4fe7f482dc523970deb110647064c5c7e91e5c628cbc"),
     "tinybrain-staged-resident": (589824, "ae355b7750d3aa707798bd586c02226a70c841a28c26be41296984d5c83e34da"),
+    "tinybrain-staged-resident-attention": (589824, "d9513b8bd093a6ff98d4c1a8a3855787073da58a2be10b4f43f4b5cbf6ab0e3f"),
     "tinybrain-staged-route": (589824, "564e4307849079b7743110be4fa4488d7c816c4f45d5c80b66c3b3b98661259a"),
     "tinybrain-pi-tight": (262144, "f36f7dcd2b17f6829513829252bb68d4b3e6d3b553f6c156b0ab63f413ae50ca"),
     "tinybrain-affine-usb": (311296, "08958fabd2f4ccf525c1fb087d061574302beefe636686e44805755cb51ae8b5"),
@@ -561,7 +562,7 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
     resume = "staged_receipt" in receipt or "silent_boot_receipt" in receipt
     if resume and (target != start or resident != image):
         raise ValueError("previously staged ROM readback mismatch")
-    if target in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use", "tinybrain-staged-pair", "tinybrain-staged-native", "tinybrain-staged-direct", "tinybrain-staged-mixed", "tinybrain-staged-mixed-direct", "tinybrain-staged-mixed-trace", "tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all", "tinybrain-staged-three", "tinybrain-staged-route", "tinybrain-staged-resident"):
+    if target in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use", "tinybrain-staged-pair", "tinybrain-staged-native", "tinybrain-staged-direct", "tinybrain-staged-mixed", "tinybrain-staged-mixed-direct", "tinybrain-staged-mixed-trace", "tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all", "tinybrain-staged-three", "tinybrain-staged-route", "tinybrain-staged-resident", "tinybrain-staged-resident-attention"):
         checkpoint("overlap_config")
         receipt["overlap_config"] = overlap_admission(wire)
     receipt["sram_before"] = wire.state()
@@ -905,7 +906,7 @@ def run(args, *, session, serial, revision, physical=False,
         if key in receipt and receipt[key] != value:
             raise ValueError(f"operator pin conflicts with preceding receipt: {key}")
         receipt[key] = value
-    if physical and any(name in (start, target) for name in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use", "tinybrain-staged-pair", "tinybrain-staged-native", "tinybrain-staged-direct", "tinybrain-staged-mixed", "tinybrain-staged-mixed-direct", "tinybrain-staged-mixed-trace", "tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all", "tinybrain-staged-three", "tinybrain-staged-route", "tinybrain-staged-resident")):
+    if physical and any(name in (start, target) for name in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use", "tinybrain-staged-pair", "tinybrain-staged-native", "tinybrain-staged-direct", "tinybrain-staged-mixed", "tinybrain-staged-mixed-direct", "tinybrain-staged-mixed-trace", "tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all", "tinybrain-staged-three", "tinybrain-staged-route", "tinybrain-staged-resident", "tinybrain-staged-resident-attention")):
         overlap_operator()
     image = load_image(target, args.rom)
     receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
@@ -1041,6 +1042,7 @@ def main(argv=None, *, source_revision=None):
         "tinybrain-staged-mixed-all": 28800,
         "tinybrain-staged-three": 28800,
         "tinybrain-staged-resident": 28800,
+        "tinybrain-staged-resident-attention": 28800,
         "tinybrain-staged-route": 28800,
         "sd-rank-watch": 480, "pi-scatter": 480, "v6-qkv-context": 480,
         "v6-qkv-distribution": 600}.get(args.fixture, 300)
