@@ -83,3 +83,25 @@ class HaidassTest(unittest.TestCase):
             self.assertEqual(study.restore(parent, net, opt, original)[0], 4096)
             with self.assertRaises(ValueError):
                 study.resume_arm(child, net, opt, dict(extended, cursor_after_4096={}), False, parent)
+
+    def test_late_window_does_not_replay_first_128_batches(self):
+        net = self.pair["off"]
+        opt = torch.optim.AdamW(net.parameters())
+        batch = pilot.windows(torch.randint(1, 32, (3, 4, 8)), 8)
+        pilot.update(net, opt, batch, 16384)
+        prior = dict(train=list(range(128)), cursor_after_4096={"x": [1024, 0, 0]},
+                     cursor_after_16384={"x": [4096, 1, 0]})
+        full = dict(prior, train=list(range(256)), cursor_after_32768={"x": [8192, 2, 0]})
+        first, reads = study.window(full)
+        self.assertEqual((first, reads), (16384, (24576, 32768)))
+        self.assertEqual(divmod(reads[0] - first, 128), (64, 0))
+        with tempfile.TemporaryDirectory() as folder:
+            parent, child = Path(folder) / "parent.pt", Path(folder) / "child.pt"
+            study.save(parent, net, opt, first, prior, [{"step": first}])
+            fresh = study.models(ref, self.cfg, 9)["off"]
+            new_opt = torch.optim.AdamW(fresh.parameters())
+            self.assertEqual(study.resume_arm(child, fresh, new_opt, full, False, parent)[0], first)
+            study.save(child, fresh, new_opt, reads[0], full, [{"step": reads[0]}])
+            self.assertEqual(study.resume_arm(child, net, opt, full, True, parent)[0], reads[0])
+            with self.assertRaises(ValueError):
+                study.resume_arm(child, net, opt, dict(full, cursor_after_16384={}), False, parent)

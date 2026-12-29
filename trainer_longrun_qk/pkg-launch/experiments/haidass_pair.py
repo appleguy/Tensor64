@@ -18,7 +18,8 @@ PILOT = "7b8a17a96bcc62ccb05aa10336b441315f6741de09297201ab498508e1e58435"
 SOURCE = "2eda2285b88fc873617e5ea18f75089292bb3fd0"
 READS = (128, 512, 1024, 2048, 4096)
 EXTENSION = (8192, 16384)
-SAVES = (1024, 2048, 4096, *EXTENSION)
+LATE = (24576, 32768)
+SAVES = (1024, 2048, 4096, *EXTENSION, *LATE)
 
 
 def digest(raw):
@@ -35,23 +36,27 @@ def module(path, name, expected):
     return mod
 
 
-def stream(raw, pilot, parent=None):
+def stream(raw, pilot, parent=None, *, until=16384):
     size = 3 * 128 * 2048 * 4
-    count = 96 if parent is not None else 32
+    if until not in (16384, 32768) or (until == 32768 and parent is None):
+        raise ValueError("Unexpected stream window")
+    first = (16384 if until == 32768 else 4096) if parent is not None else 0
+    count = (until - first) // 128 if parent is not None else 32
     end = count * size
     tail = end + size // 4
     cursor = json.loads(raw[tail:])
     if parent is not None:
-        if cursor["start"] != parent["cursor_after_4096"]:
+        previous = parent[f"cursor_after_{first}"]
+        if cursor["start"] != previous:
             raise ValueError("Wrong source cursor")
         cursor = cursor["end"]
-        if any(cursor[k][0] <= parent["cursor_after_4096"][k][0] for k in pilot.DOMAINS):
+        if any(cursor[k][0] <= previous[k][0] for k in pilot.DOMAINS):
             raise ValueError("Source did not advance")
     if set(cursor) != set(pilot.DOMAINS) or any(len(v) != 3 or v[0] < 512 for v in cursor.values()):
         raise ValueError("Missing end cursor")
     hashes = list(parent["train"]) if parent is not None else []
-    if parent is not None and len(hashes) != 32:
-        raise ValueError("Expected 32 completed batches")
+    if len(hashes) != first // 128:
+        raise ValueError("Unexpected completed batch count")
     hashes.extend(digest(raw[i:i+size]) for i in range(0, end, size))
     if hashes[0] != pilot.TRAIN or len(set(hashes)) != len(hashes):
         raise ValueError("Wrong first batch or repeated batch")
@@ -131,19 +136,24 @@ def restore(path, net, opt, identity):
     return state["step"], state["reports"]
 
 
+def window(identity):
+    return (16384, LATE) if "cursor_after_32768" in identity else (4096, EXTENSION)
+
+
 def resume_arm(path, net, opt, identity, resume, parent_path):
+    first, reads = window(identity)
     if resume and path.exists():
         step, reports = restore(path, net, opt, identity)
-        if parent_path is not None and step not in EXTENSION:
+        if parent_path is not None and step not in reads:
             raise ValueError("Unexpected extension step")
         return step, reports
     if parent_path is None:
         return 0, []
-    original = dict(identity, train=identity["train"][:32])
-    del original["cursor_after_16384"]
+    original = dict(identity, train=identity["train"][:first // 128])
+    del original[f"cursor_after_{reads[-1]}"]
     step, reports = restore(parent_path, net, opt, original)
-    if step != 4096 or reports[-1]["step"] != step or not opt.state:
-        raise ValueError("Need the completed parent and optimizer")
+    if step != first or reports[-1]["step"] != step or not opt.state:
+        raise ValueError(f"Need the completed {first} parent and optimizer")
     return step, reports
 
 
@@ -155,8 +165,8 @@ def arm(root, name, net, pilot, train, held, identity, resume, parent=None):
     path = root / (name + ".pt")
     source = parent / path.name if parent is not None else None
     start, reports = resume_arm(path, net, opt, identity, resume, source)
-    first = 4096 if source is not None else 0
-    for stop in (EXTENSION if source is not None else READS):
+    first, reads = window(identity) if source is not None else (0, READS)
+    for stop in reads:
         if stop <= start:
             continue
         torch.cuda.empty_cache()
