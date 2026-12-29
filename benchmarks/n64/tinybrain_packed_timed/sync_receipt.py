@@ -1,10 +1,14 @@
 """Synchronous V8 boot ROM controls, each using a single exclusive landing."""
 
 
-def validate(lines, *, physical=True, head=False):
+def validate(lines, *, physical=True, head=False, value=False):
     if isinstance(lines, str):
         lines = lines.splitlines()
-    if head:
+    if value and head:
+        raise ValueError("select one reader")
+    if value:
+        tag, count, stride, dst, best, witness = "TBSV", 4, 52224, 0x63840, 0, 0xE8C44074
+    elif head:
         tag, count, stride, dst, best, witness = "TBSH", 8, 65536, 0x65200, 792, 0xF5CACBEC
     else:
         tag, count, stride, dst, best, witness = "TBSG", 16, 28672, 0x65AC0, 0, 0x3F248CCF
@@ -24,7 +28,7 @@ def validate(lines, *, physical=True, head=False):
     runs = []
     for k in range(4):
         r = record("RUN", "k compact ready drain end best witness")
-        compact = k in (1,2)
+        compact = not value and k in (1,2)
         if ((r["k"],r["compact"],r["best"],r["witness"]) != (k,compact,best,witness)
                 or not 0 < r["ready"] < r["drain"] < r["end"]):
             raise ValueError(tag+" policy, output or drain")
@@ -34,6 +38,8 @@ def validate(lines, *, physical=True, head=False):
             b = record("BAND","k i offset src dst n prep issue post first last idle join enter leave release polls raw final")
             sector = 39905+i*128 if head else (93772+i*56 if i<8 else 104674+(i-8)*56)
             valid = (45360 if i==7 else 65520) if head else 28416
+            if value:
+                sector, valid = 42464+i*102, 52224
             size = valid if compact else (valid+511)//512*512
             if ((b["k"],b["i"],b["offset"],b["src"],b["dst"],b["n"])
                     != (k,i,sector*512,0x10081000+i*stride,dst,size)):

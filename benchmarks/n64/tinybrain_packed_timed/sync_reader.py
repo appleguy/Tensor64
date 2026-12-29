@@ -8,11 +8,14 @@ from expert import dep
 from run import HERE, BASE, replace, donor
 
 HEAD = "--head" in sys.argv
-TAG = "TBSH" if HEAD else "TBSG"
-dep.NAME = "tinybrain_sync_"+("head" if HEAD else "gate")
+VALUE = "--value" in sys.argv
+if VALUE and HEAD:
+    raise ValueError("select one reader")
+TAG = "TBSV" if VALUE else "TBSH" if HEAD else "TBSG"
+dep.NAME = "tinybrain_sync_"+("value" if VALUE else "head" if HEAD else "gate")
 dep.BUILD = "/Volumes/NVM/T64-build/"+dep.NAME.replace("_","-")+"-20261228"
-dep.END = TAG+f",END,cases={8 if HEAD else 16},runs=4,bad=0,drain=1"
-dep.LENGTH = 7*65536+45568 if HEAD else 16*28672
+dep.END = TAG+f",END,cases={4 if VALUE else 8 if HEAD else 16},runs=4,bad=0,drain=1"
+dep.LENGTH = 4*52224 if VALUE else 7*65536+45568 if HEAD else 16*28672
 LOOKUP = Path("/Volumes/sNVM/agent-work/v8_lookup_generated.h")
 LOOKUP_ID = "a252c6b17340ad5032a066a5769344b7724c0efa47ef9baab6a6352afc5955f0"
 BAND_PIN = "69ebbe8ee"
@@ -24,10 +27,41 @@ def original(pin, name):
                                    cwd=HERE, text=True)
 
 
+def value_source(base):
+    """Reuse the tested V6R producer and independent A12 oracle outside timing."""
+    src = base.source(BASE/"check.c")
+    def piece(a,b):
+        i = src.index(a)
+        return src[i:src.index(b,i)]
+    defs = piece("enum { GROUP = 32", "void tb_pk_audit_q8")
+    defs += piece("static void value_rows(", "static unsigned check_q8(")
+    vector = piece("for (unsigned i = 0; i < COLS; ++i)\n        value_vector",
+                   "    if (format == TB_PK_Q8_A8)")
+    quant = piece("        for (unsigned g = 0; g < 24; ++g) {\n            float peak",
+                  "\n    }\n    if (!tb_pk_prepare(&prepared, format, value_vector")
+    oracle = piece("        for (unsigned r = 0; r < ROWS; ++r) {\n            const uint8_t *row = native",
+                   "            if (format == TB_PK_Q8_A8)")
+    return defs + """
+static const uint8_t *produce(unsigned i)
+{
+    const int limit = 2047;
+    """ + vector + quant + """
+    value_rows(i);
+    pack_band(native, value_band.tile);
+""" + oracle + """
+    }
+    return (const uint8_t *)value_band.tile;
+}
+"""
+
+
 def fixture(base, host):
     src = expert.fixture(base, host).split("#define DOWN_HALF")[0]
     body = (HERE/"sync_reader.inc").read_text()
     src += "\n#define HEAD_CASE "+str(int(HEAD))+"\n"
+    src += "#define VALUE_CASE "+str(int(VALUE))+"\n"
+    if VALUE:
+        src += value_source(base)
     if host:
         return src + body.split("/* DEVICE */")[0] + "\n#endif\n"
     if subprocess.check_output(["zhash", str(LOOKUP)], text=True).split()[0] != LOOKUP_ID:
@@ -39,7 +73,7 @@ def fixture(base, host):
     band = replace(band, "buffer, band->padded_bytes))", """buffer,
             compact && !band->payload_in_sector ? band->valid_bytes : band->padded_bytes))""")
     gate = ""
-    if not HEAD:
+    if not HEAD and not VALUE:
         # The pre-integration helper is still under review by Console.
         gate = (HERE.parent/"tinybrain/v8_gate_path.h").read_text()
         if subprocess.check_output(["zhash","-"], input=gate, text=True).split()[0] != GATE_ID:
@@ -66,7 +100,7 @@ def fixture(base, host):
     finish += part(dep_src,"static void join(","static void setup(")
     main = dep_src[dep_src.index("int main(void)"):]
     main = main.replace("tinybrain_packed_dependent",dep.NAME).replace("tbpd28",TAG.lower()+"28")
-    main = main.replace("Packed dependent","Sync head" if HEAD else "Sync gate")
+    main = main.replace("Packed dependent","Sync value" if VALUE else "Sync head" if HEAD else "Sync gate")
     for key, value in (("READER",band),("GATE",gate),("CLOCKS",clocks),("FINISH",finish),("MAIN",main)):
         body = replace(body,"/* "+key+" */",value)
     return src+body.replace("TBPT,",TAG+",").replace("tbpt28",TAG.lower()+"28")

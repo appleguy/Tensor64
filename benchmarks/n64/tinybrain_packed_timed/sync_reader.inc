@@ -1,4 +1,10 @@
-/* Current selected gate/up or the last eight head bands. */
+/* Current selected gate/up, the last eight head bands or a value matrix. */
+#if VALUE_CASE
+enum { N=4, CAP=52224, WIDTH=64, COUNT=256, TIMED_CASES=4 };
+static unsigned rows_at(unsigned i) { (void)i; return WIDTH; }
+static unsigned valid_at(unsigned i) { (void)i; return CAP; }
+static unsigned padded_at(unsigned i) { (void)i; return CAP; }
+#else
 enum { N=HEAD_CASE?8:16, CAP=HEAD_CASE?65536:28672, WIDTH=HEAD_CASE?104:64,
        COUNT=HEAD_CASE?800:1024, TIMED_CASES=4 };
 static unsigned rows_at(unsigned i) { return HEAD_CASE && i==7 ? 72 : WIDTH; }
@@ -16,6 +22,7 @@ static const uint8_t *produce(unsigned i)
     repack(p);
     return trailers(p,HEAD_CASE?TB_PK_Q6_HALF:TB_PK_Q4);
 }
+#endif
 #ifndef TB_PK_N64_CHECK
 int main(void)
 {
@@ -44,14 +51,14 @@ static struct {
 
 static unsigned logical(unsigned i)
 {
-    unsigned sector=HEAD_CASE?39905+i*128:(i<8?93772+i*56:104674+(i-8)*56);
+    unsigned sector=VALUE_CASE?42464+i*102:HEAD_CASE?39905+i*128:(i<8?93772+i*56:104674+(i-8)*56);
     return sector*512;
 }
 static unsigned source(unsigned i) { return 0x10081000u+i*CAP; }
 static void emit(void)
 {
     for (unsigned k=0;k<used;++k) {
-        bool trim=k==1 || k==2;
+        bool trim=!VALUE_CASE && (k==1 || k==2);
         debugf("TBPT,RUN,k=%u,compact=%u,ready=%u,drain=%u,end=%u,best=%u,witness=0x%08x\n",
                k,(unsigned)trim,runs[k].ready,runs[k].drain,runs[k].end,runs[k].best,runs[k].witness);
         for (unsigned i=0;i<N;++i) {
@@ -121,7 +128,9 @@ static void setup(void)
 {
     for (unsigned i=0;i<N;++i) {
         const uint8_t *packet=produce(i);
+#if !VALUE_CASE
         reference(descriptor(i));
+#endif
         memcpy(ref+i*WIDTH,expected,rows_at(i)*sizeof(float));
         band_time b={0};
         start=tbpt_count();
@@ -134,21 +143,25 @@ static void setup(void)
 
 static void trial(unsigned k)
 {
-    compact=k==1 || k==2;
+    compact=!VALUE_CASE && (k==1 || k==2);
     index_now=0;
     memset(&landing,0xa5,sizeof landing);
     memset(&output,0xa5,sizeof output);
     unsigned resets=sc64aux_pi_reset_count();
     if (sp.loaded || (*PI_STATUS&7u) || timing_tuple()!=boot_tuple) finish_guest(1);
     start=tbpt_count();
+#if VALUE_CASE
+    if (!tb_pk_prepare(&prepared,TB_PK_Q8_A12,value_vector,768)) finish_guest(1);
+#else
     if (!tb_pk_prepare(&prepared,HEAD_CASE?TB_PK_Q6_HALF:TB_PK_Q4,inputs[0],768)) finish_guest(1);
+#endif
     runs[k].ready=tbpt_count()-start;
-#if HEAD_CASE
+#if HEAD_CASE || VALUE_CASE
     for (unsigned i=0;i<N;++i) {
         struct v8_band item;
         const void *payload;
-        if (v8_lookup(0,V8_HEAD,0,31200+i*104,&item) ||
-            item.format!=V8_Q6_HALF || item.cols!=768 ||
+        if (v8_lookup(0,VALUE_CASE?V8_ATTN_V:V8_HEAD,0,VALUE_CASE?i*64:31200+i*104,&item) ||
+            item.format!=(VALUE_CASE?V8_Q8_V6R:V8_Q6_HALF) || item.cols!=768 ||
             v8_read_band(read_at_sync,0,IMAGE_BYTES,&item,landing.data,CAP,&payload) ||
             !project_clocked(&sp,&prepared,payload,item.valid_bytes,item.rows,output.y+i*WIDTH))
             finish_guest(1);
