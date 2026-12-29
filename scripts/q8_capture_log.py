@@ -409,6 +409,11 @@ JOINT_PAGES_TAGS = {
     **TIMED_JOINT_PAGES_TAGS,
 }
 
+DOWN_PAGES_TAGS = {
+    "tinybrain-down-pages-control": "TBDP",
+    "tinybrain-down-pages-early": "TBDE",
+}
+
 STAGED_SERIES_TAGS = {
     "tinybrain-staged-three": "TBM3",
     "tinybrain-staged-resident": "TBRH",
@@ -426,6 +431,7 @@ STAGED_SERIES_TAGS = {
     **JOINT_ATTENTION_TAGS,
     **JOINT_CACHE_TAGS,
     **JOINT_PAGES_TAGS,
+    **DOWN_PAGES_TAGS,
     "tinybrain-joint-trace": "TBJT",
     "tinybrain-ahead-active": "TBAH",
     "tinybrain-ahead-serial": "TBAS",
@@ -748,7 +754,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         joint_b10 = fixture in JOINT_B10_TAGS
         joint_fill = joint_b10 or fixture in JOINT_FILL_TAGS
         joint_carry = joint_fill or fixture == "tinybrain-joint-carry"
-        joint_pages = fixture in JOINT_PAGES_TAGS
+        down_pages = fixture in DOWN_PAGES_TAGS
+        joint_pages = down_pages or fixture in JOINT_PAGES_TAGS
         joint_trace = fixture == "tinybrain-joint-trace"
         joint_cache = fixture in JOINT_CACHE_TAGS
         joint_attention = joint_pages or joint_trace or joint_cache or fixture in JOINT_ATTENTION_TAGS
@@ -794,6 +801,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             if joint_pages:
                 validate = _validator("tinybrain_joint_pages_log",
                                       "tinybrain_staged_native/joint_pages_receipt.py")
+                if down_pages:
+                    validate = _validator("tinybrain_down_pages_log",
+                                          "tinybrain_staged_native/down_pages_receipt.py")
+                    return validate(relevant, physical=physical, active=DOWN_PAGES_TAGS[fixture] == "TBDE")
                 timed = fixture in TIMED_JOINT_PAGES_TAGS
                 active = JOINT_PAGES_TAGS[fixture] in ("TBJY", "TBY2")
                 if timed:
