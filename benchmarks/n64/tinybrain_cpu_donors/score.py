@@ -12,6 +12,8 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "packed-expert-half-cache": "ed092b85a7fe4c7383c1a838449d3fa67a34844566b9977c5d5764cba7f7a80a",
+    "packed-expert-cache": "11f6e893077fa03e2a120415d6023933c29e4eed7620379a916d0db5b2973786",
     "packed-expert": "0c5abb92e4be5dde1efdc4cd996dad8a68f15da8ddd7b4080ae40a4205bdfb3f",
     "packed-expert-half": "b9dab0c4ab5f03da12dc2d146eaaf550c714d29700befaa2528c2a988f8602fc",
     "packed-prepare": "7f2071153a85eb5dfc2db9e673f601a3d0125fb3f4be9f0d4df54f4eae8d9b43",
@@ -166,9 +168,31 @@ def expert_events(arm, run):
         raise ValueError("expert PI timeline")
 
 
+def cache_events(arm, run):
+    # Slot 0 and 1 see a full acquire even on the selective arm. Each
+    # later lease touches only incoming CPU metadata on the selective arm.
+    classes = {"acquire":[], "reuse768":[], "reuse512":[]}
+    lines = 0
+    for i, b in enumerate(run["bands"]):
+        if i<2:
+            label = "acquire"
+        elif 16<=i<28:
+            label = "reuse512"
+        else:
+            label = "reuse768"
+        classes[label].append(b["issue"]-b["prep"])
+        lines += ({28416:48, 18944:32, 26880:16}[b["n"]]
+                  if i>=2 and run["selective"] else b["n"]//16)
+    if sum(map(sum,classes.values())) != arm["foreground"]["cache"]:
+        raise ValueError("expert cache accounting")
+    arm["cache_events"] = classes
+    arm["lines"] = lines
+
+
 def control(name="control"):
     c = capture("packed-"+name)
-    expert = name in ("expert","expert-half")
+    expert = name.startswith("expert")
+    selective = expert and name.endswith("-cache")
     base, change = ("boot", "control") if name=="control" else ("control", "pwd4")
     runs = c["result"]["runs"]
     arms = []
@@ -176,11 +200,14 @@ def control(name="control"):
         a = account(run)
         if expert:
             expert_events(a, run)
+        if selective:
+            cache_events(a, run)
         w = run["window"]
         a.update(arm=w["arm"], restore=w["restore"], paid=w["total"],
                  window_other=w["total"]-w["arm"]-w["restore"]-a["wall"])
         arms.append(a)
-    groups = {base+"_serial":(0, 7), base+"_pipe":(1, 6), change+"_pipe":(2, 5), change+"_serial":(3, 4)}
+    first, second = ("_full","_selective") if selective else ("_serial","_pipe")
+    groups = {base+first:(0,7), base+second:(1,6), change+second:(2,5), change+first:(3,4)}
     size = sum(b["n"] for b in runs[0]["bands"])
     metrics = dict(bytes_per_arm=size, rows_per_arm=1856 if expert else 800)
     for group, ids in groups.items():
@@ -201,10 +228,17 @@ def control(name="control"):
                 if stage=="other_28":
                     for key in ("lower","upper"):
                         metrics[prefix+key+"_MBps"] = values["valid"]*HZ/1e6/metrics[prefix+key]
-    for label, a, b in (("serial_profile", base+"_serial", change+"_serial"),
-                        ("pipe_profile", base+"_pipe", change+"_pipe"),
-                        (base+"_overlap", base+"_serial", base+"_pipe"),
-                        (change+"_overlap", change+"_serial", change+"_pipe")):
+        if selective:
+            metrics[group+"_lines"] = arms[ids[0]]["lines"]
+            for label in arms[0]["cache_events"]:
+                samples = [x for i in ids for x in arms[i]["cache_events"][label]]
+                for stat,fn in (("mean",mean),("min",min),("max",max)):
+                    metrics[f"{group}_{label}_{stat}"] = fn(samples)
+    comparison = "_reuse" if selective else "_overlap"
+    for label, a, b in ((first[1:]+"_profile", base+first, change+first),
+                        (second[1:]+"_profile", base+second, change+second),
+                        (base+comparison, base+first, base+second),
+                        (change+comparison, change+first, change+second)):
         for key in ("paid", "wall", "arm", "restore", "window_other", *arms[0]["foreground"]):
             metrics[label+"_saved_"+key] = metrics[a+"_"+key]-metrics[b+"_"+key]
         for i, j in zip(groups[a], groups[b], strict=True):
@@ -388,7 +422,9 @@ if __name__ == "__main__":
     handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control,
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
                 "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True),
-                "expert": lambda: control("expert"), "expert-half": lambda: control("expert-half")}
+                "expert": lambda: control("expert"), "expert-half": lambda: control("expert-half"),
+                "expert-cache": lambda: control("expert-cache"),
+                "expert-half-cache": lambda: control("expert-half-cache")}
     parser.add_argument("which", choices=handlers)
     args = parser.parse_args()
     print(json.dumps(handlers[args.which](), indent=2))

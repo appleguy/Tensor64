@@ -21,6 +21,17 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_expert_acquires_both_and_reuses_incoming_geometry(self):
+        for size, trailers in ((18944,32),(26880,16)):
+            bands = [dict(n=size if 16<=i<28 else 28416, prep=5, issue=8)
+                     for i in range(29)]
+            for selective in (0,1):
+                arm = dict(foreground=dict(cache=87))
+                score.cache_events(arm,dict(bands=bands,selective=selective))
+                self.assertEqual([len(v) for v in arm["cache_events"].values()],[2,15,12])
+                expected = 2*1776+15*48+12*trailers if selective else (17*28416+12*size)//16
+                self.assertEqual(arm["lines"],expected)
+
     def test_expert_first_down_observation_gap(self):
         bands = []
         for i in range(29):
