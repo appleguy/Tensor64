@@ -39,10 +39,10 @@ class _Position(TokenInputs):
         return {i:dict(position=self.position) for i in range(self.description["layers"])}
 
 
-def _dense(inputs,link,timed,lane,clocks,seconds):
+def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock"):
     t = Token(timed,lane,link,inputs=inputs)
-    t.windows,t.pages = pages.layout()
-    t.back = {k:int(row[0],16) for k,row in imem.verify_symbols(link.read_text()).items()}
+    t.windows,t.pages = pages.layout(strip)
+    t.back = {k:int(row[0],16) for k,row in imem.verify_symbols(link.read_text(), strip).items()}
     t.epochs = []
     for p in t.pages:
         if p.name!="q4":
@@ -159,7 +159,7 @@ def _q4s_plan(source, options, out):
         if not isinstance(selected, str) or selected not in catalog:
             raise ValueError("invalid Q4S incumbent")
         if model["q4s_mask"] == plan["q4s_mask"]:
-            windows, linked = pages.layout()
+            windows, linked = pages.layout(pages.strip_choice(plan))
             slot, = (p for p in linked if p.name == "q4s")
             selected, issue = choose_image(windows, slot, catalog, selected, model)
         if selected != initial:
@@ -205,7 +205,7 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     program = imem.load(files["imem-plan"],doc)
     if (program.q4s_backing,program.q4s_zhash)!=(q4s["q4s_backing"],q4s["q4s_zhash"]):
         raise ValueError("reader did not bind the selected Q4S image")
-    backings = {k:list(v) for k,v in imem.verify_symbols(link.read_text()).items()}
+    backings = {k:list(v) for k,v in imem.verify_symbols(link.read_text(), program.strip_backing).items()}
     if program.link!=backings or session.load(files["session-plan"],doc)["lifetime"]!="handback":
         raise ValueError("different linked program or controller lifecycle")
     positions = {r["position"] for r in inputs.routes if r["phase"]==inputs.prompt_phase}
@@ -221,7 +221,7 @@ def produce(*, inputs, link, timed, lane, score, out, options):
         raise ValueError("mismatched calibrated kernel selection")
     base, = read(score)["baseline"]["captures"].values()
     nm = v6.hv.pv.link(link)
-    docs = _dense(inp,link,timed,lane,clocks,seconds)
+    docs = _dense(inp,link,timed,lane,clocks,seconds,program.strip_backing)
     dense = docs["decision_waves"]
     layout = dense["layout"]
     memory = inp.memory(layout)

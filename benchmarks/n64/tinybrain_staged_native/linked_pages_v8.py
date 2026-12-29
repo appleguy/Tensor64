@@ -23,6 +23,27 @@ IMAGES = {
 CONSTANTS = {"q4": 16, "q4s": 16, "q6": 32, "strip": 32}
 
 
+# Only the tied head owns this tag. Native Q6 down retains its own image.
+SCHEDULED_STRIP = (1720, 0, 3, "q6-strip-scheduled-20261229/strip.bin")
+STRIP_ZHASH = "cfa27de165f9d8853d069ed8ae3be020dafe2532e20e55b5023ae37711b402b1"
+
+
+def images(strip="stock"):
+    if strip == "stock":
+        return IMAGES
+    if strip != "scheduled":
+        raise ValueError("unknown head strip")
+    return dict(IMAGES, strip=SCHEDULED_STRIP)
+
+
+def strip_choice(program):
+    strip = program.get("strip_backing", "stock")
+    images(strip)
+    if program.get("strip_zhash") != (STRIP_ZHASH if strip == "scheduled" else None):
+        raise ValueError("head strip and digest disagree")
+    return strip
+
+
 Q4S_ARTIFACTS = {
     "q": (IMAGES["q4s"][3], "929282fec91d0be9bde4177e20d97d8c99c9eafdd797a388fc16afbc24151860"),
     "qi": ("tinybrain-q4-issue-20261229/obj/q4i.bin",
@@ -40,8 +61,8 @@ def q4s_choice(program):
     return variant, digest
 
 
-def linked_image(sections, symbols, name):
-    size, pc, tag, _ = IMAGES[name]
+def linked_image(sections, symbols, name, *, strip="stock"):
+    size, pc, tag, _ = images(strip)[name]
     prefix = "tb_pk_" + name
     start = symbols[prefix + "_start"][0]
     end = symbols[prefix + "_end"][0]
@@ -70,11 +91,16 @@ def verify_q4s(sections, symbols, root, program):
 def verify_link(sections, symbols, root, *, program=None):
     """Use joint_state_link.image on the SDK host. Compare embedded bytes in place."""
     result = {}
-    for name, (_, _, _, binary) in IMAGES.items():
+    strip = strip_choice(program or {})
+    for name, (_, _, _, binary) in images(strip).items():
         if name == "q4s":
             result[name] = verify_q4s(sections, symbols, root, program or {})
         else:
-            result[name], embedded = linked_image(sections, symbols, name)
+            result[name], embedded = linked_image(sections, symbols, name, strip=strip)
+            if name == "strip" and strip == "scheduled":
+                digest = subprocess.check_output(["zhash", "-"], input=embedded).decode().split()
+                if not digest or digest[0] != STRIP_ZHASH:
+                    raise ValueError("linked scheduled head strip hash differs")
             if embedded != (Path(root) / binary).read_bytes():
                 raise ValueError("linked instructions differ for " + name)
     for name, size in (("q4_constants", 16), ("q6_constants", 32)):
@@ -84,14 +110,14 @@ def verify_link(sections, symbols, root, *, program=None):
     return result
 
 
-def layout():
+def layout(strip="stock"):
     from codesign.tick_e2e.imem_paging import Window
     from codesign.tick_e2e.joint_homes import Page
     windows = (Window("low", 0, 2048), Window("upper", 2048, 2048))
     pages = tuple(Page(name, "tb_pk_"+name+"_start", size,
                        "upper" if name == "head" else "low", pc,
                        "head_begin" if name == "head" else "mismatch")
-                  for name, (size, pc, _, _) in IMAGES.items())
+                  for name, (size, pc, _, _) in images(strip).items())
     return windows, pages
 
 
@@ -147,7 +173,7 @@ def _requests(epoch, mask):
             yield role, (page,)
 
 
-def replay(epochs, q4s_mask):
+def replay(epochs, q4s_mask, *, strip="stock"):
     """Return joint_homes catalog and visit order for a fixed role selection.
 
     Epochs are ordered sequences of (role, project calls). Each ends in a
@@ -157,7 +183,7 @@ def replay(epochs, q4s_mask):
     from codesign.tick_e2e.joint_programs import choose_program
     if type(q4s_mask) is not int or not 0 <= q4s_mask < 1 << len(Q4_ROLES):
         raise ValueError("expected a six-bit Q4 strip role mask")
-    windows, pages = layout()
+    windows, pages = layout(strip)
     visits, drains = [], []
     offset = 0
     for index, epoch in enumerate(epochs):

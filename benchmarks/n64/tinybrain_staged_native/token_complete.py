@@ -10,12 +10,13 @@ from codesign.tick_e2e import joint_homes as homes
 from codesign.tick_e2e.joint_programs import choose_program
 
 class Complete(Replay):
-    def __init__(self,timed,lane,link,*,inputs=None):
+    def __init__(self,timed,lane,link,*,inputs=None,strip="stock"):
         super().__init__(timed,lane,link,inputs=inputs)
         self.scratch,self.jobs=self.inputs.native_sequence(self.nm)
         nm={l.split()[-1]:int(l.split()[0],16) for l in link.read_text().splitlines()
             if len(l.split())==3 and 'tb_pk_' in l}
-        self.windows,all_pages=pages.layout()
+        self.strip = strip
+        self.windows,all_pages=pages.layout(strip)
         self.pages=tuple(p for p in all_pages if p.backing in nm)
         self.back={}
         for p in self.pages:
@@ -110,6 +111,7 @@ class Complete(Replay):
             sequences=[()]*len(roles)
         program=choose_program('linked',self.windows,self.pages,(((seq,None),) for seq in sequences))
         program=replace(program,drains=tuple(drains))
+        sizes = {p.name: p.size for p in self.pages}
         base=s.precision.trace
         def trace(w,p,d):
             yield from base(w,p,d)
@@ -121,7 +123,7 @@ class Complete(Replay):
                 if page=='q4' and t.band.role in ('q','k','o'):
                     continue  # scoped DMA trace already contains both transfers
                 begin=p.witness[t.consumers[0]].start
-                yield Access(begin,begin+1,'SP',self.back[page],pages.IMAGES[page][0])
+                yield Access(begin,begin+1,'SP',self.back[page],sizes[page])
                 if page in pages.CONSTANTS:
                     name='q4_constants' if page in ('q4','q4s') else 'q6_constants'
                     yield Access(begin+1,begin+2,'SP',self.nm[name][0],pages.CONSTANTS[page])
@@ -152,7 +154,9 @@ class Complete(Replay):
     def proof(self,steps,result):
         doc=self.record(steps,result)
         doc['memory']=self.inputs.memory(result.state.layout)
-        audit=pages.replay(self.epochs,0)
+        audit=pages.replay(self.epochs,0,strip=self.strip)
+        if self.strip == "scheduled":
+            audit.update(strip_backing=self.strip, strip_zhash=pages.STRIP_ZHASH)
         scoped=[]
         for row,(w,p,d) in zip(doc['waves'],result.waves,strict=True):
             if row['kind']=='native':
@@ -162,7 +166,7 @@ class Complete(Replay):
                 scoped.append((visit['id'],visit['load']))
         assert scoped==[(r['id'],r['load']) for r in audit['visits']]
         for r in audit['visits']:
-            r.update(impl=r['id'],pc=pages.IMAGES[r['id']][1],backing=self.back[r['id']])
+            r.update(impl=r['id'],pc=pages.images(self.strip)[r['id']][1],backing=self.back[r['id']])
         audit['pages']=[p for p in audit['pages'] if p['id'] in self.back]
         doc['imem']=audit
         doc['model']=dict(revision=hv.pv.REVISION,packed=self.doc['image'],native=self.native_image,

@@ -13,8 +13,10 @@ DEFAULT = HERE / 'development' / 'v6' / 'bundle.json'
 
 
 def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None, q4s_backing=None, sd_profile=None,
-            observe=None, split_cache=False, issue_model=None):
+            observe=None, split_cache=False, issue_model=None, head_strip=None):
     """Run the selected planners, then reconcile the actual generated inputs before link."""
+    if head_strip is not None and not link:
+        raise ValueError("selecting a head strip requires the sized link")
     config, out = config.resolve(), out.resolve()
     spec = json.loads(config.read_text())
     if spec['schema'] != 'tinybrain-search-v1' or spec['adapter'] != 'mixed-v6':
@@ -60,7 +62,7 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         import planned_session
         out.mkdir(parents=True)
         params['imem_plan'] = planned_session.rebind(params['imem_plan'], inputs.description,
-                                                       paths['link'], out)
+                                                       paths['link'], out, head_strip=head_strip)
     import plan_measurements as measurements
 
     def assemble(*, out, options):
@@ -233,6 +235,12 @@ def options(bundle, *, config=None):
     }
     required = {'placement', 'producer-evidence', 'model-description', 'whole-schedule', 'token-waves',
                 'mixed-issue-plan', 'precision-plan', 'imem-plan', 'session-plan'}
+    if 'imem-plan' in paths:
+        from linked_pages_v8 import strip_choice
+        program = json.loads(paths['imem-plan'].read_text())
+        program = program.get('program', program)
+        if strip_choice(program) == 'scheduled':
+            summary.update(strip_backing='scheduled', strip_zhash=program['strip_zhash'])
     if 'history-plan' in paths:
         import planned_session
         history = planned_session.read_history(paths['history-plan'])
@@ -311,7 +319,11 @@ def main():
     parser.add_argument('--planned-split-cache', action='store_true',
                         help='execute generated cache actions at split PI transfer boundaries')
     parser.add_argument('--output', type=Path, help='new SDK build directory on mac.local')
+    parser.add_argument('--head-strip', choices=('stock', 'scheduled'),
+                        help='select tied Q6 head backing during scout and linked solve')
     args = parser.parse_args()
+    if args.head_strip and not (args.scout or (args.produce and args.link)):
+        parser.error('head strip selection needs a scout or a linked replan')
     if (args.link or args.ring_issue or args.q4s_backing or args.sd_profile or args.issue_model) and not args.produce:
         parser.error('link, issue, SD and Q4S overrides require a new solve')
     if args.scout and (args.check or args.produce or args.scout.exists()):
@@ -321,7 +333,7 @@ def main():
     sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
     try:
         bundle = produce(args.produce, args.plan_out, link=args.link,
-                         ring_issue=args.ring_issue, q4s_backing=args.q4s_backing,
+                         ring_issue=args.ring_issue, q4s_backing=args.q4s_backing, head_strip=args.head_strip,
                          sd_profile=args.sd_profile, observe=args.observe, issue_model=args.issue_model,
                          split_cache=args.planned_split_cache) if args.produce else args.bundle.resolve()
         summary, flags = options(bundle)
@@ -342,6 +354,8 @@ def main():
                 raise ValueError('cache actions require split transfers')
             flags.append('--planned-split-cache')
         if args.scout:
+            if args.head_strip:
+                flags += ['--scout-head-strip', args.head_strip]
             flags += ['--mixed-link-scout', '--scout-map', str(args.scout.resolve())]
     except (KeyError, TypeError, OSError, ValueError) as error:
         parser.error(f'{error}. Set T64_PLAN to the development bundle')

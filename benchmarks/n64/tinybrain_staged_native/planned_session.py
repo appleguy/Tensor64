@@ -15,13 +15,25 @@ def _write(path, obj):
     return path
 
 
-def rebind(source, description, link, out):
+def rebind(source, description, link, out, *, head_strip=None):
     """Reprice the chosen implementations with the new ROM's sized IMEM sources."""
     import joint_imem_v8 as imem
-    imem.load(source, description)
+    previous = imem.load(source, description)
     program = json.loads(source.read_text())
     program = program.get('program', program)
-    backing = imem.verify_symbols(link.read_text())
+    strip = previous.strip_backing if head_strip is None else head_strip
+    backing = imem.verify_symbols(link.read_text(), strip)
+    if strip != previous.strip_backing:
+        # The retired image's visit costs and linked addresses are stale.
+        fresh = imem.replay(imem.deployed_epochs(description), program["q4s_mask"], strip=strip)
+        for visit in fresh["visits"]:
+            page = visit["id"]
+            visit.update(impl=page, pc=imem.images(strip)[page][1])
+        program.update(fresh)
+        program.pop("strip_backing", None)
+        program.pop("strip_zhash", None)
+        if strip == "scheduled":
+            program.update(strip_backing=strip, strip_zhash=imem.STRIP_ZHASH)
     program.update(binding_backings=backing, linked=link.name)
     for visit in program['visits']:
         visit['backing'] = int(backing[visit['id']][0], 16)

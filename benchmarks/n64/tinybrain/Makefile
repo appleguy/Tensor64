@@ -10,7 +10,7 @@ PLAN_FLAGS = $(if $(filter 1,$(T64_OBSERVE)),--observe,$(if $(filter 0,$(T64_OBS
 CONTROL_FLAGS = $(if $(T64_PLAN),,$(if $(filter ordinary,$(T64_SD_PROFILE)),--bundle "$(T64_CONTROL)"))
 .PHONY: all planned check-plan replan scout-plan solve-link
 all: planned
-REPLAN_FLAGS = $(strip $(filter 0,$(T64_OBSERVE)) $(filter 1,$(T64_SPLIT_CACHE)) $(T64_RING_ISSUE) $(T64_Q4S) $(T64_ISSUE_MODEL) $(filter 1,$(T64_OPERATOR_COSTS)))
+REPLAN_FLAGS = $(strip $(filter 0,$(T64_OBSERVE)) $(filter 1,$(T64_SPLIT_CACHE)) $(T64_RING_ISSUE) $(T64_Q4S) $(T64_HEAD_STRIP) $(T64_ISSUE_MODEL) $(filter 1,$(T64_OPERATOR_COSTS)))
 ifneq ($(if $(T64_PLAN),,$(REPLAN_FLAGS)),)
 # A change to the generated code can move the program and landing addresses.
 planned:
@@ -22,9 +22,9 @@ endif
 check-plan:
 	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) --check
 replan:
-	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) --produce "$(T64_SEARCH)" --plan-out "$(T64_PLAN_OUT)" $(if $(T64_LINK),--link "$(T64_LINK)") $(if $(T64_RING_ISSUE),--ring-issue "$(T64_RING_ISSUE)") $(if $(T64_Q4S),--q4s-backing "$(T64_Q4S)") $(if $(T64_SD_PROFILE),--sd-profile "$(T64_SD_PROFILE)") $(if $(T64_ISSUE_MODEL),--issue-model "$(T64_ISSUE_MODEL)") --check
+	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) --produce "$(T64_SEARCH)" --plan-out "$(T64_PLAN_OUT)" $(if $(T64_LINK),--link "$(T64_LINK)" $(if $(T64_HEAD_STRIP),--head-strip "$(T64_HEAD_STRIP)")) $(if $(T64_RING_ISSUE),--ring-issue "$(T64_RING_ISSUE)") $(if $(T64_Q4S),--q4s-backing "$(T64_Q4S)") $(if $(T64_SD_PROFILE),--sd-profile "$(T64_SD_PROFILE)") $(if $(T64_ISSUE_MODEL),--issue-model "$(T64_ISSUE_MODEL)") --check
 scout-plan:
-	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) --scout "$(T64_LINK)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
+	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) --scout "$(T64_LINK)" $(if $(T64_HEAD_STRIP),--head-strip "$(T64_HEAD_STRIP)") $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
 solve-link:
 	@test -n "$(T64_PLAN_OUT)" || { echo "Set T64_PLAN_OUT to a new directory"; exit 1; }
 	mkdir -p "$(dir $(abspath $(T64_PLAN_OUT)))"

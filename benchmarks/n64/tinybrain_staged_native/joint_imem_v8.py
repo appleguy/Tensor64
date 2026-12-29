@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 from down_pages_build import strip_unit
+from linked_pages_v8 import STRIP_ZHASH, images, strip_choice
 from linked_pages_v8 import FIXED, IMAGES, Q4_ROLES, Q4S_ARTIFACTS, dmem, q4s_choice, replay
 
 from resident_frequency_build import edit
@@ -32,14 +33,14 @@ def identity(unit, data, rolling, programs):
     return data
 
 
-def verify_symbols(nm):
+def verify_symbols(nm, strip="stock"):
     symbols = {}
     for line in nm.splitlines():
         words = line.split()
         if len(words) in (3,4):
             symbols[words[-1]] = int(words[0],16)
     result = {}
-    for page,(size,pc,_,_) in IMAGES.items():
+    for page,(size,pc,_,_) in images(strip).items():
         prefix = "tb_pk_"+page
         lo,hi = (symbols[prefix+"_"+end] for end in ("start","end"))
         if lo%8 or hi-lo!=size or not 0x80000000<=lo<hi<=0x80800000:
@@ -56,6 +57,7 @@ class Binding:
     link: dict | None
     q4s_backing: str = "q"
     q4s_zhash: str | None = None
+    strip_backing: str = "stock"
 
 
 def deployed_epochs(description):
@@ -79,7 +81,9 @@ def load(path, description):
     epochs = tuple(tuple(tuple(row) for row in epoch) for epoch in doc["epochs"])
     if epochs != tuple(deployed_epochs(description)):
         raise ValueError("IMEM epochs differ from deployed matrix and expert visit order")
-    checked = replay(epochs, mask)
+    strip = strip_choice(doc)
+    selected = images(strip)
+    checked = replay(epochs, mask, strip=strip)
     for key in ("pages", "visits", "drains"):
         rows = doc[key]
         # Linked addresses or measured annotations are allowed alongside the
@@ -90,10 +94,14 @@ def load(path, description):
         ):
             raise ValueError(f"IMEM {key} do not match the checked reader lifecycle")
     link = doc.get("binding_backings")
+    if link is not None:
+        lo, hi, pc = (int(v, 16) for v in link["strip"])
+        if lo % 8 or (hi-lo, pc) != selected["strip"][:2]:
+            raise ValueError("stale strip backing or PC")
     chosen = {}
     for row in doc["visits"]:
         page = row["id"]
-        if row.get("impl", page) != page or row.get("pc", IMAGES[page][1]) != IMAGES[page][1]:
+        if row.get("impl", page) != page or row.get("pc", selected[page][1]) != selected[page][1]:
             raise ValueError(f"IMEM implementation or entry PC drift for {page}")
         if link is not None and row.get("backing") != int(link[page][0], 16):
             raise ValueError(f"IMEM visit references a different linked backing for {page}")
@@ -108,16 +116,21 @@ def load(path, description):
         dmem(chosen[role], 512 if role.startswith("down_") else 768)
     dmem("strip",768)
     dmem("head",832)
-    return Binding(tuple(chosen[r] for r in ROLES[:-1]), link, backing, digest)
+    return Binding(tuple(chosen[r] for r in ROLES[:-1]), link, backing, digest, strip)
 
 
 def verify_backing(binding, remote, folder, target):
-    if binding.q4s_zhash is None:
+    if binding.q4s_zhash is None and binding.strip_backing == "stock":
         return
-    program = dict(q4s_backing=binding.q4s_backing, q4s_zhash=binding.q4s_zhash)
+    program = dict(q4s_backing=binding.q4s_backing)
+    if binding.q4s_zhash is not None:
+        program.update(q4s_zhash=binding.q4s_zhash)
+    if binding.strip_backing == "scheduled":
+        program.update(strip_backing="scheduled", strip_zhash=STRIP_ZHASH)
     elf_reader = (HERE/"joint_state_link.py").read_text().split("\ndef main(", 1)[0]
     check = (HERE/"linked_pages_v8.py").read_text() + "\n" + elf_reader
-    check += (f"\nprint(verify_q4s(*image('.', {target!r}), {BUILD_ROOT!r}, {program!r}))\n")
+    verify = "verify_link" if binding.strip_backing == "scheduled" else "verify_q4s"
+    check += f"\nprint({verify}(*image('.', {target!r}), {BUILD_ROOT!r}, program={program!r}))\n"
     print("linked Q4S backing", binding.q4s_backing,
           remote("python3", "-B", "-", directory=folder, data=check, capture=True).strip())
 
@@ -201,6 +214,9 @@ def apply(unit, data, binding, *, strip_linked):
         return native(data,binding)
     if not strip_linked:
         data = strip_unit(unit,data,"scale")
+    if unit.name == "embed.S" and binding.strip_backing == "scheduled":
+        binary = Path(BUILD_ROOT) / images(binding.strip_backing)["strip"][3]
+        data = edit(data, ".incbin TB_PK_STRIP_BIN", f'.incbin "{binary}"')
     if unit.name=="embed.S" and binding.q4s_backing=="qi":
         donor = Path(BUILD_ROOT)/Q4S_ARTIFACTS["q"][0]
         chosen = Path(BUILD_ROOT)/Q4S_ARTIFACTS["qi"][0]

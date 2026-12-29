@@ -123,6 +123,7 @@ def options(parser):
     precision.add_argument("--precision-scout", action="store_true")
     parser.add_argument("--checked-lookup", action="store_true",
                         help="use the checked deployed manifest row pin")
+    parser.add_argument("--scout-head-strip", choices=("stock", "scheduled"))
     parser.add_argument("--imem-plan", type=Path,
                         help="lower the joint planner's checked linked program visits")
     parser.add_argument("--token-waves", type=Path,
@@ -184,6 +185,8 @@ def main(*, source_passes=(), link_checks=()):
                         help="emit cache actions for verified split reader transfers")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.scout_head_strip and not (args.mixed_link_scout and args.imem_plan):
+        parser.error("only the provisional scout may override the plan's head strip")
     if args.observe and not (args.lifecycle and args.split_schedule and args.strict_tickets):
         parser.error("observations require the strict split lifecycle")
     if args.scout_map and (not args.mixed_link_scout or args.scout_map.exists()):
@@ -428,6 +431,9 @@ def main(*, source_passes=(), link_checks=()):
                 parser.error("IMEM plan requires the checked lookup and deployed attention description")
             import joint_imem_v8 as imem
             imem_plan = imem.load(args.imem_plan, cfg["description"])
+            if args.scout_head_strip:
+                from dataclasses import replace
+                imem_plan = replace(imem_plan, strip_backing=args.scout_head_strip)
             base_imem = adapt
             def adapt(unit, data):
                 return imem.apply(unit, base_imem(unit, data), imem_plan,
@@ -435,6 +441,8 @@ def main(*, source_passes=(), link_checks=()):
             target += "_imem"
             if imem_plan.q4s_backing=="qi":
                 target += "_qi"
+            if imem_plan.strip_backing == "scheduled":
+                target += "_q6sched"
         if args.rolling_cache_strip or args.imem_plan:
             if not args.checked_lookup:
                 parser.error("new rolling cache and IMEM guests require --checked-lookup")
@@ -544,7 +552,8 @@ def main(*, source_passes=(), link_checks=()):
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols
             nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
-            backings = {page: list(row) for page, row in verify_symbols(nm).items()}
+            strip = imem_plan.strip_backing if args.imem_plan else "stock"
+            backings = {page: list(row) for page, row in verify_symbols(nm, strip).items()}
             if args.imem_plan and not args.mixed_link_scout and imem_plan.link is not None and imem_plan.link != backings:
                 raise ValueError("the linked IMEM backings differ from the bound plan")
             print("linked program backings", backings)
