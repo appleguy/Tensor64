@@ -48,6 +48,7 @@ ROMS = {
     "joint-b10-fixed": "fe90f27d30923604b22c179f117e251b61191ec1877621208e7e92b3e2268971",
     "joint-b10-early": "d80cc60f5809d1b79b85321333e8d55fa2c0064d2cb978514ab12a13448a3091",
     "joint-b10-moved": "72fc806755f6cabce0a5fa760469f014de18c98719edd9704cf248fd8a1176d7",
+    "joint-trace": "c6ee9288aa804a7793d96ac23047a239fc8357549e172ae1d032d3fedcd561ae",
     "pages-control": "c8c98700784b45ac92746f9704e3b4066ead44c51a585aa664f97497b82139a5",
     "pages-overlap": "eef29f25974c4e5016606b31c8f5cd86e559776d67d0840dfe132197db883c68",
     "joint-attention-active": "d4295ae9f026bbd1e8839e9791a862b3bbb423eb67a1127c294f1062216712fa",
@@ -443,6 +444,21 @@ def compare_joint_pages():
             for key in ("prefill_s", "decode_mean_s", "decode_total_s", "total_s")
             if key in control["metrics"] and key in early["metrics"]
         }
+    return pair
+
+
+def compare_joint_trace():
+    sys.path.insert(0, str(ROOT))
+    from codesign.event_sim.v8_joint_trace_attribution import score_receipt
+
+    baseline = staged_three("joint-attention-active", date="20261229")
+    traced = staged_three("joint-trace", date="20261229")
+    pair = compare_resident_scores(baseline, traced, "traced", mode_status_mask=0x1f)
+    pair["trace"] = score_receipt(scored_result(traced))
+    pair["comparison_scope"] = (
+        "TBJA captured on earlier Image C; TBJT uses guarded 76e37241. "
+        "Timing deltas include the guest and gateware changes. The probe is not subtracted."
+    )
     return pair
 
 
@@ -1418,6 +1434,7 @@ if __name__ == "__main__":
                 "joint-fill": compare_joint_fill,
                 "joint-attention": compare_joint_attention,
                 "joint-pages": compare_joint_pages,
+                "joint-trace": compare_joint_trace,
                 "joint-b10": compare_joint_b10,
                 "joint-b10-moved": lambda: compare_resident(
                     "joint-b10-moved", "moved", reference="joint-b10-fixed", date="20261229"),
