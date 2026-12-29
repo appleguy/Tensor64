@@ -29,7 +29,7 @@ def scorer_module(path):
     return scorer
 
 
-def paired_identity(scorer, baseline, candidate, configs, host):
+def paired_identity(scorer, baseline, candidate, configs, host, *, grouped_only=False):
     identities = [state["identity"] for state in (baseline, candidate)]
     for state, cfg, identity in zip((baseline, candidate), configs, identities, strict=True):
         if state["step"] != STEP:
@@ -45,9 +45,9 @@ def paired_identity(scorer, baseline, candidate, configs, host):
     if (right["reference_sha"], right["reference_job"], right["host"]) != (REFERENCE, 1131, host):
         raise ValueError(f"Expected the {host} candidate bound to the 1131 reference")
     fields = left.keys() - {"config"}
-    if host == "wrx80":
+    if host == "wrx80" or grouped_only:
         if (left["reference_sha"], left["reference_job"], left["host"]) != (REFERENCE, 1131, host):
-            raise ValueError("Expected the matched WRX control bound to the 1131 reference")
+            raise ValueError(f"Expected both {host} arms bound to the 1131 reference")
         fields = (left.keys() | right.keys()) - {"config", "matched_parameters", "differing_tensors"}
     differences = sorted(key for key in fields if key not in left or key not in right or right[key] != left[key])
     if differences:
@@ -60,7 +60,7 @@ def pair_layouts(ref, host, layout):
                "h8kv4": ref.Config.haidass(q_heads=8, kv_heads=4),
                "h12kv4": ref.Config.haidass(q_heads=12, kv_heads=4)}
     control = "v6" if (host, layout) == ("wrx80", "h12kv4") else "haidass"
-    labels = (control, layout)
+    labels = ("h12kv4", "h8kv4") if layout == "grouped" else (control, layout)
     return labels, tuple(configs[label] for label in labels)
 
 
@@ -68,12 +68,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("scorer", "base-eval", "model", "tokenizer", "prompts", "baseline", "candidate"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--layout", choices=("v6", "h8kv4", "h12kv4"), default="v6")
+    parser.add_argument("--layout", choices=("v6", "h8kv4", "h12kv4", "grouped"), default="v6",
+                        help="Grouped-only Flux expects h12kv4 as baseline and h8kv4 as candidate")
     parser.add_argument("--host", choices=SEEDS, default="flux")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    if (args.host, args.layout) == ("wrx80", "v6"):
+    if args.host == "wrx80" and args.layout in ("v6", "grouped"):
         parser.error("WRX compares h12kv4 against V6 or h8kv4 against Haidass")
     if not args.preflight and (args.output is None or args.output.exists()):
         parser.error("Scoring requires a new --output directory")
@@ -88,7 +89,7 @@ def main():
     labels, configs = pair_layouts(ref, args.host, args.layout)
     checkpoints = (args.baseline, args.candidate)
     states = [torch.load(p, map_location="cpu", weights_only=True, mmap=True) for p in checkpoints]
-    identities = paired_identity(scorer, *states, configs, args.host)
+    identities = paired_identity(scorer, *states, configs, args.host, grouped_only=args.layout == "grouped")
     if args.preflight:
         counts = {}
         for label, cfg, state in zip(labels, configs, states, strict=True):
