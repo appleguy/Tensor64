@@ -118,6 +118,7 @@ def options(parser):
     parser.add_argument("--lifecycle", type=Path)
     parser.add_argument("--history-plan", type=Path)
     parser.add_argument("--scout-map", type=Path, help="fresh provisional symbols for a subsequent solve")
+    parser.add_argument("--final-map", type=Path, help="symbols after the selected placements have been linked")
     head.options(parser)
     parser.add_argument("--abi", type=Path, required=True)
     parser.add_argument("--model-bounds", action="store_true")
@@ -199,6 +200,8 @@ def main(*, source_passes=(), link_checks=()):
         parser.error("SD exposure requires a separate observed session")
     if args.scout_map and (not args.mixed_link_scout or args.scout_map.exists()):
         parser.error("scout output must be a fresh map from a provisional mixed link")
+    if args.final_map and (args.mixed_link_scout or args.final_map.exists()):
+        parser.error("final output must be a fresh map from the selected link")
     if args.output.parent != Path(head.down.ahead.BASE):
         parser.error("build requires a fresh --output directly under " + head.down.ahead.BASE)
     try:
@@ -644,6 +647,13 @@ def main(*, source_passes=(), link_checks=()):
             with args.scout_map.open("x") as f:
                 f.write(nm)
             print("Provisional map only. Replan and link against the new map before use.")
+        if args.final_map:
+            # A landing can move inside the same arena with every other symbol fixed.
+            if nm is None:
+                nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
+            with args.final_map.open("x") as f:
+                f.write(nm)
+            print("Final linked symbols", args.final_map)
     except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"joint guest: {error}")
 

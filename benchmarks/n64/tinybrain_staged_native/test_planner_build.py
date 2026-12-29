@@ -107,12 +107,21 @@ class DevelopmentTest(unittest.TestCase):
 
     def test_explicit_plan_links_once(self):
         with patch.dict(entry.os.environ, {"T64_PLAN": str(entry.DEFAULT)}), \
-             patch.object(entry.sys, "argv", ["planner_build.py"]), \
+             patch.object(entry.sys, "argv", ["planner_build.py", "--final-map", "final.nm"]), \
              patch.object(entry.subprocess, "call", return_value=0) as invoke, \
              patch("builtins.print"):
             self.assertEqual(entry.main(), 0)
             self.assertIn(str(entry.HERE / "joint_guest_build.py"), invoke.call_args.args[0])
             self.assertNotIn("solve-link", invoke.call_args.args[0])
+            flags = invoke.call_args.args[0]
+            self.assertEqual(flags[flags.index("--final-map")+1], str(Path("final.nm").resolve()))
+            self.assertNotIn("--mixed-link-scout", flags)
+
+    def test_provisional_map_cannot_be_published_as_final(self):
+        with patch.object(entry.sys, "argv", ["planner_build.py", "--bundle", str(entry.DEFAULT),
+                                              "--scout", "sizing.nm", "--final-map", "final.nm"]), \
+             patch("sys.stderr"), self.assertRaises(SystemExit):
+            entry.main()
 
     def setUp(self):
         bundle = entry.DEFAULT

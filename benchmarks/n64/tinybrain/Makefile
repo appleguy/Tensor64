@@ -20,7 +20,7 @@ planned:
 	$(MAKE) solve-link T64_PLAN_OUT="$(if $(T64_PLAN_OUT),$(abspath $(T64_PLAN_OUT)),$(CURDIR)/build/plan-$$(date +%Y%m%d-%H%M%S)-$$$$)"
 else
 planned:
-	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
+	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)") $(if $(T64_FINAL_MAP),--final-map "$(T64_FINAL_MAP)")
 endif
 check-plan:
 	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) --check
@@ -38,7 +38,7 @@ ifeq ($(strip $(T64_SEED)),)
 endif
 	$(MAKE) scout-plan T64_PLAN="$(if $(T64_SEED),$(abspath $(T64_SEED)),$(abspath $(T64_PLAN_OUT))/seed/bundle.json)" T64_HEAD_STRIP="$(SCOUT_HEAD)" T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_OUTPUT=
 	$(MAKE) replan T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_HEAD_STRIP="$(SCOUT_HEAD)" T64_PLAN_OUT="$(abspath $(T64_PLAN_OUT))/solve"
-	$(MAKE) planned T64_PLAN="$(abspath $(T64_PLAN_OUT))/solve/bundle.json"
+	$(MAKE) planned T64_PLAN="$(abspath $(T64_PLAN_OUT))/solve/bundle.json" T64_FINAL_MAP="$(abspath $(T64_PLAN_OUT))/final.nm"
 
 ifneq ($(strip $(filter-out all planned check-plan replan scout-plan solve-link,$(MAKECMDGOALS))),)
 ifeq ($(strip $(N64_INST)),)

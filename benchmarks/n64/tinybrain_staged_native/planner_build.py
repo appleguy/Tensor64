@@ -389,6 +389,7 @@ def main():
     parser.add_argument('--plan-out', type=Path, help='fresh directory for solver output')
     parser.add_argument('--link', type=Path, help='rebind to sized symbols from a provisional link')
     parser.add_argument('--scout', type=Path, help='link for geometry only and emit provisional symbols')
+    parser.add_argument('--final-map', type=Path, help='emit the final linked symbols for this bundle')
     parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
     parser.add_argument('--sd-exposure', action='store_true',
                         help='group charged SD waits by first observed readiness and consumer')
@@ -420,6 +421,8 @@ def main():
         parser.error('link, issue, SD and Q4S overrides require a new solve')
     if args.scout and (args.check or args.produce or args.scout.exists()):
         parser.error('scout requires a bundle and a fresh output path')
+    if args.final_map and (args.scout or args.check or not args.bundle):
+        parser.error('a final map requires a selected bundle and an SDK link')
     if bool(args.produce) != bool(args.plan_out):
         parser.error('use --produce and --plan-out together')
     if not (args.bundle or args.produce or args.check or args.scout):
@@ -467,6 +470,8 @@ def main():
             if strip:
                 flags += ['--scout-head-strip', strip]
             flags += ['--mixed-link-scout', '--scout-map', str(args.scout.resolve())]
+        if args.final_map:
+            flags += ['--final-map', str(args.final_map.resolve())]
     except (KeyError, TypeError, OSError, ValueError) as error:
         parser.error(f'{error}. Set T64_PLAN to the development bundle')
     print(json.dumps(summary, sort_keys=True), flush=True)
