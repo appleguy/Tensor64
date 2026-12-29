@@ -89,6 +89,8 @@ def panels(pilot, net, held, top, *, reply, widths):
         record["pkm"] = dict(picks=picks, unique=hits.count_nonzero().item(),
                              rows=hits.numel(), max_hits=hits.max().item())
         if len(sites) == 2:
+            if (bank.heads, bank.picks) != (4, 4):
+                raise ValueError("Expected four heads and four picks at each site")
             per_site = {}
             for index, site in enumerate(sites):
                 site_hits = torch.bincount(torch.cat(rows[index::len(sites)]), minlength=hits.numel())
@@ -149,7 +151,10 @@ def main():
     train, held, hashes, cursors = inputs(bytearray(args.batches.read_bytes()), base["common"], pilot, pair)
     pilot.SEED = base["common"]["seed"]
     torch.manual_seed(pilot.SEED)
-    cfg = ref.Config(**base["configs"]["h12kv4"], pkm_placement=args.placement)
+    config = dict(base["configs"]["h12kv4"], pkm_placement=args.placement)
+    if args.placement == "early+late":
+        config.update(pkm_heads=4, picks=4)
+    cfg = ref.Config(**config)
     net = initialize(args.parent, base, cfg, ref, args.arm == "on")
     widths = reply.install_profile(net, "late4")
     pair.panels = partial(panels, reply=reply, widths=widths)
@@ -189,7 +194,8 @@ def main():
         report = pair.panels(pilot, net, sample_held, cfg.top)["128"]
         print(args.arm, cfg.pkm_placement, "parent 1191", pilot.SEED, widths, hashes[0], hashes[-1],
               "probe CE", ce.item(), "parameters", sum(p.numel() for p in net.parameters()),
-              "held sample", report["ce"], "bypass", report.get("bypass", {}).get("ce"),
+              "held sample targets", report["targets"], "CE", report["ce"],
+              "bypass", report.get("bypass", {}).get("ce"),
               "reads", report.get("pkm"))
         return
     root = args.root

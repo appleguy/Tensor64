@@ -110,6 +110,8 @@ def main():
     if on_only:
         placement = "early+late" if args.both_only else "early" if args.zero_only else "late"
         cfg = replace(cfg, pkm_placement=placement)
+    if args.both_only:
+        cfg = replace(cfg, pkm_heads=4, picks=4)
     checkpoints = {"on": args.on} if on_only else {"off": args.off, "on": args.on}
     states = {}
     if args.on:
@@ -131,6 +133,7 @@ def main():
             params[arm] = sum(p.numel() for p in net.parameters())
         print(json.dumps(dict(step=LOCAL_STEP, parent_step=PARENT_STEP, cumulative_step=CUMULATIVE_STEP,
                               profile=PROFILE, pkm_placement=cfg.pkm_placement,
+                              pkm_heads=cfg.pkm_heads, picks=cfg.picks,
                               context=base.CONTEXT, parameters=params,
                               prompts=len(prompts), min_prompt=min(map(len, prompts.values())),
                               max_prompt=max(map(len, prompts.values())), checked_states=bool(states))))
