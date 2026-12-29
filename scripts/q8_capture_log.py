@@ -443,10 +443,12 @@ JOINT_WHOLE_V6_OBSERVED_FIXTURE = "tinybrain-joint-whole-v6-observed"
 JOINT_WHOLE_V6_LOOKAHEAD_FIXTURE = "tinybrain-joint-whole-v6-lookahead"
 JOINT_WHOLE_V6_QI_FIXTURE = "tinybrain-joint-whole-v6-qi"
 JOINT_WHOLE_V6_SD_FIXTURE = "tinybrain-joint-whole-v6-sd"
+JOINT_WHOLE_V6_BOTH_FIXTURE = "tinybrain-joint-whole-v6-both"
 JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        JOINT_WHOLE_V6_LOOKAHEAD_FIXTURE,
                                        JOINT_WHOLE_V6_QI_FIXTURE,
-                                       JOINT_WHOLE_V6_SD_FIXTURE)
+                                       JOINT_WHOLE_V6_SD_FIXTURE,
+                                       JOINT_WHOLE_V6_BOTH_FIXTURE)
 JOINT_WHOLE_V6_FIXTURES = (JOINT_WHOLE_V6_FIXTURE, JOINT_WHOLE_V6_COLD_FIXTURE,
                            JOINT_WHOLE_V6_STRICT_FIXTURE)
 JOINT_STAGE_AUX_TAGS = (JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
