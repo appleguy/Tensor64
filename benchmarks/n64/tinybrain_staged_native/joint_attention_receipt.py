@@ -22,7 +22,7 @@ def validate(lines, *, physical=True, active):
     return validate_attention(lines, physical=physical, active=active, tag=tag, build=build)
 
 
-def validate_attention(lines, *, physical, active, tag, build):
+def validate_attention(lines, *, physical, active, tag, build, listed=False):
     """Validate a primary-placement guest with the registered attention schedule."""
     if isinstance(lines, str):
         lines = lines.splitlines()
@@ -33,7 +33,7 @@ def validate_attention(lines, *, physical, active, tag, build):
             or not rows[end].startswith(f"{tag},IDS,")):
         raise ValueError(f"{tag} needs ATPI rows between JOINT and IDS")
     result = validate_placed(rows[:first]+rows[end:], physical=physical, tag=tag, build=build,
-                             pin=PLACE_PIN, exchange=())
+                             pin=PLACE_PIN, exchange=(), listed=listed)
     phases = result["phases"][1:]
     if end-first != len(phases):
         raise ValueError(f"{tag} missing or extra ATPI phase")

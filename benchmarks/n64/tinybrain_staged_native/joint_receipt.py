@@ -14,11 +14,14 @@ FIELDS = ("i", "sd", "early", "ready", "pi", "overlap", "join", "use", "release"
 JOINT = re.compile("JOINT" + "".join(f",{key}=([0-9]+)" for key in FIELDS))
 
 
-def _check(phase, counts, head_grants):
+def _check(phase, counts, head_grants, listed=False):
     # EXP was reconstructed from WAVE by the fixed-slot decoder. Bypasses
     # have two independent first reads, one for gate/up and one for down.
     bypass = phase["resident_expert"]["bypass"]
     batches, remainder = divmod(bypass, 28)
+    if listed:
+        # RING owns all bypass actions. JOINT now covers the warm head alone.
+        batches = bypass = 0
     warm = phase["i"] > 1
     head = phase["operators"]["head"]
     if (remainder or head["reads"] != 308 or head["chunks"] != 308
@@ -43,7 +46,7 @@ def validate(lines, *, physical=True, head_grants=2):
                           tag="TBJG", build="tbjg28", decode_slots=fixed)
 
 
-def validate_joint(lines, *, physical, head_grants, tag, build, decode_slots):
+def validate_joint(lines, *, physical, head_grants, tag, build, decode_slots, listed=False):
     # Match the runner's linked --head-grants setting. Never infer it from
     # an observed overlap count, which would admit a silent schedule change.
     if head_grants not in (1, 2):
@@ -70,7 +73,7 @@ def validate_joint(lines, *, physical, head_grants, tag, build, decode_slots):
         if not match:
             raise ValueError(f"{tag} malformed JOINT row")
         counts = dict(zip(FIELDS, map(int, match.groups())))
-        _check(phase, counts, head_grants)
+        _check(phase, counts, head_grants, listed)
         phase["joint"] = counts
     result["media"]["build"] = build
     result["terminal"] = rows[-1]

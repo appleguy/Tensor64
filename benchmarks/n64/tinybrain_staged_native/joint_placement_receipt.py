@@ -89,8 +89,8 @@ def _placed_slots(rows, tag, pin, exchange, prompt):
     return result
 
 
-def validate_placed(lines, *, physical, tag, build, pin=PLACE_PIN, exchange=(), prompt=23):
-    return validate_joint(lines, physical=physical, head_grants=2, tag=tag, build=build,
+def validate_placed(lines, *, physical, tag, build, pin=PLACE_PIN, exchange=(), prompt=23, listed=False):
+    return validate_joint(lines, physical=physical, head_grants=2, tag=tag, build=build, listed=listed,
                           decode_slots=lambda rows: _placed_slots(rows, tag, pin, exchange, prompt))
 
 
