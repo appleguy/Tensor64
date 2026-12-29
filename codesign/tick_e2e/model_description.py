@@ -43,7 +43,8 @@ def bind(doc, identity, graph, packets, *, prices, services, bindings=None):
                 p.known_after not in events or not p.users or
                 not set(p.users) <= events or len(set(p.users)) != len(p.users)):
             raise ValueError("invalid packet or unavailable consumer")
-        if isinstance(b, Band) and (b.layer >= doc["layers"] or b.expert >= doc["experts"]):
+        if isinstance(b, Band) and (b.layer >= doc["layers"] or
+                                    (b.expert is not None and b.expert >= doc["experts"])):
             raise ValueError("packet outside model")
         seen.add(p.key)
         sd, pi, join = services[p.key]

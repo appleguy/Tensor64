@@ -19,10 +19,12 @@ _CAPACITY = 2 * _AXIS
 
 @dataclass(frozen=True)
 class Band:
+    """SD-backed packet. Shared and dense tensors have no expert index."""
+
     id: str
     image: str
     layer: int
-    expert: int
+    expert: int | None
     role: str
     row: int
     file_offset: int
@@ -39,8 +41,10 @@ class Band:
     def __post_init__(self):
         if (not all(isinstance(s, str) and s.strip() for s in
                     (self.id, self.image, self.role))
+                or (self.expert is not None and
+                    (type(self.expert) is not int or self.expert < 0))
                 or any(type(n) is not int or n < 0 for n in
-                       (self.layer, self.expert, self.row, self.file_offset, self.lba,
+                       (self.layer, self.row, self.file_offset, self.lba,
                         self.sd_sectors, self.pi_bytes, self.valid_bytes, self.pi_offset))
                 or self.file_offset % 512 or not 0 < self.valid_bytes <= self.pi_bytes
                 or self.pi_offset + self.pi_bytes > self.sd_bytes):
