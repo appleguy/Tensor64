@@ -5,6 +5,7 @@ from codesign.tick_e2e import joint_residency as jr, horizon_residency as hz
 from codesign.tick_e2e import layer_serial as serial
 from codesign.tick_e2e.cpsat import ScheduleResult
 from codesign.tick_e2e.event_ir import Event
+from codesign.tick_e2e import joint_pages
 from codesign.tick_e2e.workload import ModelWorkload
 
 
@@ -21,6 +22,7 @@ class Wave:
     entry: str = "entry"
     boundary: str = "done"
     known: tuple = ("route",)
+    pages: joint_pages.Pages | None = None
 
 
 def slot(grant, address, size):
@@ -68,7 +70,7 @@ def _resident_choices(wave, seconds):
                    for r,dest in zip(wave.requests,slots)}
 
 
-def candidate(wave, keep, incoming, fixed, ahead, *, choices=None):
+def candidate(wave, keep, incoming, fixed, ahead, *, choices=None, advance=False):
     """Reopen one adjacent transfer and its destination at each consumer."""
     base = wave.model.graph
     decision = wave.model.identity
@@ -151,12 +153,16 @@ def candidate(wave, keep, incoming, fixed, ahead, *, choices=None):
             prices[post] = price
         after(first, post)
         previous = t
+    if wave.pages is not None:
+        graph = joint_pages.bind(wave,graph,events,prices,placed,transfers,advance)
     graph = replace(graph, events=tuple(events.values()))
     placements = tuple(placed.values())
     witness = serial._serial_replay(graph, prices, placements, decision)
     end = max(v.end for v in witness.values())
     mode = "RESIDENT_PI_VERIFIED" if choices is not None else (
         "EARLY_VERIFIED" if ahead else "SERIAL_VERIFIED")
+    if wave.pages is not None:
+        mode = "PAGE_ADVANCE" if advance else "PAGE_CONTROL"
     result = ScheduleResult(mode, witness, end, None, False)
     return serial._assemble(graph, prices, witness, result, transfers, placements,
                             evictions, groups, decision, wave.policy, wave.grants, wave.carry)
@@ -173,6 +179,8 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
             any(space != "cart" for space in wave.policy.retain_spaces) or
             any(space != "cart" for space,_ in wave.policy.keep)):
         raise ValueError("requires unique requests, cart retention and acknowledged carry")
+    if wave.pages is not None:
+        joint_pages.validate(wave)
     model = wave.model
     catalog, incoming, fixed = jr._input(model.graph, model.event_prices, wave.requests,
         wave.grants, wave.entry, wave.boundary, set(wave.known), wave.carry, wave.policy, budget)
@@ -207,8 +215,12 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
     for mask in dict.fromkeys(masks):
         if not protected <= mask:
             continue
-        for early in (False,True):
-            p = candidate(wave,mask,incoming,fixed,early)
+        # The matched page incumbent already overlaps SD with compute.
+        options = ((False, False), (True, False))
+        if wave.pages is not None:
+            options = ((True,False),(True,True)) if wave.pages.detached else ((True,False),)
+        for early,advance in options:
+            p = candidate(wave,mask,incoming,fixed,early,advance=advance)
             if p is None:
                 break
             if incumbent is None:
@@ -248,6 +260,8 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
                 selected = trial
     selected = replace(selected,candidates_tried=len(audit),
                        candidates_unknown=(status,landing_status).count("UNKNOWN"))
+    if wave.pages is not None:
+        joint_pages.verify(wave,selected)
     return selected, incumbent, dict(attempts=audit, solver=status,
                                      landing_solver=landing_status, selection=selection)
 
@@ -307,6 +321,10 @@ def emit(wave, plan):
     ordered = [(i,op,c,d) for _,_,i,op,c,d in sorted(rows)]
     if [i for i,op,_,_ in ordered if op=="USE"] != list(range(len(plan.transfers))):
         raise ValueError("consumer order changed")
+    if wave.pages is not None:
+        joint_pages.verify(wave,plan)
+    elif any(e.operation=="sd.startup" for e in plan.graph.events):
+        raise ValueError("missing page capability binding")
     return ordered
 
 
