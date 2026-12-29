@@ -266,9 +266,9 @@ def main():
         if (args.host, args.arm) != ("flux", "h12kv4") or not args.short:
             parser.error("--fanout requires --short and Flux h12kv4")
         if args.prior_result is not None and (
-            args.fanout != 3 or args.profile not in (None, "late4") or args.cool
+            args.fanout != 3 or args.profile not in (None, "late4", "p2334") or args.cool
         ):
-            parser.error("--fanout at step 32768 requires steady Flux h12kv4 with uniform three or late4")
+            parser.error("--fanout at step 32768 requires steady Flux h12kv4 with uniform three, late4 or p2334")
     if args.cool and (args.prior_result is None or (args.host, args.arm) != ("flux", "h12kv4")):
         parser.error("--cool requires Flux h12kv4 and --prior-result")
     if args.root.exists():

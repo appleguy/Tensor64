@@ -20,6 +20,8 @@ class AnswerOnly(unittest.TestCase):
         cases = (
             ("flux", ["--short", *late4, *previous], True),
             ("flux", ["--short", *late4], True),
+            ("flux", ["--short", "--fanout", "3", "--profile", "p2334", *previous], True),
+            ("flux", ["--short", "--fanout", "3", "--profile", "p2334"], True),
             ("flux", ["--short", "--fanout", "2"], True),
             ("flux", ["--short", "--fanout", "3", *previous], True),
             ("flux", ["--short", "--fanout", "2", *previous], False),
