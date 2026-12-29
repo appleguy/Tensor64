@@ -40,12 +40,14 @@ def unpack_kv(packed, dtype):
 class VisitCache:
     """Cache the ten logical visits separately, including the two raw QKV lags."""
 
-    def __init__(self, ref, net):
+    def __init__(self, ref, net, *, continuation_top=None):
         self.ref, self.net = ref, net
         self.functional = ref.F
         self.visits = [net.entry, *net.core, *net.core, net.exit]
         self.live = {}
         self.written = 0
+        self.continuation_top = continuation_top
+        self.prefill_widths = [block.top for block in net.core]
 
     def __getattr__(self, name):
         return getattr(self.functional, name)
@@ -63,6 +65,9 @@ class VisitCache:
         for block in self.net.core:
             for router in block.routers:
                 self.stack.callback(router.register_forward_hook(self.capture).remove)
+        if self.continuation_top is not None:
+            for block, width in zip(self.net.core, self.prefill_widths, strict=True):
+                self.stack.callback(setattr, block, "top", width)
         return self
 
     def __exit__(self, *exc):
@@ -123,6 +128,9 @@ class VisitCache:
             self.positions = torch.full((len(rows), 1), self.before, device=device)
             angles = self.positions[:, None, :, None] * self.net.rope_rates.float()
             self.rope = angles.cos(), angles.sin()
+        if self.continuation_top is not None:
+            for block, width in zip(self.net.core, self.prefill_widths, strict=True):
+                block.top = self.continuation_top if self.before else width
         self.slot, self.routes = 0, []
         logits = self.net(torch.tensor(inputs, device=device), lexical=False, pkm=False)[0][:, -1]
         if self.slot != 10 or len(self.routes) != 8 or any(
@@ -135,14 +143,14 @@ class VisitCache:
 
 
 @torch.inference_mode()
-def cached_panel(ref, net, base, tok, prompts):
+def cached_panel(ref, net, base, tok, prompts, *, continuation_top=None):
     owners = {tuple(row): key for key,row in prompts.items()}
     paths = {key: [] for key in prompts}
-    widths = [block.top for block in net.core]*2
-    with VisitCache(ref, net) as cache:
+    with VisitCache(ref, net, continuation_top=continuation_top) as cache:
         def predict(rows):
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 _, ids = cache.forward(rows, "cuda")
+            widths = [visit.size(-1) for visit in cache.routes]
             orders = torch.cat(cache.routes, -1).tolist()
             for row, token, visits in zip(rows, ids, orders, strict=True):
                 key = owners.pop(tuple(row))
@@ -332,8 +340,11 @@ def main():
     parser.add_argument("--short-reply", action="store_true", help="Use the 325-update QA2 short-answer checkpoint")
     parser.add_argument("--kv-int8", action="store_true", help="Only 1282 Q4/Q4 Broad64 with int8 K and V")
     parser.add_argument("--profile", choices=("late4", "p2334", "k3", "early4", "full"))
-    parser.add_argument("--decode-top", type=int, choices=(3,),
-                        help="Override only cached decoding for the full-trained Flux Q6 child")
+    fanout = parser.add_mutually_exclusive_group()
+    fanout.add_argument("--decode-top", type=int, choices=(3,),
+                        help="Override both cached prefill and continuation for the full-trained Flux Q6 child")
+    fanout.add_argument("--continuation-top", type=int, choices=(3,),
+                        help="Override cached continuation after the full-width first decision")
     parser.add_argument("--tied", choices=KINDS)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
@@ -346,10 +357,11 @@ def main():
     if args.short_reply and not args.reply_trainer:
         parser.error("--short-reply requires --reply-trainer")
     late_reply = args.step == 32768 and args.reply_trainer is not None
-    if args.decode_top is not None and not (
+    override = args.decode_top is not None or args.continuation_top is not None
+    if override and not (
         late_reply and args.host == "flux" and args.profile == "full" and args.tied == "q6_k"
     ):
-        parser.error("--decode-top requires the cached full-trained Flux 32768 QA2 Q6 child")
+        parser.error("Fanout overrides require the cached full-trained Flux 32768 QA2 Q6 child")
     if (args.reply_base is not None) != late_reply:
         parser.error("--reply-base is required only for the 32768 QA2 child")
     if args.reply_trainer:
@@ -407,12 +419,17 @@ def main():
         widths = [adaptation["fanout"]] * 4 if args.profile == "k3" else adaptation["layer_fanout"][:4]
         for block, width in zip(net.core, widths, strict=True):
             block.top = width
-    if args.decode_top is not None:
+    if override:
         if [block.top for block in net.core] != [4] * 4:
             raise ValueError("Expected full-trained width four before the decode override")
-        for block in net.core:
-            block.top = args.decode_top
-        decode_widths = [block.top for block in net.core] * 2
+        if args.decode_top is not None:
+            for block in net.core:
+                block.top = args.decode_top
+            fanout_metadata = dict(decode_top=args.decode_top, decode_layer_fanout=[args.decode_top] * 8)
+        else:
+            fanout_metadata = dict(continuation_top=args.continuation_top,
+                                   prefill_layer_fanout=[4] * 8,
+                                   continuation_layer_fanout=[args.continuation_top] * 8)
     del state
     attention, ffn, tied = selected(net)
     body_bytes = sum(w.numel() for w in attention + ffn) // 256 * compact.BLOCK_BYTES["q4_k"]
@@ -426,22 +443,25 @@ def main():
         probe = torch.linspace(-1, 1, 512).reshape(1, 512)
         if args.profile:
             net.eval()
-            with torch.inference_mode(), VisitCache(ref, net) as cache:
+            with torch.inference_mode(), VisitCache(ref, net, continuation_top=args.continuation_top) as cache:
                 rows = [[8, 9, 10], [11, 12, 13]]
                 _, ids = cache.forward(rows, "cpu")
-                if args.decode_top is not None:
-                    assert [tuple(t.shape) for t in cache.routes] == [(2, 3, w) for w in decode_widths]
+                if override:
+                    assert [tuple(t.shape) for t in cache.routes] == [(2, 3, args.decode_top or 4)] * 8
                 logits, _ = cache.forward([rows[1]+[ids[1]]], "cpu")
                 assert torch.isfinite(logits).all() and cache.before == 3
-                if args.decode_top is not None:
-                    assert [tuple(t.shape) for t in cache.routes] == [(1, 1, w) for w in decode_widths]
+                if override:
+                    assert [tuple(t.shape) for t in cache.routes] == [(1, 1, 3)] * 8
+                if args.continuation_top is not None:
+                    cache.forward([[14, 15]], "cpu")
+                    assert cache.before == 0 and [tuple(t.shape) for t in cache.routes] == [(1, 2, 4)] * 8
         for kind in kinds:
             assert not torch.equal(probe, codec.roundtrip(probe, kind))
         report = dict(arm=args.arm, step=args.step, prompts=len(prompts), context=128, targets=native["targets"],
                       reply_updates=identity.get("reply_updates"),
                       attention_matrices=len(attention), ffn_matrices=len(ffn), body_compact_bytes=body_bytes)
-        if args.decode_top is not None:
-            report.update(decode_top=args.decode_top, decode_layer_fanout=decode_widths)
+        if override:
+            report.update(fanout_metadata)
         print(json.dumps(report))
         return
 
@@ -475,7 +495,7 @@ def main():
         net.eval()
         start = time.monotonic()
         if args.profile:
-            records, trace = cached_panel(ref, net, base, tok, prompts)
+            records, trace = cached_panel(ref, net, base, tok, prompts, continuation_top=args.continuation_top)
         else:
             records = scorer.score(torch, base, net, tok, prompts, False, "cuda:0")
         envelope = dict(checkpoint=dict(identity, step=args.step, path=str(args.checkpoint), arm=args.arm),
@@ -492,16 +512,17 @@ def main():
         if args.kv_int8:
             envelope["kv_int8"] = ref.F.report(records)
         filename = f"{kind}-tied.json"
-        if args.decode_top is not None:
+        if override:
             prefill = decode = 0
             for row in records:
                 prompt = len(row["prompt_ids"])
                 visits = trace["routes"][row["id"]]
                 prefill += sum(len(ranks) for pos in visits[:prompt] for ranks in pos)
                 decode += sum(len(ranks) for pos in visits[prompt:] for ranks in pos)
-            envelope.update(decode_top=args.decode_top, decode_layer_fanout=decode_widths,
-                            decode_route_counts=dict(prefill_selections=prefill, decode_selections=decode))
-            filename = f"{kind}-tied-decode-top{args.decode_top}.json"
+            envelope.update(fanout_metadata, decode_route_counts=dict(
+                prefill_selections=prefill, decode_selections=decode))
+            phase = "decode" if args.decode_top is not None else "continuation"
+            filename = f"{kind}-tied-{phase}-top3.json"
         with (args.output / filename).open("x") as dest:
             json.dump(envelope, dest, ensure_ascii=False, allow_nan=False)
     if not args.kv_int8 and not args.profile:
