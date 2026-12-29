@@ -29,8 +29,11 @@ def pinned_module(path, name, expected):
     return module
 
 
-def checkpoint_identity(state, cfg, arm, step=STEP, *, steady=False, pkm_until=None):
+def checkpoint_identity(state, cfg, arm, step=STEP, *, steady=False, pkm_until=None, replica=False):
     identity = state["identity"]
+    if replica or identity.get("seed") == 181220:
+        if not replica or identity.get("seed") != 181220 or "pkm_until" in identity or step != 32768:
+            raise ValueError("Wrong independent memory pair")
     if pkm_until is not None or identity.get("pkm_until") == 24576:
         if (pkm_until != 24576 or identity.get("pkm_until") != pkm_until
                 or arm != "off" or steady or step != 32768
@@ -102,6 +105,7 @@ def main():
     schedule.add_argument("--cool-arm", choices=("off", "on"), help="Score one completed cooldown")
     schedule.add_argument("--steady-arm", choices=("off", "on"))
     parser.add_argument("--pkm-until", type=int, choices=(24576,))
+    parser.add_argument("--replica", action="store_true")
     parser.add_argument("--memory-control", choices=("bypass", "permuted"))
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--preflight", action="store_true", help="Check sources and render without loading or scoring checkpoints")
@@ -116,6 +120,9 @@ def main():
             args.cool_arm is None and args.memory_control == "bypass"):
         parser.error("Only bypass can use the original 16384 on checkpoint")
     selected = args.cool_arm or args.steady_arm
+    if args.replica and (not selected or args.pkm_until or
+                         args.memory_control != ("bypass" if selected == "on" else None)):
+        parser.error("Replica requires never-on or training-only memory at 32768")
     arms = ("on",) if args.memory_control else ((selected,) if selected else ("off", "on"))
     step = 32768 if selected else STEP
     if not args.preflight and (args.root is None or args.output is None):
@@ -131,7 +138,7 @@ def main():
     if tok.get_vocab_size() != 16384 or tok.token_to_id("<|endoftext|>") != 1:
         raise ValueError("Invalid Pyra tokenizer")
     prompts = base.render(args.prompts.read_bytes(), tok)
-    if args.preflight and (not args.memory_control or args.steady_arm):
+    if args.preflight and (not args.memory_control or args.steady_arm or args.replica):
         with torch.device("meta"):
             counts = {arm: sum(p.numel() for p in model_for_scoring(ref, cfg, arm == "on").parameters())
                       for arm in arms}
@@ -148,7 +155,7 @@ def main():
         checkpoint = args.root / (arm + ".pt")
         state = torch.load(checkpoint, map_location="cpu", weights_only=True, mmap=True)
         identity = checkpoint_identity(state, cfg, arm, step, steady=bool(args.steady_arm),
-                                       pkm_until=args.pkm_until)
+                                       pkm_until=args.pkm_until, replica=args.replica)
         if common is not None and identity != dict(common, pkm=True):
             raise ValueError("The two continuation identities differ beyond PKM")
         common = identity

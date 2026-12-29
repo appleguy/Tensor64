@@ -3,12 +3,14 @@ import tempfile
 import unittest
 from dataclasses import asdict
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import torch
 
 from experiments import haidass_pair as study
 from experiments import haidass_broad64 as scorer
+from experiments import haidass_replica as replica
 from experiments import lean_extension
 from experiments import recurrent_moe as ref
 from experiments import recurrent_pilot as pilot
@@ -83,6 +85,27 @@ class HaidassTest(unittest.TestCase):
             state["reports"][-1]["start"] = 16384
             with self.assertRaises(ValueError):
                 check()
+
+    def test_replica_changes_seed_only(self):
+        import json
+        original = dict(seed=181218, train=list(range(128)), cursor_after_4096=[1],
+                        cursor_after_16384=[2])
+        first = replica.prefix(original, 4096)
+        self.assertEqual(first, dict(seed=181220, train=list(range(32)), cursor_after_4096=[1]))
+        self.assertEqual(replica.prefix(original, 16384), dict(original, seed=181220))
+        with tempfile.TemporaryDirectory() as folder:
+            args = SimpleNamespace(until=16384, preflight=False, parent=Path(folder))
+            path = args.parent / "result.json"
+            rows = {arm: [dict(step=4096, arm=arm)] for arm in ("on","off")}
+            path.write_text(json.dumps(dict(common=first, **rows)))
+            self.assertEqual(replica.parent_for(args, original), first)
+            for bad in (dict(seed=181218), dict(cursor_after_4096=[2]), dict(train=[0])):
+                path.write_text(json.dumps(dict(common=dict(first, **bad), **rows)))
+                with self.assertRaises(ValueError):
+                    replica.parent_for(args, original)
+        models = study.models(ref, self.cfg, replica.SEED)
+        self.assertFalse(torch.equal(self.pair["off"].embed.weight, models["off"].embed.weight))
+        self.assertTrue(torch.equal(models["on"].embed.weight, models["off"].embed.weight))
 
     def test_resume(self):
         batch = pilot.windows(torch.randint(1, 32, (3, 4, 8)), 8)
