@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-joint-whole-v6-cold": (720896, "44d0c36fb1c70ee89946adc10e2261a0932edc923fe193126a1db5dac14b019f"),
     "tinybrain-joint-whole-v6": (688128, "5997c40d93fc4abf77fcdf14d1f97a8f13ff672ee9db3834c2008b90d01b672e"),
     "tinybrain-joint-decision-domain-280": (688128, "e9f8d023f29b59862c75da2ccc7db562deeb13fa4f320a5b30ab8e8531d7cffa"),
     "tinybrain-joint-decision-domain-700": (688128, "c598703068d35f576aa5cf26b04558050365a692648f6ed74b99f83a4f4c8a0a"),
@@ -377,7 +378,7 @@ def load_image(fixture, path):
     return image
 
 
-DECISION_FIXTURES = frozenset(("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-decision-domain-280", "tinybrain-joint-decision-domain-700", "tinybrain-joint-whole-v6"))
+DECISION_FIXTURES = frozenset(("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-decision-domain-280", "tinybrain-joint-decision-domain-700", "tinybrain-joint-whole-v6", "tinybrain-joint-whole-v6-cold"))
 
 
 def verify_log(fixture, data, *, rom_zhash=None, **kwargs):
@@ -1153,6 +1154,7 @@ def main(argv=None, *, source_revision=None):
     args = parser.parse_args(argv)
     # V6QX and V6QD run an untimed scalar oracle before each of 46 or 84 cases.
     limit = 1800 if args.fixture in logs.ANSWER_ENDS else {
+        "tinybrain-joint-whole-v6-cold": 28800,
         "tinybrain-joint-whole-v6": 28800,
         "tinybrain-joint-decision-domain-280": 28800,
         "tinybrain-joint-decision-domain-700": 28800,
