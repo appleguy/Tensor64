@@ -108,6 +108,9 @@ def configuration(args):
 
 
 def options(parser):
+    parser.add_argument("--lifecycle", type=Path)
+    parser.add_argument("--history-plan", type=Path)
+    parser.add_argument("--scout-map", type=Path, help="fresh provisional symbols for a subsequent solve")
     head.options(parser)
     parser.add_argument("--abi", type=Path, required=True)
     parser.add_argument("--model-bounds", action="store_true")
@@ -176,6 +179,8 @@ def main(*, source_passes=(), link_checks=()):
     options(parser)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.scout_map and (not args.mixed_link_scout or args.scout_map.exists()):
+        parser.error("scout output must be a fresh map from a provisional mixed link")
     if args.output.parent != Path(head.down.ahead.BASE):
         parser.error("build requires a fresh --output directly under " + head.down.ahead.BASE)
     try:
@@ -479,6 +484,12 @@ def main(*, source_passes=(), link_checks=()):
             def adapt(unit, data):
                 return split.apply(unit,base_split(unit,data),split_tables,hi-lo)
             target += "_split"
+        if args.lifecycle or args.history_plan:
+            import planned_session
+            passes, checks = planned_session.bind(args)
+            source_passes += passes
+            if not args.mixed_link_scout:
+                link_checks += checks
         if source_passes:
             lowered = adapt
             def adapt(unit, data):
@@ -527,6 +538,10 @@ def main(*, source_passes=(), link_checks=()):
                 nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
             for check in link_checks:
                 check(nm)
+        if args.scout_map:
+            with args.scout_map.open("x") as f:
+                f.write(nm)
+            print("Provisional map only. Replan and link against the new map before use.")
     except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"joint guest: {error}")
 

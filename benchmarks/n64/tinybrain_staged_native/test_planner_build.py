@@ -1,6 +1,8 @@
 """The production builder must consume one consistent planner export."""
 import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import planner_build as entry
 
@@ -29,6 +31,44 @@ class SplitTest(unittest.TestCase):
         self.assertRaises(ValueError, entry.reconcile_split, self.split, self.cold, self.waves)
         self.split['chunks'] = []
         self.assertRaises(ValueError, entry.reconcile_split, self.split, self.cold, self.waves)
+
+    def test_generated_experts_must_respect_activation(self):
+        self.cold['groups'].extend(dict(layer=0, role=role, requests=[dict(ordinal=i)])
+                                   for i, role in enumerate(('gate', 'up', 'down')))
+        tail = dict(first=2, count=1, backend='compound', actions=[])
+        chunks = [self.chunk, tail]
+        self.split['experts'] = [dict(layer=0, chunks=chunks)]
+        summary = entry.reconcile_split(self.split, self.cold, self.waves)
+        self.assertEqual(summary['early_expert_sd_templates'], 1)
+        self.assertEqual(summary['expert_split_packets'], 2)
+        chunks[:] = [dict(tail, first=0, count=3)]
+        self.assertRaisesRegex(ValueError, 'fence', entry.reconcile_split,
+                               self.split, self.cold, self.waves)
+        chunks[:] = [self.chunk]
+        self.assertRaisesRegex(ValueError, 'incomplete', entry.reconcile_split,
+                               self.split, self.cold, self.waves)
+
+
+class HistoryTest(unittest.TestCase):
+    def test_checked_history_uses_linked_symbols(self):
+        from codesign.tick_e2e import joint_kv_v6 as v6
+        import planned_session as session
+        with TemporaryDirectory(dir=Path.cwd()) as root:
+            nm = Path(root)/'linked.nm'
+            nm.write_text('80100000 000c0000 b keys\n80200000 000c0000 b values\n')
+            spec = dict(required=128, budget=1572864, choices=[[64,128], [128,0]])
+            path = session.history(spec, nm, Path(root))
+            history = session.read_history(path)
+            self.assertEqual(history.capacity, 128)
+            v6.verify_link(history, nm.read_text())
+            self.assertRaises(ValueError, v6.verify_link, history,
+                              nm.read_text().replace('80200000', '80200100'))
+            data = json.loads(path.read_text())
+            data['selected']['bases'][1] += 128
+            path.write_text(json.dumps(data))
+            self.assertRaises(ValueError, session.read_history, path)
+            spec['budget'] -= 1
+            self.assertRaises(ValueError, session.history, spec, nm, Path(root))
 
 
 class DevelopmentTest(unittest.TestCase):

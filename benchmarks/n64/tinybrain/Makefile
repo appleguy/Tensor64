@@ -5,16 +5,18 @@
 PYTHON ?= python3
 T64_DEV := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../tinybrain_staged_native/planner_build.py)
 T64_SEARCH ?= $(abspath $(dir $(T64_DEV))/../../../../lead/tinybrain-search.json)
-.PHONY: all planned check-plan replan
+.PHONY: all planned check-plan replan scout-plan
 all: planned
 planned:
 	$(PYTHON) -B "$(T64_DEV)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
 check-plan:
 	$(PYTHON) -B "$(T64_DEV)" --check
 replan:
-	$(PYTHON) -B "$(T64_DEV)" --produce "$(T64_SEARCH)" --plan-out "$(T64_PLAN_OUT)" --check
+	$(PYTHON) -B "$(T64_DEV)" --produce "$(T64_SEARCH)" --plan-out "$(T64_PLAN_OUT)" $(if $(T64_LINK),--link "$(T64_LINK)") --check
+scout-plan:
+	$(PYTHON) -B "$(T64_DEV)" --scout "$(T64_LINK)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
 
-ifneq ($(strip $(filter-out all planned check-plan replan,$(MAKECMDGOALS))),)
+ifneq ($(strip $(filter-out all planned check-plan replan scout-plan,$(MAKECMDGOALS))),)
 ifeq ($(strip $(N64_INST)),)
 $(error Set N64_INST to the libdragon installation prefix)
 endif

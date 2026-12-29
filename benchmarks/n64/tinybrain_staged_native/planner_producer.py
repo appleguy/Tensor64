@@ -20,6 +20,8 @@ from token_complete import Complete
 import whole_cold
 import whole_queue_v6
 import whole_split_v6
+import whole_expert_v6
+from codesign.tick_e2e import whole_selection
 import whole_v6 as v6
 from codesign.tick_e2e import joint_homes, whole_policy as wp
 
@@ -188,6 +190,12 @@ def produce(*, inputs, link, timed, lane, score, out, options):
         v6.save(target,document)
         files[key] = target
 
+    rule = whole_selection.bind(policy,doc["experts"],opts.get("placement_tie","lower_id"))
+    policy["placement_rule"] = rule
+    selector = out/"placement_policy.inc"
+    with selector.open("x") as stream:
+        stream.write(whole_selection.emit(rule))
+    files["placement-policy"] = selector
     emit("placement","policy",policy)
     emit("whole-schedule","whole_compact",whole)
     emit("precision-plan","decision_plan",docs["decision_plan"])
@@ -206,7 +214,16 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     extra = opts.get("extra_post",0)
     header,work = whole_split_v6.tasks(timed,lane,out,score,limit)
     chunks,cost = remote(whole_split_v6.compile_rows,work,states,extra,seconds)
-    emit("split-schedule","whole_split",dict(header,chunks=chunks))
+    schedule = dict(header,chunks=chunks)
+    enabled = opts.get("expert_split",True)
+    if type(enabled)!=bool:
+        raise ValueError("expert_split must be a boolean")
+    expert = dict(early_expert_sd_templates=0,early_expert_sd_capacity=0,
+                  expert_split_unknown=0,modeled_expert_saving_at_capacity=0)
+    if enabled:
+        jobs = whole_expert_v6.tasks(out,doc,base["result"]["phases"][1],clocks,limit)
+        schedule,expert = whole_expert_v6.extend(schedule,jobs,states,extra,seconds)
+    emit("split-schedule","whole_split",schedule)
     audit = policy["selection"]
     chosen = audit["rows"][audit["index"]]
     saving = sum(x["control"]-x["selected"] for x in cost)
@@ -219,6 +236,8 @@ def produce(*, inputs, link, timed, lane, score, out, options):
                    early_sd=sum(x["early"] for x in cost),split_states=states,
                    split_unknown=sum(x["status"]=="UNKNOWN" for x in cost),
                    relink=tuple(layout[1])!=nm["hp_second"],position=position)
+    # Occupancy is unknown before prefill. Keep capacity sensitivity separate.
+    details.update(placement_rule=rule,expert_split=enabled,**expert)
     return {k:v.resolve() for k,v in files.items()},details
 
 

@@ -12,7 +12,7 @@ REPO = HERE.parents[2]
 DEFAULT = REPO.parent / 'lead' / 'tinybrain-development.json'
 
 
-def produce(config, out, *, producer=None, bind=None):
+def produce(config, out, *, producer=None, bind=None, link=None):
     """Run the selected planners, then reconcile the actual generated inputs before link."""
     config, out = config.resolve(), out.resolve()
     spec = json.loads(config.read_text())
@@ -24,6 +24,8 @@ def produce(config, out, *, producer=None, bind=None):
     def resolve(path):
         return (config.parent / path).resolve()
     paths = {key: resolve(spec[key]) for key in ('timed', 'lane', 'link', 'score')}
+    if link:
+        paths['link'] = link.resolve()
     for key in ('imem_plan', 'session_plan', 'model_description', 'producer_evidence'):
         if key in params:
             params[key] = resolve(params[key])
@@ -40,22 +42,46 @@ def produce(config, out, *, producer=None, bind=None):
     # No prompt answers or routes are passed to the offline selector.
     inputs = bind(paths['timed'], paths['lane'], routes=(), landing_count=2,
                   offsets=None if offsets is None else tuple(offsets))
+    if link:
+        import planned_session
+        out.mkdir(parents=True)
+        params['imem_plan'] = planned_session.rebind(params['imem_plan'], inputs.description,
+                                                       paths['link'], out)
     files, audit = producer(inputs=inputs, out=out, options=params, **paths)
+    if 'lifecycle' in spec:
+        files['lifecycle'] = resolve(spec['lifecycle'])
+    if 'history' in spec:
+        import planned_session
+        files['history-plan'] = planned_session.history(spec['history'], paths['link'], out)
     doc = dict(schema='tinybrain-development-v1', strict_tickets=True,
                inputs={key: os.path.relpath(p, out) for key, p in files.items()})
     bundle = out / 'bundle.json'
-    bundle.write_text(json.dumps(doc, indent=2)+'\n')
-    summary, _ = options(bundle)
+    summary, _ = options(bundle, config=doc)
     if (summary['candidate'] != audit['candidate'] or summary['slots'] != audit['slots']
-            or summary['planned_early_sd'] != audit['early_sd']):
+            or summary['planned_early_sd'] != audit['early_sd']
+            or summary.get('placement_rule') != audit.get('placement_rule')
+            or summary.get('early_expert_sd_templates', 0) != audit.get('early_expert_sd_templates', 0)):
         raise ValueError('selected plan and reader inputs disagree')
     (out / 'search.json').write_text(json.dumps(audit, indent=2)+'\n')
+    bundle.write_text(json.dumps(doc, indent=2)+'\n')
     print(json.dumps(dict(bundle=str(bundle), search=audit), sort_keys=True), flush=True)
     return bundle
 
 
-def reconcile_split(split, cold, waves):
+def _count_chunk(chunk):
     from joint_split_schedule import validate_actions
+    rows, count = chunk['actions'], chunk['count']
+    if chunk['backend'] == 'compound' and rows == []:
+        return 0, 0
+    if chunk['backend'] != 'split':
+        raise ValueError('unknown split backend or unexpected actions')
+    validate_actions(count, rows)
+    early = sum(row[1] == 'SD_ISSUE' and i > 0 and rows[i-1][1] == 'PI_JOIN_RESTORE'
+                for i, row in enumerate(rows))
+    return count, early
+
+
+def reconcile_split(split, cold, waves):
     if (split['schema'] != 'tick-split-v1' or split['image'] != cold['image']
             or split['landing'] != cold['landing']):
         raise ValueError('split schedule differs from the cold link')
@@ -77,17 +103,44 @@ def reconcile_split(split, cold, waves):
                 or not 0 < count < 256 or first + count > pending[key]):
             raise ValueError('split chunks must partition the corresponding cold packets')
         placed[key] += count
-        rows = chunk['actions']
-        if chunk['backend'] == 'split':
-            validate_actions(count, rows)
-            packets += count
-            early += sum(row[1] == 'SD_ISSUE' and i > 0 and rows[i-1][1] == 'PI_JOIN_RESTORE'
-                         for i, row in enumerate(rows))
-        elif chunk['backend'] != 'compound' or rows != []:
-            raise ValueError('unknown split backend or unexpected actions')
+        n, e = _count_chunk(chunk)
+        packets += n
+        early += e
     if not pending or placed != pending:
         raise ValueError('incomplete dense cold schedule')
-    return dict(split_packets=packets, planned_early_sd=early)
+    result = dict(split_packets=packets, planned_early_sd=early)
+    if 'experts' not in split:
+        return result
+    # Templates are repeated only for experts that actually win a fill at runtime.
+    roles = {}
+    for g in cold['groups']:
+        if g['role'] in ('gate', 'up', 'down'):
+            roles.setdefault(g['layer'], []).extend(
+                (p['ordinal'], g['role']) for p in g['requests'])
+    if (not roles or sorted(roles) != list(range(len(roles)))
+            or [r['layer'] for r in split['experts']] != sorted(roles)):
+        raise ValueError('expert template layers differ from selected model')
+    packets = early = 0
+    for entry in split['experts']:
+        order = sorted(roles[entry['layer']])
+        if [i for i,_ in order] != list(range(len(order))) or {r for _,r in order} != {'gate','up','down'}:
+            raise ValueError('invalid expert ordinals')
+        fence = next(i for i,r in order if r == 'down')
+        if any(r != 'down' for _,r in order[fence:]):
+            raise ValueError('interleaved activation dependency')
+        start = 0
+        for chunk in entry['chunks']:
+            first, count = chunk['first'], chunk['count']
+            if (type(first) is not int or first != start or type(count) is not int
+                    or not 0 < count < 256 or first < fence < first + count):
+                raise ValueError('expert split gap or activation fence crossed')
+            n, e = _count_chunk(chunk)
+            packets += n
+            early += e
+            start += count
+        if start != len(order):
+            raise ValueError('incomplete cold expert template')
+    return dict(result, expert_split_packets=packets, early_expert_sd_templates=early)
 
 
 def reconcile(policy, whole, dense, mixed):
@@ -126,8 +179,9 @@ def reconcile(policy, whole, dense, mixed):
                 slots=winner['slots'], image=whole['image'], status=selection['status'])
 
 
-def options(bundle):
-    config = json.loads(bundle.read_text())
+def options(bundle, *, config=None):
+    if config is None:
+        config = json.loads(bundle.read_text())
     if config['schema'] != 'tinybrain-development-v1':
         raise ValueError('unknown development plan')
     paths = {key: (bundle.parent / value).resolve() for key, value in config['inputs'].items()}
@@ -146,6 +200,30 @@ def options(bundle):
     }
     required = {'placement', 'producer-evidence', 'model-description', 'whole-schedule', 'token-waves',
                 'mixed-issue-plan', 'precision-plan', 'imem-plan', 'session-plan'}
+    if 'history-plan' in paths:
+        import planned_session
+        history = planned_session.read_history(paths['history-plan'])
+        summary.update(history_capacity=history.capacity, history_lanes=len(history.bases))
+        required.add('history-plan')
+    if 'lifecycle' in paths:
+        if config.get('strict_tickets') is not True:
+            raise ValueError('lifecycle requires the strict owner checks')
+        import joint_lifecycle
+        life = joint_lifecycle.select(paths['lifecycle'], model_description=paths['model-description'],
+                                      whole_schedule=paths['whole-schedule'],
+                                      mixed_issue_plan=paths['mixed-issue-plan'])
+        summary.update(lifecycle_events=len(life.events()['events']), scratch=life.scratch)
+        required.add('lifecycle')
+    policy = json.loads(paths['placement'].read_text())
+    if 'placement-policy' in paths or 'placement_rule' in policy:
+        from codesign.tick_e2e import whole_selection
+        required.add('placement-policy')
+        rule = policy['placement_rule']
+        experts = json.loads(paths['model-description'].read_text())['experts']
+        if (rule != whole_selection.bind(policy, experts, rule['tie'])
+                or paths['placement-policy'].read_bytes() != whole_selection.emit(rule).encode()):
+            raise ValueError('prefill selector differs from winning plan')
+        summary['placement_rule'] = rule
     if 'cold-schedule' in paths:
         required.add('cold-schedule')
         cold = json.loads(paths['cold-schedule'].read_text())
@@ -182,15 +260,23 @@ def main():
                         default=Path(os.environ.get('T64_PLAN') or DEFAULT))
     selection.add_argument('--produce', type=Path, help='solve from a linked model description')
     parser.add_argument('--plan-out', type=Path, help='fresh directory for solver output')
+    parser.add_argument('--link', type=Path, help='rebind to sized symbols from a provisional link')
+    parser.add_argument('--scout', type=Path, help='link for geometry only and emit provisional symbols')
     parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
     parser.add_argument('--output', type=Path, help='new SDK build directory on mac.local')
     args = parser.parse_args()
+    if args.link and not args.produce:
+        parser.error('--link requires a new solve')
+    if args.scout and (args.check or args.produce or args.scout.exists()):
+        parser.error('scout requires a bundle and a fresh output path')
     if bool(args.produce) != bool(args.plan_out):
         parser.error('use --produce and --plan-out together')
     sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
     try:
-        bundle = produce(args.produce, args.plan_out) if args.produce else args.bundle
+        bundle = produce(args.produce, args.plan_out, link=args.link) if args.produce else args.bundle
         summary, flags = options(bundle)
+        if args.scout:
+            flags += ['--mixed-link-scout', '--scout-map', str(args.scout.resolve())]
     except (KeyError, TypeError, OSError, ValueError) as error:
         parser.error(f'{error}. Set T64_PLAN to the development bundle')
     print(json.dumps(summary, sort_keys=True), flush=True)
@@ -208,6 +294,14 @@ def main():
 
 
 if __name__ == '__main__':
+    # Both make and build_stream can start under a bare system interpreter.
+    # Use the existing solver environment for the entire invocation when needed.
+    from importlib.util import find_spec
+    runtime = REPO.parent / 'codesign/l1-20261211/lead/stack-20261219/.venv-n1/bin/python'
+    deps = ('jsonschema', 'cloudpickle', 'ortools') if '--produce' in sys.argv else ('jsonschema',)
+    if (runtime.is_file() and Path(sys.prefix) != runtime.parents[1]
+            and any(find_spec(dep) is None for dep in deps)):
+        os.execv(runtime, [str(runtime), '-B', *sys.argv])
     raise SystemExit(main())
 
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

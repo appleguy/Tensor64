@@ -1,0 +1,84 @@
+"""Bind the selected history, program and lifecycle to one linked reader."""
+
+from dataclasses import asdict
+from functools import partial
+import json
+
+from codesign.tick_e2e import joint_kv as kv
+from codesign.tick_e2e import joint_kv_v6 as v6
+
+
+def _write(path, obj):
+    with path.open("x") as stream:
+        json.dump(obj, stream, indent=2)
+        stream.write("\n")
+    return path
+
+
+def rebind(source, description, link, out):
+    """Reprice the chosen implementations with the new ROM's sized IMEM sources."""
+    import joint_imem_v8 as imem
+    imem.load(source, description)
+    program = json.loads(source.read_text())
+    program = program.get('program', program)
+    backing = imem.verify_symbols(link.read_text())
+    program.update(binding_backings=backing, linked=link.name)
+    for visit in program['visits']:
+        visit['backing'] = int(backing[visit['id']][0], 16)
+    path = _write(out/'linked-program.json', program)
+    imem.load(path, description)
+    return path
+
+
+def _choose(nm, demand):
+    # Preserve the public context limit even for short calibration prompts.
+    if (demand['required'] != v6.CONTEXT or type(demand['budget']) is not int or
+            any(type(n) is not int for pair in demand['choices'] for n in pair)):
+        raise ValueError("mixed V6 requires the full context and integer history geometry")
+    return kv.choose(v6.sites(), v6.candidates(nm, demand['choices']),
+                     budget=demand['budget'], required=demand['required'])
+
+
+def history(demand, link, out):
+    selected = _choose(link.read_text(), demand)
+    return _write(out/'history.json', dict(schema='tick-history-v1', demand=demand,
+                                          selected=asdict(selected)))
+
+
+def read_history(path):
+    data = json.loads(path.read_text())
+    if data['schema'] != 'tick-history-v1':
+        raise ValueError('unknown history plan')
+    row = data['selected']
+    layout = kv.Layout(row['capacity'], tuple(row['bases']), tuple(map(tuple, row['envelopes'])))
+    if len(layout.envelopes) != v6.LAYERS * v6.HEADS * 2:
+        raise ValueError('missing history bindings')
+    # Recompute from the two object extents. Check the resulting bindings again
+    # against actual sized symbols after final link, outside of the provisional pass.
+    lines = []
+    for index, name in ((0, 'keys'), (v6.HEADS, 'values')):
+        start, end = layout.envelopes[index]
+        lines.append(f'{start:x} {end-start:x} b {name}')
+    if _choose('\n'.join(lines), data['demand']) != layout:
+        raise ValueError('history plan and selected bases differ')
+    return layout
+
+
+def bind(args):
+    transforms, checks = [], []
+    if args.history_plan:
+        layout = read_history(args.history_plan)
+        def lower(unit, text):
+            return v6.render(text, layout) if unit.name == 'tinybrain.c' else text
+        transforms.append(lower)
+        checks.append(partial(v6.verify_link, layout))
+    if args.lifecycle:
+        import joint_lifecycle as lifecycle
+        life = lifecycle.select(args.lifecycle, model_description=args.model_description,
+                                whole_schedule=args.whole_schedule, mixed_issue_plan=args.mixed_issue_plan)
+        transforms.append(partial(lifecycle.apply, plan=life))
+        checks.append(partial(lifecycle.verify_link, plan=life))
+    return tuple(transforms), tuple(checks)
+
+
+# tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

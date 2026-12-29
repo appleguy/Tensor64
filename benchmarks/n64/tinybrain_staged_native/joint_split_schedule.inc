@@ -14,6 +14,10 @@ static struct {
     unsigned kind, wanted;
     void *landing;
     bool consumed;
+#ifdef JS_EXPERT
+    unsigned layer, expert, slot, wave_first;
+    struct v8c_roll_transfer transfer[JS_CARTS];
+#endif
 } js;
 
 /* The resolver may visit a released prefix, but a fault before terminal
@@ -32,9 +36,15 @@ static int js_step(void *ctx,const struct jg_action *a)
         .key=i+1+(js.kind==1 ? jc_attention.count : 0), .lba=p->lba, .sectors=p->bytes/512u,
         .source=p->source, .ram=js.landing
     };
+#ifdef JS_EXPERT
+    if (js.kind==4) t=js.transfer[a->request];
+#endif
     switch (a->opcode) {
     case JG_SD_ISSUE:
         if (a->request!=js.wanted && js.consumed) return JG_PAUSE;
+#ifdef JS_EXPERT
+        if (js.kind==4) mr_guard(c,js.slot,true);
+#endif
         v8c_roll_split_submit(c,&t);
         break;
     case JG_SD_READY:
@@ -54,6 +64,9 @@ static int js_step(void *ctx,const struct jg_action *a)
     case JG_RELEASE:
         v8c_roll_split_release(c,&t);
         if (js.kind==1) ++rh.visited;
+#ifdef JS_EXPERT
+        else if (js.kind==4) ++mr_wave.next;
+#endif
         else ++rq.visited;
         break;
     case JG_KEEP:
@@ -74,18 +87,63 @@ static bool js_cold(struct v8_image_c *c,int kind,bool hit,unsigned lba,
 {
     if (js.chunk && (hit || js.kind!=(unsigned)kind || !js.consumed))
         v8c_retain(c,276);
-    if (hit || (kind!=1 && kind!=2)) return false;
-    unsigned i=kind==1 ? rh.visited : rq.visited;
-    const struct jc_stream *stream=kind==1 ? &jc_head : &jc_attention;
-    const struct js_chunk *chunks=kind==1 ? js_head : js_attention;
-    if (i>=stream->count) v8c_retain(c,276);
-    const struct js_chunk *chunk=chunks+(kind==1 ? js_head_index[i] : js_attention_index[i]);
+    if (hit) return false;
+    unsigned i;
+    const struct jc_stream *stream;
+    const struct js_chunk *chunk;
+#ifdef JS_EXPERT
+    if (kind==4) {
+        if (mr_wave.layer>=sizeof js_experts/sizeof js_experts[0])
+            v8c_retain(c,276);
+        i=mr_wave.next%MR_BANDS;
+        stream=jc_expert+mr_wave.layer;
+        chunk=js_experts[mr_wave.layer].chunks+js_experts[mr_wave.layer].index[i];
+    } else
+#endif
+    {
+        if (kind!=1 && kind!=2) return false;
+        i=kind==1 ? rh.visited : rq.visited;
+        stream=kind==1 ? &jc_head : &jc_attention;
+        if (i>=stream->count) v8c_retain(c,276);
+        chunk=kind==1 ? js_head+js_head_index[i] : js_attention+js_attention_index[i];
+    }
     if (js.chunk && js.chunk!=chunk) v8c_retain(c,276);
     if (!chunk->actions) return false;
     const struct jc_packet *p=stream->packets+i;
-    if (p->lba!=lba || p->source!=source || p->bytes!=bytes ||
-        ram!=tbmd_packet() || c!=&controller || jc.packet)
+    if (p->bytes!=bytes || ram!=tbmd_packet() || c!=&controller || jc.packet)
         v8c_retain(c,276);
+#ifdef JS_EXPERT
+    if (kind==4) {
+        unsigned expert=mr_wave.batch[mr_wave.next/MR_BANDS];
+        unsigned id=mr_wave.slot_by_expert[expert], slot=mr_wave.slot+id;
+        if (id>=mr_wave.count || mr_wave.next_id[id]!=expert || mr_ready[slot]!=MR_EMPTY ||
+            (js.chunk && (js.layer!=mr_wave.layer || js.expert!=expert || js.slot!=slot ||
+                         mr_wave.next!=js.wave_first+i-chunk->first)))
+            v8c_retain(c,276);
+        if (!js.chunk) {
+            if (i!=chunk->first) v8c_retain(c,276);
+            js.layer=mr_wave.layer;
+            js.expert=expert;
+            js.slot=slot;
+            js.wave_first=mr_wave.next;
+            for (unsigned j=0;j<chunk->count;j++) {
+                struct mrd_transfer packet;
+                unsigned dest;
+                if (!mrd_lookup(js.layer,expert,i+j,&packet) ||
+                    !mr_slot_source(slot,&packet,&dest) ||
+                    packet.padded!=stream->packets[i+j].bytes || (mr_wave.joined[id]&(1u<<(i+j))))
+                    v8c_retain(c,276);
+                js.transfer[j]=(struct v8c_roll_transfer){
+                    .key=js.wave_first+j+1, .lba=packet.lba, .sectors=packet.sectors,
+                    .source=dest,.ram=ram
+                };
+            }
+        }
+        const struct v8c_roll_transfer *t=js.transfer+i-chunk->first;
+        if (t->lba!=lba || t->source!=source || t->ram!=ram) v8c_retain(c,276);
+    } else
+#endif
+    if (p->lba!=lba || p->source!=source) v8c_retain(c,276);
     if (!js.chunk) {
         if (i!=chunk->first || v8c_roll_split_owned()) v8c_retain(c,276);
         for (unsigned j=0;j<chunk->count;j++) js.carts[j]=(struct jg_cart){0};
@@ -118,9 +176,17 @@ static bool js_release(void)
             if (!js.carts[i].retained) v8c_retain(&controller,276);
             bytes+=js.stream->packets[js.chunk->first+i].bytes;
         }
+#ifdef JS_EXPERT
+        if (js.kind==4) {
+            for (unsigned i=0;i<js.chunk->count;i++)
+                mr_join_at(4,false,js.stream->packets[js.chunk->first+i].bytes,js.wave_first+i);
+        } else
+#endif
+        {
         stats->filled+=js.chunk->count;
         stats->fills+=js.chunk->count;
         stats->fill_bytes+=bytes;
+        }
         js.chunk=NULL;
     } else if (rc!=JG_PAUSE || js.chunk->actions[js.cursor.next].request!=js.wanted+1 ||
                (js.chunk->actions[js.cursor.next].opcode!=JG_SD_READY &&
