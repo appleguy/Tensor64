@@ -39,7 +39,7 @@ def validate(doc, placement):
     if spans[0][1]>spans[1][0]:
         raise ValueError("guarded ordinary pages alias")
     exclusions = [(0x10800000,0x11B40000), (0x12200000,0x12E00000)]
-    exclusions.extend((base-4,base+size+4) for base,size in placement[0])
+    exclusions.extend(slot.allocation for slot in placement.slots)
     exclusions.extend(doc["exclusions"])
     if any(lo<end and begin<hi for lo,hi in spans for begin,end in exclusions):
         raise ValueError("ordinary page overlaps an excluded guarded extent")

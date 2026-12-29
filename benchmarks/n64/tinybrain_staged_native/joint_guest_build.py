@@ -95,12 +95,14 @@ def configuration(args):
             raise ValueError("model-described resident layout needs checked placement")
         from joint_description_v8 import load as load_description
         description = load_description(args.model_description, build.EXTRA["v8_lookup_generated.h"])
+    if getattr(args, "placement_grant", None) and not args.placement:
+        raise ValueError("placement grant requires checked placement")
     if args.placement:
         from joint_placement_v8 import load
         selector = args.placement_policy.read_text()
         if "static inline void mr_choose(" not in selector:
             raise ValueError("placement-policy lacks the producer selector")
-        cfg.update(placement=load(args.placement, description=description),
+        cfg.update(placement=load(args.placement, description=description, grant_path=getattr(args, "placement_grant", None)),
                    selector=selector, description=description)
     return cfg
 
@@ -124,6 +126,7 @@ def options(parser):
     parser.add_argument("--actions", type=Path, required=True)
     parser.add_argument("--head-grants", type=int, choices=(1, 2), required=True)
     parser.add_argument("--placement", type=Path)
+    parser.add_argument("--placement-grant", type=Path)
     parser.add_argument("--placement-policy", type=Path)
     parser.add_argument("--homes", type=Path)
     parser.add_argument("--carry-policy", type=Path)

@@ -97,7 +97,7 @@ def check_cart(controller,placement):
         (ring,ring+64*16)!=(0x1fff0800,0x1fff0c00)):
         raise ValueError("LIST controller exceeds reviewed scratch geometry")
     for lo,hi in intervals:
-        if any(lo<start+length+4 and start-4<hi for start,length in placement[0]):
+        if any(lo<b and a<hi for a,b in (slot.allocation for slot in placement.slots)):
             raise ValueError("LIST scratch intersects guarded expert placement")
     return intervals,(ring,ring+64*16)
 

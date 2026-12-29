@@ -6,7 +6,13 @@ static bool mr_bind(const struct v8x_plan *p)
         p->layer>=12 || p->layer!=mr_layers || p->count<4 || p->count>24 ||
         !p->positions || p->positions>V8X_TILE) return false;
     unsigned fan[24]={0}, used=0, selected=0;
-    unsigned layer=p->layer, slot=mr_start[layer], count=mr_start[layer+1]-slot;
+    unsigned layer=p->layer, slot, count;
+#ifdef MRP_LAYERS_BOUND
+    if (!mrp_slice(layer,&slot,&count)) return false;
+#else
+    slot=mr_start[layer];
+    count=mr_start[layer+1]-slot;
+#endif
     mr_wave=(__typeof__(mr_wave)){.layer=layer,.slot=slot,.count=count,.limit=p->count*MR_BANDS};
     for (unsigned j=0;j<p->count;j++) {
         const struct v8x_batch *b=p->batches+j;

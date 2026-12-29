@@ -1,7 +1,7 @@
 """Validate a Tick placement and adapt the existing ordinary joint guest."""
 
 import json
-from codesign.tick_e2e.window_pack import validate
+from joint_placement_reader import Placement, compile_placement, layout_c, span
 from multi_resident_build import CART, EXCLUSIONS, HALF, PACKED_HASH, WINDOWS
 from resident_frequency_build import edit
 
@@ -11,78 +11,65 @@ TAG = "TBJP"
 TARGET = "tinybrain_joint_placement"
 
 
-def load(path, *, description=None):
+class V6Placement(Placement):
+    def __iter__(self):
+        # Historical analysis helpers unpack this pair.
+        yield [(slot.base, slot.size) for slot in self.slots]
+        yield list(self.starts)
+
+
+def _model(description):
+    # Compatibility for the historic pre-description V6 kernel.
+    if description is None:
+        layers = [dict(layer=layer, group="HALF" if layer in HALF else "Q4",
+                       payload_bytes=784384 if layer in HALF else 686080)
+                  for layer in range(LAYERS)]
+    else:
+        layers = []
+        for layer in description["expert_layers"]:
+            packets = []
+            for packet in layer["packets"]:
+                role = layer["roles"][packet["role"]]
+                packets.append(dict(role=packet["role"], row=packet["row"],
+                                    offset=packet["offset"], valid_bytes=role["valid_bytes"],
+                                    padded_bytes=role["padded_bytes"], pi_bytes=role["padded_bytes"]))
+            layers.append(dict(layer=layer["layer"], group=layer["group"],
+                               payload_bytes=layer["payload_bytes"], request_extents=packets))
+    # The V6 controller peeks one word on either side and requires sector
+    # sized transfers within a 2 KiB aligned expert lease.
+    for layer in layers:
+        layer.update(alignment=2048, guard_before=4, guard_after=4)
+    return dict(schema="tick-model-v1", architecture="v8", image=PACKED_HASH,
+                layers=description["layers"] if description is not None else LAYERS,
+                experts=description["experts"] if description is not None else EXPERTS,
+                top_k=description["top_k"] if description is not None else 4,
+                expert_layers=layers)
+
+
+def load(path, *, description=None, grant_path=None):
     doc = json.loads(path.read_text())
-    for key, expected in (("schema", "tick-placement-v1"),
-                          ("address_space", "cart_pi_absolute"),
-                          ("publication", "prefill_once_through_stop"),
-                          ("packed_image", PACKED_HASH)):
-        if doc.get(key) != expected:
-            raise ValueError(f"placement {key} does not bind the deployed V8 image and policy")
     allowed = [(CART + lo, CART + hi) for lo, hi in WINDOWS]
-    windows = []
-    for lo, hi in doc["windows"]:
-        if not any(a <= lo < hi <= b for a, b in allowed):
-            raise ValueError("placement window exceeds the V8 expert aperture")
-        windows.append(dict(id=f"w{len(windows)}", start=lo, end=hi))
-    exclusions = [tuple(pair) for pair in doc["exclusions"]]
-    if not set(EXCLUSIONS).issubset(exclusions):
-        raise ValueError("placement omits a deployed range exclusion")
-    slots = {row["id"]: row for row in doc["slots"]}
-    if len(slots) != len(doc["slots"]):
-        raise ValueError("duplicate placement slot ID")
-    layers = {row["layer"]: row["slots"] for row in doc["layers"]}
-    if len(doc["layers"]) != LAYERS or set(layers) != set(range(LAYERS)):
-        raise ValueError("placement does not cover each V8 layer exactly once")
-    geometry = {} if description is None else {
-        layer["layer"]:(layer["group"],layer["payload_bytes"])
-        for layer in description["expert_layers"]
-    }
-    ordered, objects, assignments, starts = [], [], {}, [0]
-    for layer, ids in sorted(layers.items()):
-        if len(ids) > EXPERTS:
-            raise ValueError("more ranks than V8 experts")
-        if description is None:
-            group, size = ("HALF",784384) if layer in HALF else ("Q4",686080)
-        else:
-            group, size = geometry[layer]
-        for slot in ids:
-            row = slots[slot]
-            lo, hi = row["payload"]
-            if (row["group"], hi-lo, row["guard_before"], row["guard_after"]) != (
-                group, size, lo-4, hi
-            ):
-                raise ValueError(f"slot {slot} has inconsistent payload shape or guards")
-            ident = str(slot)
-            objects.append(dict(id=ident, size=size, alignment=2048, guard_before=4, guard_after=4))
-            assignments[ident] = lo
-            ordered.append((lo, size))
-        starts.append(len(ordered))
-    if not ordered or len(ordered) != len(slots) or len(assignments) != len(ordered):
-        raise ValueError("placement slots must have exactly one ranked owner")
-    if len(ordered) > 255:
-        raise ValueError("V8 adapter cannot index that many physical slots")
-    validate(objects, windows, exclusions, assignments)
-    return ordered, starts
-
-
-def layout_c(placement):
-    slots, starts = placement
-    bases = ",".join(f"0x{base:08x}u" for base, _ in slots)
-    sizes = ",".join(f"{size}u" for _, size in slots)
-    indices = ",".join(map(str, starts))
-    width = max(4, *(b-a for a, b in zip(starts, starts[1:])))
-    return f"""enum {{ MR_COUNT={len(slots)}, MR_MAX_QUOTA={width} }};
-static const unsigned mr_base[MR_COUNT]={{{bases}}};
-static const unsigned mr_size[MR_COUNT]={{{sizes}}};
-static const uint8_t mr_start[{len(starts)}]={{{indices}}};
-"""
+    grant = dict(address_space="cart_pi_absolute", publication="prefill_once_through_stop",
+                 windows=allowed, exclusions=EXCLUSIONS)
+    if grant_path is not None:
+        narrow = json.loads(grant_path.read_text())
+        if (narrow["address_space"] != grant["address_space"] or
+                narrow["publication"] != grant["publication"] or
+                any(not any(a<=lo<hi<=b for a,b in allowed)
+                    for lo,hi in map(span,narrow["windows"])) or
+                not set(EXCLUSIONS).issubset(map(span,narrow["exclusions"]))):
+            raise ValueError("placement grant exceeds the V6 expert aperture")
+        grant = narrow
+    plan = compile_placement(doc, _model(description), grant)
+    if len(plan.slots) > 255:
+        raise ValueError("V6 adapter cannot index that many physical slots")
+    return V6Placement(plan.slots, plan.starts, plan.covered)
 
 
 def apply(data, placement, selector, *, replay_phases=4):
     start = data.index("enum { MR_COUNT=")
     end = data.index("/* The layout has a contiguous slice", start)
-    data = data[:start] + layout_c(placement) + data[end:]
+    data = data[:start] + layout_c(placement, quota_floor=4) + data[end:]
     data = edit(data, "MR_EMPTY=24, MR_MAX_QUOTA=4,", "MR_EMPTY=24,")
     start = data.index("static inline void mr_choose(")
     end = data.index("#define MR_SP_JOINED", start)
@@ -91,11 +78,13 @@ def apply(data, placement, selector, *, replay_phases=4):
                 "char prior[MR_MAX_QUOTA+1], next[MR_MAX_QUOTA+1], fan[25];")
     data = edit(data, "prior[4]=next[4]=fan[24]", "prior[MR_MAX_QUOTA]=next[MR_MAX_QUOTA]=fan[24]")
     marker = "    static const char digits[]="
-    data = edit(data, marker, """    for (unsigned l=0;l<12;l++) {
+    data = edit(data, marker, """    for (unsigned l=0;l<MRP_LAYERS;l++) {
         for (unsigned i=mr_start[l];i<mr_start[l+1];i++) {
             unsigned base=mr_base[i], size=mr_size[i], rank=i-mr_start[l];
+            unsigned lo,hi;
+            if (!mrp_guard_span(i,&lo,&hi)) v8c_retain(&controller,177);
             debugf(TAG ",PLACE,l=%u,s=%u,rank=%u,base=%08x,bytes=%u,lo=%08x,hi=%08x,ok=1\\n",
-                   l,rank,rank,base,size,base-4,base+size);
+                   l,rank,rank,base,size,lo,hi-(unsigned)sizeof(uint32_t));
         }
     }
 """ + marker)

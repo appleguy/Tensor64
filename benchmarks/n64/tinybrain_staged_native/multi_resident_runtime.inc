@@ -8,8 +8,11 @@ enum { MR_BANDS=MRD_PACKETS, MR_EMPTY=MRD_EXPERTS,
 enum { MR_BANDS=28, MR_EMPTY=24, MR_MAX_QUOTA=4, MR_COMPLETE=0x0fffffffu };
 static const struct { unsigned lba[3], down; } mr_map[12]={MR_MAP_ROWS};
 #endif
-static unsigned mr_guards[MR_COUNT][2];
-static uint8_t mr_ready[MR_COUNT];
+#ifndef MRP_STORAGE
+#define MRP_STORAGE MR_COUNT
+#endif
+static unsigned mr_guards[MRP_STORAGE][2];
+static uint8_t mr_ready[MRP_STORAGE];
 static unsigned rx_hits, mr_layers;
 struct rx_counts { unsigned fills,hits,bypass,fill_bytes,hit_bytes,bypass_bytes; };
 static struct rx_counts rx_count[5];
@@ -26,37 +29,18 @@ static struct {
 extern void *tbmd_packet(void);
 
 #ifdef T64_JOINT_DESCRIPTION_V8
-/* Guard words still come from the validated hardware grant. The packed
- * model describes only the payload access within that guarded span. */
-static bool mr_guard_span(unsigned slot,unsigned *before,unsigned *after)
-{
-    if (slot>=MR_COUNT) return false;
-    unsigned base=mr_base[slot], size=mr_size[slot];
-    if (!size || (base%MRD_SECTOR_BYTES || size%MRD_SECTOR_BYTES) || base<4 || base>UINT32_MAX-4 ||
-        size>UINT32_MAX-4-base) return false;
-    *before=base-4;
-    *after=base+size;
-    return true;
-}
-
 static bool mr_slot_source(unsigned slot,const struct mrd_transfer *packet,unsigned *address)
 {
-    unsigned lo,hi;
-    if (!mr_guard_span(slot,&lo,&hi)) return false;
-    unsigned base=lo+4, size=hi-base;
-    if (packet->offset>size || packet->padded>size-packet->offset)
-        return false;
-    *address=base+packet->offset;
-    return true;
+    return mrp_source(slot,packet->offset,packet->padded,address);
 }
 #endif
 
 static void mr_guard(struct v8_image_c *c, unsigned slot, bool check)
 {
-#ifdef T64_JOINT_DESCRIPTION_V8
+#if defined(T64_JOINT_DESCRIPTION_V8) || defined(MRP_LAYERS_BOUND)
     unsigned before,after;
-    if (!mr_guard_span(slot,&before,&after)) v8c_retain(c,177);
-    unsigned lo=v8c_peek(c,before), hi=v8c_peek(c,after);
+    if (!mrp_guard_span(slot,&before,&after)) v8c_retain(c,177);
+    unsigned lo=v8c_peek(c,before), hi=v8c_peek(c,after-sizeof(uint32_t));
 #else
     unsigned base=mr_base[slot], size=mr_size[slot];
     unsigned lo=v8c_peek(c,base-4), hi=v8c_peek(c,base+size);

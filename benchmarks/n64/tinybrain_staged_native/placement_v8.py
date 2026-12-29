@@ -2,6 +2,34 @@
 import json
 from pathlib import Path
 import sys
+
+def compile_admitted(argv):
+    """New path. Input geometry and service are independent of the old controls."""
+    import argparse
+    from description_v8 import load_description
+    from shape_cases import read, emit, prices, v6_model
+    from codesign.tick_e2e.shape_placement import compile_slots
+    parser = argparse.ArgumentParser()
+    for arg in ("model", "binding", "grant", "history", "out"):
+        parser.add_argument("--"+arg, type=Path, required=True)
+    parser.add_argument("--incumbent", type=Path)
+    parser.add_argument("--pin", action="store_true")
+    args = parser.parse_args(argv)
+    if args.pin and not args.incumbent:
+        parser.error("--pin requires --incumbent")
+    model = v6_model(load_description(args.model), read(args.binding))
+    cap, = read(args.history)["captures"].values()
+    plan, audit = compile_slots(model, read(args.grant), prices(model, cap["result"]),
+                                incumbent=read(args.incumbent) if args.incumbent else None,
+                                pin=args.pin)
+    emit(args.out.parent, args.out.stem, plan)
+    print(audit)
+
+
+if __name__ == "__main__" and "--model" in sys.argv:
+    compile_admitted(sys.argv[1:])
+    raise SystemExit(0)
+
 from multi_compile import catalog, HALF
 from multi_resident_build import geometry, QUOTAS, EXCLUSIONS as LINKED
 from planned_resident_build import PACKED_HASH, CART
