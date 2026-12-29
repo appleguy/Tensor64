@@ -619,8 +619,14 @@ def compare_rolling_cache():
 
 
 def compare_decision_offsets():
-    baseline = staged_three("joint-decision-domain-700", date="20261229")
-    selected = staged_three("joint-decision-domain-280", date="20261229")
+    def score_offset(suffix):
+        root = f"/Volumes/NVM/T64-build/tinybrain-decision-domain-{suffix}"
+        return staged_three(f"joint-decision-domain-{suffix}",
+                            capture_dir=f"{root}-hw-20261229",
+                            idle_dir=f"{root}-idle-20261229")
+
+    baseline = score_offset("700")
+    selected = score_offset("280")
     pair = compare_ring_scores(baseline, selected, "selected", same_policy=True)
     old, new = map(scored_result, (baseline, selected))
     for row, a, b in zip(pair["phases"], old["phases"], new["phases"], strict=True):
