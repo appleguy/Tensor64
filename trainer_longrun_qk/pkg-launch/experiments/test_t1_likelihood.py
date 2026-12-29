@@ -178,11 +178,11 @@ class TestChildLikelihood(unittest.TestCase):
         self.span_parent("span128")
         argv = ["t1_arc_free", "--step", "13824", "--fit", "matched-qa2", "--chat", "chat",
                 "--reply-input", CHAT_PLAN, "--reply-input-pin", reply.CHAT_ARC_PAIRING,
-                "--engine", "engine", "--native", "native", "--tokenizer", "tokenizer",
-                "--checkpoint", "parent.pt", "--panel", "panel", "--trainer", "trainer",
+                "--engine", "engine", "--tokenizer", "tokenizer",
+                "--checkpoint", "parent.pt", "--trainer", "trainer",
                 "--qa", "qa", "--preflight"]
         self.model.eval = Mock(return_value=self.model)
-        with (patch.object(reply, "source", return_value=self.engine),
+        with (patch.object(reply, "source", return_value=self.engine) as source,
               patch.object(reply, "checked", return_value=b"fake"),
               patch.object(reply, "Tokenizer", SimpleNamespace(from_str=lambda _: self.tok)),
               patch.object(reply.torch, "load", return_value=self.parent_state),
@@ -197,6 +197,41 @@ class TestChildLikelihood(unittest.TestCase):
             with patch.object(sys, "argv", argv + ["--branch", "span128"]):
                 reply.main()
             adapt.assert_called_once()
+            self.assertTrue(all(c.args[1] == "v6_throughput" for c in source.call_args_list))
+            for flag in ("--native", "--panel"):
+                with (patch.object(sys, "argv", argv + ["--branch", "span128", flag, "unused"]),
+                      patch.object(sys, "stderr"), self.assertRaises(SystemExit)):
+                    reply.main()
+            adapt.assert_called_once()
+
+    def test_training_only_crosses_old_panel_boundary(self):
+        args = SimpleNamespace(fit="full", init=None, step=6144, checkpoint=Path("parent.pt"),
+                               qa=Path("qa"), trainer=Path("trainer"), fanout=4,
+                               preflight=False, output=Mock())
+        stream = Mock()
+        stream.__enter__ = Mock(return_value=stream)
+        stream.__exit__ = Mock(return_value=False)
+        args.output.__truediv__ = Mock(return_value=SimpleNamespace(open=lambda _: stream))
+        trainer = Mock()
+        trainer.training_data.return_value = ([], dict(seed=1, updates=129))
+        original_update = trainer.update
+
+        def fit(net, batches):
+            trainer.update(net, None, None, None, 128, 129)
+            return Mock(), dict(step_ce_aux_norm=[0]*129)
+
+        trainer.fit.side_effect = fit
+        with (patch.object(reply, "source", return_value=trainer),
+              patch.object(reply, "checked", return_value=b"qa") as checked,
+              patch.object(reply, "ResponseModel"), patch.object(reply, "reader") as reader,
+              patch.object(reply, "free") as free, patch.object(reply.torch, "save"),
+              patch.object(reply.json, "dump") as report):
+            reply.adapt(args, self.parent_state, Mock(), None, "cpu")
+        checked.assert_called_once_with(args.qa, reply.QA2)
+        original_update.assert_called_once()
+        reader.assert_not_called()
+        free.assert_not_called()
+        self.assertEqual(set(report.call_args.args[0]), {"parent", "adaptation", "training"})
 
     def test_13824_evaluate_validates_parent_before_opening_reader(self):
         self.span_parent("span128")

@@ -1,4 +1,4 @@
-"""T1 first-line replies on 32 fixed, screened ARC-Easy validation questions."""
+"""Train T1 reply adapters or explicitly invoke a separate legacy evaluation."""
 import argparse
 from collections import defaultdict
 import json
@@ -65,8 +65,8 @@ MIX_PARENTS = {
 }
 SPAN_STEP = 13824
 SPAN_PARENTS = {
-    "span128": ("4ded1afbee3e9c6a31838365d9f85f802f0da7fd",
-                "864ef411f0b0a7dce3b2a02e726d4e68abb26b8051950de699866ae288112b2b",
+    "span128": ("61baa0d0b5fd8e26e1cf6300106e73c64ea55b81",
+                "d5af87be88d2c4437fe55b70327e9740cf0b38af3497a3c86d0fdfe48ef00e78",
                 dict(study="t1.mix.span128", branch="span128", parent_branch="control",
                      source_mix="compass", train_span=128, length=2048)),
     "span2048": ("deb77ba48c476531c2b480e56ef396fbf714303a",
@@ -208,12 +208,19 @@ def main():
     cli.add_argument("--reply-arm", choices=REPLY_PLANS, help="Expected paired child arm when scoring")
     for key in ("codec", "ggml", "broad", "base"):
         cli.add_argument("--" + key, type=Path)
-    for key in ("engine", "checkpoint", "tokenizer", "panel", "native"):
+    for key in ("panel", "native"):
+        cli.add_argument("--" + key, type=Path, help="Legacy evaluation only")
+    for key in ("engine", "checkpoint", "tokenizer"):
         cli.add_argument("--" + key, type=Path, required=True)
     mode = cli.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path)
     mode.add_argument("--preflight", action="store_true")
     args = cli.parse_args()
+    if args.fit:
+        if args.panel or args.native:
+            cli.error("Remove --panel and --native from training launchers")
+    elif not (args.panel and args.native):
+        cli.error("Evaluation requires --panel and --native")
     if (args.step == SPAN_STEP) != (args.branch is not None):
         cli.error("Step 13824 requires --branch. Other steps do not accept --branch.")
     if args.profile and (args.fanout != 3 or args.fit not in ("short", "short-kd")):
@@ -253,7 +260,6 @@ def main():
     if (args.fit == "ot-short") != bool(args.init):
         cli.error("--init is required only for ot-short")
     engine = source(args.engine, "v6_throughput", ENGINE)
-    native = source(args.native, "native_lm_eval", NATIVE)
     tok = Tokenizer.from_str(checked(args.tokenizer, PYRA).decode())
     state = torch.load(args.checkpoint, map_location="cpu", mmap=True, weights_only=True)
     recipe = state["recipe"]
@@ -282,8 +288,9 @@ def main():
             layer.mlp.gate.top_k = layer.mlp.top_k = width
     assert model.lm_head.weight is model.model.embed_tokens.weight
     if args.fit:
-        adapt(args, state, model, tok, native, device)
+        adapt(args, state, model, tok, device)
     else:
+        native = source(args.native, "native_lm_eval", NATIVE)
         evaluate(args, state, model, tok, native, device)
 
 
@@ -594,17 +601,13 @@ def chat_training_data(args, trainer, tok):
     return train, recipe
 
 
-def adapt(args, state, model, tok, native, device):
-    rows = json.loads(checked(args.panel, PANEL))
-    lm = reader(native, model, tok, device)
-    prompts = ["Question: " + r["question"] + "\nAnswer:" for r in rows]
-    ids = [lm.tok_encode(p) for p in prompts]
+def adapt(args, state, model, tok, device):
     uniform = args.fit in ("uniform", "uniform-kd")
     trainer_pin = UNIFORM_TRAINER if uniform else TRAINER
     trainer = source(args.trainer, "lean_reply", trainer_pin)
     ot = args.fit.startswith("ot-")
     if args.init:
-        initial = load_child(args, state, lm, {}, args.init)
+        initial = load_child(args, state, SimpleNamespace(model=model), {}, args.init)
         assert initial["arm"] == "short"
     paired = args.fit in REPLY_PLANS
     if paired:
@@ -671,26 +674,14 @@ def adapt(args, state, model, tok, native, device):
         load_seconds = time.monotonic() - start
         measurements = []
     torch.manual_seed(recipe["seed"])
-    periodic = []
-    update = trainer.update
-
-    def with_validation(net, optimizer, x, y, step, count):
-        if kd:
-            metrics = teacher_step(net, optimizer, x, y, step, count, trainer, teacher, measurements)
-        elif args.fit == PROMPT25_ARM:
-            metrics = prompt25_step(net, optimizer, x, y, step, count, trainer)
-        else:
-            metrics = update(net, optimizer, x, y, step, count)
-        if step in (128, 325, 650, 975) and step < count:
-            model.eval()
-            with torch.inference_mode():
-                check = free(lm, rows, prompts, ids)
-            periodic.append(dict(step=step, **check))
-            print("validation", step, check["counts"], flush=True)
-            model.train()
-        return metrics
-
-    trainer.update = with_validation
+    if kd:
+        def update(net, optimizer, x, y, step, count):
+            return teacher_step(net, optimizer, x, y, step, count, trainer, teacher, measurements)
+        trainer.update = update
+    elif args.fit == PROMPT25_ARM:
+        def update(net, optimizer, x, y, step, count):
+            return prompt25_step(net, optimizer, x, y, step, count, trainer)
+        trainer.update = update
     if args.preflight:
         if kd:
             x = torch.tensor([[71, 120, 801, 77, 0], [78, 58, 47, 98, 202]])
@@ -717,7 +708,7 @@ def adapt(args, state, model, tok, native, device):
     with (args.output / "reply.pt").open("xb") as f:
         torch.save(dict(report, model=model.state_dict(), optimizer=optimizer.state_dict()), f)
     with (args.output / "result.json").open("x") as f:
-        json.dump(dict(report, training=logs, periodic=periodic, panel=PANEL), f, allow_nan=False)
+        json.dump(dict(report, training=logs), f, allow_nan=False)
 
 
 def reader(native, model, tok, device):
