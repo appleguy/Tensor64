@@ -104,6 +104,29 @@ class Broad64Test(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     read_arm(base, source, rows, inputs)
 
+    def test_reply_child_cannot_replace_native_parent(self):
+        from broad64_review import check_lean, QA2, PANEL, PYRA
+        name = "lean-flux-h12kv4-16384"
+        state = dict(step=16384, seed=181218, arm="h12kv4", train=list(range(128)), held="held",
+                     cursor_after_4096=[1], cursor_after_16384=[3], optimizer="adam",
+                     model_sha="m", pilot_sha="p", stream_revision="s", precision="bf16",
+                     steps_per_batch=128, train_length=512, rows=4, micro=2, balance="layer",
+                     phrases=False, pkm=False, config=dict(attention="haidass", q_heads=12, kv_heads=4))
+        raw = dict(panel_sha256=PANEL, tokenizer_sha256=PYRA, context=128, precision="bf16",
+                   generated=64, policy="greedy-eos-or-lf-after-content", checkpoint=state)
+        inputs = {}
+        check_lean(name, raw, inputs)
+        with self.assertRaises(ValueError):
+            check_lean(name+"-qa2", raw, inputs)
+        raw["adaptation"] = dict(stream=QA2, turns=8261, targets=379141, updates=1033,
+                                 labels="answer-and-eos", passes=1, seed=181218)
+        state.update(reply_updates=1033, parent_result="original")
+        check_lean(name+"-qa2", raw, inputs)
+        with self.assertRaises(ValueError):
+            check_lean(name, raw, inputs)
+        with self.assertRaises(ValueError):
+            check_lean(name+"-qa2", dict(raw, adaptation=dict(raw["adaptation"], seed=3)), inputs)
+
     def test_recurrent_pair_matches_training_stream_and_uses_pyra(self):
         import json
         from unittest.mock import Mock
