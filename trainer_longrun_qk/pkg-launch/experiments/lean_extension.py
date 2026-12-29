@@ -71,26 +71,78 @@ def install_cooldown(pair, pilot):
     pilot.update = lambda *args: cooldown(pilot, *args)
 
 
+def retain_body(source, state, model, opt):
+    """Keep AdamW slots by parameter name when removing the product-key layer."""
+    saved = state["optimizer"]
+    group, = saved["param_groups"]
+    # The pinned parent created AdamW with net.parameters() after tying its head.
+    ids = dict(zip((k for k, _ in source.named_parameters()), group["params"], strict=True))
+    body = dict(model.named_parameters())
+    if (set(body) != {k for k in ids if not k.startswith("pkm.")}
+            or len(ids) <= len(body) or set(ids.values()) != set(saved["state"])):
+        raise ValueError("Unexpected memory parent parameter mapping")
+    model.load_state_dict({k: v for k, v in state["model"].items()
+                           if not k.startswith("pkm.")}, strict=True)
+    keep = [ids[k] for k in body]
+    slots = {i: saved["state"][i] for i in keep}
+    for p, slot in zip(body.values(), slots.values(), strict=True):
+        if any(slot[k].shape != p.shape for k in ("exp_avg", "exp_avg_sq")):
+            raise ValueError("Wrong AdamW body slot shape")
+    opt.load_state_dict(dict(state=slots, param_groups=[dict(group, params=keep)]))
+
+
+def install_early_only(pair, ref, parent):
+    resume = pair.resume_arm
+
+    def restore(path, model, opt, target, continuing, parent_path):
+        if continuing:
+            return resume(path, model, opt, target, True, parent_path)
+        state = torch.load(parent_path.with_name("on.pt"), map_location="cpu",
+                           weights_only=True, mmap=True)
+        if (state["identity"] != dict(parent, pkm=True) or state["step"] != 16384
+                or state["reports"][-1]["step"] != 16384):
+            raise ValueError("Wrong 1135 memory-on parent")
+        with torch.device("meta"):
+            source = ref.RecurrentMoE(ref.Config.haidass(), pkm=True)
+        retain_body(source, state, model, opt)
+        torch.set_rng_state(state["cpu_rng"])
+        if model.embed.weight.is_cuda:
+            torch.cuda.set_rng_state(state["cuda_rng"])
+        return state["step"], state["reports"]
+
+    pair.resume_arm = restore
+
+
 def memory_arm(args, pair, ref, pilot, original):
     """Continue one original 1135 arm from its own optimizer, never a layout surrogate."""
-    name, root = args.arm, args.root
+    name = "off" if args.early_only else args.arm
+    root = args.root
     parent = original["common"]
     net = ref.RecurrentMoE(ref.Config.haidass(), pkm=name == "on")
     train, held, hashes, cursor = pair.stream(args.batches.read_bytes(), pilot, parent, until=32768)
     pilot.check("".join(hashes[128:]).encode(), LATE_BATCHES)
     common = dict(parent, train=hashes, cursor_after_32768=cursor,
                   cooldown=dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear"))
+    if args.early_only:
+        common["pkm_until"] = 16384
+        install_early_only(pair, ref, parent)
     identity = dict(common, pkm=name == "on")
     pilot.SEED = parent["seed"]
+    boundaries(pair, root, name, 24576)
+    install_cooldown(pair, pilot)
     if args.preflight:
-        state = torch.load(args.parent / (name + ".pt"), map_location="cpu", weights_only=True, mmap=True)
-        if state["step"] != 16384 or state["identity"] != dict(parent, pkm=name == "on"):
-            raise ValueError("Wrong 1135 arm")
-        net.load_state_dict(state["model"], strict=True)
         opt = torch.optim.AdamW(net.parameters(), lr=.0008, fused=True)
-        opt.load_state_dict(state["optimizer"])
-        assert len(opt.state) == len(list(net.parameters()))
-        assert all(int(v["step"]) == 16384 for v in opt.state.values())
+        src = args.parent / (args.arm + ".pt")
+        if args.early_only:
+            pair.resume_arm(root / "off.pt", net, opt, identity, False, src)
+        else:
+            state = torch.load(src, map_location="cpu", weights_only=True, mmap=True)
+            if state["step"] != 16384 or state["identity"] != dict(parent, pkm=name == "on"):
+                raise ValueError("Wrong 1135 arm")
+            net.load_state_dict(state["model"], strict=True)
+            opt.load_state_dict(state["optimizer"])
+            assert len(opt.state) == len(list(net.parameters()))
+            assert all(int(v["step"]) == 16384 for v in opt.state.values())
         print(name, len(hashes), cursor, len(opt.state), "optimizer slots")
         return
     if (root / "result.json").exists() or (root.exists() and not args.resume and any(root.iterdir())):
@@ -98,8 +150,6 @@ def memory_arm(args, pair, ref, pilot, original):
     if str(torch.__version__) != parent["torch"] or torch.cuda.get_device_name() != parent["device"]:
         raise ValueError("Unexpected execution environment")
     root.mkdir(parents=True, exist_ok=True)
-    boundaries(pair, root, name, 24576)
-    install_cooldown(pair, pilot)
     reports = pair.arm(root, name, net, pilot, train, held.cuda(), identity, args.resume, args.parent)
     if reports is not None:
         with (root / "result.json").open("x") as out:
@@ -112,12 +162,16 @@ def main():
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--arm", choices=("haidass", "h12kv4", "on", "off"), required=True)
     parser.add_argument("--cool", action="store_true")
+    parser.add_argument("--early-only", action="store_true",
+                        help="Start from 1135 on and remove memory at step 16384")
     parser.add_argument("--host", choices=("wrx80", "flux"), required=True)
     parser.add_argument("--until", type=int, choices=(16384, 32768), default=16384)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
     name, root = args.arm, args.root
+    if args.early_only and name != "on":
+        parser.error("--early-only requires --arm on")
     late = args.until == 32768
     first = 16384 if late else 4096
     source = args.pair.read_bytes()

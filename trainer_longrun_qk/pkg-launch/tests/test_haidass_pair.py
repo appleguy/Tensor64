@@ -7,6 +7,7 @@ from unittest.mock import patch
 import torch
 
 from experiments import haidass_pair as study
+from experiments import lean_extension
 from experiments import recurrent_moe as ref
 from experiments import recurrent_pilot as pilot
 
@@ -38,6 +39,26 @@ class HaidassTest(unittest.TestCase):
             self.assertEqual(read["pkm"]["picks"], 2048 * 2 * 3)
             control = pilot.evaluate(self.pair["off"], held, length, 2, tokens=512)
             self.assertEqual(read["bypass"], control)
+
+    def test_early_only_keeps_body_and_adamw(self):
+        source, body = self.pair["on"], self.pair["off"]
+        opt = torch.optim.AdamW(source.parameters())
+        batch = pilot.windows(torch.randint(1, 32, (3, 4, 8)), 8)
+        pilot.update(source, opt, batch, 1)
+        new = torch.optim.AdamW(body.parameters())
+        state = dict(model=source.state_dict(), optimizer=opt.state_dict())
+        lean_extension.retain_body(source, state, body, new)
+        self.assertIsNone(body.pkm)
+        self.assertIs(body.embed.weight, body.head.weight)
+        named = dict(source.named_parameters())
+        for name, param in body.named_parameters():
+            self.assertTrue(torch.equal(param, named[name]), name)
+            for field in ("step", "exp_avg", "exp_avg_sq"):
+                self.assertTrue(torch.equal(new.state[param][field], opt.state[named[name]][field]), name)
+        tokens = torch.randint(1, 32, (2, 8))
+        self.assertTrue(torch.equal(source(tokens, pkm=False)[0], body(tokens)[0]))
+        pilot.update(body, new, batch, 2)
+        self.assertTrue(all(int(v["step"]) == 2 for v in new.state.values()))
 
     def test_resume(self):
         batch = pilot.windows(torch.randint(1, 32, (3, 4, 8)), 8)
