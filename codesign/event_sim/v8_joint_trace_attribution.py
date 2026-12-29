@@ -4,7 +4,7 @@ from codesign.tick_e2e.attribution import attribute
 from codesign.tick_e2e.event_ir import Event, Graph
 
 
-CPU_WORK = {"CPU_SETUP", "CPU_ISSUE", "CPU_REDUCE", "CPU_FOLD", "CACHE_WBINV", "HEAD_SCAN"}
+CPU_WORK = {"CPU_SETUP", "CPU_ISSUE", "CPU_REDUCE", "CPU_FOLD", "CACHE_WBINV"}
 CPU_WAIT = {"CPU_SP_WAIT", "CPU_DMA_WAIT", "CPU_PI_WAIT"}
 DEVICE_ENVELOPES = {
     "SP_LAUNCH_TO_OBSERVED_HALT": "sp_core",
@@ -12,8 +12,17 @@ DEVICE_ENVELOPES = {
     "SP_DMA_OUT": "sp_dma",
     "PI_ISSUE_TO_OBSERVED_IDLE": "pi",
 }
-CONTEXT = {"OP", "PROJECT"}
+CONTEXT = {"OP", "PROJECT", "HEAD_SCAN"}
 ROLES = ("q", "k", "v", "o", "gate", "up", "down", "head", "native")
+
+
+def score_receipt(result):
+    """Score phase three of a validated TBJT result, if that decision ran."""
+    if len(result["phases"]) < 4:
+        return None
+    phase = result["phases"][3]
+    return score_trace(phase["trace"], phase["tcache"], phase["tmeta"],
+                       phase_ticks=phase["ticks"])
 
 
 def score_trace(rows, cache, meta, *, phase_ticks):
@@ -23,11 +32,13 @@ def score_trace(rows, cache, meta, *, phase_ticks):
         raise ValueError("incomplete or foreign joint trace")
     events, observations = [], []
     completion = {}
+    context = []
     for index, row in enumerate(rows):
         start, end, kind = row["start"], row["end"], row["kind"]
         if row["i"] != meta["i"] or not 0 <= start <= end <= phase_ticks:
             raise ValueError("joint trace interval outside the captured decision")
         if kind in CONTEXT:
+            context.append(row)
             continue
         if kind in CPU_WORK:
             rail, signal = "cpu", "work"
@@ -55,6 +66,7 @@ def score_trace(rows, cache, meta, *, phase_ticks):
 
     return {
         "sample": breakdown,
+        "context": context,
         "cpu_work_ticks": breakdown["resources"].get("cpu", {}).get("ticks", {}).get("work", 0),
         "cpu_exposed_wait_ticks": breakdown["resources"].get("cpu", {}).get("explicit_wait", 0),
         "device_completion_envelopes": completion,
