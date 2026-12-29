@@ -21,6 +21,25 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_sync_head_single_lease_paid_preparation_and_tail(self):
+        runs = []
+        for compact in (0,1,1,0):
+            bands = []
+            for i in range(8):
+                t = 10+100*i
+                n = (45360 if compact else 45568) if i==7 else 65536-16*compact
+                bands.append(dict(n=n,prep=t,issue=t+5,post=t+6,first=t+7,
+                                  last=t+44,idle=t+48,join=t+49,enter=t+50,
+                                  leave=t+90,release=t+94))
+            runs.append(dict(pipe=0,ready=8,drain=810,end=820,bands=bands))
+        with patch.object(score, "capture", return_value={"result":{"runs":runs}}):
+            result = score.synchronous("sync-head")
+        m = result["metrics"]
+        self.assertEqual((m["saved_bytes"],m["saved_lines"],m["saved_tail_n"]), (320,20,208))
+        self.assertEqual((m["padded_prepare"],m["padded_other"],m["saved_wall"]), (8,58,0))
+        self.assertEqual((m["saved_pi_low"],m["saved_pi_high"]), (-40,40))
+        self.assertEqual(sum(result["arms"][0]["foreground"].values()),820)
+
     def test_expert_acquires_both_and_reuses_incoming_geometry(self):
         for size, trailers in ((18944,32),(26880,16)):
             bands = [dict(n=size if 16<=i<28 else 28416, prep=5, issue=8)

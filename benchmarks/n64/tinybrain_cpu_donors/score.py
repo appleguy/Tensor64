@@ -12,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-head": "bd37fa2a6ad4ef5ec09f665940e0dcccb210bcecf855af1dfdd66a6c27c6311b",
     "packed-expert-half-cache": "ed092b85a7fe4c7383c1a838449d3fa67a34844566b9977c5d5764cba7f7a80a",
     "packed-expert-cache": "11f6e893077fa03e2a120415d6023933c29e4eed7620379a916d0db5b2973786",
     "packed-expert": "0c5abb92e4be5dde1efdc4cd996dad8a68f15da8ddd7b4080ae40a4205bdfb3f",
@@ -111,6 +112,42 @@ def compare(runs, control, change):
     for base, variant in ((0, 1), (3, 2)):
         metrics[f"saved_wall_{base}_{variant}"] = arms[base]["wall"]-arms[variant]["wall"]
     return arms, metrics
+
+
+def synchronous(name):
+    c = capture(name)
+    runs = c["result"]["runs"]
+    arms, metrics = compare(runs, "padded", "valid")
+    del metrics["bytes_per_arm"]
+    groups = {"full": (0,7), "tail": (7,8)} if name == "sync-head" else {"gate": (0,8), "up": (8,16)}
+    for arm, run in zip(arms,runs,strict=True):
+        f = arm["foreground"]
+        f["prepare"] = run["ready"]
+        f["other"] -= f["prepare"]
+        bands = run["bands"]
+        if f["other"] < 0 or sum(f.values()) != run["end"]:
+            raise ValueError("synchronous accounting")
+        arm["bands"] = [dict(
+            n=b["n"], cache=b["issue"]-b["prep"], post_to_idle=b["idle"]-b["post"],
+            busy_lower=b["last"]-b["post"], issue_upper=b["idle"]-b["issue"],
+            project=b["leave"]-b["enter"], release=b["release"]-b["leave"],
+            callback_to_release=b["release"]-b["prep"]) for b in bands]
+        arm["totals"] = dict(prepare=f["prepare"], other=f["other"],
+                             bytes=sum(b["n"] for b in bands),
+                             post_to_idle=sum(b["post_to_idle"] for b in arm["bands"]))
+        for key,(lo,hi) in groups.items():
+            for phase in arm["bands"][0]:
+                arm["totals"][key+"_"+phase] = sum(b[phase] for b in arm["bands"][lo:hi])
+    for key in arms[0]["totals"]:
+        for label,ids in (("padded",(0,3)), ("valid",(1,2))):
+            metrics[label+"_"+key] = mean(arms[i]["totals"][key] for i in ids)
+        metrics["saved_"+key] = metrics["padded_"+key]-metrics["valid_"+key]
+    metrics["saved_lines"] = metrics["saved_bytes"]//16
+    metrics["saved_pi_low"] = metrics["padded_busy_lower"]-metrics["valid_issue_upper"]
+    metrics["saved_pi_high"] = metrics["padded_issue_upper"]-metrics["valid_busy_lower"]
+    return dict(captures={name:c}, hz=HZ, arms=arms, metrics=metrics,
+                unknown=["PI wire edge inside bracket", "lookup vs other dispatch",
+                         "SP work vs CPU reduction and DMA stalls", "RDRAM arbitration and idle"])
 
 
 def pipeline():
@@ -420,6 +457,7 @@ def attention():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control,
+                "sync-head": lambda: synchronous("sync-head"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
                 "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True),
                 "expert": lambda: control("expert"), "expert-half": lambda: control("expert-half"),
