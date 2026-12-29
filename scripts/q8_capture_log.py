@@ -393,6 +393,11 @@ JOINT_ATTENTION_TAGS = {
     "tinybrain-joint-attention-serial": "TBJQ",
 }
 
+JOINT_RING_TAGS = {
+    "tinybrain-joint-ring-serial": "TBRE",
+    "tinybrain-joint-ring-rolling": "TBRW",
+}
+
 EXPERT_PI_TAGS = {
     "tinybrain-expert-pi-active": "TBXE",
     "tinybrain-expert-pi-serial": "TBXR",
@@ -444,6 +449,7 @@ STAGED_SERIES_TAGS = {
     **JOINT_FILL_TAGS,
     **JOINT_B10_TAGS,
     **JOINT_ATTENTION_TAGS,
+    **JOINT_RING_TAGS,
     **EXPERT_PI_TAGS,
     **JOINT_CACHE_TAGS,
     **JOINT_PAGES_TAGS,
@@ -785,7 +791,9 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         joint_trace = fixture == "tinybrain-joint-trace"
         joint_cache = fixture in JOINT_CACHE_TAGS
         expert_pi = fixture in EXPERT_PI_TAGS
-        joint_attention = joint_pages or joint_trace or joint_cache or expert_pi or fixture in JOINT_ATTENTION_TAGS
+        joint_ring = fixture in JOINT_RING_TAGS
+        joint_attention = (joint_pages or joint_trace or joint_cache or expert_pi
+                           or joint_ring or fixture in JOINT_ATTENTION_TAGS)
         joint_placement = joint_attention or joint_homes or joint_carry or fixture == "tinybrain-joint-placement"
         joint_guest = joint_placement or fixture == "tinybrain-joint-guest"
         fixed_slots = ahead or joint_guest or fixture == "tinybrain-fixed-slots"
@@ -817,6 +825,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         if joint_attention:
             validate = _validator("tinybrain_joint_attention_log",
                                   "tinybrain_staged_native/joint_attention_receipt.py")
+            if joint_ring:
+                validate = _validator("tinybrain_joint_ring_log",
+                                      "tinybrain_staged_native/joint_ring_receipt.py")
+                return validate(relevant, physical=physical, active=JOINT_RING_TAGS[fixture] == "TBRW")
             if expert_pi:
                 validate = _validator("tinybrain_expert_pi_log",
                                       "tinybrain_staged_native/expert_pi_receipt.py")
