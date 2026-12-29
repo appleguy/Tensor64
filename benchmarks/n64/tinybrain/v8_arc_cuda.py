@@ -28,7 +28,7 @@ def native(cpp, wire):
             os.close(fd)
 
 
-def run(arm, cpp, revision, reference, prompts):
+def run(arm, cpp, revision, reference, prompts, flash):
     from contextlib import redirect_stdout
     import io
     cli = argparse.ArgumentParser()
@@ -64,7 +64,7 @@ def run(arm, cpp, revision, reference, prompts):
     counts = dict(n=len(cases), generated=sum(len(c["free"]["generated_ids"]) for c in cases),
                   capped=sum(c["free"]["stop"]=="cap" for c in cases))
     d = dict(arm=arm, reference=reference, engine=revision, context=128, expert_count=4,
-             device=torch.cuda.get_device_name(0), kv="F16", flash="auto", cases=cases, counts=counts)
+             device=torch.cuda.get_device_name(0), kv="F16", flash=flash, cases=cases, counts=counts)
     args.output.mkdir(exist_ok=True)
     with (args.output / "arc.json").open("x") as f:
         json.dump(d, f)
@@ -77,7 +77,7 @@ def replace_once(text, old, new):
     return text.replace(old, new)
 
 
-def emit(arm):
+def emit(arm, no_flash):
     suffix, pin = ("", tied.CONTROL) if arm == "native" else ("-tied", Q4_CONTROL)
     path = HOME / f"v8-arc32{suffix}-20261228/result.json"
     if subprocess.check_output(["zhash", path], text=True).split()[0] != pin:
@@ -90,6 +90,9 @@ def emit(arm):
     cpp += tied.CPP.split("int main(")[0] + tied.MAIN
     cpp = replace_once(cpp, "m.n_gpu_layers = 0;", "m.n_gpu_layers = 99;")
     cpp = replace_once(cpp, "p.offload_kqv = false;", "p.offload_kqv = true;")
+    if no_flash:
+        cpp = replace_once(cpp, "p.offload_kqv = true;",
+                           "p.offload_kqv = true; p.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED;")
     cpp = replace_once(cpp, "if (argc != 2) return 2;", "if (argc == 1) return 0; if (argc != 2) return 2;")
     cpp = replace_once(cpp, "        Model model(argv[1]);",
                        "        assert(llama_supports_gpu_offload());\n        Model model(argv[1]);")
@@ -100,7 +103,8 @@ def emit(arm):
     code += "".join(f"{key}={getattr(q4, key)!r}\n" for key in names)
     code += common + "\n".join(inspect.getsource(f) for f in
                                 (mixed_models, q4.size, q4.assemble, tied.score, native, run))
-    code += f"\nrun({arm!r}, {cpp!r}, {revision!r}, {pin!r}, {prompts!r})\n"
+    flash = "disabled" if no_flash else "auto"
+    code += f"\nrun({arm!r}, {cpp!r}, {revision!r}, {pin!r}, {prompts!r}, {flash!r})\n"
     compile(code, "v8-arc-cuda", "exec")
     print(code)
 
@@ -108,4 +112,6 @@ def emit(arm):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arm", choices=("native", "tied"))
-    emit(parser.parse_args().arm)
+    parser.add_argument("--no-flash", action="store_true")
+    args = parser.parse_args()
+    emit(args.arm, args.no_flash)
