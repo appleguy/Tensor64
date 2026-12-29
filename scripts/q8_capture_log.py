@@ -405,6 +405,11 @@ JOINT_RING_TAGS = {
     "tinybrain-joint-ring-rolling": "TBRW",
 }
 
+JOINT_RING_PI_TAGS = {
+    "tinybrain-joint-ring-pi-control": "TBR0",
+    "tinybrain-joint-ring-pi-early": "TBR1",
+}
+
 EXPERT_PI_TAGS = {
     "tinybrain-expert-pi-active": "TBXE",
     "tinybrain-expert-pi-serial": "TBXR",
@@ -468,6 +473,7 @@ STAGED_SERIES_TAGS = {
     **JOINT_ATTENTION_TAGS,
     **{fixture: tag for fixture, (tag, _) in JOINT_ADDRESS_CLOCK.items()},
     **JOINT_RING_TAGS,
+    **JOINT_RING_PI_TAGS,
     **EXPERT_PI_TAGS,
     **JOINT_CACHE_TAGS,
     **JOINT_PAGES_TAGS,
@@ -813,7 +819,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         joint_trace = fixture == "tinybrain-joint-trace"
         joint_cache = fixture in JOINT_CACHE_TAGS
         expert_pi = fixture in EXPERT_PI_TAGS
-        joint_ring = fixture in JOINT_RING_TAGS
+        joint_ring_pi = fixture in JOINT_RING_PI_TAGS
+        joint_ring = joint_ring_pi or fixture in JOINT_RING_TAGS
         joint_attention = (joint_pages or joint_trace or joint_cache or expert_pi
                            or joint_ring or fixture in JOINT_ATTENTION_TAGS or fixture in JOINT_ADDRESS_CLOCK)
         joint_placement = joint_attention or joint_homes or joint_carry or fixture == "tinybrain-joint-placement"
@@ -853,6 +860,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             validate = _validator("tinybrain_joint_attention_log",
                                   "tinybrain_staged_native/joint_attention_receipt.py")
             if joint_ring:
+                if joint_ring_pi:
+                    validate = _validator("tinybrain_joint_ring_log",
+                                          "tinybrain_staged_native/joint_ring_receipt.py", "validate_pi")
+                    return validate(relevant, physical=physical, active=JOINT_RING_PI_TAGS[fixture] == "TBR1")
                 validate = _validator("tinybrain_joint_ring_log",
                                       "tinybrain_staged_native/joint_ring_receipt.py")
                 return validate(relevant, physical=physical, active=JOINT_RING_TAGS[fixture] == "TBRW")
