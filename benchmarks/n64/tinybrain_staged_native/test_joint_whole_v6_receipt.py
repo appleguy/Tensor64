@@ -9,11 +9,12 @@ from test_joint_decision_receipt import sample
 
 class TestWholeV6(unittest.TestCase):
     def test_compiled_attention_handoffs(self):
-        edges = tuple((layer, role, role+1) for layer in range(12) for role in (0, 1))
+        edges = tuple((layer, role, role+1) for layer in range(12) for role in (0, 1, 2))
         for tokens in ((7,), (3, 1), (31928, 21661, 25, 7), (3, 4, 5, 6)):
             wire = sample(tokens, landings=2).replace("TBDL", "TBDS").replace(
                 "tbdl29", "tbds29").replace("5442444c", "54424453")
-            for plan in ((), edges[::2], edges[:1], edges):
+            old = tuple(edge for edge in edges if edge[1] < 2)
+            for plan in ((), edges[:1], edges[2::3], old, old + edges[2:3], edges):
                 count = 336 + len(plan)
                 raw = wire.replace("pi=384,overlap=336,", f"pi=384,overlap={count},")
                 result = _split(raw, True, "test", attention_handoffs=plan)
@@ -24,13 +25,13 @@ class TestWholeV6(unittest.TestCase):
                         validate_split(raw, rom_zhash=SPLIT_ROM)
                     with self.assertRaises(ValueError):
                         _split(raw, True, "test", attention_handoffs=plan[:-1])
-        for invalid in (24, edges + edges[:1], [(12,0,1)], [(2,2,3)], [(1,0,2)],
+        for invalid in (24, edges + edges[:1], [(12,0,1)], [(2,3,4)], [(1,0,2)],
                         [(True,0,1)], [(0,1)], [(3,1,2),(3,1,2)]):
             with self.assertRaises(ValueError):
                 _split(wire, True, "test", attention_handoffs=invalid)
         for bad in (raw.replace("pi=0,overlap=0,join=0", "pi=0,overlap=24,join=0"),
-                    raw.replace("overlap=360,", "overlap=359,", 1),
-                    raw.replace("overlap=360,join=384", "overlap=360,join=383"),
+                    raw.replace("overlap=372,", "overlap=371,", 1),
+                    raw.replace("overlap=372,join=384", "overlap=372,join=383"),
                     raw.replace("slot0=192,slot1=192", "slot0=193,slot1=191")):
             self.assertNotEqual(raw, bad)
             with self.assertRaises(ValueError):

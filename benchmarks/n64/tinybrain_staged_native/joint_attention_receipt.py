@@ -23,7 +23,7 @@ def validate(lines, *, physical=True, active):
 
 
 def _handoff_count(edges, active, landings):
-    """Count only the linked Q→K and K→V edges. ATPI itself has no role IDs."""
+    """Count only the linked Q→K, K→V and V→O edges. ATPI itself has no role IDs."""
     if not isinstance(edges, (tuple, list)):
         raise ValueError("expected linked attention handoff rows")
     if edges and (not active or landings != 2):
@@ -34,7 +34,7 @@ def _handoff_count(edges, active, landings):
             raise ValueError("expected layer and two attention roles")
         layer, prior, successor = edge
         if (any(type(x) is not int for x in (layer, prior, successor))
-                or not 0 <= layer < 12 or (prior, successor) not in ((0, 1), (1, 2))
+                or not 0 <= layer < 12 or (prior, successor) not in ((0, 1), (1, 2), (2, 3))
                 or (layer, prior) in seen):
             raise ValueError("invalid or duplicate linked attention handoff")
         seen.add((layer, prior))
