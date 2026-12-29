@@ -53,6 +53,8 @@ ROMS = {
     "joint-trace": "c6ee9288aa804a7793d96ac23047a239fc8357549e172ae1d032d3fedcd561ae",
     "down-pages-control": "931bedf2008710b0223a75f884350e4fb6ec0b757d6f79d21eaa116025a36613",
     "down-pages-early": "ea4b62372364bfb6568beba604a1e74afddb4dc1efc346a505e482c1344d5093",
+    "strip-stock": "ba5ac531d1bb9bed3c2b440c0c8df144b06f08e2e5a033be8f883e8f908dac0b",
+    "strip-strip": "e9455c51114db6799c1a384e93e70c67c2ea47dd06900e0288a87de3b9f5a1d5",
     "pages-control": "c8c98700784b45ac92746f9704e3b4066ead44c51a585aa664f97497b82139a5",
     "pages-overlap": "eef29f25974c4e5016606b31c8f5cd86e559776d67d0840dfe132197db883c68",
     "joint-attention-active": "d4295ae9f026bbd1e8839e9791a862b3bbb423eb67a1127c294f1062216712fa",
@@ -301,6 +303,23 @@ def compare_resident_scores(baseline, comparison, label, *, mode_status_mask=0):
     return dict(baseline=baseline, phases=phases, matched=matched, run_mismatches=run_mismatches,
                 **{label: comparison},
                 author="tensor64-sim · Codex GPT-6 · 01a2b8a5-5b30-79f3-b083-9d908115000d")
+
+
+def compare_joint_strip():
+    stock = staged_three("strip-stock", date="20261229")
+    strip = staged_three("strip-strip", date="20261229")
+    score = compare_resident_scores(stock, strip, "strip")
+    baseline, candidate = map(scored_result, (stock, strip))
+    for row, old, new in zip(score["phases"][1:], baseline["phases"][1:],
+                             candidate["phases"][1:], strict=True):
+        row["q4_project_saved_s"] = {}
+        for role, prior in old["qstrip"].items():
+            current = new["qstrip"][role]
+            if (prior["calls"], prior["tiles"]) != (current["calls"], current["tiles"]):
+                row["mismatches"].append(f"qstrip.{role}.geometry")
+            row["q4_project_saved_s"][role] = (prior["ticks"] - current["ticks"]) / HZ
+    score["matched"] &= not any(row["mismatches"] for row in score["phases"])
+    return score
 
 
 def compare_carry(*, capture_dir=None, idle_dir=None):
@@ -1476,6 +1495,7 @@ if __name__ == "__main__":
                 "down-pages": lambda: compare_joint_pages(down=True),
                 "joint-trace": compare_joint_trace,
                 "joint-cache": compare_joint_cache,
+                "joint-strip": compare_joint_strip,
                 "joint-b10": compare_joint_b10,
                 "joint-b10-moved": lambda: compare_resident(
                     "joint-b10-moved", "moved", reference="joint-b10-fixed", date="20261229"),
