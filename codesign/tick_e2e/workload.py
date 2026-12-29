@@ -37,14 +37,20 @@ def run(graph, event_prices, *, identity, bindings=None, choices=None, witness=N
     wait_field = "resource_wait_ticks" if witness is None else "scheduled_wait_ticks"
     totals = defaultdict(lambda: {"calls": 0, "bytes": 0, "service_ticks": 0, wait_field: 0})
     timeline = []
+    last_end = {}
     for span in spans:
         event = events[span.event_id]
         if event.service_ref is not None:
             group = totals[event.operation]
-            group["calls"] += 1
-            group["bytes"] += event.size.value if event.size else 0
+            if event.id not in last_end:
+                group["calls"] += 1
+                group["bytes"] += event.size.value if event.size else 0
+                group[wait_field] += span.start - span.dependency_ready
+            else:
+                group["preempted_ticks"] = (group.get("preempted_ticks", 0)
+                                             + span.start - last_end[event.id])
             group["service_ticks"] += span.end - span.start
-            group[wait_field] += span.start - span.dependency_ready
+            last_end[event.id] = span.end
         timeline.append({**asdict(span), "binding": bindings.get(span.event_id)})
     return {
         "schema": "t64.tick.workload-result.v1", "identity": identity,
