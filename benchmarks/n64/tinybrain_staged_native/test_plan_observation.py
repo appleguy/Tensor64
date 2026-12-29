@@ -63,6 +63,7 @@ class Observation(unittest.TestCase):
                     observe.validate(serial, rom_zhash=pin, fixture=fixture)
         for fixture, pin, offset in (
                 (observe.Q6SCHED_FIXTURE, observe.Q6SCHED_ROM, 0x700),
+                (observe.Q6EQUAL_FIXTURE, observe.Q6EQUAL_ROM, 0x700),
                 (observe.PHASE800_FIXTURE, observe.PHASE800_ROM, 0x800)):
             with self.subTest(fixture=fixture):
                 self.assertEqual(observe.validate(active, rom_zhash=pin, fixture=fixture),

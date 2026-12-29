@@ -6,6 +6,9 @@ PHASE800_ROM = "208f18a6e8495f72a6c9594c28050d44b83d9818d8b197be3c849d37d58ac0ce
 
 Q6SCHED_FIXTURE = "tinybrain-joint-whole-v6-q6sched"
 Q6SCHED_ROM = "4f9d10be36c4a930b83d917f55ec53b3b829efd560e843691f2223e3fe9a430a"
+Q6EQUAL_FIXTURE = "tinybrain-joint-whole-v6-q6equal"
+Q6EQUAL_ROM = "c5620d34cbdf4f17d09dafe398f6d2424c76582f9f5071cd054b69a2a24b9a52"
+
 SDWAIT_FIXTURE = "tinybrain-joint-whole-v6-sdwait"
 SDWAIT_ROM = "1d2935badfcfa6defec6f54cd22927e5757c25b20e1d315f0d53accb62f18f41"
 
@@ -182,6 +185,10 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if rom_zhash != BANK_ROMS[fixture]:
             raise ValueError("bank fixture and linked ROM disagree")
         early_pi, offset = True, 0
+    elif fixture == Q6EQUAL_FIXTURE or rom_zhash == Q6EQUAL_ROM:
+        if fixture != Q6EQUAL_FIXTURE or rom_zhash != Q6EQUAL_ROM:
+            raise ValueError("equal-layout stock Q6 fixture and linked ROM disagree")
+        early_pi, offset = True, 0x700
     elif fixture == Q6SCHED_FIXTURE or rom_zhash == Q6SCHED_ROM:
         if fixture != Q6SCHED_FIXTURE or rom_zhash != Q6SCHED_ROM:
             raise ValueError("scheduled Q6 fixture and linked ROM disagree")
