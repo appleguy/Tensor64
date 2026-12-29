@@ -29,6 +29,7 @@ IMAGES = {
     "tinybrain-sync-fold": (999424, "9093ee3473afeba87c056a3444a656217f2d884551098ee4237277738b551029"),
     "tinybrain-sync-landing": (999424, "88581189518bdccdf1efc581b3cba0d8b0eb59a96d5d59d1267bec3ccb43f482"),
     "tinybrain-sync-bound": (491520, "29f4674b778d154a258995be67bebef9c70d1f3af9ea86281a2172b993df2826"),
+    "tinybrain-sync-direct": (491520, "b68a056515d76d10f5b24ae3d3ac4cad18d2661c561f268933695ce760512c13"),
     "tinybrain-sync-router": (278528, "bd168501b917592fe2b770033b431591a9b0481ea58311ee409719cb20216cfa"),
     "tinybrain-sync-lease": (999424, "70d8cf45f69466dc8119ec2292bc4eb477c7c60ba01601fdfb77548c61d4f81f"),
     "tinybrain-sync-order": (999424, "53bb4c3e51af933fc890be2c9c6af983b5ac09d60a5d2f69d27e95773c67386e"),

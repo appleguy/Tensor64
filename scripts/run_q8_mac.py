@@ -101,6 +101,7 @@ SOURCES = {
     "tinybrain_sync_fold_log": "benchmarks/n64/tinybrain_packed_timed/fold_receipt.py",
     "tinybrain_landing_log": "benchmarks/n64/tinybrain_packed_timed/landing_receipt.py",
     "tinybrain_bound_log": "benchmarks/n64/tinybrain_packed_timed/bound_receipt.py",
+    "tinybrain_direct_log": "benchmarks/n64/tinybrain_packed_timed/direct_receipt.py",
     "tinybrain_router_log": "benchmarks/n64/tinybrain_packed_timed/router_receipt.py",
     "tinybrain_swiglu_log": "benchmarks/n64/tinybrain_packed_timed/swiglu_receipt.py",
     "tinybrain_packed_max_log": "benchmarks/n64/tinybrain_packed_timed/max_receipt.py",
