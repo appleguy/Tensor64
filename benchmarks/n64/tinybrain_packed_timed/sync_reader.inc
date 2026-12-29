@@ -2,7 +2,8 @@
 #if EXPERT_CASE
 enum { N=28, CAP=28672, WIDTH=64, COUNT=1792, TIMED_CASES=TRIM_CASE?8:4 };
 static bool rsp_arm(unsigned k) { return TRIM_CASE ? k>=2 && k<=5 : k==1 || k==2; }
-static bool short_arm(unsigned k) { return TRIM_CASE && (k==1 || k==3 || k==4 || k==6); }
+static bool variant(unsigned k) { return k==1 || k==3 || k==4 || k==6; }
+static bool short_arm(unsigned k) { return SELECT_CASE || (TRIM_CASE && variant(k)); }
 static unsigned rows_at(unsigned i) { (void)i; return WIDTH; }
 static unsigned valid_at(unsigned i) { return i<16?28416:26880; }
 static unsigned padded_at(unsigned i) { return i<16?28672:27136; }
@@ -85,6 +86,9 @@ static void emit(void)
     for (unsigned k=0;k<used;++k) {
 #if EXPERT_CASE
         bool trim=short_arm(k);
+#if SELECT_CASE
+        debugf("TBPT,CACHE,k=%u,selective=%u\n",k,(unsigned)variant(k));
+#endif
         debugf("TBPT,ACT,k=%u,rsp=%u,gate_drain=%u,gate_end=%u,act=%u,activated=%u,down=%u,mid=%u,ax=0x%08x,diff=%u,peak=0x%08x\n",
                k,(unsigned)rsp_arm(k),runs[k].gate_drain,runs[k].gate_end,runs[k].act,runs[k].activated,
                runs[k].down,runs[k].mid,runs[k].actword,runs[k].diff,runs[k].peak);
@@ -107,6 +111,22 @@ static void emit(void)
 static void transfer_sync(unsigned i, unsigned n,band_time *b)
 {
     b->prep=tbpt_count()-start;
+#if SELECT_CASE
+    /* Slot is dirty after poison. Acquire the entire maximum valid extent
+     * on first use. Setup uses padded reads and always takes the full path.
+     * After PI the CPU only reads incoming scale trailers. No CPU stores,
+     * debug payload reads or alias owners until the post-window audit. */
+    if (compact && i && variant(used)) {
+        if (i<16) {
+            for (unsigned t=0;t<24;++t)
+                data_cache_hit_invalidate(landing.data+t*TB_PK_Q4_TILE+1152,32);
+        } else {
+            for (unsigned t=0;t<16;++t)
+                data_cache_hit_invalidate(landing.data+t*TB_PK_Q6_TILE+1664,16);
+        }
+        MEMORY_BARRIER();
+    } else
+#endif
     data_cache_hit_writeback_invalidate(landing.data,n);
     b->issue=tbpt_count()-start;
     dma_read_raw_async(landing.data,source(i),n);

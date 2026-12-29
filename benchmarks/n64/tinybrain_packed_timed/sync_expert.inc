@@ -57,6 +57,12 @@ static void trial(unsigned k)
     }
     if (!drain_clocked(&sp)) finish_guest(1);
     runs[k].end=tbpt_count()-start;
+#if SELECT_CASE
+    /* Discard every cached payload line before independent verification.
+     * No bytes outside the 28,416-byte active span belong to this lease. */
+    data_cache_hit_invalidate(landing.data,28416);
+    MEMORY_BARRIER();
+#endif
     if (index_now!=N || sp.loaded || sp.failed || resets!=sc64aux_pi_reset_count() ||
         runs[k].mid!=(rsp?6:0) || timing_tuple()!=boot_tuple || (*PI_STATUS&7u)) finish_guest(1);
     if (memcmp(gate,ref,512*sizeof(float))) finish_guest(1);

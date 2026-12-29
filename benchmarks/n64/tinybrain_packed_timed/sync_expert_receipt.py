@@ -1,12 +1,15 @@
 """Boot ROM selected expert. The first drain ends gate ownership."""
-def validate(lines, *, physical=True, trim=False):
+def validate(lines, *, physical=True, trim=False, selective=False):
     if isinstance(lines,str):
         lines = lines.splitlines()
-    tag, count, dst = ("TBST",8,0x713c0) if trim else ("TBSE",4,0x6d100)
+    if trim and selective:
+        raise ValueError("select one fixture")
+    tag, count, dst = (("TBSC",8,0x71300) if selective else
+                       ("TBST",8,0x713c0) if trim else ("TBSE",4,0x6d100))
     rows = [line.strip() for line in lines if line.startswith(tag+",")]
     boot = f"{tag},BOOT,build={tag.lower()}28,aux={int(physical)},boot=0x03071240,final=0x03071240,drain=1"
     end = f"{tag},END,cases=28,runs={count},bad=0,drain=1"
-    if len(rows)!=2+30*count or rows[0]!=boot or rows[-1]!=end:
+    if len(rows)!=2+(30+selective)*count or rows[0]!=boot or rows[-1]!=end:
         raise ValueError("TBSE boot, rows or terminal")
     it = iter(rows[1:-1])
 
@@ -18,10 +21,13 @@ def validate(lines, *, physical=True, trim=False):
 
     runs = []
     for k in range(count):
+        variant = k in (1,3,4,6)
+        if selective and row("CACHE","k selective") != {"k":k,"selective":int(variant)}:
+            raise ValueError("TBSC maintenance order")
         a = row("ACT","k rsp gate_drain gate_end act activated down mid ax diff peak")
         r = row("RUN","k compact ready drain end best witness")
-        rsp = 2<=k<=5 if trim else k in (1,2)
-        compact = trim and k in (1,3,4,6)
+        rsp = 2<=k<=5 if count==8 else k in (1,2)
+        compact = selective or (trim and variant)
         expected = ((6,0x12a1da92,768,0x39194000,0x543545f0) if rsp else
                     (0,0xbc5d5e5a,0,0,0xbac73ea1))
         if ((a["k"],a["rsp"],r["k"],r["compact"],r["best"])!=(k,rsp,k,compact,0) or
@@ -52,5 +58,7 @@ def validate(lines, *, physical=True, trim=False):
             previous = b["release"]
             src += pitch
             bands.append(b)
+        if selective:
+            r["selective"] = int(variant)
         runs.append(dict(**r, bands=bands, activation=a, pipe=0))
     return dict(physical=physical, terminal=end, hz=46875000, runs=runs)

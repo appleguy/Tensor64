@@ -10,11 +10,13 @@ from run import HERE, BASE, replace, donor
 HEAD = "--head" in sys.argv
 VALUE = "--value" in sys.argv
 DOWN = "--down" in sys.argv
-TRIM = "--trim" in sys.argv
+SELECT = "--select" in sys.argv
+TRIM = "--trim" in sys.argv or SELECT
 CHAIN = "--expert" in sys.argv or TRIM
 if sum((VALUE,HEAD,DOWN,CHAIN))>1:
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
+    ("TBSC","select",28,16*28672+12*27136) if SELECT else
     ("TBST","trim",28,16*28672+12*27136) if TRIM else
     ("TBSE","expert",28,16*28672+12*27136) if CHAIN else
     ("TBSD","down",12,12*27136) if DOWN else
@@ -72,6 +74,7 @@ def fixture(base, host):
     src += "#define DOWN_CASE "+str(int(DOWN))+"\n"
     src += "#define EXPERT_CASE "+str(int(CHAIN))+"\n"
     src += "#define TRIM_CASE "+str(int(TRIM))+"\n"
+    src += "#define SELECT_CASE "+str(int(SELECT))+"\n"
     if VALUE:
         src += value_source(base)
     if host:
