@@ -2,11 +2,24 @@ import unittest
 import json
 from unittest.mock import patch
 from io import StringIO
-from .coverage import summarize, main
+from .coverage import summarize, main, transfer_coverage
 from .g3_recipe import compile_g3_reference
 
 
 class CoverageTest(unittest.TestCase):
+    def test_decisions_share_bytes_but_repeat_reads_cost_again(self):
+        demand = [((1, "A"), 64), ((2, "A"), 64), ((2, "B"), 128)]
+        choices = {"timed": [(1, "A"), (2, "A")], "placed": [(2, "A")]}
+        r = transfer_coverage(demand, choices)
+        self.assertEqual(r["covered"], {"calls": 2, "bytes": 128})
+        self.assertEqual(r["remaining"], {"calls": 1, "bytes": 128})
+        self.assertEqual(r["groups"]["placed"]["bytes"], 64)
+        for bad in ([(1, "B")], [(1, "A"), (1, "A")]):
+            with self.assertRaises(ValueError):
+                transfer_coverage(demand, {"placed": bad})
+        with self.assertRaises(ValueError):
+            transfer_coverage(demand * 2, {})
+
     def test_complete_count_and_opaque_omissions(self):
         graph = compile_g3_reference()
         report = summarize(graph)

@@ -1,10 +1,40 @@
-"""Count canonical G3 reference event classes without claiming completeness."""
+"""Count event classes and distinct transfers represented by planner choices."""
 from collections import Counter
 import argparse
 import json
 
 from .event_ir import Graph
 from .g3_recipe import compile_g3_reference
+
+
+def transfer_coverage(demand, decisions):
+    """Reconcile independent witnesses by transfer, never by adding percentages.
+
+    The adapter supplies unique request identities (including the occurrence for
+    repeated reads). A transfer can be both scheduled and placed. Each subtotal
+    counts it once and the union still counts it once.
+    """
+    sizes = {}
+    for key, size in demand:
+        if key in sizes or type(size) is not int or size <= 0:
+            raise ValueError(f"invalid or duplicate transfer {key!r}")
+        sizes[key] = size
+
+    def measure(keys):
+        return dict(calls=len(keys), bytes=sum(sizes[k] for k in keys))
+
+    counted = set()
+    groups = {}
+    for name, keys in decisions.items():
+        seen = set()
+        for key in keys:
+            if key not in sizes or key in seen:
+                raise ValueError(f"{name}: unknown or duplicate transfer {key!r}")
+            seen.add(key)
+        counted.update(seen)
+        groups[name] = measure(seen)
+    return dict(total=measure(sizes), groups=groups, covered=measure(counted),
+                remaining=measure(sizes.keys() - counted))
 
 
 def summarize(graph: Graph) -> dict:
