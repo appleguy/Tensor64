@@ -87,10 +87,11 @@ ROMS = {
 }
 
 
-def capture(name, *, date="20261228"):
+def capture(name, *, date="20261228", capture_dir=None, idle_dir=None):
     target = "tinybrain-"+name
     root = "/Volumes/NVM/T64-build/"+target
-    hw, idle = f"{root}-hw-{date}", f"{root}-idle-{date}"
+    hw = capture_dir or f"{root}-hw-{date}"
+    idle = idle_dir or f"{root}-idle-{date}"
 
     def read(folder, file):
         return subprocess.check_output(["fleet-ssh", "-C", folder, "mac.local", "cat", file])
@@ -197,8 +198,8 @@ def staged_trace(name="staged-mixed-trace"):
     return result
 
 
-def staged_three(name="staged-three", *, date="20261228"):
-    c = capture(name, date=date)
+def staged_three(name="staged-three", *, date="20261228", capture_dir=None, idle_dir=None):
+    c = capture(name, date=date, capture_dir=capture_dir, idle_dir=idle_dir)
     result = c["result"]
     ids = result["ids"]
     init, prefill, *decode = result["phases"]
@@ -270,11 +271,11 @@ def compare_resident(candidate, label, *, reference="staged-resident-frequency",
                 author="tensor64-sim · Codex GPT-6 · 01a2b8a5-5b30-79f3-b083-9d908115000d")
 
 
-def compare_carry():
+def compare_carry(*, capture_dir=None, idle_dir=None):
     fixed = "joint-guest"
     candidate = "joint-carry"
     baseline = staged_three(fixed, date="20261229")
-    carry = staged_three(candidate, date="20261229")
+    carry = staged_three(candidate, date="20261229", capture_dir=capture_dir, idle_dir=idle_dir)
     old = baseline["captures"][fixed]["result"]
     new = carry["captures"][candidate]["result"]
     decision_keys = ("prefill", "steps", "stop", "t1", "t2", "t3")
@@ -1296,5 +1297,11 @@ if __name__ == "__main__":
                 "expert-cache": lambda: control("expert-cache"),
                 "expert-half-cache": lambda: control("expert-half-cache")}
     parser.add_argument("which", choices=handlers)
+    parser.add_argument("--capture-dir", help="Use this candidate capture directory for joint-carry")
+    parser.add_argument("--idle-dir", help="Use this candidate idle directory for joint-carry")
     args = parser.parse_args()
-    print(json.dumps(handlers[args.which](), indent=2))
+    if (args.capture_dir or args.idle_dir) and args.which != "joint-carry":
+        parser.error("--capture-dir and --idle-dir apply to joint-carry")
+    result = (compare_carry(capture_dir=args.capture_dir, idle_dir=args.idle_dir)
+              if args.which == "joint-carry" else handlers[args.which]())
+    print(json.dumps(result, indent=2))
