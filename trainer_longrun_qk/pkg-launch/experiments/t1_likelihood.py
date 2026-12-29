@@ -1,4 +1,4 @@
-"""Stock PC likelihood panels for the T1 mix control and continued full-span arm."""
+"""Stock PC likelihood panels for T1 mix endpoints and the paired reply children."""
 import argparse
 from importlib.metadata import version
 import json
@@ -10,10 +10,16 @@ import torch
 from tokenizers import Tokenizer
 
 from experiments import native_lm_eval as native
-from experiments.t1_arc_free import ENGINE, PYRA, NATIVE, checked, source
+from experiments.t1_arc_free import CHAT_ARMS, CHAT_PLAN, ENGINE, PYRA, NATIVE, checked, load_child, source
 
 PANELS = {"arc_easy": 2376, "arc_challenge": 1172, "hellaswag": 10042, "piqa": 1838}
 ARMS = {12288: ("control", "steady"), 15872: ("span2048", "control")}
+ARC_TASKS = ("arc_easy", "arc_challenge")
+CHAT_ARC_PAIRING = "92860142a241c70edc314dca8c88d5900b48b7afe347fa2b6f136ac4018c96da"
+CHAT_PARENT = (
+    "2954333547532260d7872e32926e73685b9ffb25",
+    "e798141aa658633964d963d68da1fc79b5ce9fc48c2444b024e8a7ffe3c6689b",
+)
 
 
 class CausalForward(torch.nn.Module):
@@ -45,7 +51,20 @@ class T1LM(native.NativeLM):
         return super()._loglikelihood_tokens(requests, **kwargs)
 
 
+def child_path(args):
+    child = getattr(args, "child", None)
+    reply = tuple(getattr(args, key, None) for key in ("reply_arm", "reply_input", "reply_input_pin"))
+    if child is None:
+        if any(v is not None for v in reply):
+            raise ValueError("Reply binding requires --child")
+        return None
+    if args.step != 12288 or reply[0] not in CHAT_ARMS or reply[1:] != (CHAT_PLAN, CHAT_ARC_PAIRING):
+        raise ValueError("Child stock ARC requires the verified 12288 parent, paired arm and exact reply input pin")
+    return child
+
+
 def load(args, engine=None):
+    child = child_path(args)
     if engine is None:
         checked(Path(native.__file__), NATIVE)
         engine = source(args.engine, "v6_throughput", ENGINE)
@@ -62,15 +81,24 @@ def load(args, engine=None):
         expected["train_span"] = 2048
     if state["step"] != args.step or any(recipe[k] != v for k, v in expected.items()):
         raise ValueError("Unexpected T1 mix endpoint")
+    if child is not None and (state["revision"], state["source_sha256"]) != CHAT_PARENT:
+        raise ValueError("Unexpected 12288 control parent for paired child")
     device = "cpu" if args.smoke else "cuda"
     model = engine.build(False, device, vocab_size=16384, bos_token_id=None)
     model.config.pad_token_id = 0
     model.load_state_dict(state["model"], strict=True)
     if model.lm_head.weight is not model.model.embed_tokens.weight:
         raise ValueError("Expected tied T1 output")
-    lm = T1LM(model, tok, context=recipe["length"], device=device, batch_size=args.batch_size)
-    return lm, dict(expected, step=args.step, revision=state["revision"], source=state["source_sha256"],
+    identity = dict(expected, step=args.step, revision=state["revision"], source=state["source_sha256"],
                     checkpoint=str(args.checkpoint), native=NATIVE, batch_size=args.batch_size)
+    if child is not None:
+        report = {}
+        # The shared loader validates the raw model. NativeLM wraps it for likelihood.
+        adaptation = load_child(args, state, SimpleNamespace(model=model), report, child)
+        identity = dict(parent=identity,
+                        child=dict(checkpoint=report["child"], updates=report["step"], adaptation=adaptation))
+    lm = T1LM(model, tok, context=recipe["length"], device=device, batch_size=args.batch_size)
+    return lm, identity
 
 
 def smoke(lm):
@@ -97,11 +125,23 @@ def main(engine=None):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--step", type=int, required=True, choices=ARMS)
     parser.add_argument("--batch-size", type=int, default=4)
-    parser.add_argument("--tasks", nargs="+", choices=PANELS, default=list(PANELS))
+    parser.add_argument("--tasks", nargs="+", choices=PANELS)
+    parser.add_argument("--child", type=Path, help="Paired chat reply.pt; --checkpoint remains the parent")
+    parser.add_argument("--reply-arm", choices=CHAT_ARMS)
+    parser.add_argument("--reply-input", choices=(CHAT_PLAN,))
+    parser.add_argument("--reply-input-pin")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--smoke", action="store_true")
     group.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.tasks is None:
+        args.tasks = list(ARC_TASKS if args.child else PANELS)
+    try:
+        child = child_path(args)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if child is not None and any(task not in ARC_TASKS for task in args.tasks):
+        parser.error("Paired child scoring uses ARC Easy and ARC Challenge")
     if version("lm_eval") != "0.4.12":
         parser.error("Expected lm_eval==0.4.12")
     lm, identity = load(args, engine)

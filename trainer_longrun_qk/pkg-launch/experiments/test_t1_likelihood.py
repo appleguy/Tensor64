@@ -1,12 +1,17 @@
 """CPU checks with invented tokens and logits. No data downloads."""
+from pathlib import Path
+import sys
 from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
 import torch
 from tokenizers import Tokenizer
 from tokenizers.models import WordLevel
 from tokenizers.pre_tokenizers import Whitespace
 
+from experiments import t1_likelihood as likelihood
+from experiments.t1_arc_free import CHAT_PLAN, chat_identity
 from experiments.t1_likelihood import T1LM
 
 
@@ -40,3 +45,116 @@ class TestT1(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Continuation exceeds"):
             self.lm._loglikelihood_tokens([(None, [8], [9] * 4)])
         self.assertEqual(self.lm.counts["overflow"], 1)
+
+
+class TestChildARC(unittest.TestCase):
+    def setUp(self):
+        self.args = SimpleNamespace(
+            step=12288, checkpoint=Path("parent/step-012288.pt"), tokenizer=Path("tokenizer"),
+            smoke=True, batch_size=4, child=Path("child/reply.pt"), reply_arm="public-chat",
+            reply_input=CHAT_PLAN, reply_input_pin=likelihood.CHAT_ARC_PAIRING,
+        )
+        self.parent_state = {
+            "step": 12288,
+            "revision": likelihood.CHAT_PARENT[0],
+            "source_sha256": likelihood.CHAT_PARENT[1],
+            "recipe": dict(
+                name="T1", origin="random", engine=likelihood.ENGINE, tokenizer=likelihood.PYRA,
+                vocab_size=16384, length=2048, pad=0, eos=1, bos=None, router="layer",
+                source_mix="compass", study="t1.mix.control", branch="control", parent_branch="steady",
+            ),
+            "model": {"weight": "parent"},
+        }
+        tied = object()
+        self.model = SimpleNamespace(config=SimpleNamespace(), load_state_dict=Mock(),
+                                     lm_head=SimpleNamespace(weight=tied),
+                                     model=SimpleNamespace(embed_tokens=SimpleNamespace(weight=tied)),
+                                     parameters=lambda: [tied])
+        self.engine = SimpleNamespace(build=Mock(return_value=self.model))
+        self.tok = SimpleNamespace(get_vocab_size=lambda: 16384, token_to_id=lambda _: 1)
+
+    def invoke(self, *states):
+        with (patch.object(likelihood, "checked", return_value=b"fake"),
+              patch.object(likelihood, "Tokenizer", SimpleNamespace(from_str=lambda _: self.tok)),
+              patch.object(likelihood.torch, "load", side_effect=states),
+              patch.object(likelihood, "T1LM") as factory):
+            lm, identity = likelihood.load(self.args, self.engine)
+        self.assertIs(lm, factory.return_value)
+        factory.assert_called_once_with(self.model, self.tok, context=2048, device="cpu", batch_size=4)
+        return identity
+
+    def child_state(self, **changes):
+        adaptation = chat_identity(self.args.reply_arm, self.args.reply_input_pin)
+        adaptation.update(changes)
+        return dict(adaptation=adaptation, model={"weight": "child"},
+                    parent=dict(step=self.args.step, revision=self.parent_state["revision"],
+                                source=self.parent_state["source_sha256"], engine=likelihood.ENGINE,
+                                tokenizer=likelihood.PYRA, checkpoint=str(self.args.checkpoint)),
+                    optimizer={"state": {0: {"step": 84}}})
+
+    def test_both_children_use_shared_loader_and_keep_parent_metadata(self):
+        for arm in ("public-chat", "matched-qa2"):
+            with self.subTest(arm=arm):
+                self.args.reply_arm = arm
+                child = self.child_state()
+                identity = self.invoke(self.parent_state, child)
+                self.assertEqual(identity["parent"]["step"], 12288)
+                self.assertEqual(identity["parent"]["checkpoint"], str(self.args.checkpoint))
+                self.assertEqual(identity["child"], dict(checkpoint=str(self.args.child), updates=84,
+                                                        adaptation=child["adaptation"]))
+                self.assertEqual(self.model.load_state_dict.call_args_list[-1].args, (child["model"],))
+                self.assertTrue(self.model.load_state_dict.call_args_list[-1].kwargs["strict"])
+
+    def test_parent_only_keeps_existing_identity(self):
+        self.args.child = self.args.reply_arm = self.args.reply_input = self.args.reply_input_pin = None
+        identity = self.invoke(self.parent_state)
+        self.assertEqual(identity["step"], 12288)
+        self.assertEqual(identity["checkpoint"], str(self.args.checkpoint))
+        self.assertNotIn("child", identity)
+        self.model.load_state_dict.assert_called_once_with(self.parent_state["model"], strict=True)
+
+    def test_rejects_wrong_cli_pin_or_parent_revision(self):
+        pin = self.args.reply_input_pin
+        self.args.reply_input_pin = "0" * 64
+        with self.assertRaisesRegex(ValueError, "exact reply input pin"):
+            likelihood.load(self.args, self.engine)
+        self.args.reply_input_pin = pin
+        self.args.step = 15872
+        with self.assertRaisesRegex(ValueError, "verified 12288 parent"):
+            likelihood.load(self.args, self.engine)
+        self.args.step = 12288
+        stale = dict(self.parent_state, revision="wrong")
+        with (patch.object(likelihood, "checked", return_value=b"fake"),
+              patch.object(likelihood, "Tokenizer", SimpleNamespace(from_str=lambda _: self.tok)),
+              patch.object(likelihood.torch, "load", return_value=stale)):
+            with self.assertRaisesRegex(ValueError, "Unexpected 12288 control parent"):
+                likelihood.load(self.args, self.engine)
+        self.engine.build.assert_not_called()
+
+    def test_mismatched_child_arm_or_pairing_uses_shared_rejection(self):
+        for mismatch in ({"arm": "matched-qa2"}, {"input_binding": {"pairing": "0" * 64}}):
+            with self.subTest(mismatch=mismatch):
+                with (patch.object(likelihood, "checked", return_value=b"fake"),
+                      patch.object(likelihood, "Tokenizer", SimpleNamespace(from_str=lambda _: self.tok)),
+                      patch.object(likelihood.torch, "load",
+                                   side_effect=[self.parent_state, self.child_state(**mismatch)])):
+                    with self.assertRaisesRegex(ValueError, "Paired child"):
+                        likelihood.load(self.args, self.engine)
+
+    def test_stock_arc_cli_defaults_and_parent_only_cli(self):
+        common = ["score", "--step", "12288", "--checkpoint", "parent.pt",
+                  "--tokenizer", "tokenizer", "--smoke"]
+        reply = ["--child", "reply.pt", "--reply-arm", self.args.reply_arm,
+                 "--reply-input", self.args.reply_input, "--reply-input-pin", self.args.reply_input_pin]
+        for flags, tasks in ((common, list(likelihood.PANELS)), (common + reply, list(likelihood.ARC_TASKS))):
+            with self.subTest(tasks=tasks), patch.object(sys, "argv", flags):
+                with (patch.object(likelihood, "version", return_value="0.4.12"),
+                      patch.object(likelihood, "load", return_value=(object(), {})) as load,
+                      patch.object(likelihood, "smoke"), patch("builtins.print")):
+                    likelihood.main(self.engine)
+                self.assertEqual(load.call_args.args[0].tasks, tasks)
+        with (patch.object(sys, "argv", common + reply + ["--tasks", "piqa"]),
+              patch.object(likelihood.argparse.ArgumentParser, "error", side_effect=ValueError) as error):
+            with self.assertRaises(ValueError):
+                likelihood.main(self.engine)
+        error.assert_called_once_with("Paired child scoring uses ARC Easy and ARC Challenge")
