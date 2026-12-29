@@ -7,6 +7,44 @@ from .event_ir import Graph
 from .g3_recipe import compile_g3_reference
 
 
+def traffic_partition(rows, totals):
+    """Reconcile disjoint physical counters, separately for each transport.
+
+    An issuer runs the transfer. A chooser determines how it will be issued.
+    Neither proves the other, or that a particular address was observed.
+    Callers must partition overlapping device counters before submitting rows.
+    """
+    def counts(row):
+        c, n = row['calls'], row['bytes']
+        if (type(c) is not int or type(n) is not int or
+                c < 0 or n < c or (c == 0 and n)):
+            raise ValueError('invalid transfer count or size')
+        return Counter(calls=c, bytes=n)
+
+    summary = {name: dict(total=dict(counts(t)), issuer={}, chooser={})
+               for name, t in totals.items()}
+    seen = set()
+    for row in rows:
+        key = (row['rail'], row['id'])
+        if key in seen or key[0] not in summary:
+            raise ValueError(f'duplicate group or unknown rail: {key}')
+        seen.add(key)
+        amount = counts(row)
+        for dimension in ('issuer', 'chooser'):
+            label = row[dimension]
+            if not isinstance(label, str) or not label:
+                raise ValueError('label missing, use unknown if unresolved')
+            summary[key[0]][dimension].setdefault(label, Counter()).update(amount)
+    for rail, stats in summary.items():
+        for dimension in ('issuer', 'chooser'):
+            actual = Counter()
+            for value in stats[dimension].values():
+                actual.update(value)
+            if actual != Counter(stats['total']):
+                raise ValueError(f'{rail} {dimension}: totals do not reconcile')
+    return summary
+
+
 def transfer_coverage(demand, decisions):
     """Reconcile independent witnesses by transfer, never by adding percentages.
 
