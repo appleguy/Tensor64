@@ -26,6 +26,7 @@ ROMS = {
     "staged-resident-attention": "d9513b8bd093a6ff98d4c1a8a3855787073da58a2be10b4f43f4b5cbf6ab0e3f",
     "staged-resident-expert": "dec95f0e5f3b0bf8462d545f7768750ecc9982e106a5bd9347a5a6ca98acd648",
     "staged-resident-frequency": "efe40f8c5d7ef241dbf153e0af042e8fdd5eea1ee9df21f993e80f8da20e518d",
+    "staged-resident-sigmoid": "a1a4b892bbd65e5bb2e25dc4b4e6edc9ad543fe9d6c69e07a51b4fa38bf65953",
     "planned-resident": "046da212cfa0f44d6456cd38da54baf9fae21d681e1a384f116e8d3472ace8a5",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
     "staged-share": "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083",
@@ -213,11 +214,11 @@ def staged_three(name="staged-three"):
                              output=ids["prefill"]))
 
 
-def compare_planned_resident():
+def compare_frequency_resident(candidate, label):
     baseline = staged_three("staged-resident-frequency")
-    planned = staged_three("planned-resident")
+    comparison = staged_three(candidate)
     old = baseline["captures"]["staged-resident-frequency"]["result"]
-    new = planned["captures"]["planned-resident"]["result"]
+    new = comparison["captures"][candidate]["result"]
     phases = []
     for i, (a, b) in enumerate(zip(old["phases"], new["phases"])):
         old_cost, new_cost = operator_costs(a), operator_costs(b)
@@ -230,16 +231,19 @@ def compare_planned_resident():
                           if values[key] != b["operators"][op][key])
         phases.append(dict(phase=("init", "prefill")[i] if i < 2 else f"step{i-1}",
                            mismatches=mismatches, baseline_s=a["ticks"]/HZ,
-                           planned_s=b["ticks"]/HZ, delta_s=(b["ticks"]-a["ticks"])/HZ,
+                           delta_s=(b["ticks"]-a["ticks"])/HZ,
                            clock_delta_s={key: new_cost[key] - value
                                           for key, value in old_cost.items()
                                           if key.endswith("_s")}))
+        phases[-1][label + "_s"] = b["ticks"]/HZ
+        if "sigmoid" in b:
+            phases[-1]["sigmoid"] = {**b["sigmoid"], "fallback_s": b["sigmoid"]["fallback"]/HZ}
     trajectory = lambda result: tuple(result["ids"][key] for key in
                                       ("prefill", "steps", "stop", "t1", "t2", "t3"))
     matched = (trajectory(old) == trajectory(new)
                and len(old["phases"]) == len(new["phases"])
                and not any(phase["mismatches"] for phase in phases))
-    return dict(baseline=baseline, planned=planned, phases=phases, matched=matched,
+    return dict(baseline=baseline, phases=phases, matched=matched, **{label: comparison},
                 author="tensor64-sim · Codex GPT-6 · 01a2b8a5-5b30-79f3-b083-9d908115000d")
 
 
@@ -1197,7 +1201,9 @@ if __name__ == "__main__":
                 "staged-resident-attention": lambda: staged_three("staged-resident-attention"),
                 "staged-resident-expert": lambda: staged_three("staged-resident-expert"),
                 "staged-resident-frequency": lambda: staged_three("staged-resident-frequency"),
-                "planned-resident-compare": compare_planned_resident,
+                "planned-resident-compare": lambda: compare_frequency_resident("planned-resident", "planned"),
+                "staged-resident-sigmoid-compare": lambda: compare_frequency_resident(
+                    "staged-resident-sigmoid", "sigmoid"),
                 "staged-gate": staged_gate,
                 "staged-share": lambda: staged_list("staged-share"),
                 "staged-use": lambda: staged_list("staged-use"),

@@ -89,4 +89,57 @@ def solve_wave(demand, routes, *, decision, layer, grants, price, carry=(),
     return result, {**result.bindings, **bindings}
 
 
+def physical_resident_ledger(receipt, bands):
+    """Join a physical resident receipt to the deployed expert band inventory.
+
+    Export demand by identity, without inferring issue order from expert masks.
+    Operator Count totals are observed prices for the recorded phase only.
+    """
+    if receipt["physical"] is not True:
+        raise ValueError("resident ledger requires physical observations")
+    phases = []
+    for phase in receipt["phases"]:
+        clocks = {}
+        for name, row in phase["operators"].items():
+            ticks = dict(outside=row["wall"] - row["reader"],
+                         adapter=row["reader"] - row["rail"] - row["copy"],
+                         controls=row["rail"] - row["sd"] - row["pi"],
+                         copy=row["copy"], sd=row["sd"], pi=row["pi"])
+            if min(ticks.values()) < 0:
+                raise ValueError(f"operator Count partition failed: {name}")
+            clocks[name] = dict(count=ticks, reads=row["reads"], pi_calls=row["chunks"],
+                                pi_bytes=row["sectors"] * 512)
+        if (sum(sum(row["count"].values()) for row in clocks.values()) != phase["ticks"]
+                or sum(row["pi_bytes"] for row in clocks.values()) != phase["pi_bytes"]
+                or sum(row["pi_calls"] for row in clocks.values()) != phase["calls"]):
+            raise ValueError("resident phase accounting does not close")
+        result = dict(phase=phase["i"], input=phase.get("input"), output=phase.get("output"),
+                      wall_count=phase["ticks"], sd_calls=phase["sd_calls"], sd_bytes=phase["sd_bytes"],
+                      pi_calls=phase["calls"], pi_bytes=phase["pi_bytes"],
+                      rail_count=phase["rail"], operators=clocks)
+        if phase["i"] >= 2:
+            expert = phase["resident_expert"]
+            demand = []
+            for layer, (used, pins) in enumerate(zip(expert["used"], expert["pin"], strict=True)):
+                for expert_id in range(used.bit_length()):
+                    if used & (1 << expert_id):
+                        hit = bool(pins & (1 << expert_id))
+                        demand.extend(dict(id=b.band.id, role=b.band.role, offset=b.band.file_offset,
+                                           lba=b.band.lba, padded=b.band.pi_bytes,
+                                           valid=b.band.valid_bytes, format=b.format, resident=hit)
+                                      for b in bands[layer, expert_id])
+            hits = [row for row in demand if row["resident"]]
+            misses = [row for row in demand if not row["resident"]]
+            if (expert["fills"] or len(hits) != expert["hits"] or len(misses) != expert["bypass"]
+                    or sum(row["padded"] for row in hits) != expert["hit_bytes"]
+                    or sum(row["padded"] for row in misses) != expert["bypass_bytes"]):
+                raise ValueError("deployed expert bands do not match physical traffic")
+            result["expert_demand_unordered"] = demand
+        phases.append(result)
+    return dict(hz=receipt["hz"], ids=receipt["ids"], phases=phases,
+                unknowns=["Later decode rank order and exact issue and release times",
+                          "Dense and native per-call order and backing extents",
+                          "Per-band Count, lane occupancy and grants for a new guest"])
+
+
 # Author · tensor64-sim · Codex GPT-6 · 01a2b8a5-5b30-79f3-b083-9d908115000d
