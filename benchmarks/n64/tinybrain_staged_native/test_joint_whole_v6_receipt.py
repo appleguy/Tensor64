@@ -1,0 +1,44 @@
+"""Whole-v6 shares the TBDL wire with the earlier decision images."""
+import unittest
+
+from joint_decision_receipt import ROM_BY_LANDINGS, ROM_BY_OFFSET, validate as decision
+from joint_whole_v6_receipt import COLD_ROM, ROM, validate
+from test_joint_decision_receipt import sample
+
+
+class TestWholeV6(unittest.TestCase):
+    def test_stops_and_cap(self):
+        for tokens in ((1,), (3, 7), (3, 5, 1), (31928, 21661, 25, 7), (3, 4, 5, 6)):
+            raw = sample(tokens, landings=2)
+            reference = decision(raw, landings=2, offset=0x700, rom_zhash=ROM_BY_OFFSET[0x700])
+            self.assertEqual(validate(raw, rom_zhash=ROM),
+                             dict(reference, whole_cold=False, rom_zhash=ROM))
+            self.assertEqual(validate(iter(raw.splitlines()), rom_zhash=COLD_ROM, cold=True),
+                             dict(reference, whole_cold=True, rom_zhash=COLD_ROM))
+
+    def test_distinct_fixtures_even_on_prefill_stop(self):
+        raw = sample((7,), landings=2)
+        for cold, digest, other in ((False, ROM, COLD_ROM), (True, COLD_ROM, ROM)):
+            for wrong in (*ROM_BY_LANDINGS.values(), *ROM_BY_OFFSET.values(), other, digest[:8], None):
+                with self.assertRaises(ValueError):
+                    validate(raw, cold=cold, rom_zhash=wrong)
+            with self.assertRaises(ValueError):
+                validate(raw, cold=int(cold), rom_zhash=digest)
+            with self.assertRaises(ValueError):
+                decision(raw, landings=2, offset=0x700, rom_zhash=digest)
+
+    def test_schedule_trigger_and_handback(self):
+        raw = sample(landings=2)
+        rows = raw.splitlines()
+        for bad in (sample(landings=1), raw.replace("5442444c", "54424d4c"),
+                    raw.replace("tbdl29", "tbml29"), rows[-1], [rows[0], *rows],
+                    [s for s in rows if ",START," not in s],
+                    raw.replace("SESSION,", "SESSION_BAD,"),
+                    raw.replace("open=1,close=1", "open=1,close=0")):
+            with self.subTest(first=str(bad)[:60]), self.assertRaises(ValueError):
+                validate(bad, rom_zhash=ROM)
+        with self.assertRaises(ValueError):
+            validate(raw, physical=False, rom_zhash=ROM)
+
+
+# Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1
