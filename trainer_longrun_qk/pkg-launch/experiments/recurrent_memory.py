@@ -92,17 +92,40 @@ def panels(pilot, net, held, top, *, reply, widths):
     return {"128": record}
 
 
+def check_zero_start(net, sample, pilot):
+    """Values learn first. The query and keys can receive gradients once values differ."""
+    x, _, reset = sample
+    with torch.no_grad():
+        if not torch.equal(net(x, reset)[0], net(x, reset, pkm=False)[0]):
+            raise ValueError("Zero values changed initial logits")
+    ce, aux = pilot.loss(net, sample)
+    (ce + .01 * aux).backward()
+    table = net.pkm.values.weight
+    norm = table.grad.norm()
+    if not torch.isfinite(norm) or norm <= 0 or any(
+            p.grad.count_nonzero() for p in (net.pkm.keys, net.pkm.query.weight)):
+        raise ValueError("Wrong gradient path at zero initialization")
+    # Test a local perturbation on CPU only. No optimizer or checkpoint is created.
+    with torch.no_grad():
+        table.add_(table.grad, alpha=-.01)
+    net.zero_grad(set_to_none=True)
+    print("Initial logits equal bypass, value gradient norm", norm.item(), "initial CE", ce.item())
+
+
 def main():
     parser = argparse.ArgumentParser()
     for key in ("pair", "model", "pilot", "reply", "batches", "parent", "root"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--arm", choices=("on", "off"), required=True)
     parser.add_argument("--placement", choices=("early", "late"), default="early")
+    parser.add_argument("--zero-values", action="store_true")
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     if args.arm == "off" and args.placement != "early":
         parser.error("The existing off control is shared across placements")
+    if args.zero_values and (args.arm != "on" or args.placement != "early"):
+        parser.error("The zero-value comparison uses one early read")
     pair, pilot, ref, reply = modules(args)
     raw = args.parent.with_name("result.json").read_bytes()
     pilot.check(raw, PARENT)
@@ -121,8 +144,13 @@ def main():
                   pilot_sha=pair.PILOT, reply_sha=REPLY, steps_per_batch=128, train_length=512,
                   rows=4, micro=2, phrases=False, balance=.01, torch=str(torch.__version__),
                   precision="BF16 autocast", optimizer="fresh AdamW .9/.95 wd .1 clip 1 warm16 to .0008")
+    if args.zero_values:
+        torch.nn.init.zeros_(net.pkm.values.weight)
+        common["value_init"] = "zero"
     if args.preflight:
         sample = tuple(t[:1, :16] for t in pilot.windows(train[0], 512))
+        if args.zero_values:
+            check_zero_start(net, sample, pilot)
         ce, aux = pilot.loss(net, sample)
         (ce + .01 * aux).backward()
         if not torch.isfinite(ce + aux) or (net.pkm is not None and not all(
@@ -130,10 +158,12 @@ def main():
                 (net.pkm.keys.grad, net.pkm.values.weight.grad, net.pkm.query.weight.grad))):
             raise ValueError("Invalid CPU loss or memory gradient")
         net.zero_grad(set_to_none=True)
+        if args.zero_values:
+            torch.nn.init.zeros_(net.pkm.values.weight)
         sample_held = held[:, :, :128].contiguous()
         report = pair.panels(pilot, net, sample_held, cfg.top)["128"]
         print(args.arm, cfg.pkm_placement, "parent 1191", pilot.SEED, widths, hashes[0], hashes[-1],
-              "CPU CE", ce.item(), "parameters", sum(p.numel() for p in net.parameters()),
+              "probe CE", ce.item(), "parameters", sum(p.numel() for p in net.parameters()),
               "held sample", report["ce"], "bypass", report.get("bypass", {}).get("ce"),
               "reads", report.get("pkm"))
         return
