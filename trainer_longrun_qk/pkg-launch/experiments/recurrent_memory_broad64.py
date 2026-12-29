@@ -34,7 +34,7 @@ def scorer_module(path):
     return module
 
 
-def identity_for(state, arm, cfg, fresh):
+def identity_for(state, arm, cfg, fresh, *, zero_only=False):
     identity = state["identity"]
     if (state["step"] != LOCAL_STEP or identity["pkm"] is not (arm == "on")
             or identity["phrases"] is not False or identity["seed"] != 181219
@@ -46,6 +46,7 @@ def identity_for(state, arm, cfg, fresh):
             or identity["cursor_after_32768"] != fresh["start"]
             or identity["cursor_after_36864"] != fresh["end"]
             or identity["config"] != asdict(cfg)
+            or (zero_only and (identity.get("value_init") != "zero" or cfg.pkm_placement != "early"))
             or state["reports"][-1]["step"] != LOCAL_STEP
             or state["reports"][-1]["arm"] != arm):
         raise ValueError(f"Unexpected {arm} checkpoint identity")
@@ -68,14 +69,18 @@ def main():
         parser.add_argument("--" + key, type=Path, required=True)
     for key in ("off", "on", "output"):
         parser.add_argument("--" + key, type=Path)
-    parser.add_argument("--late-only", action="store_true",
-                        help="Score the late PKM checkpoint and its bypass")
+    companion = parser.add_mutually_exclusive_group()
+    companion.add_argument("--late-only", action="store_true",
+                           help="Score the late PKM checkpoint and its bypass")
+    companion.add_argument("--zero-only", action="store_true",
+                           help="Score the early PKM checkpoint with zero-initialized values and its bypass")
     parser.add_argument("--preflight", action="store_true",
                         help="Render prompts and validate model/profile shapes without generation")
     args = parser.parse_args()
-    if args.late_only and args.off is not None:
-        parser.error("Late PKM uses only --on")
-    if not args.late_only and (args.off is None) != (args.on is None):
+    on_only = args.late_only or args.zero_only
+    if on_only and args.off is not None:
+        parser.error("Companion evaluation uses only --on")
+    if not on_only and (args.off is None) != (args.on is None):
         parser.error("Checkpoint checks require both --off and --on")
     if not args.preflight and (args.on is None or args.output is None):
         parser.error("Scoring requires checkpoint input and --output")
@@ -95,16 +100,16 @@ def main():
             or fresh["held"] != parent["held"] or (fresh["first_batch"], fresh["last_batch"]) != (257, 288)):
         raise ValueError("Fresh stream does not extend the frozen parent")
     cfg = ref.Config(**parent_result["configs"]["h12kv4"])
-    if args.late_only:
-        cfg = replace(cfg, pkm_placement="late")
-    checkpoints = {"on": args.on} if args.late_only else {"off": args.off, "on": args.on}
+    if on_only:
+        cfg = replace(cfg, pkm_placement="late" if args.late_only else "early")
+    checkpoints = {"on": args.on} if on_only else {"off": args.off, "on": args.on}
     states = {}
     if args.on:
         for arm, path in checkpoints.items():
             state = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
-            identity = identity_for(state, arm, cfg, fresh)
+            identity = identity_for(state, arm, cfg, fresh, zero_only=args.zero_only)
             states[arm] = (identity, state["model"])
-        if not args.late_only and states["on"][0] != dict(states["off"][0], pkm=True):
+        if not on_only and states["on"][0] != dict(states["off"][0], pkm=True):
             raise ValueError("Checkpoint identities differ beyond PKM")
     if args.preflight:
         params = {}
