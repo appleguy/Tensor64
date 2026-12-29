@@ -7,7 +7,7 @@ def validate(lines, *, physical=True, head=False):
     if head:
         tag, count, stride, dst, best, witness = "TBSH", 8, 65536, 0x65200, 792, 0xF5CACBEC
     else:
-        raise ValueError("gate ROM unsealed")
+        tag, count, stride, dst, best, witness = "TBSG", 16, 28672, 0x65AC0, 0, 0x3F248CCF
     boot = f"{tag},BOOT,build={tag.lower()}28,aux={int(physical)},boot=0x03071240,final=0x03071240,drain=1"
     end = f"{tag},END,cases={count},runs=4,bad=0,drain=1"
     rows = [s.strip() for s in lines if s.startswith(tag+",")]

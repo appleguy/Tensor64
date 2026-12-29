@@ -12,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-gate": "d87fe9c5994445fe7fb803eaf50afa3a113f0db36a40162dac36288d2d5df492",
     "sync-head": "bd37fa2a6ad4ef5ec09f665940e0dcccb210bcecf855af1dfdd66a6c27c6311b",
     "packed-expert-half-cache": "ed092b85a7fe4c7383c1a838449d3fa67a34844566b9977c5d5764cba7f7a80a",
     "packed-expert-cache": "11f6e893077fa03e2a120415d6023933c29e4eed7620379a916d0db5b2973786",
@@ -458,6 +459,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control,
                 "sync-head": lambda: synchronous("sync-head"),
+                "sync-gate": lambda: synchronous("sync-gate"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
                 "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True),
                 "expert": lambda: control("expert"), "expert-half": lambda: control("expert-half"),

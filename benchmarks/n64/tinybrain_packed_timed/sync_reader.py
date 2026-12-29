@@ -16,7 +16,7 @@ dep.LENGTH = 7*65536+45568 if HEAD else 16*28672
 LOOKUP = Path("/Volumes/sNVM/agent-work/v8_lookup_generated.h")
 LOOKUP_ID = "a252c6b17340ad5032a066a5769344b7724c0efa47ef9baab6a6352afc5955f0"
 BAND_PIN = "69ebbe8ee"
-GATE_PIN = "PENDING"
+GATE_ID = "df0bb1bad6b7f0e4cc06d42c723ae741fc818326067ba9db9dc8a159dc3d1dba"
 
 
 def original(pin, name):
@@ -40,7 +40,10 @@ def fixture(base, host):
             compact && !band->payload_in_sector ? band->valid_bytes : band->padded_bytes))""")
     gate = ""
     if not HEAD:
-        gate = original(GATE_PIN,"v8_gate_path.h")
+        # The pre-integration helper is still under review by Console.
+        gate = (HERE.parent/"tinybrain/v8_gate_path.h").read_text()
+        if subprocess.check_output(["zhash","-"], input=gate, text=True).split()[0] != GATE_ID:
+            raise ValueError("use the measured gate helper")
         gate = replace(gate, '#include "v8_band_reader.h"', "")
         gate = replace(gate, '#include "../tinybrain_packed_kernels/packed_kernels.h"', "")
         gate = replace(gate, "tb_pk_project(", "project_clocked(")
