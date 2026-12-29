@@ -11,6 +11,14 @@ NAME = "tinybrain_packed_timed"
 BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-timed-20261228"
 END = "TBPT,END,cases=18,runs=5,bad=0,drain=1"
 OVERLAP = "--overlap" in sys.argv
+WAITS = "--waits" in sys.argv
+if WAITS:
+    import waits
+    if OVERLAP:
+        raise ValueError("choose one fixture")
+    NAME = "tinybrain_packed_waits"
+    BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-waits-20261228"
+    END = "TBWS,END,cases=18,runs=5,bad=0,drain=1"
 if OVERLAP:
     NAME = "tinybrain_packed_overlap"
     BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-overlap-20261228"
@@ -77,7 +85,7 @@ def guest(base):
         return (src.replace("TBPT,", "TBPO,").replace("tbpt28", "tbpo28")
                 .replace("runs=5,bad=", "runs=4,bad=").replace("tinybrain_packed_timed", NAME)
                 .replace("Packed timed", "Packed overlap"))
-    return src
+    return waits.guest(src) if WAITS else src
 
 
 def build(base):
@@ -92,7 +100,8 @@ def build(base):
                  'make -B -f <(printf "%s\\n" "$1") "N64_INST=$2" "$3"',
                  "timed", rules, base.SDK, target, data=data)
 
-    make("kernels", base.source(BASE/"packed_kernels.c"))
+    kernels = base.source(BASE/"packed_kernels.c")
+    make("kernels", waits.observe(kernels) if WAITS else kernels)
     make("check", "#define TB_PK_N64_CHECK\n"+guest(base))
     make("embed", (BASE/"embed.S").read_text())
     for target, name in (("sc64aux", "sc64aux.c"), ("crash_recovery", "crash_recovery.c"),
@@ -110,7 +119,7 @@ def ares(base):
               .replace("/Volumes/NVM/T64-build/v6-k3-stripe-20261228", BUILD)
               .replace("v6_k3_stripe", NAME)
               .replace("V6KV,END,mode=fallback,cases=12,errors=0,restored=1", END)
-              .replace("V6KV,", "TBPO," if OVERLAP else "TBPT,"))
+              .replace("V6KV,", END[:5]))
     subprocess.run(["bash", "-ec", script], check=True)
 
 
