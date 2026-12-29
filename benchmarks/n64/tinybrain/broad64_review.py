@@ -263,7 +263,7 @@ def read_arm(name, source, rows, inputs):
                     raise ValueError("Wrong T1 question guidance comparison")
                 expected += "-guided"
             if "compact_tied" in data:
-                if (expected not in ("t1-layer-compass-4096", "t1-layer-compass-6144")
+                if (expected not in ("t1-layer-compass-4096", "t1-layer-compass-6144", "t1-layer-compass-8192")
                         or data["compact_tied"] not in T1_COMPACT):
                     raise ValueError("Wrong T1 compact weight comparison")
                 expected += "-" + T1_COMPACT[data["compact_tied"]]

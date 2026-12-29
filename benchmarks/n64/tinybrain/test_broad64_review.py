@@ -283,6 +283,11 @@ class Broad64Test(unittest.TestCase):
         raw["checkpoint"]["step"] = 6144
         with self.assertRaisesRegex(ValueError, "Wrong T1"):
             read(q4, compact_tied="q4_K")
+        row["prompt_ids"] = completion([11, 206], "x")["prompt_ids"]
+        for step in (6144, 8192):
+            raw["checkpoint"]["step"] = step
+            for label, tied in ((q4, "q4_K"), (q6, "q6_K")):
+                self.assertEqual(read(label.replace("4096", str(step)), compact_tied=tied), original)
 
     def test_compass_keeps_klm_control_numbers_as_text(self):
         row = decode("compass-parent", completion([2, 201, 917, 649], "blue"))
