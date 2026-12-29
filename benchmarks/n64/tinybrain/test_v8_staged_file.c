@@ -146,6 +146,20 @@ int main(void)
     assert(!v8_staged_bind(&f));
     assert(v8_staged_read_packed_at(0, dst, 1));
     assert(!v8_staged_unbind(true));
+
+    m = (struct mock){0};
+    assert(v8_staged_bind_pair_direct(&f, &p, NULL));
+    assert(v8_staged_bind_pair_direct(&f, &p, &bad_grant));
+    assert(!v8_staged_bind_pair_direct(&f, &p, &grant));
+    assert(!v8_staged_read_at(0, granted, 512) && m.last_landing == scratch);
+    assert(!v8_staged_read_packed_at(512, granted, 512) && m.last_landing == granted);
+    assert(!v8_staged_read_packed_at(513, granted, 512) && m.last_landing == scratch);
+    assert(m.copies == 1024 && m.direct_bytes == 512);
+    m.fail_call = 4;
+    assert(v8_staged_read_packed_at(512, granted, 512) && m.last_landing == granted);
+    assert(m.calls == 4 && m.copies == 1024 && m.direct_bytes == 512);
+    assert(v8_staged_read_at(0, dst, 1) && m.calls == 4);
+    assert(v8_staged_unbind(false) && !v8_staged_unbind(true));
     return 0;
 }
 /* Author · codex-01a2bfbb-732b-7bc3-84a3-044559a411e2 · GPT-6.2 Sol · trial-dlq.12.45.24 */

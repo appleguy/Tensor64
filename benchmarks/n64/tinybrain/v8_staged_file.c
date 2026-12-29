@@ -44,18 +44,20 @@ static void bind_files(const struct v8_staged_file *file,
     failed = false;
 }
 
+static bool valid_grant(const struct v8_staged_file *file,
+                        const struct v8_staged_grant *grant)
+{
+    uintptr_t base = (uintptr_t)grant->base, scratch = (uintptr_t)file->scratch;
+    return base && grant->bytes && (base | grant->bytes) % 16 == 0 &&
+           grant->bytes - 1 <= UINTPTR_MAX - base &&
+           (base <= scratch ? scratch - base >= grant->bytes :
+                              base - scratch >= file->scratch_bytes);
+}
+
 int v8_staged_bind_direct(const struct v8_staged_file *file,
                           const struct v8_staged_grant *grant)
 {
-    if (bound || !valid_file(file)) return -1;
-    if (grant) {
-        uintptr_t base = (uintptr_t)grant->base, scratch = (uintptr_t)file->scratch;
-        if (!base || !grant->bytes || (base | grant->bytes) % 16 ||
-            grant->bytes - 1 > UINTPTR_MAX - base ||
-            (base <= scratch ? scratch - base < grant->bytes :
-                               base - scratch < file->scratch_bytes))
-            return -1;
-    }
+    if (bound || !valid_file(file) || (grant && !valid_grant(file, grant))) return -1;
     bind_files(file, NULL, grant);
     return 0;
 }
@@ -65,15 +67,30 @@ int v8_staged_bind(const struct v8_staged_file *file)
     return v8_staged_bind_direct(file, NULL);
 }
 
-int v8_staged_bind_pair(const struct v8_staged_file *file,
-                        const struct v8_staged_file *second)
+static int bind_pair(const struct v8_staged_file *file,
+                     const struct v8_staged_file *second,
+                     const struct v8_staged_grant *grant)
 {
     if (bound || !valid_file(file) || !valid_file(second) || file == second ||
         file->scratch != second->scratch || file->scratch_bytes != second->scratch_bytes ||
-        file->context != second->context || file->read_sectors != second->read_sectors)
+        file->context != second->context || file->read_sectors != second->read_sectors ||
+        (grant && !valid_grant(second, grant)))
         return -1;
-    bind_files(file, second, NULL);
+    bind_files(file, second, grant);
     return 0;
+}
+
+int v8_staged_bind_pair(const struct v8_staged_file *file,
+                        const struct v8_staged_file *second)
+{
+    return bind_pair(file, second, NULL);
+}
+
+int v8_staged_bind_pair_direct(const struct v8_staged_file *file,
+                               const struct v8_staged_file *second,
+                               const struct v8_staged_grant *grant)
+{
+    return grant ? bind_pair(file, second, grant) : -1;
 }
 
 static size_t find_extent(const struct v8_staged_file *file, uint32_t sector)
@@ -101,7 +118,8 @@ static int read_file(const struct v8_staged_file *file,
         return -1;
 
     const uintptr_t base = (uintptr_t)direct.base;
-    const bool whole_direct = base && d >= base && d - base < direct.bytes &&
+    const bool whole_direct = file == (packed.file_bytes ? &packed : &native) &&
+        base && d >= base && d - base < direct.bytes &&
         size <= direct.bytes - (d - base) && d % 16 == 0 &&
         offset % SECTOR == 0 && size % SECTOR == 0;
 

@@ -47,6 +47,13 @@ int v8_staged_bind_direct(const struct v8_staged_file *,
  * and a backend error disables both until quiesced unbind. */
 int v8_staged_bind_pair(const struct v8_staged_file *native,
                         const struct v8_staged_file *packed);
+/* Direct applies only to whole-sector packed requests aligned and contained
+ * in the explicit grant. The native reader still uses scratch. Keep the
+ * grant exclusive through all consumers' final SP/CPU/DMA use. On backend
+ * failure both readers stop until quiesced unbind. */
+int v8_staged_bind_pair_direct(const struct v8_staged_file *native,
+                               const struct v8_staged_file *packed,
+                               const struct v8_staged_grant *);
 int v8_staged_read_at(uint32_t offset, void *dst, size_t size);
 int v8_staged_read_packed_at(uint32_t offset, void *dst, size_t size);
 /* Only pass true after confirming backend handback. A failed read may have
