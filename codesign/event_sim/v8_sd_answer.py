@@ -248,7 +248,8 @@ def compare_host(counts, host):
                 row["piece"])
     return reads
 
-def staged_native(schedule, vocabulary, max_sectors=128, *, packed_gate=False):
+def staged_native(schedule, vocabulary, max_sectors=128, *, packed_gate=False, packed_all=False,
+                  decode_steps=1):
     """Count the contiguous-file native backend, with direct eligibility."""
     if max_sectors <= 0:
         raise ValueError("staged sector limit must be positive")
@@ -258,6 +259,11 @@ def staged_native(schedule, vocabulary, max_sectors=128, *, packed_gate=False):
     def csv(values):
         return ",".join(map(str, values))
 
+    if not 1 <= decode_steps < len(predictions):
+        raise ValueError("requested decode steps exceed the saved sequence")
+    active_phases = {"init", "prefill", *(f"decode{i}" for i in range(1, decode_steps + 1))}
+    packed_roles = ({"gate", "up", "head", "down", "q", "k", "v", "o"} if packed_all
+                    else {"gate", "up"} if packed_gate else set())
     tape = f"PROMPT\t{name}\t{csv(prompt)}\nOUT\t{name}\t{csv(predictions)}"
     routes = []
     for i, (token, prediction, groups) in enumerate(zip(
@@ -269,10 +275,10 @@ def staged_native(schedule, vocabulary, max_sectors=128, *, packed_gate=False):
     histogram = defaultdict(Counter)
     for req, _ in stages(tape, "\n".join(routes), name, vocabulary):
         # The guest feeds token IDs to tb_step without fetching rendered pieces.
-        if req.stage not in ("init", "prefill", "decode1"):
+        if req.stage not in active_phases:
             continue
         sectors = (req.offset % SECTOR + req.size + SECTOR - 1) // SECTOR
-        if packed_gate and req.item in {"gate", "up"}:
+        if req.item in packed_roles:
             continue
         full, tail = divmod(sectors, max_sectors)
         if full:
@@ -291,22 +297,24 @@ def staged_native(schedule, vocabulary, max_sectors=128, *, packed_gate=False):
         for tally in (phase[req.stage], operators[req.stage][req.item]):
             tally["largest_transaction_sectors"] = max(
                 tally["largest_transaction_sectors"], min(sectors, max_sectors))
-    if packed_gate:
-        if max_sectors < 56:
-            raise ValueError("packed gate/up needs one complete 56-sector packet")
+    if packed_roles:
         for request in schedule["requests"]:
             stage, op = request["phase"], request["stage"]
-            if stage not in ("prefill", "decode1") or op not in ("gate", "up"):
+            if stage not in active_phases or op not in packed_roles:
                 continue
             size = request["extent"]["padded_bytes"]
-            if size != 56 * SECTOR:
-                raise ValueError("mixed replay expects a 56-sector gate/up band")
-            counts = dict(callbacks=1, transactions=1, sd_bytes=size, pi_bytes=size, bounce_bytes=size)
+            sectors, tail = divmod(size, SECTOR)
+            if tail or not 1 <= sectors <= max_sectors or (op in {"gate", "up"} and sectors != 56):
+                raise ValueError("packed replay requires one complete sector-aligned band")
+            counts = dict(callbacks=1, transactions=1, sd_bytes=size, pi_bytes=size,
+                          bounce_bytes=0 if packed_all else size)
+            if packed_all:
+                counts["packed_direct_bytes"] = size
             phase[stage].update(counts)
             operators[stage][op].update(counts)
-            histogram[stage][56] += 1
+            histogram[stage][sectors] += 1
             for tally in (phase[stage], operators[stage][op]):
-                tally["largest_transaction_sectors"] = max(tally["largest_transaction_sectors"], 56)
+                tally["largest_transaction_sectors"] = max(tally["largest_transaction_sectors"], sectors)
     fixed_service = {}
     for stage, sizes in histogram.items():
         calls = sum(sizes.values())
@@ -316,7 +324,8 @@ def staged_native(schedule, vocabulary, max_sectors=128, *, packed_gate=False):
         fixed_service[stage] = dict(calls=calls, service_bytes=calls * 256 * SECTOR,
                                     unused_bytes=(calls * 256 - useful) * SECTOR)
     return dict(case=name, max_sectors=max_sectors, prefill_ids=prompt, expected_decode_input=predictions[0],
-                expected_decode_output=predictions[1], phases=phase, operators=operators,
+                expected_decode_output=predictions[1], expected_decode_outputs=predictions[1:decode_steps+1],
+                phases=phase, operators=operators,
                 sector_histogram=histogram, fixed_256_sector_sensitivity=fixed_service)
 
 
@@ -329,12 +338,15 @@ def main():
     cli.add_argument("--host", type=Path)
     cli.add_argument("--staged-native", type=Path, metavar="PACKED_B18_SCHEDULE")
     cli.add_argument("--packed-gate", action="store_true", help="Replace native gate/up with mixed guest packets")
+    cli.add_argument("--packed-all", action="store_true", help="Model direct packed gate/up, QKVO, down and head")
+    cli.add_argument("--decode-steps", type=int, default=1)
     cli.add_argument("--max-sectors", type=int, default=128, help="Staged native transaction cap")
     cli.add_argument("--prompt", default="b18")
     args = cli.parse_args()
     if args.staged_native:
         data = staged_native(json.loads(args.staged_native.read_text()),
-                             json.loads(args.vocab.read_text()), args.max_sectors, packed_gate=args.packed_gate)
+                             json.loads(args.vocab.read_text()), args.max_sectors, packed_gate=args.packed_gate,
+                             packed_all=args.packed_all, decode_steps=args.decode_steps)
     elif args.publisher_vocab:
         with args.publisher_vocab.open("rb") as f:
             data = vocab_from_publisher(f, {31928,21661,25})
