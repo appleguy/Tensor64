@@ -88,11 +88,14 @@ def guest(base):
     return waits.guest(src) if WAITS else src
 
 
-def build(base):
+def build(base, *, attention=None):
     base.mac("/Volumes/NVM/T64-build", "mkdir", "-p", BUILD+"/obj")
     base.mac(BUILD, "test", "!", "-e", NAME+".z64")
     rules = ((BASE/"Makefile").read_text().replace(BASE.name, NAME)
              .replace("T64 Packed Kernels", "T64 Packed Overlap" if OVERLAP else "T64 Packed Timed"))
+
+    if attention:
+        rules = rules.replace("T64 Packed Timed", "T64 Packed Attention") + attention.RULES
 
     def make(target, data=""):
         base.mac(BUILD, "bash", "-ec",
@@ -100,10 +103,14 @@ def build(base):
                  'make -B -f <(printf "%s\\n" "$1") "N64_INST=$2" "$3"',
                  "timed", rules, base.SDK, target, data=data)
 
-    kernels = base.source(BASE/"packed_kernels.c")
+    embed = (BASE/"embed.S").read_text()
+    if attention:
+        make("attention", (BASE/"attention.S").read_text())
+        embed += '\n#define TB_PK_ATT_BIN "obj/attention.bin"\n' + (BASE/"attention_embed.S").read_text()
+    kernels = base.source(BASE/("attention.c" if attention else "packed_kernels.c"))
     make("kernels", waits.observe(kernels) if WAITS else kernels)
     make("check", "#define TB_PK_N64_CHECK\n"+guest(base))
-    make("embed", (BASE/"embed.S").read_text())
+    make("embed", embed)
     for target, name in (("sc64aux", "sc64aux.c"), ("crash_recovery", "crash_recovery.c"),
                          ("status", "common/t64_status.c")):
         make(target, subprocess.check_output(
