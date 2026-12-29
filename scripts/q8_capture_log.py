@@ -132,6 +132,7 @@ TERMINALS = {
     "tinybrain-staged-direct": "TBND,END,prompt=23,steps=1,bad=0,drain=1,release=1",
     "tinybrain-staged-mixed": "TBMG,END,prompt=23,steps=1,bad=0,drain=1,release=1",
     "tinybrain-staged-mixed-direct": "TBMD,END,prompt=23,steps=1,bad=0,drain=1,release=1",
+    "tinybrain-staged-mixed-trace": "TBMT,END,prompt=23,steps=1,bad=0,drain=1,release=1",
     "tinybrain-sync-router": "TBLR,END,cases=24,runs=4,bad=0,drain=1",
     "tinybrain-sync-lease": "TBGC,END,cases=16,runs=4,bad=0,drain=1",
     "tinybrain-sync-swiglu": "TBSW,END,cases=4,runs=4,bad=0,drain=1",
@@ -554,7 +555,7 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     lines = text.splitlines()
     relevant = [line for line in lines if line.startswith(
         PREFIXES + ("TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,", "TBLW,", "TBLP,",
-                    "TBLQ,", "TBLU,", "TBLV,", "TBNV,", "TBND,", "TBMG,", "TBMD,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
+                    "TBLQ,", "TBLU,", "TBLV,", "TBNV,", "TBND,", "TBMG,", "TBMD,", "TBMT,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
     if fixture in CHECKPOINTS:
         _, module, source = CHECKPOINTS[fixture]
         return _validator(module, "v6_grouped_checkpoint/" + source)(relevant, physical=physical)
@@ -630,6 +631,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         return validate(relevant, physical=physical)
     if fixture == "tinybrain-staged-native":
         validate = _validator("tinybrain_staged_native_log", "tinybrain_staged_native/receipt.py")
+        return validate(relevant, physical=physical)
+    if fixture == "tinybrain-staged-mixed-trace":
+        _validator("tinybrain_staged_mixed_log", "tinybrain_staged_native/mixed_receipt.py")
+        validate = _validator("tinybrain_staged_mixed_trace_log", "tinybrain_staged_native/mixed_trace_receipt.py")
         return validate(relevant, physical=physical)
     if fixture == "tinybrain-staged-mixed-direct":
         _validator("tinybrain_staged_mixed_log", "tinybrain_staged_native/mixed_receipt.py")
