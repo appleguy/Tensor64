@@ -2,7 +2,7 @@
 import re
 import unittest
 
-from joint_ring_receipt import session_lengths, validate
+from joint_ring_receipt import session_lengths, validate, validate_pi
 from test_joint_attention_receipt import sample as attention
 
 
@@ -39,7 +39,55 @@ def sample(tokens=(31928,21661,25,7), *, active):
     return "\n".join(rows)
 
 
+def pi_sample(tokens=(31928,21661,25,7), *, active):
+    tag = "TBR1" if active else "TBR0"
+    raw = sample(tokens,active=True).replace("TBRW",tag).replace("tbrw29",tag.lower()+"29")
+    rows = []
+    for row in raw.replace("54425257","54425250").splitlines():
+        rows.append(row)
+        if ",RING," in row:
+            i,n = map(int,re.search(r",i=(\d+),sessions=\d+,posted=(\d+)",row).groups())
+            early = n//28*26 if active else 0
+            rows.append(f"{tag},RPI,i={i},slot0={n//2},slot1={n//2},early={early},"
+                        f"busy_use={early},busy_release={early//2},busy_join={n-early},"
+                        f"span=30,wait=8,ready_before_use={int(active)*7}")
+    return "\n".join(rows)
+
+
 class TestRingReceipt(unittest.TestCase):
+    def test_split_pi(self):
+        for tokens in ((1,), (3,7), (8,3,1), (3,8,6,7), (3,8,6,9)):
+            for active in (False,True):
+                raw = pi_sample(tokens,active=active)
+                phases = validate_pi(raw,active=active)["phases"]
+                self.assertEqual(len(phases),len(tokens)+1)
+                for p in phases[1:]:
+                    self.assertEqual(p["rpi"]["early"],26*p["ring"]["posted"]//28 if active else 0)
+                    self.assertEqual(p["ring"]["ahead"],27*p["ring"]["posted"]//28)
+                for fn in (validate,validate_pi):
+                    with self.assertRaises(ValueError):
+                        fn(raw,active=not active)
+                with self.assertRaises(ValueError):
+                    validate_pi(raw,physical=False,active=active)
+
+    def test_split_pi_faults(self):
+        raw = pi_sample(active=True)
+        r = next(row for row in raw.splitlines() if ",RPI,i=2," in row)
+        ring = next(row for row in raw.splitlines() if ",RING,i=2," in row)
+        for field in r.split(",")[2:]:
+            key = field.split("=")[0]
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                validate_pi(raw.replace(r,r.replace(field,key+"=999999999")))
+        for bad in (raw.replace(r+"\n",""),raw.replace(r,r+"\n"+r),
+                    raw.replace(ring+"\n"+r,r+"\n"+ring),raw.replace("54425250","54425257"),
+                    raw.replace(",span=30",",span=7"),raw.replace(",wait=8,",",wait=11,"),
+                    raw.replace("ready_before_use=7","ready_before_use=10"),
+                    raw.replace("busy_use=728","busy_use=363"),
+                    raw.replace("busy_join=56,","busy_join=421,"),
+                    pi_sample(active=False).replace("TBR0","TBR1").replace("tbr029","tbr129")):
+            with self.assertRaises(ValueError):
+                validate_pi(bad)
+
     def test_sessions(self):
         self.assertEqual(list(session_lengths({"used":[0b10110101,7],"pin":[0b10010000,1]})),[56,28,56])
         for tokens in ((1,), (3,7), (8,3,1), (3,8,6,7), (3,8,6,9)):

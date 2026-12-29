@@ -12,6 +12,9 @@ except ModuleNotFoundError:
 FIELDS = ("i", "sessions", "posted", "ready", "pi", "use", "release", "bytes", "ahead",
           "wraps", "pi_pending", "setup", "publish", "wait", "close", "settle")
 ROW = re.compile("RING" + "".join(f",{key}=([0-9]+)" for key in FIELDS))
+PI_FIELDS = ("i", "slot0", "slot1", "early", "busy_use", "busy_release", "busy_join",
+             "span", "wait", "ready_before_use")
+PI_ROW = re.compile("RPI" + "".join(f",{key}=([0-9]+)" for key in PI_FIELDS))
 
 
 def session_lengths(exp):
@@ -32,8 +35,15 @@ def session_lengths(exp):
 
 
 def validate(lines, *, physical=True, active=True):
-    tag = "TBRW" if active else "TBRE"
-    aux = "54425257"
+    return _validate(lines, physical, "TBRW" if active else "TBRE", "54425257", active)
+
+
+def validate_pi(lines, *, physical=True, active=True):
+    """Both PI arms post rolling SD. Only TBR1 may issue during the prior use."""
+    return _validate(lines, physical, "TBR1" if active else "TBR0", "54425250", True, active)
+
+
+def _validate(lines, physical, tag, aux, rolling, early_pi=None):
     if isinstance(lines,str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -46,9 +56,11 @@ def validate(lines, *, physical=True, active=True):
     result = validate_attention(rows[2:start]+rows[end:], physical=physical, active=True,
                                 tag=tag, build=tag.lower()+"29", listed=True)
     phases = result["phases"][1:]
-    if end-start != len(phases):
+    stride = 1 if early_pi is None else 2
+    if end-start != stride*len(phases):
         raise ValueError(f"{tag} missing or extra RING phase")
-    for p,row in zip(phases,rows[start:end]):
+    for p,j in zip(phases,range(start,end,stride),strict=True):
+        row = rows[j]
         m = ROW.fullmatch(row[5:]) if row.startswith(tag+",") else None
         if not m:
             raise ValueError(f"{tag} malformed RING")
@@ -57,7 +69,7 @@ def validate(lines, *, physical=True, active=True):
         n = sum(lengths)
         # Each expert has its own 28-action-group cursor. Only the first
         # packet of each group is requested at the point it is submitted.
-        ahead = n-n//28 if active else 0
+        ahead = n-n//28 if rolling else 0
         wraps = sum((k-1)//64 for k in lengths)
         values = tuple(map(int,m.groups()))
         if (n != exp["bypass"] or values[:10] !=
@@ -72,6 +84,30 @@ def validate(lines, *, physical=True, active=True):
                 setup+publish+close>p["rail"]["select"] or wait>p["rail"]["sd"]))):
             raise ValueError(f"{tag} phase {p['i']} LIST accounting mismatch")
         p["ring"] = dict(zip(FIELDS,values),session_lengths=lengths)
+        if early_pi is not None:
+            _check_pi(tag,p,rows[j+1],early_pi)
     return result
+
+
+def _check_pi(tag,p,row,active):
+    m = PI_ROW.fullmatch(row[5:]) if row.startswith(tag+",") else None
+    if not m:
+        raise ValueError(f"{tag} malformed RPI")
+    values = tuple(map(int,m.groups()))
+    n = p["ring"]["posted"]
+    # Each bypass batch alternates two landings, restarting at the down cut.
+    early = 26*(n//28) if active else 0
+    if values[:4] != (p["i"],n//2,n//2,early):
+        raise ValueError(f"{tag} phase {p['i']} PI schedule mismatch")
+    use,release,join,span,wait,ready = values[4:]
+    # Only non-prefetched transfers can reach join without a preceding sample.
+    if not release <= use <= early or join > release + n-early:
+        raise ValueError(f"{tag} phase {p['i']} impossible PI busy samples")
+    # span includes compute. wait and ready are subsets of existing rails.
+    if (not wait <= span <= p["ticks"] or wait > p["rail"]["pi"] or
+            ready > p["ring"]["wait"] or bool(ready) != bool(early) or
+            bool(wait) != bool(n) or bool(span) != bool(n)):
+        raise ValueError(f"{tag} phase {p['i']} PI clock mismatch")
+    p["rpi"] = dict(zip(PI_FIELDS,values))
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1
