@@ -26,8 +26,6 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     params = dict(spec['options'])
     if observe is None:
         observe = spec.get('observe', False)
-    if link is None and observe and spec.get('observed_link'):
-        link = config.parent / spec['observed_link']
     if ring_issue is not None:
         params['ring_issue'] = ring_issue
     if q4s_backing is not None:
@@ -38,6 +36,14 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         params['sd_profile'] = sd_profile
     def resolve(path):
         return (config.parent / path).resolve()
+    import plan_measurements as measurements
+    tables = json.loads(resolve(spec['measurements']).read_text()) if 'measurements' in spec else None
+    if link is None and observe and spec.get('observed_link'):
+        link = resolve(spec['observed_link'])
+        if tables and spec.get('observed_alternatives'):
+            links = [link, *map(resolve, spec['observed_alternatives'])]
+            link = measurements.choose_link(links, tables, params, observed=observe, split_cache=split_cache)
+            head_strip = 'auto'
     paths = {key: resolve(spec[key]) for key in ('timed', 'lane', 'link', 'score')}
     if link:
         paths['link'] = link.resolve()
@@ -70,8 +76,6 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         out.mkdir(parents=True)
         params['imem_plan'] = planned_session.rebind(params['imem_plan'], inputs.description,
                                                        paths['link'], out, head_strip=head_strip)
-    import plan_measurements as measurements
-
     def assemble(*, out, options):
         files, audit = producer(inputs=inputs, out=out, options=options, **paths)
         if 'lifecycle' in spec:
@@ -82,9 +86,8 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         return files, audit
 
     table = context = None
-    if 'measurements' in spec:
+    if tables is not None:
         context = measurements.context(paths['link'], params, observe, split_cache)
-        tables = json.loads(resolve(spec['measurements']).read_text())
         table = measurements.compatible(tables, context)
         if fixed_offset is not None:
             # Reuse the compatible feature seed only. This is a new placement.

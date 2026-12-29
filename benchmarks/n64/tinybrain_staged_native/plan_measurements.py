@@ -52,6 +52,20 @@ def rank(row):
     return Fraction(row["decode_ticks"], row["decisions"]), row["first_ticks"], row["total_ticks"]
 
 
+def choose_link(links, tables, options, *, observed, split_cache):
+    """Select a measured starting geometry. Every candidate keeps its own symbol map."""
+    ranked = []
+    for link in links:
+        key = context(link, options, observed, split_cache)
+        menu = compatible(tables, key)
+        menu["programs"] = [row for row in menu["programs"] if all(
+            options.get(k, "auto") in ("auto", row[k]) for k in ("ring_issue", "q4s_backing"))]
+        winner = select(menu, context=key, forced=False)
+        if winner:
+            ranked.append((rank(winner), link))
+    return min(ranked, key=lambda item: item[0])[1] if ranked else links[0]
+
+
 def head_proposal(tables, context, reference):
     """Choose a scout implementation. No address or timing crosses links."""
     expected = dict(context, sd_profile=reference["sd_profile"])

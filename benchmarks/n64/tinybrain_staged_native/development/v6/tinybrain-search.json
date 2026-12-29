@@ -3,6 +3,7 @@
   "adapter": "mixed-v6",
   "binding": "../../v6_decision_inputs.json",
   "observed_link": "step5r2/link.nm",
+  "observed_alternatives": ["step5r2/scheduled/link.nm"],
   "observe": true,
   "history": {
     "required": 128,

@@ -90,11 +90,27 @@ class Ranking(unittest.TestCase):
         spec = json.loads((root/"tinybrain-search.json").read_text())
         tables = json.loads((root/spec["measurements"]).read_text())
         bundle = json.loads((root/"bundle.json").read_text())
-        context = m.context(root/spec["observed_link"], spec["options"], bundle["observe"], False)
+        links = [root/spec["observed_link"], *(root/p for p in spec["observed_alternatives"])]
+        link = m.choose_link(links, tables, spec["options"], observed=bundle["observe"], split_cache=False)
+        context = m.context(link, spec["options"], bundle["observe"], False)
         winner = m.select(m.compatible(tables, context), context=context, forced=False)
         self.assertEqual(winner["rom"], bundle["reference_rom"])
         files = {k: root/v for k, v in bundle["inputs"].items()}
         self.assertEqual(winner["plan"], m.exported_plan(files))
+        self.assertEqual(link, files["imem-plan"].parent / "link.nm")
+        self.assertEqual(winner["head_strip"], json.loads(files["imem-plan"].read_text())["strip_backing"])
+        # The shorter b18 control and the ordinary clock still use the original geometry.
+        stock = json.loads((root/"b18.json").read_text())
+        stock_files = {k: root/v for k, v in stock["inputs"].items()}
+        record = next(p for t in tables for p in t["programs"] if p["rom"] == stock["reference_rom"])
+        self.assertEqual(record["plan"], m.exported_plan(stock_files))
+        self.assertLess(m.rank(winner), m.rank(record))
+        self.assertLess(record["total_ticks"], winner["total_ticks"])
+        for override in (dict(sd_profile="ordinary"), dict(ring_issue="serial"), dict(q4s_backing="q")):
+            self.assertEqual(m.choose_link(links[::-1], tables, dict(spec["options"], **override),
+                                           observed=True, split_cache=False), links[0])
+        self.assertEqual(m.choose_link(links, tables, spec["options"], observed=False, split_cache=False),
+                         links[0])
 
     def test_linked_image_drift_invalidates_timing(self):
         expected = self.fast["rom"]

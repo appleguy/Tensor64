@@ -4,19 +4,20 @@
   "inputs": {
     "model-description": "description_v8.json",
     "producer-evidence": "multi_actions.json",
-    "imem-plan": "step5r2/selected-program.json",
+    "imem-plan": "step5r2/scheduled/selected-program.json",
     "session-plan": "step5r2/selected-session.json",
     "placement-policy": "placement_policy.inc",
-    "placement": "step5r2/policy.json",
-    "whole-schedule": "step5r2/whole_compact.json",
-    "precision-plan": "step5r2/decision_plan.json",
-    "token-waves": "step5r2/decision_waves.json",
-    "mixed-issue-plan": "step5r2/decision.json",
-    "cold-schedule": "step5r2/whole_cold.json",
-    "split-schedule": "step5r2/whole_split.json",
+    "placement": "step5r2/scheduled/policy.json",
+    "whole-schedule": "step5r2/scheduled/whole_compact.json",
+    "precision-plan": "step5r2/scheduled/decision_plan.json",
+    "token-waves": "step5r2/scheduled/decision_waves.json",
+    "mixed-issue-plan": "step5r2/scheduled/decision.json",
+    "cold-schedule": "step5r2/scheduled/whole_cold.json",
+    "split-schedule": "step5r2/scheduled/whole_split.json",
     "lifecycle": "lifecycle-v6.json",
-    "history-plan": "step5r2/history.json"
+    "history-plan": "step5r2/scheduled/history.json"
   },
   "observe": true,
-  "reference_rom": "9c41b9073ac2ce82e16a4ee58ae33d5d88cd840b7b2227405688a360f73b695d"
+  "reference_rom": "4f9d10be36c4a930b83d917f55ec53b3b829efd560e843691f2223e3fe9a430a",
+  "scout_head_strip": "scheduled"
 }
