@@ -39,6 +39,7 @@ ROMS = {
     "down-serial": "d03fd37caae419767eb38e4621b7b5b85a362bbf30698327b2a135f836581f6a",
     "head-pi-active": "4ea4093d9e07f5acfe5c05b87ef0cf1f8ec7ce28929dc225560f00736ec7fc56",
     "head-pi-serial": "7adf7c84a28abf227580a7bc2a2c257ca792de680564d89d9466df8bf9bf183c",
+    "joint-guest": "394294ae13177e5c2ddd18755029007803ab7a596ee8ab49a4524daf1247f67d",
     "compiled-resident": "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc",
     "planned-resident": "046da212cfa0f44d6456cd38da54baf9fae21d681e1a384f116e8d3472ace8a5",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
@@ -1226,6 +1227,7 @@ if __name__ == "__main__":
                 "down-serial": lambda: staged_three("down-serial", date="20261229"),
                 "head-pi-active": lambda: staged_three("head-pi-active", date="20261229"),
                 "head-pi-serial": lambda: staged_three("head-pi-serial", date="20261229"),
+                "joint-guest": lambda: staged_three("joint-guest", date="20261229"),
                 "compiled-resident": lambda: staged_three("compiled-resident"),
                 "planned-resident-compare": lambda: compare_frequency_resident("planned-resident", "planned"),
                 "staged-resident-sigmoid-compare": lambda: compare_frequency_resident(
