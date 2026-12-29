@@ -123,6 +123,9 @@ def options(parser):
     parser.add_argument("--attention-arm", choices=("serial","early"))
     parser.add_argument("--attention-actions", type=Path)
     parser.add_argument("--attention-witness", type=Path)
+    parser.add_argument("--expert-actions", type=Path,
+                        help="checked planner resident expert action tables")
+    parser.add_argument("--expert-arm", choices=("serial","early"))
     page_options(parser)
     parser.add_argument("--timed-pages", action="store_true",
                         help="TBW2/TBY2 ordinary command-only SD accounting")
@@ -253,6 +256,19 @@ def main():
             def adapt(unit, data):
                 return precision.apply(unit,base_precision(unit,data),position)
             target += "_precision"
+        if bool(args.expert_actions)!=bool(args.expert_arm):
+            parser.error("expert PI requires an arm and checked planner tables")
+        if args.expert_arm:
+            if (not args.precision_plan or not args.model_description or
+                args.attention_arm!="early" or args.pages_arm):
+                parser.error("expert PI requires checked precision homes, fixed V8 description,"
+                             " dual landings and active attention without detached pages")
+            import joint_horizon_expert as expert
+            expert_rows = expert.load(args.expert_actions,args.expert_arm,precision)
+            base_expert = adapt
+            def adapt(unit, data):
+                return expert.apply(unit,base_expert(unit,data),expert_rows,args.expert_arm)
+            target += "_expert"
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
         if precision_mode:

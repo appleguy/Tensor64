@@ -66,16 +66,61 @@ def load(path, source, attention):
             stop-start==CAPACITY and start%64==0 and
             (base^ (end-1))>>20==0):
         raise ValueError("precision landing exceeds the aligned same-bank envelope")
-    rows = tuple(map(tuple,doc["actions"]))
-    current = tuple(actions_from(source,ACTION_NAME))
-    # This first conversion isolates the home. Keep the verified action
-    # order and slot uses strictly equal in both linked arms.
-    if not current or rows!=current or any(r[1] not in OPCODES for r in rows):
-        raise ValueError("precision must reproduce the checked warm head action order")
-    q = tuple(map(tuple,doc.get("q_actions",())))
-    if q and (attention is None or q!=tuple(actions_from(attention,"jg_q_early"))):
-        raise ValueError("precision must reproduce the checked warm Q action order")
+    unsupported = set(doc) - {"schema","model","revision","image","status","candidate",
+                              "q4","q8","homes","actions","q_actions"}
+    if unsupported:
+        raise ValueError("unsupported precision fields: " + ", ".join(sorted(unsupported)))
+    rows = warm_rows(doc["actions"],source,ACTION_NAME)
+    q = ()
+    if "q_actions" in doc:
+        if attention is None:
+            raise ValueError("warm Q plan requires the early-attention table binding")
+        q = warm_rows(doc["q_actions"],attention,"jg_q_early")
     return Precision((base,end),(start,stop),rows,q)
+
+
+def warm_rows(raw, source, name):
+    """Check the bounded reader contract, including its single joined payload."""
+    template = actions_from(source,name)
+    count = sum(row[1]=="USE" for row in template)
+    if not isinstance(raw,list) or not count or len(raw)!=4*count:
+        raise ValueError(f"{name}: expected four resident PI actions per request")
+    rows = []
+    for row in raw:
+        if (not isinstance(row,list) or len(row)!=4 or
+            any(type(row[i]) is not int for i in (0,2,3)) or not isinstance(row[1],str) or
+            row[1] not in OPCODES or row[0] not in range(count) or row[2]!=0 or row[3] not in (0,1)):
+            raise ValueError(f"{name}: unsupported resident PI request, opcode or slot")
+        rows.append(tuple(row))
+
+    index = 0
+    pending = None
+
+    def take(request, opcode, ram=None):
+        nonlocal index
+        if index>=len(rows):
+            raise ValueError(f"{name}: incomplete stream at {opcode} {request}")
+        actual,op,_,slot = rows[index]
+        if actual!=request or op!=opcode or (ram is not None and slot!=ram):
+            raise ValueError(f"{name}: expected {opcode} for request {request} at action {index}")
+        index += 1
+        return slot
+
+    for request in range(count):
+        slot = take(request,"PI_ISSUE") if pending is None else pending
+        take(request,"PI_JOIN_RESTORE",slot)
+        pending = None
+        if index<len(rows) and rows[index][1]=="PI_ISSUE":
+            if request+1>=count:
+                raise ValueError(f"{name}: successor after the final request")
+            pending = take(request+1,"PI_ISSUE")
+            if pending==slot:
+                raise ValueError(f"{name}: early PI aliases the current consumer landing")
+        take(request,"USE",slot)
+        take(request,"RELEASE",slot)
+    if index!=len(rows):
+        raise ValueError(f"{name}: trailing resident PI actions")
+    return tuple(rows)
 
 
 def action_source(source, rows, name=ACTION_NAME):
