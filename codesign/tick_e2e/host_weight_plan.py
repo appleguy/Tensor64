@@ -4,8 +4,9 @@ The reference execution admits one decision at a time. The source addresses
 and service prices describe a host fixture, with no console memory budget.
 """
 from collections import defaultdict
+from math import prod
 
-from . import joint_residency as residency, layer_serial
+from . import joint_residency as residency, layer_serial, window_pack
 from .event_ir import Event, Lease
 from .graph_description import Call, Endpoint, GraphDescription, InputUse, ValueRef, ValueSpec
 from .inventory import Quantity
@@ -17,7 +18,56 @@ def event_id(index):
     return f"call.{index}"
 
 
-def plan_weights(image, calls, weights, *, routed, ram_base=0, state=None, geometry=None):
+def _state_window(visit):
+    """Validate the native cache geometry carried over the host planning boundary."""
+    if not isinstance(visit, dict):
+        raise ValueError("invalid native attention state")
+    key, value, lag = (visit.get(name) for name in ("key_shape", "value_shape", "lag_shape"))
+    for shape, minimum_rank in ((key, 3), (value, 3), (lag, 2)):
+        if (not isinstance(shape, (tuple, list)) or len(shape) < minimum_rank
+                or any(type(axis) is not int or axis <= 0 for axis in shape)):
+            raise ValueError("invalid native attention state shape")
+    before = visit.get("positions_before")
+    after = key[-2]
+    if type(before) is not int or not 0 <= before < after:
+        raise ValueError("native attention state must append to its KV history")
+    lag_capacity = visit.get("lag_capacity", 2)
+    if (type(lag_capacity) is not int or lag_capacity < 1 or tuple(key) != tuple(value)
+            or lag[0] != key[0] or lag[1] != min(after, lag_capacity)):
+        raise ValueError("native attention KV and lag extents disagree")
+    return before, after
+
+
+def _place_state(state, window, capacity, base):
+    """Reserve the persistent prefix independently of the current routed weights."""
+    if not window or type(capacity) is not int or capacity < window[1]:
+        raise ValueError("attention history exceeds state capacity")
+    widths = {"torch.float16": 2, "torch.bfloat16": 2, "torch.float32": 4, "torch.float64": 8}
+    objects, views = [], []
+    limit = base
+    for visit, item in enumerate(state):
+        group = []
+        for role, axis in (("key", -2), ("value", -2), ("lag", 1)):
+            shape = list(item[role + "_shape"])
+            shape[axis] = min(capacity, item.get("lag_capacity", 2)) if role == "lag" else capacity
+            dtype = item["lag_dtype" if role == "lag" else "kv_dtype"]
+            if dtype not in widths:
+                raise ValueError("unknown host cache dtype")
+            size = prod(shape) * widths[dtype]
+            key = f"native_state.{visit}.{role}"
+            objects.append(dict(id=key, size=size, alignment=64, guard_before=0, guard_after=0))
+            group.append(dict(id=key, shape=shape, dtype=dtype, bytes=size, axis=axis))
+            limit += (size + 63) // 64 * 64
+        views.append(group)
+    addresses = window_pack.pack(objects, [dict(id="cache", start=base, end=limit)], [])
+    for group in views:
+        for view in group:
+            view["address"] = addresses[view["id"]]
+    return dict(start=base, end=limit, visits=views, before=window[0], after=window[1])
+
+
+def plan_weights(image, calls, weights, *, routed, ram_base=0, state=None, geometry=None,
+                 state_capacity=None):
     """Return verified load and use addresses for one observed forward.
 
     Calls contain the actual ordered ATen operations and stable backing owners.
@@ -37,6 +87,7 @@ def plan_weights(image, calls, weights, *, routed, ram_base=0, state=None, geome
     operations = {}
     before = GRAPH_ENTRY
     visits = 0
+    window = None
     leases = []
     for index, call in enumerate(calls):
         event = event_id(index)
@@ -51,6 +102,11 @@ def plan_weights(image, calls, weights, *, routed, ram_base=0, state=None, geome
             visit = visits
             visits += 1
             visit_state = state[visit]
+            observed_window = _state_window(visit_state)
+            if window is None:
+                window = observed_window
+            elif window != observed_window:
+                raise ValueError("native attention visits disagree on the decision window")
             attributes["native_state"] = visit_state
             region = f"native_state.{visit}"
             lease = Lease(region, 0, GRAPH_ENTRY, GRAPH_BOUNDARY)
@@ -90,9 +146,14 @@ def plan_weights(image, calls, weights, *, routed, ram_base=0, state=None, geome
                **(geometry or dict(layers=1, experts=0, top_k=0)))
     model, requests = bind(doc, program.identity, program.graph, packets,
                            prices=program.event_prices, services=service, bindings=program.bindings)
+    layout = None
+    if state_capacity is not None:
+        layout = _place_state(state, window, state_capacity, ram_base)
+        layout["image"] = image
+    weight_base = layout["end"] if layout else ram_base
     grants = {
         "cart": residency.Grant(((0, cart_end),), align=64, guard_before=0, guard_after=0),
-        "rdram": residency.Grant(((ram_base, ram_base + cart_end),), align=64,
+        "rdram": residency.Grant(((weight_base, weight_base + cart_end),), align=64,
                                  guard_before=0, guard_after=0),
     }
     policy = residency.Policy(mode="fixed", keep=tuple((space, name) for space in grants for name in users))
@@ -124,7 +185,8 @@ def plan_weights(image, calls, weights, *, routed, ram_base=0, state=None, geome
         if next_call == len(calls):
             raise ValueError("landing completed after the last operation")
         scheduled[next_call].append([name, load])
-    return dict(operations=operations, scheduled=scheduled, arena_bytes=ram_base + cart_end,
+    return dict(operations=operations, scheduled=scheduled, arena_bytes=weight_base + cart_end,
+                state_layout=layout,
                 pi_bytes=result.traffic.pi_bytes, transfers=len(result.transfers),
                 model_ticks=result.result.makespan,
                 planner_status=result.result.status, ram_base=ram_base, state_leases=len(leases))

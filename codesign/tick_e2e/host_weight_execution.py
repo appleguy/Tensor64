@@ -1,6 +1,7 @@
 """Run PyTorch operators against checkpoint bytes staged at Tick host addresses."""
 from collections import Counter
 from itertools import chain
+from math import prod
 from mmap import mmap
 
 import torch
@@ -35,8 +36,78 @@ class WeightBank:
                 for name, t in self.source.items()}
 
 
+class HostSession:
+    """One persistent CPU arena for planned state and variable per-step weights."""
+
+    @staticmethod
+    def _views(layout):
+        # Keep the reservation independent of subsequent mutable plan dictionaries.
+        return tuple(tuple((view["id"], view["axis"], view["address"], view["bytes"],
+                            view["dtype"], tuple(view["shape"])) for view in group)
+                     for group in layout["visits"])
+
+    def __init__(self, bank, plan):
+        layout = plan["state_layout"]
+        self.bank = bank
+        self.views = self._views(layout)
+        self.image = layout["image"]
+        self.start, self.end = layout["start"], layout["end"]
+        # Different routes can use different subsets of the weight bank.
+        budget = sum((t.nbytes + 63) // 64 * 64 for t in bank.source.values())
+        self.arena = mmap(-1, self.end + budget)
+        self.positions = 0
+        self.state = None
+        self.written = 0
+
+    def bind(self, plan):
+        layout = plan["state_layout"]
+        if (layout["image"] != self.image or layout["before"] != self.positions
+                or layout["after"] <= self.positions
+                or self._views(layout) != self.views or layout["start"] != self.start
+                or layout["end"] != self.end or plan["arena_bytes"] > len(self.arena)):
+            raise ValueError("host state moved or decision window changed")
+        return self.arena
+
+    def publish(self, plan, state):
+        """Publish only new KV rows and the current lag window after the forward."""
+        self.bind(plan)
+        after = plan["state_layout"]["after"]
+        pending, groups, spans = [], [], []
+        for tensors, views in zip(state, plan["state_layout"]["visits"], strict=True):
+            group = []
+            if len(views) != 3:
+                raise ValueError("expected key, value and lag views")
+            for index, (tensor, spec) in enumerate(zip(tensors, views, strict=True)):
+                shape, axis, start = spec["shape"], spec["axis"], spec["address"]
+                length = min(after, shape[axis]) if index == 2 else after
+                size = prod(shape) * tensor.element_size()
+                if (tensor.device.type != "cpu" or str(tensor.dtype) != spec["dtype"]
+                        or size != spec["bytes"] or start < self.start or start + size > self.end
+                        or start % 64 or length > shape[axis]):
+                    raise ValueError("invalid state backing")
+                spans.append((start, start + size))
+                target = torch.frombuffer(self.arena, dtype=tensor.dtype, count=prod(shape),
+                                          offset=start).view(shape).narrow(axis, 0, length)
+                if target.shape != tensor.shape:
+                    raise ValueError("runtime state shape differs from plan")
+                offset = 0 if index == 2 else self.positions
+                pending.append((target.narrow(axis, offset, length - offset),
+                                tensor.narrow(axis, offset, length - offset)))
+                group.append(target)
+            groups.append(tuple(group))
+        spans.sort()
+        if any(a[1] > b[0] for a, b in zip(spans, spans[1:])):
+            raise ValueError("host state backings overlap")
+        for target, source in pending:
+            target.copy_(source)
+            self.written += target.nbytes
+        self.state = tuple(groups)
+        self.positions = after
+        return self.state
+
+
 class WeightExecution(TorchDispatchMode):
-    def __init__(self, bank, *, calls=None, plan=None):
+    def __init__(self, bank, *, calls=None, plan=None, session=None):
         super().__init__()
         if (calls is None) != (plan is None):
             raise ValueError("planned execution requires both calls and placement")
@@ -49,7 +120,14 @@ class WeightExecution(TorchDispatchMode):
         self.last_uses = set()
         self.copied = 0
         self.active_bytes = self.peak_bytes = self.loads = 0
-        self.arena = mmap(-1, plan["arena_bytes"]) if plan else None
+        self.session = session
+        self.arena = None
+        if session is not None and (plan is None or session.bank is not bank):
+            raise ValueError("host session requires the original weight bank and a plan")
+        if plan:
+            if bool(plan.get("state_layout")) != (session is not None):
+                raise ValueError("planned persistent state requires its host session")
+            self.arena = session.bind(plan) if session else mmap(-1, plan["arena_bytes"])
 
     def __exit__(self, *exc):
         super().__exit__(*exc)
@@ -121,10 +199,10 @@ class WeightExecution(TorchDispatchMode):
                 self.last_uses.add(owner)
         return output
 
-
     def publish(self, owner, load):
         address, size, lease = load["address"], load["bytes"], load["lease"]
-        if type(address) is not int or not 0 <= address <= self.plan["arena_bytes"] - size:
+        floor = self.session.end if self.session else self.plan.get("ram_base", 0)
+        if type(address) is not int or not floor <= address <= self.plan["arena_bytes"] - size:
             raise ValueError("landing outside host arena")
         if owner in self.live or any(
                 address < b + n and b < address + size for b, n, *_ in self.live.values()):

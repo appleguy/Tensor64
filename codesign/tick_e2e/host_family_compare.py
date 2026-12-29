@@ -9,7 +9,7 @@ from types import ModuleType
 
 import torch
 
-from .host_weight_execution import WeightBank, WeightExecution
+from .host_weight_execution import HostSession, WeightBank, WeightExecution
 
 
 def read_json(path):
@@ -60,6 +60,9 @@ class Recurrent:
 
         def step(row, execution):
             self.execution = execution
+            if execution.session and execution.session.state:
+                cache.kv = [(key, value) for key, value, _ in execution.session.state]
+                cache.lags = [lag for _, _, lag in execution.session.state]
             logits, _ = cache.forward([row], "cpu")
             routes = [path.tolist() for path in cache.routes]
             state = tuple((k, v, lag) for (k, v), lag in zip(cache.kv, cache.lags, strict=True))
@@ -105,6 +108,8 @@ class Dense:
 
         def step(row, execution):
             nonlocal past
+            if execution.session and execution.session.state:
+                past = (*past[:2], execution.session.state, *past[3:])
             before = 0 if past is None else past[0].shape[1]
             logits = self.model(torch.tensor([row[before:]]), past_key_values=past,
                                 logits_to_keep=1, use_cache=True)
@@ -125,6 +130,12 @@ def snapshot_state(state, positions):
     if any(set(a) & set(b) for index, a in enumerate(owners) for b in owners[:index]):
         raise ValueError("cache backing shared across visits")
     return sum(t.nbytes for visit in state for t in visit)
+
+
+def assert_same_state(actual, expected):
+    for visit, reference in zip(actual, expected, strict=True):
+        for tensor, target in zip(visit, reference, strict=True):
+            torch.testing.assert_close(tensor, target, atol=0, rtol=0)
 
 
 def state_contract(state, previous):
@@ -191,20 +202,27 @@ def compare(args, planner):
     with ExitStack() as planned_context:
         execute = model.stream(planned_context)
         previous = 0
+        session = None
         for history, logits, state, routes, capture, state_bytes, token in observations:
             plan = planner(dict(image=args.family, calls=capture.calls, weights=manifest,
                                 routed=args.family == "recurrent", ram_base=args.ram_base,
+                                state_capacity=len(prompt) + args.max_new - 1,
                                 geometry=model.geometry, state=state_contract(state, previous)))
             previous = len(history)
-            with WeightExecution(bank, calls=capture.calls, plan=plan) as placed:
+            if session is None:
+                session = HostSession(bank, plan)
+            with WeightExecution(bank, calls=capture.calls, plan=plan, session=session) as placed:
                 actual, actual_state, actual_routes = execute(history, placed)
             torch.testing.assert_close(actual, logits, atol=0, rtol=0)
-            for a, b in zip(actual_state, state, strict=True):
-                for first, second in zip(a, b, strict=True):
-                    torch.testing.assert_close(first, second, atol=0, rtol=0)
+            if snapshot_state(actual_state, len(history)) != state_bytes:
+                raise ValueError("native cache footprint mismatch")
+            assert_same_state(actual_state, state)
+            written = session.written
+            published = session.publish(plan, actual_state)
+            assert_same_state(published, state)
             if actual_routes != routes or placed.operators != capture.operators:
                 raise ValueError("planned execution changed routes or executed operators")
-            state_after = snapshot_state(actual_state, len(history))
+            state_after = snapshot_state(published, len(history))
             if state_after != state_bytes:
                 raise ValueError("state footprint mismatch")
             backing_uses, expert_visits = {}, {}
@@ -217,6 +235,7 @@ def compare(args, planner):
             decisions.append(dict(
                 token=token, input_positions=len(history), attention_visits=len(state),
                 cache_bytes=state_bytes, state_leases=plan["state_leases"], aten_ops=sum(capture.operators.values()),
+                state_written=session.written - written, state_reserved=session.end - session.start,
                 bound_calls=len(capture.calls), distinct_weight_backings=len(backing_uses),
                 tied_uses=backing_uses[tied], tied_loads=sum(
                     name == tied for stage in plan["scheduled"] for name, _ in stage),
