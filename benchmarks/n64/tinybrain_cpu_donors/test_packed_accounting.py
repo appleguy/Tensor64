@@ -39,6 +39,13 @@ class TestAccounting(unittest.TestCase):
         self.assertEqual(arm["stats"]["first_up_through_release"],74)
         self.assertEqual(arm["stats"]["second_project"],240)
         self.assertEqual(arm["stats"]["pi_bytes"],454656)
+        # The same call sequence inside a charged profile window must
+        # count the two readbacks and the gap through close exactly once.
+        arm = score.fanout_arm(dict(run,window=dict(arm=17,restore=19,total=1382)))
+        self.assertEqual(arm["wall"],1382)
+        self.assertEqual(sum(arm["foreground"].values()),1382)
+        self.assertEqual(arm["stats"]["boundary"],3)
+        self.assertEqual(arm["stats"]["first_up_join"],17)
 
     def test_sync_head_single_lease_paid_preparation_and_tail(self):
         runs = []

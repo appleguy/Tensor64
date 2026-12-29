@@ -12,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-profile": "732affa5ec67343e827b61d520163bb9214776ea65375fe802363342b6872d45",
     "sync-fanout": "f1cf46a0e8163604b625f3e62204c686e7eaacac4a49cb0f9186432e39804f84",
     "sync-reacquire": "c612416c2161fad1457ad0d89d9514a4bd78b90359c693263ffad7387cc59867",
     "sync-trim": "b1710040e6a8d7bfbfa87e6e584b105011fddae535f2040173a854347443db58",
@@ -326,12 +327,18 @@ def fanout_arm(run):
                  second_project=sum(c["leave"]-c["enter"] for c in calls[1::2]),
                  release=sum(c["release"]-c["leave"] for c in calls))
     parts["other"] = run["end"]-sum(parts.values())
+    wall = run["end"]
+    if "window" in run:
+        w = run["window"]
+        wall = w["total"]
+        parts.update(arm=w["arm"],restore=w["restore"],
+                     boundary=wall-run["end"]-w["arm"]-w["restore"])
     if min(parts.values())<0:
         raise ValueError("fanout foreground overlap")
     bounds = [dict(j=p["j"],lower=p["last"]-p["post"],upper=p["idle"]-p["issue"],
                    wait=p["idle"]-p["first"]) for p in transfers]
     middle = next(i for i,p in enumerate(transfers) if p["j"]==16)
-    stats = dict(**parts,wall=run["end"],reads=len(transfers),projects=len(calls),
+    stats = dict(**parts,wall=wall,reads=len(transfers),projects=len(calls),
                  lines=sum(lines),pi_bytes=sum(p["n"] for p in transfers),
                  lower=sum(p["lower"] for p in bounds),upper=sum(p["upper"] for p in bounds),
                  post_to_idle=sum(p["idle"]-p["post"] for p in transfers),
@@ -339,7 +346,7 @@ def fanout_arm(run):
                  remaining_cache=sum(fees)-fees[0]-fees[middle],
                  first_up_join=transfers[middle]["join"]-transfers[middle]["prep"],
                  first_up_through_release=calls[17]["release"]-transfers[middle]["prep"])
-    return dict(wall=run["end"],foreground=parts,stats=stats,cache_fees=fees,
+    return dict(wall=wall,foreground=parts,stats=stats,cache_fees=fees,
                 addressed_lines=lines,bounds=bounds)
 
 
@@ -677,6 +684,7 @@ if __name__ == "__main__":
                 "sync-trim": lambda: expert_cross("sync-trim"),
                 "sync-select": lambda: expert_cross("sync-select"),
                 "sync-fanout": lambda: fanout("sync-fanout"),
+                "sync-profile": lambda: fanout("sync-profile"),
                 "sync-reacquire": lambda: fanout("sync-reacquire"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
                 "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True),
