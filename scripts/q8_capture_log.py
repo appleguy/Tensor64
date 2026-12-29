@@ -387,6 +387,7 @@ STAGED_SERIES_TAGS = {
     "tinybrain-fixed-slots": "TBLF",
     "tinybrain-joint-guest": "TBJG",
     "tinybrain-joint-placement": "TBJP",
+    "tinybrain-joint-homes": "TBJH",
     "tinybrain-ahead-active": "TBAH",
     "tinybrain-ahead-serial": "TBAS",
     **DOWN_AHEAD_TAGS,
@@ -704,7 +705,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         head_pi = fixture in HEAD_PI_TAGS
         down_ahead = head_pi or fixture in DOWN_AHEAD_TAGS
         ahead = down_ahead or fixture in ("tinybrain-ahead-active", "tinybrain-ahead-serial")
-        joint_placement = fixture == "tinybrain-joint-placement"
+        joint_homes = fixture == "tinybrain-joint-homes"
+        joint_placement = joint_homes or fixture == "tinybrain-joint-placement"
         joint_guest = joint_placement or fixture == "tinybrain-joint-guest"
         fixed_slots = ahead or joint_guest or fixture == "tinybrain-fixed-slots"
         attention_residency = expert_residency or fixed_slots or fixture in (
@@ -732,6 +734,9 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         if joint_placement:
             validate = _validator("tinybrain_joint_placement_log",
                                   "tinybrain_staged_native/joint_placement_receipt.py")
+        if joint_homes:
+            validate = _validator("tinybrain_joint_homes_log",
+                                  "tinybrain_staged_native/joint_homes_receipt.py")
         if ahead:
             validate = _validator("tinybrain_ahead_log", "tinybrain_staged_native/ahead_receipt.py")
             if down_ahead:
