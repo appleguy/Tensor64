@@ -145,6 +145,9 @@ def main():
     logs = {}
     for arm in ("control","early"):
         source = pages.apply(unit,data,actions,controller,shape,arm)
+        if args.timed_pages:
+            from joint_clock import timed_pages
+            source = timed_pages(source,arm)
         log = guest.emitted_sd(source,feed,fault=False,
             instrument=lambda data: instrument(data,failure="pi" if arm=="early" else None))
         (args.log_dir/f"joint_pages_{arm}_host.log").write_text(log)

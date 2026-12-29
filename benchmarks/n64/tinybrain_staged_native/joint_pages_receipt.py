@@ -13,8 +13,10 @@ FIELDS = ("i", "a", "b", "before", "after")
 PAGES = re.compile("PAGES" + "".join(f",{key}=([0-9]+)" for key in FIELDS))
 
 
-def validate(lines, *, physical=True, active):
+def validate(lines, *, physical=True, active, timed=False):
     tag, build = ("TBJY", "tbjy29") if active else ("TBJW", "tbjw29")
+    if timed:
+        tag, build = ("TBY2", "tby229") if active else ("TBW2", "tbw229")
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]

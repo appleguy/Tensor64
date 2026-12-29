@@ -109,6 +109,8 @@ def options(parser):
     parser.add_argument("--attention-actions", type=Path)
     parser.add_argument("--attention-witness", type=Path)
     page_options(parser)
+    parser.add_argument("--timed-pages", action="store_true",
+                        help="TBW2/TBY2 ordinary command-only SD accounting")
 
 
 def main():
@@ -192,6 +194,8 @@ def main():
                 return attention.apply(unit, base_attention(unit, data), actions, args.attention_arm)
             target = attention.ARMS[args.attention_arm][2]
         page_args = (args.pages_arm, args.pages_actions, args.pages_controller, args.pages_witness)
+        if args.timed_pages and not all(page_args):
+            parser.error("--timed-pages requires a page schedule")
         if any(page_args):
             if not all(page_args) or args.attention_arm!="early":
                 parser.error("detached pages need all four page options on the fixed b18 early-attention base")
@@ -203,6 +207,13 @@ def main():
             def adapt(unit, data):
                 return pages.apply(unit, base_pages(unit, data), page_actions, control, shape, args.pages_arm)
             target = pages.TARGET[args.pages_arm]
+            if args.timed_pages:
+                from joint_clock import timed_pages
+                untimed = adapt
+                def adapt(unit, data):
+                    emitted = untimed(unit, data)
+                    return timed_pages(emitted,args.pages_arm) if unit.name=="native.c" else emitted
+                target = target.replace("_joint_pages_", "_pages_")
         build.MAC, build.NAME = str(args.output), target
         build.build(mixed=True, adapt=adapt)
         if args.attention_arm:

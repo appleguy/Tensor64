@@ -18,6 +18,20 @@ def sample(tokens=(31928, 21661, 25, 7), *, active, attention_early=True):
 
 
 class TestJointPages(unittest.TestCase):
+    def test_command_clock_namespaces_and_strict_operator_bounds(self):
+        for active, new in ((False, "TBW2"), (True, "TBY2")):
+            raw = sample(active=active)
+            tag = raw[:4]
+            adjusted = raw.replace(tag, new).replace(tag.lower(), new.lower())
+            validate(adjusted, active=active, timed=True)
+            with self.assertRaises(ValueError):
+                validate(raw, active=active, timed=True)
+            with self.assertRaises(ValueError):
+                validate(adjusted, active=active)
+            bad = adjusted.replace("rail=18,sd=8,", "rail=18,sd=4294967303,", 1)
+            with self.assertRaises(ValueError):
+                validate(bad, active=active, timed=True)
+
     def test_both_orders(self):
         for tokens in ((1,), (6, 7), (9, 2, 1), (31928, 21661, 25, 7), (3, 6, 8, 12)):
             a, b = [validate(sample(tokens, active=x), active=x) for x in (True, False)]
