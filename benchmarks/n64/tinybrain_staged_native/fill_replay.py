@@ -71,18 +71,22 @@ def validate(log,model,prices,schedule):
     model["summary"]["posts"]=total
 
 
-def main(lane,timed,archive,out):
+def reader_configuration(lane,out):
     os.environ["TMPDIR"]=str(out.resolve())
     host.tempfile=SimpleNamespace(TemporaryDirectory=lambda prefix,dir:
                                   tempfile.TemporaryDirectory(prefix=prefix,dir=out))
     core=guest.build.CORE
-    cfg=guest.configuration(SimpleNamespace(
+    return guest.configuration(SimpleNamespace(
         policy=lane/"multi_policy.inc",template=lane/"ahead_policy.inc",
         down_policy=lane/"down_policy.inc",head_policy=lane/"head_pi_policy.inc",
         producer_evidence=lane/"multi_actions.json",transport=core/"v8_image_c_ahead.h",
         controller=core/"v8_image_c_head_pi.h",abi=lane/"joint_guest.h",
         actions=lane/"joint_actions.inc",head_grants=2,placement=lane/"placement.json",
         placement_policy=lane/"placement_policy.inc"))
+
+
+def main(lane,timed,archive,out):
+    cfg=reader_configuration(lane,out)
     unit=guest.build.HERE/"native.c"
     prices=json.loads((out/"fill_prices.json").read_text())
     short=timed/"staged-resident-b10/b10-frequency/SIM-SCORE.json"

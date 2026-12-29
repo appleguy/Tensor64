@@ -1,0 +1,74 @@
+{
+  "schema": "tick-homes-v1",
+  "actions": "jg_head_two",
+  "pages": [
+    {
+      "ordinal": 0,
+      "id": "q4",
+      "backing": "tb_pk_q4_start",
+      "pc": 0,
+      "address": 0,
+      "size": 512,
+      "load": true,
+      "rule": "mismatch",
+      "action": "halt_load_join"
+    },
+    {
+      "ordinal": 1,
+      "id": "q6",
+      "backing": "tb_pk_q6_start",
+      "pc": 32,
+      "address": 0,
+      "size": 672,
+      "load": true,
+      "rule": "mismatch",
+      "action": "halt_load_join"
+    },
+    {
+      "ordinal": 2,
+      "id": "strip",
+      "backing": "tb_pk_strip_start",
+      "pc": 0,
+      "address": 0,
+      "size": 928,
+      "load": true,
+      "rule": "mismatch",
+      "action": "halt_load_join"
+    },
+    {
+      "ordinal": 3,
+      "id": "q8",
+      "backing": "tb_pk_q8_start",
+      "pc": 0,
+      "address": 0,
+      "size": 352,
+      "load": true,
+      "rule": "mismatch",
+      "action": "halt_load_join"
+    },
+    {
+      "ordinal": 4,
+      "id": "head",
+      "backing": "tb_pk_head_start",
+      "pc": 2048,
+      "address": 2048,
+      "size": 536,
+      "load": true,
+      "rule": "head_begin",
+      "action": "halt_load_join"
+    }
+  ],
+  "homes": [
+    {
+      "id": "pk_timeout_ticks",
+      "space": "rdram",
+      "existing": 2148012876,
+      "address": 2148012736,
+      "size": 4
+    }
+  ],
+  "bank": [
+    2148012736,
+    2148012864
+  ]
+}
