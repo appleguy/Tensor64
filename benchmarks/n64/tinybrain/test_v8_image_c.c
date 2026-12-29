@@ -370,6 +370,91 @@ static void test_ahead(unsigned scenario, int reason) {
     /* The helper stops at SDRAM readiness. Finish cannot claim a PI read. */
     assert(v8_image_c_finish(&ctx)<0 && ctx.failure==10 && !lock);
 }
+
+#include "../tinybrain_staged_native/resident.inc"
+static uint32_t hp_clock(void) { return ++ticks; }
+static void hp_dma(void *dst,unsigned source,unsigned bytes) {
+    assert(clean && !staged && lock && !cart_irq && !pi_irq);
+    assert(tuple==V8C_PWD0 && mode==0x5b06 && source==RH_CART+rh.visited*65536u);
+    assert(bytes==(rh.visited==307 ? 45568u : 65536u));
+    for (unsigned j=0;j<bytes;++j) ((uint8_t *)dst)[j]=pattern(source+j);
+    clean=false;
+    ++consumed;
+    pi_status=fault==PI_ERROR ? 4 : fault==NO_BUSY ? 0 : 1;
+}
+static void hp_cache(void *dst,unsigned bytes) {
+    assert(v8c_landing(dst,bytes) && !clean && !pi_status && tuple==V8C_BOOT);
+    clean=true;
+}
+/* Allow the test to choose whether PI completes during the consumer.
+ * The idle loop still uses the ordinary status-advancing mock clock. */
+#define v8c_clock hp_clock
+#define dma_read_raw_async hp_dma
+#define data_cache_hit_writeback_invalidate hp_cache
+#include "v8_image_c_head_pi.h"
+#undef data_cache_hit_writeback_invalidate
+#undef dma_read_raw_async
+#undef v8c_clock
+
+static void test_head_pi(unsigned scenario, int reason) {
+    reset_mock(NORMAL);
+    memset(&v8c_hp,0,sizeof v8c_hp);
+    memset(&rh,0,sizeof rh);
+    rh.phase=2;
+    rh.filled=308;
+    assert(!v8_image_c_begin(&ctx));
+    int caught=setjmp(retained);
+    if (caught) {
+        assert(caught==reason && lock && !ctx.quiesced && !ctx.calls && v8c_hp_pending());
+        return;
+    }
+    if (scenario>=1 && scenario<=4) {
+        if (scenario==1) rh.phase=1;
+        if (scenario==2) --rh.filled;
+        assert(v8c_hp_start(&ctx,RH_LBA,scenario==3 ? 89 : 128,
+                            RH_CART+(scenario==4 ? 512 : 0),landing)<0);
+        assert(!v8c_hp_pending() && !consumed && !ctx.armed && tuple==V8C_BOOT);
+        return;
+    }
+    if (scenario==5) fault=NO_ARM;
+    if (scenario==6) fault=NO_BUSY;
+    if (scenario==7) fault=PI_ERROR;
+    ticks=UINT32_MAX-100;
+    for (unsigned i=0;i<308;++i) {
+        unsigned n=i==307 ? 89 : 128, lba=RH_LBA+i*128, source=RH_CART+i*65536;
+        uint8_t *dst=i%2 ? landing : decoder+16;
+        memset(dst,0xaa,65536);
+        uint64_t prior=ctx.pi_ticks;
+        assert(!v8c_hp_start(&ctx,lba,n,source,dst));
+        assert(v8c_hp_pending() && ctx.armed==i+1 && ctx.calls==i && ctx.restored==i);
+        assert(tuple==V8C_PWD0 && !posted && pi_status==1 && rh.visited==i);
+        switch (scenario) {
+        case 8: v8c_hp_start(&ctx,lba,n,source,dst); break;
+        case 9: v8c_hp_finish(&ctx); break;
+        case 10: ++lba; break;
+        case 11: n=89; break;
+        case 12: source+=512; break;
+        case 13: dst=landing; break;
+        case 14: fault=STUCK; break;
+        case 15: fault=NO_RESTORE; break;
+        case 16: fault=NO_DISARM; break;
+        case 17: ++ctx.epoch; break;
+        case 18: pi_status=4; break;
+        }
+        ticks+=1000;
+        if (i%2) pi_status=8;
+        assert(!v8c_hp_join(&ctx,lba,n,source,dst));
+        assert(!reason && !v8c_hp_pending() && tuple==V8C_BOOT && mode==0x5b00);
+        assert(ctx.calls==i+1 && ctx.restored==i+1 && rh.visited==i);
+        assert(v8c_hp.busy==!(i%2) && v8c_hp.wait>0 && v8c_hp.span>1000);
+        assert(ctx.pi_ticks-prior>=v8c_hp.wait && ctx.pi_ticks-prior<1000);
+        rh_publish(true,n*512);
+        assert(dst[0]==pattern(source) && dst[n*512-1]==pattern(source+n*512-1));
+        if (n==89) assert(dst[n*512]==0xaa && dst[65535]==0xaa);
+    }
+    assert(rh.hits==308 && rh.hit_bytes==20165120 && ctx.sectors==RH_N && !ctx.stages);
+    v8c_hp_finish(&ctx);
+}
 #endif
 
 int main(void) {
@@ -393,6 +478,9 @@ int main(void) {
     const int reasons[]={0,0,0,210,210,212,218,216,216,217,211,217,211,0,0,210,210,0};
     for (unsigned i=0;i<sizeof reasons/sizeof *reasons;++i) test_ahead(i,reasons[i]);
     puts("PASS ordinary ahead busy/ready, exposed wait, mismatch, timeout and custody");
+    const int hp_reasons[]={0,0,0,0,0,224,226,226,220,220,227,227,227,227,101,229,230,230,228};
+    for (unsigned i=0;i<sizeof hp_reasons/sizeof *hp_reasons;++i) test_head_pi(i,hp_reasons[i]);
+    puts("PASS resident head PI full scan, alternating release, tail, counters and retained faults");
 #endif
 }
 /* Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.24 */
