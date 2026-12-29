@@ -18,6 +18,9 @@ BAND = stream.Image(28672, "3fa4a83810c44d89cef73b3d54e7d0aaad56da1571ebe6facf8b
 if os.environ.get("T64_BAND_UP") == "1":
     TARGET = "/T64/TB28UP.BIN"
     BAND = stream.Image(28672, "54e6b1f74c22166aac69bbf134442ee1a336d2fe401b1beec9593be5c90f41af", b"")
+if os.environ.get("T64_FULL_PACKED") == "1":
+    TARGET = "/T64/TB28PACK.BIN"
+    BAND = stream.Image(245781504, "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b", b"")
 
 
 def receive(argv_prefix, *, source=None, ready=None, deadline=None):

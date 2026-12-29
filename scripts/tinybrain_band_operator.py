@@ -29,6 +29,8 @@ def place(out):
                    "T64_SC64_RESERVATION_NAME=" + who]
     if os.environ.get("T64_BAND_UP") == "1":
         environment.append("T64_BAND_UP=1")
+    if os.environ.get("T64_FULL_PACKED") == "1":
+        environment.append("T64_FULL_PACKED=1")
     command = shlex.join(["env", *environment, "python3", "-u", "-B", "-c", prior.bootstrap(len(body))])
     with subprocess.Popen([*prior.MAC, command], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           bufsize=0) as receiver:
@@ -38,12 +40,13 @@ def place(out):
             marker = (stream.READY + "\n").encode()
             if stream._block(rx, len(marker)) != marker:
                 raise stream.StreamError("operator did not report readiness")
-        producer = subprocess.Popen(["fleet-ssh", "flux", "dd",
+        source_command = ["fleet-ssh", "flux", "cat", "/mnt/d/t64/packed-v8-20261228/v8.bin"] if os.environ.get("T64_FULL_PACKED") == "1" else ["fleet-ssh", "flux", "dd",
                     "if=/mnt/d/t64/packed-v8-20261228/v8.bin", "bs=512", "skip=" + ("104226" if os.environ.get("T64_BAND_UP") == "1" else "93324"),
-                    "count=56", "status=none"], stdout=subprocess.PIPE, bufsize=0)
+                    "count=56", "status=none"]
+        producer = subprocess.Popen(source_command, stdout=subprocess.PIPE, bufsize=0)
         sent = stream.send_export(producer, receiver.stdin, BAND, deadline=monotonic()+1800)
         receiver.stdin = None
-        output, _ = stream._complete(receiver, 720)
+        output, _ = stream._complete(receiver, 1800 if os.environ.get("T64_FULL_PACKED") == "1" else 720)
         if receiver.returncode:
             raise stream.StreamError("host placement failed; inspect the Mac receipt")
         report = json.loads(output)

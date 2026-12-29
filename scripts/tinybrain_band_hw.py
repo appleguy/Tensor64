@@ -15,6 +15,9 @@ MAPPER_HASH = "aad3b01078c33d61a80e687752e16920de8b10c2686a0a9e86d12f25f9ffed06"
 if os.environ.get("T64_BAND_UP") == "1":
     MAPPER = Path("/Users/tech/T64-build/sc64-map-up-20261228/sc64-map-band")
     MAPPER_HASH = "4429cbf4de687c6aa0142852f53e731807afd45ec0c18a638a3728fb7b41ee8c"
+if os.environ.get("T64_FULL_PACKED") == "1":
+    MAPPER = Path("/Users/tech/T64-build/sc64-map-full-20261228/sc64-map-band")
+    MAPPER_HASH = "6ae1afb898e4e30e457bcf6e1c10f0d67b057bfb5241637d26d2a67304b72ac1"
 
 
 def run(out, hold_timeout=3600):
@@ -86,7 +89,7 @@ def run(out, hold_timeout=3600):
                 checkpoint(bridge=transfer, phase="map", media="content-verified")
                 proc = subprocess.run([str(MAPPER), "--port", hw.URI, "map", band.TARGET,
                                        str(band.BAND.size), "0"], input=b"y\n", capture_output=True,
-                                      timeout=120, check=False)
+                                      timeout=1800 if os.environ.get("T64_FULL_PACKED") == "1" else 120, check=False)
                 (out / "map.stdout").write_bytes(proc.stdout)
                 (out / "map.stderr").write_bytes(proc.stderr)
                 if proc.returncode or proc.stderr or b"{" not in proc.stdout:
@@ -95,10 +98,12 @@ def run(out, hold_timeout=3600):
                 runs = mapping.get("runs")
                 if (mapping.get("released") is not True or mapping.get("bytes") != band.BAND.size
                         or mapping.get("sector") != 0 or mapping.get("zhash") != band.BAND.zhash
-                        or not isinstance(runs, list) or len(runs) != 1
-                        or not isinstance(runs[0], list) or len(runs[0]) != 2
-                        or type(runs[0][0]) is not int or runs[0][0] < 0 or runs[0][1] != 56):
-                    raise ValueError("mapper did not confirm one matching 56-sector extent")
+                        or not isinstance(runs, list) or not runs
+                        or any(not isinstance(r, list) or len(r) != 2 or type(r[0]) is not int
+                               or type(r[1]) is not int or r[0] < 0 or r[1] <= 0 for r in runs)
+                        or sum(r[1] for r in runs) != (band.BAND.size + 511) // 512
+                        or (os.environ.get("T64_FULL_PACKED") != "1" and len(runs) != 1)):
+                    raise ValueError("mapper did not confirm matching complete extents")
                 checkpoint(mapping=mapping, phase="postcheck", media="content-and-extent-verified")
                 after = identity(locked, "postcheck")
                 if before != after:
