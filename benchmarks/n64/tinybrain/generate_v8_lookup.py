@@ -11,6 +11,10 @@ FORMATS = {'v6c-q4-k-slab8-be-half-v1':1, 'v6c-q6-k-slab8-be-half-v1':2,
 def generate(m):
     if m.get('schema') != 'tensor64-packed-v8-v1' or m.get('sector_bytes') != 512 or m.get('tied_embedding_head') != 'token_embd.weight':
         raise ValueError('wrong manifest schema')
+    variant = m.get('source_variant')
+    if variant not in (None, 'v8-tied-plus-six-down-q4'):
+        raise ValueError('unknown V8 source variant')
+    combined = variant == 'v8-tied-plus-six-down-q4'
     end = 0
     ids, found, raw = set(), {}, {}
     for x in m['extents']:
@@ -43,7 +47,7 @@ def generate(m):
             raw[key] = (o//512,v,n,cols,rows)
             continue
         if name == 'token_embd.weight':
-            layer, role, ex, total, width, band, fmt = 0,0,0,32000,768,104,2
+            layer, role, ex, total, width, band, fmt = 0,0,0,32000,768,104,1 if combined else 2
             if expert is not None: raise ValueError('head expert')
         elif name.startswith('blk.') and name.endswith('.weight'):
             parts=name.split('.')
@@ -56,7 +60,7 @@ def generate(m):
             total = 256 if role in (2,3) else 512 if role in (5,6) else 768
             width = 512 if role==7 else 768
             band=64
-            fmt=3 if role==3 else 2 if role==7 and not (layer<9 and layer%3) else 1
+            fmt=3 if role==3 else 2 if role==7 and not combined and not (layer<9 and layer%3) else 1
         else:
             continue
         rows=min(band,total-start)
@@ -130,11 +134,18 @@ static int v8_lookup(unsigned layer, enum v8_role role, unsigned expert, unsigne
  if(lo==sizeof(v8_entries)/sizeof(v8_entries[0]) || v8_entries[lo].key!=key) return -1;
  const struct v8_entry *e=&v8_entries[lo]; *out=(struct v8_band){e->sector,0,e->cols,e->rows,e->valid,e->padded,e->format}; return 0;
 }
+static inline unsigned v8_embedding_tile_bytes(unsigned format) {
+ return format==V8_Q4 ? 1184 : format==V8_Q6_HALF ? 1680 : 0;
+}
 static int v8_embedding(unsigned token,unsigned slab,struct v8_band *out,uint32_t *tile_offset,unsigned *lane) {
  if(token>=32000 || slab>=3 || !out || !tile_offset || !lane) return -1;
  unsigned start=token/104*104, within=token-start;
  if(v8_lookup(0,V8_HEAD,0,start,out)) return -1;
- *tile_offset=(slab*(out->rows/8)+within/8)*1680; *lane=within%8; return 0;
+ unsigned tile=v8_embedding_tile_bytes(out->format);
+ if(!tile || within>=out->rows) return -1;
+ uint32_t at=(slab*(out->rows/8)+within/8)*tile;
+ if(at+tile>out->valid_bytes) return -1;
+ *tile_offset=at; *lane=within%8; return 0;
 }
 #endif
 '''
