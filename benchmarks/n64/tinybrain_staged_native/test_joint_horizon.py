@@ -37,6 +37,32 @@ def stages():
 
 
 class TestHorizon(unittest.TestCase):
+    def test_generated_attention_orders_reach_every_role(self):
+        import joint_precision_v8 as reader
+        templates = Path(__file__).with_name("attention_actions.inc").read_text()
+        head = Path(__file__).with_name("joint_actions.inc").read_text()
+        base = 0x80081000
+        doc = dict(schema="tick-precision-v1",model="V6",revision=reader.REVISION,
+                   image=reader.PACKED_HASH,status="link_candidate",
+                   homes={reader.ARENA:[base,base+reader.EXTENT],
+                          reader.LANDING:[base+704,base+704+reader.CAPACITY]},
+                   actions=reader.actions_from(head,reader.ACTION_NAME))
+        for role in reader.ATTENTION_ROLES:
+            key = role+"_actions"
+            serial = reader.actions_from(templates,f"jg_{role}_serial")
+            doc[key] = serial
+            loaded = reader.bind_plan(json.loads(json.dumps(doc)),head,templates)
+            self.assertEqual(loaded.offset,704)
+            updated = reader.attention_source(templates,loaded)
+            for other in reader.ATTENTION_ROLES:
+                name = f"jg_{other}_early"
+                expected = serial if role == other else reader.actions_from(templates,name)
+                self.assertEqual(expected,reader.actions_from(updated,name))
+            doc[key] = serial[:-1]
+            with self.assertRaises(ValueError):
+                reader.bind_plan(json.loads(json.dumps(doc)),head,templates)
+            del doc[key]
+
     def test_local_trap(self):
         one,two=stages()
         local=select_horizon([one])
@@ -91,6 +117,46 @@ class TestHorizon(unittest.TestCase):
         assert b[1].event_prices["cmd2.use"].value==450
         assert len({row["wall"] for row in r.audit["rows"]})==1
 
+
+def compare_attention_hosts(*paths):
+    """Compare two selected Q/K programs against the emitted controller callbacks."""
+    import joint_precision_v8 as reader
+    templates = Path(__file__).with_name("attention_actions.inc").read_text()
+    head = Path(__file__).with_name("joint_actions.inc").read_text()
+    observations = []
+    for plan,log in zip(paths[::2], paths[1::2], strict=True):
+        selected = reader.load(plan,head,templates)
+        source = reader.attention_source(templates,selected)
+        streams = [reader.actions_from(source,f"jg_{r}_early") for r in reader.ATTENTION_ROLES]
+        ahead = sum(a[1]=="PI_JOIN_RESTORE" and b[1]=="PI_ISSUE"
+                    for rows in streams for a,b in zip(rows,rows[1:]))
+        packets = sum(len(rows)//4 for rows in streams)
+        complete,marker,faults = log.read_text().partition("COMPLETE")
+        assert marker and all(phrase in faults for phrase in
+                              ("PI fault retained","fold fault retained","STOP and cap passed"))
+        lines = complete.splitlines()
+        counts = [dict((k,int(v)) for k,v in (part.split("=") for part in row.split(",")[2:]))
+                  for row in lines if row.startswith("HOST,ATPI,")]
+        assert len(counts)==4 and not counts[0]["overlap"]
+        for phase in counts[1:]:
+            layers,remainder = divmod(phase["matrices"],len(streams))
+            assert not remainder and layers>0
+            assert phase["overlap"]==layers*ahead
+            assert all(phase[k]==layers*packets for k in ("pi","join","use","release"))
+        ordered = tuple(tuple(row for row in lines if row.startswith(tag+","))
+                        for tag in ("SD","PI","DST","USE","HOME"))
+        assert all(ordered) and all(int(row.split(",")[-1])==selected.offset for row in ordered[-1])
+        observations.append((ordered,counts[1]["overlap"]))
+    (left,a),(right,b) = observations
+    assert left==right and a!=b
+    print("matched SD, PI, destinations, uses, second buffer",tuple(map(len,left)),
+          "early PI per warm step",a,b)
+
+
 if __name__=="__main__":
-    unittest.main(verbosity=2)
+    import sys
+    if sys.argv[1:2]==["--compare-hosts"]:
+        compare_attention_hosts(*map(Path,sys.argv[2:]))
+    else:
+        unittest.main(verbosity=2)
 # Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79.1

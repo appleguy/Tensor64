@@ -16,6 +16,7 @@ MAX_OFFSET = 0x840
 EXTENT = CAPACITY + MAX_OFFSET
 ACTION_NAME = "jg_head_two"
 OPCODES = {"PI_ISSUE", "PI_JOIN_RESTORE", "USE", "RELEASE"}
+ATTENTION_ROLES = ("q", "k", "v", "o")
 
 
 def stream(source, name):
@@ -45,6 +46,7 @@ class Precision:
     landing: tuple
     actions: tuple
     q_actions: tuple
+    other_actions: tuple = ()
 
     @property
     def offset(self):
@@ -52,7 +54,10 @@ class Precision:
 
 
 def load(path, source, attention):
-    doc = json.loads(path.read_text())
+    return bind_plan(json.loads(path.read_text()),source,attention)
+
+
+def bind_plan(doc, source, attention):
     identity = doc.get("schema"),doc.get("model"),doc.get("image"),doc.get("status")
     if identity!=("tick-precision-v1","V6",PACKED_HASH,"link_candidate") or doc.get("revision")!=REVISION:
         raise ValueError("precision candidate must bind the V6 release and deployed packed image")
@@ -67,16 +72,27 @@ def load(path, source, attention):
             (base^ (end-1))>>20==0):
         raise ValueError("precision landing exceeds the aligned same-bank envelope")
     unsupported = set(doc) - {"schema","model","revision","image","status","candidate",
-                              "q4","q8","homes","actions","q_actions"}
+                              "q4","q8","homes","actions"}
+    unsupported -= {role+"_actions" for role in ATTENTION_ROLES}
     if unsupported:
         raise ValueError("unsupported precision fields: " + ", ".join(sorted(unsupported)))
     rows = warm_rows(doc["actions"],source,ACTION_NAME)
-    q = ()
-    if "q_actions" in doc:
-        if attention is None:
-            raise ValueError("warm Q plan requires the early-attention table binding")
-        q = warm_rows(doc["q_actions"],attention,"jg_q_early")
-    return Precision((base,end),(start,stop),rows,q)
+    overrides = {}
+    for role in ATTENTION_ROLES:
+        key = role+"_actions"
+        if key in doc:
+            if attention is None:
+                raise ValueError(f"warm {role.upper()} plan requires the early-attention table binding")
+            overrides[role] = warm_rows(doc[key],attention,f"jg_{role}_early")
+    q = overrides.pop("q", ())
+    return Precision((base,end),(start,stop),rows,q,tuple(overrides.items()))
+
+
+def attention_source(source, plan):
+    """Only replace roles explicitly priced by the planner."""
+    for role, rows in (("q",plan.q_actions), *plan.other_actions):
+        source = action_source(source,rows,f"jg_{role}_early")
+    return source
 
 
 def warm_rows(raw, source, name):

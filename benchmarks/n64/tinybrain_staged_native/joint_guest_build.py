@@ -219,7 +219,7 @@ def main():
             import joint_attention_v8 as attention
             actions = args.attention_actions.read_text()
             if precision_mode and position:
-                actions = precision.action_source(actions,position.q_actions,"jg_q_early")
+                actions = precision.attention_source(actions,position)
             base_attention = adapt
             def adapt(unit, data):
                 return attention.apply(unit, base_attention(unit, data), actions, args.attention_arm)

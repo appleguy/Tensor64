@@ -5,6 +5,18 @@ static struct tb_pk_sp packed_sp;
 static struct { unsigned q6_down,q4_down,down_jobs,attn,attn_jobs,drains; } measured;
 static unsigned band_use, matrix_first, matrix_packets, now_role, now_layer;
 static bool fail_fold;
+/* A plan can serialize one role or even one edge while other roles overlap. */
+static bool expects_successor(unsigned role, unsigned request)
+{
+    const __typeof__(**jva_actions) *stream=&jva_actions[role][jva_early];
+    for (size_t i=0;i+1<stream->length;i++) {
+        const struct jg_action *a=&stream->rows[i];
+        if (a->request==request && a->opcode==JG_PI_JOIN_RESTORE)
+            return a[1].opcode==JG_PI_ISSUE;
+    }
+    assert(false);
+    return false;
+}
 static unsigned down_type(unsigned layer) { (void)layer; return 0; }
 static int fail(const char *why) { (void)why; return -1; }
 static const void *jv_fetch_down(unsigned l,unsigned e,unsigned r,unsigned c,unsigned f)
@@ -38,7 +50,7 @@ bool tb_pk_project(struct tb_pk_sp *sp,const struct tb_pk_input *in,const void *
     assert(rows==64 && n==(now_role==V8_ATTN_V ? 52224u : 28416u));
     assert(((const uint8_t *)packet)[127]==pattern((rq_lba[band_use]-V8C_FIRST)*512+127));
     if (rh.phase>1) {
-        bool early=jva_early && index+1<matrix_packets;
+        bool early=expects_successor(jva_role,index);
         assert(jv.kind==JV_ATTN && jv.wanted==index && jv.payload==packet && jv.pull);
         assert(packet==jv_ram(index&1u) && v8c_hp_pending()==early);
         assert(early ? (v8c_hp.ram!=packet && tuple==V8C_PWD0 &&

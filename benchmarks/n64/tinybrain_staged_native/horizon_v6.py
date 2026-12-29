@@ -113,6 +113,55 @@ def put(path,value):
             f.write(value)
 
 
+def guest_plan(nm, head_rows, result):
+    """Lower the chosen layout and every modeled attention role as one decision."""
+    from joint_precision_v8 import ATTENTION_ROLES
+    primary, secondary = result.state.layout
+    arena = nm["jp_landing_arena"]
+    size = nm["hp_second"][1] - nm["hp_second"][0]
+    if (primary != (nm["buffer"][0], nm["buffer"][0]+size) or
+            not arena[0] <= secondary[0] < secondary[1] <= arena[1] or
+            secondary[1]-secondary[0] != size):
+        raise ValueError("attention schedule requires the original linked landings")
+    chosen = result.audit["rows"][result.audit["index"]]
+    doc = dict(schema="tick-precision-v1", model="V6", revision=pv.REVISION,
+               image=v.PACKED_HASH, q4=pv.Q4, q8=pv.BLOB, status="link_candidate",
+               candidate=chosen["label"], homes=dict(jp_landing_arena=arena,hp_second=secondary),
+               actions=head_rows)
+    for wave,plan,detail in result.waves:
+        role, = {r.band.role for r in wave.requests}
+        key = role+"_actions"
+        if role not in ATTENTION_ROLES or key in doc:
+            raise ValueError("guest supports one shared warm schedule per attention role")
+        if tuple(wave.grants["rdram"].windows) != result.state.layout or j.emit(wave,plan) != detail["actions"]:
+            raise ValueError("attention order or landing changed after planning")
+        doc[key] = detail["actions"]
+    return doc
+
+
+def select_attention(timed,link,lane,out,*,dirty=0,conflict=None):
+    """Search the linked arena at the alignment of this guest. Emit a build input."""
+    nm = pv.link(link)
+    lo,hi = nm["jp_landing_arena"]
+    start,stop = nm["hp_second"]
+    if start != lo:
+        raise ValueError("supply a zero-offset scout link")
+    offsets = range(0, hi-lo-(stop-start)+1, 64)
+    stages = attention_stages(timed,lane,nm,offsets=offsets,dirty=dirty)
+    if conflict is not None:
+        stages = tuple(replace(s,precision=replace(s.precision,
+                      prices={**s.precision.prices,"PI_SP_conflict":conflict})) for s in stages)
+    result = select_horizon(stages,limit=len(offsets)*(1<<len(stages)))
+    head = v.head(observed(timed),2)
+    head = replace(head,grants={**head.grants,"rdram":result.waves[0][0].grants["rdram"]})
+    doc = guest_plan(nm,j.emit(head,j.plan(head,refine=False)[0]),result)
+    put(out,json.dumps(doc))
+    decision = result.audit["rows"][result.audit["index"]]
+    print("attention", len(result.audit["rows"]), result.audit["status"],
+          "truncated",result.audit["truncated"],decision)
+    return result
+
+
 def emit(timed,link,lane,out):
     cfg=json.loads((lane/"precision_config.json").read_text())
     nm=pv.link(link)
@@ -153,5 +202,14 @@ def emit(timed,link,lane,out):
 
 
 if __name__=="__main__":
-    emit(*map(Path,sys.argv[1:]))
+    if sys.argv[1:2]==["--select-attention"]:
+        import argparse
+        p=argparse.ArgumentParser(description=select_attention.__doc__)
+        for name in ("timed","link","lane","out"):
+            p.add_argument(name,type=Path)
+        p.add_argument("--dirty",type=int,default=0)
+        p.add_argument("--conflict",type=int)
+        select_attention(**vars(p.parse_args(sys.argv[2:])))
+    else:
+        emit(*map(Path,sys.argv[1:]))
 # Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79.1

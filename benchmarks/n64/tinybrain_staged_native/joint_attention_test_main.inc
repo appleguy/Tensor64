@@ -33,7 +33,7 @@ int main(void)
     status=setjmp(retained);
     if (!status) { layer(0); assert(false); }
     assert(status==232 && jv.kind==JV_ATTN && jv.pull && jv.payload==decoder &&
-           rq.visited==1 && v8c_hp_pending()==(bool)jva_early && lock && !controller.quiesced);
+           rq.visited==1 && v8c_hp_pending()==expects_successor(0,0) && lock && !controller.quiesced);
     assert(!MR_SP_JOINED);
     puts("fold fault retained consumer and any submitted successor");
 
