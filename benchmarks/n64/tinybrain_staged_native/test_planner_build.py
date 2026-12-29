@@ -95,6 +95,9 @@ class DevelopmentTest(unittest.TestCase):
             self.assertIn(f"T64_SEED={entry.DEFAULT}", command)
             self.assertIn("T64_ROUTE_CPU=paired", command)
             self.assertIn("T64_HEAD_STRIP=auto", command)
+            self.assertIn("T64_SCOUT_OUTPUT=1", command)
+            self.assertIn("T64_CART_POLICY=solve", command)
+            self.assertIn(f"T64_SCOUT_PAGES={entry.DEFAULT.with_name('tinybrain-search.json')}", command)
             self.assertIn("T64_OUTPUT=/sdk/example", command)
 
     def test_router_override_and_diagnostic_are_not_automatically_paired(self):

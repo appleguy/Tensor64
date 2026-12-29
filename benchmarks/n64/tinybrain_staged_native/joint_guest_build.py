@@ -133,6 +133,7 @@ def options(parser):
     parser.add_argument("--scout-handoffs", action="store_true",
                         help="size the cross-matrix controller before selecting its rows")
     parser.add_argument("--scout-output", action="store_true")
+    parser.add_argument("--scout-pages", type=Path, help="size controller with the search domain")
     parser.add_argument("--imem-plan", type=Path,
                         help="lower the joint planner's checked linked program visits")
     parser.add_argument("--token-waves", type=Path,
@@ -391,9 +392,14 @@ def main(*, source_passes=(), link_checks=()):
                 controller = split.controller(controller)
             schedule = json.loads(args.whole_schedule.read_text()) if args.whole_schedule else {}
             addresses = schedule.get("rolling_pages")
-            if args.mixed_link_scout and os.environ.get("T64_SCOUT_PAGES") == "1":
+            domain = schedule.get("rolling_domain", {})
+            if args.scout_pages:
+                if not args.mixed_link_scout:
+                    parser.error("page sizing requires a scout")
+                from cart_pages_v6 import bounds
+                domain = bounds(json.loads(args.scout_pages.read_text())["rolling_domain"])
                 addresses = [a+4 for a,b in roll.check_cart(controller,cfg["placement"])[0]]
-            controller, pages, descriptors = roll.lower_pages(controller, cfg["placement"], addresses)
+            controller, pages, descriptors = roll.lower_pages(controller, cfg["placement"], addresses, **domain)
             print("LIST PI link candidates", (pages, descriptors))
             if args.whole_schedule:
                 import joint_whole_schedule as whole

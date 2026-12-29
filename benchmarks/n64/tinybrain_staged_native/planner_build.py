@@ -128,8 +128,12 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if (spec.get("whole_token_seconds") and link and route_cpu == "paired" and
             ring_issue is None and audit.get("ring_issue") == "lookahead"):
         from token_search_v6 import lower
+        # The sized link must include exactly the controller families we
+        # offer here. Old or explicitly supplied links retain their ABI.
+        cart_policy = os.environ.get("T64_CART_POLICY") if observe else None
+        mode = "attention" if os.environ.get("T64_SCOUT_OUTPUT") == "1" else "solve"
         lower(config,bundle,inputs,paths["timed"],audit,seconds=spec["whole_token_seconds"],
-              handoffs="solve" if observe else None)
+              handoffs=mode if observe else None,cart_policy=cart_policy)
         options(bundle)
         (out / "search.json").write_text(json.dumps(audit,indent=2)+"\n")
     elif observe and route_cpu == "paired":
@@ -401,6 +405,8 @@ def development_command(args):
             command.append(f"T64_{name}={int(value)}")
     if proposed_router(args) == "paired":
         command.extend(["T64_ROUTE_CPU=paired", "T64_HEAD_STRIP=auto"])
+        command.extend(["T64_SCOUT_OUTPUT=1","T64_CART_POLICY=solve",
+                        f"T64_SCOUT_PAGES={DEFAULT.with_name('tinybrain-search.json')}"])
     return command
 
 
@@ -494,6 +500,8 @@ def main():
                 flags.append("--scout-handoffs")
             if os.environ.get("T64_SCOUT_OUTPUT") == "1":
                 flags.append("--scout-output")
+            if os.environ.get("T64_SCOUT_PAGES"):
+                flags += ["--scout-pages",os.environ["T64_SCOUT_PAGES"]]
             strip = document.get('scout_head_strip') if args.head_strip == 'auto' else args.head_strip
             if strip:
                 flags += ['--scout-head-strip', strip]

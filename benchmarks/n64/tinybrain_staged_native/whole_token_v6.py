@@ -80,7 +80,7 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
     if rolling is not None:
         from cart_pages_v6 import page_spans, placement, bind_wave
         plan = placement(bundle.parent/files["placement"], description=inp.description)
-        windows = page_spans(plan,rolling)
+        windows = page_spans(plan,rolling,schedule.get("rolling_domain"))
         for key,g in groups.items():
             if key.endswith(".bypass") and any(
                     g["requests"][i]["cart"] != rolling[page]

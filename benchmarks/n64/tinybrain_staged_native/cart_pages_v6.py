@@ -3,6 +3,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from codesign.tick_e2e.cart_pending import score_pending
+from codesign.tick_e2e.cart_candidates import PageShape, rank_layouts
 from joint_ring_v8 import lower_pages
 from joint_placement_v8 import load as placement
 
@@ -11,10 +12,14 @@ def bank(address):
     return (address >> 24) & 3
 
 
-def page_spans(plan, pages):
+def bounds(spec):
+    return {key:spec[key] for key in ("grants","reservations")}
+
+
+def page_spans(plan, pages, domain=None):
     """Prove guard containment, static exclusions and controller compatibility."""
     controller = Path(__file__).resolve().parent.parent/"tinybrain"/"v8_image_c_roll.h"
-    _, guarded, _ = lower_pages(controller.read_text(), plan, pages)
+    _, guarded, _ = lower_pages(controller.read_text(), plan, pages, **(domain or {}))
     windows = tuple((lo+4, hi-4) for lo,hi in guarded)
     if any(bank(lo) != bank(hi-1) for lo,hi in windows):
         raise ValueError("rolling page crosses a bank")
@@ -38,20 +43,23 @@ def domains(policy, spec, schedule, token, waves, choices, initial, path, descri
     """Cross feasible RAM layouts with eligible controller mappings."""
     if policy not in ("control","solve"):
         raise ValueError("unknown cart selection")
-    candidates = tuple(tuple(row) for row in spec["rolling_page_layouts"])
-    incumbent = tuple(schedule.get("rolling_pages",candidates[0]))
-    if incumbent not in candidates:
-        raise ValueError("unrecognized rolling incumbent")
-    if policy == "control":
-        candidates = (incumbent,)
     order = [f"experts.{p.transfers[0].band.layer}.bypass"
              for name,p,_ in token.streams if waves[name].ring]
     groups = {g["id"]:g for g in schedule["groups"]}
     plan = placement(path,description=description)
-    windows, scores = {}, {}
-    for pages in candidates:
-        windows[pages] = page_spans(plan,pages)
-        scores[pages] = score_pending((groups[name] for name in order),pages,bank)
+    domain = spec["rolling_domain"]
+    shape = PageShape(**domain["shape"])
+    stock = page_spans(plan,None)
+    incumbent = tuple(schedule.get("rolling_pages",[a for a,b in stock]))
+    if (domain["bank_bytes"] != 1 << 24 or shape.guard_before != 4 or shape.guard_after != 4
+            or shape.alignment != 2048 or any(hi-lo != shape.payload_bytes for lo,hi in stock)):
+        raise ValueError("image and planner disagree on rolling geometry")
+    excluded = [*domain["reservations"], *(s.allocation for s in plan.slots)]
+    ranked = rank_layouts((groups[name] for name in order), free=domain["grants"],
+                          excluded=excluded, shapes=(shape,)*len(stock), bank_for=bank,
+                          original=incumbent, bank_bytes=domain["bank_bytes"])
+    scores = {r.pages:r.score for r in ranked.layouts if policy == "solve" or r.pages == incumbent}
+    windows = {pages:page_spans(plan,pages,bounds(domain)) for pages in scores}
     # A bank match is exposure, not a measured delay. Rank it only after
     # modeled time and the previously calibrated RAM placement preference.
     costs = sorted({(l.penalty,s.tie_break) for l in choices for s in scores.values()})
@@ -60,8 +68,8 @@ def domains(policy, spec, schedule, token, waves, choices, initial, path, descri
         rank = costs.index((layout.penalty,scores[pages].tie_break))
         return replace(layout,penalty=rank,rolling=pages)
 
-    domain = tuple(option(l,p) for l in choices for p in candidates)
-    return domain,option(initial,incumbent),windows,scores,order
+    combined = tuple(option(l,p) for l in choices for p in scores)
+    return combined,option(initial,incumbent),windows,scores,order,ranked.complete
 
 
 def bind_groups(groups, pages, order, expected):

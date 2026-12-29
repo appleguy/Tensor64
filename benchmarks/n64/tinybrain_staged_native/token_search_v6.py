@@ -151,7 +151,7 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_pol
     layouts,initial = homes(dense)
     if cart_policy:
         import cart_pages_v6 as cart
-        layouts,initial,windows,scores,order = cart.domains(
+        layouts,initial,windows,scores,order,complete = cart.domains(
             cart_policy,json.loads(config.read_text()),schedule,token,waves,layouts,initial,
             bundle.parent/files["placement"], json.loads((bundle.parent/files["model-description"]).read_text()))
     available = opportunities(token,dense) if handoffs in ("solve","attention","attention-control") else {}
@@ -170,7 +170,7 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_pol
     result = runner(_solve,offered,edges,layouts,initial,seconds,cuts,trial)
     if cart_policy:
         pages = tuple(result["rolling_pages"])
-        result.update(cart_score=asdict(scores[pages]),cart_order=order,
+        result.update(cart_score=asdict(scores[pages]),cart_order=order,bank_patterns_complete=complete,
                       cart_alternatives=[dict(pages=p,**asdict(s)) for p,s in scores.items()])
     if handoffs:
         result["handoffs"] = [available[name] for name in result["opened"]]
@@ -285,13 +285,14 @@ def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=N
     old = {k:groups[k]["actions"] for k in masks}
     compile_credit(inputs,layout,calibrated(timed)[1],groups,depth,early_masks=masks)
     if cart_policy:
-        from cart_pages_v6 import bind_groups
+        from cart_pages_v6 import bind_groups, bounds
         whole["rolling_pages"] = report["rolling_pages"]
+        whole["rolling_domain"] = bounds(json.loads(config.read_text())["rolling_domain"])
         bind_groups(groups,report["rolling_pages"],report["cart_order"],report["cart_score"])
     policy["groups"] = [groups[g["id"]] if g["id"] in masks else g for g in policy["groups"]]
     controller = Path(__file__).resolve().parent.parent/"tinybrain"/"v8_image_c_roll.h"
     _, cart,_ = lower_pages(controller.read_text(),placement(paths["placement"],description=inputs.description),
-                           whole.get("rolling_pages"))
+                           whole.get("rolling_pages"), **whole.get("rolling_domain",{}))
     _,document,_,_ = joint_whole_schedule.load(whole,mixed,inputs.description,cart)
     report["changed"] = [k for k in masks if old[k] != groups[k]["actions"]]
     if out is not None:
