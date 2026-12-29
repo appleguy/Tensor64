@@ -1,0 +1,104 @@
+"""Link the joint action consumer through the existing ordinary V8 build chain."""
+
+import argparse
+from functools import partial
+from pathlib import Path
+import subprocess
+
+import head_pi_resident_build as head
+from resident_frequency_build import edit
+
+build = head.build
+HERE = Path(__file__).resolve().parent
+TARGET = "tinybrain_joint_guest"
+
+
+def variant(unit, data, *, abi, actions, grants, **cfg):
+    data = head.variant(unit, data, **cfg)
+    if unit.name == "tinybrain.c":
+        data = edit(data, "extern void da_begin(unsigned,unsigned,unsigned,unsigned,const void *);\n"
+                    "extern void da_release(void);", """extern const void *jv_down(unsigned,unsigned,unsigned,unsigned,unsigned,
+    const void *(*)(unsigned,unsigned,unsigned,unsigned,unsigned));
+extern void jv_down_release(void);
+static const void *jv_fetch_down(unsigned layer,unsigned expert,unsigned row,unsigned cols,unsigned format)
+{
+    return fetch_projection(layer,V8_DOWN,expert,row,64,cols,format);
+}""")
+        data = edit(data, """        const void *packet=fetch_projection(layer,role,expert_id,row,64,cols,format);
+        if (!packet) goto fault;
+        if (down) da_begin(layer,expert_id,row,bytes,packet);""", """        const void *packet=down ? jv_down(layer,expert_id,row,cols,format,jv_fetch_down) :
+            fetch_projection(layer,role,expert_id,row,64,cols,format);
+        if (!packet) goto fault;""")
+        return edit(data, "            da_release();", "            jv_down_release();")
+    if unit.name != "native.c":
+        return data
+
+    # Keep the ordinary backend and all upstream build transforms.
+    data = edit(data, "#define DA_MODE 1u\n" + head.down.STATE + "\n", "")
+    first = data.index("    if (da_landing || (da_pending")
+    end = data.index("    hp_abort();", first)
+    data = data[:first]+data[end:]
+    first = data.index("        if ((owner!=(da_pending ? 7u : 5u))")
+    end = data.index("        /* The split charges", first)
+    data = data[:first]+"""        if ((owner!=5 && owner!=7) || head!=3 || hit || source!=V8C_CART)
+            v8c_retain(c,232);
+        if (v8c_ahead_join(c,lba,sectors)) v8c_retain(c,232);
+"""+data[end:]
+    data = edit(data, "    hp_abort();\n    v8c_hp_finish(c);\n    if (da_landing || da_pending) v8c_retain(c,180);",
+                "    jv_finish();\n    v8c_hp_finish(c);")
+    data = edit(data, "void hp_abort(void);\nstatic inline", "void hp_abort(void), jv_finish(void);\nstatic inline")
+    first = data.index("#define AA_TAG ")
+    end = data.index("extern enum v8x_result __real_v8x_execute(", first)
+    data = data[:first]+"""static const struct v8x_callbacks *aa_original;
+static bool aa_read(void *,const struct v8x_batch *,const struct v8x_op *,const void **);
+static bool aa_release(void *,const struct v8x_op *);
+"""+data[end:]
+    data = data.replace("    if (aa_landing || aa_next_op || v8c_ahead_pending()) v8c_retain(&controller,180);",
+                        "    jv_finish();")
+    data = edit(data, "    if (da_landing || da_pending) v8c_retain(&controller,180);\n", "")
+    first = data.index("#define HP_MODE ")
+    end = data.index("static void report_ops(", first)
+    consumer = (HERE/"joint_guest_consumer.h").read_text().replace('#include "joint_guest.h"', abi)
+    runtime = (HERE/"joint_guest_v8.inc").read_text()
+    runtime = edit(runtime, "static const struct v8x_callbacks *aa_original;\n", "")
+    adapter = f"#define JV_HEAD_RAM {grants}u\n" + cfg["head_policy"] + cfg["down_policy"]
+    data = data[:first]+consumer+"\n"+actions+"\n"+adapter+"\n"+runtime+"\n"+data[end:]
+    data = edit(data, "        aa_report(end-1);\n        da_report(end-1);\n        hp_report(end-1);",
+                "        jv_report(end-1);")
+    return (data.replace("TBPH,", "TBJG,").replace('"TBPH"', '"TBJG"')
+            .replace('"tbph28"', '"tbjg28"')
+            .replace('"tinybrain_head_pi_active"', f'"{TARGET}"'))
+
+
+def configuration(args):
+    args.head_mode = "active"
+    return dict(head.configuration(args), abi=args.abi.read_text(), actions=args.actions.read_text(),
+                grants=args.head_grants)
+
+
+def options(parser):
+    head.options(parser)
+    parser.add_argument("--abi", type=Path, required=True)
+    parser.add_argument("--actions", type=Path, required=True)
+    parser.add_argument("--head-grants", type=int, choices=(1, 2), required=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    options(parser)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    if args.output.parent != Path(head.down.ahead.BASE):
+        parser.error("build requires a fresh --output directly under " + head.down.ahead.BASE)
+    try:
+        adapt = partial(variant, **configuration(args))
+        build.MAC, build.NAME = str(args.output), TARGET
+        build.build(mixed=True, adapt=adapt)
+    except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"joint guest: {error}")
+
+
+if __name__=="__main__":
+    main()
+
+# Author · packed-lowering · Codex GPT-6 · 01a2c091-1523-7861-bdc8-8104ecd2c174 · trial-r79
