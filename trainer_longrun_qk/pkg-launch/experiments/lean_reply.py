@@ -1,0 +1,221 @@
+"""One answer-only pass on screened short English turns from a lean checkpoint."""
+import argparse
+import json
+import math
+from pathlib import Path
+import random
+import subprocess
+import time
+from types import ModuleType
+
+import torch
+from torch.nn import functional as F
+from tokenizers import Tokenizer
+
+
+LEAN = "1ed32118b9609919ac32f73a338e3c21ea1f06da766ad4b285b71d3b755c9fbe"
+BATCH = 8
+SEED = 181218
+PEAK_LR = 0.00016
+
+
+def fd(n):
+    return Path(f"/dev/fd/{n}")
+
+
+def digest(data):
+    return subprocess.check_output(["zhash", "-"], input=data).decode().split()[0]
+
+
+def collate(turns):
+    """Each (prompt, reply) includes EOS in the reply, never in the inputs."""
+    width = max(len(p) + len(r) - 1 for p, r in turns)
+    if width >= 128:
+        raise ValueError("Turn exceeds 128 positions")
+    x = torch.zeros((len(turns), width), dtype=torch.long)
+    y = torch.full_like(x, -100)
+    for i, (prompt, reply) in enumerate(turns):
+        if (not prompt or len(reply) < 2 or reply[-1] != 1
+                or any(not 2 <= t < 16384 for t in prompt + reply[:-1])):
+            raise ValueError("Expected a complete Pyra turn")
+        n = len(prompt) + len(reply) - 1
+        x[i, :n] = torch.tensor(prompt + reply[:-1])
+        y[i, len(prompt)-1:n] = torch.tensor(reply)
+    return x, y
+
+
+def batches(turns):
+    # Similar lengths minimize padding in the unmasked router balance term.
+    order = sorted(turns, key=lambda pair: len(pair[0]) + len(pair[1]))
+    groups = [order[i:i+BATCH] for i in range(0, len(order), BATCH)]
+    random.Random(SEED).shuffle(groups)
+    return [collate(group) for group in groups]
+
+
+def update(net, optimizer, x, y, step, count):
+    warm = min(16, count)
+    progress = max(0, step - warm) / max(1, count - warm)
+    lr = PEAK_LR * min(1, step / warm) * (.55 + .45 * math.cos(math.pi * progress))
+    optimizer.param_groups[0]["lr"] = lr
+    optimizer.zero_grad(set_to_none=True)
+    with torch.autocast("cuda", dtype=torch.bfloat16, enabled=x.is_cuda):
+        logits, aux, _ = net(x)
+        loss = F.cross_entropy(logits.flatten(0, 1), y.flatten(), ignore_index=-100)
+        total = loss + .01 * aux
+    total.backward()
+    norm = torch.nn.utils.clip_grad_norm_(net.parameters(), 1., error_if_nonfinite=True)
+    optimizer.step()
+    return torch.stack([loss.detach(), aux.detach(), norm])
+
+
+def fit(net, train):
+    net.train()
+    optimizer = torch.optim.AdamW(net.parameters(), lr=PEAK_LR, betas=(.9, .95),
+                                  weight_decay=.1, fused=True)
+    torch.cuda.reset_peak_memory_stats()
+    torch.cuda.synchronize()
+    start = time.monotonic()
+    logs = []
+    for step, (x, y) in enumerate(train, 1):
+        logs.append(update(net, optimizer, x.cuda(), y.cuda(), step, len(train)))
+        if step % 128 == 0 or step == len(train):
+            print("step", step, logs[-1].tolist(), flush=True)
+    torch.cuda.synchronize()
+    elapsed = time.monotonic() - start
+    net.eval()
+    return optimizer, dict(seconds=elapsed, peak_allocated=torch.cuda.max_memory_allocated(),
+                           step_ce_aux_norm=torch.stack(logs).tolist())
+
+
+QA2 = "daed17fa507f2d51a5e22896d3a863991f2f6a45fecf63504115f0aa7c5bf4c4"
+ASSOC = "32b9ddfd915dcf73cdfebb48812e4cc22239f2f5a2413cbd0d17769eeed2ca63"
+SUPPLIED = "6645a7c96288c4ef1926860716c7dfaca76ab5b4c5b5bf1e3635ef5cf9cd93d1"
+
+
+def encode_turn(tokenizer, prompt, reply):
+    prefix = tokenizer.encode(prompt, add_special_tokens=False).ids
+    ids = tokenizer.encode(prompt + reply, add_special_tokens=False).ids
+    if ids[:len(prefix)] != prefix:
+        raise ValueError("Pyra token crosses answer boundary")
+    return prefix, ids[len(prefix):] + [1]
+
+
+def training_data(tokenizer, raw):
+    if digest(raw) != QA2:
+        raise ValueError("Expected screened QA2 stream")
+    turns = [encode_turn(tokenizer, **json.loads(line)) for line in raw.splitlines()]
+    targets = sum(len(r) for p, r in turns)
+    if (len(turns), targets) != (8261, 379141):
+        raise ValueError("Unexpected turn or reply count")
+    train = batches(turns)
+    recipe = dict(stream=QA2, turns=len(turns), targets=targets, updates=len(train),
+                  batch_size=BATCH, seed=SEED, peak_lr=PEAK_LR, warmup=16,
+                  schedule="cosine-to-10pct", optimizer="fresh-adamw", betas=[.9, .95],
+                  weight_decay=.1, clip=1., balance=.01, context=128, passes=1,
+                  labels="answer-and-eos", router_padding=sum(x.numel() for x, _ in train)
+                  - sum(len(p) + len(r) - 1 for p, r in turns))
+    return train, recipe
+
+
+def bind_facts(scorer):
+    import csv
+    import io
+    assoc = scorer.pinned_module(fd(13), "haidass_association", ASSOC)
+    measure = assoc.module(fd(14), "fact_assignment", assoc.MEASURE)
+    raw = assoc.checked(fd(15).read_bytes(), measure.FACTS_SHA)
+    facts = list(csv.DictReader(io.StringIO(raw.decode(), newline=""), delimiter="\t"))
+    lean = assoc.module(fd(16), "lean_association", SUPPLIED)
+
+    class Reader(assoc.Reader):
+        first_line = lean.first_line
+
+    @torch.no_grad()
+    def evaluate(net, tokenizer, arm, checkpoint, source):
+        reader = Reader(net, tokenizer, False)
+        bare = assoc.score(reader, measure, facts)
+        row = dict(checkpoint=str(checkpoint), source_identity=source, bare=bare,
+                   summary={"bare." + k: v for k, v in assoc.summarize(bare).items()})
+        for kind in ("statement", "extract"):
+            items, summary = lean.supplied(reader, assoc, measure, facts, extract=kind == "extract")
+            row[kind] = items
+            row["summary"].update({kind + "." + k: v for k, v in summary.items()})
+        return dict(arms={arm: row}, pyra=assoc.PYRA, measure=assoc.MEASURE, facts=measure.FACTS_SHA,
+                    pairs=len(measure.PAIRS), total_limit=128, precision="BF16, FP32 log-softmax")
+    return evaluate
+
+
+def write(path, report):
+    with path.open("x") as out:
+        json.dump(report, out, ensure_ascii=False, allow_nan=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", required=True, choices=("flux", "wrx80"))
+    parser.add_argument("--arm", required=True, choices=("haidass", "h12kv4"))
+    parser.add_argument("--checkpoint", required=True, type=Path)
+    parser.add_argument("--root", required=True, type=Path)
+    parser.add_argument("--preflight", action="store_true")
+    args = parser.parse_args()
+    if args.root.exists():
+        parser.error("A separate unused child directory is required")
+    raw = fd(10).read_bytes()
+    if digest(raw) != LEAN:
+        raise ValueError("Wrong lean checkpoint evaluator")
+    lean = ModuleType("lean_broad64")
+    exec(compile(raw, "lean_broad64.py", "exec"), lean.__dict__)
+    if (args.host, args.arm) not in lean.PARENTS:
+        parser.error("No matched parent")
+    scorer = lean.scorer_module(fd(3))
+    base = scorer.pinned_module(fd(7), "t1_broad64_eval", scorer.BASE)
+    ref = scorer.pinned_module(fd(4), "recurrent_moe", scorer.MODEL)
+    pilot = scorer.pinned_module(fd(5), "recurrent_pilot", scorer.PILOT)
+    tok = Tokenizer.from_str(base.checked(fd(11).read_bytes(), base.PYRA).decode())
+    prompts = base.render(fd(9).read_bytes(), tok)
+    reference = json.loads(base.checked(fd(6).read_bytes(), lean.CONTINUATION))["common"]
+    held = torch.frombuffer(bytearray(base.checked(fd(8).read_bytes(), lean.HELD)),
+                            dtype=torch.int32).reshape(3, 32, 2048)
+    facts = bind_facts(scorer)
+    train, recipe = training_data(tok, fd(12).read_bytes())
+    report = args.checkpoint.with_name("result.json").read_bytes()
+    state = torch.load(args.checkpoint, map_location="cpu", weights_only=True, mmap=True)
+    _, (cfg,) = lean.pair_layouts(ref, args.host, args.arm, 16384)
+    identity = lean.continuation_identity(state, cfg, args.host, args.arm, json.loads(report), reference)
+    with torch.device("meta" if args.preflight else "cpu"):
+        net = scorer.model_for_scoring(ref, cfg, False)
+    net.load_state_dict(state["model"], strict=True, assign=args.preflight)
+    net.head.weight = net.embed.weight
+    del state
+    metadata = dict(host=args.host, arm=args.arm, parent=str(args.checkpoint),
+                    parent_result=digest(report), parent_step=16384, adaptation=recipe)
+    print(json.dumps(metadata), flush=True)
+    if args.preflight:
+        return
+
+    args.root.mkdir()
+    torch.manual_seed(SEED)
+    net.cuda()
+    net.head.weight = net.embed.weight
+    optimizer, timing = fit(net, train)
+    child = args.root / "reply.pt"
+    torch.save(dict(model=net.state_dict(), optimizer=optimizer.state_dict(),
+                    parent_identity=identity, **metadata), child)
+    del optimizer
+    held_scores = pilot.evaluate(net, held.cuda(), 128, cfg.top)
+    net.eval()
+    write(args.root / "result.json", dict(**metadata, held=held_scores, **timing))
+    start = time.monotonic()
+    records = scorer.score(torch, base, net, tok, prompts, False, "cuda:0")
+    checkpoint = dict(identity, step=16384, path=str(child), arm=args.arm,
+                      reply_updates=len(train), parent_result=metadata["parent_result"])
+    write(args.root / "broad64.json",
+          dict(checkpoint=checkpoint, adaptation=recipe, panel_sha256=base.PROMPTS,
+               tokenizer_sha256=base.PYRA, precision="bf16", generated=len(records),
+               context=base.CONTEXT, policy="greedy-eos-or-lf-after-content",
+               decode_seconds=time.monotonic() - start, records=records))
+    scores = facts(net, tok, args.arm, child, digest((args.root / "result.json").read_bytes()))
+    write(args.root / "transfer.json", dict(**scores, **metadata))
+
+
+if __name__ == "__main__":
+    main()
