@@ -4,7 +4,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from .t1_shape_placement import describe, evaluate, pins, solve
+from .t1_shape_placement import describe, evaluate, pins, solve, score_disjoint
 from .t1_cached_traffic import declared_fanout
 from .t1_traffic import EXPERTS, LAYERS, TOP_K
 
@@ -233,5 +233,42 @@ int main(void) {
         result = evaluate(t, BINDING, GRANT, control())["planned"]
         self.assertEqual((result["decode_steps"], result["peak_sd"], result["hits"]), (0, 0, 0))
         self.assertEqual(result["prefill_sd"], result["expert_pi"])
+
+    def test_resident_dense_bands_do_not_consume_candidate_budget(self):
+        # More than 16 expert-sized objects overlap the dense reservations.
+        # Every legal remainder must still be considered with the default budget.
+        t = trace()
+        t["candidate_layout"]["head"] = [
+            dict(row_start=0, rows=64, count=128, padded_bytes=28672,
+                 valid_bytes=28416, cols=768)]
+        pools = dict(head=[0x14000000, 0x14400000], attention=[0x15000000, 0x15c00000])
+        grant = dict(GRANT, dense_windows=pools)
+        d = evaluate(t, BINDING, grant, control())
+        self.assertEqual(d["planned"]["slots"], 36)
+        self.assertEqual(d["planned"]["status"], "optimal_prefix_model")
+        for region in d["dense"].values():
+            for addr in d["planned"]["addresses"]:
+                self.assertTrue(addr - 4 >= region["end_with_guard"]
+                                or addr + 686080 + 4 <= region["base"] - 4)
+        pools["head"][1] = pools["head"][0] + 2048 + 128 * 28672 + 3
+        with self.assertRaises(ValueError):
+            evaluate(t, BINDING, grant, control())
+
+    def test_disjoint_choices_have_equal_capacity(self):
+        t = trace()
+        t["records"].append(dict(t["records"][0], id="b"))
+        t["routes"]["b"] = [t["routes"]["a"][0], [[4, 5, 6, 7] for _ in range(LAYERS)]]
+        t["decisions"]["b"] = t["decisions"]["a"]
+        d = evaluate(t, BINDING, GRANT, control(), crossfit=True)
+        self.assertEqual([f["slots"] for f in d["folds"]], [34, 34])
+        self.assertEqual(d["folds"][0]["calibration"], ["b"])
+        self.assertFalse(any(d["folds"][0]["values"][0]))
+        self.assertEqual(d["folds"][1]["hits"], 0)
+        t["routes"]["a"][1] = t["routes"]["b"][1]
+        new = evaluate(t, BINDING, GRANT, control(), crossfit=True)
+        for key in ("values", "addresses", "starts"):
+            self.assertEqual(new["folds"][0][key], d["folds"][0][key])
+        with self.assertRaises(ValueError):
+            score_disjoint(t, {}, {}, GRANT, {}, ["a"], ["a"])
 
 # Author · tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

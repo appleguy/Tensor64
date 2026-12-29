@@ -4,7 +4,6 @@ Only the expert windows are assigned. The projected bands use object-relative
 sectors, never physical LBAs. Projection totals also include dense and head reads.
 """
 import argparse
-from collections import Counter
 import json
 from pathlib import Path
 import sys
@@ -12,9 +11,10 @@ import sys
 from benchmarks.n64.tinybrain_staged_native.joint_placement_reader import (
     compile_placement, layout_c,
 )
-from codesign.tick_e2e import shape_placement
+from codesign.tick_e2e import shape_placement, window_pack
 from codesign.tick_e2e.joint_residency import Band
 from codesign.tick_e2e.model_description import Packet
+from codesign.tick_e2e.rank_values import marginal_values, prompt_order
 from .t1_cached_traffic import declared_fanout, replay
 from .t1_traffic import EXPERTS, INNER, LAYERS, SECTOR, WIDTH
 from .v8_packed_schedule import TILES
@@ -56,6 +56,51 @@ def describe(trace, binding):
     return shape_placement.describe(doc, groups, {i: binding for i in range(LAYERS)})
 
 
+def reserve_dense(layout, layers, binding, scenario):
+    """Price a separate, explicitly supplied cart map with resident dense weights.
+
+    The old expert-only grant stays unchanged. First place the two guarded
+    objects inside their named pools. Only exposed tails may then hold experts.
+    """
+    pools = scenario["dense_windows"]
+    if set(pools) != {"head", "attention"} or set(layout["per_layer"]) != {"q", "k", "v", "o"}:
+        raise ValueError("expected an output table and four attention matrices")
+    windows = [dict(id=k, start=lo, end=hi) for k, (lo, hi) in pools.items()]
+    ranges = [*scenario["windows"], *pools.values()]
+    window_pack.validate([], [dict(id=str(i), start=a, end=b)
+                              for i, (a, b) in enumerate(ranges)], scenario["exclusions"], {})
+    spans = {}
+    for name in pools:
+        pieces = [("head", layout["head"])] if name == "head" else [
+            (f"{i}.{role}", layout["per_layer"][role])
+            for i in range(layers) for role in ("q", "k", "v", "o")]
+        offset = 0
+        runs = []
+        for key, matrix in pieces:
+            row = 0
+            for part in matrix:
+                n, rows = part["count"], part["rows"]
+                valid, padded = part["valid_bytes"], part["padded_bytes"]
+                if (part["row_start"] != row or min(n, rows, valid) < 1
+                        or padded != (valid + SECTOR - 1) // SECTOR * SECTOR):
+                    raise ValueError("inconsistent dense runs or padding")
+                runs.append(dict(matrix=key, offset=offset, count=n, stride=padded))
+                row += n * rows
+                offset += n * padded
+        spans[name] = dict(size=offset, runs=runs)
+    objects = [dict(id=k, size=s["size"], windows=[k], **binding) for k, s in spans.items()]
+    anchors = window_pack.pack(objects, windows, scenario["exclusions"])
+    excluded = list(scenario["exclusions"])
+    for name, span in spans.items():
+        base = anchors[name]
+        end = base + span["size"] + binding["guard_after"]
+        span.update(base=base, end_with_guard=end)
+        # Reserve all leading space, alignment and the final guard of the
+        # last live dense band. Neither guard can double as a slot guard.
+        excluded.append([pools[name][0], end])
+    return dict(scenario, windows=ranges, exclusions=excluded), spans
+
+
 def solve(model, grant, limits=None, *, incumbent=None):
     """Use decreasing marginal rank values, without seeing evaluation routes."""
     if grant["address_space"] != "cart_pi_absolute" or grant["publication"] != "prefill_once_through_stop":
@@ -79,8 +124,7 @@ def pins(prefill, reader):
     """Bind the highest prompt fanouts to each layer's actual ordered slot slice."""
     held = {}
     for i, (start, end) in enumerate(zip(reader.starts, reader.starts[1:])):
-        counts = Counter(e for row in prefill for e in row[i])
-        for slot, e in zip(range(start, end), sorted(counts, key=lambda e: (-counts[e], e))):
+        for slot, e in zip(range(start, end), prompt_order(row[i] for row in prefill)):
             held[i, e] = reader.slots[slot]
     return held
 
@@ -117,8 +161,37 @@ def account(trace, cases, model, reader):
                 expert_pi=sum(r["expert_pi"] for r in by_case.values()), cases=by_case)
 
 
-def evaluate(trace, binding, grant, control, *, header=None):
+def score_disjoint(trace, cases, model, grant, seed, calibration, scoring, header=None):
+    """Learn which layer ranks to retain without consulting the scored rows."""
+    if not calibration or not scoring or set(calibration).intersection(scoring):
+        raise ValueError("need disjoint nonempty calibration and scoring prompts")
+    widths = {s["layer"]: s["experts"] for s in model["expert_layers"]}
+    costs = {s["layer"]: s["payload_bytes"] for s in model["expert_layers"]}
+
+    def observed():
+        for name in calibration:
+            start = cases[name]["phases"][0]["kv_after"]
+            rows = trace["routes"][name]
+            for i in widths:
+                yield i, [r[i] for r in rows[:start]], [r[i] for r in rows[start:]]
+
+    values = marginal_values(widths, costs, observed())
+    plan, audit = shape_placement.compile_slots(
+        model, grant, values, incumbent=seed, fixed_mix=True)
+    reader = compile_placement(plan, model, grant)
+    if len(reader.slots) != len(seed["slots"]):
+        raise ValueError("retained capacity changed in equal-budget solve")
+    if header is not None:
+        header.write_text(layout_c(reader))
+    result = account(trace, {k: cases[k] for k in scoring}, model, reader)
+    return dict(calibration=calibration, values=values, status=audit["status"], **result)
+
+
+def evaluate(trace, binding, grant, control, *, header=None, crossfit=False):
     model = describe(trace, binding)
+    dense = {}
+    if "dense_windows" in grant:
+        grant, dense = reserve_dense(trace["candidate_layout"], model["layers"], binding, grant)
     quotas = {x["layer"]: len(x["slots"]) for x in control["layers"]}
     if len(quotas) != len(control["layers"]) or set(quotas) != set(range(model["layers"])):
         raise ValueError("control layer set differs")
@@ -137,8 +210,18 @@ def evaluate(trace, binding, grant, control, *, header=None):
                for k, (reader, status, _) in choices.items()}
     if header is not None:
         header.write_text(layout_c(choices["planned"][0]))
+    if crossfit:
+        names = sorted(cases)
+        split = len(names) // 2
+        halves = names[:split], names[split:]
+        results["folds"] = [
+            score_disjoint(trace, cases, model, grant, choices["planned"][2],
+                           halves[1-i], halves[i],
+                           header.with_suffix(f".fold{i}.inc") if header else None)
+            for i in range(2)]
     return dict(image=model["image"], scope="conditional expert SD only, no physical addresses issued",
-                top_k=model["top_k"], projection_pi=projected_pi, **results)
+                top_k=model["top_k"], projection_pi=projected_pi,
+                **({"dense": dense} if dense else {}), **results)
 
 
 if __name__ == "__main__":
@@ -146,8 +229,10 @@ if __name__ == "__main__":
     for opt in ("binding", "grant", "control"):
         parser.add_argument("--"+opt, required=True, type=Path)
     parser.add_argument("--header", type=Path, help="emit the shared C reader layout for host replay")
+    parser.add_argument("--crossfit", action="store_true", help="score each half of sorted IDs using the other half")
     args = parser.parse_args()
-    print(json.dumps(evaluate(json.load(sys.stdin), header=args.header, **{
-        k: json.loads(v.read_text()) for k, v in vars(args).items() if k != "header"}), indent=2))
+    inputs = {k: json.loads(getattr(args, k).read_text()) for k in ("binding", "grant", "control")}
+    result = evaluate(json.load(sys.stdin), header=args.header, crossfit=args.crossfit, **inputs)
+    print(json.dumps(result, indent=2))
 
 # Author · tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

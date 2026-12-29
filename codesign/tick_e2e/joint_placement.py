@@ -97,7 +97,11 @@ def solve(pools, control, windows, exclusions, *, candidates=16, states=1500, fr
     baseline = verify(pools,counts,windows,exclusions,address)
     best = (baseline,tuple(counts),address)
     shapes = list(dict.fromkeys(p.spec() for p in pools))
-    total = sum(w["end"]-w["start"] for w in windows)
+    # Count only available bytes. With a large pinned object inside a pool,
+    # counting its bytes can exhaust the entire candidate budget on impossible
+    # shapes before trying even one feasible placement.
+    _, ranges, reserved = window_pack._inputs([], windows, exclusions)
+    total = sum(hi - lo for lo, hi, _ in window_pack._gaps(ranges, reserved))
     if min(candidates,states,frontier)<1:
         raise ValueError("nonpositive search budget")
     # Keep the highest benefit prefix combination per shape-count vector.
