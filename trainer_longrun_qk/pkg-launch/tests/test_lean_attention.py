@@ -20,6 +20,12 @@ class AttentionControls(unittest.TestCase):
                 self.assertEqual(list(models), [name])
                 self.assertTrue(all(".attn." in k for k in diff))
                 net = models[name]
+                phrases, _, changes = study.matched(ref, pilot, configs, host, phrases=True)
+                self.assertEqual(diff, changes)
+                self.assertEqual(list(phrases), [name])
+                self.assertIsNotNone(phrases[name].lexical)
+                for key, value in net.state_dict().items():
+                    self.assertTrue(torch.equal(phrases[name].state_dict()[key], value), key)
                 tokens = torch.randint(1, 32, (2, 12))
                 resets = torch.zeros_like(tokens, dtype=torch.bool)
                 resets[:, 6] = True

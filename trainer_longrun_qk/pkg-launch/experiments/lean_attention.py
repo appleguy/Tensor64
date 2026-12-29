@@ -28,8 +28,8 @@ def matched(ref, pilot, configs, host, phrases=False, flux_haidass=False):
         raise ValueError("Unexpected memory configuration")
     models = dict(zip(configs, nets, strict=True))
     if "v6" not in models:
-        if phrases or flux_haidass:
-            raise ValueError("Grouped comparisons require lean Haidass")
+        if flux_haidass:
+            raise ValueError("Select either grouped attention or the original Flux control")
         del models["haidass"]
     elif host == "flux":
         # Always initialize the pair in pilot order, then train only the requested arm.
