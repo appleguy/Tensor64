@@ -87,7 +87,9 @@ class TestChildLikelihood(unittest.TestCase):
         return identity
 
     def child_state(self, **changes):
-        if self.args.reply_arm == reply.CLEAN_ARM:
+        if self.args.reply_arm == reply.QUARTER_ARM:
+            adaptation = reply.quarter_identity(self.args.quarter_stream_pin, self.args.reply_input_pin)
+        elif self.args.reply_arm == reply.CLEAN_ARM:
             adaptation = reply.clean_identity(self.args.clean_stream_pin, self.args.reply_input_pin)
         else:
             adaptation = chat_identity(self.args.reply_arm, self.args.reply_input_pin)
@@ -125,6 +127,24 @@ class TestChildLikelihood(unittest.TestCase):
             self.invoke(self.parent_state, child)
         self.args.clean_stream_pin = None
         with self.assertRaisesRegex(ValueError, "clean-stream-pin"):
+            likelihood.child_path(self.args)
+
+    def test_quarter_child_requires_its_stream_and_mixed_pairing(self):
+        self.args.reply_arm = reply.QUARTER_ARM
+        self.args.reply_input = reply.QUARTER_PLAN
+        self.args.quarter_stream_pin = "a" * 64
+        self.args.reply_input_pin = "b" * 64
+        child = self.child_state()
+        identity = self.invoke(self.parent_state, child)
+        self.assertEqual(identity["parent"]["step"], 12288)
+        self.assertEqual(identity["child"]["adaptation"]["input_binding"]["base_pairing"], reply.CHAT_ARC_PAIRING)
+
+        for key in ("quarter_stream_pin", "reply_input_pin"):
+            with self.subTest(key=key), patch.object(self.args, key, "c" * 64):
+                with self.assertRaisesRegex(ValueError, "Paired child input differs"):
+                    self.invoke(self.parent_state, child)
+        self.args.quarter_stream_pin = None
+        with self.assertRaisesRegex(ValueError, "quarter-stream-pin"):
             likelihood.child_path(self.args)
 
     def test_parent_only_keeps_existing_identity(self):
@@ -171,12 +191,16 @@ class TestChildLikelihood(unittest.TestCase):
         clean = ["--child", "clean/reply.pt", "--reply-arm", reply.CLEAN_ARM,
                  "--reply-input", reply.CLEAN_PLAN, "--clean-stream-pin", "a" * 64,
                  "--reply-input-pin", "b" * 64]
+        quarter = ["--child", "quarter/reply.pt", "--reply-arm", reply.QUARTER_ARM,
+                   "--reply-input", reply.QUARTER_PLAN, "--quarter-stream-pin", "a" * 64,
+                   "--reply-input-pin", "b" * 64]
         panels = ["piqa", "hellaswag"]
         cases = (
             (common, list(likelihood.PANELS)),
             (common + chat_flags, list(likelihood.ARC_TASKS)),
             (common + chat_flags + ["--tasks", *panels], panels),
             (common + clean + ["--tasks", *panels], panels),
+            (common + quarter, list(likelihood.ARC_TASKS)),
         )
         for flags, tasks in cases:
             with self.subTest(tasks=tasks), patch.object(sys, "argv", flags):
@@ -268,6 +292,106 @@ class TestCleanFit(unittest.TestCase):
         self.clean[5] = self.chat[5]
         with self.assertRaisesRegex(ValueError, "61 changed"):
             self.run_fit()
+
+
+class TestQuarterFit(unittest.TestCase):
+    def setUp(self):
+        self.slots = [4 * i + i % 4 for i in range(166)]
+        slots = set(self.slots)
+        long_slots = set(sorted(slots)[:141]) | set(sorted(set(range(666)) - slots)[:342])
+        lengths = [41 if i in long_slots else 40 for i in range(666)]
+        self.chat = [dict(prompt=[10, i + 32], reply=[20] * (n - 1) + [1])
+                     for i, n in enumerate(lengths)]
+        self.qa2 = [dict(prompt=[11, i + 32], reply=[21] * (n - 1) + [1])
+                    for i, n in enumerate(lengths)]
+        self.qa2.extend([dict(prompt=[11, 800], reply=[21, 1])] * (reply.QA2_ROWS - len(self.qa2)))
+        self.public = [dict(slot=i, prompt=[12, i + 32, 11], reply=[22] * (lengths[i] - 1) + [1])
+                       for i in self.slots]
+        self.groups = []
+        self.trainer = SimpleNamespace(
+            BATCH=8, SEED=181218, PEAK_LR=.00016, digest=TestCleanFit.digest,
+            encode_turn=lambda tok, prompt, reply: (prompt, reply), collate=self.collate,
+        )
+        self.args = SimpleNamespace(fit=reply.QUARTER_ARM, chat="chat", qa="qa", quarter="quarter",
+                                    quarter_stream_pin=None, reply_input_pin=None)
+        self.update_targets = [sum(lengths[i:i + 8]) for i in range(0, len(lengths), 8)]
+        self.baseline_pin = self.trainer.digest(self.pack(dict(
+            qa2_rows=list(range(666)), update_targets=self.update_targets,
+        )))
+
+    @staticmethod
+    def pack(value):
+        return json.dumps(value, separators=(",", ":")).encode()
+
+    def collate(self, group):
+        self.groups.append(group)
+        labels = sum(len(target) for _, target in group)
+        width = max(len(prompt) + len(target) - 1 for prompt, target in group)
+        return (SimpleNamespace(numel=lambda: width * len(group)),
+                SimpleNamespace(ne=lambda _: SimpleNamespace(sum=lambda: labels)))
+
+    def run_fit(self, *, baseline_pin=None, stream_pin=None):
+        raw = dict(chat=self.chat, qa=self.qa2, quarter=self.public)
+        raw = {key: b"\n".join(map(self.pack, rows)) for key, rows in raw.items()}
+        self.args.quarter_stream_pin = stream_pin or self.trainer.digest(raw["quarter"])
+
+        def checked(path, expected):
+            pin = {"chat": reply.PUBLIC_CHAT, "qa": reply.QA2,
+                   "quarter": self.trainer.digest(raw["quarter"])}[path]
+            if expected != pin:
+                raise ValueError("Unexpected stream digest")
+            return raw[path]
+
+        with (patch.object(reply, "checked", side_effect=checked),
+              patch.object(reply, "CHAT_ARC_PAIRING", baseline_pin or self.baseline_pin)):
+            return reply.chat_training_data(self.args, self.trainer, None)
+
+    def test_quarter_fit_substitutes_only_selected_slots_and_preserves_updates(self):
+        train, recipe = self.run_fit()
+        self.assertEqual([len(batch) for batch in self.groups], [8] * 83 + [2])
+        self.assertEqual(len(train), 84)
+        self.assertEqual(recipe["update_targets"], self.update_targets)
+        self.assertEqual((recipe["public_targets"], recipe["qa2_targets"]), (6781, 20342))
+        expected = self.qa2[:666]
+        for slot, row in zip(self.slots, self.public, strict=True):
+            expected[slot] = row
+        self.assertEqual([turn for batch in self.groups for turn in batch],
+                         [(row["prompt"], row["reply"]) for row in expected])
+        self.assertEqual(recipe["replacement_slots"], self.slots)
+        self.assertEqual(recipe["prompt_tokens_delta"], 166)
+        baseline_padding = sum(
+            len(group) * max(len(row["prompt"]) + len(row["reply"]) - 1 for row in group)
+            - sum(len(row["prompt"]) + len(row["reply"]) - 1 for row in group)
+            for i in range(0, 666, 8) if (group := self.qa2[i:min(i + 8, 666)])
+        )
+        self.assertEqual(recipe["router_padding_delta"], recipe["router_padding"] - baseline_padding)
+        binding = dict(base_pairing=self.baseline_pin, quarter_stream=self.args.quarter_stream_pin,
+                       replacement_slots=self.slots, update_targets=self.update_targets)
+        self.assertEqual(recipe["input_binding"]["pairing"], self.trainer.digest(self.pack(binding)))
+
+    def test_quarter_rejects_changed_public_share_even_with_correct_slot_length(self):
+        slot = self.slots[140] + 1
+        self.public[140].update(slot=slot, reply=self.qa2[slot]["reply"])
+        with self.assertRaisesRegex(ValueError, "6781 supervised public targets"):
+            self.run_fit()
+        self.assertEqual(self.groups, [])
+
+    def test_quarter_fit_rejects_bad_pins_and_shifted_target_lengths(self):
+        with self.assertRaisesRegex(ValueError, "original 1424 pairing"):
+            self.run_fit(baseline_pin="f" * 64)
+        with self.assertRaisesRegex(ValueError, "Unexpected stream digest"):
+            self.run_fit(stream_pin="f" * 64)
+        with patch.object(self.args, "reply_input_pin", "f" * 64):
+            with self.assertRaisesRegex(ValueError, "Pairing differs"):
+                self.run_fit()
+        with patch.dict(self.public[0], slot=self.slots[1]):
+            with self.assertRaisesRegex(ValueError, "one ordered replacement slot"):
+                self.run_fit()
+        self.public[0]["reply"].append(1)
+        self.public[1]["reply"].pop()
+        with self.assertRaisesRegex(ValueError, r"slot's reply\+EOS length"):
+            self.run_fit()
+        self.assertEqual(self.groups, [])
 
 
 class TestPairedFlips(unittest.TestCase):

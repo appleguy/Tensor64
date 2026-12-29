@@ -11,14 +11,13 @@ from tokenizers import Tokenizer
 
 from experiments import native_lm_eval as native
 from experiments.t1_arc_free import (
-    CHAT_ARMS, CHAT_PLAN, CLEAN_PLAN, ENGINE, NATIVE, PYRA, REPLY_PLANS,
+    CHAT_ARC_PAIRING, CHAT_ARMS, ENGINE, NATIVE, PYRA, REPLY_PLANS,
     check_reply_input, checked, load_child, source,
 )
 
 PANELS = {"arc_easy": 2376, "arc_challenge": 1172, "hellaswag": 10042, "piqa": 1838}
 ARMS = {12288: ("control", "steady"), 15872: ("span2048", "control")}
 ARC_TASKS = ("arc_easy", "arc_challenge")
-CHAT_ARC_PAIRING = "92860142a241c70edc314dca8c88d5900b48b7afe347fa2b6f136ac4018c96da"
 CHAT_PARENT = (
     "2954333547532260d7872e32926e73685b9ffb25",
     "e798141aa658633964d963d68da1fc79b5ce9fc48c2444b024e8a7ffe3c6689b",
@@ -56,16 +55,17 @@ class T1LM(native.NativeLM):
 
 def child_path(args):
     child = getattr(args, "child", None)
-    arm, plan, pair_pin, clean_pin = (
-        getattr(args, key, None) for key in ("reply_arm", "reply_input", "reply_input_pin", "clean_stream_pin")
+    arm, plan, pair_pin, clean_pin, quarter_pin = (
+        getattr(args, key, None) for key in
+        ("reply_arm", "reply_input", "reply_input_pin", "clean_stream_pin", "quarter_stream_pin")
     )
     if child is None:
-        if any(value is not None for value in (arm, plan, pair_pin, clean_pin)):
+        if any(value is not None for value in (arm, plan, pair_pin, clean_pin, quarter_pin)):
             raise ValueError("Reply binding requires --child")
         return None
     if args.step != 12288 or arm not in REPLY_PLANS or (arm in CHAT_ARMS and pair_pin != CHAT_ARC_PAIRING):
         raise ValueError("Child stock scoring requires the verified 12288 parent, paired arm and exact reply input pin")
-    check_reply_input(arm, plan, pair_pin, clean_pin, scoring=True)
+    check_reply_input(arm, plan, pair_pin, clean_pin, quarter_pin=quarter_pin, scoring=True)
     return child
 
 
@@ -159,9 +159,10 @@ def main(engine=None):
     parser.add_argument("--tasks", nargs="+", choices=PANELS)
     parser.add_argument("--child", type=Path, help="Paired chat reply.pt; --checkpoint remains the parent")
     parser.add_argument("--reply-arm", choices=REPLY_PLANS)
-    parser.add_argument("--reply-input", choices=(CHAT_PLAN, CLEAN_PLAN))
+    parser.add_argument("--reply-input", choices=dict.fromkeys(REPLY_PLANS.values()))
     parser.add_argument("--reply-input-pin")
     parser.add_argument("--clean-stream-pin")
+    parser.add_argument("--quarter-stream-pin")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--smoke", action="store_true")
     group.add_argument("--output", type=Path)
