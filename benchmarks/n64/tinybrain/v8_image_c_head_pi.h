@@ -15,6 +15,13 @@ static struct {
 #endif
 } v8c_hp;
 
+#ifdef V8C_ROLL_SESSION
+/* The rolling header follows this one. Check the idle LIST prefix before
+ * any slot guard access and again after PI restores the boot tuple. */
+static inline void v8c_roll_boundary(struct v8_image_c *c);
+static inline void v8c_roll_restored(struct v8_image_c *c);
+#endif
+
 static inline bool v8c_hp_pending(void)
 {
     return v8c_hp.owner != 0;
@@ -76,6 +83,9 @@ static inline int v8c_hp_start(struct v8_image_c *c, uint32_t lba, uint32_t sect
     if (c->calls!=c->armed || c->calls!=c->restored || v8c_tuple()!=V8C_BOOT ||
         sc64aux_pi_reset_count()!=c->epoch)
         v8c_retain(c,223);
+#ifdef V8C_ROLL_SESSION
+    v8c_roll_boundary(c);
+#endif
 
 #if defined(V8C_EXPERT_PI) && V8C_EXPERT_PI
     v8c_hp.expert_phase=0;
@@ -151,10 +161,14 @@ static inline int v8c_hp_join(struct v8_image_c *c, uint32_t lba, uint32_t secto
     v8c_tune(V8C_BOOT);
     if (v8c_tuple()!=V8C_BOOT) v8c_retain(c,229);
     c->last_mode=v8c_peek(c,V8C_MODE);
+#ifdef V8C_ROLL_SESSION
+    v8c_roll_restored(c);
+#else
     v8c_poke(c,V8C_MODE,0x53430000u);
     if ((v8c_peek(c,V8C_MODE)>>16)!=0x5b00 || (c->last_mode>>16)!=0x5b06 ||
         sc64aux_pi_reset_count()!=c->epoch)
         v8c_retain(c,230);
+#endif
 
     /* Observed span includes the entire intervening project. Only the
      * two non-overlapping reader intervals contribute to the PI rail. */

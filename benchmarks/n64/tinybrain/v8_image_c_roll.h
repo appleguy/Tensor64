@@ -3,7 +3,8 @@
 /* Guarded LIST only. Include after Image C, ahead, head PI and any pages
  * adapter. The caller exclusively owns the descriptor ring and cart scratch,
  * checks each bypass against its live manifest, and holds the primary packet
- * through all SP DMA and CPU folds. No ordinary or resident I/O until finish. */
+ * through all SP DMA and CPU folds. No MCU SD until finish. A SESSION
+ * guest can switch to singleton fills and resident PI at a drained prefix. */
 #ifndef V8C_ROLL_RAM
 extern void *tbmd_packet(void);
 #define V8C_ROLL_RAM tbmd_packet()
@@ -37,6 +38,10 @@ struct v8c_roll_state {
     void *ram;
     uint32_t guard[4][2],epoch,posted,head,joined,pending_page;
     uint64_t setup,publish,wait,close,settle;
+#ifdef V8C_ROLL_SESSION
+    uint32_t refreshed,refreshes,singletons,serial_lba,serial_sectors,serial_source;
+    uint64_t serial_select,serial_wait;
+#endif
 #ifdef V8C_ROLL_PREFETCH
     struct v8c_roll_grant grant[2];
     uint32_t issued,busy;
@@ -52,6 +57,9 @@ static inline void v8c_roll_check(struct v8_image_c *c)
 {
     if (v8c_roll.owner!=c || v8c_roll.epoch!=c->epoch || v8c_roll_pending() ||
         v8c_hp_pending() || v8c_ahead_pending()
+#ifdef V8C_ROLL_SESSION
+        || v8c_roll.serial_sectors
+#endif
 #ifdef T64_V8_IMAGE_C_PAGES_H
         || v8c_pages.owner
 #endif
@@ -94,6 +102,9 @@ static inline void v8c_roll_begin(struct v8_image_c *c)
     }
     v8c_poke(c,V8C_MODE,0x53430006);
     if (v8c_peek(c,V8C_MODE)>>16!=0x5b06) v8c_retain(c,251);
+#ifdef V8C_ROLL_SESSION
+    v8c_roll.refreshed=start;
+#endif
     v8c_poke(c,V8C_LIST,0x5353);
     if (v8c_peek(c,V8C_LIST)!=V8R_ON || c->epoch!=sc64aux_pi_reset_count())
         v8c_retain(c,251);
@@ -118,8 +129,124 @@ static inline void v8c_roll_observe(struct v8_image_c *c,uint32_t need,bool drai
     }
 }
 
-static inline void v8c_roll_submit(struct v8_image_c *c,uint32_t key,uint32_t lba,
-                                   uint32_t sectors,unsigned page)
+/* One descriptor and one HEAD credit per destination, including when
+ * guarded s33 carries CMD18 over an already published successor. */
+static inline void v8c_roll_post(struct v8_image_c *c,uint32_t lba,uint32_t sectors,
+                                 uint32_t source,bool hint)
+{
+    uint32_t a=V8R_RING+16*(v8c_roll.posted&63u);
+    v8c_poke(c,a,((sectors-1)<<4)|5u|(hint ? 0x1000u : 0u));
+    v8c_poke(c,a+4,source-0x10000000u);
+    v8c_poke(c,a+8,sectors*512u);
+    v8c_poke(c,a+12,lba);
+    v8c_poke(c,V8R_TAIL,(++v8c_roll.posted)&63u);
+    ++c->stages;
+}
+
+#ifdef V8C_ROLL_SESSION
+/* Mode 6 expires in 2^30 cartridge clocks. Never rearm a lost mode. */
+static inline void v8c_roll_refresh(struct v8_image_c *c,uint32_t now)
+{
+    if (now-v8c_roll.refreshed<TICKS_FROM_MS(4000)) return;
+    if (v8c_peek(c,V8C_MODE)>>16!=0x5b06) v8c_retain(c,259);
+    v8c_poke(c,V8C_MODE,0x53430006);
+    if (v8c_peek(c,V8C_MODE)>>16!=0x5b06 || sc64aux_pi_reset_count()!=c->epoch)
+        v8c_retain(c,259);
+    v8c_roll.refreshed=now;
+    ++v8c_roll.refreshes;
+}
+
+/* No rolling ticket can survive a switch to a different reader. The
+ * singleton slot and detached resident controller exclude one another. */
+static inline void v8c_roll_boundary(struct v8_image_c *c)
+{
+    v8c_roll_check(c);
+#ifdef V8C_ROLL_PREFETCH
+    if (v8c_roll.grant[0].key || v8c_roll.grant[1].key) v8c_retain(c,260);
+#endif
+    if (v8c_roll.posted!=v8c_roll.joined) v8c_retain(c,260);
+    v8c_roll_observe(c,v8c_roll.posted,true);
+    if (v8c_peek(c,V8C_MODE)>>16!=0x5b06) v8c_retain(c,259);
+    v8c_roll_refresh(c,v8c_clock());
+}
+
+static inline void v8c_roll_restored(struct v8_image_c *c)
+{
+    if (v8c_roll.owner!=c || v8c_roll.epoch!=c->epoch ||
+        v8c_tuple()!=V8C_BOOT || c->last_mode>>16!=0x5b06 ||
+        v8c_roll_pending() || c->failure || c->armed!=c->calls+1 ||
+        c->restored!=c->calls) v8c_retain(c,261);
+    v8c_roll_observe(c,v8c_roll.posted,true);
+}
+
+/* Native scratch deliberately overlays the first two drained pages. Check
+ * the old guards before reuse. Only words inside the exact new DMA span
+ * can become new baselines. The outer allocation guards never move. */
+static inline void v8c_roll_scratch(struct v8_image_c *c,uint32_t replaced)
+{
+    if (v8c_peek(c,V8C_CART-4)!=c->guard[0] ||
+        v8c_peek(c,V8C_CART+V8C_MAX*512u)!=c->guard[1]) v8c_retain(c,262);
+    for (unsigned page=0;page<2;page++) {
+        for (unsigned side=0;side<2;side++) {
+            uint32_t base=v8c_roll_source(page);
+            uint32_t a=side ? base+V8R_SIZE : base-4;
+            uint32_t word=v8c_peek(c,a);
+            if (a-V8C_CART<replaced) v8c_roll.guard[page][side]=word;
+            else if (word!=v8c_roll.guard[page][side]) v8c_retain(c,262);
+        }
+    }
+}
+
+/* Caller has resolved the file, exact owner, slot and fill state via
+ * rh/rq/mr_address. Replace I+s, retaining the caller's PI/cache path.
+ * A singleton owns the entire source until its matching restored join. */
+static inline void v8c_roll_serial_begin(struct v8_image_c *c,uint32_t lba,
+                                         uint32_t sectors,uint32_t source,bool hit)
+{
+    uint32_t t=v8c_clock();
+    v8c_roll_boundary(c);
+    bool scratch=source==V8C_CART;
+    if (!v8c_admitted(lba,sectors) || (source&511u) ||
+        (scratch ? hit || lba>=V8C_PACKED_FIRST :
+         lba<V8C_PACKED_FIRST || source<0x10100004u ||
+         source>0x13800000u-4u-sectors*512u ||
+         (source<0x12020000u && source+sectors*512u>0x12000000u)))
+        v8c_retain(c,263);
+    v8c_roll.serial_source=source;
+    v8c_roll.serial_lba=lba;
+    v8c_roll.serial_sectors=sectors;
+    if (scratch) v8c_roll_scratch(c,0);
+    if (!hit) {
+        v8c_roll_post(c,lba,sectors,source,false);
+        ++v8c_roll.singletons;
+    }
+    uint32_t selected=v8c_clock();
+    c->select_ticks+=selected-t;
+    v8c_roll.serial_select+=selected-t;
+    if (!hit) {
+        v8c_roll_observe(c,v8c_roll.posted,true);
+        uint32_t elapsed=v8c_clock()-selected;
+        c->sd_ticks+=elapsed;
+        v8c_roll.serial_wait+=elapsed;
+        if (scratch) v8c_roll_scratch(c,sectors*512u);
+    }
+    if (v8c_peek(c,V8C_MODE)>>16!=0x5b06) v8c_retain(c,259);
+}
+
+static inline void v8c_roll_serial_end(struct v8_image_c *c,uint32_t lba,
+                                       uint32_t sectors,uint32_t source)
+{
+    if (!sectors || v8c_roll.serial_sectors!=sectors || v8c_roll.serial_lba!=lba ||
+        v8c_roll.serial_source!=source || v8c_hp_pending()) v8c_retain(c,264);
+    v8c_roll_restored(c);
+    v8c_roll.joined=v8c_roll.posted;
+    v8c_roll.serial_sectors=0;
+}
+#endif
+
+static inline void v8c_roll_submit_next(struct v8_image_c *c,uint32_t key,uint32_t lba,
+                                        uint32_t sectors,unsigned page,
+                                        uint32_t next_lba,uint32_t next_sectors)
 {
     uint32_t t=v8c_clock(),seq=v8c_roll.posted;
     v8c_roll_check(c);
@@ -139,18 +266,24 @@ static inline void v8c_roll_submit(struct v8_image_c *c,uint32_t key,uint32_t lb
         v8c_retain(c,253);
     for (unsigned i=0;i<4;i++) if (v8c_roll.pages[i].key==key) v8c_retain(c,253);
     v8c_roll_observe(c,0,false);
+#ifdef V8C_ROLL_SESSION
+    v8c_roll_refresh(c,t);
+#endif
     v8c_roll.pages[page]=(struct v8c_roll_page){key,lba,sectors,seq,false};
-    uint32_t a=V8R_RING+16*(seq&63u);
-    /* No continuation hint. The next LBA need not be adjacent. */
-    v8c_poke(c,a,((sectors-1)<<4)|5u);
-    v8c_poke(c,a+4,v8c_roll_source(page)-0x10000000u);
-    v8c_poke(c,a+8,sectors*512u);
-    v8c_poke(c,a+12,lba);
-    v8c_poke(c,V8R_TAIL,(++v8c_roll.posted)&63u);
-    ++c->stages;
+    /* The caller supplies the next live job, never a proposed wider read.
+     * The FPGA checks the actual next descriptor and the last-block hold. */
+    bool hint=sectors>1 && next_sectors>1 && next_sectors<=V8R_SIZE/512u &&
+              lba+sectors==next_lba && v8c_admitted(next_lba,next_sectors);
+    v8c_roll_post(c,lba,sectors,v8c_roll_source(page),hint);
     uint32_t cost=v8c_clock()-t;
     c->select_ticks+=cost;
     v8c_roll.publish+=cost;
+}
+
+static inline void v8c_roll_submit(struct v8_image_c *c,uint32_t key,uint32_t lba,
+                                   uint32_t sectors,unsigned page)
+{
+    v8c_roll_submit_next(c,key,lba,sectors,page,0,0);
 }
 
 static inline struct v8c_roll_page *v8c_roll_match(struct v8_image_c *c,uint32_t key,
