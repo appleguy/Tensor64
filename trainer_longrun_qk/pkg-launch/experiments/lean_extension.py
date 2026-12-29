@@ -1,4 +1,4 @@
-"""Resume matched lean endpoints at 4096 or 16384 without resetting the stream."""
+"""Resume matched lean checkpoints without resetting the stream."""
 import argparse
 from dataclasses import asdict
 import json
@@ -12,6 +12,7 @@ import torch
 PAIR = "645a5bf178436f08970294bec10372b09aff9fe9229d7c40265824395e763974"
 LATE_BATCHES = "26127049508dbb6379b119f56eafb68e7b1e2bdbd66a705c26e5759587b793e9"
 REFERENCE = "d580cafb1c3ed8a51e7fe8280b7e1e71c002b4f39609c0722314897d845cd071"
+ON_24576 = "f0832f902220eb21433d7c384e6a80009b24709f5e22bc74eb9f1ea758c6414b"
 PARENTS = {
     ("wrx80", "haidass"): "609a63e49a474d9b7c9c882f09f37adc72dc7062edc019e85448a69a9440bc03",
     ("wrx80", "h12kv4"): "ea62d87fa9570684c3f30cd73ecb1d0d4759258520c06b35393e61e629b6e4c8",
@@ -91,17 +92,24 @@ def retain_body(source, state, model, opt):
     opt.load_state_dict(dict(state=slots, param_groups=[dict(group, params=keep)]))
 
 
-def install_early_only(pair, ref, parent):
+def install_early_only(pair, ref, parent, checkpoint=None):
     resume = pair.resume_arm
+    cutoff = 24576 if checkpoint is not None else 16384
 
     def restore(path, model, opt, target, continuing, parent_path):
-        if continuing:
+        if continuing and path.exists():
             return resume(path, model, opt, target, True, parent_path)
-        state = torch.load(parent_path.with_name("on.pt"), map_location="cpu",
+        if checkpoint is not None:
+            if subprocess.check_output(["zhash", str(checkpoint)]).decode().split()[0] != ON_24576:
+                raise ValueError("Wrong 1277 midpoint file")
+        state = torch.load(checkpoint or parent_path.with_name("on.pt"), map_location="cpu",
                            weights_only=True, mmap=True)
-        if (state["identity"] != dict(parent, pkm=True) or state["step"] != 16384
-                or state["reports"][-1]["step"] != 16384):
-            raise ValueError("Wrong 1135 memory-on parent")
+        last = state["reports"][-1]
+        if (state["identity"] != dict(parent, pkm=True) or state["step"] != cutoff
+                or last["step"] != cutoff or last["arm"] != "on"):
+            raise ValueError(f"Wrong {cutoff} memory-on parent")
+        if checkpoint is not None and [g["lr"] for g in state["optimizer"]["param_groups"]] != [.0004]:
+            raise ValueError("Wrong midpoint cooldown rate")
         with torch.device("meta"):
             source = ref.RecurrentMoE(ref.Config.haidass(), pkm=True)
         retain_body(source, state, model, opt)
@@ -115,7 +123,8 @@ def install_early_only(pair, ref, parent):
 
 def memory_arm(args, pair, ref, pilot, original):
     """Continue one original 1135 arm from its own optimizer, never a layout surrogate."""
-    name = "off" if args.early_only else args.arm
+    drop = args.early_only or args.drop_at_24576 is not None
+    name = "off" if drop else args.arm
     root = args.root
     parent = original["common"]
     net = ref.RecurrentMoE(ref.Config.haidass(), pkm=name == "on")
@@ -127,6 +136,10 @@ def memory_arm(args, pair, ref, pilot, original):
     if args.early_only:
         common["pkm_until"] = 16384
         install_early_only(pair, ref, parent)
+    elif args.drop_at_24576 is not None:
+        # The saved on checkpoint already binds all 256 batches and the cooldown.
+        install_early_only(pair, ref, dict(common), args.drop_at_24576)
+        common.update(pkm_until=24576, pkm_parent_zhash=ON_24576)
     identity = dict(common, pkm=name == "on")
     pilot.SEED = parent["seed"]
     boundaries(pair, root, name, 24576)
@@ -135,8 +148,15 @@ def memory_arm(args, pair, ref, pilot, original):
     if args.preflight:
         opt = torch.optim.AdamW(net.parameters(), lr=.0008, fused=True)
         src = args.parent / (args.arm + ".pt")
-        if args.early_only:
-            pair.resume_arm(root / "off.pt", net, opt, identity, False, src)
+        if drop:
+            start, _ = pair.resume_arm(root / "off.pt", net, opt, identity, False, src)
+            first, reads = pair.window(identity)
+            index, offset = divmod(start - first, 128)
+            if offset or start + 128 * (len(train) - index) != reads[-1]:
+                raise ValueError("Incomplete continuation window")
+            for i in (index, len(train) - 1):
+                pilot.check(train[i].numpy().tobytes(), hashes[first // 128 + i])
+            print("Matched batches", start // 128 + 1, "through", reads[-1] // 128)
         else:
             state = torch.load(src, map_location="cpu", weights_only=True, mmap=True)
             if state["step"] != 16384 or state["identity"] != dict(parent, pkm=name == "on"):
@@ -166,8 +186,10 @@ def main():
     schedule = parser.add_mutually_exclusive_group()
     schedule.add_argument("--cool", action="store_true")
     schedule.add_argument("--steady", action="store_true", help="Keep the original 1135 pilot rate")
-    parser.add_argument("--early-only", action="store_true",
-                        help="Start from 1135 on and remove memory at step 16384")
+    removal = parser.add_mutually_exclusive_group()
+    removal.add_argument("--early-only", action="store_true",
+                         help="Start from 1135 on and remove memory at step 16384")
+    removal.add_argument("--drop-at-24576", type=Path, help="Remove memory from the 1277 midpoint")
     parser.add_argument("--host", choices=("wrx80", "flux"), required=True)
     parser.add_argument("--until", type=int, choices=(16384, 32768), default=16384)
     parser.add_argument("--resume", action="store_true")
@@ -178,6 +200,8 @@ def main():
         parser.error("--steady requires an unmodified 1135 on or off parent")
     if args.early_only and name != "on":
         parser.error("--early-only requires --arm on")
+    if args.drop_at_24576 and not (name == "on" and args.cool):
+        parser.error("--drop-at-24576 requires --arm on --cool")
     late = args.until == 32768
     first = 16384 if late else 4096
     source = args.pair.read_bytes()

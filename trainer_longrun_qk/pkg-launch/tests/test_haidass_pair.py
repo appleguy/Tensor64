@@ -1,12 +1,14 @@
 """Small CPU checks for matched initialization, PKM use and continuation."""
 import tempfile
 import unittest
+from dataclasses import asdict
 from pathlib import Path
 from unittest.mock import patch
 
 import torch
 
 from experiments import haidass_pair as study
+from experiments import haidass_broad64 as scorer
 from experiments import lean_extension
 from experiments import recurrent_moe as ref
 from experiments import recurrent_pilot as pilot
@@ -59,6 +61,28 @@ class HaidassTest(unittest.TestCase):
         self.assertTrue(torch.equal(source(tokens, pkm=False)[0], body(tokens)[0]))
         pilot.update(body, new, batch, 2)
         self.assertTrue(all(int(v["step"]) == 2 for v in new.state.values()))
+
+    def test_final_quarter_checkpoint_lineage(self):
+        identity = dict(config=asdict(self.cfg), pkm=False, phrases=False,
+                        model_sha=scorer.MODEL, pilot_sha=scorer.PILOT, stream_revision=scorer.SOURCE,
+                        cursor_after_4096=1, cursor_after_16384=2, cursor_after_32768=3,
+                        train=list(map(str, range(256))), pkm_until=24576,
+                        pkm_parent_zhash=lean_extension.ON_24576,
+                        cooldown=dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear"))
+        state = dict(identity=identity, step=32768, reports=[
+            dict(arm="on", start=16384, step=24576), dict(arm="off", start=24576, step=32768)])
+        with patch.object(scorer.subprocess, "check_output", return_value=scorer.LATE_BATCHES.encode()):
+            def check():
+                return scorer.checkpoint_identity(state, self.cfg, "off", 32768, pkm_until=24576)
+            self.assertIs(check(), identity)
+            with self.assertRaises(ValueError):
+                scorer.checkpoint_identity(state, self.cfg, "off", 32768)
+            for field, value in (("pkm_until", 16384), ("pkm_parent_zhash", "other")):
+                with patch.dict(identity, {field: value}), self.assertRaises(ValueError):
+                    check()
+            state["reports"][-1]["start"] = 16384
+            with self.assertRaises(ValueError):
+                check()
 
     def test_resume(self):
         batch = pilot.windows(torch.randint(1, 32, (3, 4, 8)), 8)

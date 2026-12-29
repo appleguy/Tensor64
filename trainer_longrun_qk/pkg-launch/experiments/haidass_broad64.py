@@ -15,6 +15,7 @@ MODEL = "5f318a341bb7aa7451489488afc6ae4249b88b275cd02e2bfc4f41bf5ef1c4af"
 PILOT = "7b8a17a96bcc62ccb05aa10336b441315f6741de09297201ab498508e1e58435"
 SOURCE = "2eda2285b88fc873617e5ea18f75089292bb3fd0"
 STEP = 16384
+ON_24576 = "f0832f902220eb21433d7c384e6a80009b24709f5e22bc74eb9f1ea758c6414b"
 LATE_BATCHES = "26127049508dbb6379b119f56eafb68e7b1e2bdbd66a705c26e5759587b793e9"
 
 
@@ -28,8 +29,15 @@ def pinned_module(path, name, expected):
     return module
 
 
-def checkpoint_identity(state, cfg, arm, step=STEP, *, steady=False):
+def checkpoint_identity(state, cfg, arm, step=STEP, *, steady=False, pkm_until=None):
     identity = state["identity"]
+    if pkm_until is not None or identity.get("pkm_until") == 24576:
+        if (pkm_until != 24576 or identity.get("pkm_until") != pkm_until
+                or arm != "off" or steady or step != 32768
+                or identity.get("pkm_parent_zhash") != ON_24576
+                or [(r["arm"], r["start"], r["step"]) for r in state["reports"][-2:]]
+                != [("on", STEP, 24576), ("off", 24576, 32768)]):
+            raise ValueError("Wrong 1277 final-quarter continuation")
     if (step not in (STEP, 32768) or state["step"] != step or identity["pkm"] is not (arm == "on")
             or identity["phrases"] is not False or identity["model_sha"] != MODEL
             or identity["pilot_sha"] != PILOT or identity["stream_revision"] != SOURCE
@@ -93,10 +101,13 @@ def main():
     schedule = parser.add_mutually_exclusive_group()
     schedule.add_argument("--cool-arm", choices=("off", "on"), help="Score one completed cooldown")
     schedule.add_argument("--steady-arm", choices=("off", "on"))
+    parser.add_argument("--pkm-until", type=int, choices=(24576,))
     parser.add_argument("--memory-control", choices=("bypass", "permuted"))
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--preflight", action="store_true", help="Check sources and render without loading or scoring checkpoints")
     args = parser.parse_args()
+    if args.pkm_until and args.cool_arm != "off":
+        parser.error("--pkm-until requires --cool-arm off")
     if args.steady_arm:
         required = "bypass" if args.steady_arm == "on" else None
         if args.memory_control != required:
@@ -136,7 +147,8 @@ def main():
     for arm in arms:
         checkpoint = args.root / (arm + ".pt")
         state = torch.load(checkpoint, map_location="cpu", weights_only=True, mmap=True)
-        identity = checkpoint_identity(state, cfg, arm, step, steady=bool(args.steady_arm))
+        identity = checkpoint_identity(state, cfg, arm, step, steady=bool(args.steady_arm),
+                                       pkm_until=args.pkm_until)
         if common is not None and identity != dict(common, pkm=True):
             raise ValueError("The two continuation identities differ beyond PKM")
         common = identity
