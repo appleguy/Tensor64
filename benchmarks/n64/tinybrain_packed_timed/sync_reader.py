@@ -10,9 +10,11 @@ from run import HERE, BASE, replace, donor
 HEAD = "--head" in sys.argv
 VALUE = "--value" in sys.argv
 DOWN = "--down" in sys.argv
-if sum((VALUE,HEAD,DOWN))>1:
+CHAIN = "--expert" in sys.argv
+if sum((VALUE,HEAD,DOWN,CHAIN))>1:
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
+    ("TBSE","expert",28,16*28672+12*27136) if CHAIN else
     ("TBSD","down",12,12*27136) if DOWN else
     ("TBSV","value",4,4*52224) if VALUE else
     ("TBSH","head",8,7*65536+45568) if HEAD else
@@ -60,11 +62,13 @@ static const uint8_t *produce(unsigned i)
 
 
 def fixture(base, host):
-    src = expert.fixture(base, host).split("#define DOWN_HALF")[0]
+    whole = expert.fixture(base, host)
+    src = whole.split("#define DOWN_HALF")[0]
     body = (HERE/"sync_reader.inc").read_text()
     src += "\n#define HEAD_CASE "+str(int(HEAD))+"\n"
     src += "#define VALUE_CASE "+str(int(VALUE))+"\n"
     src += "#define DOWN_CASE "+str(int(DOWN))+"\n"
+    src += "#define EXPERT_CASE "+str(int(CHAIN))+"\n"
     if VALUE:
         src += value_source(base)
     if host:
@@ -78,7 +82,16 @@ def fixture(base, host):
     band = replace(band, "buffer, band->padded_bytes))", """buffer,
             compact && !band->payload_in_sector ? band->valid_bytes : band->padded_bytes))""")
     gate = ""
-    if role == "gate":
+    if CHAIN:
+        import swiglu
+        for name in ("swiglu.h","swiglu.c","swiglu.S","swiglu_embed.S"):
+            if subprocess.check_output(["git","show",f"{swiglu.REV}:benchmarks/n64/{BASE.name}/{name}"],
+                                       cwd=HERE) != (BASE/name).read_bytes():
+                raise ValueError("kernel revision changed: "+name)
+        src += base.source(BASE/"swiglu.h")
+        src += whole[whole.index("static void activate("):whole.index("/* Independent native-row")]
+        body = replace(body, "/* EXPERT */", (HERE/"sync_expert.inc").read_text())
+    if role in ("gate","expert"):
         # The pre-integration helper is still under review by Console.
         gate = (HERE.parent/"tinybrain/v8_gate_path.h").read_text()
         if subprocess.check_output(["zhash","-"], input=gate, text=True).split()[0] != GATE_ID:
@@ -113,4 +126,5 @@ def fixture(base, host):
 
 if __name__ == "__main__":
     dep.fixture = fixture
-    {"build":dep.build,"ares":dep.ares,"guest":lambda b:print(fixture(b,False))}[sys.argv[1]](donor())
+    {"build":lambda b:dep.build(b,swiglu=CHAIN),"ares":dep.ares,
+     "guest":lambda b:print(fixture(b,False))}[sys.argv[1]](donor())

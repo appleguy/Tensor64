@@ -88,6 +88,21 @@ def guest(base):
     return waits.guest(src) if WAITS else src
 
 
+def swiglu_rules(base):
+    spec = importlib.util.spec_from_file_location("timing_rules", BASE/"run_attention.py")
+    att = importlib.util.module_from_spec(spec)
+    previous = sys.modules.get("run")
+    sys.modules["run"] = base
+    try:
+        spec.loader.exec_module(att)
+    finally:
+        if previous is None:
+            del sys.modules["run"]
+        else:
+            sys.modules["run"] = previous
+    return att.RULES.replace("attention", "swiglu")
+
+
 def build(base, *, attention=None, swiglu=False):
     base.mac("/Volumes/NVM/T64-build", "mkdir", "-p", BUILD+"/obj")
     base.mac(BUILD, "test", "!", "-e", NAME+".z64")
@@ -97,18 +112,7 @@ def build(base, *, attention=None, swiglu=False):
     if attention:
         rules = rules.replace("T64 Packed Timed", "T64 Packed Attention") + attention.RULES
     if swiglu:
-        spec = importlib.util.spec_from_file_location("timing_rules", BASE/"run_attention.py")
-        att = importlib.util.module_from_spec(spec)
-        previous = sys.modules.get("run")
-        sys.modules["run"] = base
-        try:
-            spec.loader.exec_module(att)
-        finally:
-            if previous is None:
-                del sys.modules["run"]
-            else:
-                sys.modules["run"] = previous
-        rules += att.RULES.replace("attention", "swiglu")
+        rules += swiglu_rules(base)
 
     def make(target, data=""):
         base.mac(BUILD, "bash", "-ec",

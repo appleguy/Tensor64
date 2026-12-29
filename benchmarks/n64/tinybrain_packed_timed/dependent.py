@@ -164,7 +164,7 @@ def gate_fixture(src, host):
     return "#define TB_PK_N64_CHECK\n"+common+body
 
 
-def build(base):
+def build(base, *, swiglu=False):
     base.mac("/Volumes/NVM/T64-build", "mkdir", "-p", BUILD+"/obj")
     base.mac(BUILD, "test", "!", "-e", NAME+".z64")
     base.mac(BUILD, 'export TMPDIR="$PWD/obj"; clang -std=c11 -O2 -x c - -o obj/producer && '
@@ -189,6 +189,9 @@ def build(base):
     if CACHE:
         rules = rules.replace("T64 Packed Dependent", "T64 Packed Control" if CONTROL else "T64 Packed Cache")
 
+    if swiglu:
+        rules += timed.swiglu_rules(base)
+
     def make(target, data=""):
         base.mac(BUILD, "bash", "-ec",
                  'export TMPDIR="$PWD/obj"; export PATH="$2/bin:$PATH"; '
@@ -196,9 +199,14 @@ def build(base):
                  "dependent", rules, base.SDK, target, data=data)
 
     kernels = base.source(BASE/"packed_kernels.c")
+    embed = (BASE/"embed.S").read_text()
+    if swiglu:
+        make("swiglu", (BASE/"swiglu.S").read_text())
+        embed += '\n#define TB_PK_SW_BIN "obj/swiglu.bin"\n' + (BASE/"swiglu_embed.S").read_text()
+        kernels = base.source(BASE/"swiglu.c")
     make("kernels", ordered_max.kernel(kernels) if MAXIMUM else kernels)
     make("check", fixture(base, False))
-    make("embed", (BASE/"embed.S").read_text())
+    make("embed", embed)
     for target, name in (("sc64aux", "sc64aux.c"), ("crash_recovery", "crash_recovery.c"),
                          ("status", "common/t64_status.c")):
         make(target, subprocess.check_output(

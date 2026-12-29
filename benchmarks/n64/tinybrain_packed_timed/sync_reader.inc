@@ -1,5 +1,19 @@
 /* Selected gate/up, the last eight head bands, a value matrix or down. */
-#if VALUE_CASE
+#if EXPERT_CASE
+enum { N=28, CAP=28672, WIDTH=64, COUNT=1792, TIMED_CASES=4 };
+static unsigned rows_at(unsigned i) { (void)i; return WIDTH; }
+static unsigned valid_at(unsigned i) { return i<16?28416:26880; }
+static unsigned padded_at(unsigned i) { return i<16?28672:27136; }
+static shape descriptor(unsigned i) { return (shape){"expert",64,i<16?3:2,1,i>=16}; }
+static const uint8_t *produce(unsigned i)
+{
+    band=i;
+    shape p=descriptor(i);
+    make_fixture(p);
+    repack(p);
+    return trailers(p,i<16?TB_PK_Q4:TB_PK_Q6_HALF);
+}
+#elif VALUE_CASE
 enum { N=4, CAP=52224, WIDTH=64, COUNT=256, TIMED_CASES=4 };
 static unsigned rows_at(unsigned i) { (void)i; return WIDTH; }
 static unsigned valid_at(unsigned i) { (void)i; return CAP; }
@@ -46,20 +60,33 @@ static float ref[COUNT];
 enum { IMAGE_BYTES=245781504 };
 static struct {
     unsigned ready,drain,end,witness,best;
+#if EXPERT_CASE
+    unsigned gate_drain,gate_end,act,activated,down,mid,actword,diff,peak;
+#endif
     band_time b[N];
 } runs[TIMED_CASES];
 
 static unsigned logical(unsigned i)
 {
+    if (EXPERT_CASE)
+        return (i<8?58136+i*56:i<16?69038+(i-8)*56:42872+(i-16)*53)*512;
     unsigned sector=DOWN_CASE?42872+i*53:VALUE_CASE?42464+i*102:HEAD_CASE?39905+i*128:
                     (i<8?93772+i*56:104674+(i-8)*56);
     return sector*512;
 }
-static unsigned source(unsigned i) { return 0x10081000u+i*CAP; }
+static unsigned source(unsigned i)
+{
+    return 0x10081000u+(EXPERT_CASE && i>=16 ? 16*28672+(i-16)*27136 : i*CAP);
+}
 static void emit(void)
 {
     for (unsigned k=0;k<used;++k) {
-        bool trim=!VALUE_CASE && (k==1 || k==2);
+        bool trim=!EXPERT_CASE && !VALUE_CASE && (k==1 || k==2);
+#if EXPERT_CASE
+        debugf("TBPT,ACT,k=%u,rsp=%u,gate_drain=%u,gate_end=%u,act=%u,activated=%u,down=%u,mid=%u,ax=0x%08x,diff=%u,peak=0x%08x\n",
+               k,(unsigned)(k==1||k==2),runs[k].gate_drain,runs[k].gate_end,runs[k].act,runs[k].activated,
+               runs[k].down,runs[k].mid,runs[k].actword,runs[k].diff,runs[k].peak);
+#endif
         debugf("TBPT,RUN,k=%u,compact=%u,ready=%u,drain=%u,end=%u,best=%u,witness=0x%08x\n",
                k,(unsigned)trim,runs[k].ready,runs[k].drain,runs[k].end,runs[k].best,runs[k].witness);
         for (unsigned i=0;i<N;++i) {
@@ -120,11 +147,18 @@ static bool project_clocked(struct tb_pk_sp *owner,const struct tb_pk_input *inp
 }
 static bool drain_clocked(struct tb_pk_sp *owner)
 {
+#if EXPERT_CASE
+    if (index_now==16) runs[used].gate_drain=tbpt_count()-start;
+    else
+#endif
     runs[used].drain=tbpt_count()-start;
     return tb_pk_drain(owner);
 }
 /* GATE */
 
+#if EXPERT_CASE
+/* EXPERT */
+#else
 static void setup(void)
 {
     for (unsigned i=0;i<N;++i) {
@@ -191,5 +225,6 @@ static void trial(unsigned k)
     if (memcmp(landing.data,produce(N-1),valid_at(N-1))) finish_guest(1);
     ++used;
 }
+#endif
 /* MAIN */
 #endif
