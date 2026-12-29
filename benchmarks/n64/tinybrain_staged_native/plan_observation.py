@@ -20,11 +20,15 @@ TOKEN_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-control"
 TOKEN_REBIND_FIXTURE = "tinybrain-joint-whole-v6-token-rebind"
 TOKEN_MATRIX_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-matrixctl"
 TOKEN_MATRIX_FIXTURE = "tinybrain-joint-whole-v6-token-matrix"
+TOKEN_VO_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-voctl"
+TOKEN_VO_FIXTURE = "tinybrain-joint-whole-v6-token-vo"
 TOKEN_ROMS = {
     TOKEN_CONTROL_FIXTURE: "a2948418beebaffc2e9f8fb928139bd453f348b6bda9c5e8b8ab30b341fb4a52",
     TOKEN_REBIND_FIXTURE: "dddedd5a998f28b71ac6a0ff8b510c026f25590c9ab8bacc5f60e2441e03d308",
     TOKEN_MATRIX_CONTROL_FIXTURE: "91a92081d8dd7cc1fead294131590030ef2897d74c6c1c92b59c4d6fde372cf6",
     TOKEN_MATRIX_FIXTURE: "243a25fbd79c72764ebb6c06e091434adb4fe3c8a4c0f4c27cb23e5232b71fe0",
+    TOKEN_VO_CONTROL_FIXTURE: "0caa92385d47b2deebbdd41e90a294e1722668216905d16669eab677c8b6d652",
+    TOKEN_VO_FIXTURE: "178551ede3a82498e5b41db61144f82b30ad1a5cbafad4d3a770f21369d9230d",
 }
 # Count the early PI ordinals in each sealed bypass template. These
 # templates are reused in prefill and decode, with different live fanout.
@@ -37,6 +41,20 @@ TOKEN_MATRIX_HANDOFFS = (
     (6, 0, 1), (6, 1, 2), (7, 0, 1), (7, 1, 2),
     (8, 0, 1), (8, 1, 2), (9, 0, 1), (9, 1, 2),
     (10, 0, 1), (10, 1, 2), (11, 0, 1), (11, 1, 2),
+)
+TOKEN_VO_HANDOFFS = (
+    (0, 0, 1), (0, 1, 2), (0, 2, 3),
+    (1, 0, 1), (1, 1, 2), (1, 2, 3),
+    (2, 0, 1), (2, 1, 2), (2, 2, 3),
+    (3, 0, 1), (3, 1, 2), (3, 2, 3),
+    (4, 0, 1), (4, 1, 2), (4, 2, 3),
+    (5, 0, 1), (5, 1, 2), (5, 2, 3),
+    (6, 0, 1), (6, 1, 2), (6, 2, 3),
+    (7, 0, 1), (7, 1, 2), (7, 2, 3),
+    (8, 0, 1), (8, 1, 2), (8, 2, 3),
+    (9, 0, 1), (9, 1, 2), (9, 2, 3),
+    (10, 0, 1), (10, 1, 2), (10, 2, 3),
+    (11, 0, 1), (11, 1, 2), (11, 2, 3),
 )
 IMEM_ROMS = {
     IMEM_DMA_FIXTURE: IMEM_DMA_ROM,
@@ -224,9 +242,13 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     elif fixture in TOKEN_ROMS or rom_zhash in TOKEN_ROMS.values():
         if TOKEN_ROMS.get(fixture) != rom_zhash:
             raise ValueError("whole-token fixture and linked ROM disagree")
-        early_pi = True if fixture == TOKEN_CONTROL_FIXTURE else TOKEN_REBIND_EARLY
-        if fixture == TOKEN_MATRIX_FIXTURE:
+        early_pi = (TOKEN_REBIND_EARLY if fixture in
+                    (TOKEN_REBIND_FIXTURE, TOKEN_MATRIX_CONTROL_FIXTURE, TOKEN_MATRIX_FIXTURE)
+                    else True)
+        if fixture in (TOKEN_MATRIX_FIXTURE, TOKEN_VO_CONTROL_FIXTURE):
             attention_handoffs = TOKEN_MATRIX_HANDOFFS
+        elif fixture == TOKEN_VO_FIXTURE:
+            attention_handoffs = TOKEN_VO_HANDOFFS
         offset = 0x300
     elif fixture in IMEM_ROMS or rom_zhash in IMEM_ROMS.values():
         if IMEM_ROMS.get(fixture) != rom_zhash:
