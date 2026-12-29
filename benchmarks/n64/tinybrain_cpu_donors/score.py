@@ -104,8 +104,20 @@ def pipeline():
 
 def cache():
     c = capture("packed-cache")
-    arms, metrics = compare(c["result"]["runs"], "full", "selective")
+    runs = c["result"]["runs"]
+    arms, metrics = compare(runs, "full", "selective")
     metrics["rows_per_arm"] = 7 * 104 + 72
+    reuse = runs[0]["bands"][2:]
+    metrics["full_reuse_lines"] = sum(b["n"]//16 for b in reuse)
+    metrics["selective_reuse_lines"] = sum(b["n"]//1680 for b in reuse)
+    for arm, run in zip(arms, runs, strict=True):
+        fees = [r["issue"]-r["prep"] for r in run["bands"]]
+        arm.update(acquire_cache=sum(fees[:2]), reuse_cache=sum(fees[2:]),
+                   full_length_reuse=mean(fees[2:-1]), tail_reuse=fees[-1])
+    for key in ("acquire_cache", "reuse_cache", "full_length_reuse", "tail_reuse"):
+        metrics["full_"+key] = mean(arms[i][key] for i in (0, 3))
+        metrics["selective_"+key] = mean(arms[i][key] for i in (1, 2))
+        metrics["saved_"+key] = metrics["full_"+key]-metrics["selective_"+key]
     return dict(captures={"cache": c}, hz=HZ, arms=arms, metrics=metrics)
 
 
@@ -113,4 +125,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("which", choices=("cpu", "pipeline", "cache"))
     args = parser.parse_args()
-    print(json.dumps(cpu() if args.which == "cpu" else pipeline(), indent=2))
+    print(json.dumps({"cpu": cpu, "pipeline": pipeline, "cache": cache}[args.which](), indent=2))
