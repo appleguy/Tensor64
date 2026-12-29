@@ -80,7 +80,8 @@ def bypass(layer,down,name,pin):
 def compile_wave(name,wave):
     selected, incumbent, audit = plan(wave,jr.Budget(seconds_per_candidate=0.08),refine=len(wave.requests)<64)
     rows = emit(wave,selected)
-    print(name,len(rows),incumbent.result.makespan,selected.result.makespan,audit["solver"],rows[:9],flush=True)
+    print(name,len(rows),incumbent.result.makespan,selected.result.makespan,
+          "PI slots",audit["landing_solver"],"retiming",audit["solver"],rows[:9],flush=True)
     replay = ModelWorkload(selected.graph,selected.event_prices,selected.decision,
                            {**selected.bindings,**wave.model.bindings}).replay(witness=selected.witness)
     assert replay["makespan_ticks"]==selected.result.makespan

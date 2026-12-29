@@ -1,5 +1,6 @@
 """Bounded joint schedule and action lowering for an admitted ordered workload."""
 from dataclasses import dataclass, replace
+from ortools.sat.python import cp_model
 from codesign.tick_e2e import joint_residency as jr, horizon_residency as hz
 from codesign.tick_e2e import layer_serial as serial
 from codesign.tick_e2e.cpsat import ScheduleResult
@@ -29,7 +30,45 @@ def slot(grant, address, size):
     raise ValueError("missing live slot")
 
 
-def candidate(wave, keep, incoming, fixed, ahead):
+def _resident_choices(wave, seconds):
+    """Price adjacent PI starts and landing slots together for an ordered catalog.
+
+    After PI join/restore there is one consumer chain and one free PI ticket.
+    Issuing next before this chain hides min(consumer, PI) ticks. The next join
+    waits for release, so only neighboring landings can be live together.
+    This objective excludes SD and assumes launch cost is paid in both orders.
+    The full Tick replay still decides whether to accept the candidate.
+    """
+    ram = wave.grants["rdram"]
+    model = cp_model.CpModel()
+    slots, early, savings = [], {}, []
+    for i, r in enumerate(wave.requests):
+        legal = [j for j,(lo,_) in enumerate(ram.windows) if ram.permits(lo, r.band.pi_bytes)]
+        if not legal:
+            return "NO_LANDING", None
+        dest = model.new_int_var_from_domain(cp_model.Domain.from_values(legal), f"landing{i}")
+        slots.append(dest)
+        if i and r.id in wave.eligible:
+            launch = model.new_bool_var(f"early{i}")
+            model.add(dest != slots[i-1]).only_enforce_if(launch)
+            use = sum(wave.model.event_prices[k].value for k in wave.requests[i-1].consumers)
+            savings.append(min(use, r.pi.value) * launch)
+            early[r.id] = launch
+    # Break first-slot symmetry without trading even one tick of service.
+    model.maximize(len(ram.windows)*sum(savings) - slots[0])
+    solver = cp_model.CpSolver()
+    solver.parameters.num_search_workers = 1
+    solver.parameters.max_time_in_seconds = seconds
+    status = solver.solve(model)
+    label = solver.status_name(status)
+    if status not in (cp_model.FEASIBLE, cp_model.OPTIMAL):
+        return label, None
+    return label, {r.id:(ram.windows[solver.value(dest)][0],
+                         r.id in early and solver.boolean_value(early[r.id]))
+                   for r,dest in zip(wave.requests,slots)}
+
+
+def candidate(wave, keep, incoming, fixed, ahead, *, choices=None):
     """Reopen one adjacent transfer and its destination at each consumer."""
     base = wave.model.graph
     decision = wave.model.identity
@@ -75,11 +114,17 @@ def candidate(wave, keep, incoming, fixed, ahead):
         options = [lo for lo, hi in ram.windows if ram.permits(lo, dest.size)]
         if not options:
             return None
-        if overlap and not fill:
-            other = placed[previous.ram].address
-            options = [addr for addr in options if addr != other] or options
-            overlap = options[0] != other
         addr = options[0]
+        if choices is not None:
+            addr, overlap = choices[t.id]
+            if (fill or addr not in options or
+                    (overlap and (not previous or t.id not in wave.eligible or
+                                  addr == placed[previous.ram].address))):
+                raise ValueError("invalid resident PI choice")
+        elif overlap and not fill:
+            other = placed[previous.ram].address
+            addr = next((x for x in options if x != other), addr)
+            overlap = addr != other
         placed[t.ram] = replace(dest, address=addr, range=ram.bounds(addr,dest.size))
         first = ids["sd_issue" if fill else "pi_issue"]
         deps = list(events[first].prerequisites)
@@ -108,8 +153,9 @@ def candidate(wave, keep, incoming, fixed, ahead):
     placements = tuple(placed.values())
     witness = serial._serial_replay(graph, prices, placements, decision)
     end = max(v.end for v in witness.values())
-    result = ScheduleResult("EARLY_VERIFIED" if ahead else "SERIAL_VERIFIED",
-                            witness, end, None, False)
+    mode = "RESIDENT_PI_VERIFIED" if choices is not None else (
+        "EARLY_VERIFIED" if ahead else "SERIAL_VERIFIED")
+    result = ScheduleResult(mode, witness, end, None, False)
     return serial._assemble(graph, prices, witness, result, transfers, placements,
                             evictions, groups, decision, wave.policy, wave.grants, wave.carry)
 
@@ -170,6 +216,17 @@ def plan(wave, budget=jr.Budget(), *, refine=True):
     if best is None:
         raise jr.SearchIncomplete("no verified serial incumbent in neighborhood")
     selected = best[1]
+    landing_status = "SKIPPED"
+    if (wave.policy.mode == "fixed" and len(protected) == len(wave.requests)
+            and wave.eligible and len(wave.grants["rdram"].windows) > 1):
+        landing_status, decisions = _resident_choices(wave, budget.seconds_per_candidate)
+        if decisions is not None:
+            trial = candidate(wave,masks[0],incoming,fixed,True,choices=decisions)
+            score = (trial.result.makespan, *best[0][1:])
+            audit.append((trial.result.status,score))
+            if score <= best[0]:
+                selected = trial
+    selection = selected.result.status
     status = "SKIPPED"
     if refine:
         solved = hz._solve(selected.graph, {}, event_prices=selected.event_prices,
@@ -184,8 +241,10 @@ def plan(wave, budget=jr.Budget(), *, refine=True):
                 status = "REJECTED_REUSE"
             else:
                 selected = trial
-    selected = replace(selected,candidates_tried=len(audit),candidates_unknown=int(status=="UNKNOWN"))
-    return selected, incumbent, dict(attempts=audit,solver=status)
+    selected = replace(selected,candidates_tried=len(audit),
+                       candidates_unknown=(status,landing_status).count("UNKNOWN"))
+    return selected, incumbent, dict(attempts=audit, solver=status,
+                                     landing_solver=landing_status, selection=selection)
 
 
 def emit(wave, plan):
