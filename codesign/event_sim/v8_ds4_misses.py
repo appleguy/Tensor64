@@ -62,12 +62,24 @@ def natural_combined_replay(schedule, retained_head_bands):
     retained = head[:retained_head_bands]
     payload = sum(extent["valid_bytes"] for extent in retained)
     later = {phase: tally for phase, tally in decisions.items() if phase.startswith("decode")}
+    residency_cases = {}
+    for policy in ("count", "recent"):
+        for layout, bands, reclaim in (
+                ("cart_only", (), False),
+                ("duplicate_head", [extent["id"] for extent in retained], False),
+                ("reclaim_cart_head", [extent["id"] for extent in retained], True)):
+            trial = replay(variant, policy=policy, rdram_head=bands, reclaim_head_cart=reclaim)
+            residency_cases[f"{policy}_{layout}"] = dict(
+                expert_slots=trial["expert_slots"], dense_backing_bytes=trial["dense_backing_bytes"],
+                decisions=trial["decisions"],
+                decode_sd_bytes=sum(trial["decisions"][phase]["sd_sector_bytes"] for phase in later))
     return dict(
         working_layout="sector-rounded model; no published packed image assumed",
         all_prompt_rows=schedule.get("all_prompt_rows", False),
         request_count=len(variant["requests"]), expert_slots=causal["expert_slots"],
         causal=decisions, two_page=two_page(variant), windows=decode_windows(variant),
         causal_decode_sd_total=sum(tally["sd_sector_bytes"] for tally in later.values()),
+        residency_cases=residency_cases,
         reserved_head_rdram=dict(
             bands=len(retained), payload_bytes=payload, initial_fill_already_in_prefill=True,
             initial_backing_bytes=sum(extent["padded_bytes"] for extent in retained),

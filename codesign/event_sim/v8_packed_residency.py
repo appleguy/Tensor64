@@ -33,10 +33,14 @@ def geometry(request, q4_head, q4_down=False):
 
 
 def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
-           q4_down=False, capacity=48*MIB, on_request=None):
+           q4_down=False, capacity=48*MIB, on_request=None, rdram_head=(),
+           reclaim_head_cart=False):
     """Place whole bands. Admit a fresh expert only at its prefill router."""
     if policy not in {"none", "count", "recent"} or {ranks, prefill_ranks} - {2, 3, 4}:
         raise ValueError("unknown packed residency scenario")
+    if rdram_head and on_request:
+        raise ValueError("RDRAM head residency has no staged plan exporter")
+    rdram_head = set(rdram_head)
     phases = tuple(schedule["phases"])
     history = dict(zip(phases, schedule["native_routes"], strict=True))
     scores = {}
@@ -69,7 +73,8 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
         band = span.file_sector, span.sectors
         rows.append((request, phase, stage, key, band, valid, sector))
         if stage not in EXPERT:
-            dense[band] = span
+            if not (reclaim_head_cart and request["band_id"] in rdram_head):
+                dense[band] = span
         elif phase == "prefill":
             bundles[key][band] = span
 
@@ -90,6 +95,7 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
     live = {}
     ready_dense = set()
     ready_experts = set()
+    ready_rdram = set()
     events = []
     totals = defaultdict(Counter)
     previous = None
@@ -116,7 +122,8 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
                                    count=count, latest_row=last))
             previous = key
 
-        hit = band in (ready_experts if stage in EXPERT else ready_dense)
+        rdram_hit = request["band_id"] in ready_rdram
+        hit = rdram_hit or band in (ready_experts if stage in EXPERT else ready_dense)
         if on_request is not None:
             if stage in EXPERT:
                 address = live[key][1] + packing[key][0][band] if key in live else None
@@ -126,7 +133,7 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
                     address = None
             on_request(request, hit, address, evicted)
         stats = totals[phase]
-        stats["pi_valid_bytes"] += valid
+        stats["pi_valid_bytes"] += 0 if rdram_hit else valid
         stats["uncached_sector_bytes"] += sector
         stats["hit_sector_bytes"] += sector if hit else 0
         stats["sd_sector_bytes"] += 0 if hit else sector
@@ -137,7 +144,10 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
         if stage in EXPERT and key in live:
             ready_experts.add(band)
         elif stage not in EXPERT and stage != "embedding":
-            ready_dense.add(band)
+            if stage == "head" and request["band_id"] in rdram_head:
+                ready_rdram.add(request["band_id"])
+            if band in dense_map:
+                ready_dense.add(band)
 
     for stats in totals.values():
         stats["byte_hit_fraction"] = stats["hit_sector_bytes"]/stats["uncached_sector_bytes"]

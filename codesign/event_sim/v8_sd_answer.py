@@ -248,8 +248,10 @@ def compare_host(counts, host):
                 row["piece"])
     return reads
 
-def staged_native(schedule, vocabulary):
-    """Count the contiguous-file, 128-sector, always-bounce TBNV backend."""
+def staged_native(schedule, vocabulary, max_sectors=128):
+    """Count the contiguous-file native backend, with direct eligibility."""
+    if max_sectors <= 0:
+        raise ValueError("staged sector limit must be positive")
     name = schedule["case"]
     prompt, predictions = schedule["prompt"], schedule["predictions"]
 
@@ -269,7 +271,7 @@ def staged_native(schedule, vocabulary):
         if req.stage not in ("init", "prefill", "decode1"):
             continue
         sectors = (req.offset % SECTOR + req.size + SECTOR - 1) // SECTOR
-        transactions = (sectors + 127) // 128
+        transactions = (sectors + max_sectors - 1) // max_sectors
         direct = (req.item != "vocab_lengths" and req.offset % SECTOR == 0
                   and req.size % SECTOR == 0)
         counts = dict(callbacks=1, transactions=transactions,
@@ -278,7 +280,10 @@ def staged_native(schedule, vocabulary):
                       core_grant_direct_transactions=transactions if direct else 0)
         phase[req.stage].update(counts)
         operators[req.stage][req.item].update(counts)
-    return dict(case=name, prefill_ids=prompt, expected_decode_input=predictions[0],
+        for tally in (phase[req.stage], operators[req.stage][req.item]):
+            tally["largest_transaction_sectors"] = max(
+                tally["largest_transaction_sectors"], min(sectors, max_sectors))
+    return dict(case=name, max_sectors=max_sectors, prefill_ids=prompt, expected_decode_input=predictions[0],
                 expected_decode_output=predictions[1], phases=phase, operators=operators)
 
 
@@ -290,11 +295,12 @@ def main():
     cli.add_argument("--routes", type=Path)
     cli.add_argument("--host", type=Path)
     cli.add_argument("--staged-native", type=Path, metavar="PACKED_B18_SCHEDULE")
+    cli.add_argument("--max-sectors", type=int, default=128, help="Staged native transaction cap")
     cli.add_argument("--prompt", default="b18")
     args = cli.parse_args()
     if args.staged_native:
         data = staged_native(json.loads(args.staged_native.read_text()),
-                             json.loads(args.vocab.read_text()))
+                             json.loads(args.vocab.read_text()), args.max_sectors)
     elif args.publisher_vocab:
         with args.publisher_vocab.open("rb") as f:
             data = vocab_from_publisher(f, {31928,21661,25})
