@@ -55,6 +55,8 @@ ROMS = {
     "down-pages-early": "ea4b62372364bfb6568beba604a1e74afddb4dc1efc346a505e482c1344d5093",
     "down-cache-range": "1654941f540c4b708ae0a3f991be47ff032622f020fb0bf5b0a3aaa26674a566",
     "down-cache-index": "de00512d3bfa0f917b5756ff654b124fe30343a030e75773cb1b33e6bc6cd468",
+    "down-cache-whole": "90ffe33dfafce71bb2a427a76d51902135572404a2d1ea2794a315912d449099",
+    "down-cache-scale": "33d2b11d716b2db0df60a91c845f4f60cb7c0bea3fa916605d92cb374f9f953d",
     "strip-stock": "ba5ac531d1bb9bed3c2b440c0c8df144b06f08e2e5a033be8f883e8f908dac0b",
     "strip-strip": "e9455c51114db6799c1a384e93e70c67c2ea47dd06900e0288a87de3b9f5a1d5",
     "pages-control": "c8c98700784b45ac92746f9704e3b4066ead44c51a585aa664f97497b82139a5",
@@ -477,15 +479,20 @@ def compare_joint_pages(*, down=False):
     return pair
 
 
-def compare_joint_cache(*, down=False):
-    prefix = "down-cache" if down else "cache"
-    ranged = staged_three(prefix + "-range", date="20261229")
-    indexed = staged_three(prefix + "-index", date="20261229")
-    pair = compare_resident_scores(ranged, indexed, "indexed", mode_status_mask=0x1f)
+def compare_joint_cache(*, down=False, scale=False):
+    if scale:
+        baseline, comparison = "down-cache-whole", "down-cache-scale"
+    elif down:
+        baseline, comparison = "down-cache-range", "down-cache-index"
+    else:
+        baseline, comparison = "cache-range", "cache-index"
+    ranged = staged_three(baseline, date="20261229")
+    indexed = staged_three(comparison, date="20261229")
+    pair = compare_resident_scores(ranged, indexed, "scale" if scale else "indexed", mode_status_mask=0x1f)
     old_phases = scored_result(ranged)["phases"]
     new_phases = scored_result(indexed)["phases"]
     for row, old, new in zip(pair["phases"], old_phases, new_phases):
-        if down:
+        if down or scale:
             for schedule in ("pages", "dpage"):
                 if old.get(schedule) != new.get(schedule):
                     row["mismatches"].append(schedule)
@@ -498,6 +505,16 @@ def compare_joint_cache(*, down=False):
             bins.append(dict(slot=a["slot"], calls=a["calls"], bytes=a["bytes"],
                              indexed_calls=b["indexed"], range_s=a["ticks"]/HZ,
                              index_s=b["ticks"]/HZ, saved_s=(a["ticks"]-b["ticks"])/HZ))
+        if scale:
+            for a, b in zip(old["scale"], new["scale"], strict=True):
+                entry = bins[a["slot"]]
+                if any(a[key] != b[key] for key in a if key != "visits"):
+                    row["mismatches"].append(f'scale.{entry["slot"]}.predecessors')
+                    pair["matched"] = False
+                entry.update(whole_visits=a["visits"], scale_visits=b["visits"])
+            for entry in bins:
+                entry["whole_s"] = entry.pop("range_s")
+                entry["scale_s"] = entry.pop("index_s")
         saved = sum(entry["saved_s"] for entry in bins)
         row.update(cache=bins, cache_saved_s=saved,
                    outside_cache_delta_s=row["delta_s"] + saved)
@@ -1504,6 +1521,7 @@ if __name__ == "__main__":
                 "joint-trace": compare_joint_trace,
                 "joint-cache": compare_joint_cache,
                 "down-cache": lambda: compare_joint_cache(down=True),
+                "scale-cache": lambda: compare_joint_cache(scale=True),
                 "joint-strip": compare_joint_strip,
                 "joint-b10": compare_joint_b10,
                 "joint-b10-moved": lambda: compare_resident(
