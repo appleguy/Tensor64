@@ -69,6 +69,15 @@ def two_decisions():
             "hindsight": (first_hindsight, second_hindsight)}
 
 
+def eviction_case():
+    only = {"cart": replace(CART, windows=CART.windows[:1]), "rdram": RAM}
+    keep_a = jr.Policy(mode="fixed", keep=(("cart", A.id),))
+    first = decision("seed", (A,), keep_a, grants=only)
+    keep_b = replace(keep_a, keep=(("cart", B.id),))
+    second = decision("next", (A, B), keep_b, first.next_carry, only)
+    return only, first, second
+
+
 class JointResidencyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -98,11 +107,7 @@ class JointResidencyTests(unittest.TestCase):
         self.assertEqual(online[1].transfers[0].mode, "cart_hit")
 
     def test_eviction_and_reuse_after_join(self):
-        only = {"cart": replace(CART, windows=CART.windows[:1]), "rdram": RAM}
-        keep_a = jr.Policy(mode="fixed", keep=(("cart", A.id),))
-        first = decision("seed", (A,), keep_a, grants=only)
-        keep_b = replace(keep_a, keep=(("cart", B.id),))
-        second = decision("next", (A, B), keep_b, first.next_carry, only)
+        only, first, second = eviction_case()
         old, new = (r for r in second.reservations if r.space == "cart")
         self.assertEqual(old.address, new.address)
         self.assertEqual(second.evictions, (old.id,))
@@ -186,6 +191,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--emit", type=Path)
     parser.add_argument("--tbrf-control", type=Path)
+    parser.add_argument("--eviction", action="store_true")
     args, unittest_args = parser.parse_known_args()
     if args.tbrf_control:
         control = jr.tbrf_control(
@@ -202,9 +208,14 @@ if __name__ == "__main__":
         else:
             print(output, end="")
     elif args.emit:
+        if args.eviction:
+            grants, first, second = eviction_case()
+            arms = {"evict_reuse": (first, second)}
+        else:
+            grants, arms = GRANTS, two_decisions()
         document = {"schema": "t64.tick.joint-residency-fixture.v1", "evidence": "synthetic",
-                    "grants": {k: asdict(g) for k, g in GRANTS.items()},
-                    "arms": {k: [p.to_dict() for p in v] for k, v in two_decisions().items()}}
+                    "grants": {k: asdict(g) for k, g in grants.items()},
+                    "arms": {k: [p.to_dict() for p in v] for k, v in arms.items()}}
         args.emit.write_text(json.dumps(document, indent=2) + "\n")
     else:
         unittest.main(argv=[__file__, *unittest_args])

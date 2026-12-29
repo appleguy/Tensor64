@@ -1,0 +1,148 @@
+"""Exercise the canonical Tick optimizer and independent checker on a small horizon."""
+from dataclasses import replace
+import argparse
+import json
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+from codesign.event_sim import v8_resident_wave as v8
+from codesign.tick_e2e import joint_residency as jr
+from codesign.tick_e2e.event_ir import Event, Graph
+from codesign.tick_e2e.inventory import Quantity
+from codesign.tick_e2e.workload import run
+
+from codesign.tick_e2e import horizon_residency as horizon
+from codesign.tick_e2e.test_joint_residency import A, B, C, GRANTS, eviction_case, ticks
+from codesign.tick_e2e.verify_schedule import Interval
+
+
+def toy(wave, policy, planner, *, dense=False):
+    route = Event("route", "route", ("entry",), ("cpu",), "fixture", "route")
+    events = [Event("entry", "entry", (), (), "fixture"), route]
+    prices = {"route": ticks(70)}
+    requests = []
+    previous = "route"
+    for i, band in enumerate(wave):
+        use = f"use{i}"
+        events.append(Event(use, "project", (previous,), ("rsp",), "fixture", use))
+        prices[use] = ticks(5)
+        requests.append(jr.Request(f"req{i}", band, "entry" if dense and i == 0 else "route",
+                                   (use,), ticks(80), ticks(12), ticks(1)))
+        previous = use
+    events.append(Event("done", "done", (previous,), (), "fixture"))
+    return planner(Graph(tuple(events), complete=True), prices, requests, GRANTS,
+                   entry="entry", boundary="done", decision="toy", known=("entry", "route"),
+                   policy=policy, budget=jr.Budget(seconds_per_candidate=0.75))
+
+
+class HorizonTests(unittest.TestCase):
+    def test_choice_beats_frequency(self):
+        policy = jr.Policy(observed=((A.id, 80), (B.id, 1)), max_resident_units=1)
+        old = toy((A, B, B), policy, jr.plan_decision)
+        new = toy((A, B, B), policy, horizon.plan_decision)
+        self.assertEqual([r.band for r in old.next_carry], [A])
+        self.assertEqual([r.band for r in new.next_carry], [B])
+        self.assertEqual((old.traffic.sd_calls, new.traffic.sd_calls), (3, 2))
+        self.assertLess(new.result.makespan, old.result.makespan)
+
+    def test_dense_early_and_future_unknown(self):
+        policy = jr.Policy(max_resident_units=1)
+        def current(tape):
+            return toy(tape[0], policy, horizon.plan_decision, dense=True)
+        original = current(((A, B), (C,)))
+        changed = current(((A, B), (A,)))
+        self.assertEqual(original.next_carry, changed.next_carry)
+        self.assertEqual(original.transfers, changed.transfers)
+        self.assertEqual(original.result.placement, changed.result.placement)
+        self.assertLess(original.witness["req0.sd_issue"].start, original.witness["route"].end)
+        self.assertGreaterEqual(original.witness["req1.sd_issue"].start,
+                                original.witness["route"].end)
+        with self.assertRaisesRegex(ValueError, "unobserved"):
+            toy((A, B), policy, lambda *a, **k: horizon.plan_decision(
+                *a, **{**k, "known": ("entry",)}), dense=True)
+
+    def test_address_domains_enforce_exclusions_and_guards(self):
+        with patch.dict(GRANTS, {"cart": jr.Grant(((0x1000, 0x1424), (0x2000, 0x2100)),
+                                                 exclusions=((0x1000, 0x1210),))}):
+            plan = toy((A,), jr.Policy(mode="fixed"), horizon.plan_decision)
+            reservation = next(r for r in plan.reservations if r.space == "cart")
+            self.assertEqual(reservation.address, 0x1220)
+            horizon.verify_plan(plan, GRANTS)
+            without_space = dict(GRANTS, cart=replace(GRANTS["cart"], windows=((0x2000, 0x2100),)))
+            with self.assertRaisesRegex(ValueError, "invalid physical reservation"):
+                horizon.verify_plan(plan, without_space)
+
+    def test_last_use_and_checker(self):
+        with patch.object(jr, "plan_decision", horizon.plan_decision):
+            grants, seed, plan = eviction_case()
+        old = next(r for r in plan.reservations if r.id in plan.evictions)
+        new = next(r for r in plan.reservations if r.retained and r.space == "cart")
+        self.assertIn(old.release, next(e.prerequisites for e in plan.graph.events
+                                        if e.id == new.acquire))
+        self.assertEqual(old.range, new.range)
+        self.assertLess(plan.witness[old.release].end, plan.witness[new.acquire].start)
+        horizon.verify_plan(plan, grants, carry=seed.next_carry)
+        ram = {r.id: r for r in plan.reservations if r.space == "rdram"}
+        first, second = (ram[t.ram] for t in plan.transfers)
+        consumer = plan.transfers[0].consumers[-1]
+        self.assertLessEqual(plan.witness[consumer].end, plan.witness[first.release].start)
+        self.assertLess(plan.witness[first.release].end, plan.witness[second.acquire].start)
+        broken = dict(plan.witness)
+        start = broken[old.release].end
+        span = broken[new.acquire]
+        broken[new.acquire] = Interval(start, start + span.end - span.start)
+        with self.assertRaisesRegex(ValueError, "timed live address alias"):
+            horizon.verify_plan(replace(plan, result=replace(plan.result, witness=broken)),
+                                grants, carry=seed.next_carry)
+
+
+def compare_v8(path):
+    dump = json.loads(path.read_text())
+    records = [v8.ExpertBand(jr.Band(**r["band"]), r["rows"], r["cols"], r["format"])
+               for r in dump["bands"]]
+    grants = {s: jr.Grant(**g) for s, g in dump["grants"].items()}
+    seed = dump["seed"]["plan"]
+    recorded = dump["varying"]["plan"]
+    carry = tuple(jr.Resident(**{**r, "band": jr.Band(**r["band"]),
+                                 "guarded_range": tuple(r["guarded_range"])})
+                  for r in seed["next_carry"])
+    price_table = {}
+    for plan in (seed, recorded):
+        for t in plan["transfers"]:
+            key = t["band"]["id"]
+            for kind, event in [(k, t["events"].get(e)) for k, e in
+                                (("sd", "sd_issue"), ("pi", "pi_issue"), ("join", "pi_join"))]:
+                if event in plan["event_prices"]:
+                    price_table[key, kind] = Quantity(**plan["event_prices"][event])
+            price_table[key, "project"] = Quantity(**plan["event_prices"][t["consumers"][0]])
+    route = dump["routes"][-1]
+    policy = jr.Policy(observed=((records[0].band.id, 1), (records[1].band.id, 2)),
+                       max_resident_units=1)
+    args = dict(decision="decode_compare", layer=route["layer"], grants=grants,
+                price=lambda op, rec, _: price_table[rec.band.id, op], carry=carry,
+                policy=policy, budget=jr.Budget(seconds_per_candidate=0.75))
+    out = {}
+    for name, planner in (("frequency", jr.plan_decision), ("horizon", horizon.plan_decision)):
+        with patch.object(v8, "plan_decision", planner):
+            plan, binds = v8.solve_wave(records, {route["position"]: route["ids"]}, **args)
+        horizon.verify_plan(plan, grants, carry=carry)
+        work = run(plan.graph, plan.event_prices, identity="sim-real-v8-slice",
+                   bindings=binds, witness=plan.witness, resource_attribution=True)
+        out[name] = {"ticks": work["makespan_ticks"], "sd_bytes": plan.traffic.sd_bytes,
+                     "pi_bytes": plan.traffic.pi_bytes, "next": [r.band.id for r in plan.next_carry],
+                     "candidates": plan.candidates_tried, "cart": [
+                         (r.band.id, hex(r.address)) for r in plan.reservations if r.space == "cart"]}
+    return out
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser()
+    cli.add_argument("--v8", type=Path)
+    args, rest = cli.parse_known_args()
+    if args.v8:
+        print(json.dumps(compare_v8(args.v8), indent=2))
+    else:
+        unittest.main(argv=[__file__, *rest])
+
+# Author · packed-executor · Codex GPT-6.2 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79

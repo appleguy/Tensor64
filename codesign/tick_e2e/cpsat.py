@@ -36,7 +36,8 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
           arbitrate_pi_sp_dma: bool = False,
           forbidden_icache_pairs=None,
           warm_start_witness: Mapping[str, Interval] | None = None,
-          warm_start_placement: Mapping[str, int] | None = None) -> ScheduleResult:
+          warm_start_placement: Mapping[str, int] | None = None,
+          address_domains: Mapping[str, tuple[tuple[int, int], ...]] | None = None) -> ScheduleResult:
     """Optimize alternatives, optionally fixing a subset; reject ISR semantics.
 
     Absent events remain zero-duration dependency pass-throughs. The witness
@@ -80,6 +81,15 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
         spaces, capacities = _joint_spaces(graph, order, buffers, capacity, memory_spaces)
     elif capacity is not None or memory_spaces is not None or forbidden_icache_pairs:
         raise ValueError('capacity, memory spaces and I-cache pairs require buffers')
+    if address_domains is not None:
+        if buffers is None or set(address_domains) != {b.name for b in buffers}:
+            raise ValueError('address domains must cover every joint buffer')
+        for b in buffers:
+            ranges = address_domains[b.name]
+            cap = capacities[spaces[b.name]]
+            if not ranges or any(type(a) is not int or type(z) is not int
+                                 or not 0 <= a <= z <= cap - b.size for a, z in ranges):
+                raise ValueError('invalid address domain: ' + b.name)
     horizon = sum(lengths.values()) + (len(buffers) if buffers is not None else 0)
     model = cp_model.CpModel()
     literals = {}
@@ -127,7 +137,11 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
         for i, b in enumerate(buffers):
             space = spaces[b.name]
             cap = capacities[space]
-            address = model.new_int_var(0, cap, f'address:{i}')
+            if address_domains is None:
+                address = model.new_int_var(0, cap, f'address:{i}')
+            else:
+                domain = cp_model.Domain.from_intervals(address_domains[b.name])
+                address = model.new_int_var_from_domain(domain, f'address:{i}')
             q = model.new_int_var(0, cap // b.align, f'alignment:{i}')
             model.add(address == q * b.align)
             model.add(address + b.size <= cap)
@@ -162,6 +176,8 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
             if bname in addresses:
                 model.add_hint(addresses[bname], addr)
     solver = cp_model.CpSolver()
+    if address_domains is not None:
+        solver.parameters.num_search_workers = 1
     if time_limit_seconds is not None:
         if isinstance(time_limit_seconds, bool) or not isinstance(time_limit_seconds, (int, float)) or not 0 < time_limit_seconds < float('inf'):
             raise ValueError('time limit must be finite and positive')
