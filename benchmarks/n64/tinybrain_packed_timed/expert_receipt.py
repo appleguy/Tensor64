@@ -11,10 +11,16 @@ def geometry(i, half):
     return 17*28672+(i-16)*(27136 if half else 18944), 26880 if half else 18944
 
 
-def validate(lines, *, physical=True, half=False):
+def validate(lines, *, physical=True, half=False, selective=False):
     if isinstance(lines, str):
         lines = lines.splitlines()
     tag = "TBES" if half else "TBEX"
+    witness = 0x987FD6C3 if half else 0xAB78987B
+    base = 0x3AA00 if half else 0x3A100
+    if selective:
+        tag = "TBSI" if half else "TBXI"
+        witness = 0x7C80E293 if half else 0xD6F0F4E5
+        base = 0x3AA80 if half else 0x3A1C0
     boot = f"{tag},BOOT,build={tag.lower()}28,aux={int(physical)},boot=0x03071240,final=0x03071240,drain=1"
     end = tag+",END,cases=29,runs=8,bad=0,drain=1"
     rows = [s.strip() for s in lines if s.startswith(tag+",")]
@@ -32,22 +38,23 @@ def validate(lines, *, physical=True, half=False):
     for k in range(8):
         w = record("WINDOW","k boot data after arm restore total raw resets")
         a = record("CPU","k begin ready act done down witness")
-        r = record("RUN","k pipe drain end")
-        pipe = k in (1,2,5,6)
+        choice = "selective" if selective else "pipe"
+        r = record("RUN",f"k {choice} drain end")
+        change = k in (1,2,5,6)
+        pipe = selective or change
         if ((w["k"],w["boot"],w["data"],w["after"]) != (k,BOOT,PROFILES[2<=k<=5],BOOT)
-                or w["raw"] not in (0,8) or w["resets"] or r["k"] != k or r["pipe"] != int(pipe)
+                or w["raw"] not in (0,8) or w["resets"] or r["k"] != k or r[choice] != int(change)
                 or min(w["arm"],w["restore"]) <= 0
                 or not 0 < r["drain"] < r["end"] < w["total"] < 2**31
                 or w["arm"]+r["end"]+w["restore"] > w["total"]):
             raise ValueError(tag+" profile, reset or wall")
-        if (a["k"] != k or a["witness"] != (0x987FD6C3 if half else 0xAB78987B)
+        if (a["k"] != k or a["witness"] != witness
                 or not 0 <= a["begin"] < a["ready"] < a["act"] < a["done"] < a["down"]):
             raise ValueError(tag+" activation timings or result")
         bands = []
         for i in range(29):
             b = record("BAND","k i src dst n prep issue post first last idle join enter leave release polls raw final")
             offset,size = geometry(i,half)
-            base = 0x3AA00 if half else 0x3A100
             if (b["k"],b["i"],b["src"],b["dst"],b["n"]) != (k,i,0x10081000+offset,base+i%2*28544,size):
                 raise ValueError(tag+" payload or lease")
             if (not 0 <= b["prep"] < b["issue"] < b["post"] <= b["last"] < b["idle"]
@@ -69,5 +76,6 @@ def validate(lines, *, physical=True, half=False):
                            or a["down"] > bands[16]["idle"])) or
                 (not pipe and (a["ready"] > bands[0]["prep"] or a["down"] > bands[16]["prep"]))):
             raise ValueError(tag+" transition dependencies")
+        r["pipe"] = int(pipe)
         runs.append(dict(**r, cpu=a, window=w, bands=bands))
     return dict(physical=physical, terminal=end, hz=46875000, runs=runs)

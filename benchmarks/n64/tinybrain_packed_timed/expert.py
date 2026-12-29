@@ -5,9 +5,14 @@ import dependent as dep
 from run import HERE, BASE, donor, replace
 
 HALF = "--half" in sys.argv
+SELECTIVE = "--selective" in sys.argv
 TAG = "TBES" if HALF else "TBEX"
 dep.NAME = "tinybrain_packed_expert" + ("_half" if HALF else "")
 dep.BUILD = "/Volumes/NVM/T64-build/"+dep.NAME.replace("_","-")+"-r2-20261228"
+if SELECTIVE:
+    TAG = "TBSI" if HALF else "TBXI"
+    dep.NAME += "_cache"
+    dep.BUILD = "/Volumes/NVM/T64-build/"+dep.NAME.replace("_","-")+"-20261228"
 dep.END = TAG+",END,cases=29,runs=8,bad=0,drain=1"
 dep.CACHE = dep.CONTROL = dep.RATE = True
 dep.LENGTH = 17*28672 + 12*(27136 if HALF else 18944)
@@ -27,6 +32,12 @@ def fixture(base, host):
     src = replace(src, "0x2400 |", "0x0800 |")
     src = replace(src, "0x2000 |", "0x0400 |")
     src = replace(src, "r += 104*band;", "r += 64*band;")
+    if SELECTIVE:
+        # Distinct outer scales on every slot reuse. Both schedules and the
+        # independent row oracle consume the same producer values.
+        for salt in (3,5):
+            src = replace(src, f"pattern(r,s,0,{salt})&1023",
+                          f"(pattern(r,s,0,{salt})+31*band)&1023")
     src = replace(src, fragment("                unsigned idx = (row", "                write_be(packed.q6"),
                   "                uint16_t word=read16(native+(row*p.slabs+slab)*210+208);\n")
     src = replace(src, fragment("        /* Synthetic rows put", "        for (unsigned r = 0; r < p.rows*p.matrices;"),
@@ -52,10 +63,20 @@ def fixture(base, host):
     shared += "static void emit(void);\n"
     shared += fragment("static void finish_guest(unsigned bad) __attribute__", "/* The first two DMAs")
     shared += fragment("static void post(", "static void setup(")
-    shared = replace(shared, "maintain(data,i);", "data_cache_hit_writeback_invalidate(data,bytes(i));")
+    if SELECTIVE:
+        shared = replace(shared, "static void post(", (HERE/"expert_cache.inc").read_text()+"\nstatic void post(")
+        code = replace(code, "    const bool early=overlap_arm(k);",
+                       "    selective=overlap_arm(k);\n    const bool early=true;")
+        code = replace(code, "        if (memcmp(slots[i].data,produce(28-i),bytes(28-i)))",
+                       """        data_cache_hit_invalidate(slots[i].data,CAP);
+        if (memcmp(slots[i].data,produce(28-i),bytes(28-i)))""")
+    else:
+        shared = replace(shared, "maintain(data,i);", "data_cache_hit_writeback_invalidate(data,bytes(i));")
     shared = replace(shared, "cases=8,runs=8", "cases=29,runs=8")
     main = rate[rate.rindex("int main(void)"):]
     report = fragment("static void emit(void)\n{", "static void finish_guest(unsigned bad) __attribute__")
+    if SELECTIVE:
+        report = replace(report, "pipe=%u", "selective=%u")
     report = replace(report, "        report_window(k);", """        report_window(k);
         phase *a=&phases[k];
         debugf("TBR4,CPU,k=%u,begin=%u,ready=%u,act=%u,done=%u,down=%u,witness=0x%08x\\n",
