@@ -31,7 +31,7 @@ LEAN_LATE = {f"lean-{host}-{layout}-32768": (host, layout)
              for host, layout in LEAN_LONG.values() if (host, layout) != ("flux", "haidass")}
 LEAN_ARMS.update(LEAN_LONG)
 LEAN_ARMS.update(LEAN_LATE)
-LEAN_REPLY = {name+"-qa2": name for name, pair in LEAN_LONG.items() if pair in LEAN_LATE.values()}
+LEAN_REPLY = {name+"-qa2": name for name in LEAN_LONG}
 LEAN_REPLY["lean-flux-h12kv4-32768-qa2"] = "lean-flux-h12kv4-32768"
 LEAN_ARMS.update({name: LEAN_ARMS[base] for name, base in LEAN_REPLY.items()})
 QA2 = "daed17fa507f2d51a5e22896d3a863991f2f6a45fecf63504115f0aa7c5bf4c4"

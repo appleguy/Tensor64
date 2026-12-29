@@ -173,7 +173,10 @@ def main():
         raise ValueError("Wrong lean checkpoint evaluator")
     lean = ModuleType("lean_broad64")
     exec(compile(raw, "lean_broad64.py", "exec"), lean.__dict__)
-    if (args.host, args.arm) not in lean.PARENTS:
+    original = (args.host, args.arm) == ("flux", "haidass")
+    if original and args.prior_result is not None:
+        parser.error("Flux Haidass reference is only available at 16384")
+    if not original and (args.host, args.arm) not in lean.PARENTS:
         parser.error("No matched parent")
     scorer = lean.scorer_module(fd(3))
     base = scorer.pinned_module(fd(7), "t1_broad64_eval", scorer.BASE)
@@ -190,8 +193,13 @@ def main():
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True, mmap=True)
     step = 32768 if args.prior_result is not None else 16384
     _, (cfg,) = lean.pair_layouts(ref, args.host, args.arm, step)
-    identity = parent_identity(lean, state, cfg, args.host, args.arm, json.loads(report),
-                               reference, args.prior_result, base.checked)
+    if original:
+        identity = scorer.checkpoint_identity(state, cfg, "off")
+        if digest(report) != lean.CONTINUATION or identity != dict(reference, pkm=False):
+            raise ValueError("Wrong 1135 Flux Haidass off parent")
+    else:
+        identity = parent_identity(lean, state, cfg, args.host, args.arm, json.loads(report),
+                                   reference, args.prior_result, base.checked)
     with torch.device("meta" if args.preflight else "cpu"):
         net = scorer.model_for_scoring(ref, cfg, False)
     net.load_state_dict(state["model"], strict=True, assign=args.preflight)
@@ -217,7 +225,7 @@ def main():
     write(args.root / "result.json", dict(**metadata, held=held_scores, **timing))
     start = time.monotonic()
     records = scorer.score(torch, base, net, tok, prompts, False, "cuda:0")
-    checkpoint = dict(identity, step=step, path=str(child), arm=args.arm,
+    checkpoint = dict(identity, step=step, path=str(child), arm="off" if original else args.arm,
                       reply_updates=len(train), parent_result=metadata["parent_result"])
     write(args.root / "broad64.json",
           dict(checkpoint=checkpoint, adaptation=recipe, panel_sha256=base.PROMPTS,
