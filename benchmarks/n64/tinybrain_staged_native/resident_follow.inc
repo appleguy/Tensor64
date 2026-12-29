@@ -1,0 +1,124 @@
+/* TBRG on the guarded follow image. The two pairs occupy distinct 2 KiB
+ * aligned SDRAM ranges. No published destination is reused until the last
+ * SP/CPU consumer has returned and the previous quartet has retired. */
+enum {
+    FC_GATE=0x12000800u, FC_UP=0x12010800u, FC_BYTES=56*512,
+    FC_RING=0x1fff0800u, FC_TAIL=0x1fff0054u,
+    FC_ON=0x80000000u, FC_BUSY=0x8000u
+};
+_Static_assert(FC_GATE-4>=V8C_CART && FC_GATE+2*FC_BYTES+4<V8C_CART+65536 &&
+               FC_UP-4>V8C_CART+65536+4 && FC_UP+2*FC_BYTES+4<=0x12020000,
+               "keep scratch guards outside both pairs");
+struct fc_totals {
+    unsigned lists,posted,joined,hints,closed,pending,quiet;
+    uint64_t setup,publish,wait,off,settle,close,pi_pending,pi_quiet;
+};
+static struct fc_totals fc_stat[5];
+static struct {
+    unsigned head,tail,guard[4],lba[16],next;
+    bool active;
+} fc;
+
+static unsigned fc_guard(unsigned i)
+{
+    unsigned base=i<2 ? FC_GATE : FC_UP;
+    return (i&1) ? base+2*FC_BYTES : base-4;
+}
+static unsigned fc_cart(unsigned d)
+{
+    return (d&2 ? FC_UP : FC_GATE)+(d&1)*FC_BYTES;
+}
+static void fc_open(struct v8_image_c *c,struct fc_totals *m)
+{
+    if (fc.active || (v8c_peek(c,V8C_MODE)>>16)!=0x5b00 ||
+        (v8c_peek(c,V8C_LIST)&(FC_ON|FC_BUSY)) || c->epoch!=sc64aux_pi_reset_count())
+        v8c_retain(c,180);
+    unsigned e=rx_batch[rx_next/28];
+    for (unsigned d=0;d<16;d++) {
+        unsigned role=(d>>1)&1, row=(d/4)*2+(d&1);
+        unsigned lba=rx_map[rx_layer].lba[role]+(e*8+row)*56;
+        if (lba<V8C_PACKED_FIRST || !v8c_admitted(lba,56) ||
+            ((d&1) && lba!=fc.lba[d-1]+56)) v8c_retain(c,181);
+        fc.lba[d]=lba;
+    }
+    fc.next=fc.head=fc.tail=0;
+    for (unsigned i=0;i<4;i++) fc.guard[i]=v8c_peek(c,fc_guard(i));
+    fc.active=true;
+    v8c_poke(c,V8C_MODE,0x53430006);
+    if ((v8c_peek(c,V8C_MODE)>>16)!=0x5b06) v8c_retain(c,182);
+    v8c_poke(c,V8C_LIST,0x5353);
+    if (v8c_peek(c,V8C_LIST)!=FC_ON) v8c_retain(c,183);
+    for (unsigned d=0;d<16;d++) {
+        unsigned a=FC_RING+16*d;
+        v8c_poke(c,a,(55u<<4)|5u|((d&1)?0:0x1000u));
+        v8c_poke(c,a+4,fc_cart(d)-0x10000000);
+        v8c_poke(c,a+8,FC_BYTES);
+        v8c_poke(c,a+12,fc.lba[d]);
+    }
+    ++m->lists;
+    m->hints+=8;
+}
+
+/* HEAD is a completed prefix. BUSY can cover a different, later buffer.
+ * Only the exact terminal word certifies quiescence for reuse or STOP. */
+static void fc_observe(struct v8_image_c *c, unsigned need, bool drain)
+{
+    unsigned t=v8c_clock();
+    for (;;) {
+        unsigned raw=v8c_peek(c,V8C_LIST), h=(raw>>16)&63;
+        if ((raw&0xf000003fu)!=(FC_ON|fc.tail) || h<fc.head || h>fc.tail ||
+            v8c_clock()-t>TICKS_FROM_MS(1000)) v8c_retain(c,184);
+        fc.head=h;
+        if (drain ? raw==(FC_ON|(fc.tail<<16)|fc.tail) : h>=need) return;
+    }
+}
+static unsigned fc_read(struct v8_image_c *c,unsigned lba,uint32_t *selected)
+{
+    struct fc_totals *m=fc_stat+rh.phase;
+    unsigned j=rx_next%28, d=(j&12)+2*(j&1)+((j>>1)&1);
+    if (!j) {
+        unsigned t=v8c_clock();
+        fc_open(c,m);
+        m->setup+=v8c_clock()-t;
+    }
+    if (!fc.active || j>=16 || j!=fc.next || fc.lba[d]!=lba) v8c_retain(c,185);
+    if (!(j&3)) {
+        if (fc.tail!=j || fc.head!=j) v8c_retain(c,186);
+        unsigned t=v8c_clock();
+        fc.tail+=4;
+        v8c_poke(c,FC_TAIL,fc.tail);
+        m->publish+=v8c_clock()-t;
+        m->posted+=4;
+    }
+    *selected=v8c_clock();
+    fc_observe(c,d+1,(j&3)==3);
+    m->wait+=v8c_clock()-*selected;
+    ++fc.next;
+    return fc_cart(d);
+}
+static void fc_close(struct v8_image_c *c,struct fc_totals *m)
+{
+    unsigned t=v8c_clock();
+    if (fc.head!=16 || fc.tail!=16 || fc.next!=16 ||
+        v8c_peek(c,V8C_LIST)!=(FC_ON|(16u<<16)|16u)) v8c_retain(c,187);
+    m->joined+=fc.head;
+    unsigned stop=v8c_clock();
+    v8c_poke(c,V8C_LIST,0);
+    while (v8c_peek(c,V8C_LIST)&(FC_ON|FC_BUSY))
+        if (v8c_clock()-stop>TICKS_FROM_MS(500)) v8c_retain(c,188);
+    unsigned off=v8c_clock();
+    m->off+=off-stop;
+    while (v8c_clock()-off<TICKS_FROM_MS(5)) {}
+    m->settle+=v8c_clock()-off;
+    if (v8c_peek(c,V8C_LIST)&0xf0008000u) v8c_retain(c,189);
+    v8c_poke(c,V8C_MODE,0x53430000);
+    if ((v8c_peek(c,V8C_MODE)>>16)!=0x5b00 || c->epoch!=sc64aux_pi_reset_count())
+        v8c_retain(c,190);
+    for (unsigned i=0;i<4;i++)
+        if (fc.guard[i]!=v8c_peek(c,fc_guard(i))) v8c_retain(c,191);
+    ++m->closed;
+    fc.active=false;
+    m->close+=v8c_clock()-t;
+}
+
+/* Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.24 */
