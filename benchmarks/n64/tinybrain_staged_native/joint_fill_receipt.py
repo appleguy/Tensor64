@@ -2,11 +2,14 @@
 import re
 
 try:
-    from tinybrain_joint_carry_log import validate as carry
+    from tinybrain_joint_carry_log import EXCHANGE, PLACE_PIN
+    from tinybrain_joint_placement_log import validate_placed
 except ModuleNotFoundError:
     from pathlib import Path
     from runpy import run_path
-    carry = run_path(str(Path(__file__).with_name("joint_carry_receipt.py")))["validate"]
+    carry = run_path(str(Path(__file__).with_name("joint_carry_receipt.py")))
+    EXCHANGE, PLACE_PIN = carry["EXCHANGE"], carry["PLACE_PIN"]
+    validate_placed = carry["validate_placed"]
 
 
 FIELDS = ("i", "groups", "submit", "ready", "claim")
@@ -15,6 +18,11 @@ FILL = re.compile("FILL" + "".join(f",{field}=([0-9]+)" for field in FIELDS))
 
 def validate(lines, *, physical=True, active=True):
     tag, build = ("TBJF", "tbjf29") if active else ("TBJE", "tbje29")
+    return validate_fill(lines, physical=physical, active=active, tag=tag, build=build,
+                         prompt=23, exchange=EXCHANGE)
+
+
+def validate_fill(lines, *, physical, active, tag, build, prompt, exchange):
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -26,9 +34,8 @@ def validate(lines, *, physical=True, active=True):
     if (not 0 < first < end or not rows[first-1].startswith(f"{tag},JOINT,")
             or not rows[end].startswith(f"{tag},IDS,")):
         raise ValueError(f"{tag} needs FILL rows between JOINT and IDS")
-    base = ["TBJC," + row[5:] for row in rows[:first] + rows[end:]]
-    base[0] = base[0].replace(f"build={build},", "build=tbjc29,", 1)
-    result = carry(base, physical=True)
+    result = validate_placed(rows[:first] + rows[end:], physical=physical, tag=tag,
+                             build=build, prompt=prompt, pin=PLACE_PIN, exchange=exchange)
     phases = result["phases"][1:]
     if end-first != len(phases):
         raise ValueError(f"{tag} incomplete replacement schedule")

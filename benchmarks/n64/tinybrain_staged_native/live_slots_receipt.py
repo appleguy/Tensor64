@@ -13,13 +13,13 @@ HALF = (0, 3, 6, 9, 10, 11)
 LAYERS, EMPTY = 12, 24
 QUOTAS = (3, 3, 3, 3, 2, 2, 3, 2, 2, 3, 3, 3)
 FIELDS = ("fills", "hits", "bypass", "fill_bytes", "hit_bytes", "bypass_bytes")
-EXP = re.compile(r"TBLS,EXP,i=([0-4])" + "".join(f",{key}=([0-9]+)" for key in FIELDS))
+EXP = re.compile(r"TBLS,EXP,i=([0-9]|1[0-2])" + "".join(f",{key}=([0-9]+)" for key in FIELDS))
 WAVE = re.compile(
-    r"TBLS,WAVE,i=([1-4]),l=([0-9]+),q=([0-9]|1[0-9]|2[0-4]),prior=([0-9a-o]{4,24}),"
-    r"next=([0-9a-o]{4,24}),fan=([0-9a-n]{24})")
+    r"TBLS,WAVE,i=([1-9]|1[0-2]),l=([0-9]+),q=([0-9]|1[0-9]|2[0-4]),prior=([0-9a-o]{4,24}),"
+    r"next=([0-9a-o]{4,24}),fan=([0-9a-p]{24})")
 
 
-def decode_wave(line, phase, layer, prior, *, fixed=False, quotas=QUOTAS, exchange=()):
+def decode_wave(line, phase, layer, prior, *, fixed=False, quotas=QUOTAS, exchange=(), prompt=23):
     m = WAVE.fullmatch(line)
     if not m or (int(m[1]), int(m[2])) != (phase, layer):
         raise ValueError("expert slots: malformed or out-of-order WAVE")
@@ -29,7 +29,7 @@ def decode_wave(line, phase, layer, prior, *, fixed=False, quotas=QUOTAS, exchan
     if (old != prior or len(old) != width or q != quotas[layer]
             or len(new) != width or new[q:] != [EMPTY]*(width-q)):
         raise ValueError("expert slots: stale carry, slot count or padding")
-    positions = 23 if phase == 1 and layer < 11 else 1
+    positions = prompt if phase == 1 and layer < 11 else 1
     if max(fan) > positions or sum(fan) != positions * 4:
         raise ValueError("expert slots: invalid fanout")
     # Hits always refer to previously published identities, never a current fill.
@@ -87,7 +87,7 @@ def validate(lines, *, physical=True):
     return validate_slots(lines, physical=physical, fixed=False)
 
 
-def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=()):
+def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=(), prompt=23):
     # The placement decoder supplies independently checked rank counts.
     # Legacy TBLS and TBLF retain their original layout.
     if len(quotas) != LAYERS or any(q < 0 or q > EMPTY for q in quotas):
@@ -121,7 +121,7 @@ def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=()):
             base.append("TBRQ," + row[5:])
     base.extend("TBRQ," + row[5:] for row in rows[end:])
     base[0] = base[0].replace(f"build={build},", "build=tbrq28,", 1)
-    result = attention(base, extra_hits=sum(x["hits"] for x in phases))
+    result = attention(base, prompt=prompt, extra_hits=sum(x["hits"] for x in phases))
     if len(phases) != len(result["phases"]) or end-first != LAYERS*(len(phases)-1):
         raise ValueError("expert slots: incomplete EXP or WAVE rows")
     waves = []
@@ -131,7 +131,7 @@ def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=()):
             for layer in range(LAYERS):
                 prior = waves[-LAYERS]["next"] if i > 1 else [EMPTY]*width
                 w = decode_wave(rows[first + len(waves)], i, layer, prior, fixed=fixed,
-                                quotas=quotas, exchange=exchange)
+                                quotas=quotas, exchange=exchange, prompt=prompt)
                 current.append(w)
                 waves.append(w)
         _reconcile(p, x, current)
