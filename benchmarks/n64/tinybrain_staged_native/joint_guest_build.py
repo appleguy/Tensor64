@@ -137,6 +137,10 @@ def options(parser):
     parser.add_argument("--expert-actions", type=Path,
                         help="checked planner resident expert action tables")
     parser.add_argument("--expert-arm", choices=("serial","early"))
+    parser.add_argument("--mixed-issue-plan", type=Path)
+    parser.add_argument("--mixed-issue-choice", choices=("selected", "control"), default="selected")
+    parser.add_argument("--mixed-link-scout", action="store_true",
+                        help="link a mixed plan to locate its final symbols, without an admission witness")
     parser.add_argument("--roll-pi-arm",choices=("fallback","control","early"))
     parser.add_argument("--roll-pi-actions",type=Path)
     parser.add_argument("--roll-arm",choices=("serial","rolling"))
@@ -297,6 +301,29 @@ def main():
             def adapt(unit, data, *, rows=expert_rows):
                 return expert.apply(unit,base_expert(unit,data),rows,args.expert_arm)
             target += "_expert"
+        if args.mixed_link_scout and not args.mixed_issue_plan:
+            parser.error("a mixed link scout requires a mixed plan")
+        if args.mixed_issue_plan:
+            if (not args.token_waves or not args.roll_controller or not args.imem_plan or
+                not args.checked_lookup or not args.rolling_cache_strip or
+                any((args.expert_arm, args.roll_pi_arm, args.roll_pi_actions, args.roll_arm,
+                     args.roll_actions, args.pages_arm))):
+                parser.error("mixed issue needs placed token, checked IMEM, scale cache and one LIST controller")
+            import mixed_issue_v8
+            import ring_pi_v8 as roll_pi
+            import joint_ring_v8 as roll
+            import joint_horizon_expert as expert
+            program = json.loads(args.imem_plan.read_text())
+            mixed = mixed_issue_v8.load(json.loads(args.mixed_issue_plan.read_text()),
+                                        cfg["description"], token_plan, args.mixed_issue_choice,
+                                        program.get("program",program)["q4s_mask"])
+            controller = args.roll_controller.read_text()
+            print("LIST PI link candidates", roll.check_cart(controller,cfg["placement"]))
+            base_mixed = adapt
+            def adapt(unit, data, *, control=controller):
+                emitted = expert.apply(unit, base_mixed(unit, data), mixed.expert, "early", mixed=True)
+                return roll_pi.apply(unit, emitted, "early", mixed.bypass, control, mixed=True)
+            target = "tinybrain_joint_mixed_issue"
         if args.roll_pi_arm or args.roll_pi_actions:
             if (not args.roll_pi_arm or not args.roll_pi_actions or not args.roll_controller or
                 args.roll_arm or args.roll_actions or args.expert_arm or args.pages_arm or
@@ -311,7 +338,7 @@ def main():
             def adapt(unit, data, *, rows=tables, control=controller):
                 return roll_pi.apply(unit,base_roll_pi(unit,data),args.roll_pi_arm,rows,control)
             target="tinybrain_joint_ring_pi_"+args.roll_pi_arm
-        roll_args=(args.roll_arm,args.roll_actions,args.roll_controller if not args.roll_pi_arm else None)
+        roll_args=(args.roll_arm,args.roll_actions,args.roll_controller if not (args.roll_pi_arm or args.mixed_issue_plan) else None)
         if any(roll_args):
             if (not all(roll_args) or not cfg["description"] or args.attention_arm!="early" or
                 args.pages_arm or args.expert_arm=="serial" or args.homes or args.b10_arm):
@@ -325,7 +352,7 @@ def main():
                 return roll.apply(unit,base_roll(unit,data),args.roll_arm,rows,control)
             target += "_roll"
         if args.rolling_cache_strip:
-            if not (args.roll_arm or args.roll_pi_arm):
+            if not (args.roll_arm or args.roll_pi_arm or args.mixed_issue_plan):
                 parser.error("rolling cache/strip hooks require a rolling controller")
             import joint_ring_cache
             base_cache = adapt
@@ -349,21 +376,28 @@ def main():
             base_identity = adapt
             def adapt(unit, data):
                 from joint_imem_v8 import identity
-                return identity(unit, base_identity(unit, data), args.roll_pi_arm or args.roll_arm,
-                                bool(args.imem_plan))
+                emitted = base_identity(unit, data)
+                if args.mixed_issue_plan:
+                    # Both matched arms have the same dispatch and phase receipt.
+                    if unit.name == "native.c":
+                        tag = "TBMX" if args.mixed_issue_choice == "selected" else "TBMC"
+                        emitted = emitted.replace("TBR1", tag).replace("tbr129", tag.lower()+"29")
+                        emitted = emitted.replace("54425250", tag.encode().hex())
+                    return emitted
+                return identity(unit, emitted, args.roll_pi_arm or args.roll_arm, bool(args.imem_plan))
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols
             nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
             backings = {page: list(row) for page, row in verify_symbols(nm).items()}
-            if args.imem_plan and imem_plan.link is not None and imem_plan.link != backings:
+            if args.imem_plan and not args.mixed_link_scout and imem_plan.link is not None and imem_plan.link != backings:
                 raise ValueError("the linked IMEM backings differ from the bound plan")
             print("linked program backings", backings)
         if precision_mode:
             nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
-            linked = precision.verify_link(nm,position)
-            if args.token_waves:
+            linked = precision.verify_link(nm,None if args.mixed_link_scout else position)
+            if args.token_waves and not args.mixed_link_scout:
                 token_plan.verify_link(linked)
             print("precision linked spans", linked)
         if args.attention_arm:

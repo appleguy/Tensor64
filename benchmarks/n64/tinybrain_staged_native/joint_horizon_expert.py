@@ -19,8 +19,8 @@ def load(path, arm, precision):
     return rows
 
 
-def apply(unit, data, rows, arm):
-    if unit.name=="v8_executor.c":
+def apply(unit, data, rows, arm, *, mixed=False):
+    if unit.name=="v8_executor.c" and not mixed:
         data = edit(data, "static enum v8x_result check_op(",
             """extern unsigned v8x_planned_ram(const struct v8x_batch *,const struct v8x_op *,unsigned);
 
@@ -37,12 +37,14 @@ static enum v8x_result check_op(unsigned ram,""")
     if "T64_JOINT_DESCRIPTION_V8" not in data or "v8c_xp_start(" not in data:
         raise ValueError("resident expert PI requires checked V8 description and FPGA detached PI ABI")
     from joint_precision_v8 import action_source
-    tables = ""
-    for label, stream in rows.items():
-        name = f"jvx_{label}"
-        tables += action_source(f"static const struct jg_action {name}[] = {{\n}};", stream, name)+"\n"
-    slots = ", ".join(str(row[3]) for row in rows["gate"] if row[1]=="USE")
-    tables += f"static const uint8_t jvx_gate_ram[] = {{ {slots} }};\n"
+    tables = rows
+    if not mixed:
+        tables = ""
+        for label, stream in rows.items():
+            name = f"jvx_{label}"
+            tables += action_source(f"static const struct jg_action {name}[] = {{\n}};", stream, name)+"\n"
+        slots = ", ".join(str(row[3]) for row in rows["gate"] if row[1]=="USE")
+        tables += f"static const uint8_t jvx_gate_ram[] = {{ {slots} }};\n"
     data = edit(data, "#ifndef T64_V8_IMAGE_C_HEAD_PI_H",
                 "#define V8C_EXPERT_PI 1\n#ifndef T64_V8_IMAGE_C_HEAD_PI_H")
     data = edit(data, "static void packet_ready(", """static bool v8c_xp_landing(void *ram)
@@ -54,20 +56,25 @@ static enum v8x_result check_op(unsigned ram,""")
 }
 
 static void packet_ready(""")
-    data = edit(data, "(owner!=9 && owner!=3)", "(owner!=9 && owner!=3 && owner!=5 && owner!=7)")
+    if not mixed:
+        data = edit(data, "(owner!=9 && owner!=3)", "(owner!=9 && owner!=3 && owner!=5 && owner!=7)")
     data = edit(data, "JV_DOWN, JV_HEAD, JV_ATTN };", "JV_DOWN, JV_HEAD, JV_ATTN, JV_XGATE, JV_XDOWN };")
     data = edit(data, ".catalog=kind==JV_HEAD || kind==JV_ATTN",
         ".catalog=kind==JV_HEAD || kind==JV_ATTN || kind==JV_XGATE || kind==JV_XDOWN")
-    decl = "static void jvx_grants(const struct v8x_grant *,struct v8a_ram [2]);\n"
-    data = edit(data, "static bool aa_read(void *,",decl+"static bool aa_read(void *,")
-    data = edit(data, "    enum v8x_result rc=__real_v8x_execute(p,live,grant,&wrapped,ctx);",
-        """    struct v8a_ram ram[2];
-    jvx_grants(grant,ram);
-    struct v8x_grant matched=*grant;
-    matched.ram=ram;
-    matched.rams=2;
-    enum v8x_result rc=__real_v8x_execute(p,live,&matched,&wrapped,ctx);""")
+    if not mixed:
+        decl = "static void jvx_grants(const struct v8x_grant *,struct v8a_ram [2]);\n"
+        data = edit(data, "static bool aa_read(void *,",decl+"static bool aa_read(void *,")
+        data = edit(data, "    enum v8x_result rc=__real_v8x_execute(p,live,grant,&wrapped,ctx);",
+            """    struct v8a_ram ram[2];
+        jvx_grants(grant,ram);
+        struct v8x_grant matched=*grant;
+        matched.ram=ram;
+        matched.rams=2;
+        enum v8x_result rc=__real_v8x_execute(p,live,&matched,&wrapped,ctx);""")
     checks=(HERE/"joint_horizon_expert.inc").read_text()
+    if mixed:
+        # The rolling adapter owns the one executor permission dispatch.
+        checks = checks[:checks.index("unsigned v8x_planned_ram")] + checks[checks.index("static void jvx_begin("):]
     data = edit(data, "static bool jv_bind(", tables+checks+"\nstatic bool jv_bind(")
     data = edit(data, "    if (!mr_wave.active || mr_wave.layer!=jv.layer || jv.expert>=MR_EMPTY ||\n"
                       "        mr_wave.slot_by_expert[jv.expert]<mr_wave.count || a->ram)",
@@ -139,6 +146,15 @@ static void packet_ready(""")
             }""")
     data = edit(data, "        jva_report(end-1);",
                 "        jva_report(end-1);\n        jvx_report(end-1);")
+    if mixed:
+        data = edit(data, "jvx_gate,JV_LEN(jvx_gate)", "mx_hit_gate[mr_wave.layer].rows,mx_hit_gate[mr_wave.layer].n")
+        data = edit(data, """            unsigned sectors=down_sectors(layer);
+            if (sectors==37)
+                jvx_begin(JV_XDOWN,jvx_down_q4,JV_LEN(jvx_down_q4),MRD_DOWN_PACKETS,layer,expert);
+            else if (sectors==53)
+                jvx_begin(JV_XDOWN,jvx_down_half,JV_LEN(jvx_down_half),MRD_DOWN_PACKETS,layer,expert);
+            else v8c_retain(&controller,232);""", """            jvx_begin(JV_XDOWN,mx_hit_down[layer].rows,mx_hit_down[layer].n,MRD_DOWN_PACKETS,layer,expert);""")
+        return data
     tag = {"serial":"TBXR","early":"TBXE"}[arm]
     return data.replace("TBJA,",tag+",").replace('"TBJA"',f'"{tag}"').replace('"tbja29"',f'"{tag.lower()}29"')
 

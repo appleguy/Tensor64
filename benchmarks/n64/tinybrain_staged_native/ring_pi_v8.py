@@ -94,7 +94,7 @@ def load(source, arm, description):
     return "\n".join(tables) + "\n"
 
 
-def apply(unit, data, arm, tables, controller):
+def apply(unit, data, arm, tables, controller, *, mixed=False):
     if unit.name == "v8_executor.c":
         data = edit(data, "static enum v8x_result check_op(",
             """extern unsigned v8x_planned_ram(const struct v8x_batch *,const struct v8x_op *,unsigned);
@@ -115,6 +115,20 @@ static enum v8x_result check_op(unsigned ram,""")
     old = (ring.HERE/"joint_ring_v8.inc").read_text()
     new = subprocess.check_output(["patch","-s","-o","-",str(ring.HERE/"joint_ring_v8.inc")],
                                   input=(HERE/"ring_pi_callbacks.patch").read_text(),text=True)
+    if mixed:
+        start = new.index("    if (!mr_wave.active ||")
+        stop = new.index("\n}", start)
+        new = new[:start]+"""    if (!mr_wave.active) return op->ram;
+    if (batch->expert>=MRD_EXPERTS || ordinal>=MRD_GATE_PACKETS) return 2;
+    unsigned layer=mr_wave.layer;
+    if (jvx_ready(batch->expert)) return mx_hit_gate[layer].slots[ordinal];
+    if (mr_wave.slot_by_expert[batch->expert]<mr_wave.count) return op->ram;
+    return mx_bypass_roll[layer].slots[ordinal];"""+new[stop:]
+        start = new.index("    unsigned sectors=down_sectors(mr_wave.layer);")
+        stop = new.index("    if (!jg_enable_rolling_sd", start)
+        new = new[:start]+"""    unsigned layer=mr_wave.layer;
+    jv_begin(JV_RING,mx_bypass_roll[layer].rows,mx_bypass_roll[layer].n,MRD_PACKETS,JVR_PI_RAMS);
+"""+new[stop:]
     data = edit(data, old, new)
     data = f"#define JVR_PI_RAMS {1 if arm == 'fallback' else 2}u\n"+data
     anchor = "static int jv_step(void *ctx,const struct jg_action *a)\n{"
