@@ -31,12 +31,16 @@ def demand(catalog, token, slots):
             for step,members in zip(steps,machine.members,strict=True)]
 
 
-def lower(doc, source, cart_bytes):
+def lower(doc, source, cart_bytes, *, suffix="", declarations=True, storage_bytes=None):
     model = doc["model"]
     placement = compile_placement(doc["placement"],model,doc["grant"])
     if len(source)!=len(doc["visits"]):
         raise ValueError("visit count differs from admitted Flow")
     begin,end=span(doc["arena"])
+    if storage_bytes is not None and (type(storage_bytes) is not int or storage_bytes < end):
+        raise ValueError("generated storage smaller than expert grant")
+    if not ("visits"+suffix).isascii() or not ("visits"+suffix).isidentifier():
+        raise ValueError("invalid visit table name")
     if begin != 0:
         raise ValueError("host arena must be relative to RDRAM offset zero")
     transient = tuple(map(span,doc["transient"]))
@@ -100,15 +104,16 @@ def lower(doc, source, cart_bytes):
             raise ValueError("consumer fragment order differs from Flow")
         for ret in handback:
             expected.append(f"HANDBACK,{i},{ret}")
-        text.extend((f'static const struct object obj{i}[]={{{",".join(objects)}}};',
-                     f'static const struct fragment frag{i}[]={{{",".join(fragments)}}};',
-                     jg.array(f"actions{i}",visit["actions"]),
-                     f'static const unsigned ret{i}[]={{{",".join(map(str,handback)) or "0"}}};'))
+        symbol = f"{suffix}{i}"
+        text.extend((f'static const struct object obj{symbol}[]={{{",".join(objects)}}};',
+                     f'static const struct fragment frag{symbol}[]={{{",".join(fragments)}}};',
+                     jg.array(f"actions{symbol}",visit["actions"]),
+                     f'static const unsigned ret{symbol}[]={{{",".join(map(str,handback)) or "0"}}};'))
         visits.append(f'{{{layer}u,{len(objects)}u,{len(fragments)}u,{len(handback)}u,'
-                      f'obj{i},frag{i},actions{i},sizeof(actions{i})/sizeof(*actions{i}),ret{i}}}')
+                      f'obj{symbol},frag{symbol},actions{symbol},sizeof(actions{symbol})/sizeof(*actions{symbol}),ret{symbol}}}')
     prelude=f"""#include "joint_guest_consumer.h"
 {layout_c(placement)}
-enum {{ MAX_REQUESTS={request_cap}, ARENA_BYTES={end}, CART_BYTES={cart_bytes},
+enum {{ MAX_REQUESTS={request_cap}, ARENA_BYTES={storage_bytes or end}, CART_BYTES={cart_bytes},
        VISIT_COUNT={len(visits)} }};
 struct object {{ const char *identity; unsigned base,size,slot,consumer; bool hit; }};
 struct fragment {{ unsigned object,source,offset,size; }};
@@ -123,7 +128,9 @@ struct visit {{
 """
     stats=dict(visits=len(visits),objects=sum(map(len,source)),hits=hits,pi=moves,bytes=pi_bytes,
                retained_slots=len(placement.slots))
-    return prelude+"\n".join(text)+"\nstatic const struct visit visits[]={"+",".join(visits)+"};", expected+["DONE"],stats
+    tables = (prelude if declarations else "") + "\n".join(text)
+    tables += "\nstatic const struct visit visits" + suffix + "[]={" + ",".join(visits) + "};"
+    return tables, expected+["DONE"],stats
 
 
 def negative(doc,source,cart_bytes):

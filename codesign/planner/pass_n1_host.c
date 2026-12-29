@@ -15,6 +15,10 @@ struct cursor {
     unsigned index, fault;
     struct jg_cursor jg;
     unsigned calls;
+    /* Optional live consumer binding. A rejected action can pause at the
+     * next pair boundary before any ownership or byte movement. */
+    int (*before)(const struct object *);
+    void (*consume)(const struct object *, const struct fragment *, const unsigned char *);
     bool used[MAX_REQUESTS], released[MAX_REQUESTS];
 };
 
@@ -51,6 +55,10 @@ static int step(void *opaque, const struct jg_action *a)
     const struct visit *v=s->v;
     const struct fragment *f=v->fragments+a->request;
     const struct object *o=v->objects+f->object;
+    if (s->before) {
+        int rc=s->before(o);
+        if (rc) return rc;
+    }
     unsigned dest=address(o,f);
     ++s->calls;
     if (a->opcode==JG_PI_ISSUE) {
@@ -79,6 +87,7 @@ static int step(void *opaque, const struct jg_action *a)
         if (a->opcode==JG_USE) {
             assert(!s->used[a->request]);
             s->used[a->request]=true;
+            if (s->consume) s->consume(o,f,arena+dest);
             if (!s->fault)
                 printf("USE,%u,%u,%u,%s,%u,%u,%u\n",s->index,a->request,o->consumer,
                        o->identity,f->source,f->size,o->hit);
@@ -93,17 +102,16 @@ static int step(void *opaque, const struct jg_action *a)
     return JG_DONE;
 }
 
-static int visit(unsigned index,unsigned fault)
+static void begin_visit(struct cursor *s, const struct visit *v, unsigned index,
+                        unsigned fault, struct jg_cart *c, struct jg_ram *r)
 {
-    const struct visit *v=visits+index;
-    struct jg_cart c[MAX_REQUESTS];
-    struct jg_ram r[MAX_REQUESTS];
-    struct cursor s={.v=v,.index=index,.fault=fault};
+    *s=(struct cursor){.v=v,.index=index,.fault=fault};
+    assert(v->requests<=MAX_REQUESTS);
     unsigned first,count;
     assert(mrp_slice(v->layer,&first,&count));
     for (unsigned i=0;i<v->requests;++i)
         c[i]=(struct jg_cart){.catalog=true};
-    jg_init(&s.jg,v->requests,c,v->requests,r,v->requests);
+    jg_init(&s->jg,v->requests,c,v->requests,r,v->requests);
     bool claimed[MRP_STORAGE]={false};
     for (unsigned i=0;i<v->objects_count;++i) {
         const struct object *o=v->objects+i;
@@ -122,21 +130,16 @@ static int visit(unsigned index,unsigned fault)
             r[i]=(struct jg_ram){.request=i,.state=JG_READY,.cart=i};
         }
     }
-    int rc=jg_run(&s.jg,v->rows,v->length,step,&s);
-    if (fault) {
-        unsigned calls=s.calls;
-        assert(rc==JG_FAULT && s.jg.pi==(fault==1));
-        assert(jg_run(&s.jg,v->rows,v->length,step,&s)==JG_FAULT && s.calls==calls);
-        unsigned live=0;
-        for (unsigned i=0;i<MR_COUNT;++i) live+=owners[i]!=NULL;
-        assert(live);
-        printf("RETAIN,%u,%u,%u\n",index,fault,live);
-        return rc;
-    }
-    assert(rc==JG_DONE);
+}
+
+static void finish_visit(const struct cursor *s)
+{
+    const struct visit *v=s->v;
+    unsigned first,count;
+    assert(mrp_slice(v->layer,&first,&count));
     /* Publish new ownership once, only after the final consumer and joins. */
     for (unsigned i=0;i<v->requests;++i)
-        assert(s.released[i]);
+        assert(s->released[i]);
     for (unsigned i=0;i<v->objects_count;++i) {
         const struct object *o=v->objects+i;
         if (o->slot<MR_COUNT && !o->hit) {
@@ -150,8 +153,31 @@ static int visit(unsigned index,unsigned fault)
         assert(first<=slot && slot<first+count && owners[slot]);
         check_guard(slot);
         owners[slot]=NULL;
-        printf("HANDBACK,%u,%u\n",index,slot);
+        printf("HANDBACK,%u,%u\n",s->index,slot);
     }
+}
+
+#ifndef N1_FULL_HOST
+static int visit(unsigned index,unsigned fault)
+{
+    const struct visit *v=visits+index;
+    struct jg_cart c[MAX_REQUESTS];
+    struct jg_ram r[MAX_REQUESTS];
+    struct cursor s;
+    begin_visit(&s,v,index,fault,c,r);
+    int rc=jg_run(&s.jg,v->rows,v->length,step,&s);
+    if (fault) {
+        unsigned calls=s.calls;
+        assert(rc==JG_FAULT && s.jg.pi==(fault==1));
+        assert(jg_run(&s.jg,v->rows,v->length,step,&s)==JG_FAULT && s.calls==calls);
+        unsigned live=0;
+        for (unsigned i=0;i<MR_COUNT;++i) live+=owners[i]!=NULL;
+        assert(live);
+        printf("RETAIN,%u,%u,%u\n",index,fault,live);
+        return rc;
+    }
+    assert(rc==JG_DONE);
+    finish_visit(&s);
     return rc;
 }
 
@@ -181,3 +207,4 @@ int main(int argc,char **argv)
     close(fd);
     free(arena);
 }
+#endif
