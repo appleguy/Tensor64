@@ -15,21 +15,54 @@ from codesign.tick_e2e.workload import run
 
 
 
-def admit_layer(physical, routes, layer):
-    """Build one observed layer using aggregate first-decode service prices."""
-    phase = physical["phases"][2]
-    routed, = [r for r in routes["positions"] if
-               (r["phase"], r["layer"], r["position"]) == (2, layer, 23)]
+def admit_layer(physical, routes, layer, *, description=None, phase_index=2):
+    """Build one layer from this phase's ranked evidence and aggregate prices."""
+    phase = physical["phases"][phase_index]
+    observed = [r for r in routes["positions"]
+                if (r["phase"], r["layer"]) == (phase["phase"], layer)]
+    if len(observed) != 1:
+        raise ValueError(f"expected one ranked row for phase {phase_index}, layer {layer}")
+    routed, = observed
     ranks = {expert: rank for rank, expert in enumerate(routed["ids"])}
-    rows = [b for b in phase["expert_demand_unordered"] if b["id"].startswith(f"v8.l{layer}.")]
-    if len(ranks) != 4 or len(rows) != 28 * len(ranks):
+    if not ranks or len(ranks) != len(routed["ids"]):
+        raise ValueError("missing or duplicate ranked experts")
+
+    if description is None:
+        # Compatibility geometry for the original deployed V8 replay.
+        image = "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b"
+        image_lba, sector_bytes = 16136448, 512
+        ordered = [(r, x, None) for x in range(0, 512, 64) for r in ("gate", "up")]
+        ordered.extend(("down", x, None) for x in range(0, 768, 64))
+    else:
+        if not 0 <= layer < description["layers"]:
+            raise ValueError("layer outside model description")
+        if (len(ranks) != description["top_k"]
+                or any(not 0 <= expert < description["experts"] for expert in ranks)):
+            raise ValueError("ranked experts differ from model description")
+        image = description["image"]
+        image_lba, sector_bytes = description["image_lba"], description["sector_bytes"]
+        geometry = description["expert_layers"][layer]
+        ordered = [(p["role"], p["row"], p["index"]) for p in geometry["packets"]]
+
+    if sector_bytes != 512:
+        raise ValueError("Tick SD bands require 512-byte sectors")
+
+    demand = phase["expert_demand_unordered"]
+    prefix = f"v8.l{layer}."
+    layer_rows = [r for r in demand if r["id"].startswith(prefix)]
+    rows = {r["id"]: r for r in layer_rows}
+    expected = {f"{prefix}e{expert}.{role}.r{row}"
+                for expert in ranks for role, row, _ in ordered}
+    if (rows.keys() != expected or len(rows) != len(layer_rows)
+            or len(rows) != len(ordered) * len(ranks)):
         raise ValueError(f"incomplete deployed demand for layer {layer}")
-    model = "TBRF first decode aggregate operator clocks prorated within role"
-    image = "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b"
+    phase_experts = len({tuple(r["id"].split(".", 3)[1:3]) for r in demand})
+    model = ("TBRF first decode aggregate operator clocks prorated within role"
+             if phase_index == 2 else f"Phase {phase_index} aggregate operator clocks prorated within role")
     rail = phase["rail_count"]
     operators = phase["operators"]
     uncached = defaultdict(int)
-    for row in phase["expert_demand_unordered"]:
+    for row in demand:
         if not row["resident"]:
             uncached["down" if row["role"] == "down" else "gate"] += row["padded"]
 
@@ -46,31 +79,45 @@ def admit_layer(physical, routes, layer):
     groups = []
     for expert in sorted(ranks):  # ordinary v8x binder constructs ascending expert batches
         own = []
-        by_key = {(r["role"], int(r["id"].split(".r")[-1])): r
-                  for r in rows if f".e{expert}." in r["id"]}
-        for i, (role, row) in enumerate(
-            [(r, x) for x in range(0, 512, 64) for r in ("gate", "up")]
-            + [("down", x) for x in range(0, 768, 64)]
-        ):
-            if i == 16:
+        down_started = False
+        for role, row, index in ordered:
+            if role == "down" and not down_started:
                 drain, activate = (f"e{expert}.{x}" for x in ("drain", "activate"))
                 events.extend((ev(drain, "gate.drain", (previous,)),
                                ev(activate, "activation", (drain,), "cpu")))
-                prices[activate] = cost(Fraction(operators["activation"]["count"]["outside"], 48))
+                prices[activate] = cost(Fraction(operators["activation"]["count"]["outside"],
+                                                 phase_experts))
                 previous = activate
-            r = by_key[role, row]
+                down_started = True
+            if down_started and role != "down":
+                raise ValueError("gate/up work follows the activation fence")
+            r = rows[f"{prefix}e{expert}.{role}.r{row}"]
+            sectors, partial = divmod(r["padded"], sector_bytes)
+            if (partial or r["offset"] != (r["lba"] - image_lba) * sector_bytes
+                    or not 0 < r["valid"] <= r["padded"] or role != r["role"]):
+                raise ValueError(f"invalid physical extent for {r['id']}")
+            if description is not None:
+                matrix = geometry["roles"][role]
+                matrix_sectors = matrix["padded_bytes"] // sector_bytes
+                expected_lba = matrix["first_lba"] + (expert * matrix["bands"] + index) * matrix_sectors
+                if (not 0 <= index < matrix["bands"] or row != index * matrix["rows"]
+                        or (r["lba"], r["padded"], r["valid"]) !=
+                        (expected_lba, matrix["padded_bytes"], matrix["valid_bytes"])):
+                    raise ValueError(f"physical extent differs from model for {r['id']}")
             b = jr.Band(r["id"], image, layer, expert, role, row, r["offset"],
-                        r["lba"], r["padded"] // 512, r["padded"], r["valid"])
-            assert b.lba == 16136448 + b.file_offset // 512
-            op = operators["down" if role == "down" else "gate"]
-            sd = cost(Fraction(op["count"]["sd"] * b.sd_bytes, uncached["down" if role == "down" else "gate"]))
+                        r["lba"], sectors, r["padded"], r["valid"])
+            category = "down" if role == "down" else "gate"
+            op = operators[category]
+            if not uncached[category]:
+                raise ValueError(f"no observed SD service for {category} in phase {phase_index}")
+            sd = cost(Fraction(op["count"]["sd"] * b.sd_bytes, uncached[category]))
             pi = cost(Fraction(op["count"]["pi"] * b.pi_bytes, op["pi_bytes"]))
             join = cost(Fraction(rail["join"], phase["pi_calls"]))
             use = b.id + ".use"
             events.append(ev(use, "expert.project_and_fold_proxy", (previous,), "rsp"))
             prices[use] = cost(Fraction(op["count"]["outside"], op["reads"]))
             reqs.append(jr.Request(b.id, b, "route", (use,), sd, pi, join))
-            info[use] = {"position": 23, "rank": ranks[expert], "expert": expert}
+            info[use] = {"position": routed["position"], "rank": ranks[expert], "expert": expert}
             previous = use
             own.append(b.id)
         groups.append(tuple(own))
