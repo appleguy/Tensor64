@@ -22,12 +22,18 @@ def validate(lines, *, physical=True):
     boot = f"TBPT,BOOT,build=tbpt28,aux={int(physical)},boot=0x03071240,final=0x03071240,drain=1"
     if len(lines) != len(PLAN)+2 or lines[0] != boot or lines[-1] != END:
         raise ValueError("TBPT boot, terminal or row count")
+    return dict(physical=physical, cases=read_cases(lines[1:-1], "TBPT"), terminal=END)
+
+
+def read_cases(lines, prefix):
+    if len(lines) != len(PLAN):
+        raise ValueError("case count")
     loaded = 0
     cases = []
     keys = "id fmt rows bytes strip prep before after t0 t1 t2 t3 t4".split()
     for i, (fmt, rows, size, strip) in enumerate(PLAN):
-        fields = lines[i+1].split(",")
-        if fields[:2] != ["TBPT", "CASE"] or [s.split("=")[0] for s in fields[2:]] != keys:
+        fields = lines[i].split(",")
+        if fields[:2] != [prefix, "CASE"] or [s.split("=")[0] for s in fields[2:]] != keys:
             raise ValueError("TBPT malformed case")
         record = {key: int(s.split("=", 1)[1]) for key, s in zip(keys, fields[2:])}
         image = 3 if strip else (1, 2, 2, 4, 4)[fmt]
@@ -39,7 +45,8 @@ def validate(lines, *, physical=True):
         times = [record[f"t{j}"] for j in range(5)]
         if not all(0 < t < 2**31 for t in times):
             raise ValueError("TBPT Count interval")
-        record.update(hot=median(times[1:]), hot_min=min(times[1:]), hot_max=max(times[1:]))
+        if prefix == "TBPT":
+            record.update(hot=median(times[1:]), hot_min=min(times[1:]), hot_max=max(times[1:]))
         cases.append(record)
         loaded = image
-    return dict(physical=physical, cases=cases, terminal=END)
+    return cases

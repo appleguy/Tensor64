@@ -10,6 +10,11 @@ REV = "ad3d6eb136c50e022886c87d338544b0dad89297"
 NAME = "tinybrain_packed_timed"
 BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-timed-20261228"
 END = "TBPT,END,cases=18,runs=5,bad=0,drain=1"
+OVERLAP = "--overlap" in sys.argv
+if OVERLAP:
+    NAME = "tinybrain_packed_overlap"
+    BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-overlap-20261228"
+    END = "TBPO,END,cases=18,runs=4,bad=0,drain=1"
 
 
 def donor():
@@ -33,7 +38,13 @@ def replace(src, old, new):
 def guest(base):
     src = base.source(BASE/"check.c")
     at = src.index("static unsigned run_case(")
-    src = src[:at]+(HERE/"timed.inc").read_text()+"\n"+src[at:]
+    timing = (HERE/"timed.inc").read_text()
+    if OVERLAP:
+        timing = timing[:timing.index("static bool timed_project(")]
+        timing = ("static void emit_pairs(void);\n" + replace(
+            timing, "    if (bad)\n", "    emit_pairs();\n    if (bad)\n")
+            + (HERE/"overlap.inc").read_text())
+    src = src[:at]+timing+"\n"+src[at:]
     src = replace(src, "tb_pk_prepare(&prepared, format, inputs[0], 256 * p.slabs)",
                   "timed_prepare(format, inputs[0], 256 * p.slabs)")
     src = replace(src, "project(&sp, &prepared, packet, bytes, rows, result.output)",
@@ -58,17 +69,22 @@ def guest(base):
     errors += run_case(tail72, TB_PK_Q6_FIXED, tb_pk_project);
     errors += run_case(tail72, TB_PK_Q6_FIXED, tb_pk_project_q6_strip);
     cases += 3;""")
-    return src[:src.index("    errors += !tb_pk_drain(&sp);")] + """
+    src = src[:src.index("    errors += !tb_pk_drain(&sp);")] + """
     finish_guest(errors+(cases!=TIMED_CASES));
 }
 """
+    if OVERLAP:
+        return (src.replace("TBPT,", "TBPO,").replace("tbpt28", "tbpo28")
+                .replace("runs=5,bad=", "runs=4,bad=").replace("tinybrain_packed_timed", NAME)
+                .replace("Packed timed", "Packed overlap"))
+    return src
 
 
 def build(base):
     base.mac("/Volumes/NVM/T64-build", "mkdir", "-p", BUILD+"/obj")
     base.mac(BUILD, "test", "!", "-e", NAME+".z64")
     rules = ((BASE/"Makefile").read_text().replace(BASE.name, NAME)
-             .replace("T64 Packed Kernels", "T64 Packed Timed"))
+             .replace("T64 Packed Kernels", "T64 Packed Overlap" if OVERLAP else "T64 Packed Timed"))
 
     def make(target, data=""):
         base.mac(BUILD, "bash", "-ec",
@@ -94,7 +110,7 @@ def ares(base):
               .replace("/Volumes/NVM/T64-build/v6-k3-stripe-20261228", BUILD)
               .replace("v6_k3_stripe", NAME)
               .replace("V6KV,END,mode=fallback,cases=12,errors=0,restored=1", END)
-              .replace("V6KV,", "TBPT,"))
+              .replace("V6KV,", "TBPO," if OVERLAP else "TBPT,"))
     subprocess.run(["bash", "-ec", script], check=True)
 
 
