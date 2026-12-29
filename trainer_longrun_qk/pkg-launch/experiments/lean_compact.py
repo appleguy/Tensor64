@@ -21,6 +21,59 @@ KINDS = ("q6_k", "q4_k")
 LATE_ENDPOINTS = {("flux", "h12kv4"), ("wrx80", "haidass"), ("wrx80", "h12kv4")}
 
 
+def pack_kv(x):
+    """One signed 64-lane vector and one stored binary16 scale per token/head."""
+    values = x.float()
+    scale = (values.abs().amax(-1, keepdim=True) / 127).clamp_min(2**-24).half()
+    codes = (values / scale.float()).round().clamp_(-127, 127).to(torch.int8)
+    return codes, scale
+
+
+def unpack_kv(packed, dtype):
+    codes, scale = packed
+    return (codes.float() * scale.float()).to(dtype)
+
+
+class KV8Attention:
+    """Wrap only the pinned model's functional calls, leaving global torch intact."""
+
+    def __init__(self, functional):
+        self.functional = functional
+        self.events = []
+        self.vectors = 0
+
+    def __getattr__(self, name):
+        return getattr(self.functional, name)
+
+    def scaled_dot_product_attention(self, q, k, v, **kwargs):
+        if k.shape != v.shape or k.shape != q.shape or k.shape[1::2] != (8, 64):
+            raise ValueError("Expected 8/8 K and V at the attention boundary")
+        if k.is_cuda:
+            start, end = (torch.cuda.Event(enable_timing=True) for _ in range(2))
+            start.record()
+        # At this boundary K is rotated, V is mixed and the query stays untouched.
+        keys, values = pack_kv(k), pack_kv(v)
+        k8, v8 = unpack_kv(keys, k.dtype), unpack_kv(values, v.dtype)
+        if k.is_cuda:
+            end.record()
+            self.events.append((start, end))
+        self.vectors += 2 * k.numel() // 64
+        return self.functional.scaled_dot_product_attention(q, k8, v8, **kwargs)
+
+    def report(self, records):
+        torch.cuda.synchronize()
+        prefixes = sum(len(r["prompt_ids"]) * len(r["ids"]) +
+                       len(r["ids"]) * (len(r["ids"]) - 1) // 2 for r in records)
+        if self.vectors != prefixes * 10 * 8 * 2:
+            raise ValueError("Missing KV conversion on some prefix visits")
+        return dict(format="symmetric-int8-fp16-scale", lanes=64, scale_floor=2**-24,
+                    scope="post-rope K and mixed V, full prefix recompute",
+                    capacity_bytes=128*10*8*2*66, vectors=self.vectors,
+                    attention_calls=len(self.events),
+                    conversion_cuda_ms=sum(a.elapsed_time(b) for a,b in self.events),
+                    panel_peak_cuda_allocated=torch.cuda.max_memory_allocated())
+
+
 def selected(net):
     tied = net.embed.weight
     if (net.head.weight is not tied or tied.shape != (16384, 512)
@@ -122,9 +175,12 @@ def main():
     parser.add_argument("--parent", type=Path, help="Matched 16384 result.json for a continuation")
     parser.add_argument("--reply-trainer", type=Path, help="Pinned layout-specific QA2 trainer for reply.pt")
     parser.add_argument("--short-reply", action="store_true", help="Use the 325-update QA2 short-answer checkpoint")
+    parser.add_argument("--kv-int8", action="store_true", help="Only 1282 Q4/Q4 Broad64 with int8 K and V")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
+    if args.kv_int8 and not (args.short_reply and args.arm == "haidass"):
+        parser.error("--kv-int8 requires the Flux 8/8 short child")
     if args.short_reply and not args.reply_trainer:
         parser.error("--short-reply requires --reply-trainer")
     if args.reply_trainer:
@@ -175,7 +231,13 @@ def main():
     del state
     attention, ffn, tied = selected(net)
     body_bytes = sum(w.numel() for w in attention + ffn) // 256 * compact.BLOCK_BYTES["q4_k"]
+    if args.kv_int8:
+        ref.F = KV8Attention(ref.F)
     if args.preflight:
+        if args.kv_int8:
+            x = torch.linspace(-1, 1, 1024).reshape(1, 8, 2, 64).bfloat16()
+            assert torch.isfinite(ref.F.scaled_dot_product_attention(x, x, x)).all()
+            assert ref.F.vectors == 32
         probe = torch.linspace(-1, 1, 512).reshape(1, 512)
         for kind in KINDS:
             assert not torch.equal(probe, codec.roundtrip(probe, kind))
@@ -198,17 +260,20 @@ def main():
     if adaptation is not None:
         metrics.update(checkpoint=str(args.checkpoint), adaptation=adaptation,
                        parent_result=identity["parent_result"])
-    for kind in KINDS:
+    for kind in (("q4_k",) if args.kv_int8 else KINDS):
         label = kind.replace("_k", "_K")
         start = time.monotonic()
         with torch.no_grad():
             tied.copy_(codec.roundtrip(tied_master, kind))
         torch.cuda.synchronize()
         quant_seconds = time.monotonic() - start
-        scores = pilot.evaluate(net, held, 128, cfg.top)
-        if scores["targets"] != 65536:
-            raise ValueError("Held target count changed")
-        metrics[label] = scores
+        if args.kv_int8:
+            torch.cuda.reset_peak_memory_stats()
+        else:
+            scores = pilot.evaluate(net, held, 128, cfg.top)
+            if scores["targets"] != 65536:
+                raise ValueError("Held target count changed")
+            metrics[label] = scores
         net.eval()
         start = time.monotonic()
         records = scorer.score(torch, base, net, tok, prompts, False, "cuda:0")
@@ -221,10 +286,13 @@ def main():
                         tied_quant_seconds=quant_seconds, decode_seconds=time.monotonic() - start)
         if adaptation is not None:
             envelope["adaptation"] = adaptation
+        if args.kv_int8:
+            envelope["kv_int8"] = ref.F.report(records)
         with (args.output / f"{kind}-tied.json").open("x") as dest:
             json.dump(envelope, dest, ensure_ascii=False, allow_nan=False)
-    with (args.output / "held.json").open("x") as dest:
-        json.dump(metrics, dest, allow_nan=False)
+    if not args.kv_int8:
+        with (args.output / "held.json").open("x") as dest:
+            json.dump(metrics, dest, allow_nan=False)
 
 
 if __name__ == "__main__":
