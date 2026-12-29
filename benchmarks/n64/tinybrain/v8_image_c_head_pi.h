@@ -1,7 +1,7 @@
 #ifndef T64_V8_IMAGE_C_HEAD_PI_H
 #define T64_V8_IMAGE_C_HEAD_PI_H
-/* Include after resident.inc. OP9 owns both checked packet ranges. Only a
- * completed, immutable head fill may supply PI. No other cart access from
+/* Include after resident.inc. V8C_ATTENTION_PI also requires resident_attention.inc.
+ * Only a completed, immutable fill may supply PI. No other cart access from
  * start to join, even on consumer failure. Join before publishing a packet.
  * The caller keeps each destination exclusive through final SP use. */
 static struct {
@@ -23,6 +23,20 @@ static inline void v8c_hp_finish(struct v8_image_c *c)
         v8c_retain(v8c_hp.owner, c == v8c_hp.owner ? 220 : 221);
 }
 
+static inline bool v8c_hp_ready(uint32_t lba, uint32_t sectors, uint32_t source)
+{
+    unsigned expected;
+    bool hot;
+#if defined(V8C_ATTENTION_PI) && V8C_ATTENTION_PI
+    /* rq.visited still names this band until the caller publishes the join.
+     * Never fall through to a head lookup on a failed attention lookup. */
+    if (owner==3)
+        return rq_address(lba,sectors,&expected,&hot)==2 && hot && expected==source;
+    if (owner!=9) return false;
+#endif
+    return rh_address(lba,sectors,&expected,&hot)==1 && hot && expected==source;
+}
+
 static inline int v8c_hp_start(struct v8_image_c *c, uint32_t lba, uint32_t sectors,
                                uint32_t source, void *ram)
 {
@@ -31,10 +45,8 @@ static inline int v8c_hp_start(struct v8_image_c *c, uint32_t lba, uint32_t sect
 #ifdef T64_V8_IMAGE_C_AHEAD_H
     v8c_ahead_finish(c);
 #endif
-    unsigned expected;
-    bool hot;
     if (!v8c_admitted(lba,sectors) || !v8c_landing(ram,sectors*512u) ||
-        rh_address(lba,sectors,&expected,&hot)!=1 || !hot || expected!=source)
+        !v8c_hp_ready(lba,sectors,source))
         return v8c_fail(c,222);
     if (c->calls!=c->armed || c->calls!=c->restored || v8c_tuple()!=V8C_BOOT ||
         sc64aux_pi_reset_count()!=c->epoch)
@@ -73,6 +85,12 @@ static inline int v8c_hp_join(struct v8_image_c *c, uint32_t lba, uint32_t secto
     if (!v8c_hp_pending() || v8c_hp.owner!=c || v8c_hp.ram!=ram ||
         v8c_hp.lba!=lba || v8c_hp.sectors!=sectors || v8c_hp.source!=source)
         v8c_retain(v8c_hp_pending() ? v8c_hp.owner : c,227);
+#if defined(V8C_ATTENTION_PI) && V8C_ATTENTION_PI
+    /* The two resident spans are disjoint. Recheck the attention owner
+     * and cursor using only local state while PI may still be busy. */
+    if (source>=RQ_CART && source<RQ_END && !v8c_hp_ready(lba,sectors,source))
+        v8c_retain(c,227);
+#endif
     uint32_t status=*PI_STATUS;
     if ((status&4u) || v8c_tuple()!=V8C_PWD0) v8c_retain(c,228);
     v8c_hp.busy=(status&1u)!=0;

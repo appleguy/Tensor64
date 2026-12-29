@@ -454,11 +454,32 @@ static void test_slot(unsigned scenario, int reason) {
 #endif
 
 #include "../tinybrain_staged_native/resident.inc"
+#if defined(V8C_ATTENTION_PI) && V8C_ATTENTION_PI
+/* Synthetic non-adjacent file extents. Exercise the production cart layout
+ * independently of the manifest generator. */
+#define TEST_RQ_PI
+#define RQ_BASE (V8C_PACKED_FIRST+40890u)
+#define RQ_FOUR(i) RQ_BASE+(i)*128u, RQ_BASE+((i)+1)*128u, RQ_BASE+((i)+2)*128u, RQ_BASE+((i)+3)*128u
+#define RQ_SIXTEEN(i) RQ_FOUR(i), RQ_FOUR((i)+4), RQ_FOUR((i)+8), RQ_FOUR((i)+12)
+#define RQ_LAYER(i) RQ_SIXTEEN((i)*32), RQ_SIXTEEN((i)*32+16)
+#define RQ_DEPLOYED_LBAS RQ_LAYER(0), RQ_LAYER(1), RQ_LAYER(2), RQ_LAYER(3), \
+    RQ_LAYER(4), RQ_LAYER(5), RQ_LAYER(6), RQ_LAYER(7), RQ_LAYER(8), RQ_LAYER(9), RQ_LAYER(10), RQ_LAYER(11)
+#include "../tinybrain_staged_native/resident_attention.inc"
+static unsigned expected_source, expected_bytes;
+#endif
 static uint32_t hp_clock(void) { return ++ticks; }
 static void hp_dma(void *dst,unsigned source,unsigned bytes) {
     assert(clean && !staged && lock && !cart_irq && !pi_irq);
-    assert(tuple==V8C_PWD0 && mode==0x5b06 && source==RH_CART+rh.visited*65536u);
-    assert(bytes==(rh.visited==307 ? 45568u : 65536u));
+    assert(tuple==V8C_PWD0 && mode==0x5b06);
+#ifdef TEST_RQ_PI
+    if (owner==3) {
+        assert(source==expected_source && bytes==expected_bytes);
+    } else
+#endif
+    {
+        assert(source==RH_CART+rh.visited*65536u);
+        assert(bytes==(rh.visited==307 ? 45568u : 65536u));
+    }
     for (unsigned j=0;j<bytes;++j) ((uint8_t *)dst)[j]=pattern(source+j);
     clean=false;
     ++consumed;
@@ -480,6 +501,9 @@ static void hp_cache(void *dst,unsigned bytes) {
 
 static void test_head_pi(unsigned scenario, int reason) {
     reset_mock(NORMAL);
+#ifdef TEST_RQ_PI
+    owner=9;
+#endif
     memset(&v8c_hp,0,sizeof v8c_hp);
     memset(&rh,0,sizeof rh);
     rh.phase=2;
@@ -537,6 +561,63 @@ static void test_head_pi(unsigned scenario, int reason) {
     assert(rh.hits==308 && rh.hit_bytes==20165120 && ctx.sectors==RH_N && !ctx.stages);
     v8c_hp_finish(&ctx);
 }
+#ifdef TEST_RQ_PI
+static void test_attention_pi(unsigned scenario) {
+    reset_mock(NORMAL);
+    memset(&v8c_hp,0,sizeof v8c_hp);
+    memset(&rq,0,sizeof rq);
+    rh.phase=2;
+    rh.filled=308;
+    rh.visited=0;
+    rq.filled=RQ_BANDS;
+    owner=3;
+    assert(!v8_image_c_begin(&ctx));
+    int reason=setjmp(retained);
+    if (reason) {
+        assert(scenario>=9 && reason==227 && v8c_hp_pending() && lock && !ctx.quiesced);
+        assert(ctx.armed==1 && !ctx.restored && !ctx.calls && tuple==V8C_PWD0);
+        return;
+    }
+    if (scenario && scenario<9) {
+        unsigned lba=RQ_BASE, n=56, source=RQ_CART;
+        switch (scenario) {
+        case 1: rh.phase=1; rq.filled=0; break;
+        case 2: --rq.filled; break;
+        case 3: lba+=128; break;
+        case 4: n=102; break;
+        case 5: source+=512; break;
+        case 6: owner=7; break;
+        case 7: owner=9; break;
+        case 8: lba=RH_LBA; n=128; source=RH_CART; break;
+        }
+        assert(v8c_hp_start(&ctx,lba,n,source,landing)<0);
+        assert(!ctx.armed && !consumed && !v8c_hp_pending() && tuple==V8C_BOOT);
+        return;
+    }
+    expected_source=RQ_CART;
+    for (unsigned i=0;i<RQ_BANDS;i++) {
+        unsigned lba=RQ_BASE+i*128u, n=i%32>=16 && i%32<20 ? 102 : 56;
+        uint8_t *dst=i%2 ? decoder+16 : landing;
+        expected_bytes=n*512;
+        dst[expected_bytes]=0x5a;
+        assert(!v8c_hp_start(&ctx,lba,n,expected_source,dst));
+        assert(v8c_hp_pending() && rq.visited==i && ctx.calls==i);
+        if (scenario==9) ++rq.visited;
+        if (scenario==10) owner=9;
+        if (scenario==11) --rq.filled;
+        if (i%2) pi_status=8;
+        assert(!v8c_hp_join(&ctx,lba,n,expected_source,dst));
+        assert(!scenario && !v8c_hp_pending() && tuple==V8C_BOOT && mode==0x5b00);
+        assert(rq.visited==i && v8c_hp.busy==!(i%2));
+        assert(dst[0]==pattern(expected_source) && dst[expected_bytes]==0x5a);
+        ++rq.visited;
+        expected_source+=expected_bytes;
+    }
+    assert(expected_source==RQ_END && !rh.visited && !ctx.stages && !posted);
+    assert(ctx.calls==384 && ctx.armed==384 && ctx.restored==384 && ctx.sectors==23712);
+    v8c_hp_finish(&ctx);
+}
+#endif
 #endif
 
 int main(void) {
@@ -563,6 +644,10 @@ int main(void) {
     const int hp_reasons[]={0,0,0,0,0,224,226,226,220,220,227,227,227,227,101,229,230,230,228};
     for (unsigned i=0;i<sizeof hp_reasons/sizeof *hp_reasons;++i) test_head_pi(i,hp_reasons[i]);
     puts("PASS resident head PI full scan, alternating release, tail, counters and retained faults");
+#ifdef TEST_RQ_PI
+    for (unsigned i=0;i<=11;i++) test_attention_pi(i);
+    puts("PASS hot Q/K/V/O PI, alternating landings, exact source, cold rejection and fault custody");
+#endif
 #ifdef V8C_TEST_SLOT
     const int slot_reasons[]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,215,212,218,216,
                               210,210,210,210,210,211,210,210,217};
