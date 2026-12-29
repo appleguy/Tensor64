@@ -95,6 +95,7 @@ def configuration(args):
 def options(parser):
     head.options(parser)
     parser.add_argument("--abi", type=Path, required=True)
+    parser.add_argument("--model-bounds", action="store_true")
     parser.add_argument("--actions", type=Path, required=True)
     parser.add_argument("--head-grants", type=int, choices=(1, 2), required=True)
     parser.add_argument("--placement", type=Path)
@@ -215,6 +216,11 @@ def main():
                     return timed_pages(emitted,args.pages_arm) if unit.name=="native.c" else emitted
                 target = target.replace("_joint_pages_", "_pages_")
         build.MAC, build.NAME = str(args.output), target
+        if args.model_bounds:
+            from joint_model_bounds import bind_v8
+            base_model = adapt
+            def adapt(unit, data):
+                return bind_v8(unit, base_model(unit, data))
         build.build(mixed=True, adapt=adapt)
         if args.attention_arm:
             nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
