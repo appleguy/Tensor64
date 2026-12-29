@@ -38,11 +38,13 @@ static _Alignas(64) uint8_t landing[V8C_MAX*512];
 static _Alignas(64) uint8_t decoder[0x19a00];
 static uint8_t out[70000];
 static uint32_t tuple, mode, arg0, arg1, sector, staged, posted, consumed, ticks;
+static unsigned command, busy_reads, read_delay, select_delay;
 static bool lock, clean, status_error, expect_direct;
 static enum { NORMAL, BAD_INIT, BAD_SD, NO_ARM, NO_BUSY, PI_ERROR, STUCK,
               NO_RESTORE, NO_RELEASE, NO_DISARM } fault;
 static jmp_buf retained;
 #ifdef V8C_ENABLE_PACKED
+#include "v8_image_c_ahead.h"
 #include "v8_image_c_list.h"
 static unsigned ring[32],head,tail,concurrent;
 static bool list_on,stalled;
@@ -73,7 +75,12 @@ static void v8c_tune(uint32_t v) {
 static uint32_t v8c_read(uint32_t a) {
     assert(tuple==V8C_BOOT && !cart_irq && !pi_irq);
     switch(a) {
-    case V8C_CMD: return status_error ? 0x40000000u : 0;
+    case V8C_CMD:
+        if (busy_reads) {
+            --busy_reads;
+            return command | 0x80000000u;
+        }
+        return command | (status_error ? 0x40000000u : 0);
     case V8C_ARG1: return arg1;
     case V8C_MODE: return mode<<16;
     case V8C_LIST:
@@ -91,6 +98,7 @@ static uint32_t v8c_read(uint32_t a) {
 }
 static void v8c_write(uint32_t a,uint32_t v) {
     assert(tuple==V8C_BOOT && !cart_irq && !pi_irq);
+    assert(!busy_reads);
 #ifdef V8C_ENABLE_PACKED
     if (a==V8C_LIST) {
         assert(lock && mode==0x5b06 && head==tail);
@@ -121,6 +129,8 @@ static void v8c_write(uint32_t a,uint32_t v) {
     else if (a==V8C_ARG1) arg1=v;
     else {
         assert(a==V8C_CMD && mode==0x5b00);
+        command=v;
+        busy_reads=v=='I' ? select_delay : v=='s' ? read_delay : 0;
         status_error=false;
         switch(v) {
         case 'c': arg1=arg0==1 ? 4 : 0; break;
@@ -176,6 +186,7 @@ static void dma_read_raw_async(void *p,unsigned src,unsigned n) {
     pi_status=fault==PI_ERROR ? 4 : fault==NO_BUSY ? 0 : 1;
 }
 static void reset_mock(unsigned scenario) {
+    command=busy_reads=read_delay=select_delay=0;
     memset(&ctx,0,sizeof ctx);
     mode=0x5b00;
     tuple=V8C_BOOT;
@@ -306,6 +317,54 @@ static void test_list(unsigned scenario) {
     assert(!v8_image_c_finish(&ctx) && ctx.quiesced);
 }
 #endif
+#ifdef V8C_ENABLE_PACKED
+static void test_ahead(unsigned scenario, int reason) {
+    const unsigned lba=V8C_PACKED_FIRST+512;
+    reset_mock(NORMAL);
+    memset(&v8c_ahead,0,sizeof v8c_ahead);
+    assert(!v8_image_c_begin(&ctx));
+    v8c_ahead_expect(&ctx,V8C_FIRST,1); /* ordinary reader, no pending key */
+    int caught=setjmp(retained);
+    if (caught) {
+        assert(caught==reason && lock && !ctx.quiesced && !consumed);
+        return;
+    }
+    if (scenario==1) {
+        assert(v8c_ahead_submit(&ctx,V8C_FIRST,56)<0 && !posted);
+        assert(!v8c_ahead_pending() && v8_image_c_finish(&ctx)<0 && ctx.quiesced);
+        return;
+    }
+    select_delay=3;
+    read_delay=scenario==2 ? 0 : 4;
+    ticks=UINT32_MAX-60u;
+    assert(!v8c_ahead_submit(&ctx,lba,56));
+    assert(v8c_ahead_pending() && sector==lba && posted==1 && busy_reads==read_delay);
+    assert(ctx.stages==0 && !ctx.select_ticks && !ctx.sd_ticks && !clean);
+    switch (scenario) {
+    case 3: v8c_ahead_join(&ctx,lba+1,56); break;
+    case 4: v8c_ahead_join(&ctx,lba,55); break;
+    case 5: v8c_ahead_submit(&ctx,lba,56); break;
+    case 6: v8c_ahead_finish(&ctx); break;
+    case 7: command='I'; break;
+    case 8: busy_reads=0; status_error=true; break;
+    case 9: ticks=v8c_ahead.posted+TICKS_FROM_MS(6500); break;
+    case 10: ++ctx.epoch; break;
+    case 11: busy_reads=0; assert(v8c_ahead_poll(&ctx)); busy_reads=1; break;
+    case 12: tuple=V8C_PWD0; break;
+    default:
+        assert(v8c_ahead_poll(&ctx)==(scenario==2));
+        ticks+=1000; /* consumer time is outside the reader */
+        assert(v8c_ahead_pending() && !ctx.stages && !ctx.sd_ticks);
+    }
+    assert(!v8c_ahead_join(&ctx,lba,56));
+    assert(!reason && !busy_reads && !v8c_ahead_pending() && ctx.stages==1);
+    assert(ctx.sd_ticks && ctx.sd_ticks<1000 && !ctx.armed && !consumed);
+    v8c_ahead_finish(&ctx);
+    /* The helper stops at SDRAM readiness. Finish cannot claim a PI read. */
+    assert(v8_image_c_finish(&ctx)<0 && ctx.failure==10 && !lock);
+}
+#endif
+
 int main(void) {
     test_direct();
     test_ranges();
@@ -324,6 +383,9 @@ int main(void) {
 #ifdef V8C_ENABLE_PACKED
     for (unsigned i=0;i<5;i++) test_list(i);
     puts("PASS grouped pages, serial, overlap, pending-HEAD drain, retention, malformed run");
+    const int reasons[]={0,0,0,210,210,212,218,216,216,217,211,217,211};
+    for (unsigned i=0;i<sizeof reasons/sizeof *reasons;++i) test_ahead(i,reasons[i]);
+    puts("PASS ordinary ahead busy/ready, exposed wait, mismatch, timeout and custody");
 #endif
 }
 /* Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.24 */
