@@ -571,6 +571,18 @@ def check_release(step, stop):
 
 def branch_recipe(config, branch, start, stop, fork):
     """Both schedules inherit the same saved AdamW moments and next document."""
+    if branch == "span2048" and not fork:
+        # The original span trial bounds are part of the saved identity. lr()
+        # already uses the global horizon, so continue without a schedule reset.
+        if start < MIX_END + 512 or start % 512 or stop != start + 512:
+            raise ValueError("Resume full-span Compass in aligned 512-step chunks")
+        base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
+        steady, _ = branch_recipe({"recipe": base}, "steady", BRANCH_START, BRANCH_END, True)
+        control, _ = branch_recipe({"recipe": steady}, "control", BRANCH_END, MIX_END, True)
+        expected, _ = branch_recipe({"recipe": control}, branch, MIX_END, MIX_END + 512, True)
+        if config["recipe"] != expected:
+            raise ValueError("Unexpected full-span Compass configuration")
+        return expected, expected
     if branch in SPAN_ARMS:
         if not fork or (start, stop) != (MIX_END, MIX_END + 512):
             raise ValueError("Span comparison requires one 512-step fork from Compass at 12288")

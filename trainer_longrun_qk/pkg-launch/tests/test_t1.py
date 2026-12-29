@@ -29,6 +29,19 @@ class ScheduleTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     branch_recipe({"recipe": parent}, arm, start, 12800, fork)
 
+    def test_full_span_in_place(self):
+        base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
+        steady, _ = branch_recipe({"recipe": base}, "steady", 8192, 10240, True)
+        control, _ = branch_recipe({"recipe": steady}, "control", 10240, 12288, True)
+        full, _ = branch_recipe({"recipe": control}, "span2048", 12288, 12800, True)
+        for start in (12800, 13312):
+            self.assertEqual(branch_recipe({"recipe": full}, "span2048", start, start+512, False),
+                             (full, full))
+            self.assertEqual(lr(start+1, "span2048"), 8e-4)
+        for old in (control, dict(full, train_span=128), dict(full, peak=.0004)):
+            with self.assertRaises(ValueError):
+                branch_recipe({"recipe": old}, "span2048", 12800, 13312, False)
+
     def test_short_span_resets_at_document_offsets_without_changing_targets(self):
         pos = torch.cat((torch.arange(9), torch.arange(260), torch.arange(1))).int()
         batch = torch.stack((pos + 2, pos + 3, pos)).unsqueeze(1)
