@@ -382,6 +382,11 @@ JOINT_FILL_TAGS = {
     "tinybrain-joint-exchange": "TBJE",
 }
 
+JOINT_B10_TAGS = {
+    "tinybrain-joint-b10-fixed": "TBJK",
+    "tinybrain-joint-b10-early": "TBJZ",
+}
+
 STAGED_SERIES_TAGS = {
     "tinybrain-staged-three": "TBM3",
     "tinybrain-staged-resident": "TBRH",
@@ -395,6 +400,7 @@ STAGED_SERIES_TAGS = {
     "tinybrain-joint-homes": "TBJH",
     "tinybrain-joint-carry": "TBJC",
     **JOINT_FILL_TAGS,
+    **JOINT_B10_TAGS,
     "tinybrain-ahead-active": "TBAH",
     "tinybrain-ahead-serial": "TBAS",
     **DOWN_AHEAD_TAGS,
@@ -412,7 +418,7 @@ STAGED_SERIES_TAGS = {
 def terminals(fixture):
     if fixture in STAGED_SERIES_TAGS:
         tag = STAGED_SERIES_TAGS[fixture]
-        prompt, cap = (25, 11) if fixture in RESIDENT_B10_TAGS else (23, 3)
+        prompt, cap = (25, 11) if fixture in (RESIDENT_B10_TAGS | JOINT_B10_TAGS) else (23, 3)
         end = f"{tag},END,prompt={prompt}"
         suffix = "bad=0,drain=1,release=1"
         return (
@@ -713,7 +719,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         down_ahead = head_pi or fixture in DOWN_AHEAD_TAGS
         ahead = down_ahead or fixture in ("tinybrain-ahead-active", "tinybrain-ahead-serial")
         joint_homes = fixture == "tinybrain-joint-homes"
-        joint_fill = fixture in JOINT_FILL_TAGS
+        joint_b10 = fixture in JOINT_B10_TAGS
+        joint_fill = joint_b10 or fixture in JOINT_FILL_TAGS
         joint_carry = joint_fill or fixture == "tinybrain-joint-carry"
         joint_placement = joint_homes or joint_carry or fixture == "tinybrain-joint-placement"
         joint_guest = joint_placement or fixture == "tinybrain-joint-guest"
@@ -752,6 +759,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         if joint_fill:
             validate = _validator("tinybrain_joint_fill_log",
                                   "tinybrain_staged_native/joint_fill_receipt.py")
+            if joint_b10:
+                validate = _validator("tinybrain_joint_b10_log",
+                                      "tinybrain_staged_native/joint_b10_receipt.py")
+                return validate(relevant, physical=physical, active=JOINT_B10_TAGS[fixture] == "TBJZ")
             return validate(relevant, physical=physical, active=JOINT_FILL_TAGS[fixture] == "TBJF")
         if ahead:
             validate = _validator("tinybrain_ahead_log", "tinybrain_staged_native/ahead_receipt.py")
