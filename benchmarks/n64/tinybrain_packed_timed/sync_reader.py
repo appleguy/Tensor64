@@ -1,5 +1,6 @@
 """Synchronous packed reader with full manifest lookup and compact synthetic ROM."""
 from pathlib import Path
+import json
 import subprocess
 import sys
 
@@ -13,13 +14,15 @@ DOWN = "--down" in sys.argv
 REACQUIRE = "--reacquire" in sys.argv
 PROFILE = "--profile" in sys.argv
 ORDER = "--order" in sys.argv
-FANOUT = "--fanout" in sys.argv or REACQUIRE or PROFILE or ORDER
+PAIRS = "--pairs" in sys.argv
+FANOUT = "--fanout" in sys.argv or REACQUIRE or PROFILE or ORDER or PAIRS
 SELECT = "--select" in sys.argv
 TRIM = "--trim" in sys.argv or SELECT
 CHAIN = "--expert" in sys.argv or TRIM
-if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT))>1 or sum((PROFILE,REACQUIRE,ORDER))>1:
+if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT))>1 or sum((PROFILE,REACQUIRE,ORDER,PAIRS))>1:
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
+    ("TBGI","pairs",16,16*28672) if PAIRS else
     ("TBGO","order",16,16*28672) if ORDER else
     ("TBGP","profile",16,16*28672) if PROFILE else
     ("TBRA","reacquire",16,16*28672) if REACQUIRE else
@@ -44,6 +47,31 @@ GATE_ID = "df0bb1bad6b7f0e4cc06d42c723ae741fc818326067ba9db9dc8a159dc3d1dba"
 def original(pin, name):
     return subprocess.check_output(["git", "show", f"{pin}:benchmarks/n64/tinybrain/{name}"],
                                    cwd=HERE, text=True)
+
+
+def linked_orders():
+    """Project the two frozen schedules onto expert 2, retaining its consumers."""
+    folder = HERE.parents[3]/"codesign/l1-20261211/cycle-12b-20261212/specialists/redteam/idle-audit-20261228/astra-buffers"
+    plans = []
+    for filename in ("linked.json","linked-pairs.json"):
+        order = json.loads((folder/filename).read_text())
+        base = json.loads(Path(order["base"]).read_text())
+        e = next(e for e in base["experts"] if e["expert"]==2)
+        if order["layer"]!=1 or e["consumers"]!=[dict(position_id=p,rank=0) for p in (0,2)]:
+            raise ValueError("shared expert changed")
+        index = {}
+        for i,r in enumerate(e["requests"]):
+            offset = (47781888 if i<8 else 53363712)+28672*(i%8)
+            if (r["stage"],r["row_start"],r["image_offset"],r["position_ids"],
+                    r["valid_bytes"],r["backing_bytes"])!=(
+                    "gate" if i<8 else "up",64*(i%8),offset,[0,2],28416,28672):
+                raise ValueError("unexpected band")
+            index[r["op_id"]] = i
+        plans.append([index[x] for x in order["issue_order"] if x in index])
+    if plans != [list(range(16)),[i%2*8+i//2 for i in range(16)]]:
+        raise ValueError("solver order changed")
+    return "static const uint8_t schedule[2][16]={"+",".join(
+        "{"+",".join(map(str,p))+"}" for p in plans)+"};\n"
 
 
 def value_source(base):
@@ -109,7 +137,7 @@ def fixture(base, host):
         gate = reader[pos:reader.index("    } else\n#endif",pos)]
         gate = replace(gate,"(unsigned)(l - layers)","layer")
         gate = replace(gate,"tb_pk_project(","clock_project(")
-        if not ORDER:
+        if not ORDER and not PAIRS:
             gate = replace(gate,"                float *out = kind ?","""                if (i && !shared && v8_read_band(packed_reader, packed_base, packed_size,
                                                    &band, buffer, sizeof buffer, &payload))
                         return -1;
@@ -118,6 +146,22 @@ def fixture(base, host):
         if (!tb_pk_drain""")
         gate = replace(gate,"            for (unsigned row", """            if (REACQUIRE && kind) legacy_write();
             for (unsigned row""")
+        if PAIRS:
+            # Both arms execute the same dispatch and differ only by table.
+            gate = """        for (unsigned j=0;j<N;++j) {
+            unsigned i_band=schedule[variant(used)][j];
+            unsigned kind=i_band/8, row=64*(i_band%8);
+""" + gate[gate.index("                struct v8_band band;"):]
+            gate = replace(gate, "            }\n        }\n        runs[used].drain", "        }\n        runs[used].drain")
+            body = replace(body, "#include <rsp.h>", "#include <rsp.h>\n"+linked_orders())
+            body = replace(body, "e=3;", "e=2;")
+            body = replace(body, "93772+i*56:104674", "93324+i*56:104226")
+            body = replace(body, "    shared=REACQUIRE||variant(k);", "    shared=true;")
+            body = replace(body, "(unsigned)(REACQUIRE||variant(k))", "1u")
+            body = replace(body, "return POSITION_CONTROL && !share ? j%N : j/2;",
+                           "return schedule[share][j/2];")
+            body = body.replace("band_at(event,shared)", "band_at(event,variant(used))")
+            body = replace(body, "!runs[used].t[shared?2*i:event].join", "!runs[used].t[event&~1u].join")
     if CHAIN:
         import swiglu
         for name in ("swiglu.h","swiglu.c","swiglu.S","swiglu_embed.S"):
