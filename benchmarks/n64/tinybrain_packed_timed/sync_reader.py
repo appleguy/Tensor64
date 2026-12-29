@@ -10,12 +10,16 @@ from run import HERE, BASE, replace, donor
 HEAD = "--head" in sys.argv
 VALUE = "--value" in sys.argv
 DOWN = "--down" in sys.argv
+REACQUIRE = "--reacquire" in sys.argv
+FANOUT = "--fanout" in sys.argv or REACQUIRE
 SELECT = "--select" in sys.argv
 TRIM = "--trim" in sys.argv or SELECT
 CHAIN = "--expert" in sys.argv or TRIM
-if sum((VALUE,HEAD,DOWN,CHAIN))>1:
+if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT))>1:
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
+    ("TBRA","reacquire",16,16*28672) if REACQUIRE else
+    ("TBFO","fanout",16,16*28672) if FANOUT else
     ("TBSC","select",28,16*28672+12*27136) if SELECT else
     ("TBST","trim",28,16*28672+12*27136) if TRIM else
     ("TBSE","expert",28,16*28672+12*27136) if CHAIN else
@@ -80,6 +84,9 @@ def fixture(base, host):
         src += value_source(base)
     if host:
         return src + body.split("/* DEVICE */")[0] + "\n#endif\n"
+    if FANOUT:
+        src += "#define REACQUIRE "+str(int(REACQUIRE))+"\n"
+        body = body.split("/* DEVICE */")[0] + (HERE/"fanout.inc").read_text()
     if subprocess.check_output(["zhash", str(LOOKUP)], text=True).split()[0] != LOOKUP_ID:
         raise ValueError("use the measured publisher lookup")
     band = original(BAND_PIN,"v8_band_reader.h")
@@ -89,6 +96,22 @@ def fixture(base, host):
     band = replace(band, "buffer, band->padded_bytes))", """buffer,
             compact && !band->payload_in_sector ? band->valid_bytes : band->padded_bytes))""")
     gate = ""
+    if FANOUT:
+        # Preserve the shared-band loop including token_index and final drain.
+        # For the unshared control reread the same extent before consumer 2.
+        reader = original(GATE_PIN,"tinybrain.c")
+        pos = reader.index("        for (unsigned kind = 0; kind < 2; ++kind) {",reader.index("static int expert("))
+        gate = reader[pos:reader.index("    } else\n#endif",pos)]
+        gate = replace(gate,"(unsigned)(l - layers)","layer")
+        gate = replace(gate,"tb_pk_project(","clock_project(")
+        gate = replace(gate,"                float *out = kind ?","""                if (i && !shared && v8_read_band(packed_reader, packed_base, packed_size,
+                                                   &band, buffer, sizeof buffer, &payload))
+                        return -1;
+                    float *out = kind ?""")
+        gate = replace(gate,"        if (!tb_pk_drain", """        runs[used].drain=tbpt_count()-start;
+        if (!tb_pk_drain""")
+        gate = replace(gate,"            for (unsigned row", """            if (REACQUIRE && kind) legacy_write();
+            for (unsigned row""")
     if CHAIN:
         import swiglu
         for name in ("swiglu.h","swiglu.c","swiglu.S","swiglu_embed.S"):

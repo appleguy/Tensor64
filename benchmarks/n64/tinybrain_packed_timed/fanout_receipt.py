@@ -1,0 +1,56 @@
+"""Validate two ordered projections per band and exclusive PI landing ownership."""
+
+
+def validate(lines, *, physical=True, reacquire=False):
+    if isinstance(lines,str):
+        lines = lines.splitlines()
+    tag, dst, n = ("TBRA",0x6b200,28416) if reacquire else ("TBFO",0x6b140,28672)
+    rows = [s.strip() for s in lines if s.startswith(tag+",")]
+    boot = f"{tag},BOOT,build={tag.lower()}28,aux={int(physical)},boot=0x03071240,final=0x03071240,drain=1"
+    end = f"{tag},END,cases=16,runs=4,bad=0,drain=1"
+    if len(rows)!=(198 if reacquire else 230) or rows[0]!=boot or rows[-1]!=end:
+        raise ValueError(tag+" boot, rows or terminal")
+    it = iter(rows[1:-1])
+
+    def row(kind,keys):
+        fields = next(it).split(",")
+        if fields[:2]!=[tag,kind] or [p.partition("=")[0] for p in fields[2:]]!=keys.split():
+            raise ValueError(tag+" schema")
+        return {k:int(v.partition("=")[2],0) for k,v in zip(keys.split(),fields[2:])}
+
+    runs = []
+    for k in range(4):
+        r = row("RUN","k shared selective one ready begin finish drain end x y")
+        shared,selective = reacquire or k in (1,2), reacquire and k in (1,2)
+        if ((r["k"],r["shared"],r["selective"],r["x"],r["y"])!=
+                (k,shared,selective,0x3f248ccf,0xacb2660a)
+                or not 0<r["one"]<r["ready"]<r["drain"]<r["end"]
+                or not reacquire and (r["begin"] or r["finish"])):
+            raise ValueError(tag+" policy, preparation or outputs")
+        prev = r["ready"]
+        calls = []
+        for j in range(32):
+            if reacquire and j==16:
+                if not prev<=r["begin"]<r["finish"]:
+                    raise ValueError(tag+" intervening writer")
+                prev = r["finish"]
+            pi = None
+            if not shared or j%2==0:
+                pi = row("PI","k j offset src dst n prep issue post first last idle join polls raw final")
+                i = j//2
+                sector = 93772+i*56 if i<8 else 104674+(i-8)*56
+                if ((pi["k"],pi["j"],pi["offset"],pi["src"],pi["dst"],pi["n"])!=
+                        (k,j,sector*512,0x10081000+i*28672,dst,n)
+                        or not prev<=pi["prep"]<pi["issue"]<pi["post"]<=pi["last"]<pi["idle"]<=pi["join"]
+                        or not pi["post"]<pi["first"]<pi["idle"]
+                        or pi["raw"] not in (1,3,9,11) or pi["final"] not in (0,8)
+                        or not 2<=pi["polls"]<=pi["idle"]-pi["post"]):
+                    raise ValueError(tag+" PI lease")
+                prev = pi["join"]
+            u = row("USE","k j enter leave release")
+            if (u["k"]!=k or u["j"]!=j or not prev<=u["enter"]<u["leave"]<=u["release"]<=r["drain"]):
+                raise ValueError(tag+" consumer ordering")
+            calls.append(dict(**u,pi=pi))
+            prev = u["release"]
+        runs.append(dict(**r,calls=calls))
+    return dict(physical=physical,terminal=end,hz=46875000,runs=runs)
