@@ -257,7 +257,7 @@ def decision_signature(result):
             tuple(ids[f"t{i}"] for i in range(1, ids["steps"] + 1)))
 
 
-def compare_resident_scores(baseline, comparison, label):
+def compare_resident_scores(baseline, comparison, label, *, mode_status_mask=0):
     old = scored_result(baseline)
     new = scored_result(comparison)
     phases = []
@@ -279,8 +279,14 @@ def compare_resident_scores(baseline, comparison, label):
         phases[-1][label + "_s"] = b["ticks"]/HZ
         if "sigmoid" in b:
             phases[-1]["sigmoid"] = {**b["sigmoid"], "fallback_s": b["sigmoid"]["fallback"]/HZ}
-    run_mismatches = [key for key in ("waves", "placement", "state")
+    run_mismatches = [key for key in ("waves", "placement")
                       if old.get(key) != new.get(key)]
+    old_state, new_state = old.get("state"), new.get("state")
+    if mode_status_mask and old_state is not None and new_state is not None:
+        old_state = {**old_state, "mode": old_state["mode"] & ~mode_status_mask}
+        new_state = {**new_state, "mode": new_state["mode"] & ~mode_status_mask}
+    if old_state != new_state:
+        run_mismatches.append("state")
     matched = (decision_signature(old) == decision_signature(new)
                and len(old["phases"]) == len(new["phases"])
                and not run_mismatches
@@ -391,10 +397,17 @@ def compare_joint_fill():
 
 
 def compare_joint_attention():
-    pair = compare_resident("joint-attention-active", "active",
-                            reference="joint-attention-serial", date="20261229")
-    serial = pair["serial"] = pair.pop("baseline")
-    active = pair["active"]
+    serial = staged_three("joint-attention-serial", date="20261229")
+    active = staged_three("joint-attention-active", date="20261229")
+    # Image C n64_pi.sv puts the last arm's FIFO low-water mark in FAST[4:0].
+    fifo_mask = 0x1f
+    pair = compare_resident_scores(serial, active, "active", mode_status_mask=fifo_mask)
+    pair["serial"] = pair.pop("baseline")
+    pair["mode_readback"] = {}
+    for arm, score in (("serial", serial), ("active", active)):
+        raw = scored_result(score)["state"]["mode"]
+        pair["mode_readback"][arm] = dict(
+            raw=raw, control=raw & ~fifo_mask, fifo_min_halfwords=raw & fifo_mask)
     for phase, a, b in zip(pair["phases"], scored_result(serial)["phases"],
                            scored_result(active)["phases"]):
         phase["serial_atpi"] = a.get("atpi")
