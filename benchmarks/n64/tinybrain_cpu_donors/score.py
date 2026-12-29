@@ -70,6 +70,8 @@ ROMS = {
     "joint-ring-rolling": "c4d9be89eb82bb5297d494db6720439de25ffc7faa4267852cc9603a9a7dd868",
     "rolling-range": "0e535a9fa182dbc3ebbb00deb2f60e998a26d76e9bdc9d0ad6d07e415aa9cf9f",
     "rolling-scale": "9c8618a35b6db9c53a91075b722e57c58dfe35e8186608211a56096fdce2d3eb",
+    "joint-decision-domain-280": "e9f8d023f29b59862c75da2ccc7db562deeb13fa4f320a5b30ab8e8531d7cffa",
+    "joint-decision-domain-700": "c598703068d35f576aa5cf26b04558050365a692648f6ed74b99f83a4f4c8a0a",
     "compiled-resident": "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc",
     "planned-resident": "046da212cfa0f44d6456cd38da54baf9fae21d681e1a384f116e8d3472ace8a5",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
@@ -126,7 +128,7 @@ def capture(name, *, date="20261228", capture_dir=None, idle_dir=None):
     c = json.loads(read(hw, "capture.json"))
     d = json.loads(read(idle, "capture.json"))
     raw = read(hw, "usb.log")
-    decoded = verify(target, raw, physical=True)
+    decoded = verify(target, raw, physical=True, rom_zhash=ROMS[name])
     if (c["target"] != target or c["rom_zhash"] != ROMS[name] or c["result"] != decoded
             or c["terminal"] != decoded["terminal"] or d["target"] != "idle"
             or d["terminal"] != "SAVE_DMA_COMPLETE,DONE" or d["result"] != {"idle": True}
@@ -611,6 +613,35 @@ def compare_rolling_cache():
         saved = sum(entry["saved_s"] for entry in bins)
         row.update(cache=bins, cache_saved_s=saved, outside_cache_delta_s=row["delta_s"] + saved)
     pair["matched"] &= not any(row["mismatches"] for row in pair["phases"])
+    if not pair["matched"]:
+        pair["deltas"] = {}
+    return pair
+
+
+def compare_decision_offsets():
+    baseline = staged_three("joint-decision-domain-700", date="20261229")
+    selected = staged_three("joint-decision-domain-280", date="20261229")
+    pair = compare_ring_scores(baseline, selected, "selected", same_policy=True)
+    old, new = map(scored_result, (baseline, selected))
+    for row, a, b in zip(pair["phases"], old["phases"], new["phases"], strict=True):
+        for section, clocks in (("atpi", {"wait", "span"}), ("xpi", set()),
+                                ("scale", set()), ("dcache", {"ticks"}),
+                                ("singleton", {"select", "wait", "refresh"})):
+            prior, current = a.get(section, []), b.get(section, [])
+            if isinstance(prior, dict):
+                prior, current = [prior], [current]
+            if [{k: v for k, v in item.items() if k not in clocks} for item in prior] != [
+                {k: v for k, v in item.items() if k not in clocks} for item in current
+            ]:
+                row["mismatches"].append(section)
+        if "atpi" in a:
+            row["attention_pi_delta_s"] = {
+                key: (b["atpi"][key] - a["atpi"][key])/HZ for key in ("wait", "span")
+            }
+    for key in ("open", "close", "posted", "head", "joined", "singletons", "bytes", "wraps"):
+        if old["session"][key] != new["session"][key]:
+            pair["run_mismatches"].append(f"session.{key}")
+    pair["matched"] &= not pair["run_mismatches"] and not any(row["mismatches"] for row in pair["phases"])
     if not pair["matched"]:
         pair["deltas"] = {}
     return pair
@@ -1630,6 +1661,7 @@ if __name__ == "__main__":
                 "joint-ring": compare_joint_ring,
                 "joint-ring-step5r2": compare_joint_ring_step5r2,
                 "rolling-cache": compare_rolling_cache,
+                "joint-decision-offsets": compare_decision_offsets,
                 "joint-pages": compare_joint_pages,
                 "down-pages": lambda: compare_joint_pages(down=True),
                 "joint-trace": compare_joint_trace,
