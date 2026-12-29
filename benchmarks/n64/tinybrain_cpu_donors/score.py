@@ -1,0 +1,102 @@
+"""Replay released CPU and dependent-pipeline captures without device access."""
+import argparse
+import json
+from pathlib import Path
+from statistics import mean
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"scripts"))
+from q8_capture_log import verify
+
+HZ = 46875000
+ROMS = {
+    "cpu-core": "5a32a4501055f73a9a46a89dc0a227feb7c186c55b07f78dd72549140ec570a9",
+    "cpu-live": "2215f80ac5281b1c42f8beb6cb2269bacf947aa12182031ca8ff46d699b12bf3",
+    "packed-dependent": "e55414166dace4b2e7e53f80908bd909797da9b663523d585fc18f5ed6b9c66c",
+}
+
+
+def capture(name):
+    target = "tinybrain-"+name
+    root = "/Volumes/NVM/T64-build/"+target
+    hw, idle = root+"-hw-20261228", root+"-idle-20261228"
+
+    def read(folder, file):
+        return subprocess.check_output(["fleet-ssh", "-C", folder, "mac.local", "cat", file])
+
+    c = json.loads(read(hw, "capture.json"))
+    d = json.loads(read(idle, "capture.json"))
+    raw = read(hw, "usb.log")
+    decoded = verify(target, raw, physical=True)
+    if (c["target"] != target or c["rom_zhash"] != ROMS[name] or c["result"] != decoded
+            or c["terminal"] != decoded["terminal"] or d["target"] != "idle"
+            or d["terminal"] != "SAVE_DMA_COMPLETE,DONE" or d["result"] != {"idle": True}
+            or any(x["status"] != "complete" or not x["readback_verified"] for x in (c, d))
+            or not c["sram_before"] == c["sram_after"] == d["sram_before"] == d["sram_after"]):
+        raise ValueError("capture, replay or handback mismatch")
+    usb = subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0]
+    return dict(rom=c["rom_zhash"], runner=c["revision"]["runner"], usb=usb,
+                inputs=[hw+"/usb.log", hw+"/capture.json", idle+"/capture.json"],
+                start=c["started_utc"], idle=d["terminal"], result=decoded)
+
+
+def cpu():
+    inputs = {k: capture("cpu-"+k) for k in ("core", "live")}
+    ops = {k: r for c in inputs.values() for k, r in c["result"]["operations"].items()}
+    metrics = {k+"_"+stat: r[stat] for k, r in ops.items()
+               for stat in ("cold", "minimum", "median", "maximum")}
+    for name, parts in (("route", ["dots", "top4"]), ("grouped", ["qk", "softmax", "av"])):
+        metrics[name+"_minus_split"] = ops[name]["median"]-sum(ops[k]["median"] for k in parts)
+    return dict(captures=inputs, hz=HZ, metrics=metrics)
+
+
+def account(run):
+    # Each Count tick is charged once to a foreground phase. The interval
+    # between first and last PI sample is a separate, overlapping observation.
+    bands = run["bands"]
+    parts = dict(cache=0, launch=0, poll=0, ack=0, project=0, release=0,
+                 drain=run["end"]-run["drain"])
+    waits = []
+    for i, b in enumerate(bands):
+        ready = bands[i-1]["release"] if i and run["pipe"] else b["first"]
+        parts["cache"] += b["issue"]-b["prep"]
+        parts["launch"] += b["first"]-b["issue"]
+        parts["poll"] += b["idle"]-ready
+        parts["ack"] += b["join"]-b["idle"]
+        parts["project"] += b["leave"]-b["enter"]
+        parts["release"] += b["release"]-b["leave"]
+        waits.append(dict(blocked=b["idle"]-ready, busy_after_release=max(0, b["last"]-ready),
+                          issue_to_idle=b["idle"]-b["issue"], busy_lower=b["last"]-b["post"],
+                          unresolved=b["idle"]-b["last"]+b["post"]-b["issue"]))
+    parts["other"] = run["end"]-sum(parts.values())
+    if min(parts.values()) < 0:
+        raise ValueError("overlapping foreground attribution")
+    return dict(foreground=parts, waits=waits, wall=run["end"], fill=bands[0]["join"],
+                follow_poll=sum(w["blocked"] for w in waits[1:]),
+                busy_lower=sum(w["busy_lower"] for w in waits),
+                issue_upper=sum(w["issue_to_idle"] for w in waits),
+                post_project_busy=sum(w["busy_after_release"] > 0 for w in waits[1:]))
+
+
+def pipeline():
+    c = capture("packed-dependent")
+    arms = [account(r) for r in c["result"]["runs"]]
+    metrics = dict(bytes_per_arm=241920, rows_per_arm=384)
+    for label, ids in (("serial", (0, 3)), ("pipe", (1, 2))):
+        for key in ("wall", "fill", "follow_poll", "busy_lower", "issue_upper", "post_project_busy"):
+            metrics[label+"_"+key] = mean(arms[i][key] for i in ids)
+        for key in arms[0]["foreground"]:
+            metrics[label+"_"+key] = mean(arms[i]["foreground"][key] for i in ids)
+    for key in ("wall", "fill", "follow_poll", *arms[0]["foreground"]):
+        metrics["saved_"+key] = metrics["serial_"+key]-metrics["pipe_"+key]
+    for s, p in ((0, 1), (3, 2)):
+        metrics[f"saved_wall_{s}_{p}"] = arms[s]["wall"]-arms[p]["wall"]
+    return dict(captures={"dependent": c}, hz=HZ, arms=arms, metrics=metrics)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("which", choices=("cpu", "pipeline"))
+    args = parser.parse_args()
+    print(json.dumps(cpu() if args.which == "cpu" else pipeline(), indent=2))
