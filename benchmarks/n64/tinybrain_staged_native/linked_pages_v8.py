@@ -1,0 +1,138 @@
+"""Replay ordered project calls within the live reader's explicit SP drains.
+
+One epoch is a matrix, a gate/up batch or the tied head. Expand fanout in
+the order actually issued. A hit reuses code and constants, not live output.
+The load ticks are diagnostic when the caller prices inclusive QSTRIP.
+"""
+from pathlib import Path
+
+Q4_ROLES = ("q", "k", "o", "gate", "up", "down_q4")
+FIXED = {"v": "q8", "down_q6": "q6"}
+# Byte sizes and PC offsets of the existing linked images, in ABI order.
+# Code tags 1..4 match upload_code. The upper selector has no low tag.
+# q4s is CODE_Q8+4, not the next contiguous tag.
+IMAGES = {
+    "q4": (512, 0, 1, "v6-consumer-v1-20261227/obj/q4.bin"),
+    "q6": (672, 0x20, 2, "v6-consumer-v1-20261227/obj/q6.bin"),
+    "strip": (928, 0, 3, "v6-head-signed-stream-20261228/obj/strip.bin"),
+    "q8": (352, 0, 4, "v6-value-a12-20261228/obj/value_ucode.bin"),
+    "head": (536, 0x800, None, "tinybrain-packed-head-20261228/obj/head.bin"),
+    "q4s": (832, 0, 8, "tinybrain-packed-q4-strip-20261229/obj/q4_strip.bin"),
+}
+CONSTANTS = {"q4": 16, "q4s": 16, "q6": 32, "strip": 32}
+
+
+def verify_link(sections, symbols, root):
+    """Use joint_state_link.image on the SDK host. Compare embedded bytes in place."""
+    result = {}
+    for name, (size, pc, tag, binary) in IMAGES.items():
+        prefix = "tb_pk_" + name
+        start = symbols[prefix + "_start"][0]
+        end = symbols[prefix + "_end"][0]
+        if start & 7 or end-start != size or not 0x80000000 <= start < end <= 0x80800000:
+            raise ValueError("invalid backing for " + name)
+        blobs = [data[start-addr:end-addr] for addr, length, data in sections.values()
+                 if data is not None and addr <= start < end <= addr+length]
+        if len(blobs) != 1 or blobs[0] != (Path(root) / binary).read_bytes():
+            raise ValueError("linked instructions differ for " + name)
+        result[name] = dict(start=start, end=end, pc=pc, tag=tag)
+    for name, size in (("q4_constants", 16), ("q6_constants", 32)):
+        base, length = symbols[name]
+        if base & 7 or length != size:
+            raise ValueError("invalid constants for " + name)
+    return result
+
+
+def layout():
+    from codesign.tick_e2e.imem_paging import Window
+    from codesign.tick_e2e.joint_homes import Page
+    windows = (Window("low", 0, 2048), Window("upper", 2048, 2048))
+    pages = tuple(Page(name, "tb_pk_"+name+"_start", size,
+                       "upper" if name == "head" else "low", pc,
+                       "head_begin" if name == "head" else "mismatch")
+                  for name, (size, pc, _, _) in IMAGES.items())
+    return windows, pages
+
+
+def dmem(page, width):
+    """Half-open byte ranges required by one invocation. Head width is capacity."""
+    from joint_strip_v8 import footprint
+    config = (0xfc0, 0xfd0)
+    if page in ("q4", "q4s"):
+        ranges = footprint("stock" if page == "q4" else "strip", width)["dmem"]
+    elif (page, width) in (("q6", 512), ("strip", 768)):
+        ranges = dict(activation=(0, 0x120), weight=(0x240, 0x8c0),
+                      raw=(0xf60, 0xf80), constants=(0xfa0, 0xfc0), config=config)
+        if page == "strip":
+            ranges.update(alternate_weight=(0x8c0, 0xf40), alternate_raw=(0xf40, 0xf60))
+    elif (page, width) == ("q8", 768):
+        ranges = dict(weight=(0, 0x800), activation=(0x800, 0xa00), raw=(0xa00, 0xb00))
+    elif (page, width) == ("head", 832):
+        ranges = dict(scores=(0, 0xd00), lookahead=(0xd00, 0xd20), partial=(0xd40, 0xd70),
+                      preserved_q6=(0xfa0, 0xfc0), config=config)
+    else:
+        raise ValueError("unsupported linked DMEM shape")
+    end = 0
+    for lo, hi in sorted(ranges.values()):
+        if not end <= lo < hi <= 4096:
+            raise ValueError("DMEM collision or overflow")
+        end = hi
+    return ranges
+
+
+def _requests(epoch, mask):
+    """One request per projection, including every consumer of a shared band."""
+    if epoch == (("head", 308),):
+        for i in range(308):
+            # Begin always uploads the selector. Later visits execute it.
+            seq = ("head", "strip") if i == 0 else ("strip",)
+            if (i+1) % 8 == 0 or i == 307:
+                seq += ("head",)
+            yield "head", seq
+        return
+    roles = {role for role, _ in epoch}
+    if not roles or (len(roles) > 1 and not roles <= {"gate", "up"}):
+        raise ValueError("missing matrix drain or invalid epoch")
+    for role, count in epoch:
+        if type(count) is not int or count <= 0:
+            raise ValueError("expected positive projection count")
+        if role in Q4_ROLES:
+            page = "q4s" if mask & (1 << Q4_ROLES.index(role)) else "q4"
+        elif role in FIXED:
+            page = FIXED[role]
+        else:
+            raise ValueError("unsupported role or head geometry")
+        for _ in range(count):
+            yield role, (page,)
+
+
+def replay(epochs, q4s_mask):
+    """Return joint_homes catalog and visit order for a fixed role selection.
+
+    Epochs are ordered sequences of (role, project calls). Each ends in a
+    successful tb_pk_drain. Never seed the next wave with the previous tag.
+    """
+    from codesign.tick_e2e.joint_homes import catalog, page_actions
+    from codesign.tick_e2e.joint_programs import choose_program
+    if type(q4s_mask) is not int or not 0 <= q4s_mask < 1 << len(Q4_ROLES):
+        raise ValueError("expected a six-bit Q4 strip role mask")
+    windows, pages = layout()
+    visits, drains = [], []
+    offset = 0
+    for index, epoch in enumerate(epochs):
+        rows = list(_requests(tuple(epoch), q4s_mask))
+        program = choose_program("v8", windows, pages, (((seq, None),) for _, seq in rows))
+        for event in page_actions(program):
+            i, name = event["request"], event["id"]
+            role = rows[i][0]
+            op = "head_begin" if name == "head" and i == 0 else (
+                "scan" if name == "head" else "project")
+            visits.append(dict(event, epoch=index, request=offset+i, role=role, op=op,
+                               constants=CONSTANTS.get(name, 0) if event["load"] else 0))
+        offset += len(rows)
+        drains.append(dict(epoch=index, after=offset-1, invalidate="low"))
+    if not drains:
+        raise ValueError("empty SP schedule")
+    return dict(q4s_mask=q4s_mask, pages=catalog(program), visits=visits, drains=drains)
+
+# Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1
