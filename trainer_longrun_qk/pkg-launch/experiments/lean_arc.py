@@ -151,11 +151,64 @@ def checkpoints(args, loader, device):
                                tied_compact_bytes=table.numel() // 256 * gg.BLOCK_BYTES[kind]))
 
 
+CONTROL = {
+    "haidass": "309ea760358c74e43daf25d7397455eccc6642da17985e8eec15e9ca01402579",
+    "h12kv4": "ebdea3da126858efb65d94dfd4c8b19a02553ad54525f79571aa6c48a940090e",
+}
+WHY = "\nExplanation:"
+
+
+def explain(lm, rows, saved, identity, preflight):
+    """Reuse the raw option winner. Generate a separate keyed reason only on misses."""
+    if saved["identity"] != identity:
+        raise ValueError("Different control checkpoint")
+    prompts, plan = [], []
+    for row, record in zip(rows, saved["records"], strict=True):
+        if (row["id"], row["key"]) != (record["id"], record["key"]):
+            raise ValueError("Different validation item")
+        lp = record["own"]["logp"]
+        pick = lp.index(max(lp))
+        hit = pick == row["key"]
+        if hit != record["own_acc"] or len(lp) != len(row["choices"]):
+            raise ValueError("Inconsistent control scores")
+        indices = []
+        for choice in (pick, row["key"]):
+            prompt = row["prompt"] + " " + row["choices"][choice] + WHY
+            if indices and prompt == prompts[indices[0]]:
+                indices.append(indices[0])
+            else:
+                indices.append(len(prompts))
+                prompts.append(prompt)
+        plan.append(dict(id=row["id"], key=row["key"], pick=pick, hit=hit,
+                         selected=indices[0], supplied=indices[1]))
+    sizes = [len(lm.tok_encode(text)) for text in prompts]
+    if max(sizes) >= 128 or len(plan) != 558:
+        raise ValueError("Incomplete panel or no room for explanation")
+    print(identity["job"], "unique reason requests", len(sizes), "longest prefix", max(sizes), flush=True)
+    if preflight:
+        return
+    answers = lm.first_line(prompts, total=128, skip_blank_lines=True)
+    for answer, size in zip(answers, sizes, strict=True):
+        generated = len(answer["tokens"]) + int(answer["stop"] is not None)
+        if size + generated > 128:
+            raise ValueError("Explanation overflow")
+        answer.update(prefix_ids=size, generated=generated)
+    counts = dict(n=len(plan), correct=sum(r["hit"] for r in plan), requests=len(answers))
+    for name in ("selected", "supplied"):
+        items = [answers[r[name]] for r in plan]
+        counts[name + "_generated"] = sum(x["generated"] for x in items)
+        counts[name + "_capped"] = sum(x["reason"] == "cap" for x in items)
+        counts[name + "_blank"] = sum(not x["text"].strip() for x in items)
+    return dict(counts=counts, records=plan, explanations=answers)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--host", choices=JOBS, default="flux")
     p.add_argument("--arm", choices=JOBS["flux"], required=True)
     p.add_argument("--compact-reply", action="store_true")
+    p.add_argument("--explain", action="store_true")
+    p.add_argument("--control", type=Path)
     p.add_argument("--codec", type=Path)
     p.add_argument("--ggml", type=Path)
     which = p.add_mutually_exclusive_group(required=True)
@@ -185,6 +238,15 @@ def main():
           max(len(a) + len(b) for _, a, b in requests), flush=True)
     report = dict(host=args.host, arm=args.arm, tokenizer=PYRA,
                   context=128, batch=16, arms={}, **meta)
+    if args.explain:
+        if args.host != "flux" or args.everyday or args.compact_reply or not args.control:
+            p.error("Expected native Flux ARC control")
+        control = json.loads(checked(args.control, CONTROL[args.arm]))
+        for key in ("arm", "arrow", "tokenizer", "context", "batch", "split", "excluded"):
+            if control[key] != (list(EXCLUDE) if key == "excluded" else report[key]):
+                raise ValueError("Different control " + key)
+        report.update(control=CONTROL[args.arm], suffix=WHY, selection="raw-logp-first-max",
+                      review_indices=[i * len(rows) // 32 for i in range(32)])
     if args.output:
         args.output.mkdir(exist_ok=False)
     device = "cpu" if args.preflight else "cuda:0"
@@ -192,11 +254,13 @@ def main():
         job = identity["job"]
         lm._device = torch.device(device)
         start = time.monotonic()
+        if args.explain:
+            result = explain(lm, rows, control["arms"][label], identity, args.preflight)
         if args.preflight:
             with torch.inference_mode():
                 assert lm._logits([requests[0][1]]).shape[-1] == 16384
             print(job, "loaded", flush=True)
-        else:
+        elif not args.explain:
             scores = lm._loglikelihood_tokens(requests)
             policy = dict(cap=40) if args.everyday else dict(total=128, skip_blank_lines=True)
             replies = lm.first_line([r["prompt"] for r in rows], **policy)
@@ -206,6 +270,7 @@ def main():
                     subset = [r for r in result["records"] if r["form"] == form]
                     result["counts"].update({form + "_" + k: sum(r[k] for r in subset)
                                              for k in subset[0] if type(subset[0][k]) is bool})
+        if not args.preflight:
             result.update(identity=identity, seconds=time.monotonic() - start)
             report["arms"][label] = result
             print(job, result["counts"], result["seconds"], flush=True)
