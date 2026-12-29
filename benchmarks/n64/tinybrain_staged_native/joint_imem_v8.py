@@ -33,6 +33,16 @@ def identity(unit, data, rolling, programs):
     return data
 
 
+def linked_strip(nm):
+    for name in ("stock", "scheduled"):
+        try:
+            verify_symbols(nm, name)
+        except (KeyError, ValueError):
+            continue
+        return name
+    raise ValueError("no head implementation fits the linked program")
+
+
 def verify_symbols(nm, strip="stock"):
     symbols = {}
     for line in nm.splitlines():

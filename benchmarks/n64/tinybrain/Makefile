@@ -25,13 +25,14 @@ replan:
 	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) --produce "$(T64_SEARCH)" --plan-out "$(T64_PLAN_OUT)" $(if $(T64_LINK),--link "$(T64_LINK)" $(if $(T64_HEAD_STRIP),--head-strip "$(T64_HEAD_STRIP)")) $(if $(T64_RING_ISSUE),--ring-issue "$(T64_RING_ISSUE)") $(if $(T64_Q4S),--q4s-backing "$(T64_Q4S)") $(if $(T64_SD_PROFILE),--sd-profile "$(T64_SD_PROFILE)") $(if $(T64_ISSUE_MODEL),--issue-model "$(T64_ISSUE_MODEL)") --check
 scout-plan:
 	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) --scout "$(T64_LINK)" $(if $(T64_HEAD_STRIP),--head-strip "$(T64_HEAD_STRIP)") $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
+SCOUT_HEAD = $(if $(REPLAN_FLAGS),$(T64_HEAD_STRIP),auto)
 solve-link:
 	@test -n "$(T64_PLAN_OUT)" || { echo "Set T64_PLAN_OUT to a new directory"; exit 1; }
 	mkdir -p "$(dir $(abspath $(T64_PLAN_OUT)))"
 	mkdir "$(T64_PLAN_OUT)"
 	$(MAKE) replan T64_LINK= T64_PLAN_OUT="$(abspath $(T64_PLAN_OUT))/seed"
-	$(MAKE) scout-plan T64_PLAN="$(abspath $(T64_PLAN_OUT))/seed/bundle.json" T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_OUTPUT=
-	$(MAKE) replan T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_PLAN_OUT="$(abspath $(T64_PLAN_OUT))/solve"
+	$(MAKE) scout-plan T64_PLAN="$(abspath $(T64_PLAN_OUT))/seed/bundle.json" T64_HEAD_STRIP="$(SCOUT_HEAD)" T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_OUTPUT=
+	$(MAKE) replan T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_HEAD_STRIP="$(SCOUT_HEAD)" T64_PLAN_OUT="$(abspath $(T64_PLAN_OUT))/solve"
 	$(MAKE) planned T64_PLAN="$(abspath $(T64_PLAN_OUT))/solve/bundle.json"
 
 ifneq ($(strip $(filter-out all planned check-plan replan scout-plan solve-link,$(MAKECMDGOALS))),)

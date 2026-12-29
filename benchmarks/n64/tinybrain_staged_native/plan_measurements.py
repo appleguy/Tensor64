@@ -52,6 +52,26 @@ def rank(row):
     return Fraction(row["decode_ticks"], row["decisions"]), row["first_ticks"], row["total_ticks"]
 
 
+def head_proposal(tables, context, reference):
+    """Choose a scout implementation. No address or timing crosses links."""
+    expected = dict(context, sd_profile=reference["sd_profile"])
+    candidates = [reference]
+    for table in tables:
+        target = table["context"]
+        if target != dict(expected, symbols=target.get("symbols")):
+            continue
+        for row in table["programs"]:
+            if row.get("paired_rom") != reference["rom"]:
+                continue
+            if any(row[k] != reference[k] for k in ("decisions", "ring_issue", "q4s_backing")):
+                continue
+            if row.get("head_strip") not in ("stock", "scheduled"):
+                raise ValueError("unknown paired head implementation")
+            candidates.append(row)
+    winner = select(dict(context=context, programs=candidates), context=context, forced=False)
+    return winner.get("head_strip", "stock")
+
+
 def linked_status(expected, actual):
     """Record exact image reproduction separately from a matching plan."""
     return dict(measured_reference=expected, linked_rom=actual, reproduced=actual == expected,

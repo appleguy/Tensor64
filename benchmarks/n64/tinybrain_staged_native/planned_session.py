@@ -22,6 +22,9 @@ def rebind(source, description, link, out, *, head_strip=None):
     program = json.loads(source.read_text())
     program = program.get('program', program)
     strip = previous.strip_backing if head_strip is None else head_strip
+    if strip == "auto":
+        # The linked scout is authoritative. Never infer its size from a price.
+        strip = imem.linked_strip(link.read_text())
     backing = imem.verify_symbols(link.read_text(), strip)
     if strip != previous.strip_backing:
         # The retired image's visit costs and linked addresses are stale.

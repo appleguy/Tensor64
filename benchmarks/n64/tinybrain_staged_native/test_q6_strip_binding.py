@@ -43,8 +43,11 @@ class StripBinding(unittest.TestCase):
         self.assertEqual(new["q6"][:3], (672, 32, 2))
         self.assertLessEqual(new["strip"][0], new["head"][1])
         for source, wrong in (("scheduled", "stock"), ("stock", "scheduled")):
+            self.assertEqual(imem.linked_strip(symbols(source)), source)
             with self.assertRaises(ValueError):
                 imem.verify_symbols(symbols(source), wrong)
+        with self.assertRaises(ValueError):
+            imem.linked_strip("")
         for doc in (dict(strip_backing="missing"), dict(strip_backing="scheduled"),
                     dict(strip_backing="scheduled", strip_zhash="bad"),
                     dict(strip_zhash=pages.STRIP_ZHASH)):

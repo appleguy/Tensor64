@@ -27,6 +27,13 @@ without deploying it. The default bundle targets the installed step5r2 image
 with phase 4 enabled during the LIST session. For an ordinary clock target
 use `make T64_SD_PROFILE=ordinary` or set the same option on `solve-link`.
 The default search offers both receive rates and observes transfer boundaries.
+Plain `make` keeps the short demo's stock Q6 output kernel. An unconstrained
+`make solve-link` ranks decode time first. It can propose the scheduled Q6
+kernel from a matched comparison, then re-solves with the new program sizes
+and addresses. Set `T64_HEAD_STRIP=stock` or `T64_HEAD_STRIP=scheduled` to
+force a kernel. To test placement, use `T64_STEP5_BANK=2` or `T64_STEP5_BANK=3`
+for a bank move, or `T64_STEP5_OFFSET=0x800` for a secondary landing shift
+with the KV address held fixed. Choose one placement option at a time.
 The [measured choices](../tinybrain_staged_native/development/v6/measurements.json)
 cover one question. The planner tries compatible measurements in order, skipping
 changed plans, then uses modeled prices if none match. For a measured candidate

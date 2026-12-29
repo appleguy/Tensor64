@@ -99,7 +99,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if observe:
         doc['observe'] = True
     if audit.get('measurement', {}).get('applied'):
-        doc['reference_rom'] = audit['measurement']['reference']['rom']
+        reference = audit['measurement']['reference']
+        doc['reference_rom'] = reference['rom']
+        doc['scout_head_strip'] = measurements.head_proposal(tables, context, reference)
     bundle = out / 'bundle.json'
     summary, _ = options(bundle, config=doc)
     if (summary['candidate'] != audit['candidate'] or summary['slots'] != audit['slots']
@@ -329,7 +331,7 @@ def main():
     parser.add_argument('--planned-split-cache', action='store_true',
                         help='execute generated cache actions at split PI transfer boundaries')
     parser.add_argument('--output', type=Path, help='new SDK build directory on mac.local')
-    parser.add_argument('--head-strip', choices=('stock', 'scheduled'),
+    parser.add_argument('--head-strip', choices=('stock', 'scheduled', 'auto'),
                         help='select tied Q6 head backing during scout and linked solve')
     args = parser.parse_args()
     if args.head_strip and not (args.scout or (args.produce and args.link)):
@@ -364,8 +366,9 @@ def main():
                 raise ValueError('cache actions require split transfers')
             flags.append('--planned-split-cache')
         if args.scout:
-            if args.head_strip:
-                flags += ['--scout-head-strip', args.head_strip]
+            strip = document.get('scout_head_strip') if args.head_strip == 'auto' else args.head_strip
+            if strip:
+                flags += ['--scout-head-strip', strip]
             flags += ['--mixed-link-scout', '--scout-map', str(args.scout.resolve())]
     except (KeyError, TypeError, OSError, ValueError) as error:
         parser.error(f'{error}. Set T64_PLAN to the development bundle')

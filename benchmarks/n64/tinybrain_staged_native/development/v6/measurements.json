@@ -70,5 +70,28 @@
         "total_ticks": 1764091958
       }
     ]
+  },
+  {
+    "context": {
+      "symbols": "a8f901241b0ffe117fa0ef12ecfc9c157ad3a53c46509344b59c4e7b56165b1d",
+      "position": 23,
+      "observed": true,
+      "split_cache": false,
+      "sd_profile": "step5r2-phase4"
+    },
+    "programs": [
+      {
+        "rom": "4f9d10be36c4a930b83d917f55ec53b3b829efd560e843691f2223e3fe9a430a",
+        "plan": "4a27a91e450644812d41cd0bbe608434b25052ea2ad2197e64491e256e1fe4cf",
+        "paired_rom": "9c41b9073ac2ce82e16a4ee58ae33d5d88cd840b7b2227405688a360f73b695d",
+        "head_strip": "scheduled",
+        "ring_issue": "lookahead",
+        "q4s_backing": "qi",
+        "decisions": 3,
+        "decode_ticks": 396059683,
+        "first_ticks": 1369761250,
+        "total_ticks": 1766125695
+      }
+    ]
   }
 ]

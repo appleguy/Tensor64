@@ -44,6 +44,23 @@ class Ranking(unittest.TestCase):
         for change in (dict(position=99),dict(symbols="other"),dict(observed=False),dict(split_cache=True)):
             self.assertFalse(m.compatible(tables, dict(context, **change))["programs"])
 
+    def test_only_comparable_heads_can_change_the_scout(self):
+        context = dict(self.context, observed=True, symbols="stock")
+        reference = dict(self.slow, sd_profile="ordinary")
+        other = dict(self.fast, decisions=3, decode_ticks=45, paired_rom=self.slow["rom"],
+                     head_strip="scheduled", q4s_backing="q", ring_issue="serial")
+        def proposal(ctx=context, **change):
+            tables = [dict(context=dict(ctx, symbols="shifted"), programs=[dict(other, **change)])]
+            self.assertFalse(m.compatible(tables, context)["programs"])
+            return m.head_proposal(tables, context, reference)
+        self.assertEqual(proposal(), "scheduled")
+        self.assertEqual(proposal(decode_ticks=61), "stock")
+        self.assertEqual(proposal(ctx=dict(context, observed=False)), "stock")
+        self.assertEqual(proposal(ctx=dict(context, sd_profile="step5r2-phase4")), "stock")
+        for change in (dict(paired_rom="other"), dict(decisions=4), dict(ring_issue="lookahead"),
+                       dict(q4s_backing="qi")):
+            self.assertEqual(proposal(**change), "stock")
+
     def test_new_link_carries_features_without_claiming_timing(self):
         tables = json.loads((Path(m.__file__).parent / "development/v6/measurements.json").read_text())
         for profile, target in (("ordinary","ordinary"), ("auto","step5r2-phase4")):
