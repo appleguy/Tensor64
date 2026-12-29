@@ -6,6 +6,7 @@ conservative for partial lane moves. No functional vector values are produced.
 """
 from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 
 from codesign.event_sim.rsp_pipe import Instruction, parse_listing
 from .parameters import RSPParameters
@@ -44,6 +45,141 @@ class RSPResult:
 
 def decode(text, pc=0):
     return tuple(RSPInstruction(op, pc+4*i) for i, op in enumerate(parse_listing(text)))
+
+
+# Linked, big-endian IMEM words. RSP Guide, ch. 4-5 and ares/n64/rsp/decoder.cpp.
+# Keep dependencies in the shared parser. Do not treat an unsupported word
+# as a NOP or infer a branch direction from static layout.
+_GPR = ("zero at v0 v1 a0 a1 a2 a3 t0 t1 t2 t3 t4 t5 t6 t7 "
+        "s0 s1 s2 s3 s4 s5 s6 s7 t8 t9 k0 k1 gp sp fp ra").split()
+_VU = dict(enumerate((
+    "vmulf vmulu - - vmudl vmudm vmudn vmudh vmacf vmacu - - vmadl vmadm vmadn vmadh "
+    "vadd vsub - vabs vaddc vsubc - - - - - - - vsar - - "
+    "vlt veq vne vge vcl vch vcr vmrg vand vnand vor vnor vxor vnxor").split()))
+
+
+@lru_cache(maxsize=4096)
+def _linked_word(word):
+    """Return (dependencies, nominal memory width). No DMEM or register values."""
+    op, rs, rt, rd = word >> 26, word >> 21 & 31, word >> 16 & 31, word >> 11 & 31
+    s, t, d = _GPR[rs], _GPR[rt], _GPR[rd]
+    fn, sa, imm = word & 63, word >> 6 & 31, word & 65535
+    width, text = 0, None
+    if word == 0:
+        text = "nop"
+    elif op == 0:
+        alu = {32:"add", 33:"addu", 34:"sub", 35:"subu", 36:"and", 37:"or",
+               38:"xor", 39:"nor", 42:"slt", 43:"sltu"}
+        if fn in alu:
+            text = f"{alu[fn]} {d},{s},{t}"
+        elif fn in (0, 2, 3, 4, 6, 7):
+            shift = {0:"sll", 2:"srl", 3:"sra"}[fn & 3]
+            text = f"{shift}v {d},{t},{s}" if fn & 4 else f"{shift} {d},{t},{sa}"
+        elif fn in (8, 9, 13):
+            text = {8:f"jr {s}", 9:f"jalr {d},{s}", 13:"break"}[fn]
+    elif op == 1 and rt in (0, 1):
+        text = f"{'bltz' if not rt else 'bgez'} {s},{imm}"
+    elif op in (2, 3):
+        text = f"{'j' if op == 2 else 'jal'} {(word & 1023)*4}"
+    elif 4 <= op <= 7:
+        text = f"{('beq','bne','blez','bgtz')[op-4]} {s}," + (f"{t}," if op < 6 else "") + str(imm)
+    elif 8 <= op <= 15:
+        name = ("addi","addiu","slti","sltiu","andi","ori","xori","lui")[op-8]
+        text = f"{name} {t},{imm}" if op == 15 else f"{name} {t},{s},{imm}"
+    elif op == 16 and rs in (0, 4):
+        text = f"{'mfc0' if not rs else 'mtc0'} {t},{rd}"
+    elif op == 18:
+        if rs in (0, 4):
+            text = f"{'mfc2' if not rs else 'mtc2'} {t},$v{rd:02d}[{word>>7&15}]"
+        elif rs in (2, 6) and rd < 3:
+            text = f"{'cfc2' if rs == 2 else 'ctc2'} {t},{('VCO','VCC','VCE')[rd]}"
+        elif rs >= 16 and _VU.get(fn, "-") != "-":
+            source = str(rs & 15) if fn == 29 else f"$v{rd:02d},$v{rt:02d}[{rs & 15}]"
+            text = f"{_VU[fn]} $v{sa:02d},{source}"
+    elif op in (32, 33, 35, 36, 37, 40, 41, 43):
+        name = {32:"lb",33:"lh",35:"lw",36:"lbu",37:"lhu",40:"sb",41:"sh",43:"sw"}[op]
+        width = (op & 3) + 1
+        text = f"{name} {t},{imm}({s})"
+    elif op in (50, 58) and rd in (0, 1, 2, 3, 4, 6, 7):
+        name = ("l" if op == 50 else "s") + "bsldqrpu"[rd] + "v"
+        width = 8 if rd > 4 else 1 << rd
+        offset = ((word & 127) ^ 64) - 64
+        text = f"{name} $v{rt:02d}[{word>>7&15}],{offset*width}({s})"
+    if text is None:
+        raise ValueError(f"unsupported linked RSP word 0x{word:08x}")
+    ins, = parse_listing(text)
+    if ins.op == "jalr":
+        from dataclasses import replace
+        ins = replace(ins, reads=frozenset({"S:"+s}), writes=frozenset({"S:"+d}))
+    return ins, width
+
+
+def bind_stream(image, pcs, *, base_pc=0, next_pc=None, addresses=None, taken=None):
+    """Bind a dynamic path in one immutable IMEM slice to simulate_rsp().
+
+    PCs are byte offsets in [0,4096), including each delay slot. Supply
+    next_pc for a cut ending in a delay slot. Optional mappings by dynamic
+    instruction index give wrapped DMEM addresses and explicit taken bits
+    (required for ambiguous conditional branches to fall-through). Vector
+    memory widths are nominal. Indirect targets must come from the trace.
+    There is no polling trip-count prediction, DMA window or implicit drain.
+    """
+    def pc_ok(x):
+        return type(x) is int and 0 <= x < 4096 and x % 4 == 0
+
+    if (not isinstance(image, bytes) or not image or len(image) % 4 or
+            not pc_ok(base_pc) or base_pc + len(image) > 4096):
+        raise ValueError("expected aligned IMEM byte slice")
+    pcs = tuple(pcs)
+    if not pcs or any(not pc_ok(p) or not base_pc <= p < base_pc + len(image) for p in pcs):
+        raise ValueError("missing or out-of-image PC")
+    if next_pc is not None and not pc_ok(next_pc):
+        raise ValueError("invalid next PC")
+    outcomes, addrs = dict(taken or {}), dict(addresses or {})
+    seq, entries = [], set()
+    for i, pc in enumerate(pcs):
+        off = pc - base_pc
+        word = int.from_bytes(image[off:off+4], "big")
+        ins, width = _linked_word(word)
+        after = pcs[i+1] if i+1 < len(pcs) else next_pc
+        delay = bool(seq and seq[-1].instruction.branch)
+        jump = False
+        if ins.branch:
+            if delay or i+1 >= len(pcs) or after != (pc+4) % 4096:
+                raise ValueError(f"bad delay slot at {i}")
+            target = pcs[i+2] if i+2 < len(pcs) else next_pc
+            if target is None:
+                raise ValueError("missing branch successor")
+            explicit = outcomes.pop(i, None)
+            if ins.op in {"j", "jal", "jr", "jalr"}:
+                jump = True
+                if ins.op in {"j", "jal"} and target != (word * 4) % 4096:
+                    raise ValueError("wrong absolute target")
+            else:
+                dest, fall = (pc+4+4*word) % 4096, (pc+8) % 4096
+                if (word >> 26) in (4, 5) and (word >> 21 & 31) == (word >> 16 & 31):
+                    jump = ins.op == "beq"
+                elif dest == fall and type(explicit) is not bool:
+                    raise ValueError("ambiguous branch direction")
+                else:
+                    jump = explicit if dest == fall else target == dest
+                if target != (dest if jump else fall):
+                    raise ValueError("wrong relative target")
+            if explicit is not None and explicit is not jump:
+                raise ValueError("branch outcome contradicts PCs")
+            if jump:
+                entries.add(i+2)
+        elif ins.op == "break" and after is not None:
+            raise ValueError("stream crosses BREAK")
+        elif not delay and after is not None and after != (pc+4) % 4096:
+            raise ValueError(f"nonsequential PC after {i}")
+        address = addrs.pop(i, None)
+        if address is not None and (not width or type(address) is not int or not 0 <= address < 4096):
+            raise ValueError("invalid DMEM annotation")
+        seq.append(RSPInstruction(ins, pc, address, width, jump, i in entries))
+    if outcomes or addrs:
+        raise ValueError("unused trace annotations")
+    return tuple(seq)
 
 
 def _latency(op, reg, p):
