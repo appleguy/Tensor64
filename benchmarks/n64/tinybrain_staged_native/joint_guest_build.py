@@ -380,7 +380,8 @@ def main():
                 if args.mixed_issue_plan:
                     # Both matched arms have the same dispatch and phase receipt.
                     if unit.name == "native.c":
-                        tag = "TBMX" if args.mixed_issue_choice == "selected" else "TBMC"
+                        # TBMX belongs to tinybrain-packed-max.
+                        tag = "TBMS" if args.mixed_issue_choice == "selected" else "TBMC"
                         emitted = emitted.replace("TBR1", tag).replace("tbr129", tag.lower()+"29")
                         emitted = emitted.replace("54425250", tag.encode().hex())
                     return emitted
