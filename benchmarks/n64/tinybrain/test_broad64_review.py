@@ -85,6 +85,14 @@ class Broad64Test(unittest.TestCase):
         state["cursor_after_32768"] = [7]
         source.read_bytes.return_value = json.dumps(raw).encode()
         self.assertEqual(read_arm(late, source, rows, inputs), original)
+        with self.assertRaises(ValueError):
+            read_arm(late+"-cool", source, rows, inputs)
+        state["cooldown"] = dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear")
+        source.read_bytes.return_value = json.dumps(raw).encode()
+        self.assertEqual(read_arm(late+"-cool", source, rows, inputs), original)
+        with self.assertRaises(ValueError):
+            read_arm(late, source, rows, inputs)
+        del state["cooldown"]
         state.update(host="wrx80", seed=181219, cursor_after_32768=[8])
         source.read_bytes.return_value = json.dumps(raw).encode()
         with self.assertRaises(ValueError):
@@ -185,6 +193,10 @@ class Broad64Test(unittest.TestCase):
             source.read_bytes.return_value = json.dumps(raw).encode()
             result = read_arm("haidass-16384-"+arm, source, rows, inputs)
             self.assertEqual(result["b01"]["text"], "word")
+        source.read_bytes.return_value = json.dumps(dict(raw, memory_control="bypass")).encode()
+        self.assertEqual(read_arm("haidass-16384-bypass", source, rows, inputs), result)
+        with self.assertRaises(ValueError):
+            read_arm("haidass-16384-on", source, rows, inputs)
         for bad in (dict(step=4096), dict(pkm=False), dict(seed=42), dict(train=list(reversed(range(128))))):
             source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(state, **bad))).encode()
             with self.assertRaisesRegex(ValueError, "Mismatched Haidass"):

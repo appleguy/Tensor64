@@ -25,6 +25,8 @@ HAIDASS_COOL = {f"haidass-32768-cool-{arm}": arm for arm in ("off", "on")}
 MEMORY_CONTROLS = {f"haidass-32768-cool-{k}": k for k in ("bypass", "permuted")}
 HAIDASS_COOL.update({k: "on" for k in MEMORY_CONTROLS})
 HAIDASS_PAIR.update(HAIDASS_COOL)
+MEMORY_CONTROLS["haidass-16384-bypass"] = "bypass"
+HAIDASS_PAIR["haidass-16384-bypass"] = "on"
 LEAN_LAYOUTS = {"haidass": ("haidass", 8, 8), "v6": ("plain", 12, 4),
                 "h12kv4": ("haidass", 12, 4), "h8kv4": ("haidass", 8, 4)}
 LEAN_ARMS = {f"lean-{host}-{layout}": (host, layout)
@@ -35,6 +37,8 @@ LEAN_LATE = {f"lean-{host}-{layout}-32768": (host, layout)
              for host, layout in LEAN_LONG.values() if (host, layout) != ("flux", "haidass")}
 LEAN_ARMS.update(LEAN_LONG)
 LEAN_ARMS.update(LEAN_LATE)
+LEAN_COOL = "lean-flux-h12kv4-32768-cool"
+LEAN_ARMS[LEAN_COOL] = ("flux", "h12kv4")
 LEAN_REPLY = {name+"-qa2": name for name in LEAN_LONG}
 LEAN_REPLY["lean-flux-h12kv4-32768-qa2"] = "lean-flux-h12kv4-32768"
 LEAN_REPLY["lean-flux-h12kv4-32768-short"] = "lean-flux-h12kv4-32768"
@@ -173,6 +177,12 @@ def check_lean(name, data, inputs):
     cfg = state["config"]
     variant, kind = LEAN_COMPACT.get(name, (name, None))
     base = LEAN_REPLY.get(variant, variant)
+    if variant == LEAN_COOL:
+        base = "lean-flux-h12kv4-32768"
+        if state.get("cooldown") != dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear"):
+            raise ValueError("Expected the grouped cooldown")
+    elif "cooldown" in state:
+        raise ValueError("Unexpected cooldown in steady arm")
     if variant in LEAN_REPLY:
         recipe = data.get("adaptation", {})
         short = variant.endswith("-short")
