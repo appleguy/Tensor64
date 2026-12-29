@@ -1,4 +1,4 @@
-"""Score the supplied-fact panel on the two Flux 16384 compact endpoints."""
+"""Score supplied facts on the Flux 16384 pair or the single 32768 endpoint."""
 
 import argparse
 import csv
@@ -15,8 +15,7 @@ ASSOCIATION = "32b9ddfd915dcf73cdfebb48812e4cc22239f2f5a2413cbd0d17769eeed2ca63"
 FACT_READER = "6645a7c96288c4ef1926860716c7dfaca76ab5b4c5b5bf1e3635ef5cf9cd93d1"
 LEAN = "f4dfb8a674dc2fc62c87bbc42eb38665761ce86d3c661272ed8bf3269ca6a145"
 LEAN_COMPACT = "29643375c56bf06a062030b5c165276c7057f5494f901fba036917accc8ea825"
-STEP = 16384
-ARMS = ("off", "h12kv4")
+LEAN_LATE = "1ed32118b9609919ac32f73a338e3c21ea1f06da766ad4b285b71d3b755c9fbe"
 
 
 def digest(raw):
@@ -41,11 +40,15 @@ def preflight_panel(reader, assoc, measure, facts):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("association", "fact-reader", "measure", "facts", "pyra", "lean", "lean-compact",
-                "compact", "scorer", "model", "ggml", "off", "h12kv4", "reference"):
+                "compact", "scorer", "model", "ggml", "h12kv4", "reference"):
         parser.add_argument("--" + key, type=Path, required=True)
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--off", type=Path, help="Matched 16384 Haidass checkpoint")
+    inputs.add_argument("--prior-result", type=Path, help="The 32768 candidate's 16384 result.json")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
+    step = 32768 if args.prior_result else 16384
     if not args.preflight and (args.output is None or args.output.exists()):
         parser.error("Scoring requires a new --output directory")
 
@@ -58,7 +61,7 @@ def main():
     exec(compile(raw, str(args.association), "exec"), assoc.__dict__)
     fact_reader = assoc.module(args.fact_reader, "lean_association", FACT_READER)
     measure = assoc.module(args.measure, "fact_assignment", assoc.MEASURE)
-    lean = assoc.module(args.lean, "lean_broad64", LEAN)
+    lean = assoc.module(args.lean, "lean_broad64", LEAN_LATE if args.prior_result else LEAN)
     transform = assoc.module(args.lean_compact, "lean_compact", LEAN_COMPACT)
     compact = assoc.module(args.compact, "compact_eval", transform.COMPACT)
     scorer = lean.scorer_module(args.scorer)
@@ -88,7 +91,8 @@ def main():
 
     control = json.loads(assoc.checked(args.reference.read_bytes(), lean.CONTINUATION))
     arms = {}
-    for name in ARMS:
+    names = ("h12kv4",) if args.prior_result else ("off", "h12kv4")
+    for name in names:
         path = getattr(args, name)
         state = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
         if name == "off":
@@ -100,17 +104,23 @@ def main():
         else:
             cfg = ref.Config.haidass(q_heads=12, kv_heads=4)
             raw = path.with_name("result.json").read_bytes()
-            lean.continuation_identity(state, cfg, "flux", name, json.loads(raw), control["common"])
+            if args.prior_result:
+                lean.late_identity(state, cfg, "flux", name, json.loads(raw), control["common"],
+                                   args.prior_result.read_bytes(), assoc.checked)
+            else:
+                lean.continuation_identity(state, cfg, "flux", name, json.loads(raw), control["common"])
             source = digest(raw)
 
         with torch.device("meta" if args.preflight else "cpu"):
             net = scorer.model_for_scoring(ref, cfg, False)
         net.load_state_dict(state["model"], strict=True, assign=args.preflight)
         net.head.weight = net.embed.weight
+        if args.prior_result and len(state["optimizer"]["state"]) != len(list(net.parameters())):
+            raise ValueError("Incomplete 32768 optimizer")
         del state
         attention, ffn, tied = transform.selected(net)
         if args.preflight:
-            print(name, STEP, source, len(attention), len(ffn), tied.numel())
+            print(name, step, source, len(attention), len(ffn), tied.numel())
             del attention, ffn, tied, net
             continue
 
@@ -135,7 +145,7 @@ def main():
 
     if not args.preflight:
         args.output.mkdir()
-        report = dict(step=STEP, host="flux", pyra=assoc.PYRA, measure=assoc.MEASURE,
+        report = dict(step=step, host="flux", pyra=assoc.PYRA, measure=assoc.MEASURE,
                       facts=measure.FACTS_SHA, pairs=len(measure.PAIRS), total_limit=128,
                       precision="BF16, FP32 log-softmax", ggml_library_zhash=compact.LIB, arms=arms)
         with (args.output / "transfer.json").open("x") as out:
