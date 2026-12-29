@@ -11,6 +11,10 @@ except ModuleNotFoundError:
 
 def validate(lines, *, physical=True, indexed):
     tag = "TBDX" if indexed else "TBDK"
+    return validate_cache(lines, physical=physical, indexed=indexed, tag=tag)
+
+
+def validate_cache(lines, *, physical, indexed, tag):
     build = tag.lower()+"29"
     if isinstance(lines,str):
         lines = lines.splitlines()

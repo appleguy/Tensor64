@@ -45,7 +45,9 @@ def bind_cache(result, rows, tag, indexed):
             if not match:
                 raise ValueError(f"{tag} invalid DCACHE layout")
             values = tuple(map(int, match.groups()))
-            expected = calls if indexed and s < 2 else 0
+            expected = 0
+            if s < 2:
+                expected = indexed(p,s) if callable(indexed) else (calls if indexed else 0)
             if (values[:-1] != (i,s,calls,n,expected)
                     or not 512*calls <= n <= 65536*calls or (not calls and values[-1])):
                 raise ValueError(f"{tag} phase {i} landing {s} mismatch")

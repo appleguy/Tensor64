@@ -9,7 +9,7 @@ from joint_clock import ordinary_clock
 from resident_frequency_build import edit
 
 ARMS = {"control":("TBDP","control"), "early":("TBDE","early")}
-CACHE = {"range":("TBDK",1), "index":("TBDX",2)}
+CACHE = {"range":("TBDK",1), "index":("TBDX",2), "whole":("TBZI",3), "scale":("TBZT",4)}
 
 
 def timed_cache(data, arm):
@@ -17,7 +17,17 @@ def timed_cache(data, arm):
     from joint_cache_build import cache_hooks
     tag,mode=CACHE[arm]
     data=edit(data,"tinybrain_down_pages_early","tinybrain_down_cache_"+arm)
-    return cache_hooks(data.replace("TBDE",tag).replace("tbde29",tag.lower()+"29"),mode)
+    data=cache_hooks(data.replace("TBDE",tag).replace("tbde29",tag.lower()+"29"),mode)
+    if mode>=3:
+        from scale_cache import implementation
+        start=data.index("/* Direct destinations are 16-byte aligned")
+        end=data.index("/* No status access or accounting",start)
+        policy=implementation(guest.build.EXTRA["v8_lookup_generated.h"])
+        data=data[:start]+policy+"\n"+data[end:]
+        data=edit(data,"    b->indexed+=code>>2;", """    b->indexed+=(code>>2)&1u;
+    if ((code&3u)<2) ++sc_uses[rh.phase][code&3u][code>>3];""")
+        data=edit(data,"        dc_report(end);","        dc_report(end);\n        sc_report(end);")
+    return data
 
 
 def native(data,arm,shape):
