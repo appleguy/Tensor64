@@ -21,6 +21,25 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_shared_gate_releases_both_and_reacquires_after_writer(self):
+        calls = []
+        for j in range(32):
+            t = 10+40*j+(50 if j>=16 else 0)
+            pi = None if j%2 else dict(j=j,n=28416,prep=t,issue=t+4,post=t+5,
+                                       first=t+7,last=t+13,idle=t+15,join=t+17)
+            calls.append(dict(pi=pi,enter=t+18,leave=t+33,release=t+34))
+        run = dict(one=4,ready=8,begin=650,finish=700,drain=1340,end=1343,
+                   calls=calls,selective=1)
+        arm = score.fanout_arm(run)
+        self.assertEqual(sum(arm["foreground"].values()),1343)
+        self.assertEqual(arm["addressed_lines"],([1776]+[48]*7)*2)
+        self.assertEqual(arm["stats"]["lines"],4224)
+        self.assertEqual(arm["stats"]["writer"],50)
+        self.assertEqual(arm["stats"]["first_up_join"],17)
+        self.assertEqual(arm["stats"]["first_up_through_release"],74)
+        self.assertEqual(arm["stats"]["second_project"],240)
+        self.assertEqual(arm["stats"]["pi_bytes"],454656)
+
     def test_sync_head_single_lease_paid_preparation_and_tail(self):
         runs = []
         for compact in (0,1,1,0):
