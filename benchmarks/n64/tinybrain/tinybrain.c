@@ -6,6 +6,9 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef TB_PACKED_GATE
+#include "v8_gate_path.h"
+#endif
 
 enum {
     D = 768, LAYERS = 12, HEADS = 12, KV_HEADS = 4, DIM = 64, KV = KV_HEADS * DIM,
@@ -195,6 +198,19 @@ static uint16_t values[LAYERS][KV_HEADS][TB_CONTEXT][DIM];
  * reuse the same scratch space. Retain expert outputs by rank so that
  * batching cannot change the order of FP32 additions. */
 enum { TILE = 32 };
+#ifdef TB_PACKED_GATE
+static tb_reader packed_reader;
+static uint32_t packed_base, packed_size;
+static struct tb_pk_input packed_gate_input[TILE];
+static struct tb_pk_sp packed_sp;
+int tb_packed_gate_configure(tb_reader read_at, uint32_t base, uint32_t size) {
+    if (!read_at || !size || (base & 511u) || (size & 511u)) return -1;
+    if (packed_sp.failed && !tb_pk_drain(&packed_sp)) return -1;
+    if (packed_sp.failed) return -1;
+    packed_reader = read_at; packed_base = base; packed_size = size;
+    return 0;
+}
+#endif
 struct token_state {
     float residual[D], x[D];
     union {
@@ -565,12 +581,18 @@ static int expert(const struct layer *l, int e, int count) {
     struct matvec jobs[TILE];
     struct token_state *active[TILE];
     int rank[TILE];
+#ifdef TB_PACKED_GATE
+    int token_index[TILE];
+#endif
     int n = 0;
     for (int t = 0; t < count; ++t) {
         for (int r = 0; r < SELECTED; ++r) {
             if (tile[t].ffn.ids[r] != e) continue;
             active[n] = &tile[t];
             rank[n] = r;
+#ifdef TB_PACKED_GATE
+            token_index[n] = t;
+#endif
             jobs[n] = (struct matvec){.in=tile[t].x, .out=tile[t].ffn.gate};
 #ifdef TB_V8
             jobs[n].packed = &gate_input[t];
@@ -582,9 +604,36 @@ static int expert(const struct layer *l, int e, int count) {
     if (!n) return 0;
     const int down = down_type((int)(l - layers));
     const uint32_t offset = e * HIDDEN * row_size(BODY_TYPE, D);
+#ifdef TB_PACKED_GATE
+    if (packed_reader) {
+        for (unsigned kind = 0; kind < 2; ++kind) {
+            for (unsigned row = 0; row < HIDDEN; row += 64) {
+                struct v8_band band;
+                const void *payload;
+                if (v8_lookup((unsigned)(l - layers), kind ? V8_UP : V8_GATE,
+                              (unsigned)e, row, &band) || band.format != V8_Q4 ||
+                    band.cols != D || band.rows != 64 ||
+                    v8_read_band(packed_reader, packed_base, packed_size, &band,
+                                 buffer, sizeof buffer, &payload))
+                    return fail("packed gate/up read failed");
+                for (int i = 0; i < n; ++i) {
+                    float *out = kind ? active[i]->ffn.up : active[i]->ffn.gate;
+                    if (!tb_pk_project(&packed_sp, &packed_gate_input[token_index[i]],
+                                       payload, band.valid_bytes, 64, out + row)) {
+                        tb_pk_drain(&packed_sp);
+                        return fail("packed gate/up projection failed");
+                    }
+                }
+            }
+        }
+        if (!tb_pk_drain(&packed_sp)) return fail("packed gate/up drain failed");
+    } else
+#endif
+    {
     if (project_as(l->gate + offset, D, HIDDEN, jobs, n, BODY_TYPE)) return -1;
     for (int i = 0; i < n; ++i) jobs[i].out = active[i]->ffn.up;
     if (project_as(l->up + offset, D, HIDDEN, jobs, n, BODY_TYPE)) return -1;
+    }
     for (int j = 0; j < n; ++j) {
         float *gate = active[j]->ffn.gate, *up = active[j]->ffn.up;
         for (int i = 0; i < HIDDEN; ++i) {
@@ -609,6 +658,10 @@ static int mix(int layer, int count) {
     if (norm(l->ffn_norm, count) || tb_read(l->router, buffer, EXPERTS * D * 4)) return -1;
     for (int t = 0; t < count; ++t) {
         route(&tile[t]);
+#ifdef TB_PACKED_GATE
+        if (packed_reader && !tb_pk_prepare(&packed_gate_input[t], TB_PK_Q4, tile[t].x, D))
+            return fail("packed gate preparation failed");
+#endif
 #ifdef TB_V8
         /* All four experts' gate/up pairs share this normalized input. */
         tb_v8_prepare(tile[t].x, D, &gate_input[t]);
