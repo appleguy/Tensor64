@@ -15,7 +15,9 @@ REFERENCE = "c1207bff51354cdc78e698527ad0fc6d51249f95d0c791815f9fd47c57e71093"
 SEEDS = {"flux": 181218, "wrx80": 181219}
 
 
-def matched(ref, pilot, configs, host, phrases=False):
+def matched(ref, pilot, configs, host, phrases=False, flux_haidass=False):
+    if flux_haidass and (host != "flux" or not phrases):
+        raise ValueError("The additional Flux control requires hashed phrases")
     pilot.SEED = SEEDS[host]
     nets, shared, distinct = pilot.pair(ref, list(configs.values()), pkm=False, phrases=phrases)
     left, right = (net.state_dict() for net in nets)
@@ -26,8 +28,8 @@ def matched(ref, pilot, configs, host, phrases=False):
         raise ValueError("Unexpected memory configuration")
     models = dict(zip(configs, nets, strict=True))
     if host == "flux":
-        # The first model supplies the pilot's shared initial tensors only.
-        del models["haidass"]
+        # Always initialize the pair in pilot order, then train only the requested arm.
+        del models["v6" if flux_haidass else "haidass"]
     return models, shared, distinct
 
 
@@ -37,6 +39,7 @@ def main():
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--host", choices=SEEDS, required=True)
     parser.add_argument("--phrases", action="store_true", help="Keep the 1128 lexical tables")
+    parser.add_argument("--flux-haidass", action="store_true", help="Run only the Flux phrase Haidass control")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     source = args.pair.read_bytes()
@@ -59,7 +62,7 @@ def main():
         expected.update(runtime)
     if expected != base:
         raise ValueError(f"1131 mismatch: {[k for k in expected if expected[k] != base[k]]}")
-    models, shared, distinct = matched(ref, pilot, configs, args.host, args.phrases)
+    models, shared, distinct = matched(ref, pilot, configs, args.host, args.phrases, args.flux_haidass)
     common = dict(base, **runtime, seed=pilot.SEED, pkm=False, phrases=args.phrases, pair_sha=PAIR,
                   reference_sha=REFERENCE, reference_job=1131, host=args.host,
                   matched_parameters=shared, differing_tensors=distinct)

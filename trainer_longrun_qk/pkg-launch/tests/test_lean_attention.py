@@ -19,6 +19,13 @@ class AttentionControls(unittest.TestCase):
             lean, shared, diff = study.matched(ref, pilot, configs, host)
             phrases, more, other = study.matched(ref, pilot, configs, host, True)
             self.assertEqual(list(lean), ["v6"] if host == "flux" else ["haidass", "v6"])
+            if host == "flux":
+                extra, count, _ = study.matched(ref, pilot, configs, host, True, True)
+                self.assertEqual(list(extra), ["haidass"])
+                self.assertEqual(count, more)
+                self.assertTrue(torch.equal(extra["haidass"].embed.weight, lean["v6"].embed.weight))
+                with self.assertRaises(ValueError):
+                    study.matched(ref, pilot, configs, host, False, True)
             self.assertGreater(more, shared)
             self.assertEqual(diff, other)
             self.assertTrue(all(".attn." in key for key in diff))
