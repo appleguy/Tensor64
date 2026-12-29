@@ -1,5 +1,7 @@
 """Attribute one instrumented V8 decision on its local Count clock."""
 
+from collections import defaultdict
+
 from codesign.tick_e2e.attribution import attribute
 from codesign.tick_e2e.event_ir import Event, Graph
 
@@ -19,6 +21,7 @@ DEVICE_ENVELOPES = {
 }
 CONTEXT = {"OP", "PROJECT", "HEAD_SCAN"}
 ROLES = ("q", "k", "v", "o", "gate", "up", "down", "head", "native")
+WAIT_IDENTITY = ("role", "layer", "job", "part", "slot", "bytes", "end", "done")
 
 
 def score_receipt(result):
@@ -90,6 +93,12 @@ def score_trace(rows, cache, meta, *, phase_ticks):
     completion = {}
     wait_predecessors = {}
     context = []
+    candidates = defaultdict(list)
+    for index, row in enumerate(rows):
+        if row["kind"] in DEVICE_ENVELOPES:
+            identity = tuple(row[key] for key in WAIT_IDENTITY)
+            candidates[row["kind"], identity].append(index)
+    paired = set()
     for index, row in enumerate(rows):
         start, end, kind = row["start"], row["end"], row["kind"]
         if row["i"] != meta["i"] or not 0 <= start <= end <= phase_ticks:
@@ -107,18 +116,27 @@ def score_trace(rows, cache, meta, *, phase_ticks):
             except KeyError as exc:
                 raise ValueError(f"unknown joint trace kind {kind}") from exc
             signal = "work"
-            info = completion.setdefault(kind, dict(count=0, done_at_first_poll=0))
+            info = completion.setdefault(
+                kind, dict(count=0, done_at_first_poll=0,
+                           first_poll_done_envelope_ticks=0,
+                           first_poll_busy_envelope_ticks=0))
             info["count"] += 1
             info["done_at_first_poll"] += row["done"]
+            bucket = ("first_poll_done_envelope_ticks" if row["done"]
+                      else "first_poll_busy_envelope_ticks")
+            info[bucket] += end - start
         key = str(index)
         pred = None
         if kind in CPU_WAIT:
-            device = rows[index - 1]
-            identity = ("role", "layer", "job", "part", "slot", "bytes", "end", "done")
-            if (not index or device["kind"] not in WAIT_FOR[kind] or device["start"] > start
-                    or any(device[k] != row[k] for k in identity)):
-                raise ValueError("TBJT wait has no matching device predecessor")
-            pred = str(index - 1)
+            identity = tuple(row[key] for key in WAIT_IDENTITY)
+            matches = [i for expected in WAIT_FOR[kind] for i in candidates[expected, identity]
+                       if rows[i]["start"] <= start]
+            if len(matches) != 1 or matches[0] in paired:
+                raise ValueError("TBJT wait has no unique device predecessor")
+            device_index, = matches
+            device = rows[device_index]
+            paired.add(device_index)
+            pred = str(device_index)
             wait_predecessors[key] = dict(predecessor=pred, device=device["kind"],
                                           start=start, end=end, role=ROLES[row["role"]],
                                           layer=row["layer"], job=row["job"], part=row["part"],
