@@ -167,7 +167,7 @@ def main(args):
     if not args or args[0] not in ("replay", "capture", "restore", "cold-restore"):
         raise SystemExit("expected replay, capture, restore, or cold-restore")
     if args[0] == "capture" and len(args) > 1 and args[1] in {
-        "tinybrain-paths", "tinybrain-inventory", "tinybrain-staging", "tinybrain-stage-fast",
+        "tinybrain-paths", "tinybrain-inventory", "tinybrain-staging", "tinybrain-stage-fast", "tinybrain-fast-close",
         "tinybrain-q4-bands", "tinybrain-answer", "tinybrain-answer-fast", "tinybrain-answer-q4",
         "tinybrain-answer-serial", "tinybrain-answer-overlap", "tinybrain-sd-trace", "tinybrain-token-trace",
     }:
