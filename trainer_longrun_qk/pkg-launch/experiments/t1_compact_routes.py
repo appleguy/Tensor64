@@ -288,6 +288,8 @@ def main():
     parser.add_argument("--kv-fp16", action="store_true")
     parser.add_argument("--fanout", type=int, choices=(2, 3, 4), default=4)
     parser.add_argument("--profile", choices=("early4", "late4"))
+    parser.add_argument("--tied", choices=("q4_k", "q6_k"),
+                        help="Score just this tied table for a 36-visit FP16 cache run (default q6_k)")
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
@@ -300,8 +302,10 @@ def main():
     if args.cached and args.arm not in CACHED_TABLE:
         parser.error("Cached evaluation is defined for the two saved finalists")
     paired_tables = args.fanout == 2 and args.arm == "short-kd"
+    if args.tied and args.fanout != 3:
+        parser.error("--tied selects a single 36-visit table")
     if args.fanout == 3:
-        kinds = ("q6_k",)
+        kinds = (args.tied or "q6_k",)
     else:
         kinds = (CACHED_TABLE[args.arm],) if args.cached and not paired_tables else ("q6_k", "q4_k")
     if (args.arm != "control") != (args.adapted is not None):
@@ -359,7 +363,7 @@ def main():
             print("checked fanout", args.fanout, "using", "child" if args.adapted.exists() else "parent only")
         for kind in kinds:
             codec.roundtrip(tied[:1], kind)
-        print(json.dumps(dict(step=args.step, prompts=len(prompts), layers=len(model.model.layers))))
+        print(json.dumps(dict(step=args.step, prompts=len(prompts), layers=len(model.model.layers), tables=kinds)))
         return
 
     args.output.mkdir()
