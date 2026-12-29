@@ -1,6 +1,7 @@
 """Exercise the physical-build controller transformations on the register mock."""
 import re
 import build
+import resident_expert_build
 from resident_build import backend, configure, check_lookup, edit
 from resident_attention_build import extend
 
@@ -22,7 +23,19 @@ def model(attention):
     text=edit(text,"arg0==V8C_CART","arg0==expected")
     text=edit(text,"src==V8C_CART","src==expected")
     text=text.replace("n==staged*512","n==length*512 && (rh.phase==1 ? staged==length : !staged)")
-    return text+(build.HERE/"resident_model.inc").read_text()
+    main=(build.HERE/"resident_model.inc").read_text()
+    if attention:
+        text=resident_expert_build.backend(text)
+        text=edit(text,"default: assert(a==RH_CART-4", """default:
+        for (unsigned j=0;j<RX_SLOTS;j++)
+            if (a==rx_base[j]-4 || a==rx_base[j]+RX_MAX) return 11;
+        assert(a==RH_CART-4""")
+        text=text.replace("rh.phase==1 ? staged==length", "(rh.phase==1 || expected==V8C_CART) ? staged==length")
+        text+=build.source(build.CORE/"v8_executor.h")
+        text+=(build.HERE/"expert_plan.inc").read_text()
+        text+=(build.HERE/"expert_model.inc").read_text()
+        main=edit(main,"    printf(","    test_experts();\n    printf(")
+    return text+main
 
 
 if __name__=="__main__":
