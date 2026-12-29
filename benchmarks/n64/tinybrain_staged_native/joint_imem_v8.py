@@ -1,0 +1,190 @@
+"""Link selected programs into the existing joint guest and packed kernel."""
+
+from dataclasses import dataclass
+import json
+from pathlib import Path
+import re
+
+from down_pages_build import strip_unit
+from linked_pages_v8 import FIXED, IMAGES, Q4_ROLES, dmem, replay
+from resident_frequency_build import edit
+
+HERE = Path(__file__).resolve().parent
+IDS = dict(q4=1, q6=2, strip=3, q8=4, head=5, q4s=8)
+ROLES = Q4_ROLES + tuple(FIXED) + ("head",)
+
+
+def identity(unit, data, rolling, programs):
+    if unit.name != "native.c":
+        return data
+    # Distinct artifacts and handshake identities for the opt-in paths.
+    tag = ({"fallback": "TBVF", "control": "TBVC", "early": "TBVE",
+            "serial": "TBVS", "rolling": "TBVR"} if not programs else
+           {"fallback": "TBIF", "control": "TBIC", "early": "TBIE",
+            "serial": "TBIS", "rolling": "TBIR", None: "TBIM"})[rolling]
+    old = re.search(r'^#define TAG "(TB[A-Z0-9]+)"', data, re.M)[1]
+    data = data.replace(old,tag).replace(old.lower()+"29", tag.lower()+"29")
+    for magic in ("54425250", "54425257"):
+        data = data.replace(magic, tag.encode().hex())
+    return data
+
+
+def verify_symbols(nm):
+    symbols = {}
+    for line in nm.splitlines():
+        words = line.split()
+        if len(words) in (3,4):
+            symbols[words[-1]] = int(words[0],16)
+    result = {}
+    for page,(size,pc,_,_) in IMAGES.items():
+        prefix = "tb_pk_"+page
+        lo,hi = (symbols[prefix+"_"+end] for end in ("start","end"))
+        if lo%8 or hi-lo!=size or not 0x80000000<=lo<hi<=0x80800000:
+            raise ValueError(f"invalid linked IMEM backing for {page}")
+        result[page] = (hex(lo),hex(hi),hex(pc))
+    spans = sorted((int(lo,16),int(hi,16)) for lo,hi,_ in result.values())
+    if any(a[1]>b[0] for a,b in zip(spans,spans[1:])):
+        raise ValueError("overlapping linked IMEM backings")
+    return result
+
+@dataclass(frozen=True)
+class Binding:
+    pages: tuple
+    link: dict | None
+
+
+def deployed_epochs(description):
+    for attention, expert in zip(description["attention"], description["expert_layers"], strict=True):
+        for role in "qkvo":
+            yield ((role, attention[role]["bands"]),)
+        gate = tuple((p["role"], 1) for p in expert["packets"] if p["role"] != "down")
+        down = "down_q4" if expert["group"] == "Q4" else "down_q6"
+        for _ in range(description["top_k"]):
+            yield gate
+            yield ((down, expert["roles"]["down"]["bands"]),)
+    yield (("head", len(description["head"])),)
+
+
+def load(path, description):
+    doc = json.loads(path.read_text())
+    if "program" in doc:
+        doc = doc["program"]
+    mask = doc["q4s_mask"]
+    epochs = tuple(tuple(tuple(row) for row in epoch) for epoch in doc["epochs"])
+    if epochs != tuple(deployed_epochs(description)):
+        raise ValueError("IMEM epochs differ from deployed matrix and expert visit order")
+    checked = replay(epochs, mask)
+    for key in ("pages", "visits", "drains"):
+        rows = doc[key]
+        # Linked addresses or measured annotations are allowed alongside the
+        # planner's immutable data. No action or ordering change is implicit.
+        if len(rows)!=len(checked[key]) or any(
+            any(row.get(k)!=v for k,v in want.items())
+            for row,want in zip(rows,checked[key],strict=True)
+        ):
+            raise ValueError(f"IMEM {key} do not match the checked reader lifecycle")
+    link = doc.get("binding_backings")
+    chosen = {}
+    for row in doc["visits"]:
+        page = row["id"]
+        if row.get("impl", page) != page or row.get("pc", IMAGES[page][1]) != IMAGES[page][1]:
+            raise ValueError(f"IMEM implementation or entry PC drift for {page}")
+        if link is not None and row.get("backing") != int(link[page][0], 16):
+            raise ValueError(f"IMEM visit references a different linked backing for {page}")
+        if row["op"]=="project" and row["role"]!="head":
+            role,page = row["role"], row["id"]
+            if role in chosen and chosen[role]!=page:
+                raise ValueError(f"guest requires a stable implementation for {role}")
+            chosen[role] = page
+    for role in ROLES[:-1]:
+        if role not in chosen:
+            raise ValueError(f"IMEM plan lacks executable role {role}")
+        dmem(chosen[role], 512 if role.startswith("down_") else 768)
+    dmem("strip",768)
+    dmem("head",832)
+    return Binding(tuple(chosen[r] for r in ROLES[:-1]), link)
+
+
+def role_bind(data):
+    data = "extern unsigned jip_role;\n"+data
+    matrix = "            if (!tb_pk_project(&packed_sp,&projection_input[i],packet,bytes,64,jobs[i].out+row))"
+    gate = "    return tb_pk_project(&packed_sp, &packed_gate_input[t], payload, op->valid_bytes, 64, out + op->row_start);"
+    data = edit(data,matrix,
+                "            jip_role=down ? (half ? 7u : 5u) : role==V8_ATTN_O ? 2u : "
+                "role==V8_ATTN_V ? 6u : role-V8_ATTN_Q;\n"+matrix)
+    data = edit(data,gate,"    jip_role=op->role==V8A_GATE ? 3u : 4u;\n"+gate)
+    fallback = "                    if (!tb_pk_project(&packed_sp, &packed_gate_input[token_index[i]],"
+    return edit(data,fallback,"                    jip_role=kind ? 4u : 3u;\n"+fallback)
+
+
+def kernel(data):
+    """Observe only real completions, after the existing code/DC checks."""
+    data = edit(data, "enum { CODE_Q4 = 1, CODE_Q6, CODE_STRIP, CODE_Q8 };",
+                """enum { CODE_Q4 = 1, CODE_Q6, CODE_STRIP, CODE_Q8 };
+extern void jip_event(unsigned page,unsigned op,unsigned ticks);""")
+    data = edit(data, "    if (sp->loaded == id)\n        return true;\n    size_t bytes",
+                """    if (sp->loaded == id) {
+        jip_event(id,0,0);
+        return true;
+    }
+    uint32_t began=pk_count();
+    size_t bytes""")
+    data = edit(data, "    sp->loaded = id;\n    return true;",
+                "    sp->loaded = id;\n    jip_event(id,1,pk_count()-began);\n    return true;")
+    data = edit(data, "    if (sp->loaded==CODE_Q4S) return true;",
+                """    if (sp->loaded==CODE_Q4S) {
+        jip_event(CODE_Q4S,0,0);
+        return true;
+    }
+    uint32_t began=pk_count();""")
+    data = edit(data, "    sp->loaded=CODE_Q4S;\n    return true;",
+                "    sp->loaded=CODE_Q4S;\n    jip_event(CODE_Q4S,1,pk_count()-began);\n    return true;")
+    data = edit(data, "    sp->loaded = 0;\n    return true;",
+                """#ifndef TB_PK_HOST_TEST
+    jip_event(sp->loaded,2,0);
+#endif
+    sp->loaded = 0;
+    return true;""")
+    data = edit(data, "        if (!transfer(0x1000+HEAD_PC, tb_pk_head_start, high, false))\n            return head_fault(s);",
+                """        uint32_t began=pk_count();
+        if (!transfer(0x1000+HEAD_PC, tb_pk_head_start, high, false))
+            return head_fault(s);
+        jip_event(5,1,pk_count()-began);""")
+    return edit(data, "    s->index = id;\n    s->word = word;",
+                """#ifndef TB_PK_HOST_TEST
+    jip_event(5,0,0);
+#endif
+    s->index = id;
+    s->word = word;""")
+
+
+def native(data, binding):
+    source = (HERE/"joint_imem_v8.inc").read_text()
+    source = source.replace("JIP_ROLES",",".join(str(IDS[p]) for p in binding.pages))
+    if "static bool strip_cache_project(" in data:
+        start = data.index("extern bool tb_pk_project_q4_strip(")
+        end = data.index("bool __wrap_tb_pk_project(", start)
+        data = data[:start]+data[end:]
+        data = data.replace("strip_cache_project(sp,input,data,bytes,rows,out)",
+                            "jip_project(sp,input,data,bytes,rows,out)")
+    else:
+        for prefix in ("return ","!"):
+            call = "__real_tb_pk_project(sp,input,data,bytes,rows,out)"
+            data = edit(data,prefix+call,prefix+call.replace("__real_tb_pk_project","jip_project"))
+    data = edit(data, "bool __wrap_tb_pk_project(",source+"\nbool __wrap_tb_pk_project(")
+    anchor = "        sc_report(end);" if "        sc_report(end);" in data else "        jva_report(end-1);"
+    return edit(data, anchor, anchor+"\n        jip_report(end);")
+
+
+def apply(unit, data, binding, *, strip_linked):
+    if unit.name=="tinybrain.c":
+        return role_bind(data)
+    if unit.name=="native.c":
+        return native(data,binding)
+    if not strip_linked:
+        data = strip_unit(unit,data,"scale")
+    if unit.name=="packed_kernels.c":
+        return kernel(data)
+    return data
+
+# Author · packed-lowering · Codex GPT-6 · 01a2c091-1523-7861-bdc8-8104ecd2c174 · trial-r79.1

@@ -86,6 +86,9 @@ def configuration(args):
                grants=args.head_grants)
     if bool(args.placement) != bool(args.placement_policy):
         raise ValueError("placement and placement-policy must be supplied together")
+    if getattr(args, "checked_lookup", False):
+        from mixed_build import deployed_lookup
+        build.EXTRA["v8_lookup_generated.h"] = deployed_lookup(checked=True)
     description = None
     if getattr(args, "model_description", None):
         if not args.placement:
@@ -110,6 +113,10 @@ def options(parser):
     precision = parser.add_mutually_exclusive_group()
     precision.add_argument("--precision-plan", type=Path)
     precision.add_argument("--precision-scout", action="store_true")
+    parser.add_argument("--checked-lookup", action="store_true",
+                        help="use the checked deployed manifest row pin")
+    parser.add_argument("--imem-plan", type=Path,
+                        help="lower the joint planner's checked linked program visits")
     parser.add_argument("--token-waves", type=Path,
                         help="complete placed resident Q/K/V/O and head schedule")
     parser.add_argument("--rolling-cache-strip", action="store_true",
@@ -326,8 +333,33 @@ def main():
                 return joint_ring_cache.apply(unit, base_cache(unit, data),
                     lookup=build.EXTRA["v8_lookup_generated.h"], phases=5, scale=True, strip=True)
             target += "_cache_strip"
+        if args.imem_plan:
+            if not args.checked_lookup or not cfg["description"] or args.attention_arm!="early":
+                parser.error("IMEM plan requires the checked lookup and deployed attention description")
+            import joint_imem_v8 as imem
+            imem_plan = imem.load(args.imem_plan, cfg["description"])
+            base_imem = adapt
+            def adapt(unit, data):
+                return imem.apply(unit, base_imem(unit, data), imem_plan,
+                                  strip_linked=args.rolling_cache_strip)
+            target += "_imem"
+        if args.rolling_cache_strip or args.imem_plan:
+            if not args.checked_lookup:
+                parser.error("new rolling cache and IMEM guests require --checked-lookup")
+            base_identity = adapt
+            def adapt(unit, data):
+                from joint_imem_v8 import identity
+                return identity(unit, base_identity(unit, data), args.roll_pi_arm or args.roll_arm,
+                                bool(args.imem_plan))
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
+        if args.imem_plan or args.rolling_cache_strip:
+            from joint_imem_v8 import verify_symbols
+            nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
+            backings = {page: list(row) for page, row in verify_symbols(nm).items()}
+            if args.imem_plan and imem_plan.link is not None and imem_plan.link != backings:
+                raise ValueError("the linked IMEM backings differ from the bound plan")
+            print("linked program backings", backings)
         if precision_mode:
             nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
             linked = precision.verify_link(nm,position)
