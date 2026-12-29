@@ -84,6 +84,7 @@ def support(lm, rows, prompts, prefixes, preflight):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--step", type=int, choices=[6144, 8192, 12288], required=True)
+    cli.add_argument("--fanout", type=int, choices=(2, 3, 4), default=4)
     study = cli.add_mutually_exclusive_group()
     study.add_argument("--support", action="store_true")
     study.add_argument("--compact", action="store_true")
@@ -102,6 +103,8 @@ def main():
     mode.add_argument("--output", type=Path)
     mode.add_argument("--preflight", action="store_true")
     args = cli.parse_args()
+    if args.fanout != 4 and (args.step != 12288 or args.fit != "short"):
+        cli.error("Reduced fanout uses the 12288 hard short fit")
     if args.compact and None in (args.codec, args.ggml, args.broad, args.base):
         cli.error("--compact requires --codec, --ggml, --broad and --base")
     if args.adapted and not args.everyday:
@@ -134,6 +137,10 @@ def main():
     model = engine.build(False, device, vocab_size=16384, bos_token_id=None).eval()
     model.config.pad_token_id = 0
     model.load_state_dict(state["model"], strict=True)
+    if args.fanout != 4:
+        model.config.num_experts_per_tok = model.num_experts_per_tok = args.fanout
+        for layer in model.model.layers:
+            layer.mlp.gate.top_k = layer.mlp.top_k = args.fanout
     assert model.lm_head.weight is model.model.embed_tokens.weight
     if args.fit:
         adapt(args, state, model, tok, native, device)
@@ -153,7 +160,7 @@ class ResponseModel(torch.nn.Module):
         probs = torch.stack(out.router_logits).reshape(12, -1, 24).float().softmax(-1)
         mask = x.reshape(1, -1, 1).ne(0).float()
         mask = mask / mask.sum()
-        selected = probs.topk(4, dim=-1).indices
+        selected = probs.topk(self.model.config.num_experts_per_tok, dim=-1).indices
         counts = torch.zeros_like(probs).scatter_(-1, selected, 1.)
         balance = ((counts * mask).sum(1) * (probs * mask).sum(1)).sum(-1).mean() * 24
         return out.logits, balance, None
@@ -274,9 +281,14 @@ def adapt(args, state, model, tok, native, device):
                       - sum(len(p) + len(r) - 1 for p, r in turns))
     recipe.update(arm=args.fit, max_targets=24 if args.fit in ("short", "short-kd", "ot-short", "ot-base") else None,
                   router="per-layer-unpadded", trainer=trainer_pin)
-    print(recipe, flush=True)
     parent = dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
                   engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
+    if args.fanout != 4:
+        baseline = json.loads((args.checkpoint.parent.parent / "t1-12288-short-20261229/result.json").read_bytes())
+        if baseline["parent"] != parent or baseline["adaptation"] != json.loads(json.dumps(recipe)):
+            raise ValueError("Parent or update recipe differs from 1330")
+        recipe["fanout"] = args.fanout
+    print(recipe, flush=True)
     net = ResponseModel(model)
     kd = args.fit in ("short-kd", "uniform-kd")
     if kd:
