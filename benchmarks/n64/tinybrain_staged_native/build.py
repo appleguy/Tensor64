@@ -1,0 +1,77 @@
+"""Stream the pinned native decoder, staged file adapter and guest to the N64 SDK."""
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+HERE=Path(__file__).resolve().parent
+N64=HERE.parent
+CORE=N64/"tinybrain"
+sys.path.insert(0,str(CORE))
+from build_stream import SDK, remote
+
+MAC="/Volumes/NVM/T64-build/tinybrain-staged-native-20261228"
+NAME="tinybrain_staged_native"
+REF="40d85b39bb65d07c73daabbc77a1f675a4dc1668"
+TRANSPORT="defcd228bab15aeb1f6d56a07beb1e98f25faf1f"
+
+
+def source(path):
+    if path.parent==HERE:
+        body=path.read_text()
+    else:
+        ref=TRANSPORT if path.name.startswith("v8_staged_file.") else REF
+        body=subprocess.check_output(["git","show",ref+":benchmarks/n64/"+path.relative_to(N64).as_posix()],
+                                     cwd=N64,text=True)
+    def include(match):
+        for folder in (path.parent,CORE,N64):
+            p=folder/match[1]
+            if p.is_file():
+                return source(p.resolve())
+        return match[0]
+    return re.sub(r'^#include "([^"]+)"$',include,body,flags=re.M)+"\n"
+
+
+def build():
+    remote("mkdir","-p",MAC+"/build",directory=str(Path(MAC).parent))
+    def mac(*args, **kwargs):
+        remote(*args,directory=MAC,**kwargs)
+    mac("test","!","-e",NAME+".z64")
+    rules=(N64/"tinybrain_answer/Makefile").read_text().replace("tinybrain_answer",NAME)
+    rules=rules.replace("TinyBrain Native Answer","TinyBrain Staged Native")
+    rules=rules[:rules.index("OBJECTS =")] + """
+OBJECTS = $(addprefix build/,native.o v8_staged_file.o tinybrain.o vocab.o status.o sc64aux.o crash_recovery.o)
+build/tinybrain_staged_native.elf: $(OBJECTS)
+.PHONY: $(OBJECTS)
+$(OBJECTS):
+	$(N64_CC) $(CPPFLAGS) $(N64_CFLAGS) -fstack-usage -pipe -x c -c - -o $@
+""" + rules[rules.index(NAME+".z64:"):rules.index(".DELETE_ON_ERROR:")]
+    rules += """
+	$(N64_OBJDUMP) -d $< > cpu.lst
+	zhash $@ $<
+	wc -c $@
+	chmod a-w $@ $<
+"""
+    def make(*args, data=None):
+        mac("env","N64_INST="+SDK,"TMPDIR="+MAC+"/build","bash","-ec",
+            'rules="$1"; shift; gmake -f <(printf "%s\\n" "$rules") "$@"',"staged",rules,*args,data=data)
+    inputs=[HERE/"native.c",CORE/"v8_staged_file.c",CORE/"tinybrain.c",CORE/"vocab.c",
+            N64/"common/t64_status.c",N64/"sc64aux.c",N64/"crash_recovery.c"]
+    skip=[]
+    for unit in inputs:
+        obj="build/"+("status" if unit.name=="t64_status.c" else unit.stem)+".o"
+        make(obj,data=source(unit))
+        skip.extend(("-o",obj))
+    make(*skip,NAME+".z64")
+
+
+def ares():
+    script=(N64/"v6_k3_stripe/ares.sh").read_text().replace(
+        "/Volumes/NVM/T64-build/v6-k3-stripe-20261228",MAC).replace("v6_k3_stripe",NAME)
+    script=script.replace("V6KV,END,mode=fallback,cases=12,errors=0,restored=1","TBNV,NO_CART,issued=0")
+    script=script.replace("V6KV,END,","TBNV,NO_CART,").replace("V6KV,","TBNV,")
+    subprocess.run(["bash","-ec",script],check=True)
+
+
+if __name__=="__main__":
+    {"build":build,"ares":ares}[sys.argv[1]]()
