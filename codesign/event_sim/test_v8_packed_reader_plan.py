@@ -1,6 +1,7 @@
 import unittest
 
 from .v8_packed_reader_plan import TSV_COLUMNS, export_gate_plan, join_observed_waits, parse_observed_tsv
+from .v8_packed_staged_plan import export_staged_plan
 
 
 class PackedReaderPlanTest(unittest.TestCase):
@@ -68,6 +69,26 @@ class PackedReaderPlanTest(unittest.TestCase):
             parse_observed_tsv(text, {})
         with self.assertRaisesRegex(ValueError, "row count"):
             parse_observed_tsv(text.rsplit("\n", 1)[0], {"1": op})
+
+    def test_staging_can_run_ahead_until_reusing_a_slot(self):
+        plan = export_gate_plan(self.manifest, 1, self.positions)
+        order = [r["op_id"] for e in plan["experts"]
+                 for pair in zip(e["requests"][:8], e["requests"][8:], strict=True) for r in pair]
+        staged = export_staged_plan(plan, cart_slots=2, ram_slots=3, issue_order=order)
+        batch, next_batch, *_ = staged["batches"]
+        first, second, third, fourth, *_ = batch["requests"]
+        self.assertEqual(staged["required_slot_bytes"], dict(cart=[28672] * 2, ram=[28416] * 3))
+        self.assertEqual([(r["cart_slot"], r["ram_slot"]) for r in (first, second, third, fourth)],
+                         [(0, 0), (1, 1), (0, 2), (1, 0)])
+        self.assertNotIn(first["op_id"] + ".release", second["pi_issue_after"])
+        self.assertIn(first["op_id"] + ".pi_ready", third["sd_issue_after"])
+        self.assertIn(first["op_id"] + ".release", fourth["pi_issue_after"])
+        self.assertEqual(first["release_after"], [first["op_id"] + ".use.p0", first["op_id"] + ".use.p2"])
+        self.assertIn(batch["native_down"]["completion"], next_batch["requests"][0]["sd_issue_after"])
+
+        order[0], order[1] = order[1], order[0]
+        with self.assertRaisesRegex(ValueError, "precedes matching gate"):
+            export_staged_plan(plan, cart_slots=2, ram_slots=3, issue_order=order)
 
 
 if __name__ == "__main__":
