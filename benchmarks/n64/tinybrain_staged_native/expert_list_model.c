@@ -67,7 +67,8 @@ static uint32_t v8c_read(uint32_t a)
         if (tail && fault==3) epoch=1;
         if (tail==68 && fault==7) return FC_ON|(63u<<16)|4;
         if (tail==78 && fault==10) return FC_ON|0x40000000|(tail&63);
-        if (head!=tail && ++polls>delay) {
+        /* Keep valid ON/BUSY and matching TAIL, but stop retiring after wrap. */
+        if (head!=tail && !(fault==11 && tail>=68) && ++polls>delay) {
             polls=0;
             unsigned pos=4*(head&63),cart=ring[pos+1]+0x10000000u,slot=0;
             while (slot<4 && fc_cart(slot)!=cart) ++slot;
@@ -190,8 +191,9 @@ int main(int argc,char **argv)
     delay=atoi(argv[1]); fault=atoi(argv[2]);
     int reason=setjmp(failed);
     if (reason) {
-        const int reasons[]={0,184,184,163,191,165,172,184,0,0,184};
-        assert(fault && fault<11 && reason==reasons[fault]);
+        const int reasons[]={0,184,184,163,191,165,172,184,0,0,184,184};
+        assert(fault && fault<sizeof reasons/sizeof reasons[0] && reason==reasons[fault]);
+        if (fault==11) assert(on && tail>=68 && head<tail);
         assert(controller.active && !controller.quiesced && !irq && !pi_irq);
         return 0;
     }

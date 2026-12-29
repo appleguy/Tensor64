@@ -56,7 +56,7 @@ class Expert(unittest.TestCase):
                     self.assertNotEqual(old.get(slot),p["lba"])
                     old[slot]=p["lba"]
             self.assertEqual(len(old),64)
-        for fault in range(1,11):
+        for fault in range(1,12):
             subprocess.run([str(self.roll),"0",str(fault)],check=True,stdout=subprocess.DEVNULL)
         for which in ("seq","slot","raw","before","post","cart"):
             row=next(s for s in raw.splitlines() if "ROLL,i=1,j=64," in s)
