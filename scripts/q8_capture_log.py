@@ -123,6 +123,7 @@ TERMINALS = {
     "tinybrain-sync-landing": "TBGL,END,cases=16,runs=4,bad=0,drain=1",
     "tinybrain-sync-bound": "TBLB,END,cases=64,runs=4,bad=0,drain=1",
     "tinybrain-sync-direct": "TBLD,END,cases=64,runs=4,bad=0,drain=1",
+    "tinybrain-sync-weights": "TBLW,END,cases=64,runs=4,bad=0,drain=1",
     "tinybrain-sync-router": "TBLR,END,cases=24,runs=4,bad=0,drain=1",
     "tinybrain-sync-lease": "TBGC,END,cases=16,runs=4,bad=0,drain=1",
     "tinybrain-sync-swiglu": "TBSW,END,cases=4,runs=4,bad=0,drain=1",
@@ -544,7 +545,7 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         raise ValueError("incomplete final line")
     lines = text.splitlines()
     relevant = [line for line in lines if line.startswith(
-        PREFIXES + ("TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,",
+        PREFIXES + ("TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,", "TBLW,",
                     "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
     if fixture in CHECKPOINTS:
         _, module, source = CHECKPOINTS[fixture]
@@ -609,6 +610,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         return validate(relevant, physical=physical)
     if fixture == "tinybrain-sync-router":
         validate = _validator("tinybrain_router_log", "tinybrain_packed_timed/router_receipt.py")
+        return validate(relevant, physical=physical)
+    if fixture == "tinybrain-sync-weights":
+        _validator("tinybrain_bound_log", "tinybrain_packed_timed/bound_receipt.py")
+        validate = _validator("tinybrain_weights_log", "tinybrain_packed_timed/weights_receipt.py")
         return validate(relevant, physical=physical)
     if fixture == "tinybrain-sync-direct":
         _validator("tinybrain_bound_log", "tinybrain_packed_timed/bound_receipt.py")
