@@ -1,0 +1,38 @@
+{
+  "schema": "tinybrain-search-v1",
+  "adapter": "mixed-v6",
+  "history": {
+    "required": 128,
+    "budget": 1572864,
+    "choices": [
+      [
+        128,
+        0
+      ],
+      [
+        64,
+        128
+      ]
+    ]
+  },
+  "lifecycle": "lifecycle-v6.json",
+  "timed": "../../../../../../codesign/l1-20261211/cycle-12b-20261212/specialists/image-c-sd-overlap-20261226/console-cycle-20261227/search/sd-answer-20261228/answer/packed-kernels/timed",
+  "lane": "../../../../../../lead/packed-executor-20261228/unified",
+  "link": "session-scout.nm",
+  "score": "../../../../../../lead/attention-choice-20261229/V6-DOMAIN-SCORE.json",
+  "offsets": [
+    1792,
+    0
+  ],
+  "options": {
+    "position": 23,
+    "imem_plan": "linked-program.json",
+    "seconds": 0.25,
+    "cart_states": 8,
+    "credits": 4,
+    "lock": true,
+    "session_plan": "token_session.json",
+    "model_description": "description_v8.json",
+    "producer_evidence": "multi_actions.json"
+  }
+}

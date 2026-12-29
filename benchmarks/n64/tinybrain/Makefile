@@ -4,7 +4,7 @@
 # Explicit SDK targets below remain available for the independent controls.
 PYTHON ?= python3
 T64_DEV := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../tinybrain_staged_native/planner_build.py)
-T64_SEARCH ?= $(abspath $(dir $(T64_DEV))/../../../../lead/tinybrain-search.json)
+T64_SEARCH ?= $(dir $(T64_DEV))development/v6/tinybrain-search.json
 .PHONY: all planned check-plan replan scout-plan
 all: planned
 planned:

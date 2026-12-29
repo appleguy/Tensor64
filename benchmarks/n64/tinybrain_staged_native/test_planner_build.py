@@ -74,9 +74,9 @@ class HistoryTest(unittest.TestCase):
 class DevelopmentTest(unittest.TestCase):
     def setUp(self):
         bundle = entry.DEFAULT
-        if not bundle.is_file():
-            self.skipTest("requires the deployed development bundle")
         paths = json.loads(bundle.read_text())['inputs']
+        self.assertTrue(all((bundle.parent / path).resolve().is_relative_to(entry.REPO)
+                            for path in paths.values()))
         self.docs = [json.loads((bundle.parent / paths[name]).read_text())
                      for name in ('placement', 'whole-schedule', 'token-waves', 'mixed-issue-plan')]
 

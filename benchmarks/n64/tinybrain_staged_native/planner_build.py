@@ -9,7 +9,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parent / 'tinybrain'
 REPO = HERE.parents[2]
-DEFAULT = REPO.parent / 'lead' / 'tinybrain-development.json'
+DEFAULT = HERE / 'development' / 'v6' / 'bundle.json'
 
 
 def produce(config, out, *, producer=None, bind=None, link=None):
@@ -273,7 +273,7 @@ def main():
         parser.error('use --produce and --plan-out together')
     sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
     try:
-        bundle = produce(args.produce, args.plan_out, link=args.link) if args.produce else args.bundle
+        bundle = produce(args.produce, args.plan_out, link=args.link) if args.produce else args.bundle.resolve()
         summary, flags = options(bundle)
         if args.scout:
             flags += ['--mixed-link-scout', '--scout-map', str(args.scout.resolve())]

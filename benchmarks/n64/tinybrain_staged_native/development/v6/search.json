@@ -1,0 +1,56 @@
+{
+  "candidate": "65536/1/4",
+  "slots": 32,
+  "status": "OPTIMAL",
+  "alternatives": 8,
+  "control_scaled": 20635023356,
+  "selected_scaled": 20635023356,
+  "scale": 10,
+  "layout": [
+    [
+      2150736896,
+      2150802432
+    ],
+    [
+      2148120320,
+      2148185856
+    ]
+  ],
+  "dense_candidates": 4,
+  "dense_status": "OPTIMAL",
+  "prefix_ticks": 1649402657,
+  "modeled_split_saving": 27371619,
+  "modeled_ticks": 2036130716.6,
+  "early_sd": 581,
+  "split_states": 8,
+  "split_unknown": 0,
+  "relink": false,
+  "position": 23,
+  "placement_rule": {
+    "candidate": "65536/1/4",
+    "quotas": [
+      3,
+      3,
+      3,
+      3,
+      2,
+      2,
+      3,
+      2,
+      2,
+      3,
+      3,
+      3
+    ],
+    "experts": 24,
+    "empty": 24,
+    "metric": "prefill_fanout",
+    "tie": "lower_id",
+    "lifetime": "prefill_once_through_stop"
+  },
+  "expert_split": true,
+  "early_expert_sd_templates": 288,
+  "early_expert_sd_capacity": 768,
+  "expert_split_unknown": 0,
+  "modeled_expert_saving_at_capacity": 22227896
+}
