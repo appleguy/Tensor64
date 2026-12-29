@@ -45,6 +45,8 @@ ROMS = {
     "joint-carry": "9986795ef64f37d33e8b68eaee24882ed2442166f5142d6265783a542154e28f",
     "joint-exchange": "440a8fa3d991b438951d5d2dd4ae62c0200d8ad68bfbcd4dce566555e762f492",
     "joint-fill": "645c11af34559304e27da81ec8ecb586fd43feb11c4b25e58a5306586f346352",
+    "joint-b10-fixed": "fe90f27d30923604b22c179f117e251b61191ec1877621208e7e92b3e2268971",
+    "joint-b10-early": "d80cc60f5809d1b79b85321333e8d55fa2c0064d2cb978514ab12a13448a3091",
     "compiled-resident": "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc",
     "planned-resident": "046da212cfa0f44d6456cd38da54baf9fae21d681e1a384f116e8d3472ace8a5",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
@@ -323,10 +325,40 @@ def compare_carry_scores(baseline, carry):
     matched = (same_decisions and same_demand and len(old["phases"]) == len(new["phases"])
                and not any(p["mismatch"] for p in phases))
     deltas = {key: carry["metrics"][key]-baseline["metrics"][key]
-              for key in ("prefill_s", "decode_mean_s", "total_s") if key in carry["metrics"]
+              for key in ("prefill_s", "decode_mean_s", "decode_total_s", "total_s") if key in carry["metrics"]
               and key in baseline["metrics"]} if matched else {}
     return dict(baseline=baseline, carry=carry, phases=phases, same_decisions=same_decisions,
                 same_demand=same_demand, matched=matched, deltas=deltas)
+
+
+def compare_joint_b10():
+    fixed = staged_three("joint-b10-fixed", date="20261229")
+    early = staged_three("joint-b10-early", date="20261229")
+    comparison = compare_carry_scores(fixed, early)
+    old, new = scored_result(fixed), scored_result(early)
+    comparison["same_placement"] = old["placement"] == new["placement"]
+    comparison["same_prefill_waves"] = [w for w in old["waves"] if w["phase"] == 1] == [
+        w for w in new["waves"] if w["phase"] == 1
+    ]
+    for row, a, b in zip(comparison["phases"], old["phases"], new["phases"]):
+        for label, phase in (("fixed", a), ("early", b)):
+            row[label] = dict(wall_s=phase["ticks"]/HZ, sd_calls=phase["sd_calls"],
+                              sd_bytes=phase["sd_bytes"], pi_calls=phase["calls"],
+                              pi_bytes=phase["pi_bytes"], fill=phase.get("fill"))
+        for op, values in a["operators"].items():
+            row["mismatch"].extend(f"{op}.{key}" for key in ("reads", "chunks", "sectors")
+                                   if values[key] != b["operators"][op][key])
+    comparison["matched"] &= (
+        comparison["same_placement"] and comparison["same_prefill_waves"]
+        and not any(row["mismatch"] for row in comparison["phases"])
+        and all(row["sd_calls_delta"] == row["sd_bytes_delta"] == 0
+                for row in comparison["phases"][:2])
+    )
+    if not comparison["matched"]:
+        comparison["deltas"] = {}
+    comparison["fixed"] = comparison.pop("baseline")
+    comparison["early"] = comparison.pop("carry")
+    return comparison
 
 
 def compare_joint_fill():
@@ -1325,6 +1357,7 @@ if __name__ == "__main__":
                     "joint-homes", "homes", reference="joint-placement", date="20261229"),
                 "joint-carry": compare_carry,
                 "joint-fill": compare_joint_fill,
+                "joint-b10": compare_joint_b10,
                 "compiled-resident": lambda: staged_three("compiled-resident"),
                 "planned-resident-compare": lambda: compare_resident("planned-resident", "planned"),
                 "staged-resident-sigmoid-compare": lambda: compare_resident(
