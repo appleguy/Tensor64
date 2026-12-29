@@ -52,44 +52,49 @@ def placement_pin(rows):
                                    timeout=60).split()[0].decode("ascii")
 
 
-def _placed_slots(rows, pin):
+def _placed_slots(rows, tag):
     # validate_joint has checked every original tag and normalized to TBLF.
     first = next((i for i, s in enumerate(rows) if s.startswith("TBLF,PLACE,")), -1)
     end = next((i for i, s in enumerate(rows) if s.startswith("TBLF,WAVE,")), -1)
     if not 0 < first < end or not rows[first-1].startswith("TBLF,LAND,"):
-        raise ValueError("TBJP requires PLACE between LAND and WAVE")
+        raise ValueError(f"{tag} requires PLACE between LAND and WAVE")
     quotas = [0]*LAYERS
     records = []
     occupied = []
     for row in rows[first:end]:
         m = PLACE.fullmatch(row)
         if not m:
-            raise ValueError("TBJP malformed placement or failed guards")
+            raise ValueError(f"{tag} malformed placement or failed guards")
         layer, slot, rank = map(int, m.groups()[:3])
         base, size, lo, hi = (int(m[4], 16), int(m[5]), int(m[6], 16), int(m[7], 16))
         if (layer >= LAYERS or (records and layer < records[-1]["layer"])
                 or slot != quotas[layer] or rank != slot):
-            raise ValueError("TBJP wrong layer, slot or rank order")
+            raise ValueError(f"{tag} wrong layer, slot or rank order")
         if (size != (784384 if layer in HALF else 686080) or base % 2048
                 or lo != base-4 or hi != base+size):
-            raise ValueError("TBJP inconsistent shape, alignment or guard addresses")
+            raise ValueError(f"{tag} inconsistent shape, alignment or guard addresses")
         occupied.append((lo, hi+4))
         quotas[layer] += 1
         records.append(dict(layer=layer, slot=slot, rank=rank, base=base, bytes=size,
                             lo=lo, hi=hi, ok=1))
     occupied.sort()
     if any(a[1] > b[0] for a, b in zip(occupied, occupied[1:])):
-        raise ValueError("TBJP overlapping guarded slots")
-    if placement_pin(["TBJP,"+s[5:] for s in rows[first:end]]) != pin:
-        raise ValueError("TBJP layout differs from the registered placement")
+        raise ValueError(f"{tag} overlapping guarded slots")
+    # Identical linked placements use the original TBJP canonical row prefix.
+    if placement_pin(["TBJP,"+s[5:] for s in rows[first:end]]) != PLACE_PIN:
+        raise ValueError(f"{tag} layout differs from the registered placement")
     result = validate_slots(rows[:first]+rows[end:], physical=True, fixed=True, quotas=quotas)
-    result["placement"] = dict(pin=pin, quotas=quotas, slots=records)
+    result["placement"] = dict(pin=PLACE_PIN, quotas=quotas, slots=records)
     return result
 
 
+def validate_placed(lines, *, physical, tag, build):
+    return validate_joint(lines, physical=physical, head_grants=2, tag=tag, build=build,
+                          decode_slots=lambda rows: _placed_slots(rows, tag))
+
+
 def validate(lines, *, physical=True):
-    return validate_joint(lines, physical=physical, head_grants=2, tag="TBJP", build="tbjp29",
-                          decode_slots=lambda rows: _placed_slots(rows, PLACE_PIN))
+    return validate_placed(lines, physical=physical, tag="TBJP", build="tbjp29")
 
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79
