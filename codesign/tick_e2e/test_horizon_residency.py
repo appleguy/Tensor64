@@ -37,6 +37,25 @@ def toy(wave, policy, planner, *, dense=False):
 
 
 class HorizonTests(unittest.TestCase):
+    def test_solver_limit_is_not_infeasibility(self):
+        unknown = jr.ScheduleResult("UNKNOWN", None, None, None, False)
+        for module, name in ((horizon, "_solve"), (jr, "solve")):
+            with self.subTest(solver=name):
+                with patch.object(module, name, return_value=unknown):
+                    with self.assertRaisesRegex(jr.SearchIncomplete, "UNKNOWN"):
+                        toy((A,), jr.Policy(), module.plan_decision)
+                with patch.object(module, name, return_value=replace(unknown, status="INFEASIBLE")):
+                    with self.assertRaises(jr.NoFeasiblePlan):
+                        toy((A,), jr.Policy(), module.plan_decision)
+                solve = getattr(module, name)
+                outcomes = iter([unknown])
+                def limited(*args, **kwargs):
+                    return next(outcomes, None) or solve(*args, **kwargs)
+                with patch.object(module, name, side_effect=limited):
+                    result = toy((A,), jr.Policy(), module.plan_decision)
+                    self.assertEqual(result.to_dict()["candidates_unknown"], 1)
+                    self.assertGreater(result.candidates_tried, 1)
+
     def test_choice_beats_frequency(self):
         policy = jr.Policy(observed=((A.id, 80), (B.id, 1)), max_resident_units=1)
         old = toy((A, B, B), policy, jr.plan_decision)

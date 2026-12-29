@@ -130,7 +130,7 @@ def plan_decision(base, prices, requests, grants, *, entry, boundary, decision,
     first = next(control)  # Reuse policy and atomic group validation.
     choices = (_neighborhood(policy, catalog, incoming, requests, budget)
                if policy.mode == "online" else (first,))
-    best, tried = None, 0
+    best, tried, unknown = None, 0, 0
     observed = dict(policy.observed)
     for keep in choices:
         built = jr._build(base, prices, requests, entry, boundary, known, incoming,
@@ -147,6 +147,7 @@ def plan_decision(base, prices, requests, grants, *, entry, boundary, decision,
         result = _solve(graph, {}, event_prices=all_prices, buffers=buffers, capacity=cap,
                         address_domains=domains, time_limit_seconds=budget.seconds_per_candidate)
         if result.witness is None:
+            unknown += jr._unresolved(result)
             continue
         offset = result.witness[entry].start
         if offset:
@@ -168,8 +169,6 @@ def plan_decision(base, prices, requests, grants, *, entry, boundary, decision,
                  -sum(observed.get(id, 0) for _, id in keep), -len(keep))
         if best is None or score < best[0]:
             best = (score, candidate)
-    if best is None:
-        raise jr.NoFeasiblePlan(f"no certified horizon layout in {tried} solves")
-    return replace(best[1], candidates_tried=tried)
+    return jr._finish_search(best, tried, unknown)
 
 # Author · packed-executor · Codex GPT-6.2 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79

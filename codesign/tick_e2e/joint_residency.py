@@ -184,6 +184,7 @@ class PlanResult:
     next_carry: tuple[Resident, ...]
     traffic: Traffic
     candidates_tried: int
+    candidates_unknown: int = 0
 
     @property
     def witness(self):
@@ -202,11 +203,33 @@ class PlanResult:
             "prerequisites": {e.id: e.prerequisites for e in self.graph.events},
             "service_resources": {e.id: e.resources for e in self.graph.events if e.resources},
             "candidates_tried": self.candidates_tried,
+            "candidates_unknown": self.candidates_unknown,
         }
 
 
 class NoFeasiblePlan(ValueError):
-    """No verified candidate within the supplied placement and solve budget."""
+    """All attempted layouts were ruled out, possibly within a bounded search."""
+
+
+class SearchIncomplete(ValueError):
+    """No witness found and at least one candidate has unresolved feasibility."""
+
+
+def _finish_search(best, tried, unknown):
+    if best is not None:
+        return replace(best[1], candidates_tried=tried, candidates_unknown=unknown)
+    if unknown:
+        raise SearchIncomplete(f"no witness: CP-SAT returned UNKNOWN for {unknown}/{tried} "
+                               "candidates within the search budget")
+    raise NoFeasiblePlan(f"no feasible layout among the attempted candidates ({tried} solves)")
+
+
+def _unresolved(result):
+    if result.status == "UNKNOWN":
+        return 1
+    if result.status != "INFEASIBLE":
+        raise ValueError(f"unexpected solver result without witness: {result.status}")
+    return 0
 
 
 @dataclass(frozen=True)
@@ -699,7 +722,7 @@ def plan_decision(base, prices, requests, grants, *, entry, boundary, decision,
     requests, known, carry = tuple(requests), frozenset(known), tuple(carry)
     catalog, incoming, fixed = _input(base, prices, requests, grants, entry, boundary,
                                      known, carry, policy, budget)
-    best, tried = None, 0
+    best, tried, unknown = None, 0, 0
     layouts = set()
     for keep in _goals(policy, catalog, incoming, requests):
         built = _build(base, prices, requests, entry, boundary, known, incoming, keep,
@@ -722,6 +745,7 @@ def plan_decision(base, prices, requests, grants, *, entry, boundary, decision,
             result = solve(graph, {}, event_prices=all_prices, buffers=_buffers(placed),
                            capacity=_CAPACITY, time_limit_seconds=budget.seconds_per_candidate)
             if result.witness is None:
+                unknown += _unresolved(result)
                 continue
             # All events follow the zero-duration entry through the base roots.
             offset = result.witness[entry].start
@@ -745,9 +769,7 @@ def plan_decision(base, prices, requests, grants, *, entry, boundary, decision,
                 best = (score, candidate)
         if tried >= budget.max_candidates:
             break
-    if best is None:
-        raise NoFeasiblePlan(f"no certified layout in {tried} solved candidates")
-    return replace(best[1], candidates_tried=tried)
+    return _finish_search(best, tried, unknown)
 
 
 def tbrf_control(placement, score):
