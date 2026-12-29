@@ -1,7 +1,34 @@
 import unittest
 from dataclasses import replace
 
-from codesign.tick_e2e.rail_replay import Transfer, pi_windows, replay
+from codesign.tick_e2e.rail_replay import Transfer, dma_overlap_bounds, overlap, pi_windows, replay
+
+
+class OccupancyTest(unittest.TestCase):
+    @staticmethod
+    def bounds(packets, busy):
+        return dma_overlap_bounds(packets, busy, unit_bytes=8, ticks_per_unit=3)
+
+    def test_half_open_union(self):
+        self.assertEqual(overlap([(9, 10), (1, 6), (4, 8)], [(8, 9)]), 0)
+        self.assertEqual(overlap([(0, 3), (5, 10)], [(2, 6), (3, 9)]), 5)
+        self.assertEqual(overlap([], [(2, 3)]), 0)
+
+    def test_slack_in_each_packet(self):
+        # Each packet needs six transfer ticks. Only the second is forced into PI.
+        self.assertEqual(self.bounds([(0, 12, 16), (12, 20, 16)], [(10, 17)]), (3, 7))
+        self.assertEqual(self.bounds([(0, 6, 16)], [(0, 2), (5, 6)]), (3, 3))
+
+    def test_reject_double_count_and_impossible_span(self):
+        for windows in ([(1, 8, 8), (7, 11, 8)], [(0, 2, 8)], [(0, 6, 9)]):
+            with self.assertRaises(ValueError):
+                self.bounds(windows, [(0, 10)])
+
+    def test_other_bus(self):
+        self.assertEqual(dma_overlap_bounds([(1, 8, 48)], [(0, 6)],
+                                            unit_bytes=16, ticks_per_unit=2), (4, 5))
+        with self.assertRaises(ValueError):
+            dma_overlap_bounds([], [], unit_bytes=0, ticks_per_unit=2)
 
 
 class Replay(unittest.TestCase):

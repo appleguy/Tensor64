@@ -72,6 +72,61 @@ def replay(expected, observations, bounds, sector_size, *, rail_clocks=False):
     return [dict(row) for row in totals]
 
 
+def _union(intervals):
+    merged = []
+    for a, b in sorted(intervals):
+        if b <= a:
+            raise ValueError('empty or reversed event')
+        if merged and a <= merged[-1][1]:
+            merged[-1] = merged[-1][0], max(merged[-1][1], b)
+        else:
+            merged.append((a, b))
+    return merged
+
+
+def overlap(left, right):
+    """Measure intersection of two unions of half-open intervals."""
+    spans = _union(right)
+    j = total = 0
+    for a, b in _union(left):
+        while j < len(spans) and spans[j][1] <= a:
+            j += 1
+        while j < len(spans) and spans[j][0] < b:
+            x, y = spans[j]
+            total += min(b, y) - max(a, x)
+            if y > b:
+                break
+            j += 1
+    return total
+
+
+def dma_overlap_bounds(packets, busy, *, unit_bytes, ticks_per_unit):
+    """Bound DMA overlap from disjoint (first, end, bytes) envelopes.
+
+    The measured busy intervals and the transfer floor must share a clock.
+    Count slack independently in each envelope, without assuming DMA fills it.
+    """
+    if (type(unit_bytes) is not int or unit_bytes <= 0 or
+            type(ticks_per_unit) is not int or ticks_per_unit <= 0):
+        raise ValueError("invalid transfer geometry")
+    spans = _union(busy)
+    ends = [b for a, b in spans]
+    starts = [a for a, b in spans]
+    previous = low = high = 0
+    for a, b, size in sorted(packets):
+        if (any(type(v) is not int for v in (a, b, size)) or a < previous
+                or size <= 0 or size % unit_bytes):
+            raise ValueError("invalid or overlapping DMA envelopes")
+        minimum = size // unit_bytes * ticks_per_unit
+        if b - a < minimum:
+            raise ValueError("DMA envelope below transfer floor")
+        previous = b
+        inside = overlap([(a, b)], spans[bisect_right(ends, a):bisect_right(starts, b)])
+        low += max(0, minimum - (b - a - inside))
+        high += inside
+    return low, high
+
+
 def pi_windows(observations, completions, bounds):
     """Check a single PI engine after replay, using one ordered clock domain.
 
