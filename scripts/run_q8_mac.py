@@ -104,6 +104,7 @@ SOURCES = {
     "tinybrain_live_slots_log": "benchmarks/n64/tinybrain_staged_native/live_slots_receipt.py",
     "tinybrain_fixed_slots_log": "benchmarks/n64/tinybrain_staged_native/fixed_slots_receipt.py",
     "tinybrain_ahead_log": "benchmarks/n64/tinybrain_staged_native/ahead_receipt.py",
+    "tinybrain_down_ahead_log": "benchmarks/n64/tinybrain_staged_native/down_ahead_receipt.py",
     "tinybrain_live_resident_log": "benchmarks/n64/tinybrain_staged_native/live_resident_receipt.py",
     "tinybrain_live_cold_log": "benchmarks/n64/tinybrain_staged_native/live_cold_receipt.py",
     "tinybrain_compiled_resident_log": "benchmarks/n64/tinybrain_staged_native/compiled_resident_receipt.py",

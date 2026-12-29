@@ -367,6 +367,11 @@ RESIDENT_B10_TAGS = {
     "tinybrain-staged-resident-b10-frequency": "TBF0",
 }
 
+DOWN_AHEAD_TAGS = {
+    "tinybrain-down-active": "TBDH",
+    "tinybrain-down-serial": "TBDG",
+}
+
 STAGED_SERIES_TAGS = {
     "tinybrain-staged-three": "TBM3",
     "tinybrain-staged-resident": "TBRH",
@@ -377,6 +382,7 @@ STAGED_SERIES_TAGS = {
     "tinybrain-fixed-slots": "TBLF",
     "tinybrain-ahead-active": "TBAH",
     "tinybrain-ahead-serial": "TBAS",
+    **DOWN_AHEAD_TAGS,
     "tinybrain-compiled-resident": "TBLJ",
     "tinybrain-staged-resident-expert": "TBRX",
     "tinybrain-staged-resident-frequency": "TBRF",
@@ -687,7 +693,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
                                        "tinybrain-staged-resident-follow",
                                        "tinybrain-planned-resident",
                                        *RESIDENT_B10_TAGS)
-        ahead = fixture in ("tinybrain-ahead-active", "tinybrain-ahead-serial")
+        down_ahead = fixture in DOWN_AHEAD_TAGS
+        ahead = down_ahead or fixture in ("tinybrain-ahead-active", "tinybrain-ahead-serial")
         attention_residency = expert_residency or ahead or fixture in (
             "tinybrain-staged-resident-attention", "tinybrain-live-resident", "tinybrain-live-cold",
             "tinybrain-compiled-resident", "tinybrain-live-slots", "tinybrain-fixed-slots")
@@ -710,6 +717,9 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
                                   "tinybrain_staged_native/fixed_slots_receipt.py")
         if ahead:
             validate = _validator("tinybrain_ahead_log", "tinybrain_staged_native/ahead_receipt.py")
+            if down_ahead:
+                validate = _validator("tinybrain_down_ahead_log", "tinybrain_staged_native/down_ahead_receipt.py")
+                return validate(relevant, physical=physical, active=DOWN_AHEAD_TAGS[fixture] == "TBDH")
             return validate(relevant, physical=physical, active=fixture == "tinybrain-ahead-active")
         if fixture == "tinybrain-compiled-resident":
             validate = _validator("tinybrain_compiled_resident_log",
