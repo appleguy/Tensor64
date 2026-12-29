@@ -27,8 +27,9 @@ HAIDASS_COOL[HAIDASS_EARLY] = "off"
 MEMORY_CONTROLS = {f"haidass-32768-cool-{k}": k for k in ("bypass", "permuted")}
 HAIDASS_COOL.update({k: "on" for k in MEMORY_CONTROLS})
 HAIDASS_PAIR.update(HAIDASS_COOL)
-HAIDASS_STEADY = "haidass-32768-steady-off"
-HAIDASS_PAIR[HAIDASS_STEADY] = "off"
+HAIDASS_STEADY = {"haidass-32768-steady-off": "off", "haidass-32768-steady-bypass": "on"}
+HAIDASS_PAIR.update(HAIDASS_STEADY)
+MEMORY_CONTROLS["haidass-32768-steady-bypass"] = "bypass"
 MEMORY_CONTROLS["haidass-16384-bypass"] = "bypass"
 HAIDASS_PAIR["haidass-16384-bypass"] = "on"
 LEAN_LAYOUTS = {"haidass": ("haidass", 8, 8), "v6": ("plain", 12, 4),
@@ -279,7 +280,7 @@ def read_arm(name, source, rows, inputs):
             permutation = dict(seed=181218, rows=262144, fixed_points=0) if control == "permuted" else None
             if data.get("memory_control") != control or data.get("permutation") != permutation:
                 raise ValueError("Wrong Haidass memory control")
-            step = 32768 if name in HAIDASS_COOL or name == HAIDASS_STEADY else 16384
+            step = 32768 if name in HAIDASS_COOL or name in HAIDASS_STEADY else 16384
             common = {k: v for k, v in state.items() if k not in ("arm", "path", "pkm")}
             if name == HAIDASS_EARLY:
                 if common.pop("pkm_until", None) != 16384:

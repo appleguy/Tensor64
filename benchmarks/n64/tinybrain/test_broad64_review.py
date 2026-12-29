@@ -233,6 +233,19 @@ class Broad64Test(unittest.TestCase):
         self.assertEqual(read_arm("haidass-32768-steady-off", source, rows, inputs), result)
         with self.assertRaises(ValueError):
             read_arm("haidass-32768-cool-off", source, rows, inputs)
+        bypass = dict(raw, checkpoint=dict(steady, arm="on", pkm=True, path="on.pt"))
+        source.read_bytes.return_value = json.dumps(bypass).encode()
+        with self.assertRaises(ValueError):
+            read_arm("haidass-32768-steady-bypass", source, rows, inputs)
+        bypass["memory_control"] = "bypass"
+        source.read_bytes.return_value = json.dumps(bypass).encode()
+        self.assertEqual(read_arm("haidass-32768-steady-bypass", source, rows, inputs), result)
+        with self.assertRaises(ValueError):
+            read_arm("haidass-32768-cool-bypass", source, rows, inputs)
+        bypass["checkpoint"]["seed"] += 1
+        source.read_bytes.return_value = json.dumps(bypass).encode()
+        with self.assertRaises(ValueError):
+            read_arm("haidass-32768-steady-bypass", source, rows, inputs)
         for bad in (dict(pkm_until=16384), dict(cursor_after_32768=[8]), dict(train=list(reversed(range(256))))):
             source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(steady, **bad))).encode()
             with self.assertRaises(ValueError):
