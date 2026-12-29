@@ -3,13 +3,18 @@ import json
 from pathlib import Path
 import struct
 import subprocess
+import sys
 
+up = sys.argv[1:] == ["up"]
+if sys.argv[1:] and not up:
+    raise ValueError("unknown gate/up oracle")
+identity = ("54e6b1f74c22166aac69bbf134442ee1a336d2fe401b1beec9593be5c90f41af" if up else
+            "3fa4a83810c44d89cef73b3d54e7d0aaad56da1571ebe6facf8bee2fea76d01b")
 with Path("v8.bin").open("rb") as f:
-    f.seek(93324*512)
+    f.seek((104226 if up else 93324)*512)
     buf=f.read(28672)
 if (len(buf)!=28672 or any(buf[28416:]) or
-    subprocess.check_output(["zhash","-"],input=buf).split()[0]!=
-    b"3fa4a83810c44d89cef73b3d54e7d0aaad56da1571ebe6facf8bee2fea76d01b"):
+    subprocess.check_output(["zhash","-"],input=buf).split()[0].decode()!=identity):
     raise ValueError("unexpected publisher packet")
 
 
