@@ -9,6 +9,7 @@ from expert import dep
 from run import HERE, BASE, replace, donor
 
 HEAD = "--head" in sys.argv
+BOUND = "--bound" in sys.argv
 VALUE = "--value" in sys.argv
 DOWN = "--down" in sys.argv
 REACQUIRE = "--reacquire" in sys.argv
@@ -22,9 +23,10 @@ FANOUT = "--fanout" in sys.argv or REACQUIRE or PROFILE or ORDER or PAIRS
 SELECT = "--select" in sys.argv
 TRIM = "--trim" in sys.argv or SELECT
 CHAIN = "--expert" in sys.argv or TRIM
-if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT,LANDING))>1 or sum((PROFILE,REACQUIRE,ORDER,PAIRS))>1:
+if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT,LANDING,BOUND))>1 or sum((PROFILE,REACQUIRE,ORDER,PAIRS))>1:
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
+    ("TBLB","bound",64,0) if BOUND else
     ("TBGC","lease",16,16*28672) if LEASE else
     ("TBGL","landing",16,16*28672) if LANDING else
     ("TBGF","fold",16,16*28672) if FOLD else
@@ -217,6 +219,12 @@ def fixture(base, host):
         start=s.index(a)
         return s[start:s.index(b,start)]
 
+    if BOUND:
+        body = body.split("/* DEVICE */")[0] + (HERE/"bound.inc").read_text()
+        gate = linked_orders()
+        for name in ("v8_async_transport.h","v8_executor.h","v8_live_bind.h","v8_executor.c","v8_live_bind.c"):
+            code = original("7b6f171a25c991d8a448d43f5b64989b6dd5a384",name)
+            gate += "\n".join(line for line in code.splitlines() if not line.startswith('#include "v8_'))+"\n"
     if LANDING:
         src += "#define LEASE "+str(int(LEASE))+"\n"
         body = body.split("/* DEVICE */")[0] + (HERE/"landing.inc").read_text()
@@ -267,5 +275,5 @@ def fixture(base, host):
 
 if __name__ == "__main__":
     dep.fixture = fixture
-    {"build":lambda b:dep.build(b,swiglu=CHAIN),"ares":dep.ares,
+    {"build":lambda b:dep.build(b,swiglu=CHAIN,compute_only=BOUND),"ares":dep.ares,
      "guest":lambda b:print(fixture(b,False))}[sys.argv[1]](donor())

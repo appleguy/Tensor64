@@ -164,12 +164,13 @@ def gate_fixture(src, host):
     return "#define TB_PK_N64_CHECK\n"+common+body
 
 
-def build(base, *, swiglu=False):
+def build(base, *, swiglu=False, compute_only=False):
     base.mac("/Volumes/NVM/T64-build", "mkdir", "-p", BUILD+"/obj")
     base.mac(BUILD, "test", "!", "-e", NAME+".z64")
-    base.mac(BUILD, 'export TMPDIR="$PWD/obj"; clang -std=c11 -O2 -x c - -o obj/producer && '
-             f'./obj/producer >obj/packets.bin && test "$(wc -c <obj/packets.bin)" -eq {LENGTH} && '
-             'zhash obj/packets.bin', data=fixture(base, True))
+    if not compute_only:
+        base.mac(BUILD, 'export TMPDIR="$PWD/obj"; clang -std=c11 -O2 -x c - -o obj/producer && '
+                 f'./obj/producer >obj/packets.bin && test "$(wc -c <obj/packets.bin)" -eq {LENGTH} && '
+                 'zhash obj/packets.bin', data=fixture(base, True))
     rules = ((BASE/"Makefile").read_text().replace(BASE.name, NAME)
              .replace("T64 Packed Kernels", "T64 Packed Dependent"))
     rules = timed.replace(rules, NAME+".z64: obj/"+NAME+".elf\n", NAME+".z64: obj/"+NAME+""".elf
@@ -179,6 +180,9 @@ def build(base, *, swiglu=False):
 	$(N64_TOOL) $(N64_TOOLFLAGS) --toc --output $@ --align 256 $<.stripped --align 8 $<.sym --align 524288 obj/packets.bin
 	dd if=$@ bs=32 skip=16512 count=PACKET_BLOCKS 2>/dev/null | cmp obj/packets.bin -
 """)
+    if compute_only:
+        rules = rules.replace(" --align 524288 obj/packets.bin","")
+        rules = rules.replace("\tdd if=$@ bs=32 skip=16512 count=PACKET_BLOCKS 2>/dev/null | cmp obj/packets.bin -\n","")
     rules = rules.replace("PACKET_BLOCKS", str(LENGTH//32))
     if GATE:
         rules = rules.replace("T64 Packed Dependent", "T64 Packed Prepare" if PREPARE else "T64 Packed Gate")
