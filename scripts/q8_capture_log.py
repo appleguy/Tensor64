@@ -373,6 +373,7 @@ STAGED_SERIES_TAGS = {
     "tinybrain-staged-resident-attention": "TBRQ",
     "tinybrain-staged-resident-expert": "TBRX",
     "tinybrain-staged-resident-frequency": "TBRF",
+    "tinybrain-staged-resident-sigmoid": "TBRS",
     "tinybrain-staged-resident-follow": "TBRG",
     "tinybrain-planned-resident": "TBPR",
     **RESIDENT_B10_TAGS,
@@ -675,6 +676,7 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             validate = _validator("tinybrain_staged_three_log", "tinybrain_staged_native/three_receipt.py")
         expert_residency = fixture in ("tinybrain-staged-resident-expert",
                                        "tinybrain-staged-resident-frequency",
+                                       "tinybrain-staged-resident-sigmoid",
                                        "tinybrain-staged-resident-follow",
                                        "tinybrain-planned-resident",
                                        *RESIDENT_B10_TAGS)
@@ -688,9 +690,12 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             validate = _validator("tinybrain_staged_resident_expert_log",
                                   "tinybrain_staged_native/resident_expert_receipt.py")
         if fixture in ("tinybrain-staged-resident-frequency", "tinybrain-staged-resident-follow",
-                       "tinybrain-planned-resident"):
+                       "tinybrain-staged-resident-sigmoid", "tinybrain-planned-resident"):
             validate = _validator("tinybrain_staged_resident_frequency_log",
                                   "tinybrain_staged_native/resident_frequency_receipt.py")
+        if fixture == "tinybrain-staged-resident-sigmoid":
+            validate = _validator("tinybrain_staged_resident_sigmoid_log",
+                                  "tinybrain_staged_native/resident_sigmoid_receipt.py")
         if fixture == "tinybrain-staged-resident-follow":
             validate = _validator("tinybrain_staged_resident_follow_log",
                                   "tinybrain_staged_native/resident_follow_receipt.py")
