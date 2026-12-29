@@ -16,6 +16,15 @@ NEXT = ("a"*40, "c"*64, "a"*40, runner.BASE[3], "a"*40, runner.BASE[5])
 
 
 class Runner(unittest.TestCase):
+    def test_release_alert_failure_and_clear(self):
+        with patch.object(runner, 'ALERT_DIR', self.root), patch.dict(os.environ, SLURM_JOB_ID='123'):
+            runner.release_alert(True)
+            target = self.root / 't64-release-check-123.prom'
+            self.assertIn('t64_checkpoint_release_check_failed{slurm_job="123"} 1\n', target.read_text())
+            self.assertEqual(target.stat().st_mode & 0o777, 0o644)
+            runner.release_alert(False)
+            self.assertFalse(target.exists())
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory(dir=Path.cwd(), prefix="synthetic-t1-")
         self.addCleanup(directory.cleanup)

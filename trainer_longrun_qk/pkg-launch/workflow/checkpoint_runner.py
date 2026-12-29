@@ -19,6 +19,7 @@ BASE = (START, "923601ddc783a17ff6ea3d78026713643bfe6f10e2d4a42bd4e868f9d9b6e1cf
         START, "05367a9b33d7b11d573de7694b66abc797bdb1c529664215fba9c4afa5c8000f",
         START, "d157a8fbbf6ad327117b5a06adf0ef9dd455d533b5f2fc8fc2129abbfe9d10bd")
 ROOT = Path("/srv/wNVM/t64/t1-pretraining-primary-20261227")
+ALERT_DIR = Path('/home/tech/psu-prom')
 SSH = ["ssh", "-n", "-oBatchMode=yes", "-oConnectTimeout=5",
        "-oServerAliveInterval=10", "-oServerAliveCountMax=2"]
 
@@ -31,6 +32,26 @@ def validate(pins):
     return tuple(pins)
 
 
+def release_alert(failed):
+    """Report release-check health without interrupting the current trainer."""
+    job = os.environ.get('SLURM_JOB_ID', '')
+    if not job.isdecimal():
+        return
+    target = ALERT_DIR / f't64-release-check-{job}.prom'
+    temporary = target.with_suffix(f'.{os.getpid()}.tmp')
+    try:
+        if failed:
+            temporary.write_text('# HELP t64_checkpoint_release_check_failed Tensor64 checkpoint release check failed.\n'
+                                 '# TYPE t64_checkpoint_release_check_failed gauge\n'
+                                 f't64_checkpoint_release_check_failed{{slurm_job="{job}"}} 1\n')
+            temporary.chmod(0o644)
+            temporary.replace(target)
+        else:
+            target.unlink(missing_ok=True)
+    except OSError as exc:
+        print(f'T1 release alert unavailable: {type(exc).__name__}', file=sys.stderr)
+
+
 def latest(pins):
     validate(pins)
     try:
@@ -38,10 +59,12 @@ def latest(pins):
             [*SSH, "studio", "python3", "-B", f"{REPO}/{PKG}/workflow/checkpoint_release.py",
              "t1", "--current", pins[0]], timeout=18)
         candidate = validate(data.decode("ascii").split())
+        release_alert(False)
         if candidate[1::2] != pins[1::2] and candidate[0] != pins[0]:
             return candidate
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"T1 keeping {pins[0]} after {type(exc).__name__}", file=sys.stderr)
+        release_alert(True)
     return pins
 
 
