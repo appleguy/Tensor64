@@ -385,6 +385,7 @@ JOINT_FILL_TAGS = {
 JOINT_B10_TAGS = {
     "tinybrain-joint-b10-fixed": "TBJK",
     "tinybrain-joint-b10-early": "TBJZ",
+    "tinybrain-joint-b10-moved": "TBJM",
 }
 
 STAGED_SERIES_TAGS = {
@@ -762,7 +763,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             if joint_b10:
                 validate = _validator("tinybrain_joint_b10_log",
                                       "tinybrain_staged_native/joint_b10_receipt.py")
-                return validate(relevant, physical=physical, active=JOINT_B10_TAGS[fixture] == "TBJZ")
+                tag = JOINT_B10_TAGS[fixture]
+                return validate(relevant, physical=physical, active=tag == "TBJZ", moved=tag == "TBJM")
             return validate(relevant, physical=physical, active=JOINT_FILL_TAGS[fixture] == "TBJF")
         if ahead:
             validate = _validator("tinybrain_ahead_log", "tinybrain_staged_native/ahead_receipt.py")
