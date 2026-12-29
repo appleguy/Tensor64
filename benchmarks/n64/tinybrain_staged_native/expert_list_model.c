@@ -22,7 +22,7 @@
 #define C0_INTERRUPT_CART 1
 #define C0_STATUS() (irq)
 static unsigned sp_status=1,pi_status,irq=1,pi_irq=1,tuple=0x03071240;
-static unsigned epoch,tick,mode=0x5b00,cmd,a0,a1,lba,ring[64],head,tail,on;
+static unsigned epoch,tick,mode=0x5b00,cmd,a0,a1,lba,ring[256],head,tail,on;
 static unsigned staged[4],ordinary[2],used,issued,irq_count,delay,polls;
 static unsigned fault;
 static jmp_buf failed;
@@ -65,14 +65,15 @@ static uint32_t v8c_read(uint32_t a)
         if (tail && fault==1) return 0;
         if (tail && fault==2) return FC_ON|0x40000000|tail;
         if (tail && fault==3) epoch=1;
+        if (tail==68 && fault==7) return FC_ON|(63u<<16)|4;
         if (head!=tail && ++polls>delay) {
             polls=0;
-            staged[head&3]=ring[4*head+3];
+            staged[head&3]=ring[4*(head&63)+3];
             head++;
         }
-        return FC_ON|(head<<16)|tail|(head==tail?0:FC_BUSY);
+        return FC_ON|((head&63)<<16)|(tail&63)|(head==tail?0:FC_BUSY);
     }
-    if (a==FC_UP-4 && !on && fault==4 && used==16) return 1;
+    if (a==FC_UP-4 && !on && fault==4 && used==FC_JOBS) return 1;
     assert(a==V8C_CART-4 || a==V8C_CART+65536 || a==V8C_PAGE_B-4 ||
            a==V8C_PAGE_B+FC_BYTES || a==FC_GATE-4 || a==FC_GATE+2*FC_BYTES ||
            a==FC_UP+2*FC_BYTES);
@@ -85,21 +86,33 @@ static void v8c_write(uint32_t a,uint32_t v)
     if (a==V8C_LIST) {
         assert(mode==0x5b06);
         if (v) { assert(!on && v==0x5353); on=1; head=tail=polls=0; }
-        else { assert(on && head==16 && tail==16 && used==16); on=0; }
+        else { assert(on && head==FC_JOBS && tail==FC_JOBS && used==FC_JOBS); on=0; }
         return;
     }
-    if (a>=FC_RING && a<FC_RING+256) {
-        assert(on && !tail);
+    if (a>=FC_RING && a<FC_RING+1024) {
+        assert(on && head==tail && tail==used);
+#ifdef EL_WRAP
+        assert((a-FC_RING)/64==((tail&63)/4));
+        if (tail>=64 && (a&15)==12) {
+            assert(v!=ring[(a-FC_RING)/4]);
+            if (fault==8 && a==FC_RING+12) return; /* stale first source */
+        }
+#endif
         ring[(a-FC_RING)/4]=v;
         return;
     }
     if (a==FC_TAIL) {
-        assert(on && head==tail && tail==used && v==tail+4 && v<=16);
-        for (unsigned d=tail;d<v;d++) {
-            assert(ring[4*d]==((d&1)?0x375:0x1375));
-            assert(ring[4*d+1]==fc_cart(d)-0x10000000 && ring[4*d+2]==FC_BYTES);
+        assert(on && head==tail && tail==used && v==((tail+4)&63) && tail+4<=FC_JOBS);
+        for (unsigned d=tail;d<tail+4;d++) {
+            unsigned pos=4*(d&63);
+            bool hint=!(d&1);
+#ifdef EL_WRAP
+            hint=hint && continuation;
+#endif
+            assert(ring[pos]==(hint?0x1375:0x375));
+            assert(ring[pos+1]==fc_cart(d)-0x10000000 && ring[pos+2]==FC_BYTES);
         }
-        tail=v;
+        tail+=4;
         return;
     }
     assert(!on);
@@ -121,8 +134,10 @@ static void dma_read_raw_async(void *p,unsigned a,unsigned n)
     assert(tuple==V8C_PWD0 && !pi_status && n==FC_BYTES && mode==0x5b06);
     unsigned j=issued++,d=2*(j&1)+((j>>1)&1);
     assert(a==(on?fc_cart(d):v8c_page_source(j&1)));
-    assert((on?staged[d]:ordinary[j&1])==band_lba(j));
-    *(unsigned char *)p=(unsigned char)j;
+    unsigned source=on?staged[d]:ordinary[j&1];
+    if (fault==8 && j==64) assert(source==band_lba(0) && source!=band_lba(j));
+    else assert(source==band_lba(j));
+    *(unsigned char *)p=(unsigned char)(source==band_lba(j)?j:255);
     pi_status=fault==5?4:1;
 }
 bool tb_pk_prepare(struct tb_pk_input *p,enum tb_pk_format f,const float *v,unsigned n)
@@ -131,35 +146,40 @@ bool __real_tb_pk_project(struct tb_pk_sp *s,const struct tb_pk_input *v,
                           const void *data,size_t bytes,unsigned n,float *out)
 {
     assert(s==&sp && v==&prepared && n==64 && bytes==28416);
-    assert(*(const uint8_t *)data==used && out==output[used]);
+    bool stale=*(const uint8_t *)data!=used;
+    assert((!stale || (fault==8 && used==64)) && out==output[used]);
     if (flying) { ++irq_count; assert(tuple==V8C_PWD0 && issued==used+2); }
     else assert(tuple==V8C_BOOT && issued==used+1);
     used++;
     memset(out,0,n*sizeof(float));
+    if (stale) *out=1;
     return fault!=6;
 }
-bool __real_tb_pk_drain(struct tb_pk_sp *s) { return s==&sp && used==16 && !flying; }
+bool __real_tb_pk_drain(struct tb_pk_sp *s) { return s==&sp && used==FC_JOBS && !flying; }
 int main(int argc,char **argv)
 {
     assert(argc==3);
     delay=atoi(argv[1]); fault=atoi(argv[2]);
     int reason=setjmp(failed);
     if (reason) {
-        const int reasons[]={0,184,184,163,191,165,172};
-        assert(fault && reason==reasons[fault]);
+        const int reasons[]={0,184,184,163,191,165,172,184};
+        assert(fault && fault<8 && reason==reasons[fault]);
         assert(controller.active && !controller.quiesced && !irq && !pi_irq);
         return 0;
     }
     assert(!v8_image_c_begin(&controller));
-    for (unsigned i=fault?1:0;i<6;++i) {
+    for (unsigned i=fault?1:0;i<TRIALS;++i) {
         used=issued=irq_count=0;
-        assert(!trial(i) && !on && !flying && mode==0x5b00 && used==16 && issued==16);
-        assert(arms[i]==2 ? irq_count>=4 && irq_count<=12 : !irq_count);
+        unsigned errors=trial(i);
+        assert(!on && !flying && mode==0x5b00 && used==FC_JOBS && issued==FC_JOBS);
+        if (fault==8) { assert(errors==1 && !v8_image_c_finish(&controller)); return 0; }
+        assert(!errors);
+        assert(arms[i]==2 ? irq_count>=FC_JOBS/4 && irq_count<=3*FC_JOBS/4 : !irq_count);
         assert(!v8c_pages.owner && !fc.active);
         lists[i]=fc_stat[0];
         report(i);
     }
-    assert(!fault && controller.calls==96 && !v8_image_c_finish(&controller));
+    assert(!fault && controller.calls==FC_JOBS*TRIALS && !v8_image_c_finish(&controller));
     assert(irq && pi_irq && controller.quiesced);
 }
 

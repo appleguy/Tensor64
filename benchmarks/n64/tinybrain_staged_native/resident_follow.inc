@@ -19,6 +19,17 @@ static struct {
     bool active;
 } fc;
 
+#ifdef EL_WRAP
+enum { FC_JOBS=80 };
+static bool continuation;
+static unsigned fc_raw,fc_drained;
+/* Change all sixteen reused slots, preserving adjacent pairs. */
+static unsigned fc_packet(unsigned seq) { return (seq&15u)^(seq>=64 ? 4u : 0u); }
+#else
+enum { FC_JOBS=16 };
+static unsigned fc_packet(unsigned seq) { return seq; }
+#endif
+
 static unsigned fc_guard(unsigned i)
 {
     unsigned base=i<2 ? FC_GATE : FC_UP;
@@ -27,6 +38,14 @@ static unsigned fc_guard(unsigned i)
 static unsigned fc_cart(unsigned d)
 {
     return (d&2 ? FC_UP : FC_GATE)+(d&1)*FC_BYTES;
+}
+static void fc_write_desc(struct v8_image_c *c,unsigned d,bool hint)
+{
+    unsigned a=FC_RING+16*(d&63u);
+    v8c_poke(c,a,(55u<<4)|5u|(hint?0x1000u:0));
+    v8c_poke(c,a+4,fc_cart(d)-0x10000000);
+    v8c_poke(c,a+8,FC_BYTES);
+    v8c_poke(c,a+12,fc.lba[fc_packet(d)]);
 }
 static void fc_open(struct v8_image_c *c,struct fc_totals *m)
 {
@@ -48,15 +67,11 @@ static void fc_open(struct v8_image_c *c,struct fc_totals *m)
     if ((v8c_peek(c,V8C_MODE)>>16)!=0x5b06) v8c_retain(c,182);
     v8c_poke(c,V8C_LIST,0x5353);
     if (v8c_peek(c,V8C_LIST)!=FC_ON) v8c_retain(c,183);
-    for (unsigned d=0;d<16;d++) {
-        unsigned a=FC_RING+16*d;
-        v8c_poke(c,a,(55u<<4)|5u|((d&1)?0:0x1000u));
-        v8c_poke(c,a+4,fc_cart(d)-0x10000000);
-        v8c_poke(c,a+8,FC_BYTES);
-        v8c_poke(c,a+12,fc.lba[d]);
-    }
-    ++m->lists;
+#ifndef EL_WRAP
+    for (unsigned d=0;d<16;d++) fc_write_desc(c,d,!(d&1));
     m->hints+=8;
+#endif
+    ++m->lists;
 }
 
 /* HEAD is a completed prefix. BUSY can cover a different, later buffer.
@@ -66,27 +81,49 @@ static void fc_observe(struct v8_image_c *c, unsigned need, bool drain)
     unsigned t=v8c_clock();
     for (;;) {
         unsigned raw=v8c_peek(c,V8C_LIST), h=(raw>>16)&63;
-        if ((raw&0xf000003fu)!=(FC_ON|fc.tail) || h<fc.head || h>fc.tail ||
+#ifdef EL_WRAP
+        /* At most four jobs can be pending. A backward/stale HEAD therefore
+         * advances past our published tail and must never certify release. */
+        h=fc.head+((h-fc.head)&63u);
+        fc_raw=raw;
+#endif
+        unsigned tail=fc.tail&63u;
+        if ((raw&0xf000003fu)!=(FC_ON|tail) || h<fc.head || h>fc.tail ||
             v8c_clock()-t>TICKS_FROM_MS(1000)) v8c_retain(c,184);
         fc.head=h;
-        if (drain ? raw==(FC_ON|(fc.tail<<16)|fc.tail) : h>=need) return;
+        if (drain ? raw==(FC_ON|(tail<<16)|tail) : h>=need) return;
     }
 }
 static unsigned fc_read(struct v8_image_c *c,unsigned lba,uint32_t *selected)
 {
     struct fc_totals *m=fc_stat+rh.phase;
-    unsigned j=rx_next%28, d=(j&12)+2*(j&1)+((j>>1)&1);
+#ifdef EL_WRAP
+    unsigned j=rx_next;
+#else
+    unsigned j=rx_next%28;
+#endif
+    unsigned d=(j&~3u)+2*(j&1)+((j>>1)&1);
     if (!j) {
         unsigned t=v8c_clock();
         fc_open(c,m);
         m->setup+=v8c_clock()-t;
     }
-    if (!fc.active || j>=16 || j!=fc.next || fc.lba[d]!=lba) v8c_retain(c,185);
+    if (!fc.active || j>=FC_JOBS || j!=fc.next || fc.lba[fc_packet(d)]!=lba) v8c_retain(c,185);
     if (!(j&3)) {
         if (fc.tail!=j || fc.head!=j) v8c_retain(c,186);
         unsigned t=v8c_clock();
+#ifdef EL_WRAP
+        /* The caller has joined the previous quartet's last consumer. */
+        fc_observe(c,j,true);
+        fc_drained=fc_raw;
+        for (unsigned k=j;k<j+4;k++) {
+            bool hint=continuation && !(k&1);
+            fc_write_desc(c,k,hint);
+            m->hints+=hint;
+        }
+#endif
         fc.tail+=4;
-        v8c_poke(c,FC_TAIL,fc.tail);
+        v8c_poke(c,FC_TAIL,fc.tail&63u);
         m->publish+=v8c_clock()-t;
         m->posted+=4;
     }
@@ -99,8 +136,9 @@ static unsigned fc_read(struct v8_image_c *c,unsigned lba,uint32_t *selected)
 static void fc_close(struct v8_image_c *c,struct fc_totals *m)
 {
     unsigned t=v8c_clock();
-    if (fc.head!=16 || fc.tail!=16 || fc.next!=16 ||
-        v8c_peek(c,V8C_LIST)!=(FC_ON|(16u<<16)|16u)) v8c_retain(c,187);
+    unsigned final=FC_JOBS&63u;
+    if (fc.head!=FC_JOBS || fc.tail!=FC_JOBS || fc.next!=FC_JOBS ||
+        v8c_peek(c,V8C_LIST)!=(FC_ON|(final<<16)|final)) v8c_retain(c,187);
     m->joined+=fc.head;
     unsigned stop=v8c_clock();
     v8c_poke(c,V8C_LIST,0);

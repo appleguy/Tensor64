@@ -23,14 +23,15 @@ def oracle():
     return ",".join(f"0x{int(w,16):08x}u" for w in words)
 
 
-def program():
+def program(wrap=False):
     entries=manifest_entries(build.EXTRA["v8_lookup_generated.h"])
     for r,base in ((5,93324),(6,104226)):
         for i in range(8):
             if entries[1<<24 | r<<20 | 2<<12 | i*64]!=(base+56*i,28416,28672,768,64,1):
                 raise ValueError("expert LBA or packet geometry changed")
-    aux=(build.HERE/"resident_follow_aux.inc").read_text().replace("54425247","5442454c")
-    return (build.source(build.HERE/"expert_list.inc")
+    aux=(build.HERE/"resident_follow_aux.inc").read_text().replace(
+        "54425247","54425738" if wrap else "5442454c")
+    return ("#define EL_WRAP\n" if wrap else "") + (build.source(build.HERE/"expert_list.inc")
             .replace("EL_STARTUP",aux).replace("EL_EXPECTED",oracle())
             .replace("EL_MAP",expert_map()))
 
@@ -38,16 +39,19 @@ def program():
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action",choices=("build","ares"))
-    parser.add_argument("--output",type=Path,default=Path(OUT))
+    parser.add_argument("--wrap",action="store_true",help="two 80-job LIST sessions across slot 63")
+    parser.add_argument("--output",type=Path)
     args=parser.parse_args()
+    if args.output is None:
+        args.output=Path(OUT.replace("-list-","-wrap-") if args.wrap else OUT)
     if args.output.parent!=Path(OUT).parent:
         parser.error("use a fresh SDK output directory")
     configure()
     build.MAC=str(args.output)
-    build.NAME=TARGET
+    build.NAME="tinybrain_expert_wrap" if args.wrap else TARGET
     for name in ("v8_image_c.h","v8_image_c_ahead.h","v8_image_c_pages.h"):
         build.EXTRA[name]=(build.CORE/name).read_text()
-    source=program()
+    source=program(args.wrap)
     if args.action=="ares":
         # Physical guests never probe ISViewer. Ares has no USB log.
         build.MAC+="-ares"
@@ -59,7 +63,7 @@ def main():
         return data
     build.build(mixed=True,adapt=adapt)
     if args.action=="ares":
-        build.ares("TBEL")
+        build.ares("TBW8" if args.wrap else "TBEL")
 
 
 if __name__=="__main__":

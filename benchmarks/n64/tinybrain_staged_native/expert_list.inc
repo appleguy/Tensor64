@@ -10,9 +10,15 @@
 #include "../tinybrain_packed_kernels/packed_kernels.h"
 #include "v8_image_c.h"
 #endif
+#ifdef EL_WRAP
+#define TAG "TBW8"
+#define TARGET "tinybrain_expert_wrap"
+#define BUILD "tbw829"
+#else
 #define TAG "TBEL"
 #define TARGET "tinybrain_expert_list"
 #define BUILD "tbel29"
+#endif
 static struct v8_image_c controller;
 static bool flying;
 static inline bool v8c_hp_pending(void) { return flying; }
@@ -30,23 +36,31 @@ static _Alignas(64) struct el_buffer {
     uint8_t data[FC_BYTES];
     unsigned hi[16];
 } landing[2];
-static _Alignas(64) float vector_in[768], output[16][64];
+static _Alignas(64) float vector_in[768], output[FC_JOBS][64];
 static struct tb_pk_input prepared;
 static struct tb_pk_sp sp;
+#ifdef EL_WRAP
+static const unsigned arms[]={2,2};
+#else
 static const unsigned arms[]={0,1,2,2,1,0};
+#endif
+enum { TRIALS=sizeof arms/sizeof *arms };
 struct el_band {
     unsigned start,ready,post,clean,issue,claim,idle,restored,enter,leave;
     unsigned head,slot,early,busy;
+#ifdef EL_WRAP
+    unsigned raw,drained;
+#endif
 };
 static struct el_run {
-    struct el_band band[16];
+    struct el_band band[FC_JOBS];
     unsigned setup,drain,wall,checked,bad;
-} runs[6];
+} runs[TRIALS];
 static unsigned origin;
 static unsigned now(void) { return v8c_clock()-origin; }
 static unsigned band_lba(unsigned j)
 {
-    return rx_map[1].lba[j&1]+(16+j/2)*56;
+    return rx_map[1].lba[j&1]+(16+fc_packet(j)/2)*56;
 }
 static unsigned key(unsigned j) { return 0x01010200u+j; }
 static bool joined(void)
@@ -85,6 +99,10 @@ static void launch(struct el_run *r,unsigned arm,unsigned j,bool early)
     else {
         fc_observe(c,fc.head,false);
         p->head=fc.head;
+#ifdef EL_WRAP
+        p->raw=fc_raw;
+        p->drained=fc_drained;
+#endif
     }
     if (v8c_peek(c,V8C_MODE)>>16!=0x5b06 || c->epoch!=sc64aux_pi_reset_count())
         v8c_retain(c,163);
@@ -137,6 +155,9 @@ static unsigned trial(unsigned i)
     struct v8_image_c *c=&controller;
     struct el_run *r=&runs[i];
     unsigned arm=arms[i];
+#ifdef EL_WRAP
+    continuation=i==1;
+#endif
     rh.phase=0;
     memset(&fc_stat[0],0,sizeof fc_stat[0]);
     memset(landing,0xa5,sizeof landing);
@@ -148,14 +169,14 @@ static unsigned trial(unsigned i)
         v8c_pages_submit(c,key(0),band_lba(0),56,0);
     }
     r->setup=now();
-    for (unsigned j=0;j<16;++j) {
+    for (unsigned j=0;j<FC_JOBS;++j) {
         struct el_band *p=&r->band[j];
         if (!flying) launch(r,arm,j,false);
         claim(r,arm,j);
         /* Keep the quartet through the final fold. Avoid blocking a
          * ready consumer on an unreleased successor. Test both arms. */
         if (arm && (j&3)!=3) {
-            unsigned n=j+1,d=(n&12)+2*(n&1)+((n>>1)&1);
+            unsigned n=j+1,d=(n&~3u)+2*(n&1)+((n>>1)&1);
             fc_observe(c,fc.head,false);
             if (arm==2 && fc.head>=d+1) launch(r,arm,n,true);
         }
@@ -174,17 +195,17 @@ static unsigned trial(unsigned i)
     for (unsigned j=0;j<2;j++) for (unsigned k=0;k<16;k++)
         if (landing[j].lo[k]!=0xa5a5a5a5u || landing[j].hi[k]!=0xa5a5a5a5u)
             v8c_retain(c,174);
-    for (unsigned j=0;j<16;j++) for (unsigned k=0;k<64;k++) {
+    for (unsigned j=0;j<FC_JOBS;j++) for (unsigned k=0;k<64;k++) {
         unsigned word;
         memcpy(&word,&output[j][k],4);
-        r->bad+=word!=expected[64*j+k];
+        r->bad+=word!=expected[64*fc_packet(j)+k];
     }
     r->checked=now();
     return r->bad;
 }
 
 EL_STARTUP
-static struct fc_totals lists[6];
+static struct fc_totals lists[TRIALS];
 static void report(unsigned i)
 {
     struct el_run *r=&runs[i];
@@ -194,8 +215,13 @@ static void report(unsigned i)
     debugf(TAG ",LIST,i=%u,posted=%u,joined=%u,hints=%u,closed=%u,setup=%u,publish=%u,wait=%u,off=%u,settle=%u,close=%u\n",
            i,m->posted,m->joined,m->hints,m->closed,(unsigned)m->setup,(unsigned)m->publish,
            (unsigned)m->wait,(unsigned)m->off,(unsigned)m->settle,(unsigned)m->close);
-    for (unsigned j=0;j<16;j++) {
+    for (unsigned j=0;j<FC_JOBS;j++) {
         struct el_band *p=&r->band[j];
+#ifdef EL_WRAP
+        unsigned d=(j&~3u)+2*(j&1)+((j>>1)&1);
+        debugf(TAG ",RING,i=%u,j=%u,seq=%u,slot=%u,raw=%u,drained=%u,post=%u\n",
+               i,j,d,d&63u,p->raw,p->drained,((j&~3u)+4)&63u);
+#endif
         debugf(TAG ",BAND,i=%u,j=%u,lba=%u,slot=%u,early=%u,head=%u,busy=%u,start=%u,ready=%u,post=%u,clean=%u,issue=%u,claim=%u,idle=%u,restored=%u,enter=%u,leave=%u\n",
                i,j,band_lba(j),p->slot,p->early,p->head,p->busy,p->start,p->ready,p->post,
                p->clean,p->issue,p->claim,p->idle,p->restored,p->enter,p->leave);
@@ -217,7 +243,7 @@ int main(void)
     for (unsigned i=0;i<768;i++) vector_in[i]=i%256 ? (int)((73*i+19)%253)-126 : -127;
     unsigned begin=v8c_clock(),bad=v8_image_c_begin(c)!=0;
     unsigned setup=v8c_clock()-begin;
-    for (unsigned i=0;!bad && i<6;i++) {
+    for (unsigned i=0;!bad && i<TRIALS;i++) {
         bad=trial(i);
         lists[i]=fc_stat[0];
     }
@@ -232,11 +258,12 @@ int main(void)
         debugf(TAG ",MEDIA,build=" BUILD ",lba=%u,flags=%u,c1=%u,init=%u,after=%u,setup=%u,finish=%u,total=%u\n",
                V8C_PACKED_FIRST,(unsigned)c->flags,(unsigned)c->cfg_before,(unsigned)c->cfg_init,
                (unsigned)c->cfg_end,setup,end-finish,end-begin);
-        for (unsigned i=0;i<6;i++) report(i);
+        for (unsigned i=0;i<TRIALS;i++) report(i);
         debugf(TAG ",STATE,calls=%u,stages=%u,arms=%u,restores=%u,sectors=%u,boot=%u,aux=1\n",
                (unsigned)c->calls,(unsigned)c->stages,(unsigned)c->armed,(unsigned)c->restored,
                (unsigned)c->sectors,(unsigned)v8c_tuple());
-        debugf(TAG ",END,runs=6,words=6144,bad=0,drain=1,release=1\n");
+        debugf(TAG ",END,runs=%u,words=%u,bad=0,drain=1,release=1\n",
+               (unsigned)TRIALS,(unsigned)(TRIALS*FC_JOBS*64));
     }
     t64_status_idle(NULL,TARGET,BUILD,bad?"FAILED":"DONE");
     for (;;) { sc64aux_poll(); wait_ms(1); }
