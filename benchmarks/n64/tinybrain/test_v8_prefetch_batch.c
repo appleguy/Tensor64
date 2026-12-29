@@ -1,5 +1,6 @@
-/* cc -std=c11 test_v8_prefetch_batch.c v8_executor.c v8_prefetch.c v8_async_transport.c */
+/* cc -std=c11 test_v8_prefetch_batch.c v8_live_bind.c v8_executor.c v8_prefetch.c v8_async_transport.c */
 #include "v8_prefetch_batch.h"
+#include "v8_live_bind.h"
 #ifdef NDEBUG
 #error "This test requires assertions"
 #endif
@@ -132,6 +133,25 @@ int main(void)
         prev += 2;
     }
     const struct v8x_plan plan = {batch,1,prev,1,2,4};
+    /* Carry only the solver's permutation into a different live routing.
+       The serial binder must rebuild membership, IDs and extents. */
+    static struct v8x_storage storage;
+    struct v8x_template order;
+    struct v8x_plan bound;
+    const struct v8x_first_ids first = {1,1,1,1};
+    const struct v8x_grant serial = {ram,NULL,1,0,64*PAD,false};
+    const struct v8a_route changed[] = {{1,{3,0,2,1}}, {1,{1,2,3,0}}};
+    const struct v8x_live now = {changed,ids,2,17};
+    assert(v8x_extract_template(&plan,&order) == V8X_OK);
+    assert(v8x_bind_live(&bound,&storage,&order,&now,&grant,0,first,&cb,NULL) == V8X_GRANT);
+    assert(v8x_bind_live(&bound,&storage,&order,&now,&serial,0,first,&cb,NULL) == V8X_OK);
+    assert(v8x_validate(&bound,&now,&serial,&cb,NULL) == V8X_OK);
+    assert(bound.batches[0].consumers[0].rank == 1 && bound.batches[0].consumers[1].rank == 3);
+    assert(bound.batches[0].ops[1].role == V8A_UP && bound.batches[0].ops[1].request_id == 9);
+    assert(bound.batches[0].ops[1].image_offset == 8*PAD && reads == 0);
+    const struct v8x_live stale = {routes,ids,2,17};
+    assert(v8x_execute(&bound,&stale,&serial,&cb,NULL) == V8X_ROUTE && reads == 0);
+
     assert(v8a_init(&io,&ops,NULL,64*SECTORS,cart,2,ram,2));
     consumer[3][1].rank = 1;
     assert(v8x_execute(&plan,&live,&grant,&cb,NULL) == V8X_ROUTE && reads == 0);
