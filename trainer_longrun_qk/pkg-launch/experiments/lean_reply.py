@@ -1,6 +1,7 @@
 """One answer-only pass on screened short English turns from a lean checkpoint."""
 import argparse
 from dataclasses import replace
+from functools import partial
 import json
 import math
 from pathlib import Path
@@ -19,6 +20,7 @@ LEAN_COOL = "87f74e5e09bbb157173d7bdaf2e4ab07b95dc5516ec9706a2780001739eb3208"
 BATCH = 8
 SEED = 181218
 PEAK_LR = 0.00016
+PROFILES = {"early4": (4, 4, 2, 2), "late4": (2, 2, 4, 4)}
 
 
 def fd(n):
@@ -183,6 +185,55 @@ def parent_identity(lean, state, cfg, host, arm, report, reference, prior_result
                               prior_result.read_bytes(), checked, **options)
 
 
+def install_profile(net, profile):
+    widths = PROFILES[profile]
+    for block, width in zip(net.core, widths, strict=True):
+        block.top = width
+    # The same physical blocks run in order on each of the two passes.
+    return list(widths) * 2
+
+
+@torch.no_grad()
+def evaluate_profile(pilot, net, held, layer_fanout):
+    """Use the pinned held loss and count actual dispatches on both passes."""
+    net.eval()
+    length = 128
+    rows = 1024 // length
+    x, y, reset = pilot.windows(held, length)
+    loads = [[0] * len(block.experts) for _ in range(2) for block in net.core]
+    visits = [0] * len(net.core)
+    handles = []
+
+    def begin(_module, _inputs, block_id):
+        visits[block_id] += 1
+
+    def count(_module, inputs, block_id, expert_id):
+        layer = (visits[block_id] - 1) % 2 * len(net.core) + block_id
+        loads[layer][expert_id] += inputs[0].shape[0]
+
+    try:
+        for i, block in enumerate(net.core):
+            handles.append(block.register_forward_pre_hook(partial(begin, block_id=i)))
+            for j, expert in enumerate(block.experts):
+                handles.append(expert.register_forward_pre_hook(partial(count, block_id=i, expert_id=j)))
+        if x.shape[0] % (rows * len(pilot.DOMAINS)):
+            raise ValueError("Domain counts must align to whole evaluations")
+        ce = [pilot.loss(net, batch)[0] for batch in
+              zip(x.split(rows), y.split(rows), reset.split(rows), strict=True)]
+    finally:
+        for handle in handles:
+            handle.remove()
+        net.train()
+    if any(sum(layer) != width * x.numel()
+           for layer, width in zip(loads, layer_fanout, strict=True)):
+        raise RuntimeError("Incomplete route counts")
+    by_domain = torch.stack(ce).reshape(len(pilot.DOMAINS), -1).mean(1)
+    return dict(context=length, targets=x.numel(), ce=by_domain.mean().item(),
+                by_domain=dict(zip(pilot.DOMAINS, by_domain.tolist())), routes=loads,
+                active=sum(n > 0 for layer in loads for n in layer),
+                min_hits=min(map(min, loads)), max_hits=max(map(max, loads)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", required=True, choices=("flux", "wrx80"))
@@ -194,6 +245,8 @@ def main():
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--fanout", type=int, choices=(2, 3),
                         help="Use this expert fanout for Flux 12/4 short QA2 from step 16384")
+    parser.add_argument("--profile", choices=PROFILES,
+                        help="Use wider routing in the first or last two shared core blocks")
     parser.add_argument("--cool", action="store_true",
                         help="Require the Flux 12/4 parent cooled linearly to zero at 32768")
     mode = parser.add_mutually_exclusive_group()
@@ -202,6 +255,8 @@ def main():
     mode.add_argument("--uniform", action="store_true",
                       help="Sample 2596 complete turns without replacement at the short update budget")
     args = parser.parse_args()
+    if args.profile is not None and args.fanout != 3:
+        parser.error("--profile requires --fanout 3")
     if args.fanout is not None and (
         (args.host, args.arm) != ("flux", "h12kv4")
         or args.prior_result is not None or not args.short
@@ -250,6 +305,8 @@ def main():
         net = scorer.model_for_scoring(ref, cfg, False)
     net.load_state_dict(state["model"], strict=True, assign=args.preflight)
     net.head.weight = net.embed.weight
+    if args.profile is not None:
+        recipe.update(profile=args.profile, layer_fanout=install_profile(net, args.profile))
     del state
     metadata = dict(host=args.host, arm=args.arm, parent=str(args.checkpoint),
                     parent_result=digest(report), parent_step=step, adaptation=recipe)
@@ -268,7 +325,8 @@ def main():
     torch.save(dict(model=net.state_dict(), optimizer=optimizer.state_dict(),
                     parent_identity=identity, **metadata), child)
     del optimizer
-    held_scores = pilot.evaluate(net, held.cuda(), 128, cfg.top)
+    held_scores = (pilot.evaluate(net, held.cuda(), 128, cfg.top) if args.profile is None else
+                   evaluate_profile(pilot, net, held.cuda(), recipe["layer_fanout"]))
     net.eval()
     write(args.root / "result.json", dict(**metadata, held=held_scores, **timing))
     start = time.monotonic()
