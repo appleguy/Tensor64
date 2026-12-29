@@ -24,7 +24,7 @@ ARMS = {
     15872: ("span2048",),
 }
 ARC_TASKS = ("arc_easy", "arc_challenge")
-SHORT_ARMS = ("short", "short-kd")
+QA2_ARMS = ("short", "short-kd", "uniform", "uniform-kd")
 CHAT_PARENT = MIX_PARENTS[12288][:2]
 
 
@@ -69,9 +69,9 @@ def child_path(args):
         return None
     if getattr(args, "branch", None) == "wiki8":
         raise ValueError("Wiki8 is a base checkpoint without a bound reply child")
-    if arm in SHORT_ARMS:
+    if arm in QA2_ARMS:
         if args.step != 12288 or any(v is not None for v in (plan, pair_pin, clean_pin, quarter_pin)):
-            raise ValueError("Short QA2 scoring requires the 12288 parent without chat inputs")
+            raise ValueError("QA2 scoring requires the 12288 parent without chat inputs")
         return child
     if not paired_endpoint(args.step, arm, pair_pin) or (arm in CHAT_ARMS and pair_pin != CHAT_ARC_PAIRING):
         raise ValueError("Use the verified 12288 parent or 13824/15872 matched QA2 with the exact reply input pin")
@@ -183,7 +183,7 @@ def main(engine=None):
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--tasks", nargs="+", choices=PANELS)
     parser.add_argument("--child", type=Path, help="Adapted reply.pt. --checkpoint remains the parent")
-    parser.add_argument("--reply-arm", choices=(*REPLY_PLANS, *SHORT_ARMS))
+    parser.add_argument("--reply-arm", choices=(*REPLY_PLANS, *QA2_ARMS))
     parser.add_argument("--reply-input", choices=dict.fromkeys(REPLY_PLANS.values()))
     parser.add_argument("--reply-input-pin")
     parser.add_argument("--clean-stream-pin")

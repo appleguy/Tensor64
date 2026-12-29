@@ -6,9 +6,9 @@ import subprocess
 PINS = {
     "native_lm_eval": "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6",
     "t1_arc_free": "2e313a62d9e4eb7b38d616407f10e49a93a03f4f228441acc37bc0d22896344d",
-    "t1_likelihood": "e907f73820a35784eb8b3309ea36c6b524d6ac348632bc7ca34b09d8bed7ca51",
+    "t1_likelihood": "e7d34dd220da25ecb4090baac871d9821e19feeb06a24c598b178312c9a6a99b",
     "v6_throughput": "05367a9b33d7b11d573de7694b66abc797bdb1c529664215fba9c4afa5c8000f",
-    "test_t1_likelihood": "b3154e05357072328fabfd02dbb24900eaac06a861be43e6850b4887ad3040b2",
+    "test_t1_likelihood": "60060f03e7a139af6228f87334b2a3e1091740198c23ab3e6d5675e631db9016",
 }
 
 BOOT = """
