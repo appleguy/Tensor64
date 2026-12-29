@@ -122,7 +122,10 @@ def checkpoints(args, loader, device):
     if args.uniform_reply:
         parent, step = {1289: (1181, 16384), 1290: (1194, 32768)}[args.uniform_reply]
         job = parent if args.preflight else args.uniform_reply
-        net, identity = loader.load(job, device=device)
+        if job == 1181:
+            net, identity = loader.load(job, device=device, uniform_parent=True)
+        else:
+            net, identity = loader.load(job, device=device)
         if (identity["job"] != job or identity["step"] != step
                 or identity.get("reply_updates") != (None if args.preflight else 325)):
             raise ValueError("Wrong uniform checkpoint or update count")
