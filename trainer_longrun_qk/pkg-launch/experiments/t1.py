@@ -49,10 +49,18 @@ PARENT_SOURCE = "761e90c7738586013643c9ed0b53014cbd459ae4a793de750e5a3fd92587c33
 STEP_17_BATCH = "b3bed82ed0a7907ef2928e316bdd2f602fc89d2746981f3c2ad0d3d3cc98e44f"
 
 
-def lr(step):
+ARC32 = "ab4b021a68b44cefc1e5b8afe81dd9c0deb3fbad408fdb3bc7c6ac5f5befea30"
+BRANCH_START, BRANCH_END = 8192, 10240
+
+
+def lr(step, branch=None):
     """Approximate the long WSD curve. A short stage never changes the horizon."""
     if not 1 <= step <= RECIPE["horizon"]:
         raise ValueError(step)
+    if branch == "cool":
+        if not BRANCH_START <= step <= BRANCH_END:
+            raise ValueError(step)
+        return RECIPE["peak"] * (BRANCH_END - step) / (BRANCH_END - BRANCH_START)
     tail = (RECIPE["horizon"] - step) / RECIPE["decay"]
     return RECIPE["peak"] * min(1., step / RECIPE["warmup"], tail)
 
@@ -323,15 +331,15 @@ def backward_batch(model, batch, micro, layer_aux, compare=False):
     return stats, rec
 
 
-def train_step(model, opt, batch, step, *, layer_aux=False, micro=MICRO):
+def train_step(model, opt, batch, step, *, layer_aux=False, micro=MICRO, branch=None):
     opt.zero_grad(set_to_none=True)
     for group in opt.param_groups:
-        group["lr"] = lr(step)
+        group["lr"] = lr(step, branch)
     compare = layer_aux and step == LAYER_RECIPE["fork_step"] + 1 and micro == MICRO
     stats, rec = backward_batch(model, batch, micro, layer_aux, compare)
     norm = torch.nn.utils.clip_grad_norm_(model.parameters(), RECIPE["clip"], error_if_nonfinite=True)
     opt.step()
-    rec.update(step=step, lr=lr(step), loss=stats[0].item(), aux=stats[1].item(), grad_norm=norm.item(),
+    rec.update(step=step, lr=lr(step, branch), loss=stats[0].item(), aux=stats[1].item(), grad_norm=norm.item(),
                physical_micro=micro, targets=batch[0].numel(), targets_seen=step * batch[0].numel())
     return rec
 
@@ -491,6 +499,75 @@ def check_release(step, stop):
     return result.stdout == b"upgrade"
 
 
+def branch_recipe(config, branch, start, stop, fork):
+    """Both schedules inherit the same saved AdamW moments and next document."""
+    if (branch not in ("steady", "cool") or not BRANCH_START <= start < stop <= BRANCH_END
+            or fork != (start == BRANCH_START)):
+        raise ValueError("Invalid T1 schedule interval")
+    base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
+    recipe = dict(base, study=f"t1.compass.{branch}", branch=branch,
+                  schedule_start=BRANCH_START, schedule_end=BRANCH_END,
+                  schedule="linear-to-zero" if branch == "cool" else "constant")
+    if config["recipe"] != (base if fork else recipe):
+        raise ValueError("Wrong T1 schedule parent")
+    return recipe, config["recipe"]
+
+
+@torch.inference_mode()
+def free_answers(model, tokenizer, rows, step, backend):
+    """Match the batch-16 option-free first-line protocol without importing lm-eval."""
+    model.set_attn_implementation("sdpa")
+    model.eval()
+    records = []
+    try:
+        for start in range(0, len(rows), 16):
+            live = []
+            for row in rows[start:start+16]:
+                prompt = "Question: " + row["question"] + "\nAnswer:"
+                prefix = tokenizer.encode(prompt, add_special_tokens=False).ids
+                if not 0 < len(prefix) < 128:
+                    raise ValueError(row["id"])
+                answer = dict(text="", tokens=[], stop=None, reason="cap")
+                records.append(dict(id=row["id"], prompt_ids=prefix, answer=answer))
+                live.append((list(prefix), answer))
+            while live:
+                ids = torch.zeros((len(live), max(len(x) for x, _ in live)),
+                                  dtype=torch.long, device=model.device)
+                for i, (seq, _) in enumerate(live):
+                    ids[i, :len(seq)] = torch.as_tensor(seq, device=model.device)
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    logits = model(ids, use_cache=False).logits
+                choices = logits[range(len(live)), [len(x)-1 for x, _ in live]].argmax(-1).tolist()
+                del logits
+                pending = []
+                for (seq, answer), token in zip(live, choices, strict=True):
+                    if token == 1:
+                        answer.update(stop=token, reason="eos")
+                        continue
+                    text = tokenizer.decode(answer["tokens"] + [token], skip_special_tokens=False)
+                    lf = text.find("\n", len(text) - len(text.lstrip()))
+                    answer["text"] = text if lf < 0 else text[:lf]
+                    if lf >= 0:
+                        answer.update(stop=token, reason="lf")
+                        continue
+                    answer["tokens"].append(token)
+                    seq.append(token)
+                    if len(seq) < 128:
+                        pending.append((seq, answer))
+                live = pending
+    finally:
+        model.train()
+        model.set_attn_implementation(backend.NAME)
+    for row in records:
+        answer = row["answer"]
+        row.update(generated=len(answer["tokens"]) + int(answer["stop"] is not None),
+                   capped=answer["reason"] == "cap")
+    counts = dict(n=len(records), generated=sum(r["generated"] for r in records),
+                  capped=sum(r["capped"] for r in records),
+                  blank=sum(not r["answer"]["text"].strip() for r in records))
+    return dict(step=step, panel=ARC32, context=128, batch=16, records=records, counts=counts)
+
+
 def run(args):
     root, start, stop = args.root, args.resume, args.until
     if not 0 <= start < stop <= RECIPE["horizon"]:
@@ -504,7 +581,10 @@ def run(args):
         if args.layer_aux:
             raise ValueError("The selected checkpoint determines the balance loss")
         config = json.loads(((parent or root) / "config.json").read_text())
-        recipe, previous = continuation_recipe(config, mix, start, parent is not None)
+        if args.branch:
+            recipe, previous = branch_recipe(config, args.branch, start, stop, parent is not None)
+        else:
+            recipe, previous = continuation_recipe(config, mix, start, parent is not None)
     else:
         recipe = LAYER_RECIPE if args.layer_aux else RECIPE
         previous = RECIPE if parent else recipe
@@ -514,7 +594,11 @@ def run(args):
             raise ValueError("Layer comparison needs --parent-root for step 16")
     layer_aux = recipe.get("aux_scope") == "mean-of-layers"
     backend = varlen_backend(args.varlen) if args.varlen else None
-    if backend and (not start or parent or mix != "compass" or not layer_aux):
+    if args.branch:
+        if not backend or mix != "compass" or not args.review:
+            raise ValueError("T1 branches require packed Compass and the ARC32 panel")
+        review = json.loads(checked(args.review, ARC32))
+    if backend and (not start or (parent and not args.branch) or mix != "compass" or not layer_aux):
         raise ValueError("--varlen resumes the layer-balanced Compass training run in place")
     root.mkdir(parents=True, exist_ok=True)
     trace = root / f"steps-{start:06d}-{stop:06d}.jsonl"
@@ -594,6 +678,9 @@ def run(args):
             micro = json.loads((root / "micro.json").read_text())["selected"]
             if args.micro_from and json.loads(args.micro_from.read_text())["selected"] != micro:
                 raise ValueError("The two continuations require the same grouping")
+        elif args.branch:
+            micro = json.loads((parent / "micro.json").read_text())["selected"]
+            metric_file(root, "micro.json", dict(selected=micro, linked=str(parent / "micro.json")))
         elif args.profile_micro:
             preview, _ = pending.result()
             initial = batch_digest(preview)
@@ -624,7 +711,7 @@ def run(args):
                     pending = pool.submit(stream.batch, step + 1)
                 net, inputs = prepare_batch(model, batch, "cuda", micro, backend)
                 ready = time.perf_counter()
-                rec = train_step(net, opt, inputs, step, layer_aux=layer_aux, micro=micro)
+                rec = train_step(net, opt, inputs, step, layer_aux=layer_aux, micro=micro, branch=args.branch)
                 if backend:
                     if net.used != len(net.plans):
                         raise RuntimeError("Unused packed attention layouts")
@@ -647,6 +734,10 @@ def run(args):
                     following = batch_digest(pending.result()[0]) if lookahead else None
                     save(root, model, opt, step, cursor, now, first, following, recipe=recipe, backend=backend)
                 metric_file(root, f"held-{step:06d}.json", now)
+                if args.branch:
+                    answers = free_answers(model, text.pyra, review, step, backend)
+                    metric_file(root, f"arc-{step:06d}.json", answers)
+                    print("ARC32", step, answers["counts"], flush=True)
                 print(f"T1 {step} CE {now['ce']:.6f}, active {now['active']}, "
                       f"held and save {time.perf_counter() - end:.2f}s", flush=True)
                 if check_release(step, stop):
@@ -662,6 +753,8 @@ if __name__ == "__main__":
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--until", type=int, required=True)
     parser.add_argument("--resume", type=int, default=0)
+    parser.add_argument("--branch", choices=("steady", "cool"))
+    parser.add_argument("--review", type=Path)
     parser.add_argument("--layer-aux", action="store_true")
     parser.add_argument("--parent-root", type=Path)
     parser.add_argument("--source-mix", choices=("compass", "wiki16"))

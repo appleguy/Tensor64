@@ -9,8 +9,24 @@ import numpy as np
 import torch
 
 from experiments.t1 import (HOLD, LAYER_RECIPE, LENGTH, RECIPE, ROWS, SEED, WIKI_ROWS,
-                            Stream, abnormal_loss, batch_digest, check_release, continuation_recipe, grouped_balance,
+                            Stream, abnormal_loss, batch_digest, branch_recipe, check_release, continuation_recipe, grouped_balance,
                             layer_balance, lr, train_step)
+
+
+class ScheduleTest(unittest.TestCase):
+    def test_branch_resume_and_schedule(self):
+        base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
+        for arm in ("steady", "cool"):
+            recipe, original = branch_recipe({"recipe": base}, arm, 8192, 8704, True)
+            self.assertEqual(original, base)
+            self.assertEqual(branch_recipe({"recipe": recipe}, arm, 8704, 9216, False),
+                             (recipe, recipe))
+            with self.assertRaises(ValueError):
+                branch_recipe({"recipe": base}, arm, 8704, 9216, False)
+            self.assertEqual(lr(8192, arm), 8e-4)
+        self.assertEqual(lr(9216, "cool"), 4e-4)
+        self.assertEqual(lr(10240, "cool"), 0.)
+        self.assertEqual(lr(10240, "steady"), 8e-4)
 
 
 class RouterTest(unittest.TestCase):
