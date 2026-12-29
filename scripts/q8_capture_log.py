@@ -102,6 +102,7 @@ TERMINALS = {
     "tinybrain-packed-overlap": "TBPO,END,cases=18,runs=4,bad=0,drain=1",
     "tinybrain-packed-dependent": "TBPD,END,cases=4,runs=4,bad=0,drain=1",
     "tinybrain-packed-cache": "TBCI,END,cases=8,runs=4,bad=0,drain=1",
+    "tinybrain-packed-control": "TBCT,END,cases=8,runs=8,bad=0,drain=1",
     "tinybrain-cpu-core": "TBCC,END,cases=13,runs=5,bad=0,drain=1",
     "tinybrain-cpu-live": "TBCL,END,cases=9,runs=5,bad=0,drain=1",
     "tinybrain-pi-tight": "V6PT,END,mode=boot,cases=32,errors=0,restored=1",
@@ -292,7 +293,7 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = ("V6GP,", "V6OP,", "V6PT,", "V6PK,", "TBPT,", "TBPO,", "TBPD,", "TBCI,", "TBCC,", "TBCL,",
+PREFIXES = ("V6GP,", "V6OP,", "V6PT,", "V6PK,", "TBPT,", "TBPO,", "TBPD,", "TBCI,", "TBCT,", "TBCC,", "TBCL,",
             tinybrain_token_trace_log.PREFIX, tinybrain_fast_close_log.PREFIX, tinybrain_sd_trace_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
             tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.OVERLAP_PREFIX,
             tinybrain_answer_log.SERIAL_PREFIX, tinybrain_answer_log.Q4_PREFIX, tinybrain_answer_log.PREFIX, tinybrain_answer_log.FAST_PREFIX,
@@ -535,6 +536,9 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         return validate(relevant, physical=physical)
     if fixture == "tinybrain-packed-cache":
         validate = _validator("tinybrain_packed_cache_log", "tinybrain_packed_timed/cache_receipt.py")
+        return validate(relevant, physical=physical)
+    if fixture == "tinybrain-packed-control":
+        validate = _validator("tinybrain_packed_control_log", "tinybrain_packed_timed/control_receipt.py")
         return validate(relevant, physical=physical)
     if fixture in ("tinybrain-cpu-core", "tinybrain-cpu-live"):
         validate = _validator("tinybrain_cpu_donors_log", "tinybrain_cpu_donors/check_receipt.py")
