@@ -21,6 +21,28 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_mixed_packed_only_comparison(self):
+        def capture(name):
+            direct = name == "staged-mixed-direct"
+            p = dict(ticks=100, calls=18, sectors=900, bytes=1000 if direct else 459752,
+                     direct_bytes=458752 if direct else 0, direct_calls=16 if direct else 0,
+                     rail=dict(sd=20, pi=11 if direct else 10),
+                     mix=dict(wb=0 if direct else 9, packets=16, projects=32,
+                              exec=1, drains=1, batches=1))
+            ids = dict(prefill=7, input=7, next=11, setup=2, finish=3, total=305)
+            return dict(result=dict(ids=ids, phases=[p]*3))
+        with patch.object(score, "capture", side_effect=capture):
+            m = score.compare_native(mixed=True)["metrics"]
+        self.assertEqual(m["step_copy_bytes_removed"], 458752)
+        self.assertEqual(m["step_wall_saved_s"], 0)
+        self.assertEqual(m["step_packet_wb_saved_s"], 9/score.HZ)
+        self.assertEqual(m["step_other_saved_s"], -8/score.HZ)
+        changed = capture("staged-mixed-direct")
+        changed["result"]["phases"][0]["mix"]["projects"] += 1
+        with patch.object(score, "capture", side_effect=[changed, capture("staged-mixed")]):
+            with self.assertRaisesRegex(ValueError, "traffic"):
+                score.compare_native(mixed=True)
+
     def test_mixed_writeback_separate_from_dma_and_compute(self):
         p = dict(ticks=100, calls=18, sectors=900, bytes=896*512+1000,
                  rail=dict(select=1, sd=20, cache=3, arm=4, pi=10, join=5, restore=6),

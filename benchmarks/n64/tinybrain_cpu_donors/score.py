@@ -16,6 +16,7 @@ ROMS = {
     "staged-direct": "f32a379f70a9ea88ff73ea8089055ebd326a3278d4abb8fb10c2bd08941215f7",
     "staged-whole": "2975eda6e611c0874aa5fbc6e9bc8f061b157e6c46ad87eabb0189d214b13717",
     "staged-mixed": "22fc296027b8ea32d10e2fb62ee49a959b325f4da782d9a3c04e45a28e0fb8fb",
+    "staged-mixed-direct": "22502b634db39ba99b921e3555d366d087d45f12a54a913cffd3a87102ee380f",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
     "staged-share": "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083",
     "staged-use": "c4b75d9e71b5ac73522a98a728ace425b5741a810334cf48fb497f4a1b9a3b57",
@@ -117,22 +118,28 @@ def staged_native(name="staged-native"):
                         "SD command completion and PI issue to observed idle are not wire clocks.")
 
 
-def compare_native(whole=False):
-    direct = staged_native("staged-whole" if whole else "staged-direct")
-    original = staged_native("staged-direct" if whole else "staged-native")
+def compare_native(whole=False, *, mixed=False):
+    if mixed and whole:
+        raise ValueError("Separate packet policy from native span size")
+    direct = staged_native("staged-mixed-direct" if mixed else
+                           "staged-whole" if whole else "staged-direct")
+    original = staged_native("staged-mixed" if mixed else
+                             "staged-direct" if whole else "staged-native")
     result = direct["metrics"]
     base = original["metrics"]
     if any(base[k] != result[k] for k in ("prefill_id", "step_input", "step_output")):
-        raise ValueError("Native token mismatch, report each run separately")
+        raise ValueError("Staged token mismatch, report each run separately")
     for name, a, b in zip(("init", "prefill", "step"), original["arms"], direct["arms"], strict=True):
         prefix = name+"_"
         fixed = ("sd_bytes", "pi_bytes", "sector_excess_bytes",
                  "copy_bytes" if whole else "transactions")
+        if mixed:
+            fixed += ("exec", "batches", "packets", "projects", "drains")
         if any(base[prefix+k] != result[prefix+k] for k in fixed):
             raise ValueError("Unmatched staged traffic, report each run separately")
         saved = base[prefix+"copy_bytes"] - result[prefix+"copy_bytes"]
         if saved != result[prefix+"direct_bytes"] - base[prefix+"direct_bytes"]:
-            raise ValueError("Unaccounted native copies")
+            raise ValueError("Unaccounted staged copies")
         result[prefix+"transactions_removed"] = base[prefix+"transactions"]-result[prefix+"transactions"]
         result[prefix+"copy_bytes_removed"] = saved
         result[prefix+"baseline_s"] = a["wall"]/HZ
@@ -1054,6 +1061,8 @@ if __name__ == "__main__":
                 "staged-whole": lambda: staged_native("staged-whole"),
                 "staged-cap": lambda: compare_native(whole=True),
                 "staged-mixed": lambda: staged_native("staged-mixed"),
+                "staged-mixed-direct": lambda: staged_native("staged-mixed-direct"),
+                "staged-packet-compare": lambda: compare_native(mixed=True),
                 "staged-gate": staged_gate,
                 "staged-share": lambda: staged_list("staged-share"),
                 "staged-use": lambda: staged_list("staged-use"),
