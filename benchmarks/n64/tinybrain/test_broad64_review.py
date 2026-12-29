@@ -274,6 +274,21 @@ class Broad64Test(unittest.TestCase):
             source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(state, **bad))).encode()
             with self.assertRaises(ValueError):
                 read_arm("haidass-32768-cool-on", source, rows, inputs)
+        paired = {}
+        original = dict(state, seed=181218)
+        source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=original)).encode()
+        read_arm("haidass-32768-cool-on", source, rows, paired)
+        replica = dict(original, seed=181220)
+        replica_raw = dict(raw, checkpoint=replica, memory_control="bypass")
+        source.read_bytes.return_value = json.dumps(replica_raw).encode()
+        name = "haidass-32768-cool-bypass-replica"
+        self.assertEqual(read_arm(name, source, rows, paired), result)
+        with self.assertRaises(ValueError):
+            read_arm("haidass-32768-cool-bypass", source, rows, paired)
+        for bad in (dict(seed=181218), dict(train=list(reversed(range(256)))), dict(cooldown=None)):
+            source.read_bytes.return_value = json.dumps(dict(replica_raw, checkpoint=dict(replica, **bad))).encode()
+            with self.assertRaises(ValueError):
+                read_arm(name, source, rows, paired)
 
     def test_v6_host_readers_retain_same_prompts(self):
         from unittest.mock import patch

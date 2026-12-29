@@ -35,6 +35,8 @@ HAIDASS_PAIR.update(HAIDASS_STEADY)
 MEMORY_CONTROLS["haidass-32768-steady-bypass"] = "bypass"
 MEMORY_CONTROLS["haidass-16384-bypass"] = "bypass"
 HAIDASS_PAIR["haidass-16384-bypass"] = "on"
+REPLICAS = {f"haidass-32768-{schedule}-{arm}-replica": f"haidass-32768-{schedule}-{arm}"
+            for schedule in ("cool", "steady") for arm in ("off", "bypass")}
 LEAN_LAYOUTS = {"haidass": ("haidass", 8, 8), "v6": ("plain", 12, 4),
                 "h12kv4": ("haidass", 12, 4), "h8kv4": ("haidass", 8, 4)}
 LEAN_ARMS = {f"lean-{host}-{layout}": (host, layout)
@@ -276,7 +278,9 @@ def read_arm(name, source, rows, inputs):
         if name in LEAN_ARMS:
             check_lean(name, data, inputs)
             data = data["records"]
-        elif name in HAIDASS_PAIR:
+        elif name in HAIDASS_PAIR or name in REPLICAS:
+            replica = name in REPLICAS
+            name = REPLICAS.get(name, name)
             state = data["checkpoint"]
             arm = HAIDASS_PAIR[name]
             control = MEMORY_CONTROLS.get(name)
@@ -285,6 +289,14 @@ def read_arm(name, source, rows, inputs):
                 raise ValueError("Wrong Haidass memory control")
             step = 32768 if name in HAIDASS_COOL or name in HAIDASS_STEADY else 16384
             common = {k: v for k, v in state.items() if k not in ("arm", "path", "pkm")}
+            if replica:
+                reference = inputs.get(("haidass-32768", "common"), {})
+                if common.get("seed") != 181220 or reference.get("seed") != 181218:
+                    raise ValueError("Expected independent initialization and original reference")
+                # The remaining fields must agree with the original 256-batch run.
+                common["seed"] = reference["seed"]
+            elif common.get("seed") == 181220:
+                raise ValueError("Replica cannot serve as original")
             if name == HAIDASS_QUARTER:
                 if common.pop("pkm_until", None) != 24576 or common.pop("pkm_parent_zhash", None) != ON_24576:
                     raise ValueError("Wrong memory cutoff or 1277 midpoint")
