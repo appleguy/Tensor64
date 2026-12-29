@@ -399,11 +399,14 @@ def main():
                         emitted = emitted.replace("54425250", tag.encode().hex())
                     return emitted
                 return identity(unit, emitted, args.roll_pi_arm or args.roll_arm, bool(args.imem_plan))
+        handback = False
         if args.session_plan:
             if not args.mixed_issue_plan or args.mixed_issue_choice != "selected":
                 parser.error("long LIST requires the checked selected mixed issue")
             import joint_session_v8 as session
             lifecycle = session.load(args.session_plan, cfg["description"])
+            handback = lifecycle["lifetime"] == "handback"
+        if handback:
             base_session = adapt
             def adapt(unit, data):
                 return session.apply(unit, base_session(unit, data), lifecycle)
@@ -412,7 +415,7 @@ def main():
             import joint_decision_v8 as decision
             base_decision = adapt
             def adapt(unit, data):
-                return decision.identity(unit, base_decision(unit, data), bool(args.session_plan))
+                return decision.identity(unit, base_decision(unit, data), handback)
             target += "_decision"
         build.NAME = target
         build.build(mixed=True, adapt=adapt)

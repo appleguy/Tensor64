@@ -5,16 +5,21 @@ from pathlib import Path
 from codesign.tick_e2e import joint_session as js, joint_horizon as hz
 from token_complete import Complete,Symbols
 from token_mixed import price,calibrated,tiled
-from token_session import compile_pair
+from token_session import compile_pair,validate_mixed
+from token_inputs import TokenInputs
 
 
 def admitted(timed,lane,path,layers=2):
-    doc=json.loads(path.read_text())
-    policy=compile_pair(lane,path)
-    assert policy==json.loads((lane/'token_session.json').read_text())
+    doc,width=validate_mixed(lane,path)
     mask,clocks=calibrated(timed)
     assert mask==doc['q4s_mask']
-    t=Complete(timed,lane,Symbols(doc['linked']))
+    link=Symbols(doc['linked'])
+    from precision_v6 import link as symbols
+    nm=symbols(link)
+    count=len(doc['layout'])
+    offset=doc['layout'][1][0]-nm['jp_landing_arena'][0] if count==2 else 0
+    inputs=TokenInputs.deployed(timed,lane,offsets=(offset,),landing_count=count)
+    t=Complete(timed,lane,link,inputs=inputs)
     assert t.layout==tuple(map(tuple,doc['layout']))
     steps=[]
     for s in t.compose_all():
@@ -30,7 +35,8 @@ def admitted(timed,lane,path,layers=2):
         step=t.program_step(replace(s,wave=w))
         program,=step.programs
         uses=tuple(tuple("q4s" if k=="q4" else k for k in row) for row in program.uses)
-        steps.append(replace(step,programs=(replace(program,uses=uses),)))
+        steps.append(replace(step,programs=(replace(program,uses=uses),),
+                             allow_early=step.allow_early and (count==2 or bool(w.ring))))
     roll=next(s.wave for s in steps if s.wave.ring)
     # TBRW setup + shutdown per session. Preserve all Tick queue, PI and USE prices.
     ring=t.score['ring']
@@ -41,20 +47,20 @@ def admitted(timed,lane,path,layers=2):
     # Model a bounded interval between mode checks. Hardware loss always retains.
     clock=46_875_000
     life=js.Lifetime(r,roll.grants['cart'],scratch,4*clock,(1<<30)*clock//100_000_000)
-    return steps,life,doc
+    return steps,life,doc,width
 
 
-def execute(timed,lane,path):
-    steps,life,doc=admitted(timed,lane,path)
+def compare(steps,life,doc,width,matrices,model):
+    from codesign.tick_e2e import imem_paging
+    imem_paging._DEFAULT_MODEL=model
     def solve(choices):
         return hz.select_horizon(steps,orders=(tuple(s.allow_early for s in steps),),
                       continuous=True,limit=len(choices),lifetimes=choices)
     control=solve((None,))
-    active=solve((life,))
-    policy=compile_pair(lane,path)
-    assert policy['control']==js.permissions(control) and policy['selected']==js.permissions(active)
+    active=solve((None,life))
+    policy=compile_pair(doc['image'],width,control,active)
     assert not active.state.pending and not active.state.session
-    dense=iter(json.loads(path.with_name(path.stem+'_waves.json').read_text())['waves'])
+    dense=iter(matrices)
     ident=[]
     for step,(w,p,d),(u,q,e) in zip(steps,active.waves,control.waves,strict=True):
         assert d['actions']==e['actions'] and p.traffic==q.traffic
@@ -69,15 +75,27 @@ def execute(timed,lane,path):
             assert matrix['actions']==list(map(list,d['actions']))
         ident.append((b.role,p.traffic.pi_bytes,p.traffic.sd_calls))
     drains=active.state.drains
-    assert sum(e.shutdown for e in drains)==life.ring.shutdown
-    assert drains[-1].posted==sum(n for _,_,n in ident)
-    assert sum(e.kind=='singleton' for e in drains)==sum(bool(s.fixed_home) for s in steps)
-    assert any(e.guards for e in drains)
-    print('linked',doc['linked'],'stages',len(steps),'PI bytes',sum(n for _,n,_ in ident))
-    print('session',life.ring.setup,life.ring.shutdown,'ticks',control.state.elapsed,active.state.elapsed,
-          'sessions',sum(bool(w.ring and w.ring.close) for w,_,_ in control.waves),1)
-    print('drains',[(e.kind,e.first,e.posted,len(e.guards)) for e in drains])
-    print('headers',len(active.waves),'pending',active.state.pending,'watchdog',sum(len(e.renew) for e in drains))
+    if drains:
+        assert sum(e.shutdown for e in drains)==life.ring.shutdown
+        assert drains[-1].posted==sum(n for _,_,n in ident)
+        assert sum(e.kind=='singleton' for e in drains)==sum(bool(s.fixed_home) for s in steps)
+        assert any(e.guards for e in drains)
+    return policy,dict(stages=len(steps),pi_bytes=sum(n for _,n,_ in ident),
+                       walls=[r['wall'] for r in active.audit['rows']],
+                       selected=active.audit['index'],drains=len(drains),
+                       posted=drains[-1].posted if drains else 0,
+                       watchdog=sum(len(e.renew) for e in drains))
+
+
+def execute(timed,lane,path,*,singleton_delta=0):
+    from decision_remote import remote
+    from codesign.tick_e2e import imem_paging
+    steps,life,doc,width=admitted(timed,lane,path)
+    matrices=json.loads(path.with_name(path.stem+'_waves.json').read_text())['waves']
+    policy,summary=remote(compare,steps,replace(life,singleton_delta=singleton_delta),
+                          doc,width,matrices,imem_paging.default_model())
+    print(doc['linked'],summary,policy['selected'])
+    return policy
 
 
 if __name__=='__main__':

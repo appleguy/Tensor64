@@ -12,8 +12,9 @@ def load(path, description):
     if doc.get("schema") != "tick-session-v1" or doc.get("image") != description["image"]:
         raise ValueError("session capability does not match the deployed image")
     common = dict(bypass="rolling", credits=4, hint=False, switch="drained")
-    if (doc["selected"] != dict(common, lifetime="handback", ordinary="singleton") or
-        doc["control"] != dict(common, lifetime="batch", ordinary="direct")):
+    batch = dict(common, lifetime="batch", ordinary="direct")
+    if (doc["selected"] not in (batch,dict(common, lifetime="handback", ordinary="singleton")) or
+        doc["control"] != batch):
         raise ValueError("unsupported LIST lifecycle envelope")
     return doc["selected"]
 

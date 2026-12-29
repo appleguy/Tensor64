@@ -34,6 +34,20 @@ def solve(steps,options):
 
 
 class LifetimeTests(unittest.TestCase):
+    def test_policy_follows_checked_cost_change(self):
+        from token_session import compile_pair
+        steps,life=small()
+        control=solve(steps,(None,))
+        for extra,mode,ordinary in ((0,'handback','singleton'),(2000,'batch','direct')):
+            selected=solve(steps,(None,replace(life,singleton_delta=extra)))
+            pair=compile_pair('demo',life.ring.depth,control,selected)
+            self.assertEqual(pair['control']['lifetime'],'batch')
+            self.assertEqual(pair['selected']['lifetime'],mode)
+            self.assertEqual(pair['selected']['ordinary'],ordinary)
+            self.assertEqual(pair['selected']['credits'],2)
+            with self.assertRaises(ValueError):
+                compile_pair('demo',1,control,selected)
+
     def test_price(self):
         steps,life=small()
         for delta,index in ((0,1),(2000,0)):
