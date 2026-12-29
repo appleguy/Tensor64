@@ -35,6 +35,8 @@ ROMS = {
     "fixed-slots": "16d81098240bde190760f35541c6b9a605e442ce254d6e57f5a0189384ec7308",
     "ahead-active": "e4f8d53e96b8d262d8c1c9408381a57a721d47b0c6906cfa304b6a0a093f60c2",
     "ahead-serial": "2f187a5d282861ddda1a3a9dba6e62664aa6101270413665742d31327e7e2482",
+    "down-active": "9899c03a149be98dd8311f4d60e180b49b1ad5e14ead4fe60ba14bf891675413",
+    "down-serial": "d03fd37caae419767eb38e4621b7b5b85a362bbf30698327b2a135f836581f6a",
     "compiled-resident": "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc",
     "planned-resident": "046da212cfa0f44d6456cd38da54baf9fae21d681e1a384f116e8d3472ace8a5",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
@@ -79,10 +81,10 @@ ROMS = {
 }
 
 
-def capture(name):
+def capture(name, *, date="20261228"):
     target = "tinybrain-"+name
     root = "/Volumes/NVM/T64-build/"+target
-    hw, idle = root+"-hw-20261228", root+"-idle-20261228"
+    hw, idle = f"{root}-hw-{date}", f"{root}-idle-{date}"
 
     def read(folder, file):
         return subprocess.check_output(["fleet-ssh", "-C", folder, "mac.local", "cat", file])
@@ -189,8 +191,8 @@ def staged_trace(name="staged-mixed-trace"):
     return result
 
 
-def staged_three(name="staged-three"):
-    c = capture(name)
+def staged_three(name="staged-three", *, date="20261228"):
+    c = capture(name, date=date)
     result = c["result"]
     ids = result["ids"]
     init, prefill, *decode = result["phases"]
@@ -1218,6 +1220,8 @@ if __name__ == "__main__":
                 "fixed-slots": lambda: staged_three("fixed-slots"),
                 "ahead-active": lambda: staged_three("ahead-active"),
                 "ahead-serial": lambda: staged_three("ahead-serial"),
+                "down-active": lambda: staged_three("down-active", date="20261229"),
+                "down-serial": lambda: staged_three("down-serial", date="20261229"),
                 "compiled-resident": lambda: staged_three("compiled-resident"),
                 "planned-resident-compare": lambda: compare_frequency_resident("planned-resident", "planned"),
                 "staged-resident-sigmoid-compare": lambda: compare_frequency_resident(
