@@ -58,9 +58,9 @@ def split(g,a):
         pos=stop
 
 
-def metrics(g,access):
+def metrics(g,access,*,cache=None,rows=None):
     # Direct-mapped, read/write allocate. Hit operations inspect physical tags.
-    cache = {}
+    cache = {} if cache is None else cache
     traffic = []
     counts = Counter()
     def evict(key,a,remove):
@@ -107,7 +107,7 @@ def metrics(g,access):
             cache[key]=tag,dirty or a.op=="W"
     counts["dirty_end"]=sum(d for _,d in cache.values())
     active=[]
-    last={}
+    last={} if rows is None else rows
     for start,end,who,bank,row in sorted(seg for a in traffic for seg in split(g,a)):
         counts[who+"_rows"]+=1
         if bank in last and last[bank]!=row:
@@ -145,7 +145,7 @@ def bind(wave, spec, windows, exclusions):
     return replace(wave,grants={**wave.grants,"rdram":replace(old,windows=tuple(windows))})
 
 
-def optimize(wave, homes, programs, spec, *, limit, exclusions, **options):
+def variants(wave, homes, programs, spec, *, limit, exclusions, **options):
     """Exact table over verified Tick schedules. No extrapolation outside alternatives."""
     from .joint_homes import select
     from .precision_check import check
@@ -197,10 +197,15 @@ def optimize(wave, homes, programs, spec, *, limit, exclusions, **options):
             check(spec.geometry,accesses,costs)
             variant={"program":program.name} if len(programs)>1 else {}
             candidates.append((choice,plan,detail,dict(variant,label=label,windows=windows,early=early,
-                              wall=plan.result.makespan,metrics=costs)))
-    rows=[r for _,_,_,r in candidates]
+                              wall=plan.result.makespan,metrics=costs),accesses))
+    return candidates
+
+
+def optimize(wave, homes, programs, spec, *, limit, exclusions, **options):
+    candidates=variants(wave,homes,programs,spec,limit=limit,exclusions=exclusions,**options)
+    rows=[r for _,_,_,r,_ in candidates]
     index,status=choose(rows,spec.prices,spec.seconds)
-    w,p,d,_=candidates[index]
+    w,p,d,_,_=candidates[index]
     if guest.emit(w,p)!=d["actions"]:
         raise ValueError("action mismatch")
     return dict(d,precision=dict(index=index,status=status,prices=spec.prices,
@@ -223,6 +228,13 @@ def choose(rows,prices,seconds):
     table=[[i,int(r["early"]),*starts[i]] for i,r in enumerate(rows)]
     for i,values in enumerate(zip(*starts,strict=True)):
         columns.append(model.new_int_var(min(values),max(values),f"base_{i}"))
+    issues=[]
+    for i,values in enumerate(zip(*(r.get("issues",()) for r in rows),strict=True)):
+        var=model.new_bool_var(f"wave_issue_{i}")
+        columns.append(var)
+        issues.append(var)
+        for row,val in zip(table,values):
+            row.append(int(val))
     objective=[]
     for key,cost in prices.items():
         values=[r["wall"] if key=="wall" else r["metrics"].get(key,0) for r in rows]
@@ -249,6 +261,7 @@ def choose(rows,prices,seconds):
         row["delta"]=total(row)-total(rows[0])
     if rc!=cp_model.UNKNOWN and (
             solver.value(early)!=rows[best]["early"] or
+            tuple(solver.value(x) for x in issues)!=tuple(rows[best].get("issues",())) or
             tuple(solver.value(x) for x in columns[2:2+len(starts[best])])!=starts[best]):
         raise ValueError("mismatched joint assignment")
     if rc==cp_model.OPTIMAL and best!=min(range(len(rows)),key=lambda i:total(rows[i])):

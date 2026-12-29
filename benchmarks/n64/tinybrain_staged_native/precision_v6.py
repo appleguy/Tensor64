@@ -37,7 +37,7 @@ def observed(timed):
     return cap["rom"],project,pi,dma,folds
 
 
-def activity(nm,sample,maintenance):
+def activity(nm,sample,maintenance,*,output=None,upload=True):
     # Replay Q0's observed subintervals inside the candidate Tick consumer.
     # Subsequent packets reuse the profile without the cold code upload.
     _,project,pi,dma,folds=sample
@@ -60,7 +60,7 @@ def activity(nm,sample,maintenance):
                 b,e=at(r["start"]),at(r["end"])
                 assert use.start<=b<e<=release.start
                 return Access(b,e,op,address,size)
-            dest=addr("tile")+2*768*4+t.band.row*4
+            dest=(addr("tile")+2*768*4 if output is None else output)+t.band.row*4
             assert dest+256<=nm["tile"][1]
             yield Access(use.start,use.start+1,"I",addr("tb_pk_project"),4)
             yield Access(use.start,use.start+1,"W",dest,256)
@@ -69,7 +69,7 @@ def activity(nm,sample,maintenance):
             for r in dma:
                 size=r["bytes"]
                 if size in (512,16):
-                    if n:
+                    if n or not upload:
                         continue
                     target=addr("code" if size==512 else "q4_constants")
                 elif size==528:

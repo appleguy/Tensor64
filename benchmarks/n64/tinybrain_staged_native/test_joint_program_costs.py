@@ -32,6 +32,18 @@ def prices(**cost):
 
 
 class JointCosts(unittest.TestCase):
+    def test_eight_waves_do_not_exhaust_budget_on_first_address(self):
+        from codesign.tick_e2e.joint_horizon import Stage, select_horizon
+        layout = Path(__file__).resolve().parents[1] / "rsp_g3_paging" / "layout.json"
+        generic = programs(json.loads(layout.read_text()))[0]
+        stage = Stage(fixture(), (), (generic,), prices(D_miss=20, writeback=20))
+        # At each boundary both issue permissions leave identical hardware
+        # state. Eight stages would visit 256 duplicates at the first address.
+        result = select_horizon((stage,)*8, limit=4)
+        self.assertEqual(result.state.layout, stage.precision.layouts[1][1])
+        self.assertFalse(result.audit["truncated"])
+        self.assertEqual(sum(v["load"] for _, _, d in result.waves for v in d["visits"]), 1)
+
     def test_serial_replay_keeps_page_and_compute_prices(self):
         layout = Path(__file__).resolve().parents[1] / "rsp_g3_paging" / "layout.json"
         generic, specialized = programs(json.loads(layout.read_text()))

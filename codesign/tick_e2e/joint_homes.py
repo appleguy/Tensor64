@@ -66,13 +66,13 @@ def catalog(program):
     return rows
 
 
-def page_actions(program):
+def page_actions(program, resident_pages=()):
     """No live PC, queued DMA or external owner may cross these load points."""
     if any(w.start_bytes%8 for w in program.windows):
         raise ValueError("misaligned IMEM window")
     catalog(program)
     pages = {p.name:p for p in program.pages}
-    resident, costs, rows = {}, {}, []
+    resident, costs, rows = dict(resident_pages), {}, []
     for i,sequence in enumerate(program.uses):
         for name in sequence:
             p = pages[name]
@@ -115,13 +115,13 @@ def conflicts(homes, addresses, pairs, line_bytes, sets, views=()):
 
 
 def select(wave, homes, programs, *, pairs=(), line_bytes=16, sets=512,
-           exclusions=(), limit=128, prepaid=False, views=(), layouts=(), precision=None):
+           exclusions=(), limit=128, prepaid=False, views=(), layouts=(), precision=None, resident_pages=()):
     """Enumerate legal linked variants. Never synthesize a movable code address."""
     if precision is not None:
         from .joint_precision import optimize
         return optimize(wave, homes, programs, precision, pairs=pairs, line_bytes=line_bytes,
                         sets=sets, exclusions=exclusions, limit=limit, prepaid=prepaid,
-                        views=views, layouts=layouts)
+                        views=views, layouts=layouts, resident_pages=resident_pages)
     if limit<1 or not programs or len({h.name for h in homes})!=len(homes):
         raise ValueError("missing programs or duplicate home")
     if any(h.align<=0 or h.space not in ("rdram","dmem") or h.kind not in ("code","data")
@@ -155,7 +155,7 @@ def select(wave, homes, programs, *, pairs=(), line_bytes=16, sets=512,
         if any(e["lines"] and e["hard"] for e in edges):
             continue
         if program not in cache:
-            actions = page_actions(program)
+            actions = page_actions(program, resident_pages)
             extra = [0]*len(wave.requests)
             if not prepaid:
                 for r in actions:

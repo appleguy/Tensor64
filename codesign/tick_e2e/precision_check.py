@@ -3,7 +3,8 @@ from collections import defaultdict,Counter
 from itertools import combinations
 
 
-def check(g,access,expected):
+def check(g,access,expected,*,final=None):
+    tags,open_rows={},{}
     bins=defaultdict(list)
     traffic=[]
     totals=Counter()
@@ -19,7 +20,7 @@ def check(g,access,expected):
             while addr<a.address+a.size:
                 bins[k,(addr//w)%n].append((addr,a))
                 addr+=w
-    for (kind,_),log in bins.items():
+    for (kind,slot),log in bins.items():
         live=None
         dirty=False
         for addr,a in log:
@@ -46,6 +47,8 @@ def check(g,access,expected):
                 live,dirty=addr,a.op=="W"
                 totals[kind+"_miss"]+=1
                 traffic.append((a,"CPU",addr,g.i_line if kind=="I" else g.d_line))
+        if live is not None:
+            tags[kind,slot]=(live//(g.i_line if kind=="I" else g.d_line),dirty)
         if dirty:
             totals["dirty_end"]+=1
     totals["dirty_end"]+=0
@@ -66,8 +69,9 @@ def check(g,access,expected):
     for actor,events in streams.items():
         for start,stop,b,page in events:
             grouped[b].append((start,stop,actor,page))
-    for events in grouped.values():
+    for bank,events in grouped.items():
         pages=[e[3] for e in sorted(events)]
+        open_rows[bank]=pages[-1]%(g.bank_bytes//g.row)
         for a,b in zip(pages,pages[1:]):
             if a!=b:
                 totals["row_change"]+=1
@@ -87,6 +91,8 @@ def check(g,access,expected):
                     totals[key+"_overlap"]+=length
                     if b==c:
                         totals[key+("_same" if p==q else "_conflict")]+=length
+    if final is not None and final!=(tags,open_rows):
+        raise ValueError("terminal cache or row state disagrees with reference")
     if dict(totals)!=expected:
         raise ValueError("reference replay disagreement "+str((dict(totals),expected)))
     return dict(totals)

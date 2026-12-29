@@ -1,0 +1,235 @@
+"""Compose already admitted, ordered Tick guest waves with a single link decision.
+
+A closed cursor is a transport fence. It is neither a cache flush nor permission
+to overwrite data owned by later users. A prefix is usable only after successful
+handback. Do not pass hypothetical decisions or in-flight work as receipts.
+"""
+from collections import Counter
+from dataclasses import dataclass, replace
+from itertools import islice
+from . import joint_precision as jp, joint_residency as jr
+from .precision_check import check
+
+
+@dataclass(frozen=True)
+class Hold:
+    key: str
+    lo: int
+    hi: int
+    users: tuple   # external user IDs, each acknowledged once at its last event
+
+
+@dataclass(frozen=True)
+class Stage:
+    wave: object
+    homes: tuple
+    programs: tuple
+    precision: jp.Precision
+    publish: tuple = ()  # Hold objects for outputs outside packet lifetimes
+    finish: tuple = ()   # (value ID, user ID, final local Tick event)
+    exclusions: tuple = ()
+    prepaid: bool = False
+    allow_early: bool = True     # False keeps matched serial placements only
+
+
+@dataclass(frozen=True)
+class Boundary:
+    geometry: object
+    layout: tuple
+    image: tuple
+    pages: tuple
+    tags: tuple
+    rows: tuple
+    pending: tuple
+    catalog: tuple
+    elapsed: int
+    metrics: tuple
+    tape: tuple         # retained for independent replay only
+
+
+@dataclass(frozen=True)
+class Result:
+    state: Boundary
+    waves: tuple        # (bound wave, verified plan, detail including emitted actions)
+    audit: dict
+
+
+class Conflict(ValueError):
+    """A prior user or incompatible home makes one transition impossible."""
+
+
+def _link(step,program):
+    homes=tuple(sorted((h.name,h.space,h.choices,h.size) for h in step.homes))
+    return (program.name,tuple(program.windows),tuple(program.pages),homes)
+
+
+def _carry(step,w,p,prior,tape):
+    # Packet RELEASE is final. Only separate outputs can remain pending.
+    active={v.key:v for v in prior}
+    future={k:set(v.users) for k,v in active.items()}
+    end={k:p.result.makespan for k in active}
+    ends={}
+    for key,user,event in step.finish:
+        if key not in future or user not in future[key] or event not in p.witness:
+            raise ValueError("unknown final user or fence")
+        future[key].remove(user)
+        ends[key]=max(ends.get(key,0),p.witness[event].end)
+        if not future[key]:
+            end[key]=ends[key]
+    # Hold through the last acknowledged user, including destination preparation.
+    touched=[(a.begin,a.address,a.address+a.size) for a in tape
+             if a.op in ("W","PI","invalidate","flush")]
+    for t in p.transfers:
+        r=next(r for r in p.reservations if r.id==t.ram)
+        post=p.witness.get(t.id+".post",p.witness[r.acquire])
+        touched.append((min(post.start,p.witness[r.acquire].start),*r.range))
+    for k,v in active.items():
+        if any(t<end[k] and a<v.hi and v.lo<b for t,a,b in touched):
+            raise Conflict("overwrite before final user")
+    pending=[replace(v,users=tuple(sorted(future[k]))) for k,v in active.items() if future[k]]
+    for v in step.publish:
+        if (not v.users or len(set(v.users))!=len(v.users) or v.lo>=v.hi or
+                v.key in active or any(h.key==v.key for h in pending) or
+                not any(h.space=="rdram" and h.choices[0]<=v.lo<v.hi<=h.choices[0]+h.size
+                        for h in step.homes)):
+            raise ValueError("output outside linked home or ambiguous identity")
+        if any(h.lo<v.hi and v.lo<h.hi for h in pending):
+            raise Conflict("live output overlap")
+        pending.append(v)
+    return tuple(pending)
+
+
+def _advance(step,program,candidate,prev):
+    w,p,d,r,tape=candidate
+    if p.traffic.sd_calls or any(t.mode=="fill" for t in p.transfers):
+        raise ValueError("horizon requires acknowledged catalog sources")
+    if any(a.end>r["wall"] for a in tape):
+        raise ValueError("trace escapes guest handback")
+    # The same immutable catalog may be referenced again, never rebound in place.
+    catalog=list(prev.catalog if prev else ())
+    for c in w.carry:
+        if c.space!="cart" or not c.lease or not c.ready_event:
+            raise ValueError("missing catalog acknowledgement")
+        span=(*w.grants["cart"].bounds(c.address,jr._band_size("cart",c.band)),c.band,c.lease,c.ready_event)
+        if span not in catalog:
+            if any(lo<span[1] and span[0]<hi for lo,hi,*_ in catalog):
+                raise Conflict("unacknowledged cart replacement")
+            catalog.append(span)
+    if {(r.band,r.address) for r in p.next_carry}!={(r.band,r.address) for r in w.carry}:
+        raise ValueError("horizon requires unchanged catalog through handback")
+    pending=_carry(step,w,p,prev.pending if prev else (),tape)
+    tags=dict(prev.tags) if prev else {}
+    rows=dict(prev.rows) if prev else {}
+    cost=Counter(dict(prev.metrics)) if prev else Counter()
+    cost.pop("dirty_end",None)   # terminal inventory, never billed at internal cuts
+    cost.update(jp.metrics(step.precision.geometry,tape,cache=tags,rows=rows))
+    pages=dict(prev.pages) if prev else {}
+    by_id={x.name:x.window for x in program.pages}
+    for visit in d["visits"]:
+        k=visit["id"]
+        window=by_id[k]
+        if visit["load"]!=(pages.get(window)!=k):
+            raise ValueError("inconsistent IMEM carry")
+        pages[window]=k
+    offset=prev.elapsed if prev else 0
+    shifted=tuple(replace(a,begin=a.begin+offset,end=a.end+offset) for a in tape)
+    return Boundary(step.precision.geometry,tuple(r["windows"]),_link(step,program),
+                    tuple(pages.items()),tuple(tags.items()),tuple(rows.items()),pending,
+                    tuple(catalog),offset+r["wall"],tuple(cost.items()),
+                    (prev.tape if prev else ())+shifted)
+
+
+def select_horizon(stages,*,prefix=None,limit=128):
+    """Select one joint table row using the existing precision CP-SAT objective.
+
+    Input is the known sequence only. All stages share one complete link and
+    hardware model. First feasible full path is the checked timeout incumbent.
+    """
+    steps=tuple(stages)
+    if not steps or limit<1:
+        raise ValueError("missing horizon or invalid limit")
+    spec=steps[0].precision
+    if prefix and prefix.geometry!=spec.geometry:
+        raise ValueError("invalid initial geometry")
+    for s in steps:
+        w=s.wave
+        if (s.precision.geometry!=spec.geometry or s.precision.prices!=spec.prices or
+                w.policy.mode!="fixed" or not w.requests or
+                {r.band.id for r in w.requests}!={c.band.id for c in w.carry} or
+                any(r.known_after not in w.known for r in w.requests)):
+            raise ValueError("inconsistent hardware or unadmitted request")
+    memo={}
+    def paths(i,prev,parts,root=None):
+        if i==len(steps):
+            yield prev,parts
+            return
+        step=steps[i]
+        seen=[]
+        for label,windows in step.precision.layouts:
+            if prev and tuple(windows)!=prev.layout:
+                continue
+            for n,program in enumerate(step.programs):
+                if root is not None and (label,n)!=root:
+                    continue
+                if prev and _link(step,program)!=prev.image:
+                    continue
+                pages=prev.pages if prev else ()
+                key=(i,tuple(windows),n,pages)
+                if key not in memo:
+                    single=replace(step.precision,layouts=((label,windows),))
+                    memo[key]=jp.variants(step.wave,step.homes,(program,),single,limit=1,
+                            exclusions=step.exclusions,prepaid=step.prepaid,resident_pages=pages)
+                for c in memo[key]:
+                    if not step.allow_early and c[3]["early"]:
+                        continue
+                    try:
+                        new=_advance(step,program,c,prev)
+                    except Conflict:
+                        continue
+                    # Permission is not an event. E.g. one destination or no
+                    # eligible edge produces the identical checked transition.
+                    transition=(new,c[2]["actions"])
+                    if transition in seen:
+                        continue
+                    seen.append(transition)
+                    yield from paths(i+1,new,parts+(c,))
+
+    def bounded():
+        roots=[(label,n) for label,windows in spec.layouts
+               for n in range(len(steps[0].programs))]
+        if len(roots)*2**sum(s.allow_early for s in steps)<=limit:
+            yield from paths(0,prefix,())
+            return
+        # An issue-rich first layout must not consume the entire budget.
+        live=[paths(0,prefix,(),key) for key in roots]
+        while live:
+            again=[]
+            for branch in live:
+                path=next(branch,None)
+                if path is not None:
+                    yield path
+                    again.append(branch)
+            live=again
+
+    candidates=list(islice(bounded(),limit+1))
+    if not candidates:
+        raise Conflict("no complete checked continuation")
+    rows=[]
+    for state,parts in candidates[:limit]:
+        check(spec.geometry,state.tape,dict(state.metrics),
+              final=(dict(state.tags),dict(state.rows)))
+        issues=tuple(r["early"] for _,_,_,r,_ in parts)
+        rows.append(dict(label=parts[0][3]["label"],windows=state.layout,
+                         program=state.image[0],early=any(issues),issues=issues,
+                         wall=state.elapsed,metrics=dict(state.metrics)))
+    index,status=jp.choose(rows,spec.prices,spec.seconds)
+    state,parts=candidates[index]
+    waves=tuple((w,p,d) for w,p,d,_,_ in parts)
+    audit=dict(rows=rows,index=index,status=status,truncated=len(candidates)>limit,
+               prices=spec.prices)
+    result=Result(state,waves,audit)
+    from .horizon_verify import verify
+    verify(steps,result,prefix)
+    return result
+
+# Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79.1
