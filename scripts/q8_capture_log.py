@@ -551,7 +551,7 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     lines = text.splitlines()
     relevant = [line for line in lines if line.startswith(
         PREFIXES + ("TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,", "TBLW,", "TBLP,",
-                    "TBLQ,", "TBLU,", "TBLV,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
+                    "TBLQ,", "TBLU,", "TBLV,", "TBNV,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
     if fixture in CHECKPOINTS:
         _, module, source = CHECKPOINTS[fixture]
         return _validator(module, "v6_grouped_checkpoint/" + source)(relevant, physical=physical)
