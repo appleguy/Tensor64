@@ -1,4 +1,4 @@
-"""Probe Sim's N1 transfer geometry with a fragment-consuming diagnostic sink."""
+"""Compile an observed visit (--layer DIR) or run the legacy fragment diagnostic."""
 import json
 from pathlib import Path
 import sys
@@ -61,6 +61,10 @@ def probe(out):
 
 
 if __name__=="__main__":
-    probe(Path(sys.argv[1]))
+    if len(sys.argv)==3 and sys.argv[1]=="--layer":
+        from model_n1 import generate
+        generate(Path(sys.argv[2]))
+    else:
+        probe(Path(sys.argv[1]))
 
 # Author · packed-executor · Codex GPT-6.3 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79

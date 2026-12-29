@@ -48,12 +48,34 @@ class Band:
 
 
 @dataclass(frozen=True)
+class CatalogSpan:
+    """Exact PI-only bytes from acknowledged immutable backing. No SD extent."""
+    id: str
+    image: str
+    role: str
+    pi_bytes: int
+    source: int
+    pi_offset = 0
+    sd_bytes = sd_sectors = 0
+
+    @property
+    def valid_bytes(self):
+        return self.pi_bytes
+
+    def __post_init__(self):
+        if (type(self.pi_bytes) is not int or self.pi_bytes<=0 or
+                type(self.source) is not int or not 0<=self.source<=_AXIS-self.pi_bytes or
+                not all(isinstance(k,str) and k.strip() for k in (self.id,self.image,self.role))):
+            raise ValueError("invalid catalog span")
+
+
+@dataclass(frozen=True)
 class Request:
     id: str
-    band: Band
+    band: Band | CatalogSpan
     known_after: str
     consumers: tuple[str, ...]
-    sd: Quantity
+    sd: Quantity | None
     pi: Quantity
     join: Quantity | None = None
 
@@ -93,7 +115,7 @@ class Grant:
 class Resident:
     """A complete, acknowledged band at the preceding decision boundary."""
     space: str
-    band: Band
+    band: Band | CatalogSpan
     address: int
     lease: str | None = None
     ready_event: str | None = None
@@ -122,7 +144,7 @@ class Budget:
 @dataclass(frozen=True)
 class Reservation:
     id: str
-    band: Band
+    band: Band | CatalogSpan
     space: str
     address: int
     size: int
@@ -141,7 +163,7 @@ class Reservation:
 @dataclass(frozen=True)
 class Transfer:
     id: str
-    band: Band
+    band: Band | CatalogSpan
     mode: str
     cart: str | None
     ram: str
@@ -235,7 +257,7 @@ def _unresolved(result):
 @dataclass(frozen=True)
 class _Allocation:
     id: str
-    band: Band
+    band: Band | CatalogSpan
     space: str
     acquire: str
     ready: str
@@ -249,7 +271,7 @@ class _Allocation:
 
 
 def _band_size(space, band):
-    return band.sd_bytes if space == "cart" else band.pi_bytes
+    return band.sd_bytes if space == "cart" and not isinstance(band, CatalogSpan) else band.pi_bytes
 
 
 def _distinct(values):
@@ -390,6 +412,8 @@ def _input(base, prices, requests, grants, entry, boundary, known, carry, policy
     for r in carry:
         key = (r.space, r.band.id)
         if (r.space not in grants or key in incoming
+                or (isinstance(r.band,CatalogSpan) and
+                    (r.space!="cart" or r.address!=r.band.source or not r.ready_event or not r.lease))
                 or not grants[r.space].permits(r.address, _band_size(r.space, r.band))):
             raise ValueError("incoming reservation lacks a matching grant")
         bounds = grants[r.space].bounds(r.address, _band_size(r.space, r.band))
@@ -416,7 +440,9 @@ def _input(base, prices, requests, grants, entry, boundary, known, carry, policy
                 or r.known_after not in known or not r.consumers
                 or any(k not in events or k in (entry, boundary) for k in r.consumers)
                 or len(set(r.consumers)) != len(r.consumers)
-                or not valid_price(r.sd) or not valid_price(r.pi)
+                or (r.sd is not None or ("cart",r.band.id) not in incoming
+                    if isinstance(r.band,CatalogSpan) else not valid_price(r.sd))
+                or not valid_price(r.pi)
                 or (r.join is not None and not valid_price(r.join))
                 or catalog.setdefault(r.band.id, r.band) != r.band):
             raise ValueError("invalid or unobserved request")
@@ -488,6 +514,8 @@ def _build(base, prices, requests, entry, boundary, known, incoming, keep, decis
             cart = reusable.get(("cart", band.id))
             mode = "cart_hit"
             if cart is None:
+                if isinstance(band,CatalogSpan):
+                    raise ValueError("catalog source is not acknowledged")
                 mode = "fill"
                 issue, ready = r.id + ".sd_issue", r.id + ".sd_ready"
                 cart = allocate("cart", band, ordinal, issue, ready)

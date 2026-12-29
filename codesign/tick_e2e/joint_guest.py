@@ -5,7 +5,7 @@ from codesign.tick_e2e import joint_residency as jr, horizon_residency as hz
 from codesign.tick_e2e import layer_serial as serial
 from codesign.tick_e2e.cpsat import ScheduleResult
 from codesign.tick_e2e.event_ir import Event
-from codesign.tick_e2e import joint_pages
+from codesign.tick_e2e import joint_pages, joint_assembly
 from codesign.tick_e2e.workload import ModelWorkload
 
 
@@ -23,6 +23,7 @@ class Wave:
     boundary: str = "done"
     known: tuple = ("route",)
     pages: joint_pages.Pages | None = None
+    assembly: joint_assembly.Assembly | None = None
 
 
 def slot(grant, address, size):
@@ -44,8 +45,14 @@ def _resident_choices(wave, seconds):
     ram = wave.grants["rdram"]
     model = cp_model.CpModel()
     slots, early, savings = [], {}, []
-    for i, r in enumerate(wave.requests):
-        legal = [j for j,(lo,_) in enumerate(ram.windows) if ram.permits(lo, r.band.pi_bytes)]
+    units = wave.requests
+    if wave.assembly:
+        batches = joint_assembly.groups(wave)
+        by_id = {r.id:r for r in units}
+        units = [by_id[keys[0]] for keys,_,_ in batches]
+    for i, r in enumerate(units):
+        legal = (list(batches[i][2]) if wave.assembly else
+                 [j for j,(lo,_) in enumerate(ram.windows) if ram.permits(lo, r.band.pi_bytes)])
         if not legal:
             return "NO_LANDING", None
         dest = model.new_int_var_from_domain(cp_model.Domain.from_values(legal), f"landing{i}")
@@ -53,7 +60,7 @@ def _resident_choices(wave, seconds):
         if i and r.id in wave.eligible:
             launch = model.new_bool_var(f"early{i}")
             model.add(dest != slots[i-1]).only_enforce_if(launch)
-            use = sum(wave.model.event_prices[k].value for k in wave.requests[i-1].consumers)
+            use = sum(wave.model.event_prices[k].value for k in units[i-1].consumers)
             savings.append(min(use, r.pi.value) * launch)
             early[r.id] = launch
     # Break first-slot symmetry without trading even one tick of service.
@@ -65,6 +72,9 @@ def _resident_choices(wave, seconds):
     label = solver.status_name(status)
     if status not in (cp_model.FEASIBLE, cp_model.OPTIMAL):
         return label, None
+    if wave.assembly:
+        return label, {r.id:(solver.value(dest),r.id in early and solver.boolean_value(early[r.id]))
+                       for r,dest in zip(units,slots)}
     return label, {r.id:(ram.windows[solver.value(dest)][0],
                          r.id in early and solver.boolean_value(early[r.id]))
                    for r,dest in zip(wave.requests,slots)}
@@ -107,8 +117,10 @@ def candidate(wave, keep, incoming, fixed, ahead, *, choices=None, advance=False
         event = events[name]
         events[name] = replace(event, prerequisites=jr._distinct((*event.prerequisites,*deps)))
 
+    if wave.assembly:
+        joint_assembly.bind(wave,events,placed,transfers,ahead,choices)
     previous = None
-    for t in transfers:
+    for t in (() if wave.assembly else transfers):
         ids = t.events
         dest = placed[t.ram]
         fill = t.mode == "fill"
@@ -185,24 +197,27 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
     catalog, incoming, fixed = jr._input(model.graph, model.event_prices, wave.requests,
         wave.grants, wave.entry, wave.boundary, set(wave.known), wave.carry, wave.policy, budget)
     ids = {r.id for r in wave.requests}
-    if (not wave.eligible <= ids or set(wave.setup)!=ids or
+    if (not wave.eligible <= ids or set(wave.setup)!=(set() if wave.assembly else ids) or
             any(q.unit!="cp0_tick" or q.value<=0 for q in wave.setup.values()) or
             any(g.guard_before or g.guard_after or len(g.windows)>255 for g in wave.grants.values())):
         raise ValueError("supply payload-only slot windows and positive launch costs")
-    consumers = [use for r in wave.requests for use in r.consumers]
-    if (not set(model.event_prices)<=set(consumers) or
-            any(model.event_prices[k].value<=0 for k in consumers) or
-            set(e.id for e in model.graph.events) !=
-            {wave.entry,wave.boundary,*wave.known,*consumers}):
-        raise ValueError("admit a single ordered batch including final consumer costs")
-    # Action v1 represents one ordered chain with no intervening unmodeled
-    # work. A launch that would need a later consumer is outside this wave.
-    events = {e.id:e for e in model.graph.events}
-    if (len(consumers)!=len(set(consumers)) or
-            any(r.known_after not in wave.known for r in wave.requests) or
-            any(events[k].prerequisites != (last,) for last,k in zip(consumers,consumers[1:])) or
-            not set(events[consumers[0]].prerequisites) <= {wave.entry,*wave.known}):
-        raise ValueError("requires an admitted ordered consumer chain")
+    if wave.assembly:
+        joint_assembly.validate(wave)
+    else:
+        consumers = [use for r in wave.requests for use in r.consumers]
+        if (not set(model.event_prices)<=set(consumers) or
+                any(model.event_prices[k].value<=0 for k in consumers) or
+                set(e.id for e in model.graph.events) !=
+                {wave.entry,wave.boundary,*wave.known,*consumers}):
+            raise ValueError("admit a single ordered batch including final consumer costs")
+        # Action v1 represents one ordered chain with no intervening unmodeled
+        # work. A launch that would need a later consumer is outside this wave.
+        events = {e.id:e for e in model.graph.events}
+        if (len(consumers)!=len(set(consumers)) or
+                any(r.known_after not in wave.known for r in wave.requests) or
+                any(events[k].prerequisites != (last,) for last,k in zip(consumers,consumers[1:])) or
+                not set(events[consumers[0]].prerequisites) <= {wave.entry,*wave.known}):
+            raise ValueError("requires an admitted ordered consumer chain")
     protected = {("cart",r.band.id) for r in wave.requests} & incoming.keys()
     choices = jr._goals(wave.policy,catalog,incoming,wave.requests)
     masks = [frozenset(next(choices))]
@@ -254,6 +269,8 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
             trial = replace(selected, result=replace(solved,placement=selected.result.placement))
             try:
                 hz.verify_plan(trial,wave.grants,carry=wave.carry)
+                if wave.assembly:
+                    emit(wave,trial)
             except ValueError:
                 status = "REJECTED_REUSE"
             else:
@@ -262,6 +279,8 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
                        candidates_unknown=(status,landing_status).count("UNKNOWN"))
     if wave.pages is not None:
         joint_pages.verify(wave,selected)
+    if wave.assembly:
+        emit(wave,selected)
     return selected, incumbent, dict(attempts=audit, solver=status,
                                      landing_solver=landing_status, selection=selection)
 
@@ -289,6 +308,8 @@ def emit(wave, plan):
     hz.verify_plan(plan,wave.grants,carry=wave.carry)
     if plan.decision != wave.model.identity or len(plan.transfers)!=len(wave.requests):
         raise ValueError("stale wave")
+    if not wave.assembly and any(isinstance(t.band,jr.CatalogSpan) for t in plan.transfers):
+        raise ValueError("catalog fragments need assembly bindings")
     placed = {r.id:r for r in plan.reservations}
     rows = []
     for i,t in enumerate(plan.transfers):
@@ -300,13 +321,18 @@ def emit(wave, plan):
         c = slot(wave.grants["cart"],cart.address,cart.size)
         d = slot(wave.grants["rdram"],ram.address,ram.size)
 
+        if wave.assembly:
+            # Fragment subleases may share a bank. Cursor slots are logical,
+            # resolved to the exact verified ranges by the emitted descriptor.
+            d = i
+
         def action(name, event, priority):
             rows.append((plan.witness[event].start, priority, i, name, c, d))
 
         if t.mode == "fill":
             action("SD_ISSUE",t.id+".post",3)
             action("SD_READY",t.events["sd_ready"],1)
-        action("PI_ISSUE",t.events["pi_issue"] if t.mode=="fill" else t.id+".post",3)
+        action("PI_ISSUE",t.events["pi_issue"] if t.mode=="fill" or wave.assembly else t.id+".post",3)
         action("PI_JOIN_RESTORE",t.events["pi_join"],2)
         action("USE",t.consumers[0],4)
         action("RELEASE",t.events["ram_release"],0)
@@ -325,6 +351,8 @@ def emit(wave, plan):
         joint_pages.verify(wave,plan)
     elif any(e.operation=="sd.startup" for e in plan.graph.events):
         raise ValueError("missing page capability binding")
+    if wave.assembly:
+        joint_assembly.verify(wave,plan,ordered)
     return ordered
 
 
