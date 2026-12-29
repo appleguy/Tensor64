@@ -1,0 +1,110 @@
+"""Host-only band placement in an exclusive operator session."""
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+
+import run_q8_capture as capture
+import tinybrain_v8_hw as hw
+import tinybrain_band_stream as band
+
+MAPPER = Path("/Users/tech/T64-build/sc64-map-band-20261228/sc64-map-band")
+MAPPER_HASH = "aad3b01078c33d61a80e687752e16920de8b10c2686a0a9e86d12f25f9ffed06"
+
+
+def run(out, hold_timeout=3600):
+    import sc64_hold
+    import sc64_live
+    import sc64_lock
+
+    out = Path(out)
+    who = os.environ.get("T64_SC64_RESERVATION_NAME")
+    if (sys.platform != "darwin" or Path.cwd().resolve() != hw.OPERATOR or not out.is_absolute()
+            or sc64_hold.hold_path() != hw.HOLD or not who
+            or os.environ.get("T64_SC64_SESSION_ACTIVE") or os.environ.get("T64_LEASE_PRIORITY")):
+        raise ValueError("expected Mac operator checkout, hold and fresh named reservation")
+
+    def reserved():
+        if not any(item["who"] == who for item in sc64_lock.live_reservations()):
+            raise ValueError("HW reservation is not live")
+
+    reserved()
+    for binary, expected in ((hw.BINARY, hw.BINARY_ZHASH), (MAPPER, MAPPER_HASH)):
+        if subprocess.check_output(["zhash", str(binary)], timeout=60).split()[0].decode() != expected:
+            raise ValueError(f"helper digest mismatch: {binary}")
+    capture.load_image("idle", hw.ROMS["idle"])
+    sc64_live.guard()
+    out.mkdir(exist_ok=False)
+    record = {"status": "incomplete", "phase": "precheck", "target": band.TARGET,
+              "media": "untouched", "board": "unverified"}
+
+    def checkpoint(**fields):
+        record.update(fields)
+        pending = out / "placement.pending"
+        pending.write_text(json.dumps(record, indent=2, allow_nan=False) + "\n")
+        pending.replace(out / "placement.json")
+
+    def identity(locked, phase):
+        with (out / (phase + ".log")).open("xb") as log:
+            with sc64_live.RawSC64Serial(locked.port, timeout=10) as link:
+                wire = capture.Wire(link, log, "idle")
+                link.resync()
+                if wire.exchange(b"v") != b"SCv2":
+                    raise ValueError("unexpected cart identifier")
+                firmware = struct.unpack(">HHI", wire.exchange(b"V"))
+                if firmware != hw.FIRMWARE:
+                    raise ValueError("unexpected firmware")
+                size, expected = capture.IMAGES["idle"]
+                if capture.digest(wire.read_range(0, size)) != expected:
+                    raise ValueError("resident idle image mismatch")
+                mapping = capture.overlap_admission(wire)
+                if wire.state() != hw.SRAM:
+                    raise ValueError("configuration or SRAM mismatch")
+                return {"firmware": firmware, "idle_zhash": expected,
+                        "sram_zhash": hw.SRAM, "mapping": mapping}
+
+    checkpoint()
+    try:
+        with sc64_hold.admission(timeout=0, path=hw.HOLD):
+            sc64_hold.require_console_hold("packed band placement", hw.HOLD)
+            with sc64_lock.sc64_session("packed band placement", wait_timeout=2,
+                                        hold_timeout=hold_timeout, preflight_ping=False,
+                                        teardown_reboot=False) as locked:
+                if locked.port != hw.PORT:
+                    raise ValueError("unexpected console port")
+                reserved()
+                before = identity(locked, "precheck")
+                checkpoint(precheck=before, phase="bridge", board="idle-image-verified",
+                           media="write-status-unknown")
+                transfer = band.receive([str(hw.BINARY), "--port", hw.URI],
+                                        ready=lambda: print(band.stream.READY, flush=True))
+                checkpoint(bridge=transfer, phase="map", media="content-verified")
+                proc = subprocess.run([str(MAPPER), "--port", hw.URI, "map", band.TARGET,
+                                       str(band.BAND.size), "0"], input=b"y\n", capture_output=True,
+                                      timeout=120, check=False)
+                (out / "map.stdout").write_bytes(proc.stdout)
+                (out / "map.stderr").write_bytes(proc.stderr)
+                if proc.returncode or proc.stderr or b"{" not in proc.stdout:
+                    raise ValueError("mapper failed or SD handback was not confirmed")
+                mapping = json.loads(proc.stdout[proc.stdout.index(b"{"):])
+                runs = mapping.get("runs")
+                if (mapping.get("released") is not True or mapping.get("bytes") != band.BAND.size
+                        or mapping.get("sector") != 0 or mapping.get("zhash") != band.BAND.zhash
+                        or not isinstance(runs, list) or len(runs) != 1
+                        or not isinstance(runs[0], list) or len(runs[0]) != 2
+                        or type(runs[0][0]) is not int or runs[0][0] < 0 or runs[0][1] != 56):
+                    raise ValueError("mapper did not confirm one matching 56-sector extent")
+                checkpoint(mapping=mapping, phase="postcheck", media="content-and-extent-verified")
+                after = identity(locked, "postcheck")
+                if before != after:
+                    raise ValueError("post-operation identity changed")
+                checkpoint(status="complete", phase="done", board="idle-image-verified", postcheck=after)
+    except BaseException as exc:
+        checkpoint(status="failed", error=f"{type(exc).__name__}: {exc}")
+        raise
+    return record
+
+
+# Author: tensor64-hw, Codex GPT-6, session 01a2b8a5-0c9c-7ba2-bf14-55eac02f9eb0.
