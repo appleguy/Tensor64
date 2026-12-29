@@ -1,4 +1,4 @@
-"""On the publisher host, derive 64 reference float words without exporting weights."""
+"""On the publisher host, derive Q4 reference float words without exporting weights."""
 import json
 from pathlib import Path
 import struct
@@ -6,7 +6,8 @@ import subprocess
 import sys
 
 up = sys.argv[1:] == ["up"]
-if sys.argv[1:] and not up:
+expert = sys.argv[1:] == ["expert"]
+if sys.argv[1:] and not (up or expert):
     raise ValueError("unknown gate/up oracle")
 identity = ("54e6b1f74c22166aac69bbf134442ee1a336d2fe401b1beec9593be5c90f41af" if up else
             "3fa4a83810c44d89cef73b3d54e7d0aaad56da1571ebe6facf8bee2fea76d01b")
@@ -39,4 +40,19 @@ def dot(r):
     return struct.pack(">f",value).hex()
 
 
-print(json.dumps([dot(i) for i in range(64)]))
+if expert:
+    if subprocess.check_output(["zhash","v8.bin"]).split()[0].decode()!=(
+            "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b"):
+        raise ValueError("wrong packed image")
+    words=[]
+    with Path("v8.bin").open("rb") as f:
+        for row in range(8):
+            for base in (93324,104226):
+                f.seek((base+56*row)*512)
+                buf=f.read(28672)
+                if len(buf)!=28672 or any(buf[28416:]):
+                    raise ValueError("bad expert band")
+                words.extend(dot(i) for i in range(64))
+    print(json.dumps(words))
+else:
+    print(json.dumps([dot(i) for i in range(64)]))
