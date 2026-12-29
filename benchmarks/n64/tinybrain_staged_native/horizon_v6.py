@@ -119,10 +119,16 @@ def put(path,value):
 def guest_plan(nm, head_rows, result):
     """Lower the chosen layout and every modeled attention role as one decision."""
     from joint_precision_v8 import ATTENTION_ROLES
-    primary, secondary = result.state.layout
+    layout = result.state.layout
+    if len(layout) not in (1, 2):
+        raise ValueError("invalid linked landing count")
+    primary = layout[0]
+    # The linked ABI still describes the arena in primary-only mode. There is
+    # no lease on this symbol unless the solver also supplied a second window.
+    secondary = layout[1] if len(layout) == 2 else nm["hp_second"]
     arena = nm["jp_landing_arena"]
     size = nm["hp_second"][1] - nm["hp_second"][0]
-    if (primary != (nm["buffer"][0], nm["buffer"][0]+size) or
+    if (primary != (nm["buffer"][0], nm["buffer"][0]+size) or primary[1] > nm["buffer"][1] or
             not arena[0] <= secondary[0] < secondary[1] <= arena[1] or
             secondary[1]-secondary[0] != size):
         raise ValueError("attention schedule requires the original linked landings")
@@ -139,6 +145,10 @@ def guest_plan(nm, head_rows, result):
         if tuple(wave.grants["rdram"].windows) != result.state.layout or j.emit(wave,plan) != detail["actions"]:
             raise ValueError("attention order or landing changed after planning")
         doc[key] = detail["actions"]
+    for key, rows in doc.items():
+        if key == "actions" or key.endswith("_actions"):
+            if any(not 0 <= slot < len(layout) for _, _, _, slot in rows):
+                raise ValueError("guest action uses an ungranted landing")
     return doc
 
 

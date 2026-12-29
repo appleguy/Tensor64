@@ -5,6 +5,7 @@ from pathlib import Path
 import horizon_v6 as hv
 from horizon_v6 import pv,v,h,placement
 from ring_pi_link import Symbols
+from token_inputs import TokenInputs
 from codesign.tick_e2e import joint_horizon as hz
 from codesign.tick_e2e.joint_precision import Access,choose
 from codesign.tick_e2e.horizon_verify import verify
@@ -58,26 +59,25 @@ def tiled(nm,shapes,output):
 
 
 class Token:
-    def __init__(self,timed,lane,link):
+    def __init__(self,timed,lane,link,*,inputs=None):
         self.timed,self.lane=timed,lane
         nm=self.nm=pv.link(link)
-        self.doc=doc=v.desc.default()
+        self.inputs=inputs=inputs if inputs is not None else TokenInputs.deployed(timed,lane)
+        self.doc=doc=inputs.description
         self.shapes=json.loads((timed/'fixed-slots/SCALE-INTERVALS.json').read_text())['packets']
         cfg=json.loads((lane/'precision_config.json').read_text())
-        cfg['offsets']=[0]
-        _,homes,self.program,self.spec,self.sample,_=pv.inputs(timed,nm,cfg)
+        _,homes,self.program,self.spec,self.sample,_=pv.inputs(timed,nm,cfg,decision=inputs)
         self.layout=self.spec.layouts[0][1]
         for key in ('keys','values','scores','phase_cos','phase_sin','frequency','packed_gate_input'):
             lo,hi=nm[key]
             homes.append(h.Home(key,lo,hi-lo,(lo,)))
         self.homes=tuple(homes)
-        self.routes=json.loads((timed/'staged-route/SIM-ROUTES.json').read_text())['positions']
-        self.route={x['layer']:x for x in self.routes if x['phase']==2}
-        self.phase=hv.observed(timed)
-        self.matrices=pv.av.catalog(doc)
-        scored=json.loads((timed/'fixed-slots/JOINT-ATTENTION-SCORE.json').read_text())
-        phase=scored['serial']['captures']['joint-attention-serial']['result']['phases'][2]
-        self.prices=pv.resident_attention_prices(phase,self.matrices,pv.av.project_ticks(timed),self.sample[-1])
+        self.routes=inputs.routes
+        self.route=inputs.ranked()
+        self.phase=inputs.phase
+        self.matrices=v.desc.attention_catalog(doc,*inputs.attention_cart)
+        self.prices=pv.resident_attention_prices(inputs.attention_phase,self.matrices,
+                                                 pv.av.project_ticks(timed),self.sample[-1])
         d=doc['attention'][0]['q']['cols']
         a=doc['attention'][0]['k']
         self.d,self.kv=d,a['rows']*a['bands']
@@ -153,11 +153,12 @@ class Token:
             yield self.stage(w,trace,publish=(hz.Hold(name,dest,dest+size,(user,)),),
                              finish=finish,after=tuple(after))
         assert cursor==len(self.prices)
-        head=v.head(self.phase,2,description=self.doc)
+        head=v.head(self.phase,self.inputs.landing_count,description=self.doc,
+                    aperture=self.inputs.head_cart)
         head=replace(head,grants={**head.grants,'rdram':v.grant(self.layout)})
         yield self.stage(head,tiled(self.nm,self.shapes,self.out['head']),after=(cpu('drain.head'),cpu('terminal')))
 
-    def export(self,steps,result,name):
+    def export(self,steps,result,name,*,write=True):
         assert not result.state.pending
         guest=hv.guest_plan(self.nm,result.waves[-1][2]['actions'],replace(result,waves=result.waves[:4]))
         clock=0
@@ -185,9 +186,12 @@ class Token:
                     del holds[k]
                 holds.update({x.key:x for x in f.publish})
         assert not holds and clock==result.state.elapsed
-        for suffix,doc in [('plan',guest),('waves',dict(layout=self.layout,waves=waves,audit=result.audit))]:
-            hv.put(self.lane/(name+'_'+suffix+'.json'),json.dumps(doc))
-        print(name,clock,len(waves),sum(x['bytes'] for w in waves for x in w['packets']),flush=True)
+        docs={name+'_plan':guest,name+'_waves':dict(layout=result.state.layout,waves=waves,audit=result.audit)}
+        if write:
+            for stem,doc in docs.items():
+                hv.put(self.lane/(stem+'.json'),json.dumps(doc))
+            print(name,clock,len(waves),sum(x['bytes'] for w in waves for x in w['packets']),flush=True)
+        return docs
 
 def dense(t):
     steps=tuple(t.matrices_and_head())

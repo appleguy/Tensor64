@@ -2,41 +2,17 @@
 from dataclasses import replace
 from itertools import groupby
 from pathlib import Path
-from collections import Counter
 import json,sys
 from token_replay import Replay,Symbols,LINK,hz,hv,Access,cpu,v
-from head_pi_v8 import distribute
+from token_inputs import native_groups
 import linked_pages_v8 as pages
 from codesign.tick_e2e import joint_homes as homes
 from codesign.tick_e2e.joint_programs import choose_program
 
-def operator(role):
-    return 'norms' if role.endswith('_norm') else role
-
-
 class Complete(Replay):
-    def __init__(self,timed,lane,link):
-        super().__init__(timed,lane,link)
-        raw=json.loads((timed/'fixed-slots/JOINT-RING-NATIVE-CHUNKS.json').read_text())
-        phase=raw['phases']['2']
-        self.jobs=phase['jobs']
-        assert phase['input']==self.score['input']
-        self.native_price={}
-        for op,price in phase['operator_envelopes'].items():
-            keys=[j for j,x in enumerate(self.jobs) if operator(x['role'])==op]
-            sectors=[self.jobs[j]['sectors'] for j in keys]
-            assert sum(sectors)==price['sectors'] and len(keys)==price['chunks']
-            elements=[price[k] for k in ('sd','pi','copy')]
-            rest=price['reader']-sum(elements)
-            # Host post and join shares of the remaining envelope are unknown.
-            elements.extend([rest//2,rest-rest//2])
-            values=[distribute(n,sectors) for n in elements]
-            tails=[j for j in keys if j+1==len(self.jobs) or self.jobs[j+1]['role']!=self.jobs[j]['role']
-                   or self.jobs[j+1]['layer']!=self.jobs[j]['layer']]
-            assert len(tails)==price['reads']
-            service=dict(zip(tails,distribute(price['wall']-price['reader'],[1]*len(tails)),strict=True))
-            for j,shares in zip(keys,zip(*values,strict=True),strict=True):
-                self.native_price[j]=(*shares,service.get(j,0))
+    def __init__(self,timed,lane,link,*,inputs=None):
+        super().__init__(timed,lane,link,inputs=inputs)
+        self.scratch,self.jobs=self.inputs.native_sequence(self.nm)
         nm={l.split()[-1]:int(l.split()[0],16) for l in link.read_text().splitlines()
             if len(l.split())==3 and 'tb_pk_' in l}
         self.windows,all_pages=pages.layout()
@@ -52,10 +28,10 @@ class Complete(Replay):
         self.homes+=(homes.Home('q6_constants',a,b-a,(a,)),)
         assert len({j['lba']-j['file_sector'] for j in self.jobs})==1
         self.native_image=f"{hv.pv.REVISION}:native-LBA-{self.jobs[0]['lba']-self.jobs[0]['file_sector']}"
-        self.scratch=(self.nm['scratch'][0]+64,self.nm['scratch'][1]-64)
         self.epochs=[]
 
-    def native(self,j,x,dst):
+    def native(self,x):
+        dst=x['destination']
         lo,hi=self.scratch
         role,i=x['role'],x['layer']
         n=x['valid_bytes']
@@ -64,10 +40,14 @@ class Complete(Replay):
         assert skip+n<=pad<=hi-lo and pad==x['sectors']*self.doc['sector_bytes']
         assert x['file_offset']==x['file_sector']*self.doc['sector_bytes']+skip
         assert self.nm['buffer'][0]<=dst<dst+n<=self.nm['buffer'][1]
-        key=f'native.{j}.{role}'
-        sd,pi,copy,post,join,service=self.native_price[j]
+        key=x['id']
+        costs=x['ticks']
+        sd,pi,copy=(costs[k] for k in ('sd','pi','copy'))
+        post=costs['reader_other']//2
+        join=costs['reader_other']-post
+        service=costs['after_copy_operator']
         def tick(n):
-            return v.Quantity(n,'cp0_tick','aggregate_proration','TBRW phase 2 native operator envelope')
+            return v.Quantity(n,'cp0_tick','aggregate_proration',x['timing_source'])
         band=v.jr.Band(key,self.native_image,i or 0,None,role,0,x['file_offset']-skip,
                       x['lba'],x['sectors'],pad,n)
         use=key+'.copy'
@@ -75,7 +55,7 @@ class Complete(Replay):
         packet=v.md.Packet(key,band,dst-self.nm['buffer'][0],(use,),'route')
         model,reqs=v.bind_model(dict(self.doc,image=self.native_image),key,v.ordered_graph(key,[r]),
                    [packet],[r],{use:tick(copy)},{use:dict(skip=skip,destination=dst)})
-        grants={'cart':v.grant([(x['cart'],x['cart']+hi-lo)]),'rdram':v.grant([self.scratch])}
+        grants={'cart':v.grant([self.inputs.native_cart]),'rdram':v.grant([self.scratch])}
         w=v.Wave(model,reqs,grants,(),v.jr.Policy(mode='fixed'),frozenset(),{key:tick(post)})
         def trace(w,p,d):
             t,=p.transfers
@@ -149,39 +129,29 @@ class Complete(Replay):
 
     def compose_all(self):
         self.epochs=[]
-        j=0
-        def next_op(role,i):
-            nonlocal j
-            start=j
-            dest=self.nm['buffer'][0]
-            while j<len(self.jobs) and (self.jobs[j]['role'],self.jobs[j]['layer'])==(role,i):
-                x=self.jobs[j]
-                if j>start:
-                    y=self.jobs[j-1]
-                    assert x['file_offset']==y['file_offset']+y['valid_bytes']
-                yield self.native(j,x,dest)
-                dest+=x['valid_bytes']
-                j+=1
-            assert j>start
-        yield from next_op('embed',None)
+        groups=native_groups(self.jobs)
+        emitted=[]
+        def before(anchor):
+            for row in groups.pop(anchor,()):
+                emitted.append(row['id'])
+                yield self.native(row)
         for s in self.matrices_and_head():
             b=s.wave.requests[0].band
-            i=b.layer
-            if b.role=='q':
-                yield from next_op('attention_norm',i)
-            if b.role=='head':
-                yield from next_op('output_norm',None)
+            anchor='head' if b.role=='head' else f'{b.role}.{b.layer}'
+            yield from before(anchor)
             if b.role!='o':
                 yield s
                 continue
-            yield replace(s,after=s.after[:2]) # preserve drain and residual, replace native placeholders
-            yield from next_op('ffn_norm',i)
-            yield from next_op('router',i)
-            yield from self.experts(i)
-        assert j==len(self.jobs)
+            # Keep drain and residual. The native sequence supplies FFN and router work.
+            yield replace(s,after=s.after[:2])
+            yield from before(f'experts.{b.layer}')
+            yield from self.experts(b.layer)
+        if groups or emitted!=[r['id'] for r in self.jobs]:
+            raise ValueError('native reads disagree with packed consumer order')
 
     def proof(self,steps,result):
         doc=self.record(steps,result)
+        doc['memory']=self.inputs.memory(result.state.layout)
         audit=pages.replay(self.epochs,0)
         scoped=[]
         for row,(w,p,d) in zip(doc['waves'],result.waves,strict=True):

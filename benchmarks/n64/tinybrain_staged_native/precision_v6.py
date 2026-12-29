@@ -131,12 +131,16 @@ def resident_attention_prices(phase,matrices,proxy,loader):
             for key,(post,pi,join,use) in zip(bands,costs,strict=True)]
 
 
-def inputs(timed,nm,cfg):
-    doc=v.desc.default()
-    matrices=av.catalog(doc)
+def inputs(timed,nm,cfg,*,decision=None):
+    doc=v.desc.default() if decision is None else decision.description
+    matrices=(av.catalog(doc) if decision is None else
+              v.desc.attention_catalog(doc,*decision.attention_cart))
     first=matrices[0]
-    score=json.loads((timed/"fixed-slots/JOINT-ATTENTION-SCORE.json").read_text())
-    serial=score["serial"]["captures"]["joint-attention-serial"]["result"]["phases"][3]
+    if decision is None:
+        score=json.loads((timed/"fixed-slots/JOINT-ATTENTION-SCORE.json").read_text())
+        serial=score["serial"]["captures"]["joint-attention-serial"]["result"]["phases"][3]
+    else:
+        serial=decision.attention_phase
     sample=observed(timed)
     prices=resident_attention_prices(serial,matrices,av.project_ticks(timed),sample[-1])[:len(first)]
     first_time=sample[1]["end"]-sample[1]["start"]
@@ -146,7 +150,11 @@ def inputs(timed,nm,cfg):
     cap=nm["hp_second"][1]-nm["hp_second"][0]
     ram=(nm["buffer"][0],nm["buffer"][0]+cap)
     assert ram[1]<=nm["buffer"][1] and arena[0]==nm["hp_second"][0]
-    layouts=tuple((f"hp+{x:#x}",(ram,(arena[0]+x,arena[0]+x+cap))) for x in cfg["offsets"])
+    if decision is None:
+        envelopes=(ram,arena)
+        layouts=tuple((f"hp+{x:#x}",(ram,(arena[0]+x,arena[0]+x+cap))) for x in cfg["offsets"])
+    else:
+        envelopes,layouts=decision.landings(nm)
     names=("tile","projection_input","raw","scratch","head_scores","packed_sp","code",
            "q4_constants","tb_pk_project","reduce","jv_step","project_matrix")
     homes=[h.Home(k,nm[k][0],nm[k][1]-nm[k][0],(nm[k][0],),kind="code"
@@ -157,8 +165,8 @@ def inputs(timed,nm,cfg):
             if any(lo<b and a<hi for a,b in (arena,ram)):
                 raise ValueError("linked exclusion "+k)
     w=av.wave(first,prices,layouts[0][1],description=doc)
-    spec=Precision(Geometry(**cfg["geometry"]),(ram,arena),layouts,activity(nm,sample,cfg["maintenance"]),
-                   cfg["prices"],cfg["seconds"],((0,0),(0,0)))
+    spec=Precision(Geometry(**cfg["geometry"]),envelopes,layouts,activity(nm,sample,cfg["maintenance"]),
+                   cfg["prices"],cfg["seconds"],((0,0),)*len(envelopes))
     program=h.Program("linked",(),(),((),)*len(w.requests))
     return w,homes,program,spec,sample,prices
 

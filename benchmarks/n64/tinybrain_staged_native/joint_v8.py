@@ -58,22 +58,28 @@ def bind_resident(doc, name, requests, prices, bindings):
     return bind_model(doc,name,graph,packets,requests,prices,bindings)
 
 
-def head(phase, destinations, *, description=None):
+def head(phase, destinations, *, description=None, aperture=None):
     doc = desc.default() if description is None else description
     packets = desc.head_packets(doc)
+    start = packets[0].cart if aperture is None else aperture[0]
+    cursor = start
     requests, carry, setup, prices, bindings = [], [], {}, {}, {}
     for i,(p,cost) in enumerate(zip(packets,calibrate(phase,packets))):
         key = f"head{i}"
         b = jr.Band(key,doc["image"],0,0,"head",p.row,p.sector*doc["sector_bytes"],
                     doc["image_lba"]+p.sector,p.padded//doc["sector_bytes"],p.padded,p.valid)
-        carry.append(jr.Resident("cart",b,p.cart,"prefill."+key,"prefill.complete"))
+        home = p.cart if aperture is None else cursor
+        carry.append(jr.Resident("cart",b,home,"prefill."+key,"prefill.complete"))
+        cursor = home + p.padded
         use = key+".use"
         requests.append(jr.Request(key,b,"route",(use,),ticks(1),cost["transfer"],
                                    ticks(sum(cost[k].value for k in ("join","restore","publish")))))
         setup[key] = ticks(cost["cache"].value+cost["arm"].value)
         prices[use] = cost["consume"]
         bindings[use] = {"first":p.row,"rows":p.rows,"ordered_reduce":(i+1)%8==0 or i+1==len(packets)}
-    grants = {"cart":grant([(packets[0].cart,packets[-1].cart+packets[-1].padded)]),
+    if aperture is not None and cursor != aperture[1]:
+        raise ValueError("head extent differs from admitted backing")
+    grants = {"cart":grant([(start,cursor)]),
               "rdram":grant(RAM[:destinations])}
     policy = jr.Policy(mode="fixed",keep=tuple(("cart",r.band.id) for r in requests))
     model,requests = bind_resident(doc,"head",requests,prices,bindings)

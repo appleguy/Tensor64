@@ -9,19 +9,18 @@ from joint_precision_v8 import actions_from
 
 
 class Replay(Token):
-    def __init__(self,timed,lane,link):
-        super().__init__(timed,lane,link)
-        self.layers=v.descriptors(timed)
-        slots,start=placement.load(lane/'placement.json',description=self.doc)
+    def __init__(self,timed,lane,link,*,inputs=None):
+        super().__init__(timed,lane,link,inputs=inputs)
+        self.layers=self.inputs.layers()
+        slots,start=placement.load(self.inputs.placement,description=self.doc)
         self.fixed=[]
         for i,pin in enumerate(self.phase['resident_expert']['pin']):
-            counts=Counter(e for r in self.routes if r['phase']==1 and r['layer']==i for e in r['ids'])
+            counts=Counter(e for r in self.routes if r['phase']==self.inputs.prompt_phase and r['layer']==i for e in r['ids'])
             ranked=sorted(counts,key=lambda e:(-counts[e],e))[:start[i+1]-start[i]]
             assert pin==sum(1<<e for e in ranked)
             self.fixed.append(dict(zip(ranked,slots[start[i]:start[i+1]],strict=True)))
-        data=json.loads((timed/'fixed-slots/JOINT-RING-SCORE.json').read_text())
-        self.score=next(iter(data['rolling']['captures'].values()))['result']['phases'][2]
-        self.price=next(iter(data['baseline']['captures'].values()))['result']['phases'][1]['ring']
+        self.score=self.inputs.score
+        self.price=self.inputs.ring_price
         self.fixed_grants=tuple(('cart',base-4,base+n+4) for base,n in slots)
         self.resident=(lane/'horizon_expert.inc').read_text()
         self.bypass=(lane/'ring_pi_cut.inc').read_text()
