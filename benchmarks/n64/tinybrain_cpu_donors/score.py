@@ -246,6 +246,12 @@ def scored_result(score):
     return next(iter(score["captures"].values()))["result"]
 
 
+def decision_signature(result):
+    ids = result["ids"]
+    return (ids["prefill"], ids["stop"],
+            tuple(ids[f"t{i}"] for i in range(1, ids["steps"] + 1)))
+
+
 def compare_resident_scores(baseline, comparison, label):
     old = scored_result(baseline)
     new = scored_result(comparison)
@@ -268,11 +274,9 @@ def compare_resident_scores(baseline, comparison, label):
         phases[-1][label + "_s"] = b["ticks"]/HZ
         if "sigmoid" in b:
             phases[-1]["sigmoid"] = {**b["sigmoid"], "fallback_s": b["sigmoid"]["fallback"]/HZ}
-    trajectory = lambda result: tuple(result["ids"][key] for key in
-                                      ("prefill", "steps", "stop", "t1", "t2", "t3"))
     run_mismatches = [key for key in ("waves", "placement", "state")
                       if old.get(key) != new.get(key)]
-    matched = (trajectory(old) == trajectory(new)
+    matched = (decision_signature(old) == decision_signature(new)
                and len(old["phases"]) == len(new["phases"])
                and not run_mismatches
                and not any(phase["mismatches"] for phase in phases))
@@ -292,8 +296,7 @@ def compare_carry(*, capture_dir=None, idle_dir=None):
 def compare_carry_scores(baseline, carry):
     old = scored_result(baseline)
     new = scored_result(carry)
-    decision_keys = ("prefill", "steps", "stop", "t1", "t2", "t3")
-    same_decisions = all(old["ids"][key] == new["ids"][key] for key in decision_keys)
+    same_decisions = decision_signature(old) == decision_signature(new)
     def demand(result):
         return [(w["phase"], w["layer"], w["quota"], w["fanout"]) for w in result["waves"]]
     same_demand = demand(old) == demand(new)
