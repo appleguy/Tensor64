@@ -96,4 +96,39 @@ def linked_programs(wave, measured, phase, bindings):
     return tuple(choose_program(arm, (), (), requests(arm)) for arm in ("stock", "strip"))
 
 
+def price_linked_decode(measured, phase, q4s_mask):
+    """Replay linked pages and quote inclusive Q4 clocks for one b18 decode.
+
+    Quote each role from its measured arm only if every visit keeps the
+    endpoint's load pattern. Leave changed roles unpriced and still report
+    their visits. The quoted clocks cover Q4 only.
+    """
+    from linked_page_trace import decode_epochs
+    from linked_pages_v8 import Q4_ROLES, replay
+
+    if phase not in (2, 3, 4):
+        raise ValueError("linked decode geometry requires a decode phase")
+    epochs = tuple(decode_epochs())
+    selected = replay(epochs, q4s_mask)
+    endpoints = {
+        "stock": replay(epochs, 0),
+        "strip": replay(epochs, (1 << len(Q4_ROLES)) - 1),
+    }
+    prices, unpriced = {}, []
+    for bit, role in enumerate(Q4_ROLES):
+        arm = "strip" if q4s_mask & (1 << bit) else "stock"
+        actual = [v["load"] for v in selected["visits"] if v["role"] == role]
+        reference = [v["load"] for v in endpoints[arm]["visits"] if v["role"] == role]
+        width, _ = ROLES[role]
+        envelope = measured[arm][phase, role, width]
+        if len(actual) != envelope.calls:
+            raise ValueError("Q4 timing fixture has different decode demand")
+        if actual == reference:
+            prices[role] = envelope.ticks
+        else:
+            unpriced.append(role)
+    return dict(selected, inclusive_ticks_by_role=prices, unpriced_roles=unpriced,
+                inclusive_q4_ticks=None if unpriced else sum(prices.values()))
+
+
 # Author · tensor64-sim · Codex GPT-6 · 01a2b8a5-5b30-79f3-b083-9d908115000d · trial-r79
