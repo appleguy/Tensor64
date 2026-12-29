@@ -5,8 +5,9 @@ static unsigned verify_value_fold(void)
 {
     unsigned bad = 0, tested = 0;
     for (unsigned h = 0; h < 65536; ++h) {
-        if ((h & 0x7c00) == 0x7c00) continue;
         const uint8_t trailer[2] = { (uint8_t)h, h >> 8 };
+        bad += bits(tb_pk_value_half(trailer)) != bits(scale_of(trailer));
+        if ((h & 0x7c00) == 0x7c00) continue;
         bad += bits(tb_pk_value_half(trailer)) != bits(half_reference(h));
         ++tested;
     }
@@ -34,6 +35,6 @@ static unsigned verify_value_fold(void)
                 bad += bits(a[i]) != bits(b[i]);
         }
     }
-    printf("TBVF,HOST,finite=%u,folds=1536,partial_words=12288,bad=%u\n", tested, bad);
+    printf("TBVF,HOST,patterns=65536,finite=%u,folds=1536,partial_words=12288,bad=%u\n", tested, bad);
     return bad + (tested != 63488);
 }

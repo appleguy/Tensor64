@@ -10,7 +10,7 @@ import waits
 base = timed.donor()
 source = base.source
 edit = timed.replace
-BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-value-fold-bits-20261229"
+BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-value-fold-lane-20261229"
 NAME = "tinybrain_packed_value_fold"
 PLAN = "cffcfccf"
 END = "TBVF,END,cases=16,runs=5,bad=0,drain=1"
@@ -75,7 +75,7 @@ def guest(module):
     src = edit(src, "static unsigned used, prep_time, boot_tuple;", """
 static unsigned used, prep_time, boot_tuple, drain_ticks[8];
 extern unsigned tbvf_fast;
-static const char plan[] = \"""" + PLAN + """\";""")
+static const char plan[] = "@PLAN@";""".replace("@PLAN@", PLAN))
     src = edit(src, "    for (unsigned j=0;j<used;++j) report_waits(j);", """
     for (unsigned j=0;j<used/2;++j)
         debugf("TBVF,PAIR,k=%u,arm=%c,drain=%u\\n",j,plan[j],drain_ticks[j]);
@@ -110,6 +110,14 @@ def main(mode):
         timed.WAITS, timed.waits, timed.guest = True, waits, guest
         base.source = expanded
         timed.build(base)
+    elif mode == "lean":
+        # Same compiler and flags, no wait observers or A/B selector.
+        base.mac(BUILD, "bash", "-ec",
+                 'export TMPDIR="$PWD/obj" PATH="$2/bin:$PATH"; '
+                 'make -f <(printf "%s\\n" "$1") "N64_INST=$2" kernels; '
+                 'mips64-elf-nm -S obj/value_only.o | awk "/tb_pk_value|tbvf_fast|fold_q8/"',
+                 "lean", (HERE / "Makefile").read_text().replace("obj/kernels.o", "obj/value_only.o"),
+                 base.SDK, data=kernel_source(source(HERE / "packed_kernels.c")))
     elif mode == "ares":
         timed.ares(base)
     else:

@@ -9,7 +9,9 @@
  * For normal scales a 1 KiB table supplies sign, rebased exponent and
  * the first two fraction bits. OR in the remaining 8 bits directly.
  * Zero and subnormal mantissas are exact integers times signed 2^-24. */
-#define TB_V_BASE(i) (((uint32_t)(i) << 21) + (112u << 23))
+/* Preserve the stock e=31 bit expansion too. Arithmetic on such
+ * payloads still lies outside the finite-input contract. */
+#define TB_V_BASE(i) (((uint32_t)(i) << 21) + (((i) >= 124 ? 224u : 112u) << 23))
 #define TB_V_FOUR(s,i) ((s)|TB_V_BASE(i)), ((s)|TB_V_BASE(i+1)), \
                        ((s)|TB_V_BASE(i+2)), ((s)|TB_V_BASE(i+3))
 #define TB_V_BIN(s,i) TB_V_FOUR(s,i), TB_V_FOUR(s,i+4), \
@@ -43,7 +45,12 @@ static inline float tb_pk_value_term(float scale, const uint8_t *meta, const uin
      * signed dot * 256. The RSP returns zero in the bottom eight bits. */
     int16_t hi;
     memcpy(&hi, words, sizeof hi);
-    const int32_t dot = 256 * (int32_t)hi + (words[8] >> 8);
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+    const int low = *(const unsigned char *)(words + 8);
+#else
+    const int low = words[8] >> 8;
+#endif
+    const int32_t dot = 256 * (int32_t)hi + low;
     const float combined = scale * tb_pk_value_half(meta);
     return (float)dot * combined;
 }
