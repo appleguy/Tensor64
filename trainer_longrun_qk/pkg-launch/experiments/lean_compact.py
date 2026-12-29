@@ -332,6 +332,8 @@ def main():
     parser.add_argument("--short-reply", action="store_true", help="Use the 325-update QA2 short-answer checkpoint")
     parser.add_argument("--kv-int8", action="store_true", help="Only 1282 Q4/Q4 Broad64 with int8 K and V")
     parser.add_argument("--profile", choices=("late4", "p2334", "k3", "early4", "full"))
+    parser.add_argument("--decode-top", type=int, choices=(3,),
+                        help="Override only cached decoding for the full-trained Flux Q6 child")
     parser.add_argument("--tied", choices=KINDS)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
@@ -344,6 +346,10 @@ def main():
     if args.short_reply and not args.reply_trainer:
         parser.error("--short-reply requires --reply-trainer")
     late_reply = args.step == 32768 and args.reply_trainer is not None
+    if args.decode_top is not None and not (
+        late_reply and args.host == "flux" and args.profile == "full" and args.tied == "q6_k"
+    ):
+        parser.error("--decode-top requires the cached full-trained Flux 32768 QA2 Q6 child")
     if (args.reply_base is not None) != late_reply:
         parser.error("--reply-base is required only for the 32768 QA2 child")
     if args.reply_trainer:
@@ -401,6 +407,12 @@ def main():
         widths = [adaptation["fanout"]] * 4 if args.profile == "k3" else adaptation["layer_fanout"][:4]
         for block, width in zip(net.core, widths, strict=True):
             block.top = width
+    if args.decode_top is not None:
+        if [block.top for block in net.core] != [4] * 4:
+            raise ValueError("Expected full-trained width four before the decode override")
+        for block in net.core:
+            block.top = args.decode_top
+        decode_widths = [block.top for block in net.core] * 2
     del state
     attention, ffn, tied = selected(net)
     body_bytes = sum(w.numel() for w in attention + ffn) // 256 * compact.BLOCK_BYTES["q4_k"]
@@ -417,14 +429,20 @@ def main():
             with torch.inference_mode(), VisitCache(ref, net) as cache:
                 rows = [[8, 9, 10], [11, 12, 13]]
                 _, ids = cache.forward(rows, "cpu")
+                if args.decode_top is not None:
+                    assert [tuple(t.shape) for t in cache.routes] == [(2, 3, w) for w in decode_widths]
                 logits, _ = cache.forward([rows[1]+[ids[1]]], "cpu")
                 assert torch.isfinite(logits).all() and cache.before == 3
+                if args.decode_top is not None:
+                    assert [tuple(t.shape) for t in cache.routes] == [(1, 1, w) for w in decode_widths]
         for kind in kinds:
             assert not torch.equal(probe, codec.roundtrip(probe, kind))
-        print(json.dumps(dict(arm=args.arm, step=args.step, prompts=len(prompts), context=128, targets=native["targets"],
-                              reply_updates=identity.get("reply_updates"),
-                              attention_matrices=len(attention), ffn_matrices=len(ffn),
-                              body_compact_bytes=body_bytes)))
+        report = dict(arm=args.arm, step=args.step, prompts=len(prompts), context=128, targets=native["targets"],
+                      reply_updates=identity.get("reply_updates"),
+                      attention_matrices=len(attention), ffn_matrices=len(ffn), body_compact_bytes=body_bytes)
+        if args.decode_top is not None:
+            report.update(decode_top=args.decode_top, decode_layer_fanout=decode_widths)
+        print(json.dumps(report))
         return
 
     args.output.mkdir()
@@ -473,7 +491,18 @@ def main():
             envelope["adaptation"] = adaptation
         if args.kv_int8:
             envelope["kv_int8"] = ref.F.report(records)
-        with (args.output / f"{kind}-tied.json").open("x") as dest:
+        filename = f"{kind}-tied.json"
+        if args.decode_top is not None:
+            prefill = decode = 0
+            for row in records:
+                prompt = len(row["prompt_ids"])
+                visits = trace["routes"][row["id"]]
+                prefill += sum(len(ranks) for pos in visits[:prompt] for ranks in pos)
+                decode += sum(len(ranks) for pos in visits[prompt:] for ranks in pos)
+            envelope.update(decode_top=args.decode_top, decode_layer_fanout=decode_widths,
+                            decode_route_counts=dict(prefill_selections=prefill, decode_selections=decode))
+            filename = f"{kind}-tied-decode-top{args.decode_top}.json"
+        with (args.output / filename).open("x") as dest:
             json.dump(envelope, dest, ensure_ascii=False, allow_nan=False)
     if not args.kv_int8 and not args.profile:
         with (args.output / "held.json").open("x") as dest:
