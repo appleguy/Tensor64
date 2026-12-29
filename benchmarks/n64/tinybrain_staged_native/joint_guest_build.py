@@ -126,6 +126,8 @@ def options(parser):
     parser.add_argument("--expert-actions", type=Path,
                         help="checked planner resident expert action tables")
     parser.add_argument("--expert-arm", choices=("serial","early"))
+    parser.add_argument("--roll-pi-arm",choices=("fallback","control","early"))
+    parser.add_argument("--roll-pi-actions",type=Path)
     parser.add_argument("--roll-arm",choices=("serial","rolling"))
     parser.add_argument("--roll-actions",type=Path)
     parser.add_argument("--roll-controller",type=Path)
@@ -272,7 +274,21 @@ def main():
             def adapt(unit, data):
                 return expert.apply(unit,base_expert(unit,data),expert_rows,args.expert_arm)
             target += "_expert"
-        roll_args=(args.roll_arm,args.roll_actions,args.roll_controller)
+        if args.roll_pi_arm or args.roll_pi_actions:
+            if (not args.roll_pi_arm or not args.roll_pi_actions or not args.roll_controller or
+                args.roll_arm or args.roll_actions or args.expert_arm or args.pages_arm or
+                not precision_mode or not cfg["description"] or args.attention_arm!="early"):
+                parser.error("rolling PI requires a fixed V8 precision/attention base and checked PI actions")
+            import ring_pi_v8 as roll_pi
+            import joint_ring_v8 as roll
+            tables=roll_pi.load(args.roll_pi_actions.read_text(),args.roll_pi_arm,cfg["description"])
+            controller=args.roll_controller.read_text()
+            print("LIST PI link candidates",roll.check_cart(controller,cfg["placement"]))
+            base_roll_pi=adapt
+            def adapt(unit, data):
+                return roll_pi.apply(unit,base_roll_pi(unit,data),args.roll_pi_arm,tables,controller)
+            target="tinybrain_joint_ring_pi_"+args.roll_pi_arm
+        roll_args=(args.roll_arm,args.roll_actions,args.roll_controller if not args.roll_pi_arm else None)
         if any(roll_args):
             if (not all(roll_args) or not cfg["description"] or args.attention_arm!="early" or
                 args.pages_arm or args.expert_arm=="serial" or args.homes or args.b10_arm):

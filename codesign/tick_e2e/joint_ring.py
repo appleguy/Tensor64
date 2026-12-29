@@ -20,20 +20,31 @@ class Ring:
     close: bool = True
     prepare: int = 1  # WB+invalidate and PWD0 arm, separate from status
 
+    split_pi: bool = False  # controller can free the page independently at join
+    allow_single: bool = False  # permit a single-slot incumbent with two grants
+    overlap_cost: int = 0   # extra service charged on each advanced PI
+
     @property
     def modulo(self):
         return (self.descriptor[1]-self.descriptor[0])//self.stride
 
     def session(self,w):
-        return (self.aperture,self.descriptor,self.stride,self.guard,self.independent,
+        return (self.aperture,self.descriptor,self.stride,self.guard,self.independent,self.split_pi,
                 w.grants["cart"],w.grants["rdram"])
 
 
 def validate(w):
     r=w.ring
     g=w.grants["cart"]
+    ram=w.grants["rdram"]
+    if (type(r.split_pi)!=bool or type(r.allow_single)!=bool or type(r.overlap_cost)!=int or r.overlap_cost<0
+            or len(ram.windows) not in ((1,2) if r.split_pi else (1,))
+            or any(a<d and c<b for i,(a,b) in enumerate(ram.windows) for c,d in ram.windows[:i])
+            or any(not ram.permits(a,x.band.pi_bytes) or a+x.band.pi_bytes>b
+                   for a,b in ram.windows for x in w.requests)):
+        raise ValueError("invalid PI capability or landing range")
     if (w.pages or w.assembly or w.carry or w.policy.mode!="fixed" or w.policy.keep
-            or w.policy.groups or w.policy.fixed_addresses or len(w.grants["rdram"].windows)!=1
+            or w.policy.groups or w.policy.fixed_addresses
             or not w.requests or type(r.independent)!=bool or type(r.close)!=bool
             or any(type(x)!=int or x<1 for x in (r.stride,r.depth,r.guard,r.setup,r.poll,r.shutdown,r.prepare))
             or type(r.first)!=int or r.first<0 or r.first+len(w.requests)>=2**32
@@ -42,7 +53,7 @@ def validate(w):
             or r.descriptor[0]%r.stride or r.descriptor[1]%r.stride
             or r.depth>len(g.windows) or r.depth>=r.modulo
             or g.guard_before or g.guard_after
-            or (w.eligible and w.eligible!=frozenset(x.id for x in w.requests[1:]))):
+            or (not r.split_pi and w.eligible and w.eligible!=frozenset(x.id for x in w.requests[1:]))):
         raise ValueError("invalid rolling capability, queue length or session")
     if any(a<r.descriptor[1] and r.descriptor[0]<b for a,b in g.exclusions):
         raise ValueError("descriptor exclusion")
@@ -66,7 +77,7 @@ def bind(w,graph,events,prices,placed,ts,ahead):
     validate(w)
     r=w.ring
     pages=w.grants["cart"].windows
-    width=min(len(ts),r.depth if ahead else 1)
+    width=min(len(ts),r.depth if ahead or r.split_pi else 1)
     leases=list(graph.leases)
     scope=w.model.identity
     def charge(k,n):
@@ -89,7 +100,25 @@ def bind(w,graph,events,prices,placed,ts,ahead):
         addr=pages[page][0]
         current=placed[t.cart]
         placed[t.cart]=replace(current,address=addr,range=(addr,addr+current.size))
-        after(e["cart_release"],e["ram_release"],e["ram_ready"])
+        advance=False
+        if r.split_pi:
+            ram=w.grants["rdram"]
+            dst=ram.windows[i%len(ram.windows)][0]
+            slot=placed[t.ram]
+            placed[t.ram]=replace(slot,address=dst,range=ram.bounds(dst,slot.size))
+            after(e["cart_release"],e["ram_ready"])
+            if i>=width:
+                after(ts[i-width].consumers[0],post)
+            if i:
+                prev=ts[i-1]
+                advance=ahead and len(ram.windows)==2 and t.id in w.eligible and r.independent
+                if advance:
+                    after(prev.consumers[0],t.id+".arm")
+                    after(e["pi_join"],prev.events["ram_release"])
+                else:
+                    after(e["sd_ready"],prev.events["ram_release"])
+        else:
+            after(e["cart_release"],e["ram_release"],e["ram_ready"])
         if i:
             after(post,ts[i-1].id+".post")
             after(e["sd_issue"],ts[i-1].events["sd_issue"])
@@ -108,15 +137,46 @@ def bind(w,graph,events,prices,placed,ts,ahead):
         if width>1 and r.shared_penalty and i+1<len(ts):
             pi=e["pi_issue"]
             charge(pi,prices[pi].value+r.shared_penalty)
+        if advance and r.overlap_cost:
+            pi=e["pi_issue"]
+            charge(pi,prices[pi].value+r.overlap_cost)
         for region,mod,release in (("page",len(pages),e["cart_release"]),
                                    ("descriptor",r.modulo,e["sd_ready"])):
             leases.append(Lease(f"{scope}.{region}.{seq%mod}",seq//mod,post,release))
             if i>=mod:
                 after(post,ts[i-mod].events["cart_release" if region=="page" else "sd_ready"])
     if r.close:
-        control(scope+".close",(ts[-1].events["cart_release"],w.boundary),r.shutdown)
+        control(scope+".close",(ts[-1].events["cart_release"],ts[-1].events["ram_release"],w.boundary),r.shutdown)
         after(scope+".commit",scope+".close")
     return replace(graph,events=tuple(events.values()),leases=tuple(leases))
+
+
+def alternatives(w,serial):
+    """Additional bounded columns. Forecast a useful edge from the serial FIFO,
+    then rebuild and verify the entire schedule. Never derive a success receipt.
+    """
+    ram=w.grants["rdram"]
+    if len(ram.windows)!=2:
+        return
+    if w.ring.allow_single:
+        one=replace(ram,windows=ram.windows[:1])
+        yield "ONE",replace(w,grants={**w.grants,"rdram":one},eligible=frozenset())
+    if not w.ring.independent:
+        return
+    time=serial.witness
+    for tag,fraction in (("READY",0),("SHORT_WAIT",1)):
+        keys=set()
+        for prev,t in zip(serial.transfers,serial.transfers[1:]):
+            if t.id not in w.eligible:
+                continue
+            start=time[prev.consumers[0]].start
+            gap=time[prev.events["ram_release"]].end-start
+            wait=max(0,time[t.events["sd_issue"]].end-start)
+            service=serial.event_prices[t.events["pi_issue"]].value
+            if wait<=fraction*min(service,gap) and w.ring.overlap_cost<gap:
+                keys.add(t.id)
+        if keys and keys!=w.eligible:
+            yield tag,replace(w,eligible=frozenset(keys))
 
 
 def verify(w,p,actions):
@@ -128,7 +188,12 @@ def verify(w,p,actions):
     time=p.witness
     pages={}
     descriptors={}
-    pi=landing=None
+    pi=None
+    live={}
+    advanced=set()
+    ram=w.grants["rdram"]
+    slots=1 if r.allow_single and not any(a[3] for a in actions) else len(ram.windows)
+    joined=released=0
     posted=seen=used=0
     peak=0
     last=0
@@ -154,7 +219,7 @@ def verify(w,p,actions):
             expected.add(Lease(f"{scope}.{region}.{seq%n}",seq//n,t.id+".post",release))
         if (t.mode!="fill" or t.band!=w.requests[i].band or t.id!=w.requests[i].id
                 or t.consumers!=w.requests[i].consumers or
-                time[e["cart_release"]].start<time[e["ram_release"]].end or
+                time[e["cart_release"]].start<time[e["ram_ready" if r.split_pi else "ram_release"]].end or
                 (i and time[e["sd_issue"]].start<time[p.transfers[i-1].events["sd_issue"]].end)):
             raise ValueError("wrong band, FIFO or lease")
         paid(t.id+".post",w.setup[t.id].value)
@@ -172,7 +237,7 @@ def verify(w,p,actions):
         k=seq%r.modulo
         e=t.events
         packet=(seq,t.band.id,t.band.lba,t.band.sd_sectors,c)
-        if d or c!=seq%len(g.windows) or reservations[t.cart].address!=g.windows[c][0]:
+        if d!=i%slots or reservations[t.ram].address!=ram.windows[d][0] or c!=seq%len(g.windows) or reservations[t.cart].address!=g.windows[c][0]:
             raise ValueError("wrong descriptor destination")
         if op=="SD_ISSUE":
             if pi is not None or i!=posted or c in pages or k in descriptors:
@@ -185,13 +250,20 @@ def verify(w,p,actions):
                     time[stamp].end>time[e["sd_issue"]].start):
                 raise ValueError("service before publication")
         elif op=="SD_READY":
+            if live and (not r.split_pi or t.id not in w.eligible or d in live):
+                raise ValueError("READY before owner or landing release")
             if (pi is not None or seen!=i or descriptors.pop(k,None)!=packet
                     or time[e["sd_issue"]].end>time[e["sd_ready"]].start):
                 raise ValueError("unacknowledged status")
             seen+=1
             stamp=e["sd_ready"]
         elif op=="PI_ISSUE":
-            if pi is not None or landing is not None or i!=used or i>=seen:
+            if live:
+                if (not r.split_pi or not r.independent or t.id not in w.eligible or
+                        i!=released+1 or used!=released or d in live):
+                    raise ValueError("unpermitted PI lookahead")
+                advanced.add(i)
+            if pi is not None or i!=joined or i>=seen:
                 raise ValueError("premature PI")
             pi=packet
             stamp=e["pi_issue"]
@@ -202,35 +274,41 @@ def verify(w,p,actions):
             if pi!=packet:
                 raise ValueError("PI identity")
             pi=None
-            landing=packet
+            if live or joined!=i or released!=i:
+                raise ValueError("join before prior handback")
+            joined+=1
+            live[d]=packet
+            if r.split_pi and pages.pop(c,None)!=packet:
+                raise ValueError("wrong source at join")
             stamp=e["pi_join"]
         elif op=="USE":
-            if pi is not None or landing!=packet or used!=i:
+            if live.get(d)!=packet or used!=i:
                 raise ValueError("consumer before join")
             stamp=t.consumers[0]
             used+=1
         elif op=="RELEASE":
-            if landing!=packet or used!=i+1 or pages.pop(c,None)!=packet:
+            if live.pop(d,None)!=packet or used!=i+1 or (not r.split_pi and pages.pop(c,None)!=packet):
                 raise ValueError("release without final consumer")
-            landing=None
+            released+=1
             stamp=e["ram_release"]
             if any(time[u].end>time[stamp].start for u in t.consumers):
                 raise ValueError("release before final fold")
         else:
             raise ValueError("unexpected LIST opcode")
-        if op!="RELEASE" and pages.get(c)!=packet:
+        if (op in ("SD_ISSUE","SD_READY","PI_ISSUE") or not r.split_pi and op!="RELEASE") and pages.get(c)!=packet:
             raise ValueError("stale page")
         if time[stamp].start<last:
             raise ValueError("overlapping host callbacks")
-        last=time[stamp].end
-        if op=="RELEASE":
+        last=time[stamp].start if op=="PI_ISSUE" else time[stamp].end
+        if op=="RELEASE" and not r.split_pi:
             last=time[e["cart_release"]].end
-    if (pages or descriptors or pi or landing or not posted==seen==used==len(w.requests)
-            or peak>r.depth or peak>=r.modulo or (not w.eligible and peak>1)):
+    if (pages or descriptors or pi or live or not joined==released==posted==seen==used==len(w.requests)
+            or peak>r.depth or peak>=r.modulo or (not r.split_pi and not w.eligible and peak>1)):
         raise ValueError("incomplete LIST handback")
     for i,t in enumerate(p.transfers):
         pi=t.events["pi_issue"]
-        paid(pi,w.requests[i].pi.value+(r.shared_penalty if peak>1 and i+1<posted else 0))
+        paid(pi,w.requests[i].pi.value+(r.shared_penalty if peak>1 and i+1<posted else 0)
+             +(r.overlap_cost if i in advanced else 0))
     if r.close:
         key=scope+".close"
         paid(key,r.shutdown)

@@ -252,6 +252,16 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
             audit.append((p.result.status,score))
             if best is None or score < best[0]:
                 best = score,p
+        if wave.ring and wave.ring.split_pi and incumbent is not None:
+            for label,variant in joint_ring.alternatives(wave,incumbent):
+                trial=candidate(variant,mask,incoming,fixed,bool(variant.eligible))
+                if trial is None:
+                    continue
+                emit(wave,trial)
+                score=(trial.result.makespan,*best[0][1:])
+                audit.append(("PI_"+label,score))
+                if score<best[0] or (label=="ONE" and score==best[0]):
+                    best=score,trial
     if best is None:
         raise jr.SearchIncomplete("no verified serial incumbent in neighborhood")
     selected = best[1]

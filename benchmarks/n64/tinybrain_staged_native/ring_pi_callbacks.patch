@@ -1,0 +1,140 @@
+diff --git a/benchmarks/n64/tinybrain_staged_native/joint_ring_v8.inc b/benchmarks/n64/tinybrain_staged_native/joint_ring_v8.inc
+--- a/benchmarks/n64/tinybrain_staged_native/joint_ring_v8.inc
++++ b/benchmarks/n64/tinybrain_staged_native/joint_ring_v8.inc
+@@ -3,8 +3,29 @@
+  * retains the RDRAM landing separately through the final consumer. */
+ static struct jvr_count {
+     unsigned sessions, posted, ready, pi, use, release, bytes, ahead, wraps, pi_pending;
+-    uint64_t setup, publish, wait, close, settle;
++    unsigned slot[2], early_pi, busy_use, busy_release, busy_join;
++    uint64_t setup, publish, wait, close, settle, span, pi_wait, ready_before_use;
+ } jvr_count[5];
++
++static void jvr_grants(const struct v8x_grant *grant,struct v8a_ram ram[2])
++{
++    uintptr_t a=(uintptr_t)tbmd_packet(), b=(uintptr_t)hp_second;
++    if (!grant || !grant->ram || grant->rams!=1 || grant->ram[0].addr!=tbmd_packet() ||
++        grant->ram[0].capacity<65536u || ((a|b)&63u) ||
++        !(a+65536u<=b || b+65536u<=a))
++        v8c_retain(&controller,232);
++    ram[0]=grant->ram[0];
++    ram[1]=(struct v8a_ram){.addr=hp_second,.capacity=65536u};
++}
++
++unsigned v8x_planned_ram(const struct v8x_batch *batch,const struct v8x_op *op,
++                         unsigned ordinal)
++{
++    if (!mr_wave.active || batch->expert>=MRD_EXPERTS || ordinal>=MRD_GATE_PACKETS ||
++        mr_wave.slot_by_expert[batch->expert]<mr_wave.count)
++        return op->ram;
++    return down_sectors(mr_wave.layer)==37 ? jvr_slots_q4[ordinal] : jvr_slots_half[ordinal];
++}
+ 
+ static void jvr_close(void)
+ {
+@@ -21,6 +42,9 @@
+     count->wait+=v8c_roll.wait;
+     count->close+=v8c_roll.close;
+     count->settle+=v8c_roll.settle;
++    count->span+=v8c_roll.span;
++    count->pi_wait+=v8c_roll.pi_wait;
++    count->busy_join+=v8c_roll.busy;
+     count->wraps+=v8c_roll.posted ? (v8c_roll.posted-1)/64 : 0;
+ }
+ 
+@@ -34,9 +58,9 @@
+         v8c_retain(&controller,232);
+     unsigned sectors=down_sectors(mr_wave.layer);
+     if (sectors==37)
+-        jv_begin(JV_RING,jg_roll_q4,JV_LEN(jg_roll_q4),MRD_PACKETS,1);
++        jv_begin(JV_RING,jg_roll_q4,JV_LEN(jg_roll_q4),MRD_PACKETS,JVR_PI_RAMS);
+     else if (sectors==53)
+-        jv_begin(JV_RING,jg_roll_half,JV_LEN(jg_roll_half),MRD_PACKETS,1);
++        jv_begin(JV_RING,jg_roll_half,JV_LEN(jg_roll_half),MRD_PACKETS,JVR_PI_RAMS);
+     else
+         v8c_retain(&controller,232);
+     if (!jg_enable_rolling_sd(&jv.cursor,JVR_CREDIT))
+@@ -46,7 +70,8 @@
+     jv.batch=batch;
+     if (!v8c_roll.owner) {
+         tbmt_read_begin();
+-        v8c_roll_begin(&controller);
++        v8c_roll_begin_pi(&controller,tbmd_packet(),V8R_SIZE,
++                          JVR_PI_RAMS==2 ? hp_second : NULL,JVR_PI_RAMS==2 ? V8R_SIZE : 0);
+         tbmt_read_end();
+         --clocks[phase_index][owner].reads;
+         ++jvr_count[rh.phase].sessions;
+@@ -60,17 +85,29 @@
+     if (!v8c_roll.owner || !mr_wave.active || jv.layer!=mr_wave.layer ||
+         mr_wave.slot_by_expert[jv.expert]<mr_wave.count ||
+         !mrd_lookup(jv.layer,jv.expert,a->request,&packet) ||
+-        a->ram || !MR_SP_JOINED)
++        a->ram>=JVR_PI_RAMS || !MR_SP_JOINED)
+         return JG_BAD;
+ 
+     unsigned key=rh.phase<<24 | jv.layer<<16 | jv.expert<<8 | a->request;
+     unsigned lba=packet.lba, sectors=packet.sectors;
+     void *ram=jv_ram(a->ram);
++    if (!jv.pull && a->opcode!=JG_USE && a->opcode!=JG_RELEASE)
++        return JG_PAUSE;
+     if (a->opcode==JG_USE || a->opcode==JG_RELEASE) {
+         if (a->request!=jv.wanted || a->ram!=jv.slot || jv.payload!=ram)
+             return JG_BAD;
+-        if (a->opcode==JG_USE) ++count->use;
+-        else ++count->release;
++        if (jv.pull) {
++            if (a->opcode!=JG_USE) return JG_BAD;
++            count->busy_use+=v8c_roll_pending() && (*PI_STATUS&1u);
++            return JG_PAUSE;
++        }
++        if (a->opcode==JG_USE) {
++            ++count->use;
++        } else {
++            count->busy_release+=v8c_roll_pending() && (*PI_STATUS&1u);
++            v8c_roll_release(&controller,key,ram);
++            ++count->release;
++        }
+         return JG_DONE;
+     }
+ 
+@@ -81,17 +118,26 @@
+         ++count->posted;
+         if (a->request>jv.wanted) ++count->ahead;
+         break;
+-    case JG_SD_READY:
++    case JG_SD_READY: {
++        uint64_t prior=v8c_roll.wait;
+         v8c_roll_ready(&controller,key,lba,sectors,a->cart);
+         ++count->ready;
++        if (a->request!=jv.wanted) count->ready_before_use+=v8c_roll.wait-prior;
+         break;
++    }
+     case JG_PI_ISSUE: {
+         unsigned source;
+         bool hit;
+-        if (a->request!=jv.wanted ||
+-            mr_address(&controller,lba,sectors,ram,&source,&hit)!=3 || hit)
++        bool early=a->request!=jv.wanted;
++        if ((early && (a->request!=jv.wanted+1 || a->request==MRD_GATE_PACKETS ||
++                       !jv.payload || jv.payload==ram)) ||
++            owner!=(packet.role==MRD_DOWN ? 7u : 5u) ||
++            /* mr_address checks the current bypass manifest using its native
++             * callback base. The controller checks the actual PI landing. */
++            mr_address(&controller,lba,sectors,tbmd_packet(),&source,&hit)!=3 || hit)
+             return JG_BAD;
+         v8c_roll_start(&controller,key,lba,sectors,a->cart,ram);
++        ++count->slot[a->ram]; count->early_pi+=early;
+         if (v8c_roll.head<v8c_roll.posted) ++count->pi_pending;
+         break;
+     }
+@@ -124,6 +170,10 @@
+                (unsigned long long)r->setup,(unsigned long long)r->publish,
+                (unsigned long long)r->wait,(unsigned long long)r->close,
+                (unsigned long long)r->settle);
++        debugf(TAG ",RPI,i=%u,slot0=%u,slot1=%u,early=%u,busy_use=%u,busy_release=%u,busy_join=%u,span=%llu,wait=%llu,ready_before_use=%llu\n",
++               i,r->slot[0],r->slot[1],r->early_pi,r->busy_use,r->busy_release,r->busy_join,
++               (unsigned long long)r->span,(unsigned long long)r->pi_wait,
++               (unsigned long long)r->ready_before_use);
+     }
+ }
+ 
