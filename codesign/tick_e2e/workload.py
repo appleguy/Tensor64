@@ -1,25 +1,41 @@
 """Replay and attribute adapter-supplied workloads through the existing Tick IR."""
 from collections import defaultdict
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 
 from .codec import dumps
-from .replay import replay
+from .replay import Span, replay
+from .verify_schedule import verify_schedule
 
 
-def run(graph, event_prices, *, identity, bindings=None, choices=None):
+def run(graph, event_prices, *, identity, bindings=None, choices=None, witness=None):
     """Return a planner witness with modeled waits and adapter-supplied bindings.
 
     A binding may describe backing bytes/offsets, a consumer or a placement
-    reference. Tick only uses the canonical graph and service prices.
+    reference. Tick uses the canonical graph and service prices. An optional
+    solver witness replaces greedy replay after independent timing validation.
     """
     events = {event.id: event for event in graph.events}
     bindings = {} if bindings is None else bindings
     if bindings.keys() - events.keys():
         raise ValueError("binding refers to an unknown event")
-    spans = replay(graph, {}, event_prices=event_prices, choices=choices)
-    totals = defaultdict(lambda: {"calls": 0, "bytes": 0, "service_ticks": 0,
-                                  "resource_wait_ticks": 0})
+    if witness is None:
+        spans = replay(graph, {}, event_prices=event_prices, choices=choices)
+    else:
+        if choices:
+            raise ValueError("solver witness requires a fixed graph")
+        priced_graph = replace(graph, events=tuple(
+            replace(event, service_ref=event.id) if event.service_ref is not None else event
+            for event in graph.events))
+        verify_schedule(priced_graph, event_prices, witness)
+        spans = []
+        for event_id, interval in sorted(witness.items(), key=lambda row: (row[1].start, row[0])):
+            event = events[event_id]
+            ready = max((witness[dep].end for dep in event.prerequisites), default=0)
+            wait = "scheduled_wait" if ready < interval.start else None
+            spans.append(Span(event_id, interval.start, interval.end, event.resources, ready, wait))
+    wait_field = "resource_wait_ticks" if witness is None else "scheduled_wait_ticks"
+    totals = defaultdict(lambda: {"calls": 0, "bytes": 0, "service_ticks": 0, wait_field: 0})
     timeline = []
     for span in spans:
         event = events[span.event_id]
@@ -28,11 +44,12 @@ def run(graph, event_prices, *, identity, bindings=None, choices=None):
             group["calls"] += 1
             group["bytes"] += event.size.value if event.size else 0
             group["service_ticks"] += span.end - span.start
-            group["resource_wait_ticks"] += span.start - span.dependency_ready
+            group[wait_field] += span.start - span.dependency_ready
         timeline.append({**asdict(span), "binding": bindings.get(span.event_id)})
     return {
         "schema": "t64.tick.workload-result.v1", "identity": identity,
         "evidence": "modeled", "clock": "cp0_tick", "ticks_per_second": 46_875_000,
+        "timing_source": "greedy_replay" if witness is None else "verified_solver_witness",
         "graph": json.loads(dumps(graph)),
         "prices": {name: asdict(price) for name, price in event_prices.items()},
         "choices": choices, "timeline": timeline, "attribution": dict(totals),
