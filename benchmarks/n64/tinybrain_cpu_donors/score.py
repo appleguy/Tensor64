@@ -48,6 +48,8 @@ ROMS = {
     "joint-b10-fixed": "fe90f27d30923604b22c179f117e251b61191ec1877621208e7e92b3e2268971",
     "joint-b10-early": "d80cc60f5809d1b79b85321333e8d55fa2c0064d2cb978514ab12a13448a3091",
     "joint-b10-moved": "72fc806755f6cabce0a5fa760469f014de18c98719edd9704cf248fd8a1176d7",
+    "cache-range": "ce93bcf2d54e32fde398025f2450fb1c56f6c336b0f70a5be46f1070d24010af",
+    "cache-index": "5993c9b9d42356cd644094a7bc2f8948e704c37ac9bbea7d2e6cdeadbe987942",
     "joint-trace": "c6ee9288aa804a7793d96ac23047a239fc8357549e172ae1d032d3fedcd561ae",
     "pages-control": "c8c98700784b45ac92746f9704e3b4066ead44c51a585aa664f97497b82139a5",
     "pages-overlap": "eef29f25974c4e5016606b31c8f5cd86e559776d67d0840dfe132197db883c68",
@@ -443,6 +445,33 @@ def compare_joint_pages():
             key: early["metrics"][key] - control["metrics"][key]
             for key in ("prefill_s", "decode_mean_s", "decode_total_s", "total_s")
             if key in control["metrics"] and key in early["metrics"]
+        }
+    return pair
+
+
+def compare_joint_cache():
+    ranged = staged_three("cache-range", date="20261229")
+    indexed = staged_three("cache-index", date="20261229")
+    pair = compare_resident_scores(ranged, indexed, "indexed", mode_status_mask=0x1f)
+    old_phases = scored_result(ranged)["phases"]
+    new_phases = scored_result(indexed)["phases"]
+    for row, old, new in zip(pair["phases"], old_phases, new_phases):
+        bins = []
+        for a, b in zip(old["dcache"], new["dcache"], strict=True):
+            if any(a[key] != b[key] for key in ("slot", "calls", "bytes")):
+                row["mismatches"].append(f'dcache.{a["slot"]}.demand')
+                pair["matched"] = False
+            bins.append(dict(slot=a["slot"], calls=a["calls"], bytes=a["bytes"],
+                             indexed_calls=b["indexed"], range_s=a["ticks"]/HZ,
+                             index_s=b["ticks"]/HZ, saved_s=(a["ticks"]-b["ticks"])/HZ))
+        saved = sum(entry["saved_s"] for entry in bins)
+        row.update(cache=bins, cache_saved_s=saved,
+                   outside_cache_delta_s=row["delta_s"] + saved)
+    if pair["matched"]:
+        pair["deltas"] = {
+            key: indexed["metrics"][key] - ranged["metrics"][key]
+            for key in ("prefill_s", "decode_mean_s", "decode_total_s", "total_s")
+            if key in ranged["metrics"] and key in indexed["metrics"]
         }
     return pair
 
@@ -1435,6 +1464,7 @@ if __name__ == "__main__":
                 "joint-attention": compare_joint_attention,
                 "joint-pages": compare_joint_pages,
                 "joint-trace": compare_joint_trace,
+                "joint-cache": compare_joint_cache,
                 "joint-b10": compare_joint_b10,
                 "joint-b10-moved": lambda: compare_resident(
                     "joint-b10-moved", "moved", reference="joint-b10-fixed", date="20261229"),
