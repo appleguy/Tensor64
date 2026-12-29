@@ -2,11 +2,25 @@
 import unittest
 
 from joint_decision_receipt import ROM_BY_LANDINGS, ROM_BY_OFFSET, validate as decision
-from joint_whole_v6_receipt import COLD_ROM, ROM, SPLIT_ROM, STRICT_ROM, validate, validate_split
+from joint_whole_v6_receipt import (COLD_ROM, REBOUND_ROM, ROM, SPLIT_ROM, STRICT_ROM,
+                                    validate, validate_rebound, validate_split)
 from test_joint_decision_receipt import sample
 
 
 class TestWholeV6(unittest.TestCase):
+    def test_rebound_wire_cannot_report_unemitted_events(self):
+        for tokens in ((7,), (31928, 21661, 25, 7), (3, 4, 5, 6)):
+            wire = sample(tokens, landings=2).replace("TBDL", "TBDS").replace(
+                "tbdl29", "tbds29").replace("5442444c", "54424453")
+            result = validate_rebound(wire, rom_zhash=REBOUND_ROM)
+            self.assertEqual(result["rebound"], dict(cold_dense_early_sd=None,
+                retained_expert_early_sd=None, lifecycle_events=None))
+            self.assertEqual(result["session"]["close"], 1)
+            with self.assertRaises(ValueError):
+                validate_rebound(wire, rom_zhash=SPLIT_ROM)
+            with self.assertRaises(ValueError):
+                validate_split(wire, rom_zhash=REBOUND_ROM)
+
     def test_split_wire_and_link(self):
         for tokens in ((7,), (3, 1), (3, 5, 7), (31928, 21661, 25, 7), (3, 4, 5, 6)):
             old = sample(tokens, landings=2)

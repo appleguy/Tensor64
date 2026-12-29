@@ -11,6 +11,7 @@ ROM = "5997c40d93fc4abf77fcdf14d1f97a8f13ff672ee9db3834c2008b90d01b672e"
 COLD_ROM = "44d0c36fb1c70ee89946adc10e2261a0932edc923fe193126a1db5dac14b019f"
 STRICT_ROM = "54aad2381c8b4e864100acf7f511f2a5bf25f5263f86b4add78199ec8d08dfa2"
 SPLIT_ROM = "2bee3948f5ab24d3b3de1fc2f30ee51f38ab7c5200670b1ab9956b7aec9f5cf6"
+REBOUND_ROM = "4320c5d65478d3ca156044c51a0cf4d027c1336b43066e43017b84b4beb3d3c3"
 
 
 def validate(lines, *, physical=True, rom_zhash, cold=False, strict=False):
@@ -32,6 +33,23 @@ def validate_split(lines, *, physical=True, rom_zhash):
     """TBDS identifies the split link. Session totals do not count early posts."""
     if rom_zhash != SPLIT_ROM:
         raise ValueError("TBDS requires the checked split ROM")
+    return _split(lines, physical, rom_zhash)
+
+
+def validate_rebound(lines, *, physical=True, rom_zhash):
+    """The rebound uses the TBDS wire with additional compile-time plans."""
+    if rom_zhash != REBOUND_ROM:
+        raise ValueError("TBDS rebound requires the checked rebound ROM")
+    result = _split(lines, physical, rom_zhash)
+    result["rebound"] = {
+        "cold_dense_early_sd": None,
+        "retained_expert_early_sd": None,
+        "lifecycle_events": None,
+    }
+    return result
+
+
+def _split(lines, physical, rom_zhash):
     result = _validate_session(lines, physical, "TBDS", 2)
     result.update(landings=2, offset=0x700, rom_zhash=rom_zhash,
                   whole_cold=True, strict_tickets=True, split=True)
