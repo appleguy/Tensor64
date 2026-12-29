@@ -1,0 +1,58 @@
+"""Generate a new read-only Mac entry from the in-place qualified drivers."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+home = Path("/Users/tech/T64-build")
+source = home/"sc64-raw-20261210/sw/deployer"
+baseline = home/"sc64-create-new-20261228"
+scratch = home/"sc64-create-new-scratch-20261228"
+area = Path.cwd()
+entry = area/"entry.rs"
+for path, pin in (
+    (baseline/"create_new.rs","f6d18a90a9b2d97129f240b13ce636acf8c543b6ec62471cdd95ec9345fb25aa"),
+    (baseline/"build_entry.py","20cccdd0806c108122293cf0ba5658334ab82bebf68541e61c4fa8c1ebbae1d7"),
+    (scratch/"sc64_scratch.rs","e7b0caba4b16d4c83baba6780375a919d40ec58137de3976ef9a717d7f4f164d"),
+):
+    if subprocess.check_output(["zhash",str(path)],text=True).split()[0] != pin:
+        raise ValueError("driver changed: "+str(path))
+
+base = (baseline/"create_new.rs").read_text()
+driver = base[base.index("#[derive(Default)]"):base.index("fn byte_count")]
+driver = driver.replace("self.card.read(", "self.card.file_read(").replace(
+    "self.card.ioctl(", "self.card.file_ioctl(").replace("self.card.write(buffer, sector)", "2 // RES_WRPRT")
+assert "self.card.file_read" in driver and "self.card.write" not in driver
+head = base[:base.index("const USAGE")].replace("self, Read, Write","self, Write")
+cli = base[base.index("fn run()"):base.index("    enum Command")] + r'''
+    let [path, size, sector] = rest else { return Err((2, USAGE.into())); };
+    let physical = route=="--port";
+    let bytes = size.parse::<u32>().map(u64::from).map_err(|_|(2,USAGE.to_string()))?;
+    let start = sector.parse::<u32>().map(u64::from).map_err(|_|(2,USAGE.to_string()))?;
+    if command!="map" || !path.starts_with('/') || path.contains("..") ||
+        (start+56)*512>bytes || (!physical && !address.starts_with("127.0.0.1:")) ||
+        (physical && !matches!((bytes,start),(28672,0)|(245781504,93324))) {
+        return Err((2,USAGE.into()));
+    }
+''' + base[base.index("    let path = CString"):base.index("    let result = match command")]
+cli += '''
+    let result = inspect(&path,bytes,start,physical);
+    drop(mount);
+    let status = status.borrow();
+    if status.init_failure.is_some() || !matches!(&status.deinit,Some(Ok(()))) {
+        return Err((1,format!("SD INIT {:?}, DEINIT {:?}",status.init_failure,status.deinit)));
+    }
+    println!("{}",result?);
+    Ok(())
+}
+''' + base[base.index("fn main()"):]
+module = json.dumps(str(source/"src/sc64/mod.rs"))
+extension = json.dumps(str(scratch/"sc64_scratch.rs"))
+entry.write_text(f"mod sc64 {{ include!({module}); include!({extension}); }}\n"
+                 +head+driver+sys.stdin.read()+cli)
+subprocess.run(["cargo","rustc","--offline","--locked","--bin","sc64deployer","--",
+                "-A","dead_code",f"--emit=link={area/'sc64-map-band'}"],cwd=source,
+               env={**os.environ,"CARGO_TARGET_DIR":str(area/"target"),
+                    "RUSTC_WORKSPACE_WRAPPER":str(baseline/"build_entry.py"),
+                    "SC64_CREATE_NEW_ENTRY":str(entry)}, check=True)
