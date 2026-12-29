@@ -9,11 +9,17 @@ from test_roll_session import SESSION, SPLIT
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent/"tinybrain"))
-from joint_ring_v8 import check_cart, lower_pages
+from joint_ring_v8 import DEFAULT_GRANTS, check_cart, lower_pages
 
 HEADER = (HERE.parent/"tinybrain/v8_image_c_roll.h").read_text()
 BASE = (0x12000800, 0x12008800, 0x12010800, 0x12018800)
 ALT = (0x12000800, 0x107c0800, 0x12008800, 0x107c8800)
+FOUR = (0x12000800, 0x107c0800, 0x11fc0800, 0x137f0800)
+OUTSIDE = (0x121a0800, *FOUR[1:])
+
+
+def guarded(pages):
+    return [(p-4, p+0x7004) for p in pages]
 
 
 def policy(end=0x107c0004):
@@ -30,19 +36,54 @@ class TestPages(unittest.TestCase):
         lower_pages(HEADER, policy(ALT[1]-4), ALT)
         with self.assertRaises(ValueError):
             lower_pages(HEADER, policy(ALT[1]-3), ALT)
-        for pages in ([], BASE[:3], ALT+ALT, BASE[:3]+BASE[:1], ALT[::-1],
+        for pages in ([], BASE[:3], ALT+ALT, BASE[:3]+BASE[:1], FOUR,
                       [float(p) for p in ALT], (*ALT[:3],0x12010000)):
             with self.assertRaises(ValueError):
                 lower_pages(HEADER, policy(), pages)
 
+    def test_grants(self):
+        spans = guarded(FOUR)
+        lo, hi = spans[-1]
+        for pages in (FOUR, FOUR[::-1], ALT[::-1], OUTSIDE):
+            _, result, _ = lower_pages(HEADER, policy(), pages, grants=guarded(pages))
+            self.assertEqual(result, guarded(pages))
+        lower_pages(HEADER, policy(), FOUR, grants=spans, reservations=[(hi, hi+4)])
+        for bad in ([], [(lo+1, hi)], [(lo, hi-1)], [(lo, hi-4), (hi-4, hi)],
+                    [(hi, lo)], [(lo, float(hi))], [(0, 1 << 32)]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                lower_pages(HEADER, policy(), FOUR, grants=spans[:-1]+bad)
+        for reserved in ([(hi-1, hi)], [(lo-4, lo+1)], [(hi, lo)], [None]):
+            with self.subTest(reserved=reserved), self.assertRaises(ValueError):
+                lower_pages(HEADER, policy(), FOUR, grants=spans, reservations=reserved)
+        with self.assertRaises(ValueError):
+            lower_pages(HEADER, policy(), grants=[])
+
+    def test_exclusions(self):
+        # Even a broad caller window cannot override the device layout.
+        for p in (0x10000800, 0x10700800, 0x10800800, 0x12200800, 0x13800800,
+                  0x1fff0800, 0x12010000, 0x1200a000, 0x13000000, 0x137f0a00):
+            with self.subTest(p=p), self.assertRaises(ValueError):
+                lower_pages(HEADER, policy(), (*FOUR[:3],p), grants=[(0x10000000,0x14000000)])
+        # Guard words touch the neighboring payload even at a 0x7000 stride.
+        with self.assertRaises(ValueError):
+            lower_pages(HEADER, policy(), (*BASE[:3], BASE[2]+0x7000))
+
     def test_session(self):
-        for pages, mask in ((BASE, 3), (ALT, 5)):
-            controller, _, _ = lower_pages(HEADER, policy(), pages)
+        for pages, mask in ((BASE, 3), (ALT, 5), (FOUR, 1), (OUTSIDE, 0)):
+            grants = DEFAULT_GRANTS if pages in (BASE, ALT) else guarded(pages)
+            controller, _, _ = lower_pages(HEADER, policy(), pages, grants=grants)
             # Both scratch guards change only if the actual native DMA covers them.
             # Full native reads bracket rolling waves and two descriptor wraps.
             for model in (SESSION, "#define V8C_ROLL_PLANNED 1\n"+SESSION, SPLIT):
                 with self.subTest(pages=pages, split=model is SPLIT):
                     code = model.replace('#include "v8_image_c_roll.h"', controller)
+                    if not mask and model is SESSION:
+                        # An out-of-scratch page 0 corruption must survive
+                        # native writes and fail the closing guard check.
+                        code = code.replace("reason==why[fault]",
+                            "reason==((fault==4 || fault==14) ? 257 : why[fault])")
+                        code = code.replace("assert(!stops);",
+                            "assert(stops==(fault==4 || fault==14));")
                     checks = f"""
     unsigned expected[4]={{{','.join(map(str,pages))}}};
     assert(v8r_overlay=={mask});
@@ -50,9 +91,16 @@ class TestPages(unittest.TestCase):
         assert(v8c_roll_source(i)==expected[i]);
         assert(v8r_reserved(expected[i],512));
     }}
-    assert(v8r_reserved(0x107c0600,512)=={int(mask==5)});
-    assert(v8r_reserved(0x107c7800,512)=={int(mask==5)});
+    assert(v8r_reserved(0x107c0600,512)=={int(ALT[1] in pages)});
+    assert(v8r_reserved(0x107c7800,512)=={int(ALT[1] in pages)});
     assert(!v8r_reserved(0x107c7a00,512));
+    for (unsigned i=0;i<4;i++) {{
+        unsigned p=expected[i];
+        assert(v8r_reserved(p-4,4) && v8r_reserved(p+0x7000,4));
+        if (p<0x12000000 || p>=0x12020000) {{
+            assert(!v8r_reserved(p-8,4) && !v8r_reserved(p+0x7004,4));
+        }}
+    }}
 """
                     code = code.replace("int main(void) {", "int main(void) {" + checks)
                     self.assertIn("unsigned expected[4]", code)

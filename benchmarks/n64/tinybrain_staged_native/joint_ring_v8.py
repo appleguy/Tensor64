@@ -102,30 +102,69 @@ def check_cart(controller,placement):
     return intervals,(ring,ring+64*16)
 
 
-def lower_pages(controller, placement, rolling_pages=None):
-    """Bind the logical cart IDs in the action stream to guarded PI sources."""
+# Absolute, half-open PI ranges. These are build inputs, never device leases.
+DEDICATED = (0x12000000, 0x12020000)
+NATIVE = (0x12000200, 0x12010200)
+DEFAULT_GRANTS = (DEDICATED, (0x107c07fc, 0x107c7804), (0x107c87fc, 0x107cf804))
+
+
+def _ranges(rows, name):
+    if not isinstance(rows, (list, tuple)):
+        raise ValueError(f"expected {name} intervals")
+    for pair in rows:
+        if (not isinstance(pair, (list, tuple)) or len(pair) != 2 or
+                any(type(x) is not int for x in pair) or not 0 <= pair[0] < pair[1] <= 1 << 32):
+            raise ValueError(f"invalid {name} interval")
+        yield tuple(pair)
+
+
+def lower_pages(controller, placement, rolling_pages=None, *, grants=DEFAULT_GRANTS, reservations=()):
+    """Bind four guarded PI pages within the caller's windows and outside reservations.
+
+    Grants include the guards. Reservations further restrict rolling placement.
+    Native scratch may reuse an entire guarded page after a drained prefix.
+    """
+    from planned_resident_build import CART, WINDOWS
+
     stock, descriptors = check_cart(controller, placement)
-    if rolling_pages is None:
-        return controller, stock, descriptors
-    if not isinstance(rolling_pages, (list, tuple)) or any(type(p) is not int for p in rolling_pages):
-        raise ValueError("expected four integer rolling PI addresses")
-    pages = tuple(rolling_pages)
     standard = tuple(lo+4 for lo, _ in stock)
     if standard != (0x12000800, 0x12008800, 0x12010800, 0x12018800) or any(
             hi-lo != 0x7008 for lo, hi in stock):
         raise ValueError("unexpected rolling controller geometry")
-    alternate = (standard[0], 0x107c0800, standard[1], 0x107c8800)
-    if pages not in (standard, alternate):
-        raise ValueError("unknown rolling page layout")
+    pages = standard if rolling_pages is None else rolling_pages
+    if (not isinstance(pages, (list, tuple)) or len(pages) != 4 or
+            any(type(p) is not int or p % 2048 for p in pages)):
+        raise ValueError("expected four 2048-byte aligned rolling PI addresses")
+    grants = tuple(_ranges(grants, "grant"))
+    if any(a < CART or b > CART+0x4000000 for a,b in grants):
+        raise ValueError("rolling grant outside cartridge SDRAM")
+    excluded = tuple(_ranges(reservations, "reservation")) + tuple(s.allocation for s in placement.slots)
+    # The existing expert windows omit boot, head, QKVO and USB/save. Keep
+    # dedicated scratch separate even if a supplied grant spans a boundary.
+    allowed = (DEDICATED,) + tuple((CART+a, CART+b) for a,b in WINDOWS)
     intervals = [(p-4, p+0x7004) for p in pages]
     overlay = []
     for i, (lo, hi) in enumerate(intervals):
-        if any(lo < b and a < hi for a, b in (slot.allocation for slot in placement.slots)):
-            raise ValueError("rolling page intersects guarded expert placement")
-        if 0x12000200 <= lo and hi <= 0x12010200:
+        if not all(any(a <= lo and hi <= b for a,b in ranges) for ranges in (allowed, grants)):
+            raise ValueError("guarded rolling page outside a single allowed grant")
+        if lo >> 24 != (hi-1) >> 24:
+            raise ValueError("guarded rolling page crosses a bank")
+        if any(lo < b and a < hi for a,b in excluded) or any(
+                lo < b and a < hi for a,b in intervals[:i]):
+            raise ValueError("rolling page overlaps a reservation, expert or another page")
+        if NATIVE[0] <= lo and hi <= NATIVE[1]:
             overlay.append(i)
-        elif lo < 0x12010200 and hi > 0x12000200:
+        elif lo < NATIVE[1]+4 and hi > NATIVE[0]-4:
             raise ValueError("partial rolling page overlap with native scratch")
+    if rolling_pages is None:
+        return controller, stock, descriptors
+    # Derive a shared fast rejection bound from the domain, so different
+    # selections within it retain the same code. Test exact pages inside it.
+    external = [(a,b) for a,b in grants if a < DEDICATED[0] or b > DEDICATED[1]]
+    skip = ""
+    if external:
+        first, last = min(a for a,b in external), max(b for a,b in external)
+        skip = f"    if (source>=0x{last:08x}u || source+bytes<=0x{first:08x}u) return false;\n"
     # Keep the same emitted instructions for both explicit policies. The
     # descriptor index is a session sequence including native singletons,
     # whereas the page ID is local to the selected expert action stream.
@@ -143,8 +182,7 @@ static inline uint32_t v8c_roll_source(unsigned page) {{ return v8r_sources[page
 static inline bool v8r_reserved(uint32_t source, uint32_t bytes)
 {{
     if (source<0x12020000u && source+bytes>0x12000000u) return true;
-    if (source>=0x107cf804u || source+bytes<=0x107c07fcu) return false;
-    for (unsigned i=0;i<4;i++) {{
+{skip}    for (unsigned i=0;i<4;i++) {{
         uint32_t p=v8c_roll_source(i);
         if (source<p+V8R_SIZE+4u && source+bytes>p-4u) return true;
     }}
