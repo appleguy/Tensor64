@@ -1808,6 +1808,28 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
 
 
 class Transport(unittest.TestCase):
+    def test_staged_three_preserves_observed_terminal(self):
+        fixture = "tinybrain-staged-three"
+        for steps, stop in ((0, 1), (1, 1), (2, 1), (3, 1), (3, 0)):
+            with self.subTest(steps=steps, stop=stop):
+                terminal = f"TBM3,END,prompt=23,steps={steps},stop={stop},bad=0,drain=1,release=1"
+                wire = runner.Wire(None, io.BytesIO())
+                wire.text.extend((terminal + "\n").encode())
+                with patch.object(runner.logs, "verify", return_value={"terminal": terminal}) as verify:
+                    self.assertEqual(runner.capture_terminal(fixture, wire.result(fixture, 100)), terminal)
+                    verify.assert_called_once_with(fixture, wire.text)
+
+    def test_staged_three_rejects_invalid_cap_and_failure(self):
+        fixture = "tinybrain-staged-three"
+        for terminal in (b"TBM3,END,prompt=23,steps=2,stop=0,bad=0,drain=1,release=1", b"TBM3,FAIL,bad=1"):
+            with self.subTest(terminal=terminal):
+                wire = runner.Wire(None, io.BytesIO())
+                wire.text.extend(terminal + b"\n")
+                with patch.object(runner.logs, "verify") as verify:
+                    with self.assertRaisesRegex(ValueError, "wrong or unsuccessful guest terminal"):
+                        wire.result(fixture, 100)
+                    verify.assert_not_called()
+
     def test_pi_tight_uses_exclusive_page_admission(self):
         self.assertEqual(runner.IMAGES["tinybrain-pi-tight"],
                          (262144, "f36f7dcd2b17f6829513829252bb68d4b3e6d3b553f6c156b0ab63f413ae50ca"))

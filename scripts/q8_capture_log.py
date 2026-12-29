@@ -362,6 +362,9 @@ CHECKS = (
 
 
 def terminals(fixture):
+    if fixture == "tinybrain-staged-three":
+        return tuple(f"TBM3,END,prompt=23,steps={steps},stop={stop},bad=0,drain=1,release=1"
+                     for steps, stop in ((0, 1), (1, 1), (2, 1), (3, 1), (3, 0)))
     if fixture == "tinybrain-staging":
         return tinybrain_staging_log.TERMINALS
     if fixture == "tinybrain-stage-fast":
@@ -557,7 +560,7 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     lines = text.splitlines()
     relevant = [line for line in lines if line.startswith(
         PREFIXES + ("TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,", "TBLW,", "TBLP,",
-                    "TBLQ,", "TBLU,", "TBLV,", "TBNV,", "TBND,", "TBMG,", "TBMD,", "TBMT,", "TBMH,", "TBMA,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
+                    "TBLQ,", "TBLU,", "TBLV,", "TBNV,", "TBND,", "TBMG,", "TBMD,", "TBMT,", "TBMH,", "TBMA,", "TBM3,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
     if fixture in CHECKPOINTS:
         _, module, source = CHECKPOINTS[fixture]
         return _validator(module, "v6_grouped_checkpoint/" + source)(relevant, physical=physical)
@@ -634,12 +637,15 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     if fixture == "tinybrain-staged-native":
         validate = _validator("tinybrain_staged_native_log", "tinybrain_staged_native/receipt.py")
         return validate(relevant, physical=physical)
-    if fixture in ("tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all"):
+    if fixture in ("tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all",
+                   "tinybrain-staged-three"):
         _validator("tinybrain_staged_mixed_log", "tinybrain_staged_native/mixed_receipt.py")
         _validator("tinybrain_staged_mixed_trace_log", "tinybrain_staged_native/mixed_trace_receipt.py")
         validate = _validator("tinybrain_staged_mixed_head_log", "tinybrain_staged_native/projection_receipt.py")
         if fixture == "tinybrain-staged-mixed-all":
             validate = _validator("tinybrain_staged_mixed_all_log", "tinybrain_staged_native/all_receipt.py")
+        if fixture == "tinybrain-staged-three":
+            validate = _validator("tinybrain_staged_three_log", "tinybrain_staged_native/three_receipt.py")
         return validate(relevant, physical=physical)
     if fixture == "tinybrain-staged-mixed-trace":
         _validator("tinybrain_staged_mixed_log", "tinybrain_staged_native/mixed_receipt.py")
