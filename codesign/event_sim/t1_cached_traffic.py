@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 
-KV_ELEMENTS_PER_ROLE = 12 * 4 * 64
+LAYERS = 12
+KV_ELEMENTS_PER_ROLE = LAYERS * 4 * 64
 KV_COMPUTE_ELEMENT_BYTES = 4
 
 
@@ -54,12 +55,26 @@ def declared_fanout(trace):
     return fanout
 
 
+def declared_layer_fanout(trace):
+    """Return the adapter's route width for each layer in model order."""
+    adaptation = trace.get("adaptation", {})
+    mean = declared_fanout(trace)
+    if "layer_fanout" not in adaptation:
+        return (mean,) * LAYERS
+    widths = adaptation["layer_fanout"]
+    if (not isinstance(widths, (list, tuple)) or len(widths) != LAYERS
+            or any(type(width) is not int or width not in (2, 3, 4) for width in widths)
+            or sum(widths) != mean * LAYERS):
+        raise ValueError("invalid T1 layer fanout or declared mean")
+    return tuple(widths)
+
+
 def replay(trace):
     layout = trace["candidate_layout"]
     if (layout["sector_bytes"], layout["embedding"]["tiles_per_row"]) != (512, 3):
         raise ValueError("unexpected sector or slab geometry")
     storage_width = kv_storage_width(trace)
-    fanout = declared_fanout(trace)
+    widths = declared_layer_fanout(trace)
     body = {role: packet_bytes(groups)
             for scope in ("per_layer", "per_expert") for role, groups in layout[scope].items()}
     body["head"] = packet_bytes(layout["head"])
@@ -82,15 +97,15 @@ def replay(trace):
                                 kv_before=start, kv_after=end):
                 raise ValueError(f"{name} token or cache continuity mismatch")
             window = rows[start:end]
-            if any(len(layers) != 12 or any(
-                len(rank) != fanout or len(set(rank)) != fanout
+            if any(len(layers) != LAYERS or any(
+                len(rank) != width or len(set(rank)) != width
                 or not all(type(e) is int and 0 <= e < 24 for e in rank)
-                for rank in layers
+                for rank, width in zip(layers, widths, strict=True)
             ) for layers in window):
                 raise ValueError(f"{name} invalid T1 route")
             experts = len({(layer, e) for layers in window for layer, rank in enumerate(layers)
                            for e in rank})
-            by_role = {role: {key: value * (12 if role in layout["per_layer"] else
+            by_role = {role: {key: value * (LAYERS if role in layout["per_layer"] else
                                           experts if role in layout["per_expert"] else 1)
                               for key, value in sizes.items()}
                        for role, sizes in body.items()}
