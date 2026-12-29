@@ -5,8 +5,12 @@
 
 enum { Q8_SECTOR=512, Q8_HOME=65536 };
 /* Q8_BINDING */
+#ifndef Q8_REQUESTS
+#define Q8_REQUESTS 2u
+#define Q8_CART_BYTES (2*Q8_HOME)
+#endif
 static FILE *q8_model;
-static _Alignas(64) unsigned char q8_cart[2*Q8_HOME], q8_ram[2][Q8_HOME];
+static _Alignas(64) unsigned char q8_cart[Q8_CART_BYTES], q8_ram[2][Q8_HOME];
 static unsigned q8_routes, q8_bound;
 static uint32_t q8_digest, q8_sd, q8_pi;
 
@@ -23,11 +27,11 @@ static void q8_route(int pos,int layer,const int *ids,const float *prob)
 struct q8_request { uint32_t file; size_t bytes, skip, padded; };
 struct q8_read {
     struct jg_cursor cursor;
-    struct jg_cart cart[2];
+    struct jg_cart cart[Q8_REQUESTS];
     struct jg_ram ram[2];
-    struct q8_request fragments[2];
+    struct q8_request fragments[Q8_REQUESTS];
     unsigned char *out;
-    unsigned held, cart_offset[2];
+    unsigned held, cart_offset[Q8_REQUESTS], visit, probe;
     bool pwd0, fault, traced;
 };
 
@@ -42,7 +46,16 @@ static int q8_cb(void *opaque,const struct jg_action *action)
 {
     struct q8_read *read=opaque;
     struct q8_request *r=&read->fragments[action->request];
+    if (read->cart_offset[action->cart]>Q8_CART_BYTES ||
+        r->padded>Q8_CART_BYTES-read->cart_offset[action->cart] || r->padded>Q8_HOME)
+        return JG_FAULT;
     unsigned char *cart=q8_cart+read->cart_offset[action->cart], *ram=q8_ram[action->ram];
+#ifdef Q8_FULL
+    if (read->traced && action->opcode>=JG_PI_ISSUE && action->opcode<=JG_RELEASE)
+        printf("ACT,%u,%u,%u,%u,%u,%zu,%u,%u,%p,%u\n",read->probe,read->visit,
+            action->opcode-JG_PI_ISSUE,action->request,r->file,r->padded,
+            action->cart,action->ram,(void *)ram,read->held);
+#endif
     switch (action->opcode) {
     case JG_SD_ISSUE:
         if (read->pwd0 || !r->padded || r->padded>Q8_HOME ||
@@ -93,10 +106,15 @@ static const struct jg_action q8_single[]={
 static const struct jg_action *q8_actions;
 static size_t q8_action_count;
 static unsigned q8_rams;
+/* Q8_FULL_READER */
 
 static int q8_read_at(uint32_t offset,void *dst,size_t size)
 {
     if (offset>TB_GGUF_BYTES || size>TB_GGUF_BYTES-offset) return -1;
+#ifdef Q8_FULL
+    int full=q8_full_read(offset,dst,size);
+    if (full<=0) return full;
+#else
     const uint32_t start=Q8_Q_FIRST/Q8_SECTOR*Q8_SECTOR;
     const size_t pad=Q8_Q_PADDED;
     if (offset==start && size==2*pad-Q8_SECTOR) {
@@ -117,6 +135,7 @@ static int q8_read_at(uint32_t offset,void *dst,size_t size)
         ++q8_bound;
         return 0;
     }
+#endif
     unsigned char *out=dst;
     while (size) {
         size_t bytes=Q8_HOME-offset%Q8_SECTOR;
@@ -140,6 +159,9 @@ static void q8_arm(const struct jg_action *rows,size_t count,unsigned rams)
     q8_routes=q8_bound=q8_sd=q8_pi=0;
     q8_digest=2166136261u;
     assert(!tb_init(q8_read_at));
+#ifdef Q8_FULL
+    q8_compare_projection();
+#endif
     int output=tb_prompt_step(tb_prompt,TB_PROMPT_COUNT);
     if (output<0 || !q8_bound || q8_routes!=12*TB_PROMPT_COUNT) {
         fprintf(stderr,"V6 output=%d routes=%u bound=%u decoder=%s\n",

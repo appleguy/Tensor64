@@ -68,9 +68,36 @@ def bundle(doc):
     consumer = (N64/"tinybrain_staged_native/joint_guest_consumer.h").read_text()
     abi = (HERE/"joint_guest.h").read_text()
     adapter = (HERE/"joint_precision_q8_host.inc").read_text()
-    return ('#include <stdio.h>\n'+consumer.replace('#include "joint_guest.h"',abi)
-            +native("prompts.h")+adapter.replace("/* Q8_NATIVE_DECODER */",native("tinybrain.c"))
-            .replace("/* Q8_BINDING */",binding(doc))+native("vocab.c")+actions(doc)+"""
+    if "windows" in doc:
+        from q8_projection_binding import emit
+        if (doc["schema"],doc["model"],doc["revision"],doc["image"],doc["status"])!=(
+            "tick-precision-v1","V6",REVISION,MODEL_BLOB,"host_only"):
+            raise ValueError("full Q8 export differs from pinned native model")
+        if (doc["tensor"]["name"],doc["tensor"]["file_bytes"])!=(
+            "blk.0.attn_q.weight",MODEL_BYTES):
+            raise ValueError("full Q8 export has a different tensor")
+        defs,data=emit(doc)
+        reader=(HERE/"q8_projection_runtime.inc").read_text().replace("/* Q8_WINDOWS */",data)
+        adapter=adapter.replace("/* Q8_FULL_READER */",reader)
+        arm_tables=""
+        entry="""
+int main(int argc,char **argv) {
+    assert(argc==2 && (q8_model=fopen(argv[1],"rb")));
+    assert(!fseek(q8_model,0,SEEK_END) && ftell(q8_model)==TB_GGUF_BYTES);
+    q8_reference();
+    puts("ARM,one");
+    q8_arm(NULL,0,1);
+    puts("ARM,two");
+    q8_arm(NULL,0,2);
+    q8_projection_fault();
+    q8_failure();
+    return fclose(q8_model)!=0;
+}
+"""
+    else:
+        defs=binding(doc)
+        arm_tables=actions(doc)
+        entry="""
 int main(int argc,char **argv) {
     assert(argc==2 && (q8_model=fopen(argv[1],"rb")));
     assert(!fseek(q8_model,0,SEEK_END) && ftell(q8_model)==TB_GGUF_BYTES);
@@ -81,7 +108,10 @@ int main(int argc,char **argv) {
     q8_failure();
     return fclose(q8_model)!=0;
 }
-""")
+"""
+    return ('#include <stdio.h>\n'+consumer.replace('#include "joint_guest.h"',abi)
+            +native("prompts.h")+adapter.replace("/* Q8_NATIVE_DECODER */",native("tinybrain.c"))
+            .replace("/* Q8_BINDING */",defs)+native("vocab.c")+arm_tables+entry)
 
 
 FLUX = """
@@ -111,12 +141,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan",type=Path)
     parser.add_argument("log",type=Path)
+    parser.add_argument("--control",type=Path)
     args = parser.parse_args()
     doc = json.loads(args.plan.read_text())
+    if "windows" in doc and not args.control:
+        parser.error("full projection requires the existing control trace")
     command = "python3 -c "+shlex.quote(FLUX)+" "+shlex.quote(MODEL)
     trace = subprocess.check_output(
         ["fleet-ssh","-C","/mnt/d/t64","flux",command],input=bundle(doc),text=True)
     args.log.write_text(trace)
+    if "windows" in doc:
+        from q8_projection_binding import check
+        check(trace,doc,args.control.read_text())
+        return
     one,two = trace.split("ARM,two\n")
     rows = lambda stream,key: [row for row in stream.splitlines() if row.startswith(key+",")]
     assert rows(one,"ROUTE")==rows(two,"ROUTE") and len(rows(one,"ROUTE"))==168
