@@ -574,19 +574,35 @@ def compare_joint_address():
 def compare_joint_ring():
     serial = staged_three("joint-ring-serial", date="20261229")
     rolling = staged_three("joint-ring-rolling", date="20261229")
-    pair = compare_resident_scores(serial, rolling, "rolling", mode_status_mask=0x1f)
-    old, new = map(scored_result, (serial, rolling))
+    return compare_ring_scores(serial, rolling, "rolling")
+
+
+def compare_joint_ring_step5r2():
+    baseline = staged_three("joint-ring-rolling", date="20261229")
+    root = "/Volumes/NVM/T64-build/tinybrain-joint-ring-rolling-step5r2"
+    step5r2 = staged_three("joint-ring-rolling",
+                           capture_dir=f"{root}-hw-20261229",
+                           idle_dir=f"{root}-idle-20261229")
+    return compare_ring_scores(baseline, step5r2, "step5r2", same_policy=True)
+
+
+def compare_ring_scores(baseline, candidate, label, *, same_policy=False):
+    pair = compare_resident_scores(baseline, candidate, label, mode_status_mask=0x1f)
+    old, new = map(scored_result, (baseline, candidate))
+    fixed = ("sessions", "posted", "ready", "pi", "use", "release", "bytes", "wraps", "session_lengths")
+    if same_policy:
+        fixed += ("ahead",)
     for row, a, b in zip(pair["phases"][1:], old["phases"][1:], new["phases"][1:]):
-        for key in ("sessions", "posted", "ready", "pi", "use", "release", "bytes", "wraps", "session_lengths"):
+        for key in fixed:
             if a["ring"][key] != b["ring"][key]:
                 row["mismatches"].append(f"ring.{key}")
         row["ring_delta_s"] = {key: (b["ring"][key] - a["ring"][key]) / HZ
                                for key in ("setup", "publish", "wait", "close", "settle")}
         row["rail_delta_s"] = {key: (b["rail"][key] - value) / HZ for key, value in a["rail"].items()}
     pair["matched"] &= not any(row["mismatches"] for row in pair["phases"])
-    pair["deltas"] = {key: rolling["metrics"][key] - serial["metrics"][key]
+    pair["deltas"] = {key: candidate["metrics"][key] - baseline["metrics"][key]
                       for key in ("prefill_s", "decode_mean_s", "decode_total_s", "total_s")
-                      if key in rolling["metrics"] and key in serial["metrics"]} if pair["matched"] else {}
+                      if key in candidate["metrics"] and key in baseline["metrics"]} if pair["matched"] else {}
     return pair
 
 
@@ -1582,6 +1598,7 @@ if __name__ == "__main__":
                 "joint-attention": compare_joint_attention,
                 "joint-address-clock": compare_joint_address,
                 "joint-ring": compare_joint_ring,
+                "joint-ring-step5r2": compare_joint_ring_step5r2,
                 "joint-pages": compare_joint_pages,
                 "down-pages": lambda: compare_joint_pages(down=True),
                 "joint-trace": compare_joint_trace,
