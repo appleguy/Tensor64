@@ -26,6 +26,15 @@ struct v8c_roll_page {
     uint32_t key,lba,sectors,seq;
     bool ready;
 };
+#ifdef V8C_ROLL_SPLIT
+#ifndef V8C_ROLL_PLANNED
+#error "Split fills require checked session tickets"
+#endif
+struct v8c_roll_transfer {
+    uint32_t key,lba,sectors,source;
+    void *ram;
+};
+#endif
 #ifdef V8C_ROLL_PREFETCH
 /* The guest validates each live manifest entry. The controller binds a
  * nonzero ticket to an exact extent, guarded page and private RAM base.
@@ -47,6 +56,11 @@ struct v8c_roll_state {
 #ifdef V8C_ROLL_PLANNED
     void *planned_ram;
     bool closed;
+#ifdef V8C_ROLL_SPLIT
+    struct v8c_roll_transfer next,held;
+    bool ready;
+    uint32_t cache_code,cache_cost;
+#endif
 #endif
 #endif
 #ifdef V8C_ROLL_PREFETCH
@@ -60,7 +74,14 @@ static struct v8c_roll_state v8c_roll;
 static inline bool v8c_roll_pending(void) { return v8c_roll.ram!=NULL; }
 static inline uint32_t v8c_roll_source(unsigned page) { return V8R_BASE+page*V8R_STEP; }
 
-static inline void v8c_roll_check(struct v8_image_c *c)
+#ifdef V8C_ROLL_SPLIT
+static inline bool v8c_roll_split_owned(void)
+{
+    return v8c_roll.next.key || v8c_roll.held.key;
+}
+#endif
+
+static inline void v8c_roll_check_idle(struct v8_image_c *c)
 {
     if (v8c_roll.owner!=c || v8c_roll.epoch!=c->epoch || v8c_roll_pending() ||
         v8c_hp_pending() || v8c_ahead_pending()
@@ -72,6 +93,14 @@ static inline void v8c_roll_check(struct v8_image_c *c)
 #endif
         ) v8c_retain(v8c_roll.owner ? v8c_roll.owner : c,250);
     v8c_ahead_check(c);
+}
+
+static inline void v8c_roll_check(struct v8_image_c *c)
+{
+#ifdef V8C_ROLL_SPLIT
+    if (v8c_roll_split_owned()) v8c_retain(v8c_roll.owner,270);
+#endif
+    v8c_roll_check_idle(c);
 }
 
 #ifdef V8C_ROLL_PREFETCH
@@ -168,9 +197,8 @@ static inline void v8c_roll_refresh(struct v8_image_c *c,uint32_t now)
 
 /* No rolling ticket can survive a switch to a different reader. The
  * singleton slot and detached resident controller exclude one another. */
-static inline void v8c_roll_boundary(struct v8_image_c *c)
+static inline void v8c_roll_drained(struct v8_image_c *c)
 {
-    v8c_roll_check(c);
 #ifdef V8C_ROLL_PREFETCH
     if (v8c_roll.grant[0].key || v8c_roll.grant[1].key) v8c_retain(c,260);
 #endif
@@ -178,6 +206,12 @@ static inline void v8c_roll_boundary(struct v8_image_c *c)
     v8c_roll_observe(c,v8c_roll.posted,true);
     if (v8c_peek(c,V8C_MODE)>>16!=0x5b06) v8c_retain(c,259);
     v8c_roll_refresh(c,v8c_clock());
+}
+
+static inline void v8c_roll_boundary(struct v8_image_c *c)
+{
+    v8c_roll_check(c);
+    v8c_roll_drained(c);
 }
 
 static inline void v8c_roll_restored(struct v8_image_c *c)
@@ -485,6 +519,129 @@ static inline void v8c_roll_finish(struct v8_image_c *c)
 #endif
     v8c_roll.owner=NULL;
 }
+
+#ifdef V8C_ROLL_SPLIT
+/* Cold retained packets only. The guest resolves the live identity, checks
+ * the cart lease/guards and supplies one ticket per packet. A successor SD
+ * can run during the previous consumer. Neither PI nor a switch of reader
+ * can pass that consumer's final release. No SC register access during PI. */
+static inline void v8c_roll_split_match(struct v8_image_c *c,
+        const struct v8c_roll_transfer *t,const struct v8c_roll_transfer *saved)
+{
+    if (c!=v8c_roll.owner || !t || !saved->key || saved->key!=t->key ||
+        saved->lba!=t->lba || saved->source!=t->source ||
+        saved->sectors!=t->sectors || saved->ram!=t->ram ||
+        c->failure || c->epoch!=v8c_roll.epoch)
+        v8c_retain(v8c_roll.owner ? v8c_roll.owner : c,271);
+}
+
+static inline void v8c_roll_split_submit(struct v8_image_c *c,const struct v8c_roll_transfer *t)
+{
+    uint32_t begin=v8c_clock();
+    v8c_roll_check_idle(c);
+    const struct v8c_roll_transfer *h=&v8c_roll.held;
+    if (!t || !t->key || v8c_roll.next.key || t->key==h->key ||
+        t->lba<V8C_PACKED_FIRST || !v8c_admitted(t->lba,t->sectors) ||
+        t->ram!=v8c_roll.grant[0].base || t->sectors*512u>v8c_roll.grant[0].bytes ||
+        (t->source&511u) || t->source<0x10100004u ||
+        t->source>0x13800000u-4u-t->sectors*512u ||
+        (t->source<0x12020000u && t->source+t->sectors*512u>0x12000000u) ||
+        (h->key && t->source<h->source+h->sectors*512u && h->source<t->source+t->sectors*512u))
+        v8c_retain(c,272);
+    v8c_roll_drained(c);
+    v8c_roll.next=*t;
+    v8c_roll_post(c,t->lba,t->sectors,t->source,false);
+    ++v8c_roll.singletons;
+    uint32_t cost=v8c_clock()-begin;
+    v8c_roll.serial_select+=cost;
+    c->select_ticks+=cost;
+}
+
+static inline void v8c_roll_split_ready(struct v8_image_c *c,const struct v8c_roll_transfer *t)
+{
+    uint32_t begin=v8c_clock();
+    v8c_roll_split_match(c,t,&v8c_roll.next);
+    if (v8c_roll.held.key || v8c_roll.ready) v8c_retain(c,273);
+    v8c_roll_check_idle(c);
+    v8c_roll_observe(c,v8c_roll.posted,true);
+    v8c_roll.ready=true;
+    uint32_t cost=v8c_clock()-begin;
+    v8c_roll.serial_wait+=cost;
+    c->sd_ticks+=cost;
+}
+
+static inline void v8c_roll_split_start(struct v8_image_c *c,const struct v8c_roll_transfer *t)
+{
+    v8c_roll_split_match(c,t,&v8c_roll.next);
+    v8c_roll_check_idle(c);
+    if (!v8c_roll.ready || v8c_roll.held.key) v8c_retain(c,274);
+    uint32_t begin=v8c_clock(),n=t->sectors*512u;
+#ifdef V8C_SPLIT_PREPARE
+    v8c_roll.cache_code=V8C_SPLIT_PREPARE(t->ram,n);
+#else
+    data_cache_hit_writeback_invalidate(t->ram,n);
+#endif
+    uint32_t clean=v8c_clock();
+    v8c_roll.cache_cost=clean-begin;
+    v8c_roll_observe(c,v8c_roll.posted,true);
+    if (v8c_peek(c,V8C_MODE)>>16!=0x5b06) v8c_retain(c,274);
+    v8c_roll.ram=t->ram;
+    v8c_roll.pending_page=4; /* No rolling page can claim this transfer. */
+    ++c->armed;
+    v8c_tune(V8C_PWD0);
+    if (v8c_tuple()!=V8C_PWD0) v8c_retain(c,274);
+    v8c_idle(c);
+    uint32_t issued=v8c_clock();
+    dma_read_raw_async(t->ram,t->source,n);
+    c->first_pi=*PI_STATUS;
+    if ((c->first_pi&5u)!=1u) v8c_retain(c,113);
+    c->pi_ticks+=v8c_clock()-issued;
+    c->cache_ticks+=v8c_roll.cache_cost;
+    c->arm_ticks+=issued-clean;
+}
+
+static inline void v8c_roll_split_join(struct v8_image_c *c,const struct v8c_roll_transfer *t)
+{
+    uint32_t begin=v8c_clock();
+    v8c_roll_split_match(c,t,&v8c_roll.next);
+    if (v8c_roll.ram!=t->ram || v8c_tuple()!=V8C_PWD0) v8c_retain(c,275);
+    v8c_idle(c);
+    uint32_t idle=v8c_clock();
+    *PI_STATUS=2;
+    MEMORY_BARRIER();
+    v8c_idle(c);
+    uint32_t joined=v8c_clock();
+    v8c_tune(V8C_BOOT);
+    if (v8c_tuple()!=V8C_BOOT) v8c_retain(c,275);
+    c->last_mode=v8c_peek(c,V8C_MODE);
+    v8c_roll.ram=NULL;
+    v8c_roll_restored(c);
+    ++v8c_roll.joined;
+    ++c->calls;
+    ++c->restored;
+    c->sectors+=t->sectors;
+    c->pi_ticks+=idle-begin;
+    c->join_ticks+=joined-idle;
+    c->restore_ticks+=v8c_clock()-joined;
+#ifdef V8C_SPLIT_ACCOUNT
+    V8C_SPLIT_ACCOUNT(v8c_roll.cache_code,t->sectors*512u,v8c_roll.cache_cost);
+#endif
+    v8c_roll.held=v8c_roll.next;
+    v8c_roll.next.key=0;
+    v8c_roll.ready=false;
+}
+
+/* The guest has completed the last CPU fold or scan. KEEP follows this
+ * release, never the intermediate cart-to-PI acknowledgement. */
+static inline void v8c_roll_split_release(struct v8_image_c *c,const struct v8c_roll_transfer *t)
+{
+    v8c_roll_split_match(c,t,&v8c_roll.held);
+    v8c_roll_check_idle(c);
+    if ((*SP_STATUS&(SP_STATUS_DMA_BUSY|SP_STATUS_DMA_FULL|SP_STATUS_HALTED))!=SP_STATUS_HALTED)
+        v8c_retain(c,232);
+    v8c_roll.held.key=0;
+}
+#endif
 #endif
 
 /* Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1 */

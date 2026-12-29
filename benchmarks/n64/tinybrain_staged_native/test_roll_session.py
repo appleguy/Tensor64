@@ -36,7 +36,13 @@ static uint32_t v8c_read(uint32_t a) {
                 }
                 if (fault==4) ++page_word[3];
                 checkpoint++;
-            } else if (source==hs) {
+            }
+#ifdef V8C_ROLL_SPLIT
+            else if (source>=hs && source<hs+70*65536) {
+                assert(source==hs+head*65536 && p[3]==hb+head*128);
+            }
+#endif
+            else if (source==hs) {
                 assert(!hot && n==128 && p[3]==hb);
             } else {
                 assert(source==v8c_roll_source(seen%4));
@@ -72,6 +78,14 @@ static void v8c_write(uint32_t a,uint32_t v) {
 }
 static void dma_read_raw_async(void *p,unsigned a,unsigned n) {
     assert(tuple==V8C_PWD0 && mode==0x5b06 && !pi_status && on);
+#ifdef V8C_ROLL_SPLIT
+    if (v8c_roll.next.key) {
+        assert(head==tail && a==hs+(head-1)*65536 && p==ram[0]);
+        assert(n==ring[4*((tail-1)&63)+2] && v8c_roll.ready && !v8c_roll.held.key);
+        pi_status=1;
+        return;
+    }
+#endif
     if (a==hs) assert(n==65536 && head==tail);
     else if (a==V8C_CART) assert(head==tail && checkpoint);
     else {
@@ -205,12 +219,106 @@ int main(void) {
 """
 
 
+SPLIT = r"""
+#define V8C_ROLL_PLANNED 1
+#define V8C_ROLL_SPLIT 1
+static unsigned prepares,accounts;
+static unsigned prepare(void *p,unsigned bytes) {
+    assert(p && bytes && head==tail && tuple==V8C_BOOT && prepares==accounts);
+    return ++prepares;
+}
+static void account(unsigned code,unsigned bytes,unsigned cost) {
+    assert(code==prepares && bytes && cost && !pi_status && tuple==V8C_BOOT);
+    ++accounts;
+}
+#define V8C_SPLIT_PREPARE prepare
+#define V8C_SPLIT_ACCOUNT account
+""" + SESSION.split("static void serial(")[0] + r"""
+static struct v8c_roll_transfer packet(unsigned i) {
+    static const unsigned shape[]={128,89,56,37,53,63};
+    return (struct v8c_roll_transfer){i+1,hb+i*128,shape[i%6],hs+i*65536,ram[0]};
+}
+static void run_split(void) {
+    v8c_roll_begin_pi(&c,ram[0],65536,ram[1],65536);
+    struct v8c_roll_transfer a=packet(0);
+    if (fault==1) a.source=V8C_CART;
+    if (fault==2) a.ram=ram[1];
+    if (fault==3) a.lba=V8C_FIRST;
+    if (fault==4) a.sectors=129;
+    v8c_roll_split_submit(&c,&a);
+    for (unsigned i=0;i<70;i++) {
+        assert(tail==i+1 && head==i && prepares==i && v8c_roll_split_owned());
+        if (fault==5) v8c_roll_split_submit(&c,&a);
+        if (fault==6) v8c_roll_split_start(&c,&a);
+        if (fault==7) ++a.key;
+        if (fault==8) ++epoch;
+        if (fault==9) v8c_roll_finish(&c);
+        v8c_roll_split_ready(&c,&a);
+        assert(head==tail && c.armed==i);
+        if (fault==11) v8c_roll_split_ready(&c,&a);
+        if (fault==12) a.source+=512;
+        if (fault==13) v8c_roll_split_join(&c,&a);
+        v8c_roll_split_start(&c,&a);
+        assert(tuple==V8C_PWD0 && v8c_roll_pending() && c.armed==i+1 && accounts==i);
+        if (fault==14) ++a.lba;
+        if (fault==15) ++epoch;
+        if (fault==16) v8c_roll_finish(&c);
+        if (fault==17) mode=0x5b00;
+        v8c_roll_split_join(&c,&a);
+        assert(!v8c_roll_pending() && accounts==i+1 && c.calls==i+1 && tuple==V8C_BOOT);
+        if (fault==18) v8c_roll_finish(&c);
+        if (fault==19) v8c_roll_native(&c,V8C_FIRST,1,ram[0]);
+        if (fault==20) v8c_roll_split_join(&c,&a);
+        struct v8c_roll_transfer b=packet(i+1);
+        if (fault==21) b.source=a.source+512;
+        if (fault==22) b.key=a.key;
+        sp_status=SP_STATUS_DMA_BUSY;
+        if (i+1<70) {
+            v8c_roll_split_submit(&c,&b);
+            assert(head==i+1 && tail==i+2 && v8c_roll.held.key==a.key);
+            if (fault==23) v8c_roll_split_ready(&c,&b);
+        }
+        if (fault!=24) sp_status=SP_STATUS_HALTED;
+        if (fault==25) --a.sectors;
+        v8c_roll_split_release(&c,&a);
+        if (fault==26) v8c_roll_split_release(&c,&a);
+        a=b;
+    }
+    assert(!v8c_roll_split_owned() && !hints && head==70 && tail==70);
+    assert(c.calls==c.restored && c.calls==c.armed && c.calls==c.stages && c.calls==70);
+    assert(c.sd_ticks==v8c_roll.serial_wait && c.select_ticks==v8c_roll.setup+v8c_roll.serial_select);
+    v8c_roll_finish(&c);
+    assert(!on && stops==1 && v8c_roll.closed);
+}
+int main(void) {
+    static const unsigned why[]={0,272,272,272,272,272,274,271,211,270,252,273,
+        271,275,271,252,270,261,270,270,271,272,272,273,232,271,271};
+    for (fault=0;fault<sizeof why/sizeof *why;fault++) {
+        irq=pi_irq=epoch=pi_status=on=head=tail=polls=starts=stops=prepares=accounts=0;
+        sp_status=SP_STATUS_HALTED; tuple=V8C_BOOT; mode=0x5b00; tick=0xffffe000;
+        v8c_roll=(struct v8c_roll_state){0};
+        c=(struct v8_image_c){.active=true,.acquired=true};
+        int reason=setjmp(failed);
+        if (!reason) { run_split(); assert(!fault); }
+        else {
+            assert(reason==why[fault] && v8c_roll.owner==&c && !c.quiesced);
+            assert(!stops && on && (fault<5 ? !tail : v8c_roll_split_owned()));
+            if (fault<14) assert(!c.armed);
+        }
+    }
+}
+"""
+
+
 class TestSession(unittest.TestCase):
     def test_continuity(self):
         test_roll.TestRoll.run_model(self, SESSION)
 
     def test_generated_queue(self):
         test_roll.TestRoll.run_model(self, "#define V8C_ROLL_PLANNED 1\n" + SESSION)
+
+    def test_split_cold(self):
+        test_roll.TestRoll.run_model(self, SPLIT)
 
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1
