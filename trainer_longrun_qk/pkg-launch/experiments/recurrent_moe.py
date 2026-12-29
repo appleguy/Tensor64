@@ -31,6 +31,7 @@ class Config:
     attention: str = "haidass"
     max_seq_len: int = 512  # PC reference limit.
     pkm_query_half_layernorm: bool = False
+    pkm_placement: str = "early"
 
     @classmethod
     def haidass(cls, **changes):
@@ -314,6 +315,9 @@ class RecurrentMoE(nn.Module):
 
     def __init__(self, cfg=Config(), *, lexical_keys=None, lexical_hash=False, pkm=False):
         super().__init__()
+        if cfg.pkm_placement not in ("early", "late", "early+late"):
+            raise ValueError(f"Unknown PKM placement: {cfg.pkm_placement!r}")
+        self.pkm_sites = frozenset(cfg.pkm_placement.split("+"))
         rope_dim = cfg.head_dim // 2 if cfg.attention == "haidass" else cfg.head_dim
         if (cfg.attention not in ("haidass", "plain") or not 1 <= cfg.max_seq_len <= 512
                 or min(cfg.q_heads, cfg.kv_heads, rope_dim) < 1 or cfg.q_heads % cfg.kv_heads
@@ -365,11 +369,17 @@ class RecurrentMoE(nn.Module):
             raise ValueError(f"Requested generation exceeds the remaining {remaining} IDs")
         return max_new_ids
 
-    def forward(self, tokens, resets=None, *, lexical=None, pkm=None):
+    def forward(self, tokens, resets=None, *, lexical=None, pkm=None, pkm_sites=None):
+        """Optionally restrict PKM to a subset of the configured sites for evaluation."""
         lexical = self.lexical is not None if lexical is None else lexical
         pkm = self.pkm is not None if pkm is None else pkm
         if (lexical and self.lexical is None) or (pkm and self.pkm is None):
             raise ValueError("Requested memory was not constructed")
+        sites = self.pkm_sites if pkm_sites is None else frozenset(pkm_sites)
+        if not sites <= self.pkm_sites:
+            raise ValueError("Requested PKM site was not configured")
+        early = pkm and "early" in sites
+        late = pkm and "late" in sites
         if tokens.ndim != 2 or not tokens.numel() or tokens.dtype != torch.long:
             raise ValueError("Expected nonempty [batch, time] int64 tokens")
         if tokens.size(1) > self.max_seq_len:
@@ -394,14 +404,18 @@ class RecurrentMoE(nn.Module):
         for block_index, block in enumerate(self.core):
             x, term, _ = block(x, mask, rope, positions, v0, visit=0)
             aux.append(term)
-            if pkm and block_index == 1:
-                memory = self.pkm.read(x)
+            if early and block_index == 1:
+                early_read = self.pkm.read(x)
         x = x + self.pass_vectors[1] + entry * torch.sigmoid(self.entry_gate(self.entry_gate_norm(x)))
-        if pkm:
-            x = x + self.pkm.inject(x, memory)
-        for block in self.core:
+        if early:
+            x = x + self.pkm.inject(x, early_read)
+        for block_index, block in enumerate(self.core):
             x, term, _ = block(x, mask, rope, positions, v0, visit=1)
             aux.append(term)
+            if late and block_index == 1:
+                late_read = self.pkm.read(x)
+        if late:
+            x = x + self.pkm.inject(x, late_read)
         x, _, _ = self.exit(x, mask, rope, positions, v0)
         terms = torch.stack(aux)
         return self.head(self.final_norm(x)), terms.mean(), terms

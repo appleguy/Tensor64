@@ -201,6 +201,51 @@ class RecurrentMoETest(unittest.TestCase):
             self.assertTrue(torch.isfinite(param.grad).all())
             self.assertGreater(param.grad.abs().sum().item(), 0)
 
+    def test_product_key_placement_and_site_bypass(self):
+        cfg = replace(self.cfg, attention="haidass", kv_heads=4)
+        models = {}
+        for placement in ("early", "late", "early+late"):
+            torch.manual_seed(112)
+            models[placement] = RecurrentMoE(replace(cfg, pkm_placement=placement), pkm=True)
+        early, late, dual = models["early"], models["late"], models["early+late"]
+        for net in (late, dual):
+            torch.testing.assert_close(early.state_dict(), net.state_dict(), rtol=0, atol=0)
+
+        events = []
+        handles = [
+            dual.core[1].register_forward_hook(lambda *_: events.append("block2")),
+            dual.core[3].register_forward_hook(lambda *_: events.append("block4")),
+            dual.exit.register_forward_pre_hook(lambda *_: events.append("exit")),
+            dual.pkm.query.register_forward_pre_hook(lambda *_: events.append("read")),
+            dual.pkm.gate.register_forward_pre_hook(lambda *_: events.append("inject")),
+        ]
+        try:
+            packed = dual(self.tokens, self.resets)[0]
+        finally:
+            for handle in handles:
+                handle.remove()
+        self.assertEqual(events, ["block2", "read", "block4", "inject",
+                                  "block2", "read", "block4", "inject", "exit"])
+        packed.square().mean().backward()
+        for param in dual.pkm.parameters():
+            self.assertTrue(torch.isfinite(param.grad).all())
+            self.assertGreater(param.grad.abs().sum().item(), 0)
+
+        with torch.no_grad():
+            args = self.tokens, self.resets
+            for site in ("early", "late"):
+                restricted = dual(*args, pkm_sites=(site,))[0]
+                torch.testing.assert_close(restricted, models[site](*args)[0], rtol=0, atol=0)
+                self.assertFalse(torch.equal(restricted, packed))
+            torch.testing.assert_close(dual(*args, pkm_sites=())[0], dual(*args, pkm=False)[0],
+                                       rtol=0, atol=0)
+            first = dual(self.tokens[:, :4])[0]
+            second = dual(self.tokens[:, 4:])[0]
+            torch.testing.assert_close(packed, torch.cat((first, second), dim=1))
+            torch.testing.assert_close(packed[:, :2], dual(self.tokens[:, :2])[0])
+            with self.assertRaisesRegex(ValueError, "site was not configured"):
+                late(*args, pkm_sites=("early",))
+
     @torch.no_grad()
     def test_causal_reset_isolation_and_switches(self):
         model = self.model.eval()
