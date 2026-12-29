@@ -1,0 +1,220 @@
+#ifndef T64_V8_IMAGE_C_ROLL_H
+#define T64_V8_IMAGE_C_ROLL_H
+/* Guarded LIST only. Include after Image C, ahead, head PI and any pages
+ * adapter. The caller exclusively owns the descriptor ring and cart scratch,
+ * checks each bypass against its live manifest, and holds the primary packet
+ * through all SP DMA and CPU folds. No ordinary or resident I/O until finish. */
+#ifndef V8C_ROLL_RAM
+extern void *tbmd_packet(void);
+#define V8C_ROLL_RAM tbmd_packet()
+#endif
+
+enum {
+    V8R_RING=0x1fff0800u, V8R_TAIL=0x1fff0054u, V8R_BASE=0x12000800u,
+    V8R_STEP=0x8000u, V8R_SIZE=0x7000u, V8R_ON=0x80000000u, V8R_BUSY=0x8000u
+};
+_Static_assert(V8C_MAX==128 && V8R_BASE-4>V8C_CART &&
+    V8R_BASE+V8R_STEP+V8R_SIZE+4<V8C_CART+65536 &&
+    V8R_BASE+2*V8R_STEP-4>V8C_CART+65536 &&
+    V8R_BASE+3*V8R_STEP+V8R_SIZE+4<=0x12020000u,"LIST pages or guards overlap");
+
+struct v8c_roll_page {
+    uint32_t key,lba,sectors,seq;
+    bool ready;
+};
+struct v8c_roll_state {
+    struct v8_image_c *owner;
+    struct v8c_roll_page pages[4];
+    void *ram;
+    uint32_t guard[4][2],epoch,posted,head,joined,pending_page;
+    uint64_t setup,publish,wait,close,settle;
+};
+static struct v8c_roll_state v8c_roll;
+
+static inline bool v8c_roll_pending(void) { return v8c_roll.ram!=NULL; }
+static inline uint32_t v8c_roll_source(unsigned page) { return V8R_BASE+page*V8R_STEP; }
+
+static inline void v8c_roll_check(struct v8_image_c *c)
+{
+    if (v8c_roll.owner!=c || v8c_roll.epoch!=c->epoch || v8c_roll_pending() ||
+        v8c_hp_pending() || v8c_ahead_pending()
+#ifdef T64_V8_IMAGE_C_PAGES_H
+        || v8c_pages.owner
+#endif
+        ) v8c_retain(v8c_roll.owner ? v8c_roll.owner : c,250);
+    v8c_ahead_check(c);
+}
+
+static inline void v8c_roll_begin(struct v8_image_c *c)
+{
+    uint32_t start=v8c_clock();
+    if (v8c_roll.owner) v8c_retain(v8c_roll.owner,250);
+    v8c_roll=(struct v8c_roll_state){.owner=c,.epoch=c->epoch};
+    v8c_roll_check(c);
+    if (v8c_peek(c,V8C_MODE)>>16!=0x5b00 || (v8c_peek(c,V8C_LIST)&(V8R_ON|V8R_BUSY)))
+        v8c_retain(c,251);
+    for (unsigned i=0;i<4;i++) {
+        uint32_t a=v8c_roll_source(i);
+        v8c_roll.guard[i][0]=v8c_peek(c,a-4);
+        v8c_roll.guard[i][1]=v8c_peek(c,a+V8R_SIZE);
+    }
+    v8c_poke(c,V8C_MODE,0x53430006);
+    if (v8c_peek(c,V8C_MODE)>>16!=0x5b06) v8c_retain(c,251);
+    v8c_poke(c,V8C_LIST,0x5353);
+    if (v8c_peek(c,V8C_LIST)!=V8R_ON || c->epoch!=sc64aux_pi_reset_count())
+        v8c_retain(c,251);
+    v8c_roll.setup=v8c_clock()-start;
+    c->select_ticks+=v8c_roll.setup;
+}
+
+/* Unwrap the completed prefix against the previous observation. A stale
+ * backward HEAD cannot fit between head and posted (at most four jobs). */
+static inline void v8c_roll_observe(struct v8_image_c *c,uint32_t need,bool drain)
+{
+    uint32_t start=v8c_clock(),tail=v8c_roll.posted&63u;
+    for (;;) {
+        uint32_t raw=v8c_peek(c,V8C_LIST);
+        uint32_t head=v8c_roll.head+(((raw>>16)-v8c_roll.head)&63u);
+        /* LIST[27:24] is the live sequencer state, not an error. */
+        if ((raw&~0x0f3f8000u)!=(V8R_ON|tail) || head>v8c_roll.posted ||
+            sc64aux_pi_reset_count()!=v8c_roll.epoch || v8c_clock()-start>TICKS_FROM_MS(1000))
+            v8c_retain(c,252);
+        v8c_roll.head=head;
+        if (drain ? raw==(V8R_ON|(tail<<16)|tail) : head>=need) return;
+    }
+}
+
+static inline void v8c_roll_submit(struct v8_image_c *c,uint32_t key,uint32_t lba,
+                                   uint32_t sectors,unsigned page)
+{
+    uint32_t t=v8c_clock(),seq=v8c_roll.posted,band=key&255u;
+    v8c_roll_check(c);
+    if (page!=(seq&3u) || v8c_roll.pages[page].key || seq-v8c_roll.joined>=4 ||
+        !(key>>24) || (key>>24)>4 || ((key>>16)&255u)>=12 || ((key>>8)&255u)>=24 ||
+        band>=28 || (band<16 ? sectors!=56 : (sectors!=37 && sectors!=53)) ||
+        lba<V8C_PACKED_FIRST || !v8c_admitted(lba,sectors))
+        v8c_retain(c,253);
+    for (unsigned i=0;i<4;i++) if (v8c_roll.pages[i].key==key) v8c_retain(c,253);
+    v8c_roll_observe(c,0,false);
+    v8c_roll.pages[page]=(struct v8c_roll_page){key,lba,sectors,seq,false};
+    uint32_t a=V8R_RING+16*(seq&63u);
+    /* No continuation hint. The next LBA need not be adjacent. */
+    v8c_poke(c,a,((sectors-1)<<4)|5u);
+    v8c_poke(c,a+4,v8c_roll_source(page)-0x10000000u);
+    v8c_poke(c,a+8,sectors*512u);
+    v8c_poke(c,a+12,lba);
+    v8c_poke(c,V8R_TAIL,(++v8c_roll.posted)&63u);
+    ++c->stages;
+    uint32_t cost=v8c_clock()-t;
+    c->select_ticks+=cost;
+    v8c_roll.publish+=cost;
+}
+
+static inline struct v8c_roll_page *v8c_roll_match(struct v8_image_c *c,uint32_t key,
+                                                   uint32_t lba,uint32_t sectors,unsigned page)
+{
+    if (!key || page>=4 || v8c_roll.owner!=c) v8c_retain(c,254);
+    struct v8c_roll_page *p=&v8c_roll.pages[page];
+    if (p->key!=key || p->lba!=lba || p->sectors!=sectors || (p->seq&3u)!=page)
+        v8c_retain(c,254);
+    return p;
+}
+
+static inline void v8c_roll_ready(struct v8_image_c *c,uint32_t key,uint32_t lba,
+                                  uint32_t sectors,unsigned page)
+{
+    uint32_t t=v8c_clock();
+    v8c_roll_check(c);
+    struct v8c_roll_page *p=v8c_roll_match(c,key,lba,sectors,page);
+    if (p->ready) v8c_retain(c,254);
+    v8c_roll_observe(c,p->seq+1,false);
+    p->ready=true;
+    uint32_t cost=v8c_clock()-t;
+    c->sd_ticks+=cost;
+    v8c_roll.wait+=cost;
+}
+
+static inline void v8c_roll_start(struct v8_image_c *c,uint32_t key,uint32_t lba,
+                                  uint32_t sectors,unsigned page,void *ram)
+{
+    v8c_roll_check(c);
+    struct v8c_roll_page *p=v8c_roll_match(c,key,lba,sectors,page);
+    if (!p->ready || ram!=V8C_ROLL_RAM || !v8c_landing(ram,sectors*512u))
+        v8c_retain(c,255);
+    uint32_t t=v8c_clock();
+    data_cache_hit_writeback_invalidate(ram,sectors*512u);
+    uint32_t clean=v8c_clock();
+    v8c_roll_observe(c,p->seq+1,false);
+    if (v8c_peek(c,V8C_MODE)>>16!=0x5b06) v8c_retain(c,255);
+    v8c_roll.pending_page=page;
+    v8c_roll.ram=ram;
+    ++c->armed;
+    v8c_tune(V8C_PWD0);
+    if (v8c_tuple()!=V8C_PWD0) v8c_retain(c,255);
+    v8c_idle(c);
+    uint32_t issued=v8c_clock();
+    dma_read_raw_async(ram,v8c_roll_source(page),sectors*512u);
+    c->first_pi=*PI_STATUS;
+    if ((c->first_pi&5u)!=1u) v8c_retain(c,255);
+    c->cache_ticks+=clean-t;
+    c->arm_ticks+=issued-clean;
+    c->pi_ticks+=v8c_clock()-issued;
+}
+
+static inline void v8c_roll_join(struct v8_image_c *c,uint32_t key,uint32_t lba,
+                                 uint32_t sectors,unsigned page,void *ram)
+{
+    uint32_t t=v8c_clock();
+    struct v8c_roll_page *p=v8c_roll_match(c,key,lba,sectors,page);
+    if (!v8c_roll_pending() || v8c_roll.pending_page!=page || v8c_roll.ram!=ram ||
+        !p->ready || v8c_tuple()!=V8C_PWD0) v8c_retain(c,256);
+    v8c_idle(c);
+    uint32_t idle=v8c_clock();
+    *PI_STATUS=2;
+    MEMORY_BARRIER();
+    v8c_idle(c);
+    uint32_t joined=v8c_clock();
+    v8c_tune(V8C_BOOT);
+    if (v8c_tuple()!=V8C_BOOT) v8c_retain(c,256);
+    c->last_mode=v8c_peek(c,V8C_MODE);
+    if (c->last_mode>>16!=0x5b06) v8c_retain(c,256);
+    v8c_roll_observe(c,p->seq+1,false);
+    ++c->calls;
+    ++c->restored;
+    c->sectors+=sectors;
+    ++v8c_roll.joined;
+    p->key=0;
+    v8c_roll.ram=NULL;
+    c->pi_ticks+=idle-t;
+    c->join_ticks+=joined-idle;
+    c->restore_ticks+=v8c_clock()-joined;
+}
+
+static inline void v8c_roll_finish(struct v8_image_c *c)
+{
+    uint32_t t=v8c_clock();
+    v8c_roll_check(c);
+    if (v8c_roll.joined!=v8c_roll.posted) v8c_retain(c,257);
+    v8c_roll_observe(c,v8c_roll.posted,true);
+    v8c_poke(c,V8C_LIST,0);
+    while (v8c_peek(c,V8C_LIST)&(V8R_ON|V8R_BUSY))
+        if (v8c_clock()-t>TICKS_FROM_MS(1500)) v8c_retain(c,257);
+    uint32_t off=v8c_clock();
+    while (v8c_clock()-off<TICKS_FROM_MS(5)) {}
+    v8c_roll.settle=v8c_clock()-off;
+    if (v8c_peek(c,V8C_LIST)&0xf0008000u) v8c_retain(c,257);
+    v8c_poke(c,V8C_MODE,0x53430000);
+    if (v8c_peek(c,V8C_MODE)>>16!=0x5b00 || c->epoch!=sc64aux_pi_reset_count())
+        v8c_retain(c,257);
+    for (unsigned i=0;i<4;i++) {
+        uint32_t a=v8c_roll_source(i);
+        if (v8c_peek(c,a-4)!=v8c_roll.guard[i][0] ||
+            v8c_peek(c,a+V8R_SIZE)!=v8c_roll.guard[i][1]) v8c_retain(c,257);
+    }
+    v8c_roll.close=v8c_clock()-t;
+    c->select_ticks+=v8c_roll.close;
+    v8c_roll.owner=NULL;
+}
+#endif
+
+/* Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1 */
