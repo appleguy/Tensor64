@@ -5,6 +5,32 @@ import unittest
 import planner_build as entry
 
 
+class SplitTest(unittest.TestCase):
+    def setUp(self):
+        self.cold = dict(image='x', landing=[32, 96], groups=[
+            dict(id='m', layer=7, role='other', requests=[{}, {}])])
+        self.waves = [dict(layer=7, role='other', packets=[{}, {}])]
+        self.chunk = dict(id='m', first=0, count=2, backend='split')
+        first = ['SD_ISSUE', 'SD_READY', 'PI_ISSUE', 'PI_JOIN_RESTORE']
+        seq = [(0, op) for op in first] + [(1, first[0]), (0, 'USE'), (0, 'RELEASE')]
+        seq.extend((1, op) for op in first[1:]+['USE','RELEASE'])
+        self.chunk['actions'] = [[i, op, i, 0] for i, op in seq+[(0,'KEEP'),(1,'KEEP')]]
+        self.split = dict(schema='tick-split-v1', image='x', landing=[32, 96],
+                          chunks=[self.chunk])
+
+    def test_split_choice_changes_order(self):
+        self.assertEqual(entry.reconcile_split(self.split, self.cold, self.waves)['planned_early_sd'], 1)
+        self.chunk.update(backend='compound', actions=[])
+        self.assertEqual(entry.reconcile_split(self.split, self.cold, self.waves)['planned_early_sd'], 0)
+
+    def test_partial_or_early_publish(self):
+        a = self.chunk['actions']
+        a[-3], a[-2] = a[-2], a[-3]
+        self.assertRaises(ValueError, entry.reconcile_split, self.split, self.cold, self.waves)
+        self.split['chunks'] = []
+        self.assertRaises(ValueError, entry.reconcile_split, self.split, self.cold, self.waves)
+
+
 class DevelopmentTest(unittest.TestCase):
     def setUp(self):
         bundle = entry.DEFAULT

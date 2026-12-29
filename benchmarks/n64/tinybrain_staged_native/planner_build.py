@@ -12,6 +12,42 @@ REPO = HERE.parents[2]
 DEFAULT = REPO.parent / 'lead' / 'tinybrain-development.json'
 
 
+def reconcile_split(split, cold, waves):
+    from joint_split_schedule import validate_actions
+    if (split['schema'] != 'tick-split-v1' or split['image'] != cold['image']
+            or split['landing'] != cold['landing']):
+        raise ValueError('split schedule differs from the cold link')
+    streams = {(w['layer'], w['role']): len(w['packets']) for w in waves}
+    pending = {}
+    for g in cold['groups']:
+        key = g['layer'], g['role']
+        if key in streams:
+            if streams.pop(key) != len(g['requests']) or g['id'] in pending:
+                raise ValueError('mismatched dense stream')
+            pending[g['id']] = len(g['requests'])
+    if streams or len(pending) != len(waves):
+        raise ValueError('missing or duplicated matrix')
+    placed = dict.fromkeys(pending, 0)
+    packets = early = 0
+    for chunk in split['chunks']:
+        key, first, count = chunk['id'], chunk['first'], chunk['count']
+        if (type(first) is not int or placed.get(key) != first or type(count) is not int
+                or not 0 < count < 256 or first + count > pending[key]):
+            raise ValueError('split chunks must partition the corresponding cold packets')
+        placed[key] += count
+        rows = chunk['actions']
+        if chunk['backend'] == 'split':
+            validate_actions(count, rows)
+            packets += count
+            early += sum(row[1] == 'SD_ISSUE' and i > 0 and rows[i-1][1] == 'PI_JOIN_RESTORE'
+                         for i, row in enumerate(rows))
+        elif chunk['backend'] != 'compound' or rows != []:
+            raise ValueError('unknown split backend or unexpected actions')
+    if not pending or placed != pending:
+        raise ValueError('incomplete dense cold schedule')
+    return dict(split_packets=packets, planned_early_sd=early)
+
+
 def reconcile(policy, whole, dense, mixed):
     """Cross-check the producer's selected stream and three reader inputs."""
     selection = policy['selection']
@@ -76,6 +112,12 @@ def options(bundle):
                 or cold['schema'] != 'tick-whole-v1'):
             raise ValueError('different cold image or linked landing')
         summary['cold_templates'] = sum(len(g['requests']) for g in cold['groups'])
+    if 'split-schedule' in paths:
+        if not config.get('strict_tickets') or 'cold-schedule' not in paths:
+            raise ValueError('split schedules require strict tickets and cold inputs')
+        required.add('split-schedule')
+        waves = json.loads(paths['token-waves'].read_text())['waves']
+        summary.update(reconcile_split(json.loads(paths['split-schedule'].read_text()), cold, waves))
     if set(paths) != required:
         raise ValueError(f'wrong development inputs: {sorted(set(paths) ^ required)}')
     flags = ['--checked-lookup', '--rolling-cache-strip', '--head-grants', '2', '--attention-arm', 'early']

@@ -142,6 +142,8 @@ def options(parser):
     parser.add_argument("--expert-arm", choices=("serial","early"))
     parser.add_argument("--session-plan", type=Path)
     parser.add_argument("--mixed-issue-plan", type=Path)
+    parser.add_argument("--split-schedule",type=Path,
+                        help="checked split or compound cold dense chunks")
     parser.add_argument("--strict-tickets",action="store_true",
                         help="require controller tickets for generated native and cold singleton reads")
     parser.add_argument("--cold-schedule",type=Path,
@@ -171,6 +173,8 @@ def main():
     try:
         if args.strict_tickets and not (args.whole_schedule and args.cold_schedule):
             parser.error("strict tickets require whole and cold schedule inputs")
+        if args.split_schedule and not args.strict_tickets:
+            parser.error("split schedule requires strict tickets")
         cfg = configuration(args)
         target = TARGET
         precision_mode = args.precision_plan or args.precision_scout
@@ -335,6 +339,11 @@ def main():
             import joint_horizon_expert as expert
             program = json.loads(args.imem_plan.read_text())
             controller = args.roll_controller.read_text()
+            if args.split_schedule:
+                import joint_split_schedule as split
+                if "v8c_roll_split_submit(" not in controller:
+                    parser.error("split schedule requires the split LIST controller")
+                controller = split.controller(controller)
             pages, descriptors = roll.check_cart(controller,cfg["placement"])
             print("LIST PI link candidates", (pages, descriptors))
             if args.whole_schedule:
@@ -455,6 +464,13 @@ def main():
             def adapt(unit, data):
                 return strict.apply(unit,base_strict(unit,data))
             target += "_strict"
+        if args.split_schedule:
+            split_tables = split.load(args.split_schedule,args.cold_schedule,token_plan)
+            lo, hi = token_plan.layout[0]
+            base_split = adapt
+            def adapt(unit, data):
+                return split.apply(unit,base_split(unit,data),split_tables,hi-lo)
+            target += "_split"
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
         if args.imem_plan or args.rolling_cache_strip:
