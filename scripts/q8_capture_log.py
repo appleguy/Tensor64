@@ -410,6 +410,11 @@ JOINT_RING_PI_TAGS = {
     "tinybrain-joint-ring-pi-early": "TBR1",
 }
 
+JOINT_MIXED_ISSUE_TAGS = {
+    "tinybrain-joint-mixed-issue-control": "TBMC",
+    "tinybrain-joint-mixed-issue-selected": "TBMS",
+}
+
 EXPERT_PI_TAGS = {
     "tinybrain-expert-pi-active": "TBXE",
     "tinybrain-expert-pi-serial": "TBXR",
@@ -474,6 +479,7 @@ STAGED_SERIES_TAGS = {
     **{fixture: tag for fixture, (tag, _) in JOINT_ADDRESS_CLOCK.items()},
     **JOINT_RING_TAGS,
     **JOINT_RING_PI_TAGS,
+    **JOINT_MIXED_ISSUE_TAGS,
     **EXPERT_PI_TAGS,
     **JOINT_CACHE_TAGS,
     **JOINT_PAGES_TAGS,
@@ -820,7 +826,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         joint_cache = fixture in JOINT_CACHE_TAGS
         expert_pi = fixture in EXPERT_PI_TAGS
         joint_ring_pi = fixture in JOINT_RING_PI_TAGS
-        joint_ring = joint_ring_pi or fixture in JOINT_RING_TAGS
+        joint_mixed_issue = fixture in JOINT_MIXED_ISSUE_TAGS
+        joint_ring = joint_ring_pi or joint_mixed_issue or fixture in JOINT_RING_TAGS
         joint_attention = (joint_pages or joint_trace or joint_cache or expert_pi
                            or joint_ring or fixture in JOINT_ATTENTION_TAGS or fixture in JOINT_ADDRESS_CLOCK)
         joint_placement = joint_attention or joint_homes or joint_carry or fixture == "tinybrain-joint-placement"
@@ -860,6 +867,11 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             validate = _validator("tinybrain_joint_attention_log",
                                   "tinybrain_staged_native/joint_attention_receipt.py")
             if joint_ring:
+                if joint_mixed_issue:
+                    _validator("tinybrain_joint_ring_log", "tinybrain_staged_native/joint_ring_receipt.py")
+                    validate = _validator("tinybrain_joint_mixed_issue_log",
+                                          "tinybrain_staged_native/mixed_issue_receipt.py")
+                    return validate(relevant, physical=physical, active=JOINT_MIXED_ISSUE_TAGS[fixture] == "TBMS")
                 if joint_ring_pi:
                     validate = _validator("tinybrain_joint_ring_log",
                                           "tinybrain_staged_native/joint_ring_receipt.py", "validate_pi")

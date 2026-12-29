@@ -479,7 +479,14 @@ class Wire:
 
     def result(self, fixture, deadline):
         terminals = tuple(t.encode() for t in logs.terminals(fixture))
-        ring_tag = {"tinybrain-joint-ring-serial": b"TBRE", "tinybrain-joint-ring-rolling": b"TBRW"}.get(fixture)
+        mixed_tag = logs.JOINT_MIXED_ISSUE_TAGS.get(fixture)
+        if mixed_tag:
+            ready = f"{mixed_tag},READY,aux={mixed_tag.encode().hex()}".encode()
+            aux = int.from_bytes(mixed_tag.encode(), "big")
+        else:
+            ring_tag = logs.JOINT_RING_TAGS.get(fixture)
+            ready = f"{ring_tag},READY,aux=54425257".encode() if ring_tag else None
+            aux = 0x54425257
         aux_sent = False
         # A list run emits thousands of debug packets. Scan only newly
         # completed lines until END, then validate the whole stream once.
@@ -488,14 +495,17 @@ class Wire:
             while (end := self.text.find(b"\n", offset)) != -1:
                 row = self.text[offset:end].lstrip(b"\0").rstrip(b"\r")
                 offset = end + 1
-                if ring_tag and row == ring_tag + b",READY,aux=54425257":
+                if row == ready:
                     if aux_sent:
                         raise ValueError("duplicate ring READY")
                     aux_sent = True
-                    self.exchange(b"X", 0x54425257)
+                    self.exchange(b"X", aux)
                     continue
                 if row in terminals:
                     return logs.verify(fixture, self.text)
+                if mixed_tag and row.startswith((b"TBMS,END,", b"TBMS,FAIL,",
+                                                 b"TBMC,END,", b"TBMC,FAIL,")):
+                    raise ValueError("wrong or unsuccessful mixed issue terminal")
                 if fixture == "tinybrain-fast-close" and row.startswith(b"TBFC,END,"):
                     return logs.verify(fixture, self.text)
                 if fixture in logs.ANSWER_ENDS and row.startswith(logs.ANSWER_ENDS[fixture].encode()):
@@ -1060,7 +1070,7 @@ def main(argv=None, *, source_revision=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     replay = sub.add_parser("replay", help="offline only, no device or lock")
-    replay.add_argument("fixture", choices=logs.TERMINALS)
+    replay.add_argument("fixture", choices=logs.TERMINALS.keys() | logs.JOINT_MIXED_ISSUE_TAGS.keys())
     replay.add_argument("log", help="recorded USB text, or - for a local stream")
     replay.add_argument("--rom", type=Path, help="also check the local operator image")
     replay.add_argument("--diagnose-splits", action="store_true",
