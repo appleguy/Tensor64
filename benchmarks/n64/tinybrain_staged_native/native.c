@@ -9,9 +9,16 @@
 #include "v8_image_c.h"
 
 #ifdef TB_NATIVE_DIRECT
+#ifdef V8C_WHOLE_NATIVE
+#define TAG "TBNW"
+#define TARGET "tinybrain_staged_whole"
+#define BUILD "tbnw28"
+_Static_assert(V8C_MAX==205,"whole callback capacity");
+#else
 #define TAG "TBND"
 #define TARGET "tinybrain_staged_direct"
 #define BUILD "tbnd28"
+#endif
 extern void *tbnd_buffer(size_t *);
 static uint64_t landed;
 static unsigned direct_calls;
@@ -35,7 +42,7 @@ static const int prompt[]={
 _Static_assert(sizeof prompt/sizeof prompt[0]==23,"b18 prompt");
 static _Alignas(64) struct {
     uint32_t lo[16];
-    uint8_t payload[65536];
+    uint8_t payload[V8C_MAX*512];
     uint32_t hi[16];
 } scratch;
 static struct v8_image_c controller;
@@ -52,7 +59,7 @@ static void account_copy(void *context,size_t bytes)
 }
 static const struct v8_staged_file file={
     .file_bytes=TB_GGUF_BYTES, .extents=&allocation, .extent_count=1,
-    .scratch=scratch.payload, .scratch_bytes=sizeof scratch.payload, .max_sectors=128,
+    .scratch=scratch.payload, .scratch_bytes=sizeof scratch.payload, .max_sectors=V8C_MAX,
     .context=&controller, .read_sectors=v8_image_c_read_sectors, .copied=account_copy
 };
 typedef struct {

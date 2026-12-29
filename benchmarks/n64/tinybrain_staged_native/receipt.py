@@ -2,8 +2,9 @@
 END = "TBNV,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
-def validate(lines, *, physical=True, direct=False):
-    tag = "TBND" if direct else "TBNV"
+def validate(lines, *, physical=True, direct=False, whole=False):
+    tag = "TBNW" if whole else "TBND" if direct else "TBNV"
+    limit = 205 if whole else 128
     end = END.replace("TBNV", tag)
     if isinstance(lines, str):
         lines = lines.splitlines()
@@ -40,7 +41,7 @@ def validate(lines, *, physical=True, direct=False):
         p = record("PHASE", "i ticks calls sectors copies bytes")
         d = record("DIRECT", "i calls bytes") if direct else dict(i=i, calls=0, bytes=0)
         if direct:
-            if (d["i"] != i or not 0 < d["calls"]*512 <= d["bytes"] <= d["calls"]*65536
+            if (d["i"] != i or not 0 < d["calls"]*512 <= d["bytes"] <= d["calls"]*limit*512
                     or d["bytes"] % 512):
                 raise ValueError("TBND direct landing")
             p.update(direct_calls=d["calls"], direct_bytes=d["bytes"])
@@ -48,7 +49,7 @@ def validate(lines, *, physical=True, direct=False):
         if p["i"] != i or r.pop("i") != i or min(r.values()) <= 0 or sum(r.values()) > p["ticks"]:
             raise ValueError("TBNV phase or Count")
         if (not 0 < p["calls"] == p["copies"]+d["calls"] or
-                not p["calls"] <= p["sectors"] <= 128*p["calls"] or
+                not p["calls"] <= p["sectors"] <= limit*p["calls"] or
                 not 0 < p["copies"] <= p["bytes"] <= 512*p["sectors"]-d["bytes"]):
             raise ValueError("TBNV transfer volume")
         phases.append(dict(**p, rail=r))

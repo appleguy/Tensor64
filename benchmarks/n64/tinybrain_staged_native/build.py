@@ -14,6 +14,7 @@ MAC="/Volumes/NVM/T64-build/tinybrain-staged-native-20261228"
 NAME="tinybrain_staged_native"
 REF="40d85b39bb65d07c73daabbc77a1f675a4dc1668"
 TRANSPORT="defcd228bab15aeb1f6d56a07beb1e98f25faf1f"
+CONTROLLER=REF
 
 
 def source(path):
@@ -21,6 +22,8 @@ def source(path):
         body=path.read_text()
     else:
         ref=TRANSPORT if path.name.startswith("v8_staged_file.") else REF
+        if path.name=="v8_image_c.h":
+            ref=CONTROLLER
         body=subprocess.check_output(["git","show",ref+":benchmarks/n64/"+path.relative_to(N64).as_posix()],
                                      cwd=N64,text=True)
     def include(match):
@@ -32,7 +35,7 @@ def source(path):
     return re.sub(r'^#include "([^"]+)"$',include,body,flags=re.M)+"\n"
 
 
-def build(*, direct=False):
+def build(*, direct=False, whole=False):
     remote("mkdir","-p",MAC+"/build",directory=str(Path(MAC).parent))
     def mac(*args, **kwargs):
         remote(*args,directory=MAC,**kwargs)
@@ -40,7 +43,10 @@ def build(*, direct=False):
     rules=(N64/"tinybrain_answer/Makefile").read_text().replace("tinybrain_answer",NAME)
     rules=rules.replace("TinyBrain Native Answer","TinyBrain Direct" if direct else "TinyBrain Staged Native")
     if direct:
-        rules=rules.replace("OBJECTS =", "CPPFLAGS += -DTB_NATIVE_DIRECT\nOBJECTS =", 1)
+        flags="-DTB_NATIVE_DIRECT" + (" -DV8C_WHOLE_NATIVE" if whole else "")
+        rules=rules.replace("OBJECTS =", "CPPFLAGS += "+flags+"\nOBJECTS =", 1)
+    if whole:
+        rules=rules.replace("TinyBrain Direct","TinyBrain Whole")
     rules=rules[:rules.index("OBJECTS =")] + """
 OBJECTS = $(addprefix build/,native.o v8_staged_file.o tinybrain.o vocab.o status.o sc64aux.o crash_recovery.o)
 build/""" + NAME + """.elf: $(OBJECTS)
