@@ -1808,6 +1808,16 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
 
 
 class Transport(unittest.TestCase):
+    def test_pi_tight_uses_exclusive_page_admission(self):
+        self.assertEqual(runner.IMAGES["tinybrain-pi-tight"],
+                         (262144, "f36f7dcd2b17f6829513829252bb68d4b3e6d3b553f6c156b0ab63f413ae50ca"))
+        wire = unittest.mock.Mock()
+        wire.exchange.side_effect = lambda _cmd, key: {0: b"\0\0\0\0", 3: b"\0\0\0\0", 4: b"\0\0\0\0"}[key]
+        self.assertEqual(runner.overlap_admission(wire), {0: 0, 3: 0, 4: 0})
+        wire.exchange.side_effect = lambda _cmd, key: (1 if key == 4 else 0).to_bytes(4, "big")
+        with self.assertRaises(ValueError):
+            runner.overlap_admission(wire)
+
     def test_affine_usb_waits_for_idle_after_end(self):
         wire = runner.Wire(None, io.BytesIO())
         wire.text.extend(b"TBAQ,END,cases=24,bad=0\n")
