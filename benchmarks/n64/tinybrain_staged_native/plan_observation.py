@@ -18,13 +18,26 @@ FULL_PAIR_FIXTURE = "tinybrain-joint-whole-v6-full-pair"
 FULL_PAIR_ROM = "25117188243f2946a1227b826c2887ae4eb9ec483c25b12b649cd9ec67a4f01d"
 TOKEN_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-control"
 TOKEN_REBIND_FIXTURE = "tinybrain-joint-whole-v6-token-rebind"
+TOKEN_MATRIX_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-matrixctl"
+TOKEN_MATRIX_FIXTURE = "tinybrain-joint-whole-v6-token-matrix"
 TOKEN_ROMS = {
     TOKEN_CONTROL_FIXTURE: "a2948418beebaffc2e9f8fb928139bd453f348b6bda9c5e8b8ab30b341fb4a52",
     TOKEN_REBIND_FIXTURE: "dddedd5a998f28b71ac6a0ff8b510c026f25590c9ab8bacc5f60e2441e03d308",
+    TOKEN_MATRIX_CONTROL_FIXTURE: "91a92081d8dd7cc1fead294131590030ef2897d74c6c1c92b59c4d6fde372cf6",
+    TOKEN_MATRIX_FIXTURE: "243a25fbd79c72764ebb6c06e091434adb4fe3c8a4c0f4c27cb23e5232b71fe0",
 }
 # Count the early PI ordinals in each sealed bypass template. These
 # templates are reused in prefill and decode, with different live fanout.
 TOKEN_REBIND_EARLY = (25, 26, 26, 25, 26, 26, 25, 26, 26, 25, 25, 25)
+# Ordered layer and matrix IDs from the final sealed whole schedule.
+TOKEN_MATRIX_HANDOFFS = (
+    (0, 0, 1), (0, 1, 2), (1, 0, 1), (1, 1, 2),
+    (2, 0, 1), (2, 1, 2), (3, 0, 1), (3, 1, 2),
+    (4, 0, 1), (4, 1, 2), (5, 0, 1), (5, 1, 2),
+    (6, 0, 1), (6, 1, 2), (7, 0, 1), (7, 1, 2),
+    (8, 0, 1), (8, 1, 2), (9, 0, 1), (9, 1, 2),
+    (10, 0, 1), (10, 1, 2), (11, 0, 1), (11, 1, 2),
+)
 IMEM_ROMS = {
     IMEM_DMA_FIXTURE: IMEM_DMA_ROM,
     IMEM_PAIR_FIXTURE: IMEM_PAIR_ROM,
@@ -199,6 +212,7 @@ BANK_ROMS = {
 
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
+    attention_handoffs = ()
     if fixture == SDWAIT_FIXTURE or rom_zhash == SDWAIT_ROM:
         if fixture != SDWAIT_FIXTURE or rom_zhash != SDWAIT_ROM:
             raise ValueError("SD wait fixture and linked ROM disagree")
@@ -210,7 +224,9 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     elif fixture in TOKEN_ROMS or rom_zhash in TOKEN_ROMS.values():
         if TOKEN_ROMS.get(fixture) != rom_zhash:
             raise ValueError("whole-token fixture and linked ROM disagree")
-        early_pi = TOKEN_REBIND_EARLY if fixture == TOKEN_REBIND_FIXTURE else True
+        early_pi = True if fixture == TOKEN_CONTROL_FIXTURE else TOKEN_REBIND_EARLY
+        if fixture == TOKEN_MATRIX_FIXTURE:
+            attention_handoffs = TOKEN_MATRIX_HANDOFFS
         offset = 0x300
     elif fixture in IMEM_ROMS or rom_zhash in IMEM_ROMS.values():
         if IMEM_ROMS.get(fixture) != rom_zhash:
@@ -243,7 +259,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     # schedule and verify the streaming decoder against generic reconcile().
     def decode(rows):
         return _join(rows, 17, lambda raw: _split(
-            raw, physical, rom_zhash, early_pi=early_pi, offset=offset),
+            raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
+            attention_handoffs=attention_handoffs),
                      (692, 581), dict.fromkeys(range(12), (28, 24)))
 
     return _sd_exposure(lines, decode) if fixture == SDWAIT_FIXTURE else decode(lines)
