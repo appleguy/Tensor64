@@ -97,6 +97,7 @@ def options(parser):
     parser.add_argument("--head-grants", type=int, choices=(1, 2), required=True)
     parser.add_argument("--placement", type=Path)
     parser.add_argument("--placement-policy", type=Path)
+    parser.add_argument("--homes", type=Path)
 
 
 def main():
@@ -111,8 +112,18 @@ def main():
         target = TARGET
         if args.placement:
             from joint_placement_v8 import TARGET as target
+        if args.homes:
+            import joint_homes_v8 as homes
+            plan = homes.load(args.homes, args.head_grants)
+            base = adapt
+            def adapt(unit, data):
+                return homes.apply(unit, base(unit, data), plan)
+            target = homes.TARGET
         build.MAC, build.NAME = str(args.output), target
         build.build(mixed=True, adapt=adapt)
+        if args.homes:
+            nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
+            homes.verify_link(nm, plan)
     except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"joint guest: {error}")
 

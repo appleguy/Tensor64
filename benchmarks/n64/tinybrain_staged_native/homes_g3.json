@@ -1,0 +1,52 @@
+{
+  "schema": "tick-homes-v1",
+  "homes": [],
+  "actions": "homes_g3",
+  "pages": [
+    {
+      "ordinal": 0,
+      "id": "generic",
+      "backing": "paging_blob_generic",
+      "pc": 512,
+      "address": 512,
+      "size": 2392,
+      "load": true,
+      "rule": "mismatch",
+      "action": "halt_load_join"
+    },
+    {
+      "ordinal": 1,
+      "id": "cached",
+      "backing": "paging_blob_cached",
+      "pc": 512,
+      "address": 512,
+      "size": 2328,
+      "load": true,
+      "rule": "mismatch",
+      "action": "halt_load_join"
+    },
+    {
+      "ordinal": 2,
+      "id": "wide",
+      "backing": "paging_blob_wide",
+      "pc": 512,
+      "address": 512,
+      "size": 2320,
+      "load": true,
+      "rule": "mismatch",
+      "action": "halt_load_join"
+    }
+  ],
+  "trace": [
+    "cached",
+    "cached",
+    "wide",
+    "cached"
+  ],
+  "loads": [
+    true,
+    false,
+    true,
+    true
+  ]
+}
