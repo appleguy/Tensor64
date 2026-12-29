@@ -66,13 +66,19 @@ def native(data,arm):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     guest.options(parser)
-    parser.add_argument("--strip",choices=ARMS,required=True)
+    selection=parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--strip",choices=ARMS)
+    selection.add_argument("--strip-score",type=Path,
+                           help="choose one linked Q4 family from a matched TB4C/TB4S score")
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
     if (args.output.parent!=Path(guest.head.down.ahead.BASE) or args.head_grants!=2
             or not args.placement or args.attention_arm!="early" or not args.timed_pages
             or args.pages_arm!="early" or args.model_bounds):
         parser.error("need a fresh directory, early attention and early timed gate and down pages")
+    if args.strip_score is not None:
+        from strip_packing import build_arm
+        args.strip=build_arm(args.strip_score)
     cfg=guest.configuration(args)
     shape=pages.load(args.pages_witness,cfg["placement"])
     acts=args.pages_actions.read_text()

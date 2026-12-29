@@ -73,6 +73,10 @@ const void *jv_down(unsigned layer,""".replace("JDP_MODE",str(int(arm=="early"))
         if (half) ++jdp_counts[rh.phase].q6;
         else ++jdp_counts[rh.phase].q4;
 """ + data[end:]
+    if "#define T64_JOINT_DESCRIPTION_V8 1" in data:
+        data = edit(data, "mr_map[layer].down!=sectors",
+                    "mrd_role_map[layer][MRD_DOWN].padded!=sectors*MRD_SECTOR_BYTES || "
+                    "mrd_role_map[layer][MRD_DOWN].valid!=down_valid(layer)")
     data = edit(data,"if (jv.kind!=JV_DOWN || jv.expert!=expert)",
                 "if (jv.kind!=JV_DOWN || jv.expert!=expert || jv.layer!=layer || jv.cols!=cols || jv.format!=format)")
     return edit(data,"i,jvp_counts[i].a,jvp_counts[i].b,jvp_counts[i].before,jvp_counts[i].after);",
