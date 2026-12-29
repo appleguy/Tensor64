@@ -19,6 +19,11 @@ ATPI = re.compile("ATPI" + "".join(f",{key}=([0-9]+)" for key in FIELDS))
 
 def validate(lines, *, physical=True, active):
     tag, build = ("TBJA", "tbja29") if active else ("TBJQ", "tbjq29")
+    return validate_attention(lines, physical=physical, active=active, tag=tag, build=build)
+
+
+def validate_attention(lines, *, physical, active, tag, build):
+    """Validate a primary-placement guest with the registered attention schedule."""
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
