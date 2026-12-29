@@ -65,6 +65,7 @@ IMAGES = {
     "tinybrain-pi-packed": (262144, "9a4733e9b982d3a5067584e719aec49b5c5018a896982b6b32f7ba614a090209"),
     "tinybrain-staged-gate": (278528, "91582c69ebb405323817b113f2c309feb974d125a4da2fd205cd5c658fe9d3fb"),
     "tinybrain-staged-share": (278528, "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083"),
+    "tinybrain-staged-use": (278528, "c4b75d9e71b5ac73522a98a728ace425b5741a810334cf48fb497f4a1b9a3b57"),
     "tinybrain-pi-tight": (262144, "f36f7dcd2b17f6829513829252bb68d4b3e6d3b553f6c156b0ab63f413ae50ca"),
     "tinybrain-affine-usb": (311296, "08958fabd2f4ccf525c1fb087d061574302beefe636686e44805755cb51ae8b5"),
     "tinybrain-token-trace": (409600, "e9ee109b17dd79568aa3bf23b23f8631be26263ded7e2ca01eb3a73ccbcb7cdb"),
@@ -547,7 +548,7 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
     resume = "staged_receipt" in receipt or "silent_boot_receipt" in receipt
     if resume and (target != start or resident != image):
         raise ValueError("previously staged ROM readback mismatch")
-    if target in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share"):
+    if target in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use"):
         checkpoint("overlap_config")
         receipt["overlap_config"] = overlap_admission(wire)
     receipt["sram_before"] = wire.state()
@@ -891,7 +892,7 @@ def run(args, *, session, serial, revision, physical=False,
         if key in receipt and receipt[key] != value:
             raise ValueError(f"operator pin conflicts with preceding receipt: {key}")
         receipt[key] = value
-    if physical and any(name in (start, target) for name in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share")):
+    if physical and any(name in (start, target) for name in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use")):
         overlap_operator()
     image = load_image(target, args.rom)
     receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
