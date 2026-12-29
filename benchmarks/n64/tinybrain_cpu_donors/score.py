@@ -106,6 +106,33 @@ def staged_native(name="staged-native"):
                         "SD command completion and PI issue to observed idle are not wire clocks.")
 
 
+def compare_native():
+    direct = staged_native("staged-direct")
+    original = staged_native()
+    result = direct["metrics"]
+    base = original["metrics"]
+    if any(base[k] != result[k] for k in ("prefill_id", "step_input", "step_output")):
+        raise ValueError("Native token mismatch, report each run separately")
+    for name, a, b in zip(("init", "prefill", "step"), original["arms"], direct["arms"], strict=True):
+        prefix = name+"_"
+        if any(base[prefix+k] != result[prefix+k]
+               for k in ("sd_bytes", "pi_bytes", "sector_excess_bytes", "transactions")):
+            raise ValueError("Unmatched staged traffic, report each run separately")
+        saved = base[prefix+"copy_bytes"] - result[prefix+"copy_bytes"]
+        if saved != result[prefix+"direct_bytes"]:
+            raise ValueError("Unaccounted native copies")
+        result[prefix+"copy_bytes_removed"] = saved
+        result[prefix+"baseline_s"] = a["wall"]/HZ
+        for key in a.keys() - {"phase"}:
+            result[prefix+key+"_saved_s"] = (a[key]-b[key])/HZ
+    for k in ("setup", "finish", "total"):
+        result[k+"_saved_s"] = base[k+"_s"] - result[k+"_s"]
+    direct["captures"].update(original["captures"])
+    direct["baseline"] = original["arms"]
+    direct["unknown"] += " Matched aggregate traffic and IDs do not establish identical internal routes."
+    return direct
+
+
 def staged_gate():
     c = capture("staged-gate")
     r = c["result"]
@@ -1010,6 +1037,7 @@ if __name__ == "__main__":
                 "sync-weights": lambda: fanout("sync-weights"),
                 "staged-native": staged_native,
                 "staged-direct": lambda: staged_native("staged-direct"),
+                "staged-compare": compare_native,
                 "staged-gate": staged_gate,
                 "staged-share": lambda: staged_list("staged-share"),
                 "staged-use": lambda: staged_list("staged-use"),

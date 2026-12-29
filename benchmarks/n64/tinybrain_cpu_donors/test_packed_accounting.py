@@ -21,6 +21,27 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_native_matching(self):
+        def capture(name):
+            direct = name == "staged-direct"
+            phase = dict(ticks=100 if direct else 110, calls=2, sectors=2,
+                         bytes=501 if direct else 1013, direct_bytes=512 if direct else 0,
+                         rail=dict(select=1, sd=20, cache=3, arm=4, pi=11 if direct else 10,
+                                   join=5, restore=6))
+            ids = dict(prefill=7, input=7, next=11, setup=2, finish=3, total=3*phase["ticks"]+5)
+            return dict(result=dict(ids=ids, phases=[phase]*3))
+        with patch.object(score, "capture", side_effect=capture):
+            m = score.compare_native()["metrics"]
+        self.assertEqual(m["step_copy_bytes_removed"], 512)
+        self.assertEqual(m["step_wall_saved_s"], 10/score.HZ)
+        self.assertEqual(m["step_pi_saved_s"], -1/score.HZ)
+        self.assertEqual(m["step_other_saved_s"], 11/score.HZ)
+        bad = capture("staged-direct")
+        bad["result"]["phases"][2]["sectors"] += 1
+        with patch.object(score, "capture", side_effect=[bad, capture("staged-native")]):
+            with self.assertRaisesRegex(ValueError, "traffic"):
+                score.compare_native()
+
     def test_native_long_prefill(self):
         rail = dict(select=1, sd=20, cache=3, arm=4, pi=10, join=5, restore=6)
         phases = [dict(ticks=n, calls=1, sectors=2, bytes=1010, rail=rail)
