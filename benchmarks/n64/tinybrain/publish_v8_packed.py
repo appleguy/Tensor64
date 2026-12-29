@@ -8,6 +8,7 @@ GGUF tensor directory does not describe this packed file.
 import argparse
 import json
 from pathlib import Path
+import struct
 import subprocess
 import sys
 
@@ -18,20 +19,21 @@ import export_v8
 import v8_value_v6r as v6r
 
 SECTOR = 512
+COMBINED_BYTES = 218_452_192
 FORMATS = {"q4": "v6c-q4-k-slab8-be-half-v1",
            "q6": "v6c-q6-k-slab8-be-half-v1",
            "q8": v6r.LAYOUT, "raw": "gguf-native-le-v1"}
 
 
-def matrix_spec(name, layer=None):
+def matrix_spec(name, layer=None, *, combined=False):
     if name == "token_embd.weight":
-        return "q6", 768, 32000, 1, 104
+        return "q4" if combined else "q6", 768, 32000, 1, 104
     if name in ("output_norm.weight",):
         return "raw", 768, 1, 1, 0
     if layer is None:
         raise ValueError(f"unexpected tensor {name}")
     role = name.removeprefix(f"blk.{layer}.").removesuffix(".weight")
-    down = "q4" if layer < 9 and layer % 3 else "q6"
+    down = "q4" if combined or (layer < 9 and layer % 3) else "q6"
     specs = {"attn_k": ("q4",768,256,1,64),
              "attn_q": ("q4",768,768,1,64),
              "attn_output": ("q4",768,768,1,64),
@@ -65,20 +67,47 @@ def encode_band(kind, cols, rows, data):
 def plan(q4, q8):
     # Reuse the deployed exporter validation, including header fields and V8 swaps.
     next(export_v8.stripe32_segments(q4, q8, stripe32=False))
+    return _plan(q4, q8)
+
+
+def plan_combined(image):
+    """Plan the assembled Q4 tied/all-down native V8 with Q8_0 V tensors."""
+    source = memoryview(image.data)
+    if (len(source) != COMBINED_BYTES or image.alignment != 32
+            or not 8 <= image.data_offset <= len(source) or image.data_offset % 32
+            or bytes(source[:8]) != b"GGUF\x03\x00\x00\x00"):
+        raise ValueError("invalid combined V8 image header or length")
+    cursor = image.data_offset
+    for tensor in image.tensors:
+        field = tensor.field
+        at = field.offset + sum(part.nbytes for part in field.parts[:-2])
+        if (field.parts[-2].nbytes != 4 or field.parts[-1].nbytes != 8
+                or not 0 <= at <= image.data_offset - 12
+                or tensor.data_offset != cursor or tensor.n_bytes % 32
+                or struct.unpack_from("<IQ", source, at) !=
+                   (int(tensor.tensor_type), cursor - image.data_offset)):
+            raise ValueError(f"invalid combined V8 directory extent: {tensor.name}")
+        cursor += tensor.n_bytes
+    if cursor != len(source):
+        raise ValueError("invalid combined V8 tensor coverage")
+    return _plan(image, image, combined=True)
+
+
+def _plan(q4, q8, *, combined=False):
     other = {t.name: t for t in q8.tensors}
-    jobs = [("gguf_metadata", None, "raw", len(q4.data[:q4.data_offset]),
+    jobs = [("gguf_metadata", None, "raw", q4.data_offset,
              1, 1, 0, memoryview(q4.data)[:q4.data_offset])]
     expected_names = {"output_norm.weight", "token_embd.weight"}
     for layer in range(12):
         for role in ("attn_k", "attn_q", "attn_output", "attn_v", "ffn_down_exps",
                      "ffn_gate_exps", "ffn_up_exps", "ffn_gate_inp", "attn_norm", "ffn_norm"):
             expected_names.add(f"blk.{layer}.{role}.weight")
-    if {t.name for t in q4.tensors} != expected_names:
+    if len(q4.tensors) != len(expected_names) or {t.name for t in q4.tensors} != expected_names:
         raise ValueError("unexpected V8 tensor names")
     for base in q4.tensors:
         name = base.name
         layer = int(name.split('.')[1]) if name.startswith("blk.") else None
-        kind, cols, rows, experts, band = matrix_spec(name, layer)
+        kind, cols, rows, experts, band = matrix_spec(name, layer, combined=combined)
         src = other[name] if kind == "q8" else base
         expected_type = {"q4": "Q4_K", "q6": "Q6_K", "q8": "Q8_0", "raw": "F32"}[kind]
         shape = (cols,) if rows == 1 else (cols, rows)

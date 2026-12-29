@@ -53,6 +53,31 @@ class PublisherTest(unittest.TestCase):
                         self.assertEqual(codec.unpack_lane("q6", data[at:at+1680], lane), native[native_at:native_at+210])
         self.assertEqual(len(data), manifest["image_bytes"])
 
+    def test_combined_geometry_and_q4_tied_lanes(self):
+        self.assertEqual(pub.matrix_spec("token_embd.weight", combined=True),
+                         ("q4", 768, 32000, 1, 104))
+        for layer in range(12):
+            self.assertEqual(pub.matrix_spec(f"blk.{layer}.ffn_down_exps.weight",
+                                             layer, combined=True),
+                             ("q4", 512, 768, 24, 64))
+        native = bytes((i * 17 + i // 71) % 256 for i in range(176 * 3 * 144))
+        sink = io.BytesIO()
+        manifest = pub.publish([("token_embd.weight", None, "q4", 768, 176, 1, 104, native)], sink)
+        full, tail = manifest["extents"]
+        self.assertEqual([(e["rows"], e["valid_bytes"], e["padded_bytes"]) for e in (full, tail)],
+                         [(104, 46176, 46592), (72, 31968, 32256)])
+        for extent in (full, tail):
+            for row in (0, extent["rows"] - 1):
+                for slab in range(3):
+                    at = extent["offset"] + (slab * (extent["rows"] // 8) + row // 8) * 1184
+                    start = ((extent["row_start"] + row) * 3 + slab) * 144
+                    self.assertEqual(codec.unpack_lane("q4", sink.getvalue()[at:at + 1184], row % 8),
+                                     native[start:start + 144])
+
+    def test_combined_rejects_wrong_image_length(self):
+        with self.assertRaisesRegex(ValueError, "image header or length"):
+            pub.plan_combined(SimpleNamespace(data=bytes(32), alignment=32, data_offset=32))
+
     def test_reject_bad_shapes_lengths_and_duplicates(self):
         with self.assertRaises(ValueError): pub.encode_band("q8", 768, 64, bytes(v6r.BAND-1))
         with self.assertRaises(ValueError): pub.encode_band("q6", 768, 71, b"")
