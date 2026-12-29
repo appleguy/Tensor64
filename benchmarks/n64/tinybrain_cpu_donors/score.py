@@ -12,6 +12,8 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-swiglu": "f28d75d2811f8417c19ad18ee66fcfa079719b3b05be68a38fdeb204b46f2c16",
+    "sync-down": "64876a66d597938fbd828fa2c59b6569da9b582c69f865b38fe7c56e9360621b",
     "sync-value": "eb6d9589dc086f7e89cb8beb3044f383b07a8bda3a698fb4db47ff170c4bd258",
     "sync-gate": "d87fe9c5994445fe7fb803eaf50afa3a113f0db36a40162dac36288d2d5df492",
     "sync-head": "bd37fa2a6ad4ef5ec09f665940e0dcccb210bcecf855af1dfdd66a6c27c6311b",
@@ -121,7 +123,9 @@ def synchronous(name):
     runs = c["result"]["runs"]
     arms, metrics = compare(runs, "padded", "valid")
     del metrics["bytes_per_arm"]
-    groups = {"full": (0,7), "tail": (7,8)} if name == "sync-head" else {"gate": (0,8), "up": (8,16)}
+    groups = {"sync-head": {"full": (0,7), "tail": (7,8)},
+              "sync-gate": {"gate": (0,8), "up": (8,16)},
+              "sync-down": {"first": (0,1), "later": (1,12)}}[name]
     for arm, run in zip(arms,runs,strict=True):
         f = arm["foreground"]
         f["prepare"] = run["ready"]
@@ -178,6 +182,43 @@ def sync_value():
     return dict(captures={"sync-value":c}, hz=HZ, arms=arms, metrics=metrics,
                 unknown=["PI wire edge inside bracket", "lookup vs other dispatch",
                          "SP work vs CPU reduction and DMA stalls", "RDRAM arbitration and idle"])
+
+
+def swiglu():
+    c = capture("sync-swiglu")
+    samples = c["result"]["runs"]
+    rows, metrics = [], {}
+    for r in samples:
+        # Probe includes activation on success. On fallback it precedes
+        # the same reader loop as the CPU arm. Split once, never count twice.
+        fallback = r["rsp"] and r["i"]>=2
+        parts = dict(reject=r["probe"] if fallback else 0,
+                     activation=r["act"]-(r["probe"] if fallback else 0),
+                     prepare=r["ready"]-r["act"], project=r["project"]-r["ready"],
+                     drain=r["end"]-r["project"])
+        if min(parts.values())<0 or sum(parts.values())!=r["end"]:
+            raise ValueError("SwiGLU accounting")
+        rows.append(dict(**parts, ready=r["ready"], wall=r["end"], **r["stages"]))
+    for i,case in enumerate(("q4","q6","fallback_q4","fallback_q6")):
+        block = rows[i*4:i*4+4]
+        for key in block[0]:
+            cpu = mean(block[j][key] for j in (0,3))
+            rsp = mean(block[j][key] for j in (1,2))
+            if key in samples[i*4]["stages"]:
+                if i<2:
+                    metrics[case+"_rsp_"+key] = rsp
+                continue
+            metrics[case+"_cpu_"+key] = cpu
+            metrics[case+"_rsp_"+key] = rsp
+            metrics[case+"_saved_"+key] = cpu-rsp
+        for a,b in ((0,1),(3,2)):
+            metrics[f"{case}_saved_{a}_{b}"] = block[a]["wall"]-block[b]["wall"]
+        for key in ("adiff","ddiff","amax","dmax"):
+            v = samples[i*4+1][key]
+            metrics[case+"_"+key] = struct.unpack(">f",struct.pack(">I",v))[0] if key.endswith("max") else v
+    return dict(captures={"sync-swiglu":c}, hz=HZ, arms=rows, metrics=metrics,
+                unknown=["launch to observed halt vs SP busy", "reload inside down projection",
+                         "PI contention absent", "model frequency of rejection and quality effect"])
 
 
 def pipeline():
@@ -490,6 +531,8 @@ if __name__ == "__main__":
                 "sync-head": lambda: synchronous("sync-head"),
                 "sync-gate": lambda: synchronous("sync-gate"),
                 "sync-value": sync_value,
+                "sync-down": lambda: synchronous("sync-down"),
+                "sync-swiglu": swiglu,
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
                 "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True),
                 "expert": lambda: control("expert"), "expert-half": lambda: control("expert-half"),
