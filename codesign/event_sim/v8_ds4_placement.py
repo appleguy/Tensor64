@@ -318,6 +318,11 @@ def main():
                                  independent_requires="verified disjoint SD and PI service"),
                   image_c_sdram=dict(bank_row_bits=[25, 11], allocation_page_bytes=PAGE,
                                      stream_transitions=row_transitions(result["requests"]),
+                                     modeled_list_sd_visits_16b={
+                                         phase: count["sd_bytes"] // 16
+                                         for phase, count in result["traffic"].items()
+                                     },
+                                     hardware_visit_and_pi_reopen_counts="unobserved",
                                      row_transition_cost_status="unmeasured sensitivity",
                                      disjoint_pi_slowdown_sensitivity=TBLQ_PI_SLOWDOWN),
                   two_page_traffic=baseline,
