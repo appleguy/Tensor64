@@ -68,6 +68,8 @@ ROMS = {
     "joint-address-clock-selected": "a90987cfe1392abf26146d9162aee9d0bd531929fafe249b185b351f20c8decb",
     "joint-ring-serial": "6ed96797d4ea19a4c6ad7a0523bb1faeb6b33cc3ef2b3e1f6c6f86a0ed55835e",
     "joint-ring-rolling": "c4d9be89eb82bb5297d494db6720439de25ffc7faa4267852cc9603a9a7dd868",
+    "rolling-range": "0e535a9fa182dbc3ebbb00deb2f60e998a26d76e9bdc9d0ad6d07e415aa9cf9f",
+    "rolling-scale": "9c8618a35b6db9c53a91075b722e57c58dfe35e8186608211a56096fdce2d3eb",
     "compiled-resident": "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc",
     "planned-resident": "046da212cfa0f44d6456cd38da54baf9fae21d681e1a384f116e8d3472ace8a5",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
@@ -584,6 +586,34 @@ def compare_joint_ring_step5r2():
                            capture_dir=f"{root}-hw-20261229",
                            idle_dir=f"{root}-idle-20261229")
     return compare_ring_scores(baseline, step5r2, "step5r2", same_policy=True)
+
+
+def compare_rolling_cache():
+    baseline = staged_three("rolling-range", date="20261229")
+    scale = staged_three("rolling-scale", date="20261229")
+    pair = compare_ring_scores(baseline, scale, "scale", same_policy=True)
+    old, new = map(scored_result, (baseline, scale))
+    for row, a, b in zip(pair["phases"], old["phases"], new["phases"], strict=True):
+        bins = []
+        for control, selected in zip(a["dcache"], b["dcache"], strict=True):
+            slot = control["slot"]
+            if any(control[key] != selected[key] for key in ("slot", "calls", "bytes")):
+                row["mismatches"].append(f"dcache.{slot}.demand")
+            visits = {}
+            if slot < 2:
+                prior, current = a["scale"][slot], b["scale"][slot]
+                if any(prior[key] != current[key] for key in prior if key != "visits"):
+                    row["mismatches"].append(f"scale.{slot}.history")
+                visits = {"range_visits": prior["visits"], "scale_visits": current["visits"]}
+            bins.append(dict(slot=slot, calls=control["calls"], bytes=control["bytes"],
+                             range_s=control["ticks"]/HZ, scale_s=selected["ticks"]/HZ,
+                             saved_s=(control["ticks"]-selected["ticks"])/HZ, **visits))
+        saved = sum(entry["saved_s"] for entry in bins)
+        row.update(cache=bins, cache_saved_s=saved, outside_cache_delta_s=row["delta_s"] + saved)
+    pair["matched"] &= not any(row["mismatches"] for row in pair["phases"])
+    if not pair["matched"]:
+        pair["deltas"] = {}
+    return pair
 
 
 def compare_ring_scores(baseline, candidate, label, *, same_policy=False):
@@ -1599,6 +1629,7 @@ if __name__ == "__main__":
                 "joint-address-clock": compare_joint_address,
                 "joint-ring": compare_joint_ring,
                 "joint-ring-step5r2": compare_joint_ring_step5r2,
+                "rolling-cache": compare_rolling_cache,
                 "joint-pages": compare_joint_pages,
                 "down-pages": lambda: compare_joint_pages(down=True),
                 "joint-trace": compare_joint_trace,
