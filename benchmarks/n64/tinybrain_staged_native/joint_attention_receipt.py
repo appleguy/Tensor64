@@ -22,8 +22,29 @@ def validate(lines, *, physical=True, active):
     return validate_attention(lines, physical=physical, active=active, tag=tag, build=build)
 
 
-def validate_attention(lines, *, physical, active, tag, build, listed=False, landings=2):
+def _handoff_count(edges, active, landings):
+    """Count only the linked Q→K and K→V edges. ATPI itself has no role IDs."""
+    if not isinstance(edges, (tuple, list)):
+        raise ValueError("expected linked attention handoff rows")
+    if edges and (not active or landings != 2):
+        raise ValueError("attention handoffs require active paired PI")
+    seen = set()
+    for edge in edges:
+        if not isinstance(edge, (tuple, list)) or len(edge) != 3:
+            raise ValueError("expected layer and two attention roles")
+        layer, prior, successor = edge
+        if (any(type(x) is not int for x in (layer, prior, successor))
+                or not 0 <= layer < 12 or (prior, successor) not in ((0, 1), (1, 2))
+                or (layer, prior) in seen):
+            raise ValueError("invalid or duplicate linked attention handoff")
+        seen.add((layer, prior))
+    return len(seen)
+
+
+def validate_attention(lines, *, physical, active, tag, build, listed=False, landings=2,
+                       attention_handoffs=()):
     """Validate a primary-placement guest with the registered attention schedule."""
+    handoffs = _handoff_count(attention_handoffs, active, landings)
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -51,6 +72,8 @@ def validate_attention(lines, *, physical, active, tag, build, listed=False, lan
         matrices = 48 if i > 1 else 0
         alternate = hits//2 if landings == 2 else 0
         overlap = hits-matrices if active and landings == 2 else 0
+        if i > 1:
+            overlap += handoffs
         expected = (i, matrices, hits, overlap, hits, hits, hits,
                     hits-alternate, alternate, resident["hit_bytes"])
         if values[:-2] != expected or op["reads"] != 384 or op["copy"]:

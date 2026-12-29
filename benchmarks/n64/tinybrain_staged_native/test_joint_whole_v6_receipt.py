@@ -3,11 +3,39 @@ import unittest
 
 from joint_decision_receipt import ROM_BY_LANDINGS, ROM_BY_OFFSET, validate as decision
 from joint_whole_v6_receipt import (COLD_ROM, REBOUND_ROM, ROM, SPLIT_ROM, STRICT_ROM,
-                                    validate, validate_rebound, validate_split)
+                                    _split, validate, validate_rebound, validate_split)
 from test_joint_decision_receipt import sample
 
 
 class TestWholeV6(unittest.TestCase):
+    def test_compiled_attention_handoffs(self):
+        edges = tuple((layer, role, role+1) for layer in range(12) for role in (0, 1))
+        for tokens in ((7,), (3, 1), (31928, 21661, 25, 7), (3, 4, 5, 6)):
+            wire = sample(tokens, landings=2).replace("TBDL", "TBDS").replace(
+                "tbdl29", "tbds29").replace("5442444c", "54424453")
+            for plan in ((), edges[::2], edges[:1], edges):
+                count = 336 + len(plan)
+                raw = wire.replace("pi=384,overlap=336,", f"pi=384,overlap={count},")
+                result = _split(raw, True, "test", attention_handoffs=plan)
+                self.assertEqual([p["atpi"]["overlap"] for p in result["phases"][1:]],
+                                 [0] + [count]*(len(tokens)-1))
+                if len(tokens)>1 and plan:
+                    with self.assertRaises(ValueError):
+                        validate_split(raw, rom_zhash=SPLIT_ROM)
+                    with self.assertRaises(ValueError):
+                        _split(raw, True, "test", attention_handoffs=plan[:-1])
+        for invalid in (24, edges + edges[:1], [(12,0,1)], [(2,2,3)], [(1,0,2)],
+                        [(True,0,1)], [(0,1)], [(3,1,2),(3,1,2)]):
+            with self.assertRaises(ValueError):
+                _split(wire, True, "test", attention_handoffs=invalid)
+        for bad in (raw.replace("pi=0,overlap=0,join=0", "pi=0,overlap=24,join=0"),
+                    raw.replace("overlap=360,", "overlap=359,", 1),
+                    raw.replace("overlap=360,join=384", "overlap=360,join=383"),
+                    raw.replace("slot0=192,slot1=192", "slot0=193,slot1=191")):
+            self.assertNotEqual(raw, bad)
+            with self.assertRaises(ValueError):
+                _split(bad, True, "test", attention_handoffs=edges)
+
     def test_rebound_wire_cannot_report_unemitted_events(self):
         for tokens in ((7,), (31928, 21661, 25, 7), (3, 4, 5, 6)):
             wire = sample(tokens, landings=2).replace("TBDL", "TBDS").replace(
