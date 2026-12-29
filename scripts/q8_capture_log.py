@@ -441,6 +441,11 @@ SCALE_CACHE_TAGS = {
     "tinybrain-down-cache-scale": "TBZT",
 }
 
+STRIP_CACHE_TAGS = {
+    "tinybrain-strip-cache-whole": "TB4I",
+    "tinybrain-strip-cache-scale": "TB4T",
+}
+
 JOINT_STRIP_TAGS = {
     "tinybrain-strip-stock": "TB4C",
     "tinybrain-strip-strip": "TB4S",
@@ -469,6 +474,7 @@ STAGED_SERIES_TAGS = {
     **DOWN_PAGES_TAGS,
     **DOWN_CACHE_TAGS,
     **SCALE_CACHE_TAGS,
+    **STRIP_CACHE_TAGS,
     **JOINT_STRIP_TAGS,
     "tinybrain-joint-trace": "TBJT",
     "tinybrain-ahead-active": "TBAH",
@@ -799,7 +805,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         joint_fill = joint_b10 or fixture in JOINT_FILL_TAGS
         joint_carry = joint_fill or fixture == "tinybrain-joint-carry"
         joint_strip = fixture in JOINT_STRIP_TAGS
-        scale_cache = fixture in SCALE_CACHE_TAGS
+        strip_cache = fixture in STRIP_CACHE_TAGS
+        scale_cache = strip_cache or fixture in SCALE_CACHE_TAGS
         down_cache = fixture in DOWN_CACHE_TAGS
         down_pages = joint_strip or scale_cache or down_cache or fixture in DOWN_PAGES_TAGS
         joint_pages = down_pages or fixture in JOINT_PAGES_TAGS
@@ -877,6 +884,9 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
                                             indexed=DOWN_CACHE_TAGS[fixture] == "TBDX")
                         validate = _validator("tinybrain_scale_cache_log",
                                               "tinybrain_staged_native/scale_cache_receipt.py")
+                        if strip_cache:
+                            return validate(relevant, physical=physical,
+                                            scale=STRIP_CACHE_TAGS[fixture] == "TB4T", strip=True)
                         return validate(relevant, physical=physical, scale=SCALE_CACHE_TAGS[fixture] == "TBZT")
                     if joint_strip:
                         validate = _validator("tinybrain_joint_strip_log",

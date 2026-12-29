@@ -63,6 +63,8 @@ ROMS = {
     "pages-overlap": "eef29f25974c4e5016606b31c8f5cd86e559776d67d0840dfe132197db883c68",
     "joint-attention-active": "d4295ae9f026bbd1e8839e9791a862b3bbb423eb67a1127c294f1062216712fa",
     "joint-attention-serial": "d34e990561c411dfdfced11700931f862dcb2c219196e85618b970feb3b465f6",
+    "joint-address-clock-control": "7f2caa1f413686c1687e4c14425a3b01c2633b34ab7cb94d07c508a805e7bc89",
+    "joint-address-clock-selected": "a90987cfe1392abf26146d9162aee9d0bd531929fafe249b185b351f20c8decb",
     "joint-ring-serial": "6ed96797d4ea19a4c6ad7a0523bb1faeb6b33cc3ef2b3e1f6c6f86a0ed55835e",
     "joint-ring-rolling": "c4d9be89eb82bb5297d494db6720439de25ffc7faa4267852cc9603a9a7dd868",
     "compiled-resident": "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc",
@@ -526,6 +528,24 @@ def compare_joint_cache(*, down=False, scale=False):
             for key in ("prefill_s", "decode_mean_s", "decode_total_s", "total_s")
             if key in ranged["metrics"] and key in indexed["metrics"]
         }
+    return pair
+
+
+def compare_joint_address():
+    control = staged_three("joint-address-clock-control", date="20261229")
+    selected = staged_three("joint-address-clock-selected", date="20261229")
+    pair = compare_resident_scores(control, selected, "selected", mode_status_mask=0x1f)
+    old, new = map(scored_result, (control, selected))
+    for row, a, b in zip(pair["phases"][1:], old["phases"][1:], new["phases"][1:]):
+        for key, value in a["atpi"].items():
+            if key not in ("wait", "span") and b["atpi"][key] != value:
+                row["mismatches"].append(f"atpi.{key}")
+        row["atpi_delta_s"] = {key: (b["atpi"][key] - a["atpi"][key]) / HZ
+                               for key in ("wait", "span")}
+    pair["matched"] &= not any(row["mismatches"] for row in pair["phases"])
+    pair["deltas"] = {key: selected["metrics"][key] - control["metrics"][key]
+                      for key in ("prefill_s", "decode_mean_s", "decode_total_s", "total_s")
+                      if key in selected["metrics"] and key in control["metrics"]} if pair["matched"] else {}
     return pair
 
 
@@ -1537,6 +1557,7 @@ if __name__ == "__main__":
                 "joint-carry": compare_carry,
                 "joint-fill": compare_joint_fill,
                 "joint-attention": compare_joint_attention,
+                "joint-address-clock": compare_joint_address,
                 "joint-ring": compare_joint_ring,
                 "joint-pages": compare_joint_pages,
                 "down-pages": lambda: compare_joint_pages(down=True),
