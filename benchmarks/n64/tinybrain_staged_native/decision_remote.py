@@ -1,5 +1,6 @@
 """Run trusted local Stage closures on mac.local in memory. Return JSON only."""
 import cloudpickle,sys,subprocess,shlex,json,zlib
+from functools import cache
 from pathlib import Path
 
 BOOT="""
@@ -22,20 +23,27 @@ fn,args=cloudpickle.loads(payload)
 print(json.dumps(fn(*args)))
 """
 
+@cache
+def _source(path):
+    # One solver process may price several phases. Keep its module sources
+    # consistent if a different writer updates the checkout mid-solve.
+    return path.read_text()
+
+
 def remote(fn,*args):
-    root=Path('repo').resolve()
+    root=Path(__file__).resolve().parents[3]
     src={}
     body=cloudpickle.dumps((fn,args))
     for k,m in tuple(sys.modules.items()):
         name=getattr(m,'__file__','') or ''
         p=Path(name).resolve()
         if p.suffix=='.py' and p.is_relative_to(root):
-            src[k]=(p.read_text(),name,hasattr(m,'__path__'))
+            src[k]=(_source(p),name,hasattr(m,'__path__'))
     for k in list(src):
         while '.' in k:
             k=k.rsplit('.',1)[0]
             src.setdefault(k,('',k,True))
-    assets={str(x):x.read_text() for x in (root/'codesign/tick_e2e').glob('*.schema.json')}
+    assets={str(x):_source(x) for x in (root/'codesign/tick_e2e').glob('*.schema.json')}
     code=zlib.compress(cloudpickle.dumps((src,body,assets)),1)
     cmd='uv run --no-project --python 3.12.16 --with ortools==9.15.6755 --with jsonschema --with pyyaml --with cloudpickle==3.1.3 python -B -c '+shlex.quote(BOOT)
     output=subprocess.check_output(['fleet-ssh','-C','/Volumes/NVM/T64-build','mac.local',cmd],input=code)

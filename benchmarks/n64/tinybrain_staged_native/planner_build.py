@@ -12,6 +12,48 @@ REPO = HERE.parents[2]
 DEFAULT = REPO.parent / 'lead' / 'tinybrain-development.json'
 
 
+def produce(config, out, *, producer=None, bind=None):
+    """Run the selected planners, then reconcile the actual generated inputs before link."""
+    config, out = config.resolve(), out.resolve()
+    spec = json.loads(config.read_text())
+    if spec['schema'] != 'tinybrain-search-v1' or spec['adapter'] != 'mixed-v6':
+        raise ValueError('unsupported planner description')
+    if out.exists():
+        raise ValueError('choose a fresh planner output directory')
+    params = dict(spec['options'])
+    def resolve(path):
+        return (config.parent / path).resolve()
+    paths = {key: resolve(spec[key]) for key in ('timed', 'lane', 'link', 'score')}
+    for key in ('imem_plan', 'session_plan', 'model_description', 'producer_evidence'):
+        if key in params:
+            params[key] = resolve(params[key])
+    if 'position' not in params:
+        raise ValueError('the known prompt length is required')
+    offsets = spec.get('offsets')
+    if offsets is not None and (not offsets or any(type(x) is not int or x < 0 for x in offsets)):
+        raise ValueError('invalid landing offsets')
+    if producer is None:
+        from planner_producer import produce as producer
+    if bind is None:
+        from token_inputs import TokenInputs
+        bind = TokenInputs.deployed
+    # No prompt answers or routes are passed to the offline selector.
+    inputs = bind(paths['timed'], paths['lane'], routes=(), landing_count=2,
+                  offsets=None if offsets is None else tuple(offsets))
+    files, audit = producer(inputs=inputs, out=out, options=params, **paths)
+    doc = dict(schema='tinybrain-development-v1', strict_tickets=True,
+               inputs={key: os.path.relpath(p, out) for key, p in files.items()})
+    bundle = out / 'bundle.json'
+    bundle.write_text(json.dumps(doc, indent=2)+'\n')
+    summary, _ = options(bundle)
+    if (summary['candidate'] != audit['candidate'] or summary['slots'] != audit['slots']
+            or summary['planned_early_sd'] != audit['early_sd']):
+        raise ValueError('selected plan and reader inputs disagree')
+    (out / 'search.json').write_text(json.dumps(audit, indent=2)+'\n')
+    print(json.dumps(dict(bundle=str(bundle), search=audit), sort_keys=True), flush=True)
+    return bundle
+
+
 def reconcile_split(split, cold, waves):
     from joint_split_schedule import validate_actions
     if (split['schema'] != 'tick-split-v1' or split['image'] != cold['image']
@@ -135,13 +177,20 @@ def options(bundle):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--bundle', type=Path,
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--bundle', type=Path,
                         default=Path(os.environ.get('T64_PLAN') or DEFAULT))
+    selection.add_argument('--produce', type=Path, help='solve from a linked model description')
+    parser.add_argument('--plan-out', type=Path, help='fresh directory for solver output')
     parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
     parser.add_argument('--output', type=Path, help='new SDK build directory on mac.local')
     args = parser.parse_args()
+    if bool(args.produce) != bool(args.plan_out):
+        parser.error('use --produce and --plan-out together')
+    sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
     try:
-        summary, flags = options(args.bundle)
+        bundle = produce(args.produce, args.plan_out) if args.produce else args.bundle
+        summary, flags = options(bundle)
     except (KeyError, TypeError, OSError, ValueError) as error:
         parser.error(f'{error}. Set T64_PLAN to the development bundle')
     print(json.dumps(summary, sort_keys=True), flush=True)

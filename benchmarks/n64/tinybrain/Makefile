@@ -4,14 +4,17 @@
 # Explicit SDK targets below remain available for the independent controls.
 PYTHON ?= python3
 T64_DEV := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../tinybrain_staged_native/planner_build.py)
-.PHONY: all planned check-plan
+T64_SEARCH ?= $(abspath $(dir $(T64_DEV))/../../../../lead/tinybrain-search.json)
+.PHONY: all planned check-plan replan
 all: planned
 planned:
 	$(PYTHON) -B "$(T64_DEV)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
 check-plan:
 	$(PYTHON) -B "$(T64_DEV)" --check
+replan:
+	$(PYTHON) -B "$(T64_DEV)" --produce "$(T64_SEARCH)" --plan-out "$(T64_PLAN_OUT)" --check
 
-ifneq ($(strip $(filter-out all planned check-plan,$(MAKECMDGOALS))),)
+ifneq ($(strip $(filter-out all planned check-plan replan,$(MAKECMDGOALS))),)
 ifeq ($(strip $(N64_INST)),)
 $(error Set N64_INST to the libdragon installation prefix)
 endif

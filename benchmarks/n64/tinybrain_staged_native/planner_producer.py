@@ -1,0 +1,225 @@
+"""Produce reader inputs from the mixed V6 descriptor and a linked grant.
+
+This adapter invokes the shared Tick optimizers. It never loads an answer,
+predicted expert list, or policy from a previous decision.
+"""
+from dataclasses import dataclass, replace
+import json
+import sys
+from pathlib import Path
+
+import cloudpickle
+import decision_export as de
+from decision_remote import remote
+import joint_imem_v8 as imem
+import linked_pages_v8 as pages
+import shape_cases
+from token_inputs import TokenInputs
+from token_v6 import Token
+from token_complete import Complete
+import whole_cold
+import whole_queue_v6
+import whole_split_v6
+import whole_v6 as v6
+from codesign.tick_e2e import joint_homes, whole_policy as wp
+
+
+def read(path):
+    return json.loads(Path(path).read_text())
+
+
+@dataclass(frozen=True)
+class _Position(TokenInputs):
+    position: int = 0
+
+    def ranked(self):
+        # Dense attention needs the KV prefix length only.
+        return {i:dict(position=self.position) for i in range(self.description["layers"])}
+
+
+def _dense(inputs,link,timed,lane,clocks,seconds):
+    t = Token(timed,lane,link,inputs=inputs)
+    t.windows,t.pages = pages.layout()
+    t.back = {k:int(row[0],16) for k,row in imem.verify_symbols(link.read_text()).items()}
+    t.epochs = []
+    for p in t.pages:
+        if p.name!="q4":
+            a = t.back[p.name]
+            t.homes += (joint_homes.Home(p.backing,a,p.size,(a,),kind="code"),)
+    a,b = t.nm["q6_constants"]
+    t.homes += (joint_homes.Home("q6_constants",a,b-a,(a,)),)
+    steps = []
+    for s in t.matrices_and_head():
+        role = s.wave.requests[0].band.role
+        precision = replace(s.precision,seconds=seconds,
+                            trace=de.tiled(t.nm,t.shapes,t.out[role]))
+        s = Complete.program_step(t,replace(s,wave=v6.price(s.wave,None,clocks),precision=precision))
+        program, = s.programs
+        uses = tuple(tuple("q4s" if x=="q4" else x for x in row) for row in program.uses)
+        steps.append(replace(s,programs=(replace(program,uses=uses),)))
+    cloudpickle.register_pickle_by_value(sys.modules[__name__])
+    return remote(de.select,tuple(steps),t.nm,de.imem_paging.default_model(),
+                  inputs.timing(t.spec.layouts))
+
+
+def _groups(waves,sector):
+    # Preserve the exact winning Tick rows, including a serial decision.
+    layout = waves["layout"]
+    groups = []
+    for w in waves["waves"]:
+        role,layer = w["role"],max(0,w["layer"])
+        requests = []
+        slots = {j:d for j,op,c,d in w["actions"] if op=="USE"}
+        for j,p in enumerate(w["packets"]):
+            if p["bytes"]%sector:
+                raise ValueError("unbacked dense packet")
+            requests.append(dict(role=role,row=p["row"],lba=p["lba"],sectors=p["bytes"]//sector,
+                                 valid_bytes=p["valid"],pi_bytes=p["bytes"],cart=p["source"],
+                                 ram=layout[slots[j]][0],skip=0,offset=0))
+        groups.append(dict(id=f"dense.{role}.{layer}",kind="dense",mode="resident",layer=layer,
+                           role=role,requests=requests,actions=w["actions"],ticks=w["end"]-w["start"]))
+    v6.annotate(groups)
+    return groups
+
+
+def _seal(inp, nm, layout, clocks, lane, phase, dense, options):
+    model = shape_cases.v6_model(inp.description,read(lane/"shape_v6_binding.json"))
+    grant = read(lane/"shape_v6_grant.json")
+    control = read(inp.placement)
+    first,second = inp.native_sequence(nm)[0]
+    unit = inp.description["sector_bytes"]
+    maximum = min(second-first,inp.native_cart[1]-inp.native_cart[0])
+    cap = options.get("native_capacity",maximum)
+    if type(cap)!=int or not 0<cap<=maximum or cap%unit:
+        raise ValueError("native scratch capacity outside linked grant")
+    cold = {}
+    for n in dict.fromkeys((cap,cap//(2*unit)*unit)):
+        if not n:
+            continue
+        rows = list(v6.native(inp,nm,n,phase[0]))
+        v6.annotate(rows)
+        cold[n] = rows
+    # Compare a bounded credit neighborhood. Reprice the bypass on the
+    # already-open session, so it does not pay one shutdown per admitted miss.
+    profiles = []
+    limit = options.get("credits",4)
+    if type(limit)!=int or not 1<=limit<=4:
+        raise ValueError("invalid rolling credit")
+    packed = {}
+    for early in (True,False):
+        groups = list(v6.expert(inp,layout,clocks,early))
+        v6.annotate(groups)
+        packed[early] = groups
+    for credit in dict.fromkeys((limit,1)):
+        bypass = {g["id"]:dict(g) for g in packed[True] if g["mode"]=="miss"}
+        whole_queue_v6.compile_credit(inp,layout,clocks,bypass,credit)
+        for n,native in cold.items():
+            base = [g for g in native if not g["bootstrap"]]+dense
+            for early,rows in packed.items():
+                groups = [bypass.get(g["id"],g) for g in rows]
+                profiles.append((f"{n}/{int(early)}/{credit}",base+groups))
+    scale = sum(range(1,inp.description["top_k"]+1))
+    repeats = options.get("repeats",3)
+    if type(repeats)!=int or repeats<1:
+        raise ValueError("invalid planning horizon")
+    args = dict(model=model,grant=grant,control=control,windows=layout,repeats=repeats,
+                prefix_ticks=sum(p["ticks"] for p in phase[:2]),scale=scale,
+                seconds=options.get("seconds",.25),contention=options.get("contention",0),
+                lock=options.get("lock",False))
+    policy = remote(_select,v6.sequence(inp.description),profiles,args)
+    choice = policy["selection"]
+    row = choice["rows"][choice["index"]]
+    n = int(row["label"].split("/")[0])
+    policy["bootstrap"] = v6.compact([g for g in cold[n] if g["bootstrap"]])
+    groups = policy["bootstrap"]+[g for g in policy["groups"] if g["kind"]!="dense"]
+    whole = dict(schema="tick-whole-v1",layout=layout,image=inp.description["image"],
+                 native_capacity=n,groups=groups)
+    return policy,whole
+
+
+def _select(steps,profiles,args):
+    return wp.seal(steps,profiles,**args)
+
+
+def produce(*, inputs, link, timed, lane, score, out, options):
+    """Return (planner_build input paths, JSON audit). Only the link envelope is mutable."""
+    import joint_placement_v8 as placement
+    import joint_whole_schedule as reader
+    import joint_ring_v8 as ring
+    import joint_session_v8 as session
+    link,timed,lane,score,out = map(Path,(link,timed,lane,score,out))
+    opts = dict(options)
+    files = {"model-description":Path(opts.get("model_description",lane/"description_v8.json")),
+             "producer-evidence":Path(opts.get("producer_evidence",lane/"multi_actions.json")),
+             "imem-plan":Path(opts["imem_plan"]),
+             "session-plan":Path(opts.get("session_plan",lane/"token_session.json"))}
+    doc = v6.v.desc.load_description(files["model-description"])
+    if inputs.description!=doc or inputs.landing_count!=2:
+        raise ValueError("requires the mixed two-landing model and matching catalog")
+    program = imem.load(files["imem-plan"],doc)
+    backings = {k:list(v) for k,v in imem.verify_symbols(link.read_text()).items()}
+    if program.link!=backings or session.load(files["session-plan"],doc)["lifetime"]!="handback":
+        raise ValueError("different linked program or controller lifecycle")
+    positions = {r["position"] for r in inputs.routes if r["phase"]==inputs.prompt_phase}
+    position = opts.get("position",len(positions))
+    if type(position)!=int or position<0 or (not positions and "position" not in opts):
+        raise ValueError("supply known position when no prompt prefix is available")
+    inp = _Position(**dict(vars(inputs),routes=()),position=position)
+    seconds = opts.get("seconds",.25)
+    if seconds<0 or type(opts.get("lock",False))!=bool:
+        raise ValueError("invalid selector settings")
+    mask,clocks = v6.calibrated(timed)
+    if mask!=read(files["imem-plan"]).get("program",read(files["imem-plan"]))["q4s_mask"]:
+        raise ValueError("mismatched calibrated kernel selection")
+    base, = read(score)["baseline"]["captures"].values()
+    nm = v6.hv.pv.link(link)
+    out.mkdir(parents=True,exist_ok=True)
+    docs = _dense(inp,link,timed,lane,clocks,seconds)
+    dense = docs["decision_waves"]
+    layout = dense["layout"]
+    memory = inp.memory(layout)
+    for d in docs.values():
+        d["memory"] = memory
+    policy,whole = _seal(inp,nm,layout,clocks,lane,base["result"]["phases"],
+                         _groups(dense,doc["sector_bytes"]),opts)
+
+    def emit(key,name,document):
+        target = out/(name+".json")
+        v6.save(target,document)
+        files[key] = target
+
+    emit("placement","policy",policy)
+    emit("whole-schedule","whole_compact",whole)
+    emit("precision-plan","decision_plan",docs["decision_plan"])
+    emit("token-waves","decision_waves",dense)
+    packed = placement.load(files["placement"],description=doc)
+    controller = Path(ring.__file__).resolve().parent.parent/"tinybrain"/"v8_image_c_roll.h"
+    pages_,_ = ring.check_cart(controller.read_text(),packed)
+    skeleton = dict(schema="tick-mixed-issue-v1",layout=layout,image=doc["image"],
+                    linked=str(link),memory=memory,q4s_mask=mask)
+    _,mixed,start,capacity = reader.load(whole,skeleton,doc,pages_)
+    reader.verify_link(link.read_text(),start,capacity)
+    emit("mixed-issue-plan","decision",mixed)
+    emit("cold-schedule","whole_cold",whole_cold.build(policy,doc))
+    limit = opts.get("chunk_size",8)
+    states = opts.get("cart_states",limit)
+    extra = opts.get("extra_post",0)
+    header,work = whole_split_v6.tasks(timed,lane,out,score,limit)
+    chunks,cost = remote(whole_split_v6.compile_rows,work,states,extra,seconds)
+    emit("split-schedule","whole_split",dict(header,chunks=chunks))
+    audit = policy["selection"]
+    chosen = audit["rows"][audit["index"]]
+    saving = sum(x["control"]-x["selected"] for x in cost)
+    details = dict(candidate=chosen["label"],slots=chosen["slots"],status=audit["status"],
+                   alternatives=len(audit["rows"]),control_scaled=audit["rows"][0]["wall"],
+                   selected_scaled=chosen["wall"],scale=policy["scale"],layout=layout,
+                   dense_candidates=len(dense["audit"]["rows"]),dense_status=dense["audit"]["status"],
+                   prefix_ticks=policy["prefix_ticks"],modeled_split_saving=saving,
+                   modeled_ticks=chosen["wall"]/policy["scale"]-saving,
+                   early_sd=sum(x["early"] for x in cost),split_states=states,
+                   split_unknown=sum(x["status"]=="UNKNOWN" for x in cost),
+                   relink=tuple(layout[1])!=nm["hp_second"],position=position)
+    return {k:v.resolve() for k,v in files.items()},details
+
+
+# Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79.1
