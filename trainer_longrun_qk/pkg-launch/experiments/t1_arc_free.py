@@ -12,6 +12,12 @@ ENGINE = "05367a9b33d7b11d573de7694b66abc797bdb1c529664215fba9c4afa5c8000f"
 PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 PANEL = "ab4b021a68b44cefc1e5b8afe81dd9c0deb3fbad408fdb3bc7c6ac5f5befea30"
 NATIVE = "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6"
+CODEC = "e2be5ae6c488bf77acd68ab2444f4aec21b8ea840e602a7fdd9346b4d44b0ef0"
+WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
+CONTROL = {
+    6144: "5c59810d6edd3bfacb76a93ebbefa47bc02050df873586feff4c3e95aae4f69b",
+    8192: "0de5bfa05b4e8f77ad5499981995fac51d3b8eaead30c358a6e562e8a3b28e46",
+}
 
 
 def checked(path, expected):
@@ -70,13 +76,19 @@ def support(lm, rows, prompts, prefixes, preflight):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--step", type=int, choices=[6144, 8192], required=True)
-    cli.add_argument("--support", action="store_true")
+    study = cli.add_mutually_exclusive_group()
+    study.add_argument("--support", action="store_true")
+    study.add_argument("--compact", action="store_true")
+    for key in ("codec", "ggml", "broad", "base"):
+        cli.add_argument("--" + key, type=Path)
     for key in ("engine", "checkpoint", "tokenizer", "panel", "native"):
         cli.add_argument("--" + key, type=Path, required=True)
     mode = cli.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path)
     mode.add_argument("--preflight", action="store_true")
     args = cli.parse_args()
+    if args.compact and None in (args.codec, args.ggml, args.broad, args.base):
+        cli.error("--compact requires --codec, --ggml, --broad and --base")
     engine = source(args.engine, "v6_throughput", ENGINE)
     native = source(args.native, "native_lm_eval", NATIVE)
     tok = Tokenizer.from_str(checked(args.tokenizer, PYRA).decode())
@@ -113,6 +125,9 @@ def main():
     report = dict(step=args.step, checkpoint=str(args.checkpoint), revision=state["revision"],
                   engine=ENGINE, native=NATIVE, tokenizer=PYRA, panel=PANEL, context=128,
                   precision="BF16 autocast", batch=16)
+    if args.compact:
+        compact(args, state, report, lm, rows, prompts, ids, tok)
+        return
     if args.support:
         result = support(lm, rows, prompts, ids, args.preflight)
         if not args.preflight:
@@ -120,6 +135,10 @@ def main():
         return
     if args.preflight:
         return
+    write_report(args.output, dict(report, **free(lm, rows, prompts, ids)))
+
+
+def free(lm, rows, prompts, ids):
     answers = lm.first_line(prompts, total=128, skip_blank_lines=True)
     records = []
     for row, prefix, answer in zip(rows, ids, answers, strict=True):
@@ -130,7 +149,55 @@ def main():
     counts = dict(n=len(records), generated=sum(r["generated"] for r in records),
                   capped=sum(r["capped"] for r in records),
                   blank=sum(not r["answer"]["text"].strip() for r in records))
-    write_report(args.output, dict(report, counts=counts, records=records))
+    return dict(counts=counts, records=records)
+
+
+def compact(args, state, report, lm, rows, prompts, ids, tok):
+    """Score two tied formats from one master and a shared Q4_K body."""
+    weights = source(args.codec, "compact_eval", CODEC)
+    weights.LIB = WRX_LIB
+    codec = weights.ReferenceCodec(args.ggml)
+    base = source(args.base, "broad64", weights.EVAL)
+    original = json.loads(checked(args.broad, CONTROL[args.step]))
+    identity = base.checkpoint_identity(state)
+    if identity != original["checkpoint"]:
+        raise ValueError("Broad64 control and checkpoint differ")
+    broad = {r["id"]: r["prompt_ids"] for r in original["records"]}
+    assert list(broad) == [f"b{i:02d}" for i in range(1, 65)]
+    _, tied = weights.selected(lm.model)
+    if args.preflight:
+        for kind in ("q6_k", "q4_k"):
+            codec.roundtrip(torch.arange(768, dtype=torch.float32).reshape(1, -1), kind)
+        support(lm, rows, prompts, ids, True)
+        print("Checked Broad64 control, T1 matrices and both codecs")
+        return
+
+    def predict(batch):
+        inputs = torch.tensor(batch, dtype=torch.long, device=lm.device)
+        with torch.autocast("cuda", dtype=torch.bfloat16):
+            logits = lm.model(inputs, use_cache=False, logits_to_keep=1).logits
+        return logits[:, -1].argmax(-1).tolist()
+
+    master = tied.detach().clone()
+    arms, counts = {}, {}
+    args.output.mkdir(exist_ok=True)
+    for index, kind in enumerate(("q6_k", "q4_k")):
+        quant = weights.transform(lm.model, codec, kind, body=index == 0, tied_master=master)
+        records = base.generate(tok, broad, predict)
+        result = dict(checkpoint=identity, panel_sha256=base.PROMPTS, tokenizer_sha256=PYRA,
+                      precision="bf16", generated=len(records), context=128, records=records,
+                      policy=original["policy"], comparator_zhash=CONTROL[args.step],
+                      quantization=quant, compact_tied=kind.replace("_k", "_K"))
+        with (args.output / f"{kind}-tied.json").open("x") as f:
+            json.dump(result, f, allow_nan=False)
+        arm = dict(quantization=quant, free=free(lm, rows, prompts, ids),
+                   support=support(lm, rows, prompts, ids, False))
+        arms[kind] = arm
+        for label in ("free", "support"):
+            for key, value in arm[label]["counts"].items():
+                counts[f"{kind}_{label}_{key}"] = value
+        counts[f"{kind}_broad_caps"] = sum(r["end"] == "cap" for r in records)
+    write_report(args.output, dict(report, codec=CODEC, counts=counts, arms=arms))
 
 
 def write_report(path, report):
