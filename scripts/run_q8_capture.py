@@ -1051,6 +1051,12 @@ def run(args, *, session, serial, revision, physical=False,
         overlap_operator()
     if physical and (start in DECISION_FIXTURES or target in DECISION_FIXTURES or any(name in (start, target) for name in ("tinybrain-sd-probe", "tinybrain-sd-concurrent", "tinybrain-rolling-range", "tinybrain-rolling-scale"))):
         overlap_operator()
+    # Resolve this snapshot's wire registration before opening the console.
+    # Some guests have dynamic terminals and correctly return an empty tuple.
+    try:
+        logs.terminals(target)
+    except KeyError as exc:
+        raise ValueError(f"missing terminal registration for {target}") from exc
     image = load_image(target, args.rom)
     receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
                    rom_bytes=len(image), timeout_seconds=args.timeout,

@@ -2077,6 +2077,13 @@ class Capture(unittest.TestCase):
         return runner.run(args, session=self.link.session, serial=self.link.serial,
                           revision="synthetic")
 
+    def test_missing_decoder_precedes_hardware(self):
+        with patch.object(runner.logs, "terminals", side_effect=KeyError("reduce")), \
+                patch.object(FakeLink, "session") as session:
+            with self.assertRaisesRegex(ValueError, "missing terminal registration"):
+                self.invoke()
+            session.assert_not_called()
+
     def test_materialize_only_requested_rom(self):
         self.assertEqual(list(self.root.iterdir()), [])
         self.invoke()
