@@ -1,10 +1,34 @@
 """Paired MLflow keys must replay the 1145 naming convention."""
+import io
+import tarfile
 import unittest
 
 from experiments import publish_pair
 
 
 class PublishPairTest(unittest.TestCase):
+    @staticmethod
+    def pair_stream(entries):
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode="w") as archive:
+            for name, data in entries:
+                member = tarfile.TarInfo(name)
+                member.size = len(data)
+                archive.addfile(member, io.BytesIO(data))
+        stream.seek(0)
+        return stream
+
+    def test_pair_stream_preserves_raw_bytes(self):
+        data = {"metrics.jsonl": b'{"step":1}\n{"step":2}\n', "result.json": b'{"a": 1}'}
+        self.assertEqual(publish_pair.read_pair_stream(self.pair_stream(data.items())), data)
+
+    def test_pair_stream_rejects_incomplete_or_ambiguous_input(self):
+        first = ("result.json", b"{}")
+        for entries in ([first], [first, first], [first, ("metrics.jsonl", b"")],
+                        [first, ("other.json", b"{}")]):
+            with self.subTest(entries=entries), self.assertRaises(ValueError):
+                publish_pair.read_pair_stream(self.pair_stream(entries))
+
     def test_placement_and_frozen_metrics_use_raw_arm_for_lookup(self):
         name = "early+late"
         report = {

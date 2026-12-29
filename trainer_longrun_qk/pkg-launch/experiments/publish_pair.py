@@ -1,7 +1,29 @@
 """Publish saved paired training reports from the artifact host, without a new run."""
 import argparse
 import json
+import tarfile
 from pathlib import Path
+
+
+PAIR_FILES = ("result.json", "metrics.jsonl")
+
+
+def read_pair_stream(stream):
+    """Read tar -C RUN -cf - result.json metrics.jsonl without unpacking to disk."""
+    files = {}
+    with tarfile.open(fileobj=stream, mode="r|") as archive:
+        for member in archive:
+            name = member.name
+            if not member.isfile() or name not in PAIR_FILES or name in files:
+                raise ValueError(f"Unexpected pair member {name!r}")
+            data = archive.extractfile(member).read()
+            if not data.strip():
+                raise ValueError(f"Empty pair member {name!r}")
+            data.decode("utf-8")
+            files[name] = data
+    if files.keys() != set(PAIR_FILES):
+        raise ValueError("Incomplete pair stream")
+    return files
 
 
 def metric_key(name):
@@ -54,7 +76,7 @@ def association_metrics(report):
                 yield (metric_key(f"association.{arm}.{form}.{key}"), report["step"]), number
 
 
-def publish(client, run_id, job, root, end_ms, write, association_fd=None):
+def publish(client, run_id, job, root, end_ms, write, association_fd=None, pair_tar_fd=None):
     from mlflow.entities import Metric
     run = client.get_run(run_id)
     if run.data.tags.get("tensor64.slurm_job_id") != job or run.info.status not in ("RUNNING", "FINISHED"):
@@ -63,10 +85,13 @@ def publish(client, run_id, job, root, end_ms, write, association_fd=None):
     if not dest.is_absolute():
         raise ValueError("Run this on the local artifact host")
     if association_fd is None:
-        files = [root / "result.json", root / "metrics.jsonl"]
-        report = json.loads(files[0].read_bytes())
+        if pair_tar_fd is None:
+            source_bytes = {name: (root / name).read_bytes() for name in PAIR_FILES}
+        else:
+            with open(pair_tar_fd, "rb") as stream:
+                source_bytes = read_pair_stream(stream)
+        report = json.loads(source_bytes["result.json"])
         expected = collect_metrics(measurements(report))
-        source_bytes = {p.name: p.read_bytes() for p in files}
     else:
         import subprocess
         with open(association_fd, "rb") as stream:
@@ -103,7 +128,7 @@ def publish(client, run_id, job, root, end_ms, write, association_fd=None):
     if not write:
         return
     for name in missing:
-        if association_fd is None:
+        if association_fd is None and pair_tar_fd is None:
             client.log_artifact(run_id, str(root / name))
         else:
             client.log_text(run_id, source_bytes[name].decode(), name)
@@ -128,5 +153,7 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("end_ms", type=int, help="Slurm completion time in epoch milliseconds")
     parser.add_argument("--write", action="store_true")
-    parser.add_argument("--association-fd", type=int, help="Add a saved score to the parent run")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--association-fd", type=int, help="Add a saved score to the parent run")
+    source.add_argument("--pair-tar-fd", type=int, help="Read result.json and metrics.jsonl from a tar stream instead of root")
     publish(MlflowClient(), **vars(parser.parse_args()))
