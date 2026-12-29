@@ -65,10 +65,38 @@ def resolve(manifest, rows, lba):
                    last_use_cb=events["decode3"][0])
 
 
+def observed_lifetimes(pins, capture):
+    """Match by backing, not dispatch order. Trace addresses are scratch."""
+    trace = capture["token_trace"]
+    if (not capture["timing_usable"] or trace["schema"] != "tbtp-observed-v1"
+            or not trace["waits"]["complete"]):
+        raise ValueError("no observed token")
+    staged = defaultdict(list)
+    for req in trace["requests"]:
+        if req["rail"] == 0:
+            staged[req["lba"], req["sectors"]].append(req)
+    for pin in pins:
+        matches = staged[pin["archived_lba"], pin["sectors"]]
+        if len(matches) != 1:
+            raise ValueError(f"pin {pin['pin']} has {len(matches)} matching staged requests")
+        req, = matches
+        t = req["ticks"]
+        use = req["use"]
+        if not (trace["trace"]["lo"] <= t["sd_lo"] <= t["sd_result"]
+                <= t["pi_lo"] <= t["pi_join"] <= use["lo"] <= use["hi"]
+                <= use["last"] <= trace["trace"]["hi"]):
+            raise ValueError("inconsistent source or last use")
+        counts = {"count_"+name: value for name, value in t.items()}
+        yield dict(**pin, observed_id=req["id"], scratch_pi=f"0x{req['cart']:08x}",
+                   observed_dram=f"0x{req['dram']:08x}", **counts, use_lo=use["lo"],
+                   use_hi=use["hi"], observed_last=use["last"])
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("residency", type=Path, help="directory with .348 identity and guest/map.json")
     cli.add_argument("--archived-lba", type=int, required=True)
+    cli.add_argument("--trace-log", type=Path, help="optional .386 USB log, use /dev/stdin for a stream")
     args = cli.parse_args()
     load = lambda p: json.loads(p.read_text())
     data = load(args.residency/"tracking-identity.json")
@@ -77,6 +105,9 @@ def main():
     rows = list(callbacks(stages(tape.read_text(), routes.read_text(), "b18", original["vocabulary"])))
     verify_census(original, rows)
     resolved = list(resolve(load(args.residency/"guest/map.json"), rows, args.archived_lba))
+    if args.trace_log:
+        from scripts.tinybrain_token_trace_log import verify
+        resolved = list(observed_lifetimes(resolved, verify(args.trace_log.read_text().splitlines())))
     writer = csv.DictWriter(sys.stdout, fieldnames=resolved[0], lineterminator="\n")
     writer.writeheader()
     writer.writerows(resolved)
