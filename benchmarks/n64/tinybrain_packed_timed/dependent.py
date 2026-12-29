@@ -10,7 +10,8 @@ BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-dependent-r2-20261228"
 END = "TBPD,END,cases=4,runs=4,bad=0,drain=1"
 CONTROL = "--control" in sys.argv
 GATE = "--gate" in sys.argv
-CACHE = "--cache" in sys.argv or CONTROL
+MAXIMUM = "--max" in sys.argv
+CACHE = "--cache" in sys.argv or CONTROL or MAXIMUM
 if CACHE:
     NAME = "tinybrain_packed_cache"
     BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-cache-20261228"
@@ -20,6 +21,14 @@ if CONTROL:
     BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-control-20261228"
     END = "TBCT,END,cases=8,runs=8,bad=0,drain=1"
 LENGTH = 504000 if CACHE else 241920
+if MAXIMUM:
+    import ordered_max
+    if CONTROL:
+        raise ValueError("choose one fixture")
+    NAME = "tinybrain_packed_max"
+    BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-max-20261228"
+    END = "TBMX,END,cases=8,runs=8,bad=0,drain=1"
+    LENGTH = 15*65536+89*512
 if GATE:
     if CACHE:
         raise ValueError("choose one fixture")
@@ -54,6 +63,10 @@ static const uint8_t *produce(unsigned i)
     if CACHE:
         src = timed.replace(src, "row + 5 * slab", "row + 5 * slab + band")
         src = timed.replace(src, "i==3 ? 72", "i==7 ? 72")
+    if MAXIMUM:
+        src = ordered_max.data(src)
+        if host:
+            return src+ordered_max.producer()
     if host:
         producer = """
 int main(void)
@@ -95,6 +108,8 @@ int main(void)
     ]:
         guest = timed.replace(guest, old, new)
     guest = guest.replace("TBPD,", "TBCI,").replace("tbpd28", "tbci28")
+    if MAXIMUM:
+        return ordered_max.guest(guest)
     if CONTROL:
         from control import instrument
         return instrument(guest)
@@ -147,6 +162,8 @@ def build(base):
     rules = rules.replace("PACKET_BLOCKS", str(LENGTH//32))
     if GATE:
         rules = rules.replace("T64 Packed Dependent", "T64 Packed Gate")
+    if MAXIMUM:
+        rules = rules.replace("T64 Packed Dependent", "T64 Packed Max")
     if CACHE:
         rules = rules.replace("T64 Packed Dependent", "T64 Packed Control" if CONTROL else "T64 Packed Cache")
 
@@ -156,7 +173,8 @@ def build(base):
                  'make -B -f <(printf "%s\\n" "$1") "N64_INST=$2" "$3"',
                  "dependent", rules, base.SDK, target, data=data)
 
-    make("kernels", base.source(BASE/"packed_kernels.c"))
+    kernels = base.source(BASE/"packed_kernels.c")
+    make("kernels", ordered_max.kernel(kernels) if MAXIMUM else kernels)
     make("check", fixture(base, False))
     make("embed", (BASE/"embed.S").read_text())
     for target, name in (("sc64aux", "sc64aux.c"), ("crash_recovery", "crash_recovery.c"),
