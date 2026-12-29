@@ -3,13 +3,17 @@ from pathlib import Path
 import subprocess
 import sys
 
-from check_receipt import geometry
+PACKED = "--packed" in sys.argv
+if PACKED:
+    from packed_receipt import geometry
+else:
+    from check_receipt import geometry
 
 HERE = Path(__file__).resolve().parent
 BASE = HERE.parent/"v6_grouped_checkpoint"
 PIN = "16302d338c3dfcffa89f530f183324bc725f50d0"
-NAME = "tinybrain_pi_tight"
-MAC = "tinybrain-pi-tight-r2-20261228"
+NAME = "tinybrain_pi_packed" if PACKED else "tinybrain_pi_tight"
+MAC = "tinybrain-pi-packed-20261228" if PACKED else "tinybrain-pi-tight-r2-20261228"
 BUILD = "/Volumes/NVM/T64-build/"+MAC
 
 
@@ -25,8 +29,12 @@ def guest():
     plan = "typedef struct {unsigned src,dst,bytes;} job;\nstatic const job jobs[]={\n"
     plan += "".join(f"    {{{src:#x},{dst:#x},{n}}},\n" for src, dst, n, _ in geometry())
     plan += "};\nenum { CASES=sizeof jobs/sizeof jobs[0] };\n"
-    return (header+"#include <libdragon.h>\n#include <rsp.h>\n#include <string.h>\n"+count+
+    body = (header+"#include <libdragon.h>\n#include <rsp.h>\n#include <string.h>\n"+count+
             boot.replace("V6GP,", "V6PT,")+plan+(HERE/"guest.inc").read_text())
+    if PACKED:
+        body = (body.replace("tinybrain_pi_tight", NAME).replace("V6PT", "V6PK")
+                .replace("v6pt28", "v6pk28").replace("Tight PI", "Packed PI"))
+    return body
 
 
 def run(cmd, data=""):
@@ -36,9 +44,9 @@ def run(cmd, data=""):
 def build():
     subprocess.run(["fleet-ssh", "-C", "/Volumes/NVM/T64-build", "mac.local",
                     "mkdir -p "+BUILD+"/obj"], check=True)
-    run("test ! -e tinybrain_pi_tight.z64")
+    run(f"test ! -e {NAME}.z64")
     rules = (donor("rules").replace("v6_grouped_checkpoint", NAME)
-             .replace("T64 V6 Group CP", "T64 Tight PI")
+             .replace("T64 V6 Group CP", "T64 Packed PI" if PACKED else "T64 Tight PI")
              .replace("obj/embed.o ", "").replace(" --align 524288 obj/carrier.bin", ""))
     for target, data in (("guest", guest()), ("sc64aux", donor("sdk/sc64aux.c")),
                          ("crash_recovery", donor("sdk/crash_recovery.c")),
@@ -46,14 +54,14 @@ def build():
         subprocess.run(["fleet-ssh", "-C", BUILD, "mac.local", "bash", "-ec",
                         'export TMPDIR="$PWD/obj"; make -B -f <(printf "%s\\n" "$1") "$2"',
                         NAME, rules, target], input=data, text=True, check=True)
-    run("chmod a-w tinybrain_pi_tight.z64 obj/tinybrain_pi_tight.elf")
+    run(f"chmod a-w {NAME}.z64 obj/{NAME}.elf")
 
 
 def ares():
     script = subprocess.check_output([sys.executable, "-B", "-c",
         'from run import script; print(script("ares"))'], cwd=BASE, text=True)
     script = (script.replace("v6-grouped-checkpoint-20261228", MAC)
-              .replace("v6_grouped_checkpoint", NAME).replace("V6GP", "V6PT")
+              .replace("v6_grouped_checkpoint", NAME).replace("V6GP", "V6PK" if PACKED else "V6PT")
               .replace("boot,cases=10", "boot,cases=32"))
     subprocess.run(["bash", "-ec", script], check=True)
 
