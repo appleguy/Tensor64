@@ -57,6 +57,20 @@ def cooldown(pilot, model, optimizer, batch, step):
     return torch.cat((torch.stack(terms).mean(0), norm.reshape(1)))
 
 
+def install_cooldown(pair, pilot):
+    """The source checkpoint predates the schedule. Resumes must match it."""
+    resume = pair.resume_arm
+
+    def restore(path, model, optimizer, target, continuing, parent_path):
+        if not continuing:
+            target = dict(target)
+            target.pop("cooldown")
+        return resume(path, model, optimizer, target, continuing, parent_path)
+
+    pair.resume_arm = restore
+    pilot.update = lambda *args: cooldown(pilot, *args)
+
+
 def memory_arm(args, pair, ref, pilot, original):
     """Continue one original 1135 arm from its own optimizer, never a layout surrogate."""
     name, root = args.arm, args.root
@@ -85,17 +99,7 @@ def memory_arm(args, pair, ref, pilot, original):
         raise ValueError("Unexpected execution environment")
     root.mkdir(parents=True, exist_ok=True)
     boundaries(pair, root, name, 24576)
-    resume = pair.resume_arm
-
-    def restore(path, model, optimizer, target, continuing, parent_path):
-        # Only the old parent predates the cooldown field. Resumes must match it.
-        if not continuing:
-            target = dict(target)
-            target.pop("cooldown")
-        return resume(path, model, optimizer, target, continuing, parent_path)
-
-    pair.resume_arm = restore
-    pilot.update = lambda *args: cooldown(pilot, *args)
+    install_cooldown(pair, pilot)
     reports = pair.arm(root, name, net, pilot, train, held.cuda(), identity, args.resume, args.parent)
     if reports is not None:
         with (root / "result.json").open("x") as out:
@@ -125,12 +129,14 @@ def main():
     pilot = pair.module(args.pilot, "recurrent_pilot", pair.PILOT)
     raw = (args.parent / "result.json").read_bytes()
     original = json.loads(raw)
-    if args.cool or name in ("on", "off"):
+    if name in ("on", "off"):
         if not (args.cool and late and args.host == "flux" and name in ("on", "off")):
             parser.error("Cooldown uses the original Flux memory pair")
         pilot.check(raw, REFERENCE)
         pilot.check(args.reference.read_bytes(), REFERENCE)
         return memory_arm(args, pair, ref, pilot, original)
+    if args.cool and not (late and args.host == "flux" and name == "h12kv4"):
+        parser.error("Lean cooldown requires the Flux 12/4 parent at 16384")
     initial = PARENTS[args.host, name]
     if late:
         if original["parent_result"] != initial or original["reference_result"] != REFERENCE:
@@ -163,8 +169,13 @@ def main():
     else:
         hashes, cursor = target["train"], target["cursor_after_16384"]
     common = dict(parent, train=hashes, **{f"cursor_after_{args.until}": cursor})
+    if args.cool:
+        pilot.check(raw, "c24217daecb2afc9b6adfcbeec76fb927af476dd163be29c3eda5fce2909aa9f")
+        common["cooldown"] = dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear")
     identity = dict(common, config=asdict(cfg))
     boundaries(pair, root, name, pair.window(identity)[1][0])
+    if args.cool:
+        install_cooldown(pair, pilot)
     if args.preflight:
         opt = torch.optim.AdamW(net.parameters(), lr=8e-4, betas=(.9, .95), weight_decay=.1, fused=True)
         pair.resume_arm(root / (name + ".pt"), net, opt, identity, False, args.parent / (name + ".pt"))

@@ -92,9 +92,10 @@ def main():
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--preflight", action="store_true", help="Check sources and render without loading or scoring checkpoints")
     args = parser.parse_args()
-    if args.memory_control and args.cool_arm != "on":
-        parser.error("Memory controls require the trained 32768 on checkpoint")
-    arms = (args.cool_arm,) if args.cool_arm else ("off", "on")
+    if args.memory_control and args.cool_arm != "on" and not (
+            args.cool_arm is None and args.memory_control == "bypass"):
+        parser.error("Only bypass can use the original 16384 on checkpoint")
+    arms = ("on",) if args.memory_control else ((args.cool_arm,) if args.cool_arm else ("off", "on"))
     step = 32768 if args.cool_arm else STEP
     if not args.preflight and (args.root is None or args.output is None):
         parser.error("Scoring requires --root and --output")

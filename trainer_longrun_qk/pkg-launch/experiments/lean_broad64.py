@@ -82,7 +82,7 @@ def continuation_identity(state, cfg, host, layout, report, reference):
     return identity
 
 
-def late_identity(state, cfg, host, layout, report, reference, parent_raw, checked):
+def late_identity(state, cfg, host, layout, report, reference, parent_raw, checked, *, cool=False):
     parent = json.loads(parent_raw)
     parent_identity = dict(parent["common"], config=parent["configs"][layout])
     continuation_identity(dict(step=16384, identity=parent_identity),
@@ -100,6 +100,10 @@ def late_identity(state, cfg, host, layout, report, reference, parent_raw, check
     cursor = report["common"]["cursor_after_32768"]
     prior = parent_identity["cursor_after_16384"]
     expected = dict(parent_identity, train=batches, cursor_after_32768=cursor)
+    if cool:
+        if host != "flux" or layout != "h12kv4":
+            raise ValueError("Expected the Flux 12/4 cooldown")
+        expected["cooldown"] = dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear")
     if (identity != expected or identity != dict(report["common"], config=asdict(cfg))
             or len(batches) != 256 or len(set(batches)) != 256
             or batches[:128] != parent_identity["train"] or cursor.keys() != prior.keys()
@@ -114,7 +118,7 @@ def late_identity(state, cfg, host, layout, report, reference, parent_raw, check
         raise ValueError("Incomplete 32768 optimizer state")
     group = groups[0]
     if (group["lr"], group["betas"], group["weight_decay"], group["fused"]) != (
-            8e-4, (.9, .95), .1, True):
+            0. if cool else 8e-4, (.9, .95), .1, True):
         raise ValueError("Unexpected 32768 AdamW recipe")
     return identity
 
@@ -137,6 +141,7 @@ def main():
     parser.add_argument("--reference", type=Path, help="Pinned 1135 result.json for continuations")
     parser.add_argument("--parent", type=Path, help="Matched 16384 result.json for step 32768")
     parser.add_argument("--step", type=int, choices=(STEP, 16384, 32768), default=STEP)
+    parser.add_argument("--cool", action="store_true")
     parser.add_argument("--layout", choices=("v6", "h8kv4", "h12kv4", "grouped", "haidass"), default="v6",
                         help="Grouped-only Flux expects h12kv4 as baseline and h8kv4 as candidate")
     parser.add_argument("--host", choices=SEEDS, default="flux")
@@ -144,6 +149,8 @@ def main():
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
     endpoint = args.step != STEP
+    if args.cool and (args.step != 32768 or args.host != "flux" or args.layout != "h12kv4"):
+        parser.error("--cool requires the Flux 12/4 endpoint at 32768")
     if (args.parent is not None) != (args.step == 32768):
         parser.error("--parent is required for step 32768 only")
     if endpoint:
@@ -170,7 +177,7 @@ def main():
         report = json.loads(args.candidate.with_name("result.json").read_bytes())
         if args.step == 32768:
             identity = late_identity(states[0], configs[0], args.host, args.layout, report,
-                                     reference, args.parent.read_bytes(), base.checked)
+                                     reference, args.parent.read_bytes(), base.checked, cool=args.cool)
         else:
             identity = continuation_identity(states[0], configs[0], args.host, args.layout, report, reference)
         identities = [identity]
