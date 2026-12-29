@@ -11,6 +11,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "packed-gate": "5f3ac3d176e9eb69387bc22e499fb8625ac177e058d30dbef1be0864569e7c16",
     "packed-waits": "2514f38063202da021cec3ccdd6e3ca6cf62d69a62d2179735b1bb0202474e89",
     "packed-control": "23b4f92b051bd42a775562195b25b37e590c1487cf65a01542da4d817cd86af9",
     "cpu-core": "5a32a4501055f73a9a46a89dc0a227feb7c186c55b07f78dd72549140ec570a9",
@@ -176,9 +177,47 @@ def waits():
     return dict(captures={"waits": c}, hz=HZ, cases=cases, metrics=metrics)
 
 
+def gate():
+    c = capture("packed-gate")
+    arms = []
+    for r in c["result"]["runs"]:
+        parts = r["parts"]
+        charges = dict(cache=r["ready"]-r["prep"], launch=0, poll=0, ack=0,
+                       project=0, release=0, drain=r["end"]-r["drain"])
+        for i, b in enumerate(parts):
+            ready = parts[0]["release"] if i and r["mode"] == 3 else b["first"]
+            charges["launch"] += b["first"]-b["issue"]
+            charges["poll"] += b["idle"]-ready
+            charges["ack"] += b["join"]-b["idle"]
+            charges["project"] += b["leave"]-b["enter"]
+            charges["release"] += b["release"]-b["leave"]
+        charges["other"] = r["end"]-sum(charges.values())
+        if min(charges.values()) < 0:
+            raise ValueError("TBGE negative account")
+        a = parts[0]
+        arms.append(dict(**charges, wall=r["end"], first_project=a["leave"]-a["enter"],
+                         busy_lower=sum(b["last"]-b["post"] for b in parts),
+                         issue_upper=sum(b["idle"]-b["issue"] for b in parts),
+                         pi_span=parts[-1]["join"]-a["issue"],
+                         join_to_reissue=parts[1]["issue"]-a["join"] if r["mode"] else 0,
+                         busy_after_gate=int(r["mode"] == 3 and parts[1]["last"] >= a["release"])))
+    modes = ("paired", "back_to_back", "serial", "early")
+    metrics = dict(valid_bytes=56832, paired_sectors=111, separate_sectors=112)
+    for i, mode in enumerate(modes):
+        for key in arms[0]:
+            metrics[mode+"_"+key] = mean(arms[j][key] for j in (i, 7-i))
+    for a, b in ((1, 0), (2, 0), (3, 0), (2, 3)):
+        label = modes[a]+"_minus_"+modes[b]
+        for key in arms[0]:
+            metrics[label+"_"+key] = metrics[modes[a]+"_"+key]-metrics[modes[b]+"_"+key]
+        for i, j in ((a, b), (7-a, 7-b)):
+            metrics[f"wall_{i}_minus_{j}"] = arms[i]["wall"]-arms[j]["wall"]
+    return dict(captures={"gate": c}, hz=HZ, arms=arms, metrics=metrics)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control, "waits": waits}
+    handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control, "waits": waits, "gate": gate}
     parser.add_argument("which", choices=handlers)
     args = parser.parse_args()
     print(json.dumps(handlers[args.which](), indent=2))
