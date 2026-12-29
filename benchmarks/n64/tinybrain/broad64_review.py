@@ -27,13 +27,14 @@ LEAN_ARMS = {f"lean-{host}-{layout}": (host, layout)
              for host in ("flux", "wrx80") for layout in LEAN_LAYOUTS}
 LEAN_LONG = {f"lean-{host}-{layout}-16384": (host, layout)
              for host in ("flux", "wrx80") for layout in ("haidass", "h12kv4")}
-LEAN_COMPACT = {f"{name}-{suffix}": kind for name in LEAN_LONG if name.startswith("lean-flux-")
-                for kind, suffix in T1_COMPACT.items()}
-LEAN_ARMS.update(LEAN_LONG)
 LEAN_LATE = {f"lean-{host}-{layout}-32768": (host, layout)
              for host, layout in LEAN_LONG.values() if (host, layout) != ("flux", "haidass")}
+LEAN_ARMS.update(LEAN_LONG)
 LEAN_ARMS.update(LEAN_LATE)
-LEAN_ARMS.update({name: LEAN_LONG[name.rsplit("-q4k-", 1)[0]] for name in LEAN_COMPACT})
+LEAN_COMPACT = {f"{name}-{suffix}": (name, kind)
+                for name in (*LEAN_LONG, *LEAN_LATE) if name in LEAN_LATE or name.startswith("lean-flux-")
+                for kind, suffix in T1_COMPACT.items()}
+LEAN_ARMS.update({name: LEAN_ARMS[base] for name, (base, _) in LEAN_COMPACT.items()})
 HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
                   "v6-body": "v6-packet", "v6-value": "v6-body", "v6-a12": "v6-body"}
 COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
@@ -151,12 +152,10 @@ def check_lean(name, data, inputs):
     host, layout = LEAN_ARMS[name]
     state = data["checkpoint"]
     cfg = state["config"]
-    step = 16384 if name in LEAN_LONG or name in LEAN_COMPACT else 4096
-    if name in LEAN_LATE:
-        step = 32768
+    base, kind = LEAN_COMPACT.get(name, (name, None))
+    step = 32768 if base in LEAN_LATE else 16384 if base in LEAN_LONG else 4096
     arm = "off" if (step, host, layout) == (16384, "flux", "haidass") else layout
-    if name in LEAN_COMPACT:
-        kind = LEAN_COMPACT[name]
+    if kind is not None:
         if (data.get("compact_body") != "q4_K" or data.get("compact_tied") != kind
                 or data["body_compact_bytes"] != 33619968
                 or data["tied_compact_bytes"] != {"q6_K": 6881280, "q4_K": 4718592}[kind]):
