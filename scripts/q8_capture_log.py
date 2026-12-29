@@ -99,6 +99,7 @@ CHECKPOINTS = {
 TERMINALS = {
     "tinybrain-affine-usb": AFFINE_USB_END,
     "tinybrain-pi-tight": "V6PT,END,mode=boot,cases=32,errors=0,restored=1",
+    "tinybrain-pi-packed": "V6PK,END,mode=boot,cases=32,errors=0,restored=1",
     **{name: f"{tag},END,mode=boot,cases=10,errors=0,restored=1"
        for name, (tag, _, _) in CHECKPOINTS.items()},
     "tinybrain-fast-close": tinybrain_fast_close_log.END_PREFIX,
@@ -285,7 +286,7 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = ("V6GP,", "V6OP,", "V6PT,", tinybrain_token_trace_log.PREFIX, tinybrain_fast_close_log.PREFIX, tinybrain_sd_trace_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
+PREFIXES = ("V6GP,", "V6OP,", "V6PT,", "V6PK,", tinybrain_token_trace_log.PREFIX, tinybrain_fast_close_log.PREFIX, tinybrain_sd_trace_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
             tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.OVERLAP_PREFIX,
             tinybrain_answer_log.SERIAL_PREFIX, tinybrain_answer_log.Q4_PREFIX, tinybrain_answer_log.PREFIX, tinybrain_answer_log.FAST_PREFIX,
             "Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
@@ -512,6 +513,9 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         return _validator(module, "v6_grouped_checkpoint/" + source)(relevant, physical=physical)
     if fixture == "tinybrain-pi-tight":
         validate = _validator("tinybrain_pi_tight_log", "tinybrain_pi_tight/check_receipt.py")
+        return validate(relevant, physical=physical)
+    if fixture == "tinybrain-pi-packed":
+        validate = _validator("tinybrain_pi_packed_log", "tinybrain_pi_tight/packed_receipt.py")
         return validate(relevant, physical=physical)
     if fixture == "tinybrain-affine-usb":
         validate = _validator("tinybrain_affine_usb_log", "tinybrain_affine_usb/validate_receipt.py")
