@@ -1,11 +1,13 @@
 """Price bound instruction streams through the ordinary multi-resource graph."""
+from dataclasses import replace
 import unittest
 
 from codesign.pipeline.cpu import CPUInstruction
 from codesign.pipeline.rsp import bind_stream
 from .event_ir import Event, Graph
 from .inventory import Quantity
-from .pipeline_prices import CPUTrace, RSPTrace, bind_pipeline
+from .pipeline_prices import CPUTrace, MeasuredService, RSPTrace, bind_pipeline, bind_services
+from .spec import UnpricedService
 from .workload import ModelWorkload
 
 
@@ -32,5 +34,32 @@ class TestBinding(unittest.TestCase):
     def test_wrong_owner(self):
         for action, trace in (("read", self.dot), ("dot", self.fold), ("fold", self.dot)):
             self.assertRaises(ValueError, bind_pipeline, self.base, {action: trace})
+
+    def test_measured_service_overrides_linked_model_without_charging_wait_twice(self):
+        measured = MeasuredService("selected-rom", "dot", ("rsp",), "physical bracket", 45, 54, 33)
+        binding = bind_services(self.base, build_id="selected-rom", measured={"dot": measured},
+                                traces={"dot": self.dot, "fold": self.fold})
+        self.assertEqual(binding.coverage["dot"]["service"], "measured")
+        self.assertEqual(binding.coverage["dot"]["observed_wait_ticks"], 12)
+        self.assertEqual(binding.coverage["read"]["service"], "inherited")
+        self.assertEqual(binding.coverage["fold"]["service"], "linked_model")
+        self.assertIsNone(binding.coverage["fold"]["observed_wait_ticks"])
+        self.assertEqual(binding.workload.replay()["makespan_ticks"],
+                         33 + 9 + binding.coverage["fold"]["service_ticks"])
+
+    def test_build_clock_and_scope_mismatch(self):
+        sample = MeasuredService("selected-rom", "dot", ("rsp",), "physical bracket", 45, 54, 33)
+        for bad in (replace(sample, build_id="other"), replace(sample, clock="rsp_cycle"),
+                    replace(sample, resources=("cpu",)), replace(sample, operation="fold"),
+                    replace(sample, ready=46)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                bind_services(self.base, build_id="selected-rom", measured={"dot": bad}, traces={})
+
+    def test_missing_service_is_visible_and_never_becomes_free(self):
+        binding = bind_services(self.base, build_id="selected-rom", measured={}, traces={})
+        self.assertEqual(binding.coverage["dot"]["service"], "missing")
+        self.assertIsNone(binding.coverage["dot"]["service_ticks"])
+        with self.assertRaises(UnpricedService):
+            binding.workload.replay()
 
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1
