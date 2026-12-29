@@ -1,8 +1,106 @@
 """Join architecture packet layouts and observed consumers to Tick, before placement."""
-from dataclasses import dataclass
-from .event_ir import Graph
+from dataclasses import asdict, dataclass, replace
+from typing import Mapping
+
+from .event_ir import Event, Graph, Lease
+from .graph_description import GraphDescription
+from .inventory import Quantity
 from .joint_residency import Band, CatalogSpan, Request
 from .workload import ModelWorkload
+
+
+GRAPH_ENTRY = "model.entry"
+GRAPH_BOUNDARY = "model.boundary"
+
+
+@dataclass(frozen=True)
+class CallExecution:
+    event: Event
+    price: Quantity
+
+
+@dataclass(frozen=True)
+class RouteSelection:
+    """An observed dispatch in an admitted slice, in the router's order."""
+
+    router: str
+    experts: tuple[int, ...]
+    consumers: tuple[tuple[str, int], ...]
+
+
+def bind_graph(description: GraphDescription, identity: str, *,
+               executions: Mapping[str, CallExecution], leases: tuple[Lease, ...] = (),
+               routes: tuple[RouteSelection, ...] = ()) -> ModelWorkload:
+    """Lower an admitted execution slice using explicit kernels and prices.
+
+    Source nodes are ready at entry. The caller supplies an event per operator,
+    state leases and any extra dependencies, plus runtime route observations for
+    admitted expert calls. Input edges and route gates become dependencies. The
+    native format's ports and slots remain in JSON-serializable event bindings.
+    """
+    calls = {call.id: call for call in description.calls}
+    operators = {call.id for call in description.calls if call.role == "operator"}
+    if calls.keys() & {GRAPH_ENTRY, GRAPH_BOUNDARY}:
+        raise ValueError("call ID collides with model boundary")
+    if executions.keys() != operators:
+        raise ValueError(f"execution domain differs from operators: missing "
+                         f"{sorted(operators - executions.keys())}, extra {sorted(executions.keys() - operators)}")
+
+    dispatches = {}
+    admitted = {}
+    for route in routes:
+        consumers = dict(route.consumers)
+        if (route.router not in operators or route.router in dispatches or not route.experts
+                or any(type(expert) is not int or expert < 0 for expert in route.experts)
+                or len(set(route.experts)) != len(route.experts)
+                or len(consumers) != len(route.consumers) or consumers.keys() - operators
+                or route.router in consumers or any(type(expert) is not int for expert in consumers.values())
+                or set(consumers.values()) != set(route.experts)):
+            raise ValueError("invalid observed route or consumer")
+        dispatches[route.router] = asdict(route)
+        for consumer, expert in consumers.items():
+            admitted.setdefault(consumer, []).append({
+                "router": route.router, "expert": expert, "rank": route.experts.index(expert),
+            })
+
+    source = description.format
+    outputs = description.call_outputs()
+    values = {value.ref: value for value in description.values}
+    events = [Event(GRAPH_ENTRY, "model.entry", (), (), source)]
+    prices = {}
+    bindings = {GRAPH_ENTRY: {"name": description.name, "format": source,
+                              "opsets": dict(description.opsets),
+                              "inputs": [asdict(endpoint) for endpoint in description.inputs]}}
+    for call in description.calls:
+        dependencies = tuple(use.value.call for use in call.inputs)
+        selected = admitted.get(call.id, ())
+        dependencies += tuple(item["router"] for item in selected)
+        if call.id in executions:
+            execution = executions[call.id]
+            event, price = execution.event, execution.price
+            if (event.id != call.id or event.service_ref is None
+                    or not isinstance(price, Quantity) or price.unit != "cp0_tick" or price.value <= 0):
+                raise ValueError(f"invalid or unpriced execution: {call.id}")
+            dependencies += event.prerequisites
+            prices[event.id] = price
+        else:
+            event = Event(call.id, call.operation, (), (), source)
+        events.append(replace(event, prerequisites=tuple(dict.fromkeys(dependencies)) or (GRAPH_ENTRY,)))
+        binding = dict(call=asdict(call), outputs=[asdict(value) for value in outputs[call.id]],
+                       operands=[dict(slot=use.slot, **asdict(values[use.value])) for use in call.inputs])
+        if call.id in dispatches:
+            binding["dispatch"] = dispatches[call.id]
+        if selected:
+            binding["route_selections"] = selected
+        bindings[call.id] = binding
+
+    predecessors = {dependency for event in events for dependency in event.prerequisites}
+    output_calls = tuple(endpoint.value.call for endpoint in description.outputs)
+    terminals = tuple(event.id for event in events if event.id not in predecessors)
+    finish = tuple(dict.fromkeys(output_calls + terminals))
+    events.append(Event(GRAPH_BOUNDARY, "model.boundary", finish, (), source))
+    bindings[GRAPH_BOUNDARY] = {"outputs": [asdict(endpoint) for endpoint in description.outputs]}
+    return ModelWorkload(Graph(tuple(events), leases, complete=True), prices, identity, bindings)
 
 
 @dataclass(frozen=True)
@@ -34,6 +132,9 @@ def bind(doc, identity, graph, packets, *, prices, services, bindings=None):
     meta = {k: dict(v) for k, v in (bindings or {}).items()}
     if meta.keys() - events:
         raise ValueError("binding outside operator graph")
+    for binding in meta.values():
+        if "model_inputs" in binding:
+            binding["model_inputs"] = list(binding["model_inputs"])
     requests = []
     seen = set()
     for p in packets:
@@ -53,6 +154,10 @@ def bind(doc, identity, graph, packets, *, prices, services, bindings=None):
         requests.append(Request(p.key, b, p.known_after, p.users, sd, pi, join))
         for user in p.users:
             binding = meta.setdefault(user, {})
+            if isinstance(b, Band) and b.expert is not None and "route_selections" in binding:
+                if not any((item["router"], item["expert"]) == (p.known_after, b.expert)
+                           for item in binding["route_selections"]):
+                    raise ValueError("packet expert or route gate differs from observed dispatch")
             binding.setdefault("model_inputs", []).append(dict(
                 key=p.key, band=b.id, offset=p.offset, valid_bytes=b.valid_bytes,
                 pi_bytes=b.pi_bytes, known_after=p.known_after))

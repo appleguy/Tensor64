@@ -4,6 +4,9 @@ One node per call, not per layer. Edges retain output ports and input slots,
 including repeated inputs. Expand a block only in the appropriate cost model.
 """
 import json
+from pathlib import Path
+
+from ..tick_e2e.graph_description import GraphDescription
 
 
 def require(condition, message):
@@ -48,7 +51,9 @@ def keras_graph(model):
             kwargs = {k: v for k, v in call.get("kwargs", {}).items()
                       if isinstance(v, (bool, str, float, int))}
             g.add_node(node, op=op, layer=name, call=i, kwargs=kwargs)
-            for slot, tensor in tensor_inputs(call):
+            operands = list(tensor_inputs(call))
+            g.nodes[node]["input_slots"] = [list(slot) for slot, _ in operands]
+            for slot, tensor in operands:
                 source, visit, port = tensor["keras_history"]
                 g.add_edge(f"{source}@{visit}", node, port=port, slot=list(slot),
                            shape=tensor.get("shape"), dtype=tensor.get("dtype"))
@@ -113,6 +118,13 @@ def onnx_graph(model):
                     raise ValueError(f"duplicate producer for {tensor}")
                 sources[tensor] = node, port
     g.graph["outputs"] = {o.name: list(sources[o.name]) for o in graph.output}
+    g.graph["inputs"] = {i.name: list(sources[i.name]) for i in graph.input}
+    quantization = {annotation.tensor_name: {item.key: item.value for item in
+                                             annotation.quant_parameter_tensor_names}
+                    for annotation in graph.quantization_annotation}
+    g.graph["values"] = {name: {"producer": list(producer), **metadata.get(name, {}),
+                               **({"quantization": quantization[name]} if name in quantization else {})}
+                         for name, producer in sources.items()}
     g.graph["output_metadata"] = {o.name: metadata[o.name] for o in graph.output}
     return g
 
@@ -130,6 +142,85 @@ def load_graph(path):
     return g
 
 
+def load_description(path: Path) -> GraphDescription:
+    """Read Keras 3 Functional JSON or flat ONNX into the shared typed graph."""
+    return describe_graph(load_graph(path))
+
+
+def describe_graph(graph) -> GraphDescription:
+    """Adapt the existing multigraph without collapsing repeated uses or visits."""
+    from ..tick_e2e.graph_description import (
+        Call, Endpoint, InputUse, ValueRef, ValueSpec,
+    )
+
+    fmt = graph.graph["format"]
+    keras = fmt == "keras"
+    owners = graph.graph.get("layers", {})
+    values = {}
+
+    def add_value(ref, *, name=None, shape=None, dtype=None, quantization=()):
+        previous = values.get(ref, ValueSpec(ref))
+        shape = previous.shape if shape is None else tuple(shape)
+        dtype = previous.dtype if dtype is None else dtype
+        name = previous.name if name is None else name
+        require(all(old is None or old == new for old, new in
+                    ((previous.name, name), (previous.shape, shape), (previous.dtype, dtype))),
+                f"inconsistent tensor metadata for {ref}")
+        values[ref] = ValueSpec(ref, name, shape, dtype, quantization or previous.quantization)
+        return ref
+
+    calls = []
+    for node, data in graph.nodes(data=True):
+        operation = data["op"]
+        if keras:
+            role = "input" if operation == "InputLayer" else "operator"
+        else:
+            # ONNX operator names can overlap source labels in custom domains.
+            role = (operation.lower() if node.startswith("value:") else "operator")
+        inputs = []
+        for source, _, edge in graph.in_edges(node, data=True):
+            ref = add_value(ValueRef(source, edge["port"]), name=edge.get("tensor"),
+                            shape=edge.get("shape"), dtype=edge.get("dtype"))
+            slot = edge["slot"]
+            inputs.append(InputUse(ref, tuple(slot) if keras else (slot,)))
+        if keras:
+            # NetworkX groups incoming edges by producer. Recover argument order
+            # from slot paths, including the original order of named arguments.
+            slots = data.get("input_slots")
+            if slots is not None:
+                order = {tuple(slot): i for i, slot in enumerate(slots)}
+                inputs.sort(key=lambda use: order[use.slot])
+        else:
+            inputs.sort(key=lambda use: use.slot)
+        owner = data.get("layer", data.get("tensor", node))
+        if keras and role == "input":
+            config = owners[owner]
+            dtype = config.get("dtype")
+            add_value(ValueRef(node), shape=config.get("batch_shape"),
+                      dtype=dtype if isinstance(dtype, str) else None)
+        calls.append(Call(node, operation, owner, tuple(inputs), data.get("call"), role,
+                          data.get("domain", ""), data.get("name", owner if keras else ""),
+                          data.get("kwargs" if keras else "attrs", {})))
+
+    def endpoints(key):
+        if keras:
+            # Labels on Keras' serialized endpoints can repeat. Use the original
+            # endpoint order and keep the producer and output port explicitly.
+            return tuple(Endpoint(str(i), add_value(ValueRef(*ref)))
+                         for i, ref in enumerate(graph.graph[key + "_layers"]))
+        return tuple(Endpoint(name, ValueRef(*ref))
+                     for name, ref in graph.graph[key + "s"].items())
+
+    if not keras:
+        for name, tensor in graph.graph["values"].items():
+            add_value(ValueRef(*tensor["producer"]), name=name,
+                      shape=tensor.get("shape"), dtype=tensor.get("dtype"),
+                      quantization=tuple(tensor.get("quantization", {}).items()))
+    inputs, outputs = endpoints("input"), endpoints("output")
+    return GraphDescription(graph.graph["name"], fmt, tuple(calls), tuple(values.values()),
+                            inputs, outputs, owners, graph.graph.get("opsets", {}))
+
+
 def topology(path):
     import networkx as nx
 
@@ -141,7 +232,6 @@ def topology(path):
 def main(argv=None, *, default_policy="topology"):
     import argparse
     import os
-    from pathlib import Path
     from .n1_keras import (DEFAULT_STACK, DEFAULT_PLANNER, TICKS_PER_SECOND,
                            simulate_keras, write)
     from .resource_dag import chrome_trace
