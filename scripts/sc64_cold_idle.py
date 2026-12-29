@@ -42,20 +42,25 @@ def evidence():
     return capture.load_image("idle", IDLE)
 
 
-def sequence(wire, power, checkpoint, image):
+def sequence(wire, power, checkpoint, image, resident="tinybrain-affine-usb", pre_off=False):
     """Single attempt; retain custody and the last attained power state on failure."""
     checkpoint("identity")
     if wire.exchange(b"v") != b"SCv2" or struct.unpack(">HHI", wire.exchange(b"V")) != (2, 20, 2):
         raise ValueError("cart identity or firmware differs")
-    size, digest = capture.IMAGES["tinybrain-affine-usb"]
-    if capture.digest(wire.read_range(0, size)) != digest or wire.state() != SAVE:
-        raise ValueError("resident or SRAM/config differs")
+    if not pre_off:
+        size, digest = capture.IMAGES[resident]
+        if capture.digest(wire.read_range(0, size)) != digest or wire.state() != SAVE:
+            raise ValueError("resident or SRAM/config differs")
     checkpoint("power_off")
     power("off")
     checkpoint("verify_off")
     debug = wire.exchange(b"?")
     if (debug[7] >> 4) != 1:
         raise ValueError("CIC does not report power off")
+    if pre_off:
+        size, digest = capture.IMAGES[resident]
+        if capture.digest(wire.read_range(0, size)) != digest:
+            raise ValueError("resident differs with console off")
     if wire.state() != SAVE:
         raise ValueError("SRAM/config differs with console off")
     if (wire.exchange(b"?")[7] >> 4) != 1:
@@ -100,11 +105,29 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--execute-reviewed", action="store_true")
+    parser.add_argument("--qi-pre-aux", action="store_true")
     args = parser.parse_args()
+    global RESERVATION
+    if args.qi_pre_aux:
+        RESERVATION = "tensor64-hw-band"
     if not args.execute_reviewed or os.environ.get("T64_SC64_RESERVATION_NAME") != RESERVATION:
         raise ValueError("reviewed incident and named reservation required")
     capture.overlap_operator()
-    image = evidence()
+    if args.qi_pre_aux:
+        failed = Path("/Volumes/NVM/T64-build/tinybrain-joint-whole-v6-qi-hw-20261229/capture.json")
+        raw = failed.read_bytes()
+        previous = json.loads(raw)
+        if (capture.digest(raw) != "e28a94fb827126e3d75ba0541f95112602bf55e0810c9c4454256719ffe01ce6"
+                or failed.with_name("usb.log").stat().st_size != 0
+                or previous.get("status") != "failed" or previous.get("phase") != "capture"
+                or previous.get("error") != "KeyError: 'tinybrain-joint-whole-v6-qi'"
+                or previous.get("target") != "tinybrain-joint-whole-v6-qi"
+                or previous.get("serial") != SERIAL or previous.get("sram_before") != SAVE
+                or not previous.get("readback_verified")):
+            raise ValueError("QI incident evidence differs")
+        image = capture.load_image("idle", IDLE)
+    else:
+        image = evidence()
     args.out.mkdir(parents=False, exist_ok=False)
     receipt = {"status": "incomplete", "state": "unresolved", "phase": "prepared",
                "serial": SERIAL, "reservation": RESERVATION, "expected_sram": SAVE}
@@ -128,7 +151,9 @@ def main():
                     raise ValueError("wrong SC64 serial port")
                 with sc64_live.RawSC64Serial(locked.port, timeout=20) as link:
                     link.resync()
-                    sequence(capture.Wire(link, log, "idle"), power, checkpoint, image)
+                    sequence(capture.Wire(link, log, "idle"), power, checkpoint, image,
+                             "tinybrain-joint-whole-v6-qi" if args.qi_pre_aux else "tinybrain-affine-usb",
+                             pre_off=args.qi_pre_aux)
         receipt.update(status="complete", state="idle", terminal="SAVE_DMA_COMPLETE,DONE",
                        sram_after=SAVE, readback_verified=True)
         checkpoint("done")
