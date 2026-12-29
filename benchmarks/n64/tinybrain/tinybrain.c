@@ -9,6 +9,9 @@
 #ifdef TB_PACKED_GATE
 #include "v8_gate_path.h"
 #endif
+#ifdef TB_PACKED_EXECUTOR
+#include "v8_live_bind.h"
+#endif
 
 enum {
     D = 768, LAYERS = 12, HEADS = 12, KV_HEADS = 4, DIM = 64, KV = KV_HEADS * DIM,
@@ -653,6 +656,51 @@ static int expert(const struct layer *l, int e, int count) {
     return project_as(l->down + e * D * row_size(down, HIDDEN), HIDDEN, D, jobs, n, down);
 }
 
+#ifdef TB_PACKED_EXECUTOR
+static struct v8x_storage exec_storage;
+static struct v8a_route exec_routes[TILE];
+static uint32_t exec_positions[TILE];
+static bool exec_lookup(void *ctx, unsigned layer, enum v8a_role role, unsigned expert_id, unsigned row, struct v8a_band *out) {
+    (void)ctx;
+    struct v8_band b;
+    if (v8_lookup(layer, role == V8A_GATE ? V8_GATE : V8_UP, expert_id, row, &b)) return false;
+    *out = (struct v8a_band){b.sector,b.padded_bytes,b.valid_bytes,b.payload_in_sector,b.cols,b.rows,b.format};
+    return true;
+}
+static bool exec_read(void *ctx, const struct v8x_batch *batch, const struct v8x_op *op, const void **payload) {
+    (void)ctx; (void)batch;
+    struct v8_band b = {0};
+    b.sector = op->image_offset / 512u; b.valid_bytes = op->valid_bytes; b.padded_bytes = op->backing_bytes;
+    return !v8_read_band(packed_reader, packed_base, packed_size, &b, buffer, sizeof buffer, payload);
+}
+static bool exec_project(void *ctx, const struct v8x_batch *batch, const struct v8x_op *op, unsigned i, const void *payload) {
+    (void)ctx;
+    unsigned t = batch->consumers[i].tile;
+    float *out = op->role == V8A_GATE ? tile[t].ffn.gate : tile[t].ffn.up;
+    return tb_pk_project(&packed_sp, &packed_gate_input[t], payload, op->valid_bytes, 64, out + op->row_start);
+}
+static bool exec_release(void *ctx, const struct v8x_op *op) { (void)ctx; (void)op; return true; }
+static bool exec_drain(void *ctx, const struct v8x_batch *batch) { (void)ctx; (void)batch; return tb_pk_drain(&packed_sp); }
+static bool exec_down(void *ctx, const struct v8x_batch *batch) {
+    const struct layer *l = ctx;
+    struct matvec jobs[TILE];
+    int down = down_type((int)(l - layers));
+    for (unsigned j = 0; j < batch->count; ++j) {
+        const struct v8x_consumer *c = &batch->consumers[j];
+        float *gate = tile[c->tile].ffn.gate, *up = tile[c->tile].ffn.up;
+        for (int i = 0; i < HIDDEN; ++i) {
+            float a = gate[i], t = fabsf(a) > 80.0f ? 0.0f : expf(-fabsf(a));
+            up[i] *= a * ((a >= 0.0f ? 1.0f : t) / (1.0f + t));
+        }
+        jobs[j] = (struct matvec){.in=up, .out=tile[c->tile].ffn.result[c->rank]};
+#ifdef TB_V8
+        if (down == Q4_K) { tb_v8_prepare(up, HIDDEN, &down_input[j]); jobs[j].packed = &down_input[j]; }
+#endif
+    }
+    return !project_as(l->down + batch->expert * D * row_size(down, HIDDEN), HIDDEN, D, jobs, batch->count, down);
+}
+#endif
+
 static int mix(int layer, int count) {
     const struct layer *l = &layers[layer];
     if (norm(l->ffn_norm, count) || tb_read(l->router, buffer, EXPERTS * D * 4)) return -1;
@@ -670,6 +718,28 @@ static int mix(int layer, int count) {
         TB_ROUTE(position + t, layer, tile[t].ffn.ids, tile[t].ffn.prob);
 #endif
     }
+#ifdef TB_PACKED_EXECUTOR
+    if (packed_reader) {
+        struct v8x_template order;
+        for (unsigned i = 0; i < V8X_BANDS; ++i) order.band[i] = i;
+        for (int t = 0; t < count; ++t) {
+            exec_routes[t].layer = layer; exec_positions[t] = position + t;
+            for (int r = 0; r < SELECTED; ++r) exec_routes[t].expert[r] = tile[t].ffn.ids[r];
+        }
+        struct v8x_live live = {exec_routes, exec_positions, (unsigned)count, 1};
+        struct v8a_ram ram = {buffer, sizeof buffer, true};
+        struct v8x_grant grant = {&ram, NULL, 1, 0, packed_size, false};
+        struct v8x_callbacks cb = {exec_lookup, exec_read, exec_project, exec_release, exec_drain, exec_down};
+        struct v8x_plan plan;
+        enum v8x_result rc = v8x_bind_live(&plan, &exec_storage, &order, &live, &grant, 0, (struct v8x_first_ids){1,1,1,1}, &cb, (void *)l);
+        if (rc == V8X_OK) {
+            rc = v8x_execute(&plan, &live, &grant, &cb, (void *)l);
+            if (rc != V8X_OK) { tb_pk_drain(&packed_sp); return fail("packed executor failed"); }
+        } else {
+            for (int e = 0; e < EXPERTS; ++e) if (expert(l, e, count)) return -1;
+        }
+    } else
+#endif
     for (int e = 0; e < EXPERTS; ++e)
         if (expert(l, e, count)) return -1;
     for (int t = 0; t < count; ++t) {
