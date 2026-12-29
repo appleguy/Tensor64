@@ -33,14 +33,9 @@ def select(table, *, context, forced):
     if not rows:
         return None
     for row in rows:
-        for field in ("plan", "rom"):
-            if not re.fullmatch("[0-9a-f]{64}", row[field]):
-                raise ValueError("invalid measurement identity")
-        if any(type(row[k]) is not int or row[k] <= 0 for k in
-               ("decode_ticks", "decisions", "first_ticks", "total_ticks")):
-            raise ValueError("invalid elapsed time")
-        if row["total_ticks"] < row["first_ticks"] + row["decode_ticks"]:
-            raise ValueError("overlapping timing brackets")
+        validate_timing(row)
+        if not re.fullmatch("[0-9a-f]{64}", row["plan"]):
+            raise ValueError("invalid measurement identity")
         if row["ring_issue"] not in ("serial", "lookahead") or row["q4s_backing"] not in ("q", "qi"):
             raise ValueError("unsupported measured program")
     if len({row["plan"] for row in rows}) != len(rows):
@@ -50,6 +45,30 @@ def select(table, *, context, forced):
 
 def rank(row):
     return Fraction(row["decode_ticks"], row["decisions"]), row["first_ticks"], row["total_ticks"]
+
+
+def variant_proposal(table, context, variants):
+    """Select a feature for the sizing link. Never inherit elapsed time or addresses."""
+    if not table or table["context"] != context:
+        return None
+    rows = table["programs"]
+    if (len(rows) != len(variants) or {r["variant"] for r in rows} != set(variants)
+            or len({r["rom"] for r in rows}) != len(rows)
+            or len({r["decisions"] for r in rows}) != 1):
+        raise ValueError("expected one matched reference per implementation")
+    for row in rows:
+        validate_timing(row)
+    return min(rows, key=rank)["variant"]
+
+
+def validate_timing(row):
+    if not re.fullmatch("[0-9a-f]{64}", row["rom"]):
+        raise ValueError("invalid measurement identity")
+    if any(type(row[k]) is not int or row[k] <= 0 for k in
+           ("decode_ticks", "decisions", "first_ticks", "total_ticks")):
+        raise ValueError("invalid elapsed time")
+    if row["total_ticks"] < row["first_ticks"] + row["decode_ticks"]:
+        raise ValueError("overlapping timing brackets")
 
 
 def choose_link(links, tables, options, *, observed, split_cache):

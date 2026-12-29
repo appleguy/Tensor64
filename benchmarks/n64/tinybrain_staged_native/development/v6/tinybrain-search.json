@@ -24,10 +24,34 @@
   "lane": "../../../../../../lead/packed-executor-20261228/unified",
   "link": "session-scout.nm",
   "score": "../../../../../../lead/attention-choice-20261229/V6-DOMAIN-SCORE.json",
-  "offsets": [
-    1792,
-    0
-  ],
+  "offsets": null,
+  "route_comparison": {
+    "context": {
+      "image": "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b",
+      "position": 23,
+      "sd_profile": "step5r2-phase4",
+      "head_strip": "scheduled",
+      "observed": true
+    },
+    "programs": [
+      {
+        "variant": "stock",
+        "rom": "0fcc7388b36f416b7852266e76463222e45ad9639c40e51e415aa80a8b5fd288",
+        "decisions": 3,
+        "decode_ticks": 393904054,
+        "first_ticks": 1376301173,
+        "total_ticks": 1770513112
+      },
+      {
+        "variant": "paired",
+        "rom": "b6a12cfefcd7b06858c03dd99a0aae0cad51dec58c21c13f0fe6123df262fe25",
+        "decisions": 3,
+        "decode_ticks": 392295042,
+        "first_ticks": 1364783835,
+        "total_ticks": 1757384338
+      }
+    ]
+  },
   "options": {
     "sd_profile": "auto",
     "position": 23,

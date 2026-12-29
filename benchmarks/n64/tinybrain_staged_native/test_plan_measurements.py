@@ -32,6 +32,19 @@ class Ranking(unittest.TestCase):
         self.assertIsNone(m.select(self.table, context=changed, forced=False))
         self.assertIsNone(m.select(self.table, context=self.context, forced=True))
 
+    def test_feature_selection_prices_only_the_matched_pair(self):
+        rows = [dict(self.slow, variant="stock"), dict(self.fast, decisions=3, variant="paired")]
+        menu = dict(context=self.context, programs=rows)
+        def proposal(ctx):
+            return m.variant_proposal(menu, ctx, ("stock", "paired"))
+        self.assertIsNone(proposal(dict(self.context, position=8)))
+        self.assertEqual(proposal(self.context), "stock")
+        rows[1].update(decode_ticks=45)
+        self.assertEqual(proposal(self.context), "paired")
+        rows[1].update(decisions=2)
+        with self.assertRaisesRegex(ValueError, "matched reference"):
+            proposal(self.context)
+
     def test_device_profile_controls_candidates(self):
         tables = json.loads((Path(m.__file__).parent / "development/v6/measurements.json").read_text())
         context = tables[0]["context"]

@@ -26,6 +26,8 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     params = dict(spec['options'])
     if route_cpu is None:
         route_cpu = spec.get('route_cpu')
+    if route_cpu == 'stock':
+        route_cpu = None
     if route_cpu not in (None, 'paired'):
         raise ValueError('unknown CPU router implementation')
     if observe is None:
@@ -310,6 +312,10 @@ def options(bundle, *, config=None, route_cpu=None):
     if set(paths) != required:
         raise ValueError(f'wrong development inputs: {sorted(set(paths) ^ required)}')
     flags = ['--checked-lookup', '--rolling-cache-strip', '--head-grants', '2', '--attention-arm', 'early']
+    if route_cpu == 'stock':
+        if config.get('route_cpu') is not None:
+            raise ValueError('router differs from the planned implementation')
+        route_cpu = None
     if route_cpu is not None and config.get('route_cpu', route_cpu) != route_cpu:
         raise ValueError('router differs from the planned implementation')
     route_cpu = config.get('route_cpu') if route_cpu is None else route_cpu
@@ -330,13 +336,37 @@ def options(bundle, *, config=None, route_cpu=None):
     return summary, flags
 
 
+def development_router(bundle, search):
+    """Use the matched router comparison only to choose what to link and reprice."""
+    from plan_measurements import variant_proposal
+    doc = json.loads(bundle.read_text())
+    spec = json.loads(search.read_text())
+    def read(name):
+        return json.loads((bundle.parent / doc['inputs'][name]).read_text())
+    context = dict(image=read('model-description')['image'], position=spec['options']['position'],
+                   head_strip=doc.get('scout_head_strip'), observed=doc.get('observe', False),
+                   sd_profile=read('session-plan')['selected'].get('sd_receive', 'ordinary'))
+    if spec['options'].get('sd_profile') not in ('auto', context['sd_profile']):
+        return None
+    return variant_proposal(spec.get('route_comparison'), context, ('stock', 'paired'))
+
+
+def proposed_router(args):
+    if args.route_cpu:
+        return args.route_cpu
+    if (os.environ.get("T64_SEARCH") or args.observe is False or args.planned_split_cache
+            or args.operator_costs or args.controller_costs or args.sd_exposure):
+        return None
+    return development_router(DEFAULT, DEFAULT.with_name('tinybrain-search.json'))
+
+
 def development_command(args):
     """Use the checked-in export to size the current guest, then solve on its symbols."""
     from datetime import datetime
     out = os.environ.get("T64_PLAN_OUT") or CORE / "build" / datetime.now().strftime("plan-%Y%m%d-%H%M%S-%f")
     command = ["make", "-C", str(CORE), "solve-link", f"PYTHON={sys.executable}",
                f"T64_PLAN_OUT={Path(out).resolve()}"]
-    if not args.route_cpu and not os.environ.get("T64_SEARCH"):
+    if not os.environ.get("T64_SEARCH"):
         command.append(f"T64_SEED={DEFAULT}")
     if args.output:
         command.append(f"T64_OUTPUT={args.output}")
@@ -345,8 +375,8 @@ def development_command(args):
                         ("SPLIT_CACHE", args.planned_split_cache)):
         if value or (name == "OBSERVE" and value is False):
             command.append(f"T64_{name}={int(value)}")
-    if args.route_cpu:
-        command.append(f"T64_ROUTE_CPU={args.route_cpu}")
+    if proposed_router(args) == "paired":
+        command.extend(["T64_ROUTE_CPU=paired", "T64_HEAD_STRIP=auto"])
     return command
 
 
@@ -364,8 +394,8 @@ def main():
                         help='group charged SD waits by first observed readiness and consumer')
     parser.add_argument('--controller-costs', action='store_true',
                         help='include native copy, transfer, PI poll and routing windows')
-    parser.add_argument('--route-cpu', choices=('paired',),
-                        help='bind the unmeasured ordered CPU router implementation')
+    parser.add_argument('--route-cpu', choices=('stock', 'paired'),
+                        help='select the original or paired ordered CPU router')
     parser.add_argument('--operator-costs', action='store_true',
                         help='record kernel and KV Count windows on an observed IMEM plan')
     parser.add_argument('--observe', action=argparse.BooleanOptionalAction, default=None,
@@ -396,6 +426,7 @@ def main():
         # An old bundle is evidence for the recorded build. A code change can
         # move the code-page backing, secondary landing and KV history together.
         return subprocess.call(development_command(args))
+    checking_seed = args.check and not (args.bundle or args.produce)
     if not args.bundle:
         args.bundle = DEFAULT
     sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
@@ -405,6 +436,9 @@ def main():
                          sd_profile=args.sd_profile, observe=args.observe, issue_model=args.issue_model,
                          route_cpu=args.route_cpu, split_cache=args.planned_split_cache) if args.produce else args.bundle.resolve()
         summary, flags = options(bundle, route_cpu=args.route_cpu)
+        if checking_seed:
+            summary['scope'] = 'sizing inputs only'
+            summary['proposed_router'] = proposed_router(args)
         document = json.loads(bundle.read_text())
         if not args.scout and not summary.get('route_cpu') and document.get("reference_rom"):
             flags.extend(["--reference-rom", document["reference_rom"]])

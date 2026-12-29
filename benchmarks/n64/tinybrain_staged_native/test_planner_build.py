@@ -73,6 +73,18 @@ class HistoryTest(unittest.TestCase):
 
 
 class DevelopmentTest(unittest.TestCase):
+    def test_secondary_candidates_follow_the_entire_sized_arena(self):
+        from token_inputs import TokenInputs
+        from types import SimpleNamespace
+        search = json.loads(entry.DEFAULT.with_name("tinybrain-search.json").read_text())
+        request = SimpleNamespace(landing_count=2, offsets=search.get("offsets"))
+        for slack in (0x840, 0x83, 0):
+            nm = dict(jp_landing_arena=(0x20000, 0x30000+slack),
+                      hp_second=(0x20000, 0x30000), buffer=(0x40000, 0x50000))
+            _, layouts = TokenInputs.landings(request, nm)
+            self.assertEqual([pair[1][0] for _, pair in layouts],
+                             list(range(0x20000, 0x20000+slack+1, 64)))
+
     def test_default_sizes_guest_before_final_solve(self):
         with patch.dict(entry.os.environ, {}, clear=True), \
              patch.object(entry.sys, "argv", ["planner_build.py", "--output", "/sdk/example"]), \
@@ -81,7 +93,17 @@ class DevelopmentTest(unittest.TestCase):
             command = invoke.call_args.args[0]
             self.assertIn("solve-link", command)
             self.assertIn(f"T64_SEED={entry.DEFAULT}", command)
+            self.assertIn("T64_ROUTE_CPU=paired", command)
+            self.assertIn("T64_HEAD_STRIP=auto", command)
             self.assertIn("T64_OUTPUT=/sdk/example", command)
+
+    def test_router_override_and_diagnostic_are_not_automatically_paired(self):
+        for args in (["--route-cpu", "stock"], ["--controller-costs"], ["--no-observe"]):
+            with patch.dict(entry.os.environ, {}, clear=True), \
+                 patch.object(entry.sys, "argv", ["planner_build.py", *args]), \
+                 patch.object(entry.subprocess, "call", return_value=0) as invoke:
+                self.assertEqual(entry.main(), 0)
+                self.assertNotIn("T64_ROUTE_CPU=paired", invoke.call_args.args[0])
 
     def test_explicit_plan_links_once(self):
         with patch.dict(entry.os.environ, {"T64_PLAN": str(entry.DEFAULT)}), \
