@@ -136,6 +136,103 @@ class TestChildLikelihood(unittest.TestCase):
         with patch.object(self.args, "reply_arm", "short"), self.assertRaises(ValueError):
             likelihood.child_path(self.args)
 
+    def span_parent(self, branch):
+        self.args.step = reply.SPAN_STEP
+        self.args.branch = branch
+        self.args.checkpoint = Path(f"parent/{branch}/step-013824.pt")
+        self.args.reply_arm = "matched-qa2"
+        rev, pin, expected = reply.SPAN_PARENTS[branch]
+        self.parent_state.update(step=self.args.step, revision=rev, source_sha256=pin,
+                                 recipe=dict(self.parent_state["recipe"], **expected))
+
+    def test_13824_likelihood_checks_both_branch_pins(self):
+        for branch in ("span128", "span2048"):
+            with self.subTest(branch=branch):
+                self.span_parent(branch)
+                child = self.child_state()
+                with patch.object(likelihood, "check_mix_parent", wraps=reply.check_mix_parent) as check:
+                    self.assertEqual(self.invoke(self.parent_state, child)["parent"]["branch"], branch)
+                    check.assert_called_once_with(self.parent_state, 13824)
+                with self.assertRaisesRegex(ValueError, "Unexpected 13824"):
+                    self.invoke(dict(self.parent_state, source_sha256="bad"), child)
+                for key, value in (("source_mix", "wiki8"), ("train_span", 512), ("length", 128),
+                                   ("parent_branch", "steady"), ("study", "t1.mix.control"), ("branch", None)):
+                    bad = dict(self.parent_state, recipe=dict(self.parent_state["recipe"], **{key: value}))
+                    with self.subTest(key=key), self.assertRaisesRegex(ValueError, "Unexpected 13824"):
+                        reply.check_mix_parent(bad, 13824)
+        for selection in (None, "span128"):
+            with patch.object(self.args, "branch", selection), self.assertRaisesRegex(ValueError, "branch|endpoint"):
+                self.invoke(self.parent_state, self.child_state())
+        self.args.reply_arm = reply.PROMPT25_ARM
+        with self.assertRaisesRegex(ValueError, "matched QA2"):
+            likelihood.child_path(self.args)
+        self.args.reply_arm = "matched-qa2"
+        self.args.reply_input_pin = "a" * 64
+        with self.assertRaisesRegex(ValueError, "exact reply input pin"):
+            likelihood.child_path(self.args)
+        self.args.child = None
+        self.args.reply_arm = self.args.reply_input = self.args.reply_input_pin = None
+        self.assertEqual(self.invoke(self.parent_state)["branch"], "span2048")
+
+    def test_13824_reply_entry_requires_and_matches_selected_branch(self):
+        self.span_parent("span128")
+        argv = ["t1_arc_free", "--step", "13824", "--fit", "matched-qa2", "--chat", "chat",
+                "--reply-input", CHAT_PLAN, "--reply-input-pin", reply.CHAT_ARC_PAIRING,
+                "--engine", "engine", "--native", "native", "--tokenizer", "tokenizer",
+                "--checkpoint", "parent.pt", "--panel", "panel", "--trainer", "trainer",
+                "--qa", "qa", "--preflight"]
+        self.model.eval = Mock(return_value=self.model)
+        with (patch.object(reply, "source", return_value=self.engine),
+              patch.object(reply, "checked", return_value=b"fake"),
+              patch.object(reply, "Tokenizer", SimpleNamespace(from_str=lambda _: self.tok)),
+              patch.object(reply.torch, "load", return_value=self.parent_state),
+              patch.object(reply, "adapt") as adapt):
+            with patch.object(sys, "argv", argv), patch.object(sys, "stderr") as error:
+                with self.assertRaises(SystemExit):
+                    reply.main()
+                self.assertIn("requires --branch", "".join(c.args[0] for c in error.write.call_args_list))
+            with patch.object(sys, "argv", argv + ["--branch", "span2048"]):
+                with self.assertRaisesRegex(ValueError, "differs from --branch"):
+                    reply.main()
+            with patch.object(sys, "argv", argv + ["--branch", "span128"]):
+                reply.main()
+            adapt.assert_called_once()
+
+    def test_13824_child_uses_only_selected_broad64_comparator(self):
+        self.span_parent("span2048")
+        self.args.base, self.args.broad, self.args.output = map(Path, ("base", "broad", "output"))
+        self.args.preflight = False
+        pin = reply.SPAN_BROAD["span2048"]
+        checkpoint = {key: self.parent_state[key] for key in ("step", "revision", "source_sha256")}
+        broad = dict(checkpoint=checkpoint, records=[], policy={})
+        base = SimpleNamespace(PROMPTS="panel-pin", generate=Mock(return_value=[]))
+        with (patch.object(reply, "source", return_value=base),
+              patch.object(reply, "checked", return_value=json.dumps(broad).encode()) as checked,
+              patch.object(reply, "load_child", return_value={}) as load_child,
+              patch.object(reply, "free", return_value={"counts": {}}),
+              patch.object(reply, "write_report"),
+              patch.object(reply.Path, "mkdir"), patch.object(reply.Path, "open"),
+              patch.object(reply.json, "dump") as dump):
+            reply.child_eval(self.args, self.parent_state, {}, None, [], [], [], self.tok)
+            checked.assert_called_once_with(self.args.broad, pin)
+            self.assertEqual(dump.call_args.args[0]["comparator_zhash"], pin)
+            checked.return_value = json.dumps(dict(broad, checkpoint=dict(checkpoint, revision="bad"))).encode()
+            load_child.reset_mock()
+            with self.assertRaisesRegex(ValueError, "control and checkpoint differ"):
+                reply.child_eval(self.args, self.parent_state, {}, None, [], [], [], self.tok)
+            load_child.assert_not_called()
+            checked.reset_mock()
+            checked.side_effect = ValueError("Unexpected input at broad")
+            with self.assertRaisesRegex(ValueError, "Unexpected input at broad"):
+                reply.child_eval(self.args, self.parent_state, {}, None, [], [], [], self.tok)
+            checked.assert_called_once_with(self.args.broad, pin)
+            self.span_parent("span128")
+            with patch.dict(reply.SPAN_BROAD, clear=True):
+                checked.reset_mock()
+                with self.assertRaisesRegex(ValueError, "No pinned Broad64 comparator"):
+                    reply.child_eval(self.args, self.parent_state, {}, None, [], [], [], self.tok)
+                checked.assert_not_called()
+
     def test_clean_child_stock_binding(self):
         self.args.reply_arm = reply.CLEAN_ARM
         self.args.reply_input = reply.CLEAN_PLAN

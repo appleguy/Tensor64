@@ -63,19 +63,40 @@ MIX_PARENTS = {
             "a0d79963508ac42bf53905c33bdddb23bc6bb2f2c60fb66d99970ee6abe5efc5",
             dict(branch="span2048", parent_branch="control", train_span=2048)),
 }
+SPAN_STEP = 13824
+SPAN_PARENTS = {
+    "span128": ("4ded1afbee3e9c6a31838365d9f85f802f0da7fd",
+                "864ef411f0b0a7dce3b2a02e726d4e68abb26b8051950de699866ae288112b2b",
+                dict(study="t1.mix.span128", branch="span128", parent_branch="control",
+                     source_mix="compass", train_span=128, length=2048)),
+    "span2048": ("deb77ba48c476531c2b480e56ef396fbf714303a",
+                 "875fd111851e6f04e40d5c2e6a96e279aacea3fe3ac7f397d4c7f39a0adc0039",
+                 dict(study="t1.mix.span2048", branch="span2048", parent_branch="control",
+                      source_mix="compass", train_span=2048, length=2048)),
+}
+SPAN_BROAD = {
+    "span2048": "88950043ae9c6adc53e2acae5803228badafadec9df8273b6fdc6581458fdbeb",
+}
 
 
 def check_mix_parent(state, step):
-    revision, source_pin, branch = MIX_PARENTS[step]
-    expected = dict(study="t1.mix." + branch["branch"], **branch)
+    recipe = state["recipe"]
+    if step == SPAN_STEP:
+        branch = recipe.get("branch")
+        if branch not in SPAN_PARENTS:
+            raise ValueError(f"Unexpected {step} parent branch {branch!r}")
+        revision, source_pin, expected = SPAN_PARENTS[branch]
+    else:
+        revision, source_pin, metadata = MIX_PARENTS[step]
+        expected = dict(study="t1.mix." + metadata["branch"], **metadata)
     if (state["step"] != step or state["revision"] != revision or state["source_sha256"] != source_pin
-            or any(state["recipe"].get(k) != v for k, v in expected.items())):
-        raise ValueError(f"Unexpected {step} {branch['branch']} parent")
+            or any(recipe.get(k) != v for k, v in expected.items())):
+        raise ValueError(f"Unexpected {step} {expected['branch']} parent")
 
 
 def paired_endpoint(step, arm, pairing):
     return ((step == 12288 and arm in REPLY_PLANS) or
-            (step == 15872 and arm == "matched-qa2" and pairing == CHAT_ARC_PAIRING))
+            (step in (SPAN_STEP, 15872) and arm == "matched-qa2" and pairing == CHAT_ARC_PAIRING))
 
 
 def checked(path, expected):
@@ -155,7 +176,8 @@ def check_reply_input(arm, plan, pair_pin, clean_pin, *, quarter_pin=None, scori
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--step", type=int, choices=CONTROL, required=True)
+    cli.add_argument("--step", type=int, choices=(*CONTROL, SPAN_STEP), required=True)
+    cli.add_argument("--branch", choices=SPAN_PARENTS, help="Parent branch for step 13824")
     cli.add_argument("--fanout", type=int, choices=(2, 3, 4), default=4)
     cli.add_argument("--profile", choices=("early4", "late4"))
     study = cli.add_mutually_exclusive_group()
@@ -186,6 +208,8 @@ def main():
     mode.add_argument("--output", type=Path)
     mode.add_argument("--preflight", action="store_true")
     args = cli.parse_args()
+    if (args.step == SPAN_STEP) != (args.branch is not None):
+        cli.error("Step 13824 requires --branch. Other steps do not accept --branch.")
     if args.profile and (args.fanout != 3 or args.fit not in ("short", "short-kd")):
         cli.error("Layer profiles use the mean-three short recipe")
     if args.fanout != 4 and (args.step != 12288 or args.fit not in ("short", "short-kd")):
@@ -194,7 +218,8 @@ def main():
         cli.error("--compact requires --codec, --ggml, --broad and --base")
     if args.adapted and not args.everyday:
         cli.error("--adapted requires --everyday")
-    if (args.fit or args.child or args.adapted) and args.step != 6144 and args.step not in MIX_PARENTS:
+    mix_parent = args.step in MIX_PARENTS or args.step == SPAN_STEP
+    if (args.fit or args.child or args.adapted) and args.step != 6144 and not mix_parent:
         cli.error("Reply comparison requires a supported parent")
     paired_arm = args.fit if args.fit in REPLY_PLANS else args.reply_arm
     if args.reply_arm and not (args.child or args.adapted):
@@ -210,8 +235,9 @@ def main():
         cli.error("--clean is required only for clean-selection fits")
     if bool(args.quarter) != (args.fit in QUARTER_STREAM_ARMS):
         cli.error("--quarter is required only for QA2 quarter or eighth fits")
-    if (paired_arm or args.step == 15872) and not paired_endpoint(args.step, paired_arm, args.reply_input_pin):
-        cli.error("Use the 12288 paired parent or the 15872 matched-qa2 arm with the original pairing")
+    if (paired_arm or args.step in (SPAN_STEP, 15872)) and not paired_endpoint(
+            args.step, paired_arm, args.reply_input_pin):
+        cli.error("Use the 12288 paired parent or the 13824/15872 matched-qa2 arm with the original pairing")
     if args.step == 12288 and args.fit not in (None, "short", "short-kd", "uniform", "uniform-kd", *REPLY_PLANS):
         cli.error("The 12288 comparison supports short, uniform and paired chat arms")
     if args.fit in ("uniform", "uniform-kd") and args.step != 12288:
@@ -225,8 +251,10 @@ def main():
     tok = Tokenizer.from_str(checked(args.tokenizer, PYRA).decode())
     state = torch.load(args.checkpoint, map_location="cpu", mmap=True, weights_only=True)
     recipe = state["recipe"]
-    if args.step in MIX_PARENTS:
+    if mix_parent:
         check_mix_parent(state, args.step)
+        if args.step == SPAN_STEP and recipe["branch"] != args.branch:
+            raise ValueError(f"Checkpoint branch {recipe['branch']} differs from --branch {args.branch}")
     elif recipe["study"] != "t1.pretraining.compass":
         raise ValueError("Wrong T1 pretraining study")
     if (state["step"] != args.step
@@ -789,11 +817,17 @@ def load_child(args, state, lm, report, path):
 
 
 def child_eval(args, state, report, lm, rows, prompts, ids, tok):
+    if args.step == SPAN_STEP:
+        comparator_pin = SPAN_BROAD.get(args.branch)
+        if comparator_pin is None:
+            raise ValueError(f"No pinned Broad64 comparator for {args.step} {args.branch}")
+    else:
+        comparator_pin = CONTROL[args.step]
     base = source(args.base, "broad64", "274a763b650d46c50762f13b03b5cd6421bc716a6d3e3ce47856be0ea493b9d5")
-    original = json.loads(checked(args.broad, CONTROL[args.step]))
-    if args.step in MIX_PARENTS:
-        assert all(original["checkpoint"][k] == state[v] for k, v in
-                   (("step", "step"), ("revision", "revision"), ("source_sha256", "source_sha256")))
+    original = json.loads(checked(args.broad, comparator_pin))
+    if args.step in MIX_PARENTS or args.step == SPAN_STEP:
+        if any(original["checkpoint"].get(key) != state[key] for key in ("step", "revision", "source_sha256")):
+            raise ValueError("Broad64 control and checkpoint differ")
     else:
         assert original["checkpoint"] == base.checkpoint_identity(state)
     recipe = load_child(args, state, lm, report, args.child)
@@ -809,7 +843,7 @@ def child_eval(args, state, report, lm, rows, prompts, ids, tok):
     records = base.generate(tok, broad, predict)
     out = dict(checkpoint=original["checkpoint"], panel_sha256=base.PROMPTS, tokenizer_sha256=PYRA,
                precision="bf16", generated=len(records), context=128, records=records,
-               policy=original["policy"], comparator_zhash=CONTROL[args.step], adaptation=recipe)
+               policy=original["policy"], comparator_zhash=comparator_pin, adaptation=recipe)
     args.output.mkdir(exist_ok=True)
     with (args.output / "broad64.json").open("x") as f:
         json.dump(out, f, allow_nan=False)
