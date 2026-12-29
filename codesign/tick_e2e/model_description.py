@@ -15,9 +15,12 @@ class Packet:
 
 
 def check_model(doc):
+    dense = doc.get("routing") == "dense"
     if (doc["schema"] != "tick-model-v1" or
-            not all(type(doc[k]) is int and doc[k] > 0 for k in ("layers", "experts", "top_k")) or
-            doc["top_k"] > doc["experts"] or
+            type(doc["layers"]) is not int or doc["layers"] <= 0 or
+            not all(type(doc[k]) is int for k in ("experts", "top_k")) or
+            (dense and (doc["top_k"] or doc["experts"])) or
+            (not dense and not 0 < doc["top_k"] <= doc["experts"]) or
             not all(isinstance(doc[k], str) and doc[k] for k in ("image", "architecture"))):
         raise ValueError("invalid model identity or dimensions")
 
