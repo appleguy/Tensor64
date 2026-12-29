@@ -2,6 +2,7 @@
 import unittest
 
 from linked_pages_v8 import IMAGES, Q4_ROLES, dmem, replay
+from linked_page_trace import check, decode_epochs
 
 
 class LinkedPages(unittest.TestCase):
@@ -26,14 +27,7 @@ class LinkedPages(unittest.TestCase):
                 self.assertEqual(row["id"], "q4s" if mask & (1 << bit) else "q4")
 
     def test_full_decode_geometry(self):
-        epochs = []
-        for layer in range(12):
-            epochs.extend([[(role, n)] for role,n in (("q",12), ("k",4), ("v",4), ("o",12))])
-            down = "down_q6" if layer in (0,3,6,9,10,11) else "down_q4"
-            for _ in range(4):
-                epochs.extend([[("gate",1), ("up",1)]*8, [(down,12)]])
-        epochs.append([("head",308)])
-        result = replay(epochs, 63)
+        result = replay(decode_epochs(), 63)
         self.assertEqual(len(result["drains"]), 145)
         self.assertEqual([p["id"] for p in result["pages"]], list(IMAGES))
         visits = result["visits"]
@@ -44,6 +38,23 @@ class LinkedPages(unittest.TestCase):
         self.assertEqual(sum(v["op"] == "scan" for v in visits), 39)
         self.assertEqual(visits[-1]["op"], "scan")
         self.assertFalse(visits[-1]["load"])
+
+    def test_ares_join_and_order(self):
+        doc = replay([[("q",2)]], 1)
+        symbols = dict(tb_pk_q4s_start=(0x80001000,0), tb_pk_q4s_end=(0x80001340,0),
+                       q4_constants=(0x80002000,16))
+        rows = ["dma_start,0,0,1000,1000,340,0,0",
+                "dma_complete,1,0,340,1340,340,0,0",
+                "dma_start,2,0,fa0,2000,10,0,0",
+                "dma_complete,3,0,fb0,2010,10,0,0",
+                "rsp_enter,4,00000000,0,0,0,0,0",
+                "rsp_enter,5,00000000,0,0,0,0,0"]
+        self.assertEqual(check(doc,symbols,rows), dict(imem=1, constants=1, entry=2))
+        for bad in (rows[:1], rows[:3]+rows[4:], rows[:-1], rows+rows[-1:],
+                    rows[:-1]+[rows[-1].replace("00000000","00000020")],
+                    rows[2:4]+rows[:2]+rows[4:]):
+            with self.assertRaises(ValueError):
+                check(doc,symbols,bad)
 
     def test_head_begin_always_uploads(self):
         rows = replay([[("head",308)], [("head",308)]], 0)["visits"]
