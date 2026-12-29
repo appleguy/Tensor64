@@ -79,6 +79,23 @@ class Lifecycle:
             raise ValueError("backing allocation overlap")
         return cls(identity, sector, scratch, files, doc["display"])
 
+    def video_accounting(self):
+        """Describe asynchronous scanout for this adapter's verified display mode."""
+        mode = self.display
+        frame_bytes = mode["width"] * mode["height"] * mode["bits"] // 8
+        return dict(
+            **mode,
+            enabled=True,
+            active_from="lifecycle.display_init",
+            active_through="terminal",
+            shared_resource="rdram",
+            framebuffer_bytes=frame_bytes * mode["buffers"],
+            nominal_scanout_bytes_per_frame=frame_bytes,
+            scanout_origin=None,
+            bus_bytes=None,
+            service_ticks=None,
+        )
+
     def events(self):
         from codesign.tick_e2e.model_description import GRAPH_BOUNDARY, GRAPH_ENTRY
 

@@ -136,6 +136,21 @@ class DevelopmentTest(unittest.TestCase):
         self.docs[0]['selection']['index'] = -1
         self.assertRaisesRegex(ValueError, 'feasible', entry.reconcile, *self.docs)
 
+    def test_display_scanout_accounting_in_bundle_receipt(self):
+        summary, _ = entry.options(entry.DEFAULT)
+        video = summary["video"]
+        self.assertTrue(video["enabled"])
+        self.assertEqual(video["active_from"], "lifecycle.display_init")
+        self.assertEqual(video["active_through"], "terminal")
+        self.assertEqual(video["shared_resource"], "rdram")
+        self.assertEqual((video["width"], video["height"], video["bits"], video["buffers"]),
+                         (320, 128, 16, 1))
+        self.assertEqual(video["framebuffer_bytes"], 81920)
+        self.assertEqual(video["nominal_scanout_bytes_per_frame"], 81920)
+        self.assertIsNone(video["scanout_origin"])
+        self.assertIsNone(video["bus_bytes"])
+        self.assertIsNone(video["service_ticks"])
+
     def test_native_file_identity(self):
         from types import SimpleNamespace
         import joint_lifecycle

@@ -48,6 +48,7 @@ class Program:
     uses: tuple
     compute: tuple = ()
     drains: tuple = ()  # (request ordinal before which to invalidate, window)
+    payloads: tuple = ()  # immutable invocation data parallel to uses, even on hits
 
 
 def catalog(program):
@@ -77,11 +78,14 @@ def page_actions(program, resident_pages=()):
     if any(not 0<=i<=len(program.uses) or w not in {x.name for x in program.windows}
            for i,w in program.drains):
         raise ValueError("invalid program drain")
+    if program.payloads and len(program.payloads) != len(program.uses):
+        raise ValueError("missing request payloads")
     for i,sequence in enumerate(program.uses):
         for ordinal,window in program.drains:
             if ordinal==i:
                 resident.pop(window,None)
-        for name in sequence:
+        payloads = program.payloads[i] if program.payloads else (None,) * len(sequence)
+        for name, payload in zip(sequence, payloads, strict=True):
             p = pages[name]
             load = resident.get(p.window)!=name
             if load and name not in costs:
@@ -89,7 +93,15 @@ def page_actions(program, resident_pages=()):
                 cost = ip.predict_exposed_stall({name:p.size},program.windows,[req])
                 costs[name] = ceil(cost.exposed_ticks)
             resident[p.window] = name
-            rows.append(dict(request=i,id=name,load=load,ticks=costs[name] if load else 0))
+            row = dict(request=i,id=name,load=load,ticks=costs[name] if load else 0)
+            if payload is not None:
+                key, spans, inputs = payload
+                if key != name:
+                    raise ValueError("payload belongs to another page")
+                row["dmem"] = dict(spans)
+                if inputs:
+                    row["payload_dma"] = inputs
+            rows.append(row)
     return rows
 
 

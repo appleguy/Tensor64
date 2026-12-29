@@ -283,7 +283,8 @@ def options(bundle, *, config=None, route_cpu=None):
         life = joint_lifecycle.select(paths['lifecycle'], model_description=paths['model-description'],
                                       whole_schedule=paths['whole-schedule'],
                                       mixed_issue_plan=paths['mixed-issue-plan'])
-        summary.update(lifecycle_events=len(life.events()['events']), scratch=life.scratch)
+        summary.update(lifecycle_events=len(life.events()['events']), scratch=life.scratch,
+                       video=life.video_accounting())
         required.add('lifecycle')
     policy = json.loads(paths['placement'].read_text())
     if 'placement-policy' in paths or 'placement_rule' in policy:

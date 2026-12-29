@@ -4,7 +4,7 @@ from collections import Counter
 import sys,json
 import linked_pages_v8 as lp
 import joint_strip_v8 as js
-from codesign.tick_e2e.joint_programs import choose_program
+from codesign.tick_e2e.joint_programs import Invocation, choose_program
 from ring_pi_link import Symbols
 from horizon_v6 import v,put
 
@@ -37,9 +37,9 @@ def select(ordered,prices,addresses,penalty,phase=2):
             width=js.ROLES[role][0]
             calls=[]
             for image,arm in [('q4','stock'),('q4s','strip')]:
-                lp.dmem(image,width)
+                call=Invocation(image,lp.dmem(image,width))
                 ticks=prices[arm][phase,role,width].estimate(1)
-                calls.append(((image,),ticks+(penalty if arm=='strip' else 0)))
+                calls.append(((call,),ticks+(penalty if arm=='strip' else 0)))
             choices.append(tuple(calls))
         program=choose_program('six',windows,pages,choices,prepaid=True)
         for (role,_),(image,),amount in zip(rows,program.uses,program.compute,strict=True):
