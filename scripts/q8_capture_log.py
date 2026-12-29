@@ -393,9 +393,15 @@ JOINT_ATTENTION_TAGS = {
     "tinybrain-joint-attention-serial": "TBJQ",
 }
 
+TIMED_JOINT_PAGES_TAGS = {
+    "tinybrain-pages-control": "TBW2",
+    "tinybrain-pages-overlap": "TBY2",
+}
+
 JOINT_PAGES_TAGS = {
     "tinybrain-joint-pages-control": "TBJW",
     "tinybrain-joint-pages-early": "TBJY",
+    **TIMED_JOINT_PAGES_TAGS,
 }
 
 STAGED_SERIES_TAGS = {
@@ -771,7 +777,11 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             if joint_pages:
                 validate = _validator("tinybrain_joint_pages_log",
                                       "tinybrain_staged_native/joint_pages_receipt.py")
-                return validate(relevant, physical=physical, active=JOINT_PAGES_TAGS[fixture] == "TBJY")
+                timed = fixture in TIMED_JOINT_PAGES_TAGS
+                active = JOINT_PAGES_TAGS[fixture] in ("TBJY", "TBY2")
+                if timed:
+                    return validate(relevant, physical=physical, active=active, timed=True)
+                return validate(relevant, physical=physical, active=active)
             return validate(relevant, physical=physical, active=JOINT_ATTENTION_TAGS[fixture] == "TBJA")
         if joint_homes:
             validate = _validator("tinybrain_joint_homes_log",
