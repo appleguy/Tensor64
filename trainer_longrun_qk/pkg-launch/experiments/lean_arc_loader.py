@@ -168,9 +168,11 @@ def late_identity(job, checkpoint, state, compact, lean, scorer, ref, reference)
     return cfg, dict(identity, parent_result=parent_sha, reply_updates=expected["updates"])
 
 
-def load(job, device="cuda:0"):
+def load(job, device="cuda:0", *, uniform_parent=False):
     """Return the native eval model and checkpoint identity; no forward pass."""
     job = int(job)
+    if uniform_parent and job != 1181:
+        raise ValueError("uniform_parent is only supported for job 1181")
     wrx = job in WRX_JOBS
     late = job == 1194 or job in LATE_REPLIES
     step = 32768 if late else 16384
@@ -191,7 +193,7 @@ def load(job, device="cuda:0"):
     else:
         arm, checkpoint, parent, reply_fd = CHECKPOINTS[job]
         is_reply = reply_fd is not None
-    compact, lean, scorer, ref = sources(True) if late or uniform else sources()
+    compact, lean, scorer, ref = sources(True) if late or uniform or uniform_parent else sources()
     reference = reference_receipt(wrx, lean.CONTINUATION)
     state = torch.load(checkpoint, map_location="cpu", weights_only=True, mmap=True)
     if late or uniform:
@@ -207,6 +209,8 @@ def load(job, device="cuda:0"):
             args.reply_trainer = SimpleNamespace(read_bytes=lambda: reply_source(reply_fd))
             cfg, identity, _ = compact.reply_endpoint(args, lean, scorer, ref, state, reference)
         else:
+            if uniform_parent:
+                checked(checkpoint.with_name("result.json").read_bytes(), GROUPED_PARENT_SHA)
             cfg, identity, _ = compact.endpoint(args, lean, scorer, None, ref, state, reference)
     with torch.device("cpu"):
         net = scorer.model_for_scoring(ref, cfg, False)
