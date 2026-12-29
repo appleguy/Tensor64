@@ -22,6 +22,8 @@ ROMS = {
     "staged-mixed-all": "548c9e7adf79a03e883c30e91a6f9486bd147c3dba862c9360fa076d1c74834f",
     "staged-route": "564e4307849079b7743110be4fa4488d7c816c4f45d5c80b66c3b3b98661259a",
     "staged-three": "aef3f1459a99d216011c4fe7f482dc523970deb110647064c5c7e91e5c628cbc",
+    "staged-resident": "ae355b7750d3aa707798bd586c02226a70c841a28c26be41296984d5c83e34da",
+    "staged-resident-attention": "d9513b8bd093a6ff98d4c1a8a3855787073da58a2be10b4f43f4b5cbf6ab0e3f",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
     "staged-share": "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083",
     "staged-use": "c4b75d9e71b5ac73522a98a728ace425b5741a810334cf48fb497f4a1b9a3b57",
@@ -174,8 +176,7 @@ def staged_trace(name="staged-mixed-trace"):
     return result
 
 
-def staged_three():
-    name = "staged-three"
+def staged_three(name="staged-three"):
     c = capture(name)
     result = c["result"]
     ids = result["ids"]
@@ -187,10 +188,13 @@ def staged_three():
     steps = []
     for i, phase in enumerate(decode, 1):
         costs = operator_costs(phase)
+        pi_bytes = phase["sectors"]*512
         step = dict(input=phase["input"], output=phase["output"],
-                    wall_s=phase["ticks"]/HZ, sd_bytes=phase["sectors"]*512,
-                    pi_bytes=phase["sectors"]*512, transactions=phase["calls"],
+                    wall_s=phase["ticks"]/HZ, sd_bytes=phase.get("sd_bytes", pi_bytes),
+                    pi_bytes=pi_bytes, transactions=phase["calls"],
                     copy_bytes=phase["bytes"], **costs)
+        if "sd_calls" in phase:
+            step.update(sd_calls=phase["sd_calls"], pi_calls=phase["calls"])
         steps.append(step)
         metrics.update({f"step{i}_{k}": v for k, v in step.items()})
     if steps:
@@ -1156,6 +1160,8 @@ if __name__ == "__main__":
                 "staged-mixed-all": lambda: staged_trace("staged-mixed-all"),
                 "staged-route": lambda: staged_trace("staged-route"),
                 "staged-three": staged_three,
+                "staged-resident": lambda: staged_three("staged-resident"),
+                "staged-resident-attention": lambda: staged_three("staged-resident-attention"),
                 "staged-gate": staged_gate,
                 "staged-share": lambda: staged_list("staged-share"),
                 "staged-use": lambda: staged_list("staged-use"),
