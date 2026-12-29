@@ -475,6 +475,8 @@ def terminals(fixture):
             *(f"{end},steps={steps},stop=1,{suffix}" for steps in range(cap + 1)),
             f"{end},steps={cap},stop=0,{suffix}",
         )
+    if fixture == "tinybrain-expert-roll":
+        return ("TBW4,END,runs=2,words=10240,bad=0,drain=1,release=1",)
     if fixture == "tinybrain-staging":
         return tinybrain_staging_log.TERMINALS
     if fixture == "tinybrain-stage-fast":
@@ -670,13 +672,17 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     lines = text.splitlines()
     relevant_prefixes = (
         PREFIXES + ("TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,", "TBLW,", "TBLP,",
-                    "TBLQ,", "TBLU,", "TBLV,", "TBNV,", "TBND,", "TBMG,", "TBMD,", "TBMT,", "TBMH,", "TBMA,", "TBJR,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,")
+                    "TBW4,", "TBLQ,", "TBLU,", "TBLV,", "TBNV,", "TBND,", "TBMG,", "TBMD,", "TBMT,", "TBMH,", "TBMA,", "TBJR,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,")
         + tuple(tag + "," for tag in STAGED_SERIES_TAGS.values())
     )
     relevant = [line for line in lines if line.startswith(relevant_prefixes)]
     if fixture in CHECKPOINTS:
         _, module, source = CHECKPOINTS[fixture]
         return _validator(module, "v6_grouped_checkpoint/" + source)(relevant, physical=physical)
+    if fixture == "tinybrain-expert-roll":
+        validate = _validator("tinybrain_expert_list_log",
+                              "tinybrain_staged_native/expert_list_receipt.py")
+        return validate(relevant, physical=physical, roll=True)
     if fixture == "tinybrain-pi-tight":
         validate = _validator("tinybrain_pi_tight_log", "tinybrain_pi_tight/check_receipt.py")
         return validate(relevant, physical=physical)
