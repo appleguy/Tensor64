@@ -160,7 +160,10 @@ def candidate(wave, keep, incoming, fixed, ahead, *, choices=None):
                             evictions, groups, decision, wave.policy, wave.grants, wave.carry)
 
 
-def plan(wave, budget=jr.Budget(), *, refine=True):
+def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
+    if exchange is not None:
+        from .joint_exchange import price_exchange
+        return price_exchange(wave, exchange, budget, refine)
     if (not wave.requests or len(wave.requests)>65535 or
             len({r.band.id for r in wave.requests}) != len(wave.requests) or
             any(r.space != "cart" or not r.ready_event or not r.lease for r in wave.carry)

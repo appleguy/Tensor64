@@ -64,7 +64,7 @@ static bool v8c_ahead_poll(struct v8_image_c *c) { (void)c; assert(false); retur
                        stubs+ready+adapter+fixture+head+output+main)
 
 
-def emitted_sd(native, feed, phases=4, *, fault=True):
+def emitted_sd(native, feed, phases=4, *, fault=True, instrument=None):
     mock = ahead.mock_source(native)
     # Keep the actual delayed command/status mock. The comparison below
     # records complete request keys instead of the earlier AHEAD pair probe.
@@ -148,8 +148,9 @@ static bool allowed(unsigned n) { return n>0; }
 static uint32_t get_ticks(void) { return ticks; }
 """
     lookup=build.EXTRA["v8_lookup_generated.h"]
-    return compile_run("#define MULTI\n"+mock+'\n#undef ctx\n#include "v8_live_bind.h"\n'+lookup+
-                       feed+extras+wrapper+ready+runtime+body,v8=True)
+    source = ("#define MULTI\n"+mock+'\n#undef ctx\n#include "v8_live_bind.h"\n'+lookup+
+                       feed+extras+wrapper+ready+runtime+body)
+    return compile_run(instrument(source) if instrument else source, v8=True)
 
 
 def generic_cases(abi,cases):

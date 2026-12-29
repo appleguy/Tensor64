@@ -47,19 +47,19 @@ def pages_from(doc, admitted):
     return tuple(selected)
 
 
-def load(path, grants):
+def load(path, grants, *, bank=BANK_BASE, existing=EXISTING):
     doc = json.loads(path.read_text())
     if doc.get("schema") != "tick-homes-v1" or doc.get("actions") != {1:"jg_head_one",2:"jg_head_two"}[grants]:
         raise ValueError("home plan does not match the linked action table")
     home, = doc["homes"]
     if (home["id"], home["space"], home["existing"], home["size"]) != (
-        "pk_timeout_ticks", "rdram", EXISTING, 4
+        "pk_timeout_ticks", "rdram", existing, 4
     ):
         raise ValueError("unsupported RDRAM home")
     address = home["address"]
-    if type(address) is not int or not BANK_BASE <= address < BANK_BASE + BANK_BYTES or address % CACHE_LINE:
+    if type(address) is not int or not bank <= address < bank + BANK_BYTES or address % CACHE_LINE:
         raise ValueError("timeout word needs a whole reserved cache line")
-    return address - BANK_BASE, pages_from(doc, V8_PAGES)
+    return address - bank, pages_from(doc, V8_PAGES)
 
 
 def page_c(pages):
@@ -138,7 +138,7 @@ void jh_timeout_init(void)
                 "!transfer(addr, tb_pk_head_start, high, false)")
 
 
-def verify_link(nm, placement):
+def verify_link(nm, placement, *, bank=BANK_BASE, existing=EXISTING):
     syms, spans = {}, []
     for line in nm.splitlines():
         cols = line.split()
@@ -148,13 +148,15 @@ def verify_link(nm, placement):
                 spans.append((int(cols[0],16), int(cols[1],16), cols[-1]))
     offset, pages = placement
     if (syms["jh_timeout_bank"], syms["pk_timeout_ticks"], syms["jh_timeout_end"]) != (
-        BANK_BASE, BANK_BASE + offset, BANK_BASE + BANK_BYTES
+        bank, bank + offset, bank + BANK_BYTES
     ):
         raise ValueError("linked timeout bank differs from the solver choice")
+    if syms["__boot_consoletype"] != existing:
+        raise ValueError("linked SDK timeout source differs from the plan")
     if not -32768 <= syms["pk_timeout_ticks"] - syms["_gp"] <= 32767:
         raise ValueError("timeout word is outside the GP-relative ABI window")
-    if any(name != "pk_timeout_ticks" and size and addr < BANK_BASE + BANK_BYTES
-           and BANK_BASE < addr + size for addr, size, name in spans):
+    if any(name != "pk_timeout_ticks" and size and addr < bank + BANK_BYTES
+           and bank < addr + size for addr, size, name in spans):
         raise ValueError("a linked object overlaps the reserved timeout bank")
     for p in pages:
         start, end = (syms[name] for name in (p.backing, p.backing.removesuffix("_start") + "_end"))

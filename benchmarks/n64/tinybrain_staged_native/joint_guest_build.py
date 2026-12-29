@@ -98,6 +98,8 @@ def options(parser):
     parser.add_argument("--placement", type=Path)
     parser.add_argument("--placement-policy", type=Path)
     parser.add_argument("--homes", type=Path)
+    parser.add_argument("--carry-policy", type=Path)
+    parser.add_argument("--carry-actions", type=Path)
 
 
 def main():
@@ -114,16 +116,31 @@ def main():
             from joint_placement_v8 import TARGET as target
         if args.homes:
             import joint_homes_v8 as homes
-            plan = homes.load(args.homes, args.head_grants)
+            context = {}
+            if args.carry_policy:
+                from joint_carry_v8 import homes_context
+                context = homes_context(args.homes)
+            plan = homes.load(args.homes, args.head_grants, **context)
             base = adapt
             def adapt(unit, data):
                 return homes.apply(unit, base(unit, data), plan)
             target = homes.TARGET
+        if bool(args.carry_policy)!=bool(args.carry_actions):
+            parser.error("carry-policy and carry-actions must be supplied together")
+        if args.carry_policy:
+            if not args.placement:
+                parser.error("carry-policy requires checked placement")
+            from joint_carry_v8 import TARGET as target, apply, load
+            policy = load(args.carry_policy, args.carry_actions)
+            base_carry = adapt
+            def adapt(unit, data):
+                emitted = base_carry(unit, data)
+                return apply(emitted, policy) if unit.name == "native.c" else emitted
         build.MAC, build.NAME = str(args.output), target
         build.build(mixed=True, adapt=adapt)
         if args.homes:
             nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
-            homes.verify_link(nm, plan)
+            homes.verify_link(nm, plan, **context)
     except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"joint guest: {error}")
 
