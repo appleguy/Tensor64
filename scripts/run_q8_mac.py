@@ -102,6 +102,7 @@ SOURCES = {
     "tinybrain_staged_resident_log": "benchmarks/n64/tinybrain_staged_native/resident_receipt.py",
     "tinybrain_staged_resident_attention_log": "benchmarks/n64/tinybrain_staged_native/resident_attention_receipt.py",
     "tinybrain_staged_resident_expert_log": "benchmarks/n64/tinybrain_staged_native/resident_expert_receipt.py",
+    "tinybrain_staged_resident_frequency_log": "benchmarks/n64/tinybrain_staged_native/resident_frequency_receipt.py",
     "tinybrain_staged_route_log": "benchmarks/n64/tinybrain_staged_native/route_receipt.py",
     "tinybrain_packed_waits_log": "benchmarks/n64/tinybrain_packed_timed/wait_receipt.py",
     "tinybrain_packed_gate_log": "benchmarks/n64/tinybrain_packed_timed/gate_receipt.py",

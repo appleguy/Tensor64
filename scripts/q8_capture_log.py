@@ -367,6 +367,7 @@ STAGED_SERIES_TAGS = {
     "tinybrain-staged-resident": "TBRH",
     "tinybrain-staged-resident-attention": "TBRQ",
     "tinybrain-staged-resident-expert": "TBRX",
+    "tinybrain-staged-resident-frequency": "TBRF",
 }
 
 
@@ -659,15 +660,20 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             validate = _validator("tinybrain_staged_mixed_all_log", "tinybrain_staged_native/all_receipt.py")
         if fixture in STAGED_SERIES_TAGS:
             validate = _validator("tinybrain_staged_three_log", "tinybrain_staged_native/three_receipt.py")
-        if fixture in ("tinybrain-staged-resident", "tinybrain-staged-resident-attention",
-                       "tinybrain-staged-resident-expert"):
+        expert_residency = fixture in ("tinybrain-staged-resident-expert",
+                                       "tinybrain-staged-resident-frequency")
+        attention_residency = expert_residency or fixture == "tinybrain-staged-resident-attention"
+        if attention_residency or fixture == "tinybrain-staged-resident":
             validate = _validator("tinybrain_staged_resident_log", "tinybrain_staged_native/resident_receipt.py")
-        if fixture in ("tinybrain-staged-resident-attention", "tinybrain-staged-resident-expert"):
+        if attention_residency:
             validate = _validator("tinybrain_staged_resident_attention_log",
                                   "tinybrain_staged_native/resident_attention_receipt.py")
-        if fixture == "tinybrain-staged-resident-expert":
+        if expert_residency:
             validate = _validator("tinybrain_staged_resident_expert_log",
                                   "tinybrain_staged_native/resident_expert_receipt.py")
+        if fixture == "tinybrain-staged-resident-frequency":
+            validate = _validator("tinybrain_staged_resident_frequency_log",
+                                  "tinybrain_staged_native/resident_frequency_receipt.py")
         if fixture == "tinybrain-staged-route":
             validate = _validator("tinybrain_staged_route_log", "tinybrain_staged_native/route_receipt.py")
         return validate(relevant, physical=physical)
