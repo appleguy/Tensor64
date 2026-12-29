@@ -1,10 +1,30 @@
 """Test prefill, shrinking decode batches and stop accounting."""
 import unittest
 import torch
-from experiments.t1_compact_routes import Routes, SAVED, candidate_layout, short_weights
+from experiments.t1_compact_routes import HalfStorage, Routes, SAVED, candidate_layout, short_weights, storage_report
 
 
 class TestRoutes(unittest.TestCase):
+    def test_half_storage_widens_reads_and_counts_changed_values(self):
+        from transformers import MixtralConfig
+        audit = {}
+        cache = HalfStorage(MixtralConfig(num_hidden_layers=1, sliding_window=None), audit)
+        keys = torch.tensor([1.0001, 1.0]).reshape(1, 1, 1, 2)
+        values = torch.tensor([2.0**-26, 0.5], dtype=torch.bfloat16).reshape(1, 1, 1, 2)
+        for length in (1, 2):
+            k, v = cache.update(keys, values, 0)
+            self.assertEqual(cache.layers[0].keys.dtype, torch.float16)
+            self.assertEqual(cache.layers[0].values.dtype, torch.float16)
+            self.assertEqual((k.dtype, v.dtype), (torch.float32, torch.float32))
+            self.assertEqual(k.shape[-2], length)
+            self.assertEqual(k.flatten().tolist(), [1., 1.] * length)
+            self.assertEqual(v.flatten().tolist(), [0., 0.5] * length)
+        report = storage_report(audit, 4)
+        self.assertEqual(report["key"]["changed"], 2)
+        self.assertEqual(report["value"]["changed"], 2)
+        with self.assertRaises(ValueError):
+            storage_report(audit, 5)
+
     def test_candidate_bands(self):
         for table, head in (("q6_k", 10324480), ("q4_k", 7274496)):
             layout = candidate_layout(table)

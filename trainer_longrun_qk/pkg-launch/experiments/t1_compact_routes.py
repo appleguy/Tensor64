@@ -8,6 +8,7 @@ import time
 
 import torch
 from tokenizers import Tokenizer
+from transformers import DynamicCache
 
 
 CODEC = "e2be5ae6c488bf77acd68ab2444f4aec21b8ea840e602a7fdd9346b4d44b0ef0"
@@ -130,20 +131,72 @@ class Routes:
                     route_revision_unit="prior position-layer rank vectors changed vs preceding forward")
 
 
+class HalfStorage(DynamicCache):
+    """Store half precision only. Return FP32 like the original T1 DynamicCache."""
+
+    def __init__(self, config, audit):
+        super().__init__(config=config)
+        self.audit = audit
+
+    def update(self, key_states, value_states, layer_idx, *args, **kwargs):
+        # Keep autocast outside the storage boundary. The original key is
+        # post-RoPE FP32 and the original cache promotes V to the key dtype.
+        if key_states.dtype != torch.float32:
+            raise ValueError("Expected T1 FP32 post-rotation keys")
+        with torch.autocast(key_states.device.type, enabled=False):
+            super().update(key_states.half(), value_states.half(), layer_idx, *args, **kwargs)
+            layer = self.layers[layer_idx]
+            result = []
+            for role, source, stored in (("key", key_states, layer.keys),
+                                         ("value", value_states, layer.values)):
+                if stored.dtype != torch.float16:
+                    raise ValueError("Cache did not retain FP16 storage")
+                expanded = stored.float()
+                result.append(expanded)
+                actual = expanded[..., -source.shape[-2]:, :]
+                raw = source.float()
+                counters = torch.stack((
+                    (actual != raw).sum(),
+                    (actual != raw.half().float()).sum(),
+                    (~torch.isfinite(actual)).sum(),
+                    (actual.bfloat16() != raw.bfloat16()).sum(),
+                ))
+                entry = self.audit.setdefault(role, dict(source=str(source.dtype),
+                    returned=str(expanded.dtype), written=0, counters=torch.zeros_like(counters)))
+                if str(source.dtype) != entry["source"]:
+                    raise ValueError("KV input precision changed")
+                entry["written"] += raw.numel()
+                entry["counters"] += counters
+            return tuple(result)
+
+
+def storage_report(audit, expected):
+    report = {}
+    for role in ("key", "value"):
+        item = audit[role]
+        changed, mismatch, nonfinite, bf16_changed = item["counters"].tolist()
+        if mismatch or nonfinite or item["written"] != expected:
+            raise ValueError(f"Invalid {role} cache write history")
+        report[role] = dict(source=item["source"], returned=item["returned"],
+                            written=expected, changed=changed, roundtrip_mismatch=mismatch,
+                            nonfinite=nonfinite, changed_at_bf16=bf16_changed)
+    return report
+
+
 class Incremental:
     """Select the surviving rows from the previous equal-length batch."""
 
-    def __init__(self):
+    def __init__(self, kv_fp16=False):
+        self.audit = {} if kv_fp16 else None
         self.cache = None
         self.live = {}
         self.precision = None
 
     def forward(self, model, rows, device):
-        from transformers import DynamicCache
-
         indices = [self.live.get(tuple(r)) for r in rows]
         if all(i is None for i in indices):
-            self.cache = DynamicCache(config=model.config)
+            self.cache = (DynamicCache(config=model.config) if self.audit is None
+                          else HalfStorage(model.config, self.audit))
             inputs = rows
         else:
             if None in indices or len(set(indices)) != len(rows):
@@ -171,9 +224,9 @@ class Incremental:
         return tokens, before
 
 
-def score(model, base, tok, prompts, cached=False):
+def score(model, base, tok, prompts, cached=False, kv_fp16=False):
     routes = Routes(prompts, cached)
-    decoder = Incremental() if cached else None
+    decoder = Incremental(kv_fp16) if cached else None
 
     @torch.inference_mode()
     def predict(rows):
@@ -195,6 +248,10 @@ def score(model, base, tok, prompts, cached=False):
     result = dict(records=records, **routes.finish(records))
     if cached:
         result["kv_cache"] = dict(kind="DynamicCache", pruning=False, **decoder.precision)
+    if kv_fp16:
+        expected = sum(len(path) for path in result["routes"].values()) * 12 * 4 * 64
+        result["kv_cache"].update(kind="HalfStorage", storage_audit=storage_report(decoder.audit, expected),
+                                  write_policy="round new K and V before attention, widen reads to FP32")
     return result
 
 
@@ -206,9 +263,12 @@ def main():
     parser.add_argument("--arm", choices=COMPARATORS, required=True)
     parser.add_argument("--adapted", type=Path)
     parser.add_argument("--cached", action="store_true")
+    parser.add_argument("--kv-fp16", action="store_true")
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
+    if args.kv_fp16 and not args.cached:
+        parser.error("--kv-fp16 requires --cached")
     if args.cached and args.arm not in CACHED_TABLE:
         parser.error("Cached evaluation is defined for the two saved finalists")
     kinds = (CACHED_TABLE[args.arm],) if args.cached else ("q6_k", "q4_k")
@@ -264,7 +324,7 @@ def main():
         torch.cuda.synchronize()
         quant_seconds = time.monotonic() - start
         start = time.monotonic()
-        result = score(model, base, tok, prompts, args.cached)
+        result = score(model, base, tok, prompts, args.cached, args.kv_fp16)
         if args.cached:
             result["candidate_layout"] = candidate_layout(kind)
         result.update(checkpoint=identity, panel_sha256=base["PROMPTS"], tokenizer_sha256=base["PYRA"],
