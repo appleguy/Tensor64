@@ -249,7 +249,7 @@ def main():
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--fanout", type=int, choices=(2, 3),
-                        help="Use this expert fanout for Flux 12/4 short QA2 from step 16384")
+                        help="Use this expert fanout for Flux 12/4 short QA2")
     parser.add_argument("--profile", choices=PROFILES,
                         help="Assign 12 expert visits across four shared blocks on each pass")
     parser.add_argument("--cool", action="store_true",
@@ -262,11 +262,13 @@ def main():
     args = parser.parse_args()
     if args.profile is not None and args.fanout != 3:
         parser.error("--profile requires --fanout 3")
-    if args.fanout is not None and (
-        (args.host, args.arm) != ("flux", "h12kv4")
-        or args.prior_result is not None or not args.short
-    ):
-        parser.error("--fanout requires --short and the Flux h12kv4 16384 parent")
+    if args.fanout is not None:
+        if (args.host, args.arm) != ("flux", "h12kv4") or not args.short:
+            parser.error("--fanout requires --short and Flux h12kv4")
+        if args.prior_result is not None and (
+            args.fanout != 3 or args.profile not in (None, "late4") or args.cool
+        ):
+            parser.error("--fanout at step 32768 requires steady Flux h12kv4 with uniform three or late4")
     if args.cool and (args.prior_result is None or (args.host, args.arm) != ("flux", "h12kv4")):
         parser.error("--cool requires Flux h12kv4 and --prior-result")
     if args.root.exists():

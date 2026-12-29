@@ -8,6 +8,40 @@ from experiments import recurrent_moe as ref
 
 
 class AnswerOnly(unittest.TestCase):
+    def test_fanout_cli_parent_scope(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+
+        common = ["lean_reply", "--checkpoint", "parent.pt", "--root", "child",
+                  "--arm", "h12kv4", "--preflight"]
+        previous = ["--prior-result", "parent-result.json"]
+        late4 = ["--fanout", "3", "--profile", "late4"]
+        cases = (
+            ("flux", ["--short", *late4, *previous], True),
+            ("flux", ["--short", *late4], True),
+            ("flux", ["--short", "--fanout", "2"], True),
+            ("flux", ["--short", "--fanout", "3", *previous], True),
+            ("flux", ["--short", "--fanout", "2", *previous], False),
+            ("flux", ["--short", "--fanout", "3", "--profile", "early4", *previous], False),
+            ("flux", ["--short", *late4, *previous, "--cool"], False),
+            ("flux", ["--uniform", *late4, *previous], False),
+            ("wrx80", ["--short", *late4, *previous], False),
+        )
+        for host, options, allowed in cases:
+            argv = common + ["--host", host] + options
+            with self.subTest(argv=argv), patch("sys.argv", argv), redirect_stderr(StringIO()):
+                with patch.object(reply.Path, "exists", return_value=False), patch.object(
+                    reply, "fd", side_effect=RuntimeError("Reached input validation")
+                ):
+                    if allowed:
+                        with self.assertRaisesRegex(RuntimeError, "Reached input validation"):
+                            reply.main()
+                    else:
+                        with self.assertRaises(SystemExit) as error:
+                            reply.main()
+                        self.assertEqual(error.exception.code, 2)
+
     def test_matched_middle_widths(self):
         from types import SimpleNamespace
         net = SimpleNamespace(core=[SimpleNamespace() for _ in range(4)])
