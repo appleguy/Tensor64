@@ -110,7 +110,11 @@ def join_observed_waits(plan, receipt):
     """Attach actual wait brackets. A missing or incomplete stamp is not zero wait."""
     if receipt["schema"] != "tick-packed-events-v1" or receipt["source"] != "observed":
         raise ValueError("expected an observed packed event receipt")
-    op_ids = {r["op_id"] for expert in plan["experts"] for r in expert["requests"]}
+    op_ids = {"route_and_prepare", "combine"}
+    for expert in plan["experts"]:
+        op_ids.update(row["op_id"] for row in expert["requests"])
+        op_ids.update(row["op_id"] for row in expert["gate_drains"])
+        op_ids.add(expert["completion"])
     pending = {}
     intervals = []
     for event in receipt["events"]:

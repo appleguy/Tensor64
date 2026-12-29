@@ -156,8 +156,56 @@ def evaluate(schedule):
     }
 
 
+def transfer_accounting(schedule, linked_plan=None):
+    """Price unchanged four-rank routes with no residency or transport overlap."""
+    pi_rate = 5_260_000
+    sd_rate = 19_935_000
+    cases = {}
+    for label, q4, trimmed in (
+        ("q6_padded", False, False),
+        ("q6_exact_pi", False, True),
+        ("q4_tied_exact_pi", True, True),
+    ):
+        phases = defaultdict(Counter)
+        for request in schedule["requests"]:
+            valid, sector, _ = geometry(request, q4)
+            stats = phases[request["phase"]]
+            stats["sd_sector_bytes"] += sector
+            stats["pi_bytes"] += valid if trimmed else sector
+        for stats in phases.values():
+            stats["pi_seconds"] = stats["pi_bytes"] / pi_rate
+            stats["sd_seconds"] = stats["sd_sector_bytes"] / sd_rate
+            stats["serialized_media_seconds"] = stats["pi_seconds"] + stats["sd_seconds"]
+        cases[label] = dict(phases)
+
+    result = dict(pi_bytes_per_second=pi_rate, sd_bytes_per_second=sd_rate, cases=cases)
+    if linked_plan is not None:
+        if any(len(position["experts"]) != 4 for position in linked_plan["position_routes"]):
+            raise ValueError("expected four live expert ranks per linked position")
+        requests = [request for expert in linked_plan["experts"] for request in expert["requests"]]
+        padded = sum(request["backing_bytes"] for request in requests)
+        valid = sum(request["valid_bytes"] for request in requests)
+        result["linked_gate_up"] = dict(
+            layer=linked_plan["layer"], position_routes=linked_plan["position_routes"],
+            reads=len(requests), projects=sum(len(request["consumers"]) for request in requests),
+            sd_sector_bytes_no_hits=padded, padded_pi_bytes=padded, exact_pi_bytes=valid,
+            exact_pi_seconds_saved=(padded - valid) / pi_rate,
+        )
+    return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("schedule", type=Path)
+    parser.add_argument("--transfer-accounting", action="store_true")
+    parser.add_argument("--linked-plan", type=Path, help="Include actual linked host gate/up scope in transfer accounting")
     args = parser.parse_args()
-    print(json.dumps(evaluate(json.loads(args.schedule.read_text())), indent=2))
+    schedule = json.loads(args.schedule.read_text())
+    if args.transfer_accounting:
+        linked = json.loads(args.linked_plan.read_text()) if args.linked_plan else None
+        result = transfer_accounting(schedule, linked)
+    else:
+        if args.linked_plan:
+            parser.error("--linked-plan requires --transfer-accounting")
+        result = evaluate(schedule)
+    print(json.dumps(result, indent=2))
