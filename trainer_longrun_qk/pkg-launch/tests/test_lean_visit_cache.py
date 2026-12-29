@@ -6,10 +6,16 @@ from experiments.lean_compact import VisitCache
 
 
 class VisitCacheTest(unittest.TestCase):
+    def test_grouped_decode_and_reordering(self):
+        self.check_decode_and_reordering(12, 4)
+
+    def test_equal_head_decode_and_reordering(self):
+        self.check_decode_and_reordering(8, 8)
+
     @torch.inference_mode()
-    def test_decode_and_reordering(self):
+    def check_decode_and_reordering(self, q_heads, kv_heads):
         torch.manual_seed(1341)
-        cfg = ref.Config.haidass(q_heads=12, kv_heads=4, head_dim=8, width=32,
+        cfg = ref.Config.haidass(q_heads=q_heads, kv_heads=kv_heads, head_dim=8, width=32,
                                  vocab=41, experts=5, dense_width=32, expert_width=16)
         net = ref.RecurrentMoE(cfg).eval()
         for module in net.modules():
@@ -26,6 +32,7 @@ class VisitCacheTest(unittest.TestCase):
                     logits, ids = cache.forward(rows, "cpu")
                     self.assertEqual([t.shape[-1] for t in cache.routes], list(widths)*2)
                     self.assertEqual(len({k.data_ptr() for k, v in cache.kv}), 10)
+                    self.assertTrue(all(k.shape[1] == v.shape[1] == kv_heads for k, v in cache.kv))
                     self.assertFalse(torch.equal(cache.kv[1][0], cache.kv[5][0]))
                     self.assertTrue(all(k.dtype == v.dtype == torch.float16 for k,v in cache.kv))
                 full = net(torch.tensor(rows))[0][:, -1]

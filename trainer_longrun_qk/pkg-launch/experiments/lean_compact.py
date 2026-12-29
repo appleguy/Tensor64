@@ -38,7 +38,7 @@ def unpack_kv(packed, dtype):
 
 
 class VisitCache:
-    """Cache the ten logical visits separately, including the two raw QKV lags."""
+    """Cache each logical visit separately, including the two raw QKV lags."""
 
     def __init__(self, ref, net, *, continuation_top=None):
         self.ref, self.net = ref, net
@@ -91,29 +91,33 @@ class VisitCache:
 
     def scaled_dot_product_attention(self, q, k, v, **kwargs):
         # K is rotated and V already includes entry mixing. Undo GQA repetition.
-        if k.shape != v.shape or k.shape[1] != 12:
-            raise ValueError("Expected grouped 12/4 attention")
-        pair = tuple(t[:, ::3].half().contiguous() for t in (k, v))
+        attn = self.visits[self.slot].attn
+        copies = attn.q_heads // attn.kv_heads
+        if (k.shape != v.shape or q.shape[1] != attn.q_heads
+                or k.shape[1] != attn.kv_heads * copies):
+            raise ValueError("Attention heads disagree with the current visit")
+        pair = tuple(t[:, ::copies].half().contiguous() for t in (k, v))
         self.written += pair[0].numel()
         if self.before:
             pair = tuple(torch.cat((past, now), dim=2)
                          for past, now in zip(self.kv[self.slot], pair, strict=True))
         self.kv[self.slot] = pair
         self.slot += 1
-        keys, values = (t.to(q.dtype).repeat_interleave(3, dim=1) for t in pair)
+        keys, values = (t.to(q.dtype).repeat_interleave(copies, dim=1) for t in pair)
         return self.functional.scaled_dot_product_attention(q, keys, values, **kwargs)
 
     def capture(self, module, args, out):
         i = len(self.routes)
-        block = self.net.core[i % 4]
-        if block.routers[i // 4] is not module:
+        visit, index = divmod(i, len(self.net.core))
+        block = self.net.core[index]
+        if block.routers[visit] is not module:
             raise ValueError("Unexpected router visit order")
         self.routes.append(out.float().softmax(-1).topk(block.top, dim=-1).indices)
 
     def forward(self, rows, device):
         indices = [self.live.get(tuple(r)) for r in rows]
         if all(i is None for i in indices):
-            self.kv, self.lags = [None]*10, [None]*10
+            self.kv, self.lags = [None] * len(self.visits), [None] * len(self.visits)
             self.before = 0
             inputs = rows
         else:
@@ -133,9 +137,9 @@ class VisitCache:
                 block.top = self.continuation_top if self.before else width
         self.slot, self.routes = 0, []
         logits = self.net(torch.tensor(inputs, device=device), lexical=False, pkm=False)[0][:, -1]
-        if self.slot != 10 or len(self.routes) != 8 or any(
-                t.shape != (len(rows), 4, len(rows[0]), self.net.entry.attn.head_dim)
-                for pair in self.kv for t in pair):
+        if self.slot != len(self.visits) or len(self.routes) != len(self.visits) - 2 or any(
+                t.shape != (len(rows), block.attn.kv_heads, len(rows[0]), block.attn.head_dim)
+                for block, pair in zip(self.visits, self.kv, strict=True) for t in pair):
             raise ValueError("Incomplete visit cache")
         ids = logits.argmax(-1).tolist()
         self.live = {tuple(r)+(t,): i for i,(r,t) in enumerate(zip(rows, ids, strict=True))}

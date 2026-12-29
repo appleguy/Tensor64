@@ -26,9 +26,10 @@ class Recurrent:
         config = {**self.panel["checkpoint"]["config"], "max_seq_len": self.panel["context"]}
         self.model = self.ref.RecurrentMoE(self.ref.Config(**config)).eval()
         self.model.load_state_dict(state["model"], strict=True)
-        widths = state["adaptation"]["layer_fanout"]
         blocks = self.model.core
-        if (widths != self.panel["adaptation"]["layer_fanout"] or
+        uniform = [config["top"]] * (len(blocks) * len(blocks[0].routers))
+        widths = state["adaptation"].get("layer_fanout", uniform)
+        if (widths != self.panel["adaptation"].get("layer_fanout", uniform) or
                 widths[:len(blocks)] * len(blocks[0].routers) != widths):
             raise ValueError("checkpoint fanout disagrees with shared block visits")
         for block, width in zip(blocks, widths[:len(blocks)], strict=True):
