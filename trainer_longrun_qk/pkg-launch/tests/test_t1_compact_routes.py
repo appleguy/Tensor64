@@ -1,10 +1,36 @@
 """Test prefill, shrinking decode batches and stop accounting."""
 import unittest
 import torch
-from experiments.t1_compact_routes import Routes, SAVED, short_weights
+from experiments.t1_compact_routes import Routes, SAVED, candidate_layout, short_weights
 
 
 class TestRoutes(unittest.TestCase):
+    def test_candidate_bands(self):
+        for table, head in (("q6_k", 10324480), ("q4_k", 7274496)):
+            layout = candidate_layout(table)
+            def cost(groups):
+                return sum(g["count"] * g["padded_bytes"] for g in groups)
+            self.assertEqual(cost(layout["head"]), head)
+            self.assertEqual(sum(map(cost, layout["per_expert"].values())), 686080)
+            self.assertEqual(sum(map(cost, layout["per_layer"].values())), 917504)
+            self.assertEqual(layout["per_layer"]["v"][0]["valid_bytes"], 28416)
+        self.assertEqual(candidate_layout("q6_k")["head"][-1]["row_start"], 16328)
+
+    def test_incremental_records_only_live_inputs(self):
+        observer = Routes({"a":[1,2], "b":[3,4]}, cached=True)
+        for layer in range(12):
+            observer.hook(layer)(None, (None, torch.arange(4).repeat(4,1)))
+        observer.collect([[1,2],[3,4]], [1,5])
+        for layer in range(12):
+            observer.hook(layer)(None, (None, torch.tensor([[9,7,3,4]])))
+        observer.collect([[3,4,5]], [6], before=2)
+        result = observer.finish([dict(id="a",prompt_ids=[1,2],ids=[1]),
+                                  dict(id="b",prompt_ids=[3,4],ids=[5,6])])
+        self.assertEqual(result["routes"]["b"][2][11], [9,7,3,4])
+        self.assertEqual(result["decisions"]["b"][1],
+                         dict(position=2,input_id=5,output_id=6,kv_before=2,kv_after=3))
+        self.assertNotIn("route_changed_rows", result)
+
     def test_teacher_requires_its_own_arm_and_recipe(self):
         parent = {"step": 12288}
         recipe = dict(arm="short-kd", updates=325, teacher={"weight": 0.3})

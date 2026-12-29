@@ -19,6 +19,29 @@ COMPARATORS = {
     "short": SHORT_SAVED,
     "short-kd": "b25cb1479fb26eb60d5f78bee7d18b8b328619a996fabeb5ae6f0c7bed1210fa",
 }
+CACHED_TABLE = {"short": "q6_k", "short-kd": "q4_k"}
+
+
+def candidate_layout(table):
+    """V8 slab geometry from codesign/event_sim/v8_packed_schedule.py, no placement."""
+    def bands(rows, cols=768, height=64, tile=1184):
+        groups = []
+        for start in range(0, rows, height):
+            n = min(height, rows-start)
+            valid = n // 8 * (cols // 256) * tile
+            if groups and groups[-1]["rows"] == n:
+                groups[-1]["count"] += 1
+            else:
+                groups.append(dict(row_start=start, count=1, rows=n, cols=cols,
+                                   valid_bytes=valid, padded_bytes=(valid+511)//512*512))
+        return groups
+
+    height, tile = {"q6_k": (104, 1680), "q4_k": (128, 1184)}[table]
+    return dict(scope="projected V8-format bands per matrix, bytes per band, no placement",
+                sector_bytes=512, per_layer=dict(q=bands(768), k=bands(256),
+                v=bands(256), o=bands(768)), per_expert=dict(gate=bands(512),
+                up=bands(512), down=bands(768, 512)), head=bands(16384, 768, height, tile),
+                embedding=dict(tiles_per_row=3, tile_bytes=tile, shared_with="head"))
 
 
 def short_weights(child, parent, saved, arm="short"):
@@ -33,7 +56,9 @@ def short_weights(child, parent, saved, arm="short"):
 class Routes:
     """Record the actual top-k argument consumed by each expert module."""
 
-    def __init__(self, prompts):
+    def __init__(self, prompts, cached=False):
+        self.cached = cached
+        self.decisions = {}
         self.names = {tuple(ids): name for name, ids in prompts.items()}
         if len(self.names) != len(prompts):
             raise ValueError("Ambiguous prompt prefix")
@@ -50,8 +75,8 @@ class Routes:
             self.layers[layer] = args[1].detach()
         return capture
 
-    def collect(self, rows, tokens):
-        n, p = len(rows), len(rows[0])
+    def collect(self, rows, tokens, before=0):
+        n, p = len(rows), len(rows[0]) - before
         if set(self.layers) != set(range(12)):
             raise ValueError("Missing expert call")
         ranks = torch.stack([self.layers[i] for i in range(12)], dim=1)
@@ -70,12 +95,21 @@ class Routes:
                     raise ValueError("Repeated prefill")
                 self.positions[name] = current.tolist()
                 self.drift[name] = [0]
+                self.decisions[name] = []
+            elif self.cached:
+                if p != 1 or before != len(self.positions[name]):
+                    raise ValueError("Invalid incremental route position")
+                self.positions[name].append(current[0].tolist())
             else:
                 # Count changed (position, layer) rank vectors vs previous forward.
                 changed = (current[:-1] != self.previous[name]).any(-1)
                 self.drift[name].append(int(changed.sum()))
                 self.positions[name].append(current[-1].tolist())
-            self.previous[name] = current
+            if self.cached:
+                self.decisions[name].append(dict(position=len(row)-1, input_id=row[-1],
+                    output_id=token, kv_before=before, kv_after=len(row)))
+            else:
+                self.previous[name] = current
             self.pending[key + (token,)] = name
 
     def finish(self, records):
@@ -83,26 +117,74 @@ class Routes:
             name = r["id"]
             if (self.pending.pop(tuple(r["prompt_ids"] + r["ids"])) != name
                     or len(self.positions[name]) != len(r["prompt_ids"]) + len(r["ids"]) - 1
-                    or len(self.drift[name]) != len(r["ids"])):
+                    or len((self.decisions if self.cached else self.drift)[name]) != len(r["ids"])):
                 raise ValueError("Route trajectory differs from stop record")
         if self.pending or len(records) != len(self.names):
             raise ValueError("Incomplete panel")
+        if self.cached:
+            return dict(routes=self.positions, decisions=self.decisions, cached=True,
+                        route_scope="GPU prefill and incremental inputs, all layers, no pruning")
         return dict(routes=self.positions, route_revisions=self.drift,
                     route_changed_rows=sum(map(sum, self.drift.values())),
                     route_scope="GPU full prefixes, all prefill rows then each new input, no pruning",
                     route_revision_unit="prior position-layer rank vectors changed vs preceding forward")
 
 
-def score(model, base, tok, prompts):
-    routes = Routes(prompts)
+class Incremental:
+    """Select the surviving rows from the previous equal-length batch."""
+
+    def __init__(self):
+        self.cache = None
+        self.live = {}
+        self.precision = None
+
+    def forward(self, model, rows, device):
+        from transformers import DynamicCache
+
+        indices = [self.live.get(tuple(r)) for r in rows]
+        if all(i is None for i in indices):
+            self.cache = DynamicCache(config=model.config)
+            inputs = rows
+        else:
+            if None in indices or len(set(indices)) != len(rows):
+                raise ValueError("Mixed prefill and decode or duplicate live row")
+            if indices != list(range(len(self.live))):
+                self.cache.batch_select_indices(torch.tensor(indices, device=device))
+            inputs = [[r[-1]] for r in rows]
+        before = self.cache.get_seq_length()
+        if before + len(inputs[0]) != len(rows[0]):
+            raise ValueError("Cache length differs from prefix")
+        out = model(torch.tensor(inputs, dtype=torch.long, device=device),
+                    past_key_values=self.cache, use_cache=True, logits_to_keep=1)
+        if out.past_key_values is not self.cache or len(self.cache.layers) != model.config.num_hidden_layers:
+            raise ValueError("Missing layer cache")
+        for layer in self.cache.layers:
+            if layer.keys.shape != layer.values.shape or layer.keys.shape != (
+                    len(rows), model.config.num_key_value_heads, len(rows[0]), model.config.head_dim):
+                raise ValueError("Unexpected KV shape")
+            precision = dict(key=str(layer.keys.dtype), value=str(layer.values.dtype))
+            if self.precision is not None and self.precision != precision:
+                raise ValueError("Cache precision changed")
+            self.precision = precision
+        tokens = out.logits[:, -1].argmax(-1).tolist()
+        self.live = {tuple(r)+(t,): i for i,(r,t) in enumerate(zip(rows,tokens,strict=True))}
+        return tokens, before
+
+
+def score(model, base, tok, prompts, cached=False):
+    routes = Routes(prompts, cached)
+    decoder = Incremental() if cached else None
 
     @torch.inference_mode()
     def predict(rows):
-        inputs = torch.tensor(rows, dtype=torch.long, device="cuda")
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            logits = model(inputs, use_cache=False, logits_to_keep=1).logits
-        tokens = logits[:, -1].argmax(-1).tolist()
-        routes.collect(rows, tokens)
+            if cached:
+                tokens, before = decoder.forward(model, rows, "cuda")
+            else:
+                inputs = torch.tensor(rows, dtype=torch.long, device="cuda")
+                logits = model(inputs, use_cache=False, logits_to_keep=1).logits
+                tokens, before = logits[:, -1].argmax(-1).tolist(), 0
+        routes.collect(rows, tokens, before)
         return tokens
 
     with ExitStack() as hooks:
@@ -110,7 +192,10 @@ def score(model, base, tok, prompts):
             h = layer.mlp.experts.register_forward_pre_hook(routes.hook(i))
             hooks.callback(h.remove)
         records = base["generate"](tok, prompts, predict)
-    return dict(records=records, **routes.finish(records))
+    result = dict(records=records, **routes.finish(records))
+    if cached:
+        result["kv_cache"] = dict(kind="DynamicCache", pruning=False, **decoder.precision)
+    return result
 
 
 def main():
@@ -120,9 +205,13 @@ def main():
     parser.add_argument("--step", type=int, choices=[12288], required=True)
     parser.add_argument("--arm", choices=COMPARATORS, required=True)
     parser.add_argument("--adapted", type=Path)
+    parser.add_argument("--cached", action="store_true")
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
+    if args.cached and args.arm not in CACHED_TABLE:
+        parser.error("Cached evaluation is defined for the two saved finalists")
+    kinds = (CACHED_TABLE[args.arm],) if args.cached else ("q6_k", "q4_k")
     if (args.arm != "control") != (args.adapted is not None):
         parser.error("Supply --adapted only for short and short-kd, where it is required")
     if args.device != ("cpu" if args.preflight else "cuda") or args.output.exists():
@@ -162,20 +251,22 @@ def main():
     _, tied = weights["selected"](model)
     if args.preflight:
         Routes(prompts)
-        for kind in ("q4_k", "q6_k"):
+        for kind in kinds:
             codec.roundtrip(tied[:1], kind)
         print(json.dumps(dict(step=args.step, prompts=len(prompts), layers=len(model.model.layers))))
         return
 
     args.output.mkdir()
     master = tied.detach().cpu()
-    for i, kind in enumerate(("q6_k", "q4_k")):
+    for i, kind in enumerate(kinds):
         start = time.monotonic()
         quant = weights["transform"](model, codec, kind, body=i == 0, tied_master=master)
         torch.cuda.synchronize()
         quant_seconds = time.monotonic() - start
         start = time.monotonic()
-        result = score(model, base, tok, prompts)
+        result = score(model, base, tok, prompts, args.cached)
+        if args.cached:
+            result["candidate_layout"] = candidate_layout(kind)
         result.update(checkpoint=identity, panel_sha256=base["PROMPTS"], tokenizer_sha256=base["PYRA"],
                       precision="bf16", context=base["CONTEXT"], generated=len(result["records"]),
                       policy=saved["policy"], quantization=quant, compact_tied=kind.replace("_k", "_K"),
@@ -184,7 +275,7 @@ def main():
             result.update(adaptation=saved["adaptation"], comparator_zhash=comparator)
         with (args.output / f"{kind}-tied.json").open("x") as f:
             json.dump(result, f, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-        print(kind, result["generated"], result["route_changed_rows"], flush=True)
+        print(kind, result["generated"], result.get("route_changed_rows", "cached"), flush=True)
 
 
 if __name__ == "__main__":
