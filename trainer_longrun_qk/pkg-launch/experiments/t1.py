@@ -586,17 +586,17 @@ def branch_recipe(config, branch, start, stop, fork):
         return dict(source, study="t1.mix.taper2048", branch=branch, parent_branch="span2048",
                     schedule="linear", schedule_start=start, schedule_end=stop,
                     final_lr=TAPER_FLOOR), source
-    if branch == "span2048" and not fork:
+    if branch in SPAN_ARMS and not fork:
         # The original span trial bounds are part of the saved identity. lr()
         # already uses the global horizon, so continue without a schedule reset.
         if start < MIX_END + 512 or start % 512 or stop != start + 512:
-            raise ValueError("Resume full-span Compass in aligned 512-step chunks")
+            raise ValueError("Resume Compass span runs in aligned 512-step chunks")
         base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
         steady, _ = branch_recipe({"recipe": base}, "steady", BRANCH_START, BRANCH_END, True)
         control, _ = branch_recipe({"recipe": steady}, "control", BRANCH_END, MIX_END, True)
         expected, _ = branch_recipe({"recipe": control}, branch, MIX_END, MIX_END + 512, True)
         if config["recipe"] != expected:
-            raise ValueError("Unexpected full-span Compass configuration")
+            raise ValueError("Unexpected Compass span configuration")
         return expected, expected
     if branch in SPAN_ARMS:
         if not fork or (start, stop) != (MIX_END, MIX_END + 512):

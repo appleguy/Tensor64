@@ -29,18 +29,25 @@ class ScheduleTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     branch_recipe({"recipe": parent}, arm, start, 12800, fork)
 
-    def test_full_span_in_place(self):
+    def test_span_continuation_uses_its_own_state(self):
         base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
         steady, _ = branch_recipe({"recipe": base}, "steady", 8192, 10240, True)
         control, _ = branch_recipe({"recipe": steady}, "control", 10240, 12288, True)
-        full, _ = branch_recipe({"recipe": control}, "span2048", 12288, 12800, True)
-        for start in (12800, 13312):
-            self.assertEqual(branch_recipe({"recipe": full}, "span2048", start, start+512, False),
-                             (full, full))
-            self.assertEqual(lr(start+1, "span2048"), 8e-4)
-        for old in (control, dict(full, train_span=128), dict(full, peak=.0004)):
-            with self.assertRaises(ValueError):
-                branch_recipe({"recipe": old}, "span2048", 12800, 13312, False)
+        spans = {arm: branch_recipe({"recipe": control}, arm, 12288, 12800, True)[0]
+                 for arm in ("span128", "span2048")}
+        for arm, other in (("span128", "span2048"), ("span2048", "span128")):
+            saved = spans[arm]
+            for start in (12800, 13312):
+                self.assertEqual(branch_recipe({"recipe": saved}, arm, start, start+512, False),
+                                 (saved, saved))
+                self.assertEqual(lr(start+1, arm), 8e-4)
+            for old in (control, spans[other], dict(saved, train_span=spans[other]["train_span"]),
+                        dict(saved, peak=.0004)):
+                with self.assertRaises(ValueError):
+                    branch_recipe({"recipe": old}, arm, 12800, 13312, False)
+            for start, stop in ((12801, 13313), (12800, 13824)):
+                with self.assertRaises(ValueError):
+                    branch_recipe({"recipe": saved}, arm, start, stop, False)
 
     def test_taper_matches_full_span_parent_and_changes_only_schedule(self):
         base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
