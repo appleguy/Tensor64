@@ -11,6 +11,39 @@ def completion(ids, text, end="lf", p=19):
 
 
 class Broad64Test(unittest.TestCase):
+    def test_lean_pairs_share_inputs_and_reuse_only_matching_replies(self):
+        import json
+        from unittest.mock import Mock
+        from broad64_review import PANEL, PYRA
+
+        rows, inputs, source = {"b01": {}}, {}, Mock()
+        state = dict(step=4096, seed=181218, train=list(range(32)), held="held",
+                     cursor_after_4096=[1], optimizer="adam", model_sha="m", pilot_sha="p",
+                     stream_revision="s", precision="bf16", steps_per_batch=128, train_length=512,
+                     rows=4, micro=4, balance="layer", phrases=False, pkm=False)
+        sample = dict(completion([12000, 206], "word"), id="b01")
+        raw = dict(panel_sha256=PANEL, tokenizer_sha256=PYRA, context=128, precision="bf16",
+                   generated=64, policy="greedy-eos-or-lf-after-content", records=[sample])
+        arms = {}
+        for host, arm, kind, q, kv in (("flux", "haidass", "haidass", 8, 8),
+                                      ("flux", "v6", "plain", 12, 4),
+                                      ("wrx80", "h12kv4", "haidass", 12, 4),
+                                      ("wrx80", "h8kv4", "haidass", 8, 4)):
+            name = f"lean-{host}-{arm}"
+            state.update(arm=arm, config=dict(attention=kind, q_heads=q, kv_heads=kv))
+            if host == "wrx80":
+                state.update(host=host, seed=181219)
+            source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=state)).encode()
+            arms[name] = read_arm(name, source, rows, inputs)
+        self.assertEqual(dict(alternatives(rows, arms, {})), {"b01": [("b01", False, "word")]})
+        self.assertFalse(dict(alternatives(rows, arms, {("b01", False, "word"): "P"})))
+        for bad in (dict(seed=181218), dict(phrases=True), dict(pkm=True), dict(step=2048),
+                    dict(config=dict(state["config"], kv_heads=8)), dict(cursor_after_4096=[2]),
+                    dict(train=list(reversed(state["train"])))):
+            source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(state, **bad))).encode()
+            with self.assertRaisesRegex(ValueError, "Mismatched lean"):
+                read_arm(name, source, rows, inputs)
+
     def test_recurrent_pair_matches_training_stream_and_uses_pyra(self):
         import json
         from unittest.mock import Mock

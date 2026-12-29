@@ -21,6 +21,10 @@ PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 PYRA_BREAKS = (206, 682, 3511, 4834, 6899, 10426, 14142, 16142)
 T1_COMPACT = {"q6_K": "q4k-q6k", "q4_K": "q4k-q4k"}
 HAIDASS_PAIR = {"haidass-16384-off": "off", "haidass-16384-on": "on"}
+LEAN_LAYOUTS = {"haidass": ("haidass", 8, 8), "v6": ("plain", 12, 4),
+                "h12kv4": ("haidass", 12, 4), "h8kv4": ("haidass", 8, 4)}
+LEAN_ARMS = {f"lean-{host}-{layout}": (host, layout)
+             for host in ("flux", "wrx80") for layout in LEAN_LAYOUTS}
 HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
                   "v6-body": "v6-packet", "v6-value": "v6-body", "v6-a12": "v6-body"}
 COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
@@ -75,7 +79,7 @@ def decode(name, row):
     base = name not in ("haidass", "smol")
     public = name in PUBLIC
     compass = name in COMPASS
-    pyra = name.startswith("t1-") or name in HAIDASS_PAIR
+    pyra = name.startswith("t1-") or name in HAIDASS_PAIR or name in LEAN_ARMS
     endings = PUBLIC[name] if public else {1 if pyra else 0 if compass else 2: "<eos>"}
     if not ids or any(t in endings for t in ids[:-1]):
         raise ValueError("Empty trajectory or early EOS")
@@ -134,6 +138,27 @@ def decode(name, row):
                             terminal_id=row["terminal_id"]))
 
 
+def check_lean(name, data, inputs):
+    host, layout = LEAN_ARMS[name]
+    state = data["checkpoint"]
+    cfg = state["config"]
+    common = {k: state[k] for k in ("train", "held", "cursor_after_4096", "optimizer",
+                                    "model_sha", "pilot_sha", "stream_revision", "precision",
+                                    "steps_per_batch", "train_length", "rows", "micro", "balance")}
+    common["body"] = {k: v for k, v in cfg.items() if k not in ("attention", "q_heads", "kv_heads")}
+    # The original 1131 off checkpoint predates the host field.
+    if (state["step"] != 4096 or state["arm"] != layout or state.get("host", "flux") != host
+            or state["seed"] != {"flux": 181218, "wrx80": 181219}[host]
+            or state["pkm"] is not False or state["phrases"] is not False
+            or (cfg["attention"], cfg["q_heads"], cfg["kv_heads"]) != LEAN_LAYOUTS[layout]
+            or len(state["train"]) != 32 or len(set(state["train"])) != 32
+            or data["panel_sha256"] != PANEL or data["tokenizer_sha256"] != PYRA
+            or data["context"] != 128 or data["precision"] != "bf16"
+            or data["generated"] != 64 or data["policy"] != "greedy-eos-or-lf-after-content"
+            or inputs.setdefault(("lean", "common"), common) != common):
+        raise ValueError("Mismatched lean attention comparison")
+
+
 def read_arm(name, source, rows, inputs):
     if name == "haidass-float":
         name = "haidass"
@@ -153,7 +178,10 @@ def read_arm(name, source, rows, inputs):
                   for k, r in items.items()}
     else:
         data = json.loads(source.read_bytes())
-        if name in HAIDASS_PAIR:
+        if name in LEAN_ARMS:
+            check_lean(name, data, inputs)
+            data = data["records"]
+        elif name in HAIDASS_PAIR:
             state = data["checkpoint"]
             arm = HAIDASS_PAIR[name]
             common = {k: v for k, v in state.items() if k not in ("arm", "path", "pkm")}
@@ -225,7 +253,7 @@ def read_arm(name, source, rows, inputs):
             prefix = item["prompt_ids"]
             if bare and prefix[-1] not in (201, 917):
                 raise ValueError("The bare request must end with LF")
-            if name.startswith("t1-") or name in HAIDASS_PAIR:
+            if name.startswith("t1-") or name in HAIDASS_PAIR or name in LEAN_ARMS:
                 interface = "pyra"
             elif name in HAIDASS_QA:
                 interface = "haidass-qa"
