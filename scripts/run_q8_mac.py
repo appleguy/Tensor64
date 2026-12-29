@@ -90,6 +90,7 @@ SOURCES = {
     "tinybrain_pi_tight_log": "benchmarks/n64/tinybrain_pi_tight/check_receipt.py",
     "tinybrain_pi_packed_log": "benchmarks/n64/tinybrain_pi_tight/packed_receipt.py",
     "tinybrain_packed_timed_log": "benchmarks/n64/tinybrain_packed_timed/check_receipt.py",
+    "tinybrain_q4_issue_log": "benchmarks/n64/tinybrain_packed_kernels/q4_issue_receipt.py",
     "tinybrain_staged_log": "benchmarks/n64/tinybrain_packed_timed/staged_receipt.py",
     "tinybrain_share_log": "benchmarks/n64/tinybrain_packed_timed/share_receipt.py",
     "tinybrain_pair_log": "benchmarks/n64/tinybrain_packed_timed/pair_receipt.py",
