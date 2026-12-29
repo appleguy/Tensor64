@@ -12,6 +12,9 @@ import tinybrain_band_stream as band
 
 MAPPER = Path("/Users/tech/T64-build/sc64-map-band-20261228/sc64-map-band")
 MAPPER_HASH = "aad3b01078c33d61a80e687752e16920de8b10c2686a0a9e86d12f25f9ffed06"
+if os.environ.get("T64_BAND_UP") == "1":
+    MAPPER = Path("/Users/tech/T64-build/sc64-map-up-20261228/sc64-map-band")
+    MAPPER_HASH = "4429cbf4de687c6aa0142852f53e731807afd45ec0c18a638a3728fb7b41ee8c"
 
 
 def run(out, hold_timeout=3600):

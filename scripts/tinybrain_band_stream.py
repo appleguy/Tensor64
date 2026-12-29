@@ -4,6 +4,7 @@ The caller owns the reservation, SD release, scratch lease, device identity,
 and final idle handback. This module does not open an operator session.
 """
 import sys
+import os
 from time import monotonic
 
 if "tinybrain_v8_stream" in sys.modules:
@@ -14,6 +15,9 @@ else:
 
 TARGET = "/T64/TB28GATE.BIN"
 BAND = stream.Image(28672, "3fa4a83810c44d89cef73b3d54e7d0aaad56da1571ebe6facf8bee2fea76d01b", b"")
+if os.environ.get("T64_BAND_UP") == "1":
+    TARGET = "/T64/TB28UP.BIN"
+    BAND = stream.Image(28672, "54e6b1f74c22166aac69bbf134442ee1a336d2fe401b1beec9593be5c90f41af", b"")
 
 
 def receive(argv_prefix, *, source=None, ready=None, deadline=None):
