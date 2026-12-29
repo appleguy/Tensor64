@@ -66,9 +66,13 @@ static uint32_t v8c_read(uint32_t a)
         if (tail && fault==2) return FC_ON|0x40000000|tail;
         if (tail && fault==3) epoch=1;
         if (tail==68 && fault==7) return FC_ON|(63u<<16)|4;
+        if (tail==78 && fault==10) return FC_ON|0x40000000|(tail&63);
         if (head!=tail && ++polls>delay) {
             polls=0;
-            staged[head&3]=ring[4*(head&63)+3];
+            unsigned pos=4*(head&63),cart=ring[pos+1]+0x10000000u,slot=0;
+            while (slot<4 && fc_cart(slot)!=cart) ++slot;
+            assert(slot<4);
+            staged[slot]=ring[pos+3];
             head++;
         }
         return FC_ON|((head&63)<<16)|(tail&63)|(head==tail?0:FC_BUSY);
@@ -76,7 +80,7 @@ static uint32_t v8c_read(uint32_t a)
     if (a==FC_UP-4 && !on && fault==4 && used==FC_JOBS) return 1;
     assert(a==V8C_CART-4 || a==V8C_CART+65536 || a==V8C_PAGE_B-4 ||
            a==V8C_PAGE_B+FC_BYTES || a==FC_GATE-4 || a==FC_GATE+2*FC_BYTES ||
-           a==FC_UP+2*FC_BYTES);
+           a==FC_UP-4 || a==FC_UP+2*FC_BYTES);
     return 0;
 }
 static void v8c_write(uint32_t a,uint32_t v)
@@ -90,6 +94,15 @@ static void v8c_write(uint32_t a,uint32_t v)
         return;
     }
     if (a>=FC_RING && a<FC_RING+1024) {
+#ifdef EL_ROLL
+        unsigned seq=(a-FC_RING)/16;
+        assert(on && (tail ? seq==(tail&63) && tail==issued+3 && head>=issued : seq<4));
+        if ((a&15)==12 && (tail>=64 || continuation)) {
+            assert(v!=ring[(a-FC_RING)/4]);
+            if (fault==8 && tail==64) return;
+            if (fault==9 && continuation && seq>=16) return;
+        }
+#else
         assert(on && head==tail && tail==used);
 #ifdef EL_WRAP
         assert((a-FC_RING)/64==((tail&63)/4));
@@ -98,12 +111,19 @@ static void v8c_write(uint32_t a,uint32_t v)
             if (fault==8 && a==FC_RING+12) return; /* stale first source */
         }
 #endif
+#endif
         ring[(a-FC_RING)/4]=v;
         return;
     }
     if (a==FC_TAIL) {
+#ifdef EL_ROLL
+        unsigned step=tail?1:4;
+        assert(on && v==((tail+step)&63) && tail+step==issued+4 && head>=issued);
+#else
+        unsigned step=4;
         assert(on && head==tail && tail==used && v==((tail+4)&63) && tail+4<=FC_JOBS);
-        for (unsigned d=tail;d<tail+4;d++) {
+#endif
+        for (unsigned d=tail;d<tail+step;d++) {
             unsigned pos=4*(d&63);
             bool hint=!(d&1);
 #ifdef EL_WRAP
@@ -112,7 +132,7 @@ static void v8c_write(uint32_t a,uint32_t v)
             assert(ring[pos]==(hint?0x1375:0x375));
             assert(ring[pos+1]==fc_cart(d)-0x10000000 && ring[pos+2]==FC_BYTES);
         }
-        tail+=4;
+        tail+=step;
         return;
     }
     assert(!on);
@@ -133,9 +153,16 @@ static void dma_read_raw_async(void *p,unsigned a,unsigned n)
 {
     assert(tuple==V8C_PWD0 && !pi_status && n==FC_BYTES && mode==0x5b06);
     unsigned j=issued++,d=2*(j&1)+((j>>1)&1);
+#ifdef EL_ROLL
+    d=j&3;
+    assert(head>j && tail<=j+4 && tail<=FC_JOBS);
+#endif
     assert(a==(on?fc_cart(d):v8c_page_source(j&1)));
     unsigned source=on?staged[d]:ordinary[j&1];
     if (fault==8 && j==64) assert(source==band_lba(0) && source!=band_lba(j));
+#ifdef EL_ROLL
+    else if (fault==9 && continuation && j>=16 && j<64) assert(source!=band_lba(j));
+#endif
     else assert(source==band_lba(j));
     *(unsigned char *)p=(unsigned char)(source==band_lba(j)?j:255);
     pi_status=fault==5?4:1;
@@ -147,7 +174,8 @@ bool __real_tb_pk_project(struct tb_pk_sp *s,const struct tb_pk_input *v,
 {
     assert(s==&sp && v==&prepared && n==64 && bytes==28416);
     bool stale=*(const uint8_t *)data!=used;
-    assert((!stale || (fault==8 && used==64)) && out==output[used]);
+    assert((!stale || (fault==8 && used==64) || (fault==9 && used>=16 && used<64))
+           && out==output[used]);
     if (flying) { ++irq_count; assert(tuple==V8C_PWD0 && issued==used+2); }
     else assert(tuple==V8C_BOOT && issued==used+1);
     used++;
@@ -162,19 +190,24 @@ int main(int argc,char **argv)
     delay=atoi(argv[1]); fault=atoi(argv[2]);
     int reason=setjmp(failed);
     if (reason) {
-        const int reasons[]={0,184,184,163,191,165,172,184};
-        assert(fault && fault<8 && reason==reasons[fault]);
+        const int reasons[]={0,184,184,163,191,165,172,184,0,0,184};
+        assert(fault && fault<11 && reason==reasons[fault]);
         assert(controller.active && !controller.quiesced && !irq && !pi_irq);
         return 0;
     }
     assert(!v8_image_c_begin(&controller));
-    for (unsigned i=fault?1:0;i<TRIALS;++i) {
+    for (unsigned i=fault && fault!=9?1:0;i<TRIALS;++i) {
         used=issued=irq_count=0;
         unsigned errors=trial(i);
         assert(!on && !flying && mode==0x5b00 && used==FC_JOBS && issued==FC_JOBS);
         if (fault==8) { assert(errors==1 && !v8_image_c_finish(&controller)); return 0; }
+        if (fault==9 && i==1) { assert(errors==48 && !v8_image_c_finish(&controller)); return 0; }
         assert(!errors);
+#ifdef EL_ROLL
+        assert(irq_count<FC_JOBS);
+#else
         assert(arms[i]==2 ? irq_count>=FC_JOBS/4 && irq_count<=3*FC_JOBS/4 : !irq_count);
+#endif
         assert(!v8c_pages.owner && !fc.active);
         lists[i]=fc_stat[0];
         report(i);

@@ -10,7 +10,11 @@
 #include "../tinybrain_packed_kernels/packed_kernels.h"
 #include "v8_image_c.h"
 #endif
-#ifdef EL_WRAP
+#ifdef EL_ROLL
+#define TAG "TBW4"
+#define TARGET "tinybrain_expert_roll"
+#define BUILD "tbw429"
+#elif defined(EL_WRAP)
 #define TAG "TBW8"
 #define TARGET "tinybrain_expert_wrap"
 #define BUILD "tbw829"
@@ -60,6 +64,9 @@ static unsigned origin;
 static unsigned now(void) { return v8c_clock()-origin; }
 static unsigned band_lba(unsigned j)
 {
+#ifdef EL_ROLL
+    j=(j&~3u)+2*(j&1)+((j>>1)&1);
+#endif
     return rx_map[1].lba[j&1]+(16+fc_packet(j)/2)*56;
 }
 static unsigned key(unsigned j) { return 0x01010200u+j; }
@@ -175,8 +182,15 @@ static unsigned trial(unsigned i)
         claim(r,arm,j);
         /* Keep the quartet through the final fold. Avoid blocking a
          * ready consumer on an unreleased successor. Test both arms. */
+#ifdef EL_ROLL
+        /* The cart page and RDRAM landing have different last uses. */
+        if (j+4<FC_JOBS) fc_publish(c,j+1);
+        if (j+1<FC_JOBS) {
+            unsigned n=j+1,d=n;
+#else
         if (arm && (j&3)!=3) {
             unsigned n=j+1,d=(n&~3u)+2*(n&1)+((n>>1)&1);
+#endif
             fc_observe(c,fc.head,false);
             if (arm==2 && fc.head>=d+1) launch(r,arm,n,true);
         }
@@ -198,7 +212,11 @@ static unsigned trial(unsigned i)
     for (unsigned j=0;j<FC_JOBS;j++) for (unsigned k=0;k<64;k++) {
         unsigned word;
         memcpy(&word,&output[j][k],4);
-        r->bad+=word!=expected[64*fc_packet(j)+k];
+        unsigned index=j;
+#ifdef EL_ROLL
+        index=(j&~3u)+2*(j&1)+((j>>1)&1);
+#endif
+        r->bad+=word!=expected[64*fc_packet(index)+k];
     }
     r->checked=now();
     return r->bad;
@@ -208,6 +226,9 @@ EL_STARTUP
 static struct fc_totals lists[TRIALS];
 static void report(unsigned i)
 {
+#ifdef EL_ROLL
+    continuation=i==1;
+#endif
     struct el_run *r=&runs[i];
     struct fc_totals *m=&lists[i];
     debugf(TAG ",RUN,i=%u,arm=%u,setup=%u,drain=%u,wall=%u,checked=%u,bad=%u\n",
@@ -217,7 +238,10 @@ static void report(unsigned i)
            (unsigned)m->wait,(unsigned)m->off,(unsigned)m->settle,(unsigned)m->close);
     for (unsigned j=0;j<FC_JOBS;j++) {
         struct el_band *p=&r->band[j];
-#ifdef EL_WRAP
+#ifdef EL_ROLL
+        debugf(TAG ",ROLL,i=%u,j=%u,seq=%u,slot=%u,raw=%u,before=%u,post=%u,cart=%u\n",
+               i,j,j,j&63u,p->raw,p->drained,(j+4<FC_JOBS ? j+4 : FC_JOBS)&63u,fc_cart(j));
+#elif defined(EL_WRAP)
         unsigned d=(j&~3u)+2*(j&1)+((j>>1)&1);
         debugf(TAG ",RING,i=%u,j=%u,seq=%u,slot=%u,raw=%u,drained=%u,post=%u\n",
                i,j,d,d&63u,p->raw,p->drained,((j&~3u)+4)&63u);

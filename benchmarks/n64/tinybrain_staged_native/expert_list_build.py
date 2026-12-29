@@ -23,15 +23,16 @@ def oracle():
     return ",".join(f"0x{int(w,16):08x}u" for w in words)
 
 
-def program(wrap=False):
+def program(wrap=False,roll=False):
     entries=manifest_entries(build.EXTRA["v8_lookup_generated.h"])
     for r,base in ((5,93324),(6,104226)):
         for i in range(8):
             if entries[1<<24 | r<<20 | 2<<12 | i*64]!=(base+56*i,28416,28672,768,64,1):
                 raise ValueError("expert LBA or packet geometry changed")
     aux=(build.HERE/"resident_follow_aux.inc").read_text().replace(
-        "54425247","54425738" if wrap else "5442454c")
-    return ("#define EL_WRAP\n" if wrap else "") + (build.source(build.HERE/"expert_list.inc")
+        "54425247","54425734" if roll else "54425738" if wrap else "5442454c")
+    flags = "#define EL_WRAP\n#define EL_ROLL\n" if roll else "#define EL_WRAP\n" if wrap else ""
+    return flags + (build.source(build.HERE/"expert_list.inc")
             .replace("EL_STARTUP",aux).replace("EL_EXPECTED",oracle())
             .replace("EL_MAP",expert_map()))
 
@@ -39,19 +40,21 @@ def program(wrap=False):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action",choices=("build","ares"))
-    parser.add_argument("--wrap",action="store_true",help="two 80-job LIST sessions across slot 63")
+    modes=parser.add_mutually_exclusive_group()
+    modes.add_argument("--wrap",action="store_true",help="two 80-job LIST sessions across slot 63")
+    modes.add_argument("--roll",action="store_true",help="four rolling pages in alternating banks")
     parser.add_argument("--output",type=Path)
     args=parser.parse_args()
     if args.output is None:
-        args.output=Path(OUT.replace("-list-","-wrap-") if args.wrap else OUT)
+        args.output=Path(OUT.replace("-list-","-roll-" if args.roll else "-wrap-" if args.wrap else "-list-"))
     if args.output.parent!=Path(OUT).parent:
         parser.error("use a fresh SDK output directory")
     configure()
     build.MAC=str(args.output)
-    build.NAME="tinybrain_expert_wrap" if args.wrap else TARGET
+    build.NAME="tinybrain_expert_roll" if args.roll else "tinybrain_expert_wrap" if args.wrap else TARGET
     for name in ("v8_image_c.h","v8_image_c_ahead.h","v8_image_c_pages.h"):
         build.EXTRA[name]=(build.CORE/name).read_text()
-    source=program(args.wrap)
+    source=program(args.wrap,args.roll)
     if args.action=="ares":
         # Physical guests never probe ISViewer. Ares has no USB log.
         build.MAC+="-ares"
@@ -63,7 +66,7 @@ def main():
         return data
     build.build(mixed=True,adapt=adapt)
     if args.action=="ares":
-        build.ares("TBW8" if args.wrap else "TBEL")
+        build.ares("TBW4" if args.roll else "TBW8" if args.wrap else "TBEL")
 
 
 if __name__=="__main__":

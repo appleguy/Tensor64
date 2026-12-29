@@ -2,13 +2,24 @@
  * aligned SDRAM ranges. No published destination is reused until the last
  * SP/CPU consumer has returned and the previous quartet has retired. */
 enum {
-    FC_GATE=0x12000800u, FC_UP=0x12010800u, FC_BYTES=56*512,
+    FC_GATE=0x12000800u, FC_BYTES=56*512,
+#ifdef EL_ROLL
+    FC_UP=0x11000800u,
+#else
+    FC_UP=0x12010800u,
+#endif
     FC_RING=0x1fff0800u, FC_TAIL=0x1fff0054u,
     FC_ON=0x80000000u, FC_BUSY=0x8000u
 };
+#ifdef EL_ROLL
+_Static_assert(FC_GATE-4>=V8C_CART && FC_GATE+2*FC_BYTES+4<V8C_CART+65536 &&
+               FC_UP-4>=0x11000000 && FC_UP+2*FC_BYTES+4<0x11010000,
+               "one guarded pair per bank");
+#else
 _Static_assert(FC_GATE-4>=V8C_CART && FC_GATE+2*FC_BYTES+4<V8C_CART+65536 &&
                FC_UP-4>V8C_CART+65536+4 && FC_UP+2*FC_BYTES+4<=0x12020000,
                "keep scratch guards outside both pairs");
+#endif
 struct fc_totals {
     unsigned lists,posted,joined,hints,closed,pending,quiet;
     uint64_t setup,publish,wait,off,settle,close,pi_pending,pi_quiet;
@@ -24,7 +35,14 @@ enum { FC_JOBS=80 };
 static bool continuation;
 static unsigned fc_raw,fc_drained;
 /* Change all sixteen reused slots, preserving adjacent pairs. */
-static unsigned fc_packet(unsigned seq) { return (seq&15u)^(seq>=64 ? 4u : 0u); }
+static unsigned fc_packet(unsigned seq)
+{
+    unsigned k=(seq&15u)^(seq>=64 ? 4u : 0u);
+#ifdef EL_ROLL
+    k^=continuation ? 8u : 0u;
+#endif
+    return k;
+}
 #else
 enum { FC_JOBS=16 };
 static unsigned fc_packet(unsigned seq) { return seq; }
@@ -37,7 +55,11 @@ static unsigned fc_guard(unsigned i)
 }
 static unsigned fc_cart(unsigned d)
 {
+#ifdef EL_ROLL
+    return (d&1 ? FC_UP : FC_GATE)+((d>>1)&1)*FC_BYTES;
+#else
     return (d&2 ? FC_UP : FC_GATE)+(d&1)*FC_BYTES;
+#endif
 }
 static void fc_write_desc(struct v8_image_c *c,unsigned d,bool hint)
 {
@@ -94,6 +116,29 @@ static void fc_observe(struct v8_image_c *c, unsigned need, bool drain)
         if (drain ? raw==(FC_ON|(tail<<16)|tail) : h>=need) return;
     }
 }
+#ifdef EL_ROLL
+/* Post four once, then only the page whose source PI has joined and
+ * restored. No CART access is allowed during the split PI interval. */
+static void fc_publish(struct v8_image_c *c,unsigned released)
+{
+    struct fc_totals *m=fc_stat+rh.phase;
+    unsigned t=v8c_clock();
+    if (!fc.active || fc.next!=released || fc.head<released ||
+        fc.tail!=(released ? released+3 : 0) || released+4>FC_JOBS ||
+        c->epoch!=sc64aux_pi_reset_count()) v8c_retain(c,186);
+    for (unsigned d=fc.tail;d<released+4;d++) {
+        bool hint=continuation && !(d&1);
+        fc_write_desc(c,d,hint);
+        m->hints+=hint;
+    }
+    fc_observe(c,released,false);
+    fc_drained=fc_raw; /* Last observed status immediately before TAIL. */
+    m->posted+=released+4-fc.tail;
+    fc.tail=released+4;
+    v8c_poke(c,FC_TAIL,fc.tail&63u);
+    m->publish+=v8c_clock()-t;
+}
+#endif
 static unsigned fc_read(struct v8_image_c *c,unsigned lba,uint32_t *selected)
 {
     struct fc_totals *m=fc_stat+rh.phase;
@@ -102,13 +147,23 @@ static unsigned fc_read(struct v8_image_c *c,unsigned lba,uint32_t *selected)
 #else
     unsigned j=rx_next%28;
 #endif
+#ifdef EL_ROLL
+    unsigned d=j;
+#else
     unsigned d=(j&~3u)+2*(j&1)+((j>>1)&1);
+#endif
     if (!j) {
         unsigned t=v8c_clock();
         fc_open(c,m);
         m->setup+=v8c_clock()-t;
     }
     if (!fc.active || j>=FC_JOBS || j!=fc.next || fc.lba[fc_packet(d)]!=lba) v8c_retain(c,185);
+#ifdef EL_ROLL
+    if (!j) fc_publish(c,0);
+    if (fc.tail<=j || fc.tail>j+4) v8c_retain(c,186);
+    *selected=v8c_clock();
+    fc_observe(c,d+1,d+1==FC_JOBS);
+#else
     if (!(j&3)) {
         if (fc.tail!=j || fc.head!=j) v8c_retain(c,186);
         unsigned t=v8c_clock();
@@ -129,6 +184,7 @@ static unsigned fc_read(struct v8_image_c *c,unsigned lba,uint32_t *selected)
     }
     *selected=v8c_clock();
     fc_observe(c,d+1,(j&3)==3);
+#endif
     m->wait+=v8c_clock()-*selected;
     ++fc.next;
     return fc_cart(d);

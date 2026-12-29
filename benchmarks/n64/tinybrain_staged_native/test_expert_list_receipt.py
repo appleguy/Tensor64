@@ -29,6 +29,7 @@ class Expert(unittest.TestCase):
     def setUpClass(cls):
         cls.model=cls.compile_model("list")
         cls.wrap=cls.compile_model("wrap","-DEL_WRAP")
+        cls.roll=cls.compile_model("roll","-DEL_WRAP","-DEL_ROLL")
 
     @classmethod
     def compile_model(cls,name,*flags):
@@ -40,6 +41,30 @@ class Expert(unittest.TestCase):
                         str(HERE/"expert_list_model.c"),"-o",str(model)],check=True,
                        env=dict(os.environ,TMPDIR=str(out)))
         return model
+
+    def test_rolling(self):
+        for delay in (0,2,8):
+            raw=sample(self.roll,delay,True).replace("TBW8","TBW4").replace(
+                "tbw829","tbw429").replace("54425738","54425734")
+            a,b=validate(raw,roll=True)["runs"]
+            if delay==8:
+                self.assertTrue(a["busy_refills"] and b["pending_refills"])
+            old={}
+            for run in (a,b):
+                for p in run["bands"]:
+                    slot=p["ring"]["slot"]
+                    self.assertNotEqual(old.get(slot),p["lba"])
+                    old[slot]=p["lba"]
+            self.assertEqual(len(old),64)
+        for fault in range(1,11):
+            subprocess.run([str(self.roll),"0",str(fault)],check=True,stdout=subprocess.DEVNULL)
+        for which in ("seq","slot","raw","before","post","cart"):
+            row=next(s for s in raw.splitlines() if "ROLL,i=1,j=64," in s)
+            field=next(x for x in row.split(",") if x.startswith(which+"="))
+            with self.assertRaises(ValueError):
+                validate(raw.replace(row,row.replace(field,which+"=9999")),roll=True)
+        with self.assertRaises(ValueError):
+            validate(raw,wrap=True)
 
     def test_wrap(self):
         for delay,count in ((0,60),(8,20)):
