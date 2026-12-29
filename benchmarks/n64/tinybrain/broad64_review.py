@@ -35,6 +35,7 @@ LEAN_ARMS.update(LEAN_LONG)
 LEAN_ARMS.update(LEAN_LATE)
 LEAN_REPLY = {name+"-qa2": name for name in LEAN_LONG}
 LEAN_REPLY["lean-flux-h12kv4-32768-qa2"] = "lean-flux-h12kv4-32768"
+LEAN_REPLY["lean-flux-h12kv4-32768-short"] = "lean-flux-h12kv4-32768"
 LEAN_REPLY.update({name+"-short": name for name in LEAN_LONG if name.startswith("lean-flux-")})
 LEAN_ARMS.update({name: LEAN_ARMS[base] for name, base in LEAN_REPLY.items()})
 QA2 = "daed17fa507f2d51a5e22896d3a863991f2f6a45fecf63504115f0aa7c5bf4c4"
