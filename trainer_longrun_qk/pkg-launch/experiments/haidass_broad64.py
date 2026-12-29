@@ -1,4 +1,4 @@
-"""Score the paired 16384 Haidass arms or one 32768 cooldown on plain-QA Broad64."""
+"""Score the paired 16384 Haidass arms or one 32768 continuation on plain-QA Broad64."""
 
 import argparse
 from dataclasses import asdict, replace
@@ -28,7 +28,7 @@ def pinned_module(path, name, expected):
     return module
 
 
-def checkpoint_identity(state, cfg, arm, step=STEP):
+def checkpoint_identity(state, cfg, arm, step=STEP, *, steady=False):
     identity = state["identity"]
     if (step not in (STEP, 32768) or state["step"] != step or identity["pkm"] is not (arm == "on")
             or identity["phrases"] is not False or identity["model_sha"] != MODEL
@@ -39,10 +39,13 @@ def checkpoint_identity(state, cfg, arm, step=STEP):
         raise ValueError(f"Expected completed {step} {arm} continuation")
     if step == 32768:
         late = "".join(identity["train"][128:]).encode()
-        if (not identity.get("cursor_after_32768")
-                or identity.get("cooldown") != dict(start=STEP, stop=step, peak=.0008, end=0., shape="linear")
+        schedule = None if steady else dict(start=STEP, stop=step, peak=.0008, end=0., shape="linear")
+        if (not identity.get("cursor_after_32768") or identity.get("cooldown") != schedule
                 or subprocess.check_output(["zhash", "-"], input=late).decode().split()[0] != LATE_BATCHES):
-            raise ValueError("Wrong cooldown or training stream")
+            raise ValueError("Wrong schedule or training stream")
+        if steady and (arm != "off" or "pkm_until" in identity
+                       or [g["lr"] for g in state["optimizer"]["param_groups"]] != [.0008]):
+            raise ValueError("Expected steady memory-off optimizer")
     return identity
 
 
@@ -87,7 +90,9 @@ def main():
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--root", type=Path, help="Existing directory containing the selected checkpoints")
     parser.add_argument("--output", type=Path, help="New directory for the selected answer files")
-    parser.add_argument("--cool-arm", choices=("off", "on"), help="Score one completed cooldown")
+    schedule = parser.add_mutually_exclusive_group()
+    schedule.add_argument("--cool-arm", choices=("off", "on"), help="Score one completed cooldown")
+    schedule.add_argument("--steady-arm", choices=("off",))
     parser.add_argument("--memory-control", choices=("bypass", "permuted"))
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--preflight", action="store_true", help="Check sources and render without loading or scoring checkpoints")
@@ -95,8 +100,11 @@ def main():
     if args.memory_control and args.cool_arm != "on" and not (
             args.cool_arm is None and args.memory_control == "bypass"):
         parser.error("Only bypass can use the original 16384 on checkpoint")
-    arms = ("on",) if args.memory_control else ((args.cool_arm,) if args.cool_arm else ("off", "on"))
-    step = 32768 if args.cool_arm else STEP
+    if args.steady_arm and args.memory_control:
+        parser.error("The steady off checkpoint has no memory")
+    selected = args.cool_arm or args.steady_arm
+    arms = ("on",) if args.memory_control else ((selected,) if selected else ("off", "on"))
+    step = 32768 if selected else STEP
     if not args.preflight and (args.root is None or args.output is None):
         parser.error("Scoring requires --root and --output")
 
@@ -126,7 +134,7 @@ def main():
     for arm in arms:
         checkpoint = args.root / (arm + ".pt")
         state = torch.load(checkpoint, map_location="cpu", weights_only=True, mmap=True)
-        identity = checkpoint_identity(state, cfg, arm, step)
+        identity = checkpoint_identity(state, cfg, arm, step, steady=bool(args.steady_arm))
         if common is not None and identity != dict(common, pkm=True):
             raise ValueError("The two continuation identities differ beyond PKM")
         common = identity

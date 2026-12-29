@@ -121,15 +121,17 @@ def memory_arm(args, pair, ref, pilot, original):
     net = ref.RecurrentMoE(ref.Config.haidass(), pkm=name == "on")
     train, held, hashes, cursor = pair.stream(args.batches.read_bytes(), pilot, parent, until=32768)
     pilot.check("".join(hashes[128:]).encode(), LATE_BATCHES)
-    common = dict(parent, train=hashes, cursor_after_32768=cursor,
-                  cooldown=dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear"))
+    common = dict(parent, train=hashes, cursor_after_32768=cursor)
+    if args.cool:
+        common["cooldown"] = dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear")
     if args.early_only:
         common["pkm_until"] = 16384
         install_early_only(pair, ref, parent)
     identity = dict(common, pkm=name == "on")
     pilot.SEED = parent["seed"]
     boundaries(pair, root, name, 24576)
-    install_cooldown(pair, pilot)
+    if args.cool:
+        install_cooldown(pair, pilot)
     if args.preflight:
         opt = torch.optim.AdamW(net.parameters(), lr=.0008, fused=True)
         src = args.parent / (args.arm + ".pt")
@@ -161,7 +163,9 @@ def main():
     for key in ("model", "pilot", "pair", "reference", "parent", "root", "batches"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--arm", choices=("haidass", "h12kv4", "on", "off"), required=True)
-    parser.add_argument("--cool", action="store_true")
+    schedule = parser.add_mutually_exclusive_group()
+    schedule.add_argument("--cool", action="store_true")
+    schedule.add_argument("--steady", action="store_true", help="Keep the original 1135 off pilot rate")
     parser.add_argument("--early-only", action="store_true",
                         help="Start from 1135 on and remove memory at step 16384")
     parser.add_argument("--host", choices=("wrx80", "flux"), required=True)
@@ -170,6 +174,8 @@ def main():
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
     name, root = args.arm, args.root
+    if args.steady and name != "off":
+        parser.error("--steady requires --arm off")
     if args.early_only and name != "on":
         parser.error("--early-only requires --arm on")
     late = args.until == 32768
@@ -184,8 +190,8 @@ def main():
     raw = (args.parent / "result.json").read_bytes()
     original = json.loads(raw)
     if name in ("on", "off"):
-        if not (args.cool and late and args.host == "flux" and name in ("on", "off")):
-            parser.error("Cooldown uses the original Flux memory pair")
+        if not ((args.cool or args.steady) and late and args.host == "flux"):
+            parser.error("Select --cool or --steady for the original Flux pair through 32768")
         pilot.check(raw, REFERENCE)
         pilot.check(args.reference.read_bytes(), REFERENCE)
         return memory_arm(args, pair, ref, pilot, original)
