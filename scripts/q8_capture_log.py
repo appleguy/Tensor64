@@ -1,6 +1,8 @@
 """Offline USB text checks shared by the Q8 bench runner and log replay."""
 
 import re
+from importlib import import_module
+from runpy import run_path
 import sys
 from pathlib import Path
 from statistics import mean
@@ -69,6 +71,7 @@ import tinybrain_inventory_log  # noqa: E402
 import tinybrain_q4_bands_log
 import tinybrain_fast_close_log
 import tinybrain_sd_trace_log
+import tinybrain_token_trace_log
 import tinybrain_staging_log  # noqa: E402
 import tinybrain_answer_log  # noqa: E402
 import q8_window_log  # noqa: E402
@@ -83,9 +86,17 @@ ANSWER_ENDS = {
     "tinybrain-answer-overlap": tinybrain_answer_log.OVERLAP_END_PREFIX,
     "tinybrain-answer-serial": tinybrain_answer_log.SERIAL_END_PREFIX,
     "tinybrain-sd-trace": tinybrain_sd_trace_log.END_PREFIX,
+    "tinybrain-token-trace": tinybrain_token_trace_log.END_PREFIX,
+}
+
+CHECKPOINTS = {
+    "v6-grouped-checkpoint": ("V6GP", "v6_grouped_checkpoint_log", "check_receipt.py"),
+    "v6-output-checkpoint": ("V6OP", "v6_output_checkpoint_log", "output/check_receipt.py"),
 }
 
 TERMINALS = {
+    **{name: f"{tag},END,mode=boot,cases=10,errors=0,restored=1"
+       for name, (tag, _, _) in CHECKPOINTS.items()},
     "tinybrain-fast-close": tinybrain_fast_close_log.END_PREFIX,
     "tinybrain-q4-bands": tinybrain_q4_bands_log.END,
     "tinybrain-inventory": tinybrain_inventory_log.TERMINALS[0],
@@ -270,7 +281,7 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = (tinybrain_fast_close_log.PREFIX, tinybrain_sd_trace_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
+PREFIXES = ("V6GP,", "V6OP,", tinybrain_token_trace_log.PREFIX, tinybrain_fast_close_log.PREFIX, tinybrain_sd_trace_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
             tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.OVERLAP_PREFIX,
             tinybrain_answer_log.SERIAL_PREFIX, tinybrain_answer_log.Q4_PREFIX, tinybrain_answer_log.PREFIX, tinybrain_answer_log.FAST_PREFIX,
             "Q8,", "Q8_SELECT,", "Q8PI,", "Q8PIPE,", "Q8SCOPE,", "TRC,", "TE ", "MARK,",
@@ -467,7 +478,19 @@ def unpad(data):
     return re.sub(rb"(?<=\n)\x00+", b"", data)
 
 
-def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
+def _checkpoint(fixture, lines, physical):
+    _, module_name, source = CHECKPOINTS[fixture]
+    try:
+        validator = import_module(module_name).validate
+    except ModuleNotFoundError as exc:
+        if exc.name != module_name:
+            raise
+        path = Path(__file__).resolve().parents[1] / "benchmarks/n64/v6_grouped_checkpoint" / source
+        validator = run_path(str(path))["validate"]
+    return validator(lines, physical=physical)
+
+
+def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, physical=True):
     """Check an entire text trace. A terminal alone is insufficient."""
     if diagnose_splits and fixture not in ("reduce", "padded", "break"):
         raise ValueError("split diagnosis requires the reducer fixture")
@@ -481,6 +504,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
     lines = text.splitlines()
     relevant = [line for line in lines if line.startswith(
         PREFIXES + ("STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
+    if fixture in CHECKPOINTS:
+        return _checkpoint(fixture, relevant, physical)
     if fixture == "tinybrain-fast-close":
         return tinybrain_fast_close_log.verify(relevant)
     if fixture == "tinybrain-answer":
@@ -491,6 +516,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False):
         return tinybrain_answer_log.verify_overlap(relevant)
     if fixture == "tinybrain-sd-trace":
         return tinybrain_sd_trace_log.verify(relevant)
+    if fixture == "tinybrain-token-trace":
+        return tinybrain_token_trace_log.verify(relevant)
     if fixture == "tinybrain-answer-serial":
         return tinybrain_answer_log.verify_serial(relevant)
     if fixture == "tinybrain-answer-q4":
