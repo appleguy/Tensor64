@@ -1,4 +1,4 @@
-"""Lean attention at 4096 updates. Reuse Flux 1131 off and run a second WRX pair."""
+"""Matched 4096-update attention comparisons with or without hashed phrases."""
 import argparse
 from dataclasses import asdict
 import gc
@@ -15,18 +15,18 @@ REFERENCE = "c1207bff51354cdc78e698527ad0fc6d51249f95d0c791815f9fd47c57e71093"
 SEEDS = {"flux": 181218, "wrx80": 181219}
 
 
-def matched(ref, pilot, configs, host):
+def matched(ref, pilot, configs, host, phrases=False):
     pilot.SEED = SEEDS[host]
-    nets, shared, distinct = pilot.pair(ref, list(configs.values()), pkm=False, phrases=False)
+    nets, shared, distinct = pilot.pair(ref, list(configs.values()), pkm=False, phrases=phrases)
     left, right = (net.state_dict() for net in nets)
     for name in left.keys() | right.keys():
         if name not in distinct and not torch.equal(left[name], right[name]):
             raise ValueError(f"Unmatched initial tensor {name}")
-    if any(net.lexical is not None or net.pkm is not None for net in nets):
-        raise ValueError("Expected lean models")
+    if any((net.lexical is not None) != phrases or net.pkm is not None for net in nets):
+        raise ValueError("Unexpected memory configuration")
     models = dict(zip(configs, nets, strict=True))
     if host == "flux":
-        # The first model supplies 1129's shared initial tensors only.
+        # The first model supplies the pilot's shared initial tensors only.
         del models["haidass"]
     return models, shared, distinct
 
@@ -36,6 +36,7 @@ def main():
     for key in ("pair", "model", "pilot", "reference", "batches", "root"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--host", choices=SEEDS, required=True)
+    parser.add_argument("--phrases", action="store_true", help="Keep the 1128 lexical tables")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     source = args.pair.read_bytes()
@@ -58,8 +59,8 @@ def main():
         expected.update(runtime)
     if expected != base:
         raise ValueError(f"1131 mismatch: {[k for k in expected if expected[k] != base[k]]}")
-    models, shared, distinct = matched(ref, pilot, configs, args.host)
-    common = dict(base, **runtime, seed=pilot.SEED, pkm=False, pair_sha=PAIR,
+    models, shared, distinct = matched(ref, pilot, configs, args.host, args.phrases)
+    common = dict(base, **runtime, seed=pilot.SEED, pkm=False, phrases=args.phrases, pair_sha=PAIR,
                   reference_sha=REFERENCE, reference_job=1131, host=args.host,
                   matched_parameters=shared, differing_tensors=distinct)
     del common["config"]
