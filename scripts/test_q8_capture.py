@@ -1808,6 +1808,34 @@ def duo_fixture(sliced=False, alternate=False, gated=False, watch=False, order=F
 
 
 class Transport(unittest.TestCase):
+    def test_ring_ready_fragmented_and_start_during_echo(self):
+        wire = runner.Wire(None, io.BytesIO())
+        chunks = iter((b"TBRE,REA", b"DY,aux=54425257\n"))
+        def frame(_deadline):
+            wire.text.extend(next(chunks))
+        def exchange(code, arg):
+            self.assertEqual((code, arg), (b"X", 0x54425257))
+            wire.text.extend(b"TBRE,START,aux=54425257\nTBRE,END,ok\n")
+        with patch.object(wire, "frame", side_effect=frame), patch.object(wire, "exchange", side_effect=exchange) as send, patch.object(runner.logs, "terminals", return_value=("TBRE,END,ok",)), patch.object(runner.logs, "verify", return_value={"ok": True}):
+            self.assertEqual(wire.result("tinybrain-joint-ring-serial", 100), {"ok": True})
+            send.assert_called_once()
+
+    def test_ring_wrong_tag_and_duplicate_ready(self):
+        wire = runner.Wire(None, io.BytesIO())
+        wire.text.extend(b"TBRW,READY,aux=54425257\nTBRE,READY,aux=54425257\nTBRE,READY,aux=54425257\n")
+        with patch.object(wire, "exchange") as send, patch.object(runner.logs, "terminals", return_value=()):
+            with self.assertRaisesRegex(ValueError, "duplicate ring READY"):
+                wire.result("tinybrain-joint-ring-serial", 100)
+            send.assert_called_once_with(b"X", 0x54425257)
+
+    def test_ring_aux_timeout_is_not_retried(self):
+        wire = runner.Wire(None, io.BytesIO())
+        wire.text.extend(b"TBRW,READY,aux=54425257\n")
+        with patch.object(wire, "exchange", side_effect=TimeoutError) as send, patch.object(runner.logs, "terminals", return_value=()):
+            with self.assertRaises(TimeoutError):
+                wire.result("tinybrain-joint-ring-rolling", 100)
+            send.assert_called_once()
+
     def test_staged_three_preserves_observed_terminal(self):
         fixture = "tinybrain-staged-three"
         for steps, stop in ((0, 1), (1, 1), (2, 1), (3, 1), (3, 0)):
