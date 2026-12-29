@@ -252,6 +252,25 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
                                      landing_solver=landing_status, selection=selection)
 
 
+def matched_serial(wave, selected, budget=jr.Budget()):
+    """Forbid overlap while retaining every selected immutable PI destination."""
+    emit(wave,selected)
+    if wave.policy.mode!="fixed" or any(t.mode=="fill" for t in selected.transfers):
+        raise ValueError("requires a fixed resident stream")
+    model = wave.model
+    catalog,incoming,fixed = jr._input(model.graph,model.event_prices,wave.requests,
+        wave.grants,wave.entry,wave.boundary,set(wave.known),wave.carry,wave.policy,budget)
+    keep = frozenset(next(jr._goals(wave.policy,catalog,incoming,wave.requests)))
+    placed = {r.id:r.address for r in selected.reservations}
+    choices = {t.id:(placed[t.ram],False) for t in selected.transfers}
+    control = replace(wave,eligible=frozenset())
+    result = candidate(control,keep,incoming,fixed,False,choices=choices)
+    if result is None:
+        raise jr.SearchIncomplete("no matched serial landing")
+    emit(control,result)
+    return result
+
+
 def emit(wave, plan):
     hz.verify_plan(plan,wave.grants,carry=wave.carry)
     if plan.decision != wave.model.identity or len(plan.transfers)!=len(wave.requests):

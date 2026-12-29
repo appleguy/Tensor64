@@ -104,6 +104,9 @@ def options(parser):
     parser.add_argument("--fill-mode", choices=("serial","early"))
     parser.add_argument("--fill-schedule", type=Path)
     parser.add_argument("--b10-arm", choices=("fixed","early"))
+    parser.add_argument("--attention-arm", choices=("serial","early"))
+    parser.add_argument("--attention-actions", type=Path)
+    parser.add_argument("--attention-witness", type=Path)
 
 
 def main():
@@ -173,8 +176,25 @@ def main():
                 return state_homes.apply(emitted, state) if unit.name=="native.c" else emitted
             if state_homes.moved(state):
                 target = state_homes.TARGET
+        if bool(args.attention_arm)!=bool(args.attention_actions) or (
+                args.attention_witness and not args.attention_arm):
+            parser.error("attention needs an arm and action tables")
+        if args.attention_arm:
+            if not args.placement or args.head_grants!=2 or args.carry_policy or args.b10_arm or args.homes:
+                parser.error("attention pair requires the b18 fixed placement and two shared head landings")
+            import joint_attention_v8 as attention
+            actions = args.attention_actions.read_text()
+            base_attention = adapt
+            def adapt(unit, data):
+                return attention.apply(unit, base_attention(unit, data), actions, args.attention_arm)
+            target = attention.ARMS[args.attention_arm][2]
         build.MAC, build.NAME = str(args.output), target
         build.build(mixed=True, adapt=adapt)
+        if args.attention_arm:
+            nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
+            spans = attention.verify_link(nm, args.attention_witness)
+            if not args.attention_witness:
+                print("attention scout only, linked landings:", spans)
         if args.homes:
             nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
             homes.verify_link(nm, plan, **context)
