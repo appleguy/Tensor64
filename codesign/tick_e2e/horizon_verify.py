@@ -2,12 +2,24 @@
 from dataclasses import replace
 from .precision_check import check
 from .joint_guest import emit
+from . import joint_session as js
 
 
-def verify(stages,result,prefix=None):
+def verify(stages,result,prefix=None,*,lifetimes=(None,)):
     state=result.state
     rows=result.audit["rows"]
     selected=rows[result.audit["index"]]
+    choice=selected.get("lifetime",0)
+    if not 0<=choice<len(lifetimes) or prefix and prefix.session:
+        raise ValueError("unexpected lifetime or open prefix")
+    policy=lifetimes[choice]
+    if policy and policy.open_at>=len(result.waves):
+        raise ValueError("absent session open")
+    prior=prefix.drains if prefix else ()
+    if state.drains[:len(prior)]!=prior or len(state.drains)!=len(prior)+(len(result.waves)-policy.open_at if policy else 0):
+        raise ValueError("incorrect session record count")
+    edges=iter(state.drains[len(prior):])
+    posted,refresh=0,None
     offset=prefix.elapsed if prefix else 0
     accesses=list(prefix.tape) if prefix else []
     active=list(prefix.pending) if prefix else []
@@ -18,6 +30,9 @@ def verify(stages,result,prefix=None):
     session=None
     epochs=[]
     for step,(w,p,d),early in zip(stages,result.waves,selected["issues"],strict=True):
+        life=policy if policy and len(epochs)>=policy.open_at else None
+        if life and session:
+            raise ValueError("undrained preceding batch")
         windows=tuple(w.grants["rdram"].windows)
         if step.fixed_home:
             h,=(h for h in step.homes if h.name==step.fixed_home)
@@ -40,9 +55,10 @@ def verify(stages,result,prefix=None):
                 or emit(w,p)!=d["actions"] or (p.traffic.sd_calls and not w.ring and not step.fixed_home)):
             raise ValueError("changed action, route, or grant")
         if w.ring:
-            if (not step.wave.ring or w.ring.first!=(session[1] if session else 0)
-                    or replace(w.ring,first=0,close=True)!=step.wave.ring
-                    or (not step.continue_after and not w.ring.close)
+            if (not step.wave.ring or w.ring.managed!=(life is not None)
+                    or w.ring.first!=(posted if life else session[1] if session else 0)
+                    or replace(w.ring,first=0,close=True,managed=False)!=step.wave.ring
+                    or (not life and not step.continue_after and not w.ring.close)
                     or (session and w.ring.session(w)!=session[0])
                     or p.traffic.sd_calls!=len(w.requests)
                     or w.setup!=step.wave.setup):
@@ -52,7 +68,7 @@ def verify(stages,result,prefix=None):
                 if (any(max(a-guard,x)<min(b+guard,y) for x,y,*_ in sources)
                         or any(max(a-guard,x)<min(b+guard,y) for s,x,y in step.exclusions if s=="cart")):
                     raise ValueError("LIST overlap with held source")
-            session=None if w.ring.close else (w.ring.session(w),w.ring.first+len(w.requests))
+            session=None if life or w.ring.close else (w.ring.session(w),w.ring.first+len(w.requests))
             epochs.append((w.ring.first,w.ring.close))
         elif session or step.wave.ring:
             raise ValueError("changed action, route, or grant")
@@ -86,6 +102,11 @@ def verify(stages,result,prefix=None):
             record=(c.address-g.guard_before,c.address+size+g.guard_after,c.band,c.lease,c.ready_event)
             if record not in sources:
                 sources.append(record)
+        if life:
+            edge=next(edges)
+            posted,refresh=js.replay(life,step,w,p,edge,posted,refresh,offset,
+                                     len(epochs)==len(result.waves),sources)
+            offset+=edge.before
         trace=tuple(step.precision.trace(w,p,d))
         accesses.extend(replace(a,begin=a.begin+offset,end=a.end+offset) for a in trace)
         final={(k,u):p.witness[e].end for k,u,e in step.finish}
@@ -142,6 +163,8 @@ def verify(stages,result,prefix=None):
                     raise ValueError("invalid handoff span")
                 active.append(x)
             offset+=f.duration
+        if life:
+            offset+=edge.after+edge.shutdown
     if (session or state.session or
             (any(epochs) and tuple(epochs)!=selected.get("sessions"))):
         raise ValueError("missing shutdown or changed session")

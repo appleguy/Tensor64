@@ -24,6 +24,8 @@ class Ring:
     allow_single: bool = False  # permit a single-slot incumbent with two grants
     overlap_cost: int = 0   # extra service charged on each advanced PI
 
+    managed: bool = False  # external session owns setup/close and resets the page cursor at a drain
+
     @property
     def modulo(self):
         return (self.descriptor[1]-self.descriptor[0])//self.stride
@@ -37,7 +39,8 @@ def validate(w):
     r=w.ring
     g=w.grants["cart"]
     ram=w.grants["rdram"]
-    if (type(r.split_pi)!=bool or type(r.allow_single)!=bool or type(r.overlap_cost)!=int or r.overlap_cost<0
+    if (type(r.managed)!=bool or (r.managed and (not r.split_pi or r.close))
+            or type(r.split_pi)!=bool or type(r.allow_single)!=bool or type(r.overlap_cost)!=int or r.overlap_cost<0
             or len(ram.windows) not in ((1,2) if r.split_pi else (1,))
             or any(a<d and c<b for i,(a,b) in enumerate(ram.windows) for c,d in ram.windows[:i])
             or any(not ram.permits(a,x.band.pi_bytes) or a+x.band.pi_bytes>b
@@ -65,7 +68,7 @@ def validate(w):
             raise ValueError("guarded LIST page overlaps another owner")
         seen.append((lo,hi))
     for i,x in enumerate(w.requests):
-        a,b=g.windows[(r.first+i)%len(g.windows)]
+        a,b=g.windows[(i if r.managed else r.first+i)%len(g.windows)]
         if (x.known_after not in w.known or x.band.pi_offset or x.band.pi_bytes!=x.band.sd_bytes or a+x.band.sd_bytes>b
                 or not x.join or not x.sd or not x.pi or x.id not in w.setup
                 or w.setup[x.id].value<=0):
@@ -90,13 +93,13 @@ def bind(w,graph,events,prices,placed,ts,ahead):
             raise ValueError("duplicate LIST event")
         events[k]=Event(k,"list.control",deps,("cpu",),scope,k)
         charge(k,n)
-    if not r.first:
+    if not r.first and not r.managed:
         control(scope+".open",(ts[0].events["selection"],w.requests[0].known_after),r.setup)
     for i,t in enumerate(ts):
         e=t.events
         post=t.id+".post"
         seq=r.first+i
-        page=seq%len(pages)
+        page=(i if r.managed else seq)%len(pages)
         addr=pages[page][0]
         current=placed[t.cart]
         placed[t.cart]=replace(current,address=addr,range=(addr,addr+current.size))
@@ -123,7 +126,7 @@ def bind(w,graph,events,prices,placed,ts,ahead):
             after(post,ts[i-1].id+".post")
             after(e["sd_issue"],ts[i-1].events["sd_issue"])
             after(e["sd_ready"],ts[i-1].events["cart_release"])
-        elif not r.first:
+        elif not r.first and not r.managed:
             after(post,scope+".open")
         if i>=width:
             after(post,ts[i-width].events["cart_release"])
@@ -142,7 +145,8 @@ def bind(w,graph,events,prices,placed,ts,ahead):
             charge(pi,prices[pi].value+r.overlap_cost)
         for region,mod,release in (("page",len(pages),e["cart_release"]),
                                    ("descriptor",r.modulo,e["sd_ready"])):
-            leases.append(Lease(f"{scope}.{region}.{seq%mod}",seq//mod,post,release))
+            ordinal=i if r.managed and region=="page" else seq
+            leases.append(Lease(f"{scope}.{region}.{ordinal%mod}",ordinal//mod,post,release))
             if i>=mod:
                 after(post,ts[i-mod].events["cart_release" if region=="page" else "sd_ready"])
     if r.close:
@@ -203,9 +207,9 @@ def verify(w,p,actions):
     def paid(key,n):
         if key not in time or time[key].end-time[key].start!=n:
             raise ValueError("unpriced LIST interval "+key)
-    if (scope+".open" in time)!=(not r.first) or (scope+".close" in time)!=r.close:
+    if (scope+".open" in time)!=(not r.first and not r.managed) or (scope+".close" in time)!=r.close:
         raise ValueError("missing session fence")
-    if not r.first:
+    if not r.first and not r.managed:
         paid(scope+".open",r.setup)
         if time[scope+".open"].start<time[w.requests[0].known_after].end:
             raise ValueError("session before admission")
@@ -216,7 +220,8 @@ def verify(w,p,actions):
         e=t.events
         for region,n,release in (("descriptor",r.modulo,e["sd_ready"]),
                                   ("page",len(g.windows),e["cart_release"])):
-            expected.add(Lease(f"{scope}.{region}.{seq%n}",seq//n,t.id+".post",release))
+            ordinal=i if r.managed and region=="page" else seq
+            expected.add(Lease(f"{scope}.{region}.{ordinal%n}",ordinal//n,t.id+".post",release))
         if (t.mode!="fill" or t.band!=w.requests[i].band or t.id!=w.requests[i].id
                 or t.consumers!=w.requests[i].consumers or
                 time[e["cart_release"]].start<time[e["ram_ready" if r.split_pi else "ram_release"]].end or
@@ -237,7 +242,7 @@ def verify(w,p,actions):
         k=seq%r.modulo
         e=t.events
         packet=(seq,t.band.id,t.band.lba,t.band.sd_sectors,c)
-        if d!=i%slots or reservations[t.ram].address!=ram.windows[d][0] or c!=seq%len(g.windows) or reservations[t.cart].address!=g.windows[c][0]:
+        if d!=i%slots or reservations[t.ram].address!=ram.windows[d][0] or c!=(i if r.managed else seq)%len(g.windows) or reservations[t.cart].address!=g.windows[c][0]:
             raise ValueError("wrong descriptor destination")
         if op=="SD_ISSUE":
             if pi is not None or i!=posted or c in pages or k in descriptors:

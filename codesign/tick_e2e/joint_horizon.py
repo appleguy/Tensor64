@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from itertools import islice
 from . import joint_precision as jp, joint_residency as jr
 from .precision_check import check
+from . import joint_session as js
 
 
 @dataclass(frozen=True)
@@ -58,7 +59,8 @@ class Boundary:
     elapsed: int
     metrics: tuple
     tape: tuple         # retained for independent replay only
-    session: tuple = ()  # (backend + address identity, absolute next ticket)
+    session: tuple = ()  # backend, absolute next ticket, optional refresh tick
+    drains: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -113,9 +115,10 @@ def _carry(step,w,p,prior,tape):
     return tuple(pending)
 
 
-def _advance(step,program,candidate,prev):
+def _advance(step,program,candidate,prev,life=None,last=False):
     w,p,d,r,tape=candidate
-    opened=prev.session if prev else ()
+    prior=prev.session if prev else ()
+    opened=prior if life is None else ()
     session=()
     if w.ring:
         ident=w.ring.session(w)
@@ -128,7 +131,7 @@ def _advance(step,program,candidate,prev):
         if prev:
             if any(a<hi and lo<b for a,b in scratch for lo,hi,*_ in prev.catalog):
                 raise Conflict("LIST storage overlaps retained catalog")
-        if not w.ring.close:
+        if life is None and not w.ring.close:
             session=(ident,w.ring.first+len(w.requests))
     elif step.fixed_home:
         if (opened or w.carry or w.eligible or p.next_carry or p.traffic.sd_calls!=len(w.requests)):
@@ -202,20 +205,34 @@ def _advance(step,program,candidate,prev):
         pages.pop(drain[1],None)
         drain=next(drains,None)
     offset=prev.elapsed if prev else 0
+    drains=prev.drains if prev else ()
+    if life is not None:
+        try:
+            edge,session=js.advance(life,step,w,p,prior,offset,elapsed,last,catalog)
+        except ValueError as error:
+            raise Conflict(str(error)) from error
+        drains+=(edge,)
+        offset+=edge.before
+        elapsed+=edge.after+edge.shutdown
     shifted=tuple(replace(a,begin=a.begin+offset,end=a.end+offset) for a in tape)
     return Boundary(step.precision.geometry,tuple(r["windows"]),_link(step,program),
                     tuple(pages.items()),tuple(tags.items()),tuple(rows.items()),pending,
                     tuple(catalog),offset+elapsed,tuple(cost.items()),
-                    (prev.tape if prev else ())+shifted,session)
+                    (prev.tape if prev else ())+shifted,session,drains)
 
 
-def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False):
+def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lifetimes=(None,)):
     """Select one joint table row using the existing precision CP-SAT objective.
 
     Input is the known sequence only. All stages share one complete link and
     hardware model. First feasible full path is the checked timeout incumbent.
     """
     steps=tuple(stages)
+    lifetimes=tuple(lifetimes)
+    if (not lifetimes or any(l is not None and not isinstance(l,js.Lifetime) for l in lifetimes)
+            or any(l and l.open_at>=len(steps) for l in lifetimes)
+            or (prefix and prefix.session)):
+        raise ValueError("invalid controller option or unacknowledged prefix")
     if not steps or limit<1:
         raise ValueError("missing horizon or invalid limit")
     spec=steps[0].precision
@@ -228,7 +245,7 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False):
                 (s.fixed_home and (w.ring or w.eligible or w.carry or s.allow_early or
                     w.policy.keep or s.continue_after or len(w.grants["rdram"].windows)!=1)) or
                 (not w.ring and not s.fixed_home and {r.band.id for r in w.requests}!={c.band.id for c in w.carry}) or
-                (w.ring and (w.ring.first or not w.ring.close or w.carry)) or
+                (w.ring and (w.ring.managed or w.ring.first or not w.ring.close or w.carry)) or
                 any(r.known_after not in w.known for r in w.requests)):
             raise ValueError("inconsistent hardware or unadmitted request")
     # Restrict enumeration to issue profiles the caller can lower. The
@@ -236,9 +253,12 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False):
     if any(len(o)!=len(steps) or any(type(b)!=bool for b in o) for o in orders):
         raise ValueError("invalid issue profile")
     memo={}
-    def paths(i,prev,parts,root=None):
+    def paths(i,prev,parts,option,root=None):
+        life=lifetimes[option]
+        if life and i<life.open_at:
+            life=None
         if i==len(steps):
-            yield prev,parts
+            yield prev,parts,option
             return
         step=steps[i]
         seen=[]
@@ -255,7 +275,9 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False):
                 if step.wave.ring:
                     first=prev.session[1] if prev and prev.session else 0
                     modes=[replace(step.wave.ring,first=first)]
-                    if step.continue_after and i+1<len(steps) and steps[i+1].wave.ring:
+                    if life is not None:
+                        modes=[replace(modes[0],close=False,managed=True)]
+                    elif (not lifetimes[option] or i+1!=lifetimes[option].open_at) and step.continue_after and i+1<len(steps) and steps[i+1].wave.ring:
                         modes.append(replace(modes[0],close=False))
                         if continuous:
                             modes=modes[-1:]
@@ -289,7 +311,7 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False):
                             if not any(tuple(o[:i+1])==issues for o in orders):
                                 continue
                         try:
-                            new=_advance(step,program,c,prev)
+                            new=_advance(step,program,c,prev,life,i==len(steps)-1)
                         except Conflict:
                             continue
                         # Permission is not an event. E.g. one destination or no
@@ -298,16 +320,16 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False):
                         if transition in seen:
                             continue
                         seen.append(transition)
-                        yield from paths(i+1,new,parts+(c,))
+                        yield from paths(i+1,new,parts+(c,),option)
 
     def bounded():
         roots=[(label,n) for label,windows in spec.layouts
                for n in range(len(steps[0].programs))]
-        if len(roots)*2**sum(s.allow_early for s in steps)<=limit:
-            yield from paths(0,prefix,())
+        if len(lifetimes)==1 and len(roots)*2**sum(s.allow_early for s in steps)<=limit:
+            yield from paths(0,prefix,(),0)
             return
         # An issue-rich first layout must not consume the entire budget.
-        live=[paths(0,prefix,(),key) for key in roots]
+        live=[paths(0,prefix,(),n,key) for key in roots for n in range(len(lifetimes))]
         while live:
             again=[]
             for branch in live:
@@ -321,24 +343,26 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False):
     if not candidates:
         raise Conflict("no complete checked continuation")
     rows=[]
-    for state,parts in candidates[:limit]:
+    for state,parts,option in candidates[:limit]:
         check(spec.geometry,state.tape,dict(state.metrics),
               final=(dict(state.tags),dict(state.rows)))
         issues=tuple(r["early"] for _,_,_,r,_ in parts)
         rows.append(dict(label=parts[0][3]["label"],windows=state.layout,
                          program=state.image[0],early=any(issues),issues=issues,
                          wall=state.elapsed,metrics=dict(state.metrics)))
+        if lifetimes!=(None,):
+            rows[-1]["lifetime"]=option
         if any(w.ring for w,*_ in parts):
             rows[-1]["sessions"]=tuple((w.ring.first,w.ring.close) if w.ring else None
                                        for w,*_ in parts)
     index,status=jp.choose(rows,spec.prices,spec.seconds)
-    state,parts=candidates[index]
+    state,parts,_=candidates[index]
     waves=tuple((w,p,d) for w,p,d,_,_ in parts)
     audit=dict(rows=rows,index=index,status=status,truncated=len(candidates)>limit,
                prices=spec.prices)
     result=Result(state,waves,audit)
     from .horizon_verify import verify
-    verify(steps,result,prefix)
+    verify(steps,result,prefix,lifetimes=lifetimes)
     return result
 
 # Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79.1

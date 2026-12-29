@@ -137,6 +137,7 @@ def options(parser):
     parser.add_argument("--expert-actions", type=Path,
                         help="checked planner resident expert action tables")
     parser.add_argument("--expert-arm", choices=("serial","early"))
+    parser.add_argument("--session-plan", type=Path)
     parser.add_argument("--mixed-issue-plan", type=Path)
     parser.add_argument("--mixed-issue-choice", choices=("selected", "control"), default="selected")
     parser.add_argument("--mixed-link-scout", action="store_true",
@@ -386,6 +387,15 @@ def main():
                         emitted = emitted.replace("54425250", tag.encode().hex())
                     return emitted
                 return identity(unit, emitted, args.roll_pi_arm or args.roll_arm, bool(args.imem_plan))
+        if args.session_plan:
+            if not args.mixed_issue_plan or args.mixed_issue_choice != "selected":
+                parser.error("long LIST requires the checked selected mixed issue")
+            import joint_session_v8 as session
+            lifecycle = session.load(args.session_plan, cfg["description"])
+            base_session = adapt
+            def adapt(unit, data):
+                return session.apply(unit, base_session(unit, data), lifecycle)
+            target += "_session"
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
         if args.imem_plan or args.rolling_cache_strip:
