@@ -101,6 +101,7 @@ enum v8a_result v8a_issue_pi(struct v8a_transport *t, struct v8a_ticket cart,
         source->state == V8A_FREE || source->state == V8A_HELD)
         return V8A_ERROR;
     if (source->state != V8A_COMPLETE || t->pi >= 0 ||
+        (t->sd >= 0 && !t->ops->pi_during_sd) ||
         t->rs[ram].state != V8A_FREE)
         return V8A_WAIT;
     struct v8a_band b = source->band;

@@ -71,7 +71,7 @@ int main(void)
     static _Alignas(16) uint8_t buffers[2][32768];
     const struct v8a_cart pages[] = {{0x10000000, 32768}, {0x10010000, 32768}};
     const struct v8a_ram landings[] = {{buffers[0], 32768, true}, {buffers[1], 32768, true}};
-    const struct v8a_ops ops = {lookup, sd_issue, sd_poll, pi_issue, pi_poll, prepare};
+    struct v8a_ops ops = {lookup, sd_issue, sd_poll, pi_issue, pi_poll, prepare, true};
     const struct v8a_route live = {2, {23, 19, 8, 1}};
     const struct v8a_step gate = {V8A_GATE, 1, 0}, up = {V8A_UP, 1, 0};
     struct v8a_ticket cg, cu, rg, ru;
@@ -128,6 +128,17 @@ int main(void)
     m.fail_start = true;
     assert(v8a_issue_sd(&t,&live,gate,0,&cg) == V8A_ERROR && m.sd);
     assert(v8a_drain(&t) == V8A_READY && !m.sd);
+
+    ops.pi_during_sd = false;
+    m = (struct mock){0};
+    assert(v8a_init(&t,&ops,&m,245781504/512,pages,2,landings,2));
+    assert(v8a_issue_sd(&t,&live,gate,0,&cg) == V8A_READY);
+    assert(v8a_progress(&t) == V8A_READY);
+    assert(v8a_issue_sd(&t,&live,up,1,&cu) == V8A_READY);
+    assert(v8a_issue_pi(&t,cg,0,&rg) == V8A_WAIT && !m.pi && !m.full);
+    assert(v8a_progress(&t) == V8A_READY);
+    assert(v8a_issue_pi(&t,cg,0,&rg) == V8A_READY && m.pi && !m.sd);
+    assert(v8a_drain(&t) == V8A_READY);
     return 0;
 }
 /* Author · codex-01a2bfbb-732b-7bc3-84a3-044559a411e2 · GPT-6.2 Sol · trial-dlq.12.45.24 */

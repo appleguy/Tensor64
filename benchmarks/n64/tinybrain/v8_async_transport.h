@@ -40,6 +40,9 @@ struct v8a_ops {
      * preparation covers every incoming CPU-read line, including metadata. */
     bool (*prepare)(void *, void *ram, uint32_t capacity,
                     const struct v8a_band *, bool full);
+    /* Leave false unless this backend can establish payload PWD0 safely
+     * while SD is active. PI issue must always use PWD0 from cart SDRAM. */
+    bool pi_during_sd;
 };
 struct v8a_cart { uint32_t addr, capacity; };
 struct v8a_ram { void *addr; uint32_t capacity; bool read_only; };
