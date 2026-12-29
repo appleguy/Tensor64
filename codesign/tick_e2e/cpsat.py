@@ -37,7 +37,9 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
           forbidden_icache_pairs=None,
           warm_start_witness: Mapping[str, Interval] | None = None,
           warm_start_placement: Mapping[str, int] | None = None,
-          address_domains: Mapping[str, tuple[tuple[int, int], ...]] | None = None) -> ScheduleResult:
+          address_domains: Mapping[str, tuple[tuple[int, int], ...]] | None = None,
+          fixed_starts: Mapping[str, int] | None = None,
+          minimize_address_high: tuple[str, ...] = ()) -> ScheduleResult:
     """Optimize alternatives, optionally fixing a subset; reject ISR semantics.
 
     Absent events remain zero-duration dependency pass-throughs. The witness
@@ -111,9 +113,15 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
         key = f'{lease.region}@{lease.generation}'
         for event in accesses.get(key, ()):
             model.add(present(event) <= present(events[lease.acquire]))
+    fixed_starts = {} if fixed_starts is None else fixed_starts
+    if (fixed_starts.keys() - events.keys() or any(
+            type(t) is not int or not 0 <= t <= horizon for t in fixed_starts.values())):
+        raise ValueError('invalid fixed event start')
     starts, ends, claims = {}, {}, {}
     for e in graph.events:
-        starts[e.id] = model.new_int_var(0, horizon, f'start:{e.id}')
+        lo = fixed_starts.get(e.id, 0)
+        hi = fixed_starts.get(e.id, horizon)
+        starts[e.id] = model.new_int_var(lo, hi, f'start:{e.id}')
         ends[e.id] = model.new_int_var(0, horizon, f'end:{e.id}')
         if e.alt_group is None:
             interval = model.new_interval_var(starts[e.id], lengths[e.id], ends[e.id], f'event:{e.id}')
@@ -166,7 +174,15 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
         model.add_max_equality(makespan, list(ends.values()))
     else:
         model.add(makespan == 0)
-    model.minimize(makespan)
+    if minimize_address_high:
+        if (fixed_starts.keys() != events.keys() or choices.keys() != groups.keys()
+                or set(minimize_address_high) - addresses.keys()):
+            raise ValueError('address-only objective requires a fixed schedule and named buffers')
+        high = model.new_int_var(0, max(capacities.values()), 'address-high')
+        model.add_max_equality(high, [addresses[name] for name in minimize_address_high])
+        model.minimize(high)
+    else:
+        model.minimize(makespan)
     if warm_start_witness is not None:
         for eid, iv in warm_start_witness.items():
             if eid in starts:
@@ -204,7 +220,9 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
         verify_joint_placement(graph, prices, witness, buffers, capacity, placement,
                                memory_spaces=memory_spaces,
                                forbidden_icache_pairs=forbidden_icache_pairs)
-    best_bound = solver.best_objective_bound
+    # With every start and alternative fixed, the makespan is known. The
+    # solver's own bound is an address in this mode, not a timing estimate.
+    best_bound = value if minimize_address_high else solver.best_objective_bound
     is_optimal = (status == cp_model.OPTIMAL)
     if is_optimal:
         gap = 0.0

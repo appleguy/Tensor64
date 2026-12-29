@@ -171,4 +171,9 @@ def plan_decision(base, prices, requests, grants, *, entry, boundary, decision,
             best = (score, candidate)
     return jr._finish_search(best, tried, unknown)
 
+def plan_serial_decision(*args, **kwargs):
+    from .layer_serial import seeded_decision
+    return seeded_decision(*args, **kwargs)
+
+
 # Author · packed-executor · Codex GPT-6.2 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79
