@@ -107,6 +107,8 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         doc['scout_head_strip'] = measurements.head_proposal(tables, context, reference)
     bundle = out / 'bundle.json'
     summary, _ = options(bundle, config=doc)
+    if summary.get('strip_backing') == 'stock-padded':
+        audit.update({k: summary[k] for k in ('strip_backing', 'strip_upload_bytes', 'strip_slot_bytes')})
     if (summary['candidate'] != audit['candidate'] or summary['slots'] != audit['slots']
             or summary['planned_early_sd'] != audit['early_sd']
             or summary.get('placement_rule') != audit.get('placement_rule')
@@ -251,10 +253,14 @@ def options(bundle, *, config=None):
     required = {'placement', 'producer-evidence', 'model-description', 'whole-schedule', 'token-waves',
                 'mixed-issue-plan', 'precision-plan', 'imem-plan', 'session-plan'}
     if 'imem-plan' in paths:
-        from linked_pages_v8 import strip_choice
+        from linked_pages_v8 import images, strip_choice
         program = json.loads(paths['imem-plan'].read_text())
         program = program.get('program', program)
-        if strip_choice(program) == 'scheduled':
+        strip = strip_choice(program)
+        if strip == 'stock-padded':
+            summary.update(strip_backing=strip, strip_upload_bytes=images(strip)['strip'][0],
+                           strip_slot_bytes=images('scheduled')['strip'][0])
+        if strip == 'scheduled':
             summary.update(strip_backing='scheduled', strip_zhash=program['strip_zhash'])
     if 'history-plan' in paths:
         import planned_session
@@ -336,7 +342,7 @@ def main():
     parser.add_argument('--planned-split-cache', action='store_true',
                         help='execute generated cache actions at split PI transfer boundaries')
     parser.add_argument('--output', type=Path, help='new SDK build directory on mac.local')
-    parser.add_argument('--head-strip', choices=('stock', 'scheduled', 'auto'),
+    parser.add_argument('--head-strip', choices=('stock', 'scheduled', 'stock-padded', 'auto'),
                         help='select tied Q6 head backing during scout and linked solve')
     args = parser.parse_args()
     if args.head_strip and not (args.scout or (args.produce and args.link)):

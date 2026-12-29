@@ -29,7 +29,7 @@ STRIP_ZHASH = "cfa27de165f9d8853d069ed8ae3be020dafe2532e20e55b5023ae37711b402b1"
 
 
 def images(strip="stock"):
-    if strip == "stock":
+    if strip in ("stock", "stock-padded"):
         return IMAGES
     if strip != "scheduled":
         raise ValueError("unknown head strip")

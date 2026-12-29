@@ -124,7 +124,7 @@ def options(parser):
     precision.add_argument("--precision-scout", action="store_true")
     parser.add_argument("--checked-lookup", action="store_true",
                         help="use the checked deployed manifest row pin")
-    parser.add_argument("--scout-head-strip", choices=("stock", "scheduled"))
+    parser.add_argument("--scout-head-strip", choices=("stock", "scheduled", "stock-padded"))
     parser.add_argument("--imem-plan", type=Path,
                         help="lower the joint planner's checked linked program visits")
     parser.add_argument("--token-waves", type=Path,
@@ -446,6 +446,8 @@ def main(*, source_passes=(), link_checks=()):
                 target += "_qi"
             if imem_plan.strip_backing == "scheduled":
                 target += "_q6sched"
+            elif imem_plan.strip_backing == "stock-padded":
+                target += "_q6pad"
         if args.rolling_cache_strip or args.imem_plan:
             if not args.checked_lookup:
                 parser.error("new rolling cache and IMEM guests require --checked-lookup")
@@ -546,7 +548,7 @@ def main(*, source_passes=(), link_checks=()):
         link_inputs = None
         if "T64_STEP5_OFFSET" in os.environ or os.environ.get("T64_STEP5_BANK"):
             if (not handback or lifecycle.get("sd_receive") != session.FAST_SD
-                    or not args.imem_plan or imem_plan.strip_backing == "scheduled"):
+                    or not args.imem_plan or imem_plan.strip_backing != "stock"):
                 parser.error("step5r2 placement requires the fast SD handback link with stock head")
         if "T64_STEP5_OFFSET" in os.environ:
             if (os.environ.get("T64_STEP5_BANK") or not args.precision_plan

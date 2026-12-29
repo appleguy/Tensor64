@@ -35,6 +35,8 @@ def rebind(source, description, link, out, *, head_strip=None):
         program.update(fresh)
         program.pop("strip_backing", None)
         program.pop("strip_zhash", None)
+        if strip == "stock-padded":
+            program.update(strip_backing=strip)
         if strip == "scheduled":
             program.update(strip_backing=strip, strip_zhash=imem.STRIP_ZHASH)
     program.update(binding_backings=backing, linked=link.name)

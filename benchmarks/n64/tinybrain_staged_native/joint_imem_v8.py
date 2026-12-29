@@ -34,7 +34,7 @@ def identity(unit, data, rolling, programs):
 
 
 def linked_strip(nm):
-    for name in ("stock", "scheduled"):
+    for name in ("stock", "scheduled", "stock-padded"):
         try:
             verify_symbols(nm, name)
         except (KeyError, ValueError):
@@ -56,6 +56,14 @@ def verify_symbols(nm, strip="stock"):
         if lo%8 or hi-lo!=size or not 0x80000000<=lo<hi<=0x80800000:
             raise ValueError(f"invalid linked IMEM backing for {page}")
         result[page] = (hex(lo),hex(hi),hex(pc))
+    # The reservation is outside the DMA payload. Never upload the fill.
+    marker = symbols.get("tb_pk_strip_slot_end")
+    if strip == "stock-padded":
+        stop = symbols["tb_pk_strip_start"] + images("scheduled")["strip"][0]
+        if marker != stop or symbols["tb_pk_q8_start"] != (stop + 15) & ~15:
+            raise ValueError("incorrect padded head slot")
+    elif marker is not None:
+        raise ValueError("unexpected padded head slot")
     spans = sorted((int(lo,16),int(hi,16)) for lo,hi,_ in result.values())
     if any(a[1]>b[0] for a,b in zip(spans,spans[1:])):
         raise ValueError("overlapping linked IMEM backings")
@@ -159,7 +167,7 @@ def verify_backing(binding, remote, folder, target):
         program.update(strip_backing="scheduled", strip_zhash=STRIP_ZHASH)
     elf_reader = (HERE/"joint_state_link.py").read_text().split("\ndef main(", 1)[0]
     check = (HERE/"linked_pages_v8.py").read_text() + "\n" + elf_reader
-    verify = "verify_link" if binding.strip_backing == "scheduled" else "verify_q4s"
+    verify = "verify_link" if binding.strip_backing != "stock" else "verify_q4s"
     check += f"\nprint({verify}(*image('.', {target!r}), {BUILD_ROOT!r}, program={program!r}))\n"
     print("linked Q4S backing", binding.q4s_backing,
           remote("python3", "-B", "-", directory=folder, data=check, capture=True).strip())
@@ -244,6 +252,12 @@ def apply(unit, data, binding, *, strip_linked):
         return native(data,binding)
     if not strip_linked:
         data = strip_unit(unit,data,"scale")
+    if unit.name == "embed.S" and binding.strip_backing == "stock-padded":
+        capacity = images("scheduled")["strip"][0]
+        data = edit(data, "tb_pk_strip_end:", f"""tb_pk_strip_end:
+.space {capacity} - (tb_pk_strip_end - tb_pk_strip_start), 0
+.globl tb_pk_strip_slot_end
+tb_pk_strip_slot_end:""")
     if unit.name == "embed.S" and binding.strip_backing == "scheduled":
         binary = images(binding.strip_backing)["strip"][3]
         data = edit(data, ".incbin TB_PK_STRIP_BIN", f'.incbin "{binary}"')
