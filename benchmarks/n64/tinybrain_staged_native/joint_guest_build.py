@@ -126,6 +126,9 @@ def options(parser):
     parser.add_argument("--expert-actions", type=Path,
                         help="checked planner resident expert action tables")
     parser.add_argument("--expert-arm", choices=("serial","early"))
+    parser.add_argument("--roll-arm",choices=("serial","rolling"))
+    parser.add_argument("--roll-actions",type=Path)
+    parser.add_argument("--roll-controller",type=Path)
     page_options(parser)
     parser.add_argument("--timed-pages", action="store_true",
                         help="TBW2/TBY2 ordinary command-only SD accounting")
@@ -269,6 +272,19 @@ def main():
             def adapt(unit, data):
                 return expert.apply(unit,base_expert(unit,data),expert_rows,args.expert_arm)
             target += "_expert"
+        roll_args=(args.roll_arm,args.roll_actions,args.roll_controller)
+        if any(roll_args):
+            if (not all(roll_args) or not cfg["description"] or args.attention_arm!="early" or
+                args.pages_arm or args.expert_arm=="serial" or args.homes or args.b10_arm):
+                parser.error("rolling LIST requires matched actions, controller and fixed V8 b18 early base")
+            import joint_ring_v8 as roll
+            tables=roll.load(args.roll_actions.read_text(),args.roll_arm,cfg["description"])
+            controller=args.roll_controller.read_text()
+            print("LIST link candidates",roll.check_cart(controller,cfg["placement"]))
+            base_roll=adapt
+            def adapt(unit, data):
+                return roll.apply(unit,base_roll(unit,data),args.roll_arm,tables,controller)
+            target += "_roll"
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
         if precision_mode:

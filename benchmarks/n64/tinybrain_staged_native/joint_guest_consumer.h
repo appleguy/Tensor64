@@ -27,6 +27,9 @@ struct jg_cursor {
     struct jg_cart *cart;
     struct jg_ram *ram;
     bool sd, pi;
+#ifdef JG_ROLLING_SD
+    uint8_t posted_sd, sd_credit;
+#endif
 #ifdef JG_DETACHED_SD
     bool detached_sd;
 #endif
@@ -38,6 +41,21 @@ struct jg_cursor {
 static inline void jg_enable_detached_sd(struct jg_cursor *s)
 {
     s->detached_sd=true;
+}
+#endif
+
+#ifdef JG_ROLLING_SD
+/* One credit per pending SD descriptor. A cart slot remains busy after
+ * SD_READY until a successful PI_JOIN_RESTORE releases its source. */
+static inline bool jg_enable_rolling_sd(struct jg_cursor *s, unsigned credit)
+{
+    if (!credit || credit>=64 || credit>s->carts || s->stream)
+        return false;
+#ifdef JG_DETACHED_SD
+    if (s->detached_sd) return false;
+#endif
+    s->sd_credit=credit;
+    return true;
 }
 #endif
 
@@ -58,6 +76,24 @@ static inline bool jg_allowed(const struct jg_cursor *s,const struct jg_action *
 {
     bool ready=c->catalog || (c->state==JG_READY && c->request==a->request);
     bool same=r->request==a->request && r->cart==a->cart;
+#ifdef JG_ROLLING_SD
+    if (s->sd_credit) {
+        switch (a->opcode) {
+        case JG_SD_ISSUE:
+            return !s->pi && !c->catalog && !c->retained && c->state==JG_EMPTY &&
+                   s->posted_sd<s->sd_credit;
+        case JG_SD_READY:
+            return !s->pi && s->posted_sd && c->state==JG_BUSY && c->request==a->request;
+        case JG_PI_ISSUE:
+            return !s->pi && !c->catalog && ready && r->state==JG_EMPTY;
+        case JG_KEEP:
+        case JG_EVICT:
+            return false;
+        default:
+            break;
+        }
+    }
+#endif
     switch (a->opcode) {
     case JG_SD_ISSUE:
 #ifdef JG_DETACHED_SD
@@ -107,10 +143,16 @@ static inline void jg_ack(struct jg_cursor *s,const struct jg_action *a,
     case JG_SD_ISSUE:
         *c=(struct jg_cart){.request=a->request,.state=JG_BUSY};
         s->sd=true;
+#ifdef JG_ROLLING_SD
+        if (s->sd_credit) ++s->posted_sd;
+#endif
         break;
     case JG_SD_READY:
         c->state=JG_READY;
         s->sd=false;
+#ifdef JG_ROLLING_SD
+        if (s->sd_credit) s->sd=--s->posted_sd!=0;
+#endif
         break;
     case JG_PI_ISSUE:
         *r=(struct jg_ram){.request=a->request,.state=JG_BUSY,.cart=a->cart};
@@ -120,6 +162,9 @@ static inline void jg_ack(struct jg_cursor *s,const struct jg_action *a,
     case JG_PI_JOIN_RESTORE:
         r->state=JG_READY;
         s->pi=false;
+#ifdef JG_ROLLING_SD
+        if (s->sd_credit) *c=(struct jg_cart){0};
+#endif
         break;
     case JG_USE:
         r->state=JG_USED;
@@ -164,6 +209,11 @@ static inline int jg_run(struct jg_cursor *s,const struct jg_action *rows,size_t
         jg_ack(s,a,c,r);
     }
     if (s->sd || s->pi || s->used!=s->requests) return s->failure=JG_BAD;
+#ifdef JG_ROLLING_SD
+    if (s->sd_credit)
+        for (unsigned i=0;i<s->carts;i++)
+            if (s->cart[i].state!=JG_EMPTY) return s->failure=JG_BAD;
+#endif
     for (unsigned i=0;i<s->rams;i++)
         if (s->ram[i].state!=JG_EMPTY) return s->failure=JG_BAD;
 #ifdef JG_DETACHED_SD
