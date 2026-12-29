@@ -34,6 +34,134 @@ def unpack_kv(packed, dtype):
     return (codes.float() * scale.float()).to(dtype)
 
 
+class VisitCache:
+    """Cache the ten logical visits separately, including the two raw QKV lags."""
+
+    def __init__(self, ref, net):
+        self.ref, self.net = ref, net
+        self.functional = ref.F
+        self.visits = [net.entry, *net.core, *net.core, net.exit]
+        self.live = {}
+        self.written = 0
+
+    def __getattr__(self, name):
+        return getattr(self.functional, name)
+
+    def __enter__(self):
+        from contextlib import ExitStack
+        from unittest.mock import patch
+        self.stack = ExitStack()
+        # Only replace F in this freshly loaded reference module.
+        self.stack.enter_context(patch.object(self.ref, "F", self))
+        for block in (self.net.entry, *self.net.core, self.net.exit):
+            attn = block.attn
+            self.stack.callback(attn.register_forward_pre_hook(self.offset).remove)
+            self.stack.enter_context(patch.object(attn, "canon_qkv", self.history(attn.canon_qkv)))
+        for block in self.net.core:
+            for router in block.routers:
+                self.stack.callback(router.register_forward_hook(self.capture).remove)
+        return self
+
+    def __exit__(self, *exc):
+        self.stack.close()
+
+    def offset(self, module, args):
+        if self.visits[self.slot].attn is not module:
+            raise ValueError("Unexpected attention visit order")
+        if self.before:
+            return args[0], None, self.rope, self.positions, *args[4:]
+
+    def history(self, canon):
+        def with_lags(projected, positions):
+            n = projected.size(1)
+            if self.before:
+                projected = torch.cat((self.lags[self.slot], projected), dim=1)
+                positions = torch.arange(projected.size(1), device=projected.device)[None]
+            self.lags[self.slot] = projected[:, -2:].clone()
+            return canon(projected, positions)[:, -n:]
+        return with_lags
+
+    def scaled_dot_product_attention(self, q, k, v, **kwargs):
+        # K is rotated and V already includes entry mixing. Undo GQA repetition.
+        if k.shape != v.shape or k.shape[1] != 12:
+            raise ValueError("Expected grouped 12/4 attention")
+        pair = tuple(t[:, ::3].half().contiguous() for t in (k, v))
+        self.written += pair[0].numel()
+        if self.before:
+            pair = tuple(torch.cat((past, now), dim=2)
+                         for past, now in zip(self.kv[self.slot], pair, strict=True))
+        self.kv[self.slot] = pair
+        self.slot += 1
+        keys, values = (t.to(q.dtype).repeat_interleave(3, dim=1) for t in pair)
+        return self.functional.scaled_dot_product_attention(q, keys, values, **kwargs)
+
+    def capture(self, module, args, out):
+        i = len(self.routes)
+        block = self.net.core[i % 4]
+        if block.routers[i // 4] is not module:
+            raise ValueError("Unexpected router visit order")
+        self.routes.append(out.float().softmax(-1).topk(block.top, dim=-1).indices)
+
+    def forward(self, rows, device):
+        indices = [self.live.get(tuple(r)) for r in rows]
+        if all(i is None for i in indices):
+            self.kv, self.lags = [None]*10, [None]*10
+            self.before = 0
+            inputs = rows
+        else:
+            if None in indices or len(set(indices)) != len(rows):
+                raise ValueError("Ambiguous cache batch")
+            self.before = self.kv[0][0].size(2)
+            if indices != list(range(len(self.live))):
+                index = torch.tensor(indices, device=device)
+                self.kv = [tuple(t.index_select(0, index) for t in pair) for pair in self.kv]
+                self.lags = [t.index_select(0, index) for t in self.lags]
+            inputs = [[r[-1]] for r in rows]
+            self.positions = torch.full((len(rows), 1), self.before, device=device)
+            angles = self.positions[:, None, :, None] * self.net.rope_rates.float()
+            self.rope = angles.cos(), angles.sin()
+        self.slot, self.routes = 0, []
+        logits = self.net(torch.tensor(inputs, device=device), lexical=False, pkm=False)[0][:, -1]
+        if self.slot != 10 or len(self.routes) != 8 or any(
+                t.shape != (len(rows), 4, len(rows[0]), self.net.entry.attn.head_dim)
+                for pair in self.kv for t in pair):
+            raise ValueError("Incomplete visit cache")
+        ids = logits.argmax(-1).tolist()
+        self.live = {tuple(r)+(t,): i for i,(r,t) in enumerate(zip(rows, ids, strict=True))}
+        return logits, ids
+
+
+@torch.inference_mode()
+def cached_panel(ref, net, base, tok, prompts):
+    owners = {tuple(row): key for key,row in prompts.items()}
+    paths = {key: [] for key in prompts}
+    widths = [block.top for block in net.core]*2
+    with VisitCache(ref, net) as cache:
+        def predict(rows):
+            with torch.autocast("cuda", dtype=torch.bfloat16):
+                _, ids = cache.forward(rows, "cuda")
+            orders = torch.cat(cache.routes, -1).tolist()
+            for row, token, visits in zip(rows, ids, orders, strict=True):
+                key = owners.pop(tuple(row))
+                owners[tuple(row)+(token,)] = key
+                for visit in visits:
+                    ranks, start = [], 0
+                    for width in widths:
+                        ranks.append(visit[start:start+width])
+                        start += width
+                    paths[key].append(ranks)
+            return ids
+        records = base.generate(tok, prompts, predict)
+    for r in records:
+        if len(paths[r["id"]]) != len(r["prompt_ids"])+len(r["ids"])-1:
+            raise ValueError("Wrong number of cached positions through stop")
+    if cache.written != sum(map(len, paths.values()))*10*4*64:
+        raise ValueError("Unexpected total cache writes")
+    return records, dict(cached=True, routes=paths, kv_cache=dict(
+        visits=10, kv_heads=4, head_dim=64, storage="float16", raw_qkv_lags=2,
+        values_per_tensor=cache.written, scope="GPU reference, no final-layer pruning"))
+
+
 class KV8Attention:
     """Wrap only the pinned model's functional calls, leaving global torch intact."""
 
@@ -125,6 +253,9 @@ def reply_endpoint(args, lean, scorer, ref, state, reference):
     short = getattr(args, "short_reply", False)
     if short:
         trainer_sha = "432870874f9d7cd56270d8d94bf17250ec7307a658b32418bd5a411e6bd56757"
+    profile = getattr(args, "profile", None)
+    if profile:
+        trainer_sha = "8e4d37cac22c5b429781b2ec0f49b9955b1a04a51a6de44e3c9d05a6f366800d"
     trainer = scorer.pinned_module(args.reply_trainer, "lean_reply", trainer_sha)
     parent_raw = args.parent.read_bytes()
     _, (cfg,) = lean.pair_layouts(ref, "flux", args.arm, 16384)
@@ -145,6 +276,8 @@ def reply_endpoint(args, lean, scorer, ref, state, reference):
                     labels="answer-and-eos")
     if short:
         expected.update(turns=2596, targets=34204, updates=325, max_reply_including_eos=24)
+    if profile:
+        expected.update(profile=profile, fanout=3, layer_fanout=list(trainer.PROFILES[profile])*2)
     parent_checkpoint = "off.pt" if original else "h12kv4.pt"
     metadata = dict(host="flux", arm=args.arm, parent=str(args.parent.with_name(parent_checkpoint)),
                     parent_result=parent_sha, parent_step=16384, adaptation=recipe)
@@ -176,9 +309,14 @@ def main():
     parser.add_argument("--reply-trainer", type=Path, help="Pinned layout-specific QA2 trainer for reply.pt")
     parser.add_argument("--short-reply", action="store_true", help="Use the 325-update QA2 short-answer checkpoint")
     parser.add_argument("--kv-int8", action="store_true", help="Only 1282 Q4/Q4 Broad64 with int8 K and V")
+    parser.add_argument("--profile", choices=("late4", "p2334"))
+    parser.add_argument("--tied", choices=KINDS)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
+    if bool(args.profile) != bool(args.tied) or (args.profile and not (args.short_reply and args.arm == "h12kv4")):
+        parser.error("Cached profiles require a short 12/4 child and a single tied format")
+    kinds = (args.tied,) if args.profile else (("q4_k",) if args.kv_int8 else KINDS)
     if args.kv_int8 and not (args.short_reply and args.arm == "haidass"):
         parser.error("--kv-int8 requires the Flux 8/8 short child")
     if args.short_reply and not args.reply_trainer:
@@ -228,6 +366,9 @@ def main():
     if (args.step == 32768 or args.reply_trainer) and len(state["optimizer"]["state"]) != len(list(net.parameters())):
         raise ValueError("Optimizer state does not cover every model parameter")
     adaptation = state["adaptation"] if args.reply_trainer else None
+    if args.profile:
+        for block, width in zip(net.core, adaptation["layer_fanout"][:4], strict=True):
+            block.top = width
     del state
     attention, ffn, tied = selected(net)
     body_bytes = sum(w.numel() for w in attention + ffn) // 256 * compact.BLOCK_BYTES["q4_k"]
@@ -239,7 +380,14 @@ def main():
             assert torch.isfinite(ref.F.scaled_dot_product_attention(x, x, x)).all()
             assert ref.F.vectors == 32
         probe = torch.linspace(-1, 1, 512).reshape(1, 512)
-        for kind in KINDS:
+        if args.profile:
+            net.eval()
+            with torch.inference_mode(), VisitCache(ref, net) as cache:
+                rows = [[8, 9, 10], [11, 12, 13]]
+                _, ids = cache.forward(rows, "cpu")
+                logits, _ = cache.forward([rows[1]+[ids[1]]], "cpu")
+                assert torch.isfinite(logits).all() and cache.before == 3
+        for kind in kinds:
             assert not torch.equal(probe, codec.roundtrip(probe, kind))
         print(json.dumps(dict(arm=args.arm, step=args.step, prompts=len(prompts), context=128, targets=native["targets"],
                               reply_updates=identity.get("reply_updates"),
@@ -260,14 +408,14 @@ def main():
     if adaptation is not None:
         metrics.update(checkpoint=str(args.checkpoint), adaptation=adaptation,
                        parent_result=identity["parent_result"])
-    for kind in (("q4_k",) if args.kv_int8 else KINDS):
+    for kind in kinds:
         label = kind.replace("_k", "_K")
         start = time.monotonic()
         with torch.no_grad():
             tied.copy_(codec.roundtrip(tied_master, kind))
         torch.cuda.synchronize()
         quant_seconds = time.monotonic() - start
-        if args.kv_int8:
+        if args.kv_int8 or args.profile:
             torch.cuda.reset_peak_memory_stats()
         else:
             scores = pilot.evaluate(net, held, 128, cfg.top)
@@ -276,7 +424,10 @@ def main():
             metrics[label] = scores
         net.eval()
         start = time.monotonic()
-        records = scorer.score(torch, base, net, tok, prompts, False, "cuda:0")
+        if args.profile:
+            records, trace = cached_panel(ref, net, base, tok, prompts)
+        else:
+            records = scorer.score(torch, base, net, tok, prompts, False, "cuda:0")
         envelope = dict(checkpoint=dict(identity, step=args.step, path=str(args.checkpoint), arm=args.arm),
                         panel_sha256=base.PROMPTS, tokenizer_sha256=base.PYRA, precision="bf16",
                         generated=len(records), context=base.CONTEXT, records=records,
@@ -284,13 +435,15 @@ def main():
                         ggml_library_zhash=compact.LIB, body_compact_bytes=body_bytes,
                         tied_compact_bytes=tied.numel() // 256 * compact.BLOCK_BYTES[kind],
                         tied_quant_seconds=quant_seconds, decode_seconds=time.monotonic() - start)
+        if args.profile:
+            envelope.update(trace)
         if adaptation is not None:
             envelope["adaptation"] = adaptation
         if args.kv_int8:
             envelope["kv_int8"] = ref.F.report(records)
         with (args.output / f"{kind}-tied.json").open("x") as dest:
             json.dump(envelope, dest, ensure_ascii=False, allow_nan=False)
-    if not args.kv_int8:
+    if not args.kv_int8 and not args.profile:
         with (args.output / "held.json").open("x") as dest:
             json.dump(metrics, dest, allow_nan=False)
 
