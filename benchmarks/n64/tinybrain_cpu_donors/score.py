@@ -51,6 +51,8 @@ ROMS = {
     "cache-range": "ce93bcf2d54e32fde398025f2450fb1c56f6c336b0f70a5be46f1070d24010af",
     "cache-index": "5993c9b9d42356cd644094a7bc2f8948e704c37ac9bbea7d2e6cdeadbe987942",
     "joint-trace": "c6ee9288aa804a7793d96ac23047a239fc8357549e172ae1d032d3fedcd561ae",
+    "down-pages-control": "931bedf2008710b0223a75f884350e4fb6ec0b757d6f79d21eaa116025a36613",
+    "down-pages-early": "ea4b62372364bfb6568beba604a1e74afddb4dc1efc346a505e482c1344d5093",
     "pages-control": "c8c98700784b45ac92746f9704e3b4066ead44c51a585aa664f97497b82139a5",
     "pages-overlap": "eef29f25974c4e5016606b31c8f5cd86e559776d67d0840dfe132197db883c68",
     "joint-attention-active": "d4295ae9f026bbd1e8839e9791a862b3bbb423eb67a1127c294f1062216712fa",
@@ -428,15 +430,20 @@ def compare_joint_attention():
     return pair
 
 
-def compare_joint_pages():
-    control = staged_three("pages-control", date="20261229")
-    early = staged_three("pages-overlap", date="20261229")
+def compare_joint_pages(*, down=False):
+    names = ("down-pages-control", "down-pages-early") if down else ("pages-control", "pages-overlap")
+    control, early = (staged_three(name, date="20261229") for name in names)
     pair = compare_resident_scores(control, early, "early", mode_status_mask=0x1f)
     a, b = scored_result(control), scored_result(early)
     for row, old, new in zip(pair["phases"][1:], a["phases"][1:], b["phases"][1:]):
-        serial, overlap = old["pages"], new["pages"]
-        if (serial["a"], serial["b"], serial["after"]) != (
-                overlap["a"], overlap["b"], overlap["before"]):
+        if down and old["pages"] != new["pages"]:
+            row["mismatches"].append("gate/up page schedule")
+            pair["matched"] = False
+        field = "dpage" if down else "pages"
+        serial, overlap = old[field], new[field]
+        keys = ("a", "b", "q4", "q6") if down else ("a", "b")
+        if (any(serial[key] != overlap[key] for key in keys)
+                or serial["after"] != overlap["before"]):
             row["mismatches"].append("page sequence counts")
             pair["matched"] = False
         row.update(control_pages=serial, early_pages=overlap)
@@ -1463,6 +1470,7 @@ if __name__ == "__main__":
                 "joint-fill": compare_joint_fill,
                 "joint-attention": compare_joint_attention,
                 "joint-pages": compare_joint_pages,
+                "down-pages": lambda: compare_joint_pages(down=True),
                 "joint-trace": compare_joint_trace,
                 "joint-cache": compare_joint_cache,
                 "joint-b10": compare_joint_b10,
