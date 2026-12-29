@@ -21,8 +21,8 @@ STREAM = "f40a75b61e49c8a4ffd4ab6ac91e47151ac02f31c5029913d37715dc5e42dbc9"
 
 def modules(args):
     raw = args.pair.read_bytes()
-    expected = FAST_PAIR if args.fast_values else PAIR
-    if subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0] != expected:
+    pair_sha = subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0]
+    if pair_sha not in (PAIR, FAST_PAIR) or (args.fast_values and pair_sha != FAST_PAIR):
         raise ValueError("Wrong pair trainer")
     pair = ModuleType("haidass_pair")
     sys.modules[pair.__name__] = pair
@@ -30,7 +30,7 @@ def modules(args):
     pilot = pair.module(args.pilot, "recurrent_pilot", pair.PILOT)
     ref = pair.module(args.model, "recurrent_moe", MODEL)
     reply = pair.module(args.reply, "lean_reply", REPLY)
-    return pair, pilot, ref, reply
+    return pair, pilot, ref, reply, pair_sha
 
 
 def inputs(raw, base, pilot, pair):
@@ -131,7 +131,7 @@ def main():
         parser.error("The zero-value comparison uses one early read")
     if args.fast_values and (args.arm != "on" or args.placement != "late"):
         parser.error("The faster value comparison uses one late read")
-    pair, pilot, ref, reply = modules(args)
+    pair, pilot, ref, reply, pair_sha = modules(args)
     raw = args.parent.with_name("result.json").read_bytes()
     pilot.check(raw, PARENT)
     base = json.loads(raw)
@@ -145,12 +145,12 @@ def main():
     common = dict(parent_job=1191, parent_step=32768, parent_result=PARENT, seed=pilot.SEED,
                   train=hashes, stream=STREAM, held=pilot.HELD, cursor_after_32768=cursors["start"],
                   cursor_after_36864=cursors["end"], config=asdict(cfg), pkm=net.pkm is not None,
-                  profile="late4", layer_fanout=widths, model_sha=MODEL, pair_sha=PAIR,
+                  profile="late4", layer_fanout=widths, model_sha=MODEL, pair_sha=pair_sha,
                   pilot_sha=pair.PILOT, reply_sha=REPLY, steps_per_batch=128, train_length=512,
                   rows=4, micro=2, phrases=False, balance=.01, torch=str(torch.__version__),
                   precision="BF16 autocast", optimizer="fresh AdamW .9/.95 wd .1 clip 1 warm16 to .0008")
     if args.fast_values:
-        common.update(pair_sha=FAST_PAIR, value_lr_scale=4)
+        common["value_lr_scale"] = 4
     if args.zero_values:
         torch.nn.init.zeros_(net.pkm.values.weight)
         common["value_init"] = "zero"
