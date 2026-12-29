@@ -7,7 +7,7 @@ import re
 
 from down_pages_build import strip_unit
 from linked_pages_v8 import STRIP_ZHASH, images, strip_choice
-from linked_pages_v8 import FIXED, IMAGES, Q4_ROLES, Q4S_ARTIFACTS, dmem, q4s_choice, replay
+from linked_pages_v8 import CONSTANTS, FIXED, IMAGES, Q4_ROLES, Q4S_ARTIFACTS, dmem, layout, q4s_choice, replay
 
 from resident_frequency_build import edit
 
@@ -186,18 +186,98 @@ def role_bind(data):
     return edit(data,fallback,"                    jip_role=kind ? 4u : 3u;\n"+fallback)
 
 
-def kernel(data):
-    """Observe only real completions, after the existing code/DC checks."""
+def code_dma_source(binding):
+    """Emit exact selected loader spans using symbols resolved by the sized link."""
+    decls, rows = [], []
+    windows, pages = layout(binding.strip_backing)
+    by_name = {w.name: w for w in windows}
+    for desc in pages:
+        page, window, size = desc.name, by_name[desc.window], desc.size
+        addr = 0x1000 + window.start_bytes
+        if (addr & 7 or size & 7 or not 0 < size <= window.size_bytes or
+                not 0x1000 <= addr < addr + size <= 0x2000):
+            raise ValueError("instruction DMA outside the selected IMEM window")
+        start, end = desc.backing, desc.backing.removesuffix("_start") + "_end"
+        decls.append(f"extern const uint8_t {start}[], {end}[];")
+        constants = ("q4_constants" if page in ("q4", "q4s") else
+                     "q6_constants" if page in ("q6", "strip") else None)
+        consts = "NULL,0,0"
+        if constants:
+            low, high = dmem(page, 512 if page == "q6" else 768)["constants"]
+            if high - low != CONSTANTS[page]:
+                raise ValueError("constant upload differs from linked DMEM shape")
+            decls.append(f'_Static_assert(sizeof {constants} == {high-low}, "DMEM constants");')
+            consts = f"{constants},sizeof {constants},0x{low:x}u"
+        rows.append(f"    [{IDS[page]}] = {{{start},{end},0x{addr:x}u,{size}u,{consts}}},")
+    return "\n".join([*decls, """
+static const struct {
+    const uint8_t *start, *end;
+    unsigned address, bytes;
+    const void *constants;
+    unsigned constant_bytes, constant_address;
+} jip_dma[] = {""", *rows, """};
+
+static bool jip_code_ready(unsigned id)
+{
+    if (id >= sizeof jip_dma / sizeof jip_dma[0] || !jip_dma[id].bytes)
+        return false;
+    uintptr_t start = (uintptr_t)jip_dma[id].start, end = (uintptr_t)jip_dma[id].end;
+    return !(start & 7u) && end >= start && end - start == jip_dma[id].bytes;
+}
+
+static bool jip_load_code(unsigned id)
+{
+    if (!jip_code_ready(id) || !transfer(jip_dma[id].address,jip_dma[id].start,jip_dma[id].bytes,false))
+        return false;
+    return !jip_dma[id].constant_bytes ||
+           transfer(jip_dma[id].constant_address,jip_dma[id].constants,jip_dma[id].constant_bytes,false);
+}
+"""])
+
+
+def kernel(data, binding):
+    """Issue code and constant DMA from the selected plan, then observe completions."""
+    marker = "static bool upload_code("
+    data = edit(data, marker, code_dma_source(binding) + "\n" + marker)
+    data = edit(data, "static bool upload_code(struct tb_pk_sp *sp, unsigned id,\n"
+                "                        const uint8_t *start, const uint8_t *end)",
+                "static bool upload_code(struct tb_pk_sp *sp, unsigned id)")
+    data = edit(data, "upload_code(sp, CODE_Q8, tb_pk_q8_start, tb_pk_q8_end)",
+                "upload_code(sp, CODE_Q8)")
+    data = edit(data, "upload_code(sp, CODE_STRIP, tb_pk_strip_start, tb_pk_strip_end)",
+                "upload_code(sp, CODE_STRIP)")
+    data = edit(data, "upload_code(sp, q4 ? CODE_Q4 : CODE_Q6, q4 ? tb_pk_q4_start : tb_pk_q6_start,\n"
+                "                     q4 ? tb_pk_q4_end : tb_pk_q6_end)",
+                "upload_code(sp, q4 ? CODE_Q4 : CODE_Q6)")
+    data = edit(data, """    size_t bytes = (uintptr_t)end - (uintptr_t)start;
+    if (!bytes || bytes > 4096 || (bytes & 7) || ((uintptr_t)start & 7) ||
+        !transfer(0x1000, start, bytes, false))
+        return false;
+    const bool q4 = id == CODE_Q4;
+    if (id != CODE_Q8 && !transfer(0xfa0, q4 ? q4_constants : q6_constants,
+                  q4 ? sizeof q4_constants : sizeof q6_constants, false))
+        return false;""", "    if (!jip_load_code(id)) return false;")
+    data = edit(data, """    size_t size=(uintptr_t)tb_pk_q4s_end-(uintptr_t)tb_pk_q4s_start;
+    if (!size || (size&7) || size>2048 || ((uintptr_t)tb_pk_q4s_start&7) ||
+        !transfer(0x1000,tb_pk_q4s_start,size,false) ||
+        !transfer(0xfa0,q4_constants,sizeof q4_constants,false)) return false;""",
+                "    if (!jip_load_code(CODE_Q4S)) return false;")
+    data = edit(data, """        size_t low = (uintptr_t)tb_pk_strip_end - (uintptr_t)tb_pk_strip_start;
+        size_t high = (uintptr_t)tb_pk_head_end - (uintptr_t)tb_pk_head_start;
+        if (!low || low > HEAD_PC || !high || high > 4096-HEAD_PC ||
+            (high & 7) || ((uintptr_t)tb_pk_head_start & 7))
+            return false;
+""", "        if (!jip_code_ready(CODE_STRIP)) return false;\n")
     data = edit(data, "enum { CODE_Q4 = 1, CODE_Q6, CODE_STRIP, CODE_Q8 };",
                 """enum { CODE_Q4 = 1, CODE_Q6, CODE_STRIP, CODE_Q8 };
 extern void jip_event(unsigned page,unsigned op,unsigned ticks);""")
-    data = edit(data, "    if (sp->loaded == id)\n        return true;\n    size_t bytes",
+    data = edit(data, "    if (sp->loaded == id)\n        return true;\n    if (!jip_load_code(id))",
                 """    if (sp->loaded == id) {
         jip_event(id,0,0);
         return true;
     }
     uint32_t began=pk_count();
-    size_t bytes""")
+    if (!jip_load_code(id))""")
     data = edit(data, "    sp->loaded = id;\n    return true;",
                 "    sp->loaded = id;\n    jip_event(id,1,pk_count()-began);\n    return true;")
     data = edit(data, "    if (sp->loaded==CODE_Q4S) return true;",
@@ -216,7 +296,7 @@ extern void jip_event(unsigned page,unsigned op,unsigned ticks);""")
     return true;""")
     data = edit(data, "        if (!transfer(0x1000+HEAD_PC, tb_pk_head_start, high, false))\n            return head_fault(s);",
                 """        uint32_t began=pk_count();
-        if (!transfer(0x1000+HEAD_PC, tb_pk_head_start, high, false))
+        if (!jip_load_code(5))
             return head_fault(s);
         jip_event(5,1,pk_count()-began);""")
     return edit(data, "    s->index = id;\n    s->word = word;",
@@ -267,7 +347,7 @@ tb_pk_strip_slot_end:""")
         data = edit(data, f'#define TB_PK_Q4S_BIN "{donor}"',
                           f'#define TB_PK_Q4S_BIN "{chosen}"')
     if unit.name=="packed_kernels.c":
-        return kernel(data)
+        return kernel(data, binding)
     return data
 
 # Author · packed-lowering · Codex GPT-6 · 01a2c091-1523-7861-bdc8-8104ecd2c174 · trial-r79.1
