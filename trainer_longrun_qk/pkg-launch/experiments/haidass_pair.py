@@ -157,11 +157,31 @@ def resume_arm(path, net, opt, identity, resume, parent_path):
     return step, reports
 
 
+def make_optimizer(net, value_lr_scale=1):
+    params = net.parameters()
+    if value_lr_scale != 1:
+        if value_lr_scale != 4 or net.pkm is None:
+            raise ValueError("Expected the fourfold memory value rate")
+        table = net.pkm.values.weight
+        # Keep lr * weight_decay identical across the groups.
+        params = [{"params": [p for p in params if p is not table]},
+                  {"params": [table], "weight_decay": .1 / value_lr_scale}]
+    opt = torch.optim.AdamW(params, lr=8e-4, betas=(.9, .95), weight_decay=.1, fused=True)
+    if value_lr_scale != 1:
+        def value_rate(optimizer, args, kwargs):
+            # pilot.update sets every group to the current warmup rate.
+            body, values = optimizer.param_groups
+            values["lr"] = body["lr"] * value_lr_scale
+
+        opt.register_step_pre_hook(value_rate)
+    return opt
+
+
 def arm(root, name, net, pilot, train, held, identity, resume, parent=None):
     torch.manual_seed(pilot.SEED)
     net.cuda()
     net.head.weight = net.embed.weight
-    opt = torch.optim.AdamW(net.parameters(), lr=8e-4, betas=(.9, .95), weight_decay=.1, fused=True)
+    opt = make_optimizer(net, identity.get("value_lr_scale", 1))
     path = root / (name + ".pt")
     source = parent / path.name if parent is not None else None
     start, reports = resume_arm(path, net, opt, identity, resume, source)
@@ -195,6 +215,10 @@ def arm(root, name, net, pilot, train, held, identity, resume, parent=None):
                       peak_reserved=torch.cuda.max_memory_reserved(),
                       train_ce=sum(row[0] for row in history)/len(history),
                       parameters=sum(p.numel() for p in net.parameters()))
+        if "value_lr_scale" in identity:
+            body, values = opt.param_groups
+            record.update(body_lr=body["lr"], value_lr=values["lr"],
+                          value_weight_decay=values["weight_decay"])
         opt.zero_grad(set_to_none=True)
         record["held"] = panels(pilot, net, held, identity["config"]["top"])
         reports.append(record)
