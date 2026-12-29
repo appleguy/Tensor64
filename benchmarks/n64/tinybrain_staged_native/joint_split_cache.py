@@ -95,6 +95,11 @@ def bind(split_path, cold_path, token):
     def apply(unit, source):
         if unit.name != "native.c":
             return source
+        # dc_prepare always sets either the index bit or a prior shape.
+        # Reserved code zero charges the planned range to primary DCACHE
+        # without claiming a legacy full-index sweep in the SCALE histogram.
+        source = edit(source, "if ((code&3u)<2) ++sc_uses",
+                      "if (code && (code&3u)<2) ++sc_uses")
         source = edit(source, LEGACY, """
 #ifndef JCB_TEST_OPS
 #define TENSOR64_JC_LIBDRAGON 1

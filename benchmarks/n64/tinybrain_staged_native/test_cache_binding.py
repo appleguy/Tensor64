@@ -179,6 +179,8 @@ class TestBinding(unittest.TestCase):
         self.assertNotIn("static bool jcb_boundary", baseline)
         native = emit(True)
         self.assertNotIn("#define V8C_SPLIT_PREPARE dc_prepare", native)
+        self.assertIn("if (code && (code&3u)<2) ++sc_uses", native)
+        self.assertNotIn("if (code && (code&3u)<2) ++sc_uses", baseline)
         self.assertIn("jc_cache_step(&jcb_cursor", native)
         self.assertIn("if (!jc_done(&jcb_cursor,jcb_plan))", native)
         test_roll.TestRoll.run_model(self, host_model(native))
