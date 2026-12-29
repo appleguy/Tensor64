@@ -9,6 +9,7 @@ NAME = "tinybrain_packed_dependent"
 BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-dependent-r2-20261228"
 END = "TBPD,END,cases=4,runs=4,bad=0,drain=1"
 CONTROL = "--control" in sys.argv
+GATE = "--gate" in sys.argv
 CACHE = "--cache" in sys.argv or CONTROL
 if CACHE:
     NAME = "tinybrain_packed_cache"
@@ -19,10 +20,19 @@ if CONTROL:
     BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-control-20261228"
     END = "TBCT,END,cases=8,runs=8,bad=0,drain=1"
 LENGTH = 504000 if CACHE else 241920
+if GATE:
+    if CACHE:
+        raise ValueError("choose one fixture")
+    NAME = "tinybrain_packed_gate"
+    BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-gate-20261228"
+    END = "TBGE,END,cases=4,runs=8,bad=0,drain=1"
+    LENGTH = 2*131072+56*512
 
 
 def fixture(base, host):
     src = base.source(BASE/"check.c")
+    if GATE:
+        return gate_fixture(src, host)
     # Offset only synthetic weight generation, in both native and oracle.
     src = timed.replace(src, "static unsigned code(shape", "static unsigned band;\nstatic unsigned code(shape")
     src = timed.replace(src, "    unsigned limit = p.q6 ? 63 : 15;",
@@ -91,6 +101,34 @@ int main(void)
     return guest
 
 
+def gate_fixture(src, host):
+    common = src[:src.index("void tb_pk_audit_tile(")]
+    body = (HERE/"gate.inc").read_text()
+    if host:
+        return common+body
+    dep = (HERE/"dependent.inc").read_text()
+    timing = (HERE/"timed.inc").read_text()
+
+    def part(code, start, end):
+        i = code.index(start)
+        return code[i:code.index(end, i)]
+
+    finish = part(timing, "static void finish_guest", "    for (unsigned i=0;i<used;")
+    finish += "    emit();\n"+part(timing, "    if (bad)\n", "static bool timed_prepare")
+    finish = finish.replace("    unsigned final=timing_tuple();", "    restore_pi();\n    unsigned final=timing_tuple();")
+    finish = finish.replace("TBPT,", "TBGE,").replace("tbpt28", "tbge28").replace("cases=18,runs=5", "cases=4,runs=8")
+    for token, fragment in {
+        "CLOCKS":part(timing, "static inline unsigned tbpt_count", "static void finish_guest"),
+        "TYPES":part(dep, "typedef struct {", "static struct {"),
+        "RESTORE":part(dep, "static void restore_pi(", "static void emit("),
+        "OBSERVE":part(dep, "static void observe(", "static void post("),
+        "JOIN":part(dep, "static void join(", "static void setup("),
+        "FINISH":finish,
+    }.items():
+        body = timed.replace(body, "/* "+token+" */", fragment)
+    return "#define TB_PK_N64_CHECK\n"+common+body
+
+
 def build(base):
     base.mac("/Volumes/NVM/T64-build", "mkdir", "-p", BUILD+"/obj")
     base.mac(BUILD, "test", "!", "-e", NAME+".z64")
@@ -104,9 +142,11 @@ def build(base):
 	$(N64_OBJCOPY) --strip-all $< $<.stripped
 	$(N64_ELFCOMPRESS) -o obj -c $(N64_ROM_ELFCOMPRESS) $<.stripped
 	$(N64_TOOL) $(N64_TOOLFLAGS) --toc --output $@ --align 256 $<.stripped --align 8 $<.sym --align 524288 obj/packets.bin
-	dd if=$@ bs=96 skip=5504 count=PACKET_BLOCKS 2>/dev/null | cmp obj/packets.bin -
+	dd if=$@ bs=32 skip=16512 count=PACKET_BLOCKS 2>/dev/null | cmp obj/packets.bin -
 """)
-    rules = rules.replace("PACKET_BLOCKS", str(LENGTH//96))
+    rules = rules.replace("PACKET_BLOCKS", str(LENGTH//32))
+    if GATE:
+        rules = rules.replace("T64 Packed Dependent", "T64 Packed Gate")
     if CACHE:
         rules = rules.replace("T64 Packed Dependent", "T64 Packed Control" if CONTROL else "T64 Packed Cache")
 
