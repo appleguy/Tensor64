@@ -17,10 +17,16 @@ extern uint32_t sc64aux_pi_reset_count(void);
 enum {
     V8C_BOOT=0x03071240u, V8C_PWD0=0x000f0028u, V8C_CART=0x12000200u,
     V8C_CMD=0x1fff0000u, V8C_ARG0=0x1fff0004u, V8C_ARG1=0x1fff0008u,
-    V8C_MODE=0x1fff0040u, V8C_LIST=0x1fff0050u, V8C_MAX=128,
+    V8C_MODE=0x1fff0040u, V8C_LIST=0x1fff0050u,
+#if defined(V8C_WHOLE_NATIVE) && !defined(V8C_ENABLE_PACKED)
+    V8C_MAX=205,
+#else
+    V8C_MAX=128,
+#endif
     V8C_FIRST=15668224u, V8C_COUNT=467552u,
     V8C_PACKED_FIRST=16136448u, V8C_PACKED_COUNT=480042u
 };
+_Static_assert(0x200u+V8C_MAX*512u+4u<=0x20000u,"cart landing and guard must fit");
 
 static inline bool v8c_admitted(uint32_t lba,uint32_t sectors)
 {

@@ -34,10 +34,11 @@ static void set_PI_interrupt(bool v) { pi_irq=v; }
 #include "v8_image_c.h"
 
 static struct v8_image_c ctx;
-static _Alignas(64) uint8_t landing[65536];
+static _Alignas(64) uint8_t landing[V8C_MAX*512];
+static _Alignas(64) uint8_t decoder[0x19a00];
 static uint8_t out[70000];
 static uint32_t tuple, mode, arg0, arg1, sector, staged, posted, consumed, ticks;
-static bool lock, clean, status_error;
+static bool lock, clean, status_error, expect_direct;
 static enum { NORMAL, BAD_INIT, BAD_SD, NO_ARM, NO_BUSY, PI_ERROR, STUCK,
               NO_RESTORE, NO_RELEASE, NO_DISARM } fault;
 static jmp_buf retained;
@@ -50,7 +51,11 @@ static uint32_t v8c_clock(void) {
 }
 static uint32_t v8c_tuple(void) { return tuple; }
 static bool v8c_pi_enabled(void) { return pi_irq; }
-static bool v8c_landing(void *dst,uint32_t n) { return dst==landing && n<=sizeof landing; }
+static bool v8c_landing(void *dst,uint32_t n) {
+    uintptr_t addr=(uintptr_t)dst;
+    return n<=sizeof landing && (dst==landing ||
+        (!(addr&15) && addr>=(uintptr_t)decoder && addr-(uintptr_t)decoder<=sizeof decoder-n));
+}
 static _Noreturn void v8c_retain(struct v8_image_c *c,uint32_t code) {
     assert(!c->quiesced);
     longjmp(retained,(int)code);
@@ -67,7 +72,7 @@ static uint32_t v8c_read(uint32_t a) {
     case V8C_ARG1: return arg1;
     case V8C_MODE: return mode<<16;
     case V8C_LIST: return 0;
-    default: assert(a==V8C_CART-4 || a==V8C_CART+65536); return 0xa55a;
+    default: assert(a==V8C_CART-4 || a==V8C_CART+sizeof landing); return 0xa55a;
     }
 }
 static void v8c_write(uint32_t a,uint32_t v) {
@@ -100,14 +105,15 @@ static void v8c_write(uint32_t a,uint32_t v) {
     }
 }
 static void data_cache_hit_writeback_invalidate(void *p,unsigned n) {
-    assert(p==landing && n==staged*512 && !clean);
+    assert(v8c_landing(p,n) && n==staged*512 && !clean);
     clean=true;
 }
 static uint8_t pattern(uint32_t pos) { return (uint8_t)((pos*17u)^(pos>>9)); }
 static void dma_read_raw_async(void *p,unsigned src,unsigned n) {
-    assert(lock && clean && src==V8C_CART && p==landing && n==staged*512 &&
+    assert((p!=landing)==expect_direct);
+    assert(lock && clean && src==V8C_CART && v8c_landing(p,n) && n==staged*512 &&
            tuple==V8C_PWD0 && mode==0x5b06 && !cart_irq && !pi_irq);
-    for (unsigned i=0;i<n;i++) landing[i]=pattern((sector-V8C_FIRST)*512+i);
+    for (unsigned i=0;i<n;i++) ((uint8_t *)p)[i]=pattern((sector-V8C_FIRST)*512+i);
     ++consumed;
     staged=0;
     clean=false;
@@ -187,14 +193,34 @@ static void test_ranges(void) {
     assert(!v8c_admitted(16136448,1) && !v8c_admitted(16616489,1));
 #endif
 }
+static void test_direct(void) {
+    reset_mock(NORMAL);
+    struct v8_staged_extent span={0,V8C_FIRST,V8C_COUNT};
+    struct v8_staged_file f={.file_bytes=239386336,.extents=&span,.extent_count=1,
+        .scratch=landing,.scratch_bytes=sizeof landing,.max_sectors=V8C_MAX,
+        .context=&ctx,.read_sectors=v8_image_c_read_sectors};
+    struct v8_staged_grant grant={.base=decoder,.bytes=sizeof decoder};
+    assert(!v8_image_c_begin(&ctx) && !v8_staged_bind_direct(&f,&grant));
+    expect_direct=true;
+    assert(!v8_staged_read_at(0,decoder,sizeof decoder));
+    assert(consumed==(205+V8C_MAX-1)/V8C_MAX);
+    for (unsigned i=0;i<sizeof decoder;i++) assert(decoder[i]==pattern(i));
+    memset(decoder,0xa7,512);
+    assert(!v8_staged_read_at(512,decoder+512,sizeof decoder-512));
+    for (unsigned i=0;i<sizeof decoder;i++) assert(decoder[i]==(i<512?0xa7:pattern(i)));
+    assert(consumed==posted && posted==2*((205+V8C_MAX-1)/V8C_MAX));
+    expect_direct=false;
+    assert(!v8_image_c_finish(&ctx) && ctx.quiesced && !v8_staged_unbind(ctx.quiesced));
+}
 int main(void) {
+    test_direct();
     test_ranges();
     test_read();
     for (unsigned i=0;i<4;i++) {
         reset_mock(NORMAL);
         assert(!v8_image_c_begin(&ctx));
         assert(v8_image_c_read_sectors(&ctx,i==0?V8C_FIRST-1:i==1?V8C_FIRST+V8C_COUNT:V8C_FIRST,
-                                       i==2?129:1,i==3?landing+1:landing));
+                                       i==2?V8C_MAX+1:1,i==3?landing+1:landing));
         assert(!posted && v8_image_c_finish(&ctx) && ctx.quiesced);
     }
     failure(BAD_INIT,0); failure(BAD_SD,0); failure(NO_ARM,0); failure(NO_BUSY,0);
