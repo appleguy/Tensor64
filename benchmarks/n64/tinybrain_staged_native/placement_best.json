@@ -1,0 +1,477 @@
+{
+  "schema": "tick-placement-v1",
+  "address_space": "cart_pi_absolute",
+  "packed_image": "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b",
+  "publication": "prefill_once_through_stop",
+  "windows": [
+    [
+      269484032,
+      276824064
+    ],
+    [
+      297009152,
+      301989888
+    ],
+    [
+      302120960,
+      304087040
+    ],
+    [
+      316669952,
+      327155712
+    ]
+  ],
+  "exclusions": [
+    [
+      276824064,
+      297009152
+    ],
+    [
+      301989888,
+      302120960
+    ],
+    [
+      304087040,
+      316669952
+    ],
+    [
+      276826108,
+      296991236
+    ],
+    [
+      301990396,
+      302055940
+    ],
+    [
+      304089084,
+      316229636
+    ]
+  ],
+  "slots": [
+    {
+      "id": 0,
+      "group": "HALF",
+      "payload": [
+        322177024,
+        322961408
+      ],
+      "guard_before": 322177020,
+      "guard_after": 322961408
+    },
+    {
+      "id": 1,
+      "group": "HALF",
+      "payload": [
+        321390592,
+        322174976
+      ],
+      "guard_before": 321390588,
+      "guard_after": 322174976
+    },
+    {
+      "id": 2,
+      "group": "HALF",
+      "payload": [
+        320604160,
+        321388544
+      ],
+      "guard_before": 320604156,
+      "guard_after": 321388544
+    },
+    {
+      "id": 3,
+      "group": "Q4",
+      "payload": [
+        326404096,
+        327090176
+      ],
+      "guard_before": 326404092,
+      "guard_after": 327090176
+    },
+    {
+      "id": 4,
+      "group": "Q4",
+      "payload": [
+        325715968,
+        326402048
+      ],
+      "guard_before": 325715964,
+      "guard_after": 326402048
+    },
+    {
+      "id": 5,
+      "group": "Q4",
+      "payload": [
+        325027840,
+        325713920
+      ],
+      "guard_before": 325027836,
+      "guard_after": 325713920
+    },
+    {
+      "id": 6,
+      "group": "Q4",
+      "payload": [
+        324339712,
+        325025792
+      ],
+      "guard_before": 324339708,
+      "guard_after": 325025792
+    },
+    {
+      "id": 7,
+      "group": "Q4",
+      "payload": [
+        323651584,
+        324337664
+      ],
+      "guard_before": 323651580,
+      "guard_after": 324337664
+    },
+    {
+      "id": 8,
+      "group": "Q4",
+      "payload": [
+        322963456,
+        323649536
+      ],
+      "guard_before": 322963452,
+      "guard_after": 323649536
+    },
+    {
+      "id": 9,
+      "group": "HALF",
+      "payload": [
+        319817728,
+        320602112
+      ],
+      "guard_before": 319817724,
+      "guard_after": 320602112
+    },
+    {
+      "id": 10,
+      "group": "HALF",
+      "payload": [
+        319031296,
+        319815680
+      ],
+      "guard_before": 319031292,
+      "guard_after": 319815680
+    },
+    {
+      "id": 11,
+      "group": "HALF",
+      "payload": [
+        318244864,
+        319029248
+      ],
+      "guard_before": 318244860,
+      "guard_after": 319029248
+    },
+    {
+      "id": 12,
+      "group": "Q4",
+      "payload": [
+        301238272,
+        301924352
+      ],
+      "guard_before": 301238268,
+      "guard_after": 301924352
+    },
+    {
+      "id": 13,
+      "group": "Q4",
+      "payload": [
+        300550144,
+        301236224
+      ],
+      "guard_before": 300550140,
+      "guard_after": 301236224
+    },
+    {
+      "id": 14,
+      "group": "Q4",
+      "payload": [
+        299862016,
+        300548096
+      ],
+      "guard_before": 299862012,
+      "guard_after": 300548096
+    },
+    {
+      "id": 15,
+      "group": "Q4",
+      "payload": [
+        299173888,
+        299859968
+      ],
+      "guard_before": 299173884,
+      "guard_after": 299859968
+    },
+    {
+      "id": 16,
+      "group": "Q4",
+      "payload": [
+        298485760,
+        299171840
+      ],
+      "guard_before": 298485756,
+      "guard_after": 299171840
+    },
+    {
+      "id": 17,
+      "group": "Q4",
+      "payload": [
+        297797632,
+        298483712
+      ],
+      "guard_before": 297797628,
+      "guard_after": 298483712
+    },
+    {
+      "id": 18,
+      "group": "HALF",
+      "payload": [
+        317458432,
+        318242816
+      ],
+      "guard_before": 317458428,
+      "guard_after": 318242816
+    },
+    {
+      "id": 19,
+      "group": "HALF",
+      "payload": [
+        316672000,
+        317456384
+      ],
+      "guard_before": 316671996,
+      "guard_after": 317456384
+    },
+    {
+      "id": 20,
+      "group": "HALF",
+      "payload": [
+        302909440,
+        303693824
+      ],
+      "guard_before": 302909436,
+      "guard_after": 303693824
+    },
+    {
+      "id": 21,
+      "group": "Q4",
+      "payload": [
+        276072448,
+        276758528
+      ],
+      "guard_before": 276072444,
+      "guard_after": 276758528
+    },
+    {
+      "id": 22,
+      "group": "Q4",
+      "payload": [
+        275384320,
+        276070400
+      ],
+      "guard_before": 275384316,
+      "guard_after": 276070400
+    },
+    {
+      "id": 23,
+      "group": "Q4",
+      "payload": [
+        274696192,
+        275382272
+      ],
+      "guard_before": 274696188,
+      "guard_after": 275382272
+    },
+    {
+      "id": 24,
+      "group": "Q4",
+      "payload": [
+        274008064,
+        274694144
+      ],
+      "guard_before": 274008060,
+      "guard_after": 274694144
+    },
+    {
+      "id": 25,
+      "group": "Q4",
+      "payload": [
+        273319936,
+        274006016
+      ],
+      "guard_before": 273319932,
+      "guard_after": 274006016
+    },
+    {
+      "id": 26,
+      "group": "Q4",
+      "payload": [
+        272631808,
+        273317888
+      ],
+      "guard_before": 272631804,
+      "guard_after": 273317888
+    },
+    {
+      "id": 27,
+      "group": "HALF",
+      "payload": [
+        302123008,
+        302907392
+      ],
+      "guard_before": 302123004,
+      "guard_after": 302907392
+    },
+    {
+      "id": 28,
+      "group": "HALF",
+      "payload": [
+        297011200,
+        297795584
+      ],
+      "guard_before": 297011196,
+      "guard_after": 297795584
+    },
+    {
+      "id": 29,
+      "group": "HALF",
+      "payload": [
+        271845376,
+        272629760
+      ],
+      "guard_before": 271845372,
+      "guard_after": 272629760
+    },
+    {
+      "id": 30,
+      "group": "HALF",
+      "payload": [
+        271058944,
+        271843328
+      ],
+      "guard_before": 271058940,
+      "guard_after": 271843328
+    },
+    {
+      "id": 31,
+      "group": "HALF",
+      "payload": [
+        270272512,
+        271056896
+      ],
+      "guard_before": 270272508,
+      "guard_after": 271056896
+    },
+    {
+      "id": 32,
+      "group": "HALF",
+      "payload": [
+        269486080,
+        270270464
+      ],
+      "guard_before": 269486076,
+      "guard_after": 270270464
+    }
+  ],
+  "layers": [
+    {
+      "layer": 0,
+      "slots": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "layer": 1,
+      "slots": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "layer": 2,
+      "slots": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "layer": 3,
+      "slots": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "layer": 4,
+      "slots": [
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "layer": 5,
+      "slots": [
+        15,
+        16,
+        17
+      ]
+    },
+    {
+      "layer": 6,
+      "slots": [
+        18,
+        19,
+        20
+      ]
+    },
+    {
+      "layer": 7,
+      "slots": [
+        21,
+        22,
+        23
+      ]
+    },
+    {
+      "layer": 8,
+      "slots": [
+        24,
+        25,
+        26
+      ]
+    },
+    {
+      "layer": 9,
+      "slots": [
+        27,
+        28
+      ]
+    },
+    {
+      "layer": 10,
+      "slots": [
+        29,
+        30
+      ]
+    },
+    {
+      "layer": 11,
+      "slots": [
+        31,
+        32
+      ]
+    }
+  ]
+}
