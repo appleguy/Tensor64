@@ -50,6 +50,15 @@ class TestAccounting(unittest.TestCase):
             self.assertEqual(arm["stats"]["release_gap_mean"],gap-66)
             self.assertEqual(len(arm["pairs"]),8)
             self.assertEqual(sum(arm["foreground"].values()),1613)
+        for early in (True,False):
+            folds = ([dict(row=64*i,n=64,begin=195+i*200,end=201+i*200) for i in range(8)]
+                     if early else [dict(row=0,n=512,begin=1615,end=1663)])
+            arm = score.fanout_arm(dict(run,paired=True,drained=1613,
+                                        end=1614 if early else 1665,folds=folds))
+            self.assertEqual(arm["stats"]["gate_live_bytes"],512 if early else 4096)
+            self.assertEqual(arm["foreground"]["drain"],3)
+            self.assertEqual(arm["foreground"]["activation"],48)
+            self.assertEqual(sum(arm["foreground"].values()),arm["wall"])
 
     def test_shared_gate_releases_both_and_reacquires_after_writer(self):
         calls = []

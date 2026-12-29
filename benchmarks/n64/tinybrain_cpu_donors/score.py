@@ -12,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-fold": "9093ee3473afeba87c056a3444a656217f2d884551098ee4237277738b551029",
     "sync-order": "53bb4c3e51af933fc890be2c9c6af983b5ac09d60a5d2f69d27e95773c67386e",
     "sync-pairs": "1fb1f906ed30d3e7bcc663c70c5c2ba142efe171510273ec9ae0e19b14f24284",
     "sync-profile": "732affa5ec67343e827b61d520163bb9214776ea65375fe802363342b6872d45",
@@ -334,6 +335,9 @@ def fanout_arm(run):
                  release=sum(c["release"]-c["leave"] for c in calls))
     if "position_major" in run:
         parts["mid_drain"] = mid if position else 0
+    if "folds" in run:
+        parts["drain"] = run["drained"]-run["drain"]
+        parts["activation"] = sum(f["end"]-f["begin"] for f in run["folds"])
     parts["other"] = run["end"]-sum(parts.values())
     wall = run["end"]
     if "window" in run:
@@ -356,6 +360,13 @@ def fanout_arm(run):
                  first_up_join=transfers[middle]["join"]-transfers[middle]["prep"],
                  first_up_through_release=calls[up+int(not position)]["release"]-transfers[middle]["prep"])
     details = {}
+    if "folds" in run:
+        folds = run["folds"]
+        stats.update(gate_live_bytes=2*4*folds[0]["n"],activated_bytes=2*4*512,
+                     fold_batches=len(folds),first_activated=folds[0]["end"],
+                     all_activated=folds[-1]["end"])
+        details["folds"] = [dict(row=f["row"],count=f["end"]-f["begin"],
+                                 ready=f["end"]) for f in folds]
     if "position_major" in run:
         stats.update(drains=1+int(position),all_drain=parts["drain"]+parts["mid_drain"])
         details["up_entries"] = [dict(j=j,cache=calls[j]["pi"]["issue"]-calls[j]["pi"]["prep"],
@@ -714,6 +725,7 @@ if __name__ == "__main__":
                 "sync-profile": lambda: fanout("sync-profile"),
                 "sync-order": lambda: fanout("sync-order"),
                 "sync-pairs": lambda: fanout("sync-pairs"),
+                "sync-fold": lambda: fanout("sync-fold"),
                 "sync-reacquire": lambda: fanout("sync-reacquire"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
                 "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True),
