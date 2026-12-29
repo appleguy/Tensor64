@@ -15,14 +15,35 @@ def verify(stages,result,prefix=None):
     pages=dict(prefix.pages) if prefix else {}
     if prefix and (prefix.layout!=state.layout or prefix.image!=state.image):
         raise ValueError("relinked across acknowledgement")
+    session=None
+    epochs=[]
     for step,(w,p,d),early in zip(stages,result.waves,selected["issues"],strict=True):
         windows=tuple(w.grants["rdram"].windows)
         if ((early and not step.allow_early) or windows!=state.layout or windows not in [tuple(y) for _,y in step.precision.layouts]
                 or w.requests!=step.wave.requests or w.carry!=step.wave.carry
                 or w.grants["cart"]!=step.wave.grants["cart"]
                 or w.eligible!=(step.wave.eligible if early else frozenset())
-                or emit(w,p)!=d["actions"] or p.traffic.sd_calls):
+                or emit(w,p)!=d["actions"] or (p.traffic.sd_calls and not w.ring)):
             raise ValueError("changed action, route, or grant")
+        if w.ring:
+            if (not step.wave.ring or w.ring.first!=(session[1] if session else 0)
+                    or replace(w.ring,first=0,close=True)!=step.wave.ring
+                    or (not step.continue_after and not w.ring.close)
+                    or (session and w.ring.session(w)!=session[0])
+                    or p.traffic.sd_calls!=len(w.requests)
+                    or w.setup!=step.wave.setup):
+                raise ValueError("changed session or controller")
+            for a,b in (*w.grants["cart"].windows,w.ring.descriptor):
+                guard=0 if (a,b)==w.ring.descriptor else w.ring.guard
+                if (any(max(a-guard,x)<min(b+guard,y) for x,y,*_ in sources)
+                        or any(max(a-guard,x)<min(b+guard,y) for s,x,y in step.exclusions if s=="cart")):
+                    raise ValueError("LIST overlap with held source")
+            session=None if w.ring.close else (w.ring.session(w),w.ring.first+len(w.requests))
+            epochs.append((w.ring.first,w.ring.close))
+        elif session or step.wave.ring:
+            raise ValueError("changed action, route, or grant")
+        else:
+            epochs.append(None)
         if replace(w.model,graph=p.graph,event_prices=p.event_prices,
                    bindings=p.bindings).replay(witness=p.witness)["makespan_ticks"]!=p.result.makespan:
             raise ValueError("changed elapsed time")
@@ -57,7 +78,11 @@ def verify(stages,result,prefix=None):
                         and max(a.address,live.lo)<min(a.address+a.size,live.hi)):
                     raise ValueError("unreleased output overwritten")
             for r in p.reservations:
-                if r.space=="rdram" and p.witness[r.acquire].start<stop:
+                begin=p.witness[r.acquire].start
+                if w.ring and r.space=="rdram":
+                    t,=(x for x in p.transfers if x.ram==r.id)
+                    begin=min(begin,p.witness[t.id+".arm"].start)
+                if r.space=="rdram" and begin<stop:
                     if max(r.range[0],live.lo)<min(r.range[1],live.hi):
                         raise ValueError("pending user alias")
             if users:
@@ -69,6 +94,9 @@ def verify(stages,result,prefix=None):
             if any(a.lo<b.hi and b.lo<a.hi for b in active[i+1:]):
                 raise ValueError("two outstanding writers")
         offset+=p.result.makespan
+    if (session or state.session or
+            (any(epochs) and tuple(epochs)!=selected.get("sessions"))):
+        raise ValueError("missing shutdown or changed session")
     ordered=sorted(sources,key=lambda s:s[0])
     for left,right in zip(ordered,ordered[1:]):
         if left[1]>right[0]:

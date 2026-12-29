@@ -5,7 +5,7 @@ from codesign.tick_e2e import joint_residency as jr, horizon_residency as hz
 from codesign.tick_e2e import layer_serial as serial
 from codesign.tick_e2e.cpsat import ScheduleResult
 from codesign.tick_e2e.event_ir import Event
-from codesign.tick_e2e import joint_pages, joint_assembly
+from codesign.tick_e2e import joint_pages, joint_assembly, joint_ring
 from codesign.tick_e2e.workload import ModelWorkload
 
 
@@ -24,6 +24,7 @@ class Wave:
     known: tuple = ("route",)
     pages: joint_pages.Pages | None = None
     assembly: joint_assembly.Assembly | None = None
+    ring: joint_ring.Ring | None = None
 
 
 def slot(grant, address, size):
@@ -85,7 +86,7 @@ def candidate(wave, keep, incoming, fixed, ahead, *, choices=None, advance=False
     base = wave.model.graph
     decision = wave.model.identity
     built = jr._build(base, wave.model.event_prices, wave.requests, wave.entry,
-                      wave.boundary, wave.known, incoming, keep, decision, True, wave.policy.groups)
+                      wave.boundary, wave.known, incoming, keep, decision, not (wave.ring and wave.ring.independent), wave.policy.groups)
     if not built:
         return None
     graph, prices, allocations, transfers, evictions, groups = built
@@ -147,7 +148,7 @@ def candidate(wave, keep, incoming, fixed, ahead, *, choices=None, advance=False
             # subleases must retire before the first retained overwrite.
             deps.extend(r.release for r in seed if r.space=="cart" and r.incoming
                         and not r.retained and (not previous or r.address==placed[t.cart].address))
-        if previous:
+        if previous and not wave.ring:
             prior = previous.events
             deps.append(prior["ram_ready"])
             if overlap:
@@ -167,6 +168,8 @@ def candidate(wave, keep, incoming, fixed, ahead, *, choices=None, advance=False
         previous = t
     if wave.pages is not None:
         graph = joint_pages.bind(wave,graph,events,prices,placed,transfers,advance)
+    if wave.ring:
+        graph = joint_ring.bind(wave,graph,events,prices,placed,transfers,ahead)
     graph = replace(graph, events=tuple(events.values()))
     placements = tuple(placed.values())
     witness = serial._serial_replay(graph, prices, placements, decision)
@@ -193,6 +196,8 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
         raise ValueError("requires unique requests, cart retention and acknowledged carry")
     if wave.pages is not None:
         joint_pages.validate(wave)
+    if wave.ring:
+        joint_ring.validate(wave)
     model = wave.model
     catalog, incoming, fixed = jr._input(model.graph, model.event_prices, wave.requests,
         wave.grants, wave.entry, wave.boundary, set(wave.known), wave.carry, wave.policy, budget)
@@ -232,6 +237,8 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
             continue
         # The matched page incumbent already overlaps SD with compute.
         options = ((False, False), (True, False))
+        if wave.ring and not wave.eligible:
+            options = ((False, False),)
         if wave.pages is not None:
             options = ((True,False),(True,True)) if wave.pages.detached else ((True,False),)
         for early,advance in options:
@@ -269,7 +276,7 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
             trial = replace(selected, result=replace(solved,placement=selected.result.placement))
             try:
                 hz.verify_plan(trial,wave.grants,carry=wave.carry)
-                if wave.assembly:
+                if wave.assembly or wave.ring:
                     emit(wave,trial)
             except ValueError:
                 status = "REJECTED_REUSE"
@@ -279,7 +286,7 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
                        candidates_unknown=(status,landing_status).count("UNKNOWN"))
     if wave.pages is not None:
         joint_pages.verify(wave,selected)
-    if wave.assembly:
+    if wave.assembly or wave.ring:
         emit(wave,selected)
     return selected, incumbent, dict(attempts=audit, solver=status,
                                      landing_solver=landing_status, selection=selection)
@@ -353,6 +360,10 @@ def emit(wave, plan):
         raise ValueError("missing page capability binding")
     if wave.assembly:
         joint_assembly.verify(wave,plan,ordered)
+    if wave.ring:
+        joint_ring.verify(wave,plan,ordered)
+    elif any(e.operation=="list.control" for e in plan.graph.events):
+        raise ValueError("missing LIST capability binding")
     return ordered
 
 

@@ -30,6 +30,7 @@ class Stage:
     exclusions: tuple = ()
     prepaid: bool = False
     allow_early: bool = True     # False keeps matched serial placements only
+    continue_after: bool = False  # next admitted group permits an open controller
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,7 @@ class Boundary:
     elapsed: int
     metrics: tuple
     tape: tuple         # retained for independent replay only
+    session: tuple = ()  # (backend + address identity, absolute next ticket)
 
 
 @dataclass(frozen=True)
@@ -81,7 +83,7 @@ def _carry(step,w,p,prior,tape):
              if a.op in ("W","PI","invalidate","flush")]
     for t in p.transfers:
         r=next(r for r in p.reservations if r.id==t.ram)
-        post=p.witness.get(t.id+".post",p.witness[r.acquire])
+        post=p.witness.get(t.id+(".arm" if w.ring else ".post"),p.witness[r.acquire])
         touched.append((min(post.start,p.witness[r.acquire].start),*r.range))
     for k,v in active.items():
         if any(t<end[k] and a<v.hi and v.lo<b for t,a,b in touched):
@@ -101,7 +103,22 @@ def _carry(step,w,p,prior,tape):
 
 def _advance(step,program,candidate,prev):
     w,p,d,r,tape=candidate
-    if p.traffic.sd_calls or any(t.mode=="fill" for t in p.transfers):
+    opened=prev.session if prev else ()
+    session=()
+    if w.ring:
+        ident=w.ring.session(w)
+        if opened and opened!=(ident,w.ring.first):
+            raise Conflict("incompatible LIST continuation")
+        scratch=[w.ring.descriptor]+[(a-w.ring.guard,b+w.ring.guard)
+                                    for a,b in w.grants["cart"].windows]
+        if any(a<hi and lo<b for a,b in scratch for space,lo,hi in step.exclusions if space=="cart"):
+            raise Conflict("excluded LIST storage")
+        if prev:
+            if any(a<hi and lo<b for a,b in scratch for lo,hi,*_ in prev.catalog):
+                raise Conflict("LIST storage overlaps retained catalog")
+        if not w.ring.close:
+            session=(ident,w.ring.first+len(w.requests))
+    elif opened or p.traffic.sd_calls or any(t.mode=="fill" for t in p.transfers):
         raise ValueError("horizon requires acknowledged catalog sources")
     if any(a.end>r["wall"] for a in tape):
         raise ValueError("trace escapes guest handback")
@@ -136,7 +153,7 @@ def _advance(step,program,candidate,prev):
     return Boundary(step.precision.geometry,tuple(r["windows"]),_link(step,program),
                     tuple(pages.items()),tuple(tags.items()),tuple(rows.items()),pending,
                     tuple(catalog),offset+r["wall"],tuple(cost.items()),
-                    (prev.tape if prev else ())+shifted)
+                    (prev.tape if prev else ())+shifted,session)
 
 
 def select_horizon(stages,*,prefix=None,limit=128):
@@ -155,7 +172,8 @@ def select_horizon(stages,*,prefix=None,limit=128):
         w=s.wave
         if (s.precision.geometry!=spec.geometry or s.precision.prices!=spec.prices or
                 w.policy.mode!="fixed" or not w.requests or
-                {r.band.id for r in w.requests}!={c.band.id for c in w.carry} or
+                (not w.ring and {r.band.id for r in w.requests}!={c.band.id for c in w.carry}) or
+                (w.ring and (w.ring.first or not w.ring.close or w.carry)) or
                 any(r.known_after not in w.known for r in w.requests)):
             raise ValueError("inconsistent hardware or unadmitted request")
     memo={}
@@ -174,25 +192,32 @@ def select_horizon(stages,*,prefix=None,limit=128):
                 if prev and _link(step,program)!=prev.image:
                     continue
                 pages=prev.pages if prev else ()
-                key=(i,tuple(windows),n,pages)
-                if key not in memo:
-                    single=replace(step.precision,layouts=((label,windows),))
-                    memo[key]=jp.variants(step.wave,step.homes,(program,),single,limit=1,
-                            exclusions=step.exclusions,prepaid=step.prepaid,resident_pages=pages)
-                for c in memo[key]:
-                    if not step.allow_early and c[3]["early"]:
-                        continue
-                    try:
-                        new=_advance(step,program,c,prev)
-                    except Conflict:
-                        continue
-                    # Permission is not an event. E.g. one destination or no
-                    # eligible edge produces the identical checked transition.
-                    transition=(new,c[2]["actions"])
-                    if transition in seen:
-                        continue
-                    seen.append(transition)
-                    yield from paths(i+1,new,parts+(c,))
+                modes=[step.wave.ring]
+                if step.wave.ring:
+                    first=prev.session[1] if prev and prev.session else 0
+                    modes=[replace(step.wave.ring,first=first)]
+                    if step.continue_after and i+1<len(steps) and steps[i+1].wave.ring:
+                        modes.append(replace(modes[0],close=False))
+                for ring in modes:
+                    key=(i,tuple(windows),n,pages,ring)
+                    if key not in memo:
+                        single=replace(step.precision,layouts=((label,windows),))
+                        memo[key]=jp.variants(replace(step.wave,ring=ring),step.homes,(program,),single,limit=1,
+                                exclusions=step.exclusions,prepaid=step.prepaid,resident_pages=pages)
+                    for c in (reversed(memo[key]) if ring else memo[key]):
+                        if not step.allow_early and c[3]["early"]:
+                            continue
+                        try:
+                            new=_advance(step,program,c,prev)
+                        except Conflict:
+                            continue
+                        # Permission is not an event. E.g. one destination or no
+                        # eligible edge produces the identical checked transition.
+                        transition=(new,c[2]["actions"])
+                        if transition in seen:
+                            continue
+                        seen.append(transition)
+                        yield from paths(i+1,new,parts+(c,))
 
     def bounded():
         roots=[(label,n) for label,windows in spec.layouts
@@ -222,6 +247,9 @@ def select_horizon(stages,*,prefix=None,limit=128):
         rows.append(dict(label=parts[0][3]["label"],windows=state.layout,
                          program=state.image[0],early=any(issues),issues=issues,
                          wall=state.elapsed,metrics=dict(state.metrics)))
+        if any(w.ring for w,*_ in parts):
+            rows[-1]["sessions"]=tuple((w.ring.first,w.ring.close) if w.ring else None
+                                       for w,*_ in parts)
     index,status=jp.choose(rows,spec.prices,spec.seconds)
     state,parts=candidates[index]
     waves=tuple((w,p,d) for w,p,d,_,_ in parts)
