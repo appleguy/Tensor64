@@ -10,7 +10,7 @@ from codesign.tick_e2e.replay import replay
 from codesign.tick_e2e.verify_schedule import Interval
 
 
-def _ordered(graph, base, transfers):
+def _ordered(graph, base, transfers, *, overlapping_consumers=False):
     original = {e.id: e for e in base.events}
     links = {}
     previous = ()
@@ -18,7 +18,11 @@ def _ordered(graph, base, transfers):
         acquire = t.events.get("sd_issue", t.events.get("pi_issue"))
         if acquire is not None:
             links[acquire] = (*previous, *original[t.consumers[0]].prerequisites)
-        previous = t.consumers[-1:]
+        if overlapping_consumers:
+            if acquire is not None:
+                previous = (acquire,)
+        else:
+            previous = t.consumers[-1:]
     return replace(graph, events=tuple(
         replace(e, prerequisites=jr._distinct((*e.prerequisites, *links.get(e.id, ()))))
         for e in graph.events))
@@ -76,7 +80,7 @@ def _assemble(graph, prices, witness, solved, transfers, placed, evictions, grou
 
 def seeded_decision(base, prices, requests, grants, *, entry, boundary, decision, known,
                     carry=(), policy=jr.Policy(), budget=jr.Budget(), shared_bus=True,
-                    refine=True, audit=None):
+                    refine=True, audit=None, overlapping_consumers=False):
     """Use the ordinary request order. Return a verified candidate on solver timeout."""
     requests, carry, known = tuple(requests), tuple(carry), frozenset(known)
     catalog, incoming, fixed = jr._input(base, prices, requests, grants, entry, boundary,
@@ -104,7 +108,8 @@ def seeded_decision(base, prices, requests, grants, *, entry, boundary, decision
         if built is None:
             continue
         graph, service, allocations, transfers, evictions, groups = built
-        graph = _ordered(graph, base, transfers)
+        graph = _ordered(graph, base, transfers,
+                         overlapping_consumers=overlapping_consumers)
         seed = jr._assign(allocations, grants, incoming, fixed, 0, 1)
         if seed is None:
             continue
