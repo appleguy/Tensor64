@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-packed-waits": (311296, "2514f38063202da021cec3ccdd6e3ca6cf62d69a62d2179735b1bb0202474e89"),
     "tinybrain-packed-control": (1048576, "23b4f92b051bd42a775562195b25b37e590c1487cf65a01542da4d817cd86af9"),
     "tinybrain-packed-cache": (1048576, "66689b27b2dc84c2c7d947505b6e7b282f81a5fa28f08b280f9f77ede184428c"),
     "tinybrain-packed-dependent": (786432, "e55414166dace4b2e7e53f80908bd909797da9b663523d585fc18f5ed6b9c66c"),
@@ -403,7 +404,7 @@ class Wire:
                                    b"T64INV,END,", b"T64INV,FAIL,", b"TBA,END,", b"TBA,FAIL,",
                                    b"TBAF,END,", b"TBAF,FAIL,", b"TBAQ,END,", b"TBAQ,FAIL,",
                                    b"TBAO,END,", b"TBAO,FAIL,", b"TBAZ,END,", b"TBAZ,FAIL,",
-                                   b"TBTR,END,", b"TBTR,FAIL,", b"TBTP,END,", b"TBTP,FAIL,", b"TBPT,END,", b"TBPT,FAIL,", b"TBPO,END,", b"TBPO,FAIL,", b"TBPD,END,", b"TBPD,FAIL,", b"TBCI,END,", b"TBCI,FAIL,", b"TBCT,END,", b"TBCT,FAIL,", b"TBCC,END,", b"TBCC,FAIL,", b"TBCL,END,", b"TBCL,FAIL,", b"V6GP,END,", b"V6GP,FAIL,", b"V6OP,END,", b"V6OP,FAIL,", b"V6PT,END,", b"V6PT,FAIL,", b"V6PK,END,", b"V6PK,FAIL,",
+                                   b"TBTR,END,", b"TBTR,FAIL,", b"TBTP,END,", b"TBTP,FAIL,", b"TBPT,END,", b"TBPT,FAIL,", b"TBPO,END,", b"TBPO,FAIL,", b"TBPD,END,", b"TBPD,FAIL,", b"TBCI,END,", b"TBCI,FAIL,", b"TBCT,END,", b"TBCT,FAIL,", b"TBWS,END,", b"TBWS,FAIL,", b"TBCC,END,", b"TBCC,FAIL,", b"TBCL,END,", b"TBCL,FAIL,", b"V6GP,END,", b"V6GP,FAIL,", b"V6OP,END,", b"V6OP,FAIL,", b"V6PT,END,", b"V6PT,FAIL,", b"V6PK,END,", b"V6PK,FAIL,",
                                    b"T64STG,END,", b"T64STG,FAIL,",
                                    b"T64STF,END,", b"T64STF,FAIL,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",
