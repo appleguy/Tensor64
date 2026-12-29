@@ -8,7 +8,8 @@ HERE, BASE = timed.HERE, timed.BASE
 NAME = "tinybrain_packed_dependent"
 BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-dependent-r2-20261228"
 END = "TBPD,END,cases=4,runs=4,bad=0,drain=1"
-CONTROL = "--control" in sys.argv
+RATE = "--rate" in sys.argv
+CONTROL = "--control" in sys.argv or RATE
 GATE = "--gate" in sys.argv
 MAXIMUM = "--max" in sys.argv
 CACHE = "--cache" in sys.argv or CONTROL or MAXIMUM
@@ -21,6 +22,11 @@ if CONTROL:
     BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-control-20261228"
     END = "TBCT,END,cases=8,runs=8,bad=0,drain=1"
 LENGTH = 504000 if CACHE else 241920
+if RATE:
+    NAME = "tinybrain_packed_rate"
+    BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-rate-20261228"
+    END = "TBR4,END,cases=8,runs=8,bad=0,drain=1"
+    LENGTH = 7*65536+89*512
 if MAXIMUM:
     import ordered_max
     if CONTROL:
@@ -78,6 +84,11 @@ int main(void)
     return fflush(stdout)!=0;
 }
 """
+        if RATE:
+            producer = timed.replace(producer, "        if (fwrite(produce(i),1,n,stdout)!=n) return 1;",
+                                     """        static const uint8_t pad[512]={0};
+        const unsigned extra=(512-n%512)%512;
+        if (fwrite(produce(i),1,n,stdout)!=n || fwrite(pad,1,extra,stdout)!=extra) return 1;""")
         return src + (producer.replace("i<4;", "i<8;") if CACHE else producer)
     checks = base.source(BASE/"check.c")
     begin = checks.index("        for (unsigned row = 0; row < p.rows; ++row)", checks.index("static unsigned run_case("))
@@ -112,7 +123,7 @@ int main(void)
         return ordered_max.guest(guest)
     if CONTROL:
         from control import instrument
-        return instrument(guest)
+        return instrument(guest, rate=RATE)
     return guest
 
 
@@ -164,6 +175,8 @@ def build(base):
         rules = rules.replace("T64 Packed Dependent", "T64 Packed Gate")
     if MAXIMUM:
         rules = rules.replace("T64 Packed Dependent", "T64 Packed Max")
+    if RATE:
+        rules = rules.replace("T64 Packed Dependent", "T64 Packed Rate")
     if CACHE:
         rules = rules.replace("T64 Packed Dependent", "T64 Packed Control" if CONTROL else "T64 Packed Cache")
 

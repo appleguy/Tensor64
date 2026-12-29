@@ -3,10 +3,18 @@ from pathlib import Path
 from run import replace
 
 
-def instrument(guest):
+def instrument(guest, *, rate=False):
     here = Path(__file__).resolve().parent
     profile = (here.parent/"common/t64_pi_profile.h").read_text()
-    control = "#define T64_PI_PWD 5\n"+profile+"\n"+(here/"control.inc").read_text()
+    window = (here/"control.inc").read_text()
+    if rate:
+        guest = replace(guest, "0x10081000u+i*CAP", "0x10081000u+i*65536u")
+        window = replace(window, "    w->data=control_arm(k)?t64_pi_set(T64_PI_WINDOW):t64_pi_read();",
+                         """    const unsigned target=control_arm(k)?T64_PI_WINDOW:0x010f0505u;
+    w->data=t64_pi_set(target);""")
+        window = replace(window, "w->data==(control_arm(k)?T64_PI_WINDOW:boot_tuple)", "w->data==target")
+        window = replace(window, "control_arm(k)?t64_pi_set(boot_tuple):t64_pi_read()", "t64_pi_set(boot_tuple)")
+    control = f"#define T64_PI_PWD {4 if rate else 5}\n"+profile+"\n"+window
     for old, new in [
         ("TIMED_CASES=4", "TIMED_CASES=8"),
         ("static bool piped(unsigned k) { return k==1 || k==2; }", control),
@@ -34,4 +42,7 @@ def instrument(guest):
         ("Packed cache", "Packed control"), ("cases=8,runs=4", "cases=8,runs=8"),
     ]:
         guest = replace(guest, old, new)
-    return guest.replace("TBCI,", "TBCT,").replace("tbci28", "tbct28")
+    guest = guest.replace("TBCI,", "TBCT,").replace("tbci28", "tbct28")
+    if rate:
+        return guest.replace("TBCT,", "TBR4,").replace("tbct28", "tbr428").replace("Packed control", "Packed rate")
+    return guest
