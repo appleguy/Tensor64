@@ -11,10 +11,35 @@ import torch
 from experiments.t1 import (HOLD, LAYER_RECIPE, LENGTH, RECIPE, ROWS, SEED, WIKI_ROWS, WIKI_EIGHT,
                             WikiReplacement, WikiDose, WIKI_EXTRA_START,
                             Stream, abnormal_loss, batch_digest, branch_recipe, check_release, continuation_recipe, grouped_balance,
-                            layer_balance, lr, needs_lookahead, train_step)
+                            layer_balance, lr, needs_lookahead, train_step, training_span)
 
 
 class ScheduleTest(unittest.TestCase):
+    def test_span_pair_from_control_only(self):
+        base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
+        steady, _ = branch_recipe({"recipe": base}, "steady", 8192, 8704, True)
+        control, _ = branch_recipe({"recipe": steady}, "control", 10240, 10752, True)
+        wiki, _ = branch_recipe({"recipe": steady}, "wiki8", 10240, 10752, True)
+        for arm, span in (("span128", 128), ("span2048", 2048)):
+            child, prev = branch_recipe({"recipe": control}, arm, 12288, 12800, True)
+            self.assertEqual(prev, control)
+            self.assertEqual((child["train_span"], child["rows"], child["parent_branch"]), (span, ROWS, "control"))
+            self.assertEqual(lr(12800, arm), 0.0008)
+            for parent, start, fork in ((wiki, 12288, True), (control, 11776, True), (control, 12288, False)):
+                with self.assertRaises(ValueError):
+                    branch_recipe({"recipe": parent}, arm, start, 12800, fork)
+
+    def test_short_span_resets_at_document_offsets_without_changing_targets(self):
+        pos = torch.cat((torch.arange(9), torch.arange(260), torch.arange(1))).int()
+        batch = torch.stack((pos + 2, pos + 3, pos)).unsqueeze(1)
+        short = training_span(batch, "span128")
+        self.assertTrue(torch.equal(short[:2], batch[:2]))
+        self.assertEqual(short[2, 0].eq(0).nonzero().flatten().tolist(), [0, 9, 137, 265, 269])
+        self.assertEqual(short[2].max().item(), 127)
+        self.assertTrue(torch.equal(batch[2, 0], pos))
+        for arm in (None, "control", "span2048", "dose16"):
+            self.assertIs(training_span(batch, arm), batch)
+
     def test_dose_only_forks_the_wiki8_endpoint(self):
         self.assertTrue(needs_lookahead(12288, 12288, "wiki8", "wiki8"))
         base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)

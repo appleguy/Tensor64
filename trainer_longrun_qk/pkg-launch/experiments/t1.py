@@ -55,6 +55,7 @@ MIX_END = 12288
 WIKI_EIGHT = dict(ROWS, fineweb=54, dclm=44, wiki=8)
 DOSE_END = MIX_END + 512
 DOSE_ARMS = ("dose8", "dose16")
+SPAN_ARMS = {"span2048": LENGTH, "span128": 128}
 WIKI_EXTRA_START = 53000  # Disjoint tail of the same held-excluded permutation.
 
 
@@ -322,6 +323,14 @@ def measure_held(model, step, held, held_hash, wiki=None, wiki_hash=None, *, bac
     return result
 
 
+def training_span(batch, branch):
+    """Split each document fragment into nonoverlapping blocks only for the short arm."""
+    if branch != "span128":
+        return batch
+    x, y, pos = batch
+    return torch.stack((x, y, pos.remainder(SPAN_ARMS[branch])))
+
+
 def prepare_batch(model, cpu, device, micro, backend):
     """Wrap only this update. Optimizer, held evaluation and saves use the base model."""
     inputs = cpu.to(device, dtype=torch.int64)
@@ -562,6 +571,12 @@ def check_release(step, stop):
 
 def branch_recipe(config, branch, start, stop, fork):
     """Both schedules inherit the same saved AdamW moments and next document."""
+    if branch in SPAN_ARMS:
+        if not fork or (start, stop) != (MIX_END, MIX_END + 512):
+            raise ValueError("Span comparison requires one 512-step fork from Compass at 12288")
+        source, _ = branch_recipe(config, "control", MIX_END - 512, MIX_END, False)
+        return dict(source, study=f"t1.mix.{branch}", branch=branch, parent_branch="control",
+                    schedule_start=start, schedule_end=stop, train_span=SPAN_ARMS[branch]), source
     if branch in DOSE_ARMS:
         if not fork or (start, stop) != (MIX_END, DOSE_END):
             raise ValueError("Wiki dose requires one 512-step fork from Wiki8 at 12288")
@@ -821,9 +836,13 @@ def run(args):
                 lookahead = needs_lookahead(step, stop, mix, args.branch)
                 if lookahead:
                     pending = pool.submit(stream.batch, step + 1)
-                net, inputs = prepare_batch(model, batch, "cuda", micro, backend)
+                # Keep the saved stream digest independent of training-only boundaries.
+                train_batch = training_span(batch, args.branch)
+                net, inputs = prepare_batch(model, train_batch, "cuda", micro, backend)
                 ready = time.perf_counter()
                 rec = train_step(net, opt, inputs, step, layer_aux=layer_aux, micro=micro, branch=args.branch)
+                if args.branch in SPAN_ARMS:
+                    rec["train_span"] = recipe["train_span"]
                 if backend:
                     if net.used != len(net.plans):
                         raise RuntimeError("Unused packed attention layouts")
@@ -865,7 +884,7 @@ if __name__ == "__main__":
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--until", type=int, required=True)
     parser.add_argument("--resume", type=int, default=0)
-    parser.add_argument("--branch", choices=("steady", "cool", "control", "wiki8", *DOSE_ARMS))
+    parser.add_argument("--branch", choices=("steady", "cool", "control", "wiki8", *DOSE_ARMS, *SPAN_ARMS))
     parser.add_argument("--review", type=Path)
     parser.add_argument("--layer-aux", action="store_true")
     parser.add_argument("--parent-root", type=Path)
