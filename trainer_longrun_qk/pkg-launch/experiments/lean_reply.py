@@ -14,6 +14,7 @@ from tokenizers import Tokenizer
 
 
 LEAN = "1ed32118b9609919ac32f73a338e3c21ea1f06da766ad4b285b71d3b755c9fbe"
+LEAN_COOL = "87f74e5e09bbb157173d7bdaf2e4ab07b95dc5516ec9706a2780001739eb3208"
 BATCH = 8
 SEED = 181218
 PEAK_LR = 0.00016
@@ -171,11 +172,14 @@ def write(path, report):
         json.dump(report, out, ensure_ascii=False, allow_nan=False)
 
 
-def parent_identity(lean, state, cfg, host, arm, report, reference, prior_result, checked):
+def parent_identity(lean, state, cfg, host, arm, report, reference, prior_result, checked, *, cool=False):
+    if cool and (prior_result is None or (host, arm) != ("flux", "h12kv4")):
+        raise ValueError("Cooldown requires a 32768 Flux 12/4 parent")
     if prior_result is None:
         return lean.continuation_identity(state, cfg, host, arm, report, reference)
+    options = {"cool": True} if cool else {}
     return lean.late_identity(state, cfg, host, arm, report, reference,
-                              prior_result.read_bytes(), checked)
+                              prior_result.read_bytes(), checked, **options)
 
 
 def main():
@@ -187,16 +191,20 @@ def main():
                         help="Use a 32768 checkpoint, checking its earlier 16384 result.json")
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--cool", action="store_true",
+                        help="Require the Flux 12/4 parent cooled linearly to zero at 32768")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--short", action="store_true",
                       help="Keep naturally complete replies of at most 24 IDs including EOS")
     mode.add_argument("--uniform", action="store_true",
                       help="Sample 2596 complete turns without replacement at the short update budget")
     args = parser.parse_args()
+    if args.cool and (args.prior_result is None or (args.host, args.arm) != ("flux", "h12kv4")):
+        parser.error("--cool requires Flux h12kv4 and --prior-result")
     if args.root.exists():
         parser.error("A separate unused child directory is required")
     raw = fd(10).read_bytes()
-    if digest(raw) != LEAN:
+    if digest(raw) not in ((LEAN_COOL,) if args.cool else (LEAN, LEAN_COOL)):
         raise ValueError("Wrong lean checkpoint evaluator")
     lean = ModuleType("lean_broad64")
     exec(compile(raw, "lean_broad64.py", "exec"), lean.__dict__)
@@ -226,7 +234,7 @@ def main():
             raise ValueError("Wrong 1135 Flux Haidass off parent")
     else:
         identity = parent_identity(lean, state, cfg, args.host, args.arm, json.loads(report),
-                                   reference, args.prior_result, base.checked)
+                                   reference, args.prior_result, base.checked, cool=args.cool)
     with torch.device("meta" if args.preflight else "cpu"):
         net = scorer.model_for_scoring(ref, cfg, False)
     net.load_state_dict(state["model"], strict=True, assign=args.preflight)
@@ -234,6 +242,8 @@ def main():
     del state
     metadata = dict(host=args.host, arm=args.arm, parent=str(args.checkpoint),
                     parent_result=digest(report), parent_step=step, adaptation=recipe)
+    if args.cool:
+        metadata["parent_cooldown"] = identity["cooldown"]
     print(json.dumps(metadata), flush=True)
     if args.preflight:
         return

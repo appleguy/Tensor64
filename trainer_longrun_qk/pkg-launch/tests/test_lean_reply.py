@@ -28,6 +28,13 @@ class AnswerOnly(unittest.TestCase):
         args[0]["step"] = 32768
         reply.parent_identity(lean, *args, prior, check)
         lean.late_identity.assert_called_once_with(*args, b"earlier receipt", check)
+        reply.parent_identity(lean, *args, prior, check, cool=True)
+        lean.late_identity.assert_called_with(*args, b"earlier receipt", check, cool=True)
+        with self.assertRaisesRegex(ValueError, "32768 Flux"):
+            reply.parent_identity(lean, *args, None, check, cool=True)
+        with self.assertRaisesRegex(ValueError, "32768 Flux"):
+            reply.parent_identity(lean, args[0], "config", "wrx80", "h12kv4", {}, {},
+                                  prior, check, cool=True)
         lean.late_identity.side_effect = ValueError("mismatched parent")
         with self.assertRaisesRegex(ValueError, "mismatched parent"):
             reply.parent_identity(lean, *args, prior, check)
