@@ -166,8 +166,12 @@ def remote_command(args):
 def main(args):
     if not args or args[0] not in ("replay", "capture", "restore", "cold-restore"):
         raise SystemExit("expected replay, capture, restore, or cold-restore")
-    if args[0] == "capture" and len(args) > 1 and args[1] == "tinybrain-paths":
-        raise SystemExit("capture refused: legacy inventory stages SD in an internal buffer; use host mapper")
+    if args[0] == "capture" and len(args) > 1 and args[1] in {
+        "tinybrain-paths", "tinybrain-inventory", "tinybrain-staging", "tinybrain-stage-fast",
+        "tinybrain-q4-bands", "tinybrain-answer", "tinybrain-answer-fast", "tinybrain-answer-q4",
+        "tinybrain-answer-serial", "tinybrain-answer-overlap", "tinybrain-sd-trace", "tinybrain-token-trace",
+    }:
+        raise SystemExit("capture refused: legacy SDK SD path is outside staged PWD0 admission")
     if args[0] == "capture" and len(args) > 1 and args[1] in {
         "tinybrain-packed-rate", "tinybrain-sync-profile",
         "tinybrain-packed-expert", "tinybrain-packed-expert-half",
