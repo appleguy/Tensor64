@@ -91,13 +91,13 @@ def execute_pair(src, prompts):
         os.close(exe)
 
 
-def program(prompts):
+def program(prompts, *, reader=None):
     return ("import json,os,subprocess,sys,struct\nfrom pathlib import Path\n"
             "from contextlib import contextmanager\n"
             + f"MODEL=Path({str(MODEL)!r})\nIMAGE_BYTES={IMAGE_BYTES}\nVALUES={VALUES!r}\n"
             + f"Q4={Q4!r}\nBLOB={BLOB!r}\nLAYOUTS={LAYOUTS!r}\n"
             + "\n".join(inspect.getsource(f) for f in (compile_probe, mixed_models, v8_image, execute_pair))
-            + f"\nexecute_pair({build()!r}, {prompts!r})\n")
+            + f"\nexecute_pair({build() if reader is None else reader!r}, {prompts!r})\n")
 
 
 def controls(root):

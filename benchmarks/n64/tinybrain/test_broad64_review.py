@@ -126,6 +126,15 @@ class Broad64Test(unittest.TestCase):
             check_lean(name, raw, inputs)
         with self.assertRaises(ValueError):
             check_lean(name+"-qa2", dict(raw, adaptation=dict(raw["adaptation"], seed=3)), inputs)
+        for bits, size in [(6, 6881280), (4, 4718592)]:
+            child = name + f"-qa2-q4k-q{bits}k"
+            compact = dict(raw, compact_body="q4_K", compact_tied=f"q{bits}_K",
+                           body_compact_bytes=33619968, tied_compact_bytes=size)
+            check_lean(child, compact, inputs)
+            with self.assertRaises(ValueError):
+                check_lean(child, dict(compact, checkpoint=dict(state, parent_result="wrong")), inputs)
+            with self.assertRaises(ValueError):
+                check_lean(name+f"-q4k-q{bits}k", compact, inputs)
 
     def test_recurrent_pair_matches_training_stream_and_uses_pyra(self):
         import json

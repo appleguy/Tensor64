@@ -37,11 +37,13 @@ QA2 = "daed17fa507f2d51a5e22896d3a863991f2f6a45fecf63504115f0aa7c5bf4c4"
 LEAN_COMPACT = {f"{name}-{suffix}": (name, kind)
                 for name in (*LEAN_LONG, *LEAN_LATE) if name in LEAN_LATE or name.startswith("lean-flux-")
                 for kind, suffix in T1_COMPACT.items()}
+LEAN_COMPACT.update({f"lean-flux-h12kv4-16384-qa2-{suffix}": ("lean-flux-h12kv4-16384-qa2", kind)
+                     for kind, suffix in T1_COMPACT.items()})
 LEAN_ARMS.update({name: LEAN_ARMS[base] for name, (base, _) in LEAN_COMPACT.items()})
 HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
                   "v6-body": "v6-packet", "v6-value": "v6-body", "v6-a12": "v6-body",
                   "v8-decode-3": "v6-native", "v8-decode-2": "v6-native",
-                  "v8-q4-tied": "v6-native", "v8-q4-both": "v6-native"}
+                  "v8-q4-tied": "v6-native", "v8-q4-both": "v6-native", "v8-tbat": "v6-native"}
 COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
 MEMORY = {"pkm-507": 229376, "pkm-507-mid": 245760, "pkm-507-next": 262144,
           "pkm-507-294912": 294912, "pkm-p1c": 32768}
@@ -157,13 +159,15 @@ def check_lean(name, data, inputs):
     host, layout = LEAN_ARMS[name]
     state = data["checkpoint"]
     cfg = state["config"]
-    base, kind = LEAN_COMPACT.get(name, (LEAN_REPLY.get(name, name), None))
-    if name in LEAN_REPLY:
+    variant, kind = LEAN_COMPACT.get(name, (name, None))
+    base = LEAN_REPLY.get(variant, variant)
+    if variant in LEAN_REPLY:
         recipe = data.get("adaptation", {})
         if (recipe.get("stream") != QA2 or recipe.get("targets") != 379141
                 or recipe.get("turns") != 8261 or recipe.get("updates") != 1033
                 or recipe.get("labels") != "answer-and-eos" or recipe.get("passes") != 1
                 or state.get("reply_updates") != 1033 or not state.get("parent_result")
+                or inputs.setdefault(("parent", variant), state["parent_result"]) != state["parent_result"]
                 or inputs.setdefault(("lean", "qa2"), recipe) != recipe):
             raise ValueError("Expected the matched answer-only pass")
     elif "adaptation" in data or "reply_updates" in state:
@@ -399,6 +403,8 @@ def report(rows, arms, decisions, control):
             reference = HOST_REFERENCE[name]
         if name in LEAN_REPLY:
             reference = LEAN_REPLY[name]
+        if name in LEAN_COMPACT and LEAN_COMPACT[name][0] in LEAN_REPLY:
+            reference = LEAN_COMPACT[name][0]
         if reference not in arms:
             raise ValueError("Missing matched control " + reference)
         cases = {}
