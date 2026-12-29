@@ -40,11 +40,74 @@ def boundaries(pair, root, name, middle):
     pair.save, pair.resume_arm = save_boundary, resume_boundary
 
 
+def cooldown(pilot, model, optimizer, batch, step):
+    """Same four-row pilot update, with a linear cooldown from step 16384."""
+    if not 16384 < step <= 32768 or any(t.shape[0] != 4 for t in batch):
+        raise ValueError("Expected four fresh rows in the second interval")
+    for group in optimizer.param_groups:
+        group["lr"] = .0008 * (32768-step) / 16384
+    optimizer.zero_grad(set_to_none=True)
+    terms = []
+    for part in zip(*(column.split(2) for column in batch), strict=True):
+        ce, aux = pilot.loss(model, part)
+        ((ce + .01 * aux) / 2).backward()
+        terms.append(torch.stack((ce.detach(), aux.detach())))
+    norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
+    optimizer.step()
+    return torch.cat((torch.stack(terms).mean(0), norm.reshape(1)))
+
+
+def memory_arm(args, pair, ref, pilot, original):
+    """Continue one original 1135 arm from its own optimizer, never a layout surrogate."""
+    name, root = args.arm, args.root
+    parent = original["common"]
+    net = ref.RecurrentMoE(ref.Config.haidass(), pkm=name == "on")
+    train, held, hashes, cursor = pair.stream(args.batches.read_bytes(), pilot, parent, until=32768)
+    pilot.check("".join(hashes[128:]).encode(), LATE_BATCHES)
+    common = dict(parent, train=hashes, cursor_after_32768=cursor,
+                  cooldown=dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear"))
+    identity = dict(common, pkm=name == "on")
+    pilot.SEED = parent["seed"]
+    if args.preflight:
+        state = torch.load(args.parent / (name + ".pt"), map_location="cpu", weights_only=True, mmap=True)
+        if state["step"] != 16384 or state["identity"] != dict(parent, pkm=name == "on"):
+            raise ValueError("Wrong 1135 arm")
+        net.load_state_dict(state["model"], strict=True)
+        opt = torch.optim.AdamW(net.parameters(), lr=.0008, fused=True)
+        opt.load_state_dict(state["optimizer"])
+        assert len(opt.state) == len(list(net.parameters()))
+        assert all(int(v["step"]) == 16384 for v in opt.state.values())
+        print(name, len(hashes), cursor, len(opt.state), "optimizer slots")
+        return
+    if (root / "result.json").exists() or (root.exists() and not args.resume and any(root.iterdir())):
+        raise FileExistsError(root)
+    if str(torch.__version__) != parent["torch"] or torch.cuda.get_device_name() != parent["device"]:
+        raise ValueError("Unexpected execution environment")
+    root.mkdir(parents=True, exist_ok=True)
+    boundaries(pair, root, name, 24576)
+    resume = pair.resume_arm
+
+    def restore(path, model, optimizer, target, continuing, parent_path):
+        # Only the old parent predates the cooldown field. Resumes must match it.
+        if not continuing:
+            target = dict(target)
+            target.pop("cooldown")
+        return resume(path, model, optimizer, target, continuing, parent_path)
+
+    pair.resume_arm = restore
+    pilot.update = lambda *args: cooldown(pilot, *args)
+    reports = pair.arm(root, name, net, pilot, train, held.cuda(), identity, args.resume, args.parent)
+    if reports is not None:
+        with (root / "result.json").open("x") as out:
+            json.dump(dict(common=common, parent_result=REFERENCE, **{name: reports}), out, allow_nan=False)
+
+
 def main():
     parser = argparse.ArgumentParser()
     for key in ("model", "pilot", "pair", "reference", "parent", "root", "batches"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--arm", choices=("haidass", "h12kv4"), required=True)
+    parser.add_argument("--arm", choices=("haidass", "h12kv4", "on", "off"), required=True)
+    parser.add_argument("--cool", action="store_true")
     parser.add_argument("--host", choices=("wrx80", "flux"), required=True)
     parser.add_argument("--until", type=int, choices=(16384, 32768), default=16384)
     parser.add_argument("--resume", action="store_true")
@@ -62,6 +125,12 @@ def main():
     pilot = pair.module(args.pilot, "recurrent_pilot", pair.PILOT)
     raw = (args.parent / "result.json").read_bytes()
     original = json.loads(raw)
+    if args.cool or name in ("on", "off"):
+        if not (args.cool and late and args.host == "flux" and name in ("on", "off")):
+            parser.error("Cooldown uses the original Flux memory pair")
+        pilot.check(raw, REFERENCE)
+        pilot.check(args.reference.read_bytes(), REFERENCE)
+        return memory_arm(args, pair, ref, pilot, original)
     initial = PARENTS[args.host, name]
     if late:
         if original["parent_result"] != initial or original["reference_result"] != REFERENCE:
