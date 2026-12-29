@@ -5,6 +5,29 @@ import json
 from pathlib import Path
 
 
+KV_ELEMENTS_PER_ROLE = 12 * 4 * 64
+KV_COMPUTE_ELEMENT_BYTES = 4
+
+
+def kv_storage_width(trace):
+    cache = trace["kv_cache"]
+    if not trace["cached"] or cache["pruning"]:
+        raise ValueError("expected an unpruned cached T1 trace")
+    form = (cache["kind"], cache["key"], cache["value"])
+    if form == ("DynamicCache", "torch.float32", "torch.float32"):
+        return 4
+    if form != ("HalfStorage", "torch.float16", "torch.float16"):
+        raise ValueError("unsupported T1 cache storage")
+    audit = cache.get("storage_audit", {})
+    expected = sum(len(rows) for rows in trace["routes"].values())*KV_ELEMENTS_PER_ROLE
+    for role in ("key", "value"):
+        row = audit.get(role, {})
+        if (row.get("returned"), row.get("written"), row.get("roundtrip_mismatch"),
+                row.get("nonfinite")) != ("torch.float32", expected, 0, 0):
+            raise ValueError(f"invalid FP16 storage audit for {role}")
+    return 2
+
+
 def packet_bytes(groups):
     return {key: sum(entry["count"] * entry[key] for entry in groups)
             for key in ("valid_bytes", "padded_bytes")}
@@ -27,10 +50,7 @@ def replay(trace):
     layout = trace["candidate_layout"]
     if (layout["sector_bytes"], layout["embedding"]["tiles_per_row"]) != (512, 3):
         raise ValueError("unexpected sector or slab geometry")
-    cache = trace["kv_cache"]
-    if (not trace["cached"] or cache["pruning"]
-            or (cache["key"], cache["value"]) != ("torch.float32", "torch.float32")):
-        raise ValueError("expected unpruned cached FP32 T1 trace")
+    storage_width = kv_storage_width(trace)
     body = {role: packet_bytes(groups)
             for scope in ("per_layer", "per_expert") for role, groups in layout[scope].items()}
     body["head"] = packet_bytes(layout["head"])
@@ -65,11 +85,14 @@ def replay(trace):
                               for key, value in sizes.items()}
                        for role, sizes in body.items()}
             # One grouped access per causal K/V vector, no replay per Q head.
-            kv_per_position = 12 * 2 * 4 * 64 * 4
+            kv_elements = 2*KV_ELEMENTS_PER_ROLE
+            grouped_elements = kv_elements*sum(range(start+1, end+1))
             phases.append({**decision, "expert_bundles": experts, "projection": by_role,
                            "embedding": embedding_bytes(inputs[start:end], layout),
-                           "kv_write_bytes": kv_per_position*(end-start),
-                           "kv_grouped_read_bytes": kv_per_position*sum(range(start+1, end+1))})
+                           "kv_write_bytes": kv_elements*(end-start)*storage_width,
+                           "kv_grouped_read_bytes": grouped_elements*storage_width,
+                           "kv_attention_fp32_read_bytes": grouped_elements*KV_COMPUTE_ELEMENT_BYTES,
+                           "kv_live_payload_bytes": kv_elements*end*storage_width})
             start = end
         cases[name] = {"terminal": record["end"], "phases": phases}
     return cases
