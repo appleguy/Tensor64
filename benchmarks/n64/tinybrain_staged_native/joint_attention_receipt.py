@@ -1,0 +1,55 @@
+"""TBJA and TBJQ use TBJP fixed slots and two resident attention landings."""
+import re
+
+try:
+    from tinybrain_joint_placement_log import validate_placed
+except ModuleNotFoundError:
+    from pathlib import Path
+    from runpy import run_path
+    validate_placed = run_path(str(Path(__file__).with_name("joint_placement_receipt.py")))["validate_placed"]
+
+
+FIELDS = ("i", "matrices", "pi", "overlap", "join", "use", "release",
+          "slot0", "slot1", "bytes", "wait", "span")
+ATPI = re.compile("ATPI" + "".join(f",{key}=([0-9]+)" for key in FIELDS))
+
+
+def validate(lines, *, physical=True, active):
+    tag, build = ("TBJA", "tbja29") if active else ("TBJQ", "tbjq29")
+    if isinstance(lines, str):
+        lines = lines.splitlines()
+    rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
+    first = next((i for i, row in enumerate(rows) if row.startswith(f"{tag},ATPI,")), -1)
+    end = len(rows)-3
+    if (not 0 < first < end or not rows[first-1].startswith(f"{tag},JOINT,")
+            or not rows[end].startswith(f"{tag},IDS,")):
+        raise ValueError(f"{tag} needs ATPI rows between JOINT and IDS")
+    result = validate_placed(rows[:first]+rows[end:], physical=physical, tag=tag, build=build)
+    phases = result["phases"][1:]
+    if end-first != len(phases):
+        raise ValueError(f"{tag} missing or extra ATPI phase")
+    for phase, row in zip(phases, rows[first:end]):
+        match = ATPI.fullmatch(row[5:]) if row.startswith(tag+",") else None
+        if not match:
+            raise ValueError(f"{tag} malformed ATPI")
+        values = tuple(map(int, match.groups()))
+        i = phase["i"]
+        op = phase["operators"]["attention"]
+        resident = phase["resident_attention"]
+        # Each layer restarts at slot zero for Q/K/V/O (12/4/4/12).
+        # The cold fill path remains in OP3 and contributes no ATPI actions.
+        hits = resident["hits"]
+        matrices = 48 if i > 1 else 0
+        expected = (i, matrices, hits, hits-matrices if active else 0, hits, hits,
+                    hits, hits//2, hits//2, resident["hit_bytes"])
+        if values[:-2] != expected or op["reads"] != 384 or op["copy"]:
+            raise ValueError(f"{tag} phase {i} attention schedule or demand mismatch")
+        wait, span = values[-2:]
+        # Wait is already in the PI rail. Span includes intervening compute.
+        if (not hits and (wait or span)) or (hits and not 0 < wait <= op["pi"] <= span <= op["wall"]):
+            raise ValueError(f"{tag} phase {i} inconsistent attention timing")
+        phase["atpi"] = dict(zip(FIELDS, values))
+    return result
+
+
+# Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79
