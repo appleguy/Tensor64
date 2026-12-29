@@ -1,12 +1,14 @@
 """Synchronous V8 boot ROM controls, each using a single exclusive landing."""
 
 
-def validate(lines, *, physical=True, head=False, value=False):
+def validate(lines, *, physical=True, head=False, value=False, down=False):
     if isinstance(lines, str):
         lines = lines.splitlines()
-    if value and head:
+    if sum((head,value,down))>1:
         raise ValueError("select one reader")
-    if value:
+    if down:
+        tag, count, stride, dst, best, witness = "TBSD", 12, 27136, 0x65080, 0, 0xC3DC3ED7
+    elif value:
         tag, count, stride, dst, best, witness = "TBSV", 4, 52224, 0x63840, 0, 0xE8C44074
     elif head:
         tag, count, stride, dst, best, witness = "TBSH", 8, 65536, 0x65200, 792, 0xF5CACBEC
@@ -40,6 +42,8 @@ def validate(lines, *, physical=True, head=False, value=False):
             valid = (45360 if i==7 else 65520) if head else 28416
             if value:
                 sector, valid = 42464+i*102, 52224
+            if down:
+                sector, valid = 42872+i*53, 26880
             size = valid if compact else (valid+511)//512*512
             if ((b["k"],b["i"],b["offset"],b["src"],b["dst"],b["n"])
                     != (k,i,sector*512,0x10081000+i*stride,dst,size)):

@@ -1,18 +1,18 @@
-/* Current selected gate/up, the last eight head bands or a value matrix. */
+/* Selected gate/up, the last eight head bands, a value matrix or down. */
 #if VALUE_CASE
 enum { N=4, CAP=52224, WIDTH=64, COUNT=256, TIMED_CASES=4 };
 static unsigned rows_at(unsigned i) { (void)i; return WIDTH; }
 static unsigned valid_at(unsigned i) { (void)i; return CAP; }
 static unsigned padded_at(unsigned i) { (void)i; return CAP; }
 #else
-enum { N=HEAD_CASE?8:16, CAP=HEAD_CASE?65536:28672, WIDTH=HEAD_CASE?104:64,
-       COUNT=HEAD_CASE?800:1024, TIMED_CASES=4 };
+enum { N=DOWN_CASE?12:HEAD_CASE?8:16, CAP=DOWN_CASE?27136:HEAD_CASE?65536:28672,
+       WIDTH=HEAD_CASE?104:64, COUNT=DOWN_CASE?768:HEAD_CASE?800:1024, TIMED_CASES=4 };
 static unsigned rows_at(unsigned i) { return HEAD_CASE && i==7 ? 72 : WIDTH; }
-static unsigned valid_at(unsigned i) { return rows_at(i)*(HEAD_CASE?630:444); }
+static unsigned valid_at(unsigned i) { return rows_at(i)*(DOWN_CASE?420:HEAD_CASE?630:444); }
 static unsigned padded_at(unsigned i) { return (valid_at(i)+511u)&~511u; }
 static shape descriptor(unsigned i)
 {
-    return (shape){"band",rows_at(i),3,1,HEAD_CASE};
+    return (shape){"band",rows_at(i),DOWN_CASE?2:3,1,HEAD_CASE||DOWN_CASE};
 }
 static const uint8_t *produce(unsigned i)
 {
@@ -20,7 +20,7 @@ static const uint8_t *produce(unsigned i)
     shape p=descriptor(i);
     make_fixture(p);
     repack(p);
-    return trailers(p,HEAD_CASE?TB_PK_Q6_HALF:TB_PK_Q4);
+    return trailers(p,HEAD_CASE||DOWN_CASE?TB_PK_Q6_HALF:TB_PK_Q4);
 }
 #endif
 #ifndef TB_PK_N64_CHECK
@@ -51,7 +51,8 @@ static struct {
 
 static unsigned logical(unsigned i)
 {
-    unsigned sector=VALUE_CASE?42464+i*102:HEAD_CASE?39905+i*128:(i<8?93772+i*56:104674+(i-8)*56);
+    unsigned sector=DOWN_CASE?42872+i*53:VALUE_CASE?42464+i*102:HEAD_CASE?39905+i*128:
+                    (i<8?93772+i*56:104674+(i-8)*56);
     return sector*512;
 }
 static unsigned source(unsigned i) { return 0x10081000u+i*CAP; }
@@ -153,15 +154,17 @@ static void trial(unsigned k)
 #if VALUE_CASE
     if (!tb_pk_prepare(&prepared,TB_PK_Q8_A12,value_vector,768)) finish_guest(1);
 #else
-    if (!tb_pk_prepare(&prepared,HEAD_CASE?TB_PK_Q6_HALF:TB_PK_Q4,inputs[0],768)) finish_guest(1);
+    if (!tb_pk_prepare(&prepared,HEAD_CASE||DOWN_CASE?TB_PK_Q6_HALF:TB_PK_Q4,
+                       inputs[0],DOWN_CASE?512:768)) finish_guest(1);
 #endif
     runs[k].ready=tbpt_count()-start;
-#if HEAD_CASE || VALUE_CASE
+#if HEAD_CASE || VALUE_CASE || DOWN_CASE
     for (unsigned i=0;i<N;++i) {
         struct v8_band item;
         const void *payload;
-        if (v8_lookup(0,VALUE_CASE?V8_ATTN_V:V8_HEAD,0,VALUE_CASE?i*64:31200+i*104,&item) ||
-            item.format!=(VALUE_CASE?V8_Q8_V6R:V8_Q6_HALF) || item.cols!=768 ||
+        if (v8_lookup(0,DOWN_CASE?V8_DOWN:VALUE_CASE?V8_ATTN_V:V8_HEAD,0,
+                      HEAD_CASE?31200+i*104:i*64,&item) ||
+            item.format!=(VALUE_CASE?V8_Q8_V6R:V8_Q6_HALF) || item.cols!=(DOWN_CASE?512:768) ||
             v8_read_band(read_at_sync,0,IMAGE_BYTES,&item,landing.data,CAP,&payload) ||
             !project_clocked(&sp,&prepared,payload,item.valid_bytes,item.rows,output.y+i*WIDTH))
             finish_guest(1);
