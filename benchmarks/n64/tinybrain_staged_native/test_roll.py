@@ -254,11 +254,11 @@ class TestRoll(unittest.TestCase):
     def test_prefetch(self):
         self.run_model(PAIRED)
 
-    def run_model(self, model):
+    def run_model(self, model, *, max_bytes=65536):
         # Reuse the bounded probe's CPU register primitives. This test drives
         # its own descriptor table and four independent scratch subranges.
         code = (HERE/"expert_list_model.c").read_text().split('#include "packed_kernels.h"')[0]
-        code = code.replace("n==28672", "n<=65536")
+        code = code.replace("n==28672", f"n<={max_bytes}")
         if model is PAIRED:
             code = code.replace("static unsigned fault;", "static unsigned fault,blocked;")
             code = code.replace("if (pi_status) pi_status=0;",
