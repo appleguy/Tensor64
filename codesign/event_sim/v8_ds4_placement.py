@@ -15,6 +15,8 @@ SCRATCH = 32 * MIB
 GUARD = SECTOR
 RAM_STRIDE = 73856
 RAM_GUARD = 64
+ROW_SHIFT = 11
+TBLQ_PI_SLOWDOWN = 0.592 / 0.557 - 1
 
 
 def cart_offset(relative):
@@ -42,6 +44,29 @@ def file_slices(request):
                      pi_offset=start - offset, pi_bytes=length)]
     return [dict(file_sector=start // SECTOR, sectors=(start % SECTOR + size + SECTOR - 1) // SECTOR,
                  pi_offset=start % SECTOR, pi_bytes=size) for start, size in ranges]
+
+
+def sdram_range(offset, n):
+    """Image C physical bank/row identifier, separate from allocation pages."""
+    last = offset + n - 1
+    return dict(first_page=offset // PAGE, last_page=last // PAGE,
+                first_bank_row=offset >> ROW_SHIFT, last_bank_row=last >> ROW_SHIFT)
+
+
+def row_transitions(requests):
+    """Count stream-order changes; concurrency and refresh may change actual activations."""
+    counts = defaultdict(lambda: dict(sd=0, pi=0))
+    last = {}
+    for request in requests:
+        for span in request["spans"]:
+            for rail in ("sd", "pi"):
+                tags = span[rail + "_sdram"]
+                if tags is None:
+                    continue
+                first, end = tags["first_bank_row"], tags["last_bank_row"]
+                counts[request["phase"]][rail] += end - first + int(rail in last and first != last[rail])
+                last[rail] = end
+    return dict(counts)
 
 
 def build(schedule, *, policy, allowed, excluded):
@@ -112,6 +137,8 @@ def build(schedule, *, policy, allowed, excluded):
             offset = part["file_sector"] * SECTOR - extent["offset"]
             part["cart_offset"] = cursor if scratch_slot is not None else base + offset
             part["pi_address"] = CART_BASE + part["cart_offset"] + part["pi_offset"]
+            part["sd_sdram"] = None if hit else sdram_range(part["cart_offset"], part["sectors"] * SECTOR)
+            part["pi_sdram"] = sdram_range(part["cart_offset"] + part["pi_offset"], part["pi_bytes"])
             part["ram_offset"] = ram_offset
             ram_offset += part["pi_bytes"]
             cursor += part["sectors"] * SECTOR
@@ -201,12 +228,16 @@ def media_prices(traffic):
                              ("historical_list_sensitivity", 10381000))}
 
 
-def independent_schedule(requests, sd_rate):
+def independent_schedule(requests, sd_rate, *, row_cost_s=0, disjoint_slowdown=0, details=False):
     """Price posted SD with PI-idle issue/poll and immediate consumer release."""
     events = {}
     ends = {}
     pi_starts = []
     pi_ends = []
+    sd_end = sd_start = 0
+    sd_ranges = []
+    contention = defaultdict(lambda: dict(disjoint_pi_ops=0, sd_pi_overlap_s=0.0, extra_pi_service_s=0.0))
+    per_transfer_last = {}
 
     def pi_idle(time):
         index = bisect_right(pi_starts, time) - 1
@@ -214,13 +245,43 @@ def independent_schedule(requests, sd_rate):
             return pi_ends[index]
         return time
 
+    def cost(row, rail):
+        switches = 0
+        for span in row["spans"]:
+            tags = span[rail + "_sdram"]
+            if tags is None:
+                continue
+            first, last = tags["first_bank_row"], tags["last_bank_row"]
+            switches += last - first + int(rail in per_transfer_last and first != per_transfer_last[rail])
+            per_transfer_last[rail] = last
+        return switches * row_cost_s
+
     for row in requests:
         op = row["op_id"]
         if row["sd_bytes"]:
             start = pi_idle(max(events.get(dep, 0) for dep in row["sd_issue_after"]))
-            events[op + ".sd_ready"] = pi_idle(start + row["sd_bytes"] / sd_rate)
+            sd_start = start
+            sd_end = start + row["sd_bytes"] / sd_rate + cost(row, "sd")
+            sd_ranges = [(p["cart_offset"], p["cart_offset"] + p["sectors"] * SECTOR)
+                         for p in row["spans"]]
+            events[op + ".sd_ready"] = pi_idle(sd_end)
         start = max(events.get(dep, 0) for dep in row["pi_issue_after"])
-        done = start + row["pi_bytes"] * 27498 / 28416 / 46875000
+        service = row["pi_bytes"] * 27498 / 28416 / 46875000 + cost(row, "pi")
+        overlap_start = max(start, sd_start)
+        if details and overlap_start < min(sd_end, start + service):
+            pi_ranges = [(p["cart_offset"] + p["pi_offset"],
+                          p["cart_offset"] + p["pi_offset"] + p["pi_bytes"]) for p in row["spans"]]
+            if all(a >= d or b <= c for a, b in pi_ranges for c, d in sd_ranges):
+                # Only the work inside the overlapping interval runs slower.
+                remaining = service - (overlap_start - start)
+                overlap_work = min(remaining, (sd_end - overlap_start) / (1 + disjoint_slowdown))
+                extra = overlap_work * disjoint_slowdown
+                stats = contention[row["phase"]]
+                stats["disjoint_pi_ops"] += 1
+                stats["sd_pi_overlap_s"] += overlap_work + extra
+                stats["extra_pi_service_s"] += extra
+                service += extra
+        done = start + service
         pi_starts.append(start)
         pi_ends.append(done)
         events[op + ".pi_join"] = done
@@ -231,6 +292,8 @@ def independent_schedule(requests, sd_rate):
     for phase, end in ends.items():
         durations[phase] = end - previous
         previous = end
+    if details:
+        return dict(wall_s=durations, contention=dict(contention))
     return durations
 
 
@@ -253,11 +316,19 @@ def main():
                             capacity=RAM_STRIDE - 2 * RAM_GUARD) for i in range(2)],
                   transport=dict(backend="mode6-pwd0", serialized_default=True,
                                  independent_requires="verified disjoint SD and PI service"),
+                  image_c_sdram=dict(bank_row_bits=[25, 11], allocation_page_bytes=PAGE,
+                                     stream_transitions=row_transitions(result["requests"]),
+                                     row_transition_cost_status="unmeasured sensitivity",
+                                     disjoint_pi_slowdown_sensitivity=TBLQ_PI_SLOWDOWN),
                   two_page_traffic=baseline,
                   rates=dict(candidate=media_prices(result["traffic"]), two_page=media_prices(baseline)),
                   independent_zero_consumer_s={
                       "isolated_SD_sensitivity": independent_schedule(result["requests"], 19935000),
                       "historical_list_sensitivity": independent_schedule(result["requests"], 10381000),
+                      "tblq_disjoint_PI_sensitivity": independent_schedule(
+                          result["requests"], 19935000, disjoint_slowdown=TBLQ_PI_SLOWDOWN, details=True),
+                      "one_us_per_stream_row_transition_sensitivity": independent_schedule(
+                          result["requests"], 19935000, row_cost_s=1e-6),
                   })
     if args.linked:
         base, order = (json.loads(path.read_text()) for path in args.linked)
