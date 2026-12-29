@@ -13,7 +13,7 @@ planned:
 check-plan:
 	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) --check
 replan:
-	$(PYTHON) -B "$(T64_DEV)" --produce "$(T64_SEARCH)" --plan-out "$(T64_PLAN_OUT)" $(if $(T64_LINK),--link "$(T64_LINK)") $(if $(T64_RING_ISSUE),--ring-issue "$(T64_RING_ISSUE)") $(if $(T64_Q4S),--q4s-backing "$(T64_Q4S)") --check
+	$(PYTHON) -B "$(T64_DEV)" --produce "$(T64_SEARCH)" --plan-out "$(T64_PLAN_OUT)" $(if $(T64_LINK),--link "$(T64_LINK)") $(if $(T64_RING_ISSUE),--ring-issue "$(T64_RING_ISSUE)") $(if $(T64_Q4S),--q4s-backing "$(T64_Q4S)") $(if $(T64_SD_PROFILE),--sd-profile "$(T64_SD_PROFILE)") --check
 scout-plan:
 	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) --scout "$(T64_LINK)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
 solve-link:

@@ -183,6 +183,7 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     if inputs.description!=doc or inputs.landing_count!=2:
         raise ValueError("requires the mixed two-landing model and matching catalog")
     out.mkdir(parents=True,exist_ok=True)
+    files["session-plan"] = session.select_receive(files["session-plan"],doc,out,opts.get("sd_profile"))
     files["imem-plan"],program_mask,q4s = _q4s_plan(files["imem-plan"],opts,out)
     program = imem.load(files["imem-plan"],doc)
     if (program.q4s_backing,program.q4s_zhash)!=(q4s["q4s_backing"],q4s["q4s_zhash"]):
@@ -265,7 +266,9 @@ def produce(*, inputs, link, timed, lane, score, out, options):
                    relink=tuple(layout[1])!=nm["hp_second"],position=position)
     # Occupancy is unknown before prefill. Keep capacity sensitivity separate.
     details.update(placement_rule=rule,expert_split=enabled,ring_issue=opts.get("ring_issue","auto"),**expert)
-    details.update(q4s, q4s_price_basis="q")
+    details.update(q4s, q4s_price_basis="q",
+                   sd_profile=read(files["session-plan"])["selected"].get("sd_receive","ordinary"),
+                   sd_price_basis="ordinary")
     return {k:v.resolve() for k,v in files.items()},details
 
 

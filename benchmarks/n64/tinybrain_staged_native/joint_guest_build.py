@@ -461,6 +461,8 @@ def main(*, source_passes=(), link_checks=()):
             def adapt(unit, data):
                 return session.apply(unit, base_session(unit, data), lifecycle)
             target += "_session"
+            if lifecycle.get("sd_receive") == session.FAST_SD:
+                target += "_phase4"
         if args.mixed_issue_plan and token_plan.memory is not None:
             import joint_decision_v8 as decision
             base_decision = adapt

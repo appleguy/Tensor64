@@ -15,7 +15,19 @@ extern void *tbmd_packet(void);
 
 enum {
     V8R_RING=0x1fff0800u, V8R_TAIL=0x1fff0054u, V8R_BASE=0x12000800u,
-    V8R_STEP=0x8000u, V8R_SIZE=0x7000u, V8R_ON=0x80000000u, V8R_BUSY=0x8000u
+    V8R_STEP=0x8000u, V8R_SIZE=0x7000u, V8R_ON=0x80000000u, V8R_BUSY=0x8000u,
+#if defined(V8C_ROLL_STEP5R2_PHASE4) && V8C_ROLL_STEP5R2_PHASE4
+#ifndef V8C_ROLL_PLANNED
+#error "step5r2 phase 4 requires a planned rolling session"
+#endif
+    /* Volatile LIST selection. Check the rate echo before the first TAIL
+     * and at every prefix, including the exact drain before OFF. */
+    V8R_START=0x5d415353u, V8R_ECHO=0x80400000u,
+    V8R_LIVE=V8R_ON|V8R_BUSY|0x0fc00000u, V8R_OFF_MASK=0xffc08000u
+#else
+    V8R_START=0x5353u, V8R_ECHO=V8R_ON,
+    V8R_LIVE=V8R_ON|V8R_BUSY, V8R_OFF_MASK=0xf0008000u
+#endif
 };
 _Static_assert(V8C_MAX==128 && V8R_BASE-4>V8C_CART &&
     V8R_BASE+V8R_STEP+V8R_SIZE+4<V8C_CART+65536 &&
@@ -141,7 +153,7 @@ static inline void v8c_roll_begin(struct v8_image_c *c)
     v8c_roll.grant[1]=(struct v8c_roll_grant){b,nb,0};
 #endif
     v8c_roll_check(c);
-    if (v8c_peek(c,V8C_MODE)>>16!=0x5b00 || (v8c_peek(c,V8C_LIST)&(V8R_ON|V8R_BUSY)))
+    if (v8c_peek(c,V8C_MODE)>>16!=0x5b00 || (v8c_peek(c,V8C_LIST)&V8R_LIVE))
         v8c_retain(c,251);
     for (unsigned i=0;i<4;i++) {
         uint32_t a=v8c_roll_source(i);
@@ -153,8 +165,8 @@ static inline void v8c_roll_begin(struct v8_image_c *c)
 #ifdef V8C_ROLL_SESSION
     v8c_roll.refreshed=start;
 #endif
-    v8c_poke(c,V8C_LIST,0x5353);
-    if (v8c_peek(c,V8C_LIST)!=V8R_ON || c->epoch!=sc64aux_pi_reset_count())
+    v8c_poke(c,V8C_LIST,V8R_START);
+    if (v8c_peek(c,V8C_LIST)!=V8R_ECHO || c->epoch!=sc64aux_pi_reset_count())
         v8c_retain(c,251);
     v8c_roll.setup=v8c_clock()-start;
     c->select_ticks+=v8c_roll.setup;
@@ -169,11 +181,11 @@ static inline void v8c_roll_observe(struct v8_image_c *c,uint32_t need,bool drai
         uint32_t raw=v8c_peek(c,V8C_LIST);
         uint32_t head=v8c_roll.head+(((raw>>16)-v8c_roll.head)&63u);
         /* LIST[27:24] is the live sequencer state, not an error. */
-        if ((raw&~0x0f3f8000u)!=(V8R_ON|tail) || head>v8c_roll.posted ||
+        if ((raw&~0x0f3f8000u)!=(V8R_ECHO|tail) || head>v8c_roll.posted ||
             sc64aux_pi_reset_count()!=v8c_roll.epoch || v8c_clock()-start>TICKS_FROM_MS(1000))
             v8c_retain(c,252);
         v8c_roll.head=head;
-        if (drain ? raw==(V8R_ON|(tail<<16)|tail) : head>=need) return;
+        if (drain ? raw==(V8R_ECHO|(tail<<16)|tail) : head>=need) return;
     }
 }
 
@@ -507,12 +519,12 @@ static inline void v8c_roll_finish(struct v8_image_c *c)
     if (v8c_roll.joined!=v8c_roll.posted) v8c_retain(c,257);
     v8c_roll_observe(c,v8c_roll.posted,true);
     v8c_poke(c,V8C_LIST,0);
-    while (v8c_peek(c,V8C_LIST)&(V8R_ON|V8R_BUSY))
+    while (v8c_peek(c,V8C_LIST)&V8R_LIVE)
         if (v8c_clock()-t>TICKS_FROM_MS(1500)) v8c_retain(c,257);
     uint32_t off=v8c_clock();
     while (v8c_clock()-off<TICKS_FROM_MS(5)) {}
     v8c_roll.settle=v8c_clock()-off;
-    if (v8c_peek(c,V8C_LIST)&0xf0008000u) v8c_retain(c,257);
+    if (v8c_peek(c,V8C_LIST)&V8R_OFF_MASK) v8c_retain(c,257);
     v8c_poke(c,V8C_MODE,0x53430000);
     if (v8c_peek(c,V8C_MODE)>>16!=0x5b00 || c->epoch!=sc64aux_pi_reset_count())
         v8c_retain(c,257);

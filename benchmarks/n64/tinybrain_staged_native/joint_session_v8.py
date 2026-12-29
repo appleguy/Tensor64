@@ -7,13 +7,36 @@ from resident_frequency_build import edit
 HERE = Path(__file__).resolve().parent
 
 
+FAST_SD = "step5r2-phase4"
+
+
+def select_receive(path, description, out, profile):
+    """Apply a transport choice to an already supported session."""
+    current = load(path, description)
+    if profile is None or profile == current.get("sd_receive", "ordinary"):
+        return path
+    if current["lifetime"] != "handback" or profile not in ("ordinary", FAST_SD):
+        raise ValueError("invalid receive clock for this session")
+    document = json.loads(path.read_text())
+    if profile == "ordinary":
+        document["selected"].pop("sd_receive", None)
+    else:
+        document["selected"]["sd_receive"] = profile
+    new = out / "selected-session.json"
+    with new.open("x") as stream:
+        json.dump(document, stream, indent=2)
+    load(new, description)
+    return new
+
+
 def load(path, description):
     doc = json.loads(path.read_text())
     if doc.get("schema") != "tick-session-v1" or doc.get("image") != description["image"]:
         raise ValueError("session capability does not match the deployed image")
     common = dict(bypass="rolling", credits=4, hint=False, switch="drained")
     batch = dict(common, lifetime="batch", ordinary="direct")
-    if (doc["selected"] not in (batch,dict(common, lifetime="handback", ordinary="singleton")) or
+    long_session = dict(common, lifetime="handback", ordinary="singleton")
+    if (doc["selected"] not in (batch, long_session, dict(long_session, sd_receive=FAST_SD)) or
         doc["control"] != batch):
         raise ValueError("unsupported LIST lifecycle envelope")
     return doc["selected"]
@@ -27,6 +50,10 @@ def apply(unit, data, policy):
     if ("static inline void v8c_roll_serial_begin(" not in data or
         "static inline void v8c_roll_boundary(" not in data):
         raise ValueError("long LIST requires the checked FPGA session controller headers")
+    if policy.get("sd_receive") == FAST_SD:
+        if "V8R_START=0x5d415353u" not in data:
+            raise ValueError("controller lacks step5r2 rate selection")
+        data = "#define V8C_ROLL_STEP5R2_PHASE4 1\n" + data
     data = "#define V8C_ROLL_SESSION 1\n"+data
     # hp_abort checks the detached PI ticket before ordinary source resolution.
     data = edit(data, "    if (v8c_roll.owner) v8c_retain(c,232);\n    v8c_ahead_expect(c,lba,sectors);",
