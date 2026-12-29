@@ -28,6 +28,7 @@ T1_MIX = {
     "t1-span2048-13312": ("layer", "compass", 13312, "t1.mix.span2048"),
     "t1-span2048-13824": ("layer", "compass", 13824, "t1.mix.span2048"),
     "t1-span2048-14336": ("layer", "compass", 14336, "t1.mix.span2048"),
+    "t1-span2048-14848": ("layer", "compass", 14848, "t1.mix.span2048"),
     "t1-taper2048-13824": ("layer", "compass", 13824, "t1.mix.taper2048"),
     "t1-span128-12800": ("layer", "compass", 12800, "t1.mix.span128"),
     "t1-dose8-12800": ("layer", "wiki8", 12800, "t1.mix.dose8"),
