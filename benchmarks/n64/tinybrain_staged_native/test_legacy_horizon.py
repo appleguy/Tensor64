@@ -19,6 +19,13 @@ def compare(checker, timed, link, lane):
         print(price, report)
         case = unittest.TestCase()
         case.assertEqual(report["transfers"], 16)
+        # project_matrix drains on exit. K shares Q's prepared inputs but
+        # cannot reuse its loaded RSP image or its constants after the drain.
+        for stage, (wave, schedule, detail) in zip(stages, result.waves, strict=True):
+            transfers = stage.precision.trace(wave, schedule, detail)
+            uploads = [(a.address, a.size) for a in transfers
+                       if a.op == "SP" and a.size in (512, 16)]
+            case.assertEqual(uploads, [(nm["code"][0], 512), (nm["q4_constants"][0], 16)])
         z, plan = resident_inputs(*args)
         def reject(refusal, data):
             with case.assertRaisesRegex(AssertionError, refusal):

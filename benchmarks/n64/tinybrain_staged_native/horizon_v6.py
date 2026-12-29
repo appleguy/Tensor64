@@ -38,7 +38,10 @@ def attention_stages(timed,lane,nm,*,offsets=(0,704,1792),dirty=0):
     assert all(r.band.role=="k" for r in k.requests)
     qbase=nm["tile"][0]+2*768*4
     kbase=qbase+768*4
-    ktrace=pv.activity(nm,sample,cfg["maintenance"],output=kbase,upload=False)
+    # Q and K reuse the input, but project_matrix ends with tb_pk_drain.
+    # First-band pricing already includes the load. Replay its memory
+    # accesses inside that interval without adding another service charge.
+    ktrace=pv.activity(nm,sample,cfg["maintenance"],output=kbase,upload=True)
     stages=(Stage(q,tuple(homes),(prog,),spec,
                   (Hold("q",qbase,kbase,("attention",)),)),
             Stage(k,tuple(homes),(replace(prog,uses=((),)*len(k.requests)),),replace(spec,trace=ktrace),
