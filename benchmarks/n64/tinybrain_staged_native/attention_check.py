@@ -3,6 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 import sys,json
 import attention_v8 as a
+from description_v8 import PACKED_HASH
 from head_pi_tick import validate_ranges
 
 def link(nm):
@@ -56,7 +57,7 @@ def replay(timed,lane,ram):
     proxy=a.project_ticks(timed)
     header=(lane/"attention_actions.inc").read_text()
     assert a.source(ms,phases[2],ram,proxy)==header
-    out=dict(landings=ram,cart=[ms[0][0][1],0x12d94800],image=a.PACKED_HASH,
+    out=dict(landings=ram,cart=[ms[0][0][1],0x12d94800],image=PACKED_HASH,
              prefill=phases[1]["operators"]["attention"],project_ticks={str(k):v for k,v in proxy.items()},
              matrices=[],decisions=[])
     for phase in phases[2:]:

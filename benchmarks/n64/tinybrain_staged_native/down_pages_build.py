@@ -9,6 +9,15 @@ from joint_clock import ordinary_clock
 from resident_frequency_build import edit
 
 ARMS = {"control":("TBDP","control"), "early":("TBDE","early")}
+CACHE = {"range":("TBDK",1), "index":("TBDX",2)}
+
+
+def timed_cache(data, arm):
+    """Only applied to an early gate/up + early down guest."""
+    from joint_cache_build import cache_hooks
+    tag,mode=CACHE[arm]
+    data=edit(data,"tinybrain_down_pages_early","tinybrain_down_cache_"+arm)
+    return cache_hooks(data.replace("TBDE",tag).replace("tbde29",tag.lower()+"29"),mode)
 
 
 def native(data,arm,shape):
@@ -67,8 +76,11 @@ const void *jv_down(unsigned layer,""".replace("JDP_MODE",str(int(arm=="early"))
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     guest.options(parser)
+    parser.add_argument("--down-cache",choices=CACHE)
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
+    if args.down_cache and args.pages_arm!="early":
+        parser.error("cache comparison requires early down")
     if (args.output.parent!=Path(guest.head.down.ahead.BASE) or args.head_grants!=2
             or not args.placement or args.attention_arm!="early" or not args.timed_pages
             or not args.pages_arm or args.model_bounds):
@@ -83,10 +95,13 @@ def main():
         data=attention.apply(unit,guest.variant(unit,data,**cfg),att,"early")
         if unit.name!="native.c":
             return data
-        return native(pages.apply(unit,data,acts,controller,shape,"early"),args.pages_arm,shape)
+        data=native(pages.apply(unit,data,acts,controller,shape,"early"),args.pages_arm,shape)
+        return timed_cache(data,args.down_cache) if args.down_cache else data
 
     b=guest.build
     b.NAME,b.MAC="tinybrain_down_pages_"+args.pages_arm,str(args.output)
+    if args.down_cache:
+        b.NAME="tinybrain_down_cache_"+args.down_cache
     b.build(mixed=True,adapt=adapt)
     nm=b.remote("cat",f"build/{b.NAME}.nm",directory=args.output,capture=True)
     print("down page landings", attention.verify_link(nm,args.attention_witness))
