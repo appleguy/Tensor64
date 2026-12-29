@@ -1,0 +1,120 @@
+"""TBLS ordinary multi-slot receipts. Stream after the TBRQ decoder."""
+import re
+
+try:
+    from tinybrain_staged_resident_attention_log import validate as attention
+except ModuleNotFoundError:
+    from pathlib import Path
+    from runpy import run_path
+    attention = run_path(str(Path(__file__).with_name("resident_attention_receipt.py")))["validate"]
+
+
+HALF = (0, 3, 6, 9, 10, 11)
+LAYERS, EMPTY = 12, 24
+QUOTAS = (3, 3, 3, 3, 2, 2, 3, 2, 2, 3, 3, 3)
+FIELDS = ("fills", "hits", "bypass", "fill_bytes", "hit_bytes", "bypass_bytes")
+EXP = re.compile(r"TBLS,EXP,i=([0-4])" + "".join(f",{key}=([0-9]+)" for key in FIELDS))
+WAVE = re.compile(
+    r"TBLS,WAVE,i=([1-4]),l=([0-9]+),q=([0-4]),prior=([0-9a-o]{4}),"
+    r"next=([0-9a-o]{4}),fan=([0-9a-n]{24})")
+
+
+def decode_wave(line, phase, layer, prior):
+    m = WAVE.fullmatch(line)
+    if not m or (int(m[1]), int(m[2])) != (phase, layer):
+        raise ValueError("TBLS malformed or out-of-order WAVE")
+    q = int(m[3])
+    old, new, fan = ([int(c, 36) for c in field] for field in m.groups()[3:])
+    if old != prior or q != QUOTAS[layer] or new[q:] != [EMPTY]*(4-q):
+        raise ValueError("TBLS stale carry, slot count or padding")
+    positions = 23 if phase == 1 and layer < 11 else 1
+    if max(fan) > positions or sum(fan) != positions * 4:
+        raise ValueError("TBLS invalid fanout")
+    # Retain every demanded prior in place, then assign missing experts in
+    # descending fanout, low-ID tie order to vacant slots in ascending order.
+    demand = {e for e, n in enumerate(fan) if n}
+    carried = demand.intersection(old)
+    missing = sorted(demand - carried, key=lambda e: (-fan[e], e))
+    expected = old[:]
+    vacant = (j for j in range(q) if old[j] not in carried)
+    for j, e in zip(vacant, missing):
+        expected[j] = e
+    if new != expected:
+        raise ValueError("TBLS next slots disagree with demand and carry")
+    used = sum(1 << e for e in demand)
+    pin = sum(1 << e for e in new if e != EMPTY)
+    hit = sum(1 << e for e in carried)
+    fill = (used & pin) & ~hit
+    return dict(phase=phase, layer=layer, quota=q, prior=old, next=new, fanout=fan,
+                pin=pin, used=used, hit=hit, fill=fill, bypass=used & ~pin)
+
+
+def _reconcile(p, counters, waves):
+    expected = dict.fromkeys(FIELDS, 0)
+    d4 = d6 = 0
+    for w in waves:
+        n = w["used"].bit_count()
+        if w["layer"] in HALF:
+            d6 += 12*n
+            size = 784384
+        else:
+            d4 += 12*n
+            size = 686080
+        for mask, count in (("fill", "fills"), ("hit", "hits"), ("bypass", "bypass")):
+            experts = w[mask].bit_count()
+            expected[count] += 28*experts
+            expected[mask + "_bytes"] += size*experts
+    if (expected != counters or (d4, d6) != (p["projection"]["d4"], p["projection"]["d6"])
+            or sum(expected[k] for k in FIELDS[:3]) != 28*p["mix"]["batches"]):
+        raise ValueError("TBLS slot traffic disagrees with EXP or projection work")
+    p["resident_expert"] = dict(counters)
+    for key in ("pin", "used", "hit", "fill"):
+        p["resident_expert"][key] = [w[key] for w in waves]
+    p["sd_calls"] -= counters["hits"]
+    p["sd_bytes"] -= counters["hit_bytes"]
+
+
+def validate(lines, *, physical=True):
+    if isinstance(lines, str):
+        lines = lines.splitlines()
+    rows = [s.strip() for s in lines if s.startswith(("TBLS,", "TBRQ,", "TBRX,", "TBRF,", "TBLJ,"))]
+    if (not physical or not rows or not rows[0].startswith("TBLS,MEDIA,build=tbls28,")
+            or any(not row.startswith("TBLS,") for row in rows)):
+        raise ValueError("TBLS requires the physical slots guest")
+    first = next((j for j, row in enumerate(rows) if row.startswith("TBLS,WAVE,")), -1)
+    end = len(rows) - 3
+    if (not 0 < first < end or not rows[first-1].startswith("TBLS,LAND,")
+            or not rows[end].startswith("TBLS,IDS,")):
+        raise ValueError("TBLS requires WAVE rows between final LAND and IDS")
+    phases, base = [], []
+    for j, row in enumerate(rows[:first]):
+        if row.startswith("TBLS,EXP,"):
+            m = EXP.fullmatch(row)
+            i = len(phases)
+            if not m or int(m[1]) != i or not rows[j-1].startswith(f"TBLS,QKV,i={i},"):
+                raise ValueError("TBLS malformed or misplaced EXP")
+            phases.append(dict(zip(FIELDS, map(int, m.groups()[1:]))))
+        else:
+            base.append("TBRQ," + row[5:])
+    base.extend("TBRQ," + row[5:] for row in rows[end:])
+    base[0] = base[0].replace("build=tbls28,", "build=tbrq28,", 1)
+    result = attention(base, extra_hits=sum(x["hits"] for x in phases))
+    if len(phases) != len(result["phases"]) or end-first != LAYERS*(len(phases)-1):
+        raise ValueError("TBLS incomplete EXP or WAVE rows")
+    waves = []
+    for i, (p, x) in enumerate(zip(result["phases"], phases)):
+        current = []
+        if i:
+            for layer in range(LAYERS):
+                prior = waves[-LAYERS]["next"] if i > 1 else [EMPTY]*4
+                w = decode_wave(rows[first + len(waves)], i, layer, prior)
+                current.append(w)
+                waves.append(w)
+        _reconcile(p, x, current)
+    result["waves"] = waves
+    result["media"]["build"] = "tbls28"
+    result["terminal"] = rows[-1]
+    return result
+
+
+# Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79
