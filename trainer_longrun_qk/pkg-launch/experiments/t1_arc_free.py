@@ -85,6 +85,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--step", type=int, choices=[6144, 8192, 12288], required=True)
     cli.add_argument("--fanout", type=int, choices=(2, 3, 4), default=4)
+    cli.add_argument("--profile", choices=("early4", "late4"))
     study = cli.add_mutually_exclusive_group()
     study.add_argument("--support", action="store_true")
     study.add_argument("--compact", action="store_true")
@@ -103,6 +104,8 @@ def main():
     mode.add_argument("--output", type=Path)
     mode.add_argument("--preflight", action="store_true")
     args = cli.parse_args()
+    if args.profile and (args.fanout != 3 or args.fit != "short"):
+        cli.error("Layer profiles use the mean-three hard short recipe")
     if args.fanout != 4 and (args.step != 12288 or args.fit not in ("short", "short-kd")):
         cli.error("Reduced fanout uses the 12288 short fits")
     if args.compact and None in (args.codec, args.ggml, args.broad, args.base):
@@ -139,8 +142,13 @@ def main():
     model.load_state_dict(state["model"], strict=True)
     if args.fanout != 4:
         model.config.num_experts_per_tok = model.num_experts_per_tok = args.fanout
-        for layer in model.model.layers:
-            layer.mlp.gate.top_k = layer.mlp.top_k = args.fanout
+        widths = [args.fanout] * 12
+        if args.profile:
+            widths = [4] * 6 + [2] * 6
+            if args.profile == "late4":
+                widths.reverse()
+        for layer, width in zip(model.model.layers, widths, strict=True):
+            layer.mlp.gate.top_k = layer.mlp.top_k = width
     assert model.lm_head.weight is model.model.embed_tokens.weight
     if args.fit:
         adapt(args, state, model, tok, native, device)
@@ -154,14 +162,17 @@ class ResponseModel(torch.nn.Module):
     def __init__(self, model):
         super().__init__()
         self.model = model
+        self.widths = [layer.mlp.gate.top_k for layer in model.model.layers]
 
     def forward(self, x):
         out = self.model(x, use_cache=False, output_router_logits=True)
         probs = torch.stack(out.router_logits).reshape(12, -1, 24).float().softmax(-1)
         mask = x.reshape(1, -1, 1).ne(0).float()
         mask = mask / mask.sum()
-        selected = probs.topk(self.model.config.num_experts_per_tok, dim=-1).indices
-        counts = torch.zeros_like(probs).scatter_(-1, selected, 1.)
+        # Match each actual gate, including when the cut falls on tied logits.
+        counts = torch.zeros_like(probs)
+        for i, width in enumerate(self.widths):
+            counts[i].scatter_(-1, probs[i].topk(width, dim=-1).indices, 1.)
         balance = ((counts * mask).sum(1) * (probs * mask).sum(1)).sum(-1).mean() * 24
         return out.logits, balance, None
 
@@ -288,6 +299,12 @@ def adapt(args, state, model, tok, native, device):
         if baseline["parent"] != parent or baseline["adaptation"] != json.loads(json.dumps(dict(recipe, arm="short"))):
             raise ValueError("Parent or update recipe differs from 1330")
         recipe["fanout"] = args.fanout
+        if args.profile:
+            reference = args.checkpoint.parent.parent / "t1-12288-short-k3-20261229/result.json"
+            fixed = json.loads(reference.read_bytes())
+            if fixed["parent"] != parent or fixed["adaptation"] != json.loads(json.dumps(recipe)):
+                raise ValueError("The reference must match 1362 before redistributing its experts")
+            recipe.update(profile=args.profile, layer_fanout=[l.mlp.gate.top_k for l in model.model.layers])
     print(recipe, flush=True)
     net = ResponseModel(model)
     kd = args.fit in ("short-kd", "uniform-kd")
