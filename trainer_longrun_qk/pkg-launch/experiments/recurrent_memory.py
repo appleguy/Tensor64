@@ -1,4 +1,4 @@
-"""Matched 1191 body continuations with 24 expert visits and one optional PKM read."""
+"""Matched 1191 body continuations with 24 expert visits and optional shared PKM."""
 import argparse
 from dataclasses import asdict
 from functools import partial
@@ -81,11 +81,22 @@ def panels(pilot, net, held, top, *, reply, widths):
             hook.remove()
     if bank is not None:
         hits = torch.bincount(torch.cat(rows), minlength=bank.values.num_embeddings)
-        picks = record["targets"] * bank.heads * bank.picks
+        sites = tuple(site for site in ("early", "late") if site in net.pkm_sites)
+        picks_per_site = record["targets"] * bank.heads * bank.picks
+        picks = picks_per_site * len(sites)
         if hits.sum().item() != picks:
             raise ValueError("Missing bank reads")
         record["pkm"] = dict(picks=picks, unique=hits.count_nonzero().item(),
                              rows=hits.numel(), max_hits=hits.max().item())
+        if len(sites) == 2:
+            per_site = {}
+            for index, site in enumerate(sites):
+                site_hits = torch.bincount(torch.cat(rows[index::len(sites)]), minlength=hits.numel())
+                if site_hits.sum().item() != picks_per_site:
+                    raise ValueError(f"Wrong bank reads at {site}")
+                per_site[site] = dict(picks=picks_per_site, unique=site_hits.count_nonzero().item(),
+                                      max_hits=site_hits.max().item())
+            record["pkm"]["per_site"] = per_site
         try:
             net.pkm = None
             record["bypass"] = reply.evaluate_profile(pilot, net, held, widths)
@@ -119,7 +130,7 @@ def main():
     for key in ("pair", "model", "pilot", "reply", "batches", "parent", "root"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--arm", choices=("on", "off"), required=True)
-    parser.add_argument("--placement", choices=("early", "late"), default="early")
+    parser.add_argument("--placement", choices=("early", "late", "early+late"), default="early")
     parser.add_argument("--zero-values", action="store_true")
     parser.add_argument("--fast-values", action="store_true")
     parser.add_argument("--preflight", action="store_true")

@@ -49,6 +49,7 @@ def identity_for(state, arm, cfg, fresh, *, zero_only=False, fast_only=False):
             or (zero_only and (identity.get("value_init") != "zero" or cfg.pkm_placement != "early"))
             or identity.get("value_lr_scale", 1) != (4 if fast_only else 1)
             or (fast_only and (cfg.pkm_placement != "late" or identity.get("value_init") == "zero"))
+            or (cfg.pkm_placement == "early+late" and "value_init" in identity)
             or state["reports"][-1]["step"] != LOCAL_STEP
             or state["reports"][-1]["arm"] != arm):
         raise ValueError(f"Unexpected {arm} checkpoint identity")
@@ -78,10 +79,12 @@ def main():
                            help="Score the early PKM checkpoint with zero-initialized values and its bypass")
     companion.add_argument("--fast-only", action="store_true",
                            help="Score the late PKM checkpoint with 4x value learning rate and its bypass")
+    companion.add_argument("--both-only", action="store_true",
+                           help="Score the shared-bank early+late checkpoint and its bypass")
     parser.add_argument("--preflight", action="store_true",
                         help="Render prompts and validate model/profile shapes without generation")
     args = parser.parse_args()
-    on_only = args.late_only or args.zero_only or args.fast_only
+    on_only = args.late_only or args.zero_only or args.fast_only or args.both_only
     if on_only and args.off is not None:
         parser.error("Companion evaluation uses only --on")
     if not on_only and (args.off is None) != (args.on is None):
@@ -105,7 +108,8 @@ def main():
         raise ValueError("Fresh stream does not extend the frozen parent")
     cfg = ref.Config(**parent_result["configs"]["h12kv4"])
     if on_only:
-        cfg = replace(cfg, pkm_placement="early" if args.zero_only else "late")
+        placement = "early+late" if args.both_only else "early" if args.zero_only else "late"
+        cfg = replace(cfg, pkm_placement=placement)
     checkpoints = {"on": args.on} if on_only else {"off": args.off, "on": args.on}
     states = {}
     if args.on:
