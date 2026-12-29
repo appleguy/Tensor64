@@ -2,6 +2,7 @@
 import re
 import build
 import resident_expert_build
+from resident_frequency_build import by_count
 from resident_build import backend, configure, check_lookup, edit
 from resident_attention_build import extend
 
@@ -41,12 +42,17 @@ def model(attention):
 if __name__=="__main__":
     configure("all")
     check_lookup()
-    for attention in (False,True):
+    for attention,frequency in ((False,False),(True,False),(True,True)):
         image="v8-resident-model-20261228"
         base="/Volumes/NVM/T64-build"
         flags=["-DV8C_ENABLE_PACKED"]+(["-DWITH_QKVO"] if attention else [])
+        data=model(attention)
+        if frequency:
+            flags.append("-DALL_FREQUENCIES")
+            data=by_count(data)
+        print("TBRF" if frequency else "TBRX + TBRQ" if attention else "TBRH",flush=True)
         build.remote("env","TMPDIR="+base,"clang","-std=c11","-fsanitize=address,undefined",
-                     *flags,"-x","c","-","-o",image,directory=base,data=model(attention))
+                     *flags,"-x","c","-","-o",image,directory=base,data=data)
         try:
             build.remote("./"+image,directory=base)
         finally:

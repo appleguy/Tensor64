@@ -19,6 +19,9 @@ static void test_experts(void)
             unsigned groups=pass==1 && l!=11 ? 5 : 4;
             for (unsigned i=0;i<groups;i++) {
                 unsigned e=groups-1-i;
+#ifdef ALL_FREQUENCIES
+                if (pass>1 && l!=11 && e==3) e=4;
+#endif
                 c[i][0].tile=groups==5 && e!=4 ? 3 : 0;
                 c[i][1].tile=1; c[i][2].tile=2;
                 b[i].expert=e;
@@ -28,11 +31,17 @@ static void test_experts(void)
             }
             struct v8x_plan p={b,1,2,l,groups==5 ? 4 : 1,groups};
             assert(rx_plan(&p));
-            assert(rx_chosen[l]==(1u<<quota)-1);
+            unsigned first=0;
+#ifdef ALL_FREQUENCIES
+            if (l!=11) first=1;
+#endif
+            unsigned mask=((1u<<(quota-first))-1)|(first<<4);
+            assert(rx_chosen[l]==mask);
             for (unsigned i=0;i<groups;i++) {
                 unsigned e=b[i].expert;
-                bool selected=e<quota;
-                expected=selected ? rx_base[slots+e] : V8C_CART;
+                bool selected=mask&(1u<<e);
+                unsigned rank=e==4 ? 0 : e+first;
+                expected=selected ? rx_base[slots+rank] : V8C_CART;
                 for (unsigned j=0;j<28;j++) {
                     unsigned role=j<16 ? j%2 : 2;
                     unsigned index=j<16 ? e*8+j/2 : e*12+j-16;
@@ -56,7 +65,7 @@ static void test_experts(void)
     assert(!v8_image_c_begin(&ctx));
     ++rx_guard[29][1];
     assert(v8_image_c_finish(&ctx) && ctx.failure==9);
-    puts("PASS 30 expert slots, final membership over frequency, tie ordering, 840 fills, 2520 hits, bypass, guard");
+    puts("PASS 30 expert slots, eligibility, tie ordering, 840 fills, 2520 hits, bypass, guard");
 }
 
 /* Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.24 */
