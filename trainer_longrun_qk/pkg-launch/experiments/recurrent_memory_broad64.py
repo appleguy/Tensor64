@@ -34,7 +34,7 @@ def scorer_module(path):
     return module
 
 
-def identity_for(state, arm, cfg, fresh, *, zero_only=False):
+def identity_for(state, arm, cfg, fresh, *, zero_only=False, fast_only=False):
     identity = state["identity"]
     if (state["step"] != LOCAL_STEP or identity["pkm"] is not (arm == "on")
             or identity["phrases"] is not False or identity["seed"] != 181219
@@ -47,6 +47,8 @@ def identity_for(state, arm, cfg, fresh, *, zero_only=False):
             or identity["cursor_after_36864"] != fresh["end"]
             or identity["config"] != asdict(cfg)
             or (zero_only and (identity.get("value_init") != "zero" or cfg.pkm_placement != "early"))
+            or identity.get("value_lr_scale", 1) != (4 if fast_only else 1)
+            or (fast_only and (cfg.pkm_placement != "late" or identity.get("value_init") == "zero"))
             or state["reports"][-1]["step"] != LOCAL_STEP
             or state["reports"][-1]["arm"] != arm):
         raise ValueError(f"Unexpected {arm} checkpoint identity")
@@ -74,10 +76,12 @@ def main():
                            help="Score the late PKM checkpoint and its bypass")
     companion.add_argument("--zero-only", action="store_true",
                            help="Score the early PKM checkpoint with zero-initialized values and its bypass")
+    companion.add_argument("--fast-only", action="store_true",
+                           help="Score the late PKM checkpoint with 4x value learning rate and its bypass")
     parser.add_argument("--preflight", action="store_true",
                         help="Render prompts and validate model/profile shapes without generation")
     args = parser.parse_args()
-    on_only = args.late_only or args.zero_only
+    on_only = args.late_only or args.zero_only or args.fast_only
     if on_only and args.off is not None:
         parser.error("Companion evaluation uses only --on")
     if not on_only and (args.off is None) != (args.on is None):
@@ -101,13 +105,14 @@ def main():
         raise ValueError("Fresh stream does not extend the frozen parent")
     cfg = ref.Config(**parent_result["configs"]["h12kv4"])
     if on_only:
-        cfg = replace(cfg, pkm_placement="late" if args.late_only else "early")
+        cfg = replace(cfg, pkm_placement="early" if args.zero_only else "late")
     checkpoints = {"on": args.on} if on_only else {"off": args.off, "on": args.on}
     states = {}
     if args.on:
         for arm, path in checkpoints.items():
             state = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
-            identity = identity_for(state, arm, cfg, fresh, zero_only=args.zero_only)
+            identity = identity_for(state, arm, cfg, fresh, zero_only=args.zero_only,
+                                    fast_only=args.fast_only)
             states[arm] = (identity, state["model"])
         if not on_only and states["on"][0] != dict(states["off"][0], pkm=True):
             raise ValueError("Checkpoint identities differ beyond PKM")
