@@ -143,6 +143,15 @@ class Broad64Test(unittest.TestCase):
             check_lean(child, compact, inputs)
             off = dict(state, arm="haidass", config=dict(state["config"], q_heads=8, kv_heads=8))
             check_lean(child.replace("h12kv4", "haidass"), dict(compact, checkpoint=off), inputs)
+            short_name = child.replace("-qa2-", "-short-")
+            short_compact = dict(compact, **short)
+            check_lean(short_name, short_compact, inputs)
+            check_lean(short_name.replace("h12kv4", "haidass"),
+                       dict(short_compact, checkpoint=dict(off, reply_updates=325)), inputs)
+            with self.assertRaises(ValueError):
+                check_lean(short_name, compact, inputs)
+            with self.assertRaises(ValueError):
+                check_lean(child, short_compact, inputs)
             with self.assertRaises(ValueError):
                 check_lean(child, dict(compact, checkpoint=off), inputs)
             with self.assertRaises(ValueError):

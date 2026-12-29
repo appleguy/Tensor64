@@ -42,7 +42,8 @@ LEAN_COMPACT = {f"{name}-{suffix}": (name, kind)
                 for name in (*LEAN_LONG, *LEAN_LATE) if name in LEAN_LATE or name.startswith("lean-flux-")
                 for kind, suffix in T1_COMPACT.items()}
 LEAN_COMPACT.update({f"{name}-{suffix}": (name, kind)
-                     for name in ("lean-flux-h12kv4-16384-qa2", "lean-flux-haidass-16384-qa2")
+                     for name, parent in LEAN_REPLY.items()
+                     if parent in LEAN_LONG and parent.startswith("lean-flux-")
                      for kind, suffix in T1_COMPACT.items()})
 LEAN_ARMS.update({name: LEAN_ARMS[base] for name, (base, _) in LEAN_COMPACT.items()})
 HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
@@ -185,7 +186,7 @@ def check_lean(name, data, inputs):
     step = 32768 if base in LEAN_LATE else 16384 if base in LEAN_LONG else 4096
     arm = "off" if (step, host, layout) == (16384, "flux", "haidass") else layout
     # The compact QA2 writer labels the 1135 off child by layout.
-    if variant == "lean-flux-haidass-16384-qa2" and kind is not None:
+    if variant in LEAN_REPLY and base == "lean-flux-haidass-16384" and kind is not None:
         arm = "haidass"
     if kind is not None:
         if (data.get("compact_body") != "q4_K" or data.get("compact_tied") != kind
