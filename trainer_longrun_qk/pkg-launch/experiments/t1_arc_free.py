@@ -16,6 +16,7 @@ CODEC = "e2be5ae6c488bf77acd68ab2444f4aec21b8ea840e602a7fdd9346b4d44b0ef0"
 ENGLISH = "20023721c86a59dcc33e77d13346f504af9ac5f00b830a569c630709fd9f759f"
 TRAINER = "721592e2212baf3d7baf585849b6866ccf33569920bab5b1a7503d0b2c8b5949"
 QA2 = "daed17fa507f2d51a5e22896d3a863991f2f6a45fecf63504115f0aa7c5bf4c4"
+OPEN_THINK = "5ebef64e171704c81d2de9f1b8014fb3c807ace345ef0820e1f522ce2f4b8d9f"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
 CONTROL = {
     6144: "5c59810d6edd3bfacb76a93ebbefa47bc02050df873586feff4c3e95aae4f69b",
@@ -82,7 +83,8 @@ def main():
     study.add_argument("--support", action="store_true")
     study.add_argument("--compact", action="store_true")
     study.add_argument("--everyday", type=Path, help="Pinned common Everyday96 scorer")
-    study.add_argument("--fit", choices=["short", "full"])
+    study.add_argument("--fit", choices=["short", "full", "ot-short", "ot-base"])
+    cli.add_argument("--init", type=Path)
     study.add_argument("--child", type=Path)
     cli.add_argument("--adapted", type=Path, help="T1 reply checkpoint for Everyday")
     cli.add_argument("--qa", type=Path)
@@ -103,6 +105,8 @@ def main():
         cli.error("Reply comparison uses the 6144 parent")
     if args.fit and not (args.qa and args.trainer):
         cli.error("--fit requires --qa and --trainer")
+    if (args.fit == "ot-short") != bool(args.init):
+        cli.error("--init is required only for ot-short")
     engine = source(args.engine, "v6_throughput", ENGINE)
     native = source(args.native, "native_lm_eval", NATIVE)
     tok = Tokenizer.from_str(checked(args.tokenizer, PYRA).decode())
@@ -147,17 +151,36 @@ def adapt(args, state, model, tok, native, device):
     prompts = ["Question: " + r["question"] + "\nAnswer:" for r in rows]
     ids = [lm.tok_encode(p) for p in prompts]
     trainer = source(args.trainer, "lean_reply", TRAINER)
-    raw = checked(args.qa, QA2)
-    train, recipe = trainer.training_data(tok, raw)
-    if args.fit == "short":
-        # Use complete turns only. Never teach EOS at an artificial cutoff.
-        turns = [trainer.encode_turn(tok, **json.loads(line)) for line in raw.splitlines()]
-        turns = [(p, r) for p, r in turns if len(r) <= 24]
+    ot = args.fit.startswith("ot-")
+    if args.init:
+        initial = load_child(args, state, lm, {}, args.init)
+        assert initial["arm"] == "short"
+    raw = checked(args.qa, OPEN_THINK if ot else QA2)
+    if ot:
+        # Both starts use the identical first chunk. The remaining turns stay unused.
+        lines = raw.splitlines()
+        assert len(lines) == 19437
+        turns = [trainer.encode_turn(tok, **json.loads(line)) for line in lines[:4096]]
+        assert all(len(r) <= 24 for p, r in turns)
         train = trainer.batches(turns)
+        recipe = dict(stream=OPEN_THINK, source_range=[0, len(turns)], batch_size=trainer.BATCH,
+                      seed=trainer.SEED, peak_lr=trainer.PEAK_LR, warmup=16, schedule="cosine-to-10pct",
+                      optimizer="fresh-adamw", betas=[.9, .95], weight_decay=.1, clip=1., balance=.01,
+                      context=128, passes=1, labels="answer-and-eos")
+        if args.init:
+            recipe.update(initial_checkpoint=str(args.init), initial_recipe=initial)
+    else:
+        train, recipe = trainer.training_data(tok, raw)
+        if args.fit == "short":
+            # Use complete turns only. Never teach EOS at an artificial cutoff.
+            turns = [trainer.encode_turn(tok, **json.loads(line)) for line in raw.splitlines()]
+            turns = [(p, r) for p, r in turns if len(r) <= 24]
+            train = trainer.batches(turns)
+    if args.fit != "full":
         recipe.update(turns=len(turns), targets=sum(len(r) for p, r in turns), updates=len(train),
                       router_padding=sum(x.numel() for x, _ in train)
                       - sum(len(p) + len(r) - 1 for p, r in turns))
-    recipe.update(arm=args.fit, max_targets=24 if args.fit == "short" else None,
+    recipe.update(arm=args.fit, max_targets=24 if args.fit != "full" else None,
                   router="per-layer-unpadded", trainer=TRAINER)
     print(recipe, flush=True)
     parent = dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
@@ -250,10 +273,16 @@ def load_child(args, state, lm, report, path):
     arm = recipe["arm"]
     assert child["parent"] == dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
                                    engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
-    assert recipe["stream"] == QA2 and recipe["trainer"] == TRAINER
+    assert recipe["trainer"] == TRAINER
     assert path.parent.name == f"t1-6144-{arm}-20261228"
-    assert (recipe["turns"], recipe["targets"], recipe["updates"]) == {
-        "short": (2596, 34204, 325), "full": (8261, 379141, 1033)}[arm]
+    if arm in ("ot-base", "ot-short"):
+        assert recipe["stream"] == OPEN_THINK and recipe["source_range"] == [0, 4096]
+        assert recipe["turns"] == 4096 and recipe["updates"] == 512
+        assert (recipe.get("initial_recipe", {}).get("arm") == "short") == (arm == "ot-short")
+    else:
+        assert recipe["stream"] == QA2
+        assert (recipe["turns"], recipe["targets"], recipe["updates"]) == {
+            "short": (2596, 34204, 325), "full": (8261, 379141, 1033)}[arm]
     opt = child["optimizer"]["state"]
     assert len(opt) == len(list(lm.model.parameters()))
     assert all(int(v["step"]) == recipe["updates"] for v in opt.values())
