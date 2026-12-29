@@ -14,7 +14,13 @@ IMEM_DMA_ROM = "0fcc7388b36f416b7852266e76463222e45ad9639c40e51e415aa80a8b5fd288
 
 IMEM_PAIR_FIXTURE = "tinybrain-joint-whole-v6-imem-pair"
 IMEM_PAIR_ROM = "b6a12cfefcd7b06858c03dd99a0aae0cad51dec58c21c13f0fe6123df262fe25"
-IMEM_ROMS = {IMEM_DMA_FIXTURE: IMEM_DMA_ROM, IMEM_PAIR_FIXTURE: IMEM_PAIR_ROM}
+FULL_PAIR_FIXTURE = "tinybrain-joint-whole-v6-full-pair"
+FULL_PAIR_ROM = "25117188243f2946a1227b826c2887ae4eb9ec483c25b12b649cd9ec67a4f01d"
+IMEM_ROMS = {
+    IMEM_DMA_FIXTURE: IMEM_DMA_ROM,
+    IMEM_PAIR_FIXTURE: IMEM_PAIR_ROM,
+    FULL_PAIR_FIXTURE: FULL_PAIR_ROM,
+}
 
 SDWAIT_FIXTURE = "tinybrain-joint-whole-v6-sdwait"
 SDWAIT_ROM = "1d2935badfcfa6defec6f54cd22927e5757c25b20e1d315f0d53accb62f18f41"
@@ -195,7 +201,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     elif fixture in IMEM_ROMS or rom_zhash in IMEM_ROMS.values():
         if IMEM_ROMS.get(fixture) != rom_zhash:
             raise ValueError("planned IMEM DMA fixture and linked ROM disagree")
-        early_pi, offset = True, 0x700
+        early_pi = True
+        offset = 0x300 if fixture == FULL_PAIR_FIXTURE else 0x700
     elif fixture == Q6EQUAL_FIXTURE or rom_zhash == Q6EQUAL_ROM:
         if fixture != Q6EQUAL_FIXTURE or rom_zhash != Q6EQUAL_ROM:
             raise ValueError("equal-layout stock Q6 fixture and linked ROM disagree")
