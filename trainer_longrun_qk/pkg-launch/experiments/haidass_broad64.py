@@ -43,9 +43,9 @@ def checkpoint_identity(state, cfg, arm, step=STEP, *, steady=False):
         if (not identity.get("cursor_after_32768") or identity.get("cooldown") != schedule
                 or subprocess.check_output(["zhash", "-"], input=late).decode().split()[0] != LATE_BATCHES):
             raise ValueError("Wrong schedule or training stream")
-        if steady and (arm != "off" or "pkm_until" in identity
+        if steady and ("cooldown" in identity or "pkm_until" in identity
                        or [g["lr"] for g in state["optimizer"]["param_groups"]] != [.0008]):
-            raise ValueError("Expected steady memory-off optimizer")
+            raise ValueError("Expected uninterrupted steady optimizer")
     return identity
 
 
@@ -92,16 +92,18 @@ def main():
     parser.add_argument("--output", type=Path, help="New directory for the selected answer files")
     schedule = parser.add_mutually_exclusive_group()
     schedule.add_argument("--cool-arm", choices=("off", "on"), help="Score one completed cooldown")
-    schedule.add_argument("--steady-arm", choices=("off",))
+    schedule.add_argument("--steady-arm", choices=("off", "on"))
     parser.add_argument("--memory-control", choices=("bypass", "permuted"))
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--preflight", action="store_true", help="Check sources and render without loading or scoring checkpoints")
     args = parser.parse_args()
-    if args.memory_control and args.cool_arm != "on" and not (
+    if args.steady_arm:
+        required = "bypass" if args.steady_arm == "on" else None
+        if args.memory_control != required:
+            parser.error("Steady on requires bypass and steady off has no memory")
+    elif args.memory_control and args.cool_arm != "on" and not (
             args.cool_arm is None and args.memory_control == "bypass"):
         parser.error("Only bypass can use the original 16384 on checkpoint")
-    if args.steady_arm and args.memory_control:
-        parser.error("The steady off checkpoint has no memory")
     selected = args.cool_arm or args.steady_arm
     arms = ("on",) if args.memory_control else ((selected,) if selected else ("off", "on"))
     step = 32768 if selected else STEP
@@ -118,7 +120,7 @@ def main():
     if tok.get_vocab_size() != 16384 or tok.token_to_id("<|endoftext|>") != 1:
         raise ValueError("Invalid Pyra tokenizer")
     prompts = base.render(args.prompts.read_bytes(), tok)
-    if args.preflight and not args.memory_control:
+    if args.preflight and (not args.memory_control or args.steady_arm):
         with torch.device("meta"):
             counts = {arm: sum(p.numel() for p in model_for_scoring(ref, cfg, arm == "on").parameters())
                       for arm in arms}

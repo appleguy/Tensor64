@@ -165,7 +165,7 @@ def main():
     parser.add_argument("--arm", choices=("haidass", "h12kv4", "on", "off"), required=True)
     schedule = parser.add_mutually_exclusive_group()
     schedule.add_argument("--cool", action="store_true")
-    schedule.add_argument("--steady", action="store_true", help="Keep the original 1135 off pilot rate")
+    schedule.add_argument("--steady", action="store_true", help="Keep the original 1135 pilot rate")
     parser.add_argument("--early-only", action="store_true",
                         help="Start from 1135 on and remove memory at step 16384")
     parser.add_argument("--host", choices=("wrx80", "flux"), required=True)
@@ -174,8 +174,8 @@ def main():
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
     name, root = args.arm, args.root
-    if args.steady and name != "off":
-        parser.error("--steady requires --arm off")
+    if args.steady and (name not in ("on", "off") or args.early_only):
+        parser.error("--steady requires an unmodified 1135 on or off parent")
     if args.early_only and name != "on":
         parser.error("--early-only requires --arm on")
     late = args.until == 32768
