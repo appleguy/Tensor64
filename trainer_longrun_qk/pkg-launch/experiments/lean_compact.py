@@ -13,6 +13,7 @@ from tokenizers import Tokenizer
 
 LEAN = "f4dfb8a674dc2fc62c87bbc42eb38665761ce86d3c661272ed8bf3269ca6a145"
 LEAN_LATE = "1ed32118b9609919ac32f73a338e3c21ea1f06da766ad4b285b71d3b755c9fbe"
+REPLY_TRAINER = "721592e2212baf3d7baf585849b6866ccf33569920bab5b1a7503d0b2c8b5949"
 COMPACT = "e2be5ae6c488bf77acd68ab2444f4aec21b8ea840e602a7fdd9346b4d44b0ef0"
 WRX_GGML = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
 KINDS = ("q6_k", "q4_k")
@@ -64,6 +65,39 @@ def endpoint(args, lean, scorer, base, ref, state, reference):
     return cfg, identity, native
 
 
+def reply_endpoint(args, lean, scorer, ref, state, reference):
+    trainer = scorer.pinned_module(args.reply_trainer, "lean_reply", REPLY_TRAINER)
+    parent_raw = args.parent.read_bytes()
+    parent = json.loads(parent_raw)
+    cfg = ref.Config.haidass(q_heads=12, kv_heads=4)
+    identity = state["parent_identity"]
+    lean.continuation_identity(dict(step=16384, identity=identity), cfg, "flux", "h12kv4",
+                               parent, reference["common"])
+    report = json.loads(args.checkpoint.with_name("result.json").read_bytes())
+    recipe = state["adaptation"]
+    expected = dict(stream=trainer.QA2, turns=8261, targets=379141, updates=1033,
+                    batch_size=trainer.BATCH, seed=trainer.SEED, peak_lr=trainer.PEAK_LR,
+                    warmup=16, schedule="cosine-to-10pct", optimizer="fresh-adamw", betas=[.9, .95],
+                    weight_decay=.1, clip=1., balance=.01, context=128, passes=1,
+                    labels="answer-and-eos")
+    metadata = dict(host="flux", arm="h12kv4", parent=str(args.parent.with_name("h12kv4.pt")),
+                    parent_result=trainer.digest(parent_raw), parent_step=16384, adaptation=recipe)
+    if (any(state[key] != value or report[key] != value for key, value in metadata.items())
+            or recipe != dict(expected, router_padding=recipe["router_padding"])
+            or len(report["step_ce_aux_norm"]) != expected["updates"]):
+        raise ValueError("Expected the completed 1204 reply continuation")
+    optimizer = state["optimizer"]
+    slots = optimizer["state"]
+    groups = optimizer["param_groups"]
+    if (len(groups) != 1 or not slots or set(groups[0]["params"]) != slots.keys()
+            or any(slot["step"].item() != expected["updates"] for slot in slots.values())):
+        raise ValueError("Incomplete QA2 optimizer state")
+    native = report["held"]
+    if native["targets"] != 65536 or native["context"] != 128:
+        raise ValueError("Wrong saved QA2 held metrics")
+    return cfg, dict(identity, reply_updates=recipe["updates"], parent_result=metadata["parent_result"]), native
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("scorer", "lean", "compact", "base-eval", "model", "pilot", "tokenizer",
@@ -72,11 +106,15 @@ def main():
     parser.add_argument("--arm", choices=("off", "haidass", "h12kv4"), required=True)
     parser.add_argument("--host", choices=("flux", "wrx80"), default="flux")
     parser.add_argument("--step", type=int, choices=(16384, 32768), default=16384)
-    parser.add_argument("--parent", type=Path, help="Matched 16384 result.json for step 32768")
+    parser.add_argument("--parent", type=Path, help="Matched 16384 result.json for a continuation")
+    parser.add_argument("--reply-trainer", type=Path, help="Pinned 1204 trainer source for reply.pt")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    if args.step == 32768:
+    if args.reply_trainer:
+        if (args.host, args.arm, args.step) != ("flux", "h12kv4", 16384) or args.parent is None:
+            parser.error("QA2 requires the Flux 16384 h12kv4 parent receipt")
+    elif args.step == 32768:
         if (args.host, args.arm) not in LATE_ENDPOINTS or args.parent is None:
             parser.error("Select a supported 32768 host and arm with --parent")
     elif args.host != "flux" or args.arm == "haidass" or args.parent is not None:
@@ -106,13 +144,18 @@ def main():
                             dtype=torch.int32).reshape(3, 32, 2048)
     reference = json.loads(base.checked(args.reference.read_bytes(), lean.CONTINUATION))
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True, mmap=True)
-    cfg, identity, native = endpoint(args, lean, scorer, base, ref, state, reference)
+    if args.reply_trainer:
+        cfg, identity, native = reply_endpoint(args, lean, scorer, ref, state, reference)
+    else:
+        cfg, identity, native = endpoint(args, lean, scorer, base, ref, state, reference)
     with torch.device("meta" if args.preflight else "cpu"):
         net = scorer.model_for_scoring(ref, cfg, False)
     net.load_state_dict(state["model"], strict=True, assign=args.preflight)
     net.head.weight = net.embed.weight
-    if args.step == 32768 and len(state["optimizer"]["state"]) != len(list(net.parameters())):
+    if (args.step == 32768 or args.reply_trainer) and len(state["optimizer"]["state"]) != len(list(net.parameters())):
         raise ValueError("Optimizer state does not cover every model parameter")
+    adaptation = state["adaptation"] if args.reply_trainer else None
+    del state
     attention, ffn, tied = selected(net)
     body_bytes = sum(w.numel() for w in attention + ffn) // 256 * compact.BLOCK_BYTES["q4_k"]
     if args.preflight:
@@ -134,6 +177,9 @@ def main():
     _, _, tied = selected(net)
     held = held.cuda()
     metrics = dict(native_saved=native, body_quant_seconds=body_seconds, held_sha256=lean.HELD)
+    if adaptation is not None:
+        metrics.update(checkpoint=str(args.checkpoint), adaptation=adaptation,
+                       parent_result=identity["parent_result"])
     for kind in KINDS:
         label = kind.replace("_k", "_K")
         start = time.monotonic()
@@ -155,6 +201,8 @@ def main():
                         ggml_library_zhash=compact.LIB, body_compact_bytes=body_bytes,
                         tied_compact_bytes=tied.numel() // 256 * compact.BLOCK_BYTES[kind],
                         tied_quant_seconds=quant_seconds, decode_seconds=time.monotonic() - start)
+        if adaptation is not None:
+            envelope["adaptation"] = adaptation
         with (args.output / f"{kind}-tied.json").open("x") as dest:
             json.dump(envelope, dest, ensure_ascii=False, allow_nan=False)
     with (args.output / "held.json").open("x") as dest:
