@@ -27,7 +27,19 @@ struct jg_cursor {
     struct jg_cart *cart;
     struct jg_ram *ram;
     bool sd, pi;
+#ifdef JG_DETACHED_SD
+    bool detached_sd;
+#endif
 };
+
+#ifdef JG_DETACHED_SD
+/* A backend may acknowledge detached READY while keeping one different
+ * page's next SD command pending. PI still owns the bus until restore. */
+static inline void jg_enable_detached_sd(struct jg_cursor *s)
+{
+    s->detached_sd=true;
+}
+#endif
 
 typedef int (*jg_step)(void *, const struct jg_action *);
 
@@ -48,11 +60,27 @@ static inline bool jg_allowed(const struct jg_cursor *s,const struct jg_action *
     bool same=r->request==a->request && r->cart==a->cart;
     switch (a->opcode) {
     case JG_SD_ISSUE:
+#ifdef JG_DETACHED_SD
+        return !s->sd && !s->pi && !c->catalog && !c->retained &&
+               (s->detached_sd ? (c->state==JG_EMPTY || c->released) : c->state!=JG_BUSY);
+#else
         return !s->sd && !s->pi && !c->catalog && !c->retained && c->state!=JG_BUSY;
+#endif
     case JG_SD_READY:
+#ifdef JG_DETACHED_SD
+        return s->sd && (!s->detached_sd || !s->pi) && c->state==JG_BUSY && c->request==a->request;
+#else
         return s->sd && c->state==JG_BUSY && c->request==a->request;
+#endif
     case JG_PI_ISSUE:
+#ifdef JG_DETACHED_SD
+        /* READY is a different cart slot from the single BUSY command.
+         * Catalog PI and every ordinary backend keep the original fence. */
+        return !s->pi && (!s->sd || (s->detached_sd && !c->catalog)) &&
+               ready && r->state==JG_EMPTY;
+#else
         return !s->pi && !s->sd && ready && r->state==JG_EMPTY;
+#endif
     case JG_PI_JOIN_RESTORE:
         return s->pi && same && r->state==JG_BUSY;
     case JG_USE:
@@ -138,6 +166,12 @@ static inline int jg_run(struct jg_cursor *s,const struct jg_action *rows,size_t
     if (s->sd || s->pi || s->used!=s->requests) return s->failure=JG_BAD;
     for (unsigned i=0;i<s->rams;i++)
         if (s->ram[i].state!=JG_EMPTY) return s->failure=JG_BAD;
+#ifdef JG_DETACHED_SD
+    if (s->detached_sd)
+        for (unsigned i=0;i<s->carts;i++)
+            if (s->cart[i].state==JG_READY && !s->cart[i].released)
+                return s->failure=JG_BAD;
+#endif
     return JG_DONE;
 }
 #endif

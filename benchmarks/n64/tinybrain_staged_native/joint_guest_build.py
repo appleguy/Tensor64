@@ -1,6 +1,7 @@
 """Link the joint action consumer through the existing ordinary V8 build chain."""
 
 import argparse
+from joint_pages_v8 import options as page_options
 import json
 from functools import partial
 from pathlib import Path
@@ -107,6 +108,7 @@ def options(parser):
     parser.add_argument("--attention-arm", choices=("serial","early"))
     parser.add_argument("--attention-actions", type=Path)
     parser.add_argument("--attention-witness", type=Path)
+    page_options(parser)
 
 
 def main():
@@ -117,7 +119,8 @@ def main():
     if args.output.parent != Path(head.down.ahead.BASE):
         parser.error("build requires a fresh --output directly under " + head.down.ahead.BASE)
     try:
-        adapt = partial(variant, **configuration(args))
+        cfg = configuration(args)
+        adapt = partial(variant, **cfg)
         target = TARGET
         state = ()
         if args.placement:
@@ -188,6 +191,18 @@ def main():
             def adapt(unit, data):
                 return attention.apply(unit, base_attention(unit, data), actions, args.attention_arm)
             target = attention.ARMS[args.attention_arm][2]
+        page_args = (args.pages_arm, args.pages_actions, args.pages_controller, args.pages_witness)
+        if any(page_args):
+            if not all(page_args) or args.attention_arm!="early":
+                parser.error("detached pages need all four page options on the fixed b18 early-attention base")
+            import joint_pages_v8 as pages
+            shape = pages.load(args.pages_witness, cfg["placement"])
+            page_actions = args.pages_actions.read_text()
+            control = args.pages_controller.read_text()
+            base_pages = adapt
+            def adapt(unit, data):
+                return pages.apply(unit, base_pages(unit, data), page_actions, control, shape, args.pages_arm)
+            target = pages.TARGET[args.pages_arm]
         build.MAC, build.NAME = str(args.output), target
         build.build(mixed=True, adapt=adapt)
         if args.attention_arm:
@@ -195,6 +210,8 @@ def main():
             spans = attention.verify_link(nm, args.attention_witness)
             if not args.attention_witness:
                 print("attention scout only, linked landings:", spans)
+        if args.pages_arm:
+            pages.verify_link(nm, shape)
         if args.homes:
             nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
             homes.verify_link(nm, plan, **context)
