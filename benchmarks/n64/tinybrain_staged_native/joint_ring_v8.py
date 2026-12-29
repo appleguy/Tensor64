@@ -102,6 +102,68 @@ def check_cart(controller,placement):
     return intervals,(ring,ring+64*16)
 
 
+def lower_pages(controller, placement, rolling_pages=None):
+    """Bind the logical cart IDs in the action stream to guarded PI sources."""
+    stock, descriptors = check_cart(controller, placement)
+    if rolling_pages is None:
+        return controller, stock, descriptors
+    if not isinstance(rolling_pages, (list, tuple)) or any(type(p) is not int for p in rolling_pages):
+        raise ValueError("expected four integer rolling PI addresses")
+    pages = tuple(rolling_pages)
+    standard = tuple(lo+4 for lo, _ in stock)
+    if standard != (0x12000800, 0x12008800, 0x12010800, 0x12018800) or any(
+            hi-lo != 0x7008 for lo, hi in stock):
+        raise ValueError("unexpected rolling controller geometry")
+    alternate = (standard[0], 0x107c0800, standard[1], 0x107c8800)
+    if pages not in (standard, alternate):
+        raise ValueError("unknown rolling page layout")
+    intervals = [(p-4, p+0x7004) for p in pages]
+    overlay = []
+    for i, (lo, hi) in enumerate(intervals):
+        if any(lo < b and a < hi for a, b in (slot.allocation for slot in placement.slots)):
+            raise ValueError("rolling page intersects guarded expert placement")
+        if 0x12000200 <= lo and hi <= 0x12010200:
+            overlay.append(i)
+        elif lo < 0x12010200 and hi > 0x12000200:
+            raise ValueError("partial rolling page overlap with native scratch")
+    # Keep the same emitted instructions for both explicit policies. The
+    # descriptor index is a session sequence including native singletons,
+    # whereas the page ID is local to the selected expert action stream.
+    table = ", ".join(f"0x{p:08x}u" for p in pages)
+    mask = sum(1 << i for i in overlay)
+    controller = edit(controller,
+        "static inline uint32_t v8c_roll_source(unsigned page) { return V8R_BASE+page*V8R_STEP; }",
+        f"""#if !defined(V8C_ROLL_PREFETCH) || !defined(V8C_ROLL_SESSION)
+#error "explicit page bindings need action-driven rolling sessions"
+#endif
+_Static_assert(V8C_CART==0x12000200u && V8R_SIZE==0x7000u, "rolling geometry");
+static const volatile uint32_t v8r_sources[4]={{{table}}};
+static const volatile uint32_t v8r_overlay=0x{mask:x}u;
+static inline uint32_t v8c_roll_source(unsigned page) {{ return v8r_sources[page]; }}
+static inline bool v8r_reserved(uint32_t source, uint32_t bytes)
+{{
+    if (source<0x12020000u && source+bytes>0x12000000u) return true;
+    if (source>=0x107cf804u || source+bytes<=0x107c07fcu) return false;
+    for (unsigned i=0;i<4;i++) {{
+        uint32_t p=v8c_roll_source(i);
+        if (source<p+V8R_SIZE+4u && source+bytes>p-4u) return true;
+    }}
+    return false;
+}}""")
+    controller = edit(controller, "the first two drained pages", "the selected drained pages")
+    controller = edit(controller, "for (unsigned page=0;page<2;page++) {",
+        """for (unsigned page=0;page<4;page++) {
+        if (!(v8r_overlay & (1u<<page))) continue;""")
+    controller = edit(controller, "if (p->key!=key || p->lba!=lba || p->sectors!=sectors",
+        """if (p->key!=key || p->lba!=lba || p->sectors!=sectors ||
+        p->seq<v8c_roll.joined || p->seq>=v8c_roll.posted""")
+    for prefix in ("", "t->"):
+        src, size = prefix+"source", prefix+"sectors*512u"
+        controller = edit(controller, f"({src}<0x12020000u && {src}+{size}>0x12000000u)",
+                          f"v8r_reserved({src},{size})")
+    return controller, intervals, descriptors
+
+
 def apply(unit,data,arm,tables,controller):
     if unit.name!="native.c":
         return data

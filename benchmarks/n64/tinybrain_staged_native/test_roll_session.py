@@ -16,7 +16,7 @@ static int rh_address(unsigned b,unsigned n,unsigned *s,bool *hit) {
 #include "v8_image_c_roll.h"
 static _Alignas(64) unsigned char ram[2][65536];
 static struct v8_image_c c;
-static unsigned page_word[4], stops, hints, starts, seen, checkpoint, enables;
+static unsigned page_word[8], stops, hints, starts, seen, checkpoint, enables;
 static const unsigned hb=V8C_PACKED_FIRST+1505, hs=0x10800800u;
 static uint32_t v8c_read(uint32_t a) {
     assert(tuple==V8C_BOOT && !pi_status);
@@ -30,11 +30,11 @@ static uint32_t v8c_read(uint32_t a) {
             if (p[0]&4096u) { assert(n==37 || n==53); ++hints; }
             if (source==V8C_CART) {
                 assert(n<=128 && p[3]==V8C_FIRST);
-                for (unsigned i=0;i<4;i++) {
+                for (unsigned i=0;i<8;i++) {
                     unsigned guard=v8c_roll_source(i/2)+(i%2 ? V8R_SIZE : -4);
-                    if (guard<V8C_CART+n*512) ++page_word[i];
+                    if (guard>=V8C_CART && guard<V8C_CART+n*512) ++page_word[i];
                 }
-                if (fault==4) ++page_word[3];
+                if (fault==4) ++page_word[1];
                 checkpoint++;
             }
 #ifdef V8C_ROLL_SPLIT
@@ -54,7 +54,7 @@ static uint32_t v8c_read(uint32_t a) {
         return V8R_ON|((head&63)<<16)|(tail&63)|(head==tail?0:V8R_BUSY);
     }
     if (a==V8C_CART-4 || a==V8C_CART+65536) return fault==5 && checkpoint;
-    for (unsigned i=0;i<4;i++)
+    for (unsigned i=0;i<8;i++)
         if (a==v8c_roll_source(i/2)+(i%2 ? V8R_SIZE : -4)) return page_word[i];
     return a;
 }
@@ -91,6 +91,7 @@ static void dma_read_raw_async(void *p,unsigned a,unsigned n) {
     else {
         struct v8c_roll_page *page=&v8c_roll.pages[v8c_roll.pending_page];
         assert(page->ready && page->seq<head && page->sectors*512==n);
+        assert(a==v8c_roll_source(v8c_roll.pending_page));
         assert(staged[v8c_roll.pending_page]==page->lba);
     }
     pi_status=1;
