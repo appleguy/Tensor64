@@ -14,10 +14,8 @@ EXPERT = {"gate", "up", "down"}
 def geometry(request, q4_head, q4_down=False):
     e = request["extent"]
     tied = request["stage"] in {"embedding", "head"}
-    converted = (q4_head and tied) or (
-        q4_down and request["stage"] == "down"
-        and e["format"] == "v6c-q6-k-slab8-be-half-v1"
-    )
+    converted = e["format"] == "v6c-q6-k-slab8-be-half-v1" and (
+        (q4_head and tied) or (q4_down and request["stage"] == "down"))
     if converted:
         valid = e["valid_bytes"] // 1680 * 1184
         backing = rounded(valid, SECTOR)
@@ -26,7 +24,7 @@ def geometry(request, q4_head, q4_down=False):
     if "gather" not in request:
         return valid, backing, backing
     g = request["gather"]
-    tile = 1184 if q4_head else g["tile_bytes"]
+    tile = 1184 if converted else g["tile_bytes"]
     offsets = [(at-e["payload_offset"])//g["tile_bytes"]*tile for at in g["image_offsets"]]
     sectors = {
         s for at in offsets for s in range(at//SECTOR, (at+tile-1)//SECTOR+1)
@@ -46,7 +44,7 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
         limit = prefill_ranks if phase == "prefill" else ranks
         for layer in range(12):
             chosen = groups[layer::12]
-            if layer == 11:
+            if layer == 11 and not schedule.get("all_prompt_rows"):
                 chosen = chosen[-1:]
             score = {}
             for row, order in enumerate(chosen):

@@ -72,8 +72,8 @@ def embedding_tiles(extent, token_id):
     tile = TILES.get(extent["format"])
     row = token_id - extent["row_start"]
     if (extent["name"] != "token_embd.weight" or extent["expert"] is not None
-            or tile != 1680 or not 0 <= row < extent["rows"]):
-        raise ValueError("expected a Q6 tied band containing the token ID")
+            or tile not in (1184, 1680) or not 0 <= row < extent["rows"]):
+        raise ValueError("expected a Q4 or Q6 tied band containing the token ID")
     tiles_per_slab = extent["rows"] // 8
     offsets = [
         extent["payload_offset"] + (slab * tiles_per_slab + row // 8) * tile
@@ -103,7 +103,7 @@ def mark_decode_gate_preparation(requests):
             marked.add(key)
 
 
-def native_schedule(manifest, tape, routes, case):
+def native_schedule(manifest, tape, routes, case, *, all_prompt_rows=False):
     """Bind the saved native work order, preserving phase and expert identity."""
     from .v8_native_hybrid import native_history
 
@@ -149,11 +149,11 @@ def native_schedule(manifest, tape, routes, case):
             project(phase, "attention_norm", weight("attn_norm"), layer=layer)
             for stage, role in (("q", "attn_q"), ("k", "attn_k"),
                                 ("v", "attn_v"), ("o", "attn_output")):
-                jobs = 1 if layer == 11 and stage in ("q", "o") else len(inputs)
+                jobs = 1 if not all_prompt_rows and layer == 11 and stage in ("q", "o") else len(inputs)
                 project(phase, stage, weight(role), layer=layer, jobs=jobs)
             project(phase, "ffn_norm", weight("ffn_norm"), layer=layer)
             selected = groups[layer::12]
-            if layer == 11:
+            if not all_prompt_rows and layer == 11:
                 selected = selected[-1:]
             project(phase, "router", weight("ffn_gate_inp"), layer=layer, jobs=len(selected))
             for expert, jobs in sorted(Counter(e for ranks in selected for e in ranks).items()):
@@ -185,7 +185,8 @@ def native_schedule(manifest, tape, routes, case):
         phases[phase][stage] = dict(stats)
     return dict(schema=SCHEMA, image_bytes=manifest["image_bytes"], case=case,
                 prompt=prompt, predictions=predictions, native_routes=history,
-                phases=dict(phases), requests=bound)
+                phases=dict(phases), requests=bound,
+                **({"all_prompt_rows": True} if all_prompt_rows else {}))
 
 
 if __name__ == "__main__":
@@ -193,11 +194,14 @@ if __name__ == "__main__":
     parser.add_argument("manifest", type=Path)
     parser.add_argument("requests", type=Path, help="Request JSON, or the native tape with --routes")
     parser.add_argument("--routes", type=Path, help="Bind the saved native tape and routes")
+    parser.add_argument("--all-prompt-rows", action="store_true",
+                        help="Keep the final-layer work for every prompt position")
     parser.add_argument("--case", default="b18")
     args = parser.parse_args()
     manifest = json.load(sys.stdin) if str(args.manifest) == "-" else json.loads(args.manifest.read_text())
     requests = args.requests.read_text()
-    result = (native_schedule(manifest, requests, args.routes.read_text(), args.case)
+    result = (native_schedule(manifest, requests, args.routes.read_text(), args.case,
+                              all_prompt_rows=args.all_prompt_rows)
               if args.routes else bind_requests(manifest, json.loads(requests)))
     print(json.dumps(result, separators=(",", ":") if args.routes else None,
                      indent=None if args.routes else 2))

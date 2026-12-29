@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from .v8_ds4_placement import APERTURE, CART_BASE, PAGE, SECTOR, file_slices, two_page
-from .v8_packed_residency import geometry
+from .v8_packed_residency import geometry, replay
 
 
 def q4_variant(schedule, *, tied, down):
@@ -13,13 +13,15 @@ def q4_variant(schedule, *, tied, down):
     requests = []
     for request in schedule["requests"]:
         extent = request["extent"]
-        converted = ((tied and request["stage"] in ("embedding", "head"))
-                     or (down and request["stage"] == "down"
-                         and extent["format"] == "v6c-q6-k-slab8-be-half-v1"))
+        converted = extent["format"] == "v6c-q6-k-slab8-be-half-v1" and (
+            (tied and request["stage"] in ("embedding", "head"))
+            or (down and request["stage"] == "down"))
         if converted:
             _, _, backing = geometry(request, tied, down)
             valid = extent["valid_bytes"] // 1680 * 1184
-            request = dict(request, extent=dict(extent, valid_bytes=valid, padded_bytes=backing))
+            updated = dict(extent, format="v6c-q4-k-slab8-be-half-v1",
+                           valid_bytes=valid, padded_bytes=backing)
+            request = dict(request, extent=updated)
             if "gather" in request:
                 gather = request["gather"]
                 start = extent["payload_offset"]
@@ -47,6 +49,31 @@ def byte_reduction_sensitivity(schedule):
         cases[label] = dict(windows=windows, per_decision_pi=pi)
     return dict(pi_budget_bytes=int(pi_budget), pi_rate_bytes_per_s=pi_budget / 1.2,
                 cases=cases)
+
+
+def natural_combined_replay(schedule, retained_head_bands):
+    variant = q4_variant(schedule, tied=True, down=True)
+    causal = replay(variant, policy="count")
+    decisions = causal["decisions"]
+    head = [request["extent"] for request in variant["requests"]
+            if request["phase"] == "prefill" and request["stage"] == "head"]
+    if not 0 <= retained_head_bands <= len(head):
+        raise ValueError("retained head bands exceed prefill head coverage")
+    retained = head[:retained_head_bands]
+    payload = sum(extent["valid_bytes"] for extent in retained)
+    later = {phase: tally for phase, tally in decisions.items() if phase.startswith("decode")}
+    return dict(
+        working_layout="sector-rounded model; no published packed image assumed",
+        all_prompt_rows=schedule.get("all_prompt_rows", False),
+        request_count=len(variant["requests"]), expert_slots=causal["expert_slots"],
+        causal=decisions, two_page=two_page(variant), windows=decode_windows(variant),
+        causal_decode_sd_total=sum(tally["sd_sector_bytes"] for tally in later.values()),
+        reserved_head_rdram=dict(
+            bands=len(retained), payload_bytes=payload, initial_fill_already_in_prefill=True,
+            initial_backing_bytes=sum(extent["padded_bytes"] for extent in retained),
+            incremental_prefill_sd_bytes=0, incremental_prefill_pi_bytes=0,
+            later_pi_bytes={phase: tally["pi_valid_bytes"] - payload for phase, tally in later.items()}),
+    )
 
 
 def union_bytes(intervals):
@@ -173,9 +200,17 @@ def analyze(plan):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("plan", type=Path)
+    parser.add_argument("plan", type=Path, nargs="?")
     parser.add_argument("--window-schedule", type=Path)
+    parser.add_argument("--natural-schedule", type=Path)
+    parser.add_argument("--retain-head-bands", type=int, default=0)
     args = parser.parse_args()
+    if args.natural_schedule:
+        schedule = json.loads(args.natural_schedule.read_text())
+        print(json.dumps(natural_combined_replay(schedule, args.retain_head_bands), indent=2))
+        return
+    if not args.plan:
+        parser.error("provide a plan or --natural-schedule")
     result = analyze(json.loads(args.plan.read_text()))
     if args.window_schedule:
         schedule = json.loads(args.window_schedule.read_text())
