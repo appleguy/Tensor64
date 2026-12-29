@@ -104,9 +104,12 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
     if handoffs not in (None,"control","solve"):
         raise ValueError("unknown handoff choice")
     waves = {}
-    token = project(config, bundle, on_wave=waves.__setitem__)
-    edges = tuple(issue_edges(token, waves))
     files = json.loads(bundle.read_text())["inputs"]
+    source = bundle.parent/files["whole-schedule"]
+    if "matrix_handoffs" in json.loads(source.read_text()) and handoffs is None:
+        raise ValueError("reselect solve or control for a compiled handoff bundle")
+    token = project(config, bundle, on_wave=waves.__setitem__, use_handoffs=False)
+    edges = tuple(issue_edges(token, waves))
     dense = json.loads((bundle.parent/files["token-waves"]).read_text())
     layouts,initial = homes(dense)
     available = opportunities(token,dense) if handoffs=="solve" else {}
@@ -119,7 +122,6 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
     def replay(streams):
         joined = whole_token.join(streams,after=token.after,sp_dma=token.sp_dma)
         return resident_handoff.bind(joined,available,active=result["opened"])[0]
-    source = bundle.parent/files["whole-schedule"]
     result["early_masks"],result["unobserved_shapes"] = complete_masks(
         json.loads(source.read_text())["groups"],result["early_masks"])
     # Reproduce the selected timing with the actual controller. Neither global

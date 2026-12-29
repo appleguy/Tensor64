@@ -44,7 +44,7 @@ def _payload(t, plan, tx, visits, catalog):
     return dict(visits=tuple(rows), dma_ticks=None, timing="inclusive")
 
 
-def project(config, bundle, *, advance=(), on_wave=None):
+def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
     def read(path):
         return json.loads(path.read_text())
     spec = read(config)
@@ -144,7 +144,23 @@ def project(config, bundle, *, advance=(), on_wave=None):
         raise ValueError("missing final user or native chunk")
     if next(visits, None) is not None:
         raise ValueError("unused visits")
-    return whole_token.join(streams, after=after, advance=advance, sp_dma=sp_dma)
+    base = whole_token.join(streams, after=after, advance=advance, sp_dma=sp_dma)
+    if not use_handoffs:
+        return base
+    schedule = read(bundle.parent/files["whole-schedule"])
+    if "matrix_handoffs" not in schedule:
+        return base
+    if advance:
+        raise ValueError("cannot mix manual cuts and a compiled handoff schedule")
+    from codesign.tick_e2e import resident_handoff
+    from resident_cuts_v6 import opportunities, validate
+    dense = read(bundle.parent/files["token-waves"])
+    wanted = validate(dense, schedule["matrix_handoffs"])
+    names = opportunities(base, dense)
+    active = [name for name, row in names.items() if row in wanted]
+    if len(active) != len(wanted):
+        raise ValueError("compiled handoff is missing from the bound token")
+    return resident_handoff.bind(base, names, active=active)[0]
 
 
 # Author · Codex GPT-6 program_generalization · 01a2c377-692a-7e12-80d1-82a74a42227d · trial-r79.1

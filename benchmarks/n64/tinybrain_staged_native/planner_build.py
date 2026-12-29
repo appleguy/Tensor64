@@ -128,9 +128,19 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if (spec.get("whole_token_seconds") and link and route_cpu == "paired" and
             ring_issue is None and audit.get("ring_issue") == "lookahead"):
         from token_search_v6 import lower
-        lower(config,bundle,inputs,paths["timed"],audit,seconds=spec["whole_token_seconds"])
+        lower(config,bundle,inputs,paths["timed"],audit,seconds=spec["whole_token_seconds"],
+              handoffs="solve" if observe else None)
         options(bundle)
         (out / "search.json").write_text(json.dumps(audit,indent=2)+"\n")
+    elif observe and route_cpu == "paired":
+        # An explicit issue override keeps the sized controller, with no open cuts.
+        target = files["whole-schedule"]
+        if target.resolve().parent != out:
+            raise ValueError("cannot change an external schedule")
+        whole = json.loads(target.read_text())
+        whole["matrix_handoffs"] = []
+        target.write_text(json.dumps(whole,indent=2)+"\n")
+        options(bundle)
     print(json.dumps(dict(bundle=str(bundle), search=audit), sort_keys=True), flush=True)
     return bundle
 
@@ -242,8 +252,12 @@ def reconcile(policy, whole, dense, mixed):
         for request, op, _, slot in g['actions']:
             if op == 'PI_ISSUE' and g['requests'][request]['ram'] != whole['layout'][slot][0]:
                 raise ValueError(f"{g['id']}: selected destination changed")
-    return dict(candidate=winner['label'], matrices=len(matrices), groups=len(expected),
-                slots=winner['slots'], image=whole['image'], status=selection['status'])
+    summary = dict(candidate=winner['label'], matrices=len(matrices), groups=len(expected),
+                   slots=winner['slots'], image=whole['image'], status=selection['status'])
+    if "matrix_handoffs" in whole:
+        import resident_cuts_v6
+        summary["matrix_handoffs"] = len(resident_cuts_v6.validate(dense, whole["matrix_handoffs"]))
+    return summary
 
 
 def options(bundle, *, config=None, route_cpu=None):
@@ -473,6 +487,8 @@ def main():
                 raise ValueError('cache actions require split transfers')
             flags.append('--planned-split-cache')
         if args.scout:
+            if observe and summary.get("route_cpu") == "paired" and "matrix_handoffs" not in summary:
+                flags.append("--scout-handoffs")
             strip = document.get('scout_head_strip') if args.head_strip == 'auto' else args.head_strip
             if strip:
                 flags += ['--scout-head-strip', strip]

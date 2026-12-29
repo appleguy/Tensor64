@@ -129,6 +129,8 @@ def options(parser):
     parser.add_argument("--checked-lookup", action="store_true",
                         help="use the checked deployed manifest row pin")
     parser.add_argument("--scout-head-strip", choices=("stock", "scheduled", "stock-padded"))
+    parser.add_argument("--scout-handoffs", action="store_true",
+                        help="size the cross-matrix controller before selecting its rows")
     parser.add_argument("--imem-plan", type=Path,
                         help="lower the joint planner's checked linked program visits")
     parser.add_argument("--token-waves", type=Path,
@@ -190,6 +192,8 @@ def main(*, source_passes=(), link_checks=()):
                         help="emit cache actions for verified split reader transfers")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.scout_handoffs and not (args.mixed_link_scout and args.whole_schedule):
+        parser.error("handoff sizing requires a provisional whole schedule")
     if args.scout_head_strip and not (args.mixed_link_scout and args.imem_plan):
         parser.error("only the provisional scout may override the plan's head strip")
     if args.observe and not (args.lifecycle and args.split_schedule and args.strict_tickets):
@@ -554,6 +558,8 @@ def main(*, source_passes=(), link_checks=()):
             target += "_rpair"
         if args.whole_schedule:
             handoffs = json.loads(args.whole_schedule.read_text()).get("matrix_handoffs")
+            if args.scout_handoffs and handoffs is None:
+                handoffs = []
             if handoffs is not None:
                 import joint_handoff_v6, resident_cuts_v6
                 if not args.strict_tickets or not args.token_waves or not args.observe:

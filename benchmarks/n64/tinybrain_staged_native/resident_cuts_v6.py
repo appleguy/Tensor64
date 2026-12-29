@@ -54,11 +54,17 @@ def opportunities(token,dense):
 
 
 def validate(dense,rows):
+    if not isinstance(rows, (tuple, list)):
+        raise ValueError("missing resident handoff rows")
     allowed = set(records(dense).values())
+    chosen = set()
     for row in rows:
-        if tuple(row) not in allowed:
+        if (not isinstance(row, (tuple, list)) or any(type(x) is not int for x in row)
+                or tuple(row) not in allowed):
             raise ValueError("handoff not in selected PI program")
         allowed.remove(tuple(row))
+        chosen.add(tuple(row))
+    return chosen
 
 
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1
