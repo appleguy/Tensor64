@@ -82,6 +82,27 @@ def embedding_tiles(extent, token_id):
     return dict(lane=row % 8, image_offsets=offsets, tile_bytes=tile)
 
 
+def mark_decode_gate_preparation(requests):
+    """Mark one optional PI-before-prepare edge per later position and layer.
+
+    The runtime selects the first gate from live routes and may take the edge
+    only after routing and with a readable source and a free landing. The
+    saved request names the corresponding candidate in the comparison tape.
+    """
+    marked = set()
+    for request in requests:
+        if request["phase"] == "prefill" or request["stage"] != "gate":
+            continue
+        key = request["phase"], request["layer"]
+        if key not in marked:
+            request["prepare_after_pi_issue"] = {
+                "kind": "q4_gate_input",
+                "elements": 768,
+                "requires": ["live_router_selection", "source_ready", "landing_available"],
+            }
+            marked.add(key)
+
+
 def native_schedule(manifest, tape, routes, case):
     """Bind the saved native work order, preserving phase and expert identity."""
     from .v8_native_hybrid import native_history
@@ -143,6 +164,7 @@ def native_schedule(manifest, tape, routes, case):
         project(phase, "head", tied)
 
     bound = bind_requests(manifest, requests)
+    mark_decode_gate_preparation(bound)
     stages = defaultdict(Counter)
     for request in bound:
         stats = stages[request["phase"], request["stage"]]
