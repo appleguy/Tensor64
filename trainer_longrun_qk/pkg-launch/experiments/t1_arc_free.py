@@ -24,7 +24,11 @@ UNIFORM_TRAINER = "42f92d45ed177974433af304bfa6bf570d3f99c9515de841669eed0ad9b22
 QA2 = "daed17fa507f2d51a5e22896d3a863991f2f6a45fecf63504115f0aa7c5bf4c4"
 PUBLIC_CHAT = "c71bdc0bbe2e591303f1780071749eff66447b4c146c88fa124ff7f8c0d399fa"
 CHAT_PLAN = "t1-public-chat-qa2-v1"
-CHAT_ARMS = {"public-chat": PUBLIC_CHAT, "matched-qa2": QA2}
+PROMPT25_ARM = "qa2-prompt25"
+PROMPT25_WEIGHT = .25
+PROMPT25_COUNTS = dict(prompt_targets=25506, router_padding=21687, target_weight=33499.5,
+                       last_update_prompt_targets=66, last_update_reply_targets=95)
+CHAT_ARMS = {"public-chat": PUBLIC_CHAT, "matched-qa2": QA2, PROMPT25_ARM: QA2}
 CHAT_COUNTS = (666, 27123, 84)
 CLEAN_ARM = "clean-selection"
 CLEAN_PLAN = "t1-public-chat-clean-v1"
@@ -133,6 +137,8 @@ def check_reply_input(arm, plan, pair_pin, clean_pin, *, quarter_pin=None, scori
         raise ValueError("Paired scoring requires --reply-input-pin")
     if pair_pin is not None and (arm not in REPLY_PLANS or not re.fullmatch(r"[0-9a-f]{64}", pair_pin)):
         raise ValueError("--reply-input-pin requires a paired arm and a lowercase zhash")
+    if arm == PROMPT25_ARM and (scoring or pair_pin is not None) and pair_pin != CHAT_ARC_PAIRING:
+        raise ValueError("QA2 prompt25 requires the original 1424 pairing")
     if arm == CLEAN_ARM:
         if not clean_pin or not re.fullmatch(r"[0-9a-f]{64}", clean_pin):
             raise ValueError("Clean selection requires --clean-stream-pin with a lowercase zhash")
@@ -362,9 +368,14 @@ def match_chat_turns(chat, qa2):
 
 def chat_identity(arm, pair_pin):
     turns, targets, updates = CHAT_COUNTS
-    return dict(arm=arm, stream=CHAT_ARMS[arm], turns=turns, targets=targets,
-                updates=updates, trainer=TRAINER,
-                input_binding=dict(name=CHAT_PLAN, public_chat=PUBLIC_CHAT, qa2=QA2, pairing=pair_pin))
+    identity = dict(arm=arm, stream=CHAT_ARMS[arm], turns=turns, targets=targets,
+                    updates=updates, trainer=TRAINER,
+                    input_binding=dict(name=CHAT_PLAN, public_chat=PUBLIC_CHAT, qa2=QA2, pairing=pair_pin))
+    if arm == PROMPT25_ARM:
+        identity.update(PROMPT25_COUNTS, labels="weighted-prompt-answer-and-eos",
+                        prompt_weight=PROMPT25_WEIGHT, reply_weight=1., pad_weight=0.,
+                        loss_normalization="sum-of-weights-per-update")
+    return identity
 
 
 def clean_identity(stream_pin, pair_pin):
@@ -394,6 +405,50 @@ def quarter_identity(stream_pin, pair_pin, arm=QUARTER_ARM):
 def padded_positions(batches):
     return sum(len(batch) * max(len(prompt) + len(target) - 1 for prompt, target in batch)
                for batch in batches)
+
+
+def prompt25_targets(x, y):
+    reply = y.ne(-100)
+    # The pinned collator reserves input ID 0 for padding.
+    prompt = ~reply & x.ne(0)
+    # The collator masks the prompt except where its last token predicts the first reply.
+    labels = torch.where(prompt, x.roll(-1, dims=1), y)
+    weights = reply.float() + PROMPT25_WEIGHT * prompt.float()
+    return labels, weights
+
+
+def prompt25_ce(logits, x, y):
+    labels, weights = prompt25_targets(x, y)
+    losses = torch.nn.functional.cross_entropy(logits.flatten(0, 1).float(), labels.flatten(),
+                                               ignore_index=-100, reduction="none")
+    return (losses * weights.flatten()).sum() / weights.sum()
+
+
+def prompt25_step(net, optimizer, x, y, step, count, trainer):
+    # Match the pinned lean_reply.update schedule, autocast, route term and clipping.
+    warm = min(16, count)
+    progress = max(0, step - warm) / max(1, count - warm)
+    optimizer.param_groups[0]["lr"] = (trainer.PEAK_LR * min(1, step / warm)
+                                       * (.55 + .45 * math.cos(math.pi * progress)))
+    optimizer.zero_grad(set_to_none=True)
+    with torch.autocast("cuda", dtype=torch.bfloat16, enabled=x.is_cuda):
+        logits, aux, _ = net(x)
+        loss = prompt25_ce(logits, x, y)
+        total = loss + .01 * aux
+    total.backward()
+    norm = torch.nn.utils.clip_grad_norm_(net.parameters(), 1., error_if_nonfinite=True)
+    optimizer.step()
+    return torch.stack([loss.detach(), aux.detach(), norm])
+
+
+def check_prompt25_counts(train, update_targets, padding):
+    prompts = [int((y.eq(-100) & x.ne(0)).sum()) for x, y in train]
+    total = sum(prompts)
+    counts = dict(prompt_targets=total, router_padding=padding,
+                  target_weight=sum(update_targets) + PROMPT25_WEIGHT * total,
+                  last_update_prompt_targets=prompts[-1], last_update_reply_targets=update_targets[-1])
+    if counts != PROMPT25_COUNTS:
+        raise ValueError(f"Unexpected QA2 prompt25 target counts: {counts}")
 
 
 def chat_training_data(args, trainer, tok):
@@ -477,6 +532,8 @@ def chat_training_data(args, trainer, tok):
     if len(chat_targets) != updates or target_counts(control_batches) != chat_targets:
         raise ValueError("Paired update target counts differ")
     pair_pin = trainer.digest(json.dumps(pairing, separators=(",", ":")).encode())
+    if args.fit == PROMPT25_ARM and pair_pin != CHAT_ARC_PAIRING:
+        raise ValueError("QA2 prompt25 requires the original 1424 pairing")
     if args.reply_input_pin is not None and args.reply_input_pin != pair_pin:
         raise ValueError("Pairing differs from the expected zhash")
 
@@ -495,9 +552,11 @@ def chat_training_data(args, trainer, tok):
     recipe.update(update_targets=chat_targets, batch_size=trainer.BATCH, seed=trainer.SEED,
                   peak_lr=trainer.PEAK_LR, warmup=16, schedule="cosine-to-10pct",
                   optimizer="fresh-adamw", betas=[.9, .95], weight_decay=.1,
-                  clip=1., balance=.01, context=128, passes=1, labels="answer-and-eos",
+                  clip=1., balance=.01, context=128, passes=1, labels=recipe.get("labels", "answer-and-eos"),
                   router_padding=sum(x.numel() for x, _ in train)
                   - sum(len(p) + len(r) - 1 for group in batches for p, r in group))
+    if args.fit == PROMPT25_ARM:
+        check_prompt25_counts(train, chat_targets, recipe["router_padding"])
     return train, recipe
 
 
@@ -584,6 +643,8 @@ def adapt(args, state, model, tok, native, device):
     def with_validation(net, optimizer, x, y, step, count):
         if kd:
             metrics = teacher_step(net, optimizer, x, y, step, count, trainer, teacher, measurements)
+        elif args.fit == PROMPT25_ARM:
+            metrics = prompt25_step(net, optimizer, x, y, step, count, trainer)
         else:
             metrics = update(net, optimizer, x, y, step, count)
         if step in (128, 325, 650, 975) and step < count:
