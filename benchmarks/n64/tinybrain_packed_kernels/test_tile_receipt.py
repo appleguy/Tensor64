@@ -23,6 +23,19 @@ def rows(aux):
 
 
 class Receipts(unittest.TestCase):
+    def test_signed_pairs(self):
+        from score_tiles import summarize
+        cases = tile_receipt.validate(rows(0), physical=False)
+        # Keep the two reversed pairs separate. The instrumented samples
+        # must not enter the warm result or the first-use subtotal.
+        for r, t in zip(cases["cases"], (130, 110, 115, 109)):
+            r["warm"] = t
+        out = summarize(cases)
+        self.assertEqual(out["timed_outputs"], 9920)
+        self.assertEqual(out["postflight_outputs"], 1984)
+        self.assertEqual(out["groups"]["gup4"]["paired_warm_n_minus_c"], [-20, 6])
+        self.assertEqual(out["groups"]["dn6"]["c"]["cpu_first_sum"], 237)
+
     def test_modes(self):
         for physical in (True, False):
             log = rows(int(physical))
