@@ -296,12 +296,12 @@ static void test_list(unsigned scenario) {
                 assert(code==141 && stalled && list_on && head!=tail && lock && !cart_irq && !pi_irq);
                 return;
             }
-            assert(v8c_list_finish(&s) && !list_on && !stalled);
+            assert(v8c_list_finish(&s) && s.handback && !list_on && !stalled);
             assert(v8_image_c_finish(&ctx) && ctx.quiesced);
             return;
         }
     }
-    assert(!v8c_list_finish(&s) && !list_on && consumed==16);
+    assert(!v8c_list_finish(&s) && s.handback && !list_on && consumed==16);
     assert(concurrent==(scenario ? 4 : 0));
     assert(!v8_image_c_finish(&ctx) && ctx.quiesced);
 }

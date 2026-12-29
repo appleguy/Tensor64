@@ -19,7 +19,7 @@ _Static_assert(V8L_GATE+V8L_PAGE+4<=V8C_CART+128*512 &&
 struct v8c_list {
     struct v8_image_c *c;
     void *landing;
-    bool overlap,active;
+    bool overlap,active,handback;
     unsigned tail,head,reads;
     uint32_t lba[8],guard[4],raw;
     /* Count. Elapsed from TAIL includes all intervening work. Only exposed
@@ -65,7 +65,7 @@ static inline int v8c_list_begin(struct v8c_list *s,struct v8_image_c *c,
                                 void *landing,const uint32_t lba[8],bool overlap)
 {
     if (!s || !c || !c->active || !c->acquired || c->failure) return -1;
-    if (s->c || s->active || s->head || s->tail || s->reads ||
+    if (s->c || s->active || s->handback || s->head || s->tail || s->reads ||
         !lba || !v8c_landing(landing,V8L_VALID)) return v8c_fail(c,143);
     for (unsigned i=0;i<8;i++) {
         if (lba[i]<V8C_PACKED_FIRST || !v8c_admitted(lba[i],V8L_SECTORS))
@@ -158,8 +158,11 @@ static inline int v8c_list_finish(struct v8c_list *s)
     v8c_poke(c,V8C_MODE,0x53430000);
     if ((v8c_peek(c,V8C_MODE)>>16)!=0x5b00 || c->epoch!=sc64aux_pi_reset_count())
         v8c_retain(c,158);
+    bool intact=true;
     for (unsigned i=0;i<4;i++)
-        if (s->guard[i]!=v8c_peek(c,v8l_guard(i))) v8c_fail(c,159);
+        if (s->guard[i]!=v8c_peek(c,v8l_guard(i))) intact=false;
+    if (!intact) v8c_fail(c,159);
+    s->handback=intact;
     s->active=false;
     if (s->reads!=16) v8c_fail(c,160);
     return c->failure ? -1 : 0;
