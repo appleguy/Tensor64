@@ -18,6 +18,7 @@ NATIVE = "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6"
 CODEC = "e2be5ae6c488bf77acd68ab2444f4aec21b8ea840e602a7fdd9346b4d44b0ef0"
 ENGLISH = "20023721c86a59dcc33e77d13346f504af9ac5f00b830a569c630709fd9f759f"
 TRAINER = "721592e2212baf3d7baf585849b6866ccf33569920bab5b1a7503d0b2c8b5949"
+UNIFORM_TRAINER = "42f92d45ed177974433af304bfa6bf570d3f99c9515de841669eed0ad9b22902"
 QA2 = "daed17fa507f2d51a5e22896d3a863991f2f6a45fecf63504115f0aa7c5bf4c4"
 OPEN_THINK = "5ebef64e171704c81d2de9f1b8014fb3c807ace345ef0820e1f522ce2f4b8d9f"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
@@ -87,7 +88,7 @@ def main():
     study.add_argument("--support", action="store_true")
     study.add_argument("--compact", action="store_true")
     study.add_argument("--everyday", type=Path, help="Pinned common Everyday96 scorer")
-    study.add_argument("--fit", choices=["short", "short-kd", "full", "ot-short", "ot-base"])
+    study.add_argument("--fit", choices=["short", "short-kd", "uniform", "uniform-kd", "full", "ot-short", "ot-base"])
     cli.add_argument("--init", type=Path)
     study.add_argument("--child", type=Path)
     cli.add_argument("--adapted", type=Path, help="T1 reply checkpoint for Everyday")
@@ -107,8 +108,10 @@ def main():
         cli.error("--adapted requires --everyday")
     if (args.fit or args.child or args.adapted) and args.step not in (6144, 12288):
         cli.error("Reply comparison uses the 6144 or 12288 parent")
-    if args.step == 12288 and args.fit not in (None, "short", "short-kd"):
-        cli.error("The 12288 comparison supports short and short-kd only")
+    if args.step == 12288 and args.fit not in (None, "short", "short-kd", "uniform", "uniform-kd"):
+        cli.error("The 12288 comparison supports short and uniform arms")
+    if args.fit in ("uniform", "uniform-kd") and args.step != 12288:
+        cli.error("Uniform comparison uses the 12288 parent")
     if args.fit and not (args.qa and args.trainer):
         cli.error("--fit requires --qa and --trainer")
     if (args.fit == "ot-short") != bool(args.init):
@@ -237,7 +240,9 @@ def adapt(args, state, model, tok, native, device):
     lm = reader(native, model, tok, device)
     prompts = ["Question: " + r["question"] + "\nAnswer:" for r in rows]
     ids = [lm.tok_encode(p) for p in prompts]
-    trainer = source(args.trainer, "lean_reply", TRAINER)
+    uniform = args.fit in ("uniform", "uniform-kd")
+    trainer_pin = UNIFORM_TRAINER if uniform else TRAINER
+    trainer = source(args.trainer, "lean_reply", trainer_pin)
     ot = args.fit.startswith("ot-")
     if args.init:
         initial = load_child(args, state, lm, {}, args.init)
@@ -257,30 +262,31 @@ def adapt(args, state, model, tok, native, device):
         if args.init:
             recipe.update(initial_checkpoint=str(args.init), initial_recipe=initial)
     else:
-        train, recipe = trainer.training_data(tok, raw)
+        train, recipe = trainer.training_data(tok, raw, uniform=True) if uniform else trainer.training_data(tok, raw)
         if args.fit in ("short", "short-kd"):
             # Use complete turns only. Never teach EOS at an artificial cutoff.
             turns = [trainer.encode_turn(tok, **json.loads(line)) for line in raw.splitlines()]
             turns = [(p, r) for p, r in turns if len(r) <= 24]
             train = trainer.batches(turns)
-    if args.fit != "full":
+    if args.fit != "full" and not uniform:
         recipe.update(turns=len(turns), targets=sum(len(r) for p, r in turns), updates=len(train),
                       router_padding=sum(x.numel() for x, _ in train)
                       - sum(len(p) + len(r) - 1 for p, r in turns))
-    recipe.update(arm=args.fit, max_targets=24 if args.fit != "full" else None,
-                  router="per-layer-unpadded", trainer=TRAINER)
+    recipe.update(arm=args.fit, max_targets=24 if args.fit in ("short", "short-kd", "ot-short", "ot-base") else None,
+                  router="per-layer-unpadded", trainer=trainer_pin)
     print(recipe, flush=True)
     parent = dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
                   engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
     net = ResponseModel(model)
-    kd = args.fit == "short-kd"
+    kd = args.fit in ("short-kd", "uniform-kd")
     if kd:
-        baseline_path = (Path("/srv/wNVM/t64/t1-12288-short-20261229/result.json") if args.step == 12288
+        baseline_arm = "uniform" if uniform else "short"
+        baseline_path = (Path(f"/srv/wNVM/t64/t1-12288-{baseline_arm}-20261229/result.json") if args.step == 12288
                          else args.checkpoint.parent.parent / "t1-6144-short-20261228/result.json")
         if args.step != 12288 or not args.preflight:
             baseline = json.loads(baseline_path.read_bytes())
-            assert baseline["parent"] == parent and baseline["adaptation"] == dict(recipe, arm="short")
-        recipe["teacher"] = (dict(TEACHER, control_job="t1-12288-short-20261229")
+            assert baseline["parent"] == parent and baseline["adaptation"] == dict(recipe, arm=baseline_arm)
+        recipe["teacher"] = (dict(TEACHER, control_job=f"t1-12288-{baseline_arm}-20261229")
                              if args.step == 12288 else TEACHER)
         start = time.monotonic()
         teacher = online_teacher(device)
@@ -389,7 +395,7 @@ def load_child(args, state, lm, report, path):
     arm = recipe["arm"]
     assert child["parent"] == dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
                                    engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
-    assert recipe["trainer"] == TRAINER
+    assert recipe["trainer"] == (UNIFORM_TRAINER if arm in ("uniform", "uniform-kd") else TRAINER)
     expected_root = f"t1-12288-{arm}-20261229" if args.step == 12288 else f"t1-6144-{arm}-20261228"
     assert path.parent.name == expected_root
     if arm in ("ot-base", "ot-short"):
@@ -399,9 +405,11 @@ def load_child(args, state, lm, report, path):
     else:
         assert recipe["stream"] == QA2
         assert (recipe["turns"], recipe["targets"], recipe["updates"]) == {
+            "uniform": (2596, 119714, 325), "uniform-kd": (2596, 119714, 325),
             "short": (2596, 34204, 325), "short-kd": (2596, 34204, 325), "full": (8261, 379141, 1033)}[arm]
-        if arm == "short-kd":
-            assert recipe["teacher"] == (dict(TEACHER, control_job="t1-12288-short-20261229")
+        if arm in ("short-kd", "uniform-kd"):
+            control_arm = "uniform" if arm == "uniform-kd" else "short"
+            assert recipe["teacher"] == (dict(TEACHER, control_job=f"t1-12288-{control_arm}-20261229")
                                          if args.step == 12288 else TEACHER)
     opt = child["optimizer"]["state"]
     assert len(opt) == len(list(lm.model.parameters()))
