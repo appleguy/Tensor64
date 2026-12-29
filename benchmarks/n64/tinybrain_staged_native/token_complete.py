@@ -13,6 +13,7 @@ class Complete(Replay):
     def __init__(self,timed,lane,link,*,inputs=None,strip="stock"):
         super().__init__(timed,lane,link,inputs=inputs)
         self.scratch,self.jobs=self.inputs.native_sequence(self.nm)
+        self.native_consumers = {j['object']:j['id']+'.consume' for j in self.jobs if j['last_chunk']}
         nm={l.split()[-1]:int(l.split()[0],16) for l in link.read_text().splitlines()
             if len(l.split())==3 and 'tb_pk_' in l}
         self.strip = strip
@@ -55,7 +56,8 @@ class Complete(Replay):
         r=v.jr.Request(key,band,'route',(use,),tick(sd),tick(pi),tick(join))
         packet=v.md.Packet(key,band,dst-self.nm['buffer'][0],(use,),'route')
         model,reqs=v.bind_model(dict(self.doc,image=self.native_image),key,v.ordered_graph(key,[r]),
-                   [packet],[r],{use:tick(copy)},{use:dict(skip=skip,destination=dst)})
+                   [packet],[r],{use:tick(copy)},{use:dict(skip=skip,destination=dst,
+                       fixed_output=(dst,dst+n,self.native_consumers[x['object']]))})
         grants={'cart':v.grant([self.inputs.native_cart]),'rdram':v.grant([self.scratch])}
         w=v.Wave(model,reqs,grants,(),v.jr.Policy(mode='fixed'),frozenset(),{key:tick(post)})
         def trace(w,p,d):
@@ -84,6 +86,8 @@ class Complete(Replay):
                 assert size==self.d*4
                 ops.extend([('R',self.res,size),('R',self.res,size),('W',self.x,size)])
             after=(replace(cpu(key+'.consume',ops),duration=service),)
+        elif x['last_chunk']:
+            after=(cpu(key+'.consume'),)
         return self.stage(w,trace,fixed_home='scratch',allow_early=False,after=after,
                           exclusions=self.fixed_grants)
 

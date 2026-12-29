@@ -52,7 +52,35 @@ def homes(dense):
     return options,option(selected)
 
 
-def _solve(token, edges, layouts, initial, seconds, cuts=()):
+def matched_residual(edges, token, trial):
+    """Use a measured difference once for the shared decision it isolates.
+
+    Keep issued work, observed wait and the fitted residual separate. Different
+    visit counts or packet shapes need another measurement.
+    """
+    if not trial:
+        return {}
+    matched = Counter()
+    total = Counter()
+    for edge in edges:
+        _, ordinal = edge.key
+        total[edge.key] += 1
+        prefix = edge.launch[0][0].split("/",1)[0]
+        tx = token.streams[int(prefix)][1].transfers
+        b = tx[ordinal].band
+        if ([b.role,b.row,b.valid_bytes,b.pi_bytes] == trial["request"]
+                and (ordinal == len(tx)-1) == trial["terminal"]):
+            matched[edge.key] += 1
+    if len(matched) != 1:
+        return {}
+    key, = matched
+    if matched[key] != total[key] or total[key] != trial["visits"]:
+        return {}
+    difference = trial["serial_minus_early_observed"] - trial["serial_minus_early_modeled"]
+    return {key:(max(0,difference), max(0,-difference))}
+
+
+def _solve(token, edges, layouts, initial, seconds, cuts=(), trial=None):
     # Identical shapes share one decision regardless of admitted identity or
     # rank. A prompt with no misses in a layer uses the same compiled rule.
     shape = {}
@@ -65,11 +93,15 @@ def _solve(token, edges, layouts, initial, seconds, cuts=()):
         if sig != shape.setdefault(key,sig):
             raise ValueError("inconsistent bypass shape")
     edges = tuple(replace(e,key=(shape[e.key[0]],e.key[1])) for e in edges)
-    s = cp.solve(token,edges+cuts,layouts=layouts,original=initial,seconds=seconds)
+    residuals = matched_residual(edges, token, trial)
+    s = cp.solve(token,edges+cuts,layouts=layouts,original=initial,seconds=seconds,
+                 residuals=residuals)
     masks = {}
     for group,sig in shape.items():
         masks[group] = sorted(i for (key,i),active in s.choices.items() if key == sig and active)
     return dict(status=s.status, ticks=s.ticks, control=s.baseline, lower_bound=s.lower_bound,
+                correction=s.correction, score_bound=s.score_bound,
+                fitted_trial=trial if residuals else None,
                 opened=[k for (kind,k),chosen in s.choices.items() if kind=="handoff" and chosen],
                 gap=s.gap, selected_layout=[(a,b) for _,a,b in s.layout.windows],
                 address_count=len(s.addresses), decisions=len(s.choices), early_masks=masks,
@@ -101,10 +133,11 @@ def complete_masks(groups, selected):
 
 def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
     from resident_cuts_v6 import opportunities
-    if handoffs not in (None,"control","solve"):
+    if handoffs not in (None,"control","solve","attention","attention-control"):
         raise ValueError("unknown handoff choice")
     waves = {}
-    files = json.loads(bundle.read_text())["inputs"]
+    doc = json.loads(bundle.read_text())
+    files = doc["inputs"]
     source = bundle.parent/files["whole-schedule"]
     if "matrix_handoffs" in json.loads(source.read_text()) and handoffs is None:
         raise ValueError("reselect solve or control for a compiled handoff bundle")
@@ -112,9 +145,20 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
     edges = tuple(issue_edges(token, waves))
     dense = json.loads((bundle.parent/files["token-waves"]).read_text())
     layouts,initial = homes(dense)
-    available = opportunities(token,dense) if handoffs=="solve" else {}
+    available = opportunities(token,dense) if handoffs in ("solve","attention","attention-control") else {}
+    if handoffs != "attention":
+        available = {name:row for name,row in available.items() if row[2] != 3}
     offered, cuts = resident_handoff.bind(token,available)
-    result = runner(_solve,offered,edges,layouts,initial,seconds,cuts)
+    session = json.loads((bundle.parent/files["session-plan"]).read_text())
+    program = json.loads((bundle.parent/files["imem-plan"]).read_text())
+    context = dict(image=session["image"],route_cpu=doc.get("route_cpu"),
+                   strip_backing=program.get("strip_backing"),
+                   position=json.loads((bundle.parent/"search.json").read_text())["position"],
+                   **{k:session["selected"][k] for k in ("sd_receive","credits")})
+    trial = json.loads(config.read_text()).get("issue_trial")
+    if not trial or any(trial[k] != v for k,v in context.items()):
+        trial = None
+    result = runner(_solve,offered,edges,layouts,initial,seconds,cuts,trial)
     if handoffs:
         result["handoffs"] = [available[name] for name in result["opened"]]
         result["handoff_incumbent"] = result["control"]
@@ -156,7 +200,7 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
     for i,(name,p,owner) in enumerate(token.streams):
         if waves[name].ring:
             sig = tuple((t.band.role,t.band.valid_bytes,t.band.pi_bytes) for t in p.transfers)
-            if equivalent[sig]:
+            if equivalent[sig] and not result["fitted_trial"]:
                 streams[i] = name,p,owner
                 for group in groups.values():
                     if group["id"].endswith(".bypass") and tuple(
@@ -180,8 +224,11 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None):
             if emitted.witness[key].start < last.get(rail,0):
                 raise ValueError("controller changed fixed resource order")
             last[rail] = emitted.witness[key].end
-    result.update(solver_ticks=result["ticks"],ticks=ticks,
-                  gap=(ticks-result["lower_bound"])/ticks if ticks else 0,
+    score = ticks + result["correction"]
+    if score < result["score_bound"]:
+        raise ValueError("lowered controller violates the fitted score bound")
+    result.update(solver_ticks=result["ticks"],ticks=ticks,score=score,
+                  gap=(score-result["score_bound"])/score if score else 0,
                   stamps=[(emitted.witness[e.id].start,emitted.witness[e.id].end)
                           for e in token.model.graph.events])
     result.update(events=len(token.model.graph.events),reservations=len(token.reservations),
@@ -214,6 +261,10 @@ def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=N
     groups = {g["id"]:g for g in whole["groups"]}
     if handoffs:
         whole["matrix_handoffs"] = report["handoffs"]
+        if handoffs in ("attention","attention-control"):
+            whole["matrix_output"] = True
+        else:
+            whole.pop("matrix_output", None)
     depth = int(audit["candidate"].split("/")[-1])
     masks = report["early_masks"]
     old = {k:groups[k]["actions"] for k in masks}
@@ -264,7 +315,7 @@ if __name__ == "__main__":
     parser.add_argument("output",type=Path)
     parser.add_argument("--seconds",type=float,default=15)
     parser.add_argument("--refine",action="store_true",help="emit a new derived build bundle")
-    parser.add_argument("--handoffs",choices=("control","solve"))
+    parser.add_argument("--handoffs",choices=("control","solve","attention","attention-control"))
     args = parser.parse_args()
     if args.refine:
         result = refine(args.config,args.bundle,args.output,args.seconds,args.handoffs)

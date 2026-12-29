@@ -111,6 +111,10 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
         if on_wave is not None:
             on_wave(name, w)
         def collect(plan):
+            if native:
+                output = w.model.bindings[use]["fixed_output"]
+                bindings = {**plan.bindings, use:{**plan.bindings.get(use,{}), "fixed_output":output}}
+                plan = replace(plan, bindings=bindings)
             streams.append((name, plan, owner))
         mask = joint_ring.advanced_ordinals(group["actions"]) if w.ring else None
         selected, actions = whole_policy.solve_wave(w, early_mask=mask, collector=collect)

@@ -256,7 +256,10 @@ def reconcile(policy, whole, dense, mixed):
                    slots=winner['slots'], image=whole['image'], status=selection['status'])
     if "matrix_handoffs" in whole:
         import resident_cuts_v6
-        summary["matrix_handoffs"] = len(resident_cuts_v6.validate(dense, whole["matrix_handoffs"]))
+        selected = resident_cuts_v6.validate(dense, whole["matrix_handoffs"])
+        if any(r[2] == 3 for r in selected) and not whole.get("matrix_output"):
+            raise ValueError("selected an unavailable output projection handoff")
+        summary["matrix_handoffs"] = len(selected)
     return summary
 
 
@@ -489,6 +492,8 @@ def main():
         if args.scout:
             if observe and summary.get("route_cpu") == "paired" and "matrix_handoffs" not in summary:
                 flags.append("--scout-handoffs")
+            if os.environ.get("T64_SCOUT_OUTPUT") == "1":
+                flags.append("--scout-output")
             strip = document.get('scout_head_strip') if args.head_strip == 'auto' else args.head_strip
             if strip:
                 flags += ['--scout-head-strip', strip]

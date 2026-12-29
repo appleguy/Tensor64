@@ -3,7 +3,7 @@ static const struct jvh_edge {
     uint16_t layer, last;
     uint8_t prior, successor, first, landing;
     unsigned source;
-} jvh_edges[JV_LEN(jvt_attention)][2] __attribute__((used))={
+} jvh_edges[JV_LEN(jvt_attention)][3] __attribute__((used))={
 /* RECORDS */
 };
 static struct {
@@ -57,7 +57,7 @@ static int jvh_issue(void *ctx,const struct jg_action *a)
 
 static void jvh_launch(unsigned request)
 {
-    if (jva_role>=2) return;
+    if (jva_role>=3) return;
     const struct jvh_edge *e=&jvh_edges[jv.layer][jva_role];
     /* Opaque address keeps the same reader and read-only table for a zero mask. */
     __asm__ volatile ("" : "+r"(e));

@@ -2,6 +2,7 @@
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from .event_ir import Event, Graph, Lease
+from .joint_residency import FixedReservation
 from .verify_schedule import Interval, verify_schedule
 from .workload import ModelWorkload
 
@@ -65,6 +66,27 @@ def _order(reservations, clock, posts):
     return edges
 
 
+def _output_leases(outputs, after_events, events):
+    """Bind fixed CPU-copy destinations through their complete object consumer."""
+    reads, writes = defaultdict(list), defaultdict(list)
+    reservations, leases = [], []
+    for writer, band, (lo, hi, consumer) in outputs:
+        targets = after_events[consumer]
+        if len(targets) != 1 or not 0 <= lo < hi or hi-lo != band.valid_bytes:
+            raise ValueError("invalid fixed copy output")
+        reader, = targets
+        region = f"{writer}.output"
+        key = region + "@0"
+        reservations.append(FixedReservation(key, band, "rdram", lo, hi-lo, (lo,hi), None, None,
+                                             writer, writer, reader, False, False))
+        leases.append(Lease(region, 0, writer, reader))
+        writes[writer].append(key)
+        reads[reader].append(key)
+    return reservations, leases, [replace(e, reads=(*e.reads,*reads[e.id]),
+                                          writes=(*e.writes,*writes[e.id]))
+                                  if e.id in reads or e.id in writes else e for e in events]
+
+
 def join(streams, *, after=None, advance=(), sp_dma=None):
     """Join (unique name, checked PlanResult, prior admission name or None).
 
@@ -82,6 +104,7 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
     clock = {start: Interval(0, 0)}
     prices, bindings, cuts, posts = {}, {}, {}, {}
     reservations, leases, markers = [], [], []
+    outputs, after_events = [], defaultdict(list)
     previous = ticket = start
     resident = False
     at = 0
@@ -103,6 +126,11 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
         consumers = {k for t in p.transfers for k in t.consumers}
         ids = {e.id for e in p.graph.events}
         for t in p.transfers:
+            for reader in t.consumers:
+                binding = p.bindings.get(reader)
+                output = binding.get("fixed_output") if isinstance(binding, dict) else None
+                if output is not None:
+                    outputs.append((local(reader), t.band, output))
             if t.id + ".post" in ids:
                 posts[local(t.ram)] = local(t.id + ".post")
         for e in p.graph.events:
@@ -135,6 +163,7 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
         clock[done] = Interval(at, at)
         for j, (op, cost) in enumerate(after.get(name, ())):
             key = f"token.{i}.after.{j}"
+            after_events[op].append(key)
             if cost is None:
                 markers.append(key)
             else:
@@ -148,6 +177,9 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
         previous, resident = done, known
     if not cuts or advance - cuts.keys() or after.keys() - cuts.keys() or sp_dma.keys() - clock.keys():
         raise ValueError("unknown wave or empty stream")
+    fixed, output_leases, events = _output_leases(outputs, after_events, events)
+    reservations.extend(fixed)
+    leases.extend(output_leases)
     edges = _order(reservations, clock, posts)
     graph = Graph(tuple(replace(e, prerequisites=tuple(dict.fromkeys((*e.prerequisites, *edges[e.id]))))
                         if e.id in edges else e for e in events), tuple(leases), complete=True)

@@ -39,6 +39,16 @@ class TokenSearch(unittest.TestCase):
             self.assertEqual(s.addresses,{"p":124})
             self.assertEqual(s.layout,self.b)
 
+    def test_measured_residual_changes_choice_but_never_event_prices(self):
+        for delay, expected, ticks, score in ((4, True, 9, 13), (6, False, 14, 14)):
+            s = solve(self.token,[self.switch],residuals={self.switch.key:(0,delay)})
+            self.assertEqual(s.choices[self.switch.key],expected)
+            self.assertEqual((s.ticks,s.score_bound,s.gap),(ticks,score,0))
+            self.assertEqual(s.witness["issue"].end-s.witness["issue"].start,5)
+        for bad in ({("x",):(0,2)}, {self.switch.key:(-1,0)}):
+            with self.assertRaisesRegex(ValueError,"residual"):
+                solve(self.token,[self.switch],residuals=bad)
+
     def test_deadline_keeps_real_incumbent(self):
         s = solve(self.token,[self.switch],layouts=(self.a,self.b),seconds=0)
         self.assertEqual((s.status,s.ticks,s.addresses),("UNKNOWN",14,{"p":104}))

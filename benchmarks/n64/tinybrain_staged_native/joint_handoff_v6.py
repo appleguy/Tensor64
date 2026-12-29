@@ -4,8 +4,25 @@ import re
 from resident_frequency_build import edit
 
 
-def apply(unit, data, rows):
+def apply(unit, data, rows, *, output=True):
     rows = tuple(rows)
+    if unit.name == "tinybrain.c" and output:
+        # V still computes every position. Only its following O uses the
+        # query range, which may be empty on a pruned final prompt layer.
+        data = edit(data, "project_matrix(layer,V8_ATTN_V,0,jobs,count,0)",
+                    "project_matrix(layer,V8_ATTN_V,0,jobs,count,first)")
+        data = edit(data, "extern const void *jva_read(unsigned);",
+                    "extern const void *jva_read(unsigned), *jva_read_last(unsigned);")
+        data = edit(data, "(first==count && role!=V8_ATTN_Q)) goto fault;",
+                    """(first==count && role!=V8_ATTN_Q && role!=V8_ATTN_V)) goto fault;
+    const bool has_next=first<count;
+    if (role==V8_ATTN_V) first=0;
+#ifdef TB_CACHE_ATTENTION
+#error "Resident V to O requires the local attention path"
+#endif""")
+        data = edit(data, "attention ? jva_read(row/64u) :",
+                    """attention ?
+            (row+64==rows && has_next ? jva_read_last(row/64u) : jva_read(row/64u)) :""")
     if unit.name == "tinybrain.c":
         return edit(data, '    if (!tb_pk_drain(&packed_sp)) return fail("packed projection drain");',
                     '''    if (!tb_pk_drain(&packed_sp)) {
@@ -20,14 +37,17 @@ def apply(unit, data, rows):
         layer, prior, successor, last, first, source, landing = row
         if (any(type(k) is not int for k in row)
                 or not 0 <= layer <= 65535 or not 0 <= last < 65535
-                or (prior,successor) not in ((0,1),(1,2)) or first != 0
+                or (prior,successor) not in ((0,1),(1,2),(2,3)) or first != 0
                 or landing not in (0,1) or not 0 < source < 2**32 or source % 8
-                or (layer,prior) in seen):
+                or (not output and prior == 2) or (layer,prior) in seen):
             raise ValueError("invalid resident PI handoff")
         seen.add((layer,prior))
         table.append(f"    [{layer}][{prior}]={{{layer},{last},{prior},{successor},{first},{landing},{source:#x}u}},")
     begin, = re.findall(r"    jv_begin\(JV_ATTN,plan->rows,plan->length,requests,([^;]+)\);", data)
     code = Path(__file__).with_suffix('.inc').read_text()
+    if not output:
+        code = edit(code, "jvh_edges[JV_LEN(jvt_attention)][3]", "jvh_edges[JV_LEN(jvt_attention)][2]")
+        code = edit(code, "if (jva_role>=3)", "if (jva_role>=2)")
     code = code.replace("/* RECORDS */", " ".join(table) if table else "    [0][0]={0},")
     data = edit(data, "static void jv_release(void *ctx)",
                 "static bool jvh_retiring(void);\nstatic void jv_release(void *ctx)")
@@ -46,13 +66,19 @@ def apply(unit, data, rows):
     data = edit(data, f"    jv_begin(JV_ATTN,plan->rows,plan->length,requests,{begin});",
                 f"""    if (jvh.edge) jvh_adopt(plan,layer,role,{begin});
     else jv_begin(JV_ATTN,plan->rows,plan->length,requests,{begin});""")
-    data = edit(data, "const void *jva_read(unsigned request) { return jv_read(NULL,request); }",
-                """const void *jva_read(unsigned request)
+    routine = """const void *jva_read(unsigned request) { return jv_read(NULL,request); }
+const void *jva_read_last(unsigned request)
+{
+    const void *p=jv_read(NULL,request);
+    jvh_launch(request);
+    return p;
+}""" if output else """const void *jva_read(unsigned request)
 {
     const void *p=jv_read(NULL,request);
     if (request+1==jv.cursor.requests) jvh_launch(request);
     return p;
-}""")
+}"""
+    data = edit(data, "const void *jva_read(unsigned request) { return jv_read(NULL,request); }", routine)
     return edit(data, "    if (jv.kind || v8c_hp_pending() || !MR_SP_JOINED) v8c_retain(&controller,232);",
                 """    if (jv.kind || !MR_SP_JOINED || !jvh_retiring()) v8c_retain(&controller,232);
     if (jvh.edge) jvh.closed=true;""")

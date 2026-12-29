@@ -191,6 +191,10 @@ class Reservation:
     prior_ready: str | None = None
 
 
+class FixedReservation(Reservation):
+    """A linked address that can alias a movable landing at different times."""
+
+
 @dataclass(frozen=True)
 class Transfer:
     id: str

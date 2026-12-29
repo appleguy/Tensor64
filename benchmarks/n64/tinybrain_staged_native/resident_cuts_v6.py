@@ -1,6 +1,6 @@
 """Map the guest's supported matrix transitions onto adjacent resident waves."""
 
-ROLES = ("q","k","v")
+ROLES = ("q","k","v","o")
 
 
 def records(dense):

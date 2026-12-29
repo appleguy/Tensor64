@@ -131,6 +131,7 @@ def options(parser):
     parser.add_argument("--scout-head-strip", choices=("stock", "scheduled", "stock-padded"))
     parser.add_argument("--scout-handoffs", action="store_true",
                         help="size the cross-matrix controller before selecting its rows")
+    parser.add_argument("--scout-output", action="store_true")
     parser.add_argument("--imem-plan", type=Path,
                         help="lower the joint planner's checked linked program visits")
     parser.add_argument("--token-waves", type=Path,
@@ -194,6 +195,8 @@ def main(*, source_passes=(), link_checks=()):
     args = parser.parse_args()
     if args.scout_handoffs and not (args.mixed_link_scout and args.whole_schedule):
         parser.error("handoff sizing requires a provisional whole schedule")
+    if args.scout_output and not args.mixed_link_scout:
+        parser.error("output sizing requires a provisional link")
     if args.scout_head_strip and not (args.mixed_link_scout and args.imem_plan):
         parser.error("only the provisional scout may override the plan's head strip")
     if args.observe and not (args.lifecycle and args.split_schedule and args.strict_tickets):
@@ -557,7 +560,9 @@ def main(*, source_passes=(), link_checks=()):
             source_passes += (joint_route_cpu.apply,)
             target += "_rpair"
         if args.whole_schedule:
-            handoffs = json.loads(args.whole_schedule.read_text()).get("matrix_handoffs")
+            schedule = json.loads(args.whole_schedule.read_text())
+            handoffs = schedule.get("matrix_handoffs")
+            has_output = args.scout_output or schedule.get("matrix_output",False)
             if args.scout_handoffs and handoffs is None:
                 handoffs = []
             if handoffs is not None:
@@ -566,7 +571,7 @@ def main(*, source_passes=(), link_checks=()):
                     parser.error("resident handoff requires the observed strict controller")
                 resident_cuts_v6.validate(json.loads(args.token_waves.read_text()),handoffs)
                 def handoff(unit, data):
-                    return joint_handoff_v6.apply(unit,data,handoffs)
+                    return joint_handoff_v6.apply(unit,data,handoffs,output=has_output)
                 source_passes += (handoff,)
                 target += "_xh"
         if source_passes:

@@ -11,6 +11,7 @@ from graphlib import TopologicalSorter
 from math import ceil, isfinite
 from ortools.sat.python import cp_model
 
+from .joint_residency import FixedReservation
 from .verify_schedule import Interval, verify_schedule
 
 
@@ -39,16 +40,22 @@ class Solution:
     layout: Layout
     addresses: dict
     baseline: int
+    correction: int = 0
+    score_bound: int = 0
 
     @property
     def gap(self):
-        return (self.ticks-self.lower_bound)/self.ticks if self.ticks else 0
+        score = self.ticks + self.correction
+        return (score-(self.score_bound or self.lower_bound))/score if score else 0
 
 
 def _homes(reservations, original, layouts):
     """Check a bijection of physical landing slots, including fixed exclusions."""
     fixed, movable = set(), {}
+    pinned = {(r.space, *r.range) for r in reservations if isinstance(r, FixedReservation)}
     for r in reservations:
+        if isinstance(r, FixedReservation):
+            continue
         a, b = r.range
         occupied = False
         for i, (space, lo, hi) in enumerate(original.windows):
@@ -68,7 +75,8 @@ def _homes(reservations, original, layouts):
         seen = set(fixed)
         for (s,a,b), (t,c,d) in zip(original.windows,option.windows,strict=True):
             if (s != t or b-a != d-c or not 0 <= c < d or
-                    any(t == u and c < y and x < d for u,x,y in seen)):
+                    any(t == u and c < y and x < d for u,x,y in seen) or
+                    ((a,b) != (c,d) and any(t == u and c < y and x < d for u,x,y in pinned))):
                 raise ValueError("incompatible physical layout")
             seen.add((t,c,d))
     return movable
@@ -97,12 +105,14 @@ def _project(graph, deps, switches, selected):
 
 
 def solve(token, switches=(), *, layouts=(Layout(()),), original=None, seconds=15,
-          fixed_order=True):
+          fixed_order=True, residuals=None):
     """Optimize an admitted token. The bound is conditional on its cuts and domains.
 
     A fixed command stream permits exact unary resource chains in place of
     disjunctions. Otherwise let CP-SAT arbitrate free same-resource order.
     The supplied witness is always a feasible incumbent, including on timeout.
+    Optional per-key (serial, early) residuals rank competing implementations.
+    A matched difference is paid once per shared key, outside the event clock.
     """
     if not isfinite(seconds) or seconds < 0:
         raise ValueError("invalid time limit")
@@ -115,6 +125,14 @@ def solve(token, switches=(), *, layouts=(Layout(()),), original=None, seconds=1
     duration = {k:iv.end-iv.start for k,iv in token.witness.items()}
     switches = tuple(switches)
     deps, initial = _edges(graph,switches)
+    residuals = {} if residuals is None else residuals
+    if any(k not in initial or len(row) != 2 or
+           any(type(v) is not int or v < 0 for v in row)
+           for k,row in residuals.items()):
+        raise ValueError("invalid measured residual")
+    def correction(choices):
+        return sum(row[choices[k]] for k,row in residuals.items())
+    incumbent = before + correction(initial)
     m = cp_model.CpModel()
     claims = defaultdict(list)
     for e in graph.events:
@@ -130,7 +148,7 @@ def solve(token, switches=(), *, layouts=(Layout(()),), original=None, seconds=1
     # the switch arcs is a relaxation, so these bounds also hold when they
     # are restored. Closed boundaries propagate all the way to the last user.
     order = tuple(TopologicalSorter(deps).static_order())
-    lo, hi = {}, {k:before-duration[k] for k in order}
+    lo, hi = {}, {k:incumbent-duration[k] for k in order}
     for k in order:
         lo[k] = max((lo[a]+duration[a] for a in deps[k]),default=0)
     for k in reversed(order):
@@ -173,12 +191,15 @@ def solve(token, switches=(), *, layouts=(Layout(()),), original=None, seconds=1
     m.add_hint(delta,original.penalty)
     floor = max((sum(duration[k] for k in tasks) for tasks in claims.values()), default=0)
     floor = max(floor,max((lo[k]+duration[k] for k in order),default=0))
-    wall = m.new_int_var(floor,before,"token")
+    wall = m.new_int_var(floor,incumbent,"token")
     for k in set(ends).difference(a for v in deps.values() for a in v):
         m.add(wall >= ends[k])
     m.add_hint(wall,before)
     scale = 1 + max(price)-min(price)
-    m.minimize(wall*scale + delta-min(price))
+    score = wall + sum(a + (b-a)*bits[k] for k,(a,b) in residuals.items())
+    m.add(score <= incumbent)
+    m.minimize(score*scale + delta-min(price))
+    score_bound = floor
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
     solver.parameters.cp_model_presolve = True
@@ -194,7 +215,9 @@ def solve(token, switches=(), *, layouts=(Layout(()),), original=None, seconds=1
         witness = {k:Interval(solver.value(starts[k]),solver.value(ends[k])) for k in starts}
         ticks = solver.value(wall)
         # The secondary objective contributes at most scale-1 to the bound.
-        floor = max(floor,ceil((solver.best_objective_bound-scale+1)/scale))
+        score_bound = max(floor,ceil((solver.best_objective_bound-scale+1)/scale))
+        if not residuals:
+            floor = score_bound
     elif status == cp_model.UNKNOWN:
         layout, picked, witness, ticks = original, initial, token.witness, before
         addresses = {k:original.windows[i][1]+off for k,(i,off) in movable.items()}
@@ -204,10 +227,12 @@ def solve(token, switches=(), *, layouts=(Layout(()),), original=None, seconds=1
            for arm,issue in switch.launch):
         raise ValueError("asynchronous launch after arm")
     checked = _project(graph,deps,switches,picked)
+    adjustment = correction(picked)
     if (verify_schedule(checked,token.model.event_prices,witness) != ticks or
-            not floor <= ticks <= before):
+            ticks < floor or not score_bound <= ticks+adjustment <= incumbent):
         raise ValueError("whole-token replay mismatch")
-    return Solution(solver.status_name(status),ticks,floor,witness,picked,layout,addresses,before)
+    return Solution(solver.status_name(status),ticks,floor,witness,picked,layout,addresses,
+                    before,adjustment,score_bound)
 
 
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1
