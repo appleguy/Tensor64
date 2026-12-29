@@ -40,6 +40,8 @@ MEMORY = {
     "pkm-507": ("engram-memrun-20261224/rows/mem", 229376),
     "pkm-507-mid": ("engram-memrun-20261224/rows/mem", 245760),
     "pkm-507-next": ("engram-memrun-20261224/rows/mem", 262144),
+    "pkm-507-264192": ("engram-memrun-20261224/rows/mem", 264192),
+    "pkm-507-266240": ("engram-memrun-20261224/rows/mem", 266240),
     "pkm-507-294912": ("engram-memrun-20261224/rows/mem", 294912),
     "pkm-p1c": ("p1c-trial-20261226/p1c", 32768),
 }

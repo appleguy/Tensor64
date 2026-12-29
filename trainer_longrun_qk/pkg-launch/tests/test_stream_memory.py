@@ -49,6 +49,8 @@ class MemoryCheckpoints(unittest.TestCase):
         self.assertAlmostEqual(nll.sum().item()/counts.sum().item(), 0.69314718, places=6)
 
     def test_checkpoint_identity(self):
+        for step in (264192, 266240):
+            self.assertEqual(MEMORY[f"pkm-507-{step}"], (MEMORY["pkm-507"][0], step))
         self.assertEqual(MEMORY["pkm-507-294912"], (MEMORY["pkm-507"][0], 294912))
         for arm, (_, step) in MEMORY.items():
             family = memory_family(arm)
