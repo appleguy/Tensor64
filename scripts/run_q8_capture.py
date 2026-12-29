@@ -597,6 +597,28 @@ def run(args, *, session, serial, revision, physical=False,
         receipt.update(rejected_consumer=str(rejected_consumer), **reviewed_v6p(
             json.loads(rejected_consumer.read_text()),
             rejected_consumer.with_name("usb.log").read_bytes(),args.serial,mode))
+    elif rejected_guest and json.loads(rejected_guest.read_text()).get("target") == "tinybrain-sd-trace":
+        previous = json.loads(rejected_guest.read_text())
+        raw = rejected_guest.with_name("usb.log").read_bytes()
+        start = "tinybrain-sd-trace"
+        decoded = logs.verify(start, raw)
+        if (target != "idle" or args.action != "restore" or not physical
+                or digest(rejected_guest.read_bytes()) != "dd25bfeeac978db1fd51cf89bd5983b6df912cf1145cef787da7368c99916625"
+                or digest(raw) != "ed81afa5b81a058f378b2993a40315b15eecd8166318eea9e8344e4a1fbe9254"
+                or previous.get("revision") != {"runner": "d8300df2e787fd8aac51698e3f5fc621ebd3b6b5", "transport": "e5f67c0bf0ce699098f11b851d582b138b4ff0db"}
+                or previous.get("status") != "failed" or previous.get("phase") != "release"
+                or previous.get("state") != "unresolved" or previous.get("start") != "idle"
+                or previous.get("action") != "capture" or previous.get("serial") != args.serial
+                or previous.get("error") != "KeyError: 'completed_sd_answer'"
+                or previous.get("readback_verified") is not True
+                or (previous.get("rom_bytes"), previous.get("rom_zhash")) != IMAGES[start]
+                or not previous.get("firmware") or not previous.get("sram_before")
+                or previous.get("sram_after") != previous.get("sram_before")
+                or decoded != previous.get("result") or decoded.get("mode") != "sd"
+                or decoded.get("terminal") != previous.get("terminal")):
+            raise ValueError("expected the reviewed TBTR release failure")
+        receipt.update(failed_guest_receipt=str(rejected_guest), failed_log_zhash=digest(raw),
+                       expected_sram=previous["sram_before"], expected_firmware=previous["firmware"])
     elif rejected_guest:
         # s1 cleared its recorder. r43_1 stopped at HEAD 34 of 41 with event
         # overflow, disarmed and completed its landing checks. Neither log
@@ -859,7 +881,8 @@ def run(args, *, session, serial, revision, physical=False,
                     transition(wire, start, target, image, receipt, checkpoint, args.timeout)
                 checkpoint("release")
         if target in logs.ANSWER_ENDS:
-            receipt["result"]["completed_sd_answer"] &= physical
+            if target != "tinybrain-sd-trace":
+                receipt["result"]["completed_sd_answer"] &= physical
             receipt["result"]["timing_usable"] &= physical
             if target == "tinybrain-answer-fast":
                 receipt["result"]["fast_timing_usable"] &= physical
