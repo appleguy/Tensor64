@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-sync-pairs": (999424, "1fb1f906ed30d3e7bcc663c70c5c2ba142efe171510273ec9ae0e19b14f24284"),
     "tinybrain-sync-order": (999424, "53bb4c3e51af933fc890be2c9c6af983b5ac09d60a5d2f69d27e95773c67386e"),
     "tinybrain-sync-profile": (999424, "732affa5ec67343e827b61d520163bb9214776ea65375fe802363342b6872d45"),
     "tinybrain-sync-fanout": (999424, "f1cf46a0e8163604b625f3e62204c686e7eaacac4a49cb0f9186432e39804f84"),
