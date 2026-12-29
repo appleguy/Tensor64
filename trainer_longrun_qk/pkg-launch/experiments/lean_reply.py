@@ -20,7 +20,12 @@ LEAN_COOL = "87f74e5e09bbb157173d7bdaf2e4ab07b95dc5516ec9706a2780001739eb3208"
 BATCH = 8
 SEED = 181218
 PEAK_LR = 0.00016
-PROFILES = {"early4": (4, 4, 2, 2), "late4": (2, 2, 4, 4)}
+# Each schedule spends 12 visits per pass. The gradual pair moves one
+# selection across the middle boundary while keeping the ends fixed.
+PROFILES = {
+    "early4": (4, 4, 2, 2), "late4": (2, 2, 4, 4),
+    "p2334": (2, 3, 3, 4), "p4332": (4, 3, 3, 2),
+}
 
 
 def fd(n):
@@ -246,7 +251,7 @@ def main():
     parser.add_argument("--fanout", type=int, choices=(2, 3),
                         help="Use this expert fanout for Flux 12/4 short QA2 from step 16384")
     parser.add_argument("--profile", choices=PROFILES,
-                        help="Use wider routing in the first or last two shared core blocks")
+                        help="Assign 12 expert visits across four shared blocks on each pass")
     parser.add_argument("--cool", action="store_true",
                         help="Require the Flux 12/4 parent cooled linearly to zero at 32768")
     mode = parser.add_mutually_exclusive_group()

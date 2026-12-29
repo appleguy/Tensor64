@@ -8,6 +8,20 @@ from experiments import recurrent_moe as ref
 
 
 class AnswerOnly(unittest.TestCase):
+    def test_matched_middle_widths(self):
+        from types import SimpleNamespace
+        net = SimpleNamespace(core=[SimpleNamespace() for _ in range(4)])
+        for side, gradual in (("early4", "p4332"), ("late4", "p2334")):
+            original = reply.install_profile(net, side)
+            visits = reply.install_profile(net, gradual)
+            expected = [int(x) for x in gradual[1:]]
+            self.assertEqual([block.top for block in net.core], expected)
+            self.assertEqual(visits, expected * 2)
+            self.assertEqual(sum(visits), 24)
+            for i in (0, 3, 4, 7):
+                self.assertEqual(visits[i], original[i])
+            self.assertEqual(sum(original), sum(visits))
+
     def test_uniform_indices(self):
         ids = reply.uniform_indices(8261, 2596)
         self.assertEqual(ids, sorted(set(ids)))
