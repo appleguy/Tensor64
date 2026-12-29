@@ -10,6 +10,9 @@ static struct {
     uint32_t lba, sectors, source, issued;
     uint32_t span, wait;
     bool busy;
+#if defined(V8C_EXPERT_PI) && V8C_EXPERT_PI
+    uint32_t expert_phase, expert_next;
+#endif
 } v8c_hp;
 
 static inline bool v8c_hp_pending(void)
@@ -37,6 +40,29 @@ static inline bool v8c_hp_ready(uint32_t lba, uint32_t sectors, uint32_t source)
     return rh_address(lba,sectors,&expected,&hot)==1 && hot && expected==source;
 }
 
+#if defined(V8C_EXPERT_PI) && V8C_EXPERT_PI
+/* The guest checks the two exact grants, SP idle and page exclusion. The
+ * planner owns reuse through the final fold. This predicate and the lookup
+ * below must use local state only, including when called during a PI join. */
+static bool v8c_xp_landing(void *ram);
+
+static inline bool v8c_xp_lookup(uint32_t lba,uint32_t sectors,void *ram,
+                                 unsigned *slot,unsigned *source)
+{
+    if (!rh.phase || !mr_wave.active || mr_wave.next>=mr_wave.limit ||
+        mr_wave.next/MR_BANDS>=MR_EMPTY || !v8c_xp_landing(ram)) return false;
+    unsigned e=mr_wave.batch[mr_wave.next/MR_BANDS], j=mr_wave.next%MR_BANDS;
+    struct mrd_transfer p;
+    if (!mrd_lookup(mr_wave.layer,e,j,&p) || lba!=p.lba || sectors!=p.sectors ||
+        p.padded!=sectors*512u || owner!=(p.role==MRD_DOWN ? 7u : 5u)) return false;
+    unsigned id=mr_wave.slot_by_expert[e];
+    if (id>=mr_wave.count || id>=MR_MAX_QUOTA || mr_wave.prior[id]!=e ||
+        mr_wave.next_id[id]!=e || (mr_wave.joined[id]&(1u<<j))) return false;
+    *slot=mr_wave.slot+id;
+    return *slot<MR_COUNT && mr_ready[*slot]==e && mr_slot_source(*slot,&p,source);
+}
+#endif
+
 static inline int v8c_hp_start(struct v8_image_c *c, uint32_t lba, uint32_t sectors,
                                uint32_t source, void *ram)
 {
@@ -45,12 +71,25 @@ static inline int v8c_hp_start(struct v8_image_c *c, uint32_t lba, uint32_t sect
 #ifdef T64_V8_IMAGE_C_AHEAD_H
     v8c_ahead_finish(c);
 #endif
-    if (!v8c_admitted(lba,sectors) || !v8c_landing(ram,sectors*512u) ||
-        !v8c_hp_ready(lba,sectors,source))
+    if (!v8c_admitted(lba,sectors) || !v8c_landing(ram,sectors*512u))
         return v8c_fail(c,222);
     if (c->calls!=c->armed || c->calls!=c->restored || v8c_tuple()!=V8C_BOOT ||
         sc64aux_pi_reset_count()!=c->epoch)
         v8c_retain(c,223);
+
+#if defined(V8C_EXPERT_PI) && V8C_EXPERT_PI
+    v8c_hp.expert_phase=0;
+    if (!source) {
+        unsigned slot,cart;
+        if (!v8c_xp_lookup(lba,sectors,ram,&slot,&cart)) return v8c_fail(c,222);
+        mr_guard(c,slot,true);
+        mr_wave.started=true;
+        source=cart;
+        v8c_hp.expert_phase=rh.phase;
+        v8c_hp.expert_next=mr_wave.next;
+    } else
+#endif
+    if (!v8c_hp_ready(lba,sectors,source)) return v8c_fail(c,222);
 
     v8c_hp.owner=c;
     v8c_hp.ram=ram;
@@ -82,6 +121,15 @@ static inline int v8c_hp_join(struct v8_image_c *c, uint32_t lba, uint32_t secto
                               uint32_t source, void *ram)
 {
     uint32_t start=v8c_clock();
+#if defined(V8C_EXPERT_PI) && V8C_EXPERT_PI
+    if (v8c_hp_pending() && v8c_hp.expert_phase) {
+        unsigned slot,cart;
+        if (source || v8c_hp.expert_phase!=rh.phase || v8c_hp.expert_next!=mr_wave.next ||
+            !v8c_xp_lookup(lba,sectors,ram,&slot,&cart))
+            v8c_retain(v8c_hp.owner,227);
+        source=cart;
+    }
+#endif
     if (!v8c_hp_pending() || v8c_hp.owner!=c || v8c_hp.ram!=ram ||
         v8c_hp.lba!=lba || v8c_hp.sectors!=sectors || v8c_hp.source!=source)
         v8c_retain(v8c_hp_pending() ? v8c_hp.owner : c,227);
@@ -118,8 +166,23 @@ static inline int v8c_hp_join(struct v8_image_c *c, uint32_t lba, uint32_t secto
     ++c->restored;
     ++c->calls;
     c->sectors+=sectors;
+#if defined(V8C_EXPERT_PI) && V8C_EXPERT_PI
+    if (v8c_hp.expert_phase) mr_join(4,true,sectors*512u);
+#endif
     v8c_hp.owner=0;
     return 0;
 }
+#if defined(V8C_EXPERT_PI) && V8C_EXPERT_PI
+/* Zero requests derivation from the live slot. Never accept a caller's
+ * cart address for an expert or let a miss become an implicit SD read. */
+static inline int v8c_xp_start(struct v8_image_c *c,uint32_t lba,uint32_t sectors,void *ram)
+{
+    return v8c_hp_start(c,lba,sectors,0,ram);
+}
+static inline int v8c_xp_join(struct v8_image_c *c,uint32_t lba,uint32_t sectors,void *ram)
+{
+    return v8c_hp_join(c,lba,sectors,0,ram);
+}
+#endif
 #endif
 /* Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79 */
