@@ -19,7 +19,7 @@ WAVE = re.compile(
     r"next=([0-9a-o]{4,24}),fan=([0-9a-n]{24})")
 
 
-def decode_wave(line, phase, layer, prior, *, fixed=False, quotas=QUOTAS):
+def decode_wave(line, phase, layer, prior, *, fixed=False, quotas=QUOTAS, exchange=()):
     m = WAVE.fullmatch(line)
     if not m or (int(m[1]), int(m[2])) != (phase, layer):
         raise ValueError("expert slots: malformed or out-of-order WAVE")
@@ -32,16 +32,22 @@ def decode_wave(line, phase, layer, prior, *, fixed=False, quotas=QUOTAS):
     positions = 23 if phase == 1 and layer < 11 else 1
     if max(fan) > positions or sum(fan) != positions * 4:
         raise ValueError("expert slots: invalid fanout")
-    # Retain every demanded prior in place, then assign missing experts in
-    # descending fanout, low-ID tie order to vacant slots in ascending order.
+    # Hits always refer to previously published identities, never a current fill.
     demand = {e for e, n in enumerate(fan) if n}
     carried = demand.intersection(old)
     expected = old[:]
+    missing = sorted(demand - carried, key=lambda e: (-fan[e], e))
     if phase == 1 or not fixed:
-        missing = sorted(demand - carried, key=lambda e: (-fan[e], e))
         vacant = (j for j in range(q) if old[j] not in carried)
         for j, e in zip(vacant, missing):
             expected[j] = e
+    elif exchange and missing:
+        # The linked rank order permits one idle victim at most. Keep every
+        # demanded prior in place even when a higher-fanout miss exists.
+        for rank in exchange[layer]:
+            if rank < q and old[rank] != EMPTY and old[rank] not in carried:
+                expected[rank] = missing[0]
+                break
     if new != expected:
         raise ValueError("expert slots: next slots disagree with demand and carry")
     used = sum(1 << e for e in demand)
@@ -81,7 +87,7 @@ def validate(lines, *, physical=True):
     return validate_slots(lines, physical=physical, fixed=False)
 
 
-def validate_slots(lines, *, physical, fixed, quotas=QUOTAS):
+def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=()):
     # The placement decoder supplies independently checked rank counts.
     # Legacy TBLS and TBLF retain their original layout.
     if len(quotas) != LAYERS or any(q < 0 or q > EMPTY for q in quotas):
@@ -124,7 +130,8 @@ def validate_slots(lines, *, physical, fixed, quotas=QUOTAS):
         if i:
             for layer in range(LAYERS):
                 prior = waves[-LAYERS]["next"] if i > 1 else [EMPTY]*width
-                w = decode_wave(rows[first + len(waves)], i, layer, prior, fixed=fixed, quotas=quotas)
+                w = decode_wave(rows[first + len(waves)], i, layer, prior, fixed=fixed,
+                                quotas=quotas, exchange=exchange)
                 current.append(w)
                 waves.append(w)
         _reconcile(p, x, current)

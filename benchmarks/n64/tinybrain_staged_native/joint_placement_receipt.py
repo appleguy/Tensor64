@@ -52,7 +52,7 @@ def placement_pin(rows):
                                    timeout=60).split()[0].decode("ascii")
 
 
-def _placed_slots(rows, tag):
+def _placed_slots(rows, tag, pin, exchange):
     # validate_joint has checked every original tag and normalized to TBLF.
     first = next((i for i, s in enumerate(rows) if s.startswith("TBLF,PLACE,")), -1)
     end = next((i for i, s in enumerate(rows) if s.startswith("TBLF,WAVE,")), -1)
@@ -81,16 +81,17 @@ def _placed_slots(rows, tag):
     if any(a[1] > b[0] for a, b in zip(occupied, occupied[1:])):
         raise ValueError(f"{tag} overlapping guarded slots")
     # Identical linked placements use the original TBJP canonical row prefix.
-    if placement_pin(["TBJP,"+s[5:] for s in rows[first:end]]) != PLACE_PIN:
+    if placement_pin(["TBJP,"+s[5:] for s in rows[first:end]]) != pin:
         raise ValueError(f"{tag} layout differs from the registered placement")
-    result = validate_slots(rows[:first]+rows[end:], physical=True, fixed=True, quotas=quotas)
-    result["placement"] = dict(pin=PLACE_PIN, quotas=quotas, slots=records)
+    result = validate_slots(rows[:first]+rows[end:], physical=True, fixed=True, quotas=quotas,
+                            exchange=exchange)
+    result["placement"] = dict(pin=pin, quotas=quotas, slots=records)
     return result
 
 
-def validate_placed(lines, *, physical, tag, build):
+def validate_placed(lines, *, physical, tag, build, pin=PLACE_PIN, exchange=()):
     return validate_joint(lines, physical=physical, head_grants=2, tag=tag, build=build,
-                          decode_slots=lambda rows: _placed_slots(rows, tag))
+                          decode_slots=lambda rows: _placed_slots(rows, tag, pin, exchange))
 
 
 def validate(lines, *, physical=True):
