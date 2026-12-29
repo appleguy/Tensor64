@@ -12,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "packed-rate": "26c223ac941f76f54336ae63f68db2914d848d3b5e7b864dbbfbcc84d7857984",
     "packed-attention-timed": "6e58794f4a740a046d6fd1acf57fc4e9c35c5f6251e3a5f8f1b06c5d5b9719f7",
     "packed-max": "e56b0046df13d2addc20eb6734ff4a11a205dc5a6b7bfe4ca22578cb2c88e08d",
     "packed-gate": "5f3ac3d176e9eb69387bc22e499fb8625ac177e058d30dbef1be0864569e7c16",
@@ -127,8 +128,9 @@ def cache():
     return dict(captures={"cache": c}, hz=HZ, arms=arms, metrics=metrics)
 
 
-def control():
-    c = capture("packed-control")
+def control(name="control"):
+    c = capture("packed-"+name)
+    base, change = ("control", "pwd4") if name=="rate" else ("boot", "control")
     runs = c["result"]["runs"]
     arms = []
     for run in runs:
@@ -137,25 +139,25 @@ def control():
         a.update(arm=w["arm"], restore=w["restore"], paid=w["total"],
                  window_other=w["total"]-w["arm"]-w["restore"]-a["wall"])
         arms.append(a)
-    groups = dict(boot_serial=(0, 7), boot_pipe=(1, 6), control_pipe=(2, 5), control_serial=(3, 4))
+    groups = {base+"_serial":(0, 7), base+"_pipe":(1, 6), change+"_pipe":(2, 5), change+"_serial":(3, 4)}
     metrics = dict(bytes_per_arm=504000, rows_per_arm=800)
-    for name, ids in groups.items():
+    for group, ids in groups.items():
         for key in ("arm", "restore", "paid", "window_other", "wall", "fill", "follow_poll",
                     "busy_lower", "issue_upper", "post_project_busy"):
-            metrics[name+"_"+key] = mean(arms[i][key] for i in ids)
+            metrics[group+"_"+key] = mean(arms[i][key] for i in ids)
         for key in arms[0]["foreground"]:
-            metrics[name+"_"+key] = mean(arms[i]["foreground"][key] for i in ids)
+            metrics[group+"_"+key] = mean(arms[i]["foreground"][key] for i in ids)
         for field in ("paid", "busy_lower", "issue_upper"):
-            metrics[name+"_"+field+"_MBps"] = 504000*HZ/1e6/metrics[name+"_"+field]
-    for name, a, b in (("serial_profile", "boot_serial", "control_serial"),
-                       ("pipe_profile", "boot_pipe", "control_pipe"),
-                       ("boot_overlap", "boot_serial", "boot_pipe"),
-                       ("control_overlap", "control_serial", "control_pipe")):
+            metrics[group+"_"+field+"_MBps"] = 504000*HZ/1e6/metrics[group+"_"+field]
+    for label, a, b in (("serial_profile", base+"_serial", change+"_serial"),
+                        ("pipe_profile", base+"_pipe", change+"_pipe"),
+                        (base+"_overlap", base+"_serial", base+"_pipe"),
+                        (change+"_overlap", change+"_serial", change+"_pipe")):
         for key in ("paid", "wall", "arm", "restore", "window_other", *arms[0]["foreground"]):
-            metrics[name+"_saved_"+key] = metrics[a+"_"+key]-metrics[b+"_"+key]
+            metrics[label+"_saved_"+key] = metrics[a+"_"+key]-metrics[b+"_"+key]
         for i, j in zip(groups[a], groups[b], strict=True):
             metrics[f"saved_paid_{i}_{j}"] = arms[i]["paid"]-arms[j]["paid"]
-    return dict(captures={"control": c}, hz=HZ, arms=arms, metrics=metrics)
+    return dict(captures={name: c}, hz=HZ, arms=arms, metrics=metrics)
 
 
 def waits():
@@ -308,7 +310,8 @@ def attention():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control,
-                "waits": waits, "gate": gate, "max": ordered_max, "attention": attention}
+                "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
+                "rate": lambda: control("rate")}
     parser.add_argument("which", choices=handlers)
     args = parser.parse_args()
     print(json.dumps(handlers[args.which](), indent=2))
