@@ -75,6 +75,20 @@ class Broad64Test(unittest.TestCase):
         source.read_bytes.return_value = json.dumps(raw).encode()
         with self.assertRaises(ValueError):
             read_arm("lean-flux-h12kv4-16384-q4k-q6k", source, rows, inputs)
+        for key in ("compact_body", "compact_tied", "body_compact_bytes", "tied_compact_bytes"):
+            del raw[key]
+        state.update(step=32768, train=list(range(256)), cursor_after_16384=[3])
+        late = "lean-flux-h12kv4-32768"
+        source.read_bytes.return_value = json.dumps(raw).encode()
+        with self.assertRaises(ValueError):
+            read_arm(late, source, rows, inputs)
+        state["cursor_after_32768"] = [7]
+        source.read_bytes.return_value = json.dumps(raw).encode()
+        self.assertEqual(read_arm(late, source, rows, inputs), original)
+        state.update(host="wrx80", seed=181219, cursor_after_32768=[8])
+        source.read_bytes.return_value = json.dumps(raw).encode()
+        with self.assertRaises(ValueError):
+            read_arm("lean-wrx80-h12kv4-32768", source, rows, inputs)
 
     def test_recurrent_pair_matches_training_stream_and_uses_pyra(self):
         import json

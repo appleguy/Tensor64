@@ -30,6 +30,9 @@ LEAN_LONG = {f"lean-{host}-{layout}-16384": (host, layout)
 LEAN_COMPACT = {f"{name}-{suffix}": kind for name in LEAN_LONG if name.startswith("lean-flux-")
                 for kind, suffix in T1_COMPACT.items()}
 LEAN_ARMS.update(LEAN_LONG)
+LEAN_LATE = {f"lean-{host}-{layout}-32768": (host, layout)
+             for host, layout in LEAN_LONG.values() if (host, layout) != ("flux", "haidass")}
+LEAN_ARMS.update(LEAN_LATE)
 LEAN_ARMS.update({name: LEAN_LONG[name.rsplit("-q4k-", 1)[0]] for name in LEAN_COMPACT})
 HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
                   "v6-body": "v6-packet", "v6-value": "v6-body", "v6-a12": "v6-body"}
@@ -149,6 +152,8 @@ def check_lean(name, data, inputs):
     state = data["checkpoint"]
     cfg = state["config"]
     step = 16384 if name in LEAN_LONG or name in LEAN_COMPACT else 4096
+    if name in LEAN_LATE:
+        step = 32768
     arm = "off" if (step, host, layout) == (16384, "flux", "haidass") else layout
     if name in LEAN_COMPACT:
         kind = LEAN_COMPACT[name]
@@ -162,9 +167,12 @@ def check_lean(name, data, inputs):
                                     "model_sha", "pilot_sha", "stream_revision", "precision",
                                     "steps_per_batch", "train_length", "rows", "micro", "balance")}
     common["body"] = {k: v for k, v in cfg.items() if k not in ("attention", "q_heads", "kv_heads")}
-    if step == 16384:
-        common["cursor_after_16384"] = state.get("cursor_after_16384")
-        if not common["cursor_after_16384"]:
+    for boundary in (16384, 32768):
+        if step < boundary:
+            break
+        key = f"cursor_after_{boundary}"
+        common[key] = state.get(key)
+        if not common[key]:
             raise ValueError("Missing lean continuation cursor")
     # The original 1131 and 1135 off checkpoints predate the host field.
     if (state["step"] != step or state["arm"] != arm or state.get("host", "flux") != host
