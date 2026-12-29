@@ -53,6 +53,8 @@ ROMS = {
     "joint-trace": "c6ee9288aa804a7793d96ac23047a239fc8357549e172ae1d032d3fedcd561ae",
     "down-pages-control": "931bedf2008710b0223a75f884350e4fb6ec0b757d6f79d21eaa116025a36613",
     "down-pages-early": "ea4b62372364bfb6568beba604a1e74afddb4dc1efc346a505e482c1344d5093",
+    "down-cache-range": "1654941f540c4b708ae0a3f991be47ff032622f020fb0bf5b0a3aaa26674a566",
+    "down-cache-index": "de00512d3bfa0f917b5756ff654b124fe30343a030e75773cb1b33e6bc6cd468",
     "strip-stock": "ba5ac531d1bb9bed3c2b440c0c8df144b06f08e2e5a033be8f883e8f908dac0b",
     "strip-strip": "e9455c51114db6799c1a384e93e70c67c2ea47dd06900e0288a87de3b9f5a1d5",
     "pages-control": "c8c98700784b45ac92746f9704e3b4066ead44c51a585aa664f97497b82139a5",
@@ -475,13 +477,19 @@ def compare_joint_pages(*, down=False):
     return pair
 
 
-def compare_joint_cache():
-    ranged = staged_three("cache-range", date="20261229")
-    indexed = staged_three("cache-index", date="20261229")
+def compare_joint_cache(*, down=False):
+    prefix = "down-cache" if down else "cache"
+    ranged = staged_three(prefix + "-range", date="20261229")
+    indexed = staged_three(prefix + "-index", date="20261229")
     pair = compare_resident_scores(ranged, indexed, "indexed", mode_status_mask=0x1f)
     old_phases = scored_result(ranged)["phases"]
     new_phases = scored_result(indexed)["phases"]
     for row, old, new in zip(pair["phases"], old_phases, new_phases):
+        if down:
+            for schedule in ("pages", "dpage"):
+                if old.get(schedule) != new.get(schedule):
+                    row["mismatches"].append(schedule)
+                    pair["matched"] = False
         bins = []
         for a, b in zip(old["dcache"], new["dcache"], strict=True):
             if any(a[key] != b[key] for key in ("slot", "calls", "bytes")):
@@ -1495,6 +1503,7 @@ if __name__ == "__main__":
                 "down-pages": lambda: compare_joint_pages(down=True),
                 "joint-trace": compare_joint_trace,
                 "joint-cache": compare_joint_cache,
+                "down-cache": lambda: compare_joint_cache(down=True),
                 "joint-strip": compare_joint_strip,
                 "joint-b10": compare_joint_b10,
                 "joint-b10-moved": lambda: compare_resident(
