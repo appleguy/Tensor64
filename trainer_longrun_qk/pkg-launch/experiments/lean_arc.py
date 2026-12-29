@@ -117,10 +117,45 @@ def summarize(rows, scores, answers):
     return dict(records=records, counts=dict(counts, n=len(rows), generated=sum(r["generated"] for r in records)))
 
 
+def checkpoints(args, loader, device):
+    jobs = JOBS[args.host][args.arm]
+    if not args.compact_reply:
+        for label, job in zip(("parent", "reply"), jobs, strict=True):
+            yield label, loader.load(job, device=device)
+        return
+    if args.host != "flux" or args.everyday or not args.codec or not args.ggml:
+        raise ValueError("Expected paired Flux ARC codecs")
+    net, identity = loader.load(jobs[1], device="cpu")
+    compact, _, scorer, *_ = loader.sources()
+    gg = scorer.pinned_module(args.codec, "compact_eval", compact.COMPACT)
+    codec = gg.ReferenceCodec(args.ggml)
+    attention, ffn, table = compact.selected(net)
+    master = table.detach().clone()
+    if args.preflight:
+        probe = torch.linspace(-1, 1, 512).reshape(1, 512)
+        for kind in compact.KINDS:
+            assert not torch.equal(probe, codec.roundtrip(probe, kind))
+    else:
+        compact.roundtrip(attention + ffn, codec, "q4_k")
+        net.to(device).eval()
+        net.head.weight = net.embed.weight
+        _, _, table = compact.selected(net)
+    for kind in compact.KINDS:
+        if not args.preflight:
+            with torch.no_grad():
+                table.copy_(codec.roundtrip(master, kind))
+        yield kind, (net, dict(identity, compact_body="q4_K", compact_tied=kind.replace("_k", "_K"),
+                               ggml_library_zhash=gg.LIB, body_compact_bytes=33619968,
+                               tied_compact_bytes=table.numel() // 256 * gg.BLOCK_BYTES[kind]))
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--host", choices=JOBS, default="flux")
     p.add_argument("--arm", choices=JOBS["flux"], required=True)
+    p.add_argument("--compact-reply", action="store_true")
+    p.add_argument("--codec", type=Path)
+    p.add_argument("--ggml", type=Path)
     which = p.add_mutually_exclusive_group(required=True)
     which.add_argument("--arrow", type=Path)
     which.add_argument("--everyday", type=Path)
@@ -150,9 +185,9 @@ def main():
                   context=128, batch=16, arms={}, **meta)
     if args.output:
         args.output.mkdir(exist_ok=False)
-    for label, job in zip(("parent", "reply"), JOBS[args.host][args.arm], strict=True):
-        device = "cpu" if args.preflight else "cuda:0"
-        lm.model, identity = loader.load(job, device=device)
+    device = "cpu" if args.preflight else "cuda:0"
+    for label, (lm.model, identity) in checkpoints(args, loader, device):
+        job = identity["job"]
         lm._device = torch.device(device)
         start = time.monotonic()
         if args.preflight:
