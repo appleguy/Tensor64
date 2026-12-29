@@ -43,6 +43,8 @@ ROMS = {
     "joint-placement": "53e6f9ff1d6f76adab2e4c375c2177efad133e65f018dc8aa5b0f6afd6363604",
     "joint-homes": "05fcaf406e7ceda7d262ee84ac31f536fed4533cb160e7601f7a73a4e55c0385",
     "joint-carry": "9986795ef64f37d33e8b68eaee24882ed2442166f5142d6265783a542154e28f",
+    "joint-exchange": "440a8fa3d991b438951d5d2dd4ae62c0200d8ad68bfbcd4dce566555e762f492",
+    "joint-fill": "645c11af34559304e27da81ec8ecb586fd43feb11c4b25e58a5306586f346352",
     "compiled-resident": "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc",
     "planned-resident": "046da212cfa0f44d6456cd38da54baf9fae21d681e1a384f116e8d3472ace8a5",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
@@ -237,8 +239,16 @@ def staged_three(name="staged-three", *, date="20261228", capture_dir=None, idle
 def compare_resident(candidate, label, *, reference="staged-resident-frequency", date="20261228"):
     baseline = staged_three(reference, date=date)
     comparison = staged_three(candidate, date=date)
-    old = baseline["captures"][reference]["result"]
-    new = comparison["captures"][candidate]["result"]
+    return compare_resident_scores(baseline, comparison, label)
+
+
+def scored_result(score):
+    return next(iter(score["captures"].values()))["result"]
+
+
+def compare_resident_scores(baseline, comparison, label):
+    old = scored_result(baseline)
+    new = scored_result(comparison)
     phases = []
     for i, (a, b) in enumerate(zip(old["phases"], new["phases"])):
         old_cost, new_cost = operator_costs(a), operator_costs(b)
@@ -276,8 +286,12 @@ def compare_carry(*, capture_dir=None, idle_dir=None):
     candidate = "joint-carry"
     baseline = staged_three(fixed, date="20261229")
     carry = staged_three(candidate, date="20261229", capture_dir=capture_dir, idle_dir=idle_dir)
-    old = baseline["captures"][fixed]["result"]
-    new = carry["captures"][candidate]["result"]
+    return compare_carry_scores(baseline, carry)
+
+
+def compare_carry_scores(baseline, carry):
+    old = scored_result(baseline)
+    new = scored_result(carry)
     decision_keys = ("prefill", "steps", "stop", "t1", "t2", "t3")
     same_decisions = all(old["ids"][key] == new["ids"][key] for key in decision_keys)
     def demand(result):
@@ -310,6 +324,32 @@ def compare_carry(*, capture_dir=None, idle_dir=None):
               and key in baseline["metrics"]} if matched else {}
     return dict(baseline=baseline, carry=carry, phases=phases, same_decisions=same_decisions,
                 same_demand=same_demand, matched=matched, deltas=deltas)
+
+
+def compare_joint_fill():
+    serial = staged_three("joint-exchange", date="20261229")
+    early = staged_three("joint-fill", date="20261229")
+    fixed = staged_three("joint-guest", date="20261229")
+    pair = compare_resident_scores(serial, early, "early")
+    pair["serial"] = pair.pop("baseline")
+    pair["fixed"] = fixed
+    pair["vs_fixed"] = {}
+    for label, score in (("serial", serial), ("early", early)):
+        comparison = compare_carry_scores(fixed, score)
+        del comparison["baseline"], comparison["carry"]
+        pair["vs_fixed"][label] = comparison
+    for phase, a, b in zip(pair["phases"], scored_result(serial)["phases"],
+                           scored_result(early)["phases"]):
+        for label, row in (("serial", a), ("early", b)):
+            phase[label + "_fill"] = row.get("fill")
+            phase[label + "_traffic"] = dict(sd_calls=row["sd_calls"], sd_bytes=row["sd_bytes"],
+                                             pi_calls=row["calls"], pi_bytes=row["pi_bytes"])
+    pair["deltas"] = {
+        key: early["metrics"][key] - serial["metrics"][key]
+        for key in ("prefill_s", "decode_mean_s", "decode_total_s", "total_s")
+        if key in early["metrics"] and key in serial["metrics"]
+    } if pair["matched"] else {}
+    return pair
 
 
 def compare_native(whole=False, *, mixed=False):
@@ -1281,6 +1321,7 @@ if __name__ == "__main__":
                 "joint-homes": lambda: compare_resident(
                     "joint-homes", "homes", reference="joint-placement", date="20261229"),
                 "joint-carry": compare_carry,
+                "joint-fill": compare_joint_fill,
                 "compiled-resident": lambda: staged_three("compiled-resident"),
                 "planned-resident-compare": lambda: compare_resident("planned-resident", "planned"),
                 "staged-resident-sigmoid-compare": lambda: compare_resident(
