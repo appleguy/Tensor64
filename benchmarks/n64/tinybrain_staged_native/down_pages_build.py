@@ -27,6 +27,10 @@ def strip_unit(unit, data, arm):
     tag,previous=STRIP_CACHE[arm],CACHE[arm][0]
     data=data.replace(previous,tag).replace(previous.lower()+"29",tag.lower()+"29")
     data=edit(data,"tinybrain_down_cache_"+arm,"tinybrain_strip_cache_"+arm)
+    return strip_project(data)
+
+
+def strip_project(data):
     # Preserve both paths through the reader's operator and handback wrapper.
     data=edit(data,"bool __wrap_tb_pk_project(","""extern bool tb_pk_project_q4_strip(
     struct tb_pk_sp *,const struct tb_pk_input *,const void *,size_t,unsigned,float *);
@@ -51,15 +55,19 @@ def timed_cache(data, arm):
     data=edit(data,"tinybrain_down_pages_early","tinybrain_down_cache_"+arm)
     data=cache_hooks(data.replace("TBDE",tag).replace("tbde29",tag.lower()+"29"),mode)
     if mode>=3:
-        from scale_cache import implementation
-        start=data.index("/* Direct destinations are 16-byte aligned")
-        end=data.index("/* No status access or accounting",start)
-        policy=implementation(guest.build.EXTRA["v8_lookup_generated.h"])
-        data=data[:start]+policy+"\n"+data[end:]
-        data=edit(data,"    b->indexed+=code>>2;", """    b->indexed+=(code>>2)&1u;
-    if ((code&3u)<2) ++sc_uses[rh.phase][code&3u][code>>3];""")
-        data=edit(data,"        dc_report(end);","        dc_report(end);\n        sc_report(end);")
+        data=scale_policy(data,guest.build.EXTRA["v8_lookup_generated.h"])
     return data
+
+
+def scale_policy(data,lookup):
+    from scale_cache import implementation
+    start=data.index("/* Direct destinations are 16-byte aligned")
+    end=data.index("/* No status access or accounting",start)
+    policy=implementation(lookup)
+    data=data[:start]+policy+"\n"+data[end:]
+    data=edit(data,"    b->indexed+=code>>2;", """    b->indexed+=(code>>2)&1u;
+    if ((code&3u)<2) ++sc_uses[rh.phase][code&3u][code>>3];""")
+    return edit(data,"        dc_report(end);","        dc_report(end);\n        sc_report(end);")
 
 
 def native(data,arm,shape):
