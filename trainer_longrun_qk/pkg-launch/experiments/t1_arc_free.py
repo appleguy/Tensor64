@@ -327,7 +327,8 @@ def adapt(args, state, model, tok, native, device):
     args.output.mkdir(exist_ok=True)
     optimizer, logs = trainer.fit(net, train)
     if kd:
-        assert len(measurements) == 325 and sum(n for _, _, _, n in measurements) == 34204
+        assert len(measurements) == recipe["updates"]
+        assert sum(n for _, _, _, n in measurements) == recipe["targets"]
         logs.update(teacher_load_seconds=load_seconds,
                     teacher_seconds=sum(a.elapsed_time(b) for a, b, _, _ in measurements) / 1000.,
                     step_hard_soft=torch.stack([pair for _, _, pair, _ in measurements]).tolist())
