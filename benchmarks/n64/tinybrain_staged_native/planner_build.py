@@ -12,7 +12,7 @@ REPO = HERE.parents[2]
 DEFAULT = HERE / 'development' / 'v6' / 'bundle.json'
 
 
-def produce(config, out, *, producer=None, bind=None, link=None):
+def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None):
     """Run the selected planners, then reconcile the actual generated inputs before link."""
     config, out = config.resolve(), out.resolve()
     spec = json.loads(config.read_text())
@@ -21,6 +21,8 @@ def produce(config, out, *, producer=None, bind=None, link=None):
     if out.exists():
         raise ValueError('choose a fresh planner output directory')
     params = dict(spec['options'])
+    if ring_issue is not None:
+        params['ring_issue'] = ring_issue
     def resolve(path):
         return (config.parent / path).resolve()
     paths = {key: resolve(spec[key]) for key in ('timed', 'lane', 'link', 'score')}
@@ -264,19 +266,22 @@ def main():
     parser.add_argument('--scout', type=Path, help='link for geometry only and emit provisional symbols')
     parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
     parser.add_argument('--observe', action='store_true', help='measure completed transfer boundaries after handback')
+    parser.add_argument('--ring-issue', choices=('auto','serial','lookahead'),
+                        help='restrict the miss issue search for a matched measurement')
     parser.add_argument('--planned-split-cache', action='store_true',
                         help='execute generated cache actions at split PI transfer boundaries')
     parser.add_argument('--output', type=Path, help='new SDK build directory on mac.local')
     args = parser.parse_args()
-    if args.link and not args.produce:
-        parser.error('--link requires a new solve')
+    if (args.link or args.ring_issue) and not args.produce:
+        parser.error('--link and --ring-issue require a new solve')
     if args.scout and (args.check or args.produce or args.scout.exists()):
         parser.error('scout requires a bundle and a fresh output path')
     if bool(args.produce) != bool(args.plan_out):
         parser.error('use --produce and --plan-out together')
     sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
     try:
-        bundle = produce(args.produce, args.plan_out, link=args.link) if args.produce else args.bundle.resolve()
+        bundle = produce(args.produce, args.plan_out, link=args.link,
+                         ring_issue=args.ring_issue) if args.produce else args.bundle.resolve()
         summary, flags = options(bundle)
         if args.observe:
             if not {'--split-schedule', '--lifecycle'} <= set(flags):

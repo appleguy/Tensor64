@@ -27,9 +27,11 @@ def solve_wave_with_services(wave, *, build_id, measured, traces, early=True):
     return selected, rows, coverage
 
 
-def solve_wave(wave, *, early=True):
+def solve_wave(wave, *, early=True, ring_issue="auto"):
     """Produce executable rows. Serial disables only issue lookahead."""
-    p, base, _ = guest.plan(wave, refine=False)
+    if not early and ring_issue != "auto":
+        raise ValueError("conflicting issue controls")
+    p, base, _ = guest.plan(wave, refine=False, ring_issue=ring_issue)
     selected = p
     if not early:
         selected = base if wave.ring or not wave.eligible else guest.matched_serial(wave,p)
@@ -54,8 +56,8 @@ def cuts(start, length, unit, capacity):
         cursor += n
 
 
-def record(wave, *, early=True):
-    p, actions = solve_wave(wave, early=early)
+def record(wave, *, early=True, ring_issue="auto"):
+    p, actions = solve_wave(wave, early=early, ring_issue=ring_issue)
     addr = {a.id:a.address for a in p.reservations}
     requests = []
     for t in p.transfers:

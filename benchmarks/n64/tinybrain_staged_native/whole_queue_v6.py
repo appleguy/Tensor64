@@ -62,7 +62,7 @@ def benchmark(inputs, held):
     return results
 
 
-def compile_credit(inp, layout, clocks, groups, depth):
+def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto"):
     """Seal all class profiles before admitting a route. No observed owner in the output."""
     from codesign.event_sim.v8_layer_replay import admit_layer
     archive = inp.physical["phases"][inp.phase_index]
@@ -79,7 +79,7 @@ def compile_credit(inp, layout, clocks, groups, depth):
         if depth>wave.ring.depth:
             raise ValueError("credit exceeds hardware")
         w = replace(wave,ring=replace(wave.ring,managed=True,close=False,depth=depth))
-        row = wp.record(w)
+        row = wp.record(w, ring_issue=ring_issue)
         g = groups[f"experts.{i}.bypass"]
         for req,ref in zip(row["requests"],g["requests"],strict=True):
             if any(req[k]!=ref[k] for k in req if k!="lba"):

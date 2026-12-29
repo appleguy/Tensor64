@@ -114,7 +114,8 @@ def _seal(inp, nm, layout, clocks, lane, phase, dense, options):
         packed[early] = groups
     for credit in dict.fromkeys((limit,1)):
         bypass = {g["id"]:dict(g) for g in packed[True] if g["mode"]=="miss"}
-        whole_queue_v6.compile_credit(inp,layout,clocks,bypass,credit)
+        whole_queue_v6.compile_credit(inp,layout,clocks,bypass,credit,
+                                      ring_issue=options.get("ring_issue", "auto"))
         for n,native in cold.items():
             base = [g for g in native if not g["bootstrap"]]+dense
             for early,rows in packed.items():
@@ -237,7 +238,7 @@ def produce(*, inputs, link, timed, lane, score, out, options):
                    split_unknown=sum(x["status"]=="UNKNOWN" for x in cost),
                    relink=tuple(layout[1])!=nm["hp_second"],position=position)
     # Occupancy is unknown before prefill. Keep capacity sensitivity separate.
-    details.update(placement_rule=rule,expert_split=enabled,**expert)
+    details.update(placement_rule=rule,expert_split=enabled,ring_issue=opts.get("ring_issue","auto"),**expert)
     return {k:v.resolve() for k,v in files.items()},details
 
 

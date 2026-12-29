@@ -200,7 +200,16 @@ def emit_cache(wave, result):
     return result.cache_plan
 
 
-def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
+def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None, ring_issue="auto"):
+    # Restrict the search only for matched experiments. The usual optimizer
+    # still compares serial, eligible lookahead and readiness subsets.
+    if ring_issue not in ("auto", "serial", "lookahead"):
+        raise ValueError("unknown rolling PI experiment")
+    if ring_issue != "auto" and (
+            exchange is not None or wave.pages is not None or not wave.ring or
+            not wave.ring.split_pi or not wave.ring.independent or not wave.eligible or
+            len(wave.grants["rdram"].windows) != 2 or refine):
+        raise ValueError("matched rolling PI requires two independent landings and fixed issue order")
     if exchange is not None:
         from .joint_exchange import price_exchange
         return price_exchange(wave, exchange, budget, refine)
@@ -267,6 +276,8 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
             options = ((False, False),)
         if wave.pages is not None:
             options = ((True,False),(True,True)) if wave.pages.detached else ((True,False),)
+        if ring_issue != "auto":
+            options = ((ring_issue == "lookahead", False),)
         for early,advance in options:
             p = candidate(wave,mask,incoming,fixed,early,advance=advance)
             if p is None:
@@ -281,7 +292,7 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None):
             audit.append((p.result.status,score))
             if best is None or score < best[0]:
                 best = score,p
-        if wave.ring and wave.ring.split_pi and incumbent is not None:
+        if ring_issue == "auto" and wave.ring and wave.ring.split_pi and incumbent is not None:
             for label,variant in joint_ring.alternatives(wave,incumbent):
                 trial=admitted(wave,candidate(variant,mask,incoming,fixed,bool(variant.eligible)))
                 if trial is None:

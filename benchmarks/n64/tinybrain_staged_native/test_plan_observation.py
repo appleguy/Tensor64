@@ -38,6 +38,25 @@ class Observation(unittest.TestCase):
                     decode=lambda lines: whole._split(lines, True, observe.OBSERVED_ROM)))
                 self.assertEqual(result["phases"][1]["issued"]["expert"]["early"], 768)
 
+    def test_rolling_issue_is_bound_to_the_selected_binary(self):
+        serial = sample()
+        rows = serial.splitlines()
+        for i, row in enumerate(rows):
+            if row.startswith("TBDS,RPI,"):
+                n = int(row.split("busy_join=")[1].split(",")[0])
+                early = 26 * (n // 28)
+                rows[i] = (row.replace("early=0", f"early={early}")
+                           .replace("busy_use=0", f"busy_use={early}")
+                           .replace("busy_release=0", f"busy_release={early}")
+                           .replace("ready_before_use=0", "ready_before_use=1"))
+        active = "\n".join(rows) + "\n"
+        result = observe.validate(active, rom_zhash=observe.LOOKAHEAD_ROM)
+        self.assertEqual(result["phases"][1]["rpi"]["early"], 26 * 118)
+        with self.assertRaises(ValueError):
+            observe.validate(serial, rom_zhash=observe.LOOKAHEAD_ROM)
+        with self.assertRaises(ValueError):
+            observe.validate(active, rom_zhash=observe.OBSERVED_ROM)
+
     def test_incomplete_or_wrong_observation(self):
         raw = sample()
         for key in ("early=581", "joined=692", "used=896", "released=692", "kept=896",
