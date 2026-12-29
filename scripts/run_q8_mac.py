@@ -88,6 +88,7 @@ SOURCES = {
     "tinybrain_pi_tight_log": "benchmarks/n64/tinybrain_pi_tight/check_receipt.py",
     "tinybrain_pi_packed_log": "benchmarks/n64/tinybrain_pi_tight/packed_receipt.py",
     "tinybrain_packed_timed_log": "benchmarks/n64/tinybrain_packed_timed/check_receipt.py",
+    "tinybrain_packed_overlap_log": "benchmarks/n64/tinybrain_packed_timed/overlap_receipt.py",
     "tinybrain_affine_usb_log": "benchmarks/n64/tinybrain_affine_usb/validate_receipt.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",
