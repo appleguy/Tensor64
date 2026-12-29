@@ -149,8 +149,8 @@ def inputs(timed,nm,cfg,*,decision=None):
     arena=nm["jp_landing_arena"]
     cap=nm["hp_second"][1]-nm["hp_second"][0]
     ram=(nm["buffer"][0],nm["buffer"][0]+cap)
-    assert ram[1]<=nm["buffer"][1] and arena[0]==nm["hp_second"][0]
     if decision is None:
+        assert ram[1]<=nm["buffer"][1] and arena[0]==nm["hp_second"][0]
         envelopes=(ram,arena)
         layouts=tuple((f"hp+{x:#x}",(ram,(arena[0]+x,arena[0]+x+cap))) for x in cfg["offsets"])
     else:

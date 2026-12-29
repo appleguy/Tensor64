@@ -108,7 +108,7 @@ class TokenInputs:
         size = end-base
         start, limit = nm['buffer']
         primary = start, start+size
-        if (size <= 0 or start % 64 or base != arena[0] or primary[1] > limit
+        if (size <= 0 or start % 64 or base % 64 or base < arena[0] or primary[1] > limit
                 or end > arena[1] or (start < arena[1] and arena[0] < primary[1])):
             raise ValueError('invalid linked PI landings')
         if self.landing_count == 1:
@@ -117,9 +117,11 @@ class TokenInputs:
             return (primary,), (('primary', (primary,)),)
         layouts = []
         for x in self.offsets:
-            if type(x) != int or x < 0 or (base+x) % 64 or end+x > arena[1]:
+            # Positions are relative to the containing arena, including after
+            # the linker has moved hp_second to a previously selected position.
+            if type(x) != int or x < 0 or (arena[0]+x) % 64 or arena[0]+x+size > arena[1]:
                 raise ValueError('secondary landing escapes linked grant')
-            layouts.append((f'hp+{x:#x}', (primary, (base+x, end+x))))
+            layouts.append((f'hp+{x:#x}', (primary, (arena[0]+x, arena[0]+x+size))))
         return (primary, arena), tuple(layouts)
 
 
