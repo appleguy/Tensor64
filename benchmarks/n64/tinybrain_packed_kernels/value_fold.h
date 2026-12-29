@@ -6,45 +6,35 @@
 
 /* Opt-in CPU return half of the packed V RSP projection. Same ABI as
  * fold_q8. The original Q8_0 trailer is finite, little-endian binary16.
- * All 11 significand bits convert exactly to float. One exact binary
- * shift also recovers either zero sign and the entire subnormal bin.
- * Non-finite trailers are outside the packet contract. */
-struct tb_pk_half_parts {
-    int32_t base;
-    float unit;
-};
-
-#define TB_V_FOUR(b,p) {b,p}, {b+256,p}, {b+512,p}, {b+768,p}
-#define TB_V_NORMAL(p) TB_V_FOUR(1024,p)
-#define TB_V_SIGN(s) \
-    TB_V_FOUR(0,s 0x1p-24f), TB_V_NORMAL(s 0x1p-24f), \
-    TB_V_NORMAL(s 0x1p-23f), TB_V_NORMAL(s 0x1p-22f), \
-    TB_V_NORMAL(s 0x1p-21f), TB_V_NORMAL(s 0x1p-20f), \
-    TB_V_NORMAL(s 0x1p-19f), TB_V_NORMAL(s 0x1p-18f), \
-    TB_V_NORMAL(s 0x1p-17f), TB_V_NORMAL(s 0x1p-16f), \
-    TB_V_NORMAL(s 0x1p-15f), TB_V_NORMAL(s 0x1p-14f), \
-    TB_V_NORMAL(s 0x1p-13f), TB_V_NORMAL(s 0x1p-12f), \
-    TB_V_NORMAL(s 0x1p-11f), TB_V_NORMAL(s 0x1p-10f), \
-    TB_V_NORMAL(s 0x1p-9f), TB_V_NORMAL(s 0x1p-8f), \
-    TB_V_NORMAL(s 0x1p-7f), TB_V_NORMAL(s 0x1p-6f), \
-    TB_V_NORMAL(s 0x1p-5f), TB_V_NORMAL(s 0x1p-4f), \
-    TB_V_NORMAL(s 0x1p-3f), TB_V_NORMAL(s 0x1p-2f), \
-    TB_V_NORMAL(s 0x1p-1f), TB_V_NORMAL(s 0x1p+0f), \
-    TB_V_NORMAL(s 0x1p+1f), TB_V_NORMAL(s 0x1p+2f), \
-    TB_V_NORMAL(s 0x1p+3f), TB_V_NORMAL(s 0x1p+4f), \
-    TB_V_NORMAL(s 0x1p+5f), TB_V_FOUR(0,__builtin_nanf(""))
-
-static const _Alignas(16) struct tb_pk_half_parts tb_pk_value_parts[256] = {
-    TB_V_SIGN(+), TB_V_SIGN(-)
+ * For normal scales a 1 KiB table supplies sign, rebased exponent and
+ * the first two fraction bits. OR in the remaining 8 bits directly.
+ * Zero and subnormal mantissas are exact integers times signed 2^-24. */
+#define TB_V_BASE(i) (((uint32_t)(i) << 21) + (112u << 23))
+#define TB_V_FOUR(s,i) ((s)|TB_V_BASE(i)), ((s)|TB_V_BASE(i+1)), \
+                       ((s)|TB_V_BASE(i+2)), ((s)|TB_V_BASE(i+3))
+#define TB_V_BIN(s,i) TB_V_FOUR(s,i), TB_V_FOUR(s,i+4), \
+                      TB_V_FOUR(s,i+8), TB_V_FOUR(s,i+12)
+#define TB_V_SIGN(s) TB_V_BIN(s,0), TB_V_BIN(s,16), TB_V_BIN(s,32), TB_V_BIN(s,48), \
+                     TB_V_BIN(s,64), TB_V_BIN(s,80), TB_V_BIN(s,96), TB_V_BIN(s,112)
+static const _Alignas(16) uint32_t tb_pk_value_parts[256] = {
+    TB_V_SIGN(0u), TB_V_SIGN(0x80000000u)
 };
 #undef TB_V_SIGN
-#undef TB_V_NORMAL
+#undef TB_V_BIN
 #undef TB_V_FOUR
+#undef TB_V_BASE
 
 static inline float tb_pk_value_half(const uint8_t *p)
 {
-    const struct tb_pk_half_parts *part = tb_pk_value_parts + p[1];
-    return (float)(part->base + p[0]) * part->unit;
+    const unsigned hi = p[1], lo = p[0];
+    if (__builtin_expect((hi & 124u) == 0, 0)) {
+        const int frac = ((hi & 3u) << 8) | lo;
+        return (float)frac * (hi & 128u ? -0x1p-24f : 0x1p-24f);
+    }
+    const uint32_t bits = tb_pk_value_parts[hi] | (lo << 13);
+    float result;
+    memcpy(&result, &bits, sizeof result);
+    return result;
 }
 
 static inline float tb_pk_value_term(float scale, const uint8_t *meta, const uint16_t *words)

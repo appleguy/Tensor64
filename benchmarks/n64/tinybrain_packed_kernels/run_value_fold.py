@@ -10,7 +10,7 @@ import waits
 base = timed.donor()
 source = base.source
 edit = timed.replace
-BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-value-fold-20261229"
+BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-value-fold-bits-20261229"
 NAME = "tinybrain_packed_value_fold"
 PLAN = "cffcfccf"
 END = "TBVF,END,cases=16,runs=5,bad=0,drain=1"
