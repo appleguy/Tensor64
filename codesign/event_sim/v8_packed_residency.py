@@ -11,6 +11,80 @@ from .v8_packed_schedule import SECTOR
 EXPERT = {"gate", "up", "down"}
 
 
+def page_patterns(sizes, remaining):
+    if not sizes:
+        yield ()
+        return
+    size, *rest = sizes
+    for count in range(remaining // size + 1):
+        for tail in page_patterns(rest, remaining - count * size):
+            yield (count, *tail)
+
+
+def solve_joint_pages(dense, shape, capacity):
+    """Choose integer page-pattern counts and the number of interchangeable slots."""
+    from numpy import array, column_stack
+    from scipy.optimize import LinearConstraint, milp
+
+    dense_counts = Counter(span.sectors for span in dense.values())
+    expert_counts = Counter(shape)
+    sizes = sorted(dense_counts.keys() | expert_counts.keys())
+    limit = PAGE // SECTOR
+    patterns = [pattern for pattern in page_patterns(sizes, limit) if any(pattern)]
+    demand = [dense_counts[size] for size in sizes]
+    rows = column_stack((array(patterns).T, [-expert_counts[size] for size in sizes]))
+    page_count = (capacity - 2 * PAGE) // PAGE
+    n = len(patterns)
+    result = milp([0] * n + [-1], integrality=[1] * (n + 1), constraints=[
+        LinearConstraint(rows, demand, demand),
+        LinearConstraint([[1] * n + [0]], 0, page_count),
+    ], options=dict(time_limit=5))
+    if result.x is None:
+        raise ValueError("no feasible joint page packing from integer solver")
+    *counts, slots = (round(value) for value in result.x)
+    pages = [tuple(size for size, count in zip(sizes, pattern, strict=True) for _ in range(count))
+             for pattern, repetitions in zip(patterns, counts, strict=True) for _ in range(repetitions)]
+    if (len(pages) > page_count or any(sum(page) > limit for page in pages)
+            or Counter(size for page in pages for size in page) != dense_counts + Counter(
+                {size: count * slots for size, count in expert_counts.items()})):
+        raise ValueError("invalid page packing from integer solver")
+    return slots, pages, result.success
+
+
+def joint_slot_map(dense, bundles, capacity, solve=False):
+    """Place interchangeable expert band sets together with permanent dense pins."""
+    shapes = {tuple(sorted((span.sectors for span in bundle.values()), reverse=True))
+              for bundle in bundles.values()}
+    if len(shapes) != 1:
+        raise ValueError("joint slots require one interchangeable expert band shape")
+    shape, = shapes
+    dense_end_sector = max(span.file_sector + span.sectors for span in dense.values())
+    max_slots = (capacity - 2 * PAGE - sum(span.sectors * SECTOR for span in dense.values())) // (
+        sum(shape) * SECTOR)
+    if solve:
+        count, pages, optimal = solve_joint_pages(dense, shape, capacity)
+        holes = defaultdict(list)
+        for i, page in enumerate(pages, start=2):
+            address = i * PAGE
+            for size in page:
+                holes[size].append(address)
+                address += size * SECTOR
+        placed_dense = {band: holes[span.sectors].pop() for band, span in dense.items()}
+        addresses = [[(holes[size].pop(), size * SECTOR) for size in shape] for _ in range(count)]
+        return placed_dense, addresses, (2 + len(pages)) * PAGE, optimal
+    for count in range(max_slots, -1, -1):
+        slots = [[SimpleNamespace(file_sector=dense_end_sector + i * len(shape) + j, sectors=size)
+                  for j, size in enumerate(shape)] for i in range(count)]
+        rows = [*dense.values(), *(span for slot in slots for span in slot)]
+        placed, end = pin_map(sorted(rows, key=lambda span: -span.sectors), 2 * PAGE, capacity,
+                              contained=True)
+        if len(placed) == len(rows):
+            addresses = [[(placed[span.file_sector, span.sectors], span.sectors * SECTOR)
+                          for span in slot] for slot in slots]
+            return ({band: placed[band] for band in dense}, addresses, end, False)
+    raise ValueError("dense pins exceed packed cart grant")
+
+
 def geometry(request, q4_head, q4_down=False):
     e = request["extent"]
     tied = request["stage"] in {"embedding", "head"}
@@ -34,12 +108,12 @@ def geometry(request, q4_head, q4_down=False):
 
 def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
            q4_down=False, capacity=48*MIB, on_request=None, rdram_head=(),
-           reclaim_head_cart=False):
+           reclaim_head_cart=False, joint_expert_slots=False, solve_joint=False):
     """Place whole bands. Admit a fresh expert only at its prefill router."""
     if policy not in {"none", "count", "recent"} or {ranks, prefill_ranks} - {2, 3, 4}:
         raise ValueError("unknown packed residency scenario")
-    if rdram_head and on_request:
-        raise ValueError("RDRAM head residency has no staged plan exporter")
+    if (rdram_head or joint_expert_slots) and on_request:
+        raise ValueError("this residency layout has no staged plan exporter")
     rdram_head = set(rdram_head)
     phases = tuple(schedule["phases"])
     history = dict(zip(phases, schedule["native_routes"], strict=True))
@@ -89,6 +163,14 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
                for key, spans in bundles.items()}
     slot = max(rounded(end, PAGE) for _, end in packing.values())
     slots, slack = divmod(capacity-expert_base, slot)
+    joint_slot_bands = []
+    joint_optimal = False
+    if joint_expert_slots:
+        dense_map, joint_slot_bands, packed_end, joint_optimal = joint_slot_map(
+            dense, bundles, capacity, solve=solve_joint)
+        slots, slack = len(joint_slot_bands), capacity - packed_end
+    slot_addresses = ([min(address for address, _ in bands) for bands in joint_slot_bands]
+                      if joint_expert_slots else range(expert_base, expert_base + slots * slot, slot))
     if policy == "none":
         slots, slack = 0, capacity-expert_base
 
@@ -106,7 +188,7 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
             count, last = scores[phase, layer][expert]
             score = (count, last) if policy == "count" else (layer, last)
             if len(live) < slots:
-                address, victim = expert_base+len(live)*slot, None
+                address, victim = slot_addresses[len(live)], None
             else:
                 victim = min(live, key=lambda k: live[k][0])
                 if score <= live[victim][0]:
@@ -157,6 +239,10 @@ def replay(schedule, *, policy, ranks=4, prefill_ranks=4, q4_head=False,
                 scratch=2*PAGE, dense_backing_bytes=sum(n*SECTOR for _, n in dense),
                 dense_end=dense_end, expert_base=expert_base, expert_slot_bytes=slot,
                 expert_slots=slots, slack_bytes=slack, admissions=events,
+                joint_slot_bands=joint_slot_bands, joint_optimal=joint_optimal,
+                joint_dense_bands=[dict(file_sector=sector, sectors=sectors, address=address)
+                                   for (sector, sectors), address in dense_map.items()]
+                if joint_expert_slots else [],
                 final_slots=[dict(layer=k[0], expert=k[1], address=v[1]) for k,v in live.items()],
                 decisions=dict(totals))
 

@@ -1,6 +1,7 @@
 """Rank DS4 misses and replay exact decode fills into unused cart spans."""
 import argparse
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
+from itertools import groupby
 import json
 from pathlib import Path
 
@@ -51,7 +52,96 @@ def byte_reduction_sensitivity(schedule):
                 cases=cases)
 
 
-def natural_combined_replay(schedule, retained_head_bands):
+def static_expert_oracle(schedule, slots):
+    """Diagnostic only: rank entire experts by future decode traffic."""
+    prior = set()
+    future = defaultdict(Counter)
+    for request in schedule["requests"]:
+        if request["stage"] not in ("gate", "up", "down"):
+            continue
+        expert = request["layer"], request["expert"]
+        phase = request["phase"]
+        if phase == "prefill":
+            prior.add(expert)
+        else:
+            future[expert][phase] += request["extent"]["padded_bytes"]
+    demand = Counter()
+    for phases in future.values():
+        demand.update(phases)
+    result = {}
+    for name, candidates in (("prefill_eligible", prior & future.keys()), ("all_initially_eligible", future)):
+        ranked = sorted(candidates, key=lambda expert: (-sum(future[expert].values()), expert))[:slots]
+        hits = Counter()
+        for expert in ranked:
+            hits.update(future[expert])
+        result[name] = dict(eligible_requested_experts=len(candidates), selected=ranked,
+                            hit_bytes=dict(hits), total_hit_bytes=sum(hits.values()),
+                            expert_access_hits=sum(len(future[expert]) for expert in ranked),
+                            phase_sd_bytes={phase: count - hits[phase] for phase, count in demand.items()},
+                            decode_sd_bytes=sum(demand.values()) - sum(hits.values()))
+    return result
+
+
+def causal_decode_replacement(schedule, initial_slots, prefill_decisions):
+    """Replay whole-expert demand fills after the prior expert's final use."""
+    def visit(request):
+        return request["phase"], (request["layer"], request["expert"])
+
+    expert_reads = (r for r in schedule["requests"] if r["stage"] in ("gate", "up", "down"))
+    visits = [(key, sum(r["extent"]["padded_bytes"] for r in rows))
+              for key, rows in groupby(expert_reads, key=visit)]
+    if len(visits) != len({key for key, _ in visits}):
+        raise ValueError("expert reads interleave across leases")
+
+    counts = Counter({(slot["layer"], slot["expert"]): slot["count"] for slot in initial_slots})
+    initial = sorted(initial_slots, key=lambda slot: (slot["layer"], slot["latest_row"], slot["expert"]))
+    residents = OrderedDict(((slot["layer"], slot["expert"]), None) for slot in initial)
+    capacity = len(residents)
+    if not capacity:
+        raise ValueError("decode replacement requires warm expert slots")
+
+    result = {}
+    for policy in ("recent", "frequency"):
+        live = residents.copy()
+        frequency = counts.copy()
+        previously_resident = set(live)
+        totals = defaultdict(Counter)
+        events = []
+        for (phase, key), cost in visits:
+            if phase == "prefill":
+                continue
+            stats = totals[phase]
+            frequency[key] += 1
+            if key in live:
+                live.move_to_end(key)
+                stats["hit_expert_bytes"] += cost
+                stats["hit_experts"] += 1
+                continue
+            stats["miss_expert_bytes"] += cost
+            victim = next(iter(live)) if policy == "recent" else min(live, key=frequency.__getitem__)
+            if policy == "frequency" and frequency[key] < frequency[victim]:
+                stats["bypass_bytes"] += cost
+                continue
+            del live[victim]
+            live[key] = None
+            stats["fill_bytes"] += cost
+            if key in previously_resident:
+                stats["refill_bytes"] += cost
+            previously_resident.add(key)
+            events.append(dict(phase=phase, expert=key, victim=victim, bytes=cost))
+
+        for phase, stats in totals.items():
+            base = prefill_decisions[phase]
+            dense_misses = base["sd_sector_bytes"] - base["expert_sector_bytes"] + base["expert_hit_sector_bytes"]
+            stats["sd_bytes"] = stats["miss_expert_bytes"] + dense_misses
+            if stats["hit_expert_bytes"] + stats["miss_expert_bytes"] != base["expert_sector_bytes"]:
+                raise ValueError("decode demand differs from static replay")
+        result[policy] = dict(decisions=dict(totals), evictions=events,
+                              decode_sd_bytes=sum(tally["sd_bytes"] for tally in totals.values()))
+    return result
+
+
+def natural_combined_replay(schedule, retained_head_bands, solve_joint=False):
     variant = q4_variant(schedule, tied=True, down=True)
     causal = replay(variant, policy="count")
     decisions = causal["decisions"]
@@ -63,23 +153,35 @@ def natural_combined_replay(schedule, retained_head_bands):
     payload = sum(extent["valid_bytes"] for extent in retained)
     later = {phase: tally for phase, tally in decisions.items() if phase.startswith("decode")}
     residency_cases = {}
+    changing = {}
     for policy in ("count", "recent"):
         for layout, bands, reclaim in (
                 ("cart_only", (), False),
                 ("duplicate_head", [extent["id"] for extent in retained], False),
-                ("reclaim_cart_head", [extent["id"] for extent in retained], True)):
-            trial = replay(variant, policy=policy, rdram_head=bands, reclaim_head_cart=reclaim)
+                ("reclaim_cart_head", [extent["id"] for extent in retained], True),
+                ("joint_reclaim_cart_head", [extent["id"] for extent in retained], True)):
+            trial = replay(variant, policy=policy, rdram_head=bands, reclaim_head_cart=reclaim,
+                           joint_expert_slots=layout == "joint_reclaim_cart_head", solve_joint=solve_joint)
             residency_cases[f"{policy}_{layout}"] = dict(
                 expert_slots=trial["expert_slots"], dense_backing_bytes=trial["dense_backing_bytes"],
-                decisions=trial["decisions"],
+                decisions=trial["decisions"], joint_slot_bands=trial["joint_slot_bands"],
+                joint_optimal=trial["joint_optimal"], joint_dense_bands=trial["joint_dense_bands"],
                 decode_sd_bytes=sum(trial["decisions"][phase]["sd_sector_bytes"] for phase in later))
+            if policy == "count" and layout in ("reclaim_cart_head", "joint_reclaim_cart_head"):
+                initial = {(e["layer"], e["expert"]): e for e in trial["admissions"]}
+                changing[layout] = causal_decode_replacement(
+                    variant, [initial[slot["layer"], slot["expert"]] for slot in trial["final_slots"]],
+                    trial["decisions"])
     return dict(
+        changing_causal=changing,
         working_layout="sector-rounded model; no published packed image assumed",
         all_prompt_rows=schedule.get("all_prompt_rows", False),
         request_count=len(variant["requests"]), expert_slots=causal["expert_slots"],
         causal=decisions, two_page=two_page(variant), windows=decode_windows(variant),
         causal_decode_sd_total=sum(tally["sd_sector_bytes"] for tally in later.values()),
         residency_cases=residency_cases,
+        static_oracle={layout: static_expert_oracle(variant, residency_cases[f"count_{layout}"]["expert_slots"])
+                       for layout in ("reclaim_cart_head", "joint_reclaim_cart_head")},
         reserved_head_rdram=dict(
             bands=len(retained), payload_bytes=payload, initial_fill_already_in_prefill=True,
             initial_backing_bytes=sum(extent["padded_bytes"] for extent in retained),
@@ -216,10 +318,12 @@ def main():
     parser.add_argument("--window-schedule", type=Path)
     parser.add_argument("--natural-schedule", type=Path)
     parser.add_argument("--retain-head-bands", type=int, default=0)
+    parser.add_argument("--solve-joint-pages", action="store_true")
     args = parser.parse_args()
     if args.natural_schedule:
         schedule = json.loads(args.natural_schedule.read_text())
-        print(json.dumps(natural_combined_replay(schedule, args.retain_head_bands), indent=2))
+        print(json.dumps(natural_combined_replay(schedule, args.retain_head_bands,
+                                                 solve_joint=args.solve_joint_pages), indent=2))
         return
     if not args.plan:
         parser.error("provide a plan or --natural-schedule")
