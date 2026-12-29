@@ -5,8 +5,8 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from codesign.planner import n1_full_host as host
-from codesign.tick_e2e import joint_guest as jg, placement, window_pack
+from codesign.planner import n1_full_host as host, timing
+from codesign.tick_e2e import joint_guest as jg, placement, shape_placement, window_pack
 from codesign.tick_e2e.event_ir import Event, Graph
 
 HERE = Path(__file__).resolve().parent
@@ -58,9 +58,11 @@ def check_placement(geometry, window, addresses):
                      {name: base - GUARD - window[0] for name, base in addresses.items()})
 
 
-def tables(catalog, row_count, geometry, window):
+def tables(catalog, row_count, geometry, window, retained_slots=0):
     """One graph compilation per transport geometry, independent of routing."""
-    model, _, _, _ = host.pass_n1.inputs(catalog, host.shape.TOPK + 2)
+    if type(retained_slots) is not int or not 0 <= retained_slots <= len(host.shape.LAYERS)*host.shape.TOPK:
+        raise ValueError("invalid retained expert slot count")
+    model, grant, values, _ = host.pass_n1.inputs(catalog, max(1,retained_slots) + 2)
     addresses = host.shape.expert_addresses()
     experts = {offset: (layer, expert)
                for layer, starts in enumerate(addresses["at"])
@@ -78,7 +80,26 @@ def tables(catalog, row_count, geometry, window):
         raise ValueError("incompatible host image extent")
     other_bytes = max(n for _, n in ordered)
     geometry = dict(geometry, expert=(expert_bytes, 16), other=(other_bytes, 16), row=(512, 16))
+    if retained_slots:
+        geometry["retained"] = retained_slots*timing.SLOT, 16
     placed = place(geometry, window)
+    slots = []
+    if retained_slots:
+        layout, _ = shape_placement.compile_slots(model, grant, values)
+        if len(layout["slots"]) != retained_slots:
+            raise ValueError("ranked placement did not fill the requested slots")
+        start = placed.pop("retained")
+        del geometry["retained"]
+        layers = {index: layer["layer"] for layer in layout["layers"] for index in layer["slots"]}
+        for index, slot in enumerate(layout["slots"]):
+            lo, hi = slot["payload"]
+            if (hi-lo != expert_bytes or slot["allocation"] != [lo-GUARD,hi+GUARD]):
+                raise ValueError("invalid retained slot guard or payload")
+            name = f"retained_{index}"
+            geometry[name] = expert_bytes, 16
+            placed[name] = start+lo
+            slots.append(f"{{{layers[index]},LIVE_{name}}}")
+        check_placement(geometry, window, placed)
     expert_base, other_base, sd_base = (placed[k] for k in ("expert", "other", "row"))
     ram_bytes = max(base + geometry[k][0] + GUARD for k, base in placed.items())
     alignment = max(align for _, align in geometry.values())
@@ -86,13 +107,17 @@ def tables(catalog, row_count, geometry, window):
         f"enum {{LIVE_MAX_FRAGMENTS=2, LIVE_PI_PAGE={PI_PAGE}, LIVE_RAM_BYTES={ram_bytes}, "
         f"LIVE_RAM_ALIGNMENT={alignment}, LIVE_GUARD={GUARD}, "
         f"LIVE_ROW_BYTES={row_bytes}, LIVE_ROW_COUNT={row_count}, LIVE_EXPERT_BYTES={expert_bytes}, "
-        f"LIVE_CART_BYTES={cart_bytes}, LIVE_ROW_FILE_BYTES={row_file_bytes}}};",
+        f"LIVE_CART_BYTES={cart_bytes}, LIVE_ROW_FILE_BYTES={row_file_bytes}, "
+        f"LIVE_RETAINED_COUNT={retained_slots}}};",
         "struct live_template { unsigned base,capacity; const struct jg_action *actions; "
         "size_t actions_count; };",
         "struct live_range { unsigned source,size; int layer,id; };",
     ]
     text.append("enum {" + ",".join(f"LIVE_{k}={base},LIVE_{k}_SIZE={geometry[k][0]}"
                                       for k, base in placed.items()) + "};")
+    text.append("struct live_slot { int layer; unsigned base; };")
+    text.append("static const struct live_slot live_slots[]={"
+                + (",".join(slots) or "{-1,0}") + "};")
     text.append("struct live_region { const char *name; unsigned base,size; };")
     records = ",".join(f'{{"{k}",LIVE_{k},LIVE_{k}_SIZE}}' for k in placed)
     text.append("static const struct live_region live_regions[]={" + records + "};")
@@ -105,7 +130,7 @@ def tables(catalog, row_count, geometry, window):
                                  ("other", other_base, other_bytes)):
         if not 2 < capacity <= PI_PAGE:
             raise ValueError("cart template supports one or two page fragments")
-        entries = []
+        entries, hits = [], []
         for count, source in enumerate((0, PI_PAGE-2), 1):
             actions, transfers = host.plan_read(model, f"live.{kind}.{count}", kind, source,
                                                 capacity, (base, base+capacity), host.solve_wave)
@@ -114,7 +139,13 @@ def tables(catalog, row_count, geometry, window):
             name = f"live_{kind}_{count}"
             text.append(jg.array(name, actions))
             entries.append(f"{{{base},{capacity},{name},sizeof({name})/sizeof(*{name})}}")
+            if kind == "expert":
+                hit = name+"_hit"
+                text.append(jg.array(hit,[a for a in actions if a[1] in ("USE","RELEASE")]))
+                hits.append(f"{{{base},{capacity},{hit},sizeof({hit})/sizeof(*{hit})}}")
         text.append(f"static const struct live_template live_{kind}[]={{" + ",".join(entries) + "};")
+        if hits:
+            text.append("static const struct live_template live_hits[]={"+",".join(hits)+"};")
     stage = (cart_bytes+511)//512*512
     fields, actions, _ = host.plan_row(model, 0, (0, 1, row_bytes, row_bytes), row_file_bytes,
                                        row_count, (stage, stage+512), (sd_base, sd_base+512),
@@ -132,18 +163,18 @@ def prepare(image, work):
     return catalog, host.validate_image(image, catalog), cpu_geometry(image, work)
 
 
-def source(prepared, window=DEFAULT_WINDOW):
+def source(prepared, window=DEFAULT_WINDOW, retained_slots=0):
     catalog, row_count, geometry = prepared
     base = (host.HERE / "n1_full_host.c").read_text()
     binding = (HERE / "n1_live_host.c").read_text()
     binding = binding.replace('#include "n1_live_geometry.h"', (HERE / "n1_live_geometry.h").read_text())
-    binding = binding.replace("/* LIVE_TABLES */", tables(catalog, row_count, geometry, window))
+    binding = binding.replace("/* LIVE_TABLES */", tables(catalog, row_count, geometry, window, retained_slots))
     return base.replace('#include "n1_live_host.c"', binding)
 
 
 def prove_live(actual, baseline, tokens):
     numeric, routes, next_rank = [], {}, {}
-    binds = 0
+    binds = hits = 0
     moves = Counter()
     for line in actual:
         kind, *fields = line.split(",")
@@ -162,10 +193,13 @@ def prove_live(actual, baseline, tokens):
         elif kind == "LIVE_TRANSFER":
             sd, fragments = map(int, fields)
             moves[sd, fragments] += 1
+        elif kind == "LIVE_RETAIN":
+            _, _, _, _, _, _, hit, _ = map(int,fields)
+            hits += hit
         elif kind not in ("LIVE_MEMORY", "LIVE_PI", "LIVE_WEIGHT_HIGH"):
             numeric.append(line)
     assert numeric == baseline
-    assert sum(moves.values()) == sum(line.startswith(("C,", "R,")) for line in baseline)
+    assert sum(moves.values()) + hits == sum(line.startswith(("C,", "R,")) for line in baseline)
     assert moves[1, 1] == sum(line.startswith("R,") for line in baseline)
     assert moves[0, 1] and moves[0, 2]
     assert set(routes) == {(p, s) for p in range(len(tokens)) for s in range(host.shape.SITES)}
@@ -192,7 +226,7 @@ def memory_trace(lines):
         elif kind == "LIVE_WEIGHT_HIGH":
             peak, = map(int, fields)
     landings = {base: (name, size) for name, (base, size) in extents.items()
-                if name in ("expert", "other", "row")}
+                if name in ("expert", "other", "row") or name.startswith("retained_")}
     assert transfers and 0 < peak <= extents["weights"][1]
     for sd, base, dst, size in transfers:
         name, grant = landings[base]
@@ -205,10 +239,10 @@ def memory_trace(lines):
     return extents, transfers, peak
 
 
-def verify(image, work, window=DEFAULT_WINDOW):
+def verify(image, work, window=DEFAULT_WINDOW, retained_slots=0):
     live, moved, oracle = work/"live", work/"moved", work/"oracle"
     prepared = prepare(image, work)
-    program = source(prepared, window)
+    program = source(prepared, window, retained_slots)
     host.compile_c(program, image, live, "-DN1_LIVE_ROUTES")
     first, changed = (1, 42, 110, 180), (1, 43, 111, 181)
     first_run, changed_run = host.run(live, image, first), host.run(live, image, changed)
@@ -218,7 +252,7 @@ def verify(image, work, window=DEFAULT_WINDOW):
     b = prove_live(changed_run, changed_oracle, changed)
     shift = 65536
     translated = tuple(address+shift for address in window)
-    host.compile_c(source(prepared, translated), image, moved, "-DN1_LIVE_ROUTES")
+    host.compile_c(source(prepared, translated, retained_slots), image, moved, "-DN1_LIVE_ROUTES")
     for prompt, expected, original in ((first, first_oracle, first_run),
                                        (changed, changed_oracle, changed_run)):
         shifted_run = host.run(moved, image, prompt)
@@ -234,7 +268,7 @@ def verify(image, work, window=DEFAULT_WINDOW):
         print("expert PI callback", old_expert, "->", new_expert, "all PI fragments", len(new_moves), flush=True)
     required = sum(size + 2*GUARD for _,size in old_regions.values())
     try:
-        source(prepared, (0, required-1))
+        source(prepared, (0, required-1), retained_slots)
     except window_pack.NoPlacement:
         print("undersized grant rejected before template generation", flush=True)
     else:
@@ -265,16 +299,18 @@ def main():
     cli.add_argument("image", type=Path)
     cli.add_argument("--output", type=Path)
     cli.add_argument("--work-dir", type=Path)
+    cli.add_argument("--retained-slots", type=int, default=0,
+                     help="ranked expert slots in the guarded host grant")
     cli.add_argument("--ram-window", type=int, nargs=2, metavar=("START", "END"), default=DEFAULT_WINDOW)
     args = cli.parse_args()
     if not __debug__:
         cli.error("host verification needs assertions")
     with TemporaryDirectory(dir=args.work_dir or HERE, prefix="verify-live-") as work:
         if args.output:
-            host.compile_c(source(prepare(args.image, Path(work)), args.ram_window),
+            host.compile_c(source(prepare(args.image, Path(work)), args.ram_window, args.retained_slots),
                            args.image, args.output, "-DN1_LIVE_ROUTES")
         else:
-            verify(args.image, Path(work), args.ram_window)
+            verify(args.image, Path(work), args.ram_window, args.retained_slots)
 
 
 if __name__ == "__main__":
