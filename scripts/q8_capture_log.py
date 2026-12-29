@@ -377,6 +377,11 @@ HEAD_PI_TAGS = {
     "tinybrain-head-pi-serial": "TBPG",
 }
 
+JOINT_FILL_TAGS = {
+    "tinybrain-joint-fill": "TBJF",
+    "tinybrain-joint-exchange": "TBJE",
+}
+
 STAGED_SERIES_TAGS = {
     "tinybrain-staged-three": "TBM3",
     "tinybrain-staged-resident": "TBRH",
@@ -389,6 +394,7 @@ STAGED_SERIES_TAGS = {
     "tinybrain-joint-placement": "TBJP",
     "tinybrain-joint-homes": "TBJH",
     "tinybrain-joint-carry": "TBJC",
+    **JOINT_FILL_TAGS,
     "tinybrain-ahead-active": "TBAH",
     "tinybrain-ahead-serial": "TBAS",
     **DOWN_AHEAD_TAGS,
@@ -707,7 +713,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         down_ahead = head_pi or fixture in DOWN_AHEAD_TAGS
         ahead = down_ahead or fixture in ("tinybrain-ahead-active", "tinybrain-ahead-serial")
         joint_homes = fixture == "tinybrain-joint-homes"
-        joint_carry = fixture == "tinybrain-joint-carry"
+        joint_fill = fixture in JOINT_FILL_TAGS
+        joint_carry = joint_fill or fixture == "tinybrain-joint-carry"
         joint_placement = joint_homes or joint_carry or fixture == "tinybrain-joint-placement"
         joint_guest = joint_placement or fixture == "tinybrain-joint-guest"
         fixed_slots = ahead or joint_guest or fixture == "tinybrain-fixed-slots"
@@ -742,6 +749,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         if joint_carry:
             validate = _validator("tinybrain_joint_carry_log",
                                   "tinybrain_staged_native/joint_carry_receipt.py")
+        if joint_fill:
+            validate = _validator("tinybrain_joint_fill_log",
+                                  "tinybrain_staged_native/joint_fill_receipt.py")
+            return validate(relevant, physical=physical, active=JOINT_FILL_TAGS[fixture] == "TBJF")
         if ahead:
             validate = _validator("tinybrain_ahead_log", "tinybrain_staged_native/ahead_receipt.py")
             if down_ahead:
