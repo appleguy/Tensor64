@@ -10,6 +10,7 @@ ARMS = {
     "control": ("t1.mix.control", "compass", 12288),
     "wiki8": ("t1.mix.wiki8", "wiki8", 12288),
     "span2048": ("t1.mix.span2048", "compass", 12800),
+    "taper2048": ("t1.mix.taper2048", "compass", 13824),
     "span128": ("t1.mix.span128", "compass", 12800),
     "dose8": ("t1.mix.dose8", "wiki8", 12800),
     "dose16": ("t1.mix.dose16", "wiki8+8", 12800),

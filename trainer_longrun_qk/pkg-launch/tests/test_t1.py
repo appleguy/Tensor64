@@ -42,6 +42,26 @@ class ScheduleTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 branch_recipe({"recipe": old}, "span2048", 12800, 13312, False)
 
+    def test_taper_matches_full_span_parent_and_changes_only_schedule(self):
+        base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
+        steady, _ = branch_recipe({"recipe": base}, "steady", 8192, 10240, True)
+        control, _ = branch_recipe({"recipe": steady}, "control", 10240, 12288, True)
+        full, _ = branch_recipe({"recipe": control}, "span2048", 12288, 12800, True)
+        child, parent = branch_recipe({"recipe": full}, "taper2048", 13312, 13824, True)
+        self.assertEqual(parent, full)
+        self.assertEqual(child, dict(full, study="t1.mix.taper2048", branch="taper2048",
+                                    parent_branch="span2048", schedule="linear",
+                                    schedule_start=13312, schedule_end=13824, final_lr=8e-5))
+        steps = range(13313, 13825)
+        np.testing.assert_allclose([lr(i, "taper2048") for i in steps], np.linspace(8e-4, 8e-5, 512))
+        self.assertTrue(all(lr(i, "span2048") == 8e-4 for i in steps))
+        for step in (13312, 13825):
+            with self.assertRaises(ValueError):
+                lr(step, "taper2048")
+        for old, start, fork in ((control, 13312, True), (full, 12800, True), (full, 13312, False)):
+            with self.assertRaises(ValueError):
+                branch_recipe({"recipe": old}, "taper2048", start, start + 512, fork)
+
     def test_short_span_resets_at_document_offsets_without_changing_targets(self):
         pos = torch.cat((torch.arange(9), torch.arange(260), torch.arange(1))).int()
         batch = torch.stack((pos + 2, pos + 3, pos)).unsqueeze(1)
@@ -50,7 +70,7 @@ class ScheduleTest(unittest.TestCase):
         self.assertEqual(short[2, 0].eq(0).nonzero().flatten().tolist(), [0, 9, 137, 265, 269])
         self.assertEqual(short[2].max().item(), 127)
         self.assertTrue(torch.equal(batch[2, 0], pos))
-        for arm in (None, "control", "span2048", "dose16"):
+        for arm in (None, "control", "span2048", "taper2048", "dose16"):
             self.assertIs(training_span(batch, arm), batch)
 
     def test_dose_only_forks_the_wiki8_endpoint(self):

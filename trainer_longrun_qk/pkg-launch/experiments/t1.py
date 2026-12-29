@@ -56,6 +56,8 @@ WIKI_EIGHT = dict(ROWS, fineweb=54, dclm=44, wiki=8)
 DOSE_END = MIX_END + 512
 DOSE_ARMS = ("dose8", "dose16")
 SPAN_ARMS = {"span2048": LENGTH, "span128": 128}
+TAPER_START, TAPER_END = 13312, 13824
+TAPER_FLOOR = 8e-5
 WIKI_EXTRA_START = 53000  # Disjoint tail of the same held-excluded permutation.
 
 
@@ -63,6 +65,12 @@ def lr(step, branch=None):
     """Approximate the long WSD curve. A short stage never changes the horizon."""
     if not 1 <= step <= RECIPE["horizon"]:
         raise ValueError(step)
+    if branch == "taper2048":
+        # The first and last applied updates are the two endpoints.
+        if not TAPER_START < step <= TAPER_END:
+            raise ValueError(step)
+        remaining = (TAPER_END - step) / (TAPER_END - TAPER_START - 1)
+        return TAPER_FLOOR + (RECIPE["peak"] - TAPER_FLOOR) * remaining
     if branch == "cool":
         if not BRANCH_START <= step <= BRANCH_END:
             raise ValueError(step)
@@ -571,6 +579,13 @@ def check_release(step, stop):
 
 def branch_recipe(config, branch, start, stop, fork):
     """Both schedules inherit the same saved AdamW moments and next document."""
+    if branch == "taper2048":
+        if not fork or (start, stop) != (TAPER_START, TAPER_END):
+            raise ValueError("Taper requires the full-span 13312 checkpoint and a separate root")
+        source, _ = branch_recipe(config, "span2048", start, stop, False)
+        return dict(source, study="t1.mix.taper2048", branch=branch, parent_branch="span2048",
+                    schedule="linear", schedule_start=start, schedule_end=stop,
+                    final_lr=TAPER_FLOOR), source
     if branch == "span2048" and not fork:
         # The original span trial bounds are part of the saved identity. lr()
         # already uses the global horizon, so continue without a schedule reset.
@@ -853,7 +868,7 @@ def run(args):
                 net, inputs = prepare_batch(model, train_batch, "cuda", micro, backend)
                 ready = time.perf_counter()
                 rec = train_step(net, opt, inputs, step, layer_aux=layer_aux, micro=micro, branch=args.branch)
-                if args.branch in SPAN_ARMS:
+                if "train_span" in recipe:
                     rec["train_span"] = recipe["train_span"]
                 if backend:
                     if net.used != len(net.plans):
@@ -896,7 +911,7 @@ if __name__ == "__main__":
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--until", type=int, required=True)
     parser.add_argument("--resume", type=int, default=0)
-    parser.add_argument("--branch", choices=("steady", "cool", "control", "wiki8", *DOSE_ARMS, *SPAN_ARMS))
+    parser.add_argument("--branch", choices=("steady", "cool", "control", "wiki8", *DOSE_ARMS, *SPAN_ARMS, "taper2048"))
     parser.add_argument("--review", type=Path)
     parser.add_argument("--layer-aux", action="store_true")
     parser.add_argument("--parent-root", type=Path)
