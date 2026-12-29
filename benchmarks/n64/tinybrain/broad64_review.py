@@ -25,6 +25,12 @@ LEAN_LAYOUTS = {"haidass": ("haidass", 8, 8), "v6": ("plain", 12, 4),
                 "h12kv4": ("haidass", 12, 4), "h8kv4": ("haidass", 8, 4)}
 LEAN_ARMS = {f"lean-{host}-{layout}": (host, layout)
              for host in ("flux", "wrx80") for layout in LEAN_LAYOUTS}
+LEAN_LONG = {f"lean-{host}-{layout}-16384": (host, layout)
+             for host in ("flux", "wrx80") for layout in ("haidass", "h12kv4")}
+LEAN_COMPACT = {f"{name}-{suffix}": kind for name in LEAN_LONG if name.startswith("lean-flux-")
+                for kind, suffix in T1_COMPACT.items()}
+LEAN_ARMS.update(LEAN_LONG)
+LEAN_ARMS.update({name: LEAN_LONG[name.rsplit("-q4k-", 1)[0]] for name in LEAN_COMPACT})
 HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
                   "v6-body": "v6-packet", "v6-value": "v6-body", "v6-a12": "v6-body"}
 COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
@@ -142,20 +148,34 @@ def check_lean(name, data, inputs):
     host, layout = LEAN_ARMS[name]
     state = data["checkpoint"]
     cfg = state["config"]
+    step = 16384 if name in LEAN_LONG or name in LEAN_COMPACT else 4096
+    arm = "off" if (step, host, layout) == (16384, "flux", "haidass") else layout
+    if name in LEAN_COMPACT:
+        kind = LEAN_COMPACT[name]
+        if (data.get("compact_body") != "q4_K" or data.get("compact_tied") != kind
+                or data["body_compact_bytes"] != 33619968
+                or data["tied_compact_bytes"] != {"q6_K": 6881280, "q4_K": 4718592}[kind]):
+            raise ValueError("Wrong compact lean format")
+    elif "compact_body" in data or "compact_tied" in data:
+        raise ValueError("Expected native lean weights")
     common = {k: state[k] for k in ("train", "held", "cursor_after_4096", "optimizer",
                                     "model_sha", "pilot_sha", "stream_revision", "precision",
                                     "steps_per_batch", "train_length", "rows", "micro", "balance")}
     common["body"] = {k: v for k, v in cfg.items() if k not in ("attention", "q_heads", "kv_heads")}
-    # The original 1131 off checkpoint predates the host field.
-    if (state["step"] != 4096 or state["arm"] != layout or state.get("host", "flux") != host
+    if step == 16384:
+        common["cursor_after_16384"] = state.get("cursor_after_16384")
+        if not common["cursor_after_16384"]:
+            raise ValueError("Missing lean continuation cursor")
+    # The original 1131 and 1135 off checkpoints predate the host field.
+    if (state["step"] != step or state["arm"] != arm or state.get("host", "flux") != host
             or state["seed"] != {"flux": 181218, "wrx80": 181219}[host]
             or state["pkm"] is not False or state["phrases"] is not False
             or (cfg["attention"], cfg["q_heads"], cfg["kv_heads"]) != LEAN_LAYOUTS[layout]
-            or len(state["train"]) != 32 or len(set(state["train"])) != 32
+            or len(state["train"]) != step // 128 or len(set(state["train"])) != step // 128
             or data["panel_sha256"] != PANEL or data["tokenizer_sha256"] != PYRA
             or data["context"] != 128 or data["precision"] != "bf16"
             or data["generated"] != 64 or data["policy"] != "greedy-eos-or-lf-after-content"
-            or inputs.setdefault(("lean", "common"), common) != common):
+            or inputs.setdefault(("lean", step), common) != common):
         raise ValueError("Mismatched lean attention comparison")
 
 

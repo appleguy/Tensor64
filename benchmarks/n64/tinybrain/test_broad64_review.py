@@ -44,6 +44,38 @@ class Broad64Test(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Mismatched lean"):
                 read_arm(name, source, rows, inputs)
 
+    def test_lean_endpoint_and_compact_share_stream_but_not_format(self):
+        import json
+        from unittest.mock import Mock
+        from broad64_review import PANEL, PYRA
+
+        rows, inputs, source = {"b01": {}}, {}, Mock()
+        state = dict(step=16384, seed=181218, arm="off", train=list(range(128)), held="held",
+                     cursor_after_4096=[1], cursor_after_16384=[3], optimizer="adam",
+                     model_sha="m", pilot_sha="p", stream_revision="s", precision="bf16",
+                     steps_per_batch=128, train_length=512, rows=4, micro=2, balance="layer",
+                     phrases=False, pkm=False, config=dict(attention="haidass", q_heads=8, kv_heads=8))
+        raw = dict(panel_sha256=PANEL, tokenizer_sha256=PYRA, context=128, precision="bf16",
+                   generated=64, policy="greedy-eos-or-lf-after-content", checkpoint=state,
+                   records=[dict(completion([12000, 206], "word"), id="b01")])
+        source.read_bytes.return_value = json.dumps(raw).encode()
+        name = "lean-flux-haidass-16384"
+        original = read_arm(name, source, rows, inputs)
+        raw.update(compact_body="q4_K", compact_tied="q6_K", body_compact_bytes=33619968,
+                   tied_compact_bytes=6881280)
+        source.read_bytes.return_value = json.dumps(raw).encode()
+        self.assertEqual(read_arm(name+"-q4k-q6k", source, rows, inputs), original)
+        for bad in (name, name+"-q4k-q4k"):
+            with self.assertRaises(ValueError):
+                read_arm(bad, source, rows, inputs)
+        state.update(arm="h12kv4", host="flux", config=dict(attention="haidass", q_heads=12, kv_heads=4))
+        source.read_bytes.return_value = json.dumps(raw).encode()
+        self.assertEqual(read_arm("lean-flux-h12kv4-16384-q4k-q6k", source, rows, inputs), original)
+        state["cursor_after_16384"] = [4]
+        source.read_bytes.return_value = json.dumps(raw).encode()
+        with self.assertRaises(ValueError):
+            read_arm("lean-flux-h12kv4-16384-q4k-q6k", source, rows, inputs)
+
     def test_recurrent_pair_matches_training_stream_and_uses_pyra(self):
         import json
         from unittest.mock import Mock
