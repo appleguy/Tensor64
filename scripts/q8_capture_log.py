@@ -89,12 +89,15 @@ ANSWER_ENDS = {
     "tinybrain-token-trace": tinybrain_token_trace_log.END_PREFIX,
 }
 
+AFFINE_USB_END = "TBAQ,IDLE,sp=0x00000003,idle=1,bad=0"
+
 CHECKPOINTS = {
     "v6-grouped-checkpoint": ("V6GP", "v6_grouped_checkpoint_log", "check_receipt.py"),
     "v6-output-checkpoint": ("V6OP", "v6_output_checkpoint_log", "output/check_receipt.py"),
 }
 
 TERMINALS = {
+    "tinybrain-affine-usb": AFFINE_USB_END,
     **{name: f"{tag},END,mode=boot,cases=10,errors=0,restored=1"
        for name, (tag, _, _) in CHECKPOINTS.items()},
     "tinybrain-fast-close": tinybrain_fast_close_log.END_PREFIX,
@@ -478,16 +481,15 @@ def unpad(data):
     return re.sub(rb"(?<=\n)\x00+", b"", data)
 
 
-def _checkpoint(fixture, lines, physical):
-    _, module_name, source = CHECKPOINTS[fixture]
+def _validator(module_name, source):
     try:
         validator = import_module(module_name).validate
     except ModuleNotFoundError as exc:
         if exc.name != module_name:
             raise
-        path = Path(__file__).resolve().parents[1] / "benchmarks/n64/v6_grouped_checkpoint" / source
+        path = Path(__file__).resolve().parents[1] / "benchmarks/n64" / source
         validator = run_path(str(path))["validate"]
-    return validator(lines, physical=physical)
+    return validator
 
 
 def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, physical=True):
@@ -505,7 +507,11 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     relevant = [line for line in lines if line.startswith(
         PREFIXES + ("STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
     if fixture in CHECKPOINTS:
-        return _checkpoint(fixture, relevant, physical)
+        _, module, source = CHECKPOINTS[fixture]
+        return _validator(module, "v6_grouped_checkpoint/" + source)(relevant, physical=physical)
+    if fixture == "tinybrain-affine-usb":
+        validate = _validator("tinybrain_affine_usb_log", "tinybrain_affine_usb/validate_receipt.py")
+        return validate(text, "usb" if physical else "fallback")
     if fixture == "tinybrain-fast-close":
         return tinybrain_fast_close_log.verify(relevant)
     if fixture == "tinybrain-answer":
