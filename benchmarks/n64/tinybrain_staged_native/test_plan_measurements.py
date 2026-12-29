@@ -44,6 +44,24 @@ class Ranking(unittest.TestCase):
         for change in (dict(position=99),dict(symbols="other"),dict(observed=False),dict(split_cache=True)):
             self.assertFalse(m.compatible(tables, dict(context, **change))["programs"])
 
+    def test_default_matches_fastest_reproducible_plan(self):
+        root = Path(m.__file__).parent / "development/v6"
+        spec = json.loads((root/"tinybrain-search.json").read_text())
+        tables = json.loads((root/spec["measurements"]).read_text())
+        bundle = json.loads((root/"bundle.json").read_text())
+        context = m.context(root/spec["observed_link"], spec["options"], bundle["observe"], False)
+        winner = m.select(m.compatible(tables, context), context=context, forced=False)
+        self.assertEqual(winner["rom"], bundle["reference_rom"])
+        files = {k: root/v for k, v in bundle["inputs"].items()}
+        self.assertEqual(winner["plan"], m.exported_plan(files))
+
+    def test_linked_image_drift_invalidates_timing(self):
+        expected = self.fast["rom"]
+        self.assertTrue(m.linked_status(expected, expected)["timing_applicable"])
+        drift = m.linked_status(expected, self.slow["rom"])
+        self.assertFalse(drift["timing_applicable"])
+        self.assertEqual(drift["measurement_status"], "stale")
+
     def test_drift_reprices_with_normal_solver(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("T64_TEST_DIR", Path(__file__).parent)) as temp:
             out = Path(temp)
@@ -59,13 +77,19 @@ class Ranking(unittest.TestCase):
             opts = {"position": 9}
             files, audit = run(opts)
             self.assertFalse(audit["measurement"]["applied"])
-            self.assertEqual(calls, [dict(opts, ring_issue="lookahead", q4s_backing="qi"), opts])
+            self.assertEqual(calls, [dict(opts, ring_issue="lookahead", q4s_backing="qi"),
+                                     dict(opts, ring_issue="serial"), opts])
             self.assertIn("auto", files["mixed-issue-plan"].read_text())
+            self.slow["plan"] = m._identity({"mixed-issue-plan":dict(actions=["serial"])})
+            files, audit = run(opts)
+            self.assertEqual(audit["measurement"]["reference"], self.slow)
+            self.assertEqual(audit["measurement"]["rejected"], [self.fast["rom"]])
+            self.assertIn("serial", files["mixed-issue-plan"].read_text())
             self.fast["plan"] = m._identity({"mixed-issue-plan":dict(actions=["lookahead"])})
             _, audit = run(opts)
             self.assertTrue(audit["measurement"]["applied"])
             _, audit = run(dict(opts, q4s_backing="q"))
-            self.assertNotIn("measurement", audit)
+            self.assertEqual(audit["measurement"]["reason"], "forced option")
 
 if __name__ == "__main__":
     unittest.main()

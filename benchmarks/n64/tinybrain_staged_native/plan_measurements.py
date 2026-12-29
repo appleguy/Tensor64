@@ -30,7 +30,7 @@ def select(table, *, context, forced):
     if forced or table["context"] != context:
         return None
     rows = table["programs"]
-    if len(rows) < 2:
+    if not rows:
         return None
     for row in rows:
         for field in ("plan", "rom"):
@@ -45,8 +45,19 @@ def select(table, *, context, forced):
             raise ValueError("unsupported measured program")
     if len({row["plan"] for row in rows}) != len(rows):
         raise ValueError("duplicate measured program")
-    return min(rows, key=lambda row: (Fraction(row["decode_ticks"], row["decisions"]),
-                                      row["first_ticks"], row["total_ticks"]))
+    return min(rows, key=rank)
+
+
+def rank(row):
+    return Fraction(row["decode_ticks"], row["decisions"]), row["first_ticks"], row["total_ticks"]
+
+
+def linked_status(expected, actual):
+    """Record exact image reproduction separately from a matching plan."""
+    return dict(measured_reference=expected, linked_rom=actual, reproduced=actual == expected,
+                measurement_status="matched" if actual == expected else "stale",
+                timing_applicable=actual == expected,
+                timing_scope="reference workload on the measured hardware and gateware only")
 
 
 def context(link, options, observed, split_cache):
@@ -76,22 +87,25 @@ def solve(producer, *, table, context, options, out, **kwargs):
     def run(directory, params):
         files, audit = producer(out=directory, options=params, **kwargs)
         return files, audit
-    if selected is None:
-        return run(out, options)
-    params = dict(options, ring_issue=selected["ring_issue"])
-    if "sd_profile" in selected:
-        params["sd_profile"] = selected["sd_profile"]
-    if selected["q4s_backing"] != "q":
-        params["q4s_backing"] = selected["q4s_backing"]
-    files, audit = run(out, params)
-    # A matching link alone cannot establish the selected program. This checks
-    # the regenerated addresses, kernels, transfers, history and final releases.
-    if exported_plan(files) != selected["plan"]:
-        files, audit = run(out / "modeled", options)
-        audit["measurement"] = {"applied": False, "reason": "generated inputs changed"}
-    else:
-        audit["measurement"] = dict(applied=True, reference=selected,
-                                    candidates=len(table["programs"]), objective="mean_decode_then_first")
+    rejected = []
+    rows = sorted(table["programs"], key=rank) if selected else []
+    for i, candidate in enumerate(rows):
+        params = dict(options, ring_issue=candidate["ring_issue"])
+        if "sd_profile" in candidate:
+            params["sd_profile"] = candidate["sd_profile"]
+        if candidate["q4s_backing"] != "q":
+            params["q4s_backing"] = candidate["q4s_backing"]
+        files, audit = run(out if not i else out / f"candidate-{i+1}", params)
+        if exported_plan(files) == candidate["plan"]:
+            audit["measurement"] = dict(applied=True, reference=candidate, rejected=rejected,
+                                        candidates=len(rows), objective="mean_decode_then_first",
+                                        timing_status="pending_link")
+            return files, audit
+        rejected.append(candidate["rom"])
+    files, audit = run(out / "modeled" if rejected else out, options)
+    reason = ("forced option" if forced else "generated inputs changed" if rejected else
+              "no measurement table" if not table else "no matching build context")
+    audit["measurement"] = dict(applied=False, reason=reason, rejected=rejected, context=context)
     return files, audit
 
 

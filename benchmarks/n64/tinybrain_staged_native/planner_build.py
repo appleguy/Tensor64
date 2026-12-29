@@ -13,7 +13,7 @@ DEFAULT = HERE / 'development' / 'v6' / 'bundle.json'
 
 
 def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None, q4s_backing=None, sd_profile=None,
-            observe=False, split_cache=False):
+            observe=None, split_cache=False):
     """Run the selected planners, then reconcile the actual generated inputs before link."""
     config, out = config.resolve(), out.resolve()
     spec = json.loads(config.read_text())
@@ -22,6 +22,10 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if out.exists():
         raise ValueError('choose a fresh planner output directory')
     params = dict(spec['options'])
+    if observe is None:
+        observe = spec.get('observe', False)
+    if link is None and observe and spec.get('observed_link'):
+        link = config.parent / spec['observed_link']
     if ring_issue is not None:
         params['ring_issue'] = ring_issue
     if q4s_backing is not None:
@@ -67,7 +71,7 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         return files, audit
 
     table = context = None
-    if link and 'measurements' in spec:
+    if 'measurements' in spec:
         context = measurements.context(paths['link'], params, observe, split_cache)
         tables = json.loads(resolve(spec['measurements']).read_text())
         table = measurements.compatible(tables, context)
@@ -286,7 +290,8 @@ def main():
     parser.add_argument('--link', type=Path, help='rebind to sized symbols from a provisional link')
     parser.add_argument('--scout', type=Path, help='link for geometry only and emit provisional symbols')
     parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
-    parser.add_argument('--observe', action='store_true', help='measure completed transfer boundaries after handback')
+    parser.add_argument('--observe', action=argparse.BooleanOptionalAction, default=None,
+                        help='measure completed transfer boundaries after handback')
     parser.add_argument('--sd-profile', choices=('ordinary', 'step5r2-phase4', 'auto'),
                         help='auto offers both clocks on step5r2 hardware, otherwise use the selected profile')
     parser.add_argument('--q4s-backing', choices=('q', 'qi'),
@@ -313,7 +318,8 @@ def main():
         document = json.loads(bundle.read_text())
         if not args.scout and document.get("reference_rom"):
             flags.extend(["--reference-rom", document["reference_rom"]])
-        if args.observe or document.get("observe", False):
+        observe = document.get("observe", False) if args.observe is None else args.observe
+        if observe:
             if not {'--split-schedule', '--lifecycle'} <= set(flags):
                 raise ValueError('observations require split transfers and a bound lifecycle')
             flags.append('--observe')

@@ -1,0 +1,21 @@
+{
+  "schema": "tick-session-v1",
+  "image": "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b",
+  "control": {
+    "bypass": "rolling",
+    "credits": 4,
+    "hint": false,
+    "switch": "drained",
+    "lifetime": "batch",
+    "ordinary": "direct"
+  },
+  "selected": {
+    "bypass": "rolling",
+    "credits": 4,
+    "hint": false,
+    "switch": "drained",
+    "lifetime": "handback",
+    "ordinary": "singleton",
+    "sd_receive": "step5r2-phase4"
+  }
+}

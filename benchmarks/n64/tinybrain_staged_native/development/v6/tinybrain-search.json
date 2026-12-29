@@ -2,6 +2,8 @@
   "schema": "tinybrain-search-v1",
   "adapter": "mixed-v6",
   "binding": "../../v6_decision_inputs.json",
+  "observed_link": "step5r2/link.nm",
+  "observe": true,
   "history": {
     "required": 128,
     "budget": 1572864,
@@ -26,6 +28,7 @@
     0
   ],
   "options": {
+    "sd_profile": "auto",
     "position": 23,
     "imem_plan": "linked-program.json",
     "seconds": 0.25,

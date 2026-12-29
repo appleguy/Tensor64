@@ -5,17 +5,19 @@
 PYTHON ?= python3
 T64_DEV := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../tinybrain_staged_native/planner_build.py)
 T64_SEARCH ?= $(dir $(T64_DEV))development/v6/tinybrain-search.json
-PLAN_FLAGS = $(if $(filter 1,$(T64_OBSERVE)),--observe) $(if $(filter 1,$(T64_SPLIT_CACHE)),--planned-split-cache)
+T64_CONTROL := $(dir $(T64_DEV))development/v6/control.json
+PLAN_FLAGS = $(if $(filter 1,$(T64_OBSERVE)),--observe,$(if $(filter 0,$(T64_OBSERVE)),--no-observe)) $(if $(filter 1,$(T64_SPLIT_CACHE)),--planned-split-cache)
+CONTROL_FLAGS = $(if $(T64_PLAN),,$(if $(filter ordinary,$(T64_SD_PROFILE))$(filter 0,$(T64_OBSERVE)),--bundle "$(T64_CONTROL)"))
 .PHONY: all planned check-plan replan scout-plan solve-link
 all: planned
 planned:
-	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
+	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
 check-plan:
-	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) --check
+	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) --check
 replan:
 	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) --produce "$(T64_SEARCH)" --plan-out "$(T64_PLAN_OUT)" $(if $(T64_LINK),--link "$(T64_LINK)") $(if $(T64_RING_ISSUE),--ring-issue "$(T64_RING_ISSUE)") $(if $(T64_Q4S),--q4s-backing "$(T64_Q4S)") $(if $(T64_SD_PROFILE),--sd-profile "$(T64_SD_PROFILE)") --check
 scout-plan:
-	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) --scout "$(T64_LINK)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
+	$(PYTHON) -B "$(T64_DEV)" --bundle "$(T64_CONTROL)" $(if $(filter 0,$(T64_OBSERVE)),--no-observe,--observe) $(if $(filter 1,$(T64_SPLIT_CACHE)),--planned-split-cache) --scout "$(T64_LINK)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
 solve-link:
 	@test -n "$(T64_PLAN_OUT)" || { echo "Set T64_PLAN_OUT to a new directory"; exit 1; }
 	mkdir "$(T64_PLAN_OUT)"

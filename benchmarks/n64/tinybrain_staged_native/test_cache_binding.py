@@ -19,7 +19,7 @@ class Emitted(Exception):
 
 
 def emit(enabled, observed=False):
-    _, flags = planner_build.options(planner_build.DEFAULT)
+    _, flags = planner_build.options(planner_build.DEFAULT.with_name("control.json"))
     source = []
     def remote(*args, data=None, **kwargs):
         if args[0]=="zhash":

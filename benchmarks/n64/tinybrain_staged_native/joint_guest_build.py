@@ -522,10 +522,6 @@ def main(*, source_passes=(), link_checks=()):
                 return data
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
-        if args.reference_rom:
-            actual = build.remote("zhash", target+".z64", directory=args.output, capture=True).split()[0]
-            print(json.dumps(dict(measured_reference=args.reference_rom, linked_rom=actual,
-                                  reproduced=actual == args.reference_rom)), flush=True)
         nm = None
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols
@@ -565,6 +561,13 @@ def main(*, source_passes=(), link_checks=()):
                 nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
             for check in link_checks:
                 check(nm)
+        if args.reference_rom:
+            from plan_measurements import linked_status
+            actual = build.remote("zhash", target+".z64", directory=args.output, capture=True).split()[0]
+            status = linked_status(args.reference_rom, actual)
+            build.remote("tee", "build/measurement.json", data=json.dumps(status)+"\n",
+                         directory=args.output, capture=True)
+            print(json.dumps(status), flush=True)
         if args.scout_map:
             with args.scout_map.open("x") as f:
                 f.write(nm)

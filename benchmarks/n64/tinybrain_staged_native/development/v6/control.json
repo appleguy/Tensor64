@@ -1,0 +1,20 @@
+{
+  "schema": "tinybrain-development-v1",
+  "strict_tickets": true,
+  "inputs": {
+    "model-description": "description_v8.json",
+    "producer-evidence": "multi_actions.json",
+    "imem-plan": "linked-program.json",
+    "session-plan": "token_session.json",
+    "placement-policy": "placement_policy.inc",
+    "placement": "policy.json",
+    "whole-schedule": "whole_compact.json",
+    "precision-plan": "decision_plan.json",
+    "token-waves": "decision_waves.json",
+    "mixed-issue-plan": "decision.json",
+    "cold-schedule": "whole_cold.json",
+    "split-schedule": "whole_split.json",
+    "lifecycle": "lifecycle-v6.json",
+    "history-plan": "history.json"
+  }
+}

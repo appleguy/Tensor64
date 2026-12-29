@@ -18,15 +18,20 @@ To search again in the Tensor64 workspace, use a fresh output directory.
 The solver needs the project calibration files, Python environment and build hosts.
 
 ```sh
-make solve-link T64_OBSERVE=1 T64_PLAN_OUT="$PWD/solve-$(date +%Y%m%d-%H%M%S)"
+make solve-link T64_PLAN_OUT="$PWD/solve-$(date +%Y%m%d-%H%M%S)"
 ```
 
 The first link supplies addresses. The planner selects transfers, code pages
 and buffers against those addresses before the final link. This builds a ROM
-without deploying it. The ordinary SD clock is the default. On step5r2 hardware
-offering both receive settings, append `T64_SD_PROFILE=auto` to compare both.
+without deploying it. The default bundle targets the installed step5r2 image
+with phase 4 enabled during the LIST session. For an ordinary clock target
+use `make T64_SD_PROFILE=ordinary` or set the same option on `solve-link`.
+The default search offers both receive rates and observes transfer boundaries.
 The [measured choices](../tinybrain_staged_native/development/v6/measurements.json)
-cover one question. A different generated schedule uses modeled prices.
+cover one question. The planner tries compatible measurements in order, skipping
+changed plans, then uses modeled prices if none match. For a measured candidate
+the SDK writes `build/measurement.json` on the build host. A different linked
+image makes the timing stale.
 The [deployment binding](../tinybrain_staged_native/v6_decision_inputs.json)
 specifies ordered startup reads, including repeated vocabulary blocks.
 
