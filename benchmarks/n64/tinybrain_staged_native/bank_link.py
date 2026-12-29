@@ -73,7 +73,7 @@ def redirect(args, sdk, lines):
 def verify(nm, layout, offset):
     # The first link still names the original arena in its seed program.
     # The live alias must use the offset relative to the relocated arena.
-    base, limit = layout.blocks[ARENA]
+    base, limit = symbol_span(layout.symbols, ARENA)
     size = layout.landings[1][1] - layout.landings[1][0]
     landing = base + offset, base + offset + size
     if offset < 0 or offset % 64 or landing[1] > limit:

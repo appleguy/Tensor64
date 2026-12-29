@@ -38,7 +38,7 @@ def source(path):
     return re.sub(r'^#include "([^"]+)"$',include,body,flags=re.M)+"\n"
 
 
-def build(*, direct=False, whole=False, mixed=False, adapt=None, link_inputs=None):
+def build(*, direct=False, whole=False, mixed=False, adapt=None, link_inputs=None, prepare_embed=None):
     remote("mkdir","-p",MAC+"/build",directory=str(Path(MAC).parent))
     def mac(*args, **kwargs):
         remote(*args,directory=MAC,**kwargs)
@@ -87,6 +87,8 @@ $(OBJECTS):
         inputs.extend([CORE/"v8_executor.c",CORE/"v8_live_bind.c",CORE/"v8x_trace.c",
                        kernel/"packed_kernels.c"])
         assembly = kernel/"embed.S"
+        if prepare_embed is not None:
+            prepare_embed(remote, MAC, SDK)
         data = source(assembly)
         make("embed",data=adapt(assembly,data) if adapt else data)
         skip.extend(("-o","build/embed.o"))

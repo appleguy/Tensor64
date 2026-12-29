@@ -24,7 +24,7 @@ CONSTANTS = {"q4": 16, "q4s": 16, "q6": 32, "strip": 32}
 
 
 # Only the tied head owns this tag. Native Q6 down retains its own image.
-SCHEDULED_STRIP = (1720, 0, 3, "q6-strip-scheduled-20261229/strip.bin")
+SCHEDULED_STRIP = (1720, 0, 3, "build/q6_strip.bin")
 STRIP_ZHASH = "cfa27de165f9d8853d069ed8ae3be020dafe2532e20e55b5023ae37711b402b1"
 
 
@@ -101,7 +101,8 @@ def verify_link(sections, symbols, root, *, program=None):
                 digest = subprocess.check_output(["zhash", "-"], input=embedded).decode().split()
                 if not digest or digest[0] != STRIP_ZHASH:
                     raise ValueError("linked scheduled head strip hash differs")
-            if embedded != (Path(root) / binary).read_bytes():
+            base = Path(".") if name == "strip" and strip == "scheduled" else Path(root)
+            if embedded != (base / binary).read_bytes():
                 raise ValueError("linked instructions differ for " + name)
     for name, size in (("q4_constants", 16), ("q6_constants", 32)):
         base, length = symbols[name]

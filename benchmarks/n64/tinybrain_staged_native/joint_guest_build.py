@@ -538,16 +538,31 @@ def main(*, source_passes=(), link_checks=()):
         build.NAME = target
         import os
         link_inputs = None
+        if "T64_STEP5_OFFSET" in os.environ or os.environ.get("T64_STEP5_BANK"):
+            if (not handback or lifecycle.get("sd_receive") != session.FAST_SD
+                    or not args.imem_plan or imem_plan.strip_backing == "scheduled"):
+                parser.error("step5r2 placement requires the fast SD handback link with stock head")
+        if "T64_STEP5_OFFSET" in os.environ:
+            if (os.environ.get("T64_STEP5_BANK") or not args.precision_plan
+                    or not args.observe or args.operator_costs or not args.whole_schedule):
+                parser.error("fixed step5r2 offset requires an observed, unspliced whole link")
+            from bank_link import model_inputs, verify
+            from step5r2 import compare
+            symbols, bss, _ = model_inputs()
+            layout = compare(symbols, bss)["linked"]
+            if layout is None or position.offset != int(os.environ["T64_STEP5_OFFSET"], 0):
+                parser.error("fixed step5r2 offset differs from plan")
+            link_checks += (partial(verify, layout=layout, offset=position.offset),)
         if bank := os.environ.get("T64_STEP5_BANK"):
             if (bank not in ("2","3") or not args.observe or args.operator_costs
-                    or not args.precision_plan or not args.whole_schedule
-                    or not handback or lifecycle.get("sd_receive") != session.FAST_SD):
+                    or not args.precision_plan or not args.whole_schedule):
                 parser.error("bank splice requires observed step5r2, bank 2 or 3")
             from bank_link import splice, redirect, verify
             proposal, lines = splice(int(bank))
             link_inputs = partial(redirect, lines=lines)
             link_checks += (partial(verify, layout=proposal, offset=position.offset),)
-        build.build(mixed=True, adapt=adapt, link_inputs=link_inputs)
+        prepare = imem.assemble_strip if args.imem_plan and imem_plan.strip_backing == "scheduled" else None
+        build.build(mixed=True, adapt=adapt, link_inputs=link_inputs, prepare_embed=prepare)
         nm = None
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols

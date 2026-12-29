@@ -119,6 +119,26 @@ def load(path, description):
     return Binding(tuple(chosen[r] for r in ROLES[:-1]), link, backing, digest, strip)
 
 
+def assemble_strip(remote, folder, sdk):
+    """Assemble the selected RSP program beside embed.o before linking it."""
+    n64 = HERE.parent
+    source = (n64 / "tinybrain_packed_kernels/q6_strip_scheduled.S").read_text()
+    source = edit(source, '#include "../v6_head_pipeline/strip.S"',
+                  (n64 / "v6_head_pipeline/strip.S").read_text())
+    tool = sdk + "/bin/mips64-elf-"
+    binary = images("scheduled")["strip"][3]
+    remote("env", "TMPDIR=" + folder + "/build", tool + "gcc", "-march=mips1",
+           "-mabi=32", "-Wa,--fatal-warnings", "-I" + sdk + "/mips64-elf/include",
+           "-L" + sdk + "/mips64-elf/lib", "-nostartfiles", "-Wl,-Trsp.ld",
+           "-o", "build/q6_strip.elf", "-x", "assembler-with-cpp", "-",
+           directory=folder, data=source)
+    remote(tool + "objcopy", "-j", ".text", "-O", "binary",
+           "build/q6_strip.elf", binary, directory=folder)
+    digest = remote("zhash", binary, directory=folder, capture=True).split()
+    if not digest or digest[0] != STRIP_ZHASH:
+        raise ValueError("assembled head strip differs from selected schedule")
+
+
 def verify_backing(binding, remote, folder, target):
     if binding.q4s_zhash is None and binding.strip_backing == "stock":
         return
@@ -215,7 +235,7 @@ def apply(unit, data, binding, *, strip_linked):
     if not strip_linked:
         data = strip_unit(unit,data,"scale")
     if unit.name == "embed.S" and binding.strip_backing == "scheduled":
-        binary = Path(BUILD_ROOT) / images(binding.strip_backing)["strip"][3]
+        binary = images(binding.strip_backing)["strip"][3]
         data = edit(data, ".incbin TB_PK_STRIP_BIN", f'.incbin "{binary}"')
     if unit.name=="embed.S" and binding.q4s_backing=="qi":
         donor = Path(BUILD_ROOT)/Q4S_ARTIFACTS["q"][0]

@@ -47,6 +47,13 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if 'position' not in params:
         raise ValueError('the known prompt length is required')
     offsets = spec.get('offsets')
+    fixed_offset = os.environ.get("T64_STEP5_OFFSET")
+    if fixed_offset is not None:
+        from joint_precision_v8 import MAX_OFFSET
+        shift = int(fixed_offset, 0)
+        if shift < 0 or shift > MAX_OFFSET or shift % 64:
+            raise ValueError("invalid step5r2 offset")
+        offsets = [shift]
     if offsets is not None and (not offsets or any(type(x) is not int or x < 0 for x in offsets)):
         raise ValueError('invalid landing offsets')
     if producer is None:
@@ -79,6 +86,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         context = measurements.context(paths['link'], params, observe, split_cache)
         tables = json.loads(resolve(spec['measurements']).read_text())
         table = measurements.compatible(tables, context)
+        if fixed_offset is not None:
+            # Reuse the compatible feature seed only. This is a new placement.
+            table = dict(table, programs=[])
         if (getattr(inputs, 'incumbent', None) or {}).get('exposed_issue_ticks'):
             # The measured archive has no per-matrix costs. Preserve only
             # compatible kernel and transport choices as an unpriced seed.

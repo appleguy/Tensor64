@@ -18,6 +18,22 @@ def symbols(strip):
 
 
 class StripBinding(unittest.TestCase):
+    def test_assemble_from_repository(self):
+        calls = []
+        def sdk(*args, **kw):
+            calls.append((args, kw))
+            return pages.STRIP_ZHASH + "  build/q6_strip.bin"
+
+        imem.assemble_strip(sdk, "/link", "/sdk")
+        source = calls[0][1]["data"]
+        self.assertIn("#include <rsp.inc>", source)
+        self.assertNotIn('../v6_head_pipeline/strip.S', source)
+        self.assertIn((imem.HERE.parent / "v6_head_pipeline/strip.S").read_text(), source)
+        self.assertEqual(calls[1][0][-1], "build/q6_strip.bin")
+        self.assertTrue(all(kwargs["directory"] == "/link" for _, kwargs in calls))
+        with self.assertRaisesRegex(ValueError, "assembled head strip"):
+            imem.assemble_strip(lambda *args, **kwargs: "stale", "/link", "/sdk")
+
     def test_sized_images(self):
         old = pages.images()
         new = pages.images("scheduled")
