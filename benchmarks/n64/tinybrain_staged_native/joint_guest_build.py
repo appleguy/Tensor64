@@ -108,6 +108,7 @@ def configuration(args):
 
 
 def options(parser):
+    parser.add_argument("--observe", action="store_true")
     parser.add_argument("--lifecycle", type=Path)
     parser.add_argument("--history-plan", type=Path)
     parser.add_argument("--scout-map", type=Path, help="fresh provisional symbols for a subsequent solve")
@@ -177,8 +178,12 @@ def main(*, source_passes=(), link_checks=()):
     link_checks = tuple(link_checks)
     parser = argparse.ArgumentParser(description=__doc__)
     options(parser)
+    parser.add_argument("--planned-split-cache", action="store_true",
+                        help="emit cache actions for verified split reader transfers")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.observe and not (args.lifecycle and args.split_schedule and args.strict_tickets):
+        parser.error("observations require the strict split lifecycle")
     if args.scout_map and (not args.mixed_link_scout or args.scout_map.exists()):
         parser.error("scout output must be a fresh map from a provisional mixed link")
     if args.output.parent != Path(head.down.ahead.BASE):
@@ -188,6 +193,9 @@ def main(*, source_passes=(), link_checks=()):
             parser.error("strict tickets require whole and cold schedule inputs")
         if args.split_schedule and not args.strict_tickets:
             parser.error("split schedule requires strict tickets")
+        if args.planned_split_cache and not (args.split_schedule and
+                args.rolling_cache_strip and args.mixed_issue_plan):
+            parser.error("planned split cache requires a bound mixed split reader with rolling cache")
         cfg = configuration(args)
         target = TARGET
         precision_mode = args.precision_plan or args.precision_scout
@@ -484,12 +492,20 @@ def main(*, source_passes=(), link_checks=()):
             def adapt(unit, data):
                 return split.apply(unit,base_split(unit,data),split_tables,hi-lo)
             target += "_split"
+            if args.planned_split_cache:
+                import joint_split_cache
+                source_passes += (joint_split_cache.bind(args.split_schedule,args.cold_schedule,token_plan),)
+                target += "_jc"
         if args.lifecycle or args.history_plan:
             import planned_session
             passes, checks = planned_session.bind(args)
             source_passes += passes
             if not args.mixed_link_scout:
                 link_checks += checks
+        if args.observe:
+            import joint_observe
+            source_passes += (joint_observe.apply,)
+            target += "_observed"
         if source_passes:
             lowered = adapt
             def adapt(unit, data):

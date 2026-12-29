@@ -263,6 +263,9 @@ def main():
     parser.add_argument('--link', type=Path, help='rebind to sized symbols from a provisional link')
     parser.add_argument('--scout', type=Path, help='link for geometry only and emit provisional symbols')
     parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
+    parser.add_argument('--observe', action='store_true', help='measure completed transfer boundaries after handback')
+    parser.add_argument('--planned-split-cache', action='store_true',
+                        help='execute generated cache actions at split PI transfer boundaries')
     parser.add_argument('--output', type=Path, help='new SDK build directory on mac.local')
     args = parser.parse_args()
     if args.link and not args.produce:
@@ -275,6 +278,14 @@ def main():
     try:
         bundle = produce(args.produce, args.plan_out, link=args.link) if args.produce else args.bundle.resolve()
         summary, flags = options(bundle)
+        if args.observe:
+            if not {'--split-schedule', '--lifecycle'} <= set(flags):
+                raise ValueError('observations require split transfers and a bound lifecycle')
+            flags.append('--observe')
+        if args.planned_split_cache:
+            if '--split-schedule' not in flags:
+                raise ValueError('cache actions require split transfers')
+            flags.append('--planned-split-cache')
         if args.scout:
             flags += ['--mixed-link-scout', '--scout-map', str(args.scout.resolve())]
     except (KeyError, TypeError, OSError, ValueError) as error:

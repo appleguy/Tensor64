@@ -437,13 +437,15 @@ JOINT_WHOLE_V6_COLD_FIXTURE = "tinybrain-joint-whole-v6-cold"
 JOINT_WHOLE_V6_STRICT_FIXTURE = "tinybrain-joint-whole-v6-strict"
 JOINT_WHOLE_V6_SPLIT_FIXTURE = "tinybrain-joint-whole-v6-split"
 JOINT_WHOLE_V6_REBOUND_FIXTURE = "tinybrain-joint-whole-v6-rebound"
+JOINT_WHOLE_V6_OBSERVED_FIXTURE = "tinybrain-joint-whole-v6-observed"
 JOINT_WHOLE_V6_FIXTURES = (JOINT_WHOLE_V6_FIXTURE, JOINT_WHOLE_V6_COLD_FIXTURE,
                            JOINT_WHOLE_V6_STRICT_FIXTURE)
 JOINT_STAGE_AUX_TAGS = (JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
                         | dict.fromkeys(JOINT_DECISION_LANDINGS, "TBDL")
                         | dict.fromkeys(JOINT_WHOLE_V6_FIXTURES, "TBDL")
                         | dict.fromkeys((JOINT_WHOLE_V6_SPLIT_FIXTURE,
-                                         JOINT_WHOLE_V6_REBOUND_FIXTURE), "TBDS"))
+                                         JOINT_WHOLE_V6_REBOUND_FIXTURE,
+                                         JOINT_WHOLE_V6_OBSERVED_FIXTURE), "TBDS"))
 SD_PROBE_TAGS = {"tinybrain-sd-probe": "TBZP"}
 JOINT_FRESH_AUX_TAGS = JOINT_STAGE_AUX_TAGS | SD_PROBE_TAGS
 
@@ -751,6 +753,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         validate = _validator("tinybrain_sd_probe_log",
                               "tinybrain_staged_native/sd_probe_receipt.py")
         return validate(relevant, physical=physical)
+    if fixture == JOINT_WHOLE_V6_OBSERVED_FIXTURE:
+        validate = _validator("tinybrain_plan_observation_log",
+                              "tinybrain_staged_native/plan_observation.py")
+        return validate(relevant, physical=physical, rom_zhash=rom_zhash)
     if fixture in (JOINT_WHOLE_V6_SPLIT_FIXTURE, JOINT_WHOLE_V6_REBOUND_FIXTURE):
         entry = "validate_rebound" if fixture == JOINT_WHOLE_V6_REBOUND_FIXTURE else "validate_split"
         validate = _validator("tinybrain_joint_whole_v6_log",

@@ -5,18 +5,25 @@
 PYTHON ?= python3
 T64_DEV := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../tinybrain_staged_native/planner_build.py)
 T64_SEARCH ?= $(dir $(T64_DEV))development/v6/tinybrain-search.json
-.PHONY: all planned check-plan replan scout-plan
+PLAN_FLAGS = $(if $(filter 1,$(T64_OBSERVE)),--observe) $(if $(filter 1,$(T64_SPLIT_CACHE)),--planned-split-cache)
+.PHONY: all planned check-plan replan scout-plan solve-link
 all: planned
 planned:
-	$(PYTHON) -B "$(T64_DEV)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
+	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
 check-plan:
-	$(PYTHON) -B "$(T64_DEV)" --check
+	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) --check
 replan:
 	$(PYTHON) -B "$(T64_DEV)" --produce "$(T64_SEARCH)" --plan-out "$(T64_PLAN_OUT)" $(if $(T64_LINK),--link "$(T64_LINK)") --check
 scout-plan:
-	$(PYTHON) -B "$(T64_DEV)" --scout "$(T64_LINK)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
+	$(PYTHON) -B "$(T64_DEV)" $(PLAN_FLAGS) --scout "$(T64_LINK)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
+solve-link:
+	@test -n "$(T64_PLAN_OUT)" || { echo "Set T64_PLAN_OUT to a new directory"; exit 1; }
+	mkdir "$(T64_PLAN_OUT)"
+	$(MAKE) scout-plan T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_OUTPUT=
+	$(MAKE) replan T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_PLAN_OUT="$(abspath $(T64_PLAN_OUT))/solve"
+	$(MAKE) planned T64_PLAN="$(abspath $(T64_PLAN_OUT))/solve/bundle.json"
 
-ifneq ($(strip $(filter-out all planned check-plan replan scout-plan,$(MAKECMDGOALS))),)
+ifneq ($(strip $(filter-out all planned check-plan replan scout-plan solve-link,$(MAKECMDGOALS))),)
 ifeq ($(strip $(N64_INST)),)
 $(error Set N64_INST to the libdragon installation prefix)
 endif

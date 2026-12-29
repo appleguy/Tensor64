@@ -1,0 +1,55 @@
+"""Exercise the observed wire and derive its counts from the development plan."""
+import json
+import unittest
+
+import joint_whole_v6_receipt as whole
+import plan_observation as observe
+import planner_build
+from test_joint_decision_receipt import sample as decision
+
+
+def sample(tokens=(31928, 21661, 25, 7)):
+    raw = decision(tokens, landings=2).replace("TBDL", "TBDS")
+    rows = raw.replace("tbdl29", "tbds29").replace("5442444c", "54424453").splitlines()
+    rows.insert(2, "TBDS,PLAN_ARM,grants=1")
+    at = next(i for i, r in enumerate(rows) if r.startswith("TBDS,DCACHE,"))
+    snapshots = ["TBDS,PLAN_DONE,events=17"]
+    for i in range(len(tokens)+1):
+        snapshots.append(f"TBDS,GRANTS,i={i},native=2,native_bytes=1536,compound=0,compound_bytes=0")
+        for expert, count, early, size in ((0, 692, 581, 32305664), (1, 896, 768, 23724032)):
+            if i != 1:
+                count = early = size = 0
+            snapshots.append(f"TBDS,ISSUE,i={i},expert={expert},sd={count},early={early},"
+                             f"bytes={size},ready={count},pi={count},joined={count},"
+                             f"used={count},released={count},kept={count}")
+    return "\n".join(rows[:at]+snapshots+rows[at:])+"\n"
+
+
+class Observation(unittest.TestCase):
+    def test_streaming_matches_selected_program(self):
+        summary, _ = planner_build.options(planner_build.DEFAULT)
+        split = json.loads((planner_build.DEFAULT.parent / "whole_split.json").read_text())
+        for ids in ((7,), (31928, 7), (31928, 21661, 25, 7)):
+            with self.subTest(ids=ids):
+                raw = sample(ids)
+                result = observe.validate(raw, rom_zhash=observe.OBSERVED_ROM)
+                self.assertEqual(result, observe.reconcile(
+                    raw, split, events=summary["lifecycle_events"],
+                    decode=lambda lines: whole._split(lines, True, observe.OBSERVED_ROM)))
+                self.assertEqual(result["phases"][1]["issued"]["expert"]["early"], 768)
+
+    def test_incomplete_or_wrong_observation(self):
+        raw = sample()
+        for key in ("early=581", "joined=692", "used=896", "released=692", "kept=896",
+                    "events=17", "native_bytes=1536", "bytes=23724032", "grants=1",
+                    "compound=0", "ready=896", "pi=896", "expert=1,sd=896"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                observe.validate(raw.replace(key, key[:-1]+"9", 1), rom_zhash=observe.OBSERVED_ROM)
+        with self.assertRaises(ValueError):
+            observe.validate(raw, rom_zhash=whole.REBOUND_ROM)
+        with self.assertRaises(ValueError):
+            observe.validate(raw.replace("TBDS,PLAN_ARM,grants=1\n",""), rom_zhash=observe.OBSERVED_ROM)
+
+
+if __name__ == "__main__":
+    unittest.main()
