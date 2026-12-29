@@ -14,7 +14,8 @@ DOWN = "--down" in sys.argv
 REACQUIRE = "--reacquire" in sys.argv
 PROFILE = "--profile" in sys.argv
 ORDER = "--order" in sys.argv
-PAIRS = "--pairs" in sys.argv
+FOLD = "--fold" in sys.argv
+PAIRS = "--pairs" in sys.argv or FOLD
 FANOUT = "--fanout" in sys.argv or REACQUIRE or PROFILE or ORDER or PAIRS
 SELECT = "--select" in sys.argv
 TRIM = "--trim" in sys.argv or SELECT
@@ -22,6 +23,7 @@ CHAIN = "--expert" in sys.argv or TRIM
 if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT))>1 or sum((PROFILE,REACQUIRE,ORDER,PAIRS))>1:
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
+    ("TBGF","fold",16,16*28672) if FOLD else
     ("TBGI","pairs",16,16*28672) if PAIRS else
     ("TBGO","order",16,16*28672) if ORDER else
     ("TBGP","profile",16,16*28672) if PROFILE else
@@ -162,6 +164,30 @@ def fixture(base, host):
                            "return schedule[share][j/2];")
             body = body.replace("band_at(event,shared)", "band_at(event,variant(used))")
             body = replace(body, "!runs[used].t[shared?2*i:event].join", "!runs[used].t[event&~1u].join")
+            if FOLD:
+                # Use the same paired dispatch for both. The compact arm
+                # reuses gate[0:64] only after both consumers have folded.
+                gate = replace(gate, "schedule[variant(used)]", "schedule[1]")
+                gate = replace(gate, "out + row", "out + (kind || !variant(used) ? row : 0)")
+                gate = replace(gate, "        }\n        runs[used].drain",
+                               """            if (kind && variant(used)) activate_pair(row,64);
+        }
+        runs[used].drain""")
+                body = replace(body, "return schedule[share]", "return schedule[1]")
+                body = replace(body, "static void emit(void)", (HERE/"fanout_fold.inc").read_text()+
+                               "\nstatic void emit(void)")
+                start = reader.index("        for (int i = 0; i < HIDDEN; ++i) {\n            float a = gate[i];")
+                loop = reader[start:reader.index("        jobs[j] = (struct matvec)",start)]
+                body = replace(body, "/* NATIVE */", loop.replace("i < HIDDEN", "i < count"))
+                body = replace(body, "        for (unsigned j=0;j<EVENTS;++j) {",
+                               "        emit_folds(k);\n        for (unsigned j=0;j<EVENTS;++j) {")
+                body = replace(body, "+64*(i%8) ||", "+(i<8 && variant(used) ? 0 : 64*(i%8)) ||")
+                body = replace(body, "    runs[k].end=tbpt_count()-start;",
+                               """    folded[k].drained=tbpt_count()-start;
+    if (!variant(k)) activate_pair(0,512);
+    runs[k].end=tbpt_count()-start;""")
+                start = body.index("        for (unsigned i=0;i<N;++i) for (unsigned j=0;j<64;++j)")
+                body = body[:start]+"        if (!check_fold(k,t)) finish_guest(1);\n"+body[body.index("        for (unsigned j=0;j<4;++j)",start):]
     if CHAIN:
         import swiglu
         for name in ("swiglu.h","swiglu.c","swiglu.S","swiglu_embed.S"):

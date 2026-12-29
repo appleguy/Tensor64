@@ -1,12 +1,14 @@
 """Validate two ordered projections per band and exclusive PI landing ownership."""
 
 
-def validate(lines, *, physical=True, reacquire=False, profile=False, order=False, pairs=False):
+def validate(lines, *, physical=True, reacquire=False, profile=False, order=False, pairs=False, fold=False):
     if isinstance(lines,str):
         lines = lines.splitlines()
     tag, dst, n = ("TBRA",0x6b200,28416) if reacquire else ("TBFO",0x6b140,28672)
-    if sum((reacquire,profile,order,pairs))>1:
+    if sum((reacquire,profile,order,pairs,fold))>1:
         raise ValueError("distinct fixtures")
+    if fold:
+        tag, dst = "TBGF",0x6bf80
     if pairs:
         tag, dst = "TBGI",0x6b240
     if order:
@@ -16,7 +18,8 @@ def validate(lines, *, physical=True, reacquire=False, profile=False, order=Fals
     rows = [s.strip() for s in lines if s.startswith(tag+",")]
     boot = f"{tag},BOOT,build={tag.lower()}28,aux={int(physical)},boot=0x03071240,final=0x03071240,drain=1"
     end = f"{tag},END,cases=16,runs=4,bad=0,drain=1"
-    if len(rows)!=(202 if profile else 198 if reacquire or pairs else 230) or rows[0]!=boot or rows[-1]!=end:
+    expected_rows = 216 if fold else 202 if profile else 198 if reacquire or pairs else 230
+    if len(rows)!=expected_rows or rows[0]!=boot or rows[-1]!=end:
         raise ValueError(tag+" boot, rows or terminal")
     it = iter(rows[1:-1])
 
@@ -31,9 +34,10 @@ def validate(lines, *, physical=True, reacquire=False, profile=False, order=Fals
         if profile:
             w = row("WINDOW","k boot data after arm restore total raw resets")
         r = row("RUN","k shared selective one ready begin finish drain end x y")
-        shared,selective = pairs or profile or reacquire or k in (1,2), reacquire and k in (1,2)
-        if pairs:
-            r["paired"] = k in (1,2)
+        shared,selective = fold or pairs or profile or reacquire or k in (1,2), reacquire and k in (1,2)
+        if pairs or fold:
+            r["paired"] = fold or k in (1,2)
+        witnesses = (0xbc5d5e5a,0x8b2b82c8) if fold else (0x3f248ccf,0xacb2660a)
         if profile:
             target = 0x000f0405 if k in (1,2) else 0x010f0505
             if ((w["k"],w["boot"],w["data"],w["after"],w["resets"])!=
@@ -46,12 +50,24 @@ def validate(lines, *, physical=True, reacquire=False, profile=False, order=Fals
         if order:
             r["position_major"] = position_major
         if ((r["k"],r["shared"],r["selective"],r["x"],r["y"])!=
-                (k,shared,selective,0x3f248ccf,0xacb2660a)
+                (k,shared,selective,*witnesses)
                 or not 0<r["one"]<r["ready"]<r["drain"]<r["end"]
                 or not (reacquire or position_major) and (r["begin"] or r["finish"])):
             raise ValueError(tag+" policy, preparation or outputs")
         prev = r["ready"]
         calls = []
+        if fold:
+            early = k in (1,2)
+            folds = [row("FOLD","k row n begin end drained") for _ in range(8 if early else 1)]
+            drained = folds[0]["drained"]
+            if not r["drain"]<drained<=r["end"]:
+                raise ValueError("TBGF drain")
+            for i,f in enumerate(folds):
+                if ((f["k"],f["row"],f["n"],f["drained"])!=(k,64*i,64 if early else 512,drained)
+                        or not f["begin"]<f["end"]<=r["end"]
+                        or (not early and f["begin"]<drained)):
+                    raise ValueError("TBGF activation")
+            r.update(folds=folds,drained=drained)
         for j in range(32):
             if (reacquire or position_major) and j==16:
                 if not prev<=r["begin"]<r["finish"]:
@@ -61,10 +77,10 @@ def validate(lines, *, physical=True, reacquire=False, profile=False, order=Fals
             if not shared or j%2==0:
                 pi = row("PI","k j offset src dst n prep issue post first last idle join polls raw final")
                 i = j%16 if position_major else j//2
-                if pairs and r["paired"]:
+                if r.get("paired"):
                     i = i%2*8+i//2
                 sector = 93772+i*56 if i<8 else 104674+(i-8)*56
-                if pairs:
+                if pairs or fold:
                     sector -= 448  # Expert 2 precedes expert 3 by eight extents.
                 if ((pi["k"],pi["j"],pi["offset"],pi["src"],pi["dst"],pi["n"])!=
                         (k,j,sector*512,0x10081000+i*28672,dst,n)
@@ -79,5 +95,10 @@ def validate(lines, *, physical=True, reacquire=False, profile=False, order=Fals
                 raise ValueError(tag+" consumer ordering")
             calls.append(dict(**u,pi=pi))
             prev = u["release"]
+            if fold and early and j%4==3:
+                f = folds[j//4]
+                if not prev<=f["begin"]<f["end"]<=r["drain"]:
+                    raise ValueError("TBGF gate reuse")
+                prev = f["end"]
         runs.append(dict(**r,calls=calls))
     return dict(physical=physical,terminal=end,hz=46875000,runs=runs)
