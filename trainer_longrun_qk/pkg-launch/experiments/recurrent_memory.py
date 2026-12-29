@@ -1,4 +1,4 @@
-"""Matched 1191 body continuations with 24 expert visits and optional early PKM."""
+"""Matched 1191 body continuations with 24 expert visits and one optional PKM read."""
 import argparse
 from dataclasses import asdict
 from functools import partial
@@ -97,9 +97,12 @@ def main():
     for key in ("pair", "model", "pilot", "reply", "batches", "parent", "root"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--arm", choices=("on", "off"), required=True)
+    parser.add_argument("--placement", choices=("early", "late"), default="early")
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
+    if args.arm == "off" and args.placement != "early":
+        parser.error("The existing off control is shared across placements")
     pair, pilot, ref, reply = modules(args)
     raw = args.parent.with_name("result.json").read_bytes()
     pilot.check(raw, PARENT)
@@ -107,7 +110,7 @@ def main():
     train, held, hashes, cursors = inputs(bytearray(args.batches.read_bytes()), base["common"], pilot, pair)
     pilot.SEED = base["common"]["seed"]
     torch.manual_seed(pilot.SEED)
-    cfg = ref.Config(**base["configs"]["h12kv4"])
+    cfg = ref.Config(**base["configs"]["h12kv4"], pkm_placement=args.placement)
     net = initialize(args.parent, base, cfg, ref, args.arm == "on")
     widths = reply.install_profile(net, "late4")
     pair.panels = partial(panels, reply=reply, widths=widths)
@@ -129,7 +132,7 @@ def main():
         net.zero_grad(set_to_none=True)
         sample_held = held[:, :, :128].contiguous()
         report = pair.panels(pilot, net, sample_held, cfg.top)["128"]
-        print(args.arm, "parent 1191", pilot.SEED, widths, hashes[0], hashes[-1],
+        print(args.arm, cfg.pkm_placement, "parent 1191", pilot.SEED, widths, hashes[0], hashes[-1],
               "CPU CE", ce.item(), "parameters", sum(p.numel() for p in net.parameters()),
               "held sample", report["ce"], "bypass", report.get("bypass", {}).get("ce"),
               "reads", report.get("pkm"))
@@ -142,7 +145,7 @@ def main():
     if args.resume and not (root / (args.arm + ".pt")).is_file():
         raise FileNotFoundError("Missing local checkpoint")
     common["device"] = torch.cuda.get_device_name()
-    print("Starting", args.arm, common["device"], widths, hashes[0], flush=True)
+    print("Starting", args.arm, cfg.pkm_placement, common["device"], widths, hashes[0], flush=True)
     reports = pair.arm(root, args.arm, net, pilot, train, held.cuda(), common, args.resume)
     if reports is None:
         return 75
