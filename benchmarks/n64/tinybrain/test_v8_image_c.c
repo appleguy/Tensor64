@@ -42,6 +42,11 @@ static bool lock, clean, status_error, expect_direct;
 static enum { NORMAL, BAD_INIT, BAD_SD, NO_ARM, NO_BUSY, PI_ERROR, STUCK,
               NO_RESTORE, NO_RELEASE, NO_DISARM } fault;
 static jmp_buf retained;
+#ifdef V8C_ENABLE_PACKED
+#include "v8_image_c_list.h"
+static unsigned ring[32],head,tail,concurrent;
+static bool list_on,stalled;
+#endif
 
 static uint32_t v8c_clock(void) {
     ++ticks;
@@ -71,12 +76,43 @@ static uint32_t v8c_read(uint32_t a) {
     case V8C_CMD: return status_error ? 0x40000000u : 0;
     case V8C_ARG1: return arg1;
     case V8C_MODE: return mode<<16;
-    case V8C_LIST: return 0;
+    case V8C_LIST:
+#ifdef V8C_ENABLE_PACKED
+        if (list_on) {
+            if (!stalled) head=tail;
+            return V8L_ON|(head<<16)|tail|(head!=tail ? V8L_BUSY : 0);
+        }
+        return 0;
+    case V8L_GATE+V8L_PAGE: case V8L_UP-4: case V8L_UP+V8L_PAGE:
+#endif
+        return 0;
     default: assert(a==V8C_CART-4 || a==V8C_CART+sizeof landing); return 0xa55a;
     }
 }
 static void v8c_write(uint32_t a,uint32_t v) {
     assert(tuple==V8C_BOOT && !cart_irq && !pi_irq);
+#ifdef V8C_ENABLE_PACKED
+    if (a==V8C_LIST) {
+        assert(lock && mode==0x5b06 && head==tail);
+        assert((list_on && !v) || (!list_on && v==0x5353));
+        list_on=!!v;
+        head=tail=0;
+        return;
+    }
+    if (a>=V8L_RING && a<V8L_RING+128) {
+        assert(list_on && !tail);
+        ring[(a-V8L_RING)/4]=v;
+        return;
+    }
+    if (a==V8L_TAIL) {
+        assert(list_on && head==tail && v==tail+1 && v<=8);
+        assert(ring[4*tail]==(111*16+5) && ring[4*tail+2]==57344);
+        assert(ring[4*tail+1]==((tail&1)?V8L_UP:V8L_GATE)-0x10000000);
+        assert(ring[4*tail+3]==V8C_PACKED_FIRST+112*tail);
+        tail=v;
+        return;
+    }
+#endif
     if (a==V8C_MODE) {
         assert(v==0x53430006 || v==0x53430000);
         if ((v&6) && fault!=NO_ARM) mode=0x5b06;
@@ -105,11 +141,31 @@ static void v8c_write(uint32_t a,uint32_t v) {
     }
 }
 static void data_cache_hit_writeback_invalidate(void *p,unsigned n) {
+#ifdef V8C_ENABLE_PACKED
+    if (list_on) {
+        assert(p==decoder && n==V8L_VALID && !clean);
+        clean=true;
+        return;
+    }
+#endif
     assert(v8c_landing(p,n) && n==staged*512 && !clean);
     clean=true;
 }
 static uint8_t pattern(uint32_t pos) { return (uint8_t)((pos*17u)^(pos>>9)); }
 static void dma_read_raw_async(void *p,unsigned src,unsigned n) {
+#ifdef V8C_ENABLE_PACKED
+    if (list_on) {
+        unsigned i=consumed++;
+        assert(lock && clean && !cart_irq && !pi_irq && tuple==V8C_PWD0 && mode==0x5b06);
+        assert(head>2*(i/4)+(i&1) && tail==2*(i/4)+2);
+        assert(p==decoder && n==V8L_VALID);
+        assert(src==((i&1)?V8L_UP:V8L_GATE)+((i>>1)&1)*28672);
+        if (head!=tail) { assert(!(i&3)); ++concurrent; }
+        clean=false;
+        pi_status=1;
+        return;
+    }
+#endif
     assert((p!=landing)==expect_direct);
     assert(lock && clean && src==V8C_CART && v8c_landing(p,n) && n==staged*512 &&
            tuple==V8C_PWD0 && mode==0x5b06 && !cart_irq && !pi_irq);
@@ -212,6 +268,44 @@ static void test_direct(void) {
     expect_direct=false;
     assert(!v8_image_c_finish(&ctx) && ctx.quiesced && !v8_staged_unbind(ctx.quiesced));
 }
+#ifdef V8C_ENABLE_PACKED
+static void test_list(unsigned scenario) {
+    reset_mock(NORMAL);
+    concurrent=head=tail=0;
+    list_on=stalled=false;
+    struct v8c_list s={0};
+    uint32_t lba[8];
+    for (unsigned j=0;j<8;j++) lba[j]=V8C_PACKED_FIRST+112*j;
+    assert(!v8_image_c_begin(&ctx));
+    if (scenario==4) {
+        lba[7]--;
+        assert(v8c_list_begin(&s,&ctx,decoder,lba,true) && !list_on);
+        assert(v8_image_c_finish(&ctx) && ctx.quiesced);
+        return;
+    }
+    assert(!v8c_list_begin(&s,&ctx,decoder,lba,scenario!=0));
+    for (unsigned i=0;i<16;i++) {
+        unsigned sector=lba[2*(i/4)+(i&1)]+56*((i>>1)&1);
+        assert(!v8c_list_read(&s,sector,decoder));
+        if (scenario>=2) {
+            assert(tail==2 && head==1);
+            assert(v8c_list_read(&s,sector,decoder)); /* wrong logical band */
+            stalled=scenario==3;
+            int code=setjmp(retained);
+            if (code) {
+                assert(code==141 && stalled && list_on && head!=tail && lock && !cart_irq && !pi_irq);
+                return;
+            }
+            assert(v8c_list_finish(&s) && !list_on && !stalled);
+            assert(v8_image_c_finish(&ctx) && ctx.quiesced);
+            return;
+        }
+    }
+    assert(!v8c_list_finish(&s) && !list_on && consumed==16);
+    assert(concurrent==(scenario ? 4 : 0));
+    assert(!v8_image_c_finish(&ctx) && ctx.quiesced);
+}
+#endif
 int main(void) {
     test_direct();
     test_ranges();
@@ -227,5 +321,9 @@ int main(void) {
     failure(PI_ERROR,113); failure(STUCK,101); failure(NO_RESTORE,108);
     failure(NO_RELEASE,111); failure(NO_DISARM,109);
     puts("PASS native adapter, aligned staging, EOF, split, mapping bounds, drained and retained faults");
+#ifdef V8C_ENABLE_PACKED
+    for (unsigned i=0;i<5;i++) test_list(i);
+    puts("PASS grouped pages, serial, overlap, pending-HEAD drain, retention, malformed run");
+#endif
 }
 /* Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.24 */
