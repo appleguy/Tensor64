@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from ..tick_e2e.event_ir import Event, Graph
 from ..tick_e2e.joint_residency import Band, Budget, Policy, Request, plan_decision
+from ..tick_e2e.workload import ModelWorkload
 
 
 @dataclass(frozen=True)
@@ -13,29 +14,52 @@ class ExpertBand:
     format: str
 
 
-def bind_expert_bands(entries, *, image, sector_lba):
+@dataclass(frozen=True)
+class ProjectionGeometry:
+    lookup_role: int
+    role: str
+    output_rows: int
+    input_cols: int
+    band_rows: int
+
+
+DEPLOYED_EXPERT_GEOMETRY = (
+    ProjectionGeometry(5, "gate", 512, 768, 64),
+    ProjectionGeometry(6, "up", 512, 768, 64),
+    ProjectionGeometry(7, "down", 768, 512, 64),
+)
+
+
+def bind_expert_bands(entries, *, image, sector_lba, geometry=DEPLOYED_EXPERT_GEOMETRY):
     """Adapt deployed lookup entries using a caller-verified FAT extent map.
 
     sector_lba(first_sector, count) resolves an entire contiguous backing span
     and must reject missing or fragmented coverage for that span.
     """
     by_expert = {}
-    roles = {5: "gate", 6: "up", 7: "down"}
+    roles = {shape.lookup_role: shape for shape in geometry}
+    if (not geometry or len(roles) != len(geometry)
+            or len({shape.role for shape in geometry}) != len(geometry)
+            or any(min(shape.output_rows, shape.input_cols, shape.band_rows) <= 0
+                   for shape in geometry)):
+        raise ValueError("invalid expert projection geometry")
     formats = {1: "q4", 2: "q6_half"}
     for key, (sector, valid, padded, cols, rows, fmt) in entries.items():
-        role = roles.get((key >> 20) & 15)
-        if role is None:
+        shape = roles.get((key >> 20) & 15)
+        if shape is None:
             continue
+        role = shape.role
         layer, expert, row = key >> 24, (key >> 12) & 255, key & 4095
-        if padded % 512 or rows != 64 or cols != (512 if role == "down" else 768):
-            raise ValueError("unexpected deployed expert packet shape")
+        if (padded % 512 or row % shape.band_rows or row >= shape.output_rows
+                or rows != min(shape.band_rows, shape.output_rows - row)
+                or cols != shape.input_cols):
+            raise ValueError("expert packet conflicts with model geometry")
         sectors = padded // 512
         band = Band(f"v8.l{layer}.e{expert}.{role}.r{row}", image, layer, expert,
                     role, row, sector * 512, sector_lba(sector, sectors), sectors, padded, valid)
         by_expert.setdefault((layer, expert), []).append(ExpertBand(band, rows, cols, formats[fmt]))
-    order = [("gate", row) for row in range(0, 512, 64)]
-    order += [("up", row) for row in range(0, 512, 64)]
-    order += [("down", row) for row in range(0, 768, 64)]
+    order = [(shape.role, row) for shape in geometry
+             for row in range(0, shape.output_rows, shape.band_rows)]
     rank = {key: i for i, key in enumerate(order)}
     for key, bands in by_expert.items():
         bands.sort(key=lambda record: rank[record.band.role, record.band.row])
@@ -83,10 +107,11 @@ def solve_wave(demand, routes, *, decision, layer, grants, price, carry=(),
     events.append(Event(boundary, "wave.done", (previous,), (), decision))
     if planner is None:
         planner = plan_decision
-    result = planner(Graph(tuple(events), complete=True), prices, requests, grants,
+    model = ModelWorkload(Graph(tuple(events), complete=True), prices, decision, bindings)
+    result = planner(model.graph, model.event_prices, requests, grants,
                      entry=entry, boundary=boundary, decision=decision, known=(fence,),
                      carry=carry, policy=policy, budget=budget, shared_bus=shared_bus)
-    return result, {**result.bindings, **bindings}
+    return result, {**result.bindings, **model.bindings}
 
 
 def physical_resident_ledger(receipt, bands):

@@ -10,7 +10,7 @@ from codesign.event_sim import v8_resident_wave as v8
 from codesign.tick_e2e import joint_residency as jr
 from codesign.tick_e2e.event_ir import Event, Graph
 from codesign.tick_e2e.inventory import Quantity
-from codesign.tick_e2e.workload import run
+from codesign.tick_e2e.workload import ModelWorkload, run
 
 from codesign.tick_e2e import horizon_residency as horizon
 from codesign.tick_e2e.test_joint_residency import A, B, C, GRANTS, eviction_case, ticks
@@ -37,6 +37,30 @@ def toy(wave, policy, planner, *, dense=False):
 
 
 class HorizonTests(unittest.TestCase):
+    def test_changed_projection_geometry_uses_shared_plan(self):
+        geometry = (v8.ProjectionGeometry(5, "gate", 48, 128, 32),)
+        prefix = 5 << 20
+        entries = {
+            prefix: (1, 448, 512, 128, 32, 1),
+            prefix | 32: (2, 224, 512, 128, 16, 1),
+        }
+        records = v8.bind_expert_bands(entries, image=A.image,
+                                       sector_lba=lambda sector, count: sector + 4096,
+                                       geometry=geometry)[0, 0]
+        grants = {**GRANTS, "rdram": jr.Grant(((0x80401000, 0x80401400),), align=16)}
+        plan, bindings = v8.solve_wave(
+            records, {3: (0,)}, decision="tail_rows", layer=0, grants=grants,
+            price=lambda *_: ticks(5), planner=horizon.plan_serial_decision,
+        )
+        horizon.verify_plan(plan, grants)
+        report = ModelWorkload(plan.graph, plan.event_prices, "tail_rows", bindings).replay(
+            witness=plan.witness, resource_attribution=True)
+        self.assertEqual(plan.traffic.sd_bytes, 1024)
+        self.assertEqual(plan.traffic.pi_bytes, 1024)
+        self.assertEqual(plan.traffic.valid_bytes, 672)
+        self.assertEqual([row["binding"]["rows"] for row in report["timeline"]
+                          if row["event_id"].endswith(".use")], [32, 16])
+
     def test_solver_limit_is_not_infeasibility(self):
         unknown = jr.ScheduleResult("UNKNOWN", None, None, None, False)
         for module, name in ((horizon, "_solve"), (jr, "solve")):

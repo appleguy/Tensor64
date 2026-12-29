@@ -4,7 +4,7 @@ from fractions import Fraction
 
 from ..tick_e2e.event_ir import Event, Graph, Lease
 from ..tick_e2e.inventory import Quantity
-from ..tick_e2e.workload import run
+from ..tick_e2e.workload import ModelWorkload
 from .tinybrain_v6 import CONSOLE_CONTEXT, KV_BYTES_PER_POSITION, LAYERS
 
 
@@ -58,11 +58,15 @@ def simulate(plan, price, *, identity, decode_position=None, resource_attributio
     The price callback supplies cp0_tick quantities per paid event. The input
     plan ends at native down boundaries, whose service must also be supplied.
     """
+    model = adapt(plan, price, identity=identity, decode_position=decode_position)
+    return model.replay(resource_attribution=resource_attribution)
+
+
+def adapt(plan, price, *, identity, decode_position=None):
     graph, bindings = build_graph(plan, identity=identity, decode_position=decode_position)
     prices = {event.id: price(event.operation, bindings.get(event.id))
               for event in graph.events if event.service_ref is not None}
-    return run(graph, prices, identity=identity, bindings=bindings,
-               resource_attribution=resource_attribution)
+    return ModelWorkload(graph, prices, identity, bindings)
 
 
 def build_graph(plan, *, identity, decode_position=None):

@@ -1,12 +1,17 @@
 """Adapt a live-route N1 Plan and its existing calibrated operations to Tick."""
 from codesign.tick_e2e.event_ir import Event, Graph
 from codesign.tick_e2e.inventory import Quantity
-from codesign.tick_e2e.workload import run
+from codesign.tick_e2e.workload import ModelWorkload
 
 import tick as n1_tick
 
 
 def simulate(plan, *, identity, resource_attribution=False):
+    model = adapt(plan, identity=identity)
+    return model.replay(resource_attribution=resource_attribution)
+
+
+def adapt(plan, *, identity):
     machine, tasks = n1_tick.tasks(plan)
     events = []
     prices = {}
@@ -32,8 +37,7 @@ def simulate(plan, *, identity, resource_attribution=False):
         events.append(Event(task.name, operation, task.depends_on, task.resources,
                             identity, operation, size))
         prices[task.name] = Quantity(ticks, "cp0_tick", "n1_calibrated_model", identity)
-    return run(Graph(tuple(events), complete=True), prices, identity=identity,
-               bindings=bindings, resource_attribution=resource_attribution)
+    return ModelWorkload(Graph(tuple(events), complete=True), prices, identity, bindings)
 
 
 # Author · tensor64-sim · Codex GPT-6 · 01a2b8a5-5b30-79f3-b083-9d908115000d

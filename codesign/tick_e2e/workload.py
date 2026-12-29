@@ -1,12 +1,29 @@
 """Replay and attribute adapter-supplied workloads through the existing Tick IR."""
 from collections import defaultdict
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 import json
+from typing import Mapping
 
 from .attribution import attribute_workload
 from .codec import dumps
+from .event_ir import Graph
+from .inventory import Quantity
 from .replay import Span, replay
 from .verify_schedule import verify_schedule
+
+
+@dataclass(frozen=True)
+class ModelWorkload:
+    """Adapter output before timing. Placement and device grants enter separately."""
+
+    graph: Graph
+    event_prices: Mapping[str, Quantity]
+    identity: str
+    bindings: Mapping[str, dict]
+
+    def replay(self, *, choices=None, witness=None, resource_attribution=False):
+        return run(self.graph, self.event_prices, identity=self.identity, bindings=self.bindings,
+                   choices=choices, witness=witness, resource_attribution=resource_attribution)
 
 
 def run(graph, event_prices, *, identity, bindings=None, choices=None, witness=None,
