@@ -110,11 +110,18 @@ def join_observed_waits(plan, receipt):
     """Attach actual wait brackets. A missing or incomplete stamp is not zero wait."""
     if receipt["schema"] != "tick-packed-events-v1" or receipt["source"] != "observed":
         raise ValueError("expected an observed packed event receipt")
-    op_ids = {"route_and_prepare", "combine"}
+    request_order = [row["op_id"] for expert in plan["experts"] for row in expert["requests"]]
+    op_ids = {"route_and_prepare", "combine", *request_order}
     for expert in plan["experts"]:
-        op_ids.update(row["op_id"] for row in expert["requests"])
         op_ids.update(row["op_id"] for row in expert["gate_drains"])
         op_ids.add(expert["completion"])
+    complete = receipt["complete"] and not receipt["lost"]
+    if receipt.get("plan_id") == plan["order"]:
+        fixture_requests = [event["op_id"] for event in receipt["events"]
+                            if (event.get("rail"), event["event"]) == ("fixture", "issue")]
+        if fixture_requests and (fixture_requests != request_order[:len(fixture_requests)]
+                                 or (complete and len(fixture_requests) != len(request_order))):
+            raise ValueError("fixture issue order differs from the reader plan or operation map")
     pending = {}
     intervals = []
     for event in receipt["events"]:
@@ -134,12 +141,12 @@ def join_observed_waits(plan, receipt):
             raise ValueError(f"unmatched wait end: {key}")
         else:
             intervals.append(dict(op_id=op, wait_for=key[1], begin=pending.pop(key), end=count))
-    complete = receipt["complete"] and not receipt["lost"]
     if complete and pending:
         raise ValueError("unclosed wait in complete receipt")
     return dict(plan, observed_waits=dict(
         hz=receipt["hz"], complete=complete, lost=receipt["lost"],
         coverage=receipt.get("coverage"), intervals=intervals,
+        clock_id=receipt.get("clock_id"), plan_id=receipt.get("plan_id"),
         unresolved=[dict(op_id=op, wait_for=rail, begin=count)
                     for (op, rail), count in pending.items()],
     ))
