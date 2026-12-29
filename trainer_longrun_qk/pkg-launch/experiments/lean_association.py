@@ -14,6 +14,7 @@ from tokenizers import Tokenizer
 
 ASSOCIATION = "32b9ddfd915dcf73cdfebb48812e4cc22239f2f5a2413cbd0d17769eeed2ca63"
 MODEL = "5f318a341bb7aa7451489488afc6ae4249b88b275cd02e2bfc4f41bf5ef1c4af"
+T1 = "57514769cdef5cfa561fc0517eec2c8036d5048773554afe531c3ac2a7128329"
 RESULTS = {
     "wrx80": {
         "haidass": "609a63e49a474d9b7c9c882f09f37adc72dc7062edc019e85448a69a9440bc03",
@@ -51,6 +52,35 @@ def load_model(assoc, ref, host, name, path):
     return net.eval()
 
 
+def transfer_reader(assoc, reader, ref, t1, label, path, tokenizer, preflight):
+    state = torch.load(path, map_location="cpu", mmap=True, weights_only=True)
+    if t1:
+        recipe = state["recipe"]
+        step = int(label)
+        if (step not in t1.STEPS or state["step"] != step or recipe["name"] != "T1"
+                or recipe["engine"] != t1.ENGINE or recipe["tokenizer"] != assoc.PYRA
+                or recipe["origin"] != "random" or recipe["vocab_size"] != 16384
+                or recipe["study"] != "t1.pretraining.compass"):
+            raise ValueError("Wrong T1 transfer checkpoint")
+        net = ref.build(False, "cpu" if preflight else "cuda", vocab_size=16384, bos_token_id=None).eval()
+        net.config.pad_token_id = 0
+        net.load_state_dict(state["model"], strict=True)
+        return reader(t1.T1(net), tokenizer, False), step, state["revision"]
+    step = 16384
+    _, digest = assoc.ENDPOINTS[step]
+    common = json.loads(assoc.checked((path.parent / "result.json").read_bytes(), digest))["common"]
+    pkm = label == "on"
+    if (state["step"] != step or state["identity"] != dict(common, pkm=pkm)
+            or common["phrases"] or common["config"] != asdict(ref.Config.haidass())):
+        raise ValueError("Expected 1135 checkpoint")
+    net = ref.RecurrentMoE(ref.Config.haidass(), pkm=pkm).eval()
+    net.load_state_dict(state["model"], strict=True)
+    if not preflight:
+        net.cuda()
+    net.head.weight = net.embed.weight
+    return reader(net, tokenizer, pkm), step, digest
+
+
 def first_line(reader, prompts, cap=40):
     """Use the native first-line rule with Pyra EOS and right padding."""
     replies = []
@@ -67,7 +97,7 @@ def first_line(reader, prompts, cap=40):
             width = max(map(len, seqs))
             x = torch.tensor([s + [0] * (width - len(s)) for s in seqs], device=device)
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=device.type == "cuda"):
-                logits = reader.net(x, pkm=False)[0]
+                logits = reader.net(x, pkm=reader.pkm)[0]
             choices = logits[range(len(seqs)), [len(s)-1 for s in seqs]].argmax(-1).tolist()
             del logits
             keep = []
@@ -124,14 +154,24 @@ def main():
     parser.add_argument("--arm", action="append", required=True)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--t1", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--statements", action="store_true")
     mode.add_argument("--extract", action="store_true")
+    mode.add_argument("--transfer", action="store_true")
     args = parser.parse_args()
     inputs = dict(item.split("=", 1) for item in args.arm)
     allowed = set(RESULTS[args.host])
     if args.statements or args.extract:
         allowed.add("haidass")
+    if args.transfer:
+        if (args.host == "wrx80") != bool(args.t1):
+            parser.error("WRX transfer requires the 1137 T1 adapter, Flux uses 1135")
+        allowed = {"6144", "8192"} if args.t1 else {"off", "on"}
+        if len(inputs) != (1 if args.t1 else 2):
+            parser.error("Expected one T1 checkpoint or both Haidass arms")
+    elif args.t1:
+        parser.error("T1 is only for transfer")
     if len(inputs) != len(args.arm) or not inputs.keys() <= allowed:
         parser.error("Duplicate arm or existing control")
     if not args.preflight and (args.output is None or args.output.exists()):
@@ -142,7 +182,9 @@ def main():
         raise ValueError("Unexpected association scorer")
     assoc = ModuleType("haidass_association")
     exec(compile(raw, str(args.association), "exec"), assoc.__dict__)
-    ref = assoc.module(args.model, "recurrent_moe", MODEL)
+    t1 = assoc.module(args.t1, "t1_association", T1) if args.t1 else None
+    ref = (assoc.module(args.model, "v6_throughput", t1.ENGINE) if t1 else
+           assoc.module(args.model, "recurrent_moe", MODEL))
     measure = assoc.module(args.measure, "fact_assignment", assoc.MEASURE)
     tsv = assoc.checked(args.facts.read_bytes(), measure.FACTS_SHA).decode()
     facts = list(csv.DictReader(io.StringIO(tsv, newline=""), delimiter="\t"))
@@ -152,7 +194,23 @@ def main():
             return first_line(self, prompts, cap)
 
     arms = {}
+    step = 4096
     for name, source in inputs.items():
+        if args.transfer:
+            reader, step, pin = transfer_reader(assoc, Reader, ref, t1, name, Path(source), tokenizer,
+                                                args.preflight)
+            if args.preflight:
+                print(name, step, reader.pkm, pin, flush=True)
+            else:
+                arm = dict(checkpoint=source, source_identity=pin, summary={})
+                for kind in ("statement", "extract"):
+                    rows, summary = supplied(reader, assoc, measure, facts, kind == "extract")
+                    arm[kind] = rows
+                    arm["summary"].update({kind + "." + k: v for k, v in summary.items()})
+                    print(name, kind, reader.longest, flush=True)
+                arms[name] = arm
+            del reader
+            continue
         net = load_model(assoc, ref, args.host, name, Path(source))
         if args.preflight:
             print(name, sum(p.numel() for p in net.parameters()), "parameters", flush=True)
@@ -172,11 +230,13 @@ def main():
         del reader, net
     if args.preflight:
         return
-    report = dict(step=4096, host=args.host, pyra=assoc.PYRA, measure=assoc.MEASURE,
+    report = dict(step=step, host=args.host, pyra=assoc.PYRA, measure=assoc.MEASURE,
                   facts=measure.FACTS_SHA, pairs=len(measure.PAIRS), total_limit=128,
                   precision="BF16, FP32 log-softmax", arms=arms)
     args.output.mkdir()
     filename = "extract.json" if args.extract else "statement.json" if args.statements else "association.json"
+    if args.transfer:
+        filename = "transfer.json"
     with (args.output / filename).open("x") as out:
         json.dump(report, out, allow_nan=False)
 
