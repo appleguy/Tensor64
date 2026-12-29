@@ -109,7 +109,9 @@ static inline int v8c_hp_start(struct v8_image_c *c, uint32_t lba, uint32_t sect
     uint32_t t=v8c_clock();
     data_cache_hit_writeback_invalidate(ram,sectors*512u);
     uint32_t clean=v8c_clock();
+#ifndef V8C_ROLL_PLANNED
     v8c_poke(c,V8C_MODE,0x53430006u);
+#endif
     c->last_mode=v8c_peek(c,V8C_MODE);
     if ((c->last_mode>>16)!=0x5b06) v8c_retain(c,224);
     ++c->armed;

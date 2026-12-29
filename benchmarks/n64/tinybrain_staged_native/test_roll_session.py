@@ -16,7 +16,7 @@ static int rh_address(unsigned b,unsigned n,unsigned *s,bool *hit) {
 #include "v8_image_c_roll.h"
 static _Alignas(64) unsigned char ram[2][65536];
 static struct v8_image_c c;
-static unsigned page_word[4], stops, hints, starts, seen, checkpoint;
+static unsigned page_word[4], stops, hints, starts, seen, checkpoint, enables;
 static const unsigned hb=V8C_PACKED_FIRST+1505, hs=0x10800800u;
 static uint32_t v8c_read(uint32_t a) {
     assert(tuple==V8C_BOOT && !pi_status);
@@ -56,6 +56,7 @@ static void v8c_write(uint32_t a,uint32_t v) {
     assert(tuple==V8C_BOOT && !pi_status);
     if (a==V8C_MODE) {
         assert(v==0x53430006 || (!on && v==0x53430000));
+        if (v==0x53430006) ++enables;
         mode=0x5b00|(v&255);
     } else if (a==V8C_LIST) {
         assert(mode==0x5b06);
@@ -81,7 +82,11 @@ static void dma_read_raw_async(void *p,unsigned a,unsigned n) {
     pi_status=1;
 }
 static void serial(unsigned b,unsigned n,unsigned source,bool hit) {
+#ifdef V8C_ROLL_PLANNED
+    v8c_roll_serial_begin(&c,b,n,source,hit,ram[0]);
+#else
     v8c_roll_serial_begin(&c,b,n,source,hit);
+#endif
     if (fault==6) v8c_roll_finish(&c);
     if (fault==7) v8c_hp_start(&c,hb,128,hs,ram[1]);
     ++c.armed;
@@ -93,6 +98,43 @@ static void serial(unsigned b,unsigned n,unsigned source,bool hit) {
     v8c_roll_serial_end(&c,b+(fault==3),n,source);
     ++c.calls; ++c.restored;
 }
+#ifdef V8C_ROLL_PLANNED
+static void run(void) {
+    v8c_roll_begin_pi(&c,ram[0],65536,ram[1],65536);
+    if (fault==1) serial(V8C_FIRST,1,V8C_CART,false);
+    if (fault==2) v8c_ahead_submit(&c,hb,56);
+    if (fault==3) v8c_roll_submit_next(&c,1,hb,37,0,hb+37,37);
+    if (fault==4) v8c_roll_native(&c,hb,1,ram[0]);
+    if (fault==5) serial(hb,128,hs,false);
+    v8c_roll_native(&c,V8C_FIRST,1,ram[0]);
+    if (fault==6) v8c_roll_native(&c,V8C_FIRST,1,ram[0]);
+    if (fault==7) v8c_roll_finish(&c);
+    if (fault==8) v8c_roll_submit(&c,1,hb,37,0);
+    if (fault==9) v8c_hp_start(&c,hb,128,hs,ram[1]);
+    if (fault==10) v8c_roll_serial_begin(&c,V8C_FIRST,1,V8C_CART,false,ram[1]);
+    serial(V8C_FIRST+(fault==11),1+(fault==12),V8C_CART,false);
+    if (fault==13) serial(V8C_FIRST,1,V8C_CART,false);
+    v8c_roll_fill(&c,hb,128,hs,ram[0]);
+    serial(hb,128,hs+(fault==14 ? 512u : 0u),fault==15);
+    hot=true;
+    for (unsigned i=0;i<66;i++) {
+        unsigned b=hb+128+i*37;
+        v8c_roll_submit(&c,i+1,b,37,i%4);
+        v8c_roll_ready(&c,i+1,b,37,i%4);
+        v8c_roll_start(&c,i+1,b,37,i%4,ram[0]);
+        v8c_roll_join(&c,i+1,b,37,i%4,ram[0]);
+        if (fault==16) v8c_roll_native(&c,V8C_FIRST,1,ram[0]);
+        v8c_roll_release(&c,i+1,ram[0]);
+    }
+    assert(!v8c_hp_start(&c,hb,128,hs,ram[1]));
+    assert(!v8c_hp_join(&c,hb,128,hs,ram[1]));
+    assert(enables==1 && !hints && c.calls==69 && c.stages==68);
+    assert(c.calls==c.armed && c.calls==c.restored && v8c_roll.singletons==2);
+    v8c_roll_finish(&c);
+    assert(!on && head==68 && tail==68 && starts==1 && stops==1 && mode==0x5b00);
+    if (fault==17) v8c_roll_begin_pi(&c,ram[0],65536,ram[1],65536);
+}
+#else
 static void run(void) {
     v8c_roll_begin_pi(&c,ram[0],65536,ram[1],65536);
     if (fault==1) serial(V8C_FIRST,128,V8R_BASE,false);
@@ -133,10 +175,15 @@ static void run(void) {
     assert(c.select_ticks==v8c_roll.setup+v8c_roll.publish+v8c_roll.close+v8c_roll.serial_select);
     assert(!v8c_roll.owner && !on && mode==0x5b00);
 }
+#endif
 int main(void) {
+#ifdef V8C_ROLL_PLANNED
+    static const unsigned why[]={0,268,265,269,267,268,250,250,250,250,268,268,268,268,268,268,267,266};
+#else
     static const unsigned why[]={0,263,263,264,262,262,250,250,260,260,252,259,252,261,262};
+#endif
     for (fault=0;fault<sizeof why/sizeof *why;fault++) {
-        irq=pi_irq=epoch=pi_status=on=head=tail=polls=seen=starts=stops=hints=checkpoint=0;
+        irq=pi_irq=epoch=pi_status=on=head=tail=polls=seen=starts=stops=hints=checkpoint=enables=0;
         tuple=V8C_BOOT; mode=0x5b00; hot=false; tick=0xffffe000;
         c=(struct v8_image_c){.active=true,.acquired=true};
         v8c_roll=(struct v8c_roll_state){0};
@@ -144,8 +191,14 @@ int main(void) {
         int reason=setjmp(failed);
         if (!reason) { run(); assert(!fault); }
         else {
+#ifdef V8C_ROLL_PLANNED
+            assert(reason==why[fault] && !c.quiesced && c.acquired && starts==1);
+            assert(stops==(fault==17) && (fault==17 || v8c_roll.owner==&c));
+            if (fault<=15) assert(tail==(fault>=13) && c.armed==tail);
+#else
             assert(reason==why[fault] && v8c_roll.owner==&c && !c.quiesced && c.acquired);
             assert(!stops);
+#endif
         }
     }
 }
@@ -155,6 +208,9 @@ int main(void) {
 class TestSession(unittest.TestCase):
     def test_continuity(self):
         test_roll.TestRoll.run_model(self, SESSION)
+
+    def test_generated_queue(self):
+        test_roll.TestRoll.run_model(self, "#define V8C_ROLL_PLANNED 1\n" + SESSION)
 
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1

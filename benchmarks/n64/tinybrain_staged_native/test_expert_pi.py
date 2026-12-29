@@ -34,9 +34,11 @@ HEADER = r"""
 #include "resident.inc"
 #define RQ_DEPLOYED_LBAS 0
 #include "resident_attention.inc"
-enum { MR_COUNT=2, MR_MAX_QUOTA=1 };
+enum { MR_COUNT=2, MR_MAX_QUOTA=1, MRP_LAYERS=2 };
 static const unsigned mr_base[]={0x10100800u,0x10200800u};
 static const unsigned mr_size[]={784384,686080};
+static const unsigned mr_start[]={0,1,2}, mrp_guards[][2]={{4,4},{4,4}};
+#include "joint_placement_reader.inc"
 """
 
 TEST = r"""

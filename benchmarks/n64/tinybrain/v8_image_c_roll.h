@@ -1,5 +1,8 @@
 #ifndef T64_V8_IMAGE_C_ROLL_H
 #define T64_V8_IMAGE_C_ROLL_H
+#if defined(V8C_ROLL_PLANNED) && (!defined(V8C_ROLL_SESSION) || !defined(V8C_ROLL_PREFETCH))
+#error "Generated queues require the drained handback session and explicit landing grants"
+#endif
 /* Guarded LIST only. Include after Image C, ahead, head PI and any pages
  * adapter. The caller exclusively owns the descriptor ring and cart scratch,
  * checks each bypass against its live manifest, and holds the primary packet
@@ -41,6 +44,10 @@ struct v8c_roll_state {
 #ifdef V8C_ROLL_SESSION
     uint32_t refreshed,refreshes,singletons,serial_lba,serial_sectors,serial_source;
     uint64_t serial_select,serial_wait;
+#ifdef V8C_ROLL_PLANNED
+    void *planned_ram;
+    bool closed;
+#endif
 #endif
 #ifdef V8C_ROLL_PREFETCH
     struct v8c_roll_grant grant[2];
@@ -83,6 +90,9 @@ static inline void v8c_roll_begin(struct v8_image_c *c)
 {
     uint32_t start=v8c_clock();
     if (v8c_roll.owner) v8c_retain(v8c_roll.owner,250);
+#ifdef V8C_ROLL_PLANNED
+    if (v8c_roll.closed) v8c_retain(c,266);
+#endif
     v8c_roll=(struct v8c_roll_state){.owner=c,.epoch=c->epoch};
 #ifdef V8C_ROLL_PREFETCH
     uintptr_t x=(uintptr_t)a,y=(uintptr_t)b;
@@ -197,13 +207,50 @@ static inline void v8c_roll_scratch(struct v8_image_c *c,uint32_t replaced)
     }
 }
 
+#ifdef V8C_ROLL_PLANNED
+/* A compound queue action owns one whole singleton until the matching PI
+ * restores. Reuse the serial reservation so a second grant, split PI, ring
+ * post, phase boundary or handback cannot pass an unclaimed action. */
+static inline void v8c_roll_fill(struct v8_image_c *c,uint32_t lba,uint32_t sectors,
+                                 uint32_t source,void *ram)
+{
+    v8c_roll_check(c);
+    if (v8c_roll.posted!=v8c_roll.joined || v8c_roll.grant[0].key ||
+        v8c_roll.grant[1].key || !v8c_admitted(lba,sectors) ||
+        !ram || !v8c_landing(ram,sectors*512u) ||
+        (source==V8C_CART)!=(lba<V8C_PACKED_FIRST))
+        v8c_retain(c,267);
+    v8c_roll.serial_lba=lba;
+    v8c_roll.serial_sectors=sectors;
+    v8c_roll.serial_source=source;
+    v8c_roll.planned_ram=ram;
+}
+
+static inline void v8c_roll_native(struct v8_image_c *c,uint32_t lba,uint32_t sectors,
+                                   void *ram)
+{
+    v8c_roll_fill(c,lba,sectors,V8C_CART,ram);
+}
+#endif
+
 /* Caller has resolved the file, exact owner, slot and fill state via
  * rh/rq/mr_address. Replace I+s, retaining the caller's PI/cache path.
  * A singleton owns the entire source until its matching restored join. */
 static inline void v8c_roll_serial_begin(struct v8_image_c *c,uint32_t lba,
-                                         uint32_t sectors,uint32_t source,bool hit)
+                                         uint32_t sectors,uint32_t source,bool hit
+#ifdef V8C_ROLL_PLANNED
+                                         ,void *ram
+#endif
+                                         )
 {
     uint32_t t=v8c_clock();
+#ifdef V8C_ROLL_PLANNED
+    if (v8c_roll.owner!=c || hit || !ram || v8c_roll.planned_ram!=ram ||
+        v8c_roll.serial_lba!=lba || v8c_roll.serial_sectors!=sectors ||
+        v8c_roll.serial_source!=source) v8c_retain(c,268);
+    v8c_roll.planned_ram=NULL;
+    v8c_roll.serial_sectors=0;
+#endif
     v8c_roll_boundary(c);
     bool scratch=source==V8C_CART;
     if (!v8c_admitted(lba,sectors) || (source&511u) ||
@@ -250,6 +297,10 @@ static inline void v8c_roll_submit_next(struct v8_image_c *c,uint32_t key,uint32
 {
     uint32_t t=v8c_clock(),seq=v8c_roll.posted;
     v8c_roll_check(c);
+#ifdef V8C_ROLL_PLANNED
+    /* tick-session-v1 selects hint=false. Adjacency is not permission. */
+    if (next_lba || next_sectors) v8c_retain(c,269);
+#endif
 #ifdef V8C_ROLL_PREFETCH
     /* Page ownership comes from the checked action stream. Batches need
      * not be multiples of four. The physical aperture still bounds DMA. */
@@ -429,6 +480,9 @@ static inline void v8c_roll_finish(struct v8_image_c *c)
     }
     v8c_roll.close=v8c_clock()-t;
     c->select_ticks+=v8c_roll.close;
+#ifdef V8C_ROLL_PLANNED
+    v8c_roll.closed=true;
+#endif
     v8c_roll.owner=NULL;
 }
 #endif

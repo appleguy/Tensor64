@@ -60,6 +60,12 @@ static inline void v8c_ahead_check(struct v8_image_c *c)
 static inline int v8c_ahead_post(struct v8_image_c *c, uint32_t lba, uint32_t sectors,
                                  uint32_t source, bool slot)
 {
+#ifdef V8C_ROLL_PLANNED
+    /* The generated handback session exclusively owns SD. An old action
+     * must never issue MCU I+s, even before the first LIST descriptor. */
+    (void)lba; (void)sectors; (void)source; (void)slot;
+    v8c_retain(c,265);
+#else
     if (v8c_ahead_pending()) v8c_retain(v8c_ahead.owner, 212);
     if (!c || !c->active || !c->acquired || c->failure) return -1;
     bool supported = sectors == 56;
@@ -104,6 +110,7 @@ static inline int v8c_ahead_post(struct v8_image_c *c, uint32_t lba, uint32_t se
     v8c_ahead.posted = v8c_clock();
     v8c_poke(c, V8C_CMD, 's');
     return 0;
+#endif
 }
 
 static inline int v8c_ahead_submit(struct v8_image_c *c, uint32_t lba, uint32_t sectors)
