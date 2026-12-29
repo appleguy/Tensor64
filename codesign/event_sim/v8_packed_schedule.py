@@ -1,6 +1,8 @@
 """Bind ordered Tick band requests to the packed V8 publisher manifest."""
 import argparse
+from collections import Counter, defaultdict
 import json
+import sys
 from pathlib import Path
 
 SCHEMA = "tensor64-packed-v8-v1"
@@ -80,10 +82,100 @@ def embedding_tiles(extent, token_id):
     return dict(lane=row % 8, image_offsets=offsets, tile_bytes=tile)
 
 
+def native_schedule(manifest, tape, routes, case):
+    """Bind the saved native work order, preserving phase and expert identity."""
+    from .v8_native_hybrid import native_history
+
+    prompt, predictions, history = native_history(tape, routes, case)
+    bands = index_manifest(manifest)
+    tensors = defaultdict(list)
+    for extent in bands.values():
+        tensors[extent["name"], extent["expert"]].append(extent)
+    for extents in tensors.values():
+        extents.sort(key=lambda e: e["row_start"])
+        end = 0
+        for e in extents:
+            if e["row_start"] != end:
+                raise ValueError(f"noncontiguous tensor rows: {e['id']}")
+            end += e["rows"]
+
+    tied = manifest["tied_embedding_head"]
+    requests = []
+
+    def project(phase, stage, name, *, layer=None, expert=None, jobs=1):
+        extents = tensors[name, expert]
+        if not extents:
+            raise ValueError(f"missing packed tensor: {name}, expert {expert}")
+        for e in extents:
+            requests.append(dict(phase=phase, stage=stage, layer=layer, expert=expert,
+                                 jobs=jobs, band_id=e["id"]))
+
+    for step, groups in enumerate(history):
+        phase = "prefill" if not step else f"decode{step}"
+        inputs = prompt if not step else [predictions[step-1]]
+        head = tensors[tied, None]
+        for token in inputs:
+            e = next((e for e in head if e["row_start"] <= token < e["row_start"]+e["rows"]), None)
+            if e is None:
+                raise ValueError(f"missing packed embedding row: {token}")
+            tiles = embedding_tiles(e, token)
+            requests.append(dict(phase=phase, stage="embedding", token=token,
+                                 band_id=e["id"], gather=tiles))
+        for layer in range(12):
+            def weight(role):
+                return f"blk.{layer}.{role}.weight"
+
+            project(phase, "attention_norm", weight("attn_norm"), layer=layer)
+            for stage, role in (("q", "attn_q"), ("k", "attn_k"),
+                                ("v", "attn_v"), ("o", "attn_output")):
+                jobs = 1 if layer == 11 and stage in ("q", "o") else len(inputs)
+                project(phase, stage, weight(role), layer=layer, jobs=jobs)
+            project(phase, "ffn_norm", weight("ffn_norm"), layer=layer)
+            selected = groups[layer::12]
+            if layer == 11:
+                selected = selected[-1:]
+            project(phase, "router", weight("ffn_gate_inp"), layer=layer, jobs=len(selected))
+            for expert, jobs in sorted(Counter(e for ranks in selected for e in ranks).items()):
+                for stage in ("gate", "up", "down"):
+                    project(phase, stage, weight(f"ffn_{stage}_exps"),
+                            layer=layer, expert=expert, jobs=jobs)
+        project(phase, "output_norm", "output_norm.weight")
+        project(phase, "head", tied)
+
+    bound = bind_requests(manifest, requests)
+    stages = defaultdict(Counter)
+    for request in bound:
+        stats = stages[request["phase"], request["stage"]]
+        stats["requests"] += 1
+        if "gather" in request:
+            g = request["gather"]
+            tile = g["tile_bytes"]
+            stats["valid_bytes"] += tile * len(g["image_offsets"])
+            stats["sector_bytes"] += SECTOR * len({
+                sector for offset in g["image_offsets"]
+                for sector in range(offset//SECTOR, (offset+tile-1)//SECTOR+1)
+            })
+        else:
+            stats["valid_bytes"] += request["extent"]["valid_bytes"]
+            stats["sector_bytes"] += request["extent"]["padded_bytes"]
+    phases = defaultdict(dict)
+    for (phase, stage), stats in stages.items():
+        phases[phase][stage] = dict(stats)
+    return dict(schema=SCHEMA, image_bytes=manifest["image_bytes"], case=case,
+                prompt=prompt, predictions=predictions, native_routes=history,
+                phases=dict(phases), requests=bound)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
-    parser.add_argument("requests", type=Path, help="JSON array of requests with band_id")
+    parser.add_argument("requests", type=Path, help="Request JSON, or the native tape with --routes")
+    parser.add_argument("--routes", type=Path, help="Bind the saved native tape and routes")
+    parser.add_argument("--case", default="b18")
     args = parser.parse_args()
-    print(json.dumps(bind_requests(json.loads(args.manifest.read_text()),
-                                   json.loads(args.requests.read_text())), indent=2))
+    manifest = json.load(sys.stdin) if str(args.manifest) == "-" else json.loads(args.manifest.read_text())
+    requests = args.requests.read_text()
+    result = (native_schedule(manifest, requests, args.routes.read_text(), args.case)
+              if args.routes else bind_requests(manifest, json.loads(requests)))
+    print(json.dumps(result, separators=(",", ":") if args.routes else None,
+                     indent=None if args.routes else 2))
