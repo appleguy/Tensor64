@@ -276,7 +276,10 @@ def reply_endpoint(args, lean, scorer, ref, state, reference):
                     labels="answer-and-eos")
     if short:
         expected.update(turns=2596, targets=34204, updates=325, max_reply_including_eos=24)
-    if profile:
+    if profile == "k3":
+        # The uniform checkpoint predates the per-block profile metadata.
+        expected.update(fanout=3)
+    elif profile:
         expected.update(profile=profile, fanout=3, layer_fanout=list(trainer.PROFILES[profile])*2)
     parent_checkpoint = "off.pt" if original else "h12kv4.pt"
     metadata = dict(host="flux", arm=args.arm, parent=str(args.parent.with_name(parent_checkpoint)),
@@ -309,7 +312,7 @@ def main():
     parser.add_argument("--reply-trainer", type=Path, help="Pinned layout-specific QA2 trainer for reply.pt")
     parser.add_argument("--short-reply", action="store_true", help="Use the 325-update QA2 short-answer checkpoint")
     parser.add_argument("--kv-int8", action="store_true", help="Only 1282 Q4/Q4 Broad64 with int8 K and V")
-    parser.add_argument("--profile", choices=("late4", "p2334"))
+    parser.add_argument("--profile", choices=("late4", "p2334", "k3", "early4"))
     parser.add_argument("--tied", choices=KINDS)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
@@ -368,7 +371,8 @@ def main():
         raise ValueError("Optimizer state does not cover every model parameter")
     adaptation = state["adaptation"] if args.reply_trainer else None
     if args.profile:
-        for block, width in zip(net.core, adaptation["layer_fanout"][:4], strict=True):
+        widths = [adaptation["fanout"]] * 4 if args.profile == "k3" else adaptation["layer_fanout"][:4]
+        for block, width in zip(net.core, widths, strict=True):
             block.top = width
     del state
     attention, ffn, tied = selected(net)

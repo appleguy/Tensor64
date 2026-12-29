@@ -15,7 +15,7 @@ class VisitCacheTest(unittest.TestCase):
         for module in net.modules():
             if isinstance(module, ref.Attention):
                 module.canon.uniform_(-.2, .2)
-        for widths in ((2, 3, 3, 4), (2, 2, 4, 4)):
+        for widths in ((2, 3, 3, 4), (2, 2, 4, 4), (3, 3, 3, 3), (4, 4, 2, 2)):
             for block, width in zip(net.core, widths):
                 block.top = width
             rows = [[1, 5, 3], [3, 8, 7], [11, 8, 9]]
