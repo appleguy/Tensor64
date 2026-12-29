@@ -46,6 +46,14 @@ static jmp_buf retained;
 #ifdef V8C_ENABLE_PACKED
 #include "v8_image_c_ahead.h"
 #include "v8_image_c_list.h"
+#ifdef V8C_AHEAD_SLOT
+#define V8C_TEST_SLOT
+static uint32_t slot_source, slot_lba, slot_count, slot_key;
+static inline uint32_t v8c_ahead_slot_key(struct v8_image_c *c, uint32_t lba,
+                                           uint32_t sectors, uint32_t source) {
+    return c==&ctx && source==slot_source && lba==slot_lba && sectors==slot_count ? slot_key : 0;
+}
+#endif
 static unsigned ring[32],head,tail,concurrent;
 static bool list_on,stalled;
 #endif
@@ -141,6 +149,10 @@ static void v8c_write(uint32_t a,uint32_t v) {
             break;
         case 'I': assert(lock && !staged); sector=arg0; break;
         case 's':
+#ifdef V8C_TEST_SLOT
+            if (slot_source) assert(lock && arg0==slot_source && arg1==slot_count && sector==slot_lba);
+            else
+#endif
             assert(lock && arg0==V8C_CART && v8c_admitted(sector,arg1));
             ++posted;
             if (fault==BAD_SD) status_error=true;
@@ -371,6 +383,76 @@ static void test_ahead(unsigned scenario, int reason) {
     assert(v8_image_c_finish(&ctx)<0 && ctx.failure==10 && !lock);
 }
 
+#ifdef V8C_TEST_SLOT
+static void test_slot(unsigned scenario, int reason) {
+    reset_mock(NORMAL);
+    memset(&v8c_ahead,0,sizeof v8c_ahead);
+    slot_source=0;
+    assert(!v8_image_c_begin(&ctx));
+    if (scenario!=1)
+        assert(!v8_image_c_read_sectors(&ctx,V8C_PACKED_FIRST,56,landing));
+    unsigned initial=posted;
+    slot_lba=V8C_PACKED_FIRST+1024;
+    slot_source=0x10100800u+28672;
+    slot_count=56;
+    slot_key=0x02030701u;
+    read_delay=3;
+    int caught=setjmp(retained);
+    if (caught) {
+        assert(reason && reason==caught && lock && !ctx.quiesced && consumed==initial);
+        assert(v8c_ahead_pending() && posted==initial+1);
+        return;
+    }
+    switch (scenario) {
+    case 2: slot_source=V8C_CART; break;
+    case 3: slot_source=0x11fffe00u; break; /* straddles scratch */
+    case 4: slot_source=0xfffffe00u; break;
+    case 5: slot_source+=4; break;
+    case 6: slot_key=0; break;
+    case 7: --slot_key; break; /* synchronous first gate */
+    case 8: slot_key+=15; slot_count=53; break; /* synchronous first down */
+    case 9: slot_key+=16; break; /* 56 sectors for down */
+    case 10: slot_key-=0x1000000u; break; /* cold */
+    case 11: slot_key+=27; break;
+    case 12: slot_key+=16; slot_count=37; break;
+    case 13: slot_key+=26; slot_count=53; read_delay=0; break;
+    }
+    int rc=v8c_ahead_submit_slot(&ctx,slot_lba,slot_count,slot_source);
+    bool reject=scenario>=1 && scenario<=11;
+#ifndef V8C_AHEAD_DOWN
+    reject=reject || slot_count!=56;
+#endif
+    if (reject) {
+        assert(rc && posted==initial && !v8c_ahead_pending() && ctx.failure==213);
+        assert(v8_image_c_finish(&ctx) && ctx.quiesced && !lock);
+        return;
+    }
+    assert(!rc && posted==initial+1 && ctx.stages==initial);
+    v8c_ahead_expect_slot(&ctx,slot_lba,slot_count,slot_source);
+    if (scenario==14) v8c_ahead_join_slot(&ctx,slot_lba,slot_count,slot_source);
+    if (scenario==15) v8c_ahead_submit(&ctx,slot_lba,56);
+    if (scenario==16) v8c_ahead_finish(&ctx);
+    if (scenario==17) status_error=true;
+    while (!v8c_ahead_poll(&ctx)) {}
+    assert(!busy_reads && v8c_ahead_pending() && ctx.stages==initial);
+    switch (scenario) {
+    case 18: v8c_ahead_join(&ctx,slot_lba,slot_count); break;
+    case 19: slot_source+=512; break;
+    case 20: ++slot_key; break;
+    case 21: ++slot_lba; break;
+    case 22: slot_count=53; break;
+    case 23: ++ctx.epoch; break;
+    case 24: slot_key+=0x1000000u; break;
+    case 25: slot_key+=256; break;
+    case 26: busy_reads=1; break;
+    }
+    assert(!v8c_ahead_join_slot(&ctx,slot_lba,slot_count,slot_source));
+    assert(!reason && ctx.stages==initial+1 && !v8c_ahead_pending() && consumed==initial);
+    /* No PI is simulated after the claim, so no successful handback. */
+    assert(v8_image_c_finish(&ctx) && ctx.failure==10 && ctx.quiesced);
+}
+#endif
+
 #include "../tinybrain_staged_native/resident.inc"
 static uint32_t hp_clock(void) { return ++ticks; }
 static void hp_dma(void *dst,unsigned source,unsigned bytes) {
@@ -481,6 +563,13 @@ int main(void) {
     const int hp_reasons[]={0,0,0,0,0,224,226,226,220,220,227,227,227,227,101,229,230,230,228};
     for (unsigned i=0;i<sizeof hp_reasons/sizeof *hp_reasons;++i) test_head_pi(i,hp_reasons[i]);
     puts("PASS resident head PI full scan, alternating release, tail, counters and retained faults");
+#ifdef V8C_TEST_SLOT
+    const int slot_reasons[]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,215,212,218,216,
+                              210,210,210,210,210,211,210,210,217};
+    for (unsigned i=0;i<sizeof slot_reasons/sizeof *slot_reasons;++i)
+        test_slot(i,slot_reasons[i]);
+    puts("PASS replacement slot post, exact claim, guard exclusions and retained faults");
+#endif
 #endif
 }
 /* Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.24 */
