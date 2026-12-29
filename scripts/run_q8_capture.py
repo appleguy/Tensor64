@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-sync-head": (1048576, "bd37fa2a6ad4ef5ec09f665940e0dcccb210bcecf855af1dfdd66a6c27c6311b"),
     "tinybrain-packed-expert-half-cache": (1343488, "ed092b85a7fe4c7383c1a838449d3fa67a34844566b9977c5d5764cba7f7a80a"),
     "tinybrain-packed-expert-cache": (1245184, "11f6e893077fa03e2a120415d6023933c29e4eed7620379a916d0db5b2973786"),
     "tinybrain-packed-expert": (1245184, "0c5abb92e4be5dde1efdc4cd996dad8a68f15da8ddd7b4080ae40a4205bdfb3f"),
@@ -413,7 +414,7 @@ class Wire:
                                    b"T64INV,END,", b"T64INV,FAIL,", b"TBA,END,", b"TBA,FAIL,",
                                    b"TBAF,END,", b"TBAF,FAIL,", b"TBAQ,END,", b"TBAQ,FAIL,",
                                    b"TBAO,END,", b"TBAO,FAIL,", b"TBAZ,END,", b"TBAZ,FAIL,",
-                                   b"TBTR,END,", b"TBTR,FAIL,", b"TBTP,END,", b"TBTP,FAIL,", b"TBPT,END,", b"TBPT,FAIL,", b"TBPO,END,", b"TBPO,FAIL,", b"TBPD,END,", b"TBPD,FAIL,", b"TBCI,END,", b"TBCI,FAIL,", b"TBCT,END,", b"TBCT,FAIL,", b"TBR4,END,", b"TBR4,FAIL,", b"TBWS,END,", b"TBWS,FAIL,", b"TBGE,END,", b"TBGE,FAIL,", b"TBAP,END,", b"TBAP,FAIL,", b"TBEX,END,", b"TBEX,FAIL,", b"TBES,END,", b"TBES,FAIL,", b"TBSI,END,", b"TBSI,FAIL,", b"TBXI,END,", b"TBXI,FAIL,", b"TBMX,END,", b"TBMX,FAIL,", b"TBAT,END,", b"TBAT,FAIL,", b"TBCC,END,", b"TBCC,FAIL,", b"TBCL,END,", b"TBCL,FAIL,", b"V6GP,END,", b"V6GP,FAIL,", b"V6OP,END,", b"V6OP,FAIL,", b"V6PT,END,", b"V6PT,FAIL,", b"V6PK,END,", b"V6PK,FAIL,",
+                                   b"TBTR,END,", b"TBTR,FAIL,", b"TBTP,END,", b"TBTP,FAIL,", b"TBPT,END,", b"TBPT,FAIL,", b"TBPO,END,", b"TBPO,FAIL,", b"TBPD,END,", b"TBPD,FAIL,", b"TBCI,END,", b"TBCI,FAIL,", b"TBCT,END,", b"TBCT,FAIL,", b"TBR4,END,", b"TBR4,FAIL,", b"TBWS,END,", b"TBWS,FAIL,", b"TBGE,END,", b"TBGE,FAIL,", b"TBAP,END,", b"TBAP,FAIL,", b"TBEX,END,", b"TBEX,FAIL,", b"TBES,END,", b"TBES,FAIL,", b"TBSI,END,", b"TBSI,FAIL,", b"TBXI,END,", b"TBXI,FAIL,", b"TBSG,END,", b"TBSG,FAIL,", b"TBSH,END,", b"TBSH,FAIL,", b"TBMX,END,", b"TBMX,FAIL,", b"TBAT,END,", b"TBAT,FAIL,", b"TBCC,END,", b"TBCC,FAIL,", b"TBCL,END,", b"TBCL,FAIL,", b"V6GP,END,", b"V6GP,FAIL,", b"V6OP,END,", b"V6OP,FAIL,", b"V6PT,END,", b"V6PT,FAIL,", b"V6PK,END,", b"V6PK,FAIL,",
                                    b"T64STG,END,", b"T64STG,FAIL,",
                                    b"T64STF,END,", b"T64STF,FAIL,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",

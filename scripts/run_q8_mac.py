@@ -92,6 +92,7 @@ SOURCES = {
     "tinybrain_packed_gate_log": "benchmarks/n64/tinybrain_packed_timed/gate_receipt.py",
     "tinybrain_packed_prepare_log": "benchmarks/n64/tinybrain_packed_timed/prepare_receipt.py",
     "tinybrain_packed_expert_log": "benchmarks/n64/tinybrain_packed_timed/expert_receipt.py",
+    "tinybrain_sync_log": "benchmarks/n64/tinybrain_packed_timed/sync_receipt.py",
     "tinybrain_packed_max_log": "benchmarks/n64/tinybrain_packed_timed/max_receipt.py",
     "tinybrain_packed_attention_timed_log": "benchmarks/n64/tinybrain_packed_timed/attention_receipt.py",
     "tinybrain_packed_overlap_log": "benchmarks/n64/tinybrain_packed_timed/overlap_receipt.py",
