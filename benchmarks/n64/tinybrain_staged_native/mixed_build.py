@@ -1,8 +1,26 @@
 """Two verified staged images and the paired gate/up schedule with native down."""
-from pathlib import Path
 import subprocess
 import sys
 import build
+
+MANIFEST="/mnt/d/t64/packed-v8-20261228/v8.json"
+MANIFEST_HASH="4785dbec4e6304d7167af660e9e05bd61c2d4a1d81ec8975119ae2c4efc7b13d"
+LOOKUP_GENERATOR="f9c66e4fd4ce51df11bacb986735121015685caf:benchmarks/n64/tinybrain/generate_v8_lookup.py"
+LOOKUP_HASH="a252c6b17340ad5032a066a5769344b7724c0efa47ef9baab6a6352afc5955f0"
+
+def stream_hash(data):
+    return subprocess.check_output(["zhash","-"],input=data).decode().split()[0]
+
+def deployed_lookup():
+    """Generate the original Q6-head lookup in memory from the deployed V8 manifest."""
+    manifest=subprocess.check_output(["fleet-ssh","flux","cat",MANIFEST])
+    if stream_hash(manifest)!=MANIFEST_HASH:
+        raise ValueError("unexpected deployed V8 manifest: flux:"+MANIFEST)
+    generator=subprocess.check_output(["git","show",LOOKUP_GENERATOR],cwd=build.N64,text=True)
+    header=subprocess.check_output([sys.executable,"-B","-c",generator],input=manifest)
+    if stream_hash(header)!=LOOKUP_HASH:
+        raise ValueError("generated lookup differs from the deployed V8 control")
+    return header.decode()
 
 def verified(p, identity):
     if subprocess.check_output(["zhash",str(p)],text=True).split()[0]!=identity:
@@ -15,8 +33,7 @@ def configure():
     build.REF="18b26788945646a08957272f36c129132f2077f7"
     build.TRANSPORT="588cf7a21d703336515dde6b0e733244e3548367"
     build.CONTROLLER="420e0facaea2b86bcbe7e974080d40cab18143b6"
-    build.EXTRA["v8_lookup_generated.h"]=verified(Path("/Volumes/sNVM/agent-work/v8_lookup_generated.h"),
-        "a252c6b17340ad5032a066a5769344b7724c0efa47ef9baab6a6352afc5955f0")
+    build.EXTRA["v8_lookup_generated.h"]=deployed_lookup()
     plan=verified(build.N64.parents[2]/"lead/packed-executor-20261228/linked.inc",
         "2e1370b69c8bf6139ee543b67791677494e250043a4950e3e94954598b20efda")
     build.EXTRA["linked.inc"]=plan.replace('#include "v8_executor.h"','')
