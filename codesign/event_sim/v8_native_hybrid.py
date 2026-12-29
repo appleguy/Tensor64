@@ -16,7 +16,9 @@ from .v8_sd_profile import HZ, callbacks, guest_arm, observations
 CAPACITY = 48*MIB
 
 
-def native_history(tape, routes, case):
+def native_history(tape, routes, case, *, decode_rank=4):
+    if not 1 <= decode_rank <= 4:
+        raise ValueError("unsupported native decode rank")
     tags = {k: list(map(int, v.split(","))) for k, c, v, *_ in
             (line.split("\t") for line in tape.splitlines())
             if c == case and k in ("PROMPT", "OUT")}
@@ -24,15 +26,18 @@ def native_history(tape, routes, case):
     rows = []
     for line in routes.splitlines():
         fields = line.split("\t")
-        if fields[:4] != ["STEP", case, "4", "free"]:
+        if fields[:2] != ["STEP", case] or fields[3] != "free":
             continue
         i, token, guess = map(int, fields[4:7])
+        rank = decode_rank if i else 4
+        if fields[2] != str(rank):
+            continue
         ids = list(map(int, fields[7].split(",")))
-        if i != len(rows) or len(ids) != (len(prompt) if i == 0 else 1)*48:
+        if i != len(rows) or len(ids) != (len(prompt) if i == 0 else 1)*12*rank:
             raise ValueError("not the exact native free history")
-        groups = [ids[j:j+4] for j in range(0, len(ids), 4)]
-        if any(len(set(g)) != 4 or min(g) < 0 or max(g) >= 24 for g in groups):
-            raise ValueError("invalid native top four")
+        groups = [ids[j:j+rank] for j in range(0, len(ids), rank)]
+        if any(len(set(g)) != rank or min(g) < 0 or max(g) >= 24 for g in groups):
+            raise ValueError("invalid native expert ranks")
         rows.append((token, guess, groups))
     if (not prompt or len(prompt) > 32 or len(prompt)+len(predictions) > 128
             or predictions[-1] not in STOP or any(x in STOP for x in predictions[:-1])

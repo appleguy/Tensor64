@@ -103,11 +103,11 @@ def mark_decode_gate_preparation(requests):
             marked.add(key)
 
 
-def native_schedule(manifest, tape, routes, case, *, all_prompt_rows=False):
+def native_schedule(manifest, tape, routes, case, *, all_prompt_rows=False, decode_rank=4):
     """Bind the saved native work order, preserving phase and expert identity."""
     from .v8_native_hybrid import native_history
 
-    prompt, predictions, history = native_history(tape, routes, case)
+    prompt, predictions, history = native_history(tape, routes, case, decode_rank=decode_rank)
     bands = index_manifest(manifest)
     tensors = defaultdict(list)
     for extent in bands.values():
@@ -197,11 +197,12 @@ if __name__ == "__main__":
     parser.add_argument("--all-prompt-rows", action="store_true",
                         help="Keep the final-layer work for every prompt position")
     parser.add_argument("--case", default="b18")
+    parser.add_argument("--decode-rank", type=int, default=4)
     args = parser.parse_args()
     manifest = json.load(sys.stdin) if str(args.manifest) == "-" else json.loads(args.manifest.read_text())
     requests = args.requests.read_text()
     result = (native_schedule(manifest, requests, args.routes.read_text(), args.case,
-                              all_prompt_rows=args.all_prompt_rows)
+                              all_prompt_rows=args.all_prompt_rows, decode_rank=args.decode_rank)
               if args.routes else bind_requests(manifest, json.loads(requests)))
     print(json.dumps(result, separators=(",", ":") if args.routes else None,
                      indent=None if args.routes else 2))
