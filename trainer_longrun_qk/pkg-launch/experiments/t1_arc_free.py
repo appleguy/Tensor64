@@ -27,10 +27,50 @@ def source(path, name, pin):
     return mod
 
 
+def support(lm, rows, prompts, prefixes, preflight):
+    requests, reasons = [], []
+    for row, text, prefix in zip(rows, prompts, prefixes, strict=True):
+        for option in row["choices"]:
+            full = text + " " + option
+            ids = lm.tok_encode(full)
+            if ids[:len(prefix)] != prefix or not len(prefix) < len(ids) < 128:
+                raise ValueError("Option changes the token boundary")
+            requests.append((None, prefix, ids[len(prefix):]))
+            if len(lm.tok_encode(full + "\nExplanation:")) >= 128:
+                raise ValueError("No room for explanation")
+    assert len(requests) == 129
+    if preflight:
+        print("Checked", len(requests), "choices")
+        return
+    scores = iter(lm._loglikelihood_tokens(requests))
+    records = []
+    for row, text in zip(rows, prompts, strict=True):
+        logp = [next(scores)[0] for _ in row["choices"]]
+        selected = max(range(len(logp)), key=logp.__getitem__)
+        record = dict(id=row["id"], key=row["gold"], selected=selected, logp=logp)
+        for label, index in (("chosen", selected), ("supplied", row["gold"])):
+            if label == "supplied" and selected == index:
+                record[label] = record["chosen"]
+            else:
+                record[label] = len(reasons)
+                reasons.append(text + " " + row["choices"][index] + "\nExplanation:")
+        records.append(record)
+    replies = lm.first_line(reasons, total=128, skip_blank_lines=True)
+    for text, answer in zip(reasons, replies, strict=True):
+        answer["prompt_ids"] = lm.tok_encode(text)
+        answer["generated"] = len(answer["tokens"]) + int(answer["stop"] is not None)
+        assert len(answer["prompt_ids"]) + answer["generated"] <= 128
+    counts = dict(n=len(records), correct=sum(r["selected"] == r["key"] for r in records),
+                  requests=len(replies), generated=sum(a["generated"] for a in replies),
+                  capped=sum(a["reason"] == "cap" for a in replies))
+    return dict(records=records, counts=counts, explanations=replies)
+
+
 @torch.inference_mode()
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--step", type=int, choices=[6144, 8192], required=True)
+    cli.add_argument("--support", action="store_true")
     for key in ("engine", "checkpoint", "tokenizer", "panel", "native"):
         cli.add_argument("--" + key, type=Path, required=True)
     mode = cli.add_mutually_exclusive_group(required=True)
@@ -70,6 +110,14 @@ def main():
     if not all(0 < len(seq) < 128 for seq in ids):
         raise ValueError("Invalid prompt length")
     print(args.step, len(prompts), max(map(len, ids)), flush=True)
+    report = dict(step=args.step, checkpoint=str(args.checkpoint), revision=state["revision"],
+                  engine=ENGINE, native=NATIVE, tokenizer=PYRA, panel=PANEL, context=128,
+                  precision="BF16 autocast", batch=16)
+    if args.support:
+        result = support(lm, rows, prompts, ids, args.preflight)
+        if not args.preflight:
+            write_report(args.output, dict(report, **result))
+        return
     if args.preflight:
         return
     answers = lm.first_line(prompts, total=128, skip_blank_lines=True)
@@ -82,13 +130,14 @@ def main():
     counts = dict(n=len(records), generated=sum(r["generated"] for r in records),
                   capped=sum(r["capped"] for r in records),
                   blank=sum(not r["answer"]["text"].strip() for r in records))
-    report = dict(step=args.step, checkpoint=str(args.checkpoint), revision=state["revision"],
-                  engine=ENGINE, native=NATIVE, tokenizer=PYRA, panel=PANEL, context=128,
-                  precision="BF16 autocast", batch=16, counts=counts, records=records)
-    args.output.mkdir(exist_ok=True)
-    with (args.output / "arc.json").open("x") as f:
+    write_report(args.output, dict(report, counts=counts, records=records))
+
+
+def write_report(path, report):
+    path.mkdir(exist_ok=True)
+    with (path / "arc.json").open("x") as f:
         json.dump(report, f, allow_nan=False)
-    print(counts)
+    print(report["counts"])
 
 
 if __name__ == "__main__":
