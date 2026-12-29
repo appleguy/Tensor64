@@ -21,6 +21,15 @@ class Home:
 
 
 @dataclass(frozen=True)
+class View:
+    """An active byte interval carried by one parent allocation."""
+    name: str
+    parent: str
+    offset: int
+    size: int
+
+
+@dataclass(frozen=True)
 class Page:
     name: str
     backing: str
@@ -77,9 +86,17 @@ def page_actions(program):
     return rows
 
 
-def conflicts(homes, addresses, pairs, line_bytes, sets):
+def conflicts(homes, addresses, pairs, line_bytes, sets, views=()):
     """Static indexed footprint intersections. No activity counts inferred."""
     by_id = {h.name:h for h in homes}
+    addresses = dict(addresses)
+    for v in views:
+        if (v.parent not in addresses or v.parent not in by_id or v.name in by_id
+                or v.offset<0 or v.size<=0 or v.offset+v.size>by_id[v.parent].size):
+            raise ValueError("invalid active view "+v.name)
+        parent = by_id[v.parent]
+        by_id[v.name] = replace(parent,name=v.name,size=v.size)
+        addresses[v.name] = addresses[v.parent]+v.offset
     result = []
     for kind,left,right,hard in pairs:
         def indices(key):
@@ -98,7 +115,7 @@ def conflicts(homes, addresses, pairs, line_bytes, sets):
 
 
 def select(wave, homes, programs, *, pairs=(), line_bytes=16, sets=512,
-           exclusions=(), limit=128, prepaid=False):
+           exclusions=(), limit=128, prepaid=False, views=(), layouts=()):
     """Enumerate legal linked variants. Never synthesize a movable code address."""
     if limit<1 or not programs or len({h.name for h in homes})!=len(homes):
         raise ValueError("missing programs or duplicate home")
@@ -109,7 +126,16 @@ def select(wave, homes, programs, *, pairs=(), line_bytes=16, sets=512,
         raise ValueError("aggregate page costs require a single measured image")
     if any(h.kind=="code" and h.choices!=(h.existing,) for h in homes):
         raise ValueError("bind code by complete linked alternative")
-    alternatives = product(programs,*(h.choices for h in homes))
+    # A linker may permit only complete tuples of symbol addresses.
+    # Enumerate these directly so impossible hybrids never spend the budget.
+    grouped = set(layouts[0]) if layouts else set()
+    if any(set(row)!=grouped for row in layouts) or not grouped<={h.name for h in homes}:
+        raise ValueError("invalid linked symbol set")
+    if any(row[h.name] not in h.choices for row in layouts for h in homes if h.name in grouped):
+        raise ValueError("unadmitted linked address")
+    alternatives = (candidate for row in layouts or ({},)
+                    for candidate in product(programs,*(
+                        (row[h.name],) if h.name in grouped else h.choices for h in homes)))
     cache, best, trials = {}, None, []
     for program,*chosen in islice(alternatives,limit):
         addr = {h.name:a for h,a in zip(homes,chosen)}
@@ -120,7 +146,7 @@ def select(wave, homes, programs, *, pairs=(), line_bytes=16, sets=512,
                any(h.space==space and a<end and lo<a+h.size for space,lo,end in exclusions)
                for h,a in zip(homes,chosen)):
             continue
-        edges = conflicts(homes,addr,pairs,line_bytes,sets)
+        edges = conflicts(homes,addr,pairs,line_bytes,sets,views)
         if any(e["lines"] and e["hard"] for e in edges):
             continue
         if program not in cache:
