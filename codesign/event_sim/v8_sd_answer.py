@@ -269,9 +269,13 @@ def staged_native(schedule, vocabulary):
         if req.stage not in ("init", "prefill", "decode1"):
             continue
         sectors = (req.offset % SECTOR + req.size + SECTOR - 1) // SECTOR
-        counts = dict(callbacks=1, transactions=(sectors + 127) // 128,
+        transactions = (sectors + 127) // 128
+        direct = (req.item != "vocab_lengths" and req.offset % SECTOR == 0
+                  and req.size % SECTOR == 0)
+        counts = dict(callbacks=1, transactions=transactions,
                       sd_bytes=sectors * SECTOR, pi_bytes=sectors * SECTOR,
-                      bounce_bytes=req.size)
+                      bounce_bytes=req.size, core_grant_direct_bytes=req.size if direct else 0,
+                      core_grant_direct_transactions=transactions if direct else 0)
         phase[req.stage].update(counts)
         operators[req.stage][req.item].update(counts)
     return dict(case=name, prefill_ids=prompt, expected_decode_input=predictions[0],
