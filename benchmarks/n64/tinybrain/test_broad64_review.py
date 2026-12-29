@@ -224,6 +224,19 @@ class Broad64Test(unittest.TestCase):
             state.update(arm=arm, pkm=arm == "on", path=arm+".pt")
             source.read_bytes.return_value = json.dumps(raw).encode()
             read_arm("haidass-32768-cool-"+arm, source, rows, inputs)
+        steady = dict(state, arm="off", pkm=False)
+        source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=steady)).encode()
+        with self.assertRaises(ValueError):
+            read_arm("haidass-32768-steady-off", source, rows, inputs)
+        del steady["cooldown"]
+        source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=steady)).encode()
+        self.assertEqual(read_arm("haidass-32768-steady-off", source, rows, inputs), result)
+        with self.assertRaises(ValueError):
+            read_arm("haidass-32768-cool-off", source, rows, inputs)
+        for bad in (dict(pkm_until=16384), dict(cursor_after_32768=[8]), dict(train=list(reversed(range(256))))):
+            source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(steady, **bad))).encode()
+            with self.assertRaises(ValueError):
+                read_arm("haidass-32768-steady-off", source, rows, inputs)
         early = dict(state, arm="off", pkm=False, pkm_until=16384)
         source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=early)).encode()
         self.assertEqual(read_arm("haidass-32768-cool-early", source, rows, inputs), result)

@@ -27,6 +27,8 @@ HAIDASS_COOL[HAIDASS_EARLY] = "off"
 MEMORY_CONTROLS = {f"haidass-32768-cool-{k}": k for k in ("bypass", "permuted")}
 HAIDASS_COOL.update({k: "on" for k in MEMORY_CONTROLS})
 HAIDASS_PAIR.update(HAIDASS_COOL)
+HAIDASS_STEADY = "haidass-32768-steady-off"
+HAIDASS_PAIR[HAIDASS_STEADY] = "off"
 MEMORY_CONTROLS["haidass-16384-bypass"] = "bypass"
 HAIDASS_PAIR["haidass-16384-bypass"] = "on"
 LEAN_LAYOUTS = {"haidass": ("haidass", 8, 8), "v6": ("plain", 12, 4),
@@ -277,16 +279,21 @@ def read_arm(name, source, rows, inputs):
             permutation = dict(seed=181218, rows=262144, fixed_points=0) if control == "permuted" else None
             if data.get("memory_control") != control or data.get("permutation") != permutation:
                 raise ValueError("Wrong Haidass memory control")
-            step = 32768 if name in HAIDASS_COOL else 16384
+            step = 32768 if name in HAIDASS_COOL or name == HAIDASS_STEADY else 16384
             common = {k: v for k, v in state.items() if k not in ("arm", "path", "pkm")}
             if name == HAIDASS_EARLY:
                 if common.pop("pkm_until", None) != 16384:
                     raise ValueError("Missing early memory cutoff")
             elif "pkm_until" in common:
                 raise ValueError("Unexpected early memory cutoff")
-            if step == 32768 and (not state.get("cursor_after_32768") or state.get("cooldown") !=
-                                  dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear")):
-                raise ValueError("Missing Haidass cooldown")
+            if step == 32768 and not state.get("cursor_after_32768"):
+                raise ValueError("Missing Haidass endpoint cursor")
+            if name in HAIDASS_COOL:
+                # Compare the stream across schedules only after validating the declared schedule.
+                if common.pop("cooldown", None) != dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear"):
+                    raise ValueError("Missing Haidass cooldown")
+            elif "cooldown" in common:
+                raise ValueError("Unexpected Haidass cooldown")
             if (state["step"] != step or state["arm"] != arm or state["pkm"] is not (arm == "on")
                     or state["config"]["attention"] != "haidass" or state["phrases"] is not False
                     or len(state["train"]) != step // 128 or len(set(state["train"])) != step // 128
