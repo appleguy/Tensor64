@@ -395,6 +395,11 @@ JOINT_ATTENTION_TAGS = {
     "tinybrain-joint-precision-selected": "TBJA",
 }
 
+JOINT_ADDRESS_CLOCK = {
+    "tinybrain-joint-address-clock-control": ("TBX0", "tbx029"),
+    "tinybrain-joint-address-clock-selected": ("TBX1", "tbx129"),
+}
+
 JOINT_RING_TAGS = {
     "tinybrain-joint-ring-serial": "TBRE",
     "tinybrain-joint-ring-rolling": "TBRW",
@@ -456,6 +461,7 @@ STAGED_SERIES_TAGS = {
     **JOINT_FILL_TAGS,
     **JOINT_B10_TAGS,
     **JOINT_ATTENTION_TAGS,
+    **{fixture: tag for fixture, (tag, _) in JOINT_ADDRESS_CLOCK.items()},
     **JOINT_RING_TAGS,
     **EXPERT_PI_TAGS,
     **JOINT_CACHE_TAGS,
@@ -661,14 +667,14 @@ def unpad(data):
     return re.sub(rb"(?<=\n)\x00+", b"", data)
 
 
-def _validator(module_name, source):
+def _validator(module_name, source, entry="validate"):
     try:
-        validator = import_module(module_name).validate
+        validator = getattr(import_module(module_name), entry)
     except ModuleNotFoundError as exc:
         if exc.name != module_name:
             raise
         path = Path(__file__).resolve().parents[1] / "benchmarks/n64" / source
-        validator = run_path(str(path))["validate"]
+        validator = run_path(str(path))[entry]
     return validator
 
 
@@ -802,7 +808,7 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         expert_pi = fixture in EXPERT_PI_TAGS
         joint_ring = fixture in JOINT_RING_TAGS
         joint_attention = (joint_pages or joint_trace or joint_cache or expert_pi
-                           or joint_ring or fixture in JOINT_ATTENTION_TAGS)
+                           or joint_ring or fixture in JOINT_ATTENTION_TAGS or fixture in JOINT_ADDRESS_CLOCK)
         joint_placement = joint_attention or joint_homes or joint_carry or fixture == "tinybrain-joint-placement"
         joint_guest = joint_placement or fixture == "tinybrain-joint-guest"
         fixed_slots = ahead or joint_guest or fixture == "tinybrain-fixed-slots"
@@ -832,6 +838,11 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             validate = _validator("tinybrain_joint_placement_log",
                                   "tinybrain_staged_native/joint_placement_receipt.py")
         if joint_attention:
+            if fixture in JOINT_ADDRESS_CLOCK:
+                tag, build = JOINT_ADDRESS_CLOCK[fixture]
+                validate = _validator("tinybrain_joint_attention_log",
+                                      "tinybrain_staged_native/joint_attention_receipt.py", "validate_attention")
+                return validate(relevant, physical=physical, active=True, tag=tag, build=build)
             validate = _validator("tinybrain_joint_attention_log",
                                   "tinybrain_staged_native/joint_attention_receipt.py")
             if joint_ring:
