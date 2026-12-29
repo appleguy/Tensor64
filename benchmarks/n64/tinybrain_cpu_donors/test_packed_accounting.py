@@ -21,6 +21,18 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_mixed_writeback_separate_from_dma_and_compute(self):
+        p = dict(ticks=100, calls=18, sectors=900, bytes=896*512+1000,
+                 rail=dict(select=1, sd=20, cache=3, arm=4, pi=10, join=5, restore=6),
+                 mix=dict(wb=11, packets=16, projects=32, exec=1, drains=1, batches=1))
+        ids = dict(prefill=7, input=7, next=11, setup=2, finish=3, total=305)
+        with patch.object(score,"capture",return_value=dict(result=dict(ids=ids, phases=[p]*3))):
+            s = score.staged_native("staged-mixed")
+        self.assertEqual(s["arms"][1]["other"],40)
+        self.assertEqual(s["metrics"]["step_shared_packet_reads_avoided"],16)
+        self.assertEqual(s["metrics"]["step_native_media_bytes"],2048)
+        self.assertEqual(s["metrics"]["step_packed_valid_bytes"],454656)
+
     def test_native_matching(self):
         def capture(name):
             direct = name == "staged-direct"
@@ -36,6 +48,12 @@ class TestAccounting(unittest.TestCase):
         self.assertEqual(m["step_wall_saved_s"], 10/score.HZ)
         self.assertEqual(m["step_pi_saved_s"], -1/score.HZ)
         self.assertEqual(m["step_other_saved_s"], 11/score.HZ)
+        whole = capture("staged-direct")
+        whole["result"]["phases"][0]["calls"] = 1
+        with patch.object(score, "capture", side_effect=[whole, capture("staged-direct")]):
+            m = score.compare_native(whole=True)["metrics"]
+        self.assertEqual(m["step_transactions_removed"],1)
+        self.assertEqual(m["step_copy_bytes_removed"],0)
         bad = capture("staged-direct")
         bad["result"]["phases"][2]["sectors"] += 1
         with patch.object(score, "capture", side_effect=[bad, capture("staged-native")]):

@@ -14,6 +14,8 @@ HZ = 46875000
 ROMS = {
     "staged-native": "f7bd0ed8d6618530f8312825a810538e241ab7b3fb192b0a48baa25c3f3f94e8",
     "staged-direct": "f32a379f70a9ea88ff73ea8089055ebd326a3278d4abb8fb10c2bd08941215f7",
+    "staged-whole": "2975eda6e611c0874aa5fbc6e9bc8f061b157e6c46ad87eabb0189d214b13717",
+    "staged-mixed": "22fc296027b8ea32d10e2fb62ee49a959b325f4da782d9a3c04e45a28e0fb8fb",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
     "staged-share": "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083",
     "staged-use": "c4b75d9e71b5ac73522a98a728ace425b5741a810334cf48fb497f4a1b9a3b57",
@@ -88,7 +90,10 @@ def staged_native(name="staged-native"):
                    total_s=ids["total"]/HZ, setup_s=ids["setup"]/HZ, finish_s=ids["finish"]/HZ)
     arms = []
     for label, phase in zip(("init", "prefill", "step"), r["phases"], strict=True):
-        rail = phase["rail"]
+        rail = dict(phase["rail"])
+        mix = phase.get("mix")
+        if mix:
+            rail["packet_wb"] = mix["wb"]
         volume = phase["sectors"]*512
         other = phase["ticks"] - sum(rail.values())
         arms.append(dict(phase=label, wall=phase["ticks"], other=other, **rail))
@@ -100,27 +105,35 @@ def staged_native(name="staged-native"):
                  sd_command_MBps=volume*HZ/rail["sd"]/1e6,
                  pi_observed_MBps=volume*HZ/rail["pi"]/1e6)
         m.update({k+"_s":v/HZ for k,v in rail.items()})
+        if mix:
+            m.update({k:v for k,v in mix.items() if k != "wb"})
+            m["packed_media_bytes"] = mix["packets"]*28672
+            m["packed_valid_bytes"] = mix["packets"]*28416
+            m["native_media_bytes"] = volume - m["packed_media_bytes"]
+            m["shared_packet_reads_avoided"] = mix["projects"]-mix["packets"]
         metrics.update({label+"_"+k:v for k,v in m.items()})
     return dict(captures={name:c}, hz=HZ, metrics=metrics, arms=arms,
                 unknown="Other includes CPU copies, decoder and unbracketed work. "
                         "SD command completion and PI issue to observed idle are not wire clocks.")
 
 
-def compare_native():
-    direct = staged_native("staged-direct")
-    original = staged_native()
+def compare_native(whole=False):
+    direct = staged_native("staged-whole" if whole else "staged-direct")
+    original = staged_native("staged-direct" if whole else "staged-native")
     result = direct["metrics"]
     base = original["metrics"]
     if any(base[k] != result[k] for k in ("prefill_id", "step_input", "step_output")):
         raise ValueError("Native token mismatch, report each run separately")
     for name, a, b in zip(("init", "prefill", "step"), original["arms"], direct["arms"], strict=True):
         prefix = name+"_"
-        if any(base[prefix+k] != result[prefix+k]
-               for k in ("sd_bytes", "pi_bytes", "sector_excess_bytes", "transactions")):
+        fixed = ("sd_bytes", "pi_bytes", "sector_excess_bytes",
+                 "copy_bytes" if whole else "transactions")
+        if any(base[prefix+k] != result[prefix+k] for k in fixed):
             raise ValueError("Unmatched staged traffic, report each run separately")
         saved = base[prefix+"copy_bytes"] - result[prefix+"copy_bytes"]
-        if saved != result[prefix+"direct_bytes"]:
+        if saved != result[prefix+"direct_bytes"] - base[prefix+"direct_bytes"]:
             raise ValueError("Unaccounted native copies")
+        result[prefix+"transactions_removed"] = base[prefix+"transactions"]-result[prefix+"transactions"]
         result[prefix+"copy_bytes_removed"] = saved
         result[prefix+"baseline_s"] = a["wall"]/HZ
         for key in a.keys() - {"phase"}:
@@ -1038,6 +1051,9 @@ if __name__ == "__main__":
                 "staged-native": staged_native,
                 "staged-direct": lambda: staged_native("staged-direct"),
                 "staged-compare": compare_native,
+                "staged-whole": lambda: staged_native("staged-whole"),
+                "staged-cap": lambda: compare_native(whole=True),
+                "staged-mixed": lambda: staged_native("staged-mixed"),
                 "staged-gate": staged_gate,
                 "staged-share": lambda: staged_list("staged-share"),
                 "staged-use": lambda: staged_list("staged-use"),
