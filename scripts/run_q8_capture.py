@@ -726,6 +726,14 @@ def run(args, *, session, serial, revision, physical=False,
             wanted = previous.get("failed_log_zhash")
             if not wanted or previous.get("revision") != revision:
                 raise ValueError("expected the pinned rejected inventory runner")
+        elif start == "tinybrain-joint-pages-control":
+            # This exact rejected timing capture may identify the resident for idle only.
+            wanted = "4509e46120246d08dd7538f6b8f3080e52b8b1c30ca7b9f5a781fea013adf18d"
+            suffix = [b"TBJW,STATE,calls=14428,stages=11596,arms=14428,restores=14428,mode=0x5b060004,boot=0x03071240,quiesced=1,error=0",
+                      b"TBJW,END,prompt=23,steps=3,stop=1,bad=0,drain=1,release=1"]
+            failure = "ValueError: TBMT operator order or nesting"
+            if physical and previous.get("revision") != {"runner": "e90181ffda0a06fee0c942399c1ddff44b45ba0b", "transport": "e5f67c0bf0ce699098f11b851d582b138b4ff0db"}:
+                raise ValueError("unexpected failed TBJW revision")
         elif start == "tinybrain-fast-close":
             # The changed PI tuple prevented the endpoint read. Identify this
             # resident for idle restoration only. No endpoint value was observed.
