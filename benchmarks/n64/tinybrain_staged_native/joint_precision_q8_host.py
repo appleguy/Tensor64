@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
 
 from active_experts import REVISION
 from codesign.event_sim.v6_lossless import MODEL_BLOB, MODEL_BYTES, MODEL_FILE
@@ -64,10 +65,17 @@ def actions(doc):
     return "\n".join(arms)
 
 
-def bundle(doc):
+def translation_unit(defs, reader, arm_tables, entry, features=""):
     consumer = (N64/"tinybrain_staged_native/joint_guest_consumer.h").read_text()
     abi = (HERE/"joint_guest.h").read_text()
     adapter = (HERE/"joint_precision_q8_host.inc").read_text()
+    adapter = adapter.replace("/* Q8_FULL_READER */", reader)
+    return (features+'#include <stdio.h>\n'+consumer.replace('#include "joint_guest.h"',abi)
+            +native("prompts.h")+adapter.replace("/* Q8_NATIVE_DECODER */",native("tinybrain.c"))
+            .replace("/* Q8_BINDING */",defs)+native("vocab.c")+arm_tables+entry)
+
+
+def bundle(doc):
     if "windows" in doc:
         from q8_projection_binding import emit
         if (doc["schema"],doc["model"],doc["revision"],doc["image"],doc["status"])!=(
@@ -78,7 +86,6 @@ def bundle(doc):
             raise ValueError("full Q8 export has a different tensor")
         defs,data=emit(doc)
         reader=(HERE/"q8_projection_runtime.inc").read_text().replace("/* Q8_WINDOWS */",data)
-        adapter=adapter.replace("/* Q8_FULL_READER */",reader)
         arm_tables=""
         entry="""
 int main(int argc,char **argv) {
@@ -96,6 +103,7 @@ int main(int argc,char **argv) {
 """
     else:
         defs=binding(doc)
+        reader=""
         arm_tables=actions(doc)
         entry="""
 int main(int argc,char **argv) {
@@ -109,9 +117,7 @@ int main(int argc,char **argv) {
     return fclose(q8_model)!=0;
 }
 """
-    return ('#include <stdio.h>\n'+consumer.replace('#include "joint_guest.h"',abi)
-            +native("prompts.h")+adapter.replace("/* Q8_NATIVE_DECODER */",native("tinybrain.c"))
-            .replace("/* Q8_BINDING */",defs)+native("vocab.c")+arm_tables+entry)
+    return translation_unit(defs, reader, arm_tables, entry)
 
 
 FLUX = """
@@ -166,6 +172,10 @@ def main():
 
 
 if __name__=="__main__":
-    main()
+    if sys.argv[1:2] == ["session"]:
+        import q8_session
+        q8_session.main(sys.modules[__name__], sys.argv[2:])
+    else:
+        main()
 
 # Author · packed-lowering · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

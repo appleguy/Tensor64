@@ -97,6 +97,7 @@ static int q8_cb(void *opaque,const struct jg_action *action)
 }
 
 #define Q8_LENGTH(a) (sizeof(a)/sizeof((a)[0]))
+#ifndef Q8_SESSION
 /* Routine file reads need one ordinary, joined transfer at a time. */
 static const struct jg_action q8_single[]={
     {0,JG_SD_ISSUE,0,0,0}, {0,JG_SD_READY,0,0,0},
@@ -183,5 +184,7 @@ static void q8_failure(void)
            read.cursor.used==0 && read.out==out);
     puts("FAULT,retained cart,PI,landing");
 }
+
+#endif
 
 /* Author · packed-lowering · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1 */
