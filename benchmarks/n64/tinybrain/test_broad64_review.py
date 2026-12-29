@@ -134,6 +134,23 @@ class Broad64Test(unittest.TestCase):
                      adaptation=dict(raw["adaptation"], turns=2596, targets=34204, updates=325,
                                      max_reply_including_eos=24))
         check_lean(name+"-short", short, inputs)
+        late = "lean-flux-h12kv4-32768"
+        cooldown = dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear")
+        steady = dict(short["checkpoint"], step=32768, train=list(range(256)),
+                      cursor_after_32768=[7], parent_result="late")
+        cooled = dict(steady, cooldown=cooldown, parent_result="cooled")
+        for kind, recipe in (("short", short["adaptation"]), ("uniform", dict(
+                short["adaptation"], targets=119714, max_reply_including_eos=None,
+                selection="uniform-without-replacement", population=8261, short_overlap=815,
+                indices_sha256="13d963cc4e38d7406c0c1224e13d571676d81854ea36946cd7fb93df4e076d31"))):
+            sample = dict(short, adaptation=recipe)
+            for label, parent, wrong in (("", steady, cooled), ("-cool", cooled, steady)):
+                child_name = f"{late}{label}-{kind}"
+                check_lean(child_name, dict(sample, checkpoint=parent), inputs)
+                with self.assertRaises(ValueError):
+                    check_lean(child_name, dict(sample, checkpoint=wrong), inputs)
+                with self.assertRaises(ValueError):
+                    check_lean(child_name, dict(sample, checkpoint=dict(parent, parent_result="wrong")), inputs)
         with self.assertRaises(ValueError):
             check_lean(name+"-short", raw, inputs)
         with self.assertRaises(ValueError):
@@ -207,6 +224,15 @@ class Broad64Test(unittest.TestCase):
             state.update(arm=arm, pkm=arm == "on", path=arm+".pt")
             source.read_bytes.return_value = json.dumps(raw).encode()
             read_arm("haidass-32768-cool-"+arm, source, rows, inputs)
+        early = dict(state, arm="off", pkm=False, pkm_until=16384)
+        source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=early)).encode()
+        self.assertEqual(read_arm("haidass-32768-cool-early", source, rows, inputs), result)
+        with self.assertRaises(ValueError):
+            read_arm("haidass-32768-cool-off", source, rows, inputs)
+        for cutoff in (None, 32768):
+            source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(early, pkm_until=cutoff))).encode()
+            with self.assertRaises(ValueError):
+                read_arm("haidass-32768-cool-early", source, rows, inputs)
         for bad in (dict(cooldown=None), dict(step=16384), dict(cursor_after_32768=[8])):
             source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(state, **bad))).encode()
             with self.assertRaises(ValueError):

@@ -22,6 +22,8 @@ PYRA_BREAKS = (206, 682, 3511, 4834, 6899, 10426, 14142, 16142)
 T1_COMPACT = {"q6_K": "q4k-q6k", "q4_K": "q4k-q4k"}
 HAIDASS_PAIR = {"haidass-16384-off": "off", "haidass-16384-on": "on"}
 HAIDASS_COOL = {f"haidass-32768-cool-{arm}": arm for arm in ("off", "on")}
+HAIDASS_EARLY = "haidass-32768-cool-early"
+HAIDASS_COOL[HAIDASS_EARLY] = "off"
 MEMORY_CONTROLS = {f"haidass-32768-cool-{k}": k for k in ("bypass", "permuted")}
 HAIDASS_COOL.update({k: "on" for k in MEMORY_CONTROLS})
 HAIDASS_PAIR.update(HAIDASS_COOL)
@@ -44,6 +46,7 @@ LEAN_REPLY["lean-flux-h12kv4-32768-qa2"] = "lean-flux-h12kv4-32768"
 LEAN_REPLY["lean-flux-h12kv4-32768-short"] = "lean-flux-h12kv4-32768"
 LEAN_REPLY.update({name+"-short": name for name in LEAN_LONG if name.startswith("lean-flux-")})
 LEAN_REPLY.update({name+"-uniform": name for name in ("lean-flux-h12kv4-16384", "lean-flux-h12kv4-32768")})
+LEAN_REPLY.update({LEAN_COOL+"-"+kind: LEAN_COOL for kind in ("short", "uniform")})
 LEAN_ARMS.update({name: LEAN_ARMS[base] for name, base in LEAN_REPLY.items()})
 QA2 = "daed17fa507f2d51a5e22896d3a863991f2f6a45fecf63504115f0aa7c5bf4c4"
 LEAN_COMPACT = {f"{name}-{suffix}": (name, kind)
@@ -177,8 +180,7 @@ def check_lean(name, data, inputs):
     cfg = state["config"]
     variant, kind = LEAN_COMPACT.get(name, (name, None))
     base = LEAN_REPLY.get(variant, variant)
-    if variant == LEAN_COOL:
-        base = "lean-flux-h12kv4-32768"
+    if base == LEAN_COOL:
         if state.get("cooldown") != dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear"):
             raise ValueError("Expected the grouped cooldown")
     elif "cooldown" in state:
@@ -207,7 +209,7 @@ def check_lean(name, data, inputs):
             raise ValueError("Expected the matched answer-only pass")
     elif "adaptation" in data or "reply_updates" in state:
         raise ValueError("An adapted checkpoint cannot be a native control")
-    step = 32768 if base in LEAN_LATE else 16384 if base in LEAN_LONG else 4096
+    step = 32768 if base in LEAN_LATE or base == LEAN_COOL else 16384 if base in LEAN_LONG else 4096
     arm = "off" if (step, host, layout) == (16384, "flux", "haidass") else layout
     # The compact QA2 writer labels the 1135 off child by layout.
     if variant in LEAN_REPLY and base == "lean-flux-haidass-16384" and kind is not None:
@@ -277,6 +279,11 @@ def read_arm(name, source, rows, inputs):
                 raise ValueError("Wrong Haidass memory control")
             step = 32768 if name in HAIDASS_COOL else 16384
             common = {k: v for k, v in state.items() if k not in ("arm", "path", "pkm")}
+            if name == HAIDASS_EARLY:
+                if common.pop("pkm_until", None) != 16384:
+                    raise ValueError("Missing early memory cutoff")
+            elif "pkm_until" in common:
+                raise ValueError("Unexpected early memory cutoff")
             if step == 32768 and (not state.get("cursor_after_32768") or state.get("cooldown") !=
                                   dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear")):
                 raise ValueError("Missing Haidass cooldown")
