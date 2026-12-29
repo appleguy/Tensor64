@@ -354,6 +354,8 @@ class Broad64Test(unittest.TestCase):
                                       ("control", 12288, "compass", "t1.mix.control"),
                                       ("wiki8", 12288, "wiki8", "t1.mix.wiki8"),
                                       ("span2048", 12800, "compass", "t1.mix.span2048"),
+                                      ("span2048", 13312, "compass", "t1.mix.span2048"),
+                                      ("span2048", 13824, "compass", "t1.mix.span2048"),
                                       ("span128", 12800, "compass", "t1.mix.span128"),
                                       ("dose8", 12800, "wiki8", "t1.mix.dose8"),
                                       ("dose16", 12800, "wiki8+8", "t1.mix.dose16")):
