@@ -92,7 +92,7 @@ class Expert(unittest.TestCase):
                     ("seq=64,slot=0","seq=0,slot=0"),("seq=63,slot=63","seq=63,slot=0"),
                     ("j=64,lba=16229884","j=64,lba=16229772"),("head=64","head=0"),
                     ("seq=63,slot=63,raw=2147483648","seq=63,slot=63,raw=2147516416"),
-                    ("seq=64,slot=0,raw=2147647492","seq=64,slot=0,raw=2147483652"),
+                    ("seq=64,slot=0,raw=2281865220","seq=64,slot=0,raw=2147483652"),
                     ("post=0\n","post=64\n"),
                     ("drained=2147483648","drained=2147483649"),("sectors=8960","sectors=5376")):
             changed=raw.replace(a,b,1)

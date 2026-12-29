@@ -75,7 +75,7 @@ static uint32_t v8c_read(uint32_t a)
             staged[slot]=ring[pos+3];
             head++;
         }
-        return FC_ON|((head&63)<<16)|(tail&63)|(head==tail?0:FC_BUSY);
+        return FC_ON|((head&63)<<16)|(tail&63)|(head==tail?0:FC_BUSY|0x08000000u);
     }
     if (a==FC_UP-4 && !on && fault==4 && used==FC_JOBS) return 1;
     assert(a==V8C_CART-4 || a==V8C_CART+65536 || a==V8C_PAGE_B-4 ||

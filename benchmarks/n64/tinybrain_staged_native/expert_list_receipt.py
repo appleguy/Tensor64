@@ -37,13 +37,13 @@ def _roll(record, i, j, head, bands):
     elif j <= 76:
         prefix = prior+(((before >> 16)-prior)&63)
         if (not max(prior,j)<=prefix<=min(tail-1,head) or
-                before & ~0x8000 != 0x80000000 | ((prefix&63)<<16) | ((tail-1)&63)):
+                before & ~0x0f008000 != 0x80000000 | ((prefix&63)<<16) | ((tail-1)&63)):
             raise ValueError("TBW4 rolling TAIL evidence mismatch")
     elif before != bands[76]["ring"]["before"]:
         raise ValueError("TBW4 extra publication")
     cart = (0x11000800 if j&1 else 0x12000800) + ((j>>1)&1)*28672
     if (tuple(record[k] for k in ("i","j","seq","slot","post","cart")) != (i,j,j,j&63,tail&63,cart)
-            or (record["raw"] & ~0x8000) != 0x80000000 | ((head&63)<<16) | (tail&63)
+            or (record["raw"] & ~0x0f008000) != 0x80000000 | ((head&63)<<16) | (tail&63)
             or (j==79 and record["raw"] != 0x80100010)):
         raise ValueError("TBW4 descriptor or status mismatch")
 
