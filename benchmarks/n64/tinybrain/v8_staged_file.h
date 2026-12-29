@@ -1,0 +1,38 @@
+#ifndef T64_V8_STAGED_FILE_H
+#define T64_V8_STAGED_FILE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+struct v8_staged_extent {
+    uint32_t file_sector, lba, sectors;
+};
+
+struct v8_staged_file {
+    uint32_t file_bytes;
+    /* Actual file allocation in logical order, including any split runs.
+     * The table and scratch stay exclusively bound until unbind succeeds. */
+    const struct v8_staged_extent *extents;
+    size_t extent_count;
+    void *scratch;
+    uint32_t scratch_bytes, max_sectors;
+    void *context;
+    /* Stage the complete sectors into granted cart SDRAM, then return a
+     * coherent landing via payload PWD0. Zero certifies complete success.
+     * On error the backend retains custody until independently quiesced. */
+    int (*read_sectors)(void *, uint32_t lba, uint32_t sectors, void *scratch);
+    /* Optional copy-site trace. Called after each actual CPU copy. */
+    void (*copied)(void *, size_t bytes);
+};
+
+/* Single active file, matching the decoder's context-free tb_reader ABI.
+ * All entry points are called by one owner. Callback reentry is rejected. */
+int v8_staged_bind(const struct v8_staged_file *);
+int v8_staged_read_at(uint32_t offset, void *dst, size_t size);
+/* Only pass true after confirming backend handback. A failed read may have
+ * written a prefix to dst. Its contents are valid only on full success. */
+int v8_staged_unbind(bool backend_quiesced);
+
+#endif
+/* Author · codex-01a2bfbb-732b-7bc3-84a3-044559a411e2 · GPT-6.2 Sol · trial-dlq.12.45.24 */

@@ -1,0 +1,87 @@
+#include "v8_staged_file.h"
+
+#include <assert.h>
+#include <string.h>
+
+struct mock {
+    uint32_t lba[4], sectors[4];
+    unsigned calls, fail_call;
+    size_t copies;
+};
+
+static uint8_t byte_at(uint32_t lba, unsigned index)
+{
+    return (uint8_t)(lba * 13u + index * 7u);
+}
+
+static int read_sectors(void *ctx, uint32_t lba, uint32_t sectors, void *landing)
+{
+    struct mock *m = ctx;
+    assert(m->calls < 4 && sectors <= 2);
+    m->lba[m->calls] = lba;
+    m->sectors[m->calls++] = sectors;
+    if (m->calls == m->fail_call) return -1;
+    uint8_t *p = landing;
+    for (uint32_t i = 0; i < sectors * 512; ++i)
+        p[i] = byte_at(lba + i / 512, i % 512);
+    return 0;
+}
+
+static void copied(void *ctx, size_t bytes)
+{
+    ((struct mock *)ctx)->copies += bytes;
+}
+
+int main(void)
+{
+    _Alignas(16) uint8_t scratch[1024];
+    uint8_t dst[1600];
+    struct mock m = {0};
+    const struct v8_staged_extent split[] = {{0, 100, 2}, {2, 750, 3}};
+    const struct v8_staged_extent native = {0, 15668224, 467552};
+    struct v8_staged_file f = {239386336, &native, 1, scratch, sizeof(scratch),
+                               2, &m, read_sectors, copied};
+
+    assert(!v8_staged_bind(&f));
+    assert(v8_staged_bind(&f));
+    assert(!v8_staged_read_at(509, dst+1, 7));
+    assert(m.lba[0] == native.lba && m.sectors[0] == 2);
+    for (unsigned i = 0; i < 7; ++i)
+        assert(dst[i+1] == byte_at(native.lba + (509+i)/512, (509+i)%512));
+    assert(!v8_staged_read_at(f.file_bytes-1, dst+1, 1));
+    assert(m.lba[1] == native.lba + native.sectors-1 && m.sectors[1] == 1);
+    assert(dst[1] == byte_at(m.lba[1], (f.file_bytes-1)%512));
+    assert(v8_staged_read_at(f.file_bytes-1, dst, 2));
+    assert(!v8_staged_read_at(f.file_bytes, NULL, 0));
+    assert(v8_staged_read_at(0, scratch, 1));
+    assert(m.calls == 2 && m.copies == 8);
+    assert(v8_staged_unbind(false));
+    assert(!v8_staged_unbind(true));
+
+    f.extents = split;
+    f.extent_count = 2;
+    f.file_bytes = 2500;
+    m = (struct mock){0};
+    assert(!v8_staged_bind(&f));
+    memset(dst, 0xa5, sizeof(dst));
+    assert(!v8_staged_read_at(1000, dst+1, 1500));
+    assert(dst[0] == 0xa5 && dst[1501] == 0xa5 && m.copies == 1500);
+    assert(m.calls == 3 && m.lba[0] == 101 && m.lba[1] == 750 && m.lba[2] == 752);
+    for (unsigned i = 0; i < 1500; ++i) {
+        unsigned pos = 1000+i;
+        uint32_t lba = pos < 1024 ? 100 + pos/512 : 750 + (pos-1024)/512;
+        assert(dst[1+i] == byte_at(lba, pos%512));
+    }
+
+    m = (struct mock){.fail_call = 2};
+    assert(v8_staged_read_at(1000, dst+1, 1500));
+    assert(m.calls == 2 && m.copies == 24);
+    assert(v8_staged_read_at(0, dst, 1) && m.calls == 2);
+    assert(v8_staged_unbind(false));
+    assert(!v8_staged_unbind(true));
+
+    f.extent_count = 1;
+    assert(v8_staged_bind(&f));
+    return 0;
+}
+/* Author · codex-01a2bfbb-732b-7bc3-84a3-044559a411e2 · GPT-6.2 Sol · trial-dlq.12.45.24 */
