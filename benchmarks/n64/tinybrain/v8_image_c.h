@@ -2,7 +2,8 @@
 #define T64_V8_IMAGE_C_H
 /* Single owner. Use after normal status/AUX startup, without an SDK mount.
  * No other PI, cart, USB, AUX or SD access between begin and finish.
- * Supply the freshly verified native allocation to v8_staged_file separately.
+ * Supply verified allocations to v8_staged_file separately. Mixed builds
+ * define V8C_ENABLE_PACKED to admit the second, disjoint allocation.
  * Drain all consumers before finish. On return check both rc and quiesced. */
 #include <stdbool.h>
 #include <stdint.h>
@@ -17,8 +18,19 @@ enum {
     V8C_BOOT=0x03071240u, V8C_PWD0=0x000f0028u, V8C_CART=0x12000200u,
     V8C_CMD=0x1fff0000u, V8C_ARG0=0x1fff0004u, V8C_ARG1=0x1fff0008u,
     V8C_MODE=0x1fff0040u, V8C_LIST=0x1fff0050u, V8C_MAX=128,
-    V8C_FIRST=15668224u, V8C_COUNT=467552u
+    V8C_FIRST=15668224u, V8C_COUNT=467552u,
+    V8C_PACKED_FIRST=16136448u, V8C_PACKED_COUNT=480042u
 };
+
+static inline bool v8c_admitted(uint32_t lba,uint32_t sectors)
+{
+    if (!sectors || sectors>V8C_MAX) return false;
+    if (lba>=V8C_FIRST && lba-V8C_FIRST<=V8C_COUNT-sectors) return true;
+#ifdef V8C_ENABLE_PACKED
+    if (lba>=V8C_PACKED_FIRST && lba-V8C_PACKED_FIRST<=V8C_PACKED_COUNT-sectors) return true;
+#endif
+    return false;
+}
 
 struct v8_image_c {
     bool active, acquired, cart_irq, pi_irq, quiesced;
@@ -157,7 +169,7 @@ static inline int v8_image_c_read_sectors(void *ctx,uint32_t lba,uint32_t sector
 {
     struct v8_image_c *c=ctx;
     if (!c || !c->active || !c->acquired || c->failure) return -1;
-    if (!sectors || sectors>V8C_MAX || lba<V8C_FIRST || lba-V8C_FIRST>V8C_COUNT-sectors ||
+    if (!v8c_admitted(lba,sectors) ||
         !v8c_landing(ram,sectors*512u)) return v8c_fail(c,5);
     uint32_t t=v8c_clock(), bytes=sectors*512u;
     if (!v8c_command(c,'I',lba,0)) return v8c_fail(c,6);

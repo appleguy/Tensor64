@@ -90,7 +90,7 @@ static void v8c_write(uint32_t a,uint32_t v) {
             break;
         case 'I': assert(lock && !staged); sector=arg0; break;
         case 's':
-            assert(lock && arg0==V8C_CART && sector>=V8C_FIRST && sector+arg1<=V8C_FIRST+V8C_COUNT);
+            assert(lock && arg0==V8C_CART && v8c_admitted(sector,arg1));
             ++posted;
             if (fault==BAD_SD) status_error=true;
             else staged=arg1;
@@ -160,7 +160,35 @@ static void failure(unsigned which,unsigned expected) {
     int done=v8_image_c_finish(&ctx);
     assert(!expected && done && ctx.quiesced && !lock && pi_irq && cart_irq);
 }
+static void test_ranges(void) {
+    assert(!v8c_admitted(V8C_FIRST,0) && !v8c_admitted(UINT32_MAX,2));
+    assert(v8c_admitted(16135775,1) && !v8c_admitted(16135775,2));
+    assert(!v8c_admitted(16136447,2) && !v8c_admitted(16616489,2));
+    assert(!v8c_admitted(16616490,1) && !v8c_admitted(16136448,129));
+#ifdef V8C_ENABLE_PACKED
+    assert(v8c_admitted(16136448,128) && v8c_admitted(16616489,1));
+    reset_mock(NORMAL);
+    struct v8_staged_extent a={0,15668224,467552},b={0,16136448,480042};
+    struct v8_staged_file native={.file_bytes=239386336,.extents=&a,.extent_count=1,
+        .scratch=landing,.scratch_bytes=sizeof landing,.max_sectors=128,
+        .context=&ctx,.read_sectors=v8_image_c_read_sectors};
+    struct v8_staged_file packed=native;
+    packed.file_bytes=245781504;
+    packed.extents=&b;
+    assert(!v8_image_c_begin(&ctx) && !v8_staged_bind_pair(&native,&packed));
+    transfer(239386335,1);
+    assert(!v8_staged_read_packed_at(0,out,65536) && sector==16136448);
+    assert(!v8_staged_read_packed_at(245781503,out,1) && sector==16616489);
+    assert(out[0]==pattern((sector-V8C_FIRST)*512+511));
+    transfer(0,1024);
+    assert(consumed==4 && posted==4 && ctx.calls==4);
+    assert(!v8_image_c_finish(&ctx) && ctx.quiesced && !v8_staged_unbind(ctx.quiesced));
+#else
+    assert(!v8c_admitted(16136448,1) && !v8c_admitted(16616489,1));
+#endif
+}
 int main(void) {
+    test_ranges();
     test_read();
     for (unsigned i=0;i<4;i++) {
         reset_mock(NORMAL);
