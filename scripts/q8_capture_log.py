@@ -97,6 +97,7 @@ CHECKPOINTS = {
 }
 
 TERMINALS = {
+    "tinybrain-sd-probe": "TBZP,END,rate=1,mask=255,drain=1,release=1",
     "tinybrain-affine-usb": AFFINE_USB_END,
     "tinybrain-packed-timed": "TBPT,END,cases=18,runs=5,bad=0,drain=1",
     "tinybrain-packed-overlap": "TBPO,END,cases=18,runs=4,bad=0,drain=1",
@@ -420,8 +421,10 @@ JOINT_DECISION_LANDINGS = {
     "tinybrain-joint-decision-single": 1,
     "tinybrain-joint-decision-two": 2,
 }
-JOINT_FRESH_AUX_TAGS = (JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
+JOINT_STAGE_AUX_TAGS = (JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
                         | dict.fromkeys(JOINT_DECISION_LANDINGS, "TBDL"))
+SD_PROBE_TAGS = {"tinybrain-sd-probe": "TBZP"}
+JOINT_FRESH_AUX_TAGS = JOINT_STAGE_AUX_TAGS | SD_PROBE_TAGS
 
 EXPERT_PI_TAGS = {
     "tinybrain-expert-pi-active": "TBXE",
@@ -487,7 +490,7 @@ STAGED_SERIES_TAGS = {
     **{fixture: tag for fixture, (tag, _) in JOINT_ADDRESS_CLOCK.items()},
     **JOINT_RING_TAGS,
     **JOINT_RING_PI_TAGS,
-    **JOINT_FRESH_AUX_TAGS,
+    **JOINT_STAGE_AUX_TAGS,
     **EXPERT_PI_TAGS,
     **JOINT_CACHE_TAGS,
     **JOINT_PAGES_TAGS,
@@ -718,11 +721,15 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         raise ValueError("incomplete final line")
     lines = text.splitlines()
     relevant_prefixes = (
-        PREFIXES + ("TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,", "TBLW,", "TBLP,",
+        PREFIXES + ("TBZP,", "TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,", "TBLW,", "TBLP,",
                     "TBW4,", "TBLQ,", "TBLU,", "TBLV,", "TBNV,", "TBND,", "TBMG,", "TBMD,", "TBMT,", "TBMH,", "TBMA,", "TBJR,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,")
         + tuple(tag + "," for tag in STAGED_SERIES_TAGS.values())
     )
     relevant = [line for line in lines if line.startswith(relevant_prefixes)]
+    if fixture in SD_PROBE_TAGS:
+        validate = _validator("tinybrain_sd_probe_log",
+                              "tinybrain_staged_native/sd_probe_receipt.py")
+        return validate(relevant, physical=physical)
     if fixture in JOINT_DECISION_LANDINGS:
         validate = _validator("tinybrain_joint_decision_log",
                               "tinybrain_staged_native/joint_decision_receipt.py")
