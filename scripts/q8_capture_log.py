@@ -416,7 +416,12 @@ JOINT_MIXED_ISSUE_TAGS = {
 }
 
 JOINT_SESSION_TAGS = {"tinybrain-joint-session": "TBML"}
-JOINT_FRESH_AUX_TAGS = JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
+JOINT_DECISION_LANDINGS = {
+    "tinybrain-joint-decision-single": 1,
+    "tinybrain-joint-decision-two": 2,
+}
+JOINT_FRESH_AUX_TAGS = (JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
+                        | dict.fromkeys(JOINT_DECISION_LANDINGS, "TBDL"))
 
 EXPERT_PI_TAGS = {
     "tinybrain-expert-pi-active": "TBXE",
@@ -699,7 +704,8 @@ def _validator(module_name, source, entry="validate"):
     return validator
 
 
-def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, physical=True):
+def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, physical=True,
+           rom_zhash=None):
     """Check an entire text trace. A terminal alone is insufficient."""
     if diagnose_splits and fixture not in ("reduce", "padded", "break"):
         raise ValueError("split diagnosis requires the reducer fixture")
@@ -717,6 +723,11 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         + tuple(tag + "," for tag in STAGED_SERIES_TAGS.values())
     )
     relevant = [line for line in lines if line.startswith(relevant_prefixes)]
+    if fixture in JOINT_DECISION_LANDINGS:
+        validate = _validator("tinybrain_joint_decision_log",
+                              "tinybrain_staged_native/joint_decision_receipt.py")
+        return validate(relevant, physical=physical,
+                        landings=JOINT_DECISION_LANDINGS[fixture], rom_zhash=rom_zhash)
     if fixture in JOINT_SESSION_TAGS:
         validate = _validator("tinybrain_joint_session_log",
                               "tinybrain_staged_native/joint_session_receipt.py")
