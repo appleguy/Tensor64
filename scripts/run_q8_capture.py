@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-pi-packed": (262144, "9a4733e9b982d3a5067584e719aec49b5c5018a896982b6b32f7ba614a090209"),
     "tinybrain-pi-tight": (262144, "f36f7dcd2b17f6829513829252bb68d4b3e6d3b553f6c156b0ab63f413ae50ca"),
     "tinybrain-affine-usb": (311296, "08958fabd2f4ccf525c1fb087d061574302beefe636686e44805755cb51ae8b5"),
     "tinybrain-token-trace": (409600, "e9ee109b17dd79568aa3bf23b23f8631be26263ded7e2ca01eb3a73ccbcb7cdb"),
@@ -395,7 +396,7 @@ class Wire:
                                    b"T64INV,END,", b"T64INV,FAIL,", b"TBA,END,", b"TBA,FAIL,",
                                    b"TBAF,END,", b"TBAF,FAIL,", b"TBAQ,END,", b"TBAQ,FAIL,",
                                    b"TBAO,END,", b"TBAO,FAIL,", b"TBAZ,END,", b"TBAZ,FAIL,",
-                                   b"TBTR,END,", b"TBTR,FAIL,", b"TBTP,END,", b"TBTP,FAIL,", b"V6GP,END,", b"V6GP,FAIL,", b"V6OP,END,", b"V6OP,FAIL,", b"V6PT,END,", b"V6PT,FAIL,",
+                                   b"TBTR,END,", b"TBTR,FAIL,", b"TBTP,END,", b"TBTP,FAIL,", b"V6GP,END,", b"V6GP,FAIL,", b"V6OP,END,", b"V6OP,FAIL,", b"V6PT,END,", b"V6PT,FAIL,", b"V6PK,END,", b"V6PK,FAIL,",
                                    b"T64STG,END,", b"T64STG,FAIL,",
                                    b"T64STF,END,", b"T64STF,FAIL,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",
@@ -507,7 +508,7 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
     resume = "staged_receipt" in receipt or "silent_boot_receipt" in receipt
     if resume and (target != start or resident != image):
         raise ValueError("previously staged ROM readback mismatch")
-    if target in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight"):
+    if target in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed"):
         checkpoint("overlap_config")
         receipt["overlap_config"] = overlap_admission(wire)
     receipt["sram_before"] = wire.state()
@@ -851,7 +852,7 @@ def run(args, *, session, serial, revision, physical=False,
         if key in receipt and receipt[key] != value:
             raise ValueError(f"operator pin conflicts with preceding receipt: {key}")
         receipt[key] = value
-    if physical and any(name in (start, target) for name in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight")):
+    if physical and any(name in (start, target) for name in ("tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed")):
         overlap_operator()
     image = load_image(target, args.rom)
     receipt.update(start=start, start_zhash=IMAGES[start][1], rom_zhash=IMAGES[target][1],
