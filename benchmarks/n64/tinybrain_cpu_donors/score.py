@@ -48,6 +48,8 @@ ROMS = {
     "joint-b10-fixed": "fe90f27d30923604b22c179f117e251b61191ec1877621208e7e92b3e2268971",
     "joint-b10-early": "d80cc60f5809d1b79b85321333e8d55fa2c0064d2cb978514ab12a13448a3091",
     "joint-b10-moved": "72fc806755f6cabce0a5fa760469f014de18c98719edd9704cf248fd8a1176d7",
+    "pages-control": "c8c98700784b45ac92746f9704e3b4066ead44c51a585aa664f97497b82139a5",
+    "pages-overlap": "eef29f25974c4e5016606b31c8f5cd86e559776d67d0840dfe132197db883c68",
     "joint-attention-active": "d4295ae9f026bbd1e8839e9791a862b3bbb423eb67a1127c294f1062216712fa",
     "joint-attention-serial": "d34e990561c411dfdfced11700931f862dcb2c219196e85618b970feb3b465f6",
     "compiled-resident": "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc",
@@ -420,6 +422,27 @@ def compare_joint_attention():
         for key in ("prefill_s", "decode_mean_s", "decode_total_s", "total_s")
         if key in serial["metrics"] and key in active["metrics"]
     } if pair["matched"] else {}
+    return pair
+
+
+def compare_joint_pages():
+    control = staged_three("pages-control", date="20261229")
+    early = staged_three("pages-overlap", date="20261229")
+    pair = compare_resident_scores(control, early, "early", mode_status_mask=0x1f)
+    a, b = scored_result(control), scored_result(early)
+    for row, old, new in zip(pair["phases"][1:], a["phases"][1:], b["phases"][1:]):
+        serial, overlap = old["pages"], new["pages"]
+        if (serial["a"], serial["b"], serial["after"]) != (
+                overlap["a"], overlap["b"], overlap["before"]):
+            row["mismatches"].append("page sequence counts")
+            pair["matched"] = False
+        row.update(control_pages=serial, early_pages=overlap)
+    if pair["matched"]:
+        pair["deltas"] = {
+            key: early["metrics"][key] - control["metrics"][key]
+            for key in ("prefill_s", "decode_mean_s", "decode_total_s", "total_s")
+            if key in control["metrics"] and key in early["metrics"]
+        }
     return pair
 
 
@@ -1394,6 +1417,7 @@ if __name__ == "__main__":
                 "joint-carry": compare_carry,
                 "joint-fill": compare_joint_fill,
                 "joint-attention": compare_joint_attention,
+                "joint-pages": compare_joint_pages,
                 "joint-b10": compare_joint_b10,
                 "joint-b10-moved": lambda: compare_resident(
                     "joint-b10-moved", "moved", reference="joint-b10-fixed", date="20261229"),
