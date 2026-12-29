@@ -419,6 +419,11 @@ DOWN_PAGES_TAGS = {
     "tinybrain-down-pages-early": "TBDE",
 }
 
+SCALE_CACHE_TAGS = {
+    "tinybrain-down-cache-whole": "TBZI",
+    "tinybrain-down-cache-scale": "TBZT",
+}
+
 JOINT_STRIP_TAGS = {
     "tinybrain-strip-stock": "TB4C",
     "tinybrain-strip-strip": "TB4S",
@@ -443,6 +448,7 @@ STAGED_SERIES_TAGS = {
     **JOINT_CACHE_TAGS,
     **JOINT_PAGES_TAGS,
     **DOWN_PAGES_TAGS,
+    **SCALE_CACHE_TAGS,
     **JOINT_STRIP_TAGS,
     "tinybrain-joint-trace": "TBJT",
     "tinybrain-ahead-active": "TBAH",
@@ -767,7 +773,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         joint_fill = joint_b10 or fixture in JOINT_FILL_TAGS
         joint_carry = joint_fill or fixture == "tinybrain-joint-carry"
         joint_strip = fixture in JOINT_STRIP_TAGS
-        down_pages = joint_strip or fixture in DOWN_PAGES_TAGS
+        scale_cache = fixture in SCALE_CACHE_TAGS
+        down_pages = joint_strip or scale_cache or fixture in DOWN_PAGES_TAGS
         joint_pages = down_pages or fixture in JOINT_PAGES_TAGS
         joint_trace = fixture == "tinybrain-joint-trace"
         joint_cache = fixture in JOINT_CACHE_TAGS
@@ -822,6 +829,14 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
                 if down_pages:
                     validate = _validator("tinybrain_down_pages_log",
                                           "tinybrain_staged_native/down_pages_receipt.py")
+                    if scale_cache:
+                        _validator("tinybrain_joint_cache_log",
+                                   "tinybrain_staged_native/joint_cache_receipt.py")
+                        _validator("tinybrain_down_cache_log",
+                                   "tinybrain_staged_native/down_cache_receipt.py")
+                        validate = _validator("tinybrain_scale_cache_log",
+                                              "tinybrain_staged_native/scale_cache_receipt.py")
+                        return validate(relevant, physical=physical, scale=SCALE_CACHE_TAGS[fixture] == "TBZT")
                     if joint_strip:
                         validate = _validator("tinybrain_joint_strip_log",
                                               "tinybrain_staged_native/joint_strip_receipt.py")
