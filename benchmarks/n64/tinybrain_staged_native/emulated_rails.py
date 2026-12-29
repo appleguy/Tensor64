@@ -105,14 +105,18 @@ def trajectory(log):
 
 
 def check(trace, capture, bundle=DEFAULT):
+    return check_capture(trace, json.loads((capture / 'capture.json').read_text()),
+                         (capture / 'usb.log').read_text(), bundle)
+
+
+def check_capture(trace, metadata, raw, bundle=DEFAULT):
+    """The hardware fixture comes from the capture, separately from the plan."""
     options(bundle)
     doc = json.loads(bundle.read_text())
     rom = doc['reference_rom']
-    if ((trace / 'join.out').read_text().split()[0] != rom or
-            json.loads((capture / 'capture.json').read_text())['rom_zhash'] != rom):
+    if (trace / 'join.out').read_text().split()[0] != rom or metadata['rom_zhash'] != rom:
         raise ValueError('different ROMs')
-    raw = (capture / 'usb.log').read_text()
-    result = validate(raw, rom_zhash=rom)
+    result = validate(raw, rom_zhash=rom, fixture=metadata.get('target'))
     if trajectory(raw) != trajectory((trace / 'join.log').read_text()):
         raise ValueError('trajectory or slot mismatch')
     def read(name):
