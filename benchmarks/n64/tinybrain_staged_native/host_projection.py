@@ -69,6 +69,8 @@ def main(name):
         flags.append("-DALL_ROLES")
     if name=="three":
         flags.append("-DTHREE_STEPS")
+    if name=="boundary":
+        flags.append("-DCHECK_BOUNDARY")
     for unit in [build.CORE/(s+".c") for s in ("tinybrain","v8_live_bind","v8_executor",
                     "v8x_trace","v8_staged_file","vocab")]+[N64/"tinybrain_packed_kernels/packed_kernels.c"]:
         text=build.source(unit)
@@ -87,11 +89,12 @@ def main(name):
         objs.append(obj)
     flux("env","TMPDIR="+WORK,"gcc",*objs,"-lm","-o",name)
     flux("env","PYTHONPATH=/home/tech/llama.cpp/gguf-py",PY,"-B","-",name,data=reader())
+    flux("rm","--",name,*objs)
 
 
 if __name__=="__main__":
-    if sys.argv[1] not in ("head","all","three"):
-        raise SystemExit("head|all|three")
+    if sys.argv[1] not in ("head","all","three","boundary"):
+        raise SystemExit("head|all|three|boundary")
     main(sys.argv[1])
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.24

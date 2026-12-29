@@ -56,6 +56,25 @@ int main(void)
     assert(!tb_packed_executor_configure(order.band,NULL));
     assert(!tb_init(v8_staged_read_at));
     tb_reset();
+#ifdef CHECK_BOUNDARY
+    /* No final Q/O for a K/V-only position or for the first full tile.
+     * Compare the same input at two different chunk boundaries. */
+    int seq[33];
+    for (int i=0;i<33;i++) seq[i]=prompt[i%23];
+    assert(!tb_prefill(seq[0]));
+    assert(measured.attn==11*32+8 && measured.attn_jobs==11*32+8);
+    int split=tb_prompt_step(seq+1,32);
+    assert(split>=0);
+    tb_reset();
+    measured=(struct projection_stats){0};
+    int joined=tb_prompt_step(seq,33);
+    assert(joined==split && measured.attn==11*32+8+384);
+    assert(measured.attn_jobs==32*(11*32+8)+384);
+    assert(!v8_staged_unbind(true));
+    fclose(image);
+    fprintf(stderr,"HOST,split=%d,joined=%d,kv_only=ok,tile_boundary=ok\n",split,joined);
+    return 0;
+#endif
     int got=tb_prompt_step(prompt,23);
     if (got<0) { fprintf(stderr,"prefill: %s\n",tb_error()); return 1; }
     unsigned steps=0;
