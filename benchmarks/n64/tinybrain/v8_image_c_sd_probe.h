@@ -33,17 +33,18 @@ static inline void v8s_check(struct v8_image_c *c)
 
 /* No cart PIO while PWD0 is enabled. Only an acknowledged, error-free
  * descriptor can reach this path. Count observations separately from SD. */
-static inline void v8s_transfer(struct v8_image_c *c,void *dst,struct v8s_result *r)
+static inline void v8s_read_page(struct v8_image_c *c,void *dst,struct v8s_result *r,
+                                 uint32_t source,uint32_t bytes)
 {
     uint32_t t=v8c_clock();
-    data_cache_hit_writeback_invalidate(dst,V8S_BYTES);
+    data_cache_hit_writeback_invalidate(dst,bytes);
     uint32_t clean=v8c_clock();
     ++c->armed;
     v8c_tune(V8C_PWD0);
     if (v8c_tuple()!=V8C_PWD0) v8c_retain(c,271);
     v8c_idle(c);
     uint32_t issued=v8c_clock();
-    dma_read_raw_async(dst,V8C_CART,V8S_BYTES);
+    dma_read_raw_async(dst,source,bytes);
     c->first_pi=*PI_STATUS;
     if ((c->first_pi&5u)!=1u) v8c_retain(c,271);
     v8c_idle(c);
@@ -58,7 +59,7 @@ static inline void v8s_transfer(struct v8_image_c *c,void *dst,struct v8s_result
     v8s_check(c);
     ++c->restored;
     ++c->calls;
-    c->sectors+=V8C_MAX;
+    c->sectors+=bytes/512u;
     c->cache_ticks+=clean-t;
     c->arm_ticks+=issued-clean;
     c->pi_ticks+=idle-issued;
@@ -119,7 +120,7 @@ static inline int v8s_pass(struct v8_image_c *c,uint32_t lba,unsigned rate,unsig
         if (!result) {
             ++c->stages;
             v8s_check(c);
-            v8s_transfer(c,dst,r);
+            v8s_read_page(c,dst,r,V8C_CART,V8S_BYTES);
             ++r->compared;
             for (unsigned j=0;j<V8S_BYTES;j++)
                 r->mismatch_bytes+=dst[j]!=ref[i*V8S_BYTES+j];

@@ -9,14 +9,14 @@ NAME = "tinybrain_sd_probe"
 OUT = "/Volumes/NVM/T64-build/tinybrain-sd-probe-20261229"
 
 
-def link():
+def link(unit="sd_probe.c", title="TinyBrain SD Probe"):
     build.REF = build.CONTROLLER = PIN
     build.remote("mkdir", "-p", OUT+"/build", directory=str(Path(OUT).parent))
     build.remote("test", "!", "-e", NAME+".z64", directory=OUT)
     rules = subprocess.check_output(
         ["git","show",PIN+":benchmarks/n64/tinybrain_answer/Makefile"],
-        cwd=build.N64, text=True).replace("tinybrain_answer", NAME).replace("TinyBrain Native Answer","TinyBrain SD Probe")
-    units = {"probe": build.HERE/"sd_probe.c", "status": build.N64/"common/t64_status.c",
+        cwd=build.N64, text=True).replace("tinybrain_answer", NAME).replace("TinyBrain Native Answer",title)
+    units = {"probe": build.HERE/unit, "status": build.N64/"common/t64_status.c",
              "sc64aux": build.N64/"sc64aux.c", "crash_recovery": build.N64/"crash_recovery.c"}
     objects = " ".join("build/"+name+".o" for name in units)
     rules = rules[:rules.index("OBJECTS =")] + f"""
