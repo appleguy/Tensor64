@@ -1,4 +1,9 @@
-"""Compile a kernel-only Q4S / scheduled / prepared-return comparison in memory."""
+"""Compile a kernel-only Q4S / scheduled / prepared-return comparison in memory.
+
+Use a fresh TB_PK_Q4R_BUILD directory for host, production and build.
+The default directory is the offline reference for linked and ares.
+"""
+import os
 import sys
 
 import run_q4_strip as qs
@@ -13,7 +18,8 @@ finally:
     sys.path[:] = _path
 
 base, HERE, edit = qs.base, qs.HERE, qs.edit
-base.BUILD = "/Volumes/NVM/T64-build/tinybrain-packed-q4-ready-paired-20261229"
+base.BUILD = os.environ.get("TB_PK_Q4R_BUILD",
+    "/Volumes/NVM/T64-build/tinybrain-packed-q4-ready-paired-20261229")
 qs.runner.RULES += "".join(qs.runner.attention.RULES.replace("attention", a)
                            for a in ("q4d", "q4r"))
 
@@ -71,6 +77,7 @@ def build(mode):
     if mode not in ("host","build","rsp","production"):
         raise ValueError(mode)
     base.mac("/Volumes/NVM/T64-build","mkdir","-p",base.BUILD+"/obj")
+    base.mac(base.BUILD,"test","!","-e",base.ROM)
     k=base.source(HERE/"q4_ready.c")
     if mode=="host":
         return base.make("host","#define TB_PK_HOST_TEST\n#define reduce reduce_kernel\n"+
