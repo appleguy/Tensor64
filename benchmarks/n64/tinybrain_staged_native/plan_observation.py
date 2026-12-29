@@ -1,13 +1,14 @@
 """Join post-handback counters with the live fill masks and selected program."""
 import re
 
+BOTH_ROM = "9c41b9073ac2ce82e16a4ee58ae33d5d88cd840b7b2227405688a360f73b695d"
 SD_ROM = "d769498105fce7fb7e1ade12ddc72a62dda7afc75f694088b68d5d071238fc9a"
 QI_ROM = "021d64243db437e1750df9f906bc6c27c8121139664a8372709038c094fc63ea"
 LOOKAHEAD_ROM = "1453bdca92785bbeabbcf834b4bcd3659551737d769d2e21b7c7f66819be33cb"
 OBSERVED_ROM = "b77c539bb27c010a0fdd49b6e049828844de568aae1376f609a27875e3389c7b"
 
 
-ROLLING_EARLY = {OBSERVED_ROM: False, LOOKAHEAD_ROM: True, QI_ROM: True, SD_ROM: True}
+ROLLING_EARLY = {OBSERVED_ROM: False, LOOKAHEAD_ROM: True, QI_ROM: True, SD_ROM: True, BOTH_ROM: True}
 
 
 def _parse(line, kind, fields):

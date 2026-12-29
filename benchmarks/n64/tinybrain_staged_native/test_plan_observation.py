@@ -52,7 +52,7 @@ class Observation(unittest.TestCase):
         active = "\n".join(rows) + "\n"
         result = observe.validate(active, rom_zhash=observe.LOOKAHEAD_ROM)
         self.assertEqual(result["phases"][1]["rpi"]["early"], 26 * 118)
-        for pin in (observe.QI_ROM, observe.SD_ROM):
+        for pin in (observe.QI_ROM, observe.SD_ROM, observe.BOTH_ROM):
             with self.subTest(pin=pin):
                 self.assertEqual(observe.validate(active, rom_zhash=pin), dict(result, rom_zhash=pin))
                 with self.assertRaises(ValueError):
