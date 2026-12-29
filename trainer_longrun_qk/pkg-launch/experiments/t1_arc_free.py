@@ -84,6 +84,7 @@ def main():
     study.add_argument("--everyday", type=Path, help="Pinned common Everyday96 scorer")
     study.add_argument("--fit", choices=["short", "full"])
     study.add_argument("--child", type=Path)
+    cli.add_argument("--adapted", type=Path, help="T1 reply checkpoint for Everyday")
     cli.add_argument("--qa", type=Path)
     cli.add_argument("--trainer", type=Path)
     for key in ("codec", "ggml", "broad", "base"):
@@ -96,7 +97,9 @@ def main():
     args = cli.parse_args()
     if args.compact and None in (args.codec, args.ggml, args.broad, args.base):
         cli.error("--compact requires --codec, --ggml, --broad and --base")
-    if (args.fit or args.child) and args.step != 6144:
+    if args.adapted and not args.everyday:
+        cli.error("--adapted requires --everyday")
+    if (args.fit or args.child or args.adapted) and args.step != 6144:
         cli.error("Reply comparison uses the 6144 parent")
     if args.fit and not (args.qa and args.trainer):
         cli.error("--fit requires --qa and --trainer")
@@ -212,6 +215,8 @@ def evaluate(args, state, model, tok, native, device):
                   engine=ENGINE, native=NATIVE, tokenizer=PYRA, context=128,
                   precision="BF16 autocast", batch=16)
     if args.everyday:
+        if args.adapted:
+            load_child(args, state, lm, report, args.adapted)
         everyday(args, lm, report)
         return
     rows = json.loads(checked(args.panel, PANEL))
@@ -239,17 +244,14 @@ def evaluate(args, state, model, tok, native, device):
     write_report(args.output, dict(report, **free(lm, rows, prompts, ids)))
 
 
-def child_eval(args, state, report, lm, rows, prompts, ids, tok):
-    base = source(args.base, "broad64", "274a763b650d46c50762f13b03b5cd6421bc716a6d3e3ce47856be0ea493b9d5")
-    original = json.loads(checked(args.broad, CONTROL[args.step]))
-    assert original["checkpoint"] == base.checkpoint_identity(state)
-    child = torch.load(args.child, map_location="cpu", mmap=True, weights_only=True)
+def load_child(args, state, lm, report, path):
+    child = torch.load(path, map_location="cpu", mmap=True, weights_only=True)
     recipe = child["adaptation"]
     arm = recipe["arm"]
     assert child["parent"] == dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
                                    engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
     assert recipe["stream"] == QA2 and recipe["trainer"] == TRAINER
-    assert args.child.parent.name == f"t1-6144-{arm}-20261228"
+    assert path.parent.name == f"t1-6144-{arm}-20261228"
     assert (recipe["turns"], recipe["targets"], recipe["updates"]) == {
         "short": (2596, 34204, 325), "full": (8261, 379141, 1033)}[arm]
     opt = child["optimizer"]["state"]
@@ -257,6 +259,15 @@ def child_eval(args, state, report, lm, rows, prompts, ids, tok):
     assert all(int(v["step"]) == recipe["updates"] for v in opt.values())
     lm.model.load_state_dict(child["model"], strict=True)
     assert lm.model.lm_head.weight is lm.model.model.embed_tokens.weight
+    report.update(parent_step=args.step, step=recipe["updates"], adaptation=recipe, child=str(path))
+    return recipe
+
+
+def child_eval(args, state, report, lm, rows, prompts, ids, tok):
+    base = source(args.base, "broad64", "274a763b650d46c50762f13b03b5cd6421bc716a6d3e3ce47856be0ea493b9d5")
+    original = json.loads(checked(args.broad, CONTROL[args.step]))
+    assert original["checkpoint"] == base.checkpoint_identity(state)
+    recipe = load_child(args, state, lm, report, args.child)
     if args.preflight:
         return
 
@@ -276,7 +287,6 @@ def child_eval(args, state, report, lm, rows, prompts, ids, tok):
     result = free(lm, rows, prompts, ids)
     result["counts"]["broad_caps"] = sum(r["end"] == "cap" for r in records)
     result["counts"]["broad_generated"] = sum(len(r["ids"]) for r in records)
-    report.update(parent_step=args.step, step=recipe["updates"], adaptation=recipe, child=str(args.child))
     write_report(args.output, dict(report, **result))
 
 
