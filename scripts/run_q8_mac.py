@@ -154,6 +154,12 @@ def remote_command(args):
 def main(args):
     if not args or args[0] not in ("replay", "capture", "restore", "cold-restore"):
         raise SystemExit("expected replay, capture, restore, or cold-restore")
+    if args[0] == "capture" and len(args) > 1 and args[1] in {
+        "tinybrain-packed-rate", "tinybrain-sync-profile",
+        "tinybrain-packed-expert", "tinybrain-packed-expert-half",
+        "tinybrain-packed-expert-cache", "tinybrain-packed-expert-half-cache",
+    }:
+        raise SystemExit("capture refused: fixture uses PWD4; project requires PWD0")
     if args[0] == "replay" and "-" in args:
         raise SystemExit("provide a log path on the Mac Pro")
     pin = os.environ.get("T64_Q8_REVISION")
