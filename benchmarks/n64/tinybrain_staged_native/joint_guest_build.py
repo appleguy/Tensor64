@@ -102,6 +102,7 @@ def options(parser):
     parser.add_argument("--carry-actions", type=Path)
     parser.add_argument("--fill-mode", choices=("serial","early"))
     parser.add_argument("--fill-schedule", type=Path)
+    parser.add_argument("--b10-arm", choices=("fixed","early"))
 
 
 def main():
@@ -149,6 +150,16 @@ def main():
             def adapt(unit, data):
                 emitted = base_fill(unit, data)
                 return apply_fill(emitted, schedule, args.fill_mode) if unit.name == "native.c" else emitted
+        if args.b10_arm:
+            if args.fill_mode!="early":
+                parser.error("both b10 arms require the same early fill schedule")
+            import joint_prompt_v8 as prompt
+            prompt.check_selector(args.carry_policy, args.b10_arm)
+            base_prompt = adapt
+            def adapt(unit, data):
+                emitted = base_prompt(unit, data)
+                return prompt.apply(emitted, prompt.B10, args.b10_arm) if unit.name=="native.c" else emitted
+            target = prompt.TARGET
         build.MAC, build.NAME = str(args.output), target
         build.build(mixed=True, adapt=adapt)
         if args.homes:
