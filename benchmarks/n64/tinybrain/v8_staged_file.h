@@ -26,9 +26,22 @@ struct v8_staged_file {
     void (*copied)(void *, size_t bytes);
 };
 
+struct v8_staged_grant {
+    void *base;
+    size_t bytes;
+    /* Successful direct chunks, after the backend certifies coherence. */
+    void (*direct_ready)(void *context, void *dst, size_t bytes);
+};
+
 /* Single active file, matching the decoder's context-free tb_reader ABI.
  * All entry points are called by one owner. Callback reentry is rejected. */
 int v8_staged_bind(const struct v8_staged_file *);
+/* Whole-request direct PI requires an explicit exclusive range of KSEG0
+ * cache lines on target. No other consumer may access the destination
+ * during the callback. Keep the range reserved through its last use and,
+ * on error, until backend handback. The grant is copied at bind time. */
+int v8_staged_bind_direct(const struct v8_staged_file *,
+                          const struct v8_staged_grant *);
 int v8_staged_read_at(uint32_t offset, void *dst, size_t size);
 /* Only pass true after confirming backend handback. A failed read may have
  * written a prefix to dst. Its contents are valid only on full success. */

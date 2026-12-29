@@ -7,6 +7,8 @@ struct mock {
     uint32_t lba[4], sectors[4];
     unsigned calls, fail_call;
     size_t copies;
+    size_t direct_bytes;
+    void *last_landing;
 };
 
 static uint8_t byte_at(uint32_t lba, unsigned index)
@@ -19,6 +21,7 @@ static int read_sectors(void *ctx, uint32_t lba, uint32_t sectors, void *landing
     struct mock *m = ctx;
     assert(m->calls < 4 && sectors <= 2);
     m->lba[m->calls] = lba;
+    m->last_landing = landing;
     m->sectors[m->calls++] = sectors;
     if (m->calls == m->fail_call) return -1;
     uint8_t *p = landing;
@@ -30,6 +33,13 @@ static int read_sectors(void *ctx, uint32_t lba, uint32_t sectors, void *landing
 static void copied(void *ctx, size_t bytes)
 {
     ((struct mock *)ctx)->copies += bytes;
+}
+
+static void direct_ready(void *ctx, void *dst, size_t bytes)
+{
+    struct mock *m = ctx;
+    assert(dst == m->last_landing);
+    m->direct_bytes += bytes;
 }
 
 int main(void)
@@ -82,6 +92,26 @@ int main(void)
 
     f.extent_count = 1;
     assert(v8_staged_bind(&f));
+
+    _Alignas(16) uint8_t granted[1536];
+    const struct v8_staged_grant grant = {granted, sizeof granted, direct_ready};
+    const struct v8_staged_grant bad_grant = {scratch, sizeof scratch, direct_ready};
+    f.extent_count = 2;
+    m = (struct mock){0};
+    assert(v8_staged_bind_direct(&f,&bad_grant));
+    assert(!v8_staged_bind_direct(&f,&grant));
+    assert(!v8_staged_read_at(512,granted,1536));
+    assert(m.calls==2 && m.direct_bytes==1536 && m.copies==0);
+    assert(m.last_landing==granted+512 && m.lba[1]==750);
+    assert(granted[0]==byte_at(101,0) && granted[512]==byte_at(750,0));
+    assert(!v8_staged_read_at(512,granted+1,511));
+    assert(m.calls==3 && m.direct_bytes==1536 && m.copies==511);
+    assert(m.last_landing==scratch);
+    m.fail_call=4;
+    assert(v8_staged_read_at(512,granted,512));
+    assert(m.last_landing==granted && m.direct_bytes==1536);
+    assert(v8_staged_unbind(false));
+    assert(!v8_staged_unbind(true));
     return 0;
 }
 /* Author · codex-01a2bfbb-732b-7bc3-84a3-044559a411e2 · GPT-6.2 Sol · trial-dlq.12.45.24 */
