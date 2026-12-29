@@ -401,9 +401,15 @@ JOINT_ADDRESS_CLOCK = {
     "tinybrain-joint-address-clock-selected": ("TBX1", "tbx129"),
 }
 
+ROLLING_CACHE_TAGS = {
+    "tinybrain-rolling-range": "TBKR",
+    "tinybrain-rolling-scale": "TBKS",
+}
+
 JOINT_RING_TAGS = {
     "tinybrain-joint-ring-serial": "TBRE",
     "tinybrain-joint-ring-rolling": "TBRW",
+    **ROLLING_CACHE_TAGS,
 }
 
 JOINT_RING_PI_TAGS = {
@@ -892,6 +898,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             validate = _validator("tinybrain_joint_attention_log",
                                   "tinybrain_staged_native/joint_attention_receipt.py")
             if joint_ring:
+                if fixture in ROLLING_CACHE_TAGS:
+                    validate = _validator("tinybrain_rolling_cache_log",
+                                          "tinybrain_staged_native/rolling_cache_receipt.py")
+                    return validate(relevant, physical=physical, scale=ROLLING_CACHE_TAGS[fixture] == "TBKS")
                 if joint_mixed_issue:
                     _validator("tinybrain_joint_ring_log", "tinybrain_staged_native/joint_ring_receipt.py")
                     validate = _validator("tinybrain_joint_mixed_issue_log",
