@@ -393,6 +393,11 @@ JOINT_ATTENTION_TAGS = {
     "tinybrain-joint-attention-serial": "TBJQ",
 }
 
+JOINT_PAGES_TAGS = {
+    "tinybrain-joint-pages-control": "TBJW",
+    "tinybrain-joint-pages-early": "TBJY",
+}
+
 STAGED_SERIES_TAGS = {
     "tinybrain-staged-three": "TBM3",
     "tinybrain-staged-resident": "TBRH",
@@ -408,6 +413,7 @@ STAGED_SERIES_TAGS = {
     **JOINT_FILL_TAGS,
     **JOINT_B10_TAGS,
     **JOINT_ATTENTION_TAGS,
+    **JOINT_PAGES_TAGS,
     "tinybrain-ahead-active": "TBAH",
     "tinybrain-ahead-serial": "TBAS",
     **DOWN_AHEAD_TAGS,
@@ -729,7 +735,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         joint_b10 = fixture in JOINT_B10_TAGS
         joint_fill = joint_b10 or fixture in JOINT_FILL_TAGS
         joint_carry = joint_fill or fixture == "tinybrain-joint-carry"
-        joint_attention = fixture in JOINT_ATTENTION_TAGS
+        joint_pages = fixture in JOINT_PAGES_TAGS
+        joint_attention = joint_pages or fixture in JOINT_ATTENTION_TAGS
         joint_placement = joint_attention or joint_homes or joint_carry or fixture == "tinybrain-joint-placement"
         joint_guest = joint_placement or fixture == "tinybrain-joint-guest"
         fixed_slots = ahead or joint_guest or fixture == "tinybrain-fixed-slots"
@@ -761,6 +768,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         if joint_attention:
             validate = _validator("tinybrain_joint_attention_log",
                                   "tinybrain_staged_native/joint_attention_receipt.py")
+            if joint_pages:
+                validate = _validator("tinybrain_joint_pages_log",
+                                      "tinybrain_staged_native/joint_pages_receipt.py")
+                return validate(relevant, physical=physical, active=JOINT_PAGES_TAGS[fixture] == "TBJY")
             return validate(relevant, physical=physical, active=JOINT_ATTENTION_TAGS[fixture] == "TBJA")
         if joint_homes:
             validate = _validator("tinybrain_joint_homes_log",
