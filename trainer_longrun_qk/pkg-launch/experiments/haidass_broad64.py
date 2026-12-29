@@ -1,4 +1,4 @@
-"""Score the two completed Haidass 16384 arms on frozen plain-QA Broad64."""
+"""Score the paired 16384 Haidass arms or one 32768 cooldown on plain-QA Broad64."""
 
 import argparse
 from dataclasses import asdict, replace
@@ -15,6 +15,7 @@ MODEL = "5f318a341bb7aa7451489488afc6ae4249b88b275cd02e2bfc4f41bf5ef1c4af"
 PILOT = "7b8a17a96bcc62ccb05aa10336b441315f6741de09297201ab498508e1e58435"
 SOURCE = "2eda2285b88fc873617e5ea18f75089292bb3fd0"
 STEP = 16384
+LATE_BATCHES = "26127049508dbb6379b119f56eafb68e7b1e2bdbd66a705c26e5759587b793e9"
 
 
 def pinned_module(path, name, expected):
@@ -27,15 +28,21 @@ def pinned_module(path, name, expected):
     return module
 
 
-def checkpoint_identity(state, cfg, arm):
+def checkpoint_identity(state, cfg, arm, step=STEP):
     identity = state["identity"]
-    if (state["step"] != STEP or identity["pkm"] is not (arm == "on")
+    if (step not in (STEP, 32768) or state["step"] != step or identity["pkm"] is not (arm == "on")
             or identity["phrases"] is not False or identity["model_sha"] != MODEL
             or identity["pilot_sha"] != PILOT or identity["stream_revision"] != SOURCE
             or identity["config"] != asdict(cfg)
-            or len(identity["train"]) != 128 or len(set(identity["train"])) != 128
+            or len(identity["train"]) != step // 128 or len(set(identity["train"])) != step // 128
             or not identity["cursor_after_4096"] or not identity["cursor_after_16384"]):
-        raise ValueError(f"Expected completed 16384 {arm} continuation")
+        raise ValueError(f"Expected completed {step} {arm} continuation")
+    if step == 32768:
+        late = "".join(identity["train"][128:]).encode()
+        if (not identity.get("cursor_after_32768")
+                or identity.get("cooldown") != dict(start=STEP, stop=step, peak=.0008, end=0., shape="linear")
+                or subprocess.check_output(["zhash", "-"], input=late).decode().split()[0] != LATE_BATCHES):
+            raise ValueError("Wrong cooldown or training stream")
     return identity
 
 
@@ -62,11 +69,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("base-eval", "model", "tokenizer", "prompts"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--root", type=Path, help="Existing directory containing off.pt and on.pt")
-    parser.add_argument("--output", type=Path, help="New directory for off.json and on.json")
+    parser.add_argument("--root", type=Path, help="Existing directory containing the selected checkpoints")
+    parser.add_argument("--output", type=Path, help="New directory for the selected answer files")
+    parser.add_argument("--cool-arm", choices=("off", "on"), help="Score one completed cooldown")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--preflight", action="store_true", help="Check sources and render without loading or scoring checkpoints")
     args = parser.parse_args()
+    arms = (args.cool_arm,) if args.cool_arm else ("off", "on")
+    step = 32768 if args.cool_arm else STEP
     if not args.preflight and (args.root is None or args.output is None):
         parser.error("Scoring requires --root and --output")
 
@@ -83,7 +93,7 @@ def main():
     if args.preflight:
         with torch.device("meta"):
             counts = {arm: sum(p.numel() for p in model_for_scoring(ref, cfg, arm == "on").parameters())
-                      for arm in ("off", "on")}
+                      for arm in arms}
         sizes = [len(ids) for ids in prompts.values()]
         print(json.dumps(dict(rows=len(sizes), min_prompt=min(sizes), max_prompt=max(sizes),
                               context=base.CONTEXT, parameters=counts)))
@@ -93,10 +103,10 @@ def main():
         parser.error("Scoring uses CUDA BF16 autocast")
     common = None
     states = {}
-    for arm in ("off", "on"):
+    for arm in arms:
         checkpoint = args.root / (arm + ".pt")
         state = torch.load(checkpoint, map_location="cpu", weights_only=True, mmap=True)
-        identity = checkpoint_identity(state, cfg, arm)
+        identity = checkpoint_identity(state, cfg, arm, step)
         if common is not None and identity != dict(common, pkm=True):
             raise ValueError("The two continuation identities differ beyond PKM")
         common = identity
@@ -113,7 +123,7 @@ def main():
         load_seconds = time.monotonic() - started
         started = time.monotonic()
         records = score(torch, base, net, tok, prompts, identity["pkm"], args.device)
-        envelope = dict(checkpoint=dict(identity, step=STEP, path=str(checkpoint), arm=arm),
+        envelope = dict(checkpoint=dict(identity, step=step, path=str(checkpoint), arm=arm),
                         panel_sha256=base.PROMPTS, tokenizer_sha256=base.PYRA, precision="bf16",
                         generated=len(records), context=base.CONTEXT,
                         policy="greedy-eos-or-lf-after-content", records=records,
