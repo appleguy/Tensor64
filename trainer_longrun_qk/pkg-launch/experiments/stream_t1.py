@@ -9,6 +9,7 @@ PINS = {
     "t1_likelihood": "e7d34dd220da25ecb4090baac871d9821e19feeb06a24c598b178312c9a6a99b",
     "v6_throughput": "05367a9b33d7b11d573de7694b66abc797bdb1c529664215fba9c4afa5c8000f",
     "test_t1_likelihood": "60060f03e7a139af6228f87334b2a3e1091740198c23ab3e6d5675e631db9016",
+    "t1_arithmark": "0ce2557a71e986ef6333cede1778358e4e31f4a575da4c699ca4adcb4f58764f",
 }
 
 BOOT = """
@@ -25,6 +26,8 @@ for name, (raw, pin) in payload.items():
 if 'test_t1_likelihood' in payload:
     import unittest
     unittest.main(module=pkg.test_t1_likelihood, verbosity=2)
+elif 't1_arithmark' in payload:
+    pkg.t1_arithmark.main(pkg.v6_throughput)
 else:
     pkg.t1_likelihood.main(pkg.v6_throughput)
 """
@@ -33,10 +36,14 @@ else:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("experiments", type=Path)
-    parser.add_argument("--test", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--test", action="store_true")
+    mode.add_argument("--arithmark", action="store_true")
     args = parser.parse_args()
     payload = {}
     for name, pin in PINS.items():
+        if name == "t1_arithmark" and not args.arithmark:
+            continue
         if name == ("v6_throughput" if args.test else "test_t1_likelihood"):
             continue
         root = Path(__file__).parent if name.endswith("t1_likelihood") else args.experiments
