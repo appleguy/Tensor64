@@ -13,6 +13,7 @@ from q8_capture_log import verify
 HZ = 46875000
 ROMS = {
     "staged-native": "f7bd0ed8d6618530f8312825a810538e241ab7b3fb192b0a48baa25c3f3f94e8",
+    "staged-direct": "f32a379f70a9ea88ff73ea8089055ebd326a3278d4abb8fb10c2bd08941215f7",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
     "staged-share": "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083",
     "staged-use": "c4b75d9e71b5ac73522a98a728ace425b5741a810334cf48fb497f4a1b9a3b57",
@@ -79,8 +80,8 @@ def capture(name):
                 start=c["started_utc"], idle=d["terminal"], result=decoded)
 
 
-def staged_native():
-    c = capture("staged-native")
+def staged_native(name="staged-native"):
+    c = capture(name)
     r = c["result"]
     ids = r["ids"]
     metrics = dict(prefill_id=ids["prefill"], step_input=ids["input"], step_output=ids["next"],
@@ -91,14 +92,16 @@ def staged_native():
         volume = phase["sectors"]*512
         other = phase["ticks"] - sum(rail.values())
         arms.append(dict(phase=label, wall=phase["ticks"], other=other, **rail))
+        landed = phase.get("direct_bytes", 0)
         m = dict(wall_s=phase["ticks"]/HZ, transactions=phase["calls"],
                  sd_bytes=volume, pi_bytes=volume, copy_bytes=phase["bytes"],
-                 sector_excess_bytes=volume-phase["bytes"], other_s=other/HZ,
+                 direct_bytes=landed, direct_calls=phase.get("direct_calls", 0),
+                 sector_excess_bytes=volume-phase["bytes"]-landed, other_s=other/HZ,
                  sd_command_MBps=volume*HZ/rail["sd"]/1e6,
                  pi_observed_MBps=volume*HZ/rail["pi"]/1e6)
         m.update({k+"_s":v/HZ for k,v in rail.items()})
         metrics.update({label+"_"+k:v for k,v in m.items()})
-    return dict(captures={"staged-native":c}, hz=HZ, metrics=metrics, arms=arms,
+    return dict(captures={name:c}, hz=HZ, metrics=metrics, arms=arms,
                 unknown="Other includes CPU copies, decoder and unbracketed work. "
                         "SD command completion and PI issue to observed idle are not wire clocks.")
 
@@ -1006,6 +1009,7 @@ if __name__ == "__main__":
                 "sync-direct": lambda: fanout("sync-direct"),
                 "sync-weights": lambda: fanout("sync-weights"),
                 "staged-native": staged_native,
+                "staged-direct": lambda: staged_native("staged-direct"),
                 "staged-gate": staged_gate,
                 "staged-share": lambda: staged_list("staged-share"),
                 "staged-use": lambda: staged_list("staged-use"),

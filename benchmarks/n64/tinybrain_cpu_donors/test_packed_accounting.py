@@ -35,6 +35,12 @@ class TestAccounting(unittest.TestCase):
         self.assertEqual(m["step_output"], 11)
         self.assertEqual(m["step_pi_observed_MBps"], 4800)
         self.assertAlmostEqual(m["total_s"], sum(p["ticks"] for p in phases)/score.HZ + 5/score.HZ)
+        for p in phases:
+            p.update(direct_calls=1, direct_bytes=512, bytes=498, calls=2)
+        with patch.object(score, "capture", return_value=dict(result=dict(ids=ids, phases=phases))):
+            d = score.staged_native("staged-direct")["metrics"]
+        self.assertEqual(d["step_sector_excess_bytes"], 14)
+        self.assertEqual(d["step_direct_bytes"] + d["step_copy_bytes"], m["step_copy_bytes"])
 
     def test_pair_residual_and_cold_fill(self):
         def pi(t):
