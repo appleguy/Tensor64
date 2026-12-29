@@ -391,6 +391,8 @@ JOINT_B10_TAGS = {
 JOINT_ATTENTION_TAGS = {
     "tinybrain-joint-attention-active": "TBJA",
     "tinybrain-joint-attention-serial": "TBJQ",
+    "tinybrain-joint-precision-control": "TBJA",
+    "tinybrain-joint-precision-selected": "TBJA",
 }
 
 JOINT_RING_TAGS = {
