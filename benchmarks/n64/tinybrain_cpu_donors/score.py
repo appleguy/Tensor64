@@ -12,6 +12,8 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-order": "53bb4c3e51af933fc890be2c9c6af983b5ac09d60a5d2f69d27e95773c67386e",
+    "sync-pairs": "1fb1f906ed30d3e7bcc663c70c5c2ba142efe171510273ec9ae0e19b14f24284",
     "sync-profile": "732affa5ec67343e827b61d520163bb9214776ea65375fe802363342b6872d45",
     "sync-fanout": "f1cf46a0e8163604b625f3e62204c686e7eaacac4a49cb0f9186432e39804f84",
     "sync-reacquire": "c612416c2161fad1457ad0d89d9514a4bd78b90359c693263ffad7387cc59867",
@@ -314,18 +316,24 @@ def expert_cross(name):
 
 def fanout_arm(run):
     calls = run["calls"]
+    position = run.get("position_major",False)
+    paired = run.get("paired",False)
+    first,second = (calls[:16],calls[16:]) if position else (calls[::2],calls[1::2])
+    mid = run["finish"]-run["begin"]
     transfers = [u["pi"] for u in calls if u["pi"] is not None]
     fees = [p["issue"]-p["prep"] for p in transfers]
     lines = [48 if run["selective"] and p["j"] not in (0,16) else p["n"]//16
              for p in transfers]
     parts = dict(first_prepare=run["one"],second_prepare=run["ready"]-run["one"],
-                 writer=run["finish"]-run["begin"],drain=run["end"]-run["drain"],
+                 writer=0 if position else mid,drain=run["end"]-run["drain"],
                  cache=sum(fees), launch=sum(p["first"]-p["issue"] for p in transfers),
                  poll=sum(p["idle"]-p["first"] for p in transfers),
                  ack=sum(p["join"]-p["idle"] for p in transfers),
-                 first_project=sum(c["leave"]-c["enter"] for c in calls[::2]),
-                 second_project=sum(c["leave"]-c["enter"] for c in calls[1::2]),
+                 first_project=sum(c["leave"]-c["enter"] for c in first),
+                 second_project=sum(c["leave"]-c["enter"] for c in second),
                  release=sum(c["release"]-c["leave"] for c in calls))
+    if "position_major" in run:
+        parts["mid_drain"] = mid if position else 0
     parts["other"] = run["end"]-sum(parts.values())
     wall = run["end"]
     if "window" in run:
@@ -337,7 +345,8 @@ def fanout_arm(run):
         raise ValueError("fanout foreground overlap")
     bounds = [dict(j=p["j"],lower=p["last"]-p["post"],upper=p["idle"]-p["issue"],
                    wait=p["idle"]-p["first"]) for p in transfers]
-    middle = next(i for i,p in enumerate(transfers) if p["j"]==16)
+    up = 8 if position else 2 if paired else 16
+    middle = next(i for i,p in enumerate(transfers) if p["j"]==up)
     stats = dict(**parts,wall=wall,reads=len(transfers),projects=len(calls),
                  lines=sum(lines),pi_bytes=sum(p["n"] for p in transfers),
                  lower=sum(p["lower"] for p in bounds),upper=sum(p["upper"] for p in bounds),
@@ -345,9 +354,27 @@ def fanout_arm(run):
                  first_cache=fees[0],first_up_cache=fees[middle],
                  remaining_cache=sum(fees)-fees[0]-fees[middle],
                  first_up_join=transfers[middle]["join"]-transfers[middle]["prep"],
-                 first_up_through_release=calls[17]["release"]-transfers[middle]["prep"])
+                 first_up_through_release=calls[up+int(not position)]["release"]-transfers[middle]["prep"])
+    details = {}
+    if "position_major" in run:
+        stats.update(drains=1+int(position),all_drain=parts["drain"]+parts["mid_drain"])
+        details["up_entries"] = [dict(j=j,cache=calls[j]["pi"]["issue"]-calls[j]["pi"]["prep"],
+                                      join=calls[j]["pi"]["join"]-calls[j]["pi"]["prep"])
+                                 for j in ([8,24] if position else [16])]
+    if "paired" in run:
+        gaps = []
+        for i in range(8):
+            g,u = (4*i,4*i+2) if paired else (2*i,2*i+16)
+            gaps.append(dict(row=i*64,gate=g,up=u,
+                             issue_gap=calls[u]["pi"]["issue"]-calls[g]["pi"]["issue"],
+                             release_gap=calls[u]["enter"]-calls[g+1]["release"]))
+        details["pairs"] = gaps
+        for key in ("issue_gap","release_gap"):
+            values = [p[key] for p in gaps]
+            stats[key+"_mean"] = mean(values)
+            stats[key+"_max"] = max(values)
     return dict(wall=wall,foreground=parts,stats=stats,cache_fees=fees,
-                addressed_lines=lines,bounds=bounds)
+                addressed_lines=lines,bounds=bounds,**details)
 
 
 def fanout(name):
@@ -685,6 +712,8 @@ if __name__ == "__main__":
                 "sync-select": lambda: expert_cross("sync-select"),
                 "sync-fanout": lambda: fanout("sync-fanout"),
                 "sync-profile": lambda: fanout("sync-profile"),
+                "sync-order": lambda: fanout("sync-order"),
+                "sync-pairs": lambda: fanout("sync-pairs"),
                 "sync-reacquire": lambda: fanout("sync-reacquire"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
                 "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True),

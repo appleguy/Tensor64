@@ -21,6 +21,36 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_gate_orders(self):
+        calls = []
+        for j in range(32):
+            t = 10+50*j
+            pi = dict(j=j,n=28672,prep=t,issue=t+4,post=t+5,
+                      first=t+7,last=t+13,idle=t+15,join=t+17)
+            calls.append(dict(pi=pi,enter=t+18,leave=t+28+j//16,release=t+34))
+        run = dict(one=4,ready=8,begin=795,finish=803,drain=1610,end=1613,
+                   calls=calls,selective=0)
+        arm = score.fanout_arm(dict(run,position_major=True))
+        self.assertEqual([r["j"] for r in arm["up_entries"]],[8,24])
+        self.assertEqual(arm["stats"]["first_project"],160)
+        self.assertEqual(arm["stats"]["second_project"],176)
+        self.assertEqual(arm["stats"]["writer"],0)
+        self.assertEqual(arm["stats"]["all_drain"],11)
+        self.assertEqual(arm["stats"]["first_up_through_release"],34)
+        for c in calls[1::2]:
+            c["pi"] = None
+        run.update(begin=0,finish=0)
+        arm = score.fanout_arm(dict(run,position_major=False))
+        self.assertEqual(arm["stats"]["first_project"],168)
+        self.assertEqual(arm["stats"]["all_drain"],3)
+        self.assertEqual(arm["stats"]["first_up_through_release"],84)
+        for paired,gap in ((False,800),(True,100)):
+            arm = score.fanout_arm(dict(run,paired=paired))
+            self.assertEqual(arm["stats"]["issue_gap_mean"],gap)
+            self.assertEqual(arm["stats"]["release_gap_mean"],gap-66)
+            self.assertEqual(len(arm["pairs"]),8)
+            self.assertEqual(sum(arm["foreground"].values()),1613)
+
     def test_shared_gate_releases_both_and_reacquires_after_writer(self):
         calls = []
         for j in range(32):
