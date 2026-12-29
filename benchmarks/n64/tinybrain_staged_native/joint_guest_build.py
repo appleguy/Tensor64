@@ -142,6 +142,8 @@ def options(parser):
     parser.add_argument("--expert-arm", choices=("serial","early"))
     parser.add_argument("--session-plan", type=Path)
     parser.add_argument("--mixed-issue-plan", type=Path)
+    parser.add_argument("--cold-schedule",type=Path,
+                        help="checked producer cold fills for handback LIST")
     parser.add_argument("--whole-schedule", type=Path,
                         help="checked native and live packed producer groups")
     parser.add_argument("--mixed-issue-choice", choices=("selected", "control"), default="selected")
@@ -434,6 +436,15 @@ def main():
             def adapt(unit, data):
                 return whole.apply(unit, base_whole(unit, data), native_rows)
             target += "_whole"
+        if args.cold_schedule:
+            if not (args.whole_schedule and handback and token_plan.memory):
+                parser.error("cold schedule requires whole groups and explicit handback LIST")
+            import joint_cold_schedule as cold
+            cold_tables = cold.load(args.cold_schedule,cfg["description"],token_plan)
+            base_cold = adapt
+            def adapt(unit, data):
+                return cold.apply(unit,base_cold(unit,data),cold_tables)
+            target += "_cold"
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
         if args.imem_plan or args.rolling_cache_strip:

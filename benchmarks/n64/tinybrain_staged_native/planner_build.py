@@ -68,6 +68,14 @@ def options(bundle):
     }
     required = {'placement', 'producer-evidence', 'model-description', 'whole-schedule', 'token-waves',
                 'mixed-issue-plan', 'precision-plan', 'imem-plan', 'session-plan'}
+    if 'cold-schedule' in paths:
+        required.add('cold-schedule')
+        cold = json.loads(paths['cold-schedule'].read_text())
+        document = json.loads(paths['whole-schedule'].read_text())
+        if (cold['image'] != summary['image'] or cold['landing'] != document['layout'][0]
+                or cold['schema'] != 'tick-whole-v1'):
+            raise ValueError('different cold image or linked landing')
+        summary['cold_templates'] = sum(len(g['requests']) for g in cold['groups'])
     if set(paths) != required:
         raise ValueError(f'wrong development inputs: {sorted(set(paths) ^ required)}')
     flags = ['--checked-lookup', '--rolling-cache-strip', '--head-grants', '2', '--attention-arm', 'early']
