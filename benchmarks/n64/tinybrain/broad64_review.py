@@ -44,7 +44,8 @@ LEAN_ARMS.update({name: LEAN_ARMS[base] for name, (base, _) in LEAN_COMPACT.item
 HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
                   "v6-body": "v6-packet", "v6-value": "v6-body", "v6-a12": "v6-body",
                   "v8-decode-3": "v6-native", "v8-decode-2": "v6-native",
-                  "v8-q4-tied": "v6-native", "v8-q4-both": "v6-native", "v8-tbat": "v6-native"}
+                  "v8-q4-tied": "v6-native", "v8-q4-both": "v6-native", "v8-tbat": "v6-native",
+                  "v8-tied-tbat": "v6-native"}
 COMPASS_TOKENIZER = "7f2324a941e383dbc766e852b9be4a3c178a5e1184935401d55bac2b916672f9"
 MEMORY = {"pkm-507": 229376, "pkm-507-mid": 245760, "pkm-507-next": 262144,
           "pkm-507-294912": 294912, "pkm-p1c": 32768}

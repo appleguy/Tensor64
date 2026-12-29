@@ -27,6 +27,11 @@ def build(down):
     code = (source("tinybrain.c", READER) + "\n#define initialized vocab_initialized\n"
             + source("vocab.c", READER) + "\n#undef initialized\n#define main original_main\n"
             + source("host.c", READER) + "\n#undef main\n")
+    code = convert_reader(code, down)
+    return "#define TB_V8\n#define TB_ALL_PROMPT_ROWS\n" + code + MAIN
+
+
+def convert_reader(code, down):
     edits = [("TABLE_TYPE = Q6_K", "TABLE_TYPE = Q4_K"),
              ("tb_v8_decode_q6(buffer + 210 * i", "tb_v8_decode_q4(buffer + 144 * i")]
     if down:
@@ -36,7 +41,10 @@ def build(down):
             raise ValueError(old)
         code = code.replace(old, new)
     code = code.replace(f"#define TB_GGUF_BYTES {IMAGE_BYTES}u", f"#define TB_GGUF_BYTES {size(down)}u")
-    return "#define TB_V8\n#define TB_ALL_PROMPT_ROWS\n" + code + r"""
+    return code
+
+
+MAIN = r"""
 _Static_assert(SELECTED == 4, "full routing required");
 int main(int argc, char **argv) {
     int p, ids[128];
@@ -129,14 +137,15 @@ def run(programs, prompts):
             os.close(fd)
 
 
-def program(prompts):
+def program(prompts, *, tied_reader=None):
+    programs = [build(False), build(True)] if tied_reader is None else [tied_reader]
     constants = dict(IMAGE_BYTES=IMAGE_BYTES, LIB=LIB, LIB_PIN=LIB_PIN, VALUES=VALUES, TIED=TIED,
                      DOWN=DOWN, Q4=Q4, F16_BLOB=F16_BLOB, BLOB=BLOB)
     return ("import json,os,subprocess,sys,struct\nfrom pathlib import Path\n"
             + f"MODEL=Path({str(MODEL)!r})\n"
             + "\n".join(f"{k}={v!r}" for k,v in constants.items()) + "\n"
             + "\n".join(inspect.getsource(f) for f in (compile_probe, size, assemble, run))
-            + f"\nrun({[build(False), build(True)]!r}, {prompts!r})\n")
+            + f"\nrun({programs!r}, {prompts!r})\n")
 
 
 def divergence(before, after):

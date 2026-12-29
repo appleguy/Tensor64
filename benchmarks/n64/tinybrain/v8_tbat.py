@@ -7,7 +7,7 @@ import subprocess
 from active_experts import source
 from v6_packet_parity import READER, panel
 from v8_decode import FLUX, controls, program, render, vocabulary
-from v8_four_rank import divergence
+from v8_four_rank import convert_reader, divergence, program as weight_program
 
 ATT = "285541de0ac451ca355d20451ab54df1391bb843"
 
@@ -69,14 +69,19 @@ int main(int argc, char **argv) {
 """)
 
 
-def finish(control, output):
+def finish(control, output, tied=False):
     prompts, _ = controls(control)
     native = panel((control/"native.tsv").read_text(),
                    json.loads((control/"native-lengths.json").read_bytes())["v6"])
     reference = {key[1:]: list(row[1]) for key, row in native.items()}
     results = {}
     for line in (output/"predictions.jsonl").read_text().splitlines():
-        key, (ids,) = json.loads(line)
+        record = json.loads(line)
+        if tied:
+            index, *record = record
+            if index != 0:
+                raise ValueError("Unexpected down conversion")
+        key, (ids,) = record
         total = len(prompts[key]) + len(ids)
         if (key in results or not ids or total > 128 or not all(0 <= i < 32000 for i in ids)
                 or set(ids[:-1]) & {1, 7} or (total < 128 and ids[-1] not in (1, 7))):
@@ -85,8 +90,9 @@ def finish(control, output):
     pairs = divergence(reference, results)
     pieces = vocabulary({i for seq in results.values() for i in seq})
     text = render(prompts, {k: [ids] for k, ids in results.items()}, 4, pieces)
-    (output/"tbat.tsv").write_text(text)
-    (output/"counts.json").write_text(json.dumps(dict(pairs=dict(tbat=pairs)),indent=2)+"\n")
+    label = "tied-tbat" if tied else "tbat"
+    (output/f"{label}.tsv").write_text(text)
+    (output/"counts.json").write_text(json.dumps(dict(pairs={label:pairs}),indent=2)+"\n")
     print({k:len(v) for k,v in pairs.items()})
 
 
@@ -95,13 +101,18 @@ if __name__ == "__main__":
     parser.add_argument("control", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--compile-only", action="store_true")
+    parser.add_argument("--q4-tied", action="store_true", help="Only change the shared embedding/readout")
     args = parser.parse_args()
     prompts, _ = controls(args.control)
-    code = program({} if args.compile_only else prompts, reader=build())
+    requests = {} if args.compile_only else prompts
+    if args.q4_tied:
+        code = weight_program(requests, tied_reader=convert_reader(build(), False))
+    else:
+        code = program(requests, reader=build())
     if args.compile_only:
         subprocess.run(FLUX, input=code, text=True, check=True)
     else:
         args.output.mkdir()
         with (args.output/"predictions.jsonl").open("x") as out:
             subprocess.run(FLUX, input=code, text=True, stdout=out, check=True)
-        finish(args.control, args.output)
+        finish(args.control, args.output, args.q4_tied)
