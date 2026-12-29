@@ -1,0 +1,24 @@
+#include <assert.h>
+#include "v8_lookup_generated.h"
+int main(void) {
+ struct v8_band a,b; uint32_t offset; unsigned lane;
+ assert(!v8_lookup(0,V8_GATE,0,0,&a));
+ assert(!v8_lookup(0,V8_UP,0,0,&b));
+ assert(a.sector!=b.sector && a.format==V8_Q4 && b.format==V8_Q4);
+ for(unsigned l=0;l<12;l++) for(unsigned r=V8_GATE;r<=V8_DOWN;r++) for(unsigned e=0;e<24;e++) {
+  unsigned rows=r==V8_DOWN?768:512;
+  for(unsigned row=0;row<rows;row+=64) assert(!v8_lookup(l,(enum v8_role)r,e,row,&a));
+ }
+ unsigned tokens[]={0,103,104,31999};
+ for(unsigned i=0;i<4;i++) for(unsigned s=0;s<3;s++) {
+  assert(!v8_embedding(tokens[i],s,&a,&offset,&lane));
+  assert(offset+1680<=a.valid_bytes && lane==tokens[i]%8);
+ }
+ assert(a.rows==72 && a.valid_bytes==45360 && a.padded_bytes==45568);
+ assert(v8_lookup(0,V8_GATE,24,0,&a));
+ assert(v8_lookup(0,V8_GATE,0,1,&a));
+ assert(v8_lookup(0,V8_HEAD,0,31999,&a));
+ assert(v8_embedding(32000,0,&a,&offset,&lane));
+ return 0;
+}
+/* Author · codex-01a2bfbb-732b-7bc3-84a3-044559a411e2 · Codex GPT-6 · trial-dlq.12.45.24 */
