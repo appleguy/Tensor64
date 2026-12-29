@@ -24,7 +24,8 @@ static struct {
     unsigned drain[4],halt[4],boundary[4];
     record op[64];
 } runs[TIMED_CASES];
-static bool paired(unsigned k) { return k==1 || k==2; }
+static bool paired(unsigned k) { return !DIRECT_CASE && (k==1 || k==2); }
+static bool direct(unsigned k) { return DIRECT_CASE && (k==1 || k==2); }
 static unsigned elapsed(void) { return tbpt_count()-start; }
 static void emit(void)
 {
@@ -64,8 +65,10 @@ static bool read_cb(void *ctx,const struct v8x_batch *batch,const struct v8x_op 
         op->valid_bytes!=28416 || op->backing_bytes!=CAP) return false;
     record *r=&runs[used].op[next_op];
     r->copy=elapsed();
-    memcpy(landing.data,resident[i],CAP);
-    data_cache_hit_writeback(landing.data,CAP);
+    if (!direct(used)) {
+        memcpy(landing.data,resident[DIRECT_CASE?0:i],CAP);
+        data_cache_hit_writeback(landing.data,CAP);
+    }
     r->ready=elapsed();
     owner=op;
     *payload=landing.data;
@@ -109,7 +112,7 @@ static const struct v8x_callbacks cb={lookup_cb,read_cb,project_cb,release_cb,dr
 static void setup(void)
 {
     for (unsigned i=0;i<N;++i) {
-        const uint8_t *packet=produce(i);
+        const uint8_t *packet=produce(DIRECT_CASE?0:i);
         memcpy(resident[i],packet,28416);
         if (!i) memcpy(x,inputs,sizeof x);
         memcpy(inputs,x,sizeof x);
@@ -123,6 +126,12 @@ static void trial(unsigned k)
     memcpy(order.band,schedule[paired(k)],16);
     struct v8x_plan plan;
     memset(&landing,0xa5,sizeof landing);
+    if (DIRECT_CASE) {
+        /* Both arms start with the same already coherent, exclusive slot. */
+        memcpy(landing.data,resident[0],CAP);
+        data_cache_hit_writeback(landing.data,CAP);
+        data_cache_hit_writeback(resident[0],CAP);
+    }
     memset(result_rows,0xa5,sizeof result_rows);
     next_op=lookups=drains=downs=0;
     if (owner || sp.loaded || (*PI_STATUS&7u) || timing_tuple()!=boot_tuple) finish_guest(1);

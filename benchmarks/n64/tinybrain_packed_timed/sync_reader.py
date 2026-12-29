@@ -9,7 +9,8 @@ from expert import dep
 from run import HERE, BASE, replace, donor
 
 HEAD = "--head" in sys.argv
-BOUND = "--bound" in sys.argv
+DIRECT = "--direct" in sys.argv
+BOUND = "--bound" in sys.argv or DIRECT
 ROUTER = "--router" in sys.argv
 VALUE = "--value" in sys.argv
 DOWN = "--down" in sys.argv
@@ -28,6 +29,7 @@ if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT,LANDING,BOUND,ROUTER))>1 or sum((PROFILE,RE
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
     ("TBLR","router",24,0) if ROUTER else
+    ("TBLD","direct",64,0) if DIRECT else
     ("TBLB","bound",64,0) if BOUND else
     ("TBGC","lease",16,16*28672) if LEASE else
     ("TBGL","landing",16,16*28672) if LANDING else
@@ -230,7 +232,11 @@ def fixture(base, host):
         band = ""
         body = body.split("/* DEVICE */")[0] + (HERE/"router.inc").read_text()
     if BOUND:
+        src += "#define DIRECT_CASE "+str(int(DIRECT))+"\n"
         body = body.split("/* DEVICE */")[0] + (HERE/"bound.inc").read_text()
+        if DIRECT:
+            body = replace(body,"paired=%u","direct=%u")
+            body = replace(body,"(unsigned)paired(k)","(unsigned)direct(k)")
         gate = linked_orders()
         for name in ("v8_async_transport.h","v8_executor.h","v8_live_bind.h","v8_executor.c","v8_live_bind.c"):
             code = original("7b6f171a25c991d8a448d43f5b64989b6dd5a384",name)
