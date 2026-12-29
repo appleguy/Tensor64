@@ -103,8 +103,8 @@ def main():
     mode.add_argument("--output", type=Path)
     mode.add_argument("--preflight", action="store_true")
     args = cli.parse_args()
-    if args.fanout != 4 and (args.step != 12288 or args.fit != "short"):
-        cli.error("Reduced fanout uses the 12288 hard short fit")
+    if args.fanout != 4 and (args.step != 12288 or args.fit not in ("short", "short-kd")):
+        cli.error("Reduced fanout uses the 12288 short fits")
     if args.compact and None in (args.codec, args.ggml, args.broad, args.base):
         cli.error("--compact requires --codec, --ggml, --broad and --base")
     if args.adapted and not args.everyday:
@@ -285,7 +285,7 @@ def adapt(args, state, model, tok, native, device):
                   engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
     if args.fanout != 4:
         baseline = json.loads((args.checkpoint.parent.parent / "t1-12288-short-20261229/result.json").read_bytes())
-        if baseline["parent"] != parent or baseline["adaptation"] != json.loads(json.dumps(recipe)):
+        if baseline["parent"] != parent or baseline["adaptation"] != json.loads(json.dumps(dict(recipe, arm="short"))):
             raise ValueError("Parent or update recipe differs from 1330")
         recipe["fanout"] = args.fanout
     print(recipe, flush=True)
@@ -293,12 +293,14 @@ def adapt(args, state, model, tok, native, device):
     kd = args.fit in ("short-kd", "uniform-kd")
     if kd:
         baseline_arm = "uniform" if uniform else "short"
-        baseline_path = (Path(f"/srv/wNVM/t64/t1-12288-{baseline_arm}-20261229/result.json") if args.step == 12288
+        suffix = "" if args.fanout == 4 else f"-k{args.fanout}"
+        control = f"t1-12288-{baseline_arm}{suffix}-20261229"
+        baseline_path = (Path(f"/srv/wNVM/t64/{control}/result.json") if args.step == 12288
                          else args.checkpoint.parent.parent / "t1-6144-short-20261228/result.json")
-        if args.step != 12288 or not args.preflight:
+        if args.step != 12288 or not args.preflight or args.fanout != 4:
             baseline = json.loads(baseline_path.read_bytes())
             assert baseline["parent"] == parent and baseline["adaptation"] == dict(recipe, arm=baseline_arm)
-        recipe["teacher"] = (dict(TEACHER, control_job=f"t1-12288-{baseline_arm}-20261229")
+        recipe["teacher"] = (dict(TEACHER, control_job=control)
                              if args.step == 12288 else TEACHER)
         start = time.monotonic()
         teacher = online_teacher(device)

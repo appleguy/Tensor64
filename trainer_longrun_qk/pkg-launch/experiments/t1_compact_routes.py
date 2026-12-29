@@ -50,6 +50,8 @@ def short_weights(child, parent, saved, arm="short", fanout=4):
     expected = dict(saved["adaptation"])
     if fanout != 4:
         expected["fanout"] = fanout
+        if arm == "short-kd":
+            expected["teacher"] = dict(expected["teacher"], control_job=f"t1-12288-short-k{fanout}-20261229")
     if (child["parent"] != parent or saved["comparator_zhash"] != SAVED
             or json.loads(json.dumps(recipe)) != expected
             or recipe["arm"] != arm or recipe["updates"] != 325):
@@ -272,13 +274,14 @@ def main():
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
-    if args.fanout != 4 and (args.arm != "short" or not args.kv_fp16):
-        parser.error("Reduced fanout requires the hard short FP16 cache comparison")
+    if args.fanout != 4 and not args.kv_fp16:
+        parser.error("Reduced fanout requires the FP16 cache comparison")
     if args.kv_fp16 and not args.cached:
         parser.error("--kv-fp16 requires --cached")
     if args.cached and args.arm not in CACHED_TABLE:
         parser.error("Cached evaluation is defined for the two saved finalists")
-    kinds = (CACHED_TABLE[args.arm],) if args.cached else ("q6_k", "q4_k")
+    paired_tables = args.fanout != 4 and args.arm == "short-kd"
+    kinds = (CACHED_TABLE[args.arm],) if args.cached and not paired_tables else ("q6_k", "q4_k")
     if (args.arm != "control") != (args.adapted is not None):
         parser.error("Supply --adapted only for short and short-kd, where it is required")
     if args.device != ("cpu" if args.preflight else "cuda") or args.output.exists():
@@ -315,6 +318,7 @@ def main():
         del state
         child = torch.load(args.adapted, map_location="cpu", weights_only=True, mmap=True)
         model.load_state_dict(short_weights(child, parent, saved, args.arm, args.fanout), strict=True)
+        recipe = child["adaptation"]
         del child
     else:
         model.load_state_dict(state["model"], strict=True)
@@ -351,9 +355,6 @@ def main():
                       policy=saved["policy"], quantization=quant, compact_tied=kind.replace("_k", "_K"),
                       quant_seconds=quant_seconds, decode_seconds=time.monotonic()-start)
         if args.adapted:
-            recipe = dict(saved["adaptation"])
-            if args.fanout != 4:
-                recipe["fanout"] = args.fanout
             result.update(adaptation=recipe, comparator_zhash=comparator)
         with (args.output / f"{kind}-tied.json").open("x") as f:
             json.dump(result, f, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
