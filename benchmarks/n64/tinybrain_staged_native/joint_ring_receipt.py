@@ -101,7 +101,12 @@ def _check_pi(tag,p,row,active,landings=2):
     n = p["ring"]["posted"]
     # Two-grant batches restart at the down cut. Single-grant PI stays serial.
     alternate = n//2 if landings == 2 else 0
-    early = 26*(n//28) if active else 0
+    if isinstance(active, tuple):
+        expert = p["resident_expert"]
+        early = sum(count * (used & ~pin).bit_count()
+                    for count, used, pin in zip(active, expert["used"], expert["pin"], strict=True))
+    else:
+        early = 26*(n//28) if active else 0
     if values[:4] != (p["i"],n-alternate,alternate,early):
         raise ValueError(f"{tag} phase {p['i']} PI schedule mismatch")
     use,release,join,span,wait,ready = values[4:]

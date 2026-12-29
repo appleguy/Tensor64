@@ -16,6 +16,15 @@ IMEM_PAIR_FIXTURE = "tinybrain-joint-whole-v6-imem-pair"
 IMEM_PAIR_ROM = "b6a12cfefcd7b06858c03dd99a0aae0cad51dec58c21c13f0fe6123df262fe25"
 FULL_PAIR_FIXTURE = "tinybrain-joint-whole-v6-full-pair"
 FULL_PAIR_ROM = "25117188243f2946a1227b826c2887ae4eb9ec483c25b12b649cd9ec67a4f01d"
+TOKEN_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-control"
+TOKEN_REBIND_FIXTURE = "tinybrain-joint-whole-v6-token-rebind"
+TOKEN_ROMS = {
+    TOKEN_CONTROL_FIXTURE: "a2948418beebaffc2e9f8fb928139bd453f348b6bda9c5e8b8ab30b341fb4a52",
+    TOKEN_REBIND_FIXTURE: "dddedd5a998f28b71ac6a0ff8b510c026f25590c9ab8bacc5f60e2441e03d308",
+}
+# Count the early PI ordinals in each sealed bypass template. These
+# templates are reused in prefill and decode, with different live fanout.
+TOKEN_REBIND_EARLY = (25, 26, 26, 25, 26, 26, 25, 26, 26, 25, 25, 25)
 IMEM_ROMS = {
     IMEM_DMA_FIXTURE: IMEM_DMA_ROM,
     IMEM_PAIR_FIXTURE: IMEM_PAIR_ROM,
@@ -198,6 +207,11 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if rom_zhash != BANK_ROMS[fixture]:
             raise ValueError("bank fixture and linked ROM disagree")
         early_pi, offset = True, 0
+    elif fixture in TOKEN_ROMS or rom_zhash in TOKEN_ROMS.values():
+        if TOKEN_ROMS.get(fixture) != rom_zhash:
+            raise ValueError("whole-token fixture and linked ROM disagree")
+        early_pi = TOKEN_REBIND_EARLY if fixture == TOKEN_REBIND_FIXTURE else True
+        offset = 0x300
     elif fixture in IMEM_ROMS or rom_zhash in IMEM_ROMS.values():
         if IMEM_ROMS.get(fixture) != rom_zhash:
             raise ValueError("planned IMEM DMA fixture and linked ROM disagree")

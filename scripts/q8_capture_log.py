@@ -461,6 +461,8 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-joint-whole-v6-imem-dma",
                                        "tinybrain-joint-whole-v6-imem-pair",
                                        "tinybrain-joint-whole-v6-full-pair",
+                                       "tinybrain-joint-whole-v6-token-control",
+                                       "tinybrain-joint-whole-v6-token-rebind",
                                        "tinybrain-joint-whole-v6-bank3")
 JOINT_WHOLE_V6_FIXTURES = (JOINT_WHOLE_V6_FIXTURE, JOINT_WHOLE_V6_COLD_FIXTURE,
                            JOINT_WHOLE_V6_STRICT_FIXTURE)
