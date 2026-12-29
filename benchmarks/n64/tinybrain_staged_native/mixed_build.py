@@ -5,8 +5,6 @@ import subprocess
 import sys
 import build
 
-MANIFEST="/mnt/d/t64/packed-v8-20261228/v8.json"
-MANIFEST_HASH="4785dbec4e6304d7167af660e9e05bd61c2d4a1d81ec8975119ae2c4efc7b13d"
 LOOKUP_GENERATOR="f9c66e4fd4ce51df11bacb986735121015685caf:benchmarks/n64/tinybrain/generate_v8_lookup.py"
 LOOKUP_HASH="a252c6b17340ad5032a066a5769344b7724c0efa47ef9baab6a6352afc5955f0"
 CHECKED_GENERATOR="fc175dfa164fc068297ec2cfa9e2a1f7d39a1aed:benchmarks/n64/tinybrain/generate_v8_lookup.py"
@@ -31,9 +29,8 @@ def deployed_lookup(*, checked=False):
             if stream_hash(header.encode()) != CHECKED_HASH:
                 raise ValueError("checked V8 lookup does not match deployed baseline")
         return header
-    manifest=subprocess.check_output(["fleet-ssh","flux","cat",MANIFEST])
-    if stream_hash(manifest)!=MANIFEST_HASH:
-        raise ValueError("unexpected deployed V8 manifest: flux:"+MANIFEST)
+    from packed_layout import deployed_manifest
+    manifest=deployed_manifest()
     source, expected = (CHECKED_GENERATOR, CHECKED_HASH) if checked else (LOOKUP_GENERATOR, LOOKUP_HASH)
     generator=subprocess.check_output(["git","show",source],cwd=build.N64,text=True)
     header=subprocess.check_output([sys.executable,"-B","-c",generator],input=manifest)
