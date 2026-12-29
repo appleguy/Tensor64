@@ -79,6 +79,13 @@ def options(bundle):
     if set(paths) != required:
         raise ValueError(f'wrong development inputs: {sorted(set(paths) ^ required)}')
     flags = ['--checked-lookup', '--rolling-cache-strip', '--head-grants', '2', '--attention-arm', 'early']
+    if type(config.get('strict_tickets', False)) is not bool:
+        raise ValueError('strict_tickets must be a boolean')
+    if config.get('strict_tickets'):
+        if 'cold-schedule' not in paths:
+            raise ValueError('strict tickets require a cold schedule')
+        flags.append('--strict-tickets')
+        summary['strict_tickets'] = True
     for name, path in {**sources, **paths}.items():
         flags.extend(['--'+name, str(path)])
     return summary, flags

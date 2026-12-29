@@ -142,6 +142,8 @@ def options(parser):
     parser.add_argument("--expert-arm", choices=("serial","early"))
     parser.add_argument("--session-plan", type=Path)
     parser.add_argument("--mixed-issue-plan", type=Path)
+    parser.add_argument("--strict-tickets",action="store_true",
+                        help="require controller tickets for generated native and cold singleton reads")
     parser.add_argument("--cold-schedule",type=Path,
                         help="checked producer cold fills for handback LIST")
     parser.add_argument("--whole-schedule", type=Path,
@@ -167,6 +169,8 @@ def main():
     if args.output.parent != Path(head.down.ahead.BASE):
         parser.error("build requires a fresh --output directly under " + head.down.ahead.BASE)
     try:
+        if args.strict_tickets and not (args.whole_schedule and args.cold_schedule):
+            parser.error("strict tickets require whole and cold schedule inputs")
         cfg = configuration(args)
         target = TARGET
         precision_mode = args.precision_plan or args.precision_scout
@@ -445,6 +449,12 @@ def main():
             def adapt(unit, data):
                 return cold.apply(unit,base_cold(unit,data),cold_tables)
             target += "_cold"
+        if args.strict_tickets:
+            import joint_strict_tickets as strict
+            base_strict = adapt
+            def adapt(unit, data):
+                return strict.apply(unit,base_strict(unit,data))
+            target += "_strict"
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
         if args.imem_plan or args.rolling_cache_strip:
