@@ -733,10 +733,8 @@ def run(args):
             raise ValueError("Layer comparison needs --parent-root for step 16")
     layer_aux = recipe.get("aux_scope") == "mean-of-layers"
     backend = varlen_backend(args.varlen) if args.varlen else None
-    if args.branch:
-        if not backend or mix not in ("compass", "wiki8") or not args.review:
-            raise ValueError("T1 branches require packed Compass and the ARC32 panel")
-        review = json.loads(checked(args.review, ARC32))
+    if args.branch and (not backend or mix not in ("compass", "wiki8")):
+        raise ValueError("T1 branches require packed Compass training")
     if backend and (not start or (parent and not args.branch) or mix not in ("compass", "wiki8") or not layer_aux):
         raise ValueError("--varlen resumes the layer-balanced Compass training run in place")
     root.mkdir(parents=True, exist_ok=True)
@@ -892,10 +890,6 @@ def run(args):
                     following = batch_digest(pending.result()[0]) if lookahead else None
                     save(root, model, opt, step, cursor, now, first, following, recipe=recipe, backend=backend)
                 metric_file(root, f"held-{step:06d}.json", now)
-                if args.branch:
-                    answers = free_answers(model, text.pyra, review, step, backend)
-                    metric_file(root, f"arc-{step:06d}.json", answers)
-                    print("ARC32", step, answers["counts"], flush=True)
                 print(f"T1 {step} CE {now['ce']:.6f}, active {now['active']}, "
                       f"held and save {time.perf_counter() - end:.2f}s", flush=True)
                 if check_release(step, stop):
@@ -912,7 +906,6 @@ if __name__ == "__main__":
     parser.add_argument("--until", type=int, required=True)
     parser.add_argument("--resume", type=int, default=0)
     parser.add_argument("--branch", choices=("steady", "cool", "control", "wiki8", *DOSE_ARMS, *SPAN_ARMS, "taper2048"))
-    parser.add_argument("--review", type=Path)
     parser.add_argument("--layer-aux", action="store_true")
     parser.add_argument("--parent-root", type=Path)
     parser.add_argument("--source-mix", choices=("compass", "wiki16", "wiki8"))
