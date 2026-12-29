@@ -67,6 +67,9 @@ bool v8a_init(struct v8a_transport *, const struct v8a_ops *, void *,
  * the resulting bytes. WAIT means no issue and caller may retry. */
 enum v8a_result v8a_issue_sd(struct v8a_transport *, const struct v8a_route *,
     struct v8a_step, unsigned cart, struct v8a_ticket *);
+/* For route-independent requests, pass an extent from the bound manifest. */
+enum v8a_result v8a_issue_extent(struct v8a_transport *, const struct v8a_band *,
+    unsigned cart, struct v8a_ticket *);
 enum v8a_result v8a_issue_pi(struct v8a_transport *, struct v8a_ticket cart,
     unsigned ram, struct v8a_ticket *);
 enum v8a_result v8a_progress(struct v8a_transport *);

@@ -67,12 +67,22 @@ enum v8a_result v8a_issue_sd(struct v8a_transport *t, const struct v8a_route *ro
         return V8A_WAIT;
     struct v8a_band b;
     if (!t->ops->lookup(t->context, route->layer, step.role,
-                        route->expert[step.rank], step.row_start, &b) ||
-        !valid_band(t, &b, cart))
+                        route->expert[step.rank], step.row_start, &b))
         return V8A_ERROR;
-    t->cs[cart] = (struct v8a_slot){V8A_ACTIVE, ++t->generation, b};
+    return v8a_issue_extent(t, &b, cart, out);
+}
+
+enum v8a_result v8a_issue_extent(struct v8a_transport *t, const struct v8a_band *b,
+    unsigned cart, struct v8a_ticket *out)
+{
+    if (!out || !b || t->fault || cart >= t->carts ||
+        t->generation == UINT64_MAX || !valid_band(t, b, cart))
+        return V8A_ERROR;
+    if (t->sd >= 0 || t->pi >= 0 || t->cs[cart].state != V8A_FREE)
+        return V8A_WAIT;
+    t->cs[cart] = (struct v8a_slot){V8A_ACTIVE, ++t->generation, *b};
     t->sd = (int)cart;
-    if (!t->ops->sd_issue(t->context, b.sector, b.padded / V8A_SECTOR, t->cart[cart].addr)) {
+    if (!t->ops->sd_issue(t->context, b->sector, b->padded / V8A_SECTOR, t->cart[cart].addr)) {
         t->fault = true;
         return V8A_ERROR;
     }
