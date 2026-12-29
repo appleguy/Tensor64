@@ -119,6 +119,15 @@ def summarize(rows, scores, answers):
 
 def checkpoints(args, loader, device):
     jobs = JOBS[args.host][args.arm]
+    if args.uniform_reply:
+        parent, step = {1289: (1181, 16384), 1290: (1194, 32768)}[args.uniform_reply]
+        job = parent if args.preflight else args.uniform_reply
+        net, identity = loader.load(job, device=device)
+        if (identity["job"] != job or identity["step"] != step
+                or identity.get("reply_updates") != (None if args.preflight else 325)):
+            raise ValueError("Wrong uniform checkpoint or update count")
+        yield "parent" if args.preflight else "uniform", (net, identity)
+        return
     if args.late_reply:
         # The parent exists before either child. Both live children are
         # restored only inside allocations dependent on their respective fits.
@@ -229,7 +238,9 @@ def main():
     p.add_argument("--host", choices=JOBS, default="flux")
     p.add_argument("--arm", choices=JOBS["flux"], required=True)
     p.add_argument("--short-reply", action="store_true")
-    p.add_argument("--late-reply", choices=("full", "short"))
+    adaptation = p.add_mutually_exclusive_group()
+    adaptation.add_argument("--late-reply", choices=("full", "short"))
+    adaptation.add_argument("--uniform-reply", type=int, choices=(1289, 1290))
     p.add_argument("--compact-reply", action="store_true")
     p.add_argument("--explain", action="store_true")
     p.add_argument("--control", type=Path)
@@ -244,9 +255,10 @@ def main():
     mode.add_argument("--preflight", action="store_true")
     mode.add_argument("--output", type=Path)
     args = p.parse_args()
-    if args.late_reply and (args.host != "flux" or args.arm != "h12kv4" or not args.everyday
-                            or args.short_reply or args.compact_reply or args.explain):
-        p.error("Late replies require the native Flux 12/4 Everyday comparison")
+    if (args.late_reply or args.uniform_reply) and (
+            args.host != "flux" or args.arm != "h12kv4" or not args.everyday
+            or args.short_reply or args.compact_reply or args.explain):
+        p.error("Late and uniform replies require the native Flux 12/4 Everyday comparison")
     if args.short_reply and (args.host != "flux" or not args.everyday or args.compact_reply or args.explain):
         p.error("Short reply scoring requires native Flux Everyday")
     native = module(args.native, "native_lm_eval")
