@@ -9,7 +9,8 @@ from expert import dep
 from run import HERE, BASE, replace, donor
 
 HEAD = "--head" in sys.argv
-DIRECT = "--direct" in sys.argv
+WEIGHTS = "--weights" in sys.argv
+DIRECT = "--direct" in sys.argv or WEIGHTS
 BOUND = "--bound" in sys.argv or DIRECT
 ROUTER = "--router" in sys.argv
 VALUE = "--value" in sys.argv
@@ -28,6 +29,7 @@ CHAIN = "--expert" in sys.argv or TRIM
 if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT,LANDING,BOUND,ROUTER))>1 or sum((PROFILE,REACQUIRE,ORDER,PAIRS))>1:
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
+    ("TBLW","weights",64,0) if WEIGHTS else
     ("TBLR","router",24,0) if ROUTER else
     ("TBLD","direct",64,0) if DIRECT else
     ("TBLB","bound",64,0) if BOUND else
@@ -233,6 +235,7 @@ def fixture(base, host):
         body = body.split("/* DEVICE */")[0] + (HERE/"router.inc").read_text()
     if BOUND:
         src += "#define DIRECT_CASE "+str(int(DIRECT))+"\n"
+        src += "#define CHANGING "+str(int(WEIGHTS))+"\n"
         body = body.split("/* DEVICE */")[0] + (HERE/"bound.inc").read_text()
         if DIRECT:
             body = replace(body,"paired=%u","direct=%u")
@@ -240,6 +243,10 @@ def fixture(base, host):
         gate = linked_orders()
         for name in ("v8_async_transport.h","v8_executor.h","v8_live_bind.h","v8_executor.c","v8_live_bind.c"):
             code = original("7b6f171a25c991d8a448d43f5b64989b6dd5a384",name)
+            if WEIGHTS and name=="v8_executor.c":
+                # Only the immutable, non-staged executor table grows.
+                code = replace(code, "g->rams > V8A_SLOTS",
+                               "g->rams > (g->staged ? V8A_SLOTS : 64)")
             gate += "\n".join(line for line in code.splitlines() if not line.startswith('#include "v8_'))+"\n"
     if LANDING:
         src += "#define LEASE "+str(int(LEASE))+"\n"

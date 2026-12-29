@@ -1,10 +1,12 @@
 """Standalone V8 live binder and four-expert gate/up compute receipt."""
 
 
-def validate(lines, *, physical=True, direct=False):
+def validate(lines, *, physical=True, direct=False, weights=False):
     if isinstance(lines,str):
         lines = lines.splitlines()
-    tag = "TBLD" if direct else "TBLB"
+    direct = direct or weights
+    tag = "TBLW" if weights else "TBLD" if direct else "TBLB"
+    witness = 0x53b1a473 if weights else 0x1ceae700 if direct else 0x182f333c
     field = "direct" if direct else "paired"
     rows = [s.strip() for s in lines if s.startswith(tag+",")]
     boot = f"{tag},BOOT,build={tag.lower()}28,aux={int(physical)},boot=0x03071240,final=0x03071240,drain=1"
@@ -22,7 +24,7 @@ def validate(lines, *, physical=True, direct=False):
     runs = []
     for k in range(4):
         r = row("RUN",f"k {field} prepare bind end checks x")
-        if ((r["k"],r[field],r["checks"],r["x"])!=(k,k in (1,2),128,0x1ceae700 if direct else 0x182f333c)
+        if ((r["k"],r[field],r["checks"],r["x"])!=(k,k in (1,2),128,witness)
                 or not 0<r["prepare"]<r["bind"]<r["end"]):
             raise ValueError("TBLB route or output")
         prev = r["bind"]

@@ -12,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-weights": "7931bf67d317d81cd41eced86cff07adb7ff4975bc29b663183cfb6b3a47c0ff",
     "sync-router": "bd168501b917592fe2b770033b431591a9b0481ea58311ee409719cb20216cfa",
     "sync-direct": "b68a056515d76d10f5b24ae3d3ac4cad18d2661c561f268933695ce760512c13",
     "sync-bound": "29f4674b778d154a258995be67bebef9c70d1f3af9ea86281a2172b993df2826",
@@ -480,7 +481,7 @@ def router_arm(run):
 def fanout(name):
     c = capture(name)
     account_arm = landing_arm if name in ("sync-landing","sync-lease") else fanout_arm
-    if name in ("sync-bound","sync-direct"):
+    if name in ("sync-bound","sync-direct","sync-weights"):
         account_arm = bound_arm
     if name=="sync-router":
         account_arm = router_arm
@@ -501,7 +502,7 @@ def fanout(name):
         return dict(captures={name:c},hz=HZ,arms=arms,metrics=metrics,
                     unknown=["SP active cycles within wait", "cache and bus contention",
                              "selection, softmax and live router error outside fixture"])
-    if name in ("sync-bound","sync-direct"):
+    if name in ("sync-bound","sync-direct","sync-weights"):
         return dict(captures={name:c},hz=HZ,arms=arms,metrics=metrics,
                     unknown=["SP vs CPU time inside projection", "cache and bus contention",
                              "down arithmetic, route selection and transport outside fixture"])
@@ -837,6 +838,7 @@ if __name__ == "__main__":
                 "sync-bound": lambda: fanout("sync-bound"),
                 "sync-router": lambda: fanout("sync-router"),
                 "sync-direct": lambda: fanout("sync-direct"),
+                "sync-weights": lambda: fanout("sync-weights"),
                 "sync-lease": lambda: fanout("sync-lease"),
                 "sync-reacquire": lambda: fanout("sync-reacquire"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,

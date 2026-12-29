@@ -3,9 +3,10 @@
 static bool compact=false,irq_saved,irq_enabled;
 static unsigned used,boot_tuple,start;
 static struct tb_pk_input gate_vector;
-static _Alignas(64) uint8_t resident[N][CAP];
+enum { PACKETS=CHANGING?64:N };
+static _Alignas(64) uint8_t resident[PACKETS][CAP];
 static _Alignas(64) struct { uint32_t lo[16]; uint8_t data[CAP]; uint32_t hi[16]; } landing;
-static float x[768],reference_rows[N][64];
+static float x[768],reference_rows[PACKETS][64];
 static struct { uint32_t lo[4]; float y[N][64]; uint32_t hi[4]; } result_rows[4];
 /* CLOCKS */
 /* READER */
@@ -16,6 +17,11 @@ static const uint32_t position_id=0;
 static const unsigned ranks[4]={0,3,2,1};
 static const struct v8a_ram ram={landing.data,CAP,true};
 static const struct v8x_grant grant={&ram,NULL,1,0,245781504,false};
+#if CHANGING
+static struct v8a_ram slots[64];
+static unsigned offsets[64];
+static const struct v8x_grant ready_table={slots,NULL,64,0,245781504,false};
+#endif
 static unsigned next_op,lookups,drains,downs;
 static const struct v8x_op *owner;
 typedef struct { unsigned copy,ready,enter,leave,release; } record;
@@ -61,23 +67,25 @@ static bool read_cb(void *ctx,const struct v8x_batch *batch,const struct v8x_op 
     unsigned rank=ranks[next_op/16],i=schedule[paired(used)][next_op%16];
     if (batch->count!=1 || batch->expert!=route.expert[rank] ||
         batch->consumers[0].rank!=rank || batch->consumers[0].tile ||
-        op->role!=i/8 || op->row_start!=64*(i%8) || op->ram ||
+        op->role!=i/8 || op->row_start!=64*(i%8) ||
+        op->ram!=(CHANGING && direct(used)?next_op:0) ||
         op->valid_bytes!=28416 || op->backing_bytes!=CAP) return false;
     record *r=&runs[used].op[next_op];
     r->copy=elapsed();
     if (!direct(used)) {
-        memcpy(landing.data,resident[DIRECT_CASE?0:i],CAP);
+        memcpy(landing.data,resident[CHANGING?next_op:DIRECT_CASE?0:i],CAP);
         data_cache_hit_writeback(landing.data,CAP);
     }
     r->ready=elapsed();
     owner=op;
-    *payload=landing.data;
+    *payload=CHANGING && direct(used)?resident[next_op]:landing.data;
     return true;
 }
 static bool project_cb(void *ctx,const struct v8x_batch *batch,const struct v8x_op *op,
                        unsigned index,const void *payload)
 {
-    if (op!=owner || index || payload!=landing.data || next_op>=64) return false;
+    if (op!=owner || index || next_op>=64 ||
+        payload!=(CHANGING && direct(used)?resident[next_op]:landing.data)) return false;
     record *r=&runs[used].op[next_op];
     float *out=result_rows[batch->consumers[index].rank].y[op->role*8+op->row_start/64];
     r->enter=elapsed();
@@ -111,9 +119,19 @@ static bool boundary_cb(void *ctx,const struct v8x_batch *batch)
 static const struct v8x_callbacks cb={lookup_cb,read_cb,project_cb,release_cb,drain_cb,boundary_cb};
 static void setup(void)
 {
-    for (unsigned i=0;i<N;++i) {
-        const uint8_t *packet=produce(DIRECT_CASE?0:i);
+    for (unsigned i=0;i<PACKETS;++i) {
+        const uint8_t *packet=produce(DIRECT_CASE && !CHANGING?0:i);
         memcpy(resident[i],packet,28416);
+#if CHANGING
+        struct v8_band b;
+        if (v8_lookup(1,i%16<8?V8_GATE:V8_UP,route.expert[ranks[i/16]],64*(i%8),&b)
+            || b.padded_bytes!=CAP || b.valid_bytes!=28416 || b.payload_in_sector) finish_guest(1);
+        slots[i]=(struct v8a_ram){resident[i],CAP,true};
+        offsets[i]=b.sector*512;
+        for (unsigned j=0;j<i;++j)
+            if (offsets[j]==offsets[i] || !memcmp(resident[i],resident[j],28416)) finish_guest(1);
+        data_cache_hit_writeback(resident[i],CAP);
+#endif
         if (!i) memcpy(x,inputs,sizeof x);
         memcpy(inputs,x,sizeof x);
         reference(descriptor(i));
@@ -126,7 +144,7 @@ static void trial(unsigned k)
     memcpy(order.band,schedule[paired(k)],16);
     struct v8x_plan plan;
     memset(&landing,0xa5,sizeof landing);
-    if (DIRECT_CASE) {
+    if (DIRECT_CASE && !CHANGING) {
         /* Both arms start with the same already coherent, exclusive slot. */
         memcpy(landing.data,resident[0],CAP);
         data_cache_hit_writeback(landing.data,CAP);
@@ -142,8 +160,21 @@ static void trial(unsigned k)
     const struct v8x_live live={&route,&position_id,1,1};
     if (v8x_bind_live(&plan,&storage,&order,&live,&grant,0,(struct v8x_first_ids){1,1,1,1},&cb,NULL)
         || plan.count!=4 || lookups!=64) finish_guest(1);
+    const struct v8x_grant *published=&grant;
+#if CHANGING
+    for (unsigned b=0;b<4;++b) {
+        if (plan.batches[b].expert!=route.expert[ranks[b]]) finish_guest(1);
+        for (unsigned j=0;j<16;++j) {
+            struct v8x_op *op=&storage.ops[b][j];
+            unsigned slot=16*b+8*op->role+op->row_start/64;
+            if (slot!=16*b+j || offsets[slot]!=op->image_offset) finish_guest(1);
+            if (direct(k)) op->ram=slot;
+        }
+    }
+    if (direct(k)) published=&ready_table;
+#endif
     runs[k].bind=elapsed();
-    if (v8x_execute(&plan,&live,&grant,&cb,NULL)) finish_guest(1);
+    if (v8x_execute(&plan,&live,published,&cb,NULL)) finish_guest(1);
     runs[k].end=elapsed();
     runs[k].checks=lookups;
     if (next_op!=64 || drains!=4 || downs!=4 || owner || sp.loaded || sp.failed ||
@@ -151,7 +182,7 @@ static void trial(unsigned k)
     for (unsigned t=0;t<4;++t) {
         for (unsigned i=0;i<N;++i) for (unsigned j=0;j<64;++j) {
             float v=result_rows[t].y[i][j];
-            if (!isfinite(v) || bits(v)!=bits(reference_rows[i][j])) finish_guest(1);
+            if (!isfinite(v) || bits(v)!=bits(reference_rows[CHANGING?16*ranks[t]+i:i][j])) finish_guest(1);
             runs[k].witness=runs[k].witness*33u+bits(v);
         }
         for (unsigned i=0;i<4;++i)
