@@ -100,13 +100,18 @@ def encode_turn(tokenizer, prompt, reply):
     return prefix, ids[len(prefix):] + [1]
 
 
-def training_data(tokenizer, raw):
+def training_data(tokenizer, raw, short=False):
     if digest(raw) != QA2:
         raise ValueError("Expected screened QA2 stream")
     turns = [encode_turn(tokenizer, **json.loads(line)) for line in raw.splitlines()]
     targets = sum(len(r) for p, r in turns)
     if (len(turns), targets) != (8261, 379141):
         raise ValueError("Unexpected turn or reply count")
+    if short:
+        turns = [(p, r) for p, r in turns if len(r) <= 24]
+        targets = sum(len(r) for _, r in turns)
+        if (len(turns), targets) != (2596, 34204):
+            raise ValueError("Unexpected short QA2 subset")
     train = batches(turns)
     recipe = dict(stream=QA2, turns=len(turns), targets=targets, updates=len(train),
                   batch_size=BATCH, seed=SEED, peak_lr=PEAK_LR, warmup=16,
@@ -114,6 +119,8 @@ def training_data(tokenizer, raw):
                   weight_decay=.1, clip=1., balance=.01, context=128, passes=1,
                   labels="answer-and-eos", router_padding=sum(x.numel() for x, _ in train)
                   - sum(len(p) + len(r) - 1 for p, r in turns))
+    if short:
+        recipe["max_reply_including_eos"] = 24
     return train, recipe
 
 
@@ -165,6 +172,8 @@ def main():
                         help="Use a 32768 checkpoint, checking its earlier 16384 result.json")
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--short", action="store_true",
+                        help="Keep naturally complete replies of at most 24 IDs including EOS")
     args = parser.parse_args()
     if args.root.exists():
         parser.error("A separate unused child directory is required")
@@ -188,7 +197,7 @@ def main():
     held = torch.frombuffer(bytearray(base.checked(fd(8).read_bytes(), lean.HELD)),
                             dtype=torch.int32).reshape(3, 32, 2048)
     facts = bind_facts(scorer)
-    train, recipe = training_data(tok, fd(12).read_bytes())
+    train, recipe = training_data(tok, fd(12).read_bytes(), args.short)
     report = args.checkpoint.with_name("result.json").read_bytes()
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True, mmap=True)
     step = 32768 if args.prior_result is not None else 16384
