@@ -34,8 +34,8 @@ struct tb_pk_input {
     enum tb_pk_format format;
 };
 
-/* cols=512 or 768. Finite FP32 input, with each nonzero slab maximum
- * large enough for a finite -127/peak. False leaves no usable input. */
+/* cols=512 or 768. Normal or signed-zero FP32 input, with each nonzero
+ * slab maximum at least 2^-119 for a finite -127/peak. False leaves no usable input. */
 bool tb_pk_prepare(struct tb_pk_input *prepared, enum tb_pk_format format,
                    const float *vector, unsigned cols);
 
@@ -52,10 +52,19 @@ struct tb_pk_sp {
 /* Run only with exclusive SP ownership and no unjoined prior SP producer.
  * Packet must have 16B alignment and be ready for both cached metadata
  * reads and physical SP DMA. Reader supplies coherence and holds the lease
- * until return. Caller provides a disjoint FP32 output of rows floats.
+ * through return, or through a successful drain on failure. Caller
+ * provides a disjoint FP32 output of rows floats.
  * Writes all rows from +0, folding in slab order. Does not touch PI/SD. */
 bool tb_pk_project(struct tb_pk_sp *sp, const struct tb_pk_input *prepared,
                    const void *packet, size_t bytes, unsigned rows, float *out);
+
+/* Optional V6HS experiment. Build both C and embed.S with
+ * TB_PK_ENABLE_STRIP. Same ownership as project; only Q6 c768 104/72 rows.
+ * Uses its own 2496-byte raw lease and performs the final ordered fold. */
+#ifdef TB_PK_ENABLE_STRIP
+bool tb_pk_project_q6_strip(struct tb_pk_sp *sp, const struct tb_pk_input *prepared,
+                            const void *packet, size_t bytes, unsigned rows, float *out);
+#endif
 
 /* Success requires SP Halted and no SP DMA pending. Releases code residency
  * so another owner can overwrite IMEM and DMEM. Sticky failure stays set. */
