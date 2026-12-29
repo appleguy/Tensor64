@@ -432,8 +432,10 @@ JOINT_DECISION_OFFSETS = {
     "tinybrain-joint-decision-domain-700": 0x700,
 }
 JOINT_DECISION_LANDINGS.update(dict.fromkeys(JOINT_DECISION_OFFSETS, 2))
+JOINT_WHOLE_V6_FIXTURE = "tinybrain-joint-whole-v6"
 JOINT_STAGE_AUX_TAGS = (JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
-                        | dict.fromkeys(JOINT_DECISION_LANDINGS, "TBDL"))
+                        | dict.fromkeys(JOINT_DECISION_LANDINGS, "TBDL")
+                        | {JOINT_WHOLE_V6_FIXTURE: "TBDL"})
 SD_PROBE_TAGS = {"tinybrain-sd-probe": "TBZP"}
 JOINT_FRESH_AUX_TAGS = JOINT_STAGE_AUX_TAGS | SD_PROBE_TAGS
 
@@ -741,6 +743,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         validate = _validator("tinybrain_sd_probe_log",
                               "tinybrain_staged_native/sd_probe_receipt.py")
         return validate(relevant, physical=physical)
+    if fixture == JOINT_WHOLE_V6_FIXTURE:
+        validate = _validator("tinybrain_joint_whole_v6_log",
+                              "tinybrain_staged_native/joint_whole_v6_receipt.py")
+        return validate(relevant, physical=physical, rom_zhash=rom_zhash)
     if fixture in JOINT_DECISION_LANDINGS:
         validate = _validator("tinybrain_joint_decision_log",
                               "tinybrain_staged_native/joint_decision_receipt.py")
