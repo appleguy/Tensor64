@@ -11,6 +11,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "packed-control": "23b4f92b051bd42a775562195b25b37e590c1487cf65a01542da4d817cd86af9",
     "cpu-core": "5a32a4501055f73a9a46a89dc0a227feb7c186c55b07f78dd72549140ec570a9",
     "cpu-live": "2215f80ac5281b1c42f8beb6cb2269bacf947aa12182031ca8ff46d699b12bf3",
     "packed-cache": "66689b27b2dc84c2c7d947505b6e7b282f81a5fa28f08b280f9f77ede184428c",
@@ -121,8 +122,39 @@ def cache():
     return dict(captures={"cache": c}, hz=HZ, arms=arms, metrics=metrics)
 
 
+def control():
+    c = capture("packed-control")
+    runs = c["result"]["runs"]
+    arms = []
+    for run in runs:
+        a = account(run)
+        w = run["window"]
+        a.update(arm=w["arm"], restore=w["restore"], paid=w["total"],
+                 window_other=w["total"]-w["arm"]-w["restore"]-a["wall"])
+        arms.append(a)
+    groups = dict(boot_serial=(0, 7), boot_pipe=(1, 6), control_pipe=(2, 5), control_serial=(3, 4))
+    metrics = dict(bytes_per_arm=504000, rows_per_arm=800)
+    for name, ids in groups.items():
+        for key in ("arm", "restore", "paid", "window_other", "wall", "fill", "follow_poll",
+                    "busy_lower", "issue_upper", "post_project_busy"):
+            metrics[name+"_"+key] = mean(arms[i][key] for i in ids)
+        for key in arms[0]["foreground"]:
+            metrics[name+"_"+key] = mean(arms[i]["foreground"][key] for i in ids)
+        for field in ("paid", "busy_lower", "issue_upper"):
+            metrics[name+"_"+field+"_MBps"] = 504000*HZ/1e6/metrics[name+"_"+field]
+    for name, a, b in (("serial_profile", "boot_serial", "control_serial"),
+                       ("pipe_profile", "boot_pipe", "control_pipe"),
+                       ("boot_overlap", "boot_serial", "boot_pipe"),
+                       ("control_overlap", "control_serial", "control_pipe")):
+        for key in ("paid", "wall", "arm", "restore", "window_other", *arms[0]["foreground"]):
+            metrics[name+"_saved_"+key] = metrics[a+"_"+key]-metrics[b+"_"+key]
+        for i, j in zip(groups[a], groups[b], strict=True):
+            metrics[f"saved_paid_{i}_{j}"] = arms[i]["paid"]-arms[j]["paid"]
+    return dict(captures={"control": c}, hz=HZ, arms=arms, metrics=metrics)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("which", choices=("cpu", "pipeline", "cache"))
+    parser.add_argument("which", choices=("cpu", "pipeline", "cache", "control"))
     args = parser.parse_args()
-    print(json.dumps({"cpu": cpu, "pipeline": pipeline, "cache": cache}[args.which](), indent=2))
+    print(json.dumps({"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control}[args.which](), indent=2))
