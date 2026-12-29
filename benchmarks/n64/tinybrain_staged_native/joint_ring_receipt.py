@@ -43,7 +43,7 @@ def validate_pi(lines, *, physical=True, active=True):
     return _validate(lines, physical, "TBR1" if active else "TBR0", "54425250", True, active)
 
 
-def _validate(lines, physical, tag, aux, rolling, early_pi=None):
+def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=False):
     if isinstance(lines,str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -65,8 +65,10 @@ def _validate(lines, physical, tag, aux, rolling, early_pi=None):
         if not m:
             raise ValueError(f"{tag} malformed RING")
         exp = p["resident_expert"]
-        lengths = list(session_lengths(exp))
-        n = sum(lengths)
+        # Continuous readers account for the one open, wrap and close in
+        # SESSION. Their RING rows still witness every bypass operation.
+        lengths = [] if continuous else list(session_lengths(exp))
+        n = exp["bypass"] if continuous else sum(lengths)
         # Each expert has its own 28-action-group cursor. Only the first
         # packet of each group is requested at the point it is submitted.
         ahead = n-n//28 if rolling else 0
@@ -79,8 +81,10 @@ def _validate(lines, physical, tag, aux, rolling, early_pi=None):
         # A queued successor at the last HEAD sample is not a timed overlap.
         if pending > ahead:
             raise ValueError(f"{tag} phase {p['i']} impossible PI backlog")
-        if ((not n and any(values[10:])) or (n and (
-                min(setup,publish,wait)<=0 or not 234375*len(lengths)<=settle<=close or
+        if ((continuous and (setup or close or settle)) or
+                (not n and any(values[10:])) or (n and (
+                min(publish,wait)<=0 or (not continuous and not setup) or
+                not 234375*len(lengths)<=settle<=close or
                 setup+publish+close>p["rail"]["select"] or wait>p["rail"]["sd"]))):
             raise ValueError(f"{tag} phase {p['i']} LIST accounting mismatch")
         p["ring"] = dict(zip(FIELDS,values),session_lengths=lengths)
