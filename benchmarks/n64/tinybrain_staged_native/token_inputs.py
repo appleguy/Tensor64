@@ -11,6 +11,56 @@ import description_v8
 from native_workload_v6 import sequence
 
 
+DEFAULT_BINDING = Path(__file__).with_name('v6_decision_inputs.json')
+
+
+def decision_options():
+    """Share the deployment and retrospective replay search domain."""
+    import argparse
+    parser = argparse.ArgumentParser()
+    for name in ('timed', 'lane', 'out'):
+        parser.add_argument(name, type=Path)
+    parser.add_argument('link', nargs='?', default=argparse.SUPPRESS)
+    parser.add_argument('--binding', type=Path, default=DEFAULT_BINDING)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--legacy-offsets', dest='all_offsets', action='store_false',
+                      help='reproduce the original 0 and 0x700 experiment')
+    mode.add_argument('--all-offsets', action='store_true',
+                      help='enumerate every aligned placement in the linked arena (default)')
+    parser.set_defaults(all_offsets=None)
+    return parser
+
+
+def decision_inputs(timed, lane, inputs, binding, all_offsets, single=False):
+    """Use linked geometry by default. Preserve explicit caller restrictions."""
+    from dataclasses import replace
+    if inputs is not None:
+        return replace(inputs, offsets=None) if all_offsets else inputs
+    return TokenInputs.deployed(timed, lane, binding=binding, landing_count=1 if single else 2,
+                                offsets=None if all_offsets is not False else
+                                ((0,) if single else (0, 0x700)))
+
+
+def cart_spans(doc, grants):
+    """Pack declared dense demands inside external, half-open hardware grants."""
+    sizes = {
+        'attention': sum(m['bands'] * m['padded_bytes']
+                         for layer in doc['attention'] for m in layer.values()),
+        'head': sum(b['padded_bytes'] for b in doc['head']),
+    }
+    spans = {}
+    for name in ('attention', 'head', 'native'):
+        lo, limit = grants[name]
+        end = lo + sizes.get(name, limit - lo)
+        if (not 0 <= lo < end <= limit or lo % doc['sector_bytes'] or
+                end % doc['sector_bytes']):
+            raise ValueError(f'{name} demand outside aligned cartridge grant')
+        if any(lo < right and left < end for left, right in spans.values()):
+            raise ValueError('concurrent cartridge spans overlap')
+        spans[name] = (lo, end)
+    return spans
+
+
 @dataclass(frozen=True)
 class TokenInputs:
     description: dict
@@ -33,30 +83,33 @@ class TokenInputs:
 
     @classmethod
     def deployed(cls, timed, lane, *, phase_index=2, offsets=(0,), landing_count=2,
-                 description=None, routes=None):
+                 description=None, routes=None, binding=DEFAULT_BINDING):
         """Load the mixed reader's measured controls. Grant no physical memory."""
+        spec = json.loads(Path(binding).read_text())
+
         def read(name):
-            return json.loads((timed/name).read_text())
+            return json.loads((timed/spec[name]).read_text())
 
         def capture(run):
             value, = run['captures'].values()
             return value['result']['phases']
 
         if description is None:
-            description = description_v8.default()
+            description = (read('description') if 'description' in spec
+                           else description_v8.default())
+        spans = cart_spans(description, spec['cart'])
         if routes is None:
-            routes = read('staged-route/SIM-ROUTES.json')['positions']
-        dense = read('fixed-slots/JOINT-ATTENTION-SCORE.json')
-        rolling = read('fixed-slots/JOINT-RING-SCORE.json')
-        native = read('fixed-slots/JOINT-RING-NATIVE-CHUNKS.json')['phases'][str(phase_index)]
+            routes = read('routes')['positions']
+        dense = read('attention')
+        rolling = read('ring')
+        native = read('native')['phases'][str(phase_index)]
         return cls(description, tuple(routes), phase_index,
-                   capture(read('fixed-slots/DOWN-ACTIVE-SCORE.json'))[phase_index],
+                   capture(read('service'))[phase_index],
                    capture(dense['serial'])[phase_index],
                    capture(rolling['rolling'])[phase_index],
                    capture(rolling['baseline'])[1]['ring'],
-                   read('planned-resident/SIM-PHYSICAL-DEMAND.json'), native,
-                   lane/'placement.json', (0x12200800, 0x12d94800),
-                   (0x10800800, 0x11b3ba00), (0x12000200, 0x12010200),
+                   read('physical'), native, lane/spec['placement'],
+                   spans['attention'], spans['head'], spans['native'],
                    None if offsets is None else tuple(offsets), landing_count)
 
     def memory(self, layout):

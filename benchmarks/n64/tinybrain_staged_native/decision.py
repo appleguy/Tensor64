@@ -1,10 +1,10 @@
 """Compare complete Tick witnesses. Only the expert-free solve selects deployment."""
 from dataclasses import replace
-import json,sys,time
+import json,time
 from pathlib import Path
 from decision_remote import remote
 from token_complete import Complete,Symbols,LINK,hz,hv
-from token_inputs import TokenInputs
+from token_inputs import DEFAULT_BINDING, decision_inputs, decision_options
 from token_mixed import price,calibrated,tiled
 
 
@@ -48,10 +48,8 @@ def bind(t,s,clocks):
     return replace(s,programs=(replace(program,uses=uses),))
 
 
-def run(timed,lane,out,link=LINK,*,inputs=None,strip=None,all_offsets=False):
-    inp=inputs if inputs is not None else TokenInputs.deployed(timed,lane,offsets=(0,0x700))
-    if all_offsets:
-        inp=replace(inp,offsets=None)
+def run(timed,lane,out,link=LINK,*,inputs=None,strip=None,all_offsets=None,binding=DEFAULT_BINDING):
+    inp=decision_inputs(timed,lane,inputs,binding,all_offsets)
     t=Complete(timed,lane,Symbols(link),inputs=inp)
     if strip is None:
         strip='q4s' in t.back
@@ -67,9 +65,5 @@ def run(timed,lane,out,link=LINK,*,inputs=None,strip=None,all_offsets=False):
     print(doc['seconds'],doc['audit']['status'],[(x['label'],x['delta'],x['wall']) for x in doc['audit']['rows']])
 
 if __name__=='__main__':
-    args=sys.argv[4:]
-    all_offsets='--all-offsets' in args
-    if all_offsets:
-        args.remove('--all-offsets')
-    run(*map(Path,sys.argv[1:4]),*args,all_offsets=all_offsets)
+    run(**vars(decision_options().parse_args()))
 # Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79.1

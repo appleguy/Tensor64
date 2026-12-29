@@ -2,12 +2,12 @@
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-import sys,json
+import json
 from decision_remote import remote
 from token_complete import Complete,LINK,Symbols,hz,hv
 from token_v6 import Token,tiled
 from token_mixed import profiles,calibrated,price
-from token_inputs import TokenInputs
+from token_inputs import DEFAULT_BINDING, decision_inputs, decision_options
 from codesign.tick_e2e import imem_paging
 
 
@@ -22,12 +22,9 @@ def select(steps,nm,model):
     return Token.export(SimpleNamespace(nm=nm),steps,result,'decision',write=False)
 
 
-def run(timed,lane,out,link=LINK,strip=False,*,check=False,inputs=None,all_offsets=False):
-    one=strip=='single'
-    inp=inputs if inputs is not None else TokenInputs.deployed(
-        timed,lane,offsets=(0,) if one else (0,0x700),landing_count=1 if one else 2)
-    if all_offsets:
-        inp=replace(inp,offsets=None)
+def run(timed,lane,out,link=LINK,strip=False,*,check=False,inputs=None,all_offsets=None,
+        binding=DEFAULT_BINDING):
+    inp=decision_inputs(timed,lane,inputs,binding,all_offsets,strip=='single')
     t=Complete(timed,lane,Symbols(link),inputs=inp)
     mask,clocks=calibrated(timed) if strip else (0,{})
     steps=[]
@@ -60,12 +57,8 @@ def run(timed,lane,out,link=LINK,strip=False,*,check=False,inputs=None,all_offse
     print(out,layout,docs['decision_waves']['audit']['index'],prices)
 
 if __name__=='__main__':
-    args=sys.argv[4:]
-    check='--check' in args
-    if check:
-        args.remove('--check')
-    all_offsets='--all-offsets' in args
-    if all_offsets:
-        args.remove('--all-offsets')
-    run(*map(Path,sys.argv[1:4]),*args,check=check,all_offsets=all_offsets)
+    parser=decision_options()
+    parser.add_argument('strip',nargs='?',default=False)
+    parser.add_argument('--check',action='store_true')
+    run(**vars(parser.parse_args()))
 # Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79.1

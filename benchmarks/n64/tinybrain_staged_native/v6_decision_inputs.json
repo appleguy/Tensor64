@@ -1,0 +1,14 @@
+{
+  "routes": "staged-route/SIM-ROUTES.json",
+  "native": "fixed-slots/JOINT-RING-NATIVE-CHUNKS.json",
+  "physical": "planned-resident/SIM-PHYSICAL-DEMAND.json",
+  "service": "fixed-slots/DOWN-ACTIVE-SCORE.json",
+  "attention": "fixed-slots/JOINT-ATTENTION-SCORE.json",
+  "ring": "fixed-slots/JOINT-RING-SCORE.json",
+  "placement": "placement.json",
+  "cart": {
+    "attention": [304089088, 316229632],
+    "head": [276826112, 296991232],
+    "native": [301990400, 302055936]
+  }
+}
