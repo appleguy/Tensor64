@@ -255,6 +255,17 @@ class Broad64Test(unittest.TestCase):
         self.assertEqual(read_arm("haidass-32768-cool-early", source, rows, inputs), result)
         with self.assertRaises(ValueError):
             read_arm("haidass-32768-cool-off", source, rows, inputs)
+        quarter = dict(early, pkm_until=24576,
+                       pkm_parent_zhash="f0832f902220eb21433d7c384e6a80009b24709f5e22bc74eb9f1ea758c6414b")
+        name = "haidass-32768-cool-three-quarter"
+        source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=quarter)).encode()
+        self.assertEqual(read_arm(name, source, rows, inputs), result)
+        with self.assertRaises(ValueError):
+            read_arm("haidass-32768-cool-early", source, rows, inputs)
+        for bad in (dict(pkm_until=16384), dict(pkm_parent_zhash=None), dict(train=list(reversed(range(256))))):
+            source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(quarter, **bad))).encode()
+            with self.assertRaises(ValueError):
+                read_arm(name, source, rows, inputs)
         for cutoff in (None, 32768):
             source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(early, pkm_until=cutoff))).encode()
             with self.assertRaises(ValueError):

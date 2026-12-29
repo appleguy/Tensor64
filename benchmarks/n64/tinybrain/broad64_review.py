@@ -24,6 +24,9 @@ HAIDASS_PAIR = {"haidass-16384-off": "off", "haidass-16384-on": "on"}
 HAIDASS_COOL = {f"haidass-32768-cool-{arm}": arm for arm in ("off", "on")}
 HAIDASS_EARLY = "haidass-32768-cool-early"
 HAIDASS_COOL[HAIDASS_EARLY] = "off"
+HAIDASS_QUARTER = "haidass-32768-cool-three-quarter"
+HAIDASS_COOL[HAIDASS_QUARTER] = "off"
+ON_24576 = "f0832f902220eb21433d7c384e6a80009b24709f5e22bc74eb9f1ea758c6414b"
 MEMORY_CONTROLS = {f"haidass-32768-cool-{k}": k for k in ("bypass", "permuted")}
 HAIDASS_COOL.update({k: "on" for k in MEMORY_CONTROLS})
 HAIDASS_PAIR.update(HAIDASS_COOL)
@@ -282,7 +285,10 @@ def read_arm(name, source, rows, inputs):
                 raise ValueError("Wrong Haidass memory control")
             step = 32768 if name in HAIDASS_COOL or name in HAIDASS_STEADY else 16384
             common = {k: v for k, v in state.items() if k not in ("arm", "path", "pkm")}
-            if name == HAIDASS_EARLY:
+            if name == HAIDASS_QUARTER:
+                if common.pop("pkm_until", None) != 24576 or common.pop("pkm_parent_zhash", None) != ON_24576:
+                    raise ValueError("Wrong memory cutoff or 1277 midpoint")
+            elif name == HAIDASS_EARLY:
                 if common.pop("pkm_until", None) != 16384:
                     raise ValueError("Missing early memory cutoff")
             elif "pkm_until" in common:
