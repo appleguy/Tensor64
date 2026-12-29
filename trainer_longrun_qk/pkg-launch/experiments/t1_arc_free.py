@@ -34,7 +34,14 @@ QUARTER_ARM = "qa2-public-quarter"
 QUARTER_PLAN = "t1-qa2-public-quarter-v1"
 QUARTER_SIZE = 4
 QUARTER_TARGETS = 6781
-REPLY_PLANS = dict.fromkeys(CHAT_ARMS, CHAT_PLAN) | {CLEAN_ARM: CLEAN_PLAN, QUARTER_ARM: QUARTER_PLAN}
+EIGHTH_PLAN = "t1-qa2-public-eighth-v1"
+EIGHTH_ARMS = {"qa2-public-eighth-a": (0, 3390), "qa2-public-eighth-b": (1, 3391)}
+EIGHTH_SWAPS = (30, 46, 75)
+EIGHTH_STREAM = "c402c9d421617144640f17d3a438c80a58fc5d9848005177b8dee9805cd31cd5"
+QUARTER_STREAM_ARMS = (QUARTER_ARM, *EIGHTH_ARMS)
+REPLY_PLANS = (dict.fromkeys(CHAT_ARMS, CHAT_PLAN)
+               | {CLEAN_ARM: CLEAN_PLAN, QUARTER_ARM: QUARTER_PLAN}
+               | dict.fromkeys(EIGHTH_ARMS, EIGHTH_PLAN))
 QA2_ROWS = 8261
 OPEN_THINK = "5ebef64e171704c81d2de9f1b8014fb3c807ace345ef0820e1f522ce2f4b8d9f"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
@@ -131,11 +138,13 @@ def check_reply_input(arm, plan, pair_pin, clean_pin, *, quarter_pin=None, scori
             raise ValueError("Clean selection requires --clean-stream-pin with a lowercase zhash")
     elif clean_pin is not None:
         raise ValueError("--clean-stream-pin requires the clean-selection arm")
-    if arm == QUARTER_ARM:
+    if arm in QUARTER_STREAM_ARMS:
         if not quarter_pin or not re.fullmatch(r"[0-9a-f]{64}", quarter_pin):
-            raise ValueError("QA2 quarter requires --quarter-stream-pin with a lowercase zhash")
+            raise ValueError("QA2 quarter or eighth requires --quarter-stream-pin with a lowercase zhash")
+        if arm in EIGHTH_ARMS and quarter_pin != EIGHTH_STREAM:
+            raise ValueError("QA2 eighth requires the original 1454 quarter stream")
     elif quarter_pin is not None:
-        raise ValueError("--quarter-stream-pin requires the qa2-public-quarter arm")
+        raise ValueError("--quarter-stream-pin requires a QA2 quarter or eighth arm")
 
 
 def main():
@@ -159,7 +168,8 @@ def main():
     cli.add_argument("--clean-stream-pin", help="Expected zhash of the clean-selection JSONL")
     cli.add_argument("--quarter", type=Path, help="QA2-quarter public turns in ascending replacement-slot order")
     cli.add_argument("--quarter-stream-pin", help="Expected zhash of the quarter JSONL")
-    cli.add_argument("--reply-input", choices=(CHAT_PLAN, CLEAN_PLAN, QUARTER_PLAN), help="Named paired reply inputs")
+    cli.add_argument("--reply-input", choices=(CHAT_PLAN, CLEAN_PLAN, QUARTER_PLAN, EIGHTH_PLAN),
+                     help="Named paired reply inputs")
     cli.add_argument("--reply-input-pin", help="Expected pairing zhash, required when scoring")
     cli.add_argument("--reply-arm", choices=REPLY_PLANS, help="Expected paired child arm when scoring")
     for key in ("codec", "ggml", "broad", "base"):
@@ -192,8 +202,8 @@ def main():
         cli.error("--chat is required only for paired fits")
     if bool(args.clean) != (args.fit == CLEAN_ARM):
         cli.error("--clean is required only for clean-selection fits")
-    if bool(args.quarter) != (args.fit == QUARTER_ARM):
-        cli.error("--quarter is required only for qa2-public-quarter fits")
+    if bool(args.quarter) != (args.fit in QUARTER_STREAM_ARMS):
+        cli.error("--quarter is required only for QA2 quarter or eighth fits")
     if (paired_arm or args.step == 15872) and not paired_endpoint(args.step, paired_arm, args.reply_input_pin):
         cli.error("Use the 12288 paired parent or the 15872 matched-qa2 arm with the original pairing")
     if args.step == 12288 and args.fit not in (None, "short", "short-kd", "uniform", "uniform-kd", *REPLY_PLANS):
@@ -365,14 +375,20 @@ def clean_identity(stream_pin, pair_pin):
                                    replacements=CLEAN_REPLACEMENTS, pairing=pair_pin))
 
 
-def quarter_identity(stream_pin, pair_pin):
+def quarter_identity(stream_pin, pair_pin, arm=QUARTER_ARM):
     turns, targets, updates = CHAT_COUNTS
-    return dict(arm=QUARTER_ARM, stream=stream_pin, turns=turns, targets=targets,
-                public_targets=QUARTER_TARGETS, qa2_targets=targets - QUARTER_TARGETS,
+    if arm in EIGHTH_ARMS:
+        _, public_targets = EIGHTH_ARMS[arm]
+        replacements = turns // (2 * QUARTER_SIZE)
+    else:
+        public_targets = QUARTER_TARGETS
+        replacements = turns // QUARTER_SIZE
+    return dict(arm=arm, stream=stream_pin, turns=turns, targets=targets,
+                public_targets=public_targets, qa2_targets=targets - public_targets,
                 updates=updates, trainer=TRAINER,
-                input_binding=dict(name=QUARTER_PLAN, public_chat=PUBLIC_CHAT, qa2=QA2,
+                input_binding=dict(name=REPLY_PLANS[arm], public_chat=PUBLIC_CHAT, qa2=QA2,
                                    base_pairing=CHAT_ARC_PAIRING, quarter_stream=stream_pin,
-                                   replacements=turns // QUARTER_SIZE, pairing=pair_pin))
+                                   replacements=replacements, pairing=pair_pin))
 
 
 def padded_positions(batches):
@@ -425,7 +441,7 @@ def chat_training_data(args, trainer, tok):
         selected = match_chat_turns(chat, qa2)
         control = [qa2[i] for i in selected]
         pairing = dict(qa2_rows=selected, update_targets=chat_targets)
-        if args.fit == QUARTER_ARM:
+        if args.fit in QUARTER_STREAM_ARMS:
             qa2_pair_pin = trainer.digest(json.dumps(pairing, separators=(",", ":")).encode())
             if qa2_pair_pin != CHAT_ARC_PAIRING:
                 raise ValueError("QA2 quarter requires the original 1424 pairing")
@@ -441,6 +457,14 @@ def chat_training_data(args, trainer, tok):
             public_targets = sum(len(target) for _, target in public)
             if public_targets != QUARTER_TARGETS:
                 raise ValueError("Expected 6781 supervised public targets in the QA2 quarter")
+            if args.fit in EIGHTH_ARMS:
+                offset, expected_targets = EIGHTH_ARMS[args.fit]
+                # Two consecutive quartet donors belong to each complete batch.
+                indices = [2 * i + (offset ^ (i in EIGHTH_SWAPS)) for i in range(len(slots) // 2)]
+                slots = [slots[i] for i in indices]
+                public = [public[i] for i in indices]
+                if sum(len(target) for _, target in public) != expected_targets:
+                    raise ValueError("Unexpected supervised public targets in the QA2 eighth arm")
             prompt_delta = sum(len(turn[0]) - len(control[slot][0])
                                for slot, turn in zip(slots, public, strict=True))
             base_padded = padded_positions(groups(control))
@@ -462,8 +486,8 @@ def chat_training_data(args, trainer, tok):
         raise ValueError("Collated labels differ from the paired target counts")
     if clean:
         recipe = dict(clean_identity(args.clean_stream_pin, pair_pin), replacement_slots=slots)
-    elif args.fit == QUARTER_ARM:
-        recipe = dict(quarter_identity(args.quarter_stream_pin, pair_pin),
+    elif args.fit in QUARTER_STREAM_ARMS:
+        recipe = dict(quarter_identity(args.quarter_stream_pin, pair_pin, args.fit),
                       replacement_slots=slots, prompt_tokens_delta=prompt_delta,
                       router_padding_delta=padded_positions(batches) - base_padded - prompt_delta)
     else:
@@ -665,8 +689,8 @@ def load_child(args, state, lm, report, path):
         quarter_pin = getattr(args, "quarter_stream_pin", None)
         check_reply_input(arm, args.reply_input, args.reply_input_pin, clean_pin,
                           quarter_pin=quarter_pin, scoring=True)
-        if arm == QUARTER_ARM:
-            expected = quarter_identity(quarter_pin, args.reply_input_pin)
+        if arm in QUARTER_STREAM_ARMS:
+            expected = quarter_identity(quarter_pin, args.reply_input_pin, arm)
         elif arm == CLEAN_ARM:
             expected = clean_identity(clean_pin, args.reply_input_pin)
         else:
