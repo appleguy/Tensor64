@@ -116,6 +116,7 @@ TERMINALS = {
     "tinybrain-sync-select": "TBSC,END,cases=28,runs=8,bad=0,drain=1",
     "tinybrain-sync-fanout": "TBFO,END,cases=16,runs=4,bad=0,drain=1",
     "tinybrain-sync-reacquire": "TBRA,END,cases=16,runs=4,bad=0,drain=1",
+    "tinybrain-sync-profile": "TBGP,END,cases=16,runs=4,bad=0,drain=1",
     "tinybrain-sync-swiglu": "TBSW,END,cases=4,runs=4,bad=0,drain=1",
     "tinybrain-packed-expert": "TBEX,END,cases=29,runs=8,bad=0,drain=1",
     "tinybrain-packed-expert-half": "TBES,END,cases=29,runs=8,bad=0,drain=1",
@@ -535,7 +536,7 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         raise ValueError("incomplete final line")
     lines = text.splitlines()
     relevant = [line for line in lines if line.startswith(
-        PREFIXES + ("STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
+        PREFIXES + ("TBGP,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,"))]
     if fixture in CHECKPOINTS:
         _, module, source = CHECKPOINTS[fixture]
         return _validator(module, "v6_grouped_checkpoint/" + source)(relevant, physical=physical)
@@ -585,6 +586,9 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     if fixture in ("tinybrain-sync-fanout", "tinybrain-sync-reacquire"):
         validate = _validator("tinybrain_fanout_log", "tinybrain_packed_timed/fanout_receipt.py")
         return validate(relevant, physical=physical, reacquire=fixture == "tinybrain-sync-reacquire")
+    if fixture == "tinybrain-sync-profile":
+        validate = _validator("tinybrain_sync_profile_log", "tinybrain_packed_timed/profile_receipt.py")
+        return validate(relevant, physical=physical)
     if fixture in ("tinybrain-sync-expert", "tinybrain-sync-trim", "tinybrain-sync-select"):
         validate = _validator("tinybrain_sync_expert_log", "tinybrain_packed_timed/sync_expert_receipt.py")
         if fixture == "tinybrain-sync-trim":
