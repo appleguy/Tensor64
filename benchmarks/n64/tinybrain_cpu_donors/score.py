@@ -48,6 +48,8 @@ ROMS = {
     "joint-b10-fixed": "fe90f27d30923604b22c179f117e251b61191ec1877621208e7e92b3e2268971",
     "joint-b10-early": "d80cc60f5809d1b79b85321333e8d55fa2c0064d2cb978514ab12a13448a3091",
     "joint-b10-moved": "72fc806755f6cabce0a5fa760469f014de18c98719edd9704cf248fd8a1176d7",
+    "joint-attention-active": "d4295ae9f026bbd1e8839e9791a862b3bbb423eb67a1127c294f1062216712fa",
+    "joint-attention-serial": "d34e990561c411dfdfced11700931f862dcb2c219196e85618b970feb3b465f6",
     "compiled-resident": "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc",
     "planned-resident": "046da212cfa0f44d6456cd38da54baf9fae21d681e1a384f116e8d3472ace8a5",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
@@ -384,6 +386,26 @@ def compare_joint_fill():
         key: early["metrics"][key] - serial["metrics"][key]
         for key in ("prefill_s", "decode_mean_s", "decode_total_s", "total_s")
         if key in early["metrics"] and key in serial["metrics"]
+    } if pair["matched"] else {}
+    return pair
+
+
+def compare_joint_attention():
+    pair = compare_resident("joint-attention-active", "active",
+                            reference="joint-attention-serial", date="20261229")
+    serial = pair["serial"] = pair.pop("baseline")
+    active = pair["active"]
+    for phase, a, b in zip(pair["phases"], scored_result(serial)["phases"],
+                           scored_result(active)["phases"]):
+        phase["serial_atpi"] = a.get("atpi")
+        phase["active_atpi"] = b.get("atpi")
+        if "atpi" in a and "atpi" in b:
+            phase["atpi_wait_delta_s"] = (b["atpi"]["wait"] - a["atpi"]["wait"])/HZ
+            phase["atpi_span_delta_s"] = (b["atpi"]["span"] - a["atpi"]["span"])/HZ
+    pair["deltas"] = {
+        key: active["metrics"][key] - serial["metrics"][key]
+        for key in ("prefill_s", "decode_mean_s", "decode_total_s", "total_s")
+        if key in serial["metrics"] and key in active["metrics"]
     } if pair["matched"] else {}
     return pair
 
@@ -1358,6 +1380,7 @@ if __name__ == "__main__":
                     "joint-homes", "homes", reference="joint-placement", date="20261229"),
                 "joint-carry": compare_carry,
                 "joint-fill": compare_joint_fill,
+                "joint-attention": compare_joint_attention,
                 "joint-b10": compare_joint_b10,
                 "joint-b10-moved": lambda: compare_resident(
                     "joint-b10-moved", "moved", reference="joint-b10-fixed", date="20261229"),
