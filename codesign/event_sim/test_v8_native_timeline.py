@@ -12,10 +12,10 @@ class NativeTimelineTests(TestCase):
             stamps.update(zip(stamps, range(start, start + len(stamps)), strict=True))
             return dict(sectors=2, ticks=stamps)
 
-        window = partition(dict(lo=100, hi=120), [request(100), request(104)])
+        window = partition(dict(lo=100, hi=120), [request(100), request(106)])
         self.assertEqual(sum(window["exclusive_count"].values()), 20)
         self.assertEqual(window["exclusive_count"]["cpu_use+sd_window"], 1)
-        self.assertEqual(window["requests"][1]["offset_counts"]["sd_lo"], 4)
+        self.assertEqual(window["requests"][1]["offset_counts"]["sd_lo"], 6)
         self.assertEqual(window["staged_bytes"], 2048)
         self.assertEqual(floor_counts(3, 10, 4), 8)
 
