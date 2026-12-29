@@ -5,7 +5,8 @@ Use the same arguments as run_q8_capture.py with absolute Mac paths. The
 operator owns capture and restore. Replay reads files and opens no hardware.
 Keep the operator checkout, transport, hold, reservation and lock in place.
 Use the same T64_Q8_REVISION for capture and restore to pin a reviewed commit
-while other fixtures are developed. Replay defaults to local working sources.
+while other fixtures are developed. Compatible pins run their own launcher
+from Git when the working tree has moved. Replay defaults to local sources.
 """
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ import shlex
 import subprocess
 import sys
 
+LAUNCHER = "scripts/run_q8_mac.py"
 ROOT = Path(__file__).resolve().parents[1]
 OPERATOR = "/Users/tech/T64-build/scan32-v4"
 SOURCES = {
@@ -200,6 +202,27 @@ def remote_command(args):
 
 
 def main(args):
+    pin = os.environ.get("T64_Q8_REVISION")
+    revision = subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options",
+                                        (pin or "HEAD") + "^{commit}"], cwd=ROOT, text=True).strip()
+    if pin:
+        try:
+            subprocess.run(["git", "diff", "--exit-code", "--quiet", revision, "--",
+                            LAUNCHER], cwd=ROOT, check=True)
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 1:
+                raise
+            source = subprocess.check_output(["git", "show", f"{revision}:{LAUNCHER}"], cwd=ROOT)
+            namespace = {"__file__": str(ROOT / LAUNCHER), "__name__": "_q8_pinned_launcher"}
+            exec(compile(source, namespace["__file__"], "exec"), namespace)
+            pinned_launch = namespace.get("_launch")
+            if pinned_launch is None:
+                raise SystemExit("this older pin requires its exact working-tree launcher")
+            return pinned_launch(args, revision, committed=True)
+    return _launch(args, revision, committed=bool(pin) or not args or args[0] != "replay")
+
+
+def _launch(args, revision, *, committed):
     if not args or args[0] not in ("replay", "capture", "restore", "cold-restore"):
         raise SystemExit("expected replay, capture, restore, or cold-restore")
     if args[0] == "capture" and len(args) > 1 and args[1] in {
@@ -216,15 +239,10 @@ def main(args):
         raise SystemExit("capture refused: fixture uses PWD4; project requires PWD0")
     if args[0] == "replay" and "-" in args:
         raise SystemExit("provide a log path on the Mac Pro")
-    pin = os.environ.get("T64_Q8_REVISION")
-    revision = subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options",
-                                        (pin or "HEAD") + "^{commit}"], cwd=ROOT, text=True).strip()
-    committed = args[0] != "replay" or bool(pin)
-    if committed:
-        # The launcher itself is local. Read the entire remote program from
-        # one Git tree so a concurrent edit cannot mix two source versions.
+    if committed and not os.environ.get("T64_Q8_REVISION"):
+        # Unpinned capture and restore use HEAD, including its launcher.
         subprocess.run(["git", "diff", "--exit-code", "--quiet", revision, "--",
-                        "scripts/run_q8_mac.py"], cwd=ROOT, check=True)
+                        LAUNCHER], cwd=ROOT, check=True)
     cold = args[0] == "cold-restore"
     return subprocess.run(["fleet-ssh", "-C", OPERATOR, "mac.local", remote_command(args[1:] if cold else args)],
                           input=program(revision, committed=committed, cold=cold)).returncode
