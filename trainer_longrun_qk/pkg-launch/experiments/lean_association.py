@@ -52,8 +52,9 @@ def load_model(assoc, ref, host, name, path):
     return net.eval()
 
 
-def extension_reader(assoc, reader, ref, host, label, path, tokenizer, reference, preflight):
-    """Only the three new 16384 arms. Flux 8/8 is already scored in 1143 and 1180."""
+def extension_reader(assoc, reader, ref, host, label, path, tokenizer, reference, preflight,
+                     parent_result=None):
+    """Score the three lean continuations, with the original 1135 stream as prefix."""
     _, digest = assoc.ENDPOINTS[16384]
     control = json.loads(assoc.checked(reference.read_bytes(), digest))["common"]
     raw = (path.parent / "result.json").read_bytes()
@@ -63,13 +64,28 @@ def extension_reader(assoc, reader, ref, host, label, path, tokenizer, reference
     state = torch.load(path, map_location="cpu", mmap=True, weights_only=True)
     matched = ("train", "held", "cursor_after_4096", "cursor_after_16384", "optimizer",
                "model_sha", "pilot_sha", "stream_revision", "precision", "micro", "train_length")
-    if (result["reference_result"] != digest or result["parent_result"] != RESULTS[host][label]
+    step = 16384
+    parent = result
+    if parent_result is not None:
+        step = 32768
+        parent_raw = parent_result.read_bytes()
+        parent = json.loads(assoc.checked(parent_raw, result["parent_result"]))
+        train = common["train"]
+        # Same ordered continuation as lean_extension.LATE_BATCHES.
+        assoc.checked("".join(train[128:]).encode(),
+                      "26127049508dbb6379b119f56eafb68e7b1e2bdbd66a705c26e5759587b793e9")
+        if (len(train) != 256 or len(set(train)) != 256 or not common.get("cursor_after_32768")
+                or common != dict(parent["common"], train=train, cursor_after_32768=common["cursor_after_32768"])
+                or result["configs"] != parent["configs"] or parent["reference_result"] != digest):
+            raise ValueError("Wrong 32768 continuation")
+    if (result["reference_result"] != digest or parent["parent_result"] != RESULTS[host][label]
             or common["host"] != host or common["seed"] != (181219 if host == "wrx80" else 181218)
             or common["pkm"] or common["phrases"] or common["model_sha"] != MODEL
-            or any(common[k] != control[k] for k in matched)
+            or any(parent["common"][k] != control[k] for k in matched)
             or (cfg.q_heads, cfg.kv_heads) != ((8, 8) if label == "haidass" else (12, 4))
             or state["identity"] != dict(common, config=asdict(cfg))
-            or state["step"] != 16384 or [r["step"] for r in result[label][-2:]] != [8192, 16384]):
+            or state["step"] != step or [r["step"] for r in parent[label][-2:]] != [8192, 16384]
+            or [r["step"] for r in result[label][-2:]] != [step - 8192, step]):
         raise ValueError("Expected the matched lean extension")
     net = ref.RecurrentMoE(cfg, pkm=False).eval()
     net.load_state_dict(state["model"], strict=True, assign=True)
@@ -77,7 +93,7 @@ def extension_reader(assoc, reader, ref, host, label, path, tokenizer, reference
         net.cuda()
     net.head.weight = net.embed.weight
     pin = subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0]
-    return reader(net, tokenizer, False), 16384, pin
+    return reader(net, tokenizer, False), step, pin
 
 
 def transfer_reader(assoc, reader, ref, t1, label, path, tokenizer, preflight):
@@ -184,12 +200,15 @@ def main():
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--t1", type=Path)
     parser.add_argument("--reference", type=Path)
+    parser.add_argument("--parent-result", type=Path, help="16384 result for a 32768 extension")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--statements", action="store_true")
     mode.add_argument("--extract", action="store_true")
     mode.add_argument("--transfer", action="store_true")
     mode.add_argument("--extension", action="store_true")
     args = parser.parse_args()
+    if args.parent_result and not args.extension:
+        parser.error("--parent-result requires --extension")
     inputs = dict(item.split("=", 1) for item in args.arm)
     allowed = set(RESULTS[args.host])
     if args.statements or args.extract:
@@ -233,7 +252,7 @@ def main():
         if args.transfer or args.extension:
             if args.extension:
                 reader, step, pin = extension_reader(assoc, Reader, ref, args.host, name, Path(source),
-                                                     tokenizer, args.reference, args.preflight)
+                                                     tokenizer, args.reference, args.preflight, args.parent_result)
             else:
                 reader, step, pin = transfer_reader(assoc, Reader, ref, t1, name, Path(source), tokenizer,
                                                     args.preflight)
