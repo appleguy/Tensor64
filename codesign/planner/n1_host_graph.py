@@ -10,11 +10,11 @@ def marker(value):
     return Quantity(value, "cp0_tick", "model", "ordinal host test service")
 
 
-def read_workload(identity, operation):
-    """Synchronous cart read slice, with a host consumer at the API boundary."""
+def read_workload(identity, operation, *, extent=None):
+    """Synchronous read slice with a host consumer at the API boundary."""
     source, use = gd.ValueRef("known"), gd.ValueRef("use")
     calls = (
-        gd.Call("known", "catalog_known", operation, role="initializer"),
+        gd.Call("known", "catalog_known", operation, role="initializer", attributes=extent or {}),
         gd.Call("use", "host_read", operation, (gd.InputUse(source, ("bytes",)),)),
     )
     description = gd.GraphDescription(identity, "n1-host-read", calls,

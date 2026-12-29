@@ -131,15 +131,83 @@ static void n1_read(void *dst, uint32_t source, uint32_t bytes)
     printf("C,%u,%d,%u,%u\n",position,live_site,source,bytes);
 }
 
+#ifdef N1_FULL_HOST
+struct indexed_read {
+    const struct row_call *call;
+    uint8_t *dst;
+    uint8_t sector[512];
+    unsigned index;
+};
+
+static int indexed_step(void *opaque, const struct jg_action *action)
+{
+    struct indexed_read *io=opaque;
+    const struct row_call *r=io->call;
+    size_t file_offset=(size_t)r->lba*512;
+    /* This host window maps the single planned cart sector into local backing. */
+    uint8_t *stage=io->sector+(r->stage-ROW_CART_BASE);
+    switch (action->opcode) {
+    case JG_SD_ISSUE:
+        printf("SD,%u,%u,%zu,%u,%u\n",io->index,r->lba,file_offset,r->sectors,r->stage);
+        return JG_DONE;
+    case JG_SD_READY:
+        memcpy(stage,rows+file_offset,sizeof(io->sector));
+        return JG_DONE;
+    case JG_PI_ISSUE:
+        memcpy(arena+r->ram,stage+r->pi_offset,r->pi_bytes);
+        printf("ROW_PI,%u,%u,%u,%u\n",io->index,r->stage+r->pi_offset,r->ram,r->pi_bytes);
+        return JG_DONE;
+    case JG_PI_JOIN_RESTORE:
+        return JG_DONE;
+    case JG_USE:
+        memcpy(io->dst,arena+r->ram,r->valid);
+        printf("ROW_USE,%u,%zu,%u\n",io->index,file_offset+r->pi_offset,r->valid);
+        return JG_DONE;
+    case JG_RELEASE:
+        printf("ROW_RELEASE,%u,%u,%u\n",io->index,r->ram,r->pi_bytes);
+        return JG_DONE;
+    default:
+        return JG_BAD;
+    }
+}
+
+static void read_row_bound(uint8_t *dst, uint32_t row, uint64_t source)
+{
+    assert(row_index<ROW_COUNT);
+    const struct row_call *r=row_calls+row_index;
+    assert(r->position==position && r->row==row);
+    const uint64_t file_offset=(uint64_t)r->lba*512;
+    assert(r->sectors==1 && file_offset<=rows_bytes && 512<=rows_bytes-file_offset);
+    assert(r->stage==ROW_CART_BASE && r->pi_offset%2==0);
+    assert(r->pi_offset<=512 && r->pi_bytes<=512-r->pi_offset);
+    assert(r->valid==N1_ROW_BYTES && r->pi_bytes==(N1_ROW_BYTES+7u)/8u*8u);
+    assert(file_offset+r->pi_offset==source);
+    assert(r->ram%8==0 && r->ram<=ARENA_BYTES && r->pi_bytes<=ARENA_BYTES-r->ram);
+
+    struct indexed_read io={.call=r,.dst=dst,.index=row_index};
+    struct jg_cursor cursor;
+    struct jg_cart staging={0};
+    struct jg_ram landing;
+    jg_init(&cursor,1,&staging,1,&landing,1);
+    const int result=jg_run(&cursor,r->actions,r->count,indexed_step,&io);
+    if (result!=JG_DONE) {
+        fprintf(stderr,"indexed row %u action %zu failed (%d)\n",row_index,cursor.next,result);
+        abort();
+    }
+    assert(staging.released && !staging.retained);
+    ++row_index;
+}
+#endif
+
 static void n1_row(uint8_t *dst, uint32_t row)
 {
     uint64_t source=n1_row_at(row);
     assert(source<=rows_bytes && N1_ROW_BYTES<=rows_bytes-source);
 #ifdef N1_FULL_HOST
-    assert(row_index<sizeof(row_calls)/sizeof(*row_calls));
-    assert(row_calls[row_index].position==position && row_calls[row_index++].row==row);
-#endif
+    read_row_bound(dst,row,source);
+#else
     memcpy(dst,rows+source,N1_ROW_BYTES);
+#endif
     printf("R,%u,%u,%" PRIu64 ",%u\n",position,row,source,N1_ROW_BYTES);
 }
 
@@ -173,7 +241,8 @@ int main(int argc, char **argv)
     n1_buf=malloc(700000);
     assert(n1_buf);
 #ifdef N1_FULL_HOST
-    assert(input_cart_bytes==CART_BYTES && (unsigned)(argc-2)==TOKEN_COUNT);
+    assert(input_cart_bytes==CART_BYTES && rows_bytes==ROW_FILE_BYTES);
+    assert((unsigned)(argc-2)==TOKEN_COUNT);
     arena=malloc(ARENA_BYTES);
     assert(arena);
     memset(arena,0xc7,ARENA_BYTES);

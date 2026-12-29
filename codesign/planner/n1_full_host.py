@@ -17,7 +17,7 @@ DECODER = ROOT / "sc64/n1"
 sys.path[:0] = [str(PLANNER), str(GUEST), str(ROOT)]
 
 import pass_n1_host as reader
-from codesign.tick_e2e.whole_policy import solve_wave
+from codesign.tick_e2e.whole_policy import cuts, solve_wave
 import pass_n1
 import shape
 import timing
@@ -47,6 +47,7 @@ def validate_image(image, catalog):
             raise ValueError(f"unexpected image payload {name}")
     if receipt["export_sha256"] != catalog.manifest["export_sha256"]:
         raise ValueError("unexpected export identity")
+    return sum(1 << bits for bits in receipt["engram_bits"])
 
 
 def demands(lines, catalog, token_count):
@@ -111,7 +112,56 @@ def plan_read(model, key, op, source, size, landing, solve):
     return actions, transfers
 
 
-def generated(catalog, tokens, reads, rows, routes, slots, gap, solve):
+def plan_row(model, index, row, row_file_bytes, row_count, cart, landing, solve):
+    position, row_id, source, valid = row
+    sector_bytes = 512
+    rows_per_sector = sector_bytes // valid if 0 < valid <= sector_bytes else 0
+    if not rows_per_sector or not 0 <= row_id < row_count:
+        raise ValueError("invalid Engram row")
+    lba, cell = divmod(row_id, rows_per_sector)
+    offset = cell * valid
+    pi_bytes = (valid + 7) // 8 * 8
+    file_offset = lba * sector_bytes
+    if (source != file_offset + offset or file_offset + sector_bytes > row_file_bytes
+            or offset % 2):
+        raise ValueError("indexed Engram row does not match the image extent")
+    if tuple(cuts(source, pi_bytes, sector_bytes, sector_bytes)) != ((0, lba, offset, pi_bytes, 1),):
+        raise ValueError("indexed Engram row does not fit in one SD sector")
+
+    # The host image is the SD backing, so its LBAs are file-relative.
+    identity = f"n1.indexed_row.{index}"
+    band = jr.Band("row", model["image"], 0, None, "indexed_row", row_id,
+                   file_offset, lba, 1, pi_bytes, valid, pi_offset=offset)
+    call = read_workload(identity, "indexed_row", extent={
+        "position": position, "row": row_id, "source": source, "bytes": valid})
+    packet = md.Packet("row", band, 0, ("use",), "known")
+    md.layout(model, (packet,), sector_bytes)
+    workload, requests = md.bind(
+        model, identity, call.graph, (packet,), prices=call.event_prices,
+        services={"row": (marker(1), marker(1), marker(1))}, bindings=call.bindings)
+    grants = {"cart": jr.Grant((cart,), align=sector_bytes, guard_before=0, guard_after=0),
+              "rdram": jr.Grant((landing,), align=8, guard_before=0, guard_after=0)}
+    wave = jg.Wave(workload, requests, grants, (), jr.Policy(mode="fixed"), frozenset(),
+                   {"row": marker(1)},
+                   entry=md.GRAPH_ENTRY, boundary=md.GRAPH_BOUNDARY, known=("known",))
+    plan, actions = solve(wave)
+    transfer, = plan.transfers
+    placed = {r.id: r for r in plan.reservations}
+    stage, dst = placed[transfer.cart], placed[transfer.ram]
+    assert transfer.mode == "fill" and transfer.band == band
+    assert (stage.size, dst.size) == (band.sd_bytes, band.pi_bytes)
+    fields = (position, row_id, lba, band.sd_sectors, stage.address, offset, dst.address,
+              band.pi_bytes, band.valid_bytes)
+    events = {
+        "SD_ISSUE": f"SD,{index},{lba},{file_offset},{band.sd_sectors},{stage.address}",
+        "PI_ISSUE": f"ROW_PI,{index},{stage.address + offset},{dst.address},{band.pi_bytes}",
+        "USE": f"ROW_USE,{index},{source},{band.valid_bytes}",
+        "RELEASE": f"ROW_RELEASE,{index},{dst.address},{band.pi_bytes}",
+    }
+    return fields, actions, [events[op] for _, op, _, _ in actions if op in events]
+
+
+def generated(catalog, tokens, reads, rows, routes, slots, gap, solve, *, row_count):
     cart_bytes = catalog.manifest["files"]["cart.bin"]["bytes"]
     plans = [pass_n1.compile_token(catalog, token_routes, slots) for token_routes in routes]
     expected = {}
@@ -158,7 +208,22 @@ def generated(catalog, tokens, reads, rows, routes, slots, gap, solve):
                 elif op == "USE":
                     expected.setdefault(visit, []).append(f"USE,{visit},{req},0,{name},{src},{length},0")
         read_rows.append(f"{{{position},{site},{source},{size},{binding}}}")
+    row_file_bytes = catalog.manifest["files"]["engram_rows.bin"]["bytes"]
+    row_cart_base = (cart_bytes + 511) // 512 * 512
+    row_cart = row_cart_base, row_cart_base + 512
+    row_calls, row_expected = [], []
+    for index, row in enumerate(rows):
+        fields, actions, events = plan_row(plans[row[0]]["model"], index, row, row_file_bytes,
+                                           row_count, row_cart, landing, solve)
+        name = f"row_a{index}"
+        tables.append(jg.array(name, actions))
+        values = ",".join(map(str, fields))
+        row_calls.append(f"{{{values},{name},sizeof({name})/sizeof(*{name})}}")
+        row_expected.extend(events)
     tables.extend((
+        f"enum {{ROW_FILE_BYTES={row_file_bytes}, ROW_CART_BASE={row_cart_base}}};",
+        "struct row_call { unsigned position,row,lba,sectors,stage,pi_offset,ram,pi_bytes,valid; "
+        "const struct jg_action *actions; size_t count; };",
         f"enum {{TOKEN_COUNT={len(tokens)}, EXPERT_VISITS={visit_count}, "
         f"EXPERT_BYTES={shape.expert_addresses()['bytes']}, ROW_COUNT={len(rows)}}};",
         "static const unsigned tokens[]={" + ",".join(map(str, tokens)) + "};",
@@ -167,10 +232,9 @@ def generated(catalog, tokens, reads, rows, routes, slots, gap, solve):
         "struct read_call { unsigned position; int site; unsigned source,bytes; "
         "const struct visit *dense; };",
         "static const struct read_call reads[]={" + ",\n".join(read_rows) + "};",
-        "static const struct {unsigned position,row;} row_calls[]={" +
-        (",".join(f"{{{pos},{row}}}" for pos,row,_,_ in rows) or "{0,0}") + "};",
+        "static const struct row_call row_calls[]={" + (",\n".join(row_calls) or "{0}") + "};",
     ))
-    return "\n".join(tables), expected, visit_count
+    return "\n".join(tables), expected, visit_count, row_expected
 
 
 def check_legacy(work, image, catalog, slots):
@@ -200,7 +264,7 @@ def main():
     if any(not 0 <= t < 2048 for t in args.tokens):
         cli.error("token outside the N1 vocabulary")
     catalog = shape.Shape()
-    validate_image(args.image, catalog)
+    row_count = validate_image(args.image, catalog)
     local_host = (HERE / "n1_full_host.c").read_text()
     with TemporaryDirectory(dir=HERE, prefix="test-n1-") as folder:
         work = Path(folder)
@@ -222,22 +286,28 @@ def main():
               graph_witness["makespan_ticks"], "ordinal ticks", flush=True)
         for slots, gap in ((68, 0), (34, 4096)):
             check_legacy(work, args.image, catalog, slots)
-            tables, expected, visits = generated(catalog, args.tokens, reads, rows, routes,
-                                                slots, gap, solve_wave)
+            tables, expected, visits, row_expected = generated(
+                catalog, args.tokens, reads, rows, routes, slots, gap, solve_wave, row_count=row_count)
             source = (PLANNER / "pass_n1_host.c").read_text().replace("/* PASS_TABLES */", tables)
             binary = work / f"plan-{slots}"
             compile_c(source + "\n" + local_host, args.image, binary, "-DN1_FULL_HOST")
             lines = run(binary, args.image, args.tokens)
             actual = {}
-            numeric = []
+            numeric, row_actual = [], []
             for line in lines:
                 kind, i, *_ = line.split(",")
                 if kind in ("PI", "USE", "HANDBACK"):
                     actual.setdefault(int(i), []).append(line)
+                elif kind in ("SD", "ROW_PI", "ROW_USE", "ROW_RELEASE"):
+                    row_actual.append(line)
                 else:
                     numeric.append(line)
             assert numeric == baseline
             assert actual == expected
+            assert row_actual == row_expected
+            if slots == 68:
+                for event in row_actual:
+                    print(event)
             loads = Counter(
                 "experts" if name is None else
                 "embedding" if site == 99 and name.startswith("head.") and size < 1024 else
