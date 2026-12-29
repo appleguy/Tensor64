@@ -21,6 +21,21 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_nested_reader_reconciles_once(self):
+        op = dict(wall=200, reader=150, rail=100, copy=40, sd=60, pi=30,
+                  reads=1, chunks=2, sectors=145)
+        phase = dict(ticks=400, operators=dict(head=op, down=op), rail=dict(sd=120,pi=60,cache=20))
+        m = score.operator_costs(phase)
+        self.assertEqual(m["head_outside_s"],50/score.HZ)
+        self.assertEqual(m["outside_s"],100/score.HZ)
+        self.assertEqual(m["copy_s"],80/score.HZ)
+        self.assertEqual(m["adapter_s"],20/score.HZ)
+        self.assertEqual(m["down_controls_s"],10/score.HZ)
+        with self.assertRaisesRegex(ValueError, "close"):
+            score.operator_costs(dict(phase, ticks=399))
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            score.operator_costs(dict(phase, operators=dict(head=dict(op, copy=51))))
+
     def test_mixed_packed_only_comparison(self):
         def capture(name):
             direct = name == "staged-mixed-direct"

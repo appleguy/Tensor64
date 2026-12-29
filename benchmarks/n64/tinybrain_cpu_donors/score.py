@@ -17,6 +17,7 @@ ROMS = {
     "staged-whole": "2975eda6e611c0874aa5fbc6e9bc8f061b157e6c46ad87eabb0189d214b13717",
     "staged-mixed": "22fc296027b8ea32d10e2fb62ee49a959b325f4da782d9a3c04e45a28e0fb8fb",
     "staged-mixed-direct": "22502b634db39ba99b921e3555d366d087d45f12a54a913cffd3a87102ee380f",
+    "staged-mixed-trace": "d2a36792a14fdf8f53f7c15dbb91af56c7d21e355c2ab0b58c2dc5035f880f29",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
     "staged-share": "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083",
     "staged-use": "c4b75d9e71b5ac73522a98a728ace425b5741a810334cf48fb497f4a1b9a3b57",
@@ -116,6 +117,47 @@ def staged_native(name="staged-native"):
     return dict(captures={name:c}, hz=HZ, metrics=metrics, arms=arms,
                 unknown="Other includes CPU copies, decoder and unbracketed work. "
                         "SD command completion and PI issue to observed idle are not wire clocks.")
+
+
+def operator_costs(phase):
+    """Partition Count exactly. Reader and rail are inclusive annotations."""
+    metrics = {}
+    accounted = copied = glue = 0
+    for op,w in phase["operators"].items():
+        outside = w["wall"] - w["reader"]
+        adapter = w["reader"] - w["rail"] - w["copy"]
+        controls = w["rail"] - w["sd"] - w["pi"]
+        exclusive = (outside, adapter, controls, w["copy"], w["sd"], w["pi"])
+        if min(exclusive) < 0:
+            raise ValueError("Overlapping operator clocks")
+        accounted += sum(exclusive)
+        copied += w["copy"]
+        glue += adapter
+        m = dict(wall_s=w["wall"]/HZ, reader_s=w["reader"]/HZ, outside_s=outside/HZ,
+                 adapter_s=adapter/HZ, controls_s=controls/HZ, copy_s=w["copy"]/HZ,
+                 sd_s=w["sd"]/HZ, pi_s=w["pi"]/HZ, reads=w["reads"],
+                 chunks=w["chunks"], media_bytes=w["sectors"]*512)
+        metrics.update({op+"_"+k:v for k,v in m.items()})
+    if accounted != phase["ticks"]:
+        raise ValueError("Operator partition does not close")
+    metrics["copy_s"] = copied/HZ
+    metrics["adapter_s"] = glue/HZ
+    metrics["outside_s"] = (accounted - copied - glue - sum(phase["rail"].values()))/HZ
+    return metrics
+
+
+def staged_trace():
+    name = "staged-mixed-trace"
+    result = staged_native(name)
+    phases = result["captures"][name]["result"]["phases"]
+    for label,phase in zip(("init", "prefill", "step"), phases, strict=True):
+        m = operator_costs(phase)
+        result["metrics"].update({label+"_"+k:v for k,v in m.items()})
+    result["unknown"] = ("Per operator: outside + adapter + controls + copy + sd + pi = wall. "
+                         "Reader includes all except outside. Rest includes phase sampling and gaps. "
+                         "Outside includes CPU, SP waits, dispatch and instrumentation. "
+                         "Wire occupancy, SDRAM row events and true idle are unobserved.")
+    return result
 
 
 def compare_native(whole=False, *, mixed=False):
@@ -1063,6 +1105,7 @@ if __name__ == "__main__":
                 "staged-mixed": lambda: staged_native("staged-mixed"),
                 "staged-mixed-direct": lambda: staged_native("staged-mixed-direct"),
                 "staged-packet-compare": lambda: compare_native(mixed=True),
+                "staged-mixed-trace": staged_trace,
                 "staged-gate": staged_gate,
                 "staged-share": lambda: staged_list("staged-share"),
                 "staged-use": lambda: staged_list("staged-use"),
