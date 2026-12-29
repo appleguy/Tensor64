@@ -96,6 +96,7 @@ SOURCES = {
     "tinybrain_packed_dependent_log": "benchmarks/n64/tinybrain_packed_timed/dependent_receipt.py",
     "tinybrain_packed_cache_log": "benchmarks/n64/tinybrain_packed_timed/cache_receipt.py",
     "tinybrain_packed_control_log": "benchmarks/n64/tinybrain_packed_timed/control_receipt.py",
+    "tinybrain_packed_rate_log": "benchmarks/n64/tinybrain_packed_timed/rate_receipt.py",
     "tinybrain_cpu_donors_log": "benchmarks/n64/tinybrain_cpu_donors/check_receipt.py",
     "tinybrain_affine_usb_log": "benchmarks/n64/tinybrain_affine_usb/validate_receipt.py",
     "q8_window_log": "scripts/q8_window_log.py",
