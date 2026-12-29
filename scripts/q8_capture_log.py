@@ -374,6 +374,7 @@ STAGED_SERIES_TAGS = {
     "tinybrain-staged-resident-expert": "TBRX",
     "tinybrain-staged-resident-frequency": "TBRF",
     "tinybrain-staged-resident-follow": "TBRG",
+    "tinybrain-planned-resident": "TBPR",
     **RESIDENT_B10_TAGS,
 }
 
@@ -675,6 +676,7 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         expert_residency = fixture in ("tinybrain-staged-resident-expert",
                                        "tinybrain-staged-resident-frequency",
                                        "tinybrain-staged-resident-follow",
+                                       "tinybrain-planned-resident",
                                        *RESIDENT_B10_TAGS)
         attention_residency = expert_residency or fixture == "tinybrain-staged-resident-attention"
         if attention_residency or fixture == "tinybrain-staged-resident":
@@ -685,12 +687,16 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         if expert_residency:
             validate = _validator("tinybrain_staged_resident_expert_log",
                                   "tinybrain_staged_native/resident_expert_receipt.py")
-        if fixture in ("tinybrain-staged-resident-frequency", "tinybrain-staged-resident-follow"):
+        if fixture in ("tinybrain-staged-resident-frequency", "tinybrain-staged-resident-follow",
+                       "tinybrain-planned-resident"):
             validate = _validator("tinybrain_staged_resident_frequency_log",
                                   "tinybrain_staged_native/resident_frequency_receipt.py")
         if fixture == "tinybrain-staged-resident-follow":
             validate = _validator("tinybrain_staged_resident_follow_log",
                                   "tinybrain_staged_native/resident_follow_receipt.py")
+        if fixture == "tinybrain-planned-resident":
+            validate = _validator("tinybrain_planned_resident_log",
+                                  "tinybrain_staged_native/planned_resident_receipt.py")
         if fixture in RESIDENT_B10_TAGS:
             result = _validator("tinybrain_staged_resident_b10_log",
                                 "tinybrain_staged_native/resident_b10_receipt.py")(relevant, physical=physical)
