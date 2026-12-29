@@ -2,7 +2,7 @@
 import unittest
 
 from joint_decision_receipt import ROM_BY_LANDINGS, ROM_BY_OFFSET, validate as decision
-from joint_whole_v6_receipt import COLD_ROM, ROM, validate
+from joint_whole_v6_receipt import COLD_ROM, ROM, STRICT_ROM, validate
 from test_joint_decision_receipt import sample
 
 
@@ -15,6 +15,18 @@ class TestWholeV6(unittest.TestCase):
                              dict(reference, whole_cold=False, rom_zhash=ROM))
             self.assertEqual(validate(iter(raw.splitlines()), rom_zhash=COLD_ROM, cold=True),
                              dict(reference, whole_cold=True, rom_zhash=COLD_ROM))
+            self.assertEqual(validate(raw, rom_zhash=STRICT_ROM, cold=True, strict=True),
+                             dict(reference, whole_cold=True, strict_tickets=True, rom_zhash=STRICT_ROM))
+
+    def test_strict_requires_exact_checked_link(self):
+        raw = sample((1,), landings=2)
+        for wrong in (ROM, COLD_ROM, *ROM_BY_LANDINGS.values(), *ROM_BY_OFFSET.values(),
+                      STRICT_ROM[:8], "8cc90306f66b87e89f5427851acddc31c5084cc37b7598195cf101d9cae47c62", None):
+            with self.assertRaises(ValueError):
+                validate(raw, cold=True, strict=True, rom_zhash=wrong)
+        for cold, strict in ((False, False), (True, False), (False, True), (True, 1)):
+            with self.assertRaises(ValueError):
+                validate(raw, cold=cold, strict=strict, rom_zhash=STRICT_ROM)
 
     def test_distinct_fixtures_even_on_prefill_stop(self):
         raw = sample((7,), landings=2)

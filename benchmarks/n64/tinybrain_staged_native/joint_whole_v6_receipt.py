@@ -9,15 +9,21 @@ except ModuleNotFoundError:
 
 ROM = "5997c40d93fc4abf77fcdf14d1f97a8f13ff672ee9db3834c2008b90d01b672e"
 COLD_ROM = "44d0c36fb1c70ee89946adc10e2261a0932edc923fe193126a1db5dac14b019f"
+STRICT_ROM = "54aad2381c8b4e864100acf7f511f2a5bf25f5263f86b4add78199ec8d08dfa2"
 
 
-def validate(lines, *, physical=True, rom_zhash, cold=False):
+def validate(lines, *, physical=True, rom_zhash, cold=False, strict=False):
     # The AUX word, build string and counters cannot identify the linked
     # schedule. Require the capture runner's independently verified ROM.
-    if type(cold) is not bool or rom_zhash != (COLD_ROM if cold else ROM):
+    if type(cold) is not bool or type(strict) is not bool or (strict and not cold):
+        raise ValueError("TBDL strict tickets require the cold schedule")
+    expected = STRICT_ROM if strict else COLD_ROM if cold else ROM
+    if rom_zhash != expected:
         raise ValueError("TBDL whole-v6 requires the selected fixture's exact ROM")
     result = _validate_session(lines, physical, "TBDL", 2)
     result.update(landings=2, offset=0x700, rom_zhash=rom_zhash, whole_cold=cold)
+    if strict:
+        result["strict_tickets"] = True
     return result
 
 
