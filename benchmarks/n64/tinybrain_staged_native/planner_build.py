@@ -330,11 +330,31 @@ def options(bundle, *, config=None, route_cpu=None):
     return summary, flags
 
 
+def development_command(args):
+    """Use the checked-in export to size the current guest, then solve on its symbols."""
+    from datetime import datetime
+    out = os.environ.get("T64_PLAN_OUT") or CORE / "build" / datetime.now().strftime("plan-%Y%m%d-%H%M%S-%f")
+    command = ["make", "-C", str(CORE), "solve-link", f"PYTHON={sys.executable}",
+               f"T64_PLAN_OUT={Path(out).resolve()}"]
+    if not args.route_cpu and not os.environ.get("T64_SEARCH"):
+        command.append(f"T64_SEED={DEFAULT}")
+    if args.output:
+        command.append(f"T64_OUTPUT={args.output}")
+    for name, value in (("OBSERVE", args.observe), ("CONTROLLER_COSTS", args.controller_costs),
+                        ("OPERATOR_COSTS", args.operator_costs), ("SD_EXPOSURE", args.sd_exposure),
+                        ("SPLIT_CACHE", args.planned_split_cache)):
+        if value or (name == "OBSERVE" and value is False):
+            command.append(f"T64_{name}={int(value)}")
+    if args.route_cpu:
+        command.append(f"T64_ROUTE_CPU={args.route_cpu}")
+    return command
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--bundle', type=Path,
-                        default=Path(os.environ.get('T64_PLAN') or DEFAULT))
+                        default=os.environ.get('T64_PLAN') or None)
     selection.add_argument('--produce', type=Path, help='solve from a linked model description')
     parser.add_argument('--plan-out', type=Path, help='fresh directory for solver output')
     parser.add_argument('--link', type=Path, help='rebind to sized symbols from a provisional link')
@@ -372,6 +392,12 @@ def main():
         parser.error('scout requires a bundle and a fresh output path')
     if bool(args.produce) != bool(args.plan_out):
         parser.error('use --produce and --plan-out together')
+    if not (args.bundle or args.produce or args.check or args.scout):
+        # An old bundle is evidence for the recorded build. A code change can
+        # move the code-page backing, secondary landing and KV history together.
+        return subprocess.call(development_command(args))
+    if not args.bundle:
+        args.bundle = DEFAULT
     sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
     try:
         bundle = produce(args.produce, args.plan_out, link=args.link,

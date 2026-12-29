@@ -1,6 +1,7 @@
 """The production builder must consume one consistent planner export."""
 import json
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -72,6 +73,25 @@ class HistoryTest(unittest.TestCase):
 
 
 class DevelopmentTest(unittest.TestCase):
+    def test_default_sizes_guest_before_final_solve(self):
+        with patch.dict(entry.os.environ, {}, clear=True), \
+             patch.object(entry.sys, "argv", ["planner_build.py", "--output", "/sdk/example"]), \
+             patch.object(entry.subprocess, "call", return_value=0) as invoke:
+            self.assertEqual(entry.main(), 0)
+            command = invoke.call_args.args[0]
+            self.assertIn("solve-link", command)
+            self.assertIn(f"T64_SEED={entry.DEFAULT}", command)
+            self.assertIn("T64_OUTPUT=/sdk/example", command)
+
+    def test_explicit_plan_links_once(self):
+        with patch.dict(entry.os.environ, {"T64_PLAN": str(entry.DEFAULT)}), \
+             patch.object(entry.sys, "argv", ["planner_build.py"]), \
+             patch.object(entry.subprocess, "call", return_value=0) as invoke, \
+             patch("builtins.print"):
+            self.assertEqual(entry.main(), 0)
+            self.assertIn(str(entry.HERE / "joint_guest_build.py"), invoke.call_args.args[0])
+            self.assertNotIn("solve-link", invoke.call_args.args[0])
+
     def setUp(self):
         bundle = entry.DEFAULT
         paths = json.loads(bundle.read_text())['inputs']

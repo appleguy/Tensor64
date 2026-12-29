@@ -10,7 +10,9 @@ come from the publisher's Q8_0 release. Everything else comes from Q4_K_M.
 ## Build the planned reader
 
 Run `make check-plan` here to check the [committed schedule](../tinybrain_staged_native/development/v6/bundle.json)
-without linking. Plain `make` builds it with the project SDK on mac.local.
+without linking. Plain `make` uses that schedule for an initial SDK link on
+mac.local, then re-solves with the actual symbol addresses before the final link.
+Set `T64_PLAN` to a specific solved bundle to link it directly.
 The mixed v6 reader uses the deployed packed image and its declared cartridge
 layout. The GGUF controls below have a different storage layout.
 
@@ -27,7 +29,7 @@ without deploying it. The default bundle targets the installed step5r2 image
 with phase 4 enabled during the LIST session. For an ordinary clock target
 use `make T64_SD_PROFILE=ordinary` or set the same option on `solve-link`.
 The default search offers both receive rates and observes transfer boundaries.
-Plain `make` keeps the short demo's stock Q6 output kernel. An unconstrained
+The development seed uses scheduled Q6. An unconstrained
 `make solve-link` ranks decode time first. It can propose the scheduled Q6
 kernel from a matched comparison, then re-solves with the new program sizes
 and addresses. Set `T64_HEAD_STRIP=stock` or `T64_HEAD_STRIP=scheduled` to
