@@ -1,0 +1,94 @@
+"""Reference: replay per set, split by row intersections, compare all actor pairs."""
+from collections import defaultdict,Counter
+from itertools import combinations
+
+
+def check(g,access,expected):
+    bins=defaultdict(list)
+    traffic=[]
+    totals=Counter()
+    for index,a in enumerate(sorted(access,key=lambda x:x.begin)):
+        if a.op in ("PI","SP"):
+            traffic.append((a,a.op,a.address,a.size))
+        elif a.op=="index":
+            for i in range(g.d_sets):
+                bins["D",i].append((None,a))
+        else:
+            k,w,n=("I",g.i_line,g.i_sets) if a.op=="I" else ("D",g.d_line,g.d_sets)
+            addr=a.address-a.address%w
+            while addr<a.address+a.size:
+                bins[k,(addr//w)%n].append((addr,a))
+                addr+=w
+    for (kind,_),log in bins.items():
+        live=None
+        dirty=False
+        for addr,a in log:
+            if a.op in ("invalidate","wb","flush","index"):
+                if a.op!="index" and addr!=live:
+                    continue
+                if dirty:
+                    if a.op=="invalidate":
+                        raise ValueError("invalid dirty discard")
+                    totals["writeback"]+=1
+                    traffic.append((a,"CPU",live,g.d_line))
+                dirty=False
+                if a.op!="wb":
+                    live=None
+            elif live==addr:
+                totals[kind+"_hit"]+=1
+                dirty|=a.op=="W"
+            else:
+                if live is not None:
+                    totals[kind+"_replace"]+=1
+                if dirty:
+                    totals["writeback"]+=1
+                    traffic.append((a,"CPU",live,g.d_line))
+                live,dirty=addr,a.op=="W"
+                totals[kind+"_miss"]+=1
+                traffic.append((a,"CPU",addr,g.i_line if kind=="I" else g.d_line))
+        if dirty:
+            totals["dirty_end"]+=1
+    totals["dirty_end"]+=0
+    streams=defaultdict(list)
+    for a,actor,addr,size in traffic:
+        first=addr-g.base
+        last=first+size
+        for page in range(first//g.row,1+(last-1)//g.row):
+            lo=max(first,page*g.row)
+            hi=min(last,(page+1)*g.row)
+            def t(x):
+                return a.begin+(x-first)*(a.end-a.begin)//size
+            streams[actor].append((t(lo),t(hi),lo//g.bank_bytes,page))
+            totals[actor+"_rows"]+=1
+    # Reconstruct each bank independently. Equal starts sort by end then actor.
+    # This is a replay assumption, not measured arbiter order.
+    grouped=defaultdict(list)
+    for actor,events in streams.items():
+        for start,stop,b,page in events:
+            grouped[b].append((start,stop,actor,page))
+    for events in grouped.values():
+        pages=[e[3] for e in sorted(events)]
+        for a,b in zip(pages,pages[1:]):
+            if a!=b:
+                totals["row_change"]+=1
+    for x,y in combinations(sorted(streams),2):
+        ylist=sorted(streams[y])
+        i=0
+        for start,end,b,p in sorted(streams[x]):
+            while i<len(ylist) and ylist[i][1]<=start:
+                i+=1
+            for j in range(i,len(ylist)):
+                s,e,c,q=ylist[j]
+                if s>=end:
+                    break
+                length=min(end,e)-max(start,s)
+                if length>0:
+                    key=x+"_"+y
+                    totals[key+"_overlap"]+=length
+                    if b==c:
+                        totals[key+("_same" if p==q else "_conflict")]+=length
+    if dict(totals)!=expected:
+        raise ValueError("reference replay disagreement "+str((dict(totals),expected)))
+    return dict(totals)
+
+# Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79.1

@@ -1,0 +1,258 @@
+"""Finite linked address / issue alternatives on joint_homes and Tick witnesses."""
+from collections import Counter
+from dataclasses import dataclass, replace
+from ortools.sat.python import cp_model
+from . import joint_guest as guest
+
+
+@dataclass(frozen=True)
+class Geometry:
+    base: int
+    banks: int
+    bank_bytes: int
+    row: int
+    i_line: int
+    i_sets: int
+    d_line: int
+    d_sets: int
+
+    def __post_init__(self):
+        if (min(self.banks,self.bank_bytes,self.row,self.i_line,self.i_sets,
+                self.d_line,self.d_sets)<=0 or self.bank_bytes%self.row):
+            raise ValueError("invalid contiguous bank mapping")
+
+
+@dataclass(frozen=True)
+class Access:
+    begin: int
+    end: int
+    op: str  # I, R, W, invalidate, flush, index (whole D), PI or SP
+    address: int
+    size: int
+
+
+@dataclass(frozen=True)
+class Precision:
+    geometry: Geometry
+    # Named complete tuples. Bind only slices of caller-supplied physical envelopes.
+    envelopes: tuple
+    layouts: tuple
+    trace: object
+    prices: dict
+    seconds: float
+    # Padding around a live landing, outside its payload.
+    guards: tuple
+
+
+def split(g,a):
+    """Rows in ascending byte order. Affine streaming time is a sensitivity."""
+    lo = a.address-g.base
+    pos = lo
+    while pos<lo+a.size:
+        stop = min(lo+a.size,(pos//g.row+1)*g.row)
+        bank,off = divmod(pos,g.bank_bytes)
+        left = a.begin+(a.end-a.begin)*(pos-lo)//a.size
+        right = a.begin+(a.end-a.begin)*(stop-lo)//a.size
+        # A sub-tick tail still touches a row, but receives no overlap time.
+        yield (left,right,a.op,bank,off//g.row)
+        pos=stop
+
+
+def metrics(g,access):
+    # Direct-mapped, read/write allocate. Hit operations inspect physical tags.
+    cache = {}
+    traffic = []
+    counts = Counter()
+    def evict(key,a,remove):
+        old,dirty = cache[key]
+        if dirty:
+            counts["writeback"]+=1
+            traffic.append(Access(a.begin,a.end,"CPU",old*g.d_line,g.d_line))
+            cache[key]=(old,False)
+        if remove:
+            del cache[key]
+    for a in sorted(access,key=lambda a:a.begin):
+        if not (g.base<=a.address<a.address+a.size<=g.base+g.bank_bytes*g.banks
+                and 0<=a.begin<a.end):
+            raise ValueError("access outside domain")
+        if a.op in ("PI","SP"):
+            traffic.append(a)
+            continue
+        if a.op=="index":
+            for key in list(cache):
+                if key[0]=="D":
+                    evict(key,a,True)
+            continue
+        if a.op not in ("I","R","W","flush","invalidate","wb"):
+            raise ValueError("unknown access")
+        kind,width,sets = ("I",g.i_line,g.i_sets) if a.op=="I" else ("D",g.d_line,g.d_sets)
+        for tag in range(a.address//width,(a.address+a.size-1)//width+1):
+            key = kind,tag%sets
+            prev,dirty = cache.get(key,(None,False))
+            if a.op in ("flush","invalidate","wb"):
+                if prev==tag:
+                    if a.op=="invalidate" and dirty:
+                        raise ValueError("discarding dirty data")
+                    evict(key,a,a.op!="wb")
+                continue
+            if prev!=tag:
+                if prev is not None:
+                    counts[kind+"_replace"]+=1
+                    evict(key,a,True)
+                counts[kind+"_miss"]+=1
+                traffic.append(Access(a.begin,a.end,"CPU",tag*width,width))
+                dirty=False
+            else:
+                counts[kind+"_hit"]+=1
+            cache[key]=tag,dirty or a.op=="W"
+    counts["dirty_end"]=sum(d for _,d in cache.values())
+    active=[]
+    last={}
+    for start,end,who,bank,row in sorted(seg for a in traffic for seg in split(g,a)):
+        counts[who+"_rows"]+=1
+        if bank in last and last[bank]!=row:
+            counts["row_change"]+=1
+        last[bank]=row
+        if start==end:
+            continue
+        active=[s for s in active if s[1]>start]
+        for _,finish,peer,other,page in active:
+            if peer==who:
+                continue
+            pair="_".join(sorted((who,peer)))
+            counts[pair+"_overlap"]+=min(finish,end)-start
+            if bank==other:
+                counts[pair+("_same" if page==row else "_conflict")]+=min(finish,end)-start
+        active.append((start,end,who,bank,row))
+    return dict(counts)
+
+
+def bind(wave, spec, windows, exclusions):
+    if not len(windows)==len(spec.envelopes)==len(wave.grants["rdram"].windows)==len(spec.guards):
+        raise ValueError("missing grant or guards")
+    guarded=[]
+    g=spec.geometry
+    old=wave.grants["rdram"]
+    for (a,b),(lo,hi),(l,r),(x,y) in zip(windows,spec.envelopes,spec.guards,old.windows):
+        if (not g.base<=lo<=a-l<=a<b<=b+r<=hi<=g.base+g.banks*g.bank_bytes
+                or a%old.align or b-a!=y-x
+                or any(s=="rdram" and a-l<end and start<b+r for s,start,end in exclusions)
+                or any(a-l<end and start<b+r for start,end in old.exclusions)):
+            raise ValueError("unadmitted landing")
+        guarded.append((a-l,b+r))
+    if any(b>c for (_,b),(c,_) in zip(sorted(guarded),sorted(guarded)[1:])):
+        raise ValueError("overlapping guarded landings")
+    return replace(wave,grants={**wave.grants,"rdram":replace(old,windows=tuple(windows))})
+
+
+def optimize(wave, homes, programs, spec, *, limit, exclusions, **options):
+    """Exact table over verified Tick schedules. No extrapolation outside alternatives."""
+    from .joint_homes import select
+    from .precision_check import check
+    if not spec.layouts or limit<=0 or spec.seconds<0:
+        raise ValueError("missing layout or budget")
+    if not programs or any(len(home.choices)!=1 for home in homes):
+        raise ValueError("precision requires complete linked images")
+    if len(programs)>1 and options.get("prepaid"):
+        raise ValueError("aggregate page costs require a single measured image")
+    # The hardware homes are static reservations; even unused tail bytes
+    # must not alias the linked program. Tick checks shorter live subleases.
+    blocked=tuple(exclusions)+tuple((home.space,home.choices[0],home.choices[0]+home.size)
+                                    for home in homes)
+    candidates=[]
+    from itertools import product, islice
+    combinations=product(spec.layouts,programs)
+    for (label,windows),program in islice(combinations,limit):
+        w=bind(wave,spec,windows,blocked)
+        for early in (True,False):
+            # "early" indicates permission. Inspect actions for actual launches.
+            choice=w if early else replace(w,eligible=frozenset())
+            if (not early and w.policy.mode=="fixed" and not w.assembly
+                    and all(t.mode!="fill" for t in fast.transfers)):
+                # The schedule is different, the linked program is identical.
+                # Reuse the compute and halted-load prices that select charged,
+                # without importing events specific to the overlapped schedule.
+                prices={k:fast.event_prices[k] for k in w.model.event_prices}
+                charged=replace(w,model=replace(w.model,event_prices=prices))
+                choice=replace(charged,eligible=frozenset())
+                plan=guest.matched_serial(charged,fast)
+                detail=dict(fast_detail,actions=guest.emit(choice,plan),
+                            score=(plan.result.makespan,*fast_detail["score"][1:]),
+                            uses=[dict(request=i,first=vars(plan.witness[t.consumers[0]]),
+                                  release=vars(plan.witness[t.events["ram_release"]]))
+                                  for i,t in enumerate(plan.transfers)])
+                replay=replace(choice.model,graph=plan.graph,event_prices=plan.event_prices,
+                               bindings=plan.bindings).replay(witness=plan.witness)
+                if replay["makespan_ticks"]!=plan.result.makespan:
+                    raise ValueError("unverified serial alternative")
+            else:
+                detail,plan=select(choice,homes,(program,),exclusions=exclusions,limit=limit,**options)
+            if early:
+                fast,fast_detail=plan,detail
+            if detail["bounded"]:
+                raise ValueError("incomplete inner alternatives")
+            # Only an adapter may supply the actual access trace for a candidate.
+            accesses=tuple(spec.trace(choice,plan,detail))
+            costs=metrics(spec.geometry,accesses)
+            check(spec.geometry,accesses,costs)
+            variant={"program":program.name} if len(programs)>1 else {}
+            candidates.append((choice,plan,detail,dict(variant,label=label,windows=windows,early=early,
+                              wall=plan.result.makespan,metrics=costs)))
+    rows=[r for _,_,_,r in candidates]
+    index,status=choose(rows,spec.prices,spec.seconds)
+    w,p,d,_=candidates[index]
+    if guest.emit(w,p)!=d["actions"]:
+        raise ValueError("action mismatch")
+    return dict(d,precision=dict(index=index,status=status,prices=spec.prices,
+                truncated=len(spec.layouts)*len(programs)>limit,rows=rows)),p
+
+
+def choose(rows,prices,seconds):
+    """Joint CP-SAT choice over address and action columns, integer sensitivity units."""
+    if not rows or any(type(v)!=int for v in prices.values()) or prices.get("wall",0)<=0:
+        raise ValueError("provide explicit positive wall scale")
+    model=cp_model.CpModel()
+    # Keep the first checked incumbent, including on a timeout.
+    pick=model.new_int_var(0,len(rows)-1,"choice")
+    model.add_hint(pick,0)
+    # One table row admits a complete joint assignment, never a combination
+    # of independently minimal cache, DRAM, and timing columns.
+    starts=[tuple(a for a,b in r["windows"]) for r in rows]
+    early=model.new_bool_var("issue_ahead")
+    columns=[pick,early]
+    table=[[i,int(r["early"]),*starts[i]] for i,r in enumerate(rows)]
+    for i,values in enumerate(zip(*starts,strict=True)):
+        columns.append(model.new_int_var(min(values),max(values),f"base_{i}"))
+    objective=[]
+    for key,cost in prices.items():
+        values=[r["wall"] if key=="wall" else r["metrics"].get(key,0) for r in rows]
+        col=model.new_int_var(min(values),max(values),key)
+        for row,val in zip(table,values):
+            row.append(val)
+        columns.append(col)
+        objective.append((col-values[0])*cost)
+    model.add_allowed_assignments(columns,table)
+    # Eliminate options worse than the known feasible incumbent.
+    model.add(sum(objective)<=0)
+    model.minimize(len(rows)*sum(objective)+pick)
+    solver=cp_model.CpSolver()
+    solver.parameters.num_search_workers=1
+    solver.parameters.max_time_in_seconds=seconds
+    rc=solver.solve(model)
+    if rc not in (cp_model.OPTIMAL,cp_model.FEASIBLE,cp_model.UNKNOWN):
+        raise ValueError(solver.status_name(rc))
+    best=0 if rc==cp_model.UNKNOWN else solver.value(pick)
+    def total(row):
+        return sum(v*(row["wall"] if k=="wall" else row["metrics"].get(k,0))
+                   for k,v in prices.items())
+    for row in rows:
+        row["delta"]=total(row)-total(rows[0])
+    if rc!=cp_model.UNKNOWN and (
+            solver.value(early)!=rows[best]["early"] or
+            tuple(solver.value(x) for x in columns[2:2+len(starts[best])])!=starts[best]):
+        raise ValueError("mismatched joint assignment")
+    if rc==cp_model.OPTIMAL and best!=min(range(len(rows)),key=lambda i:total(rows[i])):
+        raise ValueError("enumeration disagrees with solver")
+    return best,solver.status_name(rc)
+
+# Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79.1

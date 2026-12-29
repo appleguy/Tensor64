@@ -115,8 +115,13 @@ def conflicts(homes, addresses, pairs, line_bytes, sets, views=()):
 
 
 def select(wave, homes, programs, *, pairs=(), line_bytes=16, sets=512,
-           exclusions=(), limit=128, prepaid=False, views=(), layouts=()):
+           exclusions=(), limit=128, prepaid=False, views=(), layouts=(), precision=None):
     """Enumerate legal linked variants. Never synthesize a movable code address."""
+    if precision is not None:
+        from .joint_precision import optimize
+        return optimize(wave, homes, programs, precision, pairs=pairs, line_bytes=line_bytes,
+                        sets=sets, exclusions=exclusions, limit=limit, prepaid=prepaid,
+                        views=views, layouts=layouts)
     if limit<1 or not programs or len({h.name for h in homes})!=len(homes):
         raise ValueError("missing programs or duplicate home")
     if any(h.align<=0 or h.space not in ("rdram","dmem") or h.kind not in ("code","data")
