@@ -329,16 +329,21 @@ static void test_ahead(unsigned scenario, int reason) {
         assert(caught==reason && lock && !ctx.quiesced && !consumed);
         return;
     }
-    if (scenario==1) {
-        assert(v8c_ahead_submit(&ctx,V8C_FIRST,56)<0 && !posted);
+    unsigned n=scenario==13 || scenario==15 ? 37 : scenario==14 || scenario==16 ? 53 : 56;
+    bool reject=scenario==1 || scenario==17;
+#ifndef V8C_AHEAD_DOWN
+    reject=reject || n!=56;
+#endif
+    if (reject) {
+        assert(v8c_ahead_submit(&ctx,scenario==1 ? V8C_FIRST : lba,scenario==17 ? 52 : n)<0 && !posted);
         assert(!v8c_ahead_pending() && v8_image_c_finish(&ctx)<0 && ctx.quiesced);
         return;
     }
     select_delay=3;
     read_delay=scenario==2 ? 0 : 4;
     ticks=UINT32_MAX-60u;
-    assert(!v8c_ahead_submit(&ctx,lba,56));
-    assert(v8c_ahead_pending() && sector==lba && posted==1 && busy_reads==read_delay);
+    assert(!v8c_ahead_submit(&ctx,lba,n));
+    assert(v8c_ahead_pending() && sector==lba && staged==n && posted==1 && busy_reads==read_delay);
     assert(ctx.stages==0 && !ctx.select_ticks && !ctx.sd_ticks && !clean);
     switch (scenario) {
     case 3: v8c_ahead_join(&ctx,lba+1,56); break;
@@ -351,12 +356,14 @@ static void test_ahead(unsigned scenario, int reason) {
     case 10: ++ctx.epoch; break;
     case 11: busy_reads=0; assert(v8c_ahead_poll(&ctx)); busy_reads=1; break;
     case 12: tuple=V8C_PWD0; break;
+    case 15: v8c_ahead_join(&ctx,lba,53); break;
+    case 16: v8c_ahead_expect(&ctx,lba,56); break;
     default:
         assert(v8c_ahead_poll(&ctx)==(scenario==2));
         ticks+=1000; /* consumer time is outside the reader */
         assert(v8c_ahead_pending() && !ctx.stages && !ctx.sd_ticks);
     }
-    assert(!v8c_ahead_join(&ctx,lba,56));
+    assert(!v8c_ahead_join(&ctx,lba,n));
     assert(!reason && !busy_reads && !v8c_ahead_pending() && ctx.stages==1);
     assert(ctx.sd_ticks && ctx.sd_ticks<1000 && !ctx.armed && !consumed);
     v8c_ahead_finish(&ctx);
@@ -383,7 +390,7 @@ int main(void) {
 #ifdef V8C_ENABLE_PACKED
     for (unsigned i=0;i<5;i++) test_list(i);
     puts("PASS grouped pages, serial, overlap, pending-HEAD drain, retention, malformed run");
-    const int reasons[]={0,0,0,210,210,212,218,216,216,217,211,217,211};
+    const int reasons[]={0,0,0,210,210,212,218,216,216,217,211,217,211,0,0,210,210,0};
     for (unsigned i=0;i<sizeof reasons/sizeof *reasons;++i) test_ahead(i,reasons[i]);
     puts("PASS ordinary ahead busy/ready, exposed wait, mismatch, timeout and custody");
 #endif
