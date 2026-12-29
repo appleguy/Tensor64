@@ -101,6 +101,7 @@ SOURCES = {
     "tinybrain_staged_three_log": "benchmarks/n64/tinybrain_staged_native/three_receipt.py",
     "tinybrain_staged_resident_log": "benchmarks/n64/tinybrain_staged_native/resident_receipt.py",
     "tinybrain_staged_resident_attention_log": "benchmarks/n64/tinybrain_staged_native/resident_attention_receipt.py",
+    "tinybrain_live_slots_log": "benchmarks/n64/tinybrain_staged_native/live_slots_receipt.py",
     "tinybrain_live_resident_log": "benchmarks/n64/tinybrain_staged_native/live_resident_receipt.py",
     "tinybrain_live_cold_log": "benchmarks/n64/tinybrain_staged_native/live_cold_receipt.py",
     "tinybrain_compiled_resident_log": "benchmarks/n64/tinybrain_staged_native/compiled_resident_receipt.py",
