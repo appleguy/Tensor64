@@ -4,7 +4,49 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 
-from .v8_ds4_placement import APERTURE, CART_BASE, PAGE, SECTOR, file_slices
+from .v8_ds4_placement import APERTURE, CART_BASE, PAGE, SECTOR, file_slices, two_page
+from .v8_packed_residency import geometry
+
+
+def q4_variant(schedule, *, tied, down):
+    """Contract extents in place to model sector-aligned replacement layouts."""
+    requests = []
+    for request in schedule["requests"]:
+        extent = request["extent"]
+        converted = ((tied and request["stage"] in ("embedding", "head"))
+                     or (down and request["stage"] == "down"
+                         and extent["format"] == "v6c-q6-k-slab8-be-half-v1"))
+        if converted:
+            _, _, backing = geometry(request, tied, down)
+            valid = extent["valid_bytes"] // 1680 * 1184
+            request = dict(request, extent=dict(extent, valid_bytes=valid, padded_bytes=backing))
+            if "gather" in request:
+                gather = request["gather"]
+                start = extent["payload_offset"]
+                offsets = [start + (offset - start) // gather["tile_bytes"] * 1184
+                           for offset in gather["image_offsets"]]
+                request["gather"] = dict(gather, image_offsets=offsets, tile_bytes=1184)
+        requests.append(request)
+    return dict(schedule, requests=requests)
+
+
+def byte_reduction_sensitivity(schedule):
+    # TBLP observed first idle at 27,498 Count for 28,416 B.
+    pi_hz = 46875000
+    pi_budget = 28416 * pi_hz * 1.2 / 27498
+    cases = {}
+    for label, tied, down in (("selected", False, False), ("tied_q4", True, False),
+                              ("down_q4", False, True), ("tied_and_down_q4", True, True)):
+        variant = q4_variant(schedule, tied=tied, down=down)
+        windows = decode_windows(variant)
+        traffic = two_page(variant)
+        pi = {phase: dict(bytes=tally["pi_bytes"],
+                          service_s=tally["pi_bytes"] * 27498 / (28416 * pi_hz),
+                          over_budget_bytes=max(0, tally["pi_bytes"] - int(pi_budget)))
+              for phase, tally in traffic.items() if phase.startswith("decode")}
+        cases[label] = dict(windows=windows, per_decision_pi=pi)
+    return dict(pi_budget_bytes=int(pi_budget), pi_rate_bytes_per_s=pi_budget / 1.2,
+                cases=cases)
 
 
 def union_bytes(intervals):
@@ -136,7 +178,9 @@ def main():
     args = parser.parse_args()
     result = analyze(json.loads(args.plan.read_text()))
     if args.window_schedule:
-        result["decode_window_bound"] = decode_windows(json.loads(args.window_schedule.read_text()))
+        schedule = json.loads(args.window_schedule.read_text())
+        result["decode_window_bound"] = decode_windows(schedule)
+        result["byte_reduction_sensitivity"] = byte_reduction_sensitivity(schedule)
     print(json.dumps(result, indent=2))
 
 
