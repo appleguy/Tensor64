@@ -109,6 +109,8 @@ def configuration(args):
 
 def options(parser):
     parser.add_argument("--operator-costs", action="store_true")
+    parser.add_argument("--route-cpu", choices=("paired",),
+                        help="select an unmeasured ordered CPU router implementation")
     parser.add_argument("--controller-costs", action="store_true")
     parser.add_argument("--sd-exposure", action="store_true")
     parser.add_argument("--observe", action="store_true")
@@ -541,6 +543,10 @@ def main(*, source_passes=(), link_checks=()):
                 import joint_controller_cost
                 source_passes += (joint_controller_cost.apply,)
                 target += "_cpu"
+        if args.route_cpu == "paired":
+            import joint_route_cpu
+            source_passes += (joint_route_cpu.apply,)
+            target += "_rpair"
         if source_passes:
             lowered = adapt
             def adapt(unit, data):

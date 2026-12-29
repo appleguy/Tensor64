@@ -28,6 +28,9 @@ class ControllerCost(unittest.TestCase):
         for tokens in ((7,), (31928, 7), (31928, 21661, 25, 7)):
             raw = instrumented(tokens)
             report = cost.validate(raw, rom_zhash=cost.CONTROLLER_ROM)
+            paired = cost.validate(raw, rom_zhash=cost.CONTROLLER_PAIR_ROM)
+            self.assertEqual(paired['rom_zhash'], cost.CONTROLLER_PAIR_ROM)
+            self.assertEqual(paired['phases'], report['phases'])
             for p in report['phases']:
                 self.assertEqual(p['controller']['rest']['disjoint']['callback_other'], 1)
                 for key, row in p['controller'].items():

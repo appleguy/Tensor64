@@ -9,6 +9,7 @@ except ModuleNotFoundError:
     BOTH_ROM, _parse, validate_plan = (_plan[k] for k in ("BOTH_ROM", "_parse", "validate"))
 
 
+CONTROLLER_PAIR_ROM = "05e3e0ef590e46cef768960a8bc13c0bbd0735874fc683aa7a9a5df7e5e49af2"
 CONTROLLER_ROM = "59686a506880819409e0600d6b2eaa58bdfd9c5b0ffddc03fbb54120395d5e62"
 COST_ROM = "0be3c4a9aca80aafc62232d93ce556291a36e9001577d6e398d2aa4fe5b33f3e"
 
@@ -125,7 +126,7 @@ def _with_controller(lines, physical, rom_zhash):
 
 
 def validate(lines, *, physical=True, rom_zhash):
-    if rom_zhash == CONTROLLER_ROM:
+    if rom_zhash in (CONTROLLER_ROM, CONTROLLER_PAIR_ROM):
         return _with_controller(lines, physical, rom_zhash)
     if rom_zhash != COST_ROM:
         raise ValueError("TBDS COST requires the checked instrumented ROM")

@@ -13,7 +13,7 @@ DEFAULT = HERE / 'development' / 'v6' / 'bundle.json'
 
 
 def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None, q4s_backing=None, sd_profile=None,
-            observe=None, split_cache=False, issue_model=None, head_strip=None):
+            observe=None, split_cache=False, issue_model=None, head_strip=None, route_cpu=None):
     """Run the selected planners, then reconcile the actual generated inputs before link."""
     if head_strip is not None and not link:
         raise ValueError("selecting a head strip requires the sized link")
@@ -24,6 +24,10 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if out.exists():
         raise ValueError('choose a fresh planner output directory')
     params = dict(spec['options'])
+    if route_cpu is None:
+        route_cpu = spec.get('route_cpu')
+    if route_cpu not in (None, 'paired'):
+        raise ValueError('unknown CPU router implementation')
     if observe is None:
         observe = spec.get('observe', False)
     if ring_issue is not None:
@@ -89,8 +93,8 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if tables is not None:
         context = measurements.context(paths['link'], params, observe, split_cache)
         table = measurements.compatible(tables, context)
-        if fixed_offset is not None:
-            # Reuse the compatible feature seed only. This is a new placement.
+        if fixed_offset is not None or route_cpu is not None:
+            # Reuse the compatible feature seed only. A different layout or router is unmeasured.
             table = dict(table, programs=[])
         if (getattr(inputs, 'incumbent', None) or {}).get('exposed_issue_ticks'):
             # The measured archive has no per-matrix costs. Preserve only
@@ -99,6 +103,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     files, audit = measurements.solve(assemble, table=table, context=context, options=params, out=out)
     doc = dict(schema='tinybrain-development-v1', strict_tickets=True,
                inputs={key: os.path.relpath(p, out) for key, p in files.items()})
+    if route_cpu is not None:
+        doc['route_cpu'] = route_cpu
+        audit['route_cpu'] = route_cpu
     if observe:
         doc['observe'] = True
     if audit.get('measurement', {}).get('applied'):
@@ -231,7 +238,7 @@ def reconcile(policy, whole, dense, mixed):
                 slots=winner['slots'], image=whole['image'], status=selection['status'])
 
 
-def options(bundle, *, config=None):
+def options(bundle, *, config=None, route_cpu=None):
     if config is None:
         config = json.loads(bundle.read_text())
     if config['schema'] != 'tinybrain-development-v1':
@@ -303,6 +310,14 @@ def options(bundle, *, config=None):
     if set(paths) != required:
         raise ValueError(f'wrong development inputs: {sorted(set(paths) ^ required)}')
     flags = ['--checked-lookup', '--rolling-cache-strip', '--head-grants', '2', '--attention-arm', 'early']
+    if route_cpu is not None and config.get('route_cpu', route_cpu) != route_cpu:
+        raise ValueError('router differs from the planned implementation')
+    route_cpu = config.get('route_cpu') if route_cpu is None else route_cpu
+    if route_cpu is not None:
+        if route_cpu != 'paired':
+            raise ValueError('unknown CPU router implementation')
+        flags += ['--route-cpu', route_cpu]
+        summary['route_cpu'] = route_cpu
     if type(config.get('strict_tickets', False)) is not bool:
         raise ValueError('strict_tickets must be a boolean')
     if config.get('strict_tickets'):
@@ -329,6 +344,8 @@ def main():
                         help='group charged SD waits by first observed readiness and consumer')
     parser.add_argument('--controller-costs', action='store_true',
                         help='include native copy, transfer, PI poll and routing windows')
+    parser.add_argument('--route-cpu', choices=('paired',),
+                        help='bind the unmeasured ordered CPU router implementation')
     parser.add_argument('--operator-costs', action='store_true',
                         help='record kernel and KV Count windows on an observed IMEM plan')
     parser.add_argument('--observe', action=argparse.BooleanOptionalAction, default=None,
@@ -360,10 +377,10 @@ def main():
         bundle = produce(args.produce, args.plan_out, link=args.link,
                          ring_issue=args.ring_issue, q4s_backing=args.q4s_backing, head_strip=args.head_strip,
                          sd_profile=args.sd_profile, observe=args.observe, issue_model=args.issue_model,
-                         split_cache=args.planned_split_cache) if args.produce else args.bundle.resolve()
-        summary, flags = options(bundle)
+                         route_cpu=args.route_cpu, split_cache=args.planned_split_cache) if args.produce else args.bundle.resolve()
+        summary, flags = options(bundle, route_cpu=args.route_cpu)
         document = json.loads(bundle.read_text())
-        if not args.scout and document.get("reference_rom"):
+        if not args.scout and not summary.get('route_cpu') and document.get("reference_rom"):
             flags.extend(["--reference-rom", document["reference_rom"]])
         observe = document.get("observe", False) if args.observe is None else args.observe
         if observe:
