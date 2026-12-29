@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-joint-whole-v6-split": (737280, "2bee3948f5ab24d3b3de1fc2f30ee51f38ab7c5200670b1ab9956b7aec9f5cf6"),
     "tinybrain-joint-whole-v6-strict": (720896, "54aad2381c8b4e864100acf7f511f2a5bf25f5263f86b4add78199ec8d08dfa2"),
     "tinybrain-joint-whole-v6-cold": (720896, "44d0c36fb1c70ee89946adc10e2261a0932edc923fe193126a1db5dac14b019f"),
     "tinybrain-joint-whole-v6": (688128, "5997c40d93fc4abf77fcdf14d1f97a8f13ff672ee9db3834c2008b90d01b672e"),
@@ -379,7 +380,7 @@ def load_image(fixture, path):
     return image
 
 
-DECISION_FIXTURES = frozenset(("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-decision-domain-280", "tinybrain-joint-decision-domain-700", "tinybrain-joint-whole-v6", "tinybrain-joint-whole-v6-cold", "tinybrain-joint-whole-v6-strict"))
+DECISION_FIXTURES = frozenset(("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-decision-domain-280", "tinybrain-joint-decision-domain-700", "tinybrain-joint-whole-v6", "tinybrain-joint-whole-v6-cold", "tinybrain-joint-whole-v6-strict", "tinybrain-joint-whole-v6-split"))
 
 
 def verify_log(fixture, data, *, rom_zhash=None, **kwargs):
@@ -504,7 +505,10 @@ class Wire:
     def result(self, fixture, deadline, *, rom_zhash=None):
         terminals = tuple(t.encode() for t in logs.terminals(fixture))
         joint_tag = logs.JOINT_FRESH_AUX_TAGS.get(fixture)
-        if fixture in DECISION_FIXTURES:
+        if fixture == "tinybrain-joint-whole-v6-split":
+            ready = b"TBDS,READY,aux=54424453"
+            aux = 0x54424453
+        elif fixture in DECISION_FIXTURES:
             ready = b"TBDL,READY,aux=5442444c"
             aux = 0x5442444c
         elif joint_tag:
@@ -534,6 +538,10 @@ class Wire:
                     return verify_log(fixture, self.text, rom_zhash=rom_zhash)
                 if fixture in DECISION_FIXTURES and row.startswith(b"TBDL,FAIL,"):
                     raise ValueError("unsuccessful decision guest terminal")
+                if fixture == "tinybrain-joint-whole-v6-split" and row.startswith(b"TBDS,END,"):
+                    return verify_log(fixture, self.text, rom_zhash=rom_zhash)
+                if fixture == "tinybrain-joint-whole-v6-split" and row.startswith(b"TBDS,FAIL,"):
+                    raise ValueError("unsuccessful split decision guest terminal")
                 if fixture == "tinybrain-sd-probe" and row.startswith(b"TBZP,FAIL,"):
                     raise ValueError("unsuccessful SD probe terminal")
                 if joint_tag and row.startswith((b"TBMS,END,", b"TBMS,FAIL,", b"TBMC,END,",
@@ -1155,6 +1163,7 @@ def main(argv=None, *, source_revision=None):
     args = parser.parse_args(argv)
     # V6QX and V6QD run an untimed scalar oracle before each of 46 or 84 cases.
     limit = 1800 if args.fixture in logs.ANSWER_ENDS else {
+        "tinybrain-joint-whole-v6-split": 28800,
         "tinybrain-joint-whole-v6-strict": 28800,
         "tinybrain-joint-whole-v6-cold": 28800,
         "tinybrain-joint-whole-v6": 28800,
