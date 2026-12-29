@@ -123,11 +123,13 @@ def checkpoints(args, loader, device):
         for label, job in zip(("parent", "reply"), jobs, strict=True):
             yield label, loader.load(job, device=device)
         return
-    if args.host != "flux" or args.everyday or not args.codec or not args.ggml:
-        raise ValueError("Expected paired Flux ARC codecs")
+    if args.everyday or not args.codec or not args.ggml:
+        raise ValueError("Expected paired ARC codecs")
     net, identity = loader.load(jobs[1], device="cpu")
     compact, _, scorer, *_ = loader.sources()
     gg = scorer.pinned_module(args.codec, "compact_eval", compact.COMPACT)
+    if args.host == "wrx80":
+        gg.LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
     codec = gg.ReferenceCodec(args.ggml)
     attention, ffn, table = compact.selected(net)
     master = table.detach().clone()
