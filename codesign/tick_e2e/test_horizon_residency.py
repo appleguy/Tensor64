@@ -124,8 +124,8 @@ def compare_v8(path):
                 policy=policy, budget=jr.Budget(seconds_per_candidate=0.75))
     out = {}
     for name, planner in (("frequency", jr.plan_decision), ("horizon", horizon.plan_decision)):
-        with patch.object(v8, "plan_decision", planner):
-            plan, binds = v8.solve_wave(records, {route["position"]: route["ids"]}, **args)
+        plan, binds = v8.solve_wave(records, {route["position"]: route["ids"]},
+                                    planner=planner, **args)
         horizon.verify_plan(plan, grants, carry=carry)
         work = run(plan.graph, plan.event_prices, identity="sim-real-v8-slice",
                    bindings=binds, witness=plan.witness, resource_attribution=True)

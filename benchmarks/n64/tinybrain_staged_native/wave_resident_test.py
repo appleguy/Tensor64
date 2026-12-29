@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-from codesign.tick_e2e import joint_residency as jr
+from codesign.tick_e2e import horizon_residency, joint_residency as jr
 from codesign.tick_e2e.test_joint_residency import GRANTS, ticks
 from codesign.event_sim.v8_resident_wave import bind_expert_bands, solve_wave
 from mixed_build import deployed_lookup
@@ -23,9 +23,9 @@ TBPR_RAM = 0x802e96c0
 
 
 def deployed(routes, lookup):
-    first, second = routes["routes"]
-    assert first["layer"] == second["layer"] == 1
-    assert len(set(first["ids"])) == len(set(second["ids"])) == 4
+    observations = iter(routes["routes"])
+    first = next(observations)
+    assert first["layer"] == 1 and len(set(first["ids"])) == 4
 
     def sector_lba(sector, count):
         if not 0 <= sector < sector + count <= PACKED_SECTORS:
@@ -33,7 +33,9 @@ def deployed(routes, lookup):
         return PACKED_LBA + sector
 
     catalog = bind_expert_bands(manifest_entries(lookup), image=PACKED_HASH, sector_lba=sector_lba)
-    old_record = catalog[(1, next(e for e in first["ids"] if e in second["ids"]))][0]
+    # All four first-position fanouts tie. Use the control's low-ID tie break
+    # before reading the next observation, even if it will miss this slot.
+    old_record = catalog[(1, min(first["ids"]))][0]
     old = old_record.band
     size = old.pi_bytes
     # Historical linked capacity, tested offline. A single guarded cart slot
@@ -48,21 +50,30 @@ def deployed(routes, lookup):
 
     start, _ = solve_wave((old_record,), {first["position"]: first["ids"]},
                           decision="v8_seed", layer=1, grants=grants, price=price,
+                          planner=horizon_residency.plan_decision,
                           policy=jr.Policy(observed=((old.id,1),), max_resident_units=1))
+    seed = lower_observed(start, grants, (), (old,), "v8_start")
+    second = next(observations)
+    assert second["layer"] == 1 and len(set(second["ids"])) == 4
+    assert old.expert in second["ids"], "fixture requires a hit on the committed seed"
     new_record = catalog[(1, next(e for e in second["ids"] if e not in first["ids"]))][0]
     new = new_record.band
     observed = (old, new)
-    policy = jr.Policy(observed=((old.id,1),(new.id,2)), max_resident_units=1)
+    # This fixture favors the highest current rank to exercise replacement.
+    # The weights are test inputs, not measured fanout counts.
+    policy = jr.Policy(observed=tuple((b.id, len(second["ids"]) - second["ids"].index(b.expert))
+                                      for b in observed), max_resident_units=1)
     follow, _ = solve_wave((old_record,new_record), {second["position"]: second["ids"]},
                            decision="v8_next", layer=1, grants=grants, price=price,
-                           carry=start.next_carry, policy=policy)
+                           carry=start.next_carry, policy=policy,
+                           planner=horizon_residency.plan_decision)
     assert follow.transfers[0].mode == "cart_hit" and follow.transfers[1].mode == "fill"
     assert follow.evictions and start.next_carry[0].address == follow.next_carry[0].address
     assert follow.next_carry[0].band == new
     print(f"Deployed V8 {old.id} -> {new.id}, cart {TBPR_CART:#x}, "
           f"SD LBA {old.lba} -> {new.lba}, linked RDRAM {TBPR_RAM:#x}", flush=True)
     return (
-        lower_observed(start, grants, (), (old,), "v8_start"),
+        seed,
         lower_observed(follow, grants, start.next_carry, observed, "v8_follow"),
         grants,
         (old, new),
