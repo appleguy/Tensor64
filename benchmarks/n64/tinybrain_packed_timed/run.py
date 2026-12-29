@@ -88,7 +88,7 @@ def guest(base):
     return waits.guest(src) if WAITS else src
 
 
-def build(base, *, attention=None):
+def build(base, *, attention=None, swiglu=False):
     base.mac("/Volumes/NVM/T64-build", "mkdir", "-p", BUILD+"/obj")
     base.mac(BUILD, "test", "!", "-e", NAME+".z64")
     rules = ((BASE/"Makefile").read_text().replace(BASE.name, NAME)
@@ -96,6 +96,19 @@ def build(base, *, attention=None):
 
     if attention:
         rules = rules.replace("T64 Packed Timed", "T64 Packed Attention") + attention.RULES
+    if swiglu:
+        spec = importlib.util.spec_from_file_location("timing_rules", BASE/"run_attention.py")
+        att = importlib.util.module_from_spec(spec)
+        previous = sys.modules.get("run")
+        sys.modules["run"] = base
+        try:
+            spec.loader.exec_module(att)
+        finally:
+            if previous is None:
+                del sys.modules["run"]
+            else:
+                sys.modules["run"] = previous
+        rules += att.RULES.replace("attention", "swiglu")
 
     def make(target, data=""):
         base.mac(BUILD, "bash", "-ec",
@@ -108,6 +121,10 @@ def build(base, *, attention=None):
         make("attention", (BASE/"attention.S").read_text())
         embed += '\n#define TB_PK_ATT_BIN "obj/attention.bin"\n' + (BASE/"attention_embed.S").read_text()
     kernels = base.source(BASE/("attention.c" if attention else "packed_kernels.c"))
+    if swiglu:
+        make("swiglu", (BASE/"swiglu.S").read_text())
+        embed += '\n#define TB_PK_SW_BIN "obj/swiglu.bin"\n' + (BASE/"swiglu_embed.S").read_text()
+        kernels = "#define TB_PK_SW_CLOCK\n" + base.source(BASE/"swiglu.c")
     make("kernels", waits.observe(kernels) if WAITS else kernels)
     make("check", "#define TB_PK_N64_CHECK\n"+guest(base))
     make("embed", embed)
