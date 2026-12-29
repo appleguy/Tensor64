@@ -198,6 +198,15 @@ def read_arm(name, source, rows, inputs):
             checkpoint = data["checkpoint"]
             router, mix, step = (checkpoint[k] for k in ("router", "source_mix", "step"))
             expected = f"t1-{router}-{mix}-{step}"
+            if "guidance" in data or data.get("diagnostic") == "t1.question.guidance":
+                from broad64_t1_guidance import BLANK, CONTROL, EVALUATOR, SCALE
+                if (expected not in ("t1-layer-compass-6144", "t1-layer-compass-8192")
+                        or data.get("diagnostic") != "t1.question.guidance"
+                        or data.get("scale") != SCALE or data.get("blank") != BLANK
+                        or data.get("control_sha256") != CONTROL[step]
+                        or data.get("evaluator_sha256") != EVALUATOR or "guidance" not in data):
+                    raise ValueError("Wrong T1 question guidance comparison")
+                expected += "-guided"
             if "compact_tied" in data:
                 if (expected not in ("t1-layer-compass-4096", "t1-layer-compass-6144")
                         or data["compact_tied"] not in T1_COMPACT):

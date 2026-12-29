@@ -119,6 +119,32 @@ class Broad64Test(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decode(name, completion(tokens, "reply"))
 
+    def test_guidance_is_never_the_plain_t1_arm(self):
+        import json
+        from unittest.mock import Mock
+        from broad64_review import PANEL, PYRA
+        from broad64_t1_guidance import BLANK, CONTROL, EVALUATOR
+
+        source = Mock()
+        for step, digest in CONTROL.items():
+            name = f"t1-layer-compass-{step}"
+            raw = dict(checkpoint=dict(router="layer", step=step, source_mix="compass",
+                                       study="t1.pretraining.compass"),
+                       panel_sha256=PANEL, tokenizer_sha256=PYRA, context=128, precision="bf16",
+                       generated=64, policy="greedy-eos-or-lf-after-content",
+                       records=[dict(completion([18, 206], "reply"), id="b01")],
+                       diagnostic="t1.question.guidance", scale=1.5, blank=BLANK, guidance={},
+                       control_sha256=digest, evaluator_sha256=EVALUATOR)
+            source.read_bytes.return_value = json.dumps(raw).encode()
+            rows = {"b01": {}}
+            self.assertEqual(read_arm(name+"-guided", source, rows, {})["b01"]["text"], "reply")
+            with self.assertRaisesRegex(ValueError, "Wrong T1"):
+                read_arm(name, source, rows, {})
+            for change in (dict(scale=1.0), dict(control_sha256="other"), dict(blank="")):
+                source.read_bytes.return_value = json.dumps(dict(raw, **change)).encode()
+                with self.assertRaisesRegex(ValueError, "Wrong T1"):
+                    read_arm(name+"-guided", source, rows, {})
+
     def test_compact_arms_preserve_t1_control_and_tied_precision(self):
         import json
         from unittest.mock import Mock
