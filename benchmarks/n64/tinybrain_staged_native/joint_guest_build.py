@@ -444,8 +444,10 @@ def main(*, source_passes=(), link_checks=()):
                 imem_plan = replace(imem_plan, strip_backing=args.scout_head_strip)
             base_imem = adapt
             def adapt(unit, data):
-                return imem.apply(unit, base_imem(unit, data), imem_plan,
-                                  strip_linked=args.rolling_cache_strip)
+                from joint_payload_v8 import apply as bind_payload
+                emitted = imem.apply(unit, base_imem(unit, data), imem_plan,
+                                     strip_linked=args.rolling_cache_strip)
+                return bind_payload(unit, emitted, imem_plan)
             target += "_imem"
             if imem_plan.q4s_backing=="qi":
                 target += "_qi"
@@ -582,7 +584,14 @@ def main(*, source_passes=(), link_checks=()):
             proposal, lines = splice(int(bank))
             link_inputs = partial(redirect, lines=lines)
             link_checks += (partial(verify, layout=proposal, offset=position.offset),)
-        prepare = imem.assemble_strip if args.imem_plan and imem_plan.strip_backing == "scheduled" else None
+        prepare = None
+        if args.imem_plan:
+            def prepare(remote, folder, sdk):
+                imem.assemble_q4s(remote, folder, sdk, imem_plan)
+                if imem_plan.strip_backing == "scheduled":
+                    imem.assemble_strip(remote, folder, sdk, binding=imem_plan)
+                else:
+                    imem.assemble_stock_strip(remote, folder, sdk, imem_plan)
         build.build(mixed=True, adapt=adapt, link_inputs=link_inputs, prepare_embed=prepare)
         nm = None
         if args.imem_plan or args.rolling_cache_strip:

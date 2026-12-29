@@ -137,24 +137,44 @@ def load(path, description):
     return Binding(tuple(chosen[r] for r in ROLES[:-1]), link, backing, digest, strip)
 
 
-def assemble_strip(remote, folder, sdk):
+def assemble_strip(remote, folder, sdk, *, binding=None):
     """Assemble the selected RSP program beside embed.o before linking it."""
     n64 = HERE.parent
     source = (n64 / "tinybrain_packed_kernels/q6_strip_scheduled.S").read_text()
-    source = edit(source, '#include "../v6_head_pipeline/strip.S"',
-                  (n64 / "v6_head_pipeline/strip.S").read_text())
+    driver = (n64 / "v6_head_pipeline/strip.S").read_text()
+    if binding is not None:
+        from joint_payload_v8 import strip_assembly
+        driver = strip_assembly(driver, binding)
+    source = edit(source, '#include "../v6_head_pipeline/strip.S"', driver)
+    assemble_payload(remote, folder, sdk, "q6_strip", source, STRIP_ZHASH)
+
+
+def assemble_q4s(remote, folder, sdk, binding):
+    from joint_payload_v8 import q4s_assembly, q4s_source
+    source = q4s_assembly(q4s_source(HERE.parent / "tinybrain_packed_kernels", binding), binding)
+    assemble_payload(remote, folder, sdk, "q4s_payload", source, Q4S_ARTIFACTS[binding.q4s_backing][1])
+
+
+def assemble_stock_strip(remote, folder, sdk, binding):
+    from joint_payload_v8 import stock_strip_source
+    source = stock_strip_source(HERE.parent / "v6_head_pipeline", binding)
+    digest = "2e61a07cd3db355accf3d1bbf009b7bbeb15d36844f1a63850d5d2431a1505fd"
+    assemble_payload(remote, folder, sdk, "q6_stock_payload", source, digest)
+
+
+def assemble_payload(remote, folder, sdk, name, source, expected):
     tool = sdk + "/bin/mips64-elf-"
-    binary = images("scheduled")["strip"][3]
+    elf, binary = f"build/{name}.elf", f"build/{name}.bin"
     remote("env", "TMPDIR=" + folder + "/build", tool + "gcc", "-march=mips1",
            "-mabi=32", "-Wa,--fatal-warnings", "-I" + sdk + "/mips64-elf/include",
            "-L" + sdk + "/mips64-elf/lib", "-nostartfiles", "-Wl,-Trsp.ld",
-           "-o", "build/q6_strip.elf", "-x", "assembler-with-cpp", "-",
+           "-o", elf, "-x", "assembler-with-cpp", "-",
            directory=folder, data=source)
     remote(tool + "objcopy", "-j", ".text", "-O", "binary",
-           "build/q6_strip.elf", binary, directory=folder)
+           elf, binary, directory=folder)
     digest = remote("zhash", binary, directory=folder, capture=True).split()
-    if not digest or digest[0] != STRIP_ZHASH:
-        raise ValueError("assembled head strip differs from selected schedule")
+    if not digest or digest[0] != expected:
+        raise ValueError(f"assembled {name} differs from selected schedule")
 
 
 def verify_backing(binding, remote, folder, target):
@@ -190,14 +210,11 @@ def code_dma_source(binding):
     """Emit exact selected loader spans using symbols resolved by the sized link."""
     decls, rows = [], []
     windows, pages = layout(binding.strip_backing)
-    by_name = {w.name: w for w in windows}
-    for desc in pages:
-        page, window, size = desc.name, by_name[desc.window], desc.size
-        addr = 0x1000 + window.start_bytes
-        if (addr & 7 or size & 7 or not 0 < size <= window.size_bytes or
-                not 0x1000 <= addr < addr + size <= 0x2000):
-            raise ValueError("instruction DMA outside the selected IMEM window")
-        start, end = desc.backing, desc.backing.removesuffix("_start") + "_end"
+    from codesign.tick_e2e.sp_binding import code_layout
+    for page, row in code_layout(windows, pages).items():
+        addr, size = row["destination"], row["size"]
+        start = row["backing"]
+        end = start.removesuffix("_start") + "_end"
         decls.append(f"extern const uint8_t {start}[], {end}[];")
         constants = ("q4_constants" if page in ("q4", "q4s") else
                      "q6_constants" if page in ("q6", "strip") else None)
