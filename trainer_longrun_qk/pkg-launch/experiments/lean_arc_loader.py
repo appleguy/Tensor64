@@ -167,7 +167,7 @@ def load(job, device="cuda:0"):
     else:
         arm, checkpoint, parent, reply_fd = CHECKPOINTS[job]
         is_reply = reply_fd is not None
-    compact, lean, scorer, ref = sources(late)
+    compact, lean, scorer, ref = sources(True) if late else sources()
     reference = reference_receipt(wrx, lean.CONTINUATION)
     state = torch.load(checkpoint, map_location="cpu", weights_only=True, mmap=True)
     if late:
