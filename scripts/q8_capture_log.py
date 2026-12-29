@@ -362,6 +362,11 @@ CHECKS = (
 )
 
 
+RESIDENT_B10_TAGS = {
+    "tinybrain-staged-resident-b10": "TB10",
+    "tinybrain-staged-resident-b10-frequency": "TBF0",
+}
+
 STAGED_SERIES_TAGS = {
     "tinybrain-staged-three": "TBM3",
     "tinybrain-staged-resident": "TBRH",
@@ -369,14 +374,20 @@ STAGED_SERIES_TAGS = {
     "tinybrain-staged-resident-expert": "TBRX",
     "tinybrain-staged-resident-frequency": "TBRF",
     "tinybrain-staged-resident-follow": "TBRG",
+    **RESIDENT_B10_TAGS,
 }
 
 
 def terminals(fixture):
     if fixture in STAGED_SERIES_TAGS:
         tag = STAGED_SERIES_TAGS[fixture]
-        return tuple(f"{tag},END,prompt=23,steps={steps},stop={stop},bad=0,drain=1,release=1"
-                     for steps, stop in ((0, 1), (1, 1), (2, 1), (3, 1), (3, 0)))
+        prompt, cap = (25, 11) if fixture in RESIDENT_B10_TAGS else (23, 3)
+        end = f"{tag},END,prompt={prompt}"
+        suffix = "bad=0,drain=1,release=1"
+        return (
+            *(f"{end},steps={steps},stop=1,{suffix}" for steps in range(cap + 1)),
+            f"{end},steps={cap},stop=0,{suffix}",
+        )
     if fixture == "tinybrain-staging":
         return tinybrain_staging_log.TERMINALS
     if fixture == "tinybrain-stage-fast":
@@ -663,7 +674,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             validate = _validator("tinybrain_staged_three_log", "tinybrain_staged_native/three_receipt.py")
         expert_residency = fixture in ("tinybrain-staged-resident-expert",
                                        "tinybrain-staged-resident-frequency",
-                                       "tinybrain-staged-resident-follow")
+                                       "tinybrain-staged-resident-follow",
+                                       *RESIDENT_B10_TAGS)
         attention_residency = expert_residency or fixture == "tinybrain-staged-resident-attention"
         if attention_residency or fixture == "tinybrain-staged-resident":
             validate = _validator("tinybrain_staged_resident_log", "tinybrain_staged_native/resident_receipt.py")
@@ -679,6 +691,12 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         if fixture == "tinybrain-staged-resident-follow":
             validate = _validator("tinybrain_staged_resident_follow_log",
                                   "tinybrain_staged_native/resident_follow_receipt.py")
+        if fixture in RESIDENT_B10_TAGS:
+            result = _validator("tinybrain_staged_resident_b10_log",
+                                "tinybrain_staged_native/resident_b10_receipt.py")(relevant, physical=physical)
+            if result["terminal"] not in terminals(fixture):
+                raise ValueError("b10 receipt does not match selected guest")
+            return result
         if fixture == "tinybrain-staged-route":
             validate = _validator("tinybrain_staged_route_log", "tinybrain_staged_native/route_receipt.py")
         return validate(relevant, physical=physical)
