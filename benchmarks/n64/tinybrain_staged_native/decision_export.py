@@ -11,19 +11,21 @@ from token_inputs import DEFAULT_BINDING, decision_inputs, decision_options
 from codesign.tick_e2e import imem_paging
 
 
-def select(steps,nm,model):
+def select(steps,nm,model,timing=None):
     imem_paging._DEFAULT_MODEL=model
     orders=tuple((b,)*len(steps) for b in (True,False))
     if len(steps[0].precision.layouts[0][1])==1:
         orders=orders[1:]
     n=len(steps[0].precision.layouts)*len(orders)
-    result=hz.select_horizon(steps,orders=orders,limit=n)
+    if timing is not None:
+        timing=dict(timing,issues=(timing['early'],)*len(steps))
+    result=hz.select_horizon(steps,orders=orders,limit=n,timing=timing)
     assert len(result.audit['rows'])==n and not result.audit['truncated']
     return Token.export(SimpleNamespace(nm=nm),steps,result,'decision',write=False)
 
 
 def run(timed,lane,out,link=LINK,strip=False,*,check=False,inputs=None,all_offsets=None,
-        binding=DEFAULT_BINDING):
+        binding=DEFAULT_BINDING,sensitivity_only=False):
     inp=decision_inputs(timed,lane,inputs,binding,all_offsets,strip=='single')
     t=Complete(timed,lane,Symbols(link),inputs=inp)
     mask,clocks=calibrated(timed) if strip else (0,{})
@@ -39,7 +41,8 @@ def run(timed,lane,out,link=LINK,strip=False,*,check=False,inputs=None,all_offse
             uses=tuple(tuple("q4s" if x=="q4" else x for x in row) for row in program.uses)
             s=replace(s,programs=(replace(program,uses=uses),))
         steps.append(s)
-    docs=remote(select,tuple(steps),t.nm,imem_paging.default_model())
+    timing=inp.timing(t.spec.layouts,sensitivity_only=sensitivity_only)
+    docs=remote(select,tuple(steps),t.nm,imem_paging.default_model(),timing)
     layout=tuple(map(tuple,docs['decision_waves']['layout']))
     assert layout in [windows for _,windows in t.spec.layouts]
     t.layout=layout

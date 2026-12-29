@@ -72,10 +72,21 @@ def check(lane,name,*,all_offsets=True,description=None,offsets=None):
         for k in ('metrics','wall','windows'):
             assert rows[0][k]==base['audit']['rows'][0][k],k
     columns=[dict(r) for r in rows]
-    incumbent,status=choose(columns,costs,0.)
-    assert status=='UNKNOWN' and incumbent==0
+    timing=audit.get('timing',{})
+    incumbent,status=choose(columns,costs,0.,**timing)
+    assert status=='UNKNOWN' and incumbent==timing.get('incumbent',0)
     assert [r['delta'] for r in columns]==[r['delta'] for r in rows]
     best=winner(audit)
+    if bool(timing)!=('timing' in waves['audit']):
+        raise ValueError("inconsistent selection policy")
+    if timing:
+        reference=rows[timing['incumbent']]
+        dense_policy=waves['audit']['timing']
+        prior=waves['audit']['rows'][dense_policy['incumbent']]
+        if (reference['windows']!=prior['windows'] or timing['margin_ticks']!=dense_policy['margin_ticks']
+                or [x for w,x in zip(base['waves'],reference['issues'],strict=True)
+                    if w['kind'] in dense_kinds]!=prior['issues']):
+            raise ValueError("inconsistent timing reference")
     # A full replay may expose hindsight regret. Never feed its future expert
     # observations into deployment. This check specifically claims agreement.
     if export['layout']!=best['windows']:
@@ -132,6 +143,24 @@ def check(lane,name,*,all_offsets=True,description=None,offsets=None):
     return export,waves,plan,layouts
 
 
+def reselect(export,waves,binding):
+    """Rescore the archived pre-route rows without changing the historical export."""
+    from codesign.tick_e2e.joint_horizon import select_rows
+    ref=json.loads(binding.read_text())['incumbent']
+    if ref['image']!=export['image']:
+        raise ValueError("timing reference belongs to another image")
+    original=waves['audit']
+    timing=dict(ref,issues=[ref['early']]*len(waves['waves']))
+    audit=select_rows([dict(r) for r in original['rows']],original['prices'],1.,timing=timing)
+    selected=winner(audit)
+    prior=audit['rows'][audit['timing']['incumbent']]
+    best=min(r['wall'] for r in audit['rows'])
+    print('Timing replay',audit['status'],selected['label'],
+          'best available gain',prior['wall']-best,'ticks',
+          'required to exceed',ref['margin_ticks'],'ticks')
+    return audit
+
+
 if __name__=='__main__':
     import argparse
     parser=argparse.ArgumentParser(description=__doc__)
@@ -146,12 +175,14 @@ if __name__=='__main__':
     parser.add_argument('--export-only',action='store_true')
     parser.add_argument('--description',type=Path,help='independently reconstruct dense packet demand')
     parser.add_argument('--timed',type=Path,help='check routed and native packets in full replay')
-    parser.add_argument('--binding',type=Path,help='input paths and cartridge grants for --timed')
+    parser.add_argument('--binding',type=Path,help='input paths, cartridge grants and prior deployment')
+    parser.add_argument('--reselect',action='store_true',
+                        help='also rescore dense rows under the current incumbent policy')
     parser.add_argument('--challenge',help='compare to an all-offsets export in the same directory')
     parser.add_argument('--measured',type=Path,help='compare to the shared paired offset score')
     args=parser.parse_args()
-    if args.binding and not args.timed:
-        parser.error('--binding requires --timed')
+    if args.binding and not (args.timed or args.reselect):
+        parser.error('--binding requires --timed or --reselect')
     if args.timed and (args.export_only or not args.description):
         parser.error('--timed requires a full replay and --description')
     if args.measured and not args.description:
@@ -167,6 +198,9 @@ if __name__=='__main__':
                                      landing_count=len(export['layout']))
             base=json.loads((args.lane/'token_complete.json').read_text())
             check_observed(inp,base,export)
+        if args.reselect:
+            from token_inputs import DEFAULT_BINDING
+            reselect(export,waves,args.binding or DEFAULT_BINDING)
         if args.challenge:
             _,wide,_,_=check_export(args.lane,args.challenge,all_offsets=True,description=model)
             challenge(waves,wide)

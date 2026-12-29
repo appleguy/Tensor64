@@ -212,14 +212,23 @@ def optimize(wave, homes, programs, spec, *, limit, exclusions, **options):
                 truncated=len(spec.layouts)*len(programs)>limit,rows=rows)),p
 
 
-def choose(rows,prices,seconds):
-    """Joint CP-SAT choice over address and action columns, integer sensitivity units."""
+def choose(rows,prices,seconds,*,incumbent=None,margin_ticks=0):
+    """Choose a feasible joint row. A known deployment gets a time-only margin.
+
+    Without an incumbent this is the original exploratory sensitivity search.
+    With one, keep it unless a complete path saves strictly more than the
+    declared ticks. Sensitivity ranks only break ties between faster paths.
+    """
     if not rows or any(type(v)!=int for v in prices.values()) or prices.get("wall",0)<=0:
         raise ValueError("provide explicit positive wall scale")
     model=cp_model.CpModel()
-    # Keep the first checked incumbent, including on a timeout.
+    initial=0 if incumbent is None else incumbent
+    if (type(initial) is not int or not 0<=initial<len(rows) or
+            type(margin_ticks) is not int or margin_ticks<0 or
+            (incumbent is None and margin_ticks)):
+        raise ValueError("invalid timing comparator")
     pick=model.new_int_var(0,len(rows)-1,"choice")
-    model.add_hint(pick,0)
+    model.add_hint(pick,initial)
     # One table row admits a complete joint assignment, never a combination
     # of independently minimal cache, DRAM, and timing columns.
     starts=[tuple(a for a,b in r["windows"]) for r in rows]
@@ -239,24 +248,38 @@ def choose(rows,prices,seconds):
     for key,cost in prices.items():
         values=[r["wall"] if key=="wall" else r["metrics"].get(key,0) for r in rows]
         col=model.new_int_var(min(values),max(values),key)
+        if key=="wall":
+            wall=col
         for row,val in zip(table,values):
             row.append(val)
         columns.append(col)
         objective.append((col-values[0])*cost)
+    def total(row):
+        return sum(v*(row["wall"] if k=="wall" else row["metrics"].get(k,0))
+                   for k,v in prices.items())
+    if incumbent is None:
+        model.add(sum(objective)<=0)
+        model.minimize(len(rows)*sum(objective)+pick)
+        expected=min(range(len(rows)),key=lambda i:total(rows[i]))
+    else:
+        # Filter whole joint assignments, never splice a schedule onto
+        # another address. The hint and the timeout fallback stay admissible.
+        limit=rows[initial]["wall"]-margin_ticks
+        table=[r for r in table if r[0]==initial or rows[r[0]]["wall"]<limit]
+        tie=model.new_int_var(0,len(rows)-1,"sensitivity_rank")
+        columns.append(tie)
+        for rank,r in enumerate(sorted(table,key=lambda r:total(rows[r[0]]))):
+            r.append(rank)
+        model.minimize(len(rows)*wall+tie)
+        expected=min((r[0] for r in table),key=lambda i:(rows[i]["wall"],total(rows[i])))
     model.add_allowed_assignments(columns,table)
-    # Eliminate options worse than the known feasible incumbent.
-    model.add(sum(objective)<=0)
-    model.minimize(len(rows)*sum(objective)+pick)
     solver=cp_model.CpSolver()
     solver.parameters.num_search_workers=1
     solver.parameters.max_time_in_seconds=seconds
     rc=solver.solve(model)
     if rc not in (cp_model.OPTIMAL,cp_model.FEASIBLE,cp_model.UNKNOWN):
         raise ValueError(solver.status_name(rc))
-    best=0 if rc==cp_model.UNKNOWN else solver.value(pick)
-    def total(row):
-        return sum(v*(row["wall"] if k=="wall" else row["metrics"].get(k,0))
-                   for k,v in prices.items())
+    best=initial if rc==cp_model.UNKNOWN else solver.value(pick)
     for row in rows:
         row["delta"]=total(row)-total(rows[0])
     if rc!=cp_model.UNKNOWN and (
@@ -264,7 +287,7 @@ def choose(rows,prices,seconds):
             tuple(solver.value(x) for x in issues)!=tuple(rows[best].get("issues",())) or
             tuple(solver.value(x) for x in columns[2:2+len(starts[best])])!=starts[best]):
         raise ValueError("mismatched joint assignment")
-    if rc==cp_model.OPTIMAL and best!=min(range(len(rows)),key=lambda i:total(rows[i])):
+    if rc==cp_model.OPTIMAL and best!=expected:
         raise ValueError("enumeration disagrees with solver")
     return best,solver.status_name(rc)
 

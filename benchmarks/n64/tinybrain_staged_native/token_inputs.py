@@ -22,6 +22,8 @@ def decision_options():
         parser.add_argument(name, type=Path)
     parser.add_argument('link', nargs='?', default=argparse.SUPPRESS)
     parser.add_argument('--binding', type=Path, default=DEFAULT_BINDING)
+    parser.add_argument('--sensitivity-only', action='store_true',
+                        help='explore proxy scores without a deployment incumbent')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--legacy-offsets', dest='all_offsets', action='store_false',
                       help='reproduce the original 0 and 0x700 experiment')
@@ -80,6 +82,17 @@ class TokenInputs:
     landing_count: int = 2
     scratch_guards: tuple = (64, 64)
     prompt_phase: int = 1
+    incumbent: dict | None = None
+
+    def timing(self, layouts, *, sensitivity_only=False):
+        """The comparison applies only to an existing layout on this image."""
+        ref = self.incumbent
+        if sensitivity_only or ref is None or ref['image'] != self.description['image']:
+            return None
+        windows = tuple(map(tuple, ref['windows']))
+        if not any(windows == layout for _, layout in layouts):
+            return None
+        return dict(windows=windows, early=ref['early'], margin_ticks=ref['margin_ticks'])
 
     @classmethod
     def deployed(cls, timed, lane, *, phase_index=2, offsets=(0,), landing_count=2,
@@ -110,7 +123,8 @@ class TokenInputs:
                    capture(rolling['baseline'])[1]['ring'],
                    read('physical'), native, lane/spec['placement'],
                    spans['attention'], spans['head'], spans['native'],
-                   None if offsets is None else tuple(offsets), landing_count)
+                   None if offsets is None else tuple(offsets), landing_count,
+                   incumbent=spec.get('incumbent'))
 
     def memory(self, layout):
         if len(layout) != self.landing_count:

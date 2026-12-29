@@ -12,7 +12,7 @@ def dense(s):
     return not s.fixed_home and not s.wave.ring and s.wave.requests[0].band.role in ('q','k','v','o','head')
 
 
-def search(steps,reference):
+def search(steps,reference,timing=None):
     from codesign.tick_e2e import imem_paging
     imem_paging._DEFAULT_MODEL=reference
     start=time.monotonic()
@@ -21,7 +21,9 @@ def search(steps,reference):
     orders=tuple(tuple(enabled if dense(s) else s.allow_early for s in steps)
                  for enabled in dense_modes)
     count=len(steps[0].precision.layouts)*len(orders)
-    result=hz.select_horizon(steps,orders=orders,limit=count,continuous=True)
+    if timing is not None:
+        timing=dict(timing,issues=orders[dense_modes.index(timing['early'])])
+    result=hz.select_horizon(steps,orders=orders,limit=count,continuous=True,timing=timing)
     rows=result.audit['rows']
     assert len(rows)==count and not result.audit['truncated']
     assert not result.state.pending and not result.state.session
@@ -48,7 +50,8 @@ def bind(t,s,clocks):
     return replace(s,programs=(replace(program,uses=uses),))
 
 
-def run(timed,lane,out,link=LINK,*,inputs=None,strip=None,all_offsets=None,binding=DEFAULT_BINDING):
+def run(timed,lane,out,link=LINK,*,inputs=None,strip=None,all_offsets=None,binding=DEFAULT_BINDING,
+        sensitivity_only=False):
     inp=decision_inputs(timed,lane,inputs,binding,all_offsets)
     t=Complete(timed,lane,Symbols(link),inputs=inp)
     if strip is None:
@@ -59,7 +62,8 @@ def run(timed,lane,out,link=LINK,*,inputs=None,strip=None,all_offsets=None,bindi
         raise ValueError("incomplete attention or head coverage")
     print(len(steps),t.spec.layouts,sum(map(dense,steps)),flush=True)
     from codesign.tick_e2e import imem_paging
-    doc=remote(search,steps,imem_paging.default_model())
+    timing=inp.timing(t.spec.layouts,sensitivity_only=sensitivity_only)
+    doc=remote(search,steps,imem_paging.default_model(),timing)
     with out.open('x') as f:
         json.dump(doc,f,separators=(',',':'))
     print(doc['seconds'],doc['audit']['status'],[(x['label'],x['delta'],x['wall']) for x in doc['audit']['rows']])

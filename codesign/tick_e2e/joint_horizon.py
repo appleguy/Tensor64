@@ -221,11 +221,31 @@ def _advance(step,program,candidate,prev,life=None,last=False):
                     (prev.tape if prev else ())+shifted,session,drains)
 
 
-def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lifetimes=(None,)):
+def select_rows(rows, prices, seconds, *, truncated=False, timing=None):
+    """Bind a known layout and issue sequence to the current checked candidates."""
+    options={}
+    if timing is not None:
+        layout=tuple(map(tuple,timing["windows"]))
+        issues=tuple(timing["issues"])
+        matches=[i for i,r in enumerate(rows) if tuple(map(tuple,r["windows"]))==layout
+                 and tuple(r["issues"])==issues]
+        if len(matches)!=1:
+            raise ValueError("expected one legal timing incumbent")
+        options=dict(incumbent=matches[0],margin_ticks=timing["margin_ticks"])
+    index,status=jp.choose(rows,prices,seconds,**options)
+    audit=dict(rows=rows,index=index,status=status,truncated=truncated,prices=prices)
+    if options:
+        audit["timing"]=options
+    return audit
+
+
+def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lifetimes=(None,),
+                   timing=None):
     """Select one joint table row using the existing precision CP-SAT objective.
 
     Input is the known sequence only. All stages share one complete link and
-    hardware model. First feasible full path is the checked timeout incumbent.
+    hardware model. A timeout returns the declared incumbent or, for an
+    exploratory search, the first feasible full path.
     """
     steps=tuple(stages)
     lifetimes=tuple(lifetimes)
@@ -355,11 +375,9 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
         if any(w.ring for w,*_ in parts):
             rows[-1]["sessions"]=tuple((w.ring.first,w.ring.close) if w.ring else None
                                        for w,*_ in parts)
-    index,status=jp.choose(rows,spec.prices,spec.seconds)
-    state,parts,_=candidates[index]
+    audit=select_rows(rows,spec.prices,spec.seconds,truncated=len(candidates)>limit,timing=timing)
+    state,parts,_=candidates[audit["index"]]
     waves=tuple((w,p,d) for w,p,d,_,_ in parts)
-    audit=dict(rows=rows,index=index,status=status,truncated=len(candidates)>limit,
-               prices=spec.prices)
     result=Result(state,waves,audit)
     from .horizon_verify import verify
     verify(steps,result,prefix,lifetimes=lifetimes)

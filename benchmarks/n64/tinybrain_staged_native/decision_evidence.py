@@ -15,6 +15,24 @@ def value(row, prices):
                for field, weight in prices.items())
 
 
+def eligible(audit):
+    policy = audit.get("timing")
+    rows = audit["rows"]
+    if policy is None:
+        return range(len(rows))
+    origin, margin = policy["incumbent"], policy["margin_ticks"]
+    if (type(origin) is not int or not 0 <= origin < len(rows)
+            or type(margin) is not int or margin < 0):
+        raise ValueError("invalid timing incumbent or margin")
+    return [i for i, row in enumerate(rows) if i == origin
+            or rows[origin]["wall"] - row["wall"] > margin]
+
+
+def objective(row, audit):
+    sensitivity = value(row, audit["prices"])
+    return (row["wall"], sensitivity) if "timing" in audit else (sensitivity,)
+
+
 def winner(audit):
     """Check integer costs and first-row tie breaking without the solver."""
     rows, index, prices = audit["rows"], audit["index"], audit["prices"]
@@ -23,13 +41,16 @@ def winner(audit):
     costs = [value(row, prices) for row in rows]
     if [cost - costs[0] for cost in costs] != [row["delta"] for row in rows]:
         raise ValueError("recorded costs differ from the decision objective")
+    allowed = eligible(audit)
+    if index not in allowed:
+        raise ValueError("selected change did not clear the timing margin")
     if audit["status"] == "OPTIMAL":
-        if index != min(range(len(rows)), key=costs.__getitem__):
+        if index != min(allowed, key=lambda i: objective(rows[i], audit)):
             raise ValueError("selected row differs from independent enumeration")
     elif audit["status"] == "FEASIBLE":
-        if costs[index] > costs[0]:
+        if "timing" not in audit and costs[index] > costs[0]:
             raise ValueError("feasible incumbent regressed")
-    elif audit["status"] != "UNKNOWN" or index != 0:
+    elif audit["status"] != "UNKNOWN" or index != audit.get("timing", {}).get("incumbent", 0):
         raise ValueError("invalid fallback selection")
     return rows[index]
 
@@ -139,7 +160,17 @@ def challenge(narrow, wide):
         other = candidates.get(key(r))
         if other is None or any(r[k] != other[k] for k in ("metrics", "wall", "program")):
             raise ValueError("cannot compare different or missing shared alternatives")
-    best = min(b["rows"], key=lambda r: value(r, b["prices"]))
+    def reference(audit):
+        if "timing" in audit:
+            timing = audit["timing"]
+            return key(audit["rows"][timing["incumbent"]]), timing["margin_ticks"]
+    if reference(a) != reference(b):
+        raise ValueError("different timing policies")
+    best = min((b["rows"][i] for i in eligible(b)), key=lambda row: objective(row, b))
+    if "timing" in b:
+        if best["wall"] < chosen["wall"]:
+            raise ValueError(f"{best['label']} saves {chosen['wall'] - best['wall']} modeled ticks")
+        return
     regret = value(chosen, b["prices"]) - value(best, b["prices"])
     if regret:
         raise ValueError(f"{best['label']} beats {chosen['label']} by {regret} modeled units")
@@ -155,7 +186,7 @@ def measured(waves, plan, score, description):
         raise ValueError("paired offsets require two landings")
     start, _ = plan["homes"]["jp_landing_arena"]
     options = {key(r)[0][1][0] - start for r in waves["audit"]["rows"] if key(r)[1] == profile}
-    observations, reference = {}, None
+    observations, reference, phases = {}, None, {}
     steps = [(len(w["packets"]), enabled) for w, enabled in zip(
         waves["waves"], profile, strict=True)]
     def counters(part):
@@ -181,14 +212,18 @@ def measured(waves, plan, score, description):
             raise ValueError("different physical trajectory or transfer demand")
         reference = identity
         observations[r["offset"]] = Fraction(r["ids"]["total"], r["hz"])
+        phases[r["offset"]] = (Fraction(r["phases"][1]["ticks"], r["hz"]),
+                               Fraction(sum(p["ticks"] for p in decisions), r["hz"] * len(decisions)))
     offset = windows[1][0] - start
     if len(observations) != 2 or not observations.keys() <= options or offset not in observations:
         raise ValueError("physical pair is outside the candidate set")
     fastest = min(observations, key=observations.get)
     difference = observations[offset] - observations[fastest]
     if difference:
-        raise ValueError(f"measured +{fastest:#x} beat +{offset:#x} by "
-                         f"{float(difference)*1000:.3f} ms through handback on this pair")
+        prefill, decode = (float(a-b)*1000 for a,b in zip(phases[offset], phases[fastest]))
+        raise ValueError(f"+{offset:#x} vs +{fastest:#x} measured +{float(difference)*1000:.3f} ms "
+                         f"through handback, prefill {prefill:+.3f} ms, mean decode {decode:+.3f} ms. "
+                         "One pair, repeatability unresolved")
 
 
 # Author · tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

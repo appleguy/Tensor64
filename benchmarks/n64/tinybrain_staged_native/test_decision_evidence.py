@@ -20,6 +20,44 @@ def example(offsets=(0, 64)):
 
 
 class DecisionEvidenceTest(unittest.TestCase):
+    def test_time_precedes_sensitivity_and_timeout_retains_incumbent(self):
+        from codesign.tick_e2e.joint_horizon import select_rows
+        a = example((0, 64, 128))['audit']
+        rows = a['rows']
+        for row in rows:
+            row['early'] = True
+        timing = dict(windows=rows[1]['windows'], issues=[True], margin_ticks=3)
+
+        def pick(budget=1.):
+            result = select_rows(rows, a['prices'], budget, timing=timing)
+            self.assertEqual(result['status'], 'OPTIMAL' if budget else 'UNKNOWN')
+            return winner(result)
+
+        # The last row wins on proxy counts. Equality and the exact margin
+        # leave the existing second row in place.
+        self.assertIs(pick(), rows[1])
+        rows[2]['wall'] -= 3
+        self.assertIs(pick(), rows[1])
+        rows[2]['wall'] -= 1
+        self.assertIs(pick(), rows[2])
+        rows[0]['wall'] = 95
+        rows[0]['metrics']['row_change'] = 100000
+        self.assertIs(pick(), rows[0])
+        self.assertIs(pick(0.), rows[1])
+        timing['margin_ticks'] = -1
+        with self.assertRaisesRegex(ValueError, 'timing'):
+            pick()
+        with self.assertRaisesRegex(ValueError, 'incumbent'):
+            select_rows(rows, a['prices'], 1., timing=dict(timing, issues=[False]))
+
+    def test_verifier_rejects_proxy_promotion(self):
+        a = example()['audit']
+        a['timing'] = dict(incumbent=0, margin_ticks=0)
+        with self.assertRaisesRegex(ValueError, 'timing margin'):
+            winner(a)
+        a['index'] = 0
+        self.assertIs(winner(a), a['rows'][0])
+
     def test_costs_selection_and_fallback(self):
         audit = example()['audit']
         self.assertEqual(winner(audit)['label'], '0x40')
@@ -52,11 +90,11 @@ class DecisionEvidenceTest(unittest.TestCase):
 
     def test_physical_reversal_and_schedule_mismatch(self):
         def arm(offset, total):
-            phase = dict(input=8, output=7, sd_calls=0, sd_bytes=0, calls=2, pi_bytes=128,
+            phase = dict(input=8, output=7, sd_calls=0, sd_bytes=0, calls=2, pi_bytes=128, ticks=4,
                          atpi=dict(pi=0, overlap=0), joint=dict(pi=2, overlap=1))
             r = dict(physical=True, ids=dict(stop=1, steps=1, total=total),
                      hz=1000, state=dict(error=0, quiesced=1), packed=dict(lba=5),
-                     landings=2, phases=[phase], offset=offset)
+                     landings=2, phases=[{}, dict(ticks=total-4), phase], offset=offset)
             return dict(captures={'one': dict(result=r)})
         score = dict(matched=True, run_mismatches=[], phases=[], baseline=arm(0, 8),
                      selected=arm(64, 7))
@@ -65,7 +103,7 @@ class DecisionEvidenceTest(unittest.TestCase):
         score['selected'] = arm(64, 10)
         with self.assertRaisesRegex(ValueError, '2.000 ms'):
             measured(*args)
-        score['selected']['captures']['one']['result']['phases'][0]['joint']['overlap'] = 0
+        score['selected']['captures']['one']['result']['phases'][2]['joint']['overlap'] = 0
         with self.assertRaisesRegex(ValueError, 'issue profile'):
             measured(*args)
 
