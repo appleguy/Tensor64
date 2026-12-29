@@ -9,12 +9,68 @@ import numpy as np
 import torch
 
 from experiments.t1 import (HOLD, LAYER_RECIPE, LENGTH, RECIPE, ROWS, SEED, WIKI_ROWS, WIKI_EIGHT,
-                            WikiReplacement,
+                            WikiReplacement, WikiDose, WIKI_EXTRA_START,
                             Stream, abnormal_loss, batch_digest, branch_recipe, check_release, continuation_recipe, grouped_balance,
                             layer_balance, lr, train_step)
 
 
 class ScheduleTest(unittest.TestCase):
+    def test_dose_only_forks_the_wiki8_endpoint(self):
+        base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
+        steady, _ = branch_recipe({"recipe": base}, "steady", 8192, 8704, True)
+        wiki, _ = branch_recipe({"recipe": steady}, "wiki8", 10240, 10752, True)
+        for arm, rows in (("dose8", WIKI_EIGHT), ("dose16", dict(ROWS, fineweb=50, dclm=40, wiki=16))):
+            child, previous = branch_recipe({"recipe": wiki}, arm, 12288, 12800, True)
+            self.assertEqual(previous, wiki)
+            self.assertEqual(child["rows"], rows)
+            self.assertEqual(child["parent_branch"], "wiki8")
+            self.assertEqual(child["wiki_extra_start"], WIKI_EXTRA_START)
+            self.assertEqual(lr(12800, arm), 8e-4)
+            for prior, start, stop, fork in [(steady,12288,12800,True), (wiki,11776,12288,True),
+                                             (wiki,12288,13312,True), (wiki,12288,12800,False)]:
+                with self.assertRaises(ValueError):
+                    branch_recipe({"recipe": prior}, arm, start, stop, fork)
+
+    def test_dose_split_and_restore_both_wiki_cursors(self):
+        split = WIKI_EXTRA_START
+        class Text:
+            docs = {k: SimpleNamespace(order=range(split+80)) for k in WIKI_ROWS}
+            def read(self, name, start, stop):
+                if name == "wiki" and start < split and stop > split:
+                    raise AssertionError("Prefetched across Wiki split")
+                return [np.full(1031, 10000*(i >= split) + i % 2000 + 8, np.int32)
+                        for i in range(start, stop)]
+
+        cursor = {k: [HOLD+11, 99, 1] for k in ROWS}
+        cursor["wiki"] = [31000, 302, 2]
+        text = Text()
+        parent, common = WikiReplacement(text, cursor).batch(12289)
+        with patch("experiments.t1.digest", side_effect=bytes):
+            pin = batch_digest(parent)
+            a, left = WikiDose(text, cursor, "dose8", pin).batch(12289)
+            treatment = WikiDose(text, cursor, "dose16", pin)
+            b, right = treatment.batch(12289)
+            with self.assertRaisesRegex(RuntimeError, "parent Wiki8"):
+                WikiDose(text, cursor, "dose16", b"bad").batch(12289)
+        self.assertEqual(left, common)
+        self.assertEqual(left, {k:right[k] for k in common})
+        self.assertTrue(torch.equal(a, parent))
+        order = np.random.default_rng(SEED + 12289).permutation(128)
+        mask = np.isin(order, [50,51,52,53,98,99,100,101])
+        self.assertTrue(torch.equal(a[:,~mask], b[:,~mask]))
+        self.assertTrue((b[0,mask] >= 10008).all())
+        self.assertEqual(int((a != b).any(dim=0).any(dim=-1).sum()), 8)
+        self.assertGreater(right["wiki_extra"][1], 0)
+        replay, end = WikiDose(text, right, "dose16").batch(12290)
+        expected, saved = treatment.batch(12290)
+        self.assertEqual(end, saved)
+        self.assertTrue(torch.equal(replay, expected))
+        with self.assertRaises(ValueError):
+            WikiDose(text, dict(right, wiki_extra=[split-1,0,0]), "dose16")
+        for key, rank in (("wiki",split-1), ("wiki_extra",split+79)):
+            with self.assertRaisesRegex(ValueError, "Exhausted fresh wiki"):
+                WikiDose(text, dict(right, **{key:[rank,0,0]}), "dose16").batch(12290)
+
     def test_mix_uses_selected_parent_and_stays_on_same_schedule(self):
         base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
         for parent in ("steady", "cool"):
