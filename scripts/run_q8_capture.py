@@ -26,6 +26,7 @@ import q8_capture_log as logs  # noqa: E402
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
     "tinybrain-q4-issue": (294912, "8275b5a4c477400b157dea31726e1f92c5566fadf32cad413cac128e841bae3d"),
+    "tinybrain-joint-whole-v6-lookahead": (737280, "1453bdca92785bbeabbcf834b4bcd3659551737d769d2e21b7c7f66819be33cb"),
     "tinybrain-joint-whole-v6-observed": (737280, "b77c539bb27c010a0fdd49b6e049828844de568aae1376f609a27875e3389c7b"),
     "tinybrain-joint-whole-v6-rebound": (737280, "4320c5d65478d3ca156044c51a0cf4d027c1336b43066e43017b84b4beb3d3c3"),
     "tinybrain-joint-whole-v6-split": (737280, "2bee3948f5ab24d3b3de1fc2f30ee51f38ab7c5200670b1ab9956b7aec9f5cf6"),
@@ -383,7 +384,7 @@ def load_image(fixture, path):
     return image
 
 
-DECISION_FIXTURES = frozenset(("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-decision-domain-280", "tinybrain-joint-decision-domain-700", "tinybrain-joint-whole-v6", "tinybrain-joint-whole-v6-cold", "tinybrain-joint-whole-v6-strict", "tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed"))
+DECISION_FIXTURES = frozenset(("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-decision-domain-280", "tinybrain-joint-decision-domain-700", "tinybrain-joint-whole-v6", "tinybrain-joint-whole-v6-cold", "tinybrain-joint-whole-v6-strict", "tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead"))
 
 
 def verify_log(fixture, data, *, rom_zhash=None, **kwargs):
@@ -508,7 +509,7 @@ class Wire:
     def result(self, fixture, deadline, *, rom_zhash=None):
         terminals = tuple(t.encode() for t in logs.terminals(fixture))
         joint_tag = logs.JOINT_FRESH_AUX_TAGS.get(fixture)
-        if fixture in ("tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed"):
+        if fixture in ("tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead"):
             ready = b"TBDS,READY,aux=54424453"
             aux = 0x54424453
         elif fixture in DECISION_FIXTURES:
@@ -541,9 +542,9 @@ class Wire:
                     return verify_log(fixture, self.text, rom_zhash=rom_zhash)
                 if fixture in DECISION_FIXTURES and row.startswith(b"TBDL,FAIL,"):
                     raise ValueError("unsuccessful decision guest terminal")
-                if fixture in ("tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed") and row.startswith(b"TBDS,END,"):
+                if fixture in ("tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead") and row.startswith(b"TBDS,END,"):
                     return verify_log(fixture, self.text, rom_zhash=rom_zhash)
-                if fixture in ("tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed") and row.startswith(b"TBDS,FAIL,"):
+                if fixture in ("tinybrain-joint-whole-v6-split", "tinybrain-joint-whole-v6-rebound", "tinybrain-joint-whole-v6-observed", "tinybrain-joint-whole-v6-lookahead") and row.startswith(b"TBDS,FAIL,"):
                     raise ValueError("unsuccessful split decision guest terminal")
                 if fixture == "tinybrain-sd-probe" and row.startswith(b"TBZP,FAIL,"):
                     raise ValueError("unsuccessful SD probe terminal")
@@ -1168,6 +1169,7 @@ def main(argv=None, *, source_revision=None):
     args = parser.parse_args(argv)
     # V6QX and V6QD run an untimed scalar oracle before each of 46 or 84 cases.
     limit = 1800 if args.fixture in logs.ANSWER_ENDS else {
+        "tinybrain-joint-whole-v6-lookahead": 28800,
         "tinybrain-joint-whole-v6-observed": 28800,
         "tinybrain-joint-whole-v6-rebound": 28800,
         "tinybrain-joint-whole-v6-split": 28800,
