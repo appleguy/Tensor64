@@ -113,6 +113,7 @@ TERMINALS = {
     "tinybrain-sync-down": "TBSD,END,cases=12,runs=4,bad=0,drain=1",
     "tinybrain-sync-expert": "TBSE,END,cases=28,runs=4,bad=0,drain=1",
     "tinybrain-sync-trim": "TBST,END,cases=28,runs=8,bad=0,drain=1",
+    "tinybrain-sync-select": "TBSC,END,cases=28,runs=8,bad=0,drain=1",
     "tinybrain-sync-swiglu": "TBSW,END,cases=4,runs=4,bad=0,drain=1",
     "tinybrain-packed-expert": "TBEX,END,cases=29,runs=8,bad=0,drain=1",
     "tinybrain-packed-expert-half": "TBES,END,cases=29,runs=8,bad=0,drain=1",
@@ -310,7 +311,7 @@ TERMINALS = {
     "pi-priced": q8_pipe_log.END,
     "idle": "SAVE_DMA_COMPLETE,DONE",
 }
-PREFIXES = ("V6GP,", "V6OP,", "V6PT,", "V6PK,", "TBPT,", "TBPO,", "TBPD,", "TBCI,", "TBCT,", "TBR4,", "TBWS,", "TBGE,", "TBAP,", "TBSG,", "TBSH,", "TBSV,", "TBSD,", "TBSE,", "TBST,", "TBSW,", "TBEX,", "TBES,", "TBXI,", "TBSI,", "TBMX,", "TBAT,", "TBCC,", "TBCL,",
+PREFIXES = ("V6GP,", "V6OP,", "V6PT,", "V6PK,", "TBPT,", "TBPO,", "TBPD,", "TBCI,", "TBCT,", "TBR4,", "TBWS,", "TBGE,", "TBAP,", "TBSG,", "TBSH,", "TBSV,", "TBSD,", "TBSE,", "TBST,", "TBSC,", "TBSW,", "TBEX,", "TBES,", "TBXI,", "TBSI,", "TBMX,", "TBAT,", "TBCC,", "TBCL,",
             tinybrain_token_trace_log.PREFIX, tinybrain_fast_close_log.PREFIX, tinybrain_sd_trace_log.PREFIX, tinybrain_q4_bands_log.PREFIX, tinybrain_inventory_log.PREFIX, tinybrain_staging_log.PREFIX,
             tinybrain_staging_log.FAST_PREFIX, tinybrain_answer_log.OVERLAP_PREFIX,
             tinybrain_answer_log.SERIAL_PREFIX, tinybrain_answer_log.Q4_PREFIX, tinybrain_answer_log.PREFIX, tinybrain_answer_log.FAST_PREFIX,
@@ -579,10 +580,12 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
     if fixture == "tinybrain-sync-swiglu":
         validate = _validator("tinybrain_swiglu_log", "tinybrain_packed_timed/swiglu_receipt.py")
         return validate(relevant, physical=physical)
-    if fixture in ("tinybrain-sync-expert", "tinybrain-sync-trim"):
+    if fixture in ("tinybrain-sync-expert", "tinybrain-sync-trim", "tinybrain-sync-select"):
         validate = _validator("tinybrain_sync_expert_log", "tinybrain_packed_timed/sync_expert_receipt.py")
         if fixture == "tinybrain-sync-trim":
             return validate(relevant, physical=physical, trim=True)
+        if fixture == "tinybrain-sync-select":
+            return validate(relevant, physical=physical, selective=True)
         return validate(relevant, physical=physical)
     if fixture in ("tinybrain-packed-expert", "tinybrain-packed-expert-half",
                    "tinybrain-packed-expert-cache", "tinybrain-packed-expert-half-cache"):
