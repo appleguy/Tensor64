@@ -1,14 +1,18 @@
 """Validate two ordered projections per band and exclusive PI landing ownership."""
 
 
-def validate(lines, *, physical=True, reacquire=False):
+def validate(lines, *, physical=True, reacquire=False, profile=False):
     if isinstance(lines,str):
         lines = lines.splitlines()
     tag, dst, n = ("TBRA",0x6b200,28416) if reacquire else ("TBFO",0x6b140,28672)
+    if profile:
+        if reacquire:
+            raise ValueError("distinct fixtures")
+        tag, dst = "TBGP",0x6b640
     rows = [s.strip() for s in lines if s.startswith(tag+",")]
     boot = f"{tag},BOOT,build={tag.lower()}28,aux={int(physical)},boot=0x03071240,final=0x03071240,drain=1"
     end = f"{tag},END,cases=16,runs=4,bad=0,drain=1"
-    if len(rows)!=(198 if reacquire else 230) or rows[0]!=boot or rows[-1]!=end:
+    if len(rows)!=(202 if profile else 198 if reacquire else 230) or rows[0]!=boot or rows[-1]!=end:
         raise ValueError(tag+" boot, rows or terminal")
     it = iter(rows[1:-1])
 
@@ -20,8 +24,18 @@ def validate(lines, *, physical=True, reacquire=False):
 
     runs = []
     for k in range(4):
+        if profile:
+            w = row("WINDOW","k boot data after arm restore total raw resets")
         r = row("RUN","k shared selective one ready begin finish drain end x y")
-        shared,selective = reacquire or k in (1,2), reacquire and k in (1,2)
+        shared,selective = profile or reacquire or k in (1,2), reacquire and k in (1,2)
+        if profile:
+            target = 0x000f0405 if k in (1,2) else 0x010f0505
+            if ((w["k"],w["boot"],w["data"],w["after"],w["resets"])!=
+                    (k,0x03071240,target,0x03071240,0) or w["raw"] not in (0,8)
+                    or min(w["arm"],w["restore"])<=0
+                    or not w["arm"]+r["end"]+w["restore"]<=w["total"]<46875000):
+                raise ValueError("TBGP profile, restore or time")
+            r["window"] = w
         if ((r["k"],r["shared"],r["selective"],r["x"],r["y"])!=
                 (k,shared,selective,0x3f248ccf,0xacb2660a)
                 or not 0<r["one"]<r["ready"]<r["drain"]<r["end"]

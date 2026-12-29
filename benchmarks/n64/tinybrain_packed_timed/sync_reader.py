@@ -11,13 +11,15 @@ HEAD = "--head" in sys.argv
 VALUE = "--value" in sys.argv
 DOWN = "--down" in sys.argv
 REACQUIRE = "--reacquire" in sys.argv
-FANOUT = "--fanout" in sys.argv or REACQUIRE
+PROFILE = "--profile" in sys.argv
+FANOUT = "--fanout" in sys.argv or REACQUIRE or PROFILE
 SELECT = "--select" in sys.argv
 TRIM = "--trim" in sys.argv or SELECT
 CHAIN = "--expert" in sys.argv or TRIM
-if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT))>1:
+if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT))>1 or (PROFILE and REACQUIRE):
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
+    ("TBGP","profile",16,16*28672) if PROFILE else
     ("TBRA","reacquire",16,16*28672) if REACQUIRE else
     ("TBFO","fanout",16,16*28672) if FANOUT else
     ("TBSC","select",28,16*28672+12*27136) if SELECT else
@@ -146,6 +148,25 @@ def fixture(base, host):
     finish = replace(finish, "TBPT,END,cases=18,runs=5,bad=0,drain=1",dep.END)
     finish += part(dep_src,"static void observe(","static void post(")
     finish += part(dep_src,"static void join(","static void setup(")
+    if PROFILE:
+        # Share the TBR4/TBEX timing window and bounded recovery. Hold
+        # publisher backing, cache operations and the two consumers fixed.
+        window = part(whole, "#define T64_PI_PWD 4", "static void restore_pi(")
+        window = replace(window, "k==2 || k==3 || k==4 || k==5", "k==1 || k==2")
+        clocks += window.replace("TBEX,", "TBPT,")
+        recovery = part(whole, "    /* Never send status", "    unsigned final=timing_tuple();")
+        finish = replace(finish, "    restore_pi();\n", recovery)
+        body = replace(body, "    shared=REACQUIRE||variant(k);", "    shared=true;")
+        body = replace(body, "(unsigned)(REACQUIRE||variant(k))", "1u")
+        body = replace(body, '        debugf("TBPT,RUN', '        report_window(k);\n        debugf("TBPT,RUN')
+        body = replace(body, "    start=tbpt_count();\n    if (!tb_pk_prepare",
+                       """    if (!enter_window(k)) finish_guest(1);
+    start=tbpt_count();
+    windows[k].enter=start-origin;
+    if (!tb_pk_prepare""")
+        body = replace(body, "    runs[k].end=tbpt_count()-start;",
+                       """    runs[k].end=tbpt_count()-start;
+    if (!close_window(k,resets)) finish_guest(1);""")
     main = dep_src[dep_src.index("int main(void)"):]
     main = main.replace("tinybrain_packed_dependent",dep.NAME).replace("tbpd28",TAG.lower()+"28")
     main = main.replace("Packed dependent","Sync "+role)
