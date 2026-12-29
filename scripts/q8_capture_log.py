@@ -393,6 +393,11 @@ JOINT_ATTENTION_TAGS = {
     "tinybrain-joint-attention-serial": "TBJQ",
 }
 
+EXPERT_PI_TAGS = {
+    "tinybrain-expert-pi-active": "TBXE",
+    "tinybrain-expert-pi-serial": "TBXR",
+}
+
 JOINT_CACHE_TAGS = {
     "tinybrain-cache-range": "TBCK",
     "tinybrain-cache-index": "TBCX",
@@ -434,6 +439,7 @@ STAGED_SERIES_TAGS = {
     **JOINT_FILL_TAGS,
     **JOINT_B10_TAGS,
     **JOINT_ATTENTION_TAGS,
+    **EXPERT_PI_TAGS,
     **JOINT_CACHE_TAGS,
     **JOINT_PAGES_TAGS,
     **DOWN_PAGES_TAGS,
@@ -765,7 +771,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         joint_pages = down_pages or fixture in JOINT_PAGES_TAGS
         joint_trace = fixture == "tinybrain-joint-trace"
         joint_cache = fixture in JOINT_CACHE_TAGS
-        joint_attention = joint_pages or joint_trace or joint_cache or fixture in JOINT_ATTENTION_TAGS
+        expert_pi = fixture in EXPERT_PI_TAGS
+        joint_attention = joint_pages or joint_trace or joint_cache or expert_pi or fixture in JOINT_ATTENTION_TAGS
         joint_placement = joint_attention or joint_homes or joint_carry or fixture == "tinybrain-joint-placement"
         joint_guest = joint_placement or fixture == "tinybrain-joint-guest"
         fixed_slots = ahead or joint_guest or fixture == "tinybrain-fixed-slots"
@@ -797,6 +804,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         if joint_attention:
             validate = _validator("tinybrain_joint_attention_log",
                                   "tinybrain_staged_native/joint_attention_receipt.py")
+            if expert_pi:
+                validate = _validator("tinybrain_expert_pi_log",
+                                      "tinybrain_staged_native/expert_pi_receipt.py")
+                return validate(relevant, physical=physical, active=EXPERT_PI_TAGS[fixture] == "TBXE")
             if joint_cache:
                 validate = _validator("tinybrain_joint_cache_log",
                                       "tinybrain_staged_native/joint_cache_receipt.py")
