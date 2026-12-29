@@ -546,6 +546,8 @@ class Wire:
                     raise ValueError("unsuccessful split decision guest terminal")
                 if fixture == "tinybrain-sd-probe" and row.startswith(b"TBZP,FAIL,"):
                     raise ValueError("unsuccessful SD probe terminal")
+                if fixture == "tinybrain-q4-issue" and row.startswith(b"TBQI,FAIL,"):
+                    raise ValueError("unsuccessful Q4 issue terminal")
                 if joint_tag and row.startswith((b"TBMS,END,", b"TBMS,FAIL,", b"TBMC,END,",
                                                  b"TBMC,FAIL,", b"TBML,END,", b"TBML,FAIL,")):
                     raise ValueError("wrong or unsuccessful joint guest terminal")
