@@ -1,5 +1,6 @@
 """Reconcile native answer aggregates and independently timed staging windows."""
 import argparse
+from bisect import bisect_right
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
@@ -191,6 +192,22 @@ def token_timeline(aggregate, capture):
         by_phase[phase][active] += counts
     for phase in phases:
         phase["exclusive_count"] = dict(by_phase[f"phase:{phase['id']}"])
+    summary = defaultdict(Counter)
+    starts = [row["lo"] for row in phases]
+    names = ("embed", "attention_projection", "ffn_mix", "head")
+    for phase in phases:
+        stats = summary[names[phase["kind"]]]
+        stats["wall_count"] += phase["hi"] - phase["lo"]
+        for label, n in phase["exclusive_count"].items():
+            for component in label.split("+"):
+                stats[f"{component}_count"] += n
+    for row in rows:
+        first = row["use"]["lo"] or row["ticks"].get("lo")
+        j = bisect_right(starts, first) - 1
+        name = names[phases[j]["kind"]] if j >= 0 and first < phases[j]["hi"] else "unassigned"
+        rail = "sdk" if row["rail"] else "staged"
+        summary[name][f"{rail}_bytes"] += row["sectors"] * 512
+        summary[name][f"{rail}_calls"] += 1
     staged = bytes_by_rail["staged"]
     bracket_rates = {}
     for label, rail in (("sd_window", "staged"), ("pi_window", "staged"), ("sdk_call", "sdk")):
@@ -200,6 +217,7 @@ def token_timeline(aggregate, capture):
         schema="tick-native-decode-resource-timeline-v1", hz=hz, decision=stamp,
         r3_control=control, instrumented_callback_meter=meter, sense=trace["sense"],
         core_phases=phases, requests=rows, waits=trace["waits"],
+        phase_totals={k: dict(v) for k, v in summary.items()},
         exclusive_count=dict(bins), observed_window_count={
             k: n for k, n in observed.items() if not k.startswith("phase:")
         },
@@ -232,7 +250,8 @@ def main():
     parser.add_argument("aggregate", type=Path)
     parser.add_argument("trace_capture", type=Path, help="capture JSON with a verified TBTR result")
     parser.add_argument("--usb-log", type=Path, help="independently verify the original raw log")
-    parser.add_argument("--idle-recovery", type=Path, help="separate exact-log recovery receipt")
+    parser.add_argument("--idle", "--idle-recovery", dest="idle", type=Path,
+                        help="separate physical idle or exact-log recovery receipt")
     parser.add_argument("--decision", type=int, default=21661)
     parser.add_argument("--token", action="store_true", help="read a TBTP live token capture instead")
     args = parser.parse_args()
@@ -250,17 +269,19 @@ def main():
         result = token_timeline(reference, decoded) if args.token else timeline(reference, decoded, args.decision)
     result["capture_status"] = capture.get("status")
     result["raw_log_replayed"] = args.usb_log is not None
-    if args.idle_recovery:
-        with args.idle_recovery.open() as recovery:
+    if args.idle:
+        with args.idle.open() as recovery:
             idle = json.load(recovery)
         if (idle["status"], idle["state"], idle["terminal"]) != ("complete", "idle", "SAVE_DMA_COMPLETE,DONE"):
             raise ValueError("idle recovery did not complete")
-        if (idle["failed_guest_receipt"] != str(args.trace_capture.resolve())
-                or idle["start_zhash"] != capture["rom_zhash"]
+        if (idle["start_zhash"] != capture["rom_zhash"]
                 or not idle["readback_verified"]
                 or not idle["sram_before"] == idle["sram_after"] == capture["sram_after"]):
             raise ValueError("idle evidence does not bind the original guest receipt")
-        result["idle_recovery"] = str(args.idle_recovery)
+        failed_guest = idle.get("failed_guest_receipt")
+        if failed_guest is not None and failed_guest != str(args.trace_capture.resolve()):
+            raise ValueError("separate recovery belongs to another failed capture")
+        result["idle_recovery"] = str(args.idle)
     print(json.dumps(result, indent=2))
 
 
