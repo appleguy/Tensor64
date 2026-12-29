@@ -20,7 +20,10 @@ enum tb_pk_step_result {
  * No FP16 history is maintained. Never use as the boolean TB_CACHE_ATTENTION
  * hook. Treat output as unpublished unless the result is ATTENDED.
  * On RETAIN, the owner must establish a successful drain before discarding
- * the sequence or reusing any buffer. Never reset a sticky failed SP here. */
+ * the sequence or reusing any buffer. A successful tb_pk_drain does not
+ * clear sp->failed. Only the exclusive SP owner may zero the struct, after
+ * confirmed drain and discarding the failed sequence, before a fresh pos=0.
+ * Never reset here or retry a partially completed position. */
 static inline enum tb_pk_step_result tb_pk_attention_step(
     struct tb_pk_sp *sp, struct tb_pk_kv *kv, unsigned pos, int query,
     const float *q, const float *key, const float *value, float *out,

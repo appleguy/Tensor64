@@ -82,6 +82,13 @@ int main(void)
                 assert(tb_pk_drain(&owner) && owner.failed && !owner.loaded);
                 fail_drain=1;
             }
+            /* The owner discards the failed sequence after confirmed
+             * drain, then starts from a new zero-initialized SP state. */
+            kv.live=0;
+            owner=(struct tb_pk_sp){0};
+            assert(tb_pk_attention_step(&owner,&kv,0,0,NULL,key,val,NULL,NULL)
+                   == TB_PK_STEP_APPENDED);
+            assert(kv.live==1 && calls==fail_at && !owner.failed);
         }
     }
 
