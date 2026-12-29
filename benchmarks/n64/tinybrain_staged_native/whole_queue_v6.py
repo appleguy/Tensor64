@@ -62,10 +62,17 @@ def benchmark(inputs, held):
     return results
 
 
-def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto"):
-    """Seal all class profiles before admitting a route. No observed owner in the output."""
+def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto", early_masks=None):
+    """Seal bypass templates; explicit masks are keyed by full bypass group ID."""
     from codesign.event_sim.v8_layer_replay import admit_layer
+    masks = {} if early_masks is None else dict(early_masks)
+    expected = {f"experts.{i}.bypass" for i in range(len(inp.description["expert_layers"]))}
+    if not masks.keys() <= expected or any(mask is None for mask in masks.values()):
+        raise ValueError("rolling PI mask must name a bypass template and its ordinals")
+    if masks and ring_issue != "auto":
+        raise ValueError("explicit rolling PI masks conflict with issue controls")
     archive = inp.physical["phases"][inp.phase_index]
+    updates = {}
     layers = []
     for i,info in enumerate(inp.description["expert_layers"]):
         ids = sorted({int(x["id"].split(".")[2][1:]) for x in archive["expert_demand_unordered"]
@@ -79,12 +86,15 @@ def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto"):
         if depth>wave.ring.depth:
             raise ValueError("credit exceeds hardware")
         w = replace(wave,ring=replace(wave.ring,managed=True,close=False,depth=depth))
-        row = wp.record(w, ring_issue=ring_issue)
-        g = groups[f"experts.{i}.bypass"]
+        name = f"experts.{i}.bypass"
+        row = wp.record(w, ring_issue=ring_issue, early_mask=masks.get(name))
+        g = groups[name]
         for req,ref in zip(row["requests"],g["requests"],strict=True):
             if any(req[k]!=ref[k] for k in req if k!="lba"):
                 raise ValueError("queue profile moved a packet")
-        g.update(actions=row["actions"],ticks=row["ticks"])
+        updates[name] = dict(actions=row["actions"], ticks=row["ticks"])
+    for name, update in updates.items():
+        groups[name].update(update)
 
 
 def run(timed, old, folder):

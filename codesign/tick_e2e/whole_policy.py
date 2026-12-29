@@ -1,6 +1,6 @@
 """Compose checked Tick waves, with guarded branches at live admissions."""
 from dataclasses import dataclass, replace
-from codesign.tick_e2e import joint_guest as guest, joint_horizon as horizon
+from codesign.tick_e2e import joint_guest as guest, joint_horizon as horizon, joint_ring
 from codesign.tick_e2e import shape_placement as slots
 from codesign.tick_e2e import joint_placement as placement
 from codesign.tick_e2e.event_ir import Graph, Event
@@ -27,8 +27,15 @@ def solve_wave_with_services(wave, *, build_id, measured, traces, early=True):
     return selected, rows, coverage
 
 
-def solve_wave(wave, *, early=True, ring_issue="auto"):
-    """Produce executable rows. Serial disables only issue lookahead."""
+def solve_wave(wave, *, early=True, ring_issue="auto", early_mask=None, collector=None):
+    """Produce executable rows. Explicit masks keep both linked landings."""
+    selected_mask = None
+    if early_mask is not None:
+        if not early or ring_issue != "auto":
+            raise ValueError("explicit rolling PI mask conflicts with issue controls")
+        wave, selected_mask = joint_ring.select_issue(wave, early_mask)
+        if selected_mask:
+            ring_issue = "lookahead"
     if not early and ring_issue != "auto":
         raise ValueError("conflicting issue controls")
     p, base, _ = guest.plan(wave, refine=False, ring_issue=ring_issue)
@@ -37,10 +44,14 @@ def solve_wave(wave, *, early=True, ring_issue="auto"):
         selected = base if wave.ring or not wave.eligible else guest.matched_serial(wave,p)
         wave = replace(wave,eligible=frozenset())
     rows = guest.emit(wave, selected)
+    if selected_mask is not None and joint_ring.advanced_ordinals(rows) != selected_mask:
+        raise ValueError("rolling PI actions differ from selected mask")
     replay = replace(wave.model, graph=selected.graph, event_prices=selected.event_prices,
                      bindings=selected.bindings).replay(witness=selected.witness)
     if replay["makespan_ticks"] != selected.result.makespan:
         raise ValueError("witness mismatch")
+    if collector is not None:
+        collector(selected)
     return selected, [list(row) for row in rows]
 
 
@@ -56,8 +67,8 @@ def cuts(start, length, unit, capacity):
         cursor += n
 
 
-def record(wave, *, early=True, ring_issue="auto"):
-    p, actions = solve_wave(wave, early=early, ring_issue=ring_issue)
+def record(wave, *, early=True, ring_issue="auto", early_mask=None):
+    p, actions = solve_wave(wave, early=early, ring_issue=ring_issue, early_mask=early_mask)
     addr = {a.id:a.address for a in p.reservations}
     requests = []
     for t in p.transfers:

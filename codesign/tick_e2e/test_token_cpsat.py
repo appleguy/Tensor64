@@ -1,0 +1,65 @@
+"""A small asynchronous DMA plan with a known optimum and movable landing."""
+from dataclasses import replace
+from types import SimpleNamespace
+import unittest
+
+from .event_ir import Event, Graph
+from .inventory import Quantity
+from .token_cpsat import Layout, Switch, solve
+from .verify_schedule import Interval
+from .whole_token import Joined
+from .workload import ModelWorkload
+
+
+class TokenSearch(unittest.TestCase):
+    def setUp(self):
+        def op(name, deps, rail):
+            return Event(name, name, deps, (rail,), "test", name)
+        events = (op("use", (), "sp"), op("arm", ("use",), "cpu"),
+                  op("issue", ("arm",), "pi"), op("join", ("issue",), "cpu"))
+        slots = ((0, 7), (7, 8), (8, 13), (13, 14))
+        seq = {e.id:Interval(*s) for e,s in zip(events,slots)}
+        prices = {k:Quantity(v.end-v.start, "cp0_tick", "synthetic", "token test")
+                  for k,v in seq.items()}
+        model = ModelWorkload(Graph(events,complete=True),prices,"test",{})
+        self.buf = SimpleNamespace(space="rdram",id="p",address=104,
+                                   range=(104,112),incoming=False,retained=False)
+        self.token = Joined(model,seq,(self.buf,),{},(),(),{},{})
+        self.switch = Switch(("share",), (("use","arm"),),
+                             (("arm","use"),("use","join")),False,(("arm","issue"),))
+        self.a = Layout((("rdram",100,116),),11)
+        self.b = Layout((("rdram",120,136),),-7)
+
+    def test_launch_and_physical_homes(self):
+        for fixed in (True,False):
+            s = solve(self.token,[self.switch],layouts=(self.a,self.b),fixed_order=fixed)
+            self.assertEqual((s.baseline,s.ticks,s.lower_bound,s.gap),(14,9,9,0))
+            self.assertTrue(s.choices[self.switch.key])
+            self.assertEqual(s.witness["arm"].end,s.witness["issue"].start)
+            self.assertEqual(s.addresses,{"p":124})
+            self.assertEqual(s.layout,self.b)
+
+    def test_deadline_keeps_real_incumbent(self):
+        s = solve(self.token,[self.switch],layouts=(self.a,self.b),seconds=0)
+        self.assertEqual((s.status,s.ticks,s.addresses),("UNKNOWN",14,{"p":104}))
+        self.assertFalse(s.choices[self.switch.key])
+        self.assertGreater(s.gap,0)
+
+    def test_bad_layout_and_switch(self):
+        with self.assertRaisesRegex(ValueError,"incompatible"):
+            solve(self.token,layouts=(self.a,Layout((("rdram",120,135),))))
+        with self.assertRaisesRegex(ValueError,"partial"):
+            solve(self.token,layouts=(Layout((("rdram",108,124),)),))
+        fixed = SimpleNamespace(space="rdram",id="blocked",range=(130,170))
+        with self.assertRaisesRegex(ValueError,"incompatible"):
+            solve(replace(self.token,reservations=(self.buf,fixed)),layouts=(self.a,self.b))
+        with self.assertRaisesRegex(ValueError,"missing original"):
+            solve(self.token,[replace(self.switch,initial=True)])
+
+    def test_fallback_cannot_delay_issue(self):
+        seq = dict(self.token.witness,issue=Interval(9,14),join=Interval(14,15))
+        with self.assertRaisesRegex(ValueError,"launch"):
+            solve(replace(self.token,witness=seq),[self.switch],seconds=0)
+
+
+# tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

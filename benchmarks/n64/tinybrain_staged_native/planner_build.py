@@ -125,6 +125,12 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         raise ValueError('selected plan and reader inputs disagree')
     (out / 'search.json').write_text(json.dumps(audit, indent=2)+'\n')
     bundle.write_text(json.dumps(doc, indent=2)+'\n')
+    if (spec.get("whole_token_seconds") and link and route_cpu == "paired" and
+            ring_issue is None and audit.get("ring_issue") == "lookahead"):
+        from token_search_v6 import lower
+        lower(config,bundle,inputs,paths["timed"],audit,seconds=spec["whole_token_seconds"])
+        options(bundle)
+        (out / "search.json").write_text(json.dumps(audit,indent=2)+"\n")
     print(json.dumps(dict(bundle=str(bundle), search=audit), sort_keys=True), flush=True)
     return bundle
 

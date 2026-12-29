@@ -1,0 +1,260 @@
+"""Solve an admitted token offline. Export only shape-indexed guest decisions."""
+import json
+import os
+from pathlib import Path
+from collections import Counter
+from dataclasses import replace
+from codesign.tick_e2e import joint_guest, joint_ring, whole_policy, whole_token
+from codesign.tick_e2e.verify_schedule import Interval
+from codesign.tick_e2e import token_cpsat as cp
+from decision_remote import remote
+from whole_token_v6 import project
+
+
+def issue_edges(token, waves):
+    """Invert joint_ring.bind at eligible two-landing FIFO boundaries."""
+    for index, (name, plan, _) in enumerate(token.streams):
+        wave = waves[name]
+        if not wave.ring:
+            continue
+        if not (wave.ring.split_pi and wave.ring.independent and
+                len(wave.grants["rdram"].windows) == 2 and not wave.ring.overlap_cost):
+            raise ValueError("expected fixed-price two-landing controller")
+        prefix = str(index)+"/"
+        deps = {e.id:e.prerequisites for e in plan.graph.events}
+        for ordinal, (previous,current) in enumerate(zip(plan.transfers,plan.transfers[1:]),1):
+            if current.id not in wave.eligible:
+                continue
+            release = previous.events["ram_release"]
+            consume, = previous.consumers
+            arm = current.id+".arm"
+            ready = current.events["sd_ready"]
+            join = current.events["pi_join"]
+            active = arm in deps[consume]
+            if (release in deps[join]) != active or (release in deps[ready]) == active:
+                raise ValueError("unexpected rolling controller order")
+            key = ("experts.%d.bypass" % current.band.layer,ordinal)
+            yield cp.Switch(key, ((prefix+release,prefix+ready),),
+                            ((prefix+arm,prefix+consume),(prefix+release,prefix+join)), active,
+                            ((prefix+arm,prefix+current.events["pi_issue"]),))
+
+
+def homes(dense):
+    audit = dense["audit"]
+    selected = audit["rows"][audit["index"]]
+    def option(row):
+        return cp.Layout(tuple(("rdram",a,b) for a,b in row["windows"]),row["delta"])
+    # Compare the already checked linked domains of the same dense implementation.
+    options = tuple(option(row) for row in audit["rows"]
+                    if row["program"] == selected["program"] and row["issues"] == selected["issues"])
+    if selected["windows"] != dense["layout"]:
+        raise ValueError("dense plan differs from selected layout")
+    return options,option(selected)
+
+
+def _solve(token, edges, layouts, initial, seconds):
+    # Identical shapes share one decision regardless of admitted identity or
+    # rank. A prompt with no misses in a layer uses the same compiled rule.
+    shape = {}
+    for _, plan, _ in token.streams:
+        if plan.transfers[0].id+".arm" not in plan.witness:
+            continue
+        bands = [t.band for t in plan.transfers]
+        key = f"experts.{bands[0].layer}.bypass"
+        sig = tuple((b.role,b.valid_bytes,b.pi_bytes) for b in bands)
+        if sig != shape.setdefault(key,sig):
+            raise ValueError("inconsistent bypass shape")
+    edges = tuple(replace(e,key=(shape[e.key[0]],e.key[1])) for e in edges)
+    s = cp.solve(token,edges,layouts=layouts,original=initial,seconds=seconds)
+    masks = {}
+    for group,sig in shape.items():
+        masks[group] = sorted(i for (key,i),active in s.choices.items() if key == sig and active)
+    return dict(status=s.status, ticks=s.ticks, control=s.baseline, lower_bound=s.lower_bound,
+                gap=s.gap, selected_layout=[(a,b) for _,a,b in s.layout.windows],
+                address_count=len(s.addresses), decisions=len(s.choices), early_masks=masks,
+                stamps=[(s.witness[e.id].start,s.witness[e.id].end) for e in token.model.graph.events])
+
+
+def complete_masks(groups, selected):
+    """Apply the same rule to a layer even when all its admitted experts hit."""
+    templates = {g["id"]:g for g in groups if g["id"].endswith(".bypass")}
+    def shape(name):
+        return tuple((r["role"],r["valid_bytes"],r["pi_bytes"])
+                     for r in templates[name]["requests"])
+    rules = {}
+    for name,mask in selected.items():
+        if rules.setdefault(shape(name),mask) != mask:
+            raise ValueError("different issue masks for one packet shape")
+    # An entirely unseen shape has no service samples in this objective.
+    # Keep its input plan instead of synthesizing a different action order.
+    masks = {}
+    retained = []
+    for name,group in templates.items():
+        if shape(name) in rules:
+            masks[name] = rules[shape(name)]
+        else:
+            masks[name] = sorted(joint_ring.advanced_ordinals(group["actions"]))
+            retained.append(name)
+    return masks,retained
+
+
+def search(config, bundle, *, seconds=15, runner=remote):
+    waves = {}
+    token = project(config, bundle, on_wave=waves.__setitem__)
+    edges = tuple(issue_edges(token, waves))
+    files = json.loads(bundle.read_text())["inputs"]
+    dense = json.loads((bundle.parent/files["token-waves"]).read_text())
+    layouts,initial = homes(dense)
+    result = runner(_solve,token,edges,layouts,initial,seconds)
+    source = bundle.parent/files["whole-schedule"]
+    result["early_masks"],result["unobserved_shapes"] = complete_masks(
+        json.loads(source.read_text())["groups"],result["early_masks"])
+    # Reproduce the selected timing with the actual controller. Neither global
+    # timestamps nor expert IDs are consumed by the guest.
+    actual = {e.id:Interval(*row) for e,row in
+              zip(token.model.graph.events,result["stamps"],strict=True)}
+    streams = []
+    equivalent = {}
+    for i,(name,p,owner) in enumerate(token.streams):
+        w = waves[name]
+        if w.ring:
+            key = f"experts.{p.transfers[0].band.layer}.bypass"
+            original = p
+            p,rows = whole_policy.solve_wave(w,early_mask=result["early_masks"][key])
+            sig = tuple((t.band.role,t.band.valid_bytes,t.band.pi_bytes) for t in p.transfers)
+            equivalent[sig] = equivalent.get(sig,True) and p.result.makespan == original.result.makespan
+            origin = actual[f"{i}/{w.entry}"].start
+            local = {k:Interval(actual[f"{i}/{k}"].start-origin,actual[f"{i}/{k}"].end-origin)
+                     for k in p.witness}
+            issued = replace(p,result=replace(p.result,witness=local,
+                             makespan=max(v.end for v in local.values())))
+            if [list(row) for row in joint_guest.emit(w,issued)] != rows:
+                raise ValueError("CP-SAT and controller issue orders differ")
+        streams.append((name,p,owner))
+    emitted = whole_token.join(streams,after=token.after,sp_dma=token.sp_dma)
+    if emitted.verify(actual)!=result["ticks"]:
+        raise ValueError("lowered token does not admit solver witness")
+    # A feasible time-limited solution can leave gaps. The controller runs
+    # eagerly. Check its schedule independently under the very same order.
+    # Keep original templates on a tie across every occurrence of a shape.
+    groups = {g["id"]:g for g in json.loads(source.read_text())["groups"]}
+    for i,(name,p,owner) in enumerate(token.streams):
+        if waves[name].ring:
+            sig = tuple((t.band.role,t.band.valid_bytes,t.band.pi_bytes) for t in p.transfers)
+            if equivalent[sig]:
+                streams[i] = name,p,owner
+                for group in groups.values():
+                    if group["id"].endswith(".bypass") and tuple(
+                            (r["role"],r["valid_bytes"],r["pi_bytes"]) for r in group["requests"]) == sig:
+                        result["early_masks"][group["id"]] = sorted(
+                            joint_ring.advanced_ordinals(group["actions"]))
+    emitted = whole_token.join(streams,after=token.after,sp_dma=token.sp_dma)
+    ticks = emitted.verify(emitted.witness)
+    if not result["lower_bound"] <= ticks <= result["ticks"]:
+        raise ValueError("lowered controller outside certified interval")
+    for switch in edges:
+        for arm,issue in switch.launch:
+            if emitted.witness[arm].end != emitted.witness[issue].start:
+                raise ValueError("controller delayed automatic launch")
+    resources = {e.id:e.resources for e in token.model.graph.events}
+    last = {}
+    for key,stamp in sorted(token.witness.items(),key=lambda pair:pair[1].start):
+        if stamp.start == stamp.end:
+            continue
+        for rail in resources[key]:
+            if emitted.witness[key].start < last.get(rail,0):
+                raise ValueError("controller changed fixed resource order")
+            last[rail] = emitted.witness[key].end
+    result.update(solver_ticks=result["ticks"],ticks=ticks,
+                  gap=(ticks-result["lower_bound"])/ticks if ticks else 0,
+                  stamps=[(emitted.witness[e.id].start,emitted.witness[e.id].end)
+                          for e in token.model.graph.events])
+    result.update(events=len(token.model.graph.events),reservations=len(token.reservations),
+                  resources=Counter(r for e in token.model.graph.events for r in e.resources),
+                  waves=len(token.cuts),unpriced_fences=len(token.markers),layouts=len(layouts),
+                  application_count=len(edges),
+                  scope="admitted warm token, closed drains, fixed traffic and FIFO resources, inclusive SP")
+    return result
+
+
+def lower(config, bundle, inputs, timed, audit, *, seconds, out=None):
+    """Emit controller tables in a new directory or refine a fresh search."""
+    from token_mixed import calibrated
+    from whole_queue_v6 import compile_credit
+    from joint_ring_v8 import check_cart
+    from joint_placement_v8 import load as placement
+    import joint_whole_schedule
+    root = bundle.parent
+    desc = json.loads(bundle.read_text())
+    paths = {k:(root/v).resolve() for k,v in desc["inputs"].items()}
+    outputs = ("placement","whole-schedule","mixed-issue-plan")
+    if out is None and any(paths[k].parent != root.resolve() for k in outputs):
+        raise ValueError("refinement requires private generated plan tables")
+    policy,whole,mixed = (json.loads(paths[k].read_text()) for k in outputs)
+    report = search(config,bundle,seconds=seconds)
+    layout = tuple(map(tuple,whole["layout"]))
+    if tuple(map(tuple,report["selected_layout"])) != layout:
+        raise ValueError("new layout requires dense rebinding")
+    groups = {g["id"]:g for g in whole["groups"]}
+    depth = int(audit["candidate"].split("/")[-1])
+    masks = report["early_masks"]
+    old = {k:groups[k]["actions"] for k in masks}
+    compile_credit(inputs,layout,calibrated(timed)[1],groups,depth,early_masks=masks)
+    policy["groups"] = [groups[g["id"]] if g["id"] in masks else g for g in policy["groups"]]
+    controller = Path(__file__).resolve().parent.parent/"tinybrain"/"v8_image_c_roll.h"
+    cart,_ = check_cart(controller.read_text(),placement(paths["placement"],description=inputs.description))
+    _,document,_,_ = joint_whole_schedule.load(whole,mixed,inputs.description,cart)
+    report["changed"] = [k for k in masks if old[k] != groups[k]["actions"]]
+    if out is not None:
+        out.mkdir(parents=True)
+        root = out
+        for key in outputs:
+            paths[key] = out/(key+".json")
+        desc["inputs"] = {k:os.path.relpath(p,out) for k,p in paths.items()}
+    for key,doc in zip(outputs,(policy,whole,document),strict=True):
+        paths[key].write_text(json.dumps(doc,indent=2)+"\n")
+    with (root/"token-solution.json").open("x") as stream:
+        json.dump(report,stream)
+    audit["whole_token"] = {k:v for k,v in report.items() if k not in ("stamps","early_masks")}
+    audit["whole_token"]["advanced_by_layer"] = {k:len(v) for k,v in masks.items()}
+    if out is not None:
+        from planner_build import options
+        options(out/"bundle.json",config=desc)
+        (out/"search.json").write_text(json.dumps(audit,indent=2)+"\n")
+        (out/"bundle.json").write_text(json.dumps(desc,indent=2)+"\n")
+    return report
+
+
+def refine(config, bundle, out, seconds):
+    """Reoptimize issue order against an existing physical search, keeping its layout."""
+    from token_inputs import TokenInputs
+    from planner_build import options
+    options(bundle)
+    spec = json.loads(config.read_text())
+    audit = json.loads((bundle.parent/"search.json").read_text())
+    timed = config.parent/spec["timed"]
+    inp = TokenInputs.deployed(timed,config.parent/spec["lane"],routes=(),
+                              landing_count=2,offsets=None,binding=config.parent/spec["binding"])
+    return lower(config,bundle,inp,timed,audit,seconds=seconds,out=out)
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("config",type=Path)
+    parser.add_argument("bundle",type=Path)
+    parser.add_argument("output",type=Path)
+    parser.add_argument("--seconds",type=float,default=15)
+    parser.add_argument("--refine",action="store_true",help="emit a new derived build bundle")
+    args = parser.parse_args()
+    if args.refine:
+        result = refine(args.config,args.bundle,args.output,args.seconds)
+    else:
+        result = search(args.config,args.bundle,seconds=args.seconds)
+        with args.output.open("x") as stream:
+            json.dump(result,stream)
+    del result["stamps"]
+    print(json.dumps(result))
+
+
+# tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

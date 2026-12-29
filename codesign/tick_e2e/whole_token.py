@@ -1,0 +1,161 @@
+"""Join fixed, admitted plan witnesses without erasing physical resources."""
+from collections import defaultdict
+from dataclasses import dataclass, replace
+from .event_ir import Event, Graph, Lease
+from .verify_schedule import Interval, verify_schedule
+from .workload import ModelWorkload
+
+
+@dataclass(frozen=True)
+class Cut:
+    previous: str
+    first_use: str
+    admission: str
+    done: str
+    closed: bool
+
+
+@dataclass(frozen=True)
+class Joined:
+    model: ModelWorkload
+    witness: dict
+    reservations: tuple
+    cuts: dict
+    markers: tuple
+    streams: tuple
+    after: dict
+    sp_dma: dict
+
+    def verify(self, witness):
+        return verify_schedule(self.model.graph, self.model.event_prices, witness)
+
+
+def _order(reservations, clock, posts):
+    """Keep witness order on intersecting bytes, including partial aliases.
+
+    Endpoints split each address space into atomic cells. One last owner
+    per cell suffices, including when a smaller lease reuses a larger one.
+    Catalog entries must remain immutable across the entire projection.
+    """
+    bounds = defaultdict(set)
+    for r in reservations:
+        bounds[r.space].update(r.range)
+    rank = {s: {x: i for i, x in enumerate(sorted(points))} for s, points in bounds.items()}
+    last, fixed, edges = {}, {}, defaultdict(dict)
+    for r in sorted(reservations, key=lambda r: clock[r.acquire].start):
+        if r.incoming != r.retained:
+            raise ValueError("changing residency requires a handoff plan")
+        lo, hi = (rank[r.space][x] for x in r.range)
+        for i in range(lo, hi):
+            key = r.space, i
+            if r.incoming:
+                owner = (r.band, r.address, r.prior_lease, r.prior_ready)
+                if key in last or fixed.setdefault(key, owner) != owner:
+                    raise ValueError("catalog rebound or overwritten")
+                continue
+            if key in fixed:
+                raise ValueError("staging overwrites retained catalog")
+            if key in last:
+                prev = last[key]
+                edges[r.acquire][prev.release] = None
+                # Across cuts the CPU must also wait before preparing a destination.
+                if prev.id.partition('/')[0] != r.id.partition('/')[0] and r.id in posts:
+                    edges[posts[r.id]][prev.release] = None
+            last[key] = r
+    return edges
+
+
+def join(streams, *, after=None, advance=(), sp_dma=None):
+    """Join (unique name, checked PlanResult, prior admission name or None).
+
+    after[name] lists (operation, Quantity or None) closed CPU services.
+    None marks ordering only. Default cuts drain. Explicit advance names
+    permit one-cut lookahead on adjacent known resident PI waves, retaining
+    consumer order. The caller owns guest capability and admission checks.
+    """
+    after = {} if after is None else after
+    streams = tuple(streams)
+    sp_dma = {} if sp_dma is None else sp_dma
+    advance = set(advance)
+    start = "token.start"
+    events = [Event(start, "admission", (), (), "token")]
+    clock = {start: Interval(0, 0)}
+    prices, bindings, cuts, posts = {}, {}, {}, {}
+    reservations, leases, markers = [], [], []
+    previous = ticket = start
+    resident = False
+    at = 0
+    for i, (name, p, owner) in enumerate(streams):
+        if not name or name in cuts or (owner is not None and owner not in cuts):
+            raise ValueError("duplicate wave or unavailable admission")
+        if not p.graph.complete or not p.transfers:
+            raise ValueError("requires a checked fixed wave")
+        prefix = str(i) + "/"
+        def local(key):
+            return prefix + key
+        ready = cuts[owner].done if owner is not None else start
+        known = not p.traffic.sd_calls and all(t.mode == "cart_hit" for t in p.transfers)
+        opened = name in advance
+        if opened and not (resident and known):
+            raise ValueError("cannot advance across a controller cut")
+        roots = tuple(dict.fromkeys((ticket if opened else previous, ready)))
+        used = set()
+        consumers = {k for t in p.transfers for k in t.consumers}
+        ids = {e.id for e in p.graph.events}
+        for t in p.transfers:
+            if t.id + ".post" in ids:
+                posts[local(t.ram)] = local(t.id + ".post")
+        for e in p.graph.events:
+            used.update(e.prerequisites)
+            deps = tuple(map(local, e.prerequisites)) or roots
+            if opened and (e.id in consumers or e.id == p.transfers[0].events["pi_join"]):
+                deps += (previous,)
+            key = local(e.id)
+            if key in sp_dma:
+                if "rsp" not in e.resources or "sp_dma" in e.resources:
+                    raise ValueError("SP bundle requires an inclusive RSP event")
+                e = replace(e, resources=(*e.resources, "sp_dma"))
+            events.append(replace(e, id=key, prerequisites=deps, reads=tuple(map(local, e.reads)),
+                                  writes=tuple(map(local, e.writes)), service_ref=key if e.service_ref else None))
+            stamp = p.witness[e.id]
+            clock[key] = Interval(at + stamp.start, at + stamp.end)
+            if e.service_ref:
+                prices[key] = p.event_prices[e.id]
+            if e.id in p.bindings:
+                bindings[key] = (name, p.bindings[e.id])
+        leases.extend(Lease(local(x.region), x.generation, local(x.acquire), local(x.release))
+                      for x in p.graph.leases)
+        reservations.extend(replace(r, id=local(r.id), acquire=local(r.acquire),
+                                    ready=local(r.ready), release=local(r.release))
+                            for r in p.reservations)
+        ends = tuple(local(e.id) for e in p.graph.events if e.id not in used)
+        at += p.result.makespan
+        done = f"token.{i}.drain"
+        events.append(Event(done, "drain", ends, (), name))
+        clock[done] = Interval(at, at)
+        for j, (op, cost) in enumerate(after.get(name, ())):
+            key = f"token.{i}.after.{j}"
+            if cost is None:
+                markers.append(key)
+            else:
+                prices[key] = cost
+            events.append(Event(key, op, (done,), ("cpu",) if cost else (), name, key if cost else None))
+            end = at + (cost.value if cost else 0)
+            clock[key] = Interval(at, end)
+            done, at = key, end
+        cuts[name] = Cut(previous, local(p.transfers[0].consumers[0]), ready, done, not opened)
+        ticket = local(p.transfers[-1].events["ram_ready"])
+        previous, resident = done, known
+    if not cuts or advance - cuts.keys() or after.keys() - cuts.keys() or sp_dma.keys() - clock.keys():
+        raise ValueError("unknown wave or empty stream")
+    edges = _order(reservations, clock, posts)
+    graph = Graph(tuple(replace(e, prerequisites=tuple(dict.fromkeys((*e.prerequisites, *edges[e.id]))))
+                        if e.id in edges else e for e in events), tuple(leases), complete=True)
+    result = Joined(ModelWorkload(graph, prices, "token", bindings), clock, tuple(reservations),
+                    cuts, tuple(markers), streams, after, sp_dma)
+    if result.verify(clock) != at:
+        raise ValueError("inconsistent wave makespans")
+    return result
+
+
+# Author · Codex GPT-6 program_generalization · 01a2c377-692a-7e12-80d1-82a74a42227d · trial-r79.1

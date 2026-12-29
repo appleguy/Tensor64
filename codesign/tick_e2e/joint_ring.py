@@ -75,6 +75,31 @@ def validate(w):
             raise ValueError("invalid LIST request")
 
 
+def select_issue(w, ordinals):
+    """Bind an exact mask to the current template's legal predecessor edges."""
+    if (w.ring is None or not w.ring.split_pi or not w.ring.independent
+            or len(w.grants["rdram"].windows) != 2):
+        raise ValueError("explicit rolling PI needs two independent landings")
+    mask = frozenset(ordinals)
+    if any(type(i) is not int or not 0 < i < len(w.requests)
+           or w.requests[i].id not in w.eligible for i in mask):
+        raise ValueError("rolling PI mask contains an ineligible ordinal")
+    return replace(w, eligible=frozenset(w.requests[i].id for i in mask),
+                   ring=replace(w.ring, allow_single=False)), mask
+
+
+def advanced_ordinals(actions):
+    """Decode issue lookahead from executable order, before prior handback."""
+    released = set()
+    advanced = set()
+    for ordinal, op, _, _ in actions:
+        if op == "RELEASE":
+            released.add(ordinal)
+        elif op == "PI_ISSUE" and ordinal and ordinal - 1 not in released:
+            advanced.add(ordinal)
+    return frozenset(advanced)
+
+
 def bind(w,graph,events,prices,placed,ts,ahead):
     """FIFO SD service, software visibility at READY, page held until final USE."""
     validate(w)

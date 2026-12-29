@@ -53,22 +53,28 @@ def load(doc, description, token, choice, program_mask):
         bypass.setdefault("roll", []).append(checked["bypass"])
         for stream in ("gate", "down"):
             expert.setdefault(stream, []).append(checked[stream])
-    return Binding(layout, emit(expert, "mx_hit"), emit(bypass, "mx_bypass"))
+    # Different packet shapes can select different PI schedules on relink.
+    # Reserve one table per shape even if their sizing schedules coincide.
+    shapes = [layer["group"] for layer in description["expert_layers"]]
+    return Binding(layout, emit(expert, "mx_hit"), emit(bypass, "mx_bypass", shapes))
 
 
 def footprint(rows):
     return [(req, cart, ram) for req, op, cart, ram in rows if op == "USE"]
 
 
-def emit(streams, prefix):
+def emit(streams, prefix, shapes=None):
     source = []
     arrays = {}
     for role, per_layer in streams.items():
-        for actions in per_layer:
-            if actions in arrays:
+        keys = list(zip(shapes if shapes is not None else [None]*len(per_layer),
+                        per_layer, strict=True))
+        for key in keys:
+            if key in arrays:
                 continue
+            _, actions = key
             name = f"{prefix}_rows_{len(arrays)}"
-            arrays[actions] = name
+            arrays[key] = name
             source.append(precision.action_source(
                 f"static const struct jg_action {name}[] = {{\n}};", actions, name))
             slots = ",".join(str(ram) for _, _, ram in footprint(actions))
@@ -76,7 +82,7 @@ def emit(streams, prefix):
         source.append(f"static const struct {{ const struct jg_action *rows; size_t n; "
                       f"const uint8_t *slots; }} {prefix}_{role}[] = {{")
         source.extend(f"    {{{name}, JV_LEN({name}), {name}_slots}},"
-                      for name in map(arrays.__getitem__, per_layer))
+                      for name in map(arrays.__getitem__, keys))
         source.append("};")
     return "\n".join(source) + "\n"
 
