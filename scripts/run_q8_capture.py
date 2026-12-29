@@ -519,7 +519,7 @@ def sd_answer(raw, fixture="tinybrain-answer"):
 
 def capture_terminal(target, result):
     if target in logs.ANSWER_ENDS or target in ("tinybrain-fast-close", "pi-crossing", "tinybrain-inventory",
-                                               "tinybrain-paths", "tinybrain-staged-three"):
+                                               "tinybrain-paths", "tinybrain-staged-three", "tinybrain-staged-resident"):
         return result["terminal"]
     return logs.terminals(target)[-1 if result.get("mode") == "fallback" else 0]
 
