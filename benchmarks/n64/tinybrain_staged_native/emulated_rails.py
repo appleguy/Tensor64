@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 
-from codesign.tick_e2e.rail_replay import Transfer, replay
+from codesign.tick_e2e.rail_replay import Transfer, pi_windows, replay
 from description_v8 import matrix_band
 from plan_observation import validate
 from planner_build import DEFAULT, options
@@ -99,6 +99,17 @@ def observations(rows):
             raise ValueError(f'unrecognized issue {key}')
 
 
+def pi_events(rows):
+    for line in rows:
+        tag, *values = line.split()
+        if tag == 'W':  # SP weight use is reported separately from PI.
+            continue
+        if tag not in ('F', 'J'):
+            raise ValueError(f'unrecognized PI completion {tag}')
+        tick, ram, size = map(int, values)
+        yield ('finish' if tag == 'F' else 'idle'), tick, ram, size
+
+
 def trajectory(log):
     return [line.split(',setup=')[0] for line in log.splitlines()
             if line.startswith(('TBDS,WAVE,', 'TBDS,PLACE,', 'TBDS,IDS,', 'TBDS,END,'))]
@@ -138,7 +149,13 @@ def check_capture(trace, metadata, raw, bundle=DEFAULT):
                     (a[2] < b[3] + b[4] and b[3] < a[2] + a[4])):
                 raise ValueError("unexpected clock reversal")
             inversions.append(a[1] - b[1])
-    phases = replay(demands, sorted(rows, key=lambda row: row[1]), bounds, sector)
+    ordered = sorted(rows, key=lambda row: row[1])
+    phases = replay(demands, ordered, bounds, sector)
+    evidence = {}
+    custody = trace / 'custody.txt'
+    if custody.is_file():
+        with custody.open() as stream:
+            evidence['emulator_pi_windows'] = pi_windows(ordered, pi_events(stream), bounds)
     if inversions:
         if replay(demands, rows, bounds, sector, rail_clocks=True) != phases:
             raise ValueError("callback and timestamp order disagree")
@@ -148,7 +165,8 @@ def check_capture(trace, metadata, raw, bundle=DEFAULT):
             raise ValueError(f'phase {i} differs from physical totals')
     return dict(rom=rom, phases=phases, totals={k: sum(p[k] for p in phases) for k in phases[0]},
                 clock_reversals=len(inversions), max_reversal_ticks=max(inversions, default=0),
-                address_evidence='emulator', physical_evidence='trajectory and phase totals')
+                address_evidence='emulator', physical_evidence='trajectory and phase totals',
+                **evidence)
 
 
 if __name__ == '__main__':

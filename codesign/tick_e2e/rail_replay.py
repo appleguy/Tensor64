@@ -2,8 +2,8 @@
 
 Trace order establishes which staged data the DMA could read. Membership is
 checked per phase, including multiplicity, with no assumption about route order.
-This checks issue addresses and sizes. Ready, joins and release require their
-own observations.
+PI lifetime replay uses independent DMA finish and CPU idle observations.
+SD ready and final consumer release require their own observations.
 """
 from bisect import bisect_right
 from collections import Counter
@@ -70,6 +70,52 @@ def replay(expected, observations, bounds, sector_size, *, rail_clocks=False):
     if any(need.values()):
         raise ValueError(f"missing planned transfer: {next(k for k in need if need[k])}")
     return [dict(row) for row in totals]
+
+
+def pi_windows(observations, completions, bounds):
+    """Check a single PI engine after replay, using one ordered clock domain.
+
+    Completions are (event, clock, RAM address, bytes) for each finish and
+    subsequent CPU observation of idle. An SD start reserves its entire
+    destination. Keep each PI source unchanged until idle is observed.
+    """
+    if len(bounds) < 2 or any(a >= b for a, b in zip(bounds, bounds[1:])):
+        raise ValueError("invalid PI clock boundaries")
+    results = [Counter() for _ in bounds[:-1]]
+    events = iter(completions)
+    previous = joined = bounds[0]
+    for rail, start, src, dst, size in observations:
+        phase = bisect_right(bounds, start) - 1
+        if not previous <= start < bounds[-1] or size <= 0:
+            raise ValueError("invalid issue order or size")
+        previous = start
+        counts = results[phase]
+        if rail == 'sd':
+            if start < joined:
+                if dst < source_end and source < dst + size:
+                    raise ValueError("SD overwrites a live PI source")
+                counts['sd_starts_during_dma' if start < finished else 'sd_starts_before_idle'] += 1
+            continue
+        if rail != 'pi' or start < joined:
+            raise ValueError("expected a PI issue after idle")
+        source, source_end = src, src + size
+        times = []
+        for expected in ('finish', 'idle'):
+            row = next(events, None)
+            if row is None:
+                raise ValueError(f"missing PI {expected}")
+            kind, tick, ram, length = row
+            if (kind, ram, length) != (expected, dst, size):
+                raise ValueError(f"PI {expected} does not match issue")
+            times.append(tick)
+        finished, joined = times
+        if not start <= finished <= joined <= bounds[phase + 1]:
+            raise ValueError("PI completion order or phase mismatch")
+        counts.update(joins=1, joined_bytes=size, issue_to_finish=finished - start,
+                      finish_to_idle=joined - finished)
+    if next(events, None) is not None:
+        raise ValueError("extra PI completion")
+    return [dict(row) for row in results]
 
 
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

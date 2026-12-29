@@ -1,7 +1,7 @@
 import unittest
 from dataclasses import replace
 
-from codesign.tick_e2e.rail_replay import Transfer, replay
+from codesign.tick_e2e.rail_replay import Transfer, pi_windows, replay
 
 
 class Replay(unittest.TestCase):
@@ -41,6 +41,41 @@ class Replay(unittest.TestCase):
             self.check(self.plan, [self.rows[0], self.rows[2], self.rows[1]], rail_clocks=True)
         with self.assertRaisesRegex(ValueError, 'outside ordered'):
             self.check(self.plan, self.rows[:2] + [('pi', 0, 384, 1024, 128)], rail_clocks=True)
+
+
+class PiWindows(unittest.TestCase):
+    def setUp(self):
+        self.issues = [('sd', 0, 3, 256, 256), ('pi', 2, 256, 400, 256),
+                       ('sd', 4, 6, 512, 128), ('sd', 6, 7, 128, 128),
+                       ('sd', 8, 8, 384, 128), ('pi', 9, 384, 400, 128)]
+        self.ends = [('finish', 5, 400, 256), ('idle', 8, 400, 256),
+                     ('finish', 10, 400, 128), ('idle', 11, 400, 128)]
+
+    def test_disjoint_posts_and_immediate_reuse(self):
+        windows = pi_windows(self.issues, self.ends, [0, 8, 12])
+        self.assertEqual(windows[0], dict(joins=1, joined_bytes=256, issue_to_finish=3,
+                                          finish_to_idle=3, sd_starts_during_dma=1,
+                                          sd_starts_before_idle=1))
+        self.assertEqual(windows[1]['joined_bytes'], 128)
+
+    def test_partial_alias_before_finish_and_before_idle(self):
+        for index in (2, 3):
+            rows = self.issues.copy()
+            rows[index] = ('sd', rows[index][1], 6, 384, 128)
+            with self.assertRaisesRegex(ValueError, 'overwrites'):
+                pi_windows(rows, self.ends, [0, 12])
+
+    def test_engine_busy_or_unobserved_completion(self):
+        with self.assertRaisesRegex(ValueError, 'issue after idle'):
+            pi_windows(self.issues[:2] + [('pi', 7, 512, 400, 128)], self.ends, [0, 12])
+        for events in (self.ends[:-1], self.ends + self.ends, self.ends[::-1],
+                       [('finish', 5, 416, 256)] + self.ends[1:],
+                       [('finish', 5, 400, 128)] + self.ends[1:],
+                       [('finish', 1, 400, 256)] + self.ends[1:]):
+            with self.assertRaises(ValueError):
+                pi_windows(self.issues, events, [0, 12])
+        with self.assertRaisesRegex(ValueError, 'phase mismatch'):
+            pi_windows(self.issues, self.ends, [0, 7, 12])
 
 
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1
