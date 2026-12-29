@@ -1,0 +1,37 @@
+"""On the publisher host, derive 64 reference float words without exporting weights."""
+import json
+from pathlib import Path
+import struct
+import subprocess
+
+with Path("v8.bin").open("rb") as f:
+    f.seek(93324*512)
+    buf=f.read(28672)
+if (len(buf)!=28672 or any(buf[28416:]) or
+    subprocess.check_output(["zhash","-"],input=buf).split()[0]!=
+    b"3fa4a83810c44d89cef73b3d54e7d0aaad56da1571ebe6facf8bee2fea76d01b"):
+    raise ValueError("unexpected publisher packet")
+
+
+def f32(v):
+    return struct.unpack(">f",struct.pack(">f",v))[0]
+
+
+def dot(r):
+    value=0.
+    for slab in range(3):
+        base=(slab*8+r//8)*1184
+        lane=r%8
+        pos=neg=0
+        for j in range(256):
+            i=slab*256+j
+            x=(73*i+19)%253-126 if j else -127
+            q=(buf[base+8*(j//2)+lane]>>(4*(j%2)))&15
+            pos+=q*x*buf[base+1024+8*(j//32)+lane]
+            neg+=x*buf[base+1088+8*(j//32)+lane]
+        d,m=(struct.unpack_from(">e",buf,base+k+2*lane)[0] for k in (1152,1168))
+        value=f32(value+f32(f32(d*f32(pos))-f32(m*f32(neg))))
+    return struct.pack(">f",value).hex()
+
+
+print(json.dumps([dot(i) for i in range(64)]))
