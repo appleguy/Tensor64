@@ -10,8 +10,15 @@ def key(row):
     return tuple(map(tuple, row["windows"])), tuple(row["issues"])
 
 
+def elapsed_cost(row):
+    extra = row.get("exposed_issue_ticks", 0)
+    if type(extra) is not int or extra < 0:
+        raise ValueError("invalid exposed issue cost")
+    return row["wall"] + extra
+
+
 def value(row, prices):
-    return sum(weight * (row["wall"] if field == "wall" else row["metrics"].get(field, 0))
+    return sum(weight * (elapsed_cost(row) if field == "wall" else row["metrics"].get(field, 0))
                for field, weight in prices.items())
 
 
@@ -25,12 +32,12 @@ def eligible(audit):
             or type(margin) is not int or margin < 0):
         raise ValueError("invalid timing incumbent or margin")
     return [i for i, row in enumerate(rows) if i == origin
-            or rows[origin]["wall"] - row["wall"] > margin]
+            or elapsed_cost(rows[origin]) - elapsed_cost(row) > margin]
 
 
 def objective(row, audit):
     sensitivity = value(row, audit["prices"])
-    return (row["wall"], sensitivity) if "timing" in audit else (sensitivity,)
+    return (elapsed_cost(row), sensitivity) if "timing" in audit else (sensitivity,)
 
 
 def winner(audit):
@@ -59,13 +66,18 @@ def verify_selection(layout, row, waves):
     """Check the exported destination and actual per-wave issue order."""
     if layout != row["windows"]:
         raise ValueError("exported layout differs from selected row")
-    for w, early in zip(waves, row["issues"], strict=True):
+    priced = "exposed_issue_ticks" in row
+    launches = row.get("early_launches")
+    if priced and (launches is None or len(launches) != len(waves)):
+        raise ValueError("missing priced issue schedule")
+    for j, (w, early) in enumerate(zip(waves, row["issues"], strict=True)):
         events = {(i, op): n for n, (i, op, _, _) in enumerate(w["actions"])}
         n = len(w["packets"])
-        for i in range(1, n):
-            before_use = events[i, "PI_ISSUE"] < events[i - 1, "USE"]
-            if before_use != early:
-                raise ValueError("exported dense issue order differs from selected row")
+        actual = tuple(i for i in range(1, n)
+                       if events[i, "PI_ISSUE"] < events[i - 1, "USE"])
+        expected = tuple(launches[j]) if priced else tuple(range(1, n)) if early else ()
+        if actual != expected or (actual and not early):
+            raise ValueError("exported dense issue order differs from selected row")
 
 
 def check_dense(description, export, waves):
@@ -158,7 +170,8 @@ def challenge(narrow, wide):
         raise ValueError("duplicate challenger choice")
     for r in a["rows"]:
         other = candidates.get(key(r))
-        if other is None or any(r[k] != other[k] for k in ("metrics", "wall", "program")):
+        fields = ("metrics", "wall", "program", "exposed_issue_ticks", "early_launches")
+        if other is None or any(r.get(k) != other.get(k) for k in fields):
             raise ValueError("cannot compare different or missing shared alternatives")
     def reference(audit):
         if "timing" in audit:
@@ -168,8 +181,9 @@ def challenge(narrow, wide):
         raise ValueError("different timing policies")
     best = min((b["rows"][i] for i in eligible(b)), key=lambda row: objective(row, b))
     if "timing" in b:
-        if best["wall"] < chosen["wall"]:
-            raise ValueError(f"{best['label']} saves {chosen['wall'] - best['wall']} modeled ticks")
+        saving = elapsed_cost(chosen) - elapsed_cost(best)
+        if saving > 0:
+            raise ValueError(f"{best['label']} saves {saving} modeled ticks")
         return
     regret = value(chosen, b["prices"]) - value(best, b["prices"])
     if regret:

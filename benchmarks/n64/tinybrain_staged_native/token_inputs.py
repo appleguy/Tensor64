@@ -124,7 +124,10 @@ class TokenInputs:
         windows = tuple(map(tuple, ref['windows']))
         if not any(windows == layout for _, layout in layouts):
             return None
-        return dict(windows=windows, early=ref['early'], margin_ticks=ref['margin_ticks'])
+        timing = dict(windows=windows, early=ref['early'], margin_ticks=ref['margin_ticks'])
+        if "exposed_issue_ticks" in ref:
+            timing["exposed_issue_ticks"] = ref["exposed_issue_ticks"]
+        return timing
 
     @classmethod
     def deployed(cls, timed, lane, *, phase_index=2, offsets=(0,), landing_count=2,

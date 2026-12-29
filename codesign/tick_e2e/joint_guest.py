@@ -351,8 +351,8 @@ def plan(wave, budget=jr.Budget(), *, refine=True, exchange=None, ring_issue="au
     return selected, incumbent, details
 
 
-def matched_serial(wave, selected, budget=jr.Budget()):
-    """Forbid overlap while retaining every selected immutable PI destination."""
+def matched_serial(wave, selected, budget=jr.Budget(), *, primary_only=False):
+    """Forbid overlap with the matched destinations or only the primary landing."""
     emit(wave,selected)
     if wave.policy.mode!="fixed" or any(t.mode=="fill" for t in selected.transfers):
         raise ValueError("requires a fixed resident stream")
@@ -361,7 +361,9 @@ def matched_serial(wave, selected, budget=jr.Budget()):
         wave.grants,wave.entry,wave.boundary,set(wave.known),wave.carry,wave.policy,budget)
     keep = frozenset(next(jr._goals(wave.policy,catalog,incoming,wave.requests)))
     placed = {r.id:r.address for r in selected.reservations}
-    choices = {t.id:(placed[t.ram],False) for t in selected.transfers}
+    primary = wave.grants["rdram"].windows[0][0]
+    choices = {t.id: (primary if primary_only else placed[t.ram], False)
+               for t in selected.transfers}
     control = replace(wave,eligible=frozenset())
     result = candidate(control,keep,incoming,fixed,False,choices=choices)
     if result is None:

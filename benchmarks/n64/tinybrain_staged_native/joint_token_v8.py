@@ -15,6 +15,7 @@ class Wave:
     role: str
     rows: tuple
     packets: tuple
+    active_landings: int | None = None
 
     @property
     def name(self):
@@ -89,7 +90,12 @@ def bind(doc, description, position, head, attention, *, memory=None):
         if not isinstance(raw, dict) or (raw.get("layer"), raw.get("role")) != (layer, role):
             raise ValueError(f"{name}: missing, duplicated or out-of-order matrix")
         template, table = (head, "jg_head_two") if layer == -1 else (attention, f"jg_{role}_early")
-        rows = warm_rows(raw.get("actions"), template, table, rams=len(layout))
+        active = raw.get("active_landings")
+        if "active_landings" in raw and (type(active) is not int or not 1<=active<=len(layout)):
+            raise ValueError(f"{name}: invalid active landing count")
+        rows = warm_rows(raw.get("actions"), template, table, rams=active or len(layout))
+        if active is not None and active!=1+max(d for _,op,_,d in rows if op=="USE"):
+            raise ValueError(f"{name}: active landing count differs from actions")
         if layer == -1:
             model = description["head"]
             source = head_cart
@@ -118,7 +124,7 @@ def bind(doc, description, position, head, attention, *, memory=None):
                 raise ValueError(f"{name}: packets do not fit the admitted cart aperture")
         if layer != -1:
             attention_cart = source
-        result.append(Wave(layer, role, rows, tuple(keys)))
+        result.append(Wave(layer, role, rows, tuple(keys), active))
     return Token(layout, tuple(result), memory)
 
 
@@ -134,6 +140,16 @@ def apply(unit, data, plan):
         "struct jvt_visit { const struct jg_action *rows; size_t length, requests;"
         " const struct jvt_packet *packets; };",
     ]
+    declared = any(w.active_landings is not None for w in plan.waves)
+    if declared:
+        if plan.memory is None or any(w.active_landings is None for w in plan.waves):
+            raise ValueError("active landings require a complete mixed decision")
+        declarations.append(f"#define JVT_HEAD_RAMS {plan.waves[-1].active_landings}u")
+        declarations.append("static const uint8_t jvt_attention_rams[][4]={")
+        for layer in range((len(plan.waves)-1)//len(ROLES)):
+            local = [w.active_landings for w in plan.waves if w.layer==layer]
+            declarations.append("    {" + ",".join(map(str,local)) + "},")
+        declarations.append("};")
     for wave in plan.waves:
         if wave.layer != -1:
             rows = "\n".join(f"    {{{i},JG_{op},{cart},{ram},0}}," for i, op, cart, ram in wave.rows)

@@ -82,13 +82,16 @@ def apply(unit, code, memory):
     if code.count(align) != 2:
         raise ValueError("decision dense-reader alignment hooks changed")
     code = code.replace(align, align_new)
+    declared = "#define JVT_HEAD_RAMS " in code
+    attention_rams = "jvt_attention_rams[layer][role]" if declared else "JVD_RAMS"
+    head_rams = "JVT_HEAD_RAMS" if declared else "JVD_RAMS"
     code = edit(code, "jv_begin(JV_ATTN,plan->rows,plan->length,requests,2);",
-                      "jv_begin(JV_ATTN,plan->rows,plan->length,requests,JVD_RAMS);")
+                      f"jv_begin(JV_ATTN,plan->rows,plan->length,requests,{attention_rams});")
     code = edit(code, """    if (JV_HEAD_RAM==2)
         jv_begin(JV_HEAD,jg_head_two,JV_LEN(jg_head_two),HP_COUNT,2);
     else
         jv_begin(JV_HEAD,jg_head_one,JV_LEN(jg_head_one),HP_COUNT,1);""",
-                "    jv_begin(JV_HEAD,jg_head_two,JV_LEN(jg_head_two),HP_COUNT,JVD_RAMS);")
+                f"    jv_begin(JV_HEAD,jg_head_two,JV_LEN(jg_head_two),HP_COUNT,{head_rams});")
     return code
 
 def identity(unit, code, session):

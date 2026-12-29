@@ -145,7 +145,7 @@ def bind(wave, spec, windows, exclusions):
     return replace(wave,grants={**wave.grants,"rdram":replace(old,windows=tuple(windows))})
 
 
-def variants(wave, homes, programs, spec, *, limit, exclusions, **options):
+def variants(wave, homes, programs, spec, *, limit, exclusions, serial_primary=False, **options):
     """Exact table over verified Tick schedules. No extrapolation outside alternatives."""
     from .joint_homes import select
     from .precision_check import check
@@ -175,7 +175,7 @@ def variants(wave, homes, programs, spec, *, limit, exclusions, **options):
                 prices={k:fast.event_prices[k] for k in w.model.event_prices}
                 charged=replace(w,model=replace(w.model,event_prices=prices))
                 choice=replace(charged,eligible=frozenset())
-                plan=guest.matched_serial(charged,fast)
+                plan=guest.matched_serial(charged,fast,primary_only=serial_primary)
                 detail=dict(fast_detail,actions=guest.emit(choice,plan),
                             score=(plan.result.makespan,*fast_detail["score"][1:]),
                             uses=[dict(request=i,first=vars(plan.witness[t.consumers[0]]),

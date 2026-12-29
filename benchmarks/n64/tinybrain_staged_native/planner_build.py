@@ -77,6 +77,10 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         context = measurements.context(paths['link'], params, observe, split_cache)
         tables = json.loads(resolve(spec['measurements']).read_text())
         table = measurements.compatible(tables, context)
+        if (getattr(inputs, 'incumbent', None) or {}).get('exposed_issue_ticks'):
+            # The measured archive has no per-matrix costs. Preserve only
+            # compatible kernel and transport choices as an unpriced seed.
+            table = dict(table, programs=[])
     files, audit = measurements.solve(assemble, table=table, context=context, options=params, out=out)
     doc = dict(schema='tinybrain-development-v1', strict_tickets=True,
                inputs={key: os.path.relpath(p, out) for key, p in files.items()})

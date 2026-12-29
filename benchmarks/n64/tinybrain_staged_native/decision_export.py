@@ -1,5 +1,6 @@
 """Freeze a layout and all known dense orders without consulting routed demand."""
 from dataclasses import replace
+from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
 import json
@@ -11,17 +12,75 @@ from token_inputs import DEFAULT_BINDING, decision_inputs, decision_options
 from codesign.tick_e2e import imem_paging
 
 
+def issue_profiles(steps, costs):
+    """Offer exact small profiles and bounded coordinated alternatives at scale."""
+    keys = []
+    for step in steps:
+        band = step.wave.requests[0].band
+        keys.append("head" if band.role == "head" else f"{band.role}{band.layer}")
+    if not isinstance(costs,dict) or costs.keys()-set(keys):
+        raise ValueError("exposed issue costs refer to an unknown matrix")
+    priced = tuple(i for i,key in enumerate(keys) if key in costs)
+    prices = []
+    for key in keys:
+        row = costs.get(key,{"serial":0,"early":0})
+        if (not isinstance(row,dict) or row.keys()!={"serial","early"} or
+                any(type(v) is not int or v<0 for v in row.values())):
+            raise ValueError("matrix needs nonnegative exposed serial and early ticks")
+        prices.append((row["serial"],row["early"]))
+    orders = dict.fromkeys(((True,)*len(steps),(False,)*len(steps)))
+
+    def add(base, choices):
+        profile = [base]*len(steps)
+        for index,early in zip(priced,choices,strict=True):
+            profile[index]=early
+        orders[tuple(profile)] = None
+
+    exhaustive = len(priced)<=3
+    for base in (True,False):
+        if exhaustive:
+            for choices in product((base,not base),repeat=len(priced)):
+                add(base,choices)
+            continue
+        preferred = tuple(prices[i][1]<prices[i][0] if prices[i][0]!=prices[i][1] else base
+                          for i in priced)
+        add(base,preferred)
+        # Test one head flip and the largest-priced divergence as coordinated
+        # alternatives. This keeps the 49-matrix request at eight offers or fewer.
+        head = next((j for j,i in enumerate(priced) if keys[i]=="head"),None)
+        swing = max(range(len(priced)),key=lambda j: abs(prices[priced[j]][0]-prices[priced[j]][1]))
+        for j in dict.fromkeys((head,swing)):
+            if j is not None:
+                add(base,preferred[:j]+(not preferred[j],)+preferred[j+1:])
+    return tuple(orders),tuple(prices),exhaustive
+
+
 def select(steps,nm,model,timing=None):
     imem_paging._DEFAULT_MODEL=model
     orders=tuple((b,)*len(steps) for b in (True,False))
-    if len(steps[0].precision.layouts[0][1])==1:
-        orders=orders[1:]
+    single=len(steps[0].precision.layouts[0][1])==1
+    costs = (timing or {}).get("exposed_issue_ticks", {})
+    if not isinstance(costs,dict):
+        raise ValueError("exposed issue costs must be keyed by matrix")
+    prices = ()
+    if costs:
+        orders,prices,exhaustive=issue_profiles(steps,costs)
+    if single:
+        orders=((False,)*len(steps),)
     n=len(steps[0].precision.layouts)*len(orders)
     if timing is not None:
-        timing=dict(timing,issues=(timing['early'],)*len(steps))
-    result=hz.select_horizon(steps,orders=orders,limit=n,timing=timing)
-    assert len(result.audit['rows'])==n and not result.audit['truncated']
-    return Token.export(SimpleNamespace(nm=nm),steps,result,'decision',write=False)
+        timing=dict(timing,issues=(timing['early'] and not single,)*len(steps))
+    result=hz.select_horizon(steps,orders=orders,limit=n,timing=timing,issue_costs=prices)
+    if len(result.audit["rows"])!=n or result.audit["truncated"]:
+        raise ValueError("incomplete dense issue search")
+    docs=Token.export(SimpleNamespace(nm=nm),steps,result,'decision',write=False)
+    if prices:
+        docs["decision_waves"]["audit"]["issue_profile_search"] = {
+            "offered": len(orders), "fully_enumerated": exhaustive,
+        }
+        for wave in docs["decision_waves"]["waves"]:
+            wave["active_landings"]=1+max(ram for _,op,_,ram in wave["actions"] if op=="USE")
+    return docs
 
 
 def run(timed,lane,out,link=LINK,strip=False,*,check=False,inputs=None,all_offsets=None,

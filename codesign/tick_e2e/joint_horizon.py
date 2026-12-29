@@ -232,7 +232,12 @@ def select_rows(rows, prices, seconds, *, truncated=False, timing=None):
         if len(matches)!=1:
             raise ValueError("expected one legal timing incumbent")
         options=dict(incumbent=matches[0],margin_ticks=timing["margin_ticks"])
-    index,status=jp.choose(rows,prices,seconds,**options)
+    costed=any("exposed_issue_ticks" in r for r in rows)
+    ranked=[dict(r,wall=r["wall"]+r["exposed_issue_ticks"]) for r in rows] if costed else rows
+    index,status=jp.choose(ranked,prices,seconds,**options)
+    if costed:
+        for row, ranking in zip(rows,ranked,strict=True):
+            row["delta"]=ranking["delta"]
     audit=dict(rows=rows,index=index,status=status,truncated=truncated,prices=prices)
     if options:
         audit["timing"]=options
@@ -240,7 +245,7 @@ def select_rows(rows, prices, seconds, *, truncated=False, timing=None):
 
 
 def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lifetimes=(None,),
-                   timing=None):
+                   timing=None, issue_costs=()):
     """Select one joint table row using the existing precision CP-SAT objective.
 
     Input is the known sequence only. All stages share one complete link and
@@ -272,6 +277,9 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
     # actual issue edges are still selected and checked by guest.plan.
     if any(len(o)!=len(steps) or any(type(b)!=bool for b in o) for o in orders):
         raise ValueError("invalid issue profile")
+    if issue_costs and (len(issue_costs)!=len(steps) or any(
+            len(cost)!=2 or any(type(t) is not int or t<0 for t in cost) for cost in issue_costs)):
+        raise ValueError("invalid exposed implementation costs")
     memo={}
     def paths(i,prev,parts,option,root=None):
         life=lifetimes[option]
@@ -320,7 +328,8 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
                             homes=tuple(h for h in homes if h!=parent)
                             blocked=tuple(blocked)+tuple(("rdram",a,b) for a,b in windows)
                         variants=jp.variants(replace(step.wave,ring=ring),homes,(program,),single,limit=1,
-                                exclusions=blocked,prepaid=step.prepaid,resident_pages=pages)
+                                exclusions=blocked,prepaid=step.prepaid,resident_pages=pages,
+                                serial_primary=bool(issue_costs))
                         memo[key]=[(w,p,d,dict(row,windows=windows),trace)
                                    for w,p,d,row,trace in variants]
                     for c in (reversed(memo[key]) if ring else memo[key]):
@@ -370,6 +379,21 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
         rows.append(dict(label=parts[0][3]["label"],windows=state.layout,
                          program=state.image[0],early=any(issues),issues=issues,
                          wall=state.elapsed,metrics=dict(state.metrics)))
+        if issue_costs:
+            # Charge the consequence of actual early launches. Early permission
+            # alone is insufficient when the selected program emitted no early PI.
+            launches = []
+            for _,_,detail,_,_ in parts:
+                issued = []
+                used = 0
+                for req,op,_,_ in detail["actions"]:
+                    if op == "PI_ISSUE" and req > used:
+                        issued.append(req)
+                    used += op == "USE"
+                launches.append(tuple(issued))
+            rows[-1]["early_launches"] = tuple(launches)
+            rows[-1]["exposed_issue_ticks"] = sum(
+                pair[bool(indices)] for pair,indices in zip(issue_costs,launches,strict=True))
         if lifetimes!=(None,):
             rows[-1]["lifetime"]=option
         if any(w.ring for w,*_ in parts):
