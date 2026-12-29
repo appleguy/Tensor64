@@ -21,6 +21,8 @@ PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 PYRA_BREAKS = (206, 682, 3511, 4834, 6899, 10426, 14142, 16142)
 T1_COMPACT = {"q6_K": "q4k-q6k", "q4_K": "q4k-q4k"}
 HAIDASS_PAIR = {"haidass-16384-off": "off", "haidass-16384-on": "on"}
+HAIDASS_COOL = {f"haidass-32768-cool-{arm}": arm for arm in ("off", "on")}
+HAIDASS_PAIR.update(HAIDASS_COOL)
 LEAN_LAYOUTS = {"haidass": ("haidass", 8, 8), "v6": ("plain", 12, 4),
                 "h12kv4": ("haidass", 12, 4), "h8kv4": ("haidass", 8, 4)}
 LEAN_ARMS = {f"lean-{host}-{layout}": (host, layout)
@@ -244,14 +246,18 @@ def read_arm(name, source, rows, inputs):
         elif name in HAIDASS_PAIR:
             state = data["checkpoint"]
             arm = HAIDASS_PAIR[name]
+            step = 32768 if name in HAIDASS_COOL else 16384
             common = {k: v for k, v in state.items() if k not in ("arm", "path", "pkm")}
-            if (state["step"] != 16384 or state["arm"] != arm or state["pkm"] is not (arm == "on")
+            if step == 32768 and (not state.get("cursor_after_32768") or state.get("cooldown") !=
+                                  dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear")):
+                raise ValueError("Missing Haidass cooldown")
+            if (state["step"] != step or state["arm"] != arm or state["pkm"] is not (arm == "on")
                     or state["config"]["attention"] != "haidass" or state["phrases"] is not False
-                    or len(state["train"]) != 128 or len(set(state["train"])) != 128
+                    or len(state["train"]) != step // 128 or len(set(state["train"])) != step // 128
                     or data["panel_sha256"] != PANEL or data["tokenizer_sha256"] != PYRA
                     or data["context"] != 128 or data["precision"] != "bf16"
                     or data["generated"] != 64 or data["policy"] != "greedy-eos-or-lf-after-content"
-                    or inputs.setdefault(("haidass-16384", "common"), common) != common):
+                    or inputs.setdefault((f"haidass-{step}", "common"), common) != common):
                 raise ValueError("Mismatched Haidass memory comparison")
             data = data["records"]
         elif name.startswith("t1-"):

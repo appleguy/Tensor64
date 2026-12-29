@@ -180,6 +180,16 @@ class Broad64Test(unittest.TestCase):
             source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(state, **bad))).encode()
             with self.assertRaisesRegex(ValueError, "Mismatched Haidass"):
                 read_arm("haidass-16384-on", source, rows, inputs)
+        state.update(step=32768, train=list(range(256)), cursor_after_32768=[7],
+                     cooldown=dict(start=16384, stop=32768, peak=.0008, end=0., shape="linear"))
+        for arm in ("off", "on"):
+            state.update(arm=arm, pkm=arm == "on", path=arm+".pt")
+            source.read_bytes.return_value = json.dumps(raw).encode()
+            read_arm("haidass-32768-cool-"+arm, source, rows, inputs)
+        for bad in (dict(cooldown=None), dict(step=16384), dict(cursor_after_32768=[8])):
+            source.read_bytes.return_value = json.dumps(dict(raw, checkpoint=dict(state, **bad))).encode()
+            with self.assertRaises(ValueError):
+                read_arm("haidass-32768-cool-on", source, rows, inputs)
 
     def test_v6_host_readers_retain_same_prompts(self):
         from unittest.mock import patch
