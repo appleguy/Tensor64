@@ -112,6 +112,40 @@ int main(void)
     assert(m.last_landing==granted && m.direct_bytes==1536);
     assert(v8_staged_unbind(false));
     assert(!v8_staged_unbind(true));
+
+    const struct v8_staged_extent packed = {0, 16136448, 480042};
+    f.extents = &native;
+    f.extent_count = 1;
+    f.file_bytes = 239386336;
+    struct v8_staged_file p = f;
+    p.extents = &packed;
+    p.file_bytes = 245781504;
+    p.context = NULL;
+    m = (struct mock){0};
+    assert(v8_staged_bind_pair(&f, &p));
+    p.context = &m;
+    assert(!v8_staged_bind_pair(&f, &p));
+    assert(!v8_staged_read_at(0, dst, 1));
+    assert(!v8_staged_read_packed_at(0, dst+1, 1));
+    assert(m.lba[0] == native.lba && m.lba[1] == packed.lba);
+    assert(dst[0] == byte_at(native.lba, 0) && dst[1] == byte_at(packed.lba, 0));
+    assert(v8_staged_read_at(p.file_bytes-1, dst, 1));
+    assert(!v8_staged_read_packed_at(p.file_bytes-1, dst, 1));
+    assert(m.lba[2] == packed.lba + packed.sectors - 1);
+    m.fail_call = 4;
+    assert(v8_staged_read_packed_at(0, dst, 1));
+    assert(v8_staged_read_at(0, dst, 1) && m.calls == 4);
+    assert(v8_staged_unbind(false));
+    assert(!v8_staged_unbind(true));
+
+    m = (struct mock){.fail_call = 1};
+    assert(!v8_staged_bind_pair(&f, &p));
+    assert(v8_staged_read_at(0, dst, 1));
+    assert(v8_staged_read_packed_at(0, dst, 1) && m.calls == 1);
+    assert(!v8_staged_unbind(true));
+    assert(!v8_staged_bind(&f));
+    assert(v8_staged_read_packed_at(0, dst, 1));
+    assert(!v8_staged_unbind(true));
     return 0;
 }
 /* Author · codex-01a2bfbb-732b-7bc3-84a3-044559a411e2 · GPT-6.2 Sol · trial-dlq.12.45.24 */
