@@ -14,30 +14,32 @@ FIELDS = ("i", "cold", "hit", "fill", "tail", "serial", "submit", "claim", "rele
 AHEAD = re.compile("AHEAD" + "".join(f",{key}=([0-9]+)" for key in FIELDS))
 
 
-def reconcile(p, a, active):
-    # EXP includes down (28 bands per expert). Only the 15 within-batch
-    # transitions between the 16 gate/up reads can have an SD ticket.
+def reconcile(p, a, active, *, down=False):
+    # EXP includes both groups. Each has its own cold start and tail.
+    bands = 12 if down else 16
+    transitions = bands - 1
+    label = "DOWN" if down else "AHEAD"
     exp, mix = p["resident_expert"], p["mix"]
-    eligible = exp["bypass"] // 28 * 15
+    eligible = exp["bypass"] // 28 * transitions
     posts = eligible if active else 0
     expected = dict(i=p["i"], cold=mix["batches"], tail=mix["batches"],
-                    hit=exp["hits"] // 28 * 15, fill=exp["fills"] // 28 * 15,
-                    serial=eligible-posts, submit=posts, claim=posts, release=mix["packets"])
+                    hit=exp["hits"] // 28 * transitions, fill=exp["fills"] // 28 * transitions,
+                    serial=eligible-posts, submit=posts, claim=posts, release=bands*mix["batches"])
     if any(a[k] != v for k, v in expected.items()) or a["busy"] + a["ready"] != posts:
-        raise ValueError("AHEAD demand, release or completion mismatch")
+        raise ValueError(f"{label} demand, release or completion mismatch")
 
     # Issue, project and sample lie outside the reader. Window is a subset
-    # of project. The join wait is already in both gate SD and phase RAIL.
-    gate = p["operators"]["gate"]
+    # of project. The join wait is already in both operator SD and phase RAIL.
+    op = p["operators"]["down" if down else "gate"]
     if (a["project"] == 0 or a["window"] >= a["project"]
             or a["busy_window"] > a["window"]
             or bool(a["busy_window"]) != bool(a["busy"])
             or bool(a["window"] - a["busy_window"]) != bool(a["ready"])
             or any(bool(a[k]) != bool(posts) for k in ("issue", "sample", "wait"))
-            or a["wait"] > gate["sd"]
-            or a["issue"] + a["sample"] + a["project"] > gate["wall"] - gate["reader"]):
-        raise ValueError("AHEAD clock nesting or observation mismatch")
-    p["ahead"] = a
+            or a["wait"] > op["sd"]
+            or a["issue"] + a["sample"] + a["project"] > op["wall"] - op["reader"]):
+        raise ValueError(f"{label} clock nesting or observation mismatch")
+    p["down_ahead" if down else "ahead"] = a
 
 
 def validate(lines, *, physical=True, active=None):
