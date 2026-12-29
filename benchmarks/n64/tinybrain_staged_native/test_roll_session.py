@@ -223,6 +223,12 @@ SPLIT = r"""
 #define V8C_ROLL_PLANNED 1
 #define V8C_ROLL_SPLIT 1
 static unsigned prepares,accounts;
+#ifdef TEST_SPLIT_CACHE
+struct v8c_roll_transfer;
+static bool cache_action(const struct v8c_roll_transfer *,bool);
+#define V8C_SPLIT_PRE_WRITE(t) cache_action(t,false)
+#define V8C_SPLIT_POST_WRITE(t) cache_action(t,true)
+#else
 static unsigned prepare(void *p,unsigned bytes) {
     assert(p && bytes && head==tail && tuple==V8C_BOOT && prepares==accounts);
     return ++prepares;
@@ -233,11 +239,25 @@ static void account(unsigned code,unsigned bytes,unsigned cost) {
 }
 #define V8C_SPLIT_PREPARE prepare
 #define V8C_SPLIT_ACCOUNT account
+#endif
 """ + SESSION.split("static void serial(")[0] + r"""
 static struct v8c_roll_transfer packet(unsigned i) {
     static const unsigned shape[]={128,89,56,37,53,63};
     return (struct v8c_roll_transfer){i+1,hb+i*128,shape[i%6],hs+i*65536,ram[0]};
 }
+#ifdef TEST_SPLIT_CACHE
+static bool cache_action(const struct v8c_roll_transfer *t,bool post) {
+    struct v8c_roll_transfer want=packet(accounts);
+    assert(t->key==want.key && t->lba==want.lba && t->source==want.source &&
+           t->ram==want.ram && t->sectors==want.sectors);
+    assert(tuple==V8C_BOOT && !pi_status && head==tail && v8c_roll.ready &&
+           v8c_roll.next.key==t->key && !v8c_roll.held.key && !v8c_roll_pending());
+    assert(c.armed==accounts+post && c.restored==c.armed && prepares==c.armed);
+    if (post) ++accounts;
+    else ++prepares;
+    return fault!=(post ? 28 : 27);
+}
+#endif
 static void run_split(void) {
     v8c_roll_begin_pi(&c,ram[0],65536,ram[1],65536);
     struct v8c_roll_transfer a=packet(0);
@@ -284,6 +304,9 @@ static void run_split(void) {
         if (fault==26) v8c_roll_split_release(&c,&a);
         a=b;
     }
+#ifdef TEST_SPLIT_CACHE
+    assert(c.cache_ticks==(prepares+accounts)*200u && prepares==70 && accounts==70);
+#endif
     assert(!v8c_roll_split_owned() && !hints && head==70 && tail==70);
     assert(c.calls==c.restored && c.calls==c.armed && c.calls==c.stages && c.calls==70);
     assert(c.sd_ticks==v8c_roll.serial_wait && c.select_ticks==v8c_roll.setup+v8c_roll.serial_select);
@@ -292,7 +315,11 @@ static void run_split(void) {
 }
 int main(void) {
     static const unsigned why[]={0,272,272,272,272,272,274,271,211,270,252,273,
-        271,275,271,252,270,261,270,270,271,272,272,273,232,271,271};
+        271,275,271,252,270,261,270,270,271,272,272,273,232,271,271
+#ifdef TEST_SPLIT_CACHE
+        ,276,277
+#endif
+    };
     for (fault=0;fault<sizeof why/sizeof *why;fault++) {
         irq=pi_irq=epoch=pi_status=on=head=tail=polls=starts=stops=prepares=accounts=0;
         sp_status=SP_STATUS_HALTED; tuple=V8C_BOOT; mode=0x5b00; tick=0xffffe000;
@@ -304,6 +331,12 @@ int main(void) {
             assert(reason==why[fault] && v8c_roll.owner==&c && !c.quiesced);
             assert(!stops && on && (fault<5 ? !tail : v8c_roll_split_owned()));
             if (fault<14) assert(!c.armed);
+#ifdef TEST_SPLIT_CACHE
+            if (fault==27 || fault==28) {
+                assert(v8c_roll.next.key==1 && !v8c_roll.held.key && c.acquired);
+                assert(c.armed==(fault==28) && c.armed==c.restored && tuple==V8C_BOOT);
+            }
+#endif
         }
     }
 }
@@ -319,6 +352,9 @@ class TestSession(unittest.TestCase):
 
     def test_split_cold(self):
         test_roll.TestRoll.run_model(self, SPLIT)
+
+    def test_split_cache(self):
+        test_roll.TestRoll.run_model(self, "#define TEST_SPLIT_CACHE 1\n"+SPLIT)
 
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1

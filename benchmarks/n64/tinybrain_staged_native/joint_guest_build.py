@@ -163,7 +163,15 @@ def options(parser):
                         help="TBW2/TBY2 ordinary command-only SD accounting")
 
 
-def main():
+def main(*, source_passes=(), link_checks=()):
+    """Apply caller-supplied passes after joint lowering, in caller order.
+
+    A source pass receives the translation unit Path and source text and
+    returns the next source text. Untargeted units should pass through.
+    A link check receives the final sized nm text and raises on mismatch.
+    """
+    source_passes = tuple(source_passes)
+    link_checks = tuple(link_checks)
     parser = argparse.ArgumentParser(description=__doc__)
     options(parser)
     parser.add_argument("--output", type=Path, required=True)
@@ -471,8 +479,18 @@ def main():
             def adapt(unit, data):
                 return split.apply(unit,base_split(unit,data),split_tables,hi-lo)
             target += "_split"
+        if source_passes:
+            lowered = adapt
+            def adapt(unit, data):
+                data = lowered(unit, data)
+                for source_pass in source_passes:
+                    data = source_pass(unit, data)
+                    if not isinstance(data, str):
+                        raise TypeError(f"source pass for {unit.name} must return source text")
+                return data
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
+        nm = None
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols
             nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
@@ -504,6 +522,11 @@ def main():
             homes.verify_link(nm, plan, **context)
             if state:
                 state_homes.verify_link(nm, state)
+        if link_checks:
+            if nm is None:
+                nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
+            for check in link_checks:
+                check(nm)
     except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"joint guest: {error}")
 

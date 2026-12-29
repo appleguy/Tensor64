@@ -30,6 +30,15 @@ struct v8c_roll_page {
 #ifndef V8C_ROLL_PLANNED
 #error "Split fills require checked session tickets"
 #endif
+/* Optional planned cache actions replace legacy preparation and accounting.
+ * Both accept const struct v8c_roll_transfer *, own line-exclusive lease and
+ * ticket validation, and return true only after the cache barrier. */
+#if defined(V8C_SPLIT_PRE_WRITE) != defined(V8C_SPLIT_POST_WRITE)
+#error "Split cache actions require both write boundaries"
+#endif
+#if defined(V8C_SPLIT_PRE_WRITE) && (defined(V8C_SPLIT_PREPARE) || defined(V8C_SPLIT_ACCOUNT))
+#error "Select either planned cache actions or legacy split preparation"
+#endif
 struct v8c_roll_transfer {
     uint32_t key,lba,sectors,source;
     void *ram;
@@ -576,7 +585,9 @@ static inline void v8c_roll_split_start(struct v8_image_c *c,const struct v8c_ro
     v8c_roll_check_idle(c);
     if (!v8c_roll.ready || v8c_roll.held.key) v8c_retain(c,274);
     uint32_t begin=v8c_clock(),n=t->sectors*512u;
-#ifdef V8C_SPLIT_PREPARE
+#ifdef V8C_SPLIT_PRE_WRITE
+    if (!V8C_SPLIT_PRE_WRITE(t)) v8c_retain(c,276);
+#elif defined(V8C_SPLIT_PREPARE)
     v8c_roll.cache_code=V8C_SPLIT_PREPARE(t->ram,n);
 #else
     data_cache_hit_writeback_invalidate(t->ram,n);
@@ -623,7 +634,11 @@ static inline void v8c_roll_split_join(struct v8_image_c *c,const struct v8c_rol
     c->pi_ticks+=idle-begin;
     c->join_ticks+=joined-idle;
     c->restore_ticks+=v8c_clock()-joined;
-#ifdef V8C_SPLIT_ACCOUNT
+#ifdef V8C_SPLIT_POST_WRITE
+    uint32_t post=v8c_clock();
+    if (!V8C_SPLIT_POST_WRITE(t)) v8c_retain(c,277);
+    c->cache_ticks+=v8c_clock()-post;
+#elif defined(V8C_SPLIT_ACCOUNT)
     V8C_SPLIT_ACCOUNT(v8c_roll.cache_code,t->sectors*512u,v8c_roll.cache_cost);
 #endif
     v8c_roll.held=v8c_roll.next;

@@ -5,7 +5,26 @@ from codesign.tick_e2e import shape_placement as slots
 from codesign.tick_e2e import joint_placement as placement
 from codesign.tick_e2e.event_ir import Graph, Event
 from codesign.tick_e2e.inventory import Quantity
+from codesign.tick_e2e.pipeline_prices import bind_services
 from codesign.tick_e2e.workload import ModelWorkload
+
+
+def bind_wave_services(wave, *, build_id, measured, traces):
+    """Bind exact consumer scopes before the producer compares schedules.
+
+    Request transport prices and launch costs are still supplied by the wave
+    builder. Its generated SD/PI events do not yet exist in the input graph.
+    Also usable before selectors that take a Wave directly.
+    """
+    priced = bind_services(wave.model, build_id=build_id, measured=measured, traces=traces)
+    return replace(wave, model=priced.workload), priced.coverage
+
+
+def solve_wave_with_services(wave, *, build_id, measured, traces, early=True):
+    """Run the ordinary V6 wave solve and return its selected plan, rows and coverage."""
+    wave, coverage = bind_wave_services(wave, build_id=build_id, measured=measured, traces=traces)
+    selected, rows = solve_wave(wave, early=early)
+    return selected, rows, coverage
 
 
 def solve_wave(wave, *, early=True):
