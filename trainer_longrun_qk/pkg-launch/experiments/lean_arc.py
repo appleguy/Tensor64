@@ -1,4 +1,4 @@
-"""Frozen ARC-Easy validation diagnostic. No test data, truncation or model updates."""
+"""Frozen ARC-Easy validation or Everyday diagnostic. No test data or model updates."""
 import argparse
 import json
 from pathlib import Path
@@ -11,6 +11,7 @@ from datasets import Dataset
 from tokenizers import Tokenizer
 
 ARROW = "44acbea3816c25c21610ca390fbe567dc3da48c8b5b91391224562636872474b"
+EVERYDAY = "5d52afdac0a4444a8d6aef62efbb72729e7caa9c95372aa39bf73786f8c88b6d"
 PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 # Data screened the pinned validation rows against both QA2 and Broad64.
 EXCLUDE = (74, 90, 93, 213, 223, 317, 324, 394, 416, 510, 529, 559)
@@ -55,6 +56,23 @@ def panel(path, lm):
         c = row["choices"]
         rows.append(dict(id=row["id"], prompt="Question: " + row["question"] + "\nAnswer:",
                          choices=c["text"], key=c["label"].index(row["answerKey"])))
+    return rows, encode(rows, lm)
+
+
+def everyday(path, lm):
+    docs = json.loads(checked(path, EVERYDAY))
+    if [r["id"] for r in docs] != [i for i in range(219, 317) if i not in (273, 274)]:
+        raise ValueError("Unexpected Everyday IDs")
+    rows, requests = [], []
+    for form in ("plain", "example"):
+        group = [dict(id=r["id"], form=form, prompt=r[form],
+                      choices=[r["gold"], *r["foils"]], key=0) for r in docs]
+        requests.extend(encode(group, lm))
+        rows.extend(group)
+    return rows, requests
+
+
+def encode(rows, lm):
     requests = []
     for i, row in enumerate(rows):
         # Counterfactual keeps the same choices and key. Each prompt occurs once in each condition.
@@ -66,7 +84,7 @@ def panel(path, lm):
                 if not prefix or not tail or not text or len(prefix) + len(tail) > 128:
                     raise ValueError(row["id"])
                 requests.append((None, prefix, tail))
-    return rows, requests
+    return requests
 
 
 def summarize(rows, scores, answers):
@@ -79,11 +97,16 @@ def summarize(rows, scores, answers):
         for condition in ("own", "other"):
             lp = [x[0] for x in scores[pos:pos + len(options)]]
             pos += len(options)
-            normalized = [x / len(t) for x, t in zip(lp, options, strict=True)]
+            lengths = row.get("tokens", list(map(len, options)))
+            normalized = [x / n for x, n in zip(lp, lengths, strict=True)]
             rec[condition] = dict(logp=lp, norm=normalized)
             for field, vals in (("acc", lp), ("acc_norm", normalized)):
-                rec[condition + "_" + field] = vals.index(max(vals)) == key
+                # Everyday always stores the key first. Count tied maxima as misses.
+                rec[condition + "_" + field] = (vals.index(max(vals)) == key and
+                                                ("form" not in row or vals.count(max(vals)) == 1))
                 rec[condition + "_" + field + "_tie"] = vals.count(max(vals)) > 1
+        if "form" in row:
+            rec.update(form=row["form"], tokens=row["tokens"])
         text = gen["text"].strip().casefold()
         rec.update(exact=text == options[key].strip().casefold(), blank=not text,
                    capped=gen["reason"] == "cap", generated=len(gen["tokens"]) + int(gen["stop"] is not None))
@@ -98,7 +121,10 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--host", choices=JOBS, default="flux")
     p.add_argument("--arm", choices=JOBS["flux"], required=True)
-    for k in ("arrow", "native", "tokenizer", "loader"):
+    which = p.add_mutually_exclusive_group(required=True)
+    which.add_argument("--arrow", type=Path)
+    which.add_argument("--everyday", type=Path)
+    for k in ("native", "tokenizer", "loader"):
         p.add_argument("--" + k, type=Path, required=True)
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--preflight", action="store_true")
@@ -107,11 +133,21 @@ def main():
     native = module(args.native, "native_lm_eval")
     loader = module(args.loader, "lean_arc_loader")
     lm = reader(native, Tokenizer.from_str(checked(args.tokenizer, PYRA).decode()))
-    rows, requests = panel(args.arrow, lm)
-    print("validation", len(rows), "requests", len(requests), "max IDs",
+    if args.everyday:
+        rows, requests = everyday(args.everyday, lm)
+        for row in rows:
+            row["tokens"] = [len(lm._encode_pair(row["prompt"], " " + choice)[1])
+                             for choice in row["choices"]]
+        meta = dict(split="Everyday", everyday=EVERYDAY, excluded=[273, 274], cap=40,
+                    normalization="tokens", ties="strict")
+    else:
+        rows, requests = panel(args.arrow, lm)
+        meta = dict(split="ARC-Easy validation", arrow=ARROW, excluded=EXCLUDE,
+                    normalization="characters", ties="first")
+    print(meta["split"], len(rows), "requests", len(requests), "max IDs",
           max(len(a) + len(b) for _, a, b in requests), flush=True)
-    report = dict(host=args.host, arm=args.arm, split="ARC-Easy validation", arrow=ARROW, tokenizer=PYRA,
-                  excluded=EXCLUDE, context=128, batch=16, arms={})
+    report = dict(host=args.host, arm=args.arm, tokenizer=PYRA,
+                  context=128, batch=16, arms={}, **meta)
     if args.output:
         args.output.mkdir(exist_ok=False)
     for label, job in zip(("parent", "reply"), JOBS[args.host][args.arm], strict=True):
@@ -125,14 +161,21 @@ def main():
             print(job, "loaded", flush=True)
         else:
             scores = lm._loglikelihood_tokens(requests)
-            replies = lm.first_line([r["prompt"] for r in rows], total=128, skip_blank_lines=True)
+            policy = dict(cap=40) if args.everyday else dict(total=128, skip_blank_lines=True)
+            replies = lm.first_line([r["prompt"] for r in rows], **policy)
             result = summarize(rows, scores, replies)
+            if args.everyday:
+                for form in ("plain", "example"):
+                    subset = [r for r in result["records"] if r["form"] == form]
+                    result["counts"].update({form + "_" + k: sum(r[k] for r in subset)
+                                             for k in subset[0] if type(subset[0][k]) is bool})
             result.update(identity=identity, seconds=time.monotonic() - start)
             report["arms"][label] = result
             print(job, result["counts"], result["seconds"], flush=True)
         lm.model = None
     if args.output:
-        (args.output / "arc.json").write_text(json.dumps(report, allow_nan=False) + "\n")
+        name = "everyday.json" if args.everyday else "arc.json"
+        (args.output / name).write_text(json.dumps(report, allow_nan=False) + "\n")
 
 
 if __name__ == "__main__":
