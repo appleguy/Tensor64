@@ -4,7 +4,50 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 
-from .v8_ds4_placement import APERTURE, CART_BASE, PAGE, SECTOR
+from .v8_ds4_placement import APERTURE, CART_BASE, PAGE, SECTOR, file_slices
+
+
+def union_bytes(intervals):
+    total = end = 0
+    for lo, hi in sorted(intervals):
+        if hi > end:
+            total += hi - max(lo, end)
+            end = hi
+    return total
+
+
+def decode_windows(schedule, budget=23922000):
+    """Lower bound on SD reads with arbitrary entry contents and perfect placement."""
+    phases = [phase for phase in schedule["phases"] if phase.startswith("decode")]
+    phases.sort(key=lambda phase: int(phase.removeprefix("decode")))
+    phase_ranges = defaultdict(set)
+    for request in schedule["requests"]:
+        if request["phase"] in phases:
+            for span in file_slices(request):
+                start = span["file_sector"] * SECTOR
+                valid = start + span["pi_offset"]
+                phase_ranges[request["phase"]].add((
+                    (start, start + span["sectors"] * SECTOR),
+                    (valid, valid + span["pi_bytes"]),
+                ))
+
+    aperture = APERTURE[1] - APERTURE[0]
+    capacities = dict(two_scratch_pages=aperture - 2 * PAGE, full_aperture=aperture)
+    windows = []
+    for first in range(len(phases)):
+        spans = set()
+        for last in range(first, len(phases)):
+            spans.update(phase_ranges[phases[last]])
+            target = (last - first + 1) * budget
+            backing = union_bytes(backing for backing, _ in spans)
+            valid = union_bytes(valid for _, valid in spans)
+            windows.append(dict(first=phases[first], last=phases[last], budget_bytes=target,
+                                backing_union_bytes=backing, valid_union_bytes=valid,
+                                backing_floor_bytes={k: max(0, backing - v) for k, v in capacities.items()},
+                                valid_floor_bytes={k: max(0, valid - v) for k, v in capacities.items()},
+                                backing_entry_bytes_needed=max(0, backing - target),
+                                valid_entry_bytes_needed=max(0, valid - target)))
+    return dict(entry_cart_bytes=capacities, entry_rdram_weight_bytes=0, windows=windows)
 
 
 def unused_spans(plan):
@@ -89,8 +132,12 @@ def analyze(plan):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path)
+    parser.add_argument("--window-schedule", type=Path)
     args = parser.parse_args()
-    print(json.dumps(analyze(json.loads(args.plan.read_text())), indent=2))
+    result = analyze(json.loads(args.plan.read_text()))
+    if args.window_schedule:
+        result["decode_window_bound"] = decode_windows(json.loads(args.window_schedule.read_text()))
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

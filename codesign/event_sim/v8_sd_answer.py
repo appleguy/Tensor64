@@ -248,6 +248,36 @@ def compare_host(counts, host):
                 row["piece"])
     return reads
 
+def staged_native(schedule, vocabulary):
+    """Count the contiguous-file, 128-sector, always-bounce TBNV backend."""
+    name = schedule["case"]
+    prompt, predictions = schedule["prompt"], schedule["predictions"]
+
+    def csv(values):
+        return ",".join(map(str, values))
+
+    tape = f"PROMPT\t{name}\t{csv(prompt)}\nOUT\t{name}\t{csv(predictions)}"
+    routes = []
+    for i, (token, prediction, groups) in enumerate(zip(
+            [prompt[-1], *predictions[:-1]], predictions, schedule["native_routes"], strict=True)):
+        experts = csv(expert for group in groups for expert in group)
+        routes.append(f"STEP\t{name}\t4\tfree\t{i}\t{token}\t{prediction}\t{experts}")
+    phase = defaultdict(Counter)
+    operators = defaultdict(lambda: defaultdict(Counter))
+    for req, _ in stages(tape, "\n".join(routes), name, vocabulary):
+        # The guest feeds token IDs to tb_step without fetching rendered pieces.
+        if req.stage not in ("init", "prefill", "decode1"):
+            continue
+        sectors = (req.offset % SECTOR + req.size + SECTOR - 1) // SECTOR
+        counts = dict(callbacks=1, transactions=(sectors + 127) // 128,
+                      sd_bytes=sectors * SECTOR, pi_bytes=sectors * SECTOR,
+                      bounce_bytes=req.size)
+        phase[req.stage].update(counts)
+        operators[req.stage][req.item].update(counts)
+    return dict(case=name, prefill_ids=prompt, expected_decode_input=predictions[0],
+                expected_decode_output=predictions[1], phases=phase, operators=operators)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--publisher-vocab", type=Path)
@@ -255,9 +285,13 @@ def main():
     cli.add_argument("--tape", type=Path)
     cli.add_argument("--routes", type=Path)
     cli.add_argument("--host", type=Path)
+    cli.add_argument("--staged-native", type=Path, metavar="PACKED_B18_SCHEDULE")
     cli.add_argument("--prompt", default="b18")
     args = cli.parse_args()
-    if args.publisher_vocab:
+    if args.staged_native:
+        data = staged_native(json.loads(args.staged_native.read_text()),
+                             json.loads(args.vocab.read_text()))
+    elif args.publisher_vocab:
         with args.publisher_vocab.open("rb") as f:
             data = vocab_from_publisher(f, {31928,21661,25})
     else:
