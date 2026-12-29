@@ -75,8 +75,8 @@ class HostSession:
         pending, groups, spans = [], [], []
         for tensors, views in zip(state, plan["state_layout"]["visits"], strict=True):
             group = []
-            if len(views) != 3:
-                raise ValueError("expected key, value and lag views")
+            if len(views) not in (2, 3):
+                raise ValueError("expected key, value and optional lag views")
             for index, (tensor, spec) in enumerate(zip(tensors, views, strict=True)):
                 shape, axis, start = spec["shape"], spec["axis"], spec["address"]
                 length = min(after, shape[axis]) if index == 2 else after

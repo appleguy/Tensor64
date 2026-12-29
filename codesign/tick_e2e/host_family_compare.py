@@ -121,11 +121,13 @@ class Dense:
 
 def snapshot_state(state, positions):
     owners = []
-    for visit, (key, value, lags) in enumerate(state):
+    for visit, tensors in enumerate(state):
+        key, value, *lags = tensors
         if (key.shape != value.shape or key.shape[-2] != positions
-                or key.dtype != value.dtype or lags.shape[1] != min(positions, 2)):
+                or key.dtype != value.dtype or len(lags) > 1
+                or (lags and lags[0].shape[1] != min(positions, 2))):
             raise ValueError(f"invalid cache extent for visit {visit}")
-        owners.append(tuple(t.untyped_storage().data_ptr() for t in (key, value, lags)))
+        owners.append(tuple(t.untyped_storage().data_ptr() for t in tensors))
     # Key, value and history may be different views into one visit's tensor.
     if any(set(a) & set(b) for index, a in enumerate(owners) for b in owners[:index]):
         raise ValueError("cache backing shared across visits")
@@ -139,10 +141,15 @@ def assert_same_state(actual, expected):
 
 
 def state_contract(state, previous):
-    return [dict(positions_before=previous, key_shape=list(key.shape),
-                 value_shape=list(value.shape), lag_shape=list(lags.shape),
-                 kv_dtype=str(key.dtype), lag_dtype=str(lags.dtype))
-            for key, value, lags in state]
+    visits = []
+    for key, value, *history in state:
+        visit = dict(positions_before=previous, key_shape=list(key.shape),
+                     value_shape=list(value.shape), kv_dtype=str(key.dtype))
+        if history:
+            lag, = history
+            visit.update(lag_shape=list(lag.shape), lag_dtype=str(lag.dtype))
+        visits.append(visit)
+    return visits
 
 
 def rpc(request):
@@ -181,7 +188,9 @@ def compare(args, planner):
             state_bytes = snapshot_state(state, len(row))
             if observations:
                 last_state = observations[-1][2]
-                for (key, value, _), (past_key, past_value, _) in zip(state, last_state, strict=True):
+                for current, prior in zip(state, last_state, strict=True):
+                    key, value = current[:2]
+                    past_key, past_value = prior[:2]
                     torch.testing.assert_close(key[..., :-1, :], past_key, atol=0, rtol=0)
                     torch.testing.assert_close(value[..., :-1, :], past_value, atol=0, rtol=0)
             observations.append((list(row), logits, state, routes, capture, state_bytes, token))

@@ -23,7 +23,14 @@ def _state_window(visit):
     if not isinstance(visit, dict):
         raise ValueError("invalid native attention state")
     key, value, lag = (visit.get(name) for name in ("key_shape", "value_shape", "lag_shape"))
-    for shape, minimum_rank in ((key, 3), (value, 3), (lag, 2)):
+    shapes = [(key, 3), (value, 3)]
+    if "lag_shape" in visit:
+        if not visit.get("lag_dtype"):
+            raise ValueError("missing native attention lag dtype")
+        shapes.append((lag, 2))
+    elif "lag_dtype" in visit or "lag_capacity" in visit:
+        raise ValueError("missing native attention lag shape")
+    for shape, minimum_rank in shapes:
         if (not isinstance(shape, (tuple, list)) or len(shape) < minimum_rank
                 or any(type(axis) is not int or axis <= 0 for axis in shape)):
             raise ValueError("invalid native attention state shape")
@@ -32,8 +39,9 @@ def _state_window(visit):
     if type(before) is not int or not 0 <= before < after:
         raise ValueError("native attention state must append to its KV history")
     lag_capacity = visit.get("lag_capacity", 2)
-    if (type(lag_capacity) is not int or lag_capacity < 1 or tuple(key) != tuple(value)
-            or lag[0] != key[0] or lag[1] != min(after, lag_capacity)):
+    if tuple(key) != tuple(value) or (lag is not None and (
+            type(lag_capacity) is not int or lag_capacity < 1 or
+            lag[0] != key[0] or lag[1] != min(after, lag_capacity))):
         raise ValueError("native attention KV and lag extents disagree")
     return before, after
 
@@ -47,7 +55,10 @@ def _place_state(state, window, capacity, base):
     limit = base
     for visit, item in enumerate(state):
         group = []
-        for role, axis in (("key", -2), ("value", -2), ("lag", 1)):
+        roles = [("key", -2), ("value", -2)]
+        if "lag_shape" in item:
+            roles.append(("lag", 1))
+        for role, axis in roles:
             shape = list(item[role + "_shape"])
             shape[axis] = min(capacity, item.get("lag_capacity", 2)) if role == "lag" else capacity
             dtype = item["lag_dtype" if role == "lag" else "kv_dtype"]

@@ -65,6 +65,18 @@ class StateWindowTest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "decision window"):
                         self.plan([state(3, 4), second], routed)
 
+    def test_mixed_kv_and_lagged_visits_have_distinct_storage(self):
+        plain = {k: v for k, v in state(3, 4).items() if not k.startswith("lag_")}
+        plan = host.plan_weights("fixture", CALLS, WEIGHTS, routed=False, state_capacity=8,
+                                 state=[plain, state(3, 4)])
+        layout = plan["state_layout"]
+        self.assertEqual([len(group) for group in layout["visits"]], [2, 3])
+        self.assertEqual(layout["end"] - layout["start"], 4 * 256 + 128)
+        for field, value in (("lag_shape", [1, 2, 16]), ("lag_capacity", 2),
+                             ("lag_dtype", "torch.float32")):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "lag"):
+                self.plan([dict(plain, **{field: value}), state(3, 4)], False)
+
     def test_no_state_and_unchanged_topology_checks(self):
         for routed in (False, True):
             self.assertEqual(self.plan(None, routed)["state_leases"], 0)
