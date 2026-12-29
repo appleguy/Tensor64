@@ -39,6 +39,7 @@ LEAN_REPLY = {name+"-qa2": name for name in LEAN_LONG}
 LEAN_REPLY["lean-flux-h12kv4-32768-qa2"] = "lean-flux-h12kv4-32768"
 LEAN_REPLY["lean-flux-h12kv4-32768-short"] = "lean-flux-h12kv4-32768"
 LEAN_REPLY.update({name+"-short": name for name in LEAN_LONG if name.startswith("lean-flux-")})
+LEAN_REPLY.update({name+"-uniform": name for name in ("lean-flux-h12kv4-16384", "lean-flux-h12kv4-32768")})
 LEAN_ARMS.update({name: LEAN_ARMS[base] for name, base in LEAN_REPLY.items()})
 QA2 = "daed17fa507f2d51a5e22896d3a863991f2f6a45fecf63504115f0aa7c5bf4c4"
 LEAN_COMPACT = {f"{name}-{suffix}": (name, kind)
@@ -46,7 +47,7 @@ LEAN_COMPACT = {f"{name}-{suffix}": (name, kind)
                 for kind, suffix in T1_COMPACT.items()}
 LEAN_COMPACT.update({f"{name}-{suffix}": (name, kind)
                      for name, parent in LEAN_REPLY.items()
-                     if parent in LEAN_LONG and parent.startswith("lean-flux-")
+                     if parent in LEAN_LONG and parent.startswith("lean-flux-") and not name.endswith("-uniform")
                      for kind, suffix in T1_COMPACT.items()})
 LEAN_ARMS.update({name: LEAN_ARMS[base] for name, (base, _) in LEAN_COMPACT.items()})
 HOST_REFERENCE = {"v6-native": "v6", "v6-packet": "v6-native",
@@ -177,6 +178,15 @@ def check_lean(name, data, inputs):
         short = variant.endswith("-short")
         group = "short" if short else "qa2"
         turns, targets, updates = (2596, 34204, 325) if short else (8261, 379141, 1033)
+        if variant.endswith("-uniform"):
+            group = "uniform"
+            turns, targets, updates = 2596, 119714, 325
+            if (recipe.get("selection") != "uniform-without-replacement" or recipe.get("population") != 8261
+                    or recipe.get("short_overlap") != 815 or recipe.get("seed") != 181218
+                    or recipe.get("indices_sha256") != "13d963cc4e38d7406c0c1224e13d571676d81854ea36946cd7fb93df4e076d31"):
+                raise ValueError("Expected the fixed 325-update uniform sample")
+        elif "selection" in recipe:
+            raise ValueError("Unexpected sampled recipe")
         if (recipe.get("stream") != QA2 or recipe.get("targets") != targets
                 or recipe.get("turns") != turns or recipe.get("updates") != updates
                 or recipe.get("max_reply_including_eos") != (24 if short else None)
