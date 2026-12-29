@@ -656,6 +656,13 @@ def free_answers(model, tokenizer, rows, step, backend):
     return dict(step=step, panel=ARC32, context=128, batch=16, records=records, counts=counts)
 
 
+def needs_lookahead(step, stop, mix, branch):
+    # A terminal dose has no successor. Exhaustion at 12801 must not lose its save.
+    if step == stop and branch in DOSE_ARMS:
+        return False
+    return step < stop or stop == 16 or bool(mix and step < RECIPE["horizon"])
+
+
 def run(args):
     root, start, stop = args.root, args.resume, args.until
     if not 0 <= start < stop <= RECIPE["horizon"]:
@@ -811,7 +818,7 @@ def run(args):
                 signature = batch_digest(batch)
                 if step == start + 1 and expected and signature != expected:
                     raise RuntimeError("Restored batch differs from saved next batch")
-                lookahead = step < stop or stop == 16 or (mix and step < RECIPE["horizon"])
+                lookahead = needs_lookahead(step, stop, mix, args.branch)
                 if lookahead:
                     pending = pool.submit(stream.batch, step + 1)
                 net, inputs = prepare_batch(model, batch, "cuda", micro, backend)

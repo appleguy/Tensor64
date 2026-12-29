@@ -11,11 +11,12 @@ import torch
 from experiments.t1 import (HOLD, LAYER_RECIPE, LENGTH, RECIPE, ROWS, SEED, WIKI_ROWS, WIKI_EIGHT,
                             WikiReplacement, WikiDose, WIKI_EXTRA_START,
                             Stream, abnormal_loss, batch_digest, branch_recipe, check_release, continuation_recipe, grouped_balance,
-                            layer_balance, lr, train_step)
+                            layer_balance, lr, needs_lookahead, train_step)
 
 
 class ScheduleTest(unittest.TestCase):
     def test_dose_only_forks_the_wiki8_endpoint(self):
+        self.assertTrue(needs_lookahead(12288, 12288, "wiki8", "wiki8"))
         base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
         steady, _ = branch_recipe({"recipe": base}, "steady", 8192, 8704, True)
         wiki, _ = branch_recipe({"recipe": steady}, "wiki8", 10240, 10752, True)
@@ -26,6 +27,8 @@ class ScheduleTest(unittest.TestCase):
             self.assertEqual(child["parent_branch"], "wiki8")
             self.assertEqual(child["wiki_extra_start"], WIKI_EXTRA_START)
             self.assertEqual(lr(12800, arm), 8e-4)
+            self.assertTrue(needs_lookahead(12799, 12800, "wiki8", arm))
+            self.assertFalse(needs_lookahead(12800, 12800, "wiki8", arm))
             for prior, start, stop, fork in [(steady,12288,12800,True), (wiki,11776,12288,True),
                                              (wiki,12288,13312,True), (wiki,12288,12800,False)]:
                 with self.assertRaises(ValueError):
