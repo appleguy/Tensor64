@@ -14,7 +14,15 @@ ARROW = "44acbea3816c25c21610ca390fbe567dc3da48c8b5b91391224562636872474b"
 PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 # Data screened the pinned validation rows against both QA2 and Broad64.
 EXCLUDE = (74, 90, 93, 213, 223, 317, 324, 394, 416, 510, 529, 559)
-JOBS = {"haidass": (1135, 1210), "h12kv4": (1181, 1204)}
+JOBS = {"flux": {"haidass": (1135, 1210), "h12kv4": (1181, 1204)},
+        "wrx80": {"haidass": (1183, 1206), "h12kv4": (1182, 1205)}}
+
+
+def checked(path, expected):
+    blob = path.read_bytes()
+    if subprocess.check_output(["zhash", "-"], input=blob).decode().split()[0] != expected:
+        raise ValueError(path)
+    return blob
 
 
 def module(path, name):
@@ -37,7 +45,7 @@ def reader(native, tok):
 
 
 def panel(path, lm):
-    docs = Dataset.from_file(str(path))
+    docs = Dataset.from_buffer(checked(path, ARROW))
     if len(docs) != 570:
         raise ValueError("Expected the validation split")
     rows = []
@@ -88,27 +96,25 @@ def summarize(rows, scores, answers):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--arm", choices=JOBS, required=True)
+    p.add_argument("--host", choices=JOBS, default="flux")
+    p.add_argument("--arm", choices=JOBS["flux"], required=True)
     for k in ("arrow", "native", "tokenizer", "loader"):
         p.add_argument("--" + k, type=Path, required=True)
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--preflight", action="store_true")
     mode.add_argument("--output", type=Path)
     args = p.parse_args()
-    for path, pin in [(args.arrow, ARROW), (args.tokenizer, PYRA)]:
-        if subprocess.check_output(["zhash", path], text=True).split()[0] != pin:
-            raise ValueError(path)
     native = module(args.native, "native_lm_eval")
     loader = module(args.loader, "lean_arc_loader")
-    lm = reader(native, Tokenizer.from_file(str(args.tokenizer)))
+    lm = reader(native, Tokenizer.from_str(checked(args.tokenizer, PYRA).decode()))
     rows, requests = panel(args.arrow, lm)
     print("validation", len(rows), "requests", len(requests), "max IDs",
           max(len(a) + len(b) for _, a, b in requests), flush=True)
-    report = dict(arm=args.arm, split="ARC-Easy validation", arrow=ARROW, tokenizer=PYRA,
+    report = dict(host=args.host, arm=args.arm, split="ARC-Easy validation", arrow=ARROW, tokenizer=PYRA,
                   excluded=EXCLUDE, context=128, batch=16, arms={})
     if args.output:
         args.output.mkdir(exist_ok=False)
-    for label, job in zip(("parent", "reply"), JOBS[args.arm], strict=True):
+    for label, job in zip(("parent", "reply"), JOBS[args.host][args.arm], strict=True):
         device = "cpu" if args.preflight else "cuda:0"
         lm.model, identity = loader.load(job, device=device)
         lm._device = torch.device(device)
