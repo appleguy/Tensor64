@@ -34,7 +34,7 @@ DRIVER = r"""
 """
 
 
-def units():
+def units(adapt=hp.all_variant):
     hp.configure('all')
     harness = (build.HERE/'host_projection.inc').read_text().split('#ifdef CHECK_BOUNDARY')[0]
     harness = harness.replace('int main(void)', '#include <stdlib.h>\nint main(int argc,char **argv)')
@@ -43,14 +43,14 @@ def units():
     for unit in paths+[build.N64/'tinybrain_packed_kernels/packed_kernels.c']:
         src = build.source(unit)
         if unit.name == 'tinybrain.c':
-            src = (hp.all_variant(unit, src) + '\n' + build.source(build.CORE/'v8_staged_file.h')
+            src = (adapt(unit, src) + '\n' + build.source(build.CORE/'v8_staged_file.h')
                    + build.EXTRA['linked.inc'] + '\n' + harness + DRIVER)
         elif unit.name == 'packed_kernels.c':
-            src = hp.all_variant(unit, src) + hp.model()
+            src = adapt(unit, src) + hp.model()
         yield unit.stem+'.o', src
 
 
-def evaluate(prompts, out, *, trace_hook=None):
+def evaluate(prompts, out, *, trace_hook=None, adapt=hp.all_variant, extra_flags=(), work_root=WORK):
     flags = '-std=c11 -O2 -fno-fast-math -ffp-contract=off -DTB_V8 -DTB_CONTEXT=128 ' \
             '-DTB_PACKED_GATE -DTB_PACKED_EXECUTOR -DTB_PK_HOST_TEST -DTB_PK_ENABLE_Q8 -DALL_ROLES'
     # Keep the original sector protocol and two in-place images. Each prompt
@@ -81,14 +81,14 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
 """
     compile(code, '<panel>', 'exec')
     objs = []
-    work = WORK + ('-routes' if trace_hook else '')
+    work = work_root + ('-routes' if trace_hook else '')
     hp.flux('mkdir',work,directory='/mnt/d/t64')
     try:
-        for obj, src in units():
+        for obj, src in units(adapt):
             if trace_hook and obj == 'tinybrain.o':
                 src = trace_hook(src)
             objs.append(obj)
-            hp.flux('env','TMPDIR='+work,'gcc',*flags.split(),'-pipe','-x','c','-c','-','-o',obj,
+            hp.flux('env','TMPDIR='+work,'gcc',*flags.split(),*extra_flags,'-pipe','-x','c','-c','-','-o',obj,
                     data=src,directory=work)
         hp.flux('env','TMPDIR='+work,'gcc',*objs,'-lm','-o','panel',directory=work)
         return subprocess.run(['fleet-ssh','-C',work,'flux','nice','-n','10','env',
