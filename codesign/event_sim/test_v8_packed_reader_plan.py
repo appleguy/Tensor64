@@ -1,6 +1,6 @@
 import unittest
 
-from .v8_packed_reader_plan import export_gate_plan, join_observed_waits
+from .v8_packed_reader_plan import TSV_COLUMNS, export_gate_plan, join_observed_waits, parse_observed_tsv
 
 
 class PackedReaderPlanTest(unittest.TestCase):
@@ -50,6 +50,24 @@ class PackedReaderPlanTest(unittest.TestCase):
         self.assertEqual(waits["unresolved"], [dict(op_id=op_id, wait_for="sd", begin=30)])
         with self.assertRaisesRegex(ValueError, "unclosed"):
             join_observed_waits(plan, dict(receipt, complete=True, lost=0))
+
+    def test_tsv_joins_numeric_ids_and_preserves_equal_ticks(self):
+        plan = export_gate_plan(self.manifest, 1, self.positions)
+        op = plan["experts"][0]["requests"][0]["op_id"]
+        text = "\n".join((
+            "schema=tick-packed-events-v1\tsource=observed\torigin_count=90\thz=46875000"
+            "\tcapacity=2\temitted=2\tlost=0\tcomplete=1\tcoverage=pi",
+            "\t".join(TSV_COLUMNS),
+            "0\t5\tgate\t1\t1\t1\t1\t1\t0\twait_begin\tcpu\tpi\t0",
+            "1\t5\tgate\t1\t1\t1\t1\t1\t0\twait_end\tcpu\tpi\t0",
+        ))
+        waits = join_observed_waits(plan, parse_observed_tsv(text, {"1": op}))["observed_waits"]
+        self.assertEqual(waits["coverage"], "pi")
+        self.assertEqual(waits["intervals"], [dict(op_id=op, wait_for="pi", begin=5, end=5)])
+        with self.assertRaisesRegex(ValueError, "unknown packed TSV operation"):
+            parse_observed_tsv(text, {})
+        with self.assertRaisesRegex(ValueError, "row count"):
+            parse_observed_tsv(text.rsplit("\n", 1)[0], {"1": op})
 
 
 if __name__ == "__main__":

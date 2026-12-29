@@ -7,6 +7,11 @@ import sys
 
 from .v8_packed_schedule import index_manifest
 
+TSV_COLUMNS = (
+    "seq", "count", "phase", "layer", "op_id", "request_id", "packet_id", "lease_id",
+    "consumer_id", "event", "rail", "cause", "detail",
+)
+
 
 def export_gate_plan(manifest, layer, positions, *, position_major=False):
     """Bind one routed layer. Positions must come from an identified route receipt."""
@@ -61,6 +66,46 @@ def export_gate_plan(manifest, layer, positions, *, position_major=False):
                 observed_waits=None)
 
 
+def parse_observed_tsv(text, operation_ids):
+    """Normalize post-handback TSV and resolve the decision's numeric operation IDs."""
+    lines = iter(text.splitlines())
+    identity = [field.partition("=") for field in next(lines, "").split("\t")]
+    header = {key: value for key, _, value in identity}
+    if len(header) != len(identity) or any(not key or not sep for key, sep, _ in identity):
+        raise ValueError("invalid packed TSV header")
+    if (header.get("schema"), header.get("source")) != ("tick-packed-events-v1", "observed"):
+        raise ValueError("expected observed packed TSV")
+    if tuple(next(lines, "").split("\t")) != TSV_COLUMNS:
+        raise ValueError("invalid packed TSV columns")
+    for key in ("origin_count", "hz", "capacity", "emitted", "lost", "complete"):
+        header[key] = int(header[key])
+    if (header["hz"] <= 0 or header["complete"] not in (0, 1)
+            or not 0 <= header["emitted"] <= header["capacity"] or header["lost"] < 0):
+        raise ValueError("invalid packed TSV clock or coverage")
+
+    events = []
+    previous = 0
+    for seq, line in enumerate(lines):
+        fields = line.split("\t")
+        if len(fields) != len(TSV_COLUMNS):
+            raise ValueError("invalid packed TSV event")
+        row = dict(zip(TSV_COLUMNS, fields, strict=True))
+        for key in ("seq", "count", "layer", "request_id", "packet_id", "lease_id", "consumer_id", "detail"):
+            row[key] = int(row[key])
+        if row["seq"] != seq or row["count"] < previous:
+            raise ValueError("packed TSV sequence or clock runs backwards")
+        previous = row["count"]
+        operation = str(int(row["op_id"]))
+        if operation != "0" and operation not in operation_ids:
+            raise ValueError(f"unknown packed TSV operation {operation}")
+        row["op_id"] = None if operation == "0" else operation_ids[operation]
+        row["wait_for"] = row["cause"]
+        events.append(row)
+    if len(events) != header["emitted"]:
+        raise ValueError("packed TSV row count differs from emission count")
+    return dict(header, events=events)
+
+
 def join_observed_waits(plan, receipt):
     """Attach actual wait brackets. A missing or incomplete stamp is not zero wait."""
     if receipt["schema"] != "tick-packed-events-v1" or receipt["source"] != "observed":
@@ -89,7 +134,8 @@ def join_observed_waits(plan, receipt):
     if complete and pending:
         raise ValueError("unclosed wait in complete receipt")
     return dict(plan, observed_waits=dict(
-        hz=receipt["hz"], complete=complete, intervals=intervals,
+        hz=receipt["hz"], complete=complete, lost=receipt["lost"],
+        coverage=receipt.get("coverage"), intervals=intervals,
         unresolved=[dict(op_id=op, wait_for=rail, begin=count)
                     for (op, rail), count in pending.items()],
     ))
@@ -101,13 +147,17 @@ def main():
     parser.add_argument("routes", type=Path, help="Ordered {id, experts} rows from a route receipt")
     parser.add_argument("--layer", type=int, required=True)
     parser.add_argument("--position-major", action="store_true")
-    parser.add_argument("--receipt", type=Path, help="Observed event rows for this layer and gate plan")
+    parser.add_argument("--receipt", type=Path, help="Observed JSON or TSV for this layer and gate plan")
+    parser.add_argument("--operation-ids", type=Path, help="TSV numeric-to-plan operation ID mapping as JSON")
     args = parser.parse_args()
     manifest = json.load(sys.stdin) if args.manifest == "-" else json.loads(Path(args.manifest).read_text())
     plan = export_gate_plan(manifest, args.layer,
                             json.loads(args.routes.read_text()), position_major=args.position_major)
     if args.receipt:
-        plan = join_observed_waits(plan, json.loads(args.receipt.read_text()))
+        text = args.receipt.read_text()
+        receipt = (parse_observed_tsv(text, json.loads(args.operation_ids.read_text()))
+                   if args.operation_ids else json.loads(text))
+        plan = join_observed_waits(plan, receipt)
     print(json.dumps(plan, indent=2))
 
 
