@@ -60,6 +60,8 @@ def split(g,a):
 
 def metrics(g,access,*,cache=None,rows=None):
     # Direct-mapped, read/write allocate. Hit operations inspect physical tags.
+    # D_*_lines counts issued CACHE instructions, including tag misses.
+    # Prices may rank this work independently of writebacks and elapsed time.
     cache = {} if cache is None else cache
     traffic = []
     counts = Counter()
@@ -79,6 +81,7 @@ def metrics(g,access,*,cache=None,rows=None):
             traffic.append(a)
             continue
         if a.op=="index":
+            counts["D_index_lines"] += g.d_sets
             for key in list(cache):
                 if key[0]=="D":
                     evict(key,a,True)
@@ -86,7 +89,10 @@ def metrics(g,access,*,cache=None,rows=None):
         if a.op not in ("I","R","W","flush","invalidate","wb"):
             raise ValueError("unknown access")
         kind,width,sets = ("I",g.i_line,g.i_sets) if a.op=="I" else ("D",g.d_line,g.d_sets)
-        for tag in range(a.address//width,(a.address+a.size-1)//width+1):
+        tags = range(a.address//width,(a.address+a.size-1)//width+1)
+        if a.op in ("flush","invalidate","wb"):
+            counts["D_"+a.op+"_lines"] += len(tags)
+        for tag in tags:
             key = kind,tag%sets
             prev,dirty = cache.get(key,(None,False))
             if a.op in ("flush","invalidate","wb"):

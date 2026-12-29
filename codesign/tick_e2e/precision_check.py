@@ -12,6 +12,7 @@ def check(g,access,expected,*,final=None):
         if a.op in ("PI","SP"):
             traffic.append((a,a.op,a.address,a.size))
         elif a.op=="index":
+            totals["D_index_lines"] += g.d_sets
             for i in range(g.d_sets):
                 bins["D",i].append((None,a))
         else:
@@ -19,6 +20,8 @@ def check(g,access,expected,*,final=None):
             addr=a.address-a.address%w
             while addr<a.address+a.size:
                 bins[k,(addr//w)%n].append((addr,a))
+                if a.op in ("flush","invalidate","wb"):
+                    totals["D_"+a.op+"_lines"] += 1
                 addr+=w
     for (kind,slot),log in bins.items():
         live=None

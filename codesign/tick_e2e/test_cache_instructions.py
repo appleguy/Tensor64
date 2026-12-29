@@ -1,0 +1,47 @@
+"""Check the distinction between issuing CACHE and actually moving a dirty line."""
+import unittest
+
+from . import joint_precision as jp
+from .precision_check import check
+
+
+class CacheInstructions(unittest.TestCase):
+    geometry = jp.Geometry(0, 2, 1 << 20, 2048, 32, 512, 16, 512)
+
+    def score(self, tape):
+        result = jp.metrics(self.geometry, tape)
+        check(self.geometry, tape, result)
+        return result
+
+    def test_cold_tags_and_dirty_eviction(self):
+        tape = (jp.Access(0, 1, "flush", 15, 2),
+                jp.Access(1, 2, "W", 0, 1),
+                jp.Access(2, 3, "wb", 0, 1),
+                jp.Access(3, 4, "invalidate", 0, 1),
+                jp.Access(4, 5, "index", 0, 1))
+        result = self.score(tape)
+        self.assertEqual([result[f"D_{op}_lines"] for op in
+                          ("flush", "wb", "invalidate", "index")], [2, 1, 1, 512])
+        self.assertEqual((result["writeback"], result["dirty_end"]), (1, 0))
+        with self.assertRaises(ValueError):
+            check(self.geometry, tape, dict(result, D_flush_lines=1))
+
+    def test_select_complete_layout_on_line_cost(self):
+        # The same DMA payload straddles two lines only at the first offset.
+        rows = []
+        for base in (8, 16):
+            costs = self.score((jp.Access(0, 1, "flush", base, 16),
+                                jp.Access(1, 6, "PI", base, 16),
+                                jp.Access(6, 7, "invalidate", base, 16)))
+            rows.append(dict(windows=((base, base + 16),), early=False,
+                             wall=7, metrics=costs))
+        self.assertEqual(jp.choose(rows, {"wall": 1}, 1)[0], 0)
+        prices = dict(wall=1, D_flush_lines=1, D_invalidate_lines=1)
+        self.assertEqual(jp.choose(rows, prices, 1)[0], 1)
+        self.assertEqual(rows[1]["delta"], -2)
+        # With a measured incumbent, sensitivity alone cannot change the winner.
+        self.assertEqual(jp.choose(rows, prices, 1, incumbent=0)[0], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
