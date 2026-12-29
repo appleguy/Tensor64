@@ -12,6 +12,8 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "packed-expert": "0c5abb92e4be5dde1efdc4cd996dad8a68f15da8ddd7b4080ae40a4205bdfb3f",
+    "packed-expert-half": "b9dab0c4ab5f03da12dc2d146eaaf550c714d29700befaa2528c2a988f8602fc",
     "packed-prepare": "7f2071153a85eb5dfc2db9e673f601a3d0125fb3f4be9f0d4df54f4eae8d9b43",
     "packed-rate": "26c223ac941f76f54336ae63f68db2914d848d3b5e7b864dbbfbcc84d7857984",
     "packed-attention-timed": "6e58794f4a740a046d6fd1acf57fc4e9c35c5f6251e3a5f8f1b06c5d5b9719f7",
@@ -66,9 +68,15 @@ def account(run):
     bands = run["bands"]
     parts = dict(cache=0, launch=0, poll=0, ack=0, project=0, release=0,
                  drain=run["end"]-run["drain"])
+    cpu = run.get("cpu")
+    if cpu:
+        parts.update(gate_prep=cpu["ready"]-cpu["begin"], gather_swiglu=cpu["done"]-cpu["act"],
+                     down_prep=cpu["down"]-cpu["done"])
     waits = []
     for i, b in enumerate(bands):
         ready = bands[i-1]["release"] if i and run["pipe"] else b["first"]
+        if cpu and run["pipe"] and i in (0,16):
+            ready = cpu["ready"] if not i else cpu["down"]
         parts["cache"] += b["issue"]-b["prep"]
         parts["launch"] += b["first"]-b["issue"]
         parts["poll"] += b["idle"]-ready
@@ -129,19 +137,52 @@ def cache():
     return dict(captures={"cache": c}, hz=HZ, arms=arms, metrics=metrics)
 
 
+def expert_events(arm, run):
+    bands, waits = run["bands"], arm["waits"]
+    # Order is gate8, up8, down12, next gate0. First down has no
+    # intermediate sample during SwiGLU. Retain that uncertainty alone.
+    groups = dict(gate=(0,8), up=(8,16), down=(16,28), next_gate=(28,29),
+                  down_first=(16,17), down_rest=(17,28))
+    stats = {}
+    for name, (start,stop) in groups.items():
+        block, service = bands[start:stop], waits[start:stop]
+        stats[name] = dict(valid=sum(b["n"] for b in block),
+                           project=sum(b["leave"]-b["enter"] for b in block),
+                           exposed=sum(w["blocked"] for w in service),
+                           lower=sum(w["busy_lower"] for w in service),
+                           upper=sum(w["issue_to_idle"] for w in service),
+                           uncertain=sum(w["unresolved"] for w in service),
+                           busy_at_poll=sum(w["busy_after_release"]>0 for w in service))
+    stats["other_28"] = {k:sum(stats[name][k] for name in ("gate","up","down_rest","next_gate"))
+                         for k in stats["gate"]}
+    arm["stages"] = stats
+    arm["gaps"] = [b["issue"]-a["join"] for a,b in zip(bands,bands[1:])]
+    arm["join_gaps"] = sum(arm["gaps"])
+    arm["consumer"] = sum(arm["foreground"][k] for k in
+                          ("gate_prep","gather_swiglu","down_prep","project","release","drain"))
+    if (min(arm["gaps"]) < 0 or
+            sum(w["blocked"] for w in waits) != arm["foreground"]["poll"] or
+            stats["other_28"]["upper"]+stats["down_first"]["upper"] != arm["issue_upper"]):
+        raise ValueError("expert PI timeline")
+
+
 def control(name="control"):
     c = capture("packed-"+name)
-    base, change = ("control", "pwd4") if name=="rate" else ("boot", "control")
+    expert = name in ("expert","expert-half")
+    base, change = ("boot", "control") if name=="control" else ("control", "pwd4")
     runs = c["result"]["runs"]
     arms = []
     for run in runs:
         a = account(run)
+        if expert:
+            expert_events(a, run)
         w = run["window"]
         a.update(arm=w["arm"], restore=w["restore"], paid=w["total"],
                  window_other=w["total"]-w["arm"]-w["restore"]-a["wall"])
         arms.append(a)
     groups = {base+"_serial":(0, 7), base+"_pipe":(1, 6), change+"_pipe":(2, 5), change+"_serial":(3, 4)}
-    metrics = dict(bytes_per_arm=504000, rows_per_arm=800)
+    size = sum(b["n"] for b in runs[0]["bands"])
+    metrics = dict(bytes_per_arm=size, rows_per_arm=1856 if expert else 800)
     for group, ids in groups.items():
         for key in ("arm", "restore", "paid", "window_other", "wall", "fill", "follow_poll",
                     "busy_lower", "issue_upper", "post_project_busy"):
@@ -149,7 +190,17 @@ def control(name="control"):
         for key in arms[0]["foreground"]:
             metrics[group+"_"+key] = mean(arms[i]["foreground"][key] for i in ids)
         for field in ("paid", "busy_lower", "issue_upper"):
-            metrics[group+"_"+field+"_MBps"] = 504000*HZ/1e6/metrics[group+"_"+field]
+            metrics[group+"_"+field+"_MBps"] = size*HZ/1e6/metrics[group+"_"+field]
+        if expert:
+            for key in ("consumer","join_gaps"):
+                metrics[group+"_"+key] = mean(arms[i][key] for i in ids)
+            for stage, values in arms[0]["stages"].items():
+                prefix = group+"_"+stage+"_"
+                for key in values:
+                    metrics[prefix+key] = mean(arms[i]["stages"][stage][key] for i in ids)
+                if stage=="other_28":
+                    for key in ("lower","upper"):
+                        metrics[prefix+key+"_MBps"] = values["valid"]*HZ/1e6/metrics[prefix+key]
     for label, a, b in (("serial_profile", base+"_serial", change+"_serial"),
                         ("pipe_profile", base+"_pipe", change+"_pipe"),
                         (base+"_overlap", base+"_serial", base+"_pipe"),
@@ -158,7 +209,11 @@ def control(name="control"):
             metrics[label+"_saved_"+key] = metrics[a+"_"+key]-metrics[b+"_"+key]
         for i, j in zip(groups[a], groups[b], strict=True):
             metrics[f"saved_paid_{i}_{j}"] = arms[i]["paid"]-arms[j]["paid"]
-    return dict(captures={name: c}, hz=HZ, arms=arms, metrics=metrics)
+    result = dict(captures={name: c}, hz=HZ, arms=arms, metrics=metrics)
+    if expert:
+        result["unknown"] = ["PI completion within observation intervals, especially first down",
+                             "SP vector, DMA and CPU wait split inside projection", "RDRAM stalls and idle"]
+    return result
 
 
 def waits():
@@ -332,7 +387,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control,
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
-                "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True)}
+                "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True),
+                "expert": lambda: control("expert"), "expert-half": lambda: control("expert-half")}
     parser.add_argument("which", choices=handlers)
     args = parser.parse_args()
     print(json.dumps(handlers[args.which](), indent=2))

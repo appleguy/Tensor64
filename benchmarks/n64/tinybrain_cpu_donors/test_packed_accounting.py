@@ -21,6 +21,27 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_expert_first_down_observation_gap(self):
+        bands = []
+        for i in range(29):
+            t = i*100
+            bands.append(dict(n=28416, prep=t, issue=t+3, post=t+4, first=t+5,
+                              last=t+85, idle=t+90, join=t+92, enter=t+106,
+                              leave=t+118, release=t+120))
+        # PI returns while the CPU may be preparing down. Only the initial
+        # busy observation and a late idle observation are available.
+        bands[16]["last"] = 1604
+        run = dict(bands=bands, pipe=1, drain=2921, end=2925,
+                   cpu=dict(begin=6,ready=70,act=1621,done=1670,down=1688))
+        arm = score.account(run)
+        score.expert_events(arm,run)
+        self.assertEqual(arm["waits"][0]["blocked"],20)
+        down = arm["stages"]["down_first"]
+        self.assertEqual((down["exposed"],down["lower"],down["upper"]),(2,0,87))
+        self.assertEqual(arm["stages"]["other_28"]["lower"],28*81)
+        self.assertEqual(arm["foreground"]["gather_swiglu"],49)
+        self.assertEqual(sum(arm["foreground"].values()),2925)
+
     def test_attention_softmax_nested_and_dma_geometry(self):
         runs = [dict(n=n, rsp=rsp, append=11, attend=100-30*rsp, sm=50,
                      drain=2, total=113-30*rsp, peak=0, diff=0)
