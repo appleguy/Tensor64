@@ -10,6 +10,38 @@ from resident_frequency_build import edit
 
 ARMS = {"control":("TBDP","control"), "early":("TBDE","early")}
 CACHE = {"range":("TBDK",1), "index":("TBDX",2), "whole":("TBZI",3), "scale":("TBZT",4)}
+STRIP_CACHE = {"whole":"TB4I","scale":"TB4T"}
+
+
+def strip_unit(unit, data, arm):
+    """Use the production strip without TB4S's full-packet QCHECK reads."""
+    from joint_strip_build import BIN, donor
+    if unit.name=="embed.S":
+        return data+'\n#define TB_PK_Q4S_BIN "'+BIN+'"\n'+donor("q4_strip_embed.S")
+    if unit.name=="packed_kernels.c":
+        header=edit(donor("q4_strip.h"),'#include "packed_kernels.h"','')
+        code=edit(donor("q4_strip.c"),'#include "packed_kernels.c"',data)
+        return edit(code,'#include "q4_strip.h"',header)
+    if unit.name!="native.c":
+        return data
+    tag,previous=STRIP_CACHE[arm],CACHE[arm][0]
+    data=data.replace(previous,tag).replace(previous.lower()+"29",tag.lower()+"29")
+    data=edit(data,"tinybrain_down_cache_"+arm,"tinybrain_strip_cache_"+arm)
+    # Preserve both paths through the reader's operator and handback wrapper.
+    data=edit(data,"bool __wrap_tb_pk_project(","""extern bool tb_pk_project_q4_strip(
+    struct tb_pk_sp *,const struct tb_pk_input *,const void *,size_t,unsigned,float *);
+static bool strip_cache_project(struct tb_pk_sp *sp,const struct tb_pk_input *input,
+                                const void *packet,size_t bytes,unsigned rows,float *out)
+{
+    if (input && input->format==TB_PK_Q4)
+        return tb_pk_project_q4_strip(sp,input,packet,bytes,rows,out);
+    return __real_tb_pk_project(sp,input,packet,bytes,rows,out);
+}
+bool __wrap_tb_pk_project(""")
+    for prefix in ("return ","!"):
+        call="__real_tb_pk_project(sp,input,data,bytes,rows,out)"
+        data=edit(data,prefix+call,prefix+call.replace("__real_tb_pk_project","strip_cache_project"))
+    return data
 
 
 def timed_cache(data, arm):
@@ -91,10 +123,19 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     guest.options(parser)
     parser.add_argument("--down-cache",choices=CACHE)
+    parser.add_argument("--strip-score",type=Path,
+                        help="use the measured strip winner with whole or scale maintenance")
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
     if args.down_cache and args.pages_arm!="early":
         parser.error("cache comparison requires early down")
+    if args.strip_score:
+        from strip_packing import build_arm
+        from joint_strip_build import BIN,DIGEST
+        if args.down_cache not in STRIP_CACHE or build_arm(args.strip_score)!="strip":
+            parser.error("strip cache comparison requires whole/scale and a matched strip win")
+        if guest.build.remote("zhash",BIN,directory="/Volumes/NVM",capture=True).split()[0]!=DIGEST:
+            raise ValueError("unexpected strip image")
     if (args.output.parent!=Path(guest.head.down.ahead.BASE) or args.head_grants!=2
             or not args.placement or args.attention_arm!="early" or not args.timed_pages
             or not args.pages_arm or args.model_bounds):
@@ -107,15 +148,16 @@ def main():
 
     def adapt(unit,data):
         data=attention.apply(unit,guest.variant(unit,data,**cfg),att,"early")
-        if unit.name!="native.c":
-            return data
-        data=native(pages.apply(unit,data,acts,controller,shape,"early"),args.pages_arm,shape)
-        return timed_cache(data,args.down_cache) if args.down_cache else data
+        if unit.name=="native.c":
+            data=native(pages.apply(unit,data,acts,controller,shape,"early"),args.pages_arm,shape)
+            if args.down_cache:
+                data=timed_cache(data,args.down_cache)
+        return strip_unit(unit,data,args.down_cache) if args.strip_score else data
 
     b=guest.build
     b.NAME,b.MAC="tinybrain_down_pages_"+args.pages_arm,str(args.output)
     if args.down_cache:
-        b.NAME="tinybrain_down_cache_"+args.down_cache
+        b.NAME=("tinybrain_strip_cache_" if args.strip_score else "tinybrain_down_cache_")+args.down_cache
     b.build(mixed=True,adapt=adapt)
     nm=b.remote("cat",f"build/{b.NAME}.nm",directory=args.output,capture=True)
     print("down page landings", attention.verify_link(nm,args.attention_witness))

@@ -30,8 +30,8 @@ def prior(p, slot):
     return (25, 16*n+168*factor-12, 12*(n-half)-6, 12*half-6, 24*factor, 154*factor-1, 0)
 
 
-def validate(lines, *, physical=True, scale):
-    tag = "TBZT" if scale else "TBZI"
+def validate(lines, *, physical=True, scale, strip=False):
+    tag = ("TB4T" if scale else "TB4I") if strip else ("TBZT" if scale else "TBZI")
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [r.strip() for r in lines if r.startswith("TB") and r[4:5] == ","]

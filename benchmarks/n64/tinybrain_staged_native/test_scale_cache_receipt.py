@@ -44,6 +44,15 @@ class TestScaleCache(unittest.TestCase):
                     self.assertEqual(ops < 512*p["direct_calls"], scale)
                 with self.assertRaises(ValueError):
                     validate(raw,scale=not scale)
+                old,new=("TBZT","TB4T") if scale else ("TBZI","TB4I")
+                strip=raw.replace(old+",",new+",").replace(old.lower()+"29",new.lower()+"29")
+                measured=validate(strip,scale=scale,strip=True)
+                self.assertEqual(measured["phases"],out["phases"])
+                for receipt,arm,kind in ((strip,scale,False),(raw,scale,True),
+                                         (strip,not scale,True),
+                                         (strip.replace(new.lower()+"29",old.lower()+"29"),scale,True)):
+                    with self.assertRaises(ValueError):
+                        validate(receipt,scale=arm,strip=kind)
 
     def test_changes(self):
         raw = sample(scale=True)
