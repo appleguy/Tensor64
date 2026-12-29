@@ -24,6 +24,8 @@ TOKEN_VO_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-voctl"
 TOKEN_VO_FIXTURE = "tinybrain-joint-whole-v6-token-vo"
 TOKEN_BANK_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-bankctl"
 TOKEN_BANK_FIXTURE = "tinybrain-joint-whole-v6-token-bank"
+TOKEN_FOUR_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-fourctl"
+TOKEN_FOUR_FIXTURE = "tinybrain-joint-whole-v6-token-four"
 TOKEN_ROMS = {
     TOKEN_CONTROL_FIXTURE: "a2948418beebaffc2e9f8fb928139bd453f348b6bda9c5e8b8ab30b341fb4a52",
     TOKEN_REBIND_FIXTURE: "dddedd5a998f28b71ac6a0ff8b510c026f25590c9ab8bacc5f60e2441e03d308",
@@ -33,6 +35,8 @@ TOKEN_ROMS = {
     TOKEN_VO_FIXTURE: "178551ede3a82498e5b41db61144f82b30ad1a5cbafad4d3a770f21369d9230d",
     TOKEN_BANK_CONTROL_FIXTURE: "c4e0bbef14fc575eeec403da10749537492fdfa8c958ad1a5a047c29d14edd58",
     TOKEN_BANK_FIXTURE: "caead4a581541464944e8706ae479487e5515244fe8370bd818ec4066d690380",
+    TOKEN_FOUR_CONTROL_FIXTURE: "dba1179e6d9d6263b706bc06ff187f72a7aa45345a1bcbf242963705946aed2e",
+    TOKEN_FOUR_FIXTURE: "f12434d246154f128848fb312aa44237c61047c05e89f6874c14f11a956bb39f",
 }
 # Count the early PI ordinals in each sealed bypass template. These
 # templates are reused in prefill and decode, with different live fanout.
@@ -251,7 +255,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
                     else True)
         if fixture in (TOKEN_MATRIX_FIXTURE, TOKEN_VO_CONTROL_FIXTURE):
             attention_handoffs = TOKEN_MATRIX_HANDOFFS
-        elif fixture in (TOKEN_VO_FIXTURE, TOKEN_BANK_CONTROL_FIXTURE, TOKEN_BANK_FIXTURE):
+        elif fixture in (TOKEN_VO_FIXTURE, TOKEN_BANK_CONTROL_FIXTURE, TOKEN_BANK_FIXTURE,
+                         TOKEN_FOUR_CONTROL_FIXTURE, TOKEN_FOUR_FIXTURE):
             attention_handoffs = TOKEN_VO_HANDOFFS
         offset = 0x300
     elif fixture in IMEM_ROMS or rom_zhash in IMEM_ROMS.values():
