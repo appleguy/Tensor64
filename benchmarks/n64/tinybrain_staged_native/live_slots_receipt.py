@@ -15,17 +15,19 @@ QUOTAS = (3, 3, 3, 3, 2, 2, 3, 2, 2, 3, 3, 3)
 FIELDS = ("fills", "hits", "bypass", "fill_bytes", "hit_bytes", "bypass_bytes")
 EXP = re.compile(r"TBLS,EXP,i=([0-4])" + "".join(f",{key}=([0-9]+)" for key in FIELDS))
 WAVE = re.compile(
-    r"TBLS,WAVE,i=([1-4]),l=([0-9]+),q=([0-4]),prior=([0-9a-o]{4}),"
-    r"next=([0-9a-o]{4}),fan=([0-9a-n]{24})")
+    r"TBLS,WAVE,i=([1-4]),l=([0-9]+),q=([0-9]|1[0-9]|2[0-4]),prior=([0-9a-o]{4,24}),"
+    r"next=([0-9a-o]{4,24}),fan=([0-9a-n]{24})")
 
 
-def decode_wave(line, phase, layer, prior, *, fixed=False):
+def decode_wave(line, phase, layer, prior, *, fixed=False, quotas=QUOTAS):
     m = WAVE.fullmatch(line)
     if not m or (int(m[1]), int(m[2])) != (phase, layer):
         raise ValueError("expert slots: malformed or out-of-order WAVE")
     q = int(m[3])
     old, new, fan = ([int(c, 36) for c in field] for field in m.groups()[3:])
-    if old != prior or q != QUOTAS[layer] or new[q:] != [EMPTY]*(4-q):
+    width = max(4, max(quotas))
+    if (old != prior or len(old) != width or q != quotas[layer]
+            or len(new) != width or new[q:] != [EMPTY]*(width-q)):
         raise ValueError("expert slots: stale carry, slot count or padding")
     positions = 23 if phase == 1 and layer < 11 else 1
     if max(fan) > positions or sum(fan) != positions * 4:
@@ -79,7 +81,12 @@ def validate(lines, *, physical=True):
     return validate_slots(lines, physical=physical, fixed=False)
 
 
-def validate_slots(lines, *, physical, fixed):
+def validate_slots(lines, *, physical, fixed, quotas=QUOTAS):
+    # The placement decoder supplies independently checked rank counts.
+    # Legacy TBLS and TBLF retain their original layout.
+    if len(quotas) != LAYERS or any(q < 0 or q > EMPTY for q in quotas):
+        raise ValueError("expert slots: invalid quota vector")
+    width = max(4, max(quotas))
     tag, build = ("TBLF", "tblf28") if fixed else ("TBLS", "tbls28")
     if isinstance(lines, str):
         lines = lines.splitlines()
@@ -116,8 +123,8 @@ def validate_slots(lines, *, physical, fixed):
         current = []
         if i:
             for layer in range(LAYERS):
-                prior = waves[-LAYERS]["next"] if i > 1 else [EMPTY]*4
-                w = decode_wave(rows[first + len(waves)], i, layer, prior, fixed=fixed)
+                prior = waves[-LAYERS]["next"] if i > 1 else [EMPTY]*width
+                w = decode_wave(rows[first + len(waves)], i, layer, prior, fixed=fixed, quotas=quotas)
                 current.append(w)
                 waves.append(w)
         _reconcile(p, x, current)
