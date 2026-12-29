@@ -1,4 +1,4 @@
-"""Evaluate only the fixed 1134 prefix on the two frozen Flux QA2 children."""
+"""Evaluate only the fixed 1134 prefix on frozen Flux QA2 children or their unadapted parents."""
 import argparse
 import json
 from pathlib import Path
@@ -13,6 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("loader", "tokenizer", "prompts", "example", "base-eval"):
         parser.add_argument("--" + key, type=Path, required=True)
+    parser.add_argument("--parents", action="store_true")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--preflight", action="store_true")
     mode.add_argument("--output", type=Path)
@@ -29,23 +30,31 @@ def main():
     prefix = tok.encode(demo.PREFIX, add_special_tokens=False).ids
     if args.output:
         args.output.mkdir(exist_ok=False)
-    for job, arm in ((1210, "haidass"), (1204, "h12kv4")):
+    jobs = (1135, 1181) if args.parents else (1210, 1204)
+    for job, arm in zip(jobs, ("haidass", "h12kv4"), strict=True):
         net, identity = loader.load(job, device="cpu" if args.preflight else "cuda:0")
         root = Path(identity["path"]).parent
-        control = json.loads((root / "broad64.json").read_bytes())
+        original = root / "broad64.json"
+        if args.parents:
+            original = root / "broad64-endpoint" / ("off.json" if job == 1135 else "h12kv4.json")
+        control = json.loads(original.read_bytes())
         checkpoint = control["checkpoint"]
-        for key in ("path", "parent_result", "reply_updates", "seed", "step", "train", "held"):
+        extra = () if args.parents else ("parent_result", "reply_updates")
+        for key in ("path", "seed", "step", "train", "held", *extra):
             if identity[key] != checkpoint[key]:
                 raise ValueError(f"Different control {key} for {job}")
         if len(plain) != 64 or plain != {r["id"]: r["prompt_ids"] for r in control["records"]}:
             raise ValueError("Plain input mismatch")
-        if control["adaptation"]["updates"] != 1033 or control["context"] != 128:
+        if (control["context"] != 128 or
+                control.get("adaptation", {}).get("updates") != (None if args.parents else 1033)):
             raise ValueError("Unexpected control recipe")
         print(job, arm, len(prompts), len(prefix), max(map(len, prompts.values())), flush=True)
         if args.output:
             start = time.monotonic()
             records = scorer.score(torch, base, net, tok, prompts, False, "cuda:0")
-            report = dict(control, diagnostic="lean.qa2.example", prefix=demo.PREFIX,
+            control.pop("load_seconds", None)
+            diagnostic = "lean.parent.example" if args.parents else "lean.qa2.example"
+            report = dict(control, diagnostic=diagnostic, prefix=demo.PREFIX,
                           prefix_ids=prefix, source_job=job, decode_seconds=time.monotonic() - start,
                           generated=len(records), records=records)
             (args.output / (arm + ".json")).write_text(json.dumps(report) + "\n")
