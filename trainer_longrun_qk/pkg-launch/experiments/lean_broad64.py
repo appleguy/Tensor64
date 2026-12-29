@@ -17,6 +17,12 @@ REFERENCE = "c1207bff51354cdc78e698527ad0fc6d51249f95d0c791815f9fd47c57e71093"
 HELD = "2e8cfaf7ea49edbed53fbd189ee7651999b1cbf70807834bca1867f04332f3d2"
 STEP = 4096
 SEEDS = {"flux": 181218, "wrx80": 181219}
+CONTINUATION = "d580cafb1c3ed8a51e7fe8280b7e1e71c002b4f39609c0722314897d845cd071"
+PARENTS = {
+    ("wrx80", "haidass"): "609a63e49a474d9b7c9c882f09f37adc72dc7062edc019e85448a69a9440bc03",
+    ("wrx80", "h12kv4"): "ea62d87fa9570684c3f30cd73ecb1d0d4759258520c06b35393e61e629b6e4c8",
+    ("flux", "h12kv4"): "609444171ea7c78aa9b29712f0bafea113e7cf94d1361fd6107f6df4fe3c7920",
+}
 
 
 def scorer_module(path):
@@ -55,27 +61,56 @@ def paired_identity(scorer, baseline, candidate, configs, host, *, grouped_only=
     return identities
 
 
-def pair_layouts(ref, host, layout):
+def continuation_identity(state, cfg, host, layout, report, reference):
+    if (state["step"] != 16384 or report[layout][-1]["step"] != 16384
+            or report["parent_result"] != PARENTS[host, layout]
+            or report["reference_result"] != CONTINUATION):
+        raise ValueError("Expected the completed matched 16384 lean continuation")
+    identity = state["identity"]
+    if (identity != dict(report["common"], config=report["configs"][layout])
+            or identity["config"] != asdict(cfg) or identity["host"] != host
+            or identity["seed"] != SEEDS[host] or identity["pkm"] is not False
+            or identity["phrases"] is not False or identity["reference_sha"] != REFERENCE
+            or identity["reference_job"] != 1131):
+        raise ValueError("Unexpected lean continuation identity")
+    fields = ("train", "held", "cursor_after_4096", "cursor_after_16384", "optimizer",
+              "stream_revision", "model_sha", "pilot_sha", "steps_per_batch", "rows",
+              "micro", "train_length", "precision", "balance")
+    if len(identity["train"]) != 128 or any(identity[k] != reference[k] for k in fields):
+        raise ValueError("Continuation does not match the 1135 training stream and recipe")
+    return identity
+
+
+def pair_layouts(ref, host, layout, step=STEP):
     configs = {"haidass": ref.Config.haidass(), "v6": ref.Config.v6(),
                "h8kv4": ref.Config.haidass(q_heads=8, kv_heads=4),
                "h12kv4": ref.Config.haidass(q_heads=12, kv_heads=4)}
     control = "v6" if (host, layout) == ("wrx80", "h12kv4") else "haidass"
-    labels = ("h12kv4", "h8kv4") if layout == "grouped" else (control, layout)
+    labels = (layout,) if step == 16384 else (
+        ("h12kv4", "h8kv4") if layout == "grouped" else (control, layout))
     return labels, tuple(configs[label] for label in labels)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for key in ("scorer", "base-eval", "model", "tokenizer", "prompts", "baseline", "candidate"):
+    for key in ("scorer", "base-eval", "model", "tokenizer", "prompts", "candidate"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--layout", choices=("v6", "h8kv4", "h12kv4", "grouped"), default="v6",
+    parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--reference", type=Path, help="Pinned 1135 result.json for step 16384")
+    parser.add_argument("--step", type=int, choices=(STEP, 16384), default=STEP)
+    parser.add_argument("--layout", choices=("v6", "h8kv4", "h12kv4", "grouped", "haidass"), default="v6",
                         help="Grouped-only Flux expects h12kv4 as baseline and h8kv4 as candidate")
     parser.add_argument("--host", choices=SEEDS, default="flux")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
-    if args.host == "wrx80" and args.layout in ("v6", "grouped"):
-        parser.error("WRX compares h12kv4 against V6 or h8kv4 against Haidass")
+    endpoint = args.step == 16384
+    if endpoint:
+        if (args.host, args.layout) not in PARENTS or args.baseline is not None or args.reference is None:
+            parser.error("Select one supported 16384 endpoint and its --reference")
+    elif (args.baseline is None or args.reference is not None or args.layout == "haidass"
+          or args.host == "wrx80" and args.layout in ("v6", "grouped")):
+        parser.error("Use a supported 4096 layout with --baseline")
     if not args.preflight and (args.output is None or args.output.exists()):
         parser.error("Scoring requires a new --output directory")
 
@@ -86,10 +121,15 @@ def main():
     if tok.get_vocab_size() != 16384 or tok.token_to_id("<|endoftext|>") != 1:
         raise ValueError("Invalid Pyra tokenizer")
     prompts = base.render(args.prompts.read_bytes(), tok)
-    labels, configs = pair_layouts(ref, args.host, args.layout)
-    checkpoints = (args.baseline, args.candidate)
+    labels, configs = pair_layouts(ref, args.host, args.layout, args.step)
+    checkpoints = (args.candidate,) if endpoint else (args.baseline, args.candidate)
     states = [torch.load(p, map_location="cpu", weights_only=True, mmap=True) for p in checkpoints]
-    identities = paired_identity(scorer, *states, configs, args.host, grouped_only=args.layout == "grouped")
+    if endpoint:
+        reference = json.loads(base.checked(args.reference.read_bytes(), CONTINUATION))["common"]
+        report = json.loads(args.candidate.with_name("result.json").read_bytes())
+        identities = [continuation_identity(states[0], configs[0], args.host, args.layout, report, reference)]
+    else:
+        identities = paired_identity(scorer, *states, configs, args.host, grouped_only=args.layout == "grouped")
     if args.preflight:
         counts = {}
         for label, cfg, state in zip(labels, configs, states, strict=True):
@@ -99,7 +139,8 @@ def main():
             net.head.weight = net.embed.weight
             counts[label] = sum(p.numel() for p in net.parameters())
         print(json.dumps(dict(rows=len(prompts), max_prompt=max(map(len, prompts.values())),
-                              context=base.CONTEXT, step=STEP, matched_batches=32, parameters=counts)))
+                              context=base.CONTEXT, step=args.step,
+                              matched_batches=len(identities[0]["train"]), parameters=counts)))
         return
 
     args.output.mkdir()
@@ -114,7 +155,7 @@ def main():
         load_seconds = time.monotonic() - started
         started = time.monotonic()
         records = scorer.score(torch, base, net, tok, prompts, False, device)
-        envelope = dict(checkpoint=dict(identity, step=STEP, path=str(checkpoint), arm=label),
+        envelope = dict(checkpoint=dict(identity, step=args.step, path=str(checkpoint), arm=label),
                         panel_sha256=base.PROMPTS, tokenizer_sha256=base.PYRA, precision="bf16",
                         generated=len(records), context=base.CONTEXT,
                         policy="greedy-eos-or-lf-after-content", records=records,
