@@ -1,14 +1,14 @@
 """Build the current TinyBrain N64 sources on mac.local without staging them.
 
-Run with python3 -B build_stream.py for the Makefile default, or name
-tinybrain.z64 explicitly for the historical Q8 control. Only build products
-live on the Mac. No model, emulator, storage device or console is involved.
+The default links the mixed v6 planner bundle. Name tinybrain_v8.z64
+or tinybrain.z64 explicitly for the stock controls. No console operations.
 """
 import argparse
 from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
 
 from active_experts import source
 
@@ -36,6 +36,8 @@ def remote(*args, directory=OUT, data=None, capture=False):
 
 
 def build_plan(target):
+    if not target:
+        raise ValueError("the stock SDK builder needs an explicit ROM target")
     rules = Path(__file__).with_name("Makefile").read_text()
     # Quoted headers are already expanded by source(). Declare the absent
     # prerequisites to make, so every object retains its real source name.
@@ -45,8 +47,7 @@ def build_plan(target):
     make = [*env, "bash", "-ec",
             'gmake -f <(printf "%s\\n" "$1") SOURCE_DIR=. CORE_DIR=. "${@:2}"',
             "stream", rules]
-    if target:
-        make.append(target)
+    make.append(target)
 
     # Ask make for the complete commands, including the flags inherited from
     # the ROM target. Only change the input transport and emit stack reports.
@@ -72,8 +73,25 @@ def build_plan(target):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", nargs="?", choices=("tinybrain_v8.z64", "tinybrain.z64"))
-    target = parser.parse_args().target
+    parser.add_argument("target", nargs="?", default="planned",
+                        choices=("planned", "tinybrain_v8.z64", "tinybrain.z64"))
+    parser.add_argument("--bundle", type=Path, help="planner bundle (defaults to T64_PLAN)")
+    parser.add_argument("--output", type=Path, help="fresh SDK directory for the planned build")
+    parser.add_argument("--check", action="store_true", help="check the selected planner inputs offline")
+    args = parser.parse_args()
+    target = args.target
+    if target == "planned":
+        entry = Path(__file__).resolve().parents[1] / "tinybrain_staged_native/planner_build.py"
+        command = [sys.executable, "-B", str(entry)]
+        if args.bundle:
+            command.extend(["--bundle", str(args.bundle)])
+        if args.output:
+            command.extend(["--output", str(args.output)])
+        if args.check:
+            command.append("--check")
+        return subprocess.call(command)
+    if args.bundle or args.output or args.check:
+        parser.error("planner options require the planned target")
     remote("mkdir", "-p", str(OUT / "build"), directory=OUT.parent)
     make, objects = build_plan(target)
     for unit, obj, command in objects:
@@ -86,6 +104,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
 
 # Author · sample_span · Codex GPT-6 · 01a2b878-6b59-7333-927c-268e757af7c1 · trial-dlq.12.45.23

@@ -48,6 +48,10 @@ def _model(description):
 
 def load(path, *, description=None, grant_path=None):
     doc = json.loads(path.read_text())
+    if "selection" in doc and "groups" in doc:
+        # A whole policy carries the chosen slot layout. Never substitute
+        # yesterday's standalone placement for a newly selected program.
+        doc = doc["placement"]
     allowed = [(CART + lo, CART + hi) for lo, hi in WINDOWS]
     grant = dict(address_space="cart_pi_absolute", publication="prefill_once_through_stop",
                  windows=allowed, exclusions=EXCLUSIONS)

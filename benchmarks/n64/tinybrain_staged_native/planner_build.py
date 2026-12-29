@@ -1,0 +1,107 @@
+"""Link the deployed mixed v6 guest from a planner bundle, without operating a console."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parent / 'tinybrain'
+REPO = HERE.parents[2]
+DEFAULT = REPO.parent / 'lead' / 'tinybrain-development.json'
+
+
+def reconcile(policy, whole, dense, mixed):
+    """Cross-check the producer's selected stream and three reader inputs."""
+    selection = policy['selection']
+    index = selection['index']
+    if type(index) is not int or not 0 <= index < len(selection['rows']):
+        raise ValueError('no feasible policy was exported')
+    winner = selection['rows'][index]
+    if any(layout != winner['windows'] for layout in
+           (whole['layout'], dense['layout'], mixed['layout'])):
+        raise ValueError('linked landings differ from the selected windows')
+    if (whole['image'] != mixed['image'] or
+            whole['image'] != policy['placement']['packed_image']):
+        raise ValueError('different packed images in one plan')
+    if len(policy['placement']['slots']) != winner['slots']:
+        raise ValueError('resident packing differs from selection')
+    groups = policy['groups']
+    expected = policy['bootstrap'] + [g for g in groups if g['kind'] != 'dense']
+    if whole['groups'] != expected:
+        raise ValueError('native or expert schedule differs from selected policy')
+    matrices = [g for g in groups if g['kind'] == 'dense']
+    for g, wave in zip(matrices, dense['waves'], strict=True):
+        layer = -1 if g['role'] == 'head' else g['layer']
+        if ((layer, g['role']) != (wave['layer'], wave['role']) or
+                g['actions'] != wave['actions']):
+            raise ValueError(f"{g['id']}: selected matrix or action order changed")
+        for request, packet in zip(g['requests'], wave['packets'], strict=True):
+            if ((request['lba'], request['cart'], request['pi_bytes'], request['valid_bytes'], request['row'])
+                    != (packet['lba'], packet['source'], packet['bytes'], packet['valid'], packet['row'])):
+                raise ValueError(f"{g['id']}: matrix transfer changed")
+        for request, op, _, slot in g['actions']:
+            if op == 'PI_ISSUE' and g['requests'][request]['ram'] != whole['layout'][slot][0]:
+                raise ValueError(f"{g['id']}: selected destination changed")
+    return dict(candidate=winner['label'], matrices=len(matrices), groups=len(expected),
+                slots=winner['slots'], image=whole['image'], status=selection['status'])
+
+
+def options(bundle):
+    config = json.loads(bundle.read_text())
+    if config['schema'] != 'tinybrain-development-v1':
+        raise ValueError('unknown development plan')
+    paths = {key: (bundle.parent / value).resolve() for key, value in config['inputs'].items()}
+    for path in paths.values():
+        if not path.is_file():
+            raise FileNotFoundError(path)
+    summary = reconcile(*(json.loads(paths[name].read_text()) for name in
+                          ('placement', 'whole-schedule', 'token-waves', 'mixed-issue-plan')))
+    sources = {
+        'policy': HERE / 'multi_policy.inc', 'template': HERE / 'ahead_policy.inc',
+        'down-policy': HERE / 'down_policy.inc', 'head-policy': HERE / 'head_pi_policy.inc',
+        'transport': CORE / 'v8_image_c_ahead.h', 'controller': CORE / 'v8_image_c_head_pi.h',
+        'abi': HERE / 'joint_guest.h', 'actions': HERE / 'joint_actions.inc',
+        'placement-policy': HERE / 'placement_policy.inc',
+        'attention-actions': HERE / 'attention_actions.inc', 'roll-controller': CORE / 'v8_image_c_roll.h',
+    }
+    required = {'placement', 'producer-evidence', 'model-description', 'whole-schedule', 'token-waves',
+                'mixed-issue-plan', 'precision-plan', 'imem-plan', 'session-plan'}
+    if set(paths) != required:
+        raise ValueError(f'wrong development inputs: {sorted(set(paths) ^ required)}')
+    flags = ['--checked-lookup', '--rolling-cache-strip', '--head-grants', '2', '--attention-arm', 'early']
+    for name, path in {**sources, **paths}.items():
+        flags.extend(['--'+name, str(path)])
+    return summary, flags
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bundle', type=Path,
+                        default=Path(os.environ.get('T64_PLAN') or DEFAULT))
+    parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
+    parser.add_argument('--output', type=Path, help='new SDK build directory on mac.local')
+    args = parser.parse_args()
+    try:
+        summary, flags = options(args.bundle)
+    except (KeyError, TypeError, OSError, ValueError) as error:
+        parser.error(f'{error}. Set T64_PLAN to the development bundle')
+    print(json.dumps(summary, sort_keys=True), flush=True)
+    if not args.check:
+        from datetime import datetime
+        output = args.output or (Path('/Volumes/NVM/T64-build') /
+                                 datetime.now().strftime('tinybrain-planned-%Y%m%d-%H%M%S-%f'))
+        env = os.environ.copy()
+        env['PYTHONPATH'] = os.pathsep.join([str(REPO), str(CORE), str(HERE),
+                                             env.get('PYTHONPATH', '')]).rstrip(os.pathsep)
+        print(f'Linking on mac.local in {output}', flush=True)
+        return subprocess.call([sys.executable, '-B', str(HERE / 'joint_guest_build.py'),
+                                *flags, '--output', str(output)], cwd=REPO, env=env)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
+
+# tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

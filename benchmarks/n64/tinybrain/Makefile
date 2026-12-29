@@ -1,5 +1,17 @@
 .DEFAULT_GOAL := all
 
+# The development target drives the same planner entry as build_stream.py.
+# Explicit SDK targets below remain available for the independent controls.
+PYTHON ?= python3
+T64_DEV := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../tinybrain_staged_native/planner_build.py)
+.PHONY: all planned check-plan
+all: planned
+planned:
+	$(PYTHON) -B "$(T64_DEV)" $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)")
+check-plan:
+	$(PYTHON) -B "$(T64_DEV)" --check
+
+ifneq ($(strip $(filter-out all planned check-plan,$(MAKECMDGOALS))),)
 ifeq ($(strip $(N64_INST)),)
 $(error Set N64_INST to the libdragon installation prefix)
 endif
@@ -22,9 +34,6 @@ N64_CFLAGS += -O3 -fno-fast-math -ffp-contract=off
 CPPFLAGS += -I$(CORE_DIR) -DTB_N64 -DTB_CONTEXT=$(TB_CONTEXT)
 Q8_FLAGS = '-DTB_MODEL_PATH="$(MODEL_PATH)"'
 V8_FLAGS = -DTB_V8 '-DTB_MODEL_PATH="$(V8_MODEL_PATH)"'
-
-.PHONY: all
-all: tinybrain_v8.z64
 
 # Never share a size- or layout-dependent object with the Q8 control.
 V8_OBJS = $(addprefix $(BUILD_DIR)/v8_,main.o sd_reader.o tinybrain.o vocab.o)
@@ -63,3 +72,4 @@ $(addprefix $(BUILD_DIR)/,main.o sd_reader.o tinybrain.o vocab.o):
 
 .DELETE_ON_ERROR:
 -include $(wildcard $(BUILD_DIR)/*.d)
+endif

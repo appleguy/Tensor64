@@ -142,6 +142,8 @@ def options(parser):
     parser.add_argument("--expert-arm", choices=("serial","early"))
     parser.add_argument("--session-plan", type=Path)
     parser.add_argument("--mixed-issue-plan", type=Path)
+    parser.add_argument("--whole-schedule", type=Path,
+                        help="checked native and live packed producer groups")
     parser.add_argument("--mixed-issue-choice", choices=("selected", "control"), default="selected")
     parser.add_argument("--mixed-link-scout", action="store_true",
                         help="link a mixed plan to locate its final symbols, without an admission witness")
@@ -313,6 +315,8 @@ def main():
             target += "_expert"
         if args.mixed_link_scout and not args.mixed_issue_plan:
             parser.error("a mixed link scout requires a mixed plan")
+        if args.whole_schedule and not args.mixed_issue_plan:
+            parser.error("whole schedule requires the linked mixed issue envelope")
         if args.mixed_issue_plan:
             if (not args.token_waves or not args.roll_controller or not args.imem_plan or
                 not args.checked_lookup or not args.rolling_cache_strip or
@@ -324,11 +328,16 @@ def main():
             import joint_ring_v8 as roll
             import joint_horizon_expert as expert
             program = json.loads(args.imem_plan.read_text())
+            controller = args.roll_controller.read_text()
+            pages, descriptors = roll.check_cart(controller,cfg["placement"])
+            print("LIST PI link candidates", (pages, descriptors))
+            if args.whole_schedule:
+                import joint_whole_schedule as whole
+                native_rows, mixed_doc, native_scratch, native_capacity = whole.load(
+                    json.loads(args.whole_schedule.read_text()), mixed_doc, cfg["description"], pages)
             mixed = mixed_issue_v8.load(mixed_doc,
                                         cfg["description"], token_plan, args.mixed_issue_choice,
                                         program.get("program",program)["q4s_mask"])
-            controller = args.roll_controller.read_text()
-            print("LIST PI link candidates", roll.check_cart(controller,cfg["placement"]))
             base_mixed = adapt
             def adapt(unit, data, *, control=controller):
                 emitted = expert.apply(unit, base_mixed(unit, data), mixed.expert, "early", mixed=True)
@@ -420,6 +429,11 @@ def main():
             def adapt(unit, data):
                 return decision.identity(unit, base_decision(unit, data), handback)
             target += "_decision"
+        if args.whole_schedule:
+            base_whole = adapt
+            def adapt(unit, data):
+                return whole.apply(unit, base_whole(unit, data), native_rows)
+            target += "_whole"
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
         if args.imem_plan or args.rolling_cache_strip:
@@ -436,10 +450,15 @@ def main():
             if args.token_waves and not args.mixed_link_scout:
                 token_plan.verify_link(linked)
             print("precision linked spans", linked)
+        if args.whole_schedule and not args.mixed_link_scout:
+            whole.verify_link(nm, native_scratch, native_capacity)
         if args.attention_arm:
             nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
             spans = attention.verify_link(nm, args.attention_witness)
-            if not args.attention_witness:
+            if args.whole_schedule and not args.mixed_link_scout:
+                if spans != mixed_doc["layout"]:
+                    raise ValueError("attention landings differ from selected mixed plan")
+            elif not args.attention_witness:
                 print("attention scout only, linked landings:", spans)
         if args.pages_arm:
             pages.verify_link(nm, shape)
