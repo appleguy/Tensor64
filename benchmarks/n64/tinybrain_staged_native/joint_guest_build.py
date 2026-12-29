@@ -109,6 +109,7 @@ def configuration(args):
 
 def options(parser):
     parser.add_argument("--operator-costs", action="store_true")
+    parser.add_argument("--sd-exposure", action="store_true")
     parser.add_argument("--observe", action="store_true")
     parser.add_argument("--reference-rom", help="report if this build reproduces a measured ROM")
     parser.add_argument("--lifecycle", type=Path)
@@ -189,6 +190,8 @@ def main(*, source_passes=(), link_checks=()):
         parser.error("only the provisional scout may override the plan's head strip")
     if args.observe and not (args.lifecycle and args.split_schedule and args.strict_tickets):
         parser.error("observations require the strict split lifecycle")
+    if args.sd_exposure and (not args.observe or args.operator_costs):
+        parser.error("SD exposure requires a separate observed session")
     if args.scout_map and (not args.mixed_link_scout or args.scout_map.exists()):
         parser.error("scout output must be a fresh map from a provisional mixed link")
     if args.output.parent != Path(head.down.ahead.BASE):
@@ -520,6 +523,9 @@ def main(*, source_passes=(), link_checks=()):
             import joint_observe
             source_passes += (joint_observe.apply,)
             target += "_observed"
+            if args.sd_exposure:
+                source_passes += (joint_observe.sd_exposure,)
+                target += "_sdwait"
         if args.operator_costs:
             if not args.observe or not args.imem_plan:
                 parser.error("operator costs require observations and an IMEM plan")

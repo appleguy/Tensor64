@@ -319,6 +319,8 @@ def main():
     parser.add_argument('--link', type=Path, help='rebind to sized symbols from a provisional link')
     parser.add_argument('--scout', type=Path, help='link for geometry only and emit provisional symbols')
     parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
+    parser.add_argument('--sd-exposure', action='store_true',
+                        help='group charged SD waits by first observed readiness and consumer')
     parser.add_argument('--operator-costs', action='store_true',
                         help='record kernel and KV Count windows on an observed IMEM plan')
     parser.add_argument('--observe', action=argparse.BooleanOptionalAction, default=None,
@@ -360,6 +362,10 @@ def main():
             if not {'--split-schedule', '--lifecycle'} <= set(flags):
                 raise ValueError('observations require split transfers and a bound lifecycle')
             flags.append('--observe')
+        if args.sd_exposure:
+            if not observe or args.operator_costs:
+                raise ValueError('SD exposure requires a separate observed session')
+            flags.append('--sd-exposure')
         if args.operator_costs:
             if not observe or '--imem-plan' not in flags:
                 raise ValueError('operator costs require observations and an IMEM plan')

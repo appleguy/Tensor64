@@ -6,6 +6,8 @@ PHASE800_ROM = "208f18a6e8495f72a6c9594c28050d44b83d9818d8b197be3c849d37d58ac0ce
 
 Q6SCHED_FIXTURE = "tinybrain-joint-whole-v6-q6sched"
 Q6SCHED_ROM = "4f9d10be36c4a930b83d917f55ec53b3b829efd560e843691f2223e3fe9a430a"
+SDWAIT_FIXTURE = "tinybrain-joint-whole-v6-sdwait"
+SDWAIT_ROM = "1d2935badfcfa6defec6f54cd22927e5757c25b20e1d315f0d53accb62f18f41"
 
 BOTH_ROM = "9c41b9073ac2ce82e16a4ee58ae33d5d88cd840b7b2227405688a360f73b695d"
 SD_ROM = "d769498105fce7fb7e1ade12ddc72a62dda7afc75f694088b68d5d071238fc9a"
@@ -37,6 +39,70 @@ def _scheduled(chunks):
         early += sum(a[1] == "SD_ISSUE" and i > 0 and order[i-1][1] == "PI_JOIN_RESTORE"
                      for i, a in enumerate(order))
     return calls, early
+
+
+SD_FIELDS = "i op path first n sectors ticks peak seq lba len ge10ms"
+SD_PATHS = ("singleton", "rolling", "split")
+SD_FIRST = ("ready", "pending", "draining")
+
+
+def _sd_exposure(lines, decode):
+    """Attribute waits to the paying operator. A wait can span multiple commands."""
+    if isinstance(lines, str):
+        lines = lines.splitlines()
+    rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
+    stop = next((i for i, s in enumerate(rows) if s.startswith("TBDS,PLAN_DONE,")), -1)
+    start = stop
+    while start > 0 and rows[start-1].startswith("TBDS,SDWAIT,"):
+        start -= 1
+    if start <= 0 or start == stop or not rows[start-1].startswith("TBDS,SESSION,"):
+        raise ValueError("expected SD waits after handback")
+    result = decode(rows[:start] + rows[stop:])
+    phases = result["phases"]
+    for phase in phases:
+        phase["sd_waits"] = []
+    last, peaks = (), set()
+    for line in rows[start:stop]:
+        r = _parse(line, "SDWAIT", SD_FIELDS)
+        key = i, op, path, first = (r["i"], r["op"], r["path"], r["first"])
+        if (key <= last or i >= len(phases) or op >= len(phases[i]["operators"])
+                or path >= len(SD_PATHS) or first >= len(SD_FIRST) or (path == 1 and first == 2)):
+            raise ValueError("invalid SD wait group or ordering")
+        last = key
+        n, peak = r["n"], r["peak"]
+        cutoff = result["hz"] // 100
+        if (not n or not 1 <= r["len"] <= (56 if path == 1 else 128)
+                or not n-1+r["len"] <= r["sectors"] <= n*(56 if path == 1 else 128)
+                or not peak <= r["ticks"] <= peak*n or peak >= 2**32
+                or r["ge10ms"] > n or bool(r["ge10ms"]) != (peak >= cutoff)
+                or r["ticks"] < r["ge10ms"]*cutoff or r["seq"] in peaks
+                or not result["session_edges"][i]["posted"] <= r["seq"]
+                       < result["session_edges"][i+1]["posted"]):
+            raise ValueError("invalid SD wait peak, sector count or tail")
+        peaks.add(r["seq"])
+        p = phases[i]
+        p["sd_waits"].append(dict(r, operator=tuple(p["operators"])[op],
+                                  transport=SD_PATHS[path], initial=SD_FIRST[first]))
+    for p in phases:
+        groups = p["sd_waits"]
+        for op, clocks in p["operators"].items():
+            if sum(r["ticks"] for r in groups if r["operator"] == op) != clocks["sd"]:
+                raise ValueError("SD waits do not partition paying operator")
+        ring = p.get("ring", {})
+        split = [p["issued"][name] for name in ("dense", "expert")]
+        split_calls = sum(x["sd"] for x in split)
+        split_bytes = sum(x["bytes"] for x in split)
+        serial = p["singleton"]
+        counts = ((serial["calls"]-split_calls, serial["bytes"]-split_bytes),
+                  (ring.get("posted", 0), ring.get("bytes", 0)), (split_calls, split_bytes))
+        for path, expected in enumerate(counts):
+            entries = [r for r in groups if r["path"] == path]
+            if (sum(r["n"] for r in entries), sum(r["sectors"] for r in entries)*512) != expected:
+                raise ValueError("SD wait demands differ from planned path")
+        if (sum(r["ticks"] for r in groups if r["path"] == 1) != ring.get("wait", 0)
+                or sum(r["ticks"] for r in groups) != p["rail"]["sd"]):
+            raise ValueError("SD waits do not partition session")
+    return result
 
 
 def reconcile(lines, split, *, events, decode):
@@ -108,7 +174,11 @@ BANK_ROMS = {
 
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
-    if fixture in BANK_ROMS:
+    if fixture == SDWAIT_FIXTURE or rom_zhash == SDWAIT_ROM:
+        if fixture != SDWAIT_FIXTURE or rom_zhash != SDWAIT_ROM:
+            raise ValueError("SD wait fixture and linked ROM disagree")
+        early_pi, offset = True, 0x700
+    elif fixture in BANK_ROMS:
         if rom_zhash != BANK_ROMS[fixture]:
             raise ValueError("bank fixture and linked ROM disagree")
         early_pi, offset = True, 0
@@ -132,9 +202,12 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         _split = run_path(str(Path(__file__).with_name("joint_whole_v6_receipt.py")))["_split"]
     # These counts apply to this link only. Tests derive them from the selected
     # schedule and verify the streaming decoder against generic reconcile().
-    return _join(lines, 17, lambda rows: _split(
-        rows, physical, rom_zhash, early_pi=early_pi, offset=offset),
-                 (692, 581), dict.fromkeys(range(12), (28, 24)))
+    def decode(rows):
+        return _join(rows, 17, lambda raw: _split(
+            raw, physical, rom_zhash, early_pi=early_pi, offset=offset),
+                     (692, 581), dict.fromkeys(range(12), (28, 24)))
+
+    return _sd_exposure(lines, decode) if fixture == SDWAIT_FIXTURE else decode(lines)
 
 
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

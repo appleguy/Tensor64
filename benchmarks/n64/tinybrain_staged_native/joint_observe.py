@@ -1,4 +1,5 @@
 """Observe issued transfers without looking ahead at an evaluation route."""
+from pathlib import Path
 from resident_frequency_build import edit
 
 
@@ -29,6 +30,63 @@ _REPORT = r"""
         }
     }
 """
+
+
+def instrument_controller(source):
+    """Leave line numbers in ordinary ROMs intact, including crash metadata."""
+    marker = '/* Unwrap the completed prefix'
+    source = edit(source, marker, """#ifdef V8C_ROLL_EXPOSURE
+/* Single CPU, synchronous observations. Record the first existing LIST
+ * sample, without an additional register access or a timer in the loop. */
+static unsigned v8c_roll_first;
+static void v8c_roll_charge(unsigned path, unsigned first, unsigned ticks,
+                            unsigned seq, unsigned lba, unsigned sectors);
+#endif
+
+""" + marker)
+    marker = '    uint32_t start=v8c_clock(),tail=v8c_roll.posted&63u;\n'
+    source = edit(source, marker, marker + """#ifdef V8C_ROLL_EXPOSURE
+    bool first=true;
+#endif
+""")
+    marker = '        v8c_roll.head=head;\n'
+    source = edit(source, marker, marker + """#ifdef V8C_ROLL_EXPOSURE
+        if (first) {
+            /* 0 ready, 1 HEAD credit missing, 2 credited but drain pending. */
+            v8c_roll_first=head<need ? 1u : (drain && raw!=(V8R_ECHO|(tail<<16)|tail) ? 2u : 0u);
+            first=false;
+        }
+#endif
+""")
+    marker = '        v8c_roll.serial_wait+=elapsed;\n'
+    source = edit(source, marker, marker + """#ifdef V8C_ROLL_EXPOSURE
+        v8c_roll_charge(0,v8c_roll_first,elapsed,v8c_roll.posted-1,lba,sectors);
+#endif
+""")
+    marker = '    v8c_roll.wait+=cost;\n'
+    source = edit(source, marker, marker + """#ifdef V8C_ROLL_EXPOSURE
+    v8c_roll_charge(1,v8c_roll_first,cost,p->seq,lba,sectors);
+#endif
+""")
+    marker = '    v8c_roll.serial_wait+=cost;\n    c->sd_ticks+=cost;\n'
+    source = edit(source, marker, marker + """#ifdef V8C_ROLL_EXPOSURE
+    v8c_roll_charge(2,v8c_roll_first,cost,v8c_roll.posted-1,t->lba,t->sectors);
+#endif
+""")
+    return source
+
+
+def sd_exposure(unit, source):
+    """Observe first-sample readiness at the three existing SD wait sites."""
+    if unit.name != "native.c":
+        return source
+    source = instrument_controller(source)
+    if source.count("v8c_roll_charge(") != 4:
+        raise ValueError("missing SD exposure hooks")
+    source = "#define V8C_ROLL_EXPOSURE 1\nstatic void jsd_report(unsigned);\n" + source
+    source = edit(source, "            jvs_report(end);",
+                  "            jvs_report(end);\n            jsd_report(end);")
+    return source + "\n" + Path(__file__).with_name("joint_sd_exposure.inc").read_text()
 
 
 def apply(unit, source):
