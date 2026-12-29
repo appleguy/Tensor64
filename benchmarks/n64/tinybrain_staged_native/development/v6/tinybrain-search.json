@@ -34,5 +34,6 @@
     "session_plan": "token_session.json",
     "model_description": "description_v8.json",
     "producer_evidence": "multi_actions.json"
-  }
+  },
+  "measurements": "measurements.json"
 }

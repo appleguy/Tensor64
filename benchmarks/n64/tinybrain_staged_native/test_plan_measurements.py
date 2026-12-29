@@ -1,0 +1,73 @@
+"""Exercise the calibration boundary without a console or prerecorded route."""
+from pathlib import Path
+import json
+import os
+import tempfile
+import unittest
+
+import plan_measurements as m
+
+
+class Ranking(unittest.TestCase):
+    def setUp(self):
+        self.context = {"position": 9, "sd_profile": "ordinary"}
+        self.slow = dict(plan="1"*64, rom="2"*64, decisions=3, decode_ticks=60,
+                         first_ticks=10, total_ticks=75, ring_issue="serial", q4s_backing="q")
+        self.fast = dict(self.slow, plan="3"*64, rom="4"*64, decisions=4, decode_ticks=64,
+                         first_ticks=100, total_ticks=170, ring_issue="lookahead", q4s_backing="qi")
+        self.table = dict(context=self.context, programs=[self.slow, self.fast])
+
+    def test_ranking(self):
+        # Slower prefill and longer total. Decode is still faster per decision.
+        select = lambda: m.select(self.table, context=self.context, forced=False)
+        self.assertEqual(select(), self.fast)
+        self.fast.update(decode_ticks=80, total_ticks=185)
+        self.assertEqual(select(), self.slow)
+        self.slow["decisions"] = 0
+        with self.assertRaises(ValueError):
+            select()
+
+    def test_unsupported_profile_or_override(self):
+        changed = dict(self.context, sd_profile="other")
+        self.assertIsNone(m.select(self.table, context=changed, forced=False))
+        self.assertIsNone(m.select(self.table, context=self.context, forced=True))
+
+    def test_device_profile_controls_candidates(self):
+        tables = json.loads((Path(m.__file__).parent / "development/v6/measurements.json").read_text())
+        context = tables[0]["context"]
+        for rate, count in (("auto", 5), ("ordinary", 3), ("step5r2-phase4", 2)):
+            request = dict(context, sd_profile=rate)
+            menu = m.compatible(tables, request)
+            self.assertEqual(len(menu["programs"]), count)
+            choice = m.select(menu, context=request, forced=False)
+            self.assertEqual(choice["sd_profile"], "ordinary" if rate == "ordinary" else "step5r2-phase4")
+        for change in (dict(position=99),dict(symbols="other"),dict(observed=False),dict(split_cache=True)):
+            self.assertFalse(m.compatible(tables, dict(context, **change))["programs"])
+
+    def test_drift_reprices_with_normal_solver(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get("T64_TEST_DIR", Path(__file__).parent)) as temp:
+            out = Path(temp)
+            calls = []
+            def producer(out, options):
+                calls.append(options)
+                out.mkdir(exist_ok=True)
+                dest = out/"decision.json"
+                dest.write_text(json.dumps(dict(linked=str(out), actions=[options.get("ring_issue", "auto")])))
+                return {"mixed-issue-plan": dest}, {}
+            def run(options):
+                return m.solve(producer, table=self.table, context=self.context, options=options, out=out)
+            opts = {"position": 9}
+            files, audit = run(opts)
+            self.assertFalse(audit["measurement"]["applied"])
+            self.assertEqual(calls, [dict(opts, ring_issue="lookahead", q4s_backing="qi"), opts])
+            self.assertIn("auto", files["mixed-issue-plan"].read_text())
+            self.fast["plan"] = m._identity({"mixed-issue-plan":dict(actions=["lookahead"])})
+            _, audit = run(opts)
+            self.assertTrue(audit["measurement"]["applied"])
+            _, audit = run(dict(opts, q4s_backing="q"))
+            self.assertNotIn("measurement", audit)
+
+if __name__ == "__main__":
+    unittest.main()
+
+# tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

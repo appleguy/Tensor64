@@ -109,6 +109,7 @@ def configuration(args):
 
 def options(parser):
     parser.add_argument("--observe", action="store_true")
+    parser.add_argument("--reference-rom", help="report if this build reproduces a measured ROM")
     parser.add_argument("--lifecycle", type=Path)
     parser.add_argument("--history-plan", type=Path)
     parser.add_argument("--scout-map", type=Path, help="fresh provisional symbols for a subsequent solve")
@@ -521,6 +522,10 @@ def main(*, source_passes=(), link_checks=()):
                 return data
         build.NAME = target
         build.build(mixed=True, adapt=adapt)
+        if args.reference_rom:
+            actual = build.remote("zhash", target+".z64", directory=args.output, capture=True).split()[0]
+            print(json.dumps(dict(measured_reference=args.reference_rom, linked_rom=actual,
+                                  reproduced=actual == args.reference_rom)), flush=True)
         nm = None
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols

@@ -1,0 +1,98 @@
+"""Use measured comparisons for the same build context. Re-solve on drift."""
+from fractions import Fraction
+import json
+from pathlib import Path
+import re
+import subprocess
+
+
+def _identity(value):
+    encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return subprocess.check_output(["zhash", "-"], text=True, input=encoded).split()[0]
+
+
+def exported_plan(files):
+    """Include every input. Only the path to a separately bound symbol map is local."""
+    data = {}
+    for name, path in files.items():
+        text = Path(path).read_text()
+        if name == "placement-policy":
+            data[name] = text
+        else:
+            data[name] = json.loads(text)
+            if name == "mixed-issue-plan":
+                data[name].pop("linked", None)
+    return _identity(data)
+
+
+def select(table, *, context, forced):
+    """Compare decode including STOP, then time to the first prediction."""
+    if forced or table["context"] != context:
+        return None
+    rows = table["programs"]
+    if len(rows) < 2:
+        return None
+    for row in rows:
+        for field in ("plan", "rom"):
+            if not re.fullmatch("[0-9a-f]{64}", row[field]):
+                raise ValueError("invalid measurement identity")
+        if any(type(row[k]) is not int or row[k] <= 0 for k in
+               ("decode_ticks", "decisions", "first_ticks", "total_ticks")):
+            raise ValueError("invalid elapsed time")
+        if row["total_ticks"] < row["first_ticks"] + row["decode_ticks"]:
+            raise ValueError("overlapping timing brackets")
+        if row["ring_issue"] not in ("serial", "lookahead") or row["q4s_backing"] not in ("q", "qi"):
+            raise ValueError("unsupported measured program")
+    if len({row["plan"] for row in rows}) != len(rows):
+        raise ValueError("duplicate measured program")
+    return min(rows, key=lambda row: (Fraction(row["decode_ticks"], row["decisions"]),
+                                      row["first_ticks"], row["total_ticks"]))
+
+
+def context(link, options, observed, split_cache):
+    return dict(symbols=_identity(Path(link).read_text()), position=options["position"],
+                observed=observed, split_cache=split_cache,
+                sd_profile=options.get("sd_profile", "ordinary"))
+
+
+def compatible(tables, context):
+    """Only a target explicitly offering both receive rates can choose between them."""
+    offered = context["sd_profile"]
+    supported = ("ordinary", "step5r2-phase4") if offered == "auto" else (offered,)
+    rows = []
+    for table in tables:
+        profile = table["context"]["sd_profile"]
+        if profile in supported and table["context"] == dict(context, sd_profile=profile):
+            rows.extend(dict(row, sd_profile=profile) for row in table["programs"])
+    return dict(context=context, programs=rows)
+
+
+def solve(producer, *, table, context, options, out, **kwargs):
+    forced = options.get("ring_issue", "auto") != "auto" or "q4s_backing" in options
+    selected = select(table, context=context, forced=forced) if table else None
+    if options.get("sd_profile") == "auto":
+        options = dict(options, sd_profile="ordinary")
+
+    def run(directory, params):
+        files, audit = producer(out=directory, options=params, **kwargs)
+        return files, audit
+    if selected is None:
+        return run(out, options)
+    params = dict(options, ring_issue=selected["ring_issue"])
+    if "sd_profile" in selected:
+        params["sd_profile"] = selected["sd_profile"]
+    if selected["q4s_backing"] != "q":
+        params["q4s_backing"] = selected["q4s_backing"]
+    files, audit = run(out, params)
+    # A matching link alone cannot establish the selected program. This checks
+    # the regenerated addresses, kernels, transfers, history and final releases.
+    if exported_plan(files) != selected["plan"]:
+        files, audit = run(out / "modeled", options)
+        audit["measurement"] = {"applied": False, "reason": "generated inputs changed"}
+    else:
+        audit["measurement"] = dict(applied=True, reference=selected,
+                                    candidates=len(table["programs"]), objective="mean_decode_then_first")
+    return files, audit
+
+
+# tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

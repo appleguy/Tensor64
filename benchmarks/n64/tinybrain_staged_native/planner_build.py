@@ -12,7 +12,8 @@ REPO = HERE.parents[2]
 DEFAULT = HERE / 'development' / 'v6' / 'bundle.json'
 
 
-def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None, q4s_backing=None, sd_profile=None):
+def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None, q4s_backing=None, sd_profile=None,
+            observe=False, split_cache=False):
     """Run the selected planners, then reconcile the actual generated inputs before link."""
     config, out = config.resolve(), out.resolve()
     spec = json.loads(config.read_text())
@@ -53,14 +54,29 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         out.mkdir(parents=True)
         params['imem_plan'] = planned_session.rebind(params['imem_plan'], inputs.description,
                                                        paths['link'], out)
-    files, audit = producer(inputs=inputs, out=out, options=params, **paths)
-    if 'lifecycle' in spec:
-        files['lifecycle'] = resolve(spec['lifecycle'])
-    if 'history' in spec:
-        import planned_session
-        files['history-plan'] = planned_session.history(spec['history'], paths['link'], out)
+    import plan_measurements as measurements
+
+    def assemble(*, out, options):
+        files, audit = producer(inputs=inputs, out=out, options=options, **paths)
+        if 'lifecycle' in spec:
+            files['lifecycle'] = resolve(spec['lifecycle'])
+        if 'history' in spec:
+            import planned_session
+            files['history-plan'] = planned_session.history(spec['history'], paths['link'], out)
+        return files, audit
+
+    table = context = None
+    if link and 'measurements' in spec:
+        context = measurements.context(paths['link'], params, observe, split_cache)
+        tables = json.loads(resolve(spec['measurements']).read_text())
+        table = measurements.compatible(tables, context)
+    files, audit = measurements.solve(assemble, table=table, context=context, options=params, out=out)
     doc = dict(schema='tinybrain-development-v1', strict_tickets=True,
                inputs={key: os.path.relpath(p, out) for key, p in files.items()})
+    if observe:
+        doc['observe'] = True
+    if audit.get('measurement', {}).get('applied'):
+        doc['reference_rom'] = audit['measurement']['reference']['rom']
     bundle = out / 'bundle.json'
     summary, _ = options(bundle, config=doc)
     if (summary['candidate'] != audit['candidate'] or summary['slots'] != audit['slots']
@@ -270,8 +286,8 @@ def main():
     parser.add_argument('--scout', type=Path, help='link for geometry only and emit provisional symbols')
     parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
     parser.add_argument('--observe', action='store_true', help='measure completed transfer boundaries after handback')
-    parser.add_argument('--sd-profile', choices=('ordinary', 'step5r2-phase4'),
-                        help='select the receive clock for the deployed rolling session')
+    parser.add_argument('--sd-profile', choices=('ordinary', 'step5r2-phase4', 'auto'),
+                        help='auto offers both clocks on step5r2 hardware, otherwise use the selected profile')
     parser.add_argument('--q4s-backing', choices=('q', 'qi'),
                         help='bind one Q4 strip implementation to every use of the shared tag')
     parser.add_argument('--ring-issue', choices=('auto','serial','lookahead'),
@@ -290,9 +306,13 @@ def main():
     try:
         bundle = produce(args.produce, args.plan_out, link=args.link,
                          ring_issue=args.ring_issue, q4s_backing=args.q4s_backing,
-                         sd_profile=args.sd_profile) if args.produce else args.bundle.resolve()
+                         sd_profile=args.sd_profile, observe=args.observe,
+                         split_cache=args.planned_split_cache) if args.produce else args.bundle.resolve()
         summary, flags = options(bundle)
-        if args.observe:
+        document = json.loads(bundle.read_text())
+        if not args.scout and document.get("reference_rom"):
+            flags.extend(["--reference-rom", document["reference_rom"]])
+        if args.observe or document.get("observe", False):
             if not {'--split-schedule', '--lifecycle'} <= set(flags):
                 raise ValueError('observations require split transfers and a bound lifecycle')
             flags.append('--observe')
