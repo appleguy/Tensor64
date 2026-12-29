@@ -1,6 +1,6 @@
 """Score the frozen Broad64 comparison of the two WRX 1191 memory continuations."""
 import argparse
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 from pathlib import Path
 import subprocess
@@ -68,13 +68,17 @@ def main():
         parser.add_argument("--" + key, type=Path, required=True)
     for key in ("off", "on", "output"):
         parser.add_argument("--" + key, type=Path)
+    parser.add_argument("--late-only", action="store_true",
+                        help="Score the late PKM checkpoint and its bypass")
     parser.add_argument("--preflight", action="store_true",
                         help="Render prompts and validate model/profile shapes without generation")
     args = parser.parse_args()
-    if not args.preflight and not all((args.off, args.on, args.output)):
-        parser.error("Scoring requires --off, --on and --output")
-    if (args.off is None) != (args.on is None):
+    if args.late_only and args.off is not None:
+        parser.error("Late PKM uses only --on")
+    if not args.late_only and (args.off is None) != (args.on is None):
         parser.error("Checkpoint checks require both --off and --on")
+    if not args.preflight and (args.on is None or args.output is None):
+        parser.error("Scoring requires checkpoint input and --output")
 
     scorer = scorer_module(args.scorer)
     base = scorer.pinned_module(args.base_eval, "t1_broad64_eval", scorer.BASE)
@@ -91,14 +95,16 @@ def main():
             or fresh["held"] != parent["held"] or (fresh["first_batch"], fresh["last_batch"]) != (257, 288)):
         raise ValueError("Fresh stream does not extend the frozen parent")
     cfg = ref.Config(**parent_result["configs"]["h12kv4"])
-    checkpoints = {"off": args.off, "on": args.on}
+    if args.late_only:
+        cfg = replace(cfg, pkm_placement="late")
+    checkpoints = {"on": args.on} if args.late_only else {"off": args.off, "on": args.on}
     states = {}
     if args.on:
         for arm, path in checkpoints.items():
             state = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
             identity = identity_for(state, arm, cfg, fresh)
             states[arm] = (identity, state["model"])
-        if states["on"][0] != dict(states["off"][0], pkm=True):
+        if not args.late_only and states["on"][0] != dict(states["off"][0], pkm=True):
             raise ValueError("Checkpoint identities differ beyond PKM")
     if args.preflight:
         params = {}
@@ -110,7 +116,8 @@ def main():
                 net.head.weight = net.embed.weight
             params[arm] = sum(p.numel() for p in net.parameters())
         print(json.dumps(dict(step=LOCAL_STEP, parent_step=PARENT_STEP, cumulative_step=CUMULATIVE_STEP,
-                              profile=PROFILE, context=base.CONTEXT, parameters=params,
+                              profile=PROFILE, pkm_placement=cfg.pkm_placement,
+                              context=base.CONTEXT, parameters=params,
                               prompts=len(prompts), min_prompt=min(map(len, prompts.values())),
                               max_prompt=max(map(len, prompts.values())), checked_states=bool(states))))
         return
