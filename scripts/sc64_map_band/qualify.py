@@ -2,9 +2,10 @@
 import json
 
 
-def probe(first, fragmented=False, *, name="GATE.BIN", wrong_size=False):
+def probe(first, fragmented=False, *, name="GATE.BIN", wrong_size=False,
+          sectors=56, trim=0):
     disk = SparseDisk()
-    size = (first+56)*SECTOR
+    size = (first+sectors)*SECTOR-trim
     entry = bytearray(record("GATE.BIN",7,size))
     if fragmented:
         entry[33]=1
@@ -15,8 +16,8 @@ def probe(first, fragmented=False, *, name="GATE.BIN", wrong_size=False):
         disk.blocks[FAT]=bytes(fat)
     disk.blocks[lba(5)]=bytes(entry).ljust(512,b"\0")
     disk.blocks[lba(2)]=b"\x3f\x02"+bytes(510)
-    data = generated(0,56*512)
-    for j in range(56):
+    data = generated(0,sectors*512)
+    for j in range(sectors):
         logical = first+j
         cluster = 7+logical//SPC
         if fragmented and logical>=SPC:
@@ -34,15 +35,20 @@ def probe(first, fragmented=False, *, name="GATE.BIN", wrong_size=False):
         return
     require(p.returncode==0,repr((p.returncode,p.stdout,p.stderr)))
     rec=json.loads(p.stdout[p.stdout.index("{"):])
-    expected=[[lba(7)+first,SPC-first],[lba(11),56-(SPC-first)]] if fragmented else [[lba(7)+first,56]]
+    expected=[[lba(7)+first,SPC-first],[lba(11),sectors-(SPC-first)]] if fragmented else [[lba(7)+first,sectors]]
     require(rec["runs"]==expected and rec["released"] and rec["bytes"]==size
             and rec["sector"]==first and rec["spc"]==SPC,repr(rec))
-    require(rec["zhash"]==subprocess.check_output(["zhash","-"],input=data).decode().split()[0],"payload")
+    require(rec["zhash"]==subprocess.check_output(["zhash","-"],input=data[:size-first*512]).decode().split()[0],"payload")
     print("PASS",first,fragmented,rec["runs"])
 
 
 probe(0)
-probe(240, True)
+if "--full" in sys.argv:
+    probe(0, True, sectors=SPC+40, trim=288)
+    probe(0, sectors=SPC+40)
+    probe(0, sectors=1, trim=511)
+else:
+    probe(240, True)
 probe(0, name="ABSENT.BIN")
 probe(0, wrong_size=True)
 print("PASS missing and wrong-length rejection, no writes, card released")
