@@ -6,13 +6,17 @@ import build,flow,shape,tick,timing,n1_tick_workload
 from codesign.tick_e2e import joint_residency as jr, joint_guest as j
 from codesign.tick_e2e.joint_assembly import Assembly
 from codesign.tick_e2e.event_ir import Event,Graph
-from codesign.tick_e2e.workload import ModelWorkload
+import description_n1 as desc
 
-def layer(route, *, suffix=None):
+def layer(route, *, suffix=None, description=None):
     """Flow requires a token. Supply no subsequent router observations."""
     s=shape.Shape()
+    doc=desc.description(s,description)
+    if len(route)!=doc["top_k"] or len(set(route))!=len(route) or any(
+            not 0<=k<doc["experts"] for k in route):
+        raise ValueError("invalid admitted route")
     if suffix is None:
-        suffix=[route]*(shape.SITES-1)
+        suffix=[route]*(doc["visits"]-1)
     f=flow.Flow(s,[[route,*suffix]],set(),68)
     identity="n1.first_visit"
     source=n1_tick_workload.adapt(f,identity=identity)
@@ -20,7 +24,7 @@ def layer(route, *, suffix=None):
     spans=build.bookings(f,machine)
     ev={e.id:e for e in source.graph.events}
     order=f.members[0]
-    assert [name for name,_ in order]==[f"{shape.LAYERS[0]}.x{k}" for k in route]
+    assert [name for name,_ in order]==[f"{doc['layer']}.x{k}" for k in route]
     pairs=[i for i,x in enumerate(machine.rsp) if x[2]==timing.speed.PAIR][:len(f.needs[0])]
     users=[f"r{i}.end" for i in pairs]
     lo=machine.launches[pairs[0]][1]
@@ -57,7 +61,6 @@ def layer(route, *, suffix=None):
         assert tuple(meta["backing_fragments"])==load.cards
         assert n==load.lengths[part]==ev[key].size.value
         assert ev[gap].prerequisites==(key,)
-        assert (addr,n)==shape.transfers(s.obj[load.obj])[part]
         yield_row=dict(load=idx,object=load.obj,step=load.step,token=load.token,
                        offset=offset,source=addr,bytes=n,users=uses[idx],id=key,
                        part=part,gap=gap,inputs=ev[key].prerequisites)
@@ -88,23 +91,16 @@ def layer(route, *, suffix=None):
     events.append(Event("route","admitted",("entry",*sorted(external)),(),identity))
     events.extend(base)
     events.append(Event("done","handback",(users[-1],f"c{hi}"),(),identity))
-    bindings={d["id"]:d for d in descriptors}
-    model=ModelWorkload(Graph(tuple(events),complete=True),prices,identity,bindings)
-    reqs,carry,eligible=[],[],set()
-    for i,d in enumerate(descriptors):
-        k=d["id"]
-        identity_key=f'{d["object"]}@{d["offset"]}+{d["bytes"]}'
-        band=jr.CatalogSpan(identity_key,s.manifest["export_sha256"],d["object"],d["bytes"],d["source"])
-        reqs.append(jr.Request(k,band,"route",d["users"],None,source.event_prices[k],source.event_prices[d["gap"]]))
-        carry.append(jr.Resident("cart",band,d["source"],"catalog."+identity_key,"admitted.catalog"))
-        if i and d["users"]!=descriptors[i-1]["users"]:
-            eligible.add(k)
-    assert len(order)==2*len(pairs)
+    model,reqs=desc.bind(doc,Graph(tuple(events),complete=True),identity,descriptors,prices,source)
+    carry=[jr.Resident("cart",r.band,r.band.source,"catalog."+r.band.id,"admitted.catalog")
+           for r in reqs]
+    eligible={r.id for prev,r in zip(reqs,reqs[1:]) if r.consumers!=prev.consumers}
+    assert len(order)==doc["loads_per_user"]*len(pairs)
     for i,u in enumerate(users):
         assert max(idx for idx in uses if u in uses[idx])+1==f.needs[0][i]
     assembly=Assembly(tuple(tuple(x) for x in batches),tuple(waits))
     width=len(order)//len(pairs)
-    sizes={s.obj[o].bytes for o,_ in order}
+    sizes={doc["catalog"][o]["payload_bytes"] for o,_ in order}
     size,=sizes
     assert size<timing.SLOT
     grant=lambda windows:jr.Grant(tuple(windows),align=8,guard_before=0,guard_after=0)
@@ -129,7 +125,7 @@ def compile_arm(w,p):
     ram=[]
     selected={i:(cart,slot) for i,op,cart,slot in rows if op=="PI_ISSUE"}
     for i,t in enumerate(p.transfers):
-        d=w.model.bindings[t.id]
+        d=w.model.bindings[t.consumers[0]]["fragments"][t.id]
         dest=placements[t.ram]
         assert placements[t.cart].address==d["source"]
         ram.append(dest.range)
@@ -151,8 +147,8 @@ def timeline(p):
                 handback=[dict(id=r.band.id,source=r.address,ready=r.ready_event,
                                lease=r.lease) for r in p.next_carry])
 
-def generate(out):
-    visit=layer(shape.routes()[0][0]["visits"][0])
+def generate(out,description=None):
+    visit=layer(shape.routes()[0][0]["visits"][0],description=description)
     wide,tight=visit(2),visit(1)
     active,serial,audit=j.plan(wide,refine=False)
     limited,_,_=j.plan(tight,refine=False)
@@ -173,5 +169,5 @@ def generate(out):
         with (out/name).open("x") as f:
             f.write(data)
 if __name__=="__main__":
-    generate(Path(sys.argv[1]))
+    generate(Path(sys.argv[1]),*sys.argv[2:])
 # Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79

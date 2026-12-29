@@ -50,6 +50,26 @@ static bool jv_bind(const struct jg_action *a,unsigned *lba,unsigned *sectors)
     if (!mr_wave.active || mr_wave.layer!=jv.layer || jv.expert>=MR_EMPTY ||
         mr_wave.slot_by_expert[jv.expert]<mr_wave.count || a->ram)
         return false;
+#ifdef T64_JOINT_DESCRIPTION_V8
+    unsigned first=jv.kind==JV_GATE ? 0 : MRD_GATE_PACKETS;
+    unsigned count=jv.kind==JV_GATE ? MRD_GATE_PACKETS : MRD_DOWN_PACKETS;
+    struct mrd_transfer packet;
+    if (a->request>=count || !mrd_lookup(jv.layer,jv.expert,first+a->request,&packet))
+        return false;
+    if (jv.kind==JV_GATE) {
+        const struct v8x_op *op=jv.batch->ops+a->request;
+        unsigned role=packet.role==MRD_GATE ? V8A_GATE : V8A_UP;
+        if (op->role!=role || op->row_start!=packet.row ||
+            op->valid_bytes!=packet.valid || op->backing_bytes!=packet.padded ||
+            op->image_offset%MRD_SECTOR_BYTES ||
+            V8C_PACKED_FIRST+op->image_offset/MRD_SECTOR_BYTES!=packet.lba)
+            return false;
+    } else if (packet.sectors!=down_sectors(jv.layer)) {
+        return false;
+    }
+    *lba=packet.lba;
+    *sectors=packet.sectors;
+#else
     if (jv.kind==JV_GATE) {
         const struct v8x_op *op=jv.batch->ops+a->request;
         if ((op->image_offset&511u) || op->valid_bytes!=28416 || op->backing_bytes!=28672)
@@ -61,6 +81,7 @@ static bool jv_bind(const struct jg_action *a,unsigned *lba,unsigned *sectors)
         *lba=mr_map[jv.layer].lba[2]+(jv.expert*DOWN_COUNT+a->request)*(*sectors);
         if (*sectors!=down_sectors(jv.layer)) return false;
     }
+#endif
     return v8c_admitted(*lba,*sectors);
 }
 

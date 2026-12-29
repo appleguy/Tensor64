@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 TARGET = "tinybrain_joint_guest"
 
 
-def variant(unit, data, *, abi, actions, grants, placement=None, selector=None, replay_phases=4, **cfg):
+def variant(unit, data, *, abi, actions, grants, placement=None, selector=None, replay_phases=4, description=None, **cfg):
     data = head.variant(unit, data, **cfg)
     if unit.name == "tinybrain.c":
         data = edit(data, "extern void da_begin(unsigned,unsigned,unsigned,unsigned,const void *);\n"
@@ -73,7 +73,10 @@ static bool aa_release(void *,const struct v8x_op *);
 
     if placement is not None:
         from joint_placement_v8 import apply
-        return apply(data, placement, selector, replay_phases=replay_phases)
+        data = apply(data, placement, selector, replay_phases=replay_phases)
+    if description is not None:
+        from joint_description_v8 import bind
+        data = bind(data, description)
     return data
 
 
@@ -83,12 +86,19 @@ def configuration(args):
                grants=args.head_grants)
     if bool(args.placement) != bool(args.placement_policy):
         raise ValueError("placement and placement-policy must be supplied together")
+    description = None
+    if getattr(args, "model_description", None):
+        if not args.placement:
+            raise ValueError("model-described resident layout needs checked placement")
+        from joint_description_v8 import load as load_description
+        description = load_description(args.model_description, build.EXTRA["v8_lookup_generated.h"])
     if args.placement:
         from joint_placement_v8 import load
         selector = args.placement_policy.read_text()
         if "static inline void mr_choose(" not in selector:
             raise ValueError("placement-policy lacks the producer selector")
-        cfg.update(placement=load(args.placement), selector=selector)
+        cfg.update(placement=load(args.placement, description=description),
+                   selector=selector, description=description)
     return cfg
 
 
@@ -96,6 +106,7 @@ def options(parser):
     head.options(parser)
     parser.add_argument("--abi", type=Path, required=True)
     parser.add_argument("--model-bounds", action="store_true")
+    parser.add_argument("--model-description", type=Path)
     parser.add_argument("--actions", type=Path, required=True)
     parser.add_argument("--head-grants", type=int, choices=(1, 2), required=True)
     parser.add_argument("--placement", type=Path)

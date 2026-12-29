@@ -11,7 +11,7 @@ TAG = "TBJP"
 TARGET = "tinybrain_joint_placement"
 
 
-def load(path):
+def load(path, *, description=None):
     doc = json.loads(path.read_text())
     for key, expected in (("schema", "tick-placement-v1"),
                           ("address_space", "cart_pi_absolute"),
@@ -34,12 +34,18 @@ def load(path):
     layers = {row["layer"]: row["slots"] for row in doc["layers"]}
     if len(doc["layers"]) != LAYERS or set(layers) != set(range(LAYERS)):
         raise ValueError("placement does not cover each V8 layer exactly once")
+    geometry = {} if description is None else {
+        layer["layer"]:(layer["group"],layer["payload_bytes"])
+        for layer in description["expert_layers"]
+    }
     ordered, objects, assignments, starts = [], [], {}, [0]
     for layer, ids in sorted(layers.items()):
         if len(ids) > EXPERTS:
             raise ValueError("more ranks than V8 experts")
-        group = "HALF" if layer in HALF else "Q4"
-        size = 784384 if group == "HALF" else 686080
+        if description is None:
+            group, size = ("HALF",784384) if layer in HALF else ("Q4",686080)
+        else:
+            group, size = geometry[layer]
         for slot in ids:
             row = slots[slot]
             lo, hi = row["payload"]

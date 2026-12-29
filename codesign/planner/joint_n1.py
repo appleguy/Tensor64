@@ -1,4 +1,4 @@
-"""Compile an observed visit (--layer DIR) or run the legacy fragment diagnostic."""
+"""Compile an observed visit (--layer DIR [DESCRIPTION]) or run the legacy fragment diagnostic."""
 import json
 from pathlib import Path
 import sys
@@ -61,9 +61,11 @@ def probe(out):
 
 
 if __name__=="__main__":
-    if len(sys.argv)==3 and sys.argv[1]=="--layer":
+    if sys.argv[1:2]==["--layer"]:
+        if len(sys.argv) not in (3,4):
+            raise SystemExit("--layer DIR [DESCRIPTION]")
         from model_n1 import generate
-        generate(Path(sys.argv[2]))
+        generate(Path(sys.argv[2]),*sys.argv[3:])
     else:
         probe(Path(sys.argv[1]))
 

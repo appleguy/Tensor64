@@ -2,34 +2,13 @@
 from pathlib import Path
 import json,sys
 from codesign.tick_e2e import joint_guest as j
-from joint_v8 import jr,grant,ticks,workload,PACKED_HASH,PACKED_LBA,RAM
+from joint_v8 import jr,grant,ticks,bind_resident,RAM
 from head_pi_v8 import distribute
-import resident_attention_build as rq
-from mixed_build import deployed_lookup
+import description_v8 as desc
 
-def catalog():
-    saved=rq.build.EXTRA
-    try:
-        rq.build.EXTRA={**saved,"v8_lookup_generated.h":deployed_lookup()}
-        lbas=iter(rq.attention_map())
-    finally:
-        rq.build.EXTRA=saved
-    cart=0x12200800
-    matrices=[]
-    for layer in range(12):
-        for role,n in zip("qkvo",(12,4,4,12)):
-            matrix=[]
-            valid,size=(52224,52224) if role=="v" else (28416,28672)
-            for i in range(n):
-                lba=next(lbas)
-                key=f"l{layer}.{role}.{64*i}"
-                band=jr.Band(key,PACKED_HASH,layer,0,role,64*i,
-                    (lba-PACKED_LBA)*512,lba,size//512,size,valid)
-                matrix.append((band,cart))
-                cart+=size
-            matrices.append(matrix)
-    assert next(lbas,None) is None and cart==0x12d94800
-    return matrices
+def catalog(description=None):
+    doc = desc.default() if description is None else description
+    return desc.attention_catalog(doc,0x12200800,0x12d94800)
 
 def project_ticks(timed):
     """Use projection brackets only. Never transfer ROM read prices."""
@@ -57,7 +36,8 @@ def prices(p,matrices,proxy):
         distribute(tail+op["reader"]-op["rail"],[1]*n),
         (proxy["v" if b.role=="v" else "q4",b.row==0] for m in matrices for b,_ in m)))
 
-def wave(matrix,costs,ram):
+def wave(matrix,costs,ram,*,description=None):
+    doc=desc.default() if description is None else description
     requests,carry,setup,uses,bindings=[],[],{},{},{}
     for (band,source),(post,pi,join,use) in zip(matrix,costs,strict=True):
         k=band.id
@@ -65,9 +45,9 @@ def wave(matrix,costs,ram):
         requests.append(jr.Request(k,band,"route",(k+".use",),ticks(1),ticks(pi),ticks(join)))
         setup[k]=ticks(post)
         uses[k+".use"]=ticks(use)
-        bindings[k+".use"]=dict(row=band.row,rows=64,source=source,lba=band.lba,
+        bindings[k+".use"]=dict(row=band.row,rows=doc["attention"][band.layer][band.role]["rows"],source=source,lba=band.lba,
                                 valid=band.valid_bytes,padded=band.pi_bytes)
-    model=workload("attention."+requests[0].id,requests,uses,bindings)
+    model,requests=bind_resident(doc,"attention."+requests[0].id,requests,uses,bindings)
     return j.Wave(model,tuple(requests),{"cart":grant([(matrix[0][1],
         matrix[-1][1]+matrix[-1][0].pi_bytes)]),"rdram":grant(ram)},tuple(carry),
         jr.Policy(mode="fixed",keep=tuple(("cart",x.band.id) for x in requests)),
@@ -85,12 +65,14 @@ def phases(timed):
     cap,=data["captures"].values()
     return cap["result"]["phases"]
 
-def source(matrices,phase,ram,proxy):
+def source(matrices,phase,ram,proxy,*,description=None):
     costs=prices(phase,matrices,proxy)
     parts=[]
     i=0
-    for m in matrices[:4]:
-        rows,*_=pair(wave(m,costs[i:i+len(m)],ram))
+    for m in matrices:
+        if m[0][0].layer!=matrices[0][0][0].layer:
+            break
+        rows,*_=pair(wave(m,costs[i:i+len(m)],ram,description=description))
         for arm,stream in zip(("serial","early"),rows):
             parts.append(j.array("jg_"+m[0][0].role+"_"+arm,stream))
         i+=len(m)
