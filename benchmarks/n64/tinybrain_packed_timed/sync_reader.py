@@ -15,14 +15,18 @@ REACQUIRE = "--reacquire" in sys.argv
 PROFILE = "--profile" in sys.argv
 ORDER = "--order" in sys.argv
 FOLD = "--fold" in sys.argv
+LEASE = "--lease" in sys.argv
+LANDING = "--landing" in sys.argv or LEASE
 PAIRS = "--pairs" in sys.argv or FOLD
 FANOUT = "--fanout" in sys.argv or REACQUIRE or PROFILE or ORDER or PAIRS
 SELECT = "--select" in sys.argv
 TRIM = "--trim" in sys.argv or SELECT
 CHAIN = "--expert" in sys.argv or TRIM
-if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT))>1 or sum((PROFILE,REACQUIRE,ORDER,PAIRS))>1:
+if sum((VALUE,HEAD,DOWN,CHAIN,FANOUT,LANDING))>1 or sum((PROFILE,REACQUIRE,ORDER,PAIRS))>1:
     raise ValueError("select one reader")
 TAG, role, count, dep.LENGTH = (
+    ("TBGC","lease",16,16*28672) if LEASE else
+    ("TBGL","landing",16,16*28672) if LANDING else
     ("TBGF","fold",16,16*28672) if FOLD else
     ("TBGI","pairs",16,16*28672) if PAIRS else
     ("TBGO","order",16,16*28672) if ORDER else
@@ -212,6 +216,18 @@ def fixture(base, host):
     def part(s,a,b):
         start=s.index(a)
         return s[start:s.index(b,start)]
+
+    if LANDING:
+        src += "#define LEASE "+str(int(LEASE))+"\n"
+        body = body.split("/* DEVICE */")[0] + (HERE/"landing.inc").read_text()
+        gate = linked_orders()
+        gate += part((HERE/"fanout_fold.inc").read_text(), "static __attribute__", "static void activate_pair")
+        loop = part(original(GATE_PIN,"tinybrain.c"),
+                    "        for (int i = 0; i < HIDDEN; ++i) {\n            float a = gate[i];",
+                    "        jobs[j] = (struct matvec)")
+        gate = replace(gate, "/* NATIVE */", loop.replace("i < HIDDEN", "i < count"))
+        oracle = part((HERE/"fanout.inc").read_text(), "        if (!i) {\n            memcpy(vector", "        band_time b=")
+        body = replace(body, "/* ORACLE */", oracle)
 
     clocks = part(timed, "static inline unsigned tbpt_count", "static void finish_guest")
     clocks += part(dep_src,"typedef struct {","static struct {")
