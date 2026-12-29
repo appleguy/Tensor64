@@ -27,6 +27,7 @@ ROMS = {
     "staged-resident-expert": "dec95f0e5f3b0bf8462d545f7768750ecc9982e106a5bd9347a5a6ca98acd648",
     "staged-resident-frequency": "efe40f8c5d7ef241dbf153e0af042e8fdd5eea1ee9df21f993e80f8da20e518d",
     "staged-resident-sigmoid": "a1a4b892bbd65e5bb2e25dc4b4e6edc9ad543fe9d6c69e07a51b4fa38bf65953",
+    "live-resident": "0d1150dedf935643e6cee3d6dcc722547bb1d5bc3e9587092a9832377452a48a",
     "planned-resident": "046da212cfa0f44d6456cd38da54baf9fae21d681e1a384f116e8d3472ace8a5",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
     "staged-share": "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083",
@@ -208,6 +209,8 @@ def staged_three(name="staged-three"):
     if ids["stop"] and decisions == [(31928, 21661), (21661, 25), (25, 7)]:
         metrics["matched_reference_mean_s"] = 31.799
         metrics["saved_vs_reference_mean_s"] = 31.799 - metrics["decode_mean_s"]
+    if "live" in result:
+        metrics.update({f"live_{key}": value for key, value in result["live"].items()})
     return dict(captures={name: c}, hz=HZ, metrics=metrics, steps=steps,
                 termination="stop" if ids["stop"] else "cap",
                 prefill=dict(operator_costs(prefill), wall_s=metrics["prefill_s"],
@@ -1201,6 +1204,7 @@ if __name__ == "__main__":
                 "staged-resident-attention": lambda: staged_three("staged-resident-attention"),
                 "staged-resident-expert": lambda: staged_three("staged-resident-expert"),
                 "staged-resident-frequency": lambda: staged_three("staged-resident-frequency"),
+                "live-resident": lambda: staged_three("live-resident"),
                 "planned-resident-compare": lambda: compare_frequency_resident("planned-resident", "planned"),
                 "staged-resident-sigmoid-compare": lambda: compare_frequency_resident(
                     "staged-resident-sigmoid", "sigmoid"),
