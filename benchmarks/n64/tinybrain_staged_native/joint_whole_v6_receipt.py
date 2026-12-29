@@ -1,4 +1,4 @@
-"""Whole-v6 uses the two-landing TBDL wire, including the one LIST handback."""
+"""Whole-v6 uses two landings and one LIST handback on TBDL and TBDS."""
 try:
     from tinybrain_joint_session_log import _validate_session
 except ModuleNotFoundError:
@@ -10,6 +10,7 @@ except ModuleNotFoundError:
 ROM = "5997c40d93fc4abf77fcdf14d1f97a8f13ff672ee9db3834c2008b90d01b672e"
 COLD_ROM = "44d0c36fb1c70ee89946adc10e2261a0932edc923fe193126a1db5dac14b019f"
 STRICT_ROM = "54aad2381c8b4e864100acf7f511f2a5bf25f5263f86b4add78199ec8d08dfa2"
+SPLIT_ROM = "2bee3948f5ab24d3b3de1fc2f30ee51f38ab7c5200670b1ab9956b7aec9f5cf6"
 
 
 def validate(lines, *, physical=True, rom_zhash, cold=False, strict=False):
@@ -24,6 +25,16 @@ def validate(lines, *, physical=True, rom_zhash, cold=False, strict=False):
     result.update(landings=2, offset=0x700, rom_zhash=rom_zhash, whole_cold=cold)
     if strict:
         result["strict_tickets"] = True
+    return result
+
+
+def validate_split(lines, *, physical=True, rom_zhash):
+    """TBDS identifies the split link. Session totals do not count early posts."""
+    if rom_zhash != SPLIT_ROM:
+        raise ValueError("TBDS requires the checked split ROM")
+    result = _validate_session(lines, physical, "TBDS", 2)
+    result.update(landings=2, offset=0x700, rom_zhash=rom_zhash,
+                  whole_cold=True, strict_tickets=True, split=True)
     return result
 
 

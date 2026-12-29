@@ -2,11 +2,30 @@
 import unittest
 
 from joint_decision_receipt import ROM_BY_LANDINGS, ROM_BY_OFFSET, validate as decision
-from joint_whole_v6_receipt import COLD_ROM, ROM, STRICT_ROM, validate
+from joint_whole_v6_receipt import COLD_ROM, ROM, SPLIT_ROM, STRICT_ROM, validate, validate_split
 from test_joint_decision_receipt import sample
 
 
 class TestWholeV6(unittest.TestCase):
+    def test_split_wire_and_link(self):
+        for tokens in ((7,), (3, 1), (3, 5, 7), (31928, 21661, 25, 7), (3, 4, 5, 6)):
+            old = sample(tokens, landings=2)
+            wire = old.replace("TBDL", "TBDS").replace("tbdl29", "tbds29").replace("5442444c", "54424453")
+            result = validate_split(wire, rom_zhash=SPLIT_ROM)
+            self.assertEqual(result["terminal"], wire.splitlines()[-1])
+            self.assertTrue(result["split"] and result["whole_cold"] and result["strict_tickets"])
+            self.assertEqual(result["session"]["posted"], result["state"]["stages"])
+            for bad in (old, wire.replace("54424453", "5442444c"), wire.replace("tbds29", "tbdl29"),
+                        wire.replace("open=1,close=1", "open=1,close=0"), wire.splitlines()[-1]):
+                with self.assertRaises(ValueError):
+                    validate_split(bad, rom_zhash=SPLIT_ROM)
+            with self.assertRaises(ValueError):
+                validate(wire, cold=True, strict=True, rom_zhash=STRICT_ROM)
+            for wrong in (ROM, COLD_ROM, STRICT_ROM, None, SPLIT_ROM[:8],
+                          "ff87b1bdb3ad3666fdb83139fc04b5a0d425ea192f8958e3896656a0ead79eee"):
+                with self.assertRaises(ValueError):
+                    validate_split(wire, rom_zhash=wrong)
+
     def test_stops_and_cap(self):
         for tokens in ((1,), (3, 7), (3, 5, 1), (31928, 21661, 25, 7), (3, 4, 5, 6)):
             raw = sample(tokens, landings=2)
