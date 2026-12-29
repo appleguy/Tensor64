@@ -39,6 +39,10 @@ def follow(unit,data):
     if unit.name!="native.c":
         return data
     data=backend(data)
+    main="int main(void)\n{"
+    data=edit(data,main,(build.HERE/"resident_follow_aux.inc").read_text()+"\n"+main)
+    halt="    *SP_STATUS=SP_WSTATUS_SET_HALT|SP_WSTATUS_CLEAR_INTR;"
+    data=edit(data,halt,"    tbrg_wait_start();\n"+halt)
     data=edit(data,"report_ops(i);",r'''const struct fc_totals *m=fc_stat+i;
     debugf(TAG ",LIST,i=%u,lists=%u,posted=%u,joined=%u,hints=%u,closed=%u,pending=%u,quiet=%u\n",
         i,m->lists,m->posted,m->joined,m->hints,m->closed,m->pending,m->quiet);
@@ -49,14 +53,14 @@ def follow(unit,data):
 #undef FC_COUNT
     report_ops(i);''')
     return (data.replace("TBRF,","TBRG,").replace('"TBRF"','"TBRG"')
-            .replace('"tbrf28"','"tbrg28"')
+            .replace('"tbrf28"','"tbrga28"')
             .replace('"tinybrain_staged_resident_frequency"','"tinybrain_staged_resident_follow"'))
 
 
 if __name__=="__main__":
     configure("all")
     check_lookup()
-    build.MAC="/Volumes/NVM/T64-build/tinybrain-staged-resident-follow-20261228"
+    build.MAC="/Volumes/NVM/T64-build/tinybrain-staged-resident-follow-aux-20261228"
     build.NAME="tinybrain_staged_resident_follow"
     {"build":lambda:build.build(mixed=True,adapt=follow)}[sys.argv[1]]()
 

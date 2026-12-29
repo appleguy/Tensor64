@@ -7,6 +7,10 @@ except ModuleNotFoundError:
     frequency=run_path(str(Path(__file__).with_name("resident_frequency_receipt.py")))["validate"]
 
 
+READY="TBRG,READY,aux=54425247"
+START="TBRG,START,aux=54425247"
+
+
 def fields(row,names):
     pairs=[x.partition("=") for x in row.split(",")[2:]]
     if [x[0] for x in pairs]!=names.split() or not all(v.isdecimal() for _,_,v in pairs):
@@ -18,8 +22,11 @@ def validate(lines, *, physical=True):
     if isinstance(lines,str):
         lines=lines.splitlines()
     rows=[s.strip() for s in lines if s.startswith("TBRG,")]
-    if not physical or not rows or not rows[0].startswith("TBRG,MEDIA,build=tbrg28,"):
-        raise ValueError("TBRG requires a physical follow guest")
+    if (not physical or len(rows)<3 or rows[:2]!=[READY,START] or
+            not rows[2].startswith("TBRG,MEDIA,build=tbrga28,") or
+            any(s.startswith(("TBRG,READY,", "TBRG,START,")) for s in rows[2:])):
+        raise ValueError("TBRG requires one fresh AUX start before media")
+    rows=rows[2:]
     base=[]
     stats=[]
     for j,row in enumerate(rows):
@@ -38,7 +45,7 @@ def validate(lines, *, physical=True):
             if not j or not rows[j-1].startswith("TBRG,LIST,"):
                 raise ValueError("TBRG orphan span")
         else:
-            base.append(row.replace("TBRG,","TBRF,",1).replace("build=tbrg28,","build=tbrf28,"))
+            base.append(row.replace("TBRG,","TBRF,",1).replace("build=tbrga28,","build=tbrf28,"))
     result=frequency(base)
     for p,m in zip(result["phases"],stats,strict=True):
         n=p["resident_expert"]["bypass"]//28
@@ -53,7 +60,8 @@ def validate(lines, *, physical=True):
                 or sum(m[k] for k in ("setup","publish","wait","close","pi_pending","pi_quiet"))>gate["rail"]):
             raise ValueError("TBRG list coverage, shutdown or service mismatch")
         p["follow"]=m
-    result["media"]["build"]="tbrg28"
+    result["media"]["build"]="tbrga28"
+    result["start_aux"]=0x54425247
     result["terminal"]=rows[-1]
     return result
 
