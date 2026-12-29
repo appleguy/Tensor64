@@ -100,6 +100,8 @@ def options(parser):
     parser.add_argument("--homes", type=Path)
     parser.add_argument("--carry-policy", type=Path)
     parser.add_argument("--carry-actions", type=Path)
+    parser.add_argument("--fill-mode", choices=("serial","early"))
+    parser.add_argument("--fill-schedule", type=Path)
 
 
 def main():
@@ -136,6 +138,17 @@ def main():
             def adapt(unit, data):
                 emitted = base_carry(unit, data)
                 return apply(emitted, policy) if unit.name == "native.c" else emitted
+        if bool(args.fill_mode) != bool(args.fill_schedule):
+            parser.error("fill-mode and fill-schedule must be supplied together")
+        if args.fill_mode:
+            if not args.carry_policy:
+                parser.error("replacement fill requires the checked carry policy")
+            from joint_fill_v8 import TARGET as target, apply as apply_fill, load as load_fill
+            schedule = load_fill(args.fill_schedule)
+            base_fill = adapt
+            def adapt(unit, data):
+                emitted = base_fill(unit, data)
+                return apply_fill(emitted, schedule, args.fill_mode) if unit.name == "native.c" else emitted
         build.MAC, build.NAME = str(args.output), target
         build.build(mixed=True, adapt=adapt)
         if args.homes:
