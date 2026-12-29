@@ -20,6 +20,7 @@ ROMS = {
     "staged-mixed-trace": "d2a36792a14fdf8f53f7c15dbb91af56c7d21e355c2ab0b58c2dc5035f880f29",
     "staged-mixed-head": "25e9c68d6b5d15deaf9a3e331acefa4ab42d126fefeae729e4170005299fbfa7",
     "staged-mixed-all": "548c9e7adf79a03e883c30e91a6f9486bd147c3dba862c9360fa076d1c74834f",
+    "staged-three": "aef3f1459a99d216011c4fe7f482dc523970deb110647064c5c7e91e5c628cbc",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
     "staged-share": "e3435b7f1ec666e46ca005ff3f9f3edec9044444048134bf5215fb86b0232083",
     "staged-use": "c4b75d9e71b5ac73522a98a728ace425b5741a810334cf48fb497f4a1b9a3b57",
@@ -170,6 +171,38 @@ def staged_trace(name="staged-mixed-trace"):
                          "Outside includes CPU, SP waits, dispatch and instrumentation. "
                          "Wire occupancy, SDRAM row events and true idle are unobserved.")
     return result
+
+
+def staged_three():
+    name = "staged-three"
+    c = capture(name)
+    result = c["result"]
+    ids = result["ids"]
+    init, prefill, *decode = result["phases"]
+    metrics = dict(prefill_id=ids["prefill"], step_count=ids["steps"],
+                   stop=ids["stop"], total_s=ids["total"]/HZ,
+                   setup_s=ids["setup"]/HZ, finish_s=ids["finish"]/HZ,
+                   init_s=init["ticks"]/HZ, prefill_s=prefill["ticks"]/HZ)
+    steps = []
+    for i, phase in enumerate(decode, 1):
+        costs = operator_costs(phase)
+        step = dict(input=phase["input"], output=phase["output"],
+                    wall_s=phase["ticks"]/HZ, sd_bytes=phase["sectors"]*512,
+                    pi_bytes=phase["sectors"]*512, transactions=phase["calls"],
+                    copy_bytes=phase["bytes"], **costs)
+        steps.append(step)
+        metrics.update({f"step{i}_{k}": v for k, v in step.items()})
+    if steps:
+        metrics["decode_total_s"] = sum(p["ticks"] for p in decode)/HZ
+        metrics["decode_mean_s"] = metrics["decode_total_s"]/len(steps)
+    decisions = [(s["input"], s["output"]) for s in steps]
+    if ids["stop"] and decisions == [(31928, 21661), (21661, 25), (25, 7)]:
+        metrics["matched_reference_mean_s"] = 31.799
+        metrics["saved_vs_reference_mean_s"] = 31.799 - metrics["decode_mean_s"]
+    return dict(captures={name: c}, hz=HZ, metrics=metrics, steps=steps,
+                termination="stop" if ids["stop"] else "cap",
+                prefill=dict(operator_costs(prefill), wall_s=metrics["prefill_s"],
+                             output=ids["prefill"]))
 
 
 def compare_native(whole=False, *, mixed=False):
@@ -1120,6 +1153,7 @@ if __name__ == "__main__":
                 "staged-mixed-trace": staged_trace,
                 "staged-mixed-head": lambda: staged_trace("staged-mixed-head"),
                 "staged-mixed-all": lambda: staged_trace("staged-mixed-all"),
+                "staged-three": staged_three,
                 "staged-gate": staged_gate,
                 "staged-share": lambda: staged_list("staged-share"),
                 "staged-use": lambda: staged_list("staged-use"),
