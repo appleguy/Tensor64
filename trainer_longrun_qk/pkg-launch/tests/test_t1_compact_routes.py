@@ -1,10 +1,21 @@
 """Test prefill, shrinking decode batches and stop accounting."""
 import unittest
 import torch
-from experiments.t1_compact_routes import Routes
+from experiments.t1_compact_routes import Routes, SAVED, short_weights
 
 
 class TestRoutes(unittest.TestCase):
+    def test_short_child_matches_parent_and_saved_adaptation(self):
+        parent = {"step": 12288}
+        recipe = dict(arm="short", updates=325, betas=(0.9, 0.95))
+        child = dict(parent=parent, adaptation=recipe, model={"weight": 1})
+        saved = dict(adaptation=dict(recipe, betas=[0.9, 0.95]), comparator_zhash=SAVED)
+        self.assertIs(short_weights(child, parent, saved), child["model"])
+        with self.assertRaises(ValueError):
+            short_weights(child, {"step": 6144}, saved)
+        with self.assertRaises(ValueError):
+            short_weights(dict(child, adaptation=dict(recipe, arm="short-kd")), parent, saved)
+
     def test_stops_drift_and_batch_shrink(self):
         observer = Routes({'a':[1,2], 'b':[3,4]})
         for n in (4,3):

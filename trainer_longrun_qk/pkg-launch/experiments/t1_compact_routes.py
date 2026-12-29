@@ -1,4 +1,4 @@
-"""Score the 12,288 T1 control with two tied tables and observe expert inputs."""
+"""Score the 12,288 T1 parent or its short-answer child with two tied tables."""
 import argparse
 from contextlib import ExitStack
 import json
@@ -13,6 +13,16 @@ from tokenizers import Tokenizer
 CODEC = "e2be5ae6c488bf77acd68ab2444f4aec21b8ea840e602a7fdd9346b4d44b0ef0"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
 SAVED = "16e6ce130c39d5d7356d13caadd3fcea574b0cd078f0cfcd868866d8ab83b023"
+SHORT_SAVED = "c57b52eb646881d004e07a3ec95cd98011667a9716e0fce7d01f2d0e69132bea"
+
+
+def short_weights(child, parent, saved):
+    recipe = child["adaptation"]
+    if (child["parent"] != parent or saved["comparator_zhash"] != SAVED
+            or json.loads(json.dumps(recipe)) != saved["adaptation"]
+            or recipe["arm"] != "short" or recipe["updates"] != 325):
+        raise ValueError("Short child must match the 1331 answer run and 1323 parent")
+    return child["model"]
 
 
 class Routes:
@@ -103,10 +113,13 @@ def main():
     for key in ("base", "engine", "codec", "checkpoint", "saved", "output", "tokenizer", "prompts", "ggml"):
         parser.add_argument("--" + key, required=True, type=Path)
     parser.add_argument("--step", type=int, choices=[12288], required=True)
-    parser.add_argument("--arm", choices=["control"], required=True)
+    parser.add_argument("--arm", choices=["control", "short"], required=True)
+    parser.add_argument("--adapted", type=Path)
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
+    if (args.arm == "short") != (args.adapted is not None):
+        parser.error("Only the short arm requires --adapted")
     if args.device != ("cpu" if args.preflight else "cuda") or args.output.exists():
         parser.error("Use CPU for preflight, CUDA for scoring and a fresh output directory")
 
@@ -121,7 +134,7 @@ def main():
     engine = weights["load_source"](args.engine, base["ENGINE"], "engine")
     tok = Tokenizer.from_str(base["checked"](args.tokenizer.read_bytes(), base["PYRA"]).decode())
     prompts = base["render"](args.prompts.read_bytes(), tok)
-    saved = json.loads(base["checked"](args.saved.read_bytes(), SAVED))
+    saved = json.loads(base["checked"](args.saved.read_bytes(), SHORT_SAVED if args.adapted else SAVED))
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True, mmap=True)
     identity = base["checkpoint_identity"](state)
     if (identity != saved["checkpoint"] or identity["step"] != args.step
@@ -130,8 +143,16 @@ def main():
         raise ValueError("Not the 1323 checkpoint and panel")
     model = engine["build"](False, args.device, vocab_size=16384, bos_token_id=None).eval()
     model.config.pad_token_id = 0
-    model.load_state_dict(state["model"], strict=True)
-    del state
+    if args.adapted:
+        parent = dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
+                      engine=base["ENGINE"], tokenizer=base["PYRA"], checkpoint=str(args.checkpoint))
+        del state
+        child = torch.load(args.adapted, map_location="cpu", weights_only=True, mmap=True)
+        model.load_state_dict(short_weights(child, parent, saved), strict=True)
+        del child
+    else:
+        model.load_state_dict(state["model"], strict=True)
+        del state
     _, tied = weights["selected"](model)
     if args.preflight:
         Routes(prompts)
@@ -153,6 +174,8 @@ def main():
                       precision="bf16", context=base["CONTEXT"], generated=len(result["records"]),
                       policy=saved["policy"], quantization=quant, compact_tied=kind.replace("_k", "_K"),
                       quant_seconds=quant_seconds, decode_seconds=time.monotonic()-start)
+        if args.adapted:
+            result.update(adaptation=saved["adaptation"], comparator_zhash=SHORT_SAVED)
         with (args.output / f"{kind}-tied.json").open("x") as f:
             json.dump(result, f, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         print(kind, result["generated"], result["route_changed_rows"], flush=True)
