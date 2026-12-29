@@ -59,7 +59,7 @@ def child_path(args):
             raise ValueError("Reply binding requires --child")
         return None
     if args.step != 12288 or reply[0] not in CHAT_ARMS or reply[1:] != (CHAT_PLAN, CHAT_ARC_PAIRING):
-        raise ValueError("Child stock ARC requires the verified 12288 parent, paired arm and exact reply input pin")
+        raise ValueError("Child stock scoring requires the verified 12288 parent, paired arm and exact reply input pin")
     return child
 
 
@@ -117,6 +117,31 @@ def smoke(lm):
     raise AssertionError("Overlong continuation accepted")
 
 
+def panel_samples(result, task):
+    rows = result["samples"][task]
+    if len(rows) != PANELS[task] or any(row["doc_id"] != i for i, row in enumerate(rows)):
+        raise ValueError(f"Expected full ordered {task} panel")
+    return rows
+
+
+def paired_flips(reference, candidate, task):
+    """Return correctness flips for matching full stock result panels."""
+    fields = ("doc_hash", "prompt_hash", "target_hash", "arguments", "filter")
+    metrics = ("acc", "acc_norm")
+    flips = {metric: {"gained": [], "lost": []} for metric in metrics}
+    for a, b in zip(panel_samples(reference, task), panel_samples(candidate, task), strict=True):
+        doc_id = a["doc_id"]
+        if any(a[field] != b[field] for field in fields):
+            raise ValueError(f"Expected matching {task} sample at doc_id {doc_id}")
+        for metric in metrics:
+            before, after = a[metric], b[metric]
+            if before not in (0, 1) or after not in (0, 1):
+                raise ValueError(f"Expected binary {task} {metric} at doc_id {doc_id}")
+            if before != after:
+                flips[metric]["gained" if after else "lost"].append(doc_id)
+    return flips
+
+
 def main(engine=None):
     parser = argparse.ArgumentParser(description=__doc__)
     if engine is None:
@@ -137,11 +162,9 @@ def main(engine=None):
     if args.tasks is None:
         args.tasks = list(ARC_TASKS if args.child else PANELS)
     try:
-        child = child_path(args)
+        child_path(args)
     except ValueError as exc:
         parser.error(str(exc))
-    if child is not None and any(task not in ARC_TASKS for task in args.tasks):
-        parser.error("Paired child scoring uses ARC Easy and ARC Challenge")
     if version("lm_eval") != "0.4.12":
         parser.error("Expected lm_eval==0.4.12")
     lm, identity = load(args, engine)
@@ -153,9 +176,7 @@ def main(engine=None):
     from lm_eval.utils import handle_non_serializable
     result = simple_evaluate(model=lm, tasks=args.tasks, num_fewshot=0, log_samples=True)
     for task in args.tasks:
-        rows = result["samples"][task]
-        if len(rows) != PANELS[task] or any(r["doc_id"] != i for i, r in enumerate(rows)):
-            raise ValueError(f"Expected full ordered {task} panel")
+        panel_samples(result, task)
         for key in ("acc,none", "acc_norm,none"):
             if not math.isfinite(result["results"][task][key]):
                 raise ValueError(f"Invalid {task} {key}")

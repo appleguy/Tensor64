@@ -47,7 +47,7 @@ class TestT1(unittest.TestCase):
         self.assertEqual(self.lm.counts["overflow"], 1)
 
 
-class TestChildARC(unittest.TestCase):
+class TestChildLikelihood(unittest.TestCase):
     def setUp(self):
         self.args = SimpleNamespace(
             step=12288, checkpoint=Path("parent/step-012288.pt"), tokenizer=Path("tokenizer"),
@@ -146,15 +146,46 @@ class TestChildARC(unittest.TestCase):
                   "--tokenizer", "tokenizer", "--smoke"]
         reply = ["--child", "reply.pt", "--reply-arm", self.args.reply_arm,
                  "--reply-input", self.args.reply_input, "--reply-input-pin", self.args.reply_input_pin]
-        for flags, tasks in ((common, list(likelihood.PANELS)), (common + reply, list(likelihood.ARC_TASKS))):
+        panels = ["piqa", "hellaswag"]
+        cases = (
+            (common, list(likelihood.PANELS)),
+            (common + reply, list(likelihood.ARC_TASKS)),
+            (common + reply + ["--tasks", *panels], panels),
+        )
+        for flags, tasks in cases:
             with self.subTest(tasks=tasks), patch.object(sys, "argv", flags):
                 with (patch.object(likelihood, "version", return_value="0.4.12"),
                       patch.object(likelihood, "load", return_value=(object(), {})) as load,
                       patch.object(likelihood, "smoke"), patch("builtins.print")):
                     likelihood.main(self.engine)
                 self.assertEqual(load.call_args.args[0].tasks, tasks)
-        with (patch.object(sys, "argv", common + reply + ["--tasks", "piqa"]),
-              patch.object(likelihood.argparse.ArgumentParser, "error", side_effect=ValueError) as error):
-            with self.assertRaises(ValueError):
-                likelihood.main(self.engine)
-        error.assert_called_once_with("Paired child scoring uses ARC Easy and ARC Challenge")
+
+
+class TestPairedFlips(unittest.TestCase):
+    def setUp(self):
+        def row(i, acc, acc_norm):
+            return dict(doc_id=i, doc_hash=f"doc-{i}", prompt_hash=f"prompt-{i}",
+                        target_hash="gold", arguments=[["prompt", "choice"]], filter="none",
+                        acc=acc, acc_norm=acc_norm)
+
+        self.reference = {"samples": {"piqa": [row(0, 0, 1), row(1, 1, 0), row(2, 1, 1)]}}
+        self.candidate = {"samples": {"piqa": [row(0, 1, 0), row(1, 0, 1), row(2, 1, 1)]}}
+        self.panel = patch.dict(likelihood.PANELS, piqa=3)
+        self.panel.start()
+        self.addCleanup(self.panel.stop)
+
+    def test_reports_raw_and_normalized_flips(self):
+        self.assertEqual(likelihood.paired_flips(self.reference, self.candidate, "piqa"), {
+            "acc": {"gained": [0], "lost": [1]},
+            "acc_norm": {"gained": [1], "lost": [0]},
+        })
+
+    def test_same_doc_id_and_hashes_cannot_hide_changed_continuation(self):
+        self.candidate["samples"]["piqa"][0]["arguments"][0][1] = "different choice"
+        with self.assertRaisesRegex(ValueError, "matching piqa sample at doc_id 0"):
+            likelihood.paired_flips(self.reference, self.candidate, "piqa")
+
+    def test_rejects_partial_panel(self):
+        self.candidate["samples"]["piqa"].pop()
+        with self.assertRaisesRegex(ValueError, "full ordered piqa panel"):
+            likelihood.paired_flips(self.reference, self.candidate, "piqa")
