@@ -32,7 +32,8 @@ LEAN_LATE = {f"lean-{host}-{layout}-32768": (host, layout)
 LEAN_ARMS.update(LEAN_LONG)
 LEAN_ARMS.update(LEAN_LATE)
 LEAN_REPLY = {name+"-qa2": name for name, pair in LEAN_LONG.items() if pair in LEAN_LATE.values()}
-LEAN_ARMS.update({name: LEAN_LONG[base] for name, base in LEAN_REPLY.items()})
+LEAN_REPLY["lean-flux-h12kv4-32768-qa2"] = "lean-flux-h12kv4-32768"
+LEAN_ARMS.update({name: LEAN_ARMS[base] for name, base in LEAN_REPLY.items()})
 QA2 = "daed17fa507f2d51a5e22896d3a863991f2f6a45fecf63504115f0aa7c5bf4c4"
 LEAN_COMPACT = {f"{name}-{suffix}": (name, kind)
                 for name in (*LEAN_LONG, *LEAN_LATE) if name in LEAN_LATE or name.startswith("lean-flux-")
@@ -167,8 +168,8 @@ def check_lean(name, data, inputs):
                 or recipe.get("turns") != 8261 or recipe.get("updates") != 1033
                 or recipe.get("labels") != "answer-and-eos" or recipe.get("passes") != 1
                 or state.get("reply_updates") != 1033 or not state.get("parent_result")
-                or inputs.setdefault(("parent", variant), state["parent_result"]) != state["parent_result"]
-                or inputs.setdefault(("lean", "qa2"), recipe) != recipe):
+                or inputs.get(("parent", variant), state["parent_result"]) != state["parent_result"]
+                or inputs.get(("lean", "qa2"), recipe) != recipe):
             raise ValueError("Expected the matched answer-only pass")
     elif "adaptation" in data or "reply_updates" in state:
         raise ValueError("An adapted checkpoint cannot be a native control")
@@ -203,6 +204,9 @@ def check_lean(name, data, inputs):
             or data["generated"] != 64 or data["policy"] != "greedy-eos-or-lf-after-content"
             or inputs.setdefault(("lean", step), common) != common):
         raise ValueError("Mismatched lean attention comparison")
+    if variant in LEAN_REPLY:
+        inputs[("parent", variant)] = state["parent_result"]
+        inputs[("lean", "qa2")] = recipe
 
 
 def read_arm(name, source, rows, inputs):

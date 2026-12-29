@@ -135,6 +135,14 @@ class Broad64Test(unittest.TestCase):
                 check_lean(child, dict(compact, checkpoint=dict(state, parent_result="wrong")), inputs)
             with self.assertRaises(ValueError):
                 check_lean(name+f"-q4k-q{bits}k", compact, inputs)
+        late = "lean-flux-h12kv4-32768-qa2"
+        with self.assertRaises(ValueError):
+            check_lean(late, raw, inputs)
+        state.update(step=32768, cursor_after_32768=[7], train=list(range(256)),
+                     parent_result="late")
+        check_lean(late, raw, inputs)
+        with self.assertRaises(ValueError):
+            check_lean(name+"-qa2", raw, inputs)
 
     def test_recurrent_pair_matches_training_stream_and_uses_pyra(self):
         import json

@@ -8,6 +8,21 @@ from experiments import recurrent_moe as ref
 
 
 class AnswerOnly(unittest.TestCase):
+    def test_parent_pins(self):
+        from unittest.mock import Mock
+        lean, prior, check = Mock(), Mock(), Mock()
+        args = ({"step": 16384}, "config", "flux", "h12kv4", {}, {})
+        reply.parent_identity(lean, *args, None, check)
+        lean.continuation_identity.assert_called_once_with(*args)
+        lean.late_identity.assert_not_called()
+        prior.read_bytes.return_value = b"earlier receipt"
+        args[0]["step"] = 32768
+        reply.parent_identity(lean, *args, prior, check)
+        lean.late_identity.assert_called_once_with(*args, b"earlier receipt", check)
+        lean.late_identity.side_effect = ValueError("mismatched parent")
+        with self.assertRaisesRegex(ValueError, "mismatched parent"):
+            reply.parent_identity(lean, *args, prior, check)
+
     def test_labels(self):
         x, y = reply.collate([([3, 4], [5, 6, 1]), ([2], [7, 1])])
         self.assertEqual(x.tolist(), [[3, 4, 5, 6], [2, 7, 0, 0]])

@@ -149,11 +149,20 @@ def write(path, report):
         json.dump(report, out, ensure_ascii=False, allow_nan=False)
 
 
+def parent_identity(lean, state, cfg, host, arm, report, reference, prior_result, checked):
+    if prior_result is None:
+        return lean.continuation_identity(state, cfg, host, arm, report, reference)
+    return lean.late_identity(state, cfg, host, arm, report, reference,
+                              prior_result.read_bytes(), checked)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", required=True, choices=("flux", "wrx80"))
     parser.add_argument("--arm", required=True, choices=("haidass", "h12kv4"))
     parser.add_argument("--checkpoint", required=True, type=Path)
+    parser.add_argument("--prior-result", type=Path,
+                        help="Use a 32768 checkpoint, checking its earlier 16384 result.json")
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
@@ -179,15 +188,17 @@ def main():
     train, recipe = training_data(tok, fd(12).read_bytes())
     report = args.checkpoint.with_name("result.json").read_bytes()
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True, mmap=True)
-    _, (cfg,) = lean.pair_layouts(ref, args.host, args.arm, 16384)
-    identity = lean.continuation_identity(state, cfg, args.host, args.arm, json.loads(report), reference)
+    step = 32768 if args.prior_result is not None else 16384
+    _, (cfg,) = lean.pair_layouts(ref, args.host, args.arm, step)
+    identity = parent_identity(lean, state, cfg, args.host, args.arm, json.loads(report),
+                               reference, args.prior_result, base.checked)
     with torch.device("meta" if args.preflight else "cpu"):
         net = scorer.model_for_scoring(ref, cfg, False)
     net.load_state_dict(state["model"], strict=True, assign=args.preflight)
     net.head.weight = net.embed.weight
     del state
     metadata = dict(host=args.host, arm=args.arm, parent=str(args.checkpoint),
-                    parent_result=digest(report), parent_step=16384, adaptation=recipe)
+                    parent_result=digest(report), parent_step=step, adaptation=recipe)
     print(json.dumps(metadata), flush=True)
     if args.preflight:
         return
@@ -206,7 +217,7 @@ def main():
     write(args.root / "result.json", dict(**metadata, held=held_scores, **timing))
     start = time.monotonic()
     records = scorer.score(torch, base, net, tok, prompts, False, "cuda:0")
-    checkpoint = dict(identity, step=16384, path=str(child), arm=args.arm,
+    checkpoint = dict(identity, step=step, path=str(child), arm=args.arm,
                       reply_updates=len(train), parent_result=metadata["parent_result"])
     write(args.root / "broad64.json",
           dict(checkpoint=checkpoint, adaptation=recipe, panel_sha256=base.PROMPTS,
