@@ -15,6 +15,7 @@ NAME="tinybrain_staged_native"
 REF="40d85b39bb65d07c73daabbc77a1f675a4dc1668"
 TRANSPORT="defcd228bab15aeb1f6d56a07beb1e98f25faf1f"
 CONTROLLER=REF
+EXTRA={}
 
 
 def source(path):
@@ -27,6 +28,8 @@ def source(path):
         body=subprocess.check_output(["git","show",ref+":benchmarks/n64/"+path.relative_to(N64).as_posix()],
                                      cwd=N64,text=True)
     def include(match):
+        if match[1] in EXTRA:
+            return EXTRA[match[1]]
         for folder in (path.parent,CORE,N64):
             p=folder/match[1]
             if p.is_file():
@@ -35,7 +38,7 @@ def source(path):
     return re.sub(r'^#include "([^"]+)"$',include,body,flags=re.M)+"\n"
 
 
-def build(*, direct=False, whole=False):
+def build(*, direct=False, whole=False, mixed=False):
     remote("mkdir","-p",MAC+"/build",directory=str(Path(MAC).parent))
     def mac(*args, **kwargs):
         remote(*args,directory=MAC,**kwargs)
@@ -60,12 +63,28 @@ $(OBJECTS):
 	wc -c $@
 	chmod a-w $@ $<
 """
+    kernel=N64/"tinybrain_packed_kernels"
+    if mixed:
+        features="-DTB_PACKED_GATE -DTB_PACKED_EXECUTOR -DV8C_ENABLE_PACKED -DTB_PK_ENABLE_STRIP -DTB_PK_ENABLE_Q8"
+        rules=rules.replace("TinyBrain Staged Native","TinyBrain Mixed")
+        rules=rules.replace("OBJECTS =", "CPPFLAGS += "+features+"\nOBJECTS =",1)
+        rules=rules.replace("crash_recovery.o)", "crash_recovery.o v8_executor.o v8_live_bind.o v8x_trace.o packed_kernels.o)")
+        rules=rules.replace(".elf: $(OBJECTS)",".elf: $(OBJECTS) build/embed.o")
+        rules+="\nbuild/"+NAME+".elf: LDFLAGS += --wrap=v8x_execute --wrap=tb_pk_project --wrap=tb_pk_drain\n"
+        donor=(kernel/"Makefile").read_text()
+        rules+=donor[donor.index("DONOR ="):donor.index("tinybrain_packed_kernels.z64:")]
+        rules+=".PHONY: embed\n"+donor[donor.index("\nembed:"):donor.index("\nhost:")].replace("obj/embed.o","build/embed.o")+"\n"
     def make(*args, data=None):
         mac("env","N64_INST="+SDK,"TMPDIR="+MAC+"/build","bash","-ec",
             'rules="$1"; shift; gmake -f <(printf "%s\\n" "$rules") "$@"',"staged",rules,*args,data=data)
     inputs=[HERE/"native.c",CORE/"v8_staged_file.c",CORE/"tinybrain.c",CORE/"vocab.c",
             N64/"common/t64_status.c",N64/"sc64aux.c",N64/"crash_recovery.c"]
     skip=[]
+    if mixed:
+        inputs.extend([CORE/"v8_executor.c",CORE/"v8_live_bind.c",CORE/"v8x_trace.c",
+                       kernel/"packed_kernels.c"])
+        make("embed",data=source(kernel/"embed.S"))
+        skip.extend(("-o","build/embed.o"))
     for unit in inputs:
         obj="build/"+("status" if unit.name=="t64_status.c" else unit.stem)+".o"
         data=source(unit)

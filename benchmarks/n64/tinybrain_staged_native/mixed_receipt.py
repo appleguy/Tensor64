@@ -1,0 +1,71 @@
+"""Self-contained TBMG decoder for local and streamed capture."""
+END = "TBMG,END,prompt=23,steps=1,bad=0,drain=1,release=1"
+
+
+def validate(lines, *, physical=True):
+    if isinstance(lines, str):
+        lines = lines.splitlines()
+    rows = [s.strip() for s in lines if s.startswith("TBMG,")]
+    if not physical and rows == ["TBMG,NO_CART,issued=0"]:
+        return dict(physical=False, terminal=rows[0], issued=0)
+    if not physical or len(rows) != 14 or rows[-1] != END:
+        raise ValueError("TBMG missing rows or unsuccessful terminal")
+    it = iter(rows)
+
+    def record(kind, keys):
+        row = next(it).split(",")
+        if row[:2] != ["TBMG",kind] or [x.partition("=")[0] for x in row[2:]] != keys.split():
+            raise ValueError("TBMG malformed "+kind)
+        d = {}
+        for x in row[2:]:
+            key, value = x.split("=")
+            if key == "build":
+                if value != "tbmg28":
+                    raise ValueError("TBMG build")
+                d[key] = value
+            else:
+                d[key] = int(value, 0)
+                if not 0 <= d[key] < 2**64:
+                    raise ValueError("TBMG unsigned count")
+        return d
+
+    m = record("MEDIA","build lba n size flags c1 init after aux")
+    b = record("PACK","lba n size paired")
+    if ((m["lba"],m["n"],m["size"],m["aux"],m["after"]) !=
+            (15668224,467552,239386336,1,m["c1"]) or m["flags"] & 7 != 7 or
+            b != dict(lba=16136448,n=480042,size=245781504,paired=1)):
+        raise ValueError("TBMG allocations, SD, config or AUX")
+    phases = []
+    for i in range(3):
+        p = record("PHASE","i ticks calls sectors copies bytes")
+        rail = record("RAIL","i select sd cache arm pi join restore")
+        mix = record("MIX","i exec batches packets projects drains wb")
+        if (p["i"] != i or rail.pop("i") != i or mix.pop("i") != i or min(rail.values()) <= 0
+                or sum(rail.values())+mix["wb"] > p["ticks"]):
+            raise ValueError("TBMG phase clocks")
+        if (not 0 < p["copies"] == p["calls"] or
+                not p["calls"] <= p["sectors"] <= 128*p["calls"] or
+                not p["calls"] <= p["bytes"] <= 512*p["sectors"]):
+            raise ValueError("TBMG transfer envelope")
+        batches = mix["batches"]
+        if (mix["exec"] != (0,12,12)[i] or mix["projects"] != (0,254*64,12*64)[i]
+                or not (0,48,48)[i] <= batches <= (0,268,48)[i]
+                or mix["drains"] != batches or mix["packets"] != batches*16
+                or bool(mix["wb"]) != bool(i) or mix["packets"] >= p["calls"]
+                or mix["packets"]*28672 >= p["bytes"]):
+            raise ValueError("TBMG live execution, fanout or drain")
+        phases.append(dict(**p,rail=rail,mix=mix))
+    ids = record("IDS","prefill input next setup finish total")
+    if (ids["prefill"] != ids["input"] or max(ids["input"],ids["next"]) >= 32000 or
+            ids["total"] != ids["setup"] + sum(p["ticks"] for p in phases) + ids["finish"]):
+        raise ValueError("TBMG token dependency or wall")
+    state = record("STATE","calls stages arms restores mode boot quiesced error")
+    calls = sum(p["calls"] for p in phases)
+    if (any(state[k] != calls for k in ("calls","stages","arms","restores")) or
+            (state["mode"] >> 16,state["boot"],state["quiesced"],state["error"]) !=
+            (0x5b06,0x03071240,1,0)):
+        raise ValueError("TBMG handback")
+    return dict(physical=True,terminal=END,hz=46875000,media=m,packed=b,phases=phases,
+                ids=ids,state=state)
+
+# Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-dlq.12.45.24

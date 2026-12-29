@@ -8,7 +8,11 @@
 #include "v8_staged_file.h"
 #include "v8_image_c.h"
 
-#ifdef TB_NATIVE_DIRECT
+#ifdef TB_PACKED_EXECUTOR
+#define TAG "TBMG"
+#define TARGET "tinybrain_staged_mixed"
+#define BUILD "tbmg28"
+#elif defined(TB_NATIVE_DIRECT)
 #ifdef V8C_WHOLE_NATIVE
 #define TAG "TBNW"
 #define TARGET "tinybrain_staged_whole"
@@ -62,6 +66,9 @@ static const struct v8_staged_file file={
     .scratch=scratch.payload, .scratch_bytes=sizeof scratch.payload, .max_sectors=V8C_MAX,
     .context=&controller, .read_sectors=v8_image_c_read_sectors, .copied=account_copy
 };
+#ifdef TB_PACKED_EXECUTOR
+#include "mixed.inc"
+#endif
 typedef struct {
     uint64_t tick, bytes;
     unsigned count;
@@ -76,6 +83,9 @@ static counter mark[4];
 static void sample(unsigned i)
 {
     mark[i]=(counter){.tick=get_ticks(), .bytes=copied, .count=copies, .c=controller};
+#ifdef TB_PACKED_EXECUTOR
+    snap[i]=current;
+#endif
 #ifdef TB_NATIVE_DIRECT
     mark[i].landed=landed;
     mark[i].directs=direct_calls;
@@ -95,6 +105,9 @@ static void report(unsigned i)
     debugf(TAG ",RAIL,i=%u,select=%llu,sd=%llu,cache=%llu,arm=%llu,pi=%llu,join=%llu,restore=%llu\n",
         i,DELTA(select_ticks),DELTA(sd_ticks),DELTA(cache_ticks),DELTA(arm_ticks),
         DELTA(pi_ticks),DELTA(join_ticks),DELTA(restore_ticks));
+#ifdef TB_PACKED_EXECUTOR
+    report_mixed(i);
+#endif
 }
 int main(void)
 {
@@ -114,7 +127,13 @@ int main(void)
     bool bound=false;
     uint64_t begin=get_ticks();
     if (v8_image_c_begin(&controller)) bad=1;
-#ifdef TB_NATIVE_DIRECT
+#ifdef TB_PACKED_EXECUTOR
+    packed=file;
+    packed.file_bytes=PACKED_SIZE;
+    packed.extents=&packed_span;
+    if (!bad && !(bound=v8_staged_bind_pair(&file,&packed)==0)) bad=2;
+    if (!bad && configure_mixed()) bad=9;
+#elif defined(TB_NATIVE_DIRECT)
     struct v8_staged_grant grant={.direct_ready=account_direct};
     grant.base=tbnd_buffer(&grant.bytes);
     if (!bad && !(bound=v8_staged_bind_direct(&file,&grant)==0)) bad=2;
@@ -135,6 +154,10 @@ int main(void)
         if (next<0 || next>=TB_VOCAB) bad=5;
     }
     sample(3);
+#ifdef TB_PACKED_EXECUTOR
+    if (!bad && (current.calls!=24 || current.batches!=current.drains ||
+                 current.reads!=16*current.batches || current.projects!=(254+12)*4*16)) bad=10;
+#endif
     if ((*SP_STATUS&(SP_STATUS_DMA_BUSY|SP_STATUS_DMA_FULL|SP_STATUS_HALTED))!=SP_STATUS_HALTED)
         v8c_retain(&controller,114);
     if (v8_image_c_finish(&controller) && !bad) bad=6;
@@ -146,6 +169,10 @@ int main(void)
     debugf(TAG ",MEDIA,build=" BUILD ",lba=%u,n=%u,size=%u,flags=%u,c1=%u,init=%u,after=%u,aux=%u\n",
         V8C_FIRST,V8C_COUNT,TB_GGUF_BYTES,(unsigned)controller.flags,(unsigned)controller.cfg_before,
         (unsigned)controller.cfg_init,(unsigned)controller.cfg_end,(unsigned)sc64aux_ready());
+#ifdef TB_PACKED_EXECUTOR
+    debugf("TBMG,PACK,lba=%u,n=%u,size=%u,paired=1\n",
+        (unsigned)packed_span.lba,(unsigned)packed_span.sectors,PACKED_SIZE);
+#endif
     for (unsigned j=0;j<3;++j) report(j);
     debugf(TAG ",IDS,prefill=%d,input=%d,next=%d,setup=%llu,finish=%llu,total=%llu\n",first,first,next,
         (unsigned long long)(mark[0].tick-begin),(unsigned long long)(finish-mark[3].tick),
