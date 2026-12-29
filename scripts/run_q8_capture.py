@@ -69,6 +69,7 @@ IMAGES = {
     "tinybrain-staged-pair": (278528, "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9"),
     "tinybrain-staged-native": (327680, "f7bd0ed8d6618530f8312825a810538e241ab7b3fb192b0a48baa25c3f3f94e8"),
     "tinybrain-staged-direct": (327680, "f32a379f70a9ea88ff73ea8089055ebd326a3278d4abb8fb10c2bd08941215f7"),
+    "tinybrain-staged-mixed": (589824, "22fc296027b8ea32d10e2fb62ee49a959b325f4da782d9a3c04e45a28e0fb8fb"),
     "tinybrain-pi-tight": (262144, "f36f7dcd2b17f6829513829252bb68d4b3e6d3b553f6c156b0ab63f413ae50ca"),
     "tinybrain-affine-usb": (311296, "08958fabd2f4ccf525c1fb087d061574302beefe636686e44805755cb51ae8b5"),
     "tinybrain-token-trace": (409600, "e9ee109b17dd79568aa3bf23b23f8631be26263ded7e2ca01eb3a73ccbcb7cdb"),
