@@ -120,11 +120,12 @@ def join_observed_waits(plan, receipt, *, issue_order=None):
     complete = receipt["complete"] and not receipt["lost"]
     if issue_order is not None or receipt.get("plan_id") == plan["order"]:
         expected = request_order if issue_order is None else issue_order
-        fixture_requests = [event["op_id"] for event in receipt["events"]
-                            if (event.get("rail"), event["event"]) == ("fixture", "issue")]
-        if fixture_requests and (fixture_requests != expected[:len(fixture_requests)]
-                                 or (complete and len(fixture_requests) != len(expected))):
-            raise ValueError("fixture issue order differs from the reader plan or operation map")
+        for rail in ("fixture", "reader"):
+            observed = [event["op_id"] for event in receipt["events"]
+                        if (event.get("rail"), event["event"]) == (rail, "issue")]
+            if observed and (observed != expected[:len(observed)]
+                             or (complete and len(observed) != len(expected))):
+                raise ValueError(f"{rail} issue order differs from the reader plan or operation map")
     pending = {}
     intervals = []
     for event in receipt["events"]:
@@ -163,7 +164,7 @@ def main():
     parser.add_argument("--position-major", action="store_true")
     parser.add_argument("--receipt", type=Path, help="Observed JSON or TSV for this layer and gate plan")
     parser.add_argument("--operation-ids", type=Path, help="TSV numeric-to-plan operation ID mapping as JSON")
-    parser.add_argument("--candidate-order", type=Path, help="Validate fixture issues against the solver order JSON")
+    parser.add_argument("--candidate-order", type=Path, help="Validate reader or fixture issue order against the solver JSON")
     args = parser.parse_args()
     manifest = json.load(sys.stdin) if args.manifest == "-" else json.loads(Path(args.manifest).read_text())
     plan = export_gate_plan(manifest, args.layer,
