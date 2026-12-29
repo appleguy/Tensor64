@@ -1,6 +1,7 @@
 """Replay released CPU and dependent-pipeline captures without device access."""
 import argparse
 import json
+import struct
 from pathlib import Path
 from statistics import mean
 import subprocess
@@ -11,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "packed-attention-timed": "6e58794f4a740a046d6fd1acf57fc4e9c35c5f6251e3a5f8f1b06c5d5b9719f7",
     "packed-max": "e56b0046df13d2addc20eb6734ff4a11a205dc5a6b7bfe4ca22578cb2c88e08d",
     "packed-gate": "5f3ac3d176e9eb69387bc22e499fb8625ac177e058d30dbef1be0864569e7c16",
     "packed-waits": "2514f38063202da021cec3ccdd6e3ca6cf62d69a62d2179735b1bb0202474e89",
@@ -267,10 +269,46 @@ def ordered_max():
     return dict(captures={"max": c}, hz=HZ, arms=arms, metrics=metrics)
 
 
+def attention():
+    c = capture("packed-attention-timed")
+    runs = c["result"]["runs"]
+    metrics = {}
+    layouts = {}
+    for n in (24, 128):
+        prefix = f"live{n}_"
+        blocks = (n+7)//8
+        padded = 8*blocks
+        # Four groups. Each QK or AV launch reads one operand, reads one
+        # matrix tile at a time and returns one contiguous result.
+        layouts[n] = dict(launches=8, data_dmas=4*(blocks+8+4),
+                          operand_bytes=4*6*(64+padded), kv_bytes=4*(512*blocks+64*padded),
+                          result_bytes=4*96*(blocks+8), imem_bytes=376, imem_dmas=1)
+        layouts[n]["data_bytes"] = sum(layouts[n][k+"_bytes"] for k in ("operand","kv","result"))
+        rows = [r for r in runs if r["n"] == n]
+        arms = {}
+        for flag, name in enumerate(("fp16", "int8")):
+            arm = [dict(r, other=r["attend"]-r["sm"]) for r in rows if r["rsp"] == flag]
+            if len(arm) != 2 or any(sum(r[k] for k in ("append","sm","other","drain"))
+                                    != r["total"] for r in arm):
+                raise ValueError("TBAT wall accounting")
+            arms[name] = {k:mean(r[k] for r in arm)
+                          for k in ("append","attend","sm","other","drain","total")}
+            metrics.update({prefix+name+"_"+k:v for k,v in arms[name].items()})
+        for k in arms["fp16"]:
+            metrics[prefix+"saved_"+k] = arms["fp16"][k] - arms["int8"][k]
+        for a,b in ((0,1),(3,2)):
+            metrics[prefix+f"saved_{a}_{b}"] = rows[a]["total"]-rows[b]["total"]
+        metrics[prefix+"peak_abs"] = struct.unpack(">f",struct.pack(">I",rows[1]["peak"]))[0]
+        metrics[prefix+"different"] = rows[1]["diff"]
+    return dict(captures={"attention":c}, hz=HZ, metrics=metrics, static_rsp=layouts,
+                unknown=["CPU setup vs SP wait inside non-softmax attention",
+                         "SP vector vs DMA stalls", "RDRAM arbitration and idle"])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control,
-                "waits": waits, "gate": gate, "max": ordered_max}
+                "waits": waits, "gate": gate, "max": ordered_max, "attention": attention}
     parser.add_argument("which", choices=handlers)
     args = parser.parse_args()
     print(json.dumps(handlers[args.which](), indent=2))

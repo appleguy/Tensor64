@@ -21,6 +21,21 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_attention_softmax_nested_and_dma_geometry(self):
+        runs = [dict(n=n, rsp=rsp, append=11, attend=100-30*rsp, sm=50,
+                     drain=2, total=113-30*rsp, peak=0, diff=0)
+                for n in (24, 128) for rsp in (0, 1, 1, 0)]
+        with patch.object(score, "capture", return_value={"result": {"runs": runs}}):
+            result = score.attention()
+            runs[0]["total"] += 50
+            with self.assertRaises(ValueError):
+                score.attention()
+        for n, count, size in ((24, 60, 18624), (128, 112, 79360)):
+            layout = result["static_rsp"][n]
+            self.assertEqual((layout["data_dmas"],layout["data_bytes"]), (count,size))
+            self.assertEqual(result["metrics"][f"live{n}_saved_total"], 30)
+            self.assertEqual(result["metrics"][f"live{n}_saved_sm"], 0)
+
     def test_serial_and_deferred_conserve_wall(self):
         serial, early = [score.scan_arm(example(x)) for x in (False, True)]
         for arm in (serial, early):
