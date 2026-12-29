@@ -13,6 +13,7 @@ PYRA = "1a76cdfdfd51f95b8e70a60d9e7df3074a92b0f654d0cd4b6c40d28c77edf711"
 PANEL = "ab4b021a68b44cefc1e5b8afe81dd9c0deb3fbad408fdb3bc7c6ac5f5befea30"
 NATIVE = "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6"
 CODEC = "e2be5ae6c488bf77acd68ab2444f4aec21b8ea840e602a7fdd9346b4d44b0ef0"
+ENGLISH = "20023721c86a59dcc33e77d13346f504af9ac5f00b830a569c630709fd9f759f"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
 CONTROL = {
     6144: "5c59810d6edd3bfacb76a93ebbefa47bc02050df873586feff4c3e95aae4f69b",
@@ -79,6 +80,7 @@ def main():
     study = cli.add_mutually_exclusive_group()
     study.add_argument("--support", action="store_true")
     study.add_argument("--compact", action="store_true")
+    study.add_argument("--everyday", type=Path, help="Pinned common Everyday96 scorer")
     for key in ("codec", "ggml", "broad", "base"):
         cli.add_argument("--" + key, type=Path)
     for key in ("engine", "checkpoint", "tokenizer", "panel", "native"):
@@ -92,10 +94,6 @@ def main():
     engine = source(args.engine, "v6_throughput", ENGINE)
     native = source(args.native, "native_lm_eval", NATIVE)
     tok = Tokenizer.from_str(checked(args.tokenizer, PYRA).decode())
-    rows = json.loads(checked(args.panel, PANEL))
-    if len(rows) != 32 or len({r["id"] for r in rows}) != 32:
-        raise ValueError("Unexpected ARC validation subset")
-    prompts = ["Question: " + r["question"] + "\nAnswer:" for r in rows]
     state = torch.load(args.checkpoint, map_location="cpu", mmap=True, weights_only=True)
     recipe = state["recipe"]
     if (state["step"] != args.step or recipe["study"] != "t1.pretraining.compass"
@@ -118,13 +116,21 @@ def main():
 
     lm = Reader(model, tok, context=128, device=device, batch_size=16,
                 vocab=SimpleNamespace(pad=0, eos=1, bos=2, size=16384))
+    report = dict(step=args.step, checkpoint=str(args.checkpoint), revision=state["revision"],
+                  engine=ENGINE, native=NATIVE, tokenizer=PYRA, context=128,
+                  precision="BF16 autocast", batch=16)
+    if args.everyday:
+        everyday(args, lm, report)
+        return
+    rows = json.loads(checked(args.panel, PANEL))
+    if len(rows) != 32 or len({r["id"] for r in rows}) != 32:
+        raise ValueError("Unexpected ARC validation subset")
+    prompts = ["Question: " + r["question"] + "\nAnswer:" for r in rows]
     ids = [lm.tok_encode(p) for p in prompts]
     if not all(0 < len(seq) < 128 for seq in ids):
         raise ValueError("Invalid prompt length")
     print(args.step, len(prompts), max(map(len, ids)), flush=True)
-    report = dict(step=args.step, checkpoint=str(args.checkpoint), revision=state["revision"],
-                  engine=ENGINE, native=NATIVE, tokenizer=PYRA, panel=PANEL, context=128,
-                  precision="BF16 autocast", batch=16)
+    report["panel"] = PANEL
     if args.compact:
         compact(args, state, report, lm, rows, prompts, ids, tok)
         return
@@ -136,6 +142,26 @@ def main():
     if args.preflight:
         return
     write_report(args.output, dict(report, **free(lm, rows, prompts, ids)))
+
+
+def everyday(args, lm, report):
+    scorer = source(args.everyday, "lean_arc", ENGLISH)
+    rows, requests = scorer.everyday(args.panel, lm)
+    prompts = [r["prompt"] for r in rows]
+    for r in rows:
+        r["tokens"] = [len(lm._encode_pair(r["prompt"], " " + text)[1]) for text in r["choices"]]
+    assert max(len(lm.tok_encode(p)) for p in prompts) + 40 <= 128
+    if args.preflight:
+        print(args.step, len(rows), len(requests), "Everyday prompts and choices including swaps")
+        return
+    result = scorer.summarize(rows, lm._loglikelihood_tokens(requests), lm.first_line(prompts, cap=40))
+    for form in ("plain", "example"):
+        subset = [r for r in result["records"] if r["form"] == form]
+        result["counts"].update({form + "_" + k: sum(r[k] for r in subset)
+                                 for k in subset[0] if type(subset[0][k]) is bool or k == "generated"})
+    write_report(args.output, dict(report, **result, split="Everyday", panel=scorer.EVERYDAY,
+                                   scorer=ENGLISH, excluded=[273, 274], cap=40,
+                                   normalization="tokens", ties="strict"))
 
 
 def free(lm, rows, prompts, ids):
