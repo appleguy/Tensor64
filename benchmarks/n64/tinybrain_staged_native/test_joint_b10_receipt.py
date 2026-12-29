@@ -58,6 +58,28 @@ def sample(tokens=OUTPUT, *, active):
 
 
 class TestJointB10(unittest.TestCase):
+    def test_moved_fixed(self):
+        for tokens in ((1,), (2, 7), OUTPUT, tuple(range(10, 22))):
+            original = sample(tokens, active=False)
+            moved = original.replace("TBJK", "TBJM").replace("tbjk29", "tbjm29")
+            expected = validate(original, active=False)
+            expected["media"]["build"] = "tbjm29"
+            expected["terminal"] = expected["terminal"].replace("TBJK", "TBJM")
+            self.assertEqual(validate(moved, active=False, moved=True), expected)
+
+    def test_moved_rejects_wrong_build_or_policy(self):
+        original = sample(active=False)
+        moved = original.replace("TBJK", "TBJM").replace("tbjk29", "tbjm29")
+        replacement = sample(active=True).replace("TBJZ", "TBJM").replace("tbjz29", "tbjm29")
+        for bad in (original, moved.replace("tbjm29", "tbjk29"), replacement,
+                    moved.replace("TBJM,WAVE,", "TBJK,WAVE,", 1),
+                    moved.replace("claim=0", "claim=1", 1)):
+            with self.assertRaises(ValueError):
+                validate(bad, active=False, moved=True)
+        for active, relocated in ((False, False), (True, False), (True, True)):
+            with self.assertRaises(ValueError):
+                validate(moved, active=active, moved=relocated)
+
     def test_natural_stop_and_cap(self):
         for tokens in ((1,), (2, 7), (4, 6, 1), OUTPUT, tuple(range(10, 22))):
             a, b = [validate(sample(tokens, active=x), active=x) for x in (False, True)]

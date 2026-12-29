@@ -1,4 +1,4 @@
-"""TBJK/TBJZ share early SD scheduling. Only the permitted eviction ranks change."""
+"""TBJK and relocated TBJM keep fixed slots. TBJZ permits early replacements."""
 try:
     from tinybrain_joint_fill_log import EXCHANGE, validate_fill
 except ModuleNotFoundError:
@@ -8,10 +8,15 @@ except ModuleNotFoundError:
     EXCHANGE, validate_fill = fill["EXCHANGE"], fill["validate_fill"]
 
 
-def validate(lines, *, physical=True, active):
-    tag, build = ("TBJZ", "tbjz29") if active else ("TBJK", "tbjk29")
-    # The fixed arm also contains the early tables, but cannot produce a
-    # replacement group. Both arms pay every initial fill during prefill.
+def validate(lines, *, physical=True, active, moved=False):
+    # Choose from the requested fixture, never from the incoming MEDIA row.
+    if moved and active:
+        raise ValueError("TBJM requires the fixed b10 policy")
+    if moved:
+        tag, build = "TBJM", "tbjm29"
+    else:
+        tag, build = ("TBJZ", "tbjz29") if active else ("TBJK", "tbjk29")
+    # Both fixed layouts pay initial fills and forbid later replacements.
     return validate_fill(lines, physical=physical, active=True, tag=tag, build=build,
                          prompt=25, exchange=EXCHANGE if active else ())
 
