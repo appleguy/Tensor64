@@ -5,7 +5,7 @@ from live_slots_receipt import validate
 from test_resident_attention_receipt import sample as attention
 
 
-def sample(tokens=(31928, 21661, 25, 7)):
+def sample(tokens=(31928, 21661, 25, 7), *, fixed=False):
     digits = "0123456789abcdefghijklmnopqrstuvwxyz"
     rows, waves = [], []
     # Expected expert counts by phase and format, independent of decoder masks.
@@ -15,6 +15,9 @@ def sample(tokens=(31928, 21661, 25, 7)):
               ((6, 6), (12, 8), (6, 10)),
               ((18, 14), (0, 0), (6, 10)),
               ((0, 0), (18, 14), (6, 10)))
+    if fixed:
+        counts = (counts[0], counts[1], ((0, 0), (12, 8), (12, 16)),
+                  ((0, 0), (0, 0), (24, 24)), counts[4])
     saved = 0
     for row in attention(tokens).replace("TBRQ,", "TBLS,").replace("tbrq28", "tbls28").splitlines():
         if ",IDS," in row:
@@ -37,14 +40,17 @@ def sample(tokens=(31928, 21661, 25, 7)):
             q = 2 if layer in (4, 5, 7, 8) else 3
             slots = ("oooo", "012o", "312o", "klmo", "klmo") if q == 3 else (
                 "oooo", "01oo", "21oo", "kloo", "kloo")
+            if fixed:
+                slots = ("oooo",) + (slots[1],)*4
             if i == 1 and layer < 11:
                 n = (14, 13, 12, 14, 12, 13, 14, 13, 12, 14, 15)[layer]
                 fan = "".join(digits[92//n + (j < 92 % n)] for j in range(n)).ljust(24, "0")
             else:
-                fan = ("0" * (0, 0, 1, 20, 20)[i] + "1111").ljust(24, "0")
+                fan = ("0" * (0, 0, 1, 20, 0 if fixed else 20)[i] + "1111").ljust(24, "0")
             waves.append(f"TBLS,WAVE,i={i},l={layer},q={q},prior={slots[i-1]},"
                          f"next={slots[i]},fan={fan}")
-    return "\n".join(rows)
+    raw = "\n".join(rows)
+    return raw.replace("TBLS,", "TBLF,").replace("tbls28", "tblf28") if fixed else raw
 
 
 class TestSlots(unittest.TestCase):

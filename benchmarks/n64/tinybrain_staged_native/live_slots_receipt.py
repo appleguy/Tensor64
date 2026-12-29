@@ -19,28 +19,29 @@ WAVE = re.compile(
     r"next=([0-9a-o]{4}),fan=([0-9a-n]{24})")
 
 
-def decode_wave(line, phase, layer, prior):
+def decode_wave(line, phase, layer, prior, *, fixed=False):
     m = WAVE.fullmatch(line)
     if not m or (int(m[1]), int(m[2])) != (phase, layer):
-        raise ValueError("TBLS malformed or out-of-order WAVE")
+        raise ValueError("expert slots: malformed or out-of-order WAVE")
     q = int(m[3])
     old, new, fan = ([int(c, 36) for c in field] for field in m.groups()[3:])
     if old != prior or q != QUOTAS[layer] or new[q:] != [EMPTY]*(4-q):
-        raise ValueError("TBLS stale carry, slot count or padding")
+        raise ValueError("expert slots: stale carry, slot count or padding")
     positions = 23 if phase == 1 and layer < 11 else 1
     if max(fan) > positions or sum(fan) != positions * 4:
-        raise ValueError("TBLS invalid fanout")
+        raise ValueError("expert slots: invalid fanout")
     # Retain every demanded prior in place, then assign missing experts in
     # descending fanout, low-ID tie order to vacant slots in ascending order.
     demand = {e for e, n in enumerate(fan) if n}
     carried = demand.intersection(old)
-    missing = sorted(demand - carried, key=lambda e: (-fan[e], e))
     expected = old[:]
-    vacant = (j for j in range(q) if old[j] not in carried)
-    for j, e in zip(vacant, missing):
-        expected[j] = e
+    if phase == 1 or not fixed:
+        missing = sorted(demand - carried, key=lambda e: (-fan[e], e))
+        vacant = (j for j in range(q) if old[j] not in carried)
+        for j, e in zip(vacant, missing):
+            expected[j] = e
     if new != expected:
-        raise ValueError("TBLS next slots disagree with demand and carry")
+        raise ValueError("expert slots: next slots disagree with demand and carry")
     used = sum(1 << e for e in demand)
     pin = sum(1 << e for e in new if e != EMPTY)
     hit = sum(1 << e for e in carried)
@@ -66,7 +67,7 @@ def _reconcile(p, counters, waves):
             expected[mask + "_bytes"] += size*experts
     if (expected != counters or (d4, d6) != (p["projection"]["d4"], p["projection"]["d6"])
             or sum(expected[k] for k in FIELDS[:3]) != 28*p["mix"]["batches"]):
-        raise ValueError("TBLS slot traffic disagrees with EXP or projection work")
+        raise ValueError("expert slots: slot traffic disagrees with EXP or projection work")
     p["resident_expert"] = dict(counters)
     for key in ("pin", "used", "hit", "fill"):
         p["resident_expert"][key] = [w[key] for w in waves]
@@ -75,45 +76,54 @@ def _reconcile(p, counters, waves):
 
 
 def validate(lines, *, physical=True):
+    return validate_slots(lines, physical=physical, fixed=False)
+
+
+def validate_slots(lines, *, physical, fixed):
+    tag, build = ("TBLF", "tblf28") if fixed else ("TBLS", "tbls28")
     if isinstance(lines, str):
         lines = lines.splitlines()
-    rows = [s.strip() for s in lines if s.startswith(("TBLS,", "TBRQ,", "TBRX,", "TBRF,", "TBLJ,"))]
-    if (not physical or not rows or not rows[0].startswith("TBLS,MEDIA,build=tbls28,")
-            or any(not row.startswith("TBLS,") for row in rows)):
-        raise ValueError("TBLS requires the physical slots guest")
+    rows = [s.strip() for s in lines if s.startswith(("TBLS,", "TBLF,", "TBRQ,", "TBRX,", "TBRF,", "TBLJ,"))]
+    if (not physical or not rows or not rows[0].startswith(f"{tag},MEDIA,build={build},")
+            or any(not row.startswith(tag + ",") for row in rows)):
+        raise ValueError(f"{tag} requires the physical slots guest")
+    terminal = rows[-1]
+    # Normalize the shared wire format only after checking every guest tag.
+    if fixed:
+        rows = ["TBLS," + row[5:] for row in rows]
     first = next((j for j, row in enumerate(rows) if row.startswith("TBLS,WAVE,")), -1)
     end = len(rows) - 3
     if (not 0 < first < end or not rows[first-1].startswith("TBLS,LAND,")
             or not rows[end].startswith("TBLS,IDS,")):
-        raise ValueError("TBLS requires WAVE rows between final LAND and IDS")
+        raise ValueError("expert slots: requires WAVE rows between final LAND and IDS")
     phases, base = [], []
     for j, row in enumerate(rows[:first]):
         if row.startswith("TBLS,EXP,"):
             m = EXP.fullmatch(row)
             i = len(phases)
             if not m or int(m[1]) != i or not rows[j-1].startswith(f"TBLS,QKV,i={i},"):
-                raise ValueError("TBLS malformed or misplaced EXP")
+                raise ValueError("expert slots: malformed or misplaced EXP")
             phases.append(dict(zip(FIELDS, map(int, m.groups()[1:]))))
         else:
             base.append("TBRQ," + row[5:])
     base.extend("TBRQ," + row[5:] for row in rows[end:])
-    base[0] = base[0].replace("build=tbls28,", "build=tbrq28,", 1)
+    base[0] = base[0].replace(f"build={build},", "build=tbrq28,", 1)
     result = attention(base, extra_hits=sum(x["hits"] for x in phases))
     if len(phases) != len(result["phases"]) or end-first != LAYERS*(len(phases)-1):
-        raise ValueError("TBLS incomplete EXP or WAVE rows")
+        raise ValueError("expert slots: incomplete EXP or WAVE rows")
     waves = []
     for i, (p, x) in enumerate(zip(result["phases"], phases)):
         current = []
         if i:
             for layer in range(LAYERS):
                 prior = waves[-LAYERS]["next"] if i > 1 else [EMPTY]*4
-                w = decode_wave(rows[first + len(waves)], i, layer, prior)
+                w = decode_wave(rows[first + len(waves)], i, layer, prior, fixed=fixed)
                 current.append(w)
                 waves.append(w)
         _reconcile(p, x, current)
     result["waves"] = waves
-    result["media"]["build"] = "tbls28"
-    result["terminal"] = rows[-1]
+    result["media"]["build"] = build
+    result["terminal"] = terminal
     return result
 
 
