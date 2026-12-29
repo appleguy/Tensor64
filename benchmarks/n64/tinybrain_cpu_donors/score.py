@@ -12,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "sync-value": "eb6d9589dc086f7e89cb8beb3044f383b07a8bda3a698fb4db47ff170c4bd258",
     "sync-gate": "d87fe9c5994445fe7fb803eaf50afa3a113f0db36a40162dac36288d2d5df492",
     "sync-head": "bd37fa2a6ad4ef5ec09f665940e0dcccb210bcecf855af1dfdd66a6c27c6311b",
     "packed-expert-half-cache": "ed092b85a7fe4c7383c1a838449d3fa67a34844566b9977c5d5764cba7f7a80a",
@@ -147,6 +148,34 @@ def synchronous(name):
     metrics["saved_pi_low"] = metrics["padded_busy_lower"]-metrics["valid_issue_upper"]
     metrics["saved_pi_high"] = metrics["padded_issue_upper"]-metrics["valid_busy_lower"]
     return dict(captures={name:c}, hz=HZ, arms=arms, metrics=metrics,
+                unknown=["PI wire edge inside bracket", "lookup vs other dispatch",
+                         "SP work vs CPU reduction and DMA stalls", "RDRAM arbitration and idle"])
+
+
+def sync_value():
+    c = capture("sync-value")
+    runs = c["result"]["runs"]
+    arms = []
+    for run in runs:
+        a = account(run)
+        f = a["foreground"]
+        f["prepare"] = run["ready"]
+        f["other"] -= f["prepare"]
+        if f["other"] < 0 or sum(f.values()) != a["wall"]:
+            raise ValueError("value foreground accounting")
+        bands = run["bands"]
+        a.pop("post_project_busy")
+        a.update(pi_bytes=sum(b["n"] for b in bands),
+                 post_to_idle=sum(b["idle"]-b["post"] for b in bands),
+                 first_project=bands[0]["leave"]-bands[0]["enter"])
+        a["later_project_mean"] = (f["project"]-a["first_project"])/3
+        arms.append(a)
+    metrics = {key:mean(a["foreground"][key] for a in arms) for key in arms[0]["foreground"]}
+    for key in ("wall","busy_lower","issue_upper","pi_bytes","post_to_idle","first_project",
+                "later_project_mean"):
+        metrics[key] = mean(a[key] for a in arms)
+    metrics.update(min_wall=min(a["wall"] for a in arms), max_wall=max(a["wall"] for a in arms))
+    return dict(captures={"sync-value":c}, hz=HZ, arms=arms, metrics=metrics,
                 unknown=["PI wire edge inside bracket", "lookup vs other dispatch",
                          "SP work vs CPU reduction and DMA stalls", "RDRAM arbitration and idle"])
 
@@ -460,6 +489,7 @@ if __name__ == "__main__":
     handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control,
                 "sync-head": lambda: synchronous("sync-head"),
                 "sync-gate": lambda: synchronous("sync-gate"),
+                "sync-value": sync_value,
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,
                 "rate": lambda: control("rate"), "prepare": lambda: gate(prepare=True),
                 "expert": lambda: control("expert"), "expert-half": lambda: control("expert-half"),
