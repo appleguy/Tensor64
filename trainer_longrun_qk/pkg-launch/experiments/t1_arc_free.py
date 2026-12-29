@@ -115,7 +115,7 @@ def main():
     model.load_state_dict(state["model"], strict=True)
     assert model.lm_head.weight is model.model.embed_tokens.weight
     if args.fit:
-        adapt(args, state, model, tok)
+        adapt(args, state, model, tok, native, device)
     else:
         evaluate(args, state, model, tok, native, device)
 
@@ -138,8 +138,11 @@ class ResponseModel(torch.nn.Module):
         return out.logits, balance, None
 
 
-def adapt(args, state, model, tok):
-    checked(args.panel, PANEL)  # Consume the wrapper's frozen evaluation stream without fitting on it.
+def adapt(args, state, model, tok, native, device):
+    rows = json.loads(checked(args.panel, PANEL))
+    lm = reader(native, model, tok, device)
+    prompts = ["Question: " + r["question"] + "\nAnswer:" for r in rows]
+    ids = [lm.tok_encode(p) for p in prompts]
     trainer = source(args.trainer, "lean_reply", TRAINER)
     raw = checked(args.qa, QA2)
     train, recipe = trainer.training_data(tok, raw)
@@ -158,6 +161,21 @@ def adapt(args, state, model, tok):
                   engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
     net = ResponseModel(model)
     torch.manual_seed(recipe["seed"])
+    periodic = []
+    update = trainer.update
+
+    def with_validation(net, optimizer, x, y, step, count):
+        metrics = update(net, optimizer, x, y, step, count)
+        if step in (128, 325, 650, 975) and step < count:
+            model.eval()
+            with torch.inference_mode():
+                check = free(lm, rows, prompts, ids)
+            periodic.append(dict(step=step, **check))
+            print("validation", step, check["counts"], flush=True)
+            model.train()
+        return metrics
+
+    trainer.update = with_validation
     if args.preflight:
         with torch.no_grad(), torch.autocast("cpu", dtype=torch.bfloat16):
             logits, aux, _ = net(train[0][0][:1])
@@ -170,11 +188,10 @@ def adapt(args, state, model, tok):
     with (args.output / "reply.pt").open("xb") as f:
         torch.save(dict(report, model=model.state_dict(), optimizer=optimizer.state_dict()), f)
     with (args.output / "result.json").open("x") as f:
-        json.dump(dict(report, training=logs), f, allow_nan=False)
+        json.dump(dict(report, training=logs, periodic=periodic, panel=PANEL), f, allow_nan=False)
 
 
-@torch.inference_mode()
-def evaluate(args, state, model, tok, native, device):
+def reader(native, model, tok, device):
 
     class Reader(native.NativeLM):
         def _logits(self, inputs):
@@ -184,8 +201,13 @@ def evaluate(args, state, model, tok, native, device):
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 return self.model(ids, use_cache=False).logits
 
-    lm = Reader(model, tok, context=128, device=device, batch_size=16,
-                vocab=SimpleNamespace(pad=0, eos=1, bos=2, size=16384))
+    return Reader(model, tok, context=128, device=device, batch_size=16,
+                  vocab=SimpleNamespace(pad=0, eos=1, bos=2, size=16384))
+
+
+@torch.inference_mode()
+def evaluate(args, state, model, tok, native, device):
+    lm = reader(native, model, tok, device)
     report = dict(step=args.step, checkpoint=str(args.checkpoint), revision=state["revision"],
                   engine=ENGINE, native=NATIVE, tokenizer=PYRA, context=128,
                   precision="BF16 autocast", batch=16)
