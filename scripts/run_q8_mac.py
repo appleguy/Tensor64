@@ -81,6 +81,7 @@ SOURCES = {
     "tinybrain_q4_bands_log": "scripts/tinybrain_q4_bands_log.py",
     "tinybrain_staging_log": "scripts/tinybrain_staging_log.py",
     "tinybrain_answer_log": "scripts/tinybrain_answer_log.py",
+    "tinybrain_sd_trace_log": "scripts/tinybrain_sd_trace_log.py",
     "q8_window_log": "scripts/q8_window_log.py",
     "q8_handoff_log": "scripts/q8_handoff_log.py",
     "q8_issue_log": "scripts/q8_issue_log.py",
