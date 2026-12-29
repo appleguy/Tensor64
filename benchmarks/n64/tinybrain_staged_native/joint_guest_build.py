@@ -1,6 +1,7 @@
 """Link the joint action consumer through the existing ordinary V8 build chain."""
 
 import argparse
+import json
 from functools import partial
 from pathlib import Path
 import subprocess
@@ -115,10 +116,15 @@ def main():
     try:
         adapt = partial(variant, **configuration(args))
         target = TARGET
+        state = ()
         if args.placement:
             from joint_placement_v8 import TARGET as target
         if args.homes:
             import joint_homes_v8 as homes
+            import joint_state_v8 as state_homes
+            state = state_homes.load(json.loads(args.homes.read_text()))
+            if state and args.b10_arm!="fixed":
+                parser.error("state homes require the fixed b10 arm")
             context = {}
             if args.carry_policy:
                 from joint_carry_v8 import homes_context
@@ -160,11 +166,20 @@ def main():
                 emitted = base_prompt(unit, data)
                 return prompt.apply(emitted, prompt.B10, args.b10_arm) if unit.name=="native.c" else emitted
             target = prompt.TARGET
+        if state:
+            base_state = adapt
+            def adapt(unit, data):
+                emitted = base_state(unit, data)
+                return state_homes.apply(emitted, state) if unit.name=="native.c" else emitted
+            if state_homes.moved(state):
+                target = state_homes.TARGET
         build.MAC, build.NAME = str(args.output), target
         build.build(mixed=True, adapt=adapt)
         if args.homes:
             nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
             homes.verify_link(nm, plan, **context)
+            if state:
+                state_homes.verify_link(nm, state)
     except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"joint guest: {error}")
 
