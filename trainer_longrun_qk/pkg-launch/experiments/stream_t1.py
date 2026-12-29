@@ -5,7 +5,7 @@ import subprocess
 
 PINS = {
     "native_lm_eval": "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6",
-    "t1_arc_free": "de14fd1e28042ff0d1e7cd9353dbe5b4ea5e64261bdb17e31bdeb89596ae41d8",
+    "t1_arc_free": "021652b1c91844bbdc7895f79ad992421ef8ead4a258f2be3bc7353c61da085a",
     "t1_likelihood": "afa724f8b198dd0fd865fb4eb7a2ded3294b11f5de0b63500e8ac3efb3f36c2b",
     "v6_throughput": "05367a9b33d7b11d573de7694b66abc797bdb1c529664215fba9c4afa5c8000f",
     "test_t1_likelihood": "7d8b813e68b535c2ba7679f59e73a53e4a5a9d46e8586a871144c4ea85303a7d",

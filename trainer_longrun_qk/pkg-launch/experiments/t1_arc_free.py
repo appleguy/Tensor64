@@ -1,8 +1,10 @@
 """T1 first-line replies on 32 fixed, screened ARC-Easy validation questions."""
 import argparse
+from collections import defaultdict
 import json
 import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -20,6 +22,11 @@ ENGLISH = "20023721c86a59dcc33e77d13346f504af9ac5f00b830a569c630709fd9f759f"
 TRAINER = "721592e2212baf3d7baf585849b6866ccf33569920bab5b1a7503d0b2c8b5949"
 UNIFORM_TRAINER = "42f92d45ed177974433af304bfa6bf570d3f99c9515de841669eed0ad9b22902"
 QA2 = "daed17fa507f2d51a5e22896d3a863991f2f6a45fecf63504115f0aa7c5bf4c4"
+PUBLIC_CHAT = "c71bdc0bbe2e591303f1780071749eff66447b4c146c88fa124ff7f8c0d399fa"
+CHAT_PLAN = "t1-public-chat-qa2-v1"
+CHAT_ARMS = {"public-chat": PUBLIC_CHAT, "matched-qa2": QA2}
+CHAT_COUNTS = (666, 27123, 84)
+QA2_ROWS = 8261
 OPEN_THINK = "5ebef64e171704c81d2de9f1b8014fb3c807ace345ef0820e1f522ce2f4b8d9f"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
 CONTROL = {
@@ -90,12 +97,17 @@ def main():
     study.add_argument("--support", action="store_true")
     study.add_argument("--compact", action="store_true")
     study.add_argument("--everyday", type=Path, help="Pinned common Everyday96 scorer")
-    study.add_argument("--fit", choices=["short", "short-kd", "uniform", "uniform-kd", "full", "ot-short", "ot-base"])
+    legacy_fit = ("short", "short-kd", "uniform", "uniform-kd", "full", "ot-short", "ot-base")
+    study.add_argument("--fit", choices=(*legacy_fit, *CHAT_ARMS))
     cli.add_argument("--init", type=Path)
     study.add_argument("--child", type=Path)
     cli.add_argument("--adapted", type=Path, help="T1 reply checkpoint for Everyday")
     cli.add_argument("--qa", type=Path)
     cli.add_argument("--trainer", type=Path)
+    cli.add_argument("--chat", type=Path, help="Pinned short public-chat JSONL stream for either paired fit")
+    cli.add_argument("--reply-input", choices=(CHAT_PLAN,), help="Named paired reply inputs")
+    cli.add_argument("--reply-input-pin", help="Expected pairing zhash, required when scoring")
+    cli.add_argument("--reply-arm", choices=CHAT_ARMS, help="Expected paired child arm when scoring")
     for key in ("codec", "ggml", "broad", "base"):
         cli.add_argument("--" + key, type=Path)
     for key in ("engine", "checkpoint", "tokenizer", "panel", "native"):
@@ -114,8 +126,21 @@ def main():
         cli.error("--adapted requires --everyday")
     if (args.fit or args.child or args.adapted) and args.step not in (6144, 12288):
         cli.error("Reply comparison uses the 6144 or 12288 parent")
-    if args.step == 12288 and args.fit not in (None, "short", "short-kd", "uniform", "uniform-kd"):
-        cli.error("The 12288 comparison supports short and uniform arms")
+    paired_arm = args.fit if args.fit in CHAT_ARMS else args.reply_arm
+    if args.reply_arm and not (args.child or args.adapted):
+        cli.error("--reply-arm requires --child or --adapted")
+    if bool(paired_arm) != bool(args.reply_input):
+        cli.error("Paired fit or scoring requires --reply-input")
+    if args.reply_arm and not args.reply_input_pin:
+        cli.error("Paired scoring requires --reply-input-pin")
+    if args.reply_input_pin and (not paired_arm or not re.fullmatch(r"[0-9a-f]{64}", args.reply_input_pin)):
+        cli.error("--reply-input-pin requires a paired arm and a lowercase zhash")
+    if bool(args.chat) != (args.fit in CHAT_ARMS):
+        cli.error("--chat is required only for paired fits")
+    if paired_arm and args.step != 12288:
+        cli.error("Public chat and matched QA2 require the 12288 parent")
+    if args.step == 12288 and args.fit not in (None, "short", "short-kd", "uniform", "uniform-kd", *CHAT_ARMS):
+        cli.error("The 12288 comparison supports short, uniform and paired chat arms")
     if args.fit in ("uniform", "uniform-kd") and args.step != 12288:
         cli.error("Uniform comparison uses the 12288 parent")
     if args.fit and not (args.qa and args.trainer):
@@ -253,6 +278,71 @@ def teacher_step(net, optimizer, x, y, step, count, trainer, teacher, measuremen
     return torch.stack([loss.detach(), aux.detach(), norm])
 
 
+def match_chat_turns(chat, qa2):
+    by_length = defaultdict(list)
+    for row, (prompt, reply) in enumerate(qa2):
+        by_length[len(reply)].append((row, len(prompt)))
+    order = sorted(range(len(chat)), key=lambda i: (len(chat[i][1]), -len(chat[i][0])))
+    selected = [0] * len(chat)
+    for i in order:
+        prompt, reply = chat[i]
+        pool = by_length[len(reply)]
+        if not pool:
+            raise ValueError(f"Insufficient QA2 coverage at reply length {len(reply)}")
+        slot = min(range(len(pool)), key=lambda j: (abs(pool[j][1] - len(prompt)), pool[j][0]))
+        selected[i], _ = pool.pop(slot)
+    return selected
+
+
+def chat_identity(arm, pair_pin):
+    turns, targets, updates = CHAT_COUNTS
+    return dict(arm=arm, stream=CHAT_ARMS[arm], turns=turns, targets=targets,
+                updates=updates, trainer=TRAINER,
+                input_binding=dict(name=CHAT_PLAN, public_chat=PUBLIC_CHAT, qa2=QA2, pairing=pair_pin))
+
+
+def chat_training_data(args, trainer, tok):
+    def encode(path, pin):
+        return [trainer.encode_turn(tok, **json.loads(line))
+                for line in checked(path, pin).splitlines()]
+
+    chat, qa2 = encode(args.chat, PUBLIC_CHAT), encode(args.qa, QA2)
+    n, targets, updates = CHAT_COUNTS
+    if len(chat) != n or sum(len(reply) for _, reply in chat) != targets:
+        raise ValueError("Unexpected public-chat stream counts")
+    if any(not 2 <= len(reply) <= 64 for _, reply in chat) or len(qa2) != QA2_ROWS:
+        raise ValueError("Unexpected paired source dimensions")
+    selected = match_chat_turns(chat, qa2)
+    control = [qa2[i] for i in selected]
+    # Restore emitter order and preserve corresponding rows and update boundaries.
+    def groups(turns):
+        return [turns[i:i + trainer.BATCH] for i in range(0, len(turns), trainer.BATCH)]
+
+    paired = {arm: groups(turns) for arm, turns in (("public-chat", chat), ("matched-qa2", control))}
+    chat_targets, qa2_targets = (
+        [sum(len(reply) for _, reply in group) for group in batches] for batches in paired.values()
+    )
+    if chat_targets != qa2_targets or len(chat_targets) != updates:
+        raise ValueError("Paired update target counts differ")
+    pairing = dict(qa2_rows=selected, update_targets=chat_targets)
+    pair_pin = trainer.digest(json.dumps(pairing, separators=(",", ":")).encode())
+    if args.reply_input_pin is not None and args.reply_input_pin != pair_pin:
+        raise ValueError("Pairing differs from the expected zhash")
+
+    batches = paired[args.fit]
+    train = [trainer.collate(group) for group in batches]
+    if [int(y.ne(-100).sum()) for _, y in train] != chat_targets:
+        raise ValueError("Collated labels differ from the paired target counts")
+    recipe = chat_identity(args.fit, pair_pin)
+    recipe.update(update_targets=chat_targets, batch_size=trainer.BATCH, seed=trainer.SEED,
+                  peak_lr=trainer.PEAK_LR, warmup=16, schedule="cosine-to-10pct",
+                  optimizer="fresh-adamw", betas=[.9, .95], weight_decay=.1,
+                  clip=1., balance=.01, context=128, passes=1, labels="answer-and-eos",
+                  router_padding=sum(x.numel() for x, _ in train)
+                  - sum(len(p) + len(r) - 1 for group in batches for p, r in group))
+    return train, recipe
+
+
 def adapt(args, state, model, tok, native, device):
     rows = json.loads(checked(args.panel, PANEL))
     lm = reader(native, model, tok, device)
@@ -265,8 +355,11 @@ def adapt(args, state, model, tok, native, device):
     if args.init:
         initial = load_child(args, state, lm, {}, args.init)
         assert initial["arm"] == "short"
-    raw = checked(args.qa, OPEN_THINK if ot else QA2)
-    if ot:
+    paired = args.fit in CHAT_ARMS
+    if paired:
+        train, recipe = chat_training_data(args, trainer, tok)
+    elif ot:
+        raw = checked(args.qa, OPEN_THINK)
         # Both starts use the identical first chunk. The remaining turns stay unused.
         lines = raw.splitlines()
         assert len(lines) == 19437
@@ -280,17 +373,19 @@ def adapt(args, state, model, tok, native, device):
         if args.init:
             recipe.update(initial_checkpoint=str(args.init), initial_recipe=initial)
     else:
+        raw = checked(args.qa, QA2)
         train, recipe = trainer.training_data(tok, raw, uniform=True) if uniform else trainer.training_data(tok, raw)
         if args.fit in ("short", "short-kd"):
             # Use complete turns only. Never teach EOS at an artificial cutoff.
             turns = [trainer.encode_turn(tok, **json.loads(line)) for line in raw.splitlines()]
             turns = [(p, r) for p, r in turns if len(r) <= 24]
             train = trainer.batches(turns)
-    if args.fit != "full" and not uniform:
+    if args.fit != "full" and not (uniform or paired):
         recipe.update(turns=len(turns), targets=sum(len(r) for p, r in turns), updates=len(train),
                       router_padding=sum(x.numel() for x, _ in train)
                       - sum(len(p) + len(r) - 1 for p, r in turns))
-    recipe.update(arm=args.fit, max_targets=24 if args.fit in ("short", "short-kd", "ot-short", "ot-base") else None,
+    max_targets = 24 if args.fit in ("short", "short-kd", "ot-short", "ot-base") else None
+    recipe.update(arm=args.fit, max_targets=64 if paired else max_targets,
                   router="per-layer-unpadded", trainer=trainer_pin)
     parent = dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
                   engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
@@ -428,14 +523,24 @@ def load_child(args, state, lm, report, path):
     arm = recipe["arm"]
     assert child["parent"] == dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
                                    engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
-    assert recipe["trainer"] == (UNIFORM_TRAINER if arm in ("uniform", "uniform-kd") else TRAINER)
-    expected_root = f"t1-12288-{arm}-20261229" if args.step == 12288 else f"t1-6144-{arm}-20261228"
-    assert path.parent.name == expected_root
+    expected_arm = getattr(args, "reply_arm", None)
+    if arm in CHAT_ARMS:
+        if args.step != 12288 or expected_arm != arm or args.reply_input != CHAT_PLAN:
+            raise ValueError("Paired child requires its matching arm and pinned reply input")
+        expected = chat_identity(expected_arm, args.reply_input_pin)
+        if any(recipe.get(key) != value for key, value in expected.items()):
+            raise ValueError("Paired child input differs from the pinned reply input")
+    else:
+        if expected_arm:
+            raise ValueError("Expected a paired child for this reply input")
+        assert recipe["trainer"] == (UNIFORM_TRAINER if arm in ("uniform", "uniform-kd") else TRAINER)
+        expected_root = f"t1-12288-{arm}-20261229" if args.step == 12288 else f"t1-6144-{arm}-20261228"
+        assert path.parent.name == expected_root
     if arm in ("ot-base", "ot-short"):
         assert recipe["stream"] == OPEN_THINK and recipe["source_range"] == [0, 4096]
         assert recipe["turns"] == 4096 and recipe["updates"] == 512
         assert (recipe.get("initial_recipe", {}).get("arm") == "short") == (arm == "ot-short")
-    else:
+    elif arm not in CHAT_ARMS:
         assert recipe["stream"] == QA2
         assert (recipe["turns"], recipe["targets"], recipe["updates"]) == {
             "uniform": (2596, 119714, 325), "uniform-kd": (2596, 119714, 325),
