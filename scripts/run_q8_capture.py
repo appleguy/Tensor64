@@ -479,10 +479,10 @@ class Wire:
 
     def result(self, fixture, deadline):
         terminals = tuple(t.encode() for t in logs.terminals(fixture))
-        mixed_tag = logs.JOINT_MIXED_ISSUE_TAGS.get(fixture)
-        if mixed_tag:
-            ready = f"{mixed_tag},READY,aux={mixed_tag.encode().hex()}".encode()
-            aux = int.from_bytes(mixed_tag.encode(), "big")
+        joint_tag = logs.JOINT_FRESH_AUX_TAGS.get(fixture)
+        if joint_tag:
+            ready = f"{joint_tag},READY,aux={joint_tag.encode().hex()}".encode()
+            aux = int.from_bytes(joint_tag.encode(), "big")
         else:
             ring_tag = logs.JOINT_RING_TAGS.get(fixture)
             ready = f"{ring_tag},READY,aux=54425257".encode() if ring_tag else None
@@ -503,9 +503,9 @@ class Wire:
                     continue
                 if row in terminals:
                     return logs.verify(fixture, self.text)
-                if mixed_tag and row.startswith((b"TBMS,END,", b"TBMS,FAIL,",
-                                                 b"TBMC,END,", b"TBMC,FAIL,")):
-                    raise ValueError("wrong or unsuccessful mixed issue terminal")
+                if joint_tag and row.startswith((b"TBMS,END,", b"TBMS,FAIL,", b"TBMC,END,",
+                                                 b"TBMC,FAIL,", b"TBML,END,", b"TBML,FAIL,")):
+                    raise ValueError("wrong or unsuccessful joint guest terminal")
                 if fixture == "tinybrain-fast-close" and row.startswith(b"TBFC,END,"):
                     return logs.verify(fixture, self.text)
                 if fixture in logs.ANSWER_ENDS and row.startswith(logs.ANSWER_ENDS[fixture].encode()):
@@ -1070,7 +1070,7 @@ def main(argv=None, *, source_revision=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     replay = sub.add_parser("replay", help="offline only, no device or lock")
-    replay.add_argument("fixture", choices=logs.TERMINALS.keys() | logs.JOINT_MIXED_ISSUE_TAGS.keys())
+    replay.add_argument("fixture", choices=logs.TERMINALS.keys() | logs.JOINT_FRESH_AUX_TAGS.keys())
     replay.add_argument("log", help="recorded USB text, or - for a local stream")
     replay.add_argument("--rom", type=Path, help="also check the local operator image")
     replay.add_argument("--diagnose-splits", action="store_true",

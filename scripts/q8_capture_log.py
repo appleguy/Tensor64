@@ -415,6 +415,9 @@ JOINT_MIXED_ISSUE_TAGS = {
     "tinybrain-joint-mixed-issue-selected": "TBMS",
 }
 
+JOINT_SESSION_TAGS = {"tinybrain-joint-session": "TBML"}
+JOINT_FRESH_AUX_TAGS = JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
+
 EXPERT_PI_TAGS = {
     "tinybrain-expert-pi-active": "TBXE",
     "tinybrain-expert-pi-serial": "TBXR",
@@ -479,7 +482,7 @@ STAGED_SERIES_TAGS = {
     **{fixture: tag for fixture, (tag, _) in JOINT_ADDRESS_CLOCK.items()},
     **JOINT_RING_TAGS,
     **JOINT_RING_PI_TAGS,
-    **JOINT_MIXED_ISSUE_TAGS,
+    **JOINT_FRESH_AUX_TAGS,
     **EXPERT_PI_TAGS,
     **JOINT_CACHE_TAGS,
     **JOINT_PAGES_TAGS,
@@ -714,6 +717,10 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         + tuple(tag + "," for tag in STAGED_SERIES_TAGS.values())
     )
     relevant = [line for line in lines if line.startswith(relevant_prefixes)]
+    if fixture in JOINT_SESSION_TAGS:
+        validate = _validator("tinybrain_joint_session_log",
+                              "tinybrain_staged_native/joint_session_receipt.py")
+        return validate(relevant, physical=physical)
     if fixture in CHECKPOINTS:
         _, module, source = CHECKPOINTS[fixture]
         return _validator(module, "v6_grouped_checkpoint/" + source)(relevant, physical=physical)
