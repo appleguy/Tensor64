@@ -41,6 +41,7 @@ ROMS = {
     "head-pi-serial": "7adf7c84a28abf227580a7bc2a2c257ca792de680564d89d9466df8bf9bf183c",
     "joint-guest": "394294ae13177e5c2ddd18755029007803ab7a596ee8ab49a4524daf1247f67d",
     "joint-placement": "53e6f9ff1d6f76adab2e4c375c2177efad133e65f018dc8aa5b0f6afd6363604",
+    "joint-homes": "05fcaf406e7ceda7d262ee84ac31f536fed4533cb160e7601f7a73a4e55c0385",
     "compiled-resident": "108410cbde9104bcb12e00c92b990612e3f9a0f3a11fda5756bfb2138aefa4cc",
     "planned-resident": "046da212cfa0f44d6456cd38da54baf9fae21d681e1a384f116e8d3472ace8a5",
     "staged-pair": "165452e76cc48dfad330742ed9f00743446352bb0a066961b4b92897311684e9",
@@ -231,17 +232,17 @@ def staged_three(name="staged-three", *, date="20261228"):
                              output=ids["prefill"]))
 
 
-def compare_frequency_resident(candidate, label):
-    baseline = staged_three("staged-resident-frequency")
-    comparison = staged_three(candidate)
-    old = baseline["captures"]["staged-resident-frequency"]["result"]
+def compare_resident(candidate, label, *, reference="staged-resident-frequency", date="20261228"):
+    baseline = staged_three(reference, date=date)
+    comparison = staged_three(candidate, date=date)
+    old = baseline["captures"][reference]["result"]
     new = comparison["captures"][candidate]["result"]
     phases = []
     for i, (a, b) in enumerate(zip(old["phases"], new["phases"])):
         old_cost, new_cost = operator_costs(a), operator_costs(b)
         fields = ("input", "output", "calls", "sectors", "sd_calls", "sd_bytes",
                   "copies", "bytes", "direct_bytes", "direct_calls", "mix", "projection",
-                  "resident", "resident_attention", "resident_expert")
+                  "resident", "resident_attention", "resident_expert", "joint", "pi_bytes")
         mismatches = [key for key in fields if a.get(key) != b.get(key)]
         mismatches.extend(f"{op}.{key}" for op, values in a["operators"].items()
                           for key in ("reads", "chunks", "sectors")
@@ -257,10 +258,14 @@ def compare_frequency_resident(candidate, label):
             phases[-1]["sigmoid"] = {**b["sigmoid"], "fallback_s": b["sigmoid"]["fallback"]/HZ}
     trajectory = lambda result: tuple(result["ids"][key] for key in
                                       ("prefill", "steps", "stop", "t1", "t2", "t3"))
+    run_mismatches = [key for key in ("waves", "placement", "state")
+                      if old.get(key) != new.get(key)]
     matched = (trajectory(old) == trajectory(new)
                and len(old["phases"]) == len(new["phases"])
+               and not run_mismatches
                and not any(phase["mismatches"] for phase in phases))
-    return dict(baseline=baseline, phases=phases, matched=matched, **{label: comparison},
+    return dict(baseline=baseline, phases=phases, matched=matched, run_mismatches=run_mismatches,
+                **{label: comparison},
                 author="tensor64-sim · Codex GPT-6 · 01a2b8a5-5b30-79f3-b083-9d908115000d")
 
 
@@ -1230,9 +1235,11 @@ if __name__ == "__main__":
                 "head-pi-serial": lambda: staged_three("head-pi-serial", date="20261229"),
                 "joint-guest": lambda: staged_three("joint-guest", date="20261229"),
                 "joint-placement": lambda: staged_three("joint-placement", date="20261229"),
+                "joint-homes": lambda: compare_resident(
+                    "joint-homes", "homes", reference="joint-placement", date="20261229"),
                 "compiled-resident": lambda: staged_three("compiled-resident"),
-                "planned-resident-compare": lambda: compare_frequency_resident("planned-resident", "planned"),
-                "staged-resident-sigmoid-compare": lambda: compare_frequency_resident(
+                "planned-resident-compare": lambda: compare_resident("planned-resident", "planned"),
+                "staged-resident-sigmoid-compare": lambda: compare_resident(
                     "staged-resident-sigmoid", "sigmoid"),
                 "staged-gate": staged_gate,
                 "staged-share": lambda: staged_list("staged-share"),
