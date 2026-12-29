@@ -12,6 +12,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "staged-gate": "91582c69ebb405323817b113f2c309feb974d125a4da2fd205cd5c658fe9d3fb",
     "sync-weights": "7931bf67d317d81cd41eced86cff07adb7ff4975bc29b663183cfb6b3a47c0ff",
     "sync-router": "bd168501b917592fe2b770033b431591a9b0481ea58311ee409719cb20216cfa",
     "sync-direct": "b68a056515d76d10f5b24ae3d3ac4cad18d2661c561f268933695ce760512c13",
@@ -72,6 +73,39 @@ def capture(name):
     return dict(rom=c["rom_zhash"], runner=c["revision"]["runner"], usb=usb,
                 inputs=[hw+"/usb.log", hw+"/capture.json", idle+"/capture.json"],
                 start=c["started_utc"], idle=d["terminal"], result=decoded)
+
+
+def staged_gate():
+    c = capture("staged-gate")
+    r = c["result"]
+    s, p, u = r["sd"], r["pi"], r["use"]
+    edges = dict(setup_prepare=s["setup"], sd_init=s["init"], config=s["config"],
+                 select=s["select"], sd_read=s["ready"], cache=s["cache"],
+                 mode_entry=p["issue"], launch=p["post"], poll=p["idle"],
+                 ack=p["join"], restore=u["restore"], release=u["release"],
+                 checks=u["check"], project=u["project"], drain=u["drain"],
+                 verify=u["verify"])
+    parts = {}
+    previous = 0
+    for phase, tick in edges.items():
+        parts[phase] = tick-previous
+        previous = tick
+    lower, upper = p["last"]-p["post"], p["idle"]-p["issue"]
+    if min(parts.values()) <= 0 or sum(parts.values()) != u["verify"]:
+        raise ValueError("TBLP phase accounting")
+    metrics = dict(parts, wall=u["verify"], through_drain=u["drain"],
+                   sd_bytes=28672, pi_bytes=28416, sd_select_read=s["ready"]-s["config"],
+                   pi_issue_idle=upper, pi_busy_lower=lower, polls=p["polls"],
+                   pi_MBps_low=28416*HZ/upper/1e6, sd_read_MBps=28672*HZ/parts["sd_read"]/1e6,
+                   sd_pi=parts["sd_read"]+upper,
+                   priced_plus_preflight=parts["setup_prepare"]+parts["sd_read"]+
+                   parts["cache"]+upper+parts["project"]+parts["drain"])
+    if lower:
+        metrics["pi_MBps_high"] = 28416*HZ/lower/1e6
+    return dict(captures={"staged-gate": c}, hz=HZ, metrics=metrics,
+                arms=[dict(wall=u["verify"], phases=parts)],
+                unknown=["DAT and PI wire edges", "SP occupancy", "setup preflight vs prepare",
+                         "USB reporting and independent idle outside the timed window"])
 
 
 def cpu():
@@ -839,6 +873,7 @@ if __name__ == "__main__":
                 "sync-router": lambda: fanout("sync-router"),
                 "sync-direct": lambda: fanout("sync-direct"),
                 "sync-weights": lambda: fanout("sync-weights"),
+                "staged-gate": staged_gate,
                 "sync-lease": lambda: fanout("sync-lease"),
                 "sync-reacquire": lambda: fanout("sync-reacquire"),
                 "waits": waits, "gate": gate, "max": ordered_max, "attention": attention,

@@ -21,6 +21,18 @@ def example(deferred):
 
 
 class TestAccounting(unittest.TestCase):
+    def test_staged_observations_are_nested(self):
+        r = dict(sd=dict(setup=20, init=25, config=30, select=31, ready=46, cache=50),
+                 pi=dict(issue=57, post=60, first=63, last=80, idle=85, join=87, polls=5),
+                 use=dict(restore=90, release=95, check=108, project=130, drain=135, verify=150))
+        with patch.object(score, "capture", return_value=dict(result=r)):
+            s = score.staged_gate()
+        self.assertEqual(sum(s["arms"][0]["phases"].values()), 150)
+        m = s["metrics"]
+        self.assertEqual((m["sd_read"], m["sd_select_read"], m["sd_pi"]), (15, 16, 43))
+        self.assertEqual((m["pi_busy_lower"], m["pi_issue_idle"]), (20, 28))
+        self.assertLess(m["pi_MBps_low"], m["pi_MBps_high"])
+
     def test_router_switch_does_not_add_nested_phases(self):
         run = dict(route=29,project=51,end=54,sp=dict(prep=7,wait=11))
         arm = score.router_arm(run)
