@@ -14,16 +14,13 @@ ROOT = HERE.parents[1]
 PLANNER = ROOT / "codesign/planner"
 GUEST = ROOT / "benchmarks/n64/tinybrain_staged_native"
 DECODER = ROOT / "sc64/n1"
-sys.path[:0] = [str(PLANNER), str(GUEST), str(ROOT)]
+sys.path[:0] = [str(GUEST), str(ROOT)]
 
-import pass_n1_host as reader
+from codesign.planner import pass_n1_host as reader, pass_n1, shape, timing
 from codesign.tick_e2e.whole_policy import cuts, solve_wave
-import pass_n1
-import shape
-import timing
 from codesign.event_sim.pi_cuts import pi_cuts
 from codesign.tick_e2e import joint_guest as jg, joint_residency as jr, model_description as md
-from n1_host_graph import marker, observed, read_workload
+from codesign.planner.n1_host_graph import marker, observed, read_workload
 from codesign.tick_e2e.joint_assembly import Assembly
 
 

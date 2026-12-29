@@ -6,7 +6,10 @@ matrices finished). Inside a visit the experts are a sum of integers, so their o
 those that stay, then the arrivals in order."""
 import bisect, random
 from collections import namedtuple
-import shape as S, timing as T
+if __package__:
+    from . import shape as S, timing as T
+else:
+    import shape as S, timing as T
 INF = 1 << 60
 Load = namedtuple("Load", "obj token step need tick free addr lengths cards")   # need: event of first use
 Use = namedtuple("Use", "obj token step addr first end load")

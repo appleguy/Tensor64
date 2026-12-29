@@ -11,11 +11,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 GUEST = ROOT/"benchmarks/n64/tinybrain_staged_native"
 PLANNER = ROOT/"codesign/planner"
-sys.path[:0] = [str(PLANNER),str(GUEST),str(ROOT)]
+sys.path[:0] = [str(GUEST),str(ROOT)]
 
-import flow
-import shape
-import timing
+from codesign.planner import flow, shape, timing
 from codesign.tick_e2e import joint_guest as jg
 from joint_placement_reader import compile_placement, layout_c, span
 

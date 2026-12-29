@@ -1,6 +1,9 @@
 """Step 1 of the plan: queue order and gates with memory counted, not placed. A load may start when enough bytes have been given back in total.
 Step 2 (place.py) finds addresses for the lifetimes that come out of the replay. The difference between the two periods is what fragmentation costs."""
-import build as B, timing as T, shape as S
+if __package__:
+    from . import build as B, timing as T, shape as S
+else:
+    import build as B, timing as T, shape as S
 
 class Flow(B.Plan):
     """Same walk through the token as Plan; memory is a number. frag: bytes lost per matrix. swaps: {(object, token, step)} kept gaps given up."""

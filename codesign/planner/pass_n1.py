@@ -2,9 +2,7 @@
 import json
 from pathlib import Path
 import sys
-import build
-import shape
-import timing
+from codesign.planner import build, shape, timing
 from codesign.tick_e2e import shape_placement as sp, model_description as md
 from codesign.tick_e2e.joint_residency import CatalogSpan
 
