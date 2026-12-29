@@ -25,6 +25,8 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-cpu-core": (278528, "5a32a4501055f73a9a46a89dc0a227feb7c186c55b07f78dd72549140ec570a9"),
+    "tinybrain-cpu-live": (294912, "2215f80ac5281b1c42f8beb6cb2269bacf947aa12182031ca8ff46d699b12bf3"),
     "tinybrain-packed-overlap": (311296, "d4ca39afb098d57d36ec87e10ef0e1fe1f903794eecf610d34f182bf054b2f45"),
     "tinybrain-packed-timed": (311296, "0048562e2bcc87f94e0c13cdaf0c870b91c2409335bf7ee58717da3dae3ff77a"),
     "tinybrain-pi-packed": (262144, "9a4733e9b982d3a5067584e719aec49b5c5018a896982b6b32f7ba614a090209"),
@@ -398,7 +400,7 @@ class Wire:
                                    b"T64INV,END,", b"T64INV,FAIL,", b"TBA,END,", b"TBA,FAIL,",
                                    b"TBAF,END,", b"TBAF,FAIL,", b"TBAQ,END,", b"TBAQ,FAIL,",
                                    b"TBAO,END,", b"TBAO,FAIL,", b"TBAZ,END,", b"TBAZ,FAIL,",
-                                   b"TBTR,END,", b"TBTR,FAIL,", b"TBTP,END,", b"TBTP,FAIL,", b"TBPT,END,", b"TBPT,FAIL,", b"TBPO,END,", b"TBPO,FAIL,", b"V6GP,END,", b"V6GP,FAIL,", b"V6OP,END,", b"V6OP,FAIL,", b"V6PT,END,", b"V6PT,FAIL,", b"V6PK,END,", b"V6PK,FAIL,",
+                                   b"TBTR,END,", b"TBTR,FAIL,", b"TBTP,END,", b"TBTP,FAIL,", b"TBPT,END,", b"TBPT,FAIL,", b"TBPO,END,", b"TBPO,FAIL,", b"TBCC,END,", b"TBCC,FAIL,", b"TBCL,END,", b"TBCL,FAIL,", b"V6GP,END,", b"V6GP,FAIL,", b"V6OP,END,", b"V6OP,FAIL,", b"V6PT,END,", b"V6PT,FAIL,", b"V6PK,END,", b"V6PK,FAIL,",
                                    b"T64STG,END,", b"T64STG,FAIL,",
                                    b"T64STF,END,", b"T64STF,FAIL,",
                                    b"SDOV,END,", b"JOINT,END,", b"CROSS,END,", b"ISSUE,END,",
