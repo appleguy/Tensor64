@@ -5,10 +5,10 @@ import json
 from pathlib import Path
 import unittest
 
-from codesign.event_sim.v8_ds4_placement import fits
-from resident_expert_build import WINDOWS, ranges
-
-from window_pack import NoPlacement, SearchLimit, pack, validate
+if __package__:
+    from .window_pack import NoPlacement, SearchLimit, pack, validate
+else:
+    from window_pack import NoPlacement, SearchLimit, pack, validate
 
 CART = 0x10000000
 # Guarded head, ordinary staged scratch and resident attention.
@@ -65,6 +65,8 @@ class Geometry(unittest.TestCase):
 
 
 def certify(objects, windows, exclusions, values):
+    from codesign.event_sim.v8_ds4_placement import fits
+
     validate(objects, windows, exclusions, values)
     # Cross-check every occupied span with the DS4 range predicate.
     allowed = [(w["start"], w["end"]) for w in windows]
@@ -74,6 +76,8 @@ def certify(objects, windows, exclusions, values):
 
 
 def deployed(path):
+    from resident_expert_build import WINDOWS, ranges
+
     data = json.loads(path.read_text())
     offsets = list(ranges())
     assert len(offsets) == len(data["placements"]) == 30
