@@ -11,6 +11,7 @@ from q8_capture_log import verify
 
 HZ = 46875000
 ROMS = {
+    "packed-waits": "2514f38063202da021cec3ccdd6e3ca6cf62d69a62d2179735b1bb0202474e89",
     "packed-control": "23b4f92b051bd42a775562195b25b37e590c1487cf65a01542da4d817cd86af9",
     "cpu-core": "5a32a4501055f73a9a46a89dc0a227feb7c186c55b07f78dd72549140ec570a9",
     "cpu-live": "2215f80ac5281b1c42f8beb6cb2269bacf947aa12182031ca8ff46d699b12bf3",
@@ -153,8 +154,31 @@ def control():
     return dict(captures={"control": c}, hz=HZ, arms=arms, metrics=metrics)
 
 
+def waits():
+    c = capture("packed-waits")
+    names = ("gate_up", "value_a12_0", "value_a12_1", "down_q4", "down_half",
+             "down_fixed", "value_a8_0", "value_a8_1", "head128_half", "head128_fixed",
+             "head104_fixed", "tail72_half", "strip104_fixed", "strip72_half",
+             "head104_half", "strip104_half", "tail72_fixed", "strip72_fixed")
+    cases, metrics = {}, {}
+    for name, row in zip(names, c["result"]["cases"], strict=True):
+        samples = row["waits"]
+        control = (row["t1"]+row["t4"])/2
+        measured = (row["t2"]+row["t3"])/2
+        r = {key: mean(s[key] for s in samples) for key in samples[0] if key not in ("id", "k")}
+        r.update(control=control, measured=measured, delta=measured-control,
+                 longest_any=max(s["max"] for s in samples),
+                 longest_after_fold=max(s["next"] for s in samples),
+                 other=measured-r["sum"]-r["fold"]-r["dsum"]-r["ready"],
+                 prior_fold=r["fold"]-r["final"])
+        cases[name] = r
+        metrics.update({name+"_"+key: val for key, val in r.items()})
+    return dict(captures={"waits": c}, hz=HZ, cases=cases, metrics=metrics)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("which", choices=("cpu", "pipeline", "cache", "control"))
+    handlers = {"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control, "waits": waits}
+    parser.add_argument("which", choices=handlers)
     args = parser.parse_args()
-    print(json.dumps({"cpu": cpu, "pipeline": pipeline, "cache": cache, "control": control}[args.which](), indent=2))
+    print(json.dumps(handlers[args.which](), indent=2))
