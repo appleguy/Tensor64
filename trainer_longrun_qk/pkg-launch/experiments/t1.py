@@ -51,6 +51,8 @@ STEP_17_BATCH = "b3bed82ed0a7907ef2928e316bdd2f602fc89d2746981f3c2ad0d3d3cc98e44
 
 ARC32 = "ab4b021a68b44cefc1e5b8afe81dd9c0deb3fbad408fdb3bc7c6ac5f5befea30"
 BRANCH_START, BRANCH_END = 8192, 10240
+MIX_END = 12288
+WIKI_EIGHT = dict(ROWS, fineweb=54, dclm=44, wiki=8)
 
 
 def lr(step, branch=None):
@@ -199,6 +201,29 @@ class Stream:
             data[:, dest[at:at + count]] = self.take(name, count * LENGTH)
             at += count
         return torch.from_numpy(data), {k: list(v) for k, v in self.cursor.items()}
+
+
+class WikiReplacement(Stream):
+    """Advance the common stream and substitute four rows from each web source."""
+    def __init__(self, text, cursor, parent_digest=None):
+        super().__init__(text, cursor=cursor)
+        self.wiki = Stream(text, cursor=cursor, rows={"wiki": 8})
+        self.parent_digest = parent_digest
+
+    def batch(self, step):
+        batch, cursor = super().batch(step)
+        if self.parent_digest is not None:
+            if batch_digest(batch) != self.parent_digest:
+                raise RuntimeError("Mismatched Compass batch before Wiki substitution")
+            self.parent_digest = None
+        # Keep every unaffected row in its original microbatch, even after restart.
+        dest = np.random.default_rng(SEED + step).permutation(sum(ROWS.values())).argsort()
+        fw = ROWS["fineweb"]
+        web = fw + ROWS["dclm"]
+        slots = np.concatenate((dest[fw-4:fw], dest[web-4:web]))
+        batch.numpy()[:, slots] = self.wiki.take("wiki", 8 * LENGTH)
+        cursor["wiki"] = list(self.wiki.cursor["wiki"])
+        return batch, cursor
 
 
 def metric_file(root, name, record):
@@ -501,6 +526,18 @@ def check_release(step, stop):
 
 def branch_recipe(config, branch, start, stop, fork):
     """Both schedules inherit the same saved AdamW moments and next document."""
+    if branch in ("control", "wiki8"):
+        if not BRANCH_END <= start < stop <= MIX_END or fork != (start == BRANCH_END):
+            raise ValueError("Invalid T1 mix interval")
+        base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
+        steady, _ = branch_recipe({"recipe": base}, "steady", BRANCH_START, BRANCH_END, True)
+        recipe = dict(steady, study=f"t1.mix.{branch}", branch=branch,
+                      schedule_start=BRANCH_END, schedule_end=MIX_END, parent_branch="steady")
+        if branch == "wiki8":
+            recipe.update(source_mix="wiki8", rows=WIKI_EIGHT, substitution="last-four-per-web-before-shuffle")
+        if config["recipe"] != (steady if fork else recipe):
+            raise ValueError("Wrong T1 mix parent")
+        return recipe, config["recipe"]
     if (branch not in ("steady", "cool") or not BRANCH_START <= start < stop <= BRANCH_END
             or fork != (start == BRANCH_START)):
         raise ValueError("Invalid T1 schedule interval")
@@ -573,6 +610,8 @@ def run(args):
     if not 0 <= start < stop <= RECIPE["horizon"]:
         raise ValueError("Invalid interval")
     parent, mix = args.parent_root, args.source_mix
+    if (mix == "wiki8") != (args.branch == "wiki8"):
+        raise ValueError("Wiki replacement requires both --branch wiki8 and --source-mix wiki8")
     if (args.profile_micro or args.micro_from) and not mix:
         raise ValueError("Only the overnight continuations may switch physical batch")
     if parent is not None and parent.resolve() == root.resolve():
@@ -595,10 +634,10 @@ def run(args):
     layer_aux = recipe.get("aux_scope") == "mean-of-layers"
     backend = varlen_backend(args.varlen) if args.varlen else None
     if args.branch:
-        if not backend or mix != "compass" or not args.review:
+        if not backend or mix not in ("compass", "wiki8") or not args.review:
             raise ValueError("T1 branches require packed Compass and the ARC32 panel")
         review = json.loads(checked(args.review, ARC32))
-    if backend and (not start or (parent and not args.branch) or mix != "compass" or not layer_aux):
+    if backend and (not start or (parent and not args.branch) or mix not in ("compass", "wiki8") or not layer_aux):
         raise ValueError("--varlen resumes the layer-balanced Compass training run in place")
     root.mkdir(parents=True, exist_ok=True)
     trace = root / f"steps-{start:06d}-{stop:06d}.jsonl"
@@ -640,16 +679,25 @@ def run(args):
         cursor, first, before, expected = restore(parent or root, model, opt, start, recipe=previous)
         if backend and not expected:
             raise RuntimeError("Packed continuation requires the saved next-batch digest")
-        if parent and mix == "wiki16":
+        if parent and mix in ("wiki16", "wiki8"):
             cursor["wiki"] = [HOLD, 0, 0]
     elif opt.state:
         raise RuntimeError("Expected empty AdamW state")
+    if mix == "wiki8":
+        stream = WikiReplacement(text, cursor, expected if parent else None)
+    else:
+        stream = Stream(text, cursor=cursor, rows=recipe["rows"])
+    first_pair = None
     if not start or parent:
         lineage = {}
         if parent:
             source = json.loads((parent / "config.json").read_text())
             lineage = dict(parent=str(checkpoint(parent, start)), parent_revision=source["revision"],
                            parent_source_sha256=source["source_sha256"], first_batch=expected)
+            if mix == "wiki8":
+                first_pair = stream.batch(start + 1)
+                lineage["parent_next_digest"] = expected
+                expected = lineage["first_batch"] = batch_digest(first_pair[0])
         metric_file(root, "config.json", dict(recipe=recipe, model=model.config.to_dict(), **lineage,
                     source_sha256=os.getenv("T1_SOURCE_SHA"), revision=os.getenv("T1_REVISION"),
                     held_sha256=held_hash, held_end=held_end, runtime=str(torch.__version__),
@@ -658,10 +706,10 @@ def run(args):
     def measure(step):
         return measure_held(model, step, held, held_hash, wiki, wiki_hash, backend=backend)
 
-    stream = Stream(text, cursor=cursor, rows=recipe["rows"])
     history = deque(maxlen=32)
     with ThreadPoolExecutor(max_workers=1) as pool:
-        pending = pool.submit(stream.batch, start + 1)
+        if first_pair is None:
+            pending = pool.submit(stream.batch, start + 1)
         check = measure(start)
         if not start:
             first = check
@@ -702,7 +750,11 @@ def run(args):
         with trace.open("x") as f:
             for step in range(start + 1, stop + 1):
                 begin = time.perf_counter()
-                batch, cursor = pending.result()
+                if first_pair is not None:
+                    batch, cursor = first_pair
+                    first_pair = None
+                else:
+                    batch, cursor = pending.result()
                 signature = batch_digest(batch)
                 if step == start + 1 and expected and signature != expected:
                     raise RuntimeError("Restored batch differs from saved next batch")
@@ -753,11 +805,11 @@ if __name__ == "__main__":
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--until", type=int, required=True)
     parser.add_argument("--resume", type=int, default=0)
-    parser.add_argument("--branch", choices=("steady", "cool"))
+    parser.add_argument("--branch", choices=("steady", "cool", "control", "wiki8"))
     parser.add_argument("--review", type=Path)
     parser.add_argument("--layer-aux", action="store_true")
     parser.add_argument("--parent-root", type=Path)
-    parser.add_argument("--source-mix", choices=("compass", "wiki16"))
+    parser.add_argument("--source-mix", choices=("compass", "wiki16", "wiki8"))
     parser.add_argument("--recover", action="store_true",
                         help="Move an interrupted attempt aside after its Slurm allocation ends")
     profile_args = parser.add_mutually_exclusive_group()

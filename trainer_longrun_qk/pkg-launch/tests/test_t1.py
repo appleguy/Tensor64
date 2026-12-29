@@ -8,12 +8,60 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-from experiments.t1 import (HOLD, LAYER_RECIPE, LENGTH, RECIPE, ROWS, SEED, WIKI_ROWS,
+from experiments.t1 import (HOLD, LAYER_RECIPE, LENGTH, RECIPE, ROWS, SEED, WIKI_ROWS, WIKI_EIGHT,
+                            WikiReplacement,
                             Stream, abnormal_loss, batch_digest, branch_recipe, check_release, continuation_recipe, grouped_balance,
                             layer_balance, lr, train_step)
 
 
 class ScheduleTest(unittest.TestCase):
+    def test_mix_uses_steady_parent_and_stays_on_same_schedule(self):
+        base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
+        steady, cool = [branch_recipe({"recipe": base}, a, 8192, 8704, True)[0]
+                        for a in ("steady", "cool")]
+        for arm, rows in (("control", ROWS), ("wiki8", WIKI_EIGHT)):
+            child, previous = branch_recipe({"recipe": steady}, arm, 10240, 10752, True)
+            self.assertEqual(previous, steady)
+            self.assertEqual(child["rows"], rows)
+            self.assertEqual(sum(rows.values()), 128)
+            self.assertEqual(lr(12288, arm), 8e-4)
+            self.assertEqual(branch_recipe({"recipe": child}, arm, 10752, 11264, False), (child, child))
+            for parent, start, stop, fork in [(cool,10240,10752,True), (steady,10752,11264,False),
+                                               (child,12288,12800,False)]:
+                with self.assertRaises(ValueError):
+                    branch_recipe({"recipe": parent}, arm, start, stop, fork)
+
+    def test_wiki_swap_matches_other_120_rows_and_resumes(self):
+        class Text:
+            docs = {k: SimpleNamespace(order=range(HOLD + 2048)) for k in WIKI_ROWS}
+
+            @staticmethod
+            def read(name, start, stop):
+                base = list(WIKI_ROWS).index(name) * 2000 + 8
+                return [np.full(1027, base + i, np.int32) for i in range(start, stop)]
+
+        cursor = {k:[HOLD+10, 77, 1] for k in ROWS}
+        cursor["wiki"] = [HOLD, 0, 0]
+        control = Stream(Text(), cursor=cursor)
+        plain, after = control.batch(10241)
+        with patch("experiments.t1.digest", side_effect=bytes):
+            swap = WikiReplacement(Text(), cursor, batch_digest(plain))
+            changed, saved = swap.batch(10241)
+            with self.assertRaises(RuntimeError):
+                WikiReplacement(Text(), cursor, b"wrong").batch(10241)
+        self.assertEqual(after, {k:saved[k] for k in ROWS})
+        self.assertEqual(cursor["wiki"], [HOLD, 0, 0])
+        order = np.random.default_rng(SEED + 10241).permutation(128)
+        mask = np.isin(order, [54,55,56,57,102,103,104,105])
+        self.assertTrue(torch.equal(plain[:,~mask], changed[:,~mask]))
+        self.assertGreaterEqual(int(changed[0,mask].min()), 8008 + HOLD)
+        self.assertEqual(int((plain != changed).any(dim=0).any(dim=-1).sum()), 8)
+        resumed = WikiReplacement(Text(), saved)
+        expected, end = swap.batch(10242)
+        actual, cursor = resumed.batch(10242)
+        self.assertEqual(cursor, end)
+        self.assertTrue(torch.equal(expected, actual))
+
     def test_branch_resume_and_schedule(self):
         base, _ = continuation_recipe({"recipe": LAYER_RECIPE}, "compass", 256, True)
         for arm in ("steady", "cool"):
