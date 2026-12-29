@@ -1836,6 +1836,18 @@ class Transport(unittest.TestCase):
                 wire.result("tinybrain-joint-ring-rolling", 100)
             send.assert_called_once()
 
+    def test_ring_start_can_arrive_between_aux_reply_and_echo(self):
+        start = b"TBRE,START,aux=54425257\n"
+        frames = iter(((b"CMP", b"X", b""),
+                       (b"PKT", b"U", b"\x01" + len(start).to_bytes(3, "big") + start),
+                       (b"PKT", b"X", struct.pack(">I", 0x54425257))))
+        link = SimpleNamespace(timeout=1, _write_all=lambda _data: None,
+                               _frame=lambda _deadline: next(frames))
+        wire = runner.Wire(link, io.BytesIO())
+        wire.listening = True
+        self.assertEqual(wire.exchange(b"X", 0x54425257), b"")
+        self.assertIn(start, wire.text)
+
     def test_staged_three_preserves_observed_terminal(self):
         fixture = "tinybrain-staged-three"
         for steps, stop in ((0, 1), (1, 1), (2, 1), (3, 1), (3, 0)):
