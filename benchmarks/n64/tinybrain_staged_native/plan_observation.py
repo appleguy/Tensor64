@@ -523,6 +523,8 @@ ROUTER_CHOICE = {
 
 
 ROUTER_PREP = {
+    "tinybrain-router-prep-attn6": ("73b6d57d2afeecb42c7245daede589819753f4651b1dc2d270eda2273203a28c", 1),
+    "tinybrain-router-prep-pack6": ("5629963efded68f630a0ab271b67f486c2d17068cb5f1f072bcebe31e9aee904", 1),
     "tinybrain-router-prep-make": ("4afc7fdb76ba2ef0d6039dfb5010569ff470755b8e4619f195f423d9b28dd655", 1),
     "tinybrain-router-prep-cpu": ("acb0e316f06186770c5629860c2217efbbc3680606e40b6362048ff6f3f63404", 0),
     "tinybrain-router-prep-selected": ("56dd349dcbaad41356878a79e506d618af2c2dc044ed16dd5bec02d97fafdc65", 1),
