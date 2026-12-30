@@ -64,8 +64,8 @@ def load(args, device="cuda"):
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True, mmap=True)
     expected = dict(name="t2.hybrid.lex8x", model=MODEL, reader=READER, length=512,
                     parameters=t2_model.PARAMETERS, targets=32768)
-    if state["step"] != 16384 or any(state["recipe"].get(k) != v for k, v in expected.items()):
-        raise ValueError("Expected T2 XL step 16384")
+    if state["step"] != args.step or any(state["recipe"].get(k) != v for k, v in expected.items()):
+        raise ValueError(f"Expected T2 XL step {args.step}")
     model = t2_model.build(device)
     model.load_state_dict(state["model"], strict=True)
     identity = dict(expected, step=state["step"], revision=state["revision"], source=state["source"],
@@ -100,6 +100,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("checkpoint", "tokenizer", "controls-root", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
+    parser.add_argument("--step", type=int, choices=(16384, 32768), default=16384)
     args = parser.parse_args()
     if version("lm_eval") != "0.4.12":
         parser.error("Expected lm_eval==0.4.12")
