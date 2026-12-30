@@ -495,6 +495,43 @@ class DevelopmentTest(unittest.TestCase):
             self.assertNotEqual(trial,str(output))
             self.assertEqual(remote.call_args.args[-2:], (trial,str(output)))
 
+    def test_fixed_section_slot(self):
+        from whole_run_link import recipe_flags, section_slot, slot_link, verify_slot
+        spec = dict(schema="section-slot-v1", object="kernel.o", prefix=[".text.first"],
+                    section=".text.next", capacity=64, alignment=32, reservation=96,
+                    legal_offsets=[0, 32, 96], offset=32)
+        row = dict(measured_reference="a"*64, final_symbols="b"*64, text_placement=spec)
+        flags = recipe_flags(row)
+        self.assertEqual(json.loads(flags[flags.index("--section-slot")+1]), spec)
+        rules = "OBJECTS = $(addprefix build/,main.o kernel.o last.o)"
+        args = ["awk -v insert=arena '{print insert}'", "staged", rules]
+        script = slot_link(args, "sdk", spec=spec, base=lambda cmd, sdk: cmd)[0]
+        self.assertIn("build/main.o(.text.*) build/kernel.o(.text.first)", script)
+        self.assertIn("KEEP(build/kernel.o(.text.next))", script)
+        self.assertNotIn("build/last.o", script)
+        self.assertIn("__t64_slot_lo + 160", script)
+        self.assertIn("insert=arena", script)
+        with self.assertRaisesRegex(ValueError, "absent"):
+            slot_link(args, "sdk", spec=dict(spec, object="other.o"))
+        for change in (dict(offset=64), dict(offset=True), dict(alignment=24),
+                       dict(legal_offsets=[32, 32]), dict(capacity=33), dict(reservation=64),
+                       dict(section=".text.*"), dict(prefix=[".text.next"]), dict(object="../a.o")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                section_slot(dict(spec, **change))
+        nm = ("80001000 T __t64_slot_lo\n80001020 T __t64_section_lo\n"
+              "ffffffff80001020 00000030 t next\n80001050 T __t64_section_hi\n"
+              "800010a0 T __t64_slot_hi\n")
+        self.assertEqual(verify_slot(nm, spec)["indices"], [129, 130])
+        for bad in (nm+nm, nm.replace("t next", "t other"), nm.replace("30 t", "34 t"),
+                    nm.replace("T __", "D __"), nm.replace("T __", "4 T __"),
+                    nm.replace("T __", "__"),
+                    nm.replace("1020 T", "1040 T"), nm.replace("10a0", "10c0"),
+                    nm.replace("ffffffff", "eeeeeeee")):
+            with self.assertRaises(ValueError):
+                verify_slot(bad, spec)
+        with self.assertRaises(ValueError):
+            verify_slot(nm, dict(spec, offset=0))
+
     def test_whole_run_replays_complete_incumbent_only_on_link_drift(self):
         from whole_run_link import STALE_WHOLE_LINK, recipe_flags
         incumbent = dict(bundle=str(entry.DEFAULT), measured_reference="a"*64,

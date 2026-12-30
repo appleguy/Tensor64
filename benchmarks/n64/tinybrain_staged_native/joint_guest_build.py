@@ -143,6 +143,7 @@ def options(parser):
     parser.add_argument("--sd-exposure", action="store_true")
     parser.add_argument("--observe", action="store_true")
     parser.add_argument("--reference-rom", help="report if this build reproduces a measured ROM")
+    parser.add_argument("--section-slot", type=json.loads)
     parser.add_argument("--whole-run-symbols", help="require this measured final map and ROM")
     parser.add_argument("--b10-exec-offset", type=int, choices=(0, 1024))
     parser.add_argument("--lifecycle", type=Path)
@@ -823,6 +824,12 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                 print("Linked text placement", json.dumps(swiglu_slot.verify(nm, offset=offset)))
 
             link_checks += (check_text,)
+        if args.section_slot is not None:
+            from whole_run_link import section_slot, slot_link, verify_slot
+            if args.text_placement or args.b10_exec_offset is not None:
+                parser.error("conflicting text placements")
+            slot = section_slot(args.section_slot)
+            link_inputs = partial(slot_link, spec=slot, base=link_inputs)
         if args.b10_exec_offset is not None:
             from whole_run_link import b10_link
             if link_inputs is not None or not args.workload or workload.position != 25:
@@ -860,6 +867,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             drift = text_link_mismatch(reference, nm, actual)
             if drift:
                 parser.exit(STALE_WHOLE_LINK, "Stale whole-run executable " + json.dumps(drift) + "\n")
+        if args.section_slot is not None:
+            print("Linked section slot", json.dumps(verify_slot(nm, slot)), flush=True)
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols
             if args.text_placement and selection["priced"] and not args.mixed_link_scout:
@@ -917,6 +926,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             if args.whole_run_symbols is not None:
                 status.update(final_symbols=args.whole_run_symbols, route_cpu=args.route_cpu or "stock",
                               b10_exec_offset=args.b10_exec_offset)
+                if args.section_slot is not None:
+                    status["section_slot"] = slot
             build.remote("tee", "build/measurement.json", data=json.dumps(status)+"\n",
                          directory=args.output, capture=True)
             print(json.dumps(status), flush=True)

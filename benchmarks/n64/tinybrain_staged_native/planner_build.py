@@ -1036,6 +1036,7 @@ def main():
                         help='matching model and historical calibration for whole-token planning')
     parser.add_argument('--link', type=Path, help='rebind to sized symbols from a provisional link')
     parser.add_argument('--scout', type=Path, help='link for geometry only and emit provisional symbols')
+    parser.add_argument('--section-slot', type=Path, help='explicit fixed-capacity text slot on a supplied bundle')
     parser.add_argument('--final-map', type=Path, help='emit the final linked symbols for this bundle')
     parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
     parser.add_argument('--sd-exposure', action='store_true',
@@ -1062,6 +1063,8 @@ def main():
     parser.add_argument('--head-strip', choices=('stock', 'scheduled', 'stock-padded', 'auto'),
                         help='select tied Q6 head backing during scout and linked solve')
     args = parser.parse_args()
+    if args.section_slot and not args.bundle:
+        parser.error("--section-slot requires an explicit --bundle")
     selected = args.bundle or args.measured_bundles or args.credit_bundles or args.retention_bundles
     development = not (selected or args.produce or args.check or args.scout)
     if args.objective and not args.measured_bundles:
@@ -1123,6 +1126,13 @@ def main():
             if measured.get("schema") == "whole-run-v1":
                 from whole_run_link import recipe_flags
                 flags += recipe_flags(measured)
+        if args.section_slot:
+            from whole_run_link import section_slot
+            if "text_placement" in summary:
+                raise ValueError("conflicting text placements")
+            slot = section_slot(json.loads(args.section_slot.read_text()))
+            summary["section_slot"] = slot
+            flags += ["--section-slot", json.dumps(slot)]
         if checking_seed:
             summary['scope'] = 'sizing inputs only'
             summary['proposed_router'] = proposed_router(args)
