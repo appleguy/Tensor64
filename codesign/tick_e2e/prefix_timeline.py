@@ -37,7 +37,7 @@ def timeline(packets, *, pages, landings):
         pi = max(earliest,ready) + p.pi
         if p.sd:
             freed[page] = pi
-        pi_wait_on_use += max(0, pi - use)
+        pi_wait_on_use += max(0, pi - max(use, ready))
         use = max(pi,use) + p.use
         released[destination] = use
         active[0] += p.sd
@@ -64,7 +64,7 @@ def action_timeline(packets, actions, *, pages, landings, retained=0, boundary=N
             or any(type(t) is not int or t < 0 for p in packets for t in (p.sd, p.pi, p.use))):
         raise ValueError("invalid retained action geometry")
     if retained == count:
-        resident = tuple(PacketTime(0, p.pi, p.use, i == boundary)
+        resident = tuple(PacketTime(0, p.pi, p.use, p.fence_pi or i == boundary)
                          for i, p in enumerate(packets))
         priced = timeline(resident, pages=pages, landings=landings)
         return dict(elapsed=priced["elapsed"] + boundary_ticks, posts=0, sd_service=0,
@@ -87,7 +87,7 @@ def action_timeline(packets, actions, *, pages, landings, retained=0, boundary=N
     ready = {}
     for index, (ordinal, op, _, _) in enumerate(stream):
         if retained and index == prime:
-            prefix = tuple(PacketTime(0, p.pi, p.use) for p in packets[:retained])
+            prefix = tuple(PacketTime(0, p.pi, p.use, p.fence_pi) for p in packets[:retained])
             priced = timeline(prefix, pages=pages, landings=landings)
             host += priced["elapsed"] + boundary_ticks
             resident_pi_wait = priced["pi_wait_on_use"]

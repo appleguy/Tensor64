@@ -48,6 +48,9 @@ class Retention(unittest.TestCase):
         self.assertEqual((narrow["pi_wait"], narrow["resident_pi_wait"]), (8, 2))
         resident = action_timeline(packets, (), pages=1, landings=2, retained=3, boundary=1)
         self.assertEqual((resident["pi_wait"], resident["resident_pi_wait"]), (6, 6))
+        fenced = [packets[0], packets[1], PacketTime(10, 3, 2, True)]
+        resident = action_timeline(fenced, (), pages=1, landings=2, retained=3, boundary=1)
+        self.assertEqual(resident["resident_pi_wait"], 8)
         with self.assertRaisesRegex(ValueError, "geometry"):
             action_timeline([PacketTime(10, -1, 2)], (), pages=1, landings=2)
         with self.assertRaisesRegex(ValueError, "prime"):
