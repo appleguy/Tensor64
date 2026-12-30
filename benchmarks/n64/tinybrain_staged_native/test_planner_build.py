@@ -562,6 +562,38 @@ class DevelopmentTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             recipe_flags(dict(winner, text_placement=dict(placement, offset=32)))
 
+    def test_ordinary_fallback_skips_measured_conflict_on_bad_price_or_drift(self):
+        from whole_run_link import STALE_WHOLE_LINK
+        for priced, codes in ((False, [0]), (True, [STALE_WHOLE_LINK, 0]),
+                              (True, [1]), (True, [0])):
+            choice = dict(schema="whole-run-v1", variant="clear", incumbent="conflict",
+                          clocks={"clear": 42} if priced else {},
+                          reason="lower count" if priced else "invalid price",
+                          fallback=dict(bundle="conflict.json"))
+            flags = ["--section-slot", "clear", "--final-map", "out.nm"]
+            with (self.subTest(priced=priced, codes=codes), patch("build_stream.remote"),
+                  patch.object(entry.subprocess, "call", side_effect=codes) as sdk,
+                  patch.object(entry, "options", return_value=({}, ["--imem-plan", "base"])) as rebuilt,
+                  patch("builtins.print") as log):
+                rc = entry.link_guest(Path("clear.json"), dict(measured_bundle=choice),
+                                      flags, Path("/sdk/image"), {}, ordinary_fallback=entry.DEFAULT)
+                self.assertEqual(rc, codes[-1])
+                self.assertEqual(sdk.call_count, len(codes))
+                if priced and len(codes) == 1:
+                    rebuilt.assert_not_called()
+                    continue
+                rebuilt.assert_called_once_with(entry.DEFAULT.resolve())
+                command = sdk.call_args.args[0]
+                self.assertIn("out.nm", command)
+                self.assertNotIn("--section-slot", command)
+                self.assertNotIn("--whole-run-symbols", command)
+                self.assertEqual(sdk.call_args.kwargs["env"]["T64_Q6D_PAIR"], "1")
+                context = json.loads(command[command.index("--sdk-selection")+1])
+                self.assertEqual(context["recipe"]["variant"], "ordinary")
+                self.assertTrue(context["fallback"])
+                self.assertNotIn("clocks", context)
+                self.assertTrue(any("WARNING: SDK fallback" in str(c) for c in log.call_args_list))
+
     def test_sdk_outcome_distinguishes_reproduction_and_timing(self):
         from joint_guest_build import sdk_outcome
         from plan_measurements import linked_status

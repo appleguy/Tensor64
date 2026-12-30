@@ -865,7 +865,7 @@ def sdk_selection(bundle, summary, flags, output):
                 reason=reason or ("measured reference" if selected["rom"] else "unpriced build"))
 
 
-def link_guest(bundle, summary, flags, output, env):
+def link_guest(bundle, summary, flags, output, env, *, ordinary_fallback=None):
     """A changed executable invalidates the replay, never the observed source."""
     from joint_kernel_choices import STALE_TEXT_LINK
 
@@ -906,9 +906,26 @@ print(json.dumps(dict(final_bundle=outcome["built"]["bundle"], output=output, sd
 """, str(trial), str(output), directory=str(output.parent))
         return code
 
+    # The measured control may deliberately use a conflicting code placement.
+    # Ordinary builds already have a solved baseline independent of that control.
+    def ordinary(reason):
+        path = ordinary_fallback.resolve()
+        _, args = options(path)
+        if json.loads(path.read_text()).get("observe"):
+            args.append("--observe")
+        if "--final-map" in flags:
+            args += ["--final-map", flags[flags.index("--final-map")+1]]
+        return candidate(args, dict(env, T64_Q6D_PAIR="1"),
+                         recipe=dict(variant="ordinary", bundle=str(path)),
+                         reason=reason)
+
+    if ordinary_fallback and not measured.get("clocks"):
+        return ordinary(measured.get("reason") or "no applicable whole-run price")
     code = candidate(flags, env)
     if whole:
         from whole_run_link import STALE_WHOLE_LINK, recipe_flags
+        if code == STALE_WHOLE_LINK and ordinary_fallback:
+            return ordinary("selected ROM or final symbol map changed, retained ordinary solve")
         fallback = measured["fallback"]
         if code != STALE_WHOLE_LINK or all(measured[k] == v for k, v in fallback.items()):
             return code
@@ -1075,6 +1092,8 @@ def main():
     parser.add_argument('--link', type=Path, help='rebind to sized symbols from a provisional link')
     parser.add_argument('--scout', type=Path, help='link for geometry only and emit provisional symbols')
     parser.add_argument('--fallback-reason', help='why the producer retained the unpriced incumbent bundle')
+    parser.add_argument('--ordinary-fallback', type=Path,
+                        help='use this solved ordinary bundle on whole-answer price or link drift')
     parser.add_argument('--b10-exec-offset', type=int, choices=(0, 1024),
                         help='use the original fixed-space b10 layout on an explicit bundle')
     parser.add_argument('--section-slot', type=Path, help='explicit fixed-capacity text slot on a supplied bundle')
@@ -1104,6 +1123,8 @@ def main():
     parser.add_argument('--head-strip', choices=('stock', 'scheduled', 'stock-padded', 'auto'),
                         help='select tied Q6 head backing during scout and linked solve')
     args = parser.parse_args()
+    if args.ordinary_fallback and (not args.measured_bundles or args.objective != "answer"):
+        parser.error("--ordinary-fallback requires --measured-bundles --objective answer")
     if args.fallback_reason is not None and (not args.bundle or not args.fallback_reason.strip()):
         parser.error("--fallback-reason requires an explicit bundle and a reason")
     if args.b10_exec_offset is not None and (not args.bundle or args.section_slot):
@@ -1154,6 +1175,12 @@ def main():
         elif args.measured_bundles:
             from plan_measurements import select_linked_bundle
             bundle, measured = select_linked_bundle(args.measured_bundles, objective=args.objective or 'decode')
+            if args.ordinary_fallback:
+                if measured.get("schema") != "whole-run-v1":
+                    raise ValueError("ordinary fallback requires a whole-run measurement")
+                base = json.loads(args.ordinary_fallback.read_text())
+                if base.get("workload_info") != json.loads(bundle.read_text()).get("workload_info"):
+                    raise ValueError("ordinary fallback belongs to a different workload")
         elif args.produce:
             bundle = produce(args.produce, args.plan_out, link=args.link,
                              ring_issue=args.ring_issue, q4s_backing=args.q4s_backing, head_strip=args.head_strip,
@@ -1249,7 +1276,7 @@ def main():
                 env['T64_Q6D_PAIR'] = '1'
         env['PYTHONPATH'] = os.pathsep.join([str(REPO), str(CORE), str(HERE),
                                              env.get('PYTHONPATH', '')]).rstrip(os.pathsep)
-        return link_guest(bundle, summary, flags, output, env)
+        return link_guest(bundle, summary, flags, output, env, ordinary_fallback=args.ordinary_fallback)
     return 0
 
 
