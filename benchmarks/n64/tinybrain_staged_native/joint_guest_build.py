@@ -741,6 +741,18 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                 if verify_preparation:
                     link_checks += (verify_preparation,)
                 print("attention preparation", adapter.compact(action_plan))
+        warm = None
+        if choices and "warm_router" in choices:
+            if not (args.router_prefill == "selected" and args.strict_tickets and
+                    args.whole_schedule and args.observe and args.head_grants == 2):
+                parser.error("warm router requires the observed two-landing selected router")
+            import joint_warm_router as wr
+            from router_choice_v6 import default_workload
+            warm = wr.bind(choices["warm_router"], cap=(router_workload or default_workload()).cap,
+                           sizing=args.mixed_link_scout,
+                           nm=None if args.mixed_link_scout else args.router_linked.read_text())
+            source_passes += (warm.apply,)
+            link_checks += (warm.verify,)
         if tile_observer is not None:
             if not (args.tile_cut_word and args.observe and args.planned_split_cache and
                     args.workload and target == "tinybrain_joint_whole_v6_q6d"):
@@ -752,6 +764,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
         if source_passes:
             lowered = adapt
             def adapt(unit, data):
+                if warm:
+                    data = wr.trace_input(unit, data)
                 data = lowered(unit, data)
                 for source_pass in source_passes:
                     data = source_pass(unit, data)
@@ -816,7 +830,13 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                     imem.assemble_stock_strip(remote, folder, sdk, imem_plan)
                 if prep:
                     adapter.prepare(remote, folder, sdk)
-        build.build(mixed=True, adapt=adapt, link_inputs=link_inputs, prepare_embed=prepare)
+        transport = build.TRANSPORT
+        try:
+            if warm:
+                build.TRANSPORT = wr.TRANSPORT
+            build.build(mixed=True, adapt=adapt, link_inputs=link_inputs, prepare_embed=prepare)
+        finally:
+            build.TRANSPORT = transport
         nm = None
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols

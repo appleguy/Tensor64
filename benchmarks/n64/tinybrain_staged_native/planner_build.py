@@ -262,6 +262,8 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if out.exists():
         raise ValueError('choose a fresh planner output directory')
     params = dict(spec['options'])
+    # A default observed link can size the guest but cannot grant its final buffer.
+    sizing = link is None
     # options() binds --rolling-cache-strip with scale=True and the RSP
     # selector for this mixed-v6 producer. Split readers are bound separately.
     params['dense_cache'] = 4
@@ -496,10 +498,15 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         if kernel.get("queue_envelope"):
             bind_pages(files, kernel["queue_envelope"], out)
         doc.pop("reference_rom", None)
-        bind_kernel_choices(files=files, options=params, link=paths["link"], out=out,
+        binding_options = params
+        if "warm_router" in kernel:
+            from joint_warm_router import offer
+            binding_options = dict(params, warm_router_sizing=sizing,
+                                   kernel_options=offer(kernel, spec["kernel_options"], paths["link"], sizing))
+        bind_kernel_choices(files=files, options=binding_options, link=paths["link"], out=out,
                             audit=audit, dense_capture=dense_capture)
         doc["inputs"] = {k:os.path.relpath(p, out) for k,p in files.items()}
-        summary, _ = options(bundle, config=doc)
+        summary, _ = options(bundle, config=doc, warm_sizing=sizing)
         audit["early_sd"] = summary["planned_early_sd"]
         audit["early_expert_sd_templates"] = summary.get("early_expert_sd_templates", 0)
         bundle.write_text(json.dumps(doc, indent=2)+"\n")
@@ -508,7 +515,7 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         from planner_producer import bind_text_placement
         bind_text_placement(files=files, options=params, out=out, audit=audit, bundle=bundle)
         doc["inputs"]["text-placement"] = os.path.relpath(files["text-placement"], out)
-        options(bundle, config=doc)
+        options(bundle, config=doc, warm_sizing=sizing)
         bundle.write_text(json.dumps(doc, indent=2)+"\n")
         (out/"search.json").write_text(json.dumps(audit, indent=2)+"\n")
     print(json.dumps(dict(bundle=str(bundle), search=audit), sort_keys=True), flush=True)
@@ -637,7 +644,8 @@ def reconcile(policy, whole, dense, mixed):
     return summary
 
 
-def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None, sizing=False):
+def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None, sizing=False,
+            warm_sizing=False):
     if config is None:
         config = json.loads(bundle.read_text())
     if config['schema'] != 'tinybrain-development-v1':
@@ -759,6 +767,17 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
         else:
             resolved_binding = path
     check_binding(summary.get('workload'), resolved_binding)
+    if "kernel-choices" in paths:
+        choices = json.loads(paths["kernel-choices"].read_text())
+        if "warm_router" in choices:
+            from joint_warm_router import bind
+            from router_choice_v6 import default_workload
+            mixed = paths["mixed-issue-plan"]
+            cap = summary["workload"]["cap"] if "workload" in summary else default_workload().cap
+            scout = sizing or warm_sizing
+            bind(choices["warm_router"], cap=cap, sizing=scout,
+                 nm=None if scout else (mixed.parent/json.loads(mixed.read_text())["linked"]).read_text())
+            summary["warm_router"] = choices["warm_router"]
     from v6_tile_geometry import planned_cut
     cut = planned_cut(split, summary.get('workload', {}).get('position'))
     if cut is not None:
@@ -1070,7 +1089,8 @@ def main():
             bundle = (args.bundle or DEFAULT).resolve()
         if not (args.credit_bundles or args.retention_bundles):
             summary, flags = options(bundle, route_cpu=args.route_cpu, workload=args.workload, binding=args.binding,
-                                     sizing=checking_seed or bool(args.scout))
+                                     sizing=checking_seed or bool(args.scout),
+                                     warm_sizing=bool(args.produce and args.check and not args.link))
         if args.measured_bundles:
             summary['measured_bundle'] = dict(measured, bundle=str(bundle))
         if checking_seed:
