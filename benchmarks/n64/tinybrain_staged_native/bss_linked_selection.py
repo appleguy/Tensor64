@@ -78,12 +78,13 @@ def bind(slot, rows, *, workload, bundle, action, section_slot=None,
     return result
 
 
-def propose(slot, contacts, *, reference_address, slot_contacts, replay):
+def propose(slot, contacts, *, reference_address, slot_contacts, replay, reference_bss_end=None):
     """Compare legal pre-link offsets on one bound, partially observed tape.
 
     The caller supplies an exclusively available linker row and names the
     contact indices owned by this object. Replay measures contact sensitivity.
-    Build the selected slot through the ordinary SDK and verify the final link.
+    Keep the linked allocation on a modeled tie. Report the reservation high
+    water separately from timing and verify it on any fresh link.
     """
     from codesign.tick_e2e.linked_contacts import choose_linked_prefix
 
@@ -104,16 +105,23 @@ def propose(slot, contacts, *, reference_address, slot_contacts, replay):
                 raise ValueError("unbound access intersects the reference slot")
             if row.address < stop and start < end:
                 raise ValueError("unbound access intersects the reserved row")
-    tapes = []
+    if reference_bss_end is not None and (type(reference_bss_end) is not int
+            or reference_bss_end < reference_address+size):
+        raise ValueError("invalid linked BSS end")
+    tapes = [(None, contacts)]
     for offset in sorted(slot["legal_offsets"]):
         address = slot["row_base"] + offset
         delta = address-reference_address
         tapes.append((offset, tuple(replace(a, address=a.address+delta) if i in owned else a
                                     for i, a in enumerate(contacts))))
     preferred, costs, status = choose_linked_prefix(replay.precision, tapes, cut=replay.cut, end=replay.end)
-    selected = dict(slot, offset=preferred) if status == "OPTIMAL" else None
+    selected = dict(slot, offset=preferred) if status == "OPTIMAL" and preferred is not None else None
+    growth = None if reference_bss_end is None else max(0, stop-reference_bss_end)
+    for row in costs:
+        row["reservation_high_water_growth_bytes"] = 0 if row["link_input"] is None else growth
     return dict(selected=selected,
                 sdk_extra_argv=["--data-slot", json.dumps(selected)] if selected else [],
+                reference_address=reference_address, reference_bss_end=reference_bss_end,
                 costs=costs, status=status, source=replay.source, cut=replay.cut, end=replay.end)
 
 
