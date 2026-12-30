@@ -53,12 +53,16 @@ CHAT1M_TARGETS = 1_000_000
 SWAP_ARM = "chat1m-qa2-window512"
 SWAP_PLAN = "t1-chat1m-qa2-window512-v1"
 SWAP_QA = (2638, 119984)
-WINDOW512_FITS = (*WINDOW512_ARMS, CHAT1M_ARM, SWAP_ARM)
+UL_ARM = "chat1m-qa2-ul-window512"
+UL_PIN = "6e193664a8db32530948a92be26e58a6d50191eba45dd3edee3d9fafdb5baf37"
+UL_OBJECTIVE = "answer-ce-plus-reply-trigram-unlikelihood-v1"
+SWAP_FITS = (SWAP_ARM, UL_ARM)
+WINDOW512_FITS = (*WINDOW512_ARMS, CHAT1M_ARM, *SWAP_FITS)
 REPLY_PLANS = (dict.fromkeys(CHAT_ARMS, CHAT_PLAN)
                | {CLEAN_ARM: CLEAN_PLAN, QUARTER_ARM: QUARTER_PLAN}
                | dict.fromkeys(EIGHTH_ARMS, EIGHTH_PLAN)
                | dict.fromkeys(WINDOW512_ARMS, WINDOW512_PLAN)
-               | {CHAT1M_ARM: CHAT1M_PLAN, SWAP_ARM: SWAP_PLAN})
+               | {CHAT1M_ARM: CHAT1M_PLAN} | dict.fromkeys(SWAP_FITS, SWAP_PLAN))
 QA2_ROWS = 8261
 OPEN_THINK = "5ebef64e171704c81d2de9f1b8014fb3c807ace345ef0820e1f522ce2f4b8d9f"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
@@ -114,7 +118,7 @@ def check_span_parent(state, branch):
 
 
 def paired_endpoint(step, arm, pairing):
-    return ((step == 12288 and arm in REPLY_PLANS and (arm not in WINDOW512_FITS or arm == SWAP_ARM)) or
+    return ((step == 12288 and arm in REPLY_PLANS and (arm not in WINDOW512_FITS or arm in SWAP_FITS)) or
             (step == 15872 and arm in WINDOW512_FITS) or
             (step in (SPAN_STEP, 15872) and arm == "matched-qa2" and pairing == CHAT_ARC_PAIRING))
 
@@ -215,6 +219,7 @@ def main():
     cli.add_argument("--adapted", type=Path, help="T1 reply checkpoint for Everyday")
     cli.add_argument("--qa", type=Path)
     cli.add_argument("--trainer", type=Path)
+    cli.add_argument("--ul", type=Path, help="Pinned reply-local unlikelihood objective for the UL fit")
     cli.add_argument("--chat", type=Path, help="Selected public-chat JSONL stream for paired fits")
     cli.add_argument("--clean", type=Path, help="Clean-selection JSONL in original chat slot order")
     cli.add_argument("--clean-stream-pin", help="Expected zhash of the clean-selection JSONL")
@@ -263,6 +268,8 @@ def main():
         cli.error(str(exc))
     if bool(args.window512_manifest) != (args.fit in WINDOW512_FITS):
         cli.error("--window512-manifest is required only for the 512-token fits")
+    if bool(args.ul) != (args.fit == UL_ARM):
+        cli.error("--ul is required only for the unlikelihood fit")
     if args.fit in WINDOW512_FITS and not args.preflight and args.reply_input_pin is None:
         cli.error("512-token fit requires --reply-input-pin after data preflight")
     if bool(args.chat) != (args.fit in REPLY_PLANS):
@@ -657,7 +664,7 @@ def window512_identity(arm, binding):
         if binding["name"] != CHAT1M_PLAN or binding["chat"][1] != CHAT1M_TARGETS:
             raise ValueError("Expected the one-million-target public chat binding")
         qa, chat = (0, 0), binding["chat"]
-    elif arm == SWAP_ARM:
+    elif arm in SWAP_FITS:
         qa, chat = binding["shared"], binding["chat"]
         if (binding["name"] != SWAP_PLAN or binding["qa2"] != QA2 or tuple(qa) != SWAP_QA
                 or qa[1] + chat[1] != CHAT1M_TARGETS or qa[0] + chat[0] != 7424):
@@ -665,7 +672,8 @@ def window512_identity(arm, binding):
     else:
         qa = binding["control"] if arm == WINDOW512_ARMS[0] else binding["shared"]
         chat = (0, 0) if arm == WINDOW512_ARMS[0] else binding["chat"]
-    return dict(arm=arm, input_binding=binding, context=WINDOW512_CONTEXT,
+    objective = dict(objective=UL_OBJECTIVE, objective_pin=UL_PIN, ul_weight=1.) if arm == UL_ARM else {}
+    return dict(arm=arm, input_binding=binding, context=WINDOW512_CONTEXT, **objective,
                 labels="answer-and-eos",
                 trainer=WINDOW512_TRAINER, qa2_targets=qa[1], public_targets=chat[1],
                 targets=qa[1] + chat[1], turns=qa[0] + chat[0])
@@ -685,7 +693,7 @@ def window512_training_data(args, trainer, tok):
     manifest_raw = args.window512_manifest.read_bytes()
     manifest = json.loads(manifest_raw)
     public = manifest["chat"]
-    if args.fit in (CHAT1M_ARM, SWAP_ARM):
+    if args.fit in (CHAT1M_ARM, *SWAP_FITS):
         # Both checkpoints use the exact selection originally made for 15872.
         # Parent identity is checked separately on checkpoint and child load.
         if (manifest.get("arm") != CHAT1M_ARM or manifest.get("parent_step") != 15872
@@ -700,7 +708,7 @@ def window512_training_data(args, trainer, tok):
             raise ValueError("Encoded turns disagree with the one-million-target selection")
         seal = dict(name=REPLY_PLANS[args.fit], manifest=digest(manifest_raw),
                     public_chat=public["stream_zhash"], chat=[len(turns), targets])
-        if args.fit == SWAP_ARM:
+        if args.fit in SWAP_FITS:
             n, labels = SWAP_QA
             qa = complete(checked(args.qa, QA2).splitlines()[:n])
             positions = swap_positions([r for _, r in counts], n, labels)
@@ -771,6 +779,12 @@ def adapt(args, state, model, tok, device):
     paired = args.fit in REPLY_PLANS
     if window512:
         train, recipe = window512_training_data(args, trainer, tok)
+        if args.fit == UL_ARM:
+            ul = source(args.ul, "t1_reply_ul", UL_PIN)
+            stats = ul.install(trainer, train)
+            if ul.OBJECTIVE != recipe["objective"] or stats["ul_weight"] != recipe["ul_weight"]:
+                raise ValueError("Unlikelihood objective differs from the expected treatment")
+            recipe.update(stats)
     elif paired:
         train, recipe = chat_training_data(args, trainer, tok)
     elif ot:
@@ -859,6 +873,10 @@ def adapt(args, state, model, tok, device):
         return
     args.output.mkdir(exist_ok=True)
     optimizer, logs = trainer.fit(net, train)
+    if args.fit == UL_ARM:
+        logs.update(ul.metrics())
+        if len(logs["step_reply_ul"]) != recipe["updates"]:
+            raise ValueError("Unlikelihood measurements do not cover the fit")
     if kd:
         assert len(measurements) == recipe["updates"]
         assert sum(n for _, _, _, n in measurements) == recipe["targets"]
@@ -947,6 +965,8 @@ def load_child(args, state, lm, report, path):
             if binding.get("pairing") != args.reply_input_pin or window512_pair_pin(seal) != args.reply_input_pin:
                 raise ValueError("512-token child input differs from the expected pairing")
             expected = window512_identity(arm, binding)
+            if arm != UL_ARM and any(key in recipe for key in ("objective_pin", "ul_weight")):
+                raise ValueError("Unlikelihood treatment cannot be scored as the ordinary control")
         elif arm in QUARTER_STREAM_ARMS:
             expected = quarter_identity(quarter_pin, args.reply_input_pin, arm)
         elif arm == CLEAN_ARM:

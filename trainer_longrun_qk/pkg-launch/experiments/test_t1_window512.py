@@ -42,6 +42,18 @@ class TestWindow512(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reply.swap_positions(lengths, count, labels)
 
+    def test_reply_ul_changes_objective_only(self):
+        binding = dict(name=reply.SWAP_PLAN, qa2=reply.QA2, shared=[2638, 119984],
+                       chat=[4786, 880016])
+        ordinary = reply.window512_identity(reply.SWAP_ARM, binding)
+        penalized = reply.window512_identity(reply.UL_ARM, binding)
+        self.assertEqual(penalized, dict(ordinary, arm=reply.UL_ARM,
+                                         objective=reply.UL_OBJECTIVE,
+                                         objective_pin=reply.UL_PIN, ul_weight=1.))
+        self.assertEqual(reply.REPLY_PLANS[reply.SWAP_ARM], reply.REPLY_PLANS[reply.UL_ARM])
+        self.assertEqual([reply.paired_endpoint(i, reply.UL_ARM, None)
+                          for i in (12288, 13824, 15872)], [True, False, True])
+
     def test_qa_substitution_has_its_own_scoring_identity(self):
         binding = dict(name=reply.SWAP_PLAN, qa2=reply.QA2, shared=[2638, 119984],
                        chat=[4786, 880016])
