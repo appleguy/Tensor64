@@ -1,5 +1,6 @@
 """Price a certified prefill route from matched CPU and RSP receipts."""
 from fractions import Fraction
+from math import ceil, floor
 
 
 def layer_prices(control, active):
@@ -18,25 +19,11 @@ def layer_prices(control, active):
                 cpu_row_ticks=Fraction(control["cpu"], n), observed_fallbacks=active["reject"])
 
 
-def estimate(price, rows, *, fallback_limit, fallback_row_ticks, overhead_ticks=0):
-    """Compare at known row count and a caller-supplied fallback scenario."""
-    if not 0 <= fallback_limit <= rows or rows <= 0 or min(fallback_row_ticks, overhead_ticks) < 0:
-        raise ValueError("invalid prefill price inputs")
-    fixed = sum(price[k] for k in ("pack_ticks", "cert_ticks", "load_ticks", "close_ticks"))
-    active = (fixed + overhead_ticks + rows * (price["rsp_row_ticks"] + price["rescore_row_ticks"])
-              + fallback_limit * fallback_row_ticks)
-    cpu = rows * price["cpu_row_ticks"]
-    return dict(cpu_runtime=cpu, active_runtime=active,
-                choice="active" if rows > 1 and active < cpu else "cpu")
-
-
 def selector_row(price, tile, rows, *, fallback_limit, fallback_row_ticks,
                  reload_ticks, overhead_ticks):
     """Emit CP0 costs for one known router occurrence, rounding active up."""
-    from math import ceil, floor
-
-    estimate(price, rows, fallback_limit=fallback_limit, fallback_row_ticks=fallback_row_ticks,
-             overhead_ticks=overhead_ticks)
+    if not 0 <= fallback_limit <= rows or rows <= 0 or min(fallback_row_ticks, overhead_ticks) < 0:
+        raise ValueError("invalid prefill price inputs")
     if reload_ticks < 0:
         raise ValueError("negative incremental projection restore")
     return dict(tile=tile, layer=price["layer"], rows=rows,
