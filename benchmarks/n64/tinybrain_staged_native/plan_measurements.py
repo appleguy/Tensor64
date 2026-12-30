@@ -406,6 +406,7 @@ def compact_score(score, manifest, *, root, binding_roots=None):
         workload = document.get("workload_info")
         choices = document["inputs"].get("kernel-choices")
         warm_router = json.loads((bundle.parent / choices).read_text()).get("warm_router") if choices else None
+        whole_schedule = json.loads((bundle.parent / document["inputs"]["whole-schedule"]).read_text())
         arm = score["arms"][name]
         ids, clocks = _run_clocks(arm, row["rom"], hz)
         if seen_ids is not None and ids != seen_ids:
@@ -439,6 +440,7 @@ def compact_score(score, manifest, *, root, binding_roots=None):
             arms[name]["linked"] = arm["linked"]
         dense_action, arena = _historical_geometry(bundle, document, root / row["final_map"])
         recipes[name] = dict(_recipe_binding(dict(row, plan=plan)), warm_router=warm_router,
+                             matrix_handoffs_present="matrix_handoffs" in whole_schedule,
                              dense_action=dense_action, read_only_arena=arena)
         action_bindings[name] = _action_binding(bundle, row["rom"], binding_roots)
     return dict(schema=PORTABLE_SCORE, identity=PORTABLE_IDENTITY, hz=hz, context=context, workload=workload,

@@ -531,7 +531,8 @@
         "capacity": 1024,
         "symbol": "tb_pk_value_parts",
         "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
-      }
+      },
+      "matrix_handoffs_present": false
     },
     "clear": {
       "variant": "clear",
@@ -690,7 +691,8 @@
         "capacity": 1024,
         "symbol": "tb_pk_value_parts",
         "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
-      }
+      },
+      "matrix_handoffs_present": false
     },
     "early0": {
       "variant": "early0",
@@ -849,7 +851,8 @@
         "capacity": 1024,
         "symbol": "tb_pk_value_parts",
         "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
-      }
+      },
+      "matrix_handoffs_present": false
     },
     "serial700": {
       "variant": "serial700",
@@ -1008,7 +1011,8 @@
         "capacity": 1024,
         "symbol": "tb_pk_value_parts",
         "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
-      }
+      },
+      "matrix_handoffs_present": false
     },
     "serial0": {
       "variant": "serial0",
@@ -1167,7 +1171,8 @@
         "capacity": 1024,
         "symbol": "tb_pk_value_parts",
         "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
-      }
+      },
+      "matrix_handoffs_present": false
     }
   },
   "action_bindings": {

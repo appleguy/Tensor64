@@ -530,7 +530,8 @@
         ],
         "early": true
       },
-      "read_only_arena": null
+      "read_only_arena": null,
+      "matrix_handoffs_present": true
     },
     "warm_view": {
       "variant": "warm_view",
@@ -614,7 +615,8 @@
         ],
         "early": true
       },
-      "read_only_arena": null
+      "read_only_arena": null,
+      "matrix_handoffs_present": true
     },
     "conflict": {
       "variant": "conflict",
@@ -702,7 +704,8 @@
         ],
         "early": true
       },
-      "read_only_arena": null
+      "read_only_arena": null,
+      "matrix_handoffs_present": true
     },
     "clear": {
       "variant": "clear",
@@ -790,7 +793,8 @@
         ],
         "early": true
       },
-      "read_only_arena": null
+      "read_only_arena": null,
+      "matrix_handoffs_present": true
     }
   },
   "action_bindings": {
