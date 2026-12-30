@@ -4,10 +4,12 @@ Inputs are the admitted whole and cold/split documents and a bound Memory.
 This emits obligations for the synchronous reader, never a receipt. A failed
 post retains ownership until a positive drain, even on the CPU rescore path.
 """
+from pathlib import Path
 from types import SimpleNamespace
 
 from codesign.tick_e2e import workspace_reuse as reuse
 from joint_decision_v8 import Memory
+from joint_precision_v8 import warm_rows
 from joint_split_schedule import selected_tables, validate_actions
 from joint_whole_schedule import native_source
 from v6_tile_geometry import tile_capacity
@@ -73,12 +75,40 @@ def _binding(whole, linked, memory):
         raise ValueError("projection and gate input arrays differ in extent")
 
 
+def _resident_o(waves, cold, memory, layer):
+    """Recheck the prior fill identity and the repeated tile's release."""
+    if tuple(map(tuple, waves["layout"])) != memory.layout:
+        raise ValueError("warm projection uses another landing")
+    wave, = (w for w in waves["waves"] if w["layer"] == layer and w["role"] == "o")
+    fill, = (g for g in cold["groups"] if g["id"] == f"cold.{layer}.o")
+    for p, q in zip(wave["packets"], fill["requests"], strict=True):
+        if (p["lba"], p["source"], p["bytes"], p["valid"], p["row"]) != (
+                q["lba"], q["cart"], q["pi_bytes"], q["valid_bytes"], q["row"]):
+            raise ValueError("warm output differs from prior fill")
+    source = Path(__file__).with_name("attention_actions.inc").read_text()
+    rams = wave.get("active_landings", memory.count)
+    if type(rams) is not int or not 1 <= rams <= memory.count:
+        raise ValueError("warm output exceeds bound landings")
+    after = wave["after"]
+    if ([row[0] for row in after] != [f"drain.o{layer}", f"residual{layer}",
+                                       f"ffn_norm{layer}", f"router{layer}"] or
+            wave["end"] > after[0][1] or
+            any(a[2] > b[1] for a, b in zip(after, after[1:])) or
+            any(a[1] > a[2] for a in after)):
+        raise ValueError("missing warm output drain before routing")
+    rows = warm_rows(wave["actions"], source, "jg_o_early", rams=rams)
+    if len(rows) != 4*len(wave["packets"]):
+        raise ValueError("incomplete warm output")
+    events = [f"warm.{layer}.o.{i}.{op}" for i, op, _, _ in rows]
+    return events, events[-1]
+
+
 def _window(layer, count, attention, groups, linked, parts):
     # Native tables are a catalog. The reader orders norm and router after
     # project_matrix's O drain and before the expert branch (whole_v6.sequence).
     events, o_release = attention
     prior = events[0]
-    drain = f"cold.{layer}.o.drain"
+    drain = f"{o_release.split('.')[0]}.{layer}.o.drain"
     events.append(drain)
     for role in ("ffn_norm", "router"):
         g = groups[f"{role}.{layer}"]
@@ -130,7 +160,8 @@ def _window(layer, count, attention, groups, linked, parts):
                 before=bind, cache_boundaries=obligations)
 
 
-def plan_router_workspace(whole, split, linked, *, grant, layout, prefill, memory, cold):
+def plan_router_workspace(whole, split, linked, *, grant, layout, prefill, memory, cold,
+                          tile=None, waves=None):
     """Require the exact 38,832-byte jrt_space ABI, including member offsets.
 
     Only the selected split and native actions are static schedule evidence.
@@ -142,13 +173,19 @@ def plan_router_workspace(whole, split, linked, *, grant, layout, prefill, memor
     """
     try:
         capacity = tile_capacity()
+        active = split.get("active_demand", False)
+        if active and (type(tile) is not int or tile not in (0, 1)):
+            raise ValueError("missing active tile binding")
+        if not active and tile not in (None, 0):
+            raise ValueError("unexpected repeated tile")
+        if active and (prefill[-1] != tile or (tile == 1 and not waves)):
+            raise ValueError("wrong final-layer demand or missing warm release")
         if (not prefill or any(type(n) is not int or not 1 <= n <= capacity
-                               for n in prefill) or max(prefill) == 1):
+                               for n in (prefill[:-1] if active else prefill)) or max(prefill) < 2):
             raise ValueError("no multi-row prefill")
         _binding(whole, linked, memory)
         if (tuple(split["landing"]) != memory.layout[0] or split["landing"] != cold["landing"]
-                or not whole["image"] == cold["image"] == split["image"]
-                or split.get("active_demand")):
+                or not whole["image"] == cold["image"] == split["image"]):
             raise ValueError("unbound image, layout or tile order")
         groups = {g["id"]: g for g in whole["groups"]}
         if (len(groups) != len(whole["groups"]) or
@@ -173,15 +210,20 @@ def plan_router_workspace(whole, split, linked, *, grant, layout, prefill, memor
         windows = []
         layers = range(len(prefill))
         for i, attention in zip(layers, _attention(cold, split, layers), strict=True):
-            if prefill[i] == 1:
+            if prefill[i] <= 1:
                 continue
+            if tile == 1:
+                attention = _resident_o(waves, cold, memory, i)
             norm = groups[f"ffn_norm.{i}"]["call_bytes"]
             weights = groups[f"router.{i}"]["call_bytes"]
             if (norm != 768*4 or weights != 24*norm
                     or weights > linked["buffer"][1]-linked["buffer"][0]):
                 raise ValueError("router shape exceeds linked storage")
             windows.append(_window(i, prefill[i], attention, groups, linked, parts))
-        return dict(mode="validate", reason="", workspace=list(grant),
+        plan = dict(mode="validate", reason="", workspace=list(grant),
                     parts={k:list(v) for k,v in parts.items()}, windows=windows)
+        if tile is not None:
+            plan["tile"] = tile
+        return plan
     except (KeyError, TypeError, ValueError, IndexError, AttributeError) as exc:
         return dict(mode="cpu", reason=str(exc), workspace=None, parts={}, windows=[])
