@@ -76,7 +76,11 @@ TOKEN_VO_HANDOFFS = (
     (10, 0, 1), (10, 1, 2), (10, 2, 3),
     (11, 0, 1), (11, 1, 2), (11, 2, 3),
 )
+Q6D_FIXTURE = "tinybrain-joint-whole-v6-q6d"
+Q6D_CONTROL = Q6D_FIXTURE + "-control"
 IMEM_ROMS = {
+    Q6D_FIXTURE: "bdcd17aae48d5f52bd6741b230ee817fe2593f05808862cce3694d857421c42c",
+    Q6D_CONTROL: "ee33c61efd3b86afbbb83739b9f522eb45a85eed444eca445b98fd55e8bb2eaf",
     IMEM_DMA_FIXTURE: IMEM_DMA_ROM,
     IMEM_PAIR_FIXTURE: IMEM_PAIR_ROM,
     QI_PAIR_FIXTURE: QI_PAIR_ROM,
@@ -360,7 +364,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     def decode(rows):
         return _join(rows, 17, lambda raw: _split(
             raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
-            attention_handoffs=attention_handoffs, prompt=prompt),
+            attention_handoffs=attention_handoffs, prompt=prompt,
+            q6_down=fixture == Q6D_FIXTURE),
                      (692, 581), dict.fromkeys(range(12), (28, 24)))
 
     return _sd_exposure(lines, decode) if fixture == SDWAIT_FIXTURE else decode(lines)

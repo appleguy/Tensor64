@@ -74,7 +74,7 @@ def _session(result, rows, tag):
 
 def _validate_session(lines, physical, tag, landings, *, early_pi=False,
                       attention_handoffs=(), prompt=23, placement_pin=None,
-                      suffix_early=None):
+                      suffix_early=None, q6_down=False):
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [r.strip() for r in lines if r.startswith("TB") and r[4:5] == ","]
@@ -89,7 +89,8 @@ def _validate_session(lines, physical, tag, landings, *, early_pi=False,
                   rolling=True, early_pi=early_pi, continuous=True, landings=landings,
                   attention_handoffs=attention_handoffs, prompt=prompt,
                   placement_pin=placement_pin, suffix_early=suffix_early)
-    _bind(result, iter(rows[stop:end]), landings == 2, landings=landings, prompt=prompt)
+    _bind(result, iter(rows[stop:end]), landings == 2, landings=landings, prompt=prompt,
+          q6_down=q6_down)
     return _session(result, rows[start:stop], tag)
 
 

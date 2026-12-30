@@ -625,6 +625,12 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
             import joint_prefix_v8
             source_passes += (partial(joint_prefix_v8.apply, placement=cfg["placement"]),)
             target += "_prefix"
+        if (args.imem_plan and imem_plan.pages[7] == "strip") or os.environ.get("T64_Q6D_PAIR") == "1":
+            if not (args.observe and args.whole_schedule and args.imem_plan) or os.environ.get("T64_Q4W_EVENTS") == "1":
+                parser.error("Q6D needs an observed whole-token IMEM plan without Q4W events")
+            import joint_q6_down
+            source_passes += (partial(joint_q6_down.apply, binding=imem_plan),)
+            target = "tinybrain_joint_whole_v6_q6d"
         if os.environ.get("T64_Q4W_EVENTS") == "1":
             if not (args.observe and args.whole_schedule and args.imem_plan and
                     imem_plan.q4s_backing == "qw" and not args.operator_costs):

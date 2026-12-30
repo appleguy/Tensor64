@@ -27,6 +27,19 @@ def sample(tokens=(31928, 21661, 25, 7)):
     return "\n".join(rows[:at]+snapshots+rows[at:])+"\n"
 
 
+def early_wire(serial):
+    rows = serial.splitlines()
+    for i, row in enumerate(rows):
+        if row.startswith("TBDS,RPI,"):
+            n = int(row.split("busy_join=")[1].split(",")[0])
+            early = 26 * (n // 28)
+            rows[i] = (row.replace("early=0", f"early={early}")
+                       .replace("busy_use=0", f"busy_use={early}")
+                       .replace("busy_release=0", f"busy_release={early}")
+                       .replace("ready_before_use=0", "ready_before_use=1"))
+    return "\n".join(rows) + "\n"
+
+
 class Observation(unittest.TestCase):
     def test_split_requires_the_selected_guarded_placement(self):
         rows = sample().splitlines()
@@ -120,16 +133,7 @@ class Observation(unittest.TestCase):
 
     def test_rolling_issue_is_bound_to_the_selected_binary(self):
         serial = sample()
-        rows = serial.splitlines()
-        for i, row in enumerate(rows):
-            if row.startswith("TBDS,RPI,"):
-                n = int(row.split("busy_join=")[1].split(",")[0])
-                early = 26 * (n // 28)
-                rows[i] = (row.replace("early=0", f"early={early}")
-                           .replace("busy_use=0", f"busy_use={early}")
-                           .replace("busy_release=0", f"busy_release={early}")
-                           .replace("ready_before_use=0", "ready_before_use=1"))
-        active = "\n".join(rows) + "\n"
+        active = early_wire(serial)
         result = observe.validate(active, rom_zhash=observe.LOOKAHEAD_ROM)
         self.assertEqual(result["phases"][1]["rpi"]["early"], 26 * 118)
         for fixture, pin in observe.BANK_ROMS.items():
@@ -169,6 +173,30 @@ class Observation(unittest.TestCase):
             observe.validate(serial, rom_zhash=observe.LOOKAHEAD_ROM)
         with self.assertRaises(ValueError):
             observe.validate(active, rom_zhash=observe.OBSERVED_ROM)
+
+    def test_signed_down_pair(self):
+        control = early_wire(sample())
+        # The selected page replaces all HALF epochs. The head still loads once.
+        signed = "\n".join(row for row in control.splitlines() if not (
+            row.startswith("TBDS,IMEM,") and ",id=2," in row))
+        signed = (signed.replace("id=3,load=1,reuse=307,ticks=1",
+                                 "id=3,load=76,reuse=5800,ticks=76", 1)
+                  .replace("id=3,load=1,reuse=307,ticks=1", "id=3,load=25,reuse=571,ticks=25")
+                  .replace("0ad28351", "fbf07136").replace("25e5757f", "e7406c7f"))
+        for fixture, wire, other in ((observe.Q6D_FIXTURE, signed, control),
+                                     (observe.Q6D_CONTROL, control, signed)):
+            pin = observe.IMEM_ROMS[fixture]
+            result = observe.validate(wire, fixture=fixture, rom_zhash=pin)
+            self.assertEqual(result["phases"][2]["imem_end"]["drain"], 145)
+            with self.assertRaises(ValueError):
+                observe.validate(other, fixture=fixture, rom_zhash=pin)
+            with self.assertRaises(ValueError):
+                observe.validate(wire, fixture=fixture, rom_zhash=observe.Q4W_ROM)
+        for malformed in (signed.replace("load=25,", "load=24,", 1),
+                          signed.replace("e7406c7f", "25e5757f", 1)):
+            with self.assertRaises(ValueError):
+                observe.validate(malformed, fixture=observe.Q6D_FIXTURE,
+                                 rom_zhash=observe.IMEM_ROMS[observe.Q6D_FIXTURE])
 
     def test_incomplete_or_wrong_observation(self):
         raw = sample()

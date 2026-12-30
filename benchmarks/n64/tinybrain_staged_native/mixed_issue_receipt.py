@@ -83,10 +83,14 @@ def _traffic(p, landings=2):
             (secondary, size), (p["copies"], p["pi_bytes"]-p["direct_bytes"])]
 
 
-def _program(waves, prefill, *, prompt=23):
+def _program(waves, prefill, *, prompt=23, q6_down=False):
     """Replay mask 63. The upper scan program never replaces the low tag."""
     digest = drains = low = 0
     counts = {page: [0, 0] for page in (2, 3, 4, 5, 8)}
+
+    if q6_down:
+        # Signed HALF down and the tied head share page 3, with drains between epochs.
+        del counts[2]
 
     def event(page, action, role=8):
         nonlocal digest
@@ -122,7 +126,7 @@ def _program(waves, prefill, *, prompt=23):
                 project(8, 4, fan)
             drain()
             if layer in HALF:
-                project(2, 7, 12*fan)
+                project(3 if q6_down else 2, 7, 12*fan)
             else:
                 project(8, 5, 12*fan)
             drain()
@@ -135,7 +139,7 @@ def _program(waves, prefill, *, prompt=23):
     return counts, drains, f"{digest:08x}"
 
 
-def _bind(result, rows, active, *, landings=2, prompt=23):
+def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False):
     phases = result["phases"]
     for p in phases:
         p["dcache"] = []
@@ -160,7 +164,7 @@ def _bind(result, rows, active, *, landings=2, prompt=23):
     for p in phases[1:]:
         i = p["i"]
         waves = [w for w in result["waves"] if w["phase"] == i]
-        counts, drains, digest = _program(waves, i == 1, prompt=prompt)
+        counts, drains, digest = _program(waves, i == 1, prompt=prompt, q6_down=q6_down)
         p["imem"] = []
         for page, (load, reuse) in counts.items():
             row = _read(rows, "IMEM")
