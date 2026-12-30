@@ -580,6 +580,8 @@ ROUTER_VIEW = {
     **{name: (pin, 1) for name, (pin, _, _) in B18_DENSE.items()},
     **{name: (pin, 1) for name, (pin, _) in DOWN_PREP.items()},
     **B10_VIEW,
+    "tinybrain-router-b18-rh048": ("c8a16ac9d1fd097b825a82b00a4768dd5aa92caef7a4abee6b281af49660692a", 1),
+    "tinybrain-router-b18-rh108": ("e88965a0de5ed83a45459ded303e05a9006c1195837f861e956c1e40195c4d73", 1),
     "tinybrain-router-b18-empty540": ("421b2655943bdfab8e2664700babbac1a0e1c98f65f47dcaf7ce294690d6e431", 1),
     "tinybrain-router-b18-loop440": ("659c8cbbc5888e264deb410d26e3dadc89e7637208a4de002558e5ac2c5d6d3d", 1),
     "tinybrain-router-b18-loop340": ("1e4c4bbdf466573c922b9f9ac55d39cc06573f3468baf32ed78bf1b1e1f9326e", 1),
