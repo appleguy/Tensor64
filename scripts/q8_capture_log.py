@@ -538,6 +538,7 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-router-choice-fold-selected",
                                        "tinybrain-router-prep-cpu",
                                        "tinybrain-router-prep-selected",
+                                       "tinybrain-router-prep-profile",
                                        "tinybrain-joint-whole-v6-q6dfull8",
                                        "tinybrain-joint-whole-v6-q6dshift0",
                                        "tinybrain-joint-whole-v6-q6dshift128",
@@ -948,6 +949,12 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
                               "tinybrain_staged_native/ready_totals_receipt.py")
         return validate(relevant, physical=physical, rom_zhash=rom_zhash, fixture=fixture)
     if fixture in JOINT_WHOLE_V6_OBSERVATION_FIXTURES:
+        profile = None
+        if fixture == "tinybrain-router-prep-profile":
+            decode_profile = _validator("tinybrain_cpu_profile_log",
+                                        "tinybrain_staged_native/cpu_profile_receipt.py",
+                                        entry="decode")
+            relevant, profile = decode_profile(relevant)
         ap = None
         if fixture in AP_MODES:
             if not relevant or relevant[-1] not in terminals(fixture):
@@ -961,6 +968,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         result = validate(relevant, physical=physical, rom_zhash=rom_zhash, fixture=fixture)
         if ap is not None:
             result["attention_prep"] = ap["rows"]
+        if profile is not None:
+            result["cpu_profile"] = profile
         return result
     if fixture in (JOINT_WHOLE_V6_SPLIT_FIXTURE, JOINT_WHOLE_V6_REBOUND_FIXTURE):
         entry = "validate_rebound" if fixture == JOINT_WHOLE_V6_REBOUND_FIXTURE else "validate_split"
