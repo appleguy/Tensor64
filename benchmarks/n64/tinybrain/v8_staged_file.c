@@ -106,7 +106,8 @@ static size_t find_extent(const struct v8_staged_file *file, uint32_t sector)
 }
 
 static int read_file(const struct v8_staged_file *file,
-                     uint32_t offset, void *dst, size_t size)
+                     uint32_t offset, void *dst, size_t size,
+                     const struct v8_staged_grant *grant)
 {
     if (!bound || reading || failed || !file->file_bytes ||
         offset > file->file_bytes || size > file->file_bytes - offset)
@@ -117,10 +118,9 @@ static int read_file(const struct v8_staged_file *file,
         (d <= s ? s - d < size : d - s < file->scratch_bytes))
         return -1;
 
-    const uintptr_t base = (uintptr_t)direct.base;
-    const bool whole_direct = file == (packed.file_bytes ? &packed : &native) &&
-        base && d >= base && d - base < direct.bytes &&
-        size <= direct.bytes - (d - base) && d % 16 == 0 &&
+    const uintptr_t base = grant ? (uintptr_t)grant->base : 0;
+    const bool whole_direct = base && d >= base && d - base < grant->bytes &&
+        size <= grant->bytes - (d - base) && d % 16 == 0 &&
         offset % SECTOR == 0 && size % SECTOR == 0;
 
     reading = true;
@@ -142,7 +142,7 @@ static int read_file(const struct v8_staged_file *file,
         size_t copied = count * SECTOR - skip;
         if (copied > size) copied = size;
         if (whole_direct) {
-            if (direct.direct_ready) direct.direct_ready(file->context, out, copied);
+            if (grant->direct_ready) grant->direct_ready(file->context, out, copied);
         } else {
             memcpy(out, (const uint8_t *)file->scratch + skip, copied);
             if (file->copied) file->copied(file->context, copied);
@@ -158,12 +158,35 @@ static int read_file(const struct v8_staged_file *file,
 
 int v8_staged_read_at(uint32_t offset, void *dst, size_t size)
 {
-    return read_file(&native, offset, dst, size);
+    return read_file(&native, offset, dst, size, packed.file_bytes ? NULL : &direct);
 }
 
 int v8_staged_read_packed_at(uint32_t offset, void *dst, size_t size)
 {
-    return read_file(&packed, offset, dst, size);
+    return read_file(&packed, offset, dst, size, &direct);
+}
+
+int v8_staged_read_native_view(uint32_t offset, size_t size,
+                               const struct v8_staged_grant *grant,
+                               const void **view)
+{
+    if (!bound || reading || failed || !grant || !view || !size ||
+        offset > native.file_bytes || size > native.file_bytes - offset ||
+        !valid_grant(&native, grant))
+        return -1;
+
+    const struct v8_staged_grant landing = *grant;
+    const uint32_t skip = offset % SECTOR;
+    const uint32_t start = offset - skip;
+    const uint32_t sectors = sector_count(skip + (uint32_t)size);
+    if (sectors > (native.file_bytes - start) / SECTOR ||
+        sectors > landing.bytes / SECTOR)
+        return -1;
+
+    if (read_file(&native, start, landing.base, sectors * SECTOR, &landing))
+        return -1;
+    *view = (const uint8_t *)landing.base + skip;
+    return 0;
 }
 
 int v8_staged_unbind(bool backend_quiesced)

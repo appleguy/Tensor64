@@ -56,6 +56,17 @@ int v8_staged_bind_pair_direct(const struct v8_staged_file *native,
                                const struct v8_staged_grant *);
 int v8_staged_read_at(uint32_t offset, void *dst, size_t size);
 int v8_staged_read_packed_at(uint32_t offset, void *dst, size_t size);
+/* Read a nonempty native slice into an exclusive, 16-byte-aligned grant
+ * starting at the first backing sector. The complete rounded backing must
+ * fit within both the grant and the file. On success *view points past the
+ * leading sector fringe. Keep the grant through the view's last use and,
+ * on backend failure, through verified handback. An overlapping packed
+ * grant may only be used at a separate lifetime. The result pointer is
+ * written only on success and its storage must be outside the landing.
+ * No scratch fallback. */
+int v8_staged_read_native_view(uint32_t offset, size_t size,
+                               const struct v8_staged_grant *grant,
+                               const void **view);
 /* Only pass true after confirming backend handback. A failed read may have
  * written a prefix to dst. Its contents are valid only on full success. */
 int v8_staged_unbind(bool backend_quiesced);

@@ -19,7 +19,7 @@ static uint8_t byte_at(uint32_t lba, unsigned index)
 static int read_sectors(void *ctx, uint32_t lba, uint32_t sectors, void *landing)
 {
     struct mock *m = ctx;
-    assert(m->calls < 4 && sectors <= 2);
+    assert(m->calls < 4 && sectors <= 128);
     m->lba[m->calls] = lba;
     m->last_landing = landing;
     m->sectors[m->calls++] = sectors;
@@ -40,6 +40,60 @@ static void direct_ready(void *ctx, void *dst, size_t bytes)
     struct mock *m = ctx;
     assert(dst == m->last_landing);
     m->direct_bytes += bytes;
+}
+
+static void test_native_router_view(void)
+{
+    enum { ROUTER = 73728, BACKING = 74240, PREFIX = 224 };
+    static const uint32_t offsets[] = {
+        34966240, 51954400, 68942560, 88363744, 105351904, 122340064,
+        141761248, 158749408, 175737568, 195158752, 214579936, 234001120,
+    };
+    static _Alignas(16) uint8_t scratch[65536], baseline[ROUTER];
+    static _Alignas(16) uint8_t landing[BACKING + 32];
+    struct mock m = {0};
+    const struct v8_staged_extent native = {0, 15668224, 467552};
+    const struct v8_staged_extent packed = {0, 16136448, 480042};
+    const struct v8_staged_file n = {239386336, &native, 1, scratch,
+                                    sizeof scratch, 128, &m, read_sectors, copied};
+    const struct v8_staged_file p = {245781504, &packed, 1, scratch,
+                                    sizeof scratch, 128, &m, read_sectors, copied};
+    const struct v8_staged_grant grant = {landing+16, BACKING, direct_ready};
+    const struct v8_staged_grant packed_grant = {landing+16, 28672, direct_ready};
+    const struct v8_staged_grant short_grant = {landing+16, ROUTER, direct_ready};
+    const struct v8_staged_grant overlap = {scratch, sizeof scratch, direct_ready};
+    const void *view = NULL;
+
+    assert(!v8_staged_bind_pair_direct(&n, &p, &packed_grant));
+    assert(v8_staged_read_native_view(offsets[0], ROUTER, &short_grant, &view));
+    assert(v8_staged_read_native_view(offsets[0], ROUTER, &overlap, &view));
+    assert(v8_staged_read_native_view(n.file_bytes-1, 1, &grant, &view));
+    assert(!view && m.calls == 0);
+    for (size_t i = 0; i < sizeof offsets / sizeof *offsets; ++i) {
+        const uint32_t lba = native.lba + offsets[i]/512;
+        m = (struct mock){0};
+        memset(landing, 0xa5, sizeof landing);
+        assert(!v8_staged_read_at(offsets[i], baseline, ROUTER));
+        assert(m.copies == ROUTER && m.direct_bytes == 0);
+        assert(!v8_staged_read_native_view(offsets[i], ROUTER, &grant, &view));
+        assert(m.calls == 4 && m.copies == ROUTER && m.direct_bytes == BACKING);
+        assert(m.lba[0] == lba && m.lba[2] == lba);
+        assert(m.lba[1] == lba+128 && m.lba[3] == lba+128);
+        assert(m.sectors[0] == 128 && m.sectors[1] == 17);
+        assert(m.sectors[2] == 128 && m.sectors[3] == 17);
+        assert(m.last_landing == landing+16+65536);
+        assert(view == landing+16+PREFIX && !memcmp(view, baseline, ROUTER));
+        assert(landing[15] == 0xa5 && landing[16+BACKING] == 0xa5);
+    }
+
+    m = (struct mock){.fail_call = 2};
+    view = NULL;
+    assert(v8_staged_read_native_view(offsets[0], ROUTER, &grant, &view));
+    assert(!view && m.calls == 2 && m.direct_bytes == 65536 && m.copies == 0);
+    assert(v8_staged_read_at(0, baseline, 1));
+    assert(v8_staged_read_packed_at(0, landing+16, 512));
+    assert(m.calls == 2);
+    assert(v8_staged_unbind(false) && !v8_staged_unbind(true));
 }
 
 int main(void)
@@ -160,6 +214,7 @@ int main(void)
     assert(m.calls == 4 && m.copies == 1024 && m.direct_bytes == 512);
     assert(v8_staged_read_at(0, dst, 1) && m.calls == 4);
     assert(v8_staged_unbind(false) && !v8_staged_unbind(true));
+    test_native_router_view();
     return 0;
 }
 /* Author · codex-01a2bfbb-732b-7bc3-84a3-044559a411e2 · GPT-6.2 Sol · trial-dlq.12.45.24 */
