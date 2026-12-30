@@ -570,6 +570,7 @@ DOWN_PREP = {
 
 # Warm resident Q/K/V/O and head issue order. Expert and cold schedules are fixed.
 B18_DENSE = {
+    "tinybrain-router-b18-early800": ("076d51c6e2244578046c8891d18a4417a5eab29722b727a221f6ff1fa4fa8912", True, 0x800),
     "tinybrain-router-b18-early0": ("cdc516728fda414da1ebea3c806150bbae8b72cf3596a3cef8448c17445e91e9", True, 0),
     "tinybrain-router-b18-serial700": ("dbd30bd2e426fb7c853dc491fbcc0d679c568325be76ce82ac8ede53eab6bf54", False, 0x700),
     "tinybrain-router-b18-serial0": ("86c3a100655f3ca5cf862d7e11cba6f86328c258fb2e093863f6ae94b0b1a389", False, 0),
