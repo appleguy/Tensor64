@@ -2,7 +2,7 @@
  * grants remain separate until the gate's last consumer releases. */
 static struct {
     struct jg_cursor cursor;
-    struct jg_cart cart[4];
+    struct jg_cart cart[JVR_CREDIT];
     struct jg_ram ram[JVR_PI_RAMS];
     unsigned first, expert, layer, phase;
     bool pending;
@@ -31,7 +31,7 @@ static void suffix_post(unsigned expert)
     suffix=(__typeof__(suffix)){.first=first+MRD_GATE_PACKETS,.expert=expert,
         .layer=mr_wave.layer,.phase=rh.phase,.pending=true};
     mr_wave.started=true;
-    jg_init(&suffix.cursor,MRD_DOWN_PACKETS,suffix.cart,4,suffix.ram,JVR_PI_RAMS);
+    jg_init(&suffix.cursor,MRD_DOWN_PACKETS,suffix.cart,JVR_CREDIT,suffix.ram,JVR_PI_RAMS);
     tbmt_read_begin();
     if (!jg_enable_rolling_sd(&suffix.cursor,JVR_CREDIT) ||
         jg_run(&suffix.cursor,suffix_rows[mr_wave.layer],SUFFIX_ACTIONS,suffix_preissue,NULL)!=JG_PAUSE ||

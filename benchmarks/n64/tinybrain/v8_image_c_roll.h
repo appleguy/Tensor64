@@ -3,6 +3,11 @@
 #if defined(V8C_ROLL_PLANNED) && (!defined(V8C_ROLL_SESSION) || !defined(V8C_ROLL_PREFETCH))
 #error "Generated queues require the drained handback session and explicit landing grants"
 #endif
+#ifndef V8R_CREDITS
+#define V8R_CREDITS 4u
+#elif V8R_CREDITS != 4 && (V8R_CREDITS != 8 || !defined(V8C_ROLL_PLANNED))
+#error "Eight credits require a generated session with explicit guarded pages"
+#endif
 /* Guarded LIST only. Include after Image C, ahead, head PI and any pages
  * adapter. The caller exclusively owns the descriptor ring and cart scratch,
  * checks each bypass against its live manifest, and holds the primary packet
@@ -67,9 +72,9 @@ struct v8c_roll_grant {
 #endif
 struct v8c_roll_state {
     struct v8_image_c *owner;
-    struct v8c_roll_page pages[4];
+    struct v8c_roll_page pages[V8R_CREDITS];
     void *ram;
-    uint32_t guard[4][2],epoch,posted,head,joined,pending_page;
+    uint32_t guard[V8R_CREDITS][2],epoch,posted,head,joined,pending_page;
     uint64_t setup,publish,wait,close,settle;
 #ifdef V8C_ROLL_SESSION
     uint32_t refreshed,refreshes,singletons,serial_lba,serial_sectors,serial_source;
@@ -94,6 +99,9 @@ static struct v8c_roll_state v8c_roll;
 
 static inline bool v8c_roll_pending(void) { return v8c_roll.ram!=NULL; }
 static inline uint32_t v8c_roll_source(unsigned page) { return V8R_BASE+page*V8R_STEP; }
+#if V8R_CREDITS == 8
+_Static_assert(sizeof v8r_sources / sizeof v8r_sources[0] == V8R_CREDITS, "missing explicit page LUT");
+#endif
 
 #ifdef V8C_ROLL_SPLIT
 static inline bool v8c_roll_split_owned(void)
@@ -155,7 +163,7 @@ static inline void v8c_roll_begin(struct v8_image_c *c)
     v8c_roll_check(c);
     if (v8c_peek(c,V8C_MODE)>>16!=0x5b00 || (v8c_peek(c,V8C_LIST)&V8R_LIVE))
         v8c_retain(c,251);
-    for (unsigned i=0;i<4;i++) {
+    for (unsigned i=0;i<V8R_CREDITS;i++) {
         uint32_t a=v8c_roll_source(i);
         v8c_roll.guard[i][0]=v8c_peek(c,a-4);
         v8c_roll.guard[i][1]=v8c_peek(c,a+V8R_SIZE);
@@ -363,20 +371,20 @@ static inline void v8c_roll_submit_next(struct v8_image_c *c,uint32_t key,uint32
     if (next_lba || next_sectors) v8c_retain(c,269);
 #endif
 #ifdef V8C_ROLL_PREFETCH
-    /* Page ownership comes from the checked action stream. Batches need
-     * not be multiples of four. The physical aperture still bounds DMA. */
-    if (!key || page>=4 || v8c_roll.pages[page].key || seq-v8c_roll.joined>=4 ||
+    /* Page ownership comes from the checked action stream. Batch length and
+     * queue depth are independent. The physical aperture still bounds DMA. */
+    if (!key || page>=V8R_CREDITS || v8c_roll.pages[page].key || seq-v8c_roll.joined>=V8R_CREDITS ||
         key==v8c_roll.grant[0].key || key==v8c_roll.grant[1].key ||
         !sectors || sectors>V8R_SIZE/512u ||
 #else
     uint32_t band=key&255u;
-    if (page!=(seq&3u) || v8c_roll.pages[page].key || seq-v8c_roll.joined>=4 ||
+    if (page!=(seq&3u) || v8c_roll.pages[page].key || seq-v8c_roll.joined>=V8R_CREDITS ||
         !(key>>24) || (key>>24)>4 || ((key>>16)&255u)>=12 || ((key>>8)&255u)>=24 ||
         band>=28 || (band<16 ? sectors!=56 : (sectors!=37 && sectors!=53)) ||
 #endif
         lba<V8C_PACKED_FIRST || !v8c_admitted(lba,sectors))
         v8c_retain(c,253);
-    for (unsigned i=0;i<4;i++) if (v8c_roll.pages[i].key==key) v8c_retain(c,253);
+    for (unsigned i=0;i<V8R_CREDITS;i++) if (v8c_roll.pages[i].key==key) v8c_retain(c,253);
     v8c_roll_observe(c,0,false);
 #ifdef V8C_ROLL_SESSION
     v8c_roll_refresh(c,t);
@@ -401,7 +409,7 @@ static inline void v8c_roll_submit(struct v8_image_c *c,uint32_t key,uint32_t lb
 static inline struct v8c_roll_page *v8c_roll_match(struct v8_image_c *c,uint32_t key,
                                                    uint32_t lba,uint32_t sectors,unsigned page)
 {
-    if (!key || page>=4 || v8c_roll.owner!=c) v8c_retain(c,254);
+    if (!key || page>=V8R_CREDITS || v8c_roll.owner!=c) v8c_retain(c,254);
     struct v8c_roll_page *p=&v8c_roll.pages[page];
     if (p->key!=key || p->lba!=lba || p->sectors!=sectors
 #ifndef V8C_ROLL_PREFETCH
@@ -562,7 +570,7 @@ static inline void v8c_cont_boundary(struct v8_image_c *c,unsigned slot,void *ra
         v8c_roll_drained(c);
         return;
     }
-    for (unsigned i=0;i<4;i++) {
+    for (unsigned i=0;i<V8R_CREDITS;i++) {
         unsigned a=v8c_roll_source(i);
         if (lo<a+V8R_SIZE+4u && hi>a-4u) v8c_retain(c,281);
         struct v8c_roll_page *p=&v8c_roll.pages[i];
@@ -582,7 +590,7 @@ static inline void v8c_cont_submit(struct v8_image_c *c,unsigned ordinal,unsigne
 {
     struct mrd_transfer p;
     uint32_t key=v8c_cont_packet(c,ordinal,&p);
-    for (unsigned i=0;i<4;i++) {
+    for (unsigned i=0;i<V8R_CREDITS;i++) {
         uint32_t prev=v8c_roll.pages[i].key;
         if (prev && ((prev&1023u)>=ordinal || prev!=v8c_cont_key(c,prev&1023u)))
             v8c_retain(c,282);
@@ -602,7 +610,7 @@ static inline uint32_t v8c_cont_current(struct v8_image_c *c,unsigned ordinal,un
 {
     uint32_t key=v8c_cont_packet(c,ordinal,p);
     if (ordinal!=mr_wave.next || owner!=(p->role==MRD_DOWN ? 7u : 5u) ||
-        page>=4 || v8c_roll.pages[page].seq!=v8c_roll.joined) v8c_retain(c,283);
+        page>=V8R_CREDITS || v8c_roll.pages[page].seq!=v8c_roll.joined) v8c_retain(c,283);
     return key;
 }
 
@@ -645,7 +653,7 @@ static inline void v8c_roll_finish(struct v8_image_c *c)
     v8c_poke(c,V8C_MODE,0x53430000);
     if (v8c_peek(c,V8C_MODE)>>16!=0x5b00 || c->epoch!=sc64aux_pi_reset_count())
         v8c_retain(c,257);
-    for (unsigned i=0;i<4;i++) {
+    for (unsigned i=0;i<V8R_CREDITS;i++) {
         uint32_t a=v8c_roll_source(i);
         if (v8c_peek(c,a-4)!=v8c_roll.guard[i][0] ||
             v8c_peek(c,a+V8R_SIZE)!=v8c_roll.guard[i][1]) v8c_retain(c,257);
@@ -726,7 +734,7 @@ static inline void v8c_roll_split_start(struct v8_image_c *c,const struct v8c_ro
     v8c_roll_observe(c,v8c_roll.posted,true);
     if (v8c_peek(c,V8C_MODE)>>16!=0x5b06) v8c_retain(c,274);
     v8c_roll.ram=t->ram;
-    v8c_roll.pending_page=4; /* No rolling page can claim this transfer. */
+    v8c_roll.pending_page=V8R_CREDITS; /* No rolling page can claim this transfer. */
     ++c->armed;
     v8c_tune(V8C_PWD0);
     if (v8c_tuple()!=V8C_PWD0) v8c_retain(c,274);

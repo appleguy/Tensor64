@@ -13,7 +13,7 @@ class Binding:
     bypass: str
 
 
-def load(doc, description, token, choice, program_mask):
+def load(doc, description, token, choice, program_mask, *, credits=4):
     if (doc.get("schema") != "tick-mixed-issue-v1" or doc.get("image") != description["image"]
             or doc.get("q4s_mask") != program_mask):
         raise ValueError("mixed issue policy image or priced IMEM selection differs")
@@ -39,7 +39,7 @@ def load(doc, description, token, choice, program_mask):
                 raw = row[stream][arm]
                 actions = tuple(map(tuple, raw))
                 if stream == "bypass":
-                    rolling.check(actions, size, key, rams, gates)
+                    rolling.check(actions, size, key, rams, gates, credits=credits)
                 else:
                     template = precision.action_source(
                         f"static const struct jg_action {key}[] = {{\n}};", actions, key)

@@ -77,13 +77,13 @@ static inline void mr_clear_slot(unsigned slot)
     return data
 
 
-def suffix_tables(data):
+def suffix_tables(data, credits=4):
     """Project the checked rolling order onto down. Preserve cart and RAM choices."""
     tables = {}
     for name in re.findall(r"static const struct jg_action (mx_bypass_rows_\d+)\[\]",data):
         rows = [(i-16,op,page,ram) for i,op,page,ram in actions_from(data,name) if i>=16]
-        check(rows,12,name,2,0)
-        if [r[:2] for r in rows[:4]]!=[(i,"SD_ISSUE") for i in range(4)]:
+        check(rows,12,name,2,0,credits=credits)
+        if [r[:2] for r in rows[:credits]]!=[(i,"SD_ISSUE") for i in range(credits)]:
             raise ValueError("unsupported rolling suffix order")
         tables[name] = ",\n".join(f"    {{{i},JG_{op},{p},{r},0}}" for i,op,p,r in rows)
     layers = re.findall(r"\{(mx_bypass_rows_\d+), JV_LEN\(\1\), \1_slots\}",data)
@@ -96,14 +96,14 @@ def suffix_tables(data):
         "enum { SUFFIX_ACTIONS=6*MRD_DOWN_PACKETS };\n")
 
 
-def apply(unit, data, *, placement):
+def apply(unit, data, *, placement, credits=4):
     if unit.name!="native.c":
         return data
     import joint_prefix_cold
     data = joint_prefix_cold.apply(bind_masks(data, placement))
     anchor = "static void jvr_begin(const struct v8x_batch *batch)"
     helpers = Path(__file__).with_suffix(".inc").read_text()
-    data = edit(data, anchor, suffix_tables(data)+helpers+"\n"+anchor)
+    data = edit(data, anchor, suffix_tables(data, credits)+helpers+"\n"+anchor)
     data = edit(data, "    if (jv.kind==JV_RING) return jvr_step(a);",
                 """    if (jv.kind==JV_RING && mr_partial(jv.expert)) return suffix_step(a);
     if (jv.kind==JV_RING) return jvr_step(a);""")

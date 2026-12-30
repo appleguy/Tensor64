@@ -36,7 +36,8 @@ def load(path, description):
     common = dict(bypass="rolling", credits=4, hint=False, switch="drained")
     batch = dict(common, lifetime="batch", ordinary="direct")
     long_session = dict(common, lifetime="handback", ordinary="singleton")
-    if (doc["selected"] not in (batch, long_session, dict(long_session, sd_receive=FAST_SD)) or
+    wide = dict(long_session, credits=8, sd_receive=FAST_SD)
+    if (doc["selected"] not in (batch, long_session, dict(long_session, sd_receive=FAST_SD), wide) or
         doc["control"] != batch):
         raise ValueError("unsupported LIST lifecycle envelope")
     return doc["selected"]

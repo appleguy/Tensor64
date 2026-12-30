@@ -10,8 +10,10 @@ HERE = Path(__file__).resolve().parent
 ARMS = {"control": "TBR0", "early": "TBR1", "fallback": "TBR2"}
 
 
-def check(rows, count, name, rams, gate):
+def check(rows, count, name, rams, gate, credits=4):
     """Check the bounded stream envelope the production reader can execute."""
+    if credits not in (4, 8):
+        raise ValueError(f"{name}: unsupported rolling credit count")
     stages = [0] * count
     cart = {}
     landings = {}
@@ -20,7 +22,7 @@ def check(rows, count, name, rams, gate):
     order = dict.fromkeys(("SD_ISSUE", "SD_READY", "PI_ISSUE", "USE"), 0)
     early = 0
     for req, op, page, slot in rows:
-        if (not 0 <= req < count or not 0 <= page < 4 or not 0 <= slot < rams
+        if (not 0 <= req < count or not 0 <= page < credits or not 0 <= slot < rams
                 or stages[req] == 6 or ring.OPS[stages[req]] != op):
             raise ValueError(f"{name}: invalid action {req} {op}")
         if op in order:
