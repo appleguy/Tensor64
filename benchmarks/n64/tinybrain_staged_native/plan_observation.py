@@ -321,6 +321,24 @@ def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
     )
 
 
+Q6D_FULL_QUEUE = {
+    "tinybrain-joint-whole-v6-q6dfull4": ("060e4205135fa062b74cb80bf016e7e91f7046d8040915c6075ce7ec57413d48", 4),
+    "tinybrain-joint-whole-v6-q6dfull8": ("c7b116bd0df62173a94890f0e6f05f37eb2430faa37e8e74e3e73658ef57d51c", 8),
+}
+
+
+def _queue_witness(lines, active):
+    rows = lines.splitlines() if isinstance(lines, str) else lines
+    lines = [s.strip() for s in rows if s.startswith("TB") and s[4:5] == ","]
+    i = next((i for i, s in enumerate(lines) if s.startswith("TBDS,SESSION_EDGE,")), -1)
+    if i < 2 or not lines[i-2].startswith("TBDS,RPI,"):
+        raise ValueError("queue witness missing before first session edge")
+    queue = _parse(lines.pop(i-1), "QUEUE", "active mask peak")
+    if queue != dict(active=active, mask=(1 << active)-1, peak=active):
+        raise ValueError("unexpected rolling depth or page use")
+    return lines, queue
+
+
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
     if fixture in B10_RETENTION or rom_zhash in B10_RETENTION.values():
@@ -340,15 +358,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             raise ValueError("partial expert fixture and linked ROM disagree")
         queue = None
         if fixture in QUEUE_PAIR:
-            active = QUEUE_PAIR[fixture][1]
-            rows = lines.splitlines() if isinstance(lines, str) else lines
-            lines = [s.strip() for s in rows if s.startswith("TB") and s[4:5] == ","]
-            i = next((i for i, s in enumerate(lines) if s.startswith("TBDS,SESSION_EDGE,")), -1)
-            if i < 2 or not lines[i-2].startswith("TBDS,RPI,"):
-                raise ValueError("queue witness missing before first session edge")
-            queue = _parse(lines.pop(i-1), "QUEUE", "active mask peak")
-            if queue != dict(active=active, mask=(1 << active)-1, peak=active):
-                raise ValueError("unexpected rolling depth or page use")
+            lines, queue = _queue_witness(lines, QUEUE_PAIR[fixture][1])
         result = decode_dense_backing(
             lines, physical=physical, rom_zhash=rom_zhash, placement_pin=PARTIAL_PLACEMENT,
             offset=0x480, early_pi=(26,)*12, suffix_early=(11,)*12,
@@ -362,7 +372,13 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             raise ValueError("dense SD fixture and linked ROM disagree")
         return decode_dense_backing(lines, physical=physical, rom_zhash=rom_zhash)
     attention_handoffs = ()
-    if fixture == SDWAIT_FIXTURE or rom_zhash == SDWAIT_ROM:
+    queue = None
+    if fixture in Q6D_FULL_QUEUE or any(pin == rom_zhash for pin, _ in Q6D_FULL_QUEUE.values()):
+        if fixture not in Q6D_FULL_QUEUE or Q6D_FULL_QUEUE[fixture][0] != rom_zhash:
+            raise ValueError("whole expert queue and linked ROM disagree")
+        lines, queue = _queue_witness(lines, Q6D_FULL_QUEUE[fixture][1])
+        early_pi, offset = True, 0x700
+    elif fixture == SDWAIT_FIXTURE or rom_zhash == SDWAIT_ROM:
         if fixture != SDWAIT_FIXTURE or rom_zhash != SDWAIT_ROM:
             raise ValueError("SD wait fixture and linked ROM disagree")
         early_pi, offset = True, 0x700
@@ -420,10 +436,13 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         return _join(rows, 17, lambda raw: _split(
             raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
             attention_handoffs=attention_handoffs, prompt=prompt,
-            q6_down=fixture == Q6D_FIXTURE),
+            q6_down=fixture == Q6D_FIXTURE or fixture in Q6D_FULL_QUEUE),
                      (692, 581), dict.fromkeys(range(12), (28, 24)))
 
-    return _sd_exposure(lines, decode) if fixture == SDWAIT_FIXTURE else decode(lines)
+    result = _sd_exposure(lines, decode) if fixture == SDWAIT_FIXTURE else decode(lines)
+    if queue is not None:
+        result["queue"] = queue
+    return result
 
 
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

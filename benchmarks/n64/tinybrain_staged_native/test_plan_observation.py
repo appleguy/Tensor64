@@ -263,6 +263,21 @@ class Observation(unittest.TestCase):
             with self.assertRaises(ValueError):
                 envelope(dict(full, **change), full)
 
+    def test_whole_signed_queue(self):
+        wire = signed_wire(early_wire(sample()))
+        for name, (pin, active) in observe.Q6D_FULL_QUEUE.items():
+            witness = f"TBDS,QUEUE,active={active},mask={(1 << active)-1},peak={active}"
+            rows = wire.replace("TBDS,SESSION_EDGE,", witness + "\nTBDS,SESSION_EDGE,", 1)
+            result = observe.validate(rows, fixture=name, rom_zhash=pin)
+            self.assertEqual(result["queue"]["active"], active)
+            self.assertEqual(result["rom_zhash"], pin)
+            for invalid in (wire, rows.replace(witness, witness + "\n" + witness),
+                            rows.replace(f"peak={active}", "peak=1")):
+                with self.assertRaises(ValueError):
+                    observe.validate(invalid, fixture=name, rom_zhash=pin)
+            with self.assertRaises(ValueError):
+                observe.validate(rows, fixture=observe.Q6D_FIXTURE, rom_zhash=pin)
+
     def test_signed_down_pair(self):
         control = early_wire(sample())
         signed = signed_wire(control)

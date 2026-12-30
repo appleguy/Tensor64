@@ -647,9 +647,12 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
             source_passes += (partial(joint_prefix_v8.apply, placement=cfg["placement"], credits=rolling_credits),)
             target += "_prefix"
         if args.queue_envelope:
-            if not (target.endswith("_prefix") and handback and lifecycle.get("sd_receive") == session.FAST_SD):
-                parser.error("queue comparison needs partial experts and the fast handback session")
-            source_passes += (partial(joint_queue_v8.apply, credits=rolling_credits),)
+            prefix = target.endswith("_prefix")
+            if not (handback and lifecycle.get("sd_receive") == session.FAST_SD and
+                    (prefix or (args.imem_plan and imem_plan.pages[7] == "strip" and
+                                imem_plan.q4s_backing == "qw" and not args.carry_policy))):
+                parser.error("queue comparison needs partial experts or signed Q6D and fast handback")
+            source_passes += (partial(joint_queue_v8.apply, credits=rolling_credits, prefix=prefix),)
             target = "tinybrain_joint_whole_v6_queue_pair"
         q6d_pair = (args.imem_plan and imem_plan.pages[7] == "strip") or os.environ.get("T64_Q6D_PAIR") == "1"
         if q6d_pair:

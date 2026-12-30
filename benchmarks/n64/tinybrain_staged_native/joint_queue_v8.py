@@ -13,7 +13,7 @@ def envelope(schedule, full):
     return pages
 
 
-def apply(unit, data, *, credits):
+def apply(unit, data, *, credits, prefix=True):
     if unit.name != "native.c":
         return data
     if credits not in (4, 8):
@@ -24,7 +24,9 @@ def apply(unit, data, *, credits):
     data = edit(data, anchor, anchor + f"""static const volatile unsigned char v8r_active={credits}u;
 static unsigned v8r_used, v8r_peak;
 """)
-    data = edit(data, "    struct jg_cart cart[JVR_CREDIT];", "    struct jg_cart cart[8];")
+    # The primary cart already has eight entries. Only suffixes add a second array.
+    if prefix:
+        data = edit(data, "    struct jg_cart cart[JVR_CREDIT];", "    struct jg_cart cart[8];")
     data = edit(data, "#define JVR_CREDIT 8u\n", "#define JVR_CREDIT v8r_active\n")
     data = edit(data, "    v8c_roll.pages[page]=(struct v8c_roll_page){key,lba,sectors,seq,false};",
                 """    unsigned depth=seq-v8c_roll.joined+1u;
