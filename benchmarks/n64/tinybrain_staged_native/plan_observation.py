@@ -23,6 +23,9 @@ TOKEN_MATRIX_FIXTURE = "tinybrain-joint-whole-v6-token-matrix"
 TOKEN_VO_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-voctl"
 TOKEN_VO_FIXTURE = "tinybrain-joint-whole-v6-token-vo"
 TOKEN_VO_B10_FIXTURE = "tinybrain-joint-whole-v6-token-vo-b10"
+TOKEN_VO_OFF_FIXTURE = "tinybrain-joint-whole-v6-token-vo-off"
+TOKEN_VO_B10_OFF_FIXTURE = "tinybrain-joint-whole-v6-token-vo-b10-off"
+TOKEN_VO_B10_FIXTURES = (TOKEN_VO_B10_FIXTURE, TOKEN_VO_B10_OFF_FIXTURE)
 TOKEN_BANK_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-bankctl"
 TOKEN_BANK_FIXTURE = "tinybrain-joint-whole-v6-token-bank"
 TOKEN_FOUR_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-fourctl"
@@ -35,6 +38,8 @@ TOKEN_ROMS = {
     TOKEN_VO_CONTROL_FIXTURE: "0caa92385d47b2deebbdd41e90a294e1722668216905d16669eab677c8b6d652",
     TOKEN_VO_FIXTURE: "178551ede3a82498e5b41db61144f82b30ad1a5cbafad4d3a770f21369d9230d",
     TOKEN_VO_B10_FIXTURE: "738fe3ee97bb44dbee74462a5175639504b16a13725923adfe83ac42254505f8",
+    TOKEN_VO_OFF_FIXTURE: "c9d0674e1b3dae0124ae38206a1739cddc8f13d96059e9c6df6bef8e302cf37c",
+    TOKEN_VO_B10_OFF_FIXTURE: "9c6a9c32e20afb9049c075fa3f05de594f8e1ad5006c53b4d731c61bd6718ebd",
     TOKEN_BANK_CONTROL_FIXTURE: "c4e0bbef14fc575eeec403da10749537492fdfa8c958ad1a5a047c29d14edd58",
     TOKEN_BANK_FIXTURE: "caead4a581541464944e8706ae479487e5515244fe8370bd818ec4066d690380",
     TOKEN_FOUR_CONTROL_FIXTURE: "dba1179e6d9d6263b706bc06ff187f72a7aa45345a1bcbf242963705946aed2e",
@@ -256,7 +261,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         early_pi = (TOKEN_REBIND_EARLY if fixture in
                     (TOKEN_REBIND_FIXTURE, TOKEN_MATRIX_CONTROL_FIXTURE, TOKEN_MATRIX_FIXTURE)
                     else True)
-        if fixture == TOKEN_VO_B10_FIXTURE:
+        if fixture in TOKEN_VO_B10_FIXTURES:
             early_pi = TOKEN_VO_B10_EARLY
         if fixture in (TOKEN_MATRIX_FIXTURE, TOKEN_VO_CONTROL_FIXTURE):
             attention_handoffs = TOKEN_MATRIX_HANDOFFS
@@ -294,7 +299,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         _split = run_path(str(Path(__file__).with_name("joint_whole_v6_receipt.py")))["_split"]
     # These counts apply to this link only. Tests derive them from the selected
     # schedule and verify the streaming decoder against generic reconcile().
-    prompt = 25 if fixture == TOKEN_VO_B10_FIXTURE else 23
+    prompt = 25 if fixture in TOKEN_VO_B10_FIXTURES else 23
 
     def decode(rows):
         return _join(rows, 17, lambda raw: _split(
