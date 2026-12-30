@@ -258,6 +258,9 @@ DENSE_BACKING_ROMS = {
     "tinybrain-joint-whole-v6-token-sdctl": "b970218e1254c4303248e5c0569c35dd65b2cd45ea29badda77d426d62e0c133",
     "tinybrain-joint-whole-v6-token-sdplan": "729ab280e69ebd6f55c76927b3b80821dada9a5aa31e5d9e15ea565a23a7a654",
 }
+PARTIAL_FIXTURE = "tinybrain-joint-whole-v6-token-partial"
+PARTIAL_ROM = "f49ba3adbb698f4332d63315ef2c4305001a4173bf94d9d1b881b89cb834d723"
+PARTIAL_PLACEMENT = "c0e77e3d36233e67f9c50ea04805ab34f3b381e4efcd5ce53ca6e3267d6523e8"
 
 
 def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
@@ -281,6 +284,14 @@ def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
 
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
+    if fixture == PARTIAL_FIXTURE or rom_zhash == PARTIAL_ROM:
+        if fixture != PARTIAL_FIXTURE or rom_zhash != PARTIAL_ROM:
+            raise ValueError("partial expert fixture and linked ROM disagree")
+        return decode_dense_backing(
+            lines, physical=physical, rom_zhash=rom_zhash, placement_pin=PARTIAL_PLACEMENT,
+            early_pi=(26,)*12, suffix_early=(11,)*12,
+            expert_prefix=dict.fromkeys(range(12), (16, 15)),
+        )
     if fixture in DENSE_BACKING_ROMS or rom_zhash in DENSE_BACKING_ROMS.values():
         if DENSE_BACKING_ROMS.get(fixture) != rom_zhash:
             raise ValueError("dense SD fixture and linked ROM disagree")
