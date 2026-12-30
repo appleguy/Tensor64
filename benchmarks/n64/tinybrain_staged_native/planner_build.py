@@ -290,6 +290,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         params['sd_profile'] = sd_profile
     def resolve(path):
         return (config.parent / path).resolve()
+    if params.get("text_placement", {}).get("prices"):
+        offer = params["text_placement"]
+        params["text_placement"] = dict(offer, prices=str(resolve(offer["prices"])))
     kernel = spec.get("kernel_options")
     incumbent = spec.get("kernel_incumbent")
     exclusions = []
@@ -695,6 +698,10 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
         waves = json.loads(paths['token-waves'].read_text())['waves']
         split = json.loads(paths['split-schedule'].read_text())
         summary.update(reconcile_split(split, cold, waves))
+    if "text-placement" in paths:
+        required.add("text-placement")
+        from joint_kernel_choices import text_placement
+        summary["text_placement"] = text_placement(paths["text-placement"])
     if "kernel-choices" in paths:
         required.add("kernel-choices")
         from joint_kernel_choices import summary_for
@@ -732,8 +739,7 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
     cut = planned_cut(split, summary.get('workload', {}).get('position'))
     if cut is not None:
         summary.update(prompt_rows=cut[0], first_tile_rows=cut[1])
-    stock_router = route_cpu == 'stock'
-    if stock_router:
+    if route_cpu == 'stock':
         if config.get('route_cpu') is not None:
             raise ValueError('router differs from the planned implementation')
         route_cpu = None
@@ -803,11 +809,16 @@ def development_command(args):
                f"T64_PLAN_OUT={Path(out).resolve()}"]
     config = DEFAULT.with_name("tinybrain-search.json")
     if (not any(os.environ.get(k) for k in ("T64_SEARCH","T64_SEED","T64_STEP5_BANK","T64_STEP5_OFFSET"))
-            and not any((args.route_cpu, args.workload, args.binding, args.head_strip, args.sd_profile,
+            and args.route_cpu != "stock"
+            and not any((args.workload, args.binding, args.head_strip, args.sd_profile,
                          args.operator_costs, args.controller_costs, args.sd_exposure, args.planned_split_cache))
             and args.observe is not False and kernel_inputs_available(config, json.loads(config.read_text()))):
         if args.output:
             command.append(f"T64_OUTPUT={args.output}")
+        if args.route_cpu:
+            command.append(f"T64_ROUTE_CPU={args.route_cpu}")
+        if args.observe:
+            command.append("T64_OBSERVE=1")
         return command
     if not os.environ.get("T64_SEARCH") and not os.environ.get("T64_SEED"):
         # The old export has eight cart states. A larger cursor relocates
@@ -828,7 +839,9 @@ def development_command(args):
         command.append(f"T64_SD_PROFILE={args.sd_profile}")
     if args.head_strip:
         command.append(f"T64_HEAD_STRIP={args.head_strip}")
-    if proposed_router(args) == "paired":
+    if args.route_cpu == "stock":
+        command.append("T64_ROUTE_CPU=stock")
+    elif proposed_router(args) == "paired":
         command.append("T64_ROUTE_CPU=paired")
         if not args.head_strip:
             command.append("T64_HEAD_STRIP=auto")

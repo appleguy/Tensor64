@@ -128,6 +128,7 @@ def configuration(args, *, dense_lbas=None):
 
 
 def options(parser):
+    parser.add_argument("--text-placement", type=Path, help="producer-selected exec_down slot")
     parser.add_argument("--kernel-choices", type=Path, help="linked mixed-v6 kernel decisions")
     parser.add_argument("--router-prefill", choices=("control","active","selected"))
     parser.add_argument("--router-prices", type=Path)
@@ -231,6 +232,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     choices = prep = None
+    if args.text_placement and not args.imem_plan:
+        parser.error("text placement requires the linked IMEM plan")
     if args.kernel_choices:
         import joint_kernel_choices as kernels
         choices = kernels.configure(args)
@@ -785,6 +788,20 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             if link_inputs is not None:
                 parser.error("the V constant arena and bank splice need different linker scripts")
             link_inputs = partial(imem.arena_link, arena=imem_plan.arena)
+        if args.text_placement:
+            from joint_kernel_choices import text_placement
+            import sys
+            sys.path.insert(0, str(HERE.parent / "tinybrain_packed_kernels"))
+            import swiglu_slot
+            if not imem_plan.arena:
+                parser.error("exec-down-v1 needs the V-fold arena")
+            offset = text_placement(args.text_placement)["offset"]
+            link_inputs = partial(swiglu_slot.link, arena=imem_plan.arena, offset=offset)
+
+            def check_text(nm):
+                print("Linked text placement", json.dumps(swiglu_slot.verify(nm, offset=offset)))
+
+            link_checks += (check_text,)
         prepare = None
         if args.imem_plan:
             def prepare(remote, folder, sdk):

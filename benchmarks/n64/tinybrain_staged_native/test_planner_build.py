@@ -392,6 +392,31 @@ class DevelopmentTest(unittest.TestCase):
         self.assertIn("T64_OUTPUT=/sdk/example", command)
         self.assertFalse(any(x.startswith(("T64_SEED", "T64_SCOUT", "T64_CART_POLICY")) for x in command))
 
+    def test_paired_observation_keeps_full_domain(self):
+        with (patch.dict(entry.os.environ, {}, clear=True),
+              patch.object(entry.sys, "argv", ["planner_build.py", "--route-cpu", "paired", "--observe"]),
+              patch.object(entry.subprocess, "call", return_value=0) as invoke):
+            self.assertEqual(entry.main(), 0)
+        command = invoke.call_args.args[0]
+        self.assertIn("T64_ROUTE_CPU=paired", command)
+        self.assertIn("T64_OBSERVE=1", command)
+        self.assertFalse(any(x.startswith(("T64_SEED", "T64_SCOUT")) for x in command))
+
+    def test_text_placement_reaches_sdk(self):
+        config = json.loads(entry.DEFAULT.read_text())
+        with TemporaryDirectory(dir=Path.cwd()) as root:
+            target = Path(root) / "text-placement.json"
+            config["inputs"]["text-placement"] = str(target)
+            selection = dict(schema="exec-down-v1", offset=32, reservation=32,
+                             reason="forced singleton", priced=False)
+            target.write_text(json.dumps(selection))
+            summary, flags = entry.options(entry.DEFAULT, config=config)
+            self.assertEqual(summary["text_placement"], selection)
+            self.assertEqual(flags[flags.index("--text-placement")+1], str(target))
+            target.write_text(json.dumps(dict(selection, offset=64)))
+            with self.assertRaisesRegex(ValueError, "exec-down-v1"):
+                entry.options(entry.DEFAULT, config=config)
+
     def test_default_sizes_guest_before_final_solve(self):
         with patch.object(entry, "kernel_inputs_available", return_value=False), \
              patch.dict(entry.os.environ, {}, clear=True), \
@@ -417,6 +442,8 @@ class DevelopmentTest(unittest.TestCase):
                  patch.object(entry.subprocess, "call", return_value=0) as invoke:
                 self.assertEqual(entry.main(), 0)
                 self.assertNotIn("T64_ROUTE_CPU=paired", invoke.call_args.args[0])
+                if "stock" in args:
+                    self.assertIn("T64_ROUTE_CPU=stock", invoke.call_args.args[0])
 
     def test_workload_follows_sizing_and_final_link(self):
         workload = entry.DEFAULT.with_name("b10-workload.json")

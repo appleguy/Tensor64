@@ -66,6 +66,16 @@ def expand_offers(kernel, out):
                                                rows=rows("router"))))
 
 
+def text_placement(path):
+    """Consume the producer's choice. The linker verifies actual code addresses."""
+    selected = json.loads(path.read_text())
+    if (selected.get("schema") != "exec-down-v1" or selected.get("reservation") != 32
+            or type(selected.get("offset")) is not int or selected["offset"] not in (0, 32)
+            or type(selected.get("priced")) is not bool or not selected.get("reason")):
+        raise ValueError("invalid exec-down-v1 selection")
+    return selected
+
+
 def bind_pages(files, envelope, out):
     """Describe the controller's implicit page cycle without moving any request."""
     from cart_pages_v6 import page_spans
