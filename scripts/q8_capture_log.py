@@ -533,6 +533,8 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-joint-whole-v6-choosev-limited",
                                        "tinybrain-joint-whole-v6-choosev-arenaf",
                                        "tinybrain-joint-whole-v6-choosev-arenap",
+                                       "tinybrain-joint-whole-v6-prompt33-first1",
+                                       "tinybrain-joint-whole-v6-prompt33-first32",
                                        "tinybrain-joint-whole-v6-bank3")
 JOINT_WHOLE_V6_FIXTURES = (JOINT_WHOLE_V6_FIXTURE, JOINT_WHOLE_V6_COLD_FIXTURE,
                            JOINT_WHOLE_V6_STRICT_FIXTURE)
