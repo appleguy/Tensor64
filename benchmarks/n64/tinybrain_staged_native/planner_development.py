@@ -446,6 +446,38 @@ def unpriced(workload, root, *, output=None, final_map=None):
     return outcome
 
 
+def bss_experiment(root, request, *, output, final_map):
+    """Link one explicit unpriced JV experiment; never alter the ordinary winner."""
+    from bss_linked_selection import confirm_proposal
+    from planner_bss_prelink import prepare
+    root, final_map = Path(root).resolve(), Path(final_map).resolve()
+    if not output or final_map.exists():
+        raise ValueError("experiment requires a fresh output and final map")
+    bundle, section, proposal = prepare(root, request, read=read, workload=workload)
+    target = root / datetime.now().strftime("bss-experiment-%H%M%S-%f")
+    target.mkdir(parents=True)
+    save(target / "section.json", section)
+    save(target / "slot.json", proposal["selected"])
+    outcome = run_driver("--bundle", bundle, "--section-slot", target / "section.json",
+                         "--data-slot", target / "slot.json", "--final-map", final_map,
+                         "--output", output, structural=True)
+    from plan_measurements import _identity
+    confirmed = confirm_proposal(proposal, final_map.read_text())
+    built = outcome.get("built", {}) if outcome else {}
+    if (not outcome or not outcome.get("linked_rom") or outcome.get("data_slot") != confirmed
+            or outcome.get("final_symbols") != _identity(final_map.read_text())
+            or outcome.get("measurement_status") != "unpriced" or outcome.get("timing_applicable") is not False
+            or outcome.get("fallback") is not False or outcome.get("output") != str(output)
+            or outcome.get("section_slot") != section or Path(built.get("bundle", "")).resolve() != bundle
+            or built.get("rom") != outcome.get("linked_rom") or built.get("symbols") != outcome.get("final_symbols")
+            or built.get("offset") != section["offset"]):
+        raise ValueError("experiment SDK outcome differs from the confirmed link")
+    result = dict(classification="unpriced modeled BSS experiment", proposal=proposal,
+                  confirmed_slot=confirmed, sdk=outcome, output=str(output), final_map=str(final_map))
+    save(target / "result.json", result)
+    return result
+
+
 def main(argv=None):
     from planner_workload_binding import MissingCalibration, resolve
     parser = argparse.ArgumentParser(description=__doc__)
@@ -455,9 +487,14 @@ def main(argv=None):
     parser.add_argument("--final-map", type=Path)
     parser.add_argument("--finish", action="store_true", help="reuse a prior solve and any SDK outcomes")
     parser.add_argument("--reuse-offers", type=Path, help="verify prior offer links against the same solve")
+    parser.add_argument("--bss-prelink", type=Path, help="explicit unpriced JV proposal for one fresh experimental link")
     args = parser.parse_args(argv)
     if args.reuse_offers and not args.finish:
         parser.error("--reuse-offers requires --finish")
+    if args.bss_prelink:
+        if not args.finish or not args.plan_out or args.workload or args.reuse_offers or not args.output or not args.final_map:
+            parser.error("--bss-prelink requires --finish, --plan-out, --output and --final-map")
+        return bss_experiment(args.plan_out, read(args.bss_prelink), output=args.output, final_map=args.final_map)
     if args.finish:
         if not args.plan_out or args.workload:
             parser.error("--finish uses an existing --plan-out with its original workload")
