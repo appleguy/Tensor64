@@ -3,6 +3,7 @@ import json
 import unittest
 
 import joint_whole_v6_receipt as whole
+from mixed_issue_receipt import _program
 import plan_observation as observe
 import planner_build
 from test_joint_decision_receipt import sample as decision
@@ -26,6 +27,48 @@ def sample(tokens=(31928, 21661, 25, 7)):
 
 
 class Observation(unittest.TestCase):
+    def test_25_token_prefill_through_session_and_imem(self):
+        digits = "0123456789abcdefghijklmnop"
+        rows = sample((7,)).splitlines()
+        waves = []
+        for j, row in enumerate(rows):
+            if row.startswith("TBDS,WAVE,i=1,"):
+                prefix, encoded = row.rsplit(",fan=", 1)
+                layer = len(waves)
+                fanout = [int(c, 36) for c in encoded]
+                if layer < 11:
+                    for expert in sorted(range(24), key=lambda e: (-fanout[e], e))[:4]:
+                        fanout[expert] += 2
+                    rows[j] = prefix + ",fan=" + "".join(digits[n] for n in fanout)
+                waves.append(dict(layer=layer, fanout=fanout))
+            elif row.startswith("TBDS,IDS,"):
+                rows[j] = row.replace("setup=", "".join(f"t{i}=0," for i in range(4, 12)) + "setup=")
+            elif row.startswith("TBDS,END,"):
+                rows[j] = row.replace("prompt=23", "prompt=25")
+            elif row.startswith("TBDS,PROJ,i=1,"):
+                rows[j] = row.replace("djobs=12192", "djobs=13248").replace("ajobs=8304", "ajobs=9024")
+            elif row.startswith("TBDS,MIX,i=1,"):
+                rows[j] = row.replace("projects=16256", "projects=17664")
+        counts, drains, digest = _program(waves, True, prompt=25)
+        for j, row in enumerate(rows):
+            if row.startswith("TBDS,IMEM,i=1,"):
+                page = int(row.split(",")[3].split("=")[1])
+                load, reuse = counts[page]
+                rows[j] = f"TBDS,IMEM,i=1,id={page},load={load},reuse={reuse},ticks={load}"
+            elif row.startswith("TBDS,IMEM_END,i=1,"):
+                rows[j] = f"TBDS,IMEM_END,i=1,drain={drains},hash={digest}"
+
+        def decode(prompt):
+            return observe._join(rows, 17, lambda raw: whole._split(
+                raw, True, "test", prompt=prompt), (692, 581), dict.fromkeys(range(12), (28, 24)))
+
+        result = decode(25)
+        self.assertEqual((result["ids"]["prefill"], result["ids"]["steps"]), (7, 0))
+        self.assertEqual(sum(sum(w["fanout"]) for w in result["waves"]), 276 * 4)
+        self.assertEqual(result["phases"][1]["projection"]["ajobs"], 9024)
+        with self.assertRaises(ValueError):
+            decode(23)
+
     def test_streaming_matches_selected_program(self):
         summary, _ = planner_build.options(planner_build.DEFAULT)
         split = json.loads((planner_build.DEFAULT.parent / "whole_split.json").read_text())

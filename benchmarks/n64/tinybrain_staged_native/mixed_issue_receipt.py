@@ -78,7 +78,7 @@ def _traffic(p, landings=2):
             (secondary, size), (p["copies"], p["pi_bytes"]-p["direct_bytes"])]
 
 
-def _program(waves, prefill):
+def _program(waves, prefill, *, prompt=23):
     """Replay mask 63. The upper scan program never replaces the low tag."""
     digest = drains = low = 0
     counts = {page: [0, 0] for page in (2, 3, 4, 5, 8)}
@@ -101,7 +101,7 @@ def _program(waves, prefill):
         low = 0
         drains += 1
 
-    positions = 23 if prefill else 1
+    positions = prompt if prefill else 1
     for w in waves:
         layer = w["layer"]
         outputs = 1 if layer == 11 else positions
@@ -130,7 +130,7 @@ def _program(waves, prefill):
     return counts, drains, f"{digest:08x}"
 
 
-def _bind(result, rows, active, *, landings=2):
+def _bind(result, rows, active, *, landings=2, prompt=23):
     phases = result["phases"]
     for p in phases:
         p["dcache"] = []
@@ -155,7 +155,7 @@ def _bind(result, rows, active, *, landings=2):
     for p in phases[1:]:
         i = p["i"]
         waves = [w for w in result["waves"] if w["phase"] == i]
-        counts, drains, digest = _program(waves, i == 1)
+        counts, drains, digest = _program(waves, i == 1, prompt=prompt)
         p["imem"] = []
         for page, (load, reuse) in counts.items():
             row = _read(rows, "IMEM")
