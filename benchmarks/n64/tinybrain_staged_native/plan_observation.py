@@ -538,7 +538,12 @@ ROUTER_PREP = {
 }
 
 
+# Full-slot rank prior uses a different PLACE stream even with identical linked storage.
+B10_PRIOR33 = "tinybrain-router-b10-prior33"
+B10_PRIOR33_PLACEMENT = "1092a4aacfa6e02c5baccda76e8c5b67148f2bb20be41b019ea115117bfce486"
 B10_VIEW = {
+    "tinybrain-router-b10-prior32": ("7cd00965996f50886ac902290a17243eb25c396193b61b21d4376d646654cc99", 1),
+    B10_PRIOR33: ("c8a865f777ba92476988ec6685e8a8655768fcb0138890bf179782b141853e2f", 1),
     "tinybrain-router-b10-conflict": ("04216c9c90b5a9444d69add83ea6cb069fdae7e8ef73635729f5d5e8ec49db9b", 1),
     "tinybrain-router-b10-clear": ("365d553ff825e52902d79af5fec1d068acfbc40268e34443aa3008e90fa608e4", 1),
     "tinybrain-router-b10-copy": ("95d71cebb90df84e8ec780d85f250c3fd19b9729689a97a76875e3bea45f86dc", 0),
@@ -914,6 +919,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     def decode(rows):
         return _join(rows, 17, lambda raw: _split(
             raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
+            placement_pin=B10_PRIOR33_PLACEMENT if fixture == B10_PRIOR33 else None,
             dense_early=fixture not in B18_DENSE or B18_DENSE[fixture][1],
             attention_handoffs=attention_handoffs, prompt=prompt,
             tiles=choice[1] if choice and len(choice[1])>1 else (),

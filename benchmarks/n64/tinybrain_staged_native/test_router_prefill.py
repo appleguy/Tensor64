@@ -108,9 +108,13 @@ class TestRouter(unittest.TestCase):
     def test_b10_view_wire(self):
         for name, (pin, direct) in observe.B10_VIEW.items():
             early = choice_wire("tinybrain-router-choice-b10-auto")
-            result = observe.validate(early, fixture=name, rom_zhash=pin)
-            self.assertEqual(result["router_view"], [])
-            self.assertNotIn("attention_prep", result)
+            if name == observe.B10_PRIOR33:
+                with self.assertRaisesRegex(ValueError, "layout differs"):
+                    observe.validate(early, fixture=name, rom_zhash=pin)
+            else:
+                result = observe.validate(early, fixture=name, rom_zhash=pin)
+                self.assertEqual(result["router_view"], [])
+                self.assertNotIn("attention_prep", result)
             phases = [f"TBDS,PHASE,i={i},ticks=10,calls=2086,sectors=133943,"
                       f"copies={50-24*direct},bytes={962166-884736*direct}" for i in range(2,13)]
             rows = [f"TBDS,RVIEW,i={i},l={l},direct={direct},ids=1091,row21=1065353216"

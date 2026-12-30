@@ -118,12 +118,16 @@ def configuration(args, *, dense_lbas=None):
         selector = args.placement_policy.read_text()
         if "static inline void mr_choose(" not in selector:
             raise ValueError("placement-policy lacks the producer selector")
-        peer = getattr(args, "placement_peer", None)
+        full_peer = getattr(args, "whole_slot_peer", None)
+        peer = full_peer or getattr(args, "placement_peer", None)
         bounds = dict(description=description, grant_path=getattr(args, "placement_grant", None),
                       paired=peer is not None)
         cfg.update(placement=load(args.placement, **bounds), selector=selector, description=description)
         if peer is not None:
             cfg["placement_peer"] = load(peer, **bounds)
+            if full_peer and any(s.resident_packets for key in ("placement", "placement_peer")
+                                 for s in cfg[key].slots):
+                raise ValueError("whole-slot peers require complete expert packets")
     return cfg
 
 
@@ -175,6 +179,8 @@ def options(parser):
     parser.add_argument("--head-grants", type=int, choices=(1, 2), required=True)
     parser.add_argument("--placement", type=Path)
     parser.add_argument("--placement-grant", type=Path)
+    parser.add_argument("--whole-slot-peer", type=Path,
+                        help="share table capacity with another full placement without prefix lowering")
     parser.add_argument("--placement-peer", type=Path,
                         help="size a common ranked prefix descriptor against another checked placement")
     parser.add_argument("--placement-policy", type=Path)
@@ -247,7 +253,9 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
     if args.queue_envelope and (args.scout_pages or not (args.mixed_issue_plan and args.whole_schedule
             and args.split_schedule and args.session_plan and args.strict_tickets and args.observe)):
         parser.error("queue comparison requires the observed strict split session")
-    if args.placement_peer and not (args.placement and args.model_description and args.observe):
+    if args.placement_peer and args.whole_slot_peer:
+        parser.error("choose one placement peer")
+    if (args.placement_peer or args.whole_slot_peer) and not (args.placement and args.model_description and args.observe):
         parser.error("paired placement requires an observed model-described placement")
     if args.workload and args.b10_arm:
         parser.error("choose a rolling workload or the legacy b10 comparison")
