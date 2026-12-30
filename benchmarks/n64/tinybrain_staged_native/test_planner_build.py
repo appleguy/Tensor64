@@ -495,6 +495,46 @@ class DevelopmentTest(unittest.TestCase):
             self.assertNotEqual(trial,str(output))
             self.assertEqual(remote.call_args.args[-2:], (trial,str(output)))
 
+    def test_data_slot_forwards_unpriced_bundle_and_final_map(self):
+        spec = dict(schema="data-slot-v1", object="native.o", section=".bss.sample", symbol="sample",
+                    capacity=36, alignment=8, row_base=0x80300000, reservation=2012,
+                    legal_offsets=[8,24], offset=24)
+        text = dict(schema="section-slot-v1", object="kernel.o", prefix=[".text.first"],
+                    section=".text.next", capacity=64, alignment=32, reservation=96,
+                    legal_offsets=[0,32,96], offset=32)
+        with (TemporaryDirectory(dir=Path.cwd()) as folder, patch("builtins.print"),
+              patch.dict(os.environ, {}, clear=True), patch.object(entry, "options", side_effect=lambda *a,**k: ({}, [])),
+              patch.object(entry.subprocess, "call", return_value=0) as sdk):
+            root = Path(folder)
+            bundle, data, section, final = (root / s for s in ("bundle.json","data.json","slot.json","final.nm"))
+            bundle.write_text(json.dumps(dict(reference_rom="a"*64)))
+            data.write_text(json.dumps(spec))
+            section.write_text(json.dumps(text))
+            args = ["planner_build", "--bundle", str(bundle), "--final-map", str(final)]
+            for extra in ([], ["--section-slot",str(section)]):
+                with patch.object(entry.sys, "argv", args + ["--data-slot", str(data)] + extra):
+                    self.assertEqual(entry.main(), 0)
+                command = sdk.call_args.args[0]
+                self.assertEqual(json.loads(command[command.index("--data-slot")+1]), spec)
+                if extra:
+                    self.assertEqual(json.loads(command[command.index("--section-slot")+1]), text)
+                self.assertEqual(command[command.index("--final-map")+1], str(final))
+                self.assertNotIn("--reference-rom", command)
+                context = json.loads(command[command.index("--sdk-selection")+1])
+                self.assertIsNone(context["selected"]["rom"])
+                self.assertEqual(context["reason"], "unpriced CPU BSS experiment")
+            indirect = ["planner_build", "--produce", "x", "--plan-out", "out", "--data-slot", str(data)]
+            with (patch.object(entry.sys, "argv", indirect), patch.dict(os.environ, T64_PLAN=str(bundle)),
+                  patch.object(entry, "produce") as produce, patch.object(entry.sys, "stderr"),
+                  self.assertRaises(SystemExit)):
+                entry.main()
+            produce.assert_not_called()
+            data.write_text(json.dumps(dict(spec,offset=16)))
+            with (patch.object(entry.sys, "argv", args + ["--data-slot", str(data)]),
+                  patch.object(entry.sys, "stderr"), self.assertRaises(SystemExit)):
+                entry.main()
+            self.assertEqual(sdk.call_count, 2)
+
     def test_fixed_section_slot(self):
         from whole_run_link import recipe_flags, section_slot, slot_link, verify_slot
         spec = dict(schema="section-slot-v1", object="kernel.o", prefix=[".text.first"],

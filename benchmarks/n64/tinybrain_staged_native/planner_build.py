@@ -866,7 +866,7 @@ def sdk_selection(bundle, summary, flags, output):
     reference = (flags[flags.index("--reference-rom")+1] if "--reference-rom" in flags
                  else None)
     reason = summary.get("fallback_reason") or measured.get("reason") or text.get("reason")
-    if "--observe-ranks" in flags and not reason:
+    if ("--observe-ranks" in flags or "--data-slot" in flags) and not reason:
         reason = summary.get("status_scope", "unpriced first collection")
     unpriced = bool(summary.get("fallback_reason") or (whole and not measured.get("clocks"))
                     or (not whole and text and not text["priced"]))
@@ -1088,8 +1088,7 @@ def main():
         return 0
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group()
-    selection.add_argument('--bundle', type=Path,
-                        default=os.environ.get('T64_PLAN') or None)
+    selection.add_argument('--bundle', type=Path)
     selection.add_argument('--produce', type=Path, help='solve from a linked model description')
     selection.add_argument('--measured-bundles', type=Path,
                            help='select an already linked bundle from a matched measurement table')
@@ -1112,6 +1111,7 @@ def main():
     parser.add_argument('--b10-exec-offset', type=int, choices=(0, 1024),
                         help='use the original fixed-space b10 layout on an explicit bundle')
     parser.add_argument('--section-slot', type=Path, help='explicit fixed-capacity text slot on a supplied bundle')
+    parser.add_argument('--data-slot', type=Path, help='unpriced CPU BSS experiment on a supplied bundle')
     parser.add_argument('--final-map', type=Path, help='emit the final linked symbols for this bundle')
     parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
     parser.add_argument('--sd-exposure', action='store_true',
@@ -1138,6 +1138,10 @@ def main():
     parser.add_argument('--head-strip', choices=('stock', 'scheduled', 'stock-padded', 'auto'),
                         help='select tied Q6 head backing during scout and linked solve')
     args = parser.parse_args()
+    if args.data_slot and not args.bundle:
+        parser.error("--data-slot requires an explicit --bundle")
+    if not args.bundle and os.environ.get("T64_PLAN"):
+        args.bundle = Path(os.environ["T64_PLAN"])
     if args.ordinary_fallback and (not args.measured_bundles or args.objective != "answer"):
         parser.error("--ordinary-fallback requires --measured-bundles --objective answer")
     if args.fallback_reason is not None and (not args.bundle or not args.fallback_reason.strip()):
@@ -1231,8 +1235,16 @@ def main():
             summary['scope'] = 'sizing inputs only'
             summary['proposed_router'] = proposed_router(args)
         document = json.loads(bundle.read_text())
+        if args.data_slot:
+            from whole_run_link import data_slot
+            if "text_placement" in summary or document.get("unpriced_collection"):
+                raise ValueError("data slots require a standalone unpriced experiment")
+            slot = data_slot(json.loads(args.data_slot.read_text()))
+            summary.update(data_slot=slot, status_scope="unpriced CPU BSS experiment", q6_down_price_basis=None)
+            flags += ["--data-slot", json.dumps(slot)]
         if (not args.measured_bundles and not args.scout and not summary.get('route_cpu')
-                and args.b10_exec_offset is None and not args.section_slot and document.get("reference_rom")):
+                and args.b10_exec_offset is None and not args.section_slot and not args.data_slot
+                and document.get("reference_rom")):
             flags.extend(["--reference-rom", document["reference_rom"]])
         observe = document.get("observe", False) if args.observe is None else args.observe
         if "--observe-transition" in flags and (not observe or os.environ.get("T64_OBSERVE_TRANSITION") != "1"):
