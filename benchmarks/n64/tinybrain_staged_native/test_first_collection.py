@@ -95,6 +95,58 @@ def first_wire(tokens=(31, 33, 7)):
     return "\n".join(rows) + "\n"
 
 
+def full_head_wire(tokens=(31, 33, 7)):
+    rows = []
+    for line in first_wire(tokens).splitlines():
+        if line.startswith(("TBDS,JOINT,", "TBDS,DCACHE,", "TBDS,SCALE,")):
+            tag, kind, *fields = line.split(",")
+            row = dict(field.split("=", 1) for field in fields)
+            phase = int(row["i"])
+            if phase >= 2 and kind == "JOINT":
+                row.update(overlap=307, slot0=154, slot1=154)
+            elif phase >= 2 and kind == "DCACHE":
+                moved = 153*65536 + 45568
+                if row["slot"] == "0":
+                    row.update(calls=int(row["calls"])-154, bytes=int(row["bytes"])-moved)
+                elif row["slot"] == "1":
+                    row.update(calls=154, bytes=moved, indexed=int(phase == 2))
+            elif phase >= 2 and kind == "SCALE":
+                if row["slot"] == "0":
+                    row.update(h=153)
+                else:
+                    row.update(full=int(phase == 2), h=153, t=int(phase > 2))
+            line = ",".join([tag, kind, *(f"{key}={value}" for key, value in row.items())])
+        rows.append(line)
+    return rows
+
+
+class FullWarmHead(unittest.TestCase):
+    def test_warm_head_only(self):
+        for tokens in ((7,), (31, 7), (31, 33, 7), (31, 33, 35)):
+            result = observe.validate(full_head_wire(tokens), fixture=observe.FULL_HEAD_FIXTURE,
+                                      rom_zhash=observe.FULL_HEAD_ROM)
+            self.assertEqual(result["landings"], 2)
+            for phase in result["phases"][2:]:
+                self.assertEqual(phase["dcache"][1]["calls"], 154)
+                self.assertEqual(phase["ring"]["ahead"], 0)
+
+    def test_wrong_schedule(self):
+        rows = full_head_wire()
+        for old, new in (("overlap=307", "overlap=306"), ("ahead=0", "ahead=1"),
+                         ("calls=154", "calls=153"), ("full=1,q4=0", "full=0,q4=0")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                bad = "\n".join(rows).replace(old, new, 1)
+                self.assertNotEqual(bad, "\n".join(rows))
+                observe.validate(bad.splitlines(), fixture=observe.FULL_HEAD_FIXTURE,
+                                 rom_zhash=observe.FULL_HEAD_ROM)
+        with self.assertRaises(ValueError):
+            observe.validate(rows, fixture=observe.FIRST_COLLECTION, rom_zhash=observe.FULL_HEAD_ROM)
+        with self.assertRaises(ValueError):
+            observe.validate(rows, fixture=observe.FULL_HEAD_FIXTURE, rom_zhash=observe.FIRST_ROM)
+        with self.assertRaises(ValueError):
+            observe.validate(first_wire(), fixture=observe.FULL_HEAD_FIXTURE, rom_zhash=observe.FULL_HEAD_ROM)
+
+
 def decode(text):
     return observe.validate(text, fixture=observe.FIRST_COLLECTION, rom_zhash=observe.FIRST_ROM)
 

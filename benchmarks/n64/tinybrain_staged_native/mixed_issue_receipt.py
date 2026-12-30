@@ -61,7 +61,7 @@ def _tile_cache(exp):
             (1, 156 + gu, d4, d6 - 1, 24, 0, 0)]
 
 
-def _cache(p, landings=2, *, transition=False):
+def _cache(p, landings=2, *, transition=False, head_only=False):
     """Count previous occupants. Scratch invalidates only the primary history."""
     i = p["i"]
     if not i:
@@ -76,6 +76,9 @@ def _cache(p, landings=2, *, transition=False):
         second = transition and i > 1
         primary = (25, 16*p["mix"]["batches"]+336-12,
                    p["projection"]["d4"]-6, p["projection"]["d6"]-6, 48, 307-int(second), 0)
+        if head_only and i > 1:
+            # B receives odd head bands only, including the short final band.
+            return [(*primary[:5], 153, 0), (int(i == 2), 0, 0, 0, 0, 153, int(i > 2))]
         secondary = (int(second and i == 2), 0, 0, 0, 0, int(second and i > 2), 0)
         return [primary, secondary]
     # Cold fills stay on primary. All bypass and warm hits alternate.
@@ -102,9 +105,11 @@ def _cache(p, landings=2, *, transition=False):
     return [primary, secondary]
 
 
-def _traffic(p, landings=2, *, transition=False):
+def _traffic(p, landings=2, *, transition=False, head_only=False):
     secondary = size = 0
-    if transition:
+    if head_only and p["i"] > 1:
+        secondary, size = 154, 153*65536+45568
+    elif transition:
         if p["i"] > 1:
             secondary, size = 1, 65536
     elif p["i"] and landings == 2:
@@ -185,11 +190,11 @@ def _program(waves, prefill, *, prompt=23, q6_down=False, tiles=()):
     return counts, drains, f"{digest:08x}"
 
 
-def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False, tiles=(), transition=False):
+def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False, tiles=(), transition=False, head_only=False):
     phases = result["phases"]
     for p in phases:
         p["dcache"] = []
-        for slot, (calls, size) in enumerate(_traffic(p, landings, transition=transition)):
+        for slot, (calls, size) in enumerate(_traffic(p, landings, transition=transition, head_only=head_only)):
             b = _read(rows, "DCACHE")
             if ((b["i"], b["slot"], b["calls"], b["bytes"]) != (p["i"], slot, calls, size)
                     or (not calls and b["ticks"]) or (slot == 2 and b["indexed"])):
@@ -199,7 +204,7 @@ def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False, tiles=(
             raise ValueError("DCACHE phase clocks")
     for p in phases:
         p["scale"] = []
-        for slot, counts in enumerate(_cache(p, landings, transition=transition)):
+        for slot, counts in enumerate(_cache(p, landings, transition=transition, head_only=head_only)):
             s = _read(rows, "SCALE")
             b = p["dcache"][slot]
             planned = 0

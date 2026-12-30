@@ -913,6 +913,9 @@ FIRST_COLLECTION = "tinybrain-joint-whole-v6-q6d-b42"
 FIRST_ROM = "eda144b502730682d98327b18946cdf6e5711b0013ba302f72fb5ff7eb63e90a"
 
 
+FULL_HEAD_FIXTURE = FIRST_COLLECTION + "-head"
+FULL_HEAD_ROM = "e6e53c1caef1ec8d11485ae19a25b4f6ebc9b489d07c62a1bcbc9ef42de4d8d8"
+
 TRANSITION_FIXTURE = FIRST_COLLECTION + "-probe"
 TRANSITION_ROM = "94adf6f678ad1a39586b883881d46f448040462e7381248472e4f6fee8507f03"
 CAL_FIELDS = ("i kind l e j slot src epoch lba sd pi valid seq admit tail wait seen head "
@@ -974,7 +977,7 @@ def _check_transition(result, probe):
         raise ValueError("head issued before bypass folded")
 
 
-def _first_collection(lines, physical, rom_zhash, *, transition=False):
+def _first_collection(lines, physical, rom_zhash, *, transition=False, head_only=False):
     lines, queue = _queue_witness(lines, 4, serial=True)
     if transition:
         lines, probe = _transition_records(lines)
@@ -984,7 +987,7 @@ def _first_collection(lines, physical, rom_zhash, *, transition=False):
     result = _join(lines, 17, lambda raw: split(
         raw, physical, rom_zhash, early_pi=False, offset=0x700, prompt=24,
         q6_down=True, dense_early=False, serial=not transition,
-        transition=transition), (0, 0), {})
+        transition=transition, head_only=head_only), (0, 0), {})
     if transition:
         _check_transition(result, probe)
         result["transition"] = probe
@@ -1005,6 +1008,10 @@ def _first_collection(lines, physical, rom_zhash, *, transition=False):
 
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
+    if fixture == FULL_HEAD_FIXTURE or rom_zhash == FULL_HEAD_ROM:
+        if fixture != FULL_HEAD_FIXTURE or rom_zhash != FULL_HEAD_ROM:
+            raise ValueError("full head fixture and linked ROM disagree")
+        return _first_collection(lines, physical, rom_zhash, head_only=True)
     if fixture == TRANSITION_FIXTURE or rom_zhash == TRANSITION_ROM:
         if fixture != TRANSITION_FIXTURE or rom_zhash != TRANSITION_ROM:
             raise ValueError("transition fixture and linked ROM disagree")
