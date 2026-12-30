@@ -156,6 +156,19 @@ class Observation(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fixture and linked ROM disagree"):
                 frozen(name, pins[control])
 
+    def test_b18_common_retention(self):
+        wire = (early_wire(sample()).replace("early=581,", "early=641,")
+                .replace("early=768,", "early=832,").replace("overlap=336,", "overlap=372,"))
+        name, other = observe.B18_COMMON_CONTROL, observe.B18_COMMON_PREFIX
+        pin = observe.B18_RETENTION[name]
+        answer = observe.validate(wire, fixture=name, rom_zhash=pin)
+        self.assertEqual((answer["ids"]["steps"], answer["offset"]), (3, 0x480))
+        for wrong in (observe.B10_COMMON_CONTROL, other, None):
+            with self.assertRaisesRegex(ValueError, "fixture and linked ROM disagree"):
+                observe.validate(wire, fixture=wrong, rom_zhash=pin)
+        with self.assertRaisesRegex(ValueError, "layout differs"):
+            observe.validate(wire, fixture=other, rom_zhash=observe.B18_RETENTION[other])
+
     def test_streaming_matches_selected_program(self):
         summary, _ = planner_build.options(planner_build.DEFAULT)
         split = json.loads((planner_build.DEFAULT.parent / "whole_split.json").read_text())

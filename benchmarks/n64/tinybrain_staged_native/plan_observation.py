@@ -288,6 +288,14 @@ B10_RETENTION = {
     B10_PREFIX: "da60fb831ffd5c2bc1dcdd7905a0ffc38ba3dde92daaf42369bd9aa645187671",
 }
 
+B18_COMMON_CONTROL = "tinybrain-joint-whole-v6-b18-common32"
+B18_COMMON_PREFIX = "tinybrain-joint-whole-v6-b18-common48"
+B18_RETENTION = {
+    B18_COMMON_CONTROL: "501f8b55d586955efaf5cc6a933c392c11ea642d35a7f596f765511a9998f872",
+    B18_COMMON_PREFIX: "c82477f51422e9816547f9ddda456c51d37e601d5dbd834609ad40199202fe04",
+}
+RETENTION = {**B10_RETENTION, **B18_RETENTION}
+
 DENSE_BACKING_ROMS = {
     "tinybrain-joint-whole-v6-token-sdctl": "b970218e1254c4303248e5c0569c35dd65b2cd45ea29badda77d426d62e0c133",
     "tinybrain-joint-whole-v6-token-sdplan": "729ab280e69ebd6f55c76927b3b80821dada9a5aa31e5d9e15ea565a23a7a654",
@@ -479,12 +487,13 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             raw, physical, rom_zhash, early_pi=True, offset=0x700,
             prompt=33, tiles=tiles, q6_down=True),
             (692, 637), dict.fromkeys(range(12), (28, 24)))
-    if fixture in B10_RETENTION or rom_zhash in B10_RETENTION.values():
-        if fixture not in B10_RETENTION or B10_RETENTION[fixture] != rom_zhash:
-            raise ValueError("b10 retention fixture and linked ROM disagree")
-        prefix = fixture in (B10_PREFIX, B10_COMMON_PREFIX)
+    if fixture in RETENTION or rom_zhash in RETENTION.values():
+        if fixture not in RETENTION or RETENTION[fixture] != rom_zhash:
+            raise ValueError("retention fixture and linked ROM disagree")
+        prefix = fixture in (B10_PREFIX, B10_COMMON_PREFIX, B18_COMMON_PREFIX)
+        prompt = 23 if fixture in B18_RETENTION else 25
         return decode_dense_backing(
-            lines, physical=physical, rom_zhash=rom_zhash, prompt=25, offset=0x480,
+            lines, physical=physical, rom_zhash=rom_zhash, prompt=prompt, offset=0x480,
             placement_pin=PARTIAL_PLACEMENT if prefix else None,
             early_pi=(26,)*12, suffix_early=(11,)*12 if prefix else None,
             expert_prefix=dict.fromkeys(range(12), (16, 15)) if prefix else None,
