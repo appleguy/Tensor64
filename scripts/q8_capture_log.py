@@ -484,6 +484,10 @@ JOINT_WHOLE_V6_PROMPT33_FIXTURES = ("tinybrain-joint-whole-v6-prompt33-first1",
                                    "tinybrain-prompt33-totals16",
                                    "tinybrain-prompt33-totals32")
 AP_MODES = {"tinybrain-q6d-apcpu": 0, "tinybrain-q6d-aprsp": 1}
+QW_HANDOFF_LANDINGS = {
+    "tinybrain-qw-handoff-700": (0x80322CC0, 0x8009EF00),
+    "tinybrain-qw-handoff-zero": (0x80322CC0, 0x8009E800),
+}
 JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        *AP_MODES,
                                        JOINT_WHOLE_V6_LOOKAHEAD_FIXTURE,
@@ -528,6 +532,7 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-joint-whole-v6-q6dqueue4",
                                        "tinybrain-joint-whole-v6-q6dqueue8",
                                        "tinybrain-joint-whole-v6-q6dfull4",
+                                       *QW_HANDOFF_LANDINGS,
                                        "tinybrain-router-prefill-active",
                                        "tinybrain-router-prefill-control",
                                        "tinybrain-router-choice-b10-cpu",
@@ -955,6 +960,13 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
                                         "tinybrain_staged_native/cpu_profile_receipt.py",
                                         entry="decode")
             relevant, profile = decode_profile(relevant)
+        handoff = None
+        if fixture in QW_HANDOFF_LANDINGS:
+            decode_handoff = _validator("tinybrain_qw_handoff_log",
+                                        "tinybrain_staged_native/qw_handoff_receipt.py",
+                                        entry="decode")
+            relevant, handoff = decode_handoff(
+                relevant, expected_landings=QW_HANDOFF_LANDINGS[fixture])
         ap = None
         if fixture in AP_MODES:
             if not relevant or relevant[-1] not in terminals(fixture):
@@ -970,6 +982,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             result["attention_prep"] = ap["rows"]
         if profile is not None:
             result["cpu_profile"] = profile
+        if handoff is not None:
+            result["qw_handoff"] = handoff
         return result
     if fixture in (JOINT_WHOLE_V6_SPLIT_FIXTURE, JOINT_WHOLE_V6_REBOUND_FIXTURE):
         entry = "validate_rebound" if fixture == JOINT_WHOLE_V6_REBOUND_FIXTURE else "validate_split"

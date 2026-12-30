@@ -114,6 +114,7 @@ SOURCES = {
     "tinybrain_joint_session_log": "benchmarks/n64/tinybrain_staged_native/joint_session_receipt.py",
     "tinybrain_joint_whole_v6_log": "benchmarks/n64/tinybrain_staged_native/joint_whole_v6_receipt.py",
     "tinybrain_activation_choice_log": "benchmarks/n64/tinybrain_packed_kernels/activation_choice.py",
+    "tinybrain_qw_handoff_log": "benchmarks/n64/tinybrain_staged_native/qw_handoff_receipt.py",
     "tinybrain_cpu_profile_log": "benchmarks/n64/tinybrain_staged_native/cpu_profile_receipt.py",
     "tinybrain_plan_observation_log": "benchmarks/n64/tinybrain_staged_native/plan_observation.py",
     "tinybrain_ap_log": "benchmarks/n64/tinybrain_packed_kernels/ap_receipt.py",
