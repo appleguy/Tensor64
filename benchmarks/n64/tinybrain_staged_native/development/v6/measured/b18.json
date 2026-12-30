@@ -1,0 +1,881 @@
+{
+  "schema": "whole-run-score-v1",
+  "identity": "contents-v1",
+  "hz": 46875000,
+  "context": {
+    "position": null,
+    "observed": true,
+    "split_cache": false,
+    "sd_profile": "step5r2-phase4",
+    "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
+  },
+  "workload": null,
+  "incumbent": "conflict",
+  "arms": {
+    "conflict": {
+      "capture": {
+        "rom_zhash": "7ce85e9af02c55dcdbda65dc597d546ed9b35c9f5878ae7da03bbeff875afd85",
+        "result": {
+          "rom_zhash": "7ce85e9af02c55dcdbda65dc597d546ed9b35c9f5878ae7da03bbeff875afd85",
+          "physical": true,
+          "hz": 46875000,
+          "ids": {
+            "prefill": 31928,
+            "steps": 3,
+            "stop": 1,
+            "total": 1566738884,
+            "t1": 21661,
+            "t2": 25,
+            "t3": 7
+          }
+        }
+      },
+      "summary": {
+        "handback_count": 1566738884,
+        "prefill_count": 1172738771,
+        "warm_total_count": 384926657,
+        "steps": 3,
+        "stop": 1,
+        "idle_verified": true
+      },
+      "phase_counts": [
+        {
+          "i": 0,
+          "wall": 8412308,
+          "op6": 0
+        },
+        {
+          "i": 1,
+          "wall": 1172738771,
+          "op6": 129585498
+        },
+        {
+          "i": 2,
+          "wall": 129689057,
+          "op6": 6056764
+        },
+        {
+          "i": 3,
+          "wall": 131458223,
+          "op6": 6086631
+        },
+        {
+          "i": 4,
+          "wall": 123779377,
+          "op6": 6054109
+        }
+      ],
+      "price": {
+        "kernel_ticks": 1167599626,
+        "sd_ticks": 143546297,
+        "pi_ticks": 120885050,
+        "other_ticks": 134707911,
+        "rsp_cycles": null
+      },
+      "linked": {
+        "slot_offset": 256,
+        "landing_offset": 1792,
+        "early_windows": 49,
+        "symbols": {
+          "expf": 2147485696,
+          "__ieee754_expf": 2147487504,
+          "exec_down": 2147651008,
+          "hp_second": 2148157184
+        }
+      }
+    },
+    "clear": {
+      "capture": {
+        "rom_zhash": "d3d64db683cc0280a66a64fd3b855a9937463fcceeeb4b9e00e7fa1614877c5d",
+        "result": {
+          "rom_zhash": "d3d64db683cc0280a66a64fd3b855a9937463fcceeeb4b9e00e7fa1614877c5d",
+          "physical": true,
+          "hz": 46875000,
+          "ids": {
+            "prefill": 31928,
+            "steps": 3,
+            "stop": 1,
+            "total": 1510237690,
+            "t1": 21661,
+            "t2": 25,
+            "t3": 7
+          }
+        }
+      },
+      "summary": {
+        "handback_count": 1510237690,
+        "prefill_count": 1121692258,
+        "warm_total_count": 379476278,
+        "steps": 3,
+        "stop": 1,
+        "idle_verified": true
+      },
+      "phase_counts": [
+        {
+          "i": 0,
+          "wall": 8413099,
+          "op6": 0
+        },
+        {
+          "i": 1,
+          "wall": 1121692258,
+          "op6": 78455523
+        },
+        {
+          "i": 2,
+          "wall": 127905971,
+          "op6": 3676197
+        },
+        {
+          "i": 3,
+          "wall": 129749198,
+          "op6": 3702069
+        },
+        {
+          "i": 4,
+          "wall": 121821109,
+          "op6": 3665994
+        }
+      ],
+      "price": {
+        "kernel_ticks": 1109365096,
+        "sd_ticks": 145326614,
+        "pi_ticks": 120866544,
+        "other_ticks": 134679436,
+        "rsp_cycles": null
+      },
+      "linked": {
+        "slot_offset": 1344,
+        "landing_offset": 1792,
+        "early_windows": 49,
+        "symbols": {
+          "expf": 2147485696,
+          "__ieee754_expf": 2147487504,
+          "exec_down": 2147652096,
+          "hp_second": 2148157184
+        }
+      }
+    },
+    "early0": {
+      "capture": {
+        "rom_zhash": "cdc516728fda414da1ebea3c806150bbae8b72cf3596a3cef8448c17445e91e9",
+        "result": {
+          "rom_zhash": "cdc516728fda414da1ebea3c806150bbae8b72cf3596a3cef8448c17445e91e9",
+          "physical": true,
+          "hz": 46875000,
+          "ids": {
+            "prefill": 31928,
+            "steps": 3,
+            "stop": 1,
+            "total": 1510255796,
+            "t1": 21661,
+            "t2": 25,
+            "t3": 7
+          }
+        }
+      },
+      "summary": {
+        "handback_count": 1510255796,
+        "prefill_count": 1121652599,
+        "warm_total_count": 379515433,
+        "steps": 3,
+        "stop": 1,
+        "idle_verified": true
+      },
+      "phase_counts": [
+        {
+          "i": 0,
+          "wall": 8412264,
+          "op6": 0
+        },
+        {
+          "i": 1,
+          "wall": 1121652599,
+          "op6": 78460974
+        },
+        {
+          "i": 2,
+          "wall": 127913193,
+          "op6": 3675965
+        },
+        {
+          "i": 3,
+          "wall": 129763338,
+          "op6": 3700306
+        },
+        {
+          "i": 4,
+          "wall": 121838902,
+          "op6": 3667260
+        }
+      ],
+      "price": {
+        "kernel_ticks": 1109263100,
+        "sd_ticks": 145398707,
+        "pi_ticks": 120934323,
+        "other_ticks": 134659666,
+        "rsp_cycles": null
+      },
+      "linked": {
+        "slot_offset": 1344,
+        "landing_offset": 0,
+        "early_windows": 49,
+        "symbols": {
+          "expf": 2147485696,
+          "__ieee754_expf": 2147487504,
+          "exec_down": 2147652096,
+          "hp_second": 2148155392
+        }
+      }
+    },
+    "serial700": {
+      "capture": {
+        "rom_zhash": "dbd30bd2e426fb7c853dc491fbcc0d679c568325be76ce82ac8ede53eab6bf54",
+        "result": {
+          "rom_zhash": "dbd30bd2e426fb7c853dc491fbcc0d679c568325be76ce82ac8ede53eab6bf54",
+          "physical": true,
+          "hz": 46875000,
+          "ids": {
+            "prefill": 31928,
+            "steps": 3,
+            "stop": 1,
+            "total": 1574186515,
+            "t1": 21661,
+            "t2": 25,
+            "t3": 7
+          }
+        }
+      },
+      "summary": {
+        "handback_count": 1574186515,
+        "prefill_count": 1121664164,
+        "warm_total_count": 443451880,
+        "steps": 3,
+        "stop": 1,
+        "idle_verified": true
+      },
+      "phase_counts": [
+        {
+          "i": 0,
+          "wall": 8413760,
+          "op6": 0
+        },
+        {
+          "i": 1,
+          "wall": 1121664164,
+          "op6": 78452090
+        },
+        {
+          "i": 2,
+          "wall": 149217116,
+          "op6": 3675102
+        },
+        {
+          "i": 3,
+          "wall": 151086072,
+          "op6": 3696176
+        },
+        {
+          "i": 4,
+          "wall": 143148692,
+          "op6": 3667929
+        }
+      ],
+      "price": {
+        "kernel_ticks": 1107788595,
+        "sd_ticks": 145274843,
+        "pi_ticks": 186569658,
+        "other_ticks": 134553419,
+        "rsp_cycles": null
+      },
+      "linked": {
+        "slot_offset": 1344,
+        "landing_offset": 1792,
+        "early_windows": 0,
+        "symbols": {
+          "expf": 2147485696,
+          "__ieee754_expf": 2147487504,
+          "exec_down": 2147652096,
+          "hp_second": 2148157184
+        }
+      }
+    },
+    "serial0": {
+      "capture": {
+        "rom_zhash": "86c3a100655f3ca5cf862d7e11cba6f86328c258fb2e093863f6ae94b0b1a389",
+        "result": {
+          "rom_zhash": "86c3a100655f3ca5cf862d7e11cba6f86328c258fb2e093863f6ae94b0b1a389",
+          "physical": true,
+          "hz": 46875000,
+          "ids": {
+            "prefill": 31928,
+            "steps": 3,
+            "stop": 1,
+            "total": 1574250727,
+            "t1": 21661,
+            "t2": 25,
+            "t3": 7
+          }
+        }
+      },
+      "summary": {
+        "handback_count": 1574250727,
+        "prefill_count": 1121635579,
+        "warm_total_count": 443545961,
+        "steps": 3,
+        "stop": 1,
+        "idle_verified": true
+      },
+      "phase_counts": [
+        {
+          "i": 0,
+          "wall": 8413653,
+          "op6": 0
+        },
+        {
+          "i": 1,
+          "wall": 1121635579,
+          "op6": 78451359
+        },
+        {
+          "i": 2,
+          "wall": 149258428,
+          "op6": 3676213
+        },
+        {
+          "i": 3,
+          "wall": 151096548,
+          "op6": 3699139
+        },
+        {
+          "i": 4,
+          "wall": 143190985,
+          "op6": 3665684
+        }
+      ],
+      "price": {
+        "kernel_ticks": 1107583916,
+        "sd_ticks": 145349219,
+        "pi_ticks": 186749971,
+        "other_ticks": 134567621,
+        "rsp_cycles": null
+      },
+      "linked": {
+        "slot_offset": 1344,
+        "landing_offset": 0,
+        "early_windows": 0,
+        "symbols": {
+          "expf": 2147485696,
+          "__ieee754_expf": 2147487504,
+          "exec_down": 2147652096,
+          "hp_second": 2148155392
+        }
+      }
+    }
+  },
+  "recipes": {
+    "conflict": {
+      "variant": "conflict",
+      "rom": "7ce85e9af02c55dcdbda65dc597d546ed9b35c9f5878ae7da03bbeff875afd85",
+      "plan": "9e3c3bd7ea475c74d26020b43a67ec7e891e14ac83e59c6cba66f592209d3651",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec",
+      "final_symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec",
+      "guest_mode": "q6-down-pair",
+      "text_placement": {
+        "schema": "section-slot-v1",
+        "object": "tinybrain.o",
+        "section": ".text.exec_down",
+        "prefix": [
+          ".text.v8_lookup",
+          ".text.exec_lookup",
+          ".text.exec_release",
+          ".text.exec_drain",
+          ".text.exec_project",
+          ".text.route",
+          ".text.exec_read",
+          ".text.project_as.constprop.1",
+          ".text.jv_fetch_down",
+          ".text.norm",
+          ".text.fetch_projection",
+          ".text.project_matrix"
+        ],
+        "capacity": 640,
+        "alignment": 32,
+        "reservation": 1344,
+        "offset": 256,
+        "legal_offsets": [
+          0,
+          32,
+          64,
+          96,
+          128,
+          160,
+          192,
+          224,
+          256,
+          288,
+          320,
+          352,
+          384,
+          416,
+          448,
+          480,
+          512,
+          544,
+          576,
+          608,
+          640,
+          672,
+          704,
+          736,
+          768,
+          800,
+          832,
+          864,
+          896,
+          928,
+          960,
+          992,
+          1024,
+          1056,
+          1088,
+          1120,
+          1152,
+          1184,
+          1216,
+          1248,
+          1280,
+          1312,
+          1344
+        ]
+      },
+      "historical": false,
+      "dense_index": 0,
+      "warm_router": {
+        "mode": "view",
+        "steps": 3,
+        "grant": [
+          2150776128,
+          2150850368
+        ]
+      }
+    },
+    "clear": {
+      "variant": "clear",
+      "rom": "d3d64db683cc0280a66a64fd3b855a9937463fcceeeb4b9e00e7fa1614877c5d",
+      "plan": "9e3c3bd7ea475c74d26020b43a67ec7e891e14ac83e59c6cba66f592209d3651",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec",
+      "final_symbols": "57253a8315345c62334385be46e930aff37653804e5e277c94830c06edf44e23",
+      "guest_mode": "q6-down-pair",
+      "text_placement": {
+        "schema": "section-slot-v1",
+        "object": "tinybrain.o",
+        "section": ".text.exec_down",
+        "prefix": [
+          ".text.v8_lookup",
+          ".text.exec_lookup",
+          ".text.exec_release",
+          ".text.exec_drain",
+          ".text.exec_project",
+          ".text.route",
+          ".text.exec_read",
+          ".text.project_as.constprop.1",
+          ".text.jv_fetch_down",
+          ".text.norm",
+          ".text.fetch_projection",
+          ".text.project_matrix"
+        ],
+        "capacity": 640,
+        "alignment": 32,
+        "reservation": 1344,
+        "offset": 1344,
+        "legal_offsets": [
+          0,
+          32,
+          64,
+          96,
+          128,
+          160,
+          192,
+          224,
+          256,
+          288,
+          320,
+          352,
+          384,
+          416,
+          448,
+          480,
+          512,
+          544,
+          576,
+          608,
+          640,
+          672,
+          704,
+          736,
+          768,
+          800,
+          832,
+          864,
+          896,
+          928,
+          960,
+          992,
+          1024,
+          1056,
+          1088,
+          1120,
+          1152,
+          1184,
+          1216,
+          1248,
+          1280,
+          1312,
+          1344
+        ]
+      },
+      "historical": false,
+      "dense_index": 0,
+      "warm_router": {
+        "mode": "view",
+        "steps": 3,
+        "grant": [
+          2150776128,
+          2150850368
+        ]
+      }
+    },
+    "early0": {
+      "variant": "early0",
+      "rom": "cdc516728fda414da1ebea3c806150bbae8b72cf3596a3cef8448c17445e91e9",
+      "plan": "b359684df08cb7d5d95bb51e9152fde4a4e4082f753052810912a37e64f2189b",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec",
+      "final_symbols": "3c0b9cbee2ef6d6cbb03e41021ec63c5a12ac78523b74d172ebab88b30d6e0d9",
+      "guest_mode": "q6-down-pair",
+      "text_placement": {
+        "schema": "section-slot-v1",
+        "object": "tinybrain.o",
+        "section": ".text.exec_down",
+        "prefix": [
+          ".text.v8_lookup",
+          ".text.exec_lookup",
+          ".text.exec_release",
+          ".text.exec_drain",
+          ".text.exec_project",
+          ".text.route",
+          ".text.exec_read",
+          ".text.project_as.constprop.1",
+          ".text.jv_fetch_down",
+          ".text.norm",
+          ".text.fetch_projection",
+          ".text.project_matrix"
+        ],
+        "capacity": 640,
+        "alignment": 32,
+        "reservation": 1344,
+        "offset": 1344,
+        "legal_offsets": [
+          0,
+          32,
+          64,
+          96,
+          128,
+          160,
+          192,
+          224,
+          256,
+          288,
+          320,
+          352,
+          384,
+          416,
+          448,
+          480,
+          512,
+          544,
+          576,
+          608,
+          640,
+          672,
+          704,
+          736,
+          768,
+          800,
+          832,
+          864,
+          896,
+          928,
+          960,
+          992,
+          1024,
+          1056,
+          1088,
+          1120,
+          1152,
+          1184,
+          1216,
+          1248,
+          1280,
+          1312,
+          1344
+        ]
+      },
+      "historical": false,
+      "dense_index": 1,
+      "warm_router": {
+        "mode": "view",
+        "steps": 3,
+        "grant": [
+          2150776128,
+          2150850368
+        ]
+      }
+    },
+    "serial700": {
+      "variant": "serial700",
+      "rom": "dbd30bd2e426fb7c853dc491fbcc0d679c568325be76ce82ac8ede53eab6bf54",
+      "plan": "3fd2aab38809e0698bde846326df8b92f0d7445ffe41740c9f57761a8eca4d53",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec",
+      "final_symbols": "57253a8315345c62334385be46e930aff37653804e5e277c94830c06edf44e23",
+      "guest_mode": "q6-down-pair",
+      "text_placement": {
+        "schema": "section-slot-v1",
+        "object": "tinybrain.o",
+        "section": ".text.exec_down",
+        "prefix": [
+          ".text.v8_lookup",
+          ".text.exec_lookup",
+          ".text.exec_release",
+          ".text.exec_drain",
+          ".text.exec_project",
+          ".text.route",
+          ".text.exec_read",
+          ".text.project_as.constprop.1",
+          ".text.jv_fetch_down",
+          ".text.norm",
+          ".text.fetch_projection",
+          ".text.project_matrix"
+        ],
+        "capacity": 640,
+        "alignment": 32,
+        "reservation": 1344,
+        "offset": 1344,
+        "legal_offsets": [
+          0,
+          32,
+          64,
+          96,
+          128,
+          160,
+          192,
+          224,
+          256,
+          288,
+          320,
+          352,
+          384,
+          416,
+          448,
+          480,
+          512,
+          544,
+          576,
+          608,
+          640,
+          672,
+          704,
+          736,
+          768,
+          800,
+          832,
+          864,
+          896,
+          928,
+          960,
+          992,
+          1024,
+          1056,
+          1088,
+          1120,
+          1152,
+          1184,
+          1216,
+          1248,
+          1280,
+          1312,
+          1344
+        ]
+      },
+      "historical": false,
+      "dense_index": 2,
+      "warm_router": {
+        "mode": "view",
+        "steps": 3,
+        "grant": [
+          2150776128,
+          2150850368
+        ]
+      }
+    },
+    "serial0": {
+      "variant": "serial0",
+      "rom": "86c3a100655f3ca5cf862d7e11cba6f86328c258fb2e093863f6ae94b0b1a389",
+      "plan": "b3be2bc52dc5a0604a72addf408c6d02a9db1e1b58bb57bb9fab32c88019efe7",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec",
+      "final_symbols": "3c0b9cbee2ef6d6cbb03e41021ec63c5a12ac78523b74d172ebab88b30d6e0d9",
+      "guest_mode": "q6-down-pair",
+      "text_placement": {
+        "schema": "section-slot-v1",
+        "object": "tinybrain.o",
+        "section": ".text.exec_down",
+        "prefix": [
+          ".text.v8_lookup",
+          ".text.exec_lookup",
+          ".text.exec_release",
+          ".text.exec_drain",
+          ".text.exec_project",
+          ".text.route",
+          ".text.exec_read",
+          ".text.project_as.constprop.1",
+          ".text.jv_fetch_down",
+          ".text.norm",
+          ".text.fetch_projection",
+          ".text.project_matrix"
+        ],
+        "capacity": 640,
+        "alignment": 32,
+        "reservation": 1344,
+        "offset": 1344,
+        "legal_offsets": [
+          0,
+          32,
+          64,
+          96,
+          128,
+          160,
+          192,
+          224,
+          256,
+          288,
+          320,
+          352,
+          384,
+          416,
+          448,
+          480,
+          512,
+          544,
+          576,
+          608,
+          640,
+          672,
+          704,
+          736,
+          768,
+          800,
+          832,
+          864,
+          896,
+          928,
+          960,
+          992,
+          1024,
+          1056,
+          1088,
+          1120,
+          1152,
+          1184,
+          1216,
+          1248,
+          1280,
+          1312,
+          1344
+        ]
+      },
+      "historical": false,
+      "dense_index": 3,
+      "warm_router": {
+        "mode": "view",
+        "steps": 3,
+        "grant": [
+          2150776128,
+          2150850368
+        ]
+      }
+    }
+  },
+  "action_bindings": {
+    "conflict": {
+      "context": {
+        "position": null,
+        "observed": true,
+        "split_cache": false,
+        "sd_profile": "step5r2-phase4",
+        "schedule": "97d5888b039ac553f8df2ef75b2619fb88fd32ba21247942857a38653a77b10f",
+        "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
+      },
+      "plan": "9e3c3bd7ea475c74d26020b43a67ec7e891e14ac83e59c6cba66f592209d3651",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
+    },
+    "clear": {
+      "context": {
+        "position": null,
+        "observed": true,
+        "split_cache": false,
+        "sd_profile": "step5r2-phase4",
+        "schedule": "97d5888b039ac553f8df2ef75b2619fb88fd32ba21247942857a38653a77b10f",
+        "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
+      },
+      "plan": "9e3c3bd7ea475c74d26020b43a67ec7e891e14ac83e59c6cba66f592209d3651",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
+    },
+    "early0": {
+      "context": {
+        "position": null,
+        "observed": true,
+        "split_cache": false,
+        "sd_profile": "step5r2-phase4",
+        "schedule": "279b6c821240385749d0897d629b26dd4a09b8b441937ad4992b5c131b826017",
+        "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
+      },
+      "plan": "b359684df08cb7d5d95bb51e9152fde4a4e4082f753052810912a37e64f2189b",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
+    },
+    "serial700": {
+      "context": {
+        "position": null,
+        "observed": true,
+        "split_cache": false,
+        "sd_profile": "step5r2-phase4",
+        "schedule": "087b8e4cd36bb3e51f93cf7c3dabcbcc54be62d548f39c15ae4aa4efc26a2186",
+        "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
+      },
+      "plan": "3fd2aab38809e0698bde846326df8b92f0d7445ffe41740c9f57761a8eca4d53",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
+    },
+    "serial0": {
+      "context": {
+        "position": null,
+        "observed": true,
+        "split_cache": false,
+        "sd_profile": "step5r2-phase4",
+        "schedule": "f58e4e3e1a3689a6972aad317816e2518290a9457a2d31585cf06c00d1e5037f",
+        "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
+      },
+      "plan": "b3be2bc52dc5a0604a72addf408c6d02a9db1e1b58bb57bb9fab32c88019efe7",
+      "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
+    }
+  },
+  "matched_parity": {
+    "ids": true,
+    "state": true,
+    "waves": true,
+    "media": true,
+    "packed": true,
+    "phase_traffic": true,
+    "prefill_routes": true,
+    "warm_ranks_and_scores": true
+  },
+  "historical_parity": {}
+}

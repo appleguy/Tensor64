@@ -41,7 +41,7 @@ class WholeRun(unittest.TestCase):
             if path.suffix == ".nm":
                 return path.stem
             return json.dumps(self.table if path.name == "menu.json" else self.score)
-        def details(path, reference):
+        def details(path, reference, **identity_options):
             return dict(self.ctx,schedule=path.name), "shared", "scout", SimpleNamespace(pages=["strip"]*8)
         with (patch.object(Path,"read_text",read), patch.object(m,"_identity",lambda s:s),
               patch.object(m,"_linked_bundle_details",details)):
@@ -89,6 +89,58 @@ class WholeRun(unittest.TestCase):
         with patch.dict(self.table["programs"][0], text_placement={"schema":"unknown"}):
             with self.assertRaisesRegex(ValueError, "placement"):
                 self.choose()
+
+    def test_compact_clock_checks_each_nested_operator(self):
+        phase = dict(ticks=100, rail=dict(sd=10, pi=10), operators={
+            "activation": dict(wall=20, reader=30, sd=5, pi=5),
+            "head": dict(wall=80, reader=20, sd=5, pi=5),
+        })
+        result = dict(phases=[phase], ids=dict(total=110))
+        with self.assertRaisesRegex(ValueError, "nested"):
+            m._compact_price(result)
+        phase["operators"]["activation"]["reader"] = 20
+        self.assertEqual(m._compact_price(result), dict(
+            kernel_ticks=60, sd_ticks=10, pi_ticks=10, other_ticks=30, rsp_cycles=None))
+
+    def test_rebind_accepts_only_verified_action_and_link(self):
+        row = self.table["programs"][-1]
+        bundle = Path(row["bundle"])
+        actions = {"context": self.ctx, "plan": "action-plan", "symbols": "scout"}
+        self.score.update(schema=m.PORTABLE_SCORE, identity=m.PORTABLE_IDENTITY, incumbent="base",
+                          recipes={"alt": m._recipe_binding(row)}, action_bindings={"alt": actions})
+        self.score["arms"]["alt"]["price"] = dict(kernel_ticks=60, sd_ticks=10, pi_ticks=10, other_ticks=10)
+        sdk = dict(fallback=False, linked_rom=row["rom"], final_symbols=row["final_symbols"],
+                   built=dict(bundle=str(bundle), rom=row["rom"], symbols=row["final_symbols"]))
+
+        def replay():
+            return m.rebind_linked_recipe(self.score, "alt", bundle=bundle, sdk_outcome=sdk,
+                                          guest_mode=row["guest_mode"], text_placement=None)
+
+        with patch.object(m, "_action_binding", return_value=actions) as action:
+            self.assertEqual(replay()["clocks"]["handback_count"], 90)
+            action.return_value = dict(actions, plan="changed")
+            with self.assertRaisesRegex(ValueError, "normalized actions"):
+                replay()
+        with patch.dict(sdk, fallback=True):
+            with self.assertRaisesRegex(ValueError, "did not verify"):
+                replay()
+        with patch.dict(sdk["built"], rom="f"*64), patch.dict(sdk, linked_rom="f"*64):
+            with self.assertRaisesRegex(ValueError, "SDK recipe"):
+                replay()
+
+    def test_portable_router_locator_does_not_change_timing_identity(self):
+        choices = Path("kernel-choices.json")
+
+        def identity(directory, ticks):
+            evidence = directory + "/router.json"
+            options = dict(router_prices=evidence, basis=dict(router=dict(prices=dict(source=evidence))))
+            with (patch.object(Path, "read_text", side_effect=[
+                    json.dumps(options), json.dumps(dict(source=evidence, rows=[ticks]))]),
+                  patch.object(m, "_identity", side_effect=lambda value: value)):
+                return m.exported_plan({"kernel-choices": choices}, portable=True)
+
+        self.assertEqual(identity("/original", 11), identity("/relocated", 11))
+        self.assertNotEqual(identity("/original", 11), identity("/relocated", 12))
 
 
 class Ranking(unittest.TestCase):

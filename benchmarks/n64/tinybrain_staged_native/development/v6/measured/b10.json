@@ -1,0 +1,618 @@
+{
+  "schema": "whole-run-score-v1",
+  "identity": "contents-v1",
+  "hz": 46875000,
+  "context": {
+    "position": 25,
+    "observed": true,
+    "split_cache": false,
+    "sd_profile": "step5r2-phase4",
+    "bundle_metadata": "c84b49e3040f45c09a968a64c912281cf5976579d34b7c872d87bb2626bdddec"
+  },
+  "workload": {
+    "name": "b10",
+    "position": 25,
+    "cap": 11,
+    "prompt_id": "5fe73b70dd5533527069eadf643fd5b5270099111edc8e7f9f054e3731e2110f"
+  },
+  "incumbent": "auto",
+  "arms": {
+    "auto": {
+      "capture": {
+        "rom_zhash": "8178d55c88e39b71325c9cfe4e80e89cd2139da63a8ad8a7102bf572ba737928",
+        "result": {
+          "rom_zhash": "8178d55c88e39b71325c9cfe4e80e89cd2139da63a8ad8a7102bf572ba737928",
+          "physical": true,
+          "hz": 46875000,
+          "ids": {
+            "prefill": 4239,
+            "steps": 11,
+            "stop": 1,
+            "total": 2683487498,
+            "t1": 31921,
+            "t2": 342,
+            "t3": 329,
+            "t4": 3303,
+            "t5": 297,
+            "t6": 323,
+            "t7": 16085,
+            "t8": 621,
+            "t9": 31920,
+            "t10": 25,
+            "t11": 7
+          }
+        }
+      },
+      "summary": {
+        "handback_count": 2683487498,
+        "prefill_count": 1217510754,
+        "warm_total_count": 1456734941,
+        "steps": 11,
+        "stop": 1,
+        "idle_verified": true
+      },
+      "phase_counts": [
+        {
+          "i": 0,
+          "wall": 8582200,
+          "op6": 0
+        },
+        {
+          "i": 1,
+          "wall": 1217510754,
+          "op6": 85441253
+        },
+        {
+          "i": 2,
+          "wall": 131224875,
+          "op6": 3736977
+        },
+        {
+          "i": 3,
+          "wall": 132621992,
+          "op6": 3742307
+        },
+        {
+          "i": 4,
+          "wall": 132633994,
+          "op6": 3721828
+        },
+        {
+          "i": 5,
+          "wall": 134456309,
+          "op6": 3719757
+        },
+        {
+          "i": 6,
+          "wall": 131369862,
+          "op6": 3734095
+        },
+        {
+          "i": 7,
+          "wall": 133842451,
+          "op6": 3740443
+        },
+        {
+          "i": 8,
+          "wall": 134331226,
+          "op6": 3732846
+        },
+        {
+          "i": 9,
+          "wall": 130180898,
+          "op6": 3735458
+        },
+        {
+          "i": 10,
+          "wall": 131521175,
+          "op6": 3769724
+        },
+        {
+          "i": 11,
+          "wall": 132143158,
+          "op6": 3685079
+        },
+        {
+          "i": 12,
+          "wall": 132409001,
+          "op6": 3680820
+        }
+      ],
+      "price": {
+        "kernel_ticks": 1815086596,
+        "sd_ticks": 340148912,
+        "pi_ticks": 252550008,
+        "other_ticks": 275701982,
+        "rsp_cycles": null
+      }
+    },
+    "warm_view": {
+      "capture": {
+        "rom_zhash": "cfc135b5ef4b1625fe42ff2188341ba8f84195b705855973bc2e04cc135bd061",
+        "result": {
+          "rom_zhash": "cfc135b5ef4b1625fe42ff2188341ba8f84195b705855973bc2e04cc135bd061",
+          "physical": true,
+          "hz": 46875000,
+          "ids": {
+            "prefill": 4239,
+            "steps": 11,
+            "stop": 1,
+            "total": 2816788260,
+            "t1": 31921,
+            "t2": 342,
+            "t3": 329,
+            "t4": 3303,
+            "t5": 297,
+            "t6": 323,
+            "t7": 16085,
+            "t8": 621,
+            "t9": 31920,
+            "t10": 25,
+            "t11": 7
+          }
+        }
+      },
+      "summary": {
+        "handback_count": 2816788260,
+        "prefill_count": 1331862703,
+        "warm_total_count": 1475857571,
+        "steps": 11,
+        "stop": 1,
+        "idle_verified": true
+      },
+      "phase_counts": [
+        {
+          "i": 0,
+          "wall": 8413452,
+          "op6": 0
+        },
+        {
+          "i": 1,
+          "wall": 1331862703,
+          "op6": 199400404
+        },
+        {
+          "i": 2,
+          "wall": 133045763,
+          "op6": 8740546
+        },
+        {
+          "i": 3,
+          "wall": 134312123,
+          "op6": 8736060
+        },
+        {
+          "i": 4,
+          "wall": 134317041,
+          "op6": 8671245
+        },
+        {
+          "i": 5,
+          "wall": 136165593,
+          "op6": 8646754
+        },
+        {
+          "i": 6,
+          "wall": 133160904,
+          "op6": 8723167
+        },
+        {
+          "i": 7,
+          "wall": 135507208,
+          "op6": 8743589
+        },
+        {
+          "i": 8,
+          "wall": 136114931,
+          "op6": 8716242
+        },
+        {
+          "i": 9,
+          "wall": 131986123,
+          "op6": 8735856
+        },
+        {
+          "i": 10,
+          "wall": 133395510,
+          "op6": 8830466
+        },
+        {
+          "i": 11,
+          "wall": 133863290,
+          "op6": 8554500
+        },
+        {
+          "i": 12,
+          "wall": 133989085,
+          "op6": 8565778
+        }
+      ],
+      "price": {
+        "kernel_ticks": 2001336698,
+        "sd_ticks": 339470401,
+        "pi_ticks": 239905750,
+        "other_ticks": 236075411,
+        "rsp_cycles": null
+      }
+    },
+    "conflict": {
+      "capture": {
+        "rom_zhash": "04216c9c90b5a9444d69add83ea6cb069fdae7e8ef73635729f5d5e8ec49db9b",
+        "result": {
+          "rom_zhash": "04216c9c90b5a9444d69add83ea6cb069fdae7e8ef73635729f5d5e8ec49db9b",
+          "physical": true,
+          "hz": 46875000,
+          "ids": {
+            "prefill": 4239,
+            "steps": 11,
+            "stop": 1,
+            "total": 2829745684,
+            "t1": 31921,
+            "t2": 342,
+            "t3": 329,
+            "t4": 3303,
+            "t5": 297,
+            "t6": 323,
+            "t7": 16085,
+            "t8": 621,
+            "t9": 31920,
+            "t10": 25,
+            "t11": 7
+          }
+        }
+      },
+      "summary": {
+        "handback_count": 2829745684,
+        "prefill_count": 1346076155,
+        "warm_total_count": 1474509439,
+        "steps": 11,
+        "stop": 1,
+        "idle_verified": true
+      },
+      "phase_counts": [
+        {
+          "i": 0,
+          "wall": 8503608,
+          "op6": 0
+        },
+        {
+          "i": 1,
+          "wall": 1346076155,
+          "op6": 199431035
+        },
+        {
+          "i": 2,
+          "wall": 132872513,
+          "op6": 8807021
+        },
+        {
+          "i": 3,
+          "wall": 134192853,
+          "op6": 8807884
+        },
+        {
+          "i": 4,
+          "wall": 134179781,
+          "op6": 8738616
+        },
+        {
+          "i": 5,
+          "wall": 136028806,
+          "op6": 8715053
+        },
+        {
+          "i": 6,
+          "wall": 133008314,
+          "op6": 8789567
+        },
+        {
+          "i": 7,
+          "wall": 135439936,
+          "op6": 8798554
+        },
+        {
+          "i": 8,
+          "wall": 136134068,
+          "op6": 8782872
+        },
+        {
+          "i": 9,
+          "wall": 131849763,
+          "op6": 8811289
+        },
+        {
+          "i": 10,
+          "wall": 133199062,
+          "op6": 8905732
+        },
+        {
+          "i": 11,
+          "wall": 133735326,
+          "op6": 8620700
+        },
+        {
+          "i": 12,
+          "wall": 133869017,
+          "op6": 8622673
+        }
+      ],
+      "price": {
+        "kernel_ticks": 2004653640,
+        "sd_ticks": 326031877,
+        "pi_ticks": 246001427,
+        "other_ticks": 253058740,
+        "rsp_cycles": null
+      }
+    },
+    "clear": {
+      "capture": {
+        "rom_zhash": "365d553ff825e52902d79af5fec1d068acfbc40268e34443aa3008e90fa608e4",
+        "result": {
+          "rom_zhash": "365d553ff825e52902d79af5fec1d068acfbc40268e34443aa3008e90fa608e4",
+          "physical": true,
+          "hz": 46875000,
+          "ids": {
+            "prefill": 4239,
+            "steps": 11,
+            "stop": 1,
+            "total": 2667243067,
+            "t1": 31921,
+            "t2": 342,
+            "t3": 329,
+            "t4": 3303,
+            "t5": 297,
+            "t6": 323,
+            "t7": 16085,
+            "t8": 621,
+            "t9": 31920,
+            "t10": 25,
+            "t11": 7
+          }
+        }
+      },
+      "summary": {
+        "handback_count": 2667243067,
+        "prefill_count": 1232177459,
+        "warm_total_count": 1425904231,
+        "steps": 11,
+        "stop": 1,
+        "idle_verified": true
+      },
+      "phase_counts": [
+        {
+          "i": 0,
+          "wall": 8504340,
+          "op6": 0
+        },
+        {
+          "i": 1,
+          "wall": 1232177459,
+          "op6": 85419935
+        },
+        {
+          "i": 2,
+          "wall": 128435799,
+          "op6": 3801658
+        },
+        {
+          "i": 3,
+          "wall": 129753335,
+          "op6": 3793433
+        },
+        {
+          "i": 4,
+          "wall": 129787014,
+          "op6": 3774695
+        },
+        {
+          "i": 5,
+          "wall": 131718588,
+          "op6": 3775546
+        },
+        {
+          "i": 6,
+          "wall": 128612412,
+          "op6": 3794618
+        },
+        {
+          "i": 7,
+          "wall": 130995077,
+          "op6": 3798901
+        },
+        {
+          "i": 8,
+          "wall": 131769484,
+          "op6": 3792501
+        },
+        {
+          "i": 9,
+          "wall": 127384854,
+          "op6": 3803965
+        },
+        {
+          "i": 10,
+          "wall": 128620949,
+          "op6": 3833350
+        },
+        {
+          "i": 11,
+          "wall": 129318174,
+          "op6": 3753008
+        },
+        {
+          "i": 12,
+          "wall": 129508545,
+          "op6": 3747407
+        }
+      ],
+      "price": {
+        "kernel_ticks": 1836036972,
+        "sd_ticks": 332154211,
+        "pi_ticks": 246030122,
+        "other_ticks": 253021762,
+        "rsp_cycles": null
+      }
+    }
+  },
+  "recipes": {
+    "auto": {
+      "variant": "auto",
+      "rom": "8178d55c88e39b71325c9cfe4e80e89cd2139da63a8ad8a7102bf572ba737928",
+      "plan": "5e72e5fa39e207f576584e8ade9151fe5148e330a8ddd7b56a2bdc4927f6e3c2",
+      "symbols": "60ce07a591485c0d9802d65930cbc5e7c52c2c2474151bc98646da2578bac999",
+      "final_symbols": "e64d74fe5e0f7a09ee0dd862cb67f1b36e95ce7e47728f26684f53fb1a7aec3c",
+      "guest_mode": "q6-down-pair",
+      "text_placement": null,
+      "historical": true,
+      "dense_index": null,
+      "warm_router": null
+    },
+    "warm_view": {
+      "variant": "warm_view",
+      "rom": "cfc135b5ef4b1625fe42ff2188341ba8f84195b705855973bc2e04cc135bd061",
+      "plan": "7bf6feb0fd8239b22ff035d815b5a53f238f3084e38b8b698d5390fac1ef090d",
+      "symbols": "9f0852d0f5868cdac832b23842118b06a4cd0f120db7570ab8206b9e83d738dd",
+      "final_symbols": "9f0852d0f5868cdac832b23842118b06a4cd0f120db7570ab8206b9e83d738dd",
+      "guest_mode": "q6-down-pair",
+      "text_placement": null,
+      "historical": true,
+      "dense_index": null,
+      "warm_router": {
+        "mode": "view",
+        "steps": 11,
+        "grant": [
+          2150778048,
+          2150852288
+        ]
+      }
+    },
+    "conflict": {
+      "variant": "conflict",
+      "rom": "04216c9c90b5a9444d69add83ea6cb069fdae7e8ef73635729f5d5e8ec49db9b",
+      "plan": "cc74e5dfb825767ac2c4e0827c026f2da6ed9334f4b1366cf95f919d34c65319",
+      "symbols": "9b7b0d4466c626234b4b2beb582f5456a864a11f6da189261e6db272a6aed716",
+      "final_symbols": "9b7b0d4466c626234b4b2beb582f5456a864a11f6da189261e6db272a6aed716",
+      "guest_mode": "q6-down-pair",
+      "text_placement": {
+        "schema": "b10-exec-down-v1",
+        "reservation": 1024,
+        "offset": 0
+      },
+      "historical": false,
+      "dense_index": null,
+      "warm_router": {
+        "mode": "view",
+        "steps": 11,
+        "grant": [
+          2150780096,
+          2150854336
+        ]
+      }
+    },
+    "clear": {
+      "variant": "clear",
+      "rom": "365d553ff825e52902d79af5fec1d068acfbc40268e34443aa3008e90fa608e4",
+      "plan": "cc74e5dfb825767ac2c4e0827c026f2da6ed9334f4b1366cf95f919d34c65319",
+      "symbols": "9b7b0d4466c626234b4b2beb582f5456a864a11f6da189261e6db272a6aed716",
+      "final_symbols": "a20a35c6b9a8ca09b6ba2adac91a28e1f64b192eb52e8921754c068cda978dc1",
+      "guest_mode": "q6-down-pair",
+      "text_placement": {
+        "schema": "b10-exec-down-v1",
+        "reservation": 1024,
+        "offset": 1024
+      },
+      "historical": false,
+      "dense_index": null,
+      "warm_router": {
+        "mode": "view",
+        "steps": 11,
+        "grant": [
+          2150780096,
+          2150854336
+        ]
+      }
+    }
+  },
+  "action_bindings": {
+    "auto": {
+      "context": {
+        "position": 25,
+        "observed": true,
+        "split_cache": false,
+        "sd_profile": "step5r2-phase4",
+        "schedule": "2fec1f4673a03b3bb7478fa99ef3fcbcf16fdd92bf4b87e3aab71d9e9ce7ec93",
+        "bundle_metadata": "c300e48ea11873049f3590b3a2269b4f6125dba468ec9c29f54c1851f278ccdc"
+      },
+      "plan": "5e72e5fa39e207f576584e8ade9151fe5148e330a8ddd7b56a2bdc4927f6e3c2",
+      "symbols": "60ce07a591485c0d9802d65930cbc5e7c52c2c2474151bc98646da2578bac999"
+    },
+    "warm_view": {
+      "context": {
+        "position": 25,
+        "observed": true,
+        "split_cache": false,
+        "sd_profile": "step5r2-phase4",
+        "schedule": "432412ec8b89dfbd090e8e117ef3d01f576371140094abddb11b35450c6e3e57",
+        "bundle_metadata": "c300e48ea11873049f3590b3a2269b4f6125dba468ec9c29f54c1851f278ccdc"
+      },
+      "plan": "7bf6feb0fd8239b22ff035d815b5a53f238f3084e38b8b698d5390fac1ef090d",
+      "symbols": "9f0852d0f5868cdac832b23842118b06a4cd0f120db7570ab8206b9e83d738dd"
+    },
+    "conflict": {
+      "context": {
+        "position": 25,
+        "observed": true,
+        "split_cache": false,
+        "sd_profile": "step5r2-phase4",
+        "schedule": "46b0ade93b85efceda090f322760744678355f67b7d27cd448e06c76e47f4593",
+        "bundle_metadata": "c300e48ea11873049f3590b3a2269b4f6125dba468ec9c29f54c1851f278ccdc"
+      },
+      "plan": "cc74e5dfb825767ac2c4e0827c026f2da6ed9334f4b1366cf95f919d34c65319",
+      "symbols": "9b7b0d4466c626234b4b2beb582f5456a864a11f6da189261e6db272a6aed716"
+    },
+    "clear": {
+      "context": {
+        "position": 25,
+        "observed": true,
+        "split_cache": false,
+        "sd_profile": "step5r2-phase4",
+        "schedule": "46b0ade93b85efceda090f322760744678355f67b7d27cd448e06c76e47f4593",
+        "bundle_metadata": "c300e48ea11873049f3590b3a2269b4f6125dba468ec9c29f54c1851f278ccdc"
+      },
+      "plan": "cc74e5dfb825767ac2c4e0827c026f2da6ed9334f4b1366cf95f919d34c65319",
+      "symbols": "9b7b0d4466c626234b4b2beb582f5456a864a11f6da189261e6db272a6aed716"
+    }
+  },
+  "matched_parity": {
+    "ids": true,
+    "state": true,
+    "waves": true,
+    "media": true,
+    "phase_traffic": true,
+    "prefill_routes": true,
+    "warm_ranks_and_scores": true,
+    "warm_rank_rows": 132
+  },
+  "historical_parity": {
+    "auto": {
+      "ids": true,
+      "state": true,
+      "waves": true,
+      "media": true,
+      "phase_traffic": true,
+      "prefill_routes": true,
+      "warm_ranks_and_scores": null,
+      "warm_rank_rows": null
+    },
+    "warm_view": {
+      "ids": true,
+      "state": true,
+      "waves": true,
+      "media": true,
+      "phase_traffic": true,
+      "prefill_routes": true,
+      "warm_ranks_and_scores": true,
+      "warm_rank_rows": 132
+    }
+  }
+}

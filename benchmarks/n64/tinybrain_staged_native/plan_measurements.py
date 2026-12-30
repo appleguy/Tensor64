@@ -11,7 +11,25 @@ def _identity(value):
     return subprocess.check_output(["zhash", "-"], text=True, input=encoded).split()[0]
 
 
-def exported_plan(files):
+KERNEL_REFERENCE_FIELDS = ("router_prices", "router_confidence", "ap_prices", "queue_envelope",
+                           "v_prices", "v_evidence")
+BINDING_TIMED_FIELDS = ("routes", "native", "physical", "service", "attention", "ring", "description")
+
+
+def _reference_contents(document, fields, root):
+    """Bind declared input references by contents, using their reader's base."""
+    out = dict(document)
+    for key in fields:
+        if isinstance(out.get(key), str):
+            val = (root / out[key]).read_text()
+            value = val if key == "router_confidence" else json.loads(val)
+            if key == "router_prices":
+                value.pop("source", None)
+            out[key] = dict(contents=value)
+    return out
+
+
+def exported_plan(files, *, portable=False):
     """Include every input. Only the path to a separately bound symbol map is local."""
     data = {}
     for name, path in files.items():
@@ -22,6 +40,10 @@ def exported_plan(files):
             data[name] = json.loads(text)
             if name == "mixed-issue-plan":
                 data[name].pop("linked", None)
+            if portable and name == "kernel-choices":
+                data[name] = _reference_contents(data[name], KERNEL_REFERENCE_FIELDS, Path(path).parent)
+                # The router source label is reported but is not used for pricing or lowering.
+                data[name].get("basis", {}).get("router", {}).get("prices", {}).pop("source", None)
     return _identity(data)
 
 
@@ -123,13 +145,15 @@ def context(link, options, observed, split_cache):
                 sd_profile=options.get("sd_profile", "ordinary"))
 
 
-def linked_bundle_identity(bundle, *, reference=None):
+def linked_bundle_identity(bundle, *, reference=None, portable=False, binding_roots=None):
     """Return the common context, full plan identity and linked symbol identity."""
-    shared, plan, symbols, _ = _linked_bundle_details(bundle, reference=reference)
+    shared, plan, symbols, _ = _linked_bundle_details(bundle, reference=reference,
+                                                      portable=portable, binding_roots=binding_roots)
     return shared, plan, symbols
 
 
-def _linked_bundle_details(bundle, *, reference=None):
+def _linked_bundle_details(bundle, *, reference=None, portable=False, binding_roots=None,
+                           rebind=False):
     document = json.loads(bundle.read_text())
     if reference is not None and document.get("reference_rom", reference) != reference:
         raise ValueError("measured reference ROM differs from the linked bundle")
@@ -151,10 +175,22 @@ def _linked_bundle_details(bundle, *, reference=None):
     metadata = {key: value for key, value in document.items() if key not in ("inputs", "reference_rom")}
     for key in ("workload", "binding"):
         if key in metadata:
-            metadata[key] = json.loads((bundle.parent / metadata[key]).read_text())
-    shared.update(schedule=exported_plan({key: path for key, path in files.items() if key != "imem-plan"}),
+            source = bundle.parent / metadata[key]
+            metadata[key] = json.loads(source.read_text())
+            if key == "binding" and rebind:
+                # Raw producer observation inputs can change representation. Keep
+                # physical geometry, grants and every emitted plan below.
+                for field in ("routes", "native", "physical", "service", "attention", "ring", "scope"):
+                    metadata[key].pop(field, None)
+            if key == "binding" and portable:
+                roots = binding_roots or {}
+                value = _reference_contents(metadata[key], BINDING_TIMED_FIELDS, roots.get("timed", source.parent))
+                value = _reference_contents(value, ("placement",), roots.get("lane", source.parent))
+                metadata[key] = _reference_contents(value, ("read_only_reservation",), source.parent)
+    shared.update(schedule=exported_plan({key: path for key, path in files.items() if key != "imem-plan"},
+                                         portable=portable),
                   bundle_metadata=_identity(metadata))
-    return shared, exported_plan(files), symbols, binding
+    return shared, exported_plan(files, portable=portable), symbols, binding
 
 
 def select_linked_bundle(table_path, *, objective):
@@ -192,11 +228,11 @@ def select_linked_bundle(table_path, *, objective):
     return bundle, result
 
 
-def _executable(root, row):
+def _executable(root, row, **identity_options):
     """Keep the producer's sizing map distinct from the final SDK map."""
     from whole_run_link import recipe_flags
     bundle = (root / row["bundle"]).resolve()
-    common, plan, symbols, binding = _linked_bundle_details(bundle, reference=row["rom"])
+    common, plan, symbols, binding = _linked_bundle_details(bundle, reference=row["rom"], **identity_options)
     mode = row["guest_mode"]
     if (not common["observed"] or not re.fullmatch("[a-f0-9]{64}", row["rom"])
             or mode not in (None, "q6-down-pair")
@@ -227,7 +263,8 @@ def _run_clocks(arm, rom, hz):
         raise ValueError("unmatched ROM, incomplete handback or missing STOP")
     phases = [p for p in arm["phase_counts"] if p["i"] > 0]
     if ([p["i"] for p in phases] != list(range(1, n+2)) or
-            any(type(p[k]) is not int or p[k] <= 0 for p in phases for k in ("wall","op6"))):
+            any(type(p[k]) is not int or p[k] <= 0 for p in phases for k in ("wall","op6"))
+            or any(p["op6"] > p["wall"] for p in phases)):
         raise ValueError("incomplete phase clocks")
     total, prefill, decode = (summary[k] for k in
                              ("handback_count","prefill_count","warm_total_count"))
@@ -251,14 +288,232 @@ def _check_parity(parity, *, historical_base=False):
         raise ValueError("incompatible warm routes or scores")
 
 
+PORTABLE_SCORE = "whole-run-score-v1"
+PORTABLE_IDENTITY = "contents-v1"
+PRICE_FIELDS = ("kernel_ticks", "sd_ticks", "pi_ticks", "other_ticks")
+
+
+def _recipe_binding(row):
+    # The ordinary build regenerates these inputs locally. Pin their contents,
+    # while allowing the bundle and final map to live at different paths.
+    fields = ("variant", "rom", "plan", "symbols", "final_symbols", "guest_mode",
+              "text_placement", "historical")
+    return {**{key: row[key] for key in fields}, "dense_index": row.get("dense_index")}
+
+
+def _price_partition(price, total):
+    intervals = [price[k] for k in PRICE_FIELDS]
+    if any(type(ticks) is not int or ticks < 0 for ticks in intervals) or sum(intervals) != total:
+        raise ValueError("services differ from through-handback Count")
+
+
+def _compact_price(result):
+    """Keep measured exclusive work, exposed SD/PI and the residual disjoint."""
+    kernel = sd = pi = 0
+    for phase in result["phases"]:
+        ops = phase["operators"]
+        phase_sd, phase_pi = (phase["rail"][k] for k in ("sd", "pi"))
+        for op in ops.values():
+            wall, reader, sd_ticks, pi_ticks = (op[k] for k in ("wall", "reader", "sd", "pi"))
+            if (any(type(t) is not int or t < 0 for t in (wall, reader, sd_ticks, pi_ticks))
+                    or not sd_ticks + pi_ticks <= reader <= wall):
+                raise ValueError("inconsistent nested operator clocks")
+        outside = sum(op["wall"]-op["reader"] for name, op in ops.items() if name != "rest")
+        if (sum(op["wall"] for op in ops.values()) != phase["ticks"]
+                or sum(op["sd"] for op in ops.values()) != phase_sd
+                or sum(op["pi"] for op in ops.values()) != phase_pi
+                or min(outside, phase_sd, phase_pi, phase["ticks"]-outside-phase_sd-phase_pi) < 0):
+            raise ValueError("inconsistent phase attribution")
+        kernel += outside
+        sd += phase_sd
+        pi += phase_pi
+    total = result["ids"]["total"]
+    if sum(phase["ticks"] for phase in result["phases"]) > total:
+        raise ValueError("phases exceed through-handback Count")
+    price = dict(kernel_ticks=kernel, sd_ticks=sd, pi_ticks=pi,
+                 other_ticks=total-kernel-sd-pi, rsp_cycles=None)
+    _price_partition(price, total)
+    return price
+
+
+def compact_score(score, manifest, *, root, binding_roots=None):
+    """Derive a path-independent physical calibration from a matched score and manifest."""
+    hz = score["hz"]
+    if manifest["schema"] != "whole-run-v1" or type(hz) is not int or hz <= 0:
+        raise ValueError("expected a whole-run measurement manifest and Count clock")
+    parity = score["matched_parity"]
+    _check_parity(parity)
+    historical = score.get("historical_parity", {})
+    arms, recipes, action_bindings = {}, {}, {}
+    seen_ids = None
+    context, workload = None, None
+    for row in manifest["programs"]:
+        name = row["arm"]
+        if name in arms or row["historical"] is not (name in historical):
+            raise ValueError("duplicate arm or changed historical evidence")
+        if name in historical:
+            _check_parity(historical[name], historical_base=row["variant"] == manifest["incumbent"])
+        legacy, _ = _executable(root, row)
+        if legacy != manifest["context"]:
+            raise ValueError("source bundle differs from the measured workload")
+        bundle = root / row["bundle"]
+        common, plan, symbols = linked_bundle_identity(bundle, reference=row["rom"], portable=True,
+                                                       binding_roots=binding_roots)
+        common.pop("schedule")
+        if (context is not None and common != context) or symbols != row["symbols"]:
+            raise ValueError("different portable workload or sizing map")
+        context = common
+        document = json.loads(bundle.read_text())
+        workload = document.get("workload_info")
+        choices = document["inputs"].get("kernel-choices")
+        warm_router = json.loads((bundle.parent / choices).read_text()).get("warm_router") if choices else None
+        arm = score["arms"][name]
+        ids, clocks = _run_clocks(arm, row["rom"], hz)
+        if seen_ids is not None and ids != seen_ids:
+            raise ValueError("different generated IDs")
+        seen_ids = ids
+        cap, idle = arm["capture"], arm["idle"]
+        result = cap["result"]
+        if (cap["status"] != "complete" or idle["status"] != "complete"
+                or cap["readback_verified"] is not True or idle["readback_verified"] is not True
+                or cap["serial"] != idle["serial"] or cap["rom_zhash"] != idle["start_zhash"]
+                or cap["start_zhash"] != idle["rom_zhash"] or idle["result"]["idle"] is not True
+                or idle["terminal"] != "SAVE_DMA_COMPLETE,DONE"
+                or not cap["sram_before"] == cap["sram_after"] == idle["sram_before"]
+                       == idle["sram_after"] == idle["expected_sram"]):
+            raise ValueError("unverified independent handback")
+        phases = [dict(i=p["i"], wall=p["ticks"], op6=p["operators"]["activation"]["wall"])
+                  for p in result["phases"]]
+        recorded = {p["i"]: {k:p[k] for k in ("i", "wall", "op6")} for p in arm["phase_counts"]}
+        if recorded != {p["i"]: p for p in phases if p["i"] or 0 in recorded}:
+            raise ValueError("phase clocks differ from the decoded capture")
+        price = _compact_price(result)
+        if "price" in arm and price != arm["price"]:
+            raise ValueError("service partition differs from the decoded capture")
+        fields = ("prefill", "steps", "stop", "total", *(f"t{i}" for i in range(1, clocks["decisions"]+1)))
+        arms[name] = dict(capture=dict(rom_zhash=row["rom"], result=dict(
+            rom_zhash=row["rom"], physical=True, hz=hz, ids={k:result["ids"][k] for k in fields})),
+            summary={k:arm["summary"][k] for k in ("handback_count", "prefill_count", "warm_total_count",
+                                                  "steps", "stop", "idle_verified")},
+            phase_counts=phases, price=price)
+        if "linked" in arm:
+            arms[name]["linked"] = arm["linked"]
+        recipes[name] = dict(_recipe_binding(dict(row, plan=plan)), warm_router=warm_router)
+        action_bindings[name] = _action_binding(bundle, row["rom"], binding_roots)
+    return dict(schema=PORTABLE_SCORE, identity=PORTABLE_IDENTITY, hz=hz, context=context, workload=workload,
+                incumbent=manifest["incumbent"], arms=arms, recipes=recipes, action_bindings=action_bindings,
+                matched_parity=parity, historical_parity={k:historical[k] for k in arms if k in historical})
+
+
+def _action_binding(bundle, reference, binding_roots):
+    common, plan, symbols, _ = _linked_bundle_details(
+        bundle, reference=reference, portable=True, binding_roots=binding_roots, rebind=True)
+    return dict(context=common, plan=plan, symbols=symbols)
+
+
+def rebind_linked_recipe(score, arm, *, bundle, sdk_outcome, guest_mode, text_placement,
+                         dense_index=None, binding_roots=None):
+    """Use physical Count only after the producer has verified the final SDK ROM."""
+    if (score["schema"] != PORTABLE_SCORE or score["identity"] != PORTABLE_IDENTITY
+            or type(score["hz"]) is not int or score["hz"] <= 0):
+        raise ValueError("expected a compact physical score")
+    expected = score["recipes"][arm]
+    built = sdk_outcome["built"]
+    if (sdk_outcome["fallback"] is not False or Path(built["bundle"]).resolve() != bundle.resolve()
+            or (sdk_outcome["linked_rom"], sdk_outcome["final_symbols"]) != (built["rom"], built["symbols"])):
+        raise ValueError("SDK outcome did not verify this bundle")
+    if (built["rom"], built["symbols"], guest_mode, text_placement, dense_index) != (
+            expected["rom"], expected["final_symbols"], expected["guest_mode"],
+            expected["text_placement"], expected["dense_index"]):
+        raise ValueError("SDK recipe differs from physical measurement")
+    action = _action_binding(bundle, built["rom"], binding_roots)
+    if action != score["action_bindings"][arm]:
+        raise ValueError("normalized actions or physical bindings differ from physical measurement")
+    _check_parity(score["matched_parity"])
+    if expected["historical"]:
+        _check_parity(score["historical_parity"][arm], historical_base=expected["variant"] == score["incumbent"])
+    result = score["arms"][arm]
+    ids, clocks = _run_clocks(result, built["rom"], score["hz"])
+    _price_partition(result["price"], clocks["handback_count"])
+    return dict(variant=expected["variant"], ids=ids, clocks=clocks, price=result["price"])
+
+
+def select_rebound_recipe(score, verified):
+    """Rank a complete set of rebind results, or keep an unpriced incumbent."""
+    base = score["incumbent"]
+    expected = {recipe["variant"] for recipe in score["recipes"].values()}
+    clocks = {row["variant"]: row["clocks"] for row in verified}
+    if len(clocks) != len(verified) or clocks.keys() != expected or not verified or any(
+            row["ids"] != verified[0]["ids"] for row in verified):
+        return dict(variant=base, clocks={}, reason="unpriced, retained incumbent")
+    winner = min(clocks, key=lambda variant: (clocks[variant]["handback_count"], variant != base, variant))
+    return dict(variant=winner, clocks=clocks, reason="verified physical through-handback Count")
+
+
+def _rebound_executable(root, row):
+    from whole_run_link import recipe_flags
+
+    bundle = (root / row["bundle"]).resolve()
+    document = json.loads((root / row["sdk_outcome"]).read_text())
+    outcome = document.get("sdk_outcome", document)
+    final = _identity((root / row["final_map"]).read_text())
+    rom = outcome["built"]["rom"]
+    if (final != outcome["built"]["symbols"] or not re.fullmatch("[a-f0-9]{64}", rom)
+            or outcome["fallback"] is not False or Path(outcome["built"]["bundle"]).resolve() != bundle
+            or (outcome["linked_rom"], outcome["final_symbols"]) != (rom, final)):
+        raise ValueError("SDK evidence differs from local final map or bundle")
+    recipe = dict(bundle=str(bundle), measured_reference=rom, final_symbols=final,
+                  guest_mode=row["guest_mode"], text_placement=row["text_placement"])
+    recipe_flags(recipe)
+    return recipe, outcome
+
+
+def _whole_run_rebound(table, root):
+    base = table["incumbent"]
+    programs = {row["variant"]: row for row in table["programs"]}
+    if len(programs) != len(table["programs"]):
+        raise ValueError("duplicate whole-run variant")
+    fallback, _ = _rebound_executable(root, programs[base])
+    builds = {base: fallback}
+    winner, clocks = base, {}
+    try:
+        score = json.loads((root / table["score"]).read_text())
+        if score["incumbent"] != base:
+            raise ValueError("changed measured incumbent")
+        roots = {k: root / v for k, v in table.get("binding_roots", {}).items()}
+        verified = []
+        for variant, row in programs.items():
+            if score["recipes"][row["arm"]]["variant"] != variant:
+                raise ValueError("changed arm identity")
+            builds[variant], outcome = _rebound_executable(root, row)
+            verified.append(rebind_linked_recipe(
+                score, row["arm"], bundle=Path(builds[variant]["bundle"]), sdk_outcome=outcome,
+                guest_mode=row["guest_mode"], text_placement=row["text_placement"],
+                dense_index=row.get("dense_index"), binding_roots=roots))
+        selection = select_rebound_recipe(score, verified)
+        winner, clocks, reason = (selection[k] for k in ("variant", "clocks", "reason"))
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        reason = f"unpriced, retained incumbent: {exc}"
+    chosen = builds[winner]
+    return Path(chosen["bundle"]), dict(
+        schema="whole-run-v1", variant=winner, incumbent=base, objective="answer", reason=reason,
+        timing_scope="reference only", hz=score["hz"] if clocks else None,
+        clocks=clocks, fallback=fallback, **chosen)
+
+
 def _whole_run(table, root):
     """Rank only complete, matched executions. An unpriced set keeps the incumbent."""
+    if table.get("identity") == "actions-v1":
+        return _whole_run_rebound(table, root)
     base = table["incumbent"]
     programs = {row["variant"]: row for row in table["programs"]}
     if len(programs) != len(table["programs"]):
         raise ValueError("duplicate whole-run variant")
     # An invalid incumbent executable cannot be used as a fallback.
-    context, fallback = _executable(root, programs[base])
+    portable_identity = table.get("identity") == PORTABLE_IDENTITY
+    identity_options = (dict(portable=True, binding_roots={k:root/v for k,v in table.get("binding_roots", {}).items()})
+                        if portable_identity else {})
+    context, fallback = _executable(root, programs[base], **identity_options)
     builds = {base: fallback}
     winner, clocks = base, {}
     try:
@@ -266,18 +521,30 @@ def _whole_run(table, root):
         if (context != table["context"] or context["split_cache"] is not False
                 or type(score["hz"]) is not int or score["hz"] <= 0):
             raise ValueError("changed workload or clock")
+        portable = score.get("schema") == PORTABLE_SCORE
+        if portable != portable_identity or (portable and (
+                score["identity"] != PORTABLE_IDENTITY or score["context"] != context
+                or score["incumbent"] != base)):
+            raise ValueError("portable score belongs to a different workload")
         _check_parity(score["matched_parity"])
         trajectory = None
         for name, row in programs.items():
             if name != base:
-                common, builds[name] = _executable(root, row)
+                common, builds[name] = _executable(root, row, **identity_options)
                 if common != context:
                     raise ValueError("different workload")
             if row["historical"] is not (row["arm"] in score.get("historical_parity", {})):
                 raise ValueError("missing or changed historical comparison")
             if row["historical"]:
                 _check_parity(score["historical_parity"][row["arm"]], historical_base=name == base)
-            ids, clocks[name] = _run_clocks(score["arms"][row["arm"]], row["rom"], score["hz"])
+            arm = score["arms"][row["arm"]]
+            if portable:
+                recipe = {k:v for k,v in score["recipes"][row["arm"]].items() if k != "warm_router"}
+                if recipe != _recipe_binding(row):
+                    raise ValueError("portable score belongs to a different linked recipe")
+            ids, clocks[name] = _run_clocks(arm, row["rom"], score["hz"])
+            if portable:
+                _price_partition(arm["price"], clocks[name]["handback_count"])
             if trajectory is not None and ids != trajectory:
                 raise ValueError("different generated IDs")
             trajectory = ids
@@ -291,7 +558,7 @@ def _whole_run(table, root):
         reason = f"unpriced, retained incumbent: {exc}"
     chosen = builds[winner]
     return Path(chosen["bundle"]), dict(
-        schema="whole-run-v1", variant=winner, objective="answer", reason=reason,
+        schema="whole-run-v1", variant=winner, incumbent=base, objective="answer", reason=reason,
         timing_scope="reference only", hz=score["hz"] if clocks else None,
         clocks=clocks, fallback=fallback, **chosen)
 
@@ -367,3 +634,18 @@ def solve(producer, *, table, context, options, out, **kwargs):
 
 
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1
+
+
+if __name__ == "__main__":
+    from argparse import ArgumentParser
+
+    parser = ArgumentParser(description="Compact an exact physical whole-run score for the ordinary builder.")
+    parser.add_argument("score", type=Path)
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("--timed", type=Path)
+    parser.add_argument("--lane", type=Path)
+    args = parser.parse_args()
+    roots = {k:v for k,v in (("timed", args.timed), ("lane", args.lane)) if v is not None}
+    print(json.dumps(compact_score(json.loads(args.score.read_text()),
+                                   json.loads(args.manifest.read_text()), root=args.manifest.parent,
+                                   binding_roots=roots), indent=2))
