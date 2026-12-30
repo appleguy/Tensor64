@@ -482,6 +482,64 @@ def _queue_witness(lines, active, t5=None, t4=None, value=None):
     return lines, queue
 
 
+ROUTER_PREFILL = {
+    "tinybrain-router-prefill-control": ("f7a672acb55ef4ab92b1726bad2b28b7e2ef7fc9552c10668bf43f143c2f6baf", 0),
+    "tinybrain-router-prefill-active": ("7fca3d1d2da3649712343e60a653bda3db4ba95cae69c6626461e60b47a14731", 1),
+}
+
+
+def _router_rows(lines, mode):
+    # Twelve ordered layer pairs follow all XPI rows. A nibble per position
+    # distinguishes CPU-only (0), rejected candidate (1), and certified (2).
+    i = next((i for i, s in enumerate(lines) if s.startswith("TBDS,IDS,")), -1)
+    if i < 25 or not lines[i-25].startswith("TBDS,XPI,"):
+        raise ValueError("missing router prefill rows")
+    result = []
+    for layer in range(12):
+        pos = i-24+2*layer
+        row = _parse(lines[pos], "RT", "l mode n pack cert rsp rescore cpu accept reject full loads load_ticks close")
+        n = 1 if layer == 11 else 23
+        match = re.fullmatch(f"TBDS,RID,l={layer},ids=([0-9a-f]+)", lines[pos+1])
+        if (not match or len(match[1]) != 6*n or
+                (row["l"],row["mode"],row["n"]) != (layer,mode,n)):
+            raise ValueError("router prefill layer or row count")
+        words = [int(match[1][j:j+6],16) for j in range(0,6*n,6)]
+        outcomes = [word >> 20 for word in words]
+        ids = [[(word >> shift) & 31 for shift in (15,10,5,0)] for word in words]
+        if (any(max(r)>=24 or len(set(r))!=4 for r in ids) or max(outcomes)>2 or
+                row["accept"]!=outcomes.count(2) or row["reject"]!=outcomes.count(1) or
+                row["full"]!=n-row["accept"] or bool(row["full"])!=bool(row["cpu"])):
+            raise ValueError("invalid router ranks or fallback counts")
+        rescored = row["accept"]+row["reject"]
+        if (row["loads"]!=int(bool(rescored)) or bool(rescored)!=bool(row["load_ticks"]) or
+                bool(row["rescore"])!=bool(rescored) or row["load_ticks"]>row["rsp"] or
+                (row["rsp"] and not row["cert"]) or (row["cert"] and not row["pack"]) or
+                bool(row["close"])!=bool(row["rsp"]) or
+                ((not mode or n==1) and row["pack"])):
+            raise ValueError("unexpected router activation or nested cost")
+        result.append(dict(row, ids=ids, outcomes=outcomes))
+    del lines[i-24:i]
+    return result
+
+
+def _check_router(result, rows):
+    waves = [w for w in result["waves"] if w["phase"]==1]
+    for w, r in zip(waves, rows, strict=True):
+        fanout = [0]*24
+        for ranks in r["ids"]:
+            for e in ranks:
+                fanout[e] += 1
+        if w["layer"]!=r["l"] or w["fanout"]!=fanout:
+            raise ValueError("router IDs disagree with prefill expert demand")
+    router = result["phases"][1]["operators"]["router"]
+    # load_ticks is nested inside rsp. The CPU and rescore brackets both
+    # apply on a certificate rejection, at different times.
+    elapsed = sum(r[key] for r in rows for key in ("pack","cert","rsp","rescore","cpu","close"))
+    if elapsed > router["wall"]-router["reader"]:
+        raise ValueError("router costs exceed non-reader time")
+    result["router_prefill"] = rows
+
+
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
     if fixture in Q6D_TILES or any(pin == rom_zhash for pin, _ in Q6D_TILES.values()):
@@ -530,7 +588,14 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     value = [] if value_mode is not None else None
     t4 = [] if fixture in Q6D_T4 else None
     t5 = [] if fixture in Q6D_T5 else None
-    if fixture in Q6D_FULL_QUEUE or any(pin == rom_zhash for pin, _ in Q6D_FULL_QUEUE.values()):
+    router = None
+    if fixture in ROUTER_PREFILL or any(pin == rom_zhash for pin, _ in ROUTER_PREFILL.values()):
+        if fixture not in ROUTER_PREFILL or ROUTER_PREFILL[fixture][0] != rom_zhash:
+            raise ValueError("router fixture and linked ROM disagree")
+        lines, queue = _queue_witness(lines, 4)
+        router = _router_rows(lines, ROUTER_PREFILL[fixture][1])
+        early_pi, offset = True, 0x700
+    elif fixture in Q6D_FULL_QUEUE or any(pin == rom_zhash for pin, _ in Q6D_FULL_QUEUE.values()):
         if fixture not in Q6D_FULL_QUEUE or Q6D_FULL_QUEUE[fixture][0] != rom_zhash:
             raise ValueError("whole expert queue and linked ROM disagree")
         lines, queue = _queue_witness(lines, Q6D_FULL_QUEUE[fixture][1], t5, t4, value)
@@ -594,7 +659,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         return _join(rows, 17, lambda raw: _split(
             raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
             attention_handoffs=attention_handoffs, prompt=prompt,
-            q6_down=fixture == Q6D_FIXTURE or fixture in Q6D_FULL_QUEUE or fixture in Q6D_SHIFT),
+            q6_down=router is not None or fixture == Q6D_FIXTURE or fixture in Q6D_FULL_QUEUE or fixture in Q6D_SHIFT),
                      (692, dense_early), dict.fromkeys(range(12), (28, expert_early)))
 
     result = _sd_exposure(lines, decode) if fixture == SDWAIT_FIXTURE else decode(lines)
@@ -604,6 +669,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         result["t4"] = _t4_witness(t4, Q6D_T4[fixture][1])
     if t5 is not None:
         result["t5"] = _t5_witness(t5, Q6D_T5[fixture][1], result)
+    if router is not None:
+        _check_router(result, router)
     if queue is not None:
         result["queue"] = queue
     return result
