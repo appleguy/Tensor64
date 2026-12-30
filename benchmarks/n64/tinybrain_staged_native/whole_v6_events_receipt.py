@@ -21,7 +21,12 @@ EVENT_ROM = "fe76a4f1fda62d92f74e544ba8ea1f36f5babed7a19fcc574b62609d24ce1c7f"
 CAP = 131072
 Q6D_EVENTS = "tinybrain-joint-whole-v6-q6d-events"
 Q6D_CONTROL_EVENTS = "tinybrain-joint-whole-v6-q6d-control-events"
+Q4W_QUEUE_EVENTS = {
+    "tinybrain-joint-whole-v6-q4wqueue4-events": ("633b6ea21313ea94640f9bb4e03bbb0a38e34977ad1dac2abe48031945a685a3", 4),
+    "tinybrain-joint-whole-v6-q4wqueue8-events": ("b02e07a3868ea28640236ad79ebb7e62708be5ac5d9310f900959b4c39f7a81d", 8),
+}
 QUEUE_EVENTS = {
+    **Q4W_QUEUE_EVENTS,
     "tinybrain-joint-whole-v6-q6dqueue4-events": ("a4f06dce072e2944c9cb3dfdab860d8f64603e846f39df1d886bd27c4625898d", 4),
     "tinybrain-joint-whole-v6-q6dqueue8-events": ("94165e19abb9730bbcbe702ab6da9638b51080e0262143fbc7ffdda9a83bb09a", 8),
 }
@@ -266,7 +271,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=EVENT_FIXTURE):
         result = decode_dense_backing(
             raw, physical=physical, rom_zhash=rom_zhash, placement_pin=PARTIAL_PLACEMENT,
             offset=0x480, early_pi=(26,)*12, suffix_early=(11,)*12,
-            expert_prefix=dict.fromkeys(range(12), (16, 15)), q6_down=True,
+            expert_prefix=dict.fromkeys(range(12), (16, 15)), q6_down=fixture not in Q4W_QUEUE_EVENTS,
         )
         result["queue"] = queue
     else:
