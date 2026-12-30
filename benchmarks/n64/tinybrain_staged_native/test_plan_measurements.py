@@ -156,6 +156,17 @@ class WholeRun(unittest.TestCase):
         self.assertEqual(identity([first, second], 1), identity([second], 0))
         self.assertNotEqual(identity([first, second], 1), identity([first, second], 0))
 
+    def test_action_identity_ignores_only_imem_map_locator(self):
+        def identity(link, visits, rebind):
+            imem = dict(linked=link, visits=visits)
+            with (patch.object(Path, "read_text", return_value=json.dumps(imem)),
+                  patch.object(m, "_identity", side_effect=lambda value: value)):
+                return m.exported_plan({"imem-plan": Path("imem.json")}, rebind=rebind)
+
+        self.assertEqual(identity("old.nm", [1], True), identity("new.nm", [1], True))
+        self.assertNotEqual(identity("old.nm", [1], True), identity("new.nm", [2], True))
+        self.assertNotEqual(identity("old.nm", [1], False), identity("new.nm", [1], False))
+
 
 class Ranking(unittest.TestCase):
     def setUp(self):

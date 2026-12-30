@@ -48,6 +48,10 @@ def exported_plan(files, *, portable=False, rebind=False):
             data[name] = json.loads(text)
             if name == "mixed-issue-plan":
                 data[name].pop("linked", None)
+            if rebind and name == "imem-plan":
+                # The actual sizing map comes from mixed-issue-plan.linked.
+                # Its identity and IMEM backing/visits are checked separately.
+                data[name].pop("linked", None)
             if rebind and name == "token-waves":
                 selected = _selected_dense(data[name])
                 data[name]["audit"] = {k: selected[k] for k in ("windows", "issues", "early", "program")}
