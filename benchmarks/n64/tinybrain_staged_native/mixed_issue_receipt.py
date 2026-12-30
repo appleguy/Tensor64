@@ -61,7 +61,7 @@ def _tile_cache(exp):
             (1, 156 + gu, d4, d6 - 1, 24, 0, 0)]
 
 
-def _cache(p, landings=2):
+def _cache(p, landings=2, *, transition=False):
     """Count previous occupants. Scratch invalidates only the primary history."""
     i = p["i"]
     if not i:
@@ -69,12 +69,15 @@ def _cache(p, landings=2):
     exp = p["resident_expert"]
     if i == 1 and "layers" in exp:
         return _tile_cache(exp)
-    if landings == 1:
+    if landings == 1 or transition:
         # Native scratch clears the previous shape after each layer's O and
-        # last down, and before the first projection. No secondary carry.
+        # last down, and before the first projection. In the probe, B first
+        # receives a full head band on decode 1 and carries it across decodes.
+        second = transition and i > 1
         primary = (25, 16*p["mix"]["batches"]+336-12,
-                   p["projection"]["d4"]-6, p["projection"]["d6"]-6, 48, 307, 0)
-        return [primary, (0,)*7]
+                   p["projection"]["d4"]-6, p["projection"]["d6"]-6, 48, 307-int(second), 0)
+        secondary = (int(second and i == 2), 0, 0, 0, 0, int(second and i > 2), 0)
+        return [primary, secondary]
     # Cold fills stay on primary. All bypass and warm hits alternate.
     halves = [0, 0]
     for layer, (used, fill) in enumerate(zip(exp["used"], exp["fill"])):
@@ -99,9 +102,12 @@ def _cache(p, landings=2):
     return [primary, secondary]
 
 
-def _traffic(p, landings=2):
+def _traffic(p, landings=2, *, transition=False):
     secondary = size = 0
-    if p["i"] and landings == 2:
+    if transition:
+        if p["i"] > 1:
+            secondary, size = 1, 65536
+    elif p["i"] and landings == 2:
         e = p["resident_expert"]
         secondary = (e["hits"]+e["bypass"])//2
         size = (e["hit_bytes"]+e["bypass_bytes"])//2
@@ -179,11 +185,11 @@ def _program(waves, prefill, *, prompt=23, q6_down=False, tiles=()):
     return counts, drains, f"{digest:08x}"
 
 
-def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False, tiles=()):
+def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False, tiles=(), transition=False):
     phases = result["phases"]
     for p in phases:
         p["dcache"] = []
-        for slot, (calls, size) in enumerate(_traffic(p, landings)):
+        for slot, (calls, size) in enumerate(_traffic(p, landings, transition=transition)):
             b = _read(rows, "DCACHE")
             if ((b["i"], b["slot"], b["calls"], b["bytes"]) != (p["i"], slot, calls, size)
                     or (not calls and b["ticks"]) or (slot == 2 and b["indexed"])):
@@ -193,7 +199,7 @@ def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False, tiles=(
             raise ValueError("DCACHE phase clocks")
     for p in phases:
         p["scale"] = []
-        for slot, counts in enumerate(_cache(p, landings)):
+        for slot, counts in enumerate(_cache(p, landings, transition=transition)):
             s = _read(rows, "SCALE")
             b = p["dcache"][slot]
             planned = 0
@@ -231,7 +237,7 @@ def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False, tiles=(
                    if layer in HALF)
         q4 = sum(down)-half
         total = 16*gate + 12*(q4+half)
-        alternate = total//2 if landings == 2 else 0
+        alternate = total//2 if landings == 2 and not transition else 0
         expected = (p["i"], total, 15*gate+11*(q4+half) if active else 0, total, total, total,
                     total-alternate, alternate, exp["hit_bytes"], 16*gate, 12*q4, 12*half)
         if tuple(x.values()) != expected:

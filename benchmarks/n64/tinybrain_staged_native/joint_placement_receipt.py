@@ -108,9 +108,9 @@ def _placed_slots(rows, tag, pin, exchange, prompt, tiles):
 
 
 def validate_placed(lines, *, physical, tag, build, pin=PLACE_PIN, exchange=(), prompt=23, listed=False,
-                    head_grants=2, tiles=(), head_early=True):
+                    head_grants=2, tiles=(), head_early=True, transition=False):
     return validate_joint(lines, physical=physical, head_grants=head_grants, tag=tag, build=build, listed=listed,
-                          head_early=head_early,
+                          head_early=head_early, transition=transition,
                           decode_slots=lambda rows: _placed_slots(rows, tag, pin, exchange, prompt, tiles))
 
 

@@ -146,6 +146,8 @@ def options(parser):
     parser.add_argument("--controller-costs", action="store_true")
     parser.add_argument("--sd-exposure", action="store_true")
     parser.add_argument("--observe", action="store_true")
+    parser.add_argument("--observe-transition", action="store_true",
+                        help="calibrate first warm live bypass pair and first resident head pair")
     parser.add_argument("--op6-observe", action="store_true",
                         default=os.environ.get("T64_OP6_OBSERVE") == "1",
                         help="observe b18 layer-zero activation and first down transfer")
@@ -267,6 +269,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                         help="emit cache actions for verified split reader transfers")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.observe_transition and not args.observe_ranks:
+        parser.error("transition observation requires live rank collection")
     if args.observe_ranks and (not args.workload or not args.observe or
                                args.route_cpu != "paired" or args.router_prefill):
         parser.error("rank observation needs an ordinary paired CPU workload")
@@ -813,6 +817,9 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                 parser.error("ordinary rank observation requires one Q6D prompt tile")
             import joint_observe_ranks
             source_passes += (partial(joint_observe_ranks.apply, workload=workload),)
+            if args.observe_transition:
+                import joint_transition
+                source_passes += (joint_transition.apply,)
         if tile_observer is not None:
             if not (args.tile_cut_word and args.observe and args.planned_split_cache and
                     args.workload and target == "tinybrain_joint_whole_v6_q6d"):

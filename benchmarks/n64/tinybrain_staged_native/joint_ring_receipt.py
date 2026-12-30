@@ -47,7 +47,7 @@ def validate_pi(lines, *, physical=True, active=True):
 
 def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=False,
               landings=2, attention_handoffs=(), prompt=23, tiles=(), placement_pin=None,
-              suffix_early=None, dense_early=True):
+              suffix_early=None, dense_early=True, transition=False):
     if isinstance(lines,str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -57,8 +57,9 @@ def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=F
     end = len(rows)-3
     if not 2 < start < end or not rows[start-1].startswith(tag+",ATPI,"):
         raise ValueError(f"{tag} needs RING after ATPI")
-    result = validate_attention(rows[2:start]+rows[end:], physical=physical, active=dense_early,
-                                head_early=dense_early,
+    result = validate_attention(rows[2:start]+rows[end:], physical=physical,
+                                active=dense_early and not transition,
+                                head_early=dense_early, transition=transition,
                                 tag=tag, build=tag.lower()+"29", listed=True, landings=landings,
                                 attention_handoffs=attention_handoffs, prompt=prompt, tiles=tiles,
                                 placement_pin=placement_pin)
@@ -82,7 +83,11 @@ def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=F
         groups = sum(((used & ~pin) | (fill & prefix)).bit_count()
                      for used, pin, fill, prefix in
                      zip(exp["used"], exp["pin"], exp["fill"], prefixes, strict=True))
+        # The probe posts only the second SD packet of each bypass group
+        # early. Every PI in the group still consumes the primary landing.
         ahead = n-groups if rolling else 0
+        if transition:
+            ahead = groups
         wraps = sum((k-1)//64 for k in lengths)
         values = tuple(map(int,m.groups()))
         if (n != exp["bypass"] or values[:10] !=
@@ -100,7 +105,7 @@ def _validate(lines, physical, tag, aux, rolling, early_pi=None, *, continuous=F
             raise ValueError(f"{tag} phase {p['i']} LIST accounting mismatch")
         p["ring"] = dict(zip(FIELDS,values),session_lengths=lengths)
         if early_pi is not None:
-            _check_pi(tag,p,rows[j+1],early_pi,landings,suffix_early=suffix_early)
+            _check_pi(tag,p,rows[j+1],early_pi,1 if transition else landings,suffix_early=suffix_early)
     return result
 
 

@@ -835,14 +835,81 @@ FIRST_COLLECTION = "tinybrain-joint-whole-v6-q6d-b42"
 FIRST_ROM = "eda144b502730682d98327b18946cdf6e5711b0013ba302f72fb5ff7eb63e90a"
 
 
-def _first_collection(lines, physical, rom_zhash):
+TRANSITION_FIXTURE = FIRST_COLLECTION + "-probe"
+TRANSITION_ROM = "94adf6f678ad1a39586b883881d46f448040462e7381248472e4f6fee8507f03"
+CAL_FIELDS = ("i kind l e j slot src epoch lba sd pi valid seq admit tail wait seen head "
+              "ready issue status poll busy idle ack restore enter fold")
+
+
+def _transition_records(lines):
+    offsets = [i for i, line in enumerate(lines) if line.startswith(("TBDS,CALCLK,", "TBDS,CAL,"))]
+    ids = next((i for i, line in enumerate(lines) if line.startswith("TBDS,IDS,")), -1)
+    if not offsets or offsets != list(range(offsets[0], ids)):
+        raise ValueError("missing or misplaced transition readings")
+    clock = _parse(lines[offsets[0]], "CALCLK", "hz pairs cost")
+    if clock["hz"] != 46875000 or clock["pairs"] != 32 or clock["cost"] >= 2**32:
+        raise ValueError("invalid transition clock calibration")
+    rows = [_parse(lines[k], "CAL", CAL_FIELDS) for k in offsets[1:]]
+    return lines[:offsets[0]] + lines[ids:], dict(clock=clock, rows=rows)
+
+
+def _check_transition(result, probe):
+    rows = probe["rows"]
+    waves = [w for w in result["waves"] if w["phase"] == 2 and w["bypass"]]
+    kinds = ([0] if waves else []) + ([1] if len(result["phases"]) > 2 else [])
+    if [(r["i"],r["kind"],r["j"]) for r in rows] != [(2,k,j) for k in kinds for j in (0,1)]:
+        raise ValueError("transition readings disagree with live phase coverage")
+    if not rows:
+        return
+    ticks = result["phases"][2]["ticks"]
+    for r in rows:
+        j = r["j"]
+        if (max(r.values()) >= 2**32 or r["busy"] > 1 or r["status"] & 5 != 1
+                or r["epoch"] != rows[0]["epoch"]):
+            raise ValueError("invalid transition status")
+        stamps = [r[k] for k in "issue poll idle ack restore enter fold".split()]
+        if not r["kind"]:
+            # A layer has at most three pinned slots for four routed experts.
+            # Layer zero therefore always begins the warm bypass observations.
+            if (r["l"] != waves[0]["layer"] or r["l"] != 0 or r["e"] >= 24 or
+                    r["e"] != (waves[0]["bypass"] & -waves[0]["bypass"]).bit_length()-1 or
+                    r["lba"] != (16194584, 16205486)[j] + r["e"]*448 or
+                    r["src"] != 0x12000800 + j*0x8000 or r["slot"] or
+                    (r["sd"], r["pi"], r["valid"]) != (28672,28672,28416) or
+                    r["seq"] != rows[0]["seq"]+j or r["head"] > rows[0]["seq"]+2):
+                raise ValueError("invalid bypass transition identity")
+            stamps = [r[k] for k in "admit tail wait seen ready".split()] + stamps
+        elif (r["slot"] != j or r["lba"] != 16137953 + j*128 or
+              r["src"] != 0x10800800 + j*65536 or (r["pi"],r["valid"]) != (65536,65520) or
+              any(r[k] for k in "l e sd seq admit tail wait seen head ready".split())):
+            raise ValueError("invalid resident transition identity")
+        if min(stamps) <= 0 or stamps != sorted(stamps) or stamps[-1] > ticks:
+            raise ValueError("incomplete or unordered transition")
+    for a,b in zip(rows[::2], rows[1::2], strict=True):
+        if not a["kind"]:
+            if not (a["tail"] <= b["admit"] <= b["tail"] <= a["wait"] and
+                    a["fold"] <= b["wait"] and a["head"] <= b["head"]):
+                raise ValueError("invalid bypass descriptor order or early landing reuse")
+        elif not a["restore"] <= b["issue"] <= a["enter"] <= a["fold"] <= b["poll"]:
+            raise ValueError("second head PI does not bracket first consumer")
+    if waves and rows[1]["fold"] > rows[2]["issue"]:
+        raise ValueError("head issued before bypass folded")
+
+
+def _first_collection(lines, physical, rom_zhash, *, transition=False):
     lines, queue = _queue_witness(lines, 4, serial=True)
+    if transition:
+        lines, probe = _transition_records(lines)
     lines, views = _native_views(lines, 0, b42=True)
     ranks = _router_rows(lines, 0, (24,))
     split = _split_decoder()
     result = _join(lines, 17, lambda raw: split(
         raw, physical, rom_zhash, early_pi=False, offset=0x700, prompt=24,
-        q6_down=True, dense_early=False, serial=True), (0, 0), {})
+        q6_down=True, dense_early=False, serial=not transition,
+        transition=transition), (0, 0), {})
+    if transition:
+        _check_transition(result, probe)
+        result["transition"] = probe
     _check_router(result, ranks)
     warm = [w for w in result["waves"] if w["phase"] >= 2]
     for w, row in zip(warm, views, strict=True):
@@ -850,9 +917,9 @@ def _first_collection(lines, physical, rom_zhash):
                 w["fanout"] != [int(e in row["ids"]) for e in range(24)]):
             raise ValueError("warm ranks disagree with actual demand")
     # The four-page table rotates only on bypass. Every cold retained
-    # transfer is compound. One outstanding descriptor is the maximum.
+    # transfer is compound. Only the probe issues a second descriptor.
     used = any(p["ring"]["posted"] for p in result["phases"][1:])
-    if queue != dict(active=4, mask=15 if used else 0, peak=int(used)):
+    if queue != dict(active=4, mask=15 if used else 0, peak=(1+int(transition))*int(used)):
         raise ValueError("unexpected serial rolling depth or page use")
     result.update(queue=queue, router_view=views)
     return result
@@ -860,6 +927,10 @@ def _first_collection(lines, physical, rom_zhash):
 
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
+    if fixture == TRANSITION_FIXTURE or rom_zhash == TRANSITION_ROM:
+        if fixture != TRANSITION_FIXTURE or rom_zhash != TRANSITION_ROM:
+            raise ValueError("transition fixture and linked ROM disagree")
+        return _first_collection(lines, physical, rom_zhash, transition=True)
     if fixture == FIRST_COLLECTION or rom_zhash == FIRST_ROM:
         if fixture != FIRST_COLLECTION or rom_zhash != FIRST_ROM:
             raise ValueError("first collection fixture and linked ROM disagree")

@@ -42,7 +42,8 @@ def _handoff_count(edges, active, landings):
 
 
 def validate_attention(lines, *, physical, active, tag, build, listed=False, landings=2,
-                       attention_handoffs=(), prompt=23, tiles=(), placement_pin=None, head_early=True):
+                       attention_handoffs=(), prompt=23, tiles=(), placement_pin=None, head_early=True,
+                       transition=False):
     """Validate the registered guarded placement and attention schedule."""
     handoffs = _handoff_count(attention_handoffs, active, landings)
     if isinstance(lines, str):
@@ -56,7 +57,7 @@ def validate_attention(lines, *, physical, active, tag, build, listed=False, lan
     result = validate_placed(rows[:first]+rows[end:], physical=physical, tag=tag, build=build,
                              pin=PLACE_PIN if placement_pin is None else placement_pin,
                              exchange=(), prompt=prompt, tiles=tiles, listed=listed,
-                             head_grants=landings, head_early=head_early)
+                             head_grants=landings, head_early=head_early, transition=transition)
     phases = result["phases"][1:]
     if end-first != len(phases):
         raise ValueError(f"{tag} missing or extra ATPI phase")
@@ -75,7 +76,7 @@ def validate_attention(lines, *, physical, active, tag, build, listed=False, lan
         # The next tile hits 11 complete layers plus those two matrices.
         tiled = i == 1 and bool(tiles)
         matrices = 48 if i > 1 else 46 if tiled else 0
-        alternate = hits//2 if landings == 2 else 0
+        alternate = hits//2 if landings == 2 and not transition else 0
         overlap = hits-matrices if active and landings == 2 else 0
         if i > 1:
             overlap += handoffs
