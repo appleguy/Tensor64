@@ -59,6 +59,8 @@ IMAGES = {
     "tinybrain-joint-whole-v6-token-vo-b10": (753664, "738fe3ee97bb44dbee74462a5175639504b16a13725923adfe83ac42254505f8"),
     "tinybrain-joint-whole-v6-token-vo-b10-off": (753664, "9c6a9c32e20afb9049c075fa3f05de594f8e1ad5006c53b4d731c61bd6718ebd"),
     "tinybrain-joint-whole-v6-token-vo-off": (753664, "c9d0674e1b3dae0124ae38206a1739cddc8f13d96059e9c6df6bef8e302cf37c"),
+    "tinybrain-joint-whole-v6-token-sdctl": (737280, "b970218e1254c4303248e5c0569c35dd65b2cd45ea29badda77d426d62e0c133"),
+    "tinybrain-joint-whole-v6-token-sdplan": (737280, "729ab280e69ebd6f55c76927b3b80821dada9a5aa31e5d9e15ea565a23a7a654"),
     "tinybrain-joint-whole-v6-q6sched": (737280, "4f9d10be36c4a930b83d917f55ec53b3b829efd560e843691f2223e3fe9a430a"),
     "tinybrain-joint-whole-v6-bank2": (737280, "8b5fe5de6f1dfa39b0761e4d6e64492a6e5a4a0543c436f61795439a7970475e"),
     "tinybrain-joint-whole-v6-bank3": (737280, "a616d5e8caa8aabd4efb69bd4b2ce3440d3ce8254629a163364178519e4bf048"),
