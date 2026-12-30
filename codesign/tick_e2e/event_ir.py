@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Mapping
 
 from .inventory import Quantity
@@ -109,6 +110,117 @@ class Lease:
     release: str
 
 
+@lru_cache(maxsize=16)
+def _validate_lifetimes(topology, lifetimes):
+    """Validate the immutable subset independent of per-event pricing."""
+    by_id = {event_id: deps for event_id, deps, _, _ in topology}
+    if len(by_id) != len(topology):
+        raise ValueError('duplicate event id')
+    indegree = {}
+    children = defaultdict(list)
+    for event_id, deps, _, _ in topology:
+        indegree[event_id] = len(deps)
+        for dep in deps:
+            if dep not in by_id:
+                raise ValueError(f'missing prerequisite: {dep}')
+            children[dep].append(event_id)
+    ready = deque(k for k, n in indegree.items() if n == 0)
+    rank = {}
+    while ready:
+        key = ready.popleft()
+        rank[key] = len(rank)
+        for child in children[key]:
+            indegree[child] -= 1
+            if indegree[child] == 0:
+                ready.append(child)
+    if len(rank) != len(topology):
+        raise ValueError('dependency cycle')
+
+    # Bound the temporary quadratic bitset storage. Large graphs keep the
+    # original rank-pruned walks. Unleased graphs need no reachability table.
+    ancestors = {}
+    if lifetimes and len(rank) <= 8192:
+        for node, position in rank.items():
+            mask = 1 << position
+            for dependency in by_id[node]:
+                mask |= ancestors[dependency]
+            ancestors[node] = mask
+
+    def precedes(before, after):
+        if ancestors:
+            return bool(ancestors[after] & (1 << rank[before]))
+        todo = [after]; seen = set()
+        while todo:
+            current = todo.pop()
+            if current == before:
+                return True
+            if current not in seen and rank[current] >= rank[before]:
+                seen.add(current)
+                todo.extend(by_id[current])
+        return False
+    regions = defaultdict(list)
+    lease_ids = {}
+    for region, generation, acquire, release in lifetimes:
+        lease = Lease(region, generation, acquire, release)
+        if lease.acquire not in by_id or lease.release not in by_id:
+            raise ValueError('invalid lease')
+        if not precedes(lease.acquire, lease.release):
+            raise ValueError('lease release does not follow acquisition')
+        key = f'{lease.region}@{lease.generation}'
+        if key in lease_ids:
+            raise ValueError('duplicate lease identity')
+        lease_ids[key] = lease
+        regions[lease.region].append(lease)
+    for leases in regions.values():
+        leases.sort(key=lambda x: x.generation)
+        if len({x.generation for x in leases}) != len(leases):
+            raise ValueError('duplicate lease generation')
+        for earlier, later in zip(leases, leases[1:]):
+            if not precedes(earlier.release, later.acquire):
+                raise ValueError('region reused before prior release')
+
+    accesses = defaultdict(list)
+    for event_id, _, reads, writes in topology:
+        for key in set(reads + writes):
+            if key not in lease_ids:
+                raise ValueError(f'access to unknown lease: {key}')
+            accesses[key].append(event_id)
+    # Check all accesses in a generation against its acquisition and
+    # final-consumer fence, without inferring safety from declaration order.
+    for key, lease in lease_ids.items():
+        if not accesses[key]:
+            continue
+        # Fine-grained scratch leases typically have only one or two
+        # readers; walking the entire remaining token for each such lease
+        # is quadratic in tile count. Use short predecessor walks instead.
+        if ancestors or len(accesses[key]) <= 4:
+            if any(not precedes(lease.acquire, node) or not precedes(node, lease.release)
+                   for node in accesses[key]):
+                raise ValueError(f'access outside lease lifetime: {key}')
+            continue
+        # Stop as soon as all actual accesses are reached. Topological
+        # ranks also exclude nodes beyond the last target in each walk;
+        # this preserves reachability while avoiding repeated full-token
+        # traversals for many expanded scratch and resident leases.
+        targets = set(accesses[key])
+        after = set(); pending = [lease.acquire]; remaining = set(targets)
+        max_rank = max(rank[node] for node in targets)
+        while pending and remaining:
+            node = pending.pop()
+            if node not in after and rank[node] <= max_rank:
+                after.add(node); remaining.discard(node); pending.extend(children[node])
+        if remaining:
+            raise ValueError(f'access outside lease lifetime: {key}')
+        before = set(); pending = [lease.release]; remaining = set(targets)
+        min_rank = min(rank[node] for node in targets)
+        while pending and remaining:
+            node = pending.pop()
+            if node not in before and rank[node] >= min_rank:
+                before.add(node); remaining.discard(node); pending.extend(by_id[node])
+        if remaining:
+            raise ValueError(f'access outside lease lifetime: {key}')
+
+
 @dataclass(frozen=True)
 class Graph:
     events: tuple[Event, ...]
@@ -124,10 +236,6 @@ class Graph:
                 or any(not isinstance(e, Event) for e in self.events)
                 or any(not isinstance(lease, Lease) for lease in self.leases)):
             raise ValueError('graph must contain immutable event and lease tuples')
-        by_id = {e.id: e for e in self.events}
-        if len(by_id) != len(self.events):
-            raise ValueError('duplicate event id')
-        indegree = {}; children = defaultdict(list)
         for event in self.events:
             if any(not isinstance(x, str) or not x.strip() for x in
                    (event.id, event.operation, event.source)):
@@ -168,93 +276,14 @@ class Graph:
                 raise ValueError('duplicate resource')
             if event.resources and not event.service_ref:
                 raise ValueError('resource work requires service reference')
-            indegree[event.id] = len(event.prerequisites)
-            for dep in event.prerequisites:
-                if dep not in by_id:
-                    raise ValueError(f'missing prerequisite: {dep}')
-                children[dep].append(event.id)
-        ready = deque(k for k, n in indegree.items() if n == 0)
-        visited = 0; rank = {}
-        while ready:
-            key = ready.popleft(); rank[key] = visited; visited += 1
-            for child in children[key]:
-                indegree[child] -= 1
-                if indegree[child] == 0:
-                    ready.append(child)
-        if visited != len(self.events):
-            raise ValueError('dependency cycle')
-        def precedes(before, after):
-            todo = [after]; seen = set()
-            while todo:
-                current = todo.pop()
-                if current == before:
-                    return True
-                if current not in seen and rank[current] >= rank[before]:
-                    seen.add(current)
-                    todo.extend(by_id[current].prerequisites)
-            return False
-        regions = defaultdict(list)
-        lease_ids = {}
         for lease in self.leases:
-            if (any(not isinstance(x, str) or not x.strip() for x in (lease.region, lease.acquire, lease.release))
-                    or type(lease.generation) is not int or lease.generation < 0
-                    or lease.acquire not in by_id or lease.release not in by_id):
+            if (any(not isinstance(x, str) or not x.strip()
+                    for x in (lease.region, lease.acquire, lease.release))
+                    or type(lease.generation) is not int or lease.generation < 0):
                 raise ValueError('invalid lease')
-            if not precedes(lease.acquire, lease.release):
-                raise ValueError('lease release does not follow acquisition')
-            key = f'{lease.region}@{lease.generation}'
-            if key in lease_ids:
-                raise ValueError('duplicate lease identity')
-            lease_ids[key] = lease
-            regions[lease.region].append(lease)
-        for leases in regions.values():
-            leases.sort(key=lambda x: x.generation)
-            if len({x.generation for x in leases}) != len(leases):
-                raise ValueError('duplicate lease generation')
-            for earlier, later in zip(leases, leases[1:]):
-                if not precedes(earlier.release, later.acquire):
-                    raise ValueError('region reused before prior release')
-
-        accesses = defaultdict(list)
-        for event in self.events:
-            for key in set(event.reads + event.writes):
-                if key not in lease_ids:
-                    raise ValueError(f'access to unknown lease: {key}')
-                accesses[key].append(event.id)
-        # Check all accesses in a generation against its acquisition and
-        # final-consumer fence, without inferring safety from declaration order.
-        for key, lease in lease_ids.items():
-            if not accesses[key]:
-                continue
-            # Fine-grained scratch leases typically have only one or two
-            # readers; walking the entire remaining token for each such lease
-            # is quadratic in tile count. Use short predecessor walks instead.
-            if len(accesses[key]) <= 4:
-                if any(not precedes(lease.acquire, node) or not precedes(node, lease.release)
-                       for node in accesses[key]):
-                    raise ValueError(f'access outside lease lifetime: {key}')
-                continue
-            # Stop as soon as all actual accesses are reached. Topological
-            # ranks also exclude nodes beyond the last target in each walk;
-            # this preserves reachability while avoiding repeated full-token
-            # traversals for many expanded scratch and resident leases.
-            targets = set(accesses[key])
-            after = set(); pending = [lease.acquire]; remaining = set(targets)
-            max_rank = max(rank[node] for node in targets)
-            while pending and remaining:
-                node = pending.pop()
-                if node not in after and rank[node] <= max_rank:
-                    after.add(node); remaining.discard(node); pending.extend(children[node])
-            if remaining:
-                raise ValueError(f'access outside lease lifetime: {key}')
-            before = set(); pending = [lease.release]; remaining = set(targets)
-            min_rank = min(rank[node] for node in targets)
-            while pending and remaining:
-                node = pending.pop()
-                if node not in before and rank[node] >= min_rank:
-                    before.add(node); remaining.discard(node); pending.extend(by_id[node].prerequisites)
-            if remaining:
-                raise ValueError(f'access outside lease lifetime: {key}')
+        topology = tuple((e.id, e.prerequisites, e.reads, e.writes) for e in self.events)
+        lifetimes = tuple((l.region, l.generation, l.acquire, l.release) for l in self.leases)
+        _validate_lifetimes(topology, lifetimes)
 
     def validate_presence(self, present: set[str]) -> None:
         """Ensure selected accesses retain their corresponding lease."""
