@@ -36,12 +36,91 @@ def validate_actions(count, rows):
         raise ValueError("extra actions after split KEEP")
 
 
+def selected_chunks(doc):
+    """Use whole-layer solver output only for explicitly replaced layers."""
+    runs = doc.get("attention_runs", [])
+    if not isinstance(runs, list):
+        raise ValueError("expected a list of attention runs")
+    if not runs:
+        return doc["chunks"]
+    replacements = {}
+    for run in runs:
+        layer = run["layer"]
+        if type(layer) is not int or layer < 0 or type(run["first"]) is not int or \
+                type(run["count"]) is not int or not 0 < run["count"] <= 32:
+            raise ValueError("invalid cold attention run")
+        validate_actions(run["count"], run["actions"])
+        key = f"cold.{layer}.q"
+        chunks = replacements.setdefault(key, [])
+        if run["first"] != sum(c["count"] for c in chunks):
+            raise ValueError("noncontiguous cold attention runs")
+        chunks.append(dict(id=key, backend="split", first=run["first"],
+                           count=run["count"], actions=run["actions"]))
+    owners = {key[:-1]+r:key for key in replacements for r in "qkvo"}
+    observed = {}
+    result = []
+    for c in doc["chunks"]:
+        key = c["id"]
+        if key not in owners:
+            result.append(c)
+            continue
+        if key in replacements and key not in observed:
+            result.extend(replacements[key])
+        if c["first"] != observed.get(key, 0):
+            raise ValueError("incomplete original attention chunks")
+        observed[key] = c["first"] + c["count"]
+    if observed.keys() != owners.keys() or any(
+            sum(c["count"] for c in chunks) != sum(observed[k] for k in owners if owners[k] == key)
+            for key, chunks in replacements.items()):
+        raise ValueError("joint run must cover an entire cold attention layer")
+    return result
+
+
+def selected_tables(doc, cold, order):
+    """Expose consecutive Q/K/V/O as one packet list to both JG and cache lowering.
+
+    Keep the checked cold manifest and the actual jc_attention stream unchanged.
+    Index each run from the start of its layer. No transfer address comes from
+    the solver action rows.
+    """
+    if "attention_runs" not in doc:
+        return doc, cold
+    chunks = selected_chunks(doc)
+    layers = {r["layer"] for r in doc["attention_runs"]}
+    groups = {(g["layer"], g["role"]): g for g in cold["groups"]}
+    order = list(order)
+    for layer in layers:
+        keys = [(layer, role) for role in "qkvo"]
+        if keys[0] not in order or any(k not in groups for k in keys):
+            raise ValueError("unknown joint attention layer")
+        start = order.index(keys[0])
+        if order[start:start+4] != keys:
+            raise ValueError("joint attention requires consecutive Q/K/V/O")
+        flat = []
+        for k in keys:
+            g = groups[k]
+            if g["id"] != f"cold.{layer}.{k[1]}" or not g["requests"]:
+                raise ValueError("missing cold attention packet group")
+            flat.extend(g["requests"])
+            groups[k] = dict(g, requests=[])
+        sizes = [p["pi_bytes"] for p in flat]
+        spans = sorted((p["cart"], p["cart"]+n) for p, n in zip(flat, sizes))
+        if (len(flat) > 32 or any(n <= 0 or n % 512 or n > doc["landing"][1]-doc["landing"][0]
+                                  for n in sizes) or
+                any(r[0] < l[1] for l, r in zip(spans, spans[1:]))):
+            raise ValueError("invalid or overlapping joint attention extents")
+        groups[keys[0]] = dict(groups[keys[0]], requests=flat)
+    return dict(doc, chunks=chunks), dict(cold, groups=list(groups.values()))
+
+
+
 def load(path, cold_path, token):
     doc = json.loads(path.read_text())
     cold = json.loads(cold_path.read_text())
     if (doc["schema"] != "tick-split-v1" or doc["image"] != cold["image"]
             or doc["landing"] != cold["landing"] or tuple(doc["landing"]) != token.layout[0]):
         raise ValueError("split image or primary grant differs from checked cold binding")
+    doc, cold = selected_tables(doc, cold, ((w.layer, w.role) for w in token.waves))
     groups = {(g["layer"],g["role"]): g for g in cold["groups"]}
     by_id = {}
     for chunk in doc["chunks"]:

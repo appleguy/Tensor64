@@ -110,12 +110,18 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         params['imem_plan'] = planned_session.rebind(params['imem_plan'], inputs.description,
                                                        paths['link'], out, head_strip=head_strip)
     def assemble(*, out, options):
+        if 'history' in spec:
+            # V → O may straddle attention only if its KV reads stay local.
+            # Use the actual link's choice, not the requested context length.
+            import planned_session
+            out.mkdir(parents=True, exist_ok=True)
+            history = planned_session.history(spec['history'], paths['link'], out)
+            options = dict(options, local_history_capacity=planned_session.read_history(history).capacity)
         files, audit = producer(inputs=inputs, out=out, options=options, **paths)
         if 'lifecycle' in spec:
             files['lifecycle'] = resolve(spec['lifecycle'])
         if 'history' in spec:
-            import planned_session
-            files['history-plan'] = planned_session.history(spec['history'], paths['link'], out)
+            files['history-plan'] = history
         return files, audit
 
     table = context = None
@@ -213,6 +219,10 @@ def reconcile_split(split, cold, waves):
             pending[g['id']] = len(g['requests'])
     if streams or len(pending) != len(waves):
         raise ValueError('missing or duplicated matrix')
+    if "attention_runs" in split:
+        from joint_split_schedule import selected_tables
+        split, cold = selected_tables(split, cold, ((w["layer"], w["role"]) for w in waves))
+        pending = {g["id"]: len(g["requests"]) for g in cold["groups"] if g["id"] in pending}
     placed = dict.fromkeys(pending, 0)
     packets = early = 0
     for chunk in split['chunks']:
@@ -443,13 +453,15 @@ def proposed_router(args):
 
 
 def development_command(args):
-    """Use the checked-in export to size the current guest, then solve on its symbols."""
+    """Size the selected controller and its tables, then solve on the actual symbols."""
     from datetime import datetime
     out = os.environ.get("T64_PLAN_OUT") or CORE / "build" / datetime.now().strftime("plan-%Y%m%d-%H%M%S-%f")
     command = ["make", "-C", str(CORE), "solve-link", f"PYTHON={sys.executable}",
                f"T64_PLAN_OUT={Path(out).resolve()}"]
-    if not os.environ.get("T64_SEARCH"):
-        command.append(f"T64_SEED={DEFAULT}")
+    if not os.environ.get("T64_SEARCH") and not os.environ.get("T64_SEED"):
+        # The old export has eight cart states. A larger cursor relocates
+        # code, KV history and both landings. Restrict only the sizing solve.
+        command.append("T64_SEED_OFFSET=" + os.environ.get("T64_STEP5_OFFSET", "0"))
     if args.output:
         command.append(f"T64_OUTPUT={args.output}")
     for key in ('workload', 'binding'):

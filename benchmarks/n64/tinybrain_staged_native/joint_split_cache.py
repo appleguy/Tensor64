@@ -84,6 +84,8 @@ def bind(split_path, cold_path, token):
     import joint_split_schedule
     joint_split_schedule.load(split_path, cold_path, token)
     split, cold = [json.loads(p.read_text()) for p in (split_path, cold_path)]
+    split, cold = joint_split_schedule.selected_tables(
+        split, cold, ((w.layer, w.role) for w in token.waves))
     # Match the runtime's dense stream order, independent of JSON chunk order.
     split["chunks"] = [c for wave in token.waves for g in cold["groups"]
                        if (g["layer"], g["role"]) == (wave.layer, wave.role)

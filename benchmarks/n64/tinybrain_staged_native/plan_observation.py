@@ -179,7 +179,11 @@ def _sd_exposure(lines, decode):
 
 def reconcile(lines, split, *, events, decode):
     """decode verifies the exact image and original complete session independently."""
-    return _join(lines, events, decode, _scheduled(split["chunks"]),
+    chunks = split["chunks"]
+    if "attention_runs" in split:
+        from joint_split_schedule import selected_chunks
+        chunks = selected_chunks(split)
+    return _join(lines, events, decode, _scheduled(chunks),
                  {g["layer"]: _scheduled(g["chunks"]) for g in split.get("experts", [])})
 
 

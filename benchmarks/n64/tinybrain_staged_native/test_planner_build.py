@@ -84,6 +84,47 @@ class SplitTest(unittest.TestCase):
                                self.split, self.cold, self.waves)
 
 
+class AttentionRunsTest(unittest.TestCase):
+    def test_cold_choice_reaches_reader_and_observer(self):
+        from codesign.tick_e2e.test_whole_split_joint import task
+        from joint_split_schedule import selected_chunks
+        from plan_observation import _scheduled
+        from planner_producer import _prefill_attention
+        from whole_split_v6 import compile_rows
+
+        # An uneven six-packet layer with a compiler cut inside Q. All addresses
+        # stay fixed. Only the allowed ordering across consumers changes.
+        work, groups, waves = [], [], []
+        ordinal = 0
+        for role, sizes in zip("qkvo", ((1, 2), (1,), (1,), (1,))):
+            name = f"cold.0.{role}"
+            packets = []
+            for count in sizes:
+                _, _, wave = task(role, len(packets), count, ordinal)
+                work.append((name, len(packets), wave))
+                for _ in range(count):
+                    packets.append(dict(cart=0x10200000 + ordinal*1024, pi_bytes=1024))
+                    ordinal += 1
+            groups.append(dict(id=name, layer=0, role=role, requests=packets))
+            waves.append(dict(layer=0, role=role, packets=packets))
+        chunks, costs = compile_rows(work, 2, 0, 1)
+        split = dict(schema="tick-split-v1", image="tiny", landing=[0x80010000,0x80010800],
+                     chunks=chunks)
+        cold = dict(schema="tick-cold-v1", image="tiny", landing=split["landing"], groups=groups)
+        for local, budget, expected, posts in ((True,1,[6],5), (False,1,[5,1],4), (True,0,[],1)):
+            runs, trials = _prefill_attention(work, chunks, costs, 6, local, budget)
+            self.assertEqual([r["count"] for r in runs], expected)
+            self.assertEqual(trials[0]["extra"], posts-1)
+            doc = dict(split, attention_runs=runs)
+            # On timeout the four singleton requests use the compound reader.
+            split_count = 6 if runs else 2
+            self.assertEqual(_scheduled(selected_chunks(doc)), (split_count, posts))
+            summary = entry.reconcile_split(doc, cold, waves)
+            self.assertEqual(summary["split_packets"], split_count)
+            self.assertEqual(summary["planned_early_sd"], posts)
+        self.assertEqual(len(chunks), 5)
+
+
 class HistoryTest(unittest.TestCase):
     def test_checked_history_uses_linked_symbols(self):
         from codesign.tick_e2e import joint_kv_v6 as v6
@@ -126,7 +167,9 @@ class DevelopmentTest(unittest.TestCase):
             self.assertEqual(entry.main(), 0)
             command = invoke.call_args.args[0]
             self.assertIn("solve-link", command)
-            self.assertIn(f"T64_SEED={entry.DEFAULT}", command)
+            self.assertFalse(any(x.startswith("T64_SEED=") for x in command))
+            self.assertIn("T64_SEED_OFFSET=0", command)
+            self.assertFalse(any(x.startswith("T64_STEP5_OFFSET=") for x in command))
             self.assertIn("T64_ROUTE_CPU=paired", command)
             self.assertIn("T64_HEAD_STRIP=auto", command)
             self.assertIn("T64_SCOUT_OUTPUT=1", command)

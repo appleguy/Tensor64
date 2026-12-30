@@ -4,6 +4,7 @@ This adapter invokes the shared Tick optimizers. It never loads an answer,
 predicted expert list, or policy from a previous decision.
 """
 from dataclasses import dataclass, replace
+from itertools import groupby, pairwise
 import json
 import sys
 from pathlib import Path
@@ -39,7 +40,7 @@ class _Position(TokenInputs):
         return {i:dict(position=self.position) for i in range(self.description["layers"])}
 
 
-def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock"):
+def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,bind_stage=None):
     t = Token(timed,lane,link,inputs=inputs)
     t.windows,t.pages = pages.layout(strip)
     t.back = {k:int(row[0],16) for k,row in imem.verify_symbols(link.read_text(), strip).items()}
@@ -59,6 +60,8 @@ def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock"):
         program, = s.programs
         uses = tuple(tuple("q4s" if x=="q4" else x for x in row) for row in program.uses)
         steps.append(replace(s,programs=(replace(program,uses=uses),)))
+    if bind_stage is not None:
+        steps[0] = bind_stage(steps[0],link)
     cloudpickle.register_pickle_by_value(sys.modules[__name__])
     return remote(de.select,tuple(steps),t.nm,de.imem_paging.default_model(),
                   inputs.timing(t.spec.layouts))
@@ -184,6 +187,42 @@ def _q4s_plan(source, options, out):
     return source,plan["q4s_mask"],identity
 
 
+def _prefill_attention(work, chunks, costs, capacity, local_kv, seconds):
+    """Solve whole cold layers. Reuse the emitted chunk incumbent on ties."""
+    from codesign.tick_e2e import whole_split
+    if type(capacity) is not int or not 1 <= capacity <= 32:
+        raise ValueError("attention cursor capacity outside the linked guest ABI")
+    runs, trials = [], []
+    def layer(item):
+        band = item[0][2].requests[0].band
+        return None if band.role == "head" else band.layer
+    for index, rows in groupby(zip(work, chunks, costs, strict=True), layer):
+        if index is None:
+            continue
+        tasks, incumbent, price = zip(*rows)
+        groups = list(dict.fromkeys(name for name, _, _ in tasks))
+        roles = tuple(dict.fromkeys(w.requests[0].band.role for _, _, w in tasks))
+        if roles != ("q", "k", "v", "o") or len(groups) != len(roles):
+            raise ValueError("unexpected attention packet order")
+        # No cross-layer launches. KV traffic can interrupt V → O.
+        links = tuple(pairwise(groups if local_kv else groups[:-1]))
+        joint = whole_split.joint(tasks, cart_states=capacity, links=links, seconds=seconds)
+        baseline = joint.pop("chunks")
+        selected = joint.pop("runs")
+        prior = sum(c["early"] for c in price)
+        if baseline != list(incumbent) or joint["verified_chunks"] != sum(c["selected"] for c in price):
+            # A control can choose compound under a short optimization budget.
+            # Don't claim a saving against a schedule we did not generate.
+            trials.append(dict(layer=index, status="different incumbent", savings=0, extra=0))
+            continue
+        if selected:
+            if joint["abi"] != "split-run-1" or joint["savings"] <= 0:
+                raise ValueError("unsupported or non-improving joint attention selection")
+            runs.extend(dict(layer=index, **run) for run in selected)
+        trials.append(dict(joint, layer=index, extra=joint["early_sd"]-prior))
+    return runs, trials
+
+
 def produce(*, inputs, link, timed, lane, score, out, options):
     """Return (planner_build input paths, JSON audit). Only the link envelope is mutable."""
     import joint_placement_v8 as placement
@@ -221,7 +260,8 @@ def produce(*, inputs, link, timed, lane, score, out, options):
         raise ValueError("mismatched calibrated kernel selection")
     base, = read(score)["baseline"]["captures"].values()
     nm = v6.hv.pv.link(link)
-    docs = _dense(inp,link,timed,lane,clocks,seconds,program.strip_backing)
+    docs = _dense(inp,link,timed,lane,clocks,seconds,program.strip_backing,
+                  bind_stage=opts.get("bind_entry_stage"))
     dense = docs["decision_waves"]
     layout = dense["layout"]
     memory = inp.memory(layout)
@@ -257,28 +297,43 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     limit = opts.get("chunk_size",8)
     states = opts.get("cart_states",limit)
     extra = opts.get("extra_post",0)
-    header,work = whole_split_v6.tasks(timed,lane,out,score,limit)
+    header,work = whole_split_v6.tasks(timed,lane,out,score,limit,prompt_length=position,inputs=inputs)
     chunks,cost = remote(whole_split_v6.compile_rows,work,states,extra,seconds)
     schedule = dict(header,chunks=chunks)
+    trials = []
+    joint_states = opts.get("prefill_attention_states", 0)
+    joint_seconds = opts.get("prefill_seconds", seconds)
+    if joint_states:
+        if extra or states < limit or joint_states < limit:
+            raise ValueError("joint prefill requires the same eligible zero-surcharge chunk controls")
+        local_kv = opts.get("local_history_capacity", 0) >= position
+        runs,trials = remote(_prefill_attention,work,chunks,cost,joint_states,local_kv,joint_seconds)
+        if runs:
+            schedule["attention_runs"] = runs
     enabled = opts.get("expert_split",True)
     if type(enabled)!=bool:
         raise ValueError("expert_split must be a boolean")
     expert = dict(early_expert_sd_templates=0,early_expert_sd_capacity=0,
                   expert_split_unknown=0,modeled_expert_saving_at_capacity=0)
     if enabled:
-        jobs = whole_expert_v6.tasks(out,doc,base["result"]["phases"][1],clocks,limit)
-        schedule,expert = whole_expert_v6.extend(schedule,jobs,states,extra,seconds)
+        jobs = whole_expert_v6.tasks(out,doc,base["result"]["phases"][1],clocks,limit,
+                                     prompt_length=position)
+        expert_states = opts.get("prefill_expert_states", 0)
+        schedule,expert = whole_expert_v6.extend(schedule,jobs,states,extra,
+                                                joint_seconds if expert_states else seconds,
+                                                joint_states=expert_states)
     emit("split-schedule","whole_split",schedule)
     audit = policy["selection"]
     chosen = audit["rows"][audit["index"]]
-    saving = sum(x["control"]-x["selected"] for x in cost)
+    saving = sum(x["control"]-x["selected"] for x in cost) + sum(x["savings"] for x in trials)
     details = dict(candidate=chosen["label"],slots=chosen["slots"],status=audit["status"],
                    alternatives=len(audit["rows"]),control_scaled=audit["rows"][0]["wall"],
                    selected_scaled=chosen["wall"],scale=policy["scale"],layout=layout,
                    dense_candidates=len(dense["audit"]["rows"]),dense_status=dense["audit"]["status"],
                    prefix_ticks=policy["prefix_ticks"],modeled_split_saving=saving,
                    modeled_ticks=chosen["wall"]/policy["scale"]-saving,
-                   early_sd=sum(x["early"] for x in cost),split_states=states,
+                   early_sd=sum(x["early"] for x in cost)+sum(x["extra"] for x in trials),
+                   prefill_attention=trials,split_states=states,
                    split_unknown=sum(x["status"]=="UNKNOWN" for x in cost),
                    relink=tuple(layout[1])!=nm["hp_second"],position=position)
     # Occupancy is unknown before prefill. Keep capacity sensitivity separate.

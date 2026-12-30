@@ -34,7 +34,7 @@ solve-link:
 	mkdir -p "$(dir $(abspath $(T64_PLAN_OUT)))"
 	mkdir "$(T64_PLAN_OUT)"
 ifeq ($(strip $(T64_SEED)),)
-	$(MAKE) replan T64_LINK= T64_PLAN_OUT="$(abspath $(T64_PLAN_OUT))/seed"
+	$(MAKE) replan T64_LINK= $(if $(T64_SEED_OFFSET),T64_STEP5_OFFSET="$(T64_SEED_OFFSET)") T64_PLAN_OUT="$(abspath $(T64_PLAN_OUT))/seed"
 endif
 	$(MAKE) scout-plan T64_PLAN="$(if $(T64_SEED),$(abspath $(T64_SEED)),$(abspath $(T64_PLAN_OUT))/seed/bundle.json)" T64_HEAD_STRIP="$(SCOUT_HEAD)" T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_OUTPUT=
 	$(MAKE) replan T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_HEAD_STRIP="$(SCOUT_HEAD)" T64_PLAN_OUT="$(abspath $(T64_PLAN_OUT))/solve"

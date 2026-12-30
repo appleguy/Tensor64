@@ -1,4 +1,5 @@
 """Price dense cold packets against admitted V6 geometry and emit chunk-local JG rows."""
+from dataclasses import replace
 from pathlib import Path
 import json
 import sys
@@ -9,18 +10,51 @@ from whole_v6 import TokenInputs, dense_waves, jr, v, calibrated, save
 from codesign.tick_e2e import whole_split as split
 
 
-def tasks(timed,old,folder,score,limit):
+def check_prompt_length(length):
+    if type(length) is not int or not 1 <= length <= 32:
+        raise ValueError("prefill requires one prompt tile (1 to 32 positions)")
+    return length
+
+
+def captured_prompt_length(phase, groups, layers):
+    # The measured attention job count includes one matvec per packet per
+    # position, with final-layer Q and O each running just one position.
+    jobs = phase.get("projection", {}).get("ajobs")
+    if jobs is None:
+        return 1  # Legacy capture without projection counters.
+    full = last_only = 0
+    for group in groups:
+        role = group["role"]
+        if role not in v.desc.ATTENTION:
+            continue
+        count = len(group["requests"])
+        if group["layer"] == layers - 1 and role in ("q", "o"):
+            last_only += count
+        else:
+            full += count
+    if not full or jobs < full + last_only or (jobs - last_only) % full:
+        raise ValueError("attention job count differs from the packet geometry")
+    return check_prompt_length((jobs - last_only) // full)
+
+
+def tasks(timed,old,folder,score,limit,*,prompt_length=None,inputs=None):
+    """Price one predicting prompt tile against the admitted packet geometry."""
+    if prompt_length is not None:
+        check_prompt_length(prompt_length)
     if not 1<=limit<=255:
         raise ValueError("invalid guest cursor width")
     cold = json.loads((folder/"whole_cold.json").read_text())
     decision = json.loads((folder/"decision.json").read_text())
-    inp = TokenInputs.deployed(timed,old,routes=())
+    inp = TokenInputs.deployed(timed,old,routes=()) if inputs is None else inputs
     if (cold["image"]!=inp.description["image"] or cold["landing"]!=decision["layout"][0]
             or cold["image"]!=decision["image"]):
         raise ValueError("cold link mismatch")
     data,=json.loads(score.read_text())["baseline"]["captures"].values()
     phase = data["result"]["phases"][1]
     groups = [g for g in cold["groups"] if g["role"] in (*v.desc.ATTENTION,"head")]
+    layers = inp.description["layers"]
+    if prompt_length is None:
+        prompt_length = captured_prompt_length(phase, groups, layers)
     prices = {}
     for key in ("attention","head"):
         op = phase["operators"][key]
@@ -39,6 +73,11 @@ def tasks(timed,old,folder,score,limit):
     ram = v.grant([tuple(cold["landing"])])
     waves = dense_waves(inp,(tuple(cold["landing"]),),calibrated(timed)[1],timed)
     for group,source in zip(groups,waves,strict=True):
+        # TB_LAST_ONLY prunes final Q/O. K and V still project all positions
+        # for the KV cache, and the head projects only the predicted position.
+        calls = (1 if group["role"] == "head" or
+                 (group["layer"] == layers - 1 and group["role"] in ("q", "o"))
+                 else prompt_length)
         packets = group["requests"]
         bands = []
         if group["kind"]!="cold" or group["mode"]!="fill":
@@ -60,7 +99,7 @@ def tasks(timed,old,folder,score,limit):
                 launch,sd,pi,join = map(v.ticks,prices[r["id"]])
                 user = b.id+".consumer"
                 requests.append(jr.Request(b.id,b,"route",(user,),sd,pi,join))
-                setup[b.id],uses[user] = launch,use
+                setup[b.id],uses[user] = launch,replace(use,value=use.value*calls)
                 bindings[user] = dict(packet=r["id"],source=r["cart"],lba=b.lba)
                 windows.append((r["cart"],r["cart"]+b.sd_bytes))
                 homes.append(("cart",b.id,r["cart"]))
