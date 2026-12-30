@@ -385,7 +385,8 @@ def reprice(previous, out, score, base):
     return compare(out, score, programs)
 
 
-def finish(root, *, output=None, final_map=None, link=sdk_map, resume=False, reuse=None):
+def finish(root, *, output=None, final_map=None, link=sdk_map, resume=False, reuse=None,
+           exploration=None, bss_bind=None):
     """The recorded choice is provisional until the driver's final SDK check."""
     base = root / "ordinary/solve/bundle.json"
     score = V6 / "measured" / (workload(base).name + ".json")
@@ -418,6 +419,11 @@ def finish(root, *, output=None, final_map=None, link=sdk_map, resume=False, reu
         args.extend(["--output", output])
     outcome = run_driver(*args, "--final-map", final_map or target/"final.nm")
     save(target / "sdk.json", outcome)
+    if exploration is not None:
+        from planner_bss_finish import explore
+        result = explore(manifest, base, exploration, read=read, workload=workload, bind=bss_bind)
+        save(target / "bss-exploration.json", result)
+        return result
 
 
 def unpriced(workload, root, *, output=None, final_map=None):
