@@ -513,6 +513,7 @@ ROUTER_PREFILL = {
 # ROM, prefill tile lengths, selected layer bits, dense and expert early counts.
 # These links use the selected schedules without the experimental V/T4/T5 rows.
 ROUTER_CHOICE = {
+    "tinybrain-router-choice-b10-auto": ("8178d55c88e39b71325c9cfe4e80e89cd2139da63a8ad8a7102bf572ba737928", (25,), 0x7ff, 641, 26),
     "tinybrain-router-choice-b10-cpu": ("f8f0561be9e3f18870ad1cff1543c91d93cdd3f16bc63926cb64b0eb7e315da0", (25,), 0, 581, 24),
     "tinybrain-router-choice-b10-selected": ("56526b6ac9a472d501880810412ac727993bc5712d76c98ef4a5298469ae30e8", (25,), 0x7ff, 581, 24),
     "tinybrain-router-choice-b18-cpu": ("e7fefaf9e416d48a48b24231bd12d49ad1799f641e7fff8e3a7c79ed5026a27b", (23,), 0, 581, 24),
