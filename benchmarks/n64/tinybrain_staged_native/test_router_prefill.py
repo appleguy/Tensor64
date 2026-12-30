@@ -132,7 +132,8 @@ class TestRouter(unittest.TestCase):
 
     def test_b18_slot_pair(self):
         wire = prep_wire("tinybrain-router-prep-selected")
-        pairs = (("tinybrain-router-b18-conflict", "tinybrain-router-b18-clear"),
+        pairs = (("tinybrain-router-b18-jv000", "tinybrain-router-b18-clear"),
+                 ("tinybrain-router-b18-conflict", "tinybrain-router-b18-clear"),
                  ("tinybrain-router-b18-early800", "tinybrain-router-b18-clear"),
                  ("tinybrain-router-b18-rh048", "tinybrain-router-b18-rh108"),
                  ("tinybrain-router-b18-rh048", "tinybrain-router-b18-clear"),
