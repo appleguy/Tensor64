@@ -878,6 +878,41 @@ def run(args, *, session, serial, revision, physical=False,
         receipt.update(rejected_consumer=str(rejected_consumer), **reviewed_v6p(
             json.loads(rejected_consumer.read_text()),
             rejected_consumer.with_name("usb.log").read_bytes(),args.serial,mode))
+    elif rejected_guest and json.loads(rejected_guest.read_text()).get("target") == "tinybrain-joint-whole-v6-q6dqueue4-events":
+        # The unmodified event stream has ambiguous attention job IDs. Replay
+        # the independently decodable session before restoring this one image.
+        previous = json.loads(rejected_guest.read_text())
+        raw = rejected_guest.with_name("usb.log").read_bytes()
+        start = previous["target"]
+        if (target != "idle" or args.action != "restore" or not physical
+                or digest(rejected_guest.read_bytes()) != "f791f1f8f819c06b72e4d4bf7b3030c230396033c5065787585413ce511abaee"
+                or digest(raw) != "754359805593ba05e688c4b3cc6c5da408085b47c5923463774d4e24764c4b2d"
+                or previous.get("status") != "failed" or previous.get("phase") != "capture"
+                or previous.get("state") != "unresolved" or previous.get("start") != "idle"
+                or previous.get("action") != "capture" or previous.get("serial") != args.serial
+                or previous.get("error") != "ValueError: duplicate transfer edge"
+                or previous.get("readback_verified") is not True
+                or (previous.get("rom_bytes"), previous.get("rom_zhash")) != IMAGES[start]
+                or not previous.get("firmware") or not previous.get("sram_before")
+                or previous.get("sram_after")):
+            raise ValueError("expected the reviewed Q6D event failure")
+        lines = [s.strip() for s in raw.decode().splitlines()
+                 if s.startswith("TB") and s[4:5] == ","
+                 and not s.startswith(("TBDS,EV,", "TBDS,EVMETA,"))]
+        witness = logs._validator("tinybrain_plan_observation_log",
+                                  "tinybrain_staged_native/plan_observation.py", entry="_queue_witness")
+        decode = logs._validator("tinybrain_plan_observation_log",
+                                 "tinybrain_staged_native/plan_observation.py", entry="decode_dense_backing")
+        lines, queue = witness(lines, 4)
+        decoded = decode(lines, physical=True, rom_zhash=previous["rom_zhash"],
+                         placement_pin="c0e77e3d36233e67f9c50ea04805ab34f3b381e4efcd5ce53ca6e3267d6523e8",
+                         offset=0x480, early_pi=(26,)*12, suffix_early=(11,)*12,
+                         expert_prefix=dict.fromkeys(range(12), (16, 15)), q6_down=True)
+        if decoded.get("terminal") != "TBDS,END,prompt=23,steps=3,stop=1,bad=0,drain=1,release=1":
+            raise ValueError("Q6D base session did not complete")
+        receipt.update(failed_guest_receipt=str(rejected_guest), failed_log_zhash=digest(raw),
+                       replayed_terminal=decoded["terminal"], replayed_queue=queue,
+                       expected_sram=previous["sram_before"], expected_firmware=previous["firmware"])
     elif rejected_guest and json.loads(rejected_guest.read_text()).get("target") == "tinybrain-sd-trace":
         previous = json.loads(rejected_guest.read_text())
         raw = rejected_guest.with_name("usb.log").read_bytes()
