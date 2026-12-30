@@ -551,6 +551,8 @@ DOWN_PREP = {
 ROUTER_VIEW = {
     **{name: (pin, 1) for name, (pin, _) in DOWN_PREP.items()},
     **B10_VIEW,
+    "tinybrain-router-ordinary-view": ("33eb20014378f4148b20771640b3f5129a312f9a770e21ece02b100d70d6b357", 1),
+    "tinybrain-router-ordinary-copy": ("fba60898fcfad7bd83a1d01d0371017df44edc9d82b7b2aeb93434c97229828a", 0),
     "tinybrain-router-prep-copy": ("c0d0ea30b2a9cc92d836026d082c38d9055047f587604dd9cbb23e60f1c67d37", 0),
     "tinybrain-router-prep-view": ("a3808fdebd1d08c6b6495eeed5d0d6728a18d989a074c09fca105d2790dd8588", 1),
     "tinybrain-router-prep-view-dual": ("2b0f6a3a0293c517672f9046fb35734bf744267ad995f9f97a445599d5c8293b", 1),
