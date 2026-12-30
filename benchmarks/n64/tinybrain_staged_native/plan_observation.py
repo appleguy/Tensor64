@@ -388,29 +388,48 @@ def _t5_witness(rows, states, result):
     return rows
 
 
+Q6D_VALUE = {
+    "tinybrain-joint-whole-v6-q6dv-a": ("856ffdce57498ee3e8c3b3a1942c6cccafdfabfc6aef575dca3f686447a0aa06", 0),
+    "tinybrain-joint-whole-v6-q6dv-b": ("db05001d55d0173ddba312793d0e491acd0463404851540579b35ae9a54e6630", 1),
+    "tinybrain-joint-whole-v6-q6dv-c": ("227378f9823658b93b12f98c4e3583e4d067b66acdac84749c25be80387504b0", 2),
+}
+
+
+def _value_witness(rows, mode, result):
+    for row, phase in zip(rows, result["phases"][1:], strict=True):
+        i = phase["i"]
+        # Each matrix includes four 64-row bands, even at the last layer.
+        # The packet-ready to project-return interval nests in the matrix.
+        if ((row["mode"], row["i"], row["matrices"], row["bands"], row["jobs"])
+                != (mode, i, 12, 48, 48 * (23 if i == 1 else 1)) or
+                not 0 < row["body"] < row["total"] <= phase["operators"]["attention"]["wall"]):
+            raise ValueError("VALUE arm, coverage or nested Count mismatch")
+    return rows
+
+
 Q6D_FULL_QUEUE = {
+    **{name: (pin, 4) for name, (pin, _) in Q6D_VALUE.items()},
     **{name: (pin, 4) for name, (pin, _) in Q6D_T5.items()},
     "tinybrain-joint-whole-v6-q6dfull4": ("060e4205135fa062b74cb80bf016e7e91f7046d8040915c6075ce7ec57413d48", 4),
     "tinybrain-joint-whole-v6-q6dfull8": ("c7b116bd0df62173a94890f0e6f05f37eb2430faa37e8e74e3e73658ef57d51c", 8),
 }
 
 
-def _queue_witness(lines, active, t5=None, t4=None):
+def _queue_witness(lines, active, t5=None, t4=None, value=None):
     rows = lines.splitlines() if isinstance(lines, str) else lines
     lines = [s.strip() for s in rows if s.startswith("TB") and s[4:5] == ","]
     i = next((i for i, s in enumerate(lines) if s.startswith("TBDS,SESSION_EDGE,")), -1)
-    if t5 is not None and i >= 2:
+    # Consume the arm's post-quiescence measurements backwards from QUEUE.
+    for records, tag, fields in (
+            (value, "VALUE", "mode i matrices bands jobs body total"),
+            (t5, "T5", "states slot l e band lba n join post use release"),
+            (t4, "T4", "mode l joined used released early q k v o")):
+        if records is None or i < 2:
+            continue
         start = i-1
-        while start and lines[start-1].startswith("TBDS,T5,"):
+        while start and lines[start-1].startswith(f"TBDS,{tag},"):
             start -= 1
-        t5.extend(_parse(row, "T5", "states slot l e band lba n join post use release")
-                  for row in lines[start:i-1])
-        if t4 is not None:
-            edge = start
-            while start and lines[start-1].startswith("TBDS,T4,"):
-                start -= 1
-            t4.extend(_parse(row, "T4", "mode l joined used released early q k v o")
-                      for row in lines[start:edge])
+        records.extend(_parse(row, tag, fields) for row in lines[start:i-1])
         del lines[start:i-1]
         i = start+1
     if i < 2 or not lines[i-2].startswith("TBDS,RPI,"):
@@ -455,12 +474,13 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         return decode_dense_backing(lines, physical=physical, rom_zhash=rom_zhash)
     attention_handoffs = ()
     queue = None
+    value = [] if fixture in Q6D_VALUE else None
     t4 = [] if fixture in Q6D_T4 else None
     t5 = [] if fixture in Q6D_T5 else None
     if fixture in Q6D_FULL_QUEUE or any(pin == rom_zhash for pin, _ in Q6D_FULL_QUEUE.values()):
         if fixture not in Q6D_FULL_QUEUE or Q6D_FULL_QUEUE[fixture][0] != rom_zhash:
             raise ValueError("whole expert queue and linked ROM disagree")
-        lines, queue = _queue_witness(lines, Q6D_FULL_QUEUE[fixture][1], t5, t4)
+        lines, queue = _queue_witness(lines, Q6D_FULL_QUEUE[fixture][1], t5, t4, value)
         early_pi, offset = True, 0x700
     elif fixture == SDWAIT_FIXTURE or rom_zhash == SDWAIT_ROM:
         if fixture != SDWAIT_FIXTURE or rom_zhash != SDWAIT_ROM:
@@ -527,6 +547,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
                      (692, dense_early), dict.fromkeys(range(12), (28, expert_early)))
 
     result = _sd_exposure(lines, decode) if fixture == SDWAIT_FIXTURE else decode(lines)
+    if value is not None:
+        result["value"] = _value_witness(value, Q6D_VALUE[fixture][1], result)
     if t4 is not None:
         result["t4"] = _t4_witness(t4, Q6D_T4[fixture][1])
     if t5 is not None:

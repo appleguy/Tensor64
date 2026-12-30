@@ -266,7 +266,7 @@ class Observation(unittest.TestCase):
     def test_whole_signed_queue(self):
         wire = signed_wire(early_wire(sample()))
         for name, (pin, active) in observe.Q6D_FULL_QUEUE.items():
-            if name in observe.Q6D_T5:
+            if name in observe.Q6D_T5 or name in observe.Q6D_VALUE:
                 continue
             witness = f"TBDS,QUEUE,active={active},mask={(1 << active)-1},peak={active}"
             rows = wire.replace("TBDS,SESSION_EDGE,", witness + "\nTBDS,SESSION_EDGE,", 1)
@@ -279,6 +279,28 @@ class Observation(unittest.TestCase):
                     observe.validate(invalid, fixture=name, rom_zhash=pin)
             with self.assertRaises(ValueError):
                 observe.validate(rows, fixture=observe.Q6D_FIXTURE, rom_zhash=pin)
+
+    def test_value_phase_windows(self):
+        for name, (pin, mode) in observe.Q6D_VALUE.items():
+            for tokens in ((7,), (31928, 21661, 25, 7)):
+                wire = signed_wire(early_wire(sample(tokens)))
+                # Give the synthetic one-tick warm attention window a nested body.
+                for i in range(2, len(tokens)+1):
+                    wire = wire.replace(f"TBDS,OP,i={i},op=0,wall=61,", f"TBDS,OP,i={i},op=0,wall=60,")
+                    wire = wire.replace(f"TBDS,OP,i={i},op=3,wall=1,", f"TBDS,OP,i={i},op=3,wall=2,")
+                rows = [f"TBDS,VALUE,mode={mode},i={i},matrices=12,bands=48,"
+                        f"jobs={1104 if i == 1 else 48},body=1,total=2"
+                        for i in range(1, len(tokens)+1)]
+                wire = wire.replace("TBDS,SESSION_EDGE,", "\n".join(rows) +
+                                    "\nTBDS,QUEUE,active=4,mask=15,peak=4\nTBDS,SESSION_EDGE,", 1)
+                result = observe.validate(wire, fixture=name, rom_zhash=pin)
+                self.assertEqual(len(result["value"]), len(tokens))
+                for before, after in ((rows[0]+"\n", ""), ("bands=48", "bands=47"),
+                                      ("jobs=1104", "jobs=48"), ("body=1,total=2", "body=3,total=2"),
+                                      ("body=1,total=2", "body=1,total=3"),
+                                      (f"mode={mode},", "mode=9,")):
+                    with self.assertRaises(ValueError):
+                        observe.validate(wire.replace(before, after, 1), fixture=name, rom_zhash=pin)
 
     def test_t5_prefill_boundaries(self):
         for name, (pin, states) in observe.Q6D_T5.items():
