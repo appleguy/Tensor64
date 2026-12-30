@@ -266,6 +266,8 @@ class Observation(unittest.TestCase):
     def test_whole_signed_queue(self):
         wire = signed_wire(early_wire(sample()))
         for name, (pin, active) in observe.Q6D_FULL_QUEUE.items():
+            if name in observe.Q6D_T5:
+                continue
             witness = f"TBDS,QUEUE,active={active},mask={(1 << active)-1},peak={active}"
             rows = wire.replace("TBDS,SESSION_EDGE,", witness + "\nTBDS,SESSION_EDGE,", 1)
             result = observe.validate(rows, fixture=name, rom_zhash=pin)
@@ -277,6 +279,36 @@ class Observation(unittest.TestCase):
                     observe.validate(invalid, fixture=name, rom_zhash=pin)
             with self.assertRaises(ValueError):
                 observe.validate(rows, fixture=observe.Q6D_FIXTURE, rom_zhash=pin)
+
+    def test_t5_prefill_boundaries(self):
+        for name, (pin, states) in observe.Q6D_T5.items():
+            wire = signed_wire(early_wire(sample()))
+            if states == 16:
+                wire = wire.replace("sd=896,early=768,", "sd=896,early=832,")
+            rows = []
+            slot = 0
+            for layer, (gate, down, n) in enumerate(observe._T5_BANDS):
+                for expert in range((3,3,3,3,2,2,3,2,2,3,3,3)[layer]):
+                    for band, lba, sectors in ((7, gate+224+448*expert, 56),
+                                               (23, down+8*n+12*n*expert, n)):
+                        post = 2 if states == 16 else 10
+                        rows.append(f"TBDS,T5,states={states},slot={slot},l={layer},e={expert},"
+                                    f"band={band},lba={lba},n={sectors},join=4294967294,"
+                                    f"post={post},use=4,release=8")
+                    slot += 1
+            wire = wire.replace("TBDS,SESSION_EDGE,", "\n".join(rows) +
+                                "\nTBDS,QUEUE,active=4,mask=15,peak=4\nTBDS,SESSION_EDGE,", 1)
+            result = observe.validate(wire, fixture=name, rom_zhash=pin)
+            self.assertEqual(len(result["t5"]), 64)
+            for bad in (wire.replace(rows[0]+"\n", ""), wire.replace(rows[1], rows[0]),
+                        wire.replace("lba=16194808", "lba=16194809"),
+                        wire.replace("use=4,release=8", "use=9,release=8"),
+                        wire.replace("join=4294967294", "join=4294967296"),
+                        wire.replace("n=53,join=", "n=37,join="),
+                        wire.replace("post=2,", "post=10,") if states == 16
+                        else wire.replace("post=10,", "post=2,")):
+                with self.assertRaises(ValueError):
+                    observe.validate(bad, fixture=name, rom_zhash=pin)
 
     def test_signed_down_pair(self):
         control = early_wire(sample())
