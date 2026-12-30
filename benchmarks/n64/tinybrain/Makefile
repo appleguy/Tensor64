@@ -10,11 +10,16 @@ PLAN_FLAGS = $(if $(filter 1,$(T64_OBSERVE)),--observe,$(if $(filter 0,$(T64_OBS
 CONTROL_FLAGS = $(if $(T64_PLAN),,$(if $(filter ordinary,$(T64_SD_PROFILE)),--bundle "$(T64_CONTROL)"))
 PLAN_FLAGS += $(if $(filter 1,$(T64_SD_EXPOSURE)),--sd-exposure) $(if $(filter 1,$(T64_CONTROLLER_COSTS)),--controller-costs)
 PLAN_FLAGS += $(if $(T64_ROUTE_CPU),--route-cpu "$(T64_ROUTE_CPU)")
-.PHONY: all planned check-plan replan scout-plan solve-link
+.PHONY: all planned check-plan replan scout-plan solve-link finish
 all: planned
 REPLAN_FLAGS = $(strip $(filter 0,$(T64_OBSERVE)) $(filter 1,$(T64_SPLIT_CACHE)) $(T64_RING_ISSUE) $(T64_Q4S) $(T64_HEAD_STRIP) $(T64_ISSUE_MODEL) $(filter 1,$(T64_OPERATOR_COSTS)) $(T64_STEP5_BANK) $(T64_STEP5_OFFSET))
 REPLAN_FLAGS += $(filter 1,$(T64_SD_EXPOSURE) $(T64_CONTROLLER_COSTS)) $(T64_ROUTE_CPU) $(T64_WORKLOAD) $(T64_BINDING)
-ifneq ($(if $(T64_PLAN),,$(strip $(REPLAN_FLAGS))),)
+ORDINARY_OVERRIDES = $(T64_PLAN) $(T64_BINDING) $(T64_SEED) $(T64_SD_PROFILE) $(T64_OBSERVE) $(if $(filter-out file,$(origin T64_SEARCH)),search) $(filter-out $(T64_WORKLOAD),$(REPLAN_FLAGS))
+ORDINARY_RUN = $(PYTHON) -B "$(dir $(T64_DEV))planner_development.py" $(if $(T64_PLAN_OUT),--plan-out "$(abspath $(T64_PLAN_OUT))") $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)") $(if $(T64_FINAL_MAP),--final-map "$(abspath $(T64_FINAL_MAP))")
+ifeq ($(strip $(ORDINARY_OVERRIDES)),)
+planned:
+	$(ORDINARY_RUN) $(if $(T64_WORKLOAD),--workload "$(abspath $(T64_WORKLOAD))")
+else ifneq ($(if $(T64_PLAN),,$(strip $(REPLAN_FLAGS))),)
 # A change to the generated code can move the program and landing addresses.
 planned:
 	$(MAKE) solve-link T64_PLAN_OUT="$(if $(T64_PLAN_OUT),$(abspath $(T64_PLAN_OUT)),$(CURDIR)/build/plan-$$(date +%Y%m%d-%H%M%S)-$$$$)"
@@ -22,6 +27,8 @@ else
 planned:
 	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)") $(if $(T64_FINAL_MAP),--final-map "$(T64_FINAL_MAP)")
 endif
+finish:
+	$(ORDINARY_RUN) --finish
 check-plan:
 	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) --check
 replan:
@@ -40,7 +47,7 @@ endif
 	$(MAKE) replan T64_LINK="$(abspath $(T64_PLAN_OUT))/link.nm" T64_HEAD_STRIP="$(SCOUT_HEAD)" T64_PLAN_OUT="$(abspath $(T64_PLAN_OUT))/solve"
 	$(MAKE) planned T64_PLAN="$(abspath $(T64_PLAN_OUT))/solve/bundle.json" T64_FINAL_MAP="$(abspath $(T64_PLAN_OUT))/final.nm"
 
-ifneq ($(strip $(filter-out all planned check-plan replan scout-plan solve-link,$(MAKECMDGOALS))),)
+ifneq ($(strip $(filter-out all planned check-plan replan scout-plan solve-link finish,$(MAKECMDGOALS))),)
 ifeq ($(strip $(N64_INST)),)
 $(error Set N64_INST to the libdragon installation prefix)
 endif

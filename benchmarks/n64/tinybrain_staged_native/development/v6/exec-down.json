@@ -1,0 +1,14 @@
+{
+  "schema": "section-slot-v1",
+  "object": "tinybrain.o",
+  "section": ".text.exec_down",
+  "prefix": [
+    ".text.v8_lookup", ".text.exec_lookup", ".text.exec_release",
+    ".text.exec_drain", ".text.exec_project", ".text.route", ".text.exec_read",
+    ".text.project_as.constprop.1", ".text.jv_fetch_down", ".text.norm",
+    ".text.fetch_projection", ".text.project_matrix"
+  ],
+  "alignment": 32,
+  "capacity": 640,
+  "reservation": 1344
+}

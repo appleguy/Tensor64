@@ -42,7 +42,7 @@ def scout(bundle, out, q4s=None, *, q6_down=False, comparison=None, objective="a
     return _emit(bundle, document, paths, out)
 
 
-def bind(bundle, link, out):
+def bind(bundle, link, out, *, before_emit=None):
     from planner_build import options
     options(bundle)
     document = json.loads(bundle.read_text())
@@ -114,6 +114,8 @@ def bind(bundle, link, out):
     for key,data in updated.items():
         paths[key] = out/(key+".json")
         paths[key].write_text(json.dumps(data)+"\n")
+    if before_emit is not None:
+        before_emit(paths)
     return _emit(bundle, document, paths, out)
 
 
