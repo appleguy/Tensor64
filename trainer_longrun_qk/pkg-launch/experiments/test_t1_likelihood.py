@@ -458,10 +458,37 @@ class TestChildLikelihood(unittest.TestCase):
                     likelihood.main(self.engine)
                 self.assertEqual(load.call_args.args[0].tasks, tasks)
 
+    def test_stock_taper1351_checks_recipe_and_training_pin(self):
+        self.args.step = 13824
+        self.args.branch = "taper2048"
+        self.args.child = self.args.reply_arm = self.args.reply_input = self.args.reply_input_pin = None
+        revision = "54215f92bd387daba198502e7d86028caa246485"
+        source = "a0d79963508ac42bf53905c33bdddb23bc6bb2f2c60fb66d99970ee6abe5efc5"
+        recipe = dict(self.parent_state["recipe"], study="t1.mix.taper2048", branch="taper2048",
+                      parent_branch="span2048", source_mix="compass", train_span=2048, schedule="linear",
+                      schedule_start=13312, schedule_end=13824, final_lr=8e-5)
+        state = dict(self.parent_state, step=13824, recipe=recipe, revision=revision, source_sha256=source)
+        identity = self.invoke(state)
+        self.assertEqual((identity["branch"], identity["length"], identity["source"]),
+                         ("taper2048", 2048, source))
+        for changes in ({"revision": "wrong"}, {"source_sha256": "wrong"},
+                        {"recipe": dict(recipe, parent_branch="control")},
+                        {"recipe": dict(recipe, schedule_start=12800)}):
+            with self.subTest(changes=changes), self.assertRaisesRegex(
+                    ValueError, "Unexpected.*(lineage|endpoint)"):
+                self.invoke(dict(state, **changes))
+        self.args.child = Path("reply.pt")
+        self.args.reply_arm = "matched-qa2"
+        self.args.reply_input = CHAT_PLAN
+        self.args.reply_input_pin = reply.CHAT_ARC_PAIRING
+        with self.assertRaisesRegex(ValueError, "base checkpoint"):
+            likelihood.child_path(self.args)
+
     def test_span13824_cli_uses_the_same_four_public_tasks(self):
         tasks = ["arc_easy", "arc_challenge", "hellaswag", "piqa"]
-        for step in ("12800", "13824"):
-            for arm in ("span128", "span2048"):
+        for step, arms in (("12800", ("span128", "span2048")),
+                           ("13824", ("span128", "span2048", "taper2048"))):
+            for arm in arms:
                 argv = ["score", "--step", step, "--branch", arm, "--checkpoint", "base.pt",
                         "--tokenizer", "tokenizer", "--smoke"]
                 with (self.subTest(step=step, arm=arm), patch.object(sys, "argv", argv),

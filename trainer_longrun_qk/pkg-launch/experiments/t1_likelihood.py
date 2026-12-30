@@ -17,10 +17,13 @@ from experiments.t1_arc_free import (
 
 PANELS = {"arc_easy": 2376, "arc_challenge": 1172, "hellaswag": 10042, "piqa": 1838}
 TRAIN_SPANS = {"span128": 128, "span2048": 2048}
+TAPER_BRANCH = "taper2048"
+TAPER_PIN = ("54215f92bd387daba198502e7d86028caa246485",
+             "a0d79963508ac42bf53905c33bdddb23bc6bb2f2c60fb66d99970ee6abe5efc5")
 ARMS = {
     12288: ("control", "wiki8"),
     12800: tuple(TRAIN_SPANS),
-    13824: tuple(TRAIN_SPANS),
+    13824: (*TRAIN_SPANS, TAPER_BRANCH),
     15872: ("span2048",),
 }
 ARC_TASKS = ("arc_easy", "arc_challenge")
@@ -69,6 +72,8 @@ def child_path(args):
         return None
     if getattr(args, "branch", None) == "wiki8":
         raise ValueError("Wiki8 is a base checkpoint without a bound reply child")
+    if getattr(args, "branch", None) == TAPER_BRANCH:
+        raise ValueError("The taper2048 stock endpoint requires the base checkpoint")
     if arm in QA2_ARMS:
         if args.step != 12288 or any(v is not None for v in (plan, pair_pin, clean_pin, quarter_pin)):
             raise ValueError("QA2 scoring requires the 12288 parent without chat inputs")
@@ -86,6 +91,10 @@ def endpoint(step, branch=None):
         branch = arms[0]
     if branch not in arms:
         raise ValueError(f"Step {step} requires --branch from {arms}")
+    if branch == TAPER_BRANCH:
+        return dict(study="t1.mix.taper2048", branch=TAPER_BRANCH, parent_branch="span2048",
+                    source_mix="compass", train_span=2048, schedule="linear",
+                    schedule_start=13312, schedule_end=13824, final_lr=8e-5)
     identity = dict(study=f"t1.mix.{branch}", branch=branch,
                     parent_branch="steady" if step == 12288 else "control",
                     source_mix="wiki8" if branch == "wiki8" else "compass")
@@ -110,6 +119,8 @@ def load(args, engine=None):
                     **arm)
     if state["step"] != args.step or any(k not in recipe or recipe[k] != v for k, v in expected.items()):
         raise ValueError("Unexpected T1 mix endpoint")
+    if arm["branch"] == TAPER_BRANCH and (state["revision"], state["source_sha256"]) != TAPER_PIN:
+        raise ValueError("Unexpected taper2048 checkpoint lineage")
     if child is not None:
         check_mix_parent(state, args.step)
     device = "cpu" if args.smoke else "cuda"
@@ -178,8 +189,8 @@ def main(engine=None):
     for key in ("tokenizer", "checkpoint"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--step", type=int, required=True, choices=ARMS)
-    parser.add_argument("--branch", choices=("control", "wiki8", *TRAIN_SPANS),
-                        help="Required at steps 12800 and 13824. Both span arms use a 2048-token evaluation context.")
+    parser.add_argument("--branch", choices=("control", "wiki8", *TRAIN_SPANS, TAPER_BRANCH),
+                        help="Required at steps 12800 and 13824. The evaluation context is 2048 tokens.")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--tasks", nargs="+", choices=PANELS)
     parser.add_argument("--child", type=Path, help="Adapted reply.pt. --checkpoint remains the parent")
