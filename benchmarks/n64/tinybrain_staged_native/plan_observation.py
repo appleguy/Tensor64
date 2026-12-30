@@ -519,7 +519,7 @@ ROUTER_PREP = {
     "tinybrain-router-prep-cpu": ("acb0e316f06186770c5629860c2217efbbc3680606e40b6362048ff6f3f63404", 0),
     "tinybrain-router-prep-selected": ("56dd349dcbaad41356878a79e506d618af2c2dc044ed16dd5bec02d97fafdc65", 1),
     # The CPU observer strips and checks CPUMETA/CPUSPAN before this base receipt.
-    "tinybrain-router-prep-profile": ("851c86301abf2356a314fbd034904f05fd824a9860f3c3c3eca4c7410abe12ab", 1),
+    "tinybrain-router-prep-profile": ("ee8c22fb14c9cf1bc2d42093ede3b34254baea9852dc392e8ed783ce9b9c15ed", 1),
 }
 
 
