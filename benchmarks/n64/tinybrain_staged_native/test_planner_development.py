@@ -17,6 +17,7 @@ class Development(unittest.TestCase):
         self.assertIn("planner_development.py", command())
         self.assertIn("--workload", command("T64_WORKLOAD=workload.json"))
         self.assertIn("--finish", command("finish", "T64_PLAN_OUT=cache"))
+        self.assertIn("--reuse-offers", command("finish", "T64_PLAN_OUT=cache", "T64_REUSE_OFFERS=cache/offers"))
         self.assertNotIn("planner_development", command("T64_PLAN=control.json"))
 
     @patch.object(dev, "finish")
@@ -113,6 +114,25 @@ class Development(unittest.TestCase):
                   self.assertRaisesRegex(ValueError,"current ordinary")):
                 dev.reprice(prior, None, None, Path(original))
 
+    @patch.object(dev.measurements, "linked_bundle_identity")
+    def test_reuse_checks_generated_program_and_original_sdk_paths(self, identity):
+        old, out = Path("old"), Path("fresh")
+        prior = dict(bundle="warm.json", final_map="final.nm", sdk_outcome="sdk.json",
+                     variant="offer", text_placement={"offset":16})
+        generated = dict(prior, final_map="../old/final.nm", sdk_outcome="../old/sdk.json")
+        with patch.object(dev, "read", return_value={"programs":[prior]}):
+            identity.side_effect = ["historical", "changed"]
+            with self.assertRaisesRegex(ValueError,"ordinary solve"):
+                dev.checked_reuse(old,out,[dict(generated)])
+            identity.side_effect = None
+            for field in (dict(final_map="other.nm"), dict(text_placement={"offset":32})):
+                with self.assertRaisesRegex(ValueError,"SDK recipe"):
+                    dev.checked_reuse(old,out,[dict(generated, **field)])
+            with self.assertRaises(ValueError):
+                dev.checked_reuse(old,out,[])
+            dev.checked_reuse(old,out,[generated])
+            self.assertEqual(generated["bundle"], "../old/warm.json")
+
     @patch.object(dev, "save")
     @patch.object(dev, "run_driver")
     @patch.object(dev, "workload")
@@ -130,3 +150,7 @@ class Development(unittest.TestCase):
             dev.finish(root)
             self.assertEqual(run.call_args.args[:4], ("--bundle", base, "--fallback-reason",
                                                        "changed layout"))
+        with patch.object(dev, "bind_offers") as bind:
+            dev.finish(root, resume=True, reuse=Path("another/plan/offers"))
+            bind.assert_not_called()
+            self.assertEqual(run.call_args.args[:3], ("--bundle", base, "--fallback-reason"))

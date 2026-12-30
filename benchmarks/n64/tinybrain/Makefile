@@ -28,7 +28,7 @@ planned:
 	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) $(if $(T64_OUTPUT),--output "$(T64_OUTPUT)") $(if $(T64_FINAL_MAP),--final-map "$(T64_FINAL_MAP)")
 endif
 finish:
-	$(ORDINARY_RUN) --finish
+	$(ORDINARY_RUN) --finish $(if $(T64_REUSE_OFFERS),--reuse-offers "$(abspath $(T64_REUSE_OFFERS))")
 check-plan:
 	$(PYTHON) -B "$(T64_DEV)" $(CONTROL_FLAGS) $(PLAN_FLAGS) --check
 replan:

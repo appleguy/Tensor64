@@ -256,9 +256,29 @@ def warm_controller(base, out, recipes):
     return rebind_link._emit(base, read(base), files, out)
 
 
-def bind_offers(base, final, out, score_path, *, link=sdk_map):
+def checked_reuse(previous, out, programs):
+    """Recover the SDK paths only if this solve reproduced every linked recipe."""
+    rows = read(previous / "measured.json")["programs"]
+    for old, new in zip(rows, programs, strict=True):
+        linked = (previous / old["bundle"]).resolve()
+        rebuilt = (out / new["bundle"]).resolve()
+        if linked != rebuilt and (old["bundle"] != new["bundle"] or
+                measurements.linked_bundle_identity(linked) != measurements.linked_bundle_identity(rebuilt)):
+            raise ValueError("stored offer differs from the current ordinary solve")
+        new["bundle"] = os.path.relpath(linked, out)
+        expected = dict(old)
+        for field in ("bundle", "final_map", "sdk_outcome"):
+            expected[field] = os.path.relpath(previous / old[field], out)
+        if expected != new:
+            raise ValueError("stored SDK recipe or evidence path differs")
+
+
+def bind_offers(base, final, out, score_path, *, link=sdk_map, reuse=None):
     """Generate controls from the incumbent, without a second placement solve."""
     score = read(score_path) if score_path else None
+    if reuse is not None:
+        def link(bundle, placement, location, *, scout):
+            return reuse / location.relative_to(out) / ("link.nm" if scout else "final.nm")
     if score and score["workload"] != read(base).get("workload_info"):
         raise ValueError("different calibrated workload")
     recipes = score["recipes"] if score else {}
@@ -321,6 +341,8 @@ def bind_offers(base, final, out, score_path, *, link=sdk_map):
                              sdk_outcome=os.path.relpath(nm.parent / "sdk.json", out),
                              final_map=os.path.relpath(nm, out)))
 
+    if reuse is not None:
+        checked_reuse(reuse, out, programs)
     return compare(out, score_path, programs)
 
 
@@ -362,7 +384,7 @@ def reprice(previous, out, score, base):
     return compare(out, score, programs)
 
 
-def finish(root, *, output=None, final_map=None, link=sdk_map, resume=False):
+def finish(root, *, output=None, final_map=None, link=sdk_map, resume=False, reuse=None):
     """The recorded choice is provisional until the driver's final SDK check."""
     base = root / "ordinary/solve/bundle.json"
     score = V6 / "measured" / (workload(base).name + ".json")
@@ -371,7 +393,11 @@ def finish(root, *, output=None, final_map=None, link=sdk_map, resume=False):
     out.mkdir(parents=True)
     previous = root / "offers/measured.json"
     try:
-        if (resume and previous.is_file() and score.is_file()
+        if reuse is not None:
+            if not resume or not reuse.is_relative_to(root):
+                raise ValueError("reuse requires existing offers from this plan directory")
+            manifest, choice = bind_offers(base, root/"ordinary/final.nm", out, score, reuse=reuse)
+        elif (resume and previous.is_file() and score.is_file()
                 and any(not r["warm_router"] for r in read(score)["recipes"].values())):
             manifest, choice = reprice(previous, out, score, base)
         else:
@@ -401,11 +427,15 @@ def main(argv=None):
     parser.add_argument("--output", type=Path)
     parser.add_argument("--final-map", type=Path)
     parser.add_argument("--finish", action="store_true", help="reuse a prior solve and any SDK outcomes")
+    parser.add_argument("--reuse-offers", type=Path, help="verify prior offer links against the same solve")
     args = parser.parse_args(argv)
+    if args.reuse_offers and not args.finish:
+        parser.error("--reuse-offers requires --finish")
     if args.finish:
         if not args.plan_out or args.workload:
             parser.error("--finish uses an existing --plan-out with its original workload")
-        return finish(args.plan_out.resolve(), output=args.output, final_map=args.final_map, resume=True)
+        return finish(args.plan_out.resolve(), output=args.output, final_map=args.final_map, resume=True,
+                      reuse=args.reuse_offers.resolve() if args.reuse_offers else None)
     root = (args.plan_out or driver.CORE/"build"/datetime.now().strftime("plan-%Y%m%d-%H%M%S-%f")).resolve()
     root.mkdir(parents=True)
     prompt, binding = resolve(args.workload, root)
