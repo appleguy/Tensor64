@@ -9,9 +9,9 @@ WIDTH = 512
 VOCAB_SIZE = 16_384
 HEAD_DIM = 64
 ROTARY_DIM = 32
-LEX_ROWS = 131_072
+LEX_ROWS = 1_048_576
 LEX_WIDTH = 64
-PARAMETERS = 100_392_800
+PARAMETERS = 335_273_824
 
 
 class RMSNorm(nn.RMSNorm):
@@ -65,6 +65,7 @@ class LexicalMemory(nn.Module):
     def __init__(self):
         super().__init__()
         self.banks = nn.Embedding(4 * LEX_ROWS, LEX_WIDTH)
+        self.banks.weight._no_weight_decay = True
         self.gates = nn.Linear(WIDTH, 4, bias=False)
         self.out = nn.Linear(4 * LEX_WIDTH, WIDTH, bias=False)
         nn.init.normal_(self.banks.weight, std=0.02)
@@ -85,6 +86,7 @@ class LexicalMemory(nn.Module):
             for offset in range(order - 1, -1, -1):
                 shifted = padded[4 - offset:4 - offset + tokens.numel()]
                 mixed = (mixed ^ shifted) * multiplier
+            # Widen only the mask: the low 17 bits still select the original row.
             row = (mixed ^ (mixed >> 16)) & (LEX_ROWS - 1)
             indices.append(row + bank * LEX_ROWS)
             valid.append(age >= order - 1)
@@ -154,7 +156,7 @@ class T2(nn.Module):
 
 
 def build(device):
-    """Construct the fixed 100.39M T2 with the installed upstream GDN-2 layer."""
+    """Construct the 335.27M T2 with the installed upstream GDN-2 layer."""
     from fla.layers.gdn2 import GatedDeltaNet2
 
     return T2(GatedDeltaNet2).to(device=device, dtype=torch.float32)
