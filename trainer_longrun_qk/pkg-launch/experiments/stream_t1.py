@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 
 PINS = {
+    "t1_one_turn": "5a9fcc1601cfc10ed74dad4c725b535865a0bd42432327c041c91866f635d092",
     "native_lm_eval": "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6",
     "t1_arc_free": "9e7320e63b3cacf12d53ae6e9472ea8b578ecc80be5457c780f5f2b73821c778",
     "t1_likelihood": "d8b231ccbc45cbb4e5cea6d4ed1eaa5510b2e1abb24198c1d17ee1f61a44dd0e",
@@ -28,6 +29,8 @@ if 'test_t1_likelihood' in payload:
     unittest.main(module=pkg.test_t1_likelihood, verbosity=2)
 elif 't1_arithmark' in payload:
     pkg.t1_arithmark.main(pkg.v6_throughput)
+elif 't1_one_turn' in payload:
+    pkg.t1_one_turn.main(pkg.v6_throughput)
 else:
     pkg.t1_likelihood.main(pkg.v6_throughput)
 """
@@ -39,9 +42,12 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--test", action="store_true")
     mode.add_argument("--arithmark", action="store_true")
+    mode.add_argument("--one-turn", action="store_true")
     args = parser.parse_args()
     payload = {}
     for name, pin in PINS.items():
+        if name == "t1_one_turn" and not args.one_turn:
+            continue
         if name == "t1_arithmark" and not args.arithmark:
             continue
         if name == ("v6_throughput" if args.test else "test_t1_likelihood"):
