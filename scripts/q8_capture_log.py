@@ -667,6 +667,7 @@ def terminals(fixture):
     if fixture in STAGED_SERIES_TAGS:
         tag = STAGED_SERIES_TAGS[fixture]
         long_prompt = (fixture in (JOINT_WHOLE_V6_VO_B10_FIXTURE, JOINT_WHOLE_V6_VO_B10_OFF_FIXTURE,
+                                   "tinybrain-router-choice-b10-cpu", "tinybrain-router-choice-b10-selected",
                                    *JOINT_WHOLE_V6_RETENTION_B10_FIXTURES) or
                        fixture in (RESIDENT_B10_TAGS | JOINT_B10_TAGS))
         prompt, cap = (25, 11) if long_prompt else (23, 3)
