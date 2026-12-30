@@ -50,11 +50,20 @@ cli += '''
 module = json.dumps(str(source/"src/sc64/mod.rs"))
 extension = json.dumps(str(scratch/"sc64_scratch.rs"))
 mapper = sys.stdin.read()
-if sys.argv[1:] == ["--full"]:
+if sys.argv[1:] in (["--full"], ["--dense"]):
     cli = cli.replace("(start+56)*512>bytes", "start!=0 || bytes==0").replace(
         "(28672,0)|(245781504,93324)", "(239386336,0)|(245781504,0)")
     if "239386336" not in cli or "const FULL_NATIVE" not in mapper:
         raise ValueError("full mapper requires full.rs")
+    if sys.argv[1] == "--dense":
+        # Same byte count as the original packed image. Bind both name and content.
+        pin = "520bef72ace29c41f789b6d6162937681ee0d73a458801ff6844b6b7e8c3189f"
+        selector = "!matches!((bytes,start),(239386336,0)|(245781504,0))"
+        expected = 'match bytes { 239386336 => FULL_NATIVE, 245781504 => FULL_PACKED, _ => "" }'
+        if cli.count(selector) != 1 or mapper.count(expected) != 1:
+            raise ValueError("unexpected full mapper identity checks")
+        cli = cli.replace(selector, '(path!="/T64/V6PLAN01.BIN" || bytes!=245781504)')
+        mapper = mapper.replace(expected, json.dumps(pin))
 elif sys.argv[1:] == ["--up"]:
     mapper = mapper.replace("3fa4a83810c44d89cef73b3d54e7d0aaad56da1571ebe6facf8bee2fea76d01b",
                             "54e6b1f74c22166aac69bbf134442ee1a336d2fe401b1beec9593be5c90f41af")
@@ -62,7 +71,7 @@ elif sys.argv[1:] == ["--up"]:
     if "54e6b1f74c22166a" not in mapper or "104226" not in cli:
         raise ValueError("missing up-band identity")
 elif sys.argv[1:]:
-    raise ValueError("expected --full, --up or no arguments")
+    raise ValueError("expected --full, --dense, --up or no arguments")
 entry.write_text(f"mod sc64 {{ include!({module}); include!({extension}); }}\n"
                  +head+driver+mapper+cli)
 subprocess.run(["cargo","rustc","--offline","--locked","--bin","sc64deployer","--",
