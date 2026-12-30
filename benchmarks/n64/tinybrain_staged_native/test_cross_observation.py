@@ -26,6 +26,15 @@ def check(raw):
     return observe.validate(raw, fixture=observe.CROSS_FIXTURE, rom_zhash=observe.CROSS_ROM)
 
 
+def cross_off_wire(tokens=(31928, 21661, 25, 7)):
+    raw = op6_wire(tokens)
+    raw = re.sub(r"(,src=1,[^\n]*?,tail=)\d+(,[^\n]*?,enter=(\d+),)",
+                 r"\g<1>\g<3>\g<2>", raw)
+    rows = [f"TBDS,CROSS,i={i},post=0,claim=0,sectors=0,issue=0,wait=0,span=0"
+            for i in range(1, len(tokens)+1)]
+    return raw.replace("TBDS,IDS,", "\n".join(rows)+"\nTBDS,IDS,")
+
+
 class Cross(unittest.TestCase):
     def test_carry_through_stop_or_cap(self):
         for tokens in ((7,), (12, 1), (12, 9, 7), (12, 9, 8, 7), (12, 9, 8, 6)):
@@ -64,3 +73,26 @@ class Cross(unittest.TestCase):
             observe.validate(raw, fixture=observe.CROSS_FIXTURE, rom_zhash=observe.OP6_ROM)
         with self.assertRaises(ValueError):
             observe.validate(raw, fixture=observe.OP6_FIXTURE, rom_zhash=observe.CROSS_ROM)
+
+    def test_posting_off(self):
+        for tokens in ((7,), (12, 1), (12, 9, 7), (12, 9, 8, 7), (12, 9, 8, 6)):
+            raw = cross_off_wire(tokens)
+            result = observe.validate(raw, fixture=observe.CROSS_OFF_FIXTURE, rom_zhash=observe.CROSS_OFF_ROM)
+            self.assertEqual(result["phases"][1]["issued"]["expert"]["early"], 832)
+            self.assertEqual([r["i"] for r in result["cross"]], list(range(1, len(tokens)+1)))
+
+    def test_posting_off_rejects_active_and_malformed_receipts(self):
+        off = cross_off_wire()
+        for raw, fixture, pin in (
+                (off, observe.CROSS_OFF_FIXTURE, observe.CROSS_ROM),
+                (cross_wire(), observe.CROSS_FIXTURE, observe.CROSS_OFF_ROM),
+                (off, observe.CROSS_FIXTURE, observe.CROSS_ROM),
+                (cross_wire(), observe.CROSS_OFF_FIXTURE, observe.CROSS_OFF_ROM),
+                (op6_wire(), observe.CROSS_OFF_FIXTURE, observe.CROSS_OFF_ROM),
+                (off.replace("CROSS,i=2,", "CROSS,i=1,"), observe.CROSS_OFF_FIXTURE, observe.CROSS_OFF_ROM),
+                (off.replace("post=0,", "post=1,", 1), observe.CROSS_OFF_FIXTURE, observe.CROSS_OFF_ROM),
+                (re.sub(r"TBDS,CROSS,i=2,[^\n]*\n", "", off), observe.CROSS_OFF_FIXTURE, observe.CROSS_OFF_ROM),
+                (re.sub(r"(,src=1,[^\n]*?,tail=)(\d+)", lambda m: m[1]+str(int(m[2])-1), off, count=1),
+                 observe.CROSS_OFF_FIXTURE, observe.CROSS_OFF_ROM)):
+            with self.subTest(fixture=fixture, pin=pin), self.assertRaises(ValueError):
+                observe.validate(raw, fixture=fixture, rom_zhash=pin)

@@ -668,6 +668,9 @@ OP6_FIXTURE = "tinybrain-router-prep-op6"
 OP6_ROM = "47875da2850ebaa50c5a05d998fd31757918ee391b91fe558bba2110ea3e99c5"
 CROSS_FIXTURE = "tinybrain-router-prep-cross"
 CROSS_ROM = "f3404dc0cc89582077dbe1162a7fd772ec31aaf71bd93a63a37e72ae585a694e"
+CROSS_OFF_FIXTURE = "tinybrain-router-prep-cross-off"
+CROSS_OFF_ROM = "c60d2dd5a0843f1de55eff68922489e4fa65313f93ba37347c427859acfcb3cc"
+CROSS_LINKS = {CROSS_FIXTURE: (CROSS_ROM, 27), CROSS_OFF_FIXTURE: (CROSS_OFF_ROM, 26)}
 OP6_FIELDS = ("i l e w src release begin end eligible tail seen head ready enter issue status "
               "poll busy idle ack restore ret consume s seq page slot wait admit")
 
@@ -702,6 +705,16 @@ def _check_cross(result, rows):
                 or wait > min(p["singleton"]["wait"], down["sd"])
                 or span < sampled.get(i, 0) or issue + span + wait > p["ticks"]):
             raise ValueError("CROSS timing outside nested rails or phase")
+    result["cross"] = rows
+
+
+def _check_cross_off(result, rows):
+    for phase, row in zip(result["phases"][1:], rows, strict=True):
+        if row["i"] != phase["i"] or any(value for key, value in row.items() if key != "i"):
+            raise ValueError("expected zero CROSS counters in every posting-OFF phase")
+    for row in result["op6"]:
+        if row["src"] == 1 and not row["enter"] <= row["tail"] <= row["wait"]:
+            raise ValueError("posting-OFF fill must publish at ordinary DOWN demand")
     result["cross"] = rows
 
 
@@ -1060,11 +1073,11 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             raise ValueError("OP6 link mismatch")
         selected = 1
         choice = (rom_zhash, (23,), 0x7ff, 618, 26)
-    elif fixture == CROSS_FIXTURE or rom_zhash == CROSS_ROM:
-        if fixture != CROSS_FIXTURE or rom_zhash != CROSS_ROM:
+    elif fixture in CROSS_LINKS or any(pin == rom_zhash for pin, _ in CROSS_LINKS.values()):
+        if fixture not in CROSS_LINKS or CROSS_LINKS[fixture][0] != rom_zhash:
             raise ValueError("CROSS link mismatch")
         selected = 1
-        choice = (rom_zhash, (23,), 0x7ff, 618, 27)
+        choice = (rom_zhash, (23,), 0x7ff, 618, CROSS_LINKS[fixture][1])
     elif view or any(pin == rom_zhash for pin, _ in ROUTER_VIEW.values()):
         if not view or view[0] != rom_zhash:
             raise ValueError("native view link mismatch")
@@ -1082,9 +1095,9 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         lines, queue = _queue_witness(lines, 4)
         if fixture in Q6H:
             lines, q6h = _q6h_rows(lines, Q6H[fixture][1])
-        if fixture == CROSS_FIXTURE:
+        if fixture in CROSS_LINKS:
             lines, cross = _cross_records(lines)
-        if fixture in (OP6_FIXTURE, CROSS_FIXTURE):
+        if fixture == OP6_FIXTURE or fixture in CROSS_LINKS:
             lines, op6 = _op6_records(lines)
         if fixture in FIRST_DOWN:
             import down_request16_receipt
@@ -1096,7 +1109,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if view:
             lines, view_rows = _native_views(lines, view[1], b10=fixture in B10_VIEW)
         if ((view and fixture not in B10_VIEW) or fixture in ROUTER_PREP or fixture in Q6H
-                or fixture in (OP6_FIXTURE, CROSS_FIXTURE)):
+                or fixture == OP6_FIXTURE or fixture in CROSS_LINKS):
             prep = _prep_rows(lines, selected)
             lines = prep["clean_lines"]
         router = _router_rows(lines, choice[2], choice[1])
@@ -1214,10 +1227,12 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             if sum(r["wall"] for r in q6h if r["i"] == i) > phase["operators"]["down"]["wall"]:
                 raise ValueError("Q6H epochs exceed down window")
         result["q6h"] = q6h
-    if fixture in (OP6_FIXTURE, CROSS_FIXTURE):
+    if fixture == OP6_FIXTURE or fixture in CROSS_LINKS:
         _check_op6(result, op6)
     if fixture == CROSS_FIXTURE:
         _check_cross(result, cross)
+    elif fixture == CROSS_OFF_FIXTURE:
+        _check_cross_off(result, cross)
     if fixture in DOWN_PREP:
         for row, phase in zip(down_rows, result["phases"][1:], strict=True):
             op = phase["operators"]["down"]
