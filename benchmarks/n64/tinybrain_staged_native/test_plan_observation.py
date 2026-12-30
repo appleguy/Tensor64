@@ -285,6 +285,7 @@ class Observation(unittest.TestCase):
             rows = wire.replace("TBDS,SESSION_EDGE,", witness + "\nTBDS,SESSION_EDGE,", 1)
             result = observe.validate(rows, fixture=name, rom_zhash=pin)
             self.assertEqual(result["queue"]["active"], active)
+            self.assertEqual(result["offset"], 0 if name == "tinybrain-qw-handoff-zero" else 0x700)
             self.assertEqual(result["rom_zhash"], pin)
             for invalid in (wire, rows.replace(witness, witness + "\n" + witness),
                             rows.replace(f"peak={active}", "peak=1")):

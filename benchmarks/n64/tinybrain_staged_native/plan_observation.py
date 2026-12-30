@@ -463,7 +463,14 @@ Q6D_SELECTED = {
     "tinybrain-joint-whole-v6-choosev-limited": ("90ecec3135044509a506690b113730f7f452b095bafd98d51f37d472c8d1d081", 641, 26),
 }
 
+# The profiler checks and removes QW handoff rows before base decoding.
+QW_HANDOFF = {
+    "tinybrain-qw-handoff-700": ("735fc9df48ea6a7daa79eb756ac10eb10ab7a37be4e74e8a6d405e459e11af17", 0x700),
+    "tinybrain-qw-handoff-zero": ("df7cabc521031b1cd2dbbe69457b5809f1b4e4a1dd9006837e8e79e15c181e62", 0),
+}
+
 Q6D_FULL_QUEUE = {
+    **{name: (pin, 4) for name, (pin, _) in QW_HANDOFF.items()},
     **{name: (pin, 4) for name, (pin, _, _) in Q6D_SELECTED.items()},
     **{name: (pin, 4) for name, (pin, _) in Q6D_VALUE.items()},
     **{name: (pin, 4) for name, (pin, _) in Q6D_T5.items()},
@@ -676,7 +683,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if fixture not in Q6D_FULL_QUEUE or Q6D_FULL_QUEUE[fixture][0] != rom_zhash:
             raise ValueError("whole expert queue and linked ROM disagree")
         lines, queue = _queue_witness(lines, Q6D_FULL_QUEUE[fixture][1], t5, t4, value)
-        early_pi, offset = True, 0x700
+        early_pi = True
+        offset = QW_HANDOFF[fixture][1] if fixture in QW_HANDOFF else 0x700
     elif fixture == SDWAIT_FIXTURE or rom_zhash == SDWAIT_ROM:
         if fixture != SDWAIT_FIXTURE or rom_zhash != SDWAIT_ROM:
             raise ValueError("SD wait fixture and linked ROM disagree")
