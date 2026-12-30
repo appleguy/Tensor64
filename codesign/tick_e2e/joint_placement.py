@@ -42,6 +42,23 @@ def verify(pools, counts, windows, exclusions, assignment):
     return sum(sum(p.values[:n]) for p,n in zip(pools,counts))
 
 
+def _cell_counts(model, gaps, counts, limit, align, before, after):
+    """Assign fixed or solver-selected multiplicities to disjoint spans."""
+    extra = ((before+after+align-1)//align)*align
+    cells = {}
+    for size, count in counts.items():
+        if size <= 0 or size % align:
+            raise ValueError("payload not aligned")
+        for j in range(len(gaps)):
+            cells[size,j] = model.new_int_var(0,limit,f"s{size}g{j}")
+        model.add(sum(cells[size,j] for j in range(len(gaps))) == count)
+    for j,(lo,hi,_) in enumerate(gaps):
+        first = ((lo+before+align-1)//align)*align
+        capacity = max(0,hi-first+extra-after)
+        model.add(sum((size+extra)*cells[size,j] for size in counts)<=capacity)
+    return cells
+
+
 def aligned_pack(specs, windows, exclusions, states):
     """Bounded count formulation when alignment and exterior guards agree.
 
@@ -60,18 +77,9 @@ def aligned_pack(specs, windows, exclusions, states):
     sizes = sorted({s[0] for s in shapes.values()})
     if len(gaps)*len(sizes)>states:
         raise window_pack.SearchLimit("shape matrix")
-    extra = ((before+after+align-1)//align)*align
     model = cp_model.CpModel()
-    cells = {}
-    for size in sizes:
-        count = sum(s[0]==size for s in shapes.values())
-        for j in range(len(gaps)):
-            cells[size,j] = model.new_int_var(0,count,f"s{size}g{j}")
-        model.add(sum(cells[size,j] for j in range(len(gaps)))==count)
-    for j,(lo,hi,_) in enumerate(gaps):
-        first = ((lo+before+align-1)//align)*align
-        capacity = max(0,hi-first+extra-after)
-        model.add(sum((size+extra)*cells[size,j] for size in sizes)<=capacity)
+    counts = {size: sum(s[0]==size for s in shapes.values()) for size in sizes}
+    cells = _cell_counts(model, gaps, counts, len(specs), align, before, after)
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
     solver.parameters.max_time_in_seconds = 0.025

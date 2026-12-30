@@ -49,25 +49,128 @@ def _inputs(model, grant, values):
     return tuple(pools), windows
 
 
-def _export(model, grant, pools, counts, addr):
+def _export(model, grant, pools, counts, addr, prefixes=None):
     layers, slots = [], []
     for x, p, n in zip(model["expert_layers"], pools, counts, strict=True):
         ids = []
         for rank in range(n):
             key = f"{p.name}s{rank}"
             start = addr[key]
-            end = start + p.size
+            packets = x["request_extents"]
+            cut = len(packets) if prefixes is None else prefixes[key]
+            end = start + (p.size if cut == len(packets) else packets[cut]["offset"])
             ids.append(len(slots))
             slots.append(dict(id=len(slots), group=x["group"], payload=[start, end],
                               guard_before=start-p.before, guard_after=end, key=key,
                               rank=None if model.get("routing") == "dense" else rank,
                               allocation=[start-p.before, end+p.after], request_extents=x["request_extents"],
                               lifetime=dict(acquire="fill", ready="all_ack", release="handback")))
+            if cut != len(packets):
+                slots[-1]["resident_packets"] = cut
         layers.append(dict(layer=x["layer"], slots=ids))
     return dict({k:model[k] for k in ('routing',) if k in model},
                 schema="tick-placement-v1", address_space=grant["address_space"],
                 packed_image=model["image"], publication=grant["publication"],
                 windows=grant["windows"], exclusions=grant["exclusions"], layers=layers, slots=slots)
+
+
+def compile_prefixes(model, grant, values, cuts, *, reserved=(), seconds=1, coverage=False,
+                     minimum_full=None, avoided_ticks=None, staging=()):
+    """Jointly select packet-aligned prefixes, rank quotas and guarded homes.
+
+    values are per-rank access frequencies in a common integer scale.
+    coverage prioritizes covering more starts, with saved bytes breaking ties.
+    Alternatively supply expected stall reduction at each permitted cut.
+    Reserved spans include currently bound staging pages outside the slot ABI.
+    """
+    from collections import defaultdict
+    from ortools.sat.python import cp_model
+    from . import window_pack
+    pools, windows = _inputs(model, grant, values)
+    if coverage and avoided_ticks is not None:
+        raise ValueError("choose one prefix objective")
+    exclusions = [*grant["exclusions"], *reserved]
+    _, ranges, excluded = window_pack._inputs([], windows, exclusions)
+    gaps = list(window_pack._gaps(ranges, excluded))
+    geometry = {p.spec()[1:] for p in pools}
+    if len(geometry) != 1:
+        raise ValueError("expected common alignment and guards")
+    (align, before, after), = geometry
+    if any(type(n) is not int or n <= 0 for n in staging):
+        raise ValueError("invalid staging payload")
+    solver_model = cp_model.CpModel()
+    sizes = defaultdict(list)
+    choices, gains = {}, []
+    max_bytes = sum(sum(p.values)*p.size for p in pools)
+    for x, p in zip(model["expert_layers"], pools, strict=True):
+        packets = x["request_extents"]
+        ends = sorted(set(cuts[x["layer"]]) | {len(packets)})
+        if (any(type(c) is not int or not 1 <= c <= len(packets) for c in ends)
+                or any(v < 0 for v in p.values)
+                or any(a["offset"] >= b["offset"] for a,b in zip(packets, packets[1:]))):
+            raise ValueError("invalid packet prefix or rank value")
+        previous = p.size
+        floor = 0 if minimum_full is None else minimum_full[x["layer"]]
+        if type(floor) is not int or not 0 <= floor <= len(p.values):
+            raise ValueError("invalid full-slot minimum")
+        for r, weight in enumerate(p.values):
+            key = f"{p.name}s{r}"
+            row = {}
+            for cut in ends:
+                size = p.size if cut == len(packets) else packets[cut]["offset"]
+                bit = solver_model.new_bool_var(f"{key}p{cut}")
+                row[cut] = (size, bit)
+                sizes[size].append(bit)
+                benefit = size + (max_bytes+1 if coverage else 0)
+                if avoided_ticks is not None:
+                    benefit = avoided_ticks[x["layer"]][cut]
+                    if type(benefit) is not int or benefit < 0:
+                        raise ValueError("invalid prefix benefit")
+                gains.append(weight * benefit * bit)
+            choices[key] = row
+            solver_model.add(sum(b for _, b in row.values()) <= int(weight > 0))
+            selected = sum(s*b for s,b in row.values())
+            solver_model.add(selected <= previous)
+            if r < floor:
+                solver_model.add(selected == p.size)
+            previous = selected
+    for size in staging:
+        sizes[size].append(1)
+    cells = jp._cell_counts(solver_model, gaps, {s:sum(v) for s,v in sizes.items()},
+                            len(choices)+len(staging), align, before, after)
+    solver_model.maximize(sum(gains))
+    solver = cp_model.CpSolver()
+    solver.parameters.num_search_workers = 1
+    solver.parameters.max_time_in_seconds = seconds
+    status = solver.solve(solver_model)
+    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        raise window_pack.SearchLimit(solver.status_name(status))
+    chosen, pending, specs, addresses = {}, defaultdict(list), [], {}
+    for key, row in choices.items():
+        for cut, (size, bit) in row.items():
+            if solver.value(bit):
+                chosen[key] = cut
+                pending[size].append(key)
+                specs.append(dict(id=key, size=size, alignment=align,
+                                  guard_before=before, guard_after=after))
+    for i, size in enumerate(staging):
+        key = f"stage{i}"
+        pending[size].append(key)
+        specs.append(dict(id=key, size=size, alignment=align, guard_before=before, guard_after=after))
+    for j,(lo,_,_) in enumerate(gaps):
+        for size in sizes:
+            for _ in range(solver.value(cells[size,j])):
+                start = ((lo+before+align-1)//align)*align
+                addresses[pending[size].pop()] = start
+                lo = start + size + after
+    window_pack.validate(specs, windows, exclusions, addresses)
+    quotas = [sum(f"{p.name}s{r}" in chosen for r in range(len(p.values))) for p in pools]
+    plan = _export(model, grant, pools, quotas, addresses, chosen)
+    pages = [(addresses[f"stage{i}"],size) for i,size in enumerate(staging)]
+    return plan, dict(status=solver.status_name(status), quotas=quotas, coverage=coverage,
+                      extra_staging=pages,
+                      reserved=reserved, score=solver.value(sum(gains)),
+                      bound=solver.best_objective_bound)
 
 
 def unpack(doc):

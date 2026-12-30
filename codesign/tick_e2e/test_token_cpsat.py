@@ -5,10 +5,36 @@ import unittest
 
 from .event_ir import Event, Graph
 from .inventory import Quantity
-from .token_cpsat import Layout, Switch, solve
+from .token_cpsat import Layout, Switch, retained_prefixes, solve
 from .verify_schedule import Interval
 from .whole_token import Joined
 from .workload import ModelWorkload
+
+
+class Retention(unittest.TestCase):
+    def test_staged_suffix_held_through_pi(self):
+        from .prefix_timeline import PacketTime, timeline
+        jobs = [PacketTime(0,2,10),PacketTime(5,3,2,True),PacketTime(5,3,2)]
+        # Gate finishes at 12. With one page, the second SD starts at 15.
+        self.assertEqual(timeline(jobs,pages=1,landings=2)["elapsed"],25)
+        two = timeline(jobs,pages=2,landings=2)
+        self.assertEqual(two,dict(elapsed=20,sd=10,pi=8,consumer=14,sd_wait_on_pi=0,posts=2))
+        self.assertEqual(timeline(jobs,pages=2,landings=1)["elapsed"],22)
+        with self.assertRaises(ValueError):
+            timeline(jobs,pages=0,landings=2)
+
+    def test_compatible_only_and_stable_ties(self):
+        shapes = ["A", "A", "B"]
+        old = [1, 1, 1]
+        self.assertEqual(retained_prefixes(shapes, old, [[3,2], [1,0], [4,4]]), [2,0,1])
+        self.assertEqual(retained_prefixes(shapes, old, [[4,2], [2,1], [4,4]]), old)
+        # Rank two can never be chosen without paying for rank one.
+        self.assertEqual(retained_prefixes(shapes, old, [[0,9], [6,5], [1,1]]), [0,2,1])
+
+    def test_invalid_profiles(self):
+        for values in ([], [[1]], [[1,-1]], [[1,False]]):
+            with self.assertRaises(ValueError):
+                retained_prefixes(["A"], [2], values)
 
 
 class TokenSearch(unittest.TestCase):

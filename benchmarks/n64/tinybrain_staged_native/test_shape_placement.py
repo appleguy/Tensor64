@@ -3,7 +3,7 @@ import unittest
 
 from codesign.tick_e2e.joint_residency import CatalogSpan
 from codesign.tick_e2e.model_description import Packet
-from codesign.tick_e2e.shape_placement import compile_slots, describe
+from codesign.tick_e2e.shape_placement import compile_prefixes, compile_slots, describe
 from joint_placement_reader import compile_placement, layout_c
 
 
@@ -24,6 +24,62 @@ def grant(lo, capacity):
 
 
 class ShapePlacement(unittest.TestCase):
+    def test_preserve_full_plus_prefix_with_reserved_page(self):
+        model = shape(False)
+        plan, result = compile_prefixes(model, grant(0, 88), {5:[6,4]}, {5:[1]},
+                                        reserved=[(40,56)], minimum_full={5:1})
+        self.assertEqual(result["quotas"], [2])
+        self.assertEqual(result["score"], 6*24+4*16)
+        full, partial = plan["slots"]
+        self.assertNotIn("resident_packets", full)
+        self.assertEqual(full["allocation"], [0,40])
+        self.assertEqual(partial["allocation"], [56,88])
+        self.assertEqual(partial["resident_packets"], 1)
+        self.assertEqual(partial["request_extents"], full["request_extents"])
+        short, _ = compile_prefixes(model, grant(0,87), {5:[6,4]}, {5:[1]},
+                                    reserved=[(40,56)], minimum_full={5:1})
+        self.assertEqual(short["slots"], [full])
+
+    def test_coverage_tradeoff_and_dense(self):
+        memory = grant(0,64)
+        for coverage, sizes in ((True,[16,16]), (False,[24])):
+            plan,_ = compile_prefixes(shape(False),memory,{5:[10,1]},{5:[1]},coverage=coverage)
+            self.assertEqual([s["payload"][1]-s["payload"][0] for s in plan["slots"]],sizes)
+        dense,_ = compile_prefixes(shape(True),grant(0,32),{5:[1]},{5:[1]})
+        self.assertIsNone(dense["slots"][0]["rank"])
+        self.assertEqual(dense["slots"][0]["resident_packets"],1)
+        for cut in (0,3,True):
+            with self.assertRaises(ValueError):
+                compile_prefixes(shape(True),memory,{5:[1]},{5:[cut]})
+
+    def test_staging_and_retention_share_capacity(self):
+        plan, audit = compile_prefixes(shape(False),grant(0,64),{5:[8,5]},{5:[1]},
+                                       staging=[16], avoided_ticks={5:{1:11,2:12}})
+        self.assertEqual(audit["score"],88)
+        self.assertEqual(audit["quotas"],[1])
+        addr,size = audit["extra_staging"][0]
+        a,b = plan["slots"][0]["allocation"]
+        self.assertTrue(addr+size+8<=a or b<=addr-8)
+
+    def test_prefill_rank_quotas_preserve_shapes(self):
+        from token_search_v6 import prefill_retention
+        from codesign.tick_e2e.whole_selection import bind
+        model = dict(image="demo",layers=2,experts=3,top_k=2,
+                     expert_layers=[dict(layer=i,group="A",payload_bytes=64) for i in range(2)])
+        slots = [dict(id=i,rank=0,payload=[i*64,(i+1)*64]) for i in range(2)]
+        plan = dict(packed_image="demo",publication="prefill_once_through_stop",
+                    layers=[dict(layer=i,slots=[i]) for i in range(2)],slots=slots)
+        policy = dict(placement=plan,selection=dict(index=0,rows=[dict(slots=2,label="demo")]))
+        policy["placement_rule"] = bind(policy,3)
+        prompt = [(0,[0,1]),(0,[1,2]),(0,[0,2]),(1,[0,2])]
+        result = prefill_retention(policy,model,prompt)
+        self.assertEqual(result["placement_rule"]["quotas"],[0,2])
+        self.assertEqual(result["placement"]["slots"][1]["payload"],[0,64])
+        self.assertEqual(plan["layers"][0]["slots"],[0])
+        for bad in (prompt[:-1],prompt+[(0,[0,0])],prompt+[(0,[0,3])]):
+            with self.assertRaises(ValueError):
+                prefill_retention(policy,model,bad)
+
     def test_guards_and_one_byte_shortfall(self):
         for dense in (True, False):
             model = shape(dense)

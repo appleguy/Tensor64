@@ -62,7 +62,8 @@ def benchmark(inputs, held):
     return results
 
 
-def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto", early_masks=None):
+def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto", early_masks=None,
+                   current_windows=None):
     """Seal bypass templates; explicit masks are keyed by full bypass group ID."""
     from codesign.event_sim.v8_layer_replay import admit_layer
     masks = {} if early_masks is None else dict(early_masks)
@@ -86,6 +87,9 @@ def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto", ear
         if depth>wave.ring.depth:
             raise ValueError("credit exceeds hardware")
         w = replace(wave,ring=replace(wave.ring,managed=True,close=False,depth=depth))
+        if current_windows is not None:
+            from cart_pages_v6 import bind_wave
+            w = bind_wave(w, current_windows)
         name = f"experts.{i}.bypass"
         row = wp.record(w, ring_issue=ring_issue, early_mask=masks.get(name))
         g = groups[name]

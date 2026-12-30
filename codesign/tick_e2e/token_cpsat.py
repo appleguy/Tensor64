@@ -15,6 +15,39 @@ from .joint_residency import FixedReservation
 from .verify_schedule import Interval, verify_schedule
 
 
+def retained_prefixes(classes, incumbent, avoided):
+    """Allocate existing compatible slots to ranked prefixes before scheduling.
+
+    avoided[i][r] is the predicted SD byte saving for retaining rank r in
+    layer i, in a common integer scale. Do not mix in retrospective hits.
+    """
+    rows = list(zip(classes, incumbent, avoided, strict=True))
+    model = cp_model.CpModel()
+    pools = defaultdict(list)
+    gains, changes, counts = [], [], []
+    for layer, (shape, old, values) in enumerate(rows):
+        if (type(old) is not int or not 0 <= old <= len(values)
+                or any(type(v) is not int or v < 0 for v in values)):
+            raise ValueError("invalid retained prefix costs")
+        choose = [model.new_bool_var(f"keep_{layer}_{r}") for r in range(len(values))]
+        for a, b in zip(choose, choose[1:]):
+            model.add(a >= b)
+        counts.append(sum(choose))
+        pools[shape].append(layer)
+        gains.extend(v * bit for v, bit in zip(values, choose))
+        changes.extend(choose[old:])
+    for layers in pools.values():
+        model.add(sum(counts[i] for i in layers) == sum(incumbent[i] for i in layers))
+    # Moving every slot is less valuable than one unit of the primary objective.
+    model.maximize(sum(gains) * (sum(incumbent) + 1) - sum(changes))
+    solver = cp_model.CpSolver()
+    solver.parameters.num_search_workers = 1
+    status = solver.solve(model)
+    if status != cp_model.OPTIMAL:
+        raise RuntimeError(f"retention solve: {solver.status_name(status)}")
+    return [solver.value(count) for count in counts]
+
+
 @dataclass(frozen=True)
 class Switch:
     key: tuple

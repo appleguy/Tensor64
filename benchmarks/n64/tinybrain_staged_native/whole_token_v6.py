@@ -528,7 +528,28 @@ def _bind_retirements(token, receipt, groups=None):
     return whole_token.join(token.streams, after=after, sp_dma=payloads)
 
 
-def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_services=None):
+def _rebind_retained(t, original, placed):
+    """Rebuild owners from prompt rows only, preserving each physical reservation."""
+    from collections import Counter
+    from joint_placement_v8 import _model, compile_placement
+    grant = {k: original[k] for k in ("windows", "exclusions", "address_space", "publication")}
+    model = _model(t.doc)
+    layout = compile_placement(placed, model, grant)
+    previous = compile_placement(original, model, grant)
+    if sorted(s.allocation for s in layout.slots) != sorted(s.allocation for s in previous.slots):
+        raise ValueError("retention changed guarded slot ranges")
+    owners = []
+    for layer, (start, end) in enumerate(zip(layout.starts, layout.starts[1:])):
+        fan = Counter(e for row in t.routes if row["phase"] == t.inputs.prompt_phase
+                      and row["layer"] == layer for e in row["ids"])
+        ranked = sorted(fan, key=lambda e: (-fan[e], e))[:end-start]
+        slots = [(s.base, s.size) for s in layout.slots[start:end]]
+        owners.append(dict(zip(ranked, slots)))
+    return owners
+
+
+def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_services=None,
+            retained=None):
     def read(path):
         return json.loads(path.read_text())
     spec = read(config)
@@ -559,10 +580,14 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
             or layout not in [x[1] for x in t.spec.layouts]):
         raise ValueError("wrong workload or unlinked layout")
     t.layout = layout
-    placed = policy["placement"]
+    placed = policy["placement"] if retained is None else retained
     original = read(inp.placement)
-    if (placed["packed_image"] != t.doc["image"] or placed["layers"] != original["layers"]
-            or [x["payload"] for x in placed["slots"]] != [x["payload"] for x in original["slots"]]):
+    if retained is not None or "prefill_retention" in policy:
+        if policy["placement_rule"]["tie"] != "lower_id":
+            raise ValueError("unsupported retention tie rule")
+        t.fixed = _rebind_retained(t, original, placed)
+    elif (placed["packed_image"] != t.doc["image"] or placed["layers"] != original["layers"]
+          or [x["payload"] for x in placed["slots"]] != [x["payload"] for x in original["slots"]]):
         raise ValueError("historical prompt does not establish selected owners")
     clocks = calibrated(timed)[1]
     groups = {g["id"]: g for g in policy["groups"]}
