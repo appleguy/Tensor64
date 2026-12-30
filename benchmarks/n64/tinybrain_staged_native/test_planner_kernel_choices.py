@@ -8,8 +8,39 @@ from unittest.mock import patch
 
 import planner_kernel_choices as pc
 from v_kernel_choice import STOCK, PAIRED, FOLD, DIGESTS
-from planner_producer import _dense_timing, _dense_comparison
+from planner_producer import _dense_timing, _dense_comparison, _emit_text_placement
 from token_inputs import TokenInputs
+
+
+class TextPlacement(unittest.TestCase):
+    def test_unpriced_controls(self):
+        for offsets,incumbent,expected in (([0],32,0),([32],0,32),([32,0],0,0),([0,32],32,32)):
+            files, audit = {}, {}
+            offer = dict(allowed_offsets=offsets,incumbent_offset=incumbent,reservation=32)
+            with patch("planner_producer.v6.save") as save:
+                _emit_text_placement({"text_placement":offer},files,Path("out"),audit)
+            target, doc = save.call_args.args
+            self.assertEqual(files,{"text-placement":target})
+            self.assertEqual(target,Path("out/text-placement.json"))
+            self.assertEqual(doc,dict(schema="exec-down-v1",offset=expected,reservation=32,
+                reason=("forced singleton" if len(offsets)==1 else "no activation prices, retained incumbent"),
+                priced=False))
+            self.assertEqual(audit["text_placement"]["offset"],expected)
+
+    def test_missing_unknown_and_malformed_offers(self):
+        files, audit = {}, {}
+        with patch("planner_producer.v6.save") as save:
+            _emit_text_placement({},files,Path("out"),audit)
+            save.assert_not_called()
+            self.assertEqual((files,audit),({},{}))
+            offer = dict(reservation=32,allowed_offsets=[32,0],prices="unmatched.json")
+            _emit_text_placement({"text_placement":offer},files,Path("out"),audit)
+            self.assertEqual(audit["text_placement"]["offset"],0)
+            self.assertFalse(audit["text_placement"]["priced"])
+            for bad in (dict(allowed_offsets=[]),dict(allowed_offsets=[0,0]),dict(allowed_offsets=[16]),
+                        dict(allowed_offsets=[False]),dict(incumbent_offset=64),dict(reservation=64)):
+                with self.assertRaises(ValueError):
+                    _emit_text_placement({"text_placement":dict(offer,**bad)},files,Path("out"),audit)
 
 
 class DenseIncumbent(unittest.TestCase):

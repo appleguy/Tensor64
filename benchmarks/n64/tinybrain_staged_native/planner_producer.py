@@ -33,6 +33,37 @@ def read(path):
     return json.loads(Path(path).read_text())
 
 
+def _emit_text_placement(options, files, out, audit):
+    """Bind the two linker controls without extrapolating instruction-cache timings."""
+    offer = options.get("text_placement")
+    if offer is None:
+        return
+    offsets = offer["allowed_offsets"]
+    incumbent = offer.get("incumbent_offset", 0)
+    reservation = offer["reservation"]
+    if (type(reservation) is not int or reservation != 32
+            or type(incumbent) is not int or incumbent not in (0,32)
+            or not isinstance(offsets,list) or not offsets
+            or any(type(offset) is not int or offset not in (0,32) for offset in offsets)
+            or len(set(offsets)) != len(offsets)):
+        raise ValueError("invalid exec-down-v1 text reservation or offsets")
+    # Only a matched whole-token activation price may displace an incumbent.
+    # A singleton is an explicit control even if it is not the incumbent.
+    if len(offsets) == 1:
+        selected, reason = offsets[0], "forced singleton"
+    else:
+        selected = incumbent
+        reason = ("no matched activation binding" if offer.get("prices")
+                  else "no activation prices")
+        reason += ", retained incumbent"
+    doc = dict(schema="exec-down-v1",offset=selected,reservation=reservation,
+               reason=reason,priced=False)
+    target = out/"text-placement.json"
+    v6.save(target,doc)
+    files["text-placement"] = target
+    audit["text_placement"] = dict(doc,allowed_offsets=offsets,incumbent_offset=incumbent)
+
+
 @dataclass(frozen=True)
 class _Position(TokenInputs):
     position: int = 0
@@ -505,6 +536,7 @@ def produce(*, inputs, link, timed, lane, score, out, options, dense_capture=Non
     if q6_down == "scheduled":
         details.update(q6_down_backing=q6_down, q6_down_kernel_ticks=None,
                        q6_down_price_basis="stock Q6 scheduling proxy")
+    _emit_text_placement(opts,files,out,details)
     return {k:v.resolve() for k,v in files.items()},details
 
 
