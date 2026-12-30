@@ -81,8 +81,9 @@ def _value(opts, program, description, split, cold_path, waves, workload, occupi
     incumbent = dict(program, v_kernel=current)
     if current==value.FOLD and not (arena and arena==prior==program.get("v_fold_table")):
         incumbent = stock
-    if not opts.get("v_prices") or not opts.get("v_evidence"):
-        return keep("missing V prices or linked evidence")
+    missing = [key for key in ("v_prices","v_evidence") if not opts.get(key)]
+    if missing:
+        return keep("missing " + ", ".join(missing))
     baseline = default_workload()
     if (workload.prompt, workload.cap) != (baseline.prompt, baseline.cap):
         return keep("no matching workload calibration")
@@ -107,29 +108,61 @@ def _value(opts, program, description, split, cold_path, waves, workload, occupi
         def read_text(self):
             return json.dumps(self.doc)
 
-    offers = {name: BoundSplit(source.parent / path)
-              for name, path in bound["schedules"].items()}
+    offers = {}
+    unavailable = {}
+    if bound["schedules"].keys() - value.SCHEDULES:
+        raise ValueError("unknown schedule in binding")
+    for name in sorted(value.SCHEDULES):
+        path = bound["schedules"].get(name)
+        if not path:
+            unavailable[name] = "no schedule offered"
+            continue
+        try:
+            offers[name] = BoundSplit(source.parent / path)
+        except FileNotFoundError:
+            unavailable[name] = "schedule file missing"
     matches = [name for name, candidate in offers.items() if candidate.doc == split]
     if len(matches) != 1:
-        return keep("producer split does not identify a priced schedule")
+        selected, original, info = keep("producer split does not identify a unique offered schedule")
+        return selected, original, dict(info, rejected=unavailable)
     name, = matches
     # A disjoint fold reservation is always explicit and may be declined.
+    prices = _read(opts["v_prices"])
+    priced = {(x["value_kernel"],x["schedule"]) for x in prices["fitted"]["candidates"]}
     selected, pair, audit, candidate, _ = value.produce(
-        incumbent, description, _read(opts["v_prices"]), (incumbent["v_kernel"], name), evidence, offers,
+        incumbent, description, prices, (incumbent["v_kernel"], name), evidence, offers,
         cold_path, token, fold_table=arena, rdram_grant=arena, occupied=excluded)
     selected["v_kernel"] = pair[0]
     reason = audit["incumbent_status"]
+    unavailable.update(audit["rejected_schedules"])
+    for variant in value.DIGESTS:
+        for schedule in sorted(offers.keys()-unavailable.keys()):
+            row = audit.get((variant,schedule))
+            if row is None or row["total_ticks"] is None:
+                if (variant,schedule) not in priced or row is not None:
+                    why = "missing or incomplete price"
+                elif variant==value.FOLD:
+                    why = "missing fold evidence or inadmissible reservation"
+                else:
+                    why = "missing ordered link evidence"
+                unavailable[variant+"/"+schedule] = why
+    if audit[pair]["total_ticks"] is None:
+        reason = "unpriced incumbent retained"
     if incumbent is stock:
         reason = "invalid fold reservation, " + pair[0] + " requires ordinary relink"
     return selected, candidate.doc, dict(schedule=pair[1], reason=reason,
-        price=audit[pair], rejected=audit["rejected_schedules"], basis="modeled inclusive V + exposed SD")
+        price=audit[pair], rejected=unavailable, basis="modeled inclusive V + exposed SD")
 
 
 def _prep(opts, split, cold, waves, program, description, linked, whole, router_shell):
     policy = opts.get("ap_policy", "selected")
     prices = opts.get("ap_prices")
-    if not router_shell or whole.get("matrix_handoffs") or len(whole.get("rolling_pages", ())) != 4:
-        return None, "requires joined four-credit router reader"
+    if not router_shell:
+        return None, "router reader unavailable"
+    if whole.get("matrix_handoffs"):
+        return None, "matrix handoffs active"
+    if len(whole.get("rolling_pages", ())) != 4:
+        return None, "requires four rolling credits"
     if not prices and policy != "scout":
         return None, "missing activation prices"
     args = split, cold, waves, program, description
@@ -176,12 +209,13 @@ def bind_kernel_choices(*, files, options, link, out, audit, dense_capture=None)
     for row in (waves, mixed, precision):
         row["memory"] = md
 
-    shell = bool(queue and opts.get("router_confidence") and opts.get("router_prices"))
+    missing = [key for key in ("queue_envelope","router_confidence","router_prices") if not opts.get(key)]
+    shell = not missing
     ap, ap_reason = _prep(opts, split, cold, waves, chosen, description, linked, whole, shell)
     if ap:
         split = ap["split"]
     masks = grant = None
-    r_info = dict(reason="missing envelope, router certificate or prices")
+    r_info = dict(reason="missing " + ", ".join(missing))
     if shell:
         router.certificate(Path(opts["router_confidence"]))
         policy = opts.get("router_policy", "selected")

@@ -1,11 +1,70 @@
 """Host-only binding checks. The existing V6 actions are loaded in place."""
 import json
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 import planner_kernel_choices as pc
 from v_kernel_choice import STOCK, PAIRED, FOLD, DIGESTS
+from planner_producer import _dense_timing, _dense_comparison
+from token_inputs import TokenInputs
+
+
+class DenseIncumbent(unittest.TestCase):
+    def setUp(self):
+        from test_joint_horizon import A
+        self.nm = dict(buffer=(A,A+512), hp_second=(A+1024,A+1536),
+                       jp_landing_arena=(A+1024,A+1600))
+        self.inputs = SimpleNamespace(landing_count=2,offsets=None,read_only_arena=None,
+                                      timing=lambda _: None)
+        self.offer = dict(rom="measured",offset=64,early=True,margin_ticks=0)
+
+    def run_table(self, early_cost, seconds=.5, eligible=True):
+        from test_joint_horizon import stages, select_horizon
+        envelopes,layouts = TokenInputs.landings(self.inputs,self.nm)
+        stage = stages()[0]
+        ram = replace(stage.wave.grants["rdram"],windows=layouts[0][1],align=64)
+        wave = replace(stage.wave,grants=dict(stage.wave.grants,rdram=ram),
+                       eligible=frozenset(["cmd1","cmd2","cmd3"] if eligible else []))
+        stage = replace(stage,wave=wave,publish=(),precision=replace(stage.precision,
+                        layouts=layouts,envelopes=envelopes,guards=((0,0),(0,0)),seconds=seconds))
+        timing, admission = _dense_timing(self.inputs,self.nm,layouts,self.offer)
+        if timing:
+            timing = dict(timing,issues=(timing["early"],))
+        result = select_horizon([stage],orders=((True,),(False,)),timing=timing,
+                                share_dense=True,issue_costs=((0,early_cost),))
+        row = dict(role="q",layer=0,actions=result.waves[0][2]["actions"])
+        return _dense_comparison(dict(audit=result.audit,waves=[row]),self.nm,self.offer,admission)
+
+    def test_tie_timeout_and_faster_replacement(self):
+        tie = self.run_table(0)
+        self.assertEqual((tie["candidates"],tie["selected"]["offset"]),(4,64))
+        self.assertEqual(tie["changed_actions"],[])
+        self.assertEqual(tie["selected"]["early_posts"],3)
+        self.assertIn("tie",tie["reason"])
+        timeout = self.run_table(1000,seconds=0)
+        self.assertEqual(timeout["selected"]["offset"],64)
+        self.assertIn("timeout",timeout["reason"])
+        faster = self.run_table(1000)
+        self.assertEqual(faster["selected"]["offset"],0)
+        self.assertFalse(faster["selected"]["early"])
+        self.assertGreater(faster["modeled_saving"],0)
+        self.assertEqual(faster["changed_actions"][0]["first"][1][1],"PI_ISSUE")
+        self.assertTrue(faster["incumbent"]["early_permitted"])
+        self.assertFalse(self.run_table(0,eligible=False)["selected"]["early"])
+
+    def test_excluded_or_missing_does_not_expand_search(self):
+        self.inputs.offsets = (0,)
+        result = self.run_table(0)
+        self.assertEqual(result["candidates"],2)
+        self.assertIn("explicit offsets",result["reason"])
+        self.inputs.offsets = None
+        self.offer["offset"] = 128
+        self.assertIn("outside",self.run_table(0)["reason"])
+        self.offer = None
+        self.assertIn("no relative",self.run_table(0)["reason"])
 
 
 class KernelBinding(unittest.TestCase):
@@ -85,6 +144,14 @@ class KernelBinding(unittest.TestCase):
             self.assertIn(STOCK+" requires ordinary relink",record["reason"])
             unmatched = dict(self.split,active_demand=True)
             self.assertEqual(self.bind(PAIRED,schedule=unmatched,**opts)[0]["v_kernel"],PAIRED)
+            rows.pop(1)
+            proof["schedules"]["t4"] = "not-present"
+            selected,_,info = self.bind(PAIRED,**opts)
+            self.assertEqual(selected["v_kernel"],PAIRED)
+            self.assertEqual(info["reason"],"unpriced incumbent retained")
+            self.assertIn("incomplete price",info["rejected"][PAIRED+"/base"])
+            self.assertEqual(info["rejected"]["t4"],"schedule file missing")
+            self.assertEqual(info["rejected"]["t5"],"no schedule offered")
 
     def test_ap_skips_unjoined_schedule(self):
         for whole in (dict(rolling_pages=[0]),dict(rolling_pages=[0]*4,matrix_handoffs=[1])):

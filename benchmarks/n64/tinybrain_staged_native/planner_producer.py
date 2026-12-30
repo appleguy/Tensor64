@@ -42,8 +42,78 @@ class _Position(TokenInputs):
         return {i:dict(position=self.position) for i in range(self.description["layers"])}
 
 
+def _dense_timing(inputs, nm, layouts, offer):
+    """Rebind a relative incumbent inside the offered layouts. Never extend the grant."""
+    prior = inputs.timing(layouts)
+    if offer is None:
+        return prior, "no relative incumbent supplied"
+    offset, early, margin = offer["offset"], offer["early"], offer["margin_ticks"]
+    if (type(offset)!=int or offset<0 or type(early)!=bool or type(margin)!=int or margin<0
+            or not isinstance(offer["rom"],str) or not offer["rom"]):
+        raise ValueError("invalid dense incumbent")
+    target = nm["jp_landing_arena"][0] + offset
+    matches = [w for _,w in layouts if len(w)==2 and w[1][0]==target]
+    if not matches:
+        return prior, ("excluded by explicit offsets" if inputs.offsets is not None
+                       and offset not in inputs.offsets else "outside current landing offers")
+    windows, = matches
+    timing = dict(windows=windows,early=early,margin_ticks=margin,compare_actions=True)
+    if prior and prior["windows"]==windows and "exposed_issue_ticks" in prior:
+        timing["exposed_issue_ticks"] = prior["exposed_issue_ticks"]
+    return timing, "rebound to current layout"
+
+
+def _dense_comparison(doc, nm, offer, admission):
+    audit = doc["audit"]
+    rows = audit["rows"]
+    def summary(i):
+        row = rows[i]
+        return dict(index=i,offset=(row["windows"][1][0]-nm["jp_landing_arena"][0]
+                                    if len(row["windows"])==2 else None),
+                    windows=row["windows"],early_permitted=row["early"],
+                    wall_ticks=row["wall"],exposed_issue_ticks=row.get("exposed_issue_ticks"),
+                    modeled_ticks=row["wall"]+row.get("exposed_issue_ticks",0),
+                    sensitivity_delta=row["delta"])
+
+    selected = summary(audit["index"])
+    launches = []
+    for wave in doc["waves"]:
+        used = issued = 0
+        for request,op,_,_ in wave["actions"]:
+            issued += op=="PI_ISSUE" and request>used
+            used += op=="USE"
+        launches.append(issued)
+    selected.update(early=any(launches),early_posts=sum(launches))
+    info = dict(request=offer,admission=admission,candidates=len(rows),selected=selected,
+                linked_secondary=nm["hp_second"],basis="reconstructed same-input dense candidates",
+                cost_basis=("modeled wall only" if selected["exposed_issue_ticks"] is None
+                            else "modeled wall plus exposed issue ticks"))
+    if "action_changes" not in audit:
+        info["reason"] = admission
+        return info
+    timing = audit["timing"]
+    incumbent = summary(timing["incumbent"])
+    diff = incumbent["modeled_ticks"]-selected["modeled_ticks"]
+    limit = incumbent["modeled_ticks"]-timing["margin_ticks"]
+    tied = any(i!=incumbent["index"] and r["wall"]+r.get("exposed_issue_ticks",0)
+               ==incumbent["modeled_ticks"] for i,r in enumerate(rows))
+    if selected["index"]!=incumbent["index"]:
+        reason = "strict improvement over margin"
+    elif audit["status"]=="UNKNOWN":
+        reason = "timeout retained incumbent"
+    elif tied:
+        reason = "tie retained incumbent"
+    else:
+        reason = "no selected alternative below "+str(limit)+" ticks"
+    changes = [dict(change,layer=doc["waves"][change["step"]]["layer"],
+                    role=doc["waves"][change["step"]]["role"])
+               for change in audit.pop("action_changes")]
+    info.update(incumbent=incumbent,modeled_saving=diff,reason=reason,changed_actions=changes)
+    return info
+
+
 def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,q4s="q",bind_stage=None,bind_stages=None,
-           dense_cache=None,expert_schedule=None,capture=False):
+           dense_cache=None,expert_schedule=None,capture=False,dense_incumbent=None):
     t = Token(timed,lane,link,inputs=inputs)
     t.windows,t.pages = pages.layout(strip, q4s)
     t.back = {k:int(row[0],16) for k,row in imem.verify_symbols(link.read_text(), strip, q4s).items()}
@@ -78,8 +148,11 @@ def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,q4s="q",bind_st
     if capture:
         from functools import partial
         select = partial(de.select,capture=True)
-    docs = remote(select,tuple(steps),t.nm,de.imem_paging.default_model(),
-                  inputs.timing(t.spec.layouts))
+    timing, admission = _dense_timing(inputs,t.nm,t.spec.layouts,dense_incumbent)
+    docs = remote(select,tuple(steps),t.nm,de.imem_paging.default_model(),timing)
+    if dense_incumbent is not None:
+        waves = docs["decision_waves"]
+        waves["audit"]["dense_incumbent"] = _dense_comparison(waves,t.nm,dense_incumbent,admission)
     if dense_cache is not None:
         docs["decision_waves"]["audit"]["dense_cache"] = dict(
             mode=dense_cache, head="rsp", timing="inclusive service, modeled contact positions",
@@ -312,6 +385,7 @@ def produce(*, inputs, link, timed, lane, score, out, options, dense_capture=Non
     docs = _dense(inp,link,timed,lane,clocks,seconds,program.strip_backing,q4s=program.q4s_backing,
                   bind_stage=opts.get("bind_entry_stage"),
                   bind_stages=bind_stages,dense_cache=opts.get("dense_cache"),
+                  dense_incumbent=opts.get("dense_incumbent"),
                   capture=opts.get("dense_cache")==4)
     capture = docs.pop("_dense_capture",None)
     dense = docs["decision_waves"]
@@ -414,6 +488,8 @@ def produce(*, inputs, link, timed, lane, score, out, options, dense_capture=Non
                    prefill_attention=trials,split_states=states,
                    **whole_split_v6.split.split_counts(cost, trials),
                    relink=tuple(layout[1])!=nm["hp_second"],position=position)
+    if "dense_incumbent" in dense["audit"]:
+        details["dense_incumbent"] = dense["audit"]["dense_incumbent"]
     if cut is not None:
         details['first_tile_rows'] = cut
     # Occupancy is unknown before prefill. Keep capacity sensitivity separate.

@@ -6,7 +6,7 @@ handback. Do not pass hypothetical decisions or in-flight work as receipts.
 """
 from collections import Counter
 from dataclasses import dataclass, replace
-from itertools import islice
+from itertools import islice, zip_longest
 from . import joint_precision as jp, joint_residency as jr
 from .precision_check import check
 from . import joint_session as js
@@ -456,11 +456,17 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
                 candidates.append((label,rank))
                 yield path
 
+    compare = timing and timing.get("compare_actions")
+    if compare:
+        target = tuple(map(tuple,timing["windows"])), tuple(timing["issues"])
     rows=[]
     for state,parts,option in enumerate_rows():
         check(spec.geometry,state.tape,dict(state.metrics),
               final=(dict(state.tags),dict(state.rows)))
         issues=tuple(r["early"] for _,_,_,r,_ in parts)
+        if compare and (state.layout,issues)==target:
+            # Retain only the incumbent actions during the existing traversal.
+            incumbent_actions = [detail["actions"] for _,_,detail,_,_ in parts]
         rows.append(dict(label=parts[0][3]["label"],windows=state.layout,
                          program=state.image[0],early=any(issues),issues=issues,
                          wall=state.elapsed,metrics=dict(state.metrics)))
@@ -502,6 +508,14 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
     result=Result(state,waves,audit)
     from .horizon_verify import verify
     verify(steps,result,prefix,lifetimes=lifetimes)
+    if compare:
+        changes = []
+        for index,(old,(_,_,detail)) in enumerate(zip(incumbent_actions,waves,strict=True)):
+            changed = [(i,a,b) for i,(a,b) in enumerate(zip_longest(old,detail["actions"]))
+                       if a!=b]
+            if changed:
+                changes.append(dict(step=index,changed_positions=len(changed),first=changed[0]))
+        audit["action_changes"] = changes
     return result
 
 # Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79.1
