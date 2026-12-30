@@ -250,6 +250,163 @@ def select_credit_bundle(manifest, *, sizing=False):
     return bundle, summary, flags
 
 
+def _kernel_span(span):
+    return (isinstance(span, (list, tuple)) and len(span) == 2
+            and all(type(n) is int for n in span)
+            and 0x80000000 <= span[0] < span[1] <= 0x80800000)
+
+
+def _queue_document(path, image, grant=None):
+    """Check the whole guarded envelope. bind_pages rechecks the chosen placement."""
+    from types import SimpleNamespace
+    from cart_pages_v6 import page_spans
+    full = json.loads(path.read_text())
+    pages, domain = full["rolling_pages"], full["rolling_domain"]
+    if (full["image"] != image or not isinstance(pages, list) or len(pages) != 8
+            or not isinstance(domain, dict) or not domain.get("grants")
+            or set(domain) - {"grants", "reservations"}):
+        raise ValueError("invalid eight-page queue")
+    empty = SimpleNamespace(slots=())
+    page_spans(empty, pages, domain)
+    if grant is not None:
+        spans = [grant] if grant and type(grant[0]) is int else grant
+        page_spans(empty, pages, dict(domain, grants=spans))
+
+
+def select_kernel_offers(*, info, binding_doc, binding_dir, kernel, incumbent, image,
+                         session, resolve, kernel_grants=None):
+    """Bind nondefault inputs independently. The linked selectors still choose the arms."""
+    from joint_session_v8 import FAST_SD
+
+    if (not isinstance(info, dict) or not isinstance(binding_doc, dict)
+            or binding_doc.get("workload_info") != info
+            or not isinstance(image, str) or not image):
+        raise ValueError("invalid workload binding or image")
+    offers = binding_doc.get("kernel_offers", {})
+    grants = binding_doc.get("kernel_grants", {}) if kernel_grants is None else kernel_grants
+    if not isinstance(offers, dict) or not isinstance(grants, dict):
+        raise ValueError("invalid kernel offers or grants")
+    eligible, effective, reasons = {}, {}, {}
+    credits = session.get("credits") if isinstance(session, dict) else None
+    hz = binding_doc.get("clock_hz", 46875000)
+
+    def matched(key):
+        offer = offers[key]
+        grant = grants.get(key)
+        if (not isinstance(offer, dict) or offer.get("workload_info") != info
+                or offer.get("image") != image or not grant or offer.get("grant") != grant
+                or (key != "queue" and not _kernel_span(grant))):
+            raise ValueError("stale binding or grant")
+        return offer
+
+    def supplied(key, field):
+        name = matched(key)[field]
+        if not isinstance(name, str) or not name:
+            raise ValueError("invalid offer path")
+        return (binding_dir / name).resolve()
+
+    # Cartridge addresses and guards have different geometry from RDRAM.
+    if type(credits) is int and credits in (4, 8) and session.get("lifetime") == "handback":
+        try:
+            path = (supplied("queue", "queue_envelope") if "queue" in offers
+                    else resolve(kernel["queue_envelope"]))
+            if "queue" in grants and not grants["queue"]:
+                raise ValueError("missing queue grant")
+            _queue_document(path, image, grants.get("queue"))
+        except (FileNotFoundError, IsADirectoryError, ValueError, KeyError, TypeError, IndexError):
+            reasons["queue"] = "missing or incompatible guarded queue"
+        else:
+            eligible["queue"] = dict(queue_envelope=str(path))
+            effective.update(eligible["queue"])
+    else:
+        reasons["queue"] = "requires four or eight credits through handback"
+
+    # expand_offers loads only the exact registered router row on an alternate workload.
+    # The router shell requires an admitted queue and the confidence implementation.
+    if "queue" in eligible:
+        try:
+            table = json.loads(resolve(kernel["price_table"]).read_text())
+            row, = (r for r in table["router_workloads"] if r["workload_info"] == info)
+            grant = row["grant"]
+            columns = table["router"]["columns"]
+            if (hz != 46875000 or table["clock_hz"] != hz or not _kernel_span(grant)
+                    or table["router_kind"] != "modeled"
+                    or not isinstance(table["basis"]["router"], str) or not table["basis"]["router"].strip()
+                    or grant != grants.get("router", grant)
+                    or not resolve(kernel["router_confidence"]).is_file()
+                    or not isinstance(columns, list) or len(set(columns)) != len(columns)
+                    or not set("tile layer rows cpu pack cert rsp rescore fallback close reload other".split()) <= set(columns)
+                    or not isinstance(row["values"], list) or not row["values"]
+                    or any(not isinstance(r, list) or len(r) != len(columns)
+                           or any(type(x) is not int or x < 0 for x in r) for r in row["values"])):
+                raise ValueError("unusable router offer")
+        except (FileNotFoundError, IsADirectoryError, ValueError, KeyError, TypeError):
+            reasons["router"] = "missing matched router prices, certificate or grant"
+        else:
+            eligible["router"] = dict(grant=grant)
+            effective.update(price_table=kernel["price_table"],
+                             router_confidence=kernel["router_confidence"], router_grant=grant)
+    else:
+        reasons["router"] = "router shell requires an admitted queue"
+
+    if "activation" not in offers:
+        reasons["activation"] = "no matched activation offer"
+    elif credits != 4:
+        reasons["activation"] = "requires four rolling credits"
+    elif "router" not in eligible:
+        reasons["activation"] = "requires a joined router workspace"
+    else:
+        try:
+            from benchmarks.n64.tinybrain_packed_kernels.activation_plan import _prices
+            from v6_tile_geometry import tile_capacity
+            path = supplied("activation", "ap_prices")
+            prices = json.loads(path.read_text())
+            rows = prices["rows"]
+            policy = offers["activation"].get("ap_policy", "selected")
+            if (grants["activation"] != eligible["router"]["grant"]
+                    or prices["clock_hz"] != hz or prices["prompt"] != info["position"]
+                    or prices["steps"] != info["cap"] or policy != "selected"
+                    or not isinstance(rows, list) or not rows
+                    or info["position"] > tile_capacity()
+                    or info["position"] + info["cap"] + 1 > 128
+                    or any(not isinstance(row[arm], dict) or not row[arm].get("kernel_ticks")
+                           for row in rows for arm in ("cpu", "rsp"))):
+                raise ValueError("incompatible activation prices")
+            _prices(prices, dict(prompt=info["position"], steps=info["cap"],
+                                 layers=12, tiles=(info["position"],)))
+        except (FileNotFoundError, IsADirectoryError, ValueError, KeyError, TypeError, AttributeError):
+            reasons["activation"] = "missing or incompatible activation prices or grant"
+        else:
+            eligible["activation"] = dict(ap_prices=str(path), ap_policy=policy)
+            effective.update(eligible["activation"])
+
+    dense = None
+    if "dense" in offers:
+        try:
+            candidate = matched("dense")["dense_incumbent"]
+            if (type(candidate["offset"]) is not int or candidate["offset"] < 0
+                    or type(candidate["early"]) is not bool
+                    or type(candidate["margin_ticks"]) is not int or candidate["margin_ticks"] < 0
+                    or not isinstance(candidate["rom"], str) or not candidate["rom"]):
+                raise ValueError("invalid dense candidate")
+        except (ValueError, KeyError, TypeError):
+            reasons["dense"] = "incompatible dense incumbent or grant"
+        else:
+            dense = dict(candidate, grant=grants["dense"])
+            eligible["dense"] = dict(dense_incumbent=dense)
+    else:
+        reasons["dense"] = "no matched dense incumbent"
+
+    # planner_kernel_choices._value currently admits only default-workload prices.
+    reasons["value"] = "no alternate-workload V selector"
+    seed = dict(incumbent, v_kernel="v-a12-stock")
+    seed.pop("dense_incumbent", None)
+    exclusions = [f"{key}: {reason}" for key, reason in reasons.items()]
+    return dict(kernel=effective if eligible else None, incumbent=seed,
+                dense_incumbent=dense, sd_profile=FAST_SD if "queue" in eligible else None,
+                exclusions=exclusions, reasons=reasons, eligible=eligible, keep=bool(eligible))
+
+
 def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None, q4s_backing=None, sd_profile=None,
             observe=None, split_cache=False, issue_model=None, head_strip=None, route_cpu=None,
             workload=None, binding=None):
@@ -300,15 +457,11 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     incumbent = spec.get("kernel_incumbent")
     exclusions = []
     if incumbent:
-        alternate = None
-        if info and kernel and kernel.get("price_table"):
-            from joint_kernel_choices import router_offer
-            alternate = router_offer(json.loads(resolve(kernel["price_table"]).read_text()), info)
         for incompatible, reason in (
                 (not observe, "requires observation"),
                 (split_cache, "split cache control"),
                 (stock_router, "stock CPU router control"),
-                ((workload or binding) and not alternate, "different workload or binding"),
+                (binding is not None and info is None, "different binding"),
                 (ring_issue not in (None, "lookahead"), "different issue policy"),
                 (q4s_backing not in (None, "qw"), "different Q4 backing"),
                 (sd_profile not in (None, "auto", "step5r2-phase4") or issue_model, "different service model"),
@@ -320,25 +473,27 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
             kernel = None
             print("kernel offers excluded:", ", ".join(exclusions), file=sys.stderr)
         else:
-            kernel_inputs_available(config, spec)
-            link = link or resolve(incumbent["link"])
-            head_strip = None
-            route_cpu, ring_issue = "paired", "lookahead"
-            params.update(q4s_backing="qw", ring_issue=ring_issue)
-            if alternate:
-                # The router is priced for this prompt. Its layout, activation
-                # preparation and V schedules have no matched incumbent.
-                from joint_session_v8 import FAST_SD
-                # The four-credit queue requires fast receive through handback.
-                # The default prompt's measured transport seed does not transfer.
-                params["sd_profile"] = FAST_SD
-                incumbent = dict(incumbent, v_kernel="v-a12-stock")
-                kernel = {k:v for k,v in kernel.items() if k not in (
-                    "v_prices", "v_evidence", "v_arena", "ap_prices", "ap_policy")}
-                exclusions.extend(("unpriced dense incumbent", "unpriced activation preparation",
-                                   "unpriced V schedules"))
+            kernel_inputs_available(config, spec, alternate=info is not None)
+            if info is not None:
+                choice = select_kernel_offers(
+                    info=info, binding_doc=json.loads(binding.read_text()), binding_dir=binding.parent,
+                    kernel=kernel or {}, incumbent=incumbent, resolve=resolve,
+                    image=json.loads(resolve(params["model_description"]).read_text())["image"],
+                    session=json.loads(resolve(params["session_plan"]).read_text())["selected"])
+                kernel, incumbent = choice["kernel"], choice["incumbent"]
+                exclusions.extend(choice["exclusions"])
+                params.pop("dense_incumbent", None)
+                if choice["dense_incumbent"] is not None:
+                    params["dense_incumbent"] = choice["dense_incumbent"]
+                if choice["sd_profile"] is not None:
+                    params["sd_profile"] = choice["sd_profile"]
             else:
                 params["dense_incumbent"] = incumbent["dense_incumbent"]
+            if kernel is not None:
+                link = link or resolve(incumbent["link"])
+                head_strip = None
+                route_cpu, ring_issue = "paired", "lookahead"
+                params.update(q4s_backing="qw", ring_issue=ring_issue)
     if kernel is not None:
         if "t4_prices" in kernel or "t5_prices" in kernel:
             raise ValueError("T4 and T5 use the joint v_prices comparison")
@@ -844,14 +999,14 @@ def proposed_router(args):
     return development_router(DEFAULT, DEFAULT.with_name('tinybrain-search.json'))
 
 
-def kernel_inputs_available(config, spec):
+def kernel_inputs_available(config, spec, *, alternate=False):
     incumbent = spec.get("kernel_incumbent")
     if not incumbent:
         return False
-    offers = spec["kernel_options"]
+    offers = spec.get("kernel_options", {})
+    names = () if alternate else ("queue_envelope", "router_confidence", "price_table", "schedule_table")
     for name, filename in (("link", incumbent["link"]), ("imem_plan", spec["options"]["imem_plan"]),
-                           *((key, offers[key]) for key in ("queue_envelope", "router_confidence",
-                                                            "price_table", "schedule_table"))):
+                           *((key, offers[key]) for key in names)):
         path = (config.parent / filename).resolve()
         if not path.is_file():
             raise FileNotFoundError(f"missing kernel input {name}: {path}")
@@ -1007,7 +1162,8 @@ def development_command(args):
             and args.route_cpu != "stock" and args.head_strip in (None, "auto", "scheduled")
             and args.sd_profile in (None, "auto", "step5r2-phase4")
             and not any((args.operator_costs, args.controller_costs, args.sd_exposure, args.planned_split_cache))
-            and args.observe is not False and kernel_inputs_available(config, json.loads(config.read_text()))):
+            and args.observe is not False and kernel_inputs_available(
+                config, json.loads(config.read_text()), alternate=args.workload is not None)):
         if args.route_cpu:
             command.append(f"T64_ROUTE_CPU={args.route_cpu}")
         if args.observe:

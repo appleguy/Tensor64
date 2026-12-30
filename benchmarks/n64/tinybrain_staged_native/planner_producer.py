@@ -90,6 +90,10 @@ def _dense_timing(inputs, nm, layouts, offer, *, bind_contact_prices=None):
         return prior, ("excluded by explicit offsets" if inputs.offsets is not None
                        and offset not in inputs.offsets else "outside current landing offers")
     windows, = matches
+    if "grant" in offer:
+        lo, hi = offer["grant"]
+        if not lo <= windows[1][0] < windows[1][1] <= hi:
+            return prior, "second landing outside dense grant"
     timing = dict(windows=windows,early=early,margin_ticks=margin,compare_actions=True)
     if bind_contact_prices is not None:
         if not callable(bind_contact_prices):
