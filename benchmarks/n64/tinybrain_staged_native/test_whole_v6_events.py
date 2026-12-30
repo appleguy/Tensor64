@@ -7,7 +7,7 @@ import whole_v6_events_receipt as events
 from test_whole_v6_cost_receipt import sample as cost_sample
 
 
-def sample():
+def sample(rows=None):
     lines = [line for line in cost_sample().splitlines()
              if not line.startswith(("TBDS,COST,", "TBDS,CLOCK,"))]
     result = events._join(lines,17,lambda body: events._split(body,True,events.EVENT_ROM,early_pi=True),
@@ -41,7 +41,7 @@ def sample():
         emit(7,0,1,5)
         emit(8,0,0,6)
         emit(9,0,0,7)
-        emit(10,0,0x8046c540,8)
+        emit(10,0,0x8049c540,8)
         emit(17,0,16,9)
         emit(18,1,1,10)
         emit(16,0,0,11)
@@ -50,6 +50,9 @@ def sample():
         emit(11,0,0,17)
         for op in range(1 if staged else 3,7):
             emit(14,op,(op-1)<<16,18)
+    if rows is not None:
+        # Retain the full synthetic job chain and add in-window operator observations.
+        out.extend(pack(">III",start+18,0,1<<8) * (rows - len(out)//12))
     chunks = [f"TBDS,EV,n={i//12},d={b64encode(out[i:i+288]).decode()}" for i in range(0,len(out),288)]
     chunks.append(f"TBDS,EVMETA,i=2,hz=46875000,rows={len(out)//12},drop=0,wrap=1,base=4294967290,ticks={phase['ticks']}")
     i = next(i for i,line in enumerate(lines) if line.startswith("TBDS,IDS,"))
@@ -65,8 +68,17 @@ class Events(unittest.TestCase):
         result=events.validate(self.wire,rom_zhash=events.EVENT_ROM)
         self.assertEqual(result["events"]["jobs"],result["phases"][2]["calls"])
         rows=list(events.iter_events(self.wire))
-        self.assertEqual(next(r["value"] for r in rows if r["kind"]==10),0x8046c540)
+        self.assertEqual(next(r["value"] for r in rows if r["kind"]==10),0x8049c540)
         self.assertLessEqual(max(map(len,self.wire.splitlines())),408)
+
+    def test_full_capture_and_next_row(self):
+        wire = sample(131072)
+        self.assertLess(len(wire.encode()), 4 * 1024 * 1024)
+        self.assertLessEqual(max(map(len,wire.splitlines())),408)
+        self.assertEqual(events.validate(wire,rom_zhash=events.EVENT_ROM)["events"]["rows"],131072)
+        with self.assertRaisesRegex(ValueError,"capacity"):
+            for _ in events.iter_events(sample(131073)):
+                pass
 
     def test_reject_drops_and_discontinuity(self):
         for a,b in (("drop=0","drop=1"),("wrap=1","wrap=0"),("EV,n=24,","EV,n=25,"),

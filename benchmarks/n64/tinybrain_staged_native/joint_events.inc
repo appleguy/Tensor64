@@ -1,6 +1,6 @@
 /* One Count domain. The SD and PI observations are upper bounds on completion.
  * No USB calls until jl_close has completed. Zero is reserved for CPU context. */
-enum { JE_CAP = 114688 };
+enum { JE_CAP = 131072 };
 static struct je_record { unsigned when, value, code; } je_buffer[JE_CAP] __attribute__((aligned(64)));
 _Static_assert(sizeof(struct je_record)==12, "event width");
 static unsigned je_n,je_drop,je_base,je_ticks,je_wrap,je_max,je_group,je_sd[64];
