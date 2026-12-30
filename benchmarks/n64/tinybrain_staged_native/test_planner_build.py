@@ -11,6 +11,67 @@ import planner_build as entry
 
 
 class WholeTokenEntryTest(unittest.TestCase):
+    def test_physical_sd_posts_translate_only_packed_sectors(self):
+        import dense_sd
+        import subprocess
+        first, count = dense_sd.PACKED_LBA, dense_sd.PACKED_SECTORS
+        with TemporaryDirectory(dir=Path.cwd()) as root:
+            for identity, base in ((True, first), (False, first + count + 256)):
+                moves = Path(root) / f"moves-{base}.json"
+                out = Path(root) / str(base)
+                dense_sd.main(["sd-plan", "--bundle", str(entry.DEFAULT), "--output", str(moves)]
+                              + (["--identity"] if identity else []))
+                digest = subprocess.check_output(["zhash", str(moves)], text=True).split()[0]
+                image = dense_sd.PACKED_HASH if identity else "a" * 64
+                other = "a" * 64 if identity else dense_sd.PACKED_HASH
+                with self.assertRaisesRegex(ValueError, "SD moves differ"):
+                    dense_sd.bind(entry.DEFAULT, moves, out, digest, other, physical_packed_lba=base)
+                self.assertFalse(out.exists())
+                dense_sd.main(["sd-bind", "--bundle", str(entry.DEFAULT), "--output", str(out),
+                               "--moves", str(moves), "--manifest-digest", digest,
+                               "--packed-digest", image, "--physical-packed-lba", str(base)])
+                bundle = out / "bundle.json"
+                self.assertEqual(entry.options(bundle)[0]["physical_packed_lba"], base)
+                apply = dense_sd.physical_pass(bundle)
+                # Exercise the actual descriptor write from the controller header.
+                header = (entry.CORE / "v8_image_c_roll.h").read_text()
+                start = header.index("static inline void v8c_roll_post(")
+                post = header[start:header.index("\n}", start) + 2]
+                with self.assertRaisesRegex(ValueError, "planned LIST"):
+                    apply(Path("native.c"), post)
+                c = apply(Path("native.c"), f"""
+#include <stdint.h>
+#include <stdbool.h>
+#define V8C_ROLL_SESSION 1
+#define V8C_ROLL_PLANNED 1
+enum {{ V8C_PACKED_FIRST={first}, V8C_PACKED_COUNT={count}, V8R_RING=0, V8R_TAIL=128 }};
+struct v8_image_c {{ unsigned stages; }};
+static struct {{ unsigned posted; }} v8c_roll;
+static unsigned words[33];
+static void v8c_poke(struct v8_image_c *c,unsigned addr,unsigned v) {{ words[addr/4]=v; }}
+{post}
+int main(void) {{
+    struct v8_image_c c={{0}};
+    v8c_roll_post(&c,15668224,128,0x12000200,false);
+    v8c_roll_post(&c,{first},56,0x12000200,false);
+    v8c_roll_post(&c,{first+count-1},1,0x12000200,false);
+    return words[3]!=15668224 || words[7]!={base} || words[11]!={base+count-1}
+        || words[6]!=56*512 || words[32]!=3 || c.stages!=3;
+}}
+""")
+                exe = out / "post"
+                subprocess.run(["cc", "-std=c11", "-O2", "-x", "c", "-", "-o", str(exe)],
+                               input=c, text=True, check=True)
+                subprocess.run([str(exe)], check=True)
+
+    def test_physical_sd_rejects_protected_or_wrapping_extents(self):
+        import dense_sd
+        paths = dense_sd.inputs(entry.DEFAULT)
+        for base in (0, 15668224, dense_sd.PACKED_LBA, dense_sd.PACKED_LBA + 1,
+                     2**32 - dense_sd.PACKED_SECTORS + 1, True):
+            with self.subTest(base=base), self.assertRaisesRegex(ValueError, "physical packed"):
+                dense_sd.physical_base(paths, dict(image="a"*64, physical_packed_lba=base))
+
     def test_dense_sd_binding_reaches_all_matrix_schedules(self):
         import dense_sd
         import subprocess

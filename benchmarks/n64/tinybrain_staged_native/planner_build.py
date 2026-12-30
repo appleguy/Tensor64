@@ -394,6 +394,8 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
             raise ValueError('planned backing differs from schedule')
         flags += ['--dense-backing', str(bundle.resolve())]
         summary['dense_manifest'] = config['dense_backing']['manifest_digest']
+        if 'physical_packed_lba' in config['dense_backing']:
+            summary['physical_packed_lba'] = config['dense_backing']['physical_packed_lba']
     resolved_binding = None
     for key, requested in (('workload', workload), ('binding', binding)):
         saved = (bundle.parent / config[key]).resolve() if key in config else None

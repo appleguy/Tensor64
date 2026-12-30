@@ -614,6 +614,10 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
             workload = joint_workload_v6.load(args.workload)
             source_passes += (workload.apply,)
             target += workload.suffix
+        if args.dense_backing and "physical_packed_lba" in json.loads(
+                args.dense_backing.read_text())["dense_backing"]:
+            from dense_sd import physical_pass
+            source_passes += (physical_pass(args.dense_backing),)
         if source_passes:
             lowered = adapt
             def adapt(unit, data):
