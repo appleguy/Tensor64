@@ -83,8 +83,7 @@ def bind(doc, description, position, head, attention, *, memory=None):
         # Historical contract for the pinned TBMS/TBMC inputs.
         attention_cart, head_cart = 0x12200800, 0x10800800
     else:
-        attention_cart = memory.cart["attention_cart"][0]
-        head_cart = memory.cart["head_cart"][0]
+        spans = {"attention_cart": [], "head_cart": []}
     for raw, (layer, role) in zip(waves, expected, strict=True):
         name = f"placed token {layer}/{role}"
         if not isinstance(raw, dict) or (raw.get("layer"), raw.get("role")) != (layer, role):
@@ -98,33 +97,48 @@ def bind(doc, description, position, head, attention, *, memory=None):
             raise ValueError(f"{name}: active landing count differs from actions")
         if layer == -1:
             model = description["head"]
-            source = head_cart
+            if memory is None:
+                source = head_cart
         else:
             shape = description["attention"][layer][role]
             model = [dict(shape, row=i*shape["rows"],
                           lba=shape["first_lba"]+i*shape["padded_bytes"]//description["sector_bytes"])
                      for i in range(shape["bands"])]
-            source = attention_cart
+            if memory is None:
+                source = attention_cart
         packets = raw.get("packets")
         if not isinstance(packets, list) or len(packets) != len(model) or len(rows) != 4*len(model):
             raise ValueError(f"{name}: wrong action/packet count for deployed model")
         keys = []
         for index, (packet, item) in enumerate(zip(packets, model, strict=True)):
+            if memory is not None:
+                source = packet.get("source") if isinstance(packet, dict) else None
+                if type(source) is not int or source % description["sector_bytes"]:
+                    raise ValueError(f"{name}: invalid packet source")
+                aperture = "head_cart" if layer == -1 else "attention_cart"
+                spans[aperture].append((source, source + item["padded_bytes"]))
             want = (item["lba"], source, item["padded_bytes"],
                     item["valid_bytes"], item["row"], item["rows"])
             fields = ("lba", "source", "bytes", "valid", "row", "rows")
             if not isinstance(packet, dict) or tuple(packet.get(k) for k in fields) != want:
                 raise ValueError(f"{name}: packet {index} differs from deployed manifest/cart geometry")
             keys.append(want)
-            source += item["padded_bytes"]
-        if memory is not None:
-            aperture = memory.cart["head_cart" if layer == -1 else "attention_cart"]
-            if source>aperture[1] or (layer in (-1, description["layers"]-1)
-                                      and role in ("o", "head") and source!=aperture[1]):
-                raise ValueError(f"{name}: packets do not fit the admitted cart aperture")
-        if layer != -1:
+            if memory is None:
+                source += item["padded_bytes"]
+        if memory is None and layer != -1:
             attention_cart = source
         result.append(Wave(layer, role, rows, tuple(keys), active))
+    # Publication is in logical request order. Only physical placement
+    # may vary, with the same complete, immutable, non-aliasing cover.
+    if memory is not None:
+        for name, ranges in spans.items():
+            cursor, end = memory.cart[name]
+            for lo, hi in sorted(ranges):
+                if lo != cursor or hi <= lo or hi > end:
+                    raise ValueError(f"{name}: invalid resident packet cover")
+                cursor = hi
+            if cursor != end:
+                raise ValueError(f"{name}: incomplete resident packet cover")
     return Token(layout, tuple(result), memory)
 
 
@@ -135,8 +149,25 @@ def head_source(source, plan):
 def apply(unit, data, plan):
     if unit.name != "native.c":
         return data
+    # Use the same packet keys for cold destinations, warm sources and
+    # ticket checks. Keep the independent manifest and prefix checks.
+    keys = ["struct jvt_packet { unsigned lba, source, bytes; };"]
+    for name, waves in (("attn", plan.waves[:-1]), ("head", plan.waves[-1:])):
+        keys.append(f"static const struct jvt_packet jvt_{name}_keys[]={{")
+        keys.extend(f"    {{{lba}u,{source:#x}u,{size}u}},"
+                    for w in waves for lba, source, size, *_ in w.packets)
+        keys.append("};")
+    data = edit(data, "static int rh_address(", "\n".join(keys)+"\nstatic int rh_address(")
+    data = edit(data, "*source=RH_CART+(lba-RH_LBA)*512;",
+                "*source=jvt_head_keys[rh.visited].source;")
+    data = edit(data, "(0x10800800u + i * 65536u)", "jvt_head_keys[i].source")
+    data = edit(data, """    const unsigned earlier_v=4*(j/32)+(j%32<16 ? 0 : j%32<20 ? j%32-16 : 4);
+    const unsigned offset=j*28672u+earlier_v*(52224u-28672u);
+    if (offset>RQ_END-RQ_CART-n*512u) return -1;
+    *source=RQ_CART+offset;""", """    *source=jvt_attn_keys[j].source;
+    if (*source<RQ_CART || *source>RQ_END-n*512u) return -1;""")
     declarations = [
-        "struct jvt_packet { unsigned lba, source, bytes; };",
+        '_Static_assert(JV_LEN(jvt_head_keys)==HP_COUNT && JV_LEN(jvt_attn_keys)==RQ_BANDS, "resident counts");',
         "struct jvt_visit { const struct jg_action *rows; size_t length, requests;"
         " const struct jvt_packet *packets; };",
     ]
@@ -154,15 +185,15 @@ def apply(unit, data, plan):
         if wave.layer != -1:
             rows = "\n".join(f"    {{{i},JG_{op},{cart},{ram},0}}," for i, op, cart, ram in wave.rows)
             declarations.append(f"static const struct jg_action jvt_{wave.name}_ops[]={{\n{rows}\n}};")
-        packets = "\n".join(f"    {{{lba}u,{source:#x}u,{size}u}},"
-                            for lba, source, size, _, _, _ in wave.packets)
-        declarations.append(f"static const struct jvt_packet jvt_{wave.name}_keys[]={{\n{packets}\n}};")
     declarations.append("static const struct jvt_visit jvt_attention[][4]={")
+    offset = 0
     for layer in range((len(plan.waves)-1)//len(ROLES)):
         declarations.append("    {")
-        for role in ROLES:
+        for i, role in enumerate(ROLES):
             tag = f"jvt_{role}_{layer}"
-            declarations.append(f"        {{{tag}_ops, JV_LEN({tag}_ops), JV_LEN({tag}_keys), {tag}_keys}},")
+            count = len(plan.waves[layer*len(ROLES)+i].packets)
+            declarations.append(f"        {{{tag}_ops, JV_LEN({tag}_ops), {count}, jvt_attn_keys+{offset}}},")
+            offset += count
         declarations.append("    },")
     declarations.append("};")
     declarations.append("""static bool jvt_key(unsigned kind, unsigned layer, unsigned role, unsigned req,

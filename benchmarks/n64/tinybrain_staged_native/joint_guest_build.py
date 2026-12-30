@@ -606,22 +606,23 @@ def main(*, source_passes=(), link_checks=()):
                 return data
         build.NAME = target
         link_inputs = None
-        if "T64_STEP5_OFFSET" in os.environ or os.environ.get("T64_STEP5_BANK"):
-            if (not handback or lifecycle.get("sd_receive") != session.FAST_SD
-                    or not args.imem_plan or imem_plan.strip_backing != "stock"):
-                parser.error("step5r2 placement requires the fast SD handback link with stock head")
-        if "T64_STEP5_OFFSET" in os.environ:
-            if (os.environ.get("T64_STEP5_BANK") or not args.precision_plan
-                    or not args.observe or args.operator_costs or not args.whole_schedule):
+        bank = os.environ.get("T64_STEP5_BANK")
+        fixed = os.environ.get("T64_STEP5_OFFSET")
+        if bank or fixed is not None:
+            if not handback or lifecycle.get("sd_receive") != session.FAST_SD or not args.imem_plan:
+                parser.error("step5r2 placement requires the fast SD handback link")
+        if fixed is not None:
+            if (bank or not args.precision_plan or not args.observe
+                    or args.operator_costs or not args.whole_schedule):
                 parser.error("fixed step5r2 offset requires an observed, unspliced whole link")
-            from bank_link import model_inputs, verify
-            from step5r2 import compare
-            symbols, bss, _ = model_inputs()
-            layout = compare(symbols, bss)["linked"]
-            if layout is None or position.offset != int(os.environ["T64_STEP5_OFFSET"], 0):
+            if position.offset != int(fixed, 0):
                 parser.error("fixed step5r2 offset differs from plan")
-            link_checks += (partial(verify, layout=layout, offset=position.offset),)
-        if bank := os.environ.get("T64_STEP5_BANK"):
+            from bank_link import verify_offset
+            link_checks += (partial(verify_offset, offset=position.offset),)
+        if bank:
+            # Only the section splice uses the original stock input map.
+            if imem_plan.strip_backing != "stock":
+                parser.error("step5r2 bank splice requires the stock head")
             if (bank not in ("2","3") or not args.observe or args.operator_costs
                     or not args.precision_plan or not args.whole_schedule):
                 parser.error("bank splice requires observed step5r2, bank 2 or 3")

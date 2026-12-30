@@ -42,6 +42,31 @@ class SearchTests(unittest.TestCase):
         landing = Landing("payload", "arena", 0x40, 32)
         self.assertIsNone(find_layout(symbols, (), (landing,), GEOMETRY, static=self.static))
 
+    def test_fixed_offsets_use_the_current_link(self):
+        from bank_link import verify_offset
+        from types import SimpleNamespace
+        from token_inputs import TokenInputs
+        for path in (STEP5, STEP5.parent / "scheduled/link.nm"):
+            text = path.read_text()
+            nm = {s.name: s.span for s in read_nm(text)}
+            request = SimpleNamespace(landing_count=2, offsets=None)
+            _, choices = TokenInputs.landings(request, nm)
+            line, = (row for row in text.splitlines() if row.endswith(" hp_second"))
+            self.assertEqual(len(choices), 34)
+            for _, (_, (start, _)) in choices:
+                offset = start - nm[ARENA][0]
+                sized = text.replace(line, f"{start:08x}" + line[8:])
+                verify_offset(sized, offset)
+                with self.assertRaisesRegex(ValueError, "offset"):
+                    verify_offset(sized, offset ^ 64)
+            for offset in (-64, 1, 0x880):
+                start = nm[ARENA][0] + offset
+                with self.assertRaises(ValueError):
+                    verify_offset(text.replace(line, f"{start:08x}" + line[8:]), offset)
+            with self.assertRaisesRegex(ValueError, "geometry"):
+                verify_offset(text + f"\n{nm[ARENA][0]:08x} 00000010 b other\n",
+                              nm["hp_second"][0] - nm[ARENA][0])
+
     def test_step5_matched_arms(self):
         symbols, bss = read_step5_link(STEP5)
         candidates = compare(symbols, bss)

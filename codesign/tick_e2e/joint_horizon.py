@@ -332,7 +332,7 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
     dense=(share_dense and prefix is None and lifetimes==(None,)
            and _dense_table(steps,orders,limit))
     templates={}
-    timeouts=set()
+    timeouts={}
     memo={}
     def paths(i,prev,parts,option,root=None):
         life=lifetimes[option]
@@ -364,9 +364,10 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
                             modes=modes[-1:]
                 for ring in modes:
                     key=(i,tuple(windows),n,pages,ring)
-                    invariant=(i,n,pages,key in timeouts)
-                    if key not in memo and invariant in templates:
-                        memo[key]=list(_relocate(step,windows,label,templates[invariant]))
+                    invariant=(i,n,pages)
+                    template=timeouts.get(key,templates.get(invariant))
+                    if key not in memo and template is not None:
+                        memo[key]=list(_relocate(step,windows,label,template))
                     if key not in memo:
                         single=replace(step.precision,layouts=((label,windows),))
                         homes,blocked=step.homes,step.exclusions
@@ -393,9 +394,9 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
                             # fallback. Reuse it only to reconstruct that row,
                             # never for another layout's first attempt.
                             if any(p.candidates_unknown for _,p,_,_,_ in variants):
-                                timeouts.add(key)
-                                invariant=(i,n,pages,True)
-                            templates[invariant]=variants
+                                timeouts[key]=variants
+                            else:
+                                templates[invariant]=variants
                     for c in (reversed(memo[key]) if ring else memo[key]):
                         if not step.allow_early and c[3]["early"]:
                             continue

@@ -37,6 +37,21 @@ def stages():
 
 
 class TestHorizon(unittest.TestCase):
+    def test_timeout_reconstructs_the_selected_layout_own_solve(self):
+        from unittest.mock import patch
+        from codesign.tick_e2e import joint_horizon as hz
+        solve = hz.jp.variants
+        def fallback(wave, homes, programs, spec, **kwargs):
+            label = spec.layouts[0][0]
+            return [(w, replace(p, candidates_unknown=1), dict(d, solved_for=label), row, trace)
+                    for w, p, d, row, trace in solve(wave, homes, programs, spec, **kwargs)]
+        with patch.object(hz.jp, "variants", fallback):
+            result = select_horizon(stages(), orders=((True,True),(False,False)),
+                                    limit=4, share_dense=True)
+        winner = result.audit["rows"][result.audit["index"]]["label"]
+        self.assertEqual(winner, "A")
+        self.assertEqual([d["solved_for"] for _, _, d in result.waves], [winner]*2)
+
     def test_shared_dense_keeps_real_addresses_and_traversal_order(self):
         from unittest.mock import patch
         from codesign.tick_e2e import joint_horizon as hz

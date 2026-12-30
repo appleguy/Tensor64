@@ -70,6 +70,22 @@ def redirect(args, sdk, lines):
     return cmd
 
 
+def verify_offset(nm, offset):
+    """Check an unspliced alias against this SDK link, independent of strip size."""
+    from bank_search import find_layout
+    from step5r2 import GEOMETRY, LANDINGS
+
+    symbols = read_nm(nm)
+    arena, limit = symbol_span(symbols, ARENA)
+    start, end = symbol_span(symbols, "hp_second")
+    if start - arena != offset or end - start != LANDINGS[1].size or end > limit:
+        raise ValueError("secondary landing differs from the requested offset")
+    # No movable blocks. Check both owners, including other sized aliases.
+    if find_layout(symbols, (), LANDINGS, GEOMETRY, static=(GEOMETRY.base,
+                   GEOMETRY.base + GEOMETRY.banks * GEOMETRY.bank_bytes)) is None:
+        raise ValueError("invalid linked landing geometry")
+
+
 def verify(nm, layout, offset):
     # The first link still names the original arena in its seed program.
     # The live alias must use the offset relative to the relocated arena.
