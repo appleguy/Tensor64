@@ -495,6 +495,36 @@ class DevelopmentTest(unittest.TestCase):
             self.assertNotEqual(trial,str(output))
             self.assertEqual(remote.call_args.args[-2:], (trial,str(output)))
 
+    def test_whole_run_replays_complete_incumbent_only_on_link_drift(self):
+        from whole_run_link import STALE_WHOLE_LINK, recipe_flags
+        incumbent = dict(bundle=str(entry.DEFAULT), measured_reference="a"*64,
+                         final_symbols="b"*64, guest_mode=None, text_placement=None)
+        placement = dict(schema="b10-exec-down-v1", offset=1024, reservation=1024)
+        winner = dict(schema="whole-run-v1", bundle="other.json", fallback=incumbent,
+                      guest_mode="q6-down-pair", text_placement=placement,
+                      measured_reference="c"*64, final_symbols="d"*64)
+        flags = ["--kernel-choices", "other", *recipe_flags(winner), "--final-map", "map"]
+        for codes in ([1], [0], [STALE_WHOLE_LINK, 0], [STALE_WHOLE_LINK, STALE_WHOLE_LINK]):
+            with (self.subTest(codes=codes), patch("build_stream.remote") as publish,
+                  patch("builtins.print"), patch.object(entry.subprocess, "call", side_effect=codes) as sdk,
+                  patch.object(entry, "options", return_value=({}, ["--imem-plan", "auto"]))):
+                rc = entry.link_guest(Path("other.json"), dict(measured_bundle=winner), flags,
+                                      Path("/sdk/image"), {"T64_Q6D_PAIR": "1"})
+                self.assertEqual(rc, codes[-1])
+                self.assertEqual(publish.call_count, int(rc == 0))
+                self.assertEqual(sdk.call_count, len(codes))
+                if len(codes) == 2:
+                    command = sdk.call_args.args[0]
+                    self.assertNotIn("T64_Q6D_PAIR", sdk.call_args.kwargs["env"])
+                    self.assertNotIn("--kernel-choices", command)
+                    self.assertNotIn("--b10-exec-offset", command)
+                    self.assertIn("auto", command)
+                    self.assertIn("map", command)
+                    self.assertIn("a"*64, command)
+                    self.assertIn("b"*64, command)
+        with self.assertRaises(ValueError):
+            recipe_flags(dict(winner, text_placement=dict(placement, offset=32)))
+
     def test_text_link_retries_only_stale_price_and_drops_reference(self):
         from joint_kernel_choices import STALE_TEXT_LINK
         with TemporaryDirectory(dir=Path.cwd()) as tmp, patch("builtins.print"):

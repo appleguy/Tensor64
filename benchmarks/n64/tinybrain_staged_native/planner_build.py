@@ -848,23 +848,50 @@ def link_guest(bundle, summary, flags, output, env):
     """A changed executable invalidates the replay, never the observed source."""
     from joint_kernel_choices import STALE_TEXT_LINK
 
-    def link(where, args):
+    def link(where, args, environment=env):
         print(f'Linking on mac.local in {where}', flush=True)
         return subprocess.call([sys.executable, '-B', str(HERE / 'joint_guest_build.py'),
-                                *args, '--output', str(where)], cwd=REPO, env=env)
+                                *args, '--output', str(where)], cwd=REPO, env=environment)
 
+    measured = summary.get("measured_bundle", {})
+    whole = measured.get("schema") == "whole-run-v1"
     selected = summary.get("text_placement", {})
-    if not selected.get("priced") or "--mixed-link-scout" in flags:
+    if not whole and (not selected.get("priced") or "--mixed-link-scout" in flags):
         return link(output, flags)
     from build_stream import remote
     from uuid import uuid4
-    trial = output.with_name(output.name + "-candidate-" + uuid4().hex[:12])
-    code = link(trial, flags)
+    def candidate(path, args, environment):
+        trial = output.with_name(output.name + "-candidate-" + uuid4().hex[:12])
+        code = link(trial, args, environment)
+        if code == 0:
+            # Publish only the verified candidate at the requested SDK path.
+            remote("python3", "-c", "import os,sys; os.rename(sys.argv[1],sys.argv[2])",
+                   str(trial), str(output), directory=str(output.parent))
+            print(json.dumps(dict(final_bundle=str(path), output=str(output))), flush=True)
+        return code
+
+    code = candidate(bundle, flags, env)
+    if whole:
+        from whole_run_link import STALE_WHOLE_LINK, recipe_flags
+        fallback = measured["fallback"]
+        if code != STALE_WHOLE_LINK or all(measured[k] == v for k, v in fallback.items()):
+            return code
+        # Rebuild from the entire incumbent recipe. Only the requested map
+        # destination belongs to the caller rather than to the selected arm.
+        path = Path(fallback["bundle"])
+        _, args = options(path)
+        if json.loads(path.read_text()).get("observe"):
+            args.append("--observe")
+        args += recipe_flags(fallback)
+        if "--final-map" in flags:
+            args += ["--final-map", flags[flags.index("--final-map")+1]]
+        clean = env.copy()
+        clean.pop("T64_Q6D_PAIR", None)
+        if fallback["guest_mode"] == "q6-down-pair":
+            clean["T64_Q6D_PAIR"] = "1"
+        print(json.dumps(dict(whole_run_fallback=fallback)), flush=True)
+        return candidate(path, args, clean)
     if code == 0:
-        # Publish only the verified candidate at the requested SDK path.
-        remote("python3", "-c", "import os,sys; os.rename(sys.argv[1],sys.argv[2])",
-               str(trial), str(output), directory=str(output.parent))
-        print(json.dumps(dict(final_bundle=str(bundle), output=str(output))), flush=True)
         return 0
     if code != STALE_TEXT_LINK:
         return code
@@ -1093,6 +1120,9 @@ def main():
                                      warm_sizing=bool(args.produce and args.check and not args.link))
         if args.measured_bundles:
             summary['measured_bundle'] = dict(measured, bundle=str(bundle))
+            if measured.get("schema") == "whole-run-v1":
+                from whole_run_link import recipe_flags
+                flags += recipe_flags(measured)
         if checking_seed:
             summary['scope'] = 'sizing inputs only'
             summary['proposed_router'] = proposed_router(args)

@@ -143,6 +143,8 @@ def options(parser):
     parser.add_argument("--sd-exposure", action="store_true")
     parser.add_argument("--observe", action="store_true")
     parser.add_argument("--reference-rom", help="report if this build reproduces a measured ROM")
+    parser.add_argument("--whole-run-symbols", help="require this measured final map and ROM")
+    parser.add_argument("--b10-exec-offset", type=int, choices=(0, 1024))
     parser.add_argument("--lifecycle", type=Path)
     parser.add_argument("--history-plan", type=Path)
     parser.add_argument("--scout-map", type=Path, help="fresh provisional symbols for a subsequent solve")
@@ -231,6 +233,10 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                         help="emit cache actions for verified split reader transfers")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.whole_run_symbols is not None and (not args.reference_rom or args.mixed_link_scout):
+        parser.error("whole-run replay requires a final link and reference ROM")
+    if args.b10_exec_offset is not None and not args.whole_run_symbols:
+        parser.error("b10 placement requires a measured whole-run link")
     choices = prep = None
     if args.text_placement and not args.imem_plan:
         parser.error("text placement requires the linked IMEM plan")
@@ -817,6 +823,11 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                 print("Linked text placement", json.dumps(swiglu_slot.verify(nm, offset=offset)))
 
             link_checks += (check_text,)
+        if args.b10_exec_offset is not None:
+            from whole_run_link import b10_link
+            if link_inputs is not None or not args.workload or workload.position != 25:
+                parser.error("b10 replay requires the ordinary b10 linker layout")
+            link_inputs = partial(b10_link, offset=args.b10_exec_offset)
         prepare = None
         if args.imem_plan:
             def prepare(remote, folder, sdk):
@@ -839,6 +850,16 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             build.TRANSPORT = transport
         nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
         print("SwiGLU static", json.dumps(swiglu_slot.diagnose(nm)))
+        if args.whole_run_symbols is not None:
+            print("CPU router", args.route_cpu or "stock", flush=True)
+            from joint_kernel_choices import text_link_mismatch
+            from whole_run_link import STALE_WHOLE_LINK
+            # Detect a changed image before any selected address is reused.
+            actual = build.remote("zhash", target+".z64", directory=args.output, capture=True).split()[0]
+            reference = dict(rom=args.reference_rom, symbols=args.whole_run_symbols)
+            drift = text_link_mismatch(reference, nm, actual)
+            if drift:
+                parser.exit(STALE_WHOLE_LINK, "Stale whole-run executable " + json.dumps(drift) + "\n")
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols
             if args.text_placement and selection["priced"] and not args.mixed_link_scout:
@@ -890,8 +911,12 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                 check(nm)
         if args.reference_rom:
             from plan_measurements import linked_status
-            actual = build.remote("zhash", target+".z64", directory=args.output, capture=True).split()[0]
+            if args.whole_run_symbols is None:
+                actual = build.remote("zhash", target+".z64", directory=args.output, capture=True).split()[0]
             status = linked_status(args.reference_rom, actual)
+            if args.whole_run_symbols is not None:
+                status.update(final_symbols=args.whole_run_symbols, route_cpu=args.route_cpu or "stock",
+                              b10_exec_offset=args.b10_exec_offset)
             build.remote("tee", "build/measurement.json", data=json.dumps(status)+"\n",
                          directory=args.output, capture=True)
             print(json.dumps(status), flush=True)
