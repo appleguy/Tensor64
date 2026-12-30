@@ -543,7 +543,13 @@ B10_VIEW = {
     "tinybrain-router-b10-view": ("cfc135b5ef4b1625fe42ff2188341ba8f84195b705855973bc2e04cc135bd061", 1),
 }
 
+DOWN_PREP = {
+    "tinybrain-router-prep-view-down": ("0576f7754f3e0bebc649ab032a6a75522024d3f542c67076e94d0b3697aae643", 1),
+    "tinybrain-router-prep-view-down-cpu": ("7046bf3f25f5ff3143c6ca397d5d33c76bf9ccb9e80dfd1eb51b9d67e6a44cda", 0),
+}
+
 ROUTER_VIEW = {
+    **{name: (pin, 1) for name, (pin, _) in DOWN_PREP.items()},
     **B10_VIEW,
     "tinybrain-router-prep-copy": ("c0d0ea30b2a9cc92d836026d082c38d9055047f587604dd9cbb23e60f1c67d37", 0),
     "tinybrain-router-prep-view": ("a3808fdebd1d08c6b6495eeed5d0d6728a18d989a074c09fca105d2790dd8588", 1),
@@ -585,6 +591,26 @@ def _native_views(lines, direct, *, b10=False):
             # Restore physical fields after its grant and transfer checks.
             clean[j] = line.split(",copies=")[0] + ",copies=50,bytes=962166"
     return clean, result
+
+
+def _down_rows(lines, rsp):
+    """The b18 down clock nests in owner 7, independently of attention AP."""
+    terminal = re.match(r"TBDS,END,prompt=23,steps=([0-3]),", lines[-1])
+    end = next((i for i, line in enumerate(lines) if line.startswith("TBDS,AP,")), -1)
+    if not terminal or end < 1 + int(terminal[1]):
+        raise ValueError("missing down preparation block")
+    start = end - 1 - int(terminal[1])
+    rows = []
+    for phase, line in enumerate(lines[start:end], 1):
+        row = _parse(line, "DPREP", "i q4 half tq4 thalf loads joined")
+        # Four choices per position. The sixth HALF layer uses only the last position.
+        q4, half = (6*23*4, (5*23+1)*4) if phase == 1 else (24, 24)
+        if ((row["i"], row["q4"], row["half"], row["loads"], row["joined"]) !=
+                (phase, q4, half, rsp*(q4+half), q4+half) or
+                not all(0 < row[k] < 1 << 32 for k in ("tq4", "thalf"))):
+            raise ValueError("invalid down preparation owner counts, loads or clocks")
+        rows.append(row)
+    return lines[:start] + lines[end:], rows
 
 
 def _prep_rows(lines, selected):
@@ -732,6 +758,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if not choice or choice[0] != rom_zhash:
             raise ValueError("selected router and linked ROM disagree")
         lines, queue = _queue_witness(lines, 4)
+        if fixture in DOWN_PREP:
+            lines, down_rows = _down_rows(lines, DOWN_PREP[fixture][1])
         if view:
             lines, view_rows = _native_views(lines, view[1], b10=fixture in B10_VIEW)
         if (view and fixture not in B10_VIEW) or fixture in ROUTER_PREP:
@@ -843,6 +871,12 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             if row["tq"] + row["tv"] + row["to"] > op["wall"] - op["reader"]:
                 raise ValueError("preparation exceeds non-reader attention time")
         result["attention_prep"] = prep["rows"]
+    if fixture in DOWN_PREP:
+        for row, phase in zip(down_rows, result["phases"][1:], strict=True):
+            op = phase["operators"]["down"]
+            if row["tq4"] + row["thalf"] > op["wall"] - op["reader"]:
+                raise ValueError("preparation exceeds non-reader down time")
+        result["down_prep"] = down_rows
     if queue is not None:
         result["queue"] = queue
     return result

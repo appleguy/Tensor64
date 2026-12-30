@@ -393,6 +393,24 @@ class Observation(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     observe.validate(bad, fixture=name, rom_zhash=pin)
 
+    def test_down_preparation_control_and_early_stop(self):
+        for mode in (0, 1):
+            for steps in (0, 1, 3):
+                block = []
+                for i in range(1, steps+2):
+                    q, h = (552, 464) if i == 1 else (24, 24)
+                    block.append(f"TBDS,DPREP,i={i},q4={q},half={h},tq4=13,thalf=17,"
+                                 f"loads={mode*(q+h)},joined={q+h}")
+                base = ["TBDS,AP,i=1", f"TBDS,END,prompt=23,steps={steps},stop=1"]
+                clean, rows = observe._down_rows(block+base, mode)
+                self.assertEqual((clean, len(rows)), (base, steps+1))
+                with self.assertRaises(ValueError):
+                    observe._down_rows(block+base, 1-mode)
+                for invalid in (block[1:], [block[0].replace("joined=1016", "joined=1015")]+block[1:],
+                                [block[0].replace("tq4=13", "tq4=0")]+block[1:]):
+                    with self.assertRaises(ValueError):
+                        observe._down_rows(invalid+base, mode)
+
     def test_signed_down_pair(self):
         control = early_wire(sample())
         signed = signed_wire(control)
