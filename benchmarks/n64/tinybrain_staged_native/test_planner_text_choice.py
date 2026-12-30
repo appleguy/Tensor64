@@ -175,7 +175,34 @@ class SectionPlacement(unittest.TestCase):
              patch.object(text.measured,"select_linked_bundle",
                           return_value=(None,dict(clocks={"ref":1}))), \
              self.assertRaisesRegex(ValueError,"different section recipe or sizing map"):
-            text._section_prices(manifest,Path("bundle"),slot,self.rows,{},None)
+            text._section_prices(manifest,Path("bundle"),slot,self.rows,{},None,0)
+
+    def test_text_only_replay_accepts_complete_regeneration_or_exact_donor(self):
+        docs = {"token-waves":dict(actions=["PI_ISSUE"],wall=None),
+                "precision-plan":dict(landing=[64,128])}
+        paths = {k:Path("donor")/k for k in (*docs,"routes")}
+        emitted = {**paths, **{k:Path("replay")/k for k in docs}}
+
+        def check(recorded, *, index=0, offset=0x460):
+            def changes(i, start):
+                return docs if i!=0 or start!=0x100 else {}
+            text._check_section_inputs(paths,recorded,0,index,offset,changes)
+
+        with patch.object(text,"_read",side_effect=lambda p:docs[p.name]):
+            check(paths)
+            check(emitted)
+            with self.assertRaises(ValueError):
+                check(paths,index=1)
+            with self.assertRaises(ValueError):
+                check(emitted,offset=0x100)
+            with self.assertRaisesRegex(ValueError,"precision-plan"):
+                check({**emitted,"precision-plan":paths["precision-plan"]})
+            with self.assertRaisesRegex(ValueError,"routes"):
+                check(dict(emitted,routes=Path("other")))
+        for drift in (dict(wall=1),dict(after=[]),dict(actions=["USE"])):
+            with patch.object(text,"_read",return_value=dict(docs["token-waves"],**drift)), \
+                 self.assertRaisesRegex(ValueError,"token-waves"):
+                check(emitted)
 
     def test_page_contacts_follow_padded_bytes_and_landing(self):
         geometry = dict(base=0,banks=2,bank_bytes=128,row=32,

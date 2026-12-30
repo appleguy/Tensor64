@@ -253,7 +253,22 @@ def _control_docs(paths, candidate, row, *, changed):
             "precision-plan":plan, "token-waves":dense}
 
 
-def _section_prices(manifest, bundle, slot, rows, paths, changes):
+def _check_section_inputs(paths, recorded, incumbent, index, offset, changes):
+    """Accept the immutable donor or one complete regeneration, never a mixture."""
+    if index == incumbent and recorded == paths:
+        return
+    override = changes(index, offset)
+    if not override or set(recorded)!=set(paths):
+        raise ValueError("measured program differs from admitted candidate")
+    for key, source in paths.items():
+        if key in override:
+            if recorded[key] == source or _read(recorded[key]) != override[key]:
+                raise ValueError("different regenerated section input: "+key)
+        elif recorded[key] != source:
+            raise ValueError("changed fixed section input: "+key)
+
+
+def _section_prices(manifest, bundle, slot, rows, paths, changes, incumbent):
     """Join only measured whole-run programs identical to the emitted inputs."""
     import joint_precision_v8 as precision
     from whole_run_link import verify_slot
@@ -281,11 +296,7 @@ def _section_prices(manifest, bundle, slot, rows, paths, changes):
         i = item["dense_index"]
         if type(i) != int or not 0 <= i < len(rows):
             raise ValueError("unoffered measured dense row")
-        override = changes(i)
-        if set(recorded)!=set(paths) or any(
-                (_read(recorded[k])!=override[k] if k in override else recorded[k]!=p)
-                for k,p in paths.items()):
-            raise ValueError("measured program differs from admitted candidate")
+        _check_section_inputs(paths, recorded, incumbent, i, offset, changes)
         arm = score["arms"][item["arm"]]
         homes = _read(recorded["precision-plan"])["homes"]
         location = arm["linked"]
@@ -388,15 +399,15 @@ def bind_section_slot(bundle, slot, out, *, first=0, holes=(), force_row=None,
                                     legal_offsets=[scout]))
     candidates = [_warm_candidate(dense, r, position, description, source, attention)
                   for r in rows]
-    def changes(i, *, moved=False):
-        return _control_docs(paths, candidates[i], rows[i], changed=i!=incumbent or moved)
+    def changes(i, offset):
+        return _control_docs(paths, candidates[i], rows[i], changed=i!=incumbent or offset!=scout)
 
     price = None
     if manifest is not None:
         if force_row is not None:
             raise ValueError("measured replay cannot force a control")
         try:
-            price, checked = _section_prices(manifest, bundle, slot, rows, paths, changes)
+            price, checked = _section_prices(manifest, bundle, slot, rows, paths, changes, incumbent)
         except (KeyError, TypeError, ValueError, OSError, IndexError) as exc:
             reason = "incompatible measured replay: " + str(exc)
             price = lambda offset,row: dict(reason=reason)
@@ -424,7 +435,7 @@ def bind_section_slot(bundle, slot, out, *, first=0, holes=(), force_row=None,
         audit["wave_clocks"] = "immutable reference only"
         save(out/"audit.json",audit)
         return manifest, None, audit
-    replay = changes(index, moved=selected["offset"]!=scout)
+    replay = changes(index, selected["offset"])
     audit["wave_clocks"] = "unpriced" if replay else "input reference only"
     for name, data in replay.items():
         paths[name] = out/(name+".json")
