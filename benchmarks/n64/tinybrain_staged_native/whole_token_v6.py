@@ -64,11 +64,13 @@ def _matrix_slices(wave, output, description):
     return results
 
 
-def _expert_inputs(wave, base, description, activate):
+def _expert_inputs(wave, base, limit, description, activate):
     """The gate and up matrices interleave packets but occupy separate float arrays."""
     layer = wave.requests[0].band.layer
     shapes = description["expert_layers"][layer]["roles"]
     width = shapes["down"]["cols"] * 4
+    if width <= 0 or base < 0 or base + 2 * width > limit:
+        raise ValueError("expert activations exceed the linked pair")
     starts = {"gate": base, "up": base + width}
     filled = dict.fromkeys(starts, 0)
     results = {}
@@ -86,6 +88,55 @@ def _expert_inputs(wave, base, description, activate):
     if any(n != width for n in filled.values()):
         raise ValueError("incomplete expert activation inputs")
     return results
+
+
+def _price_tail(wave, slices, final, calibration):
+    """Move the last scan out of the inclusive head price without double charging.
+
+    head_pi_v8.calibrate distributed all head.wall - head.reader over rows.
+    TBDS separates scan wall but not individual scans. Estimate the partial
+    scan by score count, retaining the full scans inside their projections.
+    """
+    total = sum(hi-lo for lo, hi, _ in slices.values())
+    tail = sum(hi-lo for lo, hi, target in slices.values() if target == final)
+    samples = calibration["ticks"]
+    if not samples or not 0 < tail <= total == calibration["scores_per_decision"] * 4:
+        raise ValueError("incompatible head calibration")
+    ticks = round(sum(samples) * tail / (len(samples) * total))
+    prices = dict(wave.model.event_prices)
+    last, = wave.requests[-1].consumers
+    previous = prices[last]
+    if not 0 < ticks < previous.value:
+        raise ValueError("final scan exceeds inclusive head price")
+    prices[last] = replace(previous, value=previous.value - ticks,
+                           source=previous.source + " less estimated final scan")
+    cost = Quantity(ticks, "cp0_tick", "aggregate_proration", calibration["source"])
+    return (replace(wave, model=replace(wave.model, event_prices=prices)),
+            whole_token.Service(cost, ("cpu", "rsp", "sp_dma")))
+
+
+def _activation(nm, band, page, width, abi, spans):
+    """Warm decode has one input at index zero. Preserve repeated slab DMAs."""
+    gate = band.role in ("gate", "up")
+    symbol = "packed_gate_input" if gate else "projection_input"
+    lo, limit = nm[symbol]
+    prefix = page.upper() + "_ACTIVATION_"
+    dst, size = abi[prefix + "ADDR"], abi[prefix + "BYTES"]
+    count, rest = divmod(width, 256)
+    hi = lo + count * size
+    if (lo & 15 or rest or count < 1 or hi > limit or
+            (dst, dst + size) != spans["activation"]):
+        raise ValueError("activation exceeds linked input or DMEM plane")
+    # Q and K share a preparation, as do every gate/up visit in this layer.
+    category = "ffn" if gate else "qk" if band.role in ("q", "k") else band.role
+    group = (band.layer, category, band.expert if band.role == "down" else None)
+    dma = tuple((lo + i * size, dst, size) for i in range(count))
+    # prepare_q8 writes the full code plane back once. Q4S does the same
+    # before each strip. The scalar tiles and Q6 strip flush by slab.
+    writeback = ((lo, hi),) if page in ("q4s", "q8") else tuple(
+        (source, source + n) for source, _, n in dma)
+    return dict(symbol=symbol, dma=dma, dma_bytes=hi-lo, writeback=writeback,
+                writeback_at="prepare" if page == "q8" else "project"), (group, lo, hi)
 
 
 def _payload(t, plan, tx, visits, catalog, abi):
@@ -111,12 +162,13 @@ def _payload(t, plan, tx, visits, catalog, abi):
         if v["constants"]:
             symbol = "q4_constants" if k in ("q4", "q4s") else "q6_constants"
             const = (t.nm[symbol][0], spans["constants"][0], v["constants"])
-        destination = None
+        destination = activation = None
         if v["op"] == "project":
             from return_scratch_v6 import returns
             if scratch is not None:
                 raise ValueError("multiple projects in one packed use")
             destination = returns(t.nm, k, width, shape, abi)
+            activation, fixed_input = _activation(t.nm, b, k, width, abi, spans)
             scratch = destination["maintained"]
             n = spans["weight"][1] - spans["weight"][0]
             tiles = tuple((ram + i * shape["stride"], n) for i in range(shape["tiles"]))
@@ -124,10 +176,11 @@ def _payload(t, plan, tx, visits, catalog, abi):
                    zip(tiles, shape["cpu_reads"], strict=True)):
                 raise ValueError("weight tile reaches CPU trailer")
         rows.append(dict(page=k, op=v["op"], dmem=spans, code=code, constants=const,
-                         weight_tiles=tiles, activation_source=None, return_destination=destination))
+                         weight_tiles=tiles, activation_source=activation, return_destination=destination))
     if scratch is None:
         raise ValueError("missing packed project")
-    return dict(visits=tuple(rows), dma_ticks=None, timing="inclusive", fixed_scratch=scratch)
+    return dict(visits=tuple(rows), dma_ticks=None, timing="inclusive",
+                fixed_scratch=scratch, fixed_input=fixed_input)
 
 
 def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
@@ -215,6 +268,10 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
         results, final = {}, None
         if b.role == "head":
             results, final = _score_slices(w, t.nm["head_scores"])
+            if final and spec.get("selector_calibration"):
+                w, scan_service = _price_tail(w, results, final, spec["selector_calibration"])
+            else:
+                scan_service = None
         elif not native and (b.role in ("q", "k", "v", "o", "down") or w.ring):
             output, = step.publish
             results = _matrix_slices(w, output, t.doc)
@@ -224,12 +281,12 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
                 # both inputs through the first downstream use as a safe bound.
                 first_down = next(r for r in w.requests if r.band.role == "down")
                 activate, = first_down.consumers
-                base = t.out["q"]
+                base, limit = t.out["q"], t.nm["tile"][1]
             else:
                 pair, = step.publish
                 activate, = pair.users
-                base = pair.lo
-            results.update(_expert_inputs(w, base, t.doc, activate))
+                base, limit = pair.lo, pair.hi
+            results.update(_expert_inputs(w, base, limit, t.doc, activate))
         if on_wave is not None:
             on_wave(name, w)
         def collect(plan):
@@ -272,13 +329,14 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
         after[name] = [(f.name, Quantity(f.duration, "cp0_tick", "aggregate_proration",
                         "native after-copy operator") if native else None) for f in step.after]
         if final:
-            # Inclusive operator timing already contains the scan. No separate price yet.
-            after[name].insert(0, (final, None))
+            after[name].insert(0, (final, scan_service))
     if pending or next(native_rows, None) is not None:
         raise ValueError("missing final user or native chunk")
     if next(visits, None) is not None:
         raise ValueError("unused visits")
     base = whole_token.join(streams, after=after, advance=advance, sp_dma=sp_dma)
+    from selector_scan_v6 import bind_selector_scans
+    base = bind_selector_scans(base, t.nm["head_scores"], abi)
     if not use_handoffs:
         return base
     if "matrix_handoffs" not in schedule:

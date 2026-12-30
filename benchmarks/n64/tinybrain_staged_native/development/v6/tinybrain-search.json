@@ -2,6 +2,11 @@
   "schema": "tinybrain-search-v1",
   "adapter": "mixed-v6",
   "whole_token_seconds": 20,
+  "selector_calibration": {
+    "source": "TBDS cost.head_scan.wall, decode only, ROM 0be3c4a9aca80aafc62232d93ce556291a36e9001577d6e398d2aa4fe5b33f3e",
+    "ticks": [176412, 174994, 175236],
+    "scores_per_decision": 32000
+  },
   "rolling_domain": {
     "grants": [[269484032, 276824064], [297009152, 301989888], [301989888, 302120960],
                [302120960, 304087040], [316669952, 327155712]],

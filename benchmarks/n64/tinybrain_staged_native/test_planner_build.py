@@ -1,11 +1,45 @@
 """The production builder must consume one consistent planner export."""
 import json
+import os
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import planner_build as entry
+
+
+class WholeTokenEntryTest(unittest.TestCase):
+    @patch.dict(os.environ, T64_SCOUT_OUTPUT="1", T64_CART_POLICY="solve")
+    def test_unseeded_automatic_ring_still_solves_the_whole_token(self):
+        with TemporaryDirectory(dir=Path.cwd()) as root:
+            base = Path(root)
+            config = base / 'spec.json'
+            config.write_text(json.dumps(dict(schema='tinybrain-search-v1', adapter='mixed-v6',
+                timed='timed', lane='lane', link='link', score='score', whole_token_seconds=3,
+                options=dict(position=25, imem_plan='link'))))
+            for issue in (None, 'auto', 'serial'):
+                out = base / str(issue)
+                def solve(*args, **kwargs):
+                    target = out / 'whole.json'
+                    target.write_text('{}')
+                    return ({'whole-schedule': target},
+                            dict(candidate='c', slots=1, early_sd=0, ring_issue=issue or 'auto'))
+                summary = dict(candidate='c', slots=1, planned_early_sd=0)
+                with (patch('planned_session.rebind'), patch('plan_measurements.solve', solve),
+                      patch.object(entry, 'options', return_value=(summary, [])),
+                      patch('token_search_v6.lower') as lower, patch('builtins.print')):
+                    entry.produce(config, out, link=base/'link', route_cpu='paired',
+                                  producer=object(), ring_issue=issue, observe=True,
+                                  bind=lambda *a, **k: SimpleNamespace(description={}))
+                if issue == 'serial':
+                    lower.assert_not_called()
+                    self.assertEqual(json.loads((out/'whole.json').read_text())['matrix_handoffs'], [])
+                else:
+                    lower.assert_called_once()
+                    self.assertEqual(lower.call_args.kwargs, dict(
+                        seconds=3, handoffs='attention', cart_policy='solve'))
 
 
 class SplitTest(unittest.TestCase):

@@ -72,6 +72,61 @@ class TestWholeToken(TestCase):
             whole_token.join([("wrong", bind("scan", "fixed_output"), None)],
                              after={"wrong": [("scan", None)]})
 
+    def test_prepared_input_and_local_drains_survive_replanning(self):
+        from token_search_v6 import _retain_results
+        first, last = self.hit.transfers[0].consumers
+        source = replace(self.hit, bindings={first: dict(fixed_result=(128, 140, 'scan'))})
+        p = _retain_results(source, self.hit)
+        p = replace(p, graph=replace(p.graph, events=tuple(
+            replace(e, resources=('rsp',)) if e.id in (first, last) else e
+            for e in p.graph.events)))
+        self.assertEqual(p.bindings[first]["fixed_result"], (128, 140, 'scan'))
+        with self.assertRaisesRegex(ValueError, "lost"):
+            _retain_results(source, replace(self.hit, transfers=()))
+        service = whole_token.Service(ticks(5), ('cpu', 'rsp', 'sp_dma'))
+        dma = {f'{i}/{use}':dict(fixed_input=('shared', 256, 272))
+               for i in range(2) for use in (first, last)}
+        args = [('q', p, None), ('k', p, None)]
+        after = {name:[('scan', service)] for name, *_ in args}
+        token = whole_token.join(args, after=after, sp_dma=dma)
+        self.assertEqual(token.verify(token.witness), 2*(p.result.makespan + 5))
+        events = {e.id:e for e in token.model.graph.events}
+        self.assertEqual(events['token.0.after.0'].resources, service.resources)
+        self.assertNotEqual(events['token.0.after.0'].reads, events['token.1.after.0'].reads)
+        input_region, = (x for x in token.reservations if x.id.endswith('.input@0'))
+        self.assertEqual((input_region.acquire, input_region.release), ('0/'+first, '1/'+last))
+        for key in dma:
+            self.assertIn(input_region.id, events[key].reads)
+        dma['1/'+last]['fixed_input'] = ('shared', 256, 288)
+        with self.assertRaisesRegex(ValueError, 'inconsistent prepared'):
+            whole_token.join(args, after=after, sp_dma=dma)
+
+    def test_activation_planes_and_tail_price(self):
+        from whole_token_v6 import _activation, _price_tail
+        nm = dict(projection_input=(0x1000, 0x1600))
+        def activation(role, width):
+            return _activation(nm, SimpleNamespace(layer=2, role=role), 'q8', width,
+                               dict(Q8_ACTIVATION_ADDR=2048, Q8_ACTIVATION_BYTES=512),
+                               dict(activation=(2048, 2560)))
+        meta, lease = activation('q', 768)
+        self.assertEqual(lease, activation('k', 768)[1])
+        self.assertNotEqual(lease, activation('v', 768)[1])
+        self.assertEqual(meta['dma'], ((4096,2048,512), (4608,2048,512), (5120,2048,512)))
+        self.assertEqual(meta['writeback'], ((4096, 5632),))
+        for width in (0, 767, 1024):
+            with self.assertRaisesRegex(ValueError, 'activation'):
+                activation('v', width)
+        from codesign.tick_e2e.joint_guest import Wave
+        from codesign.tick_e2e.workload import ModelWorkload
+        wave = Wave(ModelWorkload(self.hit.graph, {'last':ticks(200)}, 'head', {}),
+                    (SimpleNamespace(consumers=('last',)),), {}, (), jr.Policy(), frozenset(), {})
+        slices = dict(prior=(0, 12, 'prior'), last=(0, 4, 'scan'))
+        calibration = dict(ticks=[100, 108], scores_per_decision=4, source='test')
+        priced, tail = _price_tail(wave, slices, 'scan', calibration)
+        self.assertEqual(tail.cost.value, 26)
+        self.assertEqual(priced.model.event_prices['last'].value + tail.cost.value, 200)
+        self.assertEqual(wave.model.event_prices['last'].value, 200)
+
     def test_partial_head_flush_and_exact_capacity(self):
         from whole_token_v6 import _score_slices
         def wave(widths, scans):

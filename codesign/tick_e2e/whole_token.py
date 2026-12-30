@@ -2,9 +2,17 @@
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from .event_ir import Event, Graph, Lease
+from .inventory import Quantity
 from .joint_residency import FixedReservation
 from .verify_schedule import Interval, verify_schedule
 from .workload import ModelWorkload
+
+
+@dataclass(frozen=True)
+class Service:
+    """A measured or modeled interval after a wave, including concurrent holds."""
+    cost: Quantity
+    resources: tuple
 
 
 @dataclass(frozen=True)
@@ -88,10 +96,34 @@ def _output_leases(outputs, after_events, events, *, kind="output"):
                                   if e.id in reads or e.id in writes else e for e in events]
 
 
+def _input_leases(inputs, events, clock):
+    """Reserve a prepared input from its first inclusive use to its final use."""
+    reads, writes = defaultdict(list), defaultdict(list)
+    fixed, leases = [], []
+    for group, users in inputs.items():
+        users.sort(key=lambda row: clock[row[0]].start)
+        first, band, (lo, hi) = users[0]
+        last = users[-1][0]
+        if not 0 <= lo < hi or any(span != (lo, hi) for _, _, span in users):
+            raise ValueError("inconsistent prepared input extent")
+        region = f"{first}.input"
+        key = region + "@0"
+        fixed.append(FixedReservation(key, band, "rdram", lo, hi-lo, (lo, hi), None, None,
+                                      first, first, last, False, False))
+        leases.append(Lease(region, 0, first, last))
+        writes[first].append(key)
+        for use, _, _ in users:
+            reads[use].append(key)
+    return fixed, leases, [replace(e, reads=(*e.reads, *reads[e.id]),
+                                    writes=(*e.writes, *writes[e.id]))
+                           if e.id in reads else e for e in events]
+
+
 def join(streams, *, after=None, advance=(), sp_dma=None):
     """Join (unique name, checked PlanResult, prior admission name or None).
 
-    after[name] lists (operation, Quantity or None) closed CPU services.
+    after[name] lists (operation, Quantity, Service or None) in serial order.
+    A Quantity alone denotes CPU service.
     None marks ordering only. Default cuts drain. Explicit advance names
     permit one-cut lookahead on adjacent known resident PI waves, retaining
     consumer order. The caller owns guest capability and admission checks.
@@ -105,7 +137,7 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
     clock = {start: Interval(0, 0)}
     prices, bindings, cuts, posts = {}, {}, {}, {}
     reservations, leases, markers = [], [], []
-    outputs, scratch, after_events = [], [], defaultdict(list)
+    outputs, scratch, after_events, inputs = [], [], defaultdict(list), defaultdict(list)
     previous = ticket = start
     resident = False
     at = 0
@@ -142,6 +174,10 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
             output, result = binding.get("fixed_output"), binding.get("fixed_result")
             payload = sp_dma.get(key)
             span = payload.get("fixed_scratch") if isinstance(payload, dict) else None
+            if isinstance(payload, dict) and "fixed_input" in payload:
+                group, lo, hi = payload["fixed_input"]
+                tx, = sources[e.id]
+                inputs[group].append((key, tx.band, (lo, hi)))
             if output is not None or result is not None or span is not None:
                 if output is not None and result is not None:
                     raise ValueError("ambiguous fixed output")
@@ -165,6 +201,13 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
                     # A reduction may run inside the closing writer's USE,
                     # or after the packet has already been handed back.
                     target = local(result[2]) if result[2] in ids else None
+                    # Identical terminal names can occur in independent waves.
+                    # Prefer the owning wave's own drain before global lookup.
+                    if target is None:
+                        matches = [j for j, (op, _) in enumerate(after.get(name, ()))
+                                   if op == result[2]]
+                        if len(matches) == 1:
+                            target = f"token.{i}.after.{matches[0]}"
                     outputs.append((key, tx.band, result, target, False))
             used.update(e.prerequisites)
             deps = tuple(map(local, e.prerequisites)) or roots
@@ -195,11 +238,14 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
         for j, (op, cost) in enumerate(after.get(name, ())):
             key = f"token.{i}.after.{j}"
             after_events[op].append(key)
+            resources = ("cpu",) if cost is not None else ()
+            if isinstance(cost, Service):
+                resources, cost = cost.resources, cost.cost
             if cost is None:
                 markers.append(key)
             else:
                 prices[key] = cost
-            events.append(Event(key, op, (done,), ("cpu",) if cost else (), name, key if cost else None))
+            events.append(Event(key, op, (done,), resources, name, key if cost else None))
             end = at + (cost.value if cost else 0)
             clock[key] = Interval(at, end)
             done, at = key, end
@@ -213,6 +259,10 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
     leases.extend(output_leases)
     if scratch:
         fixed, local_leases, events = _output_leases(scratch, after_events, events, kind="scratch")
+        reservations.extend(fixed)
+        leases.extend(local_leases)
+    if inputs:
+        fixed, local_leases, events = _input_leases(inputs, events, clock)
         reservations.extend(fixed)
         leases.extend(local_leases)
     edges = _order(reservations, clock, posts)

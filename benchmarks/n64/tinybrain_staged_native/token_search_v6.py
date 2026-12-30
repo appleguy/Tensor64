@@ -11,6 +11,19 @@ from decision_remote import remote
 from whole_token_v6 import project
 
 
+def _retain_results(original, replanned):
+    """Fresh transport bindings have new leases, but the same arithmetic writes."""
+    bindings = dict(replanned.bindings)
+    consumers = {c for t in replanned.transfers for c in t.consumers}
+    for key, prior in original.bindings.items():
+        if not isinstance(prior, dict) or "fixed_result" not in prior:
+            continue
+        if key not in consumers:
+            raise ValueError("lost a planned result producer during issue selection")
+        bindings[key] = {**bindings.get(key, {}), "fixed_result": prior["fixed_result"]}
+    return replace(replanned, bindings=bindings)
+
+
 def issue_edges(token, waves):
     """Invert joint_ring.bind at eligible two-landing FIFO boundaries."""
     for index, (name, plan, _) in enumerate(token.streams):
@@ -197,6 +210,7 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_pol
             if cart_policy:
                 w = cart.bind_wave(w,windows[pages])
             p,rows = whole_policy.solve_wave(w,early_mask=result["early_masks"][key])
+            p = _retain_results(original, p)
             sig = tuple((t.band.role,t.band.valid_bytes,t.band.pi_bytes) for t in p.transfers)
             equivalent[sig] = equivalent.get(sig,True) and p.result.makespan == original.result.makespan
             origin = actual[f"{i}/{w.entry}"].start

@@ -160,8 +160,10 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         raise ValueError('selected plan and reader inputs disagree')
     (out / 'search.json').write_text(json.dumps(audit, indent=2)+'\n')
     bundle.write_text(json.dumps(doc, indent=2)+'\n')
+    # An unseeded workload can keep "auto" after local ring selection.
+    # Its per-shape schedule still needs the cross-wave and layout solve.
     if (spec.get("whole_token_seconds") and link and route_cpu == "paired" and
-            ring_issue is None and audit.get("ring_issue") == "lookahead"):
+            ring_issue in (None, "auto") and audit.get("ring_issue") in ("auto", "lookahead")):
         from token_search_v6 import lower
         # The sized link must include exactly the controller families we
         # offer here. Old or explicitly supplied links retain their ABI.
