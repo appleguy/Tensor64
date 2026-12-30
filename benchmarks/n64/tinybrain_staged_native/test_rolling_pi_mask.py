@@ -12,10 +12,27 @@ from unittest.mock import patch
 from codesign.tick_e2e import joint_ring, whole_policy
 from ring_pi_v8 import check
 from test_ring_pi import fixture
-from whole_queue_v6 import compile_credit, credit_patches, select_credit
+from whole_queue_v6 import compile_credit, credit_patches, select_credit, select_ready_group
 
 
 class RollingMaskTest(TestCase):
+    def test_ready_adoption_preserves_posts_and_charges_lost_pi_overlap(self):
+        from codesign.tick_e2e.prefix_timeline import PacketTime, RollingHostTime
+
+        wave = fixture()
+        group = dict(id="ready-compare", **whole_policy.record(wave, early_mask=(1, 3)))
+        export = dict(rolling_pages=(0, 1, 2, 3), layout=(0, 1))
+        prices = dict(boundary=2, boundary_ticks=31, publish_ticks=2, host_time=RollingHostTime())
+        result = select_ready_group(export, group, [PacketTime(3, 14, 11)] * 4, target=3, **prices)
+        self.assertEqual(result["selected"], "eager")
+        eager, latest = (result["alternatives"][name] for name in ("eager", "after_release"))
+        self.assertEqual([row for row in eager["actions"] if row[1] == "SD_ISSUE"],
+                         [row for row in latest["actions"] if row[1] == "SD_ISSUE"])
+        self.assertGreater(latest["timing"]["elapsed"], eager["timing"]["elapsed"])
+        self.assertGreater(latest["timing"]["pi_wait"], eager["timing"]["pi_wait"])
+        with self.assertRaisesRegex(ValueError, "no eager READY"):
+            select_ready_group(export, group, [PacketTime(3, 14, 11)] * 4, target=2, **prices)
+
     @skipUnless(os.getenv("T64_Q4_PAIR"), "optional linked Q4W and split bundles")
     def test_credit_selector_bound_exports_and_guest_tables(self):
         from codesign.tick_e2e.prefix_timeline import PacketTime

@@ -129,6 +129,41 @@ def price_credit_group(export, group, packets, *, retained=0, boundary=None,
                            boundary_ticks=boundary_ticks, publish_ticks=publish_ticks)
 
 
+def select_ready_group(export, group, packets, *, target, boundary, boundary_ticks,
+                       publish_ticks, host_time):
+    """Compare eager READY with the first legal post-release READY and PI pair.
+
+    The controller has no mid-projection action hook. Deferring a blocking
+    READY therefore moves its dependent PI past the predecessor's release.
+    This changes neither descriptor publication order nor landing bindings.
+    """
+    from codesign.tick_e2e.joint_ring import advanced_ordinals
+    from codesign.tick_e2e.prefix_timeline import action_timeline
+    from ring_pi_v8 import check
+
+    eager = [list(row) for row in group["actions"]]
+    pages, landings = len(export["rolling_pages"]), len(export["layout"])
+    if len(packets) != len(group["requests"]) or not 0 < boundary < len(packets):
+        raise ValueError("READY comparison needs every packet and the activation cut")
+    check(eager, len(packets), group["id"], landings, boundary, pages)
+    if type(target) is not int or target not in advanced_ordinals(eager):
+        raise ValueError("target has no eager READY and PI to defer")
+    moved = [row for row in eager if row[:2] in ([target, "SD_READY"], [target, "PI_ISSUE"])]
+    latest = [row for row in eager if row not in moved]
+    release = next(i for i, row in enumerate(latest) if row[:2] == [target - 1, "RELEASE"])
+    latest[release + 1:release + 1] = moved
+    check(latest, len(packets), group["id"], landings, boundary, pages)
+    if advanced_ordinals(latest) != advanced_ordinals(eager) - {target}:
+        raise ValueError("deferring READY changed another PI lifetime")
+
+    prices = dict(pages=pages, landings=landings, boundary=boundary,
+                  boundary_ticks=boundary_ticks, publish_ticks=publish_ticks, host_time=host_time)
+    alternatives = {name: dict(actions=rows, timing=action_timeline(packets, rows, **prices))
+                    for name, rows in (("eager", eager), ("after_release", latest))}
+    choice = min(alternatives, key=lambda name: alternatives[name]["timing"]["elapsed"])
+    return dict(target=target, selected=choice, alternatives=alternatives)
+
+
 def select_credit(exports, demand, prices, *, objective, placement, granted_pages,
                   granted_landings, eligible_depths, seconds):
     """Choose one complete checked export for explicitly admitted demand.
