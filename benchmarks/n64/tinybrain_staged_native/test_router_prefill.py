@@ -91,6 +91,27 @@ def prep_wire(name, tokens=(7,)):
 
 
 class TestRouter(unittest.TestCase):
+    def test_b10_view_wire(self):
+        for name, (pin, direct) in observe.B10_VIEW.items():
+            early = choice_wire("tinybrain-router-choice-b10-auto")
+            result = observe.validate(early, fixture=name, rom_zhash=pin)
+            self.assertEqual(result["router_view"], [])
+            self.assertNotIn("attention_prep", result)
+            phases = [f"TBDS,PHASE,i={i},ticks=10,calls=2086,sectors=133943,"
+                      f"copies={50-24*direct},bytes={962166-884736*direct}" for i in range(2,13)]
+            rows = [f"TBDS,RVIEW,i={i},l={l},direct={direct},ids=1091,row21=1065353216"
+                    for i in range(2,13) for l in range(12)]
+            lines = [*phases, "TBDS,RID,l=11,ids=000443", *rows,
+                     "TBDS,IDS,", "TBDS,STATE,", "TBDS,END,prompt=25,steps=11,"]
+            clean, parsed = observe._native_views(lines, direct, b10=True)
+            self.assertEqual(len(parsed), 132)
+            self.assertEqual(parsed[-1]["i"], 12)
+            self.assertTrue(all(s.endswith("copies=50,bytes=962166") for s in clean[:11]))
+            for bad in (lines[:-4]+lines[-3:], lines[:-1]+["TBDS,END,prompt=25,steps=12,"],
+                        phases+["TBDS,AP,"]+lines[12:], [lines[0]+"0"]+lines[1:]):
+                with self.assertRaises(ValueError):
+                    observe._native_views(bad, direct, b10=True)
+
     def test_native_view_witness(self):
         for _, mode in observe.ROUTER_VIEW.values():
             header = f"TBDS,PHASE,i=2,ticks=10,calls=2086,sectors=133943,copies={50-24*mode},bytes={962166-884736*mode}"

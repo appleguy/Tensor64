@@ -537,20 +537,28 @@ ROUTER_PREP = {
 }
 
 
+B10_VIEW = {
+    "tinybrain-router-b10-copy": ("95d71cebb90df84e8ec780d85f250c3fd19b9729689a97a76875e3bea45f86dc", 0),
+    "tinybrain-router-b10-view": ("cfc135b5ef4b1625fe42ff2188341ba8f84195b705855973bc2e04cc135bd061", 1),
+}
+
 ROUTER_VIEW = {
+    **B10_VIEW,
     "tinybrain-router-prep-copy": ("c0d0ea30b2a9cc92d836026d082c38d9055047f587604dd9cbb23e60f1c67d37", 0),
     "tinybrain-router-prep-view": ("a3808fdebd1d08c6b6495eeed5d0d6728a18d989a074c09fca105d2790dd8588", 1),
 }
 
 
-def _native_views(lines, direct):
+def _native_views(lines, direct, *, b10=False):
     """Preserve actual copy counters. The older transport decoder counts all native joins."""
-    terminal = re.match(r"TBDS,END,prompt=23,steps=([0-3]),", lines[-1])
+    pattern = r"TBDS,END,prompt=25,steps=([0-9]|1[01])," if b10 else r"TBDS,END,prompt=23,steps=([0-3]),"
+    terminal = re.match(pattern, lines[-1])
     if not terminal or not lines[-3].startswith("TBDS,IDS,"):
         raise ValueError("missing router view terminal")
     steps = int(terminal[1])
     start = len(lines)-3-12*steps
-    if start <= 0 or not lines[start-1].startswith("TBDS,AP,"):
+    marker = "TBDS,RID,l=11," if b10 else "TBDS,AP,"
+    if start <= 0 or not lines[start-1].startswith(marker):
         raise ValueError("incomplete native router rows")
     result = []
     for k, line in enumerate(lines[start:-3]):
@@ -711,7 +719,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if not view or view[0] != rom_zhash:
             raise ValueError("native view link mismatch")
         selected = 1
-        choice = (rom_zhash, (23,), 0x7ff, 618, 26)
+        choice = ((rom_zhash, (25,), 0x7ff, 641, 26) if fixture in B10_VIEW
+                  else (rom_zhash, (23,), 0x7ff, 618, 26))
     elif fixture in ROUTER_PREP or any(pin == rom_zhash for pin, _ in ROUTER_PREP.values()):
         if fixture not in ROUTER_PREP or ROUTER_PREP[fixture][0] != rom_zhash:
             raise ValueError("attention preparation and linked ROM disagree")
@@ -722,8 +731,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             raise ValueError("selected router and linked ROM disagree")
         lines, queue = _queue_witness(lines, 4)
         if view:
-            lines, view_rows = _native_views(lines, view[1])
-        if view or fixture in ROUTER_PREP:
+            lines, view_rows = _native_views(lines, view[1], b10=fixture in B10_VIEW)
+        if (view and fixture not in B10_VIEW) or fixture in ROUTER_PREP:
             prep = _prep_rows(lines, selected)
             lines = prep["clean_lines"]
         router = _router_rows(lines, choice[2], choice[1])
