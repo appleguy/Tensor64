@@ -49,7 +49,7 @@ def _model(description):
 
 def load(path, *, description=None, grant_path=None):
     doc = json.loads(path.read_text())
-    if "selection" in doc and "groups" in doc:
+    if ("selection" in doc and "groups" in doc) or ("placement" in doc and "audit" in doc):
         # A whole policy carries the chosen slot layout. Never substitute
         # yesterday's standalone placement for a newly selected program.
         doc = doc["placement"]
@@ -65,7 +65,14 @@ def load(path, *, description=None, grant_path=None):
                 not set(EXCLUSIONS).issubset(map(span,narrow["exclusions"]))):
             raise ValueError("placement grant exceeds the V6 expert aperture")
         grant = narrow
-    plan = compile_placement(doc, _model(description), grant)
+    plan = compile_placement(doc, _model(description), grant, prefix_cuts=(16,))
+    if any(s.resident_packets for s in plan.slots):
+        if (description is None or len(plan.starts)!=LAYERS+1 or
+                any(b-a>4 for a,b in zip(plan.starts,plan.starts[1:])) or
+                any(len(layer["packets"])!=28 or
+                    [p["role"] for p in layer["packets"]] != ["gate","up"]*8+["down"]*12
+                    for layer in description["expert_layers"])):
+            raise ValueError("V6 partial slots require gate/up then down and at most four ranks")
     if len(plan.slots) > 255:
         raise ValueError("V6 adapter cannot index that many physical slots")
     return V6Placement(plan.slots, plan.starts, plan.covered)

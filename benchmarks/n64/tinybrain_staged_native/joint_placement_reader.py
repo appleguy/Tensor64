@@ -30,6 +30,7 @@ class Slot:
     size: int
     before: int
     after: int
+    resident_packets: int | None = None
 
     @property
     def allocation(self):
@@ -66,7 +67,7 @@ def extents(rows, size):
     return result
 
 
-def compile_placement(doc, model, grant):
+def compile_placement(doc, model, grant, *, prefix_cuts=()):
     check_model(model)
     for key, expected in (("schema", "tick-placement-v1"),
                           ("address_space", grant["address_space"]),
@@ -116,9 +117,18 @@ def compile_placement(doc, model, grant):
             if row is None or ident in assignments:
                 raise ValueError("placement rank has an unknown or multiply owned slot")
             lo, hi = span(row["payload"])
-            slot = Slot(lo, size, before, after)
+            cut = integer(row.get("resident_packets", len(requests)), 0, len(requests))
+            partial = cut != len(requests)
+            resident_size = size
+            if partial:
+                if not cut or cut not in prefix_cuts or "request_extents" not in row:
+                    raise ValueError("unsupported resident packet prefix")
+                resident_size = max(r["offset"]+r["padded_bytes"] for r in requests[:cut])
+                if any(r["offset"] < resident_size for r in requests[cut:]):
+                    raise ValueError("resident prefix overlaps transient suffix")
+            slot = Slot(lo, resident_size, before, after, cut if partial else None)
             if (row["group"], hi-lo, integer(row["guard_before"]), integer(row["guard_after"])) != (
-                    shape["group"], size, lo-before, hi):
+                    shape["group"], resident_size, lo-before, hi):
                 raise ValueError(f"slot {ident} differs from model payload or guards")
             if "key" in row:
                 key = row["key"]
@@ -132,7 +142,7 @@ def compile_placement(doc, model, grant):
                     or "lifetime" in row and row["lifetime"] != LIFETIME
                     or "request_extents" in row and extents(row["request_extents"], size) != requests):
                 raise ValueError(f"slot {ident} differs from ranked placement contract")
-            objects.append(dict(id=ident, size=size, alignment=align,
+            objects.append(dict(id=ident, size=resident_size, alignment=align,
                                 guard_before=before, guard_after=after))
             assignments[ident] = lo
             ordered.append(slot)

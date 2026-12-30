@@ -618,6 +618,13 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
                 args.dense_backing.read_text())["dense_backing"]:
             from dense_sd import physical_pass
             source_passes += (physical_pass(args.dense_backing),)
+        if cfg.get("placement") and any(s.resident_packets for s in cfg["placement"].slots):
+            if not (args.split_schedule and args.mixed_issue_plan and args.strict_tickets and
+                    args.whole_schedule and not args.carry_policy):
+                parser.error("partial experts need the fixed V6 split and rolling session")
+            import joint_prefix_v8
+            source_passes += (partial(joint_prefix_v8.apply, placement=cfg["placement"]),)
+            target += "_prefix"
         if source_passes:
             lowered = adapt
             def adapt(unit, data):
