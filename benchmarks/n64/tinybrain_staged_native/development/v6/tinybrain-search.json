@@ -66,7 +66,7 @@
     "serial_minus_early_observed": 474659,
     "serial_minus_early_modeled": -71020
   },
-  "binding": "../../v6_decision_inputs.json",
+  "binding": "calibration/binding.json",
   "observed_link": "step5r2/link.nm",
   "observed_alternatives": ["step5r2/scheduled/link.nm"],
   "observe": true,
@@ -85,10 +85,10 @@
     ]
   },
   "lifecycle": "lifecycle-v6.json",
-  "timed": "../../../../../../codesign/l1-20261211/cycle-12b-20261212/specialists/image-c-sd-overlap-20261226/console-cycle-20261227/search/sd-answer-20261228/answer/packed-kernels/timed",
-  "lane": "../../../../../../lead/packed-executor-20261228/unified",
+  "timed": "calibration/timed",
+  "lane": "calibration/lane",
   "link": "session-scout.nm",
-  "score": "../../../../../../lead/attention-choice-20261229/V6-DOMAIN-SCORE.json",
+  "score": "calibration/score.json",
   "offsets": null,
   "route_comparison": {
     "context": {
