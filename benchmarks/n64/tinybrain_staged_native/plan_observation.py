@@ -88,6 +88,11 @@ Q6D_TILES = {
         "473747915e2b8442d3bec147f5cc993a4f0871403150a3890bab5830b954a06b", (1, 32)),
     "tinybrain-joint-whole-v6-prompt33-first32": (
         "32c5b86e000de325e1b8118cc2a1d283e752123c53b12af8fd32f99650cd3736", (32, 1)),
+    # The event decoder validates the window before passing on the base rows.
+    "tinybrain-prompt33-ready16": (
+        "e0795060764b72561ba5908813e090a829b06b474be0ed49b898a56273409a64", (16, 17)),
+    "tinybrain-prompt33-ready32": (
+        "e3decfce78e625764542801e43d50332e87f405b18e0129af17bb13d61bfb8ea", (32, 1)),
 }
 Q6D_CONTROL = Q6D_FIXTURE + "-control"
 Q6D_SHIFT = {

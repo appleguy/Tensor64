@@ -207,12 +207,13 @@ def options(parser):
                         help="TBW2/TBY2 ordinary command-only SD accounting")
 
 
-def main(*, source_passes=(), link_checks=(), dense_lbas=None):
+def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=None):
     """Apply caller-supplied passes after joint lowering, in caller order.
 
     A source pass receives the translation unit Path and source text and
     returns the next source text. Untargeted units should pass through.
     A link check receives the final sized nm text and raises on mismatch.
+    The optional tile observer sees the fully lowered Q6D word schedule.
     Dense LBA overrides require matching prepared SD backing and plan inputs.
     """
     source_passes = tuple(source_passes)
@@ -708,6 +709,12 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
             source_passes += (partial(router.apply,mode=mode,
                                       confidence=router.certificate(args.router_confidence)),)
             target = "tinybrain_router_prefill"
+        if tile_observer is not None:
+            if not (args.tile_cut_word and args.observe and args.planned_split_cache and
+                    args.workload and target == "tinybrain_joint_whole_v6_q6d"):
+                parser.error("tile observer requires an observed Q6D word pair")
+            source_passes += (tile_observer,)
+            target = "tinybrain_prompt33_ready"
         if source_passes:
             lowered = adapt
             def adapt(unit, data):
