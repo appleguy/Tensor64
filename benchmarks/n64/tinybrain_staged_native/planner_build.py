@@ -495,7 +495,40 @@ def development_command(args):
     return command
 
 
+def prefix_plan(argv):
+    """Solve, then lower the winning rank cuts directly into the reader bundle."""
+    sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
+    import token_search_v6
+    parser = argparse.ArgumentParser(description=prefix_plan.__doc__)
+    parser.add_argument("--config",type=Path,default=DEFAULT.with_name("tinybrain-search.json"))
+    parser.add_argument("--bundle",type=Path,required=True)
+    parser.add_argument("--score",type=Path,required=True,help="physical control receipt")
+    parser.add_argument("--output",type=Path,required=True)
+    parser.add_argument("--decisions",type=int,required=True,help="warm decisions including STOP")
+    parser.add_argument("--sd-Bps",type=int,required=True)
+    parser.add_argument("--partial-setup",type=int,required=True,help="assumed cold ticks per short slot")
+    parser.add_argument("--seconds",type=float,default=3)
+    parser.add_argument("--study-max-pages",type=int,help="explore larger queues without emitting a guest")
+    opts = parser.parse_args(argv)
+    result = token_search_v6.split_search(
+        opts.config,opts.bundle,opts.score,seconds=opts.seconds,coverage=False,rate=opts.sd_Bps,
+        decisions=opts.decisions,partial_setup=opts.partial_setup,max_pages=opts.study_max_pages)
+    opts.output.mkdir(parents=True,exist_ok=False)
+    proposal = opts.output/"proposal.json"
+    proposal.write_text(json.dumps(result,indent=2)+"\n")
+    if opts.study_max_pages is None:
+        token_search_v6.emit_prefix(opts.bundle,proposal,opts.output/"guest")
+    audit = result["audit"]
+    print(json.dumps(dict(status=audit["status"], pages=audit["service"]["pages"],
+                          slots=len(result["placement"]["slots"]), setup_ticks=audit["setup_ticks"],
+                          replayed_delta_ticks=audit.get("replayed_delta_ticks"),
+                          emitted=opts.study_max_pages is None)))
+    return 0
+
+
 def main():
+    if sys.argv[1:2] == ["prefix-plan"]:
+        return prefix_plan(sys.argv[2:])
     if sys.argv[1:2] in (["sd-plan"], ["sd-bind"]):
         sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
         import dense_sd
@@ -634,7 +667,7 @@ if __name__ == '__main__':
     from importlib.util import find_spec
     runtime = REPO.parent / 'codesign/l1-20261211/lead/stack-20261219/.venv-n1/bin/python'
     deps = (('jsonschema', 'cloudpickle', 'ortools')
-            if '--produce' in sys.argv or sys.argv[1:2] == ["n1-host"] else ('jsonschema',))
+            if '--produce' in sys.argv or sys.argv[1:2] in (["n1-host"], ["prefix-plan"]) else ('jsonschema',))
     if (runtime.is_file() and Path(sys.prefix) != runtime.parents[1]
             and any(find_spec(dep) is None for dep in deps)):
         os.execv(runtime, [str(runtime), '-B', *sys.argv])

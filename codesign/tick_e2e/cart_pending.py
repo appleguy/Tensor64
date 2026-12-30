@@ -1,6 +1,47 @@
 """Score rolling-cart bank exposure as a Tick placement tie-break."""
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Callable, Hashable, Iterable, Mapping, Sequence
+
+from .verify_schedule import Interval
+
+
+def service_overlap(
+    sd: Iterable[tuple[Interval, Hashable]],
+    pi: Iterable[tuple[Interval, Hashable]],
+) -> dict[tuple[Hashable, Hashable], int]:
+    """Intersect two ordered, non-overlapping service rails by endpoint pair.
+
+    Endpoints are caller-defined, so one sweep can be scored against many
+    address layouts. Only the supplied half-open service intervals contribute.
+    """
+    rails = []
+    for rail in (sd, pi):
+        ordered = []
+        for span, endpoint in rail:
+            if span.start < 0 or span.end < span.start:
+                raise ValueError("invalid service interval")
+            if span.start == span.end:
+                continue
+            if ordered and span.start < ordered[-1][0].end:
+                raise ValueError("service rail must be ordered and non-overlapping")
+            ordered.append((span, endpoint))
+        rails.append(ordered)
+
+    sd_services, pi_services = rails
+    totals = Counter()
+    i = j = 0
+    while i < len(sd_services) and j < len(pi_services):
+        s, source = sd_services[i]
+        p, target = pi_services[j]
+        begin, end = max(s.start, p.start), min(s.end, p.end)
+        if begin < end:
+            totals[source, target] += end - begin
+        if s.end <= p.end:
+            i += 1
+        if p.end <= s.end:
+            j += 1
+    return dict(totals)
 
 
 @dataclass(frozen=True)

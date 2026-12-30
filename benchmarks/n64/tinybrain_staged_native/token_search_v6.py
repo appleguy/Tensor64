@@ -230,10 +230,11 @@ def _savings(costs):
 
 
 def packet_placement(description, plan, fanout, protected, *, coverage=False, seconds=1,
-                     preserve=False, pair_cuts=False, service=None, staging=()):
+                     preserve=False, pair_cuts=False, service=None, staging=(),
+                     horizon=None):
     """Price packet cuts from the current prompt only. Keep the PWD0 pages free."""
     from math import lcm
-    from codesign.tick_e2e.shape_placement import compile_prefixes
+    from codesign.tick_e2e.shape_placement import compile_prefixes, PrefixTiming
     from joint_placement_v8 import _model
     if plan["packed_image"] != description["image"]:
         raise ValueError("wrong packed image")
@@ -261,11 +262,39 @@ def packet_placement(description, plan, fanout, protected, *, coverage=False, se
     values = {i:[v*(scale//n) for v in sorted(fanout[i], reverse=True)[:width]]
               for i,n in positions.items()}
     floor = {x["layer"]:len(x["slots"]) for x in plan["layers"]} if preserve else None
-    costs = prefix_costs(model, cuts, service) if service else None
+    modes = []
+    if horizon is not None:
+        if not service or staging or coverage:
+            raise ValueError("horizon planning requires timed base staging")
+        # Every admitted expert is a miss in the reference. Service curves
+        # depend on the number of scratch pages, even for uncached experts.
+        base = service["pages"]
+        limit = horizon["max_pages"]
+        if not base <= limit <= max(len(x["request_extents"]) for x in model["expert_layers"]):
+            raise ValueError("page budget outside the expert pipeline")
+        for depth in range(base,limit+1):
+            times = prefix_costs(model,cuts,dict(service,pages=depth))
+            # The host sensitivity charges one cold premium per short slot.
+            # No assertion that a physical prefill delta was caused by it.
+            setup = {i:{c:horizon["partial_setup"] if c != max(row) else 0
+                        for c in row if c} for i,row in times.items()}
+            profile = PrefixTiming(width*sum(row[0] for row in times.values()),
+                                   _savings(times), setup, (horizon["page_size"],)*(depth-base))
+            if not modes or (profile.saved,profile.miss_ticks) != (modes[-1].saved,modes[-1].miss_ticks):
+                modes.append(profile)
+    costs = prefix_costs(model, cuts, service) if service and not modes else None
     savings = _savings(costs) if costs else None
     placement, audit = compile_prefixes(model, grant, values, cuts, reserved=protected,
                                         seconds=seconds, coverage=coverage, minimum_full=floor,
-                                        avoided_ticks=savings, staging=staging)
+                                        avoided_ticks=savings, staging=staging, profiles=modes,
+                                        decisions=horizon["decisions"] if modes else 1,
+                                        scale=scale if modes else 1)
+    if modes:
+        depths = [base+len(m.staging) for m in modes]
+        service = dict(service,pages=depths[audit["profile_index"]])
+        costs = prefix_costs(model,cuts,service)
+        savings = _savings(costs)
+        audit.update(horizon=horizon, depth_options=depths)
     return dict(placement=placement, audit=dict(audit, scale=scale, positions=positions,
                                                minimum_full=floor, allowed_cuts=cuts,
                                                service=service, savings=savings, costs=costs))
@@ -320,7 +349,7 @@ def replay_prefixes(placement, physical, savings=None):
 
 
 def split_search(config, bundle, score, *, seconds, coverage, preserve=False, pair_cuts=False,
-                 rate=None, extra_pages=0):
+                 rate=None, extra_pages=0, decisions=None, partial_setup=0, max_pages=None):
     """Export a slot proposal separately from the full-slot guest build."""
     def read(p):
         return json.loads(p.read_text())
@@ -347,13 +376,22 @@ def split_search(config, bundle, score, *, seconds, coverage, preserve=False, pa
             use[role] = round(sum(op["wall"]-op["reader"] for op in ops)/count)
         service = dict(hz=physical["hz"], use=use, pages=len(reserved)+extra_pages, landings=2,
                        sd_Bps=rate, pi_Bps=51200000, scope="within_expert_only")
+    horizon = None
+    if decisions is not None:
+        if extra_pages or not service or type(partial_setup) is not int or partial_setup<0:
+            raise ValueError("joint timing requires base credits and a nonnegative cold price")
+        horizon = dict(decisions=decisions, partial_setup=partial_setup,
+                       max_pages=len(reserved) if max_pages is None else max_pages,
+                       page_size=shape["payload_bytes"])
+    elif partial_setup or max_pages is not None:
+        raise ValueError("setup and page budget require a decision horizon")
     result = packet_placement(model, policy["placement"], fans, reserved,
                               coverage=coverage, seconds=seconds, preserve=preserve, pair_cuts=pair_cuts,
-                              service=service, staging=[shape["payload_bytes"]]*extra_pages)
+                              service=service, staging=[shape["payload_bytes"]]*extra_pages, horizon=horizon)
     savings = result["audit"]["savings"]
     control = savings
     miss_delta = 0
-    if extra_pages:
+    if result["audit"]["extra_staging"]:
         from joint_placement_v8 import _model
         current_costs = prefix_costs(_model(model),result["audit"]["allowed_cuts"],
                                      dict(service,pages=len(reserved)))
@@ -373,6 +411,12 @@ def split_search(config, bundle, score, *, seconds, coverage, preserve=False, pa
             delta = miss_delta + old["modeled_saved_ticks"] - new["modeled_saved_ticks"]
             new["modeled_delta_ticks"] = delta
             new["conditional_seconds"] = (s["ticks"]+delta)/service["hz"]
+        if horizon:
+            audit = result["audit"]
+            if decisions == len(steps):
+                # Post-solve replay only. Never select cuts from these masks.
+                audit["replayed_delta_ticks"] = audit["setup_ticks"]+sum(
+                    row["modeled_delta_ticks"] for row in result["projected"])
     return result
 
 
@@ -531,6 +575,24 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_pol
     ticks = emitted.verify(emitted.witness)
     if not result["lower_bound"] <= ticks <= result["ticks"]:
         raise ValueError("lowered controller outside certified interval")
+    if cart_policy:
+        # At fixed issue order cart banks carry no calibrated delay. Break
+        # ties with simultaneous service on the eager (not solver-idle) trace.
+        winner, exposure = cart.select_service_pages(emitted,waves,scores,incumbent=pages)
+        result["cart_service"] = exposure
+        if winner != pages:
+            for i,(name,p,owner) in enumerate(streams):
+                if not waves[name].ring:
+                    continue
+                wave = cart.bind_wave(waves[name],windows[winner])
+                key = f"experts.{p.transfers[0].band.layer}.bypass"
+                updated,_ = whole_policy.solve_wave(wave,early_mask=result["early_masks"][key])
+                streams[i] = name,_retain_results(p,updated),owner
+            rebound = replay(streams)
+            if rebound.verify(rebound.witness) != ticks or rebound.witness != emitted.witness:
+                raise ValueError("cart tie-break changed the eager schedule")
+            emitted = rebound
+            result.update(rolling_pages=winner,cart_score=asdict(scores[winner]))
     for switch in edges+cuts:
         for arm,issue in switch.launch:
             if emitted.witness[arm].end != emitted.witness[issue].start:

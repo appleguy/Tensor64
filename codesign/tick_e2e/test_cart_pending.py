@@ -3,7 +3,8 @@ import os
 from pathlib import Path
 import unittest
 
-from .cart_pending import PendingScore, score_pending
+from .cart_pending import PendingScore, score_pending, service_overlap
+from .verify_schedule import Interval
 
 
 def bypass_group():
@@ -28,6 +29,20 @@ def bank_for(address):
 
 
 class CartPendingTest(unittest.TestCase):
+    def test_service_overlap_counts_only_simultaneous_service(self):
+        sd = [(Interval(0, 8), 0), (Interval(12, 18), 1), (Interval(20, 25), 0)]
+        pi = [(Interval(8, 13), 1), (Interval(15, 23), 0), (Interval(25, 28), 1)]
+        self.assertEqual(service_overlap(sd, pi), {(1, 1): 1, (1, 0): 3, (0, 0): 3})
+        self.assertEqual(service_overlap(sd, []), {})
+        self.assertEqual(service_overlap(sd, [(Interval(14, 14), 0)]), {})
+
+    def test_service_overlap_rejects_overlapping_or_unordered_rail(self):
+        for second in (Interval(0, 1), Interval(3, 6)):
+            with self.assertRaisesRegex(ValueError, "ordered and non-overlapping"):
+                service_overlap([], [(Interval(2, 4), 0), (second, 1)])
+        with self.assertRaisesRegex(ValueError, "invalid service interval"):
+            service_overlap([(Interval(4, 3), 0)], [])
+
     def test_bank_rule_and_cart_reuse_after_join(self):
         group = bypass_group()
         same = score_pending([group], [0x1000, 0x1080], bank_for)

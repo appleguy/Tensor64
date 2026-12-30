@@ -52,10 +52,15 @@ def _cell_counts(model, gaps, counts, limit, align, before, after):
         for j in range(len(gaps)):
             cells[size,j] = model.new_int_var(0,limit,f"s{size}g{j}")
         model.add(sum(cells[size,j] for j in range(len(gaps))) == count)
+    total_capacity = 0
     for j,(lo,hi,_) in enumerate(gaps):
         first = ((lo+before+align-1)//align)*align
         capacity = max(0,hi-first+extra-after)
         model.add(sum((size+extra)*cells[size,j] for size in counts)<=capacity)
+        total_capacity += capacity
+    # Expose the aggregate knapsack directly to the retention variables,
+    # before search starts branching on gap assignments.
+    model.add(sum((size+extra)*count for size,count in counts.items()) <= total_capacity)
     return cells
 
 

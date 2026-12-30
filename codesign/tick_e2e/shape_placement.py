@@ -1,4 +1,5 @@
 """Adapter-neutral retained-object producer for tick-placement-v1."""
+from dataclasses import dataclass
 from codesign.tick_e2e import joint_placement as jp, model_description as md
 
 
@@ -74,14 +75,31 @@ def _export(model, grant, pools, counts, addr, prefixes=None):
                 windows=grant["windows"], exclusions=grant["exclusions"], layers=layers, slots=slots)
 
 
+@dataclass(frozen=True)
+class PrefixTiming:
+    """A legal service schedule and its extra, simultaneously live staging payloads.
+
+    miss_ticks covers all requests in one decision with no retained hits.
+    saved[layer][cut] is per hit. setup[layer][cut] is charged once per
+    selected slot, even if the warm path never hits it.
+    """
+    miss_ticks: int
+    saved: dict
+    setup: dict
+    staging: tuple = ()
+
+
 def compile_prefixes(model, grant, values, cuts, *, reserved=(), seconds=1, coverage=False,
-                     minimum_full=None, avoided_ticks=None, staging=()):
+                     minimum_full=None, avoided_ticks=None, staging=(), profiles=(),
+                     decisions=1, scale=1):
     """Jointly select packet-aligned prefixes, rank quotas and guarded homes.
 
     values are per-rank access frequencies in a common integer scale.
     coverage prioritizes covering more starts, with saved bytes breaking ties.
     Alternatively supply expected stall reduction at each permitted cut.
     Reserved spans include currently bound staging pages outside the slot ABI.
+    With profiles, values/scale is expected hits per decision. Maximize
+    savings versus the first profile's all-miss cost over the whole horizon.
     """
     from collections import defaultdict
     from ortools.sat.python import cp_model
@@ -96,11 +114,28 @@ def compile_prefixes(model, grant, values, cuts, *, reserved=(), seconds=1, cove
     if len(geometry) != 1:
         raise ValueError("expected common alignment and guards")
     (align, before, after), = geometry
-    if any(type(n) is not int or n <= 0 for n in staging):
+    if profiles and (staging or avoided_ticks is not None or coverage):
+        raise ValueError("timing profiles own staging and benefits")
+    if any(type(v) is not int or v < 1 for v in (decisions,scale)) or (
+            not profiles and (decisions,scale) != (1,1)):
+        raise ValueError("positive scaled horizon requires timing profiles")
+    if any(type(n) is not int or n <= 0 for row in [staging, *(p.staging for p in profiles)]
+           for n in row):
         raise ValueError("invalid staging payload")
     solver_model = cp_model.CpModel()
     sizes = defaultdict(list)
     choices, gains = {}, []
+    modes = []
+    if profiles:
+        for index, profile in enumerate(profiles):
+            if type(profile.miss_ticks) is not int or profile.miss_ticks < 0:
+                raise ValueError("invalid all-miss cost")
+            mode = solver_model.new_bool_var(f"schedule{index}")
+            modes.append(mode)
+            gains.append((profiles[0].miss_ticks-profile.miss_ticks)*scale*decisions*mode)
+            for size in profile.staging:
+                sizes[size].append(mode)
+        solver_model.add_exactly_one(modes)
     max_bytes = sum(sum(p.values)*p.size for p in pools)
     for x, p in zip(model["expert_layers"], pools, strict=True):
         packets = x["request_extents"]
@@ -126,7 +161,23 @@ def compile_prefixes(model, grant, values, cuts, *, reserved=(), seconds=1, cove
                     benefit = avoided_ticks[x["layer"]][cut]
                     if type(benefit) is not int or benefit < 0:
                         raise ValueError("invalid prefix benefit")
-                gains.append(weight * benefit * bit)
+                if profiles:
+                    alternatives = []
+                    for index, profile in enumerate(profiles):
+                        saved = profile.saved[x["layer"]][cut]
+                        setup = profile.setup[x["layer"]][cut]
+                        if type(saved) is not int or type(setup) is not int or setup < 0:
+                            raise ValueError("invalid hit or setup cost")
+                        active = bit
+                        if len(profiles) > 1:
+                            active = solver_model.new_bool_var(f"{key}p{cut}m{index}")
+                            solver_model.add(active <= modes[index])
+                            alternatives.append(active)
+                        gains.append((weight*decisions*saved - scale*setup)*active)
+                    if alternatives:
+                        solver_model.add(sum(alternatives) == bit)
+                else:
+                    gains.append(weight * benefit * bit)
             choices[key] = row
             solver_model.add(sum(b for _, b in row.values()) <= int(weight > 0))
             selected = sum(s*b for s,b in row.values())
@@ -136,8 +187,9 @@ def compile_prefixes(model, grant, values, cuts, *, reserved=(), seconds=1, cove
             previous = selected
     for size in staging:
         sizes[size].append(1)
+    capacity = max((len(p.staging) for p in profiles),default=len(staging))
     cells = jp._cell_counts(solver_model, gaps, {s:sum(v) for s,v in sizes.items()},
-                            len(choices)+len(staging), align, before, after)
+                            len(choices)+capacity, align, before, after)
     solver_model.maximize(sum(gains))
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
@@ -153,6 +205,23 @@ def compile_prefixes(model, grant, values, cuts, *, reserved=(), seconds=1, cove
                 pending[size].append(key)
                 specs.append(dict(id=key, size=size, alignment=align,
                                   guard_before=before, guard_after=after))
+    timing = {}
+    if profiles:
+        index, = (i for i,mode in enumerate(modes) if solver.value(mode))
+        profile = profiles[index]
+        staging = profile.staging
+        cold = warm = 0
+        for x,p in zip(model["expert_layers"],pools,strict=True):
+            for r,weight in enumerate(p.values):
+                cut = chosen.get(f"{p.name}s{r}")
+                if cut is not None:
+                    cold += profile.setup[x["layer"]][cut]
+                    warm += weight*profile.saved[x["layer"]][cut]
+        total = cold*scale + decisions*(profile.miss_ticks*scale-warm)
+        if solver.value(sum(gains)) != profiles[0].miss_ticks*decisions*scale-total:
+            raise ValueError("horizon objective differs from selected cuts")
+        timing = dict(profile_index=index, decisions=decisions, scale=scale, setup_ticks=cold,
+                      warm_scaled_ticks=profile.miss_ticks*scale-warm,total_scaled_ticks=total)
     for i, size in enumerate(staging):
         key = f"stage{i}"
         pending[size].append(key)
@@ -170,7 +239,7 @@ def compile_prefixes(model, grant, values, cuts, *, reserved=(), seconds=1, cove
     return plan, dict(status=solver.status_name(status), quotas=quotas, coverage=coverage,
                       extra_staging=pages,
                       reserved=reserved, score=solver.value(sum(gains)),
-                      bound=solver.best_objective_bound)
+                      bound=solver.best_objective_bound, **timing)
 
 
 def unpack(doc):

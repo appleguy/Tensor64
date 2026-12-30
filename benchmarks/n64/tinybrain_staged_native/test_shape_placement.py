@@ -24,6 +24,27 @@ def grant(lo, capacity):
 
 
 class ShapePlacement(unittest.TestCase):
+    def test_joint_queue_prices_all_misses_and_pays_setup_once(self):
+        from codesign.tick_e2e.shape_placement import PrefixTiming
+        saved, setup = {5:{1:10,2:12}}, {5:{1:20,2:0}}
+        profiles = [PrefixTiming(100,saved,setup), PrefixTiming(90,saved,setup,(16,))]
+        def solve(decisions, **kwargs):
+            return compile_prefixes(shape(False),grant(0,64),{5:[10,9]},{5:[1]},
+                                    profiles=profiles,decisions=decisions,scale=10,**kwargs)
+        short, a = solve(1)
+        self.assertEqual((a["profile_index"],a["total_scaled_ticks"],a["setup_ticks"]),(0,880,0))
+        self.assertEqual(short["slots"][0]["payload"],[8,32])
+        long, b = solve(3)
+        self.assertEqual((b["profile_index"],b["total_scaled_ticks"],b["setup_ticks"]),(1,2600,20))
+        self.assertEqual(b["score"],400)
+        self.assertEqual(long["slots"][0]["resident_packets"],1)
+        self.assertEqual({b["extra_staging"][0][0],long["slots"][0]["payload"][0]},{8,40})
+        self.assertEqual(solve(3,reserved=[(40,64)])[1]["profile_index"],0)
+        with self.assertRaises(ValueError):
+            solve(0)
+        with self.assertRaises(ValueError):
+            solve(1,staging=(16,))
+
     def test_preserve_full_plus_prefix_with_reserved_page(self):
         model = shape(False)
         plan, result = compile_prefixes(model, grant(0, 88), {5:[6,4]}, {5:[1]},

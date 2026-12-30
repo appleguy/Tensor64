@@ -2,7 +2,7 @@
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from codesign.tick_e2e.cart_pending import score_pending
+from codesign.tick_e2e.cart_pending import score_pending, service_overlap
 from codesign.tick_e2e.cart_candidates import PageShape, rank_layouts
 from joint_ring_v8 import lower_pages, rolling_space
 from joint_placement_v8 import load as placement
@@ -86,6 +86,61 @@ def domains(policy, spec, schedule, token, waves, choices, initial, path, descri
 
     combined = tuple(option(l,p) for l in choices for p in scores)
     return combined,option(initial,incumbent),windows,scores,order,ranked.complete
+
+
+def select_service_pages(emitted, waves, scores, *, incumbent=None):
+    """Rank legal cart layouts on a frozen, verified controller witness."""
+    if not scores or (incumbent is not None and incumbent not in scores):
+        raise ValueError("expected legal rolling layouts and incumbent")
+    sd, pi = [], []
+    for i, (name, plan, _) in enumerate(emitted.streams):
+        wave = waves[name]
+        placements = {r.id: r.address for r in plan.reservations if r.space == "cart"}
+        for ordinal, transfer in enumerate(plan.transfers):
+            if transfer.cart is None:
+                continue
+            address = placements[transfer.cart]
+            page = None
+            if wave.ring:
+                first = 0 if wave.ring.managed else wave.ring.first
+                page = (first + ordinal) % len(wave.grants["cart"].windows)
+            for rail, kind, offset, size in (
+                (sd, "sd_issue", 0, transfer.band.sd_bytes),
+                (pi, "pi_issue", transfer.band.pi_offset, transfer.band.pi_bytes),
+            ):
+                if kind not in transfer.events:
+                    continue
+                stamp = emitted.witness[f"{i}/{transfer.events[kind]}"]
+                lo, hi = address + offset, address + offset + size - 1
+                # A fixed transfer crossing banks has no per-bank service clock.
+                endpoint = None
+                if page is not None:
+                    endpoint = "page", page
+                elif lo >> 24 == hi >> 24:
+                    endpoint = "bank", bank(lo)
+                rail.append((stamp, endpoint))
+    overlaps = service_overlap(sorted(sd, key=lambda row: row[0].start),
+                               sorted(pi, key=lambda row: row[0].start))
+    known = [(s, p, ticks) for (s, p), ticks in overlaps.items()
+             if s is not None and p is not None]
+
+    def same_bank(pages):
+        banks = tuple(map(bank, pages))
+
+        def resolve(endpoint):
+            kind, value = endpoint
+            return banks[value] if kind == "page" else value
+
+        return sum(ticks for s, p, ticks in known if resolve(s) == resolve(p))
+
+    exposure = {pages: same_bank(pages) for pages in scores}
+    selected = min(scores, key=lambda pages: (exposure[pages], pages != incumbent,
+                                              scores[pages].tie_break, pages))
+    total = sum(overlaps.values())
+    return selected, dict(candidates=len(scores), total_overlap_ticks=total,
+                          same_bank_overlap_ticks=exposure[selected],
+                          incumbent_same_bank_overlap_ticks=exposure.get(incumbent),
+                          unknown_bank_overlap_ticks=total-sum(t for _, _, t in known))
 
 
 def place_requests(groups, pages):
