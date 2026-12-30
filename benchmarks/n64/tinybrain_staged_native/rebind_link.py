@@ -8,33 +8,31 @@ import joint_whole_schedule
 import planned_session
 
 
-def scout(bundle, out, q4s):
+def scout(bundle, out, q4s, *, comparison=None, objective="answer"):
     """Replay a different code image without inheriting upload costs or addresses."""
     from planner_build import options
     import joint_imem_v8 as imem
     options(bundle)
     document = json.loads(bundle.read_text())
     paths = {k:(bundle.parent/p).resolve() for k,p in document["inputs"].items()}
+    if q4s == "auto":
+        from plan_measurements import exported_plan, variant_proposal
+        if comparison is None:
+            raise ValueError("automatic selection needs matched measurements")
+        context = dict(plan=exported_plan(paths), route_cpu=document.get("route_cpu"),
+                       observed=document.get("observe", False), workload=document.get("workload_info"))
+        variants = comparison["images"]
+        if any(imem.Q4S_ARTIFACTS[k][1] != digest for k,digest in variants.items()):
+            raise ValueError("measured image changed")
+        q4s = variant_proposal(comparison, context, variants, objective=objective)
+        if q4s is None:
+            raise ValueError("different workload or schedule for measured Q4 comparison")
     description = json.loads(paths["model-description"].read_text())
     old = imem.load(paths["imem-plan"], description)
     source = json.loads(paths["imem-plan"].read_text())
     previous = source.get("program", source)
-    strip = old.strip_backing
-    pages = imem.images(strip, q4s)
-    program = imem.replay(imem.deployed_epochs(description), previous["q4s_mask"],
-                          strip=strip, q4s=q4s)
-    if program["drains"] != previous["drains"]:
-        raise ValueError("changed drain order")
-    for before, visit in zip(previous["visits"], program["visits"], strict=True):
-        if any(before[k] != v for k,v in visit.items() if k != "ticks"):
-            raise ValueError("changed program sequence")
-        page = visit["id"]
-        visit.update(impl=page, pc=pages[page][1])
-    for field in ("epochs", "strip_backing", "strip_zhash"):
-        if field in previous:
-            program[field] = previous[field]
-    program.update(q4s_backing=q4s, q4s_zhash=imem.Q4S_ARTIFACTS[q4s][1],
-                   rebound_from=old.q4s_backing, scope="fixed placement, kernel wall unpriced")
+    program = planned_session.resize_program(description, previous, old.strip_backing, q4s)
+    program.update(rebound_from=old.q4s_backing, scope="fixed placement, kernel wall unpriced")
     out.mkdir(parents=True)
     paths["imem-plan"] = out/"program.json"
     paths["imem-plan"].write_text(json.dumps(program)+"\n")
@@ -139,11 +137,16 @@ if __name__ == "__main__":
     parser.add_argument("bundle",type=Path)
     parser.add_argument("link",type=Path,nargs="?")
     parser.add_argument("out",type=Path)
-    parser.add_argument("--scout-q4s", choices=("q","qi","qw"))
+    parser.add_argument("--scout-q4s", choices=("q","qi","qw","auto"))
+    parser.add_argument("--comparison",type=Path,help="matched image measurements for auto")
+    parser.add_argument("--objective",choices=("answer","decode"),default="answer")
     args = parser.parse_args()
     if (args.scout_q4s is None) == (args.link is None):
         parser.error("provide a link or --scout-q4s")
-    print(scout(args.bundle,args.out,args.scout_q4s) if args.scout_q4s
+    if (args.scout_q4s == "auto") != (args.comparison is not None):
+        parser.error("--scout-q4s auto and --comparison must be supplied together")
+    table = json.loads(args.comparison.read_text()) if args.comparison else None
+    print(scout(args.bundle,args.out,args.scout_q4s,comparison=table,objective=args.objective) if args.scout_q4s
           else bind(args.bundle,args.link,args.out))
 
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

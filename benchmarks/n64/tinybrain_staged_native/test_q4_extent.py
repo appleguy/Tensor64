@@ -1,5 +1,6 @@
 """Exercise linked code size changes from the real developer bundle."""
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -13,6 +14,30 @@ import rebind_link
 
 
 class Extent(unittest.TestCase):
+    @unittest.skipUnless(os.getenv("T64_Q4_PAIR"), "optional linked QI/Q4W comparison")
+    def test_measured_scout_reproduces_console_plan(self):
+        base = Path(os.environ["T64_Q4_PAIR"]).resolve()
+        source = base/"imem-pair-a/solve/bundle.json"
+        pair = base/"q4w-bind-20261230"
+        table = producer.read(pair/"comparison.json")
+        actual = base/"console-q4s-20261230/qw-bound/bundle.json"
+        def contents(bundle):
+            for key, path in producer.read(bundle)["inputs"].items():
+                src = bundle.parent/path
+                data = producer.read(src) if src.suffix == ".json" else src.read_text()
+                if key in ("imem-plan", "mixed-issue-plan"):
+                    for name in ("linked", "scope", "rebound_from"):
+                        data.pop(name, None)
+                yield key, data
+        with TemporaryDirectory(dir=imem.HERE) as folder:
+            root = Path(folder)
+            scout = rebind_link.scout(source, root/"scout", "auto", comparison=table)
+            plan = rebind_link.bind(scout, pair/"final.nm", root/"linked")
+            self.assertEqual(dict(contents(plan)), dict(contents(actual)))
+            table["context"]["route_cpu"] = "stock"
+            with self.assertRaisesRegex(ValueError, "different workload"):
+                rebind_link.scout(source, root/"bad", "auto", comparison=table)
+
     def test_charge_only_misses_and_require_new_link(self):
         dev = imem.HERE/"development/v6"
         bundle = dev/"bundle.json"
@@ -55,6 +80,11 @@ class Extent(unittest.TestCase):
             selected = planned_session.rebind(plan, desc, link, root, head_strip="auto")
             lo,hi,pc = imem.load(selected,desc).link["q4s"]
             self.assertEqual((int(hi,16)-int(lo,16),int(pc,16)), (1376,0))
+            (root/"fresh").mkdir()
+            fresh = planned_session.rebind(source, desc, link, root/"fresh",
+                                           head_strip="auto", q4s="qw")
+            self.assertEqual(producer.read(fresh)["visits"], producer.read(selected)["visits"])
+            self.assertNotIn("rebound_from", producer.read(fresh))
             with self.assertRaisesRegex(ValueError, "different Q4S extent"):
                 producer._q4s_plan(source, {"q4s_backing":"qw"}, root)
 

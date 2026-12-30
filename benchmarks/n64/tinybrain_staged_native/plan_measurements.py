@@ -47,7 +47,7 @@ def rank(row):
     return Fraction(row["decode_ticks"], row["decisions"]), row["first_ticks"], row["total_ticks"]
 
 
-def variant_proposal(table, context, variants):
+def variant_proposal(table, context, variants, *, objective="decode"):
     """Select a feature for the sizing link. Never inherit elapsed time or addresses."""
     if not table or table["context"] != context:
         return None
@@ -58,6 +58,10 @@ def variant_proposal(table, context, variants):
         raise ValueError("expected one matched reference per implementation")
     for row in rows:
         validate_timing(row)
+    if objective == "answer":
+        return min(rows, key=lambda row: (row["total_ticks"], rank(row)))["variant"]
+    if objective != "decode":
+        raise ValueError("expected answer or decode objective")
     return min(rows, key=rank)["variant"]
 
 

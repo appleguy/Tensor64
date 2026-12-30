@@ -41,6 +41,8 @@ class Ranking(unittest.TestCase):
         self.assertEqual(proposal(self.context), "stock")
         rows[1].update(decode_ticks=45)
         self.assertEqual(proposal(self.context), "paired")
+        self.assertEqual(m.variant_proposal(menu, self.context, ("stock", "paired"),
+                                            objective="answer"), "stock")
         rows[1].update(decisions=2)
         with self.assertRaisesRegex(ValueError, "matched reference"):
             proposal(self.context)

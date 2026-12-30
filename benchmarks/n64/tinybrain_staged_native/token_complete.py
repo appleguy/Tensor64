@@ -10,19 +10,20 @@ from codesign.tick_e2e import joint_homes as homes
 from codesign.tick_e2e.joint_programs import choose_program
 
 class Complete(Replay):
-    def __init__(self,timed,lane,link,*,inputs=None,strip="stock"):
+    def __init__(self,timed,lane,link,*,inputs=None,strip="stock",q4s="q"):
         super().__init__(timed,lane,link,inputs=inputs)
         self.scratch,self.jobs=self.inputs.native_sequence(self.nm)
         self.native_consumers = {j['object']:j['id']+'.consume' for j in self.jobs if j['last_chunk']}
         nm={l.split()[-1]:int(l.split()[0],16) for l in link.read_text().splitlines()
             if len(l.split())==3 and 'tb_pk_' in l}
         self.strip = strip
-        self.windows,all_pages=pages.layout(strip)
+        self.windows,all_pages=pages.layout(strip, q4s)
         self.pages=tuple(p for p in all_pages if p.backing in nm)
         self.back={}
         for p in self.pages:
             a=nm[p.backing]
-            assert a%8==0 and nm['tb_pk_'+p.name+'_end']==a+p.size
+            if a%8 or nm['tb_pk_'+p.name+'_end']!=a+p.size:
+                raise ValueError("wrong code span for " + p.name)
             self.back[p.name]=a
             if p.name!='q4':
                 self.homes+=(homes.Home(p.backing,a,p.size,(a,),kind='code'),)

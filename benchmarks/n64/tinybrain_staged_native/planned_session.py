@@ -15,19 +15,43 @@ def _write(path, obj):
     return path
 
 
-def rebind(source, description, link, out, *, head_strip=None):
+def resize_program(description, previous, strip, variant):
+    """Rebuild the page stream without reusing kernel timing or backing addresses."""
+    import joint_imem_v8 as imem
+    pages = imem.images(strip, variant)
+    program = imem.replay(imem.deployed_epochs(description), previous["q4s_mask"],
+                          strip=strip, q4s=variant)
+    if program["drains"] != previous["drains"]:
+        raise ValueError("changed drain order")
+    for before, visit in zip(previous["visits"], program["visits"], strict=True):
+        if any(before[k] != v for k,v in visit.items() if k != "ticks"):
+            raise ValueError("changed program sequence")
+        page = visit["id"]
+        visit.update(impl=page, pc=pages[page][1])
+    if strip != "stock":
+        program.update(strip_backing=strip)
+    if strip == "scheduled":
+        program.update(strip_zhash=imem.STRIP_ZHASH)
+    program.update(epochs=previous["epochs"], q4s_backing=variant,
+                   q4s_zhash=imem.Q4S_ARTIFACTS[variant][1])
+    return program
+
+
+def rebind(source, description, link, out, *, head_strip=None, q4s=None):
     """Reprice the chosen implementations with the new ROM's sized IMEM sources."""
     import joint_imem_v8 as imem
     previous = imem.load(source, description)
     program = json.loads(source.read_text())
     program = program.get('program', program)
     strip = previous.strip_backing if head_strip is None else head_strip
-    variant = previous.q4s_backing
+    variant = previous.q4s_backing if q4s is None else q4s
     if strip == "auto":
         # The linked scout is authoritative. Never infer its size from a price.
         strip = imem.linked_strip(link.read_text(), q4s=variant)
     backing = imem.verify_symbols(link.read_text(), strip, q4s=variant)
-    if strip != previous.strip_backing:
+    if variant != previous.q4s_backing:
+        program = resize_program(description, program, strip, variant)
+    elif strip != previous.strip_backing:
         # The retired image's visit costs and linked addresses are stale.
         fresh = imem.replay(imem.deployed_epochs(description), program["q4s_mask"],
                             strip=strip, q4s=variant)

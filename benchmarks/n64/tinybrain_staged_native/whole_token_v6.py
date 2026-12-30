@@ -560,22 +560,29 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
     decision_file = bundle.parent/files["mixed-issue-plan"]
     decision = read(decision_file)
     decision["linked"] = str((decision_file.parent / decision["linked"]).resolve())
-    search = read(bundle.parent/"search.json")
+    # A fixed relink keeps its schedule but has no fresh search or timing.
+    search_path = bundle.parent/"search.json"
+    search = (read(search_path) if search_path.exists() else
+              document.get("workload_info") or spec["options"])
     session = read(bundle.parent/files["session-plan"])
     program = read(bundle.parent/files["imem-plan"])
     if session["image"] != decision["image"] or session["selected"]["switch"] != "drained":
         raise ValueError("unknown controller transition")
-    strip = program.get("strip_backing", "stock")
+    strip = pages.strip_choice(program)
+    variant, digest = pages.q4s_choice(program)
     from joint_payload_v8 import geometry
     from joint_imem_v8 import Binding
-    abi = geometry(Binding((), None, strip_backing=strip))
+    abi = geometry(Binding((), None, variant, digest, strip))
     catalog = {p["id"]: p for p in program["pages"]}
+    for name, (size, pc, _, _) in pages.images(strip, variant).items():
+        if (catalog[name]["size"], catalog[name]["pc"]) != (size, pc):
+            raise ValueError("code catalog differs from linked image for " + name)
     visits = iter((k, tuple(rows)) for k, rows in groupby(program["visits"], lambda v: v["request"]))
     sp_dma = {}
     layout = tuple(map(tuple, decision["layout"]))
     binding = bundle.parent/document["binding"] if "binding" in document else config.parent/spec["binding"]
     inp = TokenInputs.deployed(timed, lane, offsets=None, binding=binding)
-    t = Complete(timed, lane, Path(decision["linked"]), inputs=inp, strip=strip)
+    t = Complete(timed, lane, Path(decision["linked"]), inputs=inp, strip=strip, q4s=variant)
     if (t.doc["image"] != decision["image"] or t.route[0]["position"] != search["position"]
             or layout not in [x[1] for x in t.spec.layouts]):
         raise ValueError("wrong workload or unlinked layout")

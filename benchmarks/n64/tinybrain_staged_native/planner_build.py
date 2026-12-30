@@ -107,8 +107,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if link:
         import planned_session
         out.mkdir(parents=True)
+        resized = {"q4s": "qw"} if params.get("q4s_backing") == "qw" else {}
         params['imem_plan'] = planned_session.rebind(params['imem_plan'], inputs.description,
-                                                       paths['link'], out, head_strip=head_strip)
+                                                       paths['link'], out, head_strip=head_strip, **resized)
     def assemble(*, out, options):
         if 'history' in spec:
             # V → O may straddle attention only if its KV reads stay local.
@@ -573,8 +574,8 @@ def main():
                         help='measure completed transfer boundaries after handback')
     parser.add_argument('--sd-profile', choices=('ordinary', 'step5r2-phase4', 'auto'),
                         help='auto offers both clocks on step5r2 hardware, otherwise use the selected profile')
-    parser.add_argument('--q4s-backing', choices=('q', 'qi'),
-                        help='bind one Q4 strip implementation to every use of the shared tag')
+    parser.add_argument('--q4s-backing', choices=('q', 'qi', 'qw'),
+                        help='bind one Q4 strip implementation, qw requires its own sized --link')
     parser.add_argument('--issue-model', type=Path,
                         help='price linked implementations when there is no matching measurement')
     parser.add_argument('--ring-issue', choices=('auto','serial','lookahead'),
