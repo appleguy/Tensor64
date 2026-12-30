@@ -288,10 +288,12 @@ class TestWholeToken(TestCase):
         self.assertEqual(sum(q.value for q in new.values()), 108)
         self.assertEqual(new["L0.E1.activate"].evidence_class, "physical_matched_activation")
         self.assertEqual(new["L1.E2.activate"], ref["L1.E2.activate"])
+        self.assertEqual(sum(q.value for q in price("new", dict(exact, candidate_ticks=87)).values()),
+                         107)
         for bad in (dict(pair, routes=[[3, 1], [2, 4]]),
                     dict(pair, reference_ticks=101),
                     dict(pair, events={"mix0": {"reference": 28, "candidate": 16}}),
-                    dict(exact, candidate_ticks=87)):
+                    dict(exact, candidate_ticks=15)):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 price("new", bad)
         with self.assertRaises(ValueError):

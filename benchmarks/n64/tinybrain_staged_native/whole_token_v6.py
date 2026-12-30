@@ -111,11 +111,11 @@ def _matched_activation(service, calibration, routes, rom, names):
             raise ValueError("invalid candidate leaf Count")
     total = changed if rom == candidate else baseline
     if leaves:
-        residual = baseline - sum(row["reference"] for row in leaves.values())
-        if (residual < 0 or residual != changed - sum(row["candidate"] for row in leaves.values())
-                or (leaves.keys() == names and residual != 0)):
+        residuals = (baseline - sum(row["reference"] for row in leaves.values()),
+                     changed - sum(row["candidate"] for row in leaves.values()))
+        if min(residuals) < 0 or (leaves.keys() == names and any(residuals)):
             raise ValueError("activation leaf Counts do not conserve the paired totals")
-        return residual, observed
+        return residuals[rom == candidate], observed
     return total, observed
 
 
