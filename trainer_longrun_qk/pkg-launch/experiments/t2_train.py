@@ -18,6 +18,9 @@ import torch
 from torch.nn import functional as F
 
 READER = "d5af87be88d2c4437fe55b70327e9740cf0b38af3497a3c86d0fdfe48ef00e78"
+SMALL = "5fabedca391511950d9accd102f98ef37995f841f0d233c4b8c66a65b56aab7e"
+LARGE = "3411e9c0cb96633ab74183a772fe48c90e1ff379d5ed4ad310529c41d9e13930"
+LEXICAL = "lexical.banks.weight"
 SEED = 20261229
 WIDTH, ROWS = 512, 64
 TARGETS = WIDTH * ROWS
@@ -70,10 +73,11 @@ def transfer(packed, device):
                 strict=True)]
 
 
-def optimizer(model, fused=True):
+def optimizer(model, fused=True, *, parent_table=None):
     decay, exempt = [], []
     for p in model.parameters():
-        (exempt if p.ndim < 2 or getattr(p, "_no_weight_decay", False) else decay).append(p)
+        no_decay = p.ndim < 2 or getattr(p, "_no_weight_decay", False)
+        (exempt if no_decay and p is not parent_table else decay).append(p)
     return torch.optim.AdamW([dict(params=decay, weight_decay=0.1),
                               dict(params=exempt, weight_decay=0.)],
                              lr=6e-4, betas=(0.9, 0.95), fused=fused)
@@ -210,12 +214,51 @@ def checkpoint(root, state):
     scratch.replace(latest)
 
 
-def restore(root, recipe, model, opt, device):
+def widen_table(value):
+    # Bank b, address h: the old row is b * 2**17 + (h & (2**17 - 1)).
+    return value.view(4, -1, value.size(1)).repeat(1, 8, 1).flatten(0, 1)
+
+
+def widen_state(state, model, opt):
+    weights = state["model"]
+    table = dict(model.named_parameters())[LEXICAL]
+    old = weights[LEXICAL]
+    if table.shape != (old.size(0) * 8, old.size(1)):
+        raise ValueError("Expected exactly eight times the original rows")
+    # Recover original parameter IDs before moving the table into the exempt group.
+    # PyTorch pairs parameters by group position, not by name.
+    saved = state["opt"]
+    parent = optimizer(model, fused=False, parent_table=table)
+    index = {}
+    for group, stored in zip(parent.param_groups, saved["param_groups"], strict=True):
+        if group["weight_decay"] != stored["weight_decay"]:
+            raise ValueError("Parent optimizer group mismatch")
+        index.update(zip(group["params"], stored["params"], strict=True))
+    for group, stored in zip(opt.param_groups, saved["param_groups"], strict=True):
+        stored["params"] = [index[p] for p in group["params"]]
+    moments = saved["state"][index[table]]
+    weights[LEXICAL] = widen_table(old)
+    for key in ("exp_avg", "exp_avg_sq"):
+        if moments[key].shape != old.shape:
+            raise ValueError("Wrong lexical moment shape")
+        moments[key] = widen_table(moments[key])
+
+
+def restore(root, recipe, model, opt, device, expand_from=None):
     path = root / "latest.pt"
-    if not path.exists() and not path.is_symlink():
+    fresh = not path.exists() and not path.is_symlink()
+    if fresh and expand_from is None:
         return 0, None, None
-    state = torch.load(path, weights_only=True, map_location="cpu")
-    if state["recipe"] != recipe:
+    state = torch.load(expand_from if fresh else path, weights_only=True, map_location="cpu")
+    if fresh:
+        expected = dict(recipe, name="t2.hybrid.base", model=SMALL, parameters=100_392_800, micro=32)
+        if (state["recipe"] != expected or state["step"] != 4096 or
+                recipe["model"] != LARGE or not state["next_digest"]):
+            raise ValueError("Wrong T2 expansion parent or child")
+        widen_state(state, model, opt)
+        emit(expanded_from=str(expand_from), parent_revision=state["revision"],
+             parent_held_ce=state["held_ce"], parent_step=state["step"])
+    elif state["recipe"] != recipe:
         raise ValueError("Saved T2 recipe differs")
     model.load_state_dict(state["model"])
     opt.load_state_dict(state["opt"])
@@ -240,7 +283,18 @@ def train(args, reader, text, builder, device="cuda", stop=None):
                   mix=[source_rows(i) for i in range(1, 6)], warmup=128, peak=6e-4,
                   betas=[0.9, 0.95], clip=1., decay=0.1, parameters=builder.PARAMETERS)
     origin = dict(revision=os.getenv("T2_REVISION"), source=os.getenv("T2_SOURCE_SHA"))
-    first, cursor, expected = restore(args.root, recipe, model, opt, device)
+    parent = getattr(args, "expand_from", None)
+    if args.model_pin == LARGE:
+        recipe["name"] = "t2.hybrid.lex8x"
+        if parent is None and not (args.root / "latest.pt").exists():
+            raise ValueError("Specify --expand-from for the initial XL segment")
+        origin.update(parent_model=SMALL, parent_step=4096)
+    first, cursor, expected = restore(args.root, recipe, model, opt, device, parent)
+    if first == 4096 and parent is not None:
+        with torch.no_grad():
+            model.eval()
+            emit(expanded_held_ce=update(model, None, validation_batch, 0, device).item())
+            model.train()
     emit(resumed=first, until=args.until, recipe=recipe, **origin)
     if first >= args.until:
         return
@@ -319,6 +373,7 @@ def main():
     modes.add_argument("--profile", action="store_true")
     modes.add_argument("--train", action="store_true")
     parser.add_argument("--until", type=int)
+    parser.add_argument("--expand-from", type=Path)
     parser.add_argument("--micro", nargs="+", type=int, default=[4, 16, 32, 64])
     args = parser.parse_args()
     reader = module(args.reader, "t2_reader", READER)

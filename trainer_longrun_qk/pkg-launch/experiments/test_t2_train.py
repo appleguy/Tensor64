@@ -32,6 +32,35 @@ class FakeStream:
 
 
 class Training(unittest.TestCase):
+    def test_lexical_expansion(self):
+        def build(rows, large):
+            m = Tiny()
+            m.lexical = torch.nn.Module()
+            m.lexical.banks = torch.nn.Embedding(rows, 4)
+            m.lexical.banks.weight._no_weight_decay = large
+            m.out = torch.nn.Linear(4, 4)
+            return m, t.optimizer(m, fused=False)
+
+        small, before = build(12, False)
+        for i, p in enumerate(small.parameters(), 1):
+            p.grad = torch.full_like(p, float(i))
+        before.step()
+        state = dict(model=small.state_dict(), opt=before.state_dict())
+        large, after = build(96, True)
+        t.widen_state(state, large, after)
+        large.load_state_dict(state["model"])
+        after.load_state_dict(state["opt"])
+        self.assertTrue(any(p is large.lexical.banks.weight for p in after.param_groups[1]["params"]))
+        self.assertEqual(after.param_groups[1]["weight_decay"], 0.)
+        for name, p in small.named_parameters():
+            q = dict(large.named_parameters())[name]
+            for k in ("weight", "step", "exp_avg", "exp_avg_sq"):
+                a, b = (p, q) if k == "weight" else (before.state[p][k], after.state[q][k])
+                if name == t.LEXICAL and k != "step":
+                    idx = torch.arange(96)
+                    a = a[(idx // 24)*3 + idx % 3]
+                torch.testing.assert_close(a, b, rtol=0, atol=0)
+
     def test_mix(self):
         rows = [t.source_rows(i) for i in range(1, 6)]
         self.assertTrue(all(sum(r.values()) == 64 for r in rows))
