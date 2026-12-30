@@ -497,6 +497,8 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-joint-whole-v6-token-partial",
                                        "tinybrain-joint-whole-v6-queue4",
                                        "tinybrain-joint-whole-v6-queue8",
+                                       "tinybrain-joint-whole-v6-queuepair4",
+                                       "tinybrain-joint-whole-v6-queuepair8",
                                        "tinybrain-joint-whole-v6-bank3")
 JOINT_WHOLE_V6_FIXTURES = (JOINT_WHOLE_V6_FIXTURE, JOINT_WHOLE_V6_COLD_FIXTURE,
                            JOINT_WHOLE_V6_STRICT_FIXTURE)
