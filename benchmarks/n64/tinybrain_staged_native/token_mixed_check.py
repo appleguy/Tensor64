@@ -12,7 +12,7 @@ def bind(lane,path):
     template=(lane/'joint_actions.inc').read_text(),(lane/'attention_actions.inc').read_text()
     pin=precision.bind_plan(json.loads(path.with_name(path.stem+'_plan.json').read_text()),*template)
     desc=v.desc.default()
-    waves=token.load(path.with_name(path.stem+'_waves.json'),desc,pin,*template)
+    waves=token.load(path.with_name(path.stem+'_waves.json'),desc,pin,*template,memory=doc.get('memory'))
     assert doc['image']==desc['image'] and len(doc['layers'])==desc['layers']
     assert all(set(x)=={'group','bypass','gate','down'} for x in doc['layers'])
     a,b=[mixed.load(doc,desc,waves,arm,doc['q4s_mask']) for arm in ('control','selected')]

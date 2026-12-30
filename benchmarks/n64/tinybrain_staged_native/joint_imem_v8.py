@@ -1,6 +1,6 @@
 """Link selected programs into the existing joint guest and packed kernel."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 from pathlib import Path
 import re
@@ -157,6 +157,17 @@ def load(path, description):
             raise ValueError("invalid bound V fold table")
         table = tuple(table)
     return Binding(tuple(chosen[r] for r in ROLES[:-1]), link, backing, digest, strip, value, table)
+
+
+def bind_value_arena(binding, memory, *, scout=False):
+    """A linked symbol locates the table. Only the decision reserves space."""
+    arena = memory.read_only_arena if memory else None
+    if binding.v_kernel == V_FOLD:
+        if not scout and (arena is None or binding.v_fold_table is None):
+            raise ValueError("final V fold requires a reserved and linked table")
+        if arena and binding.v_fold_table not in (None, arena):
+            raise ValueError("V table differs from planned read-only reservation")
+    return replace(binding, arena=arena)
 
 
 def assemble_value(remote, folder, sdk, binding):

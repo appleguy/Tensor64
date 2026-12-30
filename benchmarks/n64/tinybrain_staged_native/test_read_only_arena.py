@@ -41,6 +41,31 @@ class ReadOnlyArenaTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan_read_only_arena(doc, arena=self.span, occupied=self.exclusions)
 
+    def test_final_fold_cannot_allocate_from_a_symbol(self):
+        import joint_imem_v8 as imem
+        import joint_token_v8 as token
+        from linked_pages_v8 import V_PAIRED
+        fold = imem.Binding((), None, v_kernel=imem.V_FOLD, v_fold_table=self.span)
+        bare = replace(fold, v_fold_table=None)
+        self.assertIsNone(imem.bind_value_arena(bare, None, scout=True).arena)
+        memory = SimpleNamespace(read_only_arena=self.span)
+        self.assertEqual(imem.bind_value_arena(fold, memory).arena, self.span)
+        pad = replace(bare, v_kernel=V_PAIRED)
+        self.assertEqual(imem.bind_value_arena(pad, memory).arena, self.span)
+        self.assertIsNone(imem.bind_value_arena(pad, None).arena)
+        for binding, declared in ((bare, memory), (fold, None),
+                                  (fold, SimpleNamespace(read_only_arena=(0x80001000, 0x80001400)))):
+            with self.assertRaisesRegex(ValueError, "V (table|fold)"):
+                imem.bind_value_arena(binding, declared)
+        doc = dict(self.base, read_only_arena=list(self.span))
+        for omit in range(3):
+            declarations = [doc]*3
+            declarations[omit] = None
+            mixed, wave, precision = declarations
+            source = SimpleNamespace(read_text=lambda: json.dumps(dict(memory=wave)))
+            with self.assertRaisesRegex(ValueError, "V arena"):
+                token.load(source, True, SimpleNamespace(memory=precision), True, True, memory=mixed)
+
     def test_requested_extent_is_independent_of_the_kernel(self):
         small = self.span[0], self.span[0]+256
         request = self.inputs.with_read_only_arena(arena=small, occupied=self.exclusions)

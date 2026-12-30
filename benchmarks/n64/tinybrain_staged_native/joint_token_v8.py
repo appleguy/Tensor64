@@ -58,7 +58,12 @@ def check_head_extent(model, sector_bytes):
 def load(path, description, position, head, attention, *, memory=None):
     if not description or not position or not attention:
         raise ValueError("placed token requires the deployed model, checked link and attention")
-    return bind(json.loads(path.read_text()), description, position, head, attention, memory=memory)
+    doc = json.loads(path.read_text())
+    declarations = (memory, doc.get("memory"), getattr(position, "memory", None))
+    if (any(isinstance(m, dict) and "read_only_arena" in m for m in declarations)
+            and None in declarations):
+        raise ValueError("V arena must be declared by mixed, wave and precision plans")
+    return bind(doc, description, position, head, attention, memory=memory)
 
 
 def bind(doc, description, position, head, attention, *, memory=None):

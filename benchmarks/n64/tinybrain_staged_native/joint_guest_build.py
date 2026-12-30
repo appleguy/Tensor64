@@ -504,11 +504,9 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
             import joint_imem_v8 as imem
             imem_plan = imem.load(args.imem_plan, cfg["description"])
             from dataclasses import replace
-            if mixed_doc and "read_only_arena" in mixed_doc.get("memory", {}):
-                arena = token_plan.memory.read_only_arena
-                if not arena or imem_plan.v_fold_table not in (None, arena):
-                    parser.error("V table differs from planned read-only reservation")
-                imem_plan = replace(imem_plan, arena=arena)
+            imem_plan = imem.bind_value_arena(
+                imem_plan, token_plan.memory if args.mixed_issue_plan else None,
+                scout=args.mixed_link_scout)
             if args.scout_head_strip:
                 imem_plan = replace(imem_plan, strip_backing=args.scout_head_strip)
             base_imem = adapt

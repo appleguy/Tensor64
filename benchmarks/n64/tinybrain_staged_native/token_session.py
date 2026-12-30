@@ -14,7 +14,7 @@ def validate_mixed(lane, path):
     desc=v.desc.default()
     sources=(lane/'joint_actions.inc').read_text(),(lane/'attention_actions.inc').read_text()
     pin=precision.bind_plan(json.loads(path.with_name(path.stem+'_plan.json').read_text()),*sources)
-    dense=joint_token_v8.load(path.with_name(path.stem+'_waves.json'),desc,pin,*sources)
+    dense=joint_token_v8.load(path.with_name(path.stem+'_waves.json'),desc,pin,*sources,memory=doc.get('memory'))
     mixed_issue_v8.load(doc,desc,dense,'selected',doc['q4s_mask'])
     widths=set()
     for layer in doc['layers']:
