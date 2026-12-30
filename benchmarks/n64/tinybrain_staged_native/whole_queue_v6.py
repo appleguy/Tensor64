@@ -63,13 +63,15 @@ def benchmark(inputs, held):
 
 
 def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto", early_masks=None,
-                   current_windows=None, credit_layout=None):
+                   current_windows=None, credit_layout=None, selected_group=None):
     """Seal bypass templates; explicit masks are keyed by full bypass group ID."""
     from codesign.event_sim.v8_layer_replay import admit_layer
     masks = {} if early_masks is None else dict(early_masks)
     expected = {f"experts.{i}.bypass" for i in range(len(inp.description["expert_layers"]))}
     if not masks.keys() <= expected or any(mask is None for mask in masks.values()):
         raise ValueError("rolling PI mask must name a bypass template and its ordinals")
+    if selected_group is not None and (selected_group not in expected or set(groups) != {selected_group}):
+        raise ValueError("single-group compilation requires exactly the selected bypass")
     if masks and ring_issue != "auto":
         raise ValueError("explicit rolling PI masks conflict with issue controls")
     if credit_layout is not None:
@@ -82,11 +84,14 @@ def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto", ear
     updates = {}
     layers = []
     for i,info in enumerate(inp.description["expert_layers"]):
+        name = f"experts.{i}.bypass"
         ids = sorted({int(x["id"].split(".")[2][1:]) for x in archive["expert_demand_unordered"]
                       if x["id"].startswith(f"v8.l{i}.")})
         observations = dict(positions=[dict(layer=i,phase=archive["phase"],position=0,ids=ids)])
         layers.append(admit_layer(inp.physical,observations,i,description=inp.description,
                                   phase_index=inp.phase_index))
+        if selected_group is not None and name != selected_group:
+            continue
         source = SimpleNamespace(layers=layers,layout=layout,price=inp.ring_price)
         _,batch = next(iter(v.batches(layers[i][2])))
         wave = price(Replay.rolling(source,i,batch),info["group"],clocks)
@@ -97,7 +102,6 @@ def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto", ear
         if current_windows is not None:
             from cart_pages_v6 import bind_wave
             w = bind_wave(w, current_windows, expand=expand)
-        name = f"experts.{i}.bypass"
         row = wp.record(w, ring_issue=ring_issue, early_mask=masks.get(name))
         g = groups[name]
         requests = g["requests"]
@@ -178,6 +182,82 @@ def credit_patches(config, base, split, candidates):
     return patches
 
 
+def final_serial_candidate(config, base, reference, name):
+    """Recompile one checked bypass with its final PI issue deferred."""
+    from copy import deepcopy
+    from cart_pages_v6 import bank, bounds, page_spans, score_pending
+    from codesign.tick_e2e.joint_ring import advanced_ordinals
+    from joint_placement_v8 import load
+    from ring_pi_v8 import check
+
+    paths = {k:base.parent/v for k,v in json.loads(base.read_text())["inputs"].items()}
+    doc = json.loads(paths["model-description"].read_text())
+    whole = json.loads(paths["whole-schedule"].read_text())
+    original = {g["id"]:g for g in whole["groups"] if g["id"].endswith(".bypass")}
+    current = {g["id"]:g for g in reference["groups"]}
+    depth = len(reference["rolling_pages"])
+    landings = len(reference["layout"])
+    if (len(current) != len(reference["groups"]) or depth not in (4,8) or landings != 2 or
+            reference["image"] != whole["image"] or
+            reference["layout"] != whole["layout"] or set(original) != set(current) or
+            name not in current):
+        raise ValueError("reference does not match the base")
+    for key in current:
+        group, base_group = current[key], original[key]
+        if (len(group["requests"]) != len(base_group["requests"]) or
+                any(dict(x,cart=y["cart"]) != y for x,y in
+                    zip(base_group["requests"],group["requests"])) or
+                any(r["cart"] != reference["rolling_pages"][j % depth]
+                    for j,r in enumerate(group["requests"])) or
+                advanced_ordinals(group["actions"]) != advanced_ordinals(base_group["actions"]) or
+                (depth == 4 and group["actions"] != base_group["actions"])):
+            raise ValueError("reference requests or PI mask differ from the base")
+        cut = next(i for i,r in enumerate(group["requests"]) if r["role"] == "down")
+        check(group["actions"],len(group["requests"]),key,landings,cut,depth)
+        suffix = [[i-cut,op,page,ram] for i,op,page,ram in group["actions"] if i >= cut]
+        check(suffix,len(group["requests"])-cut,key,landings,0,depth)
+    target = current[name]
+    last = len(target["requests"])-1
+    mask = advanced_ordinals(target["actions"])
+    if last not in mask:
+        raise ValueError("final issue is not advanced")
+    spec = json.loads(config.read_text())
+    domain = bounds(spec["rolling_domain"])
+    if reference["rolling_domain"] != domain:
+        raise ValueError("rolling domain mismatch")
+    plan = load(paths["placement"],description=doc)
+    pages = reference["rolling_pages"]
+    page_spans(plan,pages,domain)
+    timed = config.parent/spec["timed"]
+    inp = TokenInputs.deployed(timed,config.parent/spec["lane"],routes=(),description=doc,
+                               binding=config.parent/spec["binding"])
+    groups = {name:deepcopy(target)}
+    compile_credit(inp,tuple(map(tuple,reference["layout"])),calibrated(timed)[1],groups,depth,
+                   early_masks={name:mask-{last}},credit_layout=(plan,pages,domain),
+                   selected_group=name)
+    candidate = groups[name]
+    if candidate["requests"] != target["requests"]:
+        raise ValueError("candidate moved a request")
+    before, after = target["actions"], candidate["actions"]
+    moved = lambda a: a[0] == last and a[1] in ("SD_READY", "PI_ISSUE")
+    if ([a for a in before if moved(a)] != [a for a in after if moved(a)] or
+            [a for a in before if not moved(a)] != [a for a in after if not moved(a)] or
+            advanced_ordinals(after) != mask-{last}):
+        raise ValueError("candidate changed actions beyond the final PI deferral")
+    positions = {(i,op):j for j,(i,op,_,_) in enumerate(after)}
+    if not positions[last-1,"RELEASE"] < positions[last,"SD_READY"] < positions[last,"PI_ISSUE"]:
+        raise ValueError("final issue was not deferred past the previous release")
+    cut = next(i for i,r in enumerate(candidate["requests"]) if r["role"] == "down")
+    check(after,len(candidate["requests"]),name,landings,cut,depth)
+    suffix = [[i-cut,op,page,ram] for i,op,page,ram in after if i >= cut]
+    check(suffix,len(candidate["requests"])-cut,name,landings,0,depth)
+    score_pending([candidate],pages,bank)
+    score_pending([dict(requests=candidate["requests"][cut:],actions=suffix)],pages,bank)
+    result = deepcopy(reference)
+    result["groups"] = [candidate if g["id"] == name else g for g in result["groups"]]
+    return result
+
+
 def run(timed, old, folder):
     inp = TokenInputs.deployed(timed,old)
     layout = tuple(map(tuple,json.loads((folder/"decision.json").read_text())["layout"]))
@@ -233,7 +313,17 @@ def run(timed, old, folder):
 
 
 if __name__=="__main__":
-    if sys.argv[1:2] == ["--export-credits"]:
+    if sys.argv[1:2] == ["--final-serial"]:
+        import argparse
+        parser = argparse.ArgumentParser(description=final_serial_candidate.__doc__)
+        parser.add_argument("--final-serial",action="store_true")
+        for key in ("config","base","reference","out"):
+            parser.add_argument(key,type=Path)
+        parser.add_argument("group")
+        args = parser.parse_args()
+        result = final_serial_candidate(args.config,args.base,json.loads(args.reference.read_text()),args.group)
+        save(args.out,result)
+    elif sys.argv[1:2] == ["--export-credits"]:
         import argparse
         parser = argparse.ArgumentParser(description=credit_patches.__doc__)
         parser.add_argument("--export-credits",action="store_true")
