@@ -12,6 +12,123 @@ REPO = HERE.parents[2]
 DEFAULT = HERE / 'development' / 'v6' / 'bundle.json'
 
 
+def select_retention_bundle(manifest):
+    """Price intact linked placements from declared, pre-choice phase-1 demand."""
+    import math
+    from fractions import Fraction
+    from codesign.tick_e2e.joint_horizon import select_rows
+    from joint_placement_v8 import _model, load as load_placement
+    from joint_placement_reader import layout_c
+    from token_search_v6 import prefix_costs
+    manifest = manifest.resolve()
+    spec = json.loads(manifest.read_text())
+    if (spec.get('schema') != 'tick-retention-bundles-v1' or
+            spec.get('demand_scope') not in ('offline-calibration', 'prechoice-binding') or
+            not spec.get('demand_source') or len(spec.get('bundles', ())) != 2):
+        raise ValueError('explicit pre-choice retention demand required')
+    if (type(spec.get('decisions')) is not int or spec['decisions'] < 1 or
+            not isinstance(spec.get('seconds'), (int, float)) or isinstance(spec['seconds'], bool) or
+            not math.isfinite(spec['seconds']) or spec['seconds'] < 0):
+        raise ValueError('invalid horizon or timeout')
+    setup = spec.get('setup_ticks')
+    if (spec.get('setup_basis') != 'per-reserved-slot' or not isinstance(setup, dict) or
+            any(type(setup.get(k)) is not int or setup[k] < 0
+                                         for k in ('partial', 'whole'))):
+        raise ValueError('explicit partial and whole setup prices required')
+    service = spec['service']
+    if (any(not isinstance(service.get(k), (int, float)) or isinstance(service[k], bool) or
+            not math.isfinite(service[k]) or service[k] <= 0 for k in ('hz','sd_Bps','pi_Bps')) or
+            any(type(service.get(k)) is not int or service[k] < 1 for k in ('pages','landings')) or
+            any(type(service.get('use', {}).get(k)) is not int or service['use'][k] < 0
+                for k in ('gate','down','activation'))):
+        raise ValueError('complete finite retention service prices required')
+    grant = (manifest.parent / spec['grant']).resolve()
+    paths = [(manifest.parent / name).resolve() for name in spec['bundles']]
+    if len(set(paths)) != len(paths):
+        raise ValueError('duplicate retention bundle')
+    entries, common_config, common_files = [], None, None
+    for bundle in paths:
+        config = json.loads(bundle.read_text())
+        files = {k:(bundle.parent/v).resolve() for k,v in config['inputs'].items()}
+        summary, flags = options(bundle)
+        description = json.loads(files['model-description'].read_text())
+        placement = load_placement(files['placement'], description=description, grant_path=grant, paired=True)
+        from joint_session_v8 import load as load_session
+        session = load_session(files['session-plan'], description)
+        schedule = json.loads(files['whole-schedule'].read_text())
+        if (session.get('credits') != service['pages'] or session.get('lifetime') != 'handback' or
+                len(schedule['layout']) != service['landings'] or
+                len(schedule.get('rolling_pages', ())) != service['pages']):
+            raise ValueError('retention service pages or landings differ from linked session')
+        policy = json.loads(files['placement'].read_text())
+        policy = policy.get('placement', policy)
+        fixed_config = {k:v for k,v in config.items() if k != 'inputs'}
+        fixed_files = {k:v.read_bytes() for k,v in files.items() if k != 'placement'}
+        if common_config is None:
+            common_config, common_files = fixed_config, fixed_files
+        elif fixed_config != common_config or fixed_files != common_files:
+            raise ValueError('retention bundles differ outside the admitted placement')
+        entries.append((bundle, summary, flags, description, placement, policy))
+    model = _model(entries[0][3])
+    fanout = spec['fanout']
+    positions = spec['positions']
+    if len(fanout) != len(model['expert_layers']) or len(positions) != len(fanout):
+        raise ValueError('incomplete phase-1 fanout')
+    cuts, ranked = {}, []
+    for layer, (fan, shape) in enumerate(zip(fanout, model['expert_layers'], strict=True)):
+        if len(fan) != model['experts'] or any(type(v) is not int or v < 0 for v in fan):
+            raise ValueError('invalid phase-1 fanout')
+        n, rem = divmod(sum(fan), model['top_k'])
+        if (not n or rem or type(positions[layer]) is not int or positions[layer] != n or
+                any(type(v) is not int or not 0 <= v <= n for v in fan)):
+            raise ValueError('invalid phase-1 fanout')
+        ranked.append([Fraction(v, n) for v in sorted(fan, reverse=True)])
+        cuts[layer] = [next(i for i,p in enumerate(shape['request_extents']) if p['role'] == 'down')]
+    costs = prefix_costs(model, cuts, service)
+    scale = math.lcm(*(v.denominator for row in ranked for v in row))
+    rows, warm, once = [], [], []
+    for bundle, summary, flags, description, checked, plan in entries:
+        saving, initial = Fraction(0), 0
+        for layer, (start, stop) in enumerate(zip(checked.starts, checked.starts[1:])):
+            end = len(model['expert_layers'][layer]['request_extents'])
+            for rank, slot in enumerate(checked.slots[start:stop]):
+                cut = slot.resident_packets or end
+                if cut not in costs[layer]:
+                    raise ValueError('unsupported admitted prefix cut')
+                saving += ranked[layer][rank] * (costs[layer][0]-costs[layer][cut])
+                initial += setup['whole' if cut == end else 'partial']
+        miss = model['top_k'] * sum(costs[i][0] for i in range(len(costs)))
+        ticks = Fraction(miss) - saving
+        if ticks < 0:
+            raise ValueError('invalid retention service price')
+        warm.append(ticks)
+        once.append(initial)
+        rows.append(dict(wall=int((ticks * spec['decisions'] + initial)*scale),
+                         windows=[], issues=[], early=False, metrics={}))
+    result = select_rows(rows, {'wall':1}, spec['seconds'])
+    index = result['index'] if result['status'] == 'OPTIMAL' else 0
+    info = dict(measurement='modeled', scope=spec['demand_scope'], source=spec['demand_source'],
+                status=result['status'], index=index, decisions=spec['decisions'],
+                reason=('timeout keeps incumbent' if result['status'] != 'OPTIMAL' else
+                        'incumbent on tie' if index == 0 and rows[0]['wall'] == rows[1]['wall'] else
+                        'minimum modeled admitted elapsed'),
+                common_costs='equal prefill, handback and non-expert costs canceled; expert timelines include PI',
+                setup_basis='per-reserved-slot',
+                warm_ticks=[float(x) for x in warm], setup_ticks=once,
+                scaled_totals=[row['wall'] for row in rows], scale=scale,
+                break_even=[max(0.0, float(Fraction(once[i]-once[0], 1)/(warm[0]-warm[i])))
+                            if warm[0] > warm[i] else None for i in range(len(rows))])
+    bundle, summary, flags, *_ = entries[index]
+    layout_c(entries[index][4], quota_floor=4, peer=entries[1-index][4])
+    peer = entries[1-index][0]
+    peer_doc = json.loads(peer.read_text())
+    peer_placement = (peer.parent/peer_doc['inputs']['placement']).resolve()
+    if '--placement-grant' in flags or '--placement-peer' in flags:
+        raise ValueError('retention inputs already contain a grant or peer override')
+    return bundle, dict(summary, retention_selection=info), [*flags, '--placement-grant', str(grant),
+                                                            '--placement-peer', str(peer_placement)]
+
+
 def workload_info(path):
     from joint_workload_v6 import load
     from plan_measurements import _identity
@@ -663,6 +780,8 @@ def main():
                            help='select an already linked bundle from a matched measurement table')
     selection.add_argument('--credit-bundles', type=Path,
                            help='select matched linked credit bundles using declared modeled prices')
+    selection.add_argument('--retention-bundles', type=Path,
+                           help='select admitted linked placements from declared pre-choice demand')
     parser.add_argument('--objective', choices=('answer', 'decode'),
                         help='rank measured bundles by total answer or decode ticks per decision')
     parser.add_argument('--plan-out', type=Path, help='fresh directory for solver output')
@@ -698,18 +817,18 @@ def main():
     parser.add_argument('--head-strip', choices=('stock', 'scheduled', 'stock-padded', 'auto'),
                         help='select tied Q6 head backing during scout and linked solve')
     args = parser.parse_args()
-    selected = args.bundle or args.measured_bundles or args.credit_bundles
+    selected = args.bundle or args.measured_bundles or args.credit_bundles or args.retention_bundles
     development = not (selected or args.produce or args.check or args.scout)
     if args.objective and not args.measured_bundles:
         parser.error('--objective requires --measured-bundles')
-    if (args.measured_bundles or args.credit_bundles) and (any((
+    if (args.measured_bundles or args.credit_bundles or args.retention_bundles) and (any((
             args.bundle, args.workload, args.binding, args.link,
-            args.scout if args.measured_bundles else None, args.route_cpu,
+            args.scout if (args.measured_bundles or args.retention_bundles) else None, args.route_cpu,
             args.sd_profile, args.q4s_backing, args.issue_model, args.ring_issue, args.head_strip,
             args.controller_costs, args.operator_costs, args.sd_exposure, args.planned_split_cache,
     )) or args.observe is not None):
         parser.error('bundle selection requires the linked configuration without overrides')
-    if (args.measured_bundles or args.credit_bundles) and not args.check and (
+    if (args.measured_bundles or args.credit_bundles or args.retention_bundles) and not args.check and (
             os.environ.get('T64_Q4W_EVENTS') == '1' or os.environ.get('T64_STEP5_BANK')
             or 'T64_STEP5_OFFSET' in os.environ):
         parser.error('bundle selection builds require the linked guest and placement without overrides')
@@ -735,7 +854,9 @@ def main():
     checking_seed = args.check and not (selected or args.produce)
     sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
     try:
-        if args.credit_bundles:
+        if args.retention_bundles:
+            bundle, summary, flags = select_retention_bundle(args.retention_bundles)
+        elif args.credit_bundles:
             bundle, summary, flags = select_credit_bundle(args.credit_bundles, sizing=bool(args.scout))
         elif args.measured_bundles:
             from plan_measurements import select_linked_bundle
@@ -748,7 +869,7 @@ def main():
                              workload=args.workload, binding=args.binding)
         else:
             bundle = (args.bundle or DEFAULT).resolve()
-        if not args.credit_bundles:
+        if not (args.credit_bundles or args.retention_bundles):
             summary, flags = options(bundle, route_cpu=args.route_cpu, workload=args.workload, binding=args.binding,
                                      sizing=checking_seed or bool(args.scout))
         if args.measured_bundles:
@@ -804,9 +925,9 @@ def main():
         output = args.output or (Path('/Volumes/NVM/T64-build') /
                                  datetime.now().strftime('tinybrain-planned-%Y%m%d-%H%M%S-%f'))
         env = os.environ.copy()
-        if args.credit_bundles:
+        if args.credit_bundles or args.retention_bundles:
             env.pop('T64_Q6D_PAIR', None)
-            if summary['credit_selection']['guest_mode'] == 'q6-down-pair':
+            if args.credit_bundles and summary['credit_selection']['guest_mode'] == 'q6-down-pair':
                 env['T64_Q6D_PAIR'] = '1'
         if args.measured_bundles:
             env.pop('T64_Q6D_PAIR', None)
@@ -827,6 +948,7 @@ if __name__ == '__main__':
     runtime = REPO.parent / 'codesign/l1-20261211/lead/stack-20261219/.venv-n1/bin/python'
     deps = (('jsonschema', 'cloudpickle', 'ortools')
             if '--produce' in sys.argv or any(a == '--credit-bundles' or a.startswith('--credit-bundles=')
+                                             or a == '--retention-bundles' or a.startswith('--retention-bundles=')
                                              for a in sys.argv) or
             sys.argv[1:2] in (["n1-host"], ["prefix-plan"]) else ('jsonschema',))
     if (runtime.is_file() and Path(sys.prefix) != runtime.parents[1]
