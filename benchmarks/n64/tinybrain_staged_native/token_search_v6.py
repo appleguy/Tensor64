@@ -277,6 +277,10 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_pol
     if cpu_services:
         result["cpu_calibration"] = {k:cpu_services[k] for k in
                                      ("schema","rom_zhash","position","evidence")}
+        if "expert_cpu" in cpu_services:
+            extra = cpu_services["expert_cpu"]
+            result["cpu_calibration"]["expert"] = dict(schema=extra["schema"],
+                calls=len(extra["events"]), ticks=sum(r["ticks"] for r in extra["events"].values()))
     result.update(cut_counts=counts,
                   unpriced_services=[row["operation"] for row in coverage.values()
                                      if row["status"] == "unknown"],
@@ -380,10 +384,15 @@ if __name__ == "__main__":
     parser.add_argument("--seconds",type=float,default=15)
     parser.add_argument("--refine",action="store_true",help="emit a new derived build bundle")
     parser.add_argument("--cpu-services",type=Path,help="emulated CPU service receipt for the input bundle")
+    parser.add_argument("--expert-services",type=Path,help="expert companion to the same retirement capture")
     parser.add_argument("--cart-policy",choices=("control","solve"))
     parser.add_argument("--handoffs",choices=("control","solve","attention","attention-control"))
     args = parser.parse_args()
     services = json.loads(args.cpu_services.read_text()) if args.cpu_services else None
+    if args.expert_services:
+        if not services or services["schema"] != "tick-retirement-cpu-v1":
+            parser.error("--expert-services requires --cpu-services with the matching retirement capture")
+        services["expert_cpu"] = json.loads(args.expert_services.read_text())
     if args.refine:
         result = refine(args.config,args.bundle,args.output,args.seconds,args.handoffs,args.cart_policy,services)
     else:

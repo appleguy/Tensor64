@@ -171,6 +171,54 @@ class TestWholeToken(TestCase):
             with self.assertRaises(ValueError):
                 replay(a, b)
 
+    def test_rolling_expert_services_straddle_activation_before_mix(self):
+        from whole_token_v6 import _expert_services
+        ns = SimpleNamespace
+        def packet(role):
+            return ns(cart="c", band=ns(layer=0, expert=3, role=role, pi_bytes=512, pi_offset=0),
+                      events=dict(ram_release="released", sd_ready="ready"))
+        router = ns(transfers=(packet("router"),))
+        stream = ns(transfers=(packet("gate"), packet("up"), packet("down")),
+                    reservations=(ns(id="c", address=4096),))
+        token = ns(streams=(("router",router,None), ("rolling",stream,None)))
+        common = dict(rom_zhash="r", elf_zhash="e", image="m", position=1, layers=1,
+                      evidence="ares_emulated_cpu", phase_master=[0,100])
+        calls = {}
+        anchors = dict(first_pi_cart=4096, first_pi_bytes=512, router_last_pi_join_master=4,
+                       gate_release_return_master=24, activation_window_master=[32,44],
+                       down_final_sp_dma_end_master=72, next_pi_master=92)
+        for op, cut, start, count in (
+                ("prepare.gate0","shared_gate_prepare",8,2),
+                ("drain.L0.E3","gate_up_drain",28,2),
+                ("prepare.down.L0.E3","q4_down_prepare",44,1),
+                ("drain.down.L0.E3","q4_down_drain",76,1)):
+            calls[op] = dict(operation=op, cut=cut, master=[start,start+4], ticks=1,
+                             wave_index=1, wave="rolling", layer=0, wave_expert=3,
+                             expert=None if cut=="shared_gate_prepare" else 3,
+                             anchors=dict(anchors, pi_calls=count, first_pi_master=16 if count==2 else 56),
+                             parent_overlap_master={}, pi_overlap_master=0, sp_dma_overlap_master=0,
+                             rsp_starts=0)
+        data = dict(common, schema="tick-expert-cpu-v1", parent_schema="tick-retirement-cpu-v1",
+                    events=calls)
+        def bind(**changes):
+            after = dict(router=[("consume",ticks(2))],
+                         rolling=[("mix0",ticks(1)),("L0.E3.activate",ticks(3))])
+            parent = dict(common, schema=data["parent_schema"], parent_events={}, events={},
+                          expert_cpu=dict(data, **changes))
+            _expert_services(token, after, parent, [{"group":"Q4"}])
+            return after
+        after = bind()
+        self.assertEqual(after["router"][-1][0], "prepare.gate0")
+        self.assertEqual(after["rolling"][0][0], "drain.down.L0.E3")
+        cuts = dict(after["rolling"])
+        self.assertEqual(cuts["drain.L0.E3"].successor, "L0.E3.activate")
+        self.assertEqual(cuts["prepare.down.L0.E3"].predecessor, "L0.E3.activate")
+        with self.assertRaises(ValueError):
+            bind(rom_zhash="other")
+        calls["prepare.down.L0.E3"]["master"]=[28,32]
+        with self.assertRaises(ValueError):
+            bind()
+
     def test_cpu_services_respect_chronology_and_cost_domain(self):
         from whole_token_v6 import _cpu_cut_prices
         attend = dict(ticks=2, master=[7, 12], pi_overlap_master=0)

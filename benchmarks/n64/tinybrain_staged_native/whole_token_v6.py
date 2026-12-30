@@ -342,7 +342,100 @@ def _cpu_cut_prices(services, rom, image, position, layers):
     return prices
 
 
-def _bind_retirements(token, receipt):
+def _expert_services(token, after, receipt, groups):
+    """Place exclusive expert CPU calls on the existing control-flow edges.
+
+    The activation stays inside rolling streams. Prep precedes the first
+    down READY, leaving the SD command free to run during activation.
+    HALF down costs already include both preparation and drain.
+    """
+    data = receipt["expert_cpu"]
+    identity = ("rom_zhash", "elf_zhash", "image", "position", "layers",
+                "evidence", "phase_master")
+    if (data["schema"] != "tick-expert-cpu-v1" or data["parent_schema"] != receipt["schema"]
+            or any(data[k] != receipt[k] for k in identity)):
+        raise ValueError("expert CPU capture differs from retirement capture")
+    remaining = dict(data["events"])
+    intervals = [row["master"] for key in ("events", "parent_events")
+                 for row in receipt[key].values()]
+    start, end = receipt["phase_master"]
+    previous_end = start
+
+    def service(op, cut, packets):
+        nonlocal previous_end
+        row = remaining.pop(op, None)
+        if not row or (row["operation"], row["cut"], row["wave_index"], row["wave"],
+                       row["layer"], row["wave_expert"], row["expert"]) != (
+                op, cut, i, name, b.layer, b.expert, None if cut == "shared_gate_prepare" else b.expert):
+            raise ValueError(f"unmatched expert CPU call {op}")
+        lo, hi = row["master"]
+        ticks = row["ticks"]
+        if (not previous_end <= lo < hi <= end or ticks <= 0 or ticks != hi//4 - lo//4
+                or any(lo < stop and begin < hi for begin, stop in intervals)
+                or any(row[k] for k in ("parent_overlap_master", "pi_overlap_master",
+                                        "sp_dma_overlap_master", "rsp_starts"))):
+            raise ValueError(f"overlapping or inconsistent expert CPU service {op}")
+        previous_end = hi
+        a = row["anchors"]
+        first = packets[0]
+        source = next(r.address for r in plan.reservations if r.id == first.cart)
+        if (len(packets), source+first.band.pi_offset, first.band.pi_bytes) != (
+                a["pi_calls"], a["first_pi_cart"], a["first_pi_bytes"]):
+            raise ValueError(f"expert CPU transfer mismatch at {op}")
+        if cut == "shared_gate_prepare":
+            bounds = a["router_last_pi_join_master"], a["first_pi_master"]
+        elif cut == "gate_up_drain":
+            bounds = a["gate_release_return_master"], a["activation_window_master"][0]
+        elif cut == "q4_down_prepare":
+            bounds = a["activation_window_master"][1], a["first_pi_master"]
+        else:
+            bounds = a["down_final_sp_dma_end_master"], a["next_pi_master"]
+        if not bounds[0] <= lo < hi <= bounds[1]:
+            raise ValueError(f"expert CPU service outside its transfer bounds at {op}")
+        return Quantity(ticks, "cp0_tick", "ares_emulated_cpu", data["rom_zhash"],
+                        calibration_domain="emulator_only")
+
+    prepared = set()
+    for i, (name, plan, _) in enumerate(token.streams):
+        transfers = plan.transfers
+        b = transfers[0].band
+        if b.role not in ("gate", "down"):
+            continue
+        prev = token.streams[i-1][0]
+        stem = f"L{b.layer}.E{b.expert}"
+        split = next((j for j, t in enumerate(transfers) if t.band.role == "down"), len(transfers))
+        gate, down = transfers[:split], transfers[split:]
+        if gate and b.layer not in prepared:
+            if token.streams[i-1][1].transfers[-1].band.role != "router":
+                raise ValueError("missing router before shared gate preparation")
+            op = f"prepare.gate{b.layer}"
+            after[prev].append((op, service(op, "shared_gate_prepare", gate)))
+            prepared.add(b.layer)
+        activation = stem+".activate"
+        if gate and down:
+            op = "drain."+stem
+            cost = service(op, "gate_up_drain", gate)
+            after[name].append((op, whole_token.Interior(
+                gate[-1].events["ram_release"], activation, cost)))
+        if not down or groups[b.layer]["group"] != "Q4":
+            continue
+        op = "prepare.down."+stem
+        cost = service(op, "q4_down_prepare", down)
+        if gate:
+            after[name].append((op, whole_token.Interior(
+                activation, down[0].events["sd_ready"], cost)))
+            op = "drain.down."+stem
+            # A last-expert drain must precede the layer mix.
+            after[name].insert(0, (op, service(op, "q4_down_drain", down)))
+        else:
+            if after[prev][-1][0] != activation:
+                raise ValueError("missing activation before retained down preparation")
+            after[prev].append((op, cost))
+    if remaining:
+        raise ValueError("foreign or already charged expert CPU service")
+
+
+def _bind_retirements(token, receipt, groups=None):
     """Charge measured cuts once, in program order on the captured serial boundaries."""
     rows = receipt["events"]
     parents = receipt["parent_events"]
@@ -403,6 +496,8 @@ def _bind_retirements(token, receipt):
                                           receipt["rom_zhash"], calibration_domain="emulator_only")
     if seen != rows.keys():
         raise ValueError("foreign CPU services")
+    if "expert_cpu" in receipt:
+        _expert_services(token, after, receipt, groups)
     return whole_token.join(token.streams, after=after, sp_dma=token.sp_dma)
 
 
@@ -571,7 +666,7 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
         raise ValueError("unused visits")
     base = whole_token.join(streams, after=after, advance=advance, sp_dma=sp_dma)
     if retirement:
-        base = _bind_retirements(base, cpu_services)
+        base = _bind_retirements(base, cpu_services, t.doc["expert_layers"])
     from selector_scan_v6 import bind_selector_scans
     base = bind_selector_scans(base, t.nm["head_scores"], abi)
     if not use_handoffs:
