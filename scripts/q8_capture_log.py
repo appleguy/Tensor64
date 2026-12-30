@@ -474,6 +474,10 @@ JOINT_WHOLE_V6_RETENTION_B10_FIXTURES = ("tinybrain-joint-whole-v6-b10-retain32"
                                         "tinybrain-joint-whole-v6-b10-common48")
 JOINT_WHOLE_V6_VO_B10_OFF_FIXTURE = "tinybrain-joint-whole-v6-token-vo-b10-off"
 JOINT_WHOLE_V6_CONTROLLER_PAIR_ROM = "05e3e0ef590e46cef768960a8bc13c0bbd0735874fc683aa7a9a5df7e5e49af2"
+JOINT_WHOLE_V6_PROMPT33_FIXTURES = ("tinybrain-joint-whole-v6-prompt33-first1",
+                                   "tinybrain-joint-whole-v6-prompt33-first32",
+                                   "tinybrain-joint-whole-v6-prompt33-word16",
+                                   "tinybrain-joint-whole-v6-prompt33-word32")
 JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        JOINT_WHOLE_V6_LOOKAHEAD_FIXTURE,
                                        JOINT_WHOLE_V6_QI_FIXTURE,
@@ -535,8 +539,7 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-joint-whole-v6-choosev-limited",
                                        "tinybrain-joint-whole-v6-choosev-arenaf",
                                        "tinybrain-joint-whole-v6-choosev-arenap",
-                                       "tinybrain-joint-whole-v6-prompt33-first1",
-                                       "tinybrain-joint-whole-v6-prompt33-first32",
+                                       *JOINT_WHOLE_V6_PROMPT33_FIXTURES,
                                        "tinybrain-joint-whole-v6-bank3")
 JOINT_WHOLE_V6_FIXTURES = (JOINT_WHOLE_V6_FIXTURE, JOINT_WHOLE_V6_COLD_FIXTURE,
                            JOINT_WHOLE_V6_STRICT_FIXTURE)
@@ -656,6 +659,8 @@ def terminals(fixture):
                                    *JOINT_WHOLE_V6_RETENTION_B10_FIXTURES) or
                        fixture in (RESIDENT_B10_TAGS | JOINT_B10_TAGS))
         prompt, cap = (25, 11) if long_prompt else (23, 3)
+        if fixture in JOINT_WHOLE_V6_PROMPT33_FIXTURES:
+            prompt = 33
         end = f"{tag},END,prompt={prompt}"
         suffix = "bad=0,drain=1,release=1"
         return (
