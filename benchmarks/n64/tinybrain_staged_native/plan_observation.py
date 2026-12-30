@@ -535,6 +535,46 @@ ROUTER_PREP = {
 }
 
 
+ROUTER_VIEW = {
+    "tinybrain-router-prep-copy": ("c0d0ea30b2a9cc92d836026d082c38d9055047f587604dd9cbb23e60f1c67d37", 0),
+    "tinybrain-router-prep-view": ("a3808fdebd1d08c6b6495eeed5d0d6728a18d989a074c09fca105d2790dd8588", 1),
+}
+
+
+def _native_views(lines, direct):
+    """Preserve actual copy counters. The older transport decoder counts all native joins."""
+    terminal = re.match(r"TBDS,END,prompt=23,steps=([0-3]),", lines[-1])
+    if not terminal or not lines[-3].startswith("TBDS,IDS,"):
+        raise ValueError("missing router view terminal")
+    steps = int(terminal[1])
+    start = len(lines)-3-12*steps
+    if start <= 0 or not lines[start-1].startswith("TBDS,AP,"):
+        raise ValueError("incomplete native router rows")
+    result = []
+    for k, line in enumerate(lines[start:-3]):
+        row = _parse(line, "RVIEW", "i l direct ids row21")
+        ids = [(row["ids"] >> shift) & 31 for shift in (15, 10, 5, 0)]
+        if ((row["i"], row["l"], row["direct"]) != (2+k//12, k%12, direct)
+                or row["ids"] >= 1<<20 or max(ids) >= 24 or len(set(ids)) != 4
+                or row["row21"] >= 1<<32 or (row["row21"] & 0x7f800000) == 0x7f800000):
+            raise ValueError("invalid warm router mode, rank or boundary score")
+        result.append(dict(row, ids=ids))
+    clean = lines[:start] + lines[-3:]
+    for j, line in enumerate(clean):
+        if not line.startswith("TBDS,PHASE,"):
+            continue
+        phase = _parse(line, "PHASE", "i ticks calls sectors copies bytes")
+        if phase["i"] < 2:
+            continue
+        if (phase["copies"],phase["bytes"]) != (50-24*direct,962166-884736*direct):
+            raise ValueError("warm native copy accounting")
+        if direct:
+            # Project only for the old reader's calls = packed + native invariant.
+            # Restore physical fields after its grant and transfer checks.
+            clean[j] = line.split(",copies=")[0] + ",copies=50,bytes=962166"
+    return clean, result
+
+
 def _prep_rows(lines, selected):
     """Decode the preparation block against the masks emitted for this link."""
     try:
@@ -664,7 +704,13 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     router = None
     prep = None
     choice = ROUTER_CHOICE.get(fixture)
-    if fixture in ROUTER_PREP or any(pin == rom_zhash for pin, _ in ROUTER_PREP.values()):
+    view = ROUTER_VIEW.get(fixture)
+    if view or any(pin == rom_zhash for pin, _ in ROUTER_VIEW.values()):
+        if not view or view[0] != rom_zhash:
+            raise ValueError("native view link mismatch")
+        selected = 1
+        choice = (rom_zhash, (23,), 0x7ff, 618, 26)
+    elif fixture in ROUTER_PREP or any(pin == rom_zhash for pin, _ in ROUTER_PREP.values()):
         if fixture not in ROUTER_PREP or ROUTER_PREP[fixture][0] != rom_zhash:
             raise ValueError("attention preparation and linked ROM disagree")
         pin, selected = ROUTER_PREP[fixture]
@@ -673,7 +719,9 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if not choice or choice[0] != rom_zhash:
             raise ValueError("selected router and linked ROM disagree")
         lines, queue = _queue_witness(lines, 4)
-        if fixture in ROUTER_PREP:
+        if view:
+            lines, view_rows = _native_views(lines, view[1])
+        if view or fixture in ROUTER_PREP:
             prep = _prep_rows(lines, selected)
             lines = prep["clean_lines"]
         router = _router_rows(lines, choice[2], choice[1])
@@ -766,6 +814,16 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         result["t5"] = _t5_witness(t5, Q6D_T5[fixture][1], result)
     if router is not None:
         _check_router(result, router)
+    if view:
+        for phase in result["phases"][2:]:
+            op = phase["operators"]["router"]
+            if (op["reads"], op["chunks"], op["sectors"]) != (12,24,1740):
+                raise ValueError("router native fragments")
+            if view[1]:
+                phase["copies"] -= 24
+                phase["bytes"] -= 884736
+            phase.update(native_view_calls=24*view[1], native_view_bytes=890880*view[1])
+        result["router_view"] = view_rows
     if prep is not None:
         for row, phase in zip(prep["rows"], result["phases"][1:], strict=True):
             op = phase["operators"]["attention"]

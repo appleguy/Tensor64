@@ -91,6 +91,23 @@ def prep_wire(name, tokens=(7,)):
 
 
 class TestRouter(unittest.TestCase):
+    def test_native_view_witness(self):
+        for _, mode in observe.ROUTER_VIEW.values():
+            header = f"TBDS,PHASE,i=2,ticks=10,calls=2086,sectors=133943,copies={50-24*mode},bytes={962166-884736*mode}"
+            rows = [f"TBDS,RVIEW,i=2,l={l},direct={mode},ids=1091,row21=0" for l in range(12)]
+            lines = [header, "TBDS,AP,", *rows, "TBDS,IDS,", "TBDS,STATE,", "TBDS,END,prompt=23,steps=1,"]
+            clean, view = observe._native_views(lines, mode)
+            self.assertEqual(view[0]["ids"], [0, 1, 2, 3])
+            self.assertEqual(len(view), 12)
+            self.assertEqual(len(clean), 5)
+            for bad in (lines[:2]+lines[3:], lines[:2]+rows[::-1]+lines[-3:],
+                        [header.replace("copies=", "copies=1")]+lines[1:],
+                        [x.replace("ids=1091", "ids=0") for x in lines]):
+                with self.assertRaises(ValueError):
+                    observe._native_views(bad, mode)
+            with self.assertRaises(ValueError):
+                observe._native_views(lines, 1-mode)
+
     def test_combined_prep(self):
         for name, (pin, mode) in observe.ROUTER_PREP.items():
             def read(raw):
