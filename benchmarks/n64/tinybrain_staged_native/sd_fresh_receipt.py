@@ -23,6 +23,11 @@ def validate_lean(lines, *, physical=True):
     return _validate(lines, physical, "TBZN", "54425a4e", "tbzn29")
 
 
+def validate_bands(lines, *, physical=True):
+    """TBZB rotates 37/56 twice, excluding short transfers."""
+    return _validate(lines, physical, "TBZB", "54425a42", "tbzb29")
+
+
 def _validate(lines, physical, tag, aux, build):
     end = tag + END[4:]
     no_cart = tag + NO_CART[4:]
@@ -43,7 +48,7 @@ def _validate(lines, physical, tag, aux, build):
     for i in (0, 1):
         base[i] = base[i].replace(aux, "54425a45")
     base[2] = base[2][:m.start()].replace(f"build={build},", "build=tbze29,", 1)
-    result = edges(base)
+    result = edges(base, bands=tag == "TBZB")
     result["terminal"] = end
     result["media"].update(pi0=int(m[1]), raw0=int(m[2]), mask0=0, ack0=int(m[3]))
     return result

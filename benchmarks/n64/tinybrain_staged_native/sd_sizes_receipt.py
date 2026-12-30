@@ -63,7 +63,8 @@ def _check_jobs(a):
         raise ValueError("TBZS disjoint intervals exceed wall")
 
 
-def validate(lines, *, physical=True):
+def validate(lines, *, physical=True, bands=False):
+    sizes = (37, 56, 37, 56) if bands else (1, 2, 37, 56)
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -81,7 +82,7 @@ def validate(lines, *, physical=True):
     for i in range(16):
         base = 3 + i*17
         a = _row(rows[base], "ARM", "i n policy echo last off diff wait wall settle total")
-        if (a["i"], a["n"], a["policy"]) != (i, (1,2,37,56)[i//4], (i+i//4)%4):
+        if (a["i"], a["n"], a["policy"]) != (i, sizes[i//4], (i+i//4)%4):
             raise ValueError("TBZS wrong size or policy")
         _arm(a, 16)
         a["jobs"] = [_row(line, "JOB",
@@ -94,7 +95,7 @@ def validate(lines, *, physical=True):
     if ref["n"] != 64 or ref["jobs"] != 32 or not 0 < ref["pi"] <= ref["wall"] - ref["wait"]:
         raise ValueError("TBZS reference")
     state = _row(rows[-2], "STATE", "calls stages arms restores sectors boot guards aux error")
-    if state != dict(calls=304, stages=304, arms=304, restores=304, sectors=10240,
+    if state != dict(calls=304, stages=304, arms=304, restores=304, sectors=16000 if bands else 10240,
                      boot=0x03071240, guards=1, aux=1, error=0):
         raise ValueError("TBZS handback")
     return dict(physical=True, media=media, arms=arms, reference=ref, state=state, terminal=END)
