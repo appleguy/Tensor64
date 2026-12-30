@@ -145,7 +145,7 @@ def _payload(t, plan, tx, visits, catalog, abi):
     role = b.role
     if role == "down":
         role = "down_q4" if t.doc["expert_layers"][b.layer]["group"] == "Q4" else "down_q6"
-    ram, = (r.address for r in plan.reservations if r.id == tx.ram)
+    landing, = (r for r in plan.reservations if r.id == tx.ram)
     shape, = (x for x in t.shapes.values()
               if (x["valid"], x["backing"]) == (b.valid_bytes, b.pi_bytes))
     rows = []
@@ -158,7 +158,7 @@ def _payload(t, plan, tx, visits, catalog, abi):
         width = 832 if k == "head" else (512 if b.role == "down" else 768)
         spans = pages.dmem(k, width)
         code = (t.back[k], 4096 + page["address"], page["size"]) if v["load"] else None
-        const = tiles = None
+        const = tiles = scales = None
         if v["constants"]:
             symbol = "q4_constants" if k in ("q4", "q4s") else "q6_constants"
             const = (t.nm[symbol][0], spans["constants"][0], v["constants"])
@@ -170,17 +170,41 @@ def _payload(t, plan, tx, visits, catalog, abi):
             destination = returns(t.nm, k, width, shape, abi)
             activation, fixed_input = _activation(t.nm, b, k, width, abi, spans)
             scratch = destination["maintained"]
-            n = spans["weight"][1] - spans["weight"][0]
-            tiles = tuple((ram + i * shape["stride"], n) for i in range(shape["tiles"]))
-            if any(src + size != ram + offset for (src, size), (offset, _) in
-                   zip(tiles, shape["cpu_reads"], strict=True)):
-                raise ValueError("weight tile reaches CPU trailer")
+            from packet_scales_v6 import packet_scales
+            tiles, scales = packet_scales(landing, k, width, shape, spans, abi)
         rows.append(dict(page=k, op=v["op"], dmem=spans, code=code, constants=const,
-                         weight_tiles=tiles, activation_source=activation, return_destination=destination))
+                         weight_tiles=tiles, scale_source=scales, activation_source=activation,
+                         return_destination=destination))
     if scratch is None:
         raise ValueError("missing packed project")
     return dict(visits=tuple(rows), dma_ticks=None, timing="inclusive",
                 fixed_scratch=scratch, fixed_input=fixed_input)
+
+
+def packed_accesses(token):
+    """Logical RDRAM accesses including repeats, excluding cache and bus effects."""
+    totals = {}
+
+    def record(kind, segments):
+        bucket = totals.setdefault(kind, {"intervals": 0, "bytes": 0})
+        for segment in segments:
+            bucket["intervals"] += 1
+            bucket["bytes"] += segment[-1]
+
+    for bundle in token.sp_dma.values():
+        for visit in bundle["visits"]:
+            for key in ("code", "constants"):
+                if visit[key] is not None:
+                    record("sp_" + key, (visit[key],))
+            if visit["op"] == "project":
+                record("sp_weights", visit["weight_tiles"])
+                record("sp_activation", visit["activation_source"]["dma"])
+                record("sp_return", visit["return_destination"]["dma"])
+                record("cpu_return", visit["return_destination"]["cpu_reads"])
+                record("cpu_scale", visit["scale_source"]["cpu_reads"])
+            elif visit["op"] == "scan":
+                record("sp_scores", (visit["score_source"]["dma"],))
+    return totals
 
 
 def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):

@@ -8,7 +8,7 @@ from codesign.tick_e2e import joint_guest, joint_ring, whole_policy, whole_token
 from codesign.tick_e2e.verify_schedule import Interval
 from codesign.tick_e2e import token_cpsat as cp
 from decision_remote import remote
-from whole_token_v6 import project
+from whole_token_v6 import packed_accesses, project
 
 
 def _retain_results(original, replanned):
@@ -263,6 +263,7 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_pol
                   stamps=[(emitted.witness[e.id].start,emitted.witness[e.id].end)
                           for e in token.model.graph.events])
     result.update(events=len(token.model.graph.events),reservations=len(token.reservations),
+                  packed_logical_accesses=packed_accesses(emitted),
                   resources=Counter(r for e in token.model.graph.events for r in e.resources),
                   waves=len(token.cuts),unpriced_fences=len(token.markers),layouts=len(layouts),
                   application_count=len(edges)+len(cuts),
