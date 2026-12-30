@@ -118,6 +118,8 @@ SOURCES = {
     "tinybrain_cpu_profile_log": "benchmarks/n64/tinybrain_staged_native/cpu_profile_receipt.py",
     "tinybrain_cpu_window_log": "benchmarks/n64/tinybrain_staged_native/cpu_window_receipt.py",
     "down_request16_receipt": "benchmarks/n64/tinybrain_staged_native/down_request16_receipt.py",
+    "q6d_resident": "benchmarks/n64/tinybrain_packed_kernels/q6d_resident.py",
+    "q6d_observe": "benchmarks/n64/tinybrain_packed_kernels/q6d_observe.py",
     "tinybrain_plan_observation_log": "benchmarks/n64/tinybrain_staged_native/plan_observation.py",
     "tinybrain_ap_log": "benchmarks/n64/tinybrain_packed_kernels/ap_receipt.py",
     "tinybrain_whole_v6_events_log": "benchmarks/n64/tinybrain_staged_native/whole_v6_events_receipt.py",
