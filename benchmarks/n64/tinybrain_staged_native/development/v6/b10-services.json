@@ -1,0 +1,150 @@
+{
+  "schema": "tinybrain-aggregate-services-v1",
+  "workload_info": {
+    "name": "b10",
+    "position": 25,
+    "cap": 11,
+    "prompt_id": "5fe73b70dd5533527069eadf643fd5b5270099111edc8e7f9f054e3731e2110f"
+  },
+  "image": "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b",
+  "sources": [
+    "fixed-slots/JOINT-B10-FILL-SCORE.json",
+    "staged-resident-b10/b10-frequency/SIM-SCORE.json"
+  ],
+  "shared_proxies": [
+    "fixed-slots/JOINT-RING-SCORE.json",
+    "fixed-slots/JOINT-ATTENTION-SCORE.json"
+  ],
+  "ring": {
+    "wait": 407646955,
+    "posted": 6384,
+    "bytes": 166453248,
+    "publish": 14287295,
+    "setup": 183354,
+    "sessions": 37,
+    "close": 8833510
+  },
+  "attention": {
+    "resident_attention": {
+      "ready": 384,
+      "hits": 384,
+      "hit_bytes": 12140544,
+      "fills": 0
+    },
+    "operators": {
+      "attention": {
+        "sd": 0,
+        "reads": 384,
+        "rail": 14527931,
+        "pi": 10805551,
+        "reader": 15035058
+      }
+    },
+    "rail": {
+      "cache": 17447291,
+      "arm": 1592328,
+      "join": 63911,
+      "restore": 2069805
+    }
+  },
+  "native_lba": 15668224,
+  "native": {
+    "embed": {
+      "reads": 1,
+      "chunks": 1,
+      "sectors": 2,
+      "wall": 59600,
+      "reader": 43546,
+      "sd": 31198,
+      "pi": 1116,
+      "copy": 2429
+    },
+    "norms": {
+      "reads": 25,
+      "chunks": 25,
+      "sectors": 175,
+      "wall": 2350242,
+      "reader": 1705731,
+      "sd": 1029720,
+      "pi": 88216,
+      "copy": 294326
+    },
+    "router": {
+      "reads": 12,
+      "chunks": 24,
+      "sectors": 1740,
+      "wall": 10956775,
+      "reader": 6566291,
+      "sd": 2321400,
+      "pi": 817773,
+      "copy": 2997046
+    }
+  },
+  "transfer": {
+    "pi_bytes": 68578304,
+    "direct_bytes": 67596800
+  },
+  "expert": {
+    "bypass": 1148,
+    "bypass_bytes": 30095360,
+    "hits": 196,
+    "hit_bytes": 5195776
+  },
+  "timing": {
+    "operators": {
+      "gate": {
+        "count": {
+          "outside": 29308235,
+          "sd": 38175217,
+          "pi": 20863344
+        },
+        "reads": 768,
+        "pi_bytes": 22020096
+      },
+      "down": {
+        "count": {
+          "outside": 22301408,
+          "sd": 21212174,
+          "pi": 12605801
+        },
+        "reads": 576,
+        "pi_bytes": 13271040
+      },
+      "activation": {
+        "count": {
+          "outside": 3658085
+        }
+      }
+    },
+    "rail_count": {
+      "join": 65647
+    },
+    "pi_calls": 2086
+  },
+  "head": {
+    "i": 2,
+    "resident": {
+      "ready": 308,
+      "hits": 308,
+      "hit_bytes": 20165120,
+      "fills": 0
+    },
+    "operators": {
+      "head": {
+        "sd": 0,
+        "reads": 308,
+        "copy": 0,
+        "rail": 23997063,
+        "pi": 18482586,
+        "reader": 24306250,
+        "wall": 46298223
+      }
+    },
+    "rail": {
+      "cache": 17315539,
+      "arm": 1283334,
+      "join": 83014,
+      "restore": 1903716
+    }
+  }
+}
