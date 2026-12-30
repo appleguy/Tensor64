@@ -83,7 +83,8 @@ def _matched_activation(service, calibration, routes, rom, names):
     expected = dict(schema="tick-activation-cpu-v1", evidence="physical_matched_activation",
                     workload=calibration["workload"], image=calibration["image"],
                     position=calibration["position"], calibration_source=calibration["source"],
-                    cut="OP6.outside_reader", routes=[list(row["ids"]) for row in routes])
+                    cut="OP6.outside_reader",
+                    routes=[list(routes[layer]["ids"]) for layer in range(len(routes))])
     if (any(service.get(k) != v for k, v in expected.items())
             or reference == candidate or reference != calibration.get("reference_rom")
             or rom not in (reference, candidate)):

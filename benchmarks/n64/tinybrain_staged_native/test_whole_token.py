@@ -264,7 +264,8 @@ class TestWholeToken(TestCase):
     def test_matched_activation_changes_prices_before_replay(self):
         from whole_token_v6 import _cut_prices
         t = SimpleNamespace(doc=dict(layers=2, top_k=2, image="image"),
-                            route=[dict(position=23, ids=[1, 3]), dict(position=23, ids=[2, 4])],
+                            route={0: dict(position=23, ids=[1, 3]),
+                                   1: dict(position=23, ids=[2, 4])},
                             fixed=[{1}, set()])
         workload = {"position": 23, "prompt": "b18"}
         cal = dict(workload=workload, position=23, image="image", layers=2, batches=4,
