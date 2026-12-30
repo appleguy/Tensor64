@@ -104,6 +104,7 @@ TERMINALS = {
     "tinybrain-sd-edges": "TBZE,END,phase=4,drain=1,release=1",
     "tinybrain-sd-fresh": "TBZF,END,phase=4,drain=1,release=1",
     "tinybrain-sd-lean": "TBZN,END,phase=4,drain=1,release=1",
+    "tinybrain-sd-bands": "TBZB,END,phase=4,drain=1,release=1",
     "tinybrain-affine-usb": AFFINE_USB_END,
     "tinybrain-packed-timed": "TBPT,END,cases=18,runs=5,bad=0,drain=1",
     "tinybrain-packed-overlap": "TBPO,END,cases=18,runs=4,bad=0,drain=1",
@@ -494,7 +495,7 @@ JOINT_STAGE_AUX_TAGS = (JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
                                          JOINT_WHOLE_V6_CONTROLLER_PAIR_FIXTURE), "TBDS"))
 SD_PROBE_TAGS = {"tinybrain-sd-probe": "TBZP", "tinybrain-sd-concurrent": "TBZC",
                  "tinybrain-sd-sizes": "TBZS", "tinybrain-sd-edges": "TBZE",
-                 "tinybrain-sd-fresh": "TBZF", "tinybrain-sd-lean": "TBZN"}
+                 "tinybrain-sd-fresh": "TBZF", "tinybrain-sd-lean": "TBZN", "tinybrain-sd-bands": "TBZB"}
 JOINT_FRESH_AUX_TAGS = JOINT_STAGE_AUX_TAGS | SD_PROBE_TAGS | {"tinybrain-q4-issue": "TBQI"}
 
 EXPERT_PI_TAGS = {
@@ -794,7 +795,7 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         raise ValueError("incomplete final line")
     lines = text.splitlines()
     relevant_prefixes = (
-        PREFIXES + ("TBZP,", "TBZC,", "TBZS,", "TBZE,", "TBZF,", "TBZN,", "TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,", "TBLW,", "TBLP,",
+        PREFIXES + ("TBZP,", "TBZC,", "TBZS,", "TBZE,", "TBZF,", "TBZN,", "TBZB,", "TBGP,", "TBGO,", "TBGI,", "TBGF,", "TBGL,", "TBGC,", "TBLB,", "TBLR,", "TBLD,", "TBLW,", "TBLP,",
                     "TBW4,", "TBLQ,", "TBLU,", "TBLV,", "TBNV,", "TBND,", "TBMG,", "TBMD,", "TBMT,", "TBMH,", "TBMA,", "TBJR,", "STATUS,heldout_x5_v6,", "SAVE_DMA_COMPLETE,")
         + tuple(tag + "," for tag in STAGED_SERIES_TAGS.values()) + ("TBQI,",)
     )
@@ -814,8 +815,13 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         validate = _validator("tinybrain_sd_edges_log",
                               "tinybrain_staged_native/sd_edges_receipt.py")
         return validate(relevant, physical=physical)
-    if fixture in ("tinybrain-sd-fresh", "tinybrain-sd-lean"):
-        entry = "validate_lean" if fixture == "tinybrain-sd-lean" else "validate"
+    sd_fresh_validators = {
+        "tinybrain-sd-fresh": "validate",
+        "tinybrain-sd-lean": "validate_lean",
+        "tinybrain-sd-bands": "validate_bands",
+    }
+    if fixture in sd_fresh_validators:
+        entry = sd_fresh_validators[fixture]
         validate = _validator("tinybrain_sd_fresh_log",
                               "tinybrain_staged_native/sd_fresh_receipt.py", entry)
         return validate(relevant, physical=physical)
