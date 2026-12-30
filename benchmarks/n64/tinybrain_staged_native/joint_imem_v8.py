@@ -33,24 +33,24 @@ def identity(unit, data, rolling, programs):
     return data
 
 
-def linked_strip(nm):
+def linked_strip(nm, q4s="q"):
     for name in ("stock", "scheduled", "stock-padded"):
         try:
-            verify_symbols(nm, name)
+            verify_symbols(nm, name, q4s)
         except (KeyError, ValueError):
             continue
         return name
     raise ValueError("no head implementation fits the linked program")
 
 
-def verify_symbols(nm, strip="stock"):
+def verify_symbols(nm, strip="stock", q4s="q"):
     symbols = {}
     for line in nm.splitlines():
         words = line.split()
         if len(words) in (3,4):
             symbols[words[-1]] = int(words[0],16)
     result = {}
-    for page,(size,pc,_,_) in images(strip).items():
+    for page,(size,pc,_,_) in images(strip, q4s).items():
         prefix = "tb_pk_"+page
         lo,hi = (symbols[prefix+"_"+end] for end in ("start","end"))
         if lo%8 or hi-lo!=size or not 0x80000000<=lo<hi<=0x80800000:
@@ -100,8 +100,8 @@ def load(path, description):
     if epochs != tuple(deployed_epochs(description)):
         raise ValueError("IMEM epochs differ from deployed matrix and expert visit order")
     strip = strip_choice(doc)
-    selected = images(strip)
-    checked = replay(epochs, mask, strip=strip)
+    selected = images(strip, backing)
+    checked = replay(epochs, mask, strip=strip, q4s=backing)
     for key in ("pages", "visits", "drains"):
         rows = doc[key]
         # Linked addresses or measured annotations are allowed alongside the
@@ -113,9 +113,10 @@ def load(path, description):
             raise ValueError(f"IMEM {key} do not match the checked reader lifecycle")
     link = doc.get("binding_backings")
     if link is not None:
-        lo, hi, pc = (int(v, 16) for v in link["strip"])
-        if lo % 8 or (hi-lo, pc) != selected["strip"][:2]:
-            raise ValueError("stale strip backing or PC")
+        for page in ("strip", "q4s"):
+            lo, hi, pc = (int(v, 16) for v in link[page])
+            if lo % 8 or (hi-lo, pc) != selected[page][:2]:
+                raise ValueError(f"stale {page} backing or PC")
     chosen = {}
     for row in doc["visits"]:
         page = row["id"]
@@ -209,7 +210,7 @@ def role_bind(data):
 def code_dma_source(binding):
     """Emit exact selected loader spans using symbols resolved by the sized link."""
     decls, rows = [], []
-    windows, pages = layout(binding.strip_backing)
+    windows, pages = layout(binding.strip_backing, binding.q4s_backing)
     from codesign.tick_e2e.sp_binding import code_layout
     for page, row in code_layout(windows, pages).items():
         addr, size = row["destination"], row["size"]
@@ -358,9 +359,9 @@ tb_pk_strip_slot_end:""")
     if unit.name == "embed.S" and binding.strip_backing == "scheduled":
         binary = images(binding.strip_backing)["strip"][3]
         data = edit(data, ".incbin TB_PK_STRIP_BIN", f'.incbin "{binary}"')
-    if unit.name=="embed.S" and binding.q4s_backing=="qi":
+    if unit.name=="embed.S" and binding.q4s_backing!="q":
         donor = Path(BUILD_ROOT)/Q4S_ARTIFACTS["q"][0]
-        chosen = Path(BUILD_ROOT)/Q4S_ARTIFACTS["qi"][0]
+        chosen = Path(BUILD_ROOT)/Q4S_ARTIFACTS[binding.q4s_backing][0]
         data = edit(data, f'#define TB_PK_Q4S_BIN "{donor}"',
                           f'#define TB_PK_Q4S_BIN "{chosen}"')
     if unit.name=="packed_kernels.c":

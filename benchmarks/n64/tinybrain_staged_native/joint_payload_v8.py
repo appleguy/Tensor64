@@ -9,7 +9,7 @@ def geometry(binding):
     for page, width in (('q4', 768), ('q6', 512), ('q8', 768),
                         ('q4s', 768), ('strip', 768), ('head', 832)):
         impl = page.upper()
-        values[f'{impl}_PC'] = images(binding.strip_backing)[page][1]
+        values[f'{impl}_PC'] = images(binding.strip_backing, binding.q4s_backing)[page][1]
         spans = dmem(page, width)
         legal(spans)
         for name, (base, end) in spans.items():
@@ -108,6 +108,13 @@ def apply(unit, data, binding):
     )
     for old, new in edits:
         data = edit(data, old, new)
+    if binding.q4s_backing == 'qw':
+        # Only the Q4S fold consumes signed words. The other pages still
+        # return planes. Transform the already lowered tile and scale offsets.
+        from pathlib import Path
+        from runpy import run_path
+        words = Path(__file__).resolve().parent.parent / 'tinybrain_packed_kernels' / 'q4_words.py'
+        data = run_path(str(words))['consumer'](data)
     return (c_layout(binding) + '\n' + data +
             '\n_Static_assert(sizeof(struct tb_pk_input) == JPD_INPUT_VECTOR_BYTES, '
             '"prepared input layout differs from the planner");\n')
@@ -161,7 +168,7 @@ def strip_assembly(driver, binding):
 
 
 def q4s_assembly(source, binding):
-    """Resolve both Q4S drivers' common DMA ABI without touching the affine loop."""
+    """Resolve the Q4S drivers' common DMA ABI without touching the affine loop."""
     dma = geometry(binding)
     conf = dma['Q4S_CONFIG_ADDR']
     weight = dma['Q4S_WEIGHT_ADDR']
@@ -211,12 +218,12 @@ def q4s_assembly(source, binding):
 
 
 def q4s_source(folder, binding):
-    """Reuse the pinned Q4 and QI source generators."""
+    """Select the same Q4S implementation as the CPU fold."""
     import subprocess
     import sys
     # The Q4 harness mutates its runner's build paths on import. Keep those
     # globals out of the guest linker, including on errors.
-    driver = {"q": "run_q4_strip", "qi": "q4_issue"}[binding.q4s_backing]
+    driver = {"q": "run_q4_strip", "qi": "q4_issue", "qw": "q4_words"}[binding.q4s_backing]
     return subprocess.check_output(
         [sys.executable, "-B", "-c", f"from {driver} import microcode; print(microcode(), end='')"],
         cwd=folder, text=True)

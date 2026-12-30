@@ -1,4 +1,5 @@
 """Replay the production build's source passes and spy on the generated SP loader."""
+from dataclasses import replace
 from pathlib import Path
 import re
 import subprocess
@@ -15,6 +16,8 @@ KERNEL = NATIVE.parent / 'tinybrain_packed_kernels' / 'packed_kernels.c'
 
 
 import joint_guest_build as guest
+import joint_imem_v8 as imem
+import linked_pages_v8 as pages
 
 import planner_build
 import projection_build
@@ -49,7 +52,7 @@ def kernel_source(*scout):
     raise AssertionError('guest never reached real build entry')
 
 
-def check_dma(source):
+def check_dma(source, q4s_bytes=832):
     start = source.index('extern const uint8_t tb_pk_q4_start[], tb_pk_q4_end[];', source.index('static bool transfer('))
     end = source.index('static bool upload_code(', start)
     helper = source[start:end]
@@ -57,11 +60,11 @@ def check_dma(source):
     assert source.count('!jip_load_code(') == 3
     assert not re.search(r'transfer\([^;]+tb_pk_\w+_start', source)
     assert source.count('jip_event(5,1,') == 1
-    sizes = {'q4': 512, 'q6': 672, 'strip': 1720, 'q8': 352, 'head': 536, 'q4s': 832}
+    sizes = {'q4': 512, 'q6': 672, 'strip': 1720, 'q8': 352, 'head': 536, 'q4s': q4s_bytes}
     declarations = []
     for page, size in sizes.items():
         declarations.append(f'_Alignas(8) static uint8_t {page}_blob[{size}];')
-        span = 'Q8_LINK_BYTES' if page == 'q8' else size
+        span = {'q8': 'Q8_LINK_BYTES', 'q4s': 'Q4S_LINK_BYTES'}.get(page, size)
         orig = f'extern const uint8_t tb_pk_{page}_start[], tb_pk_{page}_end[];'
         model = f'#define tb_pk_{page}_start {page}_blob\n#define tb_pk_{page}_end ({page}_blob + {span})'
         assert orig in helper
@@ -103,7 +106,12 @@ int main(void)
     check(4, 0x1000, q8_blob, 352, NULL, 0);
 #endif
     check(5, 0x1800, head_blob, 536, NULL, 0);
-    check(8, 0x1000, q4s_blob, 832, q4_constants, 16);
+#if Q4S_LINK_BYTES == Q4S_EXPECTED
+    check(8, 0x1000, q4s_blob, Q4S_EXPECTED, q4_constants, 16);
+#else
+    calls = 0;
+    assert(!jip_load_code(8) && !calls);
+#endif
     calls = 0;
 #if Q8_LINK_BYTES != 352
     assert(!jip_load_code(4) && !calls); /* Stale linked end must issue zero writes. */
@@ -117,6 +125,8 @@ int main(void)
         binary = Path(scratch) / 'test'
         for q8_bytes in (352, 344):
             subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror',
+                            f'-DQ4S_EXPECTED={q4s_bytes}',
+                            f'-DQ4S_LINK_BYTES={q4s_bytes if q8_bytes == 352 else 832}',
                             f'-DQ8_LINK_BYTES={q8_bytes}', '-x', 'c', '-', '-o', str(binary)],
                            input=c_source, text=True, check=True)
             subprocess.run([binary], check=True)
@@ -124,7 +134,22 @@ int main(void)
 
 class IMEMTest(unittest.TestCase):
     def test_lowered_loader(self):
-        check_dma(kernel_source())
+        source = kernel_source()
+        self.assertNotIn('q4w_reduce', source)
+        check_dma(source)
+
+    def test_word_return_loader_and_fold(self):
+        load = imem.load
+
+        def words(path, description):
+            return replace(load(path, description), q4s_backing='qw',
+                           q4s_zhash=pages.Q4S_ARTIFACTS['qw'][1], link=None)
+
+        with patch.object(imem, 'load', words):
+            source = kernel_source()
+        self.assertEqual(source.count('q4w_reduce(input,slab,source+JPD_Q4S_WEIGHT_BYTES,'), 1)
+        self.assertIn('q4w_audit(words);', source)
+        check_dma(source, 1376)
 
     def test_padded_slot_does_not_extend_transfer(self):
         source = kernel_source('--mixed-link-scout', '--scout-head-strip', 'stock-padded')

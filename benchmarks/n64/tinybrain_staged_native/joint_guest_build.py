@@ -494,8 +494,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
                                      strip_linked=args.rolling_cache_strip)
                 return bind_payload(unit, emitted, imem_plan)
             target += "_imem"
-            if imem_plan.q4s_backing=="qi":
-                target += "_qi"
+            if imem_plan.q4s_backing!="q":
+                target += "_" + imem_plan.q4s_backing
             if imem_plan.strip_backing == "scheduled":
                 target += "_q6sched"
             elif imem_plan.strip_backing == "stock-padded":
@@ -674,7 +674,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
             from joint_imem_v8 import verify_symbols
             nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
             strip = imem_plan.strip_backing if args.imem_plan else "stock"
-            backings = {page: list(row) for page, row in verify_symbols(nm, strip).items()}
+            q4s = imem_plan.q4s_backing if args.imem_plan else "q"
+            backings = {page: list(row) for page, row in verify_symbols(nm, strip, q4s).items()}
             if args.imem_plan and not args.mixed_link_scout and imem_plan.link is not None and imem_plan.link != backings:
                 raise ValueError("the linked IMEM backings differ from the bound plan")
             print("linked program backings", backings)
