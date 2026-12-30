@@ -28,12 +28,13 @@ SCHEDULED_STRIP = (1720, 0, 3, "build/q6_strip.bin")
 STRIP_ZHASH = "cfa27de165f9d8853d069ed8ae3be020dafe2532e20e55b5023ae37711b402b1"
 
 
-def images(strip="stock"):
-    if strip in ("stock", "stock-padded"):
-        return IMAGES
-    if strip != "scheduled":
+def images(strip="stock", q4s="q"):
+    if strip not in ("stock", "stock-padded", "scheduled"):
         raise ValueError("unknown head strip")
-    return dict(IMAGES, strip=SCHEDULED_STRIP)
+    if q4s not in Q4S_ARTIFACTS:
+        raise ValueError("unknown Q4S backing")
+    return dict(IMAGES, strip=SCHEDULED_STRIP if strip == "scheduled" else IMAGES["strip"],
+                q4s=(Q4S_SIZES[q4s], 0, 8, Q4S_ARTIFACTS[q4s][0]))
 
 
 def strip_choice(program):
@@ -48,7 +49,10 @@ Q4S_ARTIFACTS = {
     "q": (IMAGES["q4s"][3], "929282fec91d0be9bde4177e20d97d8c99c9eafdd797a388fc16afbc24151860"),
     "qi": ("tinybrain-q4-issue-20261229/obj/q4i.bin",
            "54fb37a6c9fa483e5139db6bf638974c54c4e39c89e6843e5e0354e8a107eaca"),
+    "qw": ("tinybrain-q4-words-pn-20261230/obj/q4i.bin",
+           "ac5c08eef49de826ea064dab1868962a9bcfa792302c2384346447715baaab14"),
 }
+Q4S_SIZES = {"q": IMAGES["q4s"][0], "qi": 832, "qw": 1376}
 
 
 def q4s_choice(program):
@@ -56,13 +60,13 @@ def q4s_choice(program):
     if not isinstance(variant, str) or variant not in Q4S_ARTIFACTS:
         raise ValueError("unknown Q4S backing")
     digest = program.get("q4s_zhash")
-    if (variant == "qi" or "q4s_zhash" in program) and digest != Q4S_ARTIFACTS[variant][1]:
+    if (variant != "q" or "q4s_zhash" in program) and digest != Q4S_ARTIFACTS[variant][1]:
         raise ValueError("incorrect Q4S backing hash")
     return variant, digest
 
 
-def linked_image(sections, symbols, name, *, strip="stock"):
-    size, pc, tag, _ = images(strip)[name]
+def linked_image(sections, symbols, name, *, strip="stock", q4s="q"):
+    size, pc, tag, _ = images(strip, q4s)[name]
     prefix = "tb_pk_" + name
     start = symbols[prefix + "_start"][0]
     end = symbols[prefix + "_end"][0]
@@ -77,7 +81,7 @@ def linked_image(sections, symbols, name, *, strip="stock"):
 
 def verify_q4s(sections, symbols, root, program):
     variant, digest = q4s_choice(program)
-    found, embedded = linked_image(sections, symbols, "q4s")
+    found, embedded = linked_image(sections, symbols, "q4s", q4s=variant)
     donor = (Path(root) / Q4S_ARTIFACTS[variant][0]).read_bytes()
     if donor != embedded:
         raise ValueError("linked instructions differ for Q4S " + variant)
@@ -92,7 +96,7 @@ def verify_link(sections, symbols, root, *, program=None):
     """Use joint_state_link.image on the SDK host. Compare embedded bytes in place."""
     result = {}
     strip = strip_choice(program or {})
-    for name, (_, _, _, binary) in images(strip).items():
+    for name, (_, _, _, binary) in images(strip, q4s_choice(program or {})[0]).items():
         if name == "q4s":
             result[name] = verify_q4s(sections, symbols, root, program or {})
         else:
@@ -111,14 +115,14 @@ def verify_link(sections, symbols, root, *, program=None):
     return result
 
 
-def layout(strip="stock"):
+def layout(strip="stock", q4s="q"):
     from codesign.tick_e2e.imem_paging import Window
     from codesign.tick_e2e.joint_homes import Page
     windows = (Window("low", 0, 2048), Window("upper", 2048, 2048))
     pages = tuple(Page(name, "tb_pk_"+name+"_start", size,
                        "upper" if name == "head" else "low", pc,
                        "head_begin" if name == "head" else "mismatch")
-                  for name, (size, pc, _, _) in images(strip).items())
+                  for name, (size, pc, _, _) in images(strip, q4s).items())
     return windows, pages
 
 
@@ -174,7 +178,7 @@ def _requests(epoch, mask):
             yield role, (page,)
 
 
-def replay(epochs, q4s_mask, *, strip="stock"):
+def replay(epochs, q4s_mask, *, strip="stock", q4s="q"):
     """Return joint_homes catalog and visit order for a fixed role selection.
 
     Epochs are ordered sequences of (role, project calls). Each ends in a
@@ -184,7 +188,9 @@ def replay(epochs, q4s_mask, *, strip="stock"):
     from codesign.tick_e2e.joint_programs import choose_program
     if type(q4s_mask) is not int or not 0 <= q4s_mask < 1 << len(Q4_ROLES):
         raise ValueError("expected a six-bit Q4 strip role mask")
-    windows, pages = layout(strip)
+    if q4s == "qw" and q4s_mask != (1 << len(Q4_ROLES)) - 1:
+        raise ValueError("Q4W requires all Q4 strip roles")
+    windows, pages = layout(strip, q4s)
     visits, drains = [], []
     offset = 0
     for index, epoch in enumerate(epochs):

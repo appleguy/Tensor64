@@ -22,16 +22,18 @@ def rebind(source, description, link, out, *, head_strip=None):
     program = json.loads(source.read_text())
     program = program.get('program', program)
     strip = previous.strip_backing if head_strip is None else head_strip
+    variant = previous.q4s_backing
     if strip == "auto":
         # The linked scout is authoritative. Never infer its size from a price.
-        strip = imem.linked_strip(link.read_text())
-    backing = imem.verify_symbols(link.read_text(), strip)
+        strip = imem.linked_strip(link.read_text(), q4s=variant)
+    backing = imem.verify_symbols(link.read_text(), strip, q4s=variant)
     if strip != previous.strip_backing:
         # The retired image's visit costs and linked addresses are stale.
-        fresh = imem.replay(imem.deployed_epochs(description), program["q4s_mask"], strip=strip)
+        fresh = imem.replay(imem.deployed_epochs(description), program["q4s_mask"],
+                            strip=strip, q4s=variant)
         for visit in fresh["visits"]:
             page = visit["id"]
-            visit.update(impl=page, pc=imem.images(strip)[page][1])
+            visit.update(impl=page, pc=imem.images(strip, variant)[page][1])
         program.update(fresh)
         program.pop("strip_backing", None)
         program.pop("strip_zhash", None)

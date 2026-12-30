@@ -336,10 +336,17 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
     required = {'placement', 'producer-evidence', 'model-description', 'whole-schedule', 'token-waves',
                 'mixed-issue-plan', 'precision-plan', 'imem-plan', 'session-plan'}
     if 'imem-plan' in paths:
-        from linked_pages_v8 import images, strip_choice
+        from linked_pages_v8 import images, strip_choice, q4s_choice
         program = json.loads(paths['imem-plan'].read_text())
         program = program.get('program', program)
         strip = strip_choice(program)
+        variant, digest = q4s_choice(program)
+        if variant == 'qw' or 'rebound_from' in program:
+            summary.update(q4s_backing=variant, q4s_zhash=digest,
+                           q4s_upload_bytes=images(strip, variant)['q4s'][0],
+                           q4s_kernel_ticks=None, status_scope='placement only')
+            if 'rebound_from' in program or program.get("scope") == "scout only, kernel wall unpriced":
+                summary.update(placement_status=summary['status'], status='REUSED')
         if strip == 'stock-padded':
             summary.update(strip_backing=strip, strip_upload_bytes=images(strip)['strip'][0],
                            strip_slot_bytes=images('scheduled')['strip'][0])

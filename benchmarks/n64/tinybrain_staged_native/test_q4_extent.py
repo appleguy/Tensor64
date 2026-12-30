@@ -1,0 +1,69 @@
+"""Exercise linked code size changes from the real developer bundle."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+import joint_imem_v8 as imem
+import linked_pages_v8 as pages
+import planned_session
+import planner_build
+import planner_producer as producer
+import rebind_link
+
+
+class Extent(unittest.TestCase):
+    def test_charge_only_misses_and_require_new_link(self):
+        dev = imem.HERE/"development/v6"
+        bundle = dev/"bundle.json"
+        inputs = json.loads(bundle.read_text())["inputs"]
+        source = dev/inputs["imem-plan"]
+        desc = json.loads((dev/inputs["model-description"]).read_text())
+        old = producer.read(source)
+        old = old.get("program", old)
+        with TemporaryDirectory(dir=imem.HERE) as folder:
+            root = Path(folder)
+            result = rebind_link.scout(bundle, root/"scout", "qw")
+            summary, _ = planner_build.options(result)
+            self.assertEqual((summary["status"], summary["q4s_upload_bytes"]), ("REUSED", 1376))
+            self.assertIsNone(summary["q4s_kernel_ticks"])
+            plan = result.parent/producer.read(result)["inputs"]["imem-plan"]
+            doc = producer.read(plan)
+            self.assertEqual(doc["drains"], old["drains"])
+            self.assertNotIn("binding_backings", doc)
+            self.assertNotIn("inclusive_q4_ticks", doc)
+            loads = 0
+            for a,b in zip(old["visits"], doc["visits"], strict=True):
+                self.assertNotIn("backing", b)
+                if b["load"] and b["id"] == "q4s":
+                    self.assertGreater(b["ticks"], a["ticks"])
+                    loads += 1
+                else:
+                    self.assertEqual(b["ticks"], a["ticks"])
+            self.assertGreater(loads, 0)
+            strip = pages.strip_choice(doc)
+            def symbols(variant):
+                for i,(name,(size,*_)) in enumerate(pages.images(strip, variant).items()):
+                    base = 0x80004000 + 4096*i
+                    yield f"{base:x} R tb_pk_{name}_start"
+                    yield f"{base+size:x} R tb_pk_{name}_end"
+            link = root/"symbols.nm"
+            link.write_text("\n".join(symbols("qi")))
+            with self.assertRaisesRegex(ValueError, "q4s"):
+                planned_session.rebind(plan, desc, link, root)
+            link.write_text("\n".join(symbols("qw")))
+            selected = planned_session.rebind(plan, desc, link, root, head_strip="auto")
+            lo,hi,pc = imem.load(selected,desc).link["q4s"]
+            self.assertEqual((int(hi,16)-int(lo,16),int(pc,16)), (1376,0))
+            with self.assertRaisesRegex(ValueError, "different Q4S extent"):
+                producer._q4s_plan(source, {"q4s_backing":"qw"}, root)
+
+    def test_no_implicit_consumer_or_digest_change(self):
+        with self.assertRaisesRegex(ValueError, "hash"):
+            pages.q4s_choice({"q4s_backing":"qw"})
+        with self.assertRaisesRegex(ValueError, "all Q4"):
+            pages.replay([(("q", 1),)], 1, q4s="qw")
+        with self.assertRaisesRegex(ValueError, "hash"):
+            pages.q4s_choice(dict(q4s_backing="qw", q4s_zhash=pages.Q4S_ARTIFACTS["qi"][1]))
+
+# tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

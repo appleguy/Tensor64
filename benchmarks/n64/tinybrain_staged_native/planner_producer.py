@@ -40,10 +40,10 @@ class _Position(TokenInputs):
         return {i:dict(position=self.position) for i in range(self.description["layers"])}
 
 
-def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,bind_stage=None,bind_stages=None):
+def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,q4s="q",bind_stage=None,bind_stages=None):
     t = Token(timed,lane,link,inputs=inputs)
-    t.windows,t.pages = pages.layout(strip)
-    t.back = {k:int(row[0],16) for k,row in imem.verify_symbols(link.read_text(), strip).items()}
+    t.windows,t.pages = pages.layout(strip, q4s)
+    t.back = {k:int(row[0],16) for k,row in imem.verify_symbols(link.read_text(), strip, q4s).items()}
     t.epochs = []
     for p in t.pages:
         if p.name!="q4":
@@ -169,20 +169,27 @@ def _q4s_plan(source, options, out):
     if (model is not None and plan["q4s_mask"] and "q4s_backing" not in options
             and "q4s_zhash" not in options):
         from codesign.tick_e2e.issue_choice import choose_image
-        catalog = {k: v[1] for k, v in pages.Q4S_ARTIFACTS.items()}
+        # choose_image treats uploads as common. A different extent needs
+        # replay of the page loads and a fresh sized link via rebind_link.
+        catalog = {k: v[1] for k, v in pages.Q4S_ARTIFACTS.items()
+                   if pages.Q4S_SIZES[k] == pages.Q4S_SIZES[initial]}
         selected = options.get("issue_incumbent", initial)
         if not isinstance(selected, str) or selected not in catalog:
             raise ValueError("invalid Q4S incumbent")
         if model["q4s_mask"] == plan["q4s_mask"]:
-            windows, linked = pages.layout(pages.strip_choice(plan))
+            windows, linked = pages.layout(pages.strip_choice(plan), initial)
             slot, = (p for p in linked if p.name == "q4s")
-            selected, issue = choose_image(windows, slot, catalog, selected, model)
+            excluded = {v[1] for k,v in pages.Q4S_ARTIFACTS.items() if k not in catalog}
+            prices = {k:v for k,v in model["images"].items() if k not in excluded}
+            selected, issue = choose_image(windows, slot, catalog, selected, dict(model, images=prices))
         if selected != initial:
             options = dict(options, q4s_backing=selected)
     name = options.get("q4s_backing",initial)
     if not isinstance(name,str) or name not in pages.Q4S_ARTIFACTS:
         raise ValueError("invalid Q4S selection")
-    if name=="qi" and not plan["q4s_mask"]:
+    if pages.Q4S_SIZES[name] != pages.Q4S_SIZES[initial]:
+        raise ValueError("different Q4S extent requires rebind_link --scout-q4s")
+    if name!="q" and not plan["q4s_mask"]:
         raise ValueError("no Q4S roles selected")
     digest = pages.Q4S_ARTIFACTS[name][1]
     if options.get("q4s_zhash",digest)!=digest:
@@ -256,7 +263,8 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     program = imem.load(files["imem-plan"],doc)
     if (program.q4s_backing,program.q4s_zhash)!=(q4s["q4s_backing"],q4s["q4s_zhash"]):
         raise ValueError("reader did not bind the selected Q4S image")
-    backings = {k:list(v) for k,v in imem.verify_symbols(link.read_text(), program.strip_backing).items()}
+    symbols = imem.verify_symbols(link.read_text(), program.strip_backing, program.q4s_backing)
+    backings = {k:list(v) for k,v in symbols.items()}
     if program.link!=backings or session.load(files["session-plan"],doc)["lifetime"]!="handback":
         raise ValueError("different linked program or controller lifecycle")
     positions = {r["position"] for r in inputs.routes if r["phase"]==inputs.prompt_phase}
@@ -279,7 +287,7 @@ def produce(*, inputs, link, timed, lane, score, out, options):
             raise ValueError("choose one dense contact source")
         contacts = LinkedContacts.from_document(read(opts["dense_contacts"]))
         bind_stages = contacts.bind
-    docs = _dense(inp,link,timed,lane,clocks,seconds,program.strip_backing,
+    docs = _dense(inp,link,timed,lane,clocks,seconds,program.strip_backing,q4s=program.q4s_backing,
                   bind_stage=opts.get("bind_entry_stage"),
                   bind_stages=bind_stages)
     dense = docs["decision_waves"]
