@@ -1470,10 +1470,9 @@ if __name__ == '__main__':
     # Use the existing solver environment for the entire invocation when needed.
     from importlib.util import find_spec
     runtime = REPO.parent / 'codesign/l1-20261211/lead/stack-20261219/.venv-n1/bin/python'
+    solver_flags = {'--produce', '--credit-bundles', '--retention-bundles', '--measured-bundles'}
     deps = (('jsonschema', 'cloudpickle', 'ortools')
-            if '--produce' in sys.argv or any(a == '--credit-bundles' or a.startswith('--credit-bundles=')
-                                             or a == '--retention-bundles' or a.startswith('--retention-bundles=')
-                                             for a in sys.argv) or
+            if any(a.partition('=')[0] in solver_flags for a in sys.argv[1:]) or
             sys.argv[1:2] in (["n1-host"], ["prefix-plan"]) else ('jsonschema',))
     if (runtime.is_file() and Path(sys.prefix) != runtime.parents[1]
             and any(find_spec(dep) is None for dep in deps)):
