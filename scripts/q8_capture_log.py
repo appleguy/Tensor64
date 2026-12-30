@@ -550,6 +550,7 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-router-prep-view",
                                        "tinybrain-router-prep-profile",
                                        "tinybrain-router-prep-attn6",
+                                       "tinybrain-router-prep-pi6",
                                        "tinybrain-router-prep-pack6",
                                        "tinybrain-joint-whole-v6-q6dfull8",
                                        "tinybrain-joint-whole-v6-q6dshift0",
@@ -968,11 +969,13 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
                                         entry="decode")
             relevant, profile = decode_profile(relevant)
         window = None
-        if fixture in ("tinybrain-router-prep-attn6", "tinybrain-router-prep-pack6"):
+        scope = {"tinybrain-router-prep-attn6": "attention",
+                 "tinybrain-router-prep-pack6": "packed",
+                 "tinybrain-router-prep-pi6": "pi"}.get(fixture)
+        if scope is not None:
             decode_window = _validator("tinybrain_cpu_window_log",
                                        "tinybrain_staged_native/cpu_window_receipt.py",
                                        entry="decode")
-            scope = "attention" if fixture == "tinybrain-router-prep-attn6" else "packed"
             relevant, window = decode_window(relevant, scope=scope)
         handoff = None
         if fixture in QW_HANDOFF_LANDINGS:
