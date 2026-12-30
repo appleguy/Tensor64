@@ -1,5 +1,5 @@
 """Price dense cold packets against admitted V6 geometry and emit chunk-local JG rows."""
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 import json
 import sys
@@ -122,7 +122,25 @@ def tasks(timed,old,folder,score,limit,*,prompt_length=None,inputs=None,predict=
     return dict(schema="tick-split-v1",image=cold["image"],landing=cold["landing"]),tasks
 
 
-def compile_rows(tasks,states,extra,seconds):
+def _binding(w):
+    # Exact, JSON-safe comparison across the remote pricing call. Ordinals and
+    # wall times do not identify a grant, source address or consumer lifetime.
+    return json.dumps(asdict(w), sort_keys=True, default=sorted, separators=(",", ":"))
+
+
+def check_chunks(tasks, chunks, costs, capacity):
+    """Only zero-surcharge chunks can enter the cross-chunk optimization."""
+    for (name, first, w), c, p in zip(tasks, chunks, costs, strict=True):
+        n = len(w.requests)
+        if (p.get("binding") != _binding(w) or p["id"] != name or p["first"] != first
+                or (c["id"], c["first"], c["count"]) != (name, first, n)
+                or n > capacity or c["backend"] not in ("compound", "split")
+                or (c["backend"] == "compound" and c["actions"])
+                or (split.check(c["actions"], n) if c["backend"] == "split" else 0) != p["early"]):
+            raise ValueError("stale or invalid cold chunk")
+
+
+def compile_rows(tasks,states,extra,seconds,bind=True):
     chunks,summary = [],[]
     for name,first,w in tasks:
         actions,audit = split.select(w,split_capable=True,cart_states=states,extra_post=extra,
@@ -131,7 +149,10 @@ def compile_rows(tasks,states,extra,seconds):
         chunks.append(dict(id=name,first=first,count=len(w.requests),
                            backend=selected["backend"],actions=actions))
         summary.append(dict(id=name,first=first,control=audit["rows"][0]["wall"],
-                            selected=selected["wall"],early=selected["posts"],status=audit["status"]))
+                            selected=selected["wall"],early=selected["posts"],status=audit["status"],
+                            recovered_ticks=audit["recovered_ticks"]))
+        if bind and extra == 0 and len(w.requests) <= states:
+            summary[-1]["binding"] = _binding(w)
     return chunks,summary
 
 
@@ -140,7 +161,7 @@ def run(timed,old,folder,score,limit=8):
     cloudpickle.register_pickle_by_value(split)
     cloudpickle.register_pickle_by_value(sys.modules[__name__])
     for suffix,states in (("",limit),("_compound",1)):
-        chunks,summary = remote(compile_rows,work,states,0,.1)
+        chunks,summary = remote(compile_rows,work,states,0,.1,False)
         save(folder/("whole_split"+suffix+".json"),dict(base,chunks=chunks))
         save(folder/("split_prices"+suffix+".json"),summary)
         print(states,len(chunks),sum(x["count"] for x in chunks),

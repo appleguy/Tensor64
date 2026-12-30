@@ -172,7 +172,7 @@ def _regions(rows):
 
 def _joint_rows(jobs, states, extra, seconds, capacity, fanout):
     """One template per layer. Never join different live slot owners."""
-    chunks, costs = compile_rows(jobs,states,extra,seconds)
+    chunks, costs = compile_rows(jobs,states,extra,seconds,False)
     selected, trials = [], []
     records = zip(jobs,chunks,costs,strict=True)
     for layer, rows in groupby(records, key=lambda row:row[0][0]):
@@ -193,10 +193,7 @@ def _joint_rows(jobs, states, extra, seconds, capacity, fanout):
             original = [dict(c,id=layer,first=c["first"]+offset) for c in result.pop("chunks")]
             runs = result.pop("runs")
             if original != list(base) or result["verified_chunks"] != sum(p["selected"] for p in prices):
-                selected.extend(dict(c) for c in base)
-                trials.append(dict(layer=layer,region=name,status="different incumbent",
-                                   savings=0,extra=0,slots=None))
-                continue
+                raise ValueError("expert incumbent failed same-input replay")
             if runs:
                 if result["abi"] != "split-run-1" or result["savings"] <= 0:
                     raise ValueError("invalid one-landing advance")
@@ -230,7 +227,8 @@ def extend(dense, prepared, states, extra, seconds, *, joint_states=0, fanout=No
         chunks,summary,selected,trials = remote(_joint_rows,jobs,states,extra,seconds,
                                                 joint_states,fanout)
     else:
-        chunks,summary = remote(compile_rows,jobs,states,extra,seconds)
+        chunks,summary = remote(compile_rows,jobs,states,extra,seconds,False)
+        trials = []
     experts = {i:[] for i in quota}
     for row,s,(i,first,w) in zip(chunks,summary,jobs,strict=True):
         n = len(w.requests)
@@ -242,7 +240,7 @@ def extend(dense, prepared, states, extra, seconds, *, joint_states=0, fanout=No
         experts[i].append(row)
     audit = dict(early_expert_sd_templates=sum(s["early"] for s in summary),
                  early_expert_sd_capacity=sum(s["early"]*quota[s["id"]] for s in summary),
-                 expert_split_unknown=sum(s["status"]=="UNKNOWN" for s in summary),
+                 **split.split_counts(summary, trials, prefix="expert_split_"),
                  modeled_expert_saving_at_capacity=sum((s["control"]-s["selected"])*quota[s["id"]]
                                                         for s in summary))
     if joint_states:
@@ -264,7 +262,6 @@ def extend(dense, prepared, states, extra, seconds, *, joint_states=0, fanout=No
             audit["early_expert_sd_templates"] += trial["extra"]
             audit["early_expert_sd_capacity"] += trial["extra"]*quota_count
             audit["modeled_expert_saving_at_capacity"] += trial["savings"]*quota_count
-            audit["expert_split_unknown"] += int(trial["status"]=="UNKNOWN")
     return dict(dense,experts=[dict(layer=i,chunks=rows) for i,rows in experts.items()]),audit
 
 

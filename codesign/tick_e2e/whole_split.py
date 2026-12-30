@@ -86,7 +86,32 @@ def select(wave, *, split_capable, cart_states, extra_post, seconds):
                          backend="split" if split else "compound",posts=early))
         plans.append(actions if split else [])
     audit = joint_horizon.select_rows(rows,{"wall":1},seconds)
+    # Every legal row already passed Tick replay and the action checker.
+    # The selector's fallback index is not evidence of a better schedule.
+    picked = audit["index"]
+    if audit["status"] in ("UNKNOWN", "FEASIBLE"):
+        audit["index"] = min(range(len(rows)), key=lambda i: rows[i]["wall"])
+    audit["solver_index"] = picked
+    audit["recovered_ticks"] = rows[picked]["wall"] - rows[audit["index"]]["wall"]
     return plans[audit["index"]],audit
+
+
+def split_counts(chunks, trials, *, prefix="split_"):
+    """Per-template ticks. The complete chunk table has zero residual gap.
+
+    Joint bounds cover distinct regions, once each, before fanout scaling.
+    A bound is not an observed saving or evidence that another solution exists.
+    """
+    rows = [*chunks, *trials]
+    out = {}
+    for status in ("UNKNOWN", "FEASIBLE"):
+        key = prefix + status.lower()
+        out[key] = sum(r["status"] == status for r in rows)
+        out[key+"_recovered_ticks"] = sum(r["recovered_ticks"] for r in chunks
+                                           if r["status"] == status)
+        out[key+"_gap_bound"] = sum(r["ticks"] - r["lower_bound"] for r in trials
+                                    if r["status"] == status)
+    return out
 
 
 from . import token_boundaries, token_cpsat as cp
@@ -294,7 +319,11 @@ def joint(tasks, *, cart_states=32, links=(), second=None, seconds=1, user_price
     # executable chunk stream remains the fallback, on the primary landing.
     raw = token.verify(token.witness)
     token = eager(token)
+    baseline = token.verify(token.witness)
     s = cp.solve(token, switches, seconds=seconds)
+    if (s.status not in ("UNKNOWN", "FEASIBLE", "OPTIMAL") or
+            s.baseline != baseline or not 0 <= s.lower_bound <= baseline):
+        raise ValueError("inconsistent cold incumbent or bound")
     result = dict(status=s.status, chunks=chunks, runs=[], abi="tick-split-v1",
                   control=s.baseline, verified_chunks=raw, ticks=s.baseline,
                   lower_bound=s.lower_bound, savings=0,
@@ -324,11 +353,13 @@ def joint(tasks, *, cart_states=32, links=(), second=None, seconds=1, user_price
             ticks = control if chosen is token else replay(chosen, values)
             yield dict(control=control, ticks=ticks, savings=control-ticks)
 
-    if s.ticks >= s.baseline:
+    if s.status == "UNKNOWN" or s.ticks >= baseline:
         if user_prices is not None:
             result["replays"] = list(compare_users(token))
         return result
-    deps, _ = cp._edges(token.model.graph, switches)
+    deps, initial = cp._edges(token.model.graph, switches)
+    if s.choices.keys() != initial.keys() or any(type(x) is not bool for x in s.choices.values()):
+        raise ValueError("unexpected cold switches")
     graph = cp._project(token.model.graph, deps, switches, s.choices)
     selected = eager(replace(token, model=replace(token.model, graph=graph)))
     ticks = selected.verify(selected.witness)

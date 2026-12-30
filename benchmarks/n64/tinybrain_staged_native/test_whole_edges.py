@@ -123,9 +123,11 @@ def verify(timed,old,folder,score,queue_folder,nm):
                                        (True,0,1,.1),(True,0,8,0)):
         a,report = adapter.split.select(w,split_capable=enable,cart_states=states,
                                         extra_post=cost,seconds=seconds)
-        assert not a and report["index"]==0
         if seconds==0:
-            assert report["status"]=="UNKNOWN"
+            assert report["status"]=="UNKNOWN" and a
+            assert report["recovered_ticks"] == report["rows"][0]["wall"]-report["rows"][1]["wall"] > 0
+        else:
+            assert not a and report["index"]==0
     print(len(work),"dense chunks",volume,"bytes")
     harness(streams,root,folder,expected)
     policy = base.load(queue_folder/"policy.json")

@@ -223,6 +223,7 @@ def _prefill_attention(work, chunks, costs, capacity, local_kv, seconds):
     from codesign.tick_e2e import whole_split
     if type(capacity) is not int or not 1 <= capacity <= 32:
         raise ValueError("attention cursor capacity outside the linked guest ABI")
+    whole_split_v6.check_chunks(work, chunks, costs, capacity)
     runs, trials = [], []
     def layer(item):
         band = item[0][2].requests[0].band
@@ -243,10 +244,7 @@ def _prefill_attention(work, chunks, costs, capacity, local_kv, seconds):
         selected = joint.pop("runs")
         prior = sum(c["early"] for c in price)
         if baseline != list(incumbent) or joint["verified_chunks"] != sum(c["selected"] for c in price):
-            # A control can choose compound under a short optimization budget.
-            # Don't claim a saving against a schedule we did not generate.
-            trials.append(dict(layer=index, status="different incumbent", savings=0, extra=0))
-            continue
+            raise ValueError("attention incumbent failed same-input replay")
         if selected:
             if joint["abi"] != "split-run-1" or joint["savings"] <= 0:
                 raise ValueError("unsupported or non-improving joint attention selection")
@@ -347,7 +345,8 @@ def produce(*, inputs, link, timed, lane, score, out, options):
         raise ValueError('active_demand must be a boolean')
     tile_length = cut or (min(position, whole_split_v6.tile_capacity()) if active_demand else position)
     header,work = whole_split_v6.tasks(timed,lane,out,score,limit,prompt_length=tile_length,inputs=inputs)
-    chunks,cost = remote(whole_split_v6.compile_rows,work,states,extra,seconds)
+    joint_states = opts.get("prefill_attention_states", 0)
+    chunks,cost = remote(whole_split_v6.compile_rows,work,states,extra,seconds,bool(joint_states))
     schedule = dict(header,chunks=chunks)
     if active_demand:
         # Keep every canonical packet and its fallback chunks. Only combine
@@ -356,7 +355,6 @@ def produce(*, inputs, link, timed, lane, score, out, options):
         if cut is not None:
             schedule.update(first_tile_rows=cut, prompt_rows=position)
     trials = []
-    joint_states = opts.get("prefill_attention_states", 0)
     joint_seconds = opts.get("prefill_seconds", seconds)
     if joint_states:
         if extra or states < limit or joint_states < limit:
@@ -379,7 +377,8 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     if type(enabled)!=bool:
         raise ValueError("expert_split must be a boolean")
     expert = dict(early_expert_sd_templates=0,early_expert_sd_capacity=0,
-                  expert_split_unknown=0,modeled_expert_saving_at_capacity=0)
+                  modeled_expert_saving_at_capacity=0,
+                  **whole_split_v6.split.split_counts([], [], prefix="expert_split_"))
     if enabled:
         jobs = whole_expert_v6.tasks(out,doc,base["result"]["phases"][1],clocks,limit,
                                      prompt_length=tile_length)
@@ -399,7 +398,7 @@ def produce(*, inputs, link, timed, lane, score, out, options):
                    modeled_ticks=chosen["wall"]/policy["scale"]-saving,
                    early_sd=sum(x["early"] for x in cost)+sum(x["extra"] for x in trials),
                    prefill_attention=trials,split_states=states,
-                   split_unknown=sum(x["status"]=="UNKNOWN" for x in cost),
+                   **whole_split_v6.split.split_counts(cost, trials),
                    relink=tuple(layout[1])!=nm["hp_second"],position=position)
     if cut is not None:
         details['first_tile_rows'] = cut

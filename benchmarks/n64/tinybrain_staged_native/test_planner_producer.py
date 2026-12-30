@@ -26,7 +26,9 @@ def run(timed, lane, score, link, program, out, variant):
     if variant=="limited":
         assert not audit["early_sd"] and audit["candidate"]=="32768/0/1"
     if variant=="timeout":
-        assert audit["status"]=="UNKNOWN" and not audit["early_sd"]
+        assert audit["status"]=="UNKNOWN" and audit["split_unknown"] > 0
+        assert audit["split_unknown_recovered_ticks"] > 0 and audit["early_sd"] > 0
+        assert audit["split_feasible"] == audit["split_unknown_gap_bound"] == 0
     save(out/"search.json",audit)
     print(json.dumps(audit,sort_keys=True))
 
