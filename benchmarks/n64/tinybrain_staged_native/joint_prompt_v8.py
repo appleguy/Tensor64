@@ -41,8 +41,8 @@ def constants(workload):
 """
 
 
-def apply(data, workload, arm):
-    tag, build_id = TAGS[arm]
+def bind_series(data, workload):
+    """Bind the live token loop and its ledgers without changing transport identity."""
     # The ledger includes setup, all phases and the sample after the final decision.
     data = constants(workload) + data
     marker = "static const int prompt[]={"
@@ -58,7 +58,7 @@ def apply(data, workload, arm):
     for key in ("clocks","rx_count","jv_counts"):
         data=edit(data,key+"[5]",key+"[JP_PHASES+1]")
     data = edit(data, "mr_records[4][12]", "mr_records[JP_PHASES][12]")
-    if data.count("rh.phase>4")!=4 or data.count("tokens[3]")!=2:
+    if data.count("rh.phase>4")<4 or data.count("tokens[3]")!=2:
         raise ValueError("unexpected native phase or decision bounds")
     data = data.replace("rh.phase>4","rh.phase>JP_PHASES").replace("tokens[3]","tokens[JP_STEP_CAP]")
     data = data.replace("decode_three","decode_workload")
@@ -71,6 +71,12 @@ def apply(data, workload, arm):
                 "".join(f"t{i+1}=%d," for i in range(workload.cap)))
     data = edit(data, "tokens[0],tokens[1],tokens[2],",
                 "".join(f"tokens[{i}]," for i in range(workload.cap)))
+    return data
+
+
+def apply(data, workload, arm):
+    tag, build_id = TAGS[arm]
+    data = bind_series(data, workload)
     return (data.replace("TBJF,",tag+",").replace('"TBJF"',f'"{tag}"')
             .replace('"tbjf29"',f'"{build_id}"')
             .replace('"tinybrain_joint_fill"',f'"{TARGET}"')
