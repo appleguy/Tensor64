@@ -10,19 +10,30 @@ def marker(value):
     return Quantity(value, "cp0_tick", "model", "ordinal host test service")
 
 
-def read_workload(identity, operation, *, extent=None):
+def read_workload(identity, operation, *, extent=None, score_count=0):
     """Synchronous read slice with a host consumer at the API boundary."""
     source, use = gd.ValueRef("known"), gd.ValueRef("use")
     calls = (
         gd.Call("known", "catalog_known", operation, role="initializer", attributes=extent or {}),
         gd.Call("use", "host_read", operation, (gd.InputUse(source, ("bytes",)),)),
     )
-    description = gd.GraphDescription(identity, "n1-host-read", calls,
-                                      (gd.ValueSpec(source), gd.ValueSpec(use)), (),
-                                      (gd.Endpoint("payload", use),))
-    execution = md.CallExecution(Event("use", "host_read", (), ("cpu",),
-                                      identity, "use"), marker(1))
-    return md.bind_graph(description, identity, executions={"use": execution})
+    values = (gd.ValueSpec(source), gd.ValueSpec(use))
+    output = gd.Endpoint("payload", use)
+    executions = {"use": md.CallExecution(
+        Event("use", "host_read", (), ("cpu",), identity, "use"), marker(1))}
+    if type(score_count) is not int or score_count < 0:
+        raise ValueError("invalid N1 FP32 score count")
+    if score_count:
+        scores = gd.ValueRef("logits.publish")
+        calls += (gd.Call(scores.call, "head_logits", operation,
+                          (gd.InputUse(use, ("head_bytes",)),)),)
+        values += (gd.ValueSpec(scores, shape=(score_count,), dtype="float32"),)
+        output = gd.Endpoint("logits", scores)
+        executions[scores.call] = md.CallExecution(
+            Event(scores.call, "head_logits", (), ("cpu",), identity, scores.call,
+                  number_format="f32"), marker(1))
+    description = gd.GraphDescription(identity, "n1-host-read", calls, values, (), (output,))
+    return md.bind_graph(description, identity, executions=executions)
 
 
 def observed(identity, trace, read_calls, routes, layers):

@@ -80,10 +80,10 @@ def demands(lines, catalog, token_count):
     return reads, rows, routes
 
 
-def plan_read(model, key, op, source, size, landing, solve):
+def plan_read(model, key, op, source, size, landing, solve, *, score_count=0):
     known, use = "known", "use"
     identity = f"n1.{key}"
-    call = read_workload(identity, op)
+    call = read_workload(identity, op, score_count=score_count)
     packets, carry, services = [], [], {}
     for i, (start, length) in enumerate(pi_cuts(source, size, 131072)):
         fragment = f"cut{i}"

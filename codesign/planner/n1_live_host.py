@@ -1,12 +1,13 @@
 """Build reusable host transfer templates before accepting any N1 tokens."""
 import argparse
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
 from codesign.planner import n1_full_host as host, timing
-from codesign.tick_e2e import joint_guest as jg, placement, shape_placement, window_pack
+from codesign.tick_e2e import joint_guest as jg, placement, shape_placement, whole_token, window_pack
 from codesign.tick_e2e.event_ir import Event, Graph
 
 HERE = Path(__file__).resolve().parent
@@ -58,8 +59,49 @@ def check_placement(geometry, window, addresses):
                      {name: base - GUARD - window[0] for name, base in addresses.items()})
 
 
+def head_templates(catalog, model, landing, logits):
+    """Solve the native host's W8 reads and publish logits after the last dot.
+
+    n1_w8_go collects dots and scales in order. Only after it returns can
+    n1_w8_get publish the FP32 vector for argmax and the host readback.
+    Live cart callbacks relocate the resulting actions by fragment count.
+    """
+    start, end = logits
+    count, remainder = divmod(end - start, 4)
+    if count <= 0 or remainder or start % 4:
+        raise ValueError("invalid N1 logit buffer extent")
+    heads = sorted((k for k in catalog.cart if k.startswith("head.")),
+                   key=lambda k: int(k.split(".")[1]))
+    if not heads or heads != [f"head.{i}" for i in range(len(heads))]:
+        raise ValueError("incomplete N1 head catalog")
+    writer, reader = "logits.publish", "logits.readback"
+    streams, profiles = [], {}
+
+    def solve(wave):
+        plan, actions = host.solve_wave(wave)
+        if name == heads[-1]:
+            binding = {**plan.bindings.get(writer, {}), "fixed_result": (start, end, reader),
+                       "result_source": plan.transfers[-1].id}
+            plan = replace(plan, bindings={**plan.bindings, writer: binding})
+        streams.append((name, plan, None))
+        return plan, actions
+
+    for name in heads:
+        source, size = catalog.cart[name]
+        actions, transfers = host.plan_read(
+            model, name, name, source, size, landing, solve,
+            score_count=count if name == heads[-1] else 0)
+        expected = [(at, landing[0] + at-source, length)
+                    for at, length in host.pi_cuts(source, size, PI_PAGE)]
+        if (transfers != expected or
+                actions != profiles.setdefault(len(expected), actions)):
+            raise ValueError("N1 head cannot use the live relocation template")
+    whole_token.join(streams, after={heads[-1]: ((reader, None),)})
+    return profiles
+
+
 def tables(catalog, row_count, geometry, window, retained_slots=0):
-    """One graph compilation per transport geometry, independent of routing."""
+    """Compile the fixed head sequence and reusable transport geometries before routing."""
     if type(retained_slots) is not int or not 0 <= retained_slots <= len(host.shape.LAYERS)*host.shape.TOPK:
         raise ValueError("invalid retained expert slot count")
     model, grant, values, _ = host.pass_n1.inputs(catalog, max(1,retained_slots) + 2)
@@ -131,11 +173,17 @@ def tables(catalog, row_count, geometry, window, retained_slots=0):
         if not 2 < capacity <= PI_PAGE:
             raise ValueError("cart template supports one or two page fragments")
         entries, hits = [], []
+        profiles = (head_templates(catalog, model, (base, base+capacity),
+                                   (placed["logits"], placed["logits"]+geometry["logits"][0]))
+                    if kind == "other" else {})
         for count, source in enumerate((0, PI_PAGE-2), 1):
-            actions, transfers = host.plan_read(model, f"live.{kind}.{count}", kind, source,
-                                                capacity, (base, base+capacity), host.solve_wave)
-            if len(transfers) != count or transfers[0][1] != base:
-                raise ValueError("shared planner returned a different relocation geometry")
+            actions = profiles.get(count)
+            if actions is None:
+                actions, transfers = host.plan_read(
+                    model, f"live.{kind}.{count}", kind, source,
+                    capacity, (base, base+capacity), host.solve_wave)
+                if len(transfers) != count or transfers[0][1] != base:
+                    raise ValueError("shared planner returned a different relocation geometry")
             name = f"live_{kind}_{count}"
             text.append(jg.array(name, actions))
             entries.append(f"{{{base},{capacity},{name},sizeof({name})/sizeof(*{name})}}")
