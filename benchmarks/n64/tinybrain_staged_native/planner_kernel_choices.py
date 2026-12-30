@@ -179,6 +179,15 @@ def _prep(opts, split, cold, waves, program, description, linked, whole, router_
     return result, result["reason"]
 
 
+def _router_landing(scout, position, memory, grant):
+    """Only the alias can move at relink. Never relocate the arena or grant."""
+    if not grant or memory.count != 2 or not {"jp_landing_arena","hp_second"} <= scout.keys():
+        return None
+    if scout["jp_landing_arena"] != position.arena:
+        raise ValueError("router precision arena differs from sized link")
+    return position.landing
+
+
 def bind_kernel_choices(*, files, options, link, out, audit, dense_capture=None):
     """Run after placement/credit and matrix overrides. Only write derived inputs."""
     from joint_queue_v8 import envelope
@@ -222,9 +231,11 @@ def bind_kernel_choices(*, files, options, link, out, audit, dense_capture=None)
         if policy not in ("cpu", "selected"):
             raise ValueError("unknown router policy")
         grant = opts.get("router_grant") if policy=="selected" else None
-        result = select_router(whole,split,symbols(linked),grant=tuple(grant) if grant else None,
+        scout = symbols(linked)
+        result = select_router(whole,split,scout,grant=tuple(grant) if grant else None,
                                layout=router.LAYOUT,memory=memory,cold=cold,workload=workload,
-                               prices=_read(opts["router_prices"]),certified=True,waves=waves)
+                               prices=_read(opts["router_prices"]),certified=True,waves=waves,
+                               planned_landing=_router_landing(scout, position, memory, grant))
         masks = [row["mask"] for row in result["tiles"]]
         r_info = dict(prices=result["prices"],decode=result["decode"],
                       tiles=[dict(layers=t["layers"],reason=t["workspace"]["reason"])

@@ -159,6 +159,48 @@ class DenseIncumbent(unittest.TestCase):
         self.assertIn("no relative",self.run_table(0)["reason"])
 
 
+class RouterLanding(unittest.TestCase):
+    nm = ("800a3000 00010840 b jp_landing_arena\n"
+          "800a33c0 00010000 B hp_second\n"
+          "80323f80 00019a00 b buffer\n")
+    grant = (0x800cafc0,0x800d81c0)
+
+    def setUp(self):
+        self.scout = pc.symbols(self.nm)
+        self.position = SimpleNamespace(arena=self.scout["jp_landing_arena"],
+                                        landing=(0x800a3700,0x800b3700))
+        self.memory = SimpleNamespace(count=2)
+
+    def test_only_move_prelink_alias(self):
+        from router_choice_v6 import _planned_symbols
+        from joint_precision_v8 import verify_link
+        landing = pc._router_landing(self.scout, self.position, self.memory, self.grant)
+        self.assertEqual(_planned_symbols(self.scout,landing)["hp_second"],self.position.landing)
+        self.assertEqual(self.scout,pc.symbols(self.nm))
+        with self.assertRaisesRegex(ValueError,"differs"):
+            verify_link(self.nm,self.position)
+        verify_link(self.nm.replace("800a33c0","800a3700"),self.position)
+
+    def test_no_grant_missing_symbol_or_single_landing(self):
+        for symbol in self.scout:
+            if symbol != "buffer":
+                incomplete = {k:v for k,v in self.scout.items() if k!=symbol}
+                self.assertIsNone(pc._router_landing(incomplete,self.position,self.memory,self.grant))
+        self.assertIsNone(pc._router_landing(self.scout,self.position,self.memory,None))
+        self.memory.count = 1
+        self.assertIsNone(pc._router_landing(self.scout,self.position,self.memory,self.grant))
+
+    def test_moved_arena_and_out_of_range_landing(self):
+        from router_choice_v6 import _planned_symbols
+        self.position.landing = (0x800a3880,0x800b3880)
+        with self.assertRaisesRegex(ValueError,"outside"):
+            _planned_symbols(self.scout,pc._router_landing(
+                self.scout,self.position,self.memory,self.grant))
+        self.position.arena = (0x800a3800,0x800b4040)
+        with self.assertRaisesRegex(ValueError,"arena"):
+            pc._router_landing(self.scout,self.position,self.memory,self.grant)
+
+
 class KernelBinding(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
