@@ -1,11 +1,12 @@
 """Bind a BSS portfolio to existing ordinary SDK results for checked reuse."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 from pathlib import Path
 import subprocess
 
 from bss_portfolio import Observation, Offer, select
 from plan_measurements import _identity
+from whole_run_link import data_slot, verify_data_slot
 
 
 @dataclass(frozen=True)
@@ -75,3 +76,48 @@ def bind(slot, rows, *, workload, bundle, action, section_slot=None,
     choice = result["selected"]
     result["destination"] = identities[choice["offset"]] if choice else None
     return result
+
+
+def propose(slot, contacts, *, reference_address, slot_contacts, replay):
+    """Compare legal pre-link offsets on one bound, partially observed tape.
+
+    The caller supplies an exclusively available linker row and names the
+    contact indices owned by this object. Replay measures contact sensitivity.
+    Build the selected slot through the ordinary SDK and verify the final link.
+    """
+    from codesign.tick_e2e.linked_contacts import choose_linked_prefix
+
+    data_slot(slot)
+    contacts, owned = tuple(contacts), frozenset(slot_contacts)
+    size = slot["capacity"]
+    if not owned or any(type(i) is not int or not 0 <= i < len(contacts) for i in owned):
+        raise ValueError("missing or invalid slot contact indices")
+    start = slot["row_base"]
+    stop = start+2048
+    for i, row in enumerate(contacts):
+        end = row.address + row.size
+        if i in owned:
+            if row.op not in ("R", "W") or not reference_address <= row.address < end <= reference_address+size:
+                raise ValueError("slot contact escapes its reference allocation")
+        elif row.size:
+            if row.address < reference_address+size and reference_address < end:
+                raise ValueError("unbound access intersects the reference slot")
+            if row.address < stop and start < end:
+                raise ValueError("unbound access intersects the reserved row")
+    tapes = []
+    for offset in sorted(slot["legal_offsets"]):
+        address = slot["row_base"] + offset
+        delta = address-reference_address
+        tapes.append((offset, tuple(replace(a, address=a.address+delta) if i in owned else a
+                                    for i, a in enumerate(contacts))))
+    preferred, costs, status = choose_linked_prefix(replay.precision, tapes, cut=replay.cut, end=replay.end)
+    selected = dict(slot, offset=preferred) if status == "OPTIMAL" else None
+    return dict(selected=selected,
+                sdk_extra_argv=["--data-slot", json.dumps(selected)] if selected else [],
+                costs=costs, status=status, source=replay.source, cut=replay.cut, end=replay.end)
+
+
+def confirm_proposal(proposal, final_nm):
+    """Verify a modeled selection against the newly linked SDK symbol map."""
+    selected = proposal["selected"]
+    return verify_data_slot(final_nm, selected) if selected is not None else None
