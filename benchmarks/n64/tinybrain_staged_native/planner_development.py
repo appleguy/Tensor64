@@ -428,16 +428,20 @@ def finish(root, *, output=None, final_map=None, link=sdk_map, resume=False, reu
 
 def unpriced(workload, root, *, output=None, final_map=None):
     from planner_unpriced import produce
+    from planner_workload_binding import calibration_probe
     workload = workload.resolve()
-    seed = produce(workload, root / "seed")
+    probe = calibration_probe(workload)
+    probe_args = {"probe": probe} if probe is not None else {}
+    transition_env = {"T64_OBSERVE_TRANSITION": "1"} if probe is not None else {}
+    seed = produce(workload, root / "seed", **probe_args)
     scout = root / "link.nm"
-    run_driver("--bundle", seed, "--scout", scout, structural=True)
-    bundle = produce(workload, root / "solve", link=scout)
+    run_driver("--bundle", seed, "--scout", scout, structural=True, **transition_env)
+    bundle = produce(workload, root / "solve", link=scout, **probe_args)
     final = final_map.resolve() if final_map else root / "final.nm"
     args = ["--bundle", bundle, "--final-map", final]
     if output:
         args += ["--output", output]
-    outcome = run_driver(*args, structural=True)
+    outcome = run_driver(*args, structural=True, **transition_env)
     save(root / "sdk.json", outcome)
     return outcome
 
