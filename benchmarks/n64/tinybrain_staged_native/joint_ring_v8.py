@@ -144,7 +144,7 @@ def rolling_space(placement, *, grants=DEFAULT_GRANTS, reservations=()):
 
 
 def lower_pages(controller, placement, rolling_pages=None, *, grants=DEFAULT_GRANTS, reservations=()):
-    """Bind four guarded PI pages within the caller's windows and outside reservations.
+    """Bind four or eight guarded PI pages within the caller's windows.
 
     Grants include the guards. Reservations further restrict rolling placement.
     Native scratch may reuse an entire guarded page after a drained prefix.
@@ -155,9 +155,9 @@ def lower_pages(controller, placement, rolling_pages=None, *, grants=DEFAULT_GRA
             hi-lo != 0x7008 for lo, hi in stock):
         raise ValueError("unexpected rolling controller geometry")
     pages = standard if rolling_pages is None else rolling_pages
-    if (not isinstance(pages, (list, tuple)) or len(pages) != 4 or
+    if (not isinstance(pages, (list, tuple)) or len(pages) not in (4, 8) or
             any(type(p) is not int or p % 2048 for p in pages)):
-        raise ValueError("expected four 2048-byte aligned rolling PI addresses")
+        raise ValueError("expected four or eight 2048-byte aligned rolling PI addresses")
     allowed, excluded = rolling_space(placement, grants=grants, reservations=reservations)
     intervals = [(p-4, p+0x7004) for p in pages]
     overlay = []
@@ -187,19 +187,22 @@ def lower_pages(controller, placement, rolling_pages=None, *, grants=DEFAULT_GRA
     # whereas the page ID is local to the selected expert action stream.
     table = ", ".join(f"0x{p:08x}u" for p in pages)
     mask = sum(1 << i for i in overlay)
+    count = len(pages)
+    if count == 8:
+        controller = "#define V8R_CREDITS 8u\n" + controller
     controller = edit(controller,
         "static inline uint32_t v8c_roll_source(unsigned page) { return V8R_BASE+page*V8R_STEP; }",
         f"""#if !defined(V8C_ROLL_PREFETCH) || !defined(V8C_ROLL_SESSION)
 #error "explicit page bindings need action-driven rolling sessions"
 #endif
 _Static_assert(V8C_CART==0x12000200u && V8R_SIZE==0x7000u, "rolling geometry");
-static const volatile uint32_t v8r_sources[4]={{{table}}};
+static const volatile uint32_t v8r_sources[{count}]={{{table}}};
 static const volatile uint32_t v8r_overlay=0x{mask:x}u;
 static inline uint32_t v8c_roll_source(unsigned page) {{ return v8r_sources[page]; }}
 static inline bool v8r_reserved(uint32_t source, uint32_t bytes)
 {{
     if (source<0x12020000u && source+bytes>0x12000000u) return true;
-{skip}    for (unsigned i=0;i<4;i++) {{
+{skip}    for (unsigned i=0;i<{count};i++) {{
         uint32_t p=v8c_roll_source(i);
         if (source<p+V8R_SIZE+4u && source+bytes>p-4u) return true;
     }}
@@ -207,7 +210,7 @@ static inline bool v8r_reserved(uint32_t source, uint32_t bytes)
 }}""")
     controller = edit(controller, "the first two drained pages", "the selected drained pages")
     controller = edit(controller, "for (unsigned page=0;page<2;page++) {",
-        """for (unsigned page=0;page<4;page++) {
+        f"""for (unsigned page=0;page<{count};page++) {{
         if (!(v8r_overlay & (1u<<page))) continue;""")
     controller = edit(controller, "if (p->key!=key || p->lba!=lba || p->sectors!=sectors",
         """if (p->key!=key || p->lba!=lba || p->sectors!=sectors ||
@@ -233,14 +236,15 @@ def apply(unit,data,arm,tables,controller):
     data=edit(data,anchor,"#define JG_ROLLING_SD 1\n"+anchor)
     anchor="JV_XDOWN };" if "JV_XDOWN };" in data else "JV_ATTN };"
     data=edit(data,anchor,anchor[:-3]+", JV_RING };")
-    data=edit(data,"    struct jg_cart cart[1];","    struct jg_cart cart[4];")
+    credits = 8 if "#define V8R_CREDITS 8u" in controller else 4
+    data=edit(data,"    struct jg_cart cart[1];",f"    struct jg_cart cart[{credits}];")
     data=edit(data,"    jg_init(&jv.cursor,requests,jv.cart,1,jv.ram,rams);",
-        """    if (kind==JV_RING)
-        for (unsigned i=1;i<4;i++) jv.cart[i]=(struct jg_cart){0};
-    jg_init(&jv.cursor,requests,jv.cart,kind==JV_RING ? 4 : 1,jv.ram,rams);""")
+        f"""    if (kind==JV_RING)
+        for (unsigned i=1;i<{credits};i++) jv.cart[i]=(struct jg_cart){{0}};
+    jg_init(&jv.cursor,requests,jv.cart,kind==JV_RING ? {credits} : 1,jv.ram,rams);""")
     inc=(HERE/"joint_ring_v8.inc").read_text()
     anchor="static bool jv_bind("
-    data=edit(data,anchor,"#define JVR_CREDIT 4u\n"+tables+inc+"\n"+anchor)
+    data=edit(data,anchor,f"#define JVR_CREDIT {credits}u\n"+tables+inc+"\n"+anchor)
     anchor="    unsigned lba=0,sectors=0,source=0;"
     data=edit(data,anchor,"    if (jv.kind==JV_RING) return jvr_step(a);\n"+anchor)
     data=edit(data,"    if (jv.kind || v8c_hp_pending() || v8c_ahead_pending()) v8c_retain(&controller,232);",

@@ -27,6 +27,41 @@ def policy(end=0x107c0004):
 
 
 class TestPages(unittest.TestCase):
+    def test_shared_extension_keeps_ids_and_excludes_both_placements(self):
+        import json
+        from cart_pages_v6 import bounds, extend_pages
+        domain = json.loads((HERE/"development/v6/tinybrain-search.json").read_text())["rolling_domain"]
+        extra = (0x107c8800, 0x107d0800, 0x107d8800, 0x107e0800)
+        # The first candidate is also the first incumbent. It cannot supply
+        # another credit even when both placements have space for it.
+        deployed = (FOUR[1], FOUR[2], FOUR[0], FOUR[3])
+        options = (deployed[0], *extra)
+        plans = (policy(), policy(0x107a5004))
+        pages = extend_pages(plans,domain,deployed,options)
+        self.assertEqual(pages,deployed+extra)
+        code, intervals, ring = lower_pages(HEADER,plans[0],pages,**bounds(domain))
+        self.assertEqual(intervals,guarded(pages))
+        self.assertEqual(ring,(0x1fff0800,0x1fff0c00))
+        self.assertTrue(code.startswith("#define V8R_CREDITS 8u\n"))
+        self.assertIn("v8r_sources[8]",code)
+        self.assertIn("v8r_overlay=0x4u",code)
+        self.assertIn("page<8;page++",code)
+        self.assertIn("i<8;i++",code)
+        normal = lower_pages(HEADER,plans[0],deployed,**bounds(domain))[0]
+        self.assertNotIn("#define V8R_CREDITS 8u",normal)
+        for bad in (pages[:-1], pages[:-1]+pages[:1], pages[:4]+pages[:4]):
+            with self.assertRaises(ValueError):
+                lower_pages(HEADER,plans[0],bad,**bounds(domain))
+        end = extra[-1]+0x7004
+        for plan in plans:
+            plan.slots.append(SimpleNamespace(allocation=(end-1,end)))
+            with self.assertRaisesRegex(ValueError,"four extra"):
+                extend_pages(plans,domain,deployed,options)
+            plan.slots.pop()
+        domain["reservations"].append((extra[0]-4,extra[0]))
+        with self.assertRaisesRegex(ValueError,"four extra"):
+            extend_pages(plans,domain,deployed,options)
+
     def test_solver_and_scout_can_lose_every_standard_page(self):
         import json
         from cart_pages_v6 import bounds, candidates, page_spans, place_requests

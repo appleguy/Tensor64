@@ -2,17 +2,44 @@
 from copy import deepcopy
 from dataclasses import replace
 from itertools import combinations
+import os
+from pathlib import Path
 from types import SimpleNamespace
-from unittest import TestCase
+from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
 from codesign.tick_e2e import joint_ring, whole_policy
 from ring_pi_v8 import check
 from test_ring_pi import fixture
-from whole_queue_v6 import compile_credit
+from whole_queue_v6 import compile_credit, credit_patches
 
 
 class RollingMaskTest(TestCase):
+    @skipUnless(os.getenv("T64_Q4_PAIR"), "optional linked Q4W and split bundles")
+    def test_matched_credit_actions(self):
+        root = Path(os.environ["T64_Q4_PAIR"]).resolve()
+        patches = credit_patches(Path(__file__).parent/"development/v6/tinybrain-search.json",
+                                  root/"q4w-bind-20261230/auto-bound/bundle.json",
+                                  root/"retention-20261230/linked-guest/bundle.json",
+                                  range(0x107c0800,0x107e0801,0x8000))
+        four,eight = patches["four"],patches["eight"]
+        self.assertEqual(tuple(four["rolling_pages"]),eight["rolling_pages"][:4])
+        self.assertEqual(four["layout"],eight["layout"])
+        self.assertEqual(len(four["groups"]),12)
+        for a,b in zip(four["groups"],eight["groups"],strict=True):
+            self.assertEqual(a["id"],b["id"])
+            self.assertEqual(joint_ring.advanced_ordinals(a["actions"]),
+                             joint_ring.advanced_ordinals(b["actions"]))
+            for group,patch,depth in ((a,four,4),(b,eight,8)):
+                rows = group["actions"]
+                self.assertEqual(check(rows,28,group["id"],2,16,depth),26)
+                suffix = [(i-16,op,page,ram) for i,op,page,ram in rows if i>=16]
+                self.assertEqual(check(suffix,12,group["id"],2,0,depth),11)
+                self.assertEqual([r["cart"] for r in group["requests"]],
+                                 [patch["rolling_pages"][i%depth] for i in range(28)])
+            for x,y in zip(a["requests"],b["requests"],strict=True):
+                self.assertEqual(dict(x,cart=y["cart"]),y)
+
     def test_every_subset_keeps_credit_packets_and_linked_slots(self):
         wave = fixture()
         serial = whole_policy.record(wave, early_mask=())
@@ -64,6 +91,8 @@ class RollingMaskTest(TestCase):
             self.assertEqual(default[key]["actions"], expected["actions"])
             with self.assertRaisesRegex(ValueError, "name a bypass"):
                 compile_credit(inp, (), {}, default, 3, early_masks={"native": ()})
+            with self.assertRaisesRegex(ValueError, "exceeds hardware"):
+                compile_credit(inp, (), {}, default, 8)
 
     def test_shape_without_admitted_misses(self):
         from token_search_v6 import complete_masks

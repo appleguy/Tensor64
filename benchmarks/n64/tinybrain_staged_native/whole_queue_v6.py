@@ -63,7 +63,7 @@ def benchmark(inputs, held):
 
 
 def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto", early_masks=None,
-                   current_windows=None):
+                   current_windows=None, credit_layout=None):
     """Seal bypass templates; explicit masks are keyed by full bypass group ID."""
     from codesign.event_sim.v8_layer_replay import admit_layer
     masks = {} if early_masks is None else dict(early_masks)
@@ -72,6 +72,12 @@ def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto", ear
         raise ValueError("rolling PI mask must name a bypass template and its ordinals")
     if masks and ring_issue != "auto":
         raise ValueError("explicit rolling PI masks conflict with issue controls")
+    if credit_layout is not None:
+        from cart_pages_v6 import page_spans
+        plan, pages, limits = credit_layout
+        if current_windows is not None or depth not in (4, 8) or len(pages) != depth:
+            raise ValueError("credit layout must bind one guarded page per credit")
+        current_windows = page_spans(plan, pages, limits)
     archive = inp.physical["phases"][inp.phase_index]
     updates = {}
     layers = []
@@ -84,21 +90,80 @@ def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto", ear
         source = SimpleNamespace(layers=layers,layout=layout,price=inp.ring_price)
         _,batch = next(iter(v.batches(layers[i][2])))
         wave = price(Replay.rolling(source,i,batch),info["group"],clocks)
-        if depth>wave.ring.depth:
+        expand = credit_layout is not None and depth == 8
+        if depth>wave.ring.depth and not expand:
             raise ValueError("credit exceeds hardware")
         w = replace(wave,ring=replace(wave.ring,managed=True,close=False,depth=depth))
         if current_windows is not None:
             from cart_pages_v6 import bind_wave
-            w = bind_wave(w, current_windows)
+            w = bind_wave(w, current_windows, expand=expand)
         name = f"experts.{i}.bypass"
         row = wp.record(w, ring_issue=ring_issue, early_mask=masks.get(name))
         g = groups[name]
-        for req,ref in zip(row["requests"],g["requests"],strict=True):
+        requests = g["requests"]
+        if credit_layout is not None:
+            requests = [dict(r,cart=pages[j % depth]) for j,r in enumerate(requests)]
+        for req,ref in zip(row["requests"],requests,strict=True):
             if any(req[k]!=ref[k] for k in req if k!="lba"):
                 raise ValueError("queue profile moved a packet")
         updates[name] = dict(actions=row["actions"], ticks=row["ticks"])
+        if credit_layout is not None:
+            updates[name]["requests"] = requests
     for name, update in updates.items():
         groups[name].update(update)
+
+
+def credit_patches(config, base, split, candidates):
+    """Solve matched rolling action patches against two fixed expert placements."""
+    from cart_pages_v6 import bank, bounds, extend_pages, score_pending
+    from codesign.tick_e2e.joint_ring import advanced_ordinals
+    from joint_placement_v8 import load
+
+    def inputs(bundle):
+        return {k:bundle.parent/v for k,v in json.loads(bundle.read_text())["inputs"].items()}
+
+    source, alternate = inputs(base), inputs(split)
+    doc = json.loads(source["model-description"].read_text())
+    if doc != json.loads(alternate["model-description"].read_text()):
+        raise ValueError("different model descriptions")
+    plans = [load(paths["placement"],description=doc) for paths in (source,alternate)]
+    spec = json.loads(config.read_text())
+    domain = spec["rolling_domain"]
+    deployed = json.loads(alternate["whole-schedule"].read_text())
+    if deployed["rolling_domain"] != bounds(domain):
+        raise ValueError("rolling domain differs from deployed placement")
+    original = deployed["rolling_pages"]
+    extended = extend_pages(plans,domain,original,candidates)
+    timed = config.parent/spec["timed"]
+    inp = TokenInputs.deployed(timed,config.parent/spec["lane"],routes=(),description=doc,
+                               binding=config.parent/spec["binding"])
+    clocks = calibrated(timed)[1]
+    whole = json.loads(source["whole-schedule"].read_text())
+    if whole["image"] != deployed["image"]:
+        raise ValueError("different packed images")
+    layout = tuple(map(tuple,whole["layout"]))
+    base_groups = {g["id"]:g for g in whole["groups"] if g["id"].endswith(".bypass")}
+    masks = {key:advanced_ordinals(g["actions"]) for key,g in base_groups.items()}
+    patches = {}
+    for name,pages in (("four",original),("eight",extended)):
+        groups = {key:dict(g) for key,g in base_groups.items()}
+        compile_credit(inp,layout,clocks,groups,len(pages),early_masks=masks,
+                       credit_layout=(plans[0],pages,bounds(domain)))
+        if name == "four" and any(g["actions"] != base_groups[k]["actions"]
+                                  for k,g in groups.items()):
+            raise ValueError("four-credit actions differ from the base schedule")
+        score_pending(groups.values(),pages,bank)
+        # Warm split hits prepost suffix SD during gate work. Down PI must
+        # still wait for activation. The suffix starts with page zero.
+        for g in groups.values():
+            cut = next(i for i,r in enumerate(g["requests"]) if r["role"] == "down")
+            suffix = [[i-cut,op,page,ram] for i,op,page,ram in g["actions"] if i >= cut]
+            if [row[:2] for row in suffix[:len(pages)]] != [[i,"SD_ISSUE"] for i in range(len(pages))]:
+                raise ValueError("split cannot prefetch the selected credit count")
+            score_pending([dict(requests=g["requests"][cut:],actions=suffix)],pages,bank)
+        patches[name] = dict(image=whole["image"],layout=layout,rolling_pages=pages,
+                             rolling_domain=bounds(domain),groups=list(groups.values()))
+    return patches
 
 
 def run(timed, old, folder):
@@ -156,6 +221,19 @@ def run(timed, old, folder):
 
 
 if __name__=="__main__":
-    run(*map(Path,sys.argv[1:]))
+    if sys.argv[1:2] == ["--export-credits"]:
+        import argparse
+        parser = argparse.ArgumentParser(description=credit_patches.__doc__)
+        parser.add_argument("--export-credits",action="store_true")
+        for key in ("config","base","split","out"):
+            parser.add_argument(key,type=Path)
+        parser.add_argument("candidates",nargs="+",type=lambda value:int(value,0))
+        args = parser.parse_args()
+        patches = credit_patches(args.config,args.base,args.split,args.candidates)
+        args.out.mkdir(parents=True,exist_ok=True)
+        for name,patch in patches.items():
+            save(args.out/(name+".json"),patch)
+    else:
+        run(*map(Path,sys.argv[1:]))
 
 # Author · packed-executor · Codex GPT-6 · 01a2c000-8540-7c13-9b39-e5466f817b34 · trial-r79.1

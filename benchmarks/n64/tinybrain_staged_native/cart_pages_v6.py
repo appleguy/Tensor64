@@ -26,11 +26,52 @@ def page_spans(plan, pages, domain=None):
     return windows
 
 
-def bind_wave(w, windows):
+def extend_pages(plans, domain, original, candidates):
+    """Keep four deployed page IDs and solve four extra leases common to all plans.
+
+    Candidates are absolute payload starts, not new grants. Restrict the
+    existing domain to those starts, excluding every resident allocation.
+    """
+    shape = PageShape(**domain["shape"])
+    if (not plans or len(original) != 4 or shape != PageShape(0x7000, 2048, 4, 4)
+            or domain["bank_bytes"] != 1 << 24):
+        raise ValueError("expected four deployed pages and Image C geometry")
+    limits = bounds(domain)
+    free, excluded = rolling_space(plans[0], **limits)
+    held = list(excluded) + [shape.guarded(p) for p in original]
+    for plan in plans[1:]:
+        held.extend(s.allocation for s in plan.slots)
+    for plan in plans:
+        page_spans(plan, original, limits)
+    offered = set()
+    for p in candidates:
+        if type(p) is not int or p % shape.alignment:
+            raise ValueError("unaligned rolling candidate")
+        lo,hi = shape.guarded(p)
+        if any(a <= lo and hi <= b for a,b in free):
+            offered.add((lo,hi))
+    # All candidate slots have the same shape. No actions are priced until
+    # the wider ring exists, so equivalent bank positions use address order.
+    ranked = rank_layouts((), free=offered, excluded=held, shapes=(shape,)*4,
+                          bank_for=bank, bank_bytes=domain["bank_bytes"])
+    if not ranked.layouts:
+        raise ValueError("four extra guarded pages do not fit")
+    pages = tuple(original) + ranked.layouts[0].pages
+    for plan in plans:
+        page_spans(plan, pages, limits)
+    return pages
+
+
+def bind_wave(w, windows, *, expand=False):
     if not w.ring.managed or not w.ring.split_pi:
         raise ValueError("page placement requires managed split PI")
     grant = w.grants["cart"]
-    if tuple(b-a for a,b in grant.windows) != tuple(b-a for a,b in windows):
+    widths = tuple(b-a for a,b in grant.windows)
+    if expand:
+        if len(widths) != 4 or w.ring.depth != 8:
+            raise ValueError("expected a four to eight credit expansion")
+        widths *= 2
+    if widths != tuple(b-a for a,b in windows):
         raise ValueError("rolling page geometry changed")
     # Only these disjoint windows are granted. The aperture is an outer
     # address bound, not a grant of the gap between the two banks.
