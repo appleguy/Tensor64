@@ -11,6 +11,7 @@ from pathlib import Path
 
 import cloudpickle
 import decision_export as de
+from decision_evidence import elapsed_cost
 from decision_remote import remote
 import joint_imem_v8 as imem
 import linked_pages_v8 as pages
@@ -73,7 +74,7 @@ class _Position(TokenInputs):
         return {i:dict(position=self.position) for i in range(self.description["layers"])}
 
 
-def _dense_timing(inputs, nm, layouts, offer):
+def _dense_timing(inputs, nm, layouts, offer, *, bind_contact_prices=None):
     """Rebind a relative incumbent inside the offered layouts. Never extend the grant."""
     prior = inputs.timing(layouts)
     if offer is None:
@@ -89,6 +90,10 @@ def _dense_timing(inputs, nm, layouts, offer):
                        and offset not in inputs.offsets else "outside current landing offers")
     windows, = matches
     timing = dict(windows=windows,early=early,margin_ticks=margin,compare_actions=True)
+    if bind_contact_prices is not None:
+        if not callable(bind_contact_prices):
+            raise ValueError("expected a context-bound contact price provider")
+        timing["contact_prices"] = bind_contact_prices
     if prior and prior["windows"]==windows and "exposed_issue_ticks" in prior:
         timing["exposed_issue_ticks"] = prior["exposed_issue_ticks"]
     return timing, "rebound to current layout"
@@ -103,7 +108,9 @@ def _dense_comparison(doc, nm, offer, admission):
                                     if len(row["windows"])==2 else None),
                     windows=row["windows"],early_permitted=row["early"],
                     wall_ticks=row["wall"],exposed_issue_ticks=row.get("exposed_issue_ticks"),
-                    modeled_ticks=row["wall"]+row.get("exposed_issue_ticks",0),
+                    **({"exposed_contact_ticks":row["exposed_contact_ticks"]}
+                       if "exposed_contact_ticks" in row else {}),
+                    modeled_ticks=elapsed_cost(row),
                     sensitivity_delta=row["delta"])
 
     selected = summary(audit["index"])
@@ -119,6 +126,10 @@ def _dense_comparison(doc, nm, offer, admission):
                 linked_secondary=nm["hp_second"],basis="reconstructed same-input dense candidates",
                 cost_basis=("modeled wall only" if selected["exposed_issue_ticks"] is None
                             else "modeled wall plus exposed issue ticks"))
+    if "contact_prices" in audit:
+        info["contact_prices"] = audit["contact_prices"]
+        if audit["contact_prices"]["priced"]:
+            info["cost_basis"] = info["cost_basis"].removesuffix(" only")+" plus exposed contact delta"
     if "action_changes" not in audit:
         info["reason"] = admission
         return info
@@ -126,7 +137,7 @@ def _dense_comparison(doc, nm, offer, admission):
     incumbent = summary(timing["incumbent"])
     diff = incumbent["modeled_ticks"]-selected["modeled_ticks"]
     limit = incumbent["modeled_ticks"]-timing["margin_ticks"]
-    tied = any(i!=incumbent["index"] and r["wall"]+r.get("exposed_issue_ticks",0)
+    tied = any(i!=incumbent["index"] and elapsed_cost(r)
                ==incumbent["modeled_ticks"] for i,r in enumerate(rows))
     if selected["index"]!=incumbent["index"]:
         reason = "strict improvement over margin"
@@ -144,7 +155,8 @@ def _dense_comparison(doc, nm, offer, admission):
 
 
 def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,q4s="q",bind_stage=None,bind_stages=None,
-           dense_cache=None,expert_schedule=None,capture=False,dense_incumbent=None):
+           dense_cache=None,expert_schedule=None,capture=False,dense_incumbent=None,
+           bind_contact_prices=None):
     t = Token(timed,lane,link,inputs=inputs)
     t.windows,t.pages = pages.layout(strip, q4s)
     t.back = {k:int(row[0],16) for k,row in imem.verify_symbols(link.read_text(), strip, q4s).items()}
@@ -179,7 +191,8 @@ def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,q4s="q",bind_st
     if capture:
         from functools import partial
         select = partial(de.select,capture=True)
-    timing, admission = _dense_timing(inputs,t.nm,t.spec.layouts,dense_incumbent)
+    timing, admission = _dense_timing(inputs,t.nm,t.spec.layouts,dense_incumbent,
+                                      bind_contact_prices=bind_contact_prices)
     docs = remote(select,tuple(steps),t.nm,de.imem_paging.default_model(),timing)
     if dense_incumbent is not None:
         waves = docs["decision_waves"]
@@ -417,6 +430,7 @@ def produce(*, inputs, link, timed, lane, score, out, options, dense_capture=Non
                   bind_stage=opts.get("bind_entry_stage"),
                   bind_stages=bind_stages,dense_cache=opts.get("dense_cache"),
                   dense_incumbent=opts.get("dense_incumbent"),
+                  bind_contact_prices=opts.get("bind_contact_prices"),
                   capture=opts.get("dense_cache")==4)
     capture = docs.pop("_dense_capture",None)
     dense = docs["decision_waves"]

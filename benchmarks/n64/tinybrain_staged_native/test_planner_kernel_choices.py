@@ -52,8 +52,9 @@ class DenseIncumbent(unittest.TestCase):
                                       timing=lambda _: None)
         self.offer = dict(rom="measured",offset=64,early=True,margin_ticks=0)
 
-    def run_table(self, early_cost, seconds=.5, eligible=True):
+    def run_table(self, early_cost, seconds=.5, eligible=True, provider=None, probe=False):
         from test_joint_horizon import stages, select_horizon
+        from decision_evidence import winner
         envelopes,layouts = TokenInputs.landings(self.inputs,self.nm)
         stage = stages()[0]
         ram = replace(stage.wave.grants["rdram"],windows=layouts[0][1],align=64)
@@ -61,13 +62,73 @@ class DenseIncumbent(unittest.TestCase):
                        eligible=frozenset(["cmd1","cmd2","cmd3"] if eligible else []))
         stage = replace(stage,wave=wave,publish=(),precision=replace(stage.precision,
                         layouts=layouts,envelopes=envelopes,guards=((0,0),(0,0)),seconds=seconds))
-        timing, admission = _dense_timing(self.inputs,self.nm,layouts,self.offer)
+        if probe:
+            # Only +64 aliases the fixed CPU line in this synthetic trace.
+            from codesign.tick_e2e.joint_precision import Access
+            g = stage.precision.geometry
+            hot = self.nm["jp_landing_arena"][0]+64+g.d_line*g.d_sets
+            def trace(w,p,d):
+                t = p.witness["cmd1.use"].start
+                slot, = (s for i,op,_,s in d["actions"] if op=="USE" and i==1)
+                for n,address in enumerate((hot,w.grants["rdram"].windows[slot][0],hot)):
+                    yield Access(t+n,t+n+1,"R",address,4)
+            stage = replace(stage,precision=replace(stage.precision,trace=trace))
+        timing, admission = _dense_timing(self.inputs,self.nm,layouts,self.offer,
+                                          bind_contact_prices=provider)
         if timing:
             timing = dict(timing,issues=(timing["early"],))
         result = select_horizon([stage],orders=((True,),(False,)),timing=timing,
                                 share_dense=True,issue_costs=((0,early_cost),))
+        self.assertIs(winner(result.audit),result.audit["rows"][result.audit["index"]])
+        self.assertTrue(all("contact_trace" not in r for r in result.audit["rows"]))
         row = dict(role="q",layer=0,actions=result.waves[0][2]["actions"])
         return _dense_comparison(dict(audit=result.audit,waves=[row]),self.nm,self.offer,admission)
+
+    def test_exposed_contact_reverses_address_only(self):
+        # A controlled price per incremental miss, never a physical calibration.
+        admitted = {}
+        def provider(rows,origin):
+            keys = [(r["program"],r["windows"],r["issues"],r["contact_trace"]) for r in rows]
+            if not admitted:
+                admitted.update((k,r["metrics"]["D_miss"]) for k,r in zip(keys,rows,strict=True))
+                return None
+            if set(keys)!=admitted.keys():
+                return dict(reason="different action or landing")
+            return dict(basis="controlled D_miss",exposed_contact_ticks=[
+                (admitted[k]-admitted[keys[origin]])*rate for k in keys])
+
+        def run(**params):
+            return self.run_table(5,provider=provider,probe=True,**params)
+
+        rate = 0
+        unpriced = run()
+        self.assertEqual(unpriced["selected"],self.run_table(5,probe=True)["selected"])
+        self.assertEqual(run()["selected"]["offset"],64)
+        rate = 7
+        moved = run()
+        self.assertEqual(moved["selected"]["offset"],0)
+        self.assertEqual(moved["modeled_saving"],rate)
+        self.assertEqual(moved["changed_actions"],[])
+        for key in ("wall_ticks","exposed_issue_ticks","early_posts"):
+            self.assertEqual(moved["selected"][key],unpriced["selected"][key])
+        self.assertEqual(run(seconds=0)["selected"]["offset"],64)
+        self.offer["margin_ticks"] = rate
+        self.assertEqual(run()["selected"]["offset"],64)
+        self.offer["margin_ticks"] = 0
+        self.inputs.offsets = (64,0)
+        self.assertEqual(run()["selected"]["offset"],0)
+        self.assertFalse(run(eligible=False)["contact_prices"]["priced"])
+        self.inputs.offsets = (64,)
+        self.assertFalse(run()["contact_prices"]["priced"])
+
+    def test_incomplete_contact_sets_stay_unpriced(self):
+        for deltas in ((-1,),(-1,0,None,0),(-1,0,1,0),(-1,0,False,0),(-5000,0,0,0)):
+            result = self.run_table(5,provider=lambda *_: dict(basis="test",exposed_contact_ticks=deltas))
+            self.assertFalse(result["contact_prices"]["priced"])
+            self.assertNotIn("exposed_contact_ticks",result["selected"])
+            self.assertEqual(result["selected"]["offset"],64)
+        with self.assertRaises(ValueError):
+            self.run_table(5,provider={"exposed_contact_ticks":[-1,0,0,0]})
 
     def test_tie_timeout_and_faster_replacement(self):
         tie = self.run_table(0)

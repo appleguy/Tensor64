@@ -14,7 +14,10 @@ def elapsed_cost(row):
     extra = row.get("exposed_issue_ticks", 0)
     if type(extra) is not int or extra < 0:
         raise ValueError("invalid exposed issue cost")
-    return row["wall"] + extra
+    contact = row.get("exposed_contact_ticks", 0)
+    if type(contact) is not int or row["wall"]+extra+contact < 0:
+        raise ValueError("invalid exposed contact delta")
+    return row["wall"] + extra + contact
 
 
 def value(row, prices):
@@ -49,6 +52,12 @@ def winner(audit):
     if [cost - costs[0] for cost in costs] != [row["delta"] for row in rows]:
         raise ValueError("recorded costs differ from the decision objective")
     allowed = eligible(audit)
+    contacts = audit.get("contact_prices", {})
+    if contacts.get("priced") or any("exposed_contact_ticks" in row for row in rows):
+        if (contacts.get("priced") is not True or not contacts.get("basis")
+                or "timing" not in audit or any("exposed_contact_ticks" not in row for row in rows)
+                or rows[audit["timing"]["incumbent"]]["exposed_contact_ticks"] != 0):
+            raise ValueError("incomplete exposed contact comparison")
     if index not in allowed:
         raise ValueError("selected change did not clear the timing margin")
     if audit["status"] == "OPTIMAL":
@@ -163,14 +172,15 @@ def challenge(narrow, wide):
     chosen = winner(a)
     winner(b)
     if (narrow["memory"] != wide["memory"] or demand(narrow) != demand(wide)
-            or a["prices"] != b["prices"]):
+            or a["prices"] != b["prices"] or a.get("contact_prices") != b.get("contact_prices")):
         raise ValueError("different demand, grants or prices")
     candidates = {key(r): r for r in b["rows"]}
     if len(candidates) != len(b["rows"]):
         raise ValueError("duplicate challenger choice")
     for r in a["rows"]:
         other = candidates.get(key(r))
-        fields = ("metrics", "wall", "program", "exposed_issue_ticks", "early_launches")
+        fields = ("metrics", "wall", "program", "exposed_issue_ticks", "early_launches",
+                  "exposed_contact_ticks")
         if other is None or any(r.get(k) != other.get(k) for k in fields):
             raise ValueError("cannot compare different or missing shared alternatives")
     def reference(audit):

@@ -229,6 +229,31 @@ def _advance(step,program,candidate,prev,life=None,last=False):
                     (prev.tape if prev else ())+shifted,session,drains,outgoing)
 
 
+def _price_contacts(rows, incumbent, bind):
+    """Only the adapter knows which matched contacts are still exposed.
+
+    Price a complete offered set relative to its checked incumbent. Never mix
+    priced alternatives with an assumed zero for a missing member.
+    """
+    if not callable(bind):
+        raise ValueError("expected a bound contact price provider")
+    # The callback can supply only the residual, never replace a row or its costs.
+    result = bind(tuple(dict(r,metrics=dict(r["metrics"])) for r in rows), incumbent)
+    if not isinstance(result,dict):
+        return dict(priced=False, reason="no matched contact prices")
+    if result.get("exposed_contact_ticks") is None:
+        return dict(priced=False, reason=result.get("reason", "no matched contact prices"))
+    basis, ticks = result.get("basis"), result["exposed_contact_ticks"]
+    if (not isinstance(basis,str) or not basis.strip() or not isinstance(ticks,(tuple,list))
+            or len(ticks)!=len(rows) or any(type(x) is not int for x in ticks)
+            or ticks[incumbent]!=0 or any(r["wall"]+r.get("exposed_issue_ticks",0)+x<0
+                                         for r,x in zip(rows,ticks))):
+        return dict(priced=False, reason="incomplete or mismatched contact prices")
+    for r,x in zip(rows,ticks,strict=True):
+        r["exposed_contact_ticks"] = x
+    return dict(priced=True, basis=basis)
+
+
 def select_rows(rows, prices, seconds, *, truncated=False, timing=None):
     """Bind a known layout and issue sequence to the current checked candidates."""
     options={}
@@ -240,8 +265,18 @@ def select_rows(rows, prices, seconds, *, truncated=False, timing=None):
         if len(matches)!=1:
             raise ValueError("expected one legal timing incumbent")
         options=dict(incumbent=matches[0],margin_ticks=timing["margin_ticks"])
-    costed=any("exposed_issue_ticks" in r for r in rows)
-    ranked=[dict(r,wall=r["wall"]+r["exposed_issue_ticks"]) for r in rows] if costed else rows
+    for row in rows:
+        row.pop("exposed_contact_ticks",None)
+    contact = None
+    if timing is not None and timing.get("contact_prices") is not None:
+        contact = _price_contacts(rows,options["incumbent"],timing["contact_prices"])
+        for row in rows:
+            row.pop("contact_trace",None)
+    if 0 < sum("exposed_issue_ticks" in r for r in rows) < len(rows):
+        raise ValueError("incomplete exposed issue costs")
+    costed=any("exposed_issue_ticks" in r or "exposed_contact_ticks" in r for r in rows)
+    ranked=[dict(r,wall=r["wall"]+r.get("exposed_issue_ticks",0)+r.get("exposed_contact_ticks",0))
+            for r in rows] if costed else rows
     index,status=jp.choose(ranked,prices,seconds,**options)
     if costed:
         for row, ranking in zip(rows,ranked,strict=True):
@@ -249,6 +284,8 @@ def select_rows(rows, prices, seconds, *, truncated=False, timing=None):
     audit=dict(rows=rows,index=index,status=status,truncated=truncated,prices=prices)
     if options:
         audit["timing"]=options
+    if contact is not None:
+        audit["contact_prices"]=contact
     return audit
 
 
@@ -470,6 +507,10 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
         rows.append(dict(label=parts[0][3]["label"],windows=state.layout,
                          program=state.image[0],early=any(issues),issues=issues,
                          wall=state.elapsed,metrics=dict(state.metrics)))
+        if timing is not None and timing.get("contact_prices") is not None:
+            rows[-1]["contact_trace"] = tuple(
+                (tuple(request.band for request in w.requests),tuple(map(tuple,d["actions"])))
+                for w,_,d,_,_ in parts)
         if issue_costs:
             # Charge the consequence of actual early launches. Early permission
             # alone is insufficient when the selected program emitted no early PI.
