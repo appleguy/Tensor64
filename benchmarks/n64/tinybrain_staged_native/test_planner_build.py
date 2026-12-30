@@ -11,6 +11,30 @@ import planner_build as entry
 
 
 class WholeTokenEntryTest(unittest.TestCase):
+    def test_dense_cart_placement_spans_banks_and_preserves_logical_order(self):
+        import dense_cart
+        # A long first transfer crosses a bank boundary. Only it is exposed.
+        head = dict(role="head", start=3, end=15,
+                    packets=[dict(source=512, bytes=1024, lba=7),
+                             dict(source=1536, bytes=512, lba=20)],
+                    actions=[[0,"PI_ISSUE",0,0], [1,"PI_ISSUE",0,1],
+                             [0,"USE",0,0], [1,"USE",0,1]])
+        other = dict(role="q", start=0, end=3, packets=[dict(source=4096, bytes=512)],
+                     actions=[[0,"PI_ISSUE",0,0], [0,"USE",0,0]])
+        dense = dict(waves=[other, head])
+        memory = dict(head_cart=[512,2048], attention_cart=[4096,4608])
+        def select(prices):
+            return dense_cart.select(dense,memory,512,prices,1,bank_bytes=1024)["head_cart"]
+        self.assertEqual(select({})["relocated"], 0)
+        priced = select({"0x0": 7})
+        self.assertEqual(priced["relocated"], 2)
+        self.assertEqual(priced["rows"][0]["metrics"]["exposure"], 7)
+        self.assertEqual(priced["rows"][priced["index"]]["metrics"]["exposure"], 0)
+        self.assertEqual([(x["lba"],x["source"]) for x in head["packets"]], [(7,1024),(20,512)])
+        head["packets"][0]["source"] = 512
+        with self.assertRaisesRegex(ValueError, "alias"):
+            select({})
+
     def test_n1_host_uses_native_route_and_window_options(self):
         args = ["image", "--ram-window", "128", "65536", "--retained-slots", "2"]
         with patch("sys.argv", ["planner_build.py", "n1-host", *args]), \

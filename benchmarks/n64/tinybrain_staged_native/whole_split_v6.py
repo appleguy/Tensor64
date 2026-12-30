@@ -79,6 +79,9 @@ def tasks(timed,old,folder,score,limit,*,prompt_length=None,inputs=None):
                  (group["layer"] == layers - 1 and group["role"] in ("q", "o"))
                  else prompt_length)
         packets = group["requests"]
+        from dense_cart import bind_wave
+        aperture = inp.head_cart if group["role"] == "head" else inp.attention_cart
+        source = bind_wave(source,packets,aperture)
         bands = []
         if group["kind"]!="cold" or group["mode"]!="fill":
             raise ValueError("not a retained fill")

@@ -78,7 +78,7 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     paths = {key: resolve(spec[key]) for key in ('timed', 'lane', 'link', 'score')}
     if link:
         paths['link'] = link.resolve()
-    for key in ('imem_plan', 'session_plan', 'model_description', 'producer_evidence'):
+    for key in ('imem_plan', 'session_plan', 'model_description', 'producer_evidence', 'dense_contacts'):
         if key in params:
             params[key] = resolve(params[key])
     if 'position' not in params:

@@ -37,6 +37,34 @@ def stages():
 
 
 class TestHorizon(unittest.TestCase):
+    def test_cpu_contact_description_changes_selected_placement(self):
+        from unittest.mock import patch
+        from codesign.tick_e2e.linked_contacts import LinkedContacts, UnknownAccess
+        first, second = stages()
+        geometry = replace(first.precision.geometry, d_sets=64)
+        def landing(wave, plan, detail):
+            tick = plan.witness["cmd0.use"].start
+            yield Access(tick, tick+1, "R", wave.grants["rdram"].windows[0][0], 4)
+        pair = (replace(first, publish=(), precision=replace(first.precision,geometry=geometry,trace=landing)),
+                replace(second, finish=(), precision=replace(second.precision,geometry=geometry,trace=lambda *_: ())))
+        visit = dict(tick=-1, op="R", region="state", offset=0, size=4)
+        interval = dict(anchor="before_use", packet=0, contacts=[visit])
+        packets = [[r.band.id, r.band.pi_bytes] for r in first.wave.requests]
+        spec = dict(link_id="abc", regions=[["state",dict(base="state",size=4)]],
+                    stages=[dict(index=i,packets=packets,intervals=[interval]) for i in (0,1)])
+        address = A + geometry.d_sets*geometry.d_line*16
+        recipe = LinkedContacts.from_document(spec)
+        with patch("subprocess.check_output",return_value="abc link.nm"), \
+             patch.object(Path,"read_text",return_value=f"{address:x} 00000004 b state"):
+            bound = recipe.bind(pair, Path("link.nm"))
+            with self.assertRaises(UnknownAccess):
+                replace(recipe,link_id="def").bind(pair, Path("link.nm"))
+        plain = select_horizon(pair,orders=((False,False),))
+        chosen = select_horizon(bound,orders=((False,False),))
+        self.assertEqual(plain.state.layout, ((A,A+512),))
+        self.assertEqual(chosen.state.layout, ((B,B+512),))
+        self.assertEqual(plain.state.elapsed, chosen.state.elapsed)
+
     def test_timeout_reconstructs_the_selected_layout_own_solve(self):
         from unittest.mock import patch
         from codesign.tick_e2e import joint_horizon as hz

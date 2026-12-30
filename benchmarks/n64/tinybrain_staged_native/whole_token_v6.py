@@ -586,6 +586,9 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
                 group = groups[f"experts.{b.layer}.{mode}"]
             else:
                 group = groups[f"dense.{b.role}.{max(0,b.layer)}"]
+                from dense_cart import bind_wave
+                aperture = inp.head_cart if b.role == "head" else inp.attention_cart
+                w = bind_wave(w,group["requests"],aperture)
             w = price(w, t.doc["expert_layers"][b.layer]["group"] if expert else None, clocks)
             if w.ring:
                 w = replace(w, ring=replace(w.ring, managed=True, close=False, first=first,

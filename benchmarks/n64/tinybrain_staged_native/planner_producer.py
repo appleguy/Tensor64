@@ -40,7 +40,7 @@ class _Position(TokenInputs):
         return {i:dict(position=self.position) for i in range(self.description["layers"])}
 
 
-def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,bind_stage=None):
+def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,bind_stage=None,bind_stages=None):
     t = Token(timed,lane,link,inputs=inputs)
     t.windows,t.pages = pages.layout(strip)
     t.back = {k:int(row[0],16) for k,row in imem.verify_symbols(link.read_text(), strip).items()}
@@ -60,7 +60,11 @@ def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,bind_stage=None
         program, = s.programs
         uses = tuple(tuple("q4s" if x=="q4" else x for x in row) for row in program.uses)
         steps.append(replace(s,programs=(replace(program,uses=uses),)))
-    if bind_stage is not None:
+    if bind_stage is not None and bind_stages is not None:
+        raise ValueError("choose one contact binding hook")
+    if bind_stages is not None:
+        steps = bind_stages(tuple(steps),link)
+    elif bind_stage is not None:
         steps[0] = bind_stage(steps[0],link)
     cloudpickle.register_pickle_by_value(sys.modules[__name__])
     return remote(de.select,tuple(steps),t.nm,de.imem_paging.default_model(),
@@ -85,6 +89,14 @@ def _groups(waves,sector):
                            role=role,requests=requests,actions=w["actions"],ticks=w["end"]-w["start"]))
     v6.annotate(groups)
     return groups
+
+
+def _place_dense(dense, memory, sector, options, seconds):
+    import dense_cart
+    dense["cart_selection"] = dense_cart.select(
+        dense,memory,sector,options.get("dense_cart_bank_costs",{}),seconds,
+        bank_bytes=options.get("dense_cart_bank_bytes", 1 << 24))
+    return _groups(dense,sector)
 
 
 def _seal(inp, nm, layout, clocks, lane, phase, dense, options):
@@ -260,15 +272,23 @@ def produce(*, inputs, link, timed, lane, score, out, options):
         raise ValueError("mismatched calibrated kernel selection")
     base, = read(score)["baseline"]["captures"].values()
     nm = v6.hv.pv.link(link)
+    bind_stages = opts.get("bind_dense_stages")
+    if "dense_contacts" in opts:
+        from codesign.tick_e2e.linked_contacts import LinkedContacts
+        if bind_stages is not None:
+            raise ValueError("choose one dense contact source")
+        contacts = LinkedContacts.from_document(read(opts["dense_contacts"]))
+        bind_stages = contacts.bind
     docs = _dense(inp,link,timed,lane,clocks,seconds,program.strip_backing,
-                  bind_stage=opts.get("bind_entry_stage"))
+                  bind_stage=opts.get("bind_entry_stage"),
+                  bind_stages=bind_stages)
     dense = docs["decision_waves"]
     layout = dense["layout"]
     memory = inp.memory(layout)
     for d in docs.values():
         d["memory"] = memory
     policy,whole = _seal(inp,nm,layout,clocks,lane,base["result"]["phases"],
-                         _groups(dense,doc["sector_bytes"]),opts)
+                         _place_dense(dense,memory,doc["sector_bytes"],opts,seconds),opts)
 
     def emit(key,name,document):
         target = out/(name+".json")
@@ -338,6 +358,11 @@ def produce(*, inputs, link, timed, lane, score, out, options):
                    relink=tuple(layout[1])!=nm["hp_second"],position=position)
     # Occupancy is unknown before prefill. Keep capacity sensitivity separate.
     details.update(placement_rule=rule,expert_split=enabled,ring_issue=opts.get("ring_issue","auto"),**expert)
+    if "dense_contacts" in opts:
+        details["dense_contacts"] = dict(link_id=contacts.link_id,
+            stages=[stage.index for stage in contacts.stages],
+            accesses=sum(len(interval.contacts) for stage in contacts.stages
+                         for interval in stage.intervals))
     details.update(q4s, q4s_price_basis="q",
                    sd_profile=read(files["session-plan"])["selected"].get("sd_receive","ordinary"),
                    sd_price_basis="ordinary")
