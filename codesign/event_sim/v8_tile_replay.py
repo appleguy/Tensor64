@@ -1,6 +1,6 @@
 """Price the two observed active-reader prefill tile orders as a sensitivity."""
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 import csv
 import gzip
 import json
@@ -32,9 +32,13 @@ def read_demands(log_path, requests_path):
             row["key_diff"] or row["value_diff"] for row in kv.values()):
         raise ValueError("tile cases do not preserve ranked choices and KV")
     packets = {arm: Counter() for arm in tiles}
+    tile_packets = defaultdict(Counter)
     with gzip.open(requests_path, "rt", newline="") as stream:
         for line in csv.DictReader(stream):
-            packets[line["arm"]][line["role"], int(line["lba"]), int(line["sectors"])] += 1
+            arm, tile = line["arm"], int(line["tile"])
+            packet = line["role"], int(line["lba"]), int(line["sectors"])
+            packets[arm][packet] += 1
+            tile_packets[arm, tile][packet] += 1
     demands = {}
     for arm, tile in tiles.items():
         cursor = 0
@@ -58,13 +62,29 @@ def read_demands(log_path, requests_path):
                     sectors * 512 * n for (role, _, sectors), n in packets[arm].items()
                     if role in ("gate", "down"))):
             raise ValueError("expert or attention demand differs from callbacks")
+        per_tile = []
+        seen = set()
+        for i, spec in enumerate(tile, 1):
+            calls = tile_packets[arm, i]
+            if not calls:
+                raise ValueError("missing callback demand for prefill tile")
+            hits = [(sectors, n) for (role, lba, sectors), n in calls.items()
+                    if role == "attn" and (role, lba, sectors) in seen]
+            per_tile.append(dict(**spec, pi_calls=sum(calls.values()),
+                                 pi_bytes=sum(sectors * 512 * n for (_, _, sectors), n in calls.items()),
+                                 attention_repeats=sum(n for _, n in hits),
+                                 attention_repeat_bytes=sum(sectors * 512 * n for sectors, n in hits)))
+            seen.update(calls)
+        if (sum(r["attention_repeats"] for r in per_tile) != attn_hits
+                or sum(r["pi_calls"] for r in per_tile) != pi_calls):
+            raise ValueError("callback demand outside declared tiles or repeated within one tile")
         name = "+".join(str(t["n"]) for t in tile)
         demands[name] = dict(pi_calls=pi_calls, pi_bytes=pi_bytes, expert=expert,
                              attn_hits=attn_hits, attn_hit_bytes=attn_hit_bytes,
                              sd_calls_if_other_cold=pi_calls - attn_hits - expert["hit"]["calls"],
                              sd_bytes_if_other_cold=pi_bytes - attn_hit_bytes - expert["hit"]["padded"],
                              attention_jobs=kv[arm]["jobs"], query_rows=route[arm]["logical_rows"],
-                             positions=kv[arm]["pos"], active_waves=bindings[arm]["waves"])
+                             positions=kv[arm]["pos"], active_waves=bindings[arm]["waves"], tiles=per_tile)
     return demands
 
 
@@ -115,6 +135,43 @@ def price(demands, capture):
                 serial_delta_ms=ms(estimates[incumbent]["total_ticks"] - estimates[offline]["total_ticks"]),
                 sd_ticks_per_byte=sd_per_byte, sd_submit_ticks=sd_submit,
                 pi_ticks_per_byte=pi_per_byte, pi_control_ticks=pi_control)
+
+
+def reconcile_observed(first_one, first_thirty_two, forecast):
+    """Replay measured post-prefill decisions without changing the causal choice."""
+    def arm(result):
+        hz = result["hz"]
+        phases = []
+        for phase in result["phases"]:
+            observed = dict(i=phase["i"], wall_ms=phase["ticks"] * 1000 / hz)
+            for field in ("input", "output", "sd_calls", "sd_bytes", "calls", "pi_bytes"):
+                if field in phase:
+                    observed[field] = phase[field]
+            if "sd_bytes" in observed:
+                service = (observed["sd_bytes"] * forecast["sd_ticks_per_byte"]
+                           + observed["sd_calls"] * forecast["sd_submit_ticks"]
+                           + observed["pi_bytes"] * forecast["pi_ticks_per_byte"]
+                           + observed["calls"] * forecast["pi_control_ticks"])
+                observed["serial_rail_ms"] = service * 1000 / hz
+            phases.append(observed)
+        ids = result["ids"]
+        return dict(prefill=phases[1], decode=phases[2:], prefill_output=ids["prefill"],
+                    stop=bool(ids["stop"]), whole_ms=ids["total"] * 1000 / hz)
+
+    if first_one["hz"] != first_thirty_two["hz"]:
+        raise ValueError("tile captures use different clocks")
+    one, thirty_two = arm(first_one), arm(first_thirty_two)
+    def trajectory(row):
+        decisions = [(step["input"], step["output"]) for step in row["decode"]]
+        return row["prefill_output"], row["stop"], decisions
+
+    same_decisions = trajectory(one) == trajectory(thirty_two)
+    prefill_saved = thirty_two["prefill"]["wall_ms"] - one["prefill"]["wall_ms"]
+    return dict(first_one=one, first_thirty_two=thirty_two, same_decisions=same_decisions,
+                prefill_saved_ms=prefill_saved,
+                prefill_residual_ms=prefill_saved - forecast["serial_delta_ms"],
+                whole_saved_ms=thirty_two["whole_ms"] - one["whole_ms"] if same_decisions else None,
+                causal_incumbent=forecast["causal_incumbent"])
 
 
 def main():
