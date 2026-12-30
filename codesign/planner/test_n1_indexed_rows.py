@@ -2,6 +2,9 @@
 import unittest
 
 from codesign.planner.n1_full_host import plan_row, solve_wave
+from codesign.planner.n1_host_graph import marker
+from codesign.tick_e2e import joint_guest as jg, joint_residency as jr, model_description as md
+from codesign.tick_e2e.event_ir import Event, Graph
 
 
 class IndexedRowTest(unittest.TestCase):
@@ -27,6 +30,47 @@ class IndexedRowTest(unittest.TestCase):
         for demand, extent in cases:
             with self.subTest(demand=demand, extent=extent), self.assertRaises(ValueError):
                 self.plan(demand, extent)
+
+    def test_t2_four_sector_aligned_tables_share_a_landing(self):
+        model = {"schema": "tick-model-v1", "image": "t2-fixture", "architecture": "t2",
+                 "routing": "dense", "layers": 4, "experts": 0, "top_k": 0}
+        row_count, valid, padded = 1 << 20, 68, 72
+        bank_sectors = (row_count + 6) // 7
+        cart, ram = (4096, 4608), (1024, 1096)
+        identity = "t2.lexical.fixture"
+        events = [Event("entry", "boundary", (), (), identity),
+                  Event("known", "hash_ready", ("entry",), (), identity)]
+        packets, prices, services = [], {}, {}
+        for bank, row in enumerate((0, 6, (1 << 19) + 3, row_count - 1)):
+            local_lba, cell = divmod(row, 7)
+            offset = cell * valid
+            fields, _, _ = plan_row(model, bank, (4, row, local_lba * 512 + offset, valid),
+                                    bank_sectors * 512, row_count, cart, ram, solve_wave)
+            self.assertEqual(fields, (4, row, local_lba, 1, cart[0], offset, ram[0], padded, valid))
+            lba = bank * bank_sectors + local_lba
+            key, user = f"bank{bank}", f"consume{bank}"
+            band = jr.Band(key, model["image"], 3, None, key, row, lba * 512, lba,
+                           1, padded, valid, pi_offset=offset)
+            packets.append(md.Packet(key, band, 0, (user,), "known"))
+            events.append(Event(user, "lexical_accumulate", (events[-1].id,), ("cpu",),
+                                identity, user))
+            prices[user] = marker(1)
+            services[key] = (marker(1), marker(1), marker(1))
+        events.append(Event("done", "boundary", (events[-1].id,), (), identity))
+        workload, requests = md.bind(model, identity, Graph(tuple(events), complete=True),
+                                     packets, prices=prices, services=services)
+        grants = {"cart": jr.Grant((cart,), align=512, guard_before=0, guard_after=0),
+                  "rdram": jr.Grant((ram,), align=8, guard_before=0, guard_after=0)}
+        wave = jg.Wave(workload, requests, grants, (), jr.Policy(mode="fixed"), frozenset(),
+                       {packet.key: marker(1) for packet in packets}, known=("known",))
+        plan, actions = solve_wave(wave)
+        self.assertEqual(plan.traffic.sd_calls, 4)
+        self.assertEqual(plan.traffic.sd_bytes, 2048)
+        self.assertEqual(plan.traffic.pi_bytes, 288)
+        self.assertEqual(plan.traffic.valid_bytes, 272)
+        self.assertEqual([action[1] for action in actions],
+                         ["SD_ISSUE", "SD_READY", "PI_ISSUE", "PI_JOIN_RESTORE",
+                          "USE", "RELEASE"] * 4)
 
 
 if __name__ == "__main__":
