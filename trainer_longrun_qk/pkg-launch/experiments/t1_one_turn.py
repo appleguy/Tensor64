@@ -47,7 +47,7 @@ def sample(lm, message, cap, context):
 
 
 def main(engine=None):
-    from experiments.t1_arc_free import WINDOW512_ARMS, WINDOW512_CONTEXT, WINDOW512_PLAN
+    from experiments.t1_arc_free import REPLY_PLANS, WINDOW512_CONTEXT, WINDOW512_FITS
     from experiments.t1_likelihood import load
 
     parser = argparse.ArgumentParser(description=__doc__)
@@ -55,7 +55,7 @@ def main(engine=None):
         parser.add_argument("--engine", type=Path, required=True)
     for name in ("checkpoint", "tokenizer", "child"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--reply-arm", choices=WINDOW512_ARMS, required=True)
+    parser.add_argument("--reply-arm", choices=WINDOW512_FITS, required=True)
     parser.add_argument("--reply-input-pin", required=True)
     parser.add_argument("--message", help="One user message. Defaults to terminal input or stdin.")
     parser.add_argument("--max-new-tokens", type=int, default=256)
@@ -69,7 +69,7 @@ def main(engine=None):
     args.branch = "span2048"
     args.smoke = True  # The stock loader uses CPU in this mode. No score is run.
     args.batch_size = 1
-    args.reply_input = WINDOW512_PLAN
+    args.reply_input = REPLY_PLANS[args.reply_arm]
     lm, identity = load(args, engine)
     why = sample(lm, message, args.max_new_tokens, identity["child"]["adaptation"]["context"])
     if why == "limit":

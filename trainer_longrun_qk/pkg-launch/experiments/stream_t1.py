@@ -4,10 +4,10 @@ from pathlib import Path
 import subprocess
 
 PINS = {
-    "t1_one_turn": "5a9fcc1601cfc10ed74dad4c725b535865a0bd42432327c041c91866f635d092",
+    "t1_one_turn": "9538293273947d9fe206989491ae8ccf2b97dce2461c0304aefa1b8fcad21e47",
     "native_lm_eval": "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6",
-    "t1_arc_free": "9e7320e63b3cacf12d53ae6e9472ea8b578ecc80be5457c780f5f2b73821c778",
-    "t1_likelihood": "d8b231ccbc45cbb4e5cea6d4ed1eaa5510b2e1abb24198c1d17ee1f61a44dd0e",
+    "t1_arc_free": "4f2ccd4277c8c73cc8e8d8148f6ba0a1944f721f504e56aaa476fae3716197db",
+    "t1_likelihood": "a05e879b3a0ed7fab6f38a2c039147213439fde06db26ab5b9292f5e19686085",
     "v6_throughput": "05367a9b33d7b11d573de7694b66abc797bdb1c529664215fba9c4afa5c8000f",
     "test_t1_likelihood": "3d30d8b503ca54b28287cef3565f224749c8e48818c8605fb3d6e6d52a6997a8",
     "t1_arithmark": "0ce2557a71e986ef6333cede1778358e4e31f4a575da4c699ca4adcb4f58764f",

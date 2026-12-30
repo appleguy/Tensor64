@@ -60,9 +60,10 @@ class OneTurn(unittest.TestCase):
     def test_cli_uses_stock_cpu_loader_for_one_child(self):
         package = ModuleType("experiments")
         arc = ModuleType("experiments.t1_arc_free")
-        arc.WINDOW512_ARMS = ("qa2-window512", "chat-qa2-window512")
+        arc.WINDOW512_FITS = ("qa2-window512", "chat-qa2-window512", "chat1m-window512")
         arc.WINDOW512_CONTEXT = 512
-        arc.WINDOW512_PLAN = "t1-chat-qa2-window512-v1"
+        arc.REPLY_PLANS = dict.fromkeys(arc.WINDOW512_FITS[:2], "t1-chat-qa2-window512-v1")
+        arc.REPLY_PLANS["chat1m-window512"] = "t1-chat1m-window512-v1"
         stock = ModuleType("experiments.t1_likelihood")
         lm = object()
         stock.load = Mock(return_value=(lm, {"child": {"adaptation": {"context": 512}}}))
@@ -76,8 +77,13 @@ class OneTurn(unittest.TestCase):
         self.assertIsNone(engine)
         self.assertEqual((args.step, args.branch, args.smoke, args.batch_size), (15872, "span2048", True, 1))
         self.assertEqual((args.reply_arm, args.reply_input, args.reply_input_pin),
-                         ("chat-qa2-window512", arc.WINDOW512_PLAN, "b" * 64))
+                         ("chat-qa2-window512", "t1-chat-qa2-window512-v1", "b" * 64))
         draw.assert_called_once_with(lm, "Hi", 256, 512)
+        argv[argv.index("--reply-arm") + 1] = "chat1m-window512"
+        with (patch.dict(sys.modules, {"experiments": package, arc.__name__: arc, stock.__name__: stock}),
+              patch.object(sys, "argv", argv), patch("t1_one_turn.sample", return_value="eos")):
+            main()
+        self.assertEqual(stock.load.call_args.args[0].reply_input, "t1-chat1m-window512-v1")
 
     def test_rejects_replies_without_room_or_input(self):
         lm, _ = self.fixture()

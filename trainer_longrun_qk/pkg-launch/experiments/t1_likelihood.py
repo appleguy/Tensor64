@@ -12,7 +12,7 @@ from tokenizers import Tokenizer
 from experiments import native_lm_eval as native
 from experiments.t1_arc_free import (
     CHAT_ARC_PAIRING, CHAT_ARMS, ENGINE, NATIVE, PYRA, REPLY_PLANS,
-    MIX_PARENTS, check_mix_parent, check_reply_input, checked, load_child, paired_endpoint, source,
+    MIX_PARENTS, WINDOW512_FITS, check_mix_parent, check_reply_input, checked, load_child, paired_endpoint, source,
 )
 
 PANELS = {"arc_easy": 2376, "arc_challenge": 1172, "hellaswag": 10042, "piqa": 1838}
@@ -79,6 +79,8 @@ def child_path(args):
             raise ValueError("QA2 scoring requires the 12288 parent without chat inputs")
         return child
     if not paired_endpoint(args.step, arm, pair_pin) or (arm in CHAT_ARMS and pair_pin != CHAT_ARC_PAIRING):
+        if arm in WINDOW512_FITS:
+            raise ValueError("512-token child scoring requires the step 15872 parent")
         raise ValueError("Use the verified 12288 parent or 13824/15872 matched QA2 with the exact reply input pin")
     check_reply_input(arm, plan, pair_pin, clean_pin, quarter_pin=quarter_pin, scoring=True)
     return child
