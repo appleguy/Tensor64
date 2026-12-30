@@ -16,7 +16,7 @@ import joint_imem_v8 as imem
 import linked_pages_v8 as pages
 import shape_cases
 from token_inputs import TokenInputs
-from token_v6 import Token
+from token_v6 import Token, replay_dense
 from token_complete import Complete
 import whole_cold
 import whole_queue_v6
@@ -42,7 +42,7 @@ class _Position(TokenInputs):
 
 
 def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,q4s="q",bind_stage=None,bind_stages=None,
-           dense_cache=None,expert_schedule=None):
+           dense_cache=None,expert_schedule=None,capture=False):
     t = Token(timed,lane,link,inputs=inputs)
     t.windows,t.pages = pages.layout(strip, q4s)
     t.back = {k:int(row[0],16) for k,row in imem.verify_symbols(link.read_text(), strip, q4s).items()}
@@ -73,7 +73,11 @@ def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,q4s="q",bind_st
     elif bind_stage is not None:
         steps[0] = bind_stage(steps[0],link)
     cloudpickle.register_pickle_by_value(sys.modules[__name__])
-    docs = remote(de.select,tuple(steps),t.nm,de.imem_paging.default_model(),
+    select = de.select
+    if capture:
+        from functools import partial
+        select = partial(de.select,capture=True)
+    docs = remote(select,tuple(steps),t.nm,de.imem_paging.default_model(),
                   inputs.timing(t.spec.layouts))
     if dense_cache is not None:
         docs["decision_waves"]["audit"]["dense_cache"] = dict(
@@ -254,13 +258,15 @@ def _prefill_attention(work, chunks, costs, capacity, local_kv, seconds):
     return runs, trials
 
 
-def produce(*, inputs, link, timed, lane, score, out, options):
+def produce(*, inputs, link, timed, lane, score, out, options, dense_capture=None):
     """Return (planner_build input paths, JSON audit). Only the link envelope is mutable."""
     import joint_placement_v8 as placement
     import joint_whole_schedule as reader
     import joint_ring_v8 as ring
     import joint_session_v8 as session
     link,timed,lane,score,out = map(Path,(link,timed,lane,score,out))
+    if dense_capture is not None:
+        dense_capture.clear()
     opts = dict(options)
     files = {"model-description":Path(opts.get("model_description",lane/"description_v8.json")),
              "producer-evidence":Path(opts.get("producer_evidence",lane/"multi_actions.json")),
@@ -304,7 +310,9 @@ def produce(*, inputs, link, timed, lane, score, out, options):
         bind_stages = contacts.bind
     docs = _dense(inp,link,timed,lane,clocks,seconds,program.strip_backing,q4s=program.q4s_backing,
                   bind_stage=opts.get("bind_entry_stage"),
-                  bind_stages=bind_stages,dense_cache=opts.get("dense_cache"))
+                  bind_stages=bind_stages,dense_cache=opts.get("dense_cache"),
+                  capture=opts.get("dense_cache")==4)
+    capture = docs.pop("_dense_capture",None)
     dense = docs["decision_waves"]
     layout = dense["layout"]
     memory = inp.memory(layout)
@@ -312,6 +320,11 @@ def produce(*, inputs, link, timed, lane, score, out, options):
         d["memory"] = memory
     policy,whole = _seal(inp,nm,layout,clocks,lane,base["result"]["phases"],
                          _place_dense(dense,memory,doc["sector_bytes"],opts,seconds),opts)
+    if opts.get("dense_cache")==4:
+        dense["audit"]["dense_cache"]["fixed_winner"] = replay_dense(
+            capture,dense,whole,doc,nm["buffer"][0])
+        if dense_capture is not None:
+            dense_capture.update(winner=capture,marker=nm["buffer"][0])
 
     def emit(key,name,document):
         target = out/(name+".json")

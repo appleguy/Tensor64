@@ -1,5 +1,5 @@
 """Continuous warm decode on linked homes. Adapters supply geometry and conditional prices."""
-import json,sys
+import base64,json,sys,zlib
 from dataclasses import replace
 from pathlib import Path
 import horizon_v6 as hv
@@ -36,27 +36,17 @@ def _trailers(keys):
     return spans
 
 
-def cache_prepares(wave, plan, shapes, prior, index_marker, *, mode=4):
-    """Resolve checked mode-4 contacts and outgoing shape provenance per landing.
-
-    A None slot denotes the linked zero state, including primary after scratch.
-    The index marker only satisfies Access's address field. Tick counts the
-    geometry's indices and writes dirty lines back to their actual tags.
-    """
-    slots = {lo:i for i,(lo,_) in enumerate(wave.grants["rdram"].windows)}
-    if mode not in (3,4) or len(prior)!=len(slots):
-        raise ValueError("missing mode-4 landing provenance")
-    state = list(prior)
+def _posts(wave, plan, shapes):
+    windows = wave.grants["rdram"].windows
+    slots = {lo:i for i,(lo,_) in enumerate(windows)}
     addresses = {r.id:r.address for r in plan.reservations}
     order = [(plan.witness[t.id+(".arm" if wave.ring else ".post")], t)
              for t in plan.transfers]
-    contacts = []
     end = 0
     for post,t in sorted(order,key=lambda pair:pair[0].start):
         address = addresses[t.ram]
         if address not in slots:
             raise ValueError("mode-4 preparation requires an identified landing")
-        slot = slots[address]
         if not end<=post.start<post.end:
             raise ValueError("ambiguous mode-4 preparation order")
         end = post.end
@@ -65,15 +55,29 @@ def cache_prepares(wave, plan, shapes, prior, index_marker, *, mode=4):
                     if (p["valid"],p["backing"])==(b.valid_bytes,b.pi_bytes))
         if shape not in PACKETS or shapes[shape]["maintenance"]!=PACKETS[shape]["maintenance"]:
             raise ValueError("unverified mode-4 packet footprint")
+        yield post.start,post.end,slots[address],shape
+
+
+def _contacts(windows, posts, prior, index_marker, mode):
+    if mode not in (3,4) or len(prior)!=len(windows):
+        raise ValueError("missing mode-4 landing provenance")
+    state = list(prior)
+    contacts = []
+    for start,end,slot,shape in posts:
+        address = windows[slot][0]
         old = state[slot] if mode==4 else None
         if old is None:
-            contacts.append(Access(post.start,post.end,"index",index_marker,1))
+            contacts.append(Access(start,end,"index",index_marker,1))
         else:
             spans = _trailers(old) if isinstance(old,frozenset) else prepare(old)["intervals"]
-            contacts.extend(Access(post.start,post.end,"flush",address+lo,hi-lo)
-                            for lo,hi in spans)
+            contacts.extend(Access(start,end,"flush",address+lo,hi-lo) for lo,hi in spans)
         state[slot] = shape
     return tuple(contacts),tuple(state)
+
+
+def cache_prepares(wave, plan, shapes, prior, index_marker, *, mode=4):
+    """A None slot is a proven zero, requiring a whole-index clear."""
+    return _contacts(wave.grants["rdram"].windows,_posts(wave,plan,shapes),prior,index_marker,mode)
 
 
 def score_scan(start,end,output,size):
@@ -176,6 +180,87 @@ def _after_experts(prior, down, groups, secondary):
     return _after_experts(prior,down,None,secondary)
 
 
+def _entry_prior(windows, prior, role, layer, doc, schedule, uncertain=None):
+    if not prior:
+        prior = (frozenset(PACKETS),)*len(windows)
+    if role in ("q","head"):
+        prior = (None,*prior[1:])
+    gap = len(doc["expert_layers"])-1 if role=="head" else layer-1 if role=="q" else -1
+    if gap>=0 and len(windows)==2:
+        matrix = doc["expert_layers"][gap]["roles"]["down"]
+        down = _footprint(matrix["valid_bytes"],matrix["padded_bytes"])
+        groups = None
+        if schedule is not None:
+            groups = {g["role"]:g for g in schedule["groups"]
+                      if g["kind"]=="expert" and g["layer"]==gap}
+        secondary = _after_experts(prior[1],down,groups,windows[1][0])
+        if isinstance(secondary,frozenset) and uncertain is not None:
+            uncertain.append(gap)
+        return None,secondary
+    return prior
+
+
+def capture_dense(result):
+    """Temporary wire payload of the winning post intervals and checked tape only."""
+    state = result.state
+    posts = [(tuple(_posts(w,p,PACKETS)),d["actions"]) for w,p,d in result.waves]
+    tape = [(a.begin,a.end,a.op,a.address,a.size) for a in state.tape]
+    payload = (state.layout,vars(state.geometry),posts,tape)
+    return base64.b64encode(zlib.compress(json.dumps(payload).encode(),1)).decode()
+
+
+def replay_dense(capture, dense, whole, doc, marker):
+    """Correct only the immutable winner's preparation tape after expert binding.
+
+    Each horizon step prepends prepare() before any static contacts or fences.
+    Check those exact original spans before replacing them. No expert transfer
+    or time is added to this dense-only sensitivity.
+    """
+    layout,geometry,batches,raw = json.loads(zlib.decompress(base64.b64decode(capture)))
+    audit = dense["audit"]
+    selected = audit["rows"][audit["index"]]
+    if any(list(map(list,x))!=layout for x in (dense["layout"],whole["layout"],selected["windows"])):
+        raise ValueError("dense replay requires the selected linked layout")
+    tape = tuple(Access(*args) for args in raw)
+    old = new = ()
+    cursor = 0
+    revised = []
+    uncertain = []
+    for wave,(posts,actions) in zip(dense["waves"],batches,strict=True):
+        if list(map(list,wave["actions"]))!=actions:
+            raise ValueError("dense winner actions changed")
+        packets = wave["packets"]
+        issues = [(slot,_footprint(packets[i]["valid"],packets[i]["bytes"]))
+                  for i,op,_,slot in wave["actions"] if op=="PI_ISSUE"]
+        if issues!=[(slot,key) for _,_,slot,key in posts]:
+            raise ValueError("dense winner issue order changed")
+        start = wave["start"]
+        while cursor<len(tape) and tape[cursor].begin<start:
+            revised.append(tape[cursor])
+            cursor += 1
+        absolute = [(a+start,b+start,slot,key) for a,b,slot,key in posts]
+        role,layer = wave["role"],wave["layer"]
+        old = _entry_prior(layout,old,role,layer,doc,None)
+        new = _entry_prior(layout,new,role,layer,doc,whole,uncertain)
+        before,old = _contacts(layout,absolute,old,marker,4)
+        after,new = _contacts(layout,absolute,new,marker,4)
+        if tape[cursor:cursor+len(before)]!=before:
+            raise ValueError("winning preselection contacts changed")
+        cursor += len(before)
+        revised.extend(after)
+    revised.extend(tape[cursor:])
+    metrics = selected["metrics"]
+    if tuple(revised)!=tape:
+        geometry = hz.jp.Geometry(**geometry)
+        metrics = dict(hz.jp.metrics(geometry,revised))
+        hz.check(geometry,revised,metrics)
+    return dict(scope="selected dense contacts only, initial secondary unknown",
+                uncertain_layers=uncertain,metrics=metrics,
+                delta={k:metrics.get(k,0)-selected["metrics"].get(k,0)
+                       for k in metrics.keys()|selected["metrics"].keys()
+                       if metrics.get(k,0)!=selected["metrics"].get(k,0)})
+
+
 def bind_dense_cache(token, step, mode, *, expert_schedule=None):
     """Bind only the ordinary warm resident HP waves of the V6 producer.
 
@@ -193,28 +278,9 @@ def bind_dense_cache(token, step, mode, *, expert_schedule=None):
         raise ValueError("expected one unbound dense matrix")
     nm,shapes,output = token.nm,token.shapes,token.out[role]
     marker = nm["buffer"][0]
-    # Every Q starts after native scratch. The first Q can preserve a
-    # secondary from this candidate's prior decision. For later Q and the
-    # head, do not invent expert traffic or silently reuse stale O trailers.
-    scratch = role in ("q","head")
-    gap = len(token.doc["expert_layers"])-1 if role=="head" else first.layer-1 if role=="q" else -1
-    groups = None
-    if gap>=0:
-        matrix = token.doc["expert_layers"][gap]["roles"]["down"]
-        down = _footprint(matrix["valid_bytes"],matrix["padded_bytes"])
-        if expert_schedule is not None:
-            groups = {g["role"]:g for g in expert_schedule["groups"]
-                      if g["kind"]=="expert" and g["layer"]==gap}
-
+    doc = token.doc
     def transition(w,p,prior):
-        windows = w.grants["rdram"].windows
-        if not prior:
-            # No preceding prefill/decision supplied: unknown, not proven zero.
-            prior = (frozenset(PACKETS),)*len(windows)
-        if scratch:
-            prior = (None,*prior[1:])
-        if gap>=0 and len(prior)==2:
-            prior = None,_after_experts(prior[1],down,groups,windows[1][0])
+        prior = _entry_prior(w.grants["rdram"].windows,prior,role,first.layer,doc,expert_schedule)
         return cache_prepares(w,p,shapes,prior,marker,mode=mode)
 
     after = step.after

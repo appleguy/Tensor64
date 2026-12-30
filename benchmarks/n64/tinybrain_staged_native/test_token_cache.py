@@ -6,7 +6,7 @@ from codesign.tick_e2e import joint_horizon as hz
 from codesign.tick_e2e.joint_precision import Geometry, Access
 from codesign.tick_e2e.precision_check import check
 from scale_cache import PACKETS
-from token_v6 import bind_dense_cache, cpu, tiled, _after_experts
+from token_v6 import bind_dense_cache, cpu, tiled, _after_experts, capture_dense, replay_dense
 
 
 BASE = 0x80000000
@@ -106,6 +106,37 @@ class DenseCache(unittest.TestCase):
             old = tuple(tiled(NM,PACKETS,SCORES)(w,p,{}))
             self.assertEqual(sum(a.op=="flush" for a in old),12)
             self.assertEqual(sum(a.op=="R" and a.address==SCORES for a in old),2)
+
+    def test_fixed_winner(self):
+        stage = fixture("q", ["q4","q4"], [0,1], layer=1)
+        state = advance(stage)
+        wave,plan = stage[1][:2]
+        actions = [[i,"PI_ISSUE",0,i] for i in range(2)]
+        winner = NS(state=state,waves=[(wave,plan,dict(actions=actions))])
+        capture = capture_dense(winner)
+        packet = dict(valid=PACKETS["q4"]["valid"],bytes=PACKETS["q4"]["backing"])
+        rows = [dict(windows=state.layout,metrics=dict(state.metrics))]
+        dense = dict(layout=state.layout,audit=dict(rows=rows,index=0),
+                     waves=[dict(actions=actions,role="q",layer=1,start=0,packets=[packet]*2)])
+        doc = dict(expert_layers=[dict(roles=dict(down=dict(valid_bytes=26880,padded_bytes=27136)))])
+        primary = dict(actions=[])
+        down = dict(actions=[[0,"PI_ISSUE",0,1]],requests=[
+            dict(role="down",ram=BASE+65536,valid_bytes=26880,pi_bytes=27136)])
+        def replay(miss,layout=state.layout):
+            groups = [dict(row,role=name,layer=0,kind="expert")
+                      for name,row in (("gate",primary),("down",down),("bypass",miss))]
+            return replay_dense(capture,dense,dict(layout=layout,groups=groups),doc,BASE)
+        exact = replay(down)
+        self.assertEqual(exact["uncertain_layers"],[])
+        self.assertLess(exact["delta"]["D_flush_lines"],0)
+        partial = replay(primary)
+        self.assertEqual(partial["uncertain_layers"],[0])
+        self.assertEqual(partial["delta"],{})
+        with self.assertRaisesRegex(ValueError,"layout"):
+            replay(down,tuple(reversed(state.layout)))
+        actions.append([1,"USE",0,0])
+        with self.assertRaisesRegex(ValueError,"winner actions"):
+            replay(down)
 
     def test_known_templates_and_unknown_prior(self):
         base = BASE+65536

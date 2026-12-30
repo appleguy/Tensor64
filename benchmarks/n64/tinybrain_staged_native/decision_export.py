@@ -55,7 +55,7 @@ def issue_profiles(steps, costs):
     return tuple(orders),tuple(prices),exhaustive
 
 
-def select(steps,nm,model,timing=None,*,prefix=None,return_boundary=False):
+def select(steps,nm,model,timing=None,*,prefix=None,return_boundary=False,capture=False):
     """Local continuation takes a closed winning boundary, never another layout.
 
     Remote production currently exports one representative decision as JSON.
@@ -92,6 +92,11 @@ def select(steps,nm,model,timing=None,*,prefix=None,return_boundary=False):
         }
         for wave in docs["decision_waves"]["waves"]:
             wave["active_landings"]=1+max(ram for _,op,_,ram in wave["actions"] if op=="USE")
+    if capture:
+        from token_v6 import capture_dense
+        if prefix is not None:
+            raise ValueError("fixed-winner replay requires a standalone dense selection")
+        docs["_dense_capture"] = capture_dense(result)
     return (docs,result.state) if return_boundary else docs
 
 
