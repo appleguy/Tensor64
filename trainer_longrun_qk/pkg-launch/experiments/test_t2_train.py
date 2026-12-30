@@ -74,6 +74,17 @@ class Training(unittest.TestCase):
             for field in ("model", "opt", "rng"):
                 torch.testing.assert_close(resumed.pop(field), direct.pop(field), rtol=0, atol=0)
             self.assertEqual(resumed, direct)
+            class Finite(FakeStream):
+                def batch(self, step):
+                    if step > 2:
+                        raise ValueError("Source ended")
+                    return super().batch(step)
+
+            reader.Stream = Finite
+            self.assertEqual(run("finite", 2)["step"], 2)
+            with self.assertRaisesRegex(ValueError, "Source ended"):
+                run("exhaust", 3)
+            self.assertEqual(run("exhaust", 2)["cursor"], 2)
             root = Path(folder)
             t.checkpoint(root, {"step": 4096})
             t.checkpoint(root, {"step": 4352})

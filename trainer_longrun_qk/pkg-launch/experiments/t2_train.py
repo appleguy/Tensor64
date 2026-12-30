@@ -6,10 +6,12 @@ import json
 import math
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import time
 from types import ModuleType
+from threading import Event
 
 import numpy as np
 import torch
@@ -223,7 +225,7 @@ def restore(root, recipe, model, opt, device):
     return state["step"], state["cursor"], state["next_digest"]
 
 
-def train(args, reader, text, builder, device="cuda"):
+def train(args, reader, text, builder, device="cuda", stop=None):
     micro, = args.micro
     if micro < 1 or ROWS % micro or args.until is None or args.until <= 0:
         raise ValueError("Use a divisor of 64 and a positive absolute --until step")
@@ -232,6 +234,7 @@ def train(args, reader, text, builder, device="cuda"):
     model = builder.build(device)
     opt = optimizer(model, fused=device == "cuda")
     held = reader.Stream(text, held=True).batch(0)[0]
+    validation_batch = pack(held, min(32, micro))
     recipe = dict(name="t2.hybrid.base", seed=SEED, reader=READER, model=args.model_pin,
                   held=reader.batch_digest(held), targets=TARGETS, length=WIDTH, micro=micro,
                   mix=[source_rows(i) for i in range(1, 6)], warmup=128, peak=6e-4,
@@ -254,9 +257,17 @@ def train(args, reader, text, builder, device="cuda"):
     with ThreadPoolExecutor(max_workers=1) as pool:
         for step in range(first + 1, args.until + 1):
             data, consumed = current
-            future = pool.submit(batch, stream, step + 1)
+            future = pool.submit(batch, stream, step + 1) if step < args.until else None
             history.append(update(model, opt, pack(data, micro), step, device))
-            save = step % 256 == 0 or step == args.until
+            # A failed lookahead must never discard a completed finite-source update.
+            stamp = clock()
+            failure = future.exception() if future else None
+            current = future.result() if future and failure is None else None
+            blocked = clock() - stamp
+            wait += blocked
+            total_wait += blocked
+            interrupted = stop is not None and stop.is_set()
+            save = step % 256 == 0 or current is None or interrupted
             if save or step % 32 == 0 or step == first + 1:
                 values = torch.stack(history).cpu()
                 if not torch.isfinite(values).all():
@@ -270,21 +281,16 @@ def train(args, reader, text, builder, device="cuda"):
                 window, wait = end, 0.
             if save:
                 stamp = clock()
+                opt.zero_grad(set_to_none=True)
                 with torch.no_grad():
                     model.eval()
-                    held_ce = update(model, None, pack(held, min(32, micro)), 0, device).item()
+                    held_ce = update(model, None, validation_batch, 0, device).item()
                     model.train()
                 if not math.isfinite(held_ce):
                     raise FloatingPointError(f"Nonfinite held CE at {step}")
                 validation += clock() - stamp
-            stamp = clock()
-            current = future.result()
-            blocked = clock() - stamp
-            wait += blocked
-            total_wait += blocked
-            if save:
                 stamp = clock()
-                digest = reader.batch_digest(current[0])
+                digest = reader.batch_digest(current[0]) if current is not None else None
                 checkpoint(args.root, dict(step=step, recipe=recipe, cursor=consumed,
                            model=model.state_dict(), opt=opt.state_dict(), next_digest=digest,
                            held_ce=held_ce, rng=torch.get_rng_state(),
@@ -294,8 +300,13 @@ def train(args, reader, text, builder, device="cuda"):
                 elapsed = clock() - start
                 emit(saved=step, held_ce=held_ce, next_digest=digest, cursor=consumed,
                      elapsed_s=elapsed, validation_s=validation, save_s=saving,
+                     peak_bytes=torch.cuda.max_memory_allocated() if device == "cuda" else None,
                      input_wait_total_s=total_wait, net_targets_s=(step-first)*TARGETS/elapsed)
                 window, wait = clock(), 0.
+                if failure is not None:
+                    raise failure
+                if interrupted:
+                    raise SystemExit(143)
 
 
 def main():
@@ -314,8 +325,13 @@ def main():
     reader.LENGTH = WIDTH
     reader.POSITIONS = np.arange(WIDTH, dtype=np.int32)
     builder = module(args.model, "t2_model", args.model_pin)
-    run = train if args.train else profile
-    run(args, reader, reader.Text(args.tokenizer), builder)
+    text = reader.Text(args.tokenizer)
+    if args.train:
+        stop = Event()
+        signal.signal(signal.SIGTERM, lambda *_: stop.set())
+        train(args, reader, text, builder, stop=stop)
+    else:
+        profile(args, reader, text, builder)
 
 
 if __name__ == "__main__":
