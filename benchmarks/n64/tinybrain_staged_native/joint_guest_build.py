@@ -148,6 +148,8 @@ def options(parser):
     parser.add_argument("--observe", action="store_true")
     parser.add_argument("--observe-transition", action="store_true",
                         help="calibrate first warm live bypass pair and first resident head pair")
+    parser.add_argument("--cross-chunk", type=Path, default=os.environ.get("T64_CROSS_CHUNK"),
+                        help="first-down SD issue edges for b18 OP6")
     parser.add_argument("--q6h-observe", choices=("ordinary", "resident"),
                         default=os.environ.get("T64_Q6H_OBSERVE"),
                         help="compare matched b18 HALF-down activation lifetimes")
@@ -830,6 +832,11 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
         if args.op6_observe:
             import op6_observe
             source_passes += (op6_observe.apply,)
+        if args.cross_chunk:
+            if not args.op6_observe or not args.split_schedule or not args.cold_schedule:
+                parser.error("cross-chunk edges require OP6 split observation")
+            import joint_cross
+            source_passes += (joint_cross.bind(args,cfg),)
         if args.observe_ranks:
             if workload.position > 32 or target != "tinybrain_joint_whole_v6_q6d":
                 parser.error("ordinary rank observation requires one Q6D prompt tile")

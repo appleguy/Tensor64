@@ -666,8 +666,43 @@ def _native_views(lines, direct, *, b10=False, b42=False):
 
 OP6_FIXTURE = "tinybrain-router-prep-op6"
 OP6_ROM = "47875da2850ebaa50c5a05d998fd31757918ee391b91fe558bba2110ea3e99c5"
+CROSS_FIXTURE = "tinybrain-router-prep-cross"
+CROSS_ROM = "f3404dc0cc89582077dbe1162a7fd772ec31aaf71bd93a63a37e72ae585a694e"
 OP6_FIELDS = ("i l e w src release begin end eligible tail seen head ready enter issue status "
               "poll busy idle ack restore ret consume s seq page slot wait admit")
+
+
+def _cross_records(lines):
+    ids = next((k for k, line in enumerate(lines) if line.startswith("TBDS,IDS,")), -1)
+    indices = [k for k, line in enumerate(lines) if line.startswith("TBDS,CROSS,")]
+    if not indices or indices != list(range(indices[0], ids)):
+        raise ValueError("expected CROSS block immediately before IDS")
+    rows = [_parse(lines[k], "CROSS", "i post claim sectors issue wait span") for k in indices]
+    return lines[:indices[0]] + lines[ids:], rows
+
+
+def _check_cross(result, rows):
+    # Layer-zero OP6 samples are a subset of the all-layer carried fills.
+    sampled = {}
+    for r in result["op6"]:
+        if r["src"] == 1:
+            if r["tail"] > r["release"] or r["enter"] > r["wait"]:
+                raise ValueError("CROSS descriptor outside carry window")
+            sampled[r["i"]] = sampled.get(r["i"], 0) + r["enter"] - r["release"]
+    for i, (r, p) in enumerate(zip(rows, result["phases"][1:], strict=True), 1):
+        fills = p["resident_expert"]["fill"]
+        count = sum(m.bit_count() for m in fills)
+        sectors = sum(m.bit_count()*band[2] for m, band in zip(fills, _T5_BANDS, strict=True))
+        if (r["i"], r["post"], r["claim"], r["sectors"]) != (i, count, count, sectors):
+            raise ValueError("CROSS counts disagree with live fills")
+        issue, wait, span = r["issue"], r["wait"], r["span"]
+        gate, down = p["operators"]["gate"], p["operators"]["down"]
+        if (any(bool(t) != bool(count) for t in (issue, wait, span))
+                or issue > min(p["singleton"]["select"], gate["rail"]-gate["sd"]-gate["pi"])
+                or wait > min(p["singleton"]["wait"], down["sd"])
+                or span < sampled.get(i, 0) or issue + span + wait > p["ticks"]):
+            raise ValueError("CROSS timing outside nested rails or phase")
+    result["cross"] = rows
 
 
 def _op6_records(lines):
@@ -1025,6 +1060,11 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             raise ValueError("OP6 link mismatch")
         selected = 1
         choice = (rom_zhash, (23,), 0x7ff, 618, 26)
+    elif fixture == CROSS_FIXTURE or rom_zhash == CROSS_ROM:
+        if fixture != CROSS_FIXTURE or rom_zhash != CROSS_ROM:
+            raise ValueError("CROSS link mismatch")
+        selected = 1
+        choice = (rom_zhash, (23,), 0x7ff, 618, 27)
     elif view or any(pin == rom_zhash for pin, _ in ROUTER_VIEW.values()):
         if not view or view[0] != rom_zhash:
             raise ValueError("native view link mismatch")
@@ -1042,7 +1082,9 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         lines, queue = _queue_witness(lines, 4)
         if fixture in Q6H:
             lines, q6h = _q6h_rows(lines, Q6H[fixture][1])
-        if fixture == OP6_FIXTURE:
+        if fixture == CROSS_FIXTURE:
+            lines, cross = _cross_records(lines)
+        if fixture in (OP6_FIXTURE, CROSS_FIXTURE):
             lines, op6 = _op6_records(lines)
         if fixture in FIRST_DOWN:
             import down_request16_receipt
@@ -1053,7 +1095,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             lines, down_rows = _down_rows(lines, DOWN_PREP[fixture][1])
         if view:
             lines, view_rows = _native_views(lines, view[1], b10=fixture in B10_VIEW)
-        if (view and fixture not in B10_VIEW) or fixture in ROUTER_PREP or fixture in Q6H or fixture == OP6_FIXTURE:
+        if ((view and fixture not in B10_VIEW) or fixture in ROUTER_PREP or fixture in Q6H
+                or fixture in (OP6_FIXTURE, CROSS_FIXTURE)):
             prep = _prep_rows(lines, selected)
             lines = prep["clean_lines"]
         router = _router_rows(lines, choice[2], choice[1])
@@ -1171,8 +1214,10 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             if sum(r["wall"] for r in q6h if r["i"] == i) > phase["operators"]["down"]["wall"]:
                 raise ValueError("Q6H epochs exceed down window")
         result["q6h"] = q6h
-    if fixture == OP6_FIXTURE:
+    if fixture in (OP6_FIXTURE, CROSS_FIXTURE):
         _check_op6(result, op6)
+    if fixture == CROSS_FIXTURE:
+        _check_cross(result, cross)
     if fixture in DOWN_PREP:
         for row, phase in zip(down_rows, result["phases"][1:], strict=True):
             op = phase["operators"]["down"]
