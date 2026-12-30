@@ -39,6 +39,7 @@ class CreditBundleEntryTest(unittest.TestCase):
             self.assertIn('--queue-envelope', command)
             self.assertIn('--mixed-link-scout', command)
             self.assertIn('--scout-map', command)
+            self.assertNotIn('--scout-handoffs', command)
             self.assertEqual(build.call_args.kwargs['env']['T64_Q6D_PAIR'], '1')
         def bad_mode(path, *args, **kwargs):
             if path.resolve() == manifest.resolve():
@@ -52,6 +53,12 @@ class CreditBundleEntryTest(unittest.TestCase):
                 contextlib.redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit):
             planner_build.main()
         self.assertIn('T64_SCOUT_PAGES is incompatible', error.getvalue())
+        with patch.object(sys, 'argv', ['planner_build.py', '--credit-bundles', str(manifest),
+                '--scout', str(root/'unused-q6d-scout.nm')]), \
+                patch.dict(os.environ, {'T64_SCOUT_OUTPUT':'1'}), \
+                contextlib.redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit):
+            planner_build.main()
+        self.assertIn('T64_SCOUT_OUTPUT is incompatible', error.getvalue())
 
     @unittest.skipUnless(os.getenv("T64_Q4_PAIR"), "optional linked credit fixtures")
     def test_both_winners_reach_the_guest_emitter(self):

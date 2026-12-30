@@ -722,6 +722,8 @@ def main():
         parser.error('scout requires a bundle and a fresh output path')
     if args.credit_bundles and args.scout and os.environ.get('T64_SCOUT_PAGES'):
         parser.error('credit scout uses the linked queue envelope; T64_SCOUT_PAGES is incompatible')
+    if args.credit_bundles and args.scout and os.environ.get('T64_SCOUT_OUTPUT') == '1':
+        parser.error('credit scout uses the selected output layout; T64_SCOUT_OUTPUT is incompatible')
     if args.final_map and (args.scout or args.check or not selected):
         parser.error('a final map requires a selected bundle and an SDK link')
     if bool(args.produce) != bool(args.plan_out):
@@ -779,7 +781,8 @@ def main():
                 raise ValueError('cache actions require split transfers')
             flags.append('--planned-split-cache')
         if args.scout:
-            if observe and summary.get("route_cpu") == "paired" and "matrix_handoffs" not in summary:
+            if (not args.credit_bundles and observe and summary.get("route_cpu") == "paired"
+                    and "matrix_handoffs" not in summary):
                 flags.append("--scout-handoffs")
             if os.environ.get("T64_SCOUT_OUTPUT") == "1":
                 flags.append("--scout-output")
