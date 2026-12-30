@@ -113,6 +113,7 @@ SOURCES = {
     "tinybrain_joint_mixed_issue_log": "benchmarks/n64/tinybrain_staged_native/mixed_issue_receipt.py",
     "tinybrain_joint_session_log": "benchmarks/n64/tinybrain_staged_native/joint_session_receipt.py",
     "tinybrain_joint_whole_v6_log": "benchmarks/n64/tinybrain_staged_native/joint_whole_v6_receipt.py",
+    "tinybrain_activation_choice_log": "benchmarks/n64/tinybrain_packed_kernels/activation_choice.py",
     "tinybrain_plan_observation_log": "benchmarks/n64/tinybrain_staged_native/plan_observation.py",
     "tinybrain_ap_log": "benchmarks/n64/tinybrain_packed_kernels/ap_receipt.py",
     "tinybrain_whole_v6_events_log": "benchmarks/n64/tinybrain_staged_native/whole_v6_events_receipt.py",
