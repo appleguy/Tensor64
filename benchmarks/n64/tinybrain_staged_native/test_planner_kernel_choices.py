@@ -209,12 +209,54 @@ class KernelBinding(unittest.TestCase):
         cls.program = pc._read(paths['imem-plan'])
         cls.model = pc._read(paths["model-description"])
         cls.waves = pc._read(paths["token-waves"])
+        cls.whole = pc._read(paths["whole-schedule"])
+        homes = pc._read(paths["precision-plan"])["homes"]
+        cls.memory = pc.Memory.bind(cls.waves["memory"], cls.whole["layout"],
+            SimpleNamespace(arena=tuple(homes["jp_landing_arena"]), landing=tuple(homes["hp_second"])))
         cls.split = pc._read(paths["split-schedule"])
         cls.schedule = paths["split-schedule"]
         cls.cold = paths["cold-schedule"]
         cls.workload = pc.default_workload()
         cls.table = [0x80090000,0x80090400]
         cls.nm = "80090000 00000400 r tb_pk_value_parts\n"
+
+    def test_warm_router(self):
+        from joint_warm_router import bind, PADDED
+        base = self.memory.layout[0][0]
+        grant = [base, base + PADDED]
+        view = dict(mode="view", grant=grant)
+        groups = self.whole["groups"]
+        group = next(g for g in groups if g["role"] == "router")
+        scratch = group["requests"][0]["ram"] - 64
+        nm = f"{base:08x} 00019a00 b buffer\n{scratch:08x} 00010080 b scratch\n"
+
+        def choose(offer, *, cap=3, sizing=False, linked=nm, whole=self.whole):
+            return pc._warm_router(offer, workload=SimpleNamespace(cap=cap), description=self.model,
+                whole=whole, linked=linked, memory=self.memory, sizing=sizing)
+
+        scout = choose(dict(mode="view"), sizing=True)
+        self.assertEqual(scout, {"mode":"view","steps":3})
+        with self.assertRaises(ValueError):
+            bind(scout, cap=3, sizing=False, nm=nm)
+        self.assertEqual(choose(dict(mode="copy"), cap=11), {"mode":"copy","steps":11})
+        self.assertEqual(choose(view), dict(view, steps=3))
+        self.assertEqual(choose(view, cap=11), dict(view, steps=11))
+        self.assertNotIn("steps", view)
+        for bad in (dict(mode="copy", grant=grant), dict(mode="view"), dict(view, steps=11),
+                    dict(view, grant=[base,grant[1]-64]), dict(view, grant=[base+64,grant[1]+64])):
+            with self.assertRaises(ValueError):
+                choose(bad)
+        with self.assertRaises(ValueError):
+            choose(view, sizing=True)
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            choose(view, linked=nm+f"{base+65536:08x} 00000040 b active\n")
+        with self.assertRaisesRegex(ValueError, "linked buffer"):
+            choose(view, linked=nm.replace("00019a00", "00010000"))
+        for update in (dict(requests=[dict(p,lba=p["lba"]+1) for p in group["requests"]]),
+                       dict(bootstrap=True), dict(actions=group["actions"][:-1])):
+            with self.assertRaises(ValueError):
+                choose(view, whole=dict(self.whole, groups=[
+                    dict(g, **update) if g is group else g for g in groups]))
 
     def bind(self, kernel, *, schedule=None, nm=None, prior=None, **opts):
         program = dict(v_kernel=kernel)

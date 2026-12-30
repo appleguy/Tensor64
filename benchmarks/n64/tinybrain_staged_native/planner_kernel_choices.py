@@ -188,6 +188,47 @@ def _router_landing(scout, position, memory, grant):
     return position.landing
 
 
+def _warm_router(offer, *, workload, description, whole, linked, memory, sizing):
+    """Bind the decode-only native view. Its buffer reuses A after the O join."""
+    from joint_warm_router import bind, NATIVE_LBA, PADDED
+    from joint_whole_schedule import native_source, SECTOR
+    if not isinstance(offer, dict) or set(offer) - {"mode", "steps", "grant"}:
+        raise ValueError("invalid warm router offer")
+    spec = dict(mode=offer.get("mode"), steps=offer.get("steps", workload.cap))
+    if "grant" in offer:
+        spec["grant"] = offer["grant"]
+    arm = bind(spec, cap=workload.cap, sizing=sizing, nm=linked)
+    groups = [g for g in whole["groups"] if g["role"] == "router"]
+    if ([g["layer"] for g in groups] != list(range(description["layers"])) or
+            description["sector_bytes"] != SECTOR):
+        raise ValueError("incomplete warm router schedule")
+    cart, end = memory.cart["native_cart"]
+    capacity = whole["native_capacity"]
+    scratch, _ = native_source(groups, capacity, cart)
+    base, limit = memory.layout[0]
+    for g in groups:
+        if (g["kind"] != "native" or g["bootstrap"] or g["relocation"] != "fixed"
+                or g["call_bytes"] != 73728 or len(g["requests"]) != 2):
+            raise ValueError("unsupported V6 warm router group")
+        first, last = g["requests"]
+        if (first["lba"] != NATIVE_LBA + g["file_offset"] // SECTOR or
+                first["skip"] != 224 or last["skip"] or first["pi_bytes"] != limit-base
+                or last["lba"] != first["lba"] + first["sectors"]
+                or first["pi_bytes"] + last["pi_bytes"] != PADDED):
+            raise ValueError("warm router fragments differ from native view")
+    if arm.grant:
+        live = symbols(linked)
+        if (base != arm.grant[0] or capacity > end-cart or
+                live.get("scratch") != (scratch-64, scratch+capacity+64)):
+            raise ValueError("warm router plan differs from linked buffer or scratch")
+        others = [v for k,v in live.items() if k != "buffer"] + list(memory.layout[1:])
+        if memory.read_only_arena:
+            others.append(memory.read_only_arena)
+        if any(lo < arm.grant[1] and base < hi for lo, hi in others):
+            raise ValueError("warm router grant overlaps live storage")
+    return spec
+
+
 def bind_kernel_choices(*, files, options, link, out, audit, dense_capture=None):
     """Run after placement/credit and matrix overrides. Only write derived inputs."""
     from joint_queue_v8 import envelope
@@ -249,6 +290,12 @@ def bind_kernel_choices(*, files, options, link, out, audit, dense_capture=None)
     keys = ("router_prices","router_confidence","ap_prices","queue_envelope","v_prices","v_evidence")
     choices = dict(v_kernel=chosen["v_kernel"],router_masks=masks,router_grant=grant,ap=ap,
                    basis=basis,**{k:opts.get(k) for k in keys})
+    if "warm_router" in opts:
+        if not shell:
+            raise ValueError("warm router requires the router shell")
+        choices["warm_router"] = _warm_router(opts["warm_router"], workload=workload,
+            description=description, whole=whole, linked=linked, memory=memory,
+            sizing=options.get("warm_router_sizing", False))
 
     def emit(key, obj):
         if key in files and _read(files[key]) == obj:
