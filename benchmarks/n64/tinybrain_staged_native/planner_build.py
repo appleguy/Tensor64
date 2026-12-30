@@ -143,7 +143,8 @@ def check_binding(info, binding):
         if info is not None:
             raise ValueError("workload requires a matching route binding")
         return
-    if info is None and binding.resolve() != HERE / "v6_decision_inputs.json":
+    if info is None and binding.resolve() not in (HERE / "v6_decision_inputs.json",
+                                                  HERE / "development/v6/calibration/binding.json"):
         raise ValueError("alternate route binding requires a workload")
     if json.loads(binding.read_text()).get("workload_info") != info:
         raise ValueError("route binding does not match workload identity")
@@ -844,11 +845,41 @@ def kernel_inputs_available(config, spec):
     return True
 
 
+def sdk_selection(bundle, summary, flags, output):
+    """Keep the selected identity independent of the recipe ultimately published."""
+    measured = summary.get("measured_bundle", {})
+    text = summary.get("text_placement", {})
+    whole = measured.get("schema") == "whole-run-v1"
+    reference = (flags[flags.index("--reference-rom")+1] if "--reference-rom" in flags
+                 else None)
+    reason = summary.get("fallback_reason") or measured.get("reason") or text.get("reason")
+    unpriced = bool(summary.get("fallback_reason") or (whole and not measured.get("clocks"))
+                    or (not whole and text and not text["priced"]))
+    selected = dict(variant=measured.get("variant"), bundle=str(bundle),
+                    rom=measured.get("measured_reference") or text.get("rom") or reference,
+                    symbols=measured.get("final_symbols") or text.get("symbols"))
+    placement = measured.get("text_placement") or text or summary.get("section_slot", {})
+    if placement or "b10_exec_offset" in summary:
+        selected["offset"] = placement.get("offset", summary.get("b10_exec_offset"))
+    return dict(selected=selected, output=str(output), fallback=unpriced,
+                reason=reason or ("measured reference" if selected["rom"] else "unpriced build"))
+
+
 def link_guest(bundle, summary, flags, output, env):
     """A changed executable invalidates the replay, never the observed source."""
     from joint_kernel_choices import STALE_TEXT_LINK
 
-    def link(where, args, environment=env):
+    selection = sdk_selection(bundle, summary, flags, output)
+
+    def link(where, args, environment=env, *, recipe=None, reason=None):
+        if "--mixed-link-scout" not in args:
+            context = dict(selection, recipe=recipe or selection["selected"], staged=where != output)
+            if reason:
+                context.update(fallback=True, reason=reason)
+            if context["fallback"]:
+                print(f'WARNING: SDK fallback to {context["recipe"]["bundle"]} '
+                      f'({context["reason"]}). No timing applies.', file=sys.stderr, flush=True)
+            args = [*args, "--sdk-selection", json.dumps(context)]
         print(f'Linking on mac.local in {where}', flush=True)
         return subprocess.call([sys.executable, '-B', str(HERE / 'joint_guest_build.py'),
                                 *args, '--output', str(where)], cwd=REPO, env=environment)
@@ -860,17 +891,22 @@ def link_guest(bundle, summary, flags, output, env):
         return link(output, flags)
     from build_stream import remote
     from uuid import uuid4
-    def candidate(path, args, environment):
+    def candidate(args, environment, **context):
         trial = output.with_name(output.name + "-candidate-" + uuid4().hex[:12])
-        code = link(trial, args, environment)
+        code = link(trial, args, environment, **context)
         if code == 0:
             # Publish only the verified candidate at the requested SDK path.
-            remote("python3", "-c", "import os,sys; os.rename(sys.argv[1],sys.argv[2])",
-                   str(trial), str(output), directory=str(output.parent))
-            print(json.dumps(dict(final_bundle=str(path), output=str(output))), flush=True)
+            remote("python3", "-c", """
+import json, os, sys
+trial, output = sys.argv[1:]
+with open(os.path.join(trial, "build", "measurement.json")) as f:
+    outcome = json.load(f)
+os.rename(trial, output)
+print(json.dumps(dict(final_bundle=outcome["built"]["bundle"], output=output, sdk_outcome=outcome)))
+""", str(trial), str(output), directory=str(output.parent))
         return code
 
-    code = candidate(bundle, flags, env)
+    code = candidate(flags, env)
     if whole:
         from whole_run_link import STALE_WHOLE_LINK, recipe_flags
         fallback = measured["fallback"]
@@ -889,8 +925,9 @@ def link_guest(bundle, summary, flags, output, env):
         clean.pop("T64_Q6D_PAIR", None)
         if fallback["guest_mode"] == "q6-down-pair":
             clean["T64_Q6D_PAIR"] = "1"
-        print(json.dumps(dict(whole_run_fallback=fallback)), flush=True)
-        return candidate(path, args, clean)
+        return candidate(args, clean,
+                         recipe=dict(variant=measured.get("incumbent"), bundle=str(path)),
+                         reason="selected ROM or final symbol map changed, retained incumbent")
     if code == 0:
         return 0
     if code != STALE_TEXT_LINK:
@@ -913,7 +950,8 @@ def link_guest(bundle, summary, flags, output, env):
     if "--reference-rom" in args:
         index = args.index("--reference-rom")
         del args[index:index+2]
-    code = link(output, args)
+    code = link(output, args, recipe=dict(variant=None, bundle=str(export), offset=fallback["offset"]),
+                reason=fallback["reason"])
     if code == 0:
         print(json.dumps(dict(final_bundle=str(export), output=str(output),
                               text_placement=fallback)), flush=True)
@@ -1036,6 +1074,9 @@ def main():
                         help='matching model and historical calibration for whole-token planning')
     parser.add_argument('--link', type=Path, help='rebind to sized symbols from a provisional link')
     parser.add_argument('--scout', type=Path, help='link for geometry only and emit provisional symbols')
+    parser.add_argument('--fallback-reason', help='why the producer retained the unpriced incumbent bundle')
+    parser.add_argument('--b10-exec-offset', type=int, choices=(0, 1024),
+                        help='use the original fixed-space b10 layout on an explicit bundle')
     parser.add_argument('--section-slot', type=Path, help='explicit fixed-capacity text slot on a supplied bundle')
     parser.add_argument('--final-map', type=Path, help='emit the final linked symbols for this bundle')
     parser.add_argument('--check', action='store_true', help='compare exported inputs without the SDK')
@@ -1063,6 +1104,10 @@ def main():
     parser.add_argument('--head-strip', choices=('stock', 'scheduled', 'stock-padded', 'auto'),
                         help='select tied Q6 head backing during scout and linked solve')
     args = parser.parse_args()
+    if args.fallback_reason is not None and (not args.bundle or not args.fallback_reason.strip()):
+        parser.error("--fallback-reason requires an explicit bundle and a reason")
+    if args.b10_exec_offset is not None and (not args.bundle or args.section_slot):
+        parser.error("--b10-exec-offset requires an explicit bundle without --section-slot")
     if args.section_slot and not args.bundle:
         parser.error("--section-slot requires an explicit --bundle")
     selected = args.bundle or args.measured_bundles or args.credit_bundles or args.retention_bundles
@@ -1126,6 +1171,13 @@ def main():
             if measured.get("schema") == "whole-run-v1":
                 from whole_run_link import recipe_flags
                 flags += recipe_flags(measured)
+        if args.fallback_reason:
+            summary["fallback_reason"] = args.fallback_reason
+        if args.b10_exec_offset is not None:
+            if "text_placement" in summary:
+                raise ValueError("conflicting text placements")
+            summary["b10_exec_offset"] = args.b10_exec_offset
+            flags += ["--b10-exec-offset", str(args.b10_exec_offset)]
         if args.section_slot:
             from whole_run_link import section_slot
             if "text_placement" in summary:
@@ -1138,7 +1190,7 @@ def main():
             summary['proposed_router'] = proposed_router(args)
         document = json.loads(bundle.read_text())
         if (not args.measured_bundles and not args.scout and not summary.get('route_cpu')
-                and document.get("reference_rom")):
+                and args.b10_exec_offset is None and not args.section_slot and document.get("reference_rom")):
             flags.extend(["--reference-rom", document["reference_rom"]])
         observe = document.get("observe", False) if args.observe is None else args.observe
         if observe:
@@ -1178,6 +1230,9 @@ def main():
         if args.measured_bundles:
             parser.error(str(error))
         parser.error(f'{error}. Set T64_PLAN to the development bundle')
+    if not args.check and "measured_bundle" in summary:
+        # The selection precedes final symbol verification. Only the SDK outcome is publishable.
+        summary["stage"] = "proposal"
     print(json.dumps(summary, sort_keys=True), flush=True)
     if not args.check:
         from datetime import datetime

@@ -146,6 +146,7 @@ def options(parser):
     parser.add_argument("--controller-costs", action="store_true")
     parser.add_argument("--sd-exposure", action="store_true")
     parser.add_argument("--observe", action="store_true")
+    parser.add_argument("--sdk-selection", type=json.loads, help=argparse.SUPPRESS)
     parser.add_argument("--reference-rom", help="report if this build reproduces a measured ROM")
     parser.add_argument("--section-slot", type=json.loads)
     parser.add_argument("--whole-run-symbols", help="require this measured final map and ROM")
@@ -219,6 +220,26 @@ def options(parser):
                         help="TBW2/TBY2 ordinary command-only SD accounting")
 
 
+def sdk_outcome(context, status, target):
+    """Only a reproduced, priced selection can transfer its reference timing."""
+    selected = context["selected"]
+    built = dict(context["recipe"], rom=status["linked_rom"], symbols=status["final_symbols"],
+                 file=target+".z64")
+    expected = selected["rom"]
+    matched = bool(expected and built["rom"] == expected and
+                   (not selected["symbols"] or built["symbols"] == selected["symbols"]))
+    fallback = context["fallback"]
+    applicable = matched and not fallback
+    reason = context["reason"]
+    if expected and not matched and not fallback:
+        reason = "linked image differs from selected reference"
+    return dict(status, selected=selected, built=built, output=context["output"],
+                reason=reason, fallback=fallback, timing_applicable=applicable,
+                timing_scope=status["timing_scope"] if applicable else None,
+                measurement_status=("fallback" if fallback else "matched" if matched else
+                                    "stale" if expected else "unpriced"))
+
+
 def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=None,
          tile_observer_name="ready"):
     """Apply caller-supplied passes after joint lowering, in caller order.
@@ -242,8 +263,6 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
     args = parser.parse_args()
     if args.whole_run_symbols is not None and (not args.reference_rom or args.mixed_link_scout):
         parser.error("whole-run replay requires a final link and reference ROM")
-    if args.b10_exec_offset is not None and not args.whole_run_symbols:
-        parser.error("b10 placement requires a measured whole-run link")
     choices = prep = None
     if args.text_placement and not args.imem_plan:
         parser.error("text placement requires the linked IMEM plan")
@@ -926,19 +945,22 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
         if link_checks:
             for check in link_checks:
                 check(nm)
-        if args.reference_rom:
-            from plan_measurements import linked_status
+        if args.reference_rom or args.sdk_selection:
+            from plan_measurements import _identity, linked_status
             if args.whole_run_symbols is None:
                 actual = build.remote("zhash", target+".z64", directory=args.output, capture=True).split()[0]
             status = linked_status(args.reference_rom, actual)
-            if args.whole_run_symbols is not None:
-                status.update(final_symbols=args.whole_run_symbols, route_cpu=args.route_cpu or "stock",
+            if args.whole_run_symbols is not None or args.sdk_selection:
+                status.update(final_symbols=_identity(nm), route_cpu=args.route_cpu or "stock",
                               b10_exec_offset=args.b10_exec_offset)
                 if args.section_slot is not None:
                     status["section_slot"] = slot
+            if args.sdk_selection:
+                status = sdk_outcome(args.sdk_selection, status, target)
             build.remote("tee", "build/measurement.json", data=json.dumps(status)+"\n",
                          directory=args.output, capture=True)
-            print(json.dumps(status), flush=True)
+            if not args.sdk_selection:
+                print(json.dumps(status), flush=True)
         if args.scout_map:
             with args.scout_map.open("x") as f:
                 f.write(nm)
@@ -948,6 +970,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             with args.final_map.open("x") as f:
                 f.write(nm)
             print("Final linked symbols", args.final_map)
+        if args.sdk_selection and not args.sdk_selection["staged"]:
+            print(json.dumps(dict(sdk_outcome=status)), flush=True)
     except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"joint guest: {error}")
 

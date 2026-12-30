@@ -562,6 +562,65 @@ class DevelopmentTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             recipe_flags(dict(winner, text_placement=dict(placement, offset=32)))
 
+    def test_sdk_outcome_distinguishes_reproduction_and_timing(self):
+        from joint_guest_build import sdk_outcome
+        from plan_measurements import linked_status
+        from whole_run_link import STALE_WHOLE_LINK, recipe_flags
+        import io
+        base = dict(bundle=str(entry.DEFAULT), measured_reference="a"*64,
+                    final_symbols="b"*64, guest_mode=None, text_placement=None)
+        winner = dict(bundle="fast.json", measured_reference="c"*64,
+                      final_symbols="d"*64, guest_mode=None, text_placement=None)
+        for mode in ("winner", "stale", "invalid"):
+            with self.subTest(mode=mode):
+                failed = mode == "stale"
+                valid = mode != "invalid"
+                choice = winner if valid else base
+                selected = dict(choice, schema="whole-run-v1", incumbent="base",
+                                variant="fast" if valid else "base", fallback=base,
+                                clocks={"fast": {"handback_count": 77}} if valid else {},
+                                reason="lower count" if valid else "unpriced, retained incumbent")
+                codes = [STALE_WHOLE_LINK, 0] if failed else [0]
+                with (patch("build_stream.remote") as promote, patch("sys.stderr", new_callable=io.StringIO) as err,
+                      patch("sys.stdout", new_callable=io.StringIO),
+                      patch.object(entry.subprocess, "call", side_effect=codes) as sdk,
+                      patch.object(entry, "options", return_value=({}, []))):
+                    self.assertEqual(entry.link_guest(Path(choice["bundle"]), dict(measured_bundle=selected),
+                                                      recipe_flags(choice), Path("/sdk/linked"), {}), 0)
+                promote.assert_called_once()
+                command = sdk.call_args.args[0]
+                ctx = json.loads(command[command.index("--sdk-selection")+1])
+                built = winner if mode == "winner" else base
+                rom = built["measured_reference"]
+                status = dict(linked_status(rom, rom), final_symbols=built["final_symbols"])
+                result = sdk_outcome(ctx, status, "guest")
+                self.assertEqual(result["selected"]["variant"], selected["variant"])
+                self.assertEqual(result["built"]["variant"], "fast" if mode == "winner" else "base")
+                self.assertEqual(result["built"]["rom"], rom)
+                self.assertEqual(result["built"]["symbols"], built["final_symbols"])
+                self.assertEqual(result["output"], "/sdk/linked")
+                self.assertTrue(result["reproduced"])
+                self.assertEqual(result["fallback"], mode != "winner")
+                self.assertEqual(result["timing_applicable"], mode == "winner")
+                self.assertEqual(bool(result["timing_scope"]), mode == "winner")
+                self.assertEqual("WARNING:" in err.getvalue(), mode != "winner")
+                self.assertNotIn("handback_count", json.dumps(result))
+                self.assertTrue(result["reason"])
+
+    def test_unpriced_sdk_build_reports_actual_identity(self):
+        from joint_guest_build import sdk_outcome
+        from plan_measurements import linked_status
+        ctx = entry.sdk_selection(Path("plain.json"), {}, [], Path("/sdk/ordinary"))
+        status = dict(linked_status(None, "a"*64), final_symbols="b"*64)
+        result = sdk_outcome(dict(ctx, recipe=ctx["selected"]), status, "plain")
+        self.assertEqual(result["measurement_status"], "unpriced")
+        self.assertEqual(result["built"]["file"], "plain.z64")
+        self.assertFalse(result["timing_applicable"])
+        self.assertFalse(result["fallback"])
+        ctx = entry.sdk_selection(Path("plain.json"), {"fallback_reason": "offer missing"}, [], Path("/sdk"))
+        self.assertTrue(ctx["fallback"])
+        self.assertEqual(ctx["reason"], "offer missing")
+
     def test_text_link_retries_only_stale_price_and_drops_reference(self):
         from joint_kernel_choices import STALE_TEXT_LINK
         with TemporaryDirectory(dir=Path.cwd()) as tmp, patch("builtins.print"):
@@ -616,6 +675,19 @@ class DevelopmentTest(unittest.TestCase):
                 self.assertNotIn("T64_ROUTE_CPU=paired", invoke.call_args.args[0])
                 if "stock" in args:
                     self.assertIn("T64_ROUTE_CPU=stock", invoke.call_args.args[0])
+
+    def test_default_binding_accepts_only_named_calibrations(self):
+        root = entry.HERE
+        compact = root / "development/v6/calibration/binding.json"
+        entry.check_binding(None, None)
+        with patch.object(Path, "read_text", return_value="{}"):
+            entry.check_binding(None, root / "v6_decision_inputs.json")
+            entry.check_binding(None, compact)
+            with self.assertRaisesRegex(ValueError, "alternate route binding"):
+                entry.check_binding(None, root / "development/v6/other/binding.json")
+        with patch.object(Path, "read_text", return_value='{"workload_info":{"position":25}}'):
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                entry.check_binding(None, compact)
 
     def test_workload_follows_sizing_and_final_link(self):
         workload = entry.DEFAULT.with_name("b10-workload.json")
