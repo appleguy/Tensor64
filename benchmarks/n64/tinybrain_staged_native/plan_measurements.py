@@ -48,7 +48,7 @@ def rank(row):
 
 
 def variant_proposal(table, context, variants, *, objective="decode"):
-    """Select a feature for the sizing link. Never inherit elapsed time or addresses."""
+    """Rank matched implementations without transferring elapsed time or addresses."""
     if not table or table["context"] != context:
         return None
     rows = table["programs"]
@@ -121,6 +121,71 @@ def context(link, options, observed, split_cache):
     return dict(symbols=_identity(Path(link).read_text()), position=options["position"],
                 observed=observed, split_cache=split_cache,
                 sd_profile=options.get("sd_profile", "ordinary"))
+
+
+def linked_bundle_identity(bundle, *, reference=None):
+    """Return the common context, full plan identity and linked symbol identity."""
+    shared, plan, symbols, _ = _linked_bundle_details(bundle, reference=reference)
+    return shared, plan, symbols
+
+
+def _linked_bundle_details(bundle, *, reference=None):
+    document = json.loads(bundle.read_text())
+    if reference is not None and document.get("reference_rom", reference) != reference:
+        raise ValueError("measured reference ROM differs from the linked bundle")
+    files = {key: (bundle.parent / path).resolve() for key, path in document["inputs"].items()}
+    model = json.loads(files["model-description"].read_text())
+    decision = json.loads(files["mixed-issue-plan"].read_text())
+    link = (files["mixed-issue-plan"].parent / decision["linked"]).resolve()
+    from joint_imem_v8 import load, verify_symbols
+    binding = load(files["imem-plan"], model)
+    backings = verify_symbols(link.read_text(), binding.strip_backing, binding.q4s_backing)
+    if binding.link is None or {key: tuple(span) for key, span in binding.link.items()} != backings:
+        raise ValueError("measured bundle requires matching linked IMEM backings")
+    session = json.loads(files["session-plan"].read_text())["selected"]
+    workload = document.get("workload_info") or {}
+    shared = context(link, dict(position=workload.get("position"),
+                               sd_profile=session.get("sd_receive", "ordinary")),
+                     document.get("observe", False), False)
+    symbols = shared.pop("symbols")
+    metadata = {key: value for key, value in document.items() if key not in ("inputs", "reference_rom")}
+    for key in ("workload", "binding"):
+        if key in metadata:
+            metadata[key] = json.loads((bundle.parent / metadata[key]).read_text())
+    shared.update(schedule=exported_plan({key: path for key, path in files.items() if key != "imem-plan"}),
+                  bundle_metadata=_identity(metadata))
+    return shared, exported_plan(files), symbols, binding
+
+
+def select_linked_bundle(table_path, *, objective):
+    """Select a measured reference bundle without applying its timing to a build."""
+    table = json.loads(table_path.read_text())
+    rows = table["programs"]
+    variants = {row["variant"] for row in rows}
+    if len(variants) < 2 or len(variants) != len(rows):
+        raise ValueError("expected multiple distinct measured bundle variants")
+    if len({row["plan"] for row in rows}) != len(rows):
+        raise ValueError("expected a distinct measured plan for each variant")
+    bundles = {}
+    bindings = []
+    for row in rows:
+        bundle = (table_path.parent / row["bundle"]).resolve()
+        shared, plan, symbols, binding = _linked_bundle_details(bundle, reference=row["rom"])
+        if shared != table["context"]:
+            raise ValueError("measured bundle workload or common schedule changed")
+        if (plan, symbols) != (row["plan"], row["symbols"]):
+            raise ValueError("measured bundle plan or link changed")
+        bundles[row["variant"]] = (bundle, row["rom"])
+        bindings.append(binding)
+    choice = variant_proposal(table, shared, variants, objective=objective)
+    bundle, rom = bundles[choice]
+    result = dict(variant=choice, objective=objective, measured_reference=rom,
+                  timing_scope="reference only")
+    if (shared["observed"] and {binding.pages[7] for binding in bindings} == {"q6", "strip"}
+            and all(binding.q4s_backing == "qw" and binding.strip_backing == "scheduled"
+                    for binding in bindings)):
+        result["guest_mode"] = "q6-down-pair"
+    return bundle, result
 
 
 def compatible(tables, context):

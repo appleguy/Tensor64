@@ -559,6 +559,10 @@ def main():
     selection.add_argument('--bundle', type=Path,
                         default=os.environ.get('T64_PLAN') or None)
     selection.add_argument('--produce', type=Path, help='solve from a linked model description')
+    selection.add_argument('--measured-bundles', type=Path,
+                           help='select an already linked bundle from a matched measurement table')
+    parser.add_argument('--objective', choices=('answer', 'decode'),
+                        help='rank measured bundles by total answer or decode ticks per decision')
     parser.add_argument('--plan-out', type=Path, help='fresh directory for solver output')
     parser.add_argument('--workload', type=Path, default=os.environ.get('T64_WORKLOAD') or None,
                         help='prompt and decision cap for both the sizing link and the deployed guest')
@@ -592,7 +596,20 @@ def main():
     parser.add_argument('--head-strip', choices=('stock', 'scheduled', 'stock-padded', 'auto'),
                         help='select tied Q6 head backing during scout and linked solve')
     args = parser.parse_args()
-    development = not (args.bundle or args.produce or args.check or args.scout)
+    selected = args.bundle or args.measured_bundles
+    development = not (selected or args.produce or args.check or args.scout)
+    if args.objective and not args.measured_bundles:
+        parser.error('--objective requires --measured-bundles')
+    if args.measured_bundles and (any((
+            args.bundle, args.workload, args.binding, args.link, args.scout, args.route_cpu,
+            args.sd_profile, args.q4s_backing, args.issue_model, args.ring_issue, args.head_strip,
+            args.controller_costs, args.operator_costs, args.sd_exposure, args.planned_split_cache,
+    )) or args.observe is not None):
+        parser.error('--measured-bundles requires the linked configuration without overrides')
+    if args.measured_bundles and not args.check and (
+            os.environ.get('T64_Q4W_EVENTS') == '1' or os.environ.get('T64_STEP5_BANK')
+            or 'T64_STEP5_OFFSET' in os.environ):
+        parser.error('--measured-bundles builds require the linked guest and placement without overrides')
     if args.head_strip and not (development or args.scout or (args.produce and args.link)):
         parser.error('head strip selection needs a scout or a linked replan')
     if (args.link or args.ring_issue or args.q4s_backing or (args.sd_profile and not development)
@@ -600,7 +617,7 @@ def main():
         parser.error('link, issue, SD and Q4S overrides require a new solve')
     if args.scout and (args.check or args.produce or args.scout.exists()):
         parser.error('scout requires a bundle and a fresh output path')
-    if args.final_map and (args.scout or args.check or not args.bundle):
+    if args.final_map and (args.scout or args.check or not selected):
         parser.error('a final map requires a selected bundle and an SDK link')
     if bool(args.produce) != bool(args.plan_out):
         parser.error('use --produce and --plan-out together')
@@ -608,23 +625,30 @@ def main():
         # An old bundle is evidence for the recorded build. A code change can
         # move the code-page backing, secondary landing and KV history together.
         return subprocess.call(development_command(args))
-    checking_seed = args.check and not (args.bundle or args.produce)
-    if not args.bundle:
-        args.bundle = DEFAULT
+    checking_seed = args.check and not (selected or args.produce)
     sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
     try:
-        bundle = produce(args.produce, args.plan_out, link=args.link,
-                         ring_issue=args.ring_issue, q4s_backing=args.q4s_backing, head_strip=args.head_strip,
-                         sd_profile=args.sd_profile, observe=args.observe, issue_model=args.issue_model,
-                         route_cpu=args.route_cpu, split_cache=args.planned_split_cache,
-                         workload=args.workload, binding=args.binding) if args.produce else args.bundle.resolve()
+        if args.measured_bundles:
+            from plan_measurements import select_linked_bundle
+            bundle, measured = select_linked_bundle(args.measured_bundles, objective=args.objective or 'decode')
+        elif args.produce:
+            bundle = produce(args.produce, args.plan_out, link=args.link,
+                             ring_issue=args.ring_issue, q4s_backing=args.q4s_backing, head_strip=args.head_strip,
+                             sd_profile=args.sd_profile, observe=args.observe, issue_model=args.issue_model,
+                             route_cpu=args.route_cpu, split_cache=args.planned_split_cache,
+                             workload=args.workload, binding=args.binding)
+        else:
+            bundle = (args.bundle or DEFAULT).resolve()
         summary, flags = options(bundle, route_cpu=args.route_cpu, workload=args.workload, binding=args.binding,
                                  sizing=checking_seed or bool(args.scout))
+        if args.measured_bundles:
+            summary['measured_bundle'] = dict(measured, bundle=str(bundle))
         if checking_seed:
             summary['scope'] = 'sizing inputs only'
             summary['proposed_router'] = proposed_router(args)
         document = json.loads(bundle.read_text())
-        if not args.scout and not summary.get('route_cpu') and document.get("reference_rom"):
+        if (not args.measured_bundles and not args.scout and not summary.get('route_cpu')
+                and document.get("reference_rom")):
             flags.extend(["--reference-rom", document["reference_rom"]])
         observe = document.get("observe", False) if args.observe is None else args.observe
         if observe:
@@ -660,6 +684,8 @@ def main():
         if args.final_map:
             flags += ['--final-map', str(args.final_map.resolve())]
     except (KeyError, TypeError, OSError, ValueError) as error:
+        if args.measured_bundles:
+            parser.error(str(error))
         parser.error(f'{error}. Set T64_PLAN to the development bundle')
     print(json.dumps(summary, sort_keys=True), flush=True)
     if not args.check:
@@ -667,6 +693,10 @@ def main():
         output = args.output or (Path('/Volumes/NVM/T64-build') /
                                  datetime.now().strftime('tinybrain-planned-%Y%m%d-%H%M%S-%f'))
         env = os.environ.copy()
+        if args.measured_bundles:
+            env.pop('T64_Q6D_PAIR', None)
+            if measured.get('guest_mode') == 'q6-down-pair':
+                env['T64_Q6D_PAIR'] = '1'
         env['PYTHONPATH'] = os.pathsep.join([str(REPO), str(CORE), str(HERE),
                                              env.get('PYTHONPATH', '')]).rstrip(os.pathsep)
         print(f'Linking on mac.local in {output}', flush=True)

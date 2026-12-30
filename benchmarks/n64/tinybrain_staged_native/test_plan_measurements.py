@@ -1,9 +1,14 @@
 """Exercise the calibration boundary without a console or prerecorded route."""
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import plan_measurements as m
 
@@ -46,6 +51,61 @@ class Ranking(unittest.TestCase):
         rows[1].update(decisions=2)
         with self.assertRaisesRegex(ValueError, "matched reference"):
             proposal(self.context)
+
+    @unittest.skipUnless(os.environ.get("T64_Q6D_PAIR_FIXTURES"), "requires the linked physical pair")
+    def test_linked_bundle_cli_with_synthetic_prices(self):
+        root = Path(os.environ["T64_Q6D_PAIR_FIXTURES"]).resolve()
+        rows = []
+        for variant, rom, first, decode, total in (
+            ("control", "ee33c61efd3b86afbbb83739b9f522eb45a85eed444eca445b98fd55e8bb2eaf", 10, 60, 75),
+            ("bound", "bdcd17aae48d5f52bd6741b230ee817fe2593f05808862cce3694d857421c42c", 50, 45, 100),
+        ):
+            bundle = root / variant / "bundle.json"
+            context, plan, symbols = m.linked_bundle_identity(bundle)
+            rows.append(dict(variant=variant, rom=rom, bundle=str(bundle), plan=plan, symbols=symbols,
+                             first_ticks=first, decode_ticks=decode, total_ticks=total, decisions=3))
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            import planner_build
+            table = Path(tmp) / "synthetic-comparison.json"
+            data = dict(context=context, programs=rows)
+            table.write_text(json.dumps(data))
+            cli = Path(__file__).with_name("planner_build.py")
+            command = [sys.executable, "-B", str(cli), "--measured-bundles", str(table), "--check"]
+            for objective, row in zip(("answer", "decode"), rows, strict=True):
+                result = subprocess.run([*command, "--objective", objective], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["measured_bundle"],
+                                 dict(variant=row["variant"], objective=objective, bundle=row["bundle"],
+                                      measured_reference=row["rom"], timing_scope="reference only",
+                                      guest_mode="q6-down-pair"))
+                build = [str(cli), "--measured-bundles", str(table), "--objective", objective]
+                with (patch.object(sys, "argv", build), patch.object(sys, "path", sys.path.copy()),
+                      patch.object(planner_build.subprocess, "call", return_value=0) as launch,
+                      redirect_stdout(StringIO())):
+                    self.assertEqual(planner_build.main(), 0)
+                self.assertEqual(launch.call_args.kwargs["env"]["T64_Q6D_PAIR"], "1")
+                flags = launch.call_args.args[0]
+                self.assertEqual(Path(flags[flags.index("--imem-plan") + 1]).parent, root / row["variant"])
+                self.assertNotIn("--reference-rom", flags)
+            result = subprocess.run([*command, "--no-observe"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("without overrides", result.stderr)
+            result = subprocess.run(command[:-1], capture_output=True, text=True,
+                                    env=dict(os.environ, T64_Q4W_EVENTS="1"))
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("linked guest and placement without overrides", result.stderr)
+            for target, key, replacement, message in (
+                (context, "position", 3, "workload or common schedule changed"),
+                (rows[0], "plan", "0" * 64, "plan or link changed"),
+                (rows[0], "symbols", "0" * 64, "plan or link changed"),
+                (rows[0], "rom", "stale", "invalid measurement identity"),
+            ):
+                value = target[key]
+                target[key] = replacement
+                table.write_text(json.dumps(data))
+                with self.assertRaisesRegex(ValueError, message):
+                    m.select_linked_bundle(table, objective="decode")
+                target[key] = value
 
     def test_device_profile_controls_candidates(self):
         tables = json.loads((Path(m.__file__).parent / "development/v6/measurements.json").read_text())
