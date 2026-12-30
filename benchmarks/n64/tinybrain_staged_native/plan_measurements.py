@@ -385,13 +385,17 @@ def _compact_price(result):
     return price
 
 
+def _dense_action(waves):
+    dense = _selected_dense(waves)
+    return {key: dense[key] for key in ("windows", "issues", "early")}
+
+
 def _historical_geometry(bundle, document, final_map):
     def read(name):
         return json.loads((bundle.parent / document["inputs"][name]).read_text())
 
     waves = read("token-waves")
-    dense = _selected_dense(waves)
-    selection = {k: dense[k] for k in ("windows", "issues", "early")}
+    selection = _dense_action(waves)
     arena = waves["memory"].get("read_only_arena")
     if arena != read("mixed-issue-plan")["memory"].get("read_only_arena"):
         raise ValueError("different measured read-only reservations")
@@ -517,25 +521,53 @@ def rebind_linked_recipe(score, arm, *, bundle, sdk_outcome, guest_mode, text_pl
     action = _action_binding(bundle, built["rom"], binding_roots, final_nm=final_nm)
     if action != expected_action:
         raise ValueError("normalized actions or physical bindings differ from physical measurement")
+    if dense_index != expected.get("dense_index"):
+        raise ValueError("measured dense offer identity differs")
+    dense_action = None
+    if "dense_action" in expected:
+        document = json.loads(bundle.read_text())
+        waves = json.loads((bundle.parent / document["inputs"]["token-waves"]).read_text())
+        dense_action = _dense_action(waves)
+        if dense_action != expected["dense_action"]:
+            raise ValueError("measured dense windows or issue decisions differ")
     _check_parity(score["matched_parity"])
     if expected["historical"]:
         _check_parity(score["historical_parity"][arm], historical_base=expected["variant"] == score["incumbent"])
     result = score["arms"][arm]
     ids, clocks = _run_clocks(result, built["rom"], score["hz"])
     _price_partition(result["price"], clocks["handback_count"])
-    return dict(variant=expected["variant"], ids=ids, clocks=clocks, price=result["price"])
+    return dict(variant=expected["variant"], ids=ids, clocks=clocks, price=result["price"],
+                dense_action=dense_action)
 
 
 def select_rebound_recipe(score, verified):
-    """Rank a complete set of rebind results, or keep an unpriced incumbent."""
+    """Choose among complete verified joint assignments using physical Count."""
     base = score["incumbent"]
+    fallback = dict(variant=base, clocks={}, reason="unpriced, retained incumbent")
     expected = {recipe["variant"] for recipe in score["recipes"].values()}
     clocks = {row["variant"]: row["clocks"] for row in verified}
-    if len(clocks) != len(verified) or clocks.keys() != expected or not verified or any(
+    if base not in clocks or len(clocks) != len(verified) or clocks.keys() != expected or any(
             row["ids"] != verified[0]["ids"] for row in verified):
-        return dict(variant=base, clocks={}, reason="unpriced, retained incumbent")
-    winner = min(clocks, key=lambda variant: (clocks[variant]["handback_count"], variant != base, variant))
-    return dict(variant=winner, clocks=clocks, reason="verified physical through-handback Count")
+        return fallback
+    offers = sorted(verified, key=lambda row: row["variant"])
+    rows = []
+    for offer in offers:
+        action = offer["dense_action"]
+        if action is None:
+            return fallback
+        wall = offer["clocks"]["handback_count"]
+        _price_partition(offer["price"], wall)
+        rows.append(dict(action, wall=wall, metrics={}))
+    if len({(len(row["windows"]), len(row["issues"])) for row in rows}) != 1:
+        return fallback
+    from codesign.tick_e2e.joint_precision import choose
+
+    variants = [offer["variant"] for offer in offers]
+    selected, status = choose(rows, {"wall": 1}, 1.0, incumbent=variants.index(base))
+    if status != "OPTIMAL":
+        return fallback
+    return dict(variant=variants[selected], clocks=clocks,
+                reason="verified physical through-handback Count via joint_precision")
 
 
 def _rebound_executable(root, row):

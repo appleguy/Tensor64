@@ -137,6 +137,33 @@ class WholeRun(unittest.TestCase):
             for bad in (None, "moved"):
                 with self.assertRaisesRegex(ValueError, "verified SDK symbol map"):
                     replay(bad)
+            dense = dict(windows=[[0, 64]], issues=[True], early=True)
+            self.score["recipes"]["alt"]["dense_action"] = dense
+            waves = dict(audit=dict(index=0, rows=[dense]))
+            reads = [json.dumps(dict(inputs={"token-waves": "waves.json"})), json.dumps(waves)]
+            with patch.object(Path, "read_text", side_effect=reads):
+                self.assertEqual(replay("alt")["dense_action"], dense)
+            for field, changed in (("windows", [[16, 80]]), ("issues", [False])):
+                reads[1] = json.dumps(dict(audit=dict(index=0, rows=[dict(dense, **{field: changed})])))
+                with patch.object(Path, "read_text", side_effect=reads):
+                    with self.assertRaisesRegex(ValueError, "windows or issue"):
+                        replay("alt")
+
+    def test_joint_rebound_keeps_complete_assignments_and_incumbent(self):
+        self.score["recipes"] = {name: dict(variant=name) for name in ("base", "alt")}
+        self.score["incumbent"] = "base"
+        control = dict(variant="base", ids=(13, 7), clocks=dict(handback_count=100),
+                       price=dict(kernel_ticks=50, sd_ticks=20, pi_ticks=20, other_ticks=10),
+                       dense_action=dict(windows=[[0, 64]], issues=[False], early=False))
+        alt = dict(control, variant="alt", clocks=dict(handback_count=90),
+                   price=dict(control["price"], sd_ticks=10),
+                   dense_action=dict(windows=[[64, 128]], issues=[True], early=True))
+        self.assertEqual(m.select_rebound_recipe(self.score, [control, alt])["variant"], "alt")
+        for changed in (dict(alt, ids=(14, 7)), dict(alt, dense_action=None),
+                        dict(alt, dense_action=dict(alt["dense_action"], issues=[]))):
+            self.assertEqual(m.select_rebound_recipe(self.score, [control, changed])["clocks"], {})
+        tie = dict(alt, clocks=control["clocks"], price=control["price"])
+        self.assertEqual(m.select_rebound_recipe(self.score, [tie, control])["variant"], "base")
 
     def test_final_action_identity_keeps_queue_reservation_and_imem_visits(self):
         def identity(candidate):
