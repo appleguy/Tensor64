@@ -35,4 +35,10 @@ bound workload, grants, and runtime options. The full measured candidate set
 must match for ranking. Otherwise the incumbent keeps its own build identity
 and gets no timing. The final SDK link verifies the selected ROM and map again.
 
+Use `dense_action` to locate a matching candidate in a generated catalog.
+`dense_index` records the historical menu ordinal. The rebind compares the
+selected windows, issue order, program and emitted waves by contents.
+`read_only_arena` records linked historical geometry. It confers no address
+grant on a new build.
+
 Author · tensor64-sim · Codex GPT-6 · 01a2b8a5-5b30-79f3-b083-9d908115000d

@@ -142,6 +142,20 @@ class WholeRun(unittest.TestCase):
         self.assertEqual(identity("/original", 11), identity("/relocated", 11))
         self.assertNotEqual(identity("/original", 11), identity("/relocated", 12))
 
+    def test_action_identity_selects_dense_recipe_by_content(self):
+        first = dict(windows=[[0, 65536]], issues=[False], early=False, program=["serial"])
+        second = dict(windows=[[0, 65536], [65536, 131072]], issues=[True],
+                      early=True, program=["early"])
+
+        def identity(rows, index):
+            waves = dict(waves=[], audit=dict(rows=rows, index=index))
+            with (patch.object(Path, "read_text", return_value=json.dumps(waves)),
+                  patch.object(m, "_identity", side_effect=lambda value: value)):
+                return m.exported_plan({"token-waves": Path("waves.json")}, rebind=True)
+
+        self.assertEqual(identity([first, second], 1), identity([second], 0))
+        self.assertNotEqual(identity([first, second], 1), identity([first, second], 0))
+
 
 class Ranking(unittest.TestCase):
     def setUp(self):

@@ -465,7 +465,72 @@
       "text_placement": null,
       "historical": true,
       "dense_index": null,
-      "warm_router": null
+      "warm_router": null,
+      "dense_action": {
+        "windows": [
+          [
+            2150776704,
+            2150842240
+          ],
+          [
+            2148153088,
+            2148218624
+          ]
+        ],
+        "issues": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "early": true
+      },
+      "read_only_arena": null
     },
     "warm_view": {
       "variant": "warm_view",
@@ -484,7 +549,72 @@
           2150778048,
           2150852288
         ]
-      }
+      },
+      "dense_action": {
+        "windows": [
+          [
+            2150778048,
+            2150843584
+          ],
+          [
+            2148153088,
+            2148218624
+          ]
+        ],
+        "issues": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "early": true
+      },
+      "read_only_arena": null
     },
     "conflict": {
       "variant": "conflict",
@@ -507,7 +637,72 @@
           2150780096,
           2150854336
         ]
-      }
+      },
+      "dense_action": {
+        "windows": [
+          [
+            2150780096,
+            2150845632
+          ],
+          [
+            2148155136,
+            2148220672
+          ]
+        ],
+        "issues": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "early": true
+      },
+      "read_only_arena": null
     },
     "clear": {
       "variant": "clear",
@@ -530,7 +725,72 @@
           2150780096,
           2150854336
         ]
-      }
+      },
+      "dense_action": {
+        "windows": [
+          [
+            2150780096,
+            2150845632
+          ],
+          [
+            2148155136,
+            2148220672
+          ]
+        ],
+        "issues": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "early": true
+      },
+      "read_only_arena": null
     }
   },
   "action_bindings": {
@@ -540,10 +800,10 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "2fec1f4673a03b3bb7478fa99ef3fcbcf16fdd92bf4b87e3aab71d9e9ce7ec93",
+        "schedule": "fe547195b4d9ae7f0501dedb1f5a437f95d626da4878f563f40471fc1a80beee",
         "bundle_metadata": "c300e48ea11873049f3590b3a2269b4f6125dba468ec9c29f54c1851f278ccdc"
       },
-      "plan": "5e72e5fa39e207f576584e8ade9151fe5148e330a8ddd7b56a2bdc4927f6e3c2",
+      "plan": "63dfe86e9bf25b485a97bc77d07c4c1d1f5f7252c0b33cf575daad50cd746811",
       "symbols": "60ce07a591485c0d9802d65930cbc5e7c52c2c2474151bc98646da2578bac999"
     },
     "warm_view": {
@@ -552,10 +812,10 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "432412ec8b89dfbd090e8e117ef3d01f576371140094abddb11b35450c6e3e57",
+        "schedule": "415627158697a9f71765efc8af8cc90e80156db0b6198f678efc3f246a989819",
         "bundle_metadata": "c300e48ea11873049f3590b3a2269b4f6125dba468ec9c29f54c1851f278ccdc"
       },
-      "plan": "7bf6feb0fd8239b22ff035d815b5a53f238f3084e38b8b698d5390fac1ef090d",
+      "plan": "b2e947cb6fd9c6070608eaf9a447967e384992db5d0fc39241d9e05e2d05133a",
       "symbols": "9f0852d0f5868cdac832b23842118b06a4cd0f120db7570ab8206b9e83d738dd"
     },
     "conflict": {
@@ -564,10 +824,10 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "46b0ade93b85efceda090f322760744678355f67b7d27cd448e06c76e47f4593",
+        "schedule": "b747ae96d1274ebb2fcd5f498db97e34f20845b013bec47861cf6daf1e613ff9",
         "bundle_metadata": "c300e48ea11873049f3590b3a2269b4f6125dba468ec9c29f54c1851f278ccdc"
       },
-      "plan": "cc74e5dfb825767ac2c4e0827c026f2da6ed9334f4b1366cf95f919d34c65319",
+      "plan": "b15e6865566379d24cb13460d065aa55e42a0a428327c079ddc0a5cbae502ef3",
       "symbols": "9b7b0d4466c626234b4b2beb582f5456a864a11f6da189261e6db272a6aed716"
     },
     "clear": {
@@ -576,10 +836,10 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "46b0ade93b85efceda090f322760744678355f67b7d27cd448e06c76e47f4593",
+        "schedule": "b747ae96d1274ebb2fcd5f498db97e34f20845b013bec47861cf6daf1e613ff9",
         "bundle_metadata": "c300e48ea11873049f3590b3a2269b4f6125dba468ec9c29f54c1851f278ccdc"
       },
-      "plan": "cc74e5dfb825767ac2c4e0827c026f2da6ed9334f4b1366cf95f919d34c65319",
+      "plan": "b15e6865566379d24cb13460d065aa55e42a0a428327c079ddc0a5cbae502ef3",
       "symbols": "9b7b0d4466c626234b4b2beb582f5456a864a11f6da189261e6db272a6aed716"
     }
   },

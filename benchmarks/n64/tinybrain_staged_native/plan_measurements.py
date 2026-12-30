@@ -29,7 +29,15 @@ def _reference_contents(document, fields, root):
     return out
 
 
-def exported_plan(files, *, portable=False):
+def _selected_dense(waves):
+    audit = waves["audit"]
+    index = audit["index"]
+    if type(index) is not int or not 0 <= index < len(audit["rows"]):
+        raise ValueError("invalid selected dense row")
+    return audit["rows"][index]
+
+
+def exported_plan(files, *, portable=False, rebind=False):
     """Include every input. Only the path to a separately bound symbol map is local."""
     data = {}
     for name, path in files.items():
@@ -40,6 +48,9 @@ def exported_plan(files, *, portable=False):
             data[name] = json.loads(text)
             if name == "mixed-issue-plan":
                 data[name].pop("linked", None)
+            if rebind and name == "token-waves":
+                selected = _selected_dense(data[name])
+                data[name]["audit"] = {k: selected[k] for k in ("windows", "issues", "early", "program")}
             if portable and name == "kernel-choices":
                 data[name] = _reference_contents(data[name], KERNEL_REFERENCE_FIELDS, Path(path).parent)
                 # The router source label is reported but is not used for pricing or lowering.
@@ -188,9 +199,9 @@ def _linked_bundle_details(bundle, *, reference=None, portable=False, binding_ro
                 value = _reference_contents(value, ("placement",), roots.get("lane", source.parent))
                 metadata[key] = _reference_contents(value, ("read_only_reservation",), source.parent)
     shared.update(schedule=exported_plan({key: path for key, path in files.items() if key != "imem-plan"},
-                                         portable=portable),
+                                         portable=portable, rebind=rebind),
                   bundle_metadata=_identity(metadata))
-    return shared, exported_plan(files, portable=portable), symbols, binding
+    return shared, exported_plan(files, portable=portable, rebind=rebind), symbols, binding
 
 
 def select_linked_bundle(table_path, *, objective):
@@ -336,6 +347,30 @@ def _compact_price(result):
     return price
 
 
+def _historical_geometry(bundle, document, final_map):
+    def read(name):
+        return json.loads((bundle.parent / document["inputs"][name]).read_text())
+
+    waves = read("token-waves")
+    dense = _selected_dense(waves)
+    selection = {k: dense[k] for k in ("windows", "issues", "early")}
+    arena = waves["memory"].get("read_only_arena")
+    if arena != read("mixed-issue-plan")["memory"].get("read_only_arena"):
+        raise ValueError("different measured read-only reservations")
+    if arena is None:
+        return selection, None
+    low, high = arena
+    names = {"tb_pk_value_parts", "tb_pk_value_pad"}
+    symbols = [line.split() for line in final_map.read_text().splitlines()]
+    matches = [(name, int(address, 16), int(size, 16))
+               for address, size, kind, name in (row for row in symbols if len(row) == 4)
+               if name in names and kind.lower() == "r"]
+    if len(matches) != 1 or matches[0][1:] != (low, high-low) or high <= low:
+        raise ValueError("measured read-only arena differs from the final SDK map")
+    return selection, dict(interval=arena, capacity=high-low, symbol=matches[0][0],
+                           source="token-waves and mixed-issue-plan; verified final SDK symbol")
+
+
 def compact_score(score, manifest, *, root, binding_roots=None):
     """Derive a path-independent physical calibration from a matched score and manifest."""
     hz = score["hz"]
@@ -398,7 +433,9 @@ def compact_score(score, manifest, *, root, binding_roots=None):
             phase_counts=phases, price=price)
         if "linked" in arm:
             arms[name]["linked"] = arm["linked"]
-        recipes[name] = dict(_recipe_binding(dict(row, plan=plan)), warm_router=warm_router)
+        dense_action, arena = _historical_geometry(bundle, document, root / row["final_map"])
+        recipes[name] = dict(_recipe_binding(dict(row, plan=plan)), warm_router=warm_router,
+                             dense_action=dense_action, read_only_arena=arena)
         action_bindings[name] = _action_binding(bundle, row["rom"], binding_roots)
     return dict(schema=PORTABLE_SCORE, identity=PORTABLE_IDENTITY, hz=hz, context=context, workload=workload,
                 incumbent=manifest["incumbent"], arms=arms, recipes=recipes, action_bindings=action_bindings,
@@ -422,9 +459,9 @@ def rebind_linked_recipe(score, arm, *, bundle, sdk_outcome, guest_mode, text_pl
     if (sdk_outcome["fallback"] is not False or Path(built["bundle"]).resolve() != bundle.resolve()
             or (sdk_outcome["linked_rom"], sdk_outcome["final_symbols"]) != (built["rom"], built["symbols"])):
         raise ValueError("SDK outcome did not verify this bundle")
-    if (built["rom"], built["symbols"], guest_mode, text_placement, dense_index) != (
+    if (built["rom"], built["symbols"], guest_mode, text_placement) != (
             expected["rom"], expected["final_symbols"], expected["guest_mode"],
-            expected["text_placement"], expected["dense_index"]):
+            expected["text_placement"]):
         raise ValueError("SDK recipe differs from physical measurement")
     action = _action_binding(bundle, built["rom"], binding_roots)
     if action != score["action_bindings"][arm]:
@@ -539,7 +576,7 @@ def _whole_run(table, root):
                 _check_parity(score["historical_parity"][row["arm"]], historical_base=name == base)
             arm = score["arms"][row["arm"]]
             if portable:
-                recipe = {k:v for k,v in score["recipes"][row["arm"]].items() if k != "warm_router"}
+                recipe = _recipe_binding(score["recipes"][row["arm"]])
                 if recipe != _recipe_binding(row):
                     raise ValueError("portable score belongs to a different linked recipe")
             ids, clocks[name] = _run_clocks(arm, row["rom"], score["hz"])

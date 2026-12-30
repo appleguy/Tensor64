@@ -458,6 +458,79 @@
           2150776128,
           2150850368
         ]
+      },
+      "dense_action": {
+        "windows": [
+          [
+            2150776128,
+            2150841664
+          ],
+          [
+            2148157184,
+            2148222720
+          ]
+        ],
+        "issues": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "early": true
+      },
+      "read_only_arena": {
+        "interval": [
+          2148137472,
+          2148138496
+        ],
+        "capacity": 1024,
+        "symbol": "tb_pk_value_parts",
+        "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
       }
     },
     "clear": {
@@ -544,6 +617,79 @@
           2150776128,
           2150850368
         ]
+      },
+      "dense_action": {
+        "windows": [
+          [
+            2150776128,
+            2150841664
+          ],
+          [
+            2148157184,
+            2148222720
+          ]
+        ],
+        "issues": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "early": true
+      },
+      "read_only_arena": {
+        "interval": [
+          2148137472,
+          2148138496
+        ],
+        "capacity": 1024,
+        "symbol": "tb_pk_value_parts",
+        "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
       }
     },
     "early0": {
@@ -630,6 +776,79 @@
           2150776128,
           2150850368
         ]
+      },
+      "dense_action": {
+        "windows": [
+          [
+            2150776128,
+            2150841664
+          ],
+          [
+            2148155392,
+            2148220928
+          ]
+        ],
+        "issues": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "early": true
+      },
+      "read_only_arena": {
+        "interval": [
+          2148137472,
+          2148138496
+        ],
+        "capacity": 1024,
+        "symbol": "tb_pk_value_parts",
+        "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
       }
     },
     "serial700": {
@@ -716,6 +935,79 @@
           2150776128,
           2150850368
         ]
+      },
+      "dense_action": {
+        "windows": [
+          [
+            2150776128,
+            2150841664
+          ],
+          [
+            2148157184,
+            2148222720
+          ]
+        ],
+        "issues": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "early": false
+      },
+      "read_only_arena": {
+        "interval": [
+          2148137472,
+          2148138496
+        ],
+        "capacity": 1024,
+        "symbol": "tb_pk_value_parts",
+        "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
       }
     },
     "serial0": {
@@ -802,6 +1094,79 @@
           2150776128,
           2150850368
         ]
+      },
+      "dense_action": {
+        "windows": [
+          [
+            2150776128,
+            2150841664
+          ],
+          [
+            2148155392,
+            2148220928
+          ]
+        ],
+        "issues": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "early": false
+      },
+      "read_only_arena": {
+        "interval": [
+          2148137472,
+          2148138496
+        ],
+        "capacity": 1024,
+        "symbol": "tb_pk_value_parts",
+        "source": "token-waves and mixed-issue-plan; verified final SDK symbol"
       }
     }
   },
@@ -812,10 +1177,10 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "97d5888b039ac553f8df2ef75b2619fb88fd32ba21247942857a38653a77b10f",
+        "schedule": "85219e63e8f2b0bb59b52fba9e0191733b45ae9e4c4e7ab44974f9ed89629397",
         "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
       },
-      "plan": "9e3c3bd7ea475c74d26020b43a67ec7e891e14ac83e59c6cba66f592209d3651",
+      "plan": "7d20176b5a353f0c1a3a6a45e4e7ec95f1aa63eb17f287f934fd0d2e468110f9",
       "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
     },
     "clear": {
@@ -824,10 +1189,10 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "97d5888b039ac553f8df2ef75b2619fb88fd32ba21247942857a38653a77b10f",
+        "schedule": "85219e63e8f2b0bb59b52fba9e0191733b45ae9e4c4e7ab44974f9ed89629397",
         "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
       },
-      "plan": "9e3c3bd7ea475c74d26020b43a67ec7e891e14ac83e59c6cba66f592209d3651",
+      "plan": "7d20176b5a353f0c1a3a6a45e4e7ec95f1aa63eb17f287f934fd0d2e468110f9",
       "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
     },
     "early0": {
@@ -836,10 +1201,10 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "279b6c821240385749d0897d629b26dd4a09b8b441937ad4992b5c131b826017",
+        "schedule": "4f5abf691582e6394f438a8035ca75da4463a73c9fa5780822b23a95e4105190",
         "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
       },
-      "plan": "b359684df08cb7d5d95bb51e9152fde4a4e4082f753052810912a37e64f2189b",
+      "plan": "4332165fd96c12fe64cdfa05eaec3248ed9d0a847011ef2058949b615b84bbb5",
       "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
     },
     "serial700": {
@@ -848,10 +1213,10 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "087b8e4cd36bb3e51f93cf7c3dabcbcc54be62d548f39c15ae4aa4efc26a2186",
+        "schedule": "c1b890ee58dc7db3e4dd94864f0317fe4d390afe9be72768af5868b825ed6541",
         "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
       },
-      "plan": "3fd2aab38809e0698bde846326df8b92f0d7445ffe41740c9f57761a8eca4d53",
+      "plan": "aeb808351e65135091e896ae733937f2878bdd5b3c2f2f9058bf61a23fe8f8de",
       "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
     },
     "serial0": {
@@ -860,10 +1225,10 @@
         "observed": true,
         "split_cache": false,
         "sd_profile": "step5r2-phase4",
-        "schedule": "f58e4e3e1a3689a6972aad317816e2518290a9457a2d31585cf06c00d1e5037f",
+        "schedule": "26608d6a1412140f289e1045bd5752e9bd4e7280153e5a5a5dc26d525089c8b5",
         "bundle_metadata": "c19fe889c7b5beb3614d12d7a0b4e9e4fe32e11fe6d83384dc1fb0b69956c716"
       },
-      "plan": "b3be2bc52dc5a0604a72addf408c6d02a9db1e1b58bb57bb9fab32c88019efe7",
+      "plan": "4a3b6076b58ce0e1c88dec0c3f6cb8852fa61e0f6660e4b01b5de8e3b0a43592",
       "symbols": "b8c78d526e38c32ac735e7f934bd7134b94c8509984a7fdc2c522cb92034c3ec"
     }
   },
