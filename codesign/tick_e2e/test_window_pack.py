@@ -39,6 +39,14 @@ class Geometry(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate(objects, windows, exclusions, bad)
 
+    def test_tick_mixed_sizes_use_the_actual_last_payload_tail(self):
+        from codesign.tick_e2e.joint_placement import aligned_pack
+        objects = [obj("wide", 7, 8, 1, 1), obj("narrow", 6, 8, 1, 1)]
+        assignment = aligned_pack(objects, [window("a", 0, 24)], (), states=20)
+        self.assertEqual(assignment, {"narrow": 8, "wide": 16})
+        with self.assertRaises(NoPlacement):
+            aligned_pack(objects, [window("a", 0, 23)], (), states=20)
+
     def test_backtracking(self):
         windows = [window("a", 0, 10), window("b", 20, 30)]
         objects = [obj(str(i), n) for i, n in enumerate([6, 5, 3, 2, 2, 2])]

@@ -42,49 +42,67 @@ def verify(pools, counts, windows, exclusions, assignment):
     return sum(sum(p.values[:n]) for p,n in zip(pools,counts))
 
 
-def _cell_counts(model, gaps, counts, limit, align, before, after):
+def _cell_counts(model, gaps, counts, limit, align, before, after, *, last):
     """Assign fixed or solver-selected multiplicities to disjoint spans."""
-    extra = ((before+after+align-1)//align)*align
-    cells = {}
+    pitch = {size: ((size+before+after+align-1)//align)*align for size in counts}
+    if any(size <= 0 for size in counts):
+        raise ValueError("nonpositive payload")
+    tails = {size: step-size-after for size, step in pitch.items()}
+    cells = {(size,j): model.new_int_var(0,limit,f"s{size}g{j}")
+             for size in counts for j in range(len(gaps))}
     for size, count in counts.items():
-        if size <= 0 or size % align:
-            raise ValueError("payload not aligned")
-        for j in range(len(gaps)):
-            cells[size,j] = model.new_int_var(0,limit,f"s{size}g{j}")
         model.add(sum(cells[size,j] for j in range(len(gaps))) == count)
     total_capacity = 0
     for j,(lo,hi,_) in enumerate(gaps):
         first = ((lo+before+align-1)//align)*align
-        capacity = max(0,hi-first+extra-after)
-        model.add(sum((size+extra)*cells[size,j] for size in counts)<=capacity)
-        total_capacity += capacity
-    # Expose the aggregate knapsack directly to the retention variables,
-    # before search starts branching on gap assignments.
-    model.add(sum((size+extra)*count for size,count in counts.items()) <= total_capacity)
+        capacity = max(0,hi-first)
+        cost = sum(pitch[size]*cells[size,j] for size in counts)
+        for size in counts:
+            last[size,j] = model.new_bool_var(f"last{size}g{j}")
+            model.add(last[size,j] <= cells[size,j])
+        occupied = sum(last[size,j] for size in counts)
+        model.add(occupied <= 1)
+        model.add(sum(cells[size,j] for size in counts) <= limit*occupied)
+        model.add(cost - sum(tails[size]*last[size,j] for size in counts) <= capacity)
+        total_capacity += capacity + max(tails.values(), default=0)
+    model.add(sum(pitch[size]*count for size,count in counts.items()) <= total_capacity)
     return cells
 
 
-def aligned_pack(specs, windows, exclusions, states):
-    """Bounded count formulation when alignment and exterior guards agree.
+def _decode_cells(gaps, pending, cells, last, solver, align, before, after):
+    assignment = {}
+    for j,(lo,_,_) in enumerate(gaps):
+        sizes = [size for size in sorted(pending)
+                 for _ in range(solver.value(cells[size,j])-solver.value(last[size,j]))]
+        sizes.extend(size for size in sorted(pending) if solver.value(last[size,j]))
+        cursor = lo
+        for size in sizes:
+            base = ((cursor+before+align-1)//align)*align
+            assignment[pending[size].pop()] = base
+            cursor = base+size+after
+    return assignment
 
-    In each gap the first payload is aligned. Each following step is the
-    preceding payload plus both guards rounded up. For payloads divisible
-    by alignment, the unused tail correction is independent of order.
-    """
+
+def aligned_pack(specs, windows, exclusions, states):
+    """Pack equal guard/alignment objects with exact final-payload geometry."""
     shapes, ranges, excluded = window_pack._inputs(specs, windows, exclusions)
+    if not shapes:
+        return {}
     geometry = {(a,b,c) for _,a,b,c,_ in shapes.values()}
-    if len(geometry)!=1:
-        raise window_pack.SearchLimit("heterogeneous strides")
+    window_ids = {name for _, name in ranges}
+    if len(geometry)!=1 or any(allowed != window_ids for *_, allowed in shapes.values()):
+        raise window_pack.SearchLimit("heterogeneous stride or window eligibility")
     (align,before,after), = geometry
-    if any(size%align for size,*_ in shapes.values()):
-        raise window_pack.SearchLimit("unaligned payload")
     gaps = list(window_pack._gaps(ranges,excluded))
-    sizes = sorted({s[0] for s in shapes.values()})
-    if len(gaps)*len(sizes)>states:
+    available = {}
+    for spec in specs:
+        available.setdefault(spec["size"], []).append(spec["id"])
+    if len(gaps)*len(available)>states:
         raise window_pack.SearchLimit("shape matrix")
     model = cp_model.CpModel()
-    counts = {size: sum(s[0]==size for s in shapes.values()) for size in sizes}
-    cells = _cell_counts(model, gaps, counts, len(specs), align, before, after)
+    last = {}
+    counts = {size: len(names) for size, names in available.items()}
+    cells = _cell_counts(model, gaps, counts, len(specs), align, before, after, last=last)
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
     solver.parameters.max_time_in_seconds = 0.025
@@ -93,13 +111,8 @@ def aligned_pack(specs, windows, exclusions, states):
         raise window_pack.NoPlacement("aligned counts cannot fit")
     if status not in (cp_model.FEASIBLE,cp_model.OPTIMAL):
         raise window_pack.SearchLimit(solver.status_name(status))
-    available = {size:[x for x in specs if x["size"]==size] for size in sizes}
-    assignment = {}
-    for j,(lo,hi,_) in enumerate(gaps):
-        local = [available[size].pop() for size in sizes for _ in range(solver.value(cells[size,j]))]
-        if local:
-            assignment.update(window_pack.pack(local,[dict(id="gap",start=lo,end=hi)],(),
-                                               max_states=states))
+    assignment = _decode_cells(gaps, available, cells, last, solver, align, before, after)
+    window_pack.validate(specs,windows,exclusions,assignment)
     return assignment
 
 

@@ -188,8 +188,9 @@ def compile_prefixes(model, grant, values, cuts, *, reserved=(), seconds=1, cove
     for size in staging:
         sizes[size].append(1)
     capacity = max((len(p.staging) for p in profiles),default=len(staging))
+    last = {}
     cells = jp._cell_counts(solver_model, gaps, {s:sum(v) for s,v in sizes.items()},
-                            len(choices)+capacity, align, before, after)
+                            len(choices)+capacity, align, before, after, last=last)
     solver_model.maximize(sum(gains))
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
@@ -197,7 +198,7 @@ def compile_prefixes(model, grant, values, cuts, *, reserved=(), seconds=1, cove
     status = solver.solve(solver_model)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         raise window_pack.SearchLimit(solver.status_name(status))
-    chosen, pending, specs, addresses = {}, defaultdict(list), [], {}
+    chosen, pending, specs = {}, defaultdict(list), []
     for key, row in choices.items():
         for cut, (size, bit) in row.items():
             if solver.value(bit):
@@ -226,12 +227,7 @@ def compile_prefixes(model, grant, values, cuts, *, reserved=(), seconds=1, cove
         key = f"stage{i}"
         pending[size].append(key)
         specs.append(dict(id=key, size=size, alignment=align, guard_before=before, guard_after=after))
-    for j,(lo,_,_) in enumerate(gaps):
-        for size in sizes:
-            for _ in range(solver.value(cells[size,j])):
-                start = ((lo+before+align-1)//align)*align
-                addresses[pending[size].pop()] = start
-                lo = start + size + after
+    addresses = jp._decode_cells(gaps, pending, cells, last, solver, align, before, after)
     window_pack.validate(specs, windows, exclusions, addresses)
     quotas = [sum(f"{p.name}s{r}" in chosen for r in range(len(p.values))) for p in pools]
     plan = _export(model, grant, pools, quotas, addresses, chosen)
