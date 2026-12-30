@@ -25,6 +25,7 @@ import q8_capture_log as logs  # noqa: E402
 # These are complete, big-endian ROMs. Never stamp, patch, or accept a
 # command-line address, arbitrary payload, or unrecognized starting image.
 IMAGES = {
+    "tinybrain-sd-edges": (311296, "8a57a2c2ba337d3238d789570add050f479369cc55f4b5c58eb0174a6ebb6926"),
     "tinybrain-sd-sizes": (311296, "607cba1e11424e52f6a6f084a43c3242dfbe6b777bcf66ab207f16bd4b453270"),
     "tinybrain-sd-concurrent": (294912, "d68487b5976d2f29215d7fa60adfdeec6759cec1676da822c8f6ccd9057792a2"),
     "tinybrain-q4-issue": (294912, "8275b5a4c477400b157dea31726e1f92c5566fadf32cad413cac128e841bae3d"),
@@ -539,7 +540,10 @@ class Wire:
     def result(self, fixture, deadline, *, rom_zhash=None):
         terminals = tuple(t.encode() for t in logs.terminals(fixture))
         joint_tag = logs.JOINT_FRESH_AUX_TAGS.get(fixture)
-        if fixture == "tinybrain-sd-sizes":
+        if fixture == "tinybrain-sd-edges":
+            ready = b"TBZE,READY,aux=54425a45"
+            aux = 0x54425a45
+        elif fixture == "tinybrain-sd-sizes":
             ready = b"TBZS,READY,aux=54425a53"
             aux = 0x54425a53
         elif fixture == "tinybrain-sd-concurrent":
@@ -586,6 +590,8 @@ class Wire:
                     raise ValueError("unsuccessful SD probe terminal")
                 if fixture == "tinybrain-sd-sizes" and row.startswith(b"TBZS,FAIL,"):
                     raise ValueError("unsuccessful SD sizes terminal")
+                if fixture == "tinybrain-sd-edges" and row.startswith(b"TBZE,FAIL,"):
+                    raise ValueError("unsuccessful SD edges terminal")
                 if fixture == "tinybrain-sd-concurrent" and row.startswith(b"TBZC,FAIL,"):
                     raise ValueError("unsuccessful concurrent SD test")
                 if fixture == "tinybrain-q4-issue" and row.startswith(b"TBQI,FAIL,"):
@@ -720,7 +726,7 @@ def transition(wire, start, target, image, receipt, checkpoint, timeout):
     resume = "staged_receipt" in receipt or "silent_boot_receipt" in receipt
     if resume and (target != start or resident != image):
         raise ValueError("previously staged ROM readback mismatch")
-    if target in DECISION_FIXTURES or target in ("tinybrain-sd-probe", "tinybrain-sd-sizes", "tinybrain-sd-concurrent", "tinybrain-rolling-range", "tinybrain-rolling-scale") or target in ("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-mixed-issue-control", "tinybrain-joint-mixed-issue-selected", "tinybrain-joint-session", "tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use", "tinybrain-staged-pair", "tinybrain-staged-native", "tinybrain-staged-direct", "tinybrain-staged-mixed", "tinybrain-staged-mixed-direct", "tinybrain-staged-mixed-trace", "tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all", "tinybrain-staged-three", "tinybrain-staged-route", "tinybrain-staged-resident", "tinybrain-staged-resident-attention", "tinybrain-staged-resident-expert", "tinybrain-staged-resident-frequency", "tinybrain-staged-resident-sigmoid", "tinybrain-planned-resident", "tinybrain-live-resident", "tinybrain-live-cold", "tinybrain-live-slots", "tinybrain-fixed-slots", "tinybrain-ahead-active", "tinybrain-ahead-serial", "tinybrain-down-active", "tinybrain-down-serial", "tinybrain-head-pi-active", "tinybrain-head-pi-serial", "tinybrain-joint-guest", "tinybrain-joint-placement", "tinybrain-joint-homes", "tinybrain-joint-carry", "tinybrain-down-pages-control", "tinybrain-down-pages-early", "tinybrain-down-cache-range", "tinybrain-down-cache-index", "tinybrain-down-cache-whole", "tinybrain-down-cache-scale", "tinybrain-strip-cache-whole", "tinybrain-strip-cache-scale", "tinybrain-strip-stock", "tinybrain-strip-strip", "tinybrain-joint-ring-serial", "tinybrain-joint-ring-rolling", "tinybrain-expert-pi-serial", "tinybrain-expert-pi-active", "tinybrain-cache-range", "tinybrain-cache-index", "tinybrain-joint-trace", "tinybrain-pages-control", "tinybrain-pages-overlap", "tinybrain-joint-pages-control", "tinybrain-joint-pages-early", "tinybrain-joint-attention-active", "tinybrain-joint-attention-serial", "tinybrain-joint-address-clock-control", "tinybrain-joint-address-clock-selected", "tinybrain-joint-b10-fixed", "tinybrain-joint-b10-moved", "tinybrain-joint-b10-early", "tinybrain-joint-exchange", "tinybrain-joint-fill", "tinybrain-compiled-resident", "tinybrain-staged-resident-b10", "tinybrain-staged-resident-b10-frequency"):
+    if target in DECISION_FIXTURES or target in ("tinybrain-sd-probe", "tinybrain-sd-sizes", "tinybrain-sd-edges", "tinybrain-sd-concurrent", "tinybrain-rolling-range", "tinybrain-rolling-scale") or target in ("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-mixed-issue-control", "tinybrain-joint-mixed-issue-selected", "tinybrain-joint-session", "tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use", "tinybrain-staged-pair", "tinybrain-staged-native", "tinybrain-staged-direct", "tinybrain-staged-mixed", "tinybrain-staged-mixed-direct", "tinybrain-staged-mixed-trace", "tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all", "tinybrain-staged-three", "tinybrain-staged-route", "tinybrain-staged-resident", "tinybrain-staged-resident-attention", "tinybrain-staged-resident-expert", "tinybrain-staged-resident-frequency", "tinybrain-staged-resident-sigmoid", "tinybrain-planned-resident", "tinybrain-live-resident", "tinybrain-live-cold", "tinybrain-live-slots", "tinybrain-fixed-slots", "tinybrain-ahead-active", "tinybrain-ahead-serial", "tinybrain-down-active", "tinybrain-down-serial", "tinybrain-head-pi-active", "tinybrain-head-pi-serial", "tinybrain-joint-guest", "tinybrain-joint-placement", "tinybrain-joint-homes", "tinybrain-joint-carry", "tinybrain-down-pages-control", "tinybrain-down-pages-early", "tinybrain-down-cache-range", "tinybrain-down-cache-index", "tinybrain-down-cache-whole", "tinybrain-down-cache-scale", "tinybrain-strip-cache-whole", "tinybrain-strip-cache-scale", "tinybrain-strip-stock", "tinybrain-strip-strip", "tinybrain-joint-ring-serial", "tinybrain-joint-ring-rolling", "tinybrain-expert-pi-serial", "tinybrain-expert-pi-active", "tinybrain-cache-range", "tinybrain-cache-index", "tinybrain-joint-trace", "tinybrain-pages-control", "tinybrain-pages-overlap", "tinybrain-joint-pages-control", "tinybrain-joint-pages-early", "tinybrain-joint-attention-active", "tinybrain-joint-attention-serial", "tinybrain-joint-address-clock-control", "tinybrain-joint-address-clock-selected", "tinybrain-joint-b10-fixed", "tinybrain-joint-b10-moved", "tinybrain-joint-b10-early", "tinybrain-joint-exchange", "tinybrain-joint-fill", "tinybrain-compiled-resident", "tinybrain-staged-resident-b10", "tinybrain-staged-resident-b10-frequency"):
         checkpoint("overlap_config")
         receipt["overlap_config"] = overlap_admission(wire)
     receipt["sram_before"] = wire.state()
@@ -1082,7 +1088,7 @@ def run(args, *, session, serial, revision, physical=False,
         receipt[key] = value
     if physical and any(name in (start, target) for name in ("tinybrain-joint-decision-single", "tinybrain-joint-decision-two", "tinybrain-joint-mixed-issue-control", "tinybrain-joint-mixed-issue-selected", "tinybrain-joint-session", "tinybrain-answer-overlap", "tinybrain-answer-serial", "tinybrain-sd-trace", "tinybrain-token-trace", "tinybrain-pi-tight", "tinybrain-pi-packed", "tinybrain-packed-overlap", "tinybrain-staged-gate", "tinybrain-staged-share", "tinybrain-staged-use", "tinybrain-staged-pair", "tinybrain-staged-native", "tinybrain-staged-direct", "tinybrain-staged-mixed", "tinybrain-staged-mixed-direct", "tinybrain-staged-mixed-trace", "tinybrain-staged-mixed-head", "tinybrain-staged-mixed-all", "tinybrain-staged-three", "tinybrain-staged-route", "tinybrain-staged-resident", "tinybrain-staged-resident-attention", "tinybrain-staged-resident-expert", "tinybrain-staged-resident-frequency", "tinybrain-staged-resident-sigmoid", "tinybrain-planned-resident", "tinybrain-live-resident", "tinybrain-live-cold", "tinybrain-live-slots", "tinybrain-fixed-slots", "tinybrain-ahead-active", "tinybrain-ahead-serial", "tinybrain-down-active", "tinybrain-down-serial", "tinybrain-head-pi-active", "tinybrain-head-pi-serial", "tinybrain-joint-guest", "tinybrain-joint-placement", "tinybrain-joint-homes", "tinybrain-joint-carry", "tinybrain-down-pages-control", "tinybrain-down-pages-early", "tinybrain-down-cache-range", "tinybrain-down-cache-index", "tinybrain-down-cache-whole", "tinybrain-down-cache-scale", "tinybrain-strip-cache-whole", "tinybrain-strip-cache-scale", "tinybrain-strip-stock", "tinybrain-strip-strip", "tinybrain-joint-ring-serial", "tinybrain-joint-ring-rolling", "tinybrain-expert-pi-serial", "tinybrain-expert-pi-active", "tinybrain-cache-range", "tinybrain-cache-index", "tinybrain-joint-trace", "tinybrain-pages-control", "tinybrain-pages-overlap", "tinybrain-joint-pages-control", "tinybrain-joint-pages-early", "tinybrain-joint-attention-active", "tinybrain-joint-attention-serial", "tinybrain-joint-address-clock-control", "tinybrain-joint-address-clock-selected", "tinybrain-joint-b10-fixed", "tinybrain-joint-b10-moved", "tinybrain-joint-b10-early", "tinybrain-joint-exchange", "tinybrain-joint-fill", "tinybrain-compiled-resident", "tinybrain-staged-resident-b10", "tinybrain-staged-resident-b10-frequency")):
         overlap_operator()
-    if physical and (start in DECISION_FIXTURES or target in DECISION_FIXTURES or any(name in (start, target) for name in ("tinybrain-sd-probe", "tinybrain-sd-sizes", "tinybrain-sd-concurrent", "tinybrain-rolling-range", "tinybrain-rolling-scale"))):
+    if physical and (start in DECISION_FIXTURES or target in DECISION_FIXTURES or any(name in (start, target) for name in ("tinybrain-sd-probe", "tinybrain-sd-sizes", "tinybrain-sd-edges", "tinybrain-sd-concurrent", "tinybrain-rolling-range", "tinybrain-rolling-scale"))):
         overlap_operator()
     # Resolve this snapshot's wire registration before opening the console.
     # Some guests have dynamic terminals and correctly return an empty tuple.
@@ -1256,6 +1262,7 @@ def main(argv=None, *, source_revision=None):
         "tinybrain-rolling-scale": 28800,
         "tinybrain-sd-probe": 300,
         "tinybrain-sd-sizes": 300,
+        "tinybrain-sd-edges": 300,
         "tinybrain-sd-concurrent": 300,
         "tinybrain-staged-native": 28800,
         "tinybrain-staged-direct": 28800,
