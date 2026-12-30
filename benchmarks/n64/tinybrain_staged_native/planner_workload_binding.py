@@ -212,6 +212,23 @@ PARTIAL = ((DEV / "b42-workload.json", DEV / "calibration/b42-ordinary-services.
             "b42-ordinary-observed-services-v1"),)
 
 
+TRANSITIONS = ((DEV / "b42-workload.json", DEV / "calibration/b42-transition-services.json",
+                "b42-transition-observed-services-v1"),)
+
+
+def transition_observations(workload):
+    """Return bounded observations for an exact workload, without pricing it."""
+    key = identity(workload)
+    for source, path, schema in TRANSITIONS:
+        if key == identity(source):
+            service = read(path)
+            if (service["schema"] != schema or service["workload"] != read(source)
+                    or not service["independent_idle_verified"]):
+                raise ValueError("transition observations differ from the registered workload")
+            return service
+    return None
+
+
 def calibration_probe(workload):
     from planner_build import workload_info
     from planner_calibration_probe import select
