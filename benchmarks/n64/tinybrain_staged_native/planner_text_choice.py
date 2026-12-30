@@ -144,3 +144,292 @@ def bind_text_placement(*, files, options, out, audit, bundle):
     audit["text_placement"] = dict(selected, allowed_offsets=offsets, incumbent_offset=incumbent,
                                    rows=rows, basis="fixed whole-token replay, matched OP6 aggregate "
                                    "prorated over activation cuts" if rows else None)
+
+
+def _rank_section(slot, rows, incumbent, *, price=None, first=0, holes=()):
+    """Compare disjoint exposed Count for an admitted section × dense schedule.
+
+    The pricing adapter owns exact context matching. A whole-phase price is
+    inclusive and occupies only other_ticks. Overlap counts are diagnostics.
+    """
+    from codesign.tick_e2e.section_slot_rank import legal_offsets
+    from whole_run_link import section_slot
+    offsets = legal_offsets(slot, first=first, holes=holes)
+    section_slot(dict(slot, legal_offsets=list(offsets)))
+    base = str(slot["offset"]), str(incumbent)
+    offers, evidence = {}, {}
+    for offset in offsets:
+        for i, row in enumerate(rows):
+            key = str(offset), str(i)
+            offer = (price(offset, row) if price else None) or {}
+            if offer.get("basis") == "whole_phase" and any(
+                    offer.get(k) for k in ("kernel_ticks", "sd_ticks", "pi_ticks")):
+                raise ValueError("inclusive phase price already covers these services")
+            offers[key] = offer
+            evidence[key] = dict(offset=offset, row=i, basis=offer.get("basis"),
+                                 diagnostic=offer.get("diagnostic"))
+    selected, costs = choose_kernel_schedule(offers, base)
+    if costs[base]["total_ticks"] is None:
+        reason = "unpriced incumbent retained"
+    elif selected == base:
+        reason = "no strictly lower comparable exposed Count"
+    else:
+        reason = "lower exposed Count on the same admitted workload"
+    for key, cost in costs.items():
+        if cost["total_ticks"] is None:
+            evidence[key]["unpriced"] = offers[key].get("reason", "no matched whole-run price")
+    chosen = dict(slot, legal_offsets=list(offsets), offset=int(selected[0]))
+    return chosen, int(selected[1]), dict(
+        reason=reason, incumbent=dict(offset=int(base[0]), row=incumbent),
+        cells=[dict(evidence[k], **v) for k,v in costs.items()])
+
+
+def _warm_candidate(dense, row, position, description, source, attention):
+    """Replay only a landing translation or a serialization of existing issues."""
+    import joint_precision_v8 as precision
+    import joint_token_v8 as token
+    from decision_evidence import verify_selection
+    layout = row["windows"]
+    if len(layout) != 2 or layout[0] != dense["layout"][0]:
+        raise ValueError("section replay cannot move the primary or resize the landing set")
+    template = dict(position, candidate=row["label"],
+                    homes=dict(position["homes"], hp_second=layout[1]))
+    waves, templates = [], {}
+    for wave, early in zip(dense["waves"], row["issues"], strict=True):
+        actions = wave["actions"]
+        if not early:
+            actions = sorted(actions, key=lambda a:a[0])
+        role = wave["role"]
+        key = "actions" if role=="head" else role+"_actions"
+        if templates.setdefault(key, actions) != actions:
+            raise ValueError("nonuniform actions require a distinct precision template")
+        waves.append(dict(wave, actions=actions))
+    template.update(templates)
+    plan = precision.bind_plan(template, source, attention, image=description["image"])
+    candidate = dict(dense, waves=waves, layout=layout)
+    token.bind(candidate, description, plan, source, attention)
+    verify_selection(layout, row, waves)
+    return candidate, template
+
+
+def _bind_warm(policy, whole, mixed, dense, row):
+    """Translate every secondary RAM reference, preserving native and expert order."""
+    before, after = mixed["layout"][1][0], dense["layout"][1][0]
+    whole["layout"] = mixed["layout"] = dense["layout"]
+    selection = policy["selection"]
+    old = selection["rows"][selection["index"]]
+    issues = list(old["issues"])
+    waves = iter(zip(dense["waves"], row["issues"], strict=True))
+    for i, group in enumerate(policy["groups"]):
+        for request in group["requests"]:
+            if request["ram"] == before:
+                request["ram"] = after
+        if group["kind"] == "dense":
+            wave, issues[i] = next(waves)
+            group["actions"] = wave["actions"]
+            group["ticks"] = None
+            # A fixed control has no per-wave timed witness of its own.
+            for field in ("start", "end", "after"):
+                wave.pop(field, None)
+    whole["groups"] = policy["bootstrap"] + [g for g in policy["groups"] if g["kind"]!="dense"]
+    fixed = {k:old[k] for k in ("label","packing","slots")}
+    fixed.update(early=any(issues), issues=issues, windows=dense["layout"],
+                 wall=None, metrics=None, delta=None)
+    policy["selection"] = dict(rows=[fixed], index=0, status="REPLAY")
+    replay = {k:row[k] for k in ("label","program","windows","issues")}
+    replay.update(early=any(row["issues"]), wall=None, metrics=None, delta=None)
+    dense["audit"] = dict(rows=[replay], index=0, status="REPLAY")
+
+
+def _control_docs(paths, candidate, row, *, changed):
+    """A different text address invalidates old clocks even with identical PI order."""
+    if not changed:
+        return {}
+    dense, plan = candidate
+    policy, whole, mixed = (_read(paths[k]) for k in
+                            ("placement","whole-schedule","mixed-issue-plan"))
+    _bind_warm(policy, whole, mixed, dense, row)
+    return {"placement":policy, "whole-schedule":whole, "mixed-issue-plan":mixed,
+            "precision-plan":plan, "token-waves":dense}
+
+
+def _section_prices(manifest, bundle, slot, rows, paths, changes):
+    """Join only measured whole-run programs identical to the emitted inputs."""
+    import joint_precision_v8 as precision
+    from whole_run_link import verify_slot
+    table = _read(manifest)
+    if table.get("schema") != "whole-run-v1":
+        raise ValueError("expected measured whole-run manifest")
+    common, _, symbols = measured.linked_bundle_identity(bundle)
+    common.pop("schedule")
+    if common != table["context"]:
+        raise ValueError("different workload")
+    root = manifest.parent
+    score = _read(root/table["score"])
+    _, checked = measured.select_linked_bundle(manifest, objective="answer")
+    if not checked["clocks"]:
+        raise ValueError(checked["reason"])
+    prices = {}
+    for item in table["programs"]:
+        offset = item["text_placement"]["offset"]
+        if item["text_placement"] != dict(slot, offset=offset) or item["symbols"] != symbols:
+            raise ValueError("different section recipe or sizing map")
+        nm = (root/item["final_map"]).read_text()
+        linked = verify_slot(nm, item["text_placement"])
+        actual = root/item["bundle"]
+        recorded = {k:(actual.parent/v).resolve() for k,v in _read(actual)["inputs"].items()}
+        i = item["dense_index"]
+        if type(i) != int or not 0 <= i < len(rows):
+            raise ValueError("unoffered measured dense row")
+        override = changes(i)
+        if set(recorded)!=set(paths) or any(
+                (_read(recorded[k])!=override[k] if k in override else recorded[k]!=p)
+                for k,p in paths.items()):
+            raise ValueError("measured program differs from admitted candidate")
+        arm = score["arms"][item["arm"]]
+        homes = _read(recorded["precision-plan"])["homes"]
+        location = arm["linked"]
+        if (location["slot_offset"] != offset or
+                location["landing_offset"] != homes[precision.LANDING][0]-homes[precision.ARENA][0]
+                or location["early_windows"] != sum(rows[i]["issues"])
+                or list(precision.symbols(nm)[precision.LANDING]) != rows[i]["windows"][1]
+                or location["symbols"][precision.LANDING] != rows[i]["windows"][1][0]
+                or location["symbols"][slot["section"][6:]] != int(linked["linked"][0],16)):
+            raise ValueError("different measured section, landing or issue order")
+        price = arm["price"]
+        parts = [price[k] for k in ("kernel_ticks","sd_ticks","pi_ticks","other_ticks")]
+        if any(type(t)!=int or t<0 for t in parts):
+            raise ValueError("invalid service interval in measured cell")
+        total = sum(parts)
+        if (offset,i) in prices or total != checked["clocks"][item["variant"]]["handback_count"]:
+            raise ValueError("duplicate cell or services differ from through-handback Count")
+        prices[offset,i] = dict(price, basis="physical through-handback partition",
+                                diagnostic=dict(rom=item["rom"], variant=item["variant"],
+                                                final_symbols=item["final_symbols"]))
+    return (lambda offset,row: prices.get((offset,rows.index(row)))), checked
+
+
+def _measured_replay(manifest, checked, selected, audit):
+    """Only the measured entry checks the final ROM and NM and relinks on drift."""
+    def identity(offset, row):
+        cell, = (c for c in audit["cells"] if c["offset"]==offset and c["row"]==row)
+        return cell["diagnostic"] or {}
+
+    original = identity(**audit["incumbent"])
+    chosen = identity(selected["offset"],audit["selected"])
+    for evidence, recipe in ((original,checked["fallback"]), (chosen,checked)):
+        if ((evidence.get("rom"),evidence.get("final_symbols")) !=
+                (recipe["measured_reference"],recipe["final_symbols"])):
+            raise ValueError("measured driver and Tick disagree on ROM or final symbols")
+    if chosen["variant"] != checked["variant"] or selected != checked["text_placement"]:
+        raise ValueError("measured driver and Tick disagree on section selection")
+    return dict(driver_args=["--measured-bundles",str(manifest.resolve()),"--objective","answer"],
+                **chosen)
+
+
+def _rdram_contacts(geometry, candidates, rows, scout, cells):
+    """Count address intersections only. Neither a cache miss nor a delay is implied."""
+    from codesign.tick_e2e import joint_precision as jp
+    g = jp.Geometry(**geometry)
+
+    def footprint(base, size):
+        # Only bank/page indices from split are consumed. No time interval.
+        return [(b,p) for *_,b,p in jp.split(g, jp.Access(0,0,"PI",base,size))]
+
+    by_row = []
+    for (doc,_), row in zip(candidates,rows,strict=True):
+        counts = Counter()
+        for wave in doc["waves"]:
+            for i,op,_,ram in wave["actions"]:
+                if op == "PI_ISSUE":
+                    counts.update(footprint(doc["layout"][ram][0],wave["packets"][i]["bytes"]))
+        by_row.append(dict(pi_page_contacts=sum(counts.values()), distinct_pages=len(counts),
+                           banks=sorted({b for b,p in counts}), service_ticks=None,
+                           source_conflicts={k:v for k,v in row["metrics"].items()
+                                             if k.endswith("_conflict") or k=="row_change"}))
+    base = int(scout["slot"][0],16)
+    lo,hi = (int(addr,16) for addr in scout["linked"])
+    for cell in cells:
+        pages = footprint(base+cell["offset"],hi-lo)
+        cell["rdram"] = dict(by_row[cell["row"]],text_bank_pages=pages)
+
+
+def bind_section_slot(bundle, slot, out, *, first=0, holes=(), force_row=None,
+                      manifest=None, contacts=None, rdram=None):
+    """Lower a solved bundle. Return (manifest, None, audit) for priced choices.
+
+    Unpriced controls return (bundle, section_slot, audit). force_row pairs
+    the declared slot offset with a control. All arms require a final SDK link.
+    """
+    from decision_evidence import verify_selection, winner
+    import joint_precision_v8 as precision
+    from planner_build import options
+    from rebind_link import _emit
+    from whole_run_link import verify_slot
+    options(bundle)
+    doc = _read(bundle)
+    paths = {k:(bundle.parent/p).resolve() for k,p in doc["inputs"].items()}
+    if "text-placement" in paths:
+        raise ValueError("existing text placement is incompatible with a section slot")
+    dense, position, mixed, description = (
+        _read(paths[k]) for k in ("token-waves", "precision-plan", "mixed-issue-plan",
+                                   "model-description"))
+    rows, incumbent = dense["audit"]["rows"], dense["audit"]["index"]
+    verify_selection(dense["layout"], winner(dense["audit"]), dense["waves"])
+    nm = (paths["mixed-issue-plan"].parent/mixed["linked"]).read_text()
+    source, attention = (Path(__file__).with_name(name).read_text()
+                         for name in ("joint_actions.inc", "attention_actions.inc"))
+    original = precision.bind_plan(position, source, attention, image=description["image"])
+    precision.verify_link(nm, original)
+    bounds = {line.split()[-1]:int(line.split()[0],16) for line in nm.splitlines()
+              if line.endswith((" __t64_slot_lo"," __t64_section_lo"))}
+    scout = bounds["__t64_section_lo"]-bounds["__t64_slot_lo"]
+    geometry = verify_slot(nm, dict(slot, offset=scout,
+                                    legal_offsets=[scout]))
+    candidates = [_warm_candidate(dense, r, position, description, source, attention)
+                  for r in rows]
+    def changes(i, *, moved=False):
+        return _control_docs(paths, candidates[i], rows[i], changed=i!=incumbent or moved)
+
+    price = None
+    if manifest is not None:
+        if force_row is not None:
+            raise ValueError("measured replay cannot force a control")
+        try:
+            price, checked = _section_prices(manifest, bundle, slot, rows, paths, changes)
+        except (KeyError, TypeError, ValueError, OSError, IndexError) as exc:
+            reason = "incompatible measured replay: " + str(exc)
+            price = lambda offset,row: dict(reason=reason)
+    selected, index, audit = _rank_section(slot, rows, incumbent, price=price,
+                                           first=first, holes=holes)
+    if force_row is not None:
+        if price or type(force_row)!=int or not 0<=force_row<len(rows):
+            raise ValueError("expected an unpriced admitted control index")
+        index = force_row
+        audit["reason"] = "forced unpriced SDK control"
+    out.mkdir(parents=True, exist_ok=True)
+    if contacts is not None:
+        for cell in audit["cells"]:
+            cell["static_indices"] = contacts.get(hex(cell["offset"]))
+    if rdram is not None:
+        _rdram_contacts(rdram, candidates, rows, geometry, audit["cells"])
+        audit["rdram_geometry"] = rdram
+        audit["rdram_basis"] = "static text span and PI destinations, source conflicts reference only"
+    audit.update(source=str(bundle.resolve()), scout=geometry, selected=index,
+                 address=int(geometry["slot"][0],16)+selected["offset"],
+                 rows=[dict(label=r["label"], windows=r["windows"], issues=r["issues"])
+                       for r in rows], section=selected)
+    if manifest is not None and any(c["total_ticks"] is not None for c in audit["cells"]):
+        audit["replay"] = _measured_replay(manifest, checked, selected, audit)
+        audit["wave_clocks"] = "immutable reference only"
+        save(out/"audit.json",audit)
+        return manifest, None, audit
+    replay = changes(index, moved=selected["offset"]!=scout)
+    audit["wave_clocks"] = "unpriced" if replay else "input reference only"
+    for name, data in replay.items():
+        paths[name] = out/(name+".json")
+        save(paths[name],data)
+    target = _emit(bundle, doc, paths, out)
+    save(out/"section-slot.json",selected)
+    save(out/"audit.json",audit)
+    return target, out/"section-slot.json", audit

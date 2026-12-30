@@ -94,3 +94,115 @@ class TextReplay(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"differs from final"):
                 text._candidate(Path("config"),self.bundle,0,"actual")
             project.assert_not_called()
+
+
+class SectionPlacement(unittest.TestCase):
+    slot = dict(schema="section-slot-v1", object="test.o", section=".text.leaf", prefix=[],
+                capacity=96, reservation=128, alignment=32, offset=32)
+    rows = [dict(label="A", issues=[True]), dict(label="B", issues=[False])]
+
+    def test_geometry_and_no_implicit_price(self):
+        slot, i, trace = text._rank_section(self.slot, self.rows, 1, first=1, holes=[(64,98)])
+        self.assertEqual((slot["legal_offsets"],slot["offset"],i),([32,128],32,1))
+        self.assertEqual(len(trace["cells"]),4)
+        self.assertTrue(all(c["total_ticks"] is None and c["unpriced"] for c in trace["cells"]))
+        sparse = dict(self.slot, legal_offsets=[0,32,64])
+        self.assertEqual(text._rank_section(sparse,self.rows,0)[0]["legal_offsets"],[0,32,64])
+        with self.assertRaises(ValueError):
+            text._rank_section(sparse,self.rows,0,holes=[(31,33)])
+
+    def test_only_joint_exposed_count_moves_the_choice(self):
+        prices = {(96,"B"):15}
+        def price(offset,row):
+            n = prices.get((offset,row["label"]))
+            return dict(basis="whole_phase",kernel_ticks=0,sd_ticks=0,pi_ticks=0,
+                        other_ticks=n,rsp_cycles=900 if row["label"]=="B" else 0)
+        def choose():
+            spec,i,_ = text._rank_section(self.slot,self.rows,0,price=price)
+            return spec["offset"],i
+        self.assertEqual(choose(),(32,0))  # unpriced incumbent
+        prices[32,"A"] = 15
+        self.assertEqual(choose(),(32,0))  # exact tie
+        prices[96,"B"] = 14
+        self.assertEqual(choose(),(96,1))
+        with self.assertRaisesRegex(ValueError,"already covers"):
+            text._rank_section(self.slot,self.rows,0,price=lambda *_:dict(
+                basis="whole_phase",kernel_ticks=1,sd_ticks=2,pi_ticks=0,other_ticks=10))
+
+    def test_replay_replaces_actions_and_never_carries_prior_prices(self):
+        old = dict(label="fixed",packing="resident",slots=3,issues=[True,True],early=True,
+                   exposed_issue_ticks=3,exposed_contact_ticks=1)
+        dense = dict(layout=[[0,16],[32,48]],waves=[dict(actions=["serial"],start=1,end=10)])
+        policy = dict(bootstrap=[],selection=dict(rows=[old],index=0),groups=[
+            dict(kind="expert",requests=[dict(ram=16)]),
+            dict(kind="dense",requests=[dict(ram=16)],actions=["early"])])
+        row = dict(old,program="linked",windows=dense["layout"],issues=[False])
+        whole, mixed = {}, dict(layout=[[0,16],[16,32]])
+        text._bind_warm(policy,whole,mixed,dense,row)
+        self.assertEqual(whole["groups"][0]["requests"][0]["ram"],32)
+        self.assertEqual(policy["groups"][1]["actions"],["serial"])
+        self.assertEqual(policy["selection"]["rows"][0]["issues"],[True,False])
+        self.assertFalse(dense["audit"]["rows"][0]["early"])
+        for r in (policy["selection"]["rows"][0],dense["audit"]["rows"][0]):
+            self.assertIsNone(r["wall"])
+            self.assertNotIn("exposed_issue_ticks",r)
+            self.assertNotIn("exposed_contact_ticks",r)
+
+    def test_changed_text_alone_invalidates_dense_clock_witness(self):
+        row = dict(label="A",packing="pinned",slots=1,issues=[True],early=True,
+                   program="linked",windows=[[0,16],[16,32]],wall=5)
+        candidate = (dict(layout=row["windows"],waves=[dict(
+            actions=["post"],start=1,end=6,after=[["drain",6,7]])]),{})
+        p = dict(bootstrap=[],selection=dict(rows=[row],index=0),
+                 groups=[dict(kind="dense",requests=[],ticks=5)])
+        paths = dict.fromkeys(("placement","whole-schedule","mixed-issue-plan"))
+        self.assertFalse(text._control_docs(paths,candidate,row,changed=False))
+        with patch.object(text,"_read",side_effect=[p,{},dict(layout=row["windows"])]):
+            result = text._control_docs(paths,candidate,row,changed=True)
+        wave, = result["token-waves"]["waves"]
+        self.assertEqual(wave,dict(actions=["post"]))
+        self.assertIsNone(result["placement"]["groups"][0]["ticks"])
+        self.assertEqual(result["token-waves"]["audit"]["status"],"REPLAY")
+
+    def test_measured_recipe_cannot_cross_sizing_maps(self):
+        slot = dict(self.slot, legal_offsets=[32])
+        manifest=Path("manifest")
+        table=dict(schema="whole-run-v1",score="score",context={},
+                   programs=[dict(text_placement=slot,symbols="different-sizing-map")])
+        with patch.object(text,"_read",side_effect=[table,{}]), \
+             patch.object(text.measured,"linked_bundle_identity",return_value=(
+                 dict(schedule="ref"),"current","linked-sizing-map")), \
+             patch.object(text.measured,"select_linked_bundle",
+                          return_value=(None,dict(clocks={"ref":1}))), \
+             self.assertRaisesRegex(ValueError,"different section recipe or sizing map"):
+            text._section_prices(manifest,Path("bundle"),slot,self.rows,{},None)
+
+    def test_page_contacts_follow_padded_bytes_and_landing(self):
+        geometry = dict(base=0,banks=2,bank_bytes=128,row=32,
+                        i_line=16,i_sets=2,d_line=8,d_sets=2)
+        scout = dict(slot=["0x0","0x60"],linked=["0x0","0x20"])
+        wave = dict(actions=[[0,"PI_ISSUE",0,1]],packets=[dict(bytes=32,valid=8)])
+        docs = [(dict(layout=[[0,64],[b,b+64]],waves=[wave]),None) for b in (128,144)]
+        cells = [dict(offset=i*16,row=i) for i in (0,1)]
+        text._rdram_contacts(geometry,docs,[dict(metrics={})]*2,scout,cells)
+        self.assertEqual([c["rdram"]["pi_page_contacts"] for c in cells],[1,2])
+        self.assertEqual(cells[1]["rdram"]["text_bank_pages"],[(0,0),(0,1)])
+        self.assertIsNone(cells[1]["rdram"]["service_ticks"])
+
+    def test_priced_entry_requires_matching_driver_recipe_and_relink(self):
+        original = dict(rom="old",final_symbols="old-map")
+        winner = dict(variant="best",rom="new",final_symbols="linked")
+        slot = dict(offset=64)
+        checked = dict(variant="best",measured_reference="new",final_symbols="linked",
+                       text_placement=slot,fallback=dict(measured_reference="old",final_symbols="old-map"))
+        audit = dict(incumbent=dict(offset=32,row=0),selected=1,
+                     cells=[dict(offset=32,row=0,diagnostic=original),
+                            dict(offset=64,row=1,diagnostic=winner)])
+        manifest = Path("measured.json")
+        entry = text._measured_replay(manifest,checked,slot,audit)
+        self.assertEqual(entry["driver_args"],
+                         ["--measured-bundles",str(manifest.resolve()),"--objective","answer"])
+        for drift in (dict(final_symbols="crossed"),dict(measured_reference="different"),
+                      dict(variant="different"),dict(text_placement=dict(offset=32))):
+            with self.assertRaisesRegex(ValueError,"disagree"):
+                text._measured_replay(manifest,dict(checked,**drift),slot,audit)
