@@ -79,6 +79,7 @@ class Binding:
     strip_backing: str = "stock"
     v_kernel: str | None = None
     v_fold_table: tuple | None = None
+    arena: tuple | None = None
 
 
 def deployed_epochs(description):
@@ -203,6 +204,33 @@ def assemble_payload(remote, folder, sdk, name, source, expected):
     digest = remote("zhash", binary, directory=folder, capture=True).split()
     if not digest or digest[0] != expected:
         raise ValueError(f"assembled {name} differs from selected schedule")
+
+
+def arena_link(args, sdk, *, arena):
+    from bank_link import redirect
+    start, end = arena
+    if start % 16 or end-start != 1024 or not 0x80000000 <= start < end <= 0x80800000:
+        raise ValueError("invalid read-only V reservation")
+    return redirect(args, sdk, [f".t64_v_fold {start:#x} : {{ KEEP(*(.t64_v_fold)) }}"],
+                    before_ctors=True)
+
+
+def verify_arena(binding, remote, folder, target, memory):
+    from joint_decision_v8 import verify_read_only_arena
+    reader = (HERE/"joint_state_link.py").read_text().split("\ndef main(", 1)[0]
+    label = "tb_pk_value_parts" if binding.v_kernel == V_FOLD else "tb_pk_value_pad"
+    check = reader + f"""
+sections, symbols = image('.', {target!r})
+addr, size, data = sections['.t64_v_fold']
+if (symbols[{label!r}] != (addr, size) or data is None or
+        any(data) != {binding.v_kernel == V_FOLD!r}):
+    raise ValueError('invalid V reservation contents')
+print(json.dumps([[addr,addr+size], [(a,a+n) for k,(a,n,_) in sections.items()
+                                    if k != '.t64_v_fold' and n]]))
+"""
+    linked, occupied = json.loads(remote("python3", "-B", "-", directory=folder,
+                                         data=check, capture=True))
+    return verify_read_only_arena(memory, linked=linked, occupied=occupied)
 
 
 def verify_backing(binding, remote, folder, target):
@@ -379,6 +407,10 @@ def native(data, binding):
 def value_unit(unit, data, binding):
     # V remains page 4, PC zero. Both paired schedules return the same HI:MD
     # words. Only the ordered fold changes CPU processing of those words.
+    section = '__attribute__((used,section(".t64_v_fold"))) '
+    if binding.arena and unit.name == "packed_kernels.c" and binding.v_kernel != V_FOLD:
+        data += ('\n' + section +
+                 'static const _Alignas(16) unsigned char tb_pk_value_pad[1024] = {0};\n')
     if binding.v_kernel in (None, V_STOCK):
         return data
     if unit.name == "embed.S":
@@ -387,6 +419,9 @@ def value_unit(unit, data, binding):
         start = data.index("static void fold_q8(")
         end = data.index("\n}", start) + 2
         fold = (HERE.parent / "tinybrain_packed_kernels/value_fold.h").read_text()
+        if binding.arena:
+            marker = "static const _Alignas(16) uint32_t tb_pk_value_parts"
+            fold = edit(fold, marker, section + marker)
         return data[:start] + fold + "\n#define fold_q8 tb_pk_value_fold\n" + data[end:]
     return data
 

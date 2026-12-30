@@ -57,14 +57,15 @@ def splice(bank):
     return proposal, lines
 
 
-def redirect(args, sdk, lines):
+def redirect(args, sdk, lines, *, before_ctors=False):
     # Only the final SDK make runs through here. Pass the modified script
     # on an inherited descriptor, leaving the SDK and makefile untouched.
     cmd = list(args)
     i = cmd.index("staged")
     fragment = shlex.quote(" ".join(lines))
+    anchor = "^[[:space:]]*[.]ctors[[:space:]]*:" if before_ctors else "^[[:space:]]*[*][(][.]bss[*][)]"
     cmd[i-1] = ("exec 8< <(awk -v insert=" + fragment +
-                " '/^[[:space:]]*[*][(][.]bss[*][)]/{print insert} {print}' " +
+                " '/" + anchor + "/{print insert} {print}' " +
                 shlex.quote(sdk+"/mips64-elf/lib/n64.ld") + "); " + cmd[i-1])
     cmd[i+1] += "\nN64_LDFLAGS := $(subst -Tn64.ld,-T/dev/fd/8,$(N64_LDFLAGS))\n"
     return cmd
