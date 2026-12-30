@@ -262,7 +262,54 @@ def packed_accesses(token):
     return totals
 
 
-def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
+def _measured_cpu_rom(config, spec, bundle, document, decision, search, session):
+    """A seed ROM can be reused after re-placement. Require the actual exported program."""
+    import plan_measurements as measured
+    tables = json.loads((config.parent / spec["measurements"]).read_text())
+    context = measured.context(Path(decision["linked"]),
+                               dict(position=search["position"],
+                                    sd_profile=session["selected"].get("sd_receive", "ordinary")),
+                               document["observe"], document.get("split_cache", False))
+    plan = measured.exported_plan({name: bundle.parent / file
+                                   for name, file in document["inputs"].items()})
+    matches = {row["rom"] for table in tables if table["context"] == context
+               for row in table["programs"] if row["plan"] == plan}
+    if len(matches) != 1 or document.get("reference_rom") not in matches:
+        raise ValueError("attention CPU services need the measured link and exported plan")
+    return matches.pop()
+
+
+def _cpu_cut_prices(services, rom, image, position, layers):
+    """Accept only emulated cuts bound to the requested fixed-control workload."""
+    if services is None:
+        return {}
+    if (services["schema"], services["evidence"], services["rom_zhash"],
+            services["image"], services["position"], services["layers"]) != (
+                "tick-attention-cpu-v1", "ares_emulated_cpu", rom, image, position, layers):
+        raise ValueError("attention CPU service capture differs from the linked workload")
+    expected = [f"{role}{layer}" for layer in range(layers) for role in ("attend", "residual")]
+    events = services["events"]
+    if events.keys() != set(expected):
+        raise ValueError("incomplete or foreign attention CPU cuts")
+    last, end = services["phase_master"]
+    if type(last) is not int or type(end) is not int or last < 0 or last >= end:
+        raise ValueError("invalid CPU service phase")
+    prices = {}
+    for name in expected:
+        row = events[name]
+        lo, hi = row["master"]
+        ticks = row["ticks"]
+        if (type(ticks) is not int or ticks <= 0 or type(lo) is not int or
+                type(hi) is not int or not last <= lo < hi <= end or
+                row["pi_overlap_master"] != 0 or ticks != hi//4 - lo//4):
+            raise ValueError(f"invalid attention CPU bracket {name}")
+        last = hi
+        prices[name] = Quantity(ticks, "cp0_tick", "ares_emulated_cpu",
+                                services["rom_zhash"], calibration_domain="emulator_only")
+    return prices
+
+
+def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_services=None):
     def read(path):
         return json.loads(path.read_text())
     spec = read(config)
@@ -310,6 +357,10 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
                     for i,op,page,_ in g["actions"] if op == "USE"):
                 raise ValueError("template and rolling page disagree")
     prices = _cut_prices(t, spec.get("cut_calibration"), document.get("workload_info"))
+    if cpu_services is not None:
+        rom = _measured_cpu_rom(config, spec, bundle, document, decision, search, session)
+        prices.update(_cpu_cut_prices(cpu_services, rom, t.doc["image"],
+                                      search["position"], t.doc["layers"]))
     streams, after, admission = [], {}, {}
     native_rows = iter((g, i, r) for node in policy["sequence"] if "call" in node
                        for g in (groups[node["call"]],) if g["kind"] == "native"
@@ -411,7 +462,7 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
         if final:
             after[name].insert(0, (final, scan_service))
     if prices:
-        raise ValueError("unconsumed expert service prices")
+        raise ValueError("unconsumed cut service prices")
     if pending or next(native_rows, None) is not None:
         raise ValueError("missing final user or native chunk")
     if next(visits, None) is not None:

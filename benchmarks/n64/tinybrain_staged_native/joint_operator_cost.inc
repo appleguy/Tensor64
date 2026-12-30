@@ -11,23 +11,68 @@ static struct jcost_bin *jcost = &jcost_outside;
 static uint32_t jcost_start, jcost_open;
 static bool jcost_running;
 
+#ifdef T64_RSP_SERVICE
+
+enum { JSR_CAP=160 };
+static struct jsr_row {
+    unsigned tag, lo, hi, a, b, c, d;
+} jsr_rows[JSR_CAP];
+static unsigned jsr_count, jsr_owner;
+static uint32_t jsr_prior, jsr_mark, jsr_busy;
+static void jsr_begin(unsigned phase, unsigned role, unsigned call)
+{
+    jsr_owner=0;
+    if (phase==2 && ((role==3 && call<2) ||
+        (role==8 && (call==0 || call==6 || call==7 || call==307)) ||
+        (role==9 && (call==0 || call==38))))
+        jsr_owner=(role<<16)|(call<<4);
+}
+static inline void jsr_note(unsigned kind, uint32_t lo, uint32_t hi,
+                            unsigned a, unsigned b, unsigned c, unsigned d)
+{
+    if (!jsr_owner) return;
+    unsigned i=jsr_count++;
+    if (i<JSR_CAP) jsr_rows[i]=(struct jsr_row){jsr_owner|kind,lo,hi,a,b,c,d};
+}
+static void jsr_report(void)
+{
+    for (unsigned i=0; i<jsr_count && i<JSR_CAP; ++i) {
+        const struct jsr_row *r=&jsr_rows[i];
+        debugf("TBDS,SR,i=%u,t=%u,lo=%u,hi=%u,a=%u,b=%u,c=%u,d=%u\n",
+            i,r->tag,r->lo,r->hi,r->a,r->b,r->c,r->d);
+    }
+    debugf("TBDS,SR_END,n=%u,overflow=%u\n",jsr_count,(unsigned)(jsr_count>JSR_CAP));
+}
+#else
+#define jsr_begin(...) ((void)0)
+#define jsr_note(...) ((void)0)
+#define jsr_report() ((void)0)
+#endif
+
 void jcost_begin(unsigned role)
 {
     unsigned i = jcost_phase();
     jcost = i < 5 && role < 11 ? &jcost_bins[i][role] : &jcost_outside;
+    jsr_begin(i,role,jcost->calls);
     jcost->calls++;
     jcost_start = pk_count();
 }
 
 void jcost_end(void)
 {
-    jcost->wall += pk_count() - jcost_start;
+    uint32_t jsr_end=pk_count();
+    jcost->wall += jsr_end - jcost_start;
+    jsr_note(1,jcost_start,jsr_end,0,0,0,0);
+#ifdef T64_RSP_SERVICE
+    jsr_owner=0;
+#endif
     jcost = &jcost_outside;
 }
 
 static inline void jcost_launch(uint32_t start)
 {
     jcost_open = pk_count();
+    jsr_note(2,start,jcost_open,0,0,0,0);
     jcost->issue += jcost_open - start;
     jcost->launch++;
     jcost_running = true;
@@ -36,6 +81,8 @@ static inline void jcost_launch(uint32_t start)
 static inline void jcost_wait(unsigned mask, unsigned target, uint32_t start)
 {
     uint32_t end = pk_count();
+    if (mask==DMA_MASK || jcost_running)
+        jsr_note(mask==DMA_MASK?6:3,start,end,mask,target,jsr_busy,jsr_prior);
     if (mask == DMA_MASK) {
         jcost->dpoll += end - start;
     } else if (jcost_running) {
@@ -54,6 +101,7 @@ static inline void jcost_wait(unsigned mask, unsigned target, uint32_t start)
     uint32_t before_fold = pk_count();                     \
     call;                                                  \
     uint32_t elapsed_fold = pk_count() - before_fold;       \
+    jsr_note(5,before_fold,before_fold+elapsed_fold,jcost_running,0,0,0); \
     jcost->fold += elapsed_fold;                           \
     if (jcost_running) jcost->rsp_fold += elapsed_fold;    \
 } while (0)
@@ -76,6 +124,7 @@ void jcost_report(unsigned end)
                    (unsigned long long)b->dpoll, (unsigned long long)b->fold,
                    (unsigned long long)b->rsp_fold);
         }
+    jsr_report();
     debugf("TBDS,CLOCK,n=256,ticks=%u\n", ticks);
 }
 

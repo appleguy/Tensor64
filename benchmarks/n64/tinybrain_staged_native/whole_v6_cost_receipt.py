@@ -1,4 +1,6 @@
 """Physical Count accounting for the instrumented whole V6 rolling schedule."""
+import re
+
 try:
     from tinybrain_plan_observation_log import BOTH_ROM, _parse, validate as validate_plan
 except ModuleNotFoundError:
@@ -125,10 +127,148 @@ def _with_controller(lines, physical, rom_zhash):
     return dict(result, rom_zhash=rom_zhash)
 
 
-def validate(lines, *, physical=True, rom_zhash):
+SR_CALLS = ((3, 0), (3, 1), (8, 0), (8, 6), (8, 7), (9, 0), (8, 307), (9, 38))
+SR_COUNT = 146
+COUNT_MASK = 0xffffffff
+
+
+def _sr_shape(role, call):
+    def transfer(address, size):
+        return [(6, 12, 0), (4, address, size)]
+
+    launch = [(2, 0, 0)]
+    halt = [(3, 15, 3)]
+    if role == 3:
+        rows = transfer(4096, 832) + transfer(4000, 16) if call == 0 else []
+        rows += launch
+        for group in range(8):
+            signal = 128 << group
+            rows += [(3, signal, signal), (5, 1, 0)]
+        rows += halt + [(5, 0, 0)]
+    elif role == 8:
+        rows = transfer(4096, 1720) + transfer(4000, 32) if call == 0 else []
+        for slab in range(3):
+            rows += transfer(0, 288) + transfer(576, 1664) + launch
+            if slab:
+                rows.append((5, 1, 0))
+            rows += halt
+        rows.append((5, 0, 0))
+    else:
+        rows = transfer(0, 1536 if call == 38 else 3328) + launch + halt
+    return rows + [(1, 0, 0)]
+
+
+def _sample_service(rows, phase_ticks):
+    """Decode CPU observations in a common wrap-safe epoch for phase 2."""
+    if (len(rows) != SR_COUNT + 1 or
+            _parse(rows[-1], "SR_END", "n overflow") != {"n": SR_COUNT, "overflow": 0}):
+        raise ValueError("TBDS SR incomplete or overflowing sample")
+    parsed = [_parse(line, "SR", "i t lo hi a b c d") for line in rows[:-1]]
+    first_shape = _sr_shape(*SR_CALLS[0])
+    epoch = parsed[len(first_shape) - 1]["lo"]
+
+    def at(stamp):
+        return (stamp - epoch) & COUNT_MASK
+
+    def require(condition, detail):
+        if not condition:
+            raise ValueError("TBDS SR " + detail)
+
+    calls = []
+    index = previous_end = 0
+    for role, call in SR_CALLS:
+        shape = _sr_shape(role, call)
+        group = parsed[index:index + len(shape)]
+        start, end = (at(group[-1][k]) for k in ("lo", "hi"))
+        require(previous_end <= start < end <= phase_ticks and end < 2**31,
+                "call order or Count span")
+        cursor = start
+        parts, observations, releases = [], [], []
+        dma_poll = release = None
+
+        def emit(kind, lo, hi):
+            nonlocal cursor
+            require(cursor <= lo <= hi <= end, "overlapping or out-of-order CPU span")
+            if cursor < lo:
+                parts.append(("unassigned", cursor, lo))
+            parts.append((kind, lo, hi))
+            cursor = hi
+
+        def observation(kind, issue, idle, last_failed, **details):
+            earliest = last_failed if last_failed is not None else issue[0]
+            return dict(kind=kind, issue=issue, first_ready_at_or_before=idle,
+                        last_failed_at_or_after=last_failed,
+                        elapsed_bounds=[max(0, earliest - issue[1]), idle - issue[0]],
+                        **details)
+
+        for (kind, expected_a, expected_b), row in zip(shape, group, strict=True):
+            i, tag, raw_lo, raw_hi, a, b, c, d = row.values()
+            require(all(0 <= value <= COUNT_MASK for value in row.values()), "field outside uint32")
+            require((i, tag) == (index, (role << 16) | (call << 4) | kind),
+                    "unexpected index or tag")
+            index += 1
+            require((a, c if kind == 4 else b) == (expected_a, expected_b),
+                    "incompatible operation or transfer")
+            lo, hi = at(raw_lo), at(raw_hi)
+            require(start <= lo <= hi <= end, "stamp outside call")
+            if kind in (1, 2, 5):
+                require(c == d == 0, "unexpected reserved fields")
+            if kind in (3, 6):
+                require(lo <= at(d) <= hi and (c != 0 or d == raw_lo)
+                        and c <= hi - lo, "invalid last failed poll bracket")
+                last_failed = at(d) if c else None
+            if kind == 6:
+                dma_poll = lo, hi, last_failed
+            elif kind == 4:
+                poll_start, idle, last_failed = dma_poll
+                require(d == 0 and b % 8 == 0 and b + c <= 0x800000,
+                        "host DMA direction or RDRAM range")
+                require(lo <= poll_start <= idle <= hi, "host DMA poll outside DMA")
+                emit("host_dma_issue", lo, poll_start)
+                emit("host_dma_poll", poll_start, idle)
+                emit("host_dma_return", idle, hi)
+                observations.append(observation("host_dma", [lo, poll_start], idle, last_failed,
+                                                sp=a, ram=b, bytes=c))
+                dma_poll = None
+            elif kind == 2:
+                emit("cpu_issue", lo, hi)
+                release = dict(issue=[lo, hi], fold=[])
+            elif kind == 3:
+                emit("cpu_poll", lo, hi)
+                is_halt = a == 15
+                observations.append(observation("halt" if is_halt else "signal",
+                                                release["issue"], hi, last_failed, mask=a, target=b))
+                if is_halt:
+                    issue_lo, issue_hi = release["issue"]
+                    certain_end = last_failed if last_failed is not None else issue_hi
+                    intersection = lambda l, h: sum(max(0, min(h, y) - max(l, x))
+                                                    for x, y in release["fold"])
+                    release["fold_overlap_bounds"] = [intersection(issue_hi, certain_end),
+                                                     intersection(issue_lo, hi)]
+                    releases.append(release)
+                    release = None
+            elif kind == 5:
+                require(bool(a) == (release is not None), "invalid release-open flag")
+                emit("cpu_fold", lo, hi)
+                if release is not None:
+                    release["fold"].append([lo, hi])
+        if cursor < end:
+            parts.append(("unassigned", cursor, end))
+        calls.append(dict(role=ROLES[role], call=call, start=start, end=end,
+                          cpu_partition=parts, observations=observations, releases=releases))
+        previous_end = end
+    require(index == len(parsed), "extra records")
+    return dict(phase=2, epoch=epoch, calls=calls)
+
+
+def validate(lines, *, physical=True, rom_zhash, service_rom=None):
+    if service_rom is not None and (
+            rom_zhash != service_rom or re.fullmatch(r"[0-9a-f]{64}", service_rom) is None
+            or service_rom in (COST_ROM, CONTROLLER_ROM, CONTROLLER_PAIR_ROM, BOTH_ROM)):
+        raise ValueError("TBDS SR requires a separately pinned ROM")
     if rom_zhash in (CONTROLLER_ROM, CONTROLLER_PAIR_ROM):
         return _with_controller(lines, physical, rom_zhash)
-    if rom_zhash != COST_ROM:
+    if rom_zhash != COST_ROM and service_rom is None:
         raise ValueError("TBDS COST requires the checked instrumented ROM")
     if isinstance(lines, str):
         lines = lines.splitlines()
@@ -139,13 +279,16 @@ def validate(lines, *, physical=True, rom_zhash):
     end = begin
     while end < len(rows) and rows[end].startswith("TBDS,COST,"):
         end += 1
-    if end == len(rows):
+    clock_index = end
+    if service_rom is not None:
+        clock_index += SR_COUNT + 1
+    if clock_index >= len(rows):
         raise ValueError("TBDS COST missing CLOCK")
-    clock = _parse(rows[end], "CLOCK", "n ticks")
+    clock = _parse(rows[clock_index], "CLOCK", "n ticks")
     if clock["n"] != 256 or not 0 < clock["ticks"] < 2**32:
         raise ValueError("TBDS CLOCK invalid probe")
     # The COST link uses the same transfer and lifecycle schema as BOTH.
-    result = validate_plan(rows[:begin] + rows[end + 1:], physical=physical, rom_zhash=BOTH_ROM)
+    result = validate_plan(rows[:begin] + rows[clock_index + 1:], physical=physical, rom_zhash=BOTH_ROM)
     phases = result["phases"][1:]
     if end - begin != len(phases) * len(ROLES):
         raise ValueError("TBDS COST incomplete phases")
@@ -181,4 +324,17 @@ def validate(lines, *, physical=True, rom_zhash):
                        "outside_reader_and_kernels": residual,
                        "rsp_cpu_fold_window_intersection": sum(cost[r]["rsp_fold"] for r in roles)}
         phase.update(cost=cost, cost_operators=ops)
-    return dict(result, rom_zhash=rom_zhash, cost_clock=clock)
+    result = dict(result, rom_zhash=rom_zhash, cost_clock=clock)
+    if service_rom is not None:
+        if len(result["phases"]) <= 2 or result["phases"][2]["i"] != 2:
+            raise ValueError("TBDS SR requires warm phase 2")
+        phase = result["phases"][2]
+        sample = _sample_service(rows[end:clock_index], phase["ticks"])
+        for role in ("gate", "head_projection", "head_scan"):
+            calls = [c for c in sample["calls"] if c["role"] == role]
+            cost = phase["cost"][role]
+            if (any(c["call"] >= cost["calls"] for c in calls)
+                    or sum(c["end"] - c["start"] for c in calls) > cost["wall"]):
+                raise ValueError("TBDS SR sample exceeds parent COST role")
+        result["rsp_service"] = sample
+    return result

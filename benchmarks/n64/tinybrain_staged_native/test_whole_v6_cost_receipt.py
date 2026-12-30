@@ -31,6 +31,39 @@ def sample(tokens=(31928, 21661, 25, 7)):
 
 
 class WholeV6Cost(unittest.TestCase):
+    def test_sample_service_wrap_and_drain(self):
+        # Clocks straddle wrap. The outer call is recorded after its children.
+        rows = []
+        tick = 0xfffffff8
+        mask = 0xffffffff
+        def record(kind, begin, end, a, b, c=0, d=0):
+            tag = (role << 16) | (call << 4) | kind
+            rows.append(f"TBDS,SR,i={len(rows)},t={tag},lo={begin & mask},hi={end & mask},"
+                        f"a={a},b={b},c={c},d={d}")
+        for role, call in cost.SR_CALLS:
+            start = tick
+            for kind, a, b in cost._sr_shape(role, call):
+                if kind == 1:
+                    record(1, start, tick, 0, 0)
+                elif kind == 4:
+                    record(4, tick - 3, tick, a, 2048, b)
+                elif kind in (3, 6):
+                    record(kind, tick, tick+2, a, b, 0, tick & mask)
+                else:
+                    record(kind, tick, tick+1, a, b)
+                tick += 3
+        self.assertEqual(len(rows), 146)
+        rows.append("TBDS,SR_END,n=146,overflow=0")
+        result = cost._sample_service(rows, 1000)
+        self.assertEqual(len(result["calls"]), 8)
+        for c in result["calls"]:
+            self.assertEqual(sum(b-a for _, a, b in c["cpu_partition"]), c["end"]-c["start"])
+        with self.assertRaises(ValueError):
+            cost._sample_service(rows, 50)
+        rows[1] = rows[1].replace("b=2048,", "b=2049,")
+        with self.assertRaisesRegex(ValueError, "RDRAM"):
+            cost._sample_service(rows, 1000)
+
     def test_closure_and_short_stop(self):
         for tokens in ((7,), (31928, 7), (31928, 21661, 25, 7)):
             with self.subTest(tokens=tokens):

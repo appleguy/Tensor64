@@ -127,6 +127,43 @@ class TestWholeToken(TestCase):
         self.assertEqual(priced.model.event_prices['last'].value + tail.cost.value, 200)
         self.assertEqual(wave.model.event_prices['last'].value, 200)
 
+    def test_emulated_costs_refuse_changed_plan_or_symbols(self):
+        import json
+        from pathlib import Path
+        from unittest.mock import patch
+        import whole_token_v6 as v6
+        spec = {"measurements": "measurements.json"}
+        table = [{"context": {"symbols": "old"}, "programs": [{"rom": "r", "plan": "p"}]}]
+        args = (Path("spec.json"), spec, Path("bundle.json"),
+                dict(inputs={}, observe=True, reference_rom="r"),
+                dict(linked="link.nm"), dict(position=23), dict(selected={}))
+        with patch.object(Path, "read_text", return_value=json.dumps(table)), \
+                patch("plan_measurements.context", return_value=table[0]["context"]) as context, \
+                patch("plan_measurements.exported_plan", return_value="p") as export:
+            self.assertEqual(v6._measured_cpu_rom(*args), "r")
+            export.return_value = "different"
+            with self.assertRaises(ValueError):
+                v6._measured_cpu_rom(*args)
+            export.return_value = "p"
+            context.return_value = {"symbols": "relocated"}
+            with self.assertRaises(ValueError):
+                v6._measured_cpu_rom(*args)
+
+    def test_cpu_services_respect_chronology_and_cost_domain(self):
+        from whole_token_v6 import _cpu_cut_prices
+        attend = dict(ticks=2, master=[7, 12], pi_overlap_master=0)
+        residual = dict(ticks=3, master=[16, 28], pi_overlap_master=0)
+        def bind(a=attend, r=residual):
+            services = dict(schema="tick-attention-cpu-v1", evidence="ares_emulated_cpu",
+                            rom_zhash="rom", image="weights", position=7, layers=1,
+                            phase_master=[4, 30], events=dict(residual0=r, attend0=a))
+            return _cpu_cut_prices(services, "rom", "weights", 7, 1)
+        self.assertEqual([v.value for v in bind().values()], [2, 3])
+        for kw in (dict(master=[11, 20]), dict(master=[20, 32]),
+                   dict(pi_overlap_master=1), dict(ticks=4)):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                bind(r=dict(residual, **kw))
+
     def test_cut_partition(self):
         from whole_token_v6 import _cut_prices
         t = SimpleNamespace(doc=dict(layers=12, top_k=4, image="model"),
