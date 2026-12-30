@@ -6,16 +6,49 @@ import plan_observation as observe
 from test_plan_observation import sample, early_wire, signed_wire
 
 
-def wire(active, tokens=(31928,21661,25,7)):
+def _b10(text):
+    from mixed_issue_receipt import _program
+    waves = []
+    def extend(m):
+        layer = int(m[2])
+        fan = [int(x,36) for x in m[3]]
+        if layer < 11:
+            for expert in sorted(range(24), key=lambda e: -fan[e])[:4]:
+                fan[expert] += 2
+        waves.append(dict(layer=layer,fanout=fan))
+        return m[1] + "".join("0123456789abcdefghijklmnopqrstuvwxyz"[n] for n in fan)
+    text = re.sub(r"(TBDS,WAVE,i=1,l=(\d+),.*?,fan=)(\w+)",extend,text)
+    text = text.replace("setup=101,", "".join(f"t{i}=0," for i in range(4,12))+"setup=101,")
+    text = text.replace("prompt=23,", "prompt=25,").replace("projects=16256","projects=17664")
+    text = text.replace("djobs=12192","djobs=13248").replace("ajobs=8304","ajobs=9024")
+    counts, drains, digest = _program(waves, True, prompt=25, q6_down=True)
+    for page,(loads,reuse) in counts.items():
+        tag = f"TBDS,IMEM,i=1,id={page},"
+        text = re.sub(tag+".*",tag+f"load={loads},reuse={reuse},ticks={loads}",text)
+    return re.sub("TBDS,IMEM_END,i=1,.*", f"TBDS,IMEM_END,i=1,drain={drains},hash={digest}",text)
+
+
+def choice_wire(name, tokens=(7,)):
+    _,(prompt,),mask,dense,expert = observe.ROUTER_CHOICE[name]
+    return wire(None, tokens, prompt=prompt, mask=mask).replace(
+        "sd=896,early=768,", f"sd=896,early={32*expert},").replace(
+        "sd=692,early=581,", f"sd=692,early={dense},")
+
+
+def wire(active, tokens=(31928,21661,25,7), *, prompt=23, mask=None):
     text = signed_wire(early_wire(sample(tokens))).replace(
         "TBDS,SESSION_EDGE,", "TBDS,QUEUE,active=4,mask=15,peak=4\nTBDS,SESSION_EDGE,", 1)
+    if prompt==25:
+        text = _b10(text)
     # Give prefill the same synthetic extra 200 Count ticks in both arms.
     text = text.replace("i=1,ticks=3000100,", "i=1,ticks=3000300,").replace(
         "i=1,op=4,wall=1,", "i=1,op=4,wall=201,")
     text = re.sub(r",total=(\d+)\nTBDS,STATE", lambda m: f",total={int(m[1])+200}\nTBDS,STATE",text)
     rows = []
     for layer, fan in re.findall(r"TBDS,WAVE,i=1,l=(\d+),.*?,fan=(\w+)",text):
-        n = 1 if layer=="11" else 23
+        n = 1 if layer=="11" else prompt
+        if mask is not None:
+            active = (mask >> int(layer)) & 1
         attempt = int(active and n>1)
         counts = [int(x,36) for x in fan]
         encoded = []
@@ -36,6 +69,39 @@ def wire(active, tokens=(31928,21661,25,7)):
 
 
 class TestRouter(unittest.TestCase):
+    def test_two_tiles(self):
+        from joint_router_v6 import specialize, HERE
+        inputs = [(HERE/f"joint_router{suffix}.inc").read_text()
+                  for suffix in ("_types","_report","")]
+        for tiles in ((16,17),(32,1)):
+            types, report, code, begin = specialize(*inputs,tiles)
+            self.assertIn(f"ids[{max(tiles)}]",types)
+            self.assertIn("jrt_rows[23]",code)
+            self.assertIn(f"position=={tiles[0]} ",begin)
+            self.assertIn(f"ids[{max(tiles)}*6+1]",report)
+            # Each tile routes layers 0..10. Only the predicting tile routes 11.
+            lines = ["TBDS,XPI,"]
+            for k,n in enumerate([tiles[0]]*11+[tiles[1]]*11+[1]):
+                l = k if k<11 else k-11
+                lines.extend([f"TBDS,RT,l={l},mode=0,n={n},pack=0,cert=0,rsp=0,rescore=0,"
+                              f"cpu=1,accept=0,reject=0,full={n},loads=0,load_ticks=0,close=0",
+                              f"TBDS,RID,l={l},ids=" + "000443"*n])
+            lines.append("TBDS,IDS,")
+            rows = observe._router_rows(lines,0,tiles)
+            self.assertEqual([(r["tile"],r["l"]) for r in rows],
+                             [(0,l) for l in range(11)]+[(1,l) for l in range(12)])
+
+    def test_selected(self):
+        for name,(pin,(n,),mask,_,_) in observe.ROUTER_CHOICE.items():
+            for tokens in ((7,), (12,1), (12,9,7)):
+                text = choice_wire(name,tokens)
+                rows = observe.validate(text,fixture=name,rom_zhash=pin)["router_prefill"]
+                self.assertEqual([len(r["ids"]) for r in rows],[n]*11+[1])
+                self.assertEqual(sum(r["attempted"]<<r["l"] for r in rows),mask)
+                bad = text.replace("RT,l=3,mode="+str(mask>>3&1),"RT,l=3,mode="+str(1^(mask>>3&1)))
+                with self.assertRaises(ValueError):
+                    observe.validate(bad,fixture=name,rom_zhash=pin)
+
     def test_valid(self):
         for name,(pin,active) in observe.ROUTER_PREFILL.items():
             for ids in ((7,), (12,1), (12,9,7), (12,9,8,7), (12,9,8,6)):

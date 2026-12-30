@@ -493,20 +493,35 @@ ROUTER_PREFILL = {
 }
 
 
-def _router_rows(lines, mode):
-    # Twelve ordered layer pairs follow all XPI rows. A nibble per position
+# ROM, prefill tile lengths, selected layer bits, dense and expert early counts.
+# These links use the selected schedules without the experimental V/T4/T5 rows.
+ROUTER_CHOICE = {
+    "tinybrain-router-choice-b10-cpu": ("f8f0561be9e3f18870ad1cff1543c91d93cdd3f16bc63926cb64b0eb7e315da0", (25,), 0, 581, 24),
+    "tinybrain-router-choice-b10-selected": ("56526b6ac9a472d501880810412ac727993bc5712d76c98ef4a5298469ae30e8", (25,), 0x7ff, 581, 24),
+    "tinybrain-router-choice-b18-cpu": ("e7fefaf9e416d48a48b24231bd12d49ad1799f641e7fff8e3a7c79ed5026a27b", (23,), 0, 581, 24),
+    "tinybrain-router-choice-b18-selected": ("bc7b989f691aa1de4682716c8ba58078e18a2cc3a677ff2d07ea238ae4d90126", (23,), 0x7ff, 581, 24),
+    "tinybrain-router-choice-fold-cpu": ("18606ea9903e3e9d2c1eb0166e49e44b674ef4ccb50f1941f6bb557e10f2fd67", (23,), 0, 641, 26),
+    "tinybrain-router-choice-fold-selected": ("0b456612e596fd417776599d2afa6ff5f2bdd4459274882cffbc6ca46199a338", (23,), 0x7ff, 641, 26),
+}
+
+
+def _router_rows(lines, mode, tiles=()):
+    # Ordered layer pairs follow all XPI rows. A nibble per position
     # distinguishes CPU-only (0), rejected candidate (1), and certified (2).
     i = next((i for i, s in enumerate(lines) if s.startswith("TBDS,IDS,")), -1)
-    if i < 25 or not lines[i-25].startswith("TBDS,XPI,"):
+    schedule = [(t, l, n) for t,n in enumerate(tiles or (23,)) for l in range(11)]
+    schedule.append((schedule[-1][0],11,1))
+    start = i-2*len(schedule)
+    if start < 1 or not lines[start-1].startswith("TBDS,XPI,"):
         raise ValueError("missing router prefill rows")
     result = []
-    for layer in range(12):
-        pos = i-24+2*layer
+    for k,(tile,layer,n) in enumerate(schedule):
+        pos = start+2*k
         row = _parse(lines[pos], "RT", "l mode n pack cert rsp rescore cpu accept reject full loads load_ticks close")
-        n = 1 if layer == 11 else 23
+        selected = (mode >> (12*tile+layer)) & 1 if tiles else mode
         match = re.fullmatch(f"TBDS,RID,l={layer},ids=([0-9a-f]+)", lines[pos+1])
         if (not match or len(match[1]) != 6*n or
-                (row["l"],row["mode"],row["n"]) != (layer,mode,n)):
+                (row["l"],row["mode"],row["n"]) != (layer,selected,n)):
             raise ValueError("router prefill layer or row count")
         words = [int(match[1][j:j+6],16) for j in range(0,6*n,6)]
         outcomes = [word >> 20 for word in words]
@@ -520,10 +535,12 @@ def _router_rows(lines, mode):
                 bool(row["rescore"])!=bool(rescored) or row["load_ticks"]>row["rsp"] or
                 (row["rsp"] and not row["cert"]) or (row["cert"] and not row["pack"]) or
                 bool(row["close"])!=bool(row["rsp"]) or
-                ((not mode or n==1) and row["pack"])):
+                ((not selected or n==1) and row["pack"])):
             raise ValueError("unexpected router activation or nested cost")
+        if tiles:
+            row.update(tile=tile, attempted=bool(row["pack"]))
         result.append(dict(row, ids=ids, outcomes=outcomes))
-    del lines[i-24:i]
+    del lines[start:i]
     return result
 
 
@@ -534,7 +551,8 @@ def _check_router(result, rows):
         for ranks in r["ids"]:
             for e in ranks:
                 fanout[e] += 1
-        if w["layer"]!=r["l"] or w["fanout"]!=fanout:
+        if (w["layer"]!=r["l"] or w["fanout"]!=fanout or
+                w.get("tile",0)!=r.get("tile",0)):
             raise ValueError("router IDs disagree with prefill expert demand")
     router = result["phases"][1]["operators"]["router"]
     # load_ticks is nested inside rsp. The CPU and rescore brackets both
@@ -594,7 +612,14 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     t4 = [] if fixture in Q6D_T4 else None
     t5 = [] if fixture in Q6D_T5 else None
     router = None
-    if fixture in ROUTER_PREFILL or any(pin == rom_zhash for pin, _ in ROUTER_PREFILL.values()):
+    choice = ROUTER_CHOICE.get(fixture)
+    if choice or any(v[0] == rom_zhash for v in ROUTER_CHOICE.values()):
+        if not choice or choice[0] != rom_zhash:
+            raise ValueError("selected router and linked ROM disagree")
+        lines, queue = _queue_witness(lines, 4)
+        router = _router_rows(lines, choice[2], choice[1])
+        early_pi, offset = True, 0x700
+    elif fixture in ROUTER_PREFILL or any(pin == rom_zhash for pin, _ in ROUTER_PREFILL.values()):
         if fixture not in ROUTER_PREFILL or ROUTER_PREFILL[fixture][0] != rom_zhash:
             raise ValueError("router fixture and linked ROM disagree")
         lines, queue = _queue_witness(lines, 4)
@@ -659,11 +684,15 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
 
     if fixture in Q6D_SELECTED:
         _, dense_early, expert_early = Q6D_SELECTED[fixture]
+    if choice:
+        prompt = sum(choice[1])
+        dense_early, expert_early = choice[3:]
 
     def decode(rows):
         return _join(rows, 17, lambda raw: _split(
             raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
             attention_handoffs=attention_handoffs, prompt=prompt,
+            tiles=choice[1] if choice and len(choice[1])>1 else (),
             q6_down=router is not None or fixture == Q6D_FIXTURE or fixture in Q6D_FULL_QUEUE or fixture in Q6D_SHIFT),
                      (692, dense_early), dict.fromkeys(range(12), (28, expert_early)))
 

@@ -88,13 +88,18 @@ def driver(source, confidence):
     return source + '\n_Static_assert(CONFIG==0xfc0, "router command");\n' + body + '\n' + confidence
 
 
-def apply(unit, data, *, mode, confidence):
+def apply(unit, data, *, mode, confidence, tiles=None):
     types = (HERE/"joint_router_types.inc").read_text()
+    report = (HERE/"joint_router_report.inc").read_text()
+    code = (HERE/"joint_router.inc").read_text()
+    begin = BEGIN
+    if tiles:
+        types, report, code, begin = specialize(types, report, code, tiles)
     if unit.name == "embed.S":
         return data + '\n#define TB_PK_RT_BIN "build/router.bin"\n' + (KERNEL/"router_embed.S").read_text()
     if unit.name == "native.c":
         anchor = "static void jip_report(unsigned end)"
-        data = edit(data,anchor,types+(HERE/"joint_router_report.inc").read_text()+anchor)
+        data = edit(data,anchor,types+report+anchor)
         return edit(data,"        jvx_report(end-1);","        jvx_report(end-1);\n        jrt_report();")
     if unit.name not in ("tinybrain.c","packed_kernels.c"):
         return data
@@ -106,10 +111,12 @@ def apply(unit, data, *, mode, confidence):
     data = edit(data, '    ++measured.drains;', '''    ++measured.drains;
     jrt_o_done = role==V8_ATTN_O ? (int)layer : -1;''')
     mix = 'static int mix(int layer, int count) {'
-    code = (HERE/"joint_router.inc").read_text().replace('JRT_MODE',str(mode)+'u')
+    if tiles and mix not in data:
+        mix = 'static int mix(int layer, int count, int row_base) {'
+    code = code.replace('JRT_MODE',str(mode)+'u')
     data = edit(data,mix,code+'\n'+mix)
     read = '    if (tb_read(l->router, buffer, EXPERTS * D * 4)) return -1;'
-    data = edit(data,read,read+BEGIN)
+    data = edit(data,read,read+begin)
     data = edit(data,'tbmt_switch(ROUTER); route(&tile[t]); tbmt_switch(PREP);',
                 '''tbmt_switch(ROUTER);
         if (jrt) jrt_route(jrt,&tile[t],attempt);
@@ -117,6 +124,66 @@ def apply(unit, data, *, mode, confidence):
         tbmt_switch(PREP);''')
     anchor = '    tbmt_switch(GATE);\n    if (packed_reader) {'
     return edit(data,anchor,END+anchor)
+
+
+def specialize(types, report, code, tiles):
+    """One selection bit per layer. The final expert runs only on the last tile."""
+    if not 1 <= len(tiles) <= 2 or any(not 1 <= n <= 32 for n in tiles):
+        raise ValueError("unsupported router tile dimensions")
+    size = 11*len(tiles)+1
+    types = edit(types, "ids[23]", f"ids[{max(tiles)}]")
+    report = edit(report, "jrt_rows[12]", f"jrt_rows[{size}]")
+    code = edit(code, "jrt_rows[12]", f"jrt_rows[{size}]")
+    report = edit(report, "ids[23*6+1]", f"ids[{max(tiles)}*6+1]")
+    report = edit(report, "for (unsigned l=0;l<12;++l) {", f"""
+    for (unsigned k=0;k<{size};++k) {{
+        unsigned t=k=={size-1} ? {len(tiles)-1} : k/11;
+        unsigned l=k-11*t;""")
+    report = edit(report, "&jrt_rows[l]", "&jrt_rows[k]")
+    report = edit(report, "l,jrt_mode,b->n", "l,(jrt_mode>>(t*12+l))&1u,b->n")
+    begin = """
+    struct jrt_row *jrt=NULL;
+    bool attempt=false;
+"""
+    for t,n in enumerate(tiles):
+        last = t == len(tiles)-1
+        begin += f"""
+    if (position=={sum(tiles[:t])} && (unsigned)layer<{12 if last else 11}
+            && count==(layer==11 ? 1 : {n})) {{
+        jrt=&jrt_rows[{11*t}+layer];
+        if (jrt->n) jrt_fault();
+        if (count>1 && (jrt_mode & (1u<<({12*t}+layer))) && jrt_o_done==layer)
+            attempt=jrt_pack(jrt);
+    }}
+"""
+    return types, report, code, begin+"    jrt_o_done=-1;\n"
+
+
+def choice(args, memory, workload, nm=None):
+    """Use the planner on the proposed map, then repeat on the linked map."""
+    import json
+    from joint_precision_v8 import symbols
+    from router_choice_v6 import select_router, default_workload
+    linked = symbols(nm if nm is not None else args.router_linked.read_text() if args.router_linked else "")
+    workload = workload or default_workload()
+    result = select_router(json.loads(args.whole_schedule.read_text()),
+        json.loads(args.split_schedule.read_text()), linked,
+        grant=tuple(args.router_grant) if args.router_grant else None,
+        layout=LAYOUT, memory=memory, cold=json.loads(args.cold_schedule.read_text()),
+        workload=workload, prices=json.loads(args.router_prices.read_text()), certified=True,
+        waves=json.loads(args.token_waves.read_text()))
+    mask = 0
+    tiles = []
+    for t,row in enumerate(result["tiles"]):
+        n = row["rows"]
+        if (row["tile"]!=t or row["start"]!=sum(tiles) or
+                row["mask"] & ~(0x7ff if n>1 else 0)):
+            raise ValueError("router selection disagrees with tile")
+        tiles.append(n)
+        mask |= row["mask"] << (12*t)
+    if sum(tiles)!=len(workload.prompt):
+        raise ValueError("router selection does not cover the prompt")
+    return tuple(tiles), mask
 
 
 

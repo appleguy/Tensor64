@@ -128,7 +128,8 @@ def configuration(args, *, dense_lbas=None):
 
 
 def options(parser):
-    parser.add_argument("--router-prefill", choices=("control","active"))
+    parser.add_argument("--router-prefill", choices=("control","active","selected"))
+    parser.add_argument("--router-prices", type=Path)
     parser.add_argument("--router-confidence", type=Path)
     parser.add_argument("--router-linked", type=Path)
     parser.add_argument("--router-grant", nargs=2, type=lambda s: int(s,0))
@@ -695,20 +696,27 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             source_passes += (observer.apply,)
             target = target + "_events" if q6d_pair else "tinybrain_joint_whole_v6_events"
         if args.router_prefill:
+            selected = args.router_prefill=="selected"
             if not (q6d_pair and args.route_cpu=="paired" and args.router_confidence
                     and args.imem_plan and args.split_schedule and args.cold_schedule
-                    and args.queue_envelope and not args.workload and not args.operator_costs
+                    and args.queue_envelope and (selected or not args.workload) and not args.operator_costs
+                    and selected==bool(args.router_prices)
                     and target=="tinybrain_joint_whole_v6_q6d"):
-                parser.error("prefill routing requires the b18 Q6D paired CPU schedule")
+                parser.error("prefill routing requires Q6D paired CPU and prices only for selected mode")
             import joint_router_v6 as router
             mode = 0
-            if args.router_prefill=="active":
+            router_tiles = None
+            if selected:
+                router_workload = workload if args.workload else None
+                router_tiles,mode = router.choice(args,token_plan.memory,router_workload)
+                print("router tiles",router_tiles,"selection",hex(mode))
+            elif args.router_prefill=="active":
                 router_plan = router.plan(args,token_plan.memory)
                 mode = 1 if router_plan["mode"]=="validate" else 2
                 print("router workspace",router_plan["mode"],router_plan["reason"],router_plan["parts"])
-            source_passes += (partial(router.apply,mode=mode,
+            source_passes += (partial(router.apply,mode=mode,tiles=router_tiles,
                                       confidence=router.certificate(args.router_confidence)),)
-            target = "tinybrain_router_prefill"
+            target = "tinybrain_router_choice" if selected else "tinybrain_router_prefill"
         if tile_observer is not None:
             if not (args.tile_cut_word and args.observe and args.planned_split_cache and
                     args.workload and target == "tinybrain_joint_whole_v6_q6d"):
@@ -773,8 +781,11 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             strip = imem_plan.strip_backing if args.imem_plan else "stock"
             q4s = imem_plan.q4s_backing if args.imem_plan else "q"
             backings = {page: list(row) for page, row in verify_symbols(nm, strip, q4s).items()}
-            if args.router_prefill and mode==1 and router.plan(args,token_plan.memory,nm)!=router_plan:
-                raise ValueError("router allocation changed after binding")
+            if args.router_prefill:
+                if selected and router.choice(args,token_plan.memory,router_workload,nm)!=(router_tiles,mode):
+                    raise ValueError("router selection changed after binding")
+                if not selected and mode==1 and router.plan(args,token_plan.memory,nm)!=router_plan:
+                    raise ValueError("router allocation changed after binding")
             if args.imem_plan and not args.mixed_link_scout and imem_plan.link is not None and imem_plan.link != backings:
                 raise ValueError("the linked IMEM backings differ from the bound plan")
             print("linked program backings", backings)
