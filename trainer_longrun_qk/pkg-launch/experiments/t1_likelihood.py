@@ -20,7 +20,10 @@ TRAIN_SPANS = {"span128": 128, "span2048": 2048}
 TAPER_BRANCH = "taper2048"
 TAPER_PIN = ("54215f92bd387daba198502e7d86028caa246485",
              "a0d79963508ac42bf53905c33bdddb23bc6bb2f2c60fb66d99970ee6abe5efc5")
+PRIMARY_PIN = ("2eda2285b88fc873617e5ea18f75089292bb3fd0",
+               "8c3866dc1a6164133986e6b8c161adf45fa443e2ef2672355c27c54d9af08671")
 ARMS = {
+    4096: ("primary",),
     12288: ("control", "wiki8"),
     12800: tuple(TRAIN_SPANS),
     13824: (*TRAIN_SPANS, TAPER_BRANCH),
@@ -70,6 +73,8 @@ def child_path(args):
         if any(value is not None for value in (arm, plan, pair_pin, clean_pin, quarter_pin)):
             raise ValueError("Reply binding requires --child")
         return None
+    if args.step == 4096:
+        raise ValueError("The primary comparison uses the unadapted checkpoint")
     if getattr(args, "branch", None) == "wiki8":
         raise ValueError("Wiki8 is a base checkpoint without a bound reply child")
     if getattr(args, "branch", None) == TAPER_BRANCH:
@@ -93,6 +98,10 @@ def endpoint(step, branch=None):
         branch = arms[0]
     if branch not in arms:
         raise ValueError(f"Step {step} requires --branch from {arms}")
+    if branch == "primary":
+        # This checkpoint predates the mix branches. Its recipe has no branch field.
+        return dict(study="t1.pretraining.compass", source_mix="compass",
+                    rows=dict(fineweb=58, dclm=48, cosmopedia=14, finephrase=8))
     if branch == TAPER_BRANCH:
         return dict(study="t1.mix.taper2048", branch=TAPER_BRANCH, parent_branch="span2048",
                     source_mix="compass", train_span=2048, schedule="linear",
@@ -121,7 +130,9 @@ def load(args, engine=None):
                     **arm)
     if state["step"] != args.step or any(k not in recipe or recipe[k] != v for k, v in expected.items()):
         raise ValueError("Unexpected T1 mix endpoint")
-    if arm["branch"] == TAPER_BRANCH and (state["revision"], state["source_sha256"]) != TAPER_PIN:
+    if args.step == 4096 and ("branch" in recipe or (state["revision"], state["source_sha256"]) != PRIMARY_PIN):
+        raise ValueError("Unexpected primary checkpoint lineage")
+    if arm.get("branch") == TAPER_BRANCH and (state["revision"], state["source_sha256"]) != TAPER_PIN:
         raise ValueError("Unexpected taper2048 checkpoint lineage")
     if child is not None:
         check_mix_parent(state, args.step)
@@ -133,6 +144,8 @@ def load(args, engine=None):
         raise ValueError("Expected tied T1 output")
     identity = dict(expected, step=args.step, revision=state["revision"], source=state["source_sha256"],
                     checkpoint=str(args.checkpoint), native=NATIVE, batch_size=args.batch_size)
+    if args.step == 4096:
+        identity["branch"] = "primary"
     if child is not None:
         report = {}
         # The shared loader validates the raw model. NativeLM wraps it for likelihood.
@@ -191,7 +204,7 @@ def main(engine=None):
     for key in ("tokenizer", "checkpoint"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--step", type=int, required=True, choices=ARMS)
-    parser.add_argument("--branch", choices=("control", "wiki8", *TRAIN_SPANS, TAPER_BRANCH),
+    parser.add_argument("--branch", choices=("primary", "control", "wiki8", *TRAIN_SPANS, TAPER_BRANCH),
                         help="Required at steps 12800 and 13824. The evaluation context is 2048 tokens.")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--tasks", nargs="+", choices=PANELS)
