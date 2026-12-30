@@ -1006,8 +1006,69 @@ def _first_collection(lines, physical, rom_zhash, *, transition=False, head_only
     return result
 
 
+CLOCK_FIXTURE = "tinybrain-joint-whole-v6-q6d-b42-clock"
+CLOCK_ROM = "361fd7c4890bd21c5989d081ec9d2f46b51b54a51fca5a6470650379707e8cb3"
+
+
+def _clock_block(lines):
+    """Check transport completeness. DP timing is scored from the preserved raw wire."""
+    tags = ("KPH", "KPB", "KPA", "KPD", "KPE")
+    start = next((i for i, row in enumerate(lines) if row.startswith("TBDS,KPH,")), None)
+    if start is None:
+        return lines, None
+    end = next((i for i, row in enumerate(lines) if row.startswith("TBDS,IDS,")), -1)
+    if end <= start + 1:
+        raise ValueError("misplaced clock block")
+    header = re.fullmatch(r"TBDS,KPH,v=1,i=2,origin=([0-9a-fA-F]{8}),n=([0-9]+),"
+                          r"cap=4096,total=([0-9]+),halt=([0-9]+),stamp=([0-9]+),"
+                          r"drop=([0-9]+),anchors=([0-9]+)", lines[start])
+    if header is None:
+        raise ValueError("malformed clock header")
+    count, total, halted, stamped, dropped, anchors = map(int, header.groups()[1:])
+    if count != min(total, 4096) or count + dropped != total or not stamped <= halted <= total:
+        raise ValueError("invalid clock counts")
+    trailer = _parse(lines[end-1], tags[-1], "n anchors")
+    if trailer != dict(n=count, anchors=anchors):
+        raise ValueError("clock trailer disagrees with header")
+    bins = [_parse(row, tags[1], "k total halt stamp") for row in lines[start+1:start+7]]
+    if ([row["k"] for row in bins] != list(range(1, 7))
+            or any(not row["stamp"] <= row["halt"] <= row["total"] for row in bins)
+            or [sum(row[key] for row in bins) for key in ("total", "halt", "stamp")]
+               != [total, halted, stamped]):
+        raise ValueError("clock kernel bins disagree with header")
+    anchor_start = start + 7
+    chunks_start = anchor_start + anchors
+    if chunks_start > end - 1:
+        raise ValueError("truncated clock anchors")
+    for index, row in enumerate(lines[anchor_start:chunks_start]):
+        if not re.fullmatch(rf"TBDS,KPA,j={index},at=[0-9]+"
+                            r"(?:,lo=[0-9a-fA-F]{8},dp=[0-9a-fA-F]{8},hi=[0-9a-fA-F]{8},"
+                            r"status=[0-9a-fA-F]{8})", row):
+            raise ValueError("invalid clock anchor")
+    records = 0
+    for row in lines[chunks_start:end-1]:
+        chunk = re.fullmatch(rf"TBDS,KPD,j={records},data=((?:[0-9a-fA-F]{{48}}){{1,4}})", row)
+        if chunk is None:
+            raise ValueError("invalid clock data chunk")
+        records += len(chunk[1]) // 48
+    if records != count:
+        raise ValueError("clock record count disagrees with header")
+    return lines[:start] + lines[end:], dict(
+        phase=2, records=count, total=total, halted=halted, stamped=stamped,
+        dropped=dropped, anchors=anchors, kernels=bins)
+
+
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
+    if fixture == CLOCK_FIXTURE or rom_zhash == CLOCK_ROM:
+        if fixture != CLOCK_FIXTURE or rom_zhash != CLOCK_ROM:
+            raise ValueError("clock fixture and linked ROM disagree")
+        clean, clock = _clock_block(lines)
+        result = _first_collection(clean, physical, rom_zhash)
+        if (clock is not None) != bool(result["ids"]["steps"]):
+            raise ValueError("clock block disagrees with warm phase coverage")
+        result["clock_probe"] = clock
+        return result
     if fixture == FULL_HEAD_FIXTURE or rom_zhash == FULL_HEAD_ROM:
         if fixture != FULL_HEAD_FIXTURE or rom_zhash != FULL_HEAD_ROM:
             raise ValueError("full head fixture and linked ROM disagree")
