@@ -244,8 +244,57 @@ def select_rows(rows, prices, seconds, *, truncated=False, timing=None):
     return audit
 
 
+def _dense_table(steps,orders,limit):
+    """One program and one closed catalog transition per issue bit."""
+    layouts=steps[0].precision.layouts
+    if (len(layouts)<2 or not orders or len(layouts)*len(orders)>limit or
+            len({label for label,_ in layouts})!=len(layouts) or
+            len({tuple(x) for _,x in layouts})!=len(layouts)):
+        return False
+    for s in steps:
+        w=s.wave
+        if (s.precision.layouts!=layouts or len(s.programs)!=1 or s.fixed_home or
+                w.policy.mode!="fixed" or w.policy.fixed_addresses or
+                w.ring or w.assembly or w.pages is not None or w.cache is not None or
+                any(c.space!="cart" for c in w.carry) or w.grants["rdram"].exclusions):
+            return False
+    return True
+
+
+def _relocate(step,windows,label,variants):
+    """Move transient leases by slot. All homes and cart addresses stay fixed.
+
+    bind checks full envelopes, sizes, alignment, guards and exclusions. With
+    disjoint payload-only slots of unchanged lengths, both the guest CP domain
+    (slot indices) and every lease intersection are identical. The replay
+    graph, actions, and page visits therefore remain valid. No cache, DRAM or
+    hold decision is transported between layouts.
+    """
+    blocked=tuple(step.exclusions)+tuple(
+        (h.space,h.choices[0],h.choices[0]+h.size) for h in step.homes)
+    ram=jp.bind(step.wave,step.precision,windows,blocked).grants["rdram"]
+    for w,p,d,r,_ in variants:
+        bases={a:c for (a,b),(c,e) in zip(w.grants["rdram"].windows,windows,strict=True)}
+        choice=replace(w,grants={**w.grants,"rdram":ram})
+        placed=[]
+        for x in p.reservations:
+            if x.space=="rdram":
+                addr=bases[x.address]
+                x=replace(x,address=addr,range=ram.bounds(addr,x.size))
+            placed.append(x)
+        placed=tuple(placed)
+        result=replace(p.result,placement={b.name:b.fixed_address for b in jr._buffers(placed)})
+        plan=replace(p,reservations=placed,result=result,
+                     bindings=jr._bindings(p.transfers,placed,p.groups))
+        trace=tuple(step.precision.trace(choice,plan,d))
+        # Standalone (empty-cache) costs are not a horizon input. _advance
+        # prices the actual incoming state, then check replays the whole row.
+        row=dict(label=label,windows=windows,early=r["early"],wall=r["wall"])
+        yield choice,plan,d,row,trace
+
+
 def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lifetimes=(None,),
-                   timing=None, issue_costs=()):
+                   timing=None, issue_costs=(), share_dense=False):
     """Select one joint table row using the existing precision CP-SAT objective.
 
     Input is the known sequence only. All stages share one complete link and
@@ -280,6 +329,10 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
     if issue_costs and (len(issue_costs)!=len(steps) or any(
             len(cost)!=2 or any(type(t) is not int or t<0 for t in cost) for cost in issue_costs)):
         raise ValueError("invalid exposed implementation costs")
+    dense=(share_dense and prefix is None and lifetimes==(None,)
+           and _dense_table(steps,orders,limit))
+    templates={}
+    timeouts=set()
     memo={}
     def paths(i,prev,parts,option,root=None):
         life=lifetimes[option]
@@ -311,6 +364,9 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
                             modes=modes[-1:]
                 for ring in modes:
                     key=(i,tuple(windows),n,pages,ring)
+                    invariant=(i,n,pages,key in timeouts)
+                    if key not in memo and invariant in templates:
+                        memo[key]=list(_relocate(step,windows,label,templates[invariant]))
                     if key not in memo:
                         single=replace(step.precision,layouts=((label,windows),))
                         homes,blocked=step.homes,step.exclusions
@@ -332,6 +388,14 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
                                 serial_primary=bool(issue_costs))
                         memo[key]=[(w,p,d,dict(row,windows=windows),trace)
                                    for w,p,d,row,trace in variants]
+                        if dense:
+                            # A landing timeout takes the deterministic guest
+                            # fallback. Reuse it only to reconstruct that row,
+                            # never for another layout's first attempt.
+                            if any(p.candidates_unknown for _,p,_,_,_ in variants):
+                                timeouts.add(key)
+                                invariant=(i,n,pages,True)
+                            templates[invariant]=variants
                     for c in (reversed(memo[key]) if ring else memo[key]):
                         if not step.allow_early and c[3]["early"]:
                             continue
@@ -368,11 +432,23 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
                     again.append(branch)
             live=again
 
-    candidates=list(islice(bounded(),limit+1))
-    if not candidates:
-        raise Conflict("no complete checked continuation")
+    # The usual round robin suspends a generator holding all prefixes
+    # per root. For a complete dense table, score one root at a time and
+    # restore traversal order before tie breaking. Retain only row data.
+    candidates=[]
+    def enumerate_rows():
+        if not dense:
+            candidates.extend(islice(bounded(),limit+1))
+            yield from candidates[:limit]
+            return
+        for label,_ in spec.layouts:
+            memo.clear()
+            for rank,path in enumerate(paths(0,None,(),0,(label,0))):
+                candidates.append((label,rank))
+                yield path
+
     rows=[]
-    for state,parts,option in candidates[:limit]:
+    for state,parts,option in enumerate_rows():
         check(spec.geometry,state.tape,dict(state.metrics),
               final=(dict(state.tags),dict(state.rows)))
         issues=tuple(r["early"] for _,_,_,r,_ in parts)
@@ -399,8 +475,20 @@ def select_horizon(stages,*,prefix=None,limit=128,orders=(),continuous=False,lif
         if any(w.ring for w,*_ in parts):
             rows[-1]["sessions"]=tuple((w.ring.first,w.ring.close) if w.ring else None
                                        for w,*_ in parts)
+    if not candidates:
+        raise Conflict("no complete checked continuation")
+    if dense and len(spec.layouts)*2**sum(s.allow_early for s in steps)>limit:
+        # Stable by root within each round, including roots with conflicts.
+        order=sorted(range(len(rows)),key=lambda j:candidates[j][1])
+        candidates=[candidates[j] for j in order]
+        rows=[rows[j] for j in order]
     audit=select_rows(rows,spec.prices,spec.seconds,truncated=len(candidates)>limit,timing=timing)
-    state,parts,_=candidates[audit["index"]]
+    if dense:
+        label,rank=candidates[audit["index"]]
+        memo.clear()
+        state,parts,_=next(islice(paths(0,None,(),0,(label,0)),rank,None))
+    else:
+        state,parts,_=candidates[audit["index"]]
     waves=tuple((w,p,d) for w,p,d,_,_ in parts)
     result=Result(state,waves,audit)
     from .horizon_verify import verify

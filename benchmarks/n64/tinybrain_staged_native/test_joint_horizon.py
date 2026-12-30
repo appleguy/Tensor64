@@ -37,6 +37,23 @@ def stages():
 
 
 class TestHorizon(unittest.TestCase):
+    def test_shared_dense_keeps_real_addresses_and_traversal_order(self):
+        from unittest.mock import patch
+        from codesign.tick_e2e import joint_horizon as hz
+        steps = stages()
+        orders = ((True, True), (False, False))
+        for limit in (2, 4):
+            options = dict(orders=orders, limit=limit)
+            reference = select_horizon(steps, **options)
+            with patch.object(hz, "_relocate", wraps=hz._relocate) as move:
+                shared = select_horizon(steps, share_dense=True, **options)
+                self.assertEqual(move.called, limit == 4)
+            self.assertEqual(reference.audit, shared.audit)
+            self.assertEqual(reference.state, shared.state)
+            for (_, old, _), (_, new, _) in zip(reference.waves, shared.waves, strict=True):
+                self.assertEqual(old.reservations, new.reservations)
+                self.assertEqual(old.bindings, new.bindings)
+
     def test_generated_attention_orders_reach_every_role(self):
         import joint_precision_v8 as reader
         templates = Path(__file__).with_name("attention_actions.inc").read_text()

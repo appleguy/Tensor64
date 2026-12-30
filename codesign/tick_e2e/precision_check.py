@@ -6,6 +6,9 @@ from itertools import combinations
 def check(g,access,expected,*,final=None):
     tags,open_rows={},{}
     bins=defaultdict(list)
+    # Each set can only hold its last allocation or be empty. Keep this
+    # overestimate even after invalidation. The set replay decides hits.
+    allocated={}
     traffic=[]
     totals=Counter()
     for index,a in enumerate(sorted(access,key=lambda x:x.begin)):
@@ -18,10 +21,19 @@ def check(g,access,expected,*,final=None):
         else:
             k,w,n=("I",g.i_line,g.i_sets) if a.op=="I" else ("D",g.d_line,g.d_sets)
             addr=a.address-a.address%w
-            while addr<a.address+a.size:
-                bins[k,(addr//w)%n].append((addr,a))
-                if a.op in ("flush","invalidate","wb"):
-                    totals["D_"+a.op+"_lines"] += 1
+            end=a.address+a.size
+            if a.op in ("flush","invalidate","wb"):
+                totals["D_"+a.op+"_lines"] += (end-addr+w-1)//w
+                if end-addr>n*w:
+                    for slot,last in allocated.items():
+                        if addr<=last<end:
+                            bins["D",slot].append((last,a))
+                    continue
+            while addr<end:
+                slot=(addr//w)%n
+                if a.op in ("R","W"):
+                    allocated[slot]=addr
+                bins[k,slot].append((addr,a))
                 addr+=w
     for (kind,slot),log in bins.items():
         live=None

@@ -102,6 +102,11 @@ def metrics(g,access,*,cache=None,rows=None):
         tags = range(a.address//width,(a.address+a.size-1)//width+1)
         if a.op in ("flush","invalidate","wb"):
             counts["D_"+a.op+"_lines"] += len(tags)
+            # Maintenance never allocates. For long spans only resident hits
+            # can change state. Preserve ascending physical eviction order.
+            if len(tags)>sets:
+                lo,hi=tags.start,tags.stop
+                tags=sorted(t for (k,_),(t,_) in cache.items() if k==kind and lo<=t<hi)
         for tag in tags:
             key = kind,tag%sets
             prev,dirty = cache.get(key,(None,False))
@@ -124,22 +129,28 @@ def metrics(g,access,*,cache=None,rows=None):
     counts["dirty_end"]=sum(d for _,d in cache.values())
     active=[]
     last={} if rows is None else rows
-    for start,end,who,bank,row in sorted(seg for a in traffic for seg in split(g,a)):
-        counts[who+"_rows"]+=1
+    # Many lines of a CPU access can share the very same timed row.
+    # Adjacent identical segments cannot change the open page twice, and
+    # they overlap only other actors. Count every cross-product pair.
+    segments=Counter(seg for a in traffic for seg in split(g,a))
+    for start,end,who,bank,row in sorted(segments):
+        copies=segments[start,end,who,bank,row]
+        counts[who+"_rows"]+=copies
         if bank in last and last[bank]!=row:
             counts["row_change"]+=1
         last[bank]=row
         if start==end:
             continue
         active=[s for s in active if s[1]>start]
-        for _,finish,peer,other,page in active:
+        for _,finish,peer,other,page,multiplicity in active:
             if peer==who:
                 continue
             pair="_".join(sorted((who,peer)))
-            counts[pair+"_overlap"]+=min(finish,end)-start
+            overlap=(min(finish,end)-start)*copies*multiplicity
+            counts[pair+"_overlap"]+=overlap
             if bank==other:
-                counts[pair+("_same" if page==row else "_conflict")]+=min(finish,end)-start
-        active.append((start,end,who,bank,row))
+                counts[pair+("_same" if page==row else "_conflict")]+=overlap
+        active.append((start,end,who,bank,row,copies))
     return dict(counts)
 
 

@@ -70,7 +70,8 @@ def select(steps,nm,model,timing=None):
     n=len(steps[0].precision.layouts)*len(orders)
     if timing is not None:
         timing=dict(timing,issues=(timing['early'] and not single,)*len(steps))
-    result=hz.select_horizon(steps,orders=orders,limit=n,timing=timing,issue_costs=prices)
+    result=hz.select_horizon(steps,orders=orders,limit=n,timing=timing,issue_costs=prices,
+                             share_dense=True)
     if len(result.audit["rows"])!=n or result.audit["truncated"]:
         raise ValueError("incomplete dense issue search")
     docs=Token.export(SimpleNamespace(nm=nm),steps,result,'decision',write=False)
