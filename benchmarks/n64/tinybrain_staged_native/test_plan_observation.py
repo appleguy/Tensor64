@@ -282,6 +282,7 @@ class Observation(unittest.TestCase):
         control = early_wire(sample())
         signed = signed_wire(control)
         for fixture, wire, other in ((observe.Q6D_FIXTURE, signed, control),
+                                     *((name, signed, control) for name in observe.Q6D_SHIFT),
                                      (observe.Q6D_CONTROL, control, signed)):
             pin = observe.IMEM_ROMS[fixture]
             result = observe.validate(wire, fixture=fixture, rom_zhash=pin)
