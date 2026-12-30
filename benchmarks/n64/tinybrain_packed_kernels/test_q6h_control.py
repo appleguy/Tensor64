@@ -102,8 +102,11 @@ class Control(unittest.TestCase):
         nm = self.inputs["nm"]
         with self.assertRaises(ValueError):
             control.rebind(plan, **self.inputs, final=True)
-        final = dict(self.inputs, nm=nm + "800a0000 00000002 d q6hc_masks\n")
-        self.assertEqual(control.rebind(plan, **final, final=True), plan)
+        for section in ("d", "r"):
+            final = dict(self.inputs, nm=nm + f"800a0000 00000002 {section} q6hc_masks\n")
+            self.assertEqual(control.rebind(plan, **final, final=True), plan)
+        with self.assertRaises(ValueError):
+            control.rebind(plan, **dict(self.inputs, nm=nm + "800605f0 00000001 r q6hc_masks\n"), final=True)
         for patch in (dict(lease=[[0,288]]), dict(masks=[1,8]), dict(grant="partial"),
                       dict(generation="address"), dict(epochs=[17]),
                       dict(live=[[288,289]]), dict(fanout=2)):

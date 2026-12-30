@@ -8,6 +8,7 @@ or no compatible offer means the incumbent. A final binding must be identical
 to the selection emitted for that link. Never use a sizing address at runtime.
 """
 from pathlib import Path
+import re
 
 import q6d_resident as resident
 
@@ -117,9 +118,10 @@ def rebind(plan, *, program, description, nm, final=False):
     if fresh is None or plan != fresh:
         raise ValueError("stale or incompatible Q6H selection")
     if final:
-        from joint_precision_v8 import symbols
-        lo, hi = symbols(nm).get("q6hc_masks", (0, 0))
-        if hi-lo != len(plan["masks"]):
+        # The SDK places the initialized const masks in read-only data.
+        # Keep the writable-only workspace parser separate.
+        sizes = re.findall(r"^[0-9a-f]+ ([0-9a-f]+) [rRdD] q6hc_masks$", nm, re.MULTILINE)
+        if len(sizes) != 1 or int(sizes[0], 16) != len(plan["masks"]):
             raise ValueError("missing ordinary Q6H controller in final link")
     return fresh
 

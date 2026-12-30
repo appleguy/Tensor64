@@ -144,15 +144,20 @@ def summary_for(paths, program):
     ap = doc["ap"]
     if ap is not None and ap["split"] != json.loads(paths["split-schedule"].read_text()):
         raise ValueError("AP choices disagree with the final split")
-    return dict(v_kernel=doc["v_kernel"], router_masks=doc["router_masks"],
-                ap_masks=ap["masks"] if ap and ap["applicable"] else None,
-                ap_reason=ap["reason"] if ap else None)
+    summary = dict(v_kernel=doc["v_kernel"], router_masks=doc["router_masks"],
+                   ap_masks=ap["masks"] if ap and ap["applicable"] else None,
+                   ap_reason=ap["reason"] if ap else None)
+    if doc.get("q6h") is not None:
+        summary["q6h_epochs"] = doc["q6h"]["epochs"]
+    return summary
 
 
 def configure(args):
     """Use the same arguments as explicit comparison builds, before lowering."""
     path = args.kernel_choices
     doc = json.loads(path.read_text())
+    if doc.get("q6h") is not None and (args.q6h_observe or args.op6_observe):
+        raise ValueError("planned Q6H conflicts with explicit Q6H or OP6 observation")
     if any((args.router_prefill, args.router_prices, args.router_linked,
             args.router_confidence, args.router_grant)):
         raise ValueError("choose either the planned kernels or an explicit router comparison")
@@ -177,6 +182,62 @@ def router_mask(choices, tiles):
     if len(masks) != len(tiles) or any(type(m) is not int or not 0 <= m <= 0x7ff for m in masks):
         raise ValueError("invalid per-tile router masks")
     return sum(mask << (12*i) for i,mask in enumerate(masks))
+
+
+def standalone_q6h(bundle, offer, workload, audit):
+    """Evaluate the completed ordinary schedule without seeding other kernels."""
+    from joint_workload_v6 import load
+    from linked_pages_v8 import value_choice
+    from plan_measurements import select_q6h
+    from router_choice_v6 import default_workload
+
+    doc = json.loads(bundle.read_text())
+    paths = {k: bundle.parent / v for k, v in doc["inputs"].items()}
+
+    def read(key):
+        return json.loads(paths[key].read_text())
+
+    program = read("imem-plan")
+    split = read("split-schedule")
+    program = program.get("program", program)
+    link = paths["mixed-issue-plan"].parent / read("mixed-issue-plan")["linked"]
+    actual = load(workload, active_demand=split.get("active_demand", False)) if workload else default_workload()
+    plan, basis = select_q6h(offer=offer, program=program, description=read("model-description"),
+                             workload=actual, linked=link.read_text(), split=split, whole=read("whole-schedule"))
+    if plan is None:
+        return
+    choices = dict(v_kernel=value_choice(program), router_masks=None, ap=None, q6h=plan)
+    name = "kernel-choices.json"
+    (bundle.parent / name).write_text(json.dumps(choices) + "\n")
+    doc["inputs"]["kernel-choices"] = name
+    doc.pop("reference_rom", None)
+    bundle.write_text(json.dumps(doc, indent=2) + "\n")
+    audit["kernels"] = dict(basis=dict(q6h=basis))
+    (bundle.parent / "search.json").write_text(json.dumps(audit, indent=2) + "\n")
+
+
+def q6h_pass(args, plan, description, mixed):
+    """Size the selected controller, then verify the bound and emitted images."""
+    from functools import partial
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tinybrain_packed_kernels"))
+    import q6h_control
+
+    apply = partial(q6h_control.apply, plan=plan)
+    if args.mixed_link_scout:
+        return apply, None
+
+    doc = json.loads(args.imem_plan.read_text())
+    program = doc.get("program", doc)
+    check = partial(q6h_control.rebind, plan, program=program, description=description)
+    # Q6H needs the selected mixed link even when the router runs on the CPU.
+    linked = args.mixed_issue_plan.parent / mixed["linked"]
+    check(nm=linked.read_text(), final=False)
+
+    def verify(nm):
+        return check(nm=nm, final=True)
+
+    return apply, verify
 
 
 def preparation(args, choices, workload):

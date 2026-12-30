@@ -399,6 +399,10 @@ def select_kernel_offers(*, info, binding_doc, binding_dir, kernel, incumbent, i
 
     # planner_kernel_choices._value currently admits only default-workload prices.
     reasons["value"] = "no alternate-workload V selector"
+    # Q6H is an inline offer. Its price and whole-epoch leases are decided
+    # only after lowering against the chosen program and live occupancy.
+    if eligible and "q6h" in kernel:
+        effective["q6h"] = kernel["q6h"]
     seed = dict(incumbent, v_kernel="v-a12-stock")
     seed.pop("dense_incumbent", None)
     exclusions = [f"{key}: {reason}" for key, reason in reasons.items()]
@@ -455,6 +459,10 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         params["text_placement"] = dict(offer, prices=str(resolve(offer["prices"])))
     kernel = spec.get("kernel_options")
     incumbent = spec.get("kernel_incumbent")
+    # A standalone activation offer must not seed or resize the ordinary solve.
+    independent_q6h = kernel is not None and set(kernel) == {"q6h"}
+    if independent_q6h:
+        kernel = incumbent = None
     exclusions = []
     if incumbent:
         for incompatible, reason in (
@@ -481,6 +489,7 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
                     image=json.loads(resolve(params["model_description"]).read_text())["image"],
                     session=json.loads(resolve(params["session_plan"]).read_text())["selected"])
                 kernel, incumbent = choice["kernel"], choice["incumbent"]
+                independent_q6h = kernel is None and "q6h" in spec.get("kernel_options", {})
                 exclusions.extend(choice["exclusions"])
                 params.pop("dense_incumbent", None)
                 if choice["dense_incumbent"] is not None:
@@ -648,6 +657,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         whole["matrix_handoffs"] = []
         target.write_text(json.dumps(whole,indent=2)+"\n")
         options(bundle)
+    if independent_q6h and observe:
+        from joint_kernel_choices import standalone_q6h
+        standalone_q6h(bundle, spec["kernel_options"]["q6h"], workload, audit)
     if kernel is not None:
         from joint_kernel_choices import bind_pages
         from planner_producer import bind_kernel_choices
@@ -1004,6 +1016,8 @@ def kernel_inputs_available(config, spec, *, alternate=False):
     if not incumbent:
         return False
     offers = spec.get("kernel_options", {})
+    if set(offers) == {"q6h"}:
+        return False
     names = () if alternate else ("queue_envelope", "router_confidence", "price_table", "schedule_table")
     for name, filename in (("link", incumbent["link"]), ("imem_plan", spec["options"]["imem_plan"]),
                            *((key, offers[key]) for key in names)):

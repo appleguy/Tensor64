@@ -749,6 +749,13 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             import joint_q6_down
             source_passes += (partial(joint_q6_down.apply, binding=imem_plan),)
             target = "tinybrain_joint_whole_v6_q6d"
+        if choices and choices.get("q6h") is not None:
+            if not (q6d_pair and mixed_doc and imem_plan.pages[7] == "strip"):
+                parser.error("planned Q6H requires the mixed HALF down strip")
+            apply_q6h, verify_q6h = kernels.q6h_pass(args, choices["q6h"], cfg["description"], mixed_doc)
+            source_passes += (apply_q6h,)
+            if verify_q6h:
+                link_checks += (verify_q6h,)
         if os.environ.get("T64_Q4W_EVENTS") == "1":
             if not (args.observe and args.whole_schedule and args.imem_plan and
                     imem_plan.q4s_backing == "qw" and not args.operator_costs):

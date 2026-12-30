@@ -2,10 +2,13 @@
 import json
 import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
+import joint_kernel_choices as sdk
 import planner_build as entry
 import planner_workload_binding as binding
 
@@ -190,6 +193,78 @@ class KernelOffers(unittest.TestCase):
         self.assertEqual(set(result["eligible"]), {"queue", "router"})
         self.assertEqual(result["incumbent"]["v_kernel"], "v-a12-stock")
         self.assertTrue({"v_kernel", "v_arena", "v_evidence", "v_prices"}.isdisjoint(result["kernel"]))
+
+    def capture_inline(self, workload=None, **fields):
+        original = Path.read_text
+
+        def read_config(path, *args, **kwargs):
+            if path == CONFIG.resolve():
+                return json.dumps(self.spec)
+            return original(path, *args, **kwargs)
+
+        with patch.object(Path, "read_text", read_config):
+            return self.capture(workload, **fields)
+
+    def test_b10_inline_q6h_survives_expand_without_router_prices(self):
+        self.kernel["q6h"] = {"live": [[768, 800]]}
+        opts = self.capture_inline(B10, kernel_grants={"router": []})["kernel_options"]
+        self.assertEqual(opts["q6h"], self.kernel["q6h"])
+        self.assertTrue({"router_prices", "ap_prices", "v_prices"}.isdisjoint(opts))
+
+    def test_zero_eligible_alternate_keeps_ordinary_inputs(self):
+        before = self.select(B10, {}, {"queue": []})
+        with TemporaryDirectory(dir=self.root) as directory, patch.object(self, "root", Path(directory)):
+            baseline = self.capture(B10, kernel_grants={"queue": []})
+            ordinary = read(baseline["imem_plan"])
+        self.kernel["q6h"] = {"live": []}
+        self.assertEqual(self.select(B10, {}, {"queue": []}), before)
+        opts = self.capture_inline(B10, kernel_grants={"queue": []})
+        self.assertTrue({"kernel_options", "dense_incumbent", "ring_issue", "q4s_backing"}.isdisjoint(opts))
+        self.assertEqual(opts["sd_profile"], baseline["sd_profile"])
+        self.assertEqual(read(opts["imem_plan"]), ordinary)
+
+    def test_standalone_does_not_require_unrelated_prices_or_mutate_unpriced_input(self):
+        self.spec["kernel_options"] = {"q6h": {"live": []}}
+        self.assertFalse(entry.kernel_inputs_available(CONFIG, self.spec))
+        opts = self.capture_inline()
+        self.assertNotIn("kernel_options", opts)
+        with patch.object(Path, "write_text") as write:
+            sdk.standalone_q6h(entry.DEFAULT, {"live": []}, None, {})
+            write.assert_not_called()
+            with self.assertRaises(ValueError):
+                sdk.standalone_q6h(entry.DEFAULT, {"live": False}, None, {})
+
+    def test_q6h_sdk_sizing_and_binding_without_router(self):
+        plan = dict(epochs=[5, 7])
+        control = Mock()
+        args = SimpleNamespace(mixed_link_scout=True, mixed_issue_plan=self.root/"mixed.json",
+                               imem_plan=self.root/"imem.json")
+        with patch.dict(sys.modules, q6h_control=control), patch.object(sys, "path", sys.path[:]):
+            adapt, verify = sdk.q6h_pass(args, plan, {}, {})
+            self.assertIsNone(verify)
+            adapt("unit", "text")
+            control.apply.assert_called_once_with("unit", "text", plan=plan)
+            control.rebind.assert_not_called()
+            args.mixed_link_scout = False
+            args.imem_plan.write_text('{"program":{"epochs":[]}}')
+            (self.root/"link.nm").write_text("shifted")
+            mixed = dict(linked="link.nm")
+            _, verify = sdk.q6h_pass(args, plan, {}, mixed)
+            check = dict(description={}, program=dict(epochs=[]))
+            control.rebind.assert_called_once_with(plan, **check, nm="shifted", final=False)
+            control.rebind.side_effect = ValueError("controller missing")
+            with self.assertRaisesRegex(ValueError, "controller missing"):
+                verify("final")
+            self.assertEqual(control.rebind.call_args, call(plan, **check, nm="final", final=True))
+            with self.assertRaisesRegex(ValueError, "controller missing"):
+                sdk.q6h_pass(args, plan, {}, mixed)
+
+    def test_planned_q6h_excludes_observer_controller(self):
+        path = self.root/"choices.json"
+        path.write_text('{"q6h":{"epochs":[5]}}')
+        for q6h, op6 in (("resident", False), ("ordinary", False), (None, True)):
+            with self.assertRaisesRegex(ValueError, "planned Q6H"):
+                sdk.configure(SimpleNamespace(kernel_choices=path, q6h_observe=q6h, op6_observe=op6))
 
 
 if __name__ == "__main__":
