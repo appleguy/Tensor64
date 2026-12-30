@@ -3,7 +3,7 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
-from .joint_residency import FixedReservation
+from .joint_residency import FixedReservation, Resident
 from .verify_schedule import Interval, verify_schedule
 from .workload import ModelWorkload
 
@@ -39,12 +39,34 @@ class Joined:
         return verify_schedule(self.model.graph, self.model.event_prices, witness)
 
 
-def _order(reservations, clock, posts):
+def _carry_releases(streams, cuts):
+    """Keep each acknowledged interval live through its wave's closing work.
+
+    The local commit is the publication point. Only a drained boundary may
+    hand ownership to the next plan, including its exact group-ready event.
+    """
+    releases = {}
+    expected = None
+    for i, (name, plan, _) in enumerate(streams):
+        incoming = [Resident(r.space, r.band, r.address, r.prior_lease, r.prior_ready, r.range)
+                    for r in plan.reservations if r.incoming]
+        if expected is not None and (len(incoming) != len(expected)
+                                     or set(incoming) != set(expected)):
+            raise ValueError("incoming leases differ from preceding carry")
+        expected = plan.next_carry
+        for r in plan.reservations:
+            if r.retained:
+                releases[f"{i}/{r.id}"] = cuts[name].done
+    return releases
+
+
+def _order(reservations, clock, posts, *, carry=False):
     """Keep witness order on intersecting bytes, including partial aliases.
 
     Endpoints split each address space into atomic cells. One last owner
     per cell suffices, including when a smaller lease reuses a larger one.
-    Catalog entries must remain immutable across the entire projection.
+    Independent waves share an immutable catalog. With explicit carry,
+    consecutive reservations instead share the same checked physical bytes.
     """
     bounds = defaultdict(set)
     for r in reservations:
@@ -52,12 +74,12 @@ def _order(reservations, clock, posts):
     rank = {s: {x: i for i, x in enumerate(sorted(points))} for s, points in bounds.items()}
     last, fixed, edges = {}, {}, defaultdict(dict)
     for r in sorted(reservations, key=lambda r: clock[r.acquire].start):
-        if r.incoming != r.retained:
+        if not carry and r.incoming != r.retained:
             raise ValueError("changing residency requires a handoff plan")
         lo, hi = (rank[r.space][x] for x in r.range)
         for i in range(lo, hi):
             key = r.space, i
-            if r.incoming:
+            if r.incoming and not carry:
                 owner = (r.band, r.address, r.prior_lease, r.prior_ready)
                 if key in last or fixed.setdefault(key, owner) != owner:
                     raise ValueError("catalog rebound or overwritten")
@@ -119,7 +141,7 @@ def _input_leases(inputs, events, clock):
                            if e.id in reads else e for e in events]
 
 
-def join(streams, *, after=None, advance=(), sp_dma=None):
+def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
     """Join (unique name, checked PlanResult, prior admission name or None).
 
     after[name] lists (operation, Quantity, Service or None) in serial order.
@@ -127,11 +149,16 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
     None marks ordering only. Default cuts drain. Explicit advance names
     permit one-cut lookahead on adjacent known resident PI waves, retaining
     consumer order. The caller owns guest capability and admission checks.
+    With carry=True the plans form one sequence of state transitions.
+    The first wave supplies initial state, then each must take exactly the
+    preceding wave's next_carry. All such boundaries drain before reuse.
     """
     after = {} if after is None else after
     streams = tuple(streams)
     sp_dma = {} if sp_dma is None else sp_dma
     advance = set(advance)
+    if carry and advance:
+        raise ValueError("carry requires drained cuts")
     start = "token.start"
     events = [Event(start, "admission", (), (), "token")]
     clock = {start: Interval(0, 0)}
@@ -265,7 +292,13 @@ def join(streams, *, after=None, advance=(), sp_dma=None):
         fixed, local_leases, events = _input_leases(inputs, events, clock)
         reservations.extend(fixed)
         leases.extend(local_leases)
-    edges = _order(reservations, clock, posts)
+    if carry:
+        releases = _carry_releases(streams, cuts)
+        reservations = [replace(r, release=releases[r.id]) if r.id in releases else r
+                        for r in reservations]
+        leases = [replace(x, release=releases[key])
+                  if (key := f"{x.region}@{x.generation}") in releases else x for x in leases]
+    edges = _order(reservations, clock, posts, carry=carry)
     graph = Graph(tuple(replace(e, prerequisites=tuple(dict.fromkeys((*e.prerequisites, *edges[e.id]))))
                         if e.id in edges else e for e in events), tuple(leases), complete=True)
     result = Joined(ModelWorkload(graph, prices, "token", bindings), clock, tuple(reservations),

@@ -449,8 +449,9 @@ def _input(base, prices, requests, grants, entry, boundary, known, carry, policy
     for r in carry:
         key = (r.space, r.band.id)
         if (r.space not in grants or key in incoming
-                or (isinstance(r.band,CatalogSpan) and
-                    (r.space!="cart" or r.address!=r.band.source or not r.ready_event or not r.lease))
+                or (isinstance(r.band, CatalogSpan) and
+                    (not r.ready_event or not r.lease
+                     or (r.space == "cart" and r.address != r.band.source)))
                 or not grants[r.space].permits(r.address, _band_size(r.space, r.band))):
             raise ValueError("incoming reservation lacks a matching grant")
         bounds = grants[r.space].bounds(r.address, _band_size(r.space, r.band))
