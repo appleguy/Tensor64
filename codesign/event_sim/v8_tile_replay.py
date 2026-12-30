@@ -6,7 +6,9 @@ import gzip
 import json
 from pathlib import Path
 
+from codesign.event_sim.v8_value_replay import early_ordinals
 from codesign.tick_e2e.issue_choice import choose_kernel_schedule
+from codesign.tick_e2e.whole_split import exposed_cold_sd
 
 
 def rows(log, tag):
@@ -137,6 +139,145 @@ def price(demands, capture):
                 pi_ticks_per_byte=pi_per_byte, pi_control_ticks=pi_control)
 
 
+def host_batches(fanout_path, rank_path):
+    """Treat the oracle as current observed demand for offline replay only."""
+    with rank_path.open(newline="") as stream:
+        rank_counts = Counter((int(row["tile"]), int(row["layer"]), int(row["expert"]))
+                              for row in csv.DictReader(stream))
+    batches, seen = [], set()
+    with fanout_path.open(newline="") as stream:
+        for row in csv.DictReader(stream):
+            key = tuple(int(row[k]) for k in ("tile", "layer", "expert"))
+            fanout = int(row["fanout"])
+            if key in seen or rank_counts.pop(key, 0) != fanout:
+                raise ValueError("expert fanout differs from ranked rows")
+            seen.add(key)
+            if fanout:
+                batches.append((*key, fanout, row["kind"]))
+    if rank_counts:
+        raise ValueError("ranked expert has no batch")
+    return batches
+
+
+def measured_batches(result):
+    """Use only the physical prefill masks and anonymous per-expert fanout."""
+    for wave in result["waves"]:
+        if wave["phase"] != 1:
+            continue
+        for expert, fanout in enumerate(wave["fanout"]):
+            if not fanout:
+                continue
+            kinds = [kind for kind in ("hit", "fill", "bypass") if wave[kind] & 1 << expert]
+            kind, = kinds
+            yield wave["tile"], wave["layer"], expert, fanout, kind
+
+
+def rolling_population(batches, model, phase):
+    """Check prefill bypass lifetimes against the aggregate queue receipt."""
+    layers = {row["layer"]: row for row in model["expert_layers"]}
+    counts = Counter(batches=0, packets=0, bytes=0, ahead=0, pi_early=0)
+    for _, layer, _, _, kind in batches:
+        if kind != "bypass":
+            continue
+        geometry = layers[layer]
+        roles = [packet["role"] for packet in geometry["packets"]]
+        cut = roles.index("down")
+        if not cut or any(role not in ("gate", "up") for role in roles[:cut]) or any(
+                role != "down" for role in roles[cut:]):
+            raise ValueError("invalid rolling activation cut")
+        # SD can post across activation. The first PI on either side of the
+        # cut is a cold landing and neither earns an early PI issue.
+        counts.update(batches=1, packets=len(roles), ahead=len(roles) - 1,
+                      pi_early=len(roles) - 2,
+                      bytes=sum(geometry["roles"][role]["padded_bytes"] for role in roles))
+    queue = phase["ring"]
+    if (any(queue[edge] != counts["packets"] for edge in ("posted", "ready", "pi", "use", "release"))
+            or queue["bytes"] != counts["bytes"] or queue["ahead"] != counts["ahead"]
+            or phase["rpi"]["early"] != counts["pi_early"]):
+        raise ValueError("rolling lifetimes disagree with prefill queue receipt")
+    return dict(counts)
+
+
+def expert_exposure(batches, model, schedule, prices, use_ticks):
+    """Price SD readiness against the prior packet's complete consumer lifetime.
+
+    Bypass rolling permits a post after each predecessor joins. A retained
+    fill follows its checked action table. No SD credit crosses a batch.
+    PI service stays serial in this view; rolling PI and retained PI waits
+    need separate receipts or an explicitly calibrated overlap model.
+    """
+    layers = {row["layer"]: row for row in model["expert_layers"]}
+    early = {row["layer"]: {chunk["first"] + i
+                              for chunk in row["chunks"] if chunk.get("actions")
+                              for i in early_ordinals(chunk["actions"], chunk["count"])}
+             for row in schedule["experts"]}
+    totals = defaultdict(Counter)
+    sd_rate = prices["sd_ticks_per_byte"]
+    pi_rate = prices["pi_ticks_per_byte"]
+    for tile, layer, _, fanout, kind in batches:
+        if kind not in ("fill", "bypass", "hit"):
+            raise ValueError("unknown expert residency")
+        geometry = layers[layer]
+        previous_use = 0
+        cost = totals[tile, kind]
+        for ordinal, packet in enumerate(geometry["packets"]):
+            role = packet["role"]
+            size = geometry["roles"][role]["padded_bytes"]
+            ticks = use_ticks["down" if role == "down" else "gate"] * fanout
+            cost.update(pi_bytes=size, pi_calls=1, use_ticks=ticks,
+                        pi_ticks=round(size * pi_rate) + round(prices["pi_control_ticks"]))
+            if kind != "hit":
+                sd = round(size * sd_rate)
+                admitted = ordinal > 0 if kind == "bypass" else ordinal in early[layer]
+                cost.update(sd_calls=1, sd_bytes=size, sd_service_ticks=sd,
+                            sd_submit_ticks=round(prices["sd_submit_ticks"]), early=int(admitted),
+                            sd_exposed_ticks=exposed_cold_sd(sd, previous_use, early=admitted))
+            previous_use = ticks
+    return [dict(tile=tile, residence=kind, **row) for (tile, kind), row in sorted(totals.items())]
+
+
+def attention_exposure(tiles, model, schedule, sd_rate, use_ticks):
+    """Replay cold attention cuts, preserving the last-layer KV-only fence."""
+    runs = {row["layer"]: row for row in schedule["attention_runs"]}
+    chunks = defaultdict(list)
+    for row in schedule["chunks"]:
+        _, layer, role = row["id"].split(".")
+        if role in ("q", "k", "v", "o"):
+            chunks[int(layer), role].append(row)
+    last = model["layers"] - 1
+    totals = []
+    for tile, n in enumerate(tiles):
+        cold = Counter()
+        for layer, roles in enumerate(model["attention"]):
+            if tile and layer != last:
+                continue
+            wanted = ("q", "o") if tile else (("k", "v") if layer == last else ("q", "k", "v", "o"))
+            run = runs.get(layer) if not tile else None
+            work = [role for role in wanted for _ in range(roles[role]["bands"])]
+            if run:
+                if (tuple(run.get("roles", ("q", "k", "v", "o"))) != wanted
+                        or run["first"] != 0 or run["count"] != len(work)):
+                    raise ValueError("attention run crosses the tile fence")
+                early = early_ordinals(run["actions"], len(work))
+            else:
+                early, start = set(), 0
+                for role in wanted:
+                    for row in chunks[layer, role]:
+                        if row.get("actions"):
+                            early.update(start + row["first"] + x for x in
+                                         early_ordinals(row["actions"], row["count"]))
+                    start += roles[role]["bands"]
+            previous_use = 0
+            for j, role in enumerate(work):
+                size = roles[role]["padded_bytes"]
+                service = round(size * sd_rate)
+                cold.update(calls=1, bytes=size, early=int(j in early), serial=service,
+                            exposed=exposed_cold_sd(service, previous_use, early=j in early))
+                previous_use = use_ticks[role] * (1 if tile else n)
+        totals.append(dict(tile=tile, **cold))
+    return totals
+
+
 def reconcile_observed(first_one, first_thirty_two, forecast):
     """Replay measured post-prefill decisions without changing the causal choice."""
     def arm(result):
@@ -153,6 +294,26 @@ def reconcile_observed(first_one, first_thirty_two, forecast):
                            + observed["pi_bytes"] * forecast["pi_ticks_per_byte"]
                            + observed["calls"] * forecast["pi_control_ticks"])
                 observed["serial_rail_ms"] = service * 1000 / hz
+            # Exposed SD is a partition. PI issue-to-idle and RSP use can
+            # overlap, so the nested wait samples are reported separately.
+            if all(key in phase for key in ("rail", "singleton", "ring")):
+                rail = phase["rail"]
+                rolling_wait = (phase["ring"] or {}).get("wait", 0)
+                total_wait = rail["sd"]
+                other_wait = total_wait - phase["singleton"]["wait"] - rolling_wait
+                if other_wait < 0:
+                    raise ValueError("SD exposure partitions exceed the rail bracket")
+                observed["exposure_ms"] = dict(
+                    sd=total_wait * 1000 / hz,
+                    sd_singleton=phase["singleton"]["wait"] * 1000 / hz,
+                    sd_rolling=rolling_wait * 1000 / hz,
+                    sd_other=other_wait * 1000 / hz,
+                    select=rail["select"] * 1000 / hz,
+                    pi=rail["pi"] * 1000 / hz,
+                )
+                for key in ("rpi", "atpi"):
+                    if phase.get(key):
+                        observed["exposure_ms"][key + "_wait"] = phase[key]["wait"] * 1000 / hz
             phases.append(observed)
         ids = result["ids"]
         return dict(prefill=phases[1], decode=phases[2:], prefill_output=ids["prefill"],
