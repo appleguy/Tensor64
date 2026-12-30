@@ -32,6 +32,93 @@ def check_binding(info, binding):
         raise ValueError("route binding does not match workload identity")
 
 
+def select_credit_bundle(manifest):
+    """Select among complete, matched linked bundles under explicit current demand."""
+    from cart_pages_v6 import page_spans
+    from codesign.tick_e2e.prefix_timeline import PacketTime
+    from joint_placement_v8 import load as load_placement
+    from joint_queue_v8 import envelope
+    from joint_session_v8 import FAST_SD, load as load_session
+    from whole_queue_v6 import select_credit
+
+    manifest = manifest.resolve()
+    spec = json.loads(manifest.read_text())
+    if (spec.get('schema') != 'tick-credit-bundles-v1' or not spec.get('bundles') or
+            not isinstance(spec.get('demand_source'),str) or not spec['demand_source'].strip()):
+        raise ValueError('missing credit bundle candidates')
+    def path(value):
+        return (manifest.parent / value).resolve()
+    def contents(bundle):
+        config = json.loads(bundle.read_text())
+        if config.get('schema') != 'tinybrain-development-v1' or not config.get('strict_tickets'):
+            raise ValueError('credit selection requires a strict linked bundle')
+        paths = {k:(bundle.parent/v).resolve() for k,v in config['inputs'].items()}
+        for key in ('placement','whole-schedule','model-description','session-plan','split-schedule'):
+            if key not in paths or not paths[key].is_file():
+                raise ValueError('missing linked credit input: '+key)
+        return config, paths
+    bundle_paths = [path(x) for x in spec['bundles']]
+    if len(set(bundle_paths)) != len(bundle_paths):
+        raise ValueError('duplicate credit bundle')
+    envelope_bundle = path(spec['envelope'])
+    _, envelope_paths = contents(envelope_bundle)
+    full = json.loads(envelope_paths['whole-schedule'].read_text())
+    if len(full['rolling_pages']) != 8 or not set(full['rolling_pages']) <= set(spec['granted_pages']):
+        raise ValueError('common eight-page envelope exceeds the grant')
+    exports, entries = [], []
+    common_config = common_files = common_policy = common_whole = common_session = None
+    for bundle in bundle_paths:
+        config, paths = contents(bundle)
+        # Reconciliation verifies the whole policy, linked windows, split and reader inputs.
+        summary, flags = options(bundle)
+        description = json.loads(paths['model-description'].read_text())
+        whole = json.loads(paths['whole-schedule'].read_text())
+        policy = json.loads(paths['placement'].read_text())
+        selected_session = load_session(paths['session-plan'],description)
+        pages = whole['rolling_pages']
+        if (selected_session.get('credits') != len(pages) or
+                selected_session.get('lifetime') != 'handback' or
+                selected_session.get('sd_receive') != FAST_SD or not config.get('observe')):
+            raise ValueError('credit and linked split session differ')
+        envelope(whole,full)
+        placement = load_placement(paths['placement'],description=description)
+        page_spans(placement,full['rolling_pages'],whole['rolling_domain'])
+        fixed_config = {k:v for k,v in config.items() if k != 'inputs'}
+        fixed_files = {k:v.read_bytes() for k,v in paths.items()
+                       if k not in ('placement','whole-schedule','session-plan')}
+        fixed_policy = {k:v for k,v in policy.items() if k != 'groups'}
+        fixed_whole = {k:v for k,v in whole.items() if k not in ('groups','rolling_pages')}
+        fixed_policy['groups'] = [g for g in policy['groups'] if not g['id'].endswith('.bypass')]
+        fixed_whole['groups'] = [g for g in whole['groups'] if not g['id'].endswith('.bypass')]
+        fixed_session = {k:v for k,v in selected_session.items() if k != 'credits'}
+        if common_config is None:
+            common_config,common_files,common_policy,common_whole,common_session = (
+                fixed_config,fixed_files,fixed_policy,fixed_whole,fixed_session)
+        elif (fixed_config != common_config or fixed_files != common_files or
+              fixed_policy != common_policy or fixed_whole != common_whole or
+              fixed_session != common_session):
+            raise ValueError('credit bundles differ outside the rolling choice')
+        groups = [g for g in whole['groups'] if g['id'].endswith('.bypass')]
+        export = {k:whole[k] for k in ('image','layout','rolling_pages','rolling_domain')}
+        export['groups'] = groups
+        exports.append(export)
+        entries.append((bundle,summary,flags,placement))
+    prices = {}
+    for key, price in spec['prices'].items():
+        prices[key] = dict(price,packets=[PacketTime(**p) for p in price['packets']])
+    result = select_credit(exports,spec['demand'],prices,objective=spec['objective'],
+                           placement=entries[0][3],granted_pages=spec['granted_pages'],
+                           granted_landings=spec['granted_landings'],
+                           eligible_depths=spec['eligible_depths'],seconds=spec['seconds'])
+    bundle, summary, flags, _ = entries[result['index']]
+    credit = {k:v for k,v in result.items() if k != 'selected'}
+    credit.update(demand_source=spec['demand_source'],depth=len(result['selected']['rolling_pages']),
+                  bundle=str(bundle))
+    summary = dict(summary,credit_selection=credit)
+    flags = [*flags,'--queue-envelope',str(envelope_paths['whole-schedule'])]
+    return bundle, summary, flags
+
+
 def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None, q4s_backing=None, sd_profile=None,
             observe=None, split_cache=False, issue_model=None, head_strip=None, route_cpu=None,
             workload=None, binding=None):
@@ -561,6 +648,8 @@ def main():
     selection.add_argument('--produce', type=Path, help='solve from a linked model description')
     selection.add_argument('--measured-bundles', type=Path,
                            help='select an already linked bundle from a matched measurement table')
+    selection.add_argument('--credit-bundles', type=Path,
+                           help='select matched linked credit bundles using declared modeled prices')
     parser.add_argument('--objective', choices=('answer', 'decode'),
                         help='rank measured bundles by total answer or decode ticks per decision')
     parser.add_argument('--plan-out', type=Path, help='fresh directory for solver output')
@@ -596,20 +685,20 @@ def main():
     parser.add_argument('--head-strip', choices=('stock', 'scheduled', 'stock-padded', 'auto'),
                         help='select tied Q6 head backing during scout and linked solve')
     args = parser.parse_args()
-    selected = args.bundle or args.measured_bundles
+    selected = args.bundle or args.measured_bundles or args.credit_bundles
     development = not (selected or args.produce or args.check or args.scout)
     if args.objective and not args.measured_bundles:
         parser.error('--objective requires --measured-bundles')
-    if args.measured_bundles and (any((
+    if (args.measured_bundles or args.credit_bundles) and (any((
             args.bundle, args.workload, args.binding, args.link, args.scout, args.route_cpu,
             args.sd_profile, args.q4s_backing, args.issue_model, args.ring_issue, args.head_strip,
             args.controller_costs, args.operator_costs, args.sd_exposure, args.planned_split_cache,
     )) or args.observe is not None):
-        parser.error('--measured-bundles requires the linked configuration without overrides')
-    if args.measured_bundles and not args.check and (
+        parser.error('bundle selection requires the linked configuration without overrides')
+    if (args.measured_bundles or args.credit_bundles) and not args.check and (
             os.environ.get('T64_Q4W_EVENTS') == '1' or os.environ.get('T64_STEP5_BANK')
             or 'T64_STEP5_OFFSET' in os.environ):
-        parser.error('--measured-bundles builds require the linked guest and placement without overrides')
+        parser.error('bundle selection builds require the linked guest and placement without overrides')
     if args.head_strip and not (development or args.scout or (args.produce and args.link)):
         parser.error('head strip selection needs a scout or a linked replan')
     if (args.link or args.ring_issue or args.q4s_backing or (args.sd_profile and not development)
@@ -628,7 +717,9 @@ def main():
     checking_seed = args.check and not (selected or args.produce)
     sys.path[:0] = [str(HERE), str(CORE), str(REPO)]
     try:
-        if args.measured_bundles:
+        if args.credit_bundles:
+            bundle, summary, flags = select_credit_bundle(args.credit_bundles)
+        elif args.measured_bundles:
             from plan_measurements import select_linked_bundle
             bundle, measured = select_linked_bundle(args.measured_bundles, objective=args.objective or 'decode')
         elif args.produce:
@@ -639,8 +730,9 @@ def main():
                              workload=args.workload, binding=args.binding)
         else:
             bundle = (args.bundle or DEFAULT).resolve()
-        summary, flags = options(bundle, route_cpu=args.route_cpu, workload=args.workload, binding=args.binding,
-                                 sizing=checking_seed or bool(args.scout))
+        if not args.credit_bundles:
+            summary, flags = options(bundle, route_cpu=args.route_cpu, workload=args.workload, binding=args.binding,
+                                     sizing=checking_seed or bool(args.scout))
         if args.measured_bundles:
             summary['measured_bundle'] = dict(measured, bundle=str(bundle))
         if checking_seed:
@@ -693,6 +785,8 @@ def main():
         output = args.output or (Path('/Volumes/NVM/T64-build') /
                                  datetime.now().strftime('tinybrain-planned-%Y%m%d-%H%M%S-%f'))
         env = os.environ.copy()
+        if args.credit_bundles:
+            env.pop('T64_Q6D_PAIR', None)
         if args.measured_bundles:
             env.pop('T64_Q6D_PAIR', None)
             if measured.get('guest_mode') == 'q6-down-pair':
@@ -711,7 +805,9 @@ if __name__ == '__main__':
     from importlib.util import find_spec
     runtime = REPO.parent / 'codesign/l1-20261211/lead/stack-20261219/.venv-n1/bin/python'
     deps = (('jsonschema', 'cloudpickle', 'ortools')
-            if '--produce' in sys.argv or sys.argv[1:2] in (["n1-host"], ["prefix-plan"]) else ('jsonschema',))
+            if '--produce' in sys.argv or any(a == '--credit-bundles' or a.startswith('--credit-bundles=')
+                                             for a in sys.argv) or
+            sys.argv[1:2] in (["n1-host"], ["prefix-plan"]) else ('jsonschema',))
     if (runtime.is_file() and Path(sys.prefix) != runtime.parents[1]
             and any(find_spec(dep) is None for dep in deps)):
         os.execv(runtime, [str(runtime), '-B', *sys.argv])
