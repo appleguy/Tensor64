@@ -85,6 +85,7 @@ class TokenInputs:
     incumbent: dict | None = None
     native_layout: dict | None = None
     read_only_arena: tuple | None = None
+    read_only_occupied: tuple = ()
 
     def startup_reads(self, phase):
         """Expand the loader's ordered spans independently of the calibration trace."""
@@ -152,15 +153,37 @@ class TokenInputs:
         dense = read('attention')
         rolling = read('ring')
         native = read('native')['phases'][str(phase_index)]
-        return cls(description, tuple(routes), phase_index,
-                   capture(read('service'))[phase_index],
-                   capture(dense['serial'])[phase_index],
-                   capture(rolling['rolling'])[phase_index],
-                   capture(rolling['baseline'])[1]['ring'],
-                   read('physical'), native, lane/spec['placement'],
-                   spans['attention'], spans['head'], spans['native'],
-                   None if offsets is None else tuple(offsets), landing_count,
-                   incumbent=spec.get('incumbent'), native_layout=spec.get('native_layout'))
+        inputs = cls(description, tuple(routes), phase_index,
+                     capture(read('service'))[phase_index],
+                     capture(dense['serial'])[phase_index],
+                     capture(rolling['rolling'])[phase_index],
+                     capture(rolling['baseline'])[1]['ring'],
+                     read('physical'), native, lane/spec['placement'],
+                     spans['attention'], spans['head'], spans['native'],
+                     None if offsets is None else tuple(offsets), landing_count,
+                     incumbent=spec.get('incumbent'), native_layout=spec.get('native_layout'))
+        if 'read_only_reservation' not in spec:
+            return inputs
+        reservation = spec['read_only_reservation']
+        if isinstance(reservation, str):
+            reservation = json.loads((Path(binding).parent/reservation).read_text())
+        if not isinstance(reservation, dict) or not isinstance(reservation.get('occupied'), list):
+            raise ValueError('missing independent read-only reservation')
+        inputs = inputs.with_read_only_arena(arena=reservation.get('arena'),
+                                             occupied=reservation['occupied'])
+        lo, hi = inputs.read_only_arena
+        if 'charge' in reservation and reservation['charge'] != hi-lo:
+            raise ValueError('read-only charge differs from reservation')
+        # The binding owns the full address-space partition. A symbol map
+        # alone omits unallocated, stack and heap ranges and cannot grant them.
+        cursor = 0x80000000
+        for start, end in sorted((*inputs.read_only_occupied, inputs.read_only_arena)):
+            if start > cursor:
+                raise ValueError('gap in read-only reservation exclusions')
+            cursor = max(cursor, end)
+        if cursor != 0x80800000:
+            raise ValueError('incomplete read-only reservation exclusions')
+        return inputs
 
     def with_read_only_arena(self, *, arena, occupied):
         """Opt in before comparing implementations that share a linker slot."""
@@ -168,8 +191,10 @@ class TokenInputs:
         from joint_decision_v8 import plan_read_only_arena
         if self.read_only_arena is not None:
             raise ValueError('duplicate read-only arena reservation')
-        doc = plan_read_only_arena({}, arena=arena, occupied=occupied)
-        return replace(self, read_only_arena=tuple(doc['read_only_arena']))
+        spans = tuple(occupied) if occupied is not None else ()
+        doc = plan_read_only_arena({}, arena=arena, occupied=spans)
+        return replace(self, read_only_arena=tuple(doc['read_only_arena']),
+                       read_only_occupied=tuple(map(tuple, spans)))
 
     def memory(self, layout):
         if len(layout) != self.landing_count:
@@ -178,7 +203,8 @@ class TokenInputs:
                       head_cart=list(self.head_cart), native_cart=list(self.native_cart))
         if self.read_only_arena is not None:
             from joint_decision_v8 import plan_read_only_arena
-            return plan_read_only_arena(memory, arena=self.read_only_arena, occupied=layout)
+            return plan_read_only_arena(memory, arena=self.read_only_arena,
+                                        occupied=(*self.read_only_occupied, *layout))
         return memory
 
     def ranked(self):

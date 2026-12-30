@@ -1,7 +1,9 @@
 """Small, independent examples for the decision and hardware comparators."""
 from dataclasses import replace
+import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from decision_evidence import (challenge, check_dense, check_observed, measured,
                                verify_selection, winner)
@@ -128,6 +130,55 @@ class DecisionEvidenceTest(unittest.TestCase):
         for window in ((512, 1024), (0, 1536)):
             with self.assertRaises(ValueError):
                 cart_spans(model, dict(grants, attention=window))
+
+    def test_independent_read_only_binding_round_trip(self):
+        band = dict(bands=1, first_lba=8, valid_bytes=512, padded_bytes=512)
+        shape = dict(roles=dict(up=band), packets=[dict(role='up', index=0, row=0)])
+        model = dict(image='x', sector_bytes=512, layers=1, experts=1, top_k=1,
+                     attention=[dict(q=band)], head=[band], expert_layers=[shape])
+        route = dict(layer=0, position=1, phase=2, ids=[0])
+        packet = dict(lba=8, role='up', row=0, bytes=512, valid=512)
+        wave = dict(kind='rolling', layer=0, rank=0, expert=0, packets=[packet])
+        base = dict(model=dict(packed='x', position=1, input=8), waves=[wave])
+        spec = dict(placement='policy', service='service', native='native', physical='empty',
+                    attention='attention', ring='ring', routes='routes',
+                    cart=dict(attention=[0, 512], head=[512, 1024], native=[1024, 1536]))
+        run = dict(captures=dict(one=dict(result=dict(phases=[{}, dict(ring={}), {}]))))
+        low, high = 0x80010000, 0x80010100
+        claim = dict(arena=[low, high], occupied=[[0x80000000, low], [high, 0x80800000]],
+                     charge=high-low)
+        files = {'source/binding.json': spec, 'source/arena.json': claim,
+                 't/routes': dict(positions=[route]), 't/service': run,
+                 't/native': dict(phases={'2': dict(input=8, jobs=[])}),
+                 't/attention': dict(serial=run), 't/empty': {},
+                 't/ring': dict(rolling=run, baseline=run)}
+
+        def load():
+            with patch.object(Path, 'read_text', lambda p: json.dumps(files[str(p)])):
+                return TokenInputs.deployed(Path('t'), Path('lane'), description=model,
+                                            binding=Path('source/binding.json'))
+
+        layout = [[0x80100000, 0x80110000], [0x80200000, 0x80210000]]
+        ordinary = load()
+        spec['read_only_reservation'] = 'arena.json'
+        admitted = load()
+        self.assertEqual(admitted.read_only_occupied[-1], (high, 0x80800000))
+        export = dict(layout=layout, memory=admitted.memory(layout))
+        self.assertEqual(export['memory'], dict(ordinary.memory(layout), read_only_arena=[low, high]))
+        check_observed(load(), base, export)
+        with self.assertRaisesRegex(ValueError, 'binding differs'):
+            check_observed(ordinary, base, export)
+        spec['read_only_reservation'] = claim
+        check_observed(load(), base, export)
+        stale = dict(export['memory'], read_only_arena=[low+16, high+16])
+        with self.assertRaisesRegex(ValueError, 'binding differs'):
+            check_observed(load(), base, dict(export, memory=stale))
+        for bad in (dict(claim, charge=128), dict(claim, occupied=claim['occupied'][:1]),
+                    dict(claim, occupied=[[0x80000000, low-1], [high, 0x80800000]]),
+                    dict(claim, occupied=[[0x80000000, 0x80800000]]), None):
+            spec['read_only_reservation'] = bad
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                load()
 
     def test_routed_band_from_actual_expert(self):
         matrix = dict(bands=1, first_lba=10, valid_bytes=700, padded_bytes=1024)
