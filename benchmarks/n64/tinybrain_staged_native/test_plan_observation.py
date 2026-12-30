@@ -194,7 +194,7 @@ class Observation(unittest.TestCase):
                 decode.assert_called_once_with(
                     [], physical=True, rom_zhash=pin, placement_pin=observe.PARTIAL_PLACEMENT,
                     offset=0x480, early_pi=(26,)*12, suffix_early=(11,)*12,
-                    expert_prefix=dict.fromkeys(range(12), (16, 15)))
+                    expert_prefix=dict.fromkeys(range(12), (16, 15)), q6_down=False)
                 decode.reset_mock()
                 for other in [None, *profiles]:
                     if other != name:
@@ -213,6 +213,11 @@ class Observation(unittest.TestCase):
                 result = observe.validate(wire, fixture=name, rom_zhash=pin)
                 self.assertEqual(result["queue"], dict(active=active, mask=mask, peak=active))
                 self.assertEqual(decode.call_args.args[0], edges)
+                self.assertEqual(decode.call_args.kwargs["q6_down"], name in observe.Q6D_QUEUE_PAIR)
+                for other in observe.QUEUE_PAIR:
+                    if other != name:
+                        with self.assertRaises(ValueError):
+                            observe.validate(wire, fixture=other, rom_zhash=pin)
                 for invalid in (edges, [row, *edges], [edges[0], row, row, edges[1]],
                                 [edges[0], row.replace(f"mask={mask}", "mask=3"), edges[1]],
                                 [edges[0], row.replace(f"peak={active}", "peak=1"), edges[1]]):

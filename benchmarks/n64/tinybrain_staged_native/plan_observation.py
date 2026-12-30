@@ -274,7 +274,12 @@ QUEUE_ROMS = {
     "tinybrain-joint-whole-v6-queue4": "f32b910171d7de079b46256bdb704d49583a438bf644393b397c9c1ad9227156",
     "tinybrain-joint-whole-v6-queue8": "d5830c634a19fe709df6abdf58ae742ce82755c6d9dd705ed6def2b98b13e572",
 }
+Q6D_QUEUE_PAIR = {
+    "tinybrain-joint-whole-v6-q6dqueue4": ("18a7f7e0722af2380aebfa0364b95d8b61cc1f2712d0bd5cdb5c293115e3ad9c", 4),
+    "tinybrain-joint-whole-v6-q6dqueue8": ("e0cac499b3a20f593a5e4298fd4549d1558e3b9e3f16f8164647db92af38d6ea", 8),
+}
 QUEUE_PAIR = {
+    **Q6D_QUEUE_PAIR,
     "tinybrain-joint-whole-v6-queuepair4": ("d47c8751e0950e05d463e3a6ae9aee4509f5bc6ac186f1de2d918cb63f16105c", 4),
     "tinybrain-joint-whole-v6-queuepair8": ("01148015adeecfd2ad2c213b5243af793990b3488cb84819a933458a264cc1ac", 8),
 }
@@ -284,7 +289,7 @@ PARTIAL_PLACEMENT = "c0e77e3d36233e67f9c50ea04805ab34f3b381e4efcd5ce53ca6e3267d6
 
 
 def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
-                         early_pi=True, suffix_early=None, expert_prefix=None, offset=0x300):
+                         early_pi=True, suffix_early=None, expert_prefix=None, offset=0x300, q6_down=False):
     """Decode the shared strict split schedule used by the dense backing pair."""
     try:
         from tinybrain_joint_whole_v6_log import _split
@@ -296,7 +301,7 @@ def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
         lines, 17,
         lambda raw: _split(raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
                            attention_handoffs=TOKEN_VO_HANDOFFS,
-                           placement_pin=placement_pin, suffix_early=suffix_early),
+                           placement_pin=placement_pin, suffix_early=suffix_early, q6_down=q6_down),
         (692, 641), dict.fromkeys(range(12), (28, 26)),
         expert_prefix=expert_prefix,
     )
@@ -323,7 +328,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         result = decode_dense_backing(
             lines, physical=physical, rom_zhash=rom_zhash, placement_pin=PARTIAL_PLACEMENT,
             offset=0x480, early_pi=(26,)*12, suffix_early=(11,)*12,
-            expert_prefix=dict.fromkeys(range(12), (16, 15)),
+            expert_prefix=dict.fromkeys(range(12), (16, 15)), q6_down=fixture in Q6D_QUEUE_PAIR,
         )
         if queue is not None:
             result["queue"] = queue
