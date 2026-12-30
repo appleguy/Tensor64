@@ -32,42 +32,58 @@ class IndexedRowTest(unittest.TestCase):
                 self.plan(demand, extent)
 
     def test_t2_four_sector_aligned_tables_share_a_landing(self):
+        for pi_bytes, ownership_bytes in ((512, 512), (72, 80)):
+            with self.subTest(pi_bytes=pi_bytes):
+                self.check_t2_wave(pi_bytes, ownership_bytes)
+
+    def check_t2_wave(self, pi_bytes, ownership_bytes):
         model = {"schema": "tick-model-v1", "image": "t2-fixture", "architecture": "t2",
                  "routing": "dense", "layers": 4, "experts": 0, "top_k": 0}
-        row_count, valid, padded = 1 << 20, 68, 72
+        row_count, valid = 1 << 20, 68
         bank_sectors = (row_count + 6) // 7
-        cart, ram = (4096, 4608), (1024, 1096)
+        cart, ram = (4096, 4608), (1024, 1024 + ownership_bytes)
+        whole_sector = pi_bytes == 512
         identity = "t2.lexical.fixture"
         events = [Event("entry", "boundary", (), (), identity),
                   Event("known", "hash_ready", ("entry",), (), identity)]
-        packets, prices, services = [], {}, {}
+        packets, prices, services, bindings = [], {}, {}, {}
         for bank, row in enumerate((0, 6, (1 << 19) + 3, row_count - 1)):
             local_lba, cell = divmod(row, 7)
             offset = cell * valid
-            fields, _, _ = plan_row(model, bank, (4, row, local_lba * 512 + offset, valid),
-                                    bank_sectors * 512, row_count, cart, ram, solve_wave)
-            self.assertEqual(fields, (4, row, local_lba, 1, cart[0], offset, ram[0], padded, valid))
+            if not whole_sector:
+                fields, _, _ = plan_row(model, bank, (4, row, local_lba * 512 + offset, valid),
+                                        bank_sectors * 512, row_count, cart, ram, solve_wave)
+                self.assertEqual(fields, (4, row, local_lba, 1, cart[0], offset, ram[0], pi_bytes, valid))
             lba = bank * bank_sectors + local_lba
             key, user = f"bank{bank}", f"consume{bank}"
+            # The sector transfer exposes the whole page, then the consumer selects its row.
             band = jr.Band(key, model["image"], 3, None, key, row, lba * 512, lba,
-                           1, padded, valid, pi_offset=offset)
+                           1, pi_bytes, 512 if whole_sector else valid,
+                           pi_offset=0 if whole_sector else offset)
             packets.append(md.Packet(key, band, 0, (user,), "known"))
             events.append(Event(user, "lexical_accumulate", (events[-1].id,), ("cpu",),
                                 identity, user))
             prices[user] = marker(1)
             services[key] = (marker(1), marker(1), marker(1))
+            bindings[user] = {"row_offset": offset if whole_sector else 0, "row_bytes": valid}
         events.append(Event("done", "boundary", (events[-1].id,), (), identity))
         workload, requests = md.bind(model, identity, Graph(tuple(events), complete=True),
-                                     packets, prices=prices, services=services)
+                                     packets, prices=prices, services=services, bindings=bindings)
+        # The fixture dedicates the entire line-rounded window to this landing.
+        # Only the PI payload is written, and the padding begins before another
+        # aligned landing could start.
         grants = {"cart": jr.Grant((cart,), align=512, guard_before=0, guard_after=0),
-                  "rdram": jr.Grant((ram,), align=8, guard_before=0, guard_after=0)}
+                  "rdram": jr.Grant((ram,), align=16, guard_before=0, guard_after=0)}
         wave = jg.Wave(workload, requests, grants, (), jr.Policy(mode="fixed"), frozenset(),
                        {packet.key: marker(1) for packet in packets}, known=("known",))
         plan, actions = solve_wave(wave)
         self.assertEqual(plan.traffic.sd_calls, 4)
         self.assertEqual(plan.traffic.sd_bytes, 2048)
-        self.assertEqual(plan.traffic.pi_bytes, 288)
-        self.assertEqual(plan.traffic.valid_bytes, 272)
+        self.assertEqual(plan.traffic.pi_calls, 4)
+        self.assertEqual(plan.traffic.pi_bytes, 4 * pi_bytes)
+        self.assertEqual(sum(b["row_bytes"] for b in bindings.values()), 272)
+        for binding in bindings.values():
+            self.assertLessEqual(binding["row_offset"] + binding["row_bytes"], pi_bytes)
         self.assertEqual([action[1] for action in actions],
                          ["SD_ISSUE", "SD_READY", "PI_ISSUE", "PI_JOIN_RESTORE",
                           "USE", "RELEASE"] * 4)
