@@ -9,6 +9,7 @@ class Assembly:
     # grouped as equal-width banks, one payload window per load.
     loads: tuple
     waits: tuple = ()    # (base event, request ID) requires that fragment's join
+    retained: bool = False   # One synchronous load with a grouped RAM receipt.
 
 def groups(w):
     by_id={r.id:r for r in w.requests}
@@ -53,6 +54,20 @@ def groups(w):
 def validate(w):
     keys={r.id for r in w.requests}
     events={e.id for e in w.model.graph.events}
+    if w.assembly.retained:
+        ids, users, _ = groups(w)[0]
+        bands = tuple(r.band.id for r in w.requests)
+        keep = {(space, band) for space in ("cart", "rdram") for band in bands}
+        present = {(r.space, r.band.id) for r in w.carry}
+        cart = {("cart", band) for band in bands}
+        if (len(ids) > 255 or len(w.assembly.loads) != 1 or len(users) != 1
+                or w.pages or w.ring or w.cache or w.setup or w.eligible or w.assembly.waits
+                or w.policy.mode != "fixed" or set(w.policy.keep) != keep
+                or w.policy.groups != (bands,) or present not in (cart, keep)
+                or any(not r.join or r.sd is not None or not isinstance(r.band, CatalogSpan)
+                       for r in w.requests)):
+            raise ValueError("requires one synchronous retained catalog assembly")
+        return
     if (len(keys)>255 or w.pages or w.setup or w.policy.mode!="fixed" or
             set(w.policy.keep)!={("cart",r.band.id) for r in w.requests} or
             set(w.policy.keep)!={(r.space,r.band.id) for r in w.carry} or
@@ -70,6 +85,13 @@ def bind(w,events,placed,transfers,ahead,choices):
     def after(child,*deps):
         e=events[child]
         events[child]=replace(e,prerequisites=_distinct((*e.prerequisites,*deps)))
+    if w.assembly.retained:
+        if any(t.mode != transfers[0].mode for t in transfers):
+            raise ValueError("partial retained assembly hit")
+        if transfers[0].mode == "cart_hit":
+            for prev, current in zip(transfers, transfers[1:]):
+                after(current.events["pi_issue"], prev.events["ram_ready"])
+        return
     last=None
     for keys,users,options in groups(w):
         key=keys[0]
@@ -126,13 +148,42 @@ def verify(w,p,rows):
             raise ValueError("invalid assembly witness")
     def before(a,b):
         check(a in events[b].prerequisites and times[a].end<=times[b].start)
-    for k,key in w.assembly.waits:
-        before(ts[key].events["ram_ready"],k)
     for e in w.model.graph.events:
         for dep in e.prerequisites:
             before(dep,e.id)
         check(events[e.id].resources==e.resources)
         check(p.event_prices.get(e.id)==w.model.event_prices.get(e.id))
+    if w.assembly.retained:
+        (keys, (use,), options), = groups(w)
+        actual = {k: slots[ts[k].ram].address for k in keys}
+        check(actual in options.values())
+        hit = any(r.space == "rdram" for r in w.carry)
+        expected = "ram_hit" if hit else "cart_hit"
+        group, = (g for g in p.groups if g.space == "rdram")
+        check(group.reservations == tuple(ts[k].ram for k in keys))
+        for i, k in enumerate(keys):
+            t = ts[k]
+            ram = slots[t.ram]
+            check(t.mode == expected and t.consumers == (use,) and ram.incoming == hit)
+            before(ram.ready, use)
+            before(use, ram.release)
+            if not hit:
+                issue, join = t.events["pi_issue"], t.events["pi_join"]
+                before(rs[k].known_after, issue)
+                before(issue, join)
+                before(join, ram.ready)
+                check(p.event_prices[issue] == rs[k].pi and p.event_prices[join] == rs[k].join)
+                if i:
+                    before(slots[ts[keys[i-1]].ram].ready, issue)
+        # A single synchronous caller consumes the complete assembled value.
+        # Never start reading a prefix while another fragment is in flight.
+        order = [] if hit else [(i, op) for i in range(len(keys))
+                                for op in ("PI_ISSUE", "PI_JOIN_RESTORE")]
+        order.extend((i, op) for op in ("USE", "RELEASE") for i in range(len(keys)))
+        check([(i, op) for i, op, _, _ in rows] == order)
+        return
+    for k,key in w.assembly.waits:
+        before(ts[key].events["ram_ready"],k)
     last=None
     for keys,users,options in groups(w):
         actual={k:slots[ts[k].ram].address for k in keys}

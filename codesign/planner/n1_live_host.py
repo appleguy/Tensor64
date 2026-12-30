@@ -7,11 +7,11 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from codesign.planner import n1_full_host as host, timing
+from codesign.planner.n1_retained import PI_PAGE, retained_table
 from codesign.tick_e2e import joint_guest as jg, placement, shape_placement, whole_token, window_pack
 from codesign.tick_e2e.event_ir import Event, Graph
 
 HERE = Path(__file__).resolve().parent
-PI_PAGE = 131072
 DEFAULT_WINDOW = (0, 3 * 1024 * 1024)
 GUARD = 16
 
@@ -125,7 +125,7 @@ def tables(catalog, row_count, geometry, window, retained_slots=0):
     if retained_slots:
         geometry["retained"] = retained_slots*timing.SLOT, 16
     placed = place(geometry, window)
-    slots = []
+    slots, retained_bases = [], {}
     if retained_slots:
         layout, _ = shape_placement.compile_slots(model, grant, values)
         if len(layout["slots"]) != retained_slots:
@@ -141,6 +141,7 @@ def tables(catalog, row_count, geometry, window, retained_slots=0):
             geometry[name] = expert_bytes, 16
             placed[name] = start+lo
             slots.append(f"{{{layers[index]},LIVE_{name}}}")
+            retained_bases.setdefault(layers[index], placed[name])
         check_placement(geometry, window, placed)
     expert_base, other_base, sd_base = (placed[k] for k in ("expert", "other", "row"))
     ram_bytes = max(base + geometry[k][0] + GUARD for k, base in placed.items())
@@ -153,7 +154,9 @@ def tables(catalog, row_count, geometry, window, retained_slots=0):
         f"LIVE_RETAINED_COUNT={retained_slots}}};",
         "struct live_template { unsigned base,capacity; const struct jg_action *actions; "
         "size_t actions_count; };",
-        "struct live_range { unsigned source,size; int layer,id; };",
+        "struct live_retained { unsigned count; struct live_fragment fragments[LIVE_MAX_FRAGMENTS]; "
+        "struct live_template fill,hit; };",
+        "struct live_range { unsigned source,size; int layer,id; const struct live_retained *retained; };",
     ]
     text.append("enum {" + ",".join(f"LIVE_{k}={base},LIVE_{k}_SIZE={geometry[k][0]}"
                                       for k, base in placed.items()) + "};")
@@ -163,16 +166,18 @@ def tables(catalog, row_count, geometry, window, retained_slots=0):
     text.append("struct live_region { const char *name; unsigned base,size; };")
     records = ",".join(f'{{"{k}",LIVE_{k},LIVE_{k}_SIZE}}' for k in placed)
     text.append("static const struct live_region live_regions[]={" + records + "};")
+    recipes, refs = retained_table(model["image"], ordered, experts, retained_bases)
+    text.extend(recipes)
     ranges = []
     for source, size in ordered:
         layer, expert = experts.get(source, (-1, -1))
-        ranges.append(f"{{{source},{size},{layer},{expert}}}")
+        ranges.append(f"{{{source},{size},{layer},{expert},{refs.get(source, 'NULL')}}}")
     text.append("static const struct live_range live_ranges[]={" + ",\n".join(ranges) + "};")
     for kind, base, capacity in (("expert", expert_base, expert_bytes),
                                  ("other", other_base, other_bytes)):
         if not 2 < capacity <= PI_PAGE:
             raise ValueError("cart template supports one or two page fragments")
-        entries, hits = [], []
+        entries = []
         profiles = (head_templates(catalog, model, (base, base+capacity),
                                    (placed["logits"], placed["logits"]+geometry["logits"][0]))
                     if kind == "other" else {})
@@ -187,13 +192,7 @@ def tables(catalog, row_count, geometry, window, retained_slots=0):
             name = f"live_{kind}_{count}"
             text.append(jg.array(name, actions))
             entries.append(f"{{{base},{capacity},{name},sizeof({name})/sizeof(*{name})}}")
-            if kind == "expert":
-                hit = name+"_hit"
-                text.append(jg.array(hit,[a for a in actions if a[1] in ("USE","RELEASE")]))
-                hits.append(f"{{{base},{capacity},{hit},sizeof({hit})/sizeof(*{hit})}}")
         text.append(f"static const struct live_template live_{kind}[]={{" + ",".join(entries) + "};")
-        if hits:
-            text.append("static const struct live_template live_hits[]={"+",".join(hits)+"};")
     stage = (cart_bytes+511)//512*512
     fields, actions, _ = host.plan_row(model, 0, (0, 1, row_bytes, row_bytes), row_file_bytes,
                                        row_count, (stage, stage+512), (sd_base, sd_base+512),

@@ -2,15 +2,15 @@
 #include "joint_guest_consumer.h"
 #include "n1_live_geometry.h"
 
-/* LIVE_TABLES */
-
 struct live_fragment { unsigned source, offset, size; };
+
+/* LIVE_TABLES */
 struct live_read {
     uint8_t *dst;
-    unsigned base, count;
+    unsigned base, count, ready;
     struct live_fragment fragments[LIVE_MAX_FRAGMENTS];
     uint64_t sector;
-    bool sd, hit;
+    bool sd, hit, retained;
 };
 
 static uint8_t *live_arena;
@@ -18,14 +18,20 @@ static unsigned live_weight_high;
 static uint8_t live_sector[512];
 static unsigned live_next_site, live_rank=N1_TOPK;
 static int live_layer;
+struct live_receipt {
+    const struct live_range *owner;
+    unsigned base, ready;
+    uint64_t generation;
+};
 struct live_operand {
     const struct live_range *range;
     const struct live_template *plan;
     struct live_read io;
     unsigned slot;
+    struct live_receipt prior;
 };
 static struct live_operand live_operands[N1_TOPK];
-static const struct live_range *live_owners[LIVE_RETAINED_COUNT ? LIVE_RETAINED_COUNT : 1];
+static struct live_receipt live_owners[LIVE_RETAINED_COUNT ? LIVE_RETAINED_COUNT : 1];
 
 static const struct live_range *live_catalog(unsigned source,unsigned size);
 static const struct live_template *live_bind(struct live_read *io,unsigned source,
@@ -98,11 +104,10 @@ static void live_route(int layer, int site, const int16_t *ids)
         *op=(struct live_operand){.range=range,.slot=LIVE_RETAINED_COUNT};
         op->plan=live_bind(&op->io,source,range->size,true);
         for (unsigned slot=0;slot!=LIVE_RETAINED_COUNT;++slot) {
-            if (live_owners[slot]!=range) continue;
+            if (live_owners[slot].owner!=range) continue;
             live_require(live_slots[slot].layer==layer,"retained owner crosses layer");
             op->io.hit=true;
             op->slot=slot;
-            op->plan=live_hits+op->io.count-1;
             break;
         }
         printf(",%d",id);
@@ -120,7 +125,7 @@ static void live_route(int layer, int site, const int16_t *ids)
             struct live_operand *op=live_operands+rank;
             if (op->io.hit) continue;
             for (unsigned slot=0;slot!=LIVE_RETAINED_COUNT;++slot) {
-                const struct live_range *owner=live_owners[slot];
+                const struct live_range *owner=live_owners[slot].owner;
                 if (live_slots[slot].layer!=layer || reserved[slot]
                     || (owner && seen[owner->id])) continue;
                 op->slot=slot;
@@ -128,6 +133,11 @@ static void live_route(int layer, int site, const int16_t *ids)
                 break;
             }
         }
+    }
+    for (unsigned rank=0;rank<N1_TOPK;++rank) {
+        struct live_operand *op=live_operands+rank;
+        if (op->slot!=LIVE_RETAINED_COUNT)
+            op->prior=live_owners[op->slot];
     }
 }
 
@@ -156,9 +166,12 @@ static int live_step(void *arg, const struct jg_action *action)
                (unsigned)(landing-live_arena),f->size);
         return JG_DONE;
     case JG_PI_JOIN_RESTORE:
+        io->ready |= 1u << action->request;
+        return JG_DONE;
     case JG_RELEASE:
         return JG_DONE;
     case JG_USE:
+        if (io->retained && io->ready != (1u << io->count)-1) return JG_BAD;
         memcpy(io->dst+f->offset,landing,io->sd ? N1_ROW_BYTES : f->size);
         return JG_DONE;
     default:
@@ -183,7 +196,8 @@ static void live_execute(struct live_read *io,const struct live_template *plan)
     jg_init(&cursor,io->count,backing,io->count,ram,io->count);
     if (io->hit)
         for (unsigned i=0;i<io->count;++i)
-            ram[i]=(struct jg_ram){.request=i,.state=JG_READY,.cart=i};
+            if (io->ready & (1u << i))
+                ram[i]=(struct jg_ram){.request=i,.state=JG_READY,.cart=i};
     live_require(jg_run(&cursor,plan->actions,plan->actions_count,live_step,io)==JG_DONE,
                  "generated action template rejected");
     if (!io->hit) printf("LIVE_TRANSFER,%u,%u\n",io->sd,io->count);
@@ -223,6 +237,48 @@ static const struct live_template *live_bind(struct live_read *io,unsigned sourc
     return plan;
 }
 
+static void live_retained_read(struct live_operand *op)
+{
+    const struct live_range *range=op->range;
+    unsigned slot=op->slot;
+    live_require(slot<LIVE_RETAINED_COUNT && live_slots[slot].layer==range->layer,
+                 "expert outside ranked slot");
+    const struct live_retained *recipe=range->retained;
+    struct live_read *io=&op->io;
+    live_require(recipe && recipe->count==io->count,"retained fragment count changed");
+    for (unsigned i=0;i<io->count;++i) {
+        const struct live_fragment *expected=recipe->fragments+i, *actual=io->fragments+i;
+        live_require(expected->source==actual->source && expected->offset==actual->offset
+                     && expected->size==actual->size,"retained fragment extent changed");
+    }
+
+    unsigned base=live_slots[slot].base;
+    struct live_receipt *receipt=live_owners+slot;
+    const struct live_range *owner=receipt->owner;
+    live_require(owner==op->prior.owner && receipt->generation==op->prior.generation
+                 && receipt->base==op->prior.base && receipt->ready==op->prior.ready,
+                 "retained receipt changed after route admission");
+    if (owner)
+        live_require(owner->layer==range->layer && owner->retained && receipt->base==base
+                     && receipt->ready==(1u << owner->retained->count)-1,
+                     "retained slot lacks a complete ready receipt");
+    live_require(io->hit==(owner==range),"retained owner differs from demand");
+    struct live_template plan=io->hit ? recipe->hit : recipe->fill;
+    live_require(plan.capacity==range->size,"retained payload extent changed");
+    /* Arena placement checked the identical guarded extent at every ranked
+       slot. The recipe's exact logical landings relocate as one assembly. */
+    plan.base=base;
+    io->retained=true;
+    io->ready=io->hit ? receipt->ready : 0;
+    if (!io->hit)
+        *receipt=(struct live_receipt){0}; /* Retire the drained predecessor before PI. */
+    live_execute(io,&plan);
+    live_require(io->ready==(1u << io->count)-1,"retained read did not complete");
+    /* jg_run has consumed and released every fragment. Publish the slot once,
+       keeping the backing available for a later independently admitted read. */
+    *receipt=(struct live_receipt){range,base,io->ready,op->prior.generation+!io->hit};
+}
+
 static void live_cart(void *dst,unsigned source,unsigned size)
 {
     const struct live_range *r=live_catalog(source,size);
@@ -248,17 +304,10 @@ static void live_cart(void *dst,unsigned source,unsigned size)
                  "expert demand differs from live route");
     printf("LIVE_BIND,%u,%d,%u,%d,%u\n",position,live_site,live_rank,r->id,source);
     op->io.dst=dst;
-    struct live_template plan=*op->plan;
-    if (op->slot!=LIVE_RETAINED_COUNT) {
-        live_require(op->slot<LIVE_RETAINED_COUNT && live_slots[op->slot].layer==r->layer,
-                     "expert outside ranked slot");
-        const struct live_range *owner=live_owners[op->slot];
-        live_require(!op->io.hit || owner==r,"retained owner differs from demand");
-        plan.base=live_slots[op->slot].base;
-    }
-    live_execute(&op->io,&plan);
-    if (op->slot!=LIVE_RETAINED_COUNT) {
-        live_owners[op->slot]=r;
+    if (op->slot==LIVE_RETAINED_COUNT) {
+        live_execute(&op->io,op->plan);
+    } else {
+        live_retained_read(op);
         printf("LIVE_RETAIN,%u,%d,%u,%d,%u,%u,%u,%u\n",position,live_site,live_rank,
                r->id,r->source,op->slot,op->io.hit,op->io.count);
     }

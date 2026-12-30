@@ -372,6 +372,22 @@ def matched_serial(wave, selected, budget=jr.Budget(), *, primary_only=False):
     return _bind_cache(control, result)
 
 
+def retained_assembly(wave):
+    """Build a drained catalog fill or a checked RAM hit for one complete load."""
+    if not wave.assembly or not wave.assembly.retained:
+        raise ValueError("expected retained assembly")
+    joint_assembly.validate(wave)
+    model = wave.model
+    catalog, incoming, fixed = jr._input(
+        model.graph, model.event_prices, wave.requests, wave.grants, wave.entry,
+        wave.boundary, frozenset(wave.known), wave.carry, wave.policy, jr.Budget())
+    keep = next(jr._goals(wave.policy, catalog, incoming, wave.requests))
+    result = candidate(wave, keep, incoming, fixed, False)
+    if result is None:
+        raise ValueError("retained assembly cannot bind its exact placement")
+    return result, emit(wave, result)
+
+
 def emit(wave, plan):
     hz.verify_plan(plan,wave.grants,carry=wave.carry)
     if plan.decision != wave.model.identity or len(plan.transfers)!=len(wave.requests):
@@ -385,8 +401,17 @@ def emit(wave, plan):
             raise ValueError("stale transfer")
         if t.consumers != wave.requests[i].consumers:
             raise ValueError("changed fanout")
-        cart, ram = placed[t.cart], placed[t.ram]
-        c = slot(wave.grants["cart"],cart.address,cart.size)
+        ram = placed[t.ram]
+        cart = placed[t.cart] if t.cart is not None else None
+        if cart is None:
+            if (not wave.assembly or not wave.assembly.retained or not ram.incoming
+                    or len(t.consumers) != 1):
+                raise ValueError("RAM hit needs an acknowledged retained assembly")
+            # The v1 cursor checks both indices on every action. For a RAM
+            # hit this is only a logical tag, never a cartridge operation.
+            c = i
+        else:
+            c = slot(wave.grants["cart"],cart.address,cart.size)
         d = slot(wave.grants["rdram"],ram.address,ram.size)
 
         if wave.assembly:
@@ -400,14 +425,15 @@ def emit(wave, plan):
         if t.mode == "fill":
             action("SD_ISSUE",t.id+".post",3)
             action("SD_READY",t.events["sd_ready"],1)
-        action("PI_ISSUE",t.events["pi_issue"] if t.mode=="fill" or wave.assembly else t.id+".post",3)
-        action("PI_JOIN_RESTORE",t.events["pi_join"],2)
+        if cart is not None:
+            action("PI_ISSUE",t.events["pi_issue"] if t.mode=="fill" or wave.assembly else t.id+".post",3)
+            action("PI_JOIN_RESTORE",t.events["pi_join"],2)
         action("USE",t.consumers[0],4)
         action("RELEASE",t.events["ram_release"],0)
-        if cart.retained and not cart.incoming:
+        if cart is not None and cart.retained and not cart.incoming:
             action("KEEP",plan.decision+".commit",5)
     for r in placed.values():
-        if r.incoming and not r.retained:
+        if r.space == "cart" and r.incoming and not r.retained:
             c = slot(wave.grants["cart"],r.address,r.size)
             target = next((i for i,t in enumerate(plan.transfers)
                            if t.mode=="fill" and placed[t.cart].address==r.address),0)

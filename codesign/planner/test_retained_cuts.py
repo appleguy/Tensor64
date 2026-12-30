@@ -2,9 +2,9 @@
 from dataclasses import replace
 from unittest import TestCase, main
 
-from codesign.planner import shape
+from codesign.planner import n1_retained as live, shape
 from codesign.planner.n1_host_graph import marker, read_workload
-from codesign.tick_e2e import joint_residency as jr, model_description as md, whole_token, token_cpsat
+from codesign.tick_e2e import joint_guest as guest, joint_residency as jr, model_description as md, whole_token, token_cpsat
 
 
 def retained_experts():
@@ -117,6 +117,55 @@ class RetainedCuts(TestCase):
     def test_no_open_cut_while_retention_is_carried(self):
         with self.assertRaises(ValueError):
             whole_token.join(self.streams, carry=True, advance=("hit",))
+
+
+class RetainedGuest(TestCase):
+    def test_exact_assembly_hit_and_retirement(self):
+        # An asymmetric split catches swapping either offsets or lengths.
+        page, size, base = live.PI_PAGE, 48, 0x11000
+        for source, lengths in ((page, (48,)), (page-14, (14, 34))):
+            with self.subTest(source=source):
+                wave, fill, fill_rows, hit, hit_rows, retire = live.retained_read(
+                    "tiny.image", source, size, base)
+                cart_hits = tuple(t.mode for t in fill.transfers)
+                ram_hits = tuple(t.mode for t in hit.transfers)
+                count = len(lengths)
+                self.assertEqual(cart_hits, ("cart_hit",) * count)
+                self.assertEqual(ram_hits, ("ram_hit",) * count)
+                self.assertEqual(tuple(t.band.pi_bytes for t in hit.transfers), lengths)
+                self.assertEqual(fill.traffic.pi_bytes, size)
+                self.assertEqual(hit.traffic.pi_bytes, 0)
+                self.assertEqual([op for _, op, _, _ in fill_rows if op == "PI_ISSUE"],
+                                 ["PI_ISSUE"] * count)
+                self.assertEqual(hit_rows, [(i, op, i, i)
+                                            for op in ("USE", "RELEASE") for i in range(count)])
+                hit_wave = replace(wave, model=replace(wave.model, identity=hit.decision),
+                                   carry=fill.next_carry)
+                self.assertEqual(guest.emit(hit_wave, hit), hit_rows)
+                with self.assertRaises(ValueError):
+                    guest.joint_assembly.verify(hit_wave, hit, hit_rows[::-1])
+                changed = replace(wave.requests[0], pi=marker(2))
+                with self.assertRaises(ValueError):
+                    guest.emit(replace(wave, requests=(changed, *wave.requests[1:])), fill)
+                ram = [r for r in hit.reservations if r.space == "rdram"]
+                self.assertEqual([r.address for r in ram],
+                                 [base] if count == 1 else [base, base+14])
+                events = {event.id: event for event in retire.graph.events}
+                commit = events[retire.decision+".commit"]
+                self.assertEqual(len(retire.evictions), count)
+                for r in retire.reservations:
+                    if r.space == "rdram":
+                        self.assertIn(r.release, commit.prerequisites)
+                whole_token.join((("fill", fill, None), ("hit", hit, "fill")), carry=True)
+                for field, value in (("lease", "stale"), ("ready_event", "stale"),
+                                     ("address", base+2)):
+                    with self.subTest(field=field):
+                        stale = (*fill.next_carry[:-1], replace(fill.next_carry[-1], **{field: value}))
+                        with self.assertRaises(ValueError):
+                            guest.emit(replace(hit_wave, carry=stale), hit)
+                if count > 1:
+                    with self.assertRaises(ValueError):
+                        guest.retained_assembly(replace(hit_wave, carry=fill.next_carry[:-1]))
 
 
 if __name__ == "__main__":
