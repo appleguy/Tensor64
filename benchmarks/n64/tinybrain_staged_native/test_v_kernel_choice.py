@@ -119,10 +119,43 @@ class VKernelChoiceTest(unittest.TestCase):
                                        self.evidence, schedules, cold, token)
         self.assertEqual(selected, self.base)
         self.assertLess(table.index("{0,JG_USE"), table.index("{1,JG_SD_ISSUE"))
+        artifact = {"fitted":{"candidates":[
+            dict(self.row(100), value_kernel=v.STOCK, schedule="base"),
+            dict(self.row(80), value_kernel=v.PAIRED, schedule="t4")]}}
+        result, selected, audit, path, table = v.produce(
+            self.plan, self.description, artifact, self.base, self.evidence, schedules, cold, token)
+        self.assertEqual((result["v_kernel"], selected, path), (v.PAIRED, self.paired, schedules["t4"]))
+        self.assertLess(table.index("{1,JG_SD_ISSUE"), table.index("{0,JG_USE"))
+        result, selected, _, path, table = v.produce(
+            self.plan, self.description, None, self.base, self.evidence, schedules, cold, token)
+        self.assertEqual((result, selected, path), (self.plan, self.base, schedules["base"]))
+        self.assertLess(table.index("{0,JG_USE"), table.index("{1,JG_SD_ISSUE"))
+        fold_program = dict(self.plan, v_kernel=v.FOLD)
+        fold_incumbent = (v.FOLD, "base")
+        result, selected, audit, path, _ = v.produce(
+            fold_program, self.description, None, fold_incumbent,
+            self.evidence, schedules, cold, token)
+        self.assertEqual((result["v_kernel"], selected, path),
+                         (v.STOCK, self.base, schedules["base"]))
+        self.assertIn("linked stock fallback", audit["incumbent_status"])
+        with self.assertRaises(ValueError):
+            v.produce(fold_program, self.description, None, fold_incumbent,
+                      {v.FOLD:self.evidence[v.FOLD]}, schedules, cold, token)
+        artifact["fitted"]["candidates"] = artifact["fitted"]["candidates"][1:]
+        self.assertEqual(v.produce(fold_program, self.description, artifact, fold_incumbent,
+                                   self.evidence, schedules, cold, token)[1], self.base)
+        self.assertEqual(v.produce(self.plan, self.description, artifact, self.base,
+                                   self.evidence, schedules, cold, token)[1], self.base)
+        with self.assertRaises(ValueError):
+            v.produce(self.plan, self.description, artifact, self.base, self.evidence,
+                      {"t4":schedules["t4"]}, cold, token)
         schedules["base"].value["chunks"][0]["actions"][0][1] = "PI_ISSUE"
         with self.assertRaises(ValueError):
             v.bind(self.plan, self.description, prices, self.base,
                    self.evidence, schedules, cold, token)
+        with self.assertRaises(ValueError):
+            v.produce(self.plan, self.description, artifact, self.base,
+                      self.evidence, schedules, cold, token)
 
 
 if __name__ == "__main__":

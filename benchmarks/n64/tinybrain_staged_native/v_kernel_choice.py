@@ -107,3 +107,52 @@ def bind(program, description, prices, incumbent, evidence, schedules, cold_path
         raise ValueError("selected schedule has no bound action stream")
     table = load(schedules[choice[1]], cold_path, token)
     return selected_program, choice, audit, table
+
+
+def produce(program, description, price_artifact, incumbent, evidence, schedules,
+            cold_path, token, *, fold_table=None, rdram_grant=None, occupied=None):
+    """Select from supplied Sim rows and return the matching checked split.
+
+    Prices are supplied by the caller for these exact action streams; this
+    entry does not infer measurements or certify their provenance. Every
+    offered schedule is checked using the same cold/token binding. An absent
+    price artifact or absent incumbent row leaves its price unknown, which
+    preserves an admissible incumbent. No files are written by this function.
+    """
+    from joint_split_schedule import load
+    if (not isinstance(incumbent, tuple) or len(incumbent) != 2 or
+            incumbent[0] not in DIGESTS or incumbent[1] not in SCHEDULES):
+        raise ValueError("invalid incumbent kernel or schedule")
+    if not isinstance(schedules, dict) or any(k not in SCHEDULES for k in schedules):
+        raise ValueError("unknown schedule in binding")
+    rows = [] if price_artifact is None else price_artifact["fitted"]["candidates"]
+    if not isinstance(rows, list):
+        raise ValueError("expected fitted candidate rows")
+    prices = {}
+    for row in rows:
+        key = (row["value_kernel"], row["schedule"])
+        if key in prices:
+            raise ValueError("duplicate kernel and schedule price")
+        if key[0] not in DIGESTS or key[1] not in SCHEDULES:
+            raise ValueError("unknown kernel or schedule price")
+        prices[key] = row
+    prices.setdefault(incumbent, dict(kernel_ticks=None, sd_ticks=None,
+                                       pi_ticks=None, other_ticks=None))
+    if incumbent[0] != STOCK:
+        # Price absence must not erase an independently evidenced fallback.
+        prices.setdefault((STOCK, incumbent[1]), dict(kernel_ticks=None,
+            sd_ticks=None, pi_ticks=None, other_ticks=None))
+    tables, rejected = {}, {}
+    for name, path in schedules.items():
+        try:
+            tables[name] = load(path, cold_path, token)
+        except (ValueError, OSError) as exc:
+            rejected[name] = str(exc)
+    if incumbent[1] not in tables:
+        raise ValueError("incumbent schedule is unavailable or incompatible")
+    prices = {key: row for key, row in prices.items() if key[1] in tables}
+    selected_program, choice, audit = select(program, description, prices,
+        incumbent, evidence, fold_table=fold_table, rdram_grant=rdram_grant,
+        occupied=occupied)
+    audit["rejected_schedules"] = rejected
+    return selected_program, choice, audit, schedules[choice[1]], tables[choice[1]]
