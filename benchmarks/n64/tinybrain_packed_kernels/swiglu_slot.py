@@ -12,9 +12,11 @@ RESERVATION = 32
 ARENA = (0x8009e000, 0x8009e400)
 
 
-def diagnose(nm):
+def diagnose(nm, *, caller="exec_down", callees=("expf", "__ieee754_expf")):
     """Report whole-symbol I-cache index sharing from final sized nm text.
 
+    Names are exact. For a verified single-function .text.NAME section
+    supply NAME, excluding slot padding. Declare nested hot callees too.
     Independent of the make2 linker offer. No assumed loop offsets, dynamic
     reachability, miss counts or prices. An unknown union stays distinct from
     a verified empty one, even when one callee can be reported independently.
@@ -22,8 +24,14 @@ def diagnose(nm):
     # Match codesign.event_sim.icache_placement without requiring the simulator
     # on the SDK link host. The geometry is checked in test_swiglu_slot.py.
     line_bytes, cache_lines = 32, 512
-    caller, callees = "exec_down", ("expf", "__ieee754_expf")
-    rows = {name: [] for name in (caller, *callees)}
+    if isinstance(callees, str):
+        raise ValueError("expected a collection of callee names")
+    callees = tuple(callees)
+    names = (caller, *callees)
+    if (not callees or any(not isinstance(n, str) or n.split() != [n] for n in names)
+            or len(set(names)) != len(names)):
+        raise ValueError("expected distinct caller and callee symbol names")
+    rows = {name: [] for name in names}
     for line in nm.splitlines() if isinstance(nm, str) else ():
         fields = line.split()
         if fields and fields[-1] in rows:

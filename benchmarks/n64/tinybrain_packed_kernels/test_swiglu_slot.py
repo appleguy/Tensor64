@@ -14,6 +14,41 @@ def layout(start):
             "80000f10 000002f0 T __ieee754_expf\n")
 
 
+class DeclaredSymbols(unittest.TestCase):
+    def test_explicit_defaults(self):
+        nm = layout(0x80028e40)
+        self.assertEqual(diagnose(nm), diagnose(
+            nm, caller="exec_down", callees=["expf", "__ieee754_expf"]))
+
+    def test_b18_declared_call_chain(self):
+        for offset, count in [(0, 2), (0x100, 10), (0x200, 18), (0x540, 0)]:
+            with self.subTest(offset=offset):
+                nm = layout(0x80028cc0 + offset) + "80000a70 0000001c T finitef\n"
+                d = diagnose(nm, callees=("expf", "__ieee754_expf", "finitef"))
+                self.assertEqual(d["union"], list(range(120, 120 + count)))
+                self.assertEqual(d["per_callee"]["finitef"]["count"], 0)
+
+    def test_other_section_symbol(self):
+        nm = ("80004000 00000024 t block.constprop.1\n"
+              "80008000 00000040 T kernel\n"
+              "8000c020 00000020 t reduce\n")
+        d = diagnose(nm, caller="block.constprop.1", callees=["kernel", "reduce"])
+        self.assertEqual(d["status"], "ok")
+        self.assertEqual(d["per_callee"]["kernel"]["indices"], [0, 1])
+        self.assertEqual(d["per_callee"]["reduce"]["indices"], [1])
+        self.assertEqual(d["union"], [0, 1])
+        d = diagnose(nm, caller="block.constprop.1", callees=["reduce", "missing"])
+        self.assertIsNone(d["union"])
+        self.assertEqual(d["per_callee"]["reduce"]["indices"], [1])
+        self.assertEqual(d["unknown"], {"missing": "missing"})
+
+    def test_invalid_declaration_is_not_a_clear_slot(self):
+        for caller, callees in [("", ["f"]), ("a", "expf"), ("a", []),
+                                ("a", ["a"]), ("a", ["f", "f"]), ("a", [""])]:
+            with self.subTest(caller=caller, callees=callees), self.assertRaises(ValueError):
+                diagnose("", caller=caller, callees=callees)
+
+
 class StaticIndices(unittest.TestCase):
     def test_auto(self):
         d = diagnose(layout(0x800288a0))
