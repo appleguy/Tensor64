@@ -52,6 +52,17 @@ def signed_wire(control):
 
 
 class Observation(unittest.TestCase):
+    def test_first_down_follows_actual_bypass(self):
+        phases = [{}, {}, {"operators": {"down": {"sd": 7}}}]
+        result = dict(phases=phases, waves=[dict(phase=1, layer=2, bypass=1),
+                                          dict(phase=2, layer=2, bypass=8)])
+        row = dict(i=2, l=2, e=3, w=0, n=37, status=1, seq=16, head=20, sd=7)
+        observe._check_first_down(result, [row])
+        for rows in ([], [row, row], [dict(row, e=4)], [dict(row, n=53)],
+                     [dict(row, status=5)], [dict(row, sd=8)], [dict(row, head=21)]):
+            with self.assertRaises(ValueError):
+                observe._check_first_down(result, rows)
+
     def test_split_requires_the_selected_guarded_placement(self):
         rows = sample().splitlines()
         positions = [i for i, row in enumerate(rows) if row.startswith("TBDS,PLACE,")]

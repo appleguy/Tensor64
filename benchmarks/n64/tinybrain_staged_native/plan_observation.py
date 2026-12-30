@@ -543,7 +543,13 @@ B10_VIEW = {
     "tinybrain-router-b10-view": ("cfc135b5ef4b1625fe42ff2188341ba8f84195b705855973bc2e04cc135bd061", 1),
 }
 
+FIRST_DOWN = {
+    "tinybrain-router-first-down": ("a069884b24c6ba2a2043d141cc4be7ef30fb165ccbf5f3f6c452fcf975a1fe64", 1),
+    "tinybrain-router-first-down-cpu": ("6c1f7cdf60ca8e86e0d5cce146f13e0ac6e43305bff5f21075fd80897bc27e77", 0),
+}
+
 DOWN_PREP = {
+    **FIRST_DOWN,
     "tinybrain-router-prep-view-down": ("0576f7754f3e0bebc649ab032a6a75522024d3f542c67076e94d0b3697aae643", 1),
     "tinybrain-router-prep-view-down-cpu": ("7046bf3f25f5ff3143c6ca397d5d33c76bf9ccb9e80dfd1eb51b9d67e6a44cda", 0),
 }
@@ -593,6 +599,26 @@ def _native_views(lines, direct, *, b10=False):
             # Restore physical fields after its grant and transfer checks.
             clean[j] = line.split(",copies=")[0] + ",copies=50,bytes=962166"
     return clean, result
+
+
+def _check_first_down(result, rows):
+    """Match each sampled ticket to one actual warm bypass, never a resident hit."""
+    pending = {(w["phase"], w["layer"], expert)
+               for w in result["waves"] if w["phase"] >= 2
+               for expert in range(24) if w["bypass"] & (1 << expert)}
+    waits = [0] * len(result["phases"])
+    for row in rows:
+        i, layer, expert = row["i"], row["l"], row["e"]
+        key = i, layer, expert
+        if (key not in pending or row["w"] >= 4 or
+                row["n"] != (53 if layer in (0, 3, 6, 9, 10, 11) else 37) or
+                row["status"] & 5 != 1 or row["head"] > row["seq"] + 4):
+            raise ValueError("first down ticket disagrees with warm bypass or controller")
+        pending.remove(key)
+        waits[i] += row["sd"]
+    if pending or any(waits[i] > result["phases"][i]["operators"]["down"]["sd"]
+                      for i in range(2, len(waits))):
+        raise ValueError("incomplete first down coverage or excessive SD wait")
 
 
 def _down_rows(lines, rsp):
@@ -760,6 +786,9 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if not choice or choice[0] != rom_zhash:
             raise ValueError("selected router and linked ROM disagree")
         lines, queue = _queue_witness(lines, 4)
+        if fixture in FIRST_DOWN:
+            import down_request16_receipt
+            lines, first = down_request16_receipt.decode(lines)
         if fixture in DOWN_PREP:
             lines, down_rows = _down_rows(lines, DOWN_PREP[fixture][1])
         if view:
@@ -879,6 +908,9 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             if row["tq4"] + row["thalf"] > op["wall"] - op["reader"]:
                 raise ValueError("preparation exceeds non-reader down time")
         result["down_prep"] = down_rows
+    if fixture in FIRST_DOWN:
+        _check_first_down(result, first["rows"])
+        result["first_down"] = first["rows"]
     if queue is not None:
         result["queue"] = queue
     return result
