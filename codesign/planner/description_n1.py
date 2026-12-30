@@ -3,7 +3,10 @@ from pathlib import Path
 import json
 import sys
 
-import shape
+if __package__:
+    from . import shape
+else:
+    import shape
 
 
 def project(s):

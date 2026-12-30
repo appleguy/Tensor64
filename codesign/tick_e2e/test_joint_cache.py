@@ -3,7 +3,6 @@ from dataclasses import replace
 from pathlib import Path
 import os
 import subprocess
-import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -209,10 +208,7 @@ int main(void)
             jg.emit_cache(wave, replace(selected, cache_plan=serial.cache_plan))
 
     def test_real_n1_assembly_owns_shared_half_lines(self):
-        self.addCleanup(setattr, sys, "path", sys.path[:])
-        sys.path.insert(0, str(REPO / "codesign/planner"))
-        import model_n1
-        import shape
+        from codesign.planner import model_n1, shape
 
         visit = shape.routes()[0][0]["visits"][0]
         wave = model_n1.layer(visit)(2)

@@ -3,7 +3,10 @@ from codesign.tick_e2e.event_ir import Event, Graph
 from codesign.tick_e2e.inventory import Quantity
 from codesign.tick_e2e.workload import ModelWorkload
 
-import tick as n1_tick
+if __package__:
+    from . import tick as n1_tick
+else:
+    import tick as n1_tick
 
 
 def simulate(plan, *, identity, resource_attribution=False):

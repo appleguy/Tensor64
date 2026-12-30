@@ -4,7 +4,10 @@ An RSP launch is cut where the CPU reads a finished row block, because Tick know
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.environ.get("T64_REPO", os.path.join(HERE, "..", "..")))
 from codesign.event_sim.resource_dag import Task, analyze_dependencies, schedule_tasks  # noqa: E402
-import timing as T                                                                 # noqa: E402
+if __package__:
+    from . import timing as T
+else:
+    import timing as T
 
 CAPACITIES = dict(cpu=1, rsp=1, cart=1)
 

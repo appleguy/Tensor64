@@ -2,11 +2,13 @@
 from dataclasses import replace
 from pathlib import Path
 import json,sys
-import build,flow,shape,tick,timing,n1_tick_workload
+if __package__:
+    from . import build, flow, shape, tick, timing, n1_tick_workload, description_n1 as desc
+else:
+    import build, flow, shape, tick, timing, n1_tick_workload, description_n1 as desc
 from codesign.tick_e2e import joint_residency as jr, joint_guest as j
 from codesign.tick_e2e.joint_assembly import Assembly
 from codesign.tick_e2e.event_ir import Event,Graph
-import description_n1 as desc
 
 def layer(route, *, suffix=None, description=None):
     """Flow requires a token. Supply no subsequent router observations."""
