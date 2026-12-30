@@ -11,6 +11,55 @@ import planner_build as entry
 
 
 class WholeTokenEntryTest(unittest.TestCase):
+    @unittest.skipUnless(os.getenv("T64_OPERATOR_PAIR"),"optional instrumented link pair")
+    def test_rebind_keeps_matched_controller_actions(self):
+        import rebind_link
+        root = Path(os.environ["T64_OPERATOR_PAIR"]).resolve()
+        def inputs(bundle):
+            doc = json.loads(bundle.read_text())
+            return {k:json.loads((bundle.parent/v).read_text())
+                    for k,v in doc["inputs"].items() if v.endswith(".json")}
+        def actions(obj):
+            if isinstance(obj,list):
+                for item in obj:
+                    yield from actions(item)
+            elif isinstance(obj,dict):
+                for key,value in obj.items():
+                    if "actions" in key:
+                        yield value
+                    else:
+                        yield from actions(value)
+        for arm,source in (("ctl","sd-physical-20261230/stock"),
+                           ("partial","retention-20261230/linked-guest")):
+            baseline = root/source/"bundle.json"
+            nm = root/"operator-pair-20261230"/(arm+"-scout.nm")
+            with TemporaryDirectory(dir=Path.cwd()) as tmp:
+                changed = inputs(rebind_link.bind(baseline,nm,Path(tmp)/arm))
+                original = inputs(baseline)
+                self.assertNotEqual(original["whole-schedule"]["layout"],changed["whole-schedule"]["layout"])
+                self.assertTrue(list(actions(original)))
+                self.assertEqual(list(actions(original)),list(actions(changed)))
+                self.assertEqual(original["placement"]["placement"],changed["placement"]["placement"])
+
+    def test_only_linked_prefix_queue_is_lowered(self):
+        proposal = dict(audit=dict(status="OPTIMAL",service=dict(pages=4),setup_ticks=8),
+                        placement=dict(slots=[]))
+        with TemporaryDirectory(dir=Path.cwd()) as tmp, \
+                patch("token_search_v6.split_search",return_value=proposal) as solve, \
+                patch("token_search_v6.emit_prefix") as emit, patch("builtins.print"):
+            args = ["--bundle","base","--score","measured","--sd-Bps","100",
+                    "--decisions","3","--partial-setup","8","--output"]
+            output = Path(tmp)/"bound"
+            entry.prefix_plan([*args,str(output)])
+            self.assertEqual(solve.call_args.kwargs["decisions"],3)
+            self.assertEqual(solve.call_args.kwargs["partial_setup"],8)
+            emit.assert_called_once_with(Path("base"),output/"proposal.json",output/"guest")
+            study = Path(tmp)/"study"
+            entry.prefix_plan([*args,str(study),"--study-max-pages","8"])
+            self.assertEqual(solve.call_args.kwargs["max_pages"],8)
+            self.assertEqual(json.loads((study/"proposal.json").read_text()),proposal)
+            self.assertEqual(emit.call_count,1)
+
     def test_physical_sd_posts_translate_only_packed_sectors(self):
         import dense_sd
         import subprocess
