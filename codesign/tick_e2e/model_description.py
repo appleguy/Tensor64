@@ -28,6 +28,29 @@ class RouteSelection:
     consumers: tuple[tuple[str, int], ...]
 
 
+@dataclass(frozen=True)
+class StructuralGraph:
+    graph: Graph
+    bindings: Mapping[str, dict]
+    missing: Mapping[str, tuple[str, ...]]
+    unresolved_dispatch: tuple[str, ...]
+
+
+def describe_graph(description: GraphDescription, *, routes: tuple[RouteSelection, ...] = (),
+                   routers: tuple[str, ...] = (), leases: tuple[Lease, ...] = ()) -> StructuralGraph:
+    """Describe calibration work without constructing an executable workload.
+
+    Adapters name routers whose dispatch they need. Only observed routes add
+    consumer edges. Every operator still needs a linked kernel and a price.
+    """
+    graph, bindings, _ = _walk_graph(description, None, leases, routes)
+    missing = {call.id: ("kernel", "price") for call in description.calls if call.role == "operator"}
+    if len(set(routers)) != len(routers) or set(routers) - missing.keys():
+        raise ValueError("unresolved dispatch must reference distinct operator calls")
+    unresolved = tuple(key for key in routers if "dispatch" not in bindings[key])
+    return StructuralGraph(graph, bindings, missing, unresolved)
+
+
 def bind_graph(description: GraphDescription, identity: str, *,
                executions: Mapping[str, CallExecution], leases: tuple[Lease, ...] = (),
                routes: tuple[RouteSelection, ...] = ()) -> ModelWorkload:
@@ -38,11 +61,18 @@ def bind_graph(description: GraphDescription, identity: str, *,
     admitted expert calls. Input edges and route gates become dependencies. The
     native format's ports and slots remain in JSON-serializable event bindings.
     """
+    if executions is None:
+        raise ValueError("executions are required for a priced graph")
+    graph, bindings, prices = _walk_graph(description, executions, leases, routes)
+    return ModelWorkload(graph, prices, identity, bindings)
+
+
+def _walk_graph(description, executions, leases, routes):
     calls = {call.id: call for call in description.calls}
     operators = {call.id for call in description.calls if call.role == "operator"}
     if calls.keys() & {GRAPH_ENTRY, GRAPH_BOUNDARY}:
         raise ValueError("call ID collides with model boundary")
-    if executions.keys() != operators:
+    if executions is not None and executions.keys() != operators:
         raise ValueError(f"execution domain differs from operators: missing "
                          f"{sorted(operators - executions.keys())}, extra {sorted(executions.keys() - operators)}")
 
@@ -75,7 +105,7 @@ def bind_graph(description: GraphDescription, identity: str, *,
         dependencies = tuple(use.value.call for use in call.inputs)
         selected = admitted.get(call.id, ())
         dependencies += tuple(item["router"] for item in selected)
-        if call.id in executions:
+        if executions is not None and call.id in executions:
             execution = executions[call.id]
             event, price = execution.event, execution.price
             if (event.id != call.id or event.service_ref is None
@@ -100,7 +130,9 @@ def bind_graph(description: GraphDescription, identity: str, *,
     finish = tuple(dict.fromkeys(output_calls + terminals))
     events.append(Event(GRAPH_BOUNDARY, "model.boundary", finish, (), source))
     bindings[GRAPH_BOUNDARY] = {"outputs": [asdict(endpoint) for endpoint in description.outputs]}
-    return ModelWorkload(Graph(tuple(events), leases, complete=True), prices, identity, bindings)
+    complete = executions is not None
+    omissions = () if complete else ("operator kernels and prices are not bound",)
+    return Graph(tuple(events), leases, complete=complete, omissions=omissions), bindings, prices
 
 
 @dataclass(frozen=True)

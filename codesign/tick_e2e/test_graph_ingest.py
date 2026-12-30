@@ -6,7 +6,7 @@ import unittest
 
 from codesign.event_sim.model_graph import describe_graph, keras_graph, load_description, onnx_graph
 from codesign.tick_e2e import cpsat, joint_residency as jr, model_description as md
-from codesign.tick_e2e.event_ir import Event, FixedPointFormat, Lease
+from codesign.tick_e2e.event_ir import Event, FixedPointFormat, IncompleteGraphError, Lease
 from codesign.tick_e2e.graph_description import Call, Endpoint, GraphDescription, InputUse, ValueRef, ValueSpec
 from codesign.tick_e2e.inventory import Quantity
 
@@ -141,6 +141,26 @@ class RoutedTest(unittest.TestCase):
     def bind(self):
         return md.bind_graph(self.description, "switch", executions=self.executions,
                              leases=(self.lease,), routes=(self.route,))
+
+    def test_structural_binding_reports_unknown_dispatch_separately(self):
+        unbound = md.describe_graph(self.description, routers=("route",), leases=(self.lease,))
+        self.assertEqual(unbound.unresolved_dispatch, ("route",))
+        self.assertEqual(unbound.missing["expertA"], ("kernel", "price"))
+        self.assertNotIn("x", unbound.missing)
+        self.assertNotIn("dispatch", unbound.bindings["route"])
+        self.assertEqual(unbound.graph.leases, (self.lease,))
+        self.assertTrue(all(event.service_ref is None for event in unbound.graph.events))
+        with self.assertRaises(IncompleteGraphError):
+            unbound.graph.bind_services({})
+
+        observed = md.describe_graph(self.description, routes=(self.route,), routers=("route",))
+        self.assertEqual(observed.unresolved_dispatch, ())
+        self.assertEqual(observed.missing, unbound.missing)
+        strict = self.bind()
+        self.assertEqual(observed.bindings, strict.bindings)
+        self.assertEqual([(e.id, e.prerequisites) for e in observed.graph.events],
+                         [(e.id, e.prerequisites) for e in strict.graph.events])
+        self.assertIn("route", next(e.prerequisites for e in observed.graph.events if e.id == "expertA"))
 
     def test_observed_router_state_precision_and_packet_placement(self):
         workload = self.bind()
