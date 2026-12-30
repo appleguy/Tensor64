@@ -42,16 +42,15 @@ class Span:
         return self.start + self.ticks
 
 
-def partition(spans, ticks):
+def exclusive_segments(spans, ticks):
     """Partition the Count window by the innermost measured bracket."""
-    totals = Counter()
+    segments = []
     stack = []
     cursor = 0
 
     def credit(stop):
         nonlocal cursor
-        kind = stack[-1].kind if stack else 0
-        totals[PARENTS.get(kind, NAMES[kind])] += stop - cursor
+        segments.append((cursor, stop, stack[-1] if stack else None))
         cursor = stop
 
     for span in sorted(spans, key=lambda r: (r.start, -r.stop, -r.n)):
@@ -68,6 +67,14 @@ def partition(spans, ticks):
         credit(stack[-1].stop)
         stack.pop()
     credit(ticks)
+    return segments
+
+
+def partition(spans, ticks):
+    totals = Counter()
+    for start, stop, span in exclusive_segments(spans, ticks):
+        kind = span.kind if span else 0
+        totals[PARENTS.get(kind, NAMES[kind])] += stop - start
     return dict(totals.most_common())
 
 

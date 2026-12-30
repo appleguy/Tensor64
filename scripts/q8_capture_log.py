@@ -545,6 +545,8 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-router-prep-selected",
                                        "tinybrain-router-prep-make",
                                        "tinybrain-router-prep-profile",
+                                       "tinybrain-router-prep-attn6",
+                                       "tinybrain-router-prep-pack6",
                                        "tinybrain-joint-whole-v6-q6dfull8",
                                        "tinybrain-joint-whole-v6-q6dshift0",
                                        "tinybrain-joint-whole-v6-q6dshift128",
@@ -961,6 +963,13 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
                                         "tinybrain_staged_native/cpu_profile_receipt.py",
                                         entry="decode")
             relevant, profile = decode_profile(relevant)
+        window = None
+        if fixture in ("tinybrain-router-prep-attn6", "tinybrain-router-prep-pack6"):
+            decode_window = _validator("tinybrain_cpu_window_log",
+                                       "tinybrain_staged_native/cpu_window_receipt.py",
+                                       entry="decode")
+            scope = "attention" if fixture == "tinybrain-router-prep-attn6" else "packed"
+            relevant, window = decode_window(relevant, scope=scope)
         handoff = None
         if fixture in QW_HANDOFF_LANDINGS:
             decode_handoff = _validator("tinybrain_qw_handoff_log",
@@ -983,6 +992,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
             result["attention_prep"] = ap["rows"]
         if profile is not None:
             result["cpu_profile"] = profile
+        if window is not None:
+            result["cpu_window"] = window
         if handoff is not None:
             result["qw_handoff"] = handoff
         return result
