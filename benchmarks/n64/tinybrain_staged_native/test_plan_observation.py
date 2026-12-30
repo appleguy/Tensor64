@@ -202,6 +202,36 @@ class Observation(unittest.TestCase):
                             observe.validate([], fixture=other, rom_zhash=pin)
                 decode.assert_not_called()
 
+    def test_matched_queue_witness(self):
+        from unittest.mock import patch
+        for name, (pin, active) in observe.QUEUE_PAIR.items():
+            mask = (1 << active)-1
+            row = f"TBDS,QUEUE,active={active},mask={mask},peak={active}"
+            edges = ["TBDS,RPI,i=4", "TBDS,SESSION_EDGE,i=0"]
+            wire = [edges[0], row, edges[1]]
+            with patch.object(observe, "decode_dense_backing", return_value={}) as decode:
+                result = observe.validate(wire, fixture=name, rom_zhash=pin)
+                self.assertEqual(result["queue"], dict(active=active, mask=mask, peak=active))
+                self.assertEqual(decode.call_args.args[0], edges)
+                for invalid in (edges, [row, *edges], [edges[0], row, row, edges[1]],
+                                [edges[0], row.replace(f"mask={mask}", "mask=3"), edges[1]],
+                                [edges[0], row.replace(f"peak={active}", "peak=1"), edges[1]]):
+                    with self.assertRaises(ValueError):
+                        observe.validate(invalid, fixture=name, rom_zhash=pin)
+                with self.assertRaises(ValueError):
+                    observe.validate(wire, fixture=name, rom_zhash=observe.PARTIAL_ROM)
+
+    def test_queue_reservation(self):
+        from joint_queue_v8 import envelope
+        full = dict(image="model", rolling_pages=list(range(8)), rolling_domain={"grants": []})
+        for count in (4, 8):
+            selection = dict(full, rolling_pages=list(range(count)))
+            self.assertEqual(envelope(selection, full), full["rolling_pages"])
+        for change in (dict(image="unrelated"), dict(rolling_pages=[0, 1, 2, 4]),
+                       dict(rolling_domain={}), dict(rolling_pages=[0, 1])):
+            with self.assertRaises(ValueError):
+                envelope(dict(full, **change), full)
+
     def test_signed_down_pair(self):
         control = early_wire(sample())
         signed = signed_wire(control)

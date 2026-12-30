@@ -274,6 +274,10 @@ QUEUE_ROMS = {
     "tinybrain-joint-whole-v6-queue4": "f32b910171d7de079b46256bdb704d49583a438bf644393b397c9c1ad9227156",
     "tinybrain-joint-whole-v6-queue8": "d5830c634a19fe709df6abdf58ae742ce82755c6d9dd705ed6def2b98b13e572",
 }
+QUEUE_PAIR = {
+    "tinybrain-joint-whole-v6-queuepair4": ("d47c8751e0950e05d463e3a6ae9aee4509f5bc6ac186f1de2d918cb63f16105c", 4),
+    "tinybrain-joint-whole-v6-queuepair8": ("01148015adeecfd2ad2c213b5243af793990b3488cb84819a933458a264cc1ac", 8),
+}
 PARTIAL_FIXTURE = "tinybrain-joint-whole-v6-token-partial"
 PARTIAL_ROM = "f49ba3adbb698f4332d63315ef2c4305001a4173bf94d9d1b881b89cb834d723"
 PARTIAL_PLACEMENT = "c0e77e3d36233e67f9c50ea04805ab34f3b381e4efcd5ce53ca6e3267d6523e8"
@@ -300,15 +304,30 @@ def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
 
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
-    partial = {PARTIAL_FIXTURE: PARTIAL_ROM, **QUEUE_ROMS}
+    partial = {PARTIAL_FIXTURE: PARTIAL_ROM, **QUEUE_ROMS,
+               **{name: pair[0] for name, pair in QUEUE_PAIR.items()}}
     if fixture in partial or rom_zhash in partial.values():
         if fixture not in partial or partial[fixture] != rom_zhash:
             raise ValueError("partial expert fixture and linked ROM disagree")
-        return decode_dense_backing(
+        queue = None
+        if fixture in QUEUE_PAIR:
+            active = QUEUE_PAIR[fixture][1]
+            rows = lines.splitlines() if isinstance(lines, str) else lines
+            lines = [s.strip() for s in rows if s.startswith("TB") and s[4:5] == ","]
+            i = next((i for i, s in enumerate(lines) if s.startswith("TBDS,SESSION_EDGE,")), -1)
+            if i < 2 or not lines[i-2].startswith("TBDS,RPI,"):
+                raise ValueError("queue witness missing before first session edge")
+            queue = _parse(lines.pop(i-1), "QUEUE", "active mask peak")
+            if queue != dict(active=active, mask=(1 << active)-1, peak=active):
+                raise ValueError("unexpected rolling depth or page use")
+        result = decode_dense_backing(
             lines, physical=physical, rom_zhash=rom_zhash, placement_pin=PARTIAL_PLACEMENT,
             offset=0x480, early_pi=(26,)*12, suffix_early=(11,)*12,
             expert_prefix=dict.fromkeys(range(12), (16, 15)),
         )
+        if queue is not None:
+            result["queue"] = queue
+        return result
     if fixture in DENSE_BACKING_ROMS or rom_zhash in DENSE_BACKING_ROMS.values():
         if DENSE_BACKING_ROMS.get(fixture) != rom_zhash:
             raise ValueError("dense SD fixture and linked ROM disagree")

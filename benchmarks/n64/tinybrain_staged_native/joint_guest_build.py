@@ -149,6 +149,7 @@ def options(parser):
     parser.add_argument("--scout-handoffs", action="store_true",
                         help="size the cross-matrix controller before selecting its rows")
     parser.add_argument("--scout-output", action="store_true")
+    parser.add_argument("--queue-envelope", type=Path, help="common solver export with eight guarded rolling pages")
     parser.add_argument("--scout-pages", type=Path, help="size controller with the search domain")
     parser.add_argument("--imem-plan", type=Path,
                         help="lower the joint planner's checked linked program visits")
@@ -213,6 +214,9 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
                         help="emit cache actions for verified split reader transfers")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.queue_envelope and (args.scout_pages or not (args.mixed_issue_plan and args.whole_schedule
+            and args.split_schedule and args.session_plan and args.strict_tickets and args.observe)):
+        parser.error("queue comparison requires the observed strict split session")
     if args.workload and args.b10_arm:
         parser.error("choose a rolling workload or the legacy b10 comparison")
     if args.scout_handoffs and not (args.mixed_link_scout and args.whole_schedule):
@@ -423,8 +427,12 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
                 domain = bounds(spec)
                 _,addresses = candidates(cfg["placement"],spec,(),addresses)
                 place_requests({g["id"]:g for g in schedule.get("groups",())},addresses)
-            controller, pages, descriptors = roll.lower_pages(controller, cfg["placement"], addresses, **domain)
-            rolling_credits = len(pages)
+            reserved = addresses
+            if args.queue_envelope:
+                import joint_queue_v8
+                reserved = joint_queue_v8.envelope(schedule, json.loads(args.queue_envelope.read_text()))
+            controller, pages, descriptors = roll.lower_pages(controller, cfg["placement"], reserved, **domain)
+            rolling_credits = len(addresses) if args.queue_envelope else len(pages)
             if rolling_credits == 8 and not (args.session_plan and args.strict_tickets and args.split_schedule):
                 parser.error("eight rolling pages need a planned split session")
             print("LIST PI link candidates", (pages, descriptors))
@@ -630,6 +638,11 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None):
             import joint_prefix_v8
             source_passes += (partial(joint_prefix_v8.apply, placement=cfg["placement"], credits=rolling_credits),)
             target += "_prefix"
+        if args.queue_envelope:
+            if not (target.endswith("_prefix") and handback and lifecycle.get("sd_receive") == session.FAST_SD):
+                parser.error("queue comparison needs partial experts and the fast handback session")
+            source_passes += (partial(joint_queue_v8.apply, credits=rolling_credits),)
+            target = "tinybrain_joint_whole_v6_queue_pair"
         q6d_pair = (args.imem_plan and imem_plan.pages[7] == "strip") or os.environ.get("T64_Q6D_PAIR") == "1"
         if q6d_pair:
             if not (args.observe and args.whole_schedule and args.imem_plan):
