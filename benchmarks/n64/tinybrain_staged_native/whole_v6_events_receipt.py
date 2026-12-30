@@ -14,7 +14,7 @@ except ModuleNotFoundError:
     _join, _parse = _plan["_join"], _plan["_parse"]
     _split = run_path(str(Path(__file__).with_name("joint_whole_v6_receipt.py")))["_split"]
 
-EVENT_FIXTURE = "tinybrain-joint-whole-v6-events"
+EVENT_FIXTURE = "tinybrain-joint-whole-v6-events-wide"
 EVENT_ROM = "fe76a4f1fda62d92f74e544ba8ea1f36f5babed7a19fcc574b62609d24ce1c7f"
 CAP = 131072
 KINDS = ("", "operator", "demand", "post", "pending", "ready", "pi_launch",
