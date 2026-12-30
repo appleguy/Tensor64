@@ -49,7 +49,8 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
         return json.loads(path.read_text())
     spec = read(config)
     timed, lane = (config.parent/spec[k] for k in ("timed", "lane"))
-    files = read(bundle)["inputs"]
+    document = read(bundle)
+    files = document["inputs"]
     policy = read(bundle.parent/files["placement"])
     decision = read(bundle.parent/files["mixed-issue-plan"])
     search = read(bundle.parent/"search.json")
@@ -62,7 +63,8 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
     visits = iter((k, tuple(rows)) for k, rows in groupby(program["visits"], lambda v: v["request"]))
     sp_dma = {}
     layout = tuple(map(tuple, decision["layout"]))
-    inp = TokenInputs.deployed(timed, lane, offsets=None, binding=config.parent/spec["binding"])
+    binding = bundle.parent/document["binding"] if "binding" in document else config.parent/spec["binding"]
+    inp = TokenInputs.deployed(timed, lane, offsets=None, binding=binding)
     t = Complete(timed, lane, Path(decision["linked"]), inputs=inp, strip=strip)
     if (t.doc["image"] != decision["image"] or t.route[0]["position"] != search["position"]
             or layout not in [x[1] for x in t.spec.layouts]):

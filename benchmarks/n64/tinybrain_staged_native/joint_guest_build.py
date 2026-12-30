@@ -191,10 +191,13 @@ def main(*, source_passes=(), link_checks=()):
     link_checks = tuple(link_checks)
     parser = argparse.ArgumentParser(description=__doc__)
     options(parser)
+    parser.add_argument("--workload", type=Path, help="apply a rolling guest prompt after all controller passes")
     parser.add_argument("--planned-split-cache", action="store_true",
                         help="emit cache actions for verified split reader transfers")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.workload and args.b10_arm:
+        parser.error("choose a rolling workload or the legacy b10 comparison")
     if args.scout_handoffs and not (args.mixed_link_scout and args.whole_schedule):
         parser.error("handoff sizing requires a provisional whole schedule")
     if args.scout_output and not args.mixed_link_scout:
@@ -587,6 +590,11 @@ def main(*, source_passes=(), link_checks=()):
                     return joint_handoff_v6.apply(unit,data,handoffs,output=has_output)
                 source_passes += (handoff,)
                 target += "_xh"
+        if args.workload:
+            import joint_workload_v6
+            workload = joint_workload_v6.load(args.workload)
+            source_passes += (workload.apply,)
+            target += workload.suffix
         if source_passes:
             lowered = adapt
             def adapt(unit, data):

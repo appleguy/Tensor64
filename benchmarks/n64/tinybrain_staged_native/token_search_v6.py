@@ -164,8 +164,10 @@ def search(config, bundle, *, seconds=15, runner=remote, handoffs=None, cart_pol
                    strip_backing=program.get("strip_backing"),
                    position=json.loads((bundle.parent/"search.json").read_text())["position"],
                    **{k:session["selected"][k] for k in ("sd_receive","credits")})
+    if "workload_info" in doc:
+        context["workload"] = doc["workload_info"]
     trial = json.loads(config.read_text()).get("issue_trial")
-    if not trial or any(trial[k] != v for k,v in context.items()):
+    if not trial or any(trial.get(k) != v for k,v in context.items()):
         trial = None
     result = runner(_solve,offered,edges,layouts,initial,seconds,cuts,trial)
     if cart_policy:
@@ -301,6 +303,9 @@ def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=N
         for key in outputs:
             paths[key] = out/(key+".json")
         desc["inputs"] = {k:os.path.relpath(p,out) for k,p in paths.items()}
+        for key in ("binding", "workload"):
+            if key in desc:
+                desc[key] = os.path.relpath(bundle.parent/desc[key], out)
     for key,doc in zip(outputs,(policy,whole,document),strict=True):
         paths[key].write_text(json.dumps(doc,indent=2)+"\n")
     with (root/"token-solution.json").open("x") as stream:
@@ -323,8 +328,10 @@ def refine(config, bundle, out, seconds, handoffs=None, cart_policy=None):
     spec = json.loads(config.read_text())
     audit = json.loads((bundle.parent/"search.json").read_text())
     timed = config.parent/spec["timed"]
+    document = json.loads(bundle.read_text())
+    binding = bundle.parent/document["binding"] if "binding" in document else config.parent/spec["binding"]
     inp = TokenInputs.deployed(timed,config.parent/spec["lane"],routes=(),
-                              landing_count=2,offsets=None,binding=config.parent/spec["binding"])
+                              landing_count=2,offsets=None,binding=binding)
     return lower(config,bundle,inp,timed,audit,seconds=seconds,out=out,handoffs=handoffs,cart_policy=cart_policy)
 
 

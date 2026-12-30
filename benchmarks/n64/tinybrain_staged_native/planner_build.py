@@ -12,8 +12,17 @@ REPO = HERE.parents[2]
 DEFAULT = HERE / 'development' / 'v6' / 'bundle.json'
 
 
+def workload_info(path):
+    from joint_workload_v6 import load
+    from plan_measurements import _identity
+    workload = load(path)
+    return dict(name=workload.name, position=workload.position, cap=workload.cap,
+                prompt_id=_identity(workload.prompt))
+
+
 def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None, q4s_backing=None, sd_profile=None,
-            observe=None, split_cache=False, issue_model=None, head_strip=None, route_cpu=None):
+            observe=None, split_cache=False, issue_model=None, head_strip=None, route_cpu=None,
+            workload=None, binding=None):
     """Run the selected planners, then reconcile the actual generated inputs before link."""
     if head_strip is not None and not link:
         raise ValueError("selecting a head strip requires the sized link")
@@ -24,6 +33,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if out.exists():
         raise ValueError('choose a fresh planner output directory')
     params = dict(spec['options'])
+    if workload is not None:
+        info = workload_info(workload)
+        params['position'] = info['position']
     if route_cpu is None:
         route_cpu = spec.get('route_cpu')
     if route_cpu == 'stock':
@@ -46,7 +58,7 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     tables = json.loads(resolve(spec['measurements']).read_text()) if 'measurements' in spec else None
     if link is None and observe and spec.get('observed_link'):
         link = resolve(spec['observed_link'])
-        if tables and spec.get('observed_alternatives'):
+        if tables and not workload and spec.get('observed_alternatives'):
             links = [link, *map(resolve, spec['observed_alternatives'])]
             link = measurements.choose_link(links, tables, params, observed=observe, split_cache=split_cache)
             head_strip = 'auto'
@@ -75,6 +87,8 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
         bind = TokenInputs.deployed
     # No prompt answers or routes are passed to the offline selector.
     source = {'binding': resolve(spec['binding'])} if 'binding' in spec else {}
+    if binding is not None:
+        source['binding'] = binding.resolve()
     inputs = bind(paths['timed'], paths['lane'], routes=(), landing_count=2,
                   offsets=None if offsets is None else tuple(offsets), **source)
     if link:
@@ -94,6 +108,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     table = context = None
     if tables is not None:
         context = measurements.context(paths['link'], params, observe, split_cache)
+        if workload is not None:
+            # Equal prompt lengths need not visit the same experts.
+            context['workload'] = info
         table = measurements.compatible(tables, context)
         if fixed_offset is not None or route_cpu is not None:
             # Reuse the compatible feature seed only. A different layout or router is unmeasured.
@@ -105,6 +122,11 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     files, audit = measurements.solve(assemble, table=table, context=context, options=params, out=out)
     doc = dict(schema='tinybrain-development-v1', strict_tickets=True,
                inputs={key: os.path.relpath(p, out) for key, p in files.items()})
+    if workload is not None:
+        doc.update(workload=os.path.relpath(workload.resolve(), out), workload_info=info)
+        audit['workload'] = info
+    if binding is not None:
+        doc['binding'] = os.path.relpath(binding.resolve(), out)
     if route_cpu is not None:
         doc['route_cpu'] = route_cpu
         audit['route_cpu'] = route_cpu
@@ -267,7 +289,7 @@ def reconcile(policy, whole, dense, mixed):
     return summary
 
 
-def options(bundle, *, config=None, route_cpu=None):
+def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None, sizing=False):
     if config is None:
         config = json.loads(bundle.read_text())
     if config['schema'] != 'tinybrain-development-v1':
@@ -340,6 +362,21 @@ def options(bundle, *, config=None, route_cpu=None):
     if set(paths) != required:
         raise ValueError(f'wrong development inputs: {sorted(set(paths) ^ required)}')
     flags = ['--checked-lookup', '--rolling-cache-strip', '--head-grants', '2', '--attention-arm', 'early']
+    for key, requested in (('workload', workload), ('binding', binding)):
+        saved = (bundle.parent / config[key]).resolve() if key in config else None
+        if requested is not None and not sizing and requested.resolve() != saved:
+            raise ValueError(f'{key} differs from the solved bundle, replan first')
+        path = requested.resolve() if requested is not None else saved
+        if path is None:
+            continue
+        if key == 'workload':
+            info = workload_info(path)
+            if not sizing and info != config.get('workload_info'):
+                raise ValueError('workload changed since solve')
+            summary[key] = info
+            flags += ['--workload', str(path)]
+        elif not path.is_file():
+            raise FileNotFoundError(path)
     if route_cpu == 'stock':
         if config.get('route_cpu') is not None:
             raise ValueError('router differs from the planned implementation')
@@ -398,13 +435,23 @@ def development_command(args):
         command.append(f"T64_SEED={DEFAULT}")
     if args.output:
         command.append(f"T64_OUTPUT={args.output}")
+    for key in ('workload', 'binding'):
+        path = getattr(args, key)
+        if path is not None:
+            command.append(f"T64_{key.upper()}={path.resolve()}")
     for name, value in (("OBSERVE", args.observe), ("CONTROLLER_COSTS", args.controller_costs),
                         ("OPERATOR_COSTS", args.operator_costs), ("SD_EXPOSURE", args.sd_exposure),
                         ("SPLIT_CACHE", args.planned_split_cache)):
         if value or (name == "OBSERVE" and value is False):
             command.append(f"T64_{name}={int(value)}")
+    if args.sd_profile:
+        command.append(f"T64_SD_PROFILE={args.sd_profile}")
+    if args.head_strip:
+        command.append(f"T64_HEAD_STRIP={args.head_strip}")
     if proposed_router(args) == "paired":
-        command.extend(["T64_ROUTE_CPU=paired", "T64_HEAD_STRIP=auto"])
+        command.append("T64_ROUTE_CPU=paired")
+        if not args.head_strip:
+            command.append("T64_HEAD_STRIP=auto")
         command.extend(["T64_SCOUT_OUTPUT=1","T64_CART_POLICY=solve",
                         f"T64_SCOUT_PAGES={DEFAULT.with_name('tinybrain-search.json')}"])
     return command
@@ -417,6 +464,10 @@ def main():
                         default=os.environ.get('T64_PLAN') or None)
     selection.add_argument('--produce', type=Path, help='solve from a linked model description')
     parser.add_argument('--plan-out', type=Path, help='fresh directory for solver output')
+    parser.add_argument('--workload', type=Path, default=os.environ.get('T64_WORKLOAD') or None,
+                        help='prompt and decision cap for both the sizing link and the deployed guest')
+    parser.add_argument('--binding', type=Path, default=os.environ.get('T64_BINDING') or None,
+                        help='matching model and historical calibration for whole-token planning')
     parser.add_argument('--link', type=Path, help='rebind to sized symbols from a provisional link')
     parser.add_argument('--scout', type=Path, help='link for geometry only and emit provisional symbols')
     parser.add_argument('--final-map', type=Path, help='emit the final linked symbols for this bundle')
@@ -445,9 +496,11 @@ def main():
     parser.add_argument('--head-strip', choices=('stock', 'scheduled', 'stock-padded', 'auto'),
                         help='select tied Q6 head backing during scout and linked solve')
     args = parser.parse_args()
-    if args.head_strip and not (args.scout or (args.produce and args.link)):
+    development = not (args.bundle or args.produce or args.check or args.scout)
+    if args.head_strip and not (development or args.scout or (args.produce and args.link)):
         parser.error('head strip selection needs a scout or a linked replan')
-    if (args.link or args.ring_issue or args.q4s_backing or args.sd_profile or args.issue_model) and not args.produce:
+    if (args.link or args.ring_issue or args.q4s_backing or (args.sd_profile and not development)
+            or args.issue_model) and not args.produce:
         parser.error('link, issue, SD and Q4S overrides require a new solve')
     if args.scout and (args.check or args.produce or args.scout.exists()):
         parser.error('scout requires a bundle and a fresh output path')
@@ -455,7 +508,7 @@ def main():
         parser.error('a final map requires a selected bundle and an SDK link')
     if bool(args.produce) != bool(args.plan_out):
         parser.error('use --produce and --plan-out together')
-    if not (args.bundle or args.produce or args.check or args.scout):
+    if development:
         # An old bundle is evidence for the recorded build. A code change can
         # move the code-page backing, secondary landing and KV history together.
         return subprocess.call(development_command(args))
@@ -467,8 +520,10 @@ def main():
         bundle = produce(args.produce, args.plan_out, link=args.link,
                          ring_issue=args.ring_issue, q4s_backing=args.q4s_backing, head_strip=args.head_strip,
                          sd_profile=args.sd_profile, observe=args.observe, issue_model=args.issue_model,
-                         route_cpu=args.route_cpu, split_cache=args.planned_split_cache) if args.produce else args.bundle.resolve()
-        summary, flags = options(bundle, route_cpu=args.route_cpu)
+                         route_cpu=args.route_cpu, split_cache=args.planned_split_cache,
+                         workload=args.workload, binding=args.binding) if args.produce else args.bundle.resolve()
+        summary, flags = options(bundle, route_cpu=args.route_cpu, workload=args.workload, binding=args.binding,
+                                 sizing=checking_seed or bool(args.scout))
         if checking_seed:
             summary['scope'] = 'sizing inputs only'
             summary['proposed_router'] = proposed_router(args)
