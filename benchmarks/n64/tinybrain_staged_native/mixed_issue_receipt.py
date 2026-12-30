@@ -61,7 +61,7 @@ def _tile_cache(exp):
             (1, 156 + gu, d4, d6 - 1, 24, 0, 0)]
 
 
-def _cache(p, landings=2, *, transition=False, head_only=False):
+def _cache(p, landings=2, *, transition=False, head_only=False, native_retained=False):
     """Count previous occupants. Scratch invalidates only the primary history."""
     i = p["i"]
     if not i:
@@ -78,6 +78,11 @@ def _cache(p, landings=2, *, transition=False, head_only=False):
                    p["projection"]["d4"]-6, p["projection"]["d6"]-6, 48, 307-int(second), 0)
         if head_only and i > 1:
             # B receives odd head bands only, including the short final band.
+            if native_retained:
+                # Only embedding still clears primary provenance. Otherwise
+                # each layer's last O and last down carry into the next use.
+                full, q4, d4, d6, v, h, tail = primary
+                primary = (full-24, q4+12, d4+6, d6+6, v, h, tail)
             return [(*primary[:5], 153, 0), (int(i == 2), 0, 0, 0, 0, 153, int(i > 2))]
         secondary = (int(second and i == 2), 0, 0, 0, 0, int(second and i > 2), 0)
         return [primary, secondary]
@@ -190,7 +195,8 @@ def _program(waves, prefill, *, prompt=23, q6_down=False, tiles=()):
     return counts, drains, f"{digest:08x}"
 
 
-def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False, tiles=(), transition=False, head_only=False):
+def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False, tiles=(),
+          transition=False, head_only=False, native_retained=False):
     phases = result["phases"]
     for p in phases:
         p["dcache"] = []
@@ -204,7 +210,8 @@ def _bind(result, rows, active, *, landings=2, prompt=23, q6_down=False, tiles=(
             raise ValueError("DCACHE phase clocks")
     for p in phases:
         p["scale"] = []
-        for slot, counts in enumerate(_cache(p, landings, transition=transition, head_only=head_only)):
+        for slot, counts in enumerate(_cache(p, landings, transition=transition,
+                                             head_only=head_only, native_retained=native_retained)):
             s = _read(rows, "SCALE")
             b = p["dcache"][slot]
             planned = 0

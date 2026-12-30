@@ -626,7 +626,7 @@ ROUTER_VIEW = {
 }
 
 
-def _native_views(lines, direct, *, b10=False, b42=False, linked_prompt=None):
+def _native_views(lines, direct, *, b10=False, b42=False, linked_prompt=None, dense=None):
     """Preserve actual copy counters. The older transport decoder counts all native joins."""
     pattern = r"TBDS,END,prompt=25,steps=([0-9]|1[01])," if b10 else r"TBDS,END,prompt=23,steps=([0-3]),"
     if b42:
@@ -657,7 +657,11 @@ def _native_views(lines, direct, *, b10=False, b42=False, linked_prompt=None):
         phase = _parse(line, "PHASE", "i ticks calls sectors copies bytes")
         if phase["i"] < 2:
             continue
-        if (phase["copies"],phase["bytes"]) != (50-24*direct,962166-884736*direct):
+        if dense is not None:
+            expected = (1 + dense[phase["i"]]["chunks"], 630 + dense[phase["i"]]["cold"])
+        else:
+            expected = (50-24*direct, 962166-884736*direct)
+        if (phase["copies"], phase["bytes"]) != expected:
             raise ValueError("warm native copy accounting")
         if direct:
             # Project only for the old reader's calls = packed + native invariant.
@@ -982,18 +986,24 @@ def _check_transition(result, probe):
 
 
 def _first_collection(lines, physical, rom_zhash, *, transition=False, head_only=False,
-                      prompt=24, decision_cap=None):
+                      prompt=24, decision_cap=None, dense_keep=None):
     lines, queue = _queue_witness(lines, 4, serial=True)
     if transition:
         lines, probe = _transition_records(lines)
+    if dense_keep is not None:
+        lines, dense, water, copies = _dense_block(lines, dense_keep)
+    else:
+        dense = None
     lines, views = _native_views(lines, 0, b42=decision_cap is None,
-                                 linked_prompt=prompt if decision_cap is not None else None)
+                                 linked_prompt=prompt if decision_cap is not None else None,
+                                 dense=dense)
     ranks = _router_rows(lines, 0, (prompt,))
     split = _split_decoder()
     result = _join(lines, 17, lambda raw: split(
         raw, physical, rom_zhash, early_pi=False, offset=0x700, prompt=prompt,
         q6_down=True, dense_early=False, serial=not transition,
-        transition=transition, head_only=head_only, decision_cap=decision_cap), (0, 0), {})
+        transition=transition, head_only=head_only, decision_cap=decision_cap,
+        native_retained=dense_keep == 1), (0, 0), {})
     if transition:
         _check_transition(result, probe)
         result["transition"] = probe
@@ -1009,7 +1019,62 @@ def _first_collection(lines, physical, rom_zhash, *, transition=False, head_only
     if queue != dict(active=4, mask=15 if used else 0, peak=(1+int(transition))*int(used)):
         raise ValueError("unexpected serial rolling depth or page use")
     result.update(queue=queue, router_view=views)
+    if dense is not None:
+        for p in result["phases"][1:]:
+            i = p["i"]
+            p["native_calls"], p["native_useful_bytes"] = p["copies"], p["bytes"]
+            p["copies"], p["bytes"] = copies[i]
+            p["dense_native"] = dense[i]
+        result["water"] = water
     return result
+
+
+B50_DENSE = {
+    B50_FIXTURE + "-dense-view": ("6a5298dee9c2b8e4540645610ae5baf1a60497abf6345f87d9077d3ec6f58513", 0),
+    B50_FIXTURE + "-dense-keep": ("ed4368cecac72b85300f2e91ba401944ad7aaa325f3ad17430d27856787010a3", 1),
+}
+
+
+def _dense_block(lines, keep):
+    start = next((i for i, row in enumerate(lines) if row.startswith("TBDS,DENSE,")), -1)
+    end = next((i for i, row in enumerate(lines) if row.startswith("TBDS,WATER,")), -1)
+    terminal = re.fullmatch(r"TBDS,END,prompt=22,steps=([0-9]|1[01]),stop=[01],bad=0,drain=1,release=1",
+                            lines[-1])
+    if (not terminal or start <= 0 or end - start != 1 + int(terminal[1])
+            or not lines[start-1].startswith("TBDS,RID,l=11,")
+            or not lines[end+1].startswith(("TBDS,RVIEW,", "TBDS,IDS,"))):
+        raise ValueError("misplaced or incomplete native dense block")
+    water = _parse(lines[end], "WATER", "keep bss limit heap sp samples")
+    if (water["keep"] != keep or water["bss"] != 0x80439e90
+            or not water["bss"] <= water["heap"] <= water["limit"] <= 0x80800000
+            or not water["heap"] < water["sp"] <= 0x80800000
+            or water["samples"] < 37*(end-start)):
+        raise ValueError("invalid native dense sampled memory bounds")
+    dense = {}
+    for i, row in enumerate(lines[start:end], 1):
+        d = _parse(row, "DENSE", "i reads hits fills chunks bytes useful cold")
+        warm = keep and i > 1
+        expected = (i, 37, 37, 0, 0, 0, 961536, 0) if warm else (
+            i, 37, 0, 37, 49, 980480, 0, 961536)
+        if tuple(d.values()) != expected:
+            raise ValueError("native dense accounting differs from sealed extents")
+        dense[i] = d
+    clean = lines[:start] + lines[end+1:]
+    copies = {}
+    for j, line in enumerate(clean):
+        if not line.startswith("TBDS,PHASE,"):
+            continue
+        p = _parse(line, "PHASE", "i ticks calls sectors copies bytes")
+        if p["i"] in dense:
+            d = dense[p["i"]]
+            actual = (22, 22*630) if p["i"] == 1 else (1, 630)
+            if (p["copies"], p["bytes"]) != actual:
+                raise ValueError("native dense actual bounce counters")
+            copies[p["i"]] = actual
+            # Legacy transfer checks use PHASE copies as the number of native joins.
+            clean[j] = line.split(",copies=")[0] + (
+                f",copies={actual[0]+d['chunks']},bytes={actual[1]+d['cold']}")
+    return clean, dense, water, copies
 
 
 CLOCK_FIXTURE = "tinybrain-joint-whole-v6-q6d-b42-clock"
@@ -1066,6 +1131,12 @@ def _clock_block(lines):
 
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
+    if fixture in B50_DENSE or any(pin == rom_zhash for pin, _ in B50_DENSE.values()):
+        pin, keep = B50_DENSE.get(fixture, (None, None))
+        if pin != rom_zhash or keep is None:
+            raise ValueError("b50 native dense fixture and linked ROM disagree")
+        return _first_collection(lines, physical, rom_zhash, head_only=True,
+                                 prompt=22, decision_cap=11, dense_keep=keep)
     if fixture == B50_FIXTURE or rom_zhash == B50_ROM:
         if fixture != B50_FIXTURE or rom_zhash != B50_ROM:
             raise ValueError("b50 fixture and linked ROM disagree")
