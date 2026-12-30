@@ -63,6 +63,27 @@ class Geometry(unittest.TestCase):
         self.assertEqual(pack([obj("a", 2, before=1, after=1)], adjacent, [],
                               max_states=2), {"a": 1})
 
+    def test_optional_proposal_preserves_verified_quota_and_falls_back(self):
+        from codesign.tick_e2e.joint_placement import Pool, solve
+
+        pools = [Pool("a", 8, 8, 4, 4, (20, 10))]
+        windows = [window("main", 0, 40)]
+        seed = ((0,), {})
+        quota, baseline, _ = solve(pools, seed, windows, [])
+        reversed_layout = {key: addr for key, addr in zip(baseline, reversed(baseline.values()))}
+        improved_quota, addresses, audit = solve(
+            pools, seed, windows, [], propose_gap=lambda *_: reversed_layout)
+        self.assertEqual((improved_quota, addresses), (quota, reversed_layout))
+        self.assertEqual((audit["proposal_calls"], audit["selected_proposals"]), (1, 1))
+        for proposal in (None, dict.fromkeys(baseline, 8)):
+            q, fallback, audit = solve(pools, seed, windows, [], propose_gap=lambda *_: proposal)
+            self.assertEqual((q, fallback), (quota, baseline))
+            self.assertEqual((audit["proposal_calls"], audit["selected_proposals"]), (1, 0))
+        q, same, audit = solve(pools, (quota, baseline), windows, [],
+                               propose_gap=lambda *_: self.fail("equal-value seed was repacked"))
+        self.assertEqual((q, same), (quota, baseline))
+        self.assertEqual((audit["proposal_calls"], audit["selected_proposals"]), (0, 0))
+
 
 def certify(objects, windows, exclusions, values):
     from codesign.event_sim.v8_ds4_placement import fits

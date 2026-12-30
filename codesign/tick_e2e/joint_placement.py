@@ -103,7 +103,8 @@ def aligned_pack(specs, windows, exclusions, states):
     return assignment
 
 
-def solve(pools, control, windows, exclusions, *, candidates=16, states=1500, frontier=4096, fixed_mix=False):
+def solve(pools, control, windows, exclusions, *, candidates=16, states=1500, frontier=4096,
+          fixed_mix=False, propose_gap=None):
     """Compress identical physical shapes. A timeout always keeps the verified seed."""
     start = monotonic()
     counts, address = control
@@ -140,6 +141,7 @@ def solve(pools, control, windows, exclusions, *, candidates=16, states=1500, fr
         key = tuple(sum(n for p,n in zip(pools,counts) if p.spec()==shape) for shape in shapes)
         dp = {key:dp[key]} if key in dp else {}
     attempts = unknown = 0
+    selected_specs = ()
     upper = best[0]
     for value,_,quota in sorted(dp.values(),reverse=True):
         if value<=best[0]:
@@ -163,11 +165,32 @@ def solve(pools, control, windows, exclusions, *, candidates=16, states=1500, fr
             continue
         score = verify(pools,quota,windows,exclusions,assignment)
         best = (score,quota,assignment)
+        selected_specs = specs
         break
     audit = dict(incumbent=baseline,selected=best[0],packing_attempts=attempts,
                  unknown=unknown,truncated=truncated,elapsed_ms=round(1000*(monotonic()-start),3),
                  status="bounded" if truncated or unknown else "optimal_prefix_model",
                  upper=None if truncated else max(upper,best[0]))
+    if propose_gap is not None:
+        assignment = dict(best[2])
+        calls = accepted = 0
+        for lo, hi, _ in window_pack._gaps(ranges, reserved):
+            local = [obj for obj in selected_specs if lo <= assignment[obj["id"]] < hi]
+            if not local:
+                continue
+            calls += 1
+            proposed = propose_gap(local, lo, hi)
+            if proposed is None:
+                continue
+            try:
+                window_pack.validate(local, [dict(id="gap", start=lo, end=hi)], (), proposed)
+            except ValueError:
+                continue
+            accepted += 1
+            assignment.update(proposed)
+        verify(pools, best[1], windows, exclusions, assignment)
+        best = (best[0], best[1], assignment)
+        audit.update(proposal_calls=calls, selected_proposals=accepted)
     return best[1],best[2],audit
 
 
