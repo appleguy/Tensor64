@@ -523,6 +523,35 @@ ROUTER_CHOICE = {
 }
 
 
+Q6H = {
+    "tinybrain-router-q6h-ordinary": ("5c5a41e845058d1f37d309e64de504bd1b99d060b65af1a670674bf1b0035709", False),
+    "tinybrain-router-q6h-resident": ("ab432afe5e71db6a0dac19c563d1faab24a9e64047d6b83f4f9d2c08a3fde86f", True),
+}
+
+
+def _q6h_rows(lines, hot):
+    try:
+        import q6d_observe
+    except ModuleNotFoundError:
+        from pathlib import Path
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tinybrain_packed_kernels"))
+        try:
+            import q6d_observe
+        finally:
+            sys.path.pop(0)
+    terminal = re.match(r"TBDS,END,prompt=23,steps=([0-3]),", lines[-1])
+    if not terminal:
+        raise ValueError("missing Q6H terminal")
+    rows = q6d_observe.validate(lines, end=int(terminal[1])+2, hot=hot)
+    ids = next((i for i,r in enumerate(lines) if r.startswith("TBDS,IDS,")), -1)
+    start = ids - len(rows)
+    if start <= 0 or not lines[start-1].startswith("TBDS,AP,") or any(
+            not r.startswith("TBDS,Q6H,") for r in lines[start:ids]):
+        raise ValueError("misplaced Q6H records")
+    return lines[:start] + lines[ids:], rows
+
+
 ROUTER_PREP = {
     "tinybrain-router-prep-dual": ("9550be77891d881341d204447d0979f861d66d3cf3a648255621dcac0aec7cf5", 1),
     "tinybrain-router-prep-pi6": ("7fcb7a4a49e3ad2986bf4a1b0a60fd803a0e63937e61f583d77dbdfb72484a2e", 1),
@@ -986,7 +1015,12 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     prep = None
     choice = ROUTER_CHOICE.get(fixture)
     view = ROUTER_VIEW.get(fixture)
-    if fixture == OP6_FIXTURE or rom_zhash == OP6_ROM:
+    if fixture in Q6H or any(pin == rom_zhash for pin, _ in Q6H.values()):
+        if fixture not in Q6H or Q6H[fixture][0] != rom_zhash:
+            raise ValueError("Q6H link mismatch")
+        selected = 1
+        choice = (rom_zhash, (23,), 0x7ff, 618, 26)
+    elif fixture == OP6_FIXTURE or rom_zhash == OP6_ROM:
         if fixture != OP6_FIXTURE or rom_zhash != OP6_ROM:
             raise ValueError("OP6 link mismatch")
         selected = 1
@@ -1006,6 +1040,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         if not choice or choice[0] != rom_zhash:
             raise ValueError("selected router and linked ROM disagree")
         lines, queue = _queue_witness(lines, 4)
+        if fixture in Q6H:
+            lines, q6h = _q6h_rows(lines, Q6H[fixture][1])
         if fixture == OP6_FIXTURE:
             lines, op6 = _op6_records(lines)
         if fixture in FIRST_DOWN:
@@ -1017,7 +1053,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             lines, down_rows = _down_rows(lines, DOWN_PREP[fixture][1])
         if view:
             lines, view_rows = _native_views(lines, view[1], b10=fixture in B10_VIEW)
-        if (view and fixture not in B10_VIEW) or fixture in ROUTER_PREP or fixture == OP6_FIXTURE:
+        if (view and fixture not in B10_VIEW) or fixture in ROUTER_PREP or fixture in Q6H or fixture == OP6_FIXTURE:
             prep = _prep_rows(lines, selected)
             lines = prep["clean_lines"]
         router = _router_rows(lines, choice[2], choice[1])
@@ -1130,6 +1166,11 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             if row["tq"] + row["tv"] + row["to"] > op["wall"] - op["reader"]:
                 raise ValueError("preparation exceeds non-reader attention time")
         result["attention_prep"] = prep["rows"]
+    if fixture in Q6H:
+        for i, phase in enumerate(result["phases"][2:], 2):
+            if sum(r["wall"] for r in q6h if r["i"] == i) > phase["operators"]["down"]["wall"]:
+                raise ValueError("Q6H epochs exceed down window")
+        result["q6h"] = q6h
     if fixture == OP6_FIXTURE:
         _check_op6(result, op6)
     if fixture in DOWN_PREP:

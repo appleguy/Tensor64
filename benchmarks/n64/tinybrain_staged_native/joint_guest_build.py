@@ -148,6 +148,9 @@ def options(parser):
     parser.add_argument("--observe", action="store_true")
     parser.add_argument("--observe-transition", action="store_true",
                         help="calibrate first warm live bypass pair and first resident head pair")
+    parser.add_argument("--q6h-observe", choices=("ordinary", "resident"),
+                        default=os.environ.get("T64_Q6H_OBSERVE"),
+                        help="compare matched b18 HALF-down activation lifetimes")
     parser.add_argument("--op6-observe", action="store_true",
                         default=os.environ.get("T64_OP6_OBSERVE") == "1",
                         help="observe b18 layer-zero activation and first down transfer")
@@ -805,11 +808,26 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                            nm=None if args.mixed_link_scout else args.router_linked.read_text())
             source_passes += (warm.apply,)
             link_checks += (warm.verify,)
-        if args.op6_observe:
+        if args.q6h_observe and args.op6_observe:
+            parser.error("Q6H and OP6 require independent links")
+        if args.op6_observe or args.q6h_observe:
             if not (args.router_prefill == "selected" and not args.workload and
                     args.observe and choices and choices.get("ap") and prep and
                     (args.mixed_link_scout or adapter.compact(action_plan)["mode"] == 1) and not warm):
-                parser.error("OP6 observation requires ordinary b18 selected router and preparation")
+                parser.error("OP6 or Q6H observation requires ordinary b18 selected router and preparation")
+        if args.q6h_observe:
+            import sys
+            sys.path.insert(0, str(HERE.parent / "tinybrain_packed_kernels"))
+            import q6d_observe
+            source_passes += (partial(q6d_observe.apply, hot=args.q6h_observe=="resident"),)
+            if not args.mixed_link_scout:
+                def check_epochs(nm):
+                    program=json.loads(args.imem_plan.read_text())
+                    offers=q6d_observe.verify(program=program.get("program", program),
+                                             description=cfg["description"], nm=nm)
+                    print("Q6H linked epochs", len(offers))
+                link_checks += (check_epochs,)
+        if args.op6_observe:
             import op6_observe
             source_passes += (op6_observe.apply,)
         if args.observe_ranks:
