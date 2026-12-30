@@ -1,0 +1,760 @@
+{
+  "schema": "b42-ordinary-observed-services-v1",
+  "scope": "aggregate serial observations",
+  "capture": "/Volumes/NVM/T64-build/b42-ordinary1-hw-20261230/capture.json",
+  "idle": "/Volumes/NVM/T64-build/b42-ordinary1-idle-20261230/capture.json",
+  "rom": "eda144b502730682d98327b18946cdf6e5711b0013ba302f72fb5ff7eb63e90a",
+  "stream_revision": "d597723a9a08958d714603b61112ea5374222d2b",
+  "prompt_id": "8f680fd10700b01f06211e56e69722a735a79b4f9737821cd526f8914a30280f",
+  "hz": 46875000,
+  "queue": {
+    "cart_page_capacity": 4,
+    "observed_peak": 1,
+    "pi_pending": 0
+  },
+  "phases": [
+    {
+      "phase": 0,
+      "wall_ticks": 8846621,
+      "media": {
+        "sd_calls": 126,
+        "sd_bytes": 513536,
+        "pi_calls": 126,
+        "pi_bytes": 513536
+      },
+      "rail_ticks": {
+        "select": 615329,
+        "sd": 2088664,
+        "cache": 151798,
+        "arm": 62867,
+        "pi": 487238,
+        "join": 2713,
+        "restore": 188122
+      },
+      "ordinary_singleton": {
+        "calls": 126,
+        "bytes": 513536,
+        "select": 615329,
+        "wait": 2088664,
+        "refresh": 0
+      },
+      "expert_bypass": null,
+      "operators": {
+        "rest": {
+          "wall": 8846621,
+          "reader": 5418364,
+          "copy": 0,
+          "rail": 3596731,
+          "sd": 2088664,
+          "pi": 487238,
+          "reads": 126,
+          "chunks": 126,
+          "sectors": 1003,
+          "outside_reader": 3428257
+        },
+        "embed": {
+          "wall": 0,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 0
+        },
+        "norms": {
+          "wall": 0,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 0
+        },
+        "attention": {
+          "wall": 0,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 0
+        },
+        "router": {
+          "wall": 0,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 0
+        },
+        "gate": {
+          "wall": 0,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 0
+        },
+        "activation": {
+          "wall": 0,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 0
+        },
+        "down": {
+          "wall": 0,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 0
+        },
+        "combine": {
+          "wall": 0,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 0
+        },
+        "head": {
+          "wall": 0,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 0
+        },
+        "prepare": {
+          "wall": 0,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 0
+        }
+      }
+    },
+    {
+      "phase": 1,
+      "wall_ticks": 1769432000,
+      "media": {
+        "sd_calls": 8073,
+        "sd_bytes": 224372736,
+        "pi_calls": 8073,
+        "pi_bytes": 224372736
+      },
+      "rail_ticks": {
+        "select": 23354655,
+        "sd": 473222593,
+        "cache": 6062454,
+        "arm": 6926534,
+        "pi": 207787385,
+        "join": 189967,
+        "restore": 8158661
+      },
+      "ordinary_singleton": {
+        "calls": 1661,
+        "bytes": 57036800,
+        "select": 5544597,
+        "wait": 113180499,
+        "refresh": 9
+      },
+      "expert_bypass": {
+        "sd_calls": 6412,
+        "sd_bytes": 167335936,
+        "select_ticks": 17810058,
+        "sd_ticks": 360042094
+      },
+      "operators": {
+        "rest": {
+          "wall": 16130,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 16130
+        },
+        "embed": {
+          "wall": 1173808,
+          "reader": 780863,
+          "copy": 0,
+          "rail": 597677,
+          "sd": 391550,
+          "pi": 28483,
+          "reads": 24,
+          "chunks": 24,
+          "sectors": 52,
+          "outside_reader": 392945
+        },
+        "norms": {
+          "wall": 17517751,
+          "reader": 1499763,
+          "copy": 0,
+          "rail": 1015268,
+          "sd": 714773,
+          "pi": 86071,
+          "reads": 25,
+          "chunks": 25,
+          "sectors": 175,
+          "outside_reader": 16017988
+        },
+        "attention": {
+          "wall": 324666098,
+          "reader": 40066790,
+          "copy": 0,
+          "rail": 37902525,
+          "sd": 24125651,
+          "pi": 11468643,
+          "reads": 384,
+          "chunks": 384,
+          "sectors": 23712,
+          "outside_reader": 284599308
+        },
+        "router": {
+          "wall": 98736697,
+          "reader": 5962785,
+          "copy": 0,
+          "rail": 2899824,
+          "sd": 1688606,
+          "pi": 816708,
+          "reads": 12,
+          "chunks": 24,
+          "sectors": 1740,
+          "outside_reader": 92773912
+        },
+        "gate": {
+          "wall": 677305456,
+          "reader": 406009173,
+          "copy": 0,
+          "rail": 393413373,
+          "sd": 259380463,
+          "pi": 111068928,
+          "reads": 4176,
+          "chunks": 4176,
+          "sectors": 233856,
+          "outside_reader": 271296283
+        },
+        "activation": {
+          "wall": 82013749,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 82013749
+        },
+        "down": {
+          "wall": 471461703,
+          "reader": 244327367,
+          "copy": 0,
+          "rail": 234542106,
+          "sd": 152441784,
+          "pi": 65316972,
+          "reads": 3132,
+          "chunks": 3132,
+          "sectors": 139308,
+          "outside_reader": 227134336
+        },
+        "combine": {
+          "wall": 11151796,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 11151796
+        },
+        "head": {
+          "wall": 72607011,
+          "reader": 56843540,
+          "copy": 0,
+          "rail": 55331476,
+          "sd": 34479766,
+          "pi": 19001580,
+          "reads": 308,
+          "chunks": 308,
+          "sectors": 39385,
+          "outside_reader": 15763471
+        },
+        "prepare": {
+          "wall": 12781801,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 12781801
+        }
+      }
+    },
+    {
+      "phase": 2,
+      "wall_ticks": 220897805,
+      "media": {
+        "sd_calls": 1198,
+        "sd_bytes": 30978560,
+        "pi_calls": 2086,
+        "pi_bytes": 68578304
+      },
+      "rail_ticks": {
+        "select": 3409118,
+        "sd": 67040308,
+        "cache": 1789065,
+        "arm": 1739481,
+        "pi": 62545255,
+        "join": 44354,
+        "restore": 2183533
+      },
+      "ordinary_singleton": {
+        "calls": 50,
+        "bytes": 981504,
+        "select": 271349,
+        "wait": 2439406,
+        "refresh": 1
+      },
+      "expert_bypass": {
+        "sd_calls": 1148,
+        "sd_bytes": 29997056,
+        "select_ticks": 3137769,
+        "sd_ticks": 64600902
+      },
+      "operators": {
+        "rest": {
+          "wall": 16691,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 16691
+        },
+        "embed": {
+          "wall": 52860,
+          "reader": 35375,
+          "copy": 0,
+          "rail": 26091,
+          "sd": 17236,
+          "pi": 1126,
+          "reads": 1,
+          "chunks": 1,
+          "sectors": 2,
+          "outside_reader": 17485
+        },
+        "norms": {
+          "wall": 2213784,
+          "reader": 1534312,
+          "copy": 0,
+          "rail": 1049969,
+          "sd": 733426,
+          "pi": 86647,
+          "reads": 25,
+          "chunks": 25,
+          "sectors": 175,
+          "outside_reader": 679472
+        },
+        "attention": {
+          "wall": 30118607,
+          "reader": 13019937,
+          "copy": 0,
+          "rail": 11798041,
+          "sd": 0,
+          "pi": 10725522,
+          "reads": 384,
+          "chunks": 384,
+          "sectors": 23712,
+          "outside_reader": 17098670
+        },
+        "router": {
+          "wall": 10171061,
+          "reader": 5979452,
+          "copy": 0,
+          "rail": 2900159,
+          "sd": 1688744,
+          "pi": 816946,
+          "reads": 12,
+          "chunks": 24,
+          "sectors": 1740,
+          "outside_reader": 4191609
+        },
+        "gate": {
+          "wall": 83158996,
+          "reader": 66898453,
+          "copy": 0,
+          "rail": 64898245,
+          "sd": 40748257,
+          "pi": 20297131,
+          "reads": 768,
+          "chunks": 768,
+          "sectors": 43008,
+          "outside_reader": 16260543
+        },
+        "activation": {
+          "wall": 3760156,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 3760156
+        },
+        "down": {
+          "wall": 53417450,
+          "reader": 40250688,
+          "copy": 0,
+          "rail": 38674298,
+          "sd": 23852645,
+          "pi": 12069823,
+          "reads": 576,
+          "chunks": 576,
+          "sectors": 25920,
+          "outside_reader": 13166762
+        },
+        "combine": {
+          "wall": 517772,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 517772
+        },
+        "head": {
+          "wall": 36867569,
+          "reader": 20251207,
+          "copy": 0,
+          "rail": 19404311,
+          "sd": 0,
+          "pi": 18548060,
+          "reads": 308,
+          "chunks": 308,
+          "sectors": 39385,
+          "outside_reader": 16616362
+        },
+        "prepare": {
+          "wall": 602859,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 602859
+        }
+      }
+    },
+    {
+      "phase": 3,
+      "wall_ticks": 203269290,
+      "media": {
+        "sd_calls": 890,
+        "sd_bytes": 22841856,
+        "pi_calls": 2086,
+        "pi_bytes": 68578304
+      },
+      "rail_ticks": {
+        "select": 2604328,
+        "sd": 49580769,
+        "cache": 1712115,
+        "arm": 1660466,
+        "pi": 62438114,
+        "join": 44201,
+        "restore": 2311257
+      },
+      "ordinary_singleton": {
+        "calls": 50,
+        "bytes": 981504,
+        "select": 274451,
+        "wait": 2465087,
+        "refresh": 1
+      },
+      "expert_bypass": {
+        "sd_calls": 840,
+        "sd_bytes": 21860352,
+        "select_ticks": 2329877,
+        "sd_ticks": 47115682
+      },
+      "operators": {
+        "rest": {
+          "wall": 16323,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 16323
+        },
+        "embed": {
+          "wall": 60966,
+          "reader": 43427,
+          "copy": 0,
+          "rail": 34077,
+          "sd": 24444,
+          "pi": 1241,
+          "reads": 1,
+          "chunks": 1,
+          "sectors": 2,
+          "outside_reader": 17539
+        },
+        "norms": {
+          "wall": 2226336,
+          "reader": 1554314,
+          "copy": 0,
+          "rail": 1070459,
+          "sd": 752277,
+          "pi": 86432,
+          "reads": 25,
+          "chunks": 25,
+          "sectors": 175,
+          "outside_reader": 672022
+        },
+        "attention": {
+          "wall": 30323846,
+          "reader": 13037364,
+          "copy": 0,
+          "rail": 11821481,
+          "sd": 0,
+          "pi": 10748262,
+          "reads": 384,
+          "chunks": 384,
+          "sectors": 23712,
+          "outside_reader": 17286482
+        },
+        "router": {
+          "wall": 10178714,
+          "reader": 5994759,
+          "copy": 0,
+          "rail": 2901979,
+          "sd": 1688366,
+          "pi": 817397,
+          "reads": 12,
+          "chunks": 24,
+          "sectors": 1740,
+          "outside_reader": 4183955
+        },
+        "gate": {
+          "wall": 72076537,
+          "reader": 55703382,
+          "copy": 0,
+          "rail": 53367108,
+          "sd": 29799006,
+          "pi": 20217752,
+          "reads": 768,
+          "chunks": 768,
+          "sectors": 43008,
+          "outside_reader": 16373155
+        },
+        "activation": {
+          "wall": 3726068,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 3726068
+        },
+        "down": {
+          "wall": 46680811,
+          "reader": 33587728,
+          "copy": 0,
+          "rail": 31759854,
+          "sd": 17316676,
+          "pi": 12024984,
+          "reads": 576,
+          "chunks": 576,
+          "sectors": 25920,
+          "outside_reader": 13093083
+        },
+        "combine": {
+          "wall": 516560,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 516560
+        },
+        "head": {
+          "wall": 36860024,
+          "reader": 20236900,
+          "copy": 0,
+          "rail": 19396292,
+          "sd": 0,
+          "pi": 18542046,
+          "reads": 308,
+          "chunks": 308,
+          "sectors": 39385,
+          "outside_reader": 16623124
+        },
+        "prepare": {
+          "wall": 603105,
+          "reader": 0,
+          "copy": 0,
+          "rail": 0,
+          "sd": 0,
+          "pi": 0,
+          "reads": 0,
+          "chunks": 0,
+          "sectors": 0,
+          "outside_reader": 603105
+        }
+      }
+    }
+  ],
+  "unknown": [
+    "shape-specific SD and PWD0 service including select/restore",
+    "projection-only time eligible for overlap",
+    "SD/PI concurrent service and multi-page contention"
+  ],
+  "workload": {
+    "schema": "tinybrain-workload-v1",
+    "name": "b42",
+    "prompt": [
+      31899,
+      4,
+      25,
+      25473,
+      713,
+      692,
+      276,
+      14447,
+      336,
+      272,
+      515,
+      31930,
+      906,
+      1162,
+      1221,
+      6600,
+      297,
+      450,
+      31957,
+      25,
+      7,
+      25,
+      5,
+      25
+    ],
+    "cap": 2
+  },
+  "model": {
+    "identity": "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b",
+    "files": {
+      "native": {
+        "bytes": 239386336,
+        "extents": [
+          [
+            0,
+            15668224,
+            467552
+          ]
+        ]
+      },
+      "packed": {
+        "bytes": 245781504,
+        "extents": [
+          [
+            0,
+            16136448,
+            480042
+          ]
+        ]
+      }
+    }
+  },
+  "firmware": {
+    "image": "Image C",
+    "version": [
+      2,
+      20,
+      2
+    ],
+    "config_expected": {
+      "2": 0,
+      "5": 3,
+      "6": 3,
+      "14": 0
+    },
+    "overlap_config": {
+      "0": 0,
+      "3": 0,
+      "4": 0
+    }
+  },
+  "rom_bytes": 753664,
+  "transport_revision": "e5f67c0bf0ce699098f11b851d582b138b4ff0db",
+  "build_revision": "592adc127",
+  "independent_idle_verified": true
+}
