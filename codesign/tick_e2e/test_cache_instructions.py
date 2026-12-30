@@ -3,6 +3,8 @@ import unittest
 from dataclasses import replace
 
 from . import joint_precision as jp
+from .hot_memory import UnknownAccess
+from .linked_contacts import choose_linked_prefix
 from .precision_check import check
 
 
@@ -57,6 +59,19 @@ class CacheInstructions(unittest.TestCase):
         self.assertEqual(jp.candidate_metrics(spec, same), hit)
         cold = jp.candidate_metrics(replace(spec, entry_contacts=()), same)
         self.assertEqual(cold, self.score(same))
+
+    def test_linked_prefix_replays_each_choice(self):
+        spec = jp.Precision(self.geometry, (), (), None, {"wall": 1, "writeback": 20}, 1, ())
+        load = jp.Access(2, 3, "R", 8192, 4)
+        choices = [("aliases", (jp.Access(0, 1, "W", 0, 4), load)),
+                   ("clear", (jp.Access(0, 1, "W", 16, 4), load))]
+        selected, rows, _ = choose_linked_prefix(spec, choices, cut=2, end=3)
+        self.assertEqual(selected, "clear")
+        self.assertEqual([row["wall"] for row in rows], [1, 1])
+        self.assertEqual([row["delta"] for row in rows], [0, -20])
+        self.assertEqual([row["metrics"]["D_miss"] for row in rows], [1, 1])
+        with self.assertRaises(UnknownAccess):
+            choose_linked_prefix(spec, choices, cut=0, end=2)
 
 
 if __name__ == "__main__":

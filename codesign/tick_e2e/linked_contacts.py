@@ -4,7 +4,35 @@ from pathlib import Path
 import subprocess
 
 from codesign.tick_e2e.hot_memory import UnknownAccess
-from codesign.tick_e2e.joint_precision import Access
+from codesign.tick_e2e.joint_precision import Access, candidate_metrics, choose
+
+
+def choose_linked_prefix(spec, candidates, *, cut, end):
+    """Rank bound link candidates within a captured interval.
+
+    Each candidate supplies its opaque link input and contacts on the same
+    clock. Contacts before cut seed state without charging historical work.
+    The returned choice is a contact sensitivity for this interval.
+    """
+    if not 0 <= cut < end:
+        raise ValueError("invalid linked replay interval")
+    rows = []
+    for link_input, contacts in candidates:
+        prefix, suffix = [], []
+        for contact in contacts:
+            if 0 <= contact.begin < contact.end <= cut:
+                prefix.append(contact)
+            elif cut <= contact.begin < contact.end <= end:
+                suffix.append(contact)
+            else:
+                raise UnknownAccess("contact crosses the linked replay boundary")
+        if not suffix:
+            raise UnknownAccess("linked replay interval has no contacts")
+        metrics = candidate_metrics(replace(spec, entry_contacts=tuple(prefix)), suffix)
+        rows.append(dict(link_input=link_input, wall=end-cut, metrics=metrics,
+                         windows=(), early=False))
+    selected, status = choose(rows, spec.prices, spec.seconds)
+    return rows[selected]["link_input"], rows, status
 
 
 @dataclass(frozen=True)
