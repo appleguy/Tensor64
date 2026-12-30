@@ -36,11 +36,11 @@ def digest(data):
     return subprocess.check_output(["zhash", "-"], input=data).decode().split()[0]
 
 
-def collate(turns):
+def collate(turns, *, context=128):
     """Each (prompt, reply) includes EOS in the reply, never in the inputs."""
     width = max(len(p) + len(r) - 1 for p, r in turns)
-    if width >= 128:
-        raise ValueError("Turn exceeds 128 positions")
+    if width >= context:
+        raise ValueError(f"Turn exceeds {context} positions")
     x = torch.zeros((len(turns), width), dtype=torch.long)
     y = torch.full_like(x, -100)
     for i, (prompt, reply) in enumerate(turns):
@@ -53,12 +53,12 @@ def collate(turns):
     return x, y
 
 
-def batches(turns):
+def batches(turns, *, context=128):
     # Similar lengths minimize padding in the unmasked router balance term.
     order = sorted(turns, key=lambda pair: len(pair[0]) + len(pair[1]))
     groups = [order[i:i+BATCH] for i in range(0, len(order), BATCH)]
     random.Random(SEED).shuffle(groups)
-    return [collate(group) for group in groups]
+    return [collate(group, context=context) for group in groups]
 
 
 def update(net, optimizer, x, y, step, count):

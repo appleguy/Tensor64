@@ -43,9 +43,14 @@ EIGHTH_ARMS = {"qa2-public-eighth-a": (0, 3390), "qa2-public-eighth-b": (1, 3391
 EIGHTH_SWAPS = (30, 46, 75)
 EIGHTH_STREAM = "c402c9d421617144640f17d3a438c80a58fc5d9848005177b8dee9805cd31cd5"
 QUARTER_STREAM_ARMS = (QUARTER_ARM, *EIGHTH_ARMS)
+WINDOW512_ARMS = ("qa2-window512", "chat-qa2-window512")
+WINDOW512_PLAN = "t1-chat-qa2-window512-v1"
+WINDOW512_TRAINER = "5a8b75ab3d6ea005a51073716176ca83aa122b15d42110ccd0cc25f9c677d5dd"
+WINDOW512_CONTEXT = 512
 REPLY_PLANS = (dict.fromkeys(CHAT_ARMS, CHAT_PLAN)
                | {CLEAN_ARM: CLEAN_PLAN, QUARTER_ARM: QUARTER_PLAN}
-               | dict.fromkeys(EIGHTH_ARMS, EIGHTH_PLAN))
+               | dict.fromkeys(EIGHTH_ARMS, EIGHTH_PLAN)
+               | dict.fromkeys(WINDOW512_ARMS, WINDOW512_PLAN))
 QA2_ROWS = 8261
 OPEN_THINK = "5ebef64e171704c81d2de9f1b8014fb3c807ace345ef0820e1f522ce2f4b8d9f"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
@@ -101,13 +106,18 @@ def check_span_parent(state, branch):
 
 
 def paired_endpoint(step, arm, pairing):
-    return ((step == 12288 and arm in REPLY_PLANS) or
+    return ((step == 12288 and arm in REPLY_PLANS and arm not in WINDOW512_ARMS) or
+            (step == 15872 and arm in WINDOW512_ARMS) or
             (step in (SPAN_STEP, 15872) and arm == "matched-qa2" and pairing == CHAT_ARC_PAIRING))
+
+
+def digest(raw):
+    return subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0]
 
 
 def checked(path, expected):
     raw = path.read_bytes()
-    if subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0] != expected:
+    if digest(raw) != expected:
         raise ValueError(f"Unexpected input at {path}")
     return raw
 
@@ -197,12 +207,13 @@ def main():
     cli.add_argument("--adapted", type=Path, help="T1 reply checkpoint for Everyday")
     cli.add_argument("--qa", type=Path)
     cli.add_argument("--trainer", type=Path)
-    cli.add_argument("--chat", type=Path, help="Pinned short public-chat JSONL stream for paired fits")
+    cli.add_argument("--chat", type=Path, help="Selected public-chat JSONL stream for paired fits")
     cli.add_argument("--clean", type=Path, help="Clean-selection JSONL in original chat slot order")
     cli.add_argument("--clean-stream-pin", help="Expected zhash of the clean-selection JSONL")
     cli.add_argument("--quarter", type=Path, help="QA2-quarter public turns in ascending replacement-slot order")
     cli.add_argument("--quarter-stream-pin", help="Expected zhash of the quarter JSONL")
-    cli.add_argument("--reply-input", choices=(CHAT_PLAN, CLEAN_PLAN, QUARTER_PLAN, EIGHTH_PLAN),
+    cli.add_argument("--window512-manifest", type=Path, help="Selected 512-token data recipe")
+    cli.add_argument("--reply-input", choices=dict.fromkeys(REPLY_PLANS.values()),
                      help="Named paired reply inputs")
     cli.add_argument("--reply-input-pin", help="Expected pairing zhash, required when scoring")
     cli.add_argument("--reply-arm", choices=REPLY_PLANS, help="Expected paired child arm when scoring")
@@ -242,6 +253,10 @@ def main():
                           quarter_pin=args.quarter_stream_pin, scoring=args.reply_arm is not None)
     except ValueError as exc:
         cli.error(str(exc))
+    if bool(args.window512_manifest) != (args.fit in WINDOW512_ARMS):
+        cli.error("--window512-manifest is required only for the 512-token fits")
+    if args.fit in WINDOW512_ARMS and not args.preflight and args.reply_input_pin is None:
+        cli.error("512-token fit requires --reply-input-pin after data preflight")
     if bool(args.chat) != (args.fit in REPLY_PLANS):
         cli.error("--chat is required only for paired fits")
     if bool(args.clean) != (args.fit == CLEAN_ARM):
@@ -250,7 +265,7 @@ def main():
         cli.error("--quarter is required only for QA2 quarter or eighth fits")
     if (paired_arm or args.step in (SPAN_STEP, 15872)) and not paired_endpoint(
             args.step, paired_arm, args.reply_input_pin):
-        cli.error("Use the 12288 paired parent or the 13824/15872 matched-qa2 arm with the original pairing")
+        cli.error("Use a paired arm supported by this parent. The 512-token fits require step 15872.")
     if args.step == 12288 and args.fit not in (None, "short", "short-kd", "uniform", "uniform-kd", *REPLY_PLANS):
         cli.error("The 12288 comparison supports short, uniform and paired chat arms")
     if args.fit in ("uniform", "uniform-kd") and args.step != 12288:
@@ -601,16 +616,79 @@ def chat_training_data(args, trainer, tok):
     return train, recipe
 
 
+def window512_identity(arm, binding):
+    qa = binding["control"] if arm == WINDOW512_ARMS[0] else binding["shared"]
+    chat = [0, 0] if arm == WINDOW512_ARMS[0] else binding["chat"]
+    return dict(arm=arm, input_binding=binding, context=WINDOW512_CONTEXT,
+                labels="answer-and-eos",
+                trainer=WINDOW512_TRAINER, qa2_targets=qa[1], public_targets=chat[1],
+                targets=qa[1] + chat[1], turns=qa[0] + chat[0])
+
+
+def window512_training_data(args, trainer, tok):
+    def complete(lines):
+        turns = [trainer.encode_turn(tok, **json.loads(line)) for line in lines]
+        if not turns or any(len(p) + len(r) > WINDOW512_CONTEXT for p, r in turns):
+            raise ValueError("Expected complete turns within 512 tokens, including EOS")
+        return turns
+
+    manifest_raw = args.window512_manifest.read_bytes()
+    manifest = json.loads(manifest_raw)
+    qa, public = manifest["qa2"], manifest["chat"]
+    lines = checked(args.qa, QA2).splitlines()
+    n, shared_n = qa["control_rows"], qa["mixed_rows"]
+    if qa["stream_zhash"] != QA2 or not 0 < shared_n < n <= len(lines):
+        raise ValueError("Expected two selected prefixes of the pinned QA2 stream")
+    control = complete(lines[:n])
+    shared = control[:shared_n]
+    control_targets = sum(len(r) for _, r in control)
+    shared_targets = sum(len(r) for _, r in shared)
+    public_raw = args.chat.read_bytes()
+    chat = complete(public_raw.splitlines())
+    chat_targets = sum(len(r) for _, r in chat)
+    if (control_targets != qa["control_targets"] or shared_targets != qa["mixed_targets"]
+            or len(chat) != len(public["rows"]) or chat_targets != public["targets"]):
+        raise ValueError("Encoded turns disagree with the 512-token selection")
+    whole_turn = max(len(r) for _, r in control + chat)
+    if (abs(chat_targets + shared_targets - control_targets) > whole_turn
+            or abs(chat_targets - shared_targets) > whole_turn):
+        raise ValueError("Expected the same target budget and half public targets to whole-turn precision")
+    seal = dict(name=WINDOW512_PLAN, manifest=digest(manifest_raw),
+                qa2=QA2, public_chat=digest(public_raw),
+                control=[n, control_targets], shared=[shared_n, shared_targets],
+                chat=[len(chat), chat_targets])
+    pair_pin = digest(json.dumps(seal, sort_keys=True, separators=(",", ":")).encode())
+    if args.reply_input_pin is not None and args.reply_input_pin != pair_pin:
+        raise ValueError("512-token reply input differs from the expected pairing")
+    recipe = window512_identity(args.fit, dict(seal, pairing=pair_pin))
+    turns = control if args.fit == WINDOW512_ARMS[0] else shared + chat
+    train = trainer.batches(turns, context=WINDOW512_CONTEXT)
+    update_targets = [int(y.ne(-100).sum()) for _, y in train]
+    if sum(update_targets) != recipe["targets"]:
+        raise ValueError("512-token collator changed the complete-turn target count")
+    recipe.update(updates=len(train), update_targets=update_targets,
+                  batch_size=trainer.BATCH, seed=trainer.SEED, peak_lr=trainer.PEAK_LR,
+                  warmup=min(16, len(train)), schedule="cosine-to-10pct", optimizer="fresh-adamw",
+                  betas=[.9, .95], weight_decay=.1, clip=1., balance=.01, passes=1,
+                  max_input_positions=max(x.shape[1] for x, _ in train),
+                  router_padding=sum(x.numel() for x, _ in train)
+                  - sum(len(p) + len(r) - 1 for p, r in turns))
+    return train, recipe
+
+
 def adapt(args, state, model, tok, device):
     uniform = args.fit in ("uniform", "uniform-kd")
-    trainer_pin = UNIFORM_TRAINER if uniform else TRAINER
+    window512 = args.fit in WINDOW512_ARMS
+    trainer_pin = WINDOW512_TRAINER if window512 else (UNIFORM_TRAINER if uniform else TRAINER)
     trainer = source(args.trainer, "lean_reply", trainer_pin)
     ot = args.fit.startswith("ot-")
     if args.init:
         initial = load_child(args, state, SimpleNamespace(model=model), {}, args.init)
         assert initial["arm"] == "short"
     paired = args.fit in REPLY_PLANS
-    if paired:
+    if window512:
+        train, recipe = window512_training_data(args, trainer, tok)
+    elif paired:
         train, recipe = chat_training_data(args, trainer, tok)
     elif ot:
         raw = checked(args.qa, OPEN_THINK)
@@ -639,7 +717,7 @@ def adapt(args, state, model, tok, device):
                       router_padding=sum(x.numel() for x, _ in train)
                       - sum(len(p) + len(r) - 1 for p, r in turns))
     max_targets = 24 if args.fit in ("short", "short-kd", "ot-short", "ot-base") else None
-    recipe.update(arm=args.fit, max_targets=64 if paired else max_targets,
+    recipe.update(arm=args.fit, max_targets=64 if paired and not window512 else max_targets,
                   router="per-layer-unpadded", trainer=trainer_pin)
     parent = dict(step=args.step, revision=state["revision"], source=state["source_sha256"],
                   engine=ENGINE, tokenizer=PYRA, checkpoint=str(args.checkpoint))
@@ -692,7 +770,8 @@ def adapt(args, state, model, tok, device):
             assert not test.grad[y == -100].any() and (test.grad[..., 1][y == 1] < 0).all()
             print("Synthetic teacher targets", len(target), "parent step", args.step, flush=True)
         with torch.no_grad(), torch.autocast("cpu", dtype=torch.bfloat16):
-            logits, aux, _ = net(train[0][0][:1])
+            first = max(train, key=lambda batch: batch[0].shape[1]) if window512 else train[0]
+            logits, aux, _ = net(first[0][:1])
             assert logits.shape[-1] == 16384 and torch.isfinite(aux)
         return
     args.output.mkdir(exist_ok=True)
@@ -779,7 +858,15 @@ def load_child(args, state, lm, report, path):
         quarter_pin = getattr(args, "quarter_stream_pin", None)
         check_reply_input(arm, args.reply_input, args.reply_input_pin, clean_pin,
                           quarter_pin=quarter_pin, scoring=True)
-        if arm in QUARTER_STREAM_ARMS:
+        if arm in WINDOW512_ARMS:
+            binding = recipe["input_binding"]
+            seal = {key: value for key, value in binding.items() if key != "pairing"}
+            if (binding.get("pairing") != args.reply_input_pin
+                    or digest(json.dumps(seal, sort_keys=True, separators=(",", ":")).encode())
+                    != args.reply_input_pin):
+                raise ValueError("512-token child input differs from the expected pairing")
+            expected = window512_identity(arm, binding)
+        elif arm in QUARTER_STREAM_ARMS:
             expected = quarter_identity(quarter_pin, args.reply_input_pin, arm)
         elif arm == CLEAN_ARM:
             expected = clean_identity(clean_pin, args.reply_input_pin)
