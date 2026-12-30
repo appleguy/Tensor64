@@ -453,6 +453,8 @@ JOINT_WHOLE_V6_BOTH_FIXTURE = "tinybrain-joint-whole-v6-both"
 JOINT_WHOLE_V6_COST_FIXTURE = "tinybrain-joint-whole-v6-cost"
 JOINT_WHOLE_V6_EVENTS_FIXTURE = "tinybrain-joint-whole-v6-events"
 JOINT_WHOLE_V6_EVENTS_WIDE_FIXTURE = "tinybrain-joint-whole-v6-events-wide"
+JOINT_WHOLE_V6_Q6D_EVENTS_FIXTURE = "tinybrain-joint-whole-v6-q6d-events"
+JOINT_WHOLE_V6_Q6D_CONTROL_EVENTS_FIXTURE = "tinybrain-joint-whole-v6-q6d-control-events"
 JOINT_WHOLE_V6_TOKEN_COST_FIXTURES = ("tinybrain-joint-whole-v6-token-costctl",
                                     "tinybrain-joint-whole-v6-token-costpartial")
 JOINT_WHOLE_V6_CONTROLLER_COST_FIXTURE = "tinybrain-joint-whole-v6-controller-cost"
@@ -862,7 +864,8 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         if ("controller" in result["phases"][0]) != (fixture != JOINT_WHOLE_V6_COST_FIXTURE):
             raise ValueError("COST fixture and linked ROM disagree")
         return result
-    if fixture in (JOINT_WHOLE_V6_EVENTS_FIXTURE, JOINT_WHOLE_V6_EVENTS_WIDE_FIXTURE):
+    if fixture in (JOINT_WHOLE_V6_EVENTS_FIXTURE, JOINT_WHOLE_V6_EVENTS_WIDE_FIXTURE,
+                   JOINT_WHOLE_V6_Q6D_EVENTS_FIXTURE, JOINT_WHOLE_V6_Q6D_CONTROL_EVENTS_FIXTURE):
         validate = _validator("tinybrain_whole_v6_events_log",
                               "tinybrain_staged_native/whole_v6_events_receipt.py")
         return validate(relevant, physical=physical, rom_zhash=rom_zhash, fixture=fixture)
