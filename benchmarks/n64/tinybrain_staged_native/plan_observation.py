@@ -268,6 +268,12 @@ DENSE_BACKING_ROMS = {
     "tinybrain-joint-whole-v6-token-sdctl": "b970218e1254c4303248e5c0569c35dd65b2cd45ea29badda77d426d62e0c133",
     "tinybrain-joint-whole-v6-token-sdplan": "729ab280e69ebd6f55c76927b3b80821dada9a5aa31e5d9e15ea565a23a7a654",
 }
+# Both queue depths keep the same deployed 43 prefixes and five full slots.
+# The number of guarded pages is a linked property, not a wire measurement.
+QUEUE_ROMS = {
+    "tinybrain-joint-whole-v6-queue4": "f32b910171d7de079b46256bdb704d49583a438bf644393b397c9c1ad9227156",
+    "tinybrain-joint-whole-v6-queue8": "d5830c634a19fe709df6abdf58ae742ce82755c6d9dd705ed6def2b98b13e572",
+}
 PARTIAL_FIXTURE = "tinybrain-joint-whole-v6-token-partial"
 PARTIAL_ROM = "f49ba3adbb698f4332d63315ef2c4305001a4173bf94d9d1b881b89cb834d723"
 PARTIAL_PLACEMENT = "c0e77e3d36233e67f9c50ea04805ab34f3b381e4efcd5ce53ca6e3267d6523e8"
@@ -294,8 +300,9 @@ def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
 
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
-    if fixture == PARTIAL_FIXTURE or rom_zhash == PARTIAL_ROM:
-        if fixture != PARTIAL_FIXTURE or rom_zhash != PARTIAL_ROM:
+    partial = {PARTIAL_FIXTURE: PARTIAL_ROM, **QUEUE_ROMS}
+    if fixture in partial or rom_zhash in partial.values():
+        if fixture not in partial or partial[fixture] != rom_zhash:
             raise ValueError("partial expert fixture and linked ROM disagree")
         return decode_dense_backing(
             lines, physical=physical, rom_zhash=rom_zhash, placement_pin=PARTIAL_PLACEMENT,

@@ -185,6 +185,23 @@ class Observation(unittest.TestCase):
         with self.assertRaises(ValueError):
             observe.validate(active, rom_zhash=observe.OBSERVED_ROM)
 
+    def test_queue_profiles(self):
+        from unittest.mock import patch
+        profiles = {observe.PARTIAL_FIXTURE: observe.PARTIAL_ROM, **observe.QUEUE_ROMS}
+        with patch.object(observe, "decode_dense_backing") as decode:
+            for name, pin in profiles.items():
+                observe.validate([], fixture=name, rom_zhash=pin)
+                decode.assert_called_once_with(
+                    [], physical=True, rom_zhash=pin, placement_pin=observe.PARTIAL_PLACEMENT,
+                    offset=0x480, early_pi=(26,)*12, suffix_early=(11,)*12,
+                    expert_prefix=dict.fromkeys(range(12), (16, 15)))
+                decode.reset_mock()
+                for other in [None, *profiles]:
+                    if other != name:
+                        with self.assertRaises(ValueError):
+                            observe.validate([], fixture=other, rom_zhash=pin)
+                decode.assert_not_called()
+
     def test_signed_down_pair(self):
         control = early_wire(sample())
         signed = signed_wire(control)
