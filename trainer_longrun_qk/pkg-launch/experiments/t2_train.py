@@ -1,5 +1,6 @@
 """T2 packed pretraining. Compare physical batch sizes at fixed optimizer exposure."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import gc
 import json
 import math
@@ -192,6 +193,111 @@ def profile(args, reader, text, builder):
         raise RuntimeError("No profile arm completed")
 
 
+def checkpoint(root, state):
+    # One rolling save. A regular milestone stays in place via a relative link.
+    scratch = root / "saving.partial"
+    latest = root / "latest.pt"
+    torch.save(state, scratch)
+    if state["step"] % 4096 == 0:
+        milestone = root / f"step-{state['step']:08d}.pt"
+        scratch.replace(milestone)
+        scratch = root / "link.partial"
+        if scratch.is_symlink():
+            scratch.unlink()
+        scratch.symlink_to(milestone.name)
+    scratch.replace(latest)
+
+
+def restore(root, recipe, model, opt, device):
+    path = root / "latest.pt"
+    if not path.exists() and not path.is_symlink():
+        return 0, None, None
+    state = torch.load(path, weights_only=True, map_location="cpu")
+    if state["recipe"] != recipe:
+        raise ValueError("Saved T2 recipe differs")
+    model.load_state_dict(state["model"])
+    opt.load_state_dict(state["opt"])
+    torch.set_rng_state(state["rng"])
+    if device == "cuda":
+        torch.cuda.set_rng_state(state["cuda_rng"])
+    return state["step"], state["cursor"], state["next_digest"]
+
+
+def train(args, reader, text, builder, device="cuda"):
+    micro, = args.micro
+    if micro < 1 or ROWS % micro or args.until is None or args.until <= 0:
+        raise ValueError("Use a divisor of 64 and a positive absolute --until step")
+    args.root.mkdir(exist_ok=True, parents=True)
+    torch.manual_seed(SEED)
+    model = builder.build(device)
+    opt = optimizer(model, fused=device == "cuda")
+    held = reader.Stream(text, held=True).batch(0)[0]
+    recipe = dict(name="t2.hybrid.base", seed=SEED, reader=READER, model=args.model_pin,
+                  held=reader.batch_digest(held), targets=TARGETS, length=WIDTH, micro=micro,
+                  mix=[source_rows(i) for i in range(1, 6)], warmup=128, peak=6e-4,
+                  betas=[0.9, 0.95], clip=1., decay=0.1, parameters=builder.PARAMETERS)
+    origin = dict(revision=os.getenv("T2_REVISION"), source=os.getenv("T2_SOURCE_SHA"))
+    first, cursor, expected = restore(args.root, recipe, model, opt, device)
+    emit(resumed=first, until=args.until, recipe=recipe, **origin)
+    if first >= args.until:
+        return
+    stream = reader.Stream(text, cursor=cursor)
+    current = batch(stream, first + 1)
+    initial = reader.batch_digest(current[0])
+    if expected is not None and initial != expected:
+        raise ValueError("Restart batch disagrees with checkpoint")
+    emit(first_step=first + 1, digest=initial)
+    clock = time.perf_counter
+    start = window = clock()
+    history = []
+    wait = total_wait = saving = validation = 0.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        for step in range(first + 1, args.until + 1):
+            data, consumed = current
+            future = pool.submit(batch, stream, step + 1)
+            history.append(update(model, opt, pack(data, micro), step, device))
+            save = step % 256 == 0 or step == args.until
+            if save or step % 32 == 0 or step == first + 1:
+                values = torch.stack(history).cpu()
+                if not torch.isfinite(values).all():
+                    raise FloatingPointError(f"Nonfinite training loss or gradient through {step}")
+                end = clock()
+                emit(step=step, targets=step * TARGETS, lr=opt.param_groups[0]["lr"],
+                     train_ce=values[:, 0].mean().item(), grad_max=values[:, 1].max().item(),
+                     steps=len(history), wall_s=end-window, input_wait_s=wait,
+                     targets_s=len(history)*TARGETS/(end-window))
+                history.clear()
+                window, wait = end, 0.
+            if save:
+                stamp = clock()
+                with torch.no_grad():
+                    model.eval()
+                    held_ce = update(model, None, pack(held, min(32, micro)), 0, device).item()
+                    model.train()
+                if not math.isfinite(held_ce):
+                    raise FloatingPointError(f"Nonfinite held CE at {step}")
+                validation += clock() - stamp
+            stamp = clock()
+            current = future.result()
+            blocked = clock() - stamp
+            wait += blocked
+            total_wait += blocked
+            if save:
+                stamp = clock()
+                digest = reader.batch_digest(current[0])
+                checkpoint(args.root, dict(step=step, recipe=recipe, cursor=consumed,
+                           model=model.state_dict(), opt=opt.state_dict(), next_digest=digest,
+                           held_ce=held_ce, rng=torch.get_rng_state(),
+                           cuda_rng=torch.cuda.get_rng_state() if device == "cuda" else None,
+                           **origin))
+                saving += clock() - stamp
+                elapsed = clock() - start
+                emit(saved=step, held_ce=held_ce, next_digest=digest, cursor=consumed,
+                     elapsed_s=elapsed, validation_s=validation, save_s=saving,
+                     input_wait_total_s=total_wait, net_targets_s=(step-first)*TARGETS/elapsed)
+                window, wait = clock(), 0.
+
+
 def main():
     parser = argparse.ArgumentParser()
     for arg in ("reader", "model", "tokenizer", "root"):
@@ -200,13 +306,16 @@ def main():
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--preflight", action="store_true")
     modes.add_argument("--profile", action="store_true")
+    modes.add_argument("--train", action="store_true")
+    parser.add_argument("--until", type=int)
     parser.add_argument("--micro", nargs="+", type=int, default=[4, 16, 32, 64])
     args = parser.parse_args()
     reader = module(args.reader, "t2_reader", READER)
     reader.LENGTH = WIDTH
     reader.POSITIONS = np.arange(WIDTH, dtype=np.int32)
     builder = module(args.model, "t2_model", args.model_pin)
-    profile(args, reader, reader.Text(args.tokenizer), builder)
+    run = train if args.train else profile
+    run(args, reader, reader.Text(args.tokenizer), builder)
 
 
 if __name__ == "__main__":
