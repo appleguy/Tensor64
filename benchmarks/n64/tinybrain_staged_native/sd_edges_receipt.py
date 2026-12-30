@@ -12,7 +12,7 @@ END = "TBZE,END,phase=4,drain=1,release=1"
 NO_CART = "TBZE,NO_CART,issued=0"
 
 
-def validate(lines, *, physical=True, bands=False):
+def validate(lines, *, physical=True, profile="sizes"):
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -29,7 +29,7 @@ def validate(lines, *, physical=True, bands=False):
     for i in (0, 1):
         base[i] = base[i].replace("54425a45", "54425a53")
     base[2] = base[2].replace("build=tbze29,", "build=tbzs29,", 1)
-    return dict(sizes(base, bands=bands), terminal=END)
+    return dict(sizes(base, profile=profile), terminal=END)
 
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1

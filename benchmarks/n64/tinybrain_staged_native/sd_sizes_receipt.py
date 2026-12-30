@@ -30,7 +30,7 @@ def _arm(row, count):
         raise ValueError("TBZS rate, comparison, drain or settlement")
 
 
-def _check_jobs(a):
+def _check_jobs(a, gap=None):
     jobs, policy = a["jobs"], a["policy"]
     elapsed = a["wait"]
     head = done = seen = post = 0
@@ -43,7 +43,12 @@ def _check_jobs(a):
             raise ValueError("TBZS job sequence or ready observation")
         if (policy == 0 or k % 4 == 0) and j["start"] < done:
             raise ValueError("TBZS premature page reuse")
-        if policy in (1, 2) and j["seen"] < jobs[limit]["post"]:
+        if gap is not None:
+            if k % 4 and j["start"] < seen + gap:
+                raise ValueError("TBZG follower issued before HEAD plus gap")
+            if jobs[limit]["seen"] > j["done"]:
+                raise ValueError("TBZG PI before full group")
+        elif policy in (1, 2) and j["seen"] < jobs[limit]["post"]:
             raise ValueError("TBZS group publication")
         if policy == 3 and k%4 and not seen <= j["start"] < done:
             raise ValueError("TBZS single-credit publication")
@@ -55,7 +60,8 @@ def _check_jobs(a):
                 raise ValueError("TBZS unready or regressing HEAD")
             head = current
         service = sum(j[f] for f in PI)
-        if max(done, j["seen"], jobs[tail-1]["post"]) + service > j["done"]:
+        ready = jobs[limit]["seen"] if gap is not None else j["seen"]
+        if max(done, ready, jobs[tail-1]["post"]) + service > j["done"]:
             raise ValueError("TBZS PI service outside consumer bracket")
         elapsed += j["post"] - j["start"] + service
         seen, post, done = j["seen"], j["post"], j["done"]
@@ -63,8 +69,8 @@ def _check_jobs(a):
         raise ValueError("TBZS disjoint intervals exceed wall")
 
 
-def validate(lines, *, physical=True, bands=False):
-    sizes = (37, 56, 37, 56) if bands else (1, 2, 37, 56)
+def validate(lines, *, physical=True, profile="sizes"):
+    sizes = {"bands": (37, 56, 37, 56), "gap": (1, 1, 1, 1), "sizes": (1, 2, 37, 56)}[profile]
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -82,20 +88,25 @@ def validate(lines, *, physical=True, bands=False):
     for i in range(16):
         base = 3 + i*17
         a = _row(rows[base], "ARM", "i n policy echo last off diff wait wall settle total")
-        if (a["i"], a["n"], a["policy"]) != (i, sizes[i//4], (i+i//4)%4):
+        policy = 1 if profile == "gap" else (i + i//4) % 4
+        if (a["i"], a["n"], a["policy"]) != (i, sizes[i//4], policy):
             raise ValueError("TBZS wrong size or policy")
         _arm(a, 16)
         a["jobs"] = [_row(line, "JOB",
             "i k start post low seen pre after cache arm pi ack restore done")
             for line in rows[base+1:base+17]]
-        _check_jobs(a)
+        gap = None
+        if profile == "gap":
+            gap = (16384,8192,4096,2048,1024,512,256,0)[i//2]
+            a["gap"] = gap
+        _check_jobs(a, gap)
         arms.append(a)
     ref = _row(rows[-3], "REF", "n jobs echo last off diff wait pi wall settle total")
     _arm(ref, 32)
     if ref["n"] != 64 or ref["jobs"] != 32 or not 0 < ref["pi"] <= ref["wall"] - ref["wait"]:
         raise ValueError("TBZS reference")
     state = _row(rows[-2], "STATE", "calls stages arms restores sectors boot guards aux error")
-    if state != dict(calls=304, stages=304, arms=304, restores=304, sectors=16000 if bands else 10240,
+    if state != dict(calls=304, stages=304, arms=304, restores=304, sectors=4096 + 64*sum(sizes),
                      boot=0x03071240, guards=1, aux=1, error=0):
         raise ValueError("TBZS handback")
     return dict(physical=True, media=media, arms=arms, reference=ref, state=state, terminal=END)
