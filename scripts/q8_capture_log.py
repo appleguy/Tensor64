@@ -481,7 +481,9 @@ JOINT_WHOLE_V6_PROMPT33_FIXTURES = ("tinybrain-joint-whole-v6-prompt33-first1",
                                    "tinybrain-joint-whole-v6-prompt33-word32",
                                    "tinybrain-prompt33-ready16",
                                    "tinybrain-prompt33-ready32")
+AP_MODES = {"tinybrain-q6d-apcpu": 0, "tinybrain-q6d-aprsp": 1}
 JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
+                                       *AP_MODES,
                                        JOINT_WHOLE_V6_LOOKAHEAD_FIXTURE,
                                        JOINT_WHOLE_V6_QI_FIXTURE,
                                        JOINT_WHOLE_V6_SD_FIXTURE,
@@ -938,9 +940,20 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
                               "tinybrain_staged_native/ready_window_receipt.py")
         return validate(relevant, physical=physical, rom_zhash=rom_zhash, fixture=fixture)
     if fixture in JOINT_WHOLE_V6_OBSERVATION_FIXTURES:
+        ap = None
+        if fixture in AP_MODES:
+            if not relevant or relevant[-1] not in terminals(fixture):
+                raise ValueError("invalid AP terminal")
+            steps = int(relevant[-1].split(",")[3].removeprefix("steps="))
+            validate_ap = _validator("tinybrain_ap_log", "tinybrain_packed_kernels/ap_receipt.py")
+            ap = validate_ap(relevant, AP_MODES[fixture], steps)
+            relevant = ap["clean_lines"]
         validate = _validator("tinybrain_plan_observation_log",
                               "tinybrain_staged_native/plan_observation.py")
-        return validate(relevant, physical=physical, rom_zhash=rom_zhash, fixture=fixture)
+        result = validate(relevant, physical=physical, rom_zhash=rom_zhash, fixture=fixture)
+        if ap is not None:
+            result["attention_prep"] = ap["rows"]
+        return result
     if fixture in (JOINT_WHOLE_V6_SPLIT_FIXTURE, JOINT_WHOLE_V6_REBOUND_FIXTURE):
         entry = "validate_rebound" if fixture == JOINT_WHOLE_V6_REBOUND_FIXTURE else "validate_split"
         validate = _validator("tinybrain_joint_whole_v6_log",

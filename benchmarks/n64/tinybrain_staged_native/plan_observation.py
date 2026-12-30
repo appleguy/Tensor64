@@ -95,12 +95,17 @@ Q6D_TILES = {
         "e3decfce78e625764542801e43d50332e87f405b18e0129af17bb13d61bfb8ea", (32, 1)),
 }
 Q6D_CONTROL = Q6D_FIXTURE + "-control"
+Q6D_AP_ROMS = {
+    "tinybrain-q6d-apcpu": "de6c3b798b80f331b63f2b54dad50aaabfbc066c8606e267d702c37c073cb8c5",
+    "tinybrain-q6d-aprsp": "e3cafbfd6f55ca38295136c58e7d00922b804eec51d6014247faea71864fc695",
+}
 Q6D_SHIFT = {
     Q6D_FIXTURE + "shift0": "a20accb81f554b652fe7d842eadd794d716882445b4140f28523001c16b04c48",
     Q6D_FIXTURE + "shift128": "559bc8217a9cc72401f316717143e7a94d82cd30548d2011c8bfc2d3c47b7334",
 }
 IMEM_ROMS = {
     **Q6D_SHIFT,
+    **Q6D_AP_ROMS,
     Q6D_FIXTURE: "bdcd17aae48d5f52bd6741b230ee817fe2593f05808862cce3694d857421c42c",
     Q6D_CONTROL: "ee33c61efd3b86afbbb83739b9f522eb45a85eed444eca445b98fd55e8bb2eaf",
     IMEM_DMA_FIXTURE: IMEM_DMA_ROM,
@@ -693,7 +698,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
             attention_handoffs=attention_handoffs, prompt=prompt,
             tiles=choice[1] if choice and len(choice[1])>1 else (),
-            q6_down=router is not None or fixture == Q6D_FIXTURE or fixture in Q6D_FULL_QUEUE or fixture in Q6D_SHIFT),
+            q6_down=(router is not None or fixture == Q6D_FIXTURE or fixture in Q6D_FULL_QUEUE
+                     or fixture in Q6D_SHIFT or fixture in Q6D_AP_ROMS)),
                      (692, dense_early), dict.fromkeys(range(12), (28, expert_early)))
 
     result = _sd_exposure(lines, decode) if fixture == SDWAIT_FIXTURE else decode(lines)
