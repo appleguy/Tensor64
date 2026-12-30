@@ -507,6 +507,8 @@ JOINT_STAGE_AUX_TAGS = (JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
                                          *JOINT_WHOLE_V6_TOKEN_COST_FIXTURES,
                                          JOINT_WHOLE_V6_EVENTS_FIXTURE,
                                          JOINT_WHOLE_V6_EVENTS_WIDE_FIXTURE,
+                                         JOINT_WHOLE_V6_Q6D_EVENTS_FIXTURE,
+                                         JOINT_WHOLE_V6_Q6D_CONTROL_EVENTS_FIXTURE,
                                          JOINT_WHOLE_V6_COST_FIXTURE,
                                          JOINT_WHOLE_V6_CONTROLLER_COST_FIXTURE,
                                          JOINT_WHOLE_V6_CONTROLLER_PAIR_FIXTURE), "TBDS"))
