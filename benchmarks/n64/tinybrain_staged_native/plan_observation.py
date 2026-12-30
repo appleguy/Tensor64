@@ -413,7 +413,15 @@ def _value_witness(rows, mode, result):
     return rows
 
 
+# Directly lowered programs emit QUEUE and aggregate observations only.
+# No runtime T4/T5/V arm or selector-specific records exist in these links.
+Q6D_SELECTED = {
+    "tinybrain-joint-whole-v6-choosev-full": ("0204f2219f44c238b254729aa8bd1ef69cb6b4330b619501535b4654695356f7", 641, 26),
+    "tinybrain-joint-whole-v6-choosev-limited": ("90ecec3135044509a506690b113730f7f452b095bafd98d51f37d472c8d1d081", 641, 26),
+}
+
 Q6D_FULL_QUEUE = {
+    **{name: (pin, 4) for name, (pin, _, _) in Q6D_SELECTED.items()},
     **{name: (pin, 4) for name, (pin, _) in Q6D_VALUE.items()},
     **{name: (pin, 4) for name, (pin, _) in Q6D_T5.items()},
     "tinybrain-joint-whole-v6-q6dfull4": ("060e4205135fa062b74cb80bf016e7e91f7046d8040915c6075ce7ec57413d48", 4),
@@ -545,6 +553,9 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
 
     dense_early = 641 if t4 is not None and Q6D_T4[fixture][1] & 1 else 581
     expert_early = 26 if t5 is not None and Q6D_T5[fixture][1] == 16 else 24
+
+    if fixture in Q6D_SELECTED:
+        _, dense_early, expert_early = Q6D_SELECTED[fixture]
 
     def decode(rows):
         return _join(rows, 17, lambda raw: _split(

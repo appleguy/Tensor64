@@ -266,7 +266,7 @@ class Observation(unittest.TestCase):
     def test_whole_signed_queue(self):
         wire = signed_wire(early_wire(sample()))
         for name, (pin, active) in observe.Q6D_FULL_QUEUE.items():
-            if name in observe.Q6D_T5 or name in observe.Q6D_VALUE:
+            if name in observe.Q6D_T5 or name in observe.Q6D_VALUE or name in observe.Q6D_SELECTED:
                 continue
             witness = f"TBDS,QUEUE,active={active},mask={(1 << active)-1},peak={active}"
             rows = wire.replace("TBDS,SESSION_EDGE,", witness + "\nTBDS,SESSION_EDGE,", 1)
@@ -301,6 +301,22 @@ class Observation(unittest.TestCase):
                                       (f"mode={mode},", "mode=9,")):
                     with self.assertRaises(ValueError):
                         observe.validate(wire.replace(before, after, 1), fixture=name, rom_zhash=pin)
+
+    def test_selected_queue(self):
+        for name, (pin, dense, expert) in observe.Q6D_SELECTED.items():
+            base = signed_wire(early_wire(sample())).replace(
+                "TBDS,SESSION_EDGE,", "TBDS,QUEUE,active=4,mask=15,peak=4\nTBDS,SESSION_EDGE,", 1)
+            rows = base.replace("sd=896,early=768,", f"sd=896,early={32*expert},").replace(
+                "sd=692,early=581,", f"sd=692,early={dense},")
+            result = observe.validate(rows, fixture=name, rom_zhash=pin)
+            self.assertEqual(result["queue"]["active"], 4)
+            self.assertFalse({"t4", "t5", "value"}.intersection(result))
+            for wrong in (rows.replace(f"sd=692,early={dense},", "sd=692,early=0,"),
+                          rows.replace(f"sd=896,early={32*expert},", "sd=896,early=0,")):
+                with self.assertRaises(ValueError):
+                    observe.validate(wrong, fixture=name, rom_zhash=pin)
+            with self.assertRaises(ValueError):
+                observe.validate(rows, fixture=name, rom_zhash=observe.Q6D_FIXTURE)
 
     def test_t5_prefill_boundaries(self):
         for name, (pin, states) in observe.Q6D_T5.items():
