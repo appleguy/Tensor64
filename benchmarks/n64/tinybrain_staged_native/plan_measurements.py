@@ -385,6 +385,56 @@ def _compact_price(result):
     return price
 
 
+def q6h_price_binding(*, program, description, workload, linked, split, whole, epochs, live):
+    """Identity under which an inclusive resident-activation calibration applies."""
+    return _identity(dict(program=program, description=description,
+                          prompt=workload.prompt, cap=workload.cap, linked=linked,
+                          split=split, whole=whole, epochs=epochs, live=live))
+
+
+def select_q6h(*, offer, program, description, workload, linked, split, whole):
+    """Bind a measured complete-epoch offer to the current program and occupancy."""
+    if not isinstance(offer, dict) or not {"live"} <= offer.keys() <= {"live", "price"}:
+        raise ValueError("expected Q6H live DMEM ranges and optional price")
+    live = offer["live"]
+    if not isinstance(live, list) or any(
+            not isinstance(span, list) or len(span) != 2
+            or any(type(endpoint) is not int for endpoint in span)
+            or not 0 <= span[0] < span[1] <= 4096 for span in live):
+        raise ValueError("invalid Q6H live DMEM range")
+    price = offer.get("price")
+    if price is None:
+        return None, dict(reason="no applicable measured Q6H price")
+    fields = {"binding", "epochs", "ordinary_ticks", "resident_ticks", "activation_bytes_saved", "source"}
+    if not isinstance(price, dict) or price.keys() != fields:
+        raise ValueError("invalid Q6H price fields")
+    epochs = price["epochs"]
+    if (not isinstance(epochs, list) or not epochs
+            or any(type(epoch) is not int or epoch < 0 for epoch in epochs)
+            or epochs != sorted(set(epochs))
+            or any(type(price[key]) is not int or price[key] < 0 for key in
+                   ("ordinary_ticks", "resident_ticks", "activation_bytes_saved"))
+            or min(price["ordinary_ticks"], price["resident_ticks"]) == 0
+            or not isinstance(price["binding"], str) or not re.fullmatch(r"[0-9a-f]{64}", price["binding"])
+            or not isinstance(price["source"], str) or not price["source"]):
+        raise ValueError("invalid Q6H calibration")
+    binding = q6h_price_binding(program=program, description=description, workload=workload,
+                                linked=linked, split=split, whole=whole, epochs=epochs, live=live)
+    if binding != price["binding"]:
+        return None, dict(reason="Q6H measurement does not match this link, schedule and occupancy")
+    if price["resident_ticks"] >= price["ordinary_ticks"]:
+        return None, dict(reason="Q6H inclusive measured Count does not improve")
+    packed = str(Path(__file__).resolve().parent.parent / "tinybrain_packed_kernels")
+    if packed not in sys.path:
+        sys.path.insert(0, packed)
+    from q6h_control import bind
+
+    plan = bind(program=program, description=description, nm=linked, epochs=epochs, live=live)
+    if plan is None:
+        return None, dict(reason="Q6H kernel cannot retain activation through these epochs")
+    return plan, dict(price, reason="measured inclusive Q6H Count for bound epochs")
+
+
 def _dense_action(waves):
     dense = _selected_dense(waves)
     return {key: dense[key] for key in ("windows", "issues", "early")}

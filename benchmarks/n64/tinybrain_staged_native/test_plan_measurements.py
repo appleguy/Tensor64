@@ -165,6 +165,29 @@ class WholeRun(unittest.TestCase):
         tie = dict(alt, clocks=control["clocks"], price=control["price"])
         self.assertEqual(m.select_rebound_recipe(self.score, [tie, control])["variant"], "base")
 
+    def test_q6h_requires_exact_price_before_kernel_binding(self):
+        inputs = dict(program={"visits": [1]}, description={"layers": 2},
+                      workload=SimpleNamespace(prompt=(1, 2), cap=2), linked="nm",
+                      split={"issues": [True]}, whole={"home": [16, 32]})
+        scope = dict(epochs=[3, 7], live=[[1024, 2048]])
+        price = dict(binding=m.q6h_price_binding(**inputs, **scope),
+                     epochs=scope["epochs"], ordinary_ticks=100, resident_ticks=90,
+                     activation_bytes_saved=288, source="synthetic test")
+        offer = dict(live=scope["live"], price=price)
+        plan = {"epochs": [3, 7]}
+        with patch.dict(sys.modules, q6h_control=SimpleNamespace(bind=lambda **kwargs: plan)):
+            result, basis = m.select_q6h(offer=offer, **inputs)
+            self.assertIs(result, plan)
+            self.assertEqual(basis["ordinary_ticks"] - basis["resident_ticks"], 10)
+            for change in (dict(split={"issues": [False]}), dict(linked="moved"),
+                           dict(whole={"home": [32, 48]})):
+                self.assertIsNone(m.select_q6h(offer=offer, **(inputs | change))[0])
+            for change in (dict(price=None), dict(live=[]),
+                           dict(price=dict(price, resident_ticks=100))):
+                self.assertIsNone(m.select_q6h(offer=offer | change, **inputs)[0])
+        with patch.dict(sys.modules, q6h_control=SimpleNamespace(bind=lambda **kwargs: None)):
+            self.assertIsNone(m.select_q6h(offer=offer, **inputs)[0])
+
     def test_final_action_identity_keeps_queue_reservation_and_imem_visits(self):
         def identity(candidate):
             whole = dict(rolling_pages=list(range(4)), image="image", rolling_domain={})
