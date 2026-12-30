@@ -15,6 +15,7 @@ from decision_remote import remote
 import joint_imem_v8 as imem
 import linked_pages_v8 as pages
 import shape_cases
+from planner_kernel_choices import bind_kernel_choices
 from token_inputs import TokenInputs
 from token_v6 import Token, replay_dense
 from token_complete import Complete
