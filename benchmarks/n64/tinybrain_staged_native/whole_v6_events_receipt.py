@@ -25,8 +25,13 @@ Q4W_QUEUE_EVENTS = {
     "tinybrain-joint-whole-v6-q4wqueue4-events": ("633b6ea21313ea94640f9bb4e03bbb0a38e34977ad1dac2abe48031945a685a3", 4),
     "tinybrain-joint-whole-v6-q4wqueue8-events": ("b02e07a3868ea28640236ad79ebb7e62708be5ac5d9310f900959b4c39f7a81d", 8),
 }
+FOLD_EVENTS = {
+    "tinybrain-joint-whole-v6-q6dfold27-four": ("2eaf2cc4c344847d4d1cdbe692bd195c7dc319f007a785a0dc9fa5bcce8a32dd", 4),
+    "tinybrain-joint-whole-v6-q6dfold27-eight": ("00552f5f35d4d22f3c5f533e4c4fae7e3cba3bce7409a422dc0070be15df8072", 8),
+}
 QUEUE_EVENTS = {
     **Q4W_QUEUE_EVENTS,
+    **FOLD_EVENTS,
     "tinybrain-joint-whole-v6-q6dqueue4-events": ("a4f06dce072e2944c9cb3dfdab860d8f64603e846f39df1d886bd27c4625898d", 4),
     "tinybrain-joint-whole-v6-q6dqueue8-events": ("94165e19abb9730bbcbe702ab6da9638b51080e0262143fbc7ffdda9a83bb09a", 8),
 }
@@ -42,7 +47,8 @@ IMAGE_PROFILES = {
 KINDS = ("", "operator", "demand", "post", "pending", "ready", "pi_launch",
          "pi_poll", "pi_idle", "restore", "use", "last_use", "cart", "group",
          "commit", "sd_poll", "sp_launch", "dma_launch", "dma_poll", "sp_gate",
-         "halt_poll", "signal_poll", "fold", "rolling_group", "ready_call")
+         "halt_poll", "signal_poll", "fold", "rolling_group", "ready_call",
+         "joined_release", "suffix_status_start", "prefix_project_return")
 SPANS = {7, 15, 18, 19, 20, 21, 22, 24}
 
 
@@ -174,7 +180,43 @@ def _attention_handoffs(rows, calls, adopted):
         raise ValueError("incomplete attention handoffs")
 
 
-def check(rows, meta, phase, *, capacity=CAP, depth=None, handoffs=False):
+def _prefix_edges(jobs, hz):
+    """Separate project return, joined release and the first suffix HEAD read."""
+    observed = []
+    markers = {25, 26, 27}
+    for job, rows in jobs.items():
+        context = rows.get(23)
+        if not (context and context["arg"] == 1) and not markers.intersection(rows):
+            continue
+        if (not context or context["arg"] != 1
+                or not (markers | {3, 5, 15, 24}) <= rows.keys()):
+            raise ValueError("incomplete retained suffix witness")
+        post, ready, poll, window, release, read, project = (
+            rows[kind] for kind in (3, 5, 15, 24, 25, 26, 27)
+        )
+        descriptor = ready["value"]
+        if (read["arg"] >= 64 or window["arg"] != 16
+                or any(mark["arg"] != 15 or mark["value"] != descriptor
+                       for mark in (release, project))
+                or read["value"] != descriptor or ready["arg"] != descriptor & 63
+                or not context["tick"] <= post["tick"] <= project["tick"] <= release["tick"]
+                <= window["tick"] <= poll["tick"] <= read["tick"]
+                <= poll["tick"] + poll["value"] <= window["tick"] + window["value"]):
+            raise ValueError("invalid retained suffix chronology")
+        observed.append(dict(
+            layer=context["value"] >> 24, expert=context["value"] >> 16 & 255,
+            job=job, descriptor=descriptor, fold_count=project["tick"],
+            release_count=release["tick"], first_check_count=read["tick"], first_head=read["arg"],
+            fold_to_check_ms=(read["tick"] - project["tick"]) * 1000 / hz,
+            fold_to_release_ms=(release["tick"] - project["tick"]) * 1000 / hz,
+            release_to_check_ms=(read["tick"] - release["tick"]) * 1000 / hz,
+        ))
+    if len(observed) != 10:
+        raise ValueError("expected ten retained suffix groups")
+    return observed
+
+
+def check(rows, meta, phase, *, capacity=CAP, depth=None, handoffs=False, fold_markers=False):
     ticks = phase["ticks"]
     if (meta["i"] != 2 or meta["hz"] != 46875000 or meta["drop"] or
             not 0 < meta["rows"] <= capacity or meta["ticks"] != ticks or
@@ -193,7 +235,8 @@ def check(rows, meta, phase, *, capacity=CAP, depth=None, handoffs=False):
         if tick + (value if kind in SPANS else 0) > ticks or job > phase["calls"]:
             raise ValueError("event outside measured decision")
         counts[kind] += 1
-        if (depth is None and kind > 22) or (depth is not None and 16 <= kind <= 22):
+        if ((depth is None and kind > 22) or (depth is not None and 16 <= kind <= 22)
+                or (kind >= 25 and not fold_markers)):
             raise ValueError("event does not belong to this observation profile")
         if kind == 1 or (depth is None and kind >= 15):
             continue
@@ -246,7 +289,12 @@ def check(rows, meta, phase, *, capacity=CAP, depth=None, handoffs=False):
                 raise ValueError("unclosed planner action sequence")
     if depth is not None:
         _rolling(jobs, phase)
-    return {**meta, "jobs":len(jobs), "counts":{KINDS[i]:n for i,n in sorted(counts.items())}}
+    report = {**meta, "jobs":len(jobs), "counts":{KINDS[i]:n for i,n in sorted(counts.items())}}
+    if fold_markers:
+        if (phase["input"], phase["output"]) != (31928, 21661):
+            raise ValueError("expected b18 first warm decision for suffix markers")
+        report["prefix_edges"] = _prefix_edges(jobs, meta["hz"])
+    return report
 
 
 def validate(lines, *, physical=True, rom_zhash, fixture=EVENT_FIXTURE):
@@ -283,7 +331,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=EVENT_FIXTURE):
         raise ValueError("no warm decision")
     result["events"] = check(iter_events(lines[start:end], capacity=capacity), meta,
                              result["phases"][2], capacity=capacity, depth=depth,
-                             handoffs=fixture in QUEUE_EVENTS)
+                             handoffs=fixture in QUEUE_EVENTS, fold_markers=fixture in FOLD_EVENTS)
     return result
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1

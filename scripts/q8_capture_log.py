@@ -457,6 +457,8 @@ JOINT_WHOLE_V6_Q6D_EVENTS_FIXTURE = "tinybrain-joint-whole-v6-q6d-events"
 JOINT_WHOLE_V6_QUEUE_EVENTS_FIXTURES = (
     "tinybrain-joint-whole-v6-q6dqueue4-events",
     "tinybrain-joint-whole-v6-q6dqueue8-events",
+    "tinybrain-joint-whole-v6-q6dfold27-four",
+    "tinybrain-joint-whole-v6-q6dfold27-eight",
     "tinybrain-joint-whole-v6-q4wqueue4-events",
     "tinybrain-joint-whole-v6-q4wqueue8-events",
 )
