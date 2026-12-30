@@ -147,6 +147,27 @@ class FullWarmHead(unittest.TestCase):
         with self.assertRaises(ValueError):
             observe.validate(wrong, fixture=observe.B50_FIXTURE, rom_zhash=observe.B50_ROM)
 
+    def test_b50_serial_head_keeps_both_landings(self):
+        for tokens in ((7,), (31, 33, 7)):
+            early = full_head_wire(tokens, prompt=22, cap=11)
+            serial = [line.replace("overlap=307", "overlap=0") for line in early]
+            result = observe.validate(serial, fixture=observe.B50_SERIAL_FIXTURE,
+                                      rom_zhash=observe.B50_SERIAL_ROM)
+            self.assertEqual(result["ids"]["steps"], len(tokens)-1)
+            self.assertEqual(result["landings"], 2)
+            if len(tokens) > 1:
+                with self.assertRaisesRegex(ValueError, "mismatched overlap count"):
+                    observe.validate(early, fixture=observe.B50_SERIAL_FIXTURE,
+                                     rom_zhash=observe.B50_SERIAL_ROM)
+                with self.assertRaisesRegex(ValueError, "mismatched slot0 count"):
+                    bad = [line.replace("overlap=0,join=308,use=308,release=308,slot0=154,slot1=154",
+                                        "overlap=0,join=308,use=308,release=308,slot0=308,slot1=0")
+                           if ",JOINT," in line else line for line in serial]
+                    observe.validate(bad, fixture=observe.B50_SERIAL_FIXTURE,
+                                     rom_zhash=observe.B50_SERIAL_ROM)
+            with self.assertRaisesRegex(ValueError, "fixture and linked ROM disagree"):
+                observe.validate(serial, fixture=observe.B50_FIXTURE, rom_zhash=observe.B50_SERIAL_ROM)
+
     def test_warm_head_only(self):
         for tokens in ((7,), (31, 7), (31, 33, 7), (31, 33, 35)):
             result = observe.validate(full_head_wire(tokens), fixture=observe.FULL_HEAD_FIXTURE,

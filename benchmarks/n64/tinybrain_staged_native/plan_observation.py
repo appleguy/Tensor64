@@ -920,6 +920,9 @@ FIRST_ROM = "eda144b502730682d98327b18946cdf6e5711b0013ba302f72fb5ff7eb63e90a"
 B50_FIXTURE = "tinybrain-joint-whole-v6-q6d-b50"
 B50_ROM = "e1fb9be512d4ec9d35947cf0bd3f020e7e543b4bdf8a0f498867b9dbff138cd0"
 
+B50_SERIAL_FIXTURE = B50_FIXTURE + "-serial-head"
+B50_SERIAL_ROM = "08de7a95aec68ddea8a36b51fd645ac60b740b614b3dd5e136bb19186078f9c0"
+
 
 FULL_HEAD_FIXTURE = FIRST_COLLECTION + "-head"
 FULL_HEAD_ROM = "e6e53c1caef1ec8d11485ae19a25b4f6ebc9b489d07c62a1bcbc9ef42de4d8d8"
@@ -986,7 +989,7 @@ def _check_transition(result, probe):
 
 
 def _first_collection(lines, physical, rom_zhash, *, transition=False, head_only=False,
-                      prompt=24, decision_cap=None, dense_keep=None):
+                      prompt=24, decision_cap=None, dense_keep=None, serial_head=False):
     lines, queue = _queue_witness(lines, 4, serial=True)
     if transition:
         lines, probe = _transition_records(lines)
@@ -1003,7 +1006,7 @@ def _first_collection(lines, physical, rom_zhash, *, transition=False, head_only
         raw, physical, rom_zhash, early_pi=False, offset=0x700, prompt=prompt,
         q6_down=True, dense_early=False, serial=not transition,
         transition=transition, head_only=head_only, decision_cap=decision_cap,
-        native_retained=dense_keep == 1), (0, 0), {})
+        native_retained=dense_keep == 1, serial_head=serial_head), (0, 0), {})
     if transition:
         _check_transition(result, probe)
         result["transition"] = probe
@@ -1137,6 +1140,11 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             raise ValueError("b50 native dense fixture and linked ROM disagree")
         return _first_collection(lines, physical, rom_zhash, head_only=True,
                                  prompt=22, decision_cap=11, dense_keep=keep)
+    if fixture == B50_SERIAL_FIXTURE or rom_zhash == B50_SERIAL_ROM:
+        if fixture != B50_SERIAL_FIXTURE or rom_zhash != B50_SERIAL_ROM:
+            raise ValueError("b50 serial head fixture and linked ROM disagree")
+        return _first_collection(lines, physical, rom_zhash, head_only=True,
+                                 prompt=22, decision_cap=11, serial_head=True)
     if fixture == B50_FIXTURE or rom_zhash == B50_ROM:
         if fixture != B50_FIXTURE or rom_zhash != B50_ROM:
             raise ValueError("b50 fixture and linked ROM disagree")
