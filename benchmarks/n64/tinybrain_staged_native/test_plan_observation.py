@@ -286,6 +286,15 @@ class Observation(unittest.TestCase):
             if states == 16:
                 wire = wire.replace("sd=896,early=768,", "sd=896,early=832,")
             rows = []
+            if name in observe.Q6D_T4:
+                mode = observe.Q6D_T4[name][1]
+                if mode & 1:
+                    wire = wire.replace("sd=692,early=581,", "sd=692,early=641,")
+                early = 2147483647 if mode & 1 else 2012706687
+                for l in range(12):
+                    qo = 12 if l == 11 else 276
+                    rows.append(f"TBDS,T4,mode={mode},l={l},joined=4294967295,used=4294967295,"
+                                f"released=4294967295,early={early},q={qo},k=92,v=92,o={qo}")
             slot = 0
             for layer, (gate, down, n) in enumerate(observe._T5_BANDS):
                 for expert in range((3,3,3,3,2,2,3,2,2,3,3,3)[layer]):
@@ -300,6 +309,15 @@ class Observation(unittest.TestCase):
                                 "\nTBDS,QUEUE,active=4,mask=15,peak=4\nTBDS,SESSION_EDGE,", 1)
             result = observe.validate(wire, fixture=name, rom_zhash=pin)
             self.assertEqual(len(result["t5"]), 64)
+            if name in observe.Q6D_T4:
+                self.assertEqual(len(result["t4"]), 12)
+                for before, after in (("q=12,", "q=276,"), ("v=92,o=12", "v=4,o=12"),
+                                      ("joined=4294967295", "joined=2147483647"),
+                                      (f"early={early},", f"early={early ^ 128},"),
+                                      (f"mode={mode},", f"mode={mode ^ 2},"),
+                                      ("sd=692,early=", "sd=692,early=9")):
+                    with self.assertRaises(ValueError):
+                        observe.validate(wire.replace(before, after, 1), fixture=name, rom_zhash=pin)
             for bad in (wire.replace(rows[0]+"\n", ""), wire.replace(rows[1], rows[0]),
                         wire.replace("lba=16194808", "lba=16194809"),
                         wire.replace("use=4,release=8", "use=9,release=8"),

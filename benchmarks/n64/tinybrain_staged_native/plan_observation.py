@@ -326,7 +326,32 @@ def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
     )
 
 
+Q6D_T4 = {
+    "tinybrain-joint-whole-v6-q6dt4-base": ("180f9664a56a82d0e24dba9fdb3224c3fcafe9d4832eda07889bd344553d007a", 0),
+    "tinybrain-joint-whole-v6-q6dt4-attn": ("4d7d0689553673b850c6cd7c368efc30eb2094be6bdbad98fbe47f8184c8a80a", 1),
+    "tinybrain-joint-whole-v6-q6dt4-expert": ("31c15116a78444d5ee80f725e2f6aa55f035e14b8327342ab79195083164f17d", 2),
+    "tinybrain-joint-whole-v6-q6dt4-both": ("7ab49af2a0c98585c286287870af265aefde63e8abbd3e65ab515c3c5a5c3355", 3),
+}
+
+
+def _t4_witness(rows, mode):
+    # A set bit j witnesses submit(j+1) after join(j), before payload use(j).
+    # The ordinary schedule cuts after Q7, Q11, K3, V3 and O7.
+    mask = 0x7fffffff
+    if not mode & 1:
+        mask ^= sum(1 << j for j in (7, 11, 15, 19, 27))
+    if len(rows) != 12:
+        raise ValueError("T4 requires all twelve predicting-tile layers")
+    for layer, r in enumerate(rows):
+        qo = 12 * (1 if layer == 11 else 23)
+        if r != dict(mode=mode, l=layer, joined=0xffffffff, used=0xffffffff,
+                     released=0xffffffff, early=mask, q=qo, k=92, v=92, o=qo):
+            raise ValueError("T4 layer, schedule or projection coverage mismatch")
+    return rows
+
+
 Q6D_T5 = {
+    **{name: (pin, 16 if mode & 2 else 8) for name, (pin, mode) in Q6D_T4.items()},
     "tinybrain-joint-whole-v6-q6dt5x8": ("2f5104375456db7bb72d0f95023398fa4221dc1011e19f0356c194dacbcd9b1b", 8),
     "tinybrain-joint-whole-v6-q6dt5x16": ("6715a88b830cb4fe2e7e4dddbe82f4a7e72f7342fc17526e3e0d726b3ffb5f9f", 16),
 }
@@ -370,7 +395,7 @@ Q6D_FULL_QUEUE = {
 }
 
 
-def _queue_witness(lines, active, t5=None):
+def _queue_witness(lines, active, t5=None, t4=None):
     rows = lines.splitlines() if isinstance(lines, str) else lines
     lines = [s.strip() for s in rows if s.startswith("TB") and s[4:5] == ","]
     i = next((i for i, s in enumerate(lines) if s.startswith("TBDS,SESSION_EDGE,")), -1)
@@ -380,6 +405,12 @@ def _queue_witness(lines, active, t5=None):
             start -= 1
         t5.extend(_parse(row, "T5", "states slot l e band lba n join post use release")
                   for row in lines[start:i-1])
+        if t4 is not None:
+            edge = start
+            while start and lines[start-1].startswith("TBDS,T4,"):
+                start -= 1
+            t4.extend(_parse(row, "T4", "mode l joined used released early q k v o")
+                      for row in lines[start:edge])
         del lines[start:i-1]
         i = start+1
     if i < 2 or not lines[i-2].startswith("TBDS,RPI,"):
@@ -424,11 +455,12 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         return decode_dense_backing(lines, physical=physical, rom_zhash=rom_zhash)
     attention_handoffs = ()
     queue = None
+    t4 = [] if fixture in Q6D_T4 else None
     t5 = [] if fixture in Q6D_T5 else None
     if fixture in Q6D_FULL_QUEUE or any(pin == rom_zhash for pin, _ in Q6D_FULL_QUEUE.values()):
         if fixture not in Q6D_FULL_QUEUE or Q6D_FULL_QUEUE[fixture][0] != rom_zhash:
             raise ValueError("whole expert queue and linked ROM disagree")
-        lines, queue = _queue_witness(lines, Q6D_FULL_QUEUE[fixture][1], t5)
+        lines, queue = _queue_witness(lines, Q6D_FULL_QUEUE[fixture][1], t5, t4)
         early_pi, offset = True, 0x700
     elif fixture == SDWAIT_FIXTURE or rom_zhash == SDWAIT_ROM:
         if fixture != SDWAIT_FIXTURE or rom_zhash != SDWAIT_ROM:
@@ -484,6 +516,7 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     # schedule and verify the streaming decoder against generic reconcile().
     prompt = 25 if fixture in TOKEN_VO_B10_FIXTURES else 23
 
+    dense_early = 641 if t4 is not None and Q6D_T4[fixture][1] & 1 else 581
     expert_early = 26 if t5 is not None and Q6D_T5[fixture][1] == 16 else 24
 
     def decode(rows):
@@ -491,9 +524,11 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
             raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
             attention_handoffs=attention_handoffs, prompt=prompt,
             q6_down=fixture == Q6D_FIXTURE or fixture in Q6D_FULL_QUEUE or fixture in Q6D_SHIFT),
-                     (692, 581), dict.fromkeys(range(12), (28, expert_early)))
+                     (692, dense_early), dict.fromkeys(range(12), (28, expert_early)))
 
     result = _sd_exposure(lines, decode) if fixture == SDWAIT_FIXTURE else decode(lines)
+    if t4 is not None:
+        result["t4"] = _t4_witness(t4, Q6D_T4[fixture][1])
     if t5 is not None:
         result["t5"] = _t5_witness(t5, Q6D_T5[fixture][1], result)
     if queue is not None:
