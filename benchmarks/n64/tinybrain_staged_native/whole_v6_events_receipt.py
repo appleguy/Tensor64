@@ -17,6 +17,12 @@ except ModuleNotFoundError:
 EVENT_FIXTURE = "tinybrain-joint-whole-v6-events-wide"
 EVENT_ROM = "fe76a4f1fda62d92f74e544ba8ea1f36f5babed7a19fcc574b62609d24ce1c7f"
 CAP = 131072
+IMAGE_PROFILES = {
+    EVENT_FIXTURE: (EVENT_ROM, CAP),
+    "tinybrain-joint-whole-v6-events": (
+        "8594c2961a9dfb0d36a2b7756ba6ebf4dcc49bbd7d67a63232e8ebedff99a279", 114688
+    ),
+}
 KINDS = ("", "operator", "demand", "post", "pending", "ready", "pi_launch",
          "pi_poll", "pi_idle", "restore", "use", "last_use", "cart", "group",
          "commit", "sd_poll", "sp_launch", "dma_launch", "dma_poll", "sp_gate",
@@ -24,7 +30,7 @@ KINDS = ("", "operator", "demand", "post", "pending", "ready", "pi_launch",
 SPANS = {7, 15, 18, 19, 20, 21, 22}
 
 
-def iter_events(lines):
+def iter_events(lines, *, capacity=CAP):
     """Decode wire order. Sort on (tick,index) for a timeline. Values are unsigned."""
     index = 0
     if isinstance(lines, str):
@@ -37,16 +43,16 @@ def iter_events(lines):
             raise ValueError("invalid or discontinuous event block")
         for tick, value, code in iter_unpack(">III", b64decode(match[2], validate=True)):
             kind = (code >> 8) & 255
-            if index >= CAP or not 0 < kind < len(KINDS):
+            if index >= capacity or not 0 < kind < len(KINDS):
                 raise ValueError("invalid event kind or capacity")
             yield dict(index=index, tick=tick, job=code >> 16, kind=kind, arg=code & 255, value=value)
             index += 1
 
 
-def check(rows, meta, phase):
+def check(rows, meta, phase, *, capacity=CAP):
     ticks = phase["ticks"]
     if (meta["i"] != 2 or meta["hz"] != 46875000 or meta["drop"] or
-            not 0 < meta["rows"] <= CAP or meta["ticks"] != ticks or
+            not 0 < meta["rows"] <= capacity or meta["ticks"] != ticks or
             not 0 < ticks < 2**32 or meta["base"] >= 2**32 or
             meta["wrap"] != (meta["base"] + ticks) >> 32):
         raise ValueError("incomplete or inconsistent Count timeline")
@@ -106,8 +112,10 @@ def check(rows, meta, phase):
 
 
 def validate(lines, *, physical=True, rom_zhash, fixture=EVENT_FIXTURE):
-    if fixture != EVENT_FIXTURE or rom_zhash != EVENT_ROM:
+    profile = IMAGE_PROFILES.get(fixture)
+    if profile is None or rom_zhash != profile[0]:
         raise ValueError("wrong V6 events fixture or image")
+    _, capacity = profile
     if isinstance(lines, str):
         lines = lines.splitlines()
     lines = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -122,7 +130,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=EVENT_FIXTURE):
                    (692,581), dict.fromkeys(range(12),(28,24)))
     if len(result["phases"]) < 3:
         raise ValueError("no warm decision")
-    result["events"] = check(iter_events(lines[start:end]), meta, result["phases"][2])
+    result["events"] = check(iter_events(lines[start:end], capacity=capacity), meta,
+                             result["phases"][2], capacity=capacity)
     return result
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1
