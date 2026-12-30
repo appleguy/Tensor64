@@ -15,16 +15,21 @@ def _write(path, obj):
     return path
 
 
-def resize_program(description, previous, strip, variant):
+def resize_program(description, previous, strip, variant, *, q6_down=None):
     """Rebuild the page stream without reusing kernel timing or backing addresses."""
     import joint_imem_v8 as imem
+    from linked_pages_v8 import q6_down_choice
+    prior_down = q6_down_choice(previous)
+    q6_down = prior_down if q6_down is None else q6_down
     pages = imem.images(strip, variant)
     program = imem.replay(imem.deployed_epochs(description), previous["q4s_mask"],
-                          strip=strip, q4s=variant)
+                          strip=strip, q4s=variant, q6_down=q6_down)
     if program["drains"] != previous["drains"]:
         raise ValueError("changed drain order")
     for before, visit in zip(previous["visits"], program["visits"], strict=True):
-        if any(before[k] != v for k,v in visit.items() if k != "ticks"):
+        changed_down = visit["role"] == "down_q6" and q6_down != prior_down
+        ignored = {"id", "ticks"} if changed_down else {"ticks"}
+        if any(before[k] != v for k,v in visit.items() if k not in ignored):
             raise ValueError("changed program sequence")
         page = visit["id"]
         visit.update(impl=page, pc=pages[page][1])
@@ -32,6 +37,8 @@ def resize_program(description, previous, strip, variant):
         program.update(strip_backing=strip)
     if strip == "scheduled":
         program.update(strip_zhash=imem.STRIP_ZHASH)
+    if q6_down == "scheduled":
+        program["q6_down_backing"] = q6_down
     program.update(epochs=previous["epochs"], q4s_backing=variant,
                    q4s_zhash=imem.Q4S_ARTIFACTS[variant][1])
     return program
@@ -52,9 +59,10 @@ def rebind(source, description, link, out, *, head_strip=None, q4s=None):
     if variant != previous.q4s_backing:
         program = resize_program(description, program, strip, variant)
     elif strip != previous.strip_backing:
+        from linked_pages_v8 import q6_down_choice
         # The retired image's visit costs and linked addresses are stale.
         fresh = imem.replay(imem.deployed_epochs(description), program["q4s_mask"],
-                            strip=strip, q4s=variant)
+                            strip=strip, q4s=variant, q6_down=q6_down_choice(program))
         for visit in fresh["visits"]:
             page = visit["id"]
             visit.update(impl=page, pc=imem.images(strip, variant)[page][1])

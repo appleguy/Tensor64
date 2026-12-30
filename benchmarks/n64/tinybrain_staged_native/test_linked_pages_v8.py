@@ -39,6 +39,27 @@ class LinkedPages(unittest.TestCase):
         self.assertEqual(visits[-1]["op"], "scan")
         self.assertFalse(visits[-1]["load"])
 
+    def test_q6_down_reuses_only_scheduled_low_page(self):
+        epochs = tuple(decode_epochs())
+        control = replay(epochs, 63, strip="scheduled", q4s="qw")
+        trial = replay(epochs, 63, strip="scheduled", q4s="qw", q6_down="scheduled")
+        self.assertEqual(trial["drains"], control["drains"])
+        self.assertEqual(trial["pages"], control["pages"])
+        affected = []
+        for before, after in zip(control["visits"], trial["visits"], strict=True):
+            if before["role"] != "down_q6":
+                self.assertEqual(before, after)
+                continue
+            affected.append(after)
+            self.assertEqual(before["id"], "q6")
+            self.assertEqual(after["id"], "strip")
+            self.assertEqual(before["load"], after["load"])
+            self.assertEqual(before["constants"], after["constants"])
+        self.assertEqual(len(affected), 288)
+        self.assertEqual(sum(row["load"] for row in affected), 24)
+        with self.assertRaisesRegex(ValueError, "scheduled strip"):
+            replay(epochs, 63, q6_down="scheduled")
+
     def test_ares_join_and_order(self):
         doc = replay([[("q",2)]], 1)
         symbols = dict(tb_pk_q4s_start=(0x80001000,0), tb_pk_q4s_end=(0x80001340,0),

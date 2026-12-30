@@ -1,5 +1,6 @@
 """Host-only packed return and common scratch lease checks."""
 from dataclasses import replace
+from types import SimpleNamespace
 from unittest import TestCase
 
 from codesign.tick_e2e import token_cpsat, whole_token
@@ -30,6 +31,53 @@ class ReturnScratch(TestCase):
                 self.assertEqual(x["dma"][1], (0xf60, 0x20060, 32))
         with self.assertRaises(ValueError):
             self.output("strip", rows=64)
+
+    def test_q6_down_keeps_two_banks_through_last_fold(self):
+        abi = geometry(Binding((), None, strip_backing="scheduled"))
+        shape = dict(rows=64, tiles=16, valid=26880)
+        returns_ = returns(self.nm, "strip", 512, shape, abi, q6_down=True)
+        self.assertEqual(returns_["cache_spans"], ((0x20000, 0x20300), (0x204e0, 0x207e0)))
+        self.assertEqual(returns_["maintained"], (0x20000, 0x207e0))
+        self.assertEqual(returns_["dma"][8], (0xf40, 0x204e0, 32))
+        self.assertEqual(returns_["dma"][-1], (0xf60, 0x20780, 32))
+        self.assertEqual(returns_["dma_bytes"], 512)
+        self.assertEqual([fold["ready"] for fold in returns_["folds"]],
+                         ["slab0_join", "slab1_sig1", "slab1_join"])
+        self.assertEqual([fold["tiles"] for fold in returns_["folds"]], [(0, 8), (0, 4), (4, 8)])
+        with self.assertRaisesRegex(ValueError, "Q6D return geometry"):
+            returns(self.nm, "strip", 512, dict(shape, valid=27136), abi, q6_down=True)
+
+    def test_q6_down_payload_keeps_packet_input_and_both_raw_banks(self):
+        from whole_token_v6 import _payload
+
+        abi = geometry(Binding((), None, strip_backing="scheduled"))
+        packet = 0x50000
+        band = SimpleNamespace(role="down", layer=0, expert=3, valid_bytes=26880, pi_bytes=27136)
+        tx = SimpleNamespace(band=band, ram="down")
+        landing = SimpleNamespace(id=tx.ram, space="rdram", address=packet, size=band.pi_bytes,
+                                  range=(packet, packet + band.pi_bytes), band=band)
+        plan = SimpleNamespace(reservations=(landing,))
+        data = SimpleNamespace(
+            doc={"expert_layers": [{"group": "HALF"}]},
+            shapes={"down": dict(rows=64, cols=512, tiles=16, valid=26880, backing=27136, stride=1680,
+                                cpu_reads=[(i * 1680 + 1664, (i + 1) * 1680) for i in range(16)])},
+            nm=dict(self.nm, projection_input=(0x60000, 0x60000 + abi["INPUT_VECTOR_BYTES"]),
+                    q6_constants=(0x70000, 0x70020)),
+            back={"strip": 0x80000},
+        )
+        visit = dict(id="strip", role="down_q6", backing=0x80000, op="project", load=True, constants=32)
+        payload = _payload(data, plan, tx, (visit,), {"strip": dict(address=0, size=1720)}, abi, q6_down=True)
+        row, = payload["visits"]
+        self.assertEqual(row["code"], (0x80000, 0x1000, 1720))
+        self.assertEqual(payload["rsp_launches"], 2)
+        self.assertIsNone(payload["kernel_wall_ticks"])
+        self.assertEqual(payload["fixed_input"][0], (0, "down", 3))
+        self.assertEqual(payload["fixed_scratch"], (0x20000, 0x207e0))
+        self.assertEqual(sum(length for _, length in row["weight_tiles"])
+                         + row["return_destination"]["dma_bytes"]
+                         + row["activation_source"]["dma_bytes"], 27712)
+        with self.assertRaisesRegex(ValueError, "Q6 down selection"):
+            _payload(data, plan, tx, (visit,), {"strip": dict(address=0, size=1720)}, abi)
 
     def test_grouped_dma_and_scalar_reuse(self):
         for width, sizes in ((768, (128,) + (192,)*7 + (64,)),

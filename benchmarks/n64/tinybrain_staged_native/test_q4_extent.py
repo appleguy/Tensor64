@@ -88,6 +88,20 @@ class Extent(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "different Q4S extent"):
                 producer._q4s_plan(source, {"q4s_backing":"qw"}, root)
 
+    def test_q6_down_scout_rejects_stock_and_wrong_role(self):
+        descfile = imem.HERE/"development/v6/description_v8.json"
+        desc = producer.read(descfile)
+        program = dict(q6_down_backing="scheduled", strip_backing="scheduled",
+                       strip_zhash=pages.STRIP_ZHASH)
+        self.assertEqual(pages.q6_down_choice(program, desc), "scheduled")
+        with self.assertRaisesRegex(ValueError, "unknown Q6"):
+            pages.q6_down_choice(dict(program, q6_down_backing="qw"), desc)
+        with self.assertRaisesRegex(ValueError, "scheduled strip"):
+            pages.q6_down_choice(dict(program, strip_backing="stock", strip_zhash=None), desc)
+        desc["expert_layers"][0]["roles"]["down"]["lookup_role"] = 6
+        with self.assertRaisesRegex(ValueError, "role 7"):
+            pages.q6_down_choice(program, desc)
+
     def test_no_implicit_consumer_or_digest_change(self):
         with self.assertRaisesRegex(ValueError, "hash"):
             pages.q4s_choice({"q4s_backing":"qw"})

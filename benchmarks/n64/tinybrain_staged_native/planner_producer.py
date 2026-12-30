@@ -261,6 +261,8 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     files["session-plan"] = session.select_receive(files["session-plan"],doc,out,opts.get("sd_profile"))
     files["imem-plan"],program_mask,q4s = _q4s_plan(files["imem-plan"],opts,out)
     program = imem.load(files["imem-plan"],doc)
+    program_doc = read(files["imem-plan"])
+    q6_down = pages.q6_down_choice(program_doc.get("program", program_doc), doc)
     if (program.q4s_backing,program.q4s_zhash)!=(q4s["q4s_backing"],q4s["q4s_zhash"]):
         raise ValueError("reader did not bind the selected Q4S image")
     symbols = imem.verify_symbols(link.read_text(), program.strip_backing, program.q4s_backing)
@@ -374,6 +376,9 @@ def produce(*, inputs, link, timed, lane, score, out, options):
     details.update(q4s, q4s_price_basis="q",
                    sd_profile=read(files["session-plan"])["selected"].get("sd_receive","ordinary"),
                    sd_price_basis="ordinary")
+    if q6_down == "scheduled":
+        details.update(q6_down_backing=q6_down, q6_down_kernel_ticks=None,
+                       q6_down_price_basis="stock Q6 scheduling proxy")
     return {k:v.resolve() for k,v in files.items()},details
 
 

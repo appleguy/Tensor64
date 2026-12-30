@@ -198,12 +198,15 @@ def _activation(nm, band, page, width, abi, spans):
                 writeback_at="prepare" if page == "q8" else "project"), (group, lo, lo + stride)
 
 
-def _payload(t, plan, tx, visits, catalog, abi):
+def _payload(t, plan, tx, visits, catalog, abi, *, q6_down=False):
     """Addresses are CPU KSEG0, SP offsets include the IMEM bit."""
     b = tx.band
     role = b.role
     if role == "down":
         role = "down_q4" if t.doc["expert_layers"][b.layer]["group"] == "Q4" else "down_q6"
+    q6_down = q6_down and role == "down_q6"
+    if q6_down and b.valid_bytes != 26880:
+        raise ValueError("Q6D payload has the wrong valid byte count")
     landing, = (r for r in plan.reservations if r.id == tx.ram)
     shape, = (x for x in t.shapes.values()
               if (x["valid"], x["backing"]) == (b.valid_bytes, b.pi_bytes))
@@ -211,11 +214,13 @@ def _payload(t, plan, tx, visits, catalog, abi):
     scratch = None
     for v in visits:
         k = v["id"]
+        if role == "down_q6" and k != ("strip" if q6_down else "q6"):
+            raise ValueError("code page does not match Q6 down selection")
         if v["role"] != role or t.back[k] != v["backing"]:
             raise ValueError("visit does not match linked packet")
         page = catalog[k]
         width = 832 if k == "head" else (512 if b.role == "down" else 768)
-        spans = pages.dmem(k, width)
+        spans = pages.dmem(k, width, q6_down=q6_down)
         code = (t.back[k], 4096 + page["address"], page["size"]) if v["load"] else None
         const = tiles = scales = None
         if v["constants"]:
@@ -226,7 +231,7 @@ def _payload(t, plan, tx, visits, catalog, abi):
             from return_scratch_v6 import returns
             if scratch is not None:
                 raise ValueError("multiple projects in one packed use")
-            destination = returns(t.nm, k, width, shape, abi)
+            destination = returns(t.nm, k, width, shape, abi, q6_down=q6_down)
             activation, fixed_input = _activation(t.nm, b, k, width, abi, spans)
             scratch = destination["maintained"]
             from packet_scales_v6 import packet_scales
@@ -236,8 +241,12 @@ def _payload(t, plan, tx, visits, catalog, abi):
                          return_destination=destination))
     if scratch is None:
         raise ValueError("missing packed project")
-    return dict(visits=tuple(rows), dma_ticks=None, timing="inclusive",
-                fixed_scratch=scratch, fixed_input=fixed_input)
+    payload = dict(visits=tuple(rows), dma_ticks=None, timing="inclusive",
+                   fixed_scratch=scratch, fixed_input=fixed_input)
+    if q6_down:
+        # One inclusive USE owns these slices through the final ordered fold.
+        payload.update(rsp_launches=2, kernel_wall_ticks=None)
+    return payload
 
 
 def packed_accesses(token):
@@ -290,7 +299,8 @@ def cut_coverage(token):
             continue
         # HALF keeps the whole outside-reader envelope. Repriced Q4 calls do not.
         if event.operation.startswith("drain.down.") and all(
-                prices[k].source.startswith("TBRF first decode aggregate operator") for k in owners):
+                prices[k].source.startswith("TBRF first decode aggregate operator")
+                and "rsp_launches" not in token.sp_dma.get(k, {}) for k in owners):
             included[key] = owners
         # _price_tail subtracts the final scan from the inclusive head population.
         elif event.operation in ("drain.head", "terminal") and event.source in scans:
@@ -569,6 +579,7 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
     if session["image"] != decision["image"] or session["selected"]["switch"] != "drained":
         raise ValueError("unknown controller transition")
     strip = pages.strip_choice(program)
+    q6_down = pages.q6_down_choice(program) == "scheduled"
     variant, digest = pages.q4s_choice(program)
     from joint_payload_v8 import geometry
     from joint_imem_v8 import Binding
@@ -583,6 +594,7 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
     binding = bundle.parent/document["binding"] if "binding" in document else config.parent/spec["binding"]
     inp = TokenInputs.deployed(timed, lane, offsets=None, binding=binding)
     t = Complete(timed, lane, Path(decision["linked"]), inputs=inp, strip=strip, q4s=variant)
+    pages.q6_down_choice(program, t.doc)
     if (t.doc["image"] != decision["image"] or t.route[0]["position"] != search["position"]
             or layout not in [x[1] for x in t.spec.layouts]):
         raise ValueError("wrong workload or unlinked layout")
@@ -706,7 +718,7 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
                     raise ValueError("incomplete visit stream")
                 use, = tx.consumers
                 key = f"{len(streams)-1}/{use}"
-                sp_dma[key] = _payload(t, selected, tx, calls, catalog, abi)
+                sp_dma[key] = _payload(t, selected, tx, calls, catalog, abi, q6_down=q6_down)
         # Keep horizon output handoffs distinct from packet RELEASE.
         pending = joint_horizon._carry(step, w, selected, pending, ())
         for f in step.after:

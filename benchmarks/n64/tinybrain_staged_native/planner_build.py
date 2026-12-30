@@ -337,7 +337,7 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
     required = {'placement', 'producer-evidence', 'model-description', 'whole-schedule', 'token-waves',
                 'mixed-issue-plan', 'precision-plan', 'imem-plan', 'session-plan'}
     if 'imem-plan' in paths:
-        from linked_pages_v8 import images, strip_choice, q4s_choice
+        from linked_pages_v8 import images, strip_choice, q4s_choice, q6_down_choice
         program = json.loads(paths['imem-plan'].read_text())
         program = program.get('program', program)
         strip = strip_choice(program)
@@ -348,6 +348,12 @@ def options(bundle, *, config=None, route_cpu=None, workload=None, binding=None,
                            q4s_kernel_ticks=None, status_scope='placement only')
             if 'rebound_from' in program or program.get("scope") == "scout only, kernel wall unpriced":
                 summary.update(placement_status=summary['status'], status='REUSED')
+        if ('q6_down_backing' in program and
+                q6_down_choice(program, json.loads(paths['model-description'].read_text())) == 'scheduled'):
+            summary.update(q6_down_backing='scheduled', q6_down_page=3,
+                           q6_down_upload_bytes=images(strip, variant)['strip'][0],
+                           q6_down_kernel_ticks=None,
+                           q6_down_price_basis='stock Q6 scheduling proxy')
         if strip == 'stock-padded':
             summary.update(strip_backing=strip, strip_upload_bytes=images(strip)['strip'][0],
                            strip_slot_bytes=images('scheduled')['strip'][0])

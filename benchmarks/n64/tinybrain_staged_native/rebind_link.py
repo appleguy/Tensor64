@@ -8,7 +8,7 @@ import joint_whole_schedule
 import planned_session
 
 
-def scout(bundle, out, q4s, *, comparison=None, objective="answer"):
+def scout(bundle, out, q4s=None, *, q6_down=False, comparison=None, objective="answer"):
     """Replay a different code image without inheriting upload costs or addresses."""
     from planner_build import options
     import joint_imem_v8 as imem
@@ -31,7 +31,9 @@ def scout(bundle, out, q4s, *, comparison=None, objective="answer"):
     old = imem.load(paths["imem-plan"], description)
     source = json.loads(paths["imem-plan"].read_text())
     previous = source.get("program", source)
-    program = planned_session.resize_program(description, previous, old.strip_backing, q4s)
+    variant = old.q4s_backing if q4s is None else q4s
+    program = planned_session.resize_program(description, previous, old.strip_backing, variant,
+                                             q6_down="scheduled" if q6_down else None)
     program.update(rebound_from=old.q4s_backing, scope="fixed placement, kernel wall unpriced")
     out.mkdir(parents=True)
     paths["imem-plan"] = out/"program.json"
@@ -137,16 +139,20 @@ if __name__ == "__main__":
     parser.add_argument("bundle",type=Path)
     parser.add_argument("link",type=Path,nargs="?")
     parser.add_argument("out",type=Path)
-    parser.add_argument("--scout-q4s", choices=("q","qi","qw","auto"))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--scout-q4s", choices=("q","qi","qw","auto"))
+    mode.add_argument("--scout-q6-down", action="store_true")
     parser.add_argument("--comparison",type=Path,help="matched image measurements for auto")
     parser.add_argument("--objective",choices=("answer","decode"),default="answer")
     args = parser.parse_args()
-    if (args.scout_q4s is None) == (args.link is None):
-        parser.error("provide a link or --scout-q4s")
+    scouting = args.scout_q4s is not None or args.scout_q6_down
+    if scouting == (args.link is not None):
+        parser.error("provide a link or select a scout")
     if (args.scout_q4s == "auto") != (args.comparison is not None):
         parser.error("--scout-q4s auto and --comparison must be supplied together")
     table = json.loads(args.comparison.read_text()) if args.comparison else None
-    print(scout(args.bundle,args.out,args.scout_q4s,comparison=table,objective=args.objective) if args.scout_q4s
+    print(scout(args.bundle,args.out,args.scout_q4s,q6_down=args.scout_q6_down,
+                comparison=table,objective=args.objective) if scouting
           else bind(args.bundle,args.link,args.out))
 
 # tensor64-lead · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79.1

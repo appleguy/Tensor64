@@ -101,7 +101,9 @@ def load(path, description):
         raise ValueError("IMEM epochs differ from deployed matrix and expert visit order")
     strip = strip_choice(doc)
     selected = images(strip, backing)
-    checked = replay(epochs, mask, strip=strip, q4s=backing)
+    from linked_pages_v8 import q6_down_choice
+    q6_down = q6_down_choice(doc, description)
+    checked = replay(epochs, mask, strip=strip, q4s=backing, q6_down=q6_down)
     for key in ("pages", "visits", "drains"):
         rows = doc[key]
         # Linked addresses or measured annotations are allowed alongside the
@@ -132,7 +134,8 @@ def load(path, description):
     for role in ROLES[:-1]:
         if role not in chosen:
             raise ValueError(f"IMEM plan lacks executable role {role}")
-        dmem(chosen[role], 512 if role.startswith("down_") else 768)
+        dmem(chosen[role], 512 if role.startswith("down_") else 768,
+             q6_down=role == "down_q6" and q6_down == "scheduled")
     dmem("strip",768)
     dmem("head",832)
     return Binding(tuple(chosen[r] for r in ROLES[:-1]), link, backing, digest, strip)

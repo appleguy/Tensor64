@@ -45,6 +45,24 @@ def strip_choice(program):
     return strip
 
 
+def q6_down_choice(program, description=None):
+    variant = program.get("q6_down_backing", "stock")
+    if variant not in ("stock", "scheduled"):
+        raise ValueError("unknown Q6 down backing")
+    if variant == "scheduled":
+        if strip_choice(program) != "scheduled":
+            raise ValueError("Q6D requires the scheduled strip backing")
+        if description is not None:
+            for layer in description["expert_layers"]:
+                if layer["group"] == "Q4":
+                    continue
+                role = layer["roles"]["down"]
+                layout = tuple(role[k] for k in ("lookup_role", "format", "rows", "cols", "valid_bytes"))
+                if layer["group"] != "HALF" or layout != (7, 2, 64, 512, 26880):
+                    raise ValueError("Q6D requires role 7 signed HALF 64x512 with 26880 valid bytes")
+    return variant
+
+
 Q4S_ARTIFACTS = {
     "q": (IMAGES["q4s"][3], "929282fec91d0be9bde4177e20d97d8c99c9eafdd797a388fc16afbc24151860"),
     "qi": ("tinybrain-q4-issue-20261229/obj/q4i.bin",
@@ -126,13 +144,14 @@ def layout(strip="stock", q4s="q"):
     return windows, pages
 
 
-def dmem(page, width):
+def dmem(page, width, *, q6_down=False):
     """Half-open byte ranges required by one invocation. Head width is capacity."""
     from joint_strip_v8 import footprint
     config = (0xfc0, 0xfd0)
     if page in ("q4", "q4s"):
         ranges = footprint("stock" if page == "q4" else "strip", width)["dmem"]
-    elif (page, width) in (("q6", 512), ("strip", 768)):
+    elif ((page, width) in (("q6", 512), ("strip", 768))
+          or (page, width) == ("strip", 512) and q6_down):
         ranges = dict(activation=(0, 0x120), weight=(0x240, 0x8c0),
                       raw=(0xf60, 0xf80), constants=(0xfa0, 0xfc0), config=config)
         if page == "strip":
@@ -152,7 +171,7 @@ def dmem(page, width):
     return ranges
 
 
-def _requests(epoch, mask):
+def _requests(epoch, mask, *, q6_down="stock"):
     """One request per projection, including every consumer of a shared band."""
     if epoch == (("head", 308),):
         for i in range(308):
@@ -170,6 +189,8 @@ def _requests(epoch, mask):
             raise ValueError("expected positive projection count")
         if role in Q4_ROLES:
             page = "q4s" if mask & (1 << Q4_ROLES.index(role)) else "q4"
+        elif role == "down_q6" and q6_down == "scheduled":
+            page = "strip"
         elif role in FIXED:
             page = FIXED[role]
         else:
@@ -178,7 +199,7 @@ def _requests(epoch, mask):
             yield role, (page,)
 
 
-def replay(epochs, q4s_mask, *, strip="stock", q4s="q"):
+def replay(epochs, q4s_mask, *, strip="stock", q4s="q", q6_down="stock"):
     """Return joint_homes catalog and visit order for a fixed role selection.
 
     Epochs are ordered sequences of (role, project calls). Each ends in a
@@ -190,11 +211,13 @@ def replay(epochs, q4s_mask, *, strip="stock", q4s="q"):
         raise ValueError("expected a six-bit Q4 strip role mask")
     if q4s == "qw" and q4s_mask != (1 << len(Q4_ROLES)) - 1:
         raise ValueError("Q4W requires all Q4 strip roles")
+    if q6_down not in ("stock", "scheduled") or (q6_down == "scheduled" and strip != "scheduled"):
+        raise ValueError("Q6D requires the scheduled strip backing")
     windows, pages = layout(strip, q4s)
     visits, drains = [], []
     offset = 0
     for index, epoch in enumerate(epochs):
-        rows = list(_requests(tuple(epoch), q4s_mask))
+        rows = list(_requests(tuple(epoch), q4s_mask, q6_down=q6_down))
         program = choose_program("v8", windows, pages, (((seq, None),) for _, seq in rows))
         for event in page_actions(program):
             i, name = event["request"], event["id"]
