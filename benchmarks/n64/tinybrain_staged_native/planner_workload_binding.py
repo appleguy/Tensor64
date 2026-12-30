@@ -41,7 +41,13 @@ def capture(run):
 
 
 def aggregate(doc, fixed, sequential):
-    """Read only counters from the first warm phase of each b10 capture."""
+    """Pair the first warm observations and export only their counters.
+
+    The receipts lack a full prompt fingerprint. Matching the first two
+    outputs checks continuity, while prompt identity relies on the named
+    capture producers and the tracked source checked by calibrate().
+    """
+    pair = None
     for arm, tag in ((fixed, "TBJK"), (sequential, "TBF0")):
         terminal = (f"{tag},END,prompt={len(B10.prompt)},steps={B10.cap},"
                     "stop=1,bad=0,drain=1,release=1")
@@ -49,6 +55,14 @@ def aggregate(doc, fixed, sequential):
                 or arm["packed"]["lba"] != doc["image_lba"] or arm["phases"][2]["i"] != 2
                 or arm["media"]["lba"] != fixed["media"]["lba"]):
             raise ValueError("expected matched b10 service captures")
+        ids = arm.get("ids", {})
+        observed = ids.get("prefill"), ids.get("t1")
+        phase = arm["phases"][2]
+        if (any(type(token) is not int or token < 0 for token in observed)
+                or observed != (phase.get("input"), phase.get("output"))
+                or (pair is not None and observed != pair)):
+            raise ValueError("b10 prefill and first warm decision disagree")
+        pair = observed
     p, h = (arm["phases"][2] for arm in (fixed, sequential))
     op = p["operators"]
     operators = {}

@@ -91,21 +91,36 @@ class WorkloadBinding(TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 wb.catalog(self.doc, counts)
 
-    def test_rank_and_output_fields_are_inert(self):
-        # The calibration reader needs only the first warm counters, no trajectory.
+    def service_pair(self):
         def arm(tag, phase):
             return dict(terminal=f"{tag},END,prompt=25,steps=11,stop=1,bad=0,drain=1,release=1",
                         physical=True, hz=46875000, packed=dict(lba=self.doc["image_lba"]),
-                        media=dict(lba=1), phases=[None, None, dict(phase, i=2)])
+                        media=dict(lba=1), ids=dict(prefill=1, t1=99),
+                        phases=[None, None, dict(phase, i=2, input=1, output=99)])
         op = dict(wall=8, reader=6, sd=1, pi=1, reads=1, sectors=2)
         fixed = arm("TBJK", dict(self.services["transfer"], resident_expert=dict(self.services["expert"]),
                                 operators=dict(self.services["native"], gate=op, down=op, activation=op),
                                 rail=dict(join=3), calls=7))
-        head = arm("TBF0", self.services["head"])
+        return fixed, arm("TBF0", self.services["head"])
+
+    def test_reject_mismatched_warm_observations(self):
+        for key, field in (("prefill", "input"), ("t1", "output")):
+            fixed, head = self.service_pair()
+            head["phases"][2][field] += 1
+            with self.subTest(internal=field), self.assertRaisesRegex(ValueError, "first warm"):
+                wb.aggregate(self.doc, fixed, head)
+            head["ids"][key] += 1
+            with self.subTest(cross_arm=key), self.assertRaisesRegex(ValueError, "first warm"):
+                wb.aggregate(self.doc, fixed, head)
+
+    def test_matched_ids_and_rank_fields_do_not_set_prices(self):
+        fixed, head = self.service_pair()
         expected = wb.aggregate(self.doc, fixed, head)
         fixed["phases"][2]["resident_expert"].update(pin=[7], used=[1], hit=[1])
-        fixed["phases"][2].update(input=1, output=99, ranks=[5])
-        head["phases"][2].update(input=2, output=44)
+        fixed["phases"][2].update(ranks=[5])
+        for arm in (fixed, head):
+            arm["ids"].update(prefill=2, t1=44)
+            arm["phases"][2].update(input=2, output=44)
         self.assertEqual(wb.aggregate(self.doc, fixed, head), expected)
         with self.assertRaises(ValueError):
             wb.aggregate(self.doc, fixed, dict(head, physical=False))
