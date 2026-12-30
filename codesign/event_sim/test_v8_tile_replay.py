@@ -35,6 +35,26 @@ class TileExposure(unittest.TestCase):
                                   {"attention_runs": [], "chunks": []}, 1,
                                   dict.fromkeys(geometry, 10))
         self.assertEqual([(row["calls"], row["exposed"]) for row in rows], [(6, 60), (2, 20)])
+        single = attention_exposure((3,), {"layers": 2, "attention": [geometry, geometry]},
+                                    {"attention_runs": [], "chunks": []}, 1,
+                                    dict.fromkeys(geometry, 10))
+        self.assertEqual([(row["calls"], row["exposed"]) for row in single], [(8, 80)])
+        with self.assertRaisesRegex(ValueError, "one whole prompt"):
+            attention_exposure((1, 1, 1), {}, {}, 1, {})
+
+    def test_mixed_slots_keep_down_sd_for_prefix_hit_and_fill(self):
+        geometry = {"layer": 0, "packets": [{"role": "gate"}, {"role": "down"}],
+                    "roles": {"gate": {"padded_bytes": 10}, "down": {"padded_bytes": 20}}}
+        rates = dict(sd_ticks_per_byte=1, sd_submit_ticks=1,
+                     pi_ticks_per_byte=1, pi_control_ticks=1)
+        batches = [(0, 0, 0, 1, "prefix_hit"), (0, 0, 1, 1, "prefix_fill"),
+                   (0, 0, 2, 1, "hit")]
+        replay = expert_exposure(batches, {"expert_layers": [geometry]},
+                                 {"experts": [{"layer": 0, "chunks": []}]},
+                                 rates, {"gate": 100, "down": 7})
+        traffic = {r["residence"]: (r.get("sd_bytes", 0), r["pi_bytes"]) for r in replay}
+        self.assertEqual(traffic, {"bypass": (40, 40), "fill": (10, 10), "hit": (0, 40)})
+        self.assertEqual(replay[0]["sd_exposed_ticks"], 40)
 
     def test_observed_reversal_keeps_serial_baseline(self):
         def capture(ticks, singleton, rolling):

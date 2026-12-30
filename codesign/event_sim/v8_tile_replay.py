@@ -169,6 +169,8 @@ def measured_batches(result):
                 continue
             kinds = [kind for kind in ("hit", "fill", "bypass") if wave[kind] & 1 << expert]
             kind, = kinds
+            if kind != "bypass" and wave.get("prefix", 0) & 1 << expert:
+                kind = "prefix_" + kind
             yield wave["tile"], wave["layer"], expert, fanout, kind
 
 
@@ -177,7 +179,7 @@ def rolling_population(batches, model, phase):
     layers = {row["layer"]: row for row in model["expert_layers"]}
     counts = Counter(batches=0, packets=0, bytes=0, ahead=0, pi_early=0)
     for _, layer, _, _, kind in batches:
-        if kind != "bypass":
+        if kind not in ("bypass", "prefix_hit", "prefix_fill"):
             continue
         geometry = layers[layer]
         roles = [packet["role"] for packet in geometry["packets"]]
@@ -185,10 +187,14 @@ def rolling_population(batches, model, phase):
         if not cut or any(role not in ("gate", "up") for role in roles[:cut]) or any(
                 role != "down" for role in roles[cut:]):
             raise ValueError("invalid rolling activation cut")
-        # SD can post across activation. The first PI on either side of the
-        # cut is a cold landing and neither earns an early PI issue.
+        # Full bypass can post across activation and has two cold PIs.
+        # A prefix slot rolls only the down suffix, with one cold PI.
+        cold_pi = 2
+        if kind != "bypass":
+            roles = roles[cut:]
+            cold_pi = 1
         counts.update(batches=1, packets=len(roles), ahead=len(roles) - 1,
-                      pi_early=len(roles) - 2,
+                      pi_early=len(roles) - cold_pi,
                       bytes=sum(geometry["roles"][role]["padded_bytes"] for role in roles))
     queue = phase["ring"]
     if (any(queue[edge] != counts["packets"] for edge in ("posted", "ready", "pi", "use", "release"))
@@ -215,29 +221,38 @@ def expert_exposure(batches, model, schedule, prices, use_ticks):
     sd_rate = prices["sd_ticks_per_byte"]
     pi_rate = prices["pi_ticks_per_byte"]
     for tile, layer, _, fanout, kind in batches:
-        if kind not in ("fill", "bypass", "hit"):
+        if kind not in ("fill", "bypass", "hit", "prefix_hit", "prefix_fill"):
             raise ValueError("unknown expert residency")
         geometry = layers[layer]
         previous_use = 0
-        cost = totals[tile, kind]
+        previous_role = None
         for ordinal, packet in enumerate(geometry["packets"]):
             role = packet["role"]
+            prefix = kind.startswith("prefix_")
+            residence = ("bypass" if role == "down" else kind.removeprefix("prefix_")) if prefix else kind
+            cost = totals[tile, residence]
             size = geometry["roles"][role]["padded_bytes"]
             ticks = use_ticks["down" if role == "down" else "gate"] * fanout
             cost.update(pi_bytes=size, pi_calls=1, use_ticks=ticks,
                         pi_ticks=round(size * pi_rate) + round(prices["pi_control_ticks"]))
-            if kind != "hit":
+            if residence != "hit":
                 sd = round(size * sd_rate)
-                admitted = ordinal > 0 if kind == "bypass" else ordinal in early[layer]
+                if residence == "bypass":
+                    admitted = previous_role == "down" if prefix else ordinal > 0
+                else:
+                    admitted = ordinal in early[layer]
                 cost.update(sd_calls=1, sd_bytes=size, sd_service_ticks=sd,
                             sd_submit_ticks=round(prices["sd_submit_ticks"]), early=int(admitted),
                             sd_exposed_ticks=exposed_cold_sd(sd, previous_use, early=admitted))
             previous_use = ticks
+            previous_role = role
     return [dict(tile=tile, residence=kind, **row) for (tile, kind), row in sorted(totals.items())]
 
 
 def attention_exposure(tiles, model, schedule, sd_rate, use_ticks):
     """Replay cold attention cuts, preserving the last-layer KV-only fence."""
+    if len(tiles) not in (1, 2) or any(n <= 0 for n in tiles):
+        raise ValueError("attention exposure supports one whole prompt or one KV/predicting split")
     runs = {row["layer"]: row for row in schedule["attention_runs"]}
     chunks = defaultdict(list)
     for row in schedule["chunks"]:
@@ -251,7 +266,9 @@ def attention_exposure(tiles, model, schedule, sd_rate, use_ticks):
         for layer, roles in enumerate(model["attention"]):
             if tile and layer != last:
                 continue
-            wanted = ("q", "o") if tile else (("k", "v") if layer == last else ("q", "k", "v", "o"))
+            wanted = ("q", "k", "v", "o")
+            if layer == last and len(tiles) == 2:
+                wanted = ("q", "o") if tile else ("k", "v")
             run = runs.get(layer) if not tile else None
             work = [role for role in wanted for _ in range(roles[role]["bands"])]
             if run:
@@ -273,7 +290,8 @@ def attention_exposure(tiles, model, schedule, sd_rate, use_ticks):
                 service = round(size * sd_rate)
                 cold.update(calls=1, bytes=size, early=int(j in early), serial=service,
                             exposed=exposed_cold_sd(service, previous_use, early=j in early))
-                previous_use = use_ticks[role] * (1 if tile else n)
+                consumers = 1 if layer == last and role in ("q", "o") else n
+                previous_use = use_ticks[role] * consumers
         totals.append(dict(tile=tile, **cold))
     return totals
 
