@@ -113,6 +113,18 @@ def compile_credit(inp, layout, clocks, groups, depth, *, ring_issue="auto", ear
         groups[name].update(update)
 
 
+def price_credit_group(export, group, packets, *, retained=0, boundary=None,
+                       boundary_ticks=0, publish_ticks=0):
+    """Price an already checked export with independently provided services."""
+    from codesign.tick_e2e.prefix_timeline import action_timeline
+
+    if len(group["requests"]) != len(packets):
+        raise ValueError("credit prices do not cover every exported request")
+    return action_timeline(packets, group["actions"], pages=len(export["rolling_pages"]),
+                           landings=len(export["layout"]), retained=retained, boundary=boundary,
+                           boundary_ticks=boundary_ticks, publish_ticks=publish_ticks)
+
+
 def credit_patches(config, base, split, candidates):
     """Solve matched rolling action patches against two fixed expert placements."""
     from cart_pages_v6 import bank, bounds, extend_pages, score_pending

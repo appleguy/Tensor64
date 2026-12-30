@@ -18,10 +18,40 @@ class Retention(unittest.TestCase):
         # Gate finishes at 12. With one page, the second SD starts at 15.
         self.assertEqual(timeline(jobs,pages=1,landings=2)["elapsed"],25)
         two = timeline(jobs,pages=2,landings=2)
-        self.assertEqual(two,dict(elapsed=20,sd=10,pi=8,consumer=14,sd_wait_on_pi=0,posts=2))
+        self.assertEqual(two,dict(elapsed=20,sd=10,pi=8,consumer=14,sd_wait_on_pi=0,
+                                  pi_wait_on_use=6,posts=2))
         self.assertEqual(timeline(jobs,pages=2,landings=1)["elapsed"],22)
         with self.assertRaises(ValueError):
             timeline(jobs,pages=0,landings=2)
+
+    def test_ordered_suffix_reuses_credit_after_pi_join(self):
+        from .prefix_timeline import PacketTime, action_timeline
+
+        packets = [PacketTime(0, 2, 10), PacketTime(10, 3, 2), PacketTime(10, 3, 2)]
+        def stream(depth):
+            use = ("SD_READY", "PI_ISSUE", "PI_JOIN_RESTORE", "USE", "RELEASE")
+            first = [(1, op, 0, 0) for op in use]
+            second = [(2, op, depth-1, 1) for op in use]
+            post = (2, "SD_ISSUE", depth-1, 1)
+            start = [(1, "SD_ISSUE", 0, 0)]
+            return start + ([post] + first if depth == 2 else first[:3] + [post] + first[3:]) + second
+
+        narrow, wide = (action_timeline(packets, stream(depth), pages=depth, landings=2,
+                                       retained=1, boundary=1, publish_ticks=1)
+                       for depth in (1, 2))
+        self.assertEqual((narrow["posts"], wide["posts"]), (2, 2))
+        self.assertEqual((narrow["sd_service"], wide["sd_service"]), (20, 20))
+        self.assertEqual((narrow["last_post"], wide["last_post"]), (17, 2))
+        self.assertEqual((narrow["last_sd_ready"], wide["last_sd_ready"]), (27, 21))
+        self.assertEqual((narrow["sd_tail_wait"], wide["sd_tail_wait"]), (8, 2))
+        self.assertEqual(narrow["elapsed"] - wide["elapsed"], 6)
+        self.assertEqual((narrow["pi_wait"], narrow["resident_pi_wait"]), (8, 2))
+        resident = action_timeline(packets, (), pages=1, landings=2, retained=3, boundary=1)
+        self.assertEqual((resident["pi_wait"], resident["resident_pi_wait"]), (6, 6))
+        with self.assertRaisesRegex(ValueError, "geometry"):
+            action_timeline([PacketTime(10, -1, 2)], (), pages=1, landings=2)
+        with self.assertRaisesRegex(ValueError, "prime"):
+            action_timeline(packets, stream(1), pages=2, landings=2, retained=1, boundary=1)
 
     def test_compatible_only_and_stable_ties(self):
         shapes = ["A", "A", "B"]
