@@ -451,6 +451,8 @@ JOINT_WHOLE_V6_QI_FIXTURE = "tinybrain-joint-whole-v6-qi"
 JOINT_WHOLE_V6_SD_FIXTURE = "tinybrain-joint-whole-v6-sd"
 JOINT_WHOLE_V6_BOTH_FIXTURE = "tinybrain-joint-whole-v6-both"
 JOINT_WHOLE_V6_COST_FIXTURE = "tinybrain-joint-whole-v6-cost"
+JOINT_WHOLE_V6_TOKEN_COST_FIXTURES = ("tinybrain-joint-whole-v6-token-costctl",
+                                    "tinybrain-joint-whole-v6-token-costpartial")
 JOINT_WHOLE_V6_CONTROLLER_COST_FIXTURE = "tinybrain-joint-whole-v6-controller-cost"
 JOINT_WHOLE_V6_CONTROLLER_PAIR_FIXTURE = "tinybrain-joint-whole-v6-controller-pair"
 JOINT_WHOLE_V6_VO_B10_FIXTURE = "tinybrain-joint-whole-v6-token-vo-b10"
@@ -494,6 +496,7 @@ JOINT_STAGE_AUX_TAGS = (JOINT_MIXED_ISSUE_TAGS | JOINT_SESSION_TAGS
                         | dict.fromkeys((JOINT_WHOLE_V6_SPLIT_FIXTURE,
                                          JOINT_WHOLE_V6_REBOUND_FIXTURE,
                                          *JOINT_WHOLE_V6_OBSERVATION_FIXTURES,
+                                         *JOINT_WHOLE_V6_TOKEN_COST_FIXTURES,
                                          JOINT_WHOLE_V6_COST_FIXTURE,
                                          JOINT_WHOLE_V6_CONTROLLER_COST_FIXTURE,
                                          JOINT_WHOLE_V6_CONTROLLER_PAIR_FIXTURE), "TBDS"))
@@ -835,6 +838,11 @@ def verify(fixture, data, *, diagnose_splits=False, rejected_inventory=False, ph
         validate = _validator("tinybrain_sd_probe_log",
                               "tinybrain_staged_native/sd_probe_receipt.py")
         return validate(relevant, physical=physical)
+    if fixture in JOINT_WHOLE_V6_TOKEN_COST_FIXTURES:
+        validate = _validator("tinybrain_whole_v6_cost_log",
+                              "tinybrain_staged_native/whole_v6_cost_receipt.py",
+                              entry="validate_token_cost")
+        return validate(relevant, physical=physical, rom_zhash=rom_zhash, fixture=fixture)
     if fixture in (JOINT_WHOLE_V6_COST_FIXTURE, JOINT_WHOLE_V6_CONTROLLER_COST_FIXTURE,
                    JOINT_WHOLE_V6_CONTROLLER_PAIR_FIXTURE):
         paired = fixture == JOINT_WHOLE_V6_CONTROLLER_PAIR_FIXTURE

@@ -2,18 +2,28 @@
 import re
 
 try:
-    from tinybrain_plan_observation_log import BOTH_ROM, _parse, validate as validate_plan
+    from tinybrain_plan_observation_log import (
+        BOTH_ROM, PARTIAL_PLACEMENT, _parse, decode_dense_backing, validate as validate_plan,
+    )
 except ModuleNotFoundError:
     from pathlib import Path
     from runpy import run_path
 
     _plan = run_path(str(Path(__file__).with_name("plan_observation.py")))
     BOTH_ROM, _parse, validate_plan = (_plan[k] for k in ("BOTH_ROM", "_parse", "validate"))
+    PARTIAL_PLACEMENT = _plan["PARTIAL_PLACEMENT"]
+    decode_dense_backing = _plan["decode_dense_backing"]
 
 
 CONTROLLER_PAIR_ROM = "05e3e0ef590e46cef768960a8bc13c0bbd0735874fc683aa7a9a5df7e5e49af2"
 CONTROLLER_ROM = "59686a506880819409e0600d6b2eaa58bdfd9c5b0ffddc03fbb54120395d5e62"
 COST_ROM = "0be3c4a9aca80aafc62232d93ce556291a36e9001577d6e398d2aa4fe5b33f3e"
+TOKEN_COST_CONTROL_FIXTURE = "tinybrain-joint-whole-v6-token-costctl"
+TOKEN_COST_PARTIAL_FIXTURE = "tinybrain-joint-whole-v6-token-costpartial"
+TOKEN_COST_ROMS = {
+    TOKEN_COST_CONTROL_FIXTURE: "110256e3426ed69dc71e4aef19378fa3069bc893f8a875fb3ffe41ecf73d2ecc",
+    TOKEN_COST_PARTIAL_FIXTURE: "21298bbeefde1df07b45531df46a666107045ac9f8f21409543912ea60119368",
+}
 
 
 ROLES = ("q", "k", "o", "gate", "up", "down_q4", "v", "down_half",
@@ -261,6 +271,20 @@ def _sample_service(rows, phase_ticks):
     return dict(phase=2, epoch=epoch, calls=calls)
 
 
+def validate_token_cost(lines, *, physical=True, rom_zhash, fixture):
+    if not rom_zhash or TOKEN_COST_ROMS.get(fixture) != rom_zhash:
+        raise ValueError("TBDS token COST fixture and linked ROM disagree")
+
+    def decode_base(rows):
+        options = {}
+        if fixture == TOKEN_COST_PARTIAL_FIXTURE:
+            options = dict(placement_pin=PARTIAL_PLACEMENT, offset=0x480, early_pi=(26,) * 12,
+                           suffix_early=(11,) * 12, expert_prefix=dict.fromkeys(range(12), (16, 15)))
+        return decode_dense_backing(rows, physical=physical, rom_zhash=rom_zhash, **options)
+
+    return _validate_cost(lines, decode_base, rom_zhash=rom_zhash)
+
+
 def validate(lines, *, physical=True, rom_zhash, service_rom=None):
     if service_rom is not None and (
             rom_zhash != service_rom or re.fullmatch(r"[0-9a-f]{64}", service_rom) is None
@@ -270,6 +294,14 @@ def validate(lines, *, physical=True, rom_zhash, service_rom=None):
         return _with_controller(lines, physical, rom_zhash)
     if rom_zhash != COST_ROM and service_rom is None:
         raise ValueError("TBDS COST requires the checked instrumented ROM")
+
+    def decode_base(rows):
+        return validate_plan(rows, physical=physical, rom_zhash=BOTH_ROM)
+
+    return _validate_cost(lines, decode_base, rom_zhash=rom_zhash, service_rom=service_rom)
+
+
+def _validate_cost(lines, decode_base, *, rom_zhash, service_rom=None):
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TB") and s[4:5] == ","]
@@ -287,8 +319,7 @@ def validate(lines, *, physical=True, rom_zhash, service_rom=None):
     clock = _parse(rows[clock_index], "CLOCK", "n ticks")
     if clock["n"] != 256 or not 0 < clock["ticks"] < 2**32:
         raise ValueError("TBDS CLOCK invalid probe")
-    # The COST link uses the same transfer and lifecycle schema as BOTH.
-    result = validate_plan(rows[:begin] + rows[clock_index + 1:], physical=physical, rom_zhash=BOTH_ROM)
+    result = decode_base(rows[:begin] + rows[clock_index + 1:])
     phases = result["phases"][1:]
     if end - begin != len(phases) * len(ROLES):
         raise ValueError("TBDS COST incomplete phases")

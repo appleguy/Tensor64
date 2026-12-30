@@ -264,7 +264,7 @@ PARTIAL_PLACEMENT = "c0e77e3d36233e67f9c50ea04805ab34f3b381e4efcd5ce53ca6e3267d6
 
 
 def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
-                         early_pi=True, suffix_early=None, expert_prefix=None):
+                         early_pi=True, suffix_early=None, expert_prefix=None, offset=0x300):
     """Decode the shared strict split schedule used by the dense backing pair."""
     try:
         from tinybrain_joint_whole_v6_log import _split
@@ -274,7 +274,7 @@ def decode_dense_backing(lines, *, physical, rom_zhash, placement_pin=None,
         _split = run_path(str(Path(__file__).with_name("joint_whole_v6_receipt.py")))["_split"]
     return _join(
         lines, 17,
-        lambda raw: _split(raw, physical, rom_zhash, early_pi=early_pi, offset=0x300,
+        lambda raw: _split(raw, physical, rom_zhash, early_pi=early_pi, offset=offset,
                            attention_handoffs=TOKEN_VO_HANDOFFS,
                            placement_pin=placement_pin, suffix_early=suffix_early),
         (692, 641), dict.fromkeys(range(12), (28, 26)),
