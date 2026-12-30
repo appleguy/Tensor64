@@ -1,0 +1,215 @@
+"""T2 packed pretraining. Compare physical batch sizes at fixed optimizer exposure."""
+import argparse
+import gc
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+from types import ModuleType
+
+import numpy as np
+import torch
+from torch.nn import functional as F
+
+READER = "d5af87be88d2c4437fe55b70327e9740cf0b38af3497a3c86d0fdfe48ef00e78"
+SEED = 20261229
+WIDTH, ROWS = 512, 64
+TARGETS = WIDTH * ROWS
+SOURCES = ("fineweb", "dclm", "cosmopedia", "finephrase")
+EXTRA = ((0, 2), (1, 2), (0, 1), (1, 2), (2, 3))
+
+
+def source_rows(step):
+    # 112/128/64/16 rows per five optimizer steps.
+    extra = EXTRA[(step - 1) % 5]
+    return {name: count + (i in extra)
+            for i, (name, count) in enumerate(zip(SOURCES, (22, 25, 12, 3)))}
+
+
+def module(path, name, expected):
+    raw = path.read_bytes()
+    if subprocess.check_output(["zhash", "-"], input=raw).decode().split()[0] != expected:
+        raise ValueError(f"Source mismatch for {name}")
+    mod = sys.modules[name] = ModuleType(name)
+    exec(compile(raw, name + ".py", "exec"), mod.__dict__)
+    return mod
+
+
+def batch(stream, step):
+    stream.rows = source_rows(step)
+    return stream.batch(step)
+
+
+def pack(data, micro):
+    if data.shape[1] % micro:
+        raise ValueError("Unequal target counts in accumulation")
+    offsets, lengths = [], []
+    for pos in data[2].split(micro):
+        starts = np.flatnonzero(pos.numpy().reshape(-1) == 0)
+        if not len(starts) or starts[0]:
+            raise ValueError("Missing initial reset")
+        cu = np.append(starts, pos.numel()).astype(np.int32)
+        offsets.append(torch.from_numpy(cu))
+        lengths.append((len(cu), int(np.diff(cu).max())))
+    return data, torch.cat(offsets), lengths
+
+
+def transfer(packed, device):
+    data, offsets, lengths = packed
+    tokens = data.to(device=device, dtype=torch.long, non_blocking=True)
+    cu = offsets.to(device=device, non_blocking=True)
+    return [(x.reshape(1, -1), y.flatten(), pos.reshape(1, -1), bounds, size)
+            for (x, y, pos), bounds, (_, size) in zip(
+                tokens.chunk(len(lengths), 1), cu.split([n for n, _ in lengths]), lengths,
+                strict=True)]
+
+
+def optimizer(model, fused=True):
+    decay, exempt = [], []
+    for p in model.parameters():
+        (exempt if p.ndim < 2 or getattr(p, "_no_weight_decay", False) else decay).append(p)
+    return torch.optim.AdamW([dict(params=decay, weight_decay=0.1),
+                              dict(params=exempt, weight_decay=0.)],
+                             lr=6e-4, betas=(0.9, 0.95), fused=fused)
+
+
+def mark(events, name):
+    if events is not None:
+        stamp = torch.cuda.Event(enable_timing=True)
+        stamp.record()
+        events.append((name, stamp))
+
+
+def update(model, opt, packed, step, device="cuda", events=None):
+    if opt is not None:
+        opt.zero_grad(set_to_none=True)
+        for group in opt.param_groups:
+            group["lr"] = 6e-4 * min(1., step / 128)
+    mark(events, "begin")
+    parts = transfer(packed, device)
+    mark(events, "transfer")
+    total = torch.zeros((), device=device)
+    for x, y, pos, cu, size in parts:
+        with torch.autocast(device, dtype=torch.bfloat16, enabled=device == "cuda"):
+            h = model(x, pos, cu, size)
+            loss = F.cross_entropy(F.linear(h.flatten(0, 1), model.embed.weight), y) / len(parts)
+        total += loss.detach()
+        mark(events, "forward_ce")
+        if opt is not None:
+            loss.backward()
+            mark(events, "backward")
+        del loss, h
+    if opt is None:
+        return total
+    norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1., foreach=True)
+    opt.step()
+    mark(events, "clip_adamw")
+    return torch.stack((total, norm))
+
+
+def emit(**values):
+    print(json.dumps(values, allow_nan=False), flush=True)
+
+
+def save_report(root, report):
+    path = root / "profile.partial"
+    path.write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
+    path.replace(root / "profile.json")
+
+
+def profile_arm(builder, batches, held, micro):
+    torch.manual_seed(SEED)
+    model = builder.build("cuda")
+    opt = optimizer(model)
+    count = sum(p.numel() for p in model.parameters())
+    if count != builder.PARAMETERS:
+        raise ValueError(count)
+    torch.cuda.synchronize()
+    torch.cuda.reset_peak_memory_stats()
+    history, events = [], []
+    start = time.perf_counter()
+    warmup = 2
+    for step, data in enumerate(batches, 1):
+        if step == warmup + 1:
+            torch.cuda.synchronize()
+            hot = time.perf_counter()
+            emit(micro=micro, warm_s=hot - start)
+        stamps = [] if step > warmup else None
+        history.append(update(model, opt, pack(data, micro), step, events=stamps))
+        if stamps:
+            events.append(stamps)
+    torch.cuda.synchronize()
+    elapsed = time.perf_counter() - hot
+    peak = torch.cuda.max_memory_allocated()
+    spans = {}
+    for stamps in events:
+        for (_, a), (name, b) in zip(stamps, stamps[1:]):
+            spans[name] = spans.get(name, 0.) + a.elapsed_time(b) / 1000
+    with torch.no_grad():
+        model.eval()
+        held_ce = update(model, None, pack(held, 4), 0).item()
+    values = torch.stack(history).cpu()
+    if not torch.isfinite(values).all() or not math.isfinite(held_ce):
+        raise FloatingPointError(f"Nonfinite losses or gradients at micro {micro}")
+    return dict(micro=micro, parameters=count, loss_norm=values.tolist(), held_ce=held_ce,
+                peak_bytes=peak, warm_s=hot - start, measured_s=elapsed, gpu_spans_s=spans,
+                wall_outside_spans_s=elapsed - sum(spans.values()),
+                targets_s=TARGETS * len(events) / elapsed)
+
+
+def profile(args, reader, text, builder):
+    start = time.perf_counter()
+    stream = reader.Stream(text)
+    batches = [batch(stream, i)[0] for i in range(1, 7)]
+    held = reader.Stream(text, held=True).batch(0)[0]
+    report = dict(reader=READER, model=args.model_pin, seed=SEED, stage_s=time.perf_counter()-start,
+                  revision=os.getenv("T2_REVISION"), source=os.getenv("T2_SOURCE_SHA"),
+                  batches=[reader.batch_digest(b) for b in batches], held=reader.batch_digest(held),
+                  targets_per_update=TARGETS, measured_updates=4, arms=[])
+    emit(**report)
+    if args.preflight:
+        for micro in args.micro:
+            transfer(pack(batches[0], micro), "cpu")
+        return
+    args.root.mkdir(exist_ok=True, parents=True)
+    for micro in args.micro:
+        emit(start_micro=micro)
+        try:
+            arm = profile_arm(builder, batches, held, micro)
+        except torch.cuda.OutOfMemoryError:
+            arm = dict(micro=micro, oom=True)
+        report["arms"].append(arm)
+        emit(**arm)
+        save_report(args.root, report)
+        gc.collect()
+        torch.cuda.empty_cache()
+        if arm.get("oom"):
+            break
+    if not any("targets_s" in arm for arm in report["arms"]):
+        raise RuntimeError("No profile arm completed")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    for arg in ("reader", "model", "tokenizer", "root"):
+        parser.add_argument("--" + arg, type=Path, required=True)
+    parser.add_argument("--model-pin", required=True)
+    modes = parser.add_mutually_exclusive_group(required=True)
+    modes.add_argument("--preflight", action="store_true")
+    modes.add_argument("--profile", action="store_true")
+    parser.add_argument("--micro", nargs="+", type=int, default=[4, 16, 32, 64])
+    args = parser.parse_args()
+    reader = module(args.reader, "t2_reader", READER)
+    reader.LENGTH = WIDTH
+    reader.POSITIONS = np.arange(WIDTH, dtype=np.int32)
+    builder = module(args.model, "t2_model", args.model_pin)
+    profile(args, reader, reader.Text(args.tokenizer), builder)
+
+
+if __name__ == "__main__":
+    main()
+
+# tensor64-training-lead-2 · Codex GPT-6 · 01a2c2f8-269f-7f31-be0d-9bfe3b3ee649 · trial-dlq.12.53.3
