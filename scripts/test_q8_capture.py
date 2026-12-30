@@ -2084,6 +2084,23 @@ class Capture(unittest.TestCase):
                 self.invoke()
             session.assert_not_called()
 
+    def test_q6d_event_preflight_resolves_both_wire_profiles(self):
+        for fixture in (runner.logs.JOINT_WHOLE_V6_Q6D_EVENTS_FIXTURE,
+                        runner.logs.JOINT_WHOLE_V6_Q6D_CONTROL_EVENTS_FIXTURE):
+            with self.subTest(fixture=fixture):
+                self.images[fixture] = b"offline Q6D event preflight"
+                args = SimpleNamespace(fixture=fixture, action="capture", serial="SC64TEST",
+                                        after=None, after_rejected_split=None, resume_staged=None,
+                                        resume_silent_mixed=None, rom=self.root / fixture)
+                with patch.object(runner, "overlap_operator"), \
+                        patch.object(runner, "load_image", side_effect=RuntimeError("offline boundary")) as image:
+                    with self.assertRaisesRegex(RuntimeError, "offline boundary"):
+                        runner.run(args, session=None, serial=None, revision="synthetic", physical=True)
+                image.assert_called_once_with(fixture, args.rom)
+                self.assertIn("TBDS,END,prompt=23,steps=3,stop=1,bad=0,drain=1,release=1",
+                              runner.logs.terminals(fixture))
+                self.assertEqual(runner.logs.JOINT_FRESH_AUX_TAGS[fixture], "TBDS")
+
     def test_materialize_only_requested_rom(self):
         self.assertEqual(list(self.root.iterdir()), [])
         self.invoke()
