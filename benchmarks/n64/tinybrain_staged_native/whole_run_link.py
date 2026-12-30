@@ -71,16 +71,20 @@ def section_slot(spec):
     return spec
 
 
+def _object_order(args, obj):
+    rules = args[args.index("staged")+1]
+    objects = re.search(r"^OBJECTS = [$][(]addprefix build/,([^)]+)[)]", rules, re.M)
+    if not objects or obj not in objects[1].split():
+        raise ValueError("slot object absent from SDK order")
+    return objects[1].split()
+
+
 def slot_link(args, sdk, *, spec, base=None):
     """Splice into the live SDK order, retaining an existing arena script."""
     from bank_link import redirect
     section_slot(spec)
-    rules = args[args.index("staged")+1]
-    objects = re.search(r"^OBJECTS = [$][(]addprefix build/,([^)]+)[)]", rules, re.M)
-    if not objects or spec["object"] not in objects[1].split():
-        raise ValueError("slot object absent from SDK order")
-    order = objects[1].split()
     obj = spec["object"]
+    order = _object_order(args, obj)
     before = " ".join("build/"+name+"(.text.*)" for name in order[:order.index(obj)])
     prefix = " ".join("build/"+obj+"("+name+")" for name in spec["prefix"])
     rows = f"""{before} {prefix}
@@ -127,3 +131,92 @@ def verify_slot(nm, spec):
 
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1
+
+
+def data_slot(spec):
+    """One unpriced CPU BSS object, within a fixed 2 KiB modeled row."""
+    fields = {"schema", "object", "section", "symbol", "capacity", "alignment",
+              "row_base", "reservation", "offset", "legal_offsets"}
+    if (not isinstance(spec, dict) or set(spec) != fields or spec["schema"] != "data-slot-v1"
+            or not isinstance(spec["object"], str) or not isinstance(spec["symbol"], str)
+            or not re.fullmatch(r"[A-Za-z0-9_]+[.]o", spec["object"])
+            or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", spec["symbol"])
+            or spec["section"] != ".bss." + spec["symbol"]):
+        raise ValueError("expected a named BSS data slot")
+    row, step = spec["row_base"], spec["alignment"]
+    size, pad, legal = spec["capacity"], spec["reservation"], spec["legal_offsets"]
+    if (not isinstance(legal, list) or any(type(x) is not int for x in
+            [row, step, size, pad, spec["offset"], *legal])
+            or row % 2048 or not 0x80000000 <= row < 0x80800000
+            or size <= 0 or size + pad != 2048 or step <= 0 or step & (step-1)
+            or any(x < 0 or x > pad or (row+x) % step for x in legal)
+            or len(set(legal)) != len(legal) or spec["offset"] not in legal):
+        raise ValueError("invalid data slot geometry")
+    return spec
+
+
+def data_link(args, sdk, *, spec, base, inspect):
+    """Replay object BSS order with the original hole, then append the row before __bss_end."""
+    data_slot(spec)
+    obj = spec["object"]
+    order = _object_order(args, obj)
+    name = spec["section"]
+    sections = inspect(sdk + "/bin/mips64-elf-objdump", "-h", "build/" + obj)
+    rows = ["build/" + x + "(.bss*)" for x in order[:order.index(obj)]]
+    found = False
+    for line in sections.splitlines():
+        parts = line.split()
+        if len(parts) < 3 or not parts[0].isdigit() or not parts[1].startswith(".bss"):
+            continue
+        section = parts[1]
+        # The SDK consumes plain .bss before the .bss* wildcard we replace.
+        if section == ".bss":
+            continue
+        if not re.fullmatch(r"[.A-Za-z0-9_]+", section):
+            raise ValueError("unexpected SDK BSS section name")
+        if section != name:
+            rows.append(f"build/{obj}({section})")
+            continue
+        align = 1 << int(parts[-1].removeprefix("2**"))
+        if found or int(parts[2], 16) != spec["capacity"] or spec["alignment"] < align:
+            raise ValueError("BSS input size or alignment mismatch")
+        rows.append(f". = ALIGN({align}); . = . + {spec['capacity']};")
+        found = True
+    if not found:
+        raise ValueError("missing BSS input section")
+    rows.append(f"EXCLUDE_FILE (build/{obj}) *(.bss*)")
+    tail = (f". = ABSOLUTE({spec['row_base']:#x}); __t64_data_lo = .; "
+            f". = . + {spec['offset']}; KEEP(build/{obj}({name})) "
+            f". = __t64_data_lo + 2048; __t64_data_hi = .;")
+    cmd = list(base(args, sdk))
+    i = cmd.index("staged") - 1
+    if cmd[i].count("{print insert}") != 1:
+        raise ValueError("unexpected SDK linker stream")
+    rules = (' /^[[:space:]]*[*][(][.]bss[*][)]/{print "' + ' '.join(rows) + '";next}'
+             ' /^[[:space:]]*__bss_end[[:space:]]*=/{print "' + tail + '"}')
+    cmd[i] = cmd[i].replace("{print insert}", "{print insert}" + rules)
+    return cmd
+
+
+def verify_data_slot(nm, spec):
+    data_slot(spec)
+    row = spec["row_base"]
+    symbol = spec["symbol"]
+    wanted = {"__t64_data_lo": row, "__t64_data_hi": row+2048, "__bss_end": row+2048,
+              symbol: row+spec["offset"]}
+    missing = set(wanted)
+    for line in nm.splitlines():
+        f = line.split()
+        if not f or f[-1] not in wanted:
+            continue
+        address = int(f[0], 16)
+        if address >> 32 == 0xffffffff:
+            address &= 0xffffffff
+        if (f[-1] not in missing or len(f) not in (3, 4) or f[-2] not in ("b", "B")
+                or address != wanted[f[-1]]
+                or f[-1] == symbol and (len(f) != 4 or int(f[1], 16) != spec["capacity"])):
+            raise ValueError("linked data slot mismatch")
+        missing.remove(f[-1])
+    if missing:
+        raise ValueError("missing data slot symbols")
+    return spec

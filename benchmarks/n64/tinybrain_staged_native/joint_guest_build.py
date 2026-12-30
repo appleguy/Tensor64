@@ -149,6 +149,7 @@ def options(parser):
     parser.add_argument("--sdk-selection", type=json.loads, help=argparse.SUPPRESS)
     parser.add_argument("--reference-rom", help="report if this build reproduces a measured ROM")
     parser.add_argument("--section-slot", type=json.loads)
+    parser.add_argument("--data-slot", type=json.loads, help="unpriced CPU BSS placement")
     parser.add_argument("--whole-run-symbols", help="require this measured final map and ROM")
     parser.add_argument("--b10-exec-offset", type=int, choices=(0, 1024))
     parser.add_argument("--lifecycle", type=Path)
@@ -261,6 +262,11 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                         help="emit cache actions for verified split reader transfers")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.data_slot is not None:
+        from whole_run_link import data_slot, data_link, verify_data_slot
+        if args.reference_rom or args.whole_run_symbols or args.text_placement:
+            parser.error("data slots are unpriced controls only")
+        data_slot(args.data_slot)
     if args.whole_run_symbols is not None and (not args.reference_rom or args.mixed_link_scout):
         parser.error("whole-run replay requires a final link and reference ROM")
     choices = prep = None
@@ -862,6 +868,12 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             if link_inputs is not None or not args.workload or workload.position != 25:
                 parser.error("b10 replay requires the ordinary b10 linker layout")
             link_inputs = partial(b10_link, offset=args.b10_exec_offset)
+        if args.data_slot is not None:
+            if link_inputs is None:
+                from bank_link import redirect
+                link_inputs = partial(redirect, lines=[], before_ctors=True)
+            inspect_sections = partial(build.remote, directory=args.output, capture=True)
+            link_inputs = partial(data_link, spec=args.data_slot, base=link_inputs, inspect=inspect_sections)
         prepare = None
         if args.imem_plan:
             def prepare(remote, folder, sdk):
@@ -896,6 +908,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                 parser.exit(STALE_WHOLE_LINK, "Stale whole-run executable " + json.dumps(drift) + "\n")
         if args.section_slot is not None:
             print("Linked section slot", json.dumps(verify_slot(nm, slot)), flush=True)
+        if args.data_slot is not None:
+            print("Linked data slot", json.dumps(verify_data_slot(nm, args.data_slot)), flush=True)
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols
             if args.text_placement and selection["priced"] and not args.mixed_link_scout:
@@ -955,6 +969,8 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                               b10_exec_offset=args.b10_exec_offset)
                 if args.section_slot is not None:
                     status["section_slot"] = slot
+                if args.data_slot is not None:
+                    status["data_slot"] = args.data_slot
             if args.sdk_selection:
                 status = sdk_outcome(args.sdk_selection, status, target)
             build.remote("tee", "build/measurement.json", data=json.dumps(status)+"\n",
