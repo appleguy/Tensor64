@@ -86,6 +86,53 @@ class Joined:
         return verify_schedule(self.model.graph, self.model.event_prices, witness)
 
 
+def classify_cuts(token, event_ids, *, ordering=(), covered_by=None):
+    """Audit cut coverage without changing the witness or assigning service.
+
+    Ordering and inclusive coverage are explicit adapter evidence. An
+    unpriced cut without either declaration remains unknown. An inclusive
+    owner may be spread across several priced events.
+    """
+    events = {event.id: event for event in token.model.graph.events}
+    prices = token.model.event_prices
+    candidates = tuple(event_ids)
+    selected = set(candidates)
+    ordering = set(ordering)
+    covered_by = {} if covered_by is None else covered_by
+    declared = ordering | covered_by.keys()
+    if (len(selected) != len(candidates) or not selected <= events.keys()
+            or not declared <= selected or ordering & covered_by.keys()):
+        raise ValueError("invalid or overlapping cut declarations")
+
+    def paid(event_id):
+        event = events.get(event_id)
+        price = prices.get(event_id)
+        return event is not None and event.service_ref is not None and price is not None and price.value > 0
+
+    result = {}
+    for key in candidates:
+        event = events[key]
+        duration = token.witness[key].end - token.witness[key].start
+        owners = ()
+        if event.service_ref is not None:
+            if not paid(key) or key in declared or duration != prices[key].value:
+                raise ValueError(f"invalid direct service at {key}")
+            status, owners = "paid", (key,)
+        elif key in prices or duration != 0:
+            raise ValueError(f"unbound cut duration at {key}")
+        elif key in covered_by:
+            owners = tuple(covered_by[key])
+            if (not owners or len(set(owners)) != len(owners) or key in owners
+                    or not all(paid(owner) for owner in owners)):
+                raise ValueError(f"unbound inclusive service at {key}")
+            status = "paid"
+        else:
+            status = "ordering" if key in ordering else "unknown"
+        result[key] = dict(operation=event.operation, source=event.source, status=status,
+                           owners=owners, evidence=tuple(sorted({prices[o].evidence_class for o in owners})))
+    return result
+
+
 def _carry_releases(streams, cuts):
     """Keep each acknowledged interval live through its wave's closing work.
 

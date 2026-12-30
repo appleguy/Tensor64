@@ -341,7 +341,7 @@ def verify(image, work, window=DEFAULT_WINDOW, retained_slots=0):
     print("mutated admitted route rejected before expert PI issue")
 
 
-def main():
+def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("image", type=Path)
     cli.add_argument("--output", type=Path)
@@ -349,7 +349,7 @@ def main():
     cli.add_argument("--retained-slots", type=int, default=0,
                      help="ranked expert slots in the guarded host grant")
     cli.add_argument("--ram-window", type=int, nargs=2, metavar=("START", "END"), default=DEFAULT_WINDOW)
-    args = cli.parse_args()
+    args = cli.parse_args(argv)
     if not __debug__:
         cli.error("host verification needs assertions")
     with TemporaryDirectory(dir=args.work_dir or HERE, prefix="verify-live-") as work:

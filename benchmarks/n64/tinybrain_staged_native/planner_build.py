@@ -1,4 +1,4 @@
-"""Link the deployed mixed v6 guest from a planner bundle, without operating a console."""
+"""Build mixed v6 on the console SDK or run the N1 host planner with the n1-host subcommand."""
 import argparse
 import json
 import os
@@ -487,6 +487,13 @@ def development_command(args):
 
 
 def main():
+    if sys.argv[1:2] == ["n1-host"]:
+        # The host reader exercises the same Tick plan on incoming N1 routes.
+        # Keep image, window and retention options owned by its existing driver.
+        sys.path.insert(0, str(REPO))
+        from codesign.planner import n1_live_host
+        n1_live_host.main(sys.argv[2:])
+        return 0
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--bundle', type=Path,
@@ -613,7 +620,8 @@ if __name__ == '__main__':
     # Use the existing solver environment for the entire invocation when needed.
     from importlib.util import find_spec
     runtime = REPO.parent / 'codesign/l1-20261211/lead/stack-20261219/.venv-n1/bin/python'
-    deps = ('jsonschema', 'cloudpickle', 'ortools') if '--produce' in sys.argv else ('jsonschema',)
+    deps = (('jsonschema', 'cloudpickle', 'ortools')
+            if '--produce' in sys.argv or sys.argv[1:2] == ["n1-host"] else ('jsonschema',))
     if (runtime.is_file() and Path(sys.prefix) != runtime.parents[1]
             and any(find_spec(dep) is None for dep in deps)):
         os.execv(runtime, [str(runtime), '-B', *sys.argv])

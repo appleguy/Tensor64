@@ -11,6 +11,13 @@ import planner_build as entry
 
 
 class WholeTokenEntryTest(unittest.TestCase):
+    def test_n1_host_uses_native_route_and_window_options(self):
+        args = ["image", "--ram-window", "128", "65536", "--retained-slots", "2"]
+        with patch("sys.argv", ["planner_build.py", "n1-host", *args]), \
+                patch("codesign.planner.n1_live_host.main") as host:
+            self.assertEqual(entry.main(), 0)
+            host.assert_called_once_with(args)
+
     @patch.dict(os.environ, T64_SCOUT_OUTPUT="1", T64_CART_POLICY="solve")
     def test_unseeded_automatic_ring_still_solves_the_whole_token(self):
         with TemporaryDirectory(dir=Path.cwd()) as root:

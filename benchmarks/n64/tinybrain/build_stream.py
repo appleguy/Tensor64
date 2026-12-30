@@ -1,7 +1,8 @@
 """Build the current TinyBrain N64 sources on mac.local without staging them.
 
 The default links the mixed v6 planner bundle. Name tinybrain_v8.z64
-or tinybrain.z64 explicitly for the stock controls. No console operations.
+or tinybrain.z64 explicitly for the stock controls. Use n1-host for the
+N1 placement and executable host replay. No console operations.
 """
 import argparse
 from pathlib import Path
@@ -72,6 +73,9 @@ def build_plan(target):
 
 
 def main():
+    entry = Path(__file__).resolve().parents[1] / "tinybrain_staged_native/planner_build.py"
+    if sys.argv[1:2] == ["n1-host"]:
+        return subprocess.call([sys.executable, "-B", str(entry), *sys.argv[1:]])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", nargs="?", default="planned",
                         choices=("planned", "tinybrain_v8.z64", "tinybrain.z64"))
@@ -81,7 +85,6 @@ def main():
     args = parser.parse_args()
     target = args.target
     if target == "planned":
-        entry = Path(__file__).resolve().parents[1] / "tinybrain_staged_native/planner_build.py"
         command = [sys.executable, "-B", str(entry)]
         if args.bundle:
             command.extend(["--bundle", str(args.bundle)])
