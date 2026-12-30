@@ -100,7 +100,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("checkpoint", "tokenizer", "controls-root", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--step", type=int, choices=(16384, 32768), default=16384)
+    parser.add_argument("--step", type=int, choices=(16384, 32768, 65536), default=16384)
     args = parser.parse_args()
     if version("lm_eval") != "0.4.12":
         parser.error("Expected lm_eval==0.4.12")
