@@ -87,6 +87,59 @@ class ModelDescriptionTests(unittest.TestCase):
             with self.subTest(expert=expert), self.assertRaisesRegex(ValueError, "invalid packed band"):
                 replace(packet.band, expert=expert)
 
+    def test_candidate_bound_dirty_prefix_changes_placement(self):
+        geometry = joint_precision.Geometry(0x80400000, 1, 1 << 20, 2048, 32, 512, 16, 512)
+        first, second, size = 0x80401000, 0x80402000, 1024
+        windows = tuple((addr, addr + size) for addr in (first, second))
+        access = joint_precision.Access
+
+        def landing(plan):
+            transfer, = plan.transfers
+            return next(r for r in plan.reservations if r.id == transfer.ram)
+
+        def trace(wave, plan, detail):
+            transfer, = plan.transfers
+            packet = landing(plan)
+            issue = plan.witness[transfer.events["pi_issue"]]
+            use = plan.witness[transfer.consumers[0]]
+            yield access(issue.start, issue.end, "PI", packet.address, packet.size)
+            yield access(use.start, use.start + 1, "R", first + 0x4000, 1)
+
+        def linked_prefix(wave, plan, detail):
+            yield access(0, 1, "W", landing(plan).address + 0x2000, 1)
+
+        spec = joint_precision.Precision(
+            geometry, ((first, second + size),),
+            tuple((name, (window,)) for name, window in zip(("first", "second"), windows)),
+            trace, {"wall": 1, "writeback": 20}, 1, ((0, 0),))
+        packet = self.packets[0]
+        entry, project, _, done = self.graph.events
+        graph = Graph((entry, project, replace(done, prerequisites=(project.id,))), complete=True)
+        model, requests = md.bind(self.doc, "dirty prefix fixture", graph, (packet,),
+                                  prices={project.id: ticks(7)},
+                                  services={packet.key: (ticks(20), ticks(12), ticks(1))})
+        grants = {"cart": replace(self.grants["cart"], guard_before=0, guard_after=0),
+                  "rdram": jr.Grant((windows[0],), guard_before=0, guard_after=0)}
+        wave = joint_guest.Wave(model, requests, grants, (), jr.Policy(), frozenset(),
+                                {packet.key: ticks(1)}, known=("entry",))
+        programs = (joint_homes.Program("project", (), (), ((),)),)
+        common = (access(0, 1, "W", second + 0x2000, 1),)
+        for audit_key, occupied in (("precision", None), ("physical", ())):
+            with self.subTest(selector=audit_key):
+                for prefix, wanted in (((), first), (common, first), (linked_prefix, second)):
+                    detail, plan = joint_homes.select(
+                        wave, (), programs, precision=replace(spec, entry_contacts=prefix),
+                        occupied=occupied, limit=8)
+                    self.assertEqual(landing(plan).address, wanted)
+                    audit = detail[audit_key]
+                    rows = audit["rows"]
+                    self.assertEqual(len({row["wall"] for row in rows}), 1)
+                    self.assertTrue(all(row["metrics"]["D_miss"] == 1 for row in rows))
+                    first_costs = {row["metrics"].get("writeback", 0)
+                                   for row in rows if row["label"] == "first"}
+                    self.assertEqual(first_costs, {int(prefix is linked_prefix)})
+                    self.assertEqual(rows[audit["index"]]["metrics"].get("writeback", 0), 0)
+
     def test_packet_geometry_changes_selected_page(self):
         geometry = joint_precision.Geometry(0x80400000, 1, 1 << 20, 2048, 32, 512, 16, 512)
         first, second = 0x80401600, 0x80402000

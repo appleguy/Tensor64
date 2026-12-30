@@ -205,7 +205,7 @@ def _materialize(wave, plan, detail, spec, addresses, label, early):
                       for t, a in zip(p.transfers, addresses))
     if sorted((a.begin, a.end, a.address, a.size) for a in trace if a.op == "PI") != expected:
         raise ValueError("PI trace disagrees with plan destinations or intervals")
-    metrics = jp.candidate_metrics(spec, trace)
+    metrics = jp.candidate_metrics(spec, trace, wave, p, d)
     row = dict(label=label, program=d.get("program"), windows=wave.grants["rdram"].windows,
                early=early, wall=p.result.makespan, metrics=metrics, destinations=addresses)
     return wave, p, d, row

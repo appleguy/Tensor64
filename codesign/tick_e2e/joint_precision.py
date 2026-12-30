@@ -1,5 +1,6 @@
 """Finite linked address / issue alternatives on joint_homes and Tick witnesses."""
 from collections import Counter
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from ortools.sat.python import cp_model
 from . import joint_guest as guest
@@ -45,8 +46,9 @@ class Precision:
     # An already-executed prefix in model tests. An empty tuple starts
     # unseeded. These contacts do not enter the candidate's elapsed cost.
     # Share a prefix only when its addresses are placement-independent.
-    # Rebind earlier accesses to moved objects in each candidate's spec.
-    entry_contacts: tuple[Access, ...] = ()
+    # A callback receives the materialized candidate (wave, plan, detail)
+    # and binds any earlier accesses to its actual allocations.
+    entry_contacts: tuple[Access, ...] | Callable[..., Iterable[Access]] = ()
 
     def with_hot(self, contacts):
         """Add disjoint CPU contacts per candidate. Base contacts win time ties."""
@@ -59,14 +61,19 @@ class Precision:
         return replace(self, trace=combined)
 
 
-def candidate_metrics(spec, accesses):
-    """Replay each candidate from the same independently checked prefix."""
+def candidate_metrics(spec, accesses, wave=None, plan=None, detail=None):
+    """Seed each candidate from its independently checked prefix."""
     from .precision_check import check
 
     cache, rows = {}, {}
-    if spec.entry_contacts:
-        prefix_cost = metrics(spec.geometry, spec.entry_contacts, cache=cache, rows=rows)
-        check(spec.geometry, spec.entry_contacts, prefix_cost, final=(cache, rows))
+    prefix = spec.entry_contacts
+    if callable(prefix):
+        if wave is None or plan is None or detail is None:
+            raise ValueError("entry contact binding requires a materialized candidate")
+        prefix = tuple(prefix(wave, plan, detail))
+    if prefix:
+        prefix_cost = metrics(spec.geometry, prefix, cache=cache, rows=rows)
+        check(spec.geometry, prefix, prefix_cost, final=(cache, rows))
     initial = cache.copy(), rows.copy()
     costs = metrics(spec.geometry, accesses, cache=cache, rows=rows)
     check(spec.geometry, accesses, costs, initial=initial, final=(cache, rows))
@@ -238,7 +245,7 @@ def variants(wave, homes, programs, spec, *, limit, exclusions, serial_primary=F
                 raise ValueError("incomplete inner alternatives")
             # Only an adapter may supply the actual access trace for a candidate.
             accesses=tuple(spec.trace(choice,plan,detail))
-            costs=candidate_metrics(spec,accesses)
+            costs=candidate_metrics(spec,accesses,choice,plan,detail)
             variant={"program":program.name} if len(programs)>1 else {}
             candidates.append((choice,plan,detail,dict(variant,label=label,windows=windows,early=early,
                               wall=plan.result.makespan,metrics=costs),accesses))
