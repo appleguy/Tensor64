@@ -111,6 +111,52 @@ class Events(unittest.TestCase):
                              result["events"],result["phases"][2])
 
 class QueueEvents(unittest.TestCase):
+    def test_adopted_attention(self):
+        rows = []
+        for layer in range(12):
+            def emit(kind, i, arg=0, value=0):
+                rows.append(dict(job=1+layer*12+i, kind=kind, arg=arg,
+                                 tick=len(rows), value=value))
+
+            emit(13, 0, 4)
+            for role, n in enumerate((12, 4, 4, 12)):
+                for i in range(n):
+                    emit(2, i, 4, layer << 24 | role << 16 | i)
+                    if role == i == 0:
+                        emit(6, i, 56)
+                        emit(12, i)
+                        emit(14, i, 3)
+                    for k in (7, 8, 9):
+                        emit(k, i)
+                    emit(14, i, 4)
+                    if i+1 < n:
+                        emit(6, i+1, 102 if role == 2 else 56)
+                        emit(12, i+1)
+                        emit(14, i+1, 3)
+                    emit(10, i, i%2)
+                    if i+1 == n and role < 3:
+                        emit(6, i, 102 if role == 1 else 56)
+                        emit(12, i)
+                    emit(11, i, i%2, i)
+                    emit(14, i, 5)
+                    emit(14, i, 6)
+
+        adopted = set()
+        logical = list(events._attention_handoffs(rows, 384, adopted))
+        self.assertEqual(len(adopted), 36)
+        for kind in (2, 6, 7, 8, 9, 10, 11, 12):
+            self.assertEqual(sorted(e["job"] for e in logical if e["kind"] == kind),
+                             list(range(1,385)))
+        k = next(i for i,e in enumerate(rows) if e["kind"] == 2 and e["value"] == 65536)
+        self.assertEqual(rows[k-5]["job"], 12)
+        self.assertEqual(logical[k-5]["job"], logical[k]["job"])
+        for bad in (rows[:k]+rows[k+1:], rows[:k]+rows[k-1:], rows[:k-4]+rows[k-5:],
+                    rows[:k]+[dict(rows[k],value=0)]+rows[k+1:],
+                    rows[:k-5]+[dict(rows[k-5],job=1)]+rows[k-4:],
+                    rows[:k-5]+[dict(rows[k-5],tick=0)]+rows[k-4:]):
+            with self.assertRaisesRegex(ValueError, "attention"):
+                list(events._attention_handoffs(bad, 384, set()))
+
     def test_suffix_identity_and_ready_nesting(self):
         packets = []
         def edge(job,kind,tick,arg=0,value=0):

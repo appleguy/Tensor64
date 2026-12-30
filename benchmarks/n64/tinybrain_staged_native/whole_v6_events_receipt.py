@@ -102,7 +102,74 @@ def _rolling(jobs, phase):
         raise ValueError("rolling groups or READY totals disagree with receipt")
 
 
-def check(rows, meta, phase, *, capacity=CAP, depth=None):
+def _attention_handoffs(rows, calls, adopted):
+    """Decode the two queue ROMs' jvh_launch/adopt wire, leaving raw IDs untouched."""
+    # Only Q goes through jv_begin. K/V/O reuse its base; their first PI
+    # runs inside the preceding role's final use, outside jv_step. Assign
+    # the 20 additional transfers per layer disjoint logical IDs.
+    rows = iter(rows)
+    layer = 0
+    limit = calls - 12 * 20
+    for group in rows:
+        if group["job"] > limit:
+            raise ValueError("out-of-range queue wire job")
+        yield group
+        if (group["kind"], group["arg"]) != (13, 4):
+            continue
+        base = group["job"]
+        extra = limit + 1 + layer * 20
+        if layer >= 12 or not 1 <= base <= limit - 11:
+            raise ValueError("invalid attention group")
+
+        def edge(kind, ordinal, arg=None, value=None, *, successor=False):
+            row = next(rows, None)
+            if (row is None or row["kind"] != kind or row["job"] != base + ordinal
+                    or (arg is not None and row["arg"] != arg)
+                    or (value is not None and row["value"] != value)):
+                raise ValueError(f"invalid attention handoff L{layer} role {role} edge {kind}")
+            return dict(row, job=extra if successor else start + ordinal)
+
+        for role, count in enumerate((12, 4, 4, 12)):
+            start = extra if role else base
+            if role:
+                adopted.add(start)
+                extra += count
+            sectors = 102 if role == 2 else 56
+            for i in range(count):
+                slot = i % 2
+                yield edge(2, i, 4, layer << 24 | role << 16 | i)
+                if not role and not i:
+                    yield edge(6, i, sectors)
+                    yield edge(12, i)
+                    yield edge(14, i, 3)
+                yield edge(7, i)
+                yield edge(8, i)
+                yield edge(9, i)
+                yield edge(14, i, 4)
+                if i + 1 < count:
+                    yield edge(6, i+1, sectors)
+                    yield edge(12, i+1)
+                    yield edge(14, i+1, 3)
+                use = edge(10, i, slot)
+                yield use
+                if i + 1 == count and role < 3:
+                    launch = edge(6, i, 102 if role == 1 else 56, successor=True)
+                    yield launch
+                    yield edge(12, i, successor=True)
+                    last = edge(11, i, slot, i)
+                    if not use["tick"] <= launch["tick"] <= last["tick"]:
+                        raise ValueError("attention PI outside predecessor use")
+                else:
+                    last = edge(11, i, slot, i)
+                yield last
+                yield edge(14, i, 5)
+                yield edge(14, i, 6)
+        layer += 1
+    if layer != 12:
+        raise ValueError("incomplete attention handoffs")
+
+
+def check(rows, meta, phase, *, capacity=CAP, depth=None, handoffs=False):
     ticks = phase["ticks"]
     if (meta["i"] != 2 or meta["hz"] != 46875000 or meta["drop"] or
             not 0 < meta["rows"] <= capacity or meta["ticks"] != ticks or
@@ -112,6 +179,9 @@ def check(rows, meta, phase, *, capacity=CAP, depth=None):
     jobs = defaultdict(dict)
     counts = Counter()
     opcodes = defaultdict(list)
+    adopted = set()
+    if handoffs:
+        rows = _attention_handoffs(rows, phase["calls"], adopted)
     pi = sd = 0
     for e in rows:
         job, kind, tick, value, arg = (e[k] for k in ("job", "kind", "tick", "value", "arg"))
@@ -162,6 +232,11 @@ def check(rows, meta, phase, *, capacity=CAP, depth=None):
             raise ValueError("invalid SD readiness or payload")
         if demand["arg"]:
             expected = [1, 2, 3, 4, 5, 6] if cold else [3, 4, 5, 6]
+            if job in adopted:
+                # jvh_issue emits PI and cart edges but no jv_step opcode 3.
+                if not launch["tick"] <= demand["tick"] <= r[7]["tick"]:
+                    raise ValueError("attention join before adoption")
+                expected = [4, 5, 6]
             if opcodes[job] != expected:
                 raise ValueError("unclosed planner action sequence")
     if depth is not None:
@@ -202,7 +277,8 @@ def validate(lines, *, physical=True, rom_zhash, fixture=EVENT_FIXTURE):
     if len(result["phases"]) < 3:
         raise ValueError("no warm decision")
     result["events"] = check(iter_events(lines[start:end], capacity=capacity), meta,
-                             result["phases"][2], capacity=capacity, depth=depth)
+                             result["phases"][2], capacity=capacity, depth=depth,
+                             handoffs=fixture in QUEUE_EVENTS)
     return result
 
 # Author · tensor64-fpga · Codex GPT-6 · 01a2bb63-ac4b-74e3-b440-f0ec5cd9bdcc · trial-r79.1
