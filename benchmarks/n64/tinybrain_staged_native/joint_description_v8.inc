@@ -37,5 +37,12 @@ static inline bool mrd_lookup(unsigned layer,unsigned expert,unsigned ordinal,
     };
     return true;
 }
+
+static inline bool mrd_matches_image_offset(const struct mrd_transfer *packet,
+                                            uint32_t image_offset)
+{
+    return image_offset % MRD_SECTOR_BYTES == 0 &&
+           MRD_IMAGE_LBA + image_offset / MRD_SECTOR_BYTES == packet->lba;
+}
 #endif
 /* Author · packed-lowering · Codex GPT-6 · 01a2ae42-1118-7330-b05d-5223a6fe2e96 · trial-r79 */

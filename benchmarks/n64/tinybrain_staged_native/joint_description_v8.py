@@ -31,7 +31,8 @@ def load(path, lookup, *, image=PACKED_HASH):
 def tables(desc):
     layers = desc["expert_layers"]
     roles = layers[0]["roles"]
-    shape = f"""enum {{ MRD_LAYERS={desc['layers']}, MRD_EXPERTS={desc['experts']},
+    shape = f"""#define MRD_IMAGE_LBA {desc['image_lba']}u
+enum {{ MRD_LAYERS={desc['layers']}, MRD_EXPERTS={desc['experts']},
        MRD_SECTOR_BYTES={desc['sector_bytes']}, MRD_PACKETS={len(layers[0]['packets'])},
        MRD_GATE_PACKETS={roles['gate']['bands']+roles['up']['bands']},
        MRD_DOWN_PACKETS={roles['down']['bands']} }};

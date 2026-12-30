@@ -26,7 +26,7 @@ def fixture():
             packets.append(dict(index=index,row=index*64,role=role,offset=offset))
             offset += sectors[role]*512
         layers.append(dict(roles=roles,packets=packets))
-    return dict(layers=2,experts=24,sector_bytes=512,expert_layers=layers)
+    return dict(layers=2,experts=24,sector_bytes=512,image_lba=16160000,expert_layers=layers)
 
 
 HEADER = r"""
@@ -66,6 +66,10 @@ static void success(unsigned layer,bool early) {
     for (unsigned j=0;j<28;++j) {
         struct mrd_transfer p;
         assert(mrd_lookup(layer,2,j,&p));
+        unsigned file_offset=(p.lba-16160000u)*512u;
+        assert(mrd_matches_image_offset(&p,file_offset));
+        assert(!mrd_matches_image_offset(&p,file_offset+1u));
+        assert(!mrd_matches_image_offset(&p,(p.lba-V8C_PACKED_FIRST)*512u));
         owner=j<16?5:7;
         expected_lba=p.lba;
         unsigned src=mr_base[layer]+p.offset;

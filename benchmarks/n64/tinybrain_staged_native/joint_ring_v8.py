@@ -260,8 +260,7 @@ def apply(unit,data,arm,tables,controller):
         if (ordinal>=MRD_GATE_PACKETS || !mrd_lookup(mr_wave.layer,batch->expert,ordinal,&packet) ||
             op->role!=(packet.role==MRD_GATE ? V8A_GATE : V8A_UP) ||
             op->row_start!=packet.row || op->valid_bytes!=packet.valid ||
-            op->backing_bytes!=packet.padded || op->image_offset%MRD_SECTOR_BYTES ||
-            V8C_PACKED_FIRST+op->image_offset/MRD_SECTOR_BYTES!=packet.lba)
+            op->backing_bytes!=packet.padded || !mrd_matches_image_offset(&packet,op->image_offset))
             v8c_retain(&controller,232);
         if (!jv.kind) jvr_begin(batch);
         if (jv.kind!=JV_RING || jv.batch!=batch) v8c_retain(&controller,232);

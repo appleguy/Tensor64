@@ -61,8 +61,7 @@ static bool jv_bind(const struct jg_action *a,unsigned *lba,unsigned *sectors)
         unsigned role=packet.role==MRD_GATE ? V8A_GATE : V8A_UP;
         if (op->role!=role || op->row_start!=packet.row ||
             op->valid_bytes!=packet.valid || op->backing_bytes!=packet.padded ||
-            op->image_offset%MRD_SECTOR_BYTES ||
-            V8C_PACKED_FIRST+op->image_offset/MRD_SECTOR_BYTES!=packet.lba)
+            !mrd_matches_image_offset(&packet,op->image_offset))
             return false;
     } else if (packet.sectors!=down_sectors(jv.layer)) {
         return false;
