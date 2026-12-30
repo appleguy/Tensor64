@@ -267,7 +267,12 @@ class IntegrationTests(unittest.TestCase):
             ledger = json.load(f)
         g = attach_visitor(compile_g3_reference(), encode_prompt=True, eos=False, redraw=False)
         bindings = {b['ledger_row']: b for b in visitor_move_bindings(g, ledger)}
-        self.assertEqual(sum(b['legacy_bytes'] for b in bindings.values()), ledger['move_candidate_bytes'])
+        if ledger.get('ledger_version') == 'visitor-v2':
+            # v2 also counts diagnostic rows outside the tokenizer/MOVE mapping.
+            bound_bytes = sum(r['size_bytes'] for r in ledger['rows'] if r['name'] in bindings)
+        else:
+            bound_bytes = ledger['move_candidate_bytes']
+        self.assertEqual(sum(b['legacy_bytes'] for b in bindings.values()), bound_bytes)
         self.assertEqual(bindings['.rodata.demo_merges']['events'], ('visitor.prompt_encode',))
         self.assertIn('cart.block[512]', bindings['.rodata.demo_merges']['staging'])
         self.assertEqual(bindings['.rodata.demo_merges']['static_symbols'], ('bounce', 'cart'))
@@ -276,6 +281,44 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(bindings['.rodata.demo_token_pool']['static_symbols'], ('bounce', 'cart', 'piece'))
         self.assertIsNone(bindings['.rodata.demo_token_pool']['transfer_bytes'])
         self.assertEqual(bindings['.bss.hw_log']['transfer_bytes'], 0)
+
+    def test_tracked_visitor_v2_partitions(self):
+        import json
+        from pathlib import Path
+        from codesign.rdram_placer.check_ledger import BASE, check_ledger
+        from codesign.tick_e2e.placement import (bind_ledger_data_buffers, visitor_move_bindings,
+                                                  visitor_static_buffers)
+
+        fixtures = Path(__file__).resolve().parents[1] / 'rdram_placer/visitor_layout_v2'
+        for variant in ('baseline', 'solved'):
+            with self.subTest(variant=variant):
+                ledger = json.loads((fixtures / f'{variant}_ledger_v2.json').read_text())
+                static, heap = visitor_static_buffers(ledger, '0', '3')
+                expected = [(r['start'] - BASE, r['size_bytes']) for r in ledger['rows']
+                            if r['name'] != 'HEAP']
+                self.assertEqual([(b.fixed_address, b.size) for b in static], expected)
+                self.assertTrue(all(not b.movable and b.storage is None for b in static))
+                self.assertEqual(sum(b.size for b in static) + heap['size_bytes'], ledger['total_bytes'])
+                reserved, _ = visitor_static_buffers(ledger, '0', '3', reserve_heap=True)
+                self.assertEqual(sum(b.size for b in reserved), ledger['total_bytes'])
+                self.assertEqual(bind_ledger_data_buffers(ledger, reserved, []), reserved)
+                if variant == 'baseline':
+                    bindings = visitor_move_bindings(graph(), ledger)
+                    self.assertEqual(len(bindings), 5)
+                    self.assertTrue(all(b['transfer_bytes'] is None for b in bindings[:4]))
+                else:
+                    with self.assertRaisesRegex(ValueError, 'inventory incomplete'):
+                        visitor_move_bindings(graph(), ledger)
+                    host_fixture = dict(ledger, candidate_layout_scope={
+                        'evidence_class': 'HOST_FIXTURE_ONLY',
+                        'slot': ledger['tokenizer_cart_asset'],
+                    })
+                    self.assertEqual(check_ledger(host_fixture)['verdict'], 'PASS_LEDGER_V2_LIMITED')
+                    with self.assertRaisesRegex(ValueError, 'invalid visitor ledger partition'):
+                        visitor_static_buffers(host_fixture, '0', '3')
+
+                with self.assertRaisesRegex(ValueError, 'invalid visitor ledger partition'):
+                    visitor_static_buffers(dict(ledger, move_candidate_bytes=0), '0', '3')
 
     def test_cart_fetch_writes_bound_staging_lease(self):
         from dataclasses import replace

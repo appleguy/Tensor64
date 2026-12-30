@@ -202,6 +202,24 @@ def buffers_from_leases(graph, geometry):
     return result
 
 
+def _check_visitor_partition(ledger, error):
+    """Require a checked static partition of an existing visitor layout."""
+    from codesign.rdram_placer.check_ledger import check_ledger
+
+    version = ledger.get('ledger_version')
+    if version == 'visitor-v2':
+        if 'candidate_layout_scope' in ledger:
+            raise ValueError(error)
+        expected = 'PASS_LEDGER_V2_LIMITED'
+    elif version in (None, 'visitor-v1'):
+        expected = 'PASS_PARTITION_ONLY'
+    else:
+        raise ValueError(error)
+    if check_ledger(ledger)['verdict'] != expected:
+        raise ValueError(error)
+    return version
+
+
 def visitor_static_buffers(ledger, birth, last_use, *, reserve_heap=False):
     """Bind the resolved visitor partition; report aggregate HEAP separately.
 
@@ -210,9 +228,8 @@ def visitor_static_buffers(ledger, birth, last_use, *, reserve_heap=False):
     not permission to relocate code or static data. If reserve_heap is true,
     the whole opaque heap is also reserved as an obstacle, not placed as arenas.
     """
-    from codesign.rdram_placer.check_ledger import BASE, check_ledger
-    if check_ledger(ledger)['verdict'] != 'PASS_PARTITION_ONLY':
-        raise ValueError('invalid visitor ledger partition')
+    from codesign.rdram_placer.check_ledger import BASE
+    _check_visitor_partition(ledger, 'invalid visitor ledger partition')
     buffers = []
     heap = None
     for i, row in enumerate(ledger['rows']):
@@ -410,9 +427,9 @@ def visitor_move_bindings(graph, ledger):
     representation and the number and size of lookups are data dependent.
     Bounce, hash cache, output and stack scratch addresses are not inferred.
     """
-    from codesign.rdram_placer.check_ledger import check_ledger
-    if check_ledger(ledger)['verdict'] != 'PASS_PARTITION_ONLY':
-        raise ValueError('invalid visitor ledger')
+    version = _check_visitor_partition(ledger, 'invalid visitor ledger')
+    if version == 'visitor-v2' and ledger['tokenizer_location'] != 'rdram':
+        raise ValueError('visitor legacy tokenizer MOVE inventory incomplete')
     ids = {e.id for e in graph.events}
     definitions = {
         '.rodata.demo_merges': (('visitor.prompt_encode',), 'visitor_cart_pair',
@@ -427,7 +444,10 @@ def visitor_move_bindings(graph, ledger):
     by_name = {}
     for row in ledger['rows']:
         if row['name'] in definitions:
-            if row['name'] in by_name or not row.get('criterion', '').startswith('MOVE:'):
+            criterion = row.get('criterion', '')
+            movable = (criterion == 'MOVE:cart-sdram' if version == 'visitor-v2'
+                       else criterion.startswith('MOVE:'))
+            if row['name'] in by_name or not movable:
                 raise ValueError('ambiguous or non-movable visitor ledger row')
             by_name[row['name']] = row
     if set(by_name) != set(definitions):
@@ -544,9 +564,8 @@ def bind_ledger_data_buffers(ledger, buffers, replacements):
     Never overlay a symbol on its containing row: replacement prevents double
     accounting. Partial contributions and symbols from another ELF are rejected.
     """
-    from codesign.rdram_placer.check_ledger import BASE, check_ledger
-    if check_ledger(ledger)['verdict'] != 'PASS_PARTITION_ONLY':
-        raise ValueError('invalid visitor ledger')
+    from codesign.rdram_placer.check_ledger import BASE
+    version = _check_visitor_partition(ledger, 'invalid visitor ledger')
     by_name = {b.name: b for b in buffers}
     if len(by_name) != len(buffers):
         raise ValueError('duplicate input buffers')
@@ -559,6 +578,10 @@ def bind_ledger_data_buffers(ledger, buffers, replacements):
         if len(matches) != 1:
             raise ValueError('ambiguous ledger row')
         i, row = matches[0]
+        if version == 'visitor-v2' and (
+                row.get('section') not in ('.rodata', '.bss', '.sbss', '.data', '.sdata')
+                or b.movable or b.code or b.storage is not None):
+            raise ValueError('linked data replacement requires a static data row')
         old_name = f'ledger.{i}.{row_name}'
         old = by_name.get(old_name)
         if (old is None or old.size != row['size_bytes'] or old.movable or
