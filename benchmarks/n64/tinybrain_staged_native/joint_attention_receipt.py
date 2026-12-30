@@ -43,7 +43,7 @@ def _handoff_count(edges, active, landings):
 
 def validate_attention(lines, *, physical, active, tag, build, listed=False, landings=2,
                        attention_handoffs=(), prompt=23, tiles=(), placement_pin=None, head_early=True,
-                       transition=False, head_grants=None):
+                       transition=False, head_grants=None, decision_cap=None):
     """Validate the registered guarded placement and attention schedule."""
     handoffs = _handoff_count(attention_handoffs, active, landings)
     if isinstance(lines, str):
@@ -57,7 +57,7 @@ def validate_attention(lines, *, physical, active, tag, build, listed=False, lan
     result = validate_placed(rows[:first]+rows[end:], physical=physical, tag=tag, build=build,
                              pin=PLACE_PIN if placement_pin is None else placement_pin,
                              exchange=(), prompt=prompt, tiles=tiles, listed=listed,
-                             head_grants=landings if head_grants is None else head_grants, head_early=head_early, transition=transition)
+                             head_grants=landings if head_grants is None else head_grants, head_early=head_early, transition=transition, decision_cap=decision_cap)
     phases = result["phases"][1:]
     if end-first != len(phases):
         raise ValueError(f"{tag} missing or extra ATPI phase")

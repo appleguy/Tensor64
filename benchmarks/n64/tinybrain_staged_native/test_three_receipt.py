@@ -27,6 +27,35 @@ class TestThree(unittest.TestCase):
             self.assertEqual([(p["input"],p["output"]) for p in r["phases"][2:]],
                              list(zip(ids,ids[1:])))
 
+    def test_linked_workload_cap_independent_of_prompt(self):
+        def linked_wire(tokens):
+            raw = example(tokens).replace("prompt=23", "prompt=22")
+            raw = raw.replace("djobs=12192", "djobs=11664").replace("ajobs=8304", "ajobs=7944")
+            raw = raw.replace("projects=16256", "projects=15552")
+            outputs = list(tokens[1:]) + [0]*(12-len(tokens))
+            more_ids = "".join(f",t{i}={outputs[i-1]}" for i in range(4, 12))
+            return raw.replace(",setup=", more_ids + ",setup=", 1)
+
+        cases = ((7,), (30, 7), tuple(range(20, 32)), (*range(20, 31), 7))
+        for tokens in cases:
+            with self.subTest(tokens=tokens):
+                raw = linked_wire(tokens)
+                r = validate(raw, prompt=22, decision_cap=11)
+                self.assertEqual(r["ids"]["steps"], len(tokens)-1)
+                self.assertEqual(r["ids"]["stop"], int(tokens[-1] in (1, 7)))
+                self.assertEqual([(p["input"], p["output"]) for p in r["phases"][2:]],
+                                 list(zip(tokens, tokens[1:])))
+        early = linked_wire((30, 7))
+        capped = linked_wire(tuple(range(20, 32)))
+        for bad in (early.replace("t11=0", "t11=9"), early.replace(",t11=0", ""),
+                    capped.replace("steps=11,stop=0", "steps=10,stop=0")):
+            with self.assertRaises(ValueError):
+                validate(bad, prompt=22, decision_cap=11)
+        with self.assertRaises(ValueError):
+            validate(early, prompt=23, decision_cap=11)
+        with self.assertRaises(ValueError):
+            validate(capped, prompt=22, decision_cap=10)
+
     def test_bad(self):
         for ids in ((2,), (1,7), (4,5), (4,7,6,7), (2,5,9,32000)):
             with self.assertRaises(ValueError):

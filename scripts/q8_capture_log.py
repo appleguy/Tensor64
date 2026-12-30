@@ -580,6 +580,7 @@ JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
                                        "tinybrain-joint-whole-v6-q6d-b42-probe",
                                        "tinybrain-joint-whole-v6-q6d-b42-head",
                                        "tinybrain-joint-whole-v6-q6d-b42-clock",
+                                       "tinybrain-joint-whole-v6-q6d-b50",
                                        "tinybrain-router-b18-early0",
                                        "tinybrain-router-b18-serial700",
                                        "tinybrain-router-b18-serial0",
@@ -740,6 +741,8 @@ def terminals(fixture):
         if fixture in ("tinybrain-joint-whole-v6-q6d-b42", "tinybrain-joint-whole-v6-q6d-b42-probe",
                        "tinybrain-joint-whole-v6-q6d-b42-head", "tinybrain-joint-whole-v6-q6d-b42-clock"):
             prompt, cap = 24, 2
+        if fixture == "tinybrain-joint-whole-v6-q6d-b50":
+            prompt, cap = 22, 11
         end = f"{tag},END,prompt={prompt}"
         suffix = "bad=0,drain=1,release=1"
         return (

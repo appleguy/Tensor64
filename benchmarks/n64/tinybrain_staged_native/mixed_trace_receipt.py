@@ -13,7 +13,7 @@ END = "TBMT,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
 def validate(lines, *, physical=True, prompt=23, projection=None, series=None, grouped=False, sd_hits=0,
-             tiles=()):
+             tiles=(), decision_cap=None):
     if isinstance(lines, str):
         lines = lines.splitlines()
     rows = [s.strip() for s in lines if s.startswith("TBMT,")]
@@ -41,7 +41,7 @@ def validate(lines, *, physical=True, prompt=23, projection=None, series=None, g
         else:
             ordinary.append(row.replace("TBMT,", "TBMD,", 1).replace("build=tbmt28", "build=tbmd28"))
     result = _validate(ordinary, prompt=prompt, tiles=tiles, direct=True, projection=projection,
-                       series=series, grouped=grouped, sd_hits=sd_hits)
+                       series=series, grouped=grouped, sd_hits=sd_hits, decision_cap=decision_cap)
     if len(windows) != count*len(OPS):
         raise ValueError("TBMT missing operator")
     for i,p in enumerate(result["phases"]):

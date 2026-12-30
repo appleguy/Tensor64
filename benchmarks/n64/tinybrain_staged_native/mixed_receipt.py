@@ -3,7 +3,7 @@ END = "TBMG,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
 def validate(lines, *, physical=True, prompt=23, direct=False, projection=None, series=None, grouped=False,
-             sd_hits=0, tiles=()):
+             sd_hits=0, tiles=(), decision_cap=None):
     tag = "TBMD" if direct else "TBMG"
     end = END.replace("TBMG",tag)
     if isinstance(lines, str):
@@ -79,7 +79,7 @@ def validate(lines, *, physical=True, prompt=23, direct=False, projection=None, 
         if ids["prefill"] != ids["input"] or max(ids["input"],ids["next"]) >= 32000:
             raise ValueError("TBMG token dependency")
     else:
-        cap = {24: 2, 25: 11}.get(prompt, 3)
+        cap = {24: 2, 25: 11}.get(prompt, 3) if decision_cap is None else decision_cap
         names = [f"t{n+1}" for n in range(cap)]
         ids = record("IDS","prefill steps stop "+" ".join(names)+" setup finish total")
         outputs = [ids["prefill"]]+[ids[k] for k in names]

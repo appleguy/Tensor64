@@ -51,14 +51,15 @@ def validate_rebound(lines, *, physical=True, rom_zhash):
 
 def _split(lines, physical, rom_zhash, *, early_pi=False, offset=0x700,
            attention_handoffs=(), prompt=23, tiles=(), placement_pin=None, suffix_early=None, q6_down=False,
-           dense_early=True, serial=False, transition=False, head_only=False):
+           dense_early=True, serial=False, transition=False, head_only=False, decision_cap=None):
     if transition and serial:
         raise ValueError("transition probe requires two landings")
     landings = 1 if serial else 2
     result = _validate_session(lines, physical, "TBDS", landings, rolling=not serial, early_pi=early_pi,
                                attention_handoffs=attention_handoffs, prompt=prompt, tiles=tiles,
                                placement_pin=placement_pin, suffix_early=suffix_early,
-                               q6_down=q6_down, dense_early=dense_early, transition=transition, head_only=head_only)
+                               q6_down=q6_down, dense_early=dense_early, transition=transition, head_only=head_only,
+                               decision_cap=decision_cap)
     result.update(landings=2 if head_only else landings, offset=offset, rom_zhash=rom_zhash,
                   whole_cold=True, strict_tickets=True, split=True)
     return result

@@ -63,7 +63,7 @@ def _resident_packets(layer, size):
     raise ValueError("TBJP inconsistent shape, alignment or guard addresses")
 
 
-def _placed_slots(rows, tag, pin, exchange, prompt, tiles):
+def _placed_slots(rows, tag, pin, exchange, prompt, tiles, decision_cap):
     # validate_joint has checked every original tag and normalized to TBLF.
     first = next((i for i, s in enumerate(rows) if s.startswith("TBLF,PLACE,")), -1)
     end = next((i for i, s in enumerate(rows) if s.startswith("TBLF,WAVE,")), -1)
@@ -101,17 +101,17 @@ def _placed_slots(rows, tag, pin, exchange, prompt, tiles):
     if placement_pin(["TBJP,"+s[5:] for s in rows[first:end]]) != pin:
         raise ValueError(f"{tag} layout differs from the registered placement")
     result = validate_slots(rows[:first]+rows[end:], physical=True, fixed=True, quotas=quotas,
-                            exchange=exchange, prompt=prompt, tiles=tiles,
+                            exchange=exchange, prompt=prompt, tiles=tiles, decision_cap=decision_cap,
                             prefix_ranks=prefix_ranks if any(prefix_ranks) else ())
     result["placement"] = dict(pin=pin, quotas=quotas, slots=records)
     return result
 
 
 def validate_placed(lines, *, physical, tag, build, pin=PLACE_PIN, exchange=(), prompt=23, listed=False,
-                    head_grants=2, tiles=(), head_early=True, transition=False):
+                    head_grants=2, tiles=(), head_early=True, transition=False, decision_cap=None):
     return validate_joint(lines, physical=physical, head_grants=head_grants, tag=tag, build=build, listed=listed,
                           head_early=head_early, transition=transition,
-                          decode_slots=lambda rows: _placed_slots(rows, tag, pin, exchange, prompt, tiles))
+                          decode_slots=lambda rows: _placed_slots(rows, tag, pin, exchange, prompt, tiles, decision_cap))
 
 
 def validate(lines, *, physical=True):

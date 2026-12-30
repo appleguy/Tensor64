@@ -104,7 +104,7 @@ def validate(lines, *, physical=True):
 
 
 def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=(), prompt=23,
-                   prefix_ranks=(), tiles=()):
+                   prefix_ranks=(), tiles=(), decision_cap=None):
     # The placement decoder supplies independently checked rank counts.
     # Legacy TBLS and TBLF retain their original layout.
     if len(quotas) != LAYERS or any(q < 0 or q > EMPTY for q in quotas):
@@ -141,7 +141,8 @@ def validate_slots(lines, *, physical, fixed, quotas=QUOTAS, exchange=(), prompt
             base.append("TBRQ," + row[5:])
     base.extend("TBRQ," + row[5:] for row in rows[end:])
     base[0] = base[0].replace(f"build={build},", "build=tbrq28,", 1)
-    result = attention(base, prompt=prompt, tiles=tiles, extra_hits=sum(x["hits"] for x in phases))
+    result = attention(base, prompt=prompt, tiles=tiles, extra_hits=sum(x["hits"] for x in phases),
+                       decision_cap=decision_cap)
     expected = LAYERS*(len(phases)-1) + (LAYERS-1 if tiles else 0)
     if len(phases) != len(result["phases"]) or end-first != expected:
         raise ValueError("expert slots: incomplete EXP or WAVE rows")

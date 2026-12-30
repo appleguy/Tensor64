@@ -11,7 +11,7 @@ END = "TBMH,END,prompt=23,steps=1,bad=0,drain=1,release=1"
 
 
 def validate(lines, *, physical=True, prompt=23, all_roles=False, series=None, grouped=False, sd_hits=0,
-             tiles=()):
+             tiles=(), decision_cap=None):
     tag = "TBMA" if all_roles else "TBMH"
     build = tag.lower()+"28"
     if isinstance(lines, str):
@@ -59,7 +59,8 @@ def validate(lines, *, physical=True, prompt=23, all_roles=False, series=None, g
         stats.append(x)
     if len(stats)!=count:
         raise ValueError("missing projections")
-    result = trace(base, prompt=prompt, tiles=tiles, projection=extra, series=series, grouped=grouped, sd_hits=sd_hits)
+    result = trace(base, prompt=prompt, tiles=tiles, projection=extra, series=series, grouped=grouped, sd_hits=sd_hits,
+                   decision_cap=decision_cap)
     for i,(p,x) in enumerate(zip(result["phases"],stats)):
         if all_roles and i:
             attention_drains = 48 + (46 if i == 1 and tiles else 0)

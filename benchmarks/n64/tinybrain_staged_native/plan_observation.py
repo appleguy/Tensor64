@@ -626,17 +626,19 @@ ROUTER_VIEW = {
 }
 
 
-def _native_views(lines, direct, *, b10=False, b42=False):
+def _native_views(lines, direct, *, b10=False, b42=False, linked_prompt=None):
     """Preserve actual copy counters. The older transport decoder counts all native joins."""
     pattern = r"TBDS,END,prompt=25,steps=([0-9]|1[01])," if b10 else r"TBDS,END,prompt=23,steps=([0-3]),"
     if b42:
         pattern = r"TBDS,END,prompt=24,steps=([0-2]),"
+    if linked_prompt is not None:
+        pattern = rf"TBDS,END,prompt={linked_prompt},steps=([0-9]|1[01]),"
     terminal = re.match(pattern, lines[-1])
     if not terminal or not lines[-3].startswith("TBDS,IDS,"):
         raise ValueError("missing router view terminal")
     steps = int(terminal[1])
     start = len(lines)-3-12*steps
-    marker = "TBDS,RID,l=11," if b10 or b42 else "TBDS,AP,"
+    marker = "TBDS,RID,l=11," if b10 or b42 or linked_prompt is not None else "TBDS,AP,"
     if start <= 0 or not lines[start-1].startswith(marker):
         raise ValueError("incomplete native router rows")
     result = []
@@ -911,6 +913,8 @@ def _check_router(result, rows):
 
 FIRST_COLLECTION = "tinybrain-joint-whole-v6-q6d-b42"
 FIRST_ROM = "eda144b502730682d98327b18946cdf6e5711b0013ba302f72fb5ff7eb63e90a"
+B50_FIXTURE = "tinybrain-joint-whole-v6-q6d-b50"
+B50_ROM = "e1fb9be512d4ec9d35947cf0bd3f020e7e543b4bdf8a0f498867b9dbff138cd0"
 
 
 FULL_HEAD_FIXTURE = FIRST_COLLECTION + "-head"
@@ -977,17 +981,19 @@ def _check_transition(result, probe):
         raise ValueError("head issued before bypass folded")
 
 
-def _first_collection(lines, physical, rom_zhash, *, transition=False, head_only=False):
+def _first_collection(lines, physical, rom_zhash, *, transition=False, head_only=False,
+                      prompt=24, decision_cap=None):
     lines, queue = _queue_witness(lines, 4, serial=True)
     if transition:
         lines, probe = _transition_records(lines)
-    lines, views = _native_views(lines, 0, b42=True)
-    ranks = _router_rows(lines, 0, (24,))
+    lines, views = _native_views(lines, 0, b42=decision_cap is None,
+                                 linked_prompt=prompt if decision_cap is not None else None)
+    ranks = _router_rows(lines, 0, (prompt,))
     split = _split_decoder()
     result = _join(lines, 17, lambda raw: split(
-        raw, physical, rom_zhash, early_pi=False, offset=0x700, prompt=24,
+        raw, physical, rom_zhash, early_pi=False, offset=0x700, prompt=prompt,
         q6_down=True, dense_early=False, serial=not transition,
-        transition=transition, head_only=head_only), (0, 0), {})
+        transition=transition, head_only=head_only, decision_cap=decision_cap), (0, 0), {})
     if transition:
         _check_transition(result, probe)
         result["transition"] = probe
@@ -1060,6 +1066,11 @@ def _clock_block(lines):
 
 def validate(lines, *, physical=True, rom_zhash, fixture=None):
     """Streamed scorer for the measured build. No plan files required on the host."""
+    if fixture == B50_FIXTURE or rom_zhash == B50_ROM:
+        if fixture != B50_FIXTURE or rom_zhash != B50_ROM:
+            raise ValueError("b50 fixture and linked ROM disagree")
+        return _first_collection(lines, physical, rom_zhash, head_only=True,
+                                 prompt=22, decision_cap=11)
     if fixture == CLOCK_FIXTURE or rom_zhash == CLOCK_ROM:
         if fixture != CLOCK_FIXTURE or rom_zhash != CLOCK_ROM:
             raise ValueError("clock fixture and linked ROM disagree")

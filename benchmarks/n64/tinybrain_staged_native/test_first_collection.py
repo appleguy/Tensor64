@@ -7,8 +7,8 @@ from test_joint_decision_receipt import sample
 from test_router_prefill import wire
 
 
-def first_wire(tokens=(31, 33, 7)):
-    """Extend the 23-position synthetic route without adding another expert."""
+def first_wire(tokens=(31, 33, 7), *, prompt=24, cap=2):
+    """Resize the 23-position synthetic route without adding another expert."""
     single = {"JOINT", "ATPI", "RPI", "XPI", "DCACHE", "SCALE"}
     serial = iter(line.replace("TBDL,", "TBDS,") for line in sample(tokens, landings=1).splitlines()
                   if line.split(",")[1] in single)
@@ -17,7 +17,11 @@ def first_wire(tokens=(31, 33, 7)):
     # joins on each warm step, including the router's 12 pairs of fragments.
     extra_calls, extra_sectors = 50-2, 1918-3
     steps = len(tokens)-1
-    for line in wire(False, tokens).splitlines():
+    donor = wire(False, tokens).splitlines()
+    last_ranks = {int(layer.split("=")[1]): int(ids[-6:], 16)
+                  for _, _, layer, ids in (line.split(",") for line in donor
+                                           if line.startswith("TBDS,RID,"))}
+    for line in donor:
         tag = line.split(",")[1]
         if tag in single:
             line = next(serial)
@@ -32,8 +36,12 @@ def first_wire(tokens=(31, 33, 7)):
             fan = [int(x, 36) for x in fields["fan"]]
             if i == 1:
                 if layer < 11:
-                    for e in range(4):
-                        fan[e] += 1
+                    if prompt == 24:
+                        for e in range(4):
+                            fan[e] += 1
+                    else:
+                        for shift in (15, 10, 5, 0):
+                            fan[(last_ranks[layer] >> shift) & 31] -= 1
                     fields["fan"] = "".join("0123456789abcdefghijklmnop"[n] for n in fan)
                 waves.append(dict(layer=layer, fanout=fan))
             else:
@@ -41,15 +49,15 @@ def first_wire(tokens=(31, 33, 7)):
                 packed = sum(e << (15-5*r) for r, e in enumerate(rank))
                 views.append(f"TBDS,RVIEW,i={i},l={layer},direct=0,ids={packed},row21=1065353216")
         elif tag == "RT" and int(fields["l"]) < 11:
-            fields.update(n=24, full=24)
+            fields.update(n=prompt, full=prompt)
         elif tag == "RID" and int(fields["l"]) < 11:
-            fields["ids"] += "000443"  # Experts 0, 1, 2, 3 in that order.
+            fields["ids"] = fields["ids"] + "000443" if prompt == 24 else fields["ids"][:-6]
         elif tag == "MIX" and i == 1:
-            fields["projects"] = 265*64
+            fields["projects"] = (11*prompt+1)*64
         elif tag == "PROJ" and i == 1:
-            fields.update(djobs=265*48, ajobs=24*360+24)
+            fields.update(djobs=(11*prompt+1)*48, ajobs=prompt*360+24)
         elif tag == "IMEM" and i == 1:
-            counts, drains, digest = _program(waves, True, prompt=24, q6_down=True)
+            counts, drains, digest = _program(waves, True, prompt=prompt, q6_down=True)
             loads, reuse = counts[int(fields["id"])]
             fields.update(load=loads, reuse=reuse, ticks=loads)
         elif tag == "IMEM_END" and i == 1:
@@ -88,16 +96,23 @@ def first_wire(tokens=(31, 33, 7)):
                 add(key, steps*extra_calls)
         elif tag == "IDS":
             rows.extend(views)
-            del fields["t3"]
+            tail = {k: fields.pop(k) for k in ("setup", "finish", "total")}
+            for step in range(1, max(cap, 3)+1):
+                key = f"t{step}"
+                if step > cap:
+                    del fields[key]
+                else:
+                    fields.setdefault(key, 0)
+            fields.update(tail)
         elif tag == "END":
-            fields["prompt"] = 24
+            fields["prompt"] = prompt
         rows.append("TBDS," + tag + "," + ",".join(f"{key}={v}" for key, v in fields.items()))
     return "\n".join(rows) + "\n"
 
 
-def full_head_wire(tokens=(31, 33, 7)):
+def full_head_wire(tokens=(31, 33, 7), **workload):
     rows = []
-    for line in first_wire(tokens).splitlines():
+    for line in first_wire(tokens, **workload).splitlines():
         if line.startswith(("TBDS,JOINT,", "TBDS,DCACHE,", "TBDS,SCALE,")):
             tag, kind, *fields = line.split(",")
             row = dict(field.split("=", 1) for field in fields)
@@ -121,6 +136,17 @@ def full_head_wire(tokens=(31, 33, 7)):
 
 
 class FullWarmHead(unittest.TestCase):
+    def test_b50_linked_workload(self):
+        for tokens in ((7,), (31, 33, 7)):
+            rows = full_head_wire(tokens, prompt=22, cap=11)
+            result = observe.validate(rows, fixture=observe.B50_FIXTURE, rom_zhash=observe.B50_ROM)
+            self.assertEqual(result["ids"]["steps"], len(tokens)-1)
+            with self.assertRaises(ValueError):
+                observe.validate(rows, fixture=observe.B50_FIXTURE, rom_zhash=observe.FULL_HEAD_ROM)
+        wrong = full_head_wire((31, 33, 35), prompt=22, cap=11)
+        with self.assertRaises(ValueError):
+            observe.validate(wrong, fixture=observe.B50_FIXTURE, rom_zhash=observe.B50_ROM)
+
     def test_warm_head_only(self):
         for tokens in ((7,), (31, 7), (31, 33, 7), (31, 33, 35)):
             result = observe.validate(full_head_wire(tokens), fixture=observe.FULL_HEAD_FIXTURE,
