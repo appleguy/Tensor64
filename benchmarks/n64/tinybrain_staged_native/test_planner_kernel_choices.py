@@ -220,6 +220,53 @@ class KernelBinding(unittest.TestCase):
         cls.table = [0x80090000,0x80090400]
         cls.nm = "80090000 00000400 r tb_pk_value_parts\n"
 
+    def test_q6h_emits_only_admitted_plan(self):
+        from contextlib import nullcontext
+        from io import StringIO
+        root = Path(__file__).parent / "development/v6"
+        inputs = {k:root/v for k,v in pc._read(root/"bundle.json")["inputs"].items()}
+        written = {}
+
+        def capture(path, mode="r", *args, **kwargs):
+            if mode != "x":
+                return open(path, mode, *args, **kwargs)
+            written[path.name] = StringIO()
+            return nullcontext(written[path.name])
+
+        def emit(**extra):
+            opts = dict(prompt=len(self.workload.prompt), steps=self.workload.cap, **extra)
+            audit = {}
+            written.clear()
+            with patch.object(Path, "open", capture):
+                pc.bind_kernel_choices(files=dict(inputs), options=dict(kernel_options=opts),
+                    link=inputs["imem-plan"].parent/"link.nm", out=root, audit=audit)
+            return json.loads(written["kernel-choices.json"].getvalue()), audit["kernels"]["basis"]
+
+        with patch("plan_measurements.select_q6h", autospec=True) as select:
+            stock, basis = emit()
+            select.assert_not_called()
+            self.assertNotIn("q6h", stock)
+            self.assertNotIn("q6h", basis)
+            offer = {"live":[]}
+            select.return_value = None, {"reason":"no applicable price"}
+            unavailable, basis = emit(q6h=offer)
+            self.assertEqual(basis["q6h"], select.return_value[1])
+            self.assertEqual(unavailable, stock)
+            plan = {"epochs":[5, 7], "live":[]}
+            select.return_value = plan, {"reason":"fixture"}
+            selected, basis = emit(q6h=offer)
+            self.assertEqual(selected, dict(stock, q6h=plan))
+            self.assertEqual(basis["q6h"], select.return_value[1])
+            self.assertEqual(select.call_count, 2)
+            request = select.call_args.kwargs
+            for key, expected in dict(offer=offer, program=dict(self.program, v_kernel=STOCK),
+                    description=self.model, workload=self.workload, split=self.split, whole=self.whole,
+                    linked=(inputs["imem-plan"].parent/"link.nm").read_text()).items():
+                self.assertTrue(request[key] == expected, key)
+            select.side_effect = ValueError("invalid offer")
+            with self.assertRaisesRegex(ValueError, "invalid offer"):
+                emit(q6h={"live":False})
+
     def test_warm_router(self):
         from joint_warm_router import bind, PADDED
         base = self.memory.layout[0][0]

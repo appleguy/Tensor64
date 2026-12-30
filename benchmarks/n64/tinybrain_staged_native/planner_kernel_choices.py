@@ -290,6 +290,15 @@ def bind_kernel_choices(*, files, options, link, out, audit, dense_capture=None)
     keys = ("router_prices","router_confidence","ap_prices","queue_envelope","v_prices","v_evidence")
     choices = dict(v_kernel=chosen["v_kernel"],router_masks=masks,router_grant=grant,ap=ap,
                    basis=basis,**{k:opts.get(k) for k in keys})
+    if "q6h" in opts:
+        # Reprice and bind complete epochs against this invocation's link, including sizing.
+        from plan_measurements import select_q6h
+        resident, q6h_basis = select_q6h(offer=opts["q6h"], program=chosen,
+            description=description, workload=workload, linked=linked, split=split, whole=whole)
+        if resident is not None:
+            choices["q6h"] = resident
+        # An unavailable offer must not change the incumbent's action identity.
+        basis = dict(basis, q6h=q6h_basis)
     if "warm_router" in opts:
         if not shell:
             raise ValueError("warm router requires the router shell")
