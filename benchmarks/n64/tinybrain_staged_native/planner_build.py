@@ -262,6 +262,9 @@ def produce(config, out, *, producer=None, bind=None, link=None, ring_issue=None
     if out.exists():
         raise ValueError('choose a fresh planner output directory')
     params = dict(spec['options'])
+    # options() binds --rolling-cache-strip with scale=True and the RSP
+    # selector for this mixed-v6 producer. Split readers are bound separately.
+    params['dense_cache'] = 4
     info = workload_info(workload, active_demand=params.get('active_demand', False)) if workload is not None else None
     check_binding(info, binding)
     if info is not None:

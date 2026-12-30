@@ -22,6 +22,7 @@ def verify(stages,result,prefix=None,*,lifetimes=(None,)):
     posted,refresh=0,None
     offset=prefix.elapsed if prefix else 0
     accesses=list(prefix.tape) if prefix else []
+    preparation=prefix.preparation if prefix else ()
     active=list(prefix.pending) if prefix else []
     sources=list(prefix.catalog) if prefix else []
     pages=dict(prefix.pages) if prefix else {}
@@ -108,6 +109,11 @@ def verify(stages,result,prefix=None,*,lifetimes=(None,)):
                                      len(epochs)==len(result.waves),sources)
             offset+=edge.before
         trace=tuple(step.precision.trace(w,p,d))
+        if step.prepare is not None:
+            extra,preparation=step.prepare(w,p,preparation)
+            trace=extra+trace
+        else:
+            preparation=()
         accesses.extend(replace(a,begin=a.begin+offset,end=a.end+offset) for a in trace)
         final={(k,u):p.witness[e].end for k,u,e in step.finish}
         if len(final)!=len(step.finish):
@@ -149,8 +155,8 @@ def verify(stages,result,prefix=None,*,lifetimes=(None,)):
                 active.remove(value)
             for a in f.trace:
                 if (not 0<=a.begin<a.end<=f.duration or
-                        a.op not in {"I","R","W","flush","invalidate","wb"}):
-                    raise ValueError("invalid CPU operation")
+                        a.op not in {"I","R","W","flush","invalidate","wb","SP"}):
+                    raise ValueError("invalid fence operation")
                 if a.op in {"W","flush","invalidate"} and any(
                         max(a.address,x.lo)<min(a.address+a.size,x.hi) for x in active):
                     raise ValueError("write before fence handback")
@@ -172,7 +178,7 @@ def verify(stages,result,prefix=None,*,lifetimes=(None,)):
     for left,right in zip(ordered,ordered[1:]):
         if left[1]>right[0]:
             raise ValueError("catalog alias")
-    if (state.elapsed!=offset or selected["wall"]!=offset or state.tape!=tuple(accesses)
+    if (state.preparation!=preparation or state.elapsed!=offset or selected["wall"]!=offset or state.tape!=tuple(accesses)
             or state.pending!=tuple(active) or dict(state.metrics)!=selected["metrics"]
             or dict(state.pages)!=pages or tuple(sources)!=state.catalog or selected["windows"]!=state.layout):
         raise ValueError("incorrect boundary state")

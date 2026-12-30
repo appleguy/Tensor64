@@ -41,7 +41,8 @@ class _Position(TokenInputs):
         return {i:dict(position=self.position) for i in range(self.description["layers"])}
 
 
-def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,q4s="q",bind_stage=None,bind_stages=None):
+def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,q4s="q",bind_stage=None,bind_stages=None,
+           dense_cache=None,expert_schedule=None):
     t = Token(timed,lane,link,inputs=inputs)
     t.windows,t.pages = pages.layout(strip, q4s)
     t.back = {k:int(row[0],16) for k,row in imem.verify_symbols(link.read_text(), strip, q4s).items()}
@@ -57,7 +58,11 @@ def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,q4s="q",bind_st
         role = s.wave.requests[0].band.role
         precision = replace(s.precision,seconds=seconds,
                             trace=de.tiled(t.nm,t.shapes,t.out[role]))
-        s = Complete.program_step(t,replace(s,wave=v6.price(s.wave,None,clocks),precision=precision))
+        s = replace(s,wave=v6.price(s.wave,None,clocks),precision=precision)
+        if dense_cache is not None:
+            from token_v6 import bind_dense_cache
+            s = bind_dense_cache(t,s,dense_cache,expert_schedule=expert_schedule)
+        s = Complete.program_step(t,s)
         program, = s.programs
         uses = tuple(tuple("q4s" if x=="q4" else x for x in row) for row in program.uses)
         steps.append(replace(s,programs=(replace(program,uses=uses),)))
@@ -68,8 +73,14 @@ def _dense(inputs,link,timed,lane,clocks,seconds,strip="stock",*,q4s="q",bind_st
     elif bind_stage is not None:
         steps[0] = bind_stage(steps[0],link)
     cloudpickle.register_pickle_by_value(sys.modules[__name__])
-    return remote(de.select,tuple(steps),t.nm,de.imem_paging.default_model(),
+    docs = remote(de.select,tuple(steps),t.nm,de.imem_paging.default_model(),
                   inputs.timing(t.spec.layouts))
+    if dense_cache is not None:
+        docs["decision_waves"]["audit"]["dense_cache"] = dict(
+            mode=dense_cache, head="rsp", timing="inclusive service, modeled contact positions",
+            unknown_secondary="trailer union sensitivity, not measured traffic or a time bound",
+            experts="selected templates" if expert_schedule is not None else "preselection")
+    return docs
 
 
 def _groups(waves,sector):
@@ -295,7 +306,7 @@ def produce(*, inputs, link, timed, lane, score, out, options):
         bind_stages = contacts.bind
     docs = _dense(inp,link,timed,lane,clocks,seconds,program.strip_backing,q4s=program.q4s_backing,
                   bind_stage=opts.get("bind_entry_stage"),
-                  bind_stages=bind_stages)
+                  bind_stages=bind_stages,dense_cache=opts.get("dense_cache"))
     dense = docs["decision_waves"]
     layout = dense["layout"]
     memory = inp.memory(layout)

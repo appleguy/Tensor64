@@ -55,7 +55,12 @@ def issue_profiles(steps, costs):
     return tuple(orders),tuple(prices),exhaustive
 
 
-def select(steps,nm,model,timing=None):
+def select(steps,nm,model,timing=None,*,prefix=None,return_boundary=False):
+    """Local continuation takes a closed winning boundary, never another layout.
+
+    Remote production currently exports one representative decision as JSON.
+    Continuations retain cumulative metrics but emit decision-relative waves.
+    """
     imem_paging._DEFAULT_MODEL=model
     orders=tuple((b,)*len(steps) for b in (True,False))
     single=len(steps[0].precision.layouts[0][1])==1
@@ -67,21 +72,27 @@ def select(steps,nm,model,timing=None):
         orders,prices,exhaustive=issue_profiles(steps,costs)
     if single:
         orders=((False,)*len(steps),)
-    n=len(steps[0].precision.layouts)*len(orders)
+    layouts=steps[0].precision.layouts
+    if prefix is not None:
+        layouts=[row for row in layouts if tuple(row[1])==prefix.layout]
+        if len(layouts)!=1 or prefix.pending or prefix.session:
+            raise ValueError("dense continuation requires the same closed layout")
+    n=len(layouts)*len(orders)
     if timing is not None:
         timing=dict(timing,issues=(timing['early'] and not single,)*len(steps))
-    result=hz.select_horizon(steps,orders=orders,limit=n,timing=timing,issue_costs=prices,
+    result=hz.select_horizon(steps,prefix=prefix,orders=orders,limit=n,timing=timing,issue_costs=prices,
                              share_dense=True)
     if len(result.audit["rows"])!=n or result.audit["truncated"]:
         raise ValueError("incomplete dense issue search")
-    docs=Token.export(SimpleNamespace(nm=nm),steps,result,'decision',write=False)
+    docs=Token.export(SimpleNamespace(nm=nm),steps,result,'decision',write=False,
+                      prefix_ticks=prefix.elapsed if prefix else 0)
     if prices:
         docs["decision_waves"]["audit"]["issue_profile_search"] = {
             "offered": len(orders), "fully_enumerated": exhaustive,
         }
         for wave in docs["decision_waves"]["waves"]:
             wave["active_landings"]=1+max(ram for _,op,_,ram in wave["actions"] if op=="USE")
-    return docs
+    return (docs,result.state) if return_boundary else docs
 
 
 def run(timed,lane,out,link=LINK,strip=False,*,check=False,inputs=None,all_offsets=None,

@@ -22,7 +22,7 @@ class Hold:
 
 @dataclass(frozen=True)
 class Fence:
-    """Closed-guest CPU work. Access times are relative to this interval."""
+    """Closed-guest work. Access times are relative to this interval."""
     name: str
     duration: int
     trace: tuple = ()
@@ -44,6 +44,7 @@ class Stage:
     continue_after: bool = False  # next admitted group permits an open controller
     after: tuple = ()    # ordered Fence operations after guest release
     fixed_home: str = ""  # closed, transient staging in an existing data home
+    prepare: object = None  # (wave, plan, incoming) -> (contacts, immutable outgoing)
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,7 @@ class Boundary:
     tape: tuple         # retained for independent replay only
     session: tuple = ()  # backend, absolute next ticket, optional refresh tick
     drains: tuple = ()
+    preparation: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -117,6 +119,12 @@ def _carry(step,w,p,prior,tape):
 
 def _advance(step,program,candidate,prev,life=None,last=False):
     w,p,d,r,tape=candidate
+    # Templates are memoized across issue histories. Resolve landing state
+    # only on this particular branch, after relocation and before replay.
+    outgoing = ()
+    if step.prepare is not None:
+        extra,outgoing = step.prepare(w,p,prev.preparation if prev else ())
+        tape = extra+tape
     prior=prev.session if prev else ()
     opened=prior if life is None else ()
     session=()
@@ -162,7 +170,7 @@ def _advance(step,program,candidate,prev,life=None,last=False):
         raise Conflict("cannot insert closed-guest work inside a session")
     for f in step.after:
         if (f.duration<=0 or not f.name or any(a.end>f.duration or a.begin<0 for a in f.trace)
-                or any(a.op not in ("R","W","I","wb","flush","invalidate") for a in f.trace)):
+                or any(a.op not in ("R","W","I","wb","flush","invalidate","SP") for a in f.trace)):
             raise ValueError("invalid fence interval")
         live={x.key:x for x in pending}
         for key in f.finish:
@@ -218,7 +226,7 @@ def _advance(step,program,candidate,prev,life=None,last=False):
     return Boundary(step.precision.geometry,tuple(r["windows"]),_link(step,program),
                     tuple(pages.items()),tuple(tags.items()),tuple(rows.items()),pending,
                     tuple(catalog),offset+elapsed,tuple(cost.items()),
-                    (prev.tape if prev else ())+shifted,session,drains)
+                    (prev.tape if prev else ())+shifted,session,drains,outgoing)
 
 
 def select_rows(rows, prices, seconds, *, truncated=False, timing=None):

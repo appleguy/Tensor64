@@ -6,6 +6,7 @@ import horizon_v6 as hv
 from horizon_v6 import pv,v,h,placement
 from ring_pi_link import Symbols
 from token_inputs import TokenInputs
+from scale_cache import PACKETS, LINE, INDEX_LINES, prepare
 from codesign.tick_e2e import joint_horizon as hz
 from codesign.tick_e2e.joint_precision import Access,choose
 from codesign.tick_e2e.horizon_verify import verify
@@ -18,12 +19,80 @@ def cpu(name,ops=(),finish=(),publish=()):
     return hz.Fence(name,max(1,len(trace)),trace,tuple(finish),tuple(publish))
 
 
-def tiled(nm,shapes,output):
+def _footprint(valid, backing):
+    key, = (k for k,v in PACKETS.items() if (v["valid"],v["backing"])==(valid,backing))
+    return key
+
+
+def _trailers(keys):
+    """Sensitivity only: each possible prior trailer line once, no global eviction."""
+    lines = {i for k in keys for a,b in PACKETS[k]["maintenance"] for i in range(a,b,LINE)}
+    spans = []
+    for i in sorted(lines):
+        if spans and spans[-1][1] == i:
+            spans[-1] = spans[-1][0], i+LINE
+        else:
+            spans.append((i,i+LINE))
+    return spans
+
+
+def cache_prepares(wave, plan, shapes, prior, index_marker, *, mode=4):
+    """Resolve checked mode-4 contacts and outgoing shape provenance per landing.
+
+    A None slot denotes the linked zero state, including primary after scratch.
+    The index marker only satisfies Access's address field. Tick counts the
+    geometry's indices and writes dirty lines back to their actual tags.
+    """
+    slots = {lo:i for i,(lo,_) in enumerate(wave.grants["rdram"].windows)}
+    if mode not in (3,4) or len(prior)!=len(slots):
+        raise ValueError("missing mode-4 landing provenance")
+    state = list(prior)
+    addresses = {r.id:r.address for r in plan.reservations}
+    order = [(plan.witness[t.id+(".arm" if wave.ring else ".post")], t)
+             for t in plan.transfers]
+    contacts = []
+    end = 0
+    for post,t in sorted(order,key=lambda pair:pair[0].start):
+        address = addresses[t.ram]
+        if address not in slots:
+            raise ValueError("mode-4 preparation requires an identified landing")
+        slot = slots[address]
+        if not end<=post.start<post.end:
+            raise ValueError("ambiguous mode-4 preparation order")
+        end = post.end
+        b = t.band
+        (shape,) = (name for name,p in shapes.items()
+                    if (p["valid"],p["backing"])==(b.valid_bytes,b.pi_bytes))
+        if shape not in PACKETS or shapes[shape]["maintenance"]!=PACKETS[shape]["maintenance"]:
+            raise ValueError("unverified mode-4 packet footprint")
+        old = state[slot] if mode==4 else None
+        if old is None:
+            contacts.append(Access(post.start,post.end,"index",index_marker,1))
+        else:
+            spans = _trailers(old) if isinstance(old,frozenset) else prepare(old)["intervals"]
+            contacts.extend(Access(post.start,post.end,"flush",address+lo,hi-lo)
+                            for lo,hi in spans)
+        state[slot] = shape
+    return tuple(contacts),tuple(state)
+
+
+def score_scan(start,end,output,size):
+    """WB and SP input read in an existing priced scan interval."""
+    if end-start<2 or size<=0 or size%8:
+        raise ValueError("missing priced head scan contact interval")
+    yield Access(start,start+1,"wb",output,size)
+    yield Access(start+1,end,"SP",output,size)
+
+
+def tiled(nm,shapes,output,*,cache_prior=None,head_rsp=False,final_scan=None,deferred=False):
     """Scale and tile spans from the packed loader. Relative positions within USE are estimates."""
     def events(w,p,d):
         ram={r.id:r.address for r in p.reservations}
         count=0
-        for t in p.transfers:
+        if cache_prior is not None:
+            prep,_ = cache_prepares(w,p,shapes,cache_prior,nm["buffer"][0])
+            yield from prep
+        for index,t in enumerate(p.transfers):
             b=t.band
             shape,=(x for x in shapes.values() if (x['valid'],x['backing'])==(b.valid_bytes,b.pi_bytes))
             addr=ram[t.ram]
@@ -31,12 +100,22 @@ def tiled(nm,shapes,output):
             pi=p.witness[t.events['pi_issue']]
             use=p.witness[t.consumers[0]]
             assert post.end<=pi.start and pi.end<=use.start
-            yield Access(post.start,post.end,'flush',addr,b.pi_bytes)
+            if cache_prior is None and not deferred:
+                yield Access(post.start,post.end,'flush',addr,b.pi_bytes)
             yield Access(pi.start,pi.end,'PI',addr,b.pi_bytes)
             n=shape['tiles']
+            reduce = tail = False
+            if head_rsp and b.role=="head":
+                meta = w.model.bindings[t.consumers[0]]
+                reduce = meta["ordered_reduce"]
+                score_end = output+4*(count+shape["rows"])
+                tail = index+1==len(p.transfers) and score_end<nm["head_scores"][1]
+                if reduce!=(score_end==nm["head_scores"][1] or tail):
+                    raise ValueError("head reduction disagrees with score capacity")
+            tile_end = use.end-(3 if reduce and not tail else 1 if head_rsp and b.role=="head" else 0)
             for i,(a,z) in enumerate(shape['cpu_reads']):
-                left=use.start+(use.end-use.start)*i//n
-                right=use.start+(use.end-use.start)*(i+1)//n
+                left=use.start+(tile_end-use.start)*i//n
+                right=use.start+(tile_end-use.start)*(i+1)//n
                 first=i*shape['stride']
                 assert first<a<z<=b.valid_bytes and left<right
                 yield Access(left,right,'SP',addr+first,a-first)
@@ -45,10 +124,27 @@ def tiled(nm,shapes,output):
             if b.role=='head':
                 meta=w.model.bindings[t.consumers[0]]
                 assert rows==meta['rows'] and output+4*(count+rows)<=nm['head_scores'][1]
-                yield Access(use.end-2,use.end-1,'W',output+count*4,rows*4)
+                if head_rsp:
+                    yield Access(tile_end,tile_end+1,"W",output+count*4,rows*4)
+                else:
+                    yield Access(use.end-2,use.end-1,'W',output+count*4,rows*4)
                 count+=rows
                 if meta['ordered_reduce']:
-                    yield Access(use.end-1,use.end,'R',output,count*4)
+                    if not head_rsp:
+                        yield Access(use.end-1,use.end,'R',output,count*4)
+                    elif tail and deferred:
+                        # The post-release prefix scan lives in the two closed
+                        # markers installed by bind_dense_cache below.
+                        if p.witness[t.events["ram_release"]].end > p.result.makespan:
+                            raise ValueError("late head packet release")
+                    elif tail:
+                        scan = p.witness.get(final_scan)
+                        release = p.witness[t.events["ram_release"]]
+                        if scan is None or scan.start<release.end:
+                            raise ValueError("partial head scan requires its priced post-release witness")
+                        yield from score_scan(scan.start,scan.end,output,count*4)
+                    else:
+                        yield from score_scan(tile_end+1,use.end,output,count*4)
                     count=0
             else:
                 dest=output[b.role] if isinstance(output,dict) else output
@@ -56,6 +152,86 @@ def tiled(nm,shapes,output):
                 yield Access(use.end-1,use.end,'W',dest+b.row*4,rows*4)
         assert count==0
     return events
+
+
+def _after_experts(prior, down, groups, secondary):
+    """Resolve only if both already-selected hit and miss templates agree."""
+    if groups is None:
+        possible = prior if isinstance(prior,frozenset) else {prior} if prior else set()
+        return frozenset((*possible,"q4",down))
+    def last(stream):
+        shape = None
+        for g in stream:
+            for i,op,_,slot in g["actions"]:
+                if op=="PI_ISSUE" and slot==1:
+                    r = g["requests"][i]
+                    shape = _footprint(r["valid_bytes"],r["pi_bytes"])
+                    if r["ram"]!=secondary or shape!=("q4" if r["role"]!="down" else down):
+                        raise ValueError("expert contact differs from linked template")
+        return shape
+    hit = last((groups["gate"],groups["down"]))
+    miss = last((groups["bypass"],))
+    if hit==miss:
+        return hit or prior
+    return _after_experts(prior,down,None,secondary)
+
+
+def bind_dense_cache(token, step, mode, *, expert_schedule=None):
+    """Bind only the ordinary warm resident HP waves of the V6 producer.
+
+    Native scratch and planned split transfers have their own cache paths.
+    They clear primary provenance only. Expert hit and bypass streams can
+    overwrite either landing between O and the next norm. The dense search
+    precedes route selection, so that secondary history is unknown here.
+    """
+    g = step.precision.geometry
+    if type(mode) is not int or mode not in (3,4) or (g.d_line,g.d_sets)!=(LINE,INDEX_LINES):
+        raise ValueError("unsupported resident cache policy or geometry")
+    first = step.wave.requests[0].band
+    role = first.role
+    if role not in ("q","k","v","o","head") or step.wave.ring or step.prepare is not None:
+        raise ValueError("expected one unbound dense matrix")
+    nm,shapes,output = token.nm,token.shapes,token.out[role]
+    marker = nm["buffer"][0]
+    # Every Q starts after native scratch. The first Q can preserve a
+    # secondary from this candidate's prior decision. For later Q and the
+    # head, do not invent expert traffic or silently reuse stale O trailers.
+    scratch = role in ("q","head")
+    gap = len(token.doc["expert_layers"])-1 if role=="head" else first.layer-1 if role=="q" else -1
+    groups = None
+    if gap>=0:
+        matrix = token.doc["expert_layers"][gap]["roles"]["down"]
+        down = _footprint(matrix["valid_bytes"],matrix["padded_bytes"])
+        if expert_schedule is not None:
+            groups = {g["role"]:g for g in expert_schedule["groups"]
+                      if g["kind"]=="expert" and g["layer"]==gap}
+
+    def transition(w,p,prior):
+        windows = w.grants["rdram"].windows
+        if not prior:
+            # No preceding prefill/decision supplied: unknown, not proven zero.
+            prior = (frozenset(PACKETS),)*len(windows)
+        if scratch:
+            prior = (None,*prior[1:])
+        if gap>=0 and len(prior)==2:
+            prior = None,_after_experts(prior[1],down,groups,windows[1][0])
+        return cache_prepares(w,p,shapes,prior,marker,mode=mode)
+
+    after = step.after
+    if role=="head":
+        capacity = nm["head_scores"][1]-output
+        tail = sum(4*step.wave.model.bindings[r.consumers[0]]["rows"]
+                   for r in step.wave.requests) % capacity
+        if tail:
+            # The head service already includes reduction. Use only the
+            # existing drain and terminal markers for ordering, with no
+            # extra ticks. Whole-token replay has its own priced scan cut.
+            if [(f.name,f.duration,f.trace) for f in after]!=[("drain.head",1,()),("terminal",1,())]:
+                raise ValueError("missing closed head scan markers")
+            after = tuple(replace(f,trace=(replace(a,begin=0,end=1),))
+                          for f,a in zip(after,score_scan(0,2,output,tail),strict=True))
+    trace = tiled(nm,shapes,output,head_rsp=True,deferred=True)
+    return replace(step,precision=replace(step.precision,trace=trace),after=after,prepare=transition)
 
 
 class Token:
@@ -158,7 +334,7 @@ class Token:
         head=replace(head,grants={**head.grants,'rdram':v.grant(self.layout)})
         yield self.stage(head,tiled(self.nm,self.shapes,self.out['head']),after=(cpu('drain.head'),cpu('terminal')))
 
-    def export(self,steps,result,name,*,write=True):
+    def export(self,steps,result,name,*,write=True,prefix_ticks=0):
         assert not result.state.pending
         guest=hv.guest_plan(self.nm,result.waves[-1][2]['actions'],replace(result,waves=result.waves[:4]))
         clock=0
@@ -185,7 +361,7 @@ class Token:
                 for k in f.finish:
                     del holds[k]
                 holds.update({x.key:x for x in f.publish})
-        assert not holds and clock==result.state.elapsed
+        assert not holds and clock+prefix_ticks==result.state.elapsed
         docs={name+'_plan':guest,name+'_waves':dict(layout=result.state.layout,waves=waves,audit=result.audit)}
         if write:
             for stem,doc in docs.items():
