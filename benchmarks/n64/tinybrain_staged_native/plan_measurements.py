@@ -160,6 +160,10 @@ def _linked_bundle_details(bundle, *, reference=None):
 def select_linked_bundle(table_path, *, objective):
     """Select a measured reference bundle without applying its timing to a build."""
     table = json.loads(table_path.read_text())
+    if table.get("schema") == "whole-run-v1":
+        if objective != "answer":
+            raise ValueError("whole-run-v1 requires --objective answer")
+        return _whole_run(table, table_path.parent)
     rows = table["programs"]
     variants = {row["variant"] for row in rows}
     if len(variants) < 2 or len(variants) != len(rows):
@@ -186,6 +190,110 @@ def select_linked_bundle(table_path, *, objective):
                     for binding in bindings)):
         result["guest_mode"] = "q6-down-pair"
     return bundle, result
+
+
+def _executable(root, row):
+    """Keep the producer's sizing map distinct from the final SDK map."""
+    from whole_run_link import recipe_flags
+    bundle = (root / row["bundle"]).resolve()
+    common, plan, symbols, binding = _linked_bundle_details(bundle, reference=row["rom"])
+    mode = row["guest_mode"]
+    if (not common["observed"] or not re.fullmatch("[a-f0-9]{64}", row["rom"])
+            or mode not in (None, "q6-down-pair")
+            or (binding.pages[7] == "strip" and mode != "q6-down-pair")):
+        raise ValueError("incompatible observed guest mode")
+    # Different implementations can move every address. Each exact schedule
+    # is already covered by its full plan identity.
+    common.pop("schedule")
+    final = _identity((root / row["final_map"]).read_text())
+    if (plan, symbols, final) != (row["plan"], row["symbols"], row["final_symbols"]):
+        raise ValueError("changed plan, sizing symbols or final symbols")
+    recipe = dict(bundle=str(bundle), measured_reference=row["rom"], final_symbols=final,
+                  guest_mode=mode, text_placement=row["text_placement"])
+    recipe_flags(recipe)
+    return common, recipe
+
+
+def _run_clocks(arm, rom, hz):
+    """Consume Sim's through-handback score. OP6 is nested, never added."""
+    capture, summary = arm["capture"], arm["summary"]
+    result = capture["result"]
+    ids = result["ids"]
+    n = summary["steps"]
+    if (capture["rom_zhash"] != rom or result["rom_zhash"] != rom
+            or result["physical"] is not True or result["hz"] != hz
+            or summary["idle_verified"] is not True or summary["stop"] != 1
+            or ids["stop"] != 1 or type(n) is not int or n < 1 or ids["steps"] != n):
+        raise ValueError("unmatched ROM, incomplete handback or missing STOP")
+    phases = [p for p in arm["phase_counts"] if p["i"] > 0]
+    if ([p["i"] for p in phases] != list(range(1, n+2)) or
+            any(type(p[k]) is not int or p[k] <= 0 for p in phases for k in ("wall","op6"))):
+        raise ValueError("incomplete phase clocks")
+    total, prefill, decode = (summary[k] for k in
+                             ("handback_count","prefill_count","warm_total_count"))
+    if (any(type(t) is not int for t in (total, prefill, decode)) or
+            total != ids["total"] or total < prefill+decode
+            or prefill != phases[0]["wall"] or decode != sum(p["wall"] for p in phases[1:])):
+        raise ValueError("inconsistent whole-run clocks")
+    trajectory = [ids["prefill"], *(ids[f"t{i}"] for i in range(1,n+1))]
+    return trajectory, dict(handback_count=total, prefill_count=prefill,
+        decisions=n, decode_mean_count=decode/n, prefill_op6_count=phases[0]["op6"],
+        decode_op6_mean_count=sum(p["op6"] for p in phases[1:])/n)
+
+
+def _check_parity(parity, *, historical_base=False):
+    keys = ("ids", "state", "waves", "media", "phase_traffic", "prefill_routes")
+    if any(parity[k] is not True for k in keys):
+        raise ValueError("different observed work")
+    # Earlier controls did not report warm ranks. A reported mismatch always counts.
+    ranks = parity["warm_ranks_and_scores"]
+    if ranks is not True and not (historical_base and ranks is None):
+        raise ValueError("incompatible warm routes or scores")
+
+
+def _whole_run(table, root):
+    """Rank only complete, matched executions. An unpriced set keeps the incumbent."""
+    base = table["incumbent"]
+    programs = {row["variant"]: row for row in table["programs"]}
+    if len(programs) != len(table["programs"]):
+        raise ValueError("duplicate whole-run variant")
+    # An invalid incumbent executable cannot be used as a fallback.
+    context, fallback = _executable(root, programs[base])
+    builds = {base: fallback}
+    winner, clocks = base, {}
+    try:
+        score = json.loads((root / table["score"]).read_text())
+        if (context != table["context"] or context["split_cache"] is not False
+                or type(score["hz"]) is not int or score["hz"] <= 0):
+            raise ValueError("changed workload or clock")
+        _check_parity(score["matched_parity"])
+        trajectory = None
+        for name, row in programs.items():
+            if name != base:
+                common, builds[name] = _executable(root, row)
+                if common != context:
+                    raise ValueError("different workload")
+            if row["historical"] is not (row["arm"] in score.get("historical_parity", {})):
+                raise ValueError("missing or changed historical comparison")
+            if row["historical"]:
+                _check_parity(score["historical_parity"][row["arm"]], historical_base=name == base)
+            ids, clocks[name] = _run_clocks(score["arms"][row["arm"]], row["rom"], score["hz"])
+            if trajectory is not None and ids != trajectory:
+                raise ValueError("different generated IDs")
+            trajectory = ids
+        best = min(c["handback_count"] for c in clocks.values())
+        tied = [k for k,c in clocks.items() if c["handback_count"] == best]
+        winner = base if base in tied else min(tied)
+        reason = ("tie, retained incumbent" if len(tied) > 1 and winner == base else
+                  "incumbent fastest" if winner == base else "lower through-handback count")
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        clocks = {}
+        reason = f"unpriced, retained incumbent: {exc}"
+    chosen = builds[winner]
+    return Path(chosen["bundle"]), dict(
+        schema="whole-run-v1", variant=winner, objective="answer", reason=reason,
+        timing_scope="reference only", hz=score["hz"] if clocks else None,
+        clocks=clocks, fallback=fallback, **chosen)
 
 
 def compatible(tables, context):

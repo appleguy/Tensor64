@@ -7,10 +7,88 @@ import os
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 import plan_measurements as m
+
+
+class WholeRun(unittest.TestCase):
+    def setUp(self):
+        self.ctx = dict(position=25, observed=True, split_cache=False, bundle_metadata="workload")
+        self.table = dict(schema="whole-run-v1", context=self.ctx, incumbent="base",
+                          score="score.json", programs=[])
+        parity = dict(ids=True, state=True, waves=True, media=True, phase_traffic=True,
+                      prefill_routes=True, warm_ranks_and_scores=True)
+        self.score = dict(hz=100, arms={}, matched_parity=parity,
+                          historical_parity={"base": dict(parity, warm_ranks_and_scores=None)})
+        for name, total, warm in (("base",100,50), ("probe",110,40), ("alt",90,45)):
+            rom = name[0] if name != "probe" else "c"
+            rom *= 64
+            self.table["programs"].append(dict(variant=name, arm=name, historical=name=="base",
+                bundle=name, rom=rom, guest_mode="q6-down-pair", text_placement=None,
+                final_map=name+".nm", final_symbols=name, symbols="scout", plan="shared"))
+            self.score["arms"][name] = dict(
+                capture=dict(rom_zhash=rom, result=dict(physical=True, hz=100, rom_zhash=rom,
+                    ids=dict(steps=1, stop=1, prefill=13, t1=7, total=total))),
+                phase_counts=[dict(i=1, wall=total-warm-5, op6=7), dict(i=2, wall=warm, op6=5)],
+                summary=dict(handback_count=total, steps=1, stop=1, idle_verified=True,
+                             prefill_count=total-warm-5, warm_total_count=warm))
+
+    def choose(self, objective="answer"):
+        def read(path):
+            if path.suffix == ".nm":
+                return path.stem
+            return json.dumps(self.table if path.name == "menu.json" else self.score)
+        def details(path, reference):
+            return dict(self.ctx,schedule=path.name), "shared", "scout", SimpleNamespace(pages=["strip"]*8)
+        with (patch.object(Path,"read_text",read), patch.object(m,"_identity",lambda s:s),
+              patch.object(m,"_linked_bundle_details",details)):
+            return m.select_linked_bundle(Path("menu.json"), objective=objective)[1]
+
+    def test_total_not_local_gain(self):
+        with self.assertRaisesRegex(ValueError,"answer"):
+            self.choose("decode")
+        result = self.choose()
+        self.assertEqual(result["variant"], "alt")
+        self.assertEqual(result["fallback"]["measured_reference"], "b"*64)
+        self.assertEqual(result["clocks"]["alt"]["handback_count"], 90)
+        self.table["programs"].pop()
+        self.assertEqual(self.choose()["variant"], "base")  # faster decode loses on handback
+
+    def test_ties(self):
+        def total(n):
+            arm = self.score["arms"]["probe"]
+            arm["summary"]["handback_count"] = arm["capture"]["result"]["ids"]["total"] = n
+            arm["summary"]["prefill_count"] = arm["phase_counts"][0]["wall"] = n-45
+        total(90)
+        self.assertEqual(self.choose()["variant"], "alt")
+        self.table["programs"].reverse()
+        self.assertEqual(self.choose()["variant"], "alt")
+        self.table["programs"].pop(0)
+        total(100)
+        self.assertEqual(self.choose()["variant"], "base")
+
+    def test_unmatched_inputs_keep_incumbent(self):
+        row = self.table["programs"][-1]
+        arm = self.score["arms"]["alt"]
+        for obj,key,bad in ((row,"symbols","final"), (row,"final_symbols","probe"),
+                            (row,"plan","other"), (row,"guest_mode",None), (row,"rom","b"*64),
+                            (row,"text_placement",{"schema":"unknown"}),
+                            (arm,"phase_counts",[]), (arm["summary"],"idle_verified",False),
+                            (self.score["matched_parity"],"waves",False),
+                            (self.score["matched_parity"],"media",False),
+                            (self.score["historical_parity"]["base"],"prefill_routes",False),
+                            (self.score["historical_parity"]["base"],"warm_ranks_and_scores",False)):
+            with self.subTest(key=key), patch.dict(obj,{key:bad}):
+                result = self.choose()
+                self.assertEqual((result["variant"],result["clocks"]), ("base",{}))
+        del arm["phase_counts"][0]["op6"]
+        self.assertEqual(self.choose()["variant"], "base")
+        with patch.dict(self.table["programs"][0], text_placement={"schema":"unknown"}):
+            with self.assertRaisesRegex(ValueError, "placement"):
+                self.choose()
 
 
 class Ranking(unittest.TestCase):
