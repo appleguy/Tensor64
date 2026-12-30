@@ -261,6 +261,42 @@ class TestWholeToken(TestCase):
         with self.assertRaises(ValueError):
             _cut_prices(t, cal)
 
+    def test_matched_activation_changes_prices_before_replay(self):
+        from whole_token_v6 import _cut_prices
+        t = SimpleNamespace(doc=dict(layers=2, top_k=2, image="image"),
+                            route=[dict(position=23, ids=[1, 3]), dict(position=23, ids=[2, 4])],
+                            fixed=[{1}, set()])
+        workload = {"position": 23, "prompt": "b18"}
+        cal = dict(workload=workload, position=23, image="image", layers=2, batches=4,
+                   activation=100, combine=20, source="pair", reference_rom="ref")
+        pair = dict(schema="tick-activation-cpu-v1", evidence="physical_matched_activation",
+                    workload=workload, image="image", position=23, calibration_source="pair",
+                    reference_rom="ref", candidate_rom="new", cut="OP6.outside_reader",
+                    routes=[[1, 3], [2, 4]], reference_ticks=100, candidate_ticks=88)
+
+        def price(rom, service=pair):
+            return _cut_prices(t, cal, workload, activation_service=service, rom=rom)
+
+        ref, new = price("ref"), price("new")
+        self.assertEqual(ref, _cut_prices(t, cal, workload))
+        self.assertEqual(sum(q.value for q in new.values()), 108)
+        self.assertEqual(new["mix0"], ref["mix0"])
+        self.assertEqual(new["L0.E1.activate"].evidence_class, "aggregate_proration")
+        exact = dict(pair, events={"L0.E1.activate": {"reference": 28, "candidate": 16}})
+        ref, new = price("ref", exact), price("new", exact)
+        self.assertEqual(sum(q.value for q in ref.values()), 120)
+        self.assertEqual(sum(q.value for q in new.values()), 108)
+        self.assertEqual(new["L0.E1.activate"].evidence_class, "physical_matched_activation")
+        self.assertEqual(new["L1.E2.activate"], ref["L1.E2.activate"])
+        for bad in (dict(pair, routes=[[3, 1], [2, 4]]),
+                    dict(pair, reference_ticks=101),
+                    dict(pair, events={"mix0": {"reference": 28, "candidate": 16}}),
+                    dict(exact, candidate_ticks=87)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                price("new", bad)
+        with self.assertRaises(ValueError):
+            price("different ROM")
+
     def test_in_place_transform(self):
         from codesign.tick_e2e.event_ir import Event, Graph
         from codesign.tick_e2e.verify_schedule import Interval

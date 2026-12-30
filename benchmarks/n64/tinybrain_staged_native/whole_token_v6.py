@@ -4,6 +4,7 @@ from itertools import groupby
 import linked_pages_v8 as pages
 from pathlib import Path
 from dataclasses import replace
+from codesign.event_sim.icache_placement import replace_activation_count
 from codesign.tick_e2e import joint_horizon, joint_ring, whole_policy, whole_token
 from codesign.tick_e2e.inventory import Quantity
 from token_complete import Complete
@@ -64,12 +65,71 @@ def _matrix_slices(wave, output, description):
     return results
 
 
-def _cut_prices(t, calibration, workload=None):
+def _activation_service(path):
+    def unique(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError("duplicate activation service key " + key)
+            result[key] = value
+        return result
+
+    return json.loads(path.read_text(), object_pairs_hook=unique)
+
+
+def _matched_activation(service, calibration, routes, rom, names):
+    """Bind physical OP6 totals before distributing them across scheduler events."""
+    reference, candidate = service["reference_rom"], service["candidate_rom"]
+    expected = dict(schema="tick-activation-cpu-v1", evidence="physical_matched_activation",
+                    workload=calibration["workload"], image=calibration["image"],
+                    position=calibration["position"], calibration_source=calibration["source"],
+                    cut="OP6.outside_reader", routes=[list(row["ids"]) for row in routes])
+    if (any(service.get(k) != v for k, v in expected.items())
+            or reference == candidate or reference != calibration.get("reference_rom")
+            or rom not in (reference, candidate)):
+        raise ValueError("activation service does not match the admitted link and cut")
+    baseline = service["reference_ticks"]
+    changed = service["candidate_ticks"]
+    if type(baseline) is not int or baseline != calibration["activation"] or baseline <= 0:
+        raise ValueError("activation service does not match the calibrated reference Count")
+    if type(changed) is not int or changed <= 0:
+        raise ValueError("invalid candidate activation Count")
+    leaves = service.get("events", {})
+    if not isinstance(leaves, dict) or not leaves.keys() <= names:
+        raise ValueError("unknown activation leaf")
+    observed = {}
+    workload = calibration["source"]
+    for name, counts in leaves.items():
+        if not isinstance(counts, dict) or counts.keys() != {"reference", "candidate"}:
+            raise ValueError("activation leaf needs both measured Counts")
+        measured = {(workload, reference): counts["reference"],
+                    (workload, candidate): counts["candidate"]}
+        observed[name] = replace_activation_count(
+            {"activation": counts["reference"]}, workload=workload,
+            reference_link=reference, candidate_link=rom, measured=measured)["activation"]
+        if type(counts["candidate"]) is not int or counts["candidate"] < 0:
+            raise ValueError("invalid candidate leaf Count")
+    total = changed if rom == candidate else baseline
+    if leaves:
+        residual = baseline - sum(row["reference"] for row in leaves.values())
+        if (residual < 0 or residual != changed - sum(row["candidate"] for row in leaves.values())
+                or (leaves.keys() == names and residual != 0)):
+            raise ValueError("activation leaf Counts do not conserve the paired totals")
+        return residual, observed
+    return total, observed
+
+
+def _cut_prices(t, calibration, workload=None, *, activation_service=None, rom=None):
     """Partition exclusive OP wall once across the admitted decode."""
-    if calibration is None or calibration.get("workload") != workload:
+    if (calibration is None or calibration.get("workload") != workload
+            or activation_service is not None and workload is None):
+        if activation_service is not None:
+            raise ValueError("activation service requires matching cut calibration")
         return {}
     if (calibration["position"] != t.route[0]["position"]
             or calibration["image"] != t.doc["image"]):
+        if activation_service is not None:
+            raise ValueError("activation service requires matching cut position and image")
         return {}
     layers = t.doc["layers"]
     count = layers * t.doc["top_k"]
@@ -92,8 +152,17 @@ def _cut_prices(t, calibration, workload=None):
     total = calibration["activation"]
     if any(type(x) is not int or x <= 0 for x in (total, calibration["combine"])):
         raise ValueError("invalid exclusive wall")
+    if activation_service is not None:
+        total, observed = _matched_activation(
+            activation_service, calibration, t.route, rom, set(resident + rolling))
+        for name, ticks in observed.items():
+            prices[name] = Quantity(ticks, "cp0_tick", "physical_matched_activation",
+                                    calibration["source"])
+        resident = [name for name in resident if name not in observed]
+        rolling = [name for name in rolling if name not in observed]
+    remaining = len(resident) + len(rolling)
     # Round the resident share once. Allocate every remaining tick to misses.
-    share = (total * len(resident) + count//2) // count
+    share = (total * len(resident) + remaining//2) // remaining if remaining else 0
     allocate(resident, share, "activation")
     allocate(rolling, total-share, "activation")
     allocate([f"mix{i}" for i in range(layers)], calibration["combine"], "combine")
@@ -621,10 +690,14 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
                     g["requests"][i]["cart"] != rolling[page]
                     for i,op,page,_ in g["actions"] if op == "USE"):
                 raise ValueError("template and rolling page disagree")
-    prices = _cut_prices(t, spec.get("cut_calibration"), document.get("workload_info"))
+    activation_service = (_activation_service(config.parent / spec["activation_services"])
+                          if "activation_services" in spec else None)
+    rom = (_measured_cpu_rom(config, spec, bundle, document, decision, search, session)
+           if cpu_services is not None or activation_service is not None else None)
+    prices = _cut_prices(t, spec.get("cut_calibration"), document.get("workload_info"),
+                         activation_service=activation_service, rom=rom)
     retirement = cpu_services is not None and cpu_services["schema"] == "tick-retirement-cpu-v1"
     if cpu_services is not None:
-        rom = _measured_cpu_rom(config, spec, bundle, document, decision, search, session)
         if retirement and (advance or use_handoffs and schedule.get("matrix_handoffs")):
             raise ValueError("captured preparation order requires drained matrix boundaries")
         parent = (dict(cpu_services, schema="tick-attention-cpu-v1",
