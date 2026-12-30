@@ -17,12 +17,44 @@ except ModuleNotFoundError as error:
 LABELS = NAMES + ("attention normalization", "projection remainder", "CPU fold",
                   "PI issue", "PI wait", "PI restore", "RSP submit",
                   "projection job setup", "packet use remainder")
+PI_LABELS = LABELS + ("PI admission", "PI cache", "PI mapping", "PI arm",
+                      "PI issue tail", "PI join admission", "PI join ack",
+                      "PI timing restore", "PI join tail")
 EXCLUSIVE = {1: "attention remainder", 10: "packed action remainder",
              14: "SP DMA envelope remainder"}
 
 
+def _pi_steps(spans, packets):
+    """Check each split action against its one-based DMA request and enclosing call."""
+    actions = defaultdict(list)
+    for span in spans:
+        if span.kind == 10:
+            key = span.id, span.a + 1
+            if span.b not in (3, 4) or key not in packets:
+                raise ValueError("unexpected PI action")
+            # The guest may retry an action before the successful issue or join.
+            actions[key, span.b].append(span)
+        elif span.kind not in (1, 16, 18, 19, 20, 23) and span.kind < 24:
+            raise ValueError("unexpected PI window event")
+    for key, parts in packets.items():
+        if set(parts) != {18, 19, 20, 23, *range(24, 33)}:
+            raise ValueError("missing PI stage")
+        issue, restore, use = (parts[k] for k in (18, 20, 23))
+        if (issue.ticks or parts[27].stop != issue.start
+                or (parts[30].start,parts[31].stop) != (restore.start,restore.stop)
+                or parts[28].stop > parts[29].start or parts[32].stop > use.start):
+            raise ValueError("PI issue or restore boundary mismatch")
+        for opcode, stages in ((3,(24,25,26,27,28)), (4,(29,19,30,31,32))):
+            first, last = parts[stages[0]], parts[stages[-1]]
+            if (any(parts[a].stop != parts[b].start for a,b in zip(stages,stages[1:]))
+                    or not any(a.start <= first.start <= last.stop <= a.stop and a.c == 0
+                               for a in actions[key,opcode])):
+                raise ValueError("PI stages do not partition their successful action")
+
+
 def score(spans, phase_ticks, scope):
-    if scope == "attention":
+    labels = PI_LABELS if scope == "pi" else LABELS
+    if scope in ("attention","pi"):
         roots = [r for r in spans if r.kind == 1]
         projects = [r for r in spans if r.kind == 16]
         if len(roots) != 1 or sorted(p.id for p in projects) != [1, 2, 3, 4]:
@@ -37,11 +69,13 @@ def score(spans, phase_ticks, scope):
         start, stop = min(r.start for r in spans), max(r.stop for r in spans)
         projects = []
     totals, by_role = Counter(), defaultdict(Counter)
-    for left, right, span in exclusive_segments(spans, phase_ticks):
+    # In the sparse observer restore is exactly the union of ACK and timing restore.
+    cuts = [r for r in spans if r.kind != 20] if scope == "pi" else spans
+    for left, right, span in exclusive_segments(cuts, phase_ticks):
         delta = min(right, stop) - max(left, start)
         if delta <= 0:
             continue
-        label = (EXCLUSIVE.get(span.kind, LABELS[span.kind]) if span else "outside brackets")
+        label = (EXCLUSIVE.get(span.kind, labels[span.kind]) if span else "outside brackets")
         totals[label] += delta
         for parent in projects:
             share = min(parent.stop, right) - max(parent.start, left)
@@ -50,11 +84,13 @@ def score(spans, phase_ticks, scope):
 
     packets = defaultdict(dict)
     for r in spans:
-        if r.kind in (18, 19, 20, 23):
+        if r.kind in (18, 19, 20, 23) or (scope == "pi" and r.kind >= 24):
             slots = packets[r.id, r.a]
             if r.kind in slots:
                 raise ValueError("repeated PI or packet use identity")
             slots[r.kind] = r
+    if scope == "pi":
+        _pi_steps(spans, packets)
     dependencies = []
     for (group, ordinal), items in sorted(packets.items()):
         issue, poll, restore, use = (items.get(k) for k in (18, 19, 20, 23))
@@ -70,23 +106,25 @@ def score(spans, phase_ticks, scope):
                                  restore_to_use_ticks=use.start-restore.stop if use else None))
     if not dependencies:
         raise ValueError("missing observed PI packet edges")
-    if scope == "attention" and len(dependencies) != 32:
+    if scope in ("attention","pi") and len(dependencies) != 32:
         raise ValueError("L6 attention expects 32 linked Q/K/V/O packets")
     return dict(start=start, stop=stop, exclusive_ticks=dict(totals), exclusive_by_role=by_role,
                 pi_dependencies=dependencies,
-                spans=[dict(asdict(s), name=LABELS[s.kind]) for s in spans])
+                spans=[dict(asdict(s), name=labels[s.kind]) for s in spans])
 
 
 def decode(raw, *, scope="attention"):
-    if scope not in ("attention", "packed"):
+    if scope not in ("attention", "packed", "pi"):
         raise ValueError("invalid CPU window scope")
     lines = raw.splitlines() if isinstance(raw, str) else list(raw)
-    rows = [i for i, line in enumerate(lines) if line.startswith(("TBDS,JCWMETA,", "TBDS,JCWSPAN,"))]
+    wire = "JPI" if scope == "pi" else "JCW"
+    labels = PI_LABELS if scope == "pi" else LABELS
+    rows = [i for i, line in enumerate(lines) if line.startswith((f"TBDS,{wire}META,", f"TBDS,{wire}SPAN,"))]
     ids = [i for i, line in enumerate(lines) if line.startswith("TBDS,IDS,")]
     if (not rows or len(ids) != 1 or not rows[0] or not lines[rows[0]-1].startswith("TBDS,AP,")
             or rows != list(range(rows[0], ids[0]))):
         raise ValueError("CPU window wire must be contiguous after AP before IDS")
-    m = META.fullmatch(lines[rows[0]].replace("JCWMETA", "CPUMETA", 1))
+    m = META.fullmatch(lines[rows[0]].replace(wire+"META", "CPUMETA", 1))
     if not m:
         raise ValueError("invalid CPU window metadata")
     opened, done, base, ticks, count, drops = map(int, m.groups())
@@ -102,12 +140,12 @@ def decode(raw, *, scope="attention"):
         raise ValueError("missing, lost, or incomplete warm CPU window")
     spans = []
     for i in rows[1:]:
-        s = SPAN.fullmatch(lines[i].replace("JCWSPAN", "CPUSPAN", 1))
+        s = SPAN.fullmatch(lines[i].replace(wire+"SPAN", "CPUSPAN", 1))
         if not s:
             raise ValueError("malformed CPU window span")
         r = Span(*map(int, s.groups()))
-        if (r.n != len(spans) or not 0 < r.kind < len(LABELS) or not 0 <= r.start <= r.stop <= ticks
-                or r.layer != (6 if scope=="attention" else 0)):
+        if (r.n != len(spans) or not 0 < r.kind < len(labels) or not 0 <= r.start <= r.stop <= ticks
+                or r.layer != (0 if scope=="packed" else 6)):
             raise ValueError("CPU event outside selected scope")
         spans.append(r)
     return clean, dict(scope=scope, hz=HZ, ticks=ticks, base=base, **score(spans, ticks, scope))
@@ -116,7 +154,7 @@ def decode(raw, *, scope="attention"):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("usb_log", type=Path)
-    parser.add_argument("--scope", default="attention", choices=("attention", "packed"))
+    parser.add_argument("--scope", default="attention", choices=("attention", "packed", "pi"))
     args = parser.parse_args()
     raw = re.sub(rb"(?<=\n)\x00+", b"", args.usb_log.read_bytes()).decode("ascii")
     _, result = decode(raw, scope=args.scope)
