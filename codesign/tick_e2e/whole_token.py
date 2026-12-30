@@ -190,16 +190,16 @@ def _order(reservations, clock, posts, *, carry=False):
     return edges
 
 
-def _output_leases(outputs, after_events, events, *, kind="output", inputs=None):
+def _output_leases(outputs, after_events, events, *, kind="output", input_starts=None):
     """Keep linked copies and computed slices live through their actual last read."""
     reads, writes = defaultdict(list), defaultdict(list)
     reservations, leases = [], []
     for writer, band, result, local_reader, copy in outputs:
         # A fourth field names the prepared input group consuming an
-        # in-place update. Its first use includes preparation.
+        # in-place update. The preparer is its last reader.
         lo, hi, consumer = result[:3]
         update = len(result) == 4
-        if len(result) not in (3, 4) or (update and (copy or not inputs or result[3] not in inputs)):
+        if len(result) not in (3, 4) or (update and (copy or not input_starts or result[3] not in input_starts)):
             raise ValueError("unknown in-place consumer")
         targets = (local_reader,) if local_reader else after_events[consumer]
         if (len(targets) != 1 or type(lo) is not int or type(hi) is not int or
@@ -211,7 +211,7 @@ def _output_leases(outputs, after_events, events, *, kind="output", inputs=None)
         if update:
             reads[reader].append(key)
             writes[reader].append(key)
-            reader = inputs[result[3]][0][0]
+            reader = input_starts[result[3]]
         reservations.append(FixedReservation(key, band, "rdram", lo, hi-lo, (lo,hi), None, None,
                                              writer, writer, reader, False, False))
         leases.append(Lease(region, 0, writer, reader))
@@ -222,26 +222,27 @@ def _output_leases(outputs, after_events, events, *, kind="output", inputs=None)
                                   if e.id in reads or e.id in writes else e for e in events]
 
 
-def _input_leases(inputs, events):
-    """Reserve a prepared input from its first inclusive use to its final use."""
+def _input_leases(inputs, events, starts):
+    """Reserve the object from the preparing write through the final consumer."""
     reads, writes = defaultdict(list), defaultdict(list)
     fixed, leases = [], []
     for group, users in inputs.items():
         first, band, (lo, hi) = users[0]
+        producer = starts[group]
         last = users[-1][0]
         if not 0 <= lo < hi or any(span != (lo, hi) for _, _, span in users):
             raise ValueError("inconsistent prepared input extent")
         region = f"{first}.input"
         key = region + "@0"
         fixed.append(FixedReservation(key, band, "rdram", lo, hi-lo, (lo, hi), None, None,
-                                      first, first, last, False, False))
-        leases.append(Lease(region, 0, first, last))
-        writes[first].append(key)
+                                      producer, producer, last, False, False))
+        leases.append(Lease(region, 0, producer, last))
+        writes[producer].append(key)
         for use, _, _ in users:
             reads[use].append(key)
     return fixed, leases, [replace(e, reads=(*e.reads, *reads[e.id]),
                                     writes=(*e.writes, *writes[e.id]))
-                           if e.id in reads else e for e in events]
+                           if e.id in reads or e.id in writes else e for e in events]
 
 
 def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
@@ -269,6 +270,7 @@ def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
     prices, bindings, cuts, posts = {}, {}, {}, {}
     reservations, leases, markers = [], [], []
     outputs, scratch, after_events, inputs = [], [], defaultdict(list), defaultdict(list)
+    preparations = {}
     previous = ticket = start
     resident = False
     at = 0
@@ -293,6 +295,7 @@ def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
         for op, cost in after.get(name, ()):
             if isinstance(cost, Interior):
                 local_events, stamps, costs = _insert(local_events, stamps, costs, op, cost, name)
+                after_events[op].append(local(op))
                 span_ticks = max(t.end for t in stamps.values())
                 if cost.cost is None:
                     markers.append(local(op))
@@ -315,6 +318,9 @@ def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
             span = payload.get("fixed_scratch") if isinstance(payload, dict) else None
             if isinstance(payload, dict) and "fixed_input" in payload:
                 group, lo, hi = payload["fixed_input"]
+                op = payload.get("input_prepare")
+                if preparations.setdefault(group, op) != op:
+                    raise ValueError("inconsistent prepared input producer")
                 tx, = sources[e.id]
                 inputs[group].append((key, tx.band, (lo, hi)))
             if output is not None or result is not None or span is not None:
@@ -395,9 +401,19 @@ def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
         previous, resident = done, known
     if not cuts or advance - cuts.keys() or after.keys() - cuts.keys() or sp_dma.keys() - clock.keys():
         raise ValueError("unknown wave or empty stream")
-    for users in inputs.values():
+    input_starts = {}
+    for group, users in inputs.items():
         users.sort(key=lambda row: clock[row[0]].start)
-    fixed, output_leases, events = _output_leases(outputs, after_events, events, inputs=inputs)
+        first = users[0][0]
+        op = preparations[group]
+        if op is None:
+            input_starts[group] = first
+        else:
+            writers = after_events[op]
+            if len(writers) != 1 or clock[writers[0]].end > clock[first].start:
+                raise ValueError("missing, ambiguous or late input preparation")
+            input_starts[group] = writers[0]
+    fixed, output_leases, events = _output_leases(outputs, after_events, events, input_starts=input_starts)
     reservations.extend(fixed)
     leases.extend(output_leases)
     if scratch:
@@ -405,7 +421,7 @@ def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
         reservations.extend(fixed)
         leases.extend(local_leases)
     if inputs:
-        fixed, local_leases, events = _input_leases(inputs, events)
+        fixed, local_leases, events = _input_leases(inputs, events, input_starts)
         reservations.extend(fixed)
         leases.extend(local_leases)
     if carry:

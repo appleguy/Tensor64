@@ -179,7 +179,11 @@ def _activation(nm, band, page, width, abi, spans):
     dst, size = abi[prefix + "ADDR"], abi[prefix + "BYTES"]
     count, rest = divmod(width, 256)
     hi = lo + count * size
-    if (lo & 15 or rest or count < 1 or hi > limit or
+    # The CPU also writes format, columns and scales beyond the SP code
+    # plane. Protect the linked object, but charge only actual DMA slices.
+    stride = abi["INPUT_VECTOR_BYTES"]
+    if (lo & 15 or rest or count < 1 or stride & 15 or hi > lo + stride or
+            lo + stride > limit or (limit - lo) % stride or
             (dst, dst + size) != spans["activation"]):
         raise ValueError("activation exceeds linked input or DMEM plane")
     # Q and K share a preparation, as do every gate/up visit in this layer.
@@ -191,7 +195,7 @@ def _activation(nm, band, page, width, abi, spans):
     writeback = ((lo, hi),) if page in ("q4s", "q8") else tuple(
         (source, source + n) for source, _, n in dma)
     return dict(symbol=symbol, dma=dma, dma_bytes=hi-lo, writeback=writeback,
-                writeback_at="prepare" if page == "q8" else "project"), (group, lo, hi)
+                writeback_at="prepare" if page == "q8" else "project"), (group, lo, lo + stride)
 
 
 def _payload(t, plan, tx, visits, catalog, abi):
@@ -435,6 +439,28 @@ def _expert_services(token, after, receipt, groups):
         raise ValueError("foreign or already charged expert CPU service")
 
 
+def _bind_preparations(payloads, expert_groups):
+    """Move the write to its own event only when it is outside the project."""
+    result = {}
+    for key, payload in payloads.items():
+        if not isinstance(payload, dict) or "fixed_input" not in payload:
+            result[key] = payload
+            continue
+        (layer, role, expert), _, _ = payload["fixed_input"]
+        if role in ("qk", "v", "o"):
+            op = f"prepare.{role[0]}{layer}"
+        elif expert_groups is not None and role == "ffn":
+            op = f"prepare.gate{layer}"
+        elif (expert_groups is not None and role == "down"
+              and expert_groups[layer]["group"] == "Q4"):
+            op = f"prepare.down.L{layer}.E{expert}"
+        else:
+            result[key] = payload
+            continue
+        result[key] = dict(payload, input_prepare=op)
+    return result
+
+
 def _bind_retirements(token, receipt, groups=None):
     """Charge measured cuts once, in program order on the captured serial boundaries."""
     rows = receipt["events"]
@@ -498,7 +524,8 @@ def _bind_retirements(token, receipt, groups=None):
         raise ValueError("foreign CPU services")
     if "expert_cpu" in receipt:
         _expert_services(token, after, receipt, groups)
-    return whole_token.join(token.streams, after=after, sp_dma=token.sp_dma)
+    payloads = _bind_preparations(token.sp_dma, groups if "expert_cpu" in receipt else None)
+    return whole_token.join(token.streams, after=after, sp_dma=payloads)
 
 
 def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_services=None):
@@ -509,7 +536,9 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
     document = read(bundle)
     files = document["inputs"]
     policy = read(bundle.parent/files["placement"])
-    decision = read(bundle.parent/files["mixed-issue-plan"])
+    decision_file = bundle.parent/files["mixed-issue-plan"]
+    decision = read(decision_file)
+    decision["linked"] = str((decision_file.parent / decision["linked"]).resolve())
     search = read(bundle.parent/"search.json")
     session = read(bundle.parent/files["session-plan"])
     program = read(bundle.parent/files["imem-plan"])
@@ -540,7 +569,7 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
     schedule = read(bundle.parent/files["whole-schedule"])
     rolling = schedule.get("rolling_pages")
     if rolling is not None:
-        from cart_pages_v6 import page_spans, placement, bind_wave
+        from cart_pages_v6 import page_spans, placement, bind_wave as bind_rolling
         plan = placement(bundle.parent/files["placement"], description=inp.description)
         windows = page_spans(plan,rolling,schedule.get("rolling_domain"))
         for key,g in groups.items():
@@ -594,7 +623,7 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True, cpu_
                 w = replace(w, ring=replace(w.ring, managed=True, close=False, first=first,
                                             depth=session["selected"]["credits"]))
                 if rolling is not None:
-                    w = bind_wave(w, windows)
+                    w = bind_rolling(w, windows)
                 first += len(w.requests)
         results, final = {}, None
         if b.role == "head":

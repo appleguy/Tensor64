@@ -19,7 +19,7 @@ def geometry(binding):
     # linked program. They are compiled into the autonomous strip images.
     values.update(Q4_TILE_STRIDE=1184, Q6_TILE_STRIDE=1680, Q8_TILE_STRIDE=2176,
                   STRIP_TILE_STRIDE=1680, Q4S_TILE_STRIDE=1184, STRIP_RETURN_STRIDE=96,
-                  Q4S_RETURN_BYTES=64, HEAD_SCORE_BYTES=4)
+                  Q4S_RETURN_BYTES=64, HEAD_SCORE_BYTES=4, INPUT_VECTOR_BYTES=0x690)
     for kind, layout in (('Q4', ('ACTIVATION', 'WEIGHT', 'RAW')),
                          ('Q6', ('ACTIVATION', 'WEIGHT', 'RAW')),
                          ('Q8', ('ACTIVATION', 'WEIGHT', 'RAW')),
@@ -108,7 +108,9 @@ def apply(unit, data, binding):
     )
     for old, new in edits:
         data = edit(data, old, new)
-    return c_layout(binding) + '\n' + data
+    return (c_layout(binding) + '\n' + data +
+            '\n_Static_assert(sizeof(struct tb_pk_input) == JPD_INPUT_VECTOR_BYTES, '
+            '"prepared input layout differs from the planner");\n')
 
 
 def strip_assembly(driver, binding):

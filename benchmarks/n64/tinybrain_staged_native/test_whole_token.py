@@ -103,16 +103,23 @@ class TestWholeToken(TestCase):
 
     def test_activation_planes_and_tail_price(self):
         from whole_token_v6 import _activation, _price_tail
-        nm = dict(projection_input=(0x1000, 0x1600))
+        nm = dict(projection_input=(0x1000, 0x1d20))
         def activation(role, width):
             return _activation(nm, SimpleNamespace(layer=2, role=role), 'q8', width,
-                               dict(Q8_ACTIVATION_ADDR=2048, Q8_ACTIVATION_BYTES=512),
+                               dict(Q8_ACTIVATION_ADDR=2048, Q8_ACTIVATION_BYTES=512,
+                                    INPUT_VECTOR_BYTES=0x690),
                                dict(activation=(2048, 2560)))
         meta, lease = activation('q', 768)
         self.assertEqual(lease, activation('k', 768)[1])
         self.assertNotEqual(lease, activation('v', 768)[1])
         self.assertEqual(meta['dma'], ((4096,2048,512), (4608,2048,512), (5120,2048,512)))
         self.assertEqual(meta['writeback'], ((4096, 5632),))
+        self.assertEqual(lease[1:], (4096, 4096 + 0x690))
+        self.assertEqual(meta['dma_bytes'], 1536)
+        nm["projection_input"] = (0x1000, 0x1600)
+        with self.assertRaisesRegex(ValueError, 'activation'):
+            activation('q', 768)
+        nm["projection_input"] = (0x1000, 0x1d20)
         for width in (0, 767, 1024):
             with self.assertRaisesRegex(ValueError, 'activation'):
                 activation('v', width)
@@ -281,10 +288,25 @@ class TestWholeToken(TestCase):
                          "up": dict(fixed_result=(144, 160, "transform", "packed"))},
                traffic=ns(sd_calls=1), reservations=(), event_prices=costs,
                witness=stamps, result=ns(makespan=13))
-        def join(cost):
+        def join(cost, prepare=None):
             cut = _rolling_cut(p, "transform", cost)
-            return whole_token.join([("wave", p, None)], after={"wave":[cut, ("other", None)]},
-                                    sp_dma={"0/down": dict(fixed_input=("packed", 192, 224))})
+            after = [cut, ("other", None)]
+            if prepare:
+                after.append(("prep", whole_token.Interior("transform", "ready", ticks(2))))
+            return whole_token.join([("wave", p, None)], after={"wave":after},
+                                    sp_dma={"0/down": dict(fixed_input=("packed", 192, 224),
+                                                           input_prepare=prepare)})
+        split = join(ticks(7), "prep")
+        obj, = (r for r in split.reservations if r.id.endswith(".input@0"))
+        self.assertEqual((obj.acquire, obj.release), ("0/prep", "0/down"))
+        ev = {e.id:e for e in split.model.graph.events}
+        self.assertEqual(ev["0/prep"].writes, (obj.id,))
+        self.assertEqual(ev["0/down"].reads, (obj.id,))
+        self.assertEqual(ev["0/prep"].reads, ("0/up.output@0",))
+        self.assertEqual(split.verify(split.witness), 18)
+        for name in ("other", "absent"):
+            with self.assertRaisesRegex(ValueError, "input preparation"):
+                join(ticks(7), name)
         x = join(ticks(7))
         self.assertEqual(x.witness["0/transform"], Interval(5, 12))
         self.assertEqual(x.witness["0/read"], Interval(0, 9))

@@ -337,6 +337,9 @@ def lower(config, bundle, inputs, timed, audit, *, seconds, out=None, handoffs=N
     _,document,_,_ = joint_whole_schedule.load(whole,mixed,inputs.description,cart)
     report["changed"] = [k for k in masks if old[k] != groups[k]["actions"]]
     if out is not None:
+        # Rebase the linker map with the mixed plan when exporting a new bundle.
+        linked = paths["mixed-issue-plan"].parent / document["linked"]
+        document["linked"] = os.path.relpath(linked, out)
         out.mkdir(parents=True)
         root = out
         for key in outputs:
