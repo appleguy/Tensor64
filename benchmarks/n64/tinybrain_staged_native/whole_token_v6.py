@@ -64,6 +64,57 @@ def _matrix_slices(wave, output, description):
     return results
 
 
+def _cut_prices(t, calibration, workload=None):
+    """Partition exclusive OP wall once across the admitted decode."""
+    if calibration is None or calibration.get("workload") != workload:
+        return {}
+    if (calibration["position"] != t.route[0]["position"]
+            or calibration["image"] != t.doc["image"]):
+        return {}
+    layers = t.doc["layers"]
+    count = layers * t.doc["top_k"]
+    if (layers, count) != (calibration["layers"], calibration["batches"]):
+        raise ValueError("different cut calibration population")
+    resident, rolling = [], []
+    for layer in range(layers):
+        for expert in sorted(t.route[layer]["ids"]):
+            batch = resident if expert in t.fixed[layer] else rolling
+            batch.append(f"L{layer}.E{expert}.activate")
+
+    prices = {}
+    def allocate(names, ticks, bucket):
+        if not names:
+            return
+        q, r = divmod(ticks, len(names))
+        for i, name in enumerate(names):
+            prices[name] = Quantity(q + int(i < r), "cp0_tick", "aggregate_proration",
+                                    calibration["source"] + " " + bucket)
+    total = calibration["activation"]
+    if any(type(x) is not int or x <= 0 for x in (total, calibration["combine"])):
+        raise ValueError("invalid exclusive wall")
+    # Round the resident share once. Allocate every remaining tick to misses.
+    share = (total * len(resident) + count//2) // count
+    allocate(resident, share, "activation")
+    allocate(rolling, total-share, "activation")
+    allocate([f"mix{i}" for i in range(layers)], calibration["combine"], "combine")
+    if len(prices) != count + layers:
+        raise ValueError("duplicate or missing expert cut")
+    return prices
+
+
+def _rolling_cut(plan, op, cost):
+    """LIST posts and SD may run ahead, the first down READY may not."""
+    ts = plan.transfers
+    b = ts[0].band
+    i = next((i for i, tx in enumerate(ts) if tx.band.role == "down"), len(ts))
+    if (not 0 < i < len(ts) or any(
+            (tx.band.layer, tx.band.expert) != (b.layer, b.expert)
+            or (tx.band.role not in ("gate", "up") if j < i else tx.band.role != "down")
+            for j, tx in enumerate(ts))):
+        raise ValueError("invalid rolling transform order")
+    return op, whole_token.Interior(ts[i-1].events["ram_release"], ts[i].events["sd_ready"], cost)
+
+
 def _expert_inputs(wave, base, limit, description, activate):
     """The gate and up matrices interleave packets but occupy separate float arrays."""
     layer = wave.requests[0].band.layer
@@ -84,7 +135,11 @@ def _expert_inputs(wave, base, limit, description, activate):
         use, = request.consumers
         lo = starts[role] + filled[role]
         filled[role] += shapes[role]["rows"] * 4
-        results[use] = (lo, starts[role] + filled[role], activate)
+        result = (lo, starts[role] + filled[role], activate)
+        if role == "up":
+            # exec_down overwrites up. project_matrix packs it on first use.
+            result += ((layer, "down", band.expert),)
+        results[use] = result
     if any(n != width for n in filled.values()):
         raise ValueError("incomplete expert activation inputs")
     return results
@@ -254,6 +309,7 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
                     g["requests"][i]["cart"] != rolling[page]
                     for i,op,page,_ in g["actions"] if op == "USE"):
                 raise ValueError("template and rolling page disagree")
+    prices = _cut_prices(t, spec.get("cut_calibration"), document.get("workload_info"))
     streams, after, admission = [], {}, {}
     native_rows = iter((g, i, r) for node in policy["sequence"] if "call" in node
                        for g in (groups[node["call"]],) if g["kind"] == "native"
@@ -301,10 +357,7 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
             results = _matrix_slices(w, output, t.doc)
         if b.role == "gate":
             if w.ring:
-                # The rolling trace has no individually timed activation. Keep
-                # both inputs through the first downstream use as a safe bound.
-                first_down = next(r for r in w.requests if r.band.role == "down")
-                activate, = first_down.consumers
+                activate = f"L{b.layer}.E{b.expert}.activate"
                 base, limit = t.out["q"], t.nm["tile"][1]
             else:
                 pair, = step.publish
@@ -351,9 +404,14 @@ def project(config, bundle, *, advance=(), on_wave=None, use_handoffs=True):
                     raise ValueError("fence cannot retire outstanding users")
             pending = (*live.values(), *f.publish)
         after[name] = [(f.name, Quantity(f.duration, "cp0_tick", "aggregate_proration",
-                        "native after-copy operator") if native else None) for f in step.after]
+                        "native after-copy operator") if native else prices.pop(f.name, None))
+                       for f in step.after]
+        if b.role == "gate" and w.ring:
+            after[name].append(_rolling_cut(selected, activate, prices.pop(activate, None)))
         if final:
             after[name].insert(0, (final, scan_service))
+    if prices:
+        raise ValueError("unconsumed expert service prices")
     if pending or next(native_rows, None) is not None:
         raise ValueError("missing final user or native chunk")
     if next(visits, None) is not None:

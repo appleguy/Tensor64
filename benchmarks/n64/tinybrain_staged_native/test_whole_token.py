@@ -127,6 +127,89 @@ class TestWholeToken(TestCase):
         self.assertEqual(priced.model.event_prices['last'].value + tail.cost.value, 200)
         self.assertEqual(wave.model.event_prices['last'].value, 200)
 
+    def test_cut_partition(self):
+        from whole_token_v6 import _cut_prices
+        t = SimpleNamespace(doc=dict(layers=12, top_k=4, image="model"),
+                            route=[dict(position=23, ids=[7, 5, 2, 1]) for _ in range(12)],
+                            fixed=[{2} if i < 6 else set() for i in range(12)])
+        cal = dict(position=23, image="model", layers=12, batches=48,
+                   activation=3691378, combine=527648, source="fixture")
+        p = _cut_prices(t, cal)
+        self.assertEqual(len(p), 60)
+        self.assertEqual(sum(p[f"mix{i}"].value for i in range(12)), 527648)
+        self.assertEqual(sum(p[f"L{i}.E2.activate"].value for i in range(6)), 461422)
+        self.assertEqual(sum(q.value for q in p.values()), 527648 + 3691378)
+        self.assertFalse(_cut_prices(t, None))
+        self.assertFalse(_cut_prices(t, cal, {"prompt":"unmatched"}))
+        self.assertFalse(_cut_prices(t, dict(cal, position=25)))
+        self.assertFalse(_cut_prices(t, dict(cal, image="other")))
+        t.route[1]["ids"][1] = 7
+        with self.assertRaises(ValueError):
+            _cut_prices(t, cal)
+
+    def test_in_place_transform(self):
+        from codesign.tick_e2e.event_ir import Event, Graph
+        from codesign.tick_e2e.verify_schedule import Interval
+        from whole_token_v6 import _rolling_cut
+        ns = SimpleNamespace
+        def tx(role, **events):
+            return ns(band=ns(layer=0, expert=4, role=role), id=role, consumers=(role,),
+                      mode="fill", events=events)
+        gu = (tx("gate", ram_ready="gate"), tx("up", ram_release="release"))
+        down = tx("down", sd_ready="ready", ram_ready="ready")
+        events, stamps, costs = [], {}, {}
+        def add(key, resource, deps, start, end):
+            events.append(Event(key, key, deps, (resource,) if end > start else (), "fixture", key if end > start else None))
+            stamps[key] = Interval(start, end)
+            if end > start:
+                costs[key] = ticks(end-start)
+        add("gate", "rsp", (), 0, 3)
+        add("up", "rsp", ("gate",), 3, 5)
+        add("release", "cpu", ("up",), 5, 5)
+        add("read", "sd", (), 0, 9)
+        add("ready", "cpu", ("release", "read"), 9, 10)
+        add("down", "rsp", ("ready",), 10, 13)
+        p = ns(graph=Graph(tuple(events), complete=True), transfers=(*gu, down),
+               bindings={"gate": dict(fixed_result=(128, 144, "transform")),
+                         "up": dict(fixed_result=(144, 160, "transform", "packed"))},
+               traffic=ns(sd_calls=1), reservations=(), event_prices=costs,
+               witness=stamps, result=ns(makespan=13))
+        def join(cost):
+            cut = _rolling_cut(p, "transform", cost)
+            return whole_token.join([("wave", p, None)], after={"wave":[cut, ("other", None)]},
+                                    sp_dma={"0/down": dict(fixed_input=("packed", 192, 224))})
+        x = join(ticks(7))
+        self.assertEqual(x.witness["0/transform"], Interval(5, 12))
+        self.assertEqual(x.witness["0/read"], Interval(0, 9))
+        self.assertEqual(x.verify(x.witness), 16)
+        self.assertEqual(len(x.markers), 1)
+        refs = {r.acquire:r for r in x.reservations}
+        self.assertEqual(refs["0/gate"].release, "0/transform")
+        self.assertEqual(refs["0/up"].release, "0/down")
+        by = {e.id:e for e in x.model.graph.events}
+        update = by["0/transform"]
+        self.assertEqual(update.resources, ("cpu",))
+        self.assertEqual(set(update.reads), {refs["0/up"].id, refs["0/gate"].id})
+        self.assertEqual(update.writes, (refs["0/up"].id,))
+        self.assertIn(refs["0/up"].id, by["0/down"].reads)
+        for key, stamp in [("0/transform", Interval(4, 11)), ("0/ready", Interval(9, 10)),
+                           ("0/transform", Interval(5, 11))]:
+            with self.assertRaises(ValueError):
+                x.verify({**x.witness, key:stamp})
+        self.assertIn("0/transform", join(None).markers)
+        # A stale in-place binding cannot read an earlier preparation.
+        p.bindings["up"]["fixed_result"] = (144, 160, "transform", "missing")
+        with self.assertRaisesRegex(ValueError, "in-place"):
+            join(ticks(7))
+        p.transfers = (gu[0], down, gu[1])
+        with self.assertRaisesRegex(ValueError, "order"):
+            join(ticks(7))
+        p.transfers = (*gu, down)
+        p.graph = Graph(tuple(replace(e, prerequisites=("read",)) if e.id == "ready" else e
+                              for e in events), complete=True)
+        with self.assertRaisesRegex(ValueError, "interior edge"):
+            join(ticks(7))
+
     def test_partial_head_flush_and_exact_capacity(self):
         from whole_token_v6 import _score_slices
         def wave(widths, scans):

@@ -16,6 +16,53 @@ class Service:
 
 
 @dataclass(frozen=True)
+class Interior:
+    """One service on an existing local edge, independent of transport choices."""
+    predecessor: str
+    successor: str
+    cost: Quantity | None
+    resources: tuple = ("cpu",)
+
+
+def _insert(events, clock, prices, op, cut, name):
+    """Seed a feasible witness, retaining resource order only for this replay."""
+    from graphlib import TopologicalSorter
+
+    before, after = cut.predecessor, cut.successor
+    by_id = {e.id: e for e in events}
+    if (op in by_id or before not in by_id or after not in by_id
+            or before not in by_id[after].prerequisites):
+        raise ValueError("missing interior edge or duplicate service")
+    target = by_id[after]
+    by_id[after] = replace(target, prerequisites=(*target.prerequisites, op))
+    paid = cut.cost is not None
+    by_id[op] = Event(op, op, (before,), cut.resources if paid else (), name, op if paid else None)
+    prices = dict(prices)
+    if paid:
+        prices[op] = cut.cost
+    duration = {k: t.end-t.start for k, t in clock.items()}
+    duration[op] = cut.cost.value if paid else 0
+    # Insert ahead of claims starting at release. Concurrent transfers
+    # keep running. No resource-order edges leak into the solver.
+    release = clock[before].end
+    deps = {k: set(e.prerequisites) for k, e in by_id.items()}
+    previous = {}
+    for k in sorted(by_id, key=lambda k: (release, 0) if k == op else (clock[k].start, 1)):
+        if duration[k]:
+            for resource in by_id[k].resources:
+                if resource in previous:
+                    deps[k].add(previous[resource])
+                previous[resource] = k
+    witness = {}
+    for k in TopologicalSorter(deps).static_order():
+        start = max((witness[p].end for p in deps[k]), default=0)
+        if k != op:
+            start = max(start, clock[k].start)
+        witness[k] = Interval(start, start+duration[k])
+    return tuple(by_id.values()), witness, prices
+
+
+@dataclass(frozen=True)
 class Cut:
     previous: str
     first_use: str
@@ -96,11 +143,17 @@ def _order(reservations, clock, posts, *, carry=False):
     return edges
 
 
-def _output_leases(outputs, after_events, events, *, kind="output"):
+def _output_leases(outputs, after_events, events, *, kind="output", inputs=None):
     """Keep linked copies and computed slices live through their actual last read."""
     reads, writes = defaultdict(list), defaultdict(list)
     reservations, leases = [], []
-    for writer, band, (lo, hi, consumer), local_reader, copy in outputs:
+    for writer, band, result, local_reader, copy in outputs:
+        # A fourth field names the prepared input group consuming an
+        # in-place update. Its first use includes preparation.
+        lo, hi, consumer = result[:3]
+        update = len(result) == 4
+        if len(result) not in (3, 4) or (update and (copy or not inputs or result[3] not in inputs)):
+            raise ValueError("unknown in-place consumer")
         targets = (local_reader,) if local_reader else after_events[consumer]
         if (len(targets) != 1 or type(lo) is not int or type(hi) is not int or
                 not 0 <= lo < hi or (copy and hi-lo != band.valid_bytes)):
@@ -108,6 +161,10 @@ def _output_leases(outputs, after_events, events, *, kind="output"):
         reader, = targets
         region = f"{writer}.{kind}"
         key = region + "@0"
+        if update:
+            reads[reader].append(key)
+            writes[reader].append(key)
+            reader = inputs[result[3]][0][0]
         reservations.append(FixedReservation(key, band, "rdram", lo, hi-lo, (lo,hi), None, None,
                                              writer, writer, reader, False, False))
         leases.append(Lease(region, 0, writer, reader))
@@ -118,12 +175,11 @@ def _output_leases(outputs, after_events, events, *, kind="output"):
                                   if e.id in reads or e.id in writes else e for e in events]
 
 
-def _input_leases(inputs, events, clock):
+def _input_leases(inputs, events):
     """Reserve a prepared input from its first inclusive use to its final use."""
     reads, writes = defaultdict(list), defaultdict(list)
     fixed, leases = [], []
     for group, users in inputs.items():
-        users.sort(key=lambda row: clock[row[0]].start)
         first, band, (lo, hi) = users[0]
         last = users[-1][0]
         if not 0 <= lo < hi or any(span != (lo, hi) for _, _, span in users):
@@ -145,7 +201,8 @@ def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
     """Join (unique name, checked PlanResult, prior admission name or None).
 
     after[name] lists (operation, Quantity, Service or None) in serial order.
-    A Quantity alone denotes CPU service.
+    A Quantity alone denotes CPU service. An Interior entry instead
+    splices a service into a wave and survives controller re-lowering.
     None marks ordering only. Default cuts drain. Explicit advance names
     permit one-cut lookahead on adjacent known resident PI waves, retaining
     consumer order. The caller owns guest capability and admission checks.
@@ -184,7 +241,15 @@ def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
         roots = tuple(dict.fromkeys((ticket if opened else previous, ready)))
         used = set()
         consumers = {k for t in p.transfers for k in t.consumers}
-        ids = {e.id for e in p.graph.events}
+        local_events, stamps, costs = p.graph.events, p.witness, p.event_prices
+        span_ticks = p.result.makespan
+        for op, cost in after.get(name, ()):
+            if isinstance(cost, Interior):
+                local_events, stamps, costs = _insert(local_events, stamps, costs, op, cost, name)
+                span_ticks = max(t.end for t in stamps.values())
+                if cost.cost is None:
+                    markers.append(local(op))
+        ids = {e.id for e in local_events}
         sources = defaultdict(list)
         by_request = {t.id: t for t in p.transfers}
         for t in p.transfers:
@@ -192,7 +257,7 @@ def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
                 sources[reader].append(t)
             if t.id + ".post" in ids:
                 posts[local(t.ram)] = local(t.id + ".post")
-        for e in p.graph.events:
+        for e in local_events:
             # A single compute event can reduce several transport fragments.
             # Attribute one output lease to the writer, never one per input.
             key = local(e.id)
@@ -246,10 +311,10 @@ def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
                 e = replace(e, resources=(*e.resources, "sp_dma"))
             events.append(replace(e, id=key, prerequisites=deps, reads=tuple(map(local, e.reads)),
                                   writes=tuple(map(local, e.writes)), service_ref=key if e.service_ref else None))
-            stamp = p.witness[e.id]
+            stamp = stamps[e.id]
             clock[key] = Interval(at + stamp.start, at + stamp.end)
             if e.service_ref:
-                prices[key] = p.event_prices[e.id]
+                prices[key] = costs[e.id]
             if e.id in p.bindings:
                 bindings[key] = (name, p.bindings[e.id])
         leases.extend(Lease(local(x.region), x.generation, local(x.acquire), local(x.release))
@@ -257,12 +322,14 @@ def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
         reservations.extend(replace(r, id=local(r.id), acquire=local(r.acquire),
                                     ready=local(r.ready), release=local(r.release))
                             for r in p.reservations)
-        ends = tuple(local(e.id) for e in p.graph.events if e.id not in used)
-        at += p.result.makespan
+        ends = tuple(local(e.id) for e in local_events if e.id not in used)
+        at += span_ticks
         done = f"token.{i}.drain"
         events.append(Event(done, "drain", ends, (), name))
         clock[done] = Interval(at, at)
         for j, (op, cost) in enumerate(after.get(name, ())):
+            if isinstance(cost, Interior):
+                continue
             key = f"token.{i}.after.{j}"
             after_events[op].append(key)
             resources = ("cpu",) if cost is not None else ()
@@ -281,7 +348,9 @@ def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
         previous, resident = done, known
     if not cuts or advance - cuts.keys() or after.keys() - cuts.keys() or sp_dma.keys() - clock.keys():
         raise ValueError("unknown wave or empty stream")
-    fixed, output_leases, events = _output_leases(outputs, after_events, events)
+    for users in inputs.values():
+        users.sort(key=lambda row: clock[row[0]].start)
+    fixed, output_leases, events = _output_leases(outputs, after_events, events, inputs=inputs)
     reservations.extend(fixed)
     leases.extend(output_leases)
     if scratch:
@@ -289,7 +358,7 @@ def join(streams, *, after=None, advance=(), sp_dma=None, carry=False):
         reservations.extend(fixed)
         leases.extend(local_leases)
     if inputs:
-        fixed, local_leases, events = _input_leases(inputs, events, clock)
+        fixed, local_leases, events = _input_leases(inputs, events)
         reservations.extend(fixed)
         leases.extend(local_leases)
     if carry:

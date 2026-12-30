@@ -2,6 +2,15 @@
   "schema": "tinybrain-search-v1",
   "adapter": "mixed-v6",
   "whole_token_seconds": 20,
+  "cut_calibration": {
+    "source": "FULL-PAIR 25117188 phase 2 exclusive OP wall, modeled equal split",
+    "image": "bd8fae0b29570d3965a3b109dc3b1d9486c29f6ce03eecea3555b8edb510b32b",
+    "position": 23,
+    "layers": 12,
+    "batches": 48,
+    "activation": 3691378,
+    "combine": 527648
+  },
   "selector_calibration": {
     "source": "TBDS cost.head_scan.wall, decode only, ROM 0be3c4a9aca80aafc62232d93ce556291a36e9001577d6e398d2aa4fe5b33f3e",
     "ticks": [176412, 174994, 175236],
