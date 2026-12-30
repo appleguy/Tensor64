@@ -126,6 +126,18 @@ class TestRouter(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     observe._native_views(bad, direct, b10=True)
 
+    def test_b18_slot_pair(self):
+        wire = prep_wire("tinybrain-router-prep-selected")
+        names = ("tinybrain-router-b18-conflict", "tinybrain-router-b18-clear")
+        for name, other in (names, names[::-1]):
+            pin, mode = observe.ROUTER_VIEW[name]
+            self.assertEqual(mode, 1)
+            result = observe.validate(wire, fixture=name, rom_zhash=pin)
+            self.assertEqual(result["router_view"], [])
+            self.assertEqual(result["attention_prep"][0]["loads"], 805)
+            with self.assertRaisesRegex(ValueError, "native view link mismatch"):
+                observe.validate(wire, fixture=other, rom_zhash=pin)
+
     def test_native_view_witness(self):
         for _, mode in observe.ROUTER_VIEW.values():
             header = f"TBDS,PHASE,i=2,ticks=10,calls=2086,sectors=133943,copies={50-24*mode},bytes={962166-884736*mode}"
