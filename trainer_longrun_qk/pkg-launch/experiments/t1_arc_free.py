@@ -53,16 +53,22 @@ CHAT1M_TARGETS = 1_000_000
 SWAP_ARM = "chat1m-qa2-window512"
 SWAP_PLAN = "t1-chat1m-qa2-window512-v1"
 SWAP_QA = (2638, 119984)
+STRONG_ARM = "qa2-strong-window512"
+STRONG_PLAN = "t1-qa2-strong-window512-v1"
+STRONG_QA = (7636, 352403)
+STRONG_CHAT = (3500, CHAT1M_TARGETS - STRONG_QA[1])
+STRONG_BATCH = 12
 UL_ARM = "chat1m-qa2-ul-window512"
 UL_PIN = "6e193664a8db32530948a92be26e58a6d50191eba45dd3edee3d9fafdb5baf37"
 UL_OBJECTIVE = "answer-ce-plus-reply-trigram-unlikelihood-v1"
 SWAP_FITS = (SWAP_ARM, UL_ARM)
-WINDOW512_FITS = (*WINDOW512_ARMS, CHAT1M_ARM, *SWAP_FITS)
+WINDOW512_FITS = (*WINDOW512_ARMS, CHAT1M_ARM, STRONG_ARM, *SWAP_FITS)
 REPLY_PLANS = (dict.fromkeys(CHAT_ARMS, CHAT_PLAN)
                | {CLEAN_ARM: CLEAN_PLAN, QUARTER_ARM: QUARTER_PLAN}
                | dict.fromkeys(EIGHTH_ARMS, EIGHTH_PLAN)
                | dict.fromkeys(WINDOW512_ARMS, WINDOW512_PLAN)
-               | {CHAT1M_ARM: CHAT1M_PLAN} | dict.fromkeys(SWAP_FITS, SWAP_PLAN))
+               | {CHAT1M_ARM: CHAT1M_PLAN, STRONG_ARM: STRONG_PLAN}
+               | dict.fromkeys(SWAP_FITS, SWAP_PLAN))
 QA2_ROWS = 8261
 OPEN_THINK = "5ebef64e171704c81d2de9f1b8014fb3c807ace345ef0820e1f522ce2f4b8d9f"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
@@ -660,7 +666,12 @@ def swap_positions(lengths, count, targets):
 
 
 def window512_identity(arm, binding):
-    if arm == CHAT1M_ARM:
+    if arm == STRONG_ARM:
+        qa, chat = binding["shared"], binding["chat"]
+        if (binding["name"] != STRONG_PLAN or binding["qa2"] != QA2
+                or tuple(qa) != STRONG_QA or tuple(chat) != STRONG_CHAT):
+            raise ValueError("Expected the stronger QA2 prefix and retained chat selection")
+    elif arm == CHAT1M_ARM:
         if binding["name"] != CHAT1M_PLAN or binding["chat"][1] != CHAT1M_TARGETS:
             raise ValueError("Expected the one-million-target public chat binding")
         qa, chat = (0, 0), binding["chat"]
@@ -673,6 +684,8 @@ def window512_identity(arm, binding):
         qa = binding["control"] if arm == WINDOW512_ARMS[0] else binding["shared"]
         chat = (0, 0) if arm == WINDOW512_ARMS[0] else binding["chat"]
     objective = dict(objective=UL_OBJECTIVE, objective_pin=UL_PIN, ul_weight=1.) if arm == UL_ARM else {}
+    if arm == STRONG_ARM:
+        objective.update(batch_size=STRONG_BATCH, updates=928)
     return dict(arm=arm, input_binding=binding, context=WINDOW512_CONTEXT, **objective,
                 labels="answer-and-eos",
                 trainer=WINDOW512_TRAINER, qa2_targets=qa[1], public_targets=chat[1],
@@ -693,6 +706,25 @@ def window512_training_data(args, trainer, tok):
     manifest_raw = args.window512_manifest.read_bytes()
     manifest = json.loads(manifest_raw)
     public = manifest["chat"]
+    if args.fit == STRONG_ARM:
+        if args.step != 15872 or manifest.get("parent_step") != args.step or manifest.get("arm") != args.fit:
+            raise ValueError("Expected the stronger QA2 selection for step 15872")
+        chat = complete(checked(args.chat, public["stream_zhash"]).splitlines())
+        qa = complete(checked(args.qa, QA2).splitlines()[:STRONG_QA[0]])
+        if ([[len(p), len(r)] for p, r in chat] != [row[3:5] for row in public["rows"]]
+                or public["targets"] != STRONG_CHAT[1]):
+            raise ValueError("Retained chat counts differ from the selection")
+        seal = dict(name=STRONG_PLAN, manifest=digest(manifest_raw), public_chat=public["stream_zhash"],
+                    qa2=QA2, shared=[len(qa), sum(len(r) for _, r in qa)],
+                    chat=[len(chat), sum(len(r) for _, r in chat)])
+        # The pinned trainer is loaded per fit. Only this mix uses twelve
+        # turns per update to retain 928 steps on one million reply targets.
+        original = trainer.BATCH
+        try:
+            trainer.BATCH = STRONG_BATCH
+            return window512_batches(args, trainer, qa + chat, seal)
+        finally:
+            trainer.BATCH = original
     if args.fit in (CHAT1M_ARM, *SWAP_FITS):
         # Both checkpoints use the exact selection originally made for 15872.
         # Parent identity is checked separately on checkpoint and child load.
@@ -754,6 +786,8 @@ def window512_batches(args, trainer, turns, seal):
         raise ValueError("512-token reply input differs from the expected pairing")
     recipe = window512_identity(args.fit, dict(seal, pairing=pair_pin))
     train = trainer.batches(turns, context=WINDOW512_CONTEXT)
+    if args.fit == STRONG_ARM and len(train) != recipe["updates"]:
+        raise ValueError("Stronger QA2 mix changed the update budget")
     update_targets = [int(y.ne(-100).sum()) for _, y in train]
     if sum(update_targets) != recipe["targets"]:
         raise ValueError("512-token collator changed the complete-turn target count")

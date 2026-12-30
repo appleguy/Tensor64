@@ -36,6 +36,42 @@ def check_replacements(control, candidate):
 
 
 class TestDirectChat(unittest.TestCase):
+    def test_stronger_prefix(self):
+        def memory(raw):
+            return SimpleNamespace(read_bytes=lambda: raw)
+
+        def turns(count, targets):
+            width, extra = divmod(targets, count)
+            rows = [[0, i, "test", 5, width + (i < extra)] for i in range(count)]
+            raw = b"".join(json.dumps(dict(prompt="start", reply="b"*(r-1))).encode()
+                           + b"\n" for _, _, _, _, r in rows)
+            return rows, raw
+
+        rows, chat = turns(3500, 647597)
+        _, qa = turns(7636, 352403)
+        qa += b'{"prompt":"unused","reply":"unused"}\n'
+        public = dict(rows=rows, targets=647597, stream_zhash=reply.digest(chat))
+        manifest = dict(arm=reply.STRONG_ARM, parent_step=15872, chat=public)
+        args = SimpleNamespace(fit=reply.STRONG_ARM, step=15872, reply_input_pin=None,
+                               window512_manifest=memory(json.dumps(manifest).encode()),
+                               chat=memory(chat), qa=memory(qa))
+        tok = SimpleNamespace(encode=lambda text, add_special_tokens: SimpleNamespace(ids=[2]*len(text)))
+        with patch.object(reply, "QA2", reply.digest(qa)):
+            batches, recipe = reply.window512_training_data(args, lean_reply, tok)
+            self.assertEqual((len(batches), recipe["batch_size"], lean_reply.BATCH), (928, 12, 8))
+            self.assertTrue(all(len(x) == 12 for x, _ in batches))
+            self.assertEqual(sum(recipe["update_targets"]), 1000000)
+            self.assertEqual(recipe["input_binding"]["shared"], [7636, 352403])
+            self.assertEqual(recipe["input_binding"]["chat"], [3500, 647597])
+            self.assertFalse(reply.paired_endpoint(12288, args.fit, None))
+            self.assertTrue(reply.paired_endpoint(15872, args.fit, None))
+            with self.assertRaises(ValueError):
+                reply.window512_identity(reply.SWAP_ARM, recipe["input_binding"])
+            args.reply_input_pin = "0"*64
+            with self.assertRaisesRegex(ValueError, "expected pairing"):
+                reply.window512_training_data(args, lean_reply, tok)
+            self.assertEqual(lean_reply.BATCH, 8)
+
     def test_matched_fit(self):
         # Synthetic lengths with the real counts. Exercise the unmodified
         # loader, substitution, answer masking, batching and input identity.
