@@ -802,11 +802,11 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             if link_inputs is not None:
                 parser.error("the V constant arena and bank splice need different linker scripts")
             link_inputs = partial(imem.arena_link, arena=imem_plan.arena)
+        import sys
+        sys.path.insert(0, str(HERE.parent / "tinybrain_packed_kernels"))
+        import swiglu_slot
         if args.text_placement:
             from joint_kernel_choices import text_placement
-            import sys
-            sys.path.insert(0, str(HERE.parent / "tinybrain_packed_kernels"))
-            import swiglu_slot
             if not imem_plan.arena:
                 parser.error("exec-down-v1 needs the V-fold arena")
             selection = text_placement(args.text_placement)
@@ -837,10 +837,10 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             build.build(mixed=True, adapt=adapt, link_inputs=link_inputs, prepare_embed=prepare)
         finally:
             build.TRANSPORT = transport
-        nm = None
+        nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
+        print("SwiGLU static", json.dumps(swiglu_slot.diagnose(nm)))
         if args.imem_plan or args.rolling_cache_strip:
             from joint_imem_v8 import verify_symbols
-            nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
             if args.text_placement and selection["priced"] and not args.mixed_link_scout:
                 from joint_kernel_choices import STALE_TEXT_LINK, text_link_mismatch
                 rom = build.remote("zhash", target+".z64", directory=args.output, capture=True).split()[0]
@@ -865,7 +865,6 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
                     print("verified V reservation", imem.verify_arena(
                         imem_plan, build.remote, args.output, target, mixed_doc["memory"]))
         if precision_mode:
-            nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
             linked = precision.verify_link(nm,None if args.mixed_link_scout else position,
                                            scout_offset=position.offset if args.mixed_link_scout and position else 0)
             if args.token_waves and not args.mixed_link_scout:
@@ -874,7 +873,6 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
         if args.whole_schedule and not args.mixed_link_scout:
             whole.verify_link(nm, native_scratch, native_capacity)
         if args.attention_arm:
-            nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
             spans = attention.verify_link(nm, args.attention_witness)
             if args.whole_schedule and not args.mixed_link_scout:
                 if spans != mixed_doc["layout"]:
@@ -884,13 +882,10 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
         if args.pages_arm:
             pages.verify_link(nm, shape)
         if args.homes:
-            nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
             homes.verify_link(nm, plan, **context)
             if state:
                 state_homes.verify_link(nm, state)
         if link_checks:
-            if nm is None:
-                nm = build.remote("cat",f"build/{target}.nm",directory=args.output,capture=True)
             for check in link_checks:
                 check(nm)
         if args.reference_rom:
@@ -906,8 +901,6 @@ def main(*, source_passes=(), link_checks=(), dense_lbas=None, tile_observer=Non
             print("Provisional map only. Replan and link against the new map before use.")
         if args.final_map:
             # A landing can move inside the same arena with every other symbol fixed.
-            if nm is None:
-                nm = build.remote("cat", f"build/{target}.nm", directory=args.output, capture=True)
             with args.final_map.open("x") as f:
                 f.write(nm)
             print("Final linked symbols", args.final_map)

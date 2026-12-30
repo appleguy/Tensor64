@@ -539,6 +539,8 @@ ROUTER_PREP = {
 
 
 B10_VIEW = {
+    "tinybrain-router-b10-conflict": ("04216c9c90b5a9444d69add83ea6cb069fdae7e8ef73635729f5d5e8ec49db9b", 1),
+    "tinybrain-router-b10-clear": ("365d553ff825e52902d79af5fec1d068acfbc40268e34443aa3008e90fa608e4", 1),
     "tinybrain-router-b10-copy": ("95d71cebb90df84e8ec780d85f250c3fd19b9729689a97a76875e3bea45f86dc", 0),
     "tinybrain-router-b10-view": ("cfc135b5ef4b1625fe42ff2188341ba8f84195b705855973bc2e04cc135bd061", 1),
 }
