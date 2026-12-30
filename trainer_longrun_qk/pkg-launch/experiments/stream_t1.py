@@ -6,7 +6,7 @@ import subprocess
 PINS = {
     "t1_one_turn": "9538293273947d9fe206989491ae8ccf2b97dce2461c0304aefa1b8fcad21e47",
     "native_lm_eval": "dee63ba5cb421fd4674de6086ebc282971b518e766a465123144d2679ed774d6",
-    "t1_arc_free": "4f2ccd4277c8c73cc8e8d8148f6ba0a1944f721f504e56aaa476fae3716197db",
+    "t1_arc_free": "24184ad67071fc58ed6380df841aa97cb2f1e9e8ae18a56b2cce678ee00de930",
     "t1_likelihood": "a05e879b3a0ed7fab6f38a2c039147213439fde06db26ab5b9292f5e19686085",
     "v6_throughput": "05367a9b33d7b11d573de7694b66abc797bdb1c529664215fba9c4afa5c8000f",
     "test_t1_likelihood": "3d30d8b503ca54b28287cef3565f224749c8e48818c8605fb3d6e6d52a6997a8",

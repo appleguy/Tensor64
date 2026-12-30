@@ -17,6 +17,26 @@ def memory(raw):
 
 
 class TestWindow512(unittest.TestCase):
+    def test_replacement_preserves_length_and_labels(self):
+        # The window [3, 5, 7] overshoots by two. Restore the outgoing 1.
+        lengths = [9, 5, 7, 1, 3]
+        self.assertEqual(reply.swap_positions(lengths, 3, 13), [1, 2, 3])
+        self.assertEqual(reply.swap_positions(lengths, 3, 9), [1, 3, 4])
+        self.assertEqual(reply.swap_positions([4, 3, 4, 4], 2, 7), [0, 1])
+        for count, labels in [(0, 0), (3, 8), (3, 10), (3, 99)]:
+            with self.assertRaises(ValueError):
+                reply.swap_positions(lengths, count, labels)
+
+    def test_qa_substitution_has_its_own_scoring_identity(self):
+        binding = dict(name=reply.SWAP_PLAN, qa2=reply.QA2, shared=[2638, 119984],
+                       chat=[4786, 880016])
+        stats = reply.window512_identity(reply.SWAP_ARM, binding)
+        self.assertEqual((stats["turns"], stats["targets"]), (7424, 1000000))
+        with self.assertRaises(ValueError):
+            reply.window512_identity(reply.CHAT1M_ARM, binding)
+        with self.assertRaises(ValueError):
+            reply.window512_identity(reply.SWAP_ARM, dict(binding, chat=[4787, 880016]))
+
     def setUp(self):
         self.qa = [("Question", " x"), ("Other", " y"), ("Tail", " abcde")]
         self.chat = [("a" * 505, " line\n")]

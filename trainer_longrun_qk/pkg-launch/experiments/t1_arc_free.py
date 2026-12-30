@@ -50,11 +50,15 @@ WINDOW512_CONTEXT = 512
 CHAT1M_ARM = "chat1m-window512"
 CHAT1M_PLAN = "t1-chat1m-window512-v1"
 CHAT1M_TARGETS = 1_000_000
-WINDOW512_FITS = (*WINDOW512_ARMS, CHAT1M_ARM)
+SWAP_ARM = "chat1m-qa2-window512"
+SWAP_PLAN = "t1-chat1m-qa2-window512-v1"
+SWAP_QA = (2638, 119984)
+WINDOW512_FITS = (*WINDOW512_ARMS, CHAT1M_ARM, SWAP_ARM)
 REPLY_PLANS = (dict.fromkeys(CHAT_ARMS, CHAT_PLAN)
                | {CLEAN_ARM: CLEAN_PLAN, QUARTER_ARM: QUARTER_PLAN}
                | dict.fromkeys(EIGHTH_ARMS, EIGHTH_PLAN)
-               | dict.fromkeys(WINDOW512_ARMS, WINDOW512_PLAN) | {CHAT1M_ARM: CHAT1M_PLAN})
+               | dict.fromkeys(WINDOW512_ARMS, WINDOW512_PLAN)
+               | {CHAT1M_ARM: CHAT1M_PLAN, SWAP_ARM: SWAP_PLAN})
 QA2_ROWS = 8261
 OPEN_THINK = "5ebef64e171704c81d2de9f1b8014fb3c807ace345ef0820e1f522ce2f4b8d9f"
 WRX_LIB = "8b7f59d14ec263a95a49db9bb5d3239bf62ea1d1e52550db5e67e62754451d71"
@@ -622,11 +626,42 @@ def chat_training_data(args, trainer, tok):
     return train, recipe
 
 
+def swap_positions(lengths, count, targets):
+    """Replace short complete answers while preserving both turns and total labels."""
+    if not 0 < count < len(lengths):
+        raise ValueError("Invalid QA2 replacement count")
+    ordered = sorted((length, i) for i, length in enumerate(lengths))
+    total = sum(n for n, _ in ordered[:count])
+    for end in range(count, len(ordered) + 1):
+        if total >= targets:
+            group = ordered[end-count:end]
+            if total > targets:
+                if end == count:
+                    break
+                # The last shift overshot. Restore its outgoing turn in
+                # exchange for a turn that removes exactly the excess.
+                prior = ordered[end-count-1]
+                remove = next((j for j, (n, _) in enumerate(group)
+                               if n - prior[0] == total - targets), None)
+                if remove is None:
+                    break
+                group[remove] = prior
+            return sorted(i for _, i in group)
+        if end < len(ordered):
+            total += ordered[end][0] - ordered[end-count][0]
+    raise ValueError("No whole-turn match in the short-answer window")
+
+
 def window512_identity(arm, binding):
     if arm == CHAT1M_ARM:
         if binding["name"] != CHAT1M_PLAN or binding["chat"][1] != CHAT1M_TARGETS:
             raise ValueError("Expected the one-million-target public chat binding")
         qa, chat = (0, 0), binding["chat"]
+    elif arm == SWAP_ARM:
+        qa, chat = binding["shared"], binding["chat"]
+        if (binding["name"] != SWAP_PLAN or binding["qa2"] != QA2 or tuple(qa) != SWAP_QA
+                or qa[1] + chat[1] != CHAT1M_TARGETS or qa[0] + chat[0] != 7424):
+            raise ValueError("Expected the matched QA2 substitution")
     else:
         qa = binding["control"] if arm == WINDOW512_ARMS[0] else binding["shared"]
         chat = (0, 0) if arm == WINDOW512_ARMS[0] else binding["chat"]
@@ -650,7 +685,7 @@ def window512_training_data(args, trainer, tok):
     manifest_raw = args.window512_manifest.read_bytes()
     manifest = json.loads(manifest_raw)
     public = manifest["chat"]
-    if args.fit == CHAT1M_ARM:
+    if args.fit in (CHAT1M_ARM, SWAP_ARM):
         if manifest.get("arm") != CHAT1M_ARM or manifest.get("parent_step") != args.step:
             raise ValueError("Expected the chat1m-window512 selection for this parent")
         public_raw = checked(args.chat, public["stream_zhash"])
@@ -660,8 +695,19 @@ def window512_training_data(args, trainer, tok):
         if (counts != [row[3:5] for row in public["rows"]]
                 or targets != public["targets"] or targets != CHAT1M_TARGETS):
             raise ValueError("Encoded turns disagree with the one-million-target selection")
-        seal = dict(name=CHAT1M_PLAN, manifest=digest(manifest_raw),
+        seal = dict(name=REPLY_PLANS[args.fit], manifest=digest(manifest_raw),
                     public_chat=public["stream_zhash"], chat=[len(turns), targets])
+        if args.fit == SWAP_ARM:
+            n, labels = SWAP_QA
+            qa = complete(checked(args.qa, QA2).splitlines()[:n])
+            positions = swap_positions([r for _, r in counts], n, labels)
+            if (sum(len(r) for _, r in qa) != labels
+                    or sum(counts[i][1] for i in positions) != labels):
+                raise ValueError("QA2 substitution changed the label budget")
+            for i, turn in zip(positions, qa, strict=True):
+                turns[i] = turn
+            seal.update(qa2=QA2, shared=[n, labels], positions=positions,
+                        chat=[len(turns)-n, targets-labels])
         return window512_batches(args, trainer, turns, seal)
 
     qa = manifest["qa2"]
