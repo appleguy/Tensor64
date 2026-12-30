@@ -68,7 +68,48 @@ def wire(active, tokens=(31928,21661,25,7), *, prompt=23, mask=None):
     return text.replace("TBDS,IDS,", "\n".join(rows)+"\nTBDS,IDS,")
 
 
+def prep_wire(name, tokens=(7,)):
+    """Combined AP, selected router and four-credit split wire."""
+    mode = observe.ROUTER_PREP[name][1]
+    text = choice_wire("tinybrain-router-choice-fold-selected", tokens)
+    if mode:
+        text = text.replace("sd=692,early=641,", "sd=692,early=618,")
+    rows = []
+    for i in range(1, len(tokens)+1):
+        q, v, o = (276,276,254) if i == 1 else (12,12,12)
+        joined = q+v+o
+        loads = mode*(joined-int(i==1))
+        mask = mode*4095
+        omask = mode*2047 if i == 1 else mask
+        rows.append(f"TBDS,AP,i={i},mode={mode},q={q},v={v},o={o},tq=1,tv=1,to=1,"
+                    f"loads={loads},rep=0,max=0,joined={joined},mq={mask},mv={mask},mo={omask}")
+        for key in (f"PHASE,i={i},ticks=", f"OP,i={i},op=3,wall="):
+            text = re.sub(key+r"(\d+)", lambda m: key+str(int(m[1])+3), text)
+    text = re.sub(r",total=(\d+)\nTBDS,STATE",
+                  lambda m: f",total={int(m[1])+3*len(rows)}\nTBDS,STATE", text)
+    return text.replace("TBDS,IDS,", "\n".join(rows)+"\nTBDS,IDS,")
+
+
 class TestRouter(unittest.TestCase):
+    def test_combined_prep(self):
+        for name, (pin, mode) in observe.ROUTER_PREP.items():
+            def read(raw):
+                return observe.validate(raw, fixture=name, rom_zhash=pin)
+            for ids in ((7,), (12,1), (12,9,7), (12,9,8,7), (12,9,8,6)):
+                text = prep_wire(name,ids)
+                result = read(text)
+                self.assertEqual(len(result["router_prefill"]),12)
+                self.assertEqual([r["loads"] for r in result["attention_prep"]],
+                                 [805*mode]+[36*mode]*(len(ids)-1))
+            for bad in (text.replace("tq=1,", "tq=2,", 1),
+                        text.replace(f"mo={2047*mode}", "mo=4095", 1),
+                        text.replace(f"loads={805*mode},rep", "loads=806,rep", 1),
+                        text.replace("sd=692,early=", "sd=692,early=1", 1),
+                        text.replace("TBDS,AP,i=1", "TBDS,AP,i=2", 1),
+                        text.replace("RT,l=3,mode=1", "RT,l=3,mode=0", 1)):
+                with self.assertRaises(ValueError):
+                    read(bad)
+
     def test_two_tiles(self):
         from joint_router_v6 import specialize, HERE
         inputs = [(HERE/f"joint_router{suffix}.inc").read_text()

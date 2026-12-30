@@ -515,6 +515,32 @@ ROUTER_CHOICE = {
 }
 
 
+ROUTER_PREP = {
+    "tinybrain-router-prep-cpu": ("acb0e316f06186770c5629860c2217efbbc3680606e40b6362048ff6f3f63404", 0),
+    "tinybrain-router-prep-selected": ("56dd349dcbaad41356878a79e506d618af2c2dc044ed16dd5bec02d97fafdc65", 1),
+}
+
+
+def _prep_rows(lines, selected):
+    """Decode the preparation block against the masks emitted for this link."""
+    try:
+        from tinybrain_activation_choice_log import validate as check
+    except ModuleNotFoundError:
+        from pathlib import Path
+        from runpy import run_path
+        module = Path(__file__).resolve().parents[1]/"tinybrain_packed_kernels"/"activation_choice.py"
+        check = run_path(str(module))["validate"]
+    terminal = re.match(r"TBDS,END,prompt=23,steps=([0-3]),", lines[-1])
+    if not terminal:
+        raise ValueError("missing preparation terminal")
+    # Only the predicting position needs L11 O. Its preparation stays on CPU
+    # while the other 23 V/O boundaries defer their first SD issue.
+    masks = [[0]*3 for _ in range(4)]
+    if selected:
+        masks = [[4095,4095,2047]] + [[4095]*3 for _ in range(3)]
+    return check(lines, {"mode": selected, "masks": masks}, int(terminal[1]))
+
+
 def _router_rows(lines, mode, tiles=()):
     # Ordered layer pairs follow all XPI rows. A nibble per position
     # distinguishes CPU-only (0), rejected candidate (1), and certified (2).
@@ -622,11 +648,20 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
     t4 = [] if fixture in Q6D_T4 else None
     t5 = [] if fixture in Q6D_T5 else None
     router = None
+    prep = None
     choice = ROUTER_CHOICE.get(fixture)
+    if fixture in ROUTER_PREP or any(pin == rom_zhash for pin, _ in ROUTER_PREP.values()):
+        if fixture not in ROUTER_PREP or ROUTER_PREP[fixture][0] != rom_zhash:
+            raise ValueError("attention preparation and linked ROM disagree")
+        pin, selected = ROUTER_PREP[fixture]
+        choice = (pin, (23,), 0x7ff, 618 if selected else 641, 26)
     if choice or any(v[0] == rom_zhash for v in ROUTER_CHOICE.values()):
         if not choice or choice[0] != rom_zhash:
             raise ValueError("selected router and linked ROM disagree")
         lines, queue = _queue_witness(lines, 4)
+        if fixture in ROUTER_PREP:
+            prep = _prep_rows(lines, selected)
+            lines = prep["clean_lines"]
         router = _router_rows(lines, choice[2], choice[1])
         early_pi, offset = True, 0x700
     elif fixture in ROUTER_PREFILL or any(pin == rom_zhash for pin, _ in ROUTER_PREFILL.values()):
@@ -716,6 +751,12 @@ def validate(lines, *, physical=True, rom_zhash, fixture=None):
         result["t5"] = _t5_witness(t5, Q6D_T5[fixture][1], result)
     if router is not None:
         _check_router(result, router)
+    if prep is not None:
+        for row, phase in zip(prep["rows"], result["phases"][1:], strict=True):
+            op = phase["operators"]["attention"]
+            if row["tq"] + row["tv"] + row["to"] > op["wall"] - op["reader"]:
+                raise ValueError("preparation exceeds non-reader attention time")
+        result["attention_prep"] = prep["rows"]
     if queue is not None:
         result["queue"] = queue
     return result
