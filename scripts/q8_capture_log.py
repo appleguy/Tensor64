@@ -476,6 +476,7 @@ JOINT_WHOLE_V6_VO_B10_OFF_FIXTURE = "tinybrain-joint-whole-v6-token-vo-b10-off"
 JOINT_WHOLE_V6_CONTROLLER_PAIR_ROM = "05e3e0ef590e46cef768960a8bc13c0bbd0735874fc683aa7a9a5df7e5e49af2"
 JOINT_WHOLE_V6_PROMPT33_FIXTURES = ("tinybrain-joint-whole-v6-prompt33-first1",
                                    "tinybrain-joint-whole-v6-prompt33-first32",
+                                   "tinybrain-joint-whole-v6-prompt33-word1",
                                    "tinybrain-joint-whole-v6-prompt33-word16",
                                    "tinybrain-joint-whole-v6-prompt33-word32")
 JOINT_WHOLE_V6_OBSERVATION_FIXTURES = (JOINT_WHOLE_V6_OBSERVED_FIXTURE,
